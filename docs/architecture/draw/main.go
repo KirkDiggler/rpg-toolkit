@@ -72,7 +72,7 @@ func draw(repo *os.Root, check bool) error {
 		machineTypes(), partInPlay(), whereAStatusLives(), aGiving(), twoClocks(),
 		whatCountsAsGiven(), aSaveAskedByAStatus(), whatAStatusTakesAway(),
 		whereAnEndingIsTold(), aStatusSaysItself(), theLayers(), aRef(), whereEachNameIsBorn(),
-		theNamesAcrossTheSeams(),
+		theNamesAcrossTheSeams(), threeWaysAConditionIsWritten(), whereAConditionHooksIn(), whatARollCarries(),
 	} {
 		svg, err := f.render(repo.FS())
 		if err != nil {

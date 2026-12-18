@@ -1,0 +1,206 @@
+<!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 920" role="img" aria-label="The registry&#39;s entry decides how a condition is written: by hand as its own Go type, as a fixed list of parts, or as its own machine recipe; each way saves in a different shape.">
+<style>
+svg {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
+  --l1: #0f6b6b; --l1-soft: #dff0ee; --l2: #8a5a00; --l2-soft: #f6ecd6; --l3: #6a3fa0; --l3-soft: #ece4f6;
+  --l4: #3b5a78; --l4-soft: #e3ebf3; --l5-soft: #eef1f3;
+  --stop: #a23a2a;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  svg {
+    --bg: #10181d; --surface: #18232a; --ink: #e6edf0; --muted: #9db0ba; --line: #33434d;
+    --l1: #5cc7bf; --l1-soft: #15302f; --l2: #e2b45c; --l2-soft: #2f2817; --l3: #b79cf0; --l3-soft: #261f36;
+    --l4: #9dbde0; --l4-soft: #1a2633; --l5-soft: #151f25;
+    --stop: #f0907f; color-scheme: dark;
+  }
+}
+.bg { fill: var(--bg); }
+svg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.band { stroke: none; } .b1 { fill: var(--l1-soft); } .b2 { fill: var(--l2-soft); } .b3 { fill: var(--l3-soft); } .b4 { fill: var(--l4-soft); } .b5 { fill: var(--l5-soft); stroke: var(--line); }
+svg .bandn { font-family: var(--sans); font-size: 17px; font-weight: 600; }
+svg .bandt { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+svg .bandp { fill: var(--muted); font-size: 11.5px; }
+svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--l3); } svg .c4 { fill: var(--l4); } svg .c5 { fill: var(--ink); } svg .cx { fill: var(--stop); } svg .cn { fill: var(--ink); }
+.bx { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.bx.note { stroke-dasharray: 5 3; stroke: var(--l3); }
+.hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
+svg .ttl { font-size: 13px; font-weight: 600; }
+svg .ttl.note { font-style: italic; }
+svg .values { fill: var(--muted); font-size: 10px; }
+svg .ft { fill: var(--muted); }
+svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
+svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
+.sep { stroke: var(--line); stroke-width: 0.6; }
+.e { fill: none; stroke-width: 1.8; } .e1 { stroke: var(--l1); } .e2 { stroke: var(--l2); } .e3 { stroke: var(--l3); } .e4 { stroke: var(--l4); } .ex { stroke: var(--stop); } .en { stroke: var(--ink); stroke-width: 1.3; }
+.dash { stroke-dasharray: 7 5; } .dot { stroke-dasharray: 2 5; stroke-linecap: round; } .name { stroke-dasharray: 5 3; }
+.f1 { fill: var(--l1); } .f2 { fill: var(--l2); } .f3 { fill: var(--l3); } .f4 { fill: var(--l4); } .fx { fill: var(--stop); } .fn { fill: var(--ink); }
+svg .elab { font-family: var(--sans); font-size: 12px; font-weight: 500; }
+.flagc { fill: var(--stop); }
+svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-anchor: middle; }
+</style>
+<rect class="bg" width="100%" height="100%"/>
+<rect class="band b5" x="10" y="20" width="1240" height="240" rx="14"/>
+<text class="bandt c5" x="30" y="50">THE REGISTRY&#39;S ENTRY</text>
+<text class="bandp" x="1230" y="50" text-anchor="end">registry.go: descriptors</text>
+<rect class="band b1" x="10" y="275" width="340" height="625" rx="14"/>
+<text class="bandn c1" x="30" y="305">1</text>
+<text class="bandt c1" x="50" y="305">BY HAND</text>
+<text class="bandp" x="330" y="305" text-anchor="end">Dodging</text>
+<rect class="band b2" x="360" y="275" width="370" height="625" rx="14"/>
+<text class="bandn c2" x="380" y="305">2</text>
+<text class="bandt c2" x="400" y="305">A LIST OF PARTS</text>
+<text class="bandp" x="710" y="305" text-anchor="end">Poisoned</text>
+<rect class="band b3" x="740" y="275" width="510" height="625" rx="14"/>
+<text class="bandn c3" x="760" y="305">3</text>
+<text class="bandt c3" x="780" y="305">ITS OWN RECIPE</text>
+<text class="bandp" x="1230" y="305" text-anchor="end">Raging</text>
+<path class="e e1 dash" d="M640 198 H180 V308"/>
+<circle class="f1" cx="640" cy="198" r="3.2"/>
+<polygon class="f1" points="180,315 176,308 184,308"/>
+<text class="elab c1" x="190" y="216">loaderOf[DodgingCondition]</text>
+<path class="e e2" d="M640 218 H545 V308"/>
+<circle class="f2" cx="640" cy="218" r="3.2"/>
+<polygon class="f2" points="545,315 541,308 549,308"/>
+<path class="e e3" d="M1230 158 C1244 158,1244 329,1237 329"/>
+<circle class="f3" cx="1230" cy="158" r="3.2"/>
+<polygon class="f3" points="1230,329 1237,325 1237,333"/>
+<path class="e e3" d="M1230 393 C1244 393,1244 474,1237 474"/>
+<circle class="f3" cx="1230" cy="393" r="3.2"/>
+<polygon class="f3" points="1230,474 1237,470 1237,478"/>
+<path class="e e3" d="M1230 518 C1244 518,1244 579,1237 579"/>
+<circle class="f3" cx="1230" cy="518" r="3.2"/>
+<polygon class="f3" points="1230,579 1237,575 1237,583"/>
+<path class="e e4 dash" d="M335 329 H352 V614 H342"/>
+<circle class="f4" cx="335" cy="329" r="3.2"/>
+<polygon class="f4" points="335,614 342,610 342,618"/>
+<text class="elab c4" x="205" y="590">ToJSON / loadJSON</text>
+<path class="e e4 dash" d="M375 698 H364 V329 H368"/>
+<circle class="f4" cx="375" cy="698" r="3.2"/>
+<polygon class="f4" points="375,329 368,325 368,333"/>
+<text class="elab c4" x="385" y="505">Bindings.Parts must equal</text>
+<text class="elab c4" x="385" y="520">the entry&#39;s linkedParts</text>
+<rect class="bx note" x="30" y="70" width="570" height="116" rx="6"/>
+<path class="hd h5" d="M30 98 V76 a6 6 0 0 1 6 -6 H594 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl note" x="42" y="89">Which way an entry is written</text>
+<text class="fn" x="42" y="112">composition set</text><text class="ft" x="212" y="112">its own recipe: Raging</text>
+<line class="sep" x1="30" y1="118" x2="600" y2="118"/>
+<text class="fn" x="42" y="132">linked, with parts</text><text class="ft" x="212" y="132">a list of parts: Blessed, Baned, Poisoned</text>
+<line class="sep" x1="30" y1="138" x2="600" y2="138"/>
+<text class="fn" x="42" y="152">linked, no parts</text><text class="ft" x="212" y="152">authored records: Linked effects</text>
+<line class="sep" x1="30" y1="158" x2="600" y2="158"/>
+<text class="fn" x="42" y="172">neither</text><text class="ft" x="212" y="172">by hand: the other 37 types</text>
+<rect class="bx" x="640" y="80" width="590" height="156" rx="6"/>
+<path class="hd h5" d="M640 108 V86 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V108 Z"/>
+<text class="ttl" x="652" y="99">conditions.descriptor</text>
+<text class="fn" x="652" y="122">ref</text><text class="ft" x="762" y="122">*core.Ref</text>
+<line class="sep" x1="640" y1="128" x2="1230" y2="128"/>
+<text class="fn" x="652" y="142">display</text><text class="ft" x="762" y="142">Display</text>
+<circle class="flagc" cx="1216" cy="138" r="8.5"/><text class="flagt" x="1216" y="142">2</text>
+<line class="sep" x1="640" y1="148" x2="1230" y2="148"/>
+<text class="fn" x="652" y="162">composition</text><text class="ft t3" x="762" y="162">*compositionDefinition</text>
+<line class="sep" x1="640" y1="168" x2="1230" y2="168"/>
+<text class="fn" x="652" y="182">linked</text><text class="ft" x="762" y="182">bool</text>
+<line class="sep" x1="640" y1="188" x2="1230" y2="188"/>
+<text class="fn" x="652" y="202">load</text><text class="ft t1" x="762" y="202">func(json.RawMessage) (dnd5eEvents.ConditionBehavior, error)</text>
+<line class="sep" x1="640" y1="208" x2="1230" y2="208"/>
+<text class="fn" x="652" y="222">linkedParts</text><text class="ft t2" x="762" y="222">[]dndfx.PartDeclaration</text>
+<rect class="bx" x="25" y="315" width="310" height="96" rx="6"/>
+<path class="hd h1" d="M25 343 V321 a6 6 0 0 1 6 -6 H329 a6 6 0 0 1 6 6 V343 Z"/>
+<text class="ttl" x="37" y="334">conditions.DodgingCondition</text>
+<text class="fn" x="37" y="357">MemberID</text><text class="ft" x="162" y="357">string</text>
+<line class="sep" x1="25" y1="363" x2="335" y2="363"/>
+<text class="fn" x="37" y="377">bus</text><text class="ft" x="162" y="377">events.EventBus</text>
+<line class="sep" x1="25" y1="383" x2="335" y2="383"/>
+<text class="fn" x="37" y="397">subscriptionIDs</text><text class="ft" x="162" y="397">[]string</text>
+<rect class="bx" x="25" y="600" width="310" height="76" rx="6"/>
+<path class="hd h1" d="M25 628 V606 a6 6 0 0 1 6 -6 H329 a6 6 0 0 1 6 6 V628 Z"/>
+<text class="ttl" x="37" y="619">conditions.DodgingConditionData</text>
+<text class="fn" x="37" y="642">Ref</text><text class="ft" x="127" y="642">*core.Ref</text>
+<circle class="flagc" cx="321" cy="638" r="8.5"/><text class="flagt" x="321" y="642">1</text>
+<line class="sep" x1="25" y1="648" x2="335" y2="648"/>
+<text class="fn" x="37" y="662">MemberID</text><text class="ft" x="127" y="662">string</text>
+<rect class="bx note" x="25" y="720" width="310" height="116" rx="6"/>
+<path class="hd h1" d="M25 748 V726 a6 6 0 0 1 6 -6 H329 a6 6 0 0 1 6 6 V748 Z"/>
+<text class="ttl note" x="37" y="739">What Dodging does for itself</text>
+<text class="fn" x="37" y="762">Apply</text><text class="ft" x="107" y="762">subscribes 2 chains, 2 topics</text>
+<line class="sep" x1="25" y1="768" x2="335" y2="768"/>
+<text class="fn" x="37" y="782">Remove</text><text class="ft" x="107" y="782">unsubscribes its kept ids</text>
+<line class="sep" x1="25" y1="788" x2="335" y2="788"/>
+<text class="fn" x="37" y="802">ends</text><text class="ft" x="107" y="802">turn_start, rest</text>
+<line class="sep" x1="25" y1="808" x2="335" y2="808"/>
+<text class="fn" x="37" y="822">answers</text><text class="ft" x="107" y="822">heldRule, attacks on it</text>
+<rect class="bx" x="375" y="315" width="340" height="156" rx="6"/>
+<path class="hd h2" d="M375 343 V321 a6 6 0 0 1 6 -6 H709 a6 6 0 0 1 6 6 V343 Z"/>
+<text class="ttl" x="387" y="334">effects.PartDeclaration</text>
+<text class="fn" x="387" y="357">Key</text><text class="ft" x="477" y="357">string</text>
+<line class="sep" x1="375" y1="363" x2="715" y2="363"/>
+<text class="fn" x="387" y="377">Kind</text><text class="ft" x="477" y="377">generic.KindName</text>
+<line class="sep" x1="375" y1="383" x2="715" y2="383"/>
+<text class="fn" x="387" y="397">Params</text><text class="ft" x="477" y="397">json.RawMessage</text>
+<line class="sep" x1="375" y1="403" x2="715" y2="403"/>
+<text class="fn" x="387" y="417">When</text><text class="ft" x="477" y="417">*machine.Guard</text>
+<line class="sep" x1="375" y1="423" x2="715" y2="423"/>
+<text class="fn" x="387" y="437">Amount</text><text class="ft" x="477" y="437">*generic.Amount</text>
+<line class="sep" x1="375" y1="443" x2="715" y2="443"/>
+<text class="fn" x="387" y="457">OnTerminal</text><text class="ft" x="477" y="457">generic.EndScope</text>
+<rect class="bx" x="375" y="600" width="340" height="136" rx="6"/>
+<path class="hd h2" d="M375 628 V606 a6 6 0 0 1 6 -6 H709 a6 6 0 0 1 6 6 V628 Z"/>
+<text class="ttl" x="387" y="619">conditions.LinkedConditionData</text>
+<text class="fn" x="387" y="642">Ref</text><text class="ft" x="477" y="642">core.Ref</text>
+<line class="sep" x1="375" y1="648" x2="715" y2="648"/>
+<text class="fn" x="387" y="662">MemberID</text><text class="ft" x="477" y="662">string</text>
+<line class="sep" x1="375" y1="668" x2="715" y2="668"/>
+<text class="fn" x="387" y="682">Role</text><text class="ft" x="477" y="682">LinkedRole</text>
+<line class="sep" x1="375" y1="688" x2="715" y2="688"/>
+<text class="fn" x="387" y="702">Bindings</text><text class="ft" x="477" y="702">*LinkedBindings</text>
+<circle class="flagc" cx="701" cy="698" r="8.5"/><text class="flagt" x="701" y="702">4</text>
+<line class="sep" x1="375" y1="708" x2="715" y2="708"/>
+<text class="fn" x="387" y="722">Runtime</text><text class="ft" x="477" y="722">*LinkedRuntimeData</text>
+<rect class="bx" x="760" y="315" width="470" height="116" rx="6"/>
+<path class="hd h3" d="M760 343 V321 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V343 Z"/>
+<text class="ttl" x="772" y="334">conditions.compositionDefinition</text>
+<text class="fn" x="772" y="357">ref</text><text class="ft" x="882" y="357">core.Ref</text>
+<line class="sep" x1="760" y1="363" x2="1230" y2="363"/>
+<text class="fn" x="772" y="377">display</text><text class="ft" x="882" y="377">Display</text>
+<line class="sep" x1="760" y1="383" x2="1230" y2="383"/>
+<text class="fn" x="772" y="397">bind</text><text class="ft t3" x="882" y="397">func(json.RawMessage) (boundComposition, error)</text>
+<line class="sep" x1="760" y1="403" x2="1230" y2="403"/>
+<text class="fn" x="772" y="417">validateState</text><text class="ft" x="882" y="417">func(generic.Snapshot) error</text>
+<rect class="bx" x="760" y="460" width="470" height="76" rx="6"/>
+<path class="hd h3" d="M760 488 V466 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V488 Z"/>
+<text class="ttl" x="772" y="479">conditions.boundComposition</text>
+<text class="fn" x="772" y="502">bindings</text><text class="ft" x="882" y="502">json.RawMessage</text>
+<line class="sep" x1="760" y1="508" x2="1230" y2="508"/>
+<text class="fn" x="772" y="522">recipe</text><text class="ft t3" x="882" y="522">machine.Recipe</text>
+<rect class="bx" x="760" y="565" width="470" height="156" rx="6"/>
+<path class="hd h3" d="M760 593 V571 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V593 Z"/>
+<text class="ttl" x="772" y="584">machine.Recipe</text>
+<text class="fn" x="772" y="607">Ref</text><text class="ft" x="882" y="607">core.Ref</text>
+<line class="sep" x1="760" y1="613" x2="1230" y2="613"/>
+<text class="fn" x="772" y="627">Stacks</text><text class="ft" x="882" y="627">Stacks</text>
+<line class="sep" x1="760" y1="633" x2="1230" y2="633"/>
+<text class="fn" x="772" y="647">Initial</text><text class="ft" x="882" y="647">string</text>
+<line class="sep" x1="760" y1="653" x2="1230" y2="653"/>
+<text class="fn" x="772" y="667">Bag</text><text class="ft" x="882" y="667">Bag</text>
+<line class="sep" x1="760" y1="673" x2="1230" y2="673"/>
+<text class="fn" x="772" y="687">Trackers</text><text class="ft" x="882" y="687">[]Tracker</text>
+<line class="sep" x1="760" y1="693" x2="1230" y2="693"/>
+<text class="fn" x="772" y="707">States</text><text class="ft" x="882" y="707">map[string]State</text>
+<circle class="flagc" cx="1216" cy="703" r="8.5"/><text class="flagt" x="1216" y="707">3</text>
+<rect class="bx" x="760" y="750" width="470" height="136" rx="6"/>
+<path class="hd h3" d="M760 778 V756 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V778 Z"/>
+<text class="ttl" x="772" y="769">conditions.ComposedData</text>
+<text class="fn" x="772" y="792">Ref</text><text class="ft" x="882" y="792">core.Ref</text>
+<line class="sep" x1="760" y1="798" x2="1230" y2="798"/>
+<text class="fn" x="772" y="812">MemberID</text><text class="ft" x="882" y="812">string</text>
+<line class="sep" x1="760" y1="818" x2="1230" y2="818"/>
+<text class="fn" x="772" y="832">Origin</text><text class="ft" x="882" y="832">*dndevents.ConditionOrigin</text>
+<line class="sep" x1="760" y1="838" x2="1230" y2="838"/>
+<text class="fn" x="772" y="852">Bindings</text><text class="ft" x="882" y="852">json.RawMessage</text>
+<line class="sep" x1="760" y1="858" x2="1230" y2="858"/>
+<text class="fn" x="772" y="872">Runtime</text><text class="ft" x="882" y="872">*generic.Snapshot</text>
+<circle class="flagc" cx="1216" cy="868" r="8.5"/><text class="flagt" x="1216" y="872">4</text>
+</svg>

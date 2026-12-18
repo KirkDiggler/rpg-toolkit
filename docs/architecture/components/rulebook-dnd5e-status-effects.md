@@ -593,4 +593,5 @@ The generic machine does not import its composer or the rulebook. Neither generi
 - [Composing effects and running the generic machine](../../../mechanics/effects/README.md)
 - [Resolving interactions](../../../rulebooks/dnd5e/resolution/README.md), [recording the encounter](../../../rulebooks/dnd5e/encounter/README.md), and [composing a session](../../../rulebooks/dnd5e/session/README.md)
 - [The D&D 5e rulebook module](rulebook-dnd5e.md)
+- [Conditions: how one is written and where it hooks in](rulebook-dnd5e-conditions.md)
 - [The status-and-effects work](https://github.com/KirkDiggler/rpg-project/issues/1670)
