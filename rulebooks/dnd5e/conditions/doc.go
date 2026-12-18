@@ -54,7 +54,8 @@
 //
 // [LinkedCondition.IsHeldByHolder] is true for the receiver's record and for a
 // record kept by itself, and false for the giving's record. After [LoadJSON], a caller can ask through the
-// optional events.ConditionHoldingProvider without learning the record's role.
+// optional events.ConditionHoldingProvider without learning the record's role,
+// and which application it belongs to through events.ConditionApplicationProvider.
 // A condition that does not answer, such as Prone, is held by its holder.
 // [DescribeCondition] reads either record back in words. The rulebook's
 // Blessed, Baned and Poisoned are written in Go from the same parts an author's
