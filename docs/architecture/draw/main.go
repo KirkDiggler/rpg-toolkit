@@ -73,6 +73,7 @@ func draw(repo *os.Root, check bool) error {
 		whatCountsAsGiven(), aSaveAskedByAStatus(), whatAStatusTakesAway(),
 		whereAnEndingIsTold(), aStatusSaysItself(), theLayers(), aRef(), whereEachNameIsBorn(),
 		theNamesAcrossTheSeams(), threeWaysAConditionIsWritten(), whereAConditionHooksIn(), whatARollCarries(),
+		toldBeforeAndAppliedAtTheRoll(), aSpellNamesWhatItGives(), aConditionAsData(),
 	} {
 		svg, err := f.render(repo.FS())
 		if err != nil {

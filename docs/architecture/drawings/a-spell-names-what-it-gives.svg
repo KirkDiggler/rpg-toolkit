@@ -1,0 +1,131 @@
+<!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 690" role="img" aria-label="A spell&#39;s cast profile names each condition it gives in Effects, or on a hit in its attack&#39;s OnHit, with who receives it and which parameter carries the other party; resolution carries the profile out.">
+<style>
+svg {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
+  --l1: #0f6b6b; --l1-soft: #dff0ee; --l2: #8a5a00; --l2-soft: #f6ecd6; --l3: #6a3fa0; --l3-soft: #ece4f6;
+  --l4: #3b5a78; --l4-soft: #e3ebf3; --l5-soft: #eef1f3;
+  --stop: #a23a2a;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  svg {
+    --bg: #10181d; --surface: #18232a; --ink: #e6edf0; --muted: #9db0ba; --line: #33434d;
+    --l1: #5cc7bf; --l1-soft: #15302f; --l2: #e2b45c; --l2-soft: #2f2817; --l3: #b79cf0; --l3-soft: #261f36;
+    --l4: #9dbde0; --l4-soft: #1a2633; --l5-soft: #151f25;
+    --stop: #f0907f; color-scheme: dark;
+  }
+}
+.bg { fill: var(--bg); }
+svg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.band { stroke: none; } .b1 { fill: var(--l1-soft); } .b2 { fill: var(--l2-soft); } .b3 { fill: var(--l3-soft); } .b4 { fill: var(--l4-soft); } .b5 { fill: var(--l5-soft); stroke: var(--line); }
+svg .bandn { font-family: var(--sans); font-size: 17px; font-weight: 600; }
+svg .bandt { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+svg .bandp { fill: var(--muted); font-size: 11.5px; }
+svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--l3); } svg .c4 { fill: var(--l4); } svg .c5 { fill: var(--ink); } svg .cx { fill: var(--stop); } svg .cn { fill: var(--ink); }
+.bx { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.bx.note { stroke-dasharray: 5 3; stroke: var(--l3); }
+.hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
+svg .ttl { font-size: 13px; font-weight: 600; }
+svg .ttl.note { font-style: italic; }
+svg .values { fill: var(--muted); font-size: 10px; }
+svg .ft { fill: var(--muted); }
+svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
+svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
+.sep { stroke: var(--line); stroke-width: 0.6; }
+.e { fill: none; stroke-width: 1.8; } .e1 { stroke: var(--l1); } .e2 { stroke: var(--l2); } .e3 { stroke: var(--l3); } .e4 { stroke: var(--l4); } .ex { stroke: var(--stop); } .en { stroke: var(--ink); stroke-width: 1.3; }
+.dash { stroke-dasharray: 7 5; } .dot { stroke-dasharray: 2 5; stroke-linecap: round; } .name { stroke-dasharray: 5 3; }
+.f1 { fill: var(--l1); } .f2 { fill: var(--l2); } .f3 { fill: var(--l3); } .f4 { fill: var(--l4); } .fx { fill: var(--stop); } .fn { fill: var(--ink); }
+svg .elab { font-family: var(--sans); font-size: 12px; font-weight: 500; }
+.flagc { fill: var(--stop); }
+svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-anchor: middle; }
+</style>
+<rect class="bg" width="100%" height="100%"/>
+<rect class="band b3" x="10" y="20" width="1300" height="410" rx="14"/>
+<text class="bandt c3" x="30" y="50">WHAT A SPELL DECLARES</text>
+<text class="bandp" x="1290" y="50" text-anchor="end">rulebooks/dnd5e/combat/actions</text>
+<rect class="band b5" x="10" y="445" width="1300" height="225" rx="14"/>
+<text class="bandt c5" x="30" y="475">WHO CARRIES IT OUT</text>
+<text class="bandp" x="1290" y="475" text-anchor="end">resolution, encounter</text>
+<path class="e e3" d="M470 168 C505 168,505 84,533 84"/>
+<circle class="f3" cx="470" cy="168" r="3.2"/>
+<polygon class="f3" points="540,84 533,80 533,88"/>
+<path class="e e3" d="M470 148 C505 148,505 304,533 304"/>
+<circle class="f3" cx="470" cy="148" r="3.2"/>
+<polygon class="f3" points="540,304 533,300 533,308"/>
+<path class="e e3" d="M910 108 C940 108,940 84,963 84"/>
+<circle class="f3" cx="910" cy="108" r="3.2"/>
+<polygon class="f3" points="970,84 963,80 963,88"/>
+<path class="e e3" d="M910 348 C940 348,940 264,963 264"/>
+<circle class="f3" cx="910" cy="348" r="3.2"/>
+<polygon class="f3" points="970,264 963,260 963,268"/>
+<rect class="bx" x="30" y="70" width="440" height="156" rx="6"/>
+<path class="hd h3" d="M30 98 V76 a6 6 0 0 1 6 -6 H464 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="42" y="89">actions.CastProfile</text>
+<text class="fn" x="42" y="112">Target</text><text class="ft" x="192" y="112">CastTargetRule</text>
+<line class="sep" x1="30" y1="118" x2="470" y2="118"/>
+<text class="fn" x="42" y="132">Save</text><text class="ft" x="192" y="132">*saves.SaveGate</text>
+<line class="sep" x1="30" y1="138" x2="470" y2="138"/>
+<text class="fn" x="42" y="152">Attack</text><text class="ft t3" x="192" y="152">*AttackProfile</text>
+<line class="sep" x1="30" y1="158" x2="470" y2="158"/>
+<text class="fn" x="42" y="172">Effects</text><text class="ft t3" x="192" y="172">[]CastEffect</text>
+<circle class="flagc" cx="456" cy="168" r="8.5"/><text class="flagt" x="456" y="172">1</text>
+<line class="sep" x1="30" y1="178" x2="470" y2="178"/>
+<text class="fn" x="42" y="192">Maintenance</text><text class="ft" x="192" y="192">[]effects.PartDeclaration</text>
+<line class="sep" x1="30" y1="198" x2="470" y2="198"/>
+<text class="fn" x="42" y="212">RecipientBlockedBy</text><text class="ft" x="192" y="212">[]core.Ref</text>
+<rect class="bx" x="540" y="70" width="370" height="176" rx="6"/>
+<path class="hd h3" d="M540 98 V76 a6 6 0 0 1 6 -6 H904 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="552" y="89">actions.CastEffect</text>
+<text class="fn" x="552" y="112">Recipient</text><text class="ft t3" x="712" y="112">CastRecipient</text>
+<line class="sep" x1="540" y1="118" x2="910" y2="118"/>
+<text class="fn" x="552" y="132">Ref</text><text class="ft" x="712" y="132">core.Ref</text>
+<line class="sep" x1="540" y1="138" x2="910" y2="138"/>
+<text class="fn" x="552" y="152">Parameters</text><text class="ft" x="712" y="152">json.RawMessage</text>
+<line class="sep" x1="540" y1="158" x2="910" y2="158"/>
+<text class="fn" x="552" y="172">CounterpartKey</text><text class="ft" x="712" y="172">string</text>
+<circle class="flagc" cx="896" cy="168" r="8.5"/><text class="flagt" x="896" y="172">3</text>
+<line class="sep" x1="540" y1="178" x2="910" y2="178"/>
+<text class="fn" x="552" y="192">SaveDCKey</text><text class="ft" x="712" y="192">string</text>
+<line class="sep" x1="540" y1="198" x2="910" y2="198"/>
+<text class="fn" x="552" y="212">OptionKey</text><text class="ft" x="712" y="212">string</text>
+<line class="sep" x1="540" y1="218" x2="910" y2="218"/>
+<text class="fn" x="552" y="232">IndependentDuration</text><text class="ft" x="712" y="232">bool</text>
+<rect class="bx" x="970" y="70" width="320" height="76" rx="6"/>
+<path class="hd h3" d="M970 98 V76 a6 6 0 0 1 6 -6 H1284 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="982" y="89">actions.CastRecipient string</text>
+<text class="fn" x="982" y="112">CastRecipientCaster</text><text class="ft" x="1152" y="112">&#34;caster&#34;</text>
+<line class="sep" x1="970" y1="118" x2="1290" y2="118"/>
+<text class="fn" x="982" y="132">CastRecipientTarget</text><text class="ft" x="1152" y="132">&#34;target&#34;</text>
+<rect class="bx" x="540" y="290" width="370" height="76" rx="6"/>
+<path class="hd h3" d="M540 318 V296 a6 6 0 0 1 6 -6 H904 a6 6 0 0 1 6 6 V318 Z"/>
+<text class="ttl" x="552" y="309">actions.AttackProfile</text>
+<text class="fn" x="552" y="332">Damage</text><text class="ft" x="712" y="332">[]damage.Damage</text>
+<line class="sep" x1="540" y1="338" x2="910" y2="338"/>
+<text class="fn" x="552" y="352">OnHit</text><text class="ft t3" x="712" y="352">[]ConditionApplication</text>
+<rect class="bx" x="970" y="250" width="320" height="116" rx="6"/>
+<path class="hd h3" d="M970 278 V256 a6 6 0 0 1 6 -6 H1284 a6 6 0 0 1 6 6 V278 Z"/>
+<text class="ttl" x="982" y="269">actions.ConditionApplication</text>
+<text class="fn" x="982" y="292">Ref</text><text class="ft" x="1112" y="292">core.Ref</text>
+<line class="sep" x1="970" y1="298" x2="1290" y2="298"/>
+<text class="fn" x="982" y="312">CounterpartKey</text><text class="ft" x="1112" y="312">string</text>
+<line class="sep" x1="970" y1="318" x2="1290" y2="318"/>
+<text class="fn" x="982" y="332">Parameters</text><text class="ft" x="1112" y="332">json.RawMessage</text>
+<line class="sep" x1="970" y1="338" x2="1290" y2="338"/>
+<text class="fn" x="982" y="352">Save</text><text class="ft" x="1112" y="352">*saves.SaveGate</text>
+<rect class="bx note" x="30" y="495" width="1260" height="136" rx="6"/>
+<path class="hd h5" d="M30 523 V501 a6 6 0 0 1 6 -6 H1284 a6 6 0 0 1 6 6 V523 Z"/>
+<text class="ttl note" x="42" y="514">Who reads each field</text>
+<text class="fn" x="42" y="537">RecipientBlockedBy</text><text class="ft" x="272" y="537">resolution: validateRecipientCooldown refuses a blocked target before payment</text>
+<line class="sep" x1="30" y1="543" x2="1290" y2="543"/>
+<text class="fn" x="42" y="557">Save</text><text class="ft" x="272" y="557">resolution: newGatedCast contests the save; it delivers at most one effect, to the target</text>
+<circle class="flagc" cx="1276" cy="553" r="8.5"/><text class="flagt" x="1276" y="557">2</text>
+<line class="sep" x1="30" y1="563" x2="1290" y2="563"/>
+<text class="fn" x="42" y="577">Maintenance</text><text class="ft" x="272" y="577">resolution: bindApplication makes one giving: the caster keeps it, each effect is a receiver&#39;s record</text>
+<line class="sep" x1="30" y1="583" x2="1290" y2="583"/>
+<text class="fn" x="42" y="597">Attack.OnHit</text><text class="ft" x="272" y="597">resolution: the strike gives each condition after a hit</text>
+<line class="sep" x1="30" y1="603" x2="1290" y2="603"/>
+<text class="fn" x="42" y="617">Area.MembershipRef</text><text class="ft" x="272" y="617">the encounter tells a member it entered the &#34;In Fog&#34; area; no condition is held</text>
+<circle class="flagc" cx="1276" cy="613" r="8.5"/><text class="flagt" x="1276" y="617">4</text>
+</svg>
