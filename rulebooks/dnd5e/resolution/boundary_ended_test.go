@@ -186,7 +186,7 @@ func (s *GiveStatusTestSuite) TestABoundaryThatEndsNothingAuthoredSaysNothing() 
 // boundary and is not told: the hero's dodging ends as their turn starts, the
 // authored status beside it is the one said.
 func (s *GiveStatusTestSuite) TestATurnScopedRulesConditionEndingAtTheSameBoundaryIsNotSaid() {
-	dodging, err := conditions.NewDodgingCondition(heroID).ToJSON()
+	dodging, err := newDodging(heroID).ToJSON()
 	s.Require().NoError(err)
 	fixtures, hero, bard := s.heldByHeroAndBard("next turn", nil, dodging)
 	s.Require().Len(fixtures.sheet(hero, heroID).Conditions, 3, "the hero holds dodging, and the status as its two entries")

@@ -146,7 +146,7 @@ func (s *ResolveTestSuite) raging() json.RawMessage {
 }
 
 func (s *ResolveTestSuite) dodging() json.RawMessage {
-	raw, err := conditions.NewDodgingCondition(heroID).ToJSON()
+	raw, err := newDodging(heroID).ToJSON()
 	s.Require().NoError(err)
 
 	return raw

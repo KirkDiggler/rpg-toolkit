@@ -393,7 +393,7 @@ func TestConditionDeclarationsApplyInOrder(t *testing.T) {
 	definition := validMeleeDefinition()
 	definition.Attack.OnHit = []combatActions.ConditionApplication{
 		{Ref: *refs.Conditions.Prone()},
-		{Ref: *refs.Conditions.Dodging(), Save: saves.NewSaveGate(abilities.STR, 30)},
+		{Ref: *refs.Conditions.Disengaging(), Save: saves.NewSaveGate(abilities.STR, 30)},
 	}
 	roller := &actionRoller{singles: []int{20, 2}, damage: [][]int{{3}, {2}}}
 
@@ -405,7 +405,7 @@ func TestConditionDeclarationsApplyInOrder(t *testing.T) {
 	require.Equal(t, refs.Conditions.Prone(), &outcome.Conditions[0].Ref)
 	require.True(t, outcome.Conditions[0].Applied)
 	require.Nil(t, outcome.Conditions[0].Contest)
-	require.Equal(t, refs.Conditions.Dodging(), &outcome.Conditions[1].Ref)
+	require.Equal(t, refs.Conditions.Disengaging(), &outcome.Conditions[1].Ref)
 	require.True(t, outcome.Conditions[1].Applied)
 	require.NotNil(t, outcome.Conditions[1].Contest)
 }
