@@ -568,6 +568,7 @@ func (s *PlacedOrdersSuite) TestADroppedPlacementLandsOnTheCellItWasDroppedOn() 
 func (s *PlacedOrdersSuite) TestPlacementIndex_StaticAndDroppedAtQuery() {
 	standing := cellAt(5, 1)
 	enc := s.open(map[encounter.MemberID]spatial.Position{alice: authoredAt(1, 4), bella: authoredAt(5, 5)})
+	defer enc.BeginWalkSight()()
 	authored := enc.ExportedIndexedStands(theSlab)
 	s.Require().ElementsMatch([]spatial.Position{cellAt(1, 4), slabCentre, cellAt(3, 4)}, authored,
 		"the index holds the row the slab was drawn on")

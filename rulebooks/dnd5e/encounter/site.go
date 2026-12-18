@@ -242,11 +242,12 @@ func CompileSite(in *CompileSiteInput) (*CompileSiteOutput, error) {
 // instanceField is the field one encounter runs on: a shallow copy of the
 // site's, sharing every compiled map and slice read-only, with the pointers a
 // game writes — the holdings reader, the door records and their blocking
-// mask, the sight pass memo — its own and empty.
+// mask, the sight pass memo and walk rays — its own and empty.
 func (s *Site) instanceField() *field {
 	f := *s.field
 	f.holdings = nil
 	f.sightPass = nil
+	f.walkSight = nil
 	f.doorFootprints = nil
 	f.blockingDoors, f.blockingMask = nil, nil
 	return &f

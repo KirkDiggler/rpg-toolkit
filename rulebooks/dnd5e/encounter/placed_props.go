@@ -1209,7 +1209,8 @@ func (f *field) attachHoldings(h *holdings) { f.holdings = h }
 // IT LIVES FOR ONE PASS AND NO LONGER. Doors open and shut, props are picked
 // up and dropped, and members move between passes, never inside one, so a
 // memo that outlived its pass would answer from a field that is gone.
-// [field.beginSightPass] starts it and its returned func drops it.
+// [Encounter.beginSightPass] may seed only the raw rays after checking the
+// current geometry in a walk. The pass itself is always discarded.
 type sightPassMemo struct {
 	// entityOpaque is the cells a sight-blocking canvas entity stands on
 	// ([canvasSightObstructions.entityBlocksAt]), listed the first time a
@@ -1219,6 +1220,7 @@ type sightPassMemo struct {
 	// rays is each pair of cells' line-of-sight answer, keyed in
 	// [cellBefore] order ([canvasRoom.IsLineOfSightBlocked]).
 	rays             map[[2]spatial.Position]bool
+	overflow         map[[2]spatial.Position]bool // pass-local after the walk reaches its bound
 	placedCells      map[PropID][]spatial.Position
 	observationCells map[PropID][]spatial.Position
 }

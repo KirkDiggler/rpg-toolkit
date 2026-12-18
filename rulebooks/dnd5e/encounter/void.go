@@ -373,8 +373,18 @@ func (c *canvasRoom) IsLineOfSightBlocked(from, to spatial.Position) bool {
 	if blocked, ok := memo.rays[key]; ok {
 		return blocked
 	}
+	store := memo.rays
+	if c.field.walkSight != nil && len(store) >= maxWalkRays {
+		if blocked, ok := memo.overflow[key]; ok {
+			return blocked
+		}
+		if memo.overflow == nil {
+			memo.overflow = make(map[[2]spatial.Position]bool)
+		}
+		store = memo.overflow
+	}
 	blocked := c.lineOfSightBlocked(from, to)
-	memo.rays[key] = blocked
+	store[key] = blocked
 
 	return blocked
 }
@@ -465,7 +475,7 @@ func (o canvasSightObstructions) At(in spatial.SightCellInput) (spatial.SightCel
 // entityBlocksAt reports whether a canvas entity that says it blocks sight
 // stands on a cell — the room's occupancy, which places each entity on its
 // one cell. Inside a sight pass the cells such entities stand on are listed
-// once, the first time a lane asks ([sightPassMemo]): entities move between
+// once, at walk validation or the first lane query ([sightPassMemo]): entities move between
 // passes, never inside one, and a field whose sight blockers are all placed
 // footprints — the keep's — lists none, so a ray asks nothing.
 func (o canvasSightObstructions) entityBlocksAt(cell spatial.Position) bool {
@@ -474,18 +484,23 @@ func (o canvasSightObstructions) entityBlocksAt(cell spatial.Position) bool {
 		return entitiesBlockSight(o.canvas.GetEntitiesAt(cell))
 	}
 	if memo.entityOpaque == nil {
-		memo.entityOpaque = map[spatial.Position]bool{}
-		for id, ent := range o.canvas.GetAllEntities() {
-			if !entitiesBlockSight([]core.Entity{ent}) {
-				continue
-			}
-			if at, placed := o.canvas.GetEntityPosition(id); placed {
-				memo.entityOpaque[at] = true
-			}
-		}
+		memo.entityOpaque = o.canvas.opaqueCells()
 	}
 
 	return len(memo.entityOpaque) > 0 && memo.entityOpaque[cell]
+}
+
+func (c *canvasRoom) opaqueCells() map[spatial.Position]bool {
+	cells := make(map[spatial.Position]bool)
+	for id, ent := range c.GetAllEntities() {
+		if !entitiesBlockSight([]core.Entity{ent}) {
+			continue
+		}
+		if at, placed := c.GetEntityPosition(id); placed {
+			cells[at] = true
+		}
+	}
+	return cells
 }
 
 // entitiesBlockSight reports whether any of these entities says it blocks
