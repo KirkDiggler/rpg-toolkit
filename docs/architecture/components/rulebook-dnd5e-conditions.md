@@ -256,7 +256,7 @@ The registry's entry says whether a condition is told, with one exception. Its `
 
 A named entry of parts says for itself how it is told. By default it answers for its holder's own action and is silent for an attack against its holder, as Blessed, Baned and Poisoned are. An entry that declares it answers attacks against its holder is told from its own fixed parts: `effects.AssessDeclaredPart` answers the one part against its holder for the frame, with no holder's runtime, through the same assessment the part's attachment asks at the roll. The registry refuses such an entry with no part against its holder, or with more than one. The told row carries the held record's identity, as a hand-written held row does (`target:` and the ref, with the source after `@`), and the entry's display name as its source. A part's advantage or disadvantage on an attack reads "Advantage on the attack roll" or "Disadvantage on the attack roll", the sentence the hand-written conditions use; on a saving throw or an ability check it reads "Advantage" or "Disadvantage". No registered entry declares its bearings yet.
 
-<details><summary>Proof: 29 claims</summary>
+<details><summary>Proof: 31 claims</summary>
 
 | Claim | Proof |
 |---|---|
@@ -282,7 +282,9 @@ A named entry of parts says for itself how it is told. By default it answers for
 | A named entry of parts declares its bearings; one that answers attacks against its holder is told from its one part against the holder, and what is told is what the roll applies. | `conditions/told_from_parts.go:toldAsDeclared`, `heldRuleFromParts`; `effects/declared_part.go:AssessDeclaredPart`; `(*toldFromPartsSuite).TestAnAttackerIsToldTheEntrysRowAgainstItsHolder`; `(*toldFromPartsSuite).TestWhatIsToldIsWhatTheRollApplies` |
 | The registry refuses an entry that answers attacks against its holder with no part against its holder, or with more than one. | `conditions/registry.go:newRegistry`; `(*toldFromPartsSuite).TestAnEntryThatAnswersAgainstItsHolderWithNoSuchPartIsRefused`; `(*toldFromPartsSuite).TestAnEntryWithTwoPartsAgainstItsHolderIsRefused` |
 | An entry that declares no bearing tells nothing, and its parts still apply. | `(*toldFromPartsSuite).TestAnEntryThatDeclaresNoBearingAgainstItsHolderTellsNothing`; `(*toldFromPartsSuite).TestAnEntryThatBearsOnNoOwnActionTellsItsHolderNothing` |
-| A part's edge on an attack reads "… on the attack roll"; on a save or check the bare word. | `effects/kinds.go:attackEdgeWord`, `edgeWord`; `effects/attack_advantage.go:assessAttack` |
+| A part's edge on an attack reads "… on the attack roll"; on a save or check the bare word. | `effects/kinds.go:attackEdgeWord`, `edgeWord`; `effects/attack_advantage.go:assessAttack`; `(*vocabularySuite).TestASaveOrCheckEdgeSaysTheBareWord` |
+| A part against its holder with no `when` is told applies and applied on the one frame both are handed; with another member as the target nothing is told and nothing applied. | `(*toldFromPartsSuite).TestAnUnguardedPartIsToldAsItIsAppliedOnlyToItsHolder` |
+| A self-attack on a named entry told from its parts gives one row per bearing, and the roll applies each part once. | `conditions/linked_condition.go:AssessActionEffects`; `(*toldFromPartsSuite).TestASelfAttackIsToldOneRowPerBearing` |
 | The bearing kinds are none, answers and not yet answering. | `conditions/descriptor.go:bearingNone`, `bearingAnswers`, `bearingNotYetAnswering` |
 | Inspired answers later. | `conditions/descriptor.go:answersLater`; `conditions/inspired.go:inspiredDescriptor` |
 | Pack Tactics' entry says it cannot yet answer for its holder's own action, and its handler adds advantage. | `conditions/trait_pack_tactics.go:packTacticsDescriptor`, `onAttackChain`; `(*PackTacticsTestSuite).TestPackTacticsGrantsAdvantage` |

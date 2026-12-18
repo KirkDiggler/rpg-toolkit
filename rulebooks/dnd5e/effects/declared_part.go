@@ -48,8 +48,9 @@ type AssessDeclaredPartOutput struct {
 // rolls, spends and publishes nothing.
 //
 // Errors: a nil input, an invalid declaration, a kind with no output to answer
-// (an ending or other upkeep), an invalid frame, or the assessment's own
-// refusal.
+// (an ending or other upkeep), an invalid frame, an identity the vocabulary
+// refuses (an invalid Ref, an empty HolderID or DisplayName, and for a part
+// against its holder an empty SourceID), or the assessment's own refusal.
 func AssessDeclaredPart(in *AssessDeclaredPartInput) (*AssessDeclaredPartOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("declared part assessment requires input")

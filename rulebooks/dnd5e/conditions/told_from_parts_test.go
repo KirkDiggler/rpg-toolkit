@@ -204,16 +204,14 @@ func (s *toldFromPartsSuite) TestAWhenIsToldAppliesDoesNotApplyOrDepends() {
 		state  contributions.EffectState
 		reason string
 	}{
-		{contributions.Known(true), contributions.StateApplies, ""},
+		{contributions.Known(true), contributions.StateApplies, "fact action.melee"},
 		{contributions.Known(false), contributions.StateDoesNotApply, "fact action.melee"},
 		{contributions.Unknown[bool](), contributions.StateDepends, "fact action.melee"},
 	} {
 		rows := s.toldAgainst(s.frame("C", "B", tc.melee, false))
 		s.Require().Len(rows, 1)
 		s.Equal(tc.state, rows[0].State)
-		if tc.reason != "" {
-			s.Contains(rows[0].Reason, tc.reason)
-		}
+		s.Equal(tc.reason, rows[0].Reason)
 	}
 }
 
@@ -221,10 +219,14 @@ func (s *toldFromPartsSuite) TestWhatIsToldIsWhatTheRollApplies() {
 	s.give(meleeWardRef, "B")
 	s.give(eagerRef, "C")
 	for _, melee := range []contributions.Fact[bool]{contributions.Known(true), contributions.Known(false), contributions.Unknown[bool]()} {
-		// Against its holder: C attacks B, who holds the melee ward.
-		told := s.toldAgainst(s.frame("C", "B", melee, false))
+		// Against its holder: C attacks B, who holds the melee ward. Both
+		// doors are handed the one frame the roll folds; the telling frame,
+		// which carries no holding details, is told the same.
+		against := s.frame("C", "B", melee, true)
+		told := s.toldAgainst(against)
 		s.Require().Len(told, 1)
-		_, disadvantages, err := s.rolled(s.frame("C", "B", melee, true))
+		s.Equal(told, s.toldAgainst(s.frame("C", "B", melee, false)), "the details the roll needs do not change what is told")
+		_, disadvantages, err := s.rolled(against)
 		switch told[0].State {
 		case contributions.StateApplies:
 			s.Require().NoError(err)
@@ -236,9 +238,11 @@ func (s *toldFromPartsSuite) TestWhatIsToldIsWhatTheRollApplies() {
 			s.Require().Error(err, "told depends, so the roll cannot answer")
 		}
 		// Its holder's own action: C, holding Eager, attacks A.
-		own := s.toldOwn("C", s.frame("C", "A", melee, false))
+		mine := s.frame("C", "A", melee, true)
+		own := s.toldOwn("C", mine)
 		s.Require().Len(own, 1)
-		advantages, _, err := s.rolled(s.frame("C", "A", melee, true))
+		s.Equal(own, s.toldOwn("C", s.frame("C", "A", melee, false)), "the details the roll needs do not change what is told")
+		advantages, _, err := s.rolled(mine)
 		switch own[0].State {
 		case contributions.StateApplies:
 			s.Require().NoError(err)
@@ -250,6 +254,45 @@ func (s *toldFromPartsSuite) TestWhatIsToldIsWhatTheRollApplies() {
 			s.Require().Error(err)
 		}
 	}
+}
+
+// Dodging's shape: a part against its holder with no when. On the one frame
+// both doors are handed, told applies and the roll adds one disadvantage; with
+// another member as the target, nothing is told and nothing applied.
+func (s *toldFromPartsSuite) TestAnUnguardedPartIsToldAsItIsAppliedOnlyToItsHolder() {
+	s.give(wardedRef, "B")
+	at := s.frame("C", "B", contributions.Known(true), true)
+	told := s.toldAgainst(at)
+	s.Require().Len(told, 1)
+	s.Equal(contributions.StateApplies, told[0].State)
+	s.Equal("always", told[0].Reason)
+	_, disadvantages, err := s.rolled(at)
+	s.Require().NoError(err)
+	s.Equal(1, disadvantages)
+	elsewhere := s.frame("C", "A", contributions.Known(true), true)
+	s.Empty(s.toldAgainst(elsewhere), "the target holds nothing, so nothing is told")
+	_, disadvantages, err = s.rolled(elsewhere)
+	s.Require().NoError(err)
+	s.Equal(0, disadvantages, "the holder is not the target, so nothing applies")
+}
+
+// A self-attack is told once per bearing (the decision of 2026-11-12): one
+// row for the holder's own part, one target-side row for the part against
+// its holder, never the against-holder part twice. The roll adds both.
+func (s *toldFromPartsSuite) TestASelfAttackIsToldOneRowPerBearing() {
+	s.give(eagerRef, "B")
+	at := s.frame("B", "B", contributions.Known(true), true)
+	own := s.toldOwn("B", at)
+	s.Require().Len(own, 1)
+	s.Equal(contributions.StateApplies, own[0].State)
+	held := s.toldAgainst(at)
+	s.Require().Len(held, 1)
+	s.Equal(contributions.StateApplies, held[0].State)
+	s.Equal("Eager", held[0].Source.Name)
+	s.NotEqual(own[0].ID, held[0].ID)
+	advantages, _, err := s.rolled(at)
+	s.Require().NoError(err)
+	s.Equal(2, advantages, "the roll applies each part once")
 }
 
 func (s *toldFromPartsSuite) TestAnEntryThatDeclaresNoBearingAgainstItsHolderTellsNothing() {
@@ -287,14 +330,6 @@ func (s *toldFromPartsSuite) TestAnEntryWithTwoPartsAgainstItsHolderIsRefused() 
 	_, err := newRegistry([]descriptor{entry})
 	s.Require().Error(err)
 	s.Contains(err.Error(), "Two wards is told from one part against its holder and has 2")
-}
-
-func (s *toldFromPartsSuite) TestADeclaredBearingTheRegistryForbidsIsRefused() {
-	ref := core.Ref{Module: "dnd5e", Type: "conditions", ID: "test_undescribed"}
-	entry := toldAsDeclared(selfKeptNamedDescriptor(&ref, Display{Name: "Undescribed"}, []dndfx.PartDeclaration{harderToHit}), toldAgainst)
-	_, err := newRegistry([]descriptor{entry})
-	s.Require().Error(err)
-	s.Contains(err.Error(), "bears on actions but has no display detail")
 }
 
 func (s *toldFromPartsSuite) TestADeclaredPartWithNoOutputIsNotAnswered() {

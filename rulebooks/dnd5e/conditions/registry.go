@@ -80,8 +80,10 @@ var registry = mustRegistry(descriptors)
 // newRegistry keys list by ref.String() and refuses a malformed entry: a nil
 // ref, two entries with one ref, a nil load, an empty display name, a bearing
 // other than notBearing with an empty detail, an answering againstHolder
-// without a heldRule, and a heldRule on a bearing that does not answer. The
-// error names the entry's ref, or its index when it has none.
+// without a heldRule, a named entry of parts that answers against its holder
+// with no part against its holder or with more than one, and a heldRule on a
+// bearing that does not answer. The error names the entry's ref, or its index
+// when it has none.
 func newRegistry(list []descriptor) (map[string]descriptor, error) {
 	keyed := make(map[string]descriptor, len(list))
 	for index, entry := range list {

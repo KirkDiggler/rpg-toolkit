@@ -276,3 +276,37 @@ func (s *vocabularySuite) TestKindValidationAndQueryRefusals() {
 }
 
 func TestRulebookEffectVocabulary(t *testing.T) { suite.Run(t, new(vocabularySuite)) }
+
+// An edge on a saving throw or an ability check says the bare word; only an
+// edge on an attack says which roll it is on.
+func (s *vocabularySuite) TestASaveOrCheckEdgeSaysTheBareWord() {
+	bound, err := dndfx.Bind(&dndfx.BindInput{Origin: s.origin(), DisplayName: "Authored bundle"})
+	s.Require().NoError(err)
+	outputs := []fx.Output{
+		{Kind: "advantage", Params: jsontext.Value(`{"on":"saving_throw"}`)},
+		{Kind: "disadvantage", Params: jsontext.Value(`{"on":"saving_throw"}`)},
+		{Kind: "advantage", Params: jsontext.Value(`{"on":"ability_check"}`)},
+		{Kind: "disadvantage", Params: jsontext.Value(`{"on":"ability_check"}`)},
+	}
+	encoded := make([]jsontext.Value, 0, len(outputs))
+	for _, out := range outputs {
+		raw, err := json.Marshal(out)
+		s.Require().NoError(err)
+		encoded = append(encoded, raw)
+	}
+	recipe := machine.Recipe{Ref: core.Ref{Module: "example", Type: "conditions", ID: "edges"}, Initial: "active",
+		States: map[string]machine.State{"active": {Outputs: encoded}}}
+	c, err := fx.Compose(fx.ComposeInput{Recipe: recipe, MachineVocabulary: bound.Machine, OutputVocabulary: bound.Outputs, HolderID: "holder"})
+	s.Require().NoError(err)
+	save := dndfx.Query{Save: &dndevents.SavingThrowChainEvent{SaverID: "holder", Ability: abilities.STR}}
+	check := dndfx.Query{Check: &dndevents.AbilityCheckChainEvent{CheckerID: "holder", Skill: skills.Athletics, Ability: abilities.STR}}
+	for index, tc := range []struct {
+		query dndfx.Query
+		want  string
+	}{{save, "Advantage"}, {save, "Disadvantage"}, {check, "Advantage"}, {check, "Disadvantage"}} {
+		row, err := dndfx.Assess(&dndfx.AssessInput{Query: tc.query, Output: c.CurrentOutputs()[index], Origin: s.origin(), DisplayName: "Authored bundle"})
+		s.Require().NoError(err)
+		s.Equal(contributions.StateApplies, row.Effect.State)
+		s.Equal(tc.want, row.Effect.Benefit)
+	}
+}

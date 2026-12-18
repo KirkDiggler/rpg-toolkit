@@ -22,6 +22,9 @@
 // requires exact local identity and captured configuration in authoritative facts;
 // it does not relabel the target as the actor. ProjectPartOutput and
 // AssessConfiguredOutput carry owned definitions through that same meaning.
+// AssessDeclaredPart answers a part declaration through it with no holder's
+// runtime; it refuses an invalid ref, an empty holder or display name, and for
+// a part against its holder an empty source, as binding does.
 //
 // PartTemplate describes unbound authored meaning; ValidatePartTemplate reports
 // its kind-owned benefit/maintenance class and capabilities without runtime IDs.
