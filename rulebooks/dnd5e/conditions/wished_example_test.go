@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
@@ -107,6 +108,38 @@ func (w *definitionWorld) afterTurnStart(holder string) (string, error) {
 	return "kept", nil
 }
 
+// tellingFrame is the frame an attack is told with before its roll, shaped as
+// resolution's informationFrame (resolution/frame.go) shapes it: what each
+// member holds is named, and no details of any holding are carried. It is
+// this world's frame with its holding details taken away, as
+// TestSausageInformationMatchesBothAttackBearings builds its "unknown" frame.
+func (w *definitionWorld) tellingFrame(actor, target string) (contributions.Frame, error) {
+	frame, err := w.frame(actor, target)
+	if err != nil {
+		return contributions.Frame{}, err
+	}
+	frame.HeldEffects = nil
+	return frame, nil
+}
+
+// toldRows says what a telling door answered, from each row's own fields:
+// the source's name, its state, and the benefit it carries, or its
+// description when it carries no benefit. No rows is "nothing".
+func toldRows(rows []contributions.Effect) string {
+	if len(rows) == 0 {
+		return "nothing"
+	}
+	said := make([]string, 0, len(rows))
+	for _, row := range rows {
+		carries := row.Benefit
+		if carries == "" {
+			carries = row.Description
+		}
+		said = append(said, fmt.Sprintf("[%s %s: %s]", row.Source.Name, row.State, carries))
+	}
+	return strings.Join(said, " ")
+}
+
 // playWished runs the steps in a world holding the hand-written condition and
 // in a world holding the wished definition, one printed line per step.
 func playWished(byHand func(*definitionWorld) error, wished func(*definitionWorld) error, steps []wishedStep) ([]string, error) {
@@ -150,6 +183,28 @@ func Example_wishedDodging() {
 			{"the holder's dex save", func(w *definitionWorld) (string, error) { return w.saveEdge("B", abilities.DEX) }},
 			{"the holder's str save", func(w *definitionWorld) (string, error) { return w.saveEdge("B", abilities.STR) }},
 			{"the holder's own attack", func(w *definitionWorld) (string, error) { return w.attackEdge("B", "C", nil) }},
+			{"told before attacking the holder", func(w *definitionWorld) (string, error) {
+				frame, err := w.tellingFrame("C", "B")
+				if err != nil {
+					return "", err
+				}
+				out, err := conditions.AssessTargetHeldEffects(&conditions.AssessTargetHeldEffectsInput{Frame: frame})
+				if err != nil {
+					return "", err
+				}
+				return toldRows(out.Effects), nil
+			}},
+			{"the holder told before its own attack", func(w *definitionWorld) (string, error) {
+				frame, err := w.tellingFrame("B", "C")
+				if err != nil {
+					return "", err
+				}
+				out, err := conditions.AssessActionEffects(&conditions.AssessActionEffectsInput{Conditions: w.holder("B").GetConditions(), Frame: frame})
+				if err != nil {
+					return "", err
+				}
+				return toldRows(out.Effects), nil
+			}},
 			{"after the holder's turn starts", func(w *definitionWorld) (string, error) { return w.afterTurnStart("B") }},
 		})
 	if err != nil {
@@ -163,6 +218,8 @@ func Example_wishedDodging() {
 	// the holder's dex save: by hand advantage, wished advantage
 	// the holder's str save: by hand nothing, wished nothing
 	// the holder's own attack: by hand nothing, wished nothing
+	// told before attacking the holder: by hand [Dodging applies: Disadvantage on the attack roll], wished [Configured effects depends: The target holds configured effects whose details are not known.] [Configured effects depends: The target holds configured effects whose details are not known.]
+	// the holder told before its own attack: by hand nothing, wished [Dodging does_not_apply: Advantage on matching saving throws.]
 	// after the holder's turn starts: by hand gone, wished gone
 }
 
@@ -181,6 +238,28 @@ func Example_wishedRecklessAttack() {
 				return w.attackEdge("B", "C", func(f *contributions.Frame) { f.Action.Opportunity = contributions.Known(true) })
 			}},
 			{"an attack against the holder", func(w *definitionWorld) (string, error) { return w.attackEdge("C", "B", nil) }},
+			{"told before attacking the holder", func(w *definitionWorld) (string, error) {
+				frame, err := w.tellingFrame("C", "B")
+				if err != nil {
+					return "", err
+				}
+				out, err := conditions.AssessTargetHeldEffects(&conditions.AssessTargetHeldEffectsInput{Frame: frame})
+				if err != nil {
+					return "", err
+				}
+				return toldRows(out.Effects), nil
+			}},
+			{"control, the wished definition is told at all: the holder told before its own melee attack", func(w *definitionWorld) (string, error) {
+				frame, err := w.tellingFrame("B", "C")
+				if err != nil {
+					return "", err
+				}
+				out, err := conditions.AssessActionEffects(&conditions.AssessActionEffectsInput{Conditions: w.holder("B").GetConditions(), Frame: frame})
+				if err != nil {
+					return "", err
+				}
+				return toldRows(out.Effects), nil
+			}},
 			{"after the holder's turn starts", func(w *definitionWorld) (string, error) { return w.afterTurnStart("B") }},
 		})
 	if err != nil {
@@ -194,5 +273,7 @@ func Example_wishedRecklessAttack() {
 	// the holder's ranged attack: by hand nothing, wished nothing
 	// the holder's opportunity attack: by hand nothing, wished nothing
 	// an attack against the holder: by hand advantage, wished advantage
+	// told before attacking the holder: by hand [Reckless Attack applies: Advantage on the attack roll], wished [Configured effects depends: The target holds configured effects whose details are not known.] [Configured effects depends: The target holds configured effects whose details are not known.]
+	// control, the wished definition is told at all: the holder told before its own melee attack: by hand [Reckless Attack applies: Advantage on the attack roll], wished [Reckless Attack applies: Advantage]
 	// after the holder's turn starts: by hand gone, wished gone
 }
