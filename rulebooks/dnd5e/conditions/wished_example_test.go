@@ -4,6 +4,7 @@ package conditions_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
 // A wished definition is played beside its hand-written condition: the same
@@ -174,38 +176,156 @@ func playWished(byHand func(*definitionWorld) error, wished func(*definitionWorl
 	return lines, nil
 }
 
+// toldRowsWithReasons is toldRows with each row's reason after it, so a
+// telling line says why it answered as it did.
+func toldRowsWithReasons(rows []contributions.Effect) string {
+	if len(rows) == 0 {
+		return "nothing"
+	}
+	said := make([]string, 0, len(rows))
+	for _, row := range rows {
+		carries := row.Benefit
+		if carries == "" {
+			carries = row.Description
+		}
+		said = append(said, fmt.Sprintf("[%s %s: %s; because %q]", row.Source.Name, row.State, carries, row.Reason))
+	}
+	return strings.Join(said, " ")
+}
+
+// toldAgainst is what an attacker is told before attacking target.
+func (w *definitionWorld) toldAgainst(actor, target string) (string, error) {
+	frame, err := w.tellingFrame(actor, target)
+	if err != nil {
+		return "", err
+	}
+	out, err := conditions.AssessTargetHeldEffects(&conditions.AssessTargetHeldEffectsInput{Frame: frame})
+	if err != nil {
+		return "", err
+	}
+	return toldRowsWithReasons(out.Effects), nil
+}
+
+// toldOwn is what actor is told, from what it holds, before attacking target.
+func (w *definitionWorld) toldOwn(actor, target string) (string, error) {
+	frame, err := w.tellingFrame(actor, target)
+	if err != nil {
+		return "", err
+	}
+	out, err := conditions.AssessActionEffects(&conditions.AssessActionEffectsInput{Conditions: w.holder(actor).GetConditions(), Frame: frame})
+	if err != nil {
+		return "", err
+	}
+	return toldRowsWithReasons(out.Effects), nil
+}
+
+// endsOn does happen and says whether holder still holds anything, with the
+// reason of every removal published for holder while it happened.
+func (w *definitionWorld) endsOn(holder string, happen func() error) (string, error) {
+	ctx := context.Background()
+	reasons := []string{}
+	id, err := dndevents.ConditionRemovedTopic.On(w.bus).Subscribe(ctx, func(_ context.Context, e dndevents.ConditionRemovedEvent) error {
+		if e.MemberID == holder {
+			reasons = append(reasons, e.Reason)
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	if err := happen(); err != nil {
+		return "", errors.Join(err, w.bus.Unsubscribe(ctx, id))
+	}
+	if err := w.bus.Unsubscribe(ctx, id); err != nil {
+		return "", err
+	}
+	state := "kept"
+	if len(w.holder(holder).GetConditions()) == 0 {
+		state = "gone"
+	}
+	if len(reasons) == 0 {
+		return state + ", no removal published", nil
+	}
+	return fmt.Sprintf("%s, removed because %s", state, strings.Join(reasons, ", ")), nil
+}
+
+// heldness says what a sheet's stored conditions answer for Dodging's ref,
+// and, for each record holder holds, whether it counts as its holder's own:
+// a record that does not answer is its holder's own
+// (events.ConditionHoldingProvider).
+func (w *definitionWorld) heldness(holder string) (string, error) {
+	data, err := w.holder(holder).ToData()
+	if err != nil {
+		return "", err
+	}
+	holds, err := conditions.HoldsRef(data.Conditions, refs.Conditions.Dodging())
+	if err != nil {
+		return "", err
+	}
+	own := []string{}
+	for _, condition := range w.holder(holder).GetConditions() {
+		answer, ok := condition.(dndevents.ConditionHoldingProvider)
+		own = append(own, fmt.Sprint(!ok || answer.IsHeldByHolder()))
+	}
+	if len(own) == 0 {
+		own = append(own, "no records")
+	}
+	return fmt.Sprintf("holds dodging %v, held by its holder %s", holds, strings.Join(own, " ")), nil
+}
+
+// dodgingDisplay is what the registry's display says for Dodging's ref.
+func dodgingDisplay(*definitionWorld) (string, error) {
+	display, ok := conditions.DisplayFor(*refs.Conditions.Dodging())
+	if !ok {
+		return "no display", nil
+	}
+	return fmt.Sprintf("%q: %q", display.Name, display.Detail), nil
+}
+
 func Example_wishedDodging() {
-	lines, err := playWished(
-		func(w *definitionWorld) error { return w.giveByHand("B", conditions.NewDodgingCondition("B")) },
-		func(w *definitionWorld) error { return w.giveWished("dodging", "B") },
+	// Each world remembers how it was given Dodging, to give it again.
+	gives := map[*definitionWorld]func(*definitionWorld) error{}
+	remembered := func(give func(*definitionWorld) error) func(*definitionWorld) error {
+		return func(w *definitionWorld) error {
+			gives[w] = give
+			return give(w)
+		}
+	}
+	byHand := remembered(func(w *definitionWorld) error { return w.giveByHand("B", conditions.NewDodgingCondition("B")) })
+	wished := remembered(func(w *definitionWorld) error { return w.giveWished("dodging", "B") })
+	lines, err := playWished(byHand, wished,
 		[]wishedStep{
 			{"an attack against the holder", func(w *definitionWorld) (string, error) { return w.attackEdge("C", "B", nil) }},
 			{"the holder's dex save", func(w *definitionWorld) (string, error) { return w.saveEdge("B", abilities.DEX) }},
 			{"the holder's str save", func(w *definitionWorld) (string, error) { return w.saveEdge("B", abilities.STR) }},
 			{"the holder's own attack", func(w *definitionWorld) (string, error) { return w.attackEdge("B", "C", nil) }},
-			{"told before attacking the holder", func(w *definitionWorld) (string, error) {
-				frame, err := w.tellingFrame("C", "B")
-				if err != nil {
+			{"an attack by the holder's attacker on a third member", func(w *definitionWorld) (string, error) { return w.attackEdge("C", "A", nil) }},
+			{"told before attacking the holder", func(w *definitionWorld) (string, error) { return w.toldAgainst("C", "B") }},
+			{"the holder told before its own attack", func(w *definitionWorld) (string, error) { return w.toldOwn("B", "C") }},
+			{"a self-attack, told against its target", func(w *definitionWorld) (string, error) { return w.toldAgainst("B", "B") }},
+			{"a self-attack, told to its actor", func(w *definitionWorld) (string, error) { return w.toldOwn("B", "B") }},
+			{"held", func(w *definitionWorld) (string, error) { return w.heldness("B") }},
+			{"the registry's display", dodgingDisplay},
+			{"saved and loaded while held", func(w *definitionWorld) (string, error) {
+				if err := w.reload(); err != nil {
 					return "", err
 				}
-				out, err := conditions.AssessTargetHeldEffects(&conditions.AssessTargetHeldEffectsInput{Frame: frame})
-				if err != nil {
-					return "", err
-				}
-				return toldRows(out.Effects), nil
+				return w.heldness("B")
 			}},
-			{"the holder told before its own attack", func(w *definitionWorld) (string, error) {
-				frame, err := w.tellingFrame("B", "C")
-				if err != nil {
-					return "", err
-				}
-				out, err := conditions.AssessActionEffects(&conditions.AssessActionEffectsInput{Conditions: w.holder("B").GetConditions(), Frame: frame})
-				if err != nil {
-					return "", err
-				}
-				return toldRows(out.Effects), nil
+			{"after loading, an attack against the holder", func(w *definitionWorld) (string, error) { return w.attackEdge("C", "B", nil) }},
+			{"another member's turn starts", func(w *definitionWorld) (string, error) {
+				return w.endsOn("B", func() error { return w.turnStart("C") })
 			}},
-			{"after the holder's turn starts", func(w *definitionWorld) (string, error) { return w.afterTurnStart("B") }},
+			{"the holder's turn starts", func(w *definitionWorld) (string, error) {
+				return w.endsOn("B", func() error { return w.turnStart("B") })
+			}},
+			{"held after it ends", func(w *definitionWorld) (string, error) { return w.heldness("B") }},
+			{"given again, then the holder rests", func(w *definitionWorld) (string, error) {
+				if err := gives[w](w); err != nil {
+					return "", err
+				}
+				return w.endsOn("B", func() error { return w.rest("B") })
+			}},
 		})
 	if err != nil {
 		panic(err)
@@ -218,9 +338,19 @@ func Example_wishedDodging() {
 	// the holder's dex save: by hand advantage, wished advantage
 	// the holder's str save: by hand nothing, wished nothing
 	// the holder's own attack: by hand nothing, wished nothing
-	// told before attacking the holder: by hand [Dodging applies: Disadvantage on the attack roll], wished [Configured effects depends: The target holds configured effects whose details are not known.] [Configured effects depends: The target holds configured effects whose details are not known.]
-	// the holder told before its own attack: by hand nothing, wished [Dodging does_not_apply: Advantage on matching saving throws.]
-	// after the holder's turn starts: by hand gone, wished gone
+	// an attack by the holder's attacker on a third member: by hand nothing, wished nothing
+	// told before attacking the holder: by hand [Dodging applies: Disadvantage on the attack roll; because "The target is dodging"], wished [Configured effects depends: The target holds configured effects whose details are not known.; because "Depends on the target's configured effects"] [Configured effects depends: The target holds configured effects whose details are not known.; because "Depends on the target's configured effects"]
+	// the holder told before its own attack: by hand nothing, wished [Dodging does_not_apply: Advantage on matching saving throws.; because "This effect applies to saving_throw, not outgoing_damage"]
+	// a self-attack, told against its target: by hand [Dodging applies: Disadvantage on the attack roll; because "The target is dodging"], wished [Configured effects depends: The target holds configured effects whose details are not known.; because "Depends on the target's configured effects"] [Configured effects depends: The target holds configured effects whose details are not known.; because "Depends on the target's configured effects"]
+	// a self-attack, told to its actor: by hand nothing, wished [Dodging does_not_apply: Advantage on matching saving throws.; because "This effect applies to saving_throw, not outgoing_damage"]
+	// held: by hand holds dodging true, held by its holder true, wished holds dodging false, held by its holder false true
+	// the registry's display: by hand "Dodging": "Attack rolls against a dodging creature have disadvantage, and it has advantage on Dexterity saving throws.", wished "Dodging": "Attack rolls against a dodging creature have disadvantage, and it has advantage on Dexterity saving throws."
+	// saved and loaded while held: by hand holds dodging true, held by its holder true, wished holds dodging false, held by its holder false true
+	// after loading, an attack against the holder: by hand disadvantage, wished disadvantage
+	// another member's turn starts: by hand kept, no removal published, wished kept, no removal published
+	// the holder's turn starts: by hand gone, removed because turn_start, wished gone, removed because turn_start, turn_start
+	// held after it ends: by hand holds dodging false, held by its holder no records, wished holds dodging false, held by its holder no records
+	// given again, then the holder rests: by hand gone, removed because rest, wished gone, removed because rest, rest
 }
 
 func Example_wishedRecklessAttack() {
