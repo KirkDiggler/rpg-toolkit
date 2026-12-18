@@ -80,8 +80,10 @@ var registry = mustRegistry(descriptors)
 // newRegistry keys list by ref.String() and refuses a malformed entry: a nil
 // ref, two entries with one ref, a nil load, an empty display name, a bearing
 // other than notBearing with an empty detail, an answering againstHolder
-// without a heldRule, and a heldRule on a bearing that does not answer. The
-// error names the entry's ref, or its index when it has none.
+// without a heldRule, a named entry of parts that answers against its holder
+// with no part against its holder or with more than one, and a heldRule on a
+// bearing that does not answer. The error names the entry's ref, or its index
+// when it has none.
 func newRegistry(list []descriptor) (map[string]descriptor, error) {
 	keyed := make(map[string]descriptor, len(list))
 	for index, entry := range list {
@@ -105,6 +107,17 @@ func newRegistry(list []descriptor) (map[string]descriptor, error) {
 		if entry.againstHolder.kind == bearingAnswers && entry.heldRule == nil {
 			return nil, fmt.Errorf("condition descriptor %d (%s) answers for attacks against its holder but has no heldRule",
 				index, key)
+		}
+		if entry.linkedParts != nil && entry.againstHolder.kind == bearingAnswers {
+			against := partsAgainstHolder(entry.linkedParts)
+			if against == 0 {
+				return nil, fmt.Errorf("condition descriptor %d (%s): %s answers attacks against its holder and has no part against its holder",
+					index, key, entry.display.Name)
+			}
+			if against > 1 {
+				return nil, fmt.Errorf("condition descriptor %d (%s): %s is told from one part against its holder and has %d",
+					index, key, entry.display.Name, against)
+			}
 		}
 		if entry.againstHolder.kind != bearingAnswers && entry.heldRule != nil {
 			return nil, fmt.Errorf("condition descriptor %d (%s) has a heldRule but does not answer for attacks against its holder",

@@ -38,6 +38,14 @@
 // so it is bound in an interaction without any owner's claim, and removing it
 // removes nothing else. No registered entry is written this way yet.
 //
+// A named entry of parts says how it is told before a roll. By default it
+// answers for its holder's own action and is silent for an attack against its
+// holder. An entry that declares it answers attacks against its holder is told
+// from its one fixed part against its holder, through effects'
+// AssessDeclaredPart, the assessment that part's attachment asks at the roll,
+// so what is told is what is applied. No registered entry declares its
+// bearings yet.
+//
 // A held record reports its next-turn part's wait on fresh attachment and
 // the end of the holder's fight. Attaching a restored record does not report
 // another wait. A report leaves the decision to arm a count to world time.
