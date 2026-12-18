@@ -60,11 +60,12 @@ type LinkedCondition struct {
 }
 
 var (
-	_ dndevents.ConditionBehavior         = (*LinkedCondition)(nil)
-	_ dndevents.ConditionAddressProvider  = (*LinkedCondition)(nil)
-	_ dndevents.ConditionOriginProvider   = (*LinkedCondition)(nil)
-	_ dndevents.ConditionHoldingProvider  = (*LinkedCondition)(nil)
-	_ contributions.ActionEffectsAssessor = (*LinkedCondition)(nil)
+	_ dndevents.ConditionBehavior            = (*LinkedCondition)(nil)
+	_ dndevents.ConditionAddressProvider     = (*LinkedCondition)(nil)
+	_ dndevents.ConditionOriginProvider      = (*LinkedCondition)(nil)
+	_ dndevents.ConditionHoldingProvider     = (*LinkedCondition)(nil)
+	_ dndevents.ConditionApplicationProvider = (*LinkedCondition)(nil)
+	_ contributions.ActionEffectsAssessor    = (*LinkedCondition)(nil)
 )
 
 func buildLinked(data LinkedConditionData, restored bool) (*LinkedCondition, error) {
@@ -175,6 +176,14 @@ func (c *LinkedCondition) IsCoordinatorRecord() bool { return c.role == LinkedCo
 // condition and has a separate record for it.
 func (c *LinkedCondition) IsHeldByHolder() bool {
 	return c.role == LinkedRecipient || c.role == LinkedSelfKept
+}
+
+// ConditionApplication answers the application this record belongs to, for
+// a keeper's record, a receiver's record and a record kept by itself alike:
+// the id [LinkedCondition.LinkedApplicationInfo] gives. A linked record is
+// never made without one, so it always answers true.
+func (c *LinkedCondition) ConditionApplication() (string, bool) {
+	return c.application, c.application != ""
 }
 
 // ConditionOrigin returns immutable source attribution by value.

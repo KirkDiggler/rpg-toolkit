@@ -211,7 +211,7 @@ Both records sit on members' sheets. Who holds each depends on the giving:
 
 **Key.** Solid teal and violet lines show fields holding their shapes, slate lines show what happens next, and the labeled dashed line shows which readers ask whether a record counts as held. The two `Again` values are read from code; the notes describe what each does.
 
-The keeper's record does not count as holding the status by itself. The session tells each receiver at the address it got back, even when a restart adds no attachment.
+The keeper's record does not count as holding the status by itself. Each record also says which application it belongs to, through `events.ConditionApplicationProvider`: the giving's id on the keeper's record and on every receiver's, and on a record kept by itself the id it was made with. A hand-written condition belongs to no application and does not answer. The session tells each receiver at the address it got back, even when a restart adds no attachment.
 
 **Recorded behavior, not chosen rules:**
 
@@ -224,7 +224,7 @@ Damage to the keeper ends [Kathy's blessing](../../../rulebooks/dnd5e/status/tes
 
 A giving that adds nothing to a sheet can still count as given, including a restart that keeps its existing records. An ignored repeat does not count, and a keeper's own record does not make the keeper a receiver.
 
-<details><summary>Proof: 32 claims</summary>
+<details><summary>Proof: 33 claims</summary>
 
 | Claim | Proof |
 |---|---|
@@ -238,6 +238,7 @@ A giving that adds nothing to a sheet can still count as given, including a rest
 | The session lands a kept giving before the next ask. | `session/statuses.go:giveStatusGroup`, `landStatus` |
 | The session asks the holding provider rather than reading a linked role directly. | `session/statuses.go:heldStatusIDs`, `isHeldCondition`; `session/status_landing.go:heldFacts` |
 | A linked recipient counts as holding. | `conditions/linked_condition.go:IsHeldByHolder` |
+| Every linked record, keeper's, receiver's or kept by itself, answers its application through `events.ConditionApplicationProvider`, the id `LinkedApplicationInfo` gives; a hand-written condition does not answer. | `events/events.go:ConditionApplicationProvider`; `conditions/linked_condition.go:ConditionApplication`; `(*authoredApplicationSuite).TestEachRecordOfAGivingAnswersItsApplication`; `(*authoredApplicationSuite).TestARecordKeptByItselfAnswersTheApplicationItWasMadeWith`; `(*authoredApplicationSuite).TestAHandWrittenConditionDoesNotAnswerAnApplication` |
 | The coordinator only keeps and does not count as holding or receiving. | `conditions/linked_condition.go:IsHeldByHolder`; `TestAGivenPartIsNotEndedByTheCoordinatorsRecordOfTheNamedThing` |
 | A receiver's telling uses the exact address from resolution even when a restart does not add an attachment. | `TestKeptGivingPartyCountArmsOnTheGiverAndCanRestart`; `resolution/give_status.go:GiveStatusReceiverOutcome.Address`; `session/statuses.go:readStatusAnswers` |
 | Ignore leaves the standing giving in place. | `TestPartyIgnoresSameIDWhileTheGivingStands` |

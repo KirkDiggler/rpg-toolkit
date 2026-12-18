@@ -99,6 +99,15 @@ type ConditionHoldingProvider interface {
 	IsHeldByHolder() bool
 }
 
+// ConditionApplicationProvider reports which application a record belongs to:
+// the id of the giving it was made for, the same on the giving's record and on
+// each receiver's record, and on a record kept by itself the id it was made
+// with. A record answers false when it belongs to none. A condition that does
+// not implement this interface belongs to no application.
+type ConditionApplicationProvider interface {
+	ConditionApplication() (string, bool)
+}
+
 // ConditionAddressProvider is the optional capability for a condition whose
 // identity is source-qualified. A condition with no source qualifier (Prone,
 // Hidden, Raging) omits it and is addressed with an exact empty SourceID by
