@@ -47,7 +47,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="bandp" x="1290" y="50" text-anchor="end">rulebooks/dnd5e/combat/actions</text>
 <rect class="band b5" x="10" y="445" width="1300" height="225" rx="14"/>
 <text class="bandt c5" x="30" y="475">WHO CARRIES IT OUT</text>
-<text class="bandp" x="1290" y="475" text-anchor="end">resolution</text>
+<text class="bandp" x="1290" y="475" text-anchor="end">resolution, encounter</text>
 <path class="e e3" d="M470 168 C505 168,505 84,533 84"/>
 <circle class="f3" cx="470" cy="168" r="3.2"/>
 <polygon class="f3" points="540,84 533,80 533,88"/>
@@ -116,16 +116,16 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="982" y="352">Save</text><text class="ft" x="1112" y="352">*saves.SaveGate</text>
 <rect class="bx note" x="30" y="495" width="1260" height="136" rx="6"/>
 <path class="hd h5" d="M30 523 V501 a6 6 0 0 1 6 -6 H1284 a6 6 0 0 1 6 6 V523 Z"/>
-<text class="ttl note" x="42" y="514">resolution: newCast and the machines it builds</text>
-<text class="fn" x="42" y="537">RecipientBlockedBy</text><text class="ft" x="272" y="537">validateRecipientCooldown refuses a blocked target before payment</text>
+<text class="ttl note" x="42" y="514">Who reads each field</text>
+<text class="fn" x="42" y="537">RecipientBlockedBy</text><text class="ft" x="272" y="537">resolution: validateRecipientCooldown refuses a blocked target before payment</text>
 <line class="sep" x1="30" y1="543" x2="1290" y2="543"/>
-<text class="fn" x="42" y="557">Save</text><text class="ft" x="272" y="557">newGatedCast contests the save; it delivers at most one effect, to the target</text>
+<text class="fn" x="42" y="557">Save</text><text class="ft" x="272" y="557">resolution: newGatedCast contests the save; it delivers at most one effect, to the target</text>
 <circle class="flagc" cx="1276" cy="553" r="8.5"/><text class="flagt" x="1276" y="557">2</text>
 <line class="sep" x1="30" y1="563" x2="1290" y2="563"/>
-<text class="fn" x="42" y="577">Maintenance</text><text class="ft" x="272" y="577">bindApplication makes one giving: the caster keeps it, each effect is a receiver&#39;s record</text>
+<text class="fn" x="42" y="577">Maintenance</text><text class="ft" x="272" y="577">resolution: bindApplication makes one giving: the caster keeps it, each effect is a receiver&#39;s record</text>
 <line class="sep" x1="30" y1="583" x2="1290" y2="583"/>
-<text class="fn" x="42" y="597">Attack.OnHit</text><text class="ft" x="272" y="597">the strike gives each condition after a hit</text>
+<text class="fn" x="42" y="597">Attack.OnHit</text><text class="ft" x="272" y="597">resolution: the strike gives each condition after a hit</text>
 <line class="sep" x1="30" y1="603" x2="1290" y2="603"/>
-<text class="fn" x="42" y="617">Area.MembershipRef</text><text class="ft" x="272" y="617">Fog Cloud&#39;s &#34;in fog&#34;: a label the encounter tells, not a held condition</text>
+<text class="fn" x="42" y="617">Area.MembershipRef</text><text class="ft" x="272" y="617">the encounter tells a member it entered the &#34;In Fog&#34; area; no condition is held</text>
 <circle class="flagc" cx="1276" cy="613" r="8.5"/><text class="flagt" x="1276" y="617">4</text>
 </svg>

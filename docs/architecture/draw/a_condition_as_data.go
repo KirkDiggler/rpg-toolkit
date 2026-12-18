@@ -3,7 +3,7 @@ package main
 import "fmt"
 
 const asDataClaim = "A condition written as data is a definition library of parts, benefit sets and definitions; " +
-	"it is compiled, bound to a keeper and a receiver, admitted, and lands as linked effects. Two of the six wished files load."
+	"it is compiled, bound to a keeper and a receiver, checked against its holders, and lands as linked effects. Two of the six wished files load."
 
 func aConditionAsData() figure {
 	const (

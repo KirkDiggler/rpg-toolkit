@@ -22,6 +22,7 @@ func toldBeforeAndAppliedAtTheRoll() figure {
 		spelledThreeWays = 1
 		onlyAnAttack     = 2
 		noRuleToAsk      = 3
+		heldUnasked      = 4
 	)
 	f := figure{
 		name: "told-before-and-applied-at-the-roll", file: "docs/architecture/draw/told_before_and_applied_at_the_roll.go",
@@ -61,17 +62,20 @@ func toldBeforeAndAppliedAtTheRoll() figure {
 	}}
 
 	before := box{kind: noteBox, title: "Before the roll: told", layer: 2, x: 30, y: 565, w: 610, nameWidth: 150, rows: []row{
-		{name: "what", value: "an attack, nothing else", flag: onlyAnAttack},
+		{name: "what", value: "an attack, or a cast with an attack roll", flag: onlyAnAttack},
 		{name: "who asks", value: "session attachEffects, in Afford only"},
 		{name: "through", value: "resolution.InformAttack"},
 		{name: "own effects", value: "conditions.AssessActionEffects"},
 		{name: "target's seen", value: "conditions.AssessTargetHeldEffects"},
+		{name: "authored held", value: "one depends row; its parts are not asked", flag: heldUnasked},
 	}}
 	atRoll := box{kind: noteBox, title: "At the roll: applied, on the chain", layer: 2, x: 680, y: 565, w: 610, nameWidth: 150, rows: []row{
 		{name: "own rule", value: "executeRule, then the handler adds"},
 		{name: "held rule", value: "applyHeldAttack, or ExecuteHeldEffect"},
 		{name: "a part", value: "its kind's attach asks executeAssessment"},
 		{name: "own code only", value: "Pack Tactics, Protection", flag: noRuleToAsk},
+		{name: "nothing", value: "Sanctuary, told as unavailable", flag: noRuleToAsk},
+		{name: "authored held", value: "its parts' kinds, from the holding's details", flag: heldUnasked},
 	}}
 
 	entry := box{ref: typeRef{conditionsPath, "descriptor"}, layer: 1, x: 30, y: 795, w: 460, nameWidth: 120, rows: []row{
@@ -84,7 +88,7 @@ func toldBeforeAndAppliedAtTheRoll() figure {
 		{name: "the type", value: "own action: AssessAction"},
 		{name: "heldRule", value: "attacks against the holder"},
 		{name: "a part", value: "its kind's assess"},
-		{name: "bearingNone", value: "no row is told"},
+		{name: "bearingNone", value: "no row, but see the mark", flag: heldUnasked},
 	}}
 	f.boxes = []box{assessor, output, answer, decision, applicability, state, verdict, effect, inform, before, atRoll, entry, bearing, shapes}
 

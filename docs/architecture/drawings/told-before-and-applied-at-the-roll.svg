@@ -155,10 +155,10 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="902" y="352">ByTarget</text><text class="ft" x="1022" y="352">map[string][]contributions.Effect</text>
 <line class="sep" x1="890" y1="358" x2="1300" y2="358"/>
 <text class="fn" x="902" y="372">HeldByTarget</text><text class="ft" x="1022" y="372">map[string][]contributions.Effect</text>
-<rect class="bx note" x="30" y="565" width="610" height="136" rx="6"/>
+<rect class="bx note" x="30" y="565" width="610" height="156" rx="6"/>
 <path class="hd h2" d="M30 593 V571 a6 6 0 0 1 6 -6 H634 a6 6 0 0 1 6 6 V593 Z"/>
 <text class="ttl note" x="42" y="584">Before the roll: told</text>
-<text class="fn" x="42" y="607">what</text><text class="ft" x="192" y="607">an attack, nothing else</text>
+<text class="fn" x="42" y="607">what</text><text class="ft" x="192" y="607">an attack, or a cast with an attack roll</text>
 <circle class="flagc" cx="626" cy="603" r="8.5"/><text class="flagt" x="626" y="607">2</text>
 <line class="sep" x1="30" y1="613" x2="640" y2="613"/>
 <text class="fn" x="42" y="627">who asks</text><text class="ft" x="192" y="627">session attachEffects, in Afford only</text>
@@ -168,7 +168,10 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="42" y="667">own effects</text><text class="ft" x="192" y="667">conditions.AssessActionEffects</text>
 <line class="sep" x1="30" y1="673" x2="640" y2="673"/>
 <text class="fn" x="42" y="687">target&#39;s seen</text><text class="ft" x="192" y="687">conditions.AssessTargetHeldEffects</text>
-<rect class="bx note" x="680" y="565" width="610" height="116" rx="6"/>
+<line class="sep" x1="30" y1="693" x2="640" y2="693"/>
+<text class="fn" x="42" y="707">authored held</text><text class="ft" x="192" y="707">one depends row; its parts are not asked</text>
+<circle class="flagc" cx="626" cy="703" r="8.5"/><text class="flagt" x="626" y="707">4</text>
+<rect class="bx note" x="680" y="565" width="610" height="156" rx="6"/>
 <path class="hd h2" d="M680 593 V571 a6 6 0 0 1 6 -6 H1284 a6 6 0 0 1 6 6 V593 Z"/>
 <text class="ttl note" x="692" y="584">At the roll: applied, on the chain</text>
 <text class="fn" x="692" y="607">own rule</text><text class="ft" x="842" y="607">executeRule, then the handler adds</text>
@@ -179,6 +182,12 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <line class="sep" x1="680" y1="653" x2="1290" y2="653"/>
 <text class="fn" x="692" y="667">own code only</text><text class="ft" x="842" y="667">Pack Tactics, Protection</text>
 <circle class="flagc" cx="1276" cy="663" r="8.5"/><text class="flagt" x="1276" y="667">3</text>
+<line class="sep" x1="680" y1="673" x2="1290" y2="673"/>
+<text class="fn" x="692" y="687">nothing</text><text class="ft" x="842" y="687">Sanctuary, told as unavailable</text>
+<circle class="flagc" cx="1276" cy="683" r="8.5"/><text class="flagt" x="1276" y="687">3</text>
+<line class="sep" x1="680" y1="693" x2="1290" y2="693"/>
+<text class="fn" x="692" y="707">authored held</text><text class="ft" x="842" y="707">its parts&#39; kinds, from the holding&#39;s details</text>
+<circle class="flagc" cx="1276" cy="703" r="8.5"/><text class="flagt" x="1276" y="707">4</text>
 <rect class="bx" x="30" y="795" width="460" height="96" rx="6"/>
 <path class="hd h1" d="M30 823 V801 a6 6 0 0 1 6 -6 H484 a6 6 0 0 1 6 6 V823 Z"/>
 <text class="ttl" x="42" y="814">conditions.descriptor</text>
@@ -204,5 +213,6 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <line class="sep" x1="920" y1="863" x2="1290" y2="863"/>
 <text class="fn" x="932" y="877">a part</text><text class="ft" x="1052" y="877">its kind&#39;s assess</text>
 <line class="sep" x1="920" y1="883" x2="1290" y2="883"/>
-<text class="fn" x="932" y="897">bearingNone</text><text class="ft" x="1052" y="897">no row is told</text>
+<text class="fn" x="932" y="897">bearingNone</text><text class="ft" x="1052" y="897">no row, but see the mark</text>
+<circle class="flagc" cx="1276" cy="893" r="8.5"/><text class="flagt" x="1276" y="897">4</text>
 </svg>

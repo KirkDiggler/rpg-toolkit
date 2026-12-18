@@ -18,7 +18,7 @@ func aSpellNamesWhatItGives() figure {
 		claim: spellGivesClaim, width: 1320, height: 690,
 	}
 	f.band(3, 10, 20, 1300, 410, "", "WHAT A SPELL DECLARES", actionsDir)
-	f.band(5, 10, 445, 1300, 225, "", "WHO CARRIES IT OUT", "resolution")
+	f.band(5, 10, 445, 1300, 225, "", "WHO CARRIES IT OUT", "resolution, encounter")
 
 	profile := box{ref: typeRef{actionsDir, "CastProfile"}, layer: 3, x: 30, y: 70, w: 440, nameWidth: 150, rows: []row{
 		{name: targetField}, {name: saveField}, {name: "Attack", tone: "t3"}, {name: effectsField, tone: "t3", flag: namedBySpell},
@@ -37,12 +37,12 @@ func aSpellNamesWhatItGives() figure {
 	onHit := box{ref: typeRef{actionsDir, "ConditionApplication"}, layer: 3, x: 970, y: 250, w: 320, nameWidth: 130, rows: []row{
 		{name: refField}, {name: counterpartField}, {name: "Parameters"}, {name: saveField},
 	}}
-	carried := box{kind: noteBox, title: "resolution: newCast and the machines it builds", layer: 5, x: 30, y: 495, w: 1260, nameWidth: 230, rows: []row{
-		{name: "RecipientBlockedBy", value: "validateRecipientCooldown refuses a blocked target before payment"},
-		{name: saveField, value: "newGatedCast contests the save; it delivers at most one effect, to the target", flag: oneOnASave},
-		{name: maintenanceField, value: "bindApplication makes one giving: the caster keeps it, each effect is a receiver's record"},
-		{name: "Attack.OnHit", value: "the strike gives each condition after a hit"},
-		{name: "Area.MembershipRef", value: "Fog Cloud's \"in fog\": a label the encounter tells, not a held condition", flag: notHeld},
+	carried := box{kind: noteBox, title: "Who reads each field", layer: 5, x: 30, y: 495, w: 1260, nameWidth: 230, rows: []row{
+		{name: "RecipientBlockedBy", value: "resolution: validateRecipientCooldown refuses a blocked target before payment"},
+		{name: saveField, value: "resolution: newGatedCast contests the save; it delivers at most one effect, to the target", flag: oneOnASave},
+		{name: maintenanceField, value: "resolution: bindApplication makes one giving: the caster keeps it, each effect is a receiver's record"},
+		{name: "Attack.OnHit", value: "resolution: the strike gives each condition after a hit"},
+		{name: "Area.MembershipRef", value: "the encounter tells a member it entered the \"In Fog\" area; no condition is held", flag: notHeld},
 	}}
 	f.boxes = []box{profile, effect, recipient, attack, onHit, carried}
 
