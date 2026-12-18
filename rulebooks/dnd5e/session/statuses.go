@@ -407,6 +407,11 @@ func (m *Manager) ruleWaitAt(ctx context.Context, scope *writeScope, member, app
 	if err != nil {
 		return false, err
 	}
+	// Any other answer from the first look, a site status found, its refusal
+	// or a blob that does not decode, means "not a rulebook condition's wait"
+	// and no error, on purpose: for a holder on the world clock
+	// landStatusRoundCounts asks statusIDAtApplication again and re-raises
+	// it, and a fighter's wait never raised it before this read existed.
 	if _, err := siteStatusAtApplication(stored, member, application); !errors.Is(err, errNoStatusAtApplication) {
 		return false, nil
 	}

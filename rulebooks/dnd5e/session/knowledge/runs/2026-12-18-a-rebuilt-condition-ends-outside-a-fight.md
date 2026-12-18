@@ -13,7 +13,8 @@ Slice [rpg-project#1879](https://github.com/KirkDiggler/rpg-project/issues/1879)
 - Taking Dodge outside a fight is itself a round of the world (the high-water rises by one), so Dodging ends at the round after the Dodge — [rpg-project#1879](https://github.com/KirkDiggler/rpg-project/issues/1879).
 - A Dodge in free roam just before a fight left a count due at the first round's wrap. Without the clear, it ended a Dodging taken again on the holder's first turn, before the holder's next turn (D6) — [rpg-project#1879](https://github.com/KirkDiggler/rpg-project/issues/1879).
 - A holder who takes Dodge outside a running fight and joins it before the active slot loses Dodging at the wrap, before their first turn, as a site's status does (D7, as built) — [rpg-project#1879](https://github.com/KirkDiggler/rpg-project/issues/1879).
-- In a fight, a site status's wait now costs one read of its holder's stored conditions, to tell whether it is a rulebook condition's; it clears and arms nothing new — [rpg-project#1879](https://github.com/KirkDiggler/rpg-project/issues/1879).
+- In a fight, a site status's wait now costs one read of its holder's stored conditions, to tell whether it is a rulebook condition's. It clears and arms nothing new, but the read can refuse the landing after the sheets are saved, and the only way it fails is a repository fault on re-reading a sheet the same landing has just saved — [rpg-project#1879](https://github.com/KirkDiggler/rpg-project/issues/1879).
+- A member who takes Dodge again while still Dodging outside a fight is refused: "delivery must remove the exact existing address before replacement". No round is spent, and the first Dodging and its count stand (D9, as built) — [rpg-project#1879](https://github.com/KirkDiggler/rpg-project/issues/1879).
 
 ## Mistaken
 

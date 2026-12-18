@@ -345,6 +345,10 @@ func (m *Manager) landStatusRoundCounts(
 // same on every use, and no giving clears it as a site status's giving does
 // ([armOrClear]), so an old count would otherwise end a later holding. A
 // site status's wait is found by the first look and clears nothing here.
+// The clear takes every count under that application, for any member and any
+// count name: right for an ability's own id (Dodging's is "<member>-dodge",
+// one member's own), and wrong for a giving that shares one application
+// between a keeper's round count and a receiver's next-turn wait.
 func (m *Manager) landNextTurnsAwaited(
 	ctx context.Context, enc *encounter.Encounter, scope *writeScope, waits []resolution.NextTurnAwaited,
 ) error {

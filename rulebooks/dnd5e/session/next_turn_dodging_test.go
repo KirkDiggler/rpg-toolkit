@@ -206,6 +206,58 @@ func TestNextTurnDodgingD7LateJoinerEndsAtRoundWrapAsBuilt(t *testing.T) {
 	require.False(t, s.dodging("alice"), "the count armed at the Dodge ends Dodging at the wrap")
 }
 
+// D8: two members take Dodge outside a fight. Each count is armed under the
+// member's own Dodge ability id, so the second member's wait clears nothing of
+// the first's; each Dodging ends on its own next round.
+func TestNextTurnDodgingD8TwoMembersDoNotClearEachOthersCount(t *testing.T) {
+	s := newNextTurnScene(t)
+	s.dodge("alice")
+	s.dodge("bob")
+	start := s.highWater()
+	byApplication := map[string]int{}
+	for _, lapse := range s.encs.byID[s.run].Lapses {
+		require.EqualValues(t, start+1, lapse.At)
+		byApplication[lapse.Application]++
+	}
+	require.Equal(t, map[string]int{"alice-dodge": 1, "bob-dodge": 1}, byApplication, "Bob's wait left Alice's count armed")
+	s.wait("alice")
+	require.Equal(t, start+1, s.highWater())
+	require.False(t, s.dodging("alice"), "Alice's own count ends her Dodging")
+	require.False(t, s.dodging("bob"), "and Bob's ends his")
+}
+
+// D9, as built: a member who takes Dodge again while still Dodging outside a
+// fight is refused at delivery, because the new record would land at the
+// address the first one holds; nothing changes, and the first Dodging and
+// its count stand.
+func TestNextTurnDodgingD9ASecondDodgeWhileHeldIsRefusedAsBuilt(t *testing.T) {
+	s := newNextTurnScene(t)
+	s.dodge("alice")
+	start := s.highWater()
+	before := s.encs.byID[s.run].Lapses
+	require.Len(t, before, 1)
+	id := activationSelector(t, s.mgr, "alice", refs.CombatAbilities.Dodge().String())
+	_, err := s.mgr.Activate(context.Background(), &session.ActivateInput{Session: s.run, Member: "alice", DeclarationID: id})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "delivery must remove the exact existing address before replacement")
+	require.Equal(t, start, s.highWater(), "the refused Dodge spends no round")
+	require.Equal(t, before, s.encs.byID[s.run].Lapses, "the first count stands")
+	require.True(t, s.dodging("alice"))
+	s.wait("alice")
+	require.False(t, s.dodging("alice"), "the first Dodging ends on its own round")
+}
+
+// D10: a Dodge taken in a fight arms no count; the holder's turn start ends it.
+func TestNextTurnDodgingD10InAFightNoCountIsArmed(t *testing.T) {
+	s := newNextTurnScene(t)
+	s.fight()
+	s.endTurn("alice")
+	require.Equal(t, "bob", s.turn().Active)
+	s.dodge("bob")
+	require.True(t, s.dodging("bob"))
+	require.Empty(t, s.encs.byID[s.run].Lapses, "no count is armed for a Dodge taken in a fight")
+}
+
 // The site status's own count is still found by the session's first lookup:
 // its timer carries the status's id as its label, never a condition ref.
 func TestNextTurnControlASiteStatusCountCarriesItsStatusID(t *testing.T) {
