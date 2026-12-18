@@ -11,6 +11,20 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
+func TestWalkSightBareField(t *testing.T) {
+	e := prefilterEncounter(t, FieldInput{Canvas: openAir(), Regions: []RegionInput{rectRegion("hall", 0, 0, 4, 4)}}, spatial.Position{})
+	defer e.BeginWalkSight()()
+	require.True(t, e.walkGeometry().equal(walkGeometry{}), "the first pass cannot rely on geometry changing")
+	defer e.beginSightPass()()
+	require.False(t, e.canvas.IsLineOfSightBlocked(e.field.cells[0], e.field.cells[1]))
+	require.Len(t, e.field.walkSight.rays, 1)
+
+	// Even a copy seeded with live pointers must shed both scopes.
+	other := (&Site{field: e.field}).instanceField()
+	require.Nil(t, other.sightPass)
+	require.Nil(t, other.walkSight)
+}
+
 func TestWalkSightRays(t *testing.T) {
 	e, _ := sightPassScene(t)
 	end := e.BeginWalkSight()
