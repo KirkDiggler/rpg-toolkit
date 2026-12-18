@@ -147,7 +147,7 @@ func buildLinked(data LinkedConditionData, restored bool) (*LinkedCondition, err
 			return nil, fmt.Errorf("linked lifetime: %w", err)
 		}
 	} else if restored && data.Runtime.Lifetime != nil {
-		return nil, fmt.Errorf("recipient cannot carry lifetime authority")
+		return nil, fmt.Errorf("only a keeper's record carries lifetime authority")
 	}
 	if _, err := c.MaintenanceInfo(); err != nil {
 		return nil, err
@@ -170,9 +170,12 @@ func (c *LinkedCondition) ConditionAddress() dndevents.ConditionAddress {
 func (c *LinkedCondition) IsCoordinatorRecord() bool { return c.role == LinkedCoordinator }
 
 // IsHeldByHolder reports whether this is the holder's own record, even if it
-// carries no parts. A keeper's record is not itself a holding, even when the
-// keeper also receives the condition and has a separate record for it.
-func (c *LinkedCondition) IsHeldByHolder() bool { return c.role == LinkedRecipient }
+// carries no parts: a receiver's record, or a record kept by itself. A keeper's
+// record is not itself a holding, even when the keeper also receives the
+// condition and has a separate record for it.
+func (c *LinkedCondition) IsHeldByHolder() bool {
+	return c.role == LinkedRecipient || c.role == LinkedSelfKept
+}
 
 // ConditionOrigin returns immutable source attribution by value.
 func (c *LinkedCondition) ConditionOrigin() dndevents.ConditionOrigin { return c.origin }
@@ -313,7 +316,35 @@ func (c *LinkedCondition) AssessActionEffects(in *contributions.AssessActionInpu
 var linkedDescriptor = descriptor{
 	ref:     refs.Conditions.LinkedEffects(),
 	display: Display{Name: "Linked effects", Detail: "Contributes its configured effects under one linked application."},
-	load:    loadLinked, create: createLinked, acceptsOrigin: true, linked: true, ownAction: answersNow, againstHolder: notBearing,
+	load:    loadAuthoredLinked, create: createAuthoredLinked, acceptsOrigin: true, linked: true, ownAction: answersNow, againstHolder: notBearing,
+}
+
+// errAuthoredSelfKept refuses the self-kept role on the generic carrier: only a
+// named entry that opts in ([selfKeptNamedDescriptor]) is kept by itself.
+var errAuthoredSelfKept = fmt.Errorf("only a named entry that opts in is kept by its own record")
+
+// createAuthoredLinked is [createLinked] for the generic carrier, which is a
+// keeper's or a receiver's record and never one kept by itself.
+func createAuthoredLinked(in *CreateFromRefInput) (dndevents.ConditionBehavior, error) {
+	var config struct {
+		Role LinkedRole `json:"role"`
+	}
+	if err := json.Unmarshal(in.Config, &config); err == nil && config.Role == LinkedSelfKept {
+		return nil, errAuthoredSelfKept
+	}
+	return createLinked(in)
+}
+
+// loadAuthoredLinked is [loadLinked] for the generic carrier, refusing a saved
+// record kept by itself for the reason [createAuthoredLinked] refuses one.
+func loadAuthoredLinked(raw json.RawMessage) (dndevents.ConditionBehavior, error) {
+	var data struct {
+		Role LinkedRole `json:"role"`
+	}
+	if err := json.Unmarshal(raw, &data); err == nil && data.Role == LinkedSelfKept {
+		return nil, errAuthoredSelfKept
+	}
+	return loadLinked(raw)
 }
 
 // sharesGroup is whether two givings claim the same named group, which a keeper

@@ -15,7 +15,8 @@ import (
 	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 )
 
-// LinkedRole distinguishes lifetime custody from receiving a contribution.
+// LinkedRole distinguishes lifetime custody from receiving a contribution, and
+// both from a record kept by itself, which has no custody but its own.
 type LinkedRole string
 
 const (
@@ -23,6 +24,12 @@ const (
 	LinkedCoordinator LinkedRole = "coordinator"
 	// LinkedRecipient owns only its local parts and an immutable owner link.
 	LinkedRecipient LinkedRole = "recipient"
+	// LinkedSelfKept is a record kept by itself: it has no owner and no
+	// members, its holder holds it, and each of its parts ends only itself or
+	// this record. Only a named entry that opts in is written this way. An
+	// entry with no parts would be a mark that only a removal from outside
+	// ends; no entry should be written so without saying it is meant.
+	LinkedSelfKept LinkedRole = "self_kept"
 )
 
 // LinkMode distinguishes current backlink-bearing nodes from current payloads
@@ -156,6 +163,18 @@ func validateLinkedData(data LinkedConditionData) error {
 		for _, part := range data.Bindings.Parts {
 			if part.OnTerminal == generic.EndApplication {
 				return fmt.Errorf("recipient parts cannot own application upkeep")
+			}
+		}
+	case LinkedSelfKept:
+		if data.Bindings.Owner != nil || data.Bindings.MemberKey != "" {
+			return fmt.Errorf("a record kept by itself has no owner")
+		}
+		if len(data.Bindings.Members) != 0 {
+			return fmt.Errorf("a record kept by itself has no members")
+		}
+		for _, part := range data.Bindings.Parts {
+			if part.OnTerminal == generic.EndApplication {
+				return fmt.Errorf("a record kept by itself cannot end an application: part %q must end only itself or its record", part.Key)
 			}
 		}
 	default:

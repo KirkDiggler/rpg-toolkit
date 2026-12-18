@@ -111,7 +111,8 @@ func (b *ApplicationBinding) onApplied(_ context.Context, event dndevents.Condit
 		if linked.transport != nil && linked.transport != b {
 			return fmt.Errorf("delivery is bound to another interaction")
 		}
-		if linked.role == LinkedCoordinator {
+		switch linked.role {
+		case LinkedCoordinator:
 			if err := b.validateCoordinator(linked); err != nil {
 				return err
 			}
@@ -119,7 +120,18 @@ func (b *ApplicationBinding) onApplied(_ context.Context, event dndevents.Condit
 				return fmt.Errorf("new coordinator delivery must begin with pending recipients")
 			}
 			b.owners[linked.application] = linked
-		} else {
+		case LinkedSelfKept:
+			// A record kept by itself belongs to no application's membership:
+			// it is admitted as its holder's own, claims no member and is
+			// claimed by no owner.
+			for _, owner := range b.owners {
+				for _, member := range owner.bindings.Members {
+					if member.Address == address {
+						return fmt.Errorf("a record kept by itself cannot land at another application's intended address")
+					}
+				}
+			}
+		default:
 			owner, intended, err := b.intendedDelivery(application, address)
 			if err != nil {
 				return err
