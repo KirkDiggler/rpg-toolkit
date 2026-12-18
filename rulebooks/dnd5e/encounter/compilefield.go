@@ -287,6 +287,7 @@ type field struct {
 	// sightPass is the memo of the sight pass under way, nil between passes
 	// (rpg-toolkit#2097). See [sightPassMemo].
 	sightPass *sightPassMemo
+	walkSight *walkSight // optional ray reuse within one uninterrupted walk
 
 	// originOpacityComputed and placedCellsComputed count the answers the
 	// field actually computed, memo hits excluded (rpg-toolkit#2097). They

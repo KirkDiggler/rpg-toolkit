@@ -2391,7 +2391,7 @@ func (e *Encounter) encodeSighting(testimony SightTestimony) ([]byte, error) {
 func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDelta, error) {
 	// One pass, one memo of the field's shared answers (rpg-toolkit#2097),
 	// dropped when the pass returns: see [sightPassMemo].
-	defer e.field.beginSightPass()()
+	defer e.beginSightPass()()
 
 	// Get current clock reading
 	clockReadingInt := e.clock.ToData().HighWater

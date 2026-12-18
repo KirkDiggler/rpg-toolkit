@@ -176,6 +176,9 @@ func TestAnObserverWhoHasNotMovedSweepsOnce(t *testing.T) {
 // nobody sweeps, and the far room stays unknown.
 func TestADoorChangeReSweepsEveryObserverWhoCouldSeeIt(t *testing.T) {
 	enc := sweepScene(t)
+	defer enc.BeginWalkSight()()
+	walkAround(t, enc, 2)
+	require.NotEmpty(t, enc.field.walkSight.rays)
 	farEast := enc.field.cellAt(spatial.Position{X: 9, Y: 1})
 	farWest := enc.field.cellAt(spatial.Position{X: 2, Y: 1})
 	for _, m := range []MemberID{sweepWatchA, sweepWatchB, sweepWalker} {
@@ -248,6 +251,7 @@ func TestASaveWithoutSweepKeysSweepsOnceThenHolds(t *testing.T) {
 // and the east room stays unknown for as long as it stands still.
 func TestAClearedAreaReSweepsOnTheNextVerb(t *testing.T) {
 	enc := sweepScene(t)
+	defer enc.BeginWalkSight()()
 	farEast := enc.field.cellAt(spatial.Position{X: 9, Y: 1})
 	require.NoError(t, enc.AddSightArea(&SightAreaInput{
 		ID: "fog", SourceID: "a-spell", Name: "fog", Center: enc.field.cellAt(spatial.Position{X: 5, Y: 1}), RadiusFeet: 5,
