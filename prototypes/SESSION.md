@@ -1,8 +1,7 @@
 # Prototype notes: the effects leaf
 
 The way of working is the skill `prototype`. Read it first, whole:
-`/home/kirk/game-dev/rpg-project/.worktrees/a-skill-for-prototyping/.agents/skills/prototype/SKILL.md`
-(once its pull request is merged: `/home/kirk/game-dev/rpg-project/.agents/skills/prototype/SKILL.md`).
+`rpg-project/.agents/skills/prototype/SKILL.md` (merged in rpg-project#1898).
 
 This file holds only what is particular to this prototype: Kirk's starting
 questions and dated facts about what is there today. Then wait for his first
@@ -60,3 +59,12 @@ His questions of 19 December, about the leaf:
 `prototypes/` holds this file and nothing else. A prototype is its own Go
 module in its own directory under `prototypes/`, so nothing in the real modules
 depends on it.
+
+## Steps so far
+
+- 2026-12-20, `prototypes/effects` (commit bd9ee22c9): the leaf as a tool. A
+  `Counter` is a name the rulebook gives a number (str, ac); a `Change` adds an
+  amount to one counter; an `Effect` is a name and its changes; `Total` sums
+  one counter over the held effects. Imports nothing. The example's made-up
+  rulebook reads advantage and disadvantage as "above zero" and cancels them.
+  Open: is advantage a counter at all; `Effect.Name` is a bare string.
