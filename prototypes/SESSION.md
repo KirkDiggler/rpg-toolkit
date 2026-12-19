@@ -68,3 +68,11 @@ depends on it.
   one counter over the held effects. Imports nothing. The example's made-up
   rulebook reads advantage and disadvantage as "above zero" and cancels them.
   Open: is advantage a counter at all; `Effect.Name` is a bare string.
+- 2026-12-19, `prototypes/effects/status`: Kirk's three layers named as
+  mechanics/effects -> status/effects -> conditions; conditions are not a
+  package, tests compose them. Status first, concrete 5e: Advantage,
+  Disadvantage (roll + side), AutoFail (save ability), SpeedZero,
+  Incapacitated, AutoCrit (within feet). The example composes paralyzed and
+  blinded as `[]any` and asks with type switches in the test. The leaf is
+  whatever repeats once more effects are written; `Counter` stays aside as a
+  candidate grab-bag leaf, not as what an effect is.
