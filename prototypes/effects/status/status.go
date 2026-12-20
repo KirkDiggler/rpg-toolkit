@@ -50,21 +50,36 @@ const (
 	Fire        DamageType = "fire"
 )
 
-// Advantage on one kind of roll, from one side.
+// Target says which d20 rolls an effect applies to. An empty field means
+// any: Target{Roll: Attack, Side: ByHolder} covers every attack the holder
+// makes, whatever the ability.
+type Target struct {
+	Roll    Roll
+	Side    Side
+	Ability Ability
+}
+
+// Covers reports whether an effect aimed at t applies to roll, the roll
+// being made, described in full.
+func (t Target) Covers(roll Target) bool {
+	return (t.Roll == "" || t.Roll == roll.Roll) &&
+		(t.Side == "" || t.Side == roll.Side) &&
+		(t.Ability == "" || t.Ability == roll.Ability)
+}
+
+// Advantage on the rolls On covers.
 type Advantage struct {
-	Roll Roll
-	Side Side
+	On Target
 }
 
-// Disadvantage on one kind of roll, from one side.
+// Disadvantage on the rolls On covers.
 type Disadvantage struct {
-	Roll Roll
-	Side Side
+	On Target
 }
 
-// AutoFail makes the holder fail every save of one ability without rolling.
+// AutoFail makes the rolls On covers fail without rolling.
 type AutoFail struct {
-	Save Ability
+	On Target
 }
 
 // SpeedZero sets the holder's speed to 0, whatever adds to it.
@@ -79,11 +94,10 @@ type AutoCrit struct {
 	Within int
 }
 
-// RollBonus adds dice to one kind of roll, from one side. Dice is a bare
-// string ("1d4") for now; the toolkit has a dice type.
+// RollBonus adds dice to the rolls On covers. Dice is a bare string ("1d4")
+// for now; the toolkit has a dice type.
 type RollBonus struct {
-	Roll Roll
-	Side Side
+	On   Target
 	Dice string
 }
 

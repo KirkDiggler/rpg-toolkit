@@ -84,3 +84,9 @@ depends on it.
   type switch; three are sums, two are any-match, one is cancel. Roll + Side
   repeats in Advantage, Disadvantage, RollBonus. Rage cannot be said yet:
   Advantage has no ability, there is no damage bonus.
+- 2026-12-20, `status`: Kirk wanted to see what effects apply to. `Target`
+  (Roll, Side, Ability; an empty field means any) with `Covers(roll Target)`;
+  the roll being made is itself a Target. Advantage, Disadvantage, AutoFail
+  and RollBonus now carry `On Target`; AutoFail lost its own Save field. Rage
+  now says advantage on str checks and str saves. Still unsaid: rage's +2
+  melee damage (damage is not a d20 roll; melee is not in Target).
