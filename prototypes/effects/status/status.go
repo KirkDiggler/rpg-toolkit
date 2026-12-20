@@ -7,6 +7,10 @@
 // compose them).
 package status
 
+// Effect is one status effect. Only this package's types are effects; a
+// condition is a []Effect.
+type Effect interface{ effect() }
+
 // Ability is one of the six scores.
 type Ability string
 
@@ -34,6 +38,16 @@ type Side string
 const (
 	ByHolder      Side = "by_holder"
 	AgainstHolder Side = "against_holder"
+)
+
+// DamageType is a kind of damage.
+type DamageType string
+
+const (
+	Bludgeoning DamageType = "bludgeoning"
+	Piercing    DamageType = "piercing"
+	Slashing    DamageType = "slashing"
+	Fire        DamageType = "fire"
 )
 
 // Advantage on one kind of roll, from one side.
@@ -64,3 +78,38 @@ type Incapacitated struct{}
 type AutoCrit struct {
 	Within int
 }
+
+// RollBonus adds dice to one kind of roll, from one side. Dice is a bare
+// string ("1d4") for now; the toolkit has a dice type.
+type RollBonus struct {
+	Roll Roll
+	Side Side
+	Dice string
+}
+
+// AbilityBonus adds Amount to one ability score. A negative amount subtracts.
+type AbilityBonus struct {
+	Ability Ability
+	Amount  int
+}
+
+// Resistance halves damage of one type taken by the holder.
+type Resistance struct {
+	Damage DamageType
+}
+
+// SpeedChange adds Feet to the holder's speed. A negative amount slows.
+type SpeedChange struct {
+	Feet int
+}
+
+func (Advantage) effect()     {}
+func (Disadvantage) effect()  {}
+func (AutoFail) effect()      {}
+func (SpeedZero) effect()     {}
+func (Incapacitated) effect() {}
+func (AutoCrit) effect()      {}
+func (RollBonus) effect()     {}
+func (AbilityBonus) effect()  {}
+func (Resistance) effect()    {}
+func (SpeedChange) effect()   {}

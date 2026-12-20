@@ -76,3 +76,11 @@ depends on it.
   blinded as `[]any` and asks with type switches in the test. The leaf is
   whatever repeats once more effects are written; `Counter` stays aside as a
   candidate grab-bag leaf, not as what an effect is.
+- 2026-12-20, `status`: Kirk picked B (the 5e building blocks of conditions)
+  with `status.Effect` over `any`. `Effect` is a closed interface; added
+  RollBonus (dice, a bare string for now), AbilityBonus, Resistance,
+  SpeedChange, DamageType. Example_barbarian holds rage, bless, giant strength
+  and ray of frost. Seen: six query helpers in the test, each a loop with a
+  type switch; three are sums, two are any-match, one is cancel. Roll + Side
+  repeats in Advantage, Disadvantage, RollBonus. Rage cannot be said yet:
+  Advantage has no ability, there is no damage bonus.
