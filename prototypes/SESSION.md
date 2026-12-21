@@ -217,3 +217,17 @@ depends on it.
   declare; `status.Decode` calls it at load. `Fire` still returns no error.
   A when that reads an undeclared name is not checked: a when reads event
   facts too, and the leaf does not know which names those are.
+- 2026-12-21, `mechanics` + `status`: Kirk: sneak attack is a resource that
+  refreshes every round; payment is one cost line, before the effect; rage
+  has a continuation that an attack or a hit refills. "When we see
+  complications in a prototype that probably means structurally something
+  needs to shift." Built. The string store, `set` and the rule's `end` are
+  gone. A condition is `Resources` (max, have, refresh events) and rules; a
+  rule reads on, when, cost, else, do, gain. A rule that cannot pay does
+  nothing, or ends the condition when its else is "end". A when reads only
+  the event's facts again. `Check` refuses an undeclared resource in a cost
+  or gain, an unknown else, and a start outside 0 to max. Sneak attack: one
+  rule, no `used` in any row, no turn_start rule. Rage's upkeep: two rules
+  and one resource, where it was four rules and two notes. Rules now pay in
+  rule order, each from what the ones before left. Leaf 72 -> 128 lines
+  (Check is 22 of them), status 169 -> 183.

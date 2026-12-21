@@ -9,7 +9,7 @@ import (
 
 // One creature holds four class features from levels 1 to 3, so each event
 // shows which of them apply. These are asked, not happening: sneak attack's
-// "used" is never kept.
+// use is never spent.
 func Example_classes() {
 	held := holding("rage", "archery", "dueling", "sneak attack")
 

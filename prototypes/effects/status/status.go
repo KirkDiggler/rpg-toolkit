@@ -121,8 +121,8 @@ func (Bonus) do()      {}
 func (Resistance) do() {}
 func (AutoFail) do()   {}
 
-// Condition is a 5e condition, feature or spell effect: a store, and rules
-// whose dos are 5e's kinds.
+// Condition is a 5e condition, feature or spell effect: its resources, and
+// rules whose dos are 5e's kinds.
 type Condition = mechanics.Condition[Do]
 
 // Held is the conditions one creature holds.
@@ -138,29 +138,40 @@ var kinds = map[string]func([]byte) (Do, error){
 
 // conditionData is a condition as it is written.
 type conditionData struct {
-	Store mechanics.Facts `json:"store"`
+	Resources map[string]struct {
+		Max     int                 `json:"max"`
+		Start   int                 `json:"start"`
+		Refresh []mechanics.Subject `json:"refresh"`
+	} `json:"resources"`
 	Rules []struct {
 		On   []mechanics.Subject          `json:"on"`
 		When []mechanics.When             `json:"when"`
+		Cost map[string]int               `json:"cost"`
+		Else mechanics.Else               `json:"else"`
 		Do   []map[string]json.RawMessage `json:"do"`
-		Set  mechanics.Facts              `json:"set"`
-		End  bool                         `json:"end"`
+		Gain map[string]int               `json:"gain"`
 	} `json:"rules"`
 }
 
-// Decode reads one condition written as data: a "store" and "rules", each
-// rule with "on", "when", "do", "set" and "end". Each do is named by "kind",
-// with that kind's fields beside it. It fails on a field no part has, on a do
-// with a missing or unknown kind, and on a set of a name the store does not
-// declare.
+// Decode reads one condition written as data: its "resources" (each with
+// "max", "start" and "refresh") and its "rules" (each with "on", "when",
+// "cost", "else", "do" and "gain"). Each do is named by "kind", with that
+// kind's fields beside it. It fails on a field no part has, on a do with a
+// missing or unknown kind, and on whatever the leaf's Check refuses.
 func Decode(data []byte) (Condition, error) {
 	var in conditionData
 	if err := strict(data, &in); err != nil {
 		return Condition{}, fmt.Errorf("decode condition: %w", err)
 	}
-	out := Condition{Store: in.Store}
+	out := Condition{}
+	for name, r := range in.Resources {
+		if out.Resources == nil {
+			out.Resources = map[string]mechanics.Resource{}
+		}
+		out.Resources[name] = mechanics.Resource{Max: r.Max, Have: r.Start, Refresh: r.Refresh}
+	}
 	for i, r := range in.Rules {
-		rule := mechanics.Rule[Do]{On: r.On, When: r.When, Set: r.Set, End: r.End}
+		rule := mechanics.Rule[Do]{On: r.On, When: r.When, Cost: r.Cost, Else: r.Else, Gain: r.Gain}
 		for j, rec := range r.Do {
 			var kind string
 			if err := json.Unmarshal(rec["kind"], &kind); err != nil {

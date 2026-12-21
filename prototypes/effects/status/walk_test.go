@@ -39,8 +39,8 @@ func Example_walk() {
 	// healthy ogre: attack rolled disadvantage, damage adds []
 }
 
-// Sneak attack keeps its own store: a rogue hits twice in one turn, then
-// once in the next.
+// Sneak attack is a resource of one use that refreshes each turn: a rogue
+// hits twice in one turn, then once in the next.
 func Example_oncePerTurn() {
 	rogue := holding("sneak attack")
 	hit := ev(s.Damage, facts{s.FacetReach: s.Melee, s.FacetFinesse: s.Yes,
@@ -50,7 +50,7 @@ func Example_oncePerTurn() {
 		var dos []s.Do
 		dos, rogue = rogue.Fire(e)
 		_, dice := s.Sum(s.Of[s.Bonus](dos))
-		fmt.Printf("%s: adds %v, store %v\n", name, dice, rogue[0].Store)
+		fmt.Printf("%s: adds %v, uses left %d\n", name, dice, rogue[0].Resources["sneak_attack"].Have)
 	}
 
 	fire("first hit", hit)
@@ -58,13 +58,14 @@ func Example_oncePerTurn() {
 	fire("turn start", ev(s.TurnStart, nil))
 	fire("next turn's hit", hit)
 	// Output:
-	// first hit: adds [1d6], store map[used:yes]
-	// second hit: adds [], store map[used:yes]
-	// turn start: adds [], store map[used:no]
-	// next turn's hit: adds [1d6], store map[used:yes]
+	// first hit: adds [1d6], uses left 0
+	// second hit: adds [], uses left 0
+	// turn start: adds [], uses left 1
+	// next turn's hit: adds [1d6], uses left 0
 }
 
-// Rage ends on a turn where the barbarian neither attacked nor was hit.
+// Rage pays to continue at each turn end; attacking or being hit is what
+// refills it.
 func Example_rageEnds() {
 	barbarian := holding("rage")
 

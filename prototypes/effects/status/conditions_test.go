@@ -9,8 +9,8 @@ import (
 )
 
 // Every condition, feature and spell the examples hold, written as data.
-// Each is a store and rules; each rule reads: on these events, when these
-// facts hold, do these things, set these stored facts.
+// Each is its resources and rules; each rule reads: on these events, when
+// these facts hold, at this cost, do these things.
 const conditions = `{
   "paralyzed": {"rules": [
     {"on": ["save"], "when": [{"ability": ["str", "dex"]}], "do": [{"kind": "auto_fail"}]},
@@ -20,14 +20,12 @@ const conditions = `{
     {"on": ["attacked"], "do": [{"kind": "mode", "toward": "advantage"}]},
     {"on": ["attack"], "do": [{"kind": "mode", "toward": "disadvantage"}]}
   ]},
-  "rage": {"store": {"attacked": "no", "hit": "no"}, "rules": [
+  "rage": {"resources": {"continuation": {"max": 1, "start": 0}}, "rules": [
     {"on": ["check", "save"], "when": [{"ability": ["str"]}], "do": [{"kind": "mode", "toward": "advantage"}]},
     {"on": ["damage"], "when": [{"reach": ["melee"], "ability": ["str"]}], "do": [{"kind": "bonus", "amount": 2}]},
     {"on": ["damaged"], "when": [{"type": ["bludgeoning", "piercing", "slashing"]}], "do": [{"kind": "resistance"}]},
-    {"on": ["attack"], "set": {"attacked": "yes"}},
-    {"on": ["damaged"], "set": {"hit": "yes"}},
-    {"on": ["turn_end"], "when": [{"attacked": ["no"], "hit": ["no"]}], "end": true},
-    {"on": ["turn_end"], "set": {"attacked": "no", "hit": "no"}}
+    {"on": ["attack", "damaged"], "gain": {"continuation": 1}},
+    {"on": ["turn_end"], "cost": {"continuation": 1}, "else": "end"}
   ]},
   "bless": {"rules": [
     {"on": ["attack", "save"], "do": [{"kind": "bonus", "dice": "1d4"}]}
@@ -45,15 +43,14 @@ const conditions = `{
     {"on": ["damage"], "when": [{"reach": ["melee"], "hands": ["one"], "other_hand": ["empty", "shield"]}],
      "do": [{"kind": "bonus", "amount": 2}]}
   ]},
-  "sneak attack": {"store": {"used": "no"}, "rules": [
+  "sneak attack": {"resources": {"sneak_attack": {"max": 1, "start": 1, "refresh": ["turn_start"]}}, "rules": [
     {"on": ["damage"],
-     "when": [{"finesse": ["yes"], "mode": ["advantage"], "used": ["no"]},
-              {"reach": ["ranged"], "mode": ["advantage"], "used": ["no"]},
-              {"finesse": ["yes"], "enemy_beside_target": ["yes"], "mode": ["advantage", "normal"], "used": ["no"]},
-              {"reach": ["ranged"], "enemy_beside_target": ["yes"], "mode": ["advantage", "normal"], "used": ["no"]}],
-     "do": [{"kind": "bonus", "dice": "1d6"}],
-     "set": {"used": "yes"}},
-    {"on": ["turn_start"], "set": {"used": "no"}}
+     "when": [{"finesse": ["yes"], "mode": ["advantage"]},
+              {"reach": ["ranged"], "mode": ["advantage"]},
+              {"finesse": ["yes"], "enemy_beside_target": ["yes"], "mode": ["advantage", "normal"]},
+              {"reach": ["ranged"], "enemy_beside_target": ["yes"], "mode": ["advantage", "normal"]}],
+     "cost": {"sneak_attack": 1},
+     "do": [{"kind": "bonus", "dice": "1d6"}]}
   ]}
 }`
 
@@ -82,8 +79,8 @@ func ev(subject mechanics.Subject, f facts) mechanics.Event {
 	return mechanics.Event{Subject: subject, Facts: f}
 }
 
-// ask is what held would do on e, without e having happened: the stores are
-// not kept.
+// ask is what held would do on e, without e having happened: nothing is
+// spent.
 func ask(held s.Held, e mechanics.Event) []s.Do {
 	dos, _ := held.Fire(e)
 	return dos
@@ -96,7 +93,8 @@ func Example_badData() {
 		`{"rules": [{"on": ["speed"], "do": [{"kind": "bonus", "feet": -10}]}]}`,
 		`{"rules": [{"on": ["attack"], "do": [{"amount": 2}]}]}`,
 		`{"rules": [{"on": ["attack"], "then": []}]}`,
-		`{"store": {"used": "no"}, "rules": [{"on": ["damage"], "set": {"usd": "yes"}}]}`,
+		`{"rules": [{"on": ["damage"], "cost": {"sneak_atack": 1}}]}`,
+		`{"resources": {"uses": {"max": 1}}, "rules": [{"on": ["damage"], "cost": {"uses": 1}, "else": "explode"}]}`,
 	} {
 		_, err := s.Decode([]byte(bad))
 		fmt.Println(err)
@@ -106,5 +104,6 @@ func Example_badData() {
 	// rule 0, do 0 (bonus): json: unknown field "feet"
 	// rule 0, do 0: no kind
 	// decode condition: json: unknown field "then"
-	// rule 0 sets "usd", which the store does not declare
+	// rule 0 pays "sneak_atack", which is not a declared resource
+	// rule 0: unknown else "explode"
 }
