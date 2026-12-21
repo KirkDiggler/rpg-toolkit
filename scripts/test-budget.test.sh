@@ -33,7 +33,7 @@ event() {
 
 pkg=github.com/KirkDiggler/rpg-toolkit/small
 
-# A package with one 11 s test (over the 10 s hard line), an 11 s subtest
+# A package with one 11 s test (performance debt), an 11 s subtest
 # under a fast parent (the parent is what is judged), and a quick test.
 slow_stream() {
   event run "$pkg" TestSlow 0
@@ -58,15 +58,13 @@ check() {
   err=$(cat "$scratch/err")
 }
 
-run_case "an 11 s test over the 10 s hard line fails, naming it, the target, the hard line and the allowlist"
-check slow_stream -allow "$scratch/none.allow"
-[[ $status -eq 1 ]] || fail "exit $status, want 1"
-[[ $err == *"TestSlow"* ]] || fail "stderr does not name TestSlow: $err"
-[[ $err == *"10s hard line"* ]] || fail "stderr does not name the hard line: $err"
-[[ $err == *"target is 5s"* ]] || fail "stderr does not name the target: $err"
-[[ $err == *"$scratch/none.allow"* ]] || fail "stderr does not name the allowlist: $err"
-[[ $err == *"slow test is a finding"* ]] || fail "stderr does not carry the finding line: $err"
-[[ $err != *"TestParent"* ]] || fail "a 1 s parent with a slow subtest was judged: $err"
+run_case "a passing 11 s test reports performance debt without blocking CI"
+GITHUB_ACTIONS=true GITHUB_STEP_SUMMARY="$scratch/debt.md" check slow_stream
+[[ $status -eq 0 ]] || fail "exit $status, want 0: $err"
+[[ $out == *"::warning title=Test performance debt::TestSlow ($pkg) took 11.02s"* ]] || fail "no actionable warning: $out"
+[[ $out != *"TestParent"* ]] || fail "judged a subtest: $out"
+[[ $out$err != *"::error"* ]] || fail "timing raised an error"
+grep -q 'TestSlow .*performance debt' "$scratch/debt.md" || fail "summary omitted debt"
 
 run_case "the same 11 s test allowlisted with a reason passes"
 printf '# header comment\n\n%s/TestSlow  # sleeps on purpose for this case\n' "$pkg" >"$scratch/ok.allow"
@@ -109,9 +107,9 @@ two_packages() {
   event pass "$pkg/other" TestSlow 11.4
 }
 check two_packages -allow "$scratch/ok.allow"
-[[ $status -eq 1 ]] || fail "exit $status, want 1"
-[[ $err == *"TestSlow ($pkg/other) took 11.4s"* ]] || fail "the other package's TestSlow is not named: $err"
-[[ $err != *"TestSlow ($pkg) took"* ]] || fail "the allowed package's TestSlow was named: $err"
+[[ $status -eq 0 ]] || fail "exit $status, want 0"
+[[ $out == *"performance debt: TestSlow ($pkg/other) took 11.4s"* ]] || fail "other package not flagged: $out"
+[[ $out != *"performance debt: TestSlow ($pkg) took"* ]] || fail "allowed package flagged: $out"
 
 run_case "-module reads .github/testbudget/<module>.allow from the repository root"
 fake=$scratch/repo
@@ -128,8 +126,8 @@ set +e
 slow_stream | "$fake/scripts/test-budget.sh" check -module rulebooks/absent >"$scratch/out" 2>"$scratch/err"
 status=$?
 set -e
-[[ $status -eq 1 ]] || fail "absent allowlist: exit $status, want 1 (no exceptions)"
-grep -q '.github/testbudget/rulebooks/absent.allow' "$scratch/err" || fail "the message does not name where the allowlist goes: $(cat "$scratch/err")"
+[[ $status -eq 0 ]] || fail "absent allowlist: exit $status, want 0"
+grep -q 'performance debt: TestSlow' "$scratch/out" || fail "missing allowlist suppressed the finding"
 
 run_case "a 6 s test is over target: reported with its seconds, not red"
 near_stream() {
@@ -138,13 +136,13 @@ near_stream() {
 }
 check near_stream
 [[ $status -eq 0 ]] || fail "exit $status, want 0: $err"
-[[ $out == *"over target: TestNear ($pkg) took 6s; the target is 5s, the job fails over 10s"* ]] || fail "log does not report it over target: $out"
+[[ $out == *"over target: TestNear ($pkg) took 6s; the target is 5s"* ]] || fail "log does not report it over target: $out"
 [[ $out == *"| small | TestNear (over target) | 6 |"* ]] || fail "table does not mark it over target: $out"
 [[ -z $err ]] || fail "stderr not empty: $err"
 
-run_case "-hard moves the hard line: seconds or a multiple of the budget"
+run_case "-hard moves the debt threshold: seconds or a multiple of the budget"
 check near_stream -hard 5.5s
-[[ $status -eq 1 && $err == *"TestNear"* ]] || fail "-hard 5.5s: exit $status, err $err"
+[[ $status -eq 0 && $out == *"performance debt: TestNear"* ]] || fail "-hard 5.5s: exit $status, out $out"
 check slow_stream -hard 3x
 [[ $status -eq 0 ]] || fail "-hard 3x: exit $status, want 0: $err"
 [[ $out == *"over target: TestSlow"* ]] || fail "-hard 3x: TestSlow not reported over target: $out"
@@ -170,6 +168,18 @@ rows=$(grep -c '^| small | Test' <<<"$out" || true)
 first=$(grep -m1 '^| small | Test' <<<"$out")
 [[ $first == "| small | Test12 | 0.12 |" ]] || fail "first row is '$first', want Test12"
 
+run_case "slow tests stay visible beyond the ten slowest"
+many_slow() {
+  for i in {1..10}; do event pass "$pkg" "Test$i" 12; done
+  event pass "$pkg" TestAlsoSlow 10.13
+  event pass "$pkg" TestAtDebtThreshold 10
+  event pass "$pkg" TestAtTarget 5
+}
+check many_slow
+[[ $out == *"| small | TestAlsoSlow **performance debt** | 10.13 |"* ]] || fail "debt omitted from summary"
+[[ $out == *"| small | TestAtDebtThreshold (over target) | 10 |"* ]] || fail "10s should only be over target"
+[[ $out != *"TestAtTarget"* ]] || fail "5s is within target"
+
 run_case "with GITHUB_STEP_SUMMARY set, the table goes there"
 : >"$scratch/summary.md"
 GITHUB_STEP_SUMMARY="$scratch/summary.md" check slow_stream -label "small (all)" -allow "$scratch/ok.allow"
@@ -183,7 +193,13 @@ mixed() {
   event fail "$pkg" TestBroken 19.0
 }
 check mixed
-[[ $status -eq 1 && $err == *"TestBroken"* ]] || fail "exit $status, err $err"
+[[ $status -eq 0 && $out == *"performance debt: TestBroken"* ]] || fail "exit $status, out $out"
+
+run_case "the log pipeline preserves a failing test command's exit status"
+failed_command() { mixed; return 1; }
+if failed_command | tee "$scratch/test.json" | "$script" log; then
+  fail "go test failure was masked"
+fi
 
 run_case "log prints a failing test's output and stays quiet on passing ones"
 log_stream() {
