@@ -1,26 +1,23 @@
-// Package status holds the status effects of the 5e rulebook: the small
-// rules that conditions, spells and features are built from.
+// Package status holds what the 5e rulebook brings to the leaf's rules: the
+// words for events and facts, and the kinds of thing a rule can do.
 //
-// Mission: name each rule a 5e status can impose, once, as data.
-// Goals: a condition is a list of these; a caller can ask what applies.
-// Anti-goals: no rolling, no timing, no sources, no conditions (tests
-// compose them).
+// Mission: name each thing a 5e rule can do, once, and say how several of
+// the same kind combine.
+// Goals: a condition, feature or spell is data read by Decode; a caller can
+// ask what the dos of one kind come to.
+// Anti-goals: no rolling, no sources, no named conditions (tests write
+// them as data).
 package status
 
 import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"maps"
 
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
 )
 
-// Effect is one status effect: a push on the events it is on. Only this
-// package's types are effects; a condition is a []Effect.
-type Effect interface{ on() mechanics.Targets }
-
-// The events 5e effects listen to, named from the holder's side.
+// The events 5e rules listen to, named from the holder's side.
 const (
 	Attack   mechanics.Subject = "attack"   // the holder attacks
 	Attacked mechanics.Subject = "attacked" // the holder is attacked
@@ -34,10 +31,11 @@ const (
 	Speed        mechanics.Subject = "speed"         // the holder's speed
 
 	TurnStart mechanics.Subject = "turn_start" // the holder's turn starts
+	TurnEnd   mechanics.Subject = "turn_end"   // the holder's turn ends
 )
 
-// The facts 5e names about an event. An event says all that apply; an
-// effect's when says only the ones it cares about.
+// The facts 5e names about an event. An event says all that apply; a
+// rule's when says only the ones it cares about.
 const (
 	FacetAbility   mechanics.Facet = "ability"    // an Ability
 	FacetReach     mechanics.Facet = "reach"      // Melee or Ranged
@@ -95,128 +93,120 @@ const (
 	ModeNormal       mechanics.Value = "normal"
 )
 
-// Mode pushes the rolls On covers toward ModeAdvantage or ModeDisadvantage.
+// Do is one thing a rule does: a push of one of 5e's kinds. Only this
+// package's types are dos.
+type Do interface{ do() }
+
+// Mode pushes a roll toward ModeAdvantage or ModeDisadvantage.
 type Mode struct {
-	On     mechanics.Targets
 	Toward mechanics.Value
 }
 
-// AutoFail makes the rolls On covers fail without rolling.
-type AutoFail struct {
-	On mechanics.Targets
-}
-
-// Bonus pushes what On covers up or down by Amount and Dice: a roll, damage,
-// or a number of the holder's being worked out. A negative amount pushes
-// down. Dice is a bare string ("1d4") for now; the toolkit has a dice type.
+// Bonus pushes a number up or down by Amount and Dice: a roll, damage, or a
+// number of the holder's being worked out. A negative amount pushes down.
+// Dice is a bare string ("1d4") for now; the toolkit has a dice type.
 type Bonus struct {
-	On     mechanics.Targets
 	Amount int
 	Dice   string
 }
 
-// Resistance halves the damage On covers; it listens to Damaged.
-type Resistance struct {
-	On mechanics.Targets
-}
+// Resistance halves the damage the holder takes.
+type Resistance struct{}
 
-// Remember makes the holder remember Fact as Value when an event On covers
-// fires. What is remembered is a fact later events can be asked about.
-type Remember struct {
-	On    mechanics.Targets
-	Fact  mechanics.Facet
-	Value mechanics.Value
-}
+// AutoFail makes the roll fail without rolling.
+type AutoFail struct{}
 
-func (m Mode) on() mechanics.Targets       { return m.On }
-func (f AutoFail) on() mechanics.Targets   { return f.On }
-func (b Bonus) on() mechanics.Targets      { return b.On }
-func (r Resistance) on() mechanics.Targets { return r.On }
-func (r Remember) on() mechanics.Targets   { return r.On }
+func (Mode) do()       {}
+func (Bonus) do()      {}
+func (Resistance) do() {}
+func (AutoFail) do()   {}
 
-// kinds maps each kind's name in data to the reader for its effect.
-var kinds = map[string]func([]byte) (Effect, error){
+// Condition is a 5e condition, feature or spell effect: a store, and rules
+// whose dos are 5e's kinds.
+type Condition = mechanics.Condition[Do]
+
+// Held is the conditions one creature holds.
+type Held = mechanics.Held[Do]
+
+// kinds maps each kind's name in data to the reader for its do.
+var kinds = map[string]func([]byte) (Do, error){
 	"mode":       read[Mode],
-	"auto_fail":  read[AutoFail],
 	"bonus":      read[Bonus],
 	"resistance": read[Resistance],
-	"remember":   read[Remember],
+	"auto_fail":  read[AutoFail],
 }
 
-// Decode reads effects written as data: a JSON array of objects, each named
-// by "kind", with that kind's fields beside it. It fails on a missing or
-// unknown kind, and on a field the kind does not have.
-func Decode(data []byte) ([]Effect, error) {
-	var recs []map[string]json.RawMessage
-	if err := json.Unmarshal(data, &recs); err != nil {
-		return nil, fmt.Errorf("decode effects: %w", err)
+// conditionData is a condition as it is written.
+type conditionData struct {
+	Store mechanics.Facts `json:"store"`
+	Rules []struct {
+		On   []mechanics.Subject          `json:"on"`
+		When []mechanics.When             `json:"when"`
+		Do   []map[string]json.RawMessage `json:"do"`
+		Set  mechanics.Facts              `json:"set"`
+		End  bool                         `json:"end"`
+	} `json:"rules"`
+}
+
+// Decode reads one condition written as data: a "store" and "rules", each
+// rule with "on", "when", "do", "set" and "end". Each do is named by "kind",
+// with that kind's fields beside it. It fails on a field no part has, and on
+// a do with a missing or unknown kind.
+func Decode(data []byte) (Condition, error) {
+	var in conditionData
+	if err := strict(data, &in); err != nil {
+		return Condition{}, fmt.Errorf("decode condition: %w", err)
 	}
-	out := make([]Effect, 0, len(recs))
-	for i, rec := range recs {
-		var kind string
-		if err := json.Unmarshal(rec["kind"], &kind); err != nil {
-			return nil, fmt.Errorf("effect %d: no kind", i)
+	out := Condition{Store: in.Store}
+	for i, r := range in.Rules {
+		rule := mechanics.Rule[Do]{On: r.On, When: r.When, Set: r.Set, End: r.End}
+		for j, rec := range r.Do {
+			var kind string
+			if err := json.Unmarshal(rec["kind"], &kind); err != nil {
+				return Condition{}, fmt.Errorf("rule %d, do %d: no kind", i, j)
+			}
+			readKind, ok := kinds[kind]
+			if !ok {
+				return Condition{}, fmt.Errorf("rule %d, do %d: unknown kind %q", i, j, kind)
+			}
+			delete(rec, "kind")
+			fields, err := json.Marshal(rec)
+			if err != nil {
+				return Condition{}, fmt.Errorf("rule %d, do %d (%s): %w", i, j, kind, err)
+			}
+			d, err := readKind(fields)
+			if err != nil {
+				return Condition{}, fmt.Errorf("rule %d, do %d (%s): %w", i, j, kind, err)
+			}
+			rule.Do = append(rule.Do, d)
 		}
-		readKind, ok := kinds[kind]
-		if !ok {
-			return nil, fmt.Errorf("effect %d: unknown kind %q", i, kind)
-		}
-		delete(rec, "kind")
-		fields, err := json.Marshal(rec)
-		if err != nil {
-			return nil, fmt.Errorf("effect %d (%s): %w", i, kind, err)
-		}
-		e, err := readKind(fields)
-		if err != nil {
-			return nil, fmt.Errorf("effect %d (%s): %w", i, kind, err)
-		}
-		out = append(out, e)
+		out.Rules = append(out.Rules, rule)
 	}
 	return out, nil
 }
 
-// read decodes one effect's fields into E, refusing a field E does not have.
-func read[E Effect](fields []byte) (Effect, error) {
+// read decodes one do's fields into E, refusing a field E does not have.
+func read[E Do](fields []byte) (Do, error) {
 	var e E
-	dec := json.NewDecoder(bytes.NewReader(fields))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&e); err != nil {
+	if err := strict(fields, &e); err != nil {
 		return nil, err
 	}
 	return e, nil
 }
 
-// Side is one creature asked about an event, named from its own side: the
-// attacker's effects on its Attack, the target's effects on its Attacked.
-// Memory is what the creature remembers; its facts are read beside the
-// event's own.
-type Side struct {
-	Held   []Effect
-	Memory mechanics.Facts
-	Event  mechanics.Event
+// strict decodes data into v, refusing a field v does not have.
+func strict(data []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	return dec.Decode(v)
 }
 
-// asked is the event as this side's effects see it: its facts and what the
-// creature remembers.
-func (s Side) asked() mechanics.Event {
-	facts := maps.Clone(s.Memory)
-	if facts == nil {
-		facts = mechanics.Facts{}
-	}
-	maps.Copy(facts, s.Event.Facts)
-	return mechanics.Event{Subject: s.Event.Subject, Facts: facts}
-}
-
-// Pushes is the data half of running a kind: every held effect of kind E
-// that covers its side's event. One roll can be asked of several sides.
-func Pushes[E Effect](sides ...Side) []E {
+// Of picks the dos of kind E out of everything that fired.
+func Of[E Do](dos []Do) []E {
 	var out []E
-	for _, side := range sides {
-		asked := side.asked()
-		for _, h := range side.Held {
-			if e, ok := h.(E); ok && e.on().Covers(asked) {
-				out = append(out, e)
-			}
+	for _, d := range dos {
+		if e, ok := d.(E); ok {
+			out = append(out, e)
 		}
 	}
 	return out
@@ -252,18 +242,4 @@ func Sum(pushes []Bonus) (int, []string) {
 		}
 	}
 	return amount, dice
-}
-
-// Remembered is how memory combines: each push writes its fact, in the order
-// held, and the last write wins. It returns the new memory and leaves the old
-// one alone.
-func Remembered(memory mechanics.Facts, pushes []Remember) mechanics.Facts {
-	out := maps.Clone(memory)
-	if out == nil {
-		out = mechanics.Facts{}
-	}
-	for _, p := range pushes {
-		out[p.Fact] = p.Value
-	}
-	return out
 }

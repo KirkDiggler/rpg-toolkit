@@ -1,53 +1,17 @@
 package status_test
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
 	s "github.com/KirkDiggler/rpg-toolkit/prototypes/effects/status"
 )
 
-// Four class effects from levels 1 to 3, written as data. Every word in the
-// JSON is a subject, facet or value the status package names.
-const classFeatures = `{
-  "rage": [
-    {"kind": "bonus", "amount": 2,
-     "on": [{"damage": {"reach": ["melee"], "ability": ["str"]}}]}
-  ],
-  "archery": [
-    {"kind": "bonus", "amount": 2,
-     "on": [{"attack": {"reach": ["ranged"]}}]}
-  ],
-  "dueling": [
-    {"kind": "bonus", "amount": 2,
-     "on": [{"damage": {"reach": ["melee"], "hands": ["one"], "other_hand": ["empty", "shield"]}}]}
-  ],
-  "sneak attack": [
-    {"kind": "bonus", "dice": "1d6",
-     "on": [{"damage": {"finesse": ["yes"], "mode": ["advantage"]}},
-            {"damage": {"reach": ["ranged"], "mode": ["advantage"]}},
-            {"damage": {"finesse": ["yes"], "enemy_beside_target": ["yes"], "mode": ["advantage", "normal"]}},
-            {"damage": {"reach": ["ranged"], "enemy_beside_target": ["yes"], "mode": ["advantage", "normal"]}}]}
-  ]
-}`
-
-// One creature holds all four, so each event shows which of them apply.
+// One creature holds four class features from levels 1 to 3, so each event
+// shows which of them apply. These are asked, not happening: sneak attack's
+// "used" is never kept.
 func Example_classes() {
-	var features map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(classFeatures), &features); err != nil {
-		fmt.Println(err)
-		return
-	}
-	var held []s.Effect
-	for _, name := range []string{"rage", "archery", "dueling", "sneak attack"} {
-		effects, err := s.Decode(features[name])
-		if err != nil {
-			fmt.Println(name, err)
-			return
-		}
-		held = append(held, effects...)
-	}
+	held := holding("rage", "archery", "dueling", "sneak attack")
 
 	events := []struct {
 		name string
@@ -78,7 +42,7 @@ func Example_classes() {
 		{"damaged by a greataxe", ev(s.Damaged, facts{s.FacetReach: s.Melee, s.FacetAbility: s.Str, s.FacetType: s.Slashing})},
 	}
 	for _, x := range events {
-		amount, dice := s.Sum(s.Pushes[s.Bonus](asked(held, x.e)))
+		amount, dice := s.Sum(s.Of[s.Bonus](ask(held, x.e)))
 		fmt.Printf("%s: +%d %v\n", x.name, amount, dice)
 	}
 	// Output:

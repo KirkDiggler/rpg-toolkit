@@ -196,3 +196,19 @@ depends on it.
   fact's name (`sneak_attack_used`) is the content's word, not one status
   names; the caller must ask the bonus before it applies the memory. Not
   tried: rage ending (removing a condition is not a push).
+- 2026-12-21, `mechanics` + `status`: Kirk: build the condition store; the
+  when can read what is stored; it reads on / when / do; rules compose a
+  condition; the leaf may grow while it serves a purpose. Built. The leaf now
+  holds the rule shape: `Rule[D]` (On events, When alternatives, Do, Set,
+  End), `Condition[D]` (a store and rules) and `Held[D]`; `Fire` returns what
+  the rules do, the condition after its sets, and whether it ended, and
+  changes nothing. `Target` and `Targets` are gone: "or" is spelled once in
+  each place (a list of events, a list of whens). A when is checked against
+  the event's facts beside the store as it was before the event, so rule
+  order does not decide who applies. `status` is 5e's words, four dos (mode,
+  bonus, resistance, auto_fail), `Decode` for one condition, `Of`, `Cancel`,
+  `Sum`. `remember`, `Side` and `Pushes` are gone. Set and end are fields of
+  the rule, not kinds: the leaf owns the store whole. Every condition is
+  rewritten; sneak attack's rule is written once and pays once per turn;
+  rage ends on a turn with no attack and no hit. Asking is firing and not
+  keeping the result. Leaf 33 -> 72 lines, status 189 -> 169.

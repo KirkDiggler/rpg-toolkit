@@ -6,28 +6,34 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
 )
 
-// The leaf with made-up words: it never knows what a subject or facet means.
+// The leaf with made-up words: a plant that wilts on a day nobody watered
+// it. What a rule does is a plain string here; the leaf never reads it.
 func Example() {
-	eaten := func(color, kind mechanics.Value) mechanics.Event {
-		return mechanics.Event{Subject: "eaten", Facts: mechanics.Facts{"color": color, "kind": kind}}
+	plant := mechanics.Held[string]{{
+		Store: mechanics.Facts{"watered": "no"},
+		Rules: []mechanics.Rule[string]{
+			{On: []mechanics.Subject{"picked"}, When: []mechanics.When{{"color": {"red"}}}, Do: []string{"sweet"}},
+			{On: []mechanics.Subject{"rain", "hose"}, Set: mechanics.Facts{"watered": "yes"}},
+			{On: []mechanics.Subject{"day_ends"}, When: []mechanics.When{{"watered": {"no"}}}, Do: []string{"wilts"}, End: true},
+			{On: []mechanics.Subject{"day_ends"}, Set: mechanics.Facts{"watered": "no"}},
+		},
+	}}
+
+	fire := func(subject mechanics.Subject, facts mechanics.Facts) {
+		var do []string
+		do, plant = plant.Fire(mechanics.Event{Subject: subject, Facts: facts})
+		fmt.Printf("%s: does %v, alive %v\n", subject, do, len(plant) == 1)
 	}
-	redApple, greenApple, greenPear := eaten("red", "apple"), eaten("green", "apple"), eaten("green", "pear")
-	picked := mechanics.Event{Subject: "picked", Facts: mechanics.Facts{"color": "red"}}
 
-	onRedEaten := mechanics.Target{"eaten": {"color": {"red"}}}
-	fmt.Println(onRedEaten.Covers(redApple), onRedEaten.Covers(greenApple), onRedEaten.Covers(picked))
-
-	onAnyEatenOrPicked := mechanics.Target{"eaten": {}, "picked": {}}
-	fmt.Println(onAnyEatenOrPicked.Covers(greenApple), onAnyEatenOrPicked.Covers(picked))
-
-	// Alternatives on one subject: red things eaten, or any pear eaten.
-	redOrPear := mechanics.Targets{{"eaten": {"color": {"red"}}}, {"eaten": {"kind": {"pear"}}}}
-	fmt.Println(redOrPear.Covers(greenPear), redOrPear.Covers(greenApple))
-
-	fmt.Println(mechanics.Target{"eaten": {"color": {}}}.Covers(greenApple), mechanics.Targets{}.Covers(greenApple))
+	fire("picked", mechanics.Facts{"color": "red"})
+	fire("picked", mechanics.Facts{"color": "green"})
+	fire("hose", nil)
+	fire("day_ends", nil)
+	fire("day_ends", nil)
 	// Output:
-	// true false false
-	// true true
-	// true false
-	// false false
+	// picked: does [sweet], alive true
+	// picked: does [], alive true
+	// hose: does [], alive true
+	// day_ends: does [], alive true
+	// day_ends: does [wilts], alive false
 }
