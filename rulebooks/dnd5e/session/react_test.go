@@ -220,6 +220,59 @@ func (s *ReactWindowSuite) twoSkeletons() *session.Manager {
 	return mgr
 }
 
+// A blocking skeleton crosses its ally, provoking as it leaves their shared
+// cell. EndTurn saves that pause; a new manager must load it to answer.
+func (s *ReactWindowSuite) TestReactionWhileCrossingAnAlly() {
+	for _, tc := range []struct {
+		name   string
+		answer session.Answer
+		frail  bool
+	}{
+		{"decline", session.Decline(), false},
+		{"swing", session.Take(""), false},
+		{"fell", session.Take(""), true},
+	} {
+		s.Run(tc.name, func() {
+			s.SetupTest()
+			shared, beyond := hexCell(4, 0), hexCell(5, 0)
+			driver := &pathWalker{paths: map[string][]spatial.Position{"skel-1": {shared, beyond}}, walked: map[string]bool{}}
+			mgr := s.managerWith(driver)
+			s.start(mgr, []sceneSeat{seatAt("fighter", 3, 0)}, reactSkeleton("skel-1", 3, 1), reactSkeleton("skel-2", 4, 0))
+			ctx := s.T().Context()
+			data, err := s.encounters.GetEncounter(ctx, "sess")
+			s.Require().NoError(err)
+			for i := range data.Members {
+				if data.Members[i].ID == "skel-1" {
+					data.Members[i].BlocksMovement = true
+				}
+			}
+			s.Require().NoError(s.encounters.SaveEncounter(ctx, "sess", data))
+			if tc.frail {
+				s.frail("skel-1")
+			}
+			s.endTurn(mgr, "fighter")
+			restarted := s.managerWith(&pathWalker{})
+			s.Require().Equal(shared, s.where(restarted, "skel-1"))
+			s.Require().Equal(shared, s.where(restarted, "skel-2"))
+			s.react(restarted, "fighter", tc.answer)
+			s.Empty(s.reactRow(restarted, "fighter").ID)
+			beats := s.reactionBeats(restarted, "fighter")
+			if tc.name == "decline" {
+				s.Empty(beats)
+			} else {
+				s.Require().Len(beats, 1)
+				s.Equal([]string{"skel-1"}, beats[0].Targets)
+			}
+			want := beyond
+			if tc.frail {
+				want = shared
+			}
+			s.Equal(want, s.where(restarted, "skel-1"))
+			s.Equal(shared, s.where(restarted, "skel-2"))
+		})
+	}
+}
+
 // endTurn ends member's turn through the current declaration.
 func (s *ReactWindowSuite) endTurn(mgr *session.Manager, member string) {
 	_, err := mgr.EndTurn(context.Background(), &session.EndTurnInput{

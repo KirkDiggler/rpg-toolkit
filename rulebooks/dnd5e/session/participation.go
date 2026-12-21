@@ -229,6 +229,9 @@ func encounterParticipation(
 ) (encounter.MemberParticipation, error) {
 	member := encounter.MemberParticipation{
 		Member: id, Down: participation.Down,
+		// Combat reports terminal characters as dead and monsters as defeated.
+		// Dying and stabilized characters are down but still occupy space.
+		Dead:      participation.State == combat.LifeStateDead || participation.State == combat.LifeStateDefeated,
 		Contact:   participation.CanActNormally,
 		Conscious: participation.Conscious,
 	}
