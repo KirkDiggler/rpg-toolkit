@@ -2490,7 +2490,7 @@ func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDe
 	// so a caller may ask it when it needs it. Nil now means only what
 	// testimony from a build that predates this field honestly says:
 	// standing was not observed.
-	down, err := e.downNow()
+	life, err := e.participationNow()
 	if err != nil {
 		return nil, err
 	}
@@ -2533,14 +2533,15 @@ func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDe
 		// never a rule against asking participation twice. isDown is its own
 		// local so its address is a value for exactly this subject, not the
 		// range variable.
-		isDown := down[subjectID]
+		isDown := life.down[subjectID]
+		isDead := life.members[subjectID].Dead
 		// SEEN AS IT IS NOW: a posted body is seen holding its cell, and
 		// one that stood aside is seen not to (rpg-project#836, B5).
 		blocksMovement := e.memberBlocks(subjectID)
 		// AND HOLDING HIS POST AS HE IS NOW (rpg-project#852, H5): the door
 		// a seen holder bars, read from his state, his cell and his
 		// standing in this pass.
-		holdsDoor, _ := e.memberHolds(subjectID, down)
+		holdsDoor, _ := e.memberHolds(subjectID, life.down)
 		facing := e.members[subjectID].Facing
 		testimony := SightTestimony{
 			State:              LocationKnown,
@@ -2548,6 +2549,7 @@ func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDe
 			Equipment:          hands[subjectID],
 			Conditions:         held[subjectID],
 			Down:               &isDown,
+			Dead:               &isDead,
 			BlocksMovement:     &blocksMovement,
 			HoldsDoor:          holdsDoor,
 			AppearanceRef:      e.members[subjectID].AppearanceRef,
@@ -3512,27 +3514,14 @@ func (e *Encounter) newMemberEntity(id MemberID, kind MemberKind) *memberEntity 
 
 // canvasBlocks is the canvas's answer for a member's body: the fold's
 // occupant rule without stance, which the canvas cannot ask per mover. A
-// body that blocks ([Encounter.memberBlocks]) blocks unless it is a downed
-// monster, whose cell the fold calls standable whatever its state
-// ([occupantPassage]), so a step the fold allows is never refused underneath
-// it (rpg-project#836, B3).
-//
-// WHO IS DOWN IS ASKED ONLY HERE, AND ONLY OF A BLOCKING MONSTER: the canvas
-// asks this of the bodies on a cell somebody is being placed on, so the
-// participation read runs when a placement meets a body that would block, and
-// never on open floor. It cannot be stored beside the body for the reason
-// nothing about standing is (participation.go). A read that fails blocks: a
-// world that cannot say who is down does not walk anyone onto a guess.
+// blocking body stops placement until death, just as in occupantPassage.
+// Ask only on contact with a blocker and fail closed on a failed read.
 func (e *Encounter) canvasBlocks(id MemberID) bool {
 	if !e.memberBlocks(id) {
 		return false
 	}
-	if m := e.members[id]; m == nil || m.Kind != KindMonster {
-		return true
-	}
-	down, err := e.downNow()
-
-	return err != nil || !down[id]
+	state, err := e.participationNow()
+	return err != nil || !state.members[id].Dead
 }
 
 // GetID returns the member's ID

@@ -40,8 +40,10 @@ const (
 // MemberParticipation is the rulebook-neutral participation answer for one
 // encounter member.
 type MemberParticipation struct {
-	Member    MemberID
-	Down      bool
+	Member MemberID
+	Down   bool
+	// Dead releases space. A dying or stabilized member is Down but still occupies it.
+	Dead      bool
 	Contact   bool
 	Conscious bool
 	Turn      TurnParticipation

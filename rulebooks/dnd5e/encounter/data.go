@@ -3882,14 +3882,18 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 	e.intelLog = loadedIntel
 	e.story = loadedLog
 
-	// Re-place members at persisted positions (no surveil here — outcomes already in intel)
+	// Restore presence before registering any bodies. PlaceEntity still checks
+	// terrain and props, but memberBlocks sees an empty roster throughout:
+	// a reaction may have interrupted a legal crossing on an ally's cell.
+	// Once registered, those same entities enforce blocking on fresh arrivals.
 	for _, m := range data.Members {
 		entity := e.newMemberEntity(m.ID, m.Kind)
 
 		if err = e.canvas.PlaceEntity(entity, spatial.Position{X: m.Cell.X, Y: m.Cell.Y}); err != nil {
 			return nil, fmt.Errorf("load encounter member placement: %w: %w: %w", ErrInvalidData, ErrBadPlacement, err)
 		}
-
+	}
+	for _, m := range data.Members {
 		member := &memberRecord{
 			ID:                 m.ID,
 			Kind:               m.Kind,

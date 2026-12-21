@@ -83,10 +83,10 @@
 //
 // CellAt returns the most restrictive contribution on a cell and an error if
 // its participation or geometry cannot be read. Nonhostile creatures permit
-// passage, not stopping; a downed monster permits both. Recovery restores the
-// current relation's contribution. Blocking terrain, props, doors and other
-// occupants still win over a passable body. Downed-player occupancy retains
-// its existing policy.
+// passage, not stopping. Living creatures still occupy space when down;
+// death frees their space without erasing their position. Blocking terrain,
+// props, doors and other occupants still win over a passable body. A pause
+// during passage restores both positions without admitting a new arrival.
 //
 // A route query assesses participation once for its bounded search. A step
 // and each new query obtain fresh participation; no assessment survives a

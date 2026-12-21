@@ -102,6 +102,9 @@ type SightTestimony struct {
 	// Down is whether the subject was seen off their feet. Nil means standing
 	// was not observed — which is not the same as "seen standing".
 	Down *bool
+	// Dead is witnessed separately: a living subject can be down. Nil means
+	// the observation predates this distinction, not that the subject lived.
+	Dead *bool
 
 	// BlocksMovement is the observed physical obstruction policy. Nil means unobserved.
 	BlocksMovement *bool
@@ -180,6 +183,7 @@ type sightWire struct {
 	X                  *float64                        `json:"x,omitempty"`
 	Y                  *float64                        `json:"y,omitempty"`
 	Down               *bool                           `json:"down,omitempty"`
+	Dead               *bool                           `json:"dead,omitempty"`
 	BlocksMovement     *bool                           `json:"blocks_movement,omitempty"`
 	HoldsDoor          string                          `json:"holds_door,omitempty"`
 	Equipment          *handsWire                      `json:"equipment,omitempty"`
@@ -210,6 +214,7 @@ const (
 	sightFieldMaterialChannels
 	sightFieldStatusActivityRef
 	sightFieldStatusVisualRefs
+	sightFieldDead
 )
 
 // sightFieldSet is the keys one payload carries.
@@ -223,7 +228,7 @@ func (s sightFieldSet) has(f sightField) bool { return s&sightFieldSet(f) != 0 }
 // not understand is refused at the door instead of being silently dropped into
 // a testimony that then reads as confident.
 var sightPayloadFields = map[string]sightField{
-	"state": sightFieldState, "x": sightFieldX, "y": sightFieldY, "down": sightFieldDown,
+	"state": sightFieldState, "x": sightFieldX, "y": sightFieldY, "down": sightFieldDown, "dead": sightFieldDead,
 	"equipment": sightFieldEquipment, "blocks_movement": sightFieldBlocksMovement,
 	"conditions": sightFieldConditions, "appearance_ref": sightFieldAppearanceRef,
 	"facing": sightFieldFacing, "heading": sightFieldHeading,
@@ -261,7 +266,7 @@ func EncodeSightTestimony(testimony SightTestimony) ([]byte, error) {
 	switch testimony.State {
 	case LocationKnown, LocationLost:
 		x, y := testimony.Position.X, testimony.Position.Y
-		wire := sightWire{State: string(testimony.State), X: &x, Y: &y, Down: testimony.Down, BlocksMovement: testimony.BlocksMovement, AppearanceRef: testimony.AppearanceRef, Facing: testimony.Facing,
+		wire := sightWire{State: string(testimony.State), X: &x, Y: &y, Down: testimony.Down, Dead: testimony.Dead, BlocksMovement: testimony.BlocksMovement, AppearanceRef: testimony.AppearanceRef, Facing: testimony.Facing,
 			Heading: testimony.Heading, DefaultActivityRef: testimony.DefaultActivityRef, HoldsDoor: string(testimony.HoldsDoor),
 			MaterialChannels:  materialChannelsData(testimony.MaterialChannels),
 			StatusActivityRef: testimony.StatusActivityRef, StatusVisualRefs: testimony.StatusVisualRefs}
@@ -304,7 +309,7 @@ func EncodeSightTestimony(testimony SightTestimony) ([]byte, error) {
 		if testimony.HoldsDoor != "" {
 			return nil, asInvalidData(fmt.Errorf("unknown location cannot carry a hold"))
 		}
-		if testimony.Down != nil {
+		if testimony.Down != nil || testimony.Dead != nil {
 			return nil, asInvalidData(fmt.Errorf("unknown location cannot carry standing"))
 		}
 		if testimony.Equipment != nil {
@@ -501,6 +506,7 @@ func DecodeSightTestimony(payload []byte) (SightTestimony, bool) {
 			State:              LocationState(wire.State),
 			Position:           spatial.Position{X: *wire.X, Y: *wire.Y},
 			Down:               wire.Down,
+			Dead:               wire.Dead,
 			BlocksMovement:     wire.BlocksMovement,
 			HoldsDoor:          DoorID(wire.HoldsDoor),
 			Equipment:          hands,
@@ -516,7 +522,7 @@ func DecodeSightTestimony(payload []byte) (SightTestimony, bool) {
 	case LocationUnknown:
 		// Nobody in view has a position, a standing, hands or conditions to
 		// observe.
-		if xPresent || yPresent || downPresent || equipmentPresent || blocksPresent || conditionsPresent || appearancePresent ||
+		if xPresent || yPresent || downPresent || present.has(sightFieldDead) || equipmentPresent || blocksPresent || conditionsPresent || appearancePresent ||
 			facingPresent || headingPresent || activityPresent || holdsPresent || channelsPresent ||
 			statusActivityPresent || statusVisualsPresent {
 			return SightTestimony{}, false

@@ -336,13 +336,17 @@ func (d postedDown) Assess(members []MemberID) (*ParticipationAssessment, error)
 		reported = append(reported, id)
 	}
 
-	return testAssessmentFromDown(members, reported), nil
+	out := testAssessmentFromDown(members, reported)
+	for i := range out.Members {
+		out.Members[i].Dead = d[out.Members[i].Member]
+	}
+	return out, nil
 }
 
-// TestADownedPostedBodyIsStoodOn: a posted guard who is down holds nothing.
-// The fold calls a downed monster's cell standable whatever its state, and
+// TestADeadPostedBodyIsStoodOn: a dead guard holds nothing.
+// The fold calls a dead monster's cell standable whatever its state, and
 // the canvas agrees, so the step that the fold allows is taken (B3).
-func TestADownedPostedBodyIsStoodOn(t *testing.T) {
+func TestADeadPostedBodyIsStoodOn(t *testing.T) {
 	down := postedDown{}
 	in := postedSetup(everyoneSeesTheWholeMap{}, postedMember(t))
 	in.Participation = down
@@ -352,7 +356,7 @@ func TestADownedPostedBodyIsStoodOn(t *testing.T) {
 
 	down[postedGuard] = true
 	require.Equal(t, "posted", stateOf(enc, postedGuard), "precondition: still posted")
-	require.Equal(t, PassageStandable, passageAt(t, enc, postedPost), "the fold: a downed monster's cell is standable")
+	require.Equal(t, PassageStandable, passageAt(t, enc, postedPost), "the fold: a dead monster's cell is standable")
 	out, err := enc.Step(&StepInput{Member: "alice", To: postedPost, EndWalk: true})
 	requireMoved(t, out, err, "and the canvas agrees: the step is taken")
 }

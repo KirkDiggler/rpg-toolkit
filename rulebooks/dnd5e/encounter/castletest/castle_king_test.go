@@ -738,6 +738,7 @@ func (c *castleStanding) Assess(members []encounter.MemberID) (*encounter.Partic
 	for _, id := range members {
 		assessment.Members = append(assessment.Members, encounter.MemberParticipation{
 			Member: id, Contact: !c.down[id], Conscious: !c.down[id], Down: c.down[id],
+			Dead: c.down[id] && id != hero,
 			Turn: encounter.TurnParticipationWait,
 		})
 	}

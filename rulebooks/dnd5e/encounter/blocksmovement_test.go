@@ -109,6 +109,24 @@ func (s *BlocksMovementSuite) TestAnExistingMonsterWithNoBlocksMovementSetStillD
 	s.Require().NoError(err, "a monster who never set BlocksMovement must not start blocking just because the field now exists")
 }
 
+func (s *BlocksMovementSuite) TestRestoreSharedCellBeforeApplyingBodyBlocking() {
+	for _, mover := range []encounter.MemberID{"a-mover", "z-mover"} {
+		s.Run(string(mover), func() {
+			at := cellAt(1, 1)
+			enc, err := s.setup(encounter.MemberInput{ID: "resident", Kind: encounter.KindMonster, Position: at})
+			s.Require().NoError(err)
+			_, err = enc.Join(&encounter.JoinInput{Member: mover, Kind: encounter.KindMonster, Cell: at, BlocksMovement: true})
+			s.Require().NoError(err)
+			data := enc.ToData()
+			loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: data, Capabilities: checkpointCapabilities()})
+			s.Require().NoError(err)
+			s.Equal(data.Members, loaded.ToData().Members)
+			_, err = loaded.Join(&encounter.JoinInput{Member: alice, Kind: encounter.KindPlayer, Cell: at})
+			s.ErrorIs(err, encounter.ErrBadPlacement)
+		})
+	}
+}
+
 // --- Persistence: the blocking fact survives a save/load round trip, and keeps blocking afterward ---
 
 func (s *BlocksMovementSuite) TestBlocksMovementSurvivesPersistenceAndStillBlocksAfterReload() {
