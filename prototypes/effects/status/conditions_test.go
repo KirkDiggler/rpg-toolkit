@@ -7,29 +7,28 @@ import (
 	s "github.com/KirkDiggler/rpg-toolkit/prototypes/effects/status"
 )
 
-// The conditions and statuses the examples hold, written as data. A
-// condition is a name and its effects; nothing in Go says what any of them do.
+// The conditions and statuses the examples hold, written as data. Each
+// effect is on an event ("attacked", "damaged"), when its facts apply, and
+// its kind is what it does.
 const conditions = `{
   "paralyzed": [
     {"kind": "incapacitated"},
     {"kind": "speed_zero"},
-    {"kind": "auto_fail", "on": [{"roll": ["save"], "side": ["by_holder"], "ability": ["str", "dex"]}]},
-    {"kind": "advantage", "on": [{"roll": ["attack"], "side": ["against_holder"]}]},
+    {"kind": "auto_fail", "on": [{"save": {"ability": ["str", "dex"]}}]},
+    {"kind": "advantage", "on": [{"attacked": {}}]},
     {"kind": "auto_crit", "within": 5}
   ],
   "blinded": [
-    {"kind": "advantage", "on": [{"roll": ["attack"], "side": ["against_holder"]}]},
-    {"kind": "disadvantage", "on": [{"roll": ["attack"], "side": ["by_holder"]}]}
+    {"kind": "advantage", "on": [{"attacked": {}}]},
+    {"kind": "disadvantage", "on": [{"attack": {}}]}
   ],
   "rage": [
-    {"kind": "advantage", "on": [{"roll": ["check", "save"], "side": ["by_holder"], "ability": ["str"]}]},
-    {"kind": "roll_bonus", "amount": 2, "on": [{"roll": ["damage"], "reach": ["melee"], "ability": ["str"]}]},
-    {"kind": "resistance", "damage": "bludgeoning"},
-    {"kind": "resistance", "damage": "piercing"},
-    {"kind": "resistance", "damage": "slashing"}
+    {"kind": "advantage", "on": [{"check": {"ability": ["str"]}, "save": {"ability": ["str"]}}]},
+    {"kind": "roll_bonus", "amount": 2, "on": [{"damage": {"reach": ["melee"], "ability": ["str"]}}]},
+    {"kind": "resistance", "on": [{"damaged": {"type": ["bludgeoning", "piercing", "slashing"]}}]}
   ],
   "bless": [
-    {"kind": "roll_bonus", "dice": "1d4", "on": [{"roll": ["attack", "save"], "side": ["by_holder"]}]}
+    {"kind": "roll_bonus", "dice": "1d4", "on": [{"attack": {}, "save": {}}]}
   ],
   "giant strength": [
     {"kind": "ability_bonus", "ability": "str", "amount": 2}

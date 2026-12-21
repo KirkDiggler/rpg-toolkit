@@ -143,3 +143,14 @@ depends on it.
   accepted); resistance takes one damage type per entry, so rage needs three;
   holder effects (ability_bonus, speed_change, resistance) have their own
   fields and no target. status.go 149 lines.
+- 2026-12-20, `mechanics` + `status`: Kirk's shape: on something, when it
+  applies, do something; "on has to be the thing it is on". The leaf now has
+  `Subject` (what fired, from the holder's side), `Event` (subject + facts),
+  `When` (accepted values per facet), `Target` (map[Subject]When; several
+  subjects are alternatives) and `Targets` (alternatives, pay once). 33
+  lines, imports only slices. 5e subjects: attack / attacked, damage /
+  damaged, save, check. Dealt vs taken is two subjects, Kirk's call, so the
+  `side` and `roll` facets are gone. Resistance listens to damaged with
+  `type`: rage's three entries are one. The kind and its fields are the "do".
+  Still not on anything: ability_bonus, speed_change, speed_zero,
+  incapacitated, auto_crit (a number or a state, not an event).

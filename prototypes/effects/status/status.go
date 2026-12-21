@@ -19,20 +19,29 @@ import (
 // condition is a []Effect.
 type Effect interface{ effect() }
 
-// The facts 5e names about a roll. A roll being made says all that apply; an
-// effect's target says only the ones it cares about.
+// The events 5e effects listen to, named from the holder's side.
 const (
-	FacetRoll      mechanics.Facet = "roll"       // a Roll
-	FacetSide      mechanics.Facet = "side"       // a Side
+	Attack   mechanics.Subject = "attack"   // the holder attacks
+	Attacked mechanics.Subject = "attacked" // the holder is attacked
+	Damage   mechanics.Subject = "damage"   // the holder deals damage
+	Damaged  mechanics.Subject = "damaged"  // the holder takes damage
+	Save     mechanics.Subject = "save"     // the holder makes a saving throw
+	Check    mechanics.Subject = "check"    // the holder makes an ability check
+)
+
+// The facts 5e names about an event. An event says all that apply; an
+// effect's when says only the ones it cares about.
+const (
 	FacetAbility   mechanics.Facet = "ability"    // an Ability
 	FacetReach     mechanics.Facet = "reach"      // Melee or Ranged
 	FacetFinesse   mechanics.Facet = "finesse"    // Yes when the weapon has it
 	FacetHands     mechanics.Facet = "hands"      // One or Two
 	FacetOtherHand mechanics.Facet = "other_hand" // Empty, Shield or Weapon
+	FacetType      mechanics.Facet = "type"       // a DamageType
 
 	// FacetMode is how the attack was rolled, once advantage and
 	// disadvantage have cancelled: ModeAdvantage, ModeDisadvantage or
-	// ModeNormal. A damage roll carries its attack's mode.
+	// ModeNormal. A damage event carries its attack's mode.
 	FacetMode mechanics.Facet = "mode"
 	// FacetEnemyBesideTarget is Yes when another enemy of the creature being
 	// attacked is within 5 feet of it and is not incapacitated. The enemy
@@ -52,43 +61,8 @@ const (
 	Cha Ability = "cha"
 )
 
-// Roll is a kind of roll. It is a facet value.
-type Roll = mechanics.Value
-
-const (
-	Attack Roll = "attack"
-	Save   Roll = "save"
-	Check  Roll = "check"
-	Damage Roll = "damage"
-)
-
-// Side says whose roll it is. It is a facet value.
-type Side = mechanics.Value
-
-const (
-	ByHolder      Side = "by_holder"
-	AgainstHolder Side = "against_holder"
-)
-
-// The other facet values 5e uses.
-const (
-	Melee  mechanics.Value = "melee"
-	Ranged mechanics.Value = "ranged"
-	Yes    mechanics.Value = "yes"
-	One    mechanics.Value = "one"
-	Two    mechanics.Value = "two"
-	Empty  mechanics.Value = "empty"
-	Shield mechanics.Value = "shield"
-	Weapon mechanics.Value = "weapon"
-	No     mechanics.Value = "no"
-
-	ModeAdvantage    mechanics.Value = "advantage"
-	ModeDisadvantage mechanics.Value = "disadvantage"
-	ModeNormal       mechanics.Value = "normal"
-)
-
-// DamageType is a kind of damage.
-type DamageType string
+// DamageType is a kind of damage. It is a facet value.
+type DamageType = mechanics.Value
 
 const (
 	Bludgeoning DamageType = "bludgeoning"
@@ -97,12 +71,29 @@ const (
 	Fire        DamageType = "fire"
 )
 
-// Advantage on the rolls On covers. On is alternatives; any one is enough.
+// The other facet values 5e uses.
+const (
+	Melee  mechanics.Value = "melee"
+	Ranged mechanics.Value = "ranged"
+	Yes    mechanics.Value = "yes"
+	No     mechanics.Value = "no"
+	One    mechanics.Value = "one"
+	Two    mechanics.Value = "two"
+	Empty  mechanics.Value = "empty"
+	Shield mechanics.Value = "shield"
+	Weapon mechanics.Value = "weapon"
+
+	ModeAdvantage    mechanics.Value = "advantage"
+	ModeDisadvantage mechanics.Value = "disadvantage"
+	ModeNormal       mechanics.Value = "normal"
+)
+
+// Advantage on the events On covers. On is alternatives; any one is enough.
 type Advantage struct {
 	On mechanics.Targets
 }
 
-// Disadvantage on the rolls On covers.
+// Disadvantage on the events On covers.
 type Disadvantage struct {
 	On mechanics.Targets
 }
@@ -138,9 +129,9 @@ type AbilityBonus struct {
 	Amount  int
 }
 
-// Resistance halves damage of one type taken by the holder.
+// Resistance halves the damage On covers; it listens to Damaged.
 type Resistance struct {
-	Damage DamageType
+	On mechanics.Targets
 }
 
 // SpeedChange adds Feet to the holder's speed. A negative amount slows.
