@@ -96,6 +96,7 @@ func Example_badData() {
 		`{"rules": [{"on": ["speed"], "do": [{"kind": "bonus", "feet": -10}]}]}`,
 		`{"rules": [{"on": ["attack"], "do": [{"amount": 2}]}]}`,
 		`{"rules": [{"on": ["attack"], "then": []}]}`,
+		`{"store": {"used": "no"}, "rules": [{"on": ["damage"], "set": {"usd": "yes"}}]}`,
 	} {
 		_, err := s.Decode([]byte(bad))
 		fmt.Println(err)
@@ -105,4 +106,5 @@ func Example_badData() {
 	// rule 0, do 0 (bonus): json: unknown field "feet"
 	// rule 0, do 0: no kind
 	// decode condition: json: unknown field "then"
+	// rule 0 sets "usd", which the store does not declare
 }

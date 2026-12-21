@@ -212,3 +212,8 @@ depends on it.
   rewritten; sneak attack's rule is written once and pays once per turn;
   rage ends on a turn with no attack and no hit. Asking is firing and not
   keeping the result. Leaf 33 -> 72 lines, status 189 -> 169.
+- 2026-12-21, `mechanics`: Kirk: a set of an invalid name should return an
+  error. `Condition.Check` refuses a rule that sets a name the store does not
+  declare; `status.Decode` calls it at load. `Fire` still returns no error.
+  A when that reads an undeclared name is not checked: a when reads event
+  facts too, and the leaf does not know which names those are.

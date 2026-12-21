@@ -10,6 +10,7 @@
 package mechanics
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 )
@@ -72,6 +73,19 @@ func (r Rule[D]) applies(e Event, facts Facts) bool {
 type Condition[D any] struct {
 	Store Facts
 	Rules []Rule[D]
+}
+
+// Check reports the first rule that sets a name the store does not declare.
+// A condition read from data is checked once, when it is loaded.
+func (c Condition[D]) Check() error {
+	for i, r := range c.Rules {
+		for _, name := range slices.Sorted(maps.Keys(r.Set)) {
+			if _, ok := c.Store[name]; !ok {
+				return fmt.Errorf("rule %d sets %q, which the store does not declare", i, name)
+			}
+		}
+	}
+	return nil
 }
 
 // Fire asks every rule about e. A when is checked against e's facts beside

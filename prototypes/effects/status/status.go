@@ -150,8 +150,9 @@ type conditionData struct {
 
 // Decode reads one condition written as data: a "store" and "rules", each
 // rule with "on", "when", "do", "set" and "end". Each do is named by "kind",
-// with that kind's fields beside it. It fails on a field no part has, and on
-// a do with a missing or unknown kind.
+// with that kind's fields beside it. It fails on a field no part has, on a do
+// with a missing or unknown kind, and on a set of a name the store does not
+// declare.
 func Decode(data []byte) (Condition, error) {
 	var in conditionData
 	if err := strict(data, &in); err != nil {
@@ -181,6 +182,9 @@ func Decode(data []byte) (Condition, error) {
 			rule.Do = append(rule.Do, d)
 		}
 		out.Rules = append(out.Rules, rule)
+	}
+	if err := out.Check(); err != nil {
+		return Condition{}, err
 	}
 	return out, nil
 }
