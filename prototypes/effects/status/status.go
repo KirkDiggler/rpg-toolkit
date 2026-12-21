@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
 )
@@ -31,6 +32,8 @@ const (
 	// A number of the holder's being worked out is an event too.
 	AbilityScore mechanics.Subject = "ability_score" // one of the holder's scores
 	Speed        mechanics.Subject = "speed"         // the holder's speed
+
+	TurnStart mechanics.Subject = "turn_start" // the holder's turn starts
 )
 
 // The facts 5e names about an event. An event says all that apply; an
@@ -117,10 +120,19 @@ type Resistance struct {
 	On mechanics.Targets
 }
 
+// Remember makes the holder remember Fact as Value when an event On covers
+// fires. What is remembered is a fact later events can be asked about.
+type Remember struct {
+	On    mechanics.Targets
+	Fact  mechanics.Facet
+	Value mechanics.Value
+}
+
 func (m Mode) on() mechanics.Targets       { return m.On }
 func (f AutoFail) on() mechanics.Targets   { return f.On }
 func (b Bonus) on() mechanics.Targets      { return b.On }
 func (r Resistance) on() mechanics.Targets { return r.On }
+func (r Remember) on() mechanics.Targets   { return r.On }
 
 // kinds maps each kind's name in data to the reader for its effect.
 var kinds = map[string]func([]byte) (Effect, error){
@@ -128,6 +140,7 @@ var kinds = map[string]func([]byte) (Effect, error){
 	"auto_fail":  read[AutoFail],
 	"bonus":      read[Bonus],
 	"resistance": read[Resistance],
+	"remember":   read[Remember],
 }
 
 // Decode reads effects written as data: a JSON array of objects, each named
@@ -175,9 +188,23 @@ func read[E Effect](fields []byte) (Effect, error) {
 
 // Side is one creature asked about an event, named from its own side: the
 // attacker's effects on its Attack, the target's effects on its Attacked.
+// Memory is what the creature remembers; its facts are read beside the
+// event's own.
 type Side struct {
-	Held  []Effect
-	Event mechanics.Event
+	Held   []Effect
+	Memory mechanics.Facts
+	Event  mechanics.Event
+}
+
+// asked is the event as this side's effects see it: its facts and what the
+// creature remembers.
+func (s Side) asked() mechanics.Event {
+	facts := maps.Clone(s.Memory)
+	if facts == nil {
+		facts = mechanics.Facts{}
+	}
+	maps.Copy(facts, s.Event.Facts)
+	return mechanics.Event{Subject: s.Event.Subject, Facts: facts}
 }
 
 // Pushes is the data half of running a kind: every held effect of kind E
@@ -185,8 +212,9 @@ type Side struct {
 func Pushes[E Effect](sides ...Side) []E {
 	var out []E
 	for _, side := range sides {
+		asked := side.asked()
 		for _, h := range side.Held {
-			if e, ok := h.(E); ok && e.on().Covers(side.Event) {
+			if e, ok := h.(E); ok && e.on().Covers(asked) {
 				out = append(out, e)
 			}
 		}
@@ -224,4 +252,18 @@ func Sum(pushes []Bonus) (int, []string) {
 		}
 	}
 	return amount, dice
+}
+
+// Remembered is how memory combines: each push writes its fact, in the order
+// held, and the last write wins. It returns the new memory and leaves the old
+// one alone.
+func Remembered(memory mechanics.Facts, pushes []Remember) mechanics.Facts {
+	out := maps.Clone(memory)
+	if out == nil {
+		out = mechanics.Facts{}
+	}
+	for _, p := range pushes {
+		out[p.Fact] = p.Value
+	}
+	return out
 }

@@ -184,3 +184,15 @@ depends on it.
   auto-fail have no combine rule yet: the examples only ask "is there one".
   Not tried: vulnerability and immunity beside resistance; auto-succeed.
   `toward` accepts any string.
+- 2026-12-21, `status`: Kirk: conditions have an internal tracker (rage's
+  contact in the round); sneak attack could use one. Tried the smallest
+  memory: a fifth kind `remember` (fact, value, on), a `Memory` of facts on
+  each `Side` read beside the event's facts, and `Remembered` (last write
+  wins, returns a new memory). memory_test.go: a rogue hits twice in a turn
+  (1d6, then nothing), turn start forgets, the next hit pays. New subject
+  `turn_start`. The leaf did not change. Found: with no starting memory the
+  first hit pays nothing (probe, deleted), so remembered facts need declared
+  starting values; the remember effect repeats the bonus's whole `when`; the
+  fact's name (`sneak_attack_used`) is the content's word, not one status
+  names; the caller must ask the bonus before it applies the memory. Not
+  tried: rage ending (removing a condition is not a push).
