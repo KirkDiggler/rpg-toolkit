@@ -25,8 +25,12 @@ const classFeatures = `{
   ],
   "sneak attack": [
     {"kind": "roll_bonus", "dice": "1d6",
-     "on": [{"roll": ["damage"], "finesse": ["yes"]},
-            {"roll": ["damage"], "reach": ["ranged"]}]}
+     "on": [{"roll": ["damage"], "finesse": ["yes"], "mode": ["advantage"]},
+            {"roll": ["damage"], "reach": ["ranged"], "mode": ["advantage"]},
+            {"roll": ["damage"], "finesse": ["yes"], "ally_beside_target": ["yes"],
+             "mode": ["advantage", "normal"]},
+            {"roll": ["damage"], "reach": ["ranged"], "ally_beside_target": ["yes"],
+             "mode": ["advantage", "normal"]}]}
   ]
 }`
 
@@ -51,18 +55,28 @@ func Example_classes() {
 		name string
 		roll facts
 	}{
-		{"greataxe damage", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Melee, s.FacetAbility: s.Str, s.FacetHands: s.Two}},
-		{"longbow attack", facts{s.FacetRoll: s.Attack, s.FacetReach: s.Ranged, s.FacetAbility: s.Dex, s.FacetHands: s.Two}},
-		{"longbow damage", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Ranged, s.FacetAbility: s.Dex, s.FacetHands: s.Two}},
-		// Dueling accepts an empty hand or a shield.
-		{"rapier and shield damage", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Melee, s.FacetAbility: s.Dex,
-			s.FacetFinesse: s.Yes, s.FacetHands: s.One, s.FacetOtherHand: s.Shield}},
-		// Dueling refuses a second weapon.
-		{"rapier and dagger damage", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Melee, s.FacetAbility: s.Dex,
-			s.FacetFinesse: s.Yes, s.FacetHands: s.One, s.FacetOtherHand: s.Weapon}},
-		// Finesse and ranged both hold; sneak attack's alternatives pay once.
-		{"thrown dagger damage", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Ranged, s.FacetAbility: s.Dex,
-			s.FacetFinesse: s.Yes, s.FacetHands: s.One, s.FacetOtherHand: s.Empty}},
+		{"greataxe damage", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Melee, s.FacetAbility: s.Str,
+			s.FacetHands: s.Two, s.FacetMode: s.ModeNormal, s.FacetAllyBesideTarget: s.No}},
+		{"longbow attack", facts{s.FacetRoll: s.Attack, s.FacetReach: s.Ranged, s.FacetAbility: s.Dex,
+			s.FacetHands: s.Two}},
+		// Advantage on the attack: sneak attack.
+		{"longbow damage, advantage", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Ranged, s.FacetAbility: s.Dex,
+			s.FacetHands: s.Two, s.FacetMode: s.ModeAdvantage, s.FacetAllyBesideTarget: s.No}},
+		// Dueling accepts a shield; an ally beside the target gives sneak attack.
+		{"rapier and shield damage, ally beside", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Melee, s.FacetAbility: s.Dex,
+			s.FacetFinesse: s.Yes, s.FacetHands: s.One, s.FacetOtherHand: s.Shield,
+			s.FacetMode: s.ModeNormal, s.FacetAllyBesideTarget: s.Yes}},
+		// Dueling refuses a second weapon; alone and no advantage: no sneak attack.
+		{"rapier and dagger damage, alone", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Melee, s.FacetAbility: s.Dex,
+			s.FacetFinesse: s.Yes, s.FacetHands: s.One, s.FacetOtherHand: s.Weapon,
+			s.FacetMode: s.ModeNormal, s.FacetAllyBesideTarget: s.No}},
+		// Every one of the four targets holds; sneak attack still pays once.
+		{"thrown dagger damage, advantage and ally", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Ranged, s.FacetAbility: s.Dex,
+			s.FacetFinesse: s.Yes, s.FacetHands: s.One, s.FacetOtherHand: s.Empty,
+			s.FacetMode: s.ModeAdvantage, s.FacetAllyBesideTarget: s.Yes}},
+		// An ally beside the target is not enough with disadvantage.
+		{"shortbow damage, ally but disadvantage", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Ranged, s.FacetAbility: s.Dex,
+			s.FacetHands: s.Two, s.FacetMode: s.ModeDisadvantage, s.FacetAllyBesideTarget: s.Yes}},
 	}
 	for _, r := range rolls {
 		amount, dice := bonus(held, r.roll)
@@ -74,9 +88,10 @@ func Example_classes() {
 	// Output:
 	// greataxe damage: +2 []
 	// longbow attack: +2 []
-	// longbow damage: +0 [1d6]
-	// rapier and shield damage: +2 [1d6]
-	// rapier and dagger damage: +0 [1d6]
-	// thrown dagger damage: +0 [1d6]
+	// longbow damage, advantage: +0 [1d6]
+	// rapier and shield damage, ally beside: +2 [1d6]
+	// rapier and dagger damage, alone: +0 []
+	// thrown dagger damage, advantage and ally: +0 [1d6]
+	// shortbow damage, ally but disadvantage: +0 []
 	// effect 0: unknown kind "advantage"
 }

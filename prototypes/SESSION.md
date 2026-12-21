@@ -118,3 +118,12 @@ depends on it.
   dagger gets 1d6 once. All six class rolls now match 5e. Left from the use
   case: once per turn (a limit on use, not a target) and advantage-or-ally
   (about the situation). Leaf 23 lines, imports only slices.
+- 2026-12-20, `status`: sneak attack's whole rule as four flat targets
+  (finesse or ranged) x (advantage, or an ally beside the target with no
+  disadvantage). Two 5e facets: `mode` (advantage / disadvantage / normal,
+  after cancelling; a damage roll carries its attack's) and
+  `ally_beside_target` (yes / no). "No disadvantage" is `mode` accepting
+  advantage or normal. The leaf did not change. Seven rolls, all right for 5e;
+  the expansion costs 4 targets for one rule (2 x 2). Still outside the target:
+  once per turn. Open: who computes mode and the ally fact before the damage
+  roll's facts are built.

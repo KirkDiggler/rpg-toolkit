@@ -29,6 +29,14 @@ const (
 	FacetFinesse   mechanics.Facet = "finesse"    // Yes when the weapon has it
 	FacetHands     mechanics.Facet = "hands"      // One or Two
 	FacetOtherHand mechanics.Facet = "other_hand" // Empty, Shield or Weapon
+
+	// FacetMode is how the attack was rolled, once advantage and
+	// disadvantage have cancelled: ModeAdvantage, ModeDisadvantage or
+	// ModeNormal. A damage roll carries its attack's mode.
+	FacetMode mechanics.Facet = "mode"
+	// FacetAllyBesideTarget is Yes when another enemy of the creature being
+	// attacked is within 5 feet of it and is not incapacitated.
+	FacetAllyBesideTarget mechanics.Facet = "ally_beside_target"
 )
 
 // Ability is one of the six scores. It is a facet value.
@@ -71,6 +79,11 @@ const (
 	Empty  mechanics.Value = "empty"
 	Shield mechanics.Value = "shield"
 	Weapon mechanics.Value = "weapon"
+	No     mechanics.Value = "no"
+
+	ModeAdvantage    mechanics.Value = "advantage"
+	ModeDisadvantage mechanics.Value = "disadvantage"
+	ModeNormal       mechanics.Value = "normal"
 )
 
 // DamageType is a kind of damage.
