@@ -102,3 +102,11 @@ depends on it.
   a thrown dagger gets sneak attack twice (finesse and ranged were written as
   two entries; needs "or", and once per turn). Sneak attack's advantage-or-ally
   is not written at all.
+- 2026-12-20, `mechanics`: one-of values. The roll being made is now
+  `Facts` (map[Facet]Value); an effect's `Target` is map[Facet][]Value, each
+  named facet listing the values it accepts; a facet named with no values
+  accepts none. JSON writes every target value as a list, one way. Dueling is
+  right: shield +2, a second weapon nothing. Correction to the step before:
+  one-of values do not fix sneak attack; finesse OR ranged spans two facets,
+  so the thrown dagger still gets 1d6 twice. That needs alternatives across
+  facets (one effect, several targets), a different shape. 14 lines.

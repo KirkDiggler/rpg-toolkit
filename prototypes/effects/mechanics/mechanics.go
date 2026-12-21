@@ -5,6 +5,8 @@
 // rulebook. Anti-goals: no rulebook words, no effects, no rolling.
 package mechanics
 
+import "slices"
+
 // Facet is the name of one fact about a roll: "roll", "reach", "ability".
 // The rulebook names them.
 type Facet string
@@ -12,15 +14,19 @@ type Facet string
 // Value is what a facet holds: "damage", "melee", "str".
 type Value string
 
-// Target is the facts an effect applies to. A facet the target leaves out
-// matches any value.
-type Target map[Facet]Value
+// Facts describe the roll being made: one value for each facet that applies.
+type Facts map[Facet]Value
 
-// Covers reports whether roll, the roll being made described in full, has
-// every fact t names.
-func (t Target) Covers(roll Target) bool {
-	for f, v := range t {
-		if roll[f] != v {
+// Target is what an effect applies to: for each facet it names, the values it
+// accepts. A facet it leaves out accepts any value; a facet named with no
+// values accepts none.
+type Target map[Facet][]Value
+
+// Covers reports whether the roll described by facts has, for every facet t
+// names, one of the values t accepts.
+func (t Target) Covers(facts Facts) bool {
+	for f, vs := range t {
+		if !slices.Contains(vs, facts[f]) {
 			return false
 		}
 	}

@@ -7,8 +7,11 @@ import (
 	s "github.com/KirkDiggler/rpg-toolkit/prototypes/effects/status"
 )
 
-// on is short for a target in these examples.
-type on = mechanics.Target
+// on is short for a target and facts for a roll's facts, in these examples.
+type (
+	on    = mechanics.Target
+	facts = mechanics.Facts
+)
 
 // Conditions are composed here, in the test, from status effects. The
 // package has no Condition type; a condition is just the list.
@@ -16,22 +19,22 @@ func Example() {
 	paralyzed := []s.Effect{
 		s.Incapacitated{},
 		s.SpeedZero{},
-		s.AutoFail{On: on{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}},
-		s.AutoFail{On: on{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Dex}},
-		s.Advantage{On: on{s.FacetRoll: s.Attack, s.FacetSide: s.AgainstHolder}},
+		s.AutoFail{On: on{s.FacetRoll: {s.Save}, s.FacetSide: {s.ByHolder}, s.FacetAbility: {s.Str}}},
+		s.AutoFail{On: on{s.FacetRoll: {s.Save}, s.FacetSide: {s.ByHolder}, s.FacetAbility: {s.Dex}}},
+		s.Advantage{On: on{s.FacetRoll: {s.Attack}, s.FacetSide: {s.AgainstHolder}}},
 		s.AutoCrit{Within: 5},
 	}
 	blinded := []s.Effect{
-		s.Advantage{On: on{s.FacetRoll: s.Attack, s.FacetSide: s.AgainstHolder}},
-		s.Disadvantage{On: on{s.FacetRoll: s.Attack, s.FacetSide: s.ByHolder}},
+		s.Advantage{On: on{s.FacetRoll: {s.Attack}, s.FacetSide: {s.AgainstHolder}}},
+		s.Disadvantage{On: on{s.FacetRoll: {s.Attack}, s.FacetSide: {s.ByHolder}}},
 	}
 
 	held := append(append([]s.Effect{}, paralyzed...), blinded...)
 
-	attackOnHolder := on{s.FacetRoll: s.Attack, s.FacetSide: s.AgainstHolder, s.FacetAbility: s.Str}
-	holderAttacks := on{s.FacetRoll: s.Attack, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}
-	dexSave := on{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Dex}
-	wisSave := on{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Wis}
+	attackOnHolder := facts{s.FacetRoll: s.Attack, s.FacetSide: s.AgainstHolder, s.FacetAbility: s.Str}
+	holderAttacks := facts{s.FacetRoll: s.Attack, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}
+	dexSave := facts{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Dex}
+	wisSave := facts{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Wis}
 
 	fmt.Println("attack against holder:", mode(held, attackOnHolder))
 	fmt.Println("holder attacks:", mode(held, holderAttacks))
@@ -48,15 +51,15 @@ func Example() {
 // held together. Rage's damage half is in Example_classes, as data.
 func Example_barbarian() {
 	rage := []s.Effect{
-		s.Advantage{On: on{s.FacetRoll: s.Check, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}},
-		s.Advantage{On: on{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}},
+		s.Advantage{On: on{s.FacetRoll: {s.Check}, s.FacetSide: {s.ByHolder}, s.FacetAbility: {s.Str}}},
+		s.Advantage{On: on{s.FacetRoll: {s.Save}, s.FacetSide: {s.ByHolder}, s.FacetAbility: {s.Str}}},
 		s.Resistance{Damage: s.Bludgeoning},
 		s.Resistance{Damage: s.Piercing},
 		s.Resistance{Damage: s.Slashing},
 	}
 	bless := []s.Effect{
-		s.RollBonus{On: on{s.FacetRoll: s.Attack, s.FacetSide: s.ByHolder}, Dice: "1d4"},
-		s.RollBonus{On: on{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder}, Dice: "1d4"},
+		s.RollBonus{On: on{s.FacetRoll: {s.Attack}, s.FacetSide: {s.ByHolder}}, Dice: "1d4"},
+		s.RollBonus{On: on{s.FacetRoll: {s.Save}, s.FacetSide: {s.ByHolder}}, Dice: "1d4"},
 	}
 	giantStrength := []s.Effect{s.AbilityBonus{Ability: s.Str, Amount: 2}}
 	rayOfFrost := []s.Effect{s.SpeedChange{Feet: -10}}
@@ -66,9 +69,9 @@ func Example_barbarian() {
 		held = append(held, c...)
 	}
 
-	strSave := on{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}
-	dexSave := on{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Dex}
-	attack := on{s.FacetRoll: s.Attack, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}
+	strSave := facts{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}
+	dexSave := facts{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Dex}
+	attack := facts{s.FacetRoll: s.Attack, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}
 
 	_, d := bonus(held, attack)
 	fmt.Println("attack adds:", d)
@@ -91,7 +94,7 @@ func Example_barbarian() {
 }
 
 // bonus is what the held roll bonuses add to roll: a flat amount and dice.
-func bonus(held []s.Effect, roll mechanics.Target) (int, []string) {
+func bonus(held []s.Effect, roll mechanics.Facts) (int, []string) {
 	amount, dice := 0, []string{}
 	for _, e := range held {
 		if b, ok := e.(s.RollBonus); ok && b.On.Covers(roll) {
@@ -134,7 +137,7 @@ func resists(held []s.Effect, d s.DamageType) bool {
 }
 
 // mode is the caller's question: any advantage and any disadvantage cancel.
-func mode(held []s.Effect, roll mechanics.Target) string {
+func mode(held []s.Effect, roll mechanics.Facts) string {
 	adv, dis := false, false
 	for _, e := range held {
 		switch e := e.(type) {
@@ -154,7 +157,7 @@ func mode(held []s.Effect, roll mechanics.Target) string {
 	}
 }
 
-func autoFails(held []s.Effect, roll mechanics.Target) bool {
+func autoFails(held []s.Effect, roll mechanics.Facts) bool {
 	for _, e := range held {
 		if f, ok := e.(s.AutoFail); ok && f.On.Covers(roll) {
 			return true
