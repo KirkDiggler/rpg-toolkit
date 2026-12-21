@@ -160,3 +160,7 @@ depends on it.
   `speed_change` are gone: giant strength is a bonus on ability_score (str),
   ray of frost a bonus of -10 on speed. Ten kinds are eight. Not on anything
   still: speed_zero (a set, not an add), incapacitated, auto_crit.
+- 2026-12-21, `status`: Kirk: a kind nothing asks about is a placeholder that
+  steers toward early thoughts. `speed_zero`, `incapacitated` and `auto_crit`
+  are removed; paralyzed keeps only what an example asks (auto-fail, attacked
+  with advantage). Eight kinds are five, every one on an event.

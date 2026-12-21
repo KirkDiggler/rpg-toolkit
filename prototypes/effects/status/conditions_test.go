@@ -12,11 +12,8 @@ import (
 // its kind is what it does.
 const conditions = `{
   "paralyzed": [
-    {"kind": "incapacitated"},
-    {"kind": "speed_zero"},
     {"kind": "auto_fail", "on": [{"save": {"ability": ["str", "dex"]}}]},
-    {"kind": "advantage", "on": [{"attacked": {}}]},
-    {"kind": "auto_crit", "within": 5}
+    {"kind": "advantage", "on": [{"attacked": {}}]}
   ],
   "blinded": [
     {"kind": "advantage", "on": [{"attacked": {}}]},

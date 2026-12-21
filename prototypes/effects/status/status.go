@@ -116,42 +116,24 @@ type Bonus struct {
 	Dice   string
 }
 
-// SpeedZero sets the holder's speed to 0, whatever adds to it.
-type SpeedZero struct{}
-
-// Incapacitated means the holder can take no actions or reactions.
-type Incapacitated struct{}
-
-// AutoCrit turns a hit against the holder from within Within feet into a
-// critical hit.
-type AutoCrit struct {
-	Within int
-}
-
 // Resistance halves the damage On covers; it listens to Damaged.
 type Resistance struct {
 	On mechanics.Targets
 }
 
-func (Advantage) effect()     {}
-func (Disadvantage) effect()  {}
-func (AutoFail) effect()      {}
-func (Bonus) effect()         {}
-func (SpeedZero) effect()     {}
-func (Incapacitated) effect() {}
-func (AutoCrit) effect()      {}
-func (Resistance) effect()    {}
+func (Advantage) effect()    {}
+func (Disadvantage) effect() {}
+func (AutoFail) effect()     {}
+func (Bonus) effect()        {}
+func (Resistance) effect()   {}
 
 // kinds maps each kind's name in data to the reader for its effect.
 var kinds = map[string]func([]byte) (Effect, error){
-	"advantage":     read[Advantage],
-	"disadvantage":  read[Disadvantage],
-	"auto_fail":     read[AutoFail],
-	"bonus":         read[Bonus],
-	"speed_zero":    read[SpeedZero],
-	"incapacitated": read[Incapacitated],
-	"auto_crit":     read[AutoCrit],
-	"resistance":    read[Resistance],
+	"advantage":    read[Advantage],
+	"disadvantage": read[Disadvantage],
+	"auto_fail":    read[AutoFail],
+	"bonus":        read[Bonus],
+	"resistance":   read[Resistance],
 }
 
 // Decode reads effects written as data: a JSON array of objects, each named
