@@ -20,6 +20,7 @@ import (
 type passageAssessment struct {
 	everyoneStanding
 	down   map[encounter.MemberID]bool
+	dead   map[encounter.MemberID]bool
 	err    error
 	calls  int
 	failAt int
@@ -37,6 +38,7 @@ func (p *passageAssessment) Assess(ids []encounter.MemberID) (*encounter.Partici
 	for i := range out.Members {
 		if p.down[out.Members[i].Member] {
 			out.Members[i].Down = true
+			out.Members[i].Dead = p.dead[out.Members[i].Member]
 			out.Members[i].Contact = false
 			out.Members[i].Conscious = false
 			out.Members[i].Turn = encounter.TurnParticipationRemove
@@ -65,7 +67,7 @@ func (s *PassageSuite) TestPreviewDoesNotReadUnobservedParticipationChanges() {
 }
 
 func (s *PassageSuite) SetupTest() {
-	s.life = &passageAssessment{down: map[encounter.MemberID]bool{}}
+	s.life = &passageAssessment{down: map[encounter.MemberID]bool{}, dead: map[encounter.MemberID]bool{goblin: true}}
 	enc, err := encounter.NewEncounter(&encounter.SetupInput{
 		Field: encounter.FieldInput{Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("corridor", 0, 0, 4, 1)}},
 		Members: []encounter.MemberInput{
@@ -193,6 +195,35 @@ func (s *PassageSuite) TestDownedPlayerKeepsExistingOccupancyPolicy() {
 	s.life.down[alice] = true
 	fact := cellFactFor(s.T(), s.enc, encounter.CellAtInput{Cell: cellAt(0, 0), Mover: goblin})
 	s.Equal(encounter.PassageBlocked, fact.Passage)
+}
+
+func (s *PassageSuite) TestOnlyDeathFreesSpaceEvenIfAlreadyDown() {
+	for _, pair := range [][2]encounter.MemberID{{alice, goblin}, {goblin, alice}} {
+		body, viewer := pair[0], pair[1]
+		at := cellAt(0, 0)
+		if body == goblin {
+			at = cellAt(1, 0)
+		}
+		s.life.down[body] = true
+		for _, dead := range []bool{false, true} {
+			s.life.dead[body] = dead
+			want := encounter.PassageBlocked
+			if dead {
+				want = encounter.PassageStandable
+			}
+			s.Equal(want, cellFactFor(s.T(), s.enc, encounter.CellAtInput{Cell: at, Mover: viewer}).Passage)
+			_, err := recordOne(s.enc, &encounter.RecordInput{
+				Kind: encounter.OutcomeStruck, Actor: viewer, Targets: []encounter.MemberID{body},
+				Values:      map[encounter.OutcomeValue]int{encounter.ValueRoll: 17, encounter.ValueTotal: 22, encounter.ValueAgainst: 15, encounter.ValueAmount: 9},
+				Calculation: attackCalculation(17, 5, 0),
+			})
+			s.Require().NoError(err)
+			seen, err := s.enc.ObservedPassages(&encounter.ViewInput{Member: viewer})
+			s.Require().NoError(err)
+			s.Equal(want, seen[body])
+		}
+		delete(s.life.down, body)
+	}
 }
 
 func (s *PassageSuite) TestDrivenStepDoesNotSwallowProviderErrorWithPlacementSentinel() {

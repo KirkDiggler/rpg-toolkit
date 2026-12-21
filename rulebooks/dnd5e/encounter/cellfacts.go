@@ -123,7 +123,7 @@ type CellFact struct {
 //
 // The creature rows are the 2014 rules as written: you may move through a
 // nonhostile creature's space but not stop there, and a hostile creature's
-// space is closed to you while it is up. A downed monster permits standing.
+// space is closed to you while it lives. Only death frees its space.
 // Participation failures are returned, never converted to a passage value.
 // (The size-difference exception waits for size to
 // exist on a member — [memberEntity.GetSize] is a hardcoded 1.)
@@ -149,7 +149,8 @@ func (e *Encounter) CellAt(in CellAtInput) (CellFact, error) {
 // them, so a memo that outlived its read would route on stale ground.
 type cellQuery struct {
 	*Encounter
-	down map[MemberID]bool
+	down          map[MemberID]bool
+	participation map[MemberID]MemberParticipation
 
 	// floods is this read's memo of goal-free floods, keyed by everything a
 	// flood without a forgiveness predicate reads from its caller.
@@ -226,11 +227,11 @@ type floodKey struct {
 }
 
 func (e *Encounter) cellQuery() (*cellQuery, error) {
-	down, err := e.downNow()
+	state, err := e.participationNow()
 	if err != nil {
 		return nil, &passageReadError{cause: err}
 	}
-	return &cellQuery{Encounter: e, down: down}, nil
+	return &cellQuery{Encounter: e, down: state.down, participation: state.members}, nil
 }
 
 func (e *cellQuery) cellAt(in CellAtInput) (CellFact, error) {
@@ -327,8 +328,8 @@ func (e *cellQuery) computeCellAt(in CellAtInput) (CellFact, error) {
 				continue // a mover is not its own obstacle
 			}
 			passage := occupantPassage(occupantFacts{
-				kind: v.kind, down: e.down[MemberID(v.id)],
-				blocks: v.BlocksMovement(), hostile: e.opposed(in.Mover, MemberID(v.id)),
+				dead:   e.participation[MemberID(v.id)].Dead,
+				blocks: e.memberBlocks(MemberID(v.id)), hostile: e.opposed(in.Mover, MemberID(v.id)),
 			})
 			blocks := passage == PassageBlocked
 			if passage < fact.Passage {
@@ -535,14 +536,13 @@ func (e *passageReadError) Unwrap() error { return e.cause }
 
 // occupantFacts supplies either current truth or observed facts to one policy.
 type occupantFacts struct {
-	kind    MemberKind
-	down    bool
+	dead    bool
 	blocks  bool
 	hostile bool
 }
 
 func occupantPassage(in occupantFacts) Passage {
-	if in.kind == KindMonster && in.down {
+	if in.dead {
 		return PassageStandable
 	}
 	if in.blocks || in.hostile {

@@ -31,7 +31,7 @@ func (e *Encounter) ObservedPassages(in *ViewInput) (map[MemberID]Passage, error
 		if seen.State == LocationUnknown {
 			continue
 		}
-		member, exists := e.members[holding.Subject]
+		_, exists := e.members[holding.Subject]
 		if !exists || seen.Down == nil || seen.BlocksMovement == nil {
 			return nil, fmt.Errorf("passage for %q: missing observed occupant facts", holding.Subject)
 		}
@@ -40,7 +40,7 @@ func (e *Encounter) ObservedPassages(in *ViewInput) (map[MemberID]Passage, error
 			return nil, fmt.Errorf("passage for %q: %w", holding.Subject, err)
 		}
 		out[holding.Subject] = occupantPassage(occupantFacts{
-			kind: member.Kind, down: *seen.Down, blocks: *seen.BlocksMovement, hostile: stance == StanceHostile,
+			dead: seen.Dead, blocks: *seen.BlocksMovement, hostile: stance == StanceHostile,
 		})
 	}
 	return out, nil
@@ -76,7 +76,7 @@ func (e *Encounter) refreshChangedStanding(state *participationState) (map[Membe
 			if !ok || seen.State != LocationKnown {
 				continue
 			}
-			if seen.Down == nil || *seen.Down != state.down[holding.Subject] {
+			if seen.Down == nil || *seen.Down != state.down[holding.Subject] || seen.Dead != state.members[holding.Subject].Dead {
 				changed[holding.Subject] = true
 			}
 			if subject, ok := e.members[holding.Subject]; ok && seen.Facing != nil && *seen.Facing != subject.Facing {
