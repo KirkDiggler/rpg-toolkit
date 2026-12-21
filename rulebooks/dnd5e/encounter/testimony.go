@@ -102,8 +102,9 @@ type SightTestimony struct {
 	// Down is whether the subject was seen off their feet. Nil means standing
 	// was not observed — which is not the same as "seen standing".
 	Down *bool
-	// Dead is witnessed separately: a living subject can be down.
-	Dead bool
+	// Dead is witnessed separately: a living subject can be down. Nil means
+	// the observation predates this distinction, not that the subject lived.
+	Dead *bool
 
 	// BlocksMovement is the observed physical obstruction policy. Nil means unobserved.
 	BlocksMovement *bool
@@ -182,7 +183,7 @@ type sightWire struct {
 	X                  *float64                        `json:"x,omitempty"`
 	Y                  *float64                        `json:"y,omitempty"`
 	Down               *bool                           `json:"down,omitempty"`
-	Dead               bool                            `json:"dead,omitempty"`
+	Dead               *bool                           `json:"dead,omitempty"`
 	BlocksMovement     *bool                           `json:"blocks_movement,omitempty"`
 	HoldsDoor          string                          `json:"holds_door,omitempty"`
 	Equipment          *handsWire                      `json:"equipment,omitempty"`
@@ -308,7 +309,7 @@ func EncodeSightTestimony(testimony SightTestimony) ([]byte, error) {
 		if testimony.HoldsDoor != "" {
 			return nil, asInvalidData(fmt.Errorf("unknown location cannot carry a hold"))
 		}
-		if testimony.Down != nil || testimony.Dead {
+		if testimony.Down != nil || testimony.Dead != nil {
 			return nil, asInvalidData(fmt.Errorf("unknown location cannot carry standing"))
 		}
 		if testimony.Equipment != nil {

@@ -55,6 +55,36 @@ type PassageSuite struct {
 
 func TestPassageSuite(t *testing.T) { suite.Run(t, new(PassageSuite)) }
 
+func (s *PassageSuite) TestObservedDeathMustBeWitnessedWhenDown() {
+	for _, tc := range []struct {
+		name, extra string
+		want        encounter.Passage
+	}{
+		{"legacy", "", encounter.PassageBlocked},
+		{"living", `,"dead":false`, encounter.PassageBlocked},
+		{"dead", `,"dead":true`, encounter.PassageStandable},
+	} {
+		s.Run(tc.name, func() {
+			data := s.enc.ToData()
+			topics := data.Perception.Intel.Holdings["member|alice"]["member|goblin"]
+			s.Require().NotEmpty(topics)
+			h := topics[""]
+			h.Payload = []byte(`{"state":"known","x":1,"y":0,"down":true,"blocks_movement":true` + tc.extra + `}`)
+			topics[""] = h
+			loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: data, Capabilities: checkpointCapabilities()})
+			s.Require().NoError(err)
+			seen, err := loaded.ObservedPassages(&encounter.ViewInput{Member: alice})
+			if tc.name == "legacy" {
+				s.ErrorContains(err, "missing observed occupant facts")
+				return
+			}
+			s.Require().NoError(err)
+			s.Require().Contains(seen, goblin)
+			s.Equal(tc.want, seen[goblin])
+		})
+	}
+}
+
 func (s *PassageSuite) TestPreviewDoesNotReadUnobservedParticipationChanges() {
 	before, err := s.enc.ObservedPassages(&encounter.ViewInput{Member: alice})
 	s.Require().NoError(err)
