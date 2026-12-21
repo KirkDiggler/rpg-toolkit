@@ -152,7 +152,7 @@ test-all:
 	@find . -name "go.mod" -type f -not -path "./vendor/*" | while read -r modfile; do \
 		dir=$$(dirname "$$modfile"); \
 		echo "→ Testing $$dir..."; \
-		(cd "$$dir" && go test -race ./...) || exit 1; \
+		(cd "$$dir" && go test -race -timeout 25m ./...) || exit 1; \
 	done
 
 # Lint all modules (dynamic discovery)

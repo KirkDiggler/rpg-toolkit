@@ -10,8 +10,8 @@
 #   .github/workflows/ci-enhanced.yml (inert)     v2.2.1
 #   whatever a contributor had on their machine   v2.13.2
 #
-# That is not a tidiness problem, it is a correctness one. CI's `test-all` job
-# (main pushes) runs `make lint-all`, while `test-changed` (pull requests)
+# That is not a tidiness problem, it is a correctness one. The former `test-all`
+# job ran `make lint-all`, while `test-changed` (pull requests)
 # installed its own pin — so the repository linted its main branch and its pull
 # requests with two different binaries, and a local run was a third answer
 # again. "It passed locally" and "it passed in CI" were statements about
