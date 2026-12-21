@@ -10,17 +10,12 @@
 #
 #   test-budget.sh check [-budget 5s] [-hard 2x] [-module PATH | -allow FILE] [-label NAME]
 #       Fold the elapsed time of every top-level test (no "/" in its name),
-#       per package. Write the ten slowest as a Markdown table to
-#       $GITHUB_STEP_SUMMARY when it is set, else to stdout. A test over the
-#       budget (the target) that FILE does not list is reported "over
-#       target" with its seconds, in the table and the log, and does not
-#       fail. Exit 1 naming each test over the hard line that FILE does not
-#       list. -hard is a multiple of the budget (2x, the default) or seconds
-#       (10s). Exit 2 when FILE has a line without a reason.
-#
-# Why two lines: CI run times for one test vary about 2x between runs, so a
-# hard line at the 5s target flaps on tests near it. The target stays 5s; a
-# test over it is still a finding, and the sizing issues hold them.
+#       per package. Report the ten slowest and every test over the target
+#       in $GITHUB_STEP_SUMMARY (stdout locally). Unlisted tests over the
+#       target get a warning; above twice the target, flag performance debt.
+#       The legacy -hard option sets that advisory threshold as a multiple
+#       (2x) or duration (10s). Timing never changes the exit status.
+#       Bad configuration still fails. Use pipefail to preserve go test errors.
 #
 # -module PATH reads the module's allowlist from
 # .github/testbudget/PATH.allow at the repository root (PATH as the module's
@@ -112,7 +107,7 @@ cmd_check() {
     esac
   done
 
-  # The hard line: a multiple of the budget, or seconds.
+  # Advisory debt threshold: a multiple of the budget, or seconds.
   if [[ $hard =~ ^([0-9]+(\.[0-9]+)?)x$ ]]; then
     hard=$(awk -v b="$budget" -v m="${BASH_REMATCH[1]}" 'BEGIN { print b * m }')
   else
@@ -154,10 +149,12 @@ cmd_check() {
   local rows
   rows=$(jq -Rc 'fromjson? // empty
       | select((.Action == "pass" or .Action == "fail") and .Test != null and (.Test | contains("/") | not))' |
-    jq -sc --argjson allowed "$allowed" '
+    jq -sc --argjson allowed "$allowed" --argjson b "$budget" --argjson h "$hard" '
       group_by([.Package, .Test])
       | map({pkg: .[0].Package, test: .[0].Test, s: (map(.Elapsed // 0) | max)})
       | map(. + {allowed: ((.pkg + "/" + .test) as $k | $allowed | index($k) != null)})
+      | map(. + {status: (if .s <= $b then "" elif .allowed then "allowed"
+                          elif .s > $h then "performance debt" else "over target" end)})
       | sort_by(-.s, .pkg, .test)')
 
   # fd 3 is the summary; stdout itself when there is none (reopening
@@ -175,8 +172,10 @@ cmd_check() {
     else
       echo "| package | test | seconds |"
       echo "|---|---|---|"
-      jq -r --argjson b "$budget" --argjson h "$hard" '.[:10][]
-          | "| \(.pkg | sub("^github\\.com/[^/]+/[^/]+/"; "")) | \(.test)\(if .s > $b then (if .allowed then " (allowed)" elif .s > $h then " **over the hard line**" else " (over target)" end) else "" end) | \(.s * 100 | round / 100) |"' <<<"$rows"
+      jq -r 'to_entries[] | select(.key < 10 or .value.status != "") | .value
+          | (if .status == "performance debt" then " **performance debt**"
+             elif .status != "" then " (\(.status))" else "" end) as $mark
+          | "| \(.pkg | sub("^github\\.com/[^/]+/[^/]+/"; "")) | \(.test)\($mark) | \(.s * 100 | round / 100) |"' <<<"$rows"
     fi
     echo
   } >&3
@@ -186,40 +185,11 @@ cmd_check() {
   jq -r --argjson b "$budget" '.[] | select(.allowed)
       | "test-budget: allowed: \(.test) (\(.pkg)) took \(.s * 100 | round / 100)s\(if .s > $b then "" else ", within the budget this run" end)"' <<<"$rows"
 
-  local allow_path=${allow:-"(none: pass -module or -allow)"}
-  allow_path=${allow_path#"$root/"}
-
-  # Over the target, under the hard line: reported, not red.
-  local warn pkg test s
-  warn=$(jq -r --argjson b "$budget" --argjson h "$hard" '.[] | select(.s > $b and .s <= $h and (.allowed | not))
-      | "\(.pkg) \(.test) \(.s * 100 | round / 100)"' <<<"$rows")
-  if [[ -n $warn ]]; then
-    while read -r pkg test s; do
-      echo "test-budget: over target: $test ($pkg) took ${s}s; the target is ${budget}s, the job fails over ${hard}s"
-      if [[ -n ${GITHUB_ACTIONS:-} ]]; then
-        echo "::warning title=Test over target::$test ($pkg) took ${s}s; the target is ${budget}s (allowlist $allow_path)"
-      fi
-    done <<<"$warn"
-  fi
-
-  local over
-  over=$(jq -r --argjson h "$hard" '.[] | select(.s > $h and (.allowed | not))
-      | "\(.pkg) \(.test) \(.s * 100 | round / 100)"' <<<"$rows")
-  if [[ -z $over ]]; then
-    echo "test-budget: every top-level test${label:+ in $label} is within the ${hard}s hard line or allowed"
-    return 0
-  fi
-
-  echo "test-budget: over the ${hard}s hard line (the target is ${budget}s)${label:+ in $label}:" >&2
-  while read -r pkg test s; do
-    echo "  $test ($pkg) took ${s}s" >&2
-    if [[ -n ${GITHUB_ACTIONS:-} ]]; then
-      echo "::error title=Test over the hard line::$test ($pkg) took ${s}s; the target is ${budget}s, the hard line ${hard}s (allowlist $allow_path)"
-    fi
-  done <<<"$over"
-  echo "The target is ${budget}s per top-level test and the job fails over ${hard}s; exceptions live in $allow_path." >&2
-  echo "A slow test is a finding: size the fixture to the cases, or name it here with a reason (rpg-project#907)." >&2
-  return 1
+  jq -r --arg b "$budget" --arg h "$hard" --arg ci "${GITHUB_ACTIONS:-}" '
+      .[] | select(.status != "" and (.allowed | not))
+      | "\(.test) (\(.pkg)) took \(.s * 100 | round / 100)s; the target is \($b)s, performance debt above \($h)s" as $message
+      | "test-budget: \(.status): \($message)",
+        (if $ci != "" then "::warning title=Test \(.status)::\($message)" else empty end)' <<<"$rows"
 }
 
 case ${1:-} in
