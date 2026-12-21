@@ -78,12 +78,27 @@ func TestServiceSuite(t *testing.T) {
 - Use `s.Run()` for subtests; keep bodies arrange/act/assert
 - Use `s.Assert()` / `s.Require()`; check errors with `s.Require().NoError(err)`
 
+## What CI runs
+
+Pull requests and pushes to `main` test the nearest enclosing module for each
+changed `.go`, `go.mod` or `go.sum` file, plus modules whose timing allowlist
+changed. Pushes include every commit since the previous tip. Infrastructure
+changes run their own checks: shell syntax, Makefile dry run, selection,
+timing and tagging fixtures, and workflow validation when workflows change.
+Shared lint policy changes run `make lint-all`, not every Go test.
+
+For a full regression, add the `full-check` label to a PR or run **CI Optimized**
+from **Actions → Run workflow** on `main`. Both expand the same module matrix,
+including the encounter shards. Every job has 40 minutes and every Go test
+binary has 25 minutes. Individual tests over 5 seconds are reported; above
+10 seconds they are flagged as performance debt, not failures.
+
 ## All modules
 
 The Makefile discovers every tracked `go.mod`:
 
 ```bash
-make test-all       # go test -race ./... in every module
+make test-all       # go test -race -timeout 25m ./... in every module
 make lint-all       # golangci-lint in every module
 make fmt-all        # writes formatting changes across all Go source
 make mod-tidy       # writes dependency changes in every module
