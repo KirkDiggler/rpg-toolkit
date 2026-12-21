@@ -7,9 +7,10 @@ import (
 	s "github.com/KirkDiggler/rpg-toolkit/prototypes/effects/status"
 )
 
-// on is short for a target and facts for a roll's facts, in these examples.
+// on is short for an effect's targets and facts for a roll's facts, in
+// these examples.
 type (
-	on    = mechanics.Target
+	on    = mechanics.Targets
 	facts = mechanics.Facts
 )
 
@@ -19,14 +20,14 @@ func Example() {
 	paralyzed := []s.Effect{
 		s.Incapacitated{},
 		s.SpeedZero{},
-		s.AutoFail{On: on{s.FacetRoll: {s.Save}, s.FacetSide: {s.ByHolder}, s.FacetAbility: {s.Str}}},
-		s.AutoFail{On: on{s.FacetRoll: {s.Save}, s.FacetSide: {s.ByHolder}, s.FacetAbility: {s.Dex}}},
-		s.Advantage{On: on{s.FacetRoll: {s.Attack}, s.FacetSide: {s.AgainstHolder}}},
+		s.AutoFail{On: on{{s.FacetRoll: {s.Save}, s.FacetSide: {s.ByHolder}, s.FacetAbility: {s.Str}}}},
+		s.AutoFail{On: on{{s.FacetRoll: {s.Save}, s.FacetSide: {s.ByHolder}, s.FacetAbility: {s.Dex}}}},
+		s.Advantage{On: on{{s.FacetRoll: {s.Attack}, s.FacetSide: {s.AgainstHolder}}}},
 		s.AutoCrit{Within: 5},
 	}
 	blinded := []s.Effect{
-		s.Advantage{On: on{s.FacetRoll: {s.Attack}, s.FacetSide: {s.AgainstHolder}}},
-		s.Disadvantage{On: on{s.FacetRoll: {s.Attack}, s.FacetSide: {s.ByHolder}}},
+		s.Advantage{On: on{{s.FacetRoll: {s.Attack}, s.FacetSide: {s.AgainstHolder}}}},
+		s.Disadvantage{On: on{{s.FacetRoll: {s.Attack}, s.FacetSide: {s.ByHolder}}}},
 	}
 
 	held := append(append([]s.Effect{}, paralyzed...), blinded...)
@@ -51,15 +52,15 @@ func Example() {
 // held together. Rage's damage half is in Example_classes, as data.
 func Example_barbarian() {
 	rage := []s.Effect{
-		s.Advantage{On: on{s.FacetRoll: {s.Check}, s.FacetSide: {s.ByHolder}, s.FacetAbility: {s.Str}}},
-		s.Advantage{On: on{s.FacetRoll: {s.Save}, s.FacetSide: {s.ByHolder}, s.FacetAbility: {s.Str}}},
+		s.Advantage{On: on{{s.FacetRoll: {s.Check}, s.FacetSide: {s.ByHolder}, s.FacetAbility: {s.Str}}}},
+		s.Advantage{On: on{{s.FacetRoll: {s.Save}, s.FacetSide: {s.ByHolder}, s.FacetAbility: {s.Str}}}},
 		s.Resistance{Damage: s.Bludgeoning},
 		s.Resistance{Damage: s.Piercing},
 		s.Resistance{Damage: s.Slashing},
 	}
 	bless := []s.Effect{
-		s.RollBonus{On: on{s.FacetRoll: {s.Attack}, s.FacetSide: {s.ByHolder}}, Dice: "1d4"},
-		s.RollBonus{On: on{s.FacetRoll: {s.Save}, s.FacetSide: {s.ByHolder}}, Dice: "1d4"},
+		s.RollBonus{On: on{{s.FacetRoll: {s.Attack}, s.FacetSide: {s.ByHolder}}}, Dice: "1d4"},
+		s.RollBonus{On: on{{s.FacetRoll: {s.Save}, s.FacetSide: {s.ByHolder}}}, Dice: "1d4"},
 	}
 	giantStrength := []s.Effect{s.AbilityBonus{Ability: s.Str, Amount: 2}}
 	rayOfFrost := []s.Effect{s.SpeedChange{Feet: -10}}

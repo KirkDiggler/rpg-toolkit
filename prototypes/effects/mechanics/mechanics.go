@@ -32,3 +32,18 @@ func (t Target) Covers(facts Facts) bool {
 	}
 	return true
 }
+
+// Targets are alternatives: an effect aimed at them applies when any one
+// covers the roll, and applies once however many do. An empty list covers
+// nothing.
+type Targets []Target
+
+// Covers reports whether any one of ts covers the roll described by facts.
+func (ts Targets) Covers(facts Facts) bool {
+	for _, t := range ts {
+		if t.Covers(facts) {
+			return true
+		}
+	}
+	return false
+}

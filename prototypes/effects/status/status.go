@@ -83,25 +83,25 @@ const (
 	Fire        DamageType = "fire"
 )
 
-// Advantage on the rolls On covers.
+// Advantage on the rolls On covers. On is alternatives; any one is enough.
 type Advantage struct {
-	On mechanics.Target
+	On mechanics.Targets
 }
 
 // Disadvantage on the rolls On covers.
 type Disadvantage struct {
-	On mechanics.Target
+	On mechanics.Targets
 }
 
 // AutoFail makes the rolls On covers fail without rolling.
 type AutoFail struct {
-	On mechanics.Target
+	On mechanics.Targets
 }
 
 // RollBonus adds Amount and Dice to the rolls On covers. Dice is a bare
 // string ("1d4") for now; the toolkit has a dice type.
 type RollBonus struct {
-	On     mechanics.Target
+	On     mechanics.Targets
 	Amount int
 	Dice   string
 }
@@ -150,10 +150,10 @@ func (SpeedChange) effect()   {}
 // "roll_bonus" is read so far.
 func Decode(data []byte) ([]Effect, error) {
 	var recs []struct {
-		Kind   string           `json:"kind"`
-		On     mechanics.Target `json:"on"`
-		Amount int              `json:"amount"`
-		Dice   string           `json:"dice"`
+		Kind   string            `json:"kind"`
+		On     mechanics.Targets `json:"on"`
+		Amount int               `json:"amount"`
+		Dice   string            `json:"dice"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()

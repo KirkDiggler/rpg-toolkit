@@ -18,10 +18,18 @@ func Example() {
 	fmt.Println(redOrGreen.Covers(greenApple))
 	fmt.Println(mechanics.Target{}.Covers(greenApple))
 	fmt.Println(mechanics.Target{"color": {}}.Covers(greenApple))
+
+	// Alternatives across facets: red things, or any pear.
+	redOrPear := mechanics.Targets{{"color": {"red"}}, {"kind": {"pear"}}}
+	greenPear := mechanics.Facts{"color": "green", "kind": "pear"}
+	fmt.Println(redOrPear.Covers(greenPear), redOrPear.Covers(greenApple))
+	fmt.Println(mechanics.Targets{}.Covers(greenApple))
 	// Output:
 	// true
 	// false
 	// true
 	// true
+	// false
+	// true false
 	// false
 }

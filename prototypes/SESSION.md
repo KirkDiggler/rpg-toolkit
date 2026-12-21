@@ -110,3 +110,11 @@ depends on it.
   one-of values do not fix sneak attack; finesse OR ranged spans two facets,
   so the thrown dagger still gets 1d6 twice. That needs alternatives across
   facets (one effect, several targets), a different shape. 14 lines.
+- 2026-12-20, `mechanics`: alternatives. `Targets []Target` covers a roll
+  when any one target does, and pays once; an empty list covers nothing, so
+  an effect written without `on` applies to nothing (it used to apply to
+  everything). Every effect's `On` is `Targets`; JSON "on" is always a list.
+  Sneak attack is one entry with two targets (finesse, or ranged): the thrown
+  dagger gets 1d6 once. All six class rolls now match 5e. Left from the use
+  case: once per turn (a limit on use, not a target) and advantage-or-ally
+  (about the situation). Leaf 23 lines, imports only slices.
