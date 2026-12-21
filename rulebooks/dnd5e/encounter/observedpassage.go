@@ -32,7 +32,10 @@ func (e *Encounter) ObservedPassages(in *ViewInput) (map[MemberID]Passage, error
 			continue
 		}
 		_, exists := e.members[holding.Subject]
-		if !exists || seen.Down == nil || seen.BlocksMovement == nil {
+		// Older sightings of an upright subject already establish occupancy.
+		// A fall alone cannot distinguish dying from dead. Never fill that
+		// gap from current participation on the observer's behalf.
+		if !exists || seen.Down == nil || seen.BlocksMovement == nil || (*seen.Down && seen.Dead == nil) {
 			return nil, fmt.Errorf("passage for %q: missing observed occupant facts", holding.Subject)
 		}
 		stance, err := e.BelievedStance(in.Member, holding.Subject)
@@ -40,7 +43,7 @@ func (e *Encounter) ObservedPassages(in *ViewInput) (map[MemberID]Passage, error
 			return nil, fmt.Errorf("passage for %q: %w", holding.Subject, err)
 		}
 		out[holding.Subject] = occupantPassage(occupantFacts{
-			dead: seen.Dead, blocks: *seen.BlocksMovement, hostile: stance == StanceHostile,
+			dead: seen.Dead != nil && *seen.Dead, blocks: *seen.BlocksMovement, hostile: stance == StanceHostile,
 		})
 	}
 	return out, nil
@@ -76,7 +79,8 @@ func (e *Encounter) refreshChangedStanding(state *participationState) (map[Membe
 			if !ok || seen.State != LocationKnown {
 				continue
 			}
-			if seen.Down == nil || *seen.Down != state.down[holding.Subject] || seen.Dead != state.members[holding.Subject].Dead {
+			if seen.Down == nil || *seen.Down != state.down[holding.Subject] ||
+				seen.Dead == nil || *seen.Dead != state.members[holding.Subject].Dead {
 				changed[holding.Subject] = true
 			}
 			if subject, ok := e.members[holding.Subject]; ok && seen.Facing != nil && *seen.Facing != subject.Facing {

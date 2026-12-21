@@ -2534,6 +2534,7 @@ func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDe
 		// local so its address is a value for exactly this subject, not the
 		// range variable.
 		isDown := life.down[subjectID]
+		isDead := life.members[subjectID].Dead
 		// SEEN AS IT IS NOW: a posted body is seen holding its cell, and
 		// one that stood aside is seen not to (rpg-project#836, B5).
 		blocksMovement := e.memberBlocks(subjectID)
@@ -2548,7 +2549,7 @@ func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDe
 			Equipment:          hands[subjectID],
 			Conditions:         held[subjectID],
 			Down:               &isDown,
-			Dead:               life.members[subjectID].Dead,
+			Dead:               &isDead,
 			BlocksMovement:     &blocksMovement,
 			HoldsDoor:          holdsDoor,
 			AppearanceRef:      e.members[subjectID].AppearanceRef,
