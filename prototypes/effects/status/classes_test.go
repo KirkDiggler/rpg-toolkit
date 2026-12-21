@@ -83,8 +83,6 @@ func Example_classes() {
 		fmt.Printf("%s: +%d %v\n", r.name, amount, dice)
 	}
 
-	_, err := s.Decode([]byte(`[{"kind": "advantage"}]`))
-	fmt.Println(err)
 	// Output:
 	// greataxe damage: +2 []
 	// longbow attack: +2 []
@@ -93,5 +91,4 @@ func Example_classes() {
 	// rapier and dagger damage, alone: +0 []
 	// thrown dagger damage, advantage and enemy beside: +0 [1d6]
 	// shortbow damage, enemy beside but disadvantage: +0 []
-	// effect 0: unknown kind "advantage"
 }

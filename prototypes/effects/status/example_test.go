@@ -14,23 +14,10 @@ type (
 	facts = mechanics.Facts
 )
 
-// Conditions are composed here, in the test, from status effects. The
-// package has no Condition type; a condition is just the list.
+// Conditions are data (conditions_test.go); the package has no Condition
+// type. Paralyzed and blinded, held together.
 func Example() {
-	paralyzed := []s.Effect{
-		s.Incapacitated{},
-		s.SpeedZero{},
-		s.AutoFail{On: on{{s.FacetRoll: {s.Save}, s.FacetSide: {s.ByHolder}, s.FacetAbility: {s.Str}}}},
-		s.AutoFail{On: on{{s.FacetRoll: {s.Save}, s.FacetSide: {s.ByHolder}, s.FacetAbility: {s.Dex}}}},
-		s.Advantage{On: on{{s.FacetRoll: {s.Attack}, s.FacetSide: {s.AgainstHolder}}}},
-		s.AutoCrit{Within: 5},
-	}
-	blinded := []s.Effect{
-		s.Advantage{On: on{{s.FacetRoll: {s.Attack}, s.FacetSide: {s.AgainstHolder}}}},
-		s.Disadvantage{On: on{{s.FacetRoll: {s.Attack}, s.FacetSide: {s.ByHolder}}}},
-	}
-
-	held := append(append([]s.Effect{}, paralyzed...), blinded...)
+	held := holding("paralyzed", "blinded")
 
 	attackOnHolder := facts{s.FacetRoll: s.Attack, s.FacetSide: s.AgainstHolder, s.FacetAbility: s.Str}
 	holderAttacks := facts{s.FacetRoll: s.Attack, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}
@@ -48,27 +35,9 @@ func Example() {
 	// wis save auto-fails: false
 }
 
-// Rage's advantage and resistances, bless, giant strength and ray of frost,
-// held together. Rage's damage half is in Example_classes, as data.
+// Rage, bless, giant strength and ray of frost, held together.
 func Example_barbarian() {
-	rage := []s.Effect{
-		s.Advantage{On: on{{s.FacetRoll: {s.Check}, s.FacetSide: {s.ByHolder}, s.FacetAbility: {s.Str}}}},
-		s.Advantage{On: on{{s.FacetRoll: {s.Save}, s.FacetSide: {s.ByHolder}, s.FacetAbility: {s.Str}}}},
-		s.Resistance{Damage: s.Bludgeoning},
-		s.Resistance{Damage: s.Piercing},
-		s.Resistance{Damage: s.Slashing},
-	}
-	bless := []s.Effect{
-		s.RollBonus{On: on{{s.FacetRoll: {s.Attack}, s.FacetSide: {s.ByHolder}}}, Dice: "1d4"},
-		s.RollBonus{On: on{{s.FacetRoll: {s.Save}, s.FacetSide: {s.ByHolder}}}, Dice: "1d4"},
-	}
-	giantStrength := []s.Effect{s.AbilityBonus{Ability: s.Str, Amount: 2}}
-	rayOfFrost := []s.Effect{s.SpeedChange{Feet: -10}}
-
-	var held []s.Effect
-	for _, c := range [][]s.Effect{rage, bless, giantStrength, rayOfFrost} {
-		held = append(held, c...)
-	}
+	held := holding("rage", "bless", "giant strength", "ray of frost")
 
 	strSave := facts{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}
 	dexSave := facts{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Dex}

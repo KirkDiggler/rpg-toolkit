@@ -159,29 +159,59 @@ func (AbilityBonus) effect()  {}
 func (Resistance) effect()    {}
 func (SpeedChange) effect()   {}
 
+// kinds maps each kind's name in data to the reader for its effect.
+var kinds = map[string]func([]byte) (Effect, error){
+	"advantage":     read[Advantage],
+	"disadvantage":  read[Disadvantage],
+	"auto_fail":     read[AutoFail],
+	"roll_bonus":    read[RollBonus],
+	"speed_zero":    read[SpeedZero],
+	"incapacitated": read[Incapacitated],
+	"auto_crit":     read[AutoCrit],
+	"ability_bonus": read[AbilityBonus],
+	"resistance":    read[Resistance],
+	"speed_change":  read[SpeedChange],
+}
+
 // Decode reads effects written as data: a JSON array of objects, each named
-// by "kind". It fails on a kind or a field it does not know. Only
-// "roll_bonus" is read so far.
+// by "kind", with that kind's fields beside it. It fails on a missing or
+// unknown kind, and on a field the kind does not have.
 func Decode(data []byte) ([]Effect, error) {
-	var recs []struct {
-		Kind   string            `json:"kind"`
-		On     mechanics.Targets `json:"on"`
-		Amount int               `json:"amount"`
-		Dice   string            `json:"dice"`
-	}
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&recs); err != nil {
+	var recs []map[string]json.RawMessage
+	if err := json.Unmarshal(data, &recs); err != nil {
 		return nil, fmt.Errorf("decode effects: %w", err)
 	}
 	out := make([]Effect, 0, len(recs))
-	for i, r := range recs {
-		switch r.Kind {
-		case "roll_bonus":
-			out = append(out, RollBonus{On: r.On, Amount: r.Amount, Dice: r.Dice})
-		default:
-			return nil, fmt.Errorf("effect %d: unknown kind %q", i, r.Kind)
+	for i, rec := range recs {
+		var kind string
+		if err := json.Unmarshal(rec["kind"], &kind); err != nil {
+			return nil, fmt.Errorf("effect %d: no kind", i)
 		}
+		readKind, ok := kinds[kind]
+		if !ok {
+			return nil, fmt.Errorf("effect %d: unknown kind %q", i, kind)
+		}
+		delete(rec, "kind")
+		fields, err := json.Marshal(rec)
+		if err != nil {
+			return nil, fmt.Errorf("effect %d (%s): %w", i, kind, err)
+		}
+		e, err := readKind(fields)
+		if err != nil {
+			return nil, fmt.Errorf("effect %d (%s): %w", i, kind, err)
+		}
+		out = append(out, e)
 	}
 	return out, nil
+}
+
+// read decodes one effect's fields into E, refusing a field E does not have.
+func read[E Effect](fields []byte) (Effect, error) {
+	var e E
+	dec := json.NewDecoder(bytes.NewReader(fields))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&e); err != nil {
+		return nil, err
+	}
+	return e, nil
 }

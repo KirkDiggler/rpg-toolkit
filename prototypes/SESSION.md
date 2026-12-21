@@ -131,3 +131,15 @@ depends on it.
   target", not the attacker's ally; anyone hostile to the target counts. The
   facet is now `enemy_beside_target`. The fact is about the target's enemies,
   so whoever builds it reads hostility from the target's side.
+- 2026-12-20, `status` (A of A-then-B): every effect is data. `Decode` routes
+  each record by "kind" to a reader for its type (all ten kinds), refusing a
+  field the kind does not have; runtime structs carry no JSON tags.
+  conditions_test.go holds paralyzed, blinded, rage (all of it), bless, giant
+  strength and ray of frost as JSON; the examples load them by name. One-of
+  values shrank them: paralyzed's two auto-fails are one (ability str or
+  dex), bless is one (attack or save). Found by writing them: a missing field
+  decodes to its zero silently (speed_change with no feet is 0; advantage
+  with no on applies to nothing); field names match in any case ("Feet" is
+  accepted); resistance takes one damage type per entry, so rage needs three;
+  holder effects (ability_bonus, speed_change, resistance) have their own
+  fields and no target. status.go 149 lines.
