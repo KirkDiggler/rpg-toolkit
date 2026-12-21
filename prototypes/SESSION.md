@@ -90,3 +90,15 @@ depends on it.
   and RollBonus now carry `On Target`; AutoFail lost its own Save field. Rage
   now says advantage on str checks and str saves. Still unsaid: rage's +2
   melee damage (damage is not a d20 roll; melee is not in Target).
+- 2026-12-20, `mechanics` + `status`: Kirk chose B (effects are data).
+  `mechanics.Target` is `map[Facet]Value` with `Covers`; a missing facet is
+  any. 12 lines, imports nothing; its example uses made-up words. `status`
+  names seven facets and their values; Ability, Roll and Side are aliases of
+  `mechanics.Value`, so the compiler no longer tells a Roll from an Ability.
+  `RollBonus` gains a flat Amount; `status.Decode` reads JSON, fails closed on
+  an unknown kind or field, and reads only roll_bonus. Example_classes writes
+  rage's damage, archery, dueling and sneak attack as JSON. Equality alone is
+  wrong twice: dueling with a shield gets nothing (needs "empty or shield"),
+  a thrown dagger gets sneak attack twice (finesse and ranged were written as
+  two entries; needs "or", and once per turn). Sneak attack's advantage-or-ally
+  is not written at all.

@@ -3,31 +3,35 @@ package status_test
 import (
 	"fmt"
 
-	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/status"
+	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
+	s "github.com/KirkDiggler/rpg-toolkit/prototypes/effects/status"
 )
+
+// on is short for a target in these examples.
+type on = mechanics.Target
 
 // Conditions are composed here, in the test, from status effects. The
 // package has no Condition type; a condition is just the list.
 func Example() {
-	paralyzed := []status.Effect{
-		status.Incapacitated{},
-		status.SpeedZero{},
-		status.AutoFail{On: status.Target{Roll: status.Save, Side: status.ByHolder, Ability: status.Str}},
-		status.AutoFail{On: status.Target{Roll: status.Save, Side: status.ByHolder, Ability: status.Dex}},
-		status.Advantage{On: status.Target{Roll: status.Attack, Side: status.AgainstHolder}},
-		status.AutoCrit{Within: 5},
+	paralyzed := []s.Effect{
+		s.Incapacitated{},
+		s.SpeedZero{},
+		s.AutoFail{On: on{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}},
+		s.AutoFail{On: on{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Dex}},
+		s.Advantage{On: on{s.FacetRoll: s.Attack, s.FacetSide: s.AgainstHolder}},
+		s.AutoCrit{Within: 5},
 	}
-	blinded := []status.Effect{
-		status.Advantage{On: status.Target{Roll: status.Attack, Side: status.AgainstHolder}},
-		status.Disadvantage{On: status.Target{Roll: status.Attack, Side: status.ByHolder}},
+	blinded := []s.Effect{
+		s.Advantage{On: on{s.FacetRoll: s.Attack, s.FacetSide: s.AgainstHolder}},
+		s.Disadvantage{On: on{s.FacetRoll: s.Attack, s.FacetSide: s.ByHolder}},
 	}
 
-	held := append(append([]status.Effect{}, paralyzed...), blinded...)
+	held := append(append([]s.Effect{}, paralyzed...), blinded...)
 
-	attackOnHolder := status.Target{Roll: status.Attack, Side: status.AgainstHolder, Ability: status.Str}
-	holderAttacks := status.Target{Roll: status.Attack, Side: status.ByHolder, Ability: status.Str}
-	dexSave := status.Target{Roll: status.Save, Side: status.ByHolder, Ability: status.Dex}
-	wisSave := status.Target{Roll: status.Save, Side: status.ByHolder, Ability: status.Wis}
+	attackOnHolder := on{s.FacetRoll: s.Attack, s.FacetSide: s.AgainstHolder, s.FacetAbility: s.Str}
+	holderAttacks := on{s.FacetRoll: s.Attack, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}
+	dexSave := on{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Dex}
+	wisSave := on{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Wis}
 
 	fmt.Println("attack against holder:", mode(held, attackOnHolder))
 	fmt.Println("holder attacks:", mode(held, holderAttacks))
@@ -40,39 +44,42 @@ func Example() {
 	// wis save auto-fails: false
 }
 
-// Rage, bless, giant strength and ray of frost, held together. Rage's "+2
-// melee damage" cannot be said yet: there is no damage bonus.
+// Rage's advantage and resistances, bless, giant strength and ray of frost,
+// held together. Rage's damage half is in Example_classes, as data.
 func Example_barbarian() {
-	rage := []status.Effect{
-		status.Advantage{On: status.Target{Roll: status.Check, Side: status.ByHolder, Ability: status.Str}},
-		status.Advantage{On: status.Target{Roll: status.Save, Side: status.ByHolder, Ability: status.Str}},
-		status.Resistance{Damage: status.Bludgeoning},
-		status.Resistance{Damage: status.Piercing},
-		status.Resistance{Damage: status.Slashing},
+	rage := []s.Effect{
+		s.Advantage{On: on{s.FacetRoll: s.Check, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}},
+		s.Advantage{On: on{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}},
+		s.Resistance{Damage: s.Bludgeoning},
+		s.Resistance{Damage: s.Piercing},
+		s.Resistance{Damage: s.Slashing},
 	}
-	bless := []status.Effect{
-		status.RollBonus{On: status.Target{Roll: status.Attack, Side: status.ByHolder}, Dice: "1d4"},
-		status.RollBonus{On: status.Target{Roll: status.Save, Side: status.ByHolder}, Dice: "1d4"},
+	bless := []s.Effect{
+		s.RollBonus{On: on{s.FacetRoll: s.Attack, s.FacetSide: s.ByHolder}, Dice: "1d4"},
+		s.RollBonus{On: on{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder}, Dice: "1d4"},
 	}
-	giantStrength := []status.Effect{status.AbilityBonus{Ability: status.Str, Amount: 2}}
-	rayOfFrost := []status.Effect{status.SpeedChange{Feet: -10}}
+	giantStrength := []s.Effect{s.AbilityBonus{Ability: s.Str, Amount: 2}}
+	rayOfFrost := []s.Effect{s.SpeedChange{Feet: -10}}
 
-	var held []status.Effect
-	for _, c := range [][]status.Effect{rage, bless, giantStrength, rayOfFrost} {
+	var held []s.Effect
+	for _, c := range [][]s.Effect{rage, bless, giantStrength, rayOfFrost} {
 		held = append(held, c...)
 	}
 
-	strSave := status.Target{Roll: status.Save, Side: status.ByHolder, Ability: status.Str}
-	dexSave := status.Target{Roll: status.Save, Side: status.ByHolder, Ability: status.Dex}
-	attack := status.Target{Roll: status.Attack, Side: status.ByHolder, Ability: status.Str}
+	strSave := on{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}
+	dexSave := on{s.FacetRoll: s.Save, s.FacetSide: s.ByHolder, s.FacetAbility: s.Dex}
+	attack := on{s.FacetRoll: s.Attack, s.FacetSide: s.ByHolder, s.FacetAbility: s.Str}
 
-	fmt.Println("attack adds:", dice(held, attack))
-	fmt.Println("str save:", mode(held, strSave), dice(held, strSave))
-	fmt.Println("dex save:", mode(held, dexSave), dice(held, dexSave))
-	fmt.Println("str +", abilityBonus(held, status.Str))
+	_, d := bonus(held, attack)
+	fmt.Println("attack adds:", d)
+	_, d = bonus(held, strSave)
+	fmt.Println("str save:", mode(held, strSave), d)
+	_, d = bonus(held, dexSave)
+	fmt.Println("dex save:", mode(held, dexSave), d)
+	fmt.Println("str +", abilityBonus(held, s.Str))
 	fmt.Println("speed", speedChange(held))
-	fmt.Println("resists slashing:", resists(held, status.Slashing))
-	fmt.Println("resists fire:", resists(held, status.Fire))
+	fmt.Println("resists slashing:", resists(held, s.Slashing))
+	fmt.Println("resists fire:", resists(held, s.Fire))
 	// Output:
 	// attack adds: [1d4]
 	// str save: advantage [1d4]
@@ -83,39 +90,43 @@ func Example_barbarian() {
 	// resists fire: false
 }
 
-func dice(held []status.Effect, roll status.Target) []string {
-	var out []string
+// bonus is what the held roll bonuses add to roll: a flat amount and dice.
+func bonus(held []s.Effect, roll mechanics.Target) (int, []string) {
+	amount, dice := 0, []string{}
 	for _, e := range held {
-		if b, ok := e.(status.RollBonus); ok && b.On.Covers(roll) {
-			out = append(out, b.Dice)
+		if b, ok := e.(s.RollBonus); ok && b.On.Covers(roll) {
+			amount += b.Amount
+			if b.Dice != "" {
+				dice = append(dice, b.Dice)
+			}
 		}
 	}
-	return out
+	return amount, dice
 }
 
-func abilityBonus(held []status.Effect, a status.Ability) int {
+func abilityBonus(held []s.Effect, a s.Ability) int {
 	sum := 0
 	for _, e := range held {
-		if b, ok := e.(status.AbilityBonus); ok && b.Ability == a {
+		if b, ok := e.(s.AbilityBonus); ok && b.Ability == a {
 			sum += b.Amount
 		}
 	}
 	return sum
 }
 
-func speedChange(held []status.Effect) int {
+func speedChange(held []s.Effect) int {
 	sum := 0
 	for _, e := range held {
-		if c, ok := e.(status.SpeedChange); ok {
+		if c, ok := e.(s.SpeedChange); ok {
 			sum += c.Feet
 		}
 	}
 	return sum
 }
 
-func resists(held []status.Effect, d status.DamageType) bool {
+func resists(held []s.Effect, d s.DamageType) bool {
 	for _, e := range held {
-		if r, ok := e.(status.Resistance); ok && r.Damage == d {
+		if r, ok := e.(s.Resistance); ok && r.Damage == d {
 			return true
 		}
 	}
@@ -123,13 +134,13 @@ func resists(held []status.Effect, d status.DamageType) bool {
 }
 
 // mode is the caller's question: any advantage and any disadvantage cancel.
-func mode(held []status.Effect, roll status.Target) string {
+func mode(held []s.Effect, roll mechanics.Target) string {
 	adv, dis := false, false
 	for _, e := range held {
 		switch e := e.(type) {
-		case status.Advantage:
+		case s.Advantage:
 			adv = adv || e.On.Covers(roll)
-		case status.Disadvantage:
+		case s.Disadvantage:
 			dis = dis || e.On.Covers(roll)
 		}
 	}
@@ -143,9 +154,9 @@ func mode(held []status.Effect, roll status.Target) string {
 	}
 }
 
-func autoFails(held []status.Effect, roll status.Target) bool {
+func autoFails(held []s.Effect, roll mechanics.Target) bool {
 	for _, e := range held {
-		if f, ok := e.(status.AutoFail); ok && f.On.Covers(roll) {
+		if f, ok := e.(s.AutoFail); ok && f.On.Covers(roll) {
 			return true
 		}
 	}

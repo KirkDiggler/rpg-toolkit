@@ -7,12 +7,32 @@
 // compose them).
 package status
 
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+
+	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
+)
+
 // Effect is one status effect. Only this package's types are effects; a
 // condition is a []Effect.
 type Effect interface{ effect() }
 
-// Ability is one of the six scores.
-type Ability string
+// The facts 5e names about a roll. A roll being made says all that apply; an
+// effect's target says only the ones it cares about.
+const (
+	FacetRoll      mechanics.Facet = "roll"       // a Roll
+	FacetSide      mechanics.Facet = "side"       // a Side
+	FacetAbility   mechanics.Facet = "ability"    // an Ability
+	FacetReach     mechanics.Facet = "reach"      // Melee or Ranged
+	FacetFinesse   mechanics.Facet = "finesse"    // Yes when the weapon has it
+	FacetHands     mechanics.Facet = "hands"      // One or Two
+	FacetOtherHand mechanics.Facet = "other_hand" // Empty, Shield or Weapon
+)
+
+// Ability is one of the six scores. It is a facet value.
+type Ability = mechanics.Value
 
 const (
 	Str Ability = "str"
@@ -23,21 +43,34 @@ const (
 	Cha Ability = "cha"
 )
 
-// Roll is a kind of d20 roll.
-type Roll string
+// Roll is a kind of roll. It is a facet value.
+type Roll = mechanics.Value
 
 const (
 	Attack Roll = "attack"
 	Save   Roll = "save"
 	Check  Roll = "check"
+	Damage Roll = "damage"
 )
 
-// Side says whose roll it is: the holder's, or one made against the holder.
-type Side string
+// Side says whose roll it is. It is a facet value.
+type Side = mechanics.Value
 
 const (
 	ByHolder      Side = "by_holder"
 	AgainstHolder Side = "against_holder"
+)
+
+// The other facet values 5e uses.
+const (
+	Melee  mechanics.Value = "melee"
+	Ranged mechanics.Value = "ranged"
+	Yes    mechanics.Value = "yes"
+	One    mechanics.Value = "one"
+	Two    mechanics.Value = "two"
+	Empty  mechanics.Value = "empty"
+	Shield mechanics.Value = "shield"
+	Weapon mechanics.Value = "weapon"
 )
 
 // DamageType is a kind of damage.
@@ -50,36 +83,27 @@ const (
 	Fire        DamageType = "fire"
 )
 
-// Target says which d20 rolls an effect applies to. An empty field means
-// any: Target{Roll: Attack, Side: ByHolder} covers every attack the holder
-// makes, whatever the ability.
-type Target struct {
-	Roll    Roll
-	Side    Side
-	Ability Ability
-}
-
-// Covers reports whether an effect aimed at t applies to roll, the roll
-// being made, described in full.
-func (t Target) Covers(roll Target) bool {
-	return (t.Roll == "" || t.Roll == roll.Roll) &&
-		(t.Side == "" || t.Side == roll.Side) &&
-		(t.Ability == "" || t.Ability == roll.Ability)
-}
-
 // Advantage on the rolls On covers.
 type Advantage struct {
-	On Target
+	On mechanics.Target
 }
 
 // Disadvantage on the rolls On covers.
 type Disadvantage struct {
-	On Target
+	On mechanics.Target
 }
 
 // AutoFail makes the rolls On covers fail without rolling.
 type AutoFail struct {
-	On Target
+	On mechanics.Target
+}
+
+// RollBonus adds Amount and Dice to the rolls On covers. Dice is a bare
+// string ("1d4") for now; the toolkit has a dice type.
+type RollBonus struct {
+	On     mechanics.Target
+	Amount int
+	Dice   string
 }
 
 // SpeedZero sets the holder's speed to 0, whatever adds to it.
@@ -92,13 +116,6 @@ type Incapacitated struct{}
 // critical hit.
 type AutoCrit struct {
 	Within int
-}
-
-// RollBonus adds dice to the rolls On covers. Dice is a bare string ("1d4")
-// for now; the toolkit has a dice type.
-type RollBonus struct {
-	On   Target
-	Dice string
 }
 
 // AbilityBonus adds Amount to one ability score. A negative amount subtracts.
@@ -120,10 +137,37 @@ type SpeedChange struct {
 func (Advantage) effect()     {}
 func (Disadvantage) effect()  {}
 func (AutoFail) effect()      {}
+func (RollBonus) effect()     {}
 func (SpeedZero) effect()     {}
 func (Incapacitated) effect() {}
 func (AutoCrit) effect()      {}
-func (RollBonus) effect()     {}
 func (AbilityBonus) effect()  {}
 func (Resistance) effect()    {}
 func (SpeedChange) effect()   {}
+
+// Decode reads effects written as data: a JSON array of objects, each named
+// by "kind". It fails on a kind or a field it does not know. Only
+// "roll_bonus" is read so far.
+func Decode(data []byte) ([]Effect, error) {
+	var recs []struct {
+		Kind   string           `json:"kind"`
+		On     mechanics.Target `json:"on"`
+		Amount int              `json:"amount"`
+		Dice   string           `json:"dice"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&recs); err != nil {
+		return nil, fmt.Errorf("decode effects: %w", err)
+	}
+	out := make([]Effect, 0, len(recs))
+	for i, r := range recs {
+		switch r.Kind {
+		case "roll_bonus":
+			out = append(out, RollBonus{On: r.On, Amount: r.Amount, Dice: r.Dice})
+		default:
+			return nil, fmt.Errorf("effect %d: unknown kind %q", i, r.Kind)
+		}
+	}
+	return out, nil
+}
