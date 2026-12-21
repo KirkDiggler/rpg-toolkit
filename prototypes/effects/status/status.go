@@ -178,3 +178,71 @@ func read[E Effect](fields []byte) (Effect, error) {
 	}
 	return e, nil
 }
+
+// Side is one creature asked about an event, named from its own side: the
+// attacker's effects on its Attack, the target's effects on its Attacked.
+type Side struct {
+	Held  []Effect
+	Event mechanics.Event
+}
+
+// Mode runs advantage and disadvantage over every side of one roll. Any
+// advantage and any disadvantage cancel, however many of each and whichever
+// side they come from. The answer is a facet value, so the next event can
+// carry it as FacetMode.
+func Mode(sides ...Side) mechanics.Value {
+	adv, dis := false, false
+	for _, side := range sides {
+		for _, h := range side.Held {
+			switch h := h.(type) {
+			case Advantage:
+				adv = adv || h.On.Covers(side.Event)
+			case Disadvantage:
+				dis = dis || h.On.Covers(side.Event)
+			}
+		}
+	}
+	switch {
+	case adv && !dis:
+		return ModeAdvantage
+	case dis && !adv:
+		return ModeDisadvantage
+	default:
+		return ModeNormal
+	}
+}
+
+// Bonuses runs the held bonuses on e: the flat amounts summed, and the dice
+// still to roll.
+func Bonuses(held []Effect, e mechanics.Event) (int, []string) {
+	amount, dice := 0, []string{}
+	for _, h := range held {
+		if b, ok := h.(Bonus); ok && b.On.Covers(e) {
+			amount += b.Amount
+			if b.Dice != "" {
+				dice = append(dice, b.Dice)
+			}
+		}
+	}
+	return amount, dice
+}
+
+// Resists reports whether any held resistance covers e.
+func Resists(held []Effect, e mechanics.Event) bool {
+	for _, h := range held {
+		if r, ok := h.(Resistance); ok && r.On.Covers(e) {
+			return true
+		}
+	}
+	return false
+}
+
+// AutoFails reports whether any held auto-fail covers e.
+func AutoFails(held []Effect, e mechanics.Event) bool {
+	for _, h := range held {
+		if f, ok := h.(AutoFail); ok && f.On.Covers(e) {
+			return true
+		}
+	}
+	return false
+}

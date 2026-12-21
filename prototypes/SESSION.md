@@ -164,3 +164,12 @@ depends on it.
   steers toward early thoughts. `speed_zero`, `incapacitated` and `auto_crit`
   are removed; paralyzed keeps only what an example asks (auto-fail, attacked
   with advantage). Eight kinds are five, every one on an event.
+- 2026-12-21, `status`: the questions moved out of the tests into the
+  package: `Mode`, `Bonuses`, `Resists`, `AutoFails`. walk_test.go follows one
+  attack: a blinded rogue attacks an ogre; the attack's mode is produced and
+  then carried on the damage event as a fact, not typed in. Found by walking
+  it: one roll is asked of two holders, each from its own side (the rogue's
+  effects on `attack`, the ogre's on `attacked`), and cancelling has to see
+  both before it answers, so `Mode` takes `Side`s (held + event). Advantage
+  and disadvantage are two kinds behind one question. Still typed in by the
+  test: `enemy_beside_target`, and copying the weapon's facts onto damage.
