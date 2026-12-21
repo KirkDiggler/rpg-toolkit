@@ -30,16 +30,16 @@ func Example_walk() {
 
 	walk := func(name string, ogre []s.Effect) {
 		// 1. The attack fires. Each side is asked about its own event.
-		mode := s.Mode(
-			s.Side{Held: rogue, Event: ev(s.Attack, rapier)},
-			s.Side{Held: ogre, Event: ev(s.Attacked, rapier)},
-		)
+		mode := s.Cancel(s.Pushes[s.Mode](
+			asked(rogue, ev(s.Attack, rapier)),
+			asked(ogre, ev(s.Attacked, rapier)),
+		))
 
 		// 2. It hits. The damage event carries the attack's answer as a fact.
 		hit := maps.Clone(rapier)
 		hit[s.FacetMode] = mode
 		hit[s.FacetEnemyBesideTarget] = s.Yes
-		_, dice := s.Bonuses(rogue, ev(s.Damage, hit))
+		_, dice := s.Sum(s.Pushes[s.Bonus](asked(rogue, ev(s.Damage, hit))))
 
 		fmt.Printf("%s: attack rolled %s, damage adds %v\n", name, mode, dice)
 	}

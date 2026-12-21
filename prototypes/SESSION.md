@@ -173,3 +173,14 @@ depends on it.
   both before it answers, so `Mode` takes `Side`s (held + event). Advantage
   and disadvantage are two kinds behind one question. Still typed in by the
   test: `enemy_beside_target`, and copying the weapon's facts onto damage.
+- 2026-12-21, `status`: Kirk: advantage and disadvantage are two sides of a
+  coin; "a push and a combine rule" is what a kind knowing how to run means.
+  Tried it. `advantage` and `disadvantage` are one kind, `mode`, with a
+  `toward`. Running split in two: `Pushes[E](sides...)` is the data half
+  (which held effects of a kind cover the event), the same for every kind;
+  `Cancel` (modes) and `Sum` (bonuses) are the combine half, 5e's own.
+  `Effect` is now "something with an on" (all four kinds have one), not a
+  marker. Four kinds: mode, bonus, auto_fail, resistance. Resistance and
+  auto-fail have no combine rule yet: the examples only ask "is there one".
+  Not tried: vulnerability and immunity beside resistance; auto-succeed.
+  `toward` accepts any string.

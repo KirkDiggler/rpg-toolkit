@@ -78,7 +78,7 @@ func Example_classes() {
 		{"damaged by a greataxe", ev(s.Damaged, facts{s.FacetReach: s.Melee, s.FacetAbility: s.Str, s.FacetType: s.Slashing})},
 	}
 	for _, x := range events {
-		amount, dice := s.Bonuses(held, x.e)
+		amount, dice := s.Sum(s.Pushes[s.Bonus](asked(held, x.e)))
 		fmt.Printf("%s: +%d %v\n", x.name, amount, dice)
 	}
 	// Output:

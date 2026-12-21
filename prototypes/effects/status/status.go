@@ -15,9 +15,9 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
 )
 
-// Effect is one status effect. Only this package's types are effects; a
-// condition is a []Effect.
-type Effect interface{ effect() }
+// Effect is one status effect: a push on the events it is on. Only this
+// package's types are effects; a condition is a []Effect.
+type Effect interface{ on() mechanics.Targets }
 
 // The events 5e effects listen to, named from the holder's side.
 const (
@@ -92,14 +92,10 @@ const (
 	ModeNormal       mechanics.Value = "normal"
 )
 
-// Advantage on the events On covers. On is alternatives; any one is enough.
-type Advantage struct {
-	On mechanics.Targets
-}
-
-// Disadvantage on the events On covers.
-type Disadvantage struct {
-	On mechanics.Targets
+// Mode pushes the rolls On covers toward ModeAdvantage or ModeDisadvantage.
+type Mode struct {
+	On     mechanics.Targets
+	Toward mechanics.Value
 }
 
 // AutoFail makes the rolls On covers fail without rolling.
@@ -107,9 +103,9 @@ type AutoFail struct {
 	On mechanics.Targets
 }
 
-// Bonus adds Amount and Dice to what On covers: a roll, damage, or a number
-// of the holder's being worked out. A negative amount subtracts. Dice is a
-// bare string ("1d4") for now; the toolkit has a dice type.
+// Bonus pushes what On covers up or down by Amount and Dice: a roll, damage,
+// or a number of the holder's being worked out. A negative amount pushes
+// down. Dice is a bare string ("1d4") for now; the toolkit has a dice type.
 type Bonus struct {
 	On     mechanics.Targets
 	Amount int
@@ -121,19 +117,17 @@ type Resistance struct {
 	On mechanics.Targets
 }
 
-func (Advantage) effect()    {}
-func (Disadvantage) effect() {}
-func (AutoFail) effect()     {}
-func (Bonus) effect()        {}
-func (Resistance) effect()   {}
+func (m Mode) on() mechanics.Targets       { return m.On }
+func (f AutoFail) on() mechanics.Targets   { return f.On }
+func (b Bonus) on() mechanics.Targets      { return b.On }
+func (r Resistance) on() mechanics.Targets { return r.On }
 
 // kinds maps each kind's name in data to the reader for its effect.
 var kinds = map[string]func([]byte) (Effect, error){
-	"advantage":    read[Advantage],
-	"disadvantage": read[Disadvantage],
-	"auto_fail":    read[AutoFail],
-	"bonus":        read[Bonus],
-	"resistance":   read[Resistance],
+	"mode":       read[Mode],
+	"auto_fail":  read[AutoFail],
+	"bonus":      read[Bonus],
+	"resistance": read[Resistance],
 }
 
 // Decode reads effects written as data: a JSON array of objects, each named
@@ -186,21 +180,28 @@ type Side struct {
 	Event mechanics.Event
 }
 
-// Mode runs advantage and disadvantage over every side of one roll. Any
-// advantage and any disadvantage cancel, however many of each and whichever
-// side they come from. The answer is a facet value, so the next event can
-// carry it as FacetMode.
-func Mode(sides ...Side) mechanics.Value {
-	adv, dis := false, false
+// Pushes is the data half of running a kind: every held effect of kind E
+// that covers its side's event. One roll can be asked of several sides.
+func Pushes[E Effect](sides ...Side) []E {
+	var out []E
 	for _, side := range sides {
 		for _, h := range side.Held {
-			switch h := h.(type) {
-			case Advantage:
-				adv = adv || h.On.Covers(side.Event)
-			case Disadvantage:
-				dis = dis || h.On.Covers(side.Event)
+			if e, ok := h.(E); ok && e.on().Covers(side.Event) {
+				out = append(out, e)
 			}
 		}
+	}
+	return out
+}
+
+// Cancel is how 5e combines modes: any advantage and any disadvantage
+// cancel, however many of each. The answer is a facet value, so the next
+// event can carry it as FacetMode.
+func Cancel(pushes []Mode) mechanics.Value {
+	adv, dis := false, false
+	for _, p := range pushes {
+		adv = adv || p.Toward == ModeAdvantage
+		dis = dis || p.Toward == ModeDisadvantage
 	}
 	switch {
 	case adv && !dis:
@@ -212,37 +213,15 @@ func Mode(sides ...Side) mechanics.Value {
 	}
 }
 
-// Bonuses runs the held bonuses on e: the flat amounts summed, and the dice
+// Sum is how 5e combines bonuses: the flat amounts added up, and the dice
 // still to roll.
-func Bonuses(held []Effect, e mechanics.Event) (int, []string) {
+func Sum(pushes []Bonus) (int, []string) {
 	amount, dice := 0, []string{}
-	for _, h := range held {
-		if b, ok := h.(Bonus); ok && b.On.Covers(e) {
-			amount += b.Amount
-			if b.Dice != "" {
-				dice = append(dice, b.Dice)
-			}
+	for _, p := range pushes {
+		amount += p.Amount
+		if p.Dice != "" {
+			dice = append(dice, p.Dice)
 		}
 	}
 	return amount, dice
-}
-
-// Resists reports whether any held resistance covers e.
-func Resists(held []Effect, e mechanics.Event) bool {
-	for _, h := range held {
-		if r, ok := h.(Resistance); ok && r.On.Covers(e) {
-			return true
-		}
-	}
-	return false
-}
-
-// AutoFails reports whether any held auto-fail covers e.
-func AutoFails(held []Effect, e mechanics.Event) bool {
-	for _, h := range held {
-		if f, ok := h.(AutoFail); ok && f.On.Covers(e) {
-			return true
-		}
-	}
-	return false
 }

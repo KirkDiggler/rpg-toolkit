@@ -13,14 +13,14 @@ import (
 const conditions = `{
   "paralyzed": [
     {"kind": "auto_fail", "on": [{"save": {"ability": ["str", "dex"]}}]},
-    {"kind": "advantage", "on": [{"attacked": {}}]}
+    {"kind": "mode", "toward": "advantage", "on": [{"attacked": {}}]}
   ],
   "blinded": [
-    {"kind": "advantage", "on": [{"attacked": {}}]},
-    {"kind": "disadvantage", "on": [{"attack": {}}]}
+    {"kind": "mode", "toward": "advantage", "on": [{"attacked": {}}]},
+    {"kind": "mode", "toward": "disadvantage", "on": [{"attack": {}}]}
   ],
   "rage": [
-    {"kind": "advantage", "on": [{"check": {"ability": ["str"]}, "save": {"ability": ["str"]}}]},
+    {"kind": "mode", "toward": "advantage", "on": [{"check": {"ability": ["str"]}, "save": {"ability": ["str"]}}]},
     {"kind": "bonus", "amount": 2, "on": [{"damage": {"reach": ["melee"], "ability": ["str"]}}]},
     {"kind": "resistance", "on": [{"damaged": {"type": ["bludgeoning", "piercing", "slashing"]}}]}
   ],
