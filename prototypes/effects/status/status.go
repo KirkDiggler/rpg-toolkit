@@ -34,9 +34,10 @@ const (
 	// disadvantage have cancelled: ModeAdvantage, ModeDisadvantage or
 	// ModeNormal. A damage roll carries its attack's mode.
 	FacetMode mechanics.Facet = "mode"
-	// FacetAllyBesideTarget is Yes when another enemy of the creature being
-	// attacked is within 5 feet of it and is not incapacitated.
-	FacetAllyBesideTarget mechanics.Facet = "ally_beside_target"
+	// FacetEnemyBesideTarget is Yes when another enemy of the creature being
+	// attacked is within 5 feet of it and is not incapacitated. The enemy
+	// need not be the attacker's ally: anyone hostile to the target counts.
+	FacetEnemyBesideTarget mechanics.Facet = "enemy_beside_target"
 )
 
 // Ability is one of the six scores. It is a facet value.

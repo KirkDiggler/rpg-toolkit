@@ -127,3 +127,7 @@ depends on it.
   the expansion costs 4 targets for one rule (2 x 2). Still outside the target:
   once per turn. Open: who computes mode and the ally fact before the damage
   roll's facts are built.
+- 2026-12-20, `status`: Kirk's correction: the rule is "another enemy of the
+  target", not the attacker's ally; anyone hostile to the target counts. The
+  facet is now `enemy_beside_target`. The fact is about the target's enemies,
+  so whoever builds it reads hostility from the target's side.

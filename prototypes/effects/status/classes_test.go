@@ -27,9 +27,9 @@ const classFeatures = `{
     {"kind": "roll_bonus", "dice": "1d6",
      "on": [{"roll": ["damage"], "finesse": ["yes"], "mode": ["advantage"]},
             {"roll": ["damage"], "reach": ["ranged"], "mode": ["advantage"]},
-            {"roll": ["damage"], "finesse": ["yes"], "ally_beside_target": ["yes"],
+            {"roll": ["damage"], "finesse": ["yes"], "enemy_beside_target": ["yes"],
              "mode": ["advantage", "normal"]},
-            {"roll": ["damage"], "reach": ["ranged"], "ally_beside_target": ["yes"],
+            {"roll": ["damage"], "reach": ["ranged"], "enemy_beside_target": ["yes"],
              "mode": ["advantage", "normal"]}]}
   ]
 }`
@@ -56,27 +56,27 @@ func Example_classes() {
 		roll facts
 	}{
 		{"greataxe damage", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Melee, s.FacetAbility: s.Str,
-			s.FacetHands: s.Two, s.FacetMode: s.ModeNormal, s.FacetAllyBesideTarget: s.No}},
+			s.FacetHands: s.Two, s.FacetMode: s.ModeNormal, s.FacetEnemyBesideTarget: s.No}},
 		{"longbow attack", facts{s.FacetRoll: s.Attack, s.FacetReach: s.Ranged, s.FacetAbility: s.Dex,
 			s.FacetHands: s.Two}},
 		// Advantage on the attack: sneak attack.
 		{"longbow damage, advantage", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Ranged, s.FacetAbility: s.Dex,
-			s.FacetHands: s.Two, s.FacetMode: s.ModeAdvantage, s.FacetAllyBesideTarget: s.No}},
-		// Dueling accepts a shield; an ally beside the target gives sneak attack.
-		{"rapier and shield damage, ally beside", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Melee, s.FacetAbility: s.Dex,
+			s.FacetHands: s.Two, s.FacetMode: s.ModeAdvantage, s.FacetEnemyBesideTarget: s.No}},
+		// Dueling accepts a shield; another enemy beside the target gives sneak attack.
+		{"rapier and shield damage, enemy beside", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Melee, s.FacetAbility: s.Dex,
 			s.FacetFinesse: s.Yes, s.FacetHands: s.One, s.FacetOtherHand: s.Shield,
-			s.FacetMode: s.ModeNormal, s.FacetAllyBesideTarget: s.Yes}},
+			s.FacetMode: s.ModeNormal, s.FacetEnemyBesideTarget: s.Yes}},
 		// Dueling refuses a second weapon; alone and no advantage: no sneak attack.
 		{"rapier and dagger damage, alone", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Melee, s.FacetAbility: s.Dex,
 			s.FacetFinesse: s.Yes, s.FacetHands: s.One, s.FacetOtherHand: s.Weapon,
-			s.FacetMode: s.ModeNormal, s.FacetAllyBesideTarget: s.No}},
+			s.FacetMode: s.ModeNormal, s.FacetEnemyBesideTarget: s.No}},
 		// Every one of the four targets holds; sneak attack still pays once.
-		{"thrown dagger damage, advantage and ally", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Ranged, s.FacetAbility: s.Dex,
+		{"thrown dagger damage, advantage and enemy beside", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Ranged, s.FacetAbility: s.Dex,
 			s.FacetFinesse: s.Yes, s.FacetHands: s.One, s.FacetOtherHand: s.Empty,
-			s.FacetMode: s.ModeAdvantage, s.FacetAllyBesideTarget: s.Yes}},
-		// An ally beside the target is not enough with disadvantage.
-		{"shortbow damage, ally but disadvantage", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Ranged, s.FacetAbility: s.Dex,
-			s.FacetHands: s.Two, s.FacetMode: s.ModeDisadvantage, s.FacetAllyBesideTarget: s.Yes}},
+			s.FacetMode: s.ModeAdvantage, s.FacetEnemyBesideTarget: s.Yes}},
+		// An enemy beside the target is not enough with disadvantage.
+		{"shortbow damage, enemy beside but disadvantage", facts{s.FacetRoll: s.Damage, s.FacetReach: s.Ranged, s.FacetAbility: s.Dex,
+			s.FacetHands: s.Two, s.FacetMode: s.ModeDisadvantage, s.FacetEnemyBesideTarget: s.Yes}},
 	}
 	for _, r := range rolls {
 		amount, dice := bonus(held, r.roll)
@@ -89,9 +89,9 @@ func Example_classes() {
 	// greataxe damage: +2 []
 	// longbow attack: +2 []
 	// longbow damage, advantage: +0 [1d6]
-	// rapier and shield damage, ally beside: +2 [1d6]
+	// rapier and shield damage, enemy beside: +2 [1d6]
 	// rapier and dagger damage, alone: +0 []
-	// thrown dagger damage, advantage and ally: +0 [1d6]
-	// shortbow damage, ally but disadvantage: +0 []
+	// thrown dagger damage, advantage and enemy beside: +0 [1d6]
+	// shortbow damage, enemy beside but disadvantage: +0 []
 	// effect 0: unknown kind "advantage"
 }
