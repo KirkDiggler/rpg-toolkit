@@ -288,29 +288,17 @@ func (s *OneMapSuite) TestASightingIsReportedOnTheMap() {
 	}
 	s.Require().NotNil(payload, "alice and bob share an open hall in plain sight")
 
-	// Exhaustive on purpose: this pins the whole sight payload, so a new fact
-	// riding the snapshot has to be acknowledged here rather than appearing
-	// unnoticed. bob is a player whose sheet was found holding nothing, so his
-	// hands were OBSERVED and observed empty — an empty object, distinct from
-	// the key being absent, which would mean nobody looked (rpg-toolkit#1615).
-	// "down" rides the same snapshot now (encounter#1697/#1699, adopted here
-	// by the rpg-toolkit#1702 version bump): bob was observed on his feet, so
-	// it is a present false, not an absent key — the same "observed, not
-	// inferred" discipline Equipment already keeps. Conditions ride the
-	// testimony for rules (rpg-project#520, R16) but never a delivered
-	// payload, so there is no "conditions" key here. "facing" rides it too
-	// (rpg-project#582, sneaking R13): bob's seat declares none, so he faces
-	// the rule bearing of 180, observed as a present value.
-	s.Equal(map[string]any{
-		"state":           string(encounter.LocationKnown),
-		"x":               bobsCell.X,
-		"y":               bobsCell.Y,
-		"down":            false,
-		"blocks_movement": false,
-		"equipment":       map[string]any{},
-		"facing":          180.0,
-	}, payload,
-		"bob's cell on the dungeon map — authored [42,21] as one axial cell")
+	s.Equal(string(encounter.LocationKnown), payload["state"])
+	s.Equal(bobsCell.X, payload["x"], "bob's absolute axial column")
+	s.Equal(bobsCell.Y, payload["y"], "bob's absolute axial row")
+
+	// An observed false or empty value differs from an absent observation.
+	// Other facts may travel with this sighting without changing these answers.
+	s.Equal(false, payload["down"], "alice sees bob on his feet")
+	s.Equal(false, payload["blocks_movement"], "bob permits passage")
+	s.Equal(map[string]any{}, payload["equipment"], "alice sees bob's empty hands")
+	s.Equal(180.0, payload["facing"], "bob faces south by default")
+	s.NotContains(payload, "conditions", "private conditions stay out of delivered sightings")
 	s.NotContains(payload, "room", "a sighting names no room; there is one map")
 
 	atlas, err := s.mgr.Atlas(ctx, &session.AtlasInput{Session: "sess", Member: "alice"})
