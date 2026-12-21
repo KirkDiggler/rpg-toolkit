@@ -81,8 +81,8 @@ func TestParticipationMapsProviderFactsWithoutThresholds(t *testing.T) {
 		Members: []encounter.MemberParticipation{
 			{Member: "dying", Down: true, Turn: encounter.TurnParticipationWait},
 			{Member: "stabilized", Down: true, Turn: encounter.TurnParticipationAutoPass},
-			{Member: "dead", Down: true, Turn: encounter.TurnParticipationRemove},
-			{Member: "defeated", Down: true, Turn: encounter.TurnParticipationRemove},
+			{Member: "dead", Down: true, Dead: true, Turn: encounter.TurnParticipationRemove},
+			{Member: "defeated", Down: true, Dead: true, Turn: encounter.TurnParticipationRemove},
 			{Member: "conscious", Contact: true, Conscious: true, Turn: encounter.TurnParticipationWait},
 		},
 		KeepTurnOrder: true,
@@ -485,7 +485,7 @@ func TestAMemberWhoIsNotUpIsNeverDriven(t *testing.T) {
 	require.Equal(t, []encounter.MemberParticipation{
 		{Member: "dying", Down: true, Turn: encounter.TurnParticipationWait},
 		{Member: "stabilized", Down: true, Turn: encounter.TurnParticipationAutoPass},
-		{Member: "dead", Down: true, Turn: encounter.TurnParticipationRemove},
+		{Member: "dead", Down: true, Dead: true, Turn: encounter.TurnParticipationRemove},
 	}, snapshot.assessment.Members,
 		"a member who cannot act normally is never compelled to")
 }
