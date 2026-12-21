@@ -27,6 +27,10 @@ const (
 	Damaged  mechanics.Subject = "damaged"  // the holder takes damage
 	Save     mechanics.Subject = "save"     // the holder makes a saving throw
 	Check    mechanics.Subject = "check"    // the holder makes an ability check
+
+	// A number of the holder's being worked out is an event too.
+	AbilityScore mechanics.Subject = "ability_score" // one of the holder's scores
+	Speed        mechanics.Subject = "speed"         // the holder's speed
 )
 
 // The facts 5e names about an event. An event says all that apply; an
@@ -103,9 +107,10 @@ type AutoFail struct {
 	On mechanics.Targets
 }
 
-// RollBonus adds Amount and Dice to the rolls On covers. Dice is a bare
-// string ("1d4") for now; the toolkit has a dice type.
-type RollBonus struct {
+// Bonus adds Amount and Dice to what On covers: a roll, damage, or a number
+// of the holder's being worked out. A negative amount subtracts. Dice is a
+// bare string ("1d4") for now; the toolkit has a dice type.
+type Bonus struct {
 	On     mechanics.Targets
 	Amount int
 	Dice   string
@@ -123,45 +128,30 @@ type AutoCrit struct {
 	Within int
 }
 
-// AbilityBonus adds Amount to one ability score. A negative amount subtracts.
-type AbilityBonus struct {
-	Ability Ability
-	Amount  int
-}
-
 // Resistance halves the damage On covers; it listens to Damaged.
 type Resistance struct {
 	On mechanics.Targets
 }
 
-// SpeedChange adds Feet to the holder's speed. A negative amount slows.
-type SpeedChange struct {
-	Feet int
-}
-
 func (Advantage) effect()     {}
 func (Disadvantage) effect()  {}
 func (AutoFail) effect()      {}
-func (RollBonus) effect()     {}
+func (Bonus) effect()         {}
 func (SpeedZero) effect()     {}
 func (Incapacitated) effect() {}
 func (AutoCrit) effect()      {}
-func (AbilityBonus) effect()  {}
 func (Resistance) effect()    {}
-func (SpeedChange) effect()   {}
 
 // kinds maps each kind's name in data to the reader for its effect.
 var kinds = map[string]func([]byte) (Effect, error){
 	"advantage":     read[Advantage],
 	"disadvantage":  read[Disadvantage],
 	"auto_fail":     read[AutoFail],
-	"roll_bonus":    read[RollBonus],
+	"bonus":         read[Bonus],
 	"speed_zero":    read[SpeedZero],
 	"incapacitated": read[Incapacitated],
 	"auto_crit":     read[AutoCrit],
-	"ability_bonus": read[AbilityBonus],
 	"resistance":    read[Resistance],
-	"speed_change":  read[SpeedChange],
 }
 
 // Decode reads effects written as data: a JSON array of objects, each named

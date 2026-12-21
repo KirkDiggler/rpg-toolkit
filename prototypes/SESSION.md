@@ -154,3 +154,9 @@ depends on it.
   `type`: rage's three entries are one. The kind and its fields are the "do".
   Still not on anything: ability_bonus, speed_change, speed_zero,
   incapacitated, auto_crit (a number or a state, not an event).
+- 2026-12-21, `status`: Kirk: the kind is the do, the on is where. `roll_bonus`
+  is `bonus`; a number of the holder's being worked out is an event too, so
+  `ability_score` and `speed` are subjects. `ability_bonus` and
+  `speed_change` are gone: giant strength is a bonus on ability_score (str),
+  ray of frost a bonus of -10 on speed. Ten kinds are eight. Not on anything
+  still: speed_zero (a set, not an add), incapacitated, auto_crit.

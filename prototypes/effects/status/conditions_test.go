@@ -24,17 +24,17 @@ const conditions = `{
   ],
   "rage": [
     {"kind": "advantage", "on": [{"check": {"ability": ["str"]}, "save": {"ability": ["str"]}}]},
-    {"kind": "roll_bonus", "amount": 2, "on": [{"damage": {"reach": ["melee"], "ability": ["str"]}}]},
+    {"kind": "bonus", "amount": 2, "on": [{"damage": {"reach": ["melee"], "ability": ["str"]}}]},
     {"kind": "resistance", "on": [{"damaged": {"type": ["bludgeoning", "piercing", "slashing"]}}]}
   ],
   "bless": [
-    {"kind": "roll_bonus", "dice": "1d4", "on": [{"attack": {}, "save": {}}]}
+    {"kind": "bonus", "dice": "1d4", "on": [{"attack": {}, "save": {}}]}
   ],
   "giant strength": [
-    {"kind": "ability_bonus", "ability": "str", "amount": 2}
+    {"kind": "bonus", "amount": 2, "on": [{"ability_score": {"ability": ["str"]}}]}
   ],
   "ray of frost": [
-    {"kind": "speed_change", "feet": -10}
+    {"kind": "bonus", "amount": -10, "on": [{"speed": {}}]}
   ]
 }`
 
@@ -60,7 +60,7 @@ func holding(names ...string) []s.Effect {
 func Example_badData() {
 	for _, bad := range []string{
 		`[{"kind": "frightened"}]`,
-		`[{"kind": "speed_change", "amount": -10}]`,
+		`[{"kind": "bonus", "feet": -10}]`,
 		`[{"on": []}]`,
 	} {
 		_, err := s.Decode([]byte(bad))
@@ -68,6 +68,6 @@ func Example_badData() {
 	}
 	// Output:
 	// effect 0: unknown kind "frightened"
-	// effect 0 (speed_change): json: unknown field "amount"
+	// effect 0 (bonus): json: unknown field "feet"
 	// effect 0: no kind
 }

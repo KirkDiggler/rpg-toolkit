@@ -12,19 +12,19 @@ import (
 // JSON is a subject, facet or value the status package names.
 const classFeatures = `{
   "rage": [
-    {"kind": "roll_bonus", "amount": 2,
+    {"kind": "bonus", "amount": 2,
      "on": [{"damage": {"reach": ["melee"], "ability": ["str"]}}]}
   ],
   "archery": [
-    {"kind": "roll_bonus", "amount": 2,
+    {"kind": "bonus", "amount": 2,
      "on": [{"attack": {"reach": ["ranged"]}}]}
   ],
   "dueling": [
-    {"kind": "roll_bonus", "amount": 2,
+    {"kind": "bonus", "amount": 2,
      "on": [{"damage": {"reach": ["melee"], "hands": ["one"], "other_hand": ["empty", "shield"]}}]}
   ],
   "sneak attack": [
-    {"kind": "roll_bonus", "dice": "1d6",
+    {"kind": "bonus", "dice": "1d6",
      "on": [{"damage": {"finesse": ["yes"], "mode": ["advantage"]}},
             {"damage": {"reach": ["ranged"], "mode": ["advantage"]}},
             {"damage": {"finesse": ["yes"], "enemy_beside_target": ["yes"], "mode": ["advantage", "normal"]}},

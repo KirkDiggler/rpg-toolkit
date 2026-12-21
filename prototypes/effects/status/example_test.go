@@ -44,8 +44,10 @@ func Example_barbarian() {
 	fmt.Println("str save:", mode(held, strSave), d)
 	_, d = bonus(held, dexSave)
 	fmt.Println("dex save:", mode(held, dexSave), d)
-	fmt.Println("str +", abilityBonus(held, s.Str))
-	fmt.Println("speed", speedChange(held))
+	str, _ := bonus(held, ev(s.AbilityScore, facts{s.FacetAbility: s.Str}))
+	fmt.Println("str +", str)
+	speed, _ := bonus(held, ev(s.Speed, nil))
+	fmt.Println("speed", speed)
 	fmt.Println("resists slashing:", resists(held, ev(s.Damaged, facts{s.FacetType: s.Slashing})))
 	fmt.Println("resists fire:", resists(held, ev(s.Damaged, facts{s.FacetType: s.Fire})))
 	// Output:
@@ -58,11 +60,11 @@ func Example_barbarian() {
 	// resists fire: false
 }
 
-// bonus is what the held roll bonuses add to e: a flat amount and dice.
+// bonus is what the held bonuses add to e: a flat amount and dice.
 func bonus(held []s.Effect, e mechanics.Event) (int, []string) {
 	amount, dice := 0, []string{}
 	for _, h := range held {
-		if b, ok := h.(s.RollBonus); ok && b.On.Covers(e) {
+		if b, ok := h.(s.Bonus); ok && b.On.Covers(e) {
 			amount += b.Amount
 			if b.Dice != "" {
 				dice = append(dice, b.Dice)
@@ -70,26 +72,6 @@ func bonus(held []s.Effect, e mechanics.Event) (int, []string) {
 		}
 	}
 	return amount, dice
-}
-
-func abilityBonus(held []s.Effect, a s.Ability) int {
-	sum := 0
-	for _, h := range held {
-		if b, ok := h.(s.AbilityBonus); ok && b.Ability == a {
-			sum += b.Amount
-		}
-	}
-	return sum
-}
-
-func speedChange(held []s.Effect) int {
-	sum := 0
-	for _, h := range held {
-		if c, ok := h.(s.SpeedChange); ok {
-			sum += c.Feet
-		}
-	}
-	return sum
 }
 
 func resists(held []s.Effect, e mechanics.Event) bool {
