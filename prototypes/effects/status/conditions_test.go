@@ -97,6 +97,8 @@ func Example_badData() {
 		`{"effects": [{"on": ["damage"], "drain": {"sneak_atack": 1}}]}`,
 		`{"resources": {"uses": {"max": 1}}, "effects": [{"on": ["damage"], "drain": {"uses": 1}, "else": "explode"}]}`,
 		`{"again": "strongest"}`,
+		`{"effects": [{"on": ["atack"]}]}`,
+		`{"effects": [{"on": ["attack"], "when": [{"reech": ["melee"]}]}]}`,
 	} {
 		_, err := s.Decode([]byte(bad))
 		fmt.Println(err)
@@ -109,4 +111,6 @@ func Example_badData() {
 	// effect 0 drains "sneak_atack", which is not a declared resource
 	// effect 0: unknown else "explode"
 	// unknown again "strongest"
+	// effect 0: unknown event "atack"
+	// effect 0: unknown fact "reech"
 }

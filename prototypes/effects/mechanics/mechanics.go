@@ -13,7 +13,6 @@ package mechanics
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/resources"
@@ -103,10 +102,7 @@ type Status[D any] struct {
 	Link string
 	// Again is what happens when it is given to someone who holds one of
 	// its name.
-	Again Again
-	// Params are facts the status was given with, such as the spell slot it
-	// was cast at. Every effect's when reads them beside the event's facts.
-	Params        Facts
+	Again         Again
 	Resources     resources.Pool
 	EndsWhenEmpty []string
 	Effects       []Effect[D]
@@ -152,11 +148,6 @@ func (c Status[D]) Check() error {
 // c is left alone.
 func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 	pool := c.Resources
-	if len(c.Params) > 0 {
-		facts := maps.Clone(c.Params)
-		maps.Copy(facts, e.Facts)
-		e.Facts = facts
-	}
 	for _, effect := range c.Effects {
 		if !effect.applies(e) {
 			continue
@@ -175,13 +166,7 @@ func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 	if ended {
 		do = append(do, c.last()...)
 	}
-	return do, Status[D]{Name: c.Name, Link: c.Link, Again: c.Again, Params: c.Params, Resources: pool, EndsWhenEmpty: c.EndsWhenEmpty, Effects: c.Effects}, ended
-}
-
-// With returns c given with params.
-func (c Status[D]) With(params Facts) Status[D] {
-	c.Params = params
-	return c
+	return do, Status[D]{Name: c.Name, Link: c.Link, Again: c.Again, Resources: pool, EndsWhenEmpty: c.EndsWhenEmpty, Effects: c.Effects}, ended
 }
 
 // last is what c does as it ends: the dos of its effects on Ends. Nothing
@@ -189,7 +174,7 @@ func (c Status[D]) With(params Facts) Status[D] {
 func (c Status[D]) last() []D {
 	var do []D
 	for _, effect := range c.Effects {
-		if effect.applies(Event{Subject: Ends, Facts: c.Params}) {
+		if effect.applies(Event{Subject: Ends}) {
 			do = append(do, effect.Do...)
 		}
 	}

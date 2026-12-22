@@ -13,6 +13,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
@@ -191,6 +193,27 @@ var kinds = map[string]func([]byte) (Do, error){
 	"end":        read[End],
 }
 
+// subjects and facets are the words a status may use in an on and in a
+// when. A word that is not here is refused when the status is read, so a
+// typo cannot load and then never fire. Some have no constant yet: they
+// came from examples and nothing in this package reads them.
+var (
+	subjects = set(Attack, Attacked, Damage, Damaged, Save, Check, AbilityScore, Speed, TurnStart, TurnEnd,
+		mechanics.Ends, "armor_class", "cast", "doused", "stood_up", "save_result")
+	facets = set(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType, FacetMode,
+		FacetEnemyBesideTarget, "ally_beside_target", "armored", "seen", "weapon", "target_marked",
+		"target_hurt", "save", "for")
+)
+
+// set is the words given, as a set.
+func set[W comparable](words ...W) map[W]bool {
+	out := map[W]bool{}
+	for _, word := range words {
+		out[word] = true
+	}
+	return out
+}
+
 // statusData is a status as it is written.
 type statusData struct {
 	Resources map[string]struct {
@@ -216,7 +239,7 @@ type statusData struct {
 // amount drained or filled is a number, "all", or the name of a number the
 // event carries. Each do is named by "kind", with that kind's fields beside
 // it. It fails on a field no part has, on a do with a missing or unknown
-// kind, and on whatever the leaf's Check refuses.
+// kind, on an event or fact name the rulebook does not have, and on whatever the leaf's Check refuses.
 func Decode(data []byte) (Status, error) {
 	var in statusData
 	if err := strict(data, &in); err != nil {
@@ -230,6 +253,18 @@ func Decode(data []byte) (Status, error) {
 		out.Resources[name] = resources.Resource{Max: r.Max, Have: r.Start}
 	}
 	for i, r := range in.Effects {
+		for _, subject := range r.On {
+			if !subjects[subject] {
+				return Status{}, fmt.Errorf("effect %d: unknown event %q", i, subject)
+			}
+		}
+		for _, when := range r.When {
+			for _, facet := range slices.Sorted(maps.Keys(when)) {
+				if !facets[facet] {
+					return Status{}, fmt.Errorf("effect %d: unknown fact %q", i, facet)
+				}
+			}
+		}
 		effect := mechanics.Effect[Do]{On: r.On, When: r.When, Else: r.Else,
 			Change: resources.Change{Drain: r.Drain, Fill: r.Fill}}
 		for j, rec := range r.Do {
