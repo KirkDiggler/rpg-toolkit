@@ -1,10 +1,9 @@
-// Package mechanics is the leaf: on something, when it applies and what it
-// requires is there, do something. A status is a pool of resources and a
+// Package mechanics is the leaf: on something, when it applies, do something. A status is a pool of resources and a
 // list of effects that say exactly that, as data. The counting is the
 // resources package's; this one only decides when to ask it.
 //
 // Mission: let a rulebook write its statuses as effects, without code.
-// Goals: one effect shape (on, when, require, drain, fill, do), and an effect
+// Goals: one effect shape (on, when, drain, fill, do), and an effect
 // is the only thing that listens; firing an
 // event returns values and changes nothing.
 // Anti-goals: no rulebook words, no idea of what an effect does, no rolling, no
@@ -12,6 +11,7 @@
 package mechanics
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -56,8 +56,8 @@ func (w When) Covers(facts Facts) bool {
 	return true
 }
 
-// Else is what happens when an effect applies but what it requires is not
-// there.
+// Else is what happens when an effect applies but a resource it drains is
+// short.
 type Else string
 
 const (
@@ -67,14 +67,15 @@ const (
 	End Else = "end"
 )
 
-// Effect says: on these events, when these facts hold and what it requires
-// is there, drain and fill these resources and do these things. D is
+// Effect says: on these events, when these facts hold, drain and fill these
+// resources and do these things. If a resource it drains is short it does
+// nothing, or ends the status. D is
 // whatever the rulebook's effects do; the leaf never looks inside one.
 type Effect[D any] struct {
 	On               []Subject // the events it listens for; any one
 	When             []When    // alternatives; any one is enough, and none means always
-	resources.Change           // what it requires, drains and fills
-	Else             Else      // what happens when what it requires is not there
+	resources.Change           // what it drains and fills
+	Else             Else      // what happens when a resource it drains is short
 	Do               []D       // what it does
 }
 
@@ -127,9 +128,9 @@ func (c Status[D]) Check() error {
 }
 
 // Fire fires e at c. Each effect that applies asks the pool for its change,
-// in effect order, each from what the ones before it left. If what it
-// requires is there, the pool is drained and filled and the effect does its
-// things; if not it does nothing, or ends the status if its Else says so.
+// in effect order, each from what the ones before it left. If the pool
+// is short the effect does nothing, or ends the status if its Else says so;
+// otherwise the pool is drained and filled and the effect does its things.
 // It returns what was done, the status with its pool afterwards, and
 // whether it ended. c is left alone.
 func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
@@ -143,8 +144,8 @@ func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 		if !effect.applies(e) {
 			continue
 		}
-		next, ok := pool.Apply(effect.Change, e.Numbers)
-		if !ok {
+		next, err := pool.Apply(effect.Change, e.Numbers)
+		if short := (*resources.Short)(nil); errors.As(err, &short) {
 			ended = ended || effect.Else == End
 			continue
 		}

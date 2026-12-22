@@ -11,12 +11,12 @@ import (
 // What a rule does is a plain string here; the leaf never reads it.
 func Example() {
 	plant := mechanics.Held[string]{{
-		Resources: resources.Pool{"water": {Max: 1}},
+		Resources: resources.Pool{"water": {Max: 1, Must: true}},
 		Effects: []mechanics.Effect[string]{
 			{On: []mechanics.Subject{"picked"}, When: []mechanics.When{{"color": {"red"}}}, Do: []string{"sweet"}},
 			{On: []mechanics.Subject{"rain", "hose"}, Change: resources.Change{Fill: map[string]resources.Amount{"water": {N: 1}}}},
 			{On: []mechanics.Subject{"day_ends"}, Else: mechanics.End,
-				Change: resources.Change{Require: map[string]int{"water": 1}, Drain: map[string]resources.Amount{"water": {N: 1}}}, Do: []string{"grows"}},
+				Change: resources.Change{Drain: map[string]resources.Amount{"water": {N: 1}}}, Do: []string{"grows"}},
 		},
 	}}
 

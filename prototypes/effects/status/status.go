@@ -170,24 +170,24 @@ var kinds = map[string]func([]byte) (Do, error){
 // statusData is a status as it is written.
 type statusData struct {
 	Resources map[string]struct {
-		Max   int `json:"max"`
-		Start int `json:"start"`
+		Max   int  `json:"max"`
+		Start int  `json:"start"`
+		Must  bool `json:"must"`
 	} `json:"resources"`
 	EndsWhenEmpty []string `json:"ends_when_empty"`
 	Effects       []struct {
-		On      []mechanics.Subject          `json:"on"`
-		When    []mechanics.When             `json:"when"`
-		Require map[string]int               `json:"require"`
-		Drain   map[string]resources.Amount  `json:"drain"`
-		Fill    map[string]resources.Amount  `json:"fill"`
-		Else    mechanics.Else               `json:"else"`
-		Do      []map[string]json.RawMessage `json:"do"`
+		On    []mechanics.Subject          `json:"on"`
+		When  []mechanics.When             `json:"when"`
+		Drain map[string]resources.Amount  `json:"drain"`
+		Fill  map[string]resources.Amount  `json:"fill"`
+		Else  mechanics.Else               `json:"else"`
+		Do    []map[string]json.RawMessage `json:"do"`
 	} `json:"effects"`
 }
 
 // Decode reads one status written as data: its "resources" (each with
-// "max" and "start"), the resources it "ends_when_empty", and its "effects"
-// (each with "on", "when", "require", "drain", "fill", "else" and "do"). An
+// "max", "start" and "must"), the resources it "ends_when_empty", and its "effects"
+// (each with "on", "when", "drain", "fill", "else" and "do"). An
 // amount drained or filled is a number, "all", or the name of a number the
 // event carries. Each do is named by "kind", with that kind's fields beside
 // it. It fails on a field no part has, on a do with a missing or unknown
@@ -202,11 +202,11 @@ func Decode(data []byte) (Status, error) {
 		if out.Resources == nil {
 			out.Resources = resources.Pool{}
 		}
-		out.Resources[name] = resources.Resource{Max: r.Max, Have: r.Start}
+		out.Resources[name] = resources.Resource{Max: r.Max, Have: r.Start, Must: r.Must}
 	}
 	for i, r := range in.Effects {
 		effect := mechanics.Effect[Do]{On: r.On, When: r.When, Else: r.Else,
-			Change: resources.Change{Require: r.Require, Drain: r.Drain, Fill: r.Fill}}
+			Change: resources.Change{Drain: r.Drain, Fill: r.Fill}}
 		for j, rec := range r.Do {
 			var kind string
 			if err := json.Unmarshal(rec["kind"], &kind); err != nil {

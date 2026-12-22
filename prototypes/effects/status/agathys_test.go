@@ -13,8 +13,7 @@ import (
 const armorOfAgathys = `{
   "resources": {"ward": {"max": 5, "start": 5}}, "ends_when_empty": ["ward"],
   "effects": [
-    {"on": ["damaged"], "when": [{"reach": ["melee"]}], "require": {"ward": 1},
-     "do": [{"kind": "damage", "amount": 5, "type": "cold", "to": "attacker"}]},
+    {"on": ["damaged"], "when": [{"reach": ["melee"]}], "do": [{"kind": "damage", "amount": 5, "type": "cold", "to": "attacker"}]},
     {"on": ["damaged"], "drain": {"ward": "damage"}}
   ]
 }`
@@ -24,7 +23,7 @@ const armorOfAgathys = `{
 const commandedToFlee = `{
   "resources": {"turns": {"max": 1, "start": 1}}, "ends_when_empty": ["turns"],
   "effects": [
-    {"on": ["turn_start"], "require": {"turns": 1}, "drain": {"turns": 1},
+    {"on": ["turn_start"], "drain": {"turns": 1},
      "do": [{"kind": "move", "away": "giver", "feet": "speed"}]}
   ]
 }`
@@ -34,7 +33,7 @@ const commandedToFlee = `{
 const burning = `{
   "resources": {"turns": {"max": 3, "start": 3}}, "ends_when_empty": ["turns"],
   "effects": [
-    {"on": ["turn_start"], "require": {"turns": 1}, "drain": {"turns": 1},
+    {"on": ["turn_start"], "drain": {"turns": 1},
      "do": [{"kind": "damage", "amount": 3, "type": "fire", "to": "holder"},
             {"kind": "show", "what": "flames"}]},
     {"on": ["doused"], "drain": {"turns": "all"}}

@@ -1,10 +1,10 @@
 // Package resources is a leaf: named counts, and one way to ask of them and
 // change them.
 //
-// Mission: keep counts that are required, drained and filled, and nothing
-// else.
-// Goals: one Change says what is required and what moves; applying it
-// returns a new Pool and changes nothing; an amount is a number, all of it,
+// Mission: keep counts that are drained and filled, and nothing else.
+// Goals: one Change says what moves; applying it returns a new Pool and
+// changes nothing; a resource that must have what is drained says so with a
+// typed error, and the caller decides what that means; an amount is a number, all of it,
 // or a number the caller supplies by name.
 // Anti-goals: no events, no rules, no idea of why a count moves or of what
 // follows when one is empty.
@@ -21,6 +21,9 @@ import (
 type Resource struct {
 	Max  int
 	Have int // what is left now
+	// Must makes draining more than is there an error, a *Short, and not
+	// a drain of whatever is left.
+	Must bool
 }
 
 // Pool is resources by name.
@@ -51,24 +54,39 @@ func (a *Amount) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// upTo is the amount as a number no larger than limit and no smaller than 0.
-func (a Amount) upTo(limit int, numbers map[string]int) int {
-	n := a.N
+// asked is the amount as a number, where all of it is all.
+func (a Amount) asked(all int, numbers map[string]int) int {
 	switch {
 	case a.All:
-		n = limit
+		return all
 	case a.From != "":
-		n = numbers[a.From]
+		return max(0, numbers[a.From])
 	}
-	return max(0, min(n, limit))
+	return max(0, a.N)
 }
 
-// Change is one thing asked of a pool: every Require must be there, then
-// each Drain is taken and each Fill added.
+// upTo is the amount as a number no larger than limit.
+func (a Amount) upTo(limit int, numbers map[string]int) int {
+	return min(a.asked(limit, numbers), limit)
+}
+
+// Change is one thing asked of a pool: each Drain is taken and each Fill
+// added.
 type Change struct {
-	Require map[string]int    // must have at least this much; not spent
-	Drain   map[string]Amount // taken, down to 0
-	Fill    map[string]Amount // added, up to Max
+	Drain map[string]Amount // taken, down to 0
+	Fill  map[string]Amount // added, up to Max
+}
+
+// Short is the error for draining more from a Must resource than it has.
+type Short struct {
+	Name string
+	Want int
+	Have int
+}
+
+// Error says what was short.
+func (s *Short) Error() string {
+	return fmt.Sprintf("%q has %d, and %d was wanted", s.Name, s.Have, s.Want)
 }
 
 // Check reports the first resource that starts outside 0 to its Max.
@@ -82,13 +100,12 @@ func (p Pool) Check() error {
 }
 
 // Declares reports the first name c uses that p does not hold: what it
-// requires first, then what it drains, then what it fills.
+// drains first, then what it fills.
 func (p Pool) Declares(c Change) error {
 	uses := []struct {
 		verb  string
 		names []string
 	}{
-		{"requires", slices.Sorted(maps.Keys(c.Require))},
 		{"drains", slices.Sorted(maps.Keys(c.Drain))},
 		{"fills", slices.Sorted(maps.Keys(c.Fill))},
 	}
@@ -102,19 +119,19 @@ func (p Pool) Declares(c Change) error {
 	return nil
 }
 
-// Apply applies c. If something c requires is not there it returns p and
-// false. Otherwise it returns a new pool, drained and filled, and true.
-// numbers are what an Amount's From names. p is left alone.
-func (p Pool) Apply(c Change, numbers map[string]int) (Pool, bool) {
-	for name, n := range c.Require {
-		if p[name].Have < n {
-			return p, false
-		}
-	}
+// Apply applies c and returns a new pool, drained and filled. A drain takes
+// what is there, down to 0; from a Must resource that has less than was
+// asked it takes nothing, and Apply returns p and a *Short. numbers are
+// what an Amount's From names. p is left alone.
+func (p Pool) Apply(c Change, numbers map[string]int) (Pool, error) {
 	after := maps.Clone(p)
-	for name, amount := range c.Drain {
+	for _, name := range slices.Sorted(maps.Keys(c.Drain)) {
 		r := after[name]
-		r.Have -= amount.upTo(r.Have, numbers)
+		want := c.Drain[name].upTo(r.Have, numbers)
+		if asked := c.Drain[name].asked(r.Have, numbers); r.Must && asked > r.Have {
+			return p, &Short{Name: name, Want: asked, Have: r.Have}
+		}
+		r.Have -= want
 		after[name] = r
 	}
 	for name, amount := range c.Fill {
@@ -122,5 +139,5 @@ func (p Pool) Apply(c Change, numbers map[string]int) (Pool, bool) {
 		r.Have += amount.upTo(r.Max-r.Have, numbers)
 		after[name] = r
 	}
-	return after, true
+	return after, nil
 }

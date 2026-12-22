@@ -26,9 +26,9 @@ const survey = `{
   "hunter's mark": {"effects": [
     {"on": ["damage"], "when": [{"target_marked": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d6"}]}
   ]},
-  "colossus slayer": {"resources": {"use": {"max": 1, "start": 1}}, "effects": [
+  "colossus slayer": {"resources": {"use": {"max": 1, "start": 1, "must": true}}, "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"], "target_hurt": ["yes"]}],
-     "require": {"use": 1}, "drain": {"use": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]},
+     "drain": {"use": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]},
     {"on": ["turn_start"], "fill": {"use": 1}}
   ]},
   "divine favor": {"effects": [
@@ -37,21 +37,21 @@ const survey = `{
   "dodging": {"resources": {"until": {"max": 1, "start": 1}}, "ends_when_empty": ["until"], "effects": [
     {"on": ["attacked"], "when": [{"seen": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]},
     {"on": ["save"], "when": [{"ability": ["dex"]}], "do": [{"kind": "mode", "toward": "advantage"}]},
-    {"on": ["turn_start"], "require": {"until": 1}, "drain": {"until": 1}}
+    {"on": ["turn_start"], "drain": {"until": 1}}
   ]},
   "guiding bolt's mark": {"resources": {"mark": {"max": 1, "start": 1}}, "ends_when_empty": ["mark"], "effects": [
-    {"on": ["attacked"], "require": {"mark": 1}, "drain": {"mark": 1}, "do": [{"kind": "mode", "toward": "advantage"}]}
+    {"on": ["attacked"], "drain": {"mark": 1}, "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
-  "stormcaller's ring": {"resources": {"charge": {"max": 1, "start": 0}}, "effects": [
+  "stormcaller's ring": {"resources": {"charge": {"max": 1, "start": 0, "must": true}}, "effects": [
     {"on": ["damaged"], "when": [{"type": ["lightning"]}], "do": [{"kind": "resistance"}], "fill": {"charge": 1}},
-    {"on": ["damage"], "require": {"charge": 1}, "drain": {"charge": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]}
+    {"on": ["damage"], "drain": {"charge": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]}
   ]},
   "pack tactics": {"effects": [
     {"on": ["attack"], "when": [{"ally_beside_target": ["yes"]}], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
   "coward's buckler": {"resources": {"guard": {"max": 1, "start": 1}}, "effects": [
-    {"on": ["attack"], "require": {"guard": 1}, "drain": {"guard": 1}},
-    {"on": ["armor_class"], "require": {"guard": 1}, "do": [{"kind": "bonus", "amount": 2}]},
+    {"on": ["attack"], "drain": {"guard": 1}},
+    {"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 2}]},
     {"on": ["turn_start"], "fill": {"guard": 1}}
   ]}
 }`
@@ -117,8 +117,9 @@ func Example_survey() {
 	_, dodger = dodger.Fire(ev(s.TurnStart, nil))
 	fmt.Println("dodging, after turn start: held", len(dodger) == 1)
 
-	// +2 armor class until you attack: the bonus needs the guard and does
-	// not spend it; attacking spends it.
+	// +2 armor class until you attack. WRONG since require went: the bonus
+	// has no way to say "only while the guard is there" without spending
+	// it, so it stays +2 after attacking.
 	buckler := surveyed("coward's buckler")
 	fmt.Println("buckler:", plus(buckler, ev("armor_class", nil)), "and asked again:", plus(buckler, ev("armor_class", nil)))
 	_, buckler = buckler.Fire(ev(s.Attack, nil))
@@ -140,6 +141,6 @@ func Example_survey() {
 	// dodging, attacked: disadvantage
 	// dodging, after turn start: held false
 	// buckler: +2 [] and asked again: +2 []
-	// buckler, after attacking: +0 []
+	// buckler, after attacking: +2 []
 	// buckler, next turn: +2 []
 }

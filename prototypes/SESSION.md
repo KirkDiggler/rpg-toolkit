@@ -340,3 +340,16 @@ depends on it.
   pass params beside Status.Params (facts that decide what fires), and the
   two overlap; a number that changes after the status is given (a level
   gained while raging) is not covered.
+- 2026-12-21, must: Kirk: require is in the way; "can we have a parent flag
+  or something on a resource that says nothing left you get a typed error
+  and if we want it required we just handle that err type". Done. require
+  is gone. A resource may be "must": draining more from it than it has
+  takes nothing and Pool.Apply returns a *resources.Short; any other
+  resource gives what it has. mechanics handles Short by the effect's else
+  (skip, or end). Must on: sneak_attack, continuation, colossus slayer's
+  use, the ring's charge. Off: Armor of Agathys' ward, turns, marks. One
+  status broke and is left showing it: Coward's Buckler ("+2 armor class
+  until you attack") needed to have the guard without spending it, and now
+  gives +2 after attacking. Also true: forgetting "must" fails open (sneak
+  attack on every hit); the flag is on the resource, so one resource cannot
+  be drained strictly by one effect and loosely by another.
