@@ -662,3 +662,24 @@ depends on it.
   works but I am sure there is room for improvement." Item 10 (reading
   how resolution uses today's effects, noting cleanup candidates) comes
   before any more Table changes.
+- 2026-12-22, exit list item 10, resolution read (by a reader agent; five
+  of its claims spot-checked against the code and held, one corrected).
+  Resolution reaches today's mechanics/effects only through
+  dnd5e/conditions (17 non-test files there import it); the rules of each
+  condition are Go code per condition in conditions/: Bless is 17 lines
+  of near-data, Sneak Attack is 432 lines of bus handlers with its own
+  UsedThisTurn counter. One attack: everyone is attached to one bus, one
+  AttackChainEvent for both sides is folded through a staged chain, and
+  advantage is "any source" on each side (strike.go:531), as here. Bonus
+  dice take a second, value-returning path (DescribeRollContributions).
+  Cleanup candidates seen: Sanctuary's rules live in resolution
+  (sanctuary.go 173 lines, a special step in strike, a gate in action);
+  obey.go hard-codes Prone for Command; two answer paths (chain fold for
+  advantage, value call for dice); nine near-identical publish-then-fold
+  blocks; seven *_pose.go files, 1,551 lines; long functions (resolveOn
+  233 lines). The reader's estimate, a guess: the step driver, costs,
+  frames and each machine's flow stay; every fold (about 89 Gather sites),
+  attach and teardown, give_status, ended_names and concentration change;
+  the Sanctuary and Obey special cases and the dual path go; 30 to 40
+  percent of resolution's 11,400 lines touched, with most of the real
+  change in conditions/.
