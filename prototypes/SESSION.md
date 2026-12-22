@@ -663,7 +663,7 @@ depends on it.
   how resolution uses today's effects, noting cleanup candidates) comes
   before any more Table changes.
 - 2026-12-22, exit list item 10, resolution read (by a reader agent; five
-  of its claims spot-checked against the code and held, one corrected).
+  of its claims spot-checked against the code, and all five held).
   Resolution reaches today's mechanics/effects only through
   dnd5e/conditions (17 non-test files there import it); the rules of each
   condition are Go code per condition in conditions/: Bless is 17 lines
