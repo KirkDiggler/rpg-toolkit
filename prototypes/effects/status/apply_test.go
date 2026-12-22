@@ -3,6 +3,8 @@ package status_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
 	s "github.com/KirkDiggler/rpg-toolkit/prototypes/effects/status"
@@ -43,7 +45,7 @@ type table struct {
 
 // fire fires e at holder, keeps what it holds afterwards, and carries out
 // what came back. who names the other creatures in the event by their part.
-func (t table) fire(holder string, e mechanics.Event, who map[string]string) {
+func (t table) fire(holder string, e mechanics.Event, who map[string][]string) {
 	dos, after := t.holds[holder].Fire(e)
 	t.holds[holder] = after
 	t.carry(holder, dos, who)
@@ -51,26 +53,39 @@ func (t table) fire(holder string, e mechanics.Event, who map[string]string) {
 
 // carry carries out the applies and ends among dos, and then whatever the
 // ended statuses did on their way out. Nothing stops it going round forever.
-func (t table) carry(holder string, dos []s.Do, who map[string]string) {
-	part := func(to string) string {
-		if to == "holder" {
-			return holder
+func (t table) carry(holder string, dos []s.Do, who map[string][]string) {
+	part := func(to string) []string {
+		switch to {
+		case "holder":
+			return []string{holder}
+		case "everyone":
+			return slices.Sorted(maps.Keys(t.holds))
 		}
 		return who[to]
 	}
 	for _, apply := range s.Of[s.Apply](dos) {
-		given, err := t.book.Give(apply.Status, apply.With)
-		if err != nil {
-			panic(err)
+		for _, to := range part(apply.To) {
+			given, err := t.book.Give(apply.Status, apply.With)
+			if err != nil {
+				panic(err)
+			}
+			given.Link = apply.Link
+			last, after := t.holds[to].Give(given)
+			t.holds[to] = after
+			t.carry(to, last, who)
 		}
-		to := part(apply.To)
-		t.holds[to] = t.holds[to].Give(given)
 	}
 	for _, end := range s.Of[s.End](dos) {
-		to := part(end.To)
-		last, after := t.holds[to].End(end.Status)
-		t.holds[to] = after
-		t.carry(to, last, who)
+		if end.Status == "" && end.Link == "" {
+			panic("an end that names neither a status nor a link")
+		}
+		for _, to := range part(end.To) {
+			last, after := t.holds[to].End(func(held s.Status) bool {
+				return (end.Status == "" || held.Name == end.Status) && (end.Link == "" || held.Link == end.Link)
+			})
+			t.holds[to] = after
+			t.carry(to, last, who)
+		}
 	}
 }
 
@@ -108,7 +123,7 @@ func Example_apply() {
 	t.fire("squire", ev(s.Attack, nil), nil)
 	fmt.Println("squire attacks: holds", t.names("squire"), "armor class +", ac())
 
-	t.fire("wolf", ev(s.Damage, nil), map[string]string{"target": "squire"})
+	t.fire("wolf", ev(s.Damage, nil), map[string][]string{"target": {"squire"}})
 	fmt.Println("the wolf bites: squire holds", t.names("squire"))
 	melee := ev(s.Attacked, facts{s.FacetReach: s.Melee})
 	fmt.Println("the wolf attacks the squire again:", s.Cancel(s.Of[s.Mode](ask(t.holds["squire"], melee))))
@@ -119,8 +134,8 @@ func Example_apply() {
 	fmt.Println("squire stands: holds", t.names("squire"))
 
 	// A status that says it stacks: two cuts bleed twice.
-	t.fire("bandit", ev(s.Damage, nil), map[string]string{"target": "wolf"})
-	t.fire("bandit", ev(s.Damage, nil), map[string]string{"target": "wolf"})
+	t.fire("bandit", ev(s.Damage, nil), map[string][]string{"target": {"wolf"}})
+	t.fire("bandit", ev(s.Damage, nil), map[string][]string{"target": {"wolf"}})
 	dos, _ := t.holds["wolf"].Fire(ev(s.TurnStart, nil))
 	fmt.Println("cut twice: wolf holds", t.names("wolf"), "and its turn starts:", s.Of[s.DealDamage](dos))
 	// Output:
@@ -167,7 +182,7 @@ func Example_applyWith() {
 			panic(err)
 		}
 		t := table{book: b, holds: map[string]s.Held{"attacker": {given}}}
-		t.fire("attacker", ev(s.Damage, nil), map[string]string{"target": "goblin"})
+		t.fire("attacker", ev(s.Damage, nil), map[string][]string{"target": {"goblin"}})
 		turns := 0
 		var dealt []s.DealDamage
 		for len(t.holds["goblin"]) > 0 {
@@ -221,16 +236,16 @@ func Example_end() {
 	}
 	t := table{book: b, holds: map[string]s.Held{"cleric": {give("calm emotions")}}}
 
-	t.holds["berserker"] = t.holds["berserker"].Give(give("frenzy"))
+	_, t.holds["berserker"] = t.holds["berserker"].Give(give("frenzy"))
 	fmt.Println("frenzies: holds", t.names("berserker"))
 	t.fire("berserker", ev(s.TurnEnd, nil), nil)
 	fmt.Println("turn ends: holds", t.names("berserker"))
 	t.fire("berserker", ev(s.TurnEnd, nil), nil)
 	fmt.Println("turn ends, frenzy runs out: holds", t.names("berserker"))
 
-	t.holds["berserker"] = t.holds["berserker"].Give(give("frenzy"))
+	_, t.holds["berserker"] = t.holds["berserker"].Give(give("frenzy"))
 	fmt.Println("frenzies again: holds", t.names("berserker"))
-	t.fire("cleric", ev("cast", nil), map[string]string{"target": "berserker"})
+	t.fire("cleric", ev("cast", nil), map[string][]string{"target": {"berserker"}})
 	fmt.Println("the cleric calms it: holds", t.names("berserker"))
 	// Output:
 	// frenzies: holds [frenzy]

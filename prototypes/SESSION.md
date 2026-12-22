@@ -422,3 +422,27 @@ depends on it.
   mechanics 158 lines, status 275. Not handled: a status replaced by
   Held.Give does not say its last word; the table can go round forever;
   end is by name only, so it cannot yet end "the ones this spell gave".
+- 2026-12-21, pushed: Kirk: "we can go official push up". Branch
+  prototype/effects pushed at c9f3b29f. No pull request opened.
+  MAINTENANCE: rpg-project#1925 points at this notes file. It is pinned to
+  commit c9f3b29f in a comment there. When this branch merges it is
+  deleted: update #1925 to point at prototypes/SESSION.md on main.
+- 2026-12-21, step 3 of 4, concentration: Kirk: "I think end can end, apply
+  a new status and possibly other things. Yes I am ready to see
+  concentration inside our idea here." A spell gives its statuses and
+  "concentrating" under one link; concentrating's effect on "ends" ends
+  everything on everyone that carries its link. Added: Status.Link on the
+  leaf (carried, never read); Apply.Link; End takes a status name, a link,
+  or both, and "everyone"; a part of the event can be several creatures
+  ("targets"); Held.End takes a match. Decided, because concentration
+  needs it: being replaced is an ending, so Held.Give returns what the
+  replaced status did on its way out. That is how casting a second
+  concentration spell drops the first, with no rule written for it.
+  Example_concentration: Bless on two allies; the cleric is hit and holds
+  on; hit again and fails, and all three statuses go; Bless again then
+  Hex, and the blesses go while the ogre stays hexed. Leaf unchanged in
+  size (158). Typed in by the test, not built: the link's value
+  ("bless#1"), the save's result as a fact, and the casting itself (the
+  spell is given to the caster, fired, and taken away). Consequence to
+  check with Kirk: a frenzy given again while one is held now leaves
+  exhaustion, because the first one ended.

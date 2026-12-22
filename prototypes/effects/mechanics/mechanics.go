@@ -98,6 +98,9 @@ type Status[D any] struct {
 	// Name is what the status is called. Give reads it to tell whether one
 	// is already held.
 	Name string
+	// Link ties it to the other statuses given by the same thing, such as
+	// one casting of a spell. The leaf carries it and never reads it.
+	Link string
 	// Again is what happens when it is given to someone who holds one of
 	// its name.
 	Again Again
@@ -172,7 +175,7 @@ func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 	if ended {
 		do = append(do, c.last()...)
 	}
-	return do, Status[D]{Name: c.Name, Again: c.Again, Params: c.Params, Resources: pool, EndsWhenEmpty: c.EndsWhenEmpty, Effects: c.Effects}, ended
+	return do, Status[D]{Name: c.Name, Link: c.Link, Again: c.Again, Params: c.Params, Resources: pool, EndsWhenEmpty: c.EndsWhenEmpty, Effects: c.Effects}, ended
 }
 
 // With returns c given with params.
@@ -224,24 +227,24 @@ const (
 )
 
 // Give returns h with given added. Unless given stacks, it takes the place
-// of any status of its name already held. h is left alone.
-func (h Held[D]) Give(given Status[D]) Held[D] {
-	after := make(Held[D], 0, len(h)+1)
-	for _, held := range h {
-		if given.Again == Stack || held.Name != given.Name {
-			after = append(after, held)
-		}
+// of any status of its name already held, and Give returns what those did
+// as they ended: being replaced is an ending. h is left alone.
+func (h Held[D]) Give(given Status[D]) ([]D, Held[D]) {
+	after := h
+	var last []D
+	if given.Again != Stack {
+		last, after = h.End(func(held Status[D]) bool { return held.Name == given.Name })
 	}
-	return append(after, given)
+	return last, append(slices.Clip(after), given)
 }
 
-// End returns h without the statuses called name, and what they did as
-// they ended. h is left alone.
-func (h Held[D]) End(name string) ([]D, Held[D]) {
+// End returns h without the statuses that match, and what they did as they
+// ended. h is left alone.
+func (h Held[D]) End(match func(Status[D]) bool) ([]D, Held[D]) {
 	var do []D
 	after := make(Held[D], 0, len(h))
 	for _, held := range h {
-		if held.Name == name {
+		if match(held) {
 			do = append(do, held.last()...)
 			continue
 		}

@@ -136,18 +136,22 @@ type Show struct {
 }
 
 // Apply gives the status called Status to someone: To is "holder", or a
-// part the event names, such as "target". With fills the given status's
-// holes. Like DealDamage, the caller carries it out.
+// part the event names, such as "target" or "targets". With fills the given
+// status's holes. Link ties what is given to whatever else carries the same
+// link. Like DealDamage, the caller carries it out.
 type Apply struct {
 	Status string
 	To     string
 	With   map[string]any
+	Link   string
 }
 
-// End ends every status called Status that someone holds: To is "holder",
-// or a part the event names. Like Apply, the caller carries it out.
+// End ends statuses that someone holds: those called Status, or those that
+// carry Link, or both. To is "holder", a part the event names, or
+// "everyone". Like Apply, the caller carries it out.
 type End struct {
 	Status string
+	Link   string
 	To     string
 }
 
