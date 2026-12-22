@@ -26,7 +26,7 @@ const survey = `{
   "hunter's mark": {"effects": [
     {"on": ["damage"], "when": [{"target_marked": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d6"}]}
   ]},
-  "colossus slayer": {"resources": {"use": {"max": 1, "start": 1, "must": true}}, "effects": [
+  "colossus slayer": {"resources": {"use": {"max": 1, "start": 1}}, "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"], "target_hurt": ["yes"]}],
      "drain": {"use": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]},
     {"on": ["turn_start"], "fill": {"use": 1}}
@@ -42,7 +42,7 @@ const survey = `{
   "guiding bolt's mark": {"resources": {"mark": {"max": 1, "start": 1}}, "ends_when_empty": ["mark"], "effects": [
     {"on": ["attacked"], "drain": {"mark": 1}, "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
-  "stormcaller's ring": {"resources": {"charge": {"max": 1, "start": 0, "must": true}}, "effects": [
+  "stormcaller's ring": {"resources": {"charge": {"max": 1, "start": 0}}, "effects": [
     {"on": ["damaged"], "when": [{"type": ["lightning"]}], "do": [{"kind": "resistance"}], "fill": {"charge": 1}},
     {"on": ["damage"], "drain": {"charge": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]}
   ]},

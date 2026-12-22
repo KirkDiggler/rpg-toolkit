@@ -353,3 +353,10 @@ depends on it.
   gives +2 after attacking. Also true: forgetting "must" fails open (sneak
   attack on every hit); the flag is on the resource, so one resource cannot
   be drained strictly by one effect and loosely by another.
+- 2026-12-21, the amount decides: Kirk: "Oh I like that draining returns
+  the thing we check against." Took that as the direction and dropped the
+  must flag (my guess at his meaning; he was not asked twice). Draining an
+  exact number from a resource with less takes nothing and returns
+  *resources.Short; draining "all" or a named number takes what is there.
+  No flag to forget. Every status ran unchanged. Coward's Buckler is still
+  wrong: it needs when to read what is left in the pool.

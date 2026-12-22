@@ -3,7 +3,7 @@
 //
 // Mission: keep counts that are drained and filled, and nothing else.
 // Goals: one Change says what moves; applying it returns a new Pool and
-// changes nothing; a resource that must have what is drained says so with a
+// changes nothing; draining an exact number that is not there says so with a
 // typed error, and the caller decides what that means; an amount is a number, all of it,
 // or a number the caller supplies by name.
 // Anti-goals: no events, no rules, no idea of why a count moves or of what
@@ -21,16 +21,14 @@ import (
 type Resource struct {
 	Max  int
 	Have int // what is left now
-	// Must makes draining more than is there an error, a *Short, and not
-	// a drain of whatever is left.
-	Must bool
 }
 
 // Pool is resources by name.
 type Pool map[string]Resource
 
-// Amount is how much to drain or fill: N, or all of it, or the number the
-// caller supplies under the name From. Written as data it is a number,
+// Amount is how much to drain or fill: exactly N, or all of it, or up to the
+// number the caller supplies under the name From. Draining exactly N from a
+// resource with less is the one thing that can fail. Written as data it is a number,
 // "all", or any other word, which is taken as From.
 type Amount struct {
 	N    int
@@ -77,7 +75,8 @@ type Change struct {
 	Fill  map[string]Amount // added, up to Max
 }
 
-// Short is the error for draining more from a Must resource than it has.
+// Short is the error for draining an exact number from a resource that has
+// less.
 type Short struct {
 	Name string
 	Want int
@@ -119,17 +118,18 @@ func (p Pool) Declares(c Change) error {
 	return nil
 }
 
-// Apply applies c and returns a new pool, drained and filled. A drain takes
-// what is there, down to 0; from a Must resource that has less than was
-// asked it takes nothing, and Apply returns p and a *Short. numbers are
+// Apply applies c and returns a new pool, drained and filled. Draining all,
+// or a named number, takes what is there, down to 0. Draining an exact
+// number from a resource with less takes nothing: Apply returns p and a
+// *Short, and the caller decides what that means. numbers are
 // what an Amount's From names. p is left alone.
 func (p Pool) Apply(c Change, numbers map[string]int) (Pool, error) {
 	after := maps.Clone(p)
 	for _, name := range slices.Sorted(maps.Keys(c.Drain)) {
 		r := after[name]
 		want := c.Drain[name].upTo(r.Have, numbers)
-		if asked := c.Drain[name].asked(r.Have, numbers); r.Must && asked > r.Have {
-			return p, &Short{Name: name, Want: asked, Have: r.Have}
+		if exact := c.Drain[name].N; exact > r.Have {
+			return p, &Short{Name: name, Want: exact, Have: r.Have}
 		}
 		r.Have -= want
 		after[name] = r

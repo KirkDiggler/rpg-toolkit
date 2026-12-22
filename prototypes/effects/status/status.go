@@ -170,9 +170,8 @@ var kinds = map[string]func([]byte) (Do, error){
 // statusData is a status as it is written.
 type statusData struct {
 	Resources map[string]struct {
-		Max   int  `json:"max"`
-		Start int  `json:"start"`
-		Must  bool `json:"must"`
+		Max   int `json:"max"`
+		Start int `json:"start"`
 	} `json:"resources"`
 	EndsWhenEmpty []string `json:"ends_when_empty"`
 	Effects       []struct {
@@ -186,7 +185,7 @@ type statusData struct {
 }
 
 // Decode reads one status written as data: its "resources" (each with
-// "max", "start" and "must"), the resources it "ends_when_empty", and its "effects"
+// "max" and "start"), the resources it "ends_when_empty", and its "effects"
 // (each with "on", "when", "drain", "fill", "else" and "do"). An
 // amount drained or filled is a number, "all", or the name of a number the
 // event carries. Each do is named by "kind", with that kind's fields beside
@@ -202,7 +201,7 @@ func Decode(data []byte) (Status, error) {
 		if out.Resources == nil {
 			out.Resources = resources.Pool{}
 		}
-		out.Resources[name] = resources.Resource{Max: r.Max, Have: r.Start, Must: r.Must}
+		out.Resources[name] = resources.Resource{Max: r.Max, Have: r.Start}
 	}
 	for i, r := range in.Effects {
 		effect := mechanics.Effect[Do]{On: r.On, When: r.When, Else: r.Else,

@@ -20,7 +20,7 @@ const conditions = `{
     {"on": ["attacked"], "do": [{"kind": "mode", "toward": "advantage"}]},
     {"on": ["attack"], "do": [{"kind": "mode", "toward": "disadvantage"}]}
   ]},
-  "rage": {"resources": {"continuation": {"max": 1, "start": 0, "must": true}}, "effects": [
+  "rage": {"resources": {"continuation": {"max": 1, "start": 0}}, "effects": [
     {"on": ["check", "save"], "when": [{"ability": ["str"]}], "do": [{"kind": "mode", "toward": "advantage"}]},
     {"on": ["damage"], "when": [{"reach": ["melee"], "ability": ["str"]}], "do": [{"kind": "bonus", "amount": 2}]},
     {"on": ["damaged"], "when": [{"type": ["bludgeoning", "piercing", "slashing"]}], "do": [{"kind": "resistance"}]},
@@ -43,7 +43,7 @@ const conditions = `{
     {"on": ["damage"], "when": [{"reach": ["melee"], "hands": ["one"], "other_hand": ["empty", "shield"]}],
      "do": [{"kind": "bonus", "amount": 2}]}
   ]},
-  "sneak attack": {"resources": {"sneak_attack": {"max": 1, "start": 1, "must": true}}, "effects": [
+  "sneak attack": {"resources": {"sneak_attack": {"max": 1, "start": 1}}, "effects": [
     {"on": ["damage"],
      "when": [{"finesse": ["yes"], "mode": ["advantage"]},
               {"reach": ["ranged"], "mode": ["advantage"]},
