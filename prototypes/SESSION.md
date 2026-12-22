@@ -257,3 +257,12 @@ depends on it.
   choosing; someone else's event; resources the creature owns; new kinds
   (critical range, reroll, set, times 0 or 2, auto-crit, auto-succeed);
   things that are not a push (Cunning Action, Second Wind, Action Surge).
+- 2026-12-21, survey: Kirk: find a complex thing like sneak attack at levels
+  1 to 3, spells and monster actions too, to push the boundaries. Read, not
+  built: Hex, Armor of Agathys, the Battle Master's Trip Attack, Mirror
+  Image, the zombie's Undead Fortitude. Run: the wolf's Pack Tactics, which
+  fits today (one rule; its fact is sneak attack's seen from the other
+  side). What the hard ones ask for that the first survey did not show: a do
+  aimed at someone else (damage back, a condition given); asking a save as a
+  do; an amount or a cost taken from the event; replacing what happened; two
+  conditions tied together; a roll inside a rule.

@@ -11,7 +11,7 @@ import (
 // A survey: more features from levels 1 to 3, and some made-up items, written
 // in today's shape with nothing added to either package. Each one here loads
 // and runs. The words they use that status does not name (armor_class,
-// armored, seen, target_marked, target_hurt, weapon) are plain strings: the
+// armored, seen, target_marked, target_hurt, weapon, ally_beside_target) are plain strings: the
 // leaf matches them all the same.
 const survey = `{
   "defense": {"rules": [
@@ -45,6 +45,9 @@ const survey = `{
   "stormcaller's ring": {"resources": {"charge": {"max": 1, "start": 0}}, "rules": [
     {"on": ["damaged"], "when": [{"type": ["lightning"]}], "do": [{"kind": "resistance"}], "gain": {"charge": 1}},
     {"on": ["damage"], "cost": {"charge": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]}
+  ]},
+  "pack tactics": {"rules": [
+    {"on": ["attack"], "when": [{"ally_beside_target": ["yes"]}], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
   "coward's buckler": {"resources": {"guard": {"max": 1, "start": 1}}, "rules": [
     {"on": ["attack"], "cost": {"guard": 1}},
@@ -87,6 +90,12 @@ func Example_survey() {
 	fmt.Println("marked and hurt:", plus(ranger, ev(s.Damage, facts{"weapon": "yes", "target_marked": "yes", "target_hurt": "yes"})))
 	fmt.Println("neither:", plus(ranger, ev(s.Damage, facts{"weapon": "yes", "target_marked": "no", "target_hurt": "no"})))
 
+	// A monster's trait: the wolf's pack tactics is sneak attack's fact, seen
+	// from the other side.
+	wolf := surveyed("pack tactics")
+	fmt.Println("wolf, packmate beside the target:", s.Cancel(s.Of[s.Mode](ask(wolf, ev(s.Attack, facts{"ally_beside_target": "yes"})))))
+	fmt.Println("wolf, alone:", s.Cancel(s.Of[s.Mode](ask(wolf, ev(s.Attack, facts{"ally_beside_target": "no"})))))
+
 	// An item that charges when its holder is hit by lightning.
 	ring := surveyed("stormcaller's ring")
 	fmt.Println("ring, before:", plus(ring, ev(s.Damage, nil)))
@@ -122,6 +131,8 @@ func Example_survey() {
 	// ac out of armor: +2 []
 	// marked and hurt: +0 [1d6 1d8]
 	// neither: +0 []
+	// wolf, packmate beside the target: advantage
+	// wolf, alone: normal
 	// ring, before: +0 []
 	// ring, struck by lightning: resists true
 	// ring, next damage: [1d8]
