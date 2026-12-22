@@ -140,7 +140,11 @@ func (t table) carry(holder string, dos []s.Do, who map[string][]string) []s.Do 
 				answer = "yes"
 			}
 			*t.answers = (*t.answers)[1:]
-			*t.log = append(*t.log, fmt.Sprintf("%s is offered %s: %s", chooser, offer.For, answer))
+			price := ""
+			for _, name := range slices.Sorted(maps.Keys(offer.Costs)) {
+				price += fmt.Sprintf(" for %d %s", offer.Costs[name], name)
+			}
+			*t.log = append(*t.log, fmt.Sprintf("%s is offered %s%s: %s", chooser, offer.For, price, answer))
 			more = append(more, t.fire(holder, ev("choice", facts{"for": offer.For, "choice": answer}), who)...)
 		}
 	}

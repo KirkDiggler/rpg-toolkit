@@ -538,3 +538,12 @@ depends on it.
   it" (a when on the pool, and an exact drain that comes back short), and
   only "empty" and "some" can be asked, not a count (Mirror Image's 3, 2,
   1 images).
+- 2026-12-22, two rulings. Kirk agreed a when should see the pool as it
+  was when the event arrived ("Ok I agree"), and that an offer stating its
+  cost "also has value". Done: Fire works the pool's levels out once,
+  before any effect, so the order effects are written in no longer decides
+  which apply; "desperate" now has advantage from its third attack, not
+  its second. Offer has Costs, what saying yes will spend, shown to
+  whoever is asked; it spends nothing itself. Open: the cost is written
+  twice, on the offer and as the drain of the effect that answers it, and
+  nothing checks they agree.

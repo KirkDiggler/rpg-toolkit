@@ -9,14 +9,13 @@ import (
 
 // A when that reads the status's own pool: "dice" is some or empty.
 //
-// "desperate" is here for its surprise. It has two luck. Its second attack
-// already has advantage, not its third: the first effect spends the last
-// luck, and the second effect, later in the list, reads the pool as the
-// first one left it.
+// "desperate" has two luck, spends one on each attack, and has advantage
+// once luck is empty. The attack that spends the last luck is normal: a
+// when sees the pool as it was when the event arrived.
 const pooled = `{
   "battle master": {"resources": {"dice": {"max": 1, "start": 1}}, "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"], "dice": ["some"]}],
-     "do": [{"kind": "offer", "to": "holder", "for": "trip attack"}]},
+     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"dice": 1}}]},
     {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}], "drain": {"dice": 1},
      "do": [{"kind": "bonus", "dice": "1d8"}]},
     {"on": ["short_rest"], "fill": {"dice": "all"}}
@@ -77,13 +76,13 @@ func Example_pool() {
 	_, err := s.Decode([]byte(`{"resources": {"dice": {"max": 1}}, "effects": [{"on": ["damage"], "when": [{"dise": ["some"]}]}]}`))
 	fmt.Println("a typo:", err)
 	// Output:
-	// the fighter hits with a die: offers [fighter is offered trip attack: yes] adds [1d8]
+	// the fighter hits with a die: offers [fighter is offered trip attack for 1 dice: yes] adds [1d8]
 	// hits with none: offers [] adds []
 	// the squire's armor class: + 2
 	// after attacking: + 0 - still holds [coward's buckler]
 	// next turn: + 2
 	// the gambler's attack 1: normal
-	// the gambler's attack 2: advantage
+	// the gambler's attack 2: normal
 	// the gambler's attack 3: advantage
 	// a typo: effect 0: unknown fact "dise"
 }

@@ -144,8 +144,10 @@ func (c Status[D]) Check() error {
 }
 
 // Fire fires e at c. An effect's when reads e's facts and, by name, whether
-// each of c's resources is empty or has some, as the effects before it left
-// them. Each effect that applies asks the pool for its change,
+// each of c's resources was empty or had some when e arrived: what an
+// earlier effect spends does not change what a later one sees, so the order
+// effects are written in does not decide which of them apply. Each effect
+// that applies asks the pool for its change,
 // in effect order, each from what the ones before it left. If the pool
 // is short the effect does nothing, or ends the status if its Else says so;
 // otherwise the pool is drained and filled and the effect does its things.
@@ -154,8 +156,9 @@ func (c Status[D]) Check() error {
 // c is left alone.
 func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 	pool := c.Resources
+	arrived := withLevels(e, c.Resources)
 	for _, effect := range c.Effects {
-		if !effect.applies(withLevels(e, pool)) {
+		if !effect.applies(arrived) {
 			continue
 		}
 		next, err := pool.Apply(effect.Change, e.Numbers)
