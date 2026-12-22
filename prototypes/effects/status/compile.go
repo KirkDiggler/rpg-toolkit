@@ -1,0 +1,148 @@
+package status
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
+)
+
+// hole finds the "$name" holes in a status as it is written.
+var hole = regexp.MustCompile(`"\$(\w+)"`)
+
+// written is a status as it sits in a book, holes and all: just enough of
+// it to check what it says about the other statuses in the book.
+type written struct {
+	Resources map[string]any `json:"resources"`
+	Effects   []struct {
+		On    []string         `json:"on"`
+		From  string           `json:"from"`
+		When  []map[string]any `json:"when"`
+		Drain map[string]any   `json:"drain"`
+		Fill  map[string]any   `json:"fill"`
+		Do    []map[string]any `json:"do"`
+	} `json:"effects"`
+}
+
+// Compile checks b as a whole: everything one status says about another,
+// which no status can be checked for alone. It returns every problem it
+// finds, in order of status name, and nothing when the book is sound.
+//
+// It finds: a "from", an "apply" or an "end" that names a status not in the
+// book; a drain, fill or when under "from" that names a resource the other
+// status does not have; an "apply" whose "with" leaves one of the given
+// status's holes empty, or fills one it does not have; an "offer" or a
+// "save" whose answer no effect of the same status listens for; and an
+// "offer" whose stated cost is not what the effect that answers yes drains.
+func (b Book) Compile() []error {
+	all := map[string]written{}
+	var problems []error
+	for _, name := range slices.Sorted(maps.Keys(b)) {
+		var w written
+		if err := json.Unmarshal(b[name], &w); err != nil {
+			problems = append(problems, fmt.Errorf("%s: %w", name, err))
+		}
+		all[name] = w
+	}
+	for _, name := range slices.Sorted(maps.Keys(b)) {
+		bad := func(format string, args ...any) {
+			problems = append(problems, fmt.Errorf("%s: "+format, append([]any{name}, args...)...))
+		}
+		w := all[name]
+		for i, effect := range w.Effects {
+			pool := w.Resources
+			if effect.From != "" {
+				other, ok := all[effect.From]
+				if !ok {
+					bad("effect %d works from %q, which is not in the book", i, effect.From)
+					continue
+				}
+				pool = other.Resources
+				for _, when := range effect.When {
+					for _, fact := range slices.Sorted(maps.Keys(when)) {
+						_, own := w.Resources[fact]
+						if _, theirs := pool[fact]; !facets[mechanics.Facet(fact)] && !own && !theirs {
+							bad("effect %d: unknown fact %q", i, fact)
+						}
+					}
+				}
+				for _, change := range []map[string]any{effect.Drain, effect.Fill} {
+					for _, resource := range slices.Sorted(maps.Keys(change)) {
+						if _, ok := pool[resource]; !ok {
+							bad("effect %d uses %q, which %q does not have", i, resource, effect.From)
+						}
+					}
+				}
+			}
+			for _, do := range effect.Do {
+				target, _ := do["status"].(string)
+				switch do["kind"] {
+				case "apply":
+					if _, ok := b[target]; !ok {
+						bad("effect %d applies %q, which is not in the book", i, target)
+						continue
+					}
+					with, _ := do["with"].(map[string]any)
+					wants := map[string]bool{}
+					for _, m := range hole.FindAllSubmatch(b[target], -1) {
+						wants[string(m[1])] = true
+					}
+					for _, h := range slices.Sorted(maps.Keys(wants)) {
+						if _, ok := with[h]; !ok {
+							bad("effect %d applies %q and leaves its $%s empty", i, target, h)
+						}
+					}
+					for _, h := range slices.Sorted(maps.Keys(with)) {
+						if !wants[h] {
+							bad("effect %d applies %q with %q, which it has no hole for", i, target, h)
+						}
+					}
+				case "end":
+					if _, ok := b[target]; !ok && target != "" && !strings.HasPrefix(target, "$") {
+						bad("effect %d ends %q, which is not in the book", i, target)
+					}
+				case "save":
+					if w.answers("save_result", do["for"], "", "") < 0 {
+						bad("effect %d asks for a save for %q, and nothing here listens for the result", i, do["for"])
+					}
+				case "offer":
+					yes := w.answers("choice", do["for"], "choice", "yes")
+					if yes < 0 {
+						bad("effect %d offers %q, and nothing here listens for a yes", i, do["for"])
+						continue
+					}
+					costs, _ := do["costs"].(map[string]any)
+					if drain := w.Effects[yes].Drain; fmt.Sprint(costs) != fmt.Sprint(drain) && (len(costs) > 0 || len(drain) > 0) {
+						bad("effect %d offers %q for %v, and effect %d drains %v", i, do["for"], costs, yes, drain)
+					}
+				}
+			}
+		}
+	}
+	return problems
+}
+
+// answers is the index of the first effect of w on the event on, with a
+// when whose "for" allows what and, if fact is given, whose fact allows
+// value. It is -1 when there is none.
+func (w written) answers(on string, what any, fact, value string) int {
+	allows := func(when map[string]any, key string, want any) bool {
+		values, _ := when[key].([]any)
+		return slices.Contains(values, want)
+	}
+	for i, effect := range w.Effects {
+		if !slices.Contains(effect.On, on) {
+			continue
+		}
+		for _, when := range effect.When {
+			if allows(when, "for", what) && (fact == "" || allows(when, fact, value)) {
+				return i
+			}
+		}
+	}
+	return -1
+}

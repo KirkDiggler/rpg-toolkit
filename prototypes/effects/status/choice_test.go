@@ -13,10 +13,10 @@ import (
 const choices = `{
   "battle master": {"resources": {"dice": {"max": "$dice", "start": "$dice"}}, "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"]}],
-     "do": [{"kind": "offer", "to": "holder", "for": "trip attack"}]},
+     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"dice": 1}}]},
     {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}], "drain": {"dice": 1},
      "do": [{"kind": "bonus", "dice": "1d8"},
-            {"kind": "save", "to": "target", "ability": "str", "dc": "$dc", "for": "trip attack"}]},
+            {"kind": "save", "to": "target", "ability": "str", "dc": "$dc", "for": "trip attack", "costs": {"dice": 1}}]},
     {"on": ["save_result"], "when": [{"for": ["trip attack"], "save": ["failed"]}],
      "do": [{"kind": "apply", "status": "prone", "to": "saver"}]},
     {"on": ["short_rest"], "fill": {"dice": "all"}}
@@ -29,7 +29,7 @@ const choices = `{
      "do": [{"kind": "apply", "status": "inspired", "to": "target", "with": {"die": "$die"}}]}
   ]},
   "inspired": {"resources": {"die": {"max": 1, "start": 1}}, "ends_when_empty": ["die"], "effects": [
-    {"on": ["attack", "check", "save"], "do": [{"kind": "offer", "to": "holder", "for": "bardic inspiration"}]},
+    {"on": ["attack", "check", "save"], "do": [{"kind": "offer", "to": "holder", "for": "bardic inspiration", "costs": {"die": 1}}]},
     {"on": ["choice"], "when": [{"for": ["bardic inspiration"], "choice": ["yes"]}], "drain": {"die": 1},
      "do": [{"kind": "bonus", "dice": "$die"}]}
   ]}
@@ -83,28 +83,28 @@ func Example_choice() {
 	fmt.Println("   rogue holds", t.names("rogue"))
 	// Output:
 	// the fighter hits the ogre:
-	//    fighter is offered trip attack: yes
+	//    fighter is offered trip attack for 1 dice: yes
 	//    ogre saves with str, normal: 7 against 13, failed
 	//    adds [1d8]
 	//    dice left 1 - ogre holds [prone]
 	// hits again, and holds back:
-	//    fighter is offered trip attack: no
+	//    fighter is offered trip attack for 1 dice: no
 	//    adds []
 	// hits again:
-	//    fighter is offered trip attack: yes
+	//    fighter is offered trip attack for 1 dice: yes
 	//    ogre saves with str, normal: 18 against 13, passed
 	//    adds [1d8]
 	//    dice left 0
 	// hits again, with no dice left:
-	//    fighter is offered trip attack: yes
+	//    fighter is offered trip attack for 1 dice: yes
 	//    adds []
 	// a short rest: dice left 2
 	// the bard inspires the rogue: uses left 2 - rogue holds [inspired]
 	// the rogue attacks, and saves it:
-	//    rogue is offered bardic inspiration: no
+	//    rogue is offered bardic inspiration for 1 die: no
 	//    adds []
 	// the rogue attacks, and uses it:
-	//    rogue is offered bardic inspiration: yes
+	//    rogue is offered bardic inspiration for 1 die: yes
 	//    adds [1d6]
 	//    rogue holds []
 }

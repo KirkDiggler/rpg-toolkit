@@ -589,3 +589,20 @@ depends on it.
   does nothing (shown: with the slots taken away, the cast gives nothing);
   a when under "from" skips the fact-name check, so a typo there is not
   caught; with two held statuses of the same name, "from" takes the first.
+- 2026-12-22, compile. Kirk: "when we build these we almost want a compile
+  on everything that needs to be checked." Built: Book.Compile checks the
+  book as a whole, everything one status says about another, and returns
+  every problem (103 lines, rulebook only). It finds a from, apply or end
+  naming a status not in the book; a drain, fill or when under from naming
+  a resource the other does not have; an apply whose with leaves a hole
+  empty or fills one that is not there; an offer or save whose answer
+  nothing in the same status listens for; an offer whose cost is not what
+  the yes drains. Run over the nine books the examples use, it found
+  three real things: "wet match" leaves burning's $damage empty (the case
+  that used to fail only when carried out), and both offers in the choice
+  book stated no cost (fixed). So load has three levels now: one status
+  (Decode), one status given (Give, holes), the whole book (Compile).
+  What it cannot check, and so is the table's: who "target", "saver" and
+  "everyone" are; whether a link's value matches anything; whether a
+  chain of applies and ends ever stops; a hole filled with the wrong kind
+  of value; a status given from outside the book.
