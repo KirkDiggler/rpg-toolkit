@@ -606,3 +606,22 @@ depends on it.
   "everyone" are; whether a link's value matches anything; whether a
   chain of applies and ends ever stops; a hole filled with the wrong kind
   of value; a status given from outside the book.
+- 2026-12-22, exit list item 9, the table has a seam. The table left the
+  tests: status.Table{Book, Holds, Outside, Limit}, one verb, Fire(holder,
+  event, parts), 153 lines. Outside is the whole seam, two methods: Roll
+  (a d20) and Choose (who, offer). What happened comes back as values
+  (Dealt, Saved, Offered), not callbacks: the table takes damage off
+  nobody. The tests' table is now a 48-line adapter (lists of rolls and
+  answers; formats what happened), and every earlier example passes
+  through the real one with its output unchanged. Of the 153 lines, 15
+  are 5e (the saving throw); the rest is courier work that knows only the
+  step kinds. It refuses, as errors: a status that cannot be given; an end
+  naming nothing; a step for a part the event did not name; a save or
+  offer with no Outside; more than Limit (100) steps from one event.
+  Example_table shows three that Compile passes and only a run can see.
+  Found: the old table dropped what a replaced or ended status's last word
+  set off from its return (no example read it). Open: after an error,
+  what was already changed stays changed (Holds is a map, changed in
+  place); "everyone" is everyone the table has heard of; a link's value
+  is still made by the caller; the attack walk (item 4) still does not go
+  through the table; mode on a save is rolled here but bonus dice are not.

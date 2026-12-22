@@ -36,8 +36,8 @@ const book = `{
   ]}
 }`
 
-// table is the missing box, as small as it can be: who holds what, and the
-// carrying out of every apply and end a fired event hands back.
+// table is a status.Table for the examples: its die and its answers are
+// lists the example writes down, and what happened is kept as lines.
 type table struct {
 	book    s.Book
 	holds   map[string]s.Held
@@ -46,109 +46,53 @@ type table struct {
 	log     *[]string // what was rolled, offered and dealt
 }
 
-// roll takes the next d20.
-func (t table) roll() int {
+// Roll takes the next d20.
+func (t table) Roll() int {
 	next := (*t.rolls)[0]
 	*t.rolls = (*t.rolls)[1:]
 	return next
 }
 
-// fire fires e at holder, keeps what it holds afterwards, and carries out
-// what came back. who names the other creatures in the event by their part.
-// It returns everything done, by e and by the steps e set off.
-func (t table) fire(holder string, e mechanics.Event, who map[string][]string) []s.Do {
-	dos, after := t.holds[holder].Fire(e)
-	t.holds[holder] = after
-	return append(dos, t.carry(holder, dos, who)...)
+// Choose takes the next answer.
+func (t table) Choose(string, s.Offer) bool {
+	next := (*t.answers)[0]
+	*t.answers = (*t.answers)[1:]
+	return next
 }
 
-// carry carries out the applies and ends among dos, and then whatever the
-// ended statuses did on their way out. Nothing stops it going round forever.
-func (t table) carry(holder string, dos []s.Do, who map[string][]string) []s.Do {
-	var more []s.Do
-	part := func(to string) []string {
-		switch to {
-		case "holder":
-			return []string{holder}
-		case "everyone":
-			return slices.Sorted(maps.Keys(t.holds))
-		}
-		return who[to]
+// fire fires e at holder through a status.Table, and writes down what
+// happened. It returns everything done.
+func (t table) fire(holder string, e mechanics.Event, who map[string][]string) []s.Do {
+	dos, happened, err := s.Table{Book: t.book, Holds: t.holds, Outside: t}.Fire(holder, e, who)
+	if err != nil {
+		panic(err)
 	}
-	for _, apply := range s.Of[s.Apply](dos) {
-		for _, to := range part(apply.To) {
-			given, err := t.book.Give(apply.Status, apply.With)
-			if err != nil {
-				panic(err)
-			}
-			given.Link = apply.Link
-			last, after := t.holds[to].Give(given)
-			t.holds[to] = after
-			t.carry(to, last, who)
-		}
-	}
-	for _, end := range s.Of[s.End](dos) {
-		if end.Status == "" && end.Link == "" {
-			panic("an end that names neither a status nor a link")
-		}
-		for _, to := range part(end.To) {
-			last, after := t.holds[to].End(func(held s.Status) bool {
-				return (end.Status == "" || held.Name == end.Status) && (end.Link == "" || held.Link == end.Link)
-			})
-			t.holds[to] = after
-			t.carry(to, last, who)
-		}
-	}
-	for _, deal := range s.Of[s.DealDamage](dos) {
-		for _, to := range part(deal.To) {
-			*t.log = append(*t.log, fmt.Sprintf("%s takes %d %s", to, deal.Amount, deal.Type))
-		}
-	}
-	// A save is a step: the saver's own statuses are asked, the die is
-	// rolled, and the result goes back to the asker as an event.
-	for _, save := range s.Of[s.AskSave](dos) {
-		for _, saver := range part(save.To) {
-			asked := ask(t.holds[saver], ev(s.Save, facts{s.FacetAbility: save.Ability}))
-			mode := s.Cancel(s.Of[s.Mode](asked))
-			bonus, _ := s.Sum(s.Of[s.Bonus](asked))
-			rolled := t.roll()
-			switch mode {
-			case s.ModeAdvantage:
-				rolled = max(rolled, t.roll())
-			case s.ModeDisadvantage:
-				rolled = min(rolled, t.roll())
-			}
-			result := mechanics.Value("failed")
-			if len(s.Of[s.AutoFail](asked)) == 0 && rolled+bonus >= save.DC {
+	for _, h := range happened {
+		line := ""
+		switch h := h.(type) {
+		case s.Dealt:
+			line = fmt.Sprintf("%s takes %d %s", h.To, h.Amount, h.Type)
+		case s.Saved:
+			result := "failed"
+			if h.Passed {
 				result = "passed"
 			}
-			*t.log = append(*t.log, fmt.Sprintf("%s saves with %s, %s: %d against %d, %s", saver, save.Ability, mode, rolled+bonus, save.DC, result))
-			back := maps.Clone(who)
-			if back == nil {
-				back = map[string][]string{}
+			line = fmt.Sprintf("%s saves with %s, %s: %d against %d, %s", h.Saver, h.Asked.Ability, h.Mode, h.Total, h.Asked.DC, result)
+		case s.Offered:
+			price, answer := "", "no"
+			for _, name := range slices.Sorted(maps.Keys(h.Offer.Costs)) {
+				price += fmt.Sprintf(" for %d %s", h.Offer.Costs[name], name)
 			}
-			back["saver"] = []string{saver}
-			more = append(more, t.fire(holder, ev("save_result", facts{"for": save.For, "save": result}), back)...)
-		}
-	}
-	// An offer is a step too: someone is asked, and the answer goes back
-	// to the status that offered as an event.
-	for _, offer := range s.Of[s.Offer](dos) {
-		for _, chooser := range part(offer.To) {
-			answer := mechanics.Value("no")
-			if (*t.answers)[0] {
+			if h.Yes {
 				answer = "yes"
 			}
-			*t.answers = (*t.answers)[1:]
-			price := ""
-			for _, name := range slices.Sorted(maps.Keys(offer.Costs)) {
-				price += fmt.Sprintf(" for %d %s", offer.Costs[name], name)
-			}
-			*t.log = append(*t.log, fmt.Sprintf("%s is offered %s%s: %s", chooser, offer.For, price, answer))
-			more = append(more, t.fire(holder, ev("choice", facts{"for": offer.For, "choice": answer}), who)...)
+			line = fmt.Sprintf("%s is offered %s%s: %s", h.Chooser, h.Offer.For, price, answer)
+		}
+		if t.log != nil {
+			*t.log = append(*t.log, line)
 		}
 	}
-	return more
+	return dos
 }
 
 // names lists what someone holds.
