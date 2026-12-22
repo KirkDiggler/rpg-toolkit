@@ -53,5 +53,15 @@ func Example_compile() {
 		}
 	}
 	// Output:
-	// x
+	// battle master: effect 0 offers "trip attack" for map[dice:1], and effect 1 drains map[dice:2]
+	// battle master: effect 0 offers "riposte", and nothing here listens for a yes
+	// bless: effect 0 applies "blesed", which is not in the book
+	// bless: effect 0 applies "concentrating" and leaves its $link empty
+	// bless: effect 0 applies "concentrating" with "lnik", which it has no hole for
+	// bless: effect 0 ends "bane", which is not in the book
+	// concentrating: effect 0 asks for a save for "concentration", and nothing here listens for the result
+	// divine smite: effect 0 works from "spell slot", which is not in the book
+	// divine smite: effect 1: unknown fact "slot"
+	// divine smite: effect 1 uses "slits", which "spell slots" does not have
+	// in "fires": wet match: effect 0 applies "burning" and leaves its $damage empty
 }

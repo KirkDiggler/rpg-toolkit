@@ -16,7 +16,7 @@ const choices = `{
      "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"dice": 1}}]},
     {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}], "drain": {"dice": 1},
      "do": [{"kind": "bonus", "dice": "1d8"},
-            {"kind": "save", "to": "target", "ability": "str", "dc": "$dc", "for": "trip attack", "costs": {"dice": 1}}]},
+            {"kind": "save", "to": "target", "ability": "str", "dc": "$dc", "for": "trip attack"}]},
     {"on": ["save_result"], "when": [{"for": ["trip attack"], "save": ["failed"]}],
      "do": [{"kind": "apply", "status": "prone", "to": "saver"}]},
     {"on": ["short_rest"], "fill": {"dice": "all"}}
