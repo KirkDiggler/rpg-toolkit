@@ -110,6 +110,23 @@ type Bonus struct {
 	Dice   string
 }
 
+// DealDamage deals Amount damage of Type to someone the event names: To is
+// "attacker". It does not answer a question about the event; it makes
+// something else happen, which the caller carries out.
+type DealDamage struct {
+	Amount int
+	Type   mechanics.Value
+	To     string
+}
+
+// Move makes the holder move Feet ("speed" is all it can) away from
+// someone the condition names: Away is "giver". Like DealDamage, the caller
+// carries it out.
+type Move struct {
+	Away string
+	Feet string
+}
+
 // Resistance halves the damage the holder takes.
 type Resistance struct{}
 
@@ -120,6 +137,8 @@ func (Mode) do()       {}
 func (Bonus) do()      {}
 func (Resistance) do() {}
 func (AutoFail) do()   {}
+func (DealDamage) do() {}
+func (Move) do()       {}
 
 // Condition is a 5e condition, feature or spell effect: its resources, and
 // rules whose dos are 5e's kinds.
@@ -134,21 +153,26 @@ var kinds = map[string]func([]byte) (Do, error){
 	"bonus":      read[Bonus],
 	"resistance": read[Resistance],
 	"auto_fail":  read[AutoFail],
+	"damage":     read[DealDamage],
+	"move":       read[Move],
 }
 
 // conditionData is a condition as it is written.
 type conditionData struct {
 	Resources map[string]struct {
-		Max   int `json:"max"`
-		Start int `json:"start"`
+		Max       int            `json:"max"`
+		Start     int            `json:"start"`
+		WhenEmpty mechanics.Else `json:"when_empty"`
 	} `json:"resources"`
 	Rules []struct {
-		On   []mechanics.Subject          `json:"on"`
-		When []mechanics.When             `json:"when"`
-		Cost map[string]int               `json:"cost"`
-		Else mechanics.Else               `json:"else"`
-		Do   []map[string]json.RawMessage `json:"do"`
-		Gain map[string]int               `json:"gain"`
+		On    []mechanics.Subject          `json:"on"`
+		When  []mechanics.When             `json:"when"`
+		Need  map[string]int               `json:"need"`
+		Cost  map[string]int               `json:"cost"`
+		Drain map[string]string            `json:"drain"`
+		Else  mechanics.Else               `json:"else"`
+		Do    []map[string]json.RawMessage `json:"do"`
+		Gain  map[string]int               `json:"gain"`
 	} `json:"rules"`
 }
 
@@ -167,10 +191,10 @@ func Decode(data []byte) (Condition, error) {
 		if out.Resources == nil {
 			out.Resources = map[string]mechanics.Resource{}
 		}
-		out.Resources[name] = mechanics.Resource{Max: r.Max, Have: r.Start}
+		out.Resources[name] = mechanics.Resource{Max: r.Max, Have: r.Start, WhenEmpty: r.WhenEmpty}
 	}
 	for i, r := range in.Rules {
-		rule := mechanics.Rule[Do]{On: r.On, When: r.When, Cost: r.Cost, Else: r.Else, Gain: r.Gain}
+		rule := mechanics.Rule[Do]{On: r.On, When: r.When, Need: r.Need, Cost: r.Cost, Drain: r.Drain, Else: r.Else, Gain: r.Gain}
 		for j, rec := range r.Do {
 			var kind string
 			if err := json.Unmarshal(rec["kind"], &kind); err != nil {

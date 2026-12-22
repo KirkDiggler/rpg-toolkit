@@ -266,3 +266,16 @@ depends on it.
   aimed at someone else (damage back, a condition given); asking a save as a
   do; an amount or a cost taken from the event; replacing what happened; two
   conditions tied together; a roll inside a rule.
+- 2026-12-21, Armor of Agathys built: Kirk picked it, and asked why there is
+  no kind "move" for Command or a bard's Dissonant Whispers. Four additions
+  to the leaf, each forced by the spell: Event.Numbers (the damage taken);
+  Rule.Drain (spend a resource by a number the event carries, or all that is
+  left); Rule.Need (must have, does not spend); Resource.WhenEmpty (empty
+  ends the condition). Two new kinds in status, deal damage and move. They
+  are a second family: mode and bonus answer a question about the event;
+  these make something else happen, and the caller carries it out. Fixed on
+  the way: Dodging and Guiding Bolt's mark now end by when_empty, the
+  buckler uses need. mechanics 158 lines, status 198. Not done: the ward
+  does not take anything off the damage (no kind for it); the ward's 5 and
+  the cold 5 are fixed, not 5 per slot level; nothing carries out a deal
+  damage or a move; "attacker" and "giver" are bare strings nobody resolves.

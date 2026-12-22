@@ -34,12 +34,12 @@ const survey = `{
   "divine favor": {"rules": [
     {"on": ["damage"], "when": [{"weapon": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d4"}]}
   ]},
-  "dodging": {"resources": {"never": {"max": 1, "start": 0}}, "rules": [
+  "dodging": {"resources": {"until": {"max": 1, "start": 1, "when_empty": "end"}}, "rules": [
     {"on": ["attacked"], "when": [{"seen": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]},
     {"on": ["save"], "when": [{"ability": ["dex"]}], "do": [{"kind": "mode", "toward": "advantage"}]},
-    {"on": ["turn_start"], "cost": {"never": 1}, "else": "end"}
+    {"on": ["turn_start"], "cost": {"until": 1}}
   ]},
-  "guiding bolt's mark": {"resources": {"mark": {"max": 1, "start": 1}}, "rules": [
+  "guiding bolt's mark": {"resources": {"mark": {"max": 1, "start": 1, "when_empty": "end"}}, "rules": [
     {"on": ["attacked"], "cost": {"mark": 1}, "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
   "stormcaller's ring": {"resources": {"charge": {"max": 1, "start": 0}}, "rules": [
@@ -51,7 +51,7 @@ const survey = `{
   ]},
   "coward's buckler": {"resources": {"guard": {"max": 1, "start": 1}}, "rules": [
     {"on": ["attack"], "cost": {"guard": 1}},
-    {"on": ["armor_class"], "cost": {"guard": 1}, "do": [{"kind": "bonus", "amount": 2}]},
+    {"on": ["armor_class"], "need": {"guard": 1}, "do": [{"kind": "bonus", "amount": 2}]},
     {"on": ["turn_start"], "gain": {"guard": 1}}
   ]}
 }`
@@ -106,20 +106,19 @@ func Example_survey() {
 	fmt.Println("ring, next damage:", dice)
 	fmt.Println("ring, the one after:", plus(ring, ev(s.Damage, nil)))
 
-	// Used once: it works, but the spent mark is still held afterwards.
+	// Used once, then gone: the mark's resource ends it when empty.
 	marked := surveyed("guiding bolt's mark")
 	dos, marked = marked.Fire(ev(s.Attacked, nil))
-	fmt.Println("mark, first attack:", s.Cancel(s.Of[s.Mode](dos)))
-	dos, marked = marked.Fire(ev(s.Attacked, nil))
-	fmt.Println("mark, second attack:", s.Cancel(s.Of[s.Mode](dos)), "- still held:", len(marked) == 1)
+	fmt.Println("mark, first attack:", s.Cancel(s.Of[s.Mode](dos)), "- still held:", len(marked) == 1)
 
-	// Ends at turn start: only by a cost that can never be paid.
+	// Ends at turn start: it spends its one turn, and empty ends it.
 	dodger := surveyed("dodging")
 	fmt.Println("dodging, attacked:", s.Cancel(s.Of[s.Mode](ask(dodger, ev(s.Attacked, facts{"seen": "yes"})))))
 	_, dodger = dodger.Fire(ev(s.TurnStart, nil))
 	fmt.Println("dodging, after turn start: held", len(dodger) == 1)
 
-	// +2 armor class until you attack: asking pays nothing, attacking does.
+	// +2 armor class until you attack: the bonus needs the guard and does
+	// not spend it; attacking spends it.
 	buckler := surveyed("coward's buckler")
 	fmt.Println("buckler:", plus(buckler, ev("armor_class", nil)), "and asked again:", plus(buckler, ev("armor_class", nil)))
 	_, buckler = buckler.Fire(ev(s.Attack, nil))
@@ -137,8 +136,7 @@ func Example_survey() {
 	// ring, struck by lightning: resists true
 	// ring, next damage: [1d8]
 	// ring, the one after: +0 []
-	// mark, first attack: advantage
-	// mark, second attack: normal - still held: true
+	// mark, first attack: advantage - still held: false
 	// dodging, attacked: disadvantage
 	// dodging, after turn start: held false
 	// buckler: +2 [] and asked again: +2 []
