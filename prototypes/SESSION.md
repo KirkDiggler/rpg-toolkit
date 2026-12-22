@@ -327,3 +327,16 @@ depends on it.
   the whole do repeated; the ward is 10 at every slot, because a param
   decides what fires and cannot set a resource's size or an amount; slot 3
   silently does nothing. require is untouched, and he says it is in the way.
+- 2026-12-21, holes: Kirk: "I was just thinking configuration driven design
+  really. I think we can keep exploring." Tried "the same thing, but
+  bigger" as configuration: a status is written with holes ("$ward",
+  "$cold", "$rage_damage", "$dice") and status.Give fills them from params
+  before Decode. The giver does the arithmetic; the status holds none.
+  Example_give: Armor of Agathys at slots 1 to 3 has a ward of 5, 10, 15
+  and deals that much cold back; rage given +2, +3, +4; sneak attack given
+  2d6. A hole nothing fills is an error. 44 lines in status, nothing in
+  either leaf. Bends: a wrong type in a hole gives a Go decoding error, not
+  a sentence; nothing says which holes a status has; it is a second way to
+  pass params beside Status.Params (facts that decide what fires), and the
+  two overlap; a number that changes after the status is given (a level
+  gained while raging) is not covered.

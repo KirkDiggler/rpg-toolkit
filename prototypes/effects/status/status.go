@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/resources"
@@ -232,6 +233,57 @@ func Decode(data []byte) (Status, error) {
 		return Status{}, err
 	}
 	return out, nil
+}
+
+// Give reads a status written with holes and fills them. A hole is a string
+// that starts with "$", such as "$ward", anywhere a value goes; it is
+// replaced by the param of that name, whatever its type. It fails on a hole
+// no param fills, and on whatever Decode refuses once the holes are filled.
+func Give(data []byte, params map[string]any) (Status, error) {
+	var tree any
+	if err := json.Unmarshal(data, &tree); err != nil {
+		return Status{}, fmt.Errorf("decode status: %w", err)
+	}
+	filled, err := fill(tree, params)
+	if err != nil {
+		return Status{}, err
+	}
+	out, err := json.Marshal(filled)
+	if err != nil {
+		return Status{}, err
+	}
+	return Decode(out)
+}
+
+// fill returns v with every hole in it replaced from params.
+func fill(v any, params map[string]any) (any, error) {
+	switch v := v.(type) {
+	case string:
+		name, isHole := strings.CutPrefix(v, "$")
+		if !isHole {
+			return v, nil
+		}
+		value, ok := params[name]
+		if !ok {
+			return nil, fmt.Errorf("nothing given for %q", v)
+		}
+		return value, nil
+	case []any:
+		for i := range v {
+			var err error
+			if v[i], err = fill(v[i], params); err != nil {
+				return nil, err
+			}
+		}
+	case map[string]any:
+		for key := range v {
+			var err error
+			if v[key], err = fill(v[key], params); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return v, nil
 }
 
 // read decodes one do's fields into E, refusing a field E does not have.
