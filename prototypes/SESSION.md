@@ -500,3 +500,22 @@ depends on it.
   not come from a book has no name and cannot be saved; if the book's
   entry changes between save and load, the status comes back as the new
   entry (a fix reaches held statuses, and a removed resource is an error).
+- 2026-12-21, exit list item 6, the holder chooses: it is the save's shape
+  again. An effect offers (kind "offer": to whom, and what for); the table
+  asks, and fires "choice" back at the status that offered with the facts
+  "choice" (yes or no) and "for"; another effect of the same status spends
+  and does, on yes. Nothing in either leaf. Example_choice: a Battle
+  Master with 2 dice is offered Trip Attack on each weapon hit: yes adds
+  1d8, spends a die, and the ogre saves or falls prone; no spends nothing;
+  a short rest fills the dice. Bardic Inspiration: the bard spends a use
+  to give an ally "inspired" with the die as a param; the ally is offered
+  it on a roll and it is gone once used. Also answers "a resource the
+  creature owns", in part: a long-lived status holds the pool (the dice,
+  the bard's uses), and its effects share it. The table now returns what
+  the follow-up events did, so a bonus from a "choice" reaches the roll
+  that set it off. Bends: with no dice left the fighter is still offered,
+  says yes, and nothing happens, because an offer cannot see the pool
+  (the old require question, back); a pool shared by two statuses cannot
+  be said (Divine Smite and spells both spend slots); when in the roll an
+  offer is made (before or after the die) is the table's business, and the
+  table is 98 lines of test code.

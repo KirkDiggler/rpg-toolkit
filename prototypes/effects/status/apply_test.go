@@ -39,10 +39,11 @@ const book = `{
 // table is the missing box, as small as it can be: who holds what, and the
 // carrying out of every apply and end a fired event hands back.
 type table struct {
-	book  s.Book
-	holds map[string]s.Held
-	rolls *[]int    // the d20s to come, in order
-	log   *[]string // what was rolled and what damage was dealt
+	book    s.Book
+	holds   map[string]s.Held
+	rolls   *[]int    // the d20s to come, in order
+	answers *[]bool   // the answers to offers to come, in order
+	log     *[]string // what was rolled, offered and dealt
 }
 
 // roll takes the next d20.
@@ -54,15 +55,17 @@ func (t table) roll() int {
 
 // fire fires e at holder, keeps what it holds afterwards, and carries out
 // what came back. who names the other creatures in the event by their part.
-func (t table) fire(holder string, e mechanics.Event, who map[string][]string) {
+// It returns everything done, by e and by the steps e set off.
+func (t table) fire(holder string, e mechanics.Event, who map[string][]string) []s.Do {
 	dos, after := t.holds[holder].Fire(e)
 	t.holds[holder] = after
-	t.carry(holder, dos, who)
+	return append(dos, t.carry(holder, dos, who)...)
 }
 
 // carry carries out the applies and ends among dos, and then whatever the
 // ended statuses did on their way out. Nothing stops it going round forever.
-func (t table) carry(holder string, dos []s.Do, who map[string][]string) {
+func (t table) carry(holder string, dos []s.Do, who map[string][]string) []s.Do {
+	var more []s.Do
 	part := func(to string) []string {
 		switch to {
 		case "holder":
@@ -125,9 +128,23 @@ func (t table) carry(holder string, dos []s.Do, who map[string][]string) {
 				back = map[string][]string{}
 			}
 			back["saver"] = []string{saver}
-			t.fire(holder, ev("save_result", facts{"for": save.For, "save": result}), back)
+			more = append(more, t.fire(holder, ev("save_result", facts{"for": save.For, "save": result}), back)...)
 		}
 	}
+	// An offer is a step too: someone is asked, and the answer goes back
+	// to the status that offered as an event.
+	for _, offer := range s.Of[s.Offer](dos) {
+		for _, chooser := range part(offer.To) {
+			answer := mechanics.Value("no")
+			if (*t.answers)[0] {
+				answer = "yes"
+			}
+			*t.answers = (*t.answers)[1:]
+			*t.log = append(*t.log, fmt.Sprintf("%s is offered %s: %s", chooser, offer.For, answer))
+			more = append(more, t.fire(holder, ev("choice", facts{"for": offer.For, "choice": answer}), who)...)
+		}
+	}
+	return more
 }
 
 // names lists what someone holds.
