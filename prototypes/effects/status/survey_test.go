@@ -49,10 +49,9 @@ const survey = `{
   "pack tactics": {"effects": [
     {"on": ["attack"], "when": [{"ally_beside_target": ["yes"]}], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
-  "coward's buckler": {"resources": {"guard": {"max": 1, "start": 1}}, "effects": [
-    {"on": ["attack"], "drain": {"guard": 1}},
+  "coward's buckler": {"resources": {"guard": {"max": 1, "start": 1}}, "ends_when_empty": ["guard"], "effects": [
     {"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 2}]},
-    {"on": ["turn_start"], "fill": {"guard": 1}}
+    {"on": ["attack"], "drain": {"guard": 1}}
   ]}
 }`
 
@@ -117,15 +116,15 @@ func Example_survey() {
 	_, dodger = dodger.Fire(ev(s.TurnStart, nil))
 	fmt.Println("dodging, after turn start: held", len(dodger) == 1)
 
-	// +2 armor class until you attack. WRONG since require went: the bonus
-	// has no way to say "only while the guard is there" without spending
-	// it, so it stays +2 after attacking.
+	// +2 armor class until you attack: attacking empties the guard, and the
+	// status ends. It does not come back next turn by itself: the buckler
+	// would have to give it again, and a status cannot give a status.
 	buckler := surveyed("coward's buckler")
 	fmt.Println("buckler:", plus(buckler, ev("armor_class", nil)), "and asked again:", plus(buckler, ev("armor_class", nil)))
 	_, buckler = buckler.Fire(ev(s.Attack, nil))
-	fmt.Println("buckler, after attacking:", plus(buckler, ev("armor_class", nil)))
+	fmt.Println("buckler, after attacking:", plus(buckler, ev("armor_class", nil)), "- held:", len(buckler) == 1)
 	_, buckler = buckler.Fire(ev(s.TurnStart, nil))
-	fmt.Println("buckler, next turn:", plus(buckler, ev("armor_class", nil)))
+	fmt.Println("buckler, next turn:", plus(buckler, ev("armor_class", nil)), "- held:", len(buckler) == 1)
 	// Output:
 	// ac in armor: +3 []
 	// ac out of armor: +2 []
@@ -141,6 +140,6 @@ func Example_survey() {
 	// dodging, attacked: disadvantage
 	// dodging, after turn start: held false
 	// buckler: +2 [] and asked again: +2 []
-	// buckler, after attacking: +2 []
-	// buckler, next turn: +2 []
+	// buckler, after attacking: +0 [] - held: false
+	// buckler, next turn: +0 [] - held: false
 }

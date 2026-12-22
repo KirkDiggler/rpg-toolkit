@@ -360,3 +360,10 @@ depends on it.
   *resources.Short; draining "all" or a named number takes what is there.
   No flag to forget. Every status ran unchanged. Coward's Buckler is still
   wrong: it needs when to read what is left in the pool.
+- 2026-12-21, the buckler ends: Kirk: "We cannot end the buckler when
+  short?" We can, and it is simpler: the bonus is an effect with no drain,
+  attacking drains the guard, and the status ends when the guard is empty.
+  +2, then +0 after attacking, correctly. No "have it without spending it"
+  is needed, so when does not need to read the pool for this. What is left
+  over is outside the status: it does not come back next turn, because the
+  buckler would have to give it again and nothing gives a status.
