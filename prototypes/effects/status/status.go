@@ -183,8 +183,8 @@ type statusData struct {
 		Max   int `json:"max"`
 		Start int `json:"start"`
 	} `json:"resources"`
-	EndsWhenEmpty []string `json:"ends_when_empty"`
-	Stacks        bool     `json:"stacks"`
+	EndsWhenEmpty []string        `json:"ends_when_empty"`
+	Again         mechanics.Again `json:"again"`
 	Effects       []struct {
 		On    []mechanics.Subject          `json:"on"`
 		When  []mechanics.When             `json:"when"`
@@ -196,8 +196,8 @@ type statusData struct {
 }
 
 // Decode reads one status written as data: its "resources" (each with
-// "max" and "start"), the resources it "ends_when_empty", whether it
-// "stacks", and its "effects"
+// "max" and "start"), the resources it "ends_when_empty", what happens when it
+// is given "again" ("stack", or nothing to replace), and its "effects"
 // (each with "on", "when", "drain", "fill", "else" and "do"). An
 // amount drained or filled is a number, "all", or the name of a number the
 // event carries. Each do is named by "kind", with that kind's fields beside
@@ -208,7 +208,7 @@ func Decode(data []byte) (Status, error) {
 	if err := strict(data, &in); err != nil {
 		return Status{}, fmt.Errorf("decode status: %w", err)
 	}
-	out := Status{EndsWhenEmpty: in.EndsWhenEmpty, Stacks: in.Stacks}
+	out := Status{EndsWhenEmpty: in.EndsWhenEmpty, Again: in.Again}
 	for name, r := range in.Resources {
 		if out.Resources == nil {
 			out.Resources = resources.Pool{}

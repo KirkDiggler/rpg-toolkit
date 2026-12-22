@@ -387,3 +387,11 @@ depends on it.
   Held.Give: a status that does not stack takes the place of one of its
   name. Example: "bleeding" stacks, two cuts deal 1 twice at turn start;
   "guard up" does not, given twice is still +2.
+- 2026-12-21, again: Kirk: "Is it only stacks or replaces? Is that more
+  like an enum or am I future proofing a future not in our universe?" An
+  enum, and not future-proofing: 5e's own rule for the same spell cast
+  twice is a third answer (both last, only the most potent counts), and
+  "keep the one held and ignore the new" is a fourth (immune to a dragon's
+  fear for a day once saved). The bool is now "again": nothing (replace) or
+  "stack"; an unknown word is refused at load. The other two are not
+  added: no status we have written needs them.

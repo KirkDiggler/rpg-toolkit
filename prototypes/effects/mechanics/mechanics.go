@@ -94,9 +94,9 @@ type Status[D any] struct {
 	// Name is what the status is called. Give reads it to tell whether one
 	// is already held.
 	Name string
-	// Stacks lets a holder have several of this name at once. Without it,
-	// giving one replaces the one held.
-	Stacks bool
+	// Again is what happens when it is given to someone who holds one of
+	// its name.
+	Again Again
 	// Params are facts the status was given with, such as the spell slot it
 	// was cast at. Every effect's when reads them beside the event's facts.
 	Params        Facts
@@ -121,6 +121,9 @@ func (c Status[D]) Check() error {
 		if r.Have == 0 {
 			return fmt.Errorf("ends when %q is empty, and it starts empty", name)
 		}
+	}
+	if c.Again != Replace && c.Again != Stack {
+		return fmt.Errorf("unknown again %q", c.Again)
 	}
 	for i, effect := range c.Effects {
 		if effect.Else != Skip && effect.Else != End {
@@ -161,7 +164,7 @@ func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 	for _, name := range c.EndsWhenEmpty {
 		ended = ended || pool[name].Have == 0
 	}
-	return do, Status[D]{Name: c.Name, Stacks: c.Stacks, Params: c.Params, Resources: pool, EndsWhenEmpty: c.EndsWhenEmpty, Effects: c.Effects}, ended
+	return do, Status[D]{Name: c.Name, Again: c.Again, Params: c.Params, Resources: pool, EndsWhenEmpty: c.EndsWhenEmpty, Effects: c.Effects}, ended
 }
 
 // With returns c given with params.
@@ -189,12 +192,23 @@ func (h Held[D]) Fire(e Event) ([]D, Held[D]) {
 	return do, after
 }
 
-// Give returns h with given added. If given does not stack, it takes the
-// place of any status of its name already held. h is left alone.
+// Again is what happens when a status is given to someone who already
+// holds one of its name.
+type Again string
+
+const (
+	// Replace is the default: the new one takes the place of the old.
+	Replace Again = ""
+	// Stack keeps both.
+	Stack Again = "stack"
+)
+
+// Give returns h with given added. Unless given stacks, it takes the place
+// of any status of its name already held. h is left alone.
 func (h Held[D]) Give(given Status[D]) Held[D] {
 	after := make(Held[D], 0, len(h)+1)
 	for _, held := range h {
-		if given.Stacks || held.Name != given.Name {
+		if given.Again == Stack || held.Name != given.Name {
 			after = append(after, held)
 		}
 	}

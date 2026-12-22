@@ -20,7 +20,7 @@ const book = `{
   "rusty blade": {"effects": [
     {"on": ["damage"], "do": [{"kind": "apply", "status": "bleeding", "to": "target"}]}
   ]},
-  "bleeding": {"stacks": true, "effects": [
+  "bleeding": {"again": "stack", "effects": [
     {"on": ["turn_start"], "do": [{"kind": "damage", "amount": 1, "type": "slashing", "to": "holder"}]}
   ]},
   "wolf's bite": {"effects": [
