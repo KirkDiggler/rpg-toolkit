@@ -17,6 +17,12 @@ const book = `{
     {"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 2}]},
     {"on": ["attack"], "drain": {"guard": 1}}
   ]},
+  "rusty blade": {"effects": [
+    {"on": ["damage"], "do": [{"kind": "apply", "status": "bleeding", "to": "target"}]}
+  ]},
+  "bleeding": {"stacks": true, "effects": [
+    {"on": ["turn_start"], "do": [{"kind": "damage", "amount": 1, "type": "slashing", "to": "holder"}]}
+  ]},
   "wolf's bite": {"effects": [
     {"on": ["damage"], "do": [{"kind": "apply", "status": "prone", "to": "target"}]}
   ]},
@@ -29,8 +35,7 @@ const book = `{
 }`
 
 // table is the missing box, as small as it can be: who holds what, and the
-// carrying out of every apply a fired event hands back. A status applied to
-// someone who holds one of that name replaces it.
+// carrying out of every apply a fired event hands back.
 type table struct {
 	book  s.Book
 	holds map[string]s.Held
@@ -50,13 +55,7 @@ func (t table) fire(holder string, e mechanics.Event, who map[string]string) {
 		if err != nil {
 			panic(err)
 		}
-		kept := s.Held{}
-		for _, held := range t.holds[to] {
-			if held.Name != given.Name {
-				kept = append(kept, held)
-			}
-		}
-		t.holds[to] = append(kept, given)
+		t.holds[to] = t.holds[to].Give(given)
 	}
 }
 
@@ -75,7 +74,7 @@ func Example_apply() {
 		panic(err)
 	}
 	t := table{book: b, holds: map[string]s.Held{}}
-	for who, name := range map[string]string{"squire": "coward's buckler", "wolf": "wolf's bite"} {
+	for who, name := range map[string]string{"squire": "coward's buckler", "wolf": "wolf's bite", "bandit": "rusty blade"} {
 		given, err := b.Give(name, nil)
 		if err != nil {
 			panic(err)
@@ -103,6 +102,12 @@ func Example_apply() {
 	fmt.Println("squire's next turn: holds", t.names("squire"), "armor class +", ac())
 	t.fire("squire", ev("stood_up", nil), nil)
 	fmt.Println("squire stands: holds", t.names("squire"))
+
+	// A status that says it stacks: two cuts bleed twice.
+	t.fire("bandit", ev(s.Damage, nil), map[string]string{"target": "wolf"})
+	t.fire("bandit", ev(s.Damage, nil), map[string]string{"target": "wolf"})
+	dos, _ := t.holds["wolf"].Fire(ev(s.TurnStart, nil))
+	fmt.Println("cut twice: wolf holds", t.names("wolf"), "and its turn starts:", s.Of[s.DealDamage](dos))
 	// Output:
 	// squire's turn starts: holds [coward's buckler guard up] armor class + 2
 	// given again while held: holds [coward's buckler guard up] armor class + 2
@@ -111,4 +116,5 @@ func Example_apply() {
 	// the wolf attacks the squire again: advantage
 	// squire's next turn: holds [coward's buckler prone guard up] armor class + 2
 	// squire stands: holds [coward's buckler guard up]
+	// cut twice: wolf holds [wolf's bite bleeding bleeding] and its turn starts: [{1 slashing holder} {1 slashing holder}]
 }

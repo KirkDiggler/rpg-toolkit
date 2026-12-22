@@ -380,3 +380,10 @@ depends on it.
   the table, and Kirk's to check: a status given to someone who holds one
   of that name replaces it. Not there: a save before the apply; params for
   the applied status; who "target" is comes from a map the test types in.
+- 2026-12-21, stacks: Kirk: "I could see a use case for letting a status
+  stack or not. Probably mostly not but in a different rulebook they might
+  wanna go wild." So it is the status's own choice, off unless it says so:
+  "stacks": true. The rule moved from the test's table into the leaf as
+  Held.Give: a status that does not stack takes the place of one of its
+  name. Example: "bleeding" stacks, two cuts deal 1 twice at turn start;
+  "guard up" does not, given twice is still +2.
