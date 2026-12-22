@@ -317,3 +317,13 @@ depends on it.
   one effect now (drain all). status 204. The real mechanics/resources has
   Resource (Use, Restore, RestoreToFull), Counter and Pool, mutable and by
   pointer; it has no Change and no named amount.
+- 2026-12-21, params: Kirk floated an effect with an input and an options
+  list, and a lifecycle set up front; then dropped lifecycle ("a reach") and
+  said what he wants is "a way to pass params and have those parameters
+  decide what fires". That is what when already does, so the experiment is
+  small: Status.Params, facts a status is given with (With), read by every
+  when beside the event's facts. Example_params: Armor of Agathys given at
+  slot 1 deals 5 cold back, at slot 2 deals 10. Bends: one effect per slot,
+  the whole do repeated; the ward is 10 at every slot, because a param
+  decides what fires and cannot set a resource's size or an amount; slot 3
+  silently does nothing. require is untouched, and he says it is in the way.

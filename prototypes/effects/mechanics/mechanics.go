@@ -13,6 +13,7 @@ package mechanics
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/resources"
@@ -89,6 +90,9 @@ func (r Effect[D]) applies(e Event) bool {
 // an effect's Else says so, or when a resource named in EndsWhenEmpty is
 // empty.
 type Status[D any] struct {
+	// Params are facts the status was given with, such as the spell slot it
+	// was cast at. Every effect's when reads them beside the event's facts.
+	Params        Facts
 	Resources     resources.Pool
 	EndsWhenEmpty []string
 	Effects       []Effect[D]
@@ -130,6 +134,11 @@ func (c Status[D]) Check() error {
 // whether it ended. c is left alone.
 func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 	pool := c.Resources
+	if len(c.Params) > 0 {
+		facts := maps.Clone(c.Params)
+		maps.Copy(facts, e.Facts)
+		e.Facts = facts
+	}
 	for _, effect := range c.Effects {
 		if !effect.applies(e) {
 			continue
@@ -145,7 +154,13 @@ func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 	for _, name := range c.EndsWhenEmpty {
 		ended = ended || pool[name].Have == 0
 	}
-	return do, Status[D]{Resources: pool, EndsWhenEmpty: c.EndsWhenEmpty, Effects: c.Effects}, ended
+	return do, Status[D]{Params: c.Params, Resources: pool, EndsWhenEmpty: c.EndsWhenEmpty, Effects: c.Effects}, ended
+}
+
+// With returns c given with params.
+func (c Status[D]) With(params Facts) Status[D] {
+	c.Params = params
+	return c
 }
 
 // Held is the statuses one creature holds.
