@@ -29,6 +29,20 @@ const commandedToFlee = `{
   ]
 }`
 
+// Burning: at the start of each of its turns the holder takes 3 fire damage
+// and is seen in flames. It lasts three turns, or until water puts it out.
+const burning = `{
+  "resources": {"turns": {"max": 3, "start": 3, "when_empty": "end"}},
+  "effects": [
+    {"on": ["turn_start"], "cost": {"turns": 1},
+     "do": [{"kind": "damage", "amount": 3, "type": "fire", "to": "holder"},
+            {"kind": "show", "what": "flames"}]},
+    {"on": ["doused"], "cost": {"turns": 3}},
+    {"on": ["doused"], "cost": {"turns": 2}},
+    {"on": ["doused"], "cost": {"turns": 1}}
+  ]
+}`
+
 // one loads a single condition as what a creature holds.
 func one(data string) s.Held {
 	c, err := s.Decode([]byte(data))
@@ -74,4 +88,27 @@ func Example_command() {
 	fmt.Println("its turn starts:", s.Of[s.Move](dos), "- still commanded:", len(goblin) == 1)
 	// Output:
 	// its turn starts: [{giver speed}] - still commanded: false
+}
+
+func Example_burning() {
+	turn := func(held s.Held) s.Held {
+		dos, held := held.Fire(ev(s.TurnStart, nil))
+		fmt.Println("turn starts:", s.Of[s.DealDamage](dos), s.Of[s.Show](dos), "- burning:", len(held) == 1)
+		return held
+	}
+
+	goblin := one(burning)
+	goblin = turn(goblin)
+	goblin = turn(goblin)
+	goblin = turn(goblin)
+
+	wet := turn(one(burning))
+	_, wet = wet.Fire(ev("doused", nil))
+	fmt.Println("doused - burning:", len(wet) == 1)
+	// Output:
+	// turn starts: [{3 fire holder}] [{flames}] - burning: true
+	// turn starts: [{3 fire holder}] [{flames}] - burning: true
+	// turn starts: [{3 fire holder}] [{flames}] - burning: false
+	// turn starts: [{3 fire holder}] [{flames}] - burning: true
+	// doused - burning: false
 }

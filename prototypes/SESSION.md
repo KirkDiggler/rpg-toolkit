@@ -293,3 +293,13 @@ depends on it.
   literally: Condition{Resources, Effects}. The entry above is superseded.
   Open: he says an effect "has a kind"; today an effect's do is a list that
   may hold several kinds.
+- 2026-12-21, Status: Kirk: "condition is a loaded term"; of the names
+  offered, Status resonated: "Burning as a status does a number of things
+  including visual effects. It has the resource pool until it ends. The
+  rulebook is not set in stone." mechanics.Condition is now mechanics.Status:
+  a status is its resources and its effects. Burning written as one and run
+  (Example_burning): three turns, 3 fire to the holder each, a new kind
+  "show" for what is seen, ends when its turns run out or it is doused.
+  Found: emptying a resource outright cannot be said (douse is three effects
+  paying 3, 2 and 1); the 5e package is still named status, so its alias
+  reads status.Status.

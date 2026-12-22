@@ -104,7 +104,7 @@ func Example_badData() {
 	// effect 0, do 0: unknown kind "frightened"
 	// effect 0, do 0 (bonus): json: unknown field "feet"
 	// effect 0, do 0: no kind
-	// decode condition: json: unknown field "then"
+	// decode status: json: unknown field "then"
 	// effect 0 pays "sneak_atack", which is not a declared resource
 	// effect 0: unknown else "explode"
 }

@@ -120,11 +120,17 @@ type DealDamage struct {
 }
 
 // Move makes the holder move Feet ("speed" is all it can) away from
-// someone the condition names: Away is "giver". Like DealDamage, the caller
+// someone the status names: Away is "giver". Like DealDamage, the caller
 // carries it out.
 type Move struct {
 	Away string
 	Feet string
+}
+
+// Show is something to be seen or heard while the status does its work:
+// flames, a glow. The caller passes it on; no rule reads it.
+type Show struct {
+	What string
 }
 
 // Resistance halves the damage the holder takes.
@@ -139,12 +145,13 @@ func (Resistance) do() {}
 func (AutoFail) do()   {}
 func (DealDamage) do() {}
 func (Move) do()       {}
+func (Show) do()       {}
 
-// Condition is a 5e condition, feature or spell: its resources, and
+// Status is something a creature has in 5e, a condition, feature, spell or item: its resources, and
 // effects whose dos are 5e's kinds.
-type Condition = mechanics.Condition[Do]
+type Status = mechanics.Status[Do]
 
-// Held is the conditions one creature holds.
+// Held is the statuses one creature holds.
 type Held = mechanics.Held[Do]
 
 // kinds maps each kind's name in data to the reader for its do.
@@ -155,10 +162,11 @@ var kinds = map[string]func([]byte) (Do, error){
 	"auto_fail":  read[AutoFail],
 	"damage":     read[DealDamage],
 	"move":       read[Move],
+	"show":       read[Show],
 }
 
-// conditionData is a condition as it is written.
-type conditionData struct {
+// statusData is a status as it is written.
+type statusData struct {
 	Resources map[string]struct {
 		Max       int            `json:"max"`
 		Start     int            `json:"start"`
@@ -176,17 +184,17 @@ type conditionData struct {
 	} `json:"effects"`
 }
 
-// Decode reads one condition written as data: its "resources" (each with
+// Decode reads one status written as data: its "resources" (each with
 // "max" and "start") and its "effects" (each with "on", "when",
 // "cost", "else", "do" and "gain"). Each do is named by "kind", with that
 // kind's fields beside it. It fails on a field no part has, on a do with a
 // missing or unknown kind, and on whatever the leaf's Check refuses.
-func Decode(data []byte) (Condition, error) {
-	var in conditionData
+func Decode(data []byte) (Status, error) {
+	var in statusData
 	if err := strict(data, &in); err != nil {
-		return Condition{}, fmt.Errorf("decode condition: %w", err)
+		return Status{}, fmt.Errorf("decode status: %w", err)
 	}
-	out := Condition{}
+	out := Status{}
 	for name, r := range in.Resources {
 		if out.Resources == nil {
 			out.Resources = map[string]mechanics.Resource{}
@@ -198,27 +206,27 @@ func Decode(data []byte) (Condition, error) {
 		for j, rec := range r.Do {
 			var kind string
 			if err := json.Unmarshal(rec["kind"], &kind); err != nil {
-				return Condition{}, fmt.Errorf("effect %d, do %d: no kind", i, j)
+				return Status{}, fmt.Errorf("effect %d, do %d: no kind", i, j)
 			}
 			readKind, ok := kinds[kind]
 			if !ok {
-				return Condition{}, fmt.Errorf("effect %d, do %d: unknown kind %q", i, j, kind)
+				return Status{}, fmt.Errorf("effect %d, do %d: unknown kind %q", i, j, kind)
 			}
 			delete(rec, "kind")
 			fields, err := json.Marshal(rec)
 			if err != nil {
-				return Condition{}, fmt.Errorf("effect %d, do %d (%s): %w", i, j, kind, err)
+				return Status{}, fmt.Errorf("effect %d, do %d (%s): %w", i, j, kind, err)
 			}
 			d, err := readKind(fields)
 			if err != nil {
-				return Condition{}, fmt.Errorf("effect %d, do %d (%s): %w", i, j, kind, err)
+				return Status{}, fmt.Errorf("effect %d, do %d (%s): %w", i, j, kind, err)
 			}
 			effect.Do = append(effect.Do, d)
 		}
 		out.Effects = append(out.Effects, effect)
 	}
 	if err := out.Check(); err != nil {
-		return Condition{}, err
+		return Status{}, err
 	}
 	return out, nil
 }
