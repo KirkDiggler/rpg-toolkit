@@ -1,7 +1,7 @@
-// Package status holds what the 5e rulebook brings to the leaf's rules: the
-// words for events and facts, and the kinds of thing a rule can do.
+// Package status holds what the 5e rulebook brings to the leaf's effects: the
+// words for events and facts, and the kinds of thing an effect can do.
 //
-// Mission: name each thing a 5e rule can do, once, and say how several of
+// Mission: name each thing a 5e effect can do, once, and say how several of
 // the same kind combine.
 // Goals: a condition, feature or spell is data read by Decode; a caller can
 // ask what the dos of one kind come to.
@@ -17,7 +17,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
 )
 
-// The events 5e rules listen to, named from the holder's side.
+// The events 5e effects listen to, named from the holder's side.
 const (
 	Attack   mechanics.Subject = "attack"   // the holder attacks
 	Attacked mechanics.Subject = "attacked" // the holder is attacked
@@ -35,7 +35,7 @@ const (
 )
 
 // The facts 5e names about an event. An event says all that apply; a
-// rule's when says only the ones it cares about.
+// effect's when says only the ones it cares about.
 const (
 	FacetAbility   mechanics.Facet = "ability"    // an Ability
 	FacetReach     mechanics.Facet = "reach"      // Melee or Ranged
@@ -93,7 +93,7 @@ const (
 	ModeNormal       mechanics.Value = "normal"
 )
 
-// Do is one thing a rule does: a push of one of 5e's kinds. Only this
+// Do is one thing an effect does: a push of one of 5e's kinds. Only this
 // package's types are dos.
 type Do interface{ do() }
 
@@ -120,7 +120,7 @@ type DealDamage struct {
 }
 
 // Move makes the holder move Feet ("speed" is all it can) away from
-// someone the effect names: Away is "giver". Like DealDamage, the caller
+// someone the condition names: Away is "giver". Like DealDamage, the caller
 // carries it out.
 type Move struct {
 	Away string
@@ -140,11 +140,11 @@ func (AutoFail) do()   {}
 func (DealDamage) do() {}
 func (Move) do()       {}
 
-// Effect is one 5e effect: its resources, and
-// rules whose dos are 5e's kinds.
-type Effect = mechanics.Effect[Do]
+// Condition is a 5e condition, feature or spell: its resources, and
+// effects whose dos are 5e's kinds.
+type Condition = mechanics.Condition[Do]
 
-// Held is the effects one creature holds.
+// Held is the conditions one creature holds.
 type Held = mechanics.Held[Do]
 
 // kinds maps each kind's name in data to the reader for its do.
@@ -157,14 +157,14 @@ var kinds = map[string]func([]byte) (Do, error){
 	"move":       read[Move],
 }
 
-// effectData is an effect as it is written.
-type effectData struct {
+// conditionData is a condition as it is written.
+type conditionData struct {
 	Resources map[string]struct {
 		Max       int            `json:"max"`
 		Start     int            `json:"start"`
 		WhenEmpty mechanics.Else `json:"when_empty"`
 	} `json:"resources"`
-	Rules []struct {
+	Effects []struct {
 		On    []mechanics.Subject          `json:"on"`
 		When  []mechanics.When             `json:"when"`
 		Need  map[string]int               `json:"need"`
@@ -173,52 +173,52 @@ type effectData struct {
 		Else  mechanics.Else               `json:"else"`
 		Do    []map[string]json.RawMessage `json:"do"`
 		Gain  map[string]int               `json:"gain"`
-	} `json:"rules"`
+	} `json:"effects"`
 }
 
-// Decode reads one effect written as data: its "resources" (each with
-// "max" and "start") and its "rules" (each with "on", "when",
+// Decode reads one condition written as data: its "resources" (each with
+// "max" and "start") and its "effects" (each with "on", "when",
 // "cost", "else", "do" and "gain"). Each do is named by "kind", with that
 // kind's fields beside it. It fails on a field no part has, on a do with a
 // missing or unknown kind, and on whatever the leaf's Check refuses.
-func Decode(data []byte) (Effect, error) {
-	var in effectData
+func Decode(data []byte) (Condition, error) {
+	var in conditionData
 	if err := strict(data, &in); err != nil {
-		return Effect{}, fmt.Errorf("decode effect: %w", err)
+		return Condition{}, fmt.Errorf("decode condition: %w", err)
 	}
-	out := Effect{}
+	out := Condition{}
 	for name, r := range in.Resources {
 		if out.Resources == nil {
 			out.Resources = map[string]mechanics.Resource{}
 		}
 		out.Resources[name] = mechanics.Resource{Max: r.Max, Have: r.Start, WhenEmpty: r.WhenEmpty}
 	}
-	for i, r := range in.Rules {
-		rule := mechanics.Rule[Do]{On: r.On, When: r.When, Need: r.Need, Cost: r.Cost, Drain: r.Drain, Else: r.Else, Gain: r.Gain}
+	for i, r := range in.Effects {
+		effect := mechanics.Effect[Do]{On: r.On, When: r.When, Need: r.Need, Cost: r.Cost, Drain: r.Drain, Else: r.Else, Gain: r.Gain}
 		for j, rec := range r.Do {
 			var kind string
 			if err := json.Unmarshal(rec["kind"], &kind); err != nil {
-				return Effect{}, fmt.Errorf("rule %d, do %d: no kind", i, j)
+				return Condition{}, fmt.Errorf("effect %d, do %d: no kind", i, j)
 			}
 			readKind, ok := kinds[kind]
 			if !ok {
-				return Effect{}, fmt.Errorf("rule %d, do %d: unknown kind %q", i, j, kind)
+				return Condition{}, fmt.Errorf("effect %d, do %d: unknown kind %q", i, j, kind)
 			}
 			delete(rec, "kind")
 			fields, err := json.Marshal(rec)
 			if err != nil {
-				return Effect{}, fmt.Errorf("rule %d, do %d (%s): %w", i, j, kind, err)
+				return Condition{}, fmt.Errorf("effect %d, do %d (%s): %w", i, j, kind, err)
 			}
 			d, err := readKind(fields)
 			if err != nil {
-				return Effect{}, fmt.Errorf("rule %d, do %d (%s): %w", i, j, kind, err)
+				return Condition{}, fmt.Errorf("effect %d, do %d (%s): %w", i, j, kind, err)
 			}
-			rule.Do = append(rule.Do, d)
+			effect.Do = append(effect.Do, d)
 		}
-		out.Rules = append(out.Rules, rule)
+		out.Effects = append(out.Effects, effect)
 	}
 	if err := out.Check(); err != nil {
-		return Effect{}, err
+		return Condition{}, err
 	}
 	return out, nil
 }

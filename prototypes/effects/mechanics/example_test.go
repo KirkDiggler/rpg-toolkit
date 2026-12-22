@@ -11,7 +11,7 @@ import (
 func Example() {
 	plant := mechanics.Held[string]{{
 		Resources: map[string]mechanics.Resource{"water": {Max: 1}},
-		Rules: []mechanics.Rule[string]{
+		Effects: []mechanics.Effect[string]{
 			{On: []mechanics.Subject{"picked"}, When: []mechanics.When{{"color": {"red"}}}, Do: []string{"sweet"}},
 			{On: []mechanics.Subject{"rain", "hose"}, Gain: map[string]int{"water": 1}},
 			{On: []mechanics.Subject{"day_ends"}, Cost: map[string]int{"water": 1}, Else: mechanics.End, Do: []string{"grows"}},

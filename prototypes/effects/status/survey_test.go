@@ -14,42 +14,42 @@ import (
 // armored, seen, target_marked, target_hurt, weapon, ally_beside_target) are plain strings: the
 // leaf matches them all the same.
 const survey = `{
-  "defense": {"rules": [
+  "defense": {"effects": [
     {"on": ["armor_class"], "when": [{"armored": ["yes"]}], "do": [{"kind": "bonus", "amount": 1}]}
   ]},
-  "shield of faith": {"rules": [
+  "shield of faith": {"effects": [
     {"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 2}]}
   ]},
-  "danger sense": {"rules": [
+  "danger sense": {"effects": [
     {"on": ["save"], "when": [{"ability": ["dex"], "seen": ["yes"]}], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
-  "hunter's mark": {"rules": [
+  "hunter's mark": {"effects": [
     {"on": ["damage"], "when": [{"target_marked": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d6"}]}
   ]},
-  "colossus slayer": {"resources": {"use": {"max": 1, "start": 1}}, "rules": [
+  "colossus slayer": {"resources": {"use": {"max": 1, "start": 1}}, "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"], "target_hurt": ["yes"]}],
      "cost": {"use": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]},
     {"on": ["turn_start"], "gain": {"use": 1}}
   ]},
-  "divine favor": {"rules": [
+  "divine favor": {"effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d4"}]}
   ]},
-  "dodging": {"resources": {"until": {"max": 1, "start": 1, "when_empty": "end"}}, "rules": [
+  "dodging": {"resources": {"until": {"max": 1, "start": 1, "when_empty": "end"}}, "effects": [
     {"on": ["attacked"], "when": [{"seen": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]},
     {"on": ["save"], "when": [{"ability": ["dex"]}], "do": [{"kind": "mode", "toward": "advantage"}]},
     {"on": ["turn_start"], "cost": {"until": 1}}
   ]},
-  "guiding bolt's mark": {"resources": {"mark": {"max": 1, "start": 1, "when_empty": "end"}}, "rules": [
+  "guiding bolt's mark": {"resources": {"mark": {"max": 1, "start": 1, "when_empty": "end"}}, "effects": [
     {"on": ["attacked"], "cost": {"mark": 1}, "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
-  "stormcaller's ring": {"resources": {"charge": {"max": 1, "start": 0}}, "rules": [
+  "stormcaller's ring": {"resources": {"charge": {"max": 1, "start": 0}}, "effects": [
     {"on": ["damaged"], "when": [{"type": ["lightning"]}], "do": [{"kind": "resistance"}], "gain": {"charge": 1}},
     {"on": ["damage"], "cost": {"charge": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]}
   ]},
-  "pack tactics": {"rules": [
+  "pack tactics": {"effects": [
     {"on": ["attack"], "when": [{"ally_beside_target": ["yes"]}], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
-  "coward's buckler": {"resources": {"guard": {"max": 1, "start": 1}}, "rules": [
+  "coward's buckler": {"resources": {"guard": {"max": 1, "start": 1}}, "effects": [
     {"on": ["attack"], "cost": {"guard": 1}},
     {"on": ["armor_class"], "need": {"guard": 1}, "do": [{"kind": "bonus", "amount": 2}]},
     {"on": ["turn_start"], "gain": {"guard": 1}}

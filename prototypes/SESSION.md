@@ -285,3 +285,11 @@ depends on it.
   Open, his to say: what a condition is in code. Today every example is one
   effect (rage is one effect of five rules, held together by the resource
   they share), so nothing composes yet.
+- 2026-12-21, rename again: Kirk: "Our rules are really the effects. I think
+  an effect has a kind and does things. That is what we have for Rules now."
+  So mechanics.Rule is now mechanics.Effect, and the thing that holds
+  resources and effects is mechanics.Condition again; the data says
+  "effects" where it said "rules". A condition is a composition of effects,
+  literally: Condition{Resources, Effects}. The entry above is superseded.
+  Open: he says an effect "has a kind"; today an effect's do is a list that
+  may hold several kinds.

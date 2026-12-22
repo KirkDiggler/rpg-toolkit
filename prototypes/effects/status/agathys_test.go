@@ -12,7 +12,7 @@ import (
 // the ward is empty.
 const armorOfAgathys = `{
   "resources": {"ward": {"max": 5, "start": 5, "when_empty": "end"}},
-  "rules": [
+  "effects": [
     {"on": ["damaged"], "when": [{"reach": ["melee"]}], "need": {"ward": 1},
      "do": [{"kind": "damage", "amount": 5, "type": "cold", "to": "attacker"}]},
     {"on": ["damaged"], "drain": {"ward": "damage"}}
@@ -23,7 +23,7 @@ const armorOfAgathys = `{
 // the command, as far as it can. Then it is over.
 const commandedToFlee = `{
   "resources": {"turns": {"max": 1, "start": 1, "when_empty": "end"}},
-  "rules": [
+  "effects": [
     {"on": ["turn_start"], "cost": {"turns": 1},
      "do": [{"kind": "move", "away": "giver", "feet": "speed"}]}
   ]
