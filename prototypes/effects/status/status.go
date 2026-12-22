@@ -285,7 +285,7 @@ func Decode(data []byte) (Status, error) {
 		}
 		for _, when := range r.When {
 			for _, facet := range slices.Sorted(maps.Keys(when)) {
-				if !facets[facet] {
+				if _, own := in.Resources[string(facet)]; !facets[facet] && !own {
 					return Status{}, fmt.Errorf("effect %d: unknown fact %q", i, facet)
 				}
 			}

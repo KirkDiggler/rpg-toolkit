@@ -13,6 +13,7 @@ package mechanics
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/resources"
@@ -142,7 +143,9 @@ func (c Status[D]) Check() error {
 	return nil
 }
 
-// Fire fires e at c. Each effect that applies asks the pool for its change,
+// Fire fires e at c. An effect's when reads e's facts and, by name, whether
+// each of c's resources is empty or has some, as the effects before it left
+// them. Each effect that applies asks the pool for its change,
 // in effect order, each from what the ones before it left. If the pool
 // is short the effect does nothing, or ends the status if its Else says so;
 // otherwise the pool is drained and filled and the effect does its things.
@@ -152,7 +155,7 @@ func (c Status[D]) Check() error {
 func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 	pool := c.Resources
 	for _, effect := range c.Effects {
-		if !effect.applies(e) {
+		if !effect.applies(withLevels(e, pool)) {
 			continue
 		}
 		next, err := pool.Apply(effect.Change, e.Numbers)
@@ -170,6 +173,34 @@ func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 		do = append(do, c.last()...)
 	}
 	return do, Status[D]{Name: c.Name, Link: c.Link, Given: c.Given, Again: c.Again, Resources: pool, EndsWhenEmpty: c.EndsWhenEmpty, Effects: c.Effects}, ended
+}
+
+// Empty and Some are the two values a when can ask of one of the status's
+// own resources, by the resource's name.
+const (
+	Empty Value = "empty"
+	Some  Value = "some"
+)
+
+// withLevels is e with one more fact for each resource in pool: its name,
+// and Empty or Some. An event's own fact of the same name gives way.
+func withLevels(e Event, pool resources.Pool) Event {
+	if len(pool) == 0 {
+		return e
+	}
+	facts := maps.Clone(e.Facts)
+	if facts == nil {
+		facts = Facts{}
+	}
+	for name, r := range pool {
+		level := Some
+		if r.Have == 0 {
+			level = Empty
+		}
+		facts[Facet(name)] = level
+	}
+	e.Facts = facts
+	return e
 }
 
 // last is what c does as it ends: the dos of its effects on Ends. Nothing

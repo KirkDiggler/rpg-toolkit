@@ -519,3 +519,22 @@ depends on it.
   be said (Divine Smite and spells both spend slots); when in the roll an
   offer is made (before or after the die) is the table's business, and the
   table is 98 lines of test code.
+- 2026-12-22, when reads the pool: three ideas were put for "an effect
+  cannot see its pool" (take and put back; the offer states its cost; when
+  reads the pool). Kirk: "I think 2 makes sense but I would like to know
+  if when could read a pool could work. I think that could unlock some
+  things." Tried: each resource of the status is one more fact for its
+  effects' whens, by the resource's name, "empty" or "some". 20 lines in
+  the leaf; the rulebook's fact check lets a status's own resource names
+  through, and still refuses a typo. Example_pool: Trip Attack is offered
+  only with a die left; the buckler works as ONE status again (+2 while
+  the guard is there, attacking empties it, turn start fills it), with no
+  apply and no ending; every earlier test passes unchanged. Surprise:
+  order. A when reads the pool as the effects before it left it, so
+  "desperate" (spend a luck on each attack; advantage once luck is empty)
+  gets advantage on the attack that spends the last luck, not the one
+  after. Reading the pool as it was when the event arrived would give the
+  other answer. Also true: there are now two ways to say "only if I have
+  it" (a when on the pool, and an exact drain that comes back short), and
+  only "empty" and "some" can be asked, not a count (Mirror Image's 3, 2,
+  1 images).
