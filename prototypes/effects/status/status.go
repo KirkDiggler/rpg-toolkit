@@ -255,7 +255,6 @@ type statusData struct {
 		When  []mechanics.When             `json:"when"`
 		Drain map[string]resources.Amount  `json:"drain"`
 		Fill  map[string]resources.Amount  `json:"fill"`
-		Else  mechanics.Else               `json:"else"`
 		Do    []map[string]json.RawMessage `json:"do"`
 	} `json:"effects"`
 }
@@ -263,7 +262,7 @@ type statusData struct {
 // Decode reads one status written as data: its "resources" (each with
 // "max" and "start"), the resources it "ends_when_empty", what happens when it
 // is given "again" ("stack", or nothing to replace), and its "effects"
-// (each with "on", "when", "drain", "fill", "else" and "do"). An
+// (each with "on", "when", "drain", "fill" and "do"). An
 // amount drained or filled is a number, "all", or the name of a number the
 // event carries. Each do is named by "kind", with that kind's fields beside
 // it. It fails on a field no part has, on a do with a missing or unknown
@@ -293,7 +292,7 @@ func Decode(data []byte) (Status, error) {
 				}
 			}
 		}
-		effect := mechanics.Effect[Do]{On: r.On, When: r.When, Else: r.Else,
+		effect := mechanics.Effect[Do]{On: r.On, When: r.When,
 			Change: resources.Change{Drain: r.Drain, Fill: r.Fill}}
 		for j, rec := range r.Do {
 			var kind string

@@ -547,3 +547,13 @@ depends on it.
   whoever is asked; it spends nothing itself. Open: the cost is written
   twice, on the offer and as the drain of the effect that answers it, and
   nothing checks they agree.
+- 2026-12-22, else is gone. Kirk: "If a when can check the pool so we need
+  the other way?" Half of it, no. "else": "end" had one user, rage's
+  upkeep; with a when on the pool it is two plain effects (turn_end with
+  continuation: spend it; turn_end without: empty "raging", and the status
+  ends when raging is empty). Else, Skip and End are removed from the leaf;
+  an effect is five fields: on, when, drain, fill, do. A status now ends
+  in exactly one way, a resource in ends_when_empty running out (or by
+  someone's end). Kept: an exact drain that is short still skips the
+  effect, quietly. It is the same check a when could make, but it fails
+  closed for whoever forgets the when. Rage costs a second resource for it.

@@ -60,26 +60,14 @@ func (w When) Covers(facts Facts) bool {
 	return true
 }
 
-// Else is what happens when an effect applies but a resource it drains is
-// short.
-type Else string
-
-const (
-	// Skip is the default: the effect does nothing this time.
-	Skip Else = ""
-	// End ends the status.
-	End Else = "end"
-)
-
 // Effect says: on these events, when these facts hold, drain and fill these
 // resources and do these things. If a resource it drains is short it does
-// nothing, or ends the status. D is
+// nothing. D is
 // whatever the rulebook's effects do; the leaf never looks inside one.
 type Effect[D any] struct {
 	On               []Subject // the events it listens for; any one
 	When             []When    // alternatives; any one is enough, and none means always
 	resources.Change           // what it drains and fills
-	Else             Else      // what happens when a resource it drains is short
 	Do               []D       // what it does
 }
 
@@ -92,7 +80,7 @@ func (r Effect[D]) applies(e Event) bool {
 }
 
 // Status is a pool of resources and the effects that use it. It ends when
-// an effect's Else says so, or when a resource named in EndsWhenEmpty is
+// a resource named in EndsWhenEmpty is
 // empty.
 type Status[D any] struct {
 	// Name is what the status is called. Give reads it to tell whether one
@@ -114,7 +102,7 @@ type Status[D any] struct {
 
 // Check reports the first thing wrong with c: a resource that starts
 // outside 0 to its Max, an EndsWhenEmpty that names no resource or one that
-// starts empty, an unknown else, or an effect that names a resource c does
+// starts empty, an unknown again, or an effect that names a resource c does
 // not declare. A status read from data is checked once, when it is loaded.
 func (c Status[D]) Check() error {
 	if err := c.Resources.Check(); err != nil {
@@ -133,9 +121,6 @@ func (c Status[D]) Check() error {
 		return fmt.Errorf("unknown again %q", c.Again)
 	}
 	for i, effect := range c.Effects {
-		if effect.Else != Skip && effect.Else != End {
-			return fmt.Errorf("effect %d: unknown else %q", i, effect.Else)
-		}
 		if err := c.Resources.Declares(effect.Change); err != nil {
 			return fmt.Errorf("effect %d %w", i, err)
 		}
@@ -149,7 +134,7 @@ func (c Status[D]) Check() error {
 // effects are written in does not decide which of them apply. Each effect
 // that applies asks the pool for its change,
 // in effect order, each from what the ones before it left. If the pool
-// is short the effect does nothing, or ends the status if its Else says so;
+// is short the effect does nothing;
 // otherwise the pool is drained and filled and the effect does its things.
 // If the status ends, its effects on Ends do their things last. It returns
 // what was done, the status with its pool afterwards, and whether it ended.
@@ -163,7 +148,6 @@ func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 		}
 		next, err := pool.Apply(effect.Change, e.Numbers)
 		if short := (*resources.Short)(nil); errors.As(err, &short) {
-			ended = ended || effect.Else == End
 			continue
 		}
 		pool = next

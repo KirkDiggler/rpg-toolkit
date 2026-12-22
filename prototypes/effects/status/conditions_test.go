@@ -20,12 +20,14 @@ const conditions = `{
     {"on": ["attacked"], "do": [{"kind": "mode", "toward": "advantage"}]},
     {"on": ["attack"], "do": [{"kind": "mode", "toward": "disadvantage"}]}
   ]},
-  "rage": {"resources": {"continuation": {"max": 1, "start": 0}}, "effects": [
+  "rage": {"resources": {"continuation": {"max": 1, "start": 0}, "raging": {"max": 1, "start": 1}},
+           "ends_when_empty": ["raging"], "effects": [
     {"on": ["check", "save"], "when": [{"ability": ["str"]}], "do": [{"kind": "mode", "toward": "advantage"}]},
     {"on": ["damage"], "when": [{"reach": ["melee"], "ability": ["str"]}], "do": [{"kind": "bonus", "amount": 2}]},
     {"on": ["damaged"], "when": [{"type": ["bludgeoning", "piercing", "slashing"]}], "do": [{"kind": "resistance"}]},
     {"on": ["attack", "damaged"], "fill": {"continuation": 1}},
-    {"on": ["turn_end"], "drain": {"continuation": 1}, "else": "end"}
+    {"on": ["turn_end"], "when": [{"continuation": ["some"]}], "drain": {"continuation": "all"}},
+    {"on": ["turn_end"], "when": [{"continuation": ["empty"]}], "drain": {"raging": "all"}}
   ]},
   "bless": {"effects": [
     {"on": ["attack", "save"], "do": [{"kind": "bonus", "dice": "1d4"}]}
@@ -109,7 +111,7 @@ func Example_badData() {
 	// effect 0, do 0: no kind
 	// decode status: json: unknown field "then"
 	// effect 0 drains "sneak_atack", which is not a declared resource
-	// effect 0: unknown else "explode"
+	// decode status: json: unknown field "else"
 	// unknown again "strongest"
 	// effect 0: unknown event "atack"
 	// effect 0: unknown fact "reech"
