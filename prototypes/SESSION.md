@@ -367,3 +367,16 @@ depends on it.
   is needed, so when does not need to read the pool for this. What is left
   over is outside the status: it does not come back next turn, because the
   buckler would have to give it again and nothing gives a status.
+- 2026-12-21, apply: Kirk: "Yeah I think Apply(status) is a powerful
+  thing." Built: kind "apply" (a status's name, and to whom: "holder" or a
+  part the event names); status.Book, statuses by name, whose Give names
+  what it gives; Status.Name on the leaf, carried and never read. The thing
+  that carries an apply out is test code, a 30-line "table": who holds
+  what, fire an event at someone, give each applied status to its target,
+  replacing one of the same name. Example_apply: the buckler is an item
+  status that gives "guard up" each turn start; attacking ends guard up;
+  next turn it is back. The wolf's bite gives its target "prone", and the
+  next melee attack on it has advantage; standing ends prone. Decided in
+  the table, and Kirk's to check: a status given to someone who holds one
+  of that name replaces it. Not there: a save before the apply; params for
+  the applied status; who "target" is comes from a map the test types in.

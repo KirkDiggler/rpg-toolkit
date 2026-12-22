@@ -91,6 +91,9 @@ func (r Effect[D]) applies(e Event) bool {
 // an effect's Else says so, or when a resource named in EndsWhenEmpty is
 // empty.
 type Status[D any] struct {
+	// Name is what the status is called. The leaf carries it and never
+	// reads it.
+	Name string
 	// Params are facts the status was given with, such as the spell slot it
 	// was cast at. Every effect's when reads them beside the event's facts.
 	Params        Facts
@@ -155,7 +158,7 @@ func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 	for _, name := range c.EndsWhenEmpty {
 		ended = ended || pool[name].Have == 0
 	}
-	return do, Status[D]{Params: c.Params, Resources: pool, EndsWhenEmpty: c.EndsWhenEmpty, Effects: c.Effects}, ended
+	return do, Status[D]{Name: c.Name, Params: c.Params, Resources: pool, EndsWhenEmpty: c.EndsWhenEmpty, Effects: c.Effects}, ended
 }
 
 // With returns c given with params.

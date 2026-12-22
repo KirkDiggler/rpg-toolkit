@@ -135,6 +135,14 @@ type Show struct {
 	What string
 }
 
+// Apply gives the status called Status to someone: To is "holder", or a
+// part the event names, such as "target". Like DealDamage, the caller
+// carries it out.
+type Apply struct {
+	Status string
+	To     string
+}
+
 // Resistance halves the damage the holder takes.
 type Resistance struct{}
 
@@ -148,6 +156,7 @@ func (AutoFail) do()   {}
 func (DealDamage) do() {}
 func (Move) do()       {}
 func (Show) do()       {}
+func (Apply) do()      {}
 
 // Status is something a creature has in 5e, a condition, feature, spell or item: its resources, and
 // effects whose dos are 5e's kinds.
@@ -165,6 +174,7 @@ var kinds = map[string]func([]byte) (Do, error){
 	"damage":     read[DealDamage],
 	"move":       read[Move],
 	"show":       read[Show],
+	"apply":      read[Apply],
 }
 
 // statusData is a status as it is written.
@@ -231,6 +241,25 @@ func Decode(data []byte) (Status, error) {
 	if err := out.Check(); err != nil {
 		return Status{}, err
 	}
+	return out, nil
+}
+
+// Book is statuses as they are written, by name.
+type Book map[string]json.RawMessage
+
+// Give reads the status called name from b, fills its holes from params,
+// and names it. It fails on a name b does not have and on whatever Give
+// refuses.
+func (b Book) Give(name string, params map[string]any) (Status, error) {
+	data, ok := b[name]
+	if !ok {
+		return Status{}, fmt.Errorf("no status called %q", name)
+	}
+	out, err := Give(data, params)
+	if err != nil {
+		return Status{}, fmt.Errorf("%s: %w", name, err)
+	}
+	out.Name = name
 	return out, nil
 }
 
