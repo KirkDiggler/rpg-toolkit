@@ -37,7 +37,7 @@ type written struct {
 // status does not have; an "apply" whose "with" leaves one of the given
 // status's holes empty, or fills one it does not have; an "offer" or a
 // "save" whose answer no effect of the same status listens for; and an
-// "offer" whose stated cost is not what the effect that answers yes drains.
+// "offer" whose cost names a status or a resource that is not there.
 func (b Book) Compile() []error {
 	all := map[string]written{}
 	var problems []error
@@ -110,14 +110,23 @@ func (b Book) Compile() []error {
 						bad("effect %d asks for a save for %q, and nothing here listens for the result", i, do["for"])
 					}
 				case "offer":
-					yes := w.answers("choice", do["for"], "choice", "yes")
-					if yes < 0 {
+					if w.answers("choice", do["for"], "choice", "yes") < 0 {
 						bad("effect %d offers %q, and nothing here listens for a yes", i, do["for"])
 						continue
 					}
 					costs, _ := do["costs"].(map[string]any)
-					if drain := w.Effects[yes].Drain; fmt.Sprint(costs) != fmt.Sprint(drain) && (len(costs) > 0 || len(drain) > 0) {
-						bad("effect %d offers %q for %v, and effect %d drains %v", i, do["for"], costs, yes, drain)
+					for _, from := range slices.Sorted(maps.Keys(costs)) {
+						other, ok := all[from]
+						if !ok {
+							bad("effect %d offers %q at a cost from %q, which is not in the book", i, do["for"], from)
+							continue
+						}
+						amounts, _ := costs[from].(map[string]any)
+						for _, resource := range slices.Sorted(maps.Keys(amounts)) {
+							if _, ok := other.Resources[resource]; !ok {
+								bad("effect %d offers %q for %q, which %q does not have", i, do["for"], resource, from)
+							}
+						}
 					}
 				}
 			}

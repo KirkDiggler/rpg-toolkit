@@ -33,8 +33,8 @@ const fight = `{
   ]},
   "battle master": {"resources": {"dice": {"max": "$dice", "start": "$dice"}}, "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"], "dice": ["some"]}],
-     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"dice": 1}}]},
-    {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}], "drain": {"dice": 1},
+     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"battle master": {"dice": 1}}}]},
+    {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}],
      "do": [{"kind": "bonus", "dice": "1d8"},
             {"kind": "save", "to": "target", "ability": "str", "dc": "$dc", "for": "trip attack"}]},
     {"on": ["save_result"], "when": [{"for": ["trip attack"], "save": ["failed"]}],

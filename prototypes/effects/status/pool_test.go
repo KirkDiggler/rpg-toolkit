@@ -15,8 +15,8 @@ import (
 const pooled = `{
   "battle master": {"resources": {"dice": {"max": 1, "start": 1}}, "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"], "dice": ["some"]}],
-     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"dice": 1}}]},
-    {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}], "drain": {"dice": 1},
+     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"battle master": {"dice": 1}}}]},
+    {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}],
      "do": [{"kind": "bonus", "dice": "1d8"}]},
     {"on": ["short_rest"], "fill": {"dice": "all"}}
   ]},

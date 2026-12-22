@@ -17,9 +17,9 @@ const shared = `{
   ]},
   "divine smite": {"effects": [
     {"on": ["damage"], "from": "spell slots", "when": [{"weapon": ["yes"], "slots": ["some"]}],
-     "do": [{"kind": "offer", "to": "holder", "for": "divine smite", "costs": {"slots": 1}}]},
-    {"on": ["choice"], "from": "spell slots", "when": [{"for": ["divine smite"], "choice": ["yes"]}],
-     "drain": {"slots": 1}, "do": [{"kind": "bonus", "dice": "2d8"}]}
+     "do": [{"kind": "offer", "to": "holder", "for": "divine smite", "costs": {"spell slots": {"slots": 1}}}]},
+    {"on": ["choice"], "when": [{"for": ["divine smite"], "choice": ["yes"]}],
+     "do": [{"kind": "bonus", "dice": "2d8"}]}
   ]},
   "shield of faith": {"effects": [
     {"on": ["cast"], "from": "spell slots", "drain": {"slots": 1},

@@ -262,6 +262,33 @@ func (h Held[D]) Fire(e Event) ([]D, Held[D]) {
 	return do, after
 }
 
+// Cost is what something costs its payer: for each status the payer holds,
+// by name, how much of each of its resources.
+type Cost map[string]map[string]int
+
+// Pay takes cost out of what is held, all of it or none of it. It returns
+// what is held afterwards. It fails, changing nothing, when a status named
+// is not held, and with a *resources.Short when a resource has too little.
+func (h Held[D]) Pay(cost Cost) (Held[D], error) {
+	after := slices.Clone(h)
+	for _, name := range slices.Sorted(maps.Keys(cost)) {
+		at := slices.IndexFunc(after, func(c Status[D]) bool { return c.Name == name })
+		if at < 0 {
+			return h, fmt.Errorf("%q is not held", name)
+		}
+		drain := map[string]resources.Amount{}
+		for resource, n := range cost[name] {
+			drain[resource] = resources.Amount{N: n}
+		}
+		pool, err := after[at].Resources.Apply(resources.Change{Drain: drain}, nil)
+		if err != nil {
+			return h, fmt.Errorf("%s: %w", name, err)
+		}
+		after[at] = after[at].with(pool)
+	}
+	return after, nil
+}
+
 // Again is what happens when a status is given to someone who already
 // holds one of its name.
 type Again string

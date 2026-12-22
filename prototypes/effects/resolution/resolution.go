@@ -185,11 +185,13 @@ func (r *run) test(t Test) (Tested, []status.Do, error) {
 }
 
 // Strike is one attack. Facts say what kind of attack it is and Damage how
-// much it does; left empty, they are the attacker's sheet's.
+// much it does; left empty, they are the attacker's sheet's. Cost is what
+// making it costs the attacker.
 type Strike struct {
 	Attacker, Target string
 	Facts            mechanics.Facts
 	Damage           int
+	Cost             mechanics.Cost
 }
 
 // Strike resolves s. The attacker and the target are asked together and
@@ -200,10 +202,26 @@ type Strike struct {
 // hit that stands, the attacker's statuses are asked what they add, with
 // the attack's mode as a fact, and then the target hears that it was
 // damaged. It reports whether it hit.
+//
+// The door pays: the attacker pays s.Cost before anything is asked or
+// rolled, and a strike that cannot be paid for does nothing.
 func (t Table) Strike(s Strike) (bool, []Happened, error) {
 	r := &run{Table: t}
+	if err := r.pay(s.Attacker, s.Cost); err != nil {
+		return false, nil, err
+	}
 	hit, err := r.strike(s)
 	return hit, r.happened, err
+}
+
+// pay takes cost from who, all of it or none of it.
+func (r *run) pay(who string, cost mechanics.Cost) error {
+	after, err := r.Holds[who].Pay(cost)
+	if err != nil {
+		return fmt.Errorf("%s cannot pay: %w", who, err)
+	}
+	r.Holds[who] = after
+	return nil
 }
 
 // armorClass is who's armor class now. Asking changes nothing.
@@ -346,8 +364,16 @@ func (r *run) carry(holder string, dos []status.Do, who Parts) ([]status.Do, err
 			if r.Outside == nil {
 				return more, fmt.Errorf("an offer of %q needs someone to ask, and there is no outside", offer.For)
 			}
+			if _, err := r.Holds[chooser].Pay(offer.Costs); err != nil {
+				continue // nobody is asked what they cannot pay for
+			}
 			yes := r.Outside.Choose(chooser, offer)
 			r.happened = append(r.happened, Offered{Chooser: chooser, Offer: offer, Yes: yes})
+			if yes {
+				if err := r.pay(chooser, offer.Costs); err != nil {
+					return more, err
+				}
+			}
 			answer := mechanics.Value("no")
 			if yes {
 				answer = "yes"

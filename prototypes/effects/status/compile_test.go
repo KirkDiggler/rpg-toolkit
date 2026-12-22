@@ -25,7 +25,7 @@ const broken = `{
     {"on": ["ends"], "do": [{"kind": "end", "link": "$link"}]}
   ]},
   "battle master": {"resources": {"dice": {"max": 2, "start": 2}}, "effects": [
-    {"on": ["damage"], "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"dice": 1}},
+    {"on": ["damage"], "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"battle mastr": {"dice": 1}, "battle master": {"dise": 1}}},
                               {"kind": "offer", "to": "holder", "for": "riposte"}]},
     {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}], "drain": {"dice": 2}}
   ]}
@@ -53,7 +53,8 @@ func Example_compile() {
 		}
 	}
 	// Output:
-	// battle master: effect 0 offers "trip attack" for map[dice:1], and effect 1 drains map[dice:2]
+	// battle master: effect 0 offers "trip attack" for "dise", which "battle master" does not have
+	// battle master: effect 0 offers "trip attack" at a cost from "battle mastr", which is not in the book
 	// battle master: effect 0 offers "riposte", and nothing here listens for a yes
 	// bless: effect 0 applies "blesed", which is not in the book
 	// bless: effect 0 applies "concentrating" and leaves its $link empty

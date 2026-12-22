@@ -107,8 +107,10 @@ func (t table) write(happened []resolution.Happened) {
 			line = fmt.Sprintf("%s deals %s %d plus %v", h.Attacker, h.Target, h.Damage, h.Dice)
 		case resolution.Offered:
 			price, answer := "", "no"
-			for _, name := range slices.Sorted(maps.Keys(h.Offer.Costs)) {
-				price += fmt.Sprintf(" for %d %s", h.Offer.Costs[name], name)
+			for _, from := range slices.Sorted(maps.Keys(h.Offer.Costs)) {
+				for _, name := range slices.Sorted(maps.Keys(h.Offer.Costs[from])) {
+					price += fmt.Sprintf(" for %d %s", h.Offer.Costs[from][name], name)
+				}
 			}
 			if h.Yes {
 				answer = "yes"

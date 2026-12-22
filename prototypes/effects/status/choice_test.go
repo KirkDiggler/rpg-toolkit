@@ -13,8 +13,8 @@ import (
 const choices = `{
   "battle master": {"resources": {"dice": {"max": "$dice", "start": "$dice"}}, "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"]}],
-     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"dice": 1}}]},
-    {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}], "drain": {"dice": 1},
+     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"battle master": {"dice": 1}}}]},
+    {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}],
      "do": [{"kind": "bonus", "dice": "1d8"},
             {"kind": "save", "to": "target", "ability": "str", "dc": "$dc", "for": "trip attack"}]},
     {"on": ["save_result"], "when": [{"for": ["trip attack"], "save": ["failed"]}],
@@ -29,8 +29,8 @@ const choices = `{
      "do": [{"kind": "apply", "status": "inspired", "to": "target", "with": {"die": "$die"}}]}
   ]},
   "inspired": {"resources": {"die": {"max": 1, "start": 1}}, "ends_when_empty": ["die"], "effects": [
-    {"on": ["attack", "check", "save"], "do": [{"kind": "offer", "to": "holder", "for": "bardic inspiration", "costs": {"die": 1}}]},
-    {"on": ["choice"], "when": [{"for": ["bardic inspiration"], "choice": ["yes"]}], "drain": {"die": 1},
+    {"on": ["attack", "check", "save"], "do": [{"kind": "offer", "to": "holder", "for": "bardic inspiration", "costs": {"inspired": {"die": 1}}}]},
+    {"on": ["choice"], "when": [{"for": ["bardic inspiration"], "choice": ["yes"]}],
      "do": [{"kind": "bonus", "dice": "$die"}]}
   ]}
 }`
@@ -48,7 +48,7 @@ func Example_choice() {
 		return given
 	}
 	rolls := []int{7, 18}
-	answers := []bool{true, false, true, true, false, true}
+	answers := []bool{true, false, true, false, true}
 	var log []string
 	t := table{book: b, rolls: &rolls, answers: &answers, log: &log, holds: map[string]s.Held{
 		"fighter": {give("battle master", map[string]any{"dice": 2, "dc": 13})},
@@ -96,7 +96,6 @@ func Example_choice() {
 	//    adds [1d8]
 	//    dice left 0
 	// hits again, with no dice left:
-	//    fighter is offered trip attack for 1 dice: yes
 	//    adds []
 	// a short rest: dice left 2
 	// the bard inspires the rogue: uses left 2 - rogue holds [inspired]

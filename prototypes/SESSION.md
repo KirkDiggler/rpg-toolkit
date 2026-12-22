@@ -727,3 +727,27 @@ depends on it.
   "beside" the mover and that reach was left; the offer is answered on
   the spot (no pause and resume); nothing stops a creature reacting to
   its own reaction except the pool.
+- 2026-12-22, the door pays. Kirk: "How do we check an action? Seems like
+  reaction and action is a similar thing. How do we handle paying an
+  action?" Nothing paid an action; a strike was free. The real
+  resolution's rule is "the door pays": an interaction carries a Cost,
+  charged before its first step, and one that cannot be paid does
+  nothing. Built the same: mechanics.Cost is status name -> resource ->
+  amount, and Held.Pay takes all of it or none of it (leaf, now 214
+  lines). A "turn" status holds an action and a reaction and fills them
+  at turn start. Strike has a Cost the attacker pays first; refused, it
+  rolls nothing. An offer's Costs is now the payment itself: resolution
+  does not ask someone who cannot pay, and takes the cost on a yes; the
+  effect that answers yes no longer drains. That settles three open
+  things at once: paying from two statuses (Shield costs a reaction from
+  "turn" and a slot from "spell slots", all or nothing), the cost written
+  twice (it is written once), and offers to someone who cannot pay (the
+  when-guards on offers are gone). Example_reactions: the goblin's attack
+  costs its action and is refused when spent; the wizard shields once,
+  and next time has a reaction but no slot and is not asked. All earlier
+  results unchanged except that the fighter with no dice is no longer
+  asked. Compile now checks a cost's status and resource names.
+  resolution is 303 lines. Left as it was: an effect's own drain, and
+  "from", for things that spend without anyone choosing (sneak attack,
+  a mark used up); a cast still spends its slot by "from" where it could
+  be a cost at the door.

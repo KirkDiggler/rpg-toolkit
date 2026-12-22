@@ -170,15 +170,15 @@ type AskSave struct {
 }
 
 // Offer asks someone whether they want to do something: To is "holder" or
-// a part the event names, and For is what is offered. The caller carries it
-// out, and then fires "choice" back at the status that offered, with the
-// fact "choice" ("yes" or "no") and the fact "for" set to For. Costs is
-// what saying yes will spend, for whoever is asked to see; it spends
-// nothing itself.
+// a part the event names, and For is what is offered. Costs is what saying
+// yes costs them. The caller carries it out: it does not ask someone who
+// cannot pay, it takes the cost on a yes, and it fires "choice" back at the
+// status that offered, with the fact "choice" ("yes" or "no") and the fact
+// "for" set to For.
 type Offer struct {
 	To    string
 	For   mechanics.Value
-	Costs map[string]int
+	Costs mechanics.Cost
 }
 
 // MakeAttack has the holder attack someone: To is a part the happening
