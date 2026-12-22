@@ -51,7 +51,7 @@ func (t table) fire(holder string, e mechanics.Event, who map[string]string) {
 		if apply.To != "holder" {
 			to = who[apply.To]
 		}
-		given, err := t.book.Give(apply.Status, nil)
+		given, err := t.book.Give(apply.Status, apply.With)
 		if err != nil {
 			panic(err)
 		}
@@ -117,4 +117,61 @@ func Example_apply() {
 	// squire's next turn: holds [coward's buckler prone guard up] armor class + 2
 	// squire stands: holds [coward's buckler guard up]
 	// cut twice: wolf holds [wolf's bite bleeding bleeding] and its turn starts: [{1 slashing holder} {1 slashing holder}]
+}
+
+// Burning with holes, and three things that set a creature alight, each in
+// its own way. The flame tongue's own hole is filled when the sword is
+// given, and passes straight through to the burning it applies.
+const fires = `{
+  "burning": {"resources": {"turns": {"max": "$turns", "start": "$turns"}}, "ends_when_empty": ["turns"], "effects": [
+    {"on": ["turn_start"], "drain": {"turns": 1},
+     "do": [{"kind": "damage", "amount": "$damage", "type": "fire", "to": "holder"}]}
+  ]},
+  "alchemist's fire": {"effects": [
+    {"on": ["damage"], "do": [{"kind": "apply", "status": "burning", "to": "target", "with": {"turns": 2, "damage": 1}}]}
+  ]},
+  "dragon's breath": {"effects": [
+    {"on": ["damage"], "do": [{"kind": "apply", "status": "burning", "to": "target", "with": {"turns": 3, "damage": 5}}]}
+  ]},
+  "flame tongue": {"effects": [
+    {"on": ["damage"], "do": [{"kind": "apply", "status": "burning", "to": "target", "with": {"turns": 1, "damage": "$heat"}}]}
+  ]},
+  "wet match": {"effects": [
+    {"on": ["damage"], "do": [{"kind": "apply", "status": "burning", "to": "target", "with": {"turns": 1}}]}
+  ]}
+}`
+
+func Example_applyWith() {
+	var b s.Book
+	if err := json.Unmarshal([]byte(fires), &b); err != nil {
+		panic(err)
+	}
+	burn := func(source string, params map[string]any) {
+		given, err := b.Give(source, params)
+		if err != nil {
+			panic(err)
+		}
+		t := table{book: b, holds: map[string]s.Held{"attacker": {given}}}
+		t.fire("attacker", ev(s.Damage, nil), map[string]string{"target": "goblin"})
+		turns := 0
+		var dealt []s.DealDamage
+		for len(t.holds["goblin"]) > 0 {
+			dos, after := t.holds["goblin"].Fire(ev(s.TurnStart, nil))
+			t.holds["goblin"] = after
+			dealt = append(dealt, s.Of[s.DealDamage](dos)...)
+			turns++
+		}
+		fmt.Printf("%s: burns %d turns, %d fire each\n", source, turns, dealt[0].Amount)
+	}
+	burn("alchemist's fire", nil)
+	burn("dragon's breath", nil)
+	burn("flame tongue", map[string]any{"heat": 4})
+
+	defer func() { fmt.Println("wet match:", recover()) }()
+	burn("wet match", nil)
+	// Output:
+	// alchemist's fire: burns 2 turns, 1 fire each
+	// dragon's breath: burns 3 turns, 5 fire each
+	// flame tongue: burns 1 turns, 4 fire each
+	// wet match: burning: nothing given for "$damage"
 }

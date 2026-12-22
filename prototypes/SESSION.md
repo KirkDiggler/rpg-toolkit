@@ -395,3 +395,16 @@ depends on it.
   fear for a day once saved). The bool is now "again": nothing (replace) or
   "stack"; an unknown word is refused at load. The other two are not
   added: no status we have written needs them.
+- 2026-12-21, slow and steady, step 1 of 4: Kirk raised saves for half
+  damage, step results that affect other statuses, params on apply, and
+  concentration's linkage; agreed order: (1) apply passes params, (2) an
+  end kind and something a status does when it ends, (3) Bless with
+  concentration, (4) a save's result as a fact. Step 1 done: Apply.With
+  fills the given status's holes; one field on the kind, one argument in
+  the test's table, nothing in either leaf. Example_applyWith: burning has
+  holes for its turns and its damage; alchemist's fire gives 2 turns of 1,
+  dragon's breath 3 of 5. Found: a hole inside a with is filled when the
+  applier itself is given, so a flame tongue given heat 4 passes it
+  straight through to the burning it applies, with no code for it. A with
+  that leaves a hole empty fails only when the apply is carried out, in
+  play, not when the applier is loaded.

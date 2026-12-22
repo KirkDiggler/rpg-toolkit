@@ -136,11 +136,12 @@ type Show struct {
 }
 
 // Apply gives the status called Status to someone: To is "holder", or a
-// part the event names, such as "target". Like DealDamage, the caller
-// carries it out.
+// part the event names, such as "target". With fills the given status's
+// holes. Like DealDamage, the caller carries it out.
 type Apply struct {
 	Status string
 	To     string
+	With   map[string]any
 }
 
 // Resistance halves the damage the holder takes.
