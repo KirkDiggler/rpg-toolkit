@@ -1,10 +1,10 @@
 // Package mechanics is the leaf: on something, when it applies, at a cost,
-// do something. A condition is its resources and a list of rules that say
+// do something. An effect is its resources and a list of rules that say
 // exactly that, as data.
 //
-// Mission: let a rulebook write its conditions as rules, without code.
+// Mission: let a rulebook write its effects as rules, without code.
 // Goals: one rule shape (on, when, cost, do, gain), and a rule is the only
-// thing that listens; resources a condition spends and refills; firing an
+// thing that listens; resources an effect spends and refills; firing an
 // event returns values and changes nothing.
 // Anti-goals: no rulebook words, no idea of what a rule does, no rolling, no
 // bus, no saving.
@@ -53,12 +53,12 @@ func (w When) Covers(facts Facts) bool {
 	return true
 }
 
-// Resource is a count a condition keeps: uses left, or a mark that something
+// Resource is a count an effect keeps: uses left, or a mark that something
 // happened. It never goes below 0 or above Max.
 type Resource struct {
 	Max       int
 	Have      int  // what is left now
-	WhenEmpty Else // End ends the condition once Have is 0
+	WhenEmpty Else // End ends the effect once Have is 0
 }
 
 // Else is what happens when a rule applies but cannot pay its cost.
@@ -67,7 +67,7 @@ type Else string
 const (
 	// Skip is the default: the rule does nothing this time.
 	Skip Else = ""
-	// End ends the condition.
+	// End ends the effect.
 	End Else = "end"
 )
 
@@ -95,17 +95,17 @@ func (r Rule[D]) applies(e Event) bool {
 	return len(r.When) == 0 || slices.ContainsFunc(r.When, func(w When) bool { return w.Covers(e.Facts) })
 }
 
-// Condition is its resources and the rules that spend and refill them.
-type Condition[D any] struct {
+// Effect is its resources and the rules that spend and refill them.
+type Effect[D any] struct {
 	Resources map[string]Resource
 	Rules     []Rule[D]
 }
 
 // Check reports the first thing wrong with c: a rule that pays or gains a
 // resource c does not declare, an unknown else, or a resource that starts
-// outside 0 to its Max. A condition read from data is checked once, when it
+// outside 0 to its Max. An effect read from data is checked once, when it
 // is loaded.
-func (c Condition[D]) Check() error {
+func (c Effect[D]) Check() error {
 	for _, name := range slices.Sorted(maps.Keys(c.Resources)) {
 		r := c.Resources[name]
 		if r.Have < 0 || r.Have > r.Max {
@@ -115,7 +115,7 @@ func (c Condition[D]) Check() error {
 			return fmt.Errorf("resource %q: unknown when_empty %q", name, r.WhenEmpty)
 		}
 		if r.WhenEmpty == End && r.Have == 0 {
-			return fmt.Errorf("resource %q ends the condition when empty, and starts empty", name)
+			return fmt.Errorf("resource %q ends the effect when empty, and starts empty", name)
 		}
 	}
 	for i, r := range c.Rules {
@@ -149,11 +149,11 @@ func (c Condition[D]) Check() error {
 // Fire fires e at c. Each rule that applies and has what it needs pays its
 // cost and its drain and does its things, in rule order, each paying from
 // what the ones before it left; a rule that cannot pay does nothing, or ends
-// the condition if its Else says so. Afterwards a resource that is empty
-// ends the condition if its WhenEmpty says so. It returns what was done, the
-// condition with its resources afterwards, and whether it ended. c is left
+// the effect if its Else says so. Afterwards a resource that is empty
+// ends the effect if its WhenEmpty says so. It returns what was done, the
+// effect with its resources afterwards, and whether it ended. c is left
 // alone.
-func (c Condition[D]) Fire(e Event) (do []D, after Condition[D], ended bool) {
+func (c Effect[D]) Fire(e Event) (do []D, after Effect[D], ended bool) {
 	have := maps.Clone(c.Resources)
 	if have == nil {
 		have = map[string]Resource{}
@@ -186,7 +186,7 @@ func (c Condition[D]) Fire(e Event) (do []D, after Condition[D], ended bool) {
 	for _, r := range have {
 		ended = ended || (r.WhenEmpty == End && r.Have == 0)
 	}
-	return do, Condition[D]{Resources: have, Rules: c.Rules}, ended
+	return do, Effect[D]{Resources: have, Rules: c.Rules}, ended
 }
 
 // canDrain reports whether every resource drain names has at least 1 left.
@@ -209,11 +209,11 @@ func canPay(have map[string]Resource, cost map[string]int) bool {
 	return true
 }
 
-// Held is the conditions one creature holds.
-type Held[D any] []Condition[D]
+// Held is the effects one creature holds.
+type Held[D any] []Effect[D]
 
-// Fire fires e at every condition held. It returns everything they do, and
-// what is held afterwards: each condition with its resources as they are
+// Fire fires e at every effect held. It returns everything they do, and
+// what is held afterwards: each effect with its resources as they are
 // now, without the ones that ended.
 func (h Held[D]) Fire(e Event) ([]D, Held[D]) {
 	var do []D

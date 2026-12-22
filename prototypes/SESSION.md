@@ -279,3 +279,9 @@ depends on it.
   does not take anything off the damage (no kind for it); the ward's 5 and
   the cold 5 are fixed, not 5 per slot level; nothing carries out a deal
   damage or a move; "attacker" and "giver" are bare strings nobody resolves.
+- 2026-12-21, rename: Kirk: "On the leaf we have Conditions. That should be
+  Effects. A condition is a composition of effects." mechanics.Condition is
+  now mechanics.Effect, and status.Effect is its alias. Nothing else moved.
+  Open, his to say: what a condition is in code. Today every example is one
+  effect (rage is one effect of five rules, held together by the resource
+  they share), so nothing composes yet.
