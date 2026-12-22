@@ -89,20 +89,20 @@ func Example_saves() {
 	fmt.Println("   cleric holds", t.names("cleric"), "- fighter holds", t.names("fighter"))
 	// Output:
 	// the wolf bites the squire, then the knight:
-	//    squire saves with str, normal: 8 against 11, failed
-	//    knight saves with str, normal: 15 against 11, passed
+	//    squire rolls for bite, normal: 8 plus [] against 11, failed
+	//    knight rolls for bite, normal: 15 plus [] against 11, passed
 	//    squire holds [prone] - knight holds []
 	// burning hands on a goblin, a barbarian and a paralyzed ghoul:
-	//    goblin saves with dex, normal: 5 against 13, failed
+	//    goblin rolls for burning hands, normal: 5 plus [] against 13, failed
 	//    goblin takes 6 fire
-	//    barbarian saves with dex, advantage: 16 against 13, passed
+	//    barbarian rolls for burning hands, advantage: 16 plus [] against 13, passed
 	//    barbarian takes 3 fire
-	//    ghoul saves with dex, normal: 19 against 13, failed
+	//    ghoul rolls for burning hands, normal: 19 plus [] against 13, failed
 	//    ghoul takes 6 fire
 	// the cleric is hit:
-	//    cleric saves with con, normal: 12 against 10, passed
+	//    cleric rolls for concentration, normal: 12 plus [] against 10, passed
 	//    fighter holds [blessed]
 	// the cleric is hit again:
-	//    cleric saves with con, normal: 3 against 10, failed
+	//    cleric rolls for concentration, normal: 3 plus [] against 10, failed
 	//    cleric holds [] - fighter holds []
 }

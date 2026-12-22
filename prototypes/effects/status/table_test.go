@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/resolution"
 	s "github.com/KirkDiggler/rpg-toolkit/prototypes/effects/status"
 )
 
@@ -39,22 +40,22 @@ func Example_table() {
 		}
 		return given
 	}
-	t := s.Table{Book: b, Holds: map[string]s.Held{"goblin": {give("poison"), give("hiccups")}, "ogre": {give("shove")}}}
+	t := resolution.Table{Book: b, Holds: map[string]s.Held{"goblin": {give("poison"), give("hiccups")}, "ogre": {give("shove")}}}
 
-	_, _, err := t.Fire("goblin", ev(s.TurnStart, nil), nil)
+	_, _, err := t.Fire("goblin", ev(s.TurnStart, nil))
 	fmt.Println("a save with nobody to roll:", err)
 
 	// Hiccups given again is replaced; being replaced is an ending; its
 	// last word is to give hiccups again.
 	t.Holds["goblin"] = s.Held{give("hiccups"), give("fright")}
-	_, _, err = t.Fire("goblin", ev(s.Damaged, nil), nil)
+	_, _, err = t.Fire("goblin", ev(s.Damaged, nil))
 	fmt.Println("a status that gives itself as it ends:", err)
 
-	_, _, err = t.Fire("ogre", ev(s.Damage, nil), nil)
+	_, _, err = t.Fire("ogre", ev(s.Damage, nil))
 	fmt.Println("a target nobody named:", err)
 	// Output:
 	// compile finds: 0
-	// a save with nobody to roll: a save for "poison" needs a die, and there is no outside
-	// a status that gives itself as it ends: more than 100 steps followed from one event
-	// a target nobody named: the event names no "target"
+	// a save with nobody to roll: a roll for "poison" needs a die, and there is no outside
+	// a status that gives itself as it ends: more than 100 steps followed from one happening
+	// a target nobody named: the happening has no "target"
 }

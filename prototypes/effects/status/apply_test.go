@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
+	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/resolution"
 	s "github.com/KirkDiggler/rpg-toolkit/prototypes/effects/status"
 )
 
@@ -36,8 +37,8 @@ const book = `{
   ]}
 }`
 
-// table is a status.Table for the examples: its die and its answers are
-// lists the example writes down, and what happened is kept as lines.
+// table is a resolution.Table for the examples: its die and its answers
+// are lists the example writes down, and what happened is kept as lines.
 type table struct {
 	book    s.Book
 	holds   map[string]s.Held
@@ -60,25 +61,50 @@ func (t table) Choose(string, s.Offer) bool {
 	return next
 }
 
-// fire fires e at holder through a status.Table, and writes down what
-// happened. It returns everything done.
+// real is the resolution.Table this one stands for.
+func (t table) real() resolution.Table {
+	return resolution.Table{Book: t.book, Holds: t.holds, Outside: t}
+}
+
+// fire makes e happen to holder, with who as the other parts, and writes
+// down what happened. It returns everything done.
 func (t table) fire(holder string, e mechanics.Event, who map[string][]string) []s.Do {
-	dos, happened, err := s.Table{Book: t.book, Holds: t.holds, Outside: t}.Fire(holder, e, who)
+	parts := resolution.Parts{"holder": {holder}}
+	maps.Copy(parts, who)
+	dos, happened, err := t.real().Happen(resolution.Happening{
+		Hears: map[string]mechanics.Subject{"holder": e.Subject}, Parts: parts, Facts: e.Facts, Numbers: e.Numbers})
 	if err != nil {
 		panic(err)
 	}
+	t.write(happened)
+	return dos
+}
+
+// strike resolves one attack and writes down what happened.
+func (t table) strike(strike resolution.Strike) {
+	_, happened, err := t.real().Strike(strike)
+	if err != nil {
+		panic(err)
+	}
+	t.write(happened)
+}
+
+// write keeps what happened as lines.
+func (t table) write(happened []resolution.Happened) {
 	for _, h := range happened {
 		line := ""
 		switch h := h.(type) {
-		case s.Dealt:
+		case resolution.Dealt:
 			line = fmt.Sprintf("%s takes %d %s", h.To, h.Amount, h.Type)
-		case s.Saved:
+		case resolution.Tested:
 			result := "failed"
 			if h.Passed {
 				result = "passed"
 			}
-			line = fmt.Sprintf("%s saves with %s, %s: %d against %d, %s", h.Saver, h.Asked.Ability, h.Mode, h.Total, h.Asked.DC, result)
-		case s.Offered:
+			line = fmt.Sprintf("%s rolls for %s, %s: %d plus %v against %d, %s", h.Who, h.What, h.Mode, h.Total, h.Dice, h.Against, result)
+		case resolution.Hurt:
+			line = fmt.Sprintf("%s deals %s %d plus %v", h.Attacker, h.Target, h.Damage, h.Dice)
+		case resolution.Offered:
 			price, answer := "", "no"
 			for _, name := range slices.Sorted(maps.Keys(h.Offer.Costs)) {
 				price += fmt.Sprintf(" for %d %s", h.Offer.Costs[name], name)
@@ -92,7 +118,6 @@ func (t table) fire(holder string, e mechanics.Event, who map[string][]string) [
 			*t.log = append(*t.log, line)
 		}
 	}
-	return dos
 }
 
 // names lists what someone holds.

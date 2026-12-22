@@ -84,7 +84,7 @@ func Example_choice() {
 	// Output:
 	// the fighter hits the ogre:
 	//    fighter is offered trip attack for 1 dice: yes
-	//    ogre saves with str, normal: 7 against 13, failed
+	//    ogre rolls for trip attack, normal: 7 plus [] against 13, failed
 	//    adds [1d8]
 	//    dice left 1 - ogre holds [prone]
 	// hits again, and holds back:
@@ -92,7 +92,7 @@ func Example_choice() {
 	//    adds []
 	// hits again:
 	//    fighter is offered trip attack for 1 dice: yes
-	//    ogre saves with str, normal: 18 against 13, passed
+	//    ogre rolls for trip attack, normal: 18 plus [] against 13, passed
 	//    adds [1d8]
 	//    dice left 0
 	// hits again, with no dice left:

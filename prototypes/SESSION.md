@@ -683,3 +683,24 @@ depends on it.
   the Sanctuary and Obey special cases and the dual path go; 30 to 40
   percent of resolution's 11,400 lines touched, with most of the real
   change in conditions/.
+- 2026-12-22, the prototype's own resolution. Kirk: "I think in our
+  prototype we should have the functionality of resolution we want. We
+  will be replacing all the conditions with essentially the book data
+  representing them." That overrules the earlier "the Table should
+  shrink". Built: package prototypes/effects/resolution; the Table moved
+  there out of status. Its verb is Happen(Happening): one thing that
+  happens, with its parts, and what each part hears it as (an attack is
+  "attack" to the attacker and "attacked" to the target); everyone is
+  asked together. One d20 test (ask the happening, cancel the modes, sum
+  the bonuses, roll, hold against a number) serves the attack roll and
+  the save a status asks for. Strike(attacker, target, facts, armor
+  class, damage) is the attack. Fire(holder, event) is Happen with one
+  part. The round example's 25-line attack is now one call; every
+  example's numbers and results are unchanged (only the wording of roll
+  lines changed). Found: attack and attacked are one happening with two
+  sides, but damage and damaged are NOT: what the attacker's statuses add
+  has to be known before the target hears how much it took, so they are
+  two happenings in order. Sizes: resources 98, mechanics 194, status
+  358, compile 126, resolution 249. Not in it: resistance applied to
+  damage, bonus dice rolled, ability modifiers, costs of actions, pause
+  and resume, reactions.

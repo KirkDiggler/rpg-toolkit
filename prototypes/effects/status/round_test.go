@@ -3,9 +3,8 @@ package status_test
 import (
 	"encoding/json"
 	"fmt"
-	"maps"
 
-	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
+	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/resolution"
 	s "github.com/KirkDiggler/rpg-toolkit/prototypes/effects/status"
 )
 
@@ -49,9 +48,7 @@ const fight = `{
 
 // A round and a bit: the cleric blesses, the rogue and the fighter attack
 // the ogre, the ogre hits the cleric, and the rogue attacks again. Every
-// event goes through the Table. The attack itself, four events in order, is
-// written here, in the example: nothing in the packages knows what an
-// attack is.
+// attack is a resolution.Strike.
 func Example_round() {
 	var b s.Book
 	if err := json.Unmarshal([]byte(fight), &b); err != nil {
@@ -83,32 +80,8 @@ func Example_round() {
 		log = log[:0]
 	}
 
-	// attack is the 5e attack: both sides hear it, the die is rolled, and
-	// on a hit both sides hear the damage, which carries the attack's mode.
 	attack := func(attacker, target string, weapon facts, damage int) {
-		a := t.fire(attacker, ev(s.Attack, weapon), s.Parts{"target": {target}})
-		d := t.fire(target, ev(s.Attacked, weapon), s.Parts{"attacker": {attacker}})
-		mode := s.Cancel(s.Of[s.Mode](append(a, d...)))
-		_, toHit := s.Sum(s.Of[s.Bonus](a))
-		rolled := t.Roll()
-		switch mode {
-		case s.ModeAdvantage:
-			rolled = max(rolled, t.Roll())
-		case s.ModeDisadvantage:
-			rolled = min(rolled, t.Roll())
-		}
-		hit := rolled >= armor[target]
-		log = append(log, fmt.Sprintf("%s attacks %s, %s: %d plus %v against %d, hit %v", attacker, target, mode, rolled, toHit, armor[target], hit))
-		if !hit {
-			return
-		}
-		landed := maps.Clone(weapon)
-		landed[s.FacetMode] = mode
-		dealt := t.fire(attacker, ev(s.Damage, landed), s.Parts{"target": {target}})
-		_, extra := s.Sum(s.Of[s.Bonus](dealt))
-		log = append(log, fmt.Sprintf("%s deals %d plus %v", attacker, damage, extra))
-		t.fire(target, mechanics.Event{Subject: s.Damaged, Facts: landed, Numbers: map[string]int{"damage": damage}},
-			s.Parts{"attacker": {attacker}})
+		t.strike(resolution.Strike{Attacker: attacker, Target: target, Facts: weapon, ArmorClass: armor[target], Damage: damage})
 	}
 	rapier := facts{"weapon": "yes", s.FacetReach: s.Melee, s.FacetFinesse: s.Yes, s.FacetEnemyBesideTarget: s.Yes}
 	sword := facts{"weapon": "yes", s.FacetReach: s.Melee}
@@ -117,7 +90,7 @@ func Example_round() {
 		return fmt.Sprintf("cleric %v, rogue %v, fighter %v, ogre %v", t.names("cleric")[1:], t.names("rogue")[1:], t.names("fighter")[1:], t.names("ogre"))
 	}
 
-	t.fire("cleric", ev("cast", nil), s.Parts{"targets": {"rogue", "fighter"}})
+	t.fire("cleric", ev("cast", nil), resolution.Parts{"targets": {"rogue", "fighter"}})
 	show("the cleric casts bless: " + holds())
 
 	t.fire("rogue", ev(s.TurnStart, nil), nil)
@@ -140,19 +113,19 @@ func Example_round() {
 	// compile finds: 0
 	// the cleric casts bless: cleric [concentrating], rogue [blessed], fighter [blessed], ogre []
 	// the rogue's turn:
-	//    rogue attacks ogre, normal: 14 plus [1d4] against 11, hit true
-	//    rogue deals 5 plus [1d6]
+	//    rogue rolls for attack, normal: 14 plus [1d4] against 11, passed
+	//    rogue deals ogre 5 plus [1d6]
 	// the fighter's turn:
-	//    fighter attacks ogre, normal: 15 plus [1d4] against 11, hit true
+	//    fighter rolls for attack, normal: 15 plus [1d4] against 11, passed
 	//    fighter is offered trip attack for 1 dice: yes
-	//    ogre saves with str, normal: 6 against 13, failed
-	//    fighter deals 8 plus [1d8]
+	//    ogre rolls for trip attack, normal: 6 plus [] against 13, failed
+	//    fighter deals ogre 8 plus [1d8]
 	// the ogre's turn:
-	//    ogre attacks cleric, disadvantage: 16 plus [] against 15, hit true
-	//    ogre deals 11 plus []
-	//    cleric saves with con, normal: 4 against 10, failed
+	//    ogre rolls for attack, disadvantage: 16 plus [] against 15, passed
+	//    ogre deals cleric 11 plus []
+	//    cleric rolls for concentration, normal: 4 plus [] against 10, failed
 	//    now: cleric [], rogue [], fighter [], ogre [prone]
 	// the rogue's next turn:
-	//    rogue attacks ogre, advantage: 12 plus [] against 11, hit true
-	//    rogue deals 5 plus [1d6]
+	//    rogue rolls for attack, advantage: 12 plus [] against 11, passed
+	//    rogue deals ogre 5 plus [1d6]
 }
