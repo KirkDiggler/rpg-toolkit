@@ -144,6 +144,13 @@ type Apply struct {
 	With   map[string]any
 }
 
+// End ends every status called Status that someone holds: To is "holder",
+// or a part the event names. Like Apply, the caller carries it out.
+type End struct {
+	Status string
+	To     string
+}
+
 // Resistance halves the damage the holder takes.
 type Resistance struct{}
 
@@ -158,6 +165,7 @@ func (DealDamage) do() {}
 func (Move) do()       {}
 func (Show) do()       {}
 func (Apply) do()      {}
+func (End) do()        {}
 
 // Status is something a creature has in 5e, a condition, feature, spell or item: its resources, and
 // effects whose dos are 5e's kinds.
@@ -176,6 +184,7 @@ var kinds = map[string]func([]byte) (Do, error){
 	"move":       read[Move],
 	"show":       read[Show],
 	"apply":      read[Apply],
+	"end":        read[End],
 }
 
 // statusData is a status as it is written.

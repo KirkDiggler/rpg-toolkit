@@ -408,3 +408,17 @@ depends on it.
   straight through to the burning it applies, with no code for it. A with
   that leaves a hole empty fails only when the apply is carried out, in
   play, not when the applier is loaded.
+- 2026-12-21, findings filed: Kirk: file an issue with what is working in
+  this session that the prototype skill does not say; another session will
+  update the skill. Filed as rpg-project#1925.
+- 2026-12-21, step 2 of 4, endings: a status does something as it ends by
+  listening for it: an effect on "ends". Ends is the one subject the leaf
+  names. Status.Fire adds those dos when the status ends; Held.End(name)
+  ends statuses by name and returns what they did on the way out. New kind
+  "end" (a status name, and whose). The test's table now carries out apply
+  and end, and what an ended status did, recursively. Example_end: a
+  frenzy lasts two turns and leaves exhaustion when it runs out; calmed
+  early by a cleric it leaves exhaustion too, through the same effect.
+  mechanics 158 lines, status 275. Not handled: a status replaced by
+  Held.Give does not say its last word; the table can go round forever;
+  end is by name only, so it cannot yet end "the ones this spell gave".

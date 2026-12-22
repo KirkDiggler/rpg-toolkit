@@ -23,6 +23,10 @@ import (
 // attacks, "attacked" when the holder is attacked. The rulebook names them.
 type Subject string
 
+// Ends is the one subject the leaf names: it fires at a status as that
+// status ends, so the status can do something on its way out.
+const Ends Subject = "ends"
+
 // Facet is the name of one fact: "ability", "reach".
 type Facet string
 
@@ -140,8 +144,9 @@ func (c Status[D]) Check() error {
 // in effect order, each from what the ones before it left. If the pool
 // is short the effect does nothing, or ends the status if its Else says so;
 // otherwise the pool is drained and filled and the effect does its things.
-// It returns what was done, the status with its pool afterwards, and
-// whether it ended. c is left alone.
+// If the status ends, its effects on Ends do their things last. It returns
+// what was done, the status with its pool afterwards, and whether it ended.
+// c is left alone.
 func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 	pool := c.Resources
 	if len(c.Params) > 0 {
@@ -164,6 +169,9 @@ func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 	for _, name := range c.EndsWhenEmpty {
 		ended = ended || pool[name].Have == 0
 	}
+	if ended {
+		do = append(do, c.last()...)
+	}
 	return do, Status[D]{Name: c.Name, Again: c.Again, Params: c.Params, Resources: pool, EndsWhenEmpty: c.EndsWhenEmpty, Effects: c.Effects}, ended
 }
 
@@ -171,6 +179,18 @@ func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 func (c Status[D]) With(params Facts) Status[D] {
 	c.Params = params
 	return c
+}
+
+// last is what c does as it ends: the dos of its effects on Ends. Nothing
+// is drained or filled; the status is going.
+func (c Status[D]) last() []D {
+	var do []D
+	for _, effect := range c.Effects {
+		if effect.applies(Event{Subject: Ends, Facts: c.Params}) {
+			do = append(do, effect.Do...)
+		}
+	}
+	return do
 }
 
 // Held is the statuses one creature holds.
@@ -213,4 +233,19 @@ func (h Held[D]) Give(given Status[D]) Held[D] {
 		}
 	}
 	return append(after, given)
+}
+
+// End returns h without the statuses called name, and what they did as
+// they ended. h is left alone.
+func (h Held[D]) End(name string) ([]D, Held[D]) {
+	var do []D
+	after := make(Held[D], 0, len(h))
+	for _, held := range h {
+		if held.Name == name {
+			do = append(do, held.last()...)
+			continue
+		}
+		after = append(after, held)
+	}
+	return do, after
 }

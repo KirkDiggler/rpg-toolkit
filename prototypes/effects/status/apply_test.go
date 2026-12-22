@@ -35,27 +35,42 @@ const book = `{
 }`
 
 // table is the missing box, as small as it can be: who holds what, and the
-// carrying out of every apply a fired event hands back.
+// carrying out of every apply and end a fired event hands back.
 type table struct {
 	book  s.Book
 	holds map[string]s.Held
 }
 
 // fire fires e at holder, keeps what it holds afterwards, and carries out
-// the applies. who names the other creatures in the event by their part.
+// what came back. who names the other creatures in the event by their part.
 func (t table) fire(holder string, e mechanics.Event, who map[string]string) {
 	dos, after := t.holds[holder].Fire(e)
 	t.holds[holder] = after
-	for _, apply := range s.Of[s.Apply](dos) {
-		to := holder
-		if apply.To != "holder" {
-			to = who[apply.To]
+	t.carry(holder, dos, who)
+}
+
+// carry carries out the applies and ends among dos, and then whatever the
+// ended statuses did on their way out. Nothing stops it going round forever.
+func (t table) carry(holder string, dos []s.Do, who map[string]string) {
+	part := func(to string) string {
+		if to == "holder" {
+			return holder
 		}
+		return who[to]
+	}
+	for _, apply := range s.Of[s.Apply](dos) {
 		given, err := t.book.Give(apply.Status, apply.With)
 		if err != nil {
 			panic(err)
 		}
+		to := part(apply.To)
 		t.holds[to] = t.holds[to].Give(given)
+	}
+	for _, end := range s.Of[s.End](dos) {
+		to := part(end.To)
+		last, after := t.holds[to].End(end.Status)
+		t.holds[to] = after
+		t.carry(to, last, who)
 	}
 }
 
@@ -174,4 +189,53 @@ func Example_applyWith() {
 	// dragon's breath: burns 3 turns, 5 fire each
 	// flame tongue: burns 1 turns, 4 fire each
 	// wet match: burning: nothing given for "$damage"
+}
+
+// A berserker's frenzy leaves exhaustion behind however it ends: by running
+// out, or by someone calming it early.
+const endings = `{
+  "frenzy": {"resources": {"rounds": {"max": 2, "start": 2}}, "ends_when_empty": ["rounds"], "effects": [
+    {"on": ["damage"], "do": [{"kind": "bonus", "amount": 2}]},
+    {"on": ["turn_end"], "drain": {"rounds": 1}},
+    {"on": ["ends"], "do": [{"kind": "apply", "status": "exhaustion", "to": "holder"}]}
+  ]},
+  "exhaustion": {"again": "stack", "effects": [
+    {"on": ["check"], "do": [{"kind": "mode", "toward": "disadvantage"}]}
+  ]},
+  "calm emotions": {"effects": [
+    {"on": ["cast"], "do": [{"kind": "end", "status": "frenzy", "to": "target"}]}
+  ]}
+}`
+
+func Example_end() {
+	var b s.Book
+	if err := json.Unmarshal([]byte(endings), &b); err != nil {
+		panic(err)
+	}
+	give := func(name string) s.Status {
+		given, err := b.Give(name, nil)
+		if err != nil {
+			panic(err)
+		}
+		return given
+	}
+	t := table{book: b, holds: map[string]s.Held{"cleric": {give("calm emotions")}}}
+
+	t.holds["berserker"] = t.holds["berserker"].Give(give("frenzy"))
+	fmt.Println("frenzies: holds", t.names("berserker"))
+	t.fire("berserker", ev(s.TurnEnd, nil), nil)
+	fmt.Println("turn ends: holds", t.names("berserker"))
+	t.fire("berserker", ev(s.TurnEnd, nil), nil)
+	fmt.Println("turn ends, frenzy runs out: holds", t.names("berserker"))
+
+	t.holds["berserker"] = t.holds["berserker"].Give(give("frenzy"))
+	fmt.Println("frenzies again: holds", t.names("berserker"))
+	t.fire("cleric", ev("cast", nil), map[string]string{"target": "berserker"})
+	fmt.Println("the cleric calms it: holds", t.names("berserker"))
+	// Output:
+	// frenzies: holds [frenzy]
+	// turn ends: holds [frenzy]
+	// turn ends, frenzy runs out: holds [exhaustion]
+	// frenzies again: holds [exhaustion frenzy]
+	// the cleric calms it: holds [exhaustion exhaustion]
 }
