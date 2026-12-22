@@ -43,14 +43,15 @@ const conditions = `{
     {"on": ["damage"], "when": [{"reach": ["melee"], "hands": ["one"], "other_hand": ["empty", "shield"]}],
      "do": [{"kind": "bonus", "amount": 2}]}
   ]},
-  "sneak attack": {"resources": {"sneak_attack": {"max": 1, "start": 1, "refresh": ["turn_start"]}}, "rules": [
+  "sneak attack": {"resources": {"sneak_attack": {"max": 1, "start": 1}}, "rules": [
     {"on": ["damage"],
      "when": [{"finesse": ["yes"], "mode": ["advantage"]},
               {"reach": ["ranged"], "mode": ["advantage"]},
               {"finesse": ["yes"], "enemy_beside_target": ["yes"], "mode": ["advantage", "normal"]},
               {"reach": ["ranged"], "enemy_beside_target": ["yes"], "mode": ["advantage", "normal"]}],
      "cost": {"sneak_attack": 1},
-     "do": [{"kind": "bonus", "dice": "1d6"}]}
+     "do": [{"kind": "bonus", "dice": "1d6"}]},
+    {"on": ["turn_start"], "gain": {"sneak_attack": 1}}
   ]}
 }`
 

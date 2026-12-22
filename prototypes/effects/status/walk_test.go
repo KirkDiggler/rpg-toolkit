@@ -39,8 +39,8 @@ func Example_walk() {
 	// healthy ogre: attack rolled disadvantage, damage adds []
 }
 
-// Sneak attack is a resource of one use that refreshes each turn: a rogue
-// hits twice in one turn, then once in the next.
+// Sneak attack is a resource of one use that a rule refills each turn: a
+// rogue hits twice in one turn, then once in the next.
 func Example_oncePerTurn() {
 	rogue := holding("sneak attack")
 	hit := ev(s.Damage, facts{s.FacetReach: s.Melee, s.FacetFinesse: s.Yes,

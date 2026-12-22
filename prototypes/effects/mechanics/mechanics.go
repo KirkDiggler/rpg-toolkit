@@ -3,8 +3,9 @@
 // exactly that, as data.
 //
 // Mission: let a rulebook write its conditions as rules, without code.
-// Goals: one rule shape (on, when, cost, do, gain); resources a condition
-// spends and refills; firing an event returns values and changes nothing.
+// Goals: one rule shape (on, when, cost, do, gain), and a rule is the only
+// thing that listens; resources a condition spends and refills; firing an
+// event returns values and changes nothing.
 // Anti-goals: no rulebook words, no idea of what a rule does, no rolling, no
 // bus, no saving.
 package mechanics
@@ -53,9 +54,8 @@ func (w When) Covers(facts Facts) bool {
 // Resource is a count a condition keeps: uses left, or a mark that something
 // happened. It never goes below 0 or above Max.
 type Resource struct {
-	Max     int
-	Have    int       // what is left now
-	Refresh []Subject // the events that fill it back to Max
+	Max  int
+	Have int // what is left now
 }
 
 // Else is what happens when a rule applies but cannot pay its cost.
@@ -122,9 +122,8 @@ func (c Condition[D]) Check() error {
 	return nil
 }
 
-// Fire fires e at c. First the resources e refreshes are filled. Then each
-// rule that applies pays its cost and does its things, in rule order, each
-// paying from what the ones before it left; a rule that cannot pay does
+// Fire fires e at c. Each rule that applies pays its cost and does its
+// things, in rule order, each paying from what the ones before it left; a rule that cannot pay does
 // nothing, or ends the condition if its Else says so. It returns what was
 // done, the condition with its resources afterwards, and whether it ended.
 // c is left alone.
@@ -132,12 +131,6 @@ func (c Condition[D]) Fire(e Event) (do []D, after Condition[D], ended bool) {
 	have := maps.Clone(c.Resources)
 	if have == nil {
 		have = map[string]Resource{}
-	}
-	for name, r := range have {
-		if slices.Contains(r.Refresh, e.Subject) {
-			r.Have = r.Max
-			have[name] = r
-		}
 	}
 	for _, rule := range c.Rules {
 		if !rule.applies(e) {

@@ -231,3 +231,14 @@ depends on it.
   and one resource, where it was four rules and two notes. Rules now pay in
   rule order, each from what the ones before left. Leaf 72 -> 128 lines
   (Check is 22 of them), status 169 -> 183.
+- 2026-12-21, overview page: redrawn as four drawings in the manner of
+  Kirk's "Shape Map Sketch" (boxes are real types with real fields, lines are
+  relationships, an example goes through, red is what does not exist). Kirk:
+  "I can easily see how things are connected and there is room to annotate."
+  Seen by drawing it: the leaf is two clusters, matching and bookkeeping,
+  joined only at `Rule`; `Rule.On` and `Resource.Refresh` both listened;
+  the whole attack walk is test code; mode is the one loop.
+- 2026-12-21, `mechanics`: Kirk: "even leafs can lean on things"; the two
+  listeners are what he noticed too. `Resource.Refresh` is gone: a rule is
+  the only thing that listens. Sneak attack refills by a rule (on turn_start,
+  gain 1; gain stops at Max).

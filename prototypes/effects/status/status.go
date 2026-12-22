@@ -139,9 +139,8 @@ var kinds = map[string]func([]byte) (Do, error){
 // conditionData is a condition as it is written.
 type conditionData struct {
 	Resources map[string]struct {
-		Max     int                 `json:"max"`
-		Start   int                 `json:"start"`
-		Refresh []mechanics.Subject `json:"refresh"`
+		Max   int `json:"max"`
+		Start int `json:"start"`
 	} `json:"resources"`
 	Rules []struct {
 		On   []mechanics.Subject          `json:"on"`
@@ -154,7 +153,7 @@ type conditionData struct {
 }
 
 // Decode reads one condition written as data: its "resources" (each with
-// "max", "start" and "refresh") and its "rules" (each with "on", "when",
+// "max" and "start") and its "rules" (each with "on", "when",
 // "cost", "else", "do" and "gain"). Each do is named by "kind", with that
 // kind's fields beside it. It fails on a field no part has, on a do with a
 // missing or unknown kind, and on whatever the leaf's Check refuses.
@@ -168,7 +167,7 @@ func Decode(data []byte) (Condition, error) {
 		if out.Resources == nil {
 			out.Resources = map[string]mechanics.Resource{}
 		}
-		out.Resources[name] = mechanics.Resource{Max: r.Max, Have: r.Start, Refresh: r.Refresh}
+		out.Resources[name] = mechanics.Resource{Max: r.Max, Have: r.Start}
 	}
 	for i, r := range in.Rules {
 		rule := mechanics.Rule[Do]{On: r.On, When: r.When, Cost: r.Cost, Else: r.Else, Gain: r.Gain}
