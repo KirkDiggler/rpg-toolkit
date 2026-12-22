@@ -303,3 +303,17 @@ depends on it.
   Found: emptying a resource outright cannot be said (douse is three effects
   paying 3, 2 and 1); the 5e package is still named status, so its alias
   reads status.Status.
+- 2026-12-21, resources: Kirk: "drain: all no good? Would we have fill and
+  drain"; "require is a good word. Is this a resource concern? I would hope
+  a resource package would simplify this." It is, and it does. New leaf
+  prototypes/effects/resources (91 lines): Pool, Resource{Max, Have}, and
+  one Change{Require, Drain, Fill}; an Amount is a number, "all", or a named
+  number the caller supplies; Pool.Apply returns a new pool and whether what
+  was required was there. It knows no events and no endings. mechanics fell
+  from 158 to 102 lines: an Effect embeds a Change and Fire asks the pool.
+  cost, need and gain are gone: cost is require plus drain, gain is fill.
+  "Ends when empty" moved from the resource to the status
+  (ends_when_empty), since a pool does not know what ending is. Dousing is
+  one effect now (drain all). status 204. The real mechanics/resources has
+  Resource (Use, Restore, RestoreToFull), Counter and Pool, mutable and by
+  pointer; it has no Change and no named amount.

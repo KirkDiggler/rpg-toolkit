@@ -28,31 +28,31 @@ const survey = `{
   ]},
   "colossus slayer": {"resources": {"use": {"max": 1, "start": 1}}, "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"], "target_hurt": ["yes"]}],
-     "cost": {"use": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]},
-    {"on": ["turn_start"], "gain": {"use": 1}}
+     "require": {"use": 1}, "drain": {"use": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]},
+    {"on": ["turn_start"], "fill": {"use": 1}}
   ]},
   "divine favor": {"effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d4"}]}
   ]},
-  "dodging": {"resources": {"until": {"max": 1, "start": 1, "when_empty": "end"}}, "effects": [
+  "dodging": {"resources": {"until": {"max": 1, "start": 1}}, "ends_when_empty": ["until"], "effects": [
     {"on": ["attacked"], "when": [{"seen": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]},
     {"on": ["save"], "when": [{"ability": ["dex"]}], "do": [{"kind": "mode", "toward": "advantage"}]},
-    {"on": ["turn_start"], "cost": {"until": 1}}
+    {"on": ["turn_start"], "require": {"until": 1}, "drain": {"until": 1}}
   ]},
-  "guiding bolt's mark": {"resources": {"mark": {"max": 1, "start": 1, "when_empty": "end"}}, "effects": [
-    {"on": ["attacked"], "cost": {"mark": 1}, "do": [{"kind": "mode", "toward": "advantage"}]}
+  "guiding bolt's mark": {"resources": {"mark": {"max": 1, "start": 1}}, "ends_when_empty": ["mark"], "effects": [
+    {"on": ["attacked"], "require": {"mark": 1}, "drain": {"mark": 1}, "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
   "stormcaller's ring": {"resources": {"charge": {"max": 1, "start": 0}}, "effects": [
-    {"on": ["damaged"], "when": [{"type": ["lightning"]}], "do": [{"kind": "resistance"}], "gain": {"charge": 1}},
-    {"on": ["damage"], "cost": {"charge": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]}
+    {"on": ["damaged"], "when": [{"type": ["lightning"]}], "do": [{"kind": "resistance"}], "fill": {"charge": 1}},
+    {"on": ["damage"], "require": {"charge": 1}, "drain": {"charge": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]}
   ]},
   "pack tactics": {"effects": [
     {"on": ["attack"], "when": [{"ally_beside_target": ["yes"]}], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
   "coward's buckler": {"resources": {"guard": {"max": 1, "start": 1}}, "effects": [
-    {"on": ["attack"], "cost": {"guard": 1}},
-    {"on": ["armor_class"], "need": {"guard": 1}, "do": [{"kind": "bonus", "amount": 2}]},
-    {"on": ["turn_start"], "gain": {"guard": 1}}
+    {"on": ["attack"], "require": {"guard": 1}, "drain": {"guard": 1}},
+    {"on": ["armor_class"], "require": {"guard": 1}, "do": [{"kind": "bonus", "amount": 2}]},
+    {"on": ["turn_start"], "fill": {"guard": 1}}
   ]}
 }`
 

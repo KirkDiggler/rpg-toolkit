@@ -11,9 +11,9 @@ import (
 // creature that hits the holder in melee takes 5 cold damage. It ends when
 // the ward is empty.
 const armorOfAgathys = `{
-  "resources": {"ward": {"max": 5, "start": 5, "when_empty": "end"}},
+  "resources": {"ward": {"max": 5, "start": 5}}, "ends_when_empty": ["ward"],
   "effects": [
-    {"on": ["damaged"], "when": [{"reach": ["melee"]}], "need": {"ward": 1},
+    {"on": ["damaged"], "when": [{"reach": ["melee"]}], "require": {"ward": 1},
      "do": [{"kind": "damage", "amount": 5, "type": "cold", "to": "attacker"}]},
     {"on": ["damaged"], "drain": {"ward": "damage"}}
   ]
@@ -22,9 +22,9 @@ const armorOfAgathys = `{
 // Command, "flee": on its next turn the holder moves away from whoever gave
 // the command, as far as it can. Then it is over.
 const commandedToFlee = `{
-  "resources": {"turns": {"max": 1, "start": 1, "when_empty": "end"}},
+  "resources": {"turns": {"max": 1, "start": 1}}, "ends_when_empty": ["turns"],
   "effects": [
-    {"on": ["turn_start"], "cost": {"turns": 1},
+    {"on": ["turn_start"], "require": {"turns": 1}, "drain": {"turns": 1},
      "do": [{"kind": "move", "away": "giver", "feet": "speed"}]}
   ]
 }`
@@ -32,14 +32,12 @@ const commandedToFlee = `{
 // Burning: at the start of each of its turns the holder takes 3 fire damage
 // and is seen in flames. It lasts three turns, or until water puts it out.
 const burning = `{
-  "resources": {"turns": {"max": 3, "start": 3, "when_empty": "end"}},
+  "resources": {"turns": {"max": 3, "start": 3}}, "ends_when_empty": ["turns"],
   "effects": [
-    {"on": ["turn_start"], "cost": {"turns": 1},
+    {"on": ["turn_start"], "require": {"turns": 1}, "drain": {"turns": 1},
      "do": [{"kind": "damage", "amount": 3, "type": "fire", "to": "holder"},
             {"kind": "show", "what": "flames"}]},
-    {"on": ["doused"], "cost": {"turns": 3}},
-    {"on": ["doused"], "cost": {"turns": 2}},
-    {"on": ["doused"], "cost": {"turns": 1}}
+    {"on": ["doused"], "drain": {"turns": "all"}}
   ]
 }`
 

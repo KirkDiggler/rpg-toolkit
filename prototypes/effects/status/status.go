@@ -15,6 +15,7 @@ import (
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
+	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/resources"
 )
 
 // The events 5e effects listen to, named from the holder's side.
@@ -168,41 +169,43 @@ var kinds = map[string]func([]byte) (Do, error){
 // statusData is a status as it is written.
 type statusData struct {
 	Resources map[string]struct {
-		Max       int            `json:"max"`
-		Start     int            `json:"start"`
-		WhenEmpty mechanics.Else `json:"when_empty"`
+		Max   int `json:"max"`
+		Start int `json:"start"`
 	} `json:"resources"`
-	Effects []struct {
-		On    []mechanics.Subject          `json:"on"`
-		When  []mechanics.When             `json:"when"`
-		Need  map[string]int               `json:"need"`
-		Cost  map[string]int               `json:"cost"`
-		Drain map[string]string            `json:"drain"`
-		Else  mechanics.Else               `json:"else"`
-		Do    []map[string]json.RawMessage `json:"do"`
-		Gain  map[string]int               `json:"gain"`
+	EndsWhenEmpty []string `json:"ends_when_empty"`
+	Effects       []struct {
+		On      []mechanics.Subject          `json:"on"`
+		When    []mechanics.When             `json:"when"`
+		Require map[string]int               `json:"require"`
+		Drain   map[string]resources.Amount  `json:"drain"`
+		Fill    map[string]resources.Amount  `json:"fill"`
+		Else    mechanics.Else               `json:"else"`
+		Do      []map[string]json.RawMessage `json:"do"`
 	} `json:"effects"`
 }
 
 // Decode reads one status written as data: its "resources" (each with
-// "max" and "start") and its "effects" (each with "on", "when",
-// "cost", "else", "do" and "gain"). Each do is named by "kind", with that
-// kind's fields beside it. It fails on a field no part has, on a do with a
-// missing or unknown kind, and on whatever the leaf's Check refuses.
+// "max" and "start"), the resources it "ends_when_empty", and its "effects"
+// (each with "on", "when", "require", "drain", "fill", "else" and "do"). An
+// amount drained or filled is a number, "all", or the name of a number the
+// event carries. Each do is named by "kind", with that kind's fields beside
+// it. It fails on a field no part has, on a do with a missing or unknown
+// kind, and on whatever the leaf's Check refuses.
 func Decode(data []byte) (Status, error) {
 	var in statusData
 	if err := strict(data, &in); err != nil {
 		return Status{}, fmt.Errorf("decode status: %w", err)
 	}
-	out := Status{}
+	out := Status{EndsWhenEmpty: in.EndsWhenEmpty}
 	for name, r := range in.Resources {
 		if out.Resources == nil {
-			out.Resources = map[string]mechanics.Resource{}
+			out.Resources = resources.Pool{}
 		}
-		out.Resources[name] = mechanics.Resource{Max: r.Max, Have: r.Start, WhenEmpty: r.WhenEmpty}
+		out.Resources[name] = resources.Resource{Max: r.Max, Have: r.Start}
 	}
 	for i, r := range in.Effects {
-		effect := mechanics.Effect[Do]{On: r.On, When: r.When, Need: r.Need, Cost: r.Cost, Drain: r.Drain, Else: r.Else, Gain: r.Gain}
+		effect := mechanics.Effect[Do]{On: r.On, When: r.When, Else: r.Else,
+			Change: resources.Change{Require: r.Require, Drain: r.Drain, Fill: r.Fill}}
 		for j, rec := range r.Do {
 			var kind string
 			if err := json.Unmarshal(rec["kind"], &kind); err != nil {

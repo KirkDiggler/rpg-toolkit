@@ -24,8 +24,8 @@ const conditions = `{
     {"on": ["check", "save"], "when": [{"ability": ["str"]}], "do": [{"kind": "mode", "toward": "advantage"}]},
     {"on": ["damage"], "when": [{"reach": ["melee"], "ability": ["str"]}], "do": [{"kind": "bonus", "amount": 2}]},
     {"on": ["damaged"], "when": [{"type": ["bludgeoning", "piercing", "slashing"]}], "do": [{"kind": "resistance"}]},
-    {"on": ["attack", "damaged"], "gain": {"continuation": 1}},
-    {"on": ["turn_end"], "cost": {"continuation": 1}, "else": "end"}
+    {"on": ["attack", "damaged"], "fill": {"continuation": 1}},
+    {"on": ["turn_end"], "require": {"continuation": 1}, "drain": {"continuation": 1}, "else": "end"}
   ]},
   "bless": {"effects": [
     {"on": ["attack", "save"], "do": [{"kind": "bonus", "dice": "1d4"}]}
@@ -49,9 +49,9 @@ const conditions = `{
               {"reach": ["ranged"], "mode": ["advantage"]},
               {"finesse": ["yes"], "enemy_beside_target": ["yes"], "mode": ["advantage", "normal"]},
               {"reach": ["ranged"], "enemy_beside_target": ["yes"], "mode": ["advantage", "normal"]}],
-     "cost": {"sneak_attack": 1},
+     "require": {"sneak_attack": 1}, "drain": {"sneak_attack": 1},
      "do": [{"kind": "bonus", "dice": "1d6"}]},
-    {"on": ["turn_start"], "gain": {"sneak_attack": 1}}
+    {"on": ["turn_start"], "fill": {"sneak_attack": 1}}
   ]}
 }`
 
@@ -94,8 +94,8 @@ func Example_badData() {
 		`{"effects": [{"on": ["speed"], "do": [{"kind": "bonus", "feet": -10}]}]}`,
 		`{"effects": [{"on": ["attack"], "do": [{"amount": 2}]}]}`,
 		`{"effects": [{"on": ["attack"], "then": []}]}`,
-		`{"effects": [{"on": ["damage"], "cost": {"sneak_atack": 1}}]}`,
-		`{"resources": {"uses": {"max": 1}}, "effects": [{"on": ["damage"], "cost": {"uses": 1}, "else": "explode"}]}`,
+		`{"effects": [{"on": ["damage"], "require": {"sneak_atack": 1}, "drain": {"sneak_atack": 1}}]}`,
+		`{"resources": {"uses": {"max": 1}}, "effects": [{"on": ["damage"], "require": {"uses": 1}, "drain": {"uses": 1}, "else": "explode"}]}`,
 	} {
 		_, err := s.Decode([]byte(bad))
 		fmt.Println(err)
@@ -105,6 +105,6 @@ func Example_badData() {
 	// effect 0, do 0 (bonus): json: unknown field "feet"
 	// effect 0, do 0: no kind
 	// decode status: json: unknown field "then"
-	// effect 0 pays "sneak_atack", which is not a declared resource
+	// effect 0 requires "sneak_atack", which is not a declared resource
 	// effect 0: unknown else "explode"
 }

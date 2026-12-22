@@ -4,17 +4,19 @@ import (
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
+	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/resources"
 )
 
 // The leaf with made-up words: a plant that wilts on a day it has no water.
 // What a rule does is a plain string here; the leaf never reads it.
 func Example() {
 	plant := mechanics.Held[string]{{
-		Resources: map[string]mechanics.Resource{"water": {Max: 1}},
+		Resources: resources.Pool{"water": {Max: 1}},
 		Effects: []mechanics.Effect[string]{
 			{On: []mechanics.Subject{"picked"}, When: []mechanics.When{{"color": {"red"}}}, Do: []string{"sweet"}},
-			{On: []mechanics.Subject{"rain", "hose"}, Gain: map[string]int{"water": 1}},
-			{On: []mechanics.Subject{"day_ends"}, Cost: map[string]int{"water": 1}, Else: mechanics.End, Do: []string{"grows"}},
+			{On: []mechanics.Subject{"rain", "hose"}, Change: resources.Change{Fill: map[string]resources.Amount{"water": {N: 1}}}},
+			{On: []mechanics.Subject{"day_ends"}, Else: mechanics.End,
+				Change: resources.Change{Require: map[string]int{"water": 1}, Drain: map[string]resources.Amount{"water": {N: 1}}}, Do: []string{"grows"}},
 		},
 	}}
 

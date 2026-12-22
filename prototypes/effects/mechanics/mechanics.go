@@ -1,10 +1,11 @@
-// Package mechanics is the leaf: on something, when it applies, at a cost,
-// do something. A status is its resources and a list of effects that say
-// exactly that, as data.
+// Package mechanics is the leaf: on something, when it applies and what it
+// requires is there, do something. A status is a pool of resources and a
+// list of effects that say exactly that, as data. The counting is the
+// resources package's; this one only decides when to ask it.
 //
 // Mission: let a rulebook write its statuses as effects, without code.
-// Goals: one effect shape (on, when, cost, do, gain), and an effect is the only
-// thing that listens; resources a status spends and refills; firing an
+// Goals: one effect shape (on, when, require, drain, fill, do), and an effect
+// is the only thing that listens; firing an
 // event returns values and changes nothing.
 // Anti-goals: no rulebook words, no idea of what an effect does, no rolling, no
 // bus, no saving.
@@ -12,8 +13,9 @@ package mechanics
 
 import (
 	"fmt"
-	"maps"
 	"slices"
+
+	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/resources"
 )
 
 // Subject is what fired, from the holder's side: "attack" when the holder
@@ -53,15 +55,8 @@ func (w When) Covers(facts Facts) bool {
 	return true
 }
 
-// Resource is a count a status keeps: uses left, or a mark that something
-// happened. It never goes below 0 or above Max.
-type Resource struct {
-	Max       int
-	Have      int  // what is left now
-	WhenEmpty Else // End ends the status once Have is 0
-}
-
-// Else is what happens when an effect applies but cannot pay its cost.
+// Else is what happens when an effect applies but what it requires is not
+// there.
 type Else string
 
 const (
@@ -71,20 +66,15 @@ const (
 	End Else = "end"
 )
 
-// Effect says: on these events, when these facts hold, at this cost, do these
-// things. D is whatever the rulebook's effects do; the leaf never looks inside
-// one.
+// Effect says: on these events, when these facts hold and what it requires
+// is there, drain and fill these resources and do these things. D is
+// whatever the rulebook's effects do; the leaf never looks inside one.
 type Effect[D any] struct {
-	On   []Subject      // the events it listens for; any one
-	When []When         // alternatives; any one is enough, and none means always
-	Need map[string]int // resources it must have, and does not spend
-	Cost map[string]int // resources paid before anything is done
-	// Drain spends a resource by a number the event carries, or all that is
-	// left if that is less. It needs at least 1 left.
-	Drain map[string]string
-	Else  Else           // what happens when the cost cannot be paid
-	Do    []D            // what it does
-	Gain  map[string]int // resources added, up to their Max
+	On               []Subject // the events it listens for; any one
+	When             []When    // alternatives; any one is enough, and none means always
+	resources.Change           // what it requires, drains and fills
+	Else             Else      // what happens when what it requires is not there
+	Do               []D       // what it does
 }
 
 // applies reports whether r is on e and one of its whens covers e's facts.
@@ -95,118 +85,67 @@ func (r Effect[D]) applies(e Event) bool {
 	return len(r.When) == 0 || slices.ContainsFunc(r.When, func(w When) bool { return w.Covers(e.Facts) })
 }
 
-// Status is its resources and the effects that spend and refill them.
+// Status is a pool of resources and the effects that use it. It ends when
+// an effect's Else says so, or when a resource named in EndsWhenEmpty is
+// empty.
 type Status[D any] struct {
-	Resources map[string]Resource
-	Effects   []Effect[D]
+	Resources     resources.Pool
+	EndsWhenEmpty []string
+	Effects       []Effect[D]
 }
 
-// Check reports the first thing wrong with c: an effect that pays or gains a
-// resource c does not declare, an unknown else, or a resource that starts
-// outside 0 to its Max. A status read from data is checked once, when it
-// is loaded.
+// Check reports the first thing wrong with c: a resource that starts
+// outside 0 to its Max, an EndsWhenEmpty that names no resource or one that
+// starts empty, an unknown else, or an effect that names a resource c does
+// not declare. A status read from data is checked once, when it is loaded.
 func (c Status[D]) Check() error {
-	for _, name := range slices.Sorted(maps.Keys(c.Resources)) {
-		r := c.Resources[name]
-		if r.Have < 0 || r.Have > r.Max {
-			return fmt.Errorf("resource %q starts at %d, outside 0 to %d", name, r.Have, r.Max)
+	if err := c.Resources.Check(); err != nil {
+		return err
+	}
+	for _, name := range c.EndsWhenEmpty {
+		r, ok := c.Resources[name]
+		if !ok {
+			return fmt.Errorf("ends when %q is empty, which is not a declared resource", name)
 		}
-		if r.WhenEmpty != Skip && r.WhenEmpty != End {
-			return fmt.Errorf("resource %q: unknown when_empty %q", name, r.WhenEmpty)
-		}
-		if r.WhenEmpty == End && r.Have == 0 {
-			return fmt.Errorf("resource %q ends the status when empty, and starts empty", name)
+		if r.Have == 0 {
+			return fmt.Errorf("ends when %q is empty, and it starts empty", name)
 		}
 	}
-	for i, r := range c.Effects {
-		if r.Else != Skip && r.Else != End {
-			return fmt.Errorf("effect %d: unknown else %q", i, r.Else)
+	for i, effect := range c.Effects {
+		if effect.Else != Skip && effect.Else != End {
+			return fmt.Errorf("effect %d: unknown else %q", i, effect.Else)
 		}
-		for _, name := range slices.Sorted(maps.Keys(r.Cost)) {
-			if _, ok := c.Resources[name]; !ok {
-				return fmt.Errorf("effect %d pays %q, which is not a declared resource", i, name)
-			}
-		}
-		for _, name := range slices.Sorted(maps.Keys(r.Need)) {
-			if _, ok := c.Resources[name]; !ok {
-				return fmt.Errorf("effect %d needs %q, which is not a declared resource", i, name)
-			}
-		}
-		for _, name := range slices.Sorted(maps.Keys(r.Drain)) {
-			if _, ok := c.Resources[name]; !ok {
-				return fmt.Errorf("effect %d drains %q, which is not a declared resource", i, name)
-			}
-		}
-		for _, name := range slices.Sorted(maps.Keys(r.Gain)) {
-			if _, ok := c.Resources[name]; !ok {
-				return fmt.Errorf("effect %d gains %q, which is not a declared resource", i, name)
-			}
+		if err := c.Resources.Declares(effect.Change); err != nil {
+			return fmt.Errorf("effect %d %w", i, err)
 		}
 	}
 	return nil
 }
 
-// Fire fires e at c. Each effect that applies and has what it needs pays its
-// cost and its drain and does its things, in effect order, each paying from
-// what the ones before it left; an effect that cannot pay does nothing, or ends
-// the status if its Else says so. Afterwards a resource that is empty
-// ends the status if its WhenEmpty says so. It returns what was done, the
-// status with its resources afterwards, and whether it ended. c is left
-// alone.
+// Fire fires e at c. Each effect that applies asks the pool for its change,
+// in effect order, each from what the ones before it left. If what it
+// requires is there, the pool is drained and filled and the effect does its
+// things; if not it does nothing, or ends the status if its Else says so.
+// It returns what was done, the status with its pool afterwards, and
+// whether it ended. c is left alone.
 func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
-	have := maps.Clone(c.Resources)
-	if have == nil {
-		have = map[string]Resource{}
-	}
+	pool := c.Resources
 	for _, effect := range c.Effects {
 		if !effect.applies(e) {
 			continue
 		}
-		if !canPay(have, effect.Cost) || !canPay(have, effect.Need) || !canDrain(have, effect.Drain) {
+		next, ok := pool.Apply(effect.Change, e.Numbers)
+		if !ok {
 			ended = ended || effect.Else == End
 			continue
 		}
-		for name, n := range effect.Cost {
-			r := have[name]
-			r.Have -= n
-			have[name] = r
-		}
-		for name, number := range effect.Drain {
-			r := have[name]
-			r.Have -= min(r.Have, max(e.Numbers[number], 0))
-			have[name] = r
-		}
+		pool = next
 		do = append(do, effect.Do...)
-		for name, n := range effect.Gain {
-			r := have[name]
-			r.Have = min(r.Have+n, r.Max)
-			have[name] = r
-		}
 	}
-	for _, r := range have {
-		ended = ended || (r.WhenEmpty == End && r.Have == 0)
+	for _, name := range c.EndsWhenEmpty {
+		ended = ended || pool[name].Have == 0
 	}
-	return do, Status[D]{Resources: have, Effects: c.Effects}, ended
-}
-
-// canDrain reports whether every resource drain names has at least 1 left.
-func canDrain(have map[string]Resource, drain map[string]string) bool {
-	for name := range drain {
-		if have[name].Have < 1 {
-			return false
-		}
-	}
-	return true
-}
-
-// canPay reports whether have holds every amount cost asks for.
-func canPay(have map[string]Resource, cost map[string]int) bool {
-	for name, n := range cost {
-		if have[name].Have < n {
-			return false
-		}
-	}
-	return true
+	return do, Status[D]{Resources: pool, EndsWhenEmpty: c.EndsWhenEmpty, Effects: c.Effects}, ended
 }
 
 // Held is the statuses one creature holds.
