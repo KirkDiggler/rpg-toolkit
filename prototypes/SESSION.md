@@ -704,3 +704,26 @@ depends on it.
   358, compile 126, resolution 249. Not in it: resistance applied to
   damage, bonus dice rolled, ability modifiers, costs of actions, pause
   and resume, reactions.
+- 2026-12-22, reactions. Kirk agreed reactions were the next thing the
+  prototype's resolution should have. Built: a reaction is an offer at a
+  point in a happening, paid from a "reactions" status (one reaction,
+  filled at turn start) through "from". Shield: Strike now reads the
+  target's armor class itself (its sheet's plus what its statuses add on
+  "armor_class"), and when a roll hits the target hears "hit" before
+  anything else; shield offers there, gives "shielded" (+5 until turn
+  start), and Strike reads the armor class again and holds the same roll
+  against it. Opportunity attack: a happening "left_reach" heard by the
+  creature beside the mover; a new step kind "strike" has the holder
+  attack a part, carried out as a strike inside the first. Example_
+  reactions: a 15 hits AC 12, shield makes it a miss against 17; the next
+  15 misses with no offer (reaction spent, shield still up); a 17 hits;
+  the fighter's opportunity attack hits the leaving goblin once and is
+  not offered the second time. Neither leaf changed; resolution is 283
+  lines. New in the seam: Table.Sheets (armor class, weapon, damage per
+  creature), because a status that has its holder attack needs a weapon
+  nobody typed in. Bends: Shield costs a reaction AND a spell slot, and
+  an effect can pay from only one other status ("from" is one name), so
+  the example's shield costs only the reaction; the caller says who is
+  "beside" the mover and that reach was left; the offer is answered on
+  the spot (no pause and resume); nothing stops a creature reacting to
+  its own reaction except the pool.

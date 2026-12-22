@@ -71,7 +71,7 @@ func Example_round() {
 		"fighter": {give("battle master", map[string]any{"dice": 1, "dc": 13})},
 		"ogre":    {},
 	}}
-	armor := map[string]int{"cleric": 15, "ogre": 11}
+	t.sheets = map[string]resolution.Sheet{"cleric": {ArmorClass: 15}, "ogre": {ArmorClass: 11}}
 	show := func(what string) {
 		fmt.Println(what)
 		for _, line := range log {
@@ -81,7 +81,7 @@ func Example_round() {
 	}
 
 	attack := func(attacker, target string, weapon facts, damage int) {
-		t.strike(resolution.Strike{Attacker: attacker, Target: target, Facts: weapon, ArmorClass: armor[target], Damage: damage})
+		t.strike(resolution.Strike{Attacker: attacker, Target: target, Facts: weapon, Damage: damage})
 	}
 	rapier := facts{"weapon": "yes", s.FacetReach: s.Melee, s.FacetFinesse: s.Yes, s.FacetEnemyBesideTarget: s.Yes}
 	sword := facts{"weapon": "yes", s.FacetReach: s.Melee}

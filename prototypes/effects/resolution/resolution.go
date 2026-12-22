@@ -83,10 +83,20 @@ func (Tested) happened()  {}
 func (Hurt) happened()    {}
 func (Offered) happened() {}
 
+// Sheet is what the Table has to know of a creature that is not a status:
+// its armor class before anything is added, and the attack it makes when a
+// status has it attack.
+type Sheet struct {
+	ArmorClass int
+	Weapon     mechanics.Facts
+	Damage     int
+}
+
 // Table is who holds what, and the carrying out of what their statuses do.
 type Table struct {
 	Book    status.Book
 	Holds   map[string]status.Held
+	Sheets  map[string]Sheet
 	Outside Outside
 	// Limit is how many steps one call may set off before it is refused.
 	// Zero means 100.
@@ -174,25 +184,54 @@ func (r *run) test(t Test) (Tested, []status.Do, error) {
 	return out, dos, nil
 }
 
-// Strike is one attack. Facts say what kind of attack it is.
+// Strike is one attack. Facts say what kind of attack it is and Damage how
+// much it does; left empty, they are the attacker's sheet's.
 type Strike struct {
 	Attacker, Target string
 	Facts            mechanics.Facts
-	ArmorClass       int
 	Damage           int
 }
 
 // Strike resolves s. The attacker and the target are asked together and
-// one d20 test is made of their answers. On a hit the attacker's statuses
-// are asked what they add, with the attack's mode as a fact, and then the
-// target hears that it was damaged. It reports whether it hit.
+// one d20 test is made of their answers, against the target's armor class:
+// its sheet's, and what its statuses add. If the roll hits, the target
+// hears "hit" before anything else, which is where a reaction goes; the
+// armor class is then read again, and the roll held against it again. On a
+// hit that stands, the attacker's statuses are asked what they add, with
+// the attack's mode as a fact, and then the target hears that it was
+// damaged. It reports whether it hit.
 func (t Table) Strike(s Strike) (bool, []Happened, error) {
 	r := &run{Table: t}
+	hit, err := r.strike(s)
+	return hit, r.happened, err
+}
+
+// armorClass is who's armor class now. Asking changes nothing.
+func (r *run) armorClass(who string) int {
+	asked, _ := r.Holds[who].Fire(mechanics.Event{Subject: "armor_class"})
+	added, _ := status.Sum(status.Of[status.Bonus](asked))
+	return r.Sheets[who].ArmorClass + added
+}
+
+func (r *run) strike(s Strike) (bool, error) {
+	if s.Facts == nil {
+		s.Facts, s.Damage = r.Sheets[s.Attacker].Weapon, r.Sheets[s.Attacker].Damage
+	}
 	parts := Parts{"attacker": {s.Attacker}, "target": {s.Target}}
-	rolled, _, err := r.test(Test{Who: s.Attacker, What: "attack", Against: s.ArmorClass, Happening: Happening{
+	rolled, _, err := r.test(Test{Who: s.Attacker, What: "attack", Against: r.armorClass(s.Target), Happening: Happening{
 		Hears: map[string]mechanics.Subject{"attacker": status.Attack, "target": status.Attacked}, Parts: parts, Facts: s.Facts}})
 	if err != nil || !rolled.Passed {
-		return false, r.happened, err
+		return false, err
+	}
+	if _, err := r.happen(Happening{Hears: map[string]mechanics.Subject{"target": "hit"}, Parts: parts, Facts: s.Facts}); err != nil {
+		return false, err
+	}
+	if now := r.armorClass(s.Target); now != rolled.Against {
+		rolled.What, rolled.Against, rolled.Passed = "attack, after the reaction", now, rolled.Total >= now
+		r.happened = append(r.happened, rolled)
+		if !rolled.Passed {
+			return false, nil
+		}
 	}
 	landed := maps.Clone(s.Facts)
 	if landed == nil {
@@ -204,12 +243,12 @@ func (t Table) Strike(s Strike) (bool, []Happened, error) {
 	// adds has to be known before the target hears how much it took.
 	dos, err := r.happen(Happening{Hears: map[string]mechanics.Subject{"attacker": status.Damage}, Parts: parts, Facts: landed, Numbers: numbers})
 	if err != nil {
-		return true, r.happened, err
+		return true, err
 	}
 	_, dice := status.Sum(status.Of[status.Bonus](dos))
 	r.happened = append(r.happened, Hurt{Attacker: s.Attacker, Target: s.Target, Damage: s.Damage, Dice: dice})
 	_, err = r.happen(Happening{Hears: map[string]mechanics.Subject{"target": status.Damaged}, Parts: parts, Facts: landed, Numbers: numbers})
-	return true, r.happened, err
+	return true, err
 }
 
 // carry carries out the steps among dos, which holder's statuses did.
@@ -315,6 +354,15 @@ func (r *run) carry(holder string, dos []status.Do, who Parts) ([]status.Do, err
 			}
 			e := mechanics.Event{Subject: "choice", Facts: mechanics.Facts{"for": offer.For, "choice": answer}}
 			if err := then(r.fire(holder, e, who)); err != nil {
+				return more, err
+			}
+		}
+	}
+	// A status that has its holder attack: a strike inside this one, with
+	// the holder's own weapon.
+	for _, attack := range status.Of[status.MakeAttack](dos) {
+		for _, target := range part(attack.To) {
+			if _, err := r.strike(Strike{Attacker: holder, Target: target}); err != nil {
 				return more, err
 			}
 		}

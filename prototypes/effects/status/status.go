@@ -181,6 +181,12 @@ type Offer struct {
 	Costs map[string]int
 }
 
+// MakeAttack has the holder attack someone: To is a part the happening
+// names. The caller carries it out, with the holder's own weapon.
+type MakeAttack struct {
+	To string
+}
+
 // Resistance halves the damage the holder takes.
 type Resistance struct{}
 
@@ -198,6 +204,7 @@ func (Apply) do()      {}
 func (End) do()        {}
 func (AskSave) do()    {}
 func (Offer) do()      {}
+func (MakeAttack) do() {}
 
 // Status is something a creature has in 5e, a condition, feature, spell or item: its resources, and
 // effects whose dos are 5e's kinds.
@@ -219,6 +226,7 @@ var kinds = map[string]func([]byte) (Do, error){
 	"end":        read[End],
 	"save":       read[AskSave],
 	"offer":      read[Offer],
+	"strike":     read[MakeAttack],
 }
 
 // subjects and facets are the words a status may use in an on and in a
@@ -227,7 +235,7 @@ var kinds = map[string]func([]byte) (Do, error){
 // came from examples and nothing in this package reads them.
 var (
 	subjects = set(Attack, Attacked, Damage, Damaged, Save, Check, AbilityScore, Speed, TurnStart, TurnEnd,
-		mechanics.Ends, "armor_class", "cast", "doused", "stood_up", "save_result", "choice", "short_rest", "inspire", "long_rest")
+		mechanics.Ends, "armor_class", "cast", "doused", "stood_up", "save_result", "choice", "short_rest", "inspire", "long_rest", "hit", "left_reach")
 	facets = set(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType, FacetMode,
 		FacetEnemyBesideTarget, "ally_beside_target", "armored", "seen", "weapon", "target_marked",
 		"target_hurt", "save", "for", "choice")

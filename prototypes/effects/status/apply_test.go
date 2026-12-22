@@ -42,6 +42,7 @@ const book = `{
 type table struct {
 	book    s.Book
 	holds   map[string]s.Held
+	sheets  map[string]resolution.Sheet
 	rolls   *[]int    // the d20s to come, in order
 	answers *[]bool   // the answers to offers to come, in order
 	log     *[]string // what was rolled, offered and dealt
@@ -63,7 +64,7 @@ func (t table) Choose(string, s.Offer) bool {
 
 // real is the resolution.Table this one stands for.
 func (t table) real() resolution.Table {
-	return resolution.Table{Book: t.book, Holds: t.holds, Outside: t}
+	return resolution.Table{Book: t.book, Holds: t.holds, Sheets: t.sheets, Outside: t}
 }
 
 // fire makes e happen to holder, with who as the other parts, and writes
