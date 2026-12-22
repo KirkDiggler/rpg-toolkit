@@ -1,0 +1,136 @@
+package status_test
+
+import (
+	"encoding/json"
+	"fmt"
+
+	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
+	s "github.com/KirkDiggler/rpg-toolkit/prototypes/effects/status"
+)
+
+// A survey: more features from levels 1 to 3, and some made-up items, written
+// in today's shape with nothing added to either package. Each one here loads
+// and runs. The words they use that status does not name (armor_class,
+// armored, seen, target_marked, target_hurt, weapon) are plain strings: the
+// leaf matches them all the same.
+const survey = `{
+  "defense": {"rules": [
+    {"on": ["armor_class"], "when": [{"armored": ["yes"]}], "do": [{"kind": "bonus", "amount": 1}]}
+  ]},
+  "shield of faith": {"rules": [
+    {"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 2}]}
+  ]},
+  "danger sense": {"rules": [
+    {"on": ["save"], "when": [{"ability": ["dex"], "seen": ["yes"]}], "do": [{"kind": "mode", "toward": "advantage"}]}
+  ]},
+  "hunter's mark": {"rules": [
+    {"on": ["damage"], "when": [{"target_marked": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d6"}]}
+  ]},
+  "colossus slayer": {"resources": {"use": {"max": 1, "start": 1}}, "rules": [
+    {"on": ["damage"], "when": [{"weapon": ["yes"], "target_hurt": ["yes"]}],
+     "cost": {"use": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]},
+    {"on": ["turn_start"], "gain": {"use": 1}}
+  ]},
+  "divine favor": {"rules": [
+    {"on": ["damage"], "when": [{"weapon": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d4"}]}
+  ]},
+  "dodging": {"resources": {"never": {"max": 1, "start": 0}}, "rules": [
+    {"on": ["attacked"], "when": [{"seen": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]},
+    {"on": ["save"], "when": [{"ability": ["dex"]}], "do": [{"kind": "mode", "toward": "advantage"}]},
+    {"on": ["turn_start"], "cost": {"never": 1}, "else": "end"}
+  ]},
+  "guiding bolt's mark": {"resources": {"mark": {"max": 1, "start": 1}}, "rules": [
+    {"on": ["attacked"], "cost": {"mark": 1}, "do": [{"kind": "mode", "toward": "advantage"}]}
+  ]},
+  "stormcaller's ring": {"resources": {"charge": {"max": 1, "start": 0}}, "rules": [
+    {"on": ["damaged"], "when": [{"type": ["lightning"]}], "do": [{"kind": "resistance"}], "gain": {"charge": 1}},
+    {"on": ["damage"], "cost": {"charge": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]}
+  ]},
+  "coward's buckler": {"resources": {"guard": {"max": 1, "start": 1}}, "rules": [
+    {"on": ["attack"], "cost": {"guard": 1}},
+    {"on": ["armor_class"], "cost": {"guard": 1}, "do": [{"kind": "bonus", "amount": 2}]},
+    {"on": ["turn_start"], "gain": {"guard": 1}}
+  ]}
+}`
+
+// surveyed loads the named entries of survey.
+func surveyed(names ...string) s.Held {
+	var byName map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(survey), &byName); err != nil {
+		panic(err)
+	}
+	var held s.Held
+	for _, name := range names {
+		c, err := s.Decode(byName[name])
+		if err != nil {
+			panic(fmt.Sprintf("%s: %v", name, err))
+		}
+		held = append(held, c)
+	}
+	return held
+}
+
+// What fits today, run.
+func Example_survey() {
+	plus := func(held s.Held, e mechanics.Event) string {
+		amount, dice := s.Sum(s.Of[s.Bonus](ask(held, e)))
+		return fmt.Sprintf("+%d %v", amount, dice)
+	}
+
+	// A number on armor class is a new event name and nothing else.
+	fighter := surveyed("defense", "shield of faith")
+	fmt.Println("ac in armor:", plus(fighter, ev("armor_class", facts{"armored": "yes"})))
+	fmt.Println("ac out of armor:", plus(fighter, ev("armor_class", facts{"armored": "no"})))
+
+	// A fact about the target is one more fact, if somebody supplies it.
+	ranger := surveyed("hunter's mark", "colossus slayer")
+	fmt.Println("marked and hurt:", plus(ranger, ev(s.Damage, facts{"weapon": "yes", "target_marked": "yes", "target_hurt": "yes"})))
+	fmt.Println("neither:", plus(ranger, ev(s.Damage, facts{"weapon": "yes", "target_marked": "no", "target_hurt": "no"})))
+
+	// An item that charges when its holder is hit by lightning.
+	ring := surveyed("stormcaller's ring")
+	fmt.Println("ring, before:", plus(ring, ev(s.Damage, nil)))
+	dos, ring := ring.Fire(ev(s.Damaged, facts{s.FacetType: "lightning"}))
+	fmt.Println("ring, struck by lightning: resists", len(s.Of[s.Resistance](dos)) > 0)
+	dos, ring = ring.Fire(ev(s.Damage, nil))
+	_, dice := s.Sum(s.Of[s.Bonus](dos))
+	fmt.Println("ring, next damage:", dice)
+	fmt.Println("ring, the one after:", plus(ring, ev(s.Damage, nil)))
+
+	// Used once: it works, but the spent mark is still held afterwards.
+	marked := surveyed("guiding bolt's mark")
+	dos, marked = marked.Fire(ev(s.Attacked, nil))
+	fmt.Println("mark, first attack:", s.Cancel(s.Of[s.Mode](dos)))
+	dos, marked = marked.Fire(ev(s.Attacked, nil))
+	fmt.Println("mark, second attack:", s.Cancel(s.Of[s.Mode](dos)), "- still held:", len(marked) == 1)
+
+	// Ends at turn start: only by a cost that can never be paid.
+	dodger := surveyed("dodging")
+	fmt.Println("dodging, attacked:", s.Cancel(s.Of[s.Mode](ask(dodger, ev(s.Attacked, facts{"seen": "yes"})))))
+	_, dodger = dodger.Fire(ev(s.TurnStart, nil))
+	fmt.Println("dodging, after turn start: held", len(dodger) == 1)
+
+	// +2 armor class until you attack: asking pays nothing, attacking does.
+	buckler := surveyed("coward's buckler")
+	fmt.Println("buckler:", plus(buckler, ev("armor_class", nil)), "and asked again:", plus(buckler, ev("armor_class", nil)))
+	_, buckler = buckler.Fire(ev(s.Attack, nil))
+	fmt.Println("buckler, after attacking:", plus(buckler, ev("armor_class", nil)))
+	_, buckler = buckler.Fire(ev(s.TurnStart, nil))
+	fmt.Println("buckler, next turn:", plus(buckler, ev("armor_class", nil)))
+	// Output:
+	// ac in armor: +3 []
+	// ac out of armor: +2 []
+	// marked and hurt: +0 [1d6 1d8]
+	// neither: +0 []
+	// ring, before: +0 []
+	// ring, struck by lightning: resists true
+	// ring, next damage: [1d8]
+	// ring, the one after: +0 []
+	// mark, first attack: advantage
+	// mark, second attack: normal - still held: true
+	// dodging, attacked: disadvantage
+	// dodging, after turn start: held false
+	// buckler: +2 [] and asked again: +2 []
+	// buckler, after attacking: +0 []
+	// buckler, next turn: +2 []
+}

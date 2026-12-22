@@ -242,3 +242,18 @@ depends on it.
   listeners are what he noticed too. `Resource.Refresh` is gone: a rule is
   the only thing that listens. Sneak attack refills by a rule (on turn_start,
   gain 1; gain stops at Max).
+- 2026-12-21, survey: Kirk: think about the effects levels 1 to 3 will want,
+  and custom items; see how they fit; review together. survey_test.go writes
+  ten more in today's shape with nothing added to either package, and runs
+  them: Defense, Shield of Faith, Danger Sense, Hunter's Mark, Colossus
+  Slayer, Divine Favor, Dodging, Guiding Bolt's mark, and two items
+  (Stormcaller's Ring, Coward's Buckler). Started from the story's own check
+  (rpg-project#1859, comment of 17 December). Found by writing them: armor
+  class is a new event name and nothing else; ending with no cost can only be
+  said as a cost that can never be paid (Dodging); a mark used once stays
+  held, spent (Guiding Bolt); the buckler's bonus works only because asking
+  spends nothing. Did not fit, by reading, not tried: amounts that are worked
+  out (level, ability, proficiency, a resource, a spell slot); the holder
+  choosing; someone else's event; resources the creature owns; new kinds
+  (critical range, reroll, set, times 0 or 2, auto-crit, auto-succeed);
+  things that are not a push (Cunning Action, Second Wind, Action Surge).
