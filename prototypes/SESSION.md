@@ -608,12 +608,12 @@ depends on it.
   of value; a status given from outside the book.
 - 2026-12-22, exit list item 9, the table has a seam. The table left the
   tests: status.Table{Book, Holds, Outside, Limit}, one verb, Fire(holder,
-  event, parts), 153 lines. Outside is the whole seam, two methods: Roll
+  event, parts), 173 lines. Outside is the whole seam, two methods: Roll
   (a d20) and Choose (who, offer). What happened comes back as values
   (Dealt, Saved, Offered), not callbacks: the table takes damage off
-  nobody. The tests' table is now a 48-line adapter (lists of rolls and
+  nobody. The tests' table is now a 49-line adapter (lists of rolls and
   answers; formats what happened), and every earlier example passes
-  through the real one with its output unchanged. Of the 153 lines, 15
+  through the real one with its output unchanged. Of the 173 lines, 14
   are 5e (the saving throw); the rest is courier work that knows only the
   step kinds. It refuses, as errors: a status that cannot be given; an end
   naming nothing; a step for a part the event did not name; a save or
