@@ -157,6 +157,18 @@ type End struct {
 	To     string
 }
 
+// AskSave makes someone roll a saving throw: To is "holder" or a part the
+// event names, Ability is what they save with, and DC is what they must
+// meet. The caller carries it out, and then fires "save_result" back at the
+// status that asked, with the fact "save" ("passed" or "failed") and the
+// fact "for" set to For, so the asker's other effects can go on from there.
+type AskSave struct {
+	To      string
+	Ability mechanics.Value
+	DC      int
+	For     mechanics.Value
+}
+
 // Resistance halves the damage the holder takes.
 type Resistance struct{}
 
@@ -172,6 +184,7 @@ func (Move) do()       {}
 func (Show) do()       {}
 func (Apply) do()      {}
 func (End) do()        {}
+func (AskSave) do()    {}
 
 // Status is something a creature has in 5e, a condition, feature, spell or item: its resources, and
 // effects whose dos are 5e's kinds.
@@ -191,6 +204,7 @@ var kinds = map[string]func([]byte) (Do, error){
 	"show":       read[Show],
 	"apply":      read[Apply],
 	"end":        read[End],
+	"save":       read[AskSave],
 }
 
 // subjects and facets are the words a status may use in an on and in a

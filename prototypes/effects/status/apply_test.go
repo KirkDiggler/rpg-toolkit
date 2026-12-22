@@ -41,6 +41,15 @@ const book = `{
 type table struct {
 	book  s.Book
 	holds map[string]s.Held
+	rolls *[]int    // the d20s to come, in order
+	log   *[]string // what was rolled and what damage was dealt
+}
+
+// roll takes the next d20.
+func (t table) roll() int {
+	next := (*t.rolls)[0]
+	*t.rolls = (*t.rolls)[1:]
+	return next
 }
 
 // fire fires e at holder, keeps what it holds afterwards, and carries out
@@ -85,6 +94,38 @@ func (t table) carry(holder string, dos []s.Do, who map[string][]string) {
 			})
 			t.holds[to] = after
 			t.carry(to, last, who)
+		}
+	}
+	for _, deal := range s.Of[s.DealDamage](dos) {
+		for _, to := range part(deal.To) {
+			*t.log = append(*t.log, fmt.Sprintf("%s takes %d %s", to, deal.Amount, deal.Type))
+		}
+	}
+	// A save is a step: the saver's own statuses are asked, the die is
+	// rolled, and the result goes back to the asker as an event.
+	for _, save := range s.Of[s.AskSave](dos) {
+		for _, saver := range part(save.To) {
+			asked := ask(t.holds[saver], ev(s.Save, facts{s.FacetAbility: save.Ability}))
+			mode := s.Cancel(s.Of[s.Mode](asked))
+			bonus, _ := s.Sum(s.Of[s.Bonus](asked))
+			rolled := t.roll()
+			switch mode {
+			case s.ModeAdvantage:
+				rolled = max(rolled, t.roll())
+			case s.ModeDisadvantage:
+				rolled = min(rolled, t.roll())
+			}
+			result := mechanics.Value("failed")
+			if len(s.Of[s.AutoFail](asked)) == 0 && rolled+bonus >= save.DC {
+				result = "passed"
+			}
+			*t.log = append(*t.log, fmt.Sprintf("%s saves with %s, %s: %d against %d, %s", saver, save.Ability, mode, rolled+bonus, save.DC, result))
+			back := maps.Clone(who)
+			if back == nil {
+				back = map[string][]string{}
+			}
+			back["saver"] = []string{saver}
+			t.fire(holder, ev("save_result", facts{"for": save.For, "save": result}), back)
 		}
 	}
 }

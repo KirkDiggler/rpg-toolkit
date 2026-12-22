@@ -446,3 +446,23 @@ depends on it.
   spell is given to the caster, fired, and taken away). Consequence to
   check with Kirk: a frenzy given again while one is held now leaves
   exhaustion, because the first one ended.
+- 2026-12-21, cleaned: the facts-as-params experiment is gone
+  (Status.Params, With, its test); holes do that job. An event or fact name
+  the rulebook does not have is refused when a status is read (two lists in
+  status; several words have no constant yet). Left as they were:
+  resistance and auto_fail, still with no fields and no combine rule.
+- 2026-12-21, step 4 of 4, saves that change things: a save is a step. An
+  effect asks for one (kind "save": who, ability, DC, and what it is for);
+  the table asks the saver's own statuses about the save (mode, bonus,
+  auto-fail), rolls, and fires "save_result" back at the status that asked,
+  with the facts "save" (passed or failed) and "for"; the asker's other
+  effects go on from there by an ordinary when. The saver comes back as a
+  part of the event, "saver". Nothing in either leaf. Example_saves: the
+  wolf's bite knocks prone only on a failed save; burning hands deals 6 or
+  3 by the save, the barbarian's danger sense gives it advantage, and a
+  paralyzed ghoul fails on a 19; concentration now asks its own save. The
+  table also logs damage, its first carrying out of that kind. Not done:
+  "half" is a number the caster gives ($half), not half of what was rolled;
+  bonus dice on a save are not rolled (bless's 1d4 is ignored); no ability
+  modifier or proficiency; the DC is fixed in the data. The table is 80
+  lines of test code and now holds real 5e rules (how a save is resolved).
