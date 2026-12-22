@@ -625,3 +625,20 @@ depends on it.
   place); "everyone" is everyone the table has heard of; a link's value
   is still made by the caller; the attack walk (item 4) still does not go
   through the table; mode on a save is rolled here but bonus dice are not.
+- 2026-12-22, exit list item 8, a whole round (and the rest of item 4).
+  Example_round: four creatures, one book of six statuses, every event
+  through the Table. The cleric blesses the rogue and fighter under one
+  link; the rogue hits the ogre with 1d4 to hit and 1d6 sneak attack; the
+  fighter hits, is offered trip attack, the ogre fails its save and is
+  prone; the prone ogre attacks the cleric with disadvantage and hits;
+  the cleric fails the concentration save and bless leaves everyone; the
+  rogue's next attack has advantage on the prone ogre, no bless, and
+  sneak attack again. It ran right the first time, with no change to any
+  package. Found: an attack is four events at two creatures in a fixed
+  order (attack, attacked, roll, damage, damaged), with the mode carried
+  from the first pair to the second. That is 25 lines written in the
+  example: Table.Fire fires at one holder and nothing in the packages
+  knows what an attack is. It is the same kind of thing as the saving
+  throw, which is in the Table. Also: the caller still types in the facts
+  (enemy_beside_target, reach); bonus dice are listed, not rolled; turn
+  order is the example's.
