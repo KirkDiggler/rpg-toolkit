@@ -181,18 +181,6 @@ type Offer struct {
 	Costs map[string]int
 }
 
-// Spend drains Amount of Resource from another status the holder has, the
-// one called From: a pool that several statuses share, such as spell slots.
-// The caller carries it out, and then fires "spent" back at the status that
-// asked, with the fact "spent" ("yes" or "no") and the fact "for" set to
-// For.
-type Spend struct {
-	From     string
-	Resource string
-	Amount   int
-	For      mechanics.Value
-}
-
 // Resistance halves the damage the holder takes.
 type Resistance struct{}
 
@@ -210,7 +198,6 @@ func (Apply) do()      {}
 func (End) do()        {}
 func (AskSave) do()    {}
 func (Offer) do()      {}
-func (Spend) do()      {}
 
 // Status is something a creature has in 5e, a condition, feature, spell or item: its resources, and
 // effects whose dos are 5e's kinds.
@@ -232,7 +219,6 @@ var kinds = map[string]func([]byte) (Do, error){
 	"end":        read[End],
 	"save":       read[AskSave],
 	"offer":      read[Offer],
-	"spend":      read[Spend],
 }
 
 // subjects and facets are the words a status may use in an on and in a
@@ -241,10 +227,10 @@ var kinds = map[string]func([]byte) (Do, error){
 // came from examples and nothing in this package reads them.
 var (
 	subjects = set(Attack, Attacked, Damage, Damaged, Save, Check, AbilityScore, Speed, TurnStart, TurnEnd,
-		mechanics.Ends, "armor_class", "cast", "doused", "stood_up", "save_result", "choice", "short_rest", "inspire", "spent", "long_rest")
+		mechanics.Ends, "armor_class", "cast", "doused", "stood_up", "save_result", "choice", "short_rest", "inspire", "long_rest")
 	facets = set(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType, FacetMode,
 		FacetEnemyBesideTarget, "ally_beside_target", "armored", "seen", "weapon", "target_marked",
-		"target_hurt", "save", "for", "choice", "spent")
+		"target_hurt", "save", "for", "choice")
 )
 
 // set is the words given, as a set.
@@ -267,6 +253,7 @@ type statusData struct {
 	Effects       []struct {
 		On    []mechanics.Subject          `json:"on"`
 		When  []mechanics.When             `json:"when"`
+		From  string                       `json:"from"`
 		Drain map[string]resources.Amount  `json:"drain"`
 		Fill  map[string]resources.Amount  `json:"fill"`
 		Do    []map[string]json.RawMessage `json:"do"`
@@ -301,12 +288,12 @@ func Decode(data []byte) (Status, error) {
 		}
 		for _, when := range r.When {
 			for _, facet := range slices.Sorted(maps.Keys(when)) {
-				if _, own := in.Resources[string(facet)]; !facets[facet] && !own {
+				if _, own := in.Resources[string(facet)]; !facets[facet] && !own && r.From == "" {
 					return Status{}, fmt.Errorf("effect %d: unknown fact %q", i, facet)
 				}
 			}
 		}
-		effect := mechanics.Effect[Do]{On: r.On, When: r.When,
+		effect := mechanics.Effect[Do]{On: r.On, When: r.When, From: r.From,
 			Change: resources.Change{Drain: r.Drain, Fill: r.Fill}}
 		for j, rec := range r.Do {
 			var kind string

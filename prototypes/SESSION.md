@@ -572,3 +572,20 @@ depends on it.
   is what keeps the offer honest; "spend" names the other status by name,
   so the two are coupled by a string. The table is 135 lines and now
   drains pools itself.
+- 2026-12-22, one way to pay. Kirk: "Drain could be shorthand for spend
+  from my pool. Is there a reason we cannot just use spend? Maybe default
+  to same pool?" The reason not to use spend for everything: spend is a
+  step (a do, answered by an event), so sneak attack would become two
+  effects. The other way round works: drain stays the one way, and an
+  effect may say "from": another status the holder has. Its drain, fill
+  and when then work on that status's pool; no from means its own. The
+  leaf can do this itself because Held already holds all of a creature's
+  statuses: the firing loop moved from Status to Held (mechanics 162 to
+  189 lines). Gone: the spend kind, the "spent" event, and the table's
+  draining and cost checking (table 130 to 98 lines). Divine smite is two
+  effects, like trip attack; shield of faith is one. Bends: "from" ties
+  two statuses by a name, and nothing checks at load that the other
+  status or its resource exists: a missing one means the effect quietly
+  does nothing (shown: with the slots taken away, the cast gives nothing);
+  a when under "from" skips the fact-name check, so a typo there is not
+  caught; with two held statuses of the same name, "from" takes the first.

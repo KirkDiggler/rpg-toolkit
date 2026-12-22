@@ -8,24 +8,21 @@ import (
 	s "github.com/KirkDiggler/rpg-toolkit/prototypes/effects/status"
 )
 
-// A pool two statuses share. The slots are a status of their own; divine
-// smite and a spell each ask to spend from it, and go on if they could.
+// A pool two statuses share. The slots are a status of their own. Divine
+// smite and a spell each have effects that work "from" it: they drain it,
+// and their whens read it, as if it were their own.
 const shared = `{
   "spell slots": {"resources": {"slots": {"max": "$slots", "start": "$slots"}}, "effects": [
     {"on": ["long_rest"], "fill": {"slots": "all"}}
   ]},
   "divine smite": {"effects": [
-    {"on": ["damage"], "when": [{"weapon": ["yes"]}],
+    {"on": ["damage"], "from": "spell slots", "when": [{"weapon": ["yes"], "slots": ["some"]}],
      "do": [{"kind": "offer", "to": "holder", "for": "divine smite", "costs": {"slots": 1}}]},
-    {"on": ["choice"], "when": [{"for": ["divine smite"], "choice": ["yes"]}],
-     "do": [{"kind": "spend", "from": "spell slots", "resource": "slots", "amount": 1, "for": "divine smite"}]},
-    {"on": ["spent"], "when": [{"for": ["divine smite"], "spent": ["yes"]}],
-     "do": [{"kind": "bonus", "dice": "2d8"}]}
+    {"on": ["choice"], "from": "spell slots", "when": [{"for": ["divine smite"], "choice": ["yes"]}],
+     "drain": {"slots": 1}, "do": [{"kind": "bonus", "dice": "2d8"}]}
   ]},
   "shield of faith": {"effects": [
-    {"on": ["cast"],
-     "do": [{"kind": "spend", "from": "spell slots", "resource": "slots", "amount": 1, "for": "shield of faith"}]},
-    {"on": ["spent"], "when": [{"for": ["shield of faith"], "spent": ["yes"]}],
+    {"on": ["cast"], "from": "spell slots", "drain": {"slots": 1},
      "do": [{"kind": "apply", "status": "shielded", "to": "holder"}]}
   ]},
   "shielded": {"effects": [
@@ -50,7 +47,14 @@ func Example_sharedPool() {
 	t := table{book: b, answers: &answers, log: &log, holds: map[string]s.Held{
 		"paladin": {give("spell slots", map[string]any{"slots": 2}), give("divine smite", nil), give("shield of faith", nil)},
 	}}
-	slots := func() int { return t.holds["paladin"][0].Resources["slots"].Have }
+	slots := func() any {
+		for _, held := range t.holds["paladin"] {
+			if held.Name == "spell slots" {
+				return held.Resources["slots"].Have
+			}
+		}
+		return "none"
+	}
 	step := func(what string, e mechanics.Subject, eventFacts facts) {
 		dos := t.fire("paladin", ev(e, eventFacts), nil)
 		_, added := s.Sum(s.Of[s.Bonus](dos))
@@ -59,27 +63,27 @@ func Example_sharedPool() {
 			fmt.Println("  ", line)
 		}
 		log = log[:0]
-		fmt.Printf("   adds %v, slots left %d, holds %v\n", added, slots(), t.names("paladin"))
+		fmt.Printf("   adds %v, slots left %v, holds %v\n", added, slots(), t.names("paladin"))
 	}
 	step("the paladin hits:", "damage", facts{"weapon": "yes"})
 	step("casts shield of faith:", "cast", nil)
 	step("hits again:", "damage", facts{"weapon": "yes"})
 	step("casts shield of faith again:", "cast", nil)
 	step("a long rest:", "long_rest", nil)
+	t.holds["paladin"] = t.holds["paladin"][1:]
+	step("with the slots taken away, casts:", "cast", nil)
 	// Output:
 	// the paladin hits:
 	//    paladin is offered divine smite for 1 slots: yes
-	//    paladin spends 1 slots for divine smite: yes
 	//    adds [2d8], slots left 1, holds [spell slots divine smite shield of faith]
 	// casts shield of faith:
-	//    paladin spends 1 slots for shield of faith: yes
 	//    adds [], slots left 0, holds [spell slots divine smite shield of faith shielded]
 	// hits again:
-	//    paladin is not offered divine smite: no slots
 	//    adds [], slots left 0, holds [spell slots divine smite shield of faith shielded]
 	// casts shield of faith again:
-	//    paladin spends 1 slots for shield of faith: no
 	//    adds [], slots left 0, holds [spell slots divine smite shield of faith shielded]
 	// a long rest:
 	//    adds [], slots left 2, holds [spell slots divine smite shield of faith shielded]
+	// with the slots taken away, casts:
+	//    adds [], slots left none, holds [divine smite shield of faith shielded]
 }

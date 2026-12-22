@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
-	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/resources"
 	s "github.com/KirkDiggler/rpg-toolkit/prototypes/effects/status"
 )
 
@@ -136,12 +135,6 @@ func (t table) carry(holder string, dos []s.Do, who map[string][]string) []s.Do 
 	// to the status that offered as an event.
 	for _, offer := range s.Of[s.Offer](dos) {
 		for _, chooser := range part(offer.To) {
-			// What an offer costs may sit in another status the chooser
-			// holds. If it is not there, the offer is not made.
-			if short := t.cannotPay(chooser, offer.Costs); short != "" {
-				*t.log = append(*t.log, fmt.Sprintf("%s is not offered %s: no %s", chooser, offer.For, short))
-				continue
-			}
 			answer := mechanics.Value("no")
 			if (*t.answers)[0] {
 				answer = "yes"
@@ -155,39 +148,7 @@ func (t table) carry(holder string, dos []s.Do, who map[string][]string) []s.Do 
 			more = append(more, t.fire(holder, ev("choice", facts{"for": offer.For, "choice": answer}), who)...)
 		}
 	}
-	// Spending from another status's pool is a step: the pool is drained
-	// by the table, and whether it could be goes back as an event.
-	for _, spend := range s.Of[s.Spend](dos) {
-		spent := mechanics.Value("no")
-		for i, held := range t.holds[holder] {
-			if held.Name != spend.From {
-				continue
-			}
-			change := resources.Change{Drain: map[string]resources.Amount{spend.Resource: {N: spend.Amount}}}
-			if after, err := held.Resources.Apply(change, nil); err == nil {
-				t.holds[holder][i].Resources = after
-				spent = "yes"
-			}
-		}
-		*t.log = append(*t.log, fmt.Sprintf("%s spends %d %s for %s: %s", holder, spend.Amount, spend.Resource, spend.For, spent))
-		more = append(more, t.fire(holder, ev("spent", facts{"for": spend.For, "spent": spent}), who)...)
-	}
 	return more
-}
-
-// cannotPay names the first resource in costs that who does not have enough
-// of, across everything who holds. It is empty when who can pay.
-func (t table) cannotPay(who string, costs map[string]int) string {
-	for _, name := range slices.Sorted(maps.Keys(costs)) {
-		have := 0
-		for _, held := range t.holds[who] {
-			have += held.Resources[name].Have
-		}
-		if have < costs[name] {
-			return name
-		}
-	}
-	return ""
 }
 
 // names lists what someone holds.

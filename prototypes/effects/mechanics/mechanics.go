@@ -65,10 +65,13 @@ func (w When) Covers(facts Facts) bool {
 // nothing. D is
 // whatever the rulebook's effects do; the leaf never looks inside one.
 type Effect[D any] struct {
-	On               []Subject // the events it listens for; any one
-	When             []When    // alternatives; any one is enough, and none means always
-	resources.Change           // what it drains and fills
-	Do               []D       // what it does
+	On   []Subject // the events it listens for; any one
+	When []When    // alternatives; any one is enough, and none means always
+	// From names another status the holder has. The effect then drains,
+	// fills and reads that status's pool, not its own. Empty means its own.
+	From             string
+	resources.Change     // what it drains and fills
+	Do               []D // what it does
 }
 
 // applies reports whether r is on e and one of its whens covers e's facts.
@@ -121,6 +124,9 @@ func (c Status[D]) Check() error {
 		return fmt.Errorf("unknown again %q", c.Again)
 	}
 	for i, effect := range c.Effects {
+		if effect.From != "" {
+			continue // the other status is not known until both are held
+		}
 		if err := c.Resources.Declares(effect.Change); err != nil {
 			return fmt.Errorf("effect %d %w", i, err)
 		}
@@ -140,26 +146,61 @@ func (c Status[D]) Check() error {
 // what was done, the status with its pool afterwards, and whether it ended.
 // c is left alone.
 func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
-	pool := c.Resources
-	arrived := withLevels(e, c.Resources)
-	for _, effect := range c.Effects {
-		if !effect.applies(arrived) {
-			continue
+	dos, pools, over := Held[D]{c}.fire(e)
+	return dos[0], c.with(pools[0]), over[0]
+}
+
+// with is c with pool as its resources.
+func (c Status[D]) with(pool resources.Pool) Status[D] {
+	c.Resources = pool
+	return c
+}
+
+// fire fires e at everything held. For each status, in order, it returns
+// what the status does, its pool afterwards, and whether it ended. An
+// effect with a From works on that status's pool; if no status of that name
+// is held, the effect does nothing.
+func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, ended []bool) {
+	dos, pools, ended = make([][]D, len(h)), make([]resources.Pool, len(h)), make([]bool, len(h))
+	for i, c := range h {
+		pools[i] = c.Resources
+	}
+	for i, c := range h {
+		for _, effect := range c.Effects {
+			at := i
+			if effect.From != "" {
+				at = slices.IndexFunc(h, func(other Status[D]) bool { return other.Name == effect.From })
+				if at < 0 {
+					continue
+				}
+			}
+			arrived := withLevels(e, c.Resources)
+			if at != i {
+				arrived = withLevels(arrived, h[at].Resources)
+			}
+			if !effect.applies(arrived) {
+				continue
+			}
+			next, err := pools[at].Apply(effect.Change, e.Numbers)
+			if short := (*resources.Short)(nil); errors.As(err, &short) {
+				continue
+			}
+			if err != nil {
+				continue // the other status does not have that resource
+			}
+			pools[at] = next
+			dos[i] = append(dos[i], effect.Do...)
 		}
-		next, err := pool.Apply(effect.Change, e.Numbers)
-		if short := (*resources.Short)(nil); errors.As(err, &short) {
-			continue
+	}
+	for i, c := range h {
+		for _, name := range c.EndsWhenEmpty {
+			ended[i] = ended[i] || pools[i][name].Have == 0
 		}
-		pool = next
-		do = append(do, effect.Do...)
+		if ended[i] {
+			dos[i] = append(dos[i], c.last()...)
+		}
 	}
-	for _, name := range c.EndsWhenEmpty {
-		ended = ended || pool[name].Have == 0
-	}
-	if ended {
-		do = append(do, c.last()...)
-	}
-	return do, Status[D]{Name: c.Name, Link: c.Link, Given: c.Given, Again: c.Again, Resources: pool, EndsWhenEmpty: c.EndsWhenEmpty, Effects: c.Effects}, ended
+	return dos, pools, ended
 }
 
 // Empty and Some are the two values a when can ask of one of the status's
@@ -209,13 +250,13 @@ type Held[D any] []Status[D]
 // what is held afterwards: each status with its resources as they are
 // now, without the ones that ended.
 func (h Held[D]) Fire(e Event) ([]D, Held[D]) {
+	dos, pools, ended := h.fire(e)
 	var do []D
 	after := make(Held[D], 0, len(h))
-	for _, c := range h {
-		d, next, ended := c.Fire(e)
-		do = append(do, d...)
-		if !ended {
-			after = append(after, next)
+	for i, c := range h {
+		do = append(do, dos[i]...)
+		if !ended[i] {
+			after = append(after, c.with(pools[i]))
 		}
 	}
 	return do, after
