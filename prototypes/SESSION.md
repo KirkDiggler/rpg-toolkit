@@ -642,3 +642,23 @@ depends on it.
   throw, which is in the Table. Also: the caller still types in the facts
   (enemy_beside_target, reach); bonus dice are listed, not rolled; turn
   order is the example's.
+- 2026-12-22, the attack and resolution. Kirk: "attack not having a place
+  in here seems like the biggest thing... feels like there is an
+  adjustment somewhere that could make it clean", and named dodge (first
+  written here with a literal "side": "against_holder", later the paired
+  name "attacked"). Two things seen: a happening has two sides and the
+  Table fires at one holder (the caller splits and stitches); and an
+  attack roll and a save are one procedure. Kirk: "How does resolution
+  fit in here? That is the normal roller right?" Looked up
+  rulebooks/dnd5e/resolution (66 files, about 11,400 code lines): one
+  interaction at a time, everyone passed in, one bus shared; machines for
+  strike, save, contest, action, activation, movement, boundary; a machine
+  yields Gather (ask and fold), Request (run another machine), Pause,
+  Done; the roller is handed in. So the Table is a small stand-in for
+  Resolve, and the attack's home is the strike machine. WITHDRAWN: putting
+  a d20 test in the Table. KEPT, and stronger: one happening delivered to
+  every part, since resolution already asks everyone together. The Table
+  should shrink. Kirk: resolution "has went unchecked for a long time. It
+  works but I am sure there is room for improvement." Item 10 (reading
+  how resolution uses today's effects, noting cleanup candidates) comes
+  before any more Table changes.
