@@ -324,7 +324,56 @@ func (b Book) Give(name string, params map[string]any) (Status, error) {
 	if err != nil {
 		return Status{}, fmt.Errorf("%s: %w", name, err)
 	}
-	out.Name = name
+	out.Name, out.Given = name, params
+	return out, nil
+}
+
+// Data is a held status as it is stored: not what it is, which the book
+// knows, but which one it is and where it has got to.
+type Data struct {
+	Name string         `json:"name"`
+	Link string         `json:"link,omitempty"`
+	With map[string]any `json:"with,omitempty"`
+	Have map[string]int `json:"have,omitempty"`
+}
+
+// ToData is st as it is stored: its name, its link, what it was given with,
+// and what each of its resources has left. It fails on a status with no
+// name, which did not come from a book and so cannot be found again.
+func ToData(st Status) (Data, error) {
+	if st.Name == "" {
+		return Data{}, fmt.Errorf("a status with no name cannot be saved")
+	}
+	out := Data{Name: st.Name, Link: st.Link, With: st.Given}
+	for name, r := range st.Resources {
+		if out.Have == nil {
+			out.Have = map[string]int{}
+		}
+		out.Have[name] = r.Have
+	}
+	return out, nil
+}
+
+// Load gives the saved status from b again and puts its resources back
+// where they were. It fails on whatever Give refuses, on a saved resource
+// the status no longer declares, and on an amount outside 0 to its Max.
+func (b Book) Load(saved Data) (Status, error) {
+	out, err := b.Give(saved.Name, saved.With)
+	if err != nil {
+		return Status{}, err
+	}
+	out.Link = saved.Link
+	for _, name := range slices.Sorted(maps.Keys(saved.Have)) {
+		r, ok := out.Resources[name]
+		if !ok {
+			return Status{}, fmt.Errorf("%s: saved resource %q is not declared", saved.Name, name)
+		}
+		r.Have = saved.Have[name]
+		out.Resources[name] = r
+	}
+	if err := out.Check(); err != nil {
+		return Status{}, fmt.Errorf("%s: %w", saved.Name, err)
+	}
 	return out, nil
 }
 

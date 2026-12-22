@@ -100,6 +100,9 @@ type Status[D any] struct {
 	// Link ties it to the other statuses given by the same thing, such as
 	// one casting of a spell. The leaf carries it and never reads it.
 	Link string
+	// Given is what it was given with: the values that filled its holes.
+	// The leaf carries it and never reads it.
+	Given map[string]any
 	// Again is what happens when it is given to someone who holds one of
 	// its name.
 	Again         Again
@@ -166,7 +169,7 @@ func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 	if ended {
 		do = append(do, c.last()...)
 	}
-	return do, Status[D]{Name: c.Name, Link: c.Link, Again: c.Again, Resources: pool, EndsWhenEmpty: c.EndsWhenEmpty, Effects: c.Effects}, ended
+	return do, Status[D]{Name: c.Name, Link: c.Link, Given: c.Given, Again: c.Again, Resources: pool, EndsWhenEmpty: c.EndsWhenEmpty, Effects: c.Effects}, ended
 }
 
 // last is what c does as it ends: the dos of its effects on Ends. Nothing

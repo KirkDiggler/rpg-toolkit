@@ -466,3 +466,37 @@ depends on it.
   bonus dice on a save are not rolled (bless's 1d4 is ignored); no ability
   modifier or proficiency; the DC is fixed in the data. The table is 80
   lines of test code and now holds real 5e rules (how a save is resolved).
+- 2026-12-21, the exit list. Kirk: "we should make a list for this
+  prototype goal. When do we know to start building it in?" Agreed list;
+  he said "Your list looks good and we should proceed as you have
+  outlined." Rule: build it in when the prototype has stopped teaching us
+  about the shape and only teaches us about 5e.
+  Shape: (1) the words hold: done. (2) statuses are data: done. (3) they
+  compose: done. (4) a step's result feeds the next step: done for saves,
+  the attack walk is by hand. (5) a half-spent status saves and loads.
+  (6) the holder chooses (Bardic Inspiration, Divine Smite, Trip Attack).
+  (7) five statuses the session did not pick fit, or we know why not.
+  (8) a whole round with several creatures. (9) the table has a seam.
+  Hand-off: (10) against the real mechanics/effects and machine, (11)
+  against the real mechanics/resources, (12) the class list sorted.
+  Not needed first: combining resistance, vulnerability, immunity; real
+  dice, modifiers, DCs; "strongest" and "keep"; carrying out move and show.
+  5, 6 and 9 can still change the shape; 7 and 8 are checks.
+  DECIDED by Kirk for item 10: "We will be doing a wholesale replace on
+  mechanic effects in the D&D 5e effects.status vs status.effects. Either
+  way, we're rewriting the whole thing so that'll come in one sweeping
+  change." The package name (effects.Status or status.Effects) is open.
+- 2026-12-21, exit list item 5, saving: a held status is stored as which
+  one it is and where it has got to, not as what it is: status.Data{name,
+  link, with, have}. ToData writes it; Book.Load gives the status from the
+  book again with the same params and puts each resource back. Follows the
+  toolkit's ToData and load-by-ref pattern. Example_saved: Armor of
+  Agathys given a ward of 10, hit for 4, stored as 80 bytes, loaded with
+  6 of 10, and it goes on correctly; concentrating keeps its link. The
+  four words did not change. What it took: the leaf has to remember what a
+  status was given with (Status.Given), a third field it carries and
+  never reads, after Name and Link. Found: the link is stored twice, as
+  the status's link and as the param that fills "$link"; a status that did
+  not come from a book has no name and cannot be saved; if the book's
+  entry changes between save and load, the status comes back as the new
+  entry (a fix reaches held statuses, and a removed resource is an error).
