@@ -181,6 +181,18 @@ type Offer struct {
 	Costs map[string]int
 }
 
+// Spend drains Amount of Resource from another status the holder has, the
+// one called From: a pool that several statuses share, such as spell slots.
+// The caller carries it out, and then fires "spent" back at the status that
+// asked, with the fact "spent" ("yes" or "no") and the fact "for" set to
+// For.
+type Spend struct {
+	From     string
+	Resource string
+	Amount   int
+	For      mechanics.Value
+}
+
 // Resistance halves the damage the holder takes.
 type Resistance struct{}
 
@@ -198,6 +210,7 @@ func (Apply) do()      {}
 func (End) do()        {}
 func (AskSave) do()    {}
 func (Offer) do()      {}
+func (Spend) do()      {}
 
 // Status is something a creature has in 5e, a condition, feature, spell or item: its resources, and
 // effects whose dos are 5e's kinds.
@@ -219,6 +232,7 @@ var kinds = map[string]func([]byte) (Do, error){
 	"end":        read[End],
 	"save":       read[AskSave],
 	"offer":      read[Offer],
+	"spend":      read[Spend],
 }
 
 // subjects and facets are the words a status may use in an on and in a
@@ -227,10 +241,10 @@ var kinds = map[string]func([]byte) (Do, error){
 // came from examples and nothing in this package reads them.
 var (
 	subjects = set(Attack, Attacked, Damage, Damaged, Save, Check, AbilityScore, Speed, TurnStart, TurnEnd,
-		mechanics.Ends, "armor_class", "cast", "doused", "stood_up", "save_result", "choice", "short_rest", "inspire")
+		mechanics.Ends, "armor_class", "cast", "doused", "stood_up", "save_result", "choice", "short_rest", "inspire", "spent", "long_rest")
 	facets = set(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType, FacetMode,
 		FacetEnemyBesideTarget, "ally_beside_target", "armored", "seen", "weapon", "target_marked",
-		"target_hurt", "save", "for", "choice")
+		"target_hurt", "save", "for", "choice", "spent")
 )
 
 // set is the words given, as a set.

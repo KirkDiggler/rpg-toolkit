@@ -557,3 +557,18 @@ depends on it.
   someone's end). Kept: an exact drain that is short still skips the
   effect, quietly. It is the same check a when could make, but it fails
   closed for whoever forgets the when. Rage costs a second resource for it.
+- 2026-12-22, B, a pool two statuses share: it is the step pattern a third
+  time. The slots are a status of their own ("spell slots", filled by a
+  long rest). Another status does kind "spend" (from which status, which
+  resource, how many, what for); the table drains that status's pool and
+  fires "spent" (yes or no) back; the asker goes on with an ordinary when.
+  Example_sharedPool: a paladin with 2 slots smites (2d8), casts Shield of
+  Faith, is then NOT offered a smite (the table reads the offer's stated
+  cost across everything held), and a second cast spends nothing and
+  gives nothing. Neither leaf changed. Bends: an effect has two ways to
+  pay now, drain for its own pool and spend for someone else's, and they
+  do not read alike (smite takes three effects where trip attack takes
+  two); a when still reads only its own status's pool, so the stated cost
+  is what keeps the offer honest; "spend" names the other status by name,
+  so the two are coupled by a string. The table is 135 lines and now
+  drains pools itself.
