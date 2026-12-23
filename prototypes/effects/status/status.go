@@ -337,10 +337,10 @@ var kinds = map[string]func([]byte) (Do, error){
 // came from examples and nothing in this package reads them.
 var (
 	subjects = set(Attack, Attacked, Damage, Damaged, Save, Check, AbilityScore, Speed, TurnStart, TurnEnd,
-		mechanics.Ends, "armor_class", "cast", "doused", "stood_up", "save_result", "choice", "short_rest", "inspire", "long_rest", "hit", "left_reach", "cast_seen", "roll_result", "sheet")
+		mechanics.Ends, "armor_class", "cast", "doused", "stood_up", "save_result", "choice", "short_rest", "inspire", "long_rest", "hit", "left_reach", "cast_seen", "roll_result", "sheet", "given", "other_turn_start", "other_turn_end")
 	facets = set(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType, FacetMode,
 		FacetEnemyBesideTarget, "ally_beside_target", "armored", "seen", "weapon", "target_marked",
-		"target_hurt", "save", "for", "choice", "roll", "spell")
+		"target_hurt", "save", "for", "choice", "roll", "spell", "status", "giver", "whose")
 )
 
 // set is the words given, as a set.

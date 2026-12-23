@@ -948,3 +948,20 @@ depends on it.
   named ones against their definition, and refuses old saves of composed
   ones, so it has all three policies today. A fix to a broken status
   does not reach kept copies.
+- 2026-12-23, hearing about another creature (gap 4). Two things a status
+  could not hear. Another's turn: Table.Turn(who, at) tells who
+  "turn_start" or "turn_end" and everyone else "other_turn_start" or
+  "other_turn_end", with the fact "whose"; a when on "whose": "$giver"
+  picks the caster's. Being given something: as an apply is carried out
+  the receiver first hears "given", with the facts "status" and "giver",
+  and a cancel among its answers stops the giving. Example_others:
+  guiding bolt's glow counts two of the caster's turn ends and goes, or
+  goes on the first attack, which has advantage; poisoned ends on being
+  given an antidote; an immune priest refuses a second sanctuary. No
+  change to the leaf and no new kind: a hole in a when, a pool, an
+  ending, and the cancel from the wild spells. Bends: "the caster's NEXT
+  turn" is a pool of 2 drained on each of the caster's turn ends, which
+  is right only if it was cast on the caster's own turn; a status with
+  no effects or endings ("sanctuary": {}) is allowed and does nothing.
+  Sizes now: resources 98, mechanics 337, status 505 with say 65 and
+  compile 154, resolution 572.

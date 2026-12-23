@@ -489,6 +489,25 @@ func (r *run) strike(s Strike) (bool, error) {
 	return true, err
 }
 
+// Turn tells everyone that who's turn has reached at: "turn_start" or
+// "turn_end". who hears at; everyone else hears "other_" and at, with the
+// fact "whose" saying whose turn it is, so a status can count or end on
+// another creature's turn.
+func (t Table) Turn(who string, at mechanics.Subject) ([]Happened, error) {
+	var others []string
+	for _, name := range slices.Sorted(maps.Keys(t.Holds)) {
+		if name != who {
+			others = append(others, name)
+		}
+	}
+	_, happened, err := t.Happen(Happening{
+		Hears: map[string]mechanics.Subject{"whose": at, "others": "other_" + at},
+		Parts: Parts{"whose": {who}, "others": others},
+		Facts: mechanics.Facts{"whose": mechanics.Value(who)},
+	})
+	return happened, err
+}
+
 // Preview is what every status on both sides would say to s, as rows, and
 // changes nothing: nothing is paid, rolled or asked. A fact the asker does
 // not know is mechanics.Unknown in s.Facts and comes back as "depends".
@@ -583,6 +602,17 @@ func (r *run) carry(holder string, dos []status.Do, who Parts) ([]status.Do, err
 			}
 			if _, said := with["giver"]; !said {
 				with["giver"] = holder // a status may name who gave it
+			}
+			// The receiver hears what it is about to be given, and from
+			// whom, before it lands. A status of its own may stop it.
+			heard, err := r.fire(to, mechanics.Event{Subject: "given", Facts: mechanics.Facts{
+				"status": mechanics.Value(apply.Status), "giver": mechanics.Value(holder)}}, who)
+			if err != nil {
+				return more, err
+			}
+			if len(status.Of[status.Stop](heard)) > 0 {
+				r.happened = append(r.happened, Stopped{What: fmt.Sprintf("%s given to %s", apply.Status, to)})
+				continue
 			}
 			given, err := r.Book.Give(apply.Status, with)
 			if err != nil {
