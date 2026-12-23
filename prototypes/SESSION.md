@@ -1064,3 +1064,14 @@ depends on it.
   Kirk: the package names, the rulebook's book beside an author's, a
   frenzy given again leaving exhaustion, parity tests or straight
   replacement.
+- 2026-12-23, goal one is the real build. Kirk: "so I think getting this
+  prototype implemented properly is goal #1 when we have that there will
+  be plenty to do. our modules are tagged so dependencies are stable. I
+  think that and maybe a review of tech debt session that can spawn more
+  work is better than having multiple sessions playing with a
+  prototype." So the bench sessions are HELD until there is a real build
+  to write against (#1926 conditions, #1927 classes and spells, #1928
+  monsters, #1929 parity; each retitled and commented), and nothing
+  waits on them. Going now: the design (#1932), which is the way into
+  the build, and the tech debt survey (#1931); the resolution survey
+  (#1930) is optional reading. No more work on the prototype itself.
