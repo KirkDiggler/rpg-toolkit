@@ -119,8 +119,38 @@ type Bonus struct {
 // something else happen, which the caller carries out.
 type DealDamage struct {
 	Amount int
-	Type   mechanics.Value
-	To     string
+	// AmountFrom names a number the event carries, such as "damage", to
+	// deal instead of Amount.
+	AmountFrom string `json:"amount_from"`
+	Type       mechanics.Value
+	To         string
+}
+
+// String is d as it was written before it could take its amount from the
+// event: amount, type, and whom.
+func (d DealDamage) String() string { return fmt.Sprintf("{%d %s %s}", d.Amount, d.Type, d.To) }
+
+// Stop stops the thing that is happening: an attack does not land, a spell
+// does not take hold. The caller carries it out at the next point where
+// the thing could still be stopped.
+type Stop struct{}
+
+// AskRoll has someone roll a d20 against a number, with nothing added: To
+// is "holder" or a part the event names. The caller rolls, and then fires
+// "roll_result" back at the status that asked, with the fact "roll"
+// ("passed" or "failed") and the fact "for" set to For.
+type AskRoll struct {
+	To      string
+	Against int
+	For     mechanics.Value
+}
+
+// Become answers "sheet": while the status is held, the holder's armor
+// class, weapon and damage are these, not its own.
+type Become struct {
+	ArmorClass int `json:"armor_class"`
+	Weapon     mechanics.Facts
+	Damage     int
 }
 
 // Move makes the holder move Feet ("speed" is all it can) away from
@@ -205,6 +235,9 @@ func (End) do()        {}
 func (AskSave) do()    {}
 func (Offer) do()      {}
 func (MakeAttack) do() {}
+func (Stop) do()       {}
+func (AskRoll) do()    {}
+func (Become) do()     {}
 
 // Status is something a creature has in 5e, a condition, feature, spell or item: its resources, and
 // effects whose dos are 5e's kinds.
@@ -227,6 +260,9 @@ var kinds = map[string]func([]byte) (Do, error){
 	"save":       read[AskSave],
 	"offer":      read[Offer],
 	"strike":     read[MakeAttack],
+	"cancel":     read[Stop],
+	"roll":       read[AskRoll],
+	"become":     read[Become],
 }
 
 // subjects and facets are the words a status may use in an on and in a
@@ -235,10 +271,10 @@ var kinds = map[string]func([]byte) (Do, error){
 // came from examples and nothing in this package reads them.
 var (
 	subjects = set(Attack, Attacked, Damage, Damaged, Save, Check, AbilityScore, Speed, TurnStart, TurnEnd,
-		mechanics.Ends, "armor_class", "cast", "doused", "stood_up", "save_result", "choice", "short_rest", "inspire", "long_rest", "hit", "left_reach")
+		mechanics.Ends, "armor_class", "cast", "doused", "stood_up", "save_result", "choice", "short_rest", "inspire", "long_rest", "hit", "left_reach", "cast_seen", "roll_result", "sheet")
 	facets = set(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType, FacetMode,
 		FacetEnemyBesideTarget, "ally_beside_target", "armored", "seen", "weapon", "target_marked",
-		"target_hurt", "save", "for", "choice")
+		"target_hurt", "save", "for", "choice", "roll", "spell")
 )
 
 // set is the words given, as a set.

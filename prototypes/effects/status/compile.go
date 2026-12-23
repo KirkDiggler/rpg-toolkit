@@ -95,6 +95,7 @@ func (b Book) Compile() []error {
 					for _, m := range hole.FindAllSubmatch(b[target], -1) {
 						wants[string(m[1])] = true
 					}
+					delete(wants, "giver") // filled by whoever carries the apply out
 					for _, h := range slices.Sorted(maps.Keys(wants)) {
 						if _, ok := with[h]; !ok {
 							bad("effect %d applies %q and leaves its $%s empty", i, target, h)
@@ -112,6 +113,10 @@ func (b Book) Compile() []error {
 				case "save":
 					if w.answers("save_result", do["for"], "", "") < 0 {
 						bad("effect %d asks for a save for %q, and nothing here listens for the result", i, do["for"])
+					}
+				case "roll":
+					if w.answers("roll_result", do["for"], "", "") < 0 {
+						bad("effect %d asks for a roll for %q, and nothing here listens for the result", i, do["for"])
 					}
 				case "offer":
 					if w.answers("choice", do["for"], "choice", "yes") < 0 {

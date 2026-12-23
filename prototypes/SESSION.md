@@ -808,3 +808,30 @@ depends on it.
   (nothing enforces it); a resume redoes all the work before the
   question; what happened before the pause is reported at the pause and
   again at the end.
+- 2026-12-23, the wildest spells. Kirk, away from his office: "Let's see
+  what are the wikdests spells we can come up with. I would want to find
+  something that made a new kind possibly. If we did that and it fit I
+  think we can cal this a success." I picked five that each wanted
+  something that was not there (they are my picks, not his). All five
+  run, in Example_wild, and compile finds nothing wrong with their book.
+  Counterspell: a cast is now a call with a point to react at
+  (resolution.Cast: the door pays, witnesses hear "cast_seen", then the
+  caster hears "cast"); a new kind "cancel" stops it; the stopped spell's
+  slot stays spent. This also moved casting to the door. Sanctuary: the
+  attacker saves or the attack is stopped before the die, by the same
+  "cancel"; it ends on its holder attacking. Mirror Image: a new kind
+  "roll", a bare d20 against a number whose result comes back as an
+  event; on a pass an image is spent and the hit is cancelled. Warding
+  Bond: a "$giver" hole the courier fills with whoever gave the status,
+  and a damage amount taken from the event ("amount_from"), so the giver
+  takes the same damage. Wild Shape: a new kind "become", an answer to a
+  new question "sheet", gives the holder another armor class, weapon and
+  damage while held; its hide is a pool that damage drains. Three new
+  kinds (cancel, roll, become), and NOTHING changed in either leaf:
+  mechanics 256 lines, resources 98, as before; status 410, resolution 466.
+  The four words held. Bends: Mirror Image's threshold should depend on
+  how many images are left, and a when can ask only empty or some;
+  Wild Shape's leftover damage does not carry over to the druid and its
+  own hit points are not set aside; "roll" and "save" are nearly one
+  kind; "become" keeps the last form if two are held; a status's "to"
+  can now be a creature's name as well as a part.

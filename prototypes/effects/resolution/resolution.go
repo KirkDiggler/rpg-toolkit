@@ -30,10 +30,49 @@ type Outside interface {
 	Choose(who string, offer status.Offer) (yes, now bool)
 }
 
-// Call is one thing asked of a Table: a happening, or a strike.
+// Call is one thing asked of a Table: a happening, a strike, or a cast.
 type Call struct {
 	Happening *Happening `json:"happening,omitempty"`
 	Strike    *Strike    `json:"strike,omitempty"`
+	Cast      *Cast      `json:"cast,omitempty"`
+}
+
+// Cast is one casting of a spell. Parts name who it is cast at, Witnesses
+// who sees it cast, and Cost what it costs the caster.
+type Cast struct {
+	Caster    string
+	Spell     mechanics.Value
+	Parts     Parts
+	Witnesses []string
+	Cost      mechanics.Cost
+}
+
+// Cast resolves c. The door pays. Then the witnesses hear "cast_seen",
+// which is where a reaction goes; if nothing stops it, the caster hears
+// "cast", and the spell's own effects do the rest. It reports whether the
+// spell took hold. A spell that is stopped is still paid for.
+func (t Table) Cast(c Cast) (bool, []Happened, error) {
+	ok, _, happened, err := t.do(Call{Cast: &c}, Pause{})
+	return ok, happened, err
+}
+
+func (r *run) cast(c Cast) (bool, error) {
+	parts := maps.Clone(c.Parts)
+	if parts == nil {
+		parts = Parts{}
+	}
+	parts["caster"], parts["witness"] = []string{c.Caster}, c.Witnesses
+	facts := mechanics.Facts{"spell": c.Spell}
+	seen, err := r.happen(Happening{Hears: map[string]mechanics.Subject{"witness": "cast_seen"}, Parts: parts, Facts: facts})
+	if err != nil {
+		return false, err
+	}
+	if len(status.Of[status.Stop](seen)) > 0 {
+		r.happened = append(r.happened, Stopped{What: fmt.Sprintf("%s's %s", c.Caster, c.Spell)})
+		return false, nil
+	}
+	_, err = r.happen(Happening{Hears: map[string]mechanics.Subject{"caster": "cast"}, Parts: parts, Facts: facts})
+	return true, err
 }
 
 // Pause is a call that stopped to wait for an answer. It is data, and all
@@ -112,6 +151,12 @@ type Offered struct {
 	Yes     bool
 }
 
+// Stopped says something was stopped before it took hold.
+type Stopped struct {
+	What string
+}
+
+func (Stopped) happened() {}
 func (Dealt) happened()   {}
 func (Tested) happened()  {}
 func (Hurt) happened()    {}
@@ -140,6 +185,7 @@ type Table struct {
 // run is one call in progress.
 type run struct {
 	Table
+	numbers  map[string]int // the numbers of the event being carried out
 	call     Call
 	rolls    []int  // every die rolled, the replayed ones first
 	answers  []bool // every answer given, the replayed ones first
@@ -181,6 +227,10 @@ func (t Table) do(c Call, replay Pause) (hit bool, dos []status.Do, happened []H
 	case c.Strike != nil:
 		if err = r.pay(c.Strike.Attacker, c.Strike.Cost); err == nil {
 			hit, err = r.strike(*c.Strike)
+		}
+	case c.Cast != nil:
+		if err = r.pay(c.Cast.Caster, c.Cast.Cost); err == nil {
+			hit, err = r.cast(*c.Cast)
 		}
 	case c.Happening != nil:
 		dos, err = r.happen(*c.Happening)
@@ -245,6 +295,9 @@ func (r *run) happen(h Happening) ([]status.Do, error) {
 }
 
 func (r *run) fire(holder string, e mechanics.Event, who Parts) ([]status.Do, error) {
+	outer := r.numbers
+	r.numbers = e.Numbers
+	defer func() { r.numbers = outer }()
 	dos, after := r.Holds[holder].Fire(e)
 	r.Holds[holder] = after
 	more, err := r.carry(holder, dos, who)
@@ -261,6 +314,9 @@ type Test struct {
 	Against int
 }
 
+// errStopped is test's word that a status stopped the thing before the die.
+var errStopped = errors.New("stopped")
+
 func (r *run) test(t Test) (Tested, []status.Do, error) {
 	if r.Outside == nil {
 		return Tested{}, nil, fmt.Errorf("a roll for %q needs a die, and there is no outside", t.What)
@@ -268,6 +324,9 @@ func (r *run) test(t Test) (Tested, []status.Do, error) {
 	dos, err := r.happen(t.Happening)
 	if err != nil {
 		return Tested{}, dos, err
+	}
+	if len(status.Of[status.Stop](dos)) > 0 {
+		return Tested{}, dos, errStopped
 	}
 	mode := status.Cancel(status.Of[status.Mode](dos))
 	bonus, dice := status.Sum(status.Of[status.Bonus](dos))
@@ -324,21 +383,41 @@ func (r *run) pay(who string, cost mechanics.Cost) error {
 func (r *run) armorClass(who string) int {
 	asked, _ := r.Holds[who].Fire(mechanics.Event{Subject: "armor_class"})
 	added, _ := status.Sum(status.Of[status.Bonus](asked))
-	return r.Sheets[who].ArmorClass + added
+	return r.sheet(who).ArmorClass + added
+}
+
+// sheet is who's sheet now: its own, or the one a status has it become.
+// Asking changes nothing.
+func (r *run) sheet(who string) Sheet {
+	asked, _ := r.Holds[who].Fire(mechanics.Event{Subject: "sheet"})
+	if forms := status.Of[status.Become](asked); len(forms) > 0 {
+		form := forms[len(forms)-1]
+		return Sheet{ArmorClass: form.ArmorClass, Weapon: form.Weapon, Damage: form.Damage}
+	}
+	return r.Sheets[who]
 }
 
 func (r *run) strike(s Strike) (bool, error) {
 	if s.Facts == nil {
-		s.Facts, s.Damage = r.Sheets[s.Attacker].Weapon, r.Sheets[s.Attacker].Damage
+		s.Facts, s.Damage = r.sheet(s.Attacker).Weapon, r.sheet(s.Attacker).Damage
 	}
 	parts := Parts{"attacker": {s.Attacker}, "target": {s.Target}}
 	rolled, _, err := r.test(Test{Who: s.Attacker, What: "attack", Against: r.armorClass(s.Target), Happening: Happening{
 		Hears: map[string]mechanics.Subject{"attacker": status.Attack, "target": status.Attacked}, Parts: parts, Facts: s.Facts}})
+	if errors.Is(err, errStopped) {
+		r.happened = append(r.happened, Stopped{What: fmt.Sprintf("%s's attack on %s", s.Attacker, s.Target)})
+		return false, nil
+	}
 	if err != nil || !rolled.Passed {
 		return false, err
 	}
-	if _, err := r.happen(Happening{Hears: map[string]mechanics.Subject{"target": "hit"}, Parts: parts, Facts: s.Facts}); err != nil {
+	onHit, err := r.happen(Happening{Hears: map[string]mechanics.Subject{"target": "hit"}, Parts: parts, Facts: s.Facts})
+	if err != nil {
 		return false, err
+	}
+	if len(status.Of[status.Stop](onHit)) > 0 {
+		r.happened = append(r.happened, Stopped{What: fmt.Sprintf("%s's hit on %s", s.Attacker, s.Target)})
+		return false, nil
 	}
 	if now := r.armorClass(s.Target); now != rolled.Against {
 		rolled.What, rolled.Against, rolled.Passed = "attack, after the reaction", now, rolled.Total >= now
@@ -385,6 +464,9 @@ func (r *run) carry(holder string, dos []status.Do, who Parts) ([]status.Do, err
 		case "everyone":
 			return slices.Sorted(maps.Keys(r.Holds))
 		}
+		if _, creature := r.Holds[to]; creature {
+			return []string{to} // a creature by name, as a "$giver" hole is filled
+		}
 		if _, named := who[to]; !named && unnamed == nil {
 			unnamed = fmt.Errorf("the happening has no %q", to)
 		}
@@ -397,7 +479,14 @@ func (r *run) carry(holder string, dos []status.Do, who Parts) ([]status.Do, err
 	}
 	for _, apply := range status.Of[status.Apply](dos) {
 		for _, to := range part(apply.To) {
-			given, err := r.Book.Give(apply.Status, apply.With)
+			with := maps.Clone(apply.With)
+			if with == nil {
+				with = map[string]any{}
+			}
+			if _, said := with["giver"]; !said {
+				with["giver"] = holder // a status may name who gave it
+			}
+			given, err := r.Book.Give(apply.Status, with)
 			if err != nil {
 				return more, err
 			}
@@ -427,7 +516,29 @@ func (r *run) carry(holder string, dos []status.Do, who Parts) ([]status.Do, err
 	}
 	for _, deal := range status.Of[status.DealDamage](dos) {
 		for _, to := range part(deal.To) {
+			if deal.AmountFrom != "" {
+				deal.Amount = r.numbers[deal.AmountFrom]
+			}
 			r.happened = append(r.happened, Dealt{To: to, DealDamage: deal})
+		}
+	}
+	// A plain roll a status asks for: a d20 against a number, nothing
+	// added, and the result back to the status that asked.
+	for _, ask := range status.Of[status.AskRoll](dos) {
+		for _, roller := range part(ask.To) {
+			if r.Outside == nil {
+				return more, fmt.Errorf("a roll for %q needs a die, and there is no outside", ask.For)
+			}
+			rolled := r.roll()
+			result := mechanics.Value("failed")
+			if rolled >= ask.Against {
+				result = "passed"
+			}
+			r.happened = append(r.happened, Tested{Who: roller, What: ask.For, Mode: status.ModeNormal, Total: rolled, Against: ask.Against, Passed: rolled >= ask.Against})
+			e := mechanics.Event{Subject: "roll_result", Facts: mechanics.Facts{"for": ask.For, "roll": result}}
+			if err := then(r.fire(holder, e, who)); err != nil {
+				return more, err
+			}
 		}
 	}
 	// A save a status asks for is a d20 test like any other. Its result goes
