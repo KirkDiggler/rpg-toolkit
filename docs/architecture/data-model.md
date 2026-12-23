@@ -212,11 +212,25 @@ The right way, in `rulebooks/dnd5e/encounter`:
 - `MemberData` stores the authored `*machine.Recipe` and its
   `map[string][]Consequence` outcomes directly.
 
-A `...Data` type is still right where it records something the live type does
-not hold, such as the progress a composer has made, or where the live value is
-an interface and the stored form has to name which kind it is. It is wrong
-when it only repeats another type's fields under JSON tags. The twins that
-remain are listed as known violations in `overview.md`.
+A `...Data` type is still right where it is a second state rather than a
+copy: it records something the live type does not hold, such as the progress a
+composer has made, or the live value is an interface and the stored form has to
+name which kind it is. It is a twin when the live type holds nothing that
+cannot be stored, could carry its own tags and be stored as it is, and the
+`...Data` type only repeats its fields under JSON tags.
+
+The `ToData()` / `LoadFromData()` pattern this file opens with is a different
+case. A live type that also holds things that cannot be stored (a bus,
+subscription ids, caches) is today split into an untagged runtime type and a
+tagged stored type, as `character.Character` and `character.Data` are. By the
+letter of the law that is also two representations. Whether that pattern stays
+is an open design question
+([rpg-project#1932](https://github.com/KirkDiggler/rpg-project/issues/1932),
+[rpg-project#1859](https://github.com/KirkDiggler/rpg-project/issues/1859)),
+and it is not what the violations register lists.
+
+The known twins in `rulebooks/dnd5e/encounter` are listed as violations in
+`overview.md`. That register is not exhaustive.
 
 ### ActionEconomyData
 
