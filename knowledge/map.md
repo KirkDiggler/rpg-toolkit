@@ -41,7 +41,6 @@ flowchart TD
 
   subgraph TOOLS["Tools"]
     SPATIAL["tools/spatial"]
-    ENV["tools/environments"]
     SEL["tools/selectables"]
     SPAWN["tools/spawn"]
   end
@@ -69,7 +68,6 @@ flowchart TD
   BEH --> MACH & PERC & SPATIAL
   PERC --> PLAY
   SPAWN --> ENV & SPATIAL
-  ENV --> SEL & SPATIAL & EV
   SEL --> DICE & EV
   SPATIAL --> GAME & EV
   GAME --> EV
