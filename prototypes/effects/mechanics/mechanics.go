@@ -72,6 +72,20 @@ type Effect[D any] struct {
 	From             string
 	resources.Change     // what it drains and fills
 	Do               []D // what it does
+	// OncePer names an event. The effect then does its things at most once
+	// between one of those events and the next: once per turn is OncePer
+	// "turn_start". Empty means every time.
+	OncePer Subject
+}
+
+// Ending is one way a status ends by itself: on one of these events, when
+// these facts hold. With Unless, it ends only if none of those events was
+// heard since the last time this ending came up: "at the end of your turn,
+// unless you attacked or were damaged since your last one".
+type Ending struct {
+	On     []Subject
+	When   []When
+	Unless []Subject
 }
 
 // applies reports whether r is on e and one of its whens covers e's facts.
@@ -100,7 +114,12 @@ type Status[D any] struct {
 	Again         Again
 	Resources     resources.Pool
 	EndsWhenEmpty []string
-	Effects       []Effect[D]
+	// Ends are the ways it ends by itself, any one of them.
+	Ends    []Ending
+	Effects []Effect[D]
+	// Marks is what it remembers between events: which once-per effects
+	// have been used, and which endings have been put off. Fire keeps it.
+	Marks map[string]bool
 }
 
 // Check reports the first thing wrong with c: a resource that starts
@@ -146,13 +165,13 @@ func (c Status[D]) Check() error {
 // what was done, the status with its pool afterwards, and whether it ended.
 // c is left alone.
 func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
-	dos, pools, over := Held[D]{c}.fire(e)
-	return dos[0], c.with(pools[0]), over[0]
+	dos, pools, marks, over := Held[D]{c}.fire(e)
+	return dos[0], c.with(pools[0], marks[0]), over[0]
 }
 
-// with is c with pool as its resources.
-func (c Status[D]) with(pool resources.Pool) Status[D] {
-	c.Resources = pool
+// with is c with pool as its resources and marks as what it remembers.
+func (c Status[D]) with(pool resources.Pool, marks map[string]bool) Status[D] {
+	c.Resources, c.Marks = pool, marks
 	return c
 }
 
@@ -160,13 +179,25 @@ func (c Status[D]) with(pool resources.Pool) Status[D] {
 // what the status does, its pool afterwards, and whether it ended. An
 // effect with a From works on that status's pool; if no status of that name
 // is held, the effect does nothing.
-func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, ended []bool) {
+func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, marks []map[string]bool, ended []bool) {
 	dos, pools, ended = make([][]D, len(h)), make([]resources.Pool, len(h)), make([]bool, len(h))
+	marks = make([]map[string]bool, len(h))
 	for i, c := range h {
 		pools[i] = c.Resources
+		marks[i] = maps.Clone(c.Marks)
+		if marks[i] == nil {
+			marks[i] = map[string]bool{}
+		}
 	}
 	for i, c := range h {
-		for _, effect := range c.Effects {
+		for n, effect := range c.Effects {
+			once := fmt.Sprintf("once %d", n)
+			if effect.OncePer == e.Subject {
+				delete(marks[i], once)
+			}
+			if marks[i][once] {
+				continue
+			}
 			at := i
 			if effect.From != "" {
 				at = slices.IndexFunc(h, func(other Status[D]) bool { return other.Name == effect.From })
@@ -190,17 +221,39 @@ func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, ended []bool)
 			}
 			pools[at] = next
 			dos[i] = append(dos[i], effect.Do...)
+			if effect.OncePer != "" {
+				marks[i][once] = true
+			}
 		}
 	}
 	for i, c := range h {
 		for _, name := range c.EndsWhenEmpty {
 			ended[i] = ended[i] || pools[i][name].Have == 0
 		}
+		for n, ending := range c.Ends {
+			kept := fmt.Sprintf("kept %d", n)
+			if slices.Contains(ending.Unless, e.Subject) {
+				marks[i][kept] = true
+			}
+			arrived := withLevels(e, c.Resources)
+			if !slices.Contains(ending.On, e.Subject) ||
+				(len(ending.When) > 0 && !slices.ContainsFunc(ending.When, func(w When) bool { return w.Covers(arrived.Facts) })) {
+				continue
+			}
+			if marks[i][kept] {
+				delete(marks[i], kept) // put off this once; next time it is asked again
+				continue
+			}
+			ended[i] = true
+		}
 		if ended[i] {
 			dos[i] = append(dos[i], c.last()...)
 		}
+		if len(marks[i]) == 0 {
+			marks[i] = nil
+		}
 	}
-	return dos, pools, ended
+	return dos, pools, marks, ended
 }
 
 // Empty and Some are the two values a when can ask of one of the status's
@@ -250,13 +303,13 @@ type Held[D any] []Status[D]
 // what is held afterwards: each status with its resources as they are
 // now, without the ones that ended.
 func (h Held[D]) Fire(e Event) ([]D, Held[D]) {
-	dos, pools, ended := h.fire(e)
+	dos, pools, marks, ended := h.fire(e)
 	var do []D
 	after := make(Held[D], 0, len(h))
 	for i, c := range h {
 		do = append(do, dos[i]...)
 		if !ended[i] {
-			after = append(after, c.with(pools[i]))
+			after = append(after, c.with(pools[i], marks[i]))
 		}
 	}
 	return do, after
@@ -284,7 +337,7 @@ func (h Held[D]) Pay(cost Cost) (Held[D], error) {
 		if err != nil {
 			return h, fmt.Errorf("%s: %w", name, err)
 		}
-		after[at] = after[at].with(pool)
+		after[at] = after[at].with(pool, after[at].Marks)
 	}
 	return after, nil
 }

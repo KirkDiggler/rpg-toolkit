@@ -18,7 +18,11 @@ var hole = regexp.MustCompile(`"\$(\w+)"`)
 // it to check what it says about the other statuses in the book.
 type written struct {
 	Resources map[string]any `json:"resources"`
-	Effects   []struct {
+	Ends      []struct {
+		On   []string         `json:"on"`
+		When []map[string]any `json:"when"`
+	} `json:"ends"`
+	Effects []struct {
 		On    []string         `json:"on"`
 		From  string           `json:"from"`
 		When  []map[string]any `json:"when"`
@@ -135,13 +139,24 @@ func (b Book) Compile() []error {
 	return problems
 }
 
-// answers is the index of the first effect of w on the event on, with a
+// answers is the index of the first effect of w (or, past the last effect,
+// an ending) on the event on, with a
 // when whose "for" allows what and, if fact is given, whose fact allows
 // value. It is -1 when there is none.
 func (w written) answers(on string, what any, fact, value string) int {
 	allows := func(when map[string]any, key string, want any) bool {
 		values, _ := when[key].([]any)
 		return slices.Contains(values, want)
+	}
+	for _, ending := range w.Ends {
+		if !slices.Contains(ending.On, on) {
+			continue
+		}
+		for _, when := range ending.When {
+			if allows(when, "for", what) && (fact == "" || allows(when, fact, value)) {
+				return len(w.Effects) // an ending answers it
+			}
+		}
 	}
 	for i, effect := range w.Effects {
 		if !slices.Contains(effect.On, on) {

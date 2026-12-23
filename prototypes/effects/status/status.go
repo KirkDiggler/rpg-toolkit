@@ -256,15 +256,21 @@ type statusData struct {
 		Max   int `json:"max"`
 		Start int `json:"start"`
 	} `json:"resources"`
-	EndsWhenEmpty []string        `json:"ends_when_empty"`
-	Again         mechanics.Again `json:"again"`
-	Effects       []struct {
-		On    []mechanics.Subject          `json:"on"`
-		When  []mechanics.When             `json:"when"`
-		From  string                       `json:"from"`
-		Drain map[string]resources.Amount  `json:"drain"`
-		Fill  map[string]resources.Amount  `json:"fill"`
-		Do    []map[string]json.RawMessage `json:"do"`
+	EndsWhenEmpty []string `json:"ends_when_empty"`
+	Ends          []struct {
+		On     []mechanics.Subject `json:"on"`
+		When   []mechanics.When    `json:"when"`
+		Unless []mechanics.Subject `json:"unless"`
+	} `json:"ends"`
+	Again   mechanics.Again `json:"again"`
+	Effects []struct {
+		OncePer mechanics.Subject            `json:"once_per"`
+		On      []mechanics.Subject          `json:"on"`
+		When    []mechanics.When             `json:"when"`
+		From    string                       `json:"from"`
+		Drain   map[string]resources.Amount  `json:"drain"`
+		Fill    map[string]resources.Amount  `json:"fill"`
+		Do      []map[string]json.RawMessage `json:"do"`
 	} `json:"effects"`
 }
 
@@ -282,6 +288,17 @@ func Decode(data []byte) (Status, error) {
 		return Status{}, fmt.Errorf("decode status: %w", err)
 	}
 	out := Status{EndsWhenEmpty: in.EndsWhenEmpty, Again: in.Again}
+	for i, ending := range in.Ends {
+		for _, subject := range slices.Concat(ending.On, ending.Unless) {
+			if !subjects[subject] {
+				return Status{}, fmt.Errorf("ending %d: unknown event %q", i, subject)
+			}
+		}
+		if len(ending.On) == 0 {
+			return Status{}, fmt.Errorf("ending %d is on no event", i)
+		}
+		out.Ends = append(out.Ends, mechanics.Ending{On: ending.On, When: ending.When, Unless: ending.Unless})
+	}
 	for name, r := range in.Resources {
 		if out.Resources == nil {
 			out.Resources = resources.Pool{}
@@ -301,7 +318,10 @@ func Decode(data []byte) (Status, error) {
 				}
 			}
 		}
-		effect := mechanics.Effect[Do]{On: r.On, When: r.When, From: r.From,
+		if r.OncePer != "" && !subjects[r.OncePer] {
+			return Status{}, fmt.Errorf("effect %d: once per unknown event %q", i, r.OncePer)
+		}
+		effect := mechanics.Effect[Do]{On: r.On, When: r.When, From: r.From, OncePer: r.OncePer,
 			Change: resources.Change{Drain: r.Drain, Fill: r.Fill}}
 		for j, rec := range r.Do {
 			var kind string
@@ -357,6 +377,8 @@ type Data struct {
 	Link string         `json:"link,omitempty"`
 	With map[string]any `json:"with,omitempty"`
 	Have map[string]int `json:"have,omitempty"`
+	// Marks is what it remembers: once-per effects used, endings put off.
+	Marks []string `json:"marks,omitempty"`
 }
 
 // ToData is st as it is stored: its name, its link, what it was given with,
@@ -373,6 +395,7 @@ func ToData(st Status) (Data, error) {
 		}
 		out.Have[name] = r.Have
 	}
+	out.Marks = slices.Sorted(maps.Keys(st.Marks))
 	return out, nil
 }
 
@@ -385,6 +408,12 @@ func (b Book) Load(saved Data) (Status, error) {
 		return Status{}, err
 	}
 	out.Link = saved.Link
+	for _, mark := range saved.Marks {
+		if out.Marks == nil {
+			out.Marks = map[string]bool{}
+		}
+		out.Marks[mark] = true
+	}
 	for _, name := range slices.Sorted(maps.Keys(saved.Have)) {
 		r, ok := out.Resources[name]
 		if !ok {

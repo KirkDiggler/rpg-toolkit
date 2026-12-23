@@ -751,3 +751,24 @@ depends on it.
   "from", for things that spend without anyone choosing (sneak attack,
   a mark used up); a cast still spends its slot by "from" where it could
   be a cost at the door.
+- 2026-12-22, lifecycle rules. Kirk: "I think the lifecycle rules for
+  sneak attack and rage could be looked at differently. Maybe we don't
+  pay at all. Those payments are a way to end it really right? Could they
+  be expressed as a lifecycle rule?" (He raised lifecycle on the 21st and
+  it was set aside as a reach; with the examples in hand it fits.) Yes:
+  several pools were not payments but memory. Built in the leaf: an
+  effect's "once_per" names an event, and the effect does its things at
+  most once between one of those events and the next; a status has
+  "ends", ways it ends by itself: on these events, when these facts hold,
+  and with "unless", only if none of those events was heard since the
+  ending last came up. What it remembers is Status.Marks, which the leaf
+  reads and keeps, and which is saved. Example_lifecycle, four statuses
+  with no pool at all: sneak attack is one effect with once_per
+  turn_start (was a pool, a drain and a fill); rage ends on turn_end
+  unless attack or damaged (was two pools and three effects); dodging
+  ends on turn_start; concentrating ends on a failed concentration save.
+  All behave as before, and a used sneak attack saves as a mark and loads
+  still used. mechanics is 256 lines. Every earlier example passes
+  unchanged; the older books still use pools for these and are not
+  converted. Compile now counts an ending as an answer to a save. Still
+  real pools: dice, slots, uses, a ward, an action, a count of turns.
