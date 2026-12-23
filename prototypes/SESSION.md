@@ -935,3 +935,16 @@ depends on it.
   because that is what the real code does today; the 5e text says the
   most potent, or the most recent if they are equal. Not built: a group
   across differently named statuses, which the real code can express.
+- 2026-12-23, kept as given (gap 7). Two ways to save a held status now
+  sit side by side. ToData saves by name (57 bytes in the example) and
+  Load gives it again from the book as the book is now. Book.Keep also
+  stores the status as written when it was given (193 bytes), and Load
+  then uses that. Example_kept: an author edits "well fed" from +1 to +5;
+  the one saved by name is +5 on its next load, the kept one is still
+  +1; both remember that today's use is spent. This also takes the sting
+  out of marks being keyed by an effect's position: a kept status
+  carries the effects those positions refer to. Kirk's to rule: which is
+  the default. The real code keeps authored statuses whole, re-checks
+  named ones against their definition, and refuses old saves of composed
+  ones, so it has all three policies today. A fix to a broken status
+  does not reach kept copies.
