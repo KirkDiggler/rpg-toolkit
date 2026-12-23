@@ -947,8 +947,9 @@ func (s *DataTestSuite) TestATableSurvivesAReload() {
 // drops it.
 //
 // IGNORED RATHER THAN MIGRATED, and deliberately: there is nothing to migrate
-// it to. The preset the word named is deleted, and what replaced it is the
-// blob's own `table` — which the same blob either carries or does not.
+// it to. The preset the word named is deleted. Policy is the member's
+// `behaviors`; `table` is a retired key that is refused on load, never read
+// (rpg-toolkit#3120).
 func (s *DataTestSuite) TestALegacyMindKeyIsIgnoredOnLoad() {
 	setup := &encounter.SetupInput{
 		Field: encounter.FieldInput{

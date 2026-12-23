@@ -82,6 +82,10 @@ func TestAnEmptyTableKeyStillLoads(t *testing.T) {
 	require.NotEqual(t, clean, edited, "precondition: the key really is in the bytes")
 
 	require.NoError(t, loadTableRetiredBlob(t, edited), "an empty table described no policy, as before")
+
+	reserved := strings.Replace(clean, `"id":"goblin",`, `"id":"goblin","table":{},`, 1)
+	require.NotEqual(t, clean, reserved, "precondition: the key really is in the reserve entry's bytes")
+	require.NoError(t, loadTableRetiredBlob(t, reserved), "nor did an empty table on a reserved member")
 }
 
 func TestAJoinerCarryingATableIsRefused(t *testing.T) {
