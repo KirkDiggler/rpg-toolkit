@@ -854,3 +854,32 @@ depends on it.
   (10,774 lines in all), neither yet compared with the prototype. Three
   readers started on those and on the two real leaves. The prototype has
   never described a status to a player; that is the gap expected.
+- 2026-12-23, the reading. Three readers compared the real toolkit with
+  the prototype; seven of their claims were spot-checked and held (two
+  with a line number a few lines off). Sizes, code lines: mechanics/
+  effects 921 plus its machine package 1,196; dnd5e/effects 3,979 (not
+  the 6,826 first counted); dnd5e/conditions 10,774, of which 36 named
+  conditions written as Go are 6,110. 60 non-test files outside
+  conditions import it (resolution 20, session 11, character 8); it has
+  119 test files, most pinning bus behaviour and exact reason text.
+  rulebooks/dnd5e/status ALREADY EXISTS: it turns an author's status
+  effect into the conditions library. Of the 40 named conditions, the
+  reader judged about 24 fit as written, the rest do not.
+  What the prototype lacks, most likely to add a concept first:
+  (1) asking without doing, with three answers (applies, does not,
+  depends) and a reason and words for each; a missing fact is "no" in
+  the prototype; (2) amounts read live from the holder's sheet (ability
+  modifier, class level); holes are fixed when given; (3) a group where
+  several are held and only the oldest counts (bless, bane); (4) hearing
+  about another creature (ends on the caster's turn; a "given" event the
+  receiver can cancel); (5) one giving across several creatures that
+  ends when its last recipient is gone; (6) what an observer has seen,
+  not the truth; (7) a held status kept as given when the book is
+  edited; (8) time outside a fight; (9) an ending's reason. New kinds or
+  fields wanted: reroll, a damage factor (immunity, vulnerability), part
+  of the attack overridden (martial arts, shillelagh), typed bonus
+  damage, dice or a DC taken from the event. Owed fixes: marks are keyed
+  by an effect's position; a missing from or a short resource is skipped
+  silently at run time. Not modelled at all: a status's display name and
+  detail, rules every creature has without holding them, the "cannot"
+  and "seen as" queries.
