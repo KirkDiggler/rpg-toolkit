@@ -843,3 +843,14 @@ depends on it.
   thresholds (6, 8, 11 for 3, 2, 1 images); the example shows a 7 that
   would have beaten three images failing against two. mechanics is 269
   lines. Still not possible: "at least 2", or comparing two resources.
+- 2026-12-23, toward the toolkit. Kirk, on a count in a when: "guessing
+  the exact count seems limiting." Exhaustion is the use case (level 3
+  and above); an "at least" form is owed. Asked for the plan out of the
+  prototype, and decided the saved-data call: "we will be wiping all data
+  on the release. We are actually going to move to valkey from redis on
+  release so it all goes." So no saved condition is carried over. Found
+  while checking the ground: the toolkit already holds rulebooks/dnd5e/
+  effects (6,826 lines) and a data-authored half of dnd5e/conditions
+  (10,774 lines in all), neither yet compared with the prototype. Three
+  readers started on those and on the two real leaves. The prototype has
+  never described a status to a player; that is the gap expected.
