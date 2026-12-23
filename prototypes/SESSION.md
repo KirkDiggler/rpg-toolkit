@@ -1047,3 +1047,20 @@ depends on it.
   Sizes: resources 98, mechanics 366, status 501 plus say 71 and compile
   154, resolution 656; 37 examples. The prototype is now the bench for
   the book sessions (#1926 to #1928); what is left is design and build.
+- 2026-12-23, out of the prototype. Kirk asked whether a state machine
+  would have helped. The real code's machines declare "active" 14 times,
+  "ended" 11, "waiting" 2 and "counting" 2: nearly all are a status that
+  exists and then does not. A stage here is which status is held or how
+  much is in a pool; once_per and ends-unless are two-state machines
+  with their states hidden. No machine in the leaf; if the book shows
+  many staged statuses, stages become a way of writing above it. The
+  book sessions were asked to tag STAGED entries. Kirk agreed the design
+  (#1932) starts now, alongside the sessions, not after them. The branch
+  is the bench, frozen at 35f831ce plus notes. HANDOVER: the overview
+  page is the artifact "Effects prototype layers"
+  (2928c8c4-a9f5-40de-901f-8258394b7dbd); its generator is now kept at
+  prototypes/tools/page/ (gen.py and style.css; run python3 gen.py
+  <out>/index.html and update the artifact with the result). Open with
+  Kirk: the package names, the rulebook's book beside an author's, a
+  frenzy given again leaving exhaustion, parity tests or straight
+  replacement.

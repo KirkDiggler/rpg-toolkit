@@ -1,0 +1,60 @@
+/* Layout: the pictures are the page. Each drawing at its true size, scrolling sideways on a narrow screen; a short key under each. Teal for the leaf, violet for the rulebook, slate for a moment in play; red only for a flag or a thing that does not exist. */
+:root {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
+  --l1: #0f6b6b; --l1-soft: #dff0ee; --l2: #8a5a00; --l2-soft: #f6ecd6; --l3: #6a3fa0; --l3-soft: #ece4f6;
+  --l4: #3b5a78; --l4-soft: #e3ebf3; --l5-soft: #eef1f3; --stop: #a23a2a;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10181d; --surface: #18232a; --ink: #e6edf0; --muted: #9db0ba; --line: #33434d;
+    --l1: #5cc7bf; --l1-soft: #15302f; --l2: #e2b45c; --l2-soft: #2f2817; --l3: #b79cf0; --l3-soft: #261f36;
+    --l4: #9dbde0; --l4-soft: #1a2633; --l5-soft: #151f25; --stop: #f0907f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10181d; --surface: #18232a; --ink: #e6edf0; --muted: #9db0ba; --line: #33434d;
+  --l1: #5cc7bf; --l1-soft: #15302f; --l2: #e2b45c; --l2-soft: #2f2817; --l3: #b79cf0; --l3-soft: #261f36;
+  --l4: #9dbde0; --l4-soft: #1a2633; --l5-soft: #151f25; --stop: #f0907f; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.55; padding: 28px 16px 56px; }
+main { max-width: 1260px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+section + section { margin-top: 26px; }
+h1 { font-family: var(--display); font-size: 1.7rem; line-height: 1.15; margin: 0 0 8px; text-wrap: balance; }
+h2 { font-family: var(--display); font-size: 1.3rem; line-height: 1.2; margin: 0; text-wrap: balance; }
+p { margin: 0; max-width: 46rem; }
+.stamp { color: var(--muted); font-size: 0.92rem; }
+figure { margin: 0; overflow-x: auto; }
+figure svg { display: block; max-width: none; }
+.key { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 10px 28px; }
+.key > div { display: flex; gap: 10px; align-items: baseline; min-width: 0; font-size: 0.95rem; }
+.sw { flex: none; width: 34px; height: 0; border-top: 2.5px solid var(--l1); transform: translateY(-4px); }
+.sw.s2x { border-color: var(--l3); border-top-style: dashed; } .sw.s3 { border-color: var(--l3); border-top-style: dotted; }
+.sw.sn { border-color: var(--ink); border-top-width: 1.5px; border-top-style: dashed; } .sw.s4 { border-color: var(--l4); }
+.num { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--stop); color: var(--surface); font: 600 12px/20px var(--mono); text-align: center; }
+.tn { font-family: var(--mono); font-size: 0.86em; font-weight: 600; white-space: nowrap; }
+.tn.c1 { color: var(--l1); } .tn.c3 { color: var(--l3); } .tn.c4 { color: var(--l4); } .tn.cx { color: var(--stop); }
+svg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.band { stroke: none; } .b1 { fill: var(--l1-soft); } .b2 { fill: var(--l2-soft); } .b3 { fill: var(--l3-soft); } .b4 { fill: var(--l4-soft); } .b5 { fill: var(--l5-soft); stroke: var(--line); }
+svg .bandn { font-family: var(--display); font-size: 17px; font-weight: 600; }
+svg .bandt { font-family: var(--display); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+svg .bandp { fill: var(--muted); font-size: 11.5px; }
+svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--l3); } svg .c4 { fill: var(--l4); } svg .c5 { fill: var(--ink); } svg .cx { fill: var(--stop); } svg .cn { fill: var(--ink); }
+.bx { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
+svg .ttl { font-size: 13px; font-weight: 600; }
+svg .ft { fill: var(--muted); }
+svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
+svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
+.sep { stroke: var(--line); stroke-width: 0.6; }
+.e { fill: none; stroke-width: 1.8; } .e1 { stroke: var(--l1); } .e2 { stroke: var(--l2); } .e3 { stroke: var(--l3); } .e4 { stroke: var(--l4); } .ex { stroke: var(--stop); } .en { stroke: var(--ink); stroke-width: 1.3; }
+.dash { stroke-dasharray: 7 5; } .dot { stroke-dasharray: 2 5; stroke-linecap: round; } .name { stroke-dasharray: 5 3; }
+.f1 { fill: var(--l1); } .f2 { fill: var(--l2); } .f3 { fill: var(--l3); } .f4 { fill: var(--l4); } .fx { fill: var(--stop); } .fn { fill: var(--ink); }
+svg .elab { font-family: var(--body); font-size: 12px; font-weight: 500; }
+.flagc { fill: var(--stop); }
+svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-anchor: middle; }
