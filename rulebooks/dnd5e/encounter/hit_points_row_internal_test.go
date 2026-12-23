@@ -50,10 +50,10 @@ func TestAHitPointsConditionIsSaidBesideItsRow(t *testing.T) {
 
 // Test 8: a clone is its own.
 func TestAClonedHitPointsConditionIsItsOwn(t *testing.T) {
-	table := Table{AnswerTime: {{Weight: 1, When: []When{hurtAt(30)}, Hold: true}}}
-	clone := cloneTable(table)
-	clone[AnswerTime][0].When[0].HitPoints.AtMost = 50
-	require.Equal(t, 30, table[AnswerTime][0].When[0].HitPoints.AtMost, "the original still says 30")
+	row := Answer{Weight: 1, When: []When{hurtAt(30)}, Hold: true}
+	clone := cloneAnswer(row)
+	clone.When[0].HitPoints.AtMost = 50
+	require.Equal(t, 30, row.When[0].HitPoints.AtMost, "the original still says 30")
 
 	inner := hurtAt(30)
 	copied := cloneWhen(When{Not: &inner})
@@ -109,12 +109,12 @@ func TestAHitPointsNumberAndShareAreSaidBesideTheirRow(t *testing.T) {
 
 // A clone copies the flag, alone and inside `not`.
 func TestAClonedHitPointsShareKeepsItsPercent(t *testing.T) {
-	table := Table{AnswerTime: {{Weight: 1, When: []When{hurtShareAt(30), hurtAt(8)}, Hold: true}}}
-	clone := cloneTable(table)
-	require.True(t, clone[AnswerTime][0].When[0].HitPoints.Percent)
-	require.False(t, clone[AnswerTime][0].When[1].HitPoints.Percent)
-	clone[AnswerTime][0].When[0].HitPoints.Percent = false
-	require.True(t, table[AnswerTime][0].When[0].HitPoints.Percent, "the original is its own")
+	row := Answer{Weight: 1, When: []When{hurtShareAt(30), hurtAt(8)}, Hold: true}
+	clone := cloneAnswer(row)
+	require.True(t, clone.When[0].HitPoints.Percent)
+	require.False(t, clone.When[1].HitPoints.Percent)
+	clone.When[0].HitPoints.Percent = false
+	require.True(t, row.When[0].HitPoints.Percent, "the original is its own")
 
 	inner := hurtShareAt(30)
 	copied := cloneWhen(When{Not: &inner})

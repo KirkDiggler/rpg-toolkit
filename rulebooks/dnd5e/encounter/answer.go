@@ -1038,29 +1038,10 @@ func validTableKey(key AnswerKey) bool {
 	return false
 }
 
-// cloneTable deep-copies a table so a caller's map and the composition's
-// cannot be the same one — [MemberInput]'s standing rule that nothing
-// crossing this door stays aliased. The per-entry pointers (When, the three
-// selectors) are copied too: a rulebook's default table is one value shared
-// by every creature of its kind.
-func cloneTable(table Table) Table {
-	if table == nil {
-		return nil
-	}
-
-	out := make(Table, len(table))
-	for key, entries := range table {
-		rows := make([]Answer, 0, len(entries))
-		for _, entry := range entries {
-			rows = append(rows, cloneAnswer(entry))
-		}
-		out[key] = rows
-	}
-
-	return out
-}
-
-// cloneAnswer deep-copies one entry's pointers and slices.
+// cloneAnswer deep-copies one entry's pointers and slices, so a caller's row
+// and the composition's cannot be the same one. The per-entry pointers (When,
+// the three selectors) are copied too: a rulebook's default row is one value
+// shared by every creature of its kind.
 func cloneAnswer(entry Answer) Answer {
 	out := entry
 	if entry.Activity != nil {
