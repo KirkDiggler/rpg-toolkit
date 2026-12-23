@@ -232,7 +232,7 @@ func (c Status[D]) Check() error {
 			return fmt.Errorf("ends when %q is empty, and it starts empty", name)
 		}
 	}
-	if c.Again != Replace && c.Again != Stack {
+	if c.Again != Replace && c.Again != Stack && c.Again != Overlap {
 		return fmt.Errorf("unknown again %q", c.Again)
 	}
 	for i, effect := range c.Effects {
@@ -293,6 +293,10 @@ func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, marks []map[s
 			}
 			say := func(state State, why string) {
 				said = append(said, Answer[D]{Status: c.Name, Effect: n, State: state, Why: why, Do: effect.Do})
+			}
+			if c.Again == Overlap && slices.ContainsFunc(h[:i], func(o Status[D]) bool { return o.Name == c.Name }) {
+				say(DoesNotApply, fmt.Sprintf("an earlier %s already counts", c.Name))
+				continue
 			}
 			if marks[i][once] {
 				say(DoesNotApply, fmt.Sprintf("already done since the last %s", effect.OncePer))
@@ -457,6 +461,10 @@ const (
 	Replace Again = ""
 	// Stack keeps both.
 	Stack Again = "stack"
+	// Overlap holds each one given, and only the one given first does
+	// anything. When that one ends, the next takes over. Each still ends
+	// by its own rules. Two clerics' blessings overlap.
+	Overlap Again = "overlap"
 )
 
 // Give returns h with given added. Unless given stacks, it takes the place
@@ -465,7 +473,7 @@ const (
 func (h Held[D]) Give(given Status[D]) ([]D, Held[D]) {
 	after := h
 	var last []D
-	if given.Again != Stack {
+	if given.Again == Replace {
 		last, after = h.End(func(held Status[D]) bool { return held.Name == given.Name })
 	}
 	return last, append(slices.Clip(after), given)

@@ -923,3 +923,15 @@ depends on it.
   sheet's numbers are whatever the caller puts there, so "rogue_level"
   and "con_mod" are a contract with the character that nothing checks
   until the effect fires; compile could check the names against a list.
+- 2026-12-23, overlap (gap 3). A third answer to "given again", beside
+  replace and stack: "overlap". Each one given is held, and only the one
+  given first does anything; when it ends the next takes over; each
+  still ends by its own rules. Example_overlap: two clerics bless one
+  fighter, the attack adds 1d4 not 2d4, and asking shows the second as
+  "does not apply: an earlier blessed already counts"; the first
+  cleric's concentration breaks and the second blessing counts. Five
+  lines in the leaf. This closes "two Blesses give 2d4", open since the
+  concentration step. Open, and Kirk's to rule: first given counts here
+  because that is what the real code does today; the 5e text says the
+  most potent, or the most recent if they are equal. Not built: a group
+  across differently named statuses, which the real code can express.
