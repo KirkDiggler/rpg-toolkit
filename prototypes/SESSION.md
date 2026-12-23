@@ -785,3 +785,26 @@ depends on it.
   rounds, the inspiration die. So ends_when_empty stays, for quantities.
   Pools that remain and never end a status: dice, uses, slots, action,
   reaction, the ring's charge, luck.
+- 2026-12-23, pause and resume. Agreed order for what is left: pause and
+  resume first, as the one thing that could still change the shape. The
+  real resolution freezes each machine's state (a versioned header, six
+  kinds of pause, seven *_pose.go files of 1,551 lines). Tried the
+  cheaper thing: replay. A call (a happening or a strike) runs on a copy
+  of what everyone holds and the copy is kept only if the whole call
+  succeeds. Outside.Choose may say "no answer yet"; the call then returns
+  a *Paused error (the typed-error pattern again) whose Pause is plain
+  data: the call, every die rolled, every answer given, and the question.
+  Table.Resume(pause, answer) runs the call again from the unchanged
+  state with the same dice and answers, and may pause again.
+  Example_pause (resolution's first own test): a fighter's swing pauses
+  for the wizard's shield and again for the fighter's trip attack; each
+  pause goes through JSON as a server would store it; nothing held
+  changes until the last answer, then the action, the die and prone all
+  land at once; the same swing with "yes" to shield is a miss. No status,
+  effect or kind changed: the shape held. This also closed "a failed
+  happening leaves earlier changes behind": nothing is kept on a failure
+  now. resolution is 373 lines. Bends: while a call is paused, nothing
+  else may change what those creatures hold, or the replay diverges
+  (nothing enforces it); a resume redoes all the work before the
+  question; what happened before the pause is reported at the pause and
+  again at the end.

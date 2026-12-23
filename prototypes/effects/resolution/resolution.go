@@ -10,6 +10,7 @@
 package resolution
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -23,8 +24,41 @@ import (
 type Outside interface {
 	// Roll is the next d20.
 	Roll() int
-	// Choose is who's answer to offer.
-	Choose(who string, offer status.Offer) bool
+	// Choose is who's answer to offer. now is false when there is no answer
+	// yet: the call then stops with a *Paused, changing nothing, and the
+	// answer is given later to Resume.
+	Choose(who string, offer status.Offer) (yes, now bool)
+}
+
+// Call is one thing asked of a Table: a happening, or a strike.
+type Call struct {
+	Happening *Happening `json:"happening,omitempty"`
+	Strike    *Strike    `json:"strike,omitempty"`
+}
+
+// Pause is a call that stopped to wait for an answer. It is data, and all
+// that has to be kept: what was asked for, every die rolled and every
+// answer given so far, and the question. Nothing the call did has been
+// kept, so what everyone holds is as it was before the call. Resume runs
+// the call again from there, with the same dice and the same answers.
+type Pause struct {
+	Call    Call         `json:"call"`
+	Rolls   []int        `json:"rolls,omitempty"`
+	Answers []bool       `json:"answers,omitempty"`
+	Chooser string       `json:"chooser"`
+	Offer   status.Offer `json:"offer"`
+}
+
+// Paused is the error a call returns when it stops to wait for an answer.
+// SoFar is what had happened by then; it happens again on Resume.
+type Paused struct {
+	Pause Pause
+	SoFar []Happened
+}
+
+// Error says who is being waited for.
+func (p *Paused) Error() string {
+	return fmt.Sprintf("waiting for %s to answer %q", p.Pause.Chooser, p.Pause.Offer.For)
 }
 
 // Parts names the creatures in a happening by the part they play in it,
@@ -106,6 +140,10 @@ type Table struct {
 // run is one call in progress.
 type run struct {
 	Table
+	call     Call
+	rolls    []int  // every die rolled, the replayed ones first
+	answers  []bool // every answer given, the replayed ones first
+	replay   Pause  // dice and answers still to be replayed
 	steps    int
 	happened []Happened
 }
@@ -117,11 +155,73 @@ type run struct {
 // It fails when a status cannot be given, when an end names neither a
 // status nor a link, when a step is for a part h does not have, when a roll
 // or an answer is needed and there is no Outside, and when more than Limit
-// steps follow. What was changed before a failure stays changed.
+// steps follow.
+//
+// Nothing is kept unless the whole of it succeeds: on a failure or a pause,
+// what everyone holds is as it was before.
 func (t Table) Happen(h Happening) ([]status.Do, []Happened, error) {
-	r := &run{Table: t}
-	dos, err := r.happen(h)
-	return dos, r.happened, err
+	_, dos, happened, err := t.do(Call{Happening: &h}, Pause{})
+	return dos, happened, err
+}
+
+// Resume runs a paused call again with one more answer. It returns what
+// the call returns, and may pause again at the next question.
+func (t Table) Resume(p Pause, yes bool) (hit bool, dos []status.Do, happened []Happened, err error) {
+	p.Answers = append(slices.Clone(p.Answers), yes)
+	return t.do(p.Call, p)
+}
+
+// do runs one call on a copy of what everyone holds, and keeps the copy
+// only if the call succeeds.
+func (t Table) do(c Call, replay Pause) (hit bool, dos []status.Do, happened []Happened, err error) {
+	before := t.Holds
+	t.Holds = maps.Clone(before)
+	r := &run{Table: t, call: c, replay: replay}
+	switch {
+	case c.Strike != nil:
+		if err = r.pay(c.Strike.Attacker, c.Strike.Cost); err == nil {
+			hit, err = r.strike(*c.Strike)
+		}
+	case c.Happening != nil:
+		dos, err = r.happen(*c.Happening)
+	}
+	if paused := (*Paused)(nil); errors.As(err, &paused) {
+		paused.SoFar = r.happened
+		return false, nil, nil, err
+	}
+	if err != nil {
+		return false, nil, nil, err
+	}
+	maps.Copy(before, t.Holds)
+	return hit, dos, r.happened, nil
+}
+
+// roll is the next die: a replayed one while there are any, then a new one.
+func (r *run) roll() int {
+	var rolled int
+	if len(r.replay.Rolls) > 0 {
+		rolled, r.replay.Rolls = r.replay.Rolls[0], r.replay.Rolls[1:]
+	} else {
+		rolled = r.Outside.Roll()
+	}
+	r.rolls = append(r.rolls, rolled)
+	return rolled
+}
+
+// choose is the next answer: a replayed one while there are any, then a
+// new one, and a *Paused when there is none yet.
+func (r *run) choose(who string, offer status.Offer) (bool, error) {
+	var yes bool
+	if len(r.replay.Answers) > 0 {
+		yes, r.replay.Answers = r.replay.Answers[0], r.replay.Answers[1:]
+	} else {
+		now := false
+		if yes, now = r.Outside.Choose(who, offer); !now {
+			return false, &Paused{Pause: Pause{Call: r.call, Rolls: r.rolls, Answers: r.answers, Chooser: who, Offer: offer}}
+		}
+	}
+	r.answers = append(r.answers, yes)
+	return yes, nil
 }
 
 // Fire is Happen for something with one part: e happens to holder alone.
@@ -171,12 +271,12 @@ func (r *run) test(t Test) (Tested, []status.Do, error) {
 	}
 	mode := status.Cancel(status.Of[status.Mode](dos))
 	bonus, dice := status.Sum(status.Of[status.Bonus](dos))
-	rolled := r.Outside.Roll()
+	rolled := r.roll()
 	switch mode {
 	case status.ModeAdvantage:
-		rolled = max(rolled, r.Outside.Roll())
+		rolled = max(rolled, r.roll())
 	case status.ModeDisadvantage:
-		rolled = min(rolled, r.Outside.Roll())
+		rolled = min(rolled, r.roll())
 	}
 	out := Tested{Who: t.Who, What: t.What, Mode: mode, Total: rolled + bonus, Dice: dice, Against: t.Against,
 		Passed: len(status.Of[status.AutoFail](dos)) == 0 && rolled+bonus >= t.Against}
@@ -206,12 +306,8 @@ type Strike struct {
 // The door pays: the attacker pays s.Cost before anything is asked or
 // rolled, and a strike that cannot be paid for does nothing.
 func (t Table) Strike(s Strike) (bool, []Happened, error) {
-	r := &run{Table: t}
-	if err := r.pay(s.Attacker, s.Cost); err != nil {
-		return false, nil, err
-	}
-	hit, err := r.strike(s)
-	return hit, r.happened, err
+	hit, _, happened, err := t.do(Call{Strike: &s}, Pause{})
+	return hit, happened, err
 }
 
 // pay takes cost from who, all of it or none of it.
@@ -367,7 +463,10 @@ func (r *run) carry(holder string, dos []status.Do, who Parts) ([]status.Do, err
 			if _, err := r.Holds[chooser].Pay(offer.Costs); err != nil {
 				continue // nobody is asked what they cannot pay for
 			}
-			yes := r.Outside.Choose(chooser, offer)
+			yes, err := r.choose(chooser, offer)
+			if err != nil {
+				return more, err
+			}
 			r.happened = append(r.happened, Offered{Chooser: chooser, Offer: offer, Yes: yes})
 			if yes {
 				if err := r.pay(chooser, offer.Costs); err != nil {

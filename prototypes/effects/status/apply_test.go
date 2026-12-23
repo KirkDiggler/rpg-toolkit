@@ -54,10 +54,10 @@ func (t table) Roll() int {
 }
 
 // Choose takes the next answer.
-func (t table) Choose(string, s.Offer) bool {
+func (t table) Choose(string, s.Offer) (yes, now bool) {
 	next := (*t.answers)[0]
 	*t.answers = (*t.answers)[1:]
-	return next
+	return next, true
 }
 
 // real is the resolution.Table this one stands for.
