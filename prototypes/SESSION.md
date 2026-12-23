@@ -998,3 +998,23 @@ depends on it.
   to cannot change within a game. Cost: the book travels with every
   save (194 of 309 bytes here; a real book is far larger, and a store
   could keep one copy per book version and have the game name it).
+- 2026-12-23, a correction and seven issues. Kirk: "So bless is a dnd5e
+  thing not an encounter thing. I could see a bless rung or something
+  and I get what you mean but after this, we will load all the current
+  dnd5e conditions in code to be the data that our new system supports."
+  So Example_game's "author rebalances bless" mixes two layers: Bless is
+  the RULEBOOK's status and ships with the toolkit; an author's status is
+  a rune or "well fed". The ruling (a game keeps what it started with)
+  stands for authored content; how the rulebook's book and an author's
+  sit together in one game is open, and is on the design issue. Parallel
+  sessions were asked for; one issue each on rpg-project, every session
+  on its own branch cut from prototype/effects, none allowed to change
+  the leaves: #1926 the current dnd5e conditions as book data
+  (prototype/effects-conditions); #1927 class features and spells of
+  levels 1 to 3 (prototype/effects-classes-spells); #1928 monster traits
+  and actions (prototype/effects-monsters); #1929 a parity harness in
+  its own module (prototype/effects-parity); #1930 what the real
+  resolution can drop (reading only); #1931 a tech debt survey of the
+  toolkit (reading only); #1932 the design, which needs Kirk and waits
+  for the others. This session keeps prototype/effects itself: the
+  missing kinds, the remaining gaps, the page.
