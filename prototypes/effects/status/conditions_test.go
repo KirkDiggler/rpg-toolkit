@@ -20,14 +20,10 @@ const conditions = `{
     {"on": ["attacked"], "do": [{"kind": "mode", "toward": "advantage"}]},
     {"on": ["attack"], "do": [{"kind": "mode", "toward": "disadvantage"}]}
   ]},
-  "rage": {"resources": {"continuation": {"max": 1, "start": 0}, "raging": {"max": 1, "start": 1}},
-           "ends_when_empty": ["raging"], "effects": [
+  "rage": {"ends": [{"on": ["turn_end"], "unless": ["attack", "damaged"]}], "effects": [
     {"on": ["check", "save"], "when": [{"ability": ["str"]}], "do": [{"kind": "mode", "toward": "advantage"}]},
     {"on": ["damage"], "when": [{"reach": ["melee"], "ability": ["str"]}], "do": [{"kind": "bonus", "amount": 2}]},
-    {"on": ["damaged"], "when": [{"type": ["bludgeoning", "piercing", "slashing"]}], "do": [{"kind": "resistance"}]},
-    {"on": ["attack", "damaged"], "fill": {"continuation": 1}},
-    {"on": ["turn_end"], "when": [{"continuation": ["some"]}], "drain": {"continuation": "all"}},
-    {"on": ["turn_end"], "when": [{"continuation": ["empty"]}], "drain": {"raging": "all"}}
+    {"on": ["damaged"], "when": [{"type": ["bludgeoning", "piercing", "slashing"]}], "do": [{"kind": "resistance"}]}
   ]},
   "bless": {"effects": [
     {"on": ["attack", "save"], "do": [{"kind": "bonus", "dice": "1d4"}]}
@@ -45,15 +41,13 @@ const conditions = `{
     {"on": ["damage"], "when": [{"reach": ["melee"], "hands": ["one"], "other_hand": ["empty", "shield"]}],
      "do": [{"kind": "bonus", "amount": 2}]}
   ]},
-  "sneak attack": {"resources": {"sneak_attack": {"max": 1, "start": 1}}, "effects": [
-    {"on": ["damage"],
+  "sneak attack": {"effects": [
+    {"on": ["damage"], "once_per": "turn_start",
      "when": [{"finesse": ["yes"], "mode": ["advantage"]},
               {"reach": ["ranged"], "mode": ["advantage"]},
               {"finesse": ["yes"], "enemy_beside_target": ["yes"], "mode": ["advantage", "normal"]},
               {"reach": ["ranged"], "enemy_beside_target": ["yes"], "mode": ["advantage", "normal"]}],
-     "drain": {"sneak_attack": 1},
-     "do": [{"kind": "bonus", "dice": "1d6"}]},
-    {"on": ["turn_start"], "fill": {"sneak_attack": 1}}
+     "do": [{"kind": "bonus", "dice": "1d6"}]}
   ]}
 }`
 

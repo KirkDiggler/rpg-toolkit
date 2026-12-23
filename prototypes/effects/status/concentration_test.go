@@ -27,8 +27,7 @@ const spells = `{
   "hexed": {"effects": [
     {"on": ["check"], "do": [{"kind": "mode", "toward": "disadvantage"}]}
   ]},
-  "concentrating": {"resources": {"focus": {"max": 1, "start": 1}}, "ends_when_empty": ["focus"], "effects": [
-    {"on": ["damaged"], "when": [{"save": ["failed"]}], "drain": {"focus": "all"}},
+  "concentrating": {"ends": [{"on": ["damaged"], "when": [{"save": ["failed"]}]}], "effects": [
     {"on": ["ends"], "do": [{"kind": "end", "link": "$link", "to": "everyone"}]}
   ]}
 }`

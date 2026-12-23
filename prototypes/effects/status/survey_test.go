@@ -26,21 +26,19 @@ const survey = `{
   "hunter's mark": {"effects": [
     {"on": ["damage"], "when": [{"target_marked": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d6"}]}
   ]},
-  "colossus slayer": {"resources": {"use": {"max": 1, "start": 1}}, "effects": [
-    {"on": ["damage"], "when": [{"weapon": ["yes"], "target_hurt": ["yes"]}],
-     "drain": {"use": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]},
-    {"on": ["turn_start"], "fill": {"use": 1}}
+  "colossus slayer": {"effects": [
+    {"on": ["damage"], "when": [{"weapon": ["yes"], "target_hurt": ["yes"]}], "once_per": "turn_start",
+     "do": [{"kind": "bonus", "dice": "1d8"}]}
   ]},
   "divine favor": {"effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d4"}]}
   ]},
-  "dodging": {"resources": {"until": {"max": 1, "start": 1}}, "ends_when_empty": ["until"], "effects": [
+  "dodging": {"ends": [{"on": ["turn_start"]}], "effects": [
     {"on": ["attacked"], "when": [{"seen": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]},
-    {"on": ["save"], "when": [{"ability": ["dex"]}], "do": [{"kind": "mode", "toward": "advantage"}]},
-    {"on": ["turn_start"], "drain": {"until": 1}}
+    {"on": ["save"], "when": [{"ability": ["dex"]}], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
-  "guiding bolt's mark": {"resources": {"mark": {"max": 1, "start": 1}}, "ends_when_empty": ["mark"], "effects": [
-    {"on": ["attacked"], "drain": {"mark": 1}, "do": [{"kind": "mode", "toward": "advantage"}]}
+  "guiding bolt's mark": {"ends": [{"on": ["attacked"]}], "effects": [
+    {"on": ["attacked"], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
   "stormcaller's ring": {"resources": {"charge": {"max": 1, "start": 0}}, "effects": [
     {"on": ["damaged"], "when": [{"type": ["lightning"]}], "do": [{"kind": "resistance"}], "fill": {"charge": 1}},
@@ -49,9 +47,8 @@ const survey = `{
   "pack tactics": {"effects": [
     {"on": ["attack"], "when": [{"ally_beside_target": ["yes"]}], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
-  "coward's buckler": {"resources": {"guard": {"max": 1, "start": 1}}, "ends_when_empty": ["guard"], "effects": [
-    {"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 2}]},
-    {"on": ["attack"], "drain": {"guard": 1}}
+  "coward's buckler": {"ends": [{"on": ["attack"]}], "effects": [
+    {"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 2}]}
   ]}
 }`
 

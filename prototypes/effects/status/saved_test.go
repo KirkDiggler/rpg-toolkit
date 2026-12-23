@@ -18,8 +18,7 @@ const stored = `{
   "blessed": {"effects": [
     {"on": ["attack", "save"], "do": [{"kind": "bonus", "dice": "1d4"}]}
   ]},
-  "concentrating": {"resources": {"focus": {"max": 1, "start": 1}}, "ends_when_empty": ["focus"], "effects": [
-    {"on": ["damaged"], "when": [{"save": ["failed"]}], "drain": {"focus": "all"}},
+  "concentrating": {"ends": [{"on": ["damaged"], "when": [{"save": ["failed"]}]}], "effects": [
     {"on": ["ends"], "do": [{"kind": "end", "link": "$link", "to": "everyone"}]}
   ]}
 }`
@@ -88,7 +87,7 @@ func Example_saved() {
 	_, err = b.Load(s.Data{Name: "mage armor"})
 	fmt.Println("gone from the book:", err)
 	// Output:
-	// stored: [{"name":"armor of agathys","with":{"cold":10,"ward":10},"have":{"ward":6}},{"name":"concentrating","link":"bless#1","with":{"link":"bless#1"},"have":{"focus":1}}]
+	// stored: [{"name":"armor of agathys","with":{"cold":10,"ward":10},"have":{"ward":6}},{"name":"concentrating","link":"bless#1","with":{"link":"bless#1"}}]
 	// loaded: ward 6 of 10
 	// hit for 9, save failed: back at the attacker [{10 cold attacker}] - ends [{ bless#1 everyone}] - holds 0
 	// no name: a status with no name cannot be saved

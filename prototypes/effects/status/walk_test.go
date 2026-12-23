@@ -39,7 +39,7 @@ func Example_walk() {
 	// healthy ogre: attack rolled disadvantage, damage adds []
 }
 
-// Sneak attack is a resource of one use that a rule refills each turn: a
+// Sneak attack is once per turn: a
 // rogue hits twice in one turn, then once in the next.
 func Example_oncePerTurn() {
 	rogue := holding("sneak attack")
@@ -50,7 +50,7 @@ func Example_oncePerTurn() {
 		var dos []s.Do
 		dos, rogue = rogue.Fire(e)
 		_, dice := s.Sum(s.Of[s.Bonus](dos))
-		fmt.Printf("%s: adds %v, uses left %d\n", name, dice, rogue[0].Resources["sneak_attack"].Have)
+		fmt.Printf("%s: adds %v, used this turn %v\n", name, dice, len(rogue[0].Marks) == 1)
 	}
 
 	fire("first hit", hit)
@@ -58,10 +58,10 @@ func Example_oncePerTurn() {
 	fire("turn start", ev(s.TurnStart, nil))
 	fire("next turn's hit", hit)
 	// Output:
-	// first hit: adds [1d6], uses left 0
-	// second hit: adds [], uses left 0
-	// turn start: adds [], uses left 1
-	// next turn's hit: adds [1d6], uses left 0
+	// first hit: adds [1d6], used this turn true
+	// second hit: adds [], used this turn true
+	// turn start: adds [], used this turn false
+	// next turn's hit: adds [1d6], used this turn true
 }
 
 // Rage pays to continue at each turn end; attacking or being hit is what

@@ -772,3 +772,16 @@ depends on it.
   unchanged; the older books still use pools for these and are not
   converted. Compile now counts an ending as an answer to a save. Still
   real pools: dice, slots, uses, a ward, an action, a count of turns.
+- 2026-12-22, the older books converted. Kirk on lifecycle rules: "Yeah
+  this feels much better." Converted every memory-only pool in the
+  examples: sneak attack and colossus slayer to once_per turn_start; rage
+  to ends on turn_end unless attack or damaged; dodging, shielded and
+  commanded-to-flee to ends on turn_start; concentrating to ends on a
+  failed save; prone to ends on stood_up; guard up and the first
+  buckler to ends on attack; guiding bolt's mark to ends on attacked.
+  Every result is unchanged; two examples that printed a pool now print
+  the mark or nothing. What still ends by an empty pool, all of them a
+  real quantity: Armor of Agathys's ward, burning's turns, frenzy's
+  rounds, the inspiration die. So ends_when_empty stays, for quantities.
+  Pools that remain and never end a status: dice, uses, slots, action,
+  reaction, the ring's charge, luck.

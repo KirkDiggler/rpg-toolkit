@@ -21,9 +21,9 @@ const armorOfAgathys = `{
 // Command, "flee": on its next turn the holder moves away from whoever gave
 // the command, as far as it can. Then it is over.
 const commandedToFlee = `{
-  "resources": {"turns": {"max": 1, "start": 1}}, "ends_when_empty": ["turns"],
+  "ends": [{"on": ["turn_start"]}],
   "effects": [
-    {"on": ["turn_start"], "drain": {"turns": 1},
+    {"on": ["turn_start"],
      "do": [{"kind": "move", "away": "giver", "feet": "speed"}]}
   ]
 }`

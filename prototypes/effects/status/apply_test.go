@@ -16,9 +16,8 @@ const book = `{
   "coward's buckler": {"effects": [
     {"on": ["turn_start"], "do": [{"kind": "apply", "status": "guard up", "to": "holder"}]}
   ]},
-  "guard up": {"resources": {"guard": {"max": 1, "start": 1}}, "ends_when_empty": ["guard"], "effects": [
-    {"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 2}]},
-    {"on": ["attack"], "drain": {"guard": 1}}
+  "guard up": {"ends": [{"on": ["attack"]}], "effects": [
+    {"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 2}]}
   ]},
   "rusty blade": {"effects": [
     {"on": ["damage"], "do": [{"kind": "apply", "status": "bleeding", "to": "target"}]}
@@ -29,11 +28,10 @@ const book = `{
   "wolf's bite": {"effects": [
     {"on": ["damage"], "do": [{"kind": "apply", "status": "prone", "to": "target"}]}
   ]},
-  "prone": {"resources": {"down": {"max": 1, "start": 1}}, "ends_when_empty": ["down"], "effects": [
+  "prone": {"ends": [{"on": ["stood_up"]}], "effects": [
     {"on": ["attack"], "do": [{"kind": "mode", "toward": "disadvantage"}]},
     {"on": ["attacked"], "when": [{"reach": ["melee"]}], "do": [{"kind": "mode", "toward": "advantage"}]},
-    {"on": ["attacked"], "when": [{"reach": ["ranged"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]},
-    {"on": ["stood_up"], "drain": {"down": "all"}}
+    {"on": ["attacked"], "when": [{"reach": ["ranged"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]}
   ]}
 }`
 

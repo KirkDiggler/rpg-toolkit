@@ -34,9 +34,8 @@ const saves = `{
   "blessed": {"effects": [
     {"on": ["attack", "save"], "do": [{"kind": "bonus", "dice": "1d4"}]}
   ]},
-  "concentrating": {"resources": {"focus": {"max": 1, "start": 1}}, "ends_when_empty": ["focus"], "effects": [
+  "concentrating": {"ends": [{"on": ["save_result"], "when": [{"for": ["concentration"], "save": ["failed"]}]}], "effects": [
     {"on": ["damaged"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "concentration"}]},
-    {"on": ["save_result"], "when": [{"for": ["concentration"], "save": ["failed"]}], "drain": {"focus": "all"}},
     {"on": ["ends"], "do": [{"kind": "end", "link": "$link", "to": "everyone"}]}
   ]}
 }`

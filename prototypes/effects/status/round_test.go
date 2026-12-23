@@ -18,18 +18,15 @@ const fight = `{
   "blessed": {"effects": [
     {"on": ["attack", "save"], "do": [{"kind": "bonus", "dice": "1d4"}]}
   ]},
-  "concentrating": {"resources": {"focus": {"max": 1, "start": 1}}, "ends_when_empty": ["focus"], "effects": [
+  "concentrating": {"ends": [{"on": ["save_result"], "when": [{"for": ["concentration"], "save": ["failed"]}]}], "effects": [
     {"on": ["damaged"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "concentration"}]},
-    {"on": ["save_result"], "when": [{"for": ["concentration"], "save": ["failed"]}], "drain": {"focus": "all"}},
     {"on": ["ends"], "do": [{"kind": "end", "link": "$link", "to": "everyone"}]}
   ]},
-  "sneak attack": {"resources": {"sneak_attack": {"max": 1, "start": 1}}, "effects": [
-    {"on": ["damage"],
+  "sneak attack": {"effects": [
+    {"on": ["damage"], "once_per": "turn_start",
      "when": [{"finesse": ["yes"], "mode": ["advantage"]},
               {"finesse": ["yes"], "enemy_beside_target": ["yes"], "mode": ["advantage", "normal"]}],
-     "drain": {"sneak_attack": 1},
-     "do": [{"kind": "bonus", "dice": "1d6"}]},
-    {"on": ["turn_start"], "fill": {"sneak_attack": 1}}
+     "do": [{"kind": "bonus", "dice": "1d6"}]}
   ]},
   "battle master": {"resources": {"dice": {"max": "$dice", "start": "$dice"}}, "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"], "dice": ["some"]}],

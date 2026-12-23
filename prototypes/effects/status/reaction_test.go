@@ -25,9 +25,8 @@ const reactions = `{
     {"on": ["choice"], "when": [{"for": ["shield"], "choice": ["yes"]}],
      "do": [{"kind": "apply", "status": "shielded", "to": "holder"}]}
   ]},
-  "shielded": {"resources": {"until": {"max": 1, "start": 1}}, "ends_when_empty": ["until"], "effects": [
-    {"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 5}]},
-    {"on": ["turn_start"], "drain": {"until": 1}}
+  "shielded": {"ends": [{"on": ["turn_start"]}], "effects": [
+    {"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 5}]}
   ]},
   "opportunity attack": {"effects": [
     {"on": ["left_reach"],
