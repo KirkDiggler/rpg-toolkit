@@ -173,12 +173,8 @@ carries such a copy loads, and the copy is ignored.
 
 `LoadJSON(data json.RawMessage)` peeks at `ref.Value`, switches to the correct constructor, unmarshals the full struct. This keeps rpg-api's stored JSON opaque — it never needs to parse condition internals.
 
-The runtime/serialized separation is the load-bearing part:
-
-- The **runtime struct** carries no JSON tags and holds non-serialized state
-- The **data struct** carries the JSON tags and a `core.Ref` for routing
-- `ToJSON()` serializes runtime → data struct; `loadJSON()` restores it
-- The **loader** peeks `ref.Value` and routes to the correct constructor
+The condition and feature loader described here belongs to the old effects
+stack, which rpg-project#1859 replaces; it is left as it is until then.
 
 ```go
 func LoadJSON(data json.RawMessage) (ConditionBehavior, error) {
@@ -195,10 +191,32 @@ func LoadJSON(data json.RawMessage) (ConditionBehavior, error) {
 }
 ```
 
-Why this shape: type-safe serialization (never `map[string]interface{}`), a
-clear separation between runtime and serialized state, rpg-api never needs
-to understand toolkit internals, and a new condition/feature type adds one
-data struct plus one loader case.
+### One representation, stored directly
+
+A thing has one type, and that type is what gets stored. It carries its own
+JSON tags and is marshalled as it is; there is no second "data" struct that
+mirrors it field for field, and no pair of `xDataFrom` / `xFromData`
+functions copying between the two. This is the law in `CLAUDE.md`: pick one
+way to represent data and use it directly, and avoid conversion layers and
+dual representations.
+
+A hand-copied twin drifts. Every field added to the live type has to be added
+to the twin and to both copy functions, and nothing fails when one is
+forgotten: the field is simply lost on save.
+
+The right way, in `rulebooks/dnd5e/encounter`:
+
+- `BehaviorData` (`behavior.go:75`) stores `[]BoundBehavior`, each of which
+  holds the tagged live `behavior.InstanceSpec` (recipe and table) as it is,
+  and the composer's own `behavior.ComposerData` for progress.
+- `MemberData` stores the authored `*machine.Recipe` and its
+  `map[string][]Consequence` outcomes directly.
+
+A `...Data` type is still right where it records something the live type does
+not hold, such as the progress a composer has made, or where the live value is
+an interface and the stored form has to name which kind it is. It is wrong
+when it only repeats another type's fields under JSON tags. The twins that
+remain are listed as known violations in `overview.md`.
 
 ### ActionEconomyData
 

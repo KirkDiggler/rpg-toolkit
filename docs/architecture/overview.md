@@ -140,6 +140,16 @@ module is historical only.
 **Potential violation: `rulebooks/dnd5e/dungeon/` inside the rulebook:**
 The `dungeon/` package (`dungeon.go`, `dungeon_data.go`, `types.go`) provides procedural dungeon generation that architecturally belongs at the Tools layer (so rpg-api can use dungeon logic without importing the full dnd5e rulebook). It uses `tools/environments` and `tools/spatial` (both lower layers — that direction is correct), but its location makes `rulebooks/dnd5e` the only consumer path. The planned move is to `tools/dungeon/` or a new top-level module. No issue or branch exists yet.
 
+### Rule: One representation, stored directly
+**Violated by hand-copied twins in `rulebooks/dnd5e/encounter/data.go`:**
+Each of these repeats a live type's fields under JSON tags and is kept in step by a pair of copy functions. The live type should carry its own tags and be stored as it is, the way `BehaviorData` (`behavior.go:75`) stores `behavior.InstanceSpec` (see [data-model.md](data-model.md#one-representation-stored-directly)).
+- `AnswerData` (`data.go:1662`) and its family `SearchData` (`:1708`), `WhenData` (`:1723`), `SelectorData` (`:1827`), `TemperData` (`:1850`), `UndealtTemperData` (`:1872`), `TemperProfileData` (`:1888`) mirror `mind/behavior`'s `Answer`, `Search`, `When`, `Selector`, `Temper` and `TemperProfile` through `answerDataFrom` / `answerFromData` and their siblings. They have already drifted: `behavior.Answer.Host` has no `AnswerData` field.
+- `FieldData` (`data.go:230`) mirrors `FieldInput` (`field.go:563`) through `fieldDataFrom` / `fieldInputFrom`.
+- `OptionData` (`data.go:1487`) mirrors `Option` (`option.go:72`) through `optionsDataFrom` / `optionsFromData`.
+- `DoorData` (`data.go:924`) repeats `DoorInput` (`door.go:304`), plus the lock and concealment, through `doorDataFrom` / `convertDoorDataToDoorInput`.
+- `CheckApproachData` (`data.go:1002`) mirrors `CheckApproach` (`door.go:105`) through `approachesDataFrom` / `approachesFromData`.
+- `PlacementData` (`data.go:515`) mirrors `spatial.FootprintPlacement` through `placementDataFrom` / `placementFromData`.
+
 ### Rule: Test coverage at the rule layer
 **Violated by `rulebooks/dnd5e/backgrounds/grants.go` (172 lines) and `rulebooks/dnd5e/races/grants.go` (109 lines):**
 Both files implement grant logic (skill proficiencies, language grants, weapon and armor grants by race). Neither has a `*_test.go` file. Verified: `find rulebooks/dnd5e/backgrounds -name "*_test.go"` returns empty. Tracked in issue #615.
