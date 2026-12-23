@@ -132,7 +132,7 @@ Known gaps that keep it from A:
 2. **`character/choices` testdata provenance** is undocumented. The `testdata/api/`
    directory contains class and race JSON fixtures from an external API. No note
    on when this was fetched or how to refresh it.
-4. **`combatabilities` dash, disengage, and dodge** are tested but `move.go` is
+3. **`combatabilities` dash, disengage, and dodge** are tested but `move.go` is
    tested minimally — no test for stopping reasons or multi-leg paths.
 
 ### rulebooks/dnd5e/customization — A-
