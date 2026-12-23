@@ -11,11 +11,11 @@
 package mechanics
 
 import (
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/resources"
 )
@@ -64,23 +64,95 @@ func (w When) Covers(facts Facts) bool {
 	return true
 }
 
-// covers is Covers for an event that may carry counts. A facet with a count
-// is met by "some" when the count is above nothing, by "empty" when it is
-// nothing, and by the count itself written as a number: "3".
-func (w When) covers(e Event) bool {
-	for f, vs := range w {
-		n, counted := e.counts[f]
-		switch {
-		case !counted:
-			if !slices.Contains(vs, e.Facts[f]) {
-				return false
+// Unknown is the value of a fact the caller does not know. A when that
+// names that fact can then say neither yes nor no.
+const Unknown Value = "unknown"
+
+// State is the answer to "would this effect apply?".
+type State string
+
+// The three answers. Depends means a fact that would decide it is Unknown.
+const (
+	Applies      State = "applies"
+	DoesNotApply State = "does not apply"
+	Depends      State = "depends"
+)
+
+// judge is whether w accepts e, and why not if it does not. A facet with a
+// count is met by "some" when the count is above nothing, by "empty" when
+// it is nothing, by the count itself written as a number ("3"), and by "3+"
+// when the count is at least that. One facet that is refused makes it
+// DoesNotApply whatever is unknown.
+func (w When) judge(e Event) (State, string) {
+	state, why := Applies, ""
+	for _, f := range slices.Sorted(maps.Keys(w)) {
+		vs := w[f]
+		if n, counted := e.counts[f]; counted {
+			met := slices.ContainsFunc(vs, func(v Value) bool {
+				if least, ok := strings.CutSuffix(string(v), "+"); ok {
+					at, err := strconv.Atoi(least)
+					return err == nil && n >= at
+				}
+				return v == Value(strconv.Itoa(n)) || (v == Some && n > 0) || (v == Empty && n == 0)
+			})
+			if !met {
+				return DoesNotApply, fmt.Sprintf("%s is %d, not %s", f, n, wanted(vs))
 			}
-		case slices.Contains(vs, Value(strconv.Itoa(n))), n > 0 && slices.Contains(vs, Some), n == 0 && slices.Contains(vs, Empty):
-		default:
-			return false
+			continue
+		}
+		switch got := e.Facts[f]; {
+		case got == Unknown:
+			state, why = Depends, fmt.Sprintf("depends on %s", f)
+		case !slices.Contains(vs, got):
+			return DoesNotApply, fmt.Sprintf("%s is %q, not %s", f, got, wanted(vs))
 		}
 	}
-	return true
+	return state, why
+}
+
+// wanted is vs as words: "melee", or "str or dex".
+func wanted(vs []Value) string {
+	words := make([]string, len(vs))
+	for i, v := range vs {
+		words[i] = string(v)
+	}
+	return strings.Join(words, " or ")
+}
+
+// covers reports whether w accepts e for certain.
+func (w When) covers(e Event) bool {
+	state, _ := w.judge(e)
+	return state == Applies
+}
+
+// judge is whether any of whens accepts e: Applies if one does, Depends if
+// none does but one might, and otherwise the first one's reason. None at
+// all always applies.
+func judge(whens []When, e Event) (State, string) {
+	if len(whens) == 0 {
+		return Applies, ""
+	}
+	state, why := DoesNotApply, ""
+	for n, w := range whens {
+		s, y := w.judge(e)
+		switch {
+		case s == Applies:
+			return Applies, ""
+		case s == Depends && state != Depends, n == 0:
+			state, why = s, y
+		}
+	}
+	return state, why
+}
+
+// Answer is what one effect says to an event: whether it applies, why not
+// if it does not, and what it does or would do.
+type Answer[D any] struct {
+	Status string
+	Effect int
+	State  State
+	Why    string
+	Do     []D
 }
 
 // Effect says: on these events, when these facts hold, drain and fill these
@@ -113,10 +185,8 @@ type Ending struct {
 
 // applies reports whether r is on e and one of its whens covers e's facts.
 func (r Effect[D]) applies(e Event) bool {
-	if !slices.Contains(r.On, e.Subject) {
-		return false
-	}
-	return len(r.When) == 0 || slices.ContainsFunc(r.When, func(w When) bool { return w.covers(e) })
+	state, _ := judge(r.When, e)
+	return slices.Contains(r.On, e.Subject) && state == Applies
 }
 
 // Status is a pool of resources and the effects that use it. It ends when
@@ -188,7 +258,7 @@ func (c Status[D]) Check() error {
 // what was done, the status with its pool afterwards, and whether it ended.
 // c is left alone.
 func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
-	dos, pools, marks, over := Held[D]{c}.fire(e)
+	dos, pools, marks, over, _ := Held[D]{c}.fire(e)
 	return dos[0], c.with(pools[0], marks[0]), over[0]
 }
 
@@ -202,7 +272,7 @@ func (c Status[D]) with(pool resources.Pool, marks map[string]bool) Status[D] {
 // what the status does, its pool afterwards, and whether it ended. An
 // effect with a From works on that status's pool; if no status of that name
 // is held, the effect does nothing.
-func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, marks []map[string]bool, ended []bool) {
+func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, marks []map[string]bool, ended []bool, said []Answer[D]) {
 	dos, pools, ended = make([][]D, len(h)), make([]resources.Pool, len(h)), make([]bool, len(h))
 	marks = make([]map[string]bool, len(h))
 	for i, c := range h {
@@ -218,13 +288,21 @@ func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, marks []map[s
 			if effect.OncePer == e.Subject {
 				delete(marks[i], once)
 			}
+			if !slices.Contains(effect.On, e.Subject) {
+				continue
+			}
+			say := func(state State, why string) {
+				said = append(said, Answer[D]{Status: c.Name, Effect: n, State: state, Why: why, Do: effect.Do})
+			}
 			if marks[i][once] {
+				say(DoesNotApply, fmt.Sprintf("already done since the last %s", effect.OncePer))
 				continue
 			}
 			at := i
 			if effect.From != "" {
 				at = slices.IndexFunc(h, func(other Status[D]) bool { return other.Name == effect.From })
 				if at < 0 {
+					say(DoesNotApply, fmt.Sprintf("%q is not held", effect.From))
 					continue
 				}
 			}
@@ -232,17 +310,17 @@ func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, marks []map[s
 			if at != i {
 				arrived = withLevels(arrived, h[at].Resources)
 			}
-			if !effect.applies(arrived) {
+			if state, why := judge(effect.When, arrived); state != Applies {
+				say(state, why)
 				continue
 			}
 			next, err := pools[at].Apply(effect.Change, e.Numbers)
-			if short := (*resources.Short)(nil); errors.As(err, &short) {
+			if err != nil {
+				say(DoesNotApply, err.Error()) // short, or the other status lacks the resource
 				continue
 			}
-			if err != nil {
-				continue // the other status does not have that resource
-			}
 			pools[at] = next
+			say(Applies, "")
 			dos[i] = append(dos[i], effect.Do...)
 			if effect.OncePer != "" {
 				marks[i][once] = true
@@ -276,7 +354,15 @@ func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, marks []map[s
 			marks[i] = nil
 		}
 	}
-	return dos, pools, marks, ended
+	return dos, pools, marks, ended, said
+}
+
+// Ask is what every effect of h on e's subject would say to e, in order,
+// and changes nothing. It is the same walk Fire makes, so asking and doing
+// cannot disagree. A fact the caller does not know is Unknown in e's facts.
+func (h Held[D]) Ask(e Event) []Answer[D] {
+	_, _, _, _, said := h.fire(e)
+	return said
 }
 
 // Empty and Some are two of the values a when can ask of one of the
@@ -323,7 +409,7 @@ type Held[D any] []Status[D]
 // what is held afterwards: each status with its resources as they are
 // now, without the ones that ended.
 func (h Held[D]) Fire(e Event) ([]D, Held[D]) {
-	dos, pools, marks, ended := h.fire(e)
+	dos, pools, marks, ended, _ := h.fire(e)
 	var do []D
 	after := make(Held[D], 0, len(h))
 	for i, c := range h {

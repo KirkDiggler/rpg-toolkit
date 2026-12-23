@@ -298,6 +298,19 @@ func (r *run) fire(holder string, e mechanics.Event, who Parts) ([]status.Do, er
 	outer := r.numbers
 	r.numbers = e.Numbers
 	defer func() { r.numbers = outer }()
+	// Doing is not asking: an effect that cannot say yes or no stops the
+	// call, where a preview would show it as "depends".
+	for _, fact := range e.Facts {
+		if fact != mechanics.Unknown {
+			continue
+		}
+		for _, a := range r.Holds[holder].Ask(e) {
+			if a.State == mechanics.Depends {
+				return nil, fmt.Errorf("%s's %s cannot answer %q: it %s", holder, a.Status, e.Subject, a.Why)
+			}
+		}
+		break
+	}
 	dos, after := r.Holds[holder].Fire(e)
 	r.Holds[holder] = after
 	more, err := r.carry(holder, dos, who)
@@ -442,6 +455,46 @@ func (r *run) strike(s Strike) (bool, error) {
 	r.happened = append(r.happened, Hurt{Attacker: s.Attacker, Target: s.Target, Damage: s.Damage, Dice: dice})
 	_, err = r.happen(Happening{Hears: map[string]mechanics.Subject{"target": status.Damaged}, Parts: parts, Facts: landed, Numbers: numbers})
 	return true, err
+}
+
+// Preview is what every status on both sides would say to s, as rows, and
+// changes nothing: nothing is paid, rolled or asked. A fact the asker does
+// not know is mechanics.Unknown in s.Facts and comes back as "depends".
+// Whether the roll has advantage is worked out from the rows that apply;
+// if a row that would change it depends, it is unknown to the damage rows.
+func (t Table) Preview(s Strike) []status.Row {
+	r := &run{Table: t}
+	if s.Facts == nil {
+		s.Facts, s.Damage = r.sheet(s.Attacker).Weapon, r.sheet(s.Attacker).Damage
+	}
+	mine := t.Holds[s.Attacker].Ask(mechanics.Event{Subject: status.Attack, Facts: s.Facts})
+	theirs := t.Holds[s.Target].Ask(mechanics.Event{Subject: status.Attacked, Facts: s.Facts})
+	rolling := slices.Concat(mine, theirs)
+	rows := append(status.Rows(s.Attacker, mine), status.Rows(s.Target, theirs)...)
+	var modes []status.Do
+	mode := mechanics.Value("")
+	for _, a := range rolling {
+		pushes := status.Of[status.Mode](a.Do)
+		switch {
+		case a.State == mechanics.Applies:
+			for _, m := range pushes {
+				modes = append(modes, m)
+			}
+		case a.State == mechanics.Depends && len(pushes) > 0:
+			mode = mechanics.Unknown
+		}
+	}
+	if mode == "" {
+		mode = status.Cancel(status.Of[status.Mode](modes))
+	}
+	landed := maps.Clone(s.Facts)
+	if landed == nil {
+		landed = mechanics.Facts{}
+	}
+	landed[status.FacetMode] = mode
+	numbers := map[string]int{"damage": s.Damage}
+	rows = append(rows, status.Rows(s.Attacker, t.Holds[s.Attacker].Ask(mechanics.Event{Subject: status.Damage, Facts: landed, Numbers: numbers}))...)
+	return append(rows, status.Rows(s.Target, t.Holds[s.Target].Ask(mechanics.Event{Subject: status.Damaged, Facts: landed, Numbers: numbers}))...)
 }
 
 // carry carries out the steps among dos, which holder's statuses did.

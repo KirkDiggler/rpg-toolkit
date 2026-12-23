@@ -883,3 +883,26 @@ depends on it.
   silently at run time. Not modelled at all: a status's display name and
   detail, rules every creature has without holding them, the "cannot"
   and "seen as" queries.
+- 2026-12-23, asking without doing (gap 1 of the reading). Kirk: "Yes I
+  think we have some good stuff to look into here. You can drive." The
+  leaf's one walk over a creature's effects now also records what each
+  effect said: applies, does not apply, or depends, with a reason.
+  Held.Ask(event) returns those and changes nothing; Fire is the same
+  walk, so asking and doing cannot disagree (the real effects package
+  states that as a law and keeps it with a shared kind table). A fact the
+  caller does not know is the value "unknown"; a when naming it says
+  "depends". status.Say gives each kind its words, status.Rows turns
+  answers into lines for a player, and resolution.Table.Preview(strike)
+  asks both sides about the roll and the damage. Doing is stricter than
+  asking: a strike with a fact unknown is refused, naming the status
+  that could not answer. Example_preview: with "seen" unknown, the ogre's
+  dodging depends, so whether the roll has advantage is unknown, so the
+  rogue's sneak attack depends too; after it is used, asking again says
+  "already done since the last turn_start". Also here: a count in a when
+  takes "3+" (Example_atLeast, exhaustion). mechanics 331 lines,
+  resolution 511, say 65. No status, effect or kind changed. Bends: a
+  MISSING fact is still "no", where the real code treats it as unknown
+  (safer, and it would mean every caller states every fact); reasons are
+  sentences made in the leaf, where the real code has reason codes and
+  tests pin them; with two alternative whens only the first reason is
+  given; endings are not previewed; no display name or detail yet.
