@@ -400,7 +400,7 @@ func TestDecode_AllRegionsEmptyRefused(t *testing.T) {
 
 // v4Castle is the castle as it was authored before version 5, kept so the
 // decoder's refusal of a retired document is tested against a real one.
-const v4Castle = "testdata/convert-v4/world-builder-v4-castle.yaml"
+const v4Castle = "testdata/retired-v4/world-builder-v4-castle.yaml"
 
 // TestDecode_Version4Refused: a file of the retired shape is told why, by
 // version and by each retired key, never read.
