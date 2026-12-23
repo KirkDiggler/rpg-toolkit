@@ -112,6 +112,72 @@ type Mode struct {
 type Bonus struct {
 	Amount int
 	Dice   string
+	// AmountFrom names a number of the holder's, such as "con_mod", to use
+	// as the amount. It is read each time the effect fires.
+	AmountFrom string `json:"amount_from"`
+	// By picks the amount or the dice by a number of the holder's, such as
+	// a class level. It is read each time the effect fires.
+	By *Steps
+}
+
+// Steps picks a value by a number: the one written at the highest step
+// that is not above the number. {"1": "1d6", "3": "2d6"} at 4 is "2d6".
+type Steps struct {
+	Number string
+	Amount map[int]int
+	Dice   map[int]string
+}
+
+// String is b as its amount and dice.
+func (b Bonus) String() string { return fmt.Sprintf("{%d %s}", b.Amount, b.Dice) }
+
+// Fill is dos with every amount that is named or stepped looked up in
+// numbers: the numbers the event carries and the holder's own. It fails if
+// a number an effect names is not there.
+func Fill(dos []Do, numbers map[string]int) ([]Do, error) {
+	out := make([]Do, len(dos))
+	for i, do := range dos {
+		switch do := do.(type) {
+		case Bonus:
+			if do.AmountFrom != "" {
+				n, ok := numbers[do.AmountFrom]
+				if !ok {
+					return nil, fmt.Errorf("no number called %q", do.AmountFrom)
+				}
+				do.Amount, do.AmountFrom = do.Amount+n, ""
+			}
+			if do.By != nil {
+				n, ok := numbers[do.By.Number]
+				if !ok {
+					return nil, fmt.Errorf("no number called %q", do.By.Number)
+				}
+				for _, step := range slices.Sorted(maps.Keys(do.By.Amount)) {
+					if step <= n {
+						do.Amount = do.By.Amount[step]
+					}
+				}
+				for _, step := range slices.Sorted(maps.Keys(do.By.Dice)) {
+					if step <= n {
+						do.Dice = do.By.Dice[step]
+					}
+				}
+				do.By = nil
+			}
+			out[i] = do
+		case DealDamage:
+			if do.AmountFrom != "" {
+				n, ok := numbers[do.AmountFrom]
+				if !ok {
+					return nil, fmt.Errorf("no number called %q", do.AmountFrom)
+				}
+				do.Amount, do.AmountFrom = n, ""
+			}
+			out[i] = do
+		default:
+			out[i] = do
+		}
+	}
+	return out, nil
 }
 
 // DealDamage deals Amount damage of Type to someone the event names: To is

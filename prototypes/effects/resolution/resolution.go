@@ -169,6 +169,12 @@ type Sheet struct {
 	ArmorClass int
 	Weapon     mechanics.Facts
 	Damage     int
+	// Wearing is what is true of the creature when its armor class is
+	// asked: "armored": "no".
+	Wearing mechanics.Facts
+	// Numbers are the creature's own numbers a status may read by name:
+	// an ability modifier, a class level. They are read as an effect fires.
+	Numbers map[string]int
 }
 
 // Table is who holds what, and the carrying out of what their statuses do.
@@ -185,7 +191,6 @@ type Table struct {
 // run is one call in progress.
 type run struct {
 	Table
-	numbers  map[string]int // the numbers of the event being carried out
 	call     Call
 	rolls    []int  // every die rolled, the replayed ones first
 	answers  []bool // every answer given, the replayed ones first
@@ -295,9 +300,7 @@ func (r *run) happen(h Happening) ([]status.Do, error) {
 }
 
 func (r *run) fire(holder string, e mechanics.Event, who Parts) ([]status.Do, error) {
-	outer := r.numbers
-	r.numbers = e.Numbers
-	defer func() { r.numbers = outer }()
+	e.Numbers = r.with(holder, e.Numbers)
 	// Doing is not asking: an effect that cannot say yes or no stops the
 	// call, where a preview would show it as "depends".
 	for _, fact := range e.Facts {
@@ -312,6 +315,10 @@ func (r *run) fire(holder string, e mechanics.Event, who Parts) ([]status.Do, er
 		break
 	}
 	dos, after := r.Holds[holder].Fire(e)
+	dos, err := status.Fill(dos, e.Numbers)
+	if err != nil {
+		return nil, fmt.Errorf("%s, on %q: %w", holder, e.Subject, err)
+	}
 	r.Holds[holder] = after
 	more, err := r.carry(holder, dos, who)
 	return append(dos, more...), err
@@ -393,10 +400,26 @@ func (r *run) pay(who string, cost mechanics.Cost) error {
 }
 
 // armorClass is who's armor class now. Asking changes nothing.
-func (r *run) armorClass(who string) int {
-	asked, _ := r.Holds[who].Fire(mechanics.Event{Subject: "armor_class"})
+func (r *run) armorClass(who string) (int, error) {
+	numbers := r.with(who, nil)
+	asked, _ := r.Holds[who].Fire(mechanics.Event{Subject: "armor_class", Facts: r.Sheets[who].Wearing, Numbers: numbers})
+	asked, err := status.Fill(asked, numbers)
+	if err != nil {
+		return 0, fmt.Errorf("%s's armor class: %w", who, err)
+	}
 	added, _ := status.Sum(status.Of[status.Bonus](asked))
-	return r.sheet(who).ArmorClass + added
+	return r.sheet(who).ArmorClass + added, nil
+}
+
+// with is numbers and who's own numbers together. The event's own win.
+func (r *run) with(who string, numbers map[string]int) map[string]int {
+	own := r.Sheets[who].Numbers
+	if len(own) == 0 {
+		return numbers
+	}
+	all := maps.Clone(own)
+	maps.Copy(all, numbers)
+	return all
 }
 
 // sheet is who's sheet now: its own, or the one a status has it become.
@@ -415,7 +438,11 @@ func (r *run) strike(s Strike) (bool, error) {
 		s.Facts, s.Damage = r.sheet(s.Attacker).Weapon, r.sheet(s.Attacker).Damage
 	}
 	parts := Parts{"attacker": {s.Attacker}, "target": {s.Target}}
-	rolled, _, err := r.test(Test{Who: s.Attacker, What: "attack", Against: r.armorClass(s.Target), Happening: Happening{
+	armor, err := r.armorClass(s.Target)
+	if err != nil {
+		return false, err
+	}
+	rolled, _, err := r.test(Test{Who: s.Attacker, What: "attack", Against: armor, Happening: Happening{
 		Hears: map[string]mechanics.Subject{"attacker": status.Attack, "target": status.Attacked}, Parts: parts, Facts: s.Facts}})
 	if errors.Is(err, errStopped) {
 		r.happened = append(r.happened, Stopped{What: fmt.Sprintf("%s's attack on %s", s.Attacker, s.Target)})
@@ -432,7 +459,11 @@ func (r *run) strike(s Strike) (bool, error) {
 		r.happened = append(r.happened, Stopped{What: fmt.Sprintf("%s's hit on %s", s.Attacker, s.Target)})
 		return false, nil
 	}
-	if now := r.armorClass(s.Target); now != rolled.Against {
+	now, err := r.armorClass(s.Target)
+	if err != nil {
+		return false, err
+	}
+	if now != rolled.Against {
 		rolled.What, rolled.Against, rolled.Passed = "attack, after the reaction", now, rolled.Total >= now
 		r.happened = append(r.happened, rolled)
 		if !rolled.Passed {
@@ -451,8 +482,9 @@ func (r *run) strike(s Strike) (bool, error) {
 	if err != nil {
 		return true, err
 	}
-	_, dice := status.Sum(status.Of[status.Bonus](dos))
-	r.happened = append(r.happened, Hurt{Attacker: s.Attacker, Target: s.Target, Damage: s.Damage, Dice: dice})
+	added, dice := status.Sum(status.Of[status.Bonus](dos))
+	numbers["damage"] += added // flat bonuses are part of what the target takes; the dice are still to roll
+	r.happened = append(r.happened, Hurt{Attacker: s.Attacker, Target: s.Target, Damage: numbers["damage"], Dice: dice})
 	_, err = r.happen(Happening{Hears: map[string]mechanics.Subject{"target": status.Damaged}, Parts: parts, Facts: landed, Numbers: numbers})
 	return true, err
 }
@@ -467,8 +499,21 @@ func (t Table) Preview(s Strike) []status.Row {
 	if s.Facts == nil {
 		s.Facts, s.Damage = r.sheet(s.Attacker).Weapon, r.sheet(s.Attacker).Damage
 	}
-	mine := t.Holds[s.Attacker].Ask(mechanics.Event{Subject: status.Attack, Facts: s.Facts})
-	theirs := t.Holds[s.Target].Ask(mechanics.Event{Subject: status.Attacked, Facts: s.Facts})
+	ask := func(who string, e mechanics.Event) []mechanics.Answer[status.Do] {
+		e.Numbers = r.with(who, e.Numbers)
+		said := t.Holds[who].Ask(e)
+		for i, a := range said {
+			filled, err := status.Fill(a.Do, e.Numbers)
+			if err != nil {
+				said[i].State, said[i].Why = mechanics.Depends, err.Error()
+				continue
+			}
+			said[i].Do = filled
+		}
+		return said
+	}
+	mine := ask(s.Attacker, mechanics.Event{Subject: status.Attack, Facts: s.Facts})
+	theirs := ask(s.Target, mechanics.Event{Subject: status.Attacked, Facts: s.Facts})
 	rolling := slices.Concat(mine, theirs)
 	rows := append(status.Rows(s.Attacker, mine), status.Rows(s.Target, theirs)...)
 	var modes []status.Do
@@ -493,8 +538,8 @@ func (t Table) Preview(s Strike) []status.Row {
 	}
 	landed[status.FacetMode] = mode
 	numbers := map[string]int{"damage": s.Damage}
-	rows = append(rows, status.Rows(s.Attacker, t.Holds[s.Attacker].Ask(mechanics.Event{Subject: status.Damage, Facts: landed, Numbers: numbers}))...)
-	return append(rows, status.Rows(s.Target, t.Holds[s.Target].Ask(mechanics.Event{Subject: status.Damaged, Facts: landed, Numbers: numbers}))...)
+	rows = append(rows, status.Rows(s.Attacker, ask(s.Attacker, mechanics.Event{Subject: status.Damage, Facts: landed, Numbers: numbers}))...)
+	return append(rows, status.Rows(s.Target, ask(s.Target, mechanics.Event{Subject: status.Damaged, Facts: landed, Numbers: numbers}))...)
 }
 
 // carry carries out the steps among dos, which holder's statuses did.
@@ -569,9 +614,6 @@ func (r *run) carry(holder string, dos []status.Do, who Parts) ([]status.Do, err
 	}
 	for _, deal := range status.Of[status.DealDamage](dos) {
 		for _, to := range part(deal.To) {
-			if deal.AmountFrom != "" {
-				deal.Amount = r.numbers[deal.AmountFrom]
-			}
 			r.happened = append(r.happened, Dealt{To: to, DealDamage: deal})
 		}
 	}

@@ -906,3 +906,20 @@ depends on it.
   sentences made in the leaf, where the real code has reason codes and
   tests pin them; with two alternative whens only the first reason is
   given; endings are not previewed; no display name or detail yet.
+- 2026-12-23, amounts read live (gap 2). A bonus may name a number of the
+  holder's ("amount_from": "con_mod") or pick its amount or dice by one
+  ("by": {"number": "rogue_level", "dice": {"1": "1d6", "3": "2d6"}}).
+  The holder's numbers are on its Sheet; resolution lays them under the
+  event's numbers as it fires, and status.Fill looks them up, each time.
+  A hole is still filled once, when the status is given. Example_live:
+  unarmored defense adds con and stops when armor goes on, with no change
+  to the status; two-weapon fighting adds the ability modifier; a rogue
+  who goes from level 1 to 3 while holding sneak attack rolls 2d6 not
+  1d6; rage steps by barbarian level; a sheet with no such number is an
+  error naming it. The preview shows the looked-up amount. A damage
+  amount taken from the event (warding bond) now goes the same way. Flat
+  damage bonuses are now added to the damage dealt (they were dropped).
+  The leaf did not change: the event already carried numbers. Bends: the
+  sheet's numbers are whatever the caller puts there, so "rogue_level"
+  and "con_mod" are a contract with the character that nothing checks
+  until the effect fires; compile could check the names against a list.
