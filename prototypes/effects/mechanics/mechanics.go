@@ -256,7 +256,7 @@ func (c Status[D]) Check() error {
 // c is left alone.
 func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 	dos, pools, marks, over, _ := Held[D]{c}.fire(e)
-	return dos[0], c.with(pools[0], marks[0]), over[0]
+	return dos[0], c.with(pools[0], marks[0]), over[0] != ""
 }
 
 // with is c with pool as its resources and marks as what it remembers.
@@ -269,8 +269,8 @@ func (c Status[D]) with(pool resources.Pool, marks map[string]bool) Status[D] {
 // what the status does, its pool afterwards, and whether it ended. An
 // effect with a From works on that status's pool; if no status of that name
 // is held, the effect does nothing.
-func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, marks []map[string]bool, ended []bool, said []Answer[D]) {
-	dos, pools, ended = make([][]D, len(h)), make([]resources.Pool, len(h)), make([]bool, len(h))
+func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, marks []map[string]bool, ended []Value, said []Answer[D]) {
+	dos, pools, ended = make([][]D, len(h)), make([]resources.Pool, len(h)), make([]Value, len(h))
 	marks = make([]map[string]bool, len(h))
 	for i, c := range h {
 		pools[i] = c.Resources
@@ -330,7 +330,9 @@ func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, marks []map[s
 	}
 	for i, c := range h {
 		for _, name := range c.EndsWhenEmpty {
-			ended[i] = ended[i] || pools[i][name].Have == 0
+			if pools[i][name].Have == 0 {
+				ended[i] = Emptied
+			}
 		}
 		for n, ending := range c.Ends {
 			kept := fmt.Sprintf("kept %d", n)
@@ -346,10 +348,10 @@ func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, marks []map[s
 				delete(marks[i], kept) // put off this once; next time it is asked again
 				continue
 			}
-			ended[i] = true
+			ended[i] = ByRule
 		}
-		if ended[i] {
-			dos[i] = append(dos[i], c.last()...)
+		if ended[i] != "" {
+			dos[i] = append(dos[i], c.last(ended[i])...)
 		}
 		if len(marks[i]) == 0 {
 			marks[i] = nil
@@ -393,10 +395,10 @@ func withLevels(e Event, pool resources.Pool) Event {
 
 // last is what c does as it ends: the dos of its effects on Ends. Nothing
 // is drained or filled; the status is going.
-func (c Status[D]) last() []D {
+func (c Status[D]) last(why Value) []D {
 	var do []D
 	for _, effect := range c.Effects {
-		if effect.applies(Event{Subject: Ends}) {
+		if effect.applies(Event{Subject: Ends, Facts: Facts{Reason: why}}) {
 			do = append(do, effect.Do...)
 		}
 	}
@@ -410,16 +412,42 @@ type Held[D any] []Status[D]
 // what is held afterwards: each status with its resources as they are
 // now, without the ones that ended.
 func (h Held[D]) Fire(e Event) ([]D, Held[D]) {
+	do, after, _ := h.Hear(e)
+	return do, after
+}
+
+// Gone is one status that ended, and why.
+type Gone struct {
+	Status, Link string
+	Why          Value
+}
+
+// Why a status ended. It is the fact Reason on the Ends event, so an
+// effect on "ends" can tell them apart, and it is what Hear, Leave and
+// Take report.
+const (
+	Reason   Facet = "reason"
+	Emptied  Value = "emptied"  // a resource it ends without ran out
+	ByRule   Value = "rule"     // one of its own endings came up
+	Ended    Value = "ended"    // something else ended it
+	Replaced Value = "replaced" // it was given again
+)
+
+// Hear is Fire, and also says which statuses ended and why.
+func (h Held[D]) Hear(e Event) ([]D, Held[D], []Gone) {
 	dos, pools, marks, ended, _ := h.fire(e)
 	var do []D
+	var gone []Gone
 	after := make(Held[D], 0, len(h))
 	for i, c := range h {
 		do = append(do, dos[i]...)
-		if !ended[i] {
+		if ended[i] == "" {
 			after = append(after, c.with(pools[i], marks[i]))
+			continue
 		}
+		gone = append(gone, Gone{Status: c.Name, Link: c.Link, Why: ended[i]})
 	}
-	return do, after
+	return do, after, gone
 }
 
 // Cost is what something costs its payer: for each status the payer holds,
@@ -468,25 +496,40 @@ const (
 // of any status of its name already held, and Give returns what those did
 // as they ended: being replaced is an ending. h is left alone.
 func (h Held[D]) Give(given Status[D]) ([]D, Held[D]) {
+	last, after, _ := h.Take(given)
+	return last, after
+}
+
+// Take is Give, and also says which statuses it replaced.
+func (h Held[D]) Take(given Status[D]) ([]D, Held[D], []Gone) {
 	after := h
 	var last []D
+	var gone []Gone
 	if given.Again == Replace {
-		last, after = h.End(func(held Status[D]) bool { return held.Name == given.Name })
+		last, after, gone = h.Leave(func(held Status[D]) bool { return held.Name == given.Name }, Replaced)
 	}
-	return last, append(slices.Clip(after), given)
+	return last, append(slices.Clip(after), given), gone
 }
 
 // End returns h without the statuses that match, and what they did as they
 // ended. h is left alone.
 func (h Held[D]) End(match func(Status[D]) bool) ([]D, Held[D]) {
+	do, after, _ := h.Leave(match, Ended)
+	return do, after
+}
+
+// Leave is End with the reason given, and also says which statuses ended.
+func (h Held[D]) Leave(match func(Status[D]) bool, why Value) ([]D, Held[D], []Gone) {
 	var do []D
+	var gone []Gone
 	after := make(Held[D], 0, len(h))
 	for _, held := range h {
 		if match(held) {
-			do = append(do, held.last()...)
+			do = append(do, held.last(why)...)
+			gone = append(gone, Gone{Status: held.Name, Link: held.Link, Why: why})
 			continue
 		}
 		after = append(after, held)
 	}
-	return do, after
+	return do, after, gone
 }

@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/mechanics"
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/status"
@@ -142,7 +143,25 @@ type Hurt struct {
 	Attacker, Target string
 	Damage           int
 	Dice             []string
+	// Before is the damage before the target's resistance, immunity or
+	// vulnerability, when that changed it; otherwise nothing.
+	Before int
+	// Reroll is the highest face of a damage die that is rolled again.
+	Reroll int
 }
+
+// String is h as who hurt whom, for how much, and the dice still to roll.
+func (h Hurt) String() string {
+	return fmt.Sprintf("{%s %s %d %v}", h.Attacker, h.Target, h.Damage, h.Dice)
+}
+
+// Ended says one of Who's statuses ended, and why.
+type Ended struct {
+	Who, Status string
+	Why         mechanics.Value
+}
+
+func (Ended) happened() {}
 
 // Offered says Chooser was asked, and what they said.
 type Offered struct {
@@ -308,14 +327,48 @@ func (r *run) fire(holder string, e mechanics.Event, who Parts) ([]status.Do, er
 			return nil, fmt.Errorf("%s's %s cannot answer %q: %s", holder, a.Status, e.Subject, a.Why)
 		}
 	}
-	dos, after := r.Holds[holder].Fire(e)
+	dos, after, gone := r.Holds[holder].Hear(e)
 	dos, err := status.Fill(dos, e.Numbers)
 	if err != nil {
 		return nil, fmt.Errorf("%s, on %q: %w", holder, e.Subject, err)
 	}
 	r.Holds[holder] = after
 	more, err := r.carry(holder, dos, who)
-	return append(dos, more...), err
+	if err != nil {
+		return append(dos, more...), err
+	}
+	return append(dos, more...), r.left(holder, gone, who)
+}
+
+// left records that holder's statuses ended, and tells everyone who still
+// holds something with the same link: they hear "link_ended", with the
+// fact "link" and the fact "left", how many statuses with that link others
+// still hold. A status that gave something out can end when "left" is "0".
+func (r *run) left(holder string, gone []mechanics.Gone, who Parts) error {
+	for _, g := range gone {
+		r.happened = append(r.happened, Ended{Who: holder, Status: g.Status, Why: g.Why})
+		if g.Link == "" {
+			continue
+		}
+		count := map[string]int{}
+		total := 0
+		for name, held := range r.Holds {
+			for _, st := range held {
+				if st.Link == g.Link {
+					count[name]++
+					total++
+				}
+			}
+		}
+		for _, name := range slices.Sorted(maps.Keys(count)) {
+			e := mechanics.Event{Subject: "link_ended", Facts: mechanics.Facts{
+				"link": mechanics.Value(g.Link), "left": mechanics.Value(strconv.Itoa(total - count[name]))}}
+			if _, err := r.fire(name, e, who); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // Test is a d20 test: an attack roll, a save or a check. The happening is
@@ -478,7 +531,23 @@ func (r *run) strike(s Strike) (bool, error) {
 	}
 	added, dice := status.Sum(status.Of[status.Bonus](dos))
 	numbers["damage"] += added // flat bonuses are part of what the target takes; the dice are still to roll
-	r.happened = append(r.happened, Hurt{Attacker: s.Attacker, Target: s.Target, Damage: numbers["damage"], Dice: dice})
+	hurt := Hurt{Attacker: s.Attacker, Target: s.Target, Dice: dice}
+	for _, again := range status.Of[status.Reroll](dos) {
+		hurt.Reroll = max(hurt.Reroll, again.Below)
+	}
+	// The target is asked before it is told: what it would say to this
+	// damage decides how much it takes, and then it hears that much.
+	var would []status.Do
+	for _, a := range r.Holds[s.Target].Ask(mechanics.Event{Subject: status.Damaged, Facts: landed, Numbers: r.with(s.Target, numbers)}) {
+		if a.State == mechanics.Applies {
+			would = append(would, a.Do...)
+		}
+	}
+	if taken := status.Taken(numbers["damage"], would); taken != numbers["damage"] {
+		hurt.Before, numbers["damage"] = numbers["damage"], taken
+	}
+	hurt.Damage = numbers["damage"]
+	r.happened = append(r.happened, hurt)
 	_, err = r.happen(Happening{Hears: map[string]mechanics.Subject{"target": status.Damaged}, Parts: parts, Facts: landed, Numbers: numbers})
 	return true, err
 }
@@ -656,10 +725,13 @@ func (r *run) carry(holder string, dos []status.Do, who Parts) ([]status.Do, err
 				return more, err
 			}
 			given.Link = apply.Link
-			last, after := r.Holds[to].Give(given)
+			last, after, gone := r.Holds[to].Take(given)
 			r.Holds[to] = after
 			more = append(more, last...)
 			if err := then(r.carry(to, last, who)); err != nil {
+				return more, err
+			}
+			if err := r.left(to, gone, who); err != nil {
 				return more, err
 			}
 		}
@@ -669,12 +741,15 @@ func (r *run) carry(holder string, dos []status.Do, who Parts) ([]status.Do, err
 			return more, fmt.Errorf("an end that names neither a status nor a link")
 		}
 		for _, to := range part(end.To) {
-			last, after := r.Holds[to].End(func(held status.Status) bool {
+			last, after, gone := r.Holds[to].Leave(func(held status.Status) bool {
 				return (end.Status == "" || held.Name == end.Status) && (end.Link == "" || held.Link == end.Link)
-			})
+			}, mechanics.Ended)
 			r.Holds[to] = after
 			more = append(more, last...)
 			if err := then(r.carry(to, last, who)); err != nil {
+				return more, err
+			}
+			if err := r.left(to, gone, who); err != nil {
 				return more, err
 			}
 		}

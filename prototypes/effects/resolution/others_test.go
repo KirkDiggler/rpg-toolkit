@@ -95,7 +95,12 @@ func Example_others() {
 	if err != nil {
 		panic(err)
 	}
-	rolled := happened[0].(resolution.Tested)
+	var rolled resolution.Tested
+	for _, h := range happened {
+		if tested, ok := h.(resolution.Tested); ok {
+			rolled = tested
+		}
+	}
 	fmt.Printf("   the rogue rolls with %s: %d against %d - ogre holds %v\n", rolled.Mode, rolled.Total, rolled.Against, names("ogre"))
 
 	fmt.Println("the fighter is poisoned:", names("fighter"))

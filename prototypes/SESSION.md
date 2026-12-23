@@ -1018,3 +1018,32 @@ depends on it.
   toolkit (reading only); #1932 the design, which needs Kirk and waits
   for the others. This session keeps prototype/effects itself: the
   missing kinds, the remaining gaps, the page.
+- 2026-12-23, the last of the leaf, and three kinds. Kirk: "So we should
+  be moving out of the prototype right? What do we have left here?" Two
+  things that could still touch the leaf, and the kinds the conditions
+  session would trip on. All in Example_leftover.
+  An ending has a reason. The leaf now reports which statuses ended and
+  why (Hear, Leave and Take, beside Fire, End and Give): "emptied", a
+  resource it ends without ran out; "rule", one of its own endings came
+  up; "ended", something else ended it; "replaced", it was given again.
+  The reason is also a fact on the "ends" event, so a status can do
+  different things by how it ended. resolution reports each as Ended.
+  The last one leaves. When a status that carries a link ends,
+  resolution tells everyone still holding that link: "link_ended", with
+  how many others still hold it. "concentrating" ends when that is 0. So
+  heroism on two creatures ends for the bard when the second one's runs
+  out, and not at the first. No new word in the leaf for this: it is an
+  event, a fact and an ending.
+  Immunity and vulnerability, beside resistance, and all three are now
+  APPLIED: the target is asked what it would say to the damage (Ask),
+  and then told the amount it takes. Asking without doing is what made
+  one event serve as both question and news. This corrected warding
+  bond: the bonded squire resists, takes 3 of 6, and the cleric takes 3.
+  A save's difficulty can come from the damage (dc, dc_from, dc_half,
+  dc_plus): concentration is 10, or half the damage if more. Reroll is
+  reported on the hit for whoever rolls the damage dice; the prototype
+  rolls none. Damage with no type stated is refused when a status reads
+  the type: missing is missing.
+  Sizes: resources 98, mechanics 366, status 501 plus say 71 and compile
+  154, resolution 656; 37 examples. The prototype is now the bench for
+  the book sessions (#1926 to #1928); what is left is design and build.

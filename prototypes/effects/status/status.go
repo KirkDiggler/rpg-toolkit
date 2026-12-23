@@ -164,6 +164,18 @@ func Fill(dos []Do, numbers map[string]int) ([]Do, error) {
 				do.By = nil
 			}
 			out[i] = do
+		case AskSave:
+			if do.DCFrom != "" {
+				n, ok := numbers[do.DCFrom]
+				if !ok {
+					return nil, fmt.Errorf("no number called %q", do.DCFrom)
+				}
+				if do.DCHalf {
+					n /= 2
+				}
+				do.DC, do.DCFrom = max(do.DC, n+do.DCPlus), ""
+			}
+			out[i] = do
 		case DealDamage:
 			if do.AmountFrom != "" {
 				n, ok := numbers[do.AmountFrom]
@@ -263,6 +275,12 @@ type AskSave struct {
 	Ability mechanics.Value
 	DC      int
 	For     mechanics.Value
+	// DCFrom names a number the event carries, such as "damage", to work
+	// the DC out from: that number, halved if DCHalf, plus DCPlus, and
+	// never below DC. Concentration is DC 10, from the damage, halved.
+	DCFrom string `json:"dc_from"`
+	DCHalf bool   `json:"dc_half"`
+	DCPlus int    `json:"dc_plus"`
 }
 
 // Offer asks someone whether they want to do something: To is "holder" or
@@ -286,24 +304,56 @@ type MakeAttack struct {
 // Resistance halves the damage the holder takes.
 type Resistance struct{}
 
+// Immunity makes the damage the holder takes nothing.
+type Immunity struct{}
+
+// Vulnerability doubles the damage the holder takes.
+type Vulnerability struct{}
+
+// Reroll answers "damage": a damage die that shows Below or less is rolled
+// again, once. The dice are the caller's to roll, so it is the caller's
+// to carry out.
+type Reroll struct {
+	Below int
+}
+
+// Taken is damage as the holder takes it, given what its statuses said to
+// "damaged": nothing if any said Immunity; otherwise halved, rounding down,
+// if any said Resistance, and then doubled if any said Vulnerability.
+func Taken(damage int, said []Do) int {
+	switch {
+	case len(Of[Immunity](said)) > 0:
+		return 0
+	case len(Of[Resistance](said)) > 0:
+		damage /= 2
+	}
+	if len(Of[Vulnerability](said)) > 0 {
+		damage *= 2
+	}
+	return damage
+}
+
 // AutoFail makes the roll fail without rolling.
 type AutoFail struct{}
 
-func (Mode) do()       {}
-func (Bonus) do()      {}
-func (Resistance) do() {}
-func (AutoFail) do()   {}
-func (DealDamage) do() {}
-func (Move) do()       {}
-func (Show) do()       {}
-func (Apply) do()      {}
-func (End) do()        {}
-func (AskSave) do()    {}
-func (Offer) do()      {}
-func (MakeAttack) do() {}
-func (Stop) do()       {}
-func (AskRoll) do()    {}
-func (Become) do()     {}
+func (Mode) do()          {}
+func (Bonus) do()         {}
+func (Resistance) do()    {}
+func (Immunity) do()      {}
+func (Vulnerability) do() {}
+func (Reroll) do()        {}
+func (AutoFail) do()      {}
+func (DealDamage) do()    {}
+func (Move) do()          {}
+func (Show) do()          {}
+func (Apply) do()         {}
+func (End) do()           {}
+func (AskSave) do()       {}
+func (Offer) do()         {}
+func (MakeAttack) do()    {}
+func (Stop) do()          {}
+func (AskRoll) do()       {}
+func (Become) do()        {}
 
 // Status is something a creature has in 5e, a condition, feature, spell or item: its resources, and
 // effects whose dos are 5e's kinds.
@@ -314,21 +364,24 @@ type Held = mechanics.Held[Do]
 
 // kinds maps each kind's name in data to the reader for its do.
 var kinds = map[string]func([]byte) (Do, error){
-	"mode":       read[Mode],
-	"bonus":      read[Bonus],
-	"resistance": read[Resistance],
-	"auto_fail":  read[AutoFail],
-	"damage":     read[DealDamage],
-	"move":       read[Move],
-	"show":       read[Show],
-	"apply":      read[Apply],
-	"end":        read[End],
-	"save":       read[AskSave],
-	"offer":      read[Offer],
-	"strike":     read[MakeAttack],
-	"cancel":     read[Stop],
-	"roll":       read[AskRoll],
-	"become":     read[Become],
+	"mode":          read[Mode],
+	"bonus":         read[Bonus],
+	"resistance":    read[Resistance],
+	"immunity":      read[Immunity],
+	"vulnerability": read[Vulnerability],
+	"reroll":        read[Reroll],
+	"auto_fail":     read[AutoFail],
+	"damage":        read[DealDamage],
+	"move":          read[Move],
+	"show":          read[Show],
+	"apply":         read[Apply],
+	"end":           read[End],
+	"save":          read[AskSave],
+	"offer":         read[Offer],
+	"strike":        read[MakeAttack],
+	"cancel":        read[Stop],
+	"roll":          read[AskRoll],
+	"become":        read[Become],
 }
 
 // subjects and facets are the words a status may use in an on and in a
@@ -337,10 +390,10 @@ var kinds = map[string]func([]byte) (Do, error){
 // came from examples and nothing in this package reads them.
 var (
 	subjects = set(Attack, Attacked, Damage, Damaged, Save, Check, AbilityScore, Speed, TurnStart, TurnEnd,
-		mechanics.Ends, "armor_class", "cast", "doused", "stood_up", "save_result", "choice", "short_rest", "inspire", "long_rest", "hit", "left_reach", "cast_seen", "roll_result", "sheet", "given", "other_turn_start", "other_turn_end")
+		mechanics.Ends, "armor_class", "cast", "doused", "stood_up", "save_result", "choice", "short_rest", "inspire", "long_rest", "hit", "left_reach", "cast_seen", "roll_result", "sheet", "given", "other_turn_start", "other_turn_end", "link_ended")
 	facets = set(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType, FacetMode,
 		FacetEnemyBesideTarget, "ally_beside_target", "armored", "seen", "weapon", "target_marked",
-		"target_hurt", "save", "for", "choice", "roll", "spell", "status", "giver", "whose")
+		"target_hurt", "save", "for", "choice", "roll", "spell", "status", "giver", "whose", mechanics.Reason, "link", "left")
 )
 
 // set is the words given, as a set.

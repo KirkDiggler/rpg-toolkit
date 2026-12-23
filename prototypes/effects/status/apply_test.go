@@ -103,6 +103,8 @@ func (t table) write(happened []resolution.Happened) {
 			line = fmt.Sprintf("%s rolls for %s, %s: %d plus %v against %d, %s", h.Who, h.What, h.Mode, h.Total, h.Dice, h.Against, result)
 		case resolution.Hurt:
 			line = fmt.Sprintf("%s deals %s %d plus %v", h.Attacker, h.Target, h.Damage, h.Dice)
+		case resolution.Ended:
+			line = fmt.Sprintf("%s's %s ends (%s)", h.Who, h.Status, h.Why)
 		case resolution.Offered:
 			price, answer := "", "no"
 			for _, from := range slices.Sorted(maps.Keys(h.Offer.Costs)) {

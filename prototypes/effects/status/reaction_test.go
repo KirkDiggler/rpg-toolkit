@@ -117,6 +117,7 @@ func Example_reactions() {
 	//    goblin rolls for attack, normal: 15 plus [] against 17, failed
 	// the wizard's turn starts: holds [turn spell slots shield]
 	// the goblin attacks, rolling 17: the wizard has a reaction and no slot:
+	//    wizard's shielded ends (rule)
 	//    goblin rolls for attack, normal: 17 plus [] against 12, passed
 	//    goblin deals wizard 5 plus []
 	// the goblin walks away from the fighter:

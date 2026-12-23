@@ -103,5 +103,7 @@ func Example_saves() {
 	//    fighter holds [blessed]
 	// the cleric is hit again:
 	//    cleric rolls for concentration, normal: 3 plus [] against 10, failed
+	//    fighter's blessed ends (ended)
+	//    cleric's concentrating ends (rule)
 	//    cleric holds [] - fighter holds []
 }

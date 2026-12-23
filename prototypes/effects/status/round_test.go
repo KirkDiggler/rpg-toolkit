@@ -121,6 +121,9 @@ func Example_round() {
 	//    ogre rolls for attack, disadvantage: 16 plus [] against 15, passed
 	//    ogre deals cleric 11 plus []
 	//    cleric rolls for concentration, normal: 4 plus [] against 10, failed
+	//    fighter's blessed ends (ended)
+	//    rogue's blessed ends (ended)
+	//    cleric's concentrating ends (rule)
 	//    now: cleric [], rogue [], fighter [], ogre [prone]
 	// the rogue's next turn:
 	//    rogue rolls for attack, advantage: 12 plus [] against 11, passed

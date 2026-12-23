@@ -205,8 +205,8 @@ func Example_wild() {
 	//    goblin rolls for attack: 14 against 15, passed false
 	// again:
 	//    goblin rolls for attack: 16 against 15, passed true
-	//    goblin deals squire 6
-	//    cleric takes 6 shared
+	//    goblin deals squire 3
+	//    cleric takes 3 shared
 	// WILD SHAPE. The goblin attacks the druid, a wolf, armor 13 not 11:
 	//    goblin rolls for attack: 12 against 13, passed false
 	// the wolf bites:

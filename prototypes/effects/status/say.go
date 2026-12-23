@@ -46,6 +46,12 @@ func Say(do Do) string {
 		return fmt.Sprintf("%+d", do.Amount)
 	case Resistance:
 		return "half damage"
+	case Immunity:
+		return "no damage"
+	case Vulnerability:
+		return "double damage"
+	case Reroll:
+		return fmt.Sprintf("rerolls damage dice of %d or less", do.Below)
 	case AutoFail:
 		return "fails"
 	case Stop:

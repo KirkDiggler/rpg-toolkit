@@ -104,6 +104,7 @@ func Example_choice() {
 	//    adds []
 	// the rogue attacks, and uses it:
 	//    rogue is offered bardic inspiration for 1 die: yes
+	//    rogue's inspired ends (emptied)
 	//    adds [1d6]
 	//    rogue holds []
 }
