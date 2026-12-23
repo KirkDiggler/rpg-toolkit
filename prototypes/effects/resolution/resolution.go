@@ -483,6 +483,50 @@ func (r *run) strike(s Strike) (bool, error) {
 	return true, err
 }
 
+// Saved is a game as it is stored: the book it started with, what everyone
+// holds, and their sheets. The book is part of the game. An author who
+// changes or removes a status afterwards changes the games that start
+// afterwards, and not this one.
+type Saved struct {
+	Book   status.Book              `json:"book"`
+	Holds  map[string][]status.Data `json:"holds"`
+	Sheets map[string]Sheet         `json:"sheets,omitempty"`
+}
+
+// Save is t as it is stored. It fails on a held status that has no name.
+func (t Table) Save() (Saved, error) {
+	out := Saved{Book: t.Book, Holds: map[string][]status.Data{}, Sheets: t.Sheets}
+	for who, held := range t.Holds {
+		out.Holds[who] = []status.Data{}
+		for _, st := range held {
+			data, err := status.ToData(st)
+			if err != nil {
+				return Saved{}, fmt.Errorf("%s: %w", who, err)
+			}
+			out.Holds[who] = append(out.Holds[who], data)
+		}
+	}
+	return out, nil
+}
+
+// Load is the saved game again, with outside for its dice and choices.
+// Every status comes from the saved game's own book. It fails on whatever
+// that book refuses.
+func Load(saved Saved, outside Outside) (Table, error) {
+	t := Table{Book: saved.Book, Holds: map[string]status.Held{}, Sheets: saved.Sheets, Outside: outside}
+	for who, held := range saved.Holds {
+		t.Holds[who] = status.Held{}
+		for _, data := range held {
+			st, err := saved.Book.Load(data)
+			if err != nil {
+				return Table{}, fmt.Errorf("%s: %w", who, err)
+			}
+			t.Holds[who] = append(t.Holds[who], st)
+		}
+	}
+	return t, nil
+}
+
 // Turn tells everyone that who's turn has reached at: "turn_start" or
 // "turn_end". who hears at; everyone else hears "other_" and at, with the
 // fact "whose" saying whose turn it is, so a status can count or end on

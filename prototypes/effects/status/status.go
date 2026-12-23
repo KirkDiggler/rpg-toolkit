@@ -481,30 +481,6 @@ type Data struct {
 	Have map[string]int `json:"have,omitempty"`
 	// Marks is what it remembers: once-per effects used, endings put off.
 	Marks []string `json:"marks,omitempty"`
-	// As is the status as it was written when it was given. With it, a
-	// saved status is whole by itself, and a later change to the book
-	// does not reach it. Keep fills it; ToData leaves it out.
-	As json.RawMessage `json:"as,omitempty"`
-}
-
-// Keep is ToData with the status as b writes it now stored alongside, so
-// that Load gives back the status as it was given whatever b says later.
-// It fails as ToData does, and on a status b does not have.
-func (b Book) Keep(st Status) (Data, error) {
-	out, err := ToData(st)
-	if err != nil {
-		return Data{}, err
-	}
-	written, ok := b[st.Name]
-	if !ok {
-		return Data{}, fmt.Errorf("no status called %q", st.Name)
-	}
-	var packed bytes.Buffer
-	if err := json.Compact(&packed, written); err != nil {
-		return Data{}, fmt.Errorf("%s: %w", st.Name, err)
-	}
-	out.As = packed.Bytes()
-	return out, nil
 }
 
 // ToData is st as it is stored: its name, its link, what it was given with,
@@ -525,16 +501,12 @@ func ToData(st Status) (Data, error) {
 	return out, nil
 }
 
-// Load gives the saved status again and puts its resources back where
-// they were: from what was kept with it if anything was, and otherwise
-// from b as b is now. It fails on whatever Give refuses, on a saved resource
+// Load gives the saved status from b again and puts its resources back
+// where they were. b is the book of the game the status was held in: a
+// game keeps the book it started with. It fails on whatever Give refuses, on a saved resource
 // the status no longer declares, and on an amount outside 0 to its Max.
 func (b Book) Load(saved Data) (Status, error) {
-	from := b
-	if saved.As != nil {
-		from = Book{saved.Name: saved.As} // as it was given, not as b has it now
-	}
-	out, err := from.Give(saved.Name, saved.With)
+	out, err := b.Give(saved.Name, saved.With)
 	if err != nil {
 		return Status{}, err
 	}

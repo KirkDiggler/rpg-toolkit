@@ -977,3 +977,24 @@ depends on it.
   At the leaf, Held.Fire still skips an effect that depends; refusing is
   resolution's job. Not yet ruled: saved by name or kept as given (Kirk:
   "I don't understand 2").
+- 2026-12-23, the game you started is the game you play. Kirk, on a
+  status saved by name or kept as given: "What if they removed it? Does
+  that remove it for me? In my view, the game you started, the state
+  that it was, is the game that you play. If you abandon it and start a
+  new one, you get the new one. ... the author may add or remove things
+  to kind of rebalance, but we can't guess over how to balance that."
+  RULED: a game keeps what it started with. His removal case showed that
+  keeping each status whole was the wrong unit: a kept "bless" would
+  still fail when it went to give a "blessed" the library had dropped.
+  So the per-status copy (Book.Keep, Data.As) is deleted, and the BOOK
+  is saved with the game: resolution.Saved is the book, what everyone
+  holds by name, and the sheets; Table.Save and resolution.Load.
+  Example_game: a game is saved; the author then makes bless 1d6 and
+  renames "blessed" out of the library; the saved game loads, the
+  fighter still has blessed +1d4, and the cleric can still give the
+  removed status to the rogue; a game started today gets the new one.
+  A held status stays small (a name and where it has got to), and marks
+  keyed by an effect's position are safe, since the effects they refer
+  to cannot change within a game. Cost: the book travels with every
+  save (194 of 309 bytes here; a real book is far larger, and a store
+  could keep one copy per book version and have the game name it).
