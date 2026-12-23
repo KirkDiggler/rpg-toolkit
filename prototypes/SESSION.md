@@ -965,3 +965,15 @@ depends on it.
   no effects or endings ("sanctuary": {}) is allowed and does nothing.
   Sizes now: resources 98, mechanics 336, status 484 plus say 65 and
   compile 154, resolution 570.
+- 2026-12-23, two rulings. Kirk on which blessing counts: "The oldest
+  blessing applies. You casting bless after me does not mean your dice
+  gets used." Overlap stays as built: the first given counts. Kirk on a
+  fact nobody states: "I think missing could simply be missing." The
+  separate "unknown" value is gone. A when that names a fact the event
+  does not carry says "depends: seen is missing"; asking shows it, and
+  resolution refuses to carry it out, naming the status that could not
+  answer. One example of 36 changed (the preview, which now just leaves
+  the fact out); the rest already stated every fact their whens read.
+  At the leaf, Held.Fire still skips an effect that depends; refusing is
+  resolution's job. Not yet ruled: saved by name or kept as given (Kirk:
+  "I don't understand 2").

@@ -303,16 +303,10 @@ func (r *run) fire(holder string, e mechanics.Event, who Parts) ([]status.Do, er
 	e.Numbers = r.with(holder, e.Numbers)
 	// Doing is not asking: an effect that cannot say yes or no stops the
 	// call, where a preview would show it as "depends".
-	for _, fact := range e.Facts {
-		if fact != mechanics.Unknown {
-			continue
+	for _, a := range r.Holds[holder].Ask(e) {
+		if a.State == mechanics.Depends {
+			return nil, fmt.Errorf("%s's %s cannot answer %q: %s", holder, a.Status, e.Subject, a.Why)
 		}
-		for _, a := range r.Holds[holder].Ask(e) {
-			if a.State == mechanics.Depends {
-				return nil, fmt.Errorf("%s's %s cannot answer %q: it %s", holder, a.Status, e.Subject, a.Why)
-			}
-		}
-		break
 	}
 	dos, after := r.Holds[holder].Fire(e)
 	dos, err := status.Fill(dos, e.Numbers)
@@ -510,7 +504,7 @@ func (t Table) Turn(who string, at mechanics.Subject) ([]Happened, error) {
 
 // Preview is what every status on both sides would say to s, as rows, and
 // changes nothing: nothing is paid, rolled or asked. A fact the asker does
-// not know is mechanics.Unknown in s.Facts and comes back as "depends".
+// not know is left out of s.Facts and comes back as "depends".
 // Whether the roll has advantage is worked out from the rows that apply;
 // if a row that would change it depends, it is unknown to the damage rows.
 func (t Table) Preview(s Strike) []status.Row {
@@ -545,17 +539,16 @@ func (t Table) Preview(s Strike) []status.Row {
 				modes = append(modes, m)
 			}
 		case a.State == mechanics.Depends && len(pushes) > 0:
-			mode = mechanics.Unknown
+			mode = "missing"
 		}
-	}
-	if mode == "" {
-		mode = status.Cancel(status.Of[status.Mode](modes))
 	}
 	landed := maps.Clone(s.Facts)
 	if landed == nil {
 		landed = mechanics.Facts{}
 	}
-	landed[status.FacetMode] = mode
+	if mode == "" { // nothing that would change the roll is in doubt
+		landed[status.FacetMode] = status.Cancel(status.Of[status.Mode](modes))
+	}
 	numbers := map[string]int{"damage": s.Damage}
 	rows = append(rows, status.Rows(s.Attacker, ask(s.Attacker, mechanics.Event{Subject: status.Damage, Facts: landed, Numbers: numbers}))...)
 	return append(rows, status.Rows(s.Target, ask(s.Target, mechanics.Event{Subject: status.Damaged, Facts: landed, Numbers: numbers}))...)

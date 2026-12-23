@@ -64,14 +64,11 @@ func (w When) Covers(facts Facts) bool {
 	return true
 }
 
-// Unknown is the value of a fact the caller does not know. A when that
-// names that fact can then say neither yes nor no.
-const Unknown Value = "unknown"
-
 // State is the answer to "would this effect apply?".
 type State string
 
-// The three answers. Depends means a fact that would decide it is Unknown.
+// The three answers. Depends means a fact that would decide it is missing
+// from the event: nobody said.
 const (
 	Applies      State = "applies"
 	DoesNotApply State = "does not apply"
@@ -100,9 +97,9 @@ func (w When) judge(e Event) (State, string) {
 			}
 			continue
 		}
-		switch got := e.Facts[f]; {
-		case got == Unknown:
-			state, why = Depends, fmt.Sprintf("depends on %s", f)
+		switch got, has := e.Facts[f]; {
+		case !has:
+			state, why = Depends, fmt.Sprintf("%s is missing", f)
 		case !slices.Contains(vs, got):
 			return DoesNotApply, fmt.Sprintf("%s is %q, not %s", f, got, wanted(vs))
 		}
@@ -363,7 +360,7 @@ func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, marks []map[s
 
 // Ask is what every effect of h on e's subject would say to e, in order,
 // and changes nothing. It is the same walk Fire makes, so asking and doing
-// cannot disagree. A fact the caller does not know is Unknown in e's facts.
+// cannot disagree. A fact the caller does not know is left out of e's facts.
 func (h Held[D]) Ask(e Event) []Answer[D] {
 	_, _, _, _, said := h.fire(e)
 	return said

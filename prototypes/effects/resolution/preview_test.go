@@ -25,7 +25,7 @@ const previewBook = `{
 
 // Asking without doing. The rogue's player looks at an attack before
 // making it. Every status on both sides says whether it would apply, what
-// it would do, and why not; a fact the asker does not know comes back as
+// it would do, and why not; a fact nobody states comes back as
 // "depends". Asking and doing are one walk over the effects, so they
 // cannot disagree.
 func Example_preview() {
@@ -56,11 +56,11 @@ func Example_preview() {
 	rapier := mechanics.Facts{"reach": "melee", "finesse": "yes", "seen": "yes", "enemy_beside_target": "no"}
 	show("a rapier, in plain sight, nobody else near:", rapier)
 
-	dark := mechanics.Facts{"reach": "melee", "finesse": "yes", "seen": mechanics.Unknown, "enemy_beside_target": "no"}
+	dark := mechanics.Facts{"reach": "melee", "finesse": "yes", "enemy_beside_target": "no"} // nobody says whether it is seen
 	show("the same, and the rogue cannot tell whether the ogre sees it:", dark)
 
 	_, _, err := t.Strike(resolution.Strike{Attacker: "rogue", Target: "ogre", Facts: dark, Damage: 5})
-	fmt.Println("doing it with that fact unknown:", err)
+	fmt.Println("doing it with that fact missing:", err)
 
 	flanked := mechanics.Facts{"reach": "melee", "finesse": "yes", "seen": "yes", "enemy_beside_target": "yes"}
 	hit, happened, err := t.Strike(resolution.Strike{Attacker: "rogue", Target: "ogre", Facts: flanked, Damage: 5})
@@ -77,11 +77,11 @@ func Example_preview() {
 	// the same, and the rogue cannot tell whether the ogre sees it:
 	//    rogue  blessed       applies         +1d4
 	//    rogue  archery       does not apply  +2            reach is "melee", not ranged
-	//    ogre   dodging       depends         disadvantage  depends on seen
+	//    ogre   dodging       depends         disadvantage  seen is missing
 	//    ogre   prone         applies         advantage
 	//    ogre   prone         does not apply  disadvantage  reach is "melee", not ranged
-	//    rogue  sneak attack  depends         +2d6          depends on mode
-	// doing it with that fact unknown: ogre's dodging cannot answer "attacked": it depends on seen
+	//    rogue  sneak attack  depends         +2d6          mode is missing
+	// doing it with that fact missing: ogre's dodging cannot answer "attacked": seen is missing
 	// doing it with everything known, and a friend beside the ogre: hit true <nil> - {rogue ogre 5 [2d6]}
 	// asking about a second attack, the same turn:
 	//    rogue  blessed       applies         +1d4
