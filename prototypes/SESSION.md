@@ -963,5 +963,5 @@ depends on it.
   turn" is a pool of 2 drained on each of the caster's turn ends, which
   is right only if it was cast on the caster's own turn; a status with
   no effects or endings ("sanctuary": {}) is allowed and does nothing.
-  Sizes now: resources 98, mechanics 337, status 505 with say 65 and
-  compile 154, resolution 572.
+  Sizes now: resources 98, mechanics 336, status 484 plus say 65 and
+  compile 154, resolution 570.
