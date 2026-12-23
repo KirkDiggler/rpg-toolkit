@@ -402,7 +402,7 @@ is complete.
 inline combat entry, spawn engine unblocked (2026-07-13).** Toolkit half of
 "The Dungeon" wave 1 (design: `rpg-project/ideas/the-dungeon/design.md`).
 Encounters gain a real room: `Data.Space *SpaceData` snapshots wall geometry
-(built via `environments.QuickRoom` at `Encounter.InitRoom`, reconstructed on
+(built at `Encounter.InitRoom`, reconstructed on
 every `LoadFromData` — a replay, not a re-roll). `perception.VisibleHexesAt`/
 `CanSeeAt` take a `room spatial.Room` and exclude wall-blocked hexes via
 `room.IsLineOfSightBlocked` (nil room = unchanged pure-radius behavior).
@@ -412,19 +412,9 @@ every `LoadFromData` — a replay, not a re-roll). `perception.VisibleHexesAt`/
 player-monster visibility pair forming while `ModeFreeRoam` flips the
 encounter to `ModeTurnBased` inline at the `Move`/`AddMonster` mutation
 sites, reusing `SetMode` rather than duplicating its initiative-roll +
-event-publish logic. `tools/spawn`'s `getRoomFromSpatial` and
-`placeEntityInRoom` — both literal Phase-1 stubs (the second silently
-discarded every entity without ever calling `room.PlaceEntity`, so
-`PopulateRoom` could report success while placing nothing) — are now real via
-a new `BasicSpawnEngineConfig.RoomOrchestrator` field. Found and fixed along
-the way: `environments`' wall generator places walls at continuous
-(non-hex-snapped) positions, which would have made most `QuickRoom`-generated
-walls silently non-blocking against this package's integer-hex LoS/movement
-checks — `InitRoom` rounds wall positions to the nearest hex cell before
-building the room encounters actually query, rather than using
-`QuickRoom`'s room object directly. See
-[encounter.md](architecture/components/encounter.md#walled-rooms-wall-aware-los-and-inline-combat-entry-rpg-toolkit757)
-and [tools-spawn.md](architecture/components/tools-spawn.md#spatial-wiring-rpg-toolkit757).
+event-publish logic. The room generator and spawn engine this entry wired
+were later deleted as unused (rpg-toolkit#3121). See
+[encounter.md](architecture/components/encounter.md#walled-rooms-wall-aware-los-and-inline-combat-entry-rpg-toolkit757).
 Zero proto/contract changes — rpg-api (Space.Walls projection, spawn-engine
 wiring at StartEncounter) and web (wall rendering) wave-1 steps follow in
 separate PRs/repos.
@@ -577,7 +567,7 @@ See "Paused / on hold" below.
 
 ## Recently landed (last 30 days, highlights)
 
-- **Two-chamber generator: region tags, entrance cell, connectivity by construction (rpg-toolkit#804, 2026-07-19).** Wave 2 slice 2's toolkit leg (single-module, `encounter` only — no `tools/environments` source changes). `Encounter.InitTwoChamberRoom` builds two chambers in ONE continuous `Space` (design doc Fork 1 — chambers are a cheap region tag, not separate `spatial.Room`s), joined by a single plain door via the existing Slice-1 door machinery (rpg-toolkit#790, unchanged). Connectivity from the entrance through the door into chamber 2 is guaranteed BY CONSTRUCTION, not validated after the fact — the hard guarantee comes from `RandomPattern`'s own margin confinement (no wall ever touches the outer 1-2 cells of a chamber, for any seed), which the entrance and door-adjacent cells sit on; `PatternParams.Safety.RequiredPaths` is an additional interior reservation, not itself airtight against discretization edge cases. New `SpaceData.Regions`/`SpaceData.Entrance` fields carry the per-chamber tags and spawn-anchor cell downstream. Also closes both owed sweeps from PR #791's gate note: a permanent `InitRoom→AddDoor→ToData→LoadFromData→still-blocks` regression test, and a co-located door+wall dedup test. See [encounter.md](architecture/components/encounter.md#two-chamber-generator-region-tags-entrance-cell-connectivity-by-construction-rpg-toolkit804).
+- **Two-chamber generator: region tags, entrance cell, connectivity by construction (rpg-toolkit#804, 2026-07-19).** Wave 2 slice 2's toolkit leg (single-module, `encounter` only). `Encounter.InitTwoChamberRoom` builds two chambers in ONE continuous `Space` (design doc Fork 1 — chambers are a cheap region tag, not separate `spatial.Room`s), joined by a single plain door via the existing Slice-1 door machinery (rpg-toolkit#790, unchanged). Connectivity from the entrance through the door into chamber 2 is guaranteed BY CONSTRUCTION, not validated after the fact — the hard guarantee comes from `RandomPattern`'s own margin confinement (no wall ever touches the outer 1-2 cells of a chamber, for any seed), which the entrance and door-adjacent cells sit on; `PatternParams.Safety.RequiredPaths` is an additional interior reservation, not itself airtight against discretization edge cases. New `SpaceData.Regions`/`SpaceData.Entrance` fields carry the per-chamber tags and spawn-anchor cell downstream. Also closes both owed sweeps from PR #791's gate note: a permanent `InitRoom→AddDoor→ToData→LoadFromData→still-blocks` regression test, and a co-located door+wall dedup test. See [encounter.md](architecture/components/encounter.md#two-chamber-generator-region-tags-entrance-cell-connectivity-by-construction-rpg-toolkit804).
 - **Arcade recovery retired; first-admission normal LongRest implemented (rpg-toolkit#1365, #1396).** The published root D&D rules provide `Character.LongRest` as the single recovery meaning, the published resolution provider exposes the strict record-in/record-out operation, and Session now persists that rest on a character's first-ever admission before placement. The parallel persisted-data launch reset is gone. The thin rpg-api consumer that removes its old launch reset and adopts the new Session release is still pending; no Session tag is named here because CI mints it only after this change merges. Existing consumers remain on their pinned providers until they deliberately advance. See [encounter.md](architecture/components/encounter.md#cross-encounter-recovery-arcade-recovery-retired).
 - **TPK ends the encounter; mid-turn unconscious economy hole closed
   (rpg-toolkit#772, #781, #782, 2026-07-18).** `checkEncounterEnd`
@@ -892,13 +882,9 @@ See "Paused / on hold" below.
   `origin/feat/505-movement-integration-tests`, `origin/feat/546-character-speed-extra-attacks`,
   `origin/feat/546-turn-end-cleanup`, and a dozen others. No corresponding open PRs.
   Need triage: close if superseded, resume if still needed.
-- **Behavior system** (`behavior/doc.go` only) — ADR-0016 documents the intent
-  but the directory is empty. Deferred indefinitely.
 - **Experiences architecture** (`docs/adr/0017-experiences-architecture.md`) —
   ADR exists, no implementation.
 - **Content provider interface** (ADR-0018) — Same state.
-- **`spawn/doc.go`** (root-level, not `tools/spawn`) — Stub only; superseded by
-  `tools/spawn` which is complete.
 
 ## Known rough edges
 
@@ -931,12 +917,6 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   the priority queue (equal-cost nodes).
 
 ### dnd5e rulebook
-
-- **`dungeon` subpackage lives in `rulebooks/dnd5e/dungeon/`.** Per the project plan
-  (rpg-project/CLAUDE.md and this team's architecture discussions), dungeon logic
-  is slated to move to a toolkit-level package. The current location creates an
-  implicit dependency path: dungeon → environments → spatial, all inside the
-  rulebook. See "Upcoming work" below.
 
 - **Several `dnd5e` subpackages have zero test files:**
   `abilities`, `ammunition`, `armor`, `backgrounds`, `damage`, `effects`,
@@ -990,31 +970,14 @@ See quality.md for grade and rationale.
 | dice | High — well-tested including pool, lazy, modifier, notation |
 | mechanics/resources | Medium-high — passes tests, no known gaps |
 | tools/spatial | High — comprehensive hex/square/gridless + orchestrator; pathfinder gap in square grid |
-| tools/environments | Medium-high — persistence and pathfinding covered; thin on edge cases |
-| tools/selectables | Medium-high — passes, good pattern |
-| tools/spawn | Medium-high — 4-phase implementation complete; environment integration tested |
 | rulebooks/dnd5e (core) | High — character, combat, conditions, features all tested |
 | rulebooks/dnd5e/combat | High — Wave 2.11d shipped AttackContext-as-pure-data refactor + PostAttackRollChain seam; phase 1/phase 2 input symmetry is clean |
 | rulebooks/dnd5e/conditions | High — Wave 2.11d added OpportunityAttack + Shield; JSON round-trip pattern now exercised by 4 conditions (sneak attack, raging, OA, Shield) |
 | rulebooks/dnd5e/integration | High — Barbarian, Fighter, Monk, Rogue encounter tests all pass |
-| rulebooks/dnd5e/dungeon | Medium — tests present; planned to move out of rulebook |
-| items | Low — base module has no tests; validation tests pass after issue #612 fix |
 | rpgerr | High — scenario tests and accumulation tests cover the patterns |
 | game | Medium-high — context pattern tested |
-| behavior | Low — empty implementation, ADR only |
 
 ## Upcoming work
-
-### Dungeon component inbound move (expected)
-
-The `rulebooks/dnd5e/dungeon/` package is slated to move to a toolkit-level
-location (likely `tools/dungeon/` or a new top-level `dungeon/` module). This
-will:
-- Break the dependency from rulebook down to environments/spatial.
-- Allow rpg-api to use dungeon logic without importing the full dnd5e rulebook.
-- Require updating all callers in rpg-api.
-
-No issue or branch exists yet. Treat this as pre-planned but unscheduled.
 
 ### go.mod replace directive cleanup
 

@@ -96,8 +96,8 @@ repo is `(…)`; neither is read as a module.
 - Must not cross: a game's rule into Mechanics; the resource tracks a balance, while the rulebook decides what a spell slot is and when it recovers ([`CLAUDE.md`](../CLAUDE.md), "Toolkit is infrastructure, not implementation").
 
 **Tools ↔ Mind and Rulebooks**
-- Flows: geometry, grids, rooms, environments, weighted selection and spawn placement, called from above.
-- Must not cross: a rulebook rule into a tool ([ADR-0013](../docs/adr/0013-entity-spawn-engine.md): the spawn engine creates no entities); spatial publication beyond observer-only events ([`CLAUDE.md`](../CLAUDE.md), Laws 2).
+- Flows: geometry, grids and rooms, called from above.
+- Must not cross: a rulebook rule into a tool; spatial publication beyond observer-only events ([`CLAUDE.md`](../CLAUDE.md), Laws 2).
 
 **Play ↔ Mind and Rulebooks**
 - Flows: downward, calls on a leaf's verbs with time and orderings supplied by the caller; upward, results as returned values: milestones, deltas, windows, entries.

@@ -2,7 +2,7 @@
 name: rpg-toolkit quality scorecard
 description: Per-module grade with rationale — graded from code read, test run, and go.mod inspection 2026-05-02
 updated: 2026-09-03
-confidence: medium — first-pass grades from read-through and live test run; Wave 2.11d grades from shipped-code verification; rpg-toolkit#757 (encounter, tools/spawn) verified against shipped code 2026-07-13; no coverage tooling run. The top-level encounter module's former B+ assessment is retained only as a retirement note after #1215.
+confidence: medium — first-pass grades from read-through and live test run; Wave 2.11d grades from shipped-code verification; rpg-toolkit#757 (encounter) verified against shipped code 2026-07-13; no coverage tooling run. The top-level encounter module's former B+ assessment is retained only as a retirement note after #1215.
 ---
 
 # Quality scorecard
@@ -111,43 +111,6 @@ rather than kept as an advisory API.
 Grade would reach A- with a square-grid pathfinder and broader pathfinder stress
 coverage.
 
-### tools/environments — B
-
-Environment persistence (`ToData`/`LoadFromData`) is tested end-to-end including
-cube coordinate validation and round-trip. `FindPathCube` is exercised with obstacle
-and blocked-goal cases. `room_builder_test.go` and `wall_patterns_test.go` provide
-useful coverage. Emergency fallback tested. Missing: no test for large environments
-or environments with many passages; no test for `SelectablesTable` integration from
-within environment generation. `graph_generator.go` is substantial but has no
-direct unit tests — it is exercised only through environment creation.
-
-### tools/selectables — B+
-
-Weighted selection table with typed generics. `basic_table.go` is tested;
-`events_test_simple.go` exists alongside `interfaces.go` and provides selectable
-event coverage. `test_helpers.go` and `events_test_simple.go` (note: non-`_test.go`
-suffix for the latter is intentional — it is a helper file for external tests, not
-a test file itself). Clean design. Only gap: no test for degenerate weight
-distribution (all zero, single item, overflow).
-
-### tools/spawn — B
-
-All four spawn phases (basic engine, advanced patterns, constraints, environment
-integration) are tested. `basic_engine_test.go`, `constraints_test.go`,
-`environment_integration_test.go`, and (new, rpg-toolkit#757) `room_wiring_test.go`
-all pass. The module depends on `tools/spatial v0.5.0` and
-`tools/environments v0.4.2` — these are published versions with no replace
-directives. Clean go.mod. Grade held at B: `getRoomFromSpatial` and
-`placeEntityInRoom` were both literal stubs — the second silently discarded
-every entity without calling `room.PlaceEntity`, so a caller could get
-`SpawnResult.Success == true` with nothing actually placed — fixed in #757 via
-a new `BasicSpawnEngineConfig.RoomOrchestrator` field, but
-`spawning_patterns.go` (formation, team, clustered) and `capacity_analysis.go`
-still have no standalone tests, and `findValidPosition` (the no-constraints
-position-picking path) is still a stub that returns a hardcoded 0–10 random
-range ignoring the room's actual dimensions — see
-[tools-spawn.md](architecture/components/tools-spawn.md#spatial-wiring-rpg-toolkit757).
-
 ---
 
 ## Rulebooks
@@ -166,11 +129,7 @@ Known gaps that keep it from A:
    `fightingstyles`, `items`, `languages`, `packs`, `proficiencies`, `race`,
    `races` (includes `grants.go` logic). The grant logic in `backgrounds/grants.go`
    and `races/grants.go` is non-trivial and untested.
-2. **`dungeon/` lives inside the rulebook** but is architecturally slated to move
-   out. Its test coverage is solid (336 lines of tests), but its location creates
-   a coupling from rulebook → environments → spatial that bypasses the intended
-   toolkit → rulebook layering.
-3. **`character/choices` testdata provenance** is undocumented. The `testdata/api/`
+2. **`character/choices` testdata provenance** is undocumented. The `testdata/api/`
    directory contains class and race JSON fixtures from an external API. No note
    on when this was fetched or how to refresh it.
 4. **`combatabilities` dash, disengage, and dodge** are tested but `move.go` is
@@ -328,18 +287,6 @@ implementation of visibility outside the module that owns perception. Same for
 
 ---
 
-## Items
-
-### items — C
-
-The base `items` module has **no test files** (only `validation/`).
-`validation/basic_validator_test.go` now compiles (issue #612 resolved — mock
-types updated to return `core.EntityType` instead of `string`). Replace
-directive removed (issue #613 resolved 2026-05-04, pinned to `core v0.10.0`).
-Held back from B by the absence of any tests at the base-module level.
-
----
-
 ## Grade legend
 
 - **A** — strong design, good tests, no known gaps, clean go.mod
@@ -352,9 +299,7 @@ Held back from B by the absence of any tests at the base-module level.
 | Grade | Modules |
 |---|---|
 | A / A- | core, rpgerr, dice, rulebooks/dnd5e/customization, rulebooks/dnd5e/combat |
-| B+ | game, events, mechanics/resources, tools/spatial, tools/selectables, rulebooks/dnd5e, rulebooks/dnd5e/conditions |
-| B | tools/environments, tools/spawn |
-| C | items |
+| B+ | game, events, mechanics/resources, tools/spatial, rulebooks/dnd5e, rulebooks/dnd5e/conditions |
 
 Wave 2.11d moves: `rulebooks/dnd5e/combat` A- → A (AttackContext-as-pure-data +
 PostAttackRollChain), `rulebooks/dnd5e/conditions` broken out as own
