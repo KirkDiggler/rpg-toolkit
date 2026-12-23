@@ -835,3 +835,11 @@ depends on it.
   own hit points are not set aside; "roll" and "save" are nearly one
   kind; "become" keeps the last form if two are held; a status's "to"
   can now be a creature's name as well as a part.
+- 2026-12-23, a when can read a count. Kirk: "Not being able to get a
+  count: is that for a reason? What are we protecting there?" Nothing: it
+  was only the cheapest thing when a when first read the pool. Now a
+  resource's name in a when is met by "some", by "empty", or by how much
+  there is written as a number ("3"). Mirror Image has its three real
+  thresholds (6, 8, 11 for 3, 2, 1 images); the example shows a 7 that
+  would have beaten three images failing against two. mechanics is 269
+  lines. Still not possible: "at least 2", or comparing two resources.

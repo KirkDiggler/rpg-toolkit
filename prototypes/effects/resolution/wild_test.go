@@ -14,7 +14,7 @@ import (
 //
 //	counterspell   stop someone else's spell as it is cast     kind "cancel", and a cast with a point to react at
 //	sanctuary      the attacker saves or loses the attack      "cancel" before the die
-//	mirror image   a bare d20 decides if an image is hit       kind "roll"
+//	mirror image   a bare d20 decides if an image is hit       kind "roll", and a when on how many are left
 //	warding bond   whoever gave it takes the same damage       "$giver", and an amount from the event
 //	wild shape     another creature's armor, attack and hide   kind "become"
 const wild = `{
@@ -38,7 +38,9 @@ const wild = `{
     {"on": ["save_result"], "when": [{"for": ["sanctuary"], "save": ["failed"]}], "do": [{"kind": "cancel"}]}
   ]},
   "mirror image": {"resources": {"images": {"max": 3, "start": 3}}, "ends_when_empty": ["images"], "effects": [
-    {"on": ["hit"], "do": [{"kind": "roll", "to": "holder", "against": 6, "for": "mirror image"}]},
+    {"on": ["hit"], "when": [{"images": ["3"]}], "do": [{"kind": "roll", "to": "holder", "against": 6, "for": "mirror image"}]},
+    {"on": ["hit"], "when": [{"images": ["2"]}], "do": [{"kind": "roll", "to": "holder", "against": 8, "for": "mirror image"}]},
+    {"on": ["hit"], "when": [{"images": ["1"]}], "do": [{"kind": "roll", "to": "holder", "against": 11, "for": "mirror image"}]},
     {"on": ["roll_result"], "when": [{"for": ["mirror image"], "roll": ["passed"]}], "drain": {"images": 1},
      "do": [{"kind": "cancel"}]}
   ]},
@@ -156,7 +158,7 @@ func Example_wild() {
 
 	strike("MIRROR IMAGE. The goblin attacks the illusionist:", "goblin", "illusionist", 15, 9)
 	fmt.Println("   images left", t.Holds["illusionist"][0].Resources["images"].Have)
-	strike("again:", "goblin", "illusionist", 15, 2)
+	strike("again, with two images left and the same 7 that three would have beaten:", "goblin", "illusionist", 15, 7)
 
 	cast("WARDING BOND. The cleric bonds the squire:", "warding bond", "squire")
 	fmt.Println("   squire holds", names("squire"))
@@ -193,9 +195,9 @@ func Example_wild() {
 	//    illusionist rolls for mirror image: 9 against 6, passed true
 	//    stopped: goblin's hit on illusionist
 	//    images left 2
-	// again:
+	// again, with two images left and the same 7 that three would have beaten:
 	//    goblin rolls for attack: 15 against 12, passed true
-	//    illusionist rolls for mirror image: 2 against 6, passed false
+	//    illusionist rolls for mirror image: 7 against 8, passed false
 	//    goblin deals illusionist 6
 	// WARDING BOND. The cleric bonds the squire:
 	//    squire holds [bonded]

@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 
 	"github.com/KirkDiggler/rpg-toolkit/prototypes/effects/resources"
 )
@@ -42,6 +43,9 @@ type Event struct {
 	Subject Subject
 	Facts   Facts
 	Numbers map[string]int
+	// counts is how much there is of each of the status's own resources,
+	// which Fire adds for a when to read.
+	counts map[Facet]int
 }
 
 // When is the facts an effect accepts: for each facet it names, the values it
@@ -54,6 +58,25 @@ type When map[Facet][]Value
 func (w When) Covers(facts Facts) bool {
 	for f, vs := range w {
 		if !slices.Contains(vs, facts[f]) {
+			return false
+		}
+	}
+	return true
+}
+
+// covers is Covers for an event that may carry counts. A facet with a count
+// is met by "some" when the count is above nothing, by "empty" when it is
+// nothing, and by the count itself written as a number: "3".
+func (w When) covers(e Event) bool {
+	for f, vs := range w {
+		n, counted := e.counts[f]
+		switch {
+		case !counted:
+			if !slices.Contains(vs, e.Facts[f]) {
+				return false
+			}
+		case slices.Contains(vs, Value(strconv.Itoa(n))), n > 0 && slices.Contains(vs, Some), n == 0 && slices.Contains(vs, Empty):
+		default:
 			return false
 		}
 	}
@@ -93,7 +116,7 @@ func (r Effect[D]) applies(e Event) bool {
 	if !slices.Contains(r.On, e.Subject) {
 		return false
 	}
-	return len(r.When) == 0 || slices.ContainsFunc(r.When, func(w When) bool { return w.Covers(e.Facts) })
+	return len(r.When) == 0 || slices.ContainsFunc(r.When, func(w When) bool { return w.covers(e) })
 }
 
 // Status is a pool of resources and the effects that use it. It ends when
@@ -237,7 +260,7 @@ func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, marks []map[s
 			}
 			arrived := withLevels(e, c.Resources)
 			if !slices.Contains(ending.On, e.Subject) ||
-				(len(ending.When) > 0 && !slices.ContainsFunc(ending.When, func(w When) bool { return w.Covers(arrived.Facts) })) {
+				(len(ending.When) > 0 && !slices.ContainsFunc(ending.When, func(w When) bool { return w.covers(arrived) })) {
 				continue
 			}
 			if marks[i][kept] {
@@ -256,31 +279,28 @@ func (h Held[D]) fire(e Event) (dos [][]D, pools []resources.Pool, marks []map[s
 	return dos, pools, marks, ended
 }
 
-// Empty and Some are the two values a when can ask of one of the status's
-// own resources, by the resource's name.
+// Empty and Some are two of the values a when can ask of one of the
+// status's own resources, by the resource's name. The third is how much
+// there is, as a number.
 const (
 	Empty Value = "empty"
 	Some  Value = "some"
 )
 
-// withLevels is e with one more fact for each resource in pool: its name,
-// and Empty or Some. An event's own fact of the same name gives way.
+// withLevels is e with a count for each resource in pool, by its name: how
+// much of it there is. An event's own fact of the same name gives way.
 func withLevels(e Event, pool resources.Pool) Event {
 	if len(pool) == 0 {
 		return e
 	}
-	facts := maps.Clone(e.Facts)
-	if facts == nil {
-		facts = Facts{}
+	counts := maps.Clone(e.counts)
+	if counts == nil {
+		counts = map[Facet]int{}
 	}
 	for name, r := range pool {
-		level := Some
-		if r.Have == 0 {
-			level = Empty
-		}
-		facts[Facet(name)] = level
+		counts[Facet(name)] = r.Have
 	}
-	e.Facts = facts
+	e.counts = counts
 	return e
 }
 
