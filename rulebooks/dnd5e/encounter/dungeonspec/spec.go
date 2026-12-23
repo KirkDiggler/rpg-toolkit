@@ -127,8 +127,7 @@
 // same floor a second time, independently: the encounter derives those
 // partitions itself at construction and at every load, and they decide
 // hearing, the party's seats, arrivals and presence, while an authored region
-// boundary decides nothing mechanical at all. [ConvertV4] is the one-time
-// conversion of a version 3 or 4 document.
+// boundary decides nothing mechanical at all.
 //
 // The consequence is the point: an unknown key inside `scene` is the web
 // codec's business, not this decoder's, and the editor's scalar bounds no
