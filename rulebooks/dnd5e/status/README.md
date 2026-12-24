@@ -606,3 +606,10 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
 - **`WithShapes`** joins statuses written in the rules' own shape, for
   code (a kind's test, a rulebook status in the making), never authored
   content. `CompileStatusOutput.Site` is now `.Statuses`.
+- **Readers over saved statuses** read an inert one as nothing in their
+  game: `Game.ReadLimits` (and so a character's or monster's limits,
+  maximum hit points and initiative read in their game) no longer refuses
+  a held id the game lacks. Out of play, with no game handed,
+  `RulebookLimits` and `RulebookSheet` still fail closed on a status the
+  rulebook does not have. `WithShapes` lists the world again as it was
+  handed, so a clash survives it either way round.

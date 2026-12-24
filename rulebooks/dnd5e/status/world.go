@@ -39,6 +39,11 @@ func checkWorldID(id string) error {
 // ([CompileStatus]) the first time anything asks for it, and kept for the
 // game's life. A game is shared within one verb, so the cache is locked.
 type world struct {
+	// handed is the list as it was handed in, clashing entries and all,
+	// so a game built from this one ([Game.WithShapes]) lists it again
+	// and keeps what clashed.
+	handed map[string]json.RawMessage
+	// words is the list the game plays: handed less what clashed.
 	words map[string]json.RawMessage
 
 	mu sync.Mutex
@@ -74,7 +79,7 @@ func (g *Game) WithWorld(words map[string]json.RawMessage) (*Game, error) {
 	if len(words) == 0 {
 		return out, nil
 	}
-	w := &world{words: make(map[string]json.RawMessage, len(words)), compiled: map[string]json.RawMessage{},
+	w := &world{handed: maps.Clone(words), words: make(map[string]json.RawMessage, len(words)), compiled: map[string]json.RawMessage{},
 		refused: map[string]error{}, clashed: map[string]bool{}}
 	for _, id := range slices.Sorted(maps.Keys(words)) {
 		if err := checkWorldID(id); err != nil {

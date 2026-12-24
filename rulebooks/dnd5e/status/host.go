@@ -224,16 +224,15 @@ type Limits struct {
 }
 
 // ReadLimits loads saved over g ([Game.LoadHeld]) and asks the held
-// statuses for their [Limits], each answer's steps filled from numbers. It
-// fails on a saved status g does not have, wrapping [ErrNotInGame] and
-// naming it; on one that does not load; on an answer that Depends; and on
-// a bonus on maximum hit points with dice, as [ReadSheet] does.
+// statuses for their [Limits], each answer's steps filled from numbers. A
+// held status that is not the rulebook's and cannot play in g (gone from
+// the world's list, changed, broken or clashing) loads inert and adds
+// nothing: one creature's stale status never refuses a verb that reads
+// her. It fails on a rulebook status that does not load; on an answer
+// that Depends; and on a bonus on maximum hit points with dice, as
+// [ReadSheet] does. Out of play, where no game is handed, read with
+// [RulebookLimits].
 func (g *Game) ReadLimits(saved []Data, numbers map[string]int) (Limits, error) {
-	for i, d := range saved {
-		if !g.Has(d.ID) {
-			return Limits{}, fmt.Errorf("%w: held status %d (%q)", ErrNotInGame, i, d.ID)
-		}
-	}
 	held, err := g.LoadHeld(saved)
 	if err != nil {
 		return Limits{}, err
@@ -528,6 +527,31 @@ func View(held Held) []StatusRow {
 	return rows
 }
 
+// RulebookLimits is [Game.ReadLimits] out of play, where no game was
+// handed: saved read over [RulebookGame]. It fails closed on a saved
+// status the rulebook does not have, wrapping [ErrNotInGame] and naming
+// it: with no game there is no world's list to say whether it is a world
+// status or stale, so it is not read as nothing. A sheet that holds one
+// is read in its game ([Game.ReadLimits]).
+func RulebookLimits(saved []Data, numbers map[string]int) (Limits, error) {
+	if err := rulebookOnly(saved); err != nil {
+		return Limits{}, err
+	}
+	return RulebookGame().ReadLimits(saved, numbers)
+}
+
+// rulebookOnly refuses a saved status the rulebook does not have, as
+// [ErrNotInGame], naming it.
+func rulebookOnly(saved []Data) error {
+	g := RulebookGame()
+	for i, d := range saved {
+		if _, ok := g.written[d.ID]; !ok {
+			return fmt.Errorf("%w: held status %d (%q) is not the rulebook's: only the game it was given in can read it", ErrNotInGame, i, d.ID)
+		}
+	}
+	return nil
+}
+
 // RulebookSheet is a sheet read out of play, where there is no game: saved
 // loaded over [RulebookGame], then [ReadSheet] with facts and [View]. A
 // sheet never holds a game; a host that shows a character outside a game
@@ -537,13 +561,10 @@ func View(held Held) []StatusRow {
 // read), naming
 // it, and on whatever [Game.LoadHeld] or ReadSheet refuses.
 func RulebookSheet(saved []Data, facts SheetFacts) (SheetRead, []StatusRow, error) {
-	g := RulebookGame()
-	for i, d := range saved {
-		if _, ok := g.written[d.ID]; !ok {
-			return SheetRead{}, nil, fmt.Errorf("%w: held status %d (%q) is not the rulebook's: only the game it was given in can read it", ErrNotInGame, i, d.ID)
-		}
+	if err := rulebookOnly(saved); err != nil {
+		return SheetRead{}, nil, err
 	}
-	held, err := g.LoadHeld(saved)
+	held, err := RulebookGame().LoadHeld(saved)
 	if err != nil {
 		return SheetRead{}, nil, err
 	}
