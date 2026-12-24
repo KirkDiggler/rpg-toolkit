@@ -194,8 +194,11 @@ func (c *courier) resolveTo(s sourced, to string, parts map[string][]string) ([]
 	return nil, fmt.Errorf("%w: %s's %s names %q, who is not here", ErrBadStep, s.Holder, s.Status, to)
 }
 
-// give gives step's status to each it names: the recipient hears Given
-// first (a Stop among its answers keeps it from landing), then the game
+// give gives step's status to each it names: the recipient is ASKED Given
+// first, which changes nothing ([status.Given]'s contract); a Stop among the
+// answers records the giving as stopped and Given is never heard, so a
+// recast ending (a first ward) does not fire for a giving that does not
+// land. Otherwise the recipient hears Given, then the game
 // gives the status ("giver" filled with s's holder unless With says), with
 // step's link, and the recipient takes it. What the statuses it replaced
 // did as they ended and what it does on taken are carried with the
@@ -216,16 +219,20 @@ func (c *courier) give(ctx context.Context, s sourced, step status.Apply, at cou
 		if err := c.spend(s, at); err != nil {
 			return nil, err
 		}
-		asked, err := c.sealedHear(ctx, courierEvent{Holder: to, Parts: at.Parts, Event: generic.Event{
+		given := courierEvent{Holder: to, Parts: at.Parts, Event: generic.Event{
 			Subject: status.Given,
 			Facts:   generic.Facts{status.FacetStatus: generic.Value(step.Status), status.FacetGiver: generic.Value(giver)},
-		}})
+		}}
+		asked, err := c.ask(given)
 		if err != nil {
 			return nil, err
 		}
-		if len(status.Of[status.Stop](dosOf(asked.Answers))) > 0 {
+		if len(status.Of[status.Stop](dosOf(asked))) > 0 {
 			c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: giver, Link: step.Link, Stopped: true})
 			continue
+		}
+		if _, err := c.sealedHear(ctx, given); err != nil {
+			return nil, err
 		}
 		more, err := c.take(ctx, s, step, to, at.Parts)
 		if err != nil {

@@ -287,6 +287,39 @@ func (s *CourierTestSuite) TestARecastByTheSameGiverEndsTheEarlierCopy() {
 	s.Equal(courierClericID, held[1].Given[status.GiverHole])
 }
 
+// TestASecondWardOnAnImmuneCreatureChangesNothing: Given is ASKED before it
+// is heard ([status.Given]). The cleric's second sanctuary on a hero holding
+// sanctuary_immune is stopped by the ask, so Given is never heard and the
+// recast ending of the cleric's first ward does not fire: every
+// participant's saved statuses are byte-equal to what they came in with.
+// (A recast that lands still ends the first ward:
+// TestARecastByTheSameGiverEndsTheEarlierCopy.)
+func (s *CourierTestSuite) TestASecondWardOnAnImmuneCreatureChangesNothing() {
+	mine := status.Data{ID: "sanctuary", With: map[string]any{status.GiverHole: courierClericID, status.NumberCasterSaveDC: 13}}
+	cast := []Participant{
+		// sanctuary_immune as the game saves it, its 20 turns filled.
+		s.member(heroID, mine, status.Data{ID: "sanctuary_immune", Have: map[string]int{"turns": 20}}),
+		s.member(courierClericID, status.Data{ID: "ward_caster"}),
+	}
+	before := map[string][]byte{}
+	for _, p := range cast {
+		raw, err := json.Marshal(p.Character.Statuses)
+		s.Require().NoError(err)
+		before[p.Character.ID] = raw
+	}
+	probe := &courierProbe{at: courierEvent{Holder: courierClericID, Event: generic.Event{Subject: status.Doused},
+		Parts: map[string][]string{"targets": {heroID}}}}
+	out, err := s.resolve(probe, cast...)
+	s.Require().NoError(err)
+	s.Empty(endedReasons(out), "the first ward did not end: nothing new was given")
+	s.Equal([]givenRecord{{Holder: heroID, Status: "sanctuary", Giver: courierClericID, Stopped: true}}, probe.courier.given)
+	for _, ch := range out.DirtyCharacters {
+		raw, err := json.Marshal(ch.Statuses)
+		s.Require().NoError(err)
+		s.JSONEq(string(before[ch.ID]), string(raw), "%s's saved statuses are unchanged", ch.ID)
+	}
+}
+
 func (s *CourierTestSuite) TestAGivingMissingANumberIsRefusedNamingIt() {
 	_, err := s.resolve(&courierProbe{at: doused(heroID)}, s.member(heroID, status.Data{ID: "starter", With: map[string]any{"what": "timed"}}))
 	s.Require().ErrorIs(err, ErrGivingRefused)
