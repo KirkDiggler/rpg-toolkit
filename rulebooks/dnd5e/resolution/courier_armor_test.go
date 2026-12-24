@@ -279,3 +279,24 @@ func (s *CourierArmorTestSuite) TestABaseThatWinsIsTheDifference() {
 	s.Equal(12, ac.Total, "10 + 2 - 1 loses to the sheet's 12")
 	s.Empty(armorSources(ac))
 }
+
+// The projection hands its game to the attach: a held status loads there
+// (shield of faith counts), and one the game cannot load refuses the
+// projection, naming the participant and the status, instead of being
+// skipped.
+func (s *CourierArmorTestSuite) TestTheProjectionLoadsHeldStatusesFromItsGame() {
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{
+		Character: s.armorBarbarian(status.Data{ID: "shield_of_faith", Link: "sof#1"}), Game: s.game})
+	s.Require().NoError(err)
+	s.Equal(14, out.ArmorClass.Total, "12 + shield of faith's 2: the status loaded")
+
+	_, err = ProjectCharacter(s.ctx, &ProjectCharacterInput{
+		Character: s.armorBarbarian(status.Data{ID: "no_such_status"}), Game: s.game})
+	s.Require().ErrorIs(err, ErrBadParticipant)
+	s.Contains(err.Error(), heroID)
+	s.Contains(err.Error(), "no_such_status")
+
+	_, err = ProjectCharacter(s.ctx, &ProjectCharacterInput{
+		Character: s.armorBarbarian(status.Data{ID: "shield_of_faith", Link: "sof#1"})})
+	s.Require().ErrorIs(err, ErrNoGame)
+}

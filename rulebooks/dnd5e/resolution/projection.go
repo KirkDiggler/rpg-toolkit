@@ -178,7 +178,15 @@ func projectCharacterOn(
 		Roller:          refusingRoller{},
 		// DropUnreadable stays at its zero value: this entry's answer is
 		// written back by its callers, so it refuses what it cannot attach.
+		Game: in.Game,
 	})
+	if err == nil && cast.courier == nil {
+		// The local attach does not load held statuses from the game (only
+		// the interaction attach does), so the projection loads them here:
+		// a sheet's statuses load wherever its game is handed in. Once the
+		// local attach loads them itself this is skipped.
+		err = loadCourier(cast, in.Game)
+	}
 	if err != nil {
 		// Tear down whatever did attach before giving up, exactly as the
 		// interaction path does: a half-attached bus is garbage either way, and
@@ -206,7 +214,7 @@ func projectCharacterOn(
 		)
 	}
 
-	breakdown, equipment, foldErr := projectArmorClass(ctx, cast, in.Game, ch)
+	breakdown, equipment, foldErr := projectArmorClass(ctx, cast, ch)
 
 	// Revoked on every exit whether or not the fold worked, because a
 	// subscription that outlives its interaction is the leak this package
@@ -238,7 +246,7 @@ func projectCharacterOn(
 
 // projectArmorClass is ch's armor class and equipment view, read by one
 // system, never both (the one flip). A sheet that holds statuses is read on
-// the statuses path: its held statuses are loaded from game, a condition
+// the statuses path: its held statuses, already loaded in cast, a condition
 // blob beside them is refused ([requireShape], [ErrLegacyHeld]), and the
 // armor class is the courier's ([Participants.armorClass]): the sheet's own
 // with the statuses' answers to the armor class question on top. The
@@ -246,11 +254,11 @@ func projectCharacterOn(
 // cannot disagree. A sheet with no statuses is read on the condition path
 // as before: [character.Character.EffectiveAC], the folded chain.
 //
-// Errors: a saved status the game refuses; [ErrLegacyHeld]; what
+// Errors: [ErrLegacyHeld]; what
 // [Participants.armorClass] or the fold refuses; the equipment view's own
 // refusal.
 func projectArmorClass(
-	ctx context.Context, cast *Participants, game *status.Game, ch *character.Character,
+	ctx context.Context, cast *Participants, ch *character.Character,
 ) (*combat.ACBreakdown, *character.EquipmentView, error) {
 	if len(ch.Statuses()) == 0 {
 		breakdown, err := ch.EffectiveAC(ctx)
@@ -261,9 +269,6 @@ func projectArmorClass(
 		// ArmorClass is: the view's AC is a fold, and a fold needs the door.
 		equipment, err := ch.EquipmentView(ctx)
 		return breakdown, equipment, err
-	}
-	if err := loadCourier(cast, game); err != nil {
-		return nil, nil, err
 	}
 	if err := requireShape(cast, shapeStatuses); err != nil {
 		return nil, nil, err
