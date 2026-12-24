@@ -108,14 +108,17 @@ func goldenCastDefinition(t *testing.T) *combatActions.Definition {
 // TestCastDeclarationIDGolden pins the CAST selector for a compiled Command.
 // Its value was captured against the session that hashed the raw definition,
 // before the allow-list projection existed, so it is the proof that moving to
-// the projection left every held cast declaration ID byte-identical.
+// the projection left every held cast declaration ID byte-identical. It moved
+// once since, at root d4a94b34, because Command's content changed: its effect
+// now carries the commanded status giving (Status, WithByOption) beside its
+// condition, and those fields are mechanical.
 func TestCastDeclarationIDGolden(t *testing.T) {
 	got, err := declarationID(declarationIDInput{
 		Session: "session-1", Member: "bard-1",
 		Verb: VerbCast, Slot: SlotAction, Cast: goldenCastDefinition(t),
 	})
 	require.NoError(t, err)
-	require.Equal(t, "v2.20LuucKEVel3O2BUX4VMOOTTBlQXBpRP8MleeahlCWY", got)
+	require.Equal(t, "v2.X9gGqcgfvk-OwsiSHjavKJCoCZrdNwGbcKD67JUTGo8", got)
 }
 
 func TestDeclarationIDMapInsertionOrderIsCanonical(t *testing.T) {
