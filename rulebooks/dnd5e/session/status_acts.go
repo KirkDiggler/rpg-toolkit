@@ -5,16 +5,23 @@ package session
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 )
 
 // whenGivenCarried names the one giving whose when-given acts the verb
-// itself carries out after its record ([carryOutTogether]): the holder and
-// the status's id. The zero value names none.
+// itself carries out after its record ([carryOutTogether]): its receivers
+// and the status's id. The zero value names none.
 type whenGivenCarried struct {
-	Holder, Status string
+	Holders []string
+	Status  string
+}
+
+// carries says whether c names the giving of status to holder.
+func (c whenGivenCarried) carries(holder, status string) bool {
+	return c.Status != "" && c.Status == status && slices.Contains(c.Holders, holder)
 }
 
 // landActs lands every act a held status's step asked for in one
@@ -35,14 +42,15 @@ type whenGivenCarried struct {
 //     a move a status directs ([ErrUnlandedAct]).
 //   - WHAT A STATUS DOES WHEN GIVEN (fade out, words, fade in, rounds,
 //     relocate, a heal) is landed by another route only for the giving the
-//     verb names (carried): [Manager.Activate] carries out a thing's
-//     status's acts after its beat ([carryOutTogether] over
-//     [resolution.ActivationOutcome.WhenGiven]); a heal is applied to the
-//     sheet by the rules themselves and travels on that same list. A line's
-//     giving ([resolution.GiveStatus]) never comes through here: its acts
-//     travel on [resolution.GiveStatusOutcome.WhenGiven]. Any other giving's
-//     acts (a cast's, a status giving another, an activation that does not
-//     carry them out) are refused ([ErrUnlandedAct]).
+//     verb names (carried), which carries them out itself after its record
+//     ([carryOutTogether]): [Manager.Activate], a thing's status's acts over
+//     [resolution.ActivationOutcome.WhenGiven]; a line's or a state's
+//     giving ([Manager.askGivingOnStatuses]), its receivers' acts over
+//     [resolution.GiveStatusReceiverOutcome.WhenGiven]. A heal is applied
+//     to the sheet by the rules themselves and travels on those same lists.
+//     Any other giving's acts (a cast's, a status giving another, an
+//     activation that does not carry them out) are refused
+//     ([ErrUnlandedAct]).
 //
 // Errors: [ErrUnlandedAct]; the encounter's refusal of the beat.
 func landActs(enc *encounter.Encounter, carried whenGivenCarried, acts []resolution.StatusAct) error {
@@ -58,7 +66,7 @@ func landActs(enc *encounter.Encounter, carried whenGivenCarried, acts []resolut
 		case act.Move != nil:
 			return fmt.Errorf("%w: %s's %s moves them (%s from %q), and no verb carries out a move a status directs",
 				ErrUnlandedAct, act.Holder, act.Status, act.Move.Policy, act.Move.AnchorID)
-		case carried.Holder != "" && act.Holder == carried.Holder && act.Status == carried.Status:
+		case carried.carries(act.Holder, act.Status):
 			// Landed by the verb that gave it: see the doc above.
 		default:
 			return fmt.Errorf("%w: %s's %s did %q when given, by a giving whose verb does not carry it out",

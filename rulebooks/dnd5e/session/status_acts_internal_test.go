@@ -63,7 +63,7 @@ func (s *StatusActsSuite) TestAWhenGivenActOfAGivingNoVerbCarriesOutIsRefused() 
 // after the beat) are landed by that route and pass; the same act of
 // another holder, or of another status, in the same call does not.
 func (s *StatusActsSuite) TestAWhenGivenActOfTheGivingTheVerbCarriesOutIsLanded() {
-	carried := whenGivenCarried{Holder: "alice", Status: "bulls-strength"}
+	carried := whenGivenCarried{Holders: []string{"alice", "carol"}, Status: "bulls-strength"}
 	for _, kind := range whenGivenKinds {
 		s.Run(string(kind), func() {
 			act := resolution.StatusAct{Holder: "alice", Status: "bulls-strength", Done: resolution.WhenGivenDone{Kind: kind}}

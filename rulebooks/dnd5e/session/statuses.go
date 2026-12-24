@@ -1001,6 +1001,18 @@ func (m *Manager) askGivingOnStatuses(
 	if giveErr != nil {
 		return nil, statusGivingRefusal(giveErr, g, len(granted)), nil
 	}
+	// Every act the giving's own interaction asked for is landed or
+	// refused ([landActs]); its receivers' when-given acts are this verb's
+	// to carry out, over their answers ([carryOutTogether]).
+	carried := whenGivenCarried{Status: g.Grant.ID}
+	for _, receiver := range granted {
+		carried.Holders = append(carried.Holders, string(receiver.Member))
+	}
+	if out.Resolved != nil {
+		if err := landActs(scope.enc, carried, out.Resolved.Acts); err != nil {
+			return nil, nil, err
+		}
+	}
 	answers, err := readStatusAnswersOnStatuses(granted, shape, keeper, application, out)
 	return answers, nil, err
 }

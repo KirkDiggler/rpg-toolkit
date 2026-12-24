@@ -451,9 +451,8 @@ func reactOptionIDs(row session.Declaration) []string {
 // TestWrathWindowCarriesProseAcrossReloadOnStatuses is
 // TestCastOfferWindowCarriesProseAcrossReload on statuses: the spell
 // attack's hit asks about the status's Wrath of the Storm, described, with
-// its two choices, and a reload shows the same row. (A status's offer
-// carries no prose per choice today, so the legacy test's per-option
-// descriptions have no twin here.)
+// its two choices each called and described in the offer's own words, and
+// a reload shows the same row.
 func (s *CastSuite) TestWrathWindowCarriesProseAcrossReloadOnStatuses() {
 	s.sceneWithAllies(castingBardWithSpells("aaron", spells.InflictWounds), []*character.Data{s.tempestSheet()}, 6, 15, 1, 1, 1, 1, 4, 5)
 	s.onStatuses()
@@ -465,7 +464,7 @@ func (s *CastSuite) TestWrathWindowCarriesProseAcrossReloadOnStatuses() {
 	before := s.statusReactRow("cleric", "wrath_of_the_storm")
 	s.Require().NotNil(before.Information)
 	s.NotEmpty(before.Information.Description, "the offer is described")
-	s.Equal([]string{wrathLightning, wrathThunder}, reactOptionIDs(before))
+	s.requireWrathChoicesInTheirOwnWords(before)
 
 	s.reloadOnStatuses(session.Pass{})
 	after := s.statusReactRow("cleric", "wrath_of_the_storm")
@@ -477,9 +476,8 @@ func (s *CastSuite) TestWrathWindowCarriesProseAcrossReloadOnStatuses() {
 // TestPendingAttackWindowCarriesProseAcrossReloadOnStatuses is
 // TestPendingAttackWindowCarriesProseAcrossReload on statuses: the second
 // skeleton's hit during the cleric's walk asks about the status's Wrath of
-// the Storm, described, with its two choices, and a reload shows the same
-// row. (No prose per choice: see
-// TestWrathWindowCarriesProseAcrossReloadOnStatuses.)
+// the Storm, described, with its two choices each called and described in
+// the offer's own words, and a reload shows the same row.
 func (s *CastSuite) TestPendingAttackWindowCarriesProseAcrossReloadOnStatuses() {
 	s.sceneWithSecondSkeleton(s.tempestSheet(), 1, 1, 15, 3, 3, 3, 3, 3, 3, 3, 3)
 	s.onStatuses()
@@ -491,7 +489,7 @@ func (s *CastSuite) TestPendingAttackWindowCarriesProseAcrossReloadOnStatuses() 
 	before := s.statusReactRow("cleric", "wrath_of_the_storm")
 	s.Require().NotNil(before.Information)
 	s.NotEmpty(before.Information.Description, "the offer is described")
-	s.Equal([]string{wrathLightning, wrathThunder}, reactOptionIDs(before))
+	s.requireWrathChoicesInTheirOwnWords(before)
 
 	s.reloadOnStatuses(session.Pass{})
 	after := s.statusReactRow("cleric", "wrath_of_the_storm")
@@ -518,7 +516,7 @@ func (s *CastSuite) TestAMonsterTurnWrathRowKeepsItsProseAcrossReloadOnStatuses(
 	s.Require().NotNil(before.Information)
 	s.NotEmpty(before.Information.Description, "the status that offers the reaction authors its prose")
 	s.Empty(before.Information.Details)
-	s.Equal([]string{wrathLightning, wrathThunder}, reactOptionIDs(before))
+	s.requireWrathChoicesInTheirOwnWords(before)
 
 	s.reloadOnStatuses(reachlessAttacker{})
 	after := s.statusReactRow("cleric", "wrath_of_the_storm")
@@ -701,4 +699,18 @@ func (s *CastSuite) TestAnUnseatedClericsWrathIsTakenAtOnceAndToldOnStatuses() {
 	s.Equal(2, s.usesLeft("cleric", "wrath_of_the_storm"))
 	taken := s.requireTakenBy("wrath_of_the_storm", "Wrath of the Storm")
 	s.Less(taken.Seq, s.firstSeq(encounter.BeatSaved), "the take is told ahead of the save it caused")
+}
+
+// requireWrathChoicesInTheirOwnWords requires a Wrath of the Storm row's two
+// choices, by their full For ids, each with the label and the sentence the
+// rules' offer words give it (session compiles none of them).
+func (s *CastSuite) requireWrathChoicesInTheirOwnWords(row session.Declaration) {
+	s.T().Helper()
+	s.Require().Equal([]string{wrathLightning, wrathThunder}, reactOptionIDs(row))
+	s.Equal("Lightning", row.Options[0].Label)
+	s.Equal("Thunder", row.Options[1].Label)
+	s.Equal("Deal 2d8 lightning damage to the attacker. It makes a Dexterity saving throw and takes half damage on a success.",
+		row.Options[0].Description)
+	s.Equal("Deal 2d8 thunder damage to the attacker. It makes a Dexterity saving throw and takes half damage on a success.",
+		row.Options[1].Description)
 }

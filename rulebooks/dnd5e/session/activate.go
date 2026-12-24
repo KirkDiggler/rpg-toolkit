@@ -577,5 +577,5 @@ func carriedBy(thing bool, member, givingID string) whenGivenCarried {
 	if !thing || givingID == "" {
 		return whenGivenCarried{}
 	}
-	return whenGivenCarried{Holder: member, Status: givingID}
+	return whenGivenCarried{Holders: []string{member}, Status: givingID}
 }
