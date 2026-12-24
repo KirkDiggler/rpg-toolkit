@@ -344,3 +344,13 @@ func BenchmarkStatusGameOf(b *testing.B) {
 		}
 	}
 }
+
+// TestAGivingByIDNamesARulebookStatus: a use whose status giving carries no
+// definition (rage's `raging`) is accepted when the rulebook's statuses have
+// that id, and refused by name when they do not.
+func (s *StatusesGameSuite) TestAGivingByIDNamesARulebookStatus() {
+	s.Require().NoError(refuseRulebookGiving("raging"))
+	err := refuseRulebookGiving(statusesGameUnknown)
+	s.Require().ErrorIs(err, ErrUnknownContent)
+	s.Contains(err.Error(), statusesGameUnknown)
+}

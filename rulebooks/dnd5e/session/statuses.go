@@ -1031,9 +1031,17 @@ func thingStatusGrant(member encounter.MemberID, id string, defined json.RawMess
 // already holds a status that says a second giving is ignored is not refused
 // here: the resolution refuses a held status in its own sentence, and nothing
 // is charged. One whose status starts over is asked room as at a first giving.
+//
+// A GIVING BY ID WITH NO DEFINITION NAMES A RULEBOOK STATUS (rage's
+// `raging`): there is no author's block to compile or ask about, so it is
+// accepted when the rulebook's statuses have that id ([status.RulebookGame])
+// and refused by name when they do not ([refuseRulebookGiving]).
 func (m *Manager) refuseThingStatusAhead(
 	ctx context.Context, scope *writeScope, roster []encounter.Member, member encounter.MemberID, giving *combatActions.StatusGiving,
 ) error {
+	if len(giving.Defined) == 0 {
+		return refuseRulebookGiving(giving.ID)
+	}
 	g := thingStatusGrant(member, giving.ID, giving.Defined, giving.Rounds)
 	asked, refusal, err := m.askStatus(ctx, scope, string(member), roster, g, statusFromThing)
 	if err != nil {
@@ -1046,6 +1054,19 @@ func (m *Manager) refuseThingStatusAhead(
 		return nil
 	}
 	return refuseNoRoomAhead(scope, []askedStatus{asked})
+}
+
+// refuseRulebookGiving is the ahead-check of a giving that names a status by
+// id alone: nil when the rulebook's statuses have that id (the ids
+// [status.RulebookGame] is built from, [rulebookStatusIDs]), and
+// [ErrUnknownContent] naming it when they do not. The giving itself is the
+// courier's (resolution gives a rulebook status on the statuses path); the
+// session only refuses a use that names a status nobody wrote.
+func refuseRulebookGiving(id string) error {
+	if !rulebookStatusIDs[id] {
+		return fmt.Errorf("%w: the status %q is no status of the rules and the use defines none", ErrUnknownContent, id)
+	}
+	return nil
 }
 
 // maxDuePasses is how many times [Manager.giveDueStatuses] takes what is due
