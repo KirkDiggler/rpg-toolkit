@@ -704,8 +704,8 @@ func participantStatuses(ctx context.Context, p resolution.Participant, game *st
 }
 
 // sheetStatusRows are the rows a sheet shows for the statuses it holds
-// ([status.View]), each with its status ref, in the order held, a
-// bookkeeping record ([status.IsBookkeeping]) left out; nil when
+// ([status.View], which leaves bookkeeping out), each with its status ref,
+// in the order held; nil when
 // [readsStatuses] says the sheet is read from its conditions.
 // Errors: a held status the game does not have, as [status.Game.LoadHeld]
 // reports it.
@@ -720,9 +720,6 @@ func sheetStatusRows(game *status.Game, holdsCondition bool, saved []status.Data
 	views := status.View(held)
 	rows := make([]StatusRow, 0, len(views))
 	for _, view := range views {
-		if view.Ref != nil && status.IsBookkeeping(view.Ref.ID) {
-			continue // A keeper's or a group's record, not a status the sheet is under.
-		}
 		row := StatusRow{Title: view.Title, Detail: view.Detail, Giver: view.Giver, Have: view.Have, Does: view.Does}
 		if view.Ref != nil {
 			row.Ref = view.Ref.String()
