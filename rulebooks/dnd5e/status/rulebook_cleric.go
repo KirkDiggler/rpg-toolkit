@@ -57,10 +57,10 @@ func clericLands(name string, forWhat effects.Value, kind effects.Value, save ef
 // Again is Ignore: the old feature refused to attach twice (Apply: "already
 // attached"), and giving it again must not refill the uses.
 //
+// "A creature within 30 feet" is FacetWithin30ft, which the courier
+// supplies on Attacked; a missing one answers Depends and offers nothing.
+//
 // What the old code checked that is not here:
-//   - "within 30 feet": no fact carries the distance between the attacker
-//     and the target beyond FacetWithin5ft. A fact or number for it is
-//     missing; until then any seen attacker qualifies (a departure).
 //   - the holder not down, able to react, not incapacitated: the reaction
 //     cost is the courier's to price, and it does not ask a holder who
 //     cannot pay or cannot act (Can, CanAct).
@@ -75,7 +75,7 @@ var clericWardingFlare = Status{
 	Effects: []Effect{
 		{
 			Name: "flare", On: []effects.Subject{Attacked},
-			When: []effects.When{{FacetSeen: {Yes}}},
+			When: []effects.When{{FacetSeen: {Yes}, FacetWithin30ft: {Yes}}},
 			Do:   []Do{Offer{To: "holder", For: "warding flare", Costs: clericCost("warding_flare")}},
 		},
 		{
@@ -94,10 +94,11 @@ var clericWardingFlare = Status{
 // (features/wrath_of_the_storm.go onHit). It hears [Hit], after the hit and
 // before damage, as the old PostHitChain did.
 //
-// The DC is the number "save_dc" the giving carries (8 + proficiency bonus
-// + Wisdom modifier, as the old code worked it out at each hit): the
-// feature that gives the status works it out, and must give it again when
-// it changes. The old offer was one offer with two options; an [Offer]
+// The DC is the holder's current spell save DC (8 + proficiency bonus +
+// Wisdom modifier, as the old code worked it out at each hit), read from
+// the event's number "save_dc" ([NumberSaveDC]), which the courier puts on
+// every event. The giving does not supply it, so a level-up or a new
+// Wisdom score reaches the save with nothing given again. The old offer was one offer with two options; an [Offer]
 // has no options, so here it is two offers, one per damage type, each at
 // the full cost: a yes to one spends the reaction, so the other cannot be
 // paid and is not asked.
@@ -127,12 +128,12 @@ var clericWrathOfTheStorm = Status{
 		{
 			Name: "lightning", On: []effects.Subject{Choice},
 			When: []effects.When{{FacetFor: {"wrath of the storm: lightning"}, FacetChoice: {Yes}}},
-			Do:   []Do{AskSave{To: "attacker", Ability: Dex, DCFrom: "save_dc", For: "wrath of the storm: lightning"}},
+			Do:   []Do{AskSave{To: "attacker", Ability: Dex, DCFrom: NumberSaveDC, For: "wrath of the storm: lightning"}},
 		},
 		{
 			Name: "thunder", On: []effects.Subject{Choice},
 			When: []effects.When{{FacetFor: {"wrath of the storm: thunder"}, FacetChoice: {Yes}}},
-			Do:   []Do{AskSave{To: "attacker", Ability: Dex, DCFrom: "save_dc", For: "wrath of the storm: thunder"}},
+			Do:   []Do{AskSave{To: "attacker", Ability: Dex, DCFrom: NumberSaveDC, For: "wrath of the storm: thunder"}},
 		},
 		clericLands("lightning lands", "wrath of the storm: lightning", Lightning, Failed),
 		clericLands("lightning halved", "wrath of the storm: lightning", Lightning, Passed),
@@ -146,8 +147,8 @@ var clericWrathOfTheStorm = Status{
 // Warding Flare and Wrath of the Storm, each named by the bare id of its
 // old feature's ref. They were features on the strike's chains; they are
 // statuses so one roll is never two systems (courier plan, decision Q1).
-// The feature keeps granting them (giving the status with "uses", and
-// "save_dc" for Wrath); the uses live only in the status.
+// The feature keeps granting them (giving the status with "uses"); the
+// uses live only in the status, and Wrath's DC comes from the event.
 func clericStatuses() []Status {
 	return []Status{clericWardingFlare, clericWrathOfTheStorm}
 }

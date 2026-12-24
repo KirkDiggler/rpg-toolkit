@@ -302,7 +302,7 @@ var (
 		FacetWhat:     wordSet(CanMove, CanAct, CanNotice, CanSpeak, CanUnequip),
 		FacetBy:       wordSet(ByAttackRoll, BySave),
 		FacetCritical: yesNo, FacetOpportunity: yesNo, FacetOffHand: yesNo, FacetUnarmed: yesNo,
-		FacetMonkWeapon: yesNo, FacetShield: yesNo, FacetWithin5ft: yesNo, FacetHolderSeen: yesNo,
+		FacetMonkWeapon: yesNo, FacetShield: yesNo, FacetWithin5ft: yesNo, FacetWithin30ft: yesNo, FacetHolderSeen: yesNo,
 		FacetTargetAlly: yesNo, FacetBesideHolder: yesNo, FacetHarms: yesNo, FacetToZero: yesNo,
 		FacetRadiant: yesNo, FacetYourTurn: yesNo,
 	}

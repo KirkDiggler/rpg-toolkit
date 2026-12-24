@@ -12,7 +12,7 @@ package status_test
 // | old test, case or assertion | where it went, or why not |
 // |---|---|
 // | warding_flare_test.go TestEligibilityAndLifecycle "at thirty feet" | ported: TestWardingFlareOffersBeforeTheRoll |
-// | … "out of range" (31 feet) | gap: no fact carries the attacker's distance beyond FacetWithin5ft; until one does, any seen attacker is offered (TestWardingFlareReadsNoDistance) |
+// | … "out of range" (31 feet) | ported: TestWardingFlareReachesThirtyFeet (FacetWithin30ft, which the courier supplies) |
 // | … "fog" | ported: TestWardingFlareNeedsToSeeTheAttacker |
 // | … "unknown sight" | ported: TestWardingFlareNeedsToSeeTheAttacker (Depends, nothing offered) |
 // | (no old test) the uses sized by the Wisdom modifier, at least 1 | ported: TestTheUsesAreGiven (the giving's "uses") |
@@ -75,9 +75,10 @@ func clericChoice(forWhat effects.Value, answer effects.Value) effects.Event {
 	return event(status.Choice, facts{status.FacetFor: forWhat, status.FacetChoice: answer})
 }
 
-// clericAttacked is the cleric attacked by a creature it sees, or not.
+// clericAttacked is the cleric attacked by a creature within 30 feet that
+// it sees, or not.
 func clericAttacked(seen effects.Value) effects.Event {
-	return event(status.Attacked, facts{status.FacetSeen: seen, status.FacetReach: status.Melee})
+	return event(status.Attacked, facts{status.FacetSeen: seen, status.FacetWithin30ft: status.Yes, status.FacetReach: status.Melee})
 }
 
 // clericHit is the cleric hit by a creature it sees, within 5 feet or not.
@@ -109,9 +110,9 @@ func (s *ClericPortSuite) give(id string, with map[string]any) status.Held {
 // least 1, worked out by the feature. A giving without it is refused.
 func (s *ClericPortSuite) TestTheUsesAreGiven() {
 	for _, id := range []string{clericFlare, clericWrath} {
-		cleric := status.Held{given(s.T(), s.game, id, map[string]any{status.NumberUses: 3, "save_dc": 13})}
+		cleric := status.Held{given(s.T(), s.game, id, map[string]any{status.NumberUses: 3})}
 		s.Equal(pools.Resource{Max: 3, Have: 3}, cleric[0].Resources["uses"], id)
-		_, err := s.game.Give(&status.GiveInput{ID: id, With: map[string]any{"save_dc": 13}})
+		_, err := s.game.Give(&status.GiveInput{ID: id, With: map[string]any{}})
 		s.EqualError(err, id+`: resource "uses" is sized by "uses", and nothing whole was given for it`)
 	}
 }
@@ -146,18 +147,28 @@ func (s *ClericPortSuite) TestWardingFlareNeedsToSeeTheAttacker() {
 	s.Empty(asked(cleric, clericAttacked(status.No)), "fog: not offered")
 	s.Equal(effects.DoesNotApply, cleric.Ask(clericAttacked(status.No))[0].State)
 
-	unknown := cleric.Ask(event(status.Attacked, nil))
+	near := facts{status.FacetWithin30ft: status.Yes}
+	unknown := cleric.Ask(event(status.Attacked, near))
 	s.Equal(effects.Depends, unknown[0].State)
 	s.Equal("seen is missing", unknown[0].Why)
-	s.Empty(asked(cleric, event(status.Attacked, nil)), "unknown sight: not offered")
+	s.Empty(asked(cleric, event(status.Attacked, near)), "unknown sight: not offered")
 }
 
-// The old 30-foot range has no fact: within 5 feet or not, a seen attacker
-// is offered.
-func (s *ClericPortSuite) TestWardingFlareReadsNoDistance() {
+// "Within 30 feet" is FacetWithin30ft: a seen attacker at range within it
+// is offered, one beyond it is not, and an unknown distance offers nothing.
+func (s *ClericPortSuite) TestWardingFlareReachesThirtyFeet() {
 	cleric := s.give(clericFlare, nil)
-	far := event(status.Attacked, facts{status.FacetSeen: status.Yes, status.FacetWithin5ft: status.No, status.FacetReach: status.Ranged})
-	s.Equal([]status.Do{clericFlareOffer}, asked(cleric, far))
+	at := func(within30 effects.Value) effects.Event {
+		f := facts{status.FacetSeen: status.Yes, status.FacetWithin5ft: status.No, status.FacetReach: status.Ranged}
+		if within30 != "" {
+			f[status.FacetWithin30ft] = within30
+		}
+		return event(status.Attacked, f)
+	}
+	s.Equal([]status.Do{clericFlareOffer}, asked(cleric, at(status.Yes)), "thirty feet")
+	s.Empty(asked(cleric, at(status.No)), "thirty-one feet")
+	s.Equal(effects.Depends, cleric.Ask(at(""))[0].State, "unknown distance")
+	s.Empty(asked(cleric, at("")))
 }
 
 func (s *ClericPortSuite) TestWardingFlareSpendsAUseAndTheReaction() {
@@ -204,7 +215,7 @@ func (s *ClericPortSuite) TestRemovingItRevokesTheOffers() {
 }
 
 func (s *ClericPortSuite) TestWrathNeedsToSeeTheAttackerWithin5Feet() {
-	cleric := s.give(clericWrath, map[string]any{"save_dc": 13})
+	cleric := s.give(clericWrath, nil)
 	s.Equal([]status.Do{clericLightningOffer, clericThunderOffer}, asked(cleric, clericHit(status.Yes, status.Yes)),
 		"visible: offered, one offer per damage type")
 	s.Empty(asked(cleric, clericHit(status.No, status.Yes)), "hidden by fog")
@@ -221,7 +232,7 @@ func (s *ClericPortSuite) TestWrathSpendsAUseAndTheReaction() {
 		s.Equal(map[string]int{status.CostReaction: 1}, turn, "a reaction only")
 		s.Equal(effects.Cost{clericWrath: {"uses": 1}}, held, "from the wrath pool")
 	}
-	cleric := s.give(clericWrath, map[string]any{"save_dc": 13})
+	cleric := s.give(clericWrath, nil)
 	_, cleric, gone, err := cleric.Pay(effects.Cost{clericWrath: {"uses": 1}})
 	s.Require().NoError(err)
 	s.Empty(gone)
@@ -230,22 +241,25 @@ func (s *ClericPortSuite) TestWrathSpendsAUseAndTheReaction() {
 }
 
 func (s *ClericPortSuite) TestWrathAsksTheAttackerToSave() {
-	cleric := s.give(clericWrath, map[string]any{"save_dc": 13})
+	cleric := s.give(clericWrath, nil)
 	for forWhat, want := range map[effects.Value]effects.Value{clericLightning: clericLightning, clericThunder: clericThunder} {
 		dos := asked(cleric, clericChoice(forWhat, status.Yes))
-		filled, err := status.FillFor(cleric[0], dos, map[string]int{"wis_mod": 2})
+		filled, err := status.FillFor(cleric[0], dos, map[string]int{"wis_mod": 2, status.NumberSaveDC: 13})
 		s.Require().NoError(err)
-		s.Equal([]status.Do{status.AskSave{To: "attacker", Ability: status.Dex, DC: 13, For: want}}, filled, "the DC it was given")
+		s.Equal([]status.Do{status.AskSave{To: "attacker", Ability: status.Dex, DC: 13, For: want}}, filled, "the holder's current DC, from the event")
 		s.Empty(asked(cleric, clericChoice(forWhat, status.No)), "a no asks nothing")
 	}
-	_, err := status.FillFor(given(s.T(), s.game, clericWrath, clericWith(nil)), asked(cleric, clericChoice(clericLightning, status.Yes)), nil)
-	s.Error(err, "no DC given: the save cannot be filled")
+	filled, err := status.FillFor(cleric[0], asked(cleric, clericChoice(clericLightning, status.Yes)), map[string]int{status.NumberSaveDC: 15})
+	s.Require().NoError(err)
+	s.Equal(15, status.Of[status.AskSave](filled)[0].DC, "a level-up reaches it with nothing given again")
+	_, err = status.FillFor(cleric[0], asked(cleric, clericChoice(clericLightning, status.Yes)), nil)
+	s.EqualError(err, `no number called "save_dc"`, "no DC on the event: the save cannot be filled")
 }
 
 // 2d8 of the chosen type to the saver: whole on a failed save, half on a
 // passed one. The courier rolls the dice.
 func (s *ClericPortSuite) TestWrathDeals2d8HalfOnASave() {
-	cleric := s.give(clericWrath, map[string]any{"save_dc": 13})
+	cleric := s.give(clericWrath, nil)
 	for forWhat, kind := range map[effects.Value]effects.Value{clericLightning: status.Lightning, clericThunder: status.Thunder} {
 		for save, half := range map[effects.Value]bool{status.Failed: false, status.Passed: true} {
 			dos := asked(cleric, event(status.SaveResult, facts{status.FacetFor: forWhat, status.FacetSave: save}))

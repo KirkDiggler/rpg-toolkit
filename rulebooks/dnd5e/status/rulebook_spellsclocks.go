@@ -228,9 +228,12 @@ var spellsclocksShillelagh = Status{
 // does not hold, as the old condition did not).
 //
 // The DC is the caster's spell save DC when the ward landed, which the old
-// ward stored and refused to read when it was zero. The save reads the
-// number "save_dc" given with the ward ([FillFor]), and refuses when it is
-// missing, as the old WardSaveDC refused a ward without one.
+// ward stored and refused to read when it was zero. It is another
+// creature's DC (the caster's), not the holder's, so unlike wrath of the
+// storm it is given with the ward: the save reads [NumberSaveDC], and the
+// giving's number wins over the holder's own that the courier puts on the
+// event ([FillFor]). The caster's giving must supply it: a ward given
+// without it would read the warded creature's DC.
 //
 // Departs from 5e as the old code does: there is no retarget (RAW lets the
 // attacker choose a new target; resolution loses the attack); the
@@ -253,12 +256,12 @@ var spellsclocksSanctuary = Status{
 	Effects: []Effect{
 		{
 			Name: "ward", On: []effects.Subject{Attacked},
-			Do: []Do{AskSave{To: "attacker", Ability: Wis, DCFrom: "save_dc", For: "sanctuary"}},
+			Do: []Do{AskSave{To: "attacker", Ability: Wis, DCFrom: NumberSaveDC, For: "sanctuary"}},
 		},
 		{
 			Name: "ward against spells", On: []effects.Subject{Targeted},
 			When: []effects.When{{FacetHarms: {Yes}}},
-			Do:   []Do{AskSave{To: "attacker", Ability: Wis, DCFrom: "save_dc", For: "sanctuary"}},
+			Do:   []Do{AskSave{To: "attacker", Ability: Wis, DCFrom: NumberSaveDC, For: "sanctuary"}},
 		},
 		{
 			Name: "lost", On: []effects.Subject{SaveResult},
@@ -328,8 +331,8 @@ var spellsclocksCommanded = Status{
 // bolt, shillelagh, sanctuary, sanctuary's immunity and commanded. Their
 // holes, filled at the giving: true strike's $target; guiding bolt's and
 // commanded's $giver (which the courier fills itself); shillelagh's $slot,
-// $item and $ability; commanded's $word. Sanctuary's save reads the number
-// "save_dc", given with the ward.
+// $item and $ability; commanded's $word. Sanctuary is given its caster's
+// "save_dc" too.
 func spellsclocksStatuses() []Status {
 	return []Status{
 		spellsclocksBladeWard,

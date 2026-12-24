@@ -287,6 +287,10 @@ const (
 	// FacetWithin5ft is Yes when the attacker is within 5 feet of the
 	// target.
 	FacetWithin5ft effects.Facet = "within_5ft"
+	// FacetWithin30ft is Yes when the attacker is within 30 feet of the
+	// holder, on [Attacked]. The courier supplies it from the room, as it
+	// does FacetWithin5ft; a missing one answers Depends (warding flare).
+	FacetWithin30ft effects.Facet = "within_30ft"
 	// FacetTarget is the id of the creature attacked, so a when can compare
 	// it with a hole such as "$target" or "$giver".
 	FacetTarget effects.Facet = "target"
@@ -448,7 +452,7 @@ var (
 		FacetTargetMarked, FacetTargetHurt, FacetSpell, FacetSave, FacetRoll, FacetChoice, FacetFor,
 		FacetStatus, FacetGiver, FacetWhose, FacetLink, FacetLeft, effects.Reason,
 		FacetCritical, FacetOpportunity, FacetOffHand, FacetUnarmed, FacetWeaponKind, FacetMonkWeapon,
-		FacetItem, FacetSlot, FacetShield, FacetWithin5ft, FacetTarget, FacetAttacker, FacetBy,
+		FacetItem, FacetSlot, FacetShield, FacetWithin5ft, FacetWithin30ft, FacetTarget, FacetAttacker, FacetBy,
 		FacetHolderSeen, FacetTargetAlly, FacetBesideHolder, FacetHarms, FacetToZero,
 		FacetYourTurn, FacetWhat, FacetCount, FacetRollKind, FacetRadiant)
 )
@@ -518,6 +522,14 @@ const (
 	// (warding flare's and wrath of the storm's Wisdom modifier, at least
 	// 1): its "uses" resource is sized by it at [Game.Give].
 	NumberUses = "uses"
+	// NumberSaveDC is the holder's current spell save DC (8 + proficiency
+	// bonus + spellcasting modifier), which the courier puts on every
+	// event: a status's own save reads it through AskSave.DCFrom (wrath of
+	// the storm), so a level-up or a new score reaches it with nothing
+	// given again. A status whose DC is another creature's (sanctuary, the
+	// caster's) is given it instead, and the giving's number wins
+	// ([FillFor]).
+	NumberSaveDC = "save_dc"
 )
 
 // Why a status ended, beyond the leaf's own reasons: the value an ending's

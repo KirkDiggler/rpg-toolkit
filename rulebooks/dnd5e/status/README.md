@@ -530,4 +530,9 @@ replace-by-caster.
 A `damage` step may carry `dice` ("2d8"), rolled by the courier, and
 `half`: a save for half damage is two `save_result` effects, the passed
 one with `half`. Warding flare and wrath of the storm are given with
-`uses`, which sizes their `uses` pool, the uses' one home.
+`uses`, which sizes their `uses` pool, the uses' one home. `within_30ft` on
+`attacked` is the courier's (warding flare's range). A status's own save
+reads the holder's current spell save DC from the event's `save_dc`
+(`NumberSaveDC`, wrath of the storm); a DC that is another creature's
+(sanctuary, the caster's) is given with the status, and the giving's
+number wins.
