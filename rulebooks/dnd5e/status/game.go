@@ -39,11 +39,21 @@ type GameInput struct {
 	// Site is a site's statuses by id, as they are saved with a game: the
 	// JSON [Decode] reads, with holes.
 	Site map[string]json.RawMessage
+	// Sized says, for a rulebook status by id, which of its resources take
+	// their max and start from a number given at the giving: resource name
+	// to the number's name. A Go value cannot write "$turns" in an int, so
+	// Resources{"turns": {}} with Sized{"commanded": {"turns": "turns"}} is
+	// "max and start are the giving's turns", the same as the data form's
+	// {"max": "$turns", "start": "$turns"}.
+	Sized map[string]map[string]string
 }
 
 // NewGame joins the rulebook's statuses and a site's by id. It fails on a
 // nil input, on a rulebook status with no Name or a Name two of them
-// share, on a rulebook status [Encode] refuses, on a site status with an
+// share, on a rulebook status whose Name [CheckID] refuses, on a status
+// (rulebook or site) whose id is [TurnCost], on a rulebook status [Encode]
+// refuses, on a Sized entry naming a rulebook status or a resource that
+// is not there, on a site status with an
 // empty id or no text, and on a site status whose id is a rulebook
 // status's id, naming that id. It does not check the statuses: see
 // [Game.Check].
@@ -56,19 +66,34 @@ func NewGame(in *GameInput) (*Game, error) {
 		switch {
 		case st.Name == "":
 			return nil, fmt.Errorf("status: rulebook status %d has no name", i)
+		case st.Name == TurnCost:
+			return nil, fmt.Errorf("status: %q is the turn's economy, not a status", TurnCost)
 		case g.written[st.Name] != nil:
 			return nil, fmt.Errorf("status: two rulebook statuses are called %q", st.Name)
+		}
+		if err := CheckID(st.Name); err != nil {
+			return nil, fmt.Errorf("status: rulebook %w", err)
 		}
 		text, err := Encode(st)
 		if err != nil {
 			return nil, fmt.Errorf("status: rulebook status %q: %w", st.Name, err)
 		}
+		if text, err = sized(text, in.Sized[st.Name]); err != nil {
+			return nil, fmt.Errorf("status: rulebook status %q: %w", st.Name, err)
+		}
 		g.written[st.Name] = text
+	}
+	for _, id := range slices.Sorted(maps.Keys(in.Sized)) {
+		if g.written[id] == nil {
+			return nil, fmt.Errorf("status: sized %q, which is not a rulebook status", id)
+		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(in.Site)) {
 		switch {
 		case id == "":
 			return nil, errors.New("status: a site status has no id")
+		case id == TurnCost:
+			return nil, fmt.Errorf("status: %q is the turn's economy, not a status", TurnCost)
 		case len(in.Site[id]) == 0:
 			return nil, fmt.Errorf("status: site status %q is empty", id)
 		case g.written[id] != nil:
@@ -231,8 +256,9 @@ type written struct {
 	Resources     map[string]any `json:"resources"`
 	EndsWhenEmpty []string       `json:"ends_when_empty"`
 	Ends          []struct {
-		On   []string         `json:"on"`
-		When []map[string]any `json:"when"`
+		On     []string         `json:"on"`
+		When   []map[string]any `json:"when"`
+		Unless []string         `json:"unless"`
 	} `json:"ends"`
 	Effects []struct {
 		On    []string         `json:"on"`
@@ -261,8 +287,11 @@ type written struct {
 // immunity and vulnerability only on damaged, reroll only on damage, and a
 // show with does or drawn only on appearance); a step on a question (armor
 // class, sheet, speed, ability_score, max_hit_points, initiative, can,
-// appearance, weapon), which is asked and never heard, so its steps are
-// never carried out; and an answer on ends, which nobody asks.
+// appearance, weapon, and damaged, asked per damage component), which is
+// asked and never heard, so its steps are never carried out; a drain or
+// fill on a question, and an ending on or unless a question, for the same
+// reason (each on damaged points at hurt); and an answer on ends, which
+// nobody asks.
 //
 // Across statuses it finds: a "from", an "apply" or an "end" that names a
 // status the game does not have; a drain, fill or when under "from" that
@@ -270,7 +299,9 @@ type written struct {
 // leaves one of the given status's holes empty (other than "$giver", see
 // [GiverHole]) or fills one it does not have; an "offer", "save" or "roll"
 // whose answer no effect or ending of the same status hears; and an
-// "offer" whose cost names a status or a resource that is not there; and an
+// "offer" whose cost names a status or a resource that is not there (a
+// cost on [TurnCost] needs no status, and may name only its four
+// resources); and an
 // "offer" that costs one of its own ends_when_empty resources, since paying
 // the last of it ends the status before it hears the yes (Held.Pay ends it).
 func (g *Game) Check() []error {
@@ -292,6 +323,9 @@ func (g *Game) Check() []error {
 			bad("%w", err)
 		}
 		w := all[id]
+		for _, problem := range onQuestions(w) {
+			bad("%s", problem)
+		}
 		for i, effect := range w.Effects {
 			if effect.From != "" {
 				other, ok := all[effect.From]
@@ -364,6 +398,15 @@ func (g *Game) Check() []error {
 					}
 					costs, _ := do["costs"].(map[string]any)
 					for _, from := range slices.Sorted(maps.Keys(costs)) {
+						if from == TurnCost {
+							amounts, _ := costs[from].(map[string]any)
+							for _, resource := range slices.Sorted(maps.Keys(amounts)) {
+								if !turnResources[resource] {
+									bad("effect %d offers %q for the turn's %q, which a turn does not have", i, do["for"], resource)
+								}
+							}
+							continue
+						}
 						other, ok := all[from]
 						if !ok {
 							bad("effect %d offers %q at a cost from %q, which the game does not have", i, do["for"], from)
@@ -452,7 +495,7 @@ func (w written) hears(on effects.Subject, what any, fact effects.Facet, value e
 // damaged asked for (undead fortitude's save).
 var homes = map[string][]effects.Subject{
 	"base": {ArmorClass}, "cannot": {Can}, "use": {Wield}, "crit_range": {Attack},
-	"leave_at": {Damaged, SaveResult, RollResult, Choice}, "compelled": {Sheet},
+	"leave_at": {Damaged, DroppedToZero, SaveResult, RollResult, Choice}, "compelled": {Sheet},
 	"become": {Sheet}, "resistance": {Damaged}, "immunity": {Damaged}, "vulnerability": {Damaged}, "reroll": {Damage},
 }
 
@@ -463,7 +506,38 @@ var answerKinds = wordSet("mode", "bonus", "resistance", "immunity", "vulnerabil
 
 // questions are the events that are only ever asked, never heard: a step
 // on one is never carried out.
-var questions = wordSet(ArmorClass, Sheet, Speed, AbilityScore, MaxHitPoints, Initiative, Can, Appearance, Wield)
+var questions = wordSet(ArmorClass, Sheet, Speed, AbilityScore, MaxHitPoints, Initiative, Can, Appearance, Wield, Damaged)
+
+// onQuestions is what is wrong with an effect or ending of w that is meant
+// to happen on a question, which is asked and never heard: a drain or fill
+// there never happens, and an ending on it or unless it never comes up.
+func onQuestions(w written) []string {
+	var problems []string
+	instead := func(subject effects.Subject) string {
+		if subject == Damaged {
+			return fmt.Sprintf("; use %q", Hurt)
+		}
+		return ""
+	}
+	for i, effect := range w.Effects {
+		if len(effect.Drain) == 0 && len(effect.Fill) == 0 {
+			continue
+		}
+		for _, word := range effect.On {
+			if subject := effects.Subject(word); questions[subject] {
+				problems = append(problems, fmt.Sprintf("effect %d changes its resources on %q, a question that changes nothing%s", i, subject, instead(subject)))
+			}
+		}
+	}
+	for i, ending := range w.Ends {
+		for _, word := range slices.Concat(ending.On, ending.Unless) {
+			if subject := effects.Subject(word); questions[subject] {
+				problems = append(problems, fmt.Sprintf("ending %d is on %q, a question that is never heard%s", i, subject, instead(subject)))
+			}
+		}
+	}
+	return problems
+}
 
 // kindsOnSubjects is what is wrong with dos written on the events on: an
 // answer away from its one home, a step on a question, an answer on ends.
@@ -492,6 +566,8 @@ func kindsOnSubjects(on []string, dos []map[string]any) []string {
 					quoted[i] = strconv.Quote(string(h))
 				}
 				problems = append(problems, fmt.Sprintf("%s answers only %s, not %q", what, strings.Join(quoted, " or "), subject))
+			case !answer && subject == Damaged:
+				problems = append(problems, fmt.Sprintf("a %s is a step, and %q is asked per damage component and carries out none; fire it on %q", kind, subject, Hurt))
 			case !answer && questions[subject]:
 				problems = append(problems, fmt.Sprintf("a %s is a step, and %q is a question that carries out none", kind, subject))
 			case answer && subject == effects.Ends:
@@ -500,4 +576,25 @@ func kindsOnSubjects(on []string, dos []map[string]any) []string {
 		}
 	}
 	return problems
+}
+
+// sized is a written status with each resource named in by holding the
+// hole of its number as its max and start.
+func sized(text json.RawMessage, by map[string]string) (json.RawMessage, error) {
+	if len(by) == 0 {
+		return text, nil
+	}
+	var tree map[string]any
+	if err := json.Unmarshal(text, &tree); err != nil {
+		return nil, err
+	}
+	resources, _ := tree["resources"].(map[string]any)
+	for _, name := range slices.Sorted(maps.Keys(by)) {
+		r, ok := resources[name].(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("sized resource %q, which it does not declare", name)
+		}
+		r["max"], r["start"] = "$"+by[name], "$"+by[name]
+	}
+	return json.Marshal(tree)
 }

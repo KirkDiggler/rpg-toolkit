@@ -494,3 +494,17 @@ event or a list of them. A resource may start empty and be filled later
 (Drunk's coffee timer). An offer must not cost one of its own
 `ends_when_empty` resources: paying the last of it ends the status before it
 hears the yes, so such a status drains on its `choice` instead.
+
+### What the courier reads
+
+`RefOf(id)` is the ref a status is named by (`dnd5e:statuses:<id>`);
+`CheckID` says whether an id can be one, and `NewGame` refuses a rulebook id
+that cannot. `EncodeDos`/`DecodeDos` write down the steps still to carry at
+a pause. `damaged` is a question asked per damage component (resistance,
+immunity, vulnerability, `leave_at`); `hurt` is heard once per blow and is
+where steps and endings on damage go. `declares_attack` comes before the
+target's `attacked`, and `attack` only when the attack proceeds. A cost may
+name `turn` (`action`, `bonus_action`, `reaction`, `movement`), which no
+status holds; `SplitCost` separates it. `FillFor` adds the numbers a status
+was given with (they win over the event's), and `GameInput.Sized` lets a Go
+value's resource take its size from the giving.

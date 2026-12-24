@@ -183,7 +183,8 @@ type AskRoll struct {
 // "holder" or a part the event names, For is what is offered, and Costs is
 // what saying yes costs them. The courier does not ask someone who cannot
 // pay, takes the cost on a yes, and fires [Choice] back at the status that
-// offered, with FacetChoice (Yes or No) and FacetFor set to For. When the
+// offered, with FacetChoice (Yes or No) and FacetFor set to For. Costs may
+// name [TurnCost] for the turn's economy (see [SplitCost]). When the
 // event that offered is still pending (a roll on [Rolled], an attack on
 // [OtherAttacked]), the answers that Choice returns apply to that event:
 // guidance's +1d4 joins the check it was offered on. A cost that empties
@@ -319,14 +320,15 @@ type CritRange struct {
 	From int `json:"from,omitempty"`
 }
 
-// LeaveAt is an answer on [Damaged], asked before the damage lands (with
-// FacetToZero Yes when it would drop the holder to 0): the holder is left
-// at HP hit points instead of what the damage would leave (undead
-// fortitude's 1). The damage is pending while the steps of that firing are
-// carried out, so a LeaveAt among the answers of a [SaveResult],
-// [RollResult] or [Choice] fired back while it is pending (undead
-// fortitude's Constitution save) applies to it too. Its kind is
-// "leave_at".
+// LeaveAt is an answer: the holder is left at HP hit points instead of
+// what the pending blow would leave (undead fortitude's 1); the lowest HP
+// of several wins. It answers [DroppedToZero], heard with the blow pending
+// before it is applied, and [Damaged], asked per component before the blow
+// lands (FacetToZero Yes when it would drop the holder to 0). The blow is
+// pending while the steps of that hearing are carried out, so a LeaveAt
+// among the answers of a [SaveResult], [RollResult] or [Choice] fired back
+// while it is pending (undead fortitude's Constitution save, asked on
+// DroppedToZero) applies to it too. Its kind is "leave_at".
 type LeaveAt struct {
 	HP int `json:"hp,omitempty"`
 }

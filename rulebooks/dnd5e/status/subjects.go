@@ -9,14 +9,48 @@ import "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 // "on" and "once_per", and an ending's "on" and "unless", name one of these
 // or the leaf's [effects.Ends]; [Decode] refuses any other word.
 const (
-	// Attack is the holder making an attack.
+	// Attack is the holder making an attack that proceeds: heard by the
+	// attacker after the target has heard [Attacked] and nothing there
+	// stopped it, before the d20. See [DeclaresAttack] for the order.
 	Attack effects.Subject = "attack"
-	// Attacked is the holder being attacked.
+	// Attacked is the holder being attacked: heard by the target after the
+	// attacker has heard [DeclaresAttack] and before the attacker hears
+	// [Attack]. The attack is pending: a [Stop] among its answers, or among
+	// the answers of a [SaveResult], [RollResult] or [Choice] fired back
+	// while it is pending (sanctuary: the attacker saves, and on a failure
+	// the attack is lost), stops the attack, and the attacker never hears
+	// Attack.
 	Attacked effects.Subject = "attacked"
-	// Damage is the holder dealing damage.
+	// DeclaresAttack is the holder declaring an attack, heard by the
+	// attacker first, before the target is asked anything. The order of one
+	// attack is: DeclaresAttack (attacker), [Attacked] (target, where a ward
+	// may stop it), [Attack] (attacker, only when the attack proceeds), the
+	// d20, [Rolled], [Hit], [Damage] and [Damaged]/[Hurt]. A status that
+	// ends on any attempt (sanctuary's self-break) ends here; one that is
+	// spent by an attack that is made (helped, true strike) is spent on
+	// Attack, so a warded attack spends nothing.
+	DeclaresAttack effects.Subject = "declares_attack"
+	// Damage is the holder dealing damage: heard by the dealer once per
+	// blow, with the primary component's type and FacetCritical, and the
+	// number "damage".
 	Damage effects.Subject = "damage"
-	// Damaged is the holder taking damage.
+	// Damaged is the holder taking damage: a QUESTION, asked once per typed
+	// component of a blow (FacetType, FacetCritical, FacetBy, FacetToZero,
+	// FacetRadiant, the number "damage" as dealt), before the blow lands.
+	// What answers it is [Resistance], [Immunity], [Vulnerability] (read by
+	// [Taken]) and [LeaveAt]. It is never heard, so steps, drains and
+	// endings on it never happen; [Game.Check] refuses them and points at
+	// [Hurt].
 	Damaged effects.Subject = "damaged"
+	// Hurt is the holder having taken a blow: heard ONCE per blow, after
+	// [Damaged] has been asked per component and the blow has landed, with
+	// FacetType only when the blow had a single type, FacetBy,
+	// FacetCritical, FacetAttacker and FacetRadiant (and, for a blow from an
+	// attack, the attack's facts such as FacetReach), and the number
+	// "damage", the total taken. Steps fire here (concentration's save,
+	// Armor of Agathys' damage back), and a status that ends on damage ends
+	// here (asleep).
+	Hurt effects.Subject = "hurt"
 	// Save is the holder making a saving throw.
 	Save effects.Subject = "save"
 	// Check is the holder making an ability check.
@@ -88,13 +122,22 @@ const (
 	// at the status the count was started for.
 	Lapsed effects.Subject = "lapsed"
 
-	// DroppedToZero is the holder having fallen to 0 hit points: fired
-	// AFTER the damage has landed (raging ends here). To answer before
-	// lethal damage lands, a status hears [Damaged] with FacetToZero Yes.
+	// DroppedToZero is a blow dropping the holder to 0 hit points: heard
+	// once, after the blow is settled and before it is applied to the
+	// sheet, with the blow's facts (FacetType only when it had a single
+	// type, FacetBy, FacetCritical, FacetAttacker, FacetRadiant) and the
+	// number "damage", the total. The blow is pending while the steps of
+	// this hearing are carried out: a [LeaveAt] among its answers, or among
+	// the answers of a [SaveResult], [RollResult] or [Choice] fired back
+	// while it is pending (undead fortitude's Constitution save), leaves the
+	// holder at that many hit points instead (the lowest wins), and a
+	// [Stop] keeps the blow from landing. A status that ends here (raging)
+	// ends with the blow, whatever a LeaveAt keeps.
 	DroppedToZero effects.Subject = "dropped_to_zero"
-	// Targeted is the holder being chosen as the target of an attack or a
-	// spell, before anything is rolled, with FacetAttacker (the chooser),
-	// FacetBy and, for a spell, FacetSpell and FacetHarms. The targeting is
+	// Targeted is the holder being chosen as the target of a spell, before
+	// anything is rolled, with FacetAttacker (the caster), FacetBy,
+	// FacetSpell and FacetHarms. (An attack's targeting is [Attacked], in the
+	// order [DeclaresAttack] gives.) The targeting is
 	// pending while its steps are carried out: a [Stop] among its answers,
 	// or among the answers of a [SaveResult], [RollResult] or [Choice] fired
 	// back while it is pending (sanctuary: the attacker saves, and on a
@@ -232,6 +275,10 @@ const (
 	// holder to 0 hit points. It is asked before the damage lands, so a
 	// [LeaveAt] can answer it.
 	FacetToZero effects.Facet = "to_zero"
+	// FacetRadiant, on [Damaged], [Hurt] and [DroppedToZero], is Yes when
+	// the blow carried any radiant damage, whatever its other types (undead
+	// fortitude's save is denied by any radiant component).
+	FacetRadiant effects.Facet = "radiant"
 	// FacetShield is Yes when the holder has a shield in hand. It is asked
 	// outside an attack too (on ArmorClass); FacetOtherHand is the attack's
 	// own view of the other hand.
@@ -393,7 +440,8 @@ var (
 		Cast, CastSeen, Inspire, Doused, StoodUp, LeftReach, Given, LinkEnded,
 		SaveResult, RollResult, Choice, effects.Ends,
 		FightStart, FightEnd, RunEnd, Relocated, Lapsed, DroppedToZero, Initiative, MaxHitPoints,
-		Can, Appearance, Wield, Rolled, OtherAttacked, LeavingReach, Targeted, effects.Taken)
+		Can, Appearance, Wield, Rolled, OtherAttacked, LeavingReach, Targeted, effects.Taken,
+		Hurt, DeclaresAttack)
 	facets = wordSet(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType,
 		FacetWeapon, FacetMode, FacetEnemyBesideTarget, FacetAllyBesideTarget, FacetArmored, FacetSeen,
 		FacetTargetMarked, FacetTargetHurt, FacetSpell, FacetSave, FacetRoll, FacetChoice, FacetFor,
@@ -401,7 +449,7 @@ var (
 		FacetCritical, FacetOpportunity, FacetOffHand, FacetUnarmed, FacetWeaponKind, FacetMonkWeapon,
 		FacetItem, FacetSlot, FacetShield, FacetWithin5ft, FacetTarget, FacetAttacker, FacetBy,
 		FacetHolderSeen, FacetTargetAlly, FacetBesideHolder, FacetHarms, FacetToZero,
-		FacetYourTurn, FacetWhat, FacetCount, FacetRollKind)
+		FacetYourTurn, FacetWhat, FacetCount, FacetRollKind, FacetRadiant)
 )
 
 // wordSet is the words given, as a set.
@@ -412,3 +460,26 @@ func wordSet[W comparable](words ...W) map[W]bool {
 	}
 	return out
 }
+
+// The turn's economy as a cost. An [Offer]'s Costs (an effects.Cost) may
+// name the reserved status TurnCost with the resources CostAction,
+// CostBonusAction, CostReaction and CostMovement: no creature holds a status
+// of that name; the courier prices that part through the sheet's action
+// economy and pays the rest with Held.Pay ([SplitCost]). [Game.Check]
+// accepts a cost on it without a declared status, and [NewGame] refuses a
+// status whose id is TurnCost.
+const (
+	// TurnCost is the reserved name of the turn's economy in a cost.
+	TurnCost = "turn"
+	// CostAction is the action, under TurnCost.
+	CostAction = "action"
+	// CostBonusAction is the bonus action, under TurnCost.
+	CostBonusAction = "bonus_action"
+	// CostReaction is the reaction, under TurnCost.
+	CostReaction = "reaction"
+	// CostMovement is feet of movement, under TurnCost.
+	CostMovement = "movement"
+)
+
+// turnResources are the resources a cost may name under TurnCost.
+var turnResources = map[string]bool{CostAction: true, CostBonusAction: true, CostReaction: true, CostMovement: true}
