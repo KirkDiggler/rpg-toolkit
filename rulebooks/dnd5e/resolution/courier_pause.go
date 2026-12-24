@@ -646,7 +646,7 @@ func (c *courier) payPool(ctx context.Context, payer string, pool generic.Cost, 
 		}
 	}
 	ends := generic.Event{Subject: generic.Ends, Facts: generic.Facts{generic.Reason: generic.Emptied}, Numbers: statusHolderNumbers(c.cast, payer)}
-	_, steps, err := fillSpoken(payer, ends, spoke)
+	_, steps, err := c.fillSpoken(payer, ends, spoke)
 	if err != nil {
 		return nil, err
 	}

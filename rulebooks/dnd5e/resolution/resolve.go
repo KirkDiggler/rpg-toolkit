@@ -120,6 +120,13 @@ type Input struct {
 	// (R3) — applicability is the effect's predicate, not the caller's guess.
 	Participants []Participant
 
+	// Places are the standing places' held statuses, as the host saves them
+	// beside the sheets (rpg-project#1932): each place by the id of the
+	// encounter's area it stands as. On the statuses path each is a holder
+	// in the courier (courier_places.go); on the legacy path they are
+	// carried untouched. Pass every standing place, as every sheet.
+	Places []Place
+
 	// Machine is the interaction to run.
 	Machine Machine
 
@@ -275,6 +282,13 @@ type Output struct {
 	// those. A host writes back exactly what it is handed.
 	DirtyCharacters []*character.Data
 	DirtyMonsters   []*monster.Data
+
+	// DirtyPlaces are the places whose held statuses changed, and only
+	// those, each with what it holds now: a place this call opened (a cast
+	// place), and one whose statuses were given, spent or ended. A place
+	// holding nothing is gone: its area is also in [Output.ClosedAreas],
+	// and the host drops what it stored for it.
+	DirtyPlaces []Place
 
 	// UsedUp is every thing a character's own spend used up during this call:
 	// no slot, nothing left in any pool, and no pool that refills, so it left the
@@ -533,6 +547,12 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		_ = teardown()
 		return nil, err
 	}
+	if cast.courier != nil {
+		if err := cast.courier.loadPlaces(in.Places); err != nil {
+			_ = teardown()
+			return nil, err
+		}
+	}
 
 	// INSTALL THE TRUTH, through the one door. Every ambient fact this
 	// interaction can be asked about goes in here, in one call, on the only path
@@ -599,6 +619,10 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		standing = enc.WorldView().SightAreas
 	}
 	opened, closed := interactionAreas(standing, keepers, outcome)
+	places, closedPlaces, placesErr := cast.courier.placesBack()
+	if placesErr == nil {
+		closed = append(closed, closedPlaces...)
+	}
 
 	// R5: revoke everything granted, whether or not the machine succeeded.
 	tearErr := errors.Join(breaks.stop(ctx), heard.close(ctx), teardown())
@@ -614,6 +638,9 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	}
 	if tearErr != nil {
 		return nil, fmt.Errorf("resolution: teardown: %w", tearErr)
+	}
+	if placesErr != nil {
+		return nil, placesErr
 	}
 
 	outcome, statusesEnded, err := heard.told(outcome, breaks.facts)
@@ -691,6 +718,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		ClosedAreas:             closed,
 		DirtyCharacters:         dirty,
 		DirtyMonsters:           dirtyMonsters(cast),
+		DirtyPlaces:             places,
 		UsedUp:                  usedUp,
 		DueStatuses:             dueStatuses(in.Machine),
 		Outcome:                 outcome,
@@ -768,6 +796,11 @@ type LiveWorld interface {
 	BelievedAim(in *encounter.BelievedAimInput) (encounter.BelievedAimOutput, error)
 	// WorldView is the encounter as data, read for its area set.
 	WorldView() encounter.EncounterData
+	// PlacesAt and PlacesAtCell are the standing places a member stands in,
+	// and the places that hold a cell: what the occupant events ask
+	// (courier_places.go). Geometry only; neither consults anything.
+	PlacesAt(member encounter.MemberID) []string
+	PlacesAtCell(cell spatial.Position) []string
 }
 
 // compile-time proof the encounter is a world this package can be lent.

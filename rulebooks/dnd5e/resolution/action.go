@@ -2,8 +2,6 @@ package resolution
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -270,7 +268,7 @@ func newCast(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	derived := profile.Target == combatActions.CastTargetArea
 	if derived {
 		targetIDs = append([]string(nil), in.AreaMembers...)
-		if profile.Area.ObscuresSight {
+		if profile.Area.Place != nil {
 			if in.AreaCenter == nil {
 				return nil, fmt.Errorf("%w: persistent area requires its selected centre", ErrBadAction)
 			}
@@ -448,18 +446,16 @@ func (m *castMachine) Start(ctx context.Context, cast *Participants) (Step, erro
 		return nil, fmt.Errorf("%w: %w", ErrBadAction, err)
 	}
 	m.outcome = CastOutcome{Spell: m.spell, CasterID: m.casterID}
-	if m.profile.Area != nil && m.profile.Area.ObscuresSight {
-		// The membership label is content's: the spell declares it and the
-		// area carries it, and the encounter tells entry and exit by it.
+	if m.profile.Area != nil && m.profile.Area.Place != nil {
+		// LEGACY READS A PLACE AS THE AREA IT ALWAYS OPENED: a sight area
+		// under the caster's concentration, told by the place's words. Its
+		// status is the statuses path's to give; here the area veils
+		// everyone, as the encounter's host with no say answers.
 		m.outcome.openedArea = &encounter.SightAreaInput{
 			ID: m.casterID + "/concentration", SourceID: m.casterID,
 			Ref: m.spell.String(), Name: m.spellName, Center: *m.areaCenter,
-			RadiusFeet:     m.profile.Area.Footprint.SizeFeet,
-			MembershipRef:  m.profile.Area.MembershipRef,
-			MembershipName: m.profile.Area.MembershipName,
-		}
-		if m.profile.Area.MembershipRef != "" {
-			m.outcome.openedArea.MembershipSourceID = areaMembershipSourceID(m.outcome.openedArea.ID)
+			RadiusFeet: m.profile.Area.Footprint.SizeFeet,
+			Told:       m.profile.Area.Place.Told,
 		}
 	}
 	if m.profile.Attack != nil && len(m.profile.Attack.Damage) > 0 {
@@ -1180,12 +1176,4 @@ func newAttackCast(
 	return NewStrike(&StrikeInput{AttackerID: casterID, TargetID: targetID,
 		Definition: combatActions.Definition{Ref: definition.Ref, Name: definition.Name, Attack: &attack},
 		Roller:     roller, Chooser: chooser})
-}
-
-// areaMembershipSourceID is the opaque source id an area's membership label
-// carries: a digest of the area id, so a member told it entered learns which
-// area without learning the caster behind its id.
-func areaMembershipSourceID(areaID string) string {
-	sum := sha256.Sum256([]byte(areaID))
-	return hex.EncodeToString(sum[:16])
 }

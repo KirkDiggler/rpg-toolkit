@@ -84,6 +84,9 @@ type courier struct {
 	// dealt is the damage the statuses' own steps dealt in this call, in
 	// order ([courier.dealStatusDamage]); a door reports it.
 	dealt []StatusDamage
+	// places is the places the courier holds for, beside the participants
+	// (courier_places.go).
+	places placeHolders
 }
 
 // OnStatuses is the interim rule that picks a call's path, as a host can

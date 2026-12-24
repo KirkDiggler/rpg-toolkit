@@ -45,7 +45,7 @@ func (st *statusMove) then(ctx context.Context, then swingThen) (Step, error) {
 	if then == thenReact {
 		return st.react(ctx)
 	}
-	return Done{Outcome: st.outcome()}, nil
+	return st.land(ctx)
 }
 
 // frozenSwing is one swing, as frozen.

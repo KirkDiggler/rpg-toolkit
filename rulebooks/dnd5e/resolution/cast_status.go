@@ -15,6 +15,7 @@ import (
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
@@ -51,8 +52,8 @@ import (
 // Damage on a save, a heal, stabilizing and a move are delivered beside the
 // statuses, in the legacy contest's order ([castMachine.statusReach],
 // cast_status_deliver.go). What this path does not carry is refused by name
-// before the door charges anybody: damage with no save, an area that
-// obscures sight, an effect that gives no status, an author's own status, a
+// before the door charges anybody: damage with no save, an effect that
+// gives no status, an author's own status, a
 // status given for a count of rounds, and a save gate with more than one
 // ability. An offer nobody answers pauses the cast, which freezes and
 // resumes as the strike does (pose_cast_status.go).
@@ -149,8 +150,6 @@ func (m *castMachine) statusCarried() error {
 		return fmt.Errorf("%w: %s deals damage with no save, which this module cannot yet deliver", ErrBadAction, m.spell.String())
 	case p.Healing != nil && m.roller == nil:
 		return fmt.Errorf("%w: healing requires a roller", ErrBadAction)
-	case p.Area != nil && p.Area.ObscuresSight:
-		return refuse("an area that obscures sight")
 	case p.Save != nil && len(p.Save.Abilities) != 1:
 		return refuse("a save of more than one ability")
 	}
@@ -182,6 +181,15 @@ func (m *castMachine) statusCarried() error {
 			}
 			givings++
 		}
+	}
+	if p.Area != nil && p.Area.Place != nil {
+		if err := statusGivingCarried(p.Area.Place.Status, refuse); err != nil {
+			return err
+		}
+		if m.areaCenter == nil {
+			return fmt.Errorf("%w: %s opens a place and names no centre for it", ErrBadAction, m.spell.String())
+		}
+		givings++
 	}
 	if givings > 0 && m.statusLink == "" {
 		return fmt.Errorf("%w: %s gives statuses and names no application to give them under: "+
@@ -323,6 +331,9 @@ func (m *castMachine) statusHearCast(ctx context.Context, targets []statusCastTa
 func (m *castMachine) statusTarget(targets []statusCastTarget, index int) Step {
 	if index >= len(m.targets) {
 		return Gather{name: "cast " + m.spell.String() + ", concentration", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+			if err := m.statusOpenPlace(ctx); err != nil {
+				return nil, err
+			}
 			if err := m.statusConcentrate(ctx); err != nil {
 				return nil, err
 			}
@@ -629,6 +640,48 @@ func (m *castMachine) statusGive(ctx context.Context, targetID string, apply sta
 	_, err := m.cast.courier.giveOne(ctx, from, apply, courierEvent{Holder: m.casterID, Parts: m.statusParts(targetID),
 		Event: generic.Event{Subject: status.Cast}})
 	return err
+}
+
+// statusOpenPlace opens the cast's place, when the spell opens one
+// ([combatActions.CastArea.Place]): a new holder whose id is the cast's
+// link, given the place's status under that link with the spell as its
+// origin, as every cast giving is. That is a giving under the link, so the
+// caster's concentrating and spell_lasting follow it
+// ([castMachine.statusConcentrate]); when either ends, its letting go ends
+// the place's status, and the place, holding nothing, closes. The area the
+// encounter opens for it is the cast's outcome, under the same id.
+//
+// Errors: a place id already standing ([ErrBadAction]); the giving's.
+func (m *castMachine) statusOpenPlace(ctx context.Context) error {
+	if m.profile.Area == nil || m.profile.Area.Place == nil {
+		return nil
+	}
+	place := m.profile.Area.Place
+	id := m.statusLink
+	if err := m.cast.courier.openPlace(id); err != nil {
+		return err
+	}
+	with := maps.Clone(place.Status.With)
+	if with == nil {
+		with = map[string]any{}
+	}
+	// The link fills the status's hole only when it has one (a burning
+	// floor's marker given under it); the game refuses a key the status has
+	// no use for, and Fog Cloud's reads none.
+	linked := maps.Clone(with)
+	linked[status.LinkHole] = m.statusLink
+	linked[status.GiverHole] = m.casterID
+	if _, err := m.cast.courier.game.Give(&status.GiveInput{ID: place.Status.ID, With: linked}); err == nil {
+		with[status.LinkHole] = m.statusLink
+	}
+	if err := m.statusGive(ctx, id, status.Apply{Status: place.Status.ID, To: id, With: with, Link: m.statusLink}); err != nil {
+		return err
+	}
+	m.outcome.openedArea = &encounter.SightAreaInput{
+		ID: id, SourceID: id, Ref: m.spell.String(), Name: m.spellName, Center: *m.areaCenter,
+		RadiusFeet: m.profile.Area.Footprint.SizeFeet, Told: place.Told,
+	}
+	return nil
 }
 
 // statusConcentrate gives the caster what keeps the spell up, under the

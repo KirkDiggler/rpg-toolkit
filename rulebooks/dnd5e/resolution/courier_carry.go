@@ -126,7 +126,7 @@ func (c *courier) carry(ctx context.Context, from heldSource, steps []status.Do,
 	}
 	remaining := make([]sourced, 0, len(steps))
 	for _, d := range steps {
-		remaining = append(remaining, sourced{Holder: from.Holder, Status: from.Status, Link: from.Link, Do: d, From: status.OriginOfRef(status.RefOf(from.Status))})
+		remaining = append(remaining, sourced{Holder: from.Holder, Status: from.Status, Link: from.Link, Do: d, From: c.originOf(from.Holder, from.Status)})
 	}
 	return c.run(ctx, &courierFrame{Event: at, Remaining: remaining})
 }
@@ -247,7 +247,8 @@ func (c *courier) spend(s sourced, at courierEvent) error {
 
 // resolveTo is who a step's To names: "holder" (or nothing) the holder;
 // "everyone" every participant; a part of the happening its members; a
-// participant's id that participant (a "$giver" hole filled).
+// participant's id that participant (a "$giver" hole filled), or a place's
+// id that place (a cast giving its place its status).
 //
 // Errors: a name that is none of these ([ErrBadStep]).
 func (c *courier) resolveTo(s sourced, to string, parts map[string][]string) ([]string, error) {
@@ -260,7 +261,7 @@ func (c *courier) resolveTo(s sourced, to string, parts map[string][]string) ([]
 	if who, ok := parts[to]; ok {
 		return slices.Clone(who), nil
 	}
-	if slices.Contains(c.cast.order, to) {
+	if slices.Contains(c.cast.order, to) || c.isPlace(to) {
 		return []string{to}, nil
 	}
 	return nil, fmt.Errorf("%w: %s's %s names %q, who is not here", ErrBadStep, s.Holder, s.Status, to)
@@ -393,7 +394,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	}
 	spoke = append(spoke, rest...)
 	numbers := statusHolderNumbers(c.cast, to)
-	answers, steps, err := fillSpoken(to, generic.Event{Subject: generic.Taken, Numbers: numbers}, spoke)
+	answers, steps, err := c.fillSpoken(to, generic.Event{Subject: generic.Taken, Numbers: numbers}, spoke)
 	if err != nil {
 		return nil, err
 	}
@@ -425,6 +426,11 @@ func (c *courier) end(ctx context.Context, s sourced, step status.End, at courie
 	if err != nil {
 		return nil, err
 	}
+	if step.To == "everyone" {
+		// An ending aimed at everyone reaches the places too: a keeper
+		// letting go of its link ends a cast's place under it.
+		whom = c.holders()
+	}
 	if err := c.spend(s, at); err != nil {
 		return nil, err
 	}
@@ -447,7 +453,7 @@ func (c *courier) end(ctx context.Context, s sourced, step status.End, at courie
 		}
 		_, after, gone := before.Leave(match, why)
 		ends := generic.Event{Subject: generic.Ends, Facts: generic.Facts{generic.Reason: why}, Numbers: statusHolderNumbers(c.cast, to)}
-		_, steps, err := fillSpoken(to, ends, spoke)
+		_, steps, err := c.fillSpoken(to, ends, spoke)
 		if err != nil {
 			return nil, err
 		}

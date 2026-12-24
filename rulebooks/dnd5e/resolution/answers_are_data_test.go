@@ -121,6 +121,7 @@ var allowedInterfaceFields = map[string]string{
 	"Actions.Attack.OnHitStatuses.With":                      "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"Actions.Cast.Attack.OnHitStatuses.With":                 "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"Actions.Cast.Effects.Status.With":                       "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"Actions.Cast.Area.Place.Status.With":                    "a cast place's status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"Actions.Cast.Effects.WithByOption":                      "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"Actions.Cast.Concentrating.With":                        "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"Actions.Cast.Lasting.With":                              "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
@@ -128,6 +129,7 @@ var allowedInterfaceFields = map[string]string{
 	"DirtyMonsters.Actions.Attack.OnHitStatuses.With":        "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"DirtyMonsters.Actions.Cast.Attack.OnHitStatuses.With":   "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"DirtyMonsters.Actions.Cast.Effects.Status.With":         "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyMonsters.Actions.Cast.Area.Place.Status.With":      "a cast place's status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"DirtyMonsters.Actions.Cast.Effects.WithByOption":        "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"DirtyMonsters.Actions.Cast.Concentrating.With":          "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"DirtyMonsters.Actions.Cast.Lasting.With":                "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
@@ -152,6 +154,7 @@ var allowedInterfaceFields = map[string]string{
 	// Reached through a dirty RECORD going back to be persisted.
 	"DirtyCharacters.Statuses.With": "status hole values as JSON decodes them; a record, not an answer",
 	"DirtyMonsters.Statuses.With":   "status hole values as JSON decodes them; a record, not an answer",
+	"DirtyPlaces.Statuses.With":     "status hole values as JSON decodes them; a place's record, not an answer",
 
 	"Unreadable.Reason": "refusal causes are prose, built only from attachAll's error",
 

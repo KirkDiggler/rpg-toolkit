@@ -49,6 +49,9 @@ import (
 // A creature whose sight of the mover is unknown hears nothing: its
 // opportunity attack depends on that fact (law 9), and an unknown sight is
 // not guessed. A forced step provokes nothing and raises neither event.
+//
+//  4. Once the step lands, the places it leaves and enters hear Left and
+//     Entered (status_move_occupants.go), a forced step's with FacetForced Yes.
 
 // machineMovementStatus is a player asked for an opportunity attack on the
 // statuses path.
@@ -92,6 +95,12 @@ type statusMove struct {
 	// stepAsked records that the step asked a player before a swing of it
 	// paused: the resumed step still reports no step (E8).
 	stepAsked bool
+	// forced is whether the step is forced ([MovementInput.ForcedBy]).
+	forced bool
+	// crossings are the occupant events the step raises once it lands, and
+	// crossed how many have been heard (status_move_occupants.go).
+	crossings []crossing
+	crossed   int
 }
 
 // pendingSwing is one MakeAttack carried: the reactor, the creature it
@@ -139,7 +148,8 @@ func (m *movementMachine) statusStart(_ context.Context, cast *Participants) (St
 			return nil, err
 		}
 	}
-	st := &statusMove{m: m, chooser: &reactionChooser{reactions: m.in.Reactions, attacks: map[string]combatActions.Definition{}}}
+	st := &statusMove{m: m, forced: m.in.ForcedBy != nil,
+		chooser: &reactionChooser{reactions: m.in.Reactions, attacks: map[string]combatActions.Definition{}}}
 	m.cast.courier.useRoller(m.in.Roller)
 	return Gather{
 		name: fmt.Sprintf("move %s from (%v,%v) to (%v,%v), heard",
@@ -147,7 +157,7 @@ func (m *movementMachine) statusStart(_ context.Context, cast *Participants) (St
 		run: func(ctx context.Context, _ events.EventBus) (Step, error) {
 			if m.in.ForcedBy != nil {
 				st.prevented = true
-				return Done{Outcome: st.outcome()}, nil
+				return st.land(ctx)
 			}
 			reactors, err := leftReachOf(ctx, cast, string(m.in.Mover), m.in.From, m.in.To)
 			if err != nil {
@@ -281,7 +291,7 @@ func (st *statusMove) react(ctx context.Context) (Step, error) {
 			return st.swing(st.swings, thenReact), nil
 		}
 	}
-	return Done{Outcome: st.outcome()}, nil
+	return st.land(ctx)
 }
 
 // answersStop says whether answers hold a Stop.
@@ -505,7 +515,7 @@ func (o *statusOpportunity) Start(_ context.Context, cast *Participants) (Step, 
 			if len(st.swings) > 0 {
 				return st.swing(st.swings, thenDone), nil
 			}
-			return Done{Outcome: st.outcome()}, nil
+			return st.land(ctx)
 		},
 	}, nil
 }

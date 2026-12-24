@@ -59,9 +59,20 @@ type sourced struct {
 }
 
 // heldSourced is the do d of the held status st, held by holder: its
-// origin is st itself.
-func heldSourced(holder string, st status.Status, d status.Do) sourced {
-	return sourced{Holder: holder, Status: st.Name, Link: st.Link, Do: d, From: status.OriginOfRef(status.RefOf(st.Name))}
+// origin is st itself, or, for a status a place holds, the place
+// ([courier.originOf]).
+func (c *courier) heldSourced(holder string, st status.Status, d status.Do) sourced {
+	return sourced{Holder: holder, Status: st.Name, Link: st.Link, Do: d, From: c.originOf(holder, st.Name)}
+}
+
+// originOf is what a step of holder's status id records as the origin of
+// what it gives: the status itself, or the place when holder is a place
+// (what a place gives an occupant records the place, [status.OriginPlace]).
+func (c *courier) originOf(holder, id string) status.Origin {
+	if c.isPlace(holder) {
+		return status.OriginOfPlace(holder)
+	}
+	return status.OriginOfRef(status.RefOf(id))
 }
 
 // source is the held status that did s.
@@ -204,7 +215,7 @@ func (c *courier) ask(at courierEvent) ([]sourced, error) {
 			return nil, fmt.Errorf("%w: %s's %s on %q: %w", ErrBadStep, at.Holder, sp.status.Name, e.Subject, err)
 		}
 		for _, d := range filled {
-			out = append(out, heldSourced(at.Holder, sp.status, d))
+			out = append(out, c.heldSourced(at.Holder, sp.status, d))
 		}
 	}
 	return out, nil
@@ -240,7 +251,7 @@ func (c *courier) fireAt(ctx context.Context, at courierEvent, only int) (hearin
 	if err != nil {
 		return hearing{}, fmt.Errorf("%w: %s on %q: %w", ErrAskHearDisagree, at.Holder, e.Subject, err)
 	}
-	answers, steps, err := fillSpoken(at.Holder, e, spoke)
+	answers, steps, err := c.fillSpoken(at.Holder, e, spoke)
 	if err != nil {
 		return hearing{}, err
 	}
@@ -286,14 +297,14 @@ func (c *courier) said(holder string, held status.Held, only int, e generic.Even
 // fillSpoken fills each status's dos with e's numbers and the numbers it
 // was given with, and splits them into answers and steps, each named by its
 // status.
-func fillSpoken(holder string, e generic.Event, spoke []spoken) (answers, steps []sourced, err error) {
+func (c *courier) fillSpoken(holder string, e generic.Event, spoke []spoken) (answers, steps []sourced, err error) {
 	for _, sp := range spoke {
 		filled, err := status.FillFor(sp.status, sp.dos, e.Numbers)
 		if err != nil {
 			return nil, nil, fmt.Errorf("%w: %s's %s on %q: %w", ErrBadStep, holder, sp.status.Name, e.Subject, err)
 		}
 		for _, d := range filled {
-			one := heldSourced(holder, sp.status, d)
+			one := c.heldSourced(holder, sp.status, d)
 			if isStep(d) {
 				steps = append(steps, one)
 			} else {
@@ -501,7 +512,8 @@ func (c *courier) linkEnded(ctx context.Context, holder string, gone []generic.G
 			continue
 		}
 		count, total := map[string]int{}, 0
-		for _, id := range c.cast.order {
+		holders := c.holders()
+		for _, id := range holders {
 			for _, st := range c.held[id] {
 				if st.Link == g.Link {
 					count[id]++
@@ -509,7 +521,7 @@ func (c *courier) linkEnded(ctx context.Context, holder string, gone []generic.G
 				}
 			}
 		}
-		for _, id := range c.cast.order {
+		for _, id := range holders {
 			if count[id] == 0 {
 				continue
 			}

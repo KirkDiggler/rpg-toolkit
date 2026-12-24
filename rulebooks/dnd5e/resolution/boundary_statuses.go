@@ -17,7 +17,8 @@ import (
 // lapse, a rest and a run's end raised at the statuses the participants hold,
 // through the courier ([courier.hear]). The table is the plan's E:
 //
-//	TurnStarted   TurnStart at the subject, OtherTurnStart (whose) at every other
+//	TurnStarted   TurnStart at the subject, OtherTurnStart (whose) at every other,
+//	              then OccupantTurnStart at each place the subject stands in
 //	TurnEnded     TurnEnd at the subject, OtherTurnEnd (whose) at every other
 //	combatStarted FightStart at the subject
 //	CombatEnded   FightEnd at the subject
@@ -50,6 +51,9 @@ func (m *boundaryMachine) hearCrossing(ctx context.Context, b encounter.Boundary
 	switch b.Kind {
 	case encounter.TurnStarted:
 		err = hearTurn(ctx, c, status.TurnStart, status.OtherTurnStart, subject)
+		if err == nil {
+			err = hearOccupantTurnStart(ctx, c, subject)
+		}
 	case encounter.TurnEnded:
 		err = hearTurn(ctx, c, status.TurnEnd, status.OtherTurnEnd, subject)
 	case combatStarted:

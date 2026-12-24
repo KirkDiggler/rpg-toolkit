@@ -27,8 +27,7 @@ func fogCloudArea(casterID string) encounter.SightAreaData {
 	id := casterID + "/concentration"
 	return encounter.SightAreaData{
 		ID: id, SourceID: casterID, Name: "Fog Cloud", Ref: refs.Spells.FogCloud().String(),
-		Center: encounter.PositionData{X: 1, Y: 1}, RadiusFeet: 20,
-		MembershipRef: inFog, MembershipName: "In Fog", MembershipSourceID: areaMembershipSourceID(id),
+		Center: encounter.PositionData{X: 1, Y: 1}, RadiusFeet: 20, Told: "In Fog",
 	}
 }
 
@@ -84,7 +83,7 @@ func (s *ConcentrationTestSuite) TestAFogCloudReportsOneOpenedAreaAndWritesNoShe
 	s.Equal(bardID, opened.SourceID)
 	s.Equal(center, opened.Center)
 	s.Equal(20, opened.RadiusFeet)
-	s.Equal(inFog, opened.MembershipRef, "the label is content's, carried by the area")
+	s.Equal("In Fog", opened.Told, "the words are content's, carried by the area")
 	s.Empty(out.ClosedAreas, "nothing was concentrating before")
 	s.Empty(out.World.SightAreas, "the host opens it through the encounter's verb; resolution does not")
 	s.noSheetHoldsAMembership(out)
