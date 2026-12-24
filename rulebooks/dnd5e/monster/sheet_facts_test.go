@@ -4,6 +4,7 @@
 package monster_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -18,12 +19,42 @@ type MonsterSheetFactsSuite struct{ suite.Suite }
 
 func TestMonsterSheetFactsSuite(t *testing.T) { suite.Run(t, new(MonsterSheetFactsSuite)) }
 
-// A skeleton: its written AC 13 and its stat block's numbers; no armor and
-// no shield for a status to add for, since both are inside the 13.
+// A skeleton: its written AC 13 and its stat block's numbers; whether
+// armor is inside the 13 is unsaid, and it holds no shield.
 func (s *MonsterSheetFactsSuite) TestASkeletonsFactsAreItsStatBlocks() {
 	skeleton := monsters.NewSkeleton("s-1")
 
-	s.Equal(status.SheetFacts{Sheet: 13, Numbers: skeleton.Numbers()}, skeleton.SheetFacts())
+	s.Equal(status.SheetFacts{Armored: status.Unsaid, Shield: status.SaysNo, Sheet: 13, Numbers: skeleton.Numbers()}, skeleton.SheetFacts())
+}
+
+// A monster holding unarmored defense is refused by name: its stat block
+// does not say whether armor is inside its armor class, so the status
+// depends rather than adding to armor already counted.
+func (s *MonsterSheetFactsSuite) TestUnarmoredDefenseOnAMonsterIsRefused() {
+	skeleton := monsters.NewSkeleton("s-1")
+	held := append(skeleton.Statuses(), status.Data{ID: "unarmored_defense", With: map[string]any{"mod": "con_mod", "with_shield": "yes"}})
+
+	_, _, err := status.RulebookSheet(held, skeleton.SheetFacts())
+
+	s.EqualError(err, `status: "unarmored_defense" cannot be read on the sheet: its "unarmored" on armor_class depends: armored is missing`)
+}
+
+// A status that sets a base still reads on a monster: the higher of the
+// written armor class and the base, plus bonuses.
+func (s *MonsterSheetFactsSuite) TestABaseSettingStatusStillReads() {
+	skeleton := monsters.NewSkeleton("s-1")
+	facts := skeleton.SheetFacts()
+	game, err := status.RulebookGame().WithSite(map[string]json.RawMessage{
+		"barkskin": json.RawMessage(`{"again":"replace","effects":[{"name":"bark","on":["armor_class"],"do":[{"kind":"base","amount":16}]}]}`),
+	})
+	s.Require().NoError(err)
+	held, err := game.LoadHeld(append(skeleton.Statuses(), status.Data{ID: "barkskin"}, status.Data{ID: "shield_of_faith"}))
+	s.Require().NoError(err)
+
+	read, err := status.ReadSheet(held, facts)
+
+	s.Require().NoError(err)
+	s.Equal(16+2, read.ArmorClass, "the base over the written 13, plus shield of faith")
 }
 
 // The skeleton's held statuses read with its facts: the armor class is

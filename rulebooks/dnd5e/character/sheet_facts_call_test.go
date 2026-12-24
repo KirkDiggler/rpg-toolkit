@@ -55,8 +55,8 @@ func (s *SheetFactsCallSuite) TestChainMailLongswordAndShield() {
 
 	facts := char.SheetFacts()
 
-	s.True(facts.Armored)
-	s.True(facts.Shield)
+	s.Equal(status.SaysYes, facts.Armored)
+	s.Equal(status.SaysYes, facts.Shield)
 	s.Equal(18, facts.Sheet, "the sheet's own: chain mail 16, shield 2")
 	s.Equal([]status.WieldFacts{{Slot: "main_hand", Item: string(weapons.Longsword)}}, char.Wielded(),
 		"the shield hand wields nothing; a longsword is no monk weapon")
@@ -67,8 +67,8 @@ func (s *SheetFactsCallSuite) TestUnarmoredEmptyHanded() {
 
 	facts := char.SheetFacts()
 
-	s.False(facts.Armored)
-	s.False(facts.Shield)
+	s.Equal(status.SaysNo, facts.Armored)
+	s.Equal(status.SaysNo, facts.Shield)
 	s.Equal(12, facts.Sheet, "10 + DEX 2")
 	s.Nil(char.Wielded())
 }
@@ -80,8 +80,8 @@ func (s *SheetFactsCallSuite) TestAShieldAloneIsNotArmor() {
 
 	facts := char.SheetFacts()
 
-	s.False(facts.Armored)
-	s.True(facts.Shield)
+	s.Equal(status.SaysNo, facts.Armored)
+	s.Equal(status.SaysYes, facts.Shield)
 }
 
 // A monk weapon in the main hand and a dagger in the off hand: both wielded,

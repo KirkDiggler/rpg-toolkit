@@ -82,14 +82,38 @@ type Sourced struct {
 	Amount        int
 }
 
+// Said is a yes/no fact a sheet may leave unsaid: [Unsaid] (the zero
+// value) when the sheet does not know, rather than a guessed no.
+type Said uint8
+
+const (
+	// Unsaid is a fact the sheet does not know: it is left out of the
+	// question, so an answer that needs it depends and is refused by name.
+	Unsaid Said = iota
+	// SaysYes is the fact said yes.
+	SaysYes
+	// SaysNo is the fact said no.
+	SaysNo
+)
+
+// SaidOf is b said: SaysYes or SaysNo.
+func SaidOf(b bool) Said {
+	if b {
+		return SaysYes
+	}
+	return SaysNo
+}
+
 // SheetFacts is what a host knows of the creature's own sheet, for the
 // sheet's questions: whether it wears armor and has a shield in hand
-// ([FacetArmored], [FacetShield], asked on [ArmorClass]), its armor class
-// before any status (Sheet: the armor's or 10 plus Dexterity), and its own
-// numbers (ability modifiers such as "dex_mod", class levels,
-// "proficiency"), which fill what a status reads by name.
+// ([FacetArmored], [FacetShield], asked on [ArmorClass]; [Unsaid] when the
+// sheet does not know, as a stat block's written armor class does not say
+// whether armor is in it), its armor class before any status (Sheet: the
+// armor's or 10 plus Dexterity, or the stat block's), and its own numbers
+// (ability modifiers such as "dex_mod", class levels, "proficiency"),
+// which fill what a status reads by name.
 type SheetFacts struct {
-	Armored, Shield bool
+	Armored, Shield Said
 	Sheet           int
 	Numbers         map[string]int
 }
@@ -124,7 +148,7 @@ var sheetCans = []effects.Value{CanMove, CanAct, CanNotice, CanSpeak}
 // ReadSheet asks held the sheet's questions: [Can] for move, act, notice
 // and speak, [Appearance], [Sheet], [Initiative], [MaxHitPoints] and
 // [ArmorClass], each with no facts but FacetWhat on Can and FacetArmored
-// and FacetShield on ArmorClass. Each answer's steps are filled from the
+// and FacetShield on ArmorClass, each left out when [Unsaid]. Each answer's steps are filled from the
 // facts' Numbers with the numbers its own status was given over them
 // ([FillFor]). It fails
 // on an answer that Depends (law 9: a sheet question has no facts to give,
@@ -161,9 +185,13 @@ func ReadSheet(held Held, facts SheetFacts) (SheetRead, error) {
 	if out.MaxHitPoints, err = sourced(held, MaxHitPoints, ask); err != nil {
 		return SheetRead{}, err
 	}
-	if answers, err = ask(effects.Event{Subject: ArmorClass, Facts: effects.Facts{
-		FacetArmored: yesOrNo(facts.Armored), FacetShield: yesOrNo(facts.Shield),
-	}}); err != nil {
+	acFacts := effects.Facts{}
+	for facet, said := range map[effects.Facet]Said{FacetArmored: facts.Armored, FacetShield: facts.Shield} {
+		if said != Unsaid {
+			acFacts[facet] = yesOrNo(said == SaysYes)
+		}
+	}
+	if answers, err = ask(effects.Event{Subject: ArmorClass, Facts: acFacts}); err != nil {
 		return SheetRead{}, err
 	}
 	var said []Do

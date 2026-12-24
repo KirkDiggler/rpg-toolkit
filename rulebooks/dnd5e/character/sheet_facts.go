@@ -12,8 +12,9 @@ import (
 // SheetFacts is what the character's sheet says for its held statuses'
 // sheet questions ([status.ReadSheet], [status.RulebookSheet]), in one
 // call:
-//   - Armored: armor, not a shield, occupies the armor slot;
+//   - Armored: armor, not a shield, occupies the armor slot; always said;
 //   - Shield: a shield is in either hand ([Character.HasShieldEquipped]);
+//     always said;
 //   - Sheet: the sheet's own armor class before any status or condition,
 //     the total of [Character.SheetAC];
 //   - Numbers: the character's own numbers ([Character.Numbers]).
@@ -25,8 +26,8 @@ import (
 func (c *Character) SheetFacts() status.SheetFacts {
 	worn := c.GetEquippedSlot(SlotArmor).AsArmor()
 	return status.SheetFacts{
-		Armored: worn != nil && worn.Category != armor.CategoryShield,
-		Shield:  c.HasShieldEquipped(),
+		Armored: status.SaidOf(worn != nil && worn.Category != armor.CategoryShield),
+		Shield:  status.SaidOf(c.HasShieldEquipped()),
 		Sheet:   c.SheetAC().Total,
 		Numbers: c.Numbers(),
 	}

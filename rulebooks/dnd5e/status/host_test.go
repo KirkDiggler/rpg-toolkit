@@ -149,23 +149,23 @@ func (s *HostSuite) TestReadSheetArmorClass() {
 		status.Data{ID: "unarmored_defense", With: map[string]any{"mod": "wis_mod", "with_shield": "no"}},
 		status.Data{ID: "shield_of_faith"},
 	)
-	read, err := status.ReadSheet(monk, status.SheetFacts{Sheet: 13, Numbers: map[string]int{"wis_mod": 3}})
+	read, err := status.ReadSheet(monk, status.SheetFacts{Armored: status.SaysNo, Shield: status.SaysNo, Sheet: 13, Numbers: map[string]int{"wis_mod": 3}})
 	s.Require().NoError(err)
 	s.Equal(13+3+2, read.ArmorClass, "unarmored: dex AC plus wisdom, plus shield of faith")
 
-	read, err = status.ReadSheet(monk, status.SheetFacts{Shield: true, Sheet: 15, Numbers: map[string]int{"wis_mod": 3}})
+	read, err = status.ReadSheet(monk, status.SheetFacts{Armored: status.SaysNo, Shield: status.SaysYes, Sheet: 15, Numbers: map[string]int{"wis_mod": 3}})
 	s.Require().NoError(err)
 	s.Equal(15+2, read.ArmorClass, "a shield in hand stops the monk's unarmored defense")
 
 	fighter := s.holding(status.Data{ID: "fighting_style_defense"})
-	read, err = status.ReadSheet(fighter, status.SheetFacts{Armored: true, Sheet: 16})
+	read, err = status.ReadSheet(fighter, status.SheetFacts{Armored: status.SaysYes, Sheet: 16})
 	s.Require().NoError(err)
 	s.Equal(17, read.ArmorClass)
-	read, err = status.ReadSheet(fighter, status.SheetFacts{Sheet: 12})
+	read, err = status.ReadSheet(fighter, status.SheetFacts{Armored: status.SaysNo, Sheet: 12})
 	s.Require().NoError(err)
 	s.Equal(12, read.ArmorClass, "defense needs armor")
 
-	_, err = status.ReadSheet(monk, status.SheetFacts{Sheet: 13})
+	_, err = status.ReadSheet(monk, status.SheetFacts{Armored: status.SaysNo, Shield: status.SaysNo, Sheet: 13})
 	s.ErrorContains(err, "wis_mod", "a number the sheet does not carry is an error, not a zero")
 }
 
@@ -240,7 +240,7 @@ func (s *HostSuite) TestViewShowsEachHeldStatus() {
 func (s *HostSuite) TestRulebookSheetReadsOutOfPlay() {
 	read, rows, err := status.RulebookSheet(
 		[]status.Data{{ID: "fighting_style_defense"}, {ID: "prone"}},
-		status.SheetFacts{Armored: true, Sheet: 16},
+		status.SheetFacts{Armored: status.SaysYes, Sheet: 16},
 	)
 	s.Require().NoError(err)
 	s.Equal(17, read.ArmorClass)
