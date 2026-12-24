@@ -237,6 +237,16 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, err
 	}
 
+	// 2b. A COUNT THE RULES CLEARED STOPS BEFORE THE RECORD. The record step
+	// may move the world on (an activation outside a fight is a world step),
+	// and a cleared count left running would fire on that step: the count of
+	// a holding the interaction renewed (a second Dodge, a giving that
+	// starts over) would end the renewed holding. Clearing arms nothing, so
+	// it is safe this early; the arms and scales stay with the counts below.
+	if err := clearStatusRoundCounts(enc, out); err != nil {
+		return nil, unrecorded(err)
+	}
+
 	// 3. Record, with the interaction's concentration. A landing with no
 	// record step tells it through [tellConcentrations], for the landings that
 	// can be handed some (a giving, a compelled turn, a driven Disengage or
@@ -353,6 +363,29 @@ func statusCountMayLapse(out *resolution.Output) bool {
 	return slices.ContainsFunc(out.StatusRoundCountChanges, func(c resolution.StatusRoundCountChange) bool {
 		return c.Rounds <= 0 && !c.Cleared
 	})
+}
+
+// clearStatusRoundCounts applies the clearings among out's round count
+// changes on enc, in the rules' order, and leaves the rest of the changes on
+// out for [Manager.landStatusRoundCounts]. A count not running is no error.
+func clearStatusRoundCounts(enc *encounter.Encounter, out *resolution.Output) error {
+	if !slices.ContainsFunc(out.StatusRoundCountChanges, func(c resolution.StatusRoundCountChange) bool { return c.Cleared }) {
+		return nil
+	}
+	rest := make([]resolution.StatusRoundCountChange, 0, len(out.StatusRoundCountChanges))
+	for _, change := range out.StatusRoundCountChanges {
+		if !change.Cleared {
+			rest = append(rest, change)
+			continue
+		}
+		if err := enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{
+			Application: change.ApplicationID, Member: encounter.MemberID(change.Member), Count: change.CountName,
+		}); err != nil {
+			return statusRoundCountError(change, err)
+		}
+	}
+	out.StatusRoundCountChanges = rest
+	return nil
 }
 
 func (m *Manager) landStatusRoundCounts(

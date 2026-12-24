@@ -38,12 +38,19 @@ const (
 // acts kept for each member.
 func newOverScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	t.Helper()
+	return launchOverScene(t, false, sheets...)
+}
+
+// launchOverScene is [newOverScene] with statuses live or not
+// ([session.Config.StatusesLive]).
+func launchOverScene(t *testing.T, live bool, sheets ...*character.Data) *statusScene {
+	t.Helper()
 	us := &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &secondWindDice{}, run: "sess"}
 	us.chars = newFakeCharacters(sheets...)
 	s := &statusScene{usedUpScene: us, acts: &actCapture{}, d20: &queueDice{}}
 	var err error
 	us.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+		StatusesLive: live, Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: us.dice,
 		TurnDriver: session.Pass{}, Sessions: us.sess, Encounters: us.encs, Characters: us.chars,
 	})
