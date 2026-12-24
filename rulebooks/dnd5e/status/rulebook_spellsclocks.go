@@ -247,8 +247,8 @@ var spellsclocksSanctuary = Status{
 	Again: effects.Stack,
 	Ends: append([]effects.Ending{
 		spellsclocksRecast("sanctuary"),
-		{Name: "attacks", On: []effects.Subject{DeclaresAttack}},
-		{Name: "casts harm", On: []effects.Subject{Cast}, When: []effects.When{{FacetHarms: {Yes}}}},
+		{Name: "attacks", On: []effects.Subject{DeclaresAttack}, Why: ReasonBroken},
+		{Name: "casts harm", On: []effects.Subject{Cast}, When: []effects.When{{FacetHarms: {Yes}}}, Why: ReasonBroken},
 	}, spellsclocksRests...),
 	Effects: []Effect{
 		{

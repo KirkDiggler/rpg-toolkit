@@ -563,6 +563,14 @@ const (
 	// ReasonNoCombatActivity is rage ending at a turn without an attack or
 	// a hurt.
 	ReasonNoCombatActivity effects.Value = "no_combat_activity"
+	// ReasonStoodUp is prone ending because its holder stood up.
+	ReasonStoodUp effects.Value = "stood_up"
+	// ReasonCured is a status ended by a cure given to its holder
+	// (poisoned by an antidote).
+	ReasonCured effects.Value = "cured"
+	// ReasonBroken is a ward broken by its own holder (sanctuary ending
+	// on its holder's attack or harmful cast).
+	ReasonBroken effects.Value = "broken"
 )
 
 // reasons are the Why values an ending may write.
@@ -570,5 +578,6 @@ var reasons = map[effects.Value]bool{
 	ReasonRunEnded: true, ReasonRested: true, ReasonFightStarted: true, ReasonFightEnded: true,
 	ReasonRelocated: true, ReasonNextTurn: true, ReasonDroppedToZero: true, ReasonDamaged: true,
 	ReasonExpired: true, ReasonConsumed: true, ReasonDeparted: true, ReasonRecast: true,
-	ReasonMembersEmpty: true, ReasonNoCombatActivity: true,
+	ReasonMembersEmpty: true, ReasonNoCombatActivity: true, ReasonStoodUp: true, ReasonCured: true,
+	ReasonBroken: true,
 }

@@ -133,9 +133,9 @@ func (s *SpellsclocksSuite) TestSanctuaryBreaksWhenItsHolderAttacksOrHarms() {
 	_, held, gone := s.hear(s.warded(), status.Cast, facts{status.FacetSpell: "cure-wounds", status.FacetHarms: status.No})
 	s.Empty(gone, "a harmless spell")
 	_, _, gone = s.hear(held, status.Cast, facts{status.FacetSpell: "sacred-flame", status.FacetHarms: status.Yes})
-	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().ID, Why: effects.ByRule}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().ID, Why: status.ReasonBroken}}, gone)
 	_, _, gone = s.hear(s.warded(), status.DeclaresAttack, facts{status.FacetTarget: "goblin-1"})
-	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().ID, Why: effects.ByRule}}, gone,
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().ID, Why: status.ReasonBroken}}, gone,
 		"the attempt breaks it, whether or not the attack then proceeds")
 }
 

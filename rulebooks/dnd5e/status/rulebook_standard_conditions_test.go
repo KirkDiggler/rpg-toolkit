@@ -308,7 +308,7 @@ func (s *StandardConditionsSuite) TestProneAnUnrelatedAttackIsNotHeard() {
 
 func (s *StandardConditionsSuite) TestProneEnds() {
 	_, after, gone := s.holding(standardProneID).Hear(event(status.StoodUp, nil))
-	s.Equal([]effects.Gone{{Status: standardProneID, Why: effects.ByRule}}, gone)
+	s.Equal([]effects.Gone{{Status: standardProneID, Why: status.ReasonStoodUp}}, gone)
 	s.Empty(asked(after, event(status.Attack, nil)), "stood up: no disadvantage")
 
 	for _, keeps := range []effects.Subject{status.TurnStart, status.TurnEnd, status.Attack, status.Attacked} {
@@ -339,7 +339,7 @@ func (s *StandardConditionsSuite) TestPoisonedEndsWhenGivenAntidoteOnly() {
 	// Both overlapping poisonings end on one antidote.
 	_, held, _ = took(s.T(), held, given(s.T(), s.game, standardPoisonedID, nil))
 	_, held, gone = held.Hear(event(status.Given, facts{status.FacetStatus: "antidote"}))
-	s.Equal([]effects.Gone{{Status: standardPoisonedID, Why: effects.ByRule}, {Status: standardPoisonedID, Why: effects.ByRule}}, gone)
+	s.Equal([]effects.Gone{{Status: standardPoisonedID, Why: status.ReasonCured}, {Status: standardPoisonedID, Why: status.ReasonCured}}, gone)
 	s.Empty(held)
 }
 

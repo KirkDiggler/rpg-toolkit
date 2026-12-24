@@ -34,7 +34,7 @@ var standardProne = Status{
 	Detail: "A prone creature's attacks have disadvantage; attacks against it from within 5 feet have advantage, otherwise disadvantage.",
 	Again:  effects.Replace,
 	Ends: []effects.Ending{
-		{On: []effects.Subject{StoodUp}},
+		{On: []effects.Subject{StoodUp}, Why: ReasonStoodUp},
 		{On: []effects.Subject{ShortRest}, Why: ReasonRested},
 		{On: []effects.Subject{LongRest}, Why: ReasonRested},
 	},
@@ -77,7 +77,7 @@ var standardPoisoned = Status{
 	Detail: "Disadvantage on attack rolls and ability checks.",
 	Again:  effects.Overlap,
 	Ends: []effects.Ending{
-		{Name: "cured", On: []effects.Subject{Given}, When: []effects.When{{FacetStatus: {"antidote"}}}},
+		{Name: "cured", On: []effects.Subject{Given}, When: []effects.When{{FacetStatus: {"antidote"}}}, Why: ReasonCured},
 	},
 	Effects: []Effect{
 		{Name: "attacks", On: []effects.Subject{Attack}, Do: []Do{Mode{Toward: ModeDisadvantage}}},
