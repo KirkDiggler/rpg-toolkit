@@ -648,7 +648,7 @@ func (r *statusSheet) titles(ids []string) []string {
 // heldReads is the sheet's held facts as the encounter is told them: what
 // takes moving, speaking, acting and noticing away, by title, in the order
 // held; the site's statuses it holds and the rulebook's, each by id, once,
-// in id order (the split [heldStatusIDs] and [heldConditionIDs] make of
+// in id order, a keeper's record ([status.KeptStatusOf]) left out (the split [heldStatusIDs] and [heldConditionIDs] make of
 // conditions, here by who owns the id).
 func (r *statusSheet) heldReads() heldReads {
 	out := heldReads{
@@ -663,6 +663,9 @@ func (r *statusSheet) heldReads() heldReads {
 			continue
 		}
 		seen[d.ID] = true
+		if _, record := status.KeptStatusOf(d.ID); record {
+			continue // A keeper's record is bookkeeping, not a status she is under.
+		}
 		if isRulebookStatus(d.ID) {
 			out.heldConditions = append(out.heldConditions, d.ID)
 		} else {
