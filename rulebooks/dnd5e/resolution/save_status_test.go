@@ -394,3 +394,28 @@ func (s *SaveCourierTestSuite) TestAContestOverStatusesRefusesACondition() {
 	s.Require().ErrorIs(err, ErrStatusesUnheard)
 	s.Nil(out)
 }
+
+// TestABystandersStatusChangesNoSave: what another creature holds is not
+// heard on the hero's save (courier plan, reconcile group 8, R8): the
+// ally's rage gives no advantage on the hero's Strength save, its
+// blessing adds no die, and its Resistance offers nothing, so a door with
+// no chooser does not pause.
+func (s *SaveCourierTestSuite) TestABystandersStatusChangesNoSave() {
+	for _, ability := range []abilities.Ability{abilities.STR, abilities.CON} {
+		s.Run(string(ability), func() {
+			plain := s.plain(ability, 8)
+			ally := s.h.member(allyID, raging(""), status.Data{ID: "blessed"}, status.Data{ID: "resistance"})
+			out, err := s.h.resolve(s.save(ability, &d20Script{d20s: []int{8, 17}, other: 3}, nil),
+				s.h.member(heroID, status.Data{ID: "marked"}), ally)
+			s.Require().NoError(err)
+			s.Nil(out.Posed, "the bystander's offer is not heard")
+			result := out.Outcome.(SaveOutcome).Result
+			s.Equal(8, result.Roll, "one die: the bystander's rage is not the saver's")
+			s.Equal(plain.Total, result.Total, "nothing the bystander holds joins")
+			s.Empty(out.Ended, "and nothing of the ally's ends")
+			if kept, ok := status.Find(statusesOf(out, allyID), "resistance"); ok {
+				s.Equal(1, kept.Have["die"], "Resistance's die is kept")
+			}
+		})
+	}
+}

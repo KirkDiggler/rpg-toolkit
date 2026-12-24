@@ -249,3 +249,15 @@ func (s *DamageCourierTestSuite) TestConcentrationSavesOncePerBlow() {
 	s.Empty(s.roller.faces)
 	s.Contains(endedReasons(out), [3]string{allyID, status.RefOf("focused").String(), string(status.ReasonDamaged)})
 }
+
+// TestUndeadFortitudesDCRisesWithTheDamage: the save is 5 plus the damage
+// taken, so a harder blow asks a harder save.
+func (s *DamageCourierTestSuite) TestUndeadFortitudesDCRisesWithTheDamage() {
+	for _, blow := range []struct{ face, damage int }{{3, 6}, {4, 7}} {
+		s.roll(15, blow.face, 10)
+		_, out := s.strikeAt(s.strike(), s.member(heroID), s.fortitude(), s.member(courierClericID))
+		s.Empty(s.roller.faces)
+		s.Require().Len(out.Saved, 1, "the fortitude save is told")
+		s.Equal(5+blow.damage, out.Saved[0].Save.DC, "5 + the %d damage taken", blow.damage)
+	}
+}

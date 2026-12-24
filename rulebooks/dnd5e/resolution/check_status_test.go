@@ -241,3 +241,27 @@ func (s *CheckCourierTestSuite) TestAResumedChecksChooserAnswersTheOffersAfterTh
 	s.Require().NotNil(again.Posed, "with no chooser the second offer pauses again")
 	s.NotEqual(first, again.Posed.Ask.Offer, "it asks about the other status")
 }
+
+// TestABystandersStatusChangesNoCheck: what another creature holds is not
+// heard on the hero's check (courier plan, reconcile group 8, R8): the
+// ally's rage gives no advantage on the hero's Athletics, and its Guidance
+// and Bardic Inspiration offer nothing, so a check with no chooser does not
+// pause.
+func (s *CheckCourierTestSuite) TestABystandersStatusChangesNoCheck() {
+	plain, err := s.check(route(skills.Athletics, 10), &d20Script{d20s: []int{8, 17}, other: 2}, nil,
+		status.Data{ID: "marked"})
+	s.Require().NoError(err)
+	out, err := MakeCheck(s.h.ctx, &CheckInput{
+		Character:  s.h.member(heroID, status.Data{ID: "marked"}).Character,
+		Others:     []Participant{s.h.member(allyID, raging(""), status.Data{ID: "guided"}, status.Data{ID: "inspired", With: map[string]any{"die": "1d6"}})},
+		Approaches: []encounter.CheckApproach{route(skills.Athletics, 10)},
+		Roller:     &d20Script{d20s: []int{8, 17}, other: 2},
+		Game:       s.h.game,
+	})
+	s.Require().NoError(err)
+	s.Nil(out.Posed, "the bystander's offers are not heard")
+	s.Require().NotNil(out.Result)
+	s.Equal(8, out.Result.Roll, "one die: the bystander's rage is not the checker's")
+	s.Equal(plain.Result.Total, out.Result.Total, "nothing the bystander holds joins")
+	s.Empty(unrecordable(out))
+}
