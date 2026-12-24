@@ -145,8 +145,10 @@ type Data struct {
 
 	// Statuses are the statuses this character holds, as they are saved:
 	// which status each one is and where it has got to (see [status.Data]).
-	// The sheet only carries them from load to save; nothing on it reads
-	// them for rules. Whoever holds the game's statuses reads them through
+	// The sheet carries them from load to save, and reads them for its own
+	// limits (can it act, move, notice, speak; its maximum hit points) over
+	// the game the host gives it ([Character.ReadStatusesIn]). Whoever holds
+	// the game's statuses reads the rest through
 	// [Character.Statuses] and writes them back with
 	// [Character.SetStatuses].
 	Statuses []status.Data `json:"statuses,omitempty"`

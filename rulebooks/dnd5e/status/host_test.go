@@ -249,7 +249,8 @@ func (s *HostSuite) TestRulebookSheetReadsOutOfPlay() {
 
 func (s *HostSuite) TestRulebookSheetRefusesASiteStatus() {
 	_, _, err := status.RulebookSheet([]status.Data{{ID: "prone"}, {ID: "warmed-up"}}, status.SheetFacts{})
-	s.EqualError(err, `status: held status 1 ("warmed-up") is not the rulebook's: only the game it was given in can read it`)
+	s.EqualError(err, `status: a held status is not the game's: held status 1 ("warmed-up") is not the rulebook's: only the game it was given in can read it`)
+	s.ErrorIs(err, status.ErrNotInGame, "a caller tells unreadable from refused")
 }
 
 // Check's rule for an Apply's With is Give's: a number the target only

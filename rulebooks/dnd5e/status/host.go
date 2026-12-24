@@ -4,6 +4,7 @@
 package status
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -173,6 +174,74 @@ func (r SheetRead) cannotNotice() bool {
 // sheetCans are the things [ReadSheet] asks [Can] about.
 var sheetCans = []effects.Value{CanMove, CanAct, CanNotice, CanSpeak}
 
+// ErrNotInGame is a held status the game reading it does not have: a
+// site's status read over [RulebookGame], which only the game it was given
+// in can read. A reader that meets one fails closed and wraps this, so a
+// caller can tell "cannot, because a status says so" from "cannot, because
+// a status could not be read" with errors.Is.
+var ErrNotInGame = errors.New("status: a held status is not the game's")
+
+// Limits is what a live creature's statuses say with no facts but its own
+// numbers: what they take away and what they add to its maximum hit
+// points. It is the part of [SheetRead] a sheet answers for itself in play
+// (can it act, move, notice, speak; its maximum), with no armor question,
+// so a status that needs the sheet's armor does not stop it being read.
+type Limits struct {
+	// Cannot is, for each of move, act, notice and speak taken away, the
+	// statuses that take it, in order, as [SheetRead].Cannot.
+	Cannot map[effects.Value][]string
+	// Titles is the title a player is shown ([TitleOf]) of each status
+	// named in Cannot, by its id.
+	Titles map[string]string
+	// MaxHitPoints is each status's flat bonus on [MaxHitPoints], in the
+	// order held, as [SheetRead].MaxHitPoints.
+	MaxHitPoints []Sourced
+}
+
+// ReadLimits loads saved over g ([Game.LoadHeld]) and asks the held
+// statuses for their [Limits], each answer's steps filled from numbers. It
+// fails on a saved status g does not have, wrapping [ErrNotInGame] and
+// naming it; on one that does not load; on an answer that Depends; and on
+// a bonus on maximum hit points with dice, as [ReadSheet] does.
+func (g *Game) ReadLimits(saved []Data, numbers map[string]int) (Limits, error) {
+	for i, d := range saved {
+		if !g.Has(d.ID) {
+			return Limits{}, fmt.Errorf("%w: held status %d (%q)", ErrNotInGame, i, d.ID)
+		}
+	}
+	held, err := g.LoadHeld(saved)
+	if err != nil {
+		return Limits{}, err
+	}
+	return readLimits(held, numbers)
+}
+
+// readLimits is held's [Limits], its steps filled from numbers.
+func readLimits(held Held, numbers map[string]int) (Limits, error) {
+	out := Limits{Cannot: map[effects.Value][]string{}}
+	ask := func(e effects.Event) ([]Answer, error) { return askSheet(held, e, numbers) }
+	for _, what := range sheetCans {
+		answers, err := ask(effects.Event{Subject: Can, Facts: effects.Facts{FacetWhat: what}})
+		if err != nil {
+			return Limits{}, err
+		}
+		if taken, by := CannotAny(answers, what); taken {
+			out.Cannot[what] = by
+			for _, id := range by {
+				if out.Titles == nil {
+					out.Titles = map[string]string{}
+				}
+				out.Titles[id] = TitleOf(held, id)
+			}
+		}
+	}
+	var err error
+	if out.MaxHitPoints, err = sourced(held, MaxHitPoints, ask); err != nil {
+		return Limits{}, err
+	}
+	return out, nil
+}
+
 // ReadSheet asks held the sheet's questions: [Can] for move, act, notice
 // and speak, [Appearance], [Sheet], [Initiative], [MaxHitPoints] and
 // [ArmorClass], each with no facts but FacetWhat on Can and FacetArmored
@@ -185,17 +254,12 @@ var sheetCans = []effects.Value{CanMove, CanAct, CanNotice, CanSpeak}
 // bonus on initiative or maximum hit points with dice, which a sheet
 // cannot show as one number; and as [ArmorClassOf] does.
 func ReadSheet(held Held, facts SheetFacts) (SheetRead, error) {
-	out := SheetRead{Cannot: map[effects.Value][]string{}}
-	ask := func(e effects.Event) ([]Answer, error) { return askSheet(held, e, facts.Numbers) }
-	for _, what := range sheetCans {
-		answers, err := ask(effects.Event{Subject: Can, Facts: effects.Facts{FacetWhat: what}})
-		if err != nil {
-			return SheetRead{}, err
-		}
-		if taken, by := CannotAny(answers, what); taken {
-			out.Cannot[what] = by
-		}
+	limits, err := readLimits(held, facts.Numbers)
+	if err != nil {
+		return SheetRead{}, err
 	}
+	out := SheetRead{Cannot: limits.Cannot, MaxHitPoints: limits.MaxHitPoints}
+	ask := func(e effects.Event) ([]Answer, error) { return askSheet(held, e, facts.Numbers) }
 	answers, err := ask(effects.Event{Subject: Appearance})
 	if err != nil {
 		return SheetRead{}, err
@@ -208,9 +272,6 @@ func ReadSheet(held Held, facts SheetFacts) (SheetRead, error) {
 		out.Compelled, out.CompelledBy = &c, by
 	}
 	if out.Initiative, err = sourced(held, Initiative, ask); err != nil {
-		return SheetRead{}, err
-	}
-	if out.MaxHitPoints, err = sourced(held, MaxHitPoints, ask); err != nil {
 		return SheetRead{}, err
 	}
 	acFacts := effects.Facts{}
@@ -426,7 +487,7 @@ func RulebookSheet(saved []Data, facts SheetFacts) (SheetRead, []StatusRow, erro
 	g := RulebookGame()
 	for i, d := range saved {
 		if _, ok := g.written[d.ID]; !ok {
-			return SheetRead{}, nil, fmt.Errorf("status: held status %d (%q) is not the rulebook's: only the game it was given in can read it", i, d.ID)
+			return SheetRead{}, nil, fmt.Errorf("%w: held status %d (%q) is not the rulebook's: only the game it was given in can read it", ErrNotInGame, i, d.ID)
 		}
 	}
 	held, err := g.LoadHeld(saved)
