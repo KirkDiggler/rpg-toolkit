@@ -1,0 +1,96 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package status_test
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// facts is short for an event's facts in the kinds suites.
+type facts = effects.Facts
+
+// event is the event: what fired, and its facts.
+func event(subject effects.Subject, f facts) effects.Event {
+	return effects.Event{Subject: subject, Facts: f}
+}
+
+// asked is what held does on e, with what it would spend thrown away.
+func asked(held status.Held, e effects.Event) []status.Do {
+	dos, _ := held.Fire(e)
+	return dos
+}
+
+// siteGame is a game whose statuses are the site set written as one JSON
+// object by id, and no rulebook statuses.
+func siteGame(t *testing.T, site string) *status.Game {
+	t.Helper()
+	var byID map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal([]byte(site), &byID))
+	g, err := status.NewGame(&status.GameInput{Site: byID})
+	require.NoError(t, err)
+	return g
+}
+
+// given is the status called id given from g with with.
+func given(t *testing.T, g *status.Game, id string, with map[string]any) status.Status {
+	t.Helper()
+	out, err := g.Give(&status.GiveInput{ID: id, With: with})
+	require.NoError(t, err)
+	return out.Status
+}
+
+// holdingFrom is what one creature holds: the named statuses of a site
+// set, each given with nothing.
+func holdingFrom(t *testing.T, site string, ids ...string) status.Held {
+	t.Helper()
+	g := siteGame(t, site)
+	var held status.Held
+	for _, id := range ids {
+		held = append(held, given(t, g, id, nil))
+	}
+	return held
+}
+
+// decoded is one status written alone, read.
+func decoded(t *testing.T, text string) status.Status {
+	t.Helper()
+	st, err := status.Decode([]byte(text))
+	require.NoError(t, err)
+	return st
+}
+
+// heldNames lists what held holds, by name, in order; never nil.
+func heldNames(held status.Held) []string {
+	names := []string{}
+	for _, st := range held {
+		names = append(names, st.Name)
+	}
+	return names
+}
+
+// bonusDice is the dice the bonuses in dos add.
+func bonusDice(dos []status.Do) []string {
+	_, dice := status.Sum(status.Of[status.Bonus](dos))
+	return dice
+}
+
+// bonusAmount is the flat amount the bonuses in dos add.
+func bonusAmount(dos []status.Do) int {
+	amount, _ := status.Sum(status.Of[status.Bonus](dos))
+	return amount
+}
+
+// rollMode is what the modes in dos come to.
+func rollMode(dos []status.Do) effects.Value {
+	return status.Cancel(status.Of[status.Mode](dos))
+}
+
+// effectsSubject is a subject written as a plain word.
+func effectsSubject(word string) effects.Subject { return effects.Subject(word) }
