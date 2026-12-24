@@ -374,6 +374,8 @@ func (c *courier) askOf(by heldSource, chooser string, e generic.Event) Ask {
 // choice is heard before the payment so a status that pays from its own
 // pool, and is emptied by it, still hears the answer it was given. What
 // both bring back is returned.
+// A yes is recorded first as the reactor's act ([TakenOffer]); a no is no
+// act.
 func (c *courier) answer(ctx context.Context, by heldSource, offer status.Offer, chooser string, yes bool,
 	at courierEvent,
 ) ([]sourced, error) {
@@ -383,6 +385,12 @@ func (c *courier) answer(ctx context.Context, by heldSource, offer status.Offer,
 	}
 	facts[status.FacetFor] = offer.For
 	facts[status.FacetChoice] = pick(yes, status.Yes, status.No)
+	if yes {
+		c.acts = append(c.acts, StatusAct{Holder: by.Holder, Status: by.Status, Taken: &TakenOffer{
+			By: chooser, Ref: status.RefOf(by.Status).String(), Name: c.titleOf(by), For: string(offer.For),
+			Spent: cloneCost(offer.Costs),
+		}})
+	}
 	out, err := c.fireBack(ctx, by, generic.Event{Subject: status.Choice, Facts: facts, Numbers: maps.Clone(at.Event.Numbers)}, at.Parts)
 	if err != nil {
 		return nil, err
@@ -396,6 +404,18 @@ func (c *courier) answer(ctx context.Context, by heldSource, offer status.Offer,
 		out = append(out, more...)
 	}
 	return out, nil
+}
+
+// cloneCost is a deep copy of cost; nil for none.
+func cloneCost(cost generic.Cost) generic.Cost {
+	if len(cost) == 0 {
+		return nil
+	}
+	out := make(generic.Cost, len(cost))
+	for name, amounts := range cost {
+		out[name] = maps.Clone(amounts)
+	}
+	return out
 }
 
 // payPool pays pool from what payer holds ([status.Held.Pay]). A status the

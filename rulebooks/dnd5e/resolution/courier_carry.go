@@ -28,17 +28,42 @@ import (
 // StatusAct is one act a held status's step asked for, for the host to carry
 // out or, for a heal, done already: who holds the status that did it, the
 // status, and the act — [WhenGivenDone] as a giving reports its own acts
-// (ForCaller for every act but a heal), or a move described.
+// (ForCaller for every act but a heal), a move described, or an offer taken.
 type StatusAct struct {
 	// Holder is who holds the status that acted.
 	Holder string
 	// Status is the status's name.
 	Status string
 	// Done is the act, as a giving's acts are reported. Its Kind is empty
-	// for a move.
+	// for a move and for an offer taken.
 	Done WhenGivenDone
 	// Move is the move described, for a move step; nil otherwise.
 	Move *MoveDirective
+	// Taken is the status's offer its chooser took, for an offer answered
+	// yes; nil otherwise. A declined offer, and one passed over (unpayable,
+	// or past the DC), is no act.
+	Taken *TakenOffer
+}
+
+// TakenOffer is a status's offer its chooser took ([status.Offer] answered
+// yes): the reactor's use, told as its own beat, as the legacy path told a
+// reaction's activation. It is recorded once, where the answer is heard:
+// on the immediate take (a chooser answering inside the call) and on the
+// resume of a pause alike, never both. It is told to the audience of the
+// moment it answers, with the beat it rides.
+type TakenOffer struct {
+	// By is who took it: the chooser the offer was put to.
+	By string
+	// Ref is the offering status's ref; Name its title.
+	Ref  string
+	Name string
+	// For is the choice taken: the offer's For ("wrath of the storm:
+	// lightning"), the option a chooser names among several.
+	For string
+	// Spent is what taking it cost, as the offer states it: the turn's
+	// economy under [status.TurnCost] (a reaction) and what the held
+	// statuses paid (a use of the offering status's pool).
+	Spent generic.Cost
 }
 
 // carry carries steps, done by the held status from, as one hearing under
