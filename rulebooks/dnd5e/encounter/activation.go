@@ -79,15 +79,27 @@ const (
 // it to name a condition on a member, and [ConditionSet] lists it for what a
 // sighted member was seen holding. Bare strings: this module learns no
 // condition ref (law C1).
+//
+// Given is what the condition was given with, as the rulebook spells it (for
+// a status, its saved With as canonical JSON), so a reader can give the same
+// condition again from a sighting. It is opaque here: this module carries it
+// and compares it, and never parses it (C1). It is part of the key's
+// identity: two keys with the same ref and source and a different Given are
+// two facts, so a sighting whose Given changed is a changed sighting. A
+// string, so the key stays comparable and a map key. Empty is "nothing
+// given" and is omitted from JSON, so a key without it encodes exactly as
+// before it existed.
 type ConditionKey struct {
 	ConditionRef string `json:"condition_ref"`
 	SourceID     string `json:"source_id"`
+	Given        string `json:"given,omitempty"`
 }
 
 // ConditionAddress is the exact neutral identity of one condition on one
 // member: the member plus the [ConditionKey]. The key's fields are promoted,
 // so address.ConditionRef and address.SourceID read as before, and the JSON
-// shape is unchanged (member_id, condition_ref, source_id).
+// shape is unchanged (member_id, condition_ref, source_id; given only when
+// set). A result's beat carries the ref and source alone, never Given.
 type ConditionAddress struct {
 	MemberID MemberID `json:"member_id"`
 	ConditionKey

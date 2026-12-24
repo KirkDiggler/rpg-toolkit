@@ -17,9 +17,10 @@ import (
 // read as a member observed to be clean.
 type ConditionSet struct {
 	// Conditions are the held conditions, each by its [ConditionKey], in the
-	// order the rulebook reported them. No key repeats, and none has an empty
-	// ConditionRef. A key carries no condition payload or state: what was held
-	// and by whose hand is enough for a rule that answers by reference.
+	// order the rulebook reported them. No key repeats (Given included), and
+	// none has an empty ConditionRef. A key carries no condition state: what
+	// was held, by whose hand and what it was given with is enough for a rule
+	// that answers by reference.
 	Conditions []ConditionKey
 }
 
