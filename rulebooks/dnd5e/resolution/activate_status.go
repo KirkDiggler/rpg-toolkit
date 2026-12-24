@@ -254,7 +254,7 @@ func (m *activationMachine) statusGive(ctx context.Context, profile combatAction
 	mark := c.givingMark()
 	from := sourced{Holder: m.member, Status: m.ability.ID}
 	apply := status.Apply{Status: profile.Status.ID, To: to, With: maps.Clone(profile.Status.With), Link: m.link}
-	if _, err := c.give(ctx, from, apply, courierEvent{Holder: m.member}); err != nil {
+	if _, err := c.giveOne(ctx, from, apply, courierEvent{Holder: m.member}); err != nil {
 		return activationGiven{}, err
 	}
 	return c.activationGiven(mark, to, profile.Status.ID), nil

@@ -172,7 +172,7 @@ func (m *obeyMachine) statusGrovel(cast *Participants) (Step, error) {
 		mark := len(c.given)
 		from := sourced{Holder: m.in.CasterID, Status: m.in.Source.ID}
 		apply := status.Apply{Status: proneStatus, To: m.in.Member}
-		if _, err := c.give(ctx, from, apply, courierEvent{Holder: m.in.CasterID}); err != nil {
+		if _, err := c.giveOne(ctx, from, apply, courierEvent{Holder: m.in.CasterID}); err != nil {
 			return nil, err
 		}
 		return Done{Outcome: ObeyOutcome{Effects: appliedStatuses(c, mark)}}, nil

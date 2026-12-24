@@ -625,7 +625,7 @@ func (m *castMachine) statusSaveOf(t *pendingTest) *ContestOutcome {
 // ([courier.give] fills it), the step carried under cast at the caster.
 func (m *castMachine) statusGive(ctx context.Context, targetID string, apply status.Apply) error {
 	from := sourced{Holder: m.casterID, Status: m.spell.ID}
-	_, err := m.cast.courier.give(ctx, from, apply, courierEvent{Holder: m.casterID, Parts: m.statusParts(targetID),
+	_, err := m.cast.courier.giveOne(ctx, from, apply, courierEvent{Holder: m.casterID, Parts: m.statusParts(targetID),
 		Event: generic.Event{Subject: status.Cast}})
 	return err
 }

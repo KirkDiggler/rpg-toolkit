@@ -96,7 +96,7 @@ func (m *effectMachine) statusGive(ctx context.Context, cast *Participants, givi
 	from := sourced{Holder: m.actorID, Status: m.definition.Ref.ID}
 	at := courierEvent{Holder: m.actorID}
 	apply := status.Apply{Status: giving.ID, To: m.actorID, With: maps.Clone(giving.With), Link: m.statusLink}
-	if _, err := c.give(ctx, from, apply, at); err != nil {
+	if _, err := c.giveOne(ctx, from, apply, at); err != nil {
 		return activationGiven{}, err
 	}
 	given := c.activationGiven(mark, m.actorID, giving.ID)

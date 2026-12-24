@@ -6,7 +6,6 @@ package resolution
 import (
 	"context"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -98,7 +97,7 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 		}
 	}
 	startsOver := given.Status.Again == generic.Replace
-	if kept && !startsOver && m.statusStands(cast.courier) {
+	if kept && !startsOver && m.kept().stands(cast.courier) {
 		return Done{Outcome: m.standingAnswer(cast.courier, receivers)}, nil
 	}
 	if heals(given.Status) {
@@ -137,6 +136,12 @@ func (m *giveStatusMachine) readsLink(game *status.Game) bool {
 	}
 	_, err := game.Give(&status.GiveInput{ID: m.in.StatusID, With: m.statusWith(true)})
 	return err == nil
+}
+
+// kept is the giving as one its giver keeps ([keptRecord]): the giver
+// keeps the record under the giving's link.
+func (m *giveStatusMachine) kept() keptRecord {
+	return keptRecord{keeper: m.in.SourceID, id: m.in.StatusID, link: m.in.ApplicationID}
 }
 
 // statusWith is what each giving fills: the giver, and the link when the
@@ -189,28 +194,12 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 		out.Receivers = append(out.Receivers, answer)
 	}
 	if kept && landed {
-		// One record per link: a giving whose status starts over remakes
-		// the record its keeper keeps ([giveStatusMachine.remakeRecord]),
-		// whichever receivers held it before, as the legacy path judged
-		// the giving and not the requested set; one that does not, and
-		// finds it kept, is not kept twice.
 		again, err := c.game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(m.linked)})
 		if err != nil {
 			return nil, err
 		}
-		remade := again.Status.Again == generic.Replace && m.remakeRecord(c)
-		if remade || !m.statusStands(c) {
-			at := courierEvent{Holder: in.SourceID, Event: generic.Event{Subject: generic.Taken},
-				Parts: map[string][]string{"giver": {in.SourceID}}}
-			apply := status.Apply{Status: in.StatusID + status.KeptSuffix, To: in.SourceID, With: m.statusWith(true), Link: in.ApplicationID}
-			if _, err := c.give(ctx, from, apply, at); err != nil {
-				return nil, err
-			}
-		}
-		if remade {
-			if err := m.dropOutside(ctx, c, receivers); err != nil {
-				return nil, err
-			}
+		if err := m.kept().keep(ctx, c, from, again.Status.Again == generic.Replace, receivers); err != nil {
+			return nil, err
 		}
 	}
 	out.Effects = appliedStatuses(c, mark)
@@ -219,58 +208,6 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 		out.AlreadyHeld, out.StartedOver, out.WhenGiven = answer.AlreadyHeld, answer.StartedOver, answer.WhenGiven
 	}
 	return Done{Outcome: out}, nil
-}
-
-// remakeRecord takes the keeper's standing record of the giving off its
-// keeper without ending it, so the giving that starts over gives it anew
-// and it starts over too: what it counts is counted again from its
-// taking ([status.Count] on Taken), as the legacy path's restart remade
-// its coordinator. Nothing under the link ends, and nothing is told: the
-// giving is remade, not lost. It reports whether a record stood.
-func (m *giveStatusMachine) remakeRecord(c *courier) bool {
-	keeper, id := m.in.SourceID, m.in.StatusID+status.KeptSuffix
-	held := c.heldBy(keeper)
-	at := slices.IndexFunc(held, func(st status.Status) bool { return st.Name == id && st.Link == m.in.ApplicationID })
-	if at < 0 {
-		return false
-	}
-	c.held[keeper] = slices.Delete(slices.Clone(held), at, at+1)
-	return true
-}
-
-// dropOutside ends the giving's status on every holder of it under the
-// giving's link that receivers does not name: a giving that starts over
-// is given to exactly its new set. Each is ended with the legacy path's
-// word for a benefit the remade giving did not remake ([statusRestarted]),
-// and told once ([Output.Ended]). Holders are taken in id order.
-//
-// Errors: whatever ending returns ([courier.leave]).
-func (m *giveStatusMachine) dropOutside(ctx context.Context, c *courier, receivers []string) error {
-	holders := slices.Sorted(maps.Keys(c.held))
-	for _, holder := range holders {
-		if slices.Contains(receivers, holder) {
-			continue
-		}
-		mine := func(st status.Status) bool { return st.Name == m.in.StatusID && st.Link == m.in.ApplicationID }
-		if !slices.ContainsFunc(c.heldBy(holder), mine) {
-			continue
-		}
-		if err := c.leave(ctx, holder, mine, generic.Value(statusRestarted)); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// statusStands is whether the giver keeps the giving already: it holds
-// the keeper's record (<id>-kept) under the giving's link.
-func (m *giveStatusMachine) statusStands(c *courier) bool {
-	for _, st := range c.heldBy(m.in.SourceID) {
-		if st.Name == m.in.StatusID+status.KeptSuffix && st.Link == m.in.ApplicationID {
-			return true
-		}
-	}
-	return false
 }
 
 // standingAnswer is a giving its keeper already keeps, whose again is not

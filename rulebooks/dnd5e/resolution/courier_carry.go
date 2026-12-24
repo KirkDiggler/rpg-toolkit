@@ -98,7 +98,7 @@ func (c *courier) top() *courierFrame {
 func (c *courier) step(ctx context.Context, s sourced, at courierEvent) ([]sourced, error) {
 	switch d := s.Do.(type) {
 	case status.Apply:
-		return c.give(ctx, s, d, at)
+		return c.giveOne(ctx, s, d, at)
 	case status.End:
 		return c.end(ctx, s, d, at)
 	case status.AskSave:

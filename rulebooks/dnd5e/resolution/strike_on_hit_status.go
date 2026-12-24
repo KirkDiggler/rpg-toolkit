@@ -141,7 +141,7 @@ func (m *strikeMachine) statusGiveOnHit(ctx context.Context, t *pendingTest) (St
 		if contest == nil || !contest.Succeeded {
 			mark := len(c.given)
 			apply := status.Apply{Status: g.ID, To: m.in.TargetID, With: maps.Clone(g.With)}
-			if _, err := c.give(ctx, from, apply, at); err != nil {
+			if _, err := c.giveOne(ctx, from, apply, at); err != nil {
 				return nil, err
 			}
 			told.Imposed = appliedStatuses(c, mark)
