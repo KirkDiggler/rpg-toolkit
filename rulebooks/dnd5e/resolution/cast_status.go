@@ -89,6 +89,7 @@ func (m *castMachine) statusStart(ctx context.Context, cast *Participants) (Step
 	}
 	m.outcome = CastOutcome{Spell: m.spell, CasterID: m.casterID}
 	cast.courier.chooser = m.chooser
+	cast.courier.useRoller(m.roller)
 	if m.profile.Attack != nil && len(m.profile.Attack.Damage) > 0 {
 		m.outcome.AttackDamageType = m.profile.Attack.Damage[0].Type
 	}

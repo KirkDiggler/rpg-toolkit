@@ -38,7 +38,9 @@ type courier struct {
 
 	// cast is the call's participants: their sheets and ids.
 	cast *Participants
-	// roller throws the dice a status's steps ask for.
+	// roller throws every die the courier throws: a status's steps', a
+	// test's d20, a blow's bonus dice. It is the door's own roller once the
+	// door starts ([courier.useRoller]); until then the call's.
 	roller dice.Roller
 	// bus is the call's own bus, which a heal is published on.
 	bus events.EventBus
@@ -115,6 +117,17 @@ func callOnStatuses(cast *Participants, game *status.Game) (bool, error) {
 		sheets = append(sheets, Participant{Character: &character.Data{ID: id, Conditions: blobs}})
 	}
 	return OnStatuses(game, sheets), nil
+}
+
+// useRoller makes r the dice of everything the courier throws from here
+// on. A door that rolls carries its own roller, and it is the one source
+// of the call's dice, as it is on the legacy path; [Input]'s Roller only
+// reconstitutes effects at attach. A nil r, a door that names none, leaves
+// the call's.
+func (c *courier) useRoller(r dice.Roller) {
+	if r != nil {
+		c.roller = r
+	}
 }
 
 // loadCourier builds cast's courier from game when the call is on the

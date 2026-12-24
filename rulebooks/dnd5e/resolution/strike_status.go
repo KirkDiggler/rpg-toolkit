@@ -181,6 +181,7 @@ func (m *strikeMachine) statusStart(ctx context.Context, cast *Participants) (St
 	}
 	c := cast.courier
 	c.chooser = m.in.Chooser
+	c.useRoller(m.in.Roller)
 	if m.status == nil {
 		m.status = &statusStrike{phase: strikeDeclares, primary: -1}
 		return Gather{name: "attack, heard", run: m.statusRun}, nil

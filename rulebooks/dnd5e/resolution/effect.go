@@ -10,6 +10,7 @@ import (
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -75,6 +76,8 @@ type effectMachine struct {
 	statusLink string
 	// chooser is [ActionInput.Chooser], the courier's for the effect.
 	chooser StatusChooser
+	// roller is [ActionInput.Roller], the courier's dice for the effect.
+	roller dice.Roller
 }
 
 // newEffect builds the machine for a definition whose body is an effect on its
@@ -149,7 +152,7 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	}
 
 	return &effectMachine{delivery: delivery, definition: &definition, actorID: actorID, due: due,
-		statusLink: in.StatusApplicationID, chooser: in.Chooser}, nil
+		statusLink: in.StatusApplicationID, chooser: in.Chooser, roller: in.Roller}, nil
 }
 
 // Start is pure preflight: a user who already holds the status this

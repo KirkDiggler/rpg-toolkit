@@ -181,6 +181,27 @@ type castStatusResumed struct {
 // Errors: a state that cannot be read, a target index out of range, a phase
 // it does not know, or a frozen price that is not the pause's
 // ([ErrBadFrozen]); the strike's resumer's.
+// frozenCastLink checks the frozen cast's link as every other frozen field
+// is checked: a cast that gives statuses needs one ([castMachine.statusCarried]),
+// and every status the cast has already landed names it. An emptied or
+// changed link would give the rest of the cast under a link nothing keeps.
+//
+// Errors: [ErrBadFrozen], naming what disagrees.
+func frozenCastLink(m *castMachine, f frozenCastStatus) error {
+	if err := m.statusCarried(); err != nil {
+		return fmt.Errorf("%w: %w", ErrBadFrozen, err)
+	}
+	for _, t := range f.Outcome.Targets {
+		for _, a := range t.Applied {
+			if a.Kind == ImposedCondition && a.Address.SourceID != f.Link {
+				return fmt.Errorf("%w: the cast landed %s under link %q and was frozen under %q",
+					ErrBadFrozen, a.Address.ConditionRef, a.Address.SourceID, f.Link)
+			}
+		}
+	}
+	return nil
+}
+
 func resumeCastStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 	var f frozenCastStatus
 	if err := decodeState(h, &f); err != nil {
@@ -198,6 +219,9 @@ func resumeCastStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 		profile: f.Definition.Cast.Clone(), statusLink: f.Link, targets: targets,
 		derivedTargets: f.DerivedTargets, staleTargetPolicy: f.StaleTargetPolicy, roller: in.Roller,
 		chooser: in.Chooser,
+	}
+	if err := frozenCastLink(m, f); err != nil {
+		return nil, err
 	}
 	resumed := &castStatusResumed{cast: m, frozen: f, answer: in.Answer}
 	switch f.Phase {
@@ -247,6 +271,7 @@ func (r *castStatusResumed) Start(ctx context.Context, cast *Participants) (Step
 	m, f := r.cast, r.frozen
 	m.cast = cast
 	cast.courier.chooser = m.chooser
+	cast.courier.useRoller(m.roller)
 	m.outcome = f.Outcome
 	from := f.Index
 	switch f.Phase {

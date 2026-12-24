@@ -662,6 +662,7 @@ func (m *activationMachine) Start(_ context.Context, cast *Participants) (Step, 
 	m.world = cast
 	if m.cast == nil && callShape(cast) == shapeStatuses {
 		cast.courier.chooser = m.chooser
+		cast.courier.useRoller(m.roller)
 		return m.statusStart(cast)
 	}
 	if m.cast != nil {
