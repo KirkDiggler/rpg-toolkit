@@ -199,6 +199,7 @@ func (s *ActivateStatusTestSuite) TestRageGivesRagingUnderItsLinkAndIsRefusedWhi
 
 	_, err = s.rage(s.fixtures.barbarian(2), "rage-2", statusesOf(out, heroID)...)
 	s.Require().ErrorIs(err, ErrActivationRefused, "refused while raging")
+	s.Contains(err.Error(), "already raging", "the rulebook's own words (features.RefuseHeldStatuses)")
 }
 
 func (s *ActivateStatusTestSuite) TestRageNamesItsLink() {

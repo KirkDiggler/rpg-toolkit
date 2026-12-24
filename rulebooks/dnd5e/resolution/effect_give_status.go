@@ -7,11 +7,11 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -65,10 +65,12 @@ func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (St
 		return nil, fmt.Errorf("%w: %s gives the status %q and names no application to give it under: "+
 			"the caller sets ActionInput.StatusApplicationID", ErrBadAction, m.definition.Ref.String(), giving.ID)
 	}
-	held := cast.courier.heldBy(m.actorID)
-	if giving.Again != combatActions.StatusAgainStartsOver &&
-		slices.ContainsFunc(held, func(h status.Status) bool { return h.Name == giving.ID }) {
-		return nil, fmt.Errorf("%w: already holding %s", ErrActivationRefused, status.TitleOf(held, giving.ID))
+	held, err := heldData(cast.courier.heldBy(m.actorID))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s for %q: %w", ErrBadAction, m.definition.Ref.String(), m.actorID, err)
+	}
+	if err := features.RefuseHeldStatuses(&features.RefuseHeldStatusesInput{Definition: m.definition, Statuses: held}); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrActivationRefused, err)
 	}
 	return Gather{name: "use " + m.definition.Ref.String(), run: func(ctx context.Context, _ events.EventBus) (Step, error) {
 		effects, err := m.statusGive(ctx, cast, giving)
@@ -123,4 +125,20 @@ func givenEffects(c *courier, mark int) []ActivationEffect {
 		})
 	}
 	return out
+}
+
+// heldData is held as [status.ToData] saves it: what the user holds now,
+// for the rulebook's held-status rule.
+//
+// Errors: a status ToData cannot save.
+func heldData(held status.Held) ([]status.Data, error) {
+	data := make([]status.Data, 0, len(held))
+	for _, st := range held {
+		d, err := status.ToData(st)
+		if err != nil {
+			return nil, err
+		}
+		data = append(data, d)
+	}
+	return data, nil
 }
