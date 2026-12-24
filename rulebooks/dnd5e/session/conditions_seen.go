@@ -215,11 +215,11 @@ func seenConditions(member string, raw []json.RawMessage) *encounter.ConditionSe
 	if err != nil {
 		return nil
 	}
-	set := &encounter.ConditionSet{Conditions: make([]encounter.ConditionKey, 0, len(held))}
+	set := &encounter.ConditionSet{Conditions: make([]encounter.SeenCondition, 0, len(held))}
 	for _, address := range held {
-		set.Conditions = append(set.Conditions, encounter.ConditionKey{
+		set.Conditions = append(set.Conditions, encounter.SeenCondition{ConditionKey: encounter.ConditionKey{
 			ConditionRef: address.ConditionRef, SourceID: address.SourceID,
-		})
+		}})
 	}
 	return set
 }
