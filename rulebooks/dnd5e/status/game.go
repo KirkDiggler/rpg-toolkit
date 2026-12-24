@@ -18,16 +18,22 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 )
 
-// Game is a game's statuses: the rulebook's and a site's, joined by id.
+// Game is a game's statuses: the rulebook's, a site's and a world's list,
+// joined by id.
 // Build one with [NewGame]; check it whole with [Game.Check]; give a status
 // from it with [Game.Give]; load a saved one with [Game.Load]. A Game is
-// never changed once built, so it is safe to share.
+// never changed once built, so it is safe to share: the one thing that
+// grows is its world list's compiled entries, under a lock.
 //
 // The rulebook's statuses are Go values in this module and are never saved
 // with a game, so a fix to one reaches every game. A site's statuses are
 // saved with the game that started with them, as the JSON [Decode] reads.
 // Every status is kept as that JSON, holes and all, and is filled and read
-// again at each giving.
+// again at each giving. A world's list is handed in by the host on every
+// verb and never saved: its entries are the author's words, each compiled
+// the first time the game is asked for it ([Game.WithWorld]), so an edit
+// to the list reaches every game. Its ids start with [WorldPrefix], which
+// no rulebook or site id may, so the three never meet.
 type Game struct {
 	written map[string]json.RawMessage
 	// read is statuses of written already read for [Game.Check], by id:
@@ -36,6 +42,9 @@ type Game struct {
 	// hostRead is [hostReads] for the rulebook statuses the game was built
 	// with, by id. Never changed once built.
 	hostRead map[string][]string
+	// world is the world's list, compiled as it is asked for; nil when the
+	// game has none.
+	world *world
 }
 
 // GameInput is what a game's statuses are built from.
@@ -48,6 +57,11 @@ type GameInput struct {
 	// Site is a site's statuses by id, as they are saved with a game: the
 	// JSON [Decode] reads, with holes.
 	Site map[string]json.RawMessage
+	// World is a world's list of statuses by id, in the author's words (the
+	// words [CompileStatus] reads), handed in by the host on every verb and
+	// never saved with a game. Every id starts with [WorldPrefix]. See
+	// [Game.WithWorld].
+	World map[string]json.RawMessage
 }
 
 // NewGame joins the rulebook's statuses and a site's by id. It fails on a
@@ -58,8 +72,10 @@ type GameInput struct {
 // (rulebook or site) whose id is [TurnCost], on a rulebook status [Encode]
 // refuses, on a site status with an
 // empty id or no text, and on a site status whose id is a rulebook
-// status's id, naming that id. It does not check the statuses: see
-// [Game.Check].
+// status's id, naming that id. A rulebook or site id may not start with
+// [WorldPrefix]; a world id must, and is refused as [Game.WithWorld]
+// refuses it; that is how a world id never meets a rulebook's or a site's.
+// It does not check the statuses: see [Game.Check].
 func NewGame(in *GameInput) (*Game, error) {
 	if in == nil {
 		return nil, errors.New("status: a game needs an input")
@@ -77,6 +93,9 @@ func NewGame(in *GameInput) (*Game, error) {
 		if err := CheckID(st.Name); err != nil {
 			return nil, fmt.Errorf("status: rulebook %w", err)
 		}
+		if err := notWorldID("rulebook", st.Name); err != nil {
+			return nil, err
+		}
 		text, err := Encode(st)
 		if err != nil {
 			return nil, fmt.Errorf("status: rulebook status %q: %w", st.Name, err)
@@ -89,7 +108,11 @@ func NewGame(in *GameInput) (*Game, error) {
 			g.hostRead[st.Name] = keys
 		}
 	}
-	return g.WithSite(in.Site)
+	g, err := g.WithSite(in.Site)
+	if err != nil {
+		return nil, err
+	}
+	return g.WithWorld(in.World)
 }
 
 // GiveInput is one giving of a status.
@@ -133,8 +156,13 @@ func (g *Game) Give(in *GiveInput) (*GiveOutput, error) {
 	if in == nil {
 		return nil, errors.New("status: a giving needs an input")
 	}
-	text, ok := g.written[in.ID]
-	if !ok {
+	text, ok, err := g.lookup(in.ID)
+	switch {
+	case err != nil:
+		return nil, err
+	case !ok && IsWorldID(in.ID):
+		return nil, fmt.Errorf("%w: no status called %q on the world's list", ErrNotInGame, in.ID)
+	case !ok:
 		return nil, fmt.Errorf("no status called %q", in.ID)
 	}
 	for _, key := range g.hostRead[in.ID] {
@@ -356,6 +384,23 @@ func (g *Game) Check() []error {
 func (g *Game) check(ids []string) []error {
 	all := map[string]written{}
 	var problems []error
+	// textOf is a status's text as the game has it, a world entry compiled
+	// and read into all the first time it is named.
+	textOf := func(id string) (json.RawMessage, bool) {
+		text, ok, err := g.lookup(id)
+		if !ok || err != nil {
+			return nil, false
+		}
+		if _, read := all[id]; !read {
+			var w written
+			_ = json.Unmarshal(text, &w)
+			all[id] = w
+		}
+		return text, true
+	}
+	for _, id := range ids {
+		textOf(id)
+	}
 	for id, text := range g.written {
 		if w, ok := g.read[id]; ok {
 			all[id] = w
@@ -371,7 +416,8 @@ func (g *Game) check(ids []string) []error {
 		bad := func(format string, args ...any) {
 			problems = append(problems, fmt.Errorf("%s: "+format, append([]any{id}, args...)...))
 		}
-		if err := checkShape(g.written[id]); err != nil {
+		text, _ := textOf(id)
+		if err := checkShape(text); err != nil {
 			bad("%w", err)
 		}
 		w := all[id]
@@ -380,6 +426,7 @@ func (g *Game) check(ids []string) []error {
 		}
 		for i, effect := range w.Effects {
 			if effect.From != "" {
+				textOf(effect.From)
 				other, ok := all[effect.From]
 				if !ok {
 					bad("effect %d works from %q, which the game does not have", i, effect.From)
@@ -410,7 +457,7 @@ func (g *Game) check(ids []string) []error {
 				target, _ := do["status"].(string)
 				switch do["kind"] {
 				case "apply":
-					text, ok := g.written[target]
+					text, ok := textOf(target)
 					if !ok {
 						bad("effect %d applies %q, which the game does not have", i, target)
 						continue
@@ -440,7 +487,7 @@ func (g *Game) check(ids []string) []error {
 						bad("effect %d applies %q: %v", i, target, err)
 					}
 				case "end":
-					if _, ok := g.written[target]; !ok && target != "" && !strings.HasPrefix(target, "$") {
+					if _, ok := textOf(target); !ok && target != "" && !strings.HasPrefix(target, "$") {
 						bad("effect %d ends %q, which the game does not have", i, target)
 					}
 				case "save":
@@ -472,6 +519,7 @@ func (g *Game) check(ids []string) []error {
 							}
 							continue
 						}
+						textOf(from)
 						other, ok := all[from]
 						if !ok {
 							bad("effect %d offers %q at a cost from %q, which the game does not have", i, do["for"], from)
@@ -694,17 +742,29 @@ var rulebookGame = sync.OnceValue(func() *Game {
 	return g
 })
 
-// Has is whether the game defines a status by that id, rulebook or site.
-// A host asks it before [Game.Give] rather than reading Give's error.
+// Has is whether the game defines a status by that id: the rulebook's, the
+// site's, or the world's list's (its own id, its kept record, its group's
+// status), a world entry compiled to answer. A world entry whose words do
+// not compile is had; giving it reports why. A host asks it before
+// [Game.Give] rather than reading Give's error.
 func (g *Game) Has(id string) bool {
-	_, ok := g.written[id]
+	_, ok, _ := g.lookup(id)
 	return ok
 }
 
 // WithSite is a new game: g's statuses with site's beside them, refused as
 // [NewGame] refuses a site's (an empty id or text, [TurnCost], an id
-// [CheckID] refuses, an id g already has). g is left as it was.
+// [CheckID] refuses, an id that starts with [WorldPrefix], an id g already
+// has). g's world list, if any, comes too, compiled afresh. g is left as
+// it was.
 func (g *Game) WithSite(site map[string]json.RawMessage) (*Game, error) {
+	return g.withSite(site, "site")
+}
+
+// withSite is [Game.WithSite], what naming whose statuses site is: "site"
+// refuses an id that starts with [WorldPrefix]; "world" (a world entry's
+// compiled statuses, joined to be checked) does not.
+func (g *Game) withSite(site map[string]json.RawMessage, what string) (*Game, error) {
 	out := &Game{written: maps.Clone(g.written), read: g.read, hostRead: g.hostRead}
 	for _, id := range slices.Sorted(maps.Keys(site)) {
 		switch {
@@ -720,7 +780,15 @@ func (g *Game) WithSite(site map[string]json.RawMessage) (*Game, error) {
 		if err := CheckID(id); err != nil {
 			return nil, fmt.Errorf("status: site %w", err)
 		}
+		if what == "site" {
+			if err := notWorldID("site", id); err != nil {
+				return nil, err
+			}
+		}
 		out.written[id] = slices.Clone(site[id])
+	}
+	if g.world != nil {
+		return out.WithWorld(g.world.words)
 	}
 	return out, nil
 }
