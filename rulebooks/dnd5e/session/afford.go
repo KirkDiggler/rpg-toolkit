@@ -448,6 +448,12 @@ type Declaration struct {
 	// refuse the action and are not selector material.
 	Effects []EffectRow `json:"effects,omitempty"`
 
+	// StatusRows are the actor's own statuses' answers to the action with no
+	// target chosen (session-plan P5); a candidate's differ on
+	// [TargetCandidate.StatusRows]. Empty until session reads them. Rows never
+	// grant or refuse the action and are not selector material.
+	StatusRows []StatusPreviewRow `json:"status_rows,omitempty"`
+
 	// Information is what the action IS, for the card a player reads before
 	// committing: its owner's prose and its base facts rendered as label and
 	// value rows (provider-design R10, R12, R14). Attached in Afford alone,
