@@ -1,73 +1,63 @@
 # Statuses are data: where the wave stands
 
 This page was read off the pushed heads on 2026-12-24
-(`git log origin/main..origin/feat/<branch>`). It records state only.
+(`git log origin/main..origin/feat/<branch>`; CI from `gh pr checks`). It
+records state only.
 - The plans are `plan.md` (tasks 1–7), `courier-plan.md` (R1–R13) and
-  `session-plan.md` (C0–C4, S1–S7, M1–M6, A1, and session's pieces
-  P0–P9).
+  `session-plan.md` (C0–C4, M1–M6, session's pieces P0–P9, A1).
 - Nothing in the wave is merged. Each module develops on its providers'
   pushed commits.
 
 ## By module
 
-| module | branch (head) | PR | built | left |
-|---|---|---|---|---|
-| design and plans | `idea/statuses-are-data` | #3134 (draft) | design, plan, courier plan, session plan with the parallel split | `implementation.md` after the walk |
-| leaf `mechanics/effects` | `feat/effects-leaf` (`939b2e83`) | #3135 (draft) | task 1: the leaf, pools, `HearAt`/`AskAt`, `Ending.Why`, resources sized by the giving | task 7's deletion of the legacy API |
-| root `rulebooks/dnd5e` | `feat/status-kinds` (`776956e2`) | #3136 (draft) | tasks 2–3; task 4's data (all families, `concentrating`, `spell_lasting`); C0; C1–C2 (merged from `status-creation`); C3–C4 and M4, statuses given beside conditions (merged from `status-features`: `77ddfe20`, `d90ceb81`, `694ea9b3`); M1 `SheetFacts()` (`6bdb92a7`); M2 (`ReadSheet` with armor class, `ReadWield`, `View`, `RulebookSheet`, `5143bf48`); M3 `HeldStatusView`; `Game.Has` | **M5** (the flip), M6 (delete `conditions` and the old readers) |
-| `resolution` | `feat/resolution-status-facts` (`65183901`) | #3137 (draft) | R1–R12 on the statuses path, including R6/R7 (`fd4bac01`), R8 (`81fde8c2`), R9 (`5b086d03`, casts `f6fece63`), R12 (`4749fafe`); the interim path rule (`0d09efb0`); **W0** (`9d131600`, `TestWalkSuite`) | courier-giving's last commit (`894e1227`) being merged; R13 (delete the legacy path) |
-| `encounter` | `feat/encounter-sighting-given` (`9f7158bd`) | #3138 (draft) | `ConditionKey.Given` | its shape is being reworked; then session pins it (P4) |
-| `session` | `feat/session-statuses` (`f0d6ca92`) | none | S1, the game per verb (`2b39af89`); rulebook givings by id; the new selector fields | P0 (pins, `StatusesLive`) first, then P1–P9 in parallel (`session-plan.md`); S7 last |
-| rpg-api | none | none | none | a pin bump; A1 (the status rows on the wire) |
-
-Notes:
-- `feat/status-creation`, `feat/status-features`, the `port-*` branches
-  and the `courier-*` branches are merged into the heads above. They are
-  done, not separate work.
-- `feat/status-features-c3` is reference only and will never be merged.
-- `feat/courier-giving-fixes` (`e4374f34`) is not in the spine. R29's
-  path rule appears to supersede it, but that should be confirmed before
-  the branch is dropped.
+| module | branch (head) | PR | CI | built | left |
+|---|---|---|---|---|---|
+| design and plans | `idea/statuses-are-data` | #3134 (draft) | | design (rulings R1–R49), plan, courier plan, session plan | `implementation.md` after the walk |
+| leaf `mechanics/effects` | `feat/effects-leaf` (`939b2e83`) | #3135 (draft) | pass | task 1: the leaf, pools, `HearAt`/`AskAt`, `Ending.Why`, resources sized by the giving | task 7: delete the legacy API |
+| root `rulebooks/dnd5e` | `feat/status-kinds` (`4677cfd0`) | #3136 (draft) | pass | tasks 2–3; task 4's data; C0–C4; M1–M4 (statuses given beside conditions); `ReadSheet`, `ReadWield`, `View`, `RulebookSheet`, `Game.Has`; `spell_lasting`; `GivenKey` (`7f15f294`); `concentrating` names its spell (`4677cfd0`) | **M5, the flip**, trialled on `feat/status-flip` (still at `4677cfd0`, no flip commit yet); then M6 (delete `conditions` and the old readers) |
+| `resolution` | `feat/resolution-status-facts` (`a6d53c54`) | #3137 (draft) | pass | R1–R12 on the statuses path; the interim path rule and its exported form for hosts (`a6d53c54`); W0 (`TestWalkSuite`). Since the last pass: every roll part sourced (`99f5a7ff`); a chooser on every door, with no chooser meaning pause (`4712ca4c`, `8ae9a113`); checks, saves and casts' saves pause at an offer (`2cfac16f`); concentration in the record (`0131d378`); tests on current encounter (`1b7069ba`) | Undead Fortitude and bystander-save tests (flip checklist lines 9 and 11); R13, delete the legacy path |
+| `encounter` | `feat/encounter-sighting-given` (`fae711cd`) | #3138 (draft) | pass | `SeenCondition` rows: the key plus what it was given with, beside the key (R38) | review |
+| `session` | `feat/session-statuses` (`31f308ab`) | #3139 (draft) | 11 pass, 1 pending | S1 and P0–P9, all merged: the `StatusesLive` switch (off by default); site statuses as statuses; the activation link; sheets read through `readsStatuses` (one system per sheet, R46); the sighting's `Given`; the preview's status rows on the wire; statuses offers paused and answered; NPCs minted holding statuses; a cast's concentration from statuses; the first statuses attack recorded (`e32c0b61`). The wield reader is **not** wired (R49) | P9's skipped follow-ups (concentration breaks, areas, `d98c7da0`); fixtures that build creatures by hand; the switch's removal at the flip; S7 |
+| rpg-api | none | none | | none | a pin bump to the flip pair; A1 (the status rows on the wire) |
 
 ## Waiting on the operator
 
-- **F1, F3, F4, F5 and F6** stay open (`session-plan.md`, "For the
+- **Open calls:** F1, F3, F4, F5 and F6 (`session-plan.md`, "For the
   operator to rule"). F6's default is built: a site status read out of
-  play fails the sheet's load, naming the status.
-- **Taken on his behalf:** R10–R37 in `design.md`'s table, including F2
-  (R26) and the decisions since the last pass (R29–R37). Each is his to
-  overturn on rpg-project#1932.
-- **Still open in `design.md`:** time outside a fight,
-  `turns_halve_when_given`, a frenzy given again, radiant against Undead
-  Fortitude, and the runtime/stored split.
+  play fails that sheet's load, naming the status.
+- **New Open items in `design.md`:**
+  - the statuses path refuses to open a sight-obscuring area, so darkness
+    on statuses needs its own decision;
+  - a template monster carries none of its base's statuses;
+  - dungeon content cannot give a monster statuses at placement;
+  - "written, then failed" at a refused record (tech debt, not this
+    wave);
+  - session fixtures that build creatures by hand hold neither system.
+- **Taken on his behalf:** R10–R49 in `design.md`, each his to overturn
+  on rpg-project#1932.
 
 ## The next two milestones
 
-W0 is done: `TestWalkSuite` in resolution, a created dueling fighter
-striking the catalog skeleton on statuses.
+W0 is done: `TestWalkSuite` in resolution. The first statuses attack
+through session is recorded too: `TestALaunchedRunPlaysOnStatusesOnly`.
 
-**1. The flip** (root M5: creatures stop being given conditions). The
-checklist, with a test or command per line, is in `session-plan.md`,
-"Before the flip commit". What is left:
-- session: P0, then P1–P3, P5, P6, P8 and P9 merged into
-  `feat/session-statuses`, with `TestALaunchedRunPlaysOnStatusesOnly`
-  green;
-- resolution: courier-giving merged; the spine pinned to the flip
-  candidate and green;
-- encounter: #3138's final shape (session's P4);
-- root: the flip commit itself, with
-  `TestNoCharacterIsCreatedHoldingAConditionBlob`,
-  `TestNoCatalogMonsterHoldsATraitBlob` and
-  `TestNothingGivenByAnAbilityIsACondition`, pinned together with
-  session's removal of `StatusesLive`;
-- rpg-api: builds on the flipped pins.
+**1. The flip** (root M5, on `feat/status-flip` first). The checklist in
+`session-plan.md` ("Before the flip commit") marks each line met or not
+met. **Not met:**
+- the flip commit and its three tests (lines 1 and 3);
+- an Undead Fortitude test (line 9);
+- a finalized character's opportunity attack, and the bystander save and
+  check test plus the one listener table (lines 10 and 11, partly met);
+- P9's skipped follow-ups (line 13);
+- hand-built session fixtures (line 14);
+- `TestTheGameIsAlwaysPassed` and the switch's removal, pinned together
+  with the flip (line 15);
+- rpg-api on the flip pair (line 17).
 
 **2. W1, the first live walk on :3030.** Create a fighter in the web,
-enter a site, and attack a skeleton beside you, with nobody leaving
-reach.
-- Still needs: the flip (above); rpg-api pinned to the flipped session;
-  the stack up on :3030.
-- A1 (rpg-api mapping the status rows) is optional for W1. Without it
-  the sheet shows no statuses.
-- Check before W1 whether the web's action menu reads the preview rows
-  (session P5).
+enter a site, and attack a skeleton beside you.
+- Needs: the flip (above), rpg-api pinned to the flip pair, and the
+  stack on :3030.
+- A1 is optional; without it the sheet shows no statuses.
+- Darkness or any sight-obscuring area must stay out of the walk's site
+  until it is decided.

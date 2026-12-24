@@ -194,9 +194,21 @@ flowchart LR
 | R34: a sheet leaves a fact it does not know unsaid (it is missing, law 9, not false) | taken on his behalf; built (root `41249ffb`) | law 9 | the session driving the wave | 2026-12-24 |
 | R35: `Give` refuses a `With` key that nothing in the status reads | taken on his behalf; built (root `5143bf48`, `de4e866b`) | law 17 | the session driving the wave | 2026-12-24 |
 | R36: the opportunity attack offers nothing when sight is unknown (a departure from the old code, stated in the status's godoc) | taken on his behalf; built | law 9 | the session driving the wave | 2026-12-24 |
-| R37: encounter gains one opaque field on sightings (`ConditionKey.Given`), never parsed; "encounter needs no change" no longer holds | taken on his behalf; in flight (#3138, shape being reworked) | law 3 | the session driving the wave | 2026-12-24 |
+| R37: encounter gains one opaque field on sightings (`ConditionKey.Given`), never parsed; "encounter needs no change" no longer holds | **superseded by R38** (the field rides beside the key, not in it) | law 3 | the session driving the wave | 2026-12-24 |
+| R38: a sighting's set lists rows (`SeenCondition`: the key plus what it was given with); the key and the address are unchanged | taken on his behalf; built (encounter `fae711cd`, #3138) | law 3 | the session driving the wave | 2026-12-24 |
+| R39: what a sighting carries is `status.GivenKey`: the givings as canonical JSON, the link left out, the giver kept | taken on his behalf; built (root `7f15f294`) | laws 13, 21 | the session driving the wave | 2026-12-24 |
+| R40: resolution's tests moved to the current encounter in their own commit (they had been 160 versions behind what session builds with) | taken on his behalf; built (resolution `1b7069ba`) | plan task 5 | the session driving the wave | 2026-12-24 |
+| R41: every roll part an outcome hands back carries a ref. The sheet's bonus stays one part under the legacy ref (weapon, ability, approach), as the old path has it. A guard checks every statuses outcome against encounter's recording rules | taken on his behalf; built (resolution `99f5a7ff`) | law 14 | the session driving the wave | 2026-12-24 |
+| R42: no chooser means a pause, on every door; the opportunity attack's own swing taking every offer is the one explicit exception | taken on his behalf; built (resolution `4712ca4c`, `8ae9a113`) | law 3; R16 | the session driving the wave | 2026-12-24 |
+| R43: a check, a save and a cast's save pause at an offer by the strike's mechanism; a status-asked save nested inside another hearing still cannot | taken on his behalf; built (resolution `2cfac16f`) | law 3 | the session driving the wave | 2026-12-24 |
+| R44: `concentrating` names the spell it keeps up (ref and name, read by the host), required on the rulebook's status only | taken on his behalf; built (root `4677cfd0`) | law 18 | the session driving the wave | 2026-12-24 |
+| R45: a broken concentration is recorded in the old shape with the old reason words through one mapping; the save rides the check or break and is not told twice | taken on his behalf; built (resolution `0131d378`) | law 12 | the session driving the wave | 2026-12-24 |
+| R46: session reads one system per sheet through one function; a creature holding both is read, seen and priced by its conditions | taken on his behalf; built (session `47fe0322`, `readsStatuses`) | R29 | the session driving the wave | 2026-12-24 |
+| R47: session's error text for a refused record stays as it is (the detail is not appended) | taken on his behalf | session | the session driving the wave | 2026-12-24 |
+| R48: the flip is trialled on its own branch (`status-flip`) before it replaces the stable root head | taken on his behalf | session-plan.md, "Before the flip commit" | the session driving the wave | 2026-12-24 |
+| R49: the wield reader (`status.ReadWield`) is not wired into session; the courier asks the wield | taken on his behalf | session-plan.md P3 | the session driving the wave | 2026-12-24 |
 
-R1–R9 are the operator's own rulings. R10–R37 were taken on his behalf
+R1–R9 are the operator's own rulings. R10–R49 were taken on his behalf
 by the session driving the wave, each within this design, and each is his
 to overturn on rpg-project#1932.
 
@@ -215,6 +227,17 @@ Truly open:
 - **The runtime/stored split** (`Character`/`Data`, `ToData`) against
   "one way to represent data": raised on rpg-project#1932 by the tech debt
   survey, not ruled.
+- **A sight-obscuring area on statuses.** The statuses path refuses to
+  open an area that obscures sight. Darkness on statuses needs its own
+  decision.
+- **A template monster** carries none of its base's statuses.
+- **Dungeon content cannot give a monster statuses at placement.**
+- **"Written, then failed" at a refused record.** A record can be written
+  and the verb then fail, in the existing landing order. This is tech
+  debt, not this wave.
+- **Session fixtures that build creatures by hand hold neither system.**
+  After the flip they test nothing that a status does (flip checklist
+  line 14).
 - **The operator's calls** in session-plan.md: F1 (creatures and grants
   that should hold statuses nobody gives yet), F3 (an item's status the
   game was not launched with), F4 (the next-turn count inside a fight), F5

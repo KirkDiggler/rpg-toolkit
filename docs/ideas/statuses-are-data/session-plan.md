@@ -593,12 +593,13 @@ wave. That is a merge, never a rebase.
   `standing.go`, `sheet_facts_memo.go`, `offers.go`.
 - **Does:**
   - every held read goes through `status.ReadSheet(held,
-    sheet.SheetFacts())`, `status.ReadWield`, `status.Find` and
-    `StatusNames`, over `Game.LoadHeld`;
+    sheet.SheetFacts())`, `status.Find` and `StatusNames`, over
+    `Game.LoadHeld` (the wield reader is **not** wired into session, R49:
+    the courier asks the wield);
   - the sheet's status rows come from `status.View`;
   - a fact a sheet does not know stays unsaid (R34).
 - **Needs:**
-  - root `status.ReadSheet`, `ReadWield`, `View`, `Find`, `StatusNames`,
+  - root `status.ReadSheet`, `View`, `Find`, `StatusNames`,
     `Game.LoadHeld`;
   - `Character.SheetFacts()`, `Monster.SheetFacts()`,
     `Character.HeldStatusView`.
@@ -717,48 +718,37 @@ on seven branches**, and P4 can run as far as #3138 allows.
 
 ### Before the flip commit (creatures stop being given conditions)
 
-Each line is a named test or a command, run at the candidate heads.
-"Statuses live" means `Config.StatusesLive` set.
+Each line was read off the pushed heads on 2026-12-24:
+- root `status-kinds` `4677cfd0`; `status-flip` is the same commit, with
+  no trial commits yet;
+- resolution `a6d53c54`;
+- encounter `fae711cd`;
+- session `31f308ab`.
 
-- [ ] **Root green at the flip candidate.** From `rulebooks/dnd5e`,
-  `go test -race -count=1 ./...` and `golangci-lint run ./...`.
-- [ ] **Every giver gives the status beside its condition (M4).**
-  `go test ./features/... ./combatabilities/... ./spells/... ./character/...`
-  (the M4 commits `77ddfe20`, `d90ceb81`, `694ea9b3`). Then
-  `TestNothingGivenByAnAbilityIsACondition`, written red-first in the
-  flip commit.
-- [ ] **Sheets offer facts and views.** `SheetFactsSuite`;
-  `HeldStatusView`'s suite (`6bdb92a7`); `ReadSheetSuite`,
-  `ReadWieldSuite`, `ViewSuite`, `RulebookSheet` tests in `status`.
-- [ ] **Every resolution door has its statuses path.** From
-  `rulebooks/dnd5e/resolution` at the spine head pinned to the flip
-  candidate, `go test -race -count=1 ./...`. `TestWalkSuite`
-  (`TestAFinalizedFighterStrikesACatalogSkeleton`) must be green, along
-  with the per-door suites for strike and damage (R6/R7), saves (R8),
-  giving (R9), boundaries (R10), preview (R11) and movement (R12).
-- [ ] **Every split claim's replacement test is green.** These are in
-  the root-flip test table:
-  - R5's Unarmored Defense armor class;
-  - R7's sneak dice by level, traits and Undead Fortitude;
-  - R12's `TestAFinalizedCharacterTakesItsOpportunityAttack`;
-  - R3's `TestEachSubjectIsRaisedAtItsListener`.
-- [ ] **Session plays on statuses alone.** P0–P3, P5, P6, P8 and P9 are
-  merged into session's head. From `rulebooks/dnd5e/session`,
-  `go test -race -count=1 ./...` is green with the switch off, and green
-  for `TestALaunchedRunPlaysOnStatusesOnly`. That test is new in P0 and
-  extended by each piece: statuses live, creatures stripped of
-  conditions, launch, move, strike, a turn's end, a rest.
-- [ ] **The switch goes with the flip.** Once nothing holds a condition,
-  a call with no game would run the legacy path with nothing on it. So
-  the flip commit and session's "remove `StatusesLive`, always pass the
-  game" commit are pinned together. `TestTheGameIsAlwaysPassed` replaces
-  P0's two switch tests.
-- [ ] **Encounter.** #3138 is merged-ready with its final shape, and
-  session pins it: `go test ./...` from `rulebooks/dnd5e/encounter`.
-- [ ] **rpg-api builds on the flipped pins.** `go build ./... && go test
-  ./internal/...` in rpg-api with its toolkit pins bumped. A1 is not
-  required for the flip; without it the sheet shows no statuses.
+**Met** means the named test exists at that head and the head's CI
+passes (`gh pr checks`); session's CI has one check still pending.
+**Not met** means the test does not exist yet, or the condition is
+false. No line here was run locally by the planner.
 
+| # | condition | test or command | state |
+|---|---|---|---|
+| 1 | Root green and lint-clean at the flip candidate | from `rulebooks/dnd5e`: `go test -race -count=1 ./...`; `golangci-lint run ./...` at `status-flip` | **not met**: `status-flip` has no flip commit yet. The stable head `4677cfd0` passes CI |
+| 2 | Every giver gives the status beside its condition (M4) | `go test ./features/... ./combatabilities/... ./spells/... ./character/...` at `4677cfd0` (M4 commits `77ddfe20`, `d90ceb81`, `694ea9b3`) | **met** |
+| 3 | The flip's own tests, written red-first on `status-flip` | `TestNoCharacterIsCreatedHoldingAConditionBlob`, `TestNoCatalogMonsterHoldsATraitBlob`, `TestNothingGivenByAnAbilityIsACondition` | **not met**: none exist |
+| 4 | Sheets offer facts and views | `SheetFactsSuite`, the `HeldStatusView` suite (`6bdb92a7`), and `status`'s `ReadSheet`/`View`/`RulebookSheet` tests | **met** |
+| 5 | Every door has its statuses path, and the walk passes | from `rulebooks/dnd5e/resolution`: `go test -race -count=1 ./...`; `TestWalkSuite` (`TestAFinalizedFighterStrikesACatalogSkeleton`) | **met** at `a6d53c54` (pinned to root `4677cfd0`, not to a flip candidate) |
+| 6 | Unarmored Defense armor class on the statuses path | `TestUnarmoredDefenseTakesTheHigher`, `TestProjectCharacterShowsTheSameArmorClass` | **met** |
+| 7 | Sneak attack dice follow the sheet's level | `TestSneakAttackAtRogueThreeReadsTheSheetsLevel`, `TestSneakAttacksOncePerTurnResetsOnItsHoldersLongRest` | **met** |
+| 8 | Traits answer on the dealt amount | `TestImmunityNegatesDamageThroughTheOwnedFold`, `TestAPoisonImmuneSaverTakesNothingFromASpell`, vulnerability through `TestAFinalizedFighterStrikesACatalogSkeleton` | **met** |
+| 9 | Undead Fortitude on the statuses path | a fortitude test at the damage door (the courier plan's R7 four) | **not met**: no test by that name at `a6d53c54` |
+| 10 | The opportunity attack fires for a created character | `TestLeavingReachOffersTheOpportunityAttack`, `TestAnAskedOpportunityPausesTheStepAndResumes`, `TestADownedReactorTakesNoOpportunityAttack` | **met** for the door. The "finalized character" form (`TestAFinalizedCharacterTakesItsOpportunityAttack`) does not exist: **partly met** |
+| 11 | Only the right creature hears (group 8) | `TestAStatusHeldByABystanderChangesNoAttack`, `TestABystandersStatusChangesNoDamage` | **partly met**: saves and checks (`TestABystandersStatusChangesNoSaveOrCheck`) and the one listener table (`TestEachSubjectIsRaisedAtItsListener`) do not exist |
+| 12 | Session plays on statuses alone | from `rulebooks/dnd5e/session`: `go test -race -count=1 ./...`; `TestALaunchedRunPlaysOnStatusesOnly` (records its attack, `e32c0b61`); `TestNoGameIsPassedWhileStatusesAreOff` | **met** at `31f308ab` (CI pending) |
+| 13 | Session's pieces all merged | P0–P9 commits on `31f308ab` | **met**. P9's concentration-break and area follow-up tests are skipped (`d98c7da0`); they are owed before the flip |
+| 14 | Sheets held by hand in session fixtures | the fixtures that build creatures by hand hold neither system | **not met**: listed in design.md's Open. Each such fixture must be given its statuses, or it tests nothing after the flip |
+| 15 | The switch goes with the flip | `TestTheGameIsAlwaysPassed`, which replaces the switch tests, in session's flip commit, pinned together with root's flip | **not met**: not written. **Ordering trap:** after the flip, a call with no game runs the legacy path with nothing held |
+| 16 | Encounter's sighting shape final | #3138 at `fae711cd` (`SeenCondition` rows); `go test ./...` from `rulebooks/dnd5e/encounter`; session pins it (`f2e7d2b4`) | **met**, pending #3138's review |
+| 17 | rpg-api builds on the flipped pins | in rpg-api: `go build ./... && go test ./internal/...`, with the toolkit pins bumped to the flip pair | **not met**: no flip pair exists yet |
 
 ## Parallel work and order
 
@@ -849,7 +839,7 @@ the next table, is green.
 | `ConcentrationHeld`, `ConcentrationQuery*` | resolution `action.go` | R9 (`Find(.., "concentrating")`, the link); S6 (concentration from Saved/Ended) |
 | `DescribeSelectedRollContributions` | none outside root | R6/R8 (`Tally`'s overlap); Q9 for any sheet display |
 | `GetConditions` (character, monster) | resolution `cast.go`, `contest.go`, `depart.go`, `ended_names.go`, `inform.go`; session `sheets.go` | R2 (the held door loads `Statuses()`); R8, R9, R11 at those doors; S3 |
-| `character/attack_definition.go` (`WeaponAttackOverride`), `IsMartialArtsWeapon` in `spend_profile.go` | through resolution's strike | `status.ReadWield(held, facts)` *new* (M2), called by R6 (the courier) and S3/S5 (session's attack menu); `weapons.IsMonkWeapon` (M1) for the catalogue fact |
+| `character/attack_definition.go` (`WeaponAttackOverride`), `IsMartialArtsWeapon` in `spend_profile.go` | through resolution's strike | `status.ReadWield(held, facts)` *new* (M2), called by R6 (the courier) only; session does not wire it (R49); `weapons.IsMonkWeapon` (M1) for the catalogue fact |
 | `CanMakeMartialArtsBonusAttack` (reads both today) | session `offers.go:449` | M5: statuses only (`Find(Statuses(), "martial_arts")` and `IsMonkWeapon` of the main hand) |
 | `Monster.CostOfDisengage` (reads both today) | session `disengage.go` | M5: statuses only |
 | `StatusView`'s condition rows (`status_view.go`: `DescribeCondition`, `LinkedCondition`, `MarkDetail`) | rpg-api `orchestrators/character/view.go:249`, `v2/character/character_data.go:200` | M3: status rows beside them (`status.View(held)`), produced in play by S3 and out of play by Q11; rpg-api maps them (A1) |
@@ -964,8 +954,8 @@ All in `rulebooks/dnd5e` (root module).
     ([]SourcedUse, error)`, with `SourcedUse{Status, Title string; Use
     Use}`. It returns one entry per status that applies, in held order,
     not merged, so the attack assembly sees who offered what (Martial
-    Arts and Shillelagh on one club). **Built** (`2ea7b412`). R6 and
-    session's attack menu call it.
+    Arts and Shillelagh on one club). **Built** (`2ea7b412`). The courier
+    asks the wield; session does not call it (R49).
   - `View(held Held) []StatusRow`, with
     `StatusRow{Ref *core.Ref; Title, Giver string; Have map[string]int}`
     (`RefOf(id)`, `TitleOf`, `With["giver"]`). **Not built yet.**
