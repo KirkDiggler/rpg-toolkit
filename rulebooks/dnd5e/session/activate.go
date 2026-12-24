@@ -288,7 +288,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		machine resolution.Machine
 		cost    *resolution.Cost
 		// statusApplication names the status the use gives, when it gives
-		// one ([recordActivation] tells that giving by sight of its holder).
+		// one.
 		statusApplication string
 	)
 	if described {
@@ -381,6 +381,13 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		return nil, fmt.Errorf("activate: %w: activation produced %T", ErrInvalidWorld, out.Outcome)
 	}
 
+	// A THING'S GIVING is told by sight of its holder ([recordActivation]);
+	// an ability's own status (Rage's raging) rides its beat like any result.
+	var thingGiving string
+	if selected.declaration.Ability.Giver != nil {
+		thingGiving = statusApplication
+	}
+
 	// Record only after the adopted sheets are durable. RecordActivation's
 	// post-append noticeDown consult must see the same hit points and conditions
 	// the activation produced, matching Attack's save -> record -> commit path.
@@ -391,7 +398,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 			return recordActivation(enc,
 				encounter.MemberID(in.Member), encounter.MemberID(in.Target),
 				encounter.ActivationIdentity{Ref: selected.declaration.Ability.Ref, Name: selected.declaration.Ability.Name},
-				activated.Effects, out.Ended, told, statusApplication)
+				activated.Effects, out.Ended, told, thingGiving)
 		},
 		RecordTellsEnded: true,
 	})
@@ -418,9 +425,10 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 // ONE RULE FOR WHO IS TOLD: a telling goes to its cause's audience, and an
 // ending goes with what caused it. The ability's own results, and what they
 // ended, ride the activation's beat to that beat's audience
-// ([activationInput]). A status a giving gives — a thing's, named by its
-// status application (statusApplicationID), as a line's giving is — is told
-// to whoever sees its holder ([encounter.Encounter.TellGiven]) after the
+// ([activationInput]), Rage's raging among them. A status a used THING
+// gives (thingApplication, the use's status application, statusApplicationID;
+// empty for an ability and for a creature's use) is a giving, as a line's
+// is, and is told to whoever sees its holder ([encounter.Encounter.TellGiven]) after the
 // beat, as the legacy path tells it from the giving's own record
 // ([tellGivenRecord]); and what ended on that holder is told with it, by the
 // same sight ([tellEnded]). Who sees what is the encounter's, never widened
@@ -428,13 +436,13 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 // activation's beat.
 func recordActivation(
 	enc *encounter.Encounter, actor, target encounter.MemberID, ability encounter.ActivationIdentity,
-	effects []resolution.ActivationEffect, ended []encounter.ActivationResult, told concentration, application string,
+	effects []resolution.ActivationEffect, ended []encounter.ActivationResult, told concentration, thingApplication string,
 ) error {
 	results := activationResults(effects)
 	var given, givenEnded []encounter.ActivationResult
-	if application != "" {
+	if thingApplication != "" {
 		results, given = splitResults(results, func(r encounter.ActivationResult) bool {
-			return r.Kind == encounter.ResultConditionApplied && r.Address != nil && r.Address.SourceID == application
+			return r.Kind == encounter.ResultConditionApplied && r.Address != nil && r.Address.SourceID == thingApplication
 		})
 		given = withoutKeptRecords(given)
 		ended, givenEnded = splitResults(ended, func(r encounter.ActivationResult) bool {

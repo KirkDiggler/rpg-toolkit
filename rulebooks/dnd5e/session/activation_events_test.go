@@ -40,12 +40,21 @@ func newActivationEventScene(
 	t *testing.T, alice, bob *character.Data,
 ) *activationEventScene {
 	t.Helper()
+	return launchActivationEventScene(t, false, alice, bob)
+}
+
+// launchActivationEventScene is [newActivationEventScene] with statuses live
+// or not ([session.Config.StatusesLive]).
+func launchActivationEventScene(
+	t *testing.T, live bool, alice, bob *character.Data,
+) *activationEventScene {
+	t.Helper()
 
 	es := &activationEventScene{
 		sessions: newFakeSessions(), encounters: newFakeEncounters(),
 		characters: newFakeCharacters(alice, bob), stream: &actCapture{},
 	}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: es.stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: live, Record: session.DiscardRecord{}, Acts: es.stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: es.sessions, Encounters: es.encounters,
 		Characters: es.characters,
