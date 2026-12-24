@@ -5,6 +5,7 @@ package monster
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 )
 
 // Numbers is the monster's own numbers, by the names a held status reads
@@ -18,10 +19,16 @@ import (
 // monster rather than reading level one, as [Monster.ClassLevels] answers
 // known-and-empty. Each call returns a new map.
 func (m *Monster) Numbers() map[string]int {
+	return numbersOf(m.abilityScores, m.proficiencyBonus)
+}
+
+// numbersOf is a stat block's numbers ([Monster.Numbers]) from its scores
+// and proficiency bonus, for a live sheet and a saved one alike.
+func numbersOf(scores shared.AbilityScores, proficiency int) map[string]int {
 	out := make(map[string]int, 6+1)
 	for _, ability := range abilities.AllAbilities() {
-		out[string(ability)+"_mod"] = m.abilityScores.Modifier(ability)
+		out[string(ability)+"_mod"] = scores.Modifier(ability)
 	}
-	out["proficiency"] = m.proficiencyBonus
+	out["proficiency"] = proficiency
 	return out
 }

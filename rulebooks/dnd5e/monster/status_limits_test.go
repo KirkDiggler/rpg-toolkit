@@ -105,3 +105,24 @@ func (s *MonsterStatusLimitsSuite) TestAStatusRaisesTheMaximumInItsGame() {
 	m.ReadStatusesIn(s.game)
 	s.Equal(13, m.GetMaxHitPoints())
 }
+
+func (s *MonsterStatusLimitsSuite) TestASavedSheetReadsItsSlotsInTheGameItIsGiven() {
+	saved := func(id string) *monster.Data {
+		return &monster.Data{ID: "wolf-1", Name: "Wolf", HitPoints: 11, MaxHitPoints: 11, ArmorClass: 13,
+			Statuses: []status.Data{{ID: id, Link: "giving-" + id}}}
+	}
+	asleep := saved("asleep")
+	s.Zero(asleep.SlotsLeft(coreCombat.ActionStandard), "with no game a site's status fails closed")
+	asleep.ReadStatusesIn(s.game)
+	s.Zero(asleep.SlotsLeft(coreCombat.ActionStandard), "asleep in its game")
+	awake := saved("pack_tactics")
+	s.Equal(1, awake.SlotsLeft(coreCombat.ActionStandard))
+	awake.ReadStatusesIn(s.game)
+	s.Equal(1, awake.SlotsLeft(coreCombat.ActionStandard))
+
+	raw, err := json.Marshal(asleep)
+	s.Require().NoError(err)
+	var back monster.Data
+	s.Require().NoError(json.Unmarshal(raw, &back))
+	s.Zero(back.SlotsLeft(coreCombat.ActionStandard), "decoded again, the game is gone and it fails closed")
+}

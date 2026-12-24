@@ -70,6 +70,10 @@ type Data struct {
 	// [Monster.Statuses] and writes them back with [Monster.SetStatuses].
 	Statuses []status.Data `json:"statuses,omitempty"`
 
+	// statusGame is the game a host gave this saved sheet to read its
+	// statuses in ([Data.ReadStatusesIn]): runtime only, never in JSON.
+	statusGame *status.Game
+
 	// Inventory (potions, items)
 	Inventory []InventoryItemData `json:"inventory,omitempty"`
 
@@ -138,15 +142,15 @@ type ProficiencyData struct {
 
 // SlotsLeft reports how many of a turn's slots this saved sheet has left,
 // answering from Economy, or from a full turn when Economy is nil. It answers
-// zero when the holder cannot act, its held conditions cannot be read, or the
+// zero when the holder cannot act, its held conditions or statuses cannot be
+// read (a site's status with no game set: [Data.ReadStatusesIn]), or the
 // slot is not one of the three turn slots. The sheet is not changed.
 func (d *Data) SlotsLeft(slot coreCombat.ActionType) int {
 	left := accountOf(d.Economy).SlotsLeft(slot)
 	if left == 0 {
 		return 0
 	}
-	cannot, err := cannotActFromConditions(nil, d.Conditions)
-	if err != nil || cannot.CannotAct {
+	if d.cannotActSaved() {
 		return 0
 	}
 	return left
@@ -159,8 +163,7 @@ func (d *Data) SlotsLeft(slot coreCombat.ActionType) int {
 func (d *Data) CapacityLeft(key combat.CapacityType) int {
 	left := accountOf(d.Economy).CapacityLeft(key)
 	if left != 0 && combat.IsActionBankedCapacity(key) {
-		cannot, err := cannotActFromConditions(nil, d.Conditions)
-		if err != nil || cannot.CannotAct {
+		if d.cannotActSaved() {
 			return 0
 		}
 	}

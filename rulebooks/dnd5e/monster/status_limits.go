@@ -28,22 +28,50 @@ func (m *Monster) ReadStatusesIn(g *status.Game) {
 }
 
 // statusLimits is the one choice of system every limit on this sheet
-// makes: its statuses when it holds no condition (live or carried, its
-// traits among them) and holds statuses, read over the game the host gave
-// it ([Monster.ReadStatusesIn]) or the rulebook's; its conditions
-// otherwise. reads is false when the conditions are the system read. err
-// wraps [status.ErrNotInGame] when a held status is not the reading
-// game's.
+// makes ([limitsOf]): its conditions, live or carried (its traits among
+// them), or its statuses over the game the host gave it
+// ([Monster.ReadStatusesIn]).
 func (m *Monster) statusLimits() (limits status.Limits, reads bool, err error) {
-	if len(m.conditions)+len(m.traitData) > 0 || len(m.statuses) == 0 {
+	return limitsOf(len(m.conditions)+len(m.traitData) > 0, m.statuses, m.statusGame, m.Numbers())
+}
+
+// limitsOf is the one choice of system a monster's limits make, live or
+// saved: its statuses when it holds no condition and holds statuses, read
+// over game, or the rulebook's when game is nil; its conditions otherwise.
+// reads is false when the conditions are the system read. err wraps
+// [status.ErrNotInGame] when a held status is not the reading game's.
+func limitsOf(holdsCondition bool, saved []status.Data, game *status.Game, numbers map[string]int) (status.Limits, bool, error) {
+	if holdsCondition || len(saved) == 0 {
 		return status.Limits{}, false, nil
 	}
-	game := m.statusGame
 	if game == nil {
 		game = status.RulebookGame()
 	}
-	limits, err = game.ReadLimits(m.statuses, m.Numbers())
+	limits, err := game.ReadLimits(saved, numbers)
 	return limits, true, err
+}
+
+// ReadStatusesIn gives a saved monster sheet the game its statuses were
+// given in, for [Data.SlotsLeft] and [Data.CapacityLeft], as
+// [Monster.ReadStatusesIn] does a live one: runtime only, never written to
+// JSON (the field is unexported), and gone when the Data is decoded again.
+// The host that reads a saved sheet's slots for play (the NPC drive, the
+// session's own reads) sets it first. nil takes it away.
+func (d *Data) ReadStatusesIn(g *status.Game) {
+	d.statusGame = g
+}
+
+// cannotActSaved is whether a saved sheet's holder cannot act, by the one
+// choice of system [limitsOf] makes; an unreadable condition or status is
+// cannot.
+func (d *Data) cannotActSaved() bool {
+	limits, reads, err := limitsOf(len(d.Conditions) > 0, d.Statuses, d.statusGame,
+		numbersOf(d.AbilityScores, proficiencyBonusOf(d.ProficiencyBonus)))
+	if reads {
+		return err != nil || len(limits.Cannot[status.CanAct]) > 0
+	}
+	cannot, err := cannotActFromConditions(nil, d.Conditions)
+	return err != nil || cannot.CannotAct
 }
 
 // statusCannot is what the held statuses take away of what, by title, in
