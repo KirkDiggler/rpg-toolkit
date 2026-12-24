@@ -70,6 +70,10 @@ type goneRecord struct {
 	Holder string
 	Title  string
 	Gone   generic.Gone
+	// GivenBy is the status whose giving the holder heard when this one
+	// ended, when it ended on that giving ([status.Given]); empty
+	// otherwise.
+	GivenBy string
 	// Saved is the status as it was held when it ended, saved; nil when it
 	// could not be saved. A concentration break reads its spell from it.
 	Saved *status.Data
@@ -174,6 +178,7 @@ func (c *courier) fireAt(ctx context.Context, at courierEvent, only int) (hearin
 	}
 	c.held[at.Holder] = unmarkHeld(after)
 	c.recordGone(at.Holder, held, gone)
+	c.goneOnGiving(len(gone), e)
 	if err := c.linkEnded(ctx, at.Holder, gone, at.Parts); err != nil {
 		return hearing{}, err
 	}
@@ -402,6 +407,20 @@ func (c *courier) recordGone(holder string, before status.Held, gone []generic.G
 	}
 }
 
+// goneOnGiving names, on the last n statuses recorded gone, the status
+// whose giving e is, when e is a giving ([status.Given]) and it says
+// which. An ending's reason "given" then tells which giving ended it
+// ([courier.endedResults]), as the legacy path's "given_<status>" did.
+func (c *courier) goneOnGiving(n int, e generic.Event) {
+	if e.Subject != status.Given || n == 0 {
+		return
+	}
+	by := string(e.Facts[status.FacetStatus])
+	for i := len(c.gone) - n; i < len(c.gone); i++ {
+		c.gone[i].GivenBy = by
+	}
+}
+
 // linkEnded tells everyone who still holds a status with the link of one of
 // gone: each hears [status.LinkEnded] with the link and how many statuses
 // with it the others hold. The hearings cannot pause.
@@ -498,10 +517,21 @@ func (c *courier) endedResults() []encounter.ActivationResult {
 				},
 			},
 			Name:   g.Title,
-			Reason: string(g.Gone.Why),
+			Reason: endedReason(g),
 		})
 	}
 	return out
+}
+
+// endedReason is why g ended as the record tells it: the status's own
+// reason, and for one a giving ended ([status.ReasonGiven] heard on
+// [status.Given]) the status given after it, "given_<status>", as the
+// legacy path named it.
+func endedReason(g goneRecord) string {
+	if g.Gone.Why == status.ReasonGiven && g.GivenBy != "" {
+		return string(status.ReasonGiven) + "_" + g.GivenBy
+	}
+	return string(g.Gone.Why)
 }
 
 // statusActs is every act a step asked for in this call; a nil courier
