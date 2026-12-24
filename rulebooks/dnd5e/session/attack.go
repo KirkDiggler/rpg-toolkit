@@ -532,6 +532,12 @@ func translateResolution(err error) error {
 		return fmt.Errorf("%w: %v", ErrArmorInFight, err)
 	case errors.Is(err, resolution.ErrBadEquip):
 		return fmt.Errorf("%w: %v", ErrBadEquip, err)
+	case errors.Is(err, resolution.ErrCannotAct):
+		// Before ErrCannotPay, which wraps it: a payer a held status says
+		// cannot act is refused for the hold, not for an empty economy. The
+		// payer and the statuses ride along as text; the named refusal is
+		// built where the cast is known (Manager.resolve).
+		return fmt.Errorf("%w: %v", ErrCannotAct, err)
 	case errors.Is(err, resolution.ErrCannotPay):
 		// The PLAYER-FACING one, and the reason it is not folded in with the two
 		// below. An actor who spent what they had is a fact about the game, and

@@ -107,7 +107,6 @@ func TestTurnEndSaveRows(t *testing.T) {
 			"turn_ended alice", "save alice wis dice=[1] total=2 dc=13 beaten=false Frightened",
 		}},
 		{"passed save is told before the ending", 20, 0, []string{
-			// Save reason waits on the root's saved/save_failed words (ruling C); on statuses today it reads "rule".
 			"turn_ended alice", "save alice wis dice=[20] total=21 dc=13 beaten=true Frightened", "removed alice Frightened saved",
 		}},
 	} {
@@ -153,7 +152,6 @@ func TestDamageSaveRows(t *testing.T) {
 		seen []string
 	}{
 		{"failed save is between the hit and ending", 1, []string{
-			// Save reason waits on the root's saved/save_failed words (ruling C); on statuses today it reads "rule".
 			"hit sparrer->alice", "save alice con dice=[1] total=3 dc=10 beaten=false Dazed", "removed alice Dazed save_failed",
 		}},
 		{"passed save follows the hit without an ending", 20, []string{

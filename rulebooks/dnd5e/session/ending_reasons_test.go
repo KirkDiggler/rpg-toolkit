@@ -21,10 +21,9 @@ import (
 // is read where the statuses path tells it (ending-reasons map, ruling B):
 //
 //   - given: an ending heard on a giving is told "given_<status>" on both
-//     paths (the courier names the giving, spine f73336ef: until session pins
-//     it, the statuses path tells "given" and these rows fail there). A count
-//     halved to nothing by a giving is "given" on the statuses path. Which
-//     giving it was is also pinned by the test's own verb and story rows.
+//     paths (the courier names the giving). A count halved to nothing by a
+//     giving is "given" on the statuses path. Which giving it was is also
+//     pinned by the test's own verb and story rows.
 //   - expired: which count lapsed is the lapse the session armed, read by its
 //     count name from the lapses saved around the ending ([endedCounts]).
 //
@@ -61,7 +60,7 @@ var (
 )
 
 // givenEnding is a status ended by a giving of the status id: "given_<id>" on
-// both paths (the statuses path from the courier pin, spine f73336ef).
+// both paths.
 func givenEnding(id string) ending {
 	return ending{legacy: "given_" + id, word: "given_" + id}
 }

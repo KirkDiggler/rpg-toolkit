@@ -43,11 +43,18 @@ func newSleepScene(t *testing.T, actor *character.Data, fight bool) *sleepScene 
 
 func newSleepSceneWithDriver(t *testing.T, actor *character.Data, fight bool, driver session.TurnDriver) *sleepScene {
 	t.Helper()
+	return launchSleepScene(t, actor, fight, driver, false)
+}
+
+// launchSleepScene is [newSleepSceneWithDriver] with statuses live or not
+// ([session.Config.StatusesLive]).
+func launchSleepScene(t *testing.T, actor *character.Data, fight bool, driver session.TurnDriver, live bool) *sleepScene {
+	t.Helper()
 	ctx := context.Background()
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
 	chars := newFakeCharacters(actor, castingCleric())
 	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		StatusesLive: live, Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: driver, Sessions: sessions, Encounters: encounters, Characters: chars,
 	})
