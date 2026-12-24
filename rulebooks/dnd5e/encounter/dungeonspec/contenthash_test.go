@@ -145,7 +145,11 @@ import (
 // rpg-project#1845 EDIT: the canonical bytes differ only in the three weapon
 // field names on templates and monster placements.
 // Old: 7cb78df811d4ffbcd23c3fe45da8896bb025f8c0b660792979a4f273bf9b1832.
-const castleContentHash = "e4361d0d9006823c7cef449692394783b5b95c7c32a5d16fe0e556023d47f864"
+//
+// Repeat-giving words EDIT: the castle's statuses write `again: refused`
+// where they wrote `again: ignored`, the root's renamed word.
+// Old: e4361d0d9006823c7cef449692394783b5b95c7c32a5d16fe0e556023d47f864.
+const castleContentHash = "a998f9810cbb6bb814a885c575bf156279263782cb998aac4ad0df3e231a9ff2"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()
@@ -183,14 +187,14 @@ func TestTheCastlesContentHashIsPinned(t *testing.T) {
 // stays quick.
 func TestTheContentHashNamesAStatus(t *testing.T) {
 	t.Parallel()
-	const fed = "    again: ignored\n    when_given:\n      - heal: 2\n"
-	vault := vaultWithAStatus(t, "    again: ignored\n", fed)
+	const fed = "    again: refused\n    when_given:\n      - heal: 2\n"
+	vault := vaultWithAStatus(t, "    again: refused\n", fed)
 	v := contentHashOf(t, vault)
 	require.Equal(t, v, contentHashOf(t, vault), "two compiles of one file")
 	require.NotEqual(t, v, contentHashOf(t, hashEdited(t, vault, "name: Rested", "name: Rested Well")), "a status's name")
 	require.NotEqual(t, v, contentHashOf(t, hashEdited(t, vault, "- ends_on: rest", "- ends_on: run")), "a status's maintenance")
 	require.NotEqual(t, v, contentHashOf(t, hashEdited(t, vault, "- heal: 2", "- heal: 3")), "a status's when_given")
-	require.NotEqual(t, v, contentHashOf(t, hashEdited(t, vault, fed, "    again: ignored\n")), "whether a status has a when_given")
+	require.NotEqual(t, v, contentHashOf(t, hashEdited(t, vault, fed, "    again: refused\n")), "whether a status has a when_given")
 	require.Equal(t, v, contentHashOf(t, hashEdited(t, vault, "    when_given:\n      - heal: 2\n", "    when_given: [ { heal: 2 } ]\n")),
 		"a status's layout is not content")
 }

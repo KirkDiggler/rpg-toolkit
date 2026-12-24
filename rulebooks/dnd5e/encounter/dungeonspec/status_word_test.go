@@ -24,13 +24,13 @@ const drunkStatuses = `statuses:
     changes:
       - armor_class: -1
     maintenance: [ { ends_on: rest } ]
-    again: ignored
+    again: refused
   sober-ish:
     name: Sober-ish
     changes:
       - armor_class: 1
     maintenance: [ { ends_on: rest } ]
-    again: ignored
+    again: refused
 `
 
 // statusSite is the small site: the statuses given (or none), and a routine

@@ -429,7 +429,7 @@ statuses:
       - initiative: 1
     maintenance:
       - ends_on: run
-    again: ignored
+    again: refused
   feasted:
     name: Feasted
     changes:
@@ -438,7 +438,7 @@ statuses:
       - heal: 2
     maintenance:
       - ends_on: run
-    again: ignored
+    again: refused
   # Hand edit (rpg-project#1036): the Keep design's chapel benefit. Praying at
   # the altar gives advantage on ability checks, and not on attacks or saving
   # throws, until the run ends. It does not stack with itself.
@@ -448,7 +448,7 @@ statuses:
       - advantage: checks
     maintenance:
       - ends_on: run
-    again: ignored
+    again: refused
   # Hand edit (rpg-project#990), a small proof scene for the Keep's hold: the
   # great hall guard stops a speaker who tries to shoulder past him. Held, the
   # speaker cannot move by their own will; they can still speak and fight,
@@ -463,7 +463,7 @@ statuses:
       - ends_on: relocated
       - ends_on: fight starts
       - ends_on: run
-    again: ignored
+    again: refused
 exits:
   - id: postern
     cell:

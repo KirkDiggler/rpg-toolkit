@@ -27,7 +27,7 @@ func TestAnAuthoredStatusWordIsReadBackAsHoldingIt(t *testing.T) {
 			"        - { when: { not: { status: drunk } }, hold: {} }\n", 1)
 	source = strings.Replace(source, "room:\n  version: 3",
 		"statuses:\n  drunk:\n    name: Drunk\n    changes:\n      - armor_class: -1\n"+
-			"    maintenance: [ { ends_on: rest } ]\n    again: ignored\nroom:\n  version: 3", 1)
+			"    maintenance: [ { ends_on: rest } ]\n    again: refused\nroom:\n  version: 3", 1)
 	rb, err := readback.Of([]byte(source))
 	require.NoError(t, err)
 
@@ -52,7 +52,7 @@ func TestTheSiteReadBackDoesNotSayWhoKeepsAStatus(t *testing.T) {
 	require.NoError(t, err)
 	const room = "room:\n  version: 3"
 	const status = "statuses:\n  rested:\n    name: Rested\n    changes: [ { advantage: saves } ]\n" +
-		"    maintenance: [ { ends_on: rest } ]\n    again: ignored\n"
+		"    maintenance: [ { ends_on: rest } ]\n    again: refused\n"
 	require.Equal(t, 1, strings.Count(string(raw), room))
 	said := func(keptBy string) string {
 		t.Helper()

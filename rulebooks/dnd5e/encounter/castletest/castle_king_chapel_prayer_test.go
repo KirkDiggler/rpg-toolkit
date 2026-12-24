@@ -8,7 +8,7 @@ package castletest
 // does it a status an author wrote, advantage on ability checks until the run
 // ends. The grant is returned on the interaction for the session to give. The
 // encounter does not decide whether it stacks: that is the status's own
-// `again: ignored`, said in the author's words and carried through.
+// `again: refused`, said in the author's words and carried through.
 
 import (
 	"testing"
@@ -26,7 +26,7 @@ const (
 	theSecondPraying = encounter.MemberID("pilgrim")
 
 	prayedStatus = `{"name":"Prayed","changes":[{"advantage":"checks"}],` +
-		`"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+		`"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 )
 
 // besideTheAltar is a chapel floor cell next to the altar, which stands on
@@ -86,7 +86,7 @@ func TestMadKingThePrayerIsGivenOnceToEachWhoPrays(t *testing.T) {
 	}
 
 	// The same player praying again is still returned a grant: whether it
-	// stacks is the rules' `again: ignored`, not the encounter's to decide.
+	// stacks is the rules' `again: refused`, not the encounter's to decide.
 	again := s.prays(hero)
 	require.NotEmpty(t, again.Statuses, "the encounter returns the grant; the rules decide whether it stacks")
 	for _, given := range again.Statuses {

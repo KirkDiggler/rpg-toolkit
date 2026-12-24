@@ -167,7 +167,7 @@ func TestAStatesStatusIsSaid(t *testing.T) {
 	require.Equal(t, 1, strings.Count(src, table))
 	require.Equal(t, 1, strings.Count(src, "\nbehaviorDefinitions:\n"))
 	src = strings.Replace(src, "\nbehaviorDefinitions:\n", "\nstatuses:\n  seized:\n    name: Seized\n    changes:\n"+
-		"      - advantage: saves\n    maintenance:\n      - ends_on: rest\n    again: ignored\nbehaviorDefinitions:\n", 1)
+		"      - advantage: saves\n    maintenance:\n      - ends_on: rest\n    again: refused\nbehaviorDefinitions:\n", 1)
 	src = strings.Replace(src, table, "    outcomes:\n      alert:\n        - apply_status: { status: seized, to: the_one_named, until: { rounds: 3 } }\n"+
 		"        - apply_status: { status: seized, to: party_in_sight }\n"+table, 1)
 	rb, err := readback.Of([]byte(src))

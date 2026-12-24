@@ -36,7 +36,7 @@ func TestMadKingHelpingTheCookLeavesTheSpeakerWarmedUp(t *testing.T) {
 		require.Equal(t, hero, given.Member, "the speaker is given it")
 		require.Equal(t, "warmed-up", given.Grant.ID)
 		require.JSONEq(t, `{"name":"Warmed up","changes":[{"initiative":1}],`+
-			`"maintenance":[{"ends_on":"run"}],"again":"ignored"}`, string(given.Grant.Status))
+			`"maintenance":[{"ends_on":"run"}],"again":"refused"}`, string(given.Grant.Status))
 	}
 	require.Contains(t, won.saidBy(hero, kingCook), "Bless you. Here, eat.")
 
@@ -65,7 +65,7 @@ func TestMadKingTastingTheFeastLeavesTheSpeakerFeasted(t *testing.T) {
 		require.Equal(t, hero, given.Member, "the speaker is given it")
 		require.Equal(t, "feasted", given.Grant.ID)
 		require.JSONEq(t, `{"name":"Feasted","changes":[{"max_hit_points":2}],"when_given":[{"heal":2}],`+
-			`"maintenance":[{"ends_on":"run"}],"again":"ignored"}`, string(given.Grant.Status),
+			`"maintenance":[{"ends_on":"run"}],"again":"refused"}`, string(given.Grant.Status),
 			"when_given is carried through, unread")
 	}
 	require.Contains(t, tasted.saidBy(hero, kingCook), "Go on, then. One plate, mind.")

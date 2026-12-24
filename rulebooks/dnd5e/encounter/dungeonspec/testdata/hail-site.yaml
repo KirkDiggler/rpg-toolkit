@@ -31,7 +31,7 @@ statuses:
         when: { ability: charisma }
     maintenance:
       - ends_on: rest
-    again: ignored
+    again: refused
 room:
   version: 3
   id: room-1

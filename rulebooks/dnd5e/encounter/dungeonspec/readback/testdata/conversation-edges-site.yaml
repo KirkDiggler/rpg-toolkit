@@ -26,7 +26,7 @@ statuses:
         when: { ability: charisma }
     maintenance:
       - ends_on: rest
-    again: ignored
+    again: refused
 intel:
   - id: invitation
     reveals:

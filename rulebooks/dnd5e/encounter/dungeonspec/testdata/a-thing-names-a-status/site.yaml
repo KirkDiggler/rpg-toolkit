@@ -21,13 +21,13 @@ statuses:
       - advantage: checks
         when: { ability: strength }
     maintenance: [ { ends_on: rest } ]
-    again: ignored
+    again: refused
   ox-hide:
     name: Ox hide
     changes:
       - armor_class: 1
     maintenance: [ { ends_on: rest } ]
-    again: ignored
+    again: refused
 room:
   version: 3
   id: room-1

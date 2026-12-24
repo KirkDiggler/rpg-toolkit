@@ -29,7 +29,7 @@ import (
 //	      - heal: 2
 //	    maintenance:
 //	      - ends_on: run
-//	    again: ignored
+//	    again: refused
 //	    kept_by: giver
 //
 // A status writes `name`, and `changes`, `when_given`, both, or neither with

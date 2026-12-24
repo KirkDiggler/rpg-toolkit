@@ -19,11 +19,11 @@ import (
 
 const (
 	stateStatusID    = "marched-to-the-cells"
-	stateStatusBlock = `{"again":"ignored","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"name":"Marched"}`
+	stateStatusBlock = `{"again":"refused","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"name":"Marched"}`
 
 	// stateStatusDeclared is the site's one declared status.
 	stateStatusDeclared = "statuses:\n  " + stateStatusID + ":\n    name: Marched\n    changes:\n      - advantage: saves\n" +
-		"    maintenance:\n      - ends_on: rest\n    again: ignored\n"
+		"    maintenance:\n      - ends_on: rest\n    again: refused\n"
 
 	// stateStatusWords is how a refusal lists who a state's status can be given
 	// to: the table's words at `state.apply_status.to`, each with its label.

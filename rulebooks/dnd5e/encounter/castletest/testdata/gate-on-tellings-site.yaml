@@ -180,7 +180,7 @@ statuses:
       - ends_on: relocated
       - ends_on: fight starts
       - ends_on: run
-    again: ignored
+    again: refused
 conversations:
   the-gate:
     lines:
