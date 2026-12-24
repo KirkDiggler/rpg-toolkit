@@ -247,6 +247,7 @@ func (r *castStatusResumed) Start(ctx context.Context, cast *Participants) (Step
 	m, f := r.cast, r.frozen
 	m.cast = cast
 	cast.courier.chooser = m.chooser
+	cast.courier.useRoller(m.roller)
 	m.outcome = f.Outcome
 	from := f.Index
 	switch f.Phase {

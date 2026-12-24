@@ -137,6 +137,7 @@ func (m *movementMachine) statusStart(_ context.Context, cast *Participants) (St
 		}
 	}
 	st := &statusMove{m: m, chooser: &reactionChooser{reactions: m.in.Reactions, attacks: map[string]combatActions.Definition{}}}
+	m.cast.courier.useRoller(m.in.Roller)
 	return Gather{
 		name: fmt.Sprintf("move %s from (%v,%v) to (%v,%v), heard",
 			m.in.Mover, m.in.From.X, m.in.From.Y, m.in.To.X, m.in.To.Y),

@@ -48,6 +48,7 @@ func (m *effectMachine) perCallShape() {}
 func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (Step, error) {
 	m.due = nil
 	cast.courier.chooser = m.chooser
+	cast.courier.useRoller(m.roller)
 	profile := m.definition.Effect
 	if profile.Status == nil {
 		if profile.Healing != nil {
