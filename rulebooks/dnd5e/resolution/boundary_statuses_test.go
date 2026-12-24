@@ -22,6 +22,7 @@ import (
 //	counter    a count on a status with no link
 //	lapsing    ends on a lapsed "spell" count
 //	turnsaver  asks its holder a Con save at the holder's turn end
+//	failsaver  asks its holder a Con save at the holder's turn end; ends on a failure
 //	turnoffer  offers its holder something at the holder's turn end
 //	arrived    says "arrived" when relocated, "fight" when a fight starts
 //	runner     ends when the run ends
@@ -36,6 +37,9 @@ const boundarySite = `{
   "turnsaver": {"again": "replace", "effects": [
     {"on": ["turn_end"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "shake"}]},
     {"on": ["save_result"], "when": [{"for": ["shake"], "save": ["passed"]}], "do": [{"kind": "show", "words": "shaken off"}]}]},
+  "failsaver": {"again": "replace",
+    "ends": [{"on": ["save_result"], "when": [{"for": ["hold"], "save": ["failed"]}]}],
+    "effects": [{"on": ["turn_end"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "hold"}]}]},
   "turnoffer": {"again": "replace", "effects": [{"on": ["turn_end"], "do": [{"kind": "offer", "to": "holder", "for": "go"}]}]},
   "arrived": {"again": "replace", "effects": [
     {"on": ["relocated"], "do": [{"kind": "show", "words": "arrived"}]},
@@ -356,4 +360,18 @@ func (s *BoundaryStatusesTestSuite) TestACreatureHoldingAStatusLoadsAtARest() {
 
 	_, err = ShortRest(s.ctx, &ShortRestInput{Character: s.scenes.member(heroID, runner).Character})
 	s.Require().ErrorIs(err, ErrNoGame, "with no game a held status is refused, never dropped")
+}
+
+func (s *BoundaryStatusesTestSuite) TestAFailedTurnEndSaveEndsItsStatus() {
+	cast := s.scenes.member(heroID, status.Data{ID: "failsaver"})
+	end := []encounter.Boundary{turn(encounter.TurnEnded, heroID)}
+
+	out, err := s.cross(&BoundaryInput{Crossed: end, Roller: &sequenceRoller{singles: []int{1}}}, cast)
+	s.Require().NoError(err)
+	s.Equal([][3]string{{heroID, ref("failsaver"), "rule"}}, boundaryEnded(out), "a natural 1 fails DC 10 and ends it")
+	s.Empty(held(out, heroID))
+
+	out, err = s.cross(&BoundaryInput{Crossed: end, Roller: &sequenceRoller{singles: []int{19}}}, cast)
+	s.Require().NoError(err)
+	s.Empty(boundaryEnded(out), "a pass keeps it")
 }
