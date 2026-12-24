@@ -16,10 +16,10 @@ import (
 
 // paused_save_statuses_test.go: a save a status asks of a seated attacker
 // who holds a Resistance die pauses for that die, and the resume lands what
-// the save decided. Across the two calls nothing is told twice but the
-// activation the damage makes: the take was told when the first call paused,
-// and the damage, with no take before it in the resuming call, is told as an
-// activation of its own (the results-only tell is still to come).
+// the save decided. Across the two calls nothing is told twice: a take told
+// when its call paused is not told again, and what the resume decided for it
+// (its save, its damage) is told as its results
+// ([resolution.StatusAct.Continues]).
 
 // pausedCase is one row of the paused-save tables: whether the cleric is
 // seated (asked) and whether the attacker takes the Resistance die.
@@ -150,11 +150,9 @@ func (s *CastSuite) requireDieSpent(told []witnessed, taken bool) {
 // seated, taken at once when not) asks aaron's Dexterity save, and the save
 // pauses for his die. Answering lands the save and the lightning: the hit,
 // the save, the damage and the die are each told once across the calls.
-// Wrath's activation is told twice: once as her take, when the call that
-// took it paused, and once for its damage, which the resuming call reports
-// with no take before it. That second beat reads to a table as "the cleric
-// activated Wrath of the Storm at aaron" again, carrying the save and the
-// lightning.
+// Wrath's activation is told once, when the call that took it paused; the
+// resume tells its save and lightning as its results, with no second
+// activated beat.
 func (s *CastSuite) TestAWrathSaveTheAttackerMayResistPausesForHisDieOnStatuses() {
 	for _, c := range pausedCases {
 		s.Run(c.name, func() {
@@ -185,8 +183,8 @@ func (s *CastSuite) TestAWrathSaveTheAttackerMayResistPausesForHisDieOnStatuses(
 			s.Equal(1, countBeats(told, func(b witnessed) bool { return b.Beat == string(encounter.OutcomeStruck) }), "the hit is told once")
 			s.Equal(1, countBeats(told, savedFrom("wrath_of_the_storm")), "the save is told once")
 			s.Require().Equal(1, countBeats(told, resultKind("damage-applied")), "the lightning is told once")
-			s.Equal(2, countBeats(told, activatedBy("wrath_of_the_storm")),
-				"the take, and the damage's own activation in the resuming call (the open results-only tell)")
+			s.Equal(1, countBeats(told, activatedBy("wrath_of_the_storm")),
+				"the take is told once: the resume tells its save and damage as its results")
 			damage := told[slices.IndexFunc(told, resultKind("damage-applied"))]
 			result := damage.Fields["result"].(map[string]any)
 			s.Equal("aaron", result["target"])

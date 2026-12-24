@@ -41,6 +41,11 @@ type statusTelling struct {
 	Save *encounter.CastSave
 	// Results are what it did ([resolution.StatusAct.Damage]), in order.
 	Results []encounter.ActivationResult
+	// ConcentrationChecks and ConcentrationBreaks are what its damage did to
+	// a concentrating target ([resolution.StatusAct.ConcentrationChecks]),
+	// told behind its results, once.
+	ConcentrationChecks []encounter.ConcentrationCheck
+	ConcentrationBreaks []encounter.ConcentrationBreak
 	// Continues says its activation was told in an earlier call, when the
 	// call that took it paused ([resolution.StatusAct.Continues]): its save
 	// and results are what the resume decided, and are told as results of
@@ -63,6 +68,8 @@ type statusTelling struct {
 //     telling of the take as it was told, marked Continues ([tellContinued]).
 //     With neither, it is told as a telling of its own, tied to the same
 //     holder and status, on whom it landed.
+//     Either way the concentration it checked or broke rides with it
+//     ([resolution.StatusAct.ConcentrationChecks]), told behind its results.
 //   - A MOVE ([resolution.StatusAct.Move]) is refused: no verb carries out
 //     a move a status directs ([ErrUnlandedAct]).
 //   - WHAT A STATUS DOES WHEN GIVEN (fade out, words, fade in, rounds,
@@ -99,6 +106,8 @@ func checkActs(carried whenGivenCarried, acts []resolution.StatusAct) ([]statusT
 				at = len(told) - 1
 			}
 			told[at].Results = append(told[at].Results, *act.Damage)
+			told[at].ConcentrationChecks = append(told[at].ConcentrationChecks, act.ConcentrationChecks...)
+			told[at].ConcentrationBreaks = append(told[at].ConcentrationBreaks, act.ConcentrationBreaks...)
 		case act.Move != nil:
 			return nil, fmt.Errorf("%w: %s's %s moves them (%s from %q), and no verb carries out a move a status directs",
 				ErrUnlandedAct, act.Holder, act.Status, act.Move.Policy, act.Move.AnchorID)
@@ -141,11 +150,13 @@ func recordTakes(enc *encounter.Encounter, told []statusTelling) error {
 			continue
 		}
 		if _, err := enc.RecordActivation(&encounter.RecordActivationInput{
-			Actor:   encounter.MemberID(t.Actor),
-			Target:  encounter.MemberID(t.Target),
-			Ability: encounter.ActivationIdentity{Ref: t.Ref, Name: t.Name},
-			Save:    t.Save,
-			Results: t.Results,
+			Actor:               encounter.MemberID(t.Actor),
+			Target:              encounter.MemberID(t.Target),
+			Ability:             encounter.ActivationIdentity{Ref: t.Ref, Name: t.Name},
+			Save:                t.Save,
+			Results:             t.Results,
+			ConcentrationChecks: t.ConcentrationChecks,
+			ConcentrationBreaks: t.ConcentrationBreaks,
 		}); err != nil {
 			return fmt.Errorf("%s's %s taken: %w", t.Actor, t.Name, translate(err))
 		}
@@ -154,20 +165,19 @@ func recordTakes(enc *encounter.Encounter, told []statusTelling) error {
 }
 
 // tellContinued tells a continued telling ([statusTelling.Continues]): the
-// save and results a resume decided for a take told in an earlier call.
-// They belong to that call's activation, through the encounter's
-// results-only tell; until the encounter has it, they are told as an
-// activation of their own, on the take's target, which reads as the take
-// told again.
+// save, results and concentration a resume decided for a take told in an
+// earlier call, as results of that call's activation, with no activated
+// beat of their own ([encounter.Encounter.TellActivationResults]).
 //
 // Errors: the encounter's refusal of a beat.
 func tellContinued(enc *encounter.Encounter, t statusTelling) error {
-	if _, err := enc.RecordActivation(&encounter.RecordActivationInput{
-		Actor:   encounter.MemberID(t.Actor),
-		Target:  encounter.MemberID(t.Target),
-		Ability: encounter.ActivationIdentity{Ref: t.Ref, Name: t.Name},
-		Save:    t.Save,
-		Results: t.Results,
+	if _, err := enc.TellActivationResults(&encounter.TellActivationResultsInput{
+		Actor:               encounter.MemberID(t.Actor),
+		Ability:             encounter.ActivationIdentity{Ref: t.Ref, Name: t.Name},
+		Save:                t.Save,
+		Results:             t.Results,
+		ConcentrationChecks: t.ConcentrationChecks,
+		ConcentrationBreaks: t.ConcentrationBreaks,
 	}); err != nil {
 		return fmt.Errorf("%s's %s continued: %w", t.Actor, t.Name, translate(err))
 	}

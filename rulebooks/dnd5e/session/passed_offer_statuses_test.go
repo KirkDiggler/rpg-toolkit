@@ -111,7 +111,9 @@ func (s *MonsterTurnTestSuite) TestAFortitudeSaveThatCannotAskTheDieTellsTheHold
 // die, and he declines. The lightning then asks his concentration save
 // inside the status's damage, where nobody can be asked: the die is passed
 // over, the save fails on its own and breaks the hold, and aaron alone is
-// shown the die could not be asked. The die is not spent.
+// shown the die could not be asked. The die is not spent. The check and the
+// break ride the lightning ([resolution.StatusAct.ConcentrationChecks]):
+// each is told once, after it.
 func (s *CastSuite) TestAConcentrationSaveOnWrathsDamageTellsTheHolderOnStatuses() {
 	s.sceneWithAllies(armedFighter("aaron"), []*character.Data{s.tempestSheet()}, 6, 15, 1, 4, 5, 1, 3, 3, 3)
 	s.onStatuses()
@@ -129,7 +131,12 @@ func (s *CastSuite) TestAConcentrationSaveOnWrathsDamageTellsTheHolderOnStatuses
 
 	told := s.toldAll("cleric", "aaron")
 	requirePassedShownTo(s.T(), told, "aaron")
-	s.Equal(1, countBeats(told, func(b witnessed) bool { return b.Beat == "concentration_ended" }), "the save failed without the die")
+	ended := func(b witnessed) bool { return b.Beat == "concentration_ended" }
+	s.Require().Equal(1, countBeats(told, ended), "the save failed without the die, and the break is told once")
+	s.Require().Equal(1, countBeats(told, savedFrom(status.ConcentratingID)), "one concentration check")
+	lightning := slices.IndexFunc(told, resultKind("damage-applied"))
+	s.Less(lightning, slices.IndexFunc(told, savedFrom(status.ConcentratingID)), "the check reads after the lightning that asked it")
+	s.Less(lightning, slices.IndexFunc(told, ended), "the break reads after the lightning that caused it")
 	s.False(s.holdsStatus("aaron", status.ConcentratingID))
 	s.True(s.holdsStatus("aaron", "resistance"), "the die was never asked, so it is not spent")
 	for _, beat := range beatsNamed(storyBeats(s.T(), s.mgr, "sess", "cleric"), encounter.BeatShown) {

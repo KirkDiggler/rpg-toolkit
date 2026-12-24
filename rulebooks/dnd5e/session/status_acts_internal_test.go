@@ -177,6 +177,23 @@ func (s *StatusActsSuite) TestDamageThatContinuesAnEarlierTakeIsMarkedContinued(
 	s.Equal(told, after, "it follows the record, as the take it continues did")
 }
 
+// TestConcentrationADamageActCausedRidesItsTelling: the concentration a
+// status's damage checked and broke travels on its act and is told behind
+// that damage, in the telling it joins.
+func (s *StatusActsSuite) TestConcentrationADamageActCausedRidesItsTelling() {
+	check := encounter.ConcentrationCheck{Save: encounter.CastSave{Saver: "aaron"}}
+	broke := encounter.ConcentrationBreak{Caster: "aaron"}
+	told, err := checkActs(whenGivenCarried{}, []resolution.StatusAct{
+		{Taken: &resolution.TakenOffer{By: "cleric", Ref: wrathRef, Name: "Wrath of the Storm", Target: "aaron"}},
+		{Holder: "cleric", Status: "wrath_of_the_storm", Damage: wrathDamage("aaron", 9),
+			ConcentrationChecks: []encounter.ConcentrationCheck{check}, ConcentrationBreaks: []encounter.ConcentrationBreak{broke}},
+	})
+	s.Require().NoError(err)
+	s.Require().Len(told, 1)
+	s.Equal([]encounter.ConcentrationCheck{check}, told[0].ConcentrationChecks)
+	s.Equal([]encounter.ConcentrationBreak{broke}, told[0].ConcentrationBreaks)
+}
+
 // TestAGatingSaveIsSplitFromTheRest: a save that decided whether the act
 // after it happened is told before the record; the rest after, each in
 // order.
