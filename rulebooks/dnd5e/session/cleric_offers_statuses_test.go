@@ -123,7 +123,8 @@ func fogConcentration() []status.Data {
 // asks Wrath of the Storm when the first swing's roll hits, before its damage
 // (the legacy chain asked after it), so the window stands on that hit with
 // nothing of the swing told yet. Declining lands the first swing, her failed
-// save and the break, the cloud closing behind it, then the second swing.
+// save and the break, the cloud closing behind it; the second swing's hit
+// asks again, and declining that lands it.
 func (s *MonsterTurnTestSuite) TestAPostHitInsideAMultiattackPausesAndResumesOnStatuses() {
 	ctx := context.Background()
 	fighter := armedFighter("fighter")
@@ -173,9 +174,16 @@ func (s *MonsterTurnTestSuite) TestAPostHitInsideAMultiattackPausesAndResumesOnS
 		s.T().Skipf("resolution 275bb16b: a status offer frozen inside a monster's sequence cannot be resumed "+
 			"(waits on the courier's sequence resume of strike.status_offer): %v", err)
 	}
-	s.Equal([]string{"struck", "saved", "concentration_ended", "struck"}, swingTrain(s.storyBeats(mgr, "fighter")),
-		"the declined hit lands, its failed save breaks the concentration, and the second swing follows")
+	s.Equal([]string{"struck", "saved", "concentration_ended"}, swingTrain(s.storyBeats(mgr, "fighter")),
+		"the declined hit lands, and its failed save breaks the concentration")
 	areas, err := mgr.Areas(ctx, &session.ViewInput{Session: "sess", Member: "fighter"})
 	s.Require().NoError(err)
 	s.Empty(areas, "the cloud closes behind the swing that broke the concentration")
+
+	again := currentDeclaration(s.T(), mgr, "sess", "fighter", session.VerbReact)
+	s.Require().NotEqual(react.ID, again.ID, "the second swing's hit asks again")
+	_, err = mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "fighter", DeclarationID: again.ID, Answer: session.Decline()})
+	s.Require().NoError(err)
+	s.Equal([]string{"struck", "saved", "concentration_ended", "struck"}, swingTrain(s.storyBeats(mgr, "fighter")),
+		"the second swing lands, and nothing from the first is told again")
 }
