@@ -287,21 +287,40 @@ type LoadOutput struct {
 // whatever [Game.Give] refuses, on a saved resource the status no longer
 // declares, and on a count outside 0 to its Max.
 //
-// A saved world status ([IsWorldID]) whose entry is not on the game's
-// world list loads INERT rather than failing: missing is simply missing,
-// and one creature's stale status must not refuse every verb that loads
-// her. See [IsGone]. A rulebook or site id the game does not have is still
-// refused.
+// A saved world status ([IsWorldID]) loads INERT rather than failing when
+// its entry is not on the game's world list ([IsGone]), or when its entry
+// is there and compiles but what it was saved with no longer fits it (a
+// count for a resource it no longer declares, a hole it no longer has or
+// a key it no longer reads, a value of the wrong kind, a count outside its
+// bounds: anything this load or [Game.Give] refuses of the saved data;
+// [IsChanged]). A world entry is edited while games run, and one
+// creature's stale status must not refuse every verb that loads her. An
+// entry that does not compile at all is refused, as are a rulebook's or a
+// site's status the game does not have or that does not fit.
 func (g *Game) Load(in *LoadInput) (*LoadOutput, error) {
 	if in == nil {
 		return nil, errors.New("status: a load needs an input")
 	}
 	saved := in.Saved
 	if IsWorldID(saved.ID) {
-		if _, ok, err := g.lookup(saved.ID); err == nil && !ok {
-			return &LoadOutput{Status: gone(saved)}, nil
+		_, ok, err := g.lookup(saved.ID)
+		switch {
+		case err != nil:
+		case !ok:
+			return &LoadOutput{Status: inert(saved, GoneDetail)}, nil
+		default:
+			out, err := g.load(saved)
+			if err != nil {
+				return &LoadOutput{Status: inert(saved, ChangedDetail)}, nil
+			}
+			return out, nil
 		}
 	}
+	return g.load(saved)
+}
+
+// load is [Game.Load] of saved, every refusal an error.
+func (g *Game) load(saved Data) (*LoadOutput, error) {
 	given, err := g.Give(&GiveInput{ID: saved.ID, With: saved.With})
 	if err != nil {
 		return nil, err
