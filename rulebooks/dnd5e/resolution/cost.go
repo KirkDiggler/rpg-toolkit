@@ -190,6 +190,9 @@ func payAtTheDoorFrom(ctx context.Context, cost *Cost, budget combat.PoolSource,
 	if err != nil {
 		return err
 	}
+	if err := cannotAct(cast, cost); err != nil {
+		return err
+	}
 
 	if mon != nil {
 		// A monster is charged through the same gate a character is: its own
