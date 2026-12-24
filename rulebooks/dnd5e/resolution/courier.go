@@ -33,10 +33,14 @@ const courierStepLimit = 100
 const courierMark = "courier "
 
 // heldSource names one held status: who holds it, its name and its link.
+// Label, on the source of an answer, is the words the answer names its
+// case by ([status.LabelOf]): shown in place of the status's title when
+// set ([courier.rollSource]).
 type heldSource struct {
 	Holder string `json:"holder"`
 	Status string `json:"status"`
 	Link   string `json:"link,omitempty"`
+	Label  string `json:"label,omitempty"`
 }
 
 // sourced is one do and the held status that did it.
@@ -48,6 +52,14 @@ type sourced struct {
 // source is the held status that did s.
 func (s sourced) source() heldSource {
 	return heldSource{Holder: s.Holder, Status: s.Status, Link: s.Link}
+}
+
+// answerSource is the held status that did s as the source of its answer,
+// named by the answer's own case when it names one ([status.LabelOf]).
+func (s sourced) answerSource() heldSource {
+	src := s.source()
+	src.Label = status.LabelOf(s.Do)
+	return src
 }
 
 // courierEvent is one event raised at one participant: the holder, the

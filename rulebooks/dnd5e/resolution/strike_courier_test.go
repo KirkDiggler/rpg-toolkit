@@ -56,12 +56,16 @@ type strikeScenes struct {
 	at map[string]spatial.Position
 	// off leaves a member off the map.
 	off map[string]bool
+	// pack seats the hero and the cleric as monsters of one faction, so
+	// each is the other's ally.
+	pack bool
 }
 
 func (s *strikeScenes) SetupTest() {
 	s.courierScenes.SetupTest()
 	s.at = map[string]spatial.Position{}
 	s.off = map[string]bool{}
+	s.pack = false
 	s.roller = &facesRoller{}
 }
 
@@ -83,6 +87,9 @@ func (s *strikeScenes) members() []encounter.MemberInput {
 		{ID: allyID, Kind: encounter.KindPlayer, Position: s.place(allyID, 1, 2)},
 		{ID: courierClericID, Kind: encounter.KindPlayer, Position: s.place(courierClericID, 2, 1)},
 	} {
+		if s.pack && m.ID != allyID {
+			m.Kind, m.Faction = encounter.KindMonster, strikePack
+		}
 		if !s.off[string(m.ID)] {
 			out = append(out, m)
 		}
@@ -90,14 +97,21 @@ func (s *strikeScenes) members() []encounter.MemberInput {
 	return out
 }
 
+// strikePack is the faction the hero and the cleric take when s.pack.
+const strikePack encounter.FactionID = "pack"
+
 // placedWorld is the courier's room, wide enough to stand 35 feet apart,
 // with the members where s.at moved them.
 func (s *strikeScenes) placedWorld() encounter.EncounterData {
+	field := encounter.FieldInput{
+		Canvas:  hexCanvas(),
+		Regions: []encounter.RegionInput{rectRegion("room-1", 0, 12, 4)},
+	}
+	if s.pack {
+		field.Factions = []encounter.FactionInput{{ID: strikePack}}
+	}
 	enc, err := encounter.NewEncounter(&encounter.SetupInput{
-		Field: encounter.FieldInput{
-			Canvas:  hexCanvas(),
-			Regions: []encounter.RegionInput{rectRegion("room-1", 0, 12, 4)},
-		},
+		Field:   field,
 		Members: s.members(),
 		Endings: []encounter.EndingInput{{Key: "done", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{

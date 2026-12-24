@@ -176,13 +176,23 @@ func labelled(srcs []dnd5eEvents.RollSource, label string) []dnd5eEvents.RollSou
 // rollSource is the held status src as a roll's source: its ref, its title
 // and its holder.
 func (c *courier) rollSource(src heldSource) dnd5eEvents.RollSource {
-	return dnd5eEvents.RollSource{Ref: status.RefOf(src.Status), Name: c.titleOf(src), SourceID: src.Holder}
+	return dnd5eEvents.RollSource{Ref: status.RefOf(src.Status), Name: c.nameOf(src), SourceID: src.Holder}
+}
+
+// nameOf is what a player is shown for src as the source of an answer:
+// the answer's own words when it names its case ([heldSource.Label]),
+// otherwise the status's title.
+func (c *courier) nameOf(src heldSource) string {
+	if src.Label != "" {
+		return src.Label
+	}
+	return c.titleOf(src)
 }
 
 // contributionSource is the held status src as a dice contribution's
 // source.
 func (c *courier) contributionSource(src heldSource) contributions.Source {
-	return contributions.Source{Ref: status.RefOf(src.Status), Name: c.titleOf(src), SourceID: src.Holder}
+	return contributions.Source{Ref: status.RefOf(src.Status), Name: c.nameOf(src), SourceID: src.Holder}
 }
 
 // titleOf is src's title: as its holder holds it, or, when it ended in this

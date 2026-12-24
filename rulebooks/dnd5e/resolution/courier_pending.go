@@ -115,7 +115,7 @@ func (t *pendingTest) join(answers []sourced, phase joinPhase) error {
 		}
 	}
 	for _, a := range answers {
-		src := a.source()
+		src := a.answerSource()
 		switch d := a.Do.(type) {
 		case status.Mode:
 			switch d.Toward {
@@ -268,7 +268,7 @@ func (b *pendingBlow) join(answers []sourced, phase joinPhase) error {
 		}
 	}
 	for _, a := range answers {
-		src := a.source()
+		src := a.answerSource()
 		switch d := a.Do.(type) {
 		case status.Bonus:
 			b.Bonuses = append(b.Bonuses, sourcedBonus{Source: src, Bonus: d})
@@ -314,7 +314,7 @@ func (b *pendingBlow) joinTaken(component int, answers []sourced) error {
 		default:
 			return outOfPlace(a, phaseDamaged)
 		}
-		takings = append(takings, sourcedTaking{Source: a.source(), Component: component, Kind: kind})
+		takings = append(takings, sourcedTaking{Source: a.answerSource(), Component: component, Kind: kind})
 	}
 	b.Takings = append(b.Takings, takings...)
 	if leave != nil && (b.LeaveAt == nil || leave.HP < b.LeaveAt.HP) {

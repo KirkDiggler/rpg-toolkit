@@ -281,10 +281,21 @@ func (c *courier) reroll(ctx context.Context, b *pendingBlow, out []dnd5eEvents.
 	return nil
 }
 
+// sourceCategory is the damage source category of a line a held status is
+// the source of: a monster trait's is [dnd5eEvents.DamageSourceMonsterTrait]
+// ([status.IsMonsterTrait]), as the old trait conditions said; every other
+// status's is [dnd5eEvents.DamageSourceCondition].
+func sourceCategory(src dnd5eEvents.RollSource) dnd5eEvents.DamageSourceType {
+	if src.Ref != nil && status.IsMonsterTrait(src.Ref.ID) {
+		return dnd5eEvents.DamageSourceMonsterTrait
+	}
+	return dnd5eEvents.DamageSourceCondition
+}
+
 // amountLine is a flat amount a status adds to a blow, of type kind.
 func amountLine(src dnd5eEvents.RollSource, amount int, kind damage.Type) dnd5eEvents.DamageComponent {
 	return dnd5eEvents.DamageComponent{
-		Source: dnd5eEvents.DamageSourceCondition, Roll: dnd5eEvents.RollComponent{Source: src, Modifier: &amount}, DamageType: kind,
+		Source: sourceCategory(src), Roll: dnd5eEvents.RollComponent{Source: src, Modifier: &amount}, DamageType: kind,
 	}
 }
 
@@ -300,7 +311,7 @@ func (c *courier) diceLine(
 		return dnd5eEvents.DamageComponent{}, fmt.Errorf("%s: %w", src.Name, err)
 	}
 	return dnd5eEvents.DamageComponent{
-		Source: dnd5eEvents.DamageSourceCondition, Roll: dnd5eEvents.RollComponent{Source: src, Dice: trace},
+		Source: sourceCategory(src), Roll: dnd5eEvents.RollComponent{Source: src, Dice: trace},
 		DamageType: kind, IsCritical: critical,
 	}, nil
 }
@@ -525,8 +536,9 @@ func (c *courier) multipliers(b *pendingBlow) []dnd5eEvents.DamageMultiplier {
 		case "vulnerability":
 			factor = dnd5eEvents.DamageFactorVulnerability
 		}
+		src := c.rollSource(t.Source)
 		out = append(out, dnd5eEvents.DamageMultiplier{
-			Category: dnd5eEvents.DamageSourceCondition, Source: c.rollSource(t.Source), DamageType: kind, Factor: factor,
+			Category: sourceCategory(src), Source: src, DamageType: kind, Factor: factor,
 		})
 	}
 	return out
@@ -543,7 +555,7 @@ func lessen(final []combat.DamageInstanceInput, by int, src dnd5eEvents.RollSour
 		cut := min(by, out[i].Amount)
 		out[i].Amount -= cut
 		by -= cut
-		lines = append(lines, answerLine(dnd5eEvents.DamageSourceCondition, src, label, out[i].Type, -cut))
+		lines = append(lines, answerLine(sourceCategory(src), src, label, out[i].Type, -cut))
 	}
 	kept := out[:0]
 	for _, instance := range out {
@@ -584,7 +596,7 @@ func (c *courier) dealStatusDamage(ctx context.Context, from heldSource, step st
 	}
 	src := c.rollSource(from)
 	component := dnd5eEvents.DamageComponent{
-		Source: dnd5eEvents.DamageSourceCondition, Roll: dnd5eEvents.RollComponent{Source: src}, DamageType: damage.Type(step.Type),
+		Source: sourceCategory(src), Roll: dnd5eEvents.RollComponent{Source: src}, DamageType: damage.Type(step.Type),
 	}
 	if step.Dice != "" {
 		trace, err := c.rollDice(ctx, step.Dice, false)
