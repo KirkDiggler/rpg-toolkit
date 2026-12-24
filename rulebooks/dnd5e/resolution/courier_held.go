@@ -4,11 +4,14 @@
 package resolution
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"reflect"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/dice"
+	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -22,11 +25,43 @@ import (
 // participant carries both systems into a door, and no door silently ignores
 // either.
 
-// courier holds the statuses one call works on, keyed by participant id.
-// Only participants that hold statuses have an entry.
+// courier holds the statuses one call works on, keyed by participant id
+// (only participants that hold statuses have an entry), and carries what
+// they do ([courier.hear]).
 type courier struct {
 	game *status.Game
 	held map[string]status.Held
+
+	// cast is the call's participants: their sheets and ids.
+	cast *Participants
+	// roller throws the dice a status's steps ask for.
+	roller dice.Roller
+	// bus is the call's own bus, which a heal is published on.
+	bus events.EventBus
+
+	// steps is how many steps one interaction has carried, across its
+	// resumes ([courierStepLimit]).
+	steps int
+	// gone is every status that ended in this call, in order.
+	gone []goneRecord
+	// acts is every act a step asked for, in order ([Output.Acts]).
+	acts []StatusAct
+	// given is every giving a step made, landed or stopped.
+	given []givenRecord
+	// frames is the stack of hearings being carried, outermost first.
+	frames []*courierFrame
+	// sealed counts the hearings in progress that cannot pause: an offer
+	// heard inside one is refused ([ErrStepNotHere]).
+	sealed int
+	// chooser answers an offer without pausing, when a door gives one.
+	chooser StatusChooser
+
+	// dealDamage carries a DealDamage step; nil until the damage door sets
+	// it, and a DealDamage step is [ErrStepNotHere] until then.
+	dealDamage func(ctx context.Context, from heldSource, step status.DealDamage, to string) ([]sourced, error)
+	// makeAttack carries a MakeAttack step; nil until the strike door sets
+	// it, and a MakeAttack step is [ErrStepNotHere] until then.
+	makeAttack func(ctx context.Context, from heldSource, step status.MakeAttack, to string) ([]sourced, error)
 }
 
 // loadCourier builds cast's courier from game: each participant's saved
@@ -44,7 +79,7 @@ func loadCourier(cast *Participants, game *status.Game) error {
 		}
 		return nil
 	}
-	c := &courier{game: game, held: map[string]status.Held{}}
+	c := &courier{game: game, held: map[string]status.Held{}, cast: cast}
 	if err := c.load(cast); err != nil {
 		return err
 	}

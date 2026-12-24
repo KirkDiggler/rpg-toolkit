@@ -1,0 +1,484 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package resolution
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"reflect"
+	"strconv"
+	"strings"
+
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// courier.go raises an event at a participant's held statuses and carries
+// what they do: the answers go back to the door that raised it, the steps
+// are carried here ([courier.carry]), and every status that ended is
+// recorded and told ([courier.linkEnded]). A question is asked and never
+// heard ([courier.ask]).
+
+// courierStepLimit is how many steps one interaction may carry, across all
+// its resumes: a status that gives itself on being given stops here rather
+// than running forever.
+const courierStepLimit = 100
+
+// courierMark is the prefix of the mark the courier sets on each held status
+// while it hears, so that it can tell which ended. It is never saved.
+const courierMark = "courier "
+
+// heldSource names one held status: who holds it, its name and its link.
+type heldSource struct {
+	Holder string `json:"holder"`
+	Status string `json:"status"`
+	Link   string `json:"link,omitempty"`
+}
+
+// sourced is one do and the held status that did it.
+type sourced struct {
+	Holder, Status, Link string
+	Do                   status.Do
+}
+
+// source is the held status that did s.
+func (s sourced) source() heldSource {
+	return heldSource{Holder: s.Holder, Status: s.Status, Link: s.Link}
+}
+
+// courierEvent is one event raised at one participant: the holder, the
+// event as the facts maker built it, and the parts of the happening a step
+// may name ("attacker", "target", "saver").
+type courierEvent struct {
+	Holder string              `json:"holder"`
+	Event  generic.Event       `json:"event"`
+	Parts  map[string][]string `json:"parts,omitempty"`
+}
+
+// hearing is what one hearing came to: the answers for the door, including
+// those the carried steps brought back, and the steps that were carried.
+type hearing struct {
+	Answers []sourced
+	Steps   []sourced
+}
+
+// goneRecord is one status that ended in this call.
+type goneRecord struct {
+	Holder string
+	Title  string
+	Gone   generic.Gone
+}
+
+// givenRecord is one giving a step made: who was given what by whom, and
+// whether a status of the recipient's stopped it.
+type givenRecord struct {
+	Holder, Status, Giver, Link string
+	Stopped                     bool
+}
+
+// spoken is what one held status said and did at one firing: its answers
+// to the subject, the dos of the effects that applied and, when it ended,
+// why and what it did as it ended.
+type spoken struct {
+	status  status.Status
+	answers []status.Answer
+	dos     []status.Do
+	why     generic.Value
+}
+
+// hear raises at's event at everything its holder holds and carries what
+// they do. The holder's own numbers lie beneath the event's.
+//
+// It refuses the whole firing, changing nothing, when any status's answer
+// Depends on a fact the event leaves out ([ErrStatusCannotAnswer], naming
+// the holder, the status, the subject and why). Otherwise the statuses hear
+// the event, each one's dos are filled with the numbers ([status.FillFor]),
+// every status that ended is recorded and every link it carried is told
+// ([courier.linkEnded]), and the steps are carried in order. The answers,
+// each named by its status, come back with the answers the carried steps
+// brought back (a save's result, a choice).
+//
+// Errors: [ErrStatusCannotAnswer]; a number a do names that is missing
+// ([ErrBadStep], naming the status); [ErrAskHearDisagree]; whatever
+// carrying a step returns.
+func (c *courier) hear(ctx context.Context, at courierEvent) (hearing, error) {
+	return c.fireAt(ctx, at, -1)
+}
+
+// ask is what everything at's holder holds would answer to at's event, each
+// named by its status, with its numbers filled. It changes nothing. A
+// question (armor class, sheet, speed …) is asked this way and never heard.
+//
+// Errors: [ErrStatusCannotAnswer]; a missing number ([ErrBadStep]).
+func (c *courier) ask(at courierEvent) ([]sourced, error) {
+	held := c.heldBy(at.Holder)
+	if len(held) == 0 {
+		return nil, nil
+	}
+	e := c.numbered(at)
+	said, err := c.said(at.Holder, held, -1, e)
+	if err != nil {
+		return nil, err
+	}
+	spoke, err := splitAnswers(held, -1, e.Subject, said)
+	if err != nil {
+		return nil, err
+	}
+	var out []sourced
+	for _, sp := range spoke {
+		filled, err := status.FillFor(sp.status, sp.dos, e.Numbers)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %s's %s on %q: %w", ErrBadStep, at.Holder, sp.status.Name, e.Subject, err)
+		}
+		for _, d := range filled {
+			out = append(out, sourced{Holder: at.Holder, Status: sp.status.Name, Link: sp.status.Link, Do: d})
+		}
+	}
+	return out, nil
+}
+
+// fireAt is hear with only the status at index only hearing, or everything
+// held when only is negative.
+func (c *courier) fireAt(ctx context.Context, at courierEvent, only int) (hearing, error) {
+	held := c.heldBy(at.Holder)
+	if len(held) == 0 || only >= len(held) {
+		return hearing{}, nil
+	}
+	e := c.numbered(at)
+	said, err := c.said(at.Holder, held, only, e)
+	if err != nil {
+		return hearing{}, err
+	}
+	marked := markHeld(held)
+	var dos []status.Do
+	var after status.Held
+	var gone []generic.Gone
+	if only < 0 {
+		dos, after, gone = marked.Hear(e)
+	} else {
+		dos, after, gone = marked.HearAt(only, e)
+	}
+	spoke, err := attribute(marked, only, e.Subject, said, dos, after, gone)
+	if err != nil {
+		return hearing{}, fmt.Errorf("%w: %s on %q: %w", ErrAskHearDisagree, at.Holder, e.Subject, err)
+	}
+	answers, steps, err := fillSpoken(at.Holder, e, spoke)
+	if err != nil {
+		return hearing{}, err
+	}
+	c.held[at.Holder] = unmarkHeld(after)
+	c.recordGone(at.Holder, held, gone)
+	if err := c.linkEnded(ctx, at.Holder, gone, at.Parts); err != nil {
+		return hearing{}, err
+	}
+	joined, err := c.run(ctx, &courierFrame{Event: at, Remaining: steps, Joined: answers})
+	if err != nil {
+		return hearing{}, err
+	}
+	return hearing{Answers: joined, Steps: steps}, nil
+}
+
+// numbered is at's event with the holder's own numbers beneath its own.
+func (c *courier) numbered(at courierEvent) generic.Event {
+	e := at.Event
+	numbers := statusHolderNumbers(c.cast, at.Holder)
+	maps.Copy(numbers, e.Numbers)
+	e.Numbers = numbers
+	return e
+}
+
+// said is what held (or only the status at only) answers to e, refused
+// when any answer Depends on a fact e leaves out.
+func (c *courier) said(holder string, held status.Held, only int, e generic.Event) ([]status.Answer, error) {
+	var said []status.Answer
+	if only < 0 {
+		said = held.Ask(e)
+	} else {
+		said = held.AskAt(only, e)
+	}
+	for _, a := range said {
+		if a.State == generic.Depends {
+			return nil, fmt.Errorf("%w: %s's %s cannot answer %q: %s", ErrStatusCannotAnswer, holder, a.Status, e.Subject, a.Why)
+		}
+	}
+	return said, nil
+}
+
+// fillSpoken fills each status's dos with e's numbers and the numbers it
+// was given with, and splits them into answers and steps, each named by its
+// status.
+func fillSpoken(holder string, e generic.Event, spoke []spoken) (answers, steps []sourced, err error) {
+	for _, sp := range spoke {
+		filled, err := status.FillFor(sp.status, sp.dos, e.Numbers)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%w: %s's %s on %q: %w", ErrBadStep, holder, sp.status.Name, e.Subject, err)
+		}
+		for _, d := range filled {
+			one := sourced{Holder: holder, Status: sp.status.Name, Link: sp.status.Link, Do: d}
+			if isStep(d) {
+				steps = append(steps, one)
+			} else {
+				answers = append(answers, one)
+			}
+		}
+	}
+	return answers, steps, nil
+}
+
+// isStep says whether d is a step the courier carries rather than an
+// answer the door reads.
+func isStep(d status.Do) bool {
+	switch d := d.(type) {
+	case status.Apply, status.End, status.AskSave, status.AskRoll, status.Offer, status.MakeAttack,
+		status.DealDamage, status.Move, status.Count, status.Heal, status.Pass, status.Relocate:
+		return true
+	case status.Show:
+		return d.Screen != "" || d.Words != ""
+	}
+	return false
+}
+
+// markHeld is held with each status marked by its place, on copies of its
+// marks, so the courier can tell after a hearing which statuses ended.
+func markHeld(held status.Held) status.Held {
+	out := make(status.Held, len(held))
+	for i, st := range held {
+		out[i] = markStatus(st, i)
+	}
+	return out
+}
+
+// markStatus is st marked as the status at place i.
+func markStatus(st status.Status, i int) status.Status {
+	marks := maps.Clone(st.Marks)
+	if marks == nil {
+		marks = map[string]bool{}
+	}
+	marks[courierMark+strconv.Itoa(i)] = true
+	st.Marks = marks
+	return st
+}
+
+// placeOf is the place st was marked with, or -1.
+func placeOf(st status.Status) int {
+	for mark := range st.Marks {
+		if n, ok := strings.CutPrefix(mark, courierMark); ok {
+			if i, err := strconv.Atoi(n); err == nil {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// unmarkHeld is held without the courier's marks.
+func unmarkHeld(held status.Held) status.Held {
+	out := make(status.Held, len(held))
+	for i, st := range held {
+		marks := maps.Clone(st.Marks)
+		for mark := range marks {
+			if strings.HasPrefix(mark, courierMark) {
+				delete(marks, mark)
+			}
+		}
+		if len(marks) == 0 {
+			marks = nil
+		}
+		st.Marks = marks
+		out[i] = st
+	}
+	return out
+}
+
+// splitAnswers splits said, the answers of before (or of the status at
+// only) to subject, by status: each status answers once per effect on the
+// subject, in order. The dos of each status's applying effects are its dos.
+func splitAnswers(before status.Held, only int, subject generic.Subject, said []status.Answer) ([]spoken, error) {
+	out := make([]spoken, len(before))
+	next := 0
+	for i, st := range before {
+		out[i].status = st
+		if only >= 0 && i != only {
+			continue
+		}
+		for _, effect := range st.Effects {
+			if !hearsSubject(effect, subject) {
+				continue
+			}
+			if next >= len(said) || said[next].Status != st.Name {
+				return nil, fmt.Errorf("the answers of %s run short", st.Name)
+			}
+			a := said[next]
+			next++
+			out[i].answers = append(out[i].answers, a)
+			if a.State == generic.Applies {
+				out[i].dos = append(out[i].dos, a.Do...)
+			}
+		}
+	}
+	if next != len(said) {
+		return nil, fmt.Errorf("%d answers name no status", len(said)-next)
+	}
+	return out, nil
+}
+
+// hearsSubject says whether effect is on subject.
+func hearsSubject(effect status.Effect, subject generic.Subject) bool {
+	for _, on := range effect.On {
+		if on == subject {
+			return true
+		}
+	}
+	return false
+}
+
+// attribute names each of dos by the status that did it: before is what
+// was held (marked, [markHeld]), said what it answered, dos, after and gone
+// what the hearing returned. A status whose mark is missing from after
+// ended, with the next why in gone; what it did as it ended comes after its
+// applying dos, as the leaf returns them (a fleeting status gone Done does
+// nothing more). The dos named must be dos, in order, or the leaf's ask and
+// hear disagree.
+func attribute(before status.Held, only int, subject generic.Subject, said []status.Answer, dos []status.Do,
+	after status.Held, gone []generic.Gone,
+) ([]spoken, error) {
+	spoke, err := splitAnswers(before, only, subject, said)
+	if err != nil {
+		return nil, err
+	}
+	stayed := map[int]bool{}
+	for _, st := range after {
+		stayed[placeOf(st)] = true
+	}
+	next := 0
+	var named []status.Do
+	for i := range spoke {
+		if !stayed[i] {
+			if next >= len(gone) {
+				return nil, fmt.Errorf("%s ended and nothing says why", spoke[i].status.Name)
+			}
+			spoke[i].why = gone[next].Why
+			next++
+			if spoke[i].why != generic.Done {
+				last, _, _ := status.Held{spoke[i].status}.Leave(func(status.Status) bool { return true }, spoke[i].why)
+				spoke[i].dos = append(spoke[i].dos, last...)
+			}
+		}
+		named = append(named, spoke[i].dos...)
+	}
+	if next != len(gone) {
+		return nil, fmt.Errorf("%d statuses ended that were not held", len(gone)-next)
+	}
+	if len(named) != len(dos) || (len(dos) > 0 && !reflect.DeepEqual(named, dos)) {
+		return nil, fmt.Errorf("asking said %d dos and hearing did %d", len(named), len(dos))
+	}
+	for i := range spoke {
+		spoke[i].status = unmarkHeld(status.Held{spoke[i].status})[0]
+	}
+	return spoke, nil
+}
+
+// recordGone records each of gone, ended on holder, with its title read
+// from what holder held before.
+func (c *courier) recordGone(holder string, before status.Held, gone []generic.Gone) {
+	for _, g := range gone {
+		c.gone = append(c.gone, goneRecord{Holder: holder, Title: status.TitleOf(before, g.Status), Gone: g})
+	}
+}
+
+// linkEnded tells everyone who still holds a status with the link of one of
+// gone: each hears [status.LinkEnded] with the link and how many statuses
+// with it the others hold. The hearings cannot pause.
+//
+// Errors: whatever hearing returns.
+func (c *courier) linkEnded(ctx context.Context, holder string, gone []generic.Gone, parts map[string][]string) error {
+	for _, g := range gone {
+		if g.Link == "" {
+			continue
+		}
+		count, total := map[string]int{}, 0
+		for _, id := range c.cast.order {
+			for _, st := range c.held[id] {
+				if st.Link == g.Link {
+					count[id]++
+					total++
+				}
+			}
+		}
+		for _, id := range c.cast.order {
+			if count[id] == 0 {
+				continue
+			}
+			e := generic.Event{Subject: status.LinkEnded, Facts: generic.Facts{
+				status.FacetLink: generic.Value(g.Link),
+				status.FacetLeft: generic.Value(strconv.Itoa(total - count[id])),
+			}}
+			if _, err := c.sealedHear(ctx, courierEvent{Holder: id, Event: e, Parts: parts}); err != nil {
+				return fmt.Errorf("telling %s that %s's %s ended: %w", id, holder, g.Status, err)
+			}
+		}
+	}
+	return nil
+}
+
+// sealedHear is hear for a hearing that cannot pause: an offer carried
+// inside it is refused.
+func (c *courier) sealedHear(ctx context.Context, at courierEvent) (hearing, error) {
+	c.sealed++
+	defer func() { c.sealed-- }()
+	return c.hear(ctx, at)
+}
+
+// fireBack fires e at the one held status that asked (found by its name and
+// link, the first that matches) and returns what it answered and what its
+// steps brought back. A status no longer held hears nothing.
+func (c *courier) fireBack(ctx context.Context, asker heldSource, e generic.Event, parts map[string][]string) ([]sourced, error) {
+	at := -1
+	for i, st := range c.heldBy(asker.Holder) {
+		if st.Name == asker.Status && st.Link == asker.Link {
+			at = i
+			break
+		}
+	}
+	if at < 0 {
+		return nil, nil
+	}
+	h, err := c.fireAt(ctx, courierEvent{Holder: asker.Holder, Event: e, Parts: parts}, at)
+	return h.Answers, err
+}
+
+// endedResults is every status that ended in this call as the encounter
+// records a removed condition: the member, the status's ref and its link,
+// its title (or its name) and why it ended. A nil courier ended nothing.
+func (c *courier) endedResults() []encounter.ActivationResult {
+	if c == nil {
+		return nil
+	}
+	out := make([]encounter.ActivationResult, 0, len(c.gone))
+	for _, g := range c.gone {
+		out = append(out, encounter.ActivationResult{
+			Kind: encounter.ResultConditionRemoved,
+			Address: &encounter.ConditionAddress{
+				MemberID: encounter.MemberID(g.Holder),
+				ConditionKey: encounter.ConditionKey{
+					ConditionRef: status.RefOf(g.Gone.Status).String(), SourceID: g.Gone.Link,
+				},
+			},
+			Name:   g.Title,
+			Reason: string(g.Gone.Why),
+		})
+	}
+	return out
+}
+
+// statusActs is every act a step asked for in this call; a nil courier
+// asked for none.
+func (c *courier) statusActs() []StatusAct {
+	if c == nil {
+		return nil
+	}
+	return c.acts
+}

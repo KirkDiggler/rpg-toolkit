@@ -58,6 +58,9 @@ func attachAll(ctx context.Context, surf *surface, in *attachAllInput) (*Partici
 	if err := loadCourier(cast, in.Game); err != nil {
 		return nil, err
 	}
+	if cast.courier != nil {
+		cast.courier.roller, cast.courier.bus = in.Roller, surf.inner
+	}
 	for _, id := range cast.order {
 		held, err := concentrationHeldBy(cast, id)
 		if err != nil {

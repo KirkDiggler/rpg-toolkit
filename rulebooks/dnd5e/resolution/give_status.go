@@ -690,7 +690,7 @@ func (m *giveStatusMachine) runWhenGiven(ctx context.Context, bus events.EventBu
 			done = append(done, WhenGivenDone{Kind: act.Kind, Amount: act.Amount, Text: act.Text, ForCaller: true})
 			continue
 		}
-		healed, err := m.heal(ctx, bus, name, member, act.Amount)
+		healed, err := healMember(ctx, bus, m.in.Source, name, m.in.SourceID, member, act.Amount)
 		if err != nil {
 			return nil, fmt.Errorf("give status %q to %q: when_given[%d]: %w", m.in.refusalName(), member, i, err)
 		}
@@ -698,45 +698,6 @@ func (m *giveStatusMachine) runWhenGiven(ctx context.Context, bus events.EventBu
 		done = append(done, healed)
 	}
 	return done, nil
-}
-
-// heal publishes a fixed heal sourced to the status, the same healing event
-// every other heal publishes, and reads back what the sheet actually applied.
-func (m *giveStatusMachine) heal(ctx context.Context, bus events.EventBus, name, member string, amount int) (WhenGivenDone, error) {
-	ref := m.in.Source
-	var applied *dnd5eEvents.HealingAppliedEvent
-	id, err := dnd5eEvents.HealingAppliedTopic.On(bus).Subscribe(ctx, func(_ context.Context, event dnd5eEvents.HealingAppliedEvent) error {
-		if event.TargetID == member {
-			applied = &event
-		}
-		return nil
-	})
-	if err != nil {
-		return WhenGivenDone{}, fmt.Errorf("watch healing applied: %w", err)
-	}
-	fixed := amount
-	calculation := &dnd5eEvents.RollCalculation{
-		Components: []dnd5eEvents.RollComponent{{
-			Source:   dnd5eEvents.RollSource{Ref: &ref, Name: name, SourceID: m.in.SourceID},
-			Modifier: &fixed,
-		}},
-		Total: amount,
-	}
-	sourceRef := ref
-	publishErr := dnd5eEvents.HealingReceivedTopic.On(bus).Publish(ctx, dnd5eEvents.HealingReceivedEvent{
-		TargetID: member, Amount: amount, Calculation: calculation,
-		Source: ref.ID, SourceRef: &sourceRef, SourceName: name,
-	})
-	if err := errors.Join(publishErr, bus.Unsubscribe(ctx, id)); err != nil {
-		return WhenGivenDone{}, err
-	}
-	if applied == nil {
-		return WhenGivenDone{}, fmt.Errorf("%w: no sheet applied the heal to %q", ErrBadStep, member)
-	}
-	return WhenGivenDone{
-		Amount: amount, Applied: applied.Applied,
-		HitPointsBefore: applied.HPBefore, HitPointsAfter: applied.HPAfter,
-	}, nil
 }
 
 // holdsApplication reports whether a member carries any part of an

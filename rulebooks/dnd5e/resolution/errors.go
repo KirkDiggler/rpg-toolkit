@@ -203,3 +203,29 @@ var (
 	// participant holds statuses: the door would silently ignore them.
 	ErrStatusesUnheard = errors.New("resolution: a condition door met held statuses")
 )
+
+// The courier's refusals.
+var (
+	// ErrStatusCannotAnswer refuses a firing at which a held status's
+	// answer depends on a fact the event leaves out (law 9): nothing is
+	// heard and nothing changes. The error names the holder, the status, the
+	// subject and the fact.
+	ErrStatusCannotAnswer = errors.New("resolution: a held status cannot answer")
+
+	// ErrAskHearDisagree means the leaf's asking and hearing of one event
+	// named different dos, which it promises they never do.
+	ErrAskHearDisagree = errors.New("resolution: a held status's asking and hearing disagree")
+
+	// ErrAnswerOutOfPlace refuses an answer a pending test or blow cannot
+	// take at the point it has reached, naming the status and the kind.
+	ErrAnswerOutOfPlace = errors.New("resolution: a status answered out of place")
+
+	// ErrStepLimit stops an interaction whose statuses carried more steps
+	// than the courier allows, naming the holder, the status and the
+	// subject of the step past the limit.
+	ErrStepLimit = errors.New("resolution: too many steps followed from one interaction")
+
+	// ErrStepNotHere refuses a step the door being run cannot carry, naming
+	// the step's kind and where it was asked.
+	ErrStepNotHere = errors.New("resolution: a status step cannot be carried here")
+)

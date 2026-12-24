@@ -1,0 +1,585 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package resolution
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/events"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// courier_carry.go carries the steps a held status's effects do, in the
+// order they were done: giving and ending statuses, asking for a save or a
+// roll and firing the result back at the status that asked, offering, and
+// the acts the host carries out (a fade, words, rounds passing, a move).
+// Every step but an act counts against [courierStepLimit].
+
+// StatusAct is one act a held status's step asked for, for the host to carry
+// out or, for a heal, done already: who holds the status that did it, the
+// status, and the act — [WhenGivenDone] as a giving reports its own acts
+// (ForCaller for every act but a heal), or a move described.
+type StatusAct struct {
+	// Holder is who holds the status that acted.
+	Holder string
+	// Status is the status's name.
+	Status string
+	// Done is the act, as a giving's acts are reported. Its Kind is empty
+	// for a move.
+	Done WhenGivenDone
+	// Move is the move described, for a move step; nil otherwise.
+	Move *MoveDirective
+}
+
+// carry carries steps, done by the held status from, as one hearing under
+// the event being carried now, and returns the answers their results
+// brought back (a save's result, a roll's, a choice).
+//
+// Errors: whatever carrying a step returns.
+func (c *courier) carry(ctx context.Context, from heldSource, steps []status.Do, parts map[string][]string) ([]sourced, error) {
+	at := courierEvent{Holder: from.Holder, Parts: parts}
+	if top := c.top(); top != nil {
+		at.Event = top.Event.Event
+	}
+	remaining := make([]sourced, 0, len(steps))
+	for _, d := range steps {
+		remaining = append(remaining, sourced{Holder: from.Holder, Status: from.Status, Link: from.Link, Do: d})
+	}
+	return c.run(ctx, &courierFrame{Event: at, Remaining: remaining})
+}
+
+// run carries frame's remaining steps in order on top of the stack, adding
+// what each brings back to the frame's joined answers, and returns them.
+// The frame stays on the stack while a step pauses, so the pause can be
+// frozen with it ([courier.freeze]).
+func (c *courier) run(ctx context.Context, frame *courierFrame) ([]sourced, error) {
+	c.frames = append(c.frames, frame)
+	if err := c.drain(ctx, frame); err != nil {
+		return nil, err
+	}
+	c.frames = c.frames[:len(c.frames)-1]
+	return frame.Joined, nil
+}
+
+// drain carries frame's remaining steps in order, adding what each brings
+// back to the frame's joined answers.
+func (c *courier) drain(ctx context.Context, frame *courierFrame) error {
+	for len(frame.Remaining) > 0 {
+		next := frame.Remaining[0]
+		frame.Remaining = frame.Remaining[1:]
+		more, err := c.step(ctx, next, frame.Event)
+		if err != nil {
+			return err
+		}
+		frame.Joined = append(frame.Joined, more...)
+	}
+	return nil
+}
+
+// top is the frame being carried now, or nil.
+func (c *courier) top() *courierFrame {
+	if len(c.frames) == 0 {
+		return nil
+	}
+	return c.frames[len(c.frames)-1]
+}
+
+// step carries one step s did under at.
+func (c *courier) step(ctx context.Context, s sourced, at courierEvent) ([]sourced, error) {
+	switch d := s.Do.(type) {
+	case status.Apply:
+		return c.give(ctx, s, d, at)
+	case status.End:
+		return c.end(ctx, s, d, at)
+	case status.AskSave:
+		return c.askSave(ctx, s, d, at)
+	case status.AskRoll:
+		return c.askRoll(ctx, s, d, at)
+	case status.Offer:
+		return c.offerStep(ctx, s, d, at)
+	case status.MakeAttack:
+		return c.hooked(ctx, s, at, d.To, "make_attack", func(to string) ([]sourced, error) {
+			if c.makeAttack == nil {
+				return nil, nil
+			}
+			return c.makeAttack(ctx, s.source(), d, to)
+		}, c.makeAttack == nil)
+	case status.DealDamage:
+		return c.hooked(ctx, s, at, d.To, "deal_damage", func(to string) ([]sourced, error) {
+			if c.dealDamage == nil {
+				return nil, nil
+			}
+			return c.dealDamage(ctx, s.source(), d, to)
+		}, c.dealDamage == nil)
+	case status.Count:
+		return nil, fmt.Errorf("%w: %s's %s asks for a count on %q, and no door here keeps counts",
+			ErrStepNotHere, s.Holder, s.Status, at.Event.Subject)
+	case status.Show, status.Pass, status.Relocate, status.Heal, status.Move:
+		if err := c.spend(s, at); err != nil {
+			return nil, err
+		}
+		return nil, c.act(ctx, s)
+	}
+	return nil, fmt.Errorf("%w: %s's %s did %s, which is no step", ErrBadStep, s.Holder, s.Status, status.SayDo(s.Do))
+}
+
+// hooked carries a step a later door owns, once per one it names: refused
+// ([ErrStepNotHere]) while the door has not set its hook.
+func (c *courier) hooked(ctx context.Context, s sourced, at courierEvent, to, kind string,
+	each func(to string) ([]sourced, error), missing bool,
+) ([]sourced, error) {
+	if missing {
+		return nil, fmt.Errorf("%w: %s's %s asks for %s on %q, and this door cannot carry it",
+			ErrStepNotHere, s.Holder, s.Status, kind, at.Event.Subject)
+	}
+	whom, err := c.resolveTo(s, to, at.Parts)
+	if err != nil {
+		return nil, err
+	}
+	var out []sourced
+	for _, id := range whom {
+		if err := c.spend(s, at); err != nil {
+			return nil, err
+		}
+		more, err := each(id)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, more...)
+	}
+	_ = ctx
+	return out, nil
+}
+
+// spend counts one step s took under at.
+//
+// Errors: [ErrStepLimit] for the step past the limit, naming the holder,
+// the status and the subject.
+func (c *courier) spend(s sourced, at courierEvent) error {
+	c.steps++
+	if c.steps > courierStepLimit {
+		return fmt.Errorf("%w: %s's %s on %q took step %d", ErrStepLimit, s.Holder, s.Status, at.Event.Subject, c.steps)
+	}
+	return nil
+}
+
+// resolveTo is who a step's To names: "holder" (or nothing) the holder;
+// "everyone" every participant; a part of the happening its members; a
+// participant's id that participant (a "$giver" hole filled).
+//
+// Errors: a name that is none of these ([ErrBadStep]).
+func (c *courier) resolveTo(s sourced, to string, parts map[string][]string) ([]string, error) {
+	switch to {
+	case "", "holder":
+		return []string{s.Holder}, nil
+	case "everyone":
+		return slices.Clone(c.cast.order), nil
+	}
+	if who, ok := parts[to]; ok {
+		return slices.Clone(who), nil
+	}
+	if slices.Contains(c.cast.order, to) {
+		return []string{to}, nil
+	}
+	return nil, fmt.Errorf("%w: %s's %s names %q, who is not here", ErrBadStep, s.Holder, s.Status, to)
+}
+
+// give gives step's status to each it names: the recipient hears Given
+// first (a Stop among its answers keeps it from landing), then the game
+// gives the status ("giver" filled with s's holder unless With says), with
+// step's link, and the recipient takes it. What the statuses it replaced
+// did as they ended and what it does on taken are carried with the
+// recipient as holder; every status that ended is recorded and its link
+// told. It returns what those steps' results brought back.
+//
+// Errors: [ErrStepLimit]; a status the game cannot give, naming it.
+func (c *courier) give(ctx context.Context, s sourced, step status.Apply, at courierEvent) ([]sourced, error) {
+	whom, err := c.resolveTo(s, step.To, at.Parts)
+	if err != nil {
+		return nil, err
+	}
+	var out []sourced
+	for _, to := range whom {
+		if err := c.spend(s, at); err != nil {
+			return nil, err
+		}
+		asked, err := c.sealedHear(ctx, courierEvent{Holder: to, Parts: at.Parts, Event: generic.Event{
+			Subject: status.Given,
+			Facts:   generic.Facts{status.FacetStatus: generic.Value(step.Status), status.FacetGiver: generic.Value(s.Holder)},
+		}})
+		if err != nil {
+			return nil, err
+		}
+		if len(status.Of[status.Stop](dosOf(asked.Answers))) > 0 {
+			c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: s.Holder, Link: step.Link, Stopped: true})
+			continue
+		}
+		more, err := c.take(ctx, s, step, to, at.Parts)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, more...)
+	}
+	return out, nil
+}
+
+// take is one landing of give: to takes the status step names.
+func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to string, parts map[string][]string) ([]sourced, error) {
+	with := maps.Clone(step.With)
+	if with == nil {
+		with = map[string]any{}
+	}
+	if _, said := with[status.GiverHole]; !said {
+		with[status.GiverHole] = s.Holder
+	}
+	given, err := c.game.Give(&status.GiveInput{ID: step.Status, With: with})
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s's %s gives %s: %w", ErrBadStep, s.Holder, s.Status, step.Status, err)
+	}
+	st := given.Status
+	st.Link = step.Link
+	before := c.heldBy(to)
+	if st.Again == generic.Ignore && slices.ContainsFunc(before, func(h status.Status) bool { return h.Name == st.Name }) {
+		c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: s.Holder, Link: step.Link})
+		return nil, nil
+	}
+	// Mark what is held by its place among what stays (a replaced status
+	// leaves before the given one is heard) and the given one last, so the
+	// statuses after the take are found by those places.
+	var replaced status.Held
+	var spoke []spoken
+	input := make(status.Held, 0, len(before))
+	kept := status.Held{}
+	for _, h := range before {
+		if st.Again == generic.Replace && h.Name == st.Name {
+			replaced = append(replaced, h)
+			last, _, _ := status.Held{h}.Leave(func(status.Status) bool { return true }, generic.Replaced)
+			spoke = append(spoke, spoken{status: h, dos: last, why: generic.Replaced})
+			input = append(input, h)
+			continue
+		}
+		marked := markStatus(h, len(kept))
+		kept = append(kept, marked)
+		input = append(input, marked)
+	}
+	newest := len(kept)
+	givenMarked := markStatus(st, newest)
+	heardBy := append(slices.Clone(kept), givenMarked)
+	taken := generic.Event{Subject: generic.Taken}
+	said := heardBy.AskAt(newest, taken)
+	dos, after, gone, err := takeStatus(input, givenMarked)
+	if err != nil {
+		return nil, fmt.Errorf("%s takes %s: %w", to, step.Status, err)
+	}
+	var replacedDos []status.Do
+	for _, sp := range spoke {
+		replacedDos = append(replacedDos, sp.dos...)
+	}
+	if len(dos) < len(replacedDos) || len(gone) < len(replaced) {
+		return nil, fmt.Errorf("%w: %s takes %s: the replaced statuses did less than they do", ErrAskHearDisagree, to, step.Status)
+	}
+	rest, err := attribute(heardBy, newest, generic.Taken, said,
+		dos[len(replacedDos):], after, gone[len(replaced):])
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s takes %s: %w", ErrAskHearDisagree, to, step.Status, err)
+	}
+	spoke = append(spoke, rest...)
+	numbers := statusHolderNumbers(c.cast, to)
+	answers, steps, err := fillSpoken(to, generic.Event{Subject: generic.Taken, Numbers: numbers}, spoke)
+	if err != nil {
+		return nil, err
+	}
+	_ = answers // nothing is pending on a giving: an answer to taken has no place to join
+	c.held[to] = unmarkHeld(after)
+	c.recordGone(to, append(slices.Clone(before), st), gone)
+	c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: s.Holder, Link: step.Link})
+	if err := c.linkEnded(ctx, to, gone, parts); err != nil {
+		return nil, err
+	}
+	return c.run(ctx, &courierFrame{Event: courierEvent{Holder: to, Event: taken, Parts: parts}, Remaining: steps})
+}
+
+// end ends what step names (a status, a link, or both) on each it names,
+// with the reason Ended. What they do as they end is carried with each
+// holder as holder; every one is recorded and its link told. It returns
+// what those steps' results brought back.
+//
+// Errors: an End naming neither a status nor a link ([ErrBadStep]);
+// [ErrStepLimit].
+func (c *courier) end(ctx context.Context, s sourced, step status.End, at courierEvent) ([]sourced, error) {
+	if step.Status == "" && step.Link == "" {
+		return nil, fmt.Errorf("%w: %s's %s ends neither a status nor a link", ErrBadStep, s.Holder, s.Status)
+	}
+	whom, err := c.resolveTo(s, step.To, at.Parts)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.spend(s, at); err != nil {
+		return nil, err
+	}
+	match := func(h status.Status) bool {
+		return (step.Status == "" || h.Name == step.Status) && (step.Link == "" || h.Link == step.Link)
+	}
+	var out []sourced
+	for _, to := range whom {
+		before := c.heldBy(to)
+		var spoke []spoken
+		for _, h := range before {
+			if match(h) {
+				last, _, _ := status.Held{h}.Leave(func(status.Status) bool { return true }, generic.Ended)
+				spoke = append(spoke, spoken{status: h, dos: last, why: generic.Ended})
+			}
+		}
+		if len(spoke) == 0 {
+			continue
+		}
+		_, after, gone := before.Leave(match, generic.Ended)
+		ends := generic.Event{Subject: generic.Ends, Facts: generic.Facts{generic.Reason: generic.Ended}, Numbers: statusHolderNumbers(c.cast, to)}
+		_, steps, err := fillSpoken(to, ends, spoke)
+		if err != nil {
+			return nil, err
+		}
+		c.held[to] = after
+		c.recordGone(to, before, gone)
+		if err := c.linkEnded(ctx, to, gone, at.Parts); err != nil {
+			return nil, err
+		}
+		more, err := c.run(ctx, &courierFrame{Event: courierEvent{Holder: to, Event: ends, Parts: at.Parts}, Remaining: steps})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, more...)
+	}
+	return out, nil
+}
+
+// askSave has each step names make a saving throw: the saver hears Save,
+// its d20 is thrown with its sheet's save modifier ([courier.rollTest]),
+// it hears Rolled, and the total is held against the DC (any AutoFail
+// fails it). The result is fired back at the status that asked, with the
+// saver as the part "saver", and what it answers is returned. The saver's
+// hearings cannot pause.
+//
+// Errors: [ErrStepLimit]; an ability the rulebook does not have
+// ([ErrBadStep]); an answer out of place ([ErrAnswerOutOfPlace]); the
+// roller's.
+func (c *courier) askSave(ctx context.Context, s sourced, step status.AskSave, at courierEvent) ([]sourced, error) {
+	ability, err := abilities.GetByID(string(step.Ability))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s's %s asks a save of %q: %w", ErrBadStep, s.Holder, s.Status, step.Ability, err)
+	}
+	whom, err := c.resolveTo(s, step.To, at.Parts)
+	if err != nil {
+		return nil, err
+	}
+	var out []sourced
+	for _, saver := range whom {
+		if err := c.spend(s, at); err != nil {
+			return nil, err
+		}
+		passed, err := c.save(ctx, s, saver, ability, step.DC, at.Parts)
+		if err != nil {
+			return nil, err
+		}
+		parts := maps.Clone(at.Parts)
+		if parts == nil {
+			parts = map[string][]string{}
+		}
+		parts["saver"] = []string{saver}
+		back, err := c.fireBack(ctx, s.source(), generic.Event{Subject: status.SaveResult, Facts: generic.Facts{
+			status.FacetSave: pick(passed, status.Passed, status.Failed), status.FacetFor: step.For,
+		}}, parts)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, back...)
+	}
+	return out, nil
+}
+
+// save is one saving throw saver makes against dc for the status s.
+func (c *courier) save(ctx context.Context, s sourced, saver string, ability abilities.Ability, dc int,
+	parts map[string][]string,
+) (bool, error) {
+	saveEvent, err := statusSaveEvent(&statusSaveInput{SaverID: saver, Ability: ability, Cast: c.cast})
+	if err != nil {
+		return false, err
+	}
+	t := newPendingTest(status.RollSave, saver, dc)
+	before, err := c.sealedHear(ctx, courierEvent{Holder: saver, Event: saveEvent, Parts: parts})
+	if err != nil {
+		return false, err
+	}
+	if err := t.join(before.Answers, phaseBeforeDie); err != nil {
+		return false, err
+	}
+	modifier, err := savingThrowModifier(c.cast, saver, ability)
+	if err != nil {
+		return false, err
+	}
+	src := dnd5eEvents.RollSource{Ref: status.RefOf(s.Status), Name: c.titleOf(s.source()), SourceID: saver}
+	if err := c.rollTest(ctx, t, src, modifier); err != nil {
+		return false, err
+	}
+	rolled, err := statusRolledEvent(status.RollSave, saveEvent, t.Die.Face)
+	if err != nil {
+		return false, err
+	}
+	after, err := c.sealedHear(ctx, courierEvent{Holder: saver, Event: rolled, Parts: parts})
+	if err != nil {
+		return false, err
+	}
+	if err := t.join(after.Answers, phaseAfterDie); err != nil {
+		return false, err
+	}
+	if err := c.settleTest(ctx, t); err != nil {
+		return false, err
+	}
+	return t.passed(), nil
+}
+
+// askRoll has each step names throw one d20, nothing added, against
+// step.Against, and fires the result back at the status that asked.
+//
+// Errors: [ErrStepLimit]; the roller's.
+func (c *courier) askRoll(ctx context.Context, s sourced, step status.AskRoll, at courierEvent) ([]sourced, error) {
+	whom, err := c.resolveTo(s, step.To, at.Parts)
+	if err != nil {
+		return nil, err
+	}
+	var out []sourced
+	for range whom {
+		if err := c.spend(s, at); err != nil {
+			return nil, err
+		}
+		face, err := c.roller.Roll(ctx, 20)
+		if err != nil {
+			return nil, fmt.Errorf("%s's %s asks a roll: %w", s.Holder, s.Status, err)
+		}
+		back, err := c.fireBack(ctx, s.source(), generic.Event{
+			Subject: status.RollResult,
+			Facts:   generic.Facts{status.FacetRoll: pick(face >= step.Against, status.Passed, status.Failed), status.FacetFor: step.For},
+			Numbers: map[string]int{statusNumberRoll: face},
+		}, at.Parts)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, back...)
+	}
+	return out, nil
+}
+
+// act records the act s asked for: a fade, words, rounds passing or a
+// relocation for the host to carry out, a move described, or a heal of the
+// holder, done here on the call's bus.
+//
+// Errors: a move away from someone the status was not given with
+// ([ErrBadStep]); a heal no sheet applied.
+func (c *courier) act(ctx context.Context, s sourced) error {
+	act := StatusAct{Holder: s.Holder, Status: s.Status}
+	switch d := s.Do.(type) {
+	case status.Show:
+		switch d.Screen {
+		case status.ScreenFadeOut:
+			act.Done = WhenGivenDone{Kind: status.WhenGivenFadeOut, ForCaller: true}
+		case status.ScreenFadeIn:
+			act.Done = WhenGivenDone{Kind: status.WhenGivenFadeIn, ForCaller: true}
+		default:
+			act.Done = WhenGivenDone{Kind: status.WhenGivenWords, Text: d.Words, ForCaller: true}
+		}
+	case status.Pass:
+		act.Done = WhenGivenDone{Kind: status.WhenGivenRounds, Amount: d.Rounds, ForCaller: true}
+	case status.Relocate:
+		act.Done = WhenGivenDone{Kind: status.WhenGivenRelocate, Text: d.To, ForCaller: true}
+	case status.Heal:
+		healed, err := healMember(ctx, c.bus, *status.RefOf(s.Status), c.titleOf(s.source()), s.Holder, s.Holder, d.Amount)
+		if err != nil {
+			return fmt.Errorf("%s's %s heals: %w", s.Holder, s.Status, err)
+		}
+		healed.Kind = status.WhenGivenHeal
+		act.Done = healed
+	case status.Move:
+		anchor := ""
+		for _, st := range c.heldBy(s.Holder) {
+			if st.Name == s.Status && st.Link == s.Link {
+				anchor, _ = st.Given[d.Away].(string)
+				break
+			}
+		}
+		if anchor == "" {
+			return fmt.Errorf("%w: %s's %s moves away from %q, whom it was not given with", ErrBadStep, s.Holder, s.Status, d.Away)
+		}
+		act.Move = &MoveDirective{Policy: combatActions.MoveAway, AnchorID: anchor, Speed: d.Feet == "speed"}
+	}
+	c.acts = append(c.acts, act)
+	return nil
+}
+
+// healMember publishes a fixed heal of amount on bus, sourced to ref by name
+// and sourceID, the same healing event every other heal publishes, and
+// reads back what member's sheet actually applied.
+//
+// Errors: the bus's; no sheet applying the heal ([ErrBadStep]).
+func healMember(ctx context.Context, bus events.EventBus, ref core.Ref, name, sourceID, member string, amount int) (WhenGivenDone, error) {
+	var applied *dnd5eEvents.HealingAppliedEvent
+	id, err := dnd5eEvents.HealingAppliedTopic.On(bus).Subscribe(ctx, func(_ context.Context, event dnd5eEvents.HealingAppliedEvent) error {
+		if event.TargetID == member {
+			applied = &event
+		}
+		return nil
+	})
+	if err != nil {
+		return WhenGivenDone{}, fmt.Errorf("watch healing applied: %w", err)
+	}
+	fixed := amount
+	calculation := &dnd5eEvents.RollCalculation{
+		Components: []dnd5eEvents.RollComponent{{
+			Source:   dnd5eEvents.RollSource{Ref: &ref, Name: name, SourceID: sourceID},
+			Modifier: &fixed,
+		}},
+		Total: amount,
+	}
+	sourceRef := ref
+	publishErr := dnd5eEvents.HealingReceivedTopic.On(bus).Publish(ctx, dnd5eEvents.HealingReceivedEvent{
+		TargetID: member, Amount: amount, Calculation: calculation,
+		Source: ref.ID, SourceRef: &sourceRef, SourceName: name,
+	})
+	if err := errors.Join(publishErr, bus.Unsubscribe(ctx, id)); err != nil {
+		return WhenGivenDone{}, err
+	}
+	if applied == nil {
+		return WhenGivenDone{}, fmt.Errorf("%w: no sheet applied the heal to %q", ErrBadStep, member)
+	}
+	return WhenGivenDone{
+		Amount: amount, Applied: applied.Applied,
+		HitPointsBefore: applied.HPBefore, HitPointsAfter: applied.HPAfter,
+	}, nil
+}
+
+// dosOf is the dos of answers.
+func dosOf(answers []sourced) []status.Do {
+	out := make([]status.Do, 0, len(answers))
+	for _, a := range answers {
+		out = append(out, a.Do)
+	}
+	return out
+}
+
+// takeStatus gives st to what held holds ([status.Held.Take]): what the
+// statuses it replaced and st itself did, what is held after, and what
+// ended. It is the one call site of Take, so the leaf's next head, where
+// Take returns an error, is a change here alone.
+func takeStatus(held status.Held, st status.Status) ([]status.Do, status.Held, []generic.Gone, error) {
+	dos, after, gone := held.Take(st)
+	return dos, after, gone, nil
+}

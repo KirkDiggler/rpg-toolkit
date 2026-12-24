@@ -370,6 +370,11 @@ type Output struct {
 	// the ordinary case.
 	Ended []encounter.ActivationResult
 
+	// Acts is every act a held status's step asked for, in order: a fade,
+	// words, rounds passing, a relocation or a move for the host to carry
+	// out, and a heal already done. Empty is the ordinary case.
+	Acts []StatusAct
+
 	// Saved is every non-concentration follow-up save rolled in this interaction,
 	// once each and in roll order. A boundary tells its own list on
 	// [BoundaryOutcome.Saved] and leaves this one empty, as it does for Ended.
@@ -677,7 +682,8 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		Hooks:                   surf.registrations(),
 		ConcentrationChecks:     kept,
 		ConcentrationBreaks:     ended,
-		Ended:                   statusesEnded,
+		Ended:                   append(statusesEnded, cast.courier.endedResults()...),
+		Acts:                    cast.courier.statusActs(),
 		Saved:                   saved,
 		StatusRoundCountChanges: counts,
 		NextTurnsAwaited:        nextTurns,

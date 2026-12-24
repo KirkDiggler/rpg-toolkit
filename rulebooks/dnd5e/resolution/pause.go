@@ -15,8 +15,9 @@ import (
 
 // PauseVersion is written into every frozen header and checked on every
 // resume. It sits above every version an earlier build wrote (the strike wrote
-// 3), so no old blob can pass for a new one.
-const PauseVersion = 4
+// 3, and 4 before statuses could offer), so no old blob can pass for a new
+// one.
+const PauseVersion = 5
 
 // PauseKind names the question a pause asks. It is the innermost question;
 // the containers that hold it (sequence, movement, cast, contest) are machine
@@ -38,6 +39,11 @@ const (
 	// the step (E8): the step settles on the resume, after the swing, and
 	// reach is measured in the world before the step.
 	PauseOpportunity PauseKind = "opportunity"
+	// PauseStatusOffer is a held status's offer put to its chooser: the
+	// courier's stack of hearings is frozen with the door's pending test or
+	// blow, and the answer is fired back at the offering status on the
+	// resume.
+	PauseStatusOffer PauseKind = "status_offer"
 )
 
 // Pause is a machine stopped for an answer from outside the process.
