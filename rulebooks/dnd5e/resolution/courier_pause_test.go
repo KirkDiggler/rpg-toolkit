@@ -114,16 +114,14 @@ func (p *pendingProbe) paused(c *courier, err error) (Step, error) {
 	return Pause{Kind: PauseStatusOffer, Ask: ask, Cost: stop.cost, Frozen: frozen}, nil
 }
 
-// pauseSite is the game the frozen pause is tested with.
+// pauseSite is the site the frozen pause is tested with, beside the
+// rulebook, whose guided holds one d4, offered on a check's die and spent
+// on a yes.
 //
-//	guided  one d4, offered on a check's die, spent on a yes
 //	seer    offers a free look, then asks a d20 for "peek"
 //	purse   loses a coin on every check, then offers for free
 func pauseSite(extra string) string {
 	return `{
-  "guided": {"again": "replace", "resources": {"die": {"max": 1, "start": 1}}, "ends_when_empty": ["die"], "effects": [
-    {"on": ["rolled"], "when": [{"roll_kind": ["check"]}], "do": [{"kind": "offer", "to": "holder", "for": "guided", "costs": {"guided": {"die": 1}}}]},
-    {"on": ["choice"], "when": [{"for": ["guided"], "choice": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d4"}]}]},
   "seer": {"again": "replace", "effects": [
     {"on": ["rolled"], "do": [{"kind": "offer", "to": "holder", "for": "look"}, {"kind": "roll", "to": "holder", "against": 10, "for": "peek"}]},
     {"on": ["roll_result"], "when": [{"for": ["peek"]}], "do": [{"kind": "show", "words": "peeked"}]}]},
@@ -168,7 +166,7 @@ func (s *CourierPauseTestSuite) resume(out *Output, a Answer, roller dice.Roller
 }
 
 func (s *CourierPauseTestSuite) TestARolledOfferPausesAndTheBonusJoinsTheRoll() {
-	guided := status.Data{ID: "guided", Have: map[string]int{"die": 1}}
+	guided := status.Data{ID: "guided"}
 	out, _, err := s.roll(15, &sequenceRoller{singles: []int{13}}, guided)
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed)
@@ -189,7 +187,7 @@ func (s *CourierPauseTestSuite) TestARolledOfferPausesAndTheBonusJoinsTheRoll() 
 }
 
 func (s *CourierPauseTestSuite) TestDecliningCostsNothing() {
-	guided := status.Data{ID: "guided", Have: map[string]int{"die": 1}}
+	guided := status.Data{ID: "guided"}
 	out, _, err := s.roll(15, &sequenceRoller{singles: []int{13}}, guided)
 	s.Require().NoError(err)
 
@@ -242,7 +240,7 @@ func (s *CourierPauseTestSuite) TestAPausedCallWritesBackWhatWasPaid() {
 }
 
 func (s *CourierPauseTestSuite) TestAStaleVersionIsRefused() {
-	out, _, err := s.roll(15, &sequenceRoller{singles: []int{13}}, status.Data{ID: "guided", Have: map[string]int{"die": 1}})
+	out, _, err := s.roll(15, &sequenceRoller{singles: []int{13}}, status.Data{ID: "guided"})
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed)
 	stale := *out.Posed
@@ -261,7 +259,7 @@ func (y *yesChooser) Choose(_ context.Context, ask Ask) (Answer, bool) {
 }
 
 func (s *CourierPauseTestSuite) TestADoorsChooserAnswersWithoutAPause() {
-	guided := status.Data{ID: "guided", Have: map[string]int{"die": 1}}
+	guided := status.Data{ID: "guided"}
 	chooser := &yesChooser{}
 	probe := &pendingProbe{roller: heroID, against: 15}
 	c := &chooserProbe{pendingProbe: probe, chooser: chooser}

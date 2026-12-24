@@ -202,12 +202,15 @@ func (c *courier) resolveTo(s sourced, to string, parts map[string][]string) ([]
 // recipient as holder; every status that ended is recorded and its link
 // told. It returns what those steps' results brought back.
 //
-// Errors: [ErrStepLimit]; a status the game cannot give, naming it.
+// Errors: [ErrStepLimit]; [ErrGivingRefused] for a status the game cannot
+// give, naming it and what the giving lacks (a number its resource is sized
+// by, a hole it fills).
 func (c *courier) give(ctx context.Context, s sourced, step status.Apply, at courierEvent) ([]sourced, error) {
 	whom, err := c.resolveTo(s, step.To, at.Parts)
 	if err != nil {
 		return nil, err
 	}
+	giver := givenBy(s, step)
 	var out []sourced
 	for _, to := range whom {
 		if err := c.spend(s, at); err != nil {
@@ -215,13 +218,13 @@ func (c *courier) give(ctx context.Context, s sourced, step status.Apply, at cou
 		}
 		asked, err := c.sealedHear(ctx, courierEvent{Holder: to, Parts: at.Parts, Event: generic.Event{
 			Subject: status.Given,
-			Facts:   generic.Facts{status.FacetStatus: generic.Value(step.Status), status.FacetGiver: generic.Value(s.Holder)},
+			Facts:   generic.Facts{status.FacetStatus: generic.Value(step.Status), status.FacetGiver: generic.Value(giver)},
 		}})
 		if err != nil {
 			return nil, err
 		}
 		if len(status.Of[status.Stop](dosOf(asked.Answers))) > 0 {
-			c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: s.Holder, Link: step.Link, Stopped: true})
+			c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: giver, Link: step.Link, Stopped: true})
 			continue
 		}
 		more, err := c.take(ctx, s, step, to, at.Parts)
@@ -231,6 +234,16 @@ func (c *courier) give(ctx context.Context, s sourced, step status.Apply, at cou
 		out = append(out, more...)
 	}
 	return out, nil
+}
+
+// givenBy is who gives step: the "giver" its With names, else s's holder.
+// Given carries it, so a status that ends on its own giver's recast can
+// tell a recast from another caster's giving.
+func givenBy(s sourced, step status.Apply) string {
+	if giver, ok := step.With[status.GiverHole].(string); ok && giver != "" {
+		return giver
+	}
+	return s.Holder
 }
 
 // take is one landing of give: to takes the status step names.
@@ -244,7 +257,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	}
 	given, err := c.game.Give(&status.GiveInput{ID: step.Status, With: with})
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s's %s gives %s: %w", ErrBadStep, s.Holder, s.Status, step.Status, err)
+		return nil, fmt.Errorf("%w: %s's %s gives %s to %s: %w", ErrGivingRefused, s.Holder, s.Status, step.Status, to, err)
 	}
 	st := given.Status
 	st.Link = step.Link
@@ -577,9 +590,14 @@ func dosOf(answers []sourced) []status.Do {
 
 // takeStatus gives st to what held holds ([status.Held.Take]): what the
 // statuses it replaced and st itself did, what is held after, and what
-// ended. It is the one call site of Take, so the leaf's next head, where
-// Take returns an error, is a change here alone.
+// ended. It is the one call site of Take.
+//
+// Errors: a status with a resource whose size its giver did not fill
+// ([ErrBadStep]); held is unchanged then.
 func takeStatus(held status.Held, st status.Status) ([]status.Do, status.Held, []generic.Gone, error) {
-	dos, after, gone := held.Take(st)
+	dos, after, gone, err := held.Take(st)
+	if err != nil {
+		return nil, held, nil, fmt.Errorf("%w: %s cannot be taken: %w", ErrBadStep, st.Name, err)
+	}
 	return dos, after, gone, nil
 }

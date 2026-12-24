@@ -101,3 +101,10 @@ func (s *CourierPendingTestSuite) TestCarryBringsBackWhatTheResultsAnswer() {
 	s.Require().NoError(err)
 	s.Equal([]string{"asker heard"}, words(out), "the save's result fired back at the asker")
 }
+
+func (s *CourierPendingTestSuite) TestABystandersModeJoinsTheAttackersRoll() {
+	t := newPendingTest(status.RollAttack, heroID, 12)
+	s.Require().NoError(t.join([]sourced{by(allyID, "protection", status.Mode{Toward: status.ModeDisadvantage})}, phaseBeforeDie))
+	s.Equal([]heldSource{{Holder: allyID, Status: "protection"}}, t.Imposed, "the bystander is named as the source")
+	s.Equal(status.ModeDisadvantage, t.mode())
+}

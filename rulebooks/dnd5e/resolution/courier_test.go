@@ -12,6 +12,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -20,31 +21,28 @@ import (
 // courierClericID is the third participant of the courier's scenes.
 const courierClericID = "cleric-c"
 
-// courierSite is the game the courier is tested with.
+// courierSite is the site the courier is tested with, beside the rulebook
+// ([status.Rulebook]: helped, sanctuary, sanctuary_immune come from there).
 //
-//	dodging           disadvantage on attacks against a holder it can see
-//	helped            one use, spent by the next attack
-//	sanctuary_immune  refuses sanctuary as it is given
+//	watchful          disadvantage on attacks against a holder it can see
 //	heroism           one turn, spent at the end of the holder's turn
-//	concentrating     says when one of its link is left, ends when none is
+//	focus             says when one of its link is left, ends when none is
 //	bound             held under a link, does nothing
 //	ender             when doused, ends link L on everyone
 //	asker, bystander  both hear a save's result for "x"; only asker asked
 //	starter           when doused, gives echo, or flash
 //	echo              gives itself again when given
 //	flash             fleeting: fades the screen out as it is given
+//	ward_caster       gives sanctuary to the targets
+//	timed             sized by "turn_ends", which a giving must supply
+//	asked             offers "go" to its holder, and says when it is taken
 //	tempter           offers what its empty purse cannot pay for
 const courierSite = `{
-  "dodging": {"again": "replace", "effects": [
+  "watchful": {"again": "replace", "effects": [
     {"on": ["attacked"], "when": [{"seen": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]}]},
-  "helped": {"again": "replace", "resources": {"uses": {"max": 1, "start": 1}}, "ends_when_empty": ["uses"],
-    "effects": [{"on": ["attack"], "drain": {"uses": 1}, "do": [{"kind": "mode", "toward": "advantage"}]}]},
-  "sanctuary": {"again": "replace"},
-  "sanctuary_immune": {"again": "replace", "effects": [
-    {"on": ["given"], "when": [{"status": ["sanctuary"]}], "do": [{"kind": "cancel"}]}]},
   "heroism": {"again": "stack", "resources": {"turns": {"max": 1, "start": 1}}, "ends_when_empty": ["turns"],
     "effects": [{"on": ["turn_end"], "drain": {"turns": 1}}]},
-  "concentrating": {"again": "replace", "ends": [{"on": ["link_ended"], "when": [{"left": ["0"]}]}], "effects": [
+  "focus": {"again": "replace", "ends": [{"on": ["link_ended"], "when": [{"left": ["0"]}]}], "effects": [
     {"on": ["link_ended"], "when": [{"left": ["1"]}], "do": [{"kind": "show", "words": "one left"}]}]},
   "bound": {"again": "stack"},
   "ender": {"again": "replace", "effects": [{"on": ["doused"], "do": [{"kind": "end", "link": "L", "to": "everyone"}]}]},
@@ -56,6 +54,11 @@ const courierSite = `{
   "starter": {"again": "replace", "effects": [{"on": ["doused"], "do": [{"kind": "apply", "status": "$what", "to": "holder"}]}]},
   "echo": {"again": "stack", "effects": [{"on": ["taken"], "do": [{"kind": "apply", "status": "echo", "to": "holder"}]}]},
   "flash": {"fleeting": true, "effects": [{"on": ["taken"], "do": [{"kind": "show", "screen": "fade_out"}]}]},
+  "ward_caster": {"again": "replace", "effects": [{"on": ["doused"], "do": [{"kind": "apply", "status": "sanctuary", "to": "targets"}]}]},
+  "timed": {"again": "replace", "resources": {"turns": {"max": 0, "start": 0, "from": "turn_ends"}}, "ends_when_empty": ["turns"]},
+  "asked": {"again": "replace", "effects": [
+    {"on": ["doused"], "do": [{"kind": "offer", "to": "holder", "for": "go"}]},
+    {"on": ["choice"], "when": [{"for": ["go"], "choice": ["yes"]}], "do": [{"kind": "show", "words": "taken"}]}]},
   "tempter": {"again": "replace", "resources": {"coins": {"max": 1, "start": 0}}, "effects": [
     {"on": ["doused"], "do": [{"kind": "offer", "to": "holder", "for": "bribe", "costs": {"tempter": {"coins": 1}}}]},
     {"on": ["choice"], "when": [{"for": ["bribe"]}], "do": [{"kind": "show", "words": "asked"}]}]}
@@ -108,14 +111,17 @@ func (s *CourierTestSuite) SetupTest() {
 	s.game = s.gameOf(courierSite)
 }
 
-// gameOf is the game of a site written as JSON.
+// gameOf is the game of the rulebook and a site written as JSON.
 func (s *CourierTestSuite) gameOf(site string) *status.Game {
 	var written map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(site), &written))
-	game, err := status.NewGame(&status.GameInput{Site: written})
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: written})
 	s.Require().NoError(err)
 	return game
 }
+
+// scene is the test barbarian's sheet.
+func (s *CourierTestSuite) scene() *character.Data { return s.scenes.barbarian() }
 
 // member is the test barbarian as id, holding saved.
 func (s *CourierTestSuite) member(id string, saved ...status.Data) Participant {
@@ -212,18 +218,17 @@ func endedReasons(out *Output) [][3]string {
 }
 
 func (s *CourierTestSuite) TestAMissingFactRefusesTheFiringAndNamesTheStatus() {
-	helped := status.Data{ID: "helped", Have: map[string]int{"uses": 1}}
 	probe := &courierProbe{at: courierEvent{Holder: heroID, Event: generic.Event{Subject: status.Attacked}}}
-	out, err := s.resolve(probe, s.member(heroID, status.Data{ID: "dodging"}, helped))
+	out, err := s.resolve(probe, s.member(heroID, status.Data{ID: "dodging"}, status.Data{ID: "watchful"}))
 	s.Require().ErrorIs(err, ErrStatusCannotAnswer)
-	s.ErrorContains(err, "dodging")
+	s.ErrorContains(err, "watchful")
 	s.ErrorContains(err, "seen is missing")
 	s.Nil(out)
-	s.Equal([]string{"dodging", "helped"}, heldNames(probe.courier.heldBy(heroID)), "nothing was heard")
+	s.Equal([]string{"dodging", "watchful"}, heldNames(probe.courier.heldBy(heroID)), "nothing was heard")
 }
 
 func (s *CourierTestSuite) TestAskChangesNothing() {
-	helped := status.Data{ID: "helped", Have: map[string]int{"uses": 1}}
+	helped := status.Data{ID: "helped", With: map[string]any{status.GiverHole: allyID}}
 	var asked []sourced
 	probe := &askProbe{at: courierEvent{Holder: heroID, Event: generic.Event{Subject: status.Attack}}, got: &asked}
 	out, err := s.resolve(probe, s.member(heroID, helped))
@@ -231,14 +236,14 @@ func (s *CourierTestSuite) TestAskChangesNothing() {
 	s.Require().Len(asked, 1)
 	s.Equal(sourced{Holder: heroID, Status: "helped", Do: status.Mode{Toward: status.ModeAdvantage}}, asked[0])
 	s.Empty(out.DirtyCharacters, "asking spent nothing")
-	s.Equal(1, probe.courier.heldBy(heroID)[0].Resources["uses"].Have)
+	s.Equal([]string{"helped"}, heldNames(probe.courier.heldBy(heroID)))
 
 	heard := &courierProbe{at: courierEvent{Holder: heroID, Event: generic.Event{Subject: status.Attack}}}
 	out, err = s.resolve(heard, s.member(heroID, helped))
 	s.Require().NoError(err)
 	s.Equal([]sourced{{Holder: heroID, Status: "helped", Do: status.Mode{Toward: status.ModeAdvantage}}}, heard.heard.Answers)
-	s.Empty(statusesOf(out, heroID), "the use is spent and helped is gone")
-	s.Equal([][3]string{{heroID, status.RefOf("helped").String(), "emptied"}}, endedReasons(out))
+	s.Empty(statusesOf(out, heroID), "the attack spends helped")
+	s.Equal([][3]string{{heroID, status.RefOf("helped").String(), string(status.ReasonConsumed)}}, endedReasons(out))
 }
 
 func (s *CourierTestSuite) TestGivenCanStopAGiving() {
@@ -248,13 +253,63 @@ func (s *CourierTestSuite) TestGivenCanStopAGiving() {
 	s.Require().NoError(err)
 	s.Equal([]string{"starter", "sanctuary_immune"}, heldNames(probe.courier.heldBy(heroID)), "sanctuary did not land")
 	s.Equal([]givenRecord{{Holder: heroID, Status: "sanctuary", Giver: heroID, Stopped: true}}, probe.courier.given)
-	s.Empty(out.DirtyCharacters)
+	s.Equal([]string{"starter", "sanctuary_immune"}, savedNames(statusesOf(out, heroID)), "nothing landed")
+}
+
+// savedNames is the ids of saved, in order.
+func savedNames(saved []status.Data) []string {
+	var names []string
+	for _, d := range saved {
+		names = append(names, d.ID)
+	}
+	return names
+}
+
+func (s *CourierTestSuite) TestARecastByTheSameGiverEndsTheEarlierCopy() {
+	mine := status.Data{ID: "sanctuary", With: map[string]any{status.GiverHole: courierClericID}}
+	theirs := status.Data{ID: "sanctuary", With: map[string]any{status.GiverHole: allyID}}
+	probe := &courierProbe{at: courierEvent{Holder: courierClericID, Event: generic.Event{Subject: status.Doused},
+		Parts: map[string][]string{"targets": {heroID}}}}
+	out, err := s.resolve(probe, s.member(heroID, mine, theirs), s.member(courierClericID, status.Data{ID: "ward_caster"}), s.member(allyID))
+	s.Require().NoError(err)
+	s.Equal([][3]string{{heroID, status.RefOf("sanctuary").String(), string(status.ReasonRecast)}}, endedReasons(out),
+		"Given told the hero who gives it, and the cleric's earlier ward ended")
+	held := probe.courier.heldBy(heroID)
+	s.Require().Len(held, 2, "the ally's ward stands beside the new one")
+	s.Equal(allyID, held[0].Given[status.GiverHole])
+	s.Equal(courierClericID, held[1].Given[status.GiverHole])
+}
+
+func (s *CourierTestSuite) TestAGivingMissingANumberIsRefusedNamingIt() {
+	_, err := s.resolve(&courierProbe{at: doused(heroID)}, s.member(heroID, status.Data{ID: "starter", With: map[string]any{"what": "timed"}}))
+	s.Require().ErrorIs(err, ErrGivingRefused)
+	s.ErrorContains(err, "timed")
+	s.ErrorContains(err, "turn_ends")
+}
+
+func (s *CourierTestSuite) TestTheHoldersSpellSaveDCIsANumber() {
+	cleric := s.scene()
+	cleric.ClassID = "cleric"
+	cleric.ID = courierClericID
+	probe := &askProbe{at: doused(courierClericID), got: new([]sourced)}
+	_, err := s.resolve(probe, Participant{Character: cleric})
+	s.Require().NoError(err)
+	numbers := statusHolderNumbers(probe.courier.cast, courierClericID)
+	s.Positive(numbers[statusNumberSaveDC], "a cleric's sheet casts, so save_dc is known")
+	s.NotContains(statusHolderNumbers(probe.courier.cast, courierClericID+"-absent"), statusNumberSaveDC)
+}
+
+func (s *CourierTestSuite) TestTheDefaultChooserTakesAPayableOffer() {
+	out, err := s.resolve(&courierProbe{at: doused(heroID), chooser: takeEveryOffer{}}, s.member(heroID, status.Data{ID: "asked"}))
+	s.Require().NoError(err)
+	s.Nil(out.Posed)
+	s.Equal([]string{"taken"}, words(out))
 }
 
 func (s *CourierTestSuite) TestLinkEndedSaysHowManyRemain() {
 	heroism := status.Data{ID: "heroism", Link: "L", Have: map[string]int{"turns": 1}}
-	concentrating := status.Data{ID: "concentrating", Link: "L"}
-	cast := []Participant{s.member(heroID, heroism), s.member(allyID, heroism), s.member(courierClericID, concentrating)}
+	focus := status.Data{ID: "focus", Link: "L"}
+	cast := []Participant{s.member(heroID, heroism), s.member(allyID, heroism), s.member(courierClericID, focus)}
 	turnEnd := func(who string) *courierProbe {
 		return &courierProbe{at: courierEvent{Holder: who, Event: generic.Event{Subject: status.TurnEnd}}}
 	}
@@ -271,7 +326,7 @@ func (s *CourierTestSuite) TestLinkEndedSaysHowManyRemain() {
 	s.Empty(words(out))
 	s.Equal([][3]string{
 		{allyID, status.RefOf("heroism").String(), "emptied"},
-		{courierClericID, status.RefOf("concentrating").String(), "rule"},
+		{courierClericID, status.RefOf("focus").String(), "rule"},
 	}, endedReasons(out), "the last one leaves and the caster stops concentrating")
 }
 

@@ -74,6 +74,10 @@ const (
 	// statusNumberWeaponDie is [status.NumberWeaponDie]: the faces of the
 	// primary weapon damage die, on attack and damage of a weapon attack.
 	statusNumberWeaponDie = status.NumberWeaponDie
+	// statusNumberSaveDC is the holder's spell save DC, where its sheet
+	// casts: an AskSave's DCFrom "save_dc" reads it when the giving gave
+	// none (the given number wins, [status.FillFor]).
+	statusNumberSaveDC = "save_dc"
 )
 
 // statusAttackInput is what an attack's status events are built from: the
@@ -903,6 +907,9 @@ func statusHolderNumbers(cast *Participants, holder string) map[string]int {
 	if c, ok := cast.Character(holder); ok {
 		sheet, levels = c, c.ClassLevels()
 		numbers[statusNumberLevel] = c.GetLevel()
+		if dc := c.SpellSaveDC(); dc > 0 {
+			numbers[statusNumberSaveDC] = dc
+		}
 	} else if m, ok := cast.Monster(holder); ok {
 		sheet = m
 	} else {

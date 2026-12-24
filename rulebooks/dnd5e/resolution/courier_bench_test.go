@@ -56,31 +56,28 @@ func stopped(answers []sourced) bool {
 // by the game they were saved with, and a game started from a rebalanced
 // book plays by the new one.
 func (s *CourierBenchTestSuite) TestGame() {
-	then := `{"blessed": {"again": "overlap", "effects": [{"on": ["attack"], "do": [{"kind": "bonus", "dice": "1d4"}]}]}}`
-	now := `{"blessed": {"again": "overlap", "effects": [{"on": ["attack"], "do": [{"kind": "bonus", "dice": "1d6"}]}]}}`
+	then := `{"boon": {"again": "overlap", "effects": [{"on": ["attack"], "do": [{"kind": "bonus", "dice": "1d4"}]}]}}`
+	now := `{"boon": {"again": "overlap", "effects": [{"on": ["attack"], "do": [{"kind": "bonus", "dice": "1d6"}]}]}}`
 	attack := generic.Event{Subject: status.Attack}
 	for _, scene := range []struct{ site, dice string }{{then, "1d4"}, {now, "1d6"}} {
 		s.scene.game = s.scene.gameOf(scene.site)
-		_, probe, err := s.raise(heroID, attack, nil, nil, s.scene.member(heroID, status.Data{ID: "blessed"}))
+		_, probe, err := s.raise(heroID, attack, nil, nil, s.scene.member(heroID, status.Data{ID: "boon"}))
 		s.Require().NoError(err)
 		s.Require().Len(probe.heard.Answers, 1)
 		s.Equal(scene.dice, probe.heard.Answers[0].Do.(status.Bonus).Dice)
 	}
 }
 
-// othersSite is Example_others' book, as the courier's game.
+// othersSite is Example_others' book, as a site beside the rulebook, whose
+// poisoned ends when an antidote is given and whose sanctuary_immune stops a
+// sanctuary as it is given.
 const othersSite = `{
-  "antidote giver": {"again": "replace", "effects": [{"on": ["doused"], "do": [{"kind": "apply", "status": "antidote", "to": "targets"}]}]},
-  "sanctuary giver": {"again": "replace", "effects": [{"on": ["doused"], "do": [{"kind": "apply", "status": "sanctuary", "to": "targets"}]}]},
+  "antidote_giver": {"again": "replace", "effects": [{"on": ["doused"], "do": [{"kind": "apply", "status": "antidote", "to": "targets"}]}]},
+  "sanctuary_giver": {"again": "replace", "effects": [{"on": ["doused"], "do": [{"kind": "apply", "status": "sanctuary", "to": "targets"}]}]},
   "lit": {"again": "replace", "resources": {"turns": {"max": 2, "start": 2}}, "ends_when_empty": ["turns"], "ends": [{"on": ["attacked"]}], "effects": [
     {"on": ["attacked"], "do": [{"kind": "mode", "toward": "advantage"}]},
     {"on": ["other_turn_end"], "when": [{"whose": ["$giver"]}], "drain": {"turns": 1}}]},
-  "poisoned": {"again": "replace", "ends": [{"on": ["given"], "when": [{"status": ["antidote"]}]}], "effects": [
-    {"on": ["attack", "check"], "do": [{"kind": "mode", "toward": "disadvantage"}]}]},
-  "antidote": {"again": "replace", "ends": [{"on": ["turn_end"]}]},
-  "sanctuary": {"again": "replace"},
-  "immune": {"again": "replace", "effects": [
-    {"on": ["given"], "when": [{"status": ["sanctuary"]}], "do": [{"kind": "cancel"}]}]}
+  "antidote": {"again": "replace", "ends": [{"on": ["turn_end"]}]}
 }`
 
 // TestOthers is Example_others: guiding bolt's glow counts the CASTER's
@@ -108,16 +105,16 @@ func (s *CourierBenchTestSuite) TestOthers() {
 	cast := generic.Event{Subject: status.Doused}
 	targets := map[string][]string{"targets": {allyID}}
 	healer := func(gives string) Participant {
-		return s.scene.member(courierClericID, status.Data{ID: gives + " giver"})
+		return s.scene.member(courierClericID, status.Data{ID: gives + "_giver"})
 	}
 	out, probe, err = s.raise(courierClericID, cast, targets, nil, healer("antidote"), s.scene.member(allyID, status.Data{ID: "poisoned"}))
 	s.Require().NoError(err)
 	s.Equal([]string{"antidote"}, heldNames(probe.courier.heldBy(allyID)))
 	s.Equal([][3]string{{allyID, status.RefOf("poisoned").String(), "rule"}}, endedReasons(out))
 
-	_, probe, err = s.raise(courierClericID, cast, targets, nil, healer("sanctuary"), s.scene.member(allyID, status.Data{ID: "immune"}))
+	_, probe, err = s.raise(courierClericID, cast, targets, nil, healer("sanctuary"), s.scene.member(allyID, status.Data{ID: "sanctuary_immune"}))
 	s.Require().NoError(err)
-	s.Equal([]string{"immune"}, heldNames(probe.courier.heldBy(allyID)))
+	s.Equal([]string{"sanctuary_immune"}, heldNames(probe.courier.heldBy(allyID)))
 	s.Equal([]givenRecord{{Holder: allyID, Status: "sanctuary", Giver: courierClericID, Stopped: true}}, probe.courier.given)
 }
 
@@ -192,7 +189,7 @@ func (s *CourierBenchTestSuite) TestLeftover() {
 const liveSite = `{
   "rage": {"again": "replace", "effects": [
     {"on": ["damage"], "do": [{"kind": "bonus", "by": {"number": "barbarian_level", "amount": {"1": 2, "9": 3, "16": 4}}}]}]},
-  "sneak attack": {"again": "replace", "effects": [
+  "backstab": {"again": "replace", "effects": [
     {"on": ["damage"], "do": [{"kind": "bonus", "by": {"number": "rogue_level", "dice": {"1": "1d6", "3": "2d6", "5": "3d6"}}}]}]}
 }`
 
@@ -208,25 +205,22 @@ func (s *CourierBenchTestSuite) TestLive() {
 	s.Require().Len(probe.heard.Answers, 1)
 	s.Equal(2, probe.heard.Answers[0].Do.(status.Bonus).Amount, "a level 1 barbarian rages for +2")
 
-	_, _, err = s.raise(heroID, damage, nil, nil, s.scene.member(heroID, status.Data{ID: "sneak attack"}))
+	_, _, err = s.raise(heroID, damage, nil, nil, s.scene.member(heroID, status.Data{ID: "backstab"}))
 	s.Require().Error(err, "the barbarian's sheet has no rogue level")
 	s.ErrorContains(err, "rogue_level")
-	s.ErrorContains(err, "sneak attack")
+	s.ErrorContains(err, "backstab")
 }
 
-// wildSite is Example_wild's sanctuary and mirror image.
+// wildSite is Example_wild's sanctuary and mirror_image.
 const wildSite = `{
-  "sanctuary": {"again": "replace", "ends": [{"on": ["declares_attack"]}], "effects": [
-    {"on": ["attacked"], "do": [{"kind": "save", "to": "attacker", "ability": "wis", "dc": 13, "for": "sanctuary"}]},
-    {"on": ["save_result"], "when": [{"for": ["sanctuary"], "save": ["failed"]}], "do": [{"kind": "cancel"}]}]},
-  "mirror image": {"again": "replace", "resources": {"images": {"max": 3, "start": 3}}, "ends_when_empty": ["images"], "effects": [
-    {"on": ["hit"], "when": [{"images": ["3"]}], "do": [{"kind": "roll", "to": "holder", "against": 6, "for": "mirror image"}]},
-    {"on": ["hit"], "when": [{"images": ["2"]}], "do": [{"kind": "roll", "to": "holder", "against": 8, "for": "mirror image"}]},
-    {"on": ["hit"], "when": [{"images": ["1"]}], "do": [{"kind": "roll", "to": "holder", "against": 11, "for": "mirror image"}]},
-    {"on": ["roll_result"], "when": [{"for": ["mirror image"], "roll": ["passed"]}], "drain": {"images": 1}, "do": [{"kind": "cancel"}]}]}
+  "mirror_image": {"again": "replace", "resources": {"images": {"max": 3, "start": 3}}, "ends_when_empty": ["images"], "effects": [
+    {"on": ["hit"], "when": [{"images": ["3"]}], "do": [{"kind": "roll", "to": "holder", "against": 6, "for": "mirror_image"}]},
+    {"on": ["hit"], "when": [{"images": ["2"]}], "do": [{"kind": "roll", "to": "holder", "against": 8, "for": "mirror_image"}]},
+    {"on": ["hit"], "when": [{"images": ["1"]}], "do": [{"kind": "roll", "to": "holder", "against": 11, "for": "mirror_image"}]},
+    {"on": ["roll_result"], "when": [{"for": ["mirror_image"], "roll": ["passed"]}], "drain": {"images": 1}, "do": [{"kind": "cancel"}]}]}
 }`
 
-// TestWild is Example_wild's sanctuary and mirror image: the attacker saves
+// TestWild is Example_wild's sanctuary and mirror_image: the attacker saves
 // or loses the attack, sanctuary ends when its holder declares an attack,
 // and a bare d20 against the images left decides whether an image is hit.
 func (s *CourierBenchTestSuite) TestWild() {
@@ -234,7 +228,7 @@ func (s *CourierBenchTestSuite) TestWild() {
 	priest, goblin := heroID, allyID
 	attacked := generic.Event{Subject: status.Attacked}
 	byGoblin := map[string][]string{"attacker": {goblin}}
-	sanctuary := s.scene.member(priest, status.Data{ID: "sanctuary"})
+	sanctuary := s.scene.member(priest, status.Data{ID: "sanctuary", With: map[string]any{status.GiverHole: priest, statusNumberSaveDC: 13}})
 
 	// The goblin's WIS is 10: +0.
 	_, probe, err := s.raise(priest, attacked, byGoblin, []int{5}, sanctuary, s.scene.member(goblin))
@@ -250,12 +244,12 @@ func (s *CourierBenchTestSuite) TestWild() {
 
 	illusionist := heroID
 	hit := generic.Event{Subject: status.Hit}
-	_, probe, err = s.raise(illusionist, hit, nil, []int{9}, s.scene.member(illusionist, status.Data{ID: "mirror image", Have: map[string]int{"images": 3}}))
+	_, probe, err = s.raise(illusionist, hit, nil, []int{9}, s.scene.member(illusionist, status.Data{ID: "mirror_image", Have: map[string]int{"images": 3}}))
 	s.Require().NoError(err)
 	s.True(stopped(probe.heard.Answers), "9 against 6: an image is hit")
 	s.Equal(2, probe.courier.heldBy(illusionist)[0].Resources["images"].Have)
 
-	_, probe, err = s.raise(illusionist, hit, nil, []int{7}, s.scene.member(illusionist, status.Data{ID: "mirror image", Have: map[string]int{"images": 2}}))
+	_, probe, err = s.raise(illusionist, hit, nil, []int{7}, s.scene.member(illusionist, status.Data{ID: "mirror_image", Have: map[string]int{"images": 2}}))
 	s.Require().NoError(err)
 	s.False(stopped(probe.heard.Answers), "7 against 8, which three images would have beaten: the illusionist is hit")
 }

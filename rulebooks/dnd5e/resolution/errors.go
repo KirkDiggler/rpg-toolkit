@@ -228,4 +228,10 @@ var (
 	// ErrStepNotHere refuses a step the door being run cannot carry, naming
 	// the step's kind and where it was asked.
 	ErrStepNotHere = errors.New("resolution: a status step cannot be carried here")
+
+	// ErrGivingRefused is a status the game cannot give: a number its
+	// resource is sized by, or a hole it fills, that the giving does not
+	// supply, or a value of the wrong kind. The interaction is refused; the
+	// error names the status, the recipient and what is missing.
+	ErrGivingRefused = errors.New("resolution: the status cannot be given")
 )

@@ -19,15 +19,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// heldSite is the game the held door is tested with: blessed hears every
-// attack and never ends; helped has one use, spent by the next attack, and
-// ends when it is spent.
-const heldSite = `{
-  "blessed": {"again": "replace", "effects": [{"on": ["attack"], "do": [{"kind": "bonus", "dice": "1d4"}]}]},
-  "helped": {"again": "replace", "resources": {"uses": {"max": 1, "start": 1}}, "ends_when_empty": ["uses"],
-    "effects": [{"on": ["attack"], "drain": {"uses": 1}, "do": [{"kind": "mode", "toward": "advantage"}]}]}
-}`
-
 // errProbe is the failure heldProbe returns when told to fail.
 var errProbe = errors.New("probe failed")
 
@@ -75,9 +66,9 @@ func (s *CourierHeldTestSuite) SetupTest() {
 	s.scenes = &ResolveTestSuite{}
 	s.scenes.SetT(s.T())
 	s.scenes.SetupTest()
-	var site map[string]json.RawMessage
-	s.Require().NoError(json.Unmarshal([]byte(heldSite), &site))
-	game, err := status.NewGame(&status.GameInput{Site: site})
+	// The rulebook's blessed hears every attack and save and lasts to a
+	// rest; its helped is spent by the next attack.
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
 	s.Require().NoError(err)
 	s.game = game
 }
@@ -116,16 +107,16 @@ func (s *CourierHeldTestSuite) TestAHeldStatusSurvivesANoOpResolve() {
 }
 
 func (s *CourierHeldTestSuite) TestAChangeIsWrittenBackOnSuccess() {
-	helped := status.Data{ID: "helped", Have: map[string]int{"uses": 1}}
+	helped := status.Data{ID: "helped", With: map[string]any{status.GiverHole: allyID}}
 	out, err := s.resolve(&heldProbe{hear: status.Attack}, s.game,
 		Participant{Character: s.hero(status.Data{ID: "blessed"}, helped)})
 	s.Require().NoError(err)
 	s.Require().Len(out.DirtyCharacters, 1)
-	s.Equal([]status.Data{{ID: "blessed"}}, out.DirtyCharacters[0].Statuses, "helped ended emptied; blessed is kept")
+	s.Equal([]status.Data{{ID: "blessed"}}, out.DirtyCharacters[0].Statuses, "the attack spent helped; blessed is kept")
 }
 
 func (s *CourierHeldTestSuite) TestAFailedCallWritesNothing() {
-	helped := status.Data{ID: "helped", Have: map[string]int{"uses": 1}}
+	helped := status.Data{ID: "helped", With: map[string]any{status.GiverHole: allyID}}
 	out, err := s.resolve(&heldProbe{hear: status.Attack, fail: true}, s.game, Participant{Character: s.hero(helped)})
 	s.Require().ErrorIs(err, errProbe)
 	s.Nil(out, "a failed call hands back no sheets, so the change is dropped")

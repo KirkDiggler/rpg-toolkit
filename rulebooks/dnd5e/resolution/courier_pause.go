@@ -37,6 +37,16 @@ type StatusChooser interface {
 	Choose(ctx context.Context, ask Ask) (answer Answer, ok bool)
 }
 
+// takeEveryOffer is the default chooser: it takes every offer put to it,
+// at once. Protection and the opportunity attack are offers costing the
+// turn's reaction; where no one is asked from outside, the door sets this
+// so they are taken whenever they can be paid (an unpayable one is asked of
+// nobody, law 10).
+type takeEveryOffer struct{}
+
+// Choose takes ask.
+func (takeEveryOffer) Choose(context.Context, Ask) (Answer, bool) { return Take(""), true }
+
 // courierFrame is one hearing being carried: its event, the steps it has
 // still to carry, and the answers it has gathered so far.
 type courierFrame struct {
