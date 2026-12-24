@@ -188,6 +188,9 @@ func TestBarbariansRageDefinitionIsWhatItWas(t *testing.T) {
 					Ref:        *refs.Conditions.Raging(),
 					Parameters: json.RawMessage(`{"damage_bonus":{"barbarian_level":true}}`),
 				},
+				// M4: the raging status beside the condition, with her
+				// bonus from the barbarian table.
+				Status: &actions.StatusGiving{ID: "raging", With: map[string]any{"damage_bonus": rageDamageBonus(level)}},
 			},
 		}
 		assert.Equal(t, want, d, "level %d", level)
@@ -211,6 +214,9 @@ func TestBarbariansRageIsTheEntrysDescription(t *testing.T) {
 	})
 	require.NoError(t, err)
 	want.Description = rage.Description()
+	// M4: the entry's by-level form has no level to give the raging status
+	// from; the barbarian's Definition gives it beside, with her bonus.
+	want.Effect.Status = &actions.StatusGiving{ID: "raging", With: map[string]any{"damage_bonus": 2}}
 	assert.Equal(t, want, d)
 }
 

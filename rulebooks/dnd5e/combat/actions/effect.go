@@ -146,6 +146,17 @@ func wholeNumbers(v any) any {
 	}
 }
 
+// GivesStatus is an ability whose use gives a rulebook status, said beside
+// the condition its own Activate publishes until the root module stops
+// giving conditions (its flip, M5), when the giving moves onto the
+// ability's Definition. StatusGiven is the effect: whom it lands on (To)
+// and the status with the numbers the ability knows; the giver, a target
+// and a link are filled by whoever gives it, and an ability whose use can
+// fail (a hide check) gives it only when it succeeds.
+type GivesStatus interface {
+	StatusGiven() EffectProfile
+}
+
 // StatusAgain is what giving a status to someone who already holds it does.
 type StatusAgain string
 
