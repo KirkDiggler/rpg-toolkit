@@ -16,8 +16,8 @@ import (
 
 // WorldSuite holds a world's list of statuses (rpg-project#1932): handed
 // in on every verb, never saved, each entry compiled the first time it is
-// asked for, its ids kept apart from a site's and the rulebook's by
-// status.WorldPrefix.
+// asked for. An id the rulebook does not have is the world's; one name is
+// one status.
 type WorldSuite struct {
 	suite.Suite
 }
@@ -34,10 +34,10 @@ const (
 // list is a world's list with the entries above.
 func list() map[string]json.RawMessage {
 	return map[string]json.RawMessage{
-		"world:feasted": json.RawMessage(worldFeasted),
-		"world:song":    json.RawMessage(worldSong),
-		"world:prayer":  json.RawMessage(worldKept),
-		"world:broken":  json.RawMessage(worldBroken),
+		"feasted": json.RawMessage(worldFeasted),
+		"song":    json.RawMessage(worldSong),
+		"prayer":  json.RawMessage(worldKept),
+		"broken":  json.RawMessage(worldBroken),
 	}
 }
 
@@ -49,7 +49,7 @@ func (s *WorldSuite) game() *status.Game {
 
 func (s *WorldSuite) TestAWorldStatusIsGivenSavedAndLoaded() {
 	g := s.game()
-	out, err := g.Give(&status.GiveInput{ID: "world:feasted"})
+	out, err := g.Give(&status.GiveInput{ID: "feasted"})
 	s.Require().NoError(err)
 	s.Equal("Feasted", out.Status.Title)
 	s.Equal(effects.Stack, out.Status.Again, "a world entry says any of the four")
@@ -62,19 +62,19 @@ func (s *WorldSuite) TestAWorldStatusIsGivenSavedAndLoaded() {
 
 func (s *WorldSuite) TestAnEntryThatDoesNotCompileFailsOnlyItsOwnGiving() {
 	g := s.game()
-	s.True(g.Has("world:broken"), "it is on the list")
-	_, err := g.Give(&status.GiveInput{ID: "world:broken"})
+	s.True(g.Has("broken"), "it is on the list")
+	_, err := g.Give(&status.GiveInput{ID: "broken"})
 	s.Require().Error(err)
-	s.Contains(err.Error(), `world status "world:broken"`)
-	_, err = g.Give(&status.GiveInput{ID: "world:feasted"})
+	s.Contains(err.Error(), `world status "broken"`)
+	_, err = g.Give(&status.GiveInput{ID: "feasted"})
 	s.NoError(err, "the rest of the list plays")
 }
 
 func (s *WorldSuite) TestAKeptEntryCarriesItsRecord() {
 	g := s.game()
-	record, ok := g.KeptRecordOf("world:prayer")
+	record, ok := g.KeptRecordOf("prayer")
 	s.True(ok)
-	s.Equal("world:prayer-kept", record)
+	s.Equal("prayer-kept", record)
 	_, err := g.Give(&status.GiveInput{ID: record, With: map[string]any{status.LinkHole: "l1", status.GiverHole: "kathy"}})
 	s.NoError(err)
 }
@@ -82,44 +82,85 @@ func (s *WorldSuite) TestAKeptEntryCarriesItsRecord() {
 func (s *WorldSuite) TestAGroupIsFoundBeforeItsEntryIsAskedFor() {
 	g := s.game()
 	s.True(g.Has(status.GroupPrefix+"music"), "a saved group record loads in a later verb, before its status is given")
-	s.True(g.Has("world:song"))
+	s.True(g.Has("song"))
 }
 
 func (s *WorldSuite) TestARefusedEntryIsRefusedInWords() {
-	words, refused, err := s.game().RefusesGiving([]status.Data{{ID: "world:song"}}, "world:song")
+	words, refused, err := s.game().RefusesGiving([]status.Data{{ID: "song"}}, "song")
 	s.Require().NoError(err)
 	s.True(refused)
 	s.Equal("already holding Song", words)
 }
 
-func (s *WorldSuite) TestAWorldIDMustCarryThePrefix() {
-	_, err := status.NewGame(&status.GameInput{World: map[string]json.RawMessage{"feasted": json.RawMessage(worldFeasted)}})
-	s.Require().Error(err)
-	s.Contains(err.Error(), status.WorldPrefix)
+// The rulebook names a status a world entry also names (a release added
+// it): the entry is left out, the game is built, and a held copy of the
+// world's loads as the rulebook's when it fits and inert as a clash when
+// it does not.
+func (s *WorldSuite) TestARulebookNameTakenByARulebookStatusLoadsInertAsAClash() {
+	saved := s.drunkSaved()
+	drunk := status.Status{Name: "drunk", Title: "Drunk (rulebook)", Again: effects.Replace, Effects: []status.Effect{
+		{On: []effects.Subject{status.Save}, Do: []status.Do{status.Mode{Toward: status.ModeDisadvantage}}}}}
+	g, err := status.NewGame(&status.GameInput{Rulebook: append(status.Rulebook(), drunk),
+		World: map[string]json.RawMessage{"drunk": json.RawMessage(worldDrunk), "feasted": json.RawMessage(worldFeasted)}})
+	s.Require().NoError(err, "a release that takes a world's name stops no game")
+	s.True(g.Has("feasted"), "the rest of the list plays")
+
+	held, err := g.LoadHeld([]status.Data{{ID: "dodging"}, saved})
+	s.Require().NoError(err, "the holder loads")
+	s.Equal([]status.InertStatus{{ID: "drunk", Why: status.InertClash}}, status.Inert(held))
+	s.Equal("the rulebook now has a status of this name", status.View(held)[1].Detail)
+	again, err := status.ToData(held[1])
+	s.Require().NoError(err)
+	s.Equal(saved, again, "saved unchanged")
+
+	given, err := g.Give(&status.GiveInput{ID: "drunk"})
+	s.Require().NoError(err)
+	s.Equal("Drunk (rulebook)", given.Status.Title, "the name is the rulebook's")
+	fits, err := g.LoadHeld([]status.Data{{ID: "drunk", Link: "l2"}})
+	s.Require().NoError(err)
+	s.Empty(status.Inert(fits), "a copy that fits the rulebook's is the rulebook's")
+
+	_, err = status.RulebookGame().LoadHeld([]status.Data{saved})
+	s.Require().NoError(err, "without the world's clashing entry, it is simply gone")
 }
 
-func (s *WorldSuite) TestASiteIDMayNotCarryThePrefix() {
-	_, err := status.RulebookGame().WithSite(map[string]json.RawMessage{"world:feasted": json.RawMessage(`{}`)})
-	s.Require().Error(err)
-	s.Contains(err.Error(), "only a world's list may use")
-}
+// A kept record whose entry is gone goes quiet like its receivers' copies:
+// each loads inert, and nothing ends.
+func (s *WorldSuite) TestAKeptRecordWhoseEntryIsGoneGoesQuiet() {
+	g := s.game()
+	record, ok := g.KeptRecordOf("prayer")
+	s.Require().True(ok)
+	kept, err := g.Give(&status.GiveInput{ID: record, With: map[string]any{status.LinkHole: "l1", status.GiverHole: "kathy"}})
+	s.Require().NoError(err)
+	prayer, err := g.Give(&status.GiveInput{ID: "prayer", With: map[string]any{status.LinkHole: "l1", status.GiverHole: "kathy"}})
+	s.Require().NoError(err)
+	keeper, err := status.ToData(kept.Status)
+	s.Require().NoError(err)
+	receiver, err := status.ToData(prayer.Status)
+	s.Require().NoError(err)
 
-func (s *WorldSuite) TestARulebookNameMayNotCarryThePrefix() {
-	_, err := status.NewGame(&status.GameInput{Rulebook: []status.Status{{Name: "world:x"}}})
-	s.Require().Error(err)
-	s.Contains(err.Error(), "only a world's list may use")
+	gone := status.RulebookGame()
+	held, err := gone.LoadHeld([]status.Data{keeper})
+	s.Require().NoError(err)
+	s.Equal([]status.InertStatus{{ID: "prayer-kept", Why: status.InertGone}}, status.Inert(held))
+	held, err = gone.LoadHeld([]status.Data{receiver})
+	s.Require().NoError(err)
+	s.Equal([]status.InertStatus{{ID: "prayer", Why: status.InertGone}}, status.Inert(held))
+	_, after, ended := held.Hear(effects.Event{Subject: status.LinkEnded, Facts: effects.Facts{status.FacetLink: "l1", status.FacetLeft: "0"}})
+	s.Empty(ended, "nothing ends")
+	s.Len(after, 1)
 }
 
 // worldDrunk is a world entry with an ending, so a gone status's marks can
 // be seen kept.
 const worldDrunk = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_after_given":{"status":"coffee","rounds":4}}],"again":"refused"}`
 
-// drunkSaved is world:drunk given from a game whose list has it, saved
+// drunkSaved is drunk given from a game whose list has it, saved
 // with a turn spent and a mark.
 func (s *WorldSuite) drunkSaved() status.Data {
-	g, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), World: map[string]json.RawMessage{"world:drunk": json.RawMessage(worldDrunk)}})
+	g, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), World: map[string]json.RawMessage{"drunk": json.RawMessage(worldDrunk)}})
 	s.Require().NoError(err)
-	out, err := g.Give(&status.GiveInput{ID: "world:drunk", With: map[string]any{status.GiverHole: "bob"}})
+	out, err := g.Give(&status.GiveInput{ID: "drunk", With: map[string]any{status.GiverHole: "bob"}})
 	s.Require().NoError(err)
 	data, err := status.ToData(out.Status)
 	s.Require().NoError(err)
@@ -137,13 +178,13 @@ func (s *WorldSuite) TestAHeldStatusGoneFromTheListLoadsInert() {
 	empty := status.RulebookGame()
 	held, err := empty.LoadHeld([]status.Data{{ID: "dodging"}, saved})
 	s.Require().NoError(err, "the holder loads")
-	s.Equal([]status.InertStatus{{ID: "world:drunk", Why: status.InertGone}}, status.Inert(held))
+	s.Equal([]status.InertStatus{{ID: "drunk", Why: status.InertGone}}, status.Inert(held))
 	_, inert := status.InertOf(held[0])
 	s.False(inert)
 	why, inert := status.InertOf(held[1])
 	s.True(inert)
 	s.Equal(status.InertGone, why)
-	s.Equal("world:drunk", held[1].Title, "titled by its id")
+	s.Equal("drunk", held[1].Title, "titled by its id")
 	s.Empty(held[1].Effects, "it answers nothing and hears nothing")
 	s.Empty(held[1].Ends)
 
@@ -161,9 +202,9 @@ func (s *WorldSuite) TestAHeldStatusGoneFromTheListLoadsInert() {
 	s.Require().NoError(err)
 	s.Equal(saved, again, "saved unchanged")
 
-	_, err = empty.Give(&status.GiveInput{ID: "world:drunk"})
+	_, err = empty.Give(&status.GiveInput{ID: "drunk"})
 	s.True(errors.Is(err, status.ErrNotInGame), "never refreshed or stacked upon while gone")
-	s.EqualError(err, `status: no status called "world:drunk" on the world's list`, "a giving's words, not a held status's")
+	s.EqualError(err, `status: no status called "drunk" on the world's list`, "a giving's words, not a held status's")
 }
 
 func (s *WorldSuite) TestTheEntryReturningRevivesIt() {
@@ -173,7 +214,7 @@ func (s *WorldSuite) TestTheEntryReturningRevivesIt() {
 	resaved, err := status.ToData(inert[0])
 	s.Require().NoError(err)
 
-	back, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), World: map[string]json.RawMessage{"world:drunk": json.RawMessage(worldDrunk)}})
+	back, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), World: map[string]json.RawMessage{"drunk": json.RawMessage(worldDrunk)}})
 	s.Require().NoError(err)
 	held, err := back.LoadHeld([]status.Data{resaved})
 	s.Require().NoError(err)
@@ -184,9 +225,9 @@ func (s *WorldSuite) TestTheEntryReturningRevivesIt() {
 	s.True(held[0].Marks["kept rest"], "its marks as they were")
 }
 
-// worldOf is a game whose world list holds world:drunk as words.
+// worldOf is a game whose world list holds drunk as words.
 func (s *WorldSuite) worldOf(words string) *status.Game {
-	g, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), World: map[string]json.RawMessage{"world:drunk": json.RawMessage(words)}})
+	g, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), World: map[string]json.RawMessage{"drunk": json.RawMessage(words)}})
 	s.Require().NoError(err)
 	return g
 }
@@ -210,7 +251,7 @@ func (s *WorldSuite) TestAHeldStatusItsEntryNoLongerFitsLoadsInertAsChanged() {
 		s.Run(name, func() {
 			held, err := s.worldOf(tc.words).LoadHeld([]status.Data{{ID: "dodging"}, tc.saved})
 			s.Require().NoError(err, "the holder loads")
-			s.Equal([]status.InertStatus{{ID: "world:drunk", Why: status.InertChanged}}, status.Inert(held), "changed, not gone")
+			s.Equal([]status.InertStatus{{ID: "drunk", Why: status.InertChanged}}, status.Inert(held), "changed, not gone")
 			s.Empty(held[1].Effects)
 			rows := status.View(held)
 			s.Equal(status.InertChanged, rows[1].Inert)
@@ -240,7 +281,7 @@ func (s *WorldSuite) TestAnEntryThatDoesNotCompileLoadsInertAsBroken() {
 	broken := s.worldOf(worldBroken)
 	held, err := broken.LoadHeld([]status.Data{{ID: "dodging"}, saved})
 	s.Require().NoError(err, "the holder loads")
-	s.Equal([]status.InertStatus{{ID: "world:drunk", Why: status.InertBroken}}, status.Inert(held))
+	s.Equal([]status.InertStatus{{ID: "drunk", Why: status.InertBroken}}, status.Inert(held))
 	rows := status.View(held)
 	s.Equal(status.InertBroken, rows[1].Inert)
 	s.Equal("its entry on the world's list does not compile", rows[1].Detail)
@@ -248,9 +289,9 @@ func (s *WorldSuite) TestAnEntryThatDoesNotCompileLoadsInertAsBroken() {
 	s.Require().NoError(err)
 	s.Equal(saved, again, "saved unchanged")
 
-	_, err = broken.Give(&status.GiveInput{ID: "world:drunk"})
+	_, err = broken.Give(&status.GiveInput{ID: "drunk"})
 	s.Require().Error(err, "a giving of it is refused at the giving")
-	s.Contains(err.Error(), `world status "world:drunk"`)
+	s.Contains(err.Error(), `world status "drunk"`)
 
 	mended, err := s.worldOf(worldDrunk).LoadHeld([]status.Data{again})
 	s.Require().NoError(err)
@@ -263,31 +304,53 @@ func (s *WorldSuite) TestARulebookStatusThatNoLongerFitsIsStillRefused() {
 	s.Require().Error(err)
 }
 
-// Only a world id is let through: a site's or the rulebook's id the game
-// does not have is refused as before.
-func (s *WorldSuite) TestAnUnknownSiteOrRulebookIDIsStillRefused() {
-	_, err := status.RulebookGame().LoadHeld([]status.Data{{ID: "marched-to-the-cells"}})
-	s.Require().Error(err)
-	s.False(errors.Is(err, status.ErrNotInGame))
+// An id the game has no status for loads inert as gone, a rulebook typo
+// included: quiet, not loud. Unknown is what keeps it loud: a host or a
+// test asks it of what it holds.
+func (s *WorldSuite) TestAnUnknownIDLoadsInertAndUnknownNamesIt() {
+	g := s.game()
+	saved := []status.Data{{ID: "dodging"}, {ID: "blesed"}, {ID: "feasted"}, {ID: "blesed", Link: "l2"}}
+	held, err := g.LoadHeld(saved)
+	s.Require().NoError(err)
+	s.Equal([]status.InertStatus{{ID: "blesed", Why: status.InertGone}, {ID: "blesed", Why: status.InertGone}}, status.Inert(held))
+	s.Equal([]string{"blesed"}, g.Unknown(saved), "the typo is named, once")
+	s.Nil(g.Unknown(saved[:1]))
+	s.Nil(g.Unknown([]status.Data{{ID: "prayer-kept"}, {ID: status.GroupPrefix + "music"}}), "a kept record and a group are the world's")
 }
 
-// The launch check reads a site against the rulebook and the world: a site
-// status that applies a world status is read against the list.
-func (s *WorldSuite) TestTheLaunchCheckReadsTheSiteAgainstTheWorld() {
-	site := map[string]json.RawMessage{"feast": json.RawMessage(
-		`{"again":"replace","effects":[{"name":"eat","on":["taken"],"do":[{"kind":"apply","status":"world:feasted","to":"holder"}]}]}`)}
-	without, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
-	s.Require().NoError(err)
-	s.NotEmpty(without.Check())
-	with, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site, World: list()})
-	s.Require().NoError(err)
-	s.Empty(with.Check())
+// The blocks a site writes are checked together, against the rulebook and
+// the world's list, each refusal naming where it is written.
+func (s *WorldSuite) TestCheckAuthored() {
+	feasted := status.Authored{ID: "feasted", Status: json.RawMessage(worldFeasted), At: "lines/cook/0"}
+	s.Empty(status.CheckAuthored(nil, []status.Authored{feasted}), "a site with no world")
+	s.Empty(status.CheckAuthored(list(), []status.Authored{feasted}), "the same words the list has")
+	spaced := status.Authored{ID: "feasted", At: "items/pie", Status: json.RawMessage(
+		`{"again":"stacks", "name":"Feasted","maintenance":[{"ends_on":"rest"}],"changes":[{"advantage":"checks"}]}`)}
+	s.Empty(status.CheckAuthored(nil, []status.Authored{feasted, spaced}), "the same words written twice are one entry")
+
+	otherwise := status.Authored{ID: "feasted", At: "tables/dice/0", Status: json.RawMessage(worldDrunk)}
+	s.Equal([]string{`status "feasted" is written two ways: at lines/cook/0 and at tables/dice/0`},
+		messages(status.CheckAuthored(nil, []status.Authored{feasted, otherwise})))
+	s.Equal([]string{`tables/dice/0: status "feasted" is written otherwise on the world's list`},
+		messages(status.CheckAuthored(list(), []status.Authored{otherwise})))
+
+	problems := messages(status.CheckAuthored(nil, []status.Authored{
+		{ID: "dodging", Status: json.RawMessage(worldFeasted), At: "lines/a/0"},
+		{ID: "song-kept", Status: json.RawMessage(worldFeasted), At: "lines/b/0"},
+		{ID: "broken", Status: json.RawMessage(worldBroken), At: "lines/c/0"},
+	}))
+	s.Require().Len(problems, 3)
+	s.Equal(`lines/a/0: status "dodging" has the name of a rulebook status`, problems[0])
+	s.Contains(problems[1], `lines/b/0: status: world status "song-kept" has a name the rules reserve`)
+	s.Contains(problems[2], `lines/c/0: world status "broken"`)
 }
 
 func (s *WorldSuite) TestCheckWorld() {
-	s.Empty(status.CheckWorld(list(), "world:feasted"))
-	s.Empty(status.CheckWorld(list(), "world:prayer"), "its kept record is checked beside it")
-	s.NotEmpty(status.CheckWorld(list(), "world:broken"))
-	s.NotEmpty(status.CheckWorld(list(), "world:none"))
-	s.NotEmpty(status.CheckWorld(list(), "feasted"))
+	s.Empty(status.CheckWorld(list(), "feasted"))
+	s.Empty(status.CheckWorld(list(), "prayer"), "its kept record is checked beside it")
+	s.NotEmpty(status.CheckWorld(list(), "broken"))
+	s.NotEmpty(status.CheckWorld(list(), "none"))
+	s.NotEmpty(status.CheckWorld(map[string]json.RawMessage{"dodging": json.RawMessage(worldFeasted)}, "dodging"),
+		"a rulebook name is refused where it is written")
+	s.NotEmpty(status.CheckWorld(map[string]json.RawMessage{"song-kept": json.RawMessage(worldFeasted)}, "song-kept"))
 }

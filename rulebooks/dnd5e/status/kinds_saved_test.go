@@ -91,8 +91,11 @@ func (s *SavedSuite) TestRefusals() {
 		With: map[string]any{"ward": 10, "cold": 10}, Have: map[string]int{"shield": 1}}})
 	s.EqualError(err, `armor-of-agathys: saved resource "shield" is not declared`)
 
-	_, err = s.game.Load(&status.LoadInput{Saved: status.Data{ID: "mage armor"}})
-	s.EqualError(err, `no status called "mage armor"`, "gone from the game")
+	gone, err := s.game.Load(&status.LoadInput{Saved: status.Data{ID: "mage armor"}})
+	s.Require().NoError(err, "gone from the game: inert, not refused")
+	why, inert := status.InertOf(gone.Status)
+	s.True(inert)
+	s.Equal(status.InertGone, why)
 
 	_, err = s.game.Load(nil)
 	s.Require().Error(err)
@@ -114,7 +117,7 @@ func (s *SavedSuite) TestMarksHoldWhenTheDefinitionMoves() {
 	    {"name": "sneak-attack", "on": ["damage"], "once_per": "turn_start", "drain": {"uses": 1}, "do": [{"kind": "bonus", "dice": "1d6"}]}
 	  ]}`
 	game := func(text string) *status.Game {
-		g, err := status.NewGame(&status.GameInput{Site: map[string]json.RawMessage{"cunning": json.RawMessage(text)}})
+		g, err := gameOfShapes(map[string]json.RawMessage{"cunning": json.RawMessage(text)})
 		s.Require().NoError(err)
 		return g
 	}

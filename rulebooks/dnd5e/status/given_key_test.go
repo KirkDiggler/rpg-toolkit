@@ -22,7 +22,7 @@ type GivenKeySuite struct {
 func TestGivenKeySuite(t *testing.T) { suite.Run(t, new(GivenKeySuite)) }
 
 func (s *GivenKeySuite) SetupTest() {
-	g, err := status.RulebookGame().WithSite(map[string]json.RawMessage{
+	g, err := status.RulebookGame().WithShapes(map[string]json.RawMessage{
 		// passing-word applies blessed to its holder with a whole object
 		// given at its giving: a nested value.
 		"passing-word": json.RawMessage(`{"again":"stack","effects":[{"name":"pass","on":["taken"],` +

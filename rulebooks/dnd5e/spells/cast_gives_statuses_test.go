@@ -207,9 +207,24 @@ func (s *CastGivesStatusesSuite) TestEveryConditionACastGivesHasItsStatusBeside(
 			continue
 		}
 		profile := definition.Cast
+		var gives []status.Data
 		for index, effect := range profile.Effects {
 			s.NotNil(effect.Status, "%s effect %d gives %s with no status beside it", id, index, effect.Ref.String())
+			if effect.Status != nil {
+				gives = append(gives, status.Data{ID: effect.Status.ID})
+			}
 		}
+		for _, giving := range []*actions.StatusGiving{profile.Concentrating, profile.Lasting} {
+			if giving != nil {
+				gives = append(gives, status.Data{ID: giving.ID})
+			}
+		}
+		if profile.Area != nil && profile.Area.Place != nil {
+			gives = append(gives, status.Data{ID: profile.Area.Place.Status.ID})
+		}
+		// A held id the game does not have loads inert, so a typo here
+		// would go quiet: every id a cast gives is the rulebook's.
+		s.Nil(status.RulebookGame().Unknown(gives), "%s gives an id the rulebook does not have", id)
 		if profile.Attack != nil {
 			s.Equal(len(profile.Attack.OnHit), len(profile.Attack.OnHitStatuses),
 				"%s: each on-hit condition has its on-hit status", id)

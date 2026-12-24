@@ -33,7 +33,7 @@ func siteGame(t *testing.T, site string) *status.Game {
 	t.Helper()
 	var byID map[string]json.RawMessage
 	require.NoError(t, json.Unmarshal([]byte(site), &byID))
-	g, err := status.NewGame(&status.GameInput{Site: byID})
+	g, err := gameOfShapes(byID)
 	require.NoError(t, err)
 	return g
 }
@@ -112,4 +112,14 @@ func ruleWhy(subject effects.Subject) effects.Value {
 		status.FightEnd: status.ReasonFightEnded, status.TurnStart: status.ReasonNextTurn,
 		status.DroppedToZero: status.ReasonDroppedToZero, status.TurnEnd: status.ReasonExpired,
 	}[subject]
+}
+
+// gameOfShapes is a game of statuses written in the rules' shape alone,
+// no rulebook beside them.
+func gameOfShapes(shapes map[string]json.RawMessage) (*status.Game, error) {
+	g, err := status.NewGame(&status.GameInput{})
+	if err != nil {
+		return nil, err
+	}
+	return g.WithShapes(shapes)
 }

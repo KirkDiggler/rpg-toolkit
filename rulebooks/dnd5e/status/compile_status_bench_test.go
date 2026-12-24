@@ -62,9 +62,9 @@ func newCompileStatusBench(r *require.Assertions, authored ...compileStatusAutho
 		out, err := status.CompileStatus(&status.CompileInput{ID: a.id, Status: json.RawMessage(a.doc), Until: a.until, AllowUnreleased: true})
 		r.NoError(err, a.id)
 		b.out[a.id] = out
-		maps.Copy(site, out.Site)
+		maps.Copy(site, out.Statuses)
 	}
-	g, err := status.RulebookGame().WithSite(site)
+	g, err := status.RulebookGame().WithShapes(site)
 	r.NoError(err)
 	// Each output was checked against the rulebook by CompileStatus.
 	b.game = g

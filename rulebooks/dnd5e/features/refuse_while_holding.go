@@ -166,7 +166,8 @@ type RefuseHeldStatusesInput struct {
 // holds that status: refused when the status's own again says a second
 // giving is refused ([status.Game.RefusesGiving]), in the status's words. A
 // thing's own status (its giving carries Defined) says its again in its own
-// block, which is compiled beside the game's statuses to be read. A
+// block: when the game does not have it, the block is read as the one
+// entry on a world's list beside the rulebook. A
 // description that gives its user no status, a user who does not hold it,
 // and a status whose second giving is a giving, are not refused. The
 // refusal is CodeConflictingState and its whole text is the reason
@@ -192,11 +193,11 @@ func RefuseHeldStatuses(in *RefuseHeldStatusesInput) error {
 		game = status.RulebookGame()
 	}
 	if !effect.Status.Rulebook() && !game.Has(effect.Status.ID) {
-		compiled, err := status.CompileStatus(&status.CompileInput{ID: effect.Status.ID, Status: effect.Status.Defined})
+		// The thing's block is a world entry the game was not handed: read
+		// it as the rulebook's game with that one entry on its list.
+		var err error
+		game, err = status.RulebookGame().WithWorld(map[string]json.RawMessage{effect.Status.ID: effect.Status.Defined})
 		if err != nil {
-			return rpgerr.WrapWithCode(err, rpgerr.CodeInvalidArgument, fmt.Sprintf("cannot tell whether a second giving of %q is refused", effect.Status.ID))
-		}
-		if game, err = game.WithSite(compiled.Site); err != nil {
 			return rpgerr.WrapWithCode(err, rpgerr.CodeInvalidArgument, fmt.Sprintf("cannot tell whether a second giving of %q is refused", effect.Status.ID))
 		}
 	}

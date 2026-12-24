@@ -214,7 +214,7 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 		check: func(st, _ status.Status, out *status.CompileStatusOutput) {
 			s.Equal(status.Effect{Name: "group", On: subjects(effects.Taken), Do: []status.Do{status.Apply{Status: status.GroupPrefix + "song", To: "holder",
 				Link: "giving#1", With: map[string]any{status.LinkHole: "giving#1"}}}}, s.effectNamed(st, "group"))
-			s.Contains(out.Site, status.GroupPrefix+"song", "the group's status joins the site")
+			s.Contains(out.Statuses, status.GroupPrefix+"song", "the group's status joins the site")
 		}}
 	afterTurns := compileStatusWordCase{doc: compileStatusDoc("", `{"ends_after_given":{"status":"coffee","turns":4}}`),
 		check: func(st, _ status.Status, _ *status.CompileStatusOutput) {
@@ -285,8 +285,8 @@ func (s *CompileStatusWordsSuite) concentrates(ability effects.Value) func(st, _
 			To: "holder", Link: "giving#1", With: map[string]any{status.LinkHole: "giving#1", status.AbilityHole: string(ability),
 				status.ConcentratingSpellRef: status.RefOf("authored").String(), status.ConcentratingSpellName: "Worded"}}}},
 			s.effectNamed(st, "concentration"))
-		s.NotContains(out.Site, status.ConcentratingID, "the rulebook's concentrating, never the site's")
-		g, err := status.RulebookGame().WithSite(out.Site)
+		s.NotContains(out.Statuses, status.ConcentratingID, "the rulebook's concentrating, never the site's")
+		g, err := status.RulebookGame().WithShapes(out.Statuses)
 		s.Require().NoError(err)
 		// The author's concentration says its own status: its ref and title.
 		apply, ok := s.effectNamed(st, "concentration").Do[0].(status.Apply)
@@ -324,9 +324,9 @@ func (s *CompileStatusWordsSuite) TestEachWord() {
 			continue
 		}
 		s.Require().NoError(err, key)
-		g, err := status.RulebookGame().WithSite(out.Site)
+		g, err := status.RulebookGame().WithShapes(out.Statuses)
 		s.Require().NoError(err, key)
-		// CompileStatus checked out.Site against the rulebook.
+		// CompileStatus checked out.Statuses against the rulebook.
 		st := given(s.T(), g, "authored", map[string]any{status.LinkHole: "giving#1"})
 		var keeper status.Status
 		if out.KeeperID != "" {

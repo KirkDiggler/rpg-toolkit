@@ -212,7 +212,7 @@ func amounts(written map[string]amountData) map[string]pools.Amount {
 // (title, detail, fleeting, again, resources, endings and effects), never its Name, Link, Given or
 // Marks, which belong to one giving. Decode of what Encode writes is st's
 // definition again. It is how a status written as a Go value joins a
-// [Game], and how a site's compiled statuses are saved with a game. It
+// [Game], and how an authored status is compiled ([CompileStatus]). It
 // fails on a nil do.
 func Encode(st Status) ([]byte, error) {
 	out := statusData{Title: st.Title, Detail: st.Detail, Fleeting: st.Fleeting, Again: st.Again, EndsWhenEmpty: st.EndsWhenEmpty}

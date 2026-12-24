@@ -55,11 +55,15 @@ func (s *CatalogStatusesSuite) TestAGoblinHoldsNimbleEscape() {
 }
 
 // Every catalog monster's statuses are ones the rulebook gives with what they
-// were given; a monster with no trait holds none.
+// were given; a monster with no trait holds none. Every id is the
+// rulebook's (Unknown): a held id the game does not have loads inert, so
+// a typo here would otherwise go quiet.
 func (s *CatalogStatusesSuite) TestEveryCatalogStatusGives() {
 	game := status.RulebookGame()
 	for ref, construct := range byRef {
-		for _, d := range s.statuses(construct("m-1")) {
+		held := s.statuses(construct("m-1"))
+		s.Nil(game.Unknown(held), "%s holds an id the rulebook does not have", ref)
+		for _, d := range held {
 			_, err := game.Give(&status.GiveInput{ID: d.ID, With: d.With})
 			s.NoError(err, "%s holds %s", ref, d.ID)
 		}

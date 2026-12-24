@@ -573,3 +573,36 @@ list, and `ReadSheet(held)` asks `can` (move, act, notice, speak),
 error: a sheet question has none to give. An attack on a holder that goes
 ahead is heard by it as `attack_proceeds`, after the attacker's `attack`;
 guiding bolt spends there, so a warded attack keeps the glow.
+
+## No site statuses (rpg-project#1932)
+
+A game's statuses are the rulebook's and the world's list, nothing else
+(the operator's ruling: "there are no site effects anymore, they are all in
+the world list. They can be listed in a site but they are owned by the
+world"). This supersedes every line above that joins "a site's statuses"
+to a game: `GameInput.Site` and `WithSite` are gone, and so is the
+`world:` prefix. An id the rulebook does not have is the world's.
+
+- **A world entry whose name the rulebook has** is left out by `NewGame`
+  and `WithWorld`, not refused, so a toolkit release that takes a world's
+  name stops no game. A held copy loads as the rulebook's status when it
+  fits it, and inert with `InertClash` when it does not. `CheckWorld` and
+  `CheckAuthored` refuse the clash where the entry is written.
+- **Reserved names** stay refused in a world id: `turn`, a `-kept` ending
+  and a `group-` start (law 16).
+- **Inert loading covers every id that is not the rulebook's**: gone,
+  broken, changed or clashing, it goes quiet and blocks nobody. A kept
+  record whose entry is gone goes quiet like its receivers, and nothing
+  ends.
+- **The cost**: an id that is neither the rulebook's nor on the list (a
+  rulebook typo, a renamed rulebook status) also loads inert as gone.
+  `Game.Unknown(saved)` names such ids; the root's sweeps of what the
+  catalog monsters hold and what every spell gives assert it is empty.
+- **`CheckAuthored(world, authored)`** is the one check of a site's
+  blocks, together: rulebook names refused, one name written two ways
+  refused naming both places, a name the world's list writes otherwise
+  refused, then the rules' check over the rulebook, the list and the
+  blocks. A host's content check and its launch share it.
+- **`WithShapes`** joins statuses written in the rules' own shape, for
+  code (a kind's test, a rulebook status in the making), never authored
+  content. `CompileStatusOutput.Site` is now `.Statuses`.

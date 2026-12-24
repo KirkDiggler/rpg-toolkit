@@ -229,7 +229,7 @@ const burningFloor = `{
 func (s *PlacesSuite) TestABurningFloorIsAPlaceStatusAndAMarker() {
 	var site map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(burningFloor), &site))
-	g, err := status.RulebookGame().WithSite(site)
+	g, err := status.RulebookGame().WithShapes(site)
 	s.Require().NoError(err)
 	s.Require().Empty(g.Check())
 

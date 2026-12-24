@@ -77,11 +77,9 @@ func (s *RefuseHeldStatusesSuite) TestAThingsStatusSaysItsOwnAgain() {
 	}
 }
 
-func (s *RefuseHeldStatusesSuite) TestASiteStatusInTheGameSaysItsOwnAgain() {
-	out, err := status.CompileStatus(&status.CompileInput{ID: "site_glow", Status: json.RawMessage(
+func (s *RefuseHeldStatusesSuite) TestAWorldStatusInTheGameSaysItsOwnAgain() {
+	game, err := status.RulebookGame().WithWorld(map[string]json.RawMessage{"site_glow": json.RawMessage(
 		`{"name":"Glow","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"starts over"}`)})
-	s.Require().NoError(err)
-	game, err := status.RulebookGame().WithSite(out.Site)
 	s.Require().NoError(err)
 	d := givingTo(actions.EffectSelf, actions.StatusGiving{ID: "site_glow"})
 	s.NoError(RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: d, Statuses: []status.Data{{ID: "site_glow"}}, Game: game}))
@@ -164,10 +162,8 @@ func (h *gameStatusHolder) GetType() core.EntityType { return EntityTypeFeature 
 func (h *gameStatusHolder) Statuses() []status.Data  { return h.held }
 
 func (s *RefuseHeldStatusesSuite) TestALiveHolderIsAskedInItsGame() {
-	out, err := status.CompileStatus(&status.CompileInput{ID: "site_glow", Status: json.RawMessage(
+	game, err := status.RulebookGame().WithWorld(map[string]json.RawMessage{"site_glow": json.RawMessage(
 		`{"name":"Glow","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`)})
-	s.Require().NoError(err)
-	game, err := status.RulebookGame().WithSite(out.Site)
 	s.Require().NoError(err)
 	d := givingTo(actions.EffectSelf, actions.StatusGiving{ID: "site_glow"})
 	holder := &gameStatusHolder{held: []status.Data{{ID: "site_glow"}}}

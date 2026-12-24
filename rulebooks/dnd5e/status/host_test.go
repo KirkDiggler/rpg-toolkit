@@ -49,7 +49,7 @@ func (s *HostSuite) SetupTest() {
 		s.Require().NoError(err, id)
 		site[id] = text
 	}
-	g, err := status.RulebookGame().WithSite(site)
+	g, err := status.RulebookGame().WithShapes(site)
 	s.Require().NoError(err)
 	s.Require().Empty(g.Check())
 	s.game = g
@@ -91,8 +91,9 @@ func (s *HostSuite) TestStatusNamesAreTheRulebooksTitles() {
 }
 
 func (s *HostSuite) TestLoadHeldNamesTheBadID() {
-	_, err := s.game.LoadHeld([]status.Data{{ID: "prone"}, {ID: "nonesuch"}})
-	s.ErrorContains(err, `held status 1 ("nonesuch") does not load`)
+	held, err := s.game.LoadHeld([]status.Data{{ID: "prone"}, {ID: "nonesuch"}})
+	s.Require().NoError(err, "an id the game has no status for loads inert")
+	s.Equal([]status.InertStatus{{ID: "nonesuch", Why: status.InertGone}}, status.Inert(held))
 	_, err = s.game.LoadHeld([]status.Data{{ID: "commanded", With: map[string]any{"giver": "c1"}}})
 	s.ErrorContains(err, `"commanded"`, "a giving the status cannot take is named too")
 }
@@ -257,7 +258,7 @@ func (s *HostSuite) TestRulebookSheetRefusesASiteStatus() {
 // reads (sanctuary's caster_save_dc, read by its DCFrom and filling no
 // hole) may be passed, and a key the target has no use for may not.
 func (s *HostSuite) TestApplyWithFollowsGivesRule() {
-	g, err := status.RulebookGame().WithSite(map[string]json.RawMessage{
+	g, err := status.RulebookGame().WithShapes(map[string]json.RawMessage{
 		"warding-word": json.RawMessage(`{"again":"replace","effects":[{"name":"ward","on":["taken"],` +
 			`"do":[{"kind":"apply","status":"sanctuary","to":"holder","with":{"caster_save_dc":13}}]}]}`),
 		"bad-word": json.RawMessage(`{"again":"replace","effects":[{"name":"ward","on":["taken"],` +
@@ -283,7 +284,7 @@ func (s *HostSuite) TestHasNamesWhatTheGameDefines() {
 	s.True(status.RulebookGame().Has("blessed"))
 	s.False(s.game.Has("no-such-status"))
 	s.False(s.game.Has(""))
-	g, err := status.RulebookGame().WithSite(map[string]json.RawMessage{
+	g, err := status.RulebookGame().WithShapes(map[string]json.RawMessage{
 		"warding-word": json.RawMessage(`{"again":"replace"}`),
 	})
 	s.Require().NoError(err)

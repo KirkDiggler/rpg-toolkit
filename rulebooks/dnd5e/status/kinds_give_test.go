@@ -23,11 +23,11 @@ type GiveSuite struct {
 func TestGiveSuite(t *testing.T) { suite.Run(t, new(GiveSuite)) }
 
 func (s *GiveSuite) SetupTest() {
-	g, err := status.NewGame(&status.GameInput{Site: map[string]json.RawMessage{
+	g, err := gameOfShapes(map[string]json.RawMessage{
 		"armor-of-agathys": json.RawMessage(benchArmorOfAgathysTemplate),
 		"rage-damage":      json.RawMessage(benchRageDamageTemplate),
 		"sneak-attack":     json.RawMessage(benchSneakAttackTemplate),
-	}})
+	})
 	s.Require().NoError(err)
 	s.game = g
 }
@@ -75,7 +75,7 @@ func (s *GiveSuite) TestRefusals() {
 	s.Contains(err.Error(), "resources.ward.max of type int")
 
 	_, err = s.game.Give(&status.GiveInput{ID: "mage armor"})
-	s.EqualError(err, `no status called "mage armor"`)
+	s.EqualError(err, `status: no status called "mage armor" on the world's list`)
 
 	_, err = s.game.Give(nil)
 	s.Require().Error(err)

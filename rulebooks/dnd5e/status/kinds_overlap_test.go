@@ -20,8 +20,8 @@ type OverlapSuite struct{ suite.Suite }
 func TestOverlapSuite(t *testing.T) { suite.Run(t, new(OverlapSuite)) }
 
 func (s *OverlapSuite) TestTheOldestCounts() {
-	g, err := status.NewGame(&status.GameInput{Site: map[string]json.RawMessage{"blessed": json.RawMessage(`{"again": "overlap", "effects": [
-	  {"on": ["attack", "save"], "do": [{"kind": "bonus", "dice": "1d4"}]}]}`)}})
+	g, err := gameOfShapes(map[string]json.RawMessage{"blessed": json.RawMessage(`{"again": "overlap", "effects": [
+	  {"on": ["attack", "save"], "do": [{"kind": "bonus", "dice": "1d4"}]}]}`)})
 	s.Require().NoError(err)
 	var fighter status.Held
 	for _, link := range []string{"bless#1", "bless#2"} {
