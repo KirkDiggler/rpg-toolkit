@@ -343,7 +343,7 @@ func (s *SpellscreatureSuite) TestDivineFavor() {
 
 func (s *SpellscreatureSuite) TestGuidedOffersAfterTheHoldersCheck() {
 	rogue := status.Held{s.give(spellscreatureGuided, nil, "guidance#1")}
-	offer := status.Offer{To: "holder", For: spellscreatureGuidanceFor, Says: "Add your Guidance die to this ability check. The die is spent when you take it."}
+	offer := status.Offer{To: "holder", For: spellscreatureGuidanceFor, Label: "Guidance", Says: "Add your Guidance die to this ability check. The die is spent when you take it."}
 	for _, ability := range []effects.Value{status.Dex, status.Int, status.Wis} {
 		s.Equal([]status.Do{offer}, asked(rogue, event(status.Rolled, facts{status.FacetRollKind: status.RollCheck, status.FacetAbility: ability})),
 			"any check: %s", ability)
@@ -363,7 +363,7 @@ func (s *SpellscreatureSuite) TestGuidedIsSpentOnlyWhenTaken() {
 
 func (s *SpellscreatureSuite) TestResistanceOffersAfterTheHoldersSave() {
 	rogue := status.Held{s.give(spellscreatureResistance, nil, "resistance#1")}
-	offer := status.Offer{To: "holder", For: spellscreatureResistanceFor, Says: "Add your Resistance die to this saving throw. The die is spent when you take it."}
+	offer := status.Offer{To: "holder", For: spellscreatureResistanceFor, Label: "Resistance", Says: "Add your Resistance die to this saving throw. The die is spent when you take it."}
 	for _, ability := range []effects.Value{status.Str, status.Con, status.Wis} {
 		s.Equal([]status.Do{offer}, asked(rogue, event(status.Rolled, facts{status.FacetRollKind: status.RollSave, status.FacetAbility: ability})),
 			"any save: %s", ability)
@@ -379,7 +379,7 @@ func (s *SpellscreatureSuite) TestResistanceIsSpentOnlyWhenTaken() {
 
 func (s *SpellscreatureSuite) TestInspiredOffersOnAttacksAndChecksNotSaves() {
 	fighter := status.Held{s.inspired()}
-	offer := []status.Do{status.Offer{To: "holder", For: spellscreatureBardicDie, Says: "Add your Bardic Inspiration die to this attack roll or ability check. The die is spent when you take it."}}
+	offer := []status.Do{status.Offer{To: "holder", For: spellscreatureBardicDie, Label: "Bardic Inspiration", Says: "Add your Bardic Inspiration die to this attack roll or ability check. The die is spent when you take it."}}
 	s.Equal(offer, asked(fighter, spellscreatureRolled(status.RollAttack)))
 	s.Equal(offer, asked(fighter, spellscreatureRolled(status.RollCheck)))
 	s.Empty(asked(fighter, spellscreatureRolled(status.RollSave)), "the old code does not yet offer on saves")
@@ -462,11 +462,11 @@ func (s *SpellscreatureSuite) TestOffersComeInTheOrderGiven() {
 	guided := s.give(spellscreatureGuided, nil, "guidance#1")
 	check := spellscreatureRolled(status.RollCheck)
 	s.Equal([]status.Do{
-		status.Offer{To: "holder", For: spellscreatureGuidanceFor, Says: "Add your Guidance die to this ability check. The die is spent when you take it."},
-		status.Offer{To: "holder", For: spellscreatureBardicDie, Says: "Add your Bardic Inspiration die to this attack roll or ability check. The die is spent when you take it."},
+		status.Offer{To: "holder", For: spellscreatureGuidanceFor, Label: "Guidance", Says: "Add your Guidance die to this ability check. The die is spent when you take it."},
+		status.Offer{To: "holder", For: spellscreatureBardicDie, Label: "Bardic Inspiration", Says: "Add your Bardic Inspiration die to this attack roll or ability check. The die is spent when you take it."},
 	}, asked(s.holding(guided, s.inspired()), check))
 	s.Equal([]status.Do{
-		status.Offer{To: "holder", For: spellscreatureBardicDie, Says: "Add your Bardic Inspiration die to this attack roll or ability check. The die is spent when you take it."},
-		status.Offer{To: "holder", For: spellscreatureGuidanceFor, Says: "Add your Guidance die to this ability check. The die is spent when you take it."},
+		status.Offer{To: "holder", For: spellscreatureBardicDie, Label: "Bardic Inspiration", Says: "Add your Bardic Inspiration die to this attack roll or ability check. The die is spent when you take it."},
+		status.Offer{To: "holder", For: spellscreatureGuidanceFor, Label: "Guidance", Says: "Add your Guidance die to this ability check. The die is spent when you take it."},
 	}, asked(s.holding(s.inspired(), guided), check))
 }

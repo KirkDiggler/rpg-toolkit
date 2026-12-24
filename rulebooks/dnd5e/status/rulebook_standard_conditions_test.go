@@ -471,6 +471,7 @@ func (s *StandardConditionsSuite) TestHelpedEndsAtItsHelpersTurn() {
 // turn's reaction.
 var standardOAOffer = status.Offer{To: "holder", For: "opportunity attack",
 	Costs: effects.Cost{status.TurnCost: {status.CostReaction: 1}},
+	Label: "Opportunity Attack",
 	Says:  "Use your reaction to make one melee attack against a creature that leaves your reach."}
 
 // standardOAYes is the holder's answer to the offer, fired back with the

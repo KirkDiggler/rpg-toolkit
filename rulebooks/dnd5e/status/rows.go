@@ -90,10 +90,14 @@ func SayDo(do Do) string {
 	case AskRoll:
 		return fmt.Sprintf("%s rolls against %d", do.To, do.Against)
 	case Offer:
-		if do.Says != "" {
-			return fmt.Sprintf("offers %s: %s", do.For, do.Says)
+		called := string(do.For)
+		if do.Label != "" {
+			called = do.Label
 		}
-		return fmt.Sprintf("offers %s", do.For)
+		if do.Says != "" {
+			return fmt.Sprintf("offers %s: %s", called, do.Says)
+		}
+		return "offers " + called
 	case MakeAttack:
 		what := "attacks"
 		if do.Opportunity {
