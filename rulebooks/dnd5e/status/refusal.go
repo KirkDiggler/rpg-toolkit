@@ -6,17 +6,18 @@ package status
 import (
 	"encoding/json"
 	"fmt"
-	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 )
 
 // refusedWords are the rulebook's own words for a second giving refused,
-// where a status has words of its own: the old feature's
-// (features/reckless_attack.go, "already attacking recklessly"). Every
-// other refused status is refused as "already " and its title in lower
-// case, the old features' rule (raging reads "already raging").
+// where a status has words of its own: the old features' ("already
+// raging", features/rage.go; "already attacking recklessly",
+// features/reckless_attack.go). Every other refused status is refused as
+// "already holding " and its title as written ("already holding Pack
+// Tactics"), which reads for any title, a noun's as well as a state's.
 var refusedWords = map[string]string{
+	"raging":          "already raging",
 	"reckless_attack": "already attacking recklessly",
 }
 
@@ -59,8 +60,9 @@ func (g *Game) AgainOf(id string) (effects.Again, error) {
 // refused when the status's again is "refused" ([effects.Ignore]) and the
 // creature already holds one of that id, whoever gave it. It returns the
 // words the refusal is told in: the rulebook's own where the status has
-// them, else "already " and its title in lower case ("already raging"),
-// else "already holding " and its id.
+// them ("already raging"), else "already holding " and its title as
+// written ("already holding Bull's Strength"), else "already holding " and
+// its id.
 //
 // A door a player chose (an ability, a thing used, a cast) asks it BEFORE
 // anything is paid and refuses in those words. A giving nobody chose (a
@@ -86,7 +88,7 @@ func (g *Game) RefusesGiving(held []Data, id string) (string, bool, error) {
 		return words, true, nil
 	}
 	if read.Title != "" {
-		return "already " + strings.ToLower(read.Title), true, nil
+		return "already holding " + read.Title, true, nil
 	}
 	return "already holding " + id, true, nil
 }
