@@ -176,6 +176,8 @@ var weaponDiePattern = regexp.MustCompile(`\d*d(\d+)`)
 //     not answer.
 //   - armored: whether the target wears armor ([statusArmored]) — left out
 //     for a monster.
+//   - within_30ft: the attacker→target distance against [statusCells30ft]
+//     (warding flare); left out when the room does not know it.
 //
 // Left out: other_hand, which is the attacker's grip.
 //
@@ -186,8 +188,16 @@ func statusAttackedEvent(in *statusAttackInput) (generic.Event, error) {
 	if err := in.check(); err != nil {
 		return generic.Event{}, err
 	}
-	return statusTargetSide(in, status.Attacked), nil
+	event := statusTargetSide(in, status.Attacked)
+	if cells, known := in.Frame.Pair(in.Frame.Actor, in.target()).DistanceCells.Get(); known {
+		event.Facts[status.FacetWithin30ft] = pick(cells <= statusCells30ft, status.Yes, status.No)
+	}
+	return event, nil
 }
+
+// statusCells30ft is "within 30 feet" in the units a grid answers in: six
+// cells of five feet, as [combat.AdjacentCells] is one.
+const statusCells30ft = 6 * combat.AdjacentCells
 
 // statusHitEvent is the attack, having hit, as its target hears it:
 // [status.Hit], before damage is dealt. It carries what [statusAttackedEvent]

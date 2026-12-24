@@ -22,7 +22,8 @@ import (
 // rollTest throws t's d20 for t.Roller with src as the die's source and
 // modifier as what the roller's sheet adds. The statuses that granted
 // advantage and imposed disadvantage go to [rolls.RollD20] as sources, each
-// named by its ref ([status.RefOf]), its title and its holder. The dice the
+// named by its ref ([status.RefOf]), its title and its holder, followed by
+// the door's own (GrantedBy, ImposedBy). The dice the
 // statuses added are thrown ([courier.settleTest]) and t.Die is filled.
 //
 // Errors: a test already thrown ([ErrBadStep]); the roller's.
@@ -33,8 +34,8 @@ func (c *courier) rollTest(ctx context.Context, t *pendingTest, src dnd5eEvents.
 	d20, err := rolls.RollD20(ctx, &rolls.RollD20Input{
 		Roller:  c.roller,
 		Source:  src,
-		Granted: c.rollSources(t.Granted),
-		Imposed: c.rollSources(t.Imposed),
+		Granted: append(c.rollSources(t.Granted), t.GrantedBy...),
+		Imposed: append(c.rollSources(t.Imposed), t.ImposedBy...),
 	})
 	if err != nil {
 		return fmt.Errorf("%s's %s test: %w", t.Roller, t.Test, err)

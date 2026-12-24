@@ -60,6 +60,7 @@ func attachAll(ctx context.Context, surf *surface, in *attachAllInput) (*Partici
 	}
 	if cast.courier != nil {
 		cast.courier.roller, cast.courier.bus = in.Roller, surf.inner
+		cast.courier.dealDamage = cast.courier.dealStatusDamage
 	}
 	for _, id := range cast.order {
 		held, err := concentrationHeldBy(cast, id)

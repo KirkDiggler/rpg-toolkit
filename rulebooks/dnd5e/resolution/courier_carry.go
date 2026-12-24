@@ -458,7 +458,28 @@ func (c *courier) save(ctx context.Context, s sourced, saver string, ability abi
 	if err := c.settleTest(ctx, t); err != nil {
 		return false, err
 	}
+	c.saves = append(c.saves, savedThrow{By: s.source(), Saver: saver, Ability: ability, Test: t})
 	return t.passed(), nil
+}
+
+// savedThrow is one saving throw a step asked for: the status that asked,
+// who saved, with which ability, and the test as it was thrown.
+type savedThrow struct {
+	By      heldSource
+	Saver   string
+	Ability abilities.Ability
+	Test    *pendingTest
+}
+
+// lastSave is the last saving throw by's status asked of saver in this
+// call, or nil when it asked none.
+func (c *courier) lastSave(by heldSource, saver string) *savedThrow {
+	for i := len(c.saves) - 1; i >= 0; i-- {
+		if c.saves[i].By == by && c.saves[i].Saver == saver {
+			return &c.saves[i]
+		}
+	}
+	return nil
 }
 
 // askRoll has each step names throw one d20, nothing added, against

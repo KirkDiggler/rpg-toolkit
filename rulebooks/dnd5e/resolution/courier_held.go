@@ -48,6 +48,8 @@ type courier struct {
 	acts []StatusAct
 	// given is every giving a step made, landed or stopped.
 	given []givenRecord
+	// saves is every saving throw a step asked for, in order.
+	saves []savedThrow
 	// frames is the stack of hearings being carried, outermost first.
 	frames []*courierFrame
 	// sealed counts the hearings in progress that cannot pause: an offer
@@ -56,8 +58,9 @@ type courier struct {
 	// chooser answers an offer without pausing, when a door gives one.
 	chooser StatusChooser
 
-	// dealDamage carries a DealDamage step; nil until the damage door sets
-	// it, and a DealDamage step is [ErrStepNotHere] until then.
+	// dealDamage carries a DealDamage step ([courier.dealStatusDamage],
+	// set when the call's participants are attached); nil, a DealDamage
+	// step is [ErrStepNotHere].
 	dealDamage func(ctx context.Context, from heldSource, step status.DealDamage, to string) ([]sourced, error)
 	// makeAttack carries a MakeAttack step; nil until the strike door sets
 	// it, and a MakeAttack step is [ErrStepNotHere] until then.
@@ -202,8 +205,19 @@ type shaped interface {
 	doorShape() doorShape
 }
 
-// shapeOf is machine's door shape.
-func shapeOf(machine Machine) doorShape {
+// castShaped is a machine whose door's shape depends on the call: the
+// strike takes the statuses path when the call carries a game (the cast has
+// a courier) and the old path otherwise, until every door that strikes is
+// on the new path (R13 makes it [shaped]).
+type castShaped interface {
+	doorShapeFor(cast *Participants) doorShape
+}
+
+// shapeOf is machine's door shape in a call over cast.
+func shapeOf(machine Machine, cast *Participants) doorShape {
+	if s, ok := machine.(castShaped); ok {
+		return s.doorShapeFor(cast)
+	}
 	if s, ok := machine.(shaped); ok {
 		return s.doorShape()
 	}

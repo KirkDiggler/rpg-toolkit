@@ -70,19 +70,24 @@ type d20Rolled struct {
 // pendingTest is a d20 test still open: what has joined it so far. Test is
 // status.RollAttack, RollSave or RollCheck; Roller who rolls; Against the
 // armor class or DC; CritFrom the lowest face that is a critical (20 when
-// no status says otherwise).
+// no status says otherwise). GrantedBy and ImposedBy are advantage and
+// disadvantage no status gave: the door's own (a target beyond normal
+// range, a target the attacker cannot see, the caller's imposed sources);
+// they cancel with the statuses' like any other.
 type pendingTest struct {
-	Test     generic.Value   `json:"test"`
-	Roller   string          `json:"roller"`
-	Granted  []heldSource    `json:"granted,omitempty"`
-	Imposed  []heldSource    `json:"imposed,omitempty"`
-	Amounts  []sourcedAmount `json:"amounts,omitempty"`
-	Dice     []sourcedDice   `json:"dice,omitempty"`
-	AutoFail []heldSource    `json:"auto_fail,omitempty"`
-	Stopped  *heldSource     `json:"stopped,omitempty"`
-	CritFrom int             `json:"crit_from"`
-	Against  int             `json:"against"`
-	Die      *d20Rolled      `json:"die,omitempty"`
+	Test      generic.Value            `json:"test"`
+	Roller    string                   `json:"roller"`
+	Granted   []heldSource             `json:"granted,omitempty"`
+	Imposed   []heldSource             `json:"imposed,omitempty"`
+	GrantedBy []dnd5eEvents.RollSource `json:"granted_by,omitempty"`
+	ImposedBy []dnd5eEvents.RollSource `json:"imposed_by,omitempty"`
+	Amounts   []sourcedAmount          `json:"amounts,omitempty"`
+	Dice      []sourcedDice            `json:"dice,omitempty"`
+	AutoFail  []heldSource             `json:"auto_fail,omitempty"`
+	Stopped   *heldSource              `json:"stopped,omitempty"`
+	CritFrom  int                      `json:"crit_from"`
+	Against   int                      `json:"against"`
+	Die       *d20Rolled               `json:"die,omitempty"`
 }
 
 // newPendingTest is a test of kind test by roller against against, nothing
@@ -184,11 +189,11 @@ func addTallied(a, b status.Tallied) status.Tallied {
 
 // mode is the test's mode as its granted and imposed sources cancel.
 func (t *pendingTest) mode() generic.Value {
-	modes := make([]status.Mode, 0, len(t.Granted)+len(t.Imposed))
-	for range t.Granted {
+	modes := make([]status.Mode, 0, len(t.Granted)+len(t.Imposed)+len(t.GrantedBy)+len(t.ImposedBy))
+	for range len(t.Granted) + len(t.GrantedBy) {
 		modes = append(modes, status.Mode{Toward: status.ModeAdvantage})
 	}
-	for range t.Imposed {
+	for range len(t.Imposed) + len(t.ImposedBy) {
 		modes = append(modes, status.Mode{Toward: status.ModeDisadvantage})
 	}
 	return status.Cancel(modes)
@@ -278,7 +283,7 @@ func (b *pendingBlow) join(answers []sourced, phase joinPhase) error {
 }
 
 // joinTaken adds the answers to damaged, asked of component, to b:
-// Resistance, Immunity and Vulnerability.
+// Resistance, Immunity and Vulnerability, and LeaveAt (the lowest wins).
 //
 // Errors: a component b does not have ([ErrBadStep]); [ErrAnswerOutOfPlace].
 func (b *pendingBlow) joinTaken(component int, answers []sourced) error {
@@ -286,9 +291,15 @@ func (b *pendingBlow) joinTaken(component int, answers []sourced) error {
 		return fmt.Errorf("%w: the blow has no component %d", ErrBadStep, component)
 	}
 	var takings []sourcedTaking
+	var leave *leaveAt
 	for _, a := range answers {
 		var kind string
-		switch a.Do.(type) {
+		switch d := a.Do.(type) {
+		case status.LeaveAt:
+			if leave == nil || d.HP < leave.HP {
+				leave = &leaveAt{HP: d.HP, By: a.source()}
+			}
+			continue
 		case status.Resistance:
 			kind = "resistance"
 		case status.Immunity:
@@ -301,6 +312,9 @@ func (b *pendingBlow) joinTaken(component int, answers []sourced) error {
 		takings = append(takings, sourcedTaking{Source: a.source(), Component: component, Kind: kind})
 	}
 	b.Takings = append(b.Takings, takings...)
+	if leave != nil && (b.LeaveAt == nil || leave.HP < b.LeaveAt.HP) {
+		b.LeaveAt = leave
+	}
 	return nil
 }
 

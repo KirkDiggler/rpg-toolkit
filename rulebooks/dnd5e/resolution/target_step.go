@@ -10,7 +10,9 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -51,6 +53,16 @@ type targetStepInput struct {
 	FollowUp func(FollowUpOutcome)
 	// Then runs after the last follow-up.
 	Then func(context.Context) (Step, error)
+
+	// Courier, when set, takes the blow on the statuses path
+	// ([receiveStatusDamage]): the door that delivers it is on that path.
+	// Nil takes it through the damage chains.
+	Courier *courier
+	// Attack is the profile of the attack that dealt the blow, or nil for
+	// damage no attack dealt; Mode the mode its d20 was kept by, or "".
+	// Read on the statuses path only, for the facts of the blow's events.
+	Attack *combatActions.AttackProfile
+	Mode   generic.Value
 }
 
 // damageHalving is a made save's halving: the cause whose save was made and
@@ -109,7 +121,8 @@ func foldDamage(in targetStepInput) Gather {
 //  7. The damage taken report, and its follow-ups.
 //
 // The step is a fold and poses no question: a reaction that changes the damage
-// answers in a window that closes before it opens.
+// answers in a window that closes before it opens. A delivery with a Courier
+// takes the statuses path instead ([receiveStatusDamage]).
 //
 // Errors: the dealt or incoming fold failing, a halving that cannot be built
 // ([halveDamage]), an incoming fold that altered what it was handed (wrapping
@@ -118,6 +131,9 @@ func foldDamage(in targetStepInput) Gather {
 // a settlement combat refuses, or a
 // trace that does not explain the settled number ([ErrBadAction]).
 func receiveDamage(ctx context.Context, bus events.EventBus, in targetStepInput) (Step, error) {
+	if in.Courier != nil {
+		return receiveStatusDamage(ctx, in)
+	}
 	target, err := combatantFor(in.Cast, in.Dealt.TargetID)
 	if err != nil {
 		return nil, err

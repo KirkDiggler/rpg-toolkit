@@ -57,6 +57,13 @@ type StrikeInput struct {
 	// that read it.
 	Opportunity bool
 
+	// Chooser answers a status's offer made during this strike without
+	// pausing (courier plan decision Q5): a creature nobody plays answers
+	// with the default chooser, which takes every offer it can pay. Nil
+	// pauses the strike at the first offer ([PauseStatusOffer]). Read only
+	// on the statuses path.
+	Chooser StatusChooser
+
 	Roller dice.Roller
 }
 
@@ -97,7 +104,8 @@ type StrikeOutcome struct {
 	// Folded is the attack chain after every subscriber had its say — the
 	// record of which effects granted advantage or imposed disadvantage. Its
 	// Frame is always zero here: the execution frame the rules read stays
-	// inside resolution.
+	// inside resolution. Zero on the statuses path, which folds no chain:
+	// the advantage there is named on Calculation's d20.
 	Folded dnd5eEvents.AttackChainEvent
 
 	// Damage is what was dealt. Zero on a miss.
@@ -220,6 +228,10 @@ type strikeMachine struct {
 	// outcome accumulates across phases. It is the machine's whole state, and
 	// the reason a suspension between any two phases would need nothing else.
 	outcome StrikeOutcome
+
+	// status is the statuses path's own state ([strikeMachine.statusStart]);
+	// nil on the old path, and on a fresh strike until it starts.
+	status *statusStrike
 }
 
 // Start validates the profile and produces the first post-payment resolution step.
@@ -230,6 +242,9 @@ type strikeMachine struct {
 // records an attempt would record two — and re-rolling would throw away the
 // number the player was asked about.
 func (m *strikeMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
+	if m.doorShapeFor(cast) == shapeStatuses {
+		return m.statusStart(ctx, cast)
+	}
 	if m.resume != nil && m.resume.postHit != nil {
 		m.cast = cast
 		m.outcome = m.resume.postHit.Outcome
@@ -717,18 +732,57 @@ func (m *strikeMachine) rollDamage(ctx context.Context, roller dice.Roller) (Ste
 	if err != nil {
 		return nil, err
 	}
+	event, _, err := m.rollBlow(ctx, roller, frame)
+	if err != nil {
+		return nil, err
+	}
+	return foldDamage(targetStepInput{
+		Dealt:      event,
+		Cast:       m.cast,
+		IsCritical: m.outcome.Critical,
+		Apply:      m.applyDamage,
+		Cause:      m.damageCause(),
+		Roller:     m.in.Roller,
+		Received:   m.receivedBlow,
+		FollowUp: func(followUp FollowUpOutcome) {
+			m.outcome.FollowUps = append(m.outcome.FollowUps, followUp)
+		},
+		Then: func(context.Context) (Step, error) { return m.nextCondition(0) },
+	}), nil
+}
+
+// receivedBlow records what the target received on the outcome.
+func (m *strikeMachine) receivedBlow(received receivedDamage) {
+	m.outcome.DamageInstances = received.Instances
+	m.outcome.DamageComponents = received.Trace
+	m.outcome.Damage = received.Applied.TotalDamage
+}
+
+// rollBlow rolls the action's damage under frame: one component per
+// declared pool, in order, and the ability modifier as a component of its
+// own with the primary's type when it participates. It returns the dealt
+// event (not published) and the index of the weapon's own component, or -1
+// when the attack has none.
+//
+// Errors: a pool that is not pure NdM ([ErrBadAttack]); the roller's; a
+// frame that leaves the base damage facts unknown.
+func (m *strikeMachine) rollBlow(
+	ctx context.Context, roller dice.Roller, frame contributions.Frame,
+) (*dnd5eEvents.DamageChainEvent, int, error) {
 	components := make([]dnd5eEvents.DamageComponent, 0, len(m.attack.Damage)+1)
 	var primary *damage.Damage
+	primaryIndex := -1
 	for i := range m.attack.Damage {
 		declared := &m.attack.Damage[i]
 		component, err := m.rollDamageComponent(ctx, roller, *declared)
 		if err != nil {
-			return nil, err
+			return nil, -1, err
 		}
 		components = append(components, component)
 
-		if declared.HasProperty(damage.AddsAttackAbilityModifier) {
+		if declared.HasProperty(primaryDamageProperty) {
 			primary = declared
+			primaryIndex = len(components) - 1
 		}
 	}
 
@@ -747,7 +801,7 @@ func (m *strikeMachine) rollDamage(ctx context.Context, roller dice.Roller) (Ste
 	// component graph must never alias one.
 	ability, modifier, offHand, err := baseDamageFacts(frame.Action)
 	if err != nil {
-		return nil, err
+		return nil, -1, err
 	}
 	if primary != nil && damage.IncludesAbilityModifier(damage.AbilityModifierInput{Modifier: modifier, OffHand: offHand}) {
 		components = append(components, dnd5eEvents.DamageComponent{
@@ -771,7 +825,7 @@ func (m *strikeMachine) rollDamage(ctx context.Context, roller dice.Roller) (Ste
 		weaponDamageType = primary.Type
 	}
 
-	event := dnd5eEvents.NewDamageChainEvent(dnd5eEvents.DamageChainInput{
+	return dnd5eEvents.NewDamageChainEvent(dnd5eEvents.DamageChainInput{
 		AttackerID:       m.in.AttackerID,
 		TargetID:         m.in.TargetID,
 		Components:       components,
@@ -782,25 +836,12 @@ func (m *strikeMachine) rollDamage(ctx context.Context, roller dice.Roller) (Ste
 		// two-handed facts: all ride the frame's Action, the one place a
 		// damage rule reads them (rpg-toolkit#1958).
 		Frame: frame,
-	})
-	return foldDamage(targetStepInput{
-		Dealt:      event,
-		Cast:       m.cast,
-		IsCritical: m.outcome.Critical,
-		Apply:      m.applyDamage,
-		Cause:      m.damageCause(),
-		Roller:     m.in.Roller,
-		Received: func(received receivedDamage) {
-			m.outcome.DamageInstances = received.Instances
-			m.outcome.DamageComponents = received.Trace
-			m.outcome.Damage = received.Applied.TotalDamage
-		},
-		FollowUp: func(followUp FollowUpOutcome) {
-			m.outcome.FollowUps = append(m.outcome.FollowUps, followUp)
-		},
-		Then: func(context.Context) (Step, error) { return m.nextCondition(0) },
-	}), nil
+	}), primaryIndex, nil
 }
+
+// primaryDamageProperty marks the attack's own (weapon) damage pool: the one
+// the ability modifier joins.
+const primaryDamageProperty = damage.AddsAttackAbilityModifier
 
 // baseDamageFacts reads the swing's ability, its modifier and whether it is
 // the off-hand attack off the frame. Errors: any of the three unknown,
@@ -948,7 +989,9 @@ func (m *strikeMachine) damageCause() dnd5eEvents.SaveCause {
 
 func (m *strikeMachine) nextCondition(index int) (Step, error) {
 	if index >= len(m.prepared) {
-		if !m.outcome.Hit {
+		if !m.outcome.Hit || m.status != nil {
+			// The statuses path publishes no post-hit chain: wrath of the
+			// storm is a status, heard on hit.
 			return Done{Outcome: m.reported()}, nil
 		}
 		return collectPostHitOffers(m.outcome.AttackerID, m.outcome.TargetID, func(_ context.Context, offers []dnd5eEvents.PostHitOffer) (Step, error) {
