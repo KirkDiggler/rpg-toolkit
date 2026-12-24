@@ -144,7 +144,7 @@ func TestACureIsToldToTheHolderAndWitnessesButNotAcrossAWall(t *testing.T) {
 
 	cured := []statusTell{
 		{Holder: "alice", Name: remedyName},
-		{Holder: "alice", Name: sickName, Ended: true, Reason: "given_remedy"},
+		{Holder: "alice", Name: sickName, Ended: true, Reason: givenEnding("remedy").reason(t, s.mgr, s.run, "alice")},
 	}
 	assert.Equal(t, cured, s.storyTellsAfter("alice", aliceMark), "alice's story: the remedy, then the ending")
 	assert.Equal(t, cured, s.storyTellsAfter("bob", bobMark), "bob, who sees her, is told the same")
@@ -166,7 +166,7 @@ func TestACreaturesEndingIsToldToWitnessesButNotAcrossAWall(t *testing.T) {
 
 	s.say("alice", "guard-1", "remedy-guard")
 
-	ended := []statusTell{{Holder: "guard-1", Name: sickName, Ended: true, Reason: "given_remedy"}}
+	ended := []statusTell{{Holder: "guard-1", Name: sickName, Ended: true, Reason: givenEnding("remedy").reason(t, s.mgr, s.run, "guard-1")}}
 	assert.Equal(t, ended, s.storyTellsAfter("alice", aliceMark), "alice's story: only the ending, the giving to a creature is told to nobody")
 	assert.Equal(t, ended, s.storyTellsAfter("bob", bobMark), "bob's story: the same")
 	assert.Empty(t, s.storyTellsAfter("carol", carolMark), "carol, behind the wall, is told nothing (after bob's positive from the same reader)")
@@ -182,7 +182,7 @@ func TestAGivingThatEndsNothingTellsNothingMore(t *testing.T) {
 	s.say("alice", "guard-1", "sick-guard")
 	cureMark := s.storyMark("alice")
 	s.say("alice", "guard-1", "remedy-guard")
-	require.Equal(t, []statusTell{{Holder: "guard-1", Name: sickName, Ended: true, Reason: "given_remedy"}},
+	require.Equal(t, []statusTell{{Holder: "guard-1", Name: sickName, Ended: true, Reason: givenEnding("remedy").reason(t, s.mgr, s.run, "guard-1")}},
 		s.storyTellsAfter("alice", cureMark), "a giving that ends a status is told its ending (the same reader's positive)")
 	aliceFrom, bobFrom := s.actsTold("alice"), s.actsTold("bob")
 	aliceMark, bobMark := s.storyMark("alice"), s.storyMark("bob")
@@ -268,7 +268,7 @@ func TestAnEndingInsideAnAbilityIsToldOnce(t *testing.T) {
 	s.activate("alice", s.rowsNamed("alice", "Dodge")[0].ID)
 
 	dodged := []statusTell{
-		{Holder: "alice", Name: "Wary", Ended: true, Reason: "given_dodging"},
+		{Holder: "alice", Name: "Wary", Ended: true, Reason: givenEnding("dodging").reason(t, s.mgr, s.run, "alice")},
 		{Holder: "alice", Name: "Dodging"},
 	}
 	require.Equal(t, dodged, s.storyTellsAfter("alice", aliceMark), "alice's story: Wary ended once, then Dodging")

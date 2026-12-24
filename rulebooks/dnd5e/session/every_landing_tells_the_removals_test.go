@@ -85,7 +85,7 @@ func TestADrivenDisengageThatEndsAStatusIsTold(t *testing.T) {
 	s.play(1)
 
 	require.Zero(t, s.linkedHeld("skirmisher"), "its sheet has lost the status (the reader that showed it held)")
-	require.Equal(t, []removalTold{{Holder: "skirmisher", Name: "Elusive", Reason: "given_disengaging"}},
+	require.Equal(t, []removalTold{{Holder: "skirmisher", Name: "Elusive", Reason: givenEnding("disengaging").reason(t, s.mgr, "sess", "skirmisher")}},
 		removalsInStory(t, s, "alice", mark), "alice, who sees it, is told the status ended, once")
 }
 
@@ -227,7 +227,7 @@ func TestACastThatEndsAStatusIsToldAndNotRefused(t *testing.T) {
 	// The cast's own result first, then the ending after the cast's own record.
 	told := []statusTell{
 		{Holder: "alice", Name: "Blade Ward"},
-		{Holder: "alice", Name: "Warded", Ended: true, Reason: "given_blade_ward"},
+		{Holder: "alice", Name: "Warded", Ended: true, Reason: givenEnding("blade_ward").reason(t, s.mgr, s.run, "alice")},
 	}
 	assert.Equal(t, told, s.storyTellsAfter("alice", aliceMark), "alice's story: the ward, then Warded ended, once")
 	assert.Equal(t, told, s.storyTellsAfter("bob", bobMark), "bob's story: the same")

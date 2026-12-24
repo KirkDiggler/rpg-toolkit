@@ -117,6 +117,7 @@ func TestAPassedSaveAtATurnsEndEndsTheStatusAndIsToldToWhoSeesTheHolder(t *testi
 	s.endTurn("alice")
 
 	require.Zero(t, s.holds("alice", frightenedName), "a passed save ends Frightened")
+	// Save reason waits on the root's saved/save_failed words (ruling C); on statuses today it reads "rule".
 	ended := []statusTell{{Holder: "alice", Name: frightenedName, Ended: true, Reason: "saved"}}
 	require.Equal(t, ended, s.storyTellsAfter("alice", mark["alice"]), "alice is handed one ending, saved")
 	require.Equal(t, ended, s.storyTellsAfter("bob", mark["bob"]), "bob, who sees her, is handed the same")
@@ -252,6 +253,7 @@ func TestAHitThatAsksForASaveEndsDazedWhenTheDieFailsAndIsToldOnce(t *testing.T)
 
 	require.Zero(t, s.d20.left(), "the sparrer's strike and alice's save drew the two scripted dice")
 	require.Zero(t, s.holds("alice", dazedName), "the failed save ended Dazed")
+	// Save reason waits on the root's saved/save_failed words (ruling C); on statuses today it reads "rule".
 	ended := []statusTell{{Holder: "alice", Name: dazedName, Ended: true, Reason: "save_failed"}}
 	require.Equal(t, ended, s.storyTellsAfter("alice", mark["alice"]), "alice is handed one ending, save_failed")
 	require.Equal(t, ended, s.storyTellsAfter("bob", mark["bob"]), "bob, who sees her, is handed the same")

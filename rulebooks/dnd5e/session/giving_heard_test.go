@@ -17,7 +17,6 @@ import (
 const (
 	poisonName   = "Poisoned at the gate"
 	antidoteName = "Antidote"
-	cured        = "Poisoned ended (given_antidote)"
 	poisonGiven  = "Poisoned given"
 )
 
@@ -49,6 +48,15 @@ func antidoteScene(t *testing.T, antidote string) *statusScene {
 		"statuses:\n", poison + antidote,
 		"  the-remedies:\n    lines:\n", lines,
 	}, fighter("alice", 40), fighter("bob", 40))
+}
+
+// curedRow is the story row of the poison ended by the antidote's giving,
+// told with the word alice is read through ([ending.reason]). Which giving
+// ended it is pinned by the verb: the row is absent before the antidote is
+// given and present after.
+func curedRow(t *testing.T, s *statusScene) string {
+	t.Helper()
+	return "Poisoned ended (" + givenEnding("antidote").reason(t, s.mgr, s.run, "alice") + ")"
 }
 
 // antidoteRows reads each member's own story, not the shared act view.
@@ -90,7 +98,7 @@ func TestAnAntidoteThatHoldsNothingCuresWithEveryDose(t *testing.T) {
 	require.Equal(t, before-2, s.stored("alice").HitPoints, "the first dose heals")
 	require.Zero(t, s.holds("alice", antidoteName), "the dose leaves no holding")
 	assert.Zero(t, s.holds("alice", poisonName), "the first dose cures")
-	antidoteRows(t, s, poisonGiven, cured)
+	antidoteRows(t, s, poisonGiven, curedRow(t, s))
 
 	s.givenBy("alice", "take-poison")
 	require.Equal(t, 1, s.holds("alice", poisonName))
@@ -98,7 +106,7 @@ func TestAnAntidoteThatHoldsNothingCuresWithEveryDose(t *testing.T) {
 	require.Equal(t, before, s.stored("alice").HitPoints, "the second dose heals")
 	require.Zero(t, s.holds("alice", antidoteName))
 	assert.Zero(t, s.holds("alice", poisonName), "the second dose cures again")
-	antidoteRows(t, s, poisonGiven, cured, poisonGiven, cured)
+	antidoteRows(t, s, poisonGiven, curedRow(t, s), poisonGiven, curedRow(t, s))
 }
 
 func TestAnAntidoteThatStartsOverCuresWhileStillHeld(t *testing.T) {
@@ -109,7 +117,7 @@ func TestAnAntidoteThatStartsOverCuresWhileStillHeld(t *testing.T) {
 	s.givenBy("alice", "take-poison", "take-antidote")
 	require.Zero(t, s.holds("alice", poisonName), "control: the first, held dose cures")
 	require.Equal(t, 1, s.holds("alice", antidoteName))
-	antidoteRows(t, s, poisonGiven, "Antidote given", cured)
+	antidoteRows(t, s, poisonGiven, "Antidote given", curedRow(t, s))
 
 	s.givenBy("alice", "take-poison")
 	require.Equal(t, 1, s.holds("alice", poisonName))
@@ -117,7 +125,7 @@ func TestAnAntidoteThatStartsOverCuresWhileStillHeld(t *testing.T) {
 	s.givenBy("alice", "take-antidote")
 	require.Equal(t, 1, s.holds("alice", antidoteName), "one restarted holding, not two")
 	assert.Zero(t, s.holds("alice", poisonName), "the second, already-held dose cures")
-	antidoteRows(t, s, poisonGiven, "Antidote given", cured, poisonGiven, "Antidote given (starts over)", cured)
+	antidoteRows(t, s, poisonGiven, "Antidote given", curedRow(t, s), poisonGiven, "Antidote given (starts over)", curedRow(t, s))
 }
 
 func TestTwoStartsOverCupsInTheSameRoundHalveTwice(t *testing.T) {
@@ -136,8 +144,8 @@ func TestTwoStartsOverCupsInTheSameRoundHalveTwice(t *testing.T) {
 	s.wait("alice")
 	require.Equal(t, 1, s.holds("alice", drunkName), "one round is not two")
 	s.wait("alice")
-	checkDrunkEnding(t, s, "rounds_passed")
-	coffeeRows(t, s, drunkGiven, coffeeGiven, "Coffee given (starts over)", coffeeEnded, drunkUp)
+	checkDrunkEnding(t, s, endsRoundsPassed)
+	coffeeRows(t, s, drunkGiven, coffeeGiven, "Coffee given (starts over)", endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, drunkName, endsRoundsPassed))
 }
 
 func TestCoffeeThatHoldsNothingStartsTheNamedCount(t *testing.T) {
@@ -157,6 +165,6 @@ func TestCoffeeThatHoldsNothingStartsTheNamedCount(t *testing.T) {
 		require.Equal(t, 1, s.holds("alice", drunkName))
 	}
 	s.wait("alice")
-	checkDrunkEnding(t, s, afterReason)
-	coffeeRows(t, s, drunkGiven, drunkAfter)
+	checkDrunkEnding(t, s, endsAfterCoffee)
+	coffeeRows(t, s, drunkGiven, endedRow(t, s, drunkName, endsAfterCoffee))
 }

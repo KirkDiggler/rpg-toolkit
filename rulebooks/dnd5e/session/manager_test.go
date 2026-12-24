@@ -87,6 +87,9 @@ type fakeEncounters struct {
 	byID    map[string]*encounter.EncounterData
 	saves   int
 	records int
+	// lapses is the armed lapses of each save, in save order, so a test can
+	// read which count was due when a status ended ([endedCounts]).
+	lapses [][]encounter.StatusLapseData
 	// honorCtx: see fakeSessions.
 	honorCtx bool
 }
@@ -118,6 +121,7 @@ func (f *fakeEncounters) SaveEncounter(ctx context.Context, id string, data *enc
 		}
 	}
 	f.byID[id] = data
+	f.lapses = append(f.lapses, slices.Clone(data.Lapses))
 	return nil
 }
 
