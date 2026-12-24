@@ -168,12 +168,7 @@ func (s *MonsterTurnTestSuite) TestAPostHitInsideAMultiattackPausesAndResumesOnS
 	react := currentDeclaration(s.T(), mgr, "sess", "fighter", session.VerbReact)
 	s.Equal("dnd5e:statuses:wrath_of_the_storm", react.Reaction.Ref, "the offer is the status's")
 	_, err = mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "fighter", DeclarationID: react.ID, Answer: session.Decline()})
-	if err != nil {
-		s.Require().ErrorContains(err, `machine "strike.status_offer" cannot be held here`,
-			"only the known gap may stop the resume")
-		s.T().Skipf("resolution 275bb16b: a status offer frozen inside a monster's sequence cannot be resumed "+
-			"(waits on the courier's sequence resume of strike.status_offer): %v", err)
-	}
+	s.Require().NoError(err)
 	s.Equal([]string{"struck", "saved", "concentration_ended"}, swingTrain(s.storyBeats(mgr, "fighter")),
 		"the declined hit lands, and its failed save breaks the concentration")
 	areas, err := mgr.Areas(ctx, &session.ViewInput{Session: "sess", Member: "fighter"})
