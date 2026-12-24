@@ -52,6 +52,7 @@ func ragingBarbarian(id string, charges int) *character.Data {
 		Features: []json.RawMessage{json.RawMessage(
 			`{"ref":{"module":"dnd5e","type":"features","id":"rage"},` +
 				`"id":"rage","name":"Rage","level":1}`)},
+		Statuses: session.CreatedStatusesForTest(classes.Barbarian, 1),
 	}
 }
 

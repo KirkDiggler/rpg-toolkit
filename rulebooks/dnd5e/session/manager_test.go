@@ -25,6 +25,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // copyOf returns an independent copy, the way a real repository does.
@@ -163,7 +164,7 @@ type fakeCharacters struct {
 func newFakeCharacters(chars ...*character.Data) *fakeCharacters {
 	f := &fakeCharacters{byID: map[string]*character.Data{}, asked: map[string]int{}}
 	for _, c := range chars {
-		f.byID[c.ID] = withFreeReactions(c)
+		f.byID[c.ID] = withFreeStatuses(withFreeReactions(c))
 	}
 	return f
 }
@@ -175,6 +176,18 @@ func newFakeCharacters(chars ...*character.Data) *fakeCharacters {
 //
 // Idempotent, because a suite may hand the same record to a fresh store more
 // than once and a sheet naming one reaction twice is not a sheet.
+// withFreeStatuses gives c the free reactions as statuses, as creation does
+// ([session.FreeStatusesForTest]), each it does not already hold by id: until
+// the flip a creature holds both systems.
+func withFreeStatuses(c *character.Data) *character.Data {
+	for _, free := range session.FreeStatusesForTest() {
+		if !slices.ContainsFunc(c.Statuses, func(d status.Data) bool { return d.ID == free.ID }) {
+			c.Statuses = append(c.Statuses, free)
+		}
+	}
+	return c
+}
+
 func withFreeReactions(c *character.Data) *character.Data {
 	for _, reaction := range conditions.FreeReactions(c.ID) {
 		blob, err := reaction.ToJSON()

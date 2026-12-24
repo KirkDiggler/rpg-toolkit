@@ -153,10 +153,29 @@ func (s *CastLastingSuite) endTurn(member string) {
 	s.Require().NoError(err)
 }
 
-// held is the sorted ids of what member's stored sheet holds.
+// given is what member's stored sheet was given beyond birth: every status
+// it holds except the free reactions every combatant is born holding (the
+// ids [status.FreeReactions] yields), which a fixture holds as a created
+// character does and no duration here gives or ends.
+func (s *CastLastingSuite) given(member string) []status.Data {
+	born := map[string]bool{}
+	for _, free := range status.FreeReactions() {
+		born[free.ID] = true
+	}
+	out := make([]status.Data, 0)
+	for _, d := range s.chars.byID[member].Statuses {
+		if !born[d.ID] {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// held is the sorted ids of what member's stored sheet was given beyond
+// birth ([CastLastingSuite.given]).
 func (s *CastLastingSuite) held(member string) []string {
 	ids := make([]string, 0)
-	for _, d := range s.chars.byID[member].Statuses {
+	for _, d := range s.given(member) {
 		ids = append(ids, d.ID)
 	}
 	slices.Sort(ids)
@@ -206,7 +225,7 @@ func (s *CastLastingSuite) TestACastGivesItsLastingAndConcentrationUnderItsLink(
 	link := s.lasting().Link
 	s.NotEmpty(link)
 	for _, member := range []string{"cleric", "ally"} {
-		for _, d := range s.chars.byID[member].Statuses {
+		for _, d := range s.given(member) {
 			s.Equal(link, d.Link, "%s's %s is under the cast's link", member, d.ID)
 		}
 	}
