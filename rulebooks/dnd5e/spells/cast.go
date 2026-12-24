@@ -485,10 +485,9 @@ var castContent = map[Spell]castProfileBuilder{
 			//
 			// Beside each condition, its status: the ward with the caster's
 			// DC (status.NumberCasterSaveDC, which only a giving supplies),
-			// then the immunity, after the ward it would otherwise stop. No
-			// concentrating: the rulebook does not hold sanctuary by
-			// concentration (status.ConcentratingID), whatever this
-			// maintenance says; the casting's link ends it.
+			// then the immunity, after the ward it would otherwise stop, and
+			// concentrating last, as this build's maintenance holds the ward
+			// by concentration (RAW does not; ported as this build has it).
 			return actions.CastProfile{
 				RangeFeet: SanctuaryReachFeet, Target: actions.CastTargetTouch,
 				MinTargets: 1, MaxTargets: 1,
@@ -502,6 +501,7 @@ var castContent = map[Spell]castProfileBuilder{
 					Status:              rulebookStatus(statusSanctuaryImmune, nil),
 				}},
 				RecipientBlockedBy: []core.Ref{*refs.Conditions.SanctuaryImmune()},
+				Concentrating:      concentrating(),
 				Maintenance:        spellMaintenance(spellMaintenanceInput{turnEnds: SanctuaryTurnEnds, skipFirst: true}),
 			}
 		},

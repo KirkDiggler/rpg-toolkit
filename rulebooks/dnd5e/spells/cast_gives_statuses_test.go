@@ -108,7 +108,7 @@ func (s *CastGivesStatusesSuite) TestSanctuaryGivesTheCastersSaveDCThenItsImmuni
 	data := s.give(ward, "")
 	s.Equal("sanctuary", data.ID)
 	s.Equal(13, data.With[status.NumberCasterSaveDC], "the caster's DC, which the attacker saves against")
-	s.Nil(profile.Concentrating, "the rulebook does not hold sanctuary by concentration")
+	s.concentrates(profile)
 	s.Equal("sanctuary_immune", s.give(immune, "").ID, "the immunity is given after the ward it would stop")
 	s.True(immune.IndependentDuration, "the immunity keeps its own count, under no link")
 }
@@ -185,9 +185,8 @@ func (s *CastGivesStatusesSuite) TestConcentrationSpellsGiveTheirsThenConcentrat
 
 // Every condition a cast gives has its status beside it, every on-hit
 // condition its on-hit status, and every concentration spell that gives a
-// status gives concentrating too, sanctuary excepted (the rulebook does not
-// hold it by concentration). This is what lets the root module stop giving
-// conditions in one commit.
+// status gives concentrating too. This is what lets the root module stop
+// giving conditions in one commit.
 func (s *CastGivesStatusesSuite) TestEveryConditionACastGivesHasItsStatusBeside() {
 	for id := range spells.SpellData {
 		definition := spells.CastDefinition(spells.CastDefinitionInput{
@@ -207,7 +206,7 @@ func (s *CastGivesStatusesSuite) TestEveryConditionACastGivesHasItsStatusBeside(
 		}
 		held, err := effects.DescribeMaintenance(&effects.DescribeMaintenanceInput{Parts: profile.Maintenance})
 		s.Require().NoError(err)
-		wantsConcentrating := held.Concentration && len(profile.Effects) > 0 && id != spells.Sanctuary
+		wantsConcentrating := held.Concentration && len(profile.Effects) > 0
 		s.Equal(wantsConcentrating, profile.Concentrating != nil, "%s: concentrating given exactly when held by it", id)
 	}
 }
