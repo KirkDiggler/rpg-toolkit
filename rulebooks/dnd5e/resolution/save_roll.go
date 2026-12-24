@@ -16,6 +16,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // SaveRollInput is one character or monster rolling a saving throw for its
@@ -38,6 +39,12 @@ type SaveRollInput struct {
 
 	// Roller rolls the d20. REQUIRED, never defaulted (ErrNoRoller).
 	Roller dice.Roller
+
+	// Game is the game's statuses, as [CheckInput.Game]: with it and no
+	// condition held the roll is on the statuses path, where what the
+	// roller holds (a Bless another member keeps up) is heard; otherwise it
+	// runs legacy and held statuses are carried untouched.
+	Game *status.Game
 }
 
 // SaveRollOutput is the roll and its total. There is no DC and no success:
@@ -85,7 +92,7 @@ func RollSave(ctx context.Context, in *SaveRollInput) (*SaveRollOutput, error) {
 	}
 
 	surf := newSurface(events.NewEventBus())
-	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, nil)
+	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game)
 	if err != nil {
 		return nil, err
 	}
@@ -93,6 +100,9 @@ func RollSave(ctx context.Context, in *SaveRollInput) (*SaveRollOutput, error) {
 
 	// The door, once and unconditionally, as [RollSkill] calls it.
 	ctx = installTruth(ctx, nil, cast, nil)
+	if callShape(cast) == shapeStatuses {
+		return rollSaveOnStatuses(ctx, in, checker, surf)
+	}
 
 	contributions, err := describeRollContributions(cast, one.ID(), dnd5eEvents.RollKindSavingThrow)
 	if err != nil {

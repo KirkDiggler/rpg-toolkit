@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
@@ -99,6 +101,14 @@ var entries = map[string]entryCall{
 	},
 	"CheckInput": func(s *EntriesGameTestSuite, game *status.Game) error {
 		_, err := MakeCheck(s.ctx, &CheckInput{Character: s.held(), Approaches: []encounter.CheckApproach{route("perception", 10)}, Roller: dice.NewRoller(), Game: game})
+		return err
+	},
+	"SaveRollInput": func(s *EntriesGameTestSuite, game *status.Game) error {
+		_, err := RollSave(s.ctx, &SaveRollInput{Character: s.held(), Ability: abilities.WIS, Roller: dice.NewRoller(), Game: game})
+		return err
+	},
+	"SkillRollInput": func(s *EntriesGameTestSuite, game *status.Game) error {
+		_, err := RollSkill(s.ctx, &SkillRollInput{Character: s.held(), Skill: "perception", Roller: dice.NewRoller(), Game: game})
 		return err
 	},
 	"Input": func(s *EntriesGameTestSuite, game *status.Game) error {
