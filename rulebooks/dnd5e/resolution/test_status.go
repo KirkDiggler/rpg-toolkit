@@ -370,6 +370,16 @@ func (c *courier) recordSave(in *doorSave, t *pendingTest) {
 	})
 }
 
+// gateSaves marks every save told in this call from index from on as one
+// that gated the act after it ([SaveToTell.Gates]), and returns how many
+// are told, the mark the next gate starts from.
+func (cast *Participants) gateSaves(from int) int {
+	for i := from; i < len(cast.saved); i++ {
+		cast.saved[i].Gates = true
+	}
+	return len(cast.saved)
+}
+
 // autoFailed is the statuses that failed t whatever it rolled, as roll
 // sources.
 func (c *courier) autoFailed(t *pendingTest) []dnd5eEvents.RollSource {

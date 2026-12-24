@@ -124,6 +124,11 @@ type statusStrike struct {
 	// it came back with.
 	frozen *frozenStrikeStatus
 	answer Answer
+	// gateFrom is how many saves this call had told when the strike's
+	// hearings before its die began, or last joined: a save told since
+	// then gated the swing ([Participants.gateSaves]). It is this call's
+	// alone and is never frozen.
+	gateFrom int
 }
 
 // perCallShape marks the strike as running on the call's path
@@ -183,7 +188,7 @@ func (m *strikeMachine) statusStart(ctx context.Context, cast *Participants) (St
 	c.chooser = m.in.Chooser
 	c.useRoller(m.in.Roller)
 	if m.status == nil {
-		m.status = &statusStrike{phase: strikeDeclares, primary: -1}
+		m.status = &statusStrike{phase: strikeDeclares, primary: -1, gateFrom: len(cast.saved)}
 		return Gather{name: "attack, heard", run: m.statusRun}, nil
 	}
 	return Gather{name: "attack, resumed", run: m.statusResume}, nil
@@ -198,6 +203,7 @@ func (m *strikeMachine) statusResume(ctx context.Context, bus events.EventBus) (
 	st.phase, st.other, st.pending, st.blow, st.primary = frozen.Phase, frozen.Other, frozen.Test, frozen.Blow, frozen.Primary
 	st.save = frozen.Save
 	st.frozen = nil
+	st.gateFrom = len(m.cast.saved)
 	m.outcome = frozen.Outcome
 	if st.answer.Taken() {
 		if err := payAtTheDoor(ctx, frozen.Cost, m.cast); err != nil {
@@ -379,6 +385,9 @@ func (m *strikeMachine) statusAbsorb(ctx context.Context, bus events.EventBus, a
 		if err := st.pending.join(answers, phaseBeforeDie); err != nil {
 			return nil, err
 		}
+		// A save told in a hearing before the die decided whether the
+		// swing was made.
+		st.gateFrom = m.cast.gateSaves(st.gateFrom)
 		if st.pending.Stopped != nil {
 			return m.statusStopped(*st.pending.Stopped), nil
 		}

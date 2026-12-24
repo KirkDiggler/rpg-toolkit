@@ -53,6 +53,13 @@ type SaveToTell struct {
 	Source encounter.SpellIdentity
 	// Save is the roll and its verdict.
 	Save encounter.CastSave
+	// Gates says the save decided whether the act after it happened: it
+	// was asked before that act, where its result could stop it
+	// (Sanctuary's ward, asked of an attacker before the swing or of a
+	// caster before the spell reaches its target). A teller puts a gating
+	// save before the act it gated, not after it. It is false for a save
+	// that followed its act (a save against what a hit or a spell gave).
+	Gates bool
 }
 
 // ConditionRemoval is a contest's THIRD consequence: the hold that ends when

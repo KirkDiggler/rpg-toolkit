@@ -312,10 +312,13 @@ func (r *castStatusResumed) Start(ctx context.Context, cast *Participants) (Step
 			}
 			return m.statusTarget(targets, f.Index+1), nil
 		}
-		savesBefore := len(c.saves)
+		savesBefore, told := len(c.saves), len(cast.saved)
 		joined, err := c.resume(ctx, f.Courier, r.answer)
 		if err != nil {
 			return m.statusPose(err, f.Phase, f.Hearer, f.Index)
+		}
+		if f.Phase == castPhaseTargeted {
+			cast.gateSaves(told)
 		}
 		if f.Phase == castPhaseSeen {
 			return m.statusHearCast(ctx, targets, f.Hearer)

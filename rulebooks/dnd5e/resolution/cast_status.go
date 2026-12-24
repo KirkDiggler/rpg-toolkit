@@ -340,12 +340,15 @@ func (m *castMachine) statusTarget(targets []statusCastTarget, index int) Step {
 	}
 	return Gather{name: "cast " + m.spell.String() + " on " + targetID, run: func(ctx context.Context, _ events.EventBus) (Step, error) {
 		c := m.cast.courier
-		savesBefore := len(c.saves)
+		savesBefore, told := len(c.saves), len(m.cast.saved)
 		h, err := c.hear(ctx, courierEvent{Holder: targetID, Parts: m.statusParts(targetID),
 			Event: generic.Event{Subject: status.Targeted, Facts: m.statusTargetedFacts(ctx, targetID)}})
 		if err != nil {
 			return m.statusPose(err, castPhaseTargeted, "", index)
 		}
+		// A save told while the target heard targeted decided whether the
+		// spell reached it.
+		m.cast.gateSaves(told)
 		if err := m.statusReach(ctx, targetID, targets[index].noEffect, h.Answers, savesBefore); err != nil {
 			return m.statusPose(err, castPhaseTargeted, "", index)
 		}
