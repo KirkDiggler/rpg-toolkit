@@ -167,6 +167,7 @@ func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, 
 		}
 		ask := c.askOf(s.source(), chooser, at.Event)
 		ask.Offer.Choices = choicesOf(payable)
+		lone(&ask.Offer, payable)
 		if c.chooser != nil {
 			if answer, ok := c.chooser.Choose(ctx, ask); ok {
 				chosen, err := chosenOffer(payable, answer)
@@ -220,17 +221,48 @@ func (c *courier) siblingOffers(s sourced, offer status.Offer) []status.Offer {
 	return out
 }
 
-// choicesOf is the choices an ask lists for offers: each offer's For, when
-// there is more than one; none for an offer alone.
+// choicesOf is the choices an ask lists for offers, when there is more
+// than one; none for an offer alone. Each is the offer's For (the key an
+// answer names), its Label to pick it by ([offerLabel]) and its Says as
+// its description: the words the root gives the offer, never compiled
+// here.
 func choicesOf(offers []status.Offer) []Choice {
 	if len(offers) < 2 {
 		return nil
 	}
 	out := make([]Choice, 0, len(offers))
 	for _, o := range offers {
-		out = append(out, Choice{ID: string(o.For), Label: string(o.For)})
+		out = append(out, Choice{ID: string(o.For), Label: offerLabel(o), Description: o.Says})
 	}
 	return out
+}
+
+// offerLabel is what o is called as a player picks it: its Label, or its
+// For when it has none.
+func offerLabel(o status.Offer) string {
+	if o.Label != "" {
+		return o.Label
+	}
+	return string(o.For)
+}
+
+// lone puts an offer alone in its own words: offer, asked by the offering
+// status's title and detail ([courier.askOf]), takes the offer's Label and
+// Says where it has them. The offer's words are written for the moment it
+// is asked; the status's describe what is held, which for a status that
+// offers something other than itself is not the question. Several offers
+// keep the status's title and detail as the ask's, each choice in its own
+// words ([choicesOf]).
+func lone(offer *Offer, offers []status.Offer) {
+	if len(offers) != 1 {
+		return
+	}
+	if offers[0].Label != "" {
+		offer.Name = offers[0].Label
+	}
+	if offers[0].Says != "" {
+		offer.Description = offers[0].Says
+	}
 }
 
 // chosenOffer is the offer of offers a answers. An offer alone is answered
@@ -388,6 +420,7 @@ func (c *courier) answer(ctx context.Context, by heldSource, offer status.Offer,
 	if yes {
 		c.acts = append(c.acts, StatusAct{Holder: by.Holder, Status: by.Status, Taken: &TakenOffer{
 			By: chooser, Ref: status.RefOf(by.Status).String(), Name: c.titleOf(by), For: string(offer.For),
+			Label: offerLabel(offer),
 			Spent: cloneCost(offer.Costs),
 		}})
 	}

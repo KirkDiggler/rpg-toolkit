@@ -60,6 +60,9 @@ type TakenOffer struct {
 	// For is the choice taken: the offer's For ("wrath of the storm:
 	// lightning"), the option a chooser names among several.
 	For string
+	// Label is what the choice is called ("Lightning"): the offer's Label
+	// as the root gives it, or For when it has none.
+	Label string
 	// Spent is what taking it cost, as the offer states it: the turn's
 	// economy under [status.TurnCost] (a reaction) and what the held
 	// statuses paid (a use of the offering status's pool).

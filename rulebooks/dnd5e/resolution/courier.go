@@ -542,6 +542,16 @@ func (c *courier) toldAsBreak(g goneRecord) bool {
 	return false
 }
 
+// untold is whether g is no removal anyone is told, in any list of
+// removals ([courier.endedResults], a hold's break's Removed
+// [removedUnder]): a fleeting status, gone [generic.Done] without ever
+// being held; a status a giving started over ([goneRecord.Renewed]); a
+// bookkeeping record ([status.IsBookkeeping]), a keeper's record or a
+// group's, whose ending is the keeper's.
+func (g goneRecord) untold() bool {
+	return g.Gone.Why == generic.Done || g.Renewed || status.IsBookkeeping(g.Gone.Status)
+}
+
 // endedResults is every status that ended in this call as the encounter
 // records a removed condition: the member, the status's ref and its link,
 // its title (or its name) and why it ended. Left out, so no ending is told
@@ -564,7 +574,7 @@ func (c *courier) endedResults() []encounter.ActivationResult {
 	}
 	out := make([]encounter.ActivationResult, 0, len(c.gone))
 	for _, g := range c.gone {
-		if g.Gone.Why == generic.Done || g.Renewed || c.toldAsBreak(g) || status.IsBookkeeping(g.Gone.Status) {
+		if g.untold() || c.toldAsBreak(g) {
 			continue
 		}
 		out = append(out, encounter.ActivationResult{

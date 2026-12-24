@@ -245,12 +245,13 @@ func (c *courier) spellKeptBy(by heldSource) (encounter.SpellIdentity, error) {
 }
 
 // removedUnder is every status that ended under gone's link, other than
-// the keeper's own (concentrating and spell_lasting), as the record's
-// removals, each with the break's word.
+// the keeper's own (concentrating and spell_lasting) and what no one is
+// told ([goneRecord.untold]: a keeper's or a group's bookkeeping record
+// among them), as the record's removals, each with the break's word.
 func removedUnder(gone goneRecord, all []goneRecord, word string) []encounter.ActivationResult {
 	removed := make([]encounter.ActivationResult, 0)
 	for _, other := range all {
-		if other.Gone.Link != gone.Gone.Link ||
+		if other.Gone.Link != gone.Gone.Link || other.untold() ||
 			other.Gone.Status == status.ConcentratingID || other.Gone.Status == status.SpellLastingID {
 			continue
 		}

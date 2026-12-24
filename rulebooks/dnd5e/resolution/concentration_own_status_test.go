@@ -72,3 +72,24 @@ func (s *GiveStatusStatusesTestSuite) TestAStatusKeepingItselfUpTellsItsBreakWit
 	s.Contains(endedReasons(hushed.Resolved), [3]string{heroID, status.RefOf("guarded").String(), "given_hush"},
 		"the receiver's Guarded is told as the record that ended it")
 }
+
+// TestAKeptHoldsBreakRemovesNoBookkeepingRecord: the cleric keeps Guarded
+// on the hero by concentrating, and a giving of hush to her ends her
+// keeper's record and so her hold. The break's removals are what a sheet
+// shows coming off, the hero's Guarded alone: the cleric's record is
+// bookkeeping ([status.IsBookkeeping]) and is in no list of removals.
+func (s *GiveStatusStatusesTestSuite) TestAKeptHoldsBreakRemovesNoBookkeepingRecord() {
+	s.ownHoldGame()
+	guarded, err := s.give(GiveStatusInput{Member: heroID, StatusID: "guarded", ApplicationID: "g-1"}, s.party(nil)...)
+	s.Require().NoError(err)
+	hushed, err := s.give(GiveStatusInput{Member: courierClericID, SourceID: courierClericID, StatusID: "hush", ApplicationID: "h-1"}, s.party(guarded.Resolved)...)
+	s.Require().NoError(err)
+
+	s.Require().Len(hushed.Resolved.ConcentrationBreaks, 1)
+	var removed [][2]string
+	for _, r := range hushed.Resolved.ConcentrationBreaks[0].Removed {
+		removed = append(removed, [2]string{string(r.Address.MemberID), r.Address.ConditionRef})
+	}
+	s.Equal([][2]string{{heroID, status.RefOf("guarded").String()}}, removed,
+		"the receiver's Guarded comes off; the keeper's record is not a removal")
+}

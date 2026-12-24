@@ -19,10 +19,11 @@ func takenOffers(out *Output) []StatusAct {
 	return taken
 }
 
-// taken is the act of reactor taking choice of the cleric status id.
-func taken(reactor, id, name, choice string) StatusAct {
+// taken is the act of reactor taking choice, called label, of the cleric
+// status id.
+func taken(reactor, id, name, choice, label string) StatusAct {
 	return StatusAct{Holder: reactor, Status: id, Taken: &TakenOffer{
-		By: reactor, Ref: status.RefOf(id).String(), Name: name, For: choice,
+		By: reactor, Ref: status.RefOf(id).String(), Name: name, For: choice, Label: label,
 		Spent: generic.Cost{status.TurnCost: {status.CostReaction: 1}, id: {"uses": 1}},
 	}}
 }
@@ -46,7 +47,7 @@ func (s *StrikeCourierTestSuite) TestAWrathTakenOnTheResumeIsToldOnce() {
 	out, err := s.run(m, s.stormed()...)
 	s.Require().NoError(err)
 
-	s.Equal([]StatusAct{taken(allyID, "wrath_of_the_storm", "Wrath of the Storm", stormLightning)}, takenOffers(out))
+	s.Equal([]StatusAct{taken(allyID, "wrath_of_the_storm", "Wrath of the Storm", stormLightning, "Lightning")}, takenOffers(out))
 }
 
 // TestAWrathTakenAtOnceIsToldOnce: the ally, unseated, answers at once
@@ -59,7 +60,7 @@ func (s *StrikeCourierTestSuite) TestAWrathTakenAtOnceIsToldOnce() {
 	out, err := s.run(NewStrike(in), s.stormed()...)
 	s.Require().NoError(err)
 
-	s.Equal([]StatusAct{taken(allyID, "wrath_of_the_storm", "Wrath of the Storm", stormThunder)}, takenOffers(out))
+	s.Equal([]StatusAct{taken(allyID, "wrath_of_the_storm", "Wrath of the Storm", stormThunder, "Thunder")}, takenOffers(out))
 }
 
 // TestAWardingFlareTakenBeforeTheRollIsTold: the ally's flare, taken
@@ -71,7 +72,7 @@ func (s *StrikeCourierTestSuite) TestAWardingFlareTakenBeforeTheRollIsTold() {
 	o, out := s.strikeAt(s.strike(), s.member(heroID), s.reacting(allyID, flare), s.member(courierClericID))
 	s.Require().Equal(4, o.Roll, "the flare imposed the lower die")
 
-	s.Equal([]StatusAct{taken(allyID, "warding_flare", "Warding Flare", "warding flare")}, takenOffers(out))
+	s.Equal([]StatusAct{taken(allyID, "warding_flare", "Warding Flare", "warding flare", "Warding Flare")}, takenOffers(out))
 }
 
 // TestADeclinedOfferTellsNothing: the ally declines the storm on the
@@ -85,4 +86,33 @@ func (s *StrikeCourierTestSuite) TestADeclinedOfferTellsNothing() {
 	s.Require().NoError(err)
 
 	s.Empty(takenOffers(out), "a declined offer is no act")
+}
+
+// TestEachStormChoiceIsAskedInItsOwnWords: the ask's two choices carry the
+// root's words for each offer: its label to pick it by, its sentence as
+// its description; the ask itself is the status's title and detail.
+func (s *StrikeCourierTestSuite) TestEachStormChoiceIsAskedInItsOwnWords() {
+	posed := s.stormPause()
+	s.Equal("Wrath of the Storm", posed.Ask.Offer.Name)
+	s.Require().Len(posed.Ask.Offer.Choices, 2)
+	lightning, thunder := posed.Ask.Offer.Choices[0], posed.Ask.Offer.Choices[1]
+	s.Equal(Choice{ID: stormLightning, Label: "Lightning",
+		Description: "Deal 2d8 lightning damage to the attacker. It makes a Dexterity saving throw and takes half damage on a success."}, lightning)
+	s.Equal(Choice{ID: stormThunder, Label: "Thunder",
+		Description: "Deal 2d8 thunder damage to the attacker. It makes a Dexterity saving throw and takes half damage on a success."}, thunder)
+}
+
+// TestALoneOfferIsAskedInItsOwnWords: warding flare's one offer is asked by
+// the offer's label and sentence, with no choices.
+func (s *StrikeCourierTestSuite) TestALoneOfferIsAskedInItsOwnWords() {
+	flare := status.Data{ID: "warding_flare", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1}}
+	in := s.strike()
+	in.Chooser = nil
+	out, err := s.run(NewStrike(in), s.member(heroID), s.reacting(allyID, flare), s.member(courierClericID))
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Posed)
+	s.Equal("Warding Flare", out.Posed.Ask.Offer.Name)
+	s.Equal("As a reaction, spend a use to impose disadvantage on an attack roll against you from a creature you can see within 30 feet.",
+		out.Posed.Ask.Offer.Description)
+	s.Empty(out.Posed.Ask.Offer.Choices)
 }
