@@ -77,7 +77,7 @@ const (
 	// statusNumberSaveDC is the holder's spell save DC, where its sheet
 	// casts: an AskSave's DCFrom "save_dc" reads it when the giving gave
 	// none (the given number wins, [status.FillFor]).
-	statusNumberSaveDC = "save_dc"
+	statusNumberSaveDC = status.NumberSaveDC
 )
 
 // statusAttackInput is what an attack's status events are built from: the
