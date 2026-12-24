@@ -193,3 +193,20 @@ func (s *StatusLimitsSuite) TestRulebookStatusesAddNothingToInitiativeWithOrWith
 		s.Equal(3, out.Total)
 	}
 }
+
+// A held status gone from the world's list is read as nothing in the
+// game: the rest of what she holds still reads, her slots are whole, and
+// a long rest (which reads her maximum) goes ahead.
+func (s *StatusLimitsSuite) TestAStatusGoneFromTheListReadsAsNothingInItsGame() {
+	char := s.holding("asleep", "feasted")
+	without, err := status.RulebookGame().WithWorld(map[string]json.RawMessage{"feasted": json.RawMessage(siteFeasted)})
+	s.Require().NoError(err)
+	char.ReadStatusesIn(without)
+	cannot, err := char.CannotAct()
+	s.Require().NoError(err)
+	s.False(cannot.CannotAct, "asleep is gone: it takes nothing")
+	s.Equal([]int{1, 1, 1}, slots(char))
+	s.Equal(34, char.GetMaxHitPoints(), "feasted still reads")
+	_, err = char.LongRest(s.ctx)
+	s.Require().NoError(err)
+}

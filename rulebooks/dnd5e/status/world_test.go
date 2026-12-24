@@ -6,6 +6,7 @@ package status_test
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -353,4 +354,124 @@ func (s *WorldSuite) TestCheckWorld() {
 	s.NotEmpty(status.CheckWorld(map[string]json.RawMessage{"dodging": json.RawMessage(worldFeasted)}, "dodging"),
 		"a rulebook name is refused where it is written")
 	s.NotEmpty(status.CheckWorld(map[string]json.RawMessage{"song-kept": json.RawMessage(worldFeasted)}, "song-kept"))
+}
+
+// staleWorld is a reading game and a holder's saved statuses beside her
+// rulebook ones: one of each way a world status cannot play in it. gone
+// is off the list; changed's entry now has a hole the saved copy never
+// filled; broken's entry does not compile; clash's name the rulebook now
+// has, written so the saved copy does not fit it.
+func (s *WorldSuite) staleWorld() (*status.Game, []status.Data, []status.Data) {
+	given := map[string]json.RawMessage{}
+	for _, id := range []string{"gone", "changed", "broken", "clash"} {
+		given[id] = json.RawMessage(worldDrunk)
+	}
+	from, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), World: given})
+	s.Require().NoError(err)
+	rulebook, err := from.LoadHeld([]status.Data{{ID: "dodging"}, {ID: "opportunity_attack"}})
+	s.Require().NoError(err)
+	var own []status.Data
+	for _, st := range rulebook {
+		d, err := status.ToData(st)
+		s.Require().NoError(err)
+		own = append(own, d)
+	}
+	stale := slices.Clone(own)
+	for _, id := range []string{"gone", "changed", "broken", "clash"} {
+		out, err := from.Give(&status.GiveInput{ID: id, With: map[string]any{status.GiverHole: "bob"}})
+		s.Require().NoError(err)
+		d, err := status.ToData(out.Status)
+		s.Require().NoError(err)
+		stale = append(stale, d)
+	}
+	clash := status.Status{Name: "clash", Title: "Clash", Again: effects.Replace, Effects: []status.Effect{
+		{On: []effects.Subject{status.Save}, Do: []status.Do{status.Mode{Toward: status.ModeDisadvantage}}}}}
+	keptDrunk := `{"name":"Drunk","kept_by":"giver","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
+	reading, err := status.NewGame(&status.GameInput{Rulebook: append(status.Rulebook(), clash), World: map[string]json.RawMessage{
+		"changed": json.RawMessage(keptDrunk), "broken": json.RawMessage(worldBroken), "clash": json.RawMessage(worldDrunk),
+	}})
+	s.Require().NoError(err)
+	return reading, own, stale
+}
+
+// Every root reader over a holder's statuses, in her game, reads a stale
+// one as nothing: the same reading as without it, and no error.
+func (s *WorldSuite) TestEveryReaderReadsAnInertStatusAsNothing() {
+	g, own, stale := s.staleWorld()
+	held, err := g.LoadHeld(stale)
+	s.Require().NoError(err)
+	s.Equal([]status.InertStatus{{ID: "gone", Why: status.InertGone}, {ID: "changed", Why: status.InertChanged},
+		{ID: "broken", Why: status.InertBroken}, {ID: "clash", Why: status.InertClash}}, status.Inert(held))
+	plain, err := g.LoadHeld(own)
+	s.Require().NoError(err)
+
+	for name, read := range map[string]func(saved []status.Data, held status.Held) (any, error){
+		"limits": func(saved []status.Data, _ status.Held) (any, error) { return g.ReadLimits(saved, nil) },
+		"sheet": func(_ []status.Data, held status.Held) (any, error) {
+			return status.ReadSheet(held, status.SheetFacts{})
+		},
+		"wield": func(_ []status.Data, held status.Held) (any, error) {
+			return status.ReadWield(held, status.WieldFacts{Slot: "main_hand", Item: "club-1"}, nil)
+		},
+		"veils": func(_ []status.Data, held status.Held) (any, error) {
+			return status.ReadVeils(map[string]status.Held{"her": held}, map[string]status.Held{"fog": held})
+		},
+		"inert": func(_ []status.Data, held status.Held) (any, error) {
+			return len(status.View(held)), nil
+		},
+	} {
+		s.Run(name, func() {
+			got, err := read(stale, held)
+			s.Require().NoError(err)
+			want, err := read(own, plain)
+			s.Require().NoError(err)
+			if name == "inert" {
+				s.Equal(want.(int)+4, got, "a row each, shown inert")
+				return
+			}
+			s.Equal(want, got)
+		})
+	}
+}
+
+// Out of play no game is handed, so a saved status the rulebook does not
+// have is not read as nothing: it fails closed, naming it.
+func (s *WorldSuite) TestOutOfPlayAWorldStatusFailsClosed() {
+	_, _, stale := s.staleWorld()
+	_, err := status.RulebookLimits(stale, nil)
+	s.ErrorIs(err, status.ErrNotInGame)
+	s.ErrorContains(err, `"gone"`)
+	_, _, err = status.RulebookSheet(stale, status.SheetFacts{})
+	s.ErrorIs(err, status.ErrNotInGame)
+}
+
+// A clash is kept through WithShapes, either way round: the world handed
+// first, or the shapes first and the world after.
+func (s *WorldSuite) TestWithShapesKeepsTheClash() {
+	saved := s.drunkSaved()
+	drunk := status.Status{Name: "drunk", Title: "Drunk (rulebook)", Again: effects.Replace, Effects: []status.Effect{
+		{On: []effects.Subject{status.Save}, Do: []status.Do{status.Mode{Toward: status.ModeDisadvantage}}}}}
+	shapes := map[string]json.RawMessage{"tripwire": json.RawMessage(`{"again": "replace"}`)}
+	world := map[string]json.RawMessage{"drunk": json.RawMessage(worldDrunk)}
+
+	first, err := status.NewGame(&status.GameInput{Rulebook: append(status.Rulebook(), drunk), World: world})
+	s.Require().NoError(err)
+	worldFirst, err := first.WithShapes(shapes)
+	s.Require().NoError(err)
+
+	plain, err := status.NewGame(&status.GameInput{Rulebook: append(status.Rulebook(), drunk)})
+	s.Require().NoError(err)
+	shaped, err := plain.WithShapes(shapes)
+	s.Require().NoError(err)
+	shapesFirst, err := shaped.WithWorld(world)
+	s.Require().NoError(err)
+
+	for name, g := range map[string]*status.Game{"world first": worldFirst, "shapes first": shapesFirst} {
+		s.Run(name, func() {
+			s.True(g.Has("tripwire"))
+			held, err := g.LoadHeld([]status.Data{saved})
+			s.Require().NoError(err)
+			s.Equal([]status.InertStatus{{ID: "drunk", Why: status.InertClash}}, status.Inert(held))
+		})
+	}
 }

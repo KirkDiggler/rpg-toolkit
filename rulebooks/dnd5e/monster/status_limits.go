@@ -22,7 +22,10 @@ import (
 // the sheet is, and gone after a load until the host sets it again. A copy
 // of the Monster value carries it. nil takes it away. With none set the
 // sheet reads its statuses over [status.RulebookGame], and a held status
-// the rulebook does not have fails closed ([status.ErrNotInGame]).
+// the rulebook does not have fails closed ([status.ErrNotInGame]). With
+// one set, a held status that cannot play in it (gone from the world's
+// list, changed, broken or clashing) is inert and adds nothing
+// ([status.Game.ReadLimits]).
 func (m *Monster) ReadStatusesIn(g *status.Game) {
 	m.statusGame = g
 }
@@ -38,14 +41,17 @@ func (m *Monster) statusLimits() (limits status.Limits, reads bool, err error) {
 // limitsOf is the one choice of system a monster's limits make, live or
 // saved: its statuses when it holds no condition and holds statuses, read
 // over game, or the rulebook's when game is nil; its conditions otherwise.
-// reads is false when the conditions are the system read. err wraps
-// [status.ErrNotInGame] when a held status is not the reading game's.
+// reads is false when the conditions are the system read. Over game a held
+// status that cannot play there is inert and adds nothing; with no game
+// err wraps [status.ErrNotInGame] when a held status is not the
+// rulebook's ([status.RulebookLimits]).
 func limitsOf(holdsCondition bool, saved []status.Data, game *status.Game, numbers map[string]int) (status.Limits, bool, error) {
 	if holdsCondition || len(saved) == 0 {
 		return status.Limits{}, false, nil
 	}
 	if game == nil {
-		game = status.RulebookGame()
+		limits, err := status.RulebookLimits(saved, numbers)
+		return limits, true, err
 	}
 	limits, err := game.ReadLimits(saved, numbers)
 	return limits, true, err

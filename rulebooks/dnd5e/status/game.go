@@ -797,8 +797,10 @@ func (g *Game) Unknown(saved []Data) []string {
 // statuses (rpg-project#1932), and what an author writes is the world's
 // list ([Game.WithWorld]). Nothing joined here is saved with a game. It
 // refuses an empty id or text, [TurnCost], an id [CheckID] refuses and an
-// id g already has. g's world list, if any, comes too, compiled afresh. g
-// is left as it was.
+// id g already has. g's world list, if any, comes too, compiled afresh
+// from the list as it was handed in: an entry that clashed with the
+// rulebook still clashes ([InertClash]), and one whose id a shape here
+// takes clashes with it. g is left as it was.
 func (g *Game) WithShapes(shapes map[string]json.RawMessage) (*Game, error) {
 	return g.withShapes(shapes)
 }
@@ -824,7 +826,7 @@ func (g *Game) withShapes(shapes map[string]json.RawMessage) (*Game, error) {
 		out.written[id] = slices.Clone(shapes[id])
 	}
 	if g.world != nil {
-		return out.WithWorld(g.world.words)
+		return out.WithWorld(g.world.handed)
 	}
 	return out, nil
 }
