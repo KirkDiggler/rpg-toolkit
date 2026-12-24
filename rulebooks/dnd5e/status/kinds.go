@@ -186,7 +186,10 @@ type AskRoll struct {
 // offered, with FacetChoice (Yes or No) and FacetFor set to For. When the
 // event that offered is still pending (a roll on [Rolled], an attack on
 // [OtherAttacked]), the answers that Choice returns apply to that event:
-// guidance's +1d4 joins the check it was offered on. Its kind is "offer".
+// guidance's +1d4 joins the check it was offered on. A cost that empties
+// one of the offering status's own EndsWhenEmpty resources ends it at the
+// payment, before the yes is heard: such a status drains on its Choice
+// instead, and [Game.Check] refuses the other form. Its kind is "offer".
 type Offer struct {
 	To    string        `json:"to,omitempty"`
 	For   effects.Value `json:"for,omitempty"`

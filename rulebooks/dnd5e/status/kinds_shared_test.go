@@ -30,7 +30,7 @@ func (s *SharedPoolSuite) TestPaladin() {
 
 	dos, paladin := paladin.Fire(hit)
 	s.Equal([]status.Offer{smite}, status.Of[status.Offer](dos), "the paladin hits")
-	paladin, err := paladin.Pay(smite.Costs)
+	_, paladin, _, err := paladin.Pay(smite.Costs)
 	s.Require().NoError(err)
 	dos, paladin = paladin.Fire(event(status.Choice, facts{status.FacetFor: "divine smite", status.FacetChoice: status.Yes}))
 	s.Equal([]string{"2d8"}, bonusDice(dos))

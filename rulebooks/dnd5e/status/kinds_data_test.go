@@ -138,8 +138,8 @@ const benchChoices = `{
      "do": [{"kind": "apply", "status": "inspired", "to": "target", "with": {"die": "$die"}}]}
   ]},
   "inspired": {"again": "replace", "resources": {"die": {"max": 1, "start": 1}}, "ends_when_empty": ["die"], "effects": [
-    {"on": ["attack", "check", "save"], "do": [{"kind": "offer", "to": "holder", "for": "bardic inspiration", "costs": {"inspired": {"die": 1}}}]},
-    {"on": ["choice"], "when": [{"for": ["bardic inspiration"], "choice": ["yes"]}],
+    {"on": ["attack", "check", "save"], "do": [{"kind": "offer", "to": "holder", "for": "bardic inspiration"}]},
+    {"on": ["choice"], "when": [{"for": ["bardic inspiration"], "choice": ["yes"]}], "drain": {"die": 1},
      "do": [{"kind": "bonus", "dice": "$die"}]}
   ]}
 }`

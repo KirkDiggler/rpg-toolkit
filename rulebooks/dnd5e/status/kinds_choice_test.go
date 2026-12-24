@@ -41,8 +41,9 @@ func (s *ChoiceSuite) TestBattleMaster() {
 	// 1d8 and asks the target for a save at the DC it was given.
 	dos, fighter := fighter.Fire(hit)
 	s.Equal([]status.Offer{trip}, status.Of[status.Offer](dos), "offered")
-	fighter, err := fighter.Pay(trip.Costs)
+	_, fighter, gone, err := fighter.Pay(trip.Costs)
 	s.Require().NoError(err)
+	s.Empty(gone)
 	dos, fighter = fighter.Fire(yes)
 	s.Equal([]string{"1d8"}, bonusDice(dos))
 	s.Equal([]status.AskSave{{To: "target", Ability: status.Str, DC: 13, For: "trip attack"}}, status.Of[status.AskSave](dos))
@@ -59,8 +60,9 @@ func (s *ChoiceSuite) TestBattleMaster() {
 	s.Empty(dos, "a no adds nothing")
 
 	// Takes it again; a passed save gives nothing.
-	fighter, err = fighter.Pay(trip.Costs)
+	_, fighter, gone, err = fighter.Pay(trip.Costs)
 	s.Require().NoError(err)
+	s.Empty(gone, "battle master does not end when its dice run out")
 	s.Equal(0, dice(), "dice left")
 	dos, fighter = fighter.Fire(event(status.SaveResult, facts{status.FacetFor: "trip attack", status.FacetSave: status.Passed}))
 	s.Empty(dos)
@@ -69,7 +71,7 @@ func (s *ChoiceSuite) TestBattleMaster() {
 	// courier does not ask.
 	dos, fighter = fighter.Fire(hit)
 	s.Equal([]status.Offer{trip}, status.Of[status.Offer](dos))
-	_, err = fighter.Pay(trip.Costs)
+	_, _, _, err = fighter.Pay(trip.Costs)
 	var short *pools.Short
 	s.True(errors.As(err, &short), "cannot pay")
 
@@ -85,7 +87,9 @@ func (s *ChoiceSuite) TestBardicInspiration() {
 	s.Equal(2, bard[0].Resources["uses"].Have, "uses left")
 
 	rogue := status.Held{given(s.T(), s.game, "inspired", map[string]any{"die": "1d6"})}
-	inspiration := status.Offer{To: "holder", For: "bardic inspiration", Costs: effects.Cost{"inspired": {"die": 1}}}
+	// The die is spent by the yes itself: a cost on the offer would empty
+	// "inspired" at the payment and end it before the yes is heard.
+	inspiration := status.Offer{To: "holder", For: "bardic inspiration"}
 
 	// The rogue attacks and keeps it.
 	dos, rogue = rogue.Fire(event(status.Attack, nil))
@@ -96,8 +100,6 @@ func (s *ChoiceSuite) TestBardicInspiration() {
 
 	// Attacks and uses it: the die is spent, 1d6 is added, and it ends
 	// emptied.
-	rogue, err := rogue.Pay(inspiration.Costs)
-	s.Require().NoError(err)
 	dos, rogue, gone = rogue.Hear(event(status.Choice, facts{status.FacetFor: "bardic inspiration", status.FacetChoice: status.Yes}))
 	s.Equal([]string{"1d6"}, bonusDice(dos))
 	s.Equal([]effects.Gone{{Status: "inspired", Why: effects.Emptied}}, gone)

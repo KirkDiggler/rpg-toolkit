@@ -90,12 +90,15 @@ var (
 			{
 				Name: "offer", On: []effects.Subject{status.Rolled},
 				When: []effects.When{{status.FacetRollKind: {status.RollCheck}}},
-				Do:   []status.Do{status.Offer{To: "holder", For: "guidance", Costs: effects.Cost{"guided": {"die": 1}}}},
+				Do:   []status.Do{status.Offer{To: "holder", For: "guidance"}},
 			},
 			{
+				// The yes spends the die: a cost on the offer would empty
+				// guided at the payment and end it before the yes is heard.
 				Name: "taken", On: []effects.Subject{status.Choice},
-				When: []effects.When{{status.FacetFor: {"guidance"}, status.FacetChoice: {status.Yes}}},
-				Do:   []status.Do{status.Bonus{Dice: "1d4"}},
+				When:   []effects.When{{status.FacetFor: {"guidance"}, status.FacetChoice: {status.Yes}}},
+				Change: pools.Change{Drain: map[string]pools.Amount{"die": {N: 1}}},
+				Do:     []status.Do{status.Bonus{Dice: "1d4"}},
 			},
 		},
 	}
@@ -167,10 +170,10 @@ func (s *ConditionsAsGoSuite) TestBane() {
 	s.Equal([]string{"1d4"}, t.Dice, "bless still adds")
 	s.Empty(status.Tally(status.Of[status.Bonus](asked(fighter, event(status.Check, nil)))).Minus, "not on checks")
 	s.Equal([]status.Row{
-		{Who: "fighter", Status: "baned", State: effects.Applies, Does: "-1d4"},
-		{Who: "fighter", Status: "baned", State: effects.DoesNotApply, Does: "-1d4", Why: "an earlier baned already counts"},
-		{Who: "fighter", Status: "blessed", State: effects.Applies, Does: "+1d4"},
-	}, status.Rows("fighter", fighter.Ask(event(status.Save, nil))))
+		{Who: "fighter", Status: "baned", Title: "baned", State: effects.Applies, Does: "-1d4"},
+		{Who: "fighter", Status: "baned", Title: "baned", State: effects.DoesNotApply, Does: "-1d4", Why: "an earlier baned already counts"},
+		{Who: "fighter", Status: "blessed", Title: "blessed", State: effects.Applies, Does: "+1d4"},
+	}, status.Rows("fighter", fighter, fighter.Ask(event(status.Save, nil))))
 }
 
 func (s *ConditionsAsGoSuite) TestAsleep() {
@@ -191,7 +194,7 @@ func (s *ConditionsAsGoSuite) TestAsleep() {
 
 func (s *ConditionsAsGoSuite) TestGuidance() {
 	cleric := status.Held{given(s.T(), s.game, "guided", nil)}
-	guidance := status.Offer{To: "holder", For: "guidance", Costs: effects.Cost{"guided": {"die": 1}}}
+	guidance := status.Offer{To: "holder", For: "guidance"}
 
 	s.Empty(asked(cleric, event(status.Rolled, facts{status.FacetRollKind: status.RollSave})), "not on a save")
 	s.Equal([]status.Do{guidance}, asked(cleric, event(status.Rolled, facts{status.FacetRollKind: status.RollCheck,
@@ -202,10 +205,8 @@ func (s *ConditionsAsGoSuite) TestGuidance() {
 	s.Empty(dos)
 	s.Empty(gone)
 
-	// Taken: the courier pays, fires the choice back, and the 1d4 joins
-	// the pending roll; guidance is spent and ends.
-	cleric, err := cleric.Pay(guidance.Costs)
-	s.Require().NoError(err)
+	// Taken: the courier fires the choice back, and the 1d4 joins the
+	// pending roll; guidance is spent and ends.
 	dos, cleric, gone = cleric.Hear(event(status.Choice, facts{status.FacetFor: "guidance", status.FacetChoice: status.Yes,
 		status.FacetRollKind: status.RollCheck}))
 	s.Equal([]string{"1d4"}, bonusDice(dos))

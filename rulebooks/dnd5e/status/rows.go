@@ -11,29 +11,42 @@ import (
 )
 
 // Row is one line a player can be shown about one effect: whose status it
-// is, which status, whether it applies, what it does in words, and why not
-// if it does not.
+// is, which status (Status is its id, Title what a player is shown: the
+// status's Title, or its id when it has none), whether it applies, what it
+// does in words, and why not if it does not.
 type Row struct {
 	Who    string
 	Status string
+	Title  string
 	State  effects.State
 	Does   string
 	Why    string
 }
 
 // Rows is answers as rows, one per answer in order, for who holds the
-// statuses that answered. Does is each do in [SayDo]'s words, joined by
-// ", ".
-func Rows(who string, answers []Answer) []Row {
+// statuses that answered, held. Does is each do in [SayDo]'s words, joined
+// by ", ", and Title is [TitleOf] the status in held.
+func Rows(who string, held Held, answers []Answer) []Row {
 	rows := make([]Row, len(answers))
 	for i, a := range answers {
 		words := make([]string, len(a.Do))
 		for j, do := range a.Do {
 			words[j] = SayDo(do)
 		}
-		rows[i] = Row{Who: who, Status: a.Status, State: a.State, Does: strings.Join(words, ", "), Why: a.Why}
+		rows[i] = Row{Who: who, Status: a.Status, Title: TitleOf(held, a.Status), State: a.State, Does: strings.Join(words, ", "), Why: a.Why}
 	}
 	return rows
+}
+
+// TitleOf is what a player is shown for the status called name in held:
+// its Title, or name itself when it has none or is not held.
+func TitleOf(held Held, name string) string {
+	for _, st := range held {
+		if st.Name == name && st.Title != "" {
+			return st.Title
+		}
+	}
+	return name
 }
 
 // SayDo is do in a player's words, such as "+1d4", "half damage" or

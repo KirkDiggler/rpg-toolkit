@@ -118,7 +118,7 @@ func (s *GoValueSuite) TestEveryKindRoundTrips() {
 		},
 		Effects: []status.Effect{
 			{
-				Name: "all of it", OncePer: status.TurnStart, On: []effects.Subject{status.Damage, status.Attack},
+				Name: "all of it", OncePer: effects.Subjects{status.TurnStart}, On: []effects.Subject{status.Damage, status.Attack},
 				When: []effects.When{{status.FacetReach: {status.Melee}}, {"uses": {effects.Some}}},
 				Change: pools.Change{
 					Drain: map[string]pools.Amount{"uses": {N: 1}, "ward": {From: "damage"}},

@@ -228,8 +228,9 @@ var hole = regexp.MustCompile(`"\$(\w+)"`)
 // written is a status as it sits in a game, holes and all: just enough of
 // it to check what it says about the other statuses.
 type written struct {
-	Resources map[string]any `json:"resources"`
-	Ends      []struct {
+	Resources     map[string]any `json:"resources"`
+	EndsWhenEmpty []string       `json:"ends_when_empty"`
+	Ends          []struct {
 		On   []string         `json:"on"`
 		When []map[string]any `json:"when"`
 	} `json:"ends"`
@@ -269,7 +270,9 @@ type written struct {
 // leaves one of the given status's holes empty (other than "$giver", see
 // [GiverHole]) or fills one it does not have; an "offer", "save" or "roll"
 // whose answer no effect or ending of the same status hears; and an
-// "offer" whose cost names a status or a resource that is not there.
+// "offer" whose cost names a status or a resource that is not there; and an
+// "offer" that costs one of its own ends_when_empty resources, since paying
+// the last of it ends the status before it hears the yes (Held.Pay ends it).
 func (g *Game) Check() []error {
 	all := map[string]written{}
 	var problems []error
@@ -370,6 +373,10 @@ func (g *Game) Check() []error {
 						for _, resource := range slices.Sorted(maps.Keys(amounts)) {
 							if _, ok := other.Resources[resource]; !ok {
 								bad("effect %d offers %q for %q, which %q does not have", i, do["for"], resource, from)
+							}
+							if from == id && slices.Contains(other.EndsWhenEmpty, resource) {
+								bad("effect %d offers %q for %q, which can empty it and end it before it hears the yes; drain %q on the choice instead",
+									i, do["for"], resource, resource)
 							}
 						}
 					}

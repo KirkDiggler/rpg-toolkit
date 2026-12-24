@@ -393,7 +393,7 @@ var (
 		Cast, CastSeen, Inspire, Doused, StoodUp, LeftReach, Given, LinkEnded,
 		SaveResult, RollResult, Choice, effects.Ends,
 		FightStart, FightEnd, RunEnd, Relocated, Lapsed, DroppedToZero, Initiative, MaxHitPoints,
-		Can, Appearance, Wield, Rolled, OtherAttacked, LeavingReach, Targeted)
+		Can, Appearance, Wield, Rolled, OtherAttacked, LeavingReach, Targeted, effects.Taken)
 	facets = wordSet(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType,
 		FacetWeapon, FacetMode, FacetEnemyBesideTarget, FacetAllyBesideTarget, FacetArmored, FacetSeen,
 		FacetTargetMarked, FacetTargetHurt, FacetSpell, FacetSave, FacetRoll, FacetChoice, FacetFor,

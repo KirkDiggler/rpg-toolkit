@@ -483,3 +483,14 @@ Steps added: `heal`, `pass` (world rounds), `relocate` (to a region), and
 `count` and `no_crit` (brutal critical), and `at_least` (two-weapon
 fighting); `reroll` gains `weapon` (great weapon fighting). `Game.Check` refuses an answer away from its event, a step on a
 question, and an answer on `ends`.
+
+### What a status form carries besides its effects
+
+`title` and `detail` are what players are shown (a `Row`'s `Title` falls back
+to the id). `fleeting: true` makes a status that is never held: it does its
+steps on `taken` and is gone (the castle's "Marched to the cells"). An ending
+with `grace` is put off the first time it comes up (rage). `once_per` is an
+event or a list of them. A resource may start empty and be filled later
+(Drunk's coffee timer). An offer must not cost one of its own
+`ends_when_empty` resources: paying the last of it ends the status before it
+hears the yes, so such a status drains on its `choice` instead.

@@ -96,10 +96,11 @@ func (s *FillSuite) TestRows() {
 		{Status: "bless", State: effects.Applies, Do: []status.Do{status.Bonus{Dice: "1d4"}, status.Mode{Toward: status.ModeAdvantage}}},
 		{Status: "rage", State: effects.Depends, Why: "ability is missing", Do: []status.Do{status.Bonus{Amount: 2}}},
 	}
+	held := status.Held{{Name: "bless", Title: "Bless"}, {Name: "rage"}}
 	s.Equal([]status.Row{
-		{Who: "fighter", Status: "bless", State: effects.Applies, Does: "+1d4, advantage"},
-		{Who: "fighter", Status: "rage", State: effects.Depends, Does: "+2", Why: "ability is missing"},
-	}, status.Rows("fighter", answers))
+		{Who: "fighter", Status: "bless", Title: "Bless", State: effects.Applies, Does: "+1d4, advantage"},
+		{Who: "fighter", Status: "rage", Title: "rage", State: effects.Depends, Does: "+2", Why: "ability is missing"},
+	}, status.Rows("fighter", held, answers), "the title, or the id when there is none")
 }
 
 func (s *FillSuite) TestOfCancelSum() {

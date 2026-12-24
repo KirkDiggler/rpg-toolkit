@@ -32,14 +32,14 @@ func (s *OverlapSuite) TestTheOldestCounts() {
 	attack := effects.Event{Subject: status.Attack}
 
 	s.Equal([]status.Row{
-		{Who: "fighter", Status: "blessed", State: effects.Applies, Does: "+1d4"},
-		{Who: "fighter", Status: "blessed", State: effects.DoesNotApply, Does: "+1d4", Why: "an earlier blessed already counts"},
-	}, status.Rows("fighter", fighter.Ask(attack)), "blessed by two clerics")
+		{Who: "fighter", Status: "blessed", Title: "blessed", State: effects.Applies, Does: "+1d4"},
+		{Who: "fighter", Status: "blessed", Title: "blessed", State: effects.DoesNotApply, Does: "+1d4", Why: "an earlier blessed already counts"},
+	}, status.Rows("fighter", fighter, fighter.Ask(attack)), "blessed by two clerics")
 	s.Equal([]string{"1d4"}, bonusDice(asked(fighter, attack)))
 
 	_, fighter = fighter.End(func(held status.Status) bool { return held.Link == "bless#1" })
 	s.Equal([]status.Row{
-		{Who: "fighter", Status: "blessed", State: effects.Applies, Does: "+1d4"},
-	}, status.Rows("fighter", fighter.Ask(attack)), "the first cleric loses concentration")
+		{Who: "fighter", Status: "blessed", Title: "blessed", State: effects.Applies, Does: "+1d4"},
+	}, status.Rows("fighter", fighter, fighter.Ask(attack)), "the first cleric loses concentration")
 	s.Equal([]string{"1d4"}, bonusDice(asked(fighter, attack)))
 }

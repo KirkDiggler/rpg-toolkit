@@ -98,7 +98,7 @@ func (s *GameCheckSuite) TestEachStatusIsReadToo() {
 	}`)
 	s.Equal([]string{
 		`careless: again is not set: write "replace", "stack", "overlap" or "ignore"`,
-		`lucky: effect 0 is once per "turn_start" and has no name to keep its mark under`,
+		`lucky: effect 0 is once per turn_start and has no name to keep its mark under`,
 	}, messages(g.Check()))
 }
 

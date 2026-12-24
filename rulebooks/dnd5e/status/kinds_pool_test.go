@@ -35,7 +35,7 @@ func (s *PoolSuite) TestOfferedOnlyWithADie() {
 
 	dos, fighter := fighter.Fire(hit)
 	s.Equal([]status.Offer{trip}, status.Of[status.Offer](dos), "with a die")
-	fighter, err := fighter.Pay(trip.Costs)
+	_, fighter, _, err := fighter.Pay(trip.Costs)
 	s.Require().NoError(err)
 	dos, fighter = fighter.Fire(event(status.Choice, facts{status.FacetFor: "trip attack", status.FacetChoice: status.Yes}))
 	s.Equal([]string{"1d8"}, bonusDice(dos))

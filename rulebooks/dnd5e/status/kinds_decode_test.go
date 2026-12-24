@@ -40,7 +40,7 @@ func (s *DecodeSuite) TestTheLeafsRefusals() {
 	for _, bad := range []struct{ data, err string }{
 		{`{"effects": [{"on": ["attack"]}]}`, `again is not set: write "replace", "stack", "overlap" or "ignore"`},
 		{`{"again": "stack", "effects": [{"on": ["damage"], "once_per": "turn_start"}]}`,
-			`effect 0 is once per "turn_start" and has no name to keep its mark under`},
+			`effect 0 is once per turn_start and has no name to keep its mark under`},
 		{`{"again": "stack", "ends": [{"on": ["turn_end"], "unless": ["attack"]}]}`, `ending 0 has unless and no name to keep its mark under`},
 		{`{"again": "stack", "effects": [{"name": "a", "on": ["attack"]}, {"name": "a", "on": ["save"]}]}`, `two effects are named "a"`},
 		{`{"again": "stack", "ends": [{"on": []}]}`, `ending 0 is on no event`},

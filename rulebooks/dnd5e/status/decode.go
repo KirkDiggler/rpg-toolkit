@@ -18,6 +18,9 @@ import (
 // statusData is a status as it is written, read by Decode and written by
 // Encode.
 type statusData struct {
+	Title         string                  `json:"title,omitempty"`
+	Detail        string                  `json:"detail,omitempty"`
+	Fleeting      bool                    `json:"fleeting,omitempty"`
 	Again         effects.Again           `json:"again,omitempty"`
 	Resources     map[string]resourceData `json:"resources,omitempty"`
 	EndsWhenEmpty []string                `json:"ends_when_empty,omitempty"`
@@ -38,12 +41,13 @@ type endingData struct {
 	On     []effects.Subject `json:"on,omitempty"`
 	When   []effects.When    `json:"when,omitempty"`
 	Unless []effects.Subject `json:"unless,omitempty"`
+	Grace  bool              `json:"grace,omitempty"`
 }
 
 // effectData is one effect as it is written.
 type effectData struct {
 	Name    string                       `json:"name,omitempty"`
-	OncePer effects.Subject              `json:"once_per,omitempty"`
+	OncePer effects.Subjects             `json:"once_per,omitempty"`
 	On      []effects.Subject            `json:"on,omitempty"`
 	When    []effects.When               `json:"when,omitempty"`
 	From    string                       `json:"from,omitempty"`
@@ -72,12 +76,15 @@ func (a amountData) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a.N)
 }
 
-// Decode reads one status written as data: what happens when it is given
-// "again" ("replace", "stack", "overlap" or "ignore"; it must be written),
-// its "resources" (each with "max" and "start"), the resources it
-// "ends_when_empty", its "ends" (each with "name", "on", "when" and
-// "unless"), and its "effects" (each with "name", "on", "when", "from",
-// "drain", "fill", "once_per" and "do"). An amount drained or filled is a
+// Decode reads one status written as data: its "title" and "detail" (what
+// players call it and what it says of itself), whether it is "fleeting"
+// (never held: it does what it does on "taken" and is gone), what happens
+// when it is given "again" ("replace", "stack", "overlap" or "ignore"; it
+// must be written), its "resources" (each with "max" and "start"; a
+// resource may start empty), the resources it "ends_when_empty", its
+// "ends" (each with "name", "on", "when", "unless" and "grace"), and its
+// "effects" (each with "name", "on", "when", "from", "drain", "fill",
+// "once_per", an event or a list of them, and "do"). An amount drained or filled is a
 // number, "all", or the name of a number the event carries. Each do is
 // named by "kind", with that kind's fields beside it.
 //
@@ -91,7 +98,7 @@ func Decode(data []byte) (Status, error) {
 	if err := strict(data, &in); err != nil {
 		return Status{}, fmt.Errorf("decode status: %w", err)
 	}
-	out := Status{EndsWhenEmpty: in.EndsWhenEmpty, Again: in.Again}
+	out := Status{Title: in.Title, Detail: in.Detail, Fleeting: in.Fleeting, EndsWhenEmpty: in.EndsWhenEmpty, Again: in.Again}
 	for i, ending := range in.Ends {
 		for _, subject := range slices.Concat(ending.On, ending.Unless) {
 			if !subjects[subject] {
@@ -101,7 +108,7 @@ func Decode(data []byte) (Status, error) {
 		if len(ending.On) == 0 {
 			return Status{}, fmt.Errorf("ending %d is on no event", i)
 		}
-		out.Ends = append(out.Ends, effects.Ending{Name: ending.Name, On: ending.On, When: ending.When, Unless: ending.Unless})
+		out.Ends = append(out.Ends, effects.Ending{Name: ending.Name, On: ending.On, When: ending.When, Unless: ending.Unless, Grace: ending.Grace})
 	}
 	for name, r := range in.Resources {
 		if out.Resources == nil {
@@ -122,8 +129,10 @@ func Decode(data []byte) (Status, error) {
 				}
 			}
 		}
-		if r.OncePer != "" && !subjects[r.OncePer] {
-			return Status{}, fmt.Errorf("effect %d: once per unknown event %q", i, r.OncePer)
+		for _, subject := range r.OncePer {
+			if !subjects[subject] {
+				return Status{}, fmt.Errorf("effect %d: once per unknown event %q", i, subject)
+			}
 		}
 		effect := Effect{Name: r.Name, On: r.On, When: r.When, From: r.From, OncePer: r.OncePer,
 			Change: pools.Change{Drain: amounts(r.Drain), Fill: amounts(r.Fill)}}
@@ -179,13 +188,13 @@ func amounts(written map[string]amountData) map[string]pools.Amount {
 }
 
 // Encode writes st as data, the form [Decode] reads: its definition only
-// (again, resources, endings and effects), never its Name, Link, Given or
+// (title, detail, fleeting, again, resources, endings and effects), never its Name, Link, Given or
 // Marks, which belong to one giving. Decode of what Encode writes is st's
 // definition again. It is how a status written as a Go value joins a
 // [Game], and how a site's compiled statuses are saved with a game. It
 // fails on a nil do.
 func Encode(st Status) ([]byte, error) {
-	out := statusData{Again: st.Again, EndsWhenEmpty: st.EndsWhenEmpty}
+	out := statusData{Title: st.Title, Detail: st.Detail, Fleeting: st.Fleeting, Again: st.Again, EndsWhenEmpty: st.EndsWhenEmpty}
 	for name, r := range st.Resources {
 		if out.Resources == nil {
 			out.Resources = map[string]resourceData{}
@@ -193,7 +202,7 @@ func Encode(st Status) ([]byte, error) {
 		out.Resources[name] = resourceData{Max: r.Max, Start: r.Have}
 	}
 	for _, ending := range st.Ends {
-		out.Ends = append(out.Ends, endingData{Name: ending.Name, On: ending.On, When: ending.When, Unless: ending.Unless})
+		out.Ends = append(out.Ends, endingData{Name: ending.Name, On: ending.On, When: ending.When, Unless: ending.Unless, Grace: ending.Grace})
 	}
 	for i, effect := range st.Effects {
 		written := effectData{Name: effect.Name, OncePer: effect.OncePer, On: effect.On, When: effect.When,
