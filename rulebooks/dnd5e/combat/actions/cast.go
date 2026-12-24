@@ -159,6 +159,14 @@ type CastProfile struct {
 	// concentration.
 	Concentrating *StatusGiving `json:"concentrating,omitempty"`
 
+	// Lasting is the status a maintained spell gives its caster under the
+	// same casting link, beside its Effects' statuses and Concentrating:
+	// the rulebook's spell_lasting, With the spell's duration in the
+	// caster's turn ends ("turn_ends"). It counts the cast's one duration
+	// and ends with the fight or a rest, and as it ends it ends everything
+	// given under that link. Nil for a spell with no maintenance.
+	Lasting *StatusGiving `json:"lasting,omitempty"`
+
 	// Area is the shape this cast covers, or nil for a cast that names its
 	// recipients instead. Non-nil exactly when Target is [CastTargetArea].
 	//
@@ -529,6 +537,10 @@ func (p CastProfile) Clone() CastProfile {
 			clone.Effects[index] = effect.Clone()
 		}
 	}
+	if p.Lasting != nil {
+		lasting := p.Lasting.Clone()
+		clone.Lasting = &lasting
+	}
 	if p.Concentrating != nil {
 		concentration := p.Concentrating.Clone()
 		clone.Concentrating = &concentration
@@ -750,6 +762,11 @@ func (p CastProfile) validateOptions() error {
 	if p.Concentrating != nil {
 		if err := p.Concentrating.validate(); err != nil {
 			return fmt.Errorf("cast concentrating is invalid: %w", err)
+		}
+	}
+	if p.Lasting != nil {
+		if err := p.Lasting.validate(); err != nil {
+			return fmt.Errorf("cast lasting is invalid: %w", err)
 		}
 	}
 	// The menu and the key are bound in both directions. A menu no effect

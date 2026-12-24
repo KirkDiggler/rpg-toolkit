@@ -117,6 +117,7 @@ var (
 	rulebookTraits        = []string{"immunity", "vulnerability", "pack_tactics", "undead_fortitude", "nimble_escape"}
 	rulebookCleric        = []string{"warding_flare", "wrath_of_the_storm"}
 	rulebookConcentration = []string{status.ConcentratingID}
+	rulebookLasting       = []string{status.SpellLastingID}
 )
 
 // rulebookFamily is the rulebook's statuses called ids, in that order. It
@@ -141,7 +142,7 @@ func rulebookFamily(t *testing.T, ids []string) []status.Status {
 func (s *RulebookSuite) TestTheFamiliesAreTheRulebook() {
 	var all []string
 	for _, ids := range [][]string{rulebookStandard, rulebookTraits, rulebookMartial, rulebookStyles,
-		rulebookSpellscreature, rulebookSpellsclocks, rulebookCleric, rulebookConcentration} {
+		rulebookSpellscreature, rulebookSpellsclocks, rulebookCleric, rulebookConcentration, rulebookLasting} {
 		all = append(all, ids...)
 	}
 	var names []string
@@ -161,7 +162,10 @@ func (s *RulebookSuite) TestEveryNamedStatusIsInTheRulebook() {
 	for _, st := range status.Rulebook() {
 		have[st.Name] = true
 	}
-	named := map[string]string{status.ConcentratingID: "the castings of bless, bane, shield of faith, faerie fire, divine favor, guidance, resistance and true strike"}
+	named := map[string]string{
+		status.ConcentratingID: "the castings of bless, bane, shield of faith, faerie fire, divine favor, guidance, resistance and true strike",
+		status.SpellLastingID:  "every maintained spell's casting",
+	}
 	whens := func(at string, ws []effects.When) {
 		for _, w := range ws {
 			for _, v := range w[status.FacetStatus] {
