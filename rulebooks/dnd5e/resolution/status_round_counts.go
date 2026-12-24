@@ -144,20 +144,27 @@ func (c *courier) clearCounts(holder string, before status.Held, gone []generic.
 	}
 }
 
+// startedCounts are the counts st's own effects start ([status.Count],
+// not a halving), in the order it names them, once each.
+func startedCounts(st status.Status) []string {
+	var names []string
+	for _, e := range st.Effects {
+		for _, do := range e.Do {
+			if n, ok := do.(status.Count); ok && !n.Halve && n.Name != "" && !slices.Contains(names, n.Name) {
+				names = append(names, n.Name)
+			}
+		}
+	}
+	return names
+}
+
 // countNames are the counts st names, in the order it names them, once
 // each: those its effects start and those its endings wait on.
 func countNames(st status.Status) []string {
-	var names []string
+	names := startedCounts(st)
 	add := func(name string) {
 		if name != "" && !slices.Contains(names, name) {
 			names = append(names, name)
-		}
-	}
-	for _, e := range st.Effects {
-		for _, do := range e.Do {
-			if n, ok := do.(status.Count); ok && !n.Halve {
-				add(n.Name)
-			}
 		}
 	}
 	for _, end := range st.Ends {

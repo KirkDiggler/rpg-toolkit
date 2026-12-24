@@ -77,7 +77,39 @@ func (m *activationMachine) statusStart(cast *Participants) (Step, error) {
 		}
 		target = found
 	}
+	if giving, gives := abilityStatus(actor, m.ability); gives {
+		if err := m.linkFor(cast, giving); err != nil {
+			return nil, err
+		}
+	}
 	return m.statusStep(actor, target), nil
+}
+
+// linkFor refuses, before the ability's price, an activation whose status
+// starts a count of rounds when the caller names no link
+// ([ActivationInput.ApplicationID]): the host's Lapse could not name the
+// count, and resolution neither mints a link nor drops the count.
+//
+// Errors: [ErrBadActivation] naming the ability, the status and the
+// missing link; a status the game cannot give.
+func (m *activationMachine) linkFor(cast *Participants, giving combatActions.EffectProfile) error {
+	if m.link != "" || giving.Status == nil || cast.courier == nil {
+		return nil
+	}
+	with := maps.Clone(giving.Status.With)
+	if with == nil {
+		with = map[string]any{}
+	}
+	with[status.GiverHole] = m.member
+	given, err := cast.courier.game.Give(&status.GiveInput{ID: giving.Status.ID, With: with})
+	if err != nil {
+		return fmt.Errorf("%w: %s gives %s: %w", ErrBadActivation, m.ability.String(), giving.Status.ID, err)
+	}
+	if counted := startedCounts(given.Status); len(counted) > 0 {
+		return fmt.Errorf("%w: %s gives %s, which counts %q, and names no link to count it under: "+
+			"the caller sets ActivationInput.ApplicationID", ErrBadActivation, m.ability.String(), giving.Status.ID, counted[0])
+	}
+	return nil
 }
 
 // statusStartDriven is the driven arm on the statuses path: a Disengage
@@ -97,10 +129,13 @@ func (m *activationMachine) statusStartDriven(cast *Participants) (Step, error) 
 	if m.targetID != "" {
 		return nil, fmt.Errorf("%w: %s takes no target, but %q was named", ErrBadActivation, m.ability.String(), m.targetID)
 	}
+	disengaging := combatActions.EffectProfile{To: combatActions.EffectSelf, Status: &combatActions.StatusGiving{ID: "disengaging"}}
+	if err := m.linkFor(cast, disengaging); err != nil {
+		return nil, err
+	}
 	return Gather{name: fmt.Sprintf("driven %s for %s", m.ability.String(), m.member),
 		run: func(ctx context.Context, _ events.EventBus) (Step, error) {
-			effects, err := m.statusGive(ctx, combatActions.EffectProfile{
-				To: combatActions.EffectSelf, Status: &combatActions.StatusGiving{ID: "disengaging"}})
+			effects, err := m.statusGive(ctx, disengaging)
 			if err != nil {
 				return nil, err
 			}

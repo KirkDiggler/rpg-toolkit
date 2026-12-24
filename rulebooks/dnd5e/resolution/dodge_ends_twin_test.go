@@ -50,7 +50,8 @@ func (s *CastStatusTestSuite) twinClericHolds(id string) []Participant {
 
 // twinDodge is the cleric's Dodge over party.
 func (s *CastStatusTestSuite) twinDodge(party []Participant) (*Output, []ActivationEffect) {
-	machine, err := NewActivation(&ActivationInput{MemberID: courierClericID, Ability: refs.CombatAbilities.Dodge(), Roller: dice.NewRoller()})
+	machine, err := NewActivation(&ActivationInput{MemberID: courierClericID, Ability: refs.CombatAbilities.Dodge(), Roller: dice.NewRoller(),
+		ApplicationID: "dodge-1"})
 	s.Require().NoError(err)
 	out, err := s.scenes.resolve(machine, party...)
 	s.Require().NoError(err)
