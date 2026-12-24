@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 )
@@ -27,9 +28,10 @@ func (s *WolfSaveGateSuite) TestTheWolfDeclaresItsKnockdown() {
 	definitions := NewWolf("wolf-1").Actions()
 	s.Require().Len(definitions, 1)
 	s.Require().NotNil(definitions[0].Attack)
-	s.Require().Len(definitions[0].Attack.OnHit, 1)
+	s.Empty(definitions[0].Attack.OnHit, "the knockdown is a status, not a condition")
+	s.Equal([]combatActions.StatusGiving{{ID: "prone"}}, definitions[0].Attack.OnHitStatuses)
 
-	gate := definitions[0].Attack.OnHit[0].Save
+	gate := definitions[0].Attack.OnHitSave
 	s.Require().NotNil(gate)
 	s.Equal([]abilities.Ability{abilities.STR}, gate.Abilities)
 	s.Equal(11, gate.DC.DC(saves.DCInput{}))
@@ -48,6 +50,7 @@ func (s *WolfSaveGateSuite) TestTheDeclarationSurvivesSerialization() {
 
 	definitions := loaded.Actions()
 	s.Require().Len(definitions, 1)
-	s.Require().Len(definitions[0].Attack.OnHit, 1)
-	s.Equal(saves.NewSaveGate(abilities.STR, 11), definitions[0].Attack.OnHit[0].Save)
+	s.Empty(definitions[0].Attack.OnHit)
+	s.Equal([]combatActions.StatusGiving{{ID: "prone"}}, definitions[0].Attack.OnHitStatuses)
+	s.Equal(saves.NewSaveGate(abilities.STR, 11), definitions[0].Attack.OnHitSave)
 }
