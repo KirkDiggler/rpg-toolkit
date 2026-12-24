@@ -1,0 +1,258 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package resolution
+
+import (
+	"fmt"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// concentration_status.go is concentration in the record on the statuses
+// path: the checks a keeper made and the holds that broke, in the shape the
+// legacy path gives them ([encounter.ConcentrationCheck],
+// [encounter.ConcentrationBreak]), read off what the courier carried.
+//
+// The spell is the one `concentrating` names ([status.ConcentratingOn]). A
+// check is a concentration save the keeper made, its spell read from the
+// status still held (or, when it ended later in the call, from its ending).
+// A break is a `concentrating` that ended: its reason in the legacy words
+// ([concentrationBreakWord]), the failed save that ended it when it was
+// damaged, and every other status that ended under its link as a removal.
+// A concentration save is told on its check or its break, not on
+// [Output.Saved] as well ([courier.recordSave]).
+
+// concentrationEndedRest is the legacy word for a hold a rest ended: the
+// reason the old cast maintenance's rest ending carries (spells/maintenance.go,
+// "rest").
+const concentrationEndedRest = "rest"
+
+// concentrationWords are the legacy words for why a hold ended, by the
+// statuses' reason: what `concentrating` ends with, and, when it is ended
+// through its link, what ended the link ([concentrationBreakWord]).
+var concentrationWords = map[generic.Value]string{
+	status.ReasonDamaged:       conditions.ConcentrationEndedDamage,
+	status.ReasonDroppedToZero: conditions.ConcentrationEndedCasterDown,
+	generic.Replaced:           conditions.ConcentrationEndedRecast,
+	status.ReasonRecast:        conditions.ConcentrationEndedRecast,
+	status.ReasonExpired:       conditions.ConcentrationEndedDuration,
+	status.ReasonFightEnded:    conditions.ConcentrationEndedCombatEnd,
+	status.ReasonRested:        concentrationEndedRest,
+	status.ReasonMembersEmpty:  conditions.ConcentrationEndedSpellEnded,
+	status.ReasonDeparted:      DepartedReason,
+}
+
+// concentrationBreakWord is the legacy word for why the hold gone ended. A
+// hold ended through its link ([generic.Ended]: the spell's lasting ran out,
+// the fight ended, a rest) takes the word of what ended first under that
+// link; any other reason is its own. A hold another status ended outright
+// (an End step naming it), with nothing under its link ending first, has
+// no legacy word and is told as the statuses tell it, "ended".
+//
+// Errors: a reason with no legacy word ([ErrBadStep]).
+func concentrationBreakWord(gone goneRecord, all []goneRecord) (string, error) {
+	why := gone.Gone.Why
+	if why == generic.Ended {
+		cause, ok := linkCause(gone, all)
+		if !ok {
+			return string(generic.Ended), nil
+		}
+		why = cause
+	}
+	word, ok := concentrationWords[why]
+	if !ok {
+		return "", fmt.Errorf("%w: %q's concentration ended %q, which has no word in the record",
+			ErrBadStep, gone.Holder, why)
+	}
+	return word, nil
+}
+
+// linkCause is why the first status that ended under gone's link for a
+// reason of its own ended: what ended the link.
+func linkCause(gone goneRecord, all []goneRecord) (generic.Value, bool) {
+	for _, other := range all {
+		if other.Gone.Link == gone.Gone.Link && other.Gone.Why != generic.Ended && other.Gone.Status != gone.Gone.Status {
+			return other.Gone.Why, true
+		}
+	}
+	return "", false
+}
+
+// keptSpell is the spell saved keeps up, as the record names it.
+//
+// Errors: a status that names no spell, or one the record cannot name
+// ([ErrBadStep], [nativeMaintenanceHold]'s).
+func keptSpell(holder string, saved *status.Data) (encounter.SpellIdentity, error) {
+	if saved == nil {
+		return encounter.SpellIdentity{}, fmt.Errorf("%w: %q's concentration ended unsaved, naming no spell", ErrBadStep, holder)
+	}
+	ref, name, ok := status.ConcentratingOn(*saved)
+	if !ok {
+		return encounter.SpellIdentity{}, fmt.Errorf("%w: %q's concentration names no spell", ErrBadStep, holder)
+	}
+	parsed, err := core.ParseString(ref)
+	if err != nil {
+		return encounter.SpellIdentity{}, fmt.Errorf("%w: %q's concentration names %q: %v", ErrBadStep, holder, ref, err)
+	}
+	return nativeMaintenanceHold(*parsed, name)
+}
+
+// isConcentrationSave reports whether thrown is a save `concentrating`
+// asked of its keeper.
+func isConcentrationSave(thrown savedThrow) bool {
+	return thrown.By.Status == status.ConcentratingID
+}
+
+// toldSave is thrown as the record takes a save.
+func toldSave(thrown savedThrow) *encounter.CastSave {
+	t := thrown.Test
+	return &encounter.CastSave{
+		Saver: encounter.MemberID(thrown.Saver), Ability: string(thrown.Ability), Roll: t.Die.Face, Total: t.Die.Total,
+		DC: t.Against, Calculation: encounterRollCalculation(t.Die.Calc), Succeeded: t.passed(),
+	}
+}
+
+// concentrationRecord is the checks and breaks of concentration the
+// courier carried in this call, in the order they happened. A nil courier
+// carried none.
+//
+// Errors: a hold that names no spell, or ended for a reason with no word
+// ([keptSpell], [concentrationBreakWord]); a removal the record
+// cannot name.
+func (c *courier) concentrationRecord() ([]encounter.ConcentrationCheck, []encounter.ConcentrationBreak, error) {
+	if c == nil {
+		return nil, nil, nil
+	}
+	var checks []encounter.ConcentrationCheck
+	for _, thrown := range c.saves {
+		if !isConcentrationSave(thrown) || !thrown.Test.passed() {
+			continue
+		}
+		spell, err := c.spellKeptBy(thrown.By)
+		if err != nil {
+			return nil, nil, err
+		}
+		checks = append(checks, encounter.ConcentrationCheck{Spell: spell, Save: *toldSave(thrown)})
+	}
+
+	var breaks []encounter.ConcentrationBreak
+	used := make([]bool, len(c.saves))
+	for _, gone := range c.gone {
+		if gone.Gone.Status != status.ConcentratingID {
+			continue
+		}
+		spell, err := keptSpell(gone.Holder, gone.Saved)
+		if err != nil {
+			return nil, nil, err
+		}
+		word, err := concentrationBreakWord(gone, c.gone)
+		if err != nil {
+			return nil, nil, err
+		}
+		broke := encounter.ConcentrationBreak{Caster: encounter.MemberID(gone.Holder), Spell: spell, Reason: word}
+		if gone.Gone.Why == status.ReasonDamaged {
+			for i := len(c.saves) - 1; i >= 0; i-- {
+				thrown := c.saves[i]
+				if used[i] || !isConcentrationSave(thrown) || thrown.Test.passed() ||
+					thrown.By.Holder != gone.Holder || thrown.By.Link != gone.Gone.Link {
+					continue
+				}
+				used[i] = true
+				broke.Save = toldSave(thrown)
+				break
+			}
+		}
+		broke.Removed = removedUnder(gone, c.gone, word)
+		breaks = append(breaks, broke)
+	}
+	return checks, breaks, nil
+}
+
+// spellKeptBy is the spell the concentrating status by keeps up: as it is
+// still held, or as it was when it ended later in this call.
+//
+// Errors: [keptSpell]'s.
+func (c *courier) spellKeptBy(by heldSource) (encounter.SpellIdentity, error) {
+	for _, st := range c.held[by.Holder] {
+		if st.Name != status.ConcentratingID || st.Link != by.Link {
+			continue
+		}
+		d, err := status.ToData(st)
+		if err != nil {
+			return encounter.SpellIdentity{}, fmt.Errorf("%w: %q's concentration: %v", ErrBadStep, by.Holder, err)
+		}
+		return keptSpell(by.Holder, &d)
+	}
+	for _, gone := range c.gone {
+		if gone.Holder == by.Holder && gone.Gone.Status == status.ConcentratingID && gone.Gone.Link == by.Link {
+			return keptSpell(by.Holder, gone.Saved)
+		}
+	}
+	return encounter.SpellIdentity{}, fmt.Errorf("%w: %q made a concentration check while holding nothing this call can name",
+		ErrBadStep, by.Holder)
+}
+
+// removedUnder is every status that ended under gone's link, other than
+// the keeper's own (concentrating and spell_lasting), as the record's
+// removals, each with the break's word.
+func removedUnder(gone goneRecord, all []goneRecord, word string) []encounter.ActivationResult {
+	removed := make([]encounter.ActivationResult, 0)
+	for _, other := range all {
+		if other.Gone.Link != gone.Gone.Link ||
+			other.Gone.Status == status.ConcentratingID || other.Gone.Status == status.SpellLastingID {
+			continue
+		}
+		removed = append(removed, encounter.ActivationResult{
+			Kind: encounter.ResultConditionRemoved,
+			Address: &encounter.ConditionAddress{
+				MemberID: encounter.MemberID(other.Holder),
+				ConditionKey: encounter.ConditionKey{
+					ConditionRef: status.RefOf(other.Gone.Status).String(), SourceID: other.Gone.Link,
+				},
+			},
+			Name: other.Title, Reason: word,
+		})
+	}
+	return removed
+}
+
+// withStatusConcentration is sequence with the statuses path's checks and
+// breaks on its last swing. The courier does not say which swing a
+// concentration save answered, so they ride the last one, where "by the end
+// of this action" is true, as the legacy path's unclaimed breaks do
+// ([concentrationCollector.attributeToSteps]).
+func (sequence SequenceOutcome) withStatusConcentration(
+	checks []encounter.ConcentrationCheck, breaks []encounter.ConcentrationBreak,
+) SequenceOutcome {
+	if len(sequence.Steps) == 0 || (len(checks) == 0 && len(breaks) == 0) {
+		return sequence
+	}
+	steps := append([]SequenceStepOutcome(nil), sequence.Steps...)
+	last := len(steps) - 1
+	steps[last].ConcentrationChecks = append(steps[last].ConcentrationChecks, checks...)
+	steps[last].ConcentrationBreaks = append(steps[last].ConcentrationBreaks, breaks...)
+	sequence.Steps = steps
+	return sequence
+}
+
+// withStatusConcentration is moved with the statuses path's checks and
+// breaks on its last reaction, for [SequenceOutcome.withStatusConcentration]'s
+// reason.
+func (moved MovementOutcome) withStatusConcentration(
+	checks []encounter.ConcentrationCheck, breaks []encounter.ConcentrationBreak,
+) MovementOutcome {
+	if len(moved.Reactions) == 0 || (len(checks) == 0 && len(breaks) == 0) {
+		return moved
+	}
+	reactions := append(moved.Reactions[:0:0], moved.Reactions...)
+	last := len(reactions) - 1
+	reactions[last].ConcentrationChecks = append(reactions[last].ConcentrationChecks, checks...)
+	reactions[last].ConcentrationBreaks = append(reactions[last].ConcentrationBreaks, breaks...)
+	moved.Reactions = reactions
+	return moved
+}

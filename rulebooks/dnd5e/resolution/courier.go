@@ -70,6 +70,9 @@ type goneRecord struct {
 	Holder string
 	Title  string
 	Gone   generic.Gone
+	// Saved is the status as it was held when it ended, saved; nil when it
+	// could not be saved. A concentration break reads its spell from it.
+	Saved *status.Data
 }
 
 // givenRecord is one giving a step made: who was given what by whom, and
@@ -385,7 +388,17 @@ func attribute(before status.Held, only int, subject generic.Subject, said []sta
 // from what holder held before.
 func (c *courier) recordGone(holder string, before status.Held, gone []generic.Gone) {
 	for _, g := range gone {
-		c.gone = append(c.gone, goneRecord{Holder: holder, Title: status.TitleOf(before, g.Status), Gone: g})
+		record := goneRecord{Holder: holder, Title: status.TitleOf(before, g.Status), Gone: g}
+		for _, st := range before {
+			if st.Name != g.Status || st.Link != g.Link {
+				continue
+			}
+			if d, err := status.ToData(st); err == nil {
+				record.Saved = &d
+			}
+			break
+		}
+		c.gone = append(c.gone, record)
 	}
 }
 

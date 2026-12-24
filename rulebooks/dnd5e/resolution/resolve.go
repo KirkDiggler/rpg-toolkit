@@ -636,6 +636,11 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	if err != nil {
 		return nil, err
 	}
+	statusKept, statusEnded, err := cast.courier.concentrationRecord()
+	if err != nil {
+		return nil, err
+	}
+	kept, ended = append(kept, statusKept...), append(ended, statusEnded...)
 
 	// A SEQUENCE RECORDS PER SWING (Kirk's ruling, 2026-09-20). A
 	// concentration check is a roll a defender made against ONE blow, so it
@@ -652,7 +657,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		if attrErr != nil {
 			return nil, attrErr
 		}
-		outcome = attributed
+		outcome = attributed.withStatusConcentration(statusKept, statusEnded)
 		ended, kept = nil, nil
 	}
 
@@ -661,7 +666,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		if e != nil {
 			return nil, e
 		}
-		outcome = attributed
+		outcome = attributed.withStatusConcentration(statusKept, statusEnded)
 		ended, kept = nil, nil
 	}
 	dirty, err := dirtyCharacters(cast)

@@ -155,6 +155,11 @@ func longRestOn(
 	if err != nil {
 		return nil, err
 	}
+	_, statusBreaks, err := cast.courier.concentrationRecord()
+	if err != nil {
+		return nil, err
+	}
+	breaks = append(breaks, statusBreaks...)
 	ended, err := removals.endedOutside(ends.facts, ownerAddresses)
 	if err != nil {
 		return nil, err

@@ -250,14 +250,17 @@ func (c *courier) saveTest(in *doorSave) (*doorTest, error) {
 // recordSave is the one place every save the courier throws is recorded:
 // on the courier's saves ([courier.lastSave]), and, when a status asked for
 // it, told on the interaction's Saved. A door's own save is told on its
-// door's outcome ([SaveOutcome]), so it is not told twice.
+// door's outcome ([SaveOutcome]), and a concentration save on its check or
+// break ([courier.concentrationRecord]), so neither is told twice.
 func (c *courier) recordSave(in *doorSave, t *pendingTest) {
 	thrown := savedThrow{Saver: in.Saver, Ability: in.Ability, Test: t}
 	if in.By != nil {
 		thrown.By = *in.By
 	}
 	c.saves = append(c.saves, thrown)
-	if in.By == nil {
+	// A door's own save is told on its outcome, and a concentration save on
+	// the check or the break it made ([courier.concentrationRecord]).
+	if in.By == nil || isConcentrationSave(thrown) {
 		return
 	}
 	ref := ""

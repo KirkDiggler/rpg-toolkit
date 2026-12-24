@@ -173,6 +173,11 @@ func departOn(
 	if err != nil {
 		return nil, err
 	}
+	_, statusBreaks, err := cast.courier.concentrationRecord()
+	if err != nil {
+		return nil, err
+	}
+	breaks = append(breaks, statusBreaks...)
 
 	out = &DepartOutput{Character: left, Ended: append(ended, cast.courier.endedResults()...), ConcentrationBreaks: breaks}
 	dirty, err := dirtyCharacters(cast)
