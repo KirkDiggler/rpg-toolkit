@@ -14,8 +14,10 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -39,6 +41,9 @@ func quarterstaffMonk(t *testing.T, id string) *character.Data {
 	}).ToJSON()
 	require.NoError(t, err)
 	monk.Conditions = append(monk.Conditions, martialArts)
+	// Held as a finalized monk holds it during the statuses wave: the status
+	// beside the old condition (the root's own monk fixtures, 5b366c94).
+	monk.Statuses = append(monk.Statuses, status.Data{ID: refs.Conditions.MartialArts().ID})
 	return monk
 }
 
