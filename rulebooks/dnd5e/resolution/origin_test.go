@@ -156,6 +156,18 @@ func (s *GiveStatusStatusesTestSuite) TestALinesStatusComesFromItsSitesOwnOrigin
 	s.ErrorContains(err, "from")
 }
 
+// TestATablesStatusComesFromTheTable: a game table's giving names no
+// Source, only the table (GiveStatusInput.From, status.OriginOfTable); the
+// status records it verbatim, "table:<id>" with the id as written.
+func (s *GiveStatusStatusesTestSuite) TestATablesStatusComesFromTheTable() {
+	table := status.OriginOfTable("cellar/liars-dice")
+	out, err := s.giveFromNothing(GiveStatusInput{Member: heroID, StatusID: "fed", ApplicationID: "fed-1", From: table}, s.party(nil)...)
+	s.Require().NoError(err)
+	recorded := recordedOrigin(s, statusesOf(out.Resolved, heroID), "fed")
+	s.Equal(table, recorded)
+	s.Equal("table:cellar/liars-dice", recorded.String())
+}
+
 // TestACompelledWordsStatusComesFromTheCompulsion: grovel puts the hero
 // prone, recording the compulsion that ordered it.
 func (s *GiveStatusStatusesTestSuite) TestACompelledWordsStatusComesFromTheCompulsion() {

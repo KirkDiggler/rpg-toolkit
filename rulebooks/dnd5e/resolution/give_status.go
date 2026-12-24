@@ -132,9 +132,11 @@ type GiveStatusInput struct {
 
 	// From is what gave the status when it is a site's own and no content
 	// ref names it: a line's owner, the prop or the creature it was said to
-	// ([status.OriginOfProp], [status.OriginOfMember]). On the statuses
-	// path it is recorded as the status's origin ([status.FromHole]) in
-	// place of Source; zero records Source. A From the rules cannot read
+	// ([status.OriginOfProp], [status.OriginOfMember]), or the game table
+	// whose play gave it ([status.OriginOfTable]). On the statuses path it
+	// is recorded as the status's origin ([status.FromHole]) in place of
+	// Source; zero records Source, or nothing when Source is zero too. A
+	// From the rules cannot read
 	// ([status.Origin.Check]) is [ErrBadAction] before anything is given.
 	// The legacy path does not read it.
 	From status.Origin
