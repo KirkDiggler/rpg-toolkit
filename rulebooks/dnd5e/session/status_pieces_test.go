@@ -47,6 +47,9 @@ type StatusPiecesSuite struct {
 	characters *fakeCharacters
 	sessions   *fakeSessions
 	encounters *fakeEncounters
+	// mgr is the manager the test hosts the site on: the one whose rule
+	// says how a member's held statuses are read.
+	mgr *session.Manager
 }
 
 func TestStatusPiecesSuite(t *testing.T) { suite.Run(t, new(StatusPiecesSuite)) }
@@ -71,6 +74,7 @@ func (s *StatusPiecesSuite) host(party ...string) *session.Manager {
 	s.Require().NoError(err)
 	_, err = mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: party})
 	s.Require().NoError(err, "the site launches")
+	s.mgr = mgr
 	return mgr
 }
 
@@ -156,6 +160,12 @@ func (s *StatusPiecesSuite) sheet(who string) string {
 	s.Require().NoError(err)
 	raw, err := json.Marshal(stored)
 	s.Require().NoError(err)
+	if held := heldOf(s.T(), s.mgr, "sess", who); held.Statuses {
+		// On statuses what the sheet shows of a held status is its row.
+		rows, err := json.Marshal(held.Rows)
+		s.Require().NoError(err)
+		return string(raw) + string(rows)
+	}
 	return string(raw)
 }
 

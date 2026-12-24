@@ -12,7 +12,10 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -84,4 +87,35 @@ func ownCountName(t testing.TB, mgr *session.Manager, run, member string) string
 // them, with the pool's uses.
 func domainReaction(feature *core.Ref, uses int) []status.Data {
 	return session.GivenStatusesForTest(classes.StatusRef{ID: feature.ID, With: map[string]any{status.NumberUses: uses}})
+}
+
+// commandedIn is Command's compulsion among the statuses member holds, as
+// [conditions.DecodeCommanded] reads it from conditions: the first commanded
+// status given, its word and its giver as the status was given them
+// (spells.CommandWordParameter and [status.GiverHole]), its turns left.
+func commandedIn(saved []status.Data, member string) (*conditions.CommandedConditionData, bool) {
+	for _, d := range saved {
+		if d.ID != refs.Conditions.Commanded().ID {
+			continue
+		}
+		word, _ := d.With[spells.CommandWordParameter].(string)
+		giver, _ := d.With[status.GiverHole].(string)
+		return &conditions.CommandedConditionData{
+			Ref: refs.Conditions.Commanded(), MemberID: member, CasterID: giver, Word: word,
+			TurnEndsLeft: d.Have["turns"],
+		}, true
+	}
+	return nil, false
+}
+
+// commandsIn is how many commanded statuses are saved: each caster's order is
+// its own giving.
+func commandsIn(saved []status.Data) int {
+	n := 0
+	for _, d := range saved {
+		if d.ID == refs.Conditions.Commanded().ID {
+			n++
+		}
+	}
+	return n
 }

@@ -34,6 +34,9 @@ type HeldThenMarchedSuite struct {
 	characters *fakeCharacters
 	sessions   *fakeSessions
 	encounters *fakeEncounters
+	// mgr is the manager the test last made: the one whose rule says how a
+	// member's held statuses are read.
+	mgr *session.Manager
 }
 
 func TestHeldThenMarchedSuite(t *testing.T) { suite.Run(t, new(HeldThenMarchedSuite)) }
@@ -44,6 +47,7 @@ func (s *HeldThenMarchedSuite) manager() *session.Manager {
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
+	s.mgr = mgr
 	return mgr
 }
 
@@ -96,6 +100,9 @@ func (s *HeldThenMarchedSuite) where(mgr *session.Manager, member string) spatia
 // rows counts name among the conditions a member's saved sheet shows, as the
 // host reads it.
 func (s *HeldThenMarchedSuite) rows(member, name string) int {
+	if held := heldOf(s.T(), s.mgr, "sess", member); held.Statuses {
+		return titled(held.Rows, name)
+	}
 	stored, err := s.characters.GetCharacter(context.Background(), member)
 	s.Require().NoError(err)
 	loaded, err := character.Load(context.Background(), stored)

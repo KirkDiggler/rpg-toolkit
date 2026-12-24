@@ -152,6 +152,9 @@ func recordStepsOf(t *testing.T, s *tableScene, kind tableplay.StepKind) []table
 // status by the id the site declares it under.
 func (s *tableScene) guardHolds(member, status string) bool {
 	s.t.Helper()
+	if held := heldOf(s.t, s.mgr, "sess", member); held.Statuses {
+		return rowOf(held.Rows, status)
+	}
 	for _, sheet := range s.sess.byID["sess"].NPCs {
 		if sheet.ID != member {
 			continue
