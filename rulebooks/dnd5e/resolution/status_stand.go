@@ -33,8 +33,7 @@ type StandUpOutcome struct {
 func (StandUpOutcome) isOutcome() {}
 
 // NewStandUp returns the machine that stands a member up: it raises
-// StoodUp at what the member holds. It is a statuses door: a cast carrying
-// a condition blob is refused ([ErrLegacyHeld]).
+// StoodUp at what the member holds. On the legacy path nothing hears it.
 //
 // Errors: a nil input ([ErrNilInput]); no member ([ErrBadMovement]).
 func NewStandUp(in *StandUpInput) (Machine, error) {
@@ -50,8 +49,15 @@ func NewStandUp(in *StandUpInput) (Machine, error) {
 // standUpMachine stands one member up.
 type standUpMachine struct{ member string }
 
-// doorShape is the statuses path: standing up is heard by statuses only.
-func (m *standUpMachine) doorShape() doorShape { return shapeStatuses }
+// doorShapeFor is standing up's shape in a call over cast: the statuses
+// path when anyone in cast holds a status, the legacy path otherwise, where
+// nothing hears it and standing up does nothing.
+func (m *standUpMachine) doorShapeFor(cast *Participants) doorShape {
+	if castHoldsStatuses(cast) {
+		return shapeStatuses
+	}
+	return shapeLegacy
+}
 
 // Start raises StoodUp at the member.
 //
@@ -68,7 +74,7 @@ func (m *standUpMachine) Start(_ context.Context, cast *Participants) (Step, err
 			if err != nil {
 				return nil, err
 			}
-			if cast.courier == nil {
+			if m.doorShapeFor(cast) == shapeLegacy {
 				return Done{Outcome: StandUpOutcome{Member: m.member}}, nil
 			}
 			if _, err := cast.courier.sealedHear(ctx, courierEvent{Holder: m.member, Event: e}); err != nil {

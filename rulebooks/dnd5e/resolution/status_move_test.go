@@ -332,21 +332,6 @@ func (s *MoveStatusTestSuite) TestStandingUpRefusesAStranger() {
 	s.Require().ErrorIs(err, ErrBadMovement)
 }
 
-// TestAMixedCastIsRefused: a reactor carrying the old condition blob beside
-// a cast holding statuses is refused by the step, naming it, both ways.
-func (s *MoveStatusTestSuite) TestAMixedCastIsRefused() {
-	legacy := s.member(allyID)
-	legacy.Character.Conditions = freeReactions(s.T(), allyID)
-	_, err := s.run(s.step(&everyoneSwings{}), s.fighting(heroID, 1), legacy, s.fighting(courierClericID, 1))
-	s.Require().ErrorIs(err, ErrLegacyHeld)
-	s.ErrorContains(err, allyID)
-
-	machine, err := NewStandUp(&StandUpInput{Member: allyID})
-	s.Require().NoError(err)
-	_, err = s.run(machine, s.fighting(heroID, 1), legacy)
-	s.Require().ErrorIs(err, ErrLegacyHeld)
-}
-
 // TestAnAskedOpportunityPausesTheStepAndResumes: a reactor whose answer is
 // to be asked pauses the step as an opportunity in the world before it,
 // paying nothing; taken, the reaction is paid, the swing runs and the step
