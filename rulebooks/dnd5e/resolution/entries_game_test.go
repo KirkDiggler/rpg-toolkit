@@ -22,12 +22,11 @@ import (
 )
 
 // EntriesGameTestSuite holds every exported entry that takes a Game to
-// loading the statuses its sheets hold: given no game, a sheet holding a
-// status is refused ([ErrNoGame]), which only a loading entry can say;
-// given the game, the same call goes through; and given the game and a
-// status it does not know, the call is refused naming it
-// ([ErrBadParticipant]), which only an entry that loads what is held can
-// say.
+// the interim rule ([callOnStatuses]): given the game, a statuses-only cast
+// goes through; given the game and a status it does not know, the call is
+// refused naming it ([ErrBadParticipant]), which only an entry that loads
+// what is held can say; and given no game, that same unknown status is not
+// even loaded: the call runs legacy and ignores it.
 type EntriesGameTestSuite struct {
 	courierScenes
 	// saved is the status the hero holds.
@@ -106,7 +105,7 @@ var entries = map[string]entryCall{
 		saved := s.game
 		defer func() { s.game = saved }()
 		s.game = game
-		_, err := s.resolve(&courierProbe{at: doused(heroID)}, Participant{Character: s.held()})
+		_, err := s.resolve(&castShapedProbe{}, Participant{Character: s.held()})
 		return err
 	},
 }
@@ -116,7 +115,7 @@ var entries = map[string]entryCall{
 var coveredElsewhere = map[string]string{
 	"attachAllInput":            "the attach every row above goes through",
 	"preparedStabilization":     "StabilizationTargets' prepared form",
-	"StabilizationTargetsInput": "requireGame, stabilization_test.go",
+	"StabilizationTargetsInput": "unread: stabilization loads no statuses (game_inputs_test.go)",
 	"HealingTargetsInput":       "Participation (a row), healing.go",
 	"KnownCreatureTargetsInput": "Participation (a row), known_targets.go",
 	"InformAttackInput":         "inform_statuses_test.go",
@@ -134,11 +133,12 @@ func (s *EntriesGameTestSuite) TestEveryEntryTakingAGameLoadsTheStatusesHeld() {
 		call := entries[name]
 		s.Run(name, func() {
 			s.saved = status.Data{ID: "bystander"}
-			s.Require().ErrorIs(call(s, nil), ErrNoGame, "with no game the held status is refused")
 			s.Require().NoError(call(s, s.game), "with the game the held status loads")
 			s.saved = status.Data{ID: "nobody_wrote_this"}
+			s.Require().NoError(call(s, nil), "no game runs legacy and ignores statuses: not even loaded")
 			err := call(s, s.game)
-			s.Require().ErrorIs(err, ErrBadParticipant, "a status the game does not know is refused: it was loaded")
+			s.Require().ErrorIs(err, ErrBadParticipant,
+				"with the game a statuses-only cast loads them, and an unknown status is refused by name")
 			s.ErrorContains(err, "nobody_wrote_this")
 		})
 	}

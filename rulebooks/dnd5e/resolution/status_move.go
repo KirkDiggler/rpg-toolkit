@@ -66,15 +66,15 @@ var ErrCannotMove = errors.New("resolution: the mover cannot move")
 // combatant holds ([status.FreeReactions]).
 var opportunityAttackStatus = status.FreeReactions()[0].ID
 
-// doorShapeFor is the step's shape in a call over cast: the statuses path
-// when anyone in cast holds a status, the legacy path otherwise. A step
-// resumed from a legacy pause is legacy whatever the cast holds, so
-// [requireShape] refuses a cast that took statuses since.
-func (m *movementMachine) doorShapeFor(cast *Participants) doorShape {
-	if m.resumed == nil && !m.answered && !m.stepAsked && castHoldsStatuses(cast) {
-		return shapeStatuses
-	}
-	return shapeLegacy
+// perCallShape marks the step as running on the call's path
+// ([callOnStatuses]).
+func (m *movementMachine) perCallShape() {}
+
+// onStatuses says whether this step runs on the statuses path: a call on
+// that path, and a step not resumed from a legacy pause, which finishes on
+// the legacy path it froze on.
+func (m *movementMachine) onStatuses(cast *Participants) bool {
+	return callShape(cast) == shapeStatuses && m.resumed == nil && !m.answered && !m.stepAsked
 }
 
 // statusMove is one step's state on the statuses path.

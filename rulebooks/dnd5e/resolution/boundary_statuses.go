@@ -31,29 +31,9 @@ import (
 // rather than stranded. What ends is recorded by the courier and told on
 // [BoundaryOutcome.Ended] (or the rest's and departure's Ended).
 
-// doorShapeFor is the boundary's door shape for cast, decided per call until
-// the legacy path is deleted: on the statuses path when anyone in cast holds a
-// status, on the legacy path otherwise. The one-flip guard ([requireShape])
-// still refuses a cast that carries both systems, in either direction.
-func (m *boundaryMachine) doorShapeFor(cast *Participants) doorShape {
-	if castHoldsStatuses(cast) {
-		return shapeStatuses
-	}
-	return shapeLegacy
-}
-
-// castHoldsStatuses says whether anyone in cast holds a status.
-func castHoldsStatuses(cast *Participants) bool {
-	if cast == nil || cast.courier == nil {
-		return false
-	}
-	for _, id := range cast.order {
-		if len(cast.courier.heldBy(id)) > 0 {
-			return true
-		}
-	}
-	return false
-}
+// perCallShape marks the boundary as running on the call's path
+// ([callOnStatuses]) until the legacy path is deleted at R13.
+func (m *boundaryMachine) perCallShape() {}
 
 // hearCrossing raises crossing b at the statuses the participants hold, per
 // the table above. A call with no courier hears nothing.
@@ -148,20 +128,6 @@ func (m *boundaryMachine) hearLapse(ctx context.Context, l Lapse) error {
 		}
 	}
 	return nil
-}
-
-// requireRestShape is the one-flip guard for an entry that is not a machine
-// (a rest, a departure): a cast where anyone holds a status is on the
-// statuses path, and then nobody may carry a condition blob
-// ([ErrLegacyHeld]). A cast holding no statuses stays on the legacy path. It
-// runs before anything is spent.
-//
-// Errors: [ErrLegacyHeld], and a sheet whose blobs cannot be read.
-func requireRestShape(cast *Participants) error {
-	if !castHoldsStatuses(cast) {
-		return nil
-	}
-	return requireShape(cast, shapeStatuses)
 }
 
 // hearAtEntry raises subject ([status.ShortRest], [status.LongRest] or

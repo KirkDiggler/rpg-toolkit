@@ -299,7 +299,7 @@ func newCast(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	}
 	return &castMachine{
 		spell: definition.Ref, spellName: definition.Name, casterID: casterID, option: in.Option,
-		profile: profile.Clone(), applicationID: applicationID, targets: entries,
+		profile: profile.Clone(), applicationID: applicationID, statusLink: in.ApplicationID, targets: entries,
 		areaCenter:     in.AreaCenter,
 		derivedTargets: derived, staleTargetPolicy: in.StaleTargetPolicy, roller: in.Roller,
 	}, nil
@@ -391,6 +391,7 @@ type castMachine struct {
 	profile         combatActions.CastProfile
 	targets         []castTargetMachine
 	applicationID   string
+	statusLink      string // the link a statuses-path cast gives under (cast_status.go)
 	applicationSpec *conditions.ApplicationSpec
 	application     *conditions.PreparedApplication
 	cast            *Participants
@@ -411,6 +412,9 @@ type castMachine struct {
 
 func (m *castMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
 	m.cast = cast
+	if callShape(cast) == shapeStatuses {
+		return m.statusStart(ctx, cast)
+	}
 	if len(m.profile.Maintenance) > 0 {
 		if _, err := cast.entity(m.casterID); err != nil {
 			return nil, fmt.Errorf("%w: maintainer %q is absent: %w", ErrBadActivation, m.casterID, err)

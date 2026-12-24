@@ -277,7 +277,7 @@ type movementMachine struct {
 // Start is pure preflight — NewMovement already refused what it could — and
 // yields the fold without publishing.
 func (m *movementMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
-	if m.doorShapeFor(cast) == shapeStatuses {
+	if m.onStatuses(cast) {
 		return m.statusStart(ctx, cast)
 	}
 	m.cast = cast

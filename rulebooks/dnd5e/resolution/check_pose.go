@@ -150,8 +150,9 @@ type CheckResumeInput struct {
 	// Roller rolls the offered die. REQUIRED when the answer takes.
 	Roller dice.Roller
 
-	// Game is the game's statuses, built by the host's session. It is
-	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	// Game is the game's statuses, built by the host's session. With it and
+	// no condition held, the call is on the statuses path ([callOnStatuses]);
+	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
 }
 
@@ -243,10 +244,6 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 	if err != nil {
 		return nil, err
 	}
-	if err := requireGame(in.Game, participants...); err != nil {
-		return nil, err
-	}
-
 	cast, err := attachAll(ctx, surf, &attachAllInput{
 		Participants: participants,
 		Roller:       refusingRoller{},

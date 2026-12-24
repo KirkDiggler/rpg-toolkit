@@ -1,0 +1,120 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package resolution
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"slices"
+
+	"github.com/KirkDiggler/rpg-toolkit/events"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// effect_give_status.go is an effect on its user on the statuses path
+// (courier plan R9): a description whose effect is a status (Rage's raging)
+// gives it through the courier rather than owing it to the session. The
+// price is the door's, paid from the sheet's economy before the step runs;
+// nothing here charges anything.
+//
+//   - The status is given under [ActionInput.StatusApplicationID], the
+//     use's link, with the user as its giver; a use that names none is
+//     refused before the door charges.
+//   - A user already holding the status is refused ([ErrActivationRefused])
+//     unless the status says a second giving starts over
+//     ([combatActions.StatusAgainStartsOver]).
+//   - A giving for a count of rounds asks the host for those rounds under
+//     the link ([Output.StatusRoundCountChanges]).
+//   - Nothing is due: [Output.DueStatuses] is empty on this path.
+//
+// An effect whose body is healing is delivered as on the legacy path (a heal
+// lands no condition). An effect whose body is only a condition is refused:
+// a statuses door puts no condition on a sheet.
+
+// perCallShape marks the effect as running on the call's path
+// ([callOnStatuses]) until the legacy path is deleted at R13.
+func (m *effectMachine) perCallShape() {}
+
+// statusStart is Start on the statuses path: the preflight, and the step
+// that gives the status once the door has charged.
+//
+// Errors: [ErrBadAction] for a condition with no status beside it, a user
+// not in the run, or no application to give under; [ErrActivationRefused]
+// for a user already holding a status a second giving ignores.
+func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (Step, error) {
+	m.due = nil
+	profile := m.definition.Effect
+	if profile.Status == nil {
+		if profile.Healing != nil {
+			return m.delivery.Start(ctx, cast)
+		}
+		return nil, fmt.Errorf("%w: %s on the statuses path puts a condition on its user and gives no status",
+			ErrBadAction, m.definition.Ref.String())
+	}
+	if _, err := cast.entity(m.actorID); err != nil {
+		return nil, fmt.Errorf("%w: %s was used by %q, who is not in the run", ErrBadAction, m.definition.Ref.String(), m.actorID)
+	}
+	giving := profile.Status.Clone()
+	if m.statusLink == "" {
+		return nil, fmt.Errorf("%w: %s gives the status %q and names no application to give it under: "+
+			"the caller sets ActionInput.StatusApplicationID", ErrBadAction, m.definition.Ref.String(), giving.ID)
+	}
+	held := cast.courier.heldBy(m.actorID)
+	if giving.Again != combatActions.StatusAgainStartsOver &&
+		slices.ContainsFunc(held, func(h status.Status) bool { return h.Name == giving.ID }) {
+		return nil, fmt.Errorf("%w: already holding %s", ErrActivationRefused, status.TitleOf(held, giving.ID))
+	}
+	return Gather{name: "use " + m.definition.Ref.String(), run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+		effects, err := m.statusGive(ctx, cast, giving)
+		if err != nil {
+			return nil, err
+		}
+		m.ended = true
+		return Done{Outcome: ActivationOutcome{Ability: m.definition.Ref.String(), Effects: effects}}, nil
+	}}, nil
+}
+
+// statusGive gives the effect's status to its user under the link, asks
+// the host for its rounds when the giving counts any, and reports what
+// landed as the activation's effects.
+func (m *effectMachine) statusGive(ctx context.Context, cast *Participants, giving combatActions.StatusGiving) ([]ActivationEffect, error) {
+	c := cast.courier
+	mark := len(c.given)
+	from := sourced{Holder: m.actorID, Status: m.definition.Ref.ID}
+	at := courierEvent{Holder: m.actorID}
+	apply := status.Apply{Status: giving.ID, To: m.actorID, With: maps.Clone(giving.With), Link: m.statusLink}
+	if _, err := c.give(ctx, from, apply, at); err != nil {
+		return nil, err
+	}
+	landed := givenEffects(c, mark)
+	if giving.Rounds > 0 && len(landed) > 0 {
+		counted := sourced{Holder: m.actorID, Status: giving.ID, Link: m.statusLink}
+		if err := c.count(counted, status.Count{Rounds: giving.Rounds}, at); err != nil {
+			return nil, err
+		}
+	}
+	return landed, nil
+}
+
+// givenEffects is every giving that landed since mark as an activation's
+// condition-applied effects: the status's ref and title, the recipient, and
+// its address (member, ref, link).
+func givenEffects(c *courier, mark int) []ActivationEffect {
+	var out []ActivationEffect
+	for _, g := range c.given[mark:] {
+		if g.Stopped {
+			continue
+		}
+		ref := status.RefOf(g.Status).String()
+		out = append(out, ActivationEffect{
+			Kind: EffectConditionApplied, TargetID: g.Holder, Ref: ref,
+			Name:    status.TitleOf(c.heldBy(g.Holder), g.Status),
+			Address: dnd5eEvents.ConditionAddress{MemberID: g.Holder, ConditionRef: ref, SourceID: g.Link},
+		})
+	}
+	return out
+}

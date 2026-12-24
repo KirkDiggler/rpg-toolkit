@@ -138,7 +138,11 @@ func (s *CourierHeldTestSuite) TestNoGameIsRefusedWhenStatusesAreHeld() {
 	s.Empty(out.DirtyCharacters)
 }
 
-func (s *CourierHeldTestSuite) TestTheFlipGuardRefusesBothDirections() {
+// TestTheGuardRefusesOnlyAStatusesDoorWithNoCourier is the interim guard: a
+// door that reads only statuses is refused on a legacy call, naming the
+// condition that put it there; a legacy door over held statuses runs, and
+// the statuses are carried untouched. The rest returns at R13.
+func (s *CourierHeldTestSuite) TestTheGuardRefusesOnlyAStatusesDoorWithNoCourier() {
 	legacy := s.hero()
 	legacy.Conditions = []json.RawMessage{s.scenes.dodging()}
 	_, err := s.resolve(&heldProbe{}, s.game, Participant{Character: legacy})
@@ -146,8 +150,7 @@ func (s *CourierHeldTestSuite) TestTheFlipGuardRefusesBothDirections() {
 	s.ErrorContains(err, heroID)
 	s.ErrorContains(err, refs.Conditions.Dodging().String())
 
-	_, err = s.resolve(&heldProbe{legacy: true}, s.game, Participant{Character: s.hero(status.Data{ID: "blessed"})})
-	s.Require().ErrorIs(err, ErrStatusesUnheard)
-	s.ErrorContains(err, heroID)
-	s.ErrorContains(err, status.RefOf("blessed").String())
+	out, err := s.resolve(&heldProbe{legacy: true}, s.game, Participant{Character: s.hero(status.Data{ID: "blessed"})})
+	s.Require().NoError(err, "a legacy door over held statuses is no refusal until R13")
+	s.Empty(out.DirtyCharacters, "and nothing it carried was written")
 }

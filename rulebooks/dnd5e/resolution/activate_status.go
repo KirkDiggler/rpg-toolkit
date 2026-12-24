@@ -1,0 +1,221 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package resolution
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// activate_status.go is an activation on the statuses path (courier plan
+// R9): Dodge, Disengage, Help, Hide, Reckless Attack, Step of the Wind and
+// Bardic Inspiration give their rulebook status through the courier
+// ([combatActions.GivesStatus]) instead of keeping the condition their own
+// Activate publishes.
+//
+// The ability still runs its own Activate on the sheet: that is where its
+// price is paid, from the sheet's economy (the action, the bonus action,
+// a ki point, a use of inspiration) and where a use can fail (Hide's
+// Stealth check, Step of the Wind's Dash). The condition that Activate puts
+// on the sheet beside the status until the root stops giving conditions
+// (its flip, M5) is taken off again at once, through the sheet's own
+// removal, so a statuses door writes no condition back. The status is given
+// only when the ability landed its condition: a failed Hide and Step of the
+// Wind's Dash give nothing.
+//
+// The status lands where the ability says ([combatActions.EffectProfile]
+// To: the user, or the creature named, for Help and Bardic Inspiration),
+// with the user as its giver and no link: an activation names no
+// application, and none of these statuses counts rounds.
+//
+// A driven Disengage gives disengaging to the monster; a driven Dash lands
+// nothing, as on the legacy path. An ability that lands a condition and
+// gives no status is refused rather than leaving the condition on a
+// statuses door.
+
+// perCallShape marks the activation as running on the call's path
+// ([callOnStatuses]) until the legacy path is deleted at R13.
+func (m *activationMachine) perCallShape() {}
+
+// statusStart is Start on the statuses path for an ability activation:
+// the same preflight as the legacy path, then the step that runs the
+// ability and gives its status.
+//
+// Errors: the legacy preflight's ([ErrBadActivation]).
+func (m *activationMachine) statusStart(cast *Participants) (Step, error) {
+	if m.driven {
+		return m.statusStartDriven(cast)
+	}
+	actor, ok := cast.Character(m.member)
+	if !ok {
+		if _, isMonster := cast.Monster(m.member); isMonster {
+			return nil, fmt.Errorf("%w: %q is a monster; its abilities are driven, not declared",
+				ErrBadActivation, m.member)
+		}
+		return nil, fmt.Errorf("%w: %q is not a participant", ErrBadActivation, m.member)
+	}
+	if err := m.checkTargetContract(actor); err != nil {
+		return nil, err
+	}
+	var target core.Entity
+	if m.targetID != "" {
+		found, err := memberEntity(cast, m.targetID)
+		if err != nil {
+			return nil, err
+		}
+		target = found
+	}
+	return m.statusStep(actor, target), nil
+}
+
+// statusStartDriven is the driven arm on the statuses path: a Disengage
+// gives disengaging to the monster, everything else is the legacy arm's
+// (a Dash lands nothing; an ability with no driven arm is refused by name).
+func (m *activationMachine) statusStartDriven(cast *Participants) (Step, error) {
+	if m.ability.String() != refs.CombatAbilities.Disengage().String() {
+		return m.startDriven(cast)
+	}
+	if _, isCharacter := cast.Character(m.member); isCharacter {
+		return nil, fmt.Errorf("%w: %q is a character; characters declare, and a driven activation is a monster's",
+			ErrBadActivation, m.member)
+	}
+	if _, ok := cast.Monster(m.member); !ok {
+		return nil, fmt.Errorf("%w: %q is not a participant", ErrBadActivation, m.member)
+	}
+	if m.targetID != "" {
+		return nil, fmt.Errorf("%w: %s takes no target, but %q was named", ErrBadActivation, m.ability.String(), m.targetID)
+	}
+	return Gather{name: fmt.Sprintf("driven %s for %s", m.ability.String(), m.member),
+		run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+			effects, err := m.statusGive(ctx, combatActions.EffectProfile{
+				To: combatActions.EffectSelf, Status: &combatActions.StatusGiving{ID: "disengaging"}})
+			if err != nil {
+				return nil, err
+			}
+			return Done{Outcome: ActivationOutcome{Ability: m.ability.String(), Effects: effects}}, nil
+		}}, nil
+}
+
+// statusStep runs the ability on the sheet (its price, its check), takes
+// off the condition it landed, and gives its status in its place.
+func (m *activationMachine) statusStep(actor *character.Character, target core.Entity) Step {
+	return Gather{
+		name: fmt.Sprintf("activate %s for %s", m.ability.String(), m.member),
+		run: func(ctx context.Context, bus events.EventBus) (next Step, err error) {
+			collector, err := newNamedActivationEffectCollector(ctx, bus, m.world)
+			if err != nil {
+				return nil, fmt.Errorf("activate %s for %q: collect effects: %w", m.ability.String(), m.member, err)
+			}
+			defer func() {
+				if closeErr := collector.Close(ctx); closeErr != nil {
+					next = nil
+					err = errors.Join(err, fmt.Errorf("activate %s for %q: close effect collector: %w",
+						m.ability.String(), m.member, closeErr))
+				}
+			}()
+			out, err := actor.ActivateAbility(ctx, &character.ActivateAbilityInput{
+				AbilityRef: m.ability, TargetID: m.targetID, Target: target,
+				ObserverPassivePerceptions: m.observers, Roller: m.roller,
+			})
+			if err != nil {
+				return nil, fmt.Errorf("activate %s for %q: %w", m.ability.String(), m.member, err)
+			}
+			if !out.Success {
+				return nil, fmt.Errorf("%w: %s", ErrActivationRefused, out.Error)
+			}
+			var kept []ActivationEffect
+			landed := false
+			for _, e := range collector.Effects() {
+				switch e.Kind {
+				case EffectConditionApplied:
+					landed = true
+					if err := dnd5eEvents.ConditionRemovedTopic.On(bus).Publish(ctx, dnd5eEvents.ConditionRemovedEvent{
+						MemberID: e.Address.MemberID, ConditionRef: e.Address.ConditionRef,
+						SourceID: e.Address.SourceID, Reason: "given as a status",
+					}); err != nil {
+						return nil, fmt.Errorf("activate %s for %q: take off %s: %w", m.ability.String(), m.member, e.Ref, err)
+					}
+				case EffectConditionRemoved:
+				default:
+					kept = append(kept, e)
+				}
+			}
+			if landed {
+				giving, ok := abilityStatus(actor, m.ability)
+				if !ok {
+					return nil, fmt.Errorf("%w: %s on the statuses path lands a condition and gives no status",
+						ErrBadActivation, m.ability.String())
+				}
+				given, err := m.statusGive(ctx, giving)
+				if err != nil {
+					return nil, err
+				}
+				kept = append(kept, given...)
+			}
+			if out.GrantedCapacity != "" {
+				kept = append(kept, ActivationEffect{Kind: EffectCapacityGranted, TargetID: m.member, Description: out.GrantedCapacity})
+			}
+			return Done{Outcome: ActivationOutcome{
+				Ability: m.ability.String(), GrantedCapacity: out.GrantedCapacity, Effects: kept,
+			}}, nil
+		},
+	}
+}
+
+// abilityStatus is the status the actor's ability ref gives
+// ([combatActions.GivesStatus]), found among its combat abilities and its
+// features.
+func abilityStatus(actor *character.Character, ref *core.Ref) (combatActions.EffectProfile, bool) {
+	for _, ca := range actor.GetCombatAbilities() {
+		if ca.Ref().ID == ref.ID {
+			if g, ok := ca.(combatActions.GivesStatus); ok {
+				return g.StatusGiven(), true
+			}
+			return combatActions.EffectProfile{}, false
+		}
+	}
+	for _, f := range actor.GetFeatures() {
+		if f.Ref().ID == ref.ID {
+			if g, ok := f.(combatActions.GivesStatus); ok {
+				return g.StatusGiven(), true
+			}
+			return combatActions.EffectProfile{}, false
+		}
+	}
+	return combatActions.EffectProfile{}, false
+}
+
+// statusGive gives the profile's status, from the user, to the user or the
+// creature named, and reports what landed.
+func (m *activationMachine) statusGive(ctx context.Context, profile combatActions.EffectProfile) ([]ActivationEffect, error) {
+	if profile.Status == nil {
+		return nil, fmt.Errorf("%w: %s gives no status", ErrBadActivation, m.ability.String())
+	}
+	to := m.member
+	if profile.To == combatActions.EffectOther {
+		if m.targetID == "" {
+			return nil, fmt.Errorf("%w: %s gives %s to another creature, and none was named",
+				ErrBadActivation, m.ability.String(), profile.Status.ID)
+		}
+		to = m.targetID
+	}
+	c := m.world.courier
+	mark := len(c.given)
+	from := sourced{Holder: m.member, Status: m.ability.ID}
+	apply := status.Apply{Status: profile.Status.ID, To: to, With: maps.Clone(profile.Status.With)}
+	if _, err := c.give(ctx, from, apply, courierEvent{Holder: m.member}); err != nil {
+		return nil, err
+	}
+	return givenEffects(c, mark), nil
+}

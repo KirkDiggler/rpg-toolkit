@@ -228,9 +228,10 @@ func (s *CourierArmorTestSuite) TestProjectCharacterShowsTheSameArmorClass() {
 	s.Equal(character.ACNote(want), out.Equipment.ACNote)
 }
 
-// One flip: a sheet holding statuses and a condition blob is refused, naming
-// the blob, rather than read by both systems.
-func (s *CourierArmorTestSuite) TestTheProjectionRefusesBothSystems() {
+// One flip: a sheet holding statuses and a condition blob is read by one
+// system, the legacy one ([callOnStatuses]); its statuses are carried
+// untouched until R13.
+func (s *CourierArmorTestSuite) TestTheProjectionOfBothSystemsIsLegacy() {
 	record := s.armorBarbarian(barbarianUnarmored)
 	raw, err := (&conditions.UnarmoredDefenseCondition{
 		MemberID: heroID, Type: conditions.UnarmoredDefenseBarbarian, Source: "dnd5e:classes:barbarian",
@@ -238,8 +239,10 @@ func (s *CourierArmorTestSuite) TestTheProjectionRefusesBothSystems() {
 	s.Require().NoError(err)
 	record.Conditions = []json.RawMessage{raw}
 
-	_, err = ProjectCharacter(s.ctx, &ProjectCharacterInput{Character: record, Game: s.game})
-	s.Require().ErrorIs(err, ErrLegacyHeld)
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Character: record, Game: s.game})
+	s.Require().NoError(err, "a mixed sheet is no refusal until R13")
+	s.Equal(15, out.ArmorClass.Total, "the chain's 10 + Dex + Con, the status not read")
+	s.Equal(15, out.Equipment.ACTotal)
 }
 
 // A sheet with no statuses is read on the condition path, as before.
@@ -283,7 +286,8 @@ func (s *CourierArmorTestSuite) TestABaseThatWinsIsTheDifference() {
 // The projection hands its game to the attach: a held status loads there
 // (shield of faith counts), and one the game cannot load refuses the
 // projection, naming the participant and the status, instead of being
-// skipped.
+// skipped. With no game the projection is legacy and the status is carried
+// untouched.
 func (s *CourierArmorTestSuite) TestTheProjectionLoadsHeldStatusesFromItsGame() {
 	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{
 		Character: s.armorBarbarian(status.Data{ID: "shield_of_faith", Link: "sof#1"}), Game: s.game})
@@ -296,7 +300,8 @@ func (s *CourierArmorTestSuite) TestTheProjectionLoadsHeldStatusesFromItsGame() 
 	s.Contains(err.Error(), heroID)
 	s.Contains(err.Error(), "no_such_status")
 
-	_, err = ProjectCharacter(s.ctx, &ProjectCharacterInput{
+	out, err = ProjectCharacter(s.ctx, &ProjectCharacterInput{
 		Character: s.armorBarbarian(status.Data{ID: "shield_of_faith", Link: "sof#1"})})
-	s.Require().ErrorIs(err, ErrNoGame)
+	s.Require().NoError(err, "no game is no refusal until R13")
+	s.Equal(12, out.ArmorClass.Total, "the status is not read")
 }

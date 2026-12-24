@@ -43,8 +43,9 @@ type ShortRestInput struct {
 	// before anything ends.
 	Others []Participant
 
-	// Game is the game's statuses, built by the host's session. It is
-	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	// Game is the game's statuses, built by the host's session. With it and
+	// no condition held, the call is on the statuses path ([callOnStatuses]);
+	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
 }
 
@@ -129,9 +130,6 @@ func shortRestOn(
 	if in == nil {
 		return nil, ErrNilInput
 	}
-	if err := requireGame(in.Game, append([]Participant{{Character: in.Character}}, in.Others...)...); err != nil {
-		return nil, err
-	}
 	if in.HitDice > 0 && in.Roller == nil {
 		return nil, fmt.Errorf("%w: a short rest rolls the hit dice it spends", ErrNoRoller)
 	}
@@ -205,9 +203,6 @@ func restAnHour(
 		return nil, err
 	}
 
-	if err := requireRestShape(cast); err != nil {
-		return nil, err
-	}
 	result, err := ch.ShortRest(ctx, &character.ShortRestInput{HitDice: in.HitDice, Roller: in.Roller})
 	if err != nil {
 		return nil, fmt.Errorf("resolution: short rest %q: %w", ch.GetID(), err)

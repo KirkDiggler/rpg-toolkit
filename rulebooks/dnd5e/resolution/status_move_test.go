@@ -14,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -395,4 +396,32 @@ func (s *MoveStatusTestSuite) TestADownedReactorTakesNoOpportunityAttack() {
 
 	s.Empty(swings.asked)
 	s.Empty(s.moved(out).Reactions)
+}
+
+// TestACreatureHoldingBothRunsLegacy: the ally carries the old condition
+// blob beside its statuses, so the call runs on the legacy path: its
+// statuses are carried untouched, the old opportunity attack swings, and
+// standing up hears nothing, so prone stays.
+func (s *MoveStatusTestSuite) TestACreatureHoldingBothRunsLegacy() {
+	both := func() Participant {
+		p := s.fighting(allyID, 1)
+		p.Character.Conditions = freeReactions(s.T(), allyID)
+		return p
+	}
+	swings := &everyoneSwings{}
+	out, err := s.run(s.step(swings), s.fighting(heroID, 1, status.Data{ID: "disengaging"}), both(), s.fighting(courierClericID, 1))
+	s.Require().NoError(err)
+
+	moved := s.moved(out)
+	s.Require().Len(moved.Reactions, 1, "the hero's disengaging status is not read on the legacy path")
+	s.Equal(refs.Conditions.OpportunityAttack().String(), moved.Reactions[0].ConditionRef, "the old condition swung")
+
+	machine, err := NewStandUp(&StandUpInput{Member: heroID})
+	s.Require().NoError(err)
+	out, err = s.run(machine, s.fighting(heroID, 1, status.Data{ID: "prone"}), both())
+	s.Require().NoError(err)
+	s.Empty(out.Ended, "nothing hears standing up on the legacy path")
+	for _, ch := range out.DirtyCharacters {
+		s.NotEqual(heroID, ch.ID, "the hero's statuses are carried untouched")
+	}
 }
