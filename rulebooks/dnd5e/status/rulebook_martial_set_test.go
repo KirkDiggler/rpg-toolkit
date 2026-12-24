@@ -10,18 +10,19 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// The martial family's ids: the old conditions' refs.
-const (
-	martialRagingID           = "raging"
-	martialBrutalCriticalID   = "brutal_critical"
-	martialRecklessAttackID   = "reckless_attack"
-	martialUnarmoredDefenseID = "unarmored_defense"
-	martialImprovedCriticalID = "improved_critical"
-	martialMartialArtsID      = "martial_arts"
-	martialSneakAttackID      = "sneak_attack"
+// The martial family's ids: the bare ids of the old conditions' refs.
+var (
+	martialRagingID           = refs.Conditions.Raging().ID
+	martialBrutalCriticalID   = refs.Conditions.BrutalCritical().ID
+	martialRecklessAttackID   = refs.Conditions.RecklessAttack().ID
+	martialUnarmoredDefenseID = refs.Conditions.UnarmoredDefense().ID
+	martialImprovedCriticalID = refs.Conditions.ImprovedCritical().ID
+	martialMartialArtsID      = refs.Conditions.MartialArts().ID
+	martialSneakAttackID      = refs.Conditions.SneakAttack().ID
 )
 
 // martialGame is a game whose statuses are the martial family alone.
