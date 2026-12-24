@@ -34,6 +34,36 @@ var ErrStatusGap = errors.New("status: the new status shape cannot yet say this"
 // given first, then the record, under the one link.
 const KeptSuffix = "-kept"
 
+// KeptStatusOf is whether id names the record a giver keeps for a status
+// given `kept_by: giver` rather than a status a creature is under, and if
+// so the id of the status it keeps ("hex" for "hex-kept"). Ask it of a
+// held status's [Data.ID] or [Status.Name]: a record is bookkeeping its
+// keeper holds under the giving's link (concentration, a group), never a
+// status its keeper is under, so a sheet or a landing that lists what a
+// creature is under leaves it out. The answer needs no game: no author's
+// id may end with [KeptSuffix] ([CompileStatus] refuses one) and no
+// rulebook status's does, so only a record's does. An id that is the
+// suffix alone is not a record.
+func KeptStatusOf(id string) (string, bool) {
+	kept, ok := strings.CutSuffix(id, KeptSuffix)
+	if !ok || kept == "" {
+		return "", false
+	}
+	return kept, true
+}
+
+// KeptRecordOf is the id of the record a giver keeps for the status id
+// ([KeptSuffix]), and whether the game has one: true only for a status
+// given `kept_by: giver`, whose giver the courier gives that record under
+// the same link. A status the game does not have has no record.
+func (g *Game) KeptRecordOf(id string) (string, bool) {
+	record := id + KeptSuffix
+	if id == "" || !g.Has(id) || !g.Has(record) {
+		return "", false
+	}
+	return record, true
+}
+
 // GroupPrefix is added to a group's name to name the one status a keeper
 // holds for the giving of that group it keeps (`one_at_a_time`). Its again
 // is replace, so a second giving of the group by the same keeper ends the
