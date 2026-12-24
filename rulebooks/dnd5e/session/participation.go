@@ -81,8 +81,13 @@ func (s standingSeam) participation(
 		compelled[id] = holdsCompulsion(stored)
 	}
 
+	game, err := s.statusGame()
+	if err != nil {
+		return nil, err
+	}
 	characterParticipation, err := participationOf(s.ctx, &resolution.ParticipationInput{
 		Participants: characters,
+		Game:         game,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrBadCharacter, err)
@@ -95,7 +100,7 @@ func (s standingSeam) participation(
 	// attached and answered in this verb is not attached again, and only the
 	// ones nobody has asked about yet — or that this verb has written since —
 	// go to resolution, together, on one bus.
-	if err := s.memo.monsters(s.ctx, monsters, facts, compelled); err != nil {
+	if err := s.memo.monsters(s.ctx, monsters, facts, compelled, game); err != nil {
 		return nil, err
 	}
 

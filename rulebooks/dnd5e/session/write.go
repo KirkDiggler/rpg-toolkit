@@ -18,6 +18,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -283,7 +284,11 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 	// first admission the rest is already durable, so every failure from here
 	// through commit must carry scope.written in its SaveError rather than
 	// masquerade as a no-write refusal.
-	projected, err := projectCharacter(ctx, in.Member, record)
+	game, err := scope.game()
+	if err != nil {
+		return nil, fmt.Errorf("join: %w", saveErrorAfterWrites(scope, "", err))
+	}
+	projected, err := projectCharacter(ctx, in.Member, record, game)
 	if err != nil {
 		return nil, fmt.Errorf("join: %w", saveErrorAfterWrites(scope, "", err))
 	}
@@ -354,7 +359,11 @@ func (m *Manager) restOnFirstAdmission(
 	if err != nil {
 		return nil, err
 	}
-	resolved, err := firstAdmissionRest(ctx, record, others)
+	game, err := scope.game()
+	if err != nil {
+		return nil, err
+	}
+	resolved, err := firstAdmissionRest(ctx, record, others, game)
 	if err != nil {
 		return nil, err
 	}
@@ -375,9 +384,9 @@ func (m *Manager) restOnFirstAdmission(
 // later, still before the party is placed. others are every other holder the
 // rest can touch; the output's DirtyCharacters are the peers it changed.
 func firstAdmissionRest(
-	ctx context.Context, record *character.Data, others []resolution.Participant,
+	ctx context.Context, record *character.Data, others []resolution.Participant, game *status.Game,
 ) (*resolution.LongRestOutput, error) {
-	resolved, err := resolution.LongRest(ctx, &resolution.LongRestInput{Character: record, Others: others})
+	resolved, err := resolution.LongRest(ctx, &resolution.LongRestInput{Character: record, Others: others, Game: game})
 	if err != nil {
 		return nil, fmt.Errorf("character %q: %w: long rest: %v", record.ID, ErrBadCharacter, err)
 	}
@@ -1134,8 +1143,12 @@ type writeScope struct {
 	session   string
 	encounter string
 	data      *SessionData
-	enc       *encounter.Encounter
-	baseline  uint64
+
+	// statusGame is the verb's game of statuses, built at the first ask
+	// ([writeScope.game]) and kept for this verb only.
+	statusGame *status.Game
+	enc        *encounter.Encounter
+	baseline   uint64
 
 	// committed is the commit cursor: the first record seq the verb's last
 	// landed commit did not hold, or 0 before any commit landed. A verb that

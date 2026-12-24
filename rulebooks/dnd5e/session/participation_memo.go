@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Sheets attach once per verb (rpg-project#879 S8, rpg-project#892).
@@ -88,6 +89,7 @@ func (m *participationMemo) monsters(
 	records []resolution.Participant,
 	facts map[string]resolution.ParticipantParticipation,
 	compelled map[string]bool,
+	game *status.Game,
 ) error {
 	asked := records
 	if m != nil {
@@ -106,7 +108,7 @@ func (m *participationMemo) monsters(
 		return nil
 	}
 
-	out, err := participationOf(ctx, &resolution.ParticipationInput{Participants: asked})
+	out, err := participationOf(ctx, &resolution.ParticipationInput{Participants: asked, Game: game})
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 	}

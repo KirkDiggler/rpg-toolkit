@@ -242,8 +242,12 @@ func (m *Manager) answerWindow(
 	if w.Story.Kind == storyCast {
 		// A cast loads every member fresh: nothing is paid on a resume, so
 		// there is no readied ledger to thread through.
+		game, err := scope.game()
+		if err != nil {
+			return nil, err
+		}
 		var failures []resolutionDependencyFailure
-		participants, failures = m.compileResolutionCast(ctx, scope.data, roster, nil)
+		participants, failures = m.compileResolutionCast(ctx, scope.data, game, roster, nil)
 		if len(failures) > 0 {
 			return nil, fmt.Errorf("participant %q: %w: %v", failures[0].member, ErrBadCharacter, failures[0].err)
 		}
@@ -253,11 +257,11 @@ func (m *Manager) answerWindow(
 
 	// No cost: a taken offer is charged by resolution at the price its pause
 	// froze, and the declared action was paid for before the first pause.
-	out, err := resolution.Resolve(ctx, m.resolutionInput(ctx, scope, resolutionAsk{
+	out, err := m.resolve(ctx, scope, resolutionAsk{
 		Live:         scope.enc,
 		Participants: participants,
 		Machine:      machine,
-	}))
+	})
 	if err != nil {
 		if w.Story.Kind == storyAttack {
 			return nil, translateAttack(err)

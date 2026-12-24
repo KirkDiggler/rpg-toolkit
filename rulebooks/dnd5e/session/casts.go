@@ -19,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -65,6 +66,7 @@ func (m *Manager) buildCastOffers(
 	holdings []perception.Holding,
 	participants []resolution.Participant,
 	dependencyFailures []resolutionDependencyFailure,
+	game *status.Game,
 ) ([]compiledOffer, error) {
 	known := append(sheet.KnownCantrips(), sheet.KnownSpells()...)
 	if len(known) == 0 {
@@ -98,7 +100,7 @@ func (m *Manager) buildCastOffers(
 		offer, err := m.compileCastOffer(ctx, &compileCastOfferInput{
 			Encounter: enc, SessionID: session, Member: member, Sheet: sheet, SpellTurn: spellTurn,
 			Definition: *definition, Roster: roster, Positions: positions, Holdings: holdings,
-			Participants: participants, DependencyFailures: dependencyFailures,
+			Participants: participants, DependencyFailures: dependencyFailures, Game: game,
 		})
 		if err != nil {
 			return nil, err
@@ -127,6 +129,9 @@ type compileCastOfferInput struct {
 	Holdings           []perception.Holding
 	Participants       []resolution.Participant
 	DependencyFailures []resolutionDependencyFailure
+	// Game is the session's game of statuses, which the target questions
+	// load the participants' held statuses from.
+	Game *status.Game
 }
 
 // spellTurnIdentity scopes the active turn to its table and world. The active
@@ -268,7 +273,7 @@ func (m *Manager) compileCastOffer(
 			candidates = append(candidates, targetPreflight{member: input.Member, available: true})
 			sort.Slice(candidates, func(i, j int) bool { return candidates[i].member < candidates[j].member })
 		}
-		candidates, err = filterAttackTargets(ctx, candidates, input.Participants)
+		candidates, err = filterAttackTargets(ctx, candidates, input.Participants, input.Game)
 		if err != nil {
 			return compiledOffer{}, err
 		}
@@ -484,11 +489,12 @@ func recoveryCandidates(ctx context.Context, input *compileCastOfferInput) ([]ta
 	if err != nil {
 		return nil, err
 	}
-	targets := resolution.HealingTargetsInput{Room: room, CasterID: input.Member, Candidates: ids, Participants: input.Participants}
+	targets := resolution.HealingTargetsInput{Room: room, CasterID: input.Member, Candidates: ids, Participants: input.Participants,
+		Game: input.Game}
 	var answers map[string]bool
 	if input.Definition.Cast.Stabilize {
 		answers, err = resolution.StabilizationTargets(ctx, &resolution.StabilizationTargetsInput{
-			Room: room, CasterID: input.Member, Candidates: ids, Participants: input.Participants,
+			Room: room, CasterID: input.Member, Candidates: ids, Participants: input.Participants, Game: input.Game,
 		})
 	} else if input.Definition.Cast.Target == combatActions.CastTargetTouch {
 		answers, err = resolution.HealingTargets(ctx, &targets)

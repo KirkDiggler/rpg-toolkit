@@ -168,7 +168,12 @@ func (m *Manager) DeathSave(ctx context.Context, in *DeathSaveInput) (*DeathSave
 	if err != nil {
 		return nil, fmt.Errorf("death save: member %q: %w: %v", in.Member, ErrBadCharacter, err)
 	}
+	game, err := scope.game()
+	if err != nil {
+		return nil, fmt.Errorf("death save: %w", err)
+	}
 	resolved, err := resolution.DeathSave(ctx, &resolution.DeathSaveInput{
+		Game:      game,
 		Others:    others,
 		Character: record,
 		Roller:    &diceSeam{roller: m.dice},

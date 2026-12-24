@@ -166,12 +166,19 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 	if err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
 	}
+	// THE SITE'S STATUSES ARE COMPILED ONCE AND SAVED WITH THE GAME: the
+	// game keeps the statuses it started with; the rulebook's are read at
+	// every verb ([gameOf]).
+	siteStatuses, err := launchStatuses(in.Dungeon)
+	if err != nil {
+		return nil, fmt.Errorf("launch: %w", err)
+	}
 	world, site, err := launchWorld(in.Dungeon, in.DungeonKey, m.sites)
 	if err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
 	}
 
-	data := &SessionData{ID: in.Session, Encounter: in.Session, Dungeon: in.DungeonKey, Tables: tables}
+	data := &SessionData{ID: in.Session, Encounter: in.Session, Dungeon: in.DungeonKey, Tables: tables, Statuses: siteStatuses}
 	scope, err := m.openScope(ctx, data, world, in.Party...)
 	if err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
@@ -218,7 +225,11 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 			}
 			others = append(others, resolution.Participant{Character: peer})
 		}
-		resolved, err := firstAdmissionRest(ctx, record, others)
+		game, err := scope.game()
+		if err != nil {
+			return nil, fmt.Errorf("launch: %w", err)
+		}
+		resolved, err := firstAdmissionRest(ctx, record, others, game)
 		if err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
@@ -230,7 +241,11 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 	rested := held.ordered()
 	names := make([]string, 0, len(in.Party))
 	for _, id := range in.Party {
-		projected, err := projectCharacter(ctx, id, held.byID[id])
+		game, err := scope.game()
+		if err != nil {
+			return nil, fmt.Errorf("launch: %w", err)
+		}
+		projected, err := projectCharacter(ctx, id, held.byID[id], game)
 		if err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}

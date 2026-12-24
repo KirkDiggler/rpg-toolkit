@@ -107,6 +107,31 @@ type resolutionAsk struct {
 	Cost *resolution.Cost
 }
 
+// gameInput is [Manager.resolutionInput] carrying the verb's game of
+// statuses ([writeScope.game]), as every resolution entry the verbs make
+// takes it. Errors: the game cannot be built ([gameOf]).
+func (m *Manager) gameInput(ctx context.Context, scope *writeScope, ask resolutionAsk) (*resolution.Input, error) {
+	game, err := scope.game()
+	if err != nil {
+		return nil, err
+	}
+	in := m.resolutionInput(ctx, scope, ask)
+	in.Game = game
+
+	return in, nil
+}
+
+// resolve is [resolution.Resolve] over [Manager.gameInput]. Errors: the
+// game cannot be built, or resolution's own.
+func (m *Manager) resolve(ctx context.Context, scope *writeScope, ask resolutionAsk) (*resolution.Output, error) {
+	in, err := m.gameInput(ctx, scope, ask)
+	if err != nil {
+		return nil, err
+	}
+
+	return resolution.Resolve(ctx, in)
+}
+
 // resolutionInput is the only constructor of [resolution.Input] in this
 // package: [Manager.writeCapabilities] over scope with the actors replaced by
 // [resolution.Actors].

@@ -703,8 +703,12 @@ func (m *Manager) Afford(ctx context.Context, in *AffordInput) (*AffordOutput, e
 	// selector above is settled before a row exists, and no execution caller
 	// of compileOffersFor attaches them, so a row can describe an action but
 	// never refuse, alter or select one. The sheet is the one compiled from.
+	game, err := statusGameOf(data)
+	if err != nil {
+		return nil, fmt.Errorf("afford: %w", err)
+	}
 	if err := attachEffects(&attachEffectsInput{
-		Encounter: enc, Member: in.Member, Actor: actor.sheet, Offers: offers,
+		Encounter: enc, Member: in.Member, Actor: actor.sheet, Offers: offers, Game: game,
 	}); err != nil {
 		return nil, fmt.Errorf("afford: %w", err)
 	}

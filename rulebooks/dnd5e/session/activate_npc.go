@@ -94,13 +94,13 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 	}
 
 	// THE VERB'S OWN ENCOUNTER, lent, mid-verb (rpg-project#753, T12).
-	out, err := resolution.Resolve(ctx, s.m.resolutionInput(ctx, s.scope, resolutionAsk{
+	out, err := s.m.resolve(ctx, s.scope, resolutionAsk{
 		Live:         enc,
 		Participants: cast,
 		Machine:      machine,
 		// Cloned as a cast clones it, so the charge and the description cannot alias.
 		Cost: &resolution.Cost{PayerID: string(member), Profile: combatActions.CloneSpendProfile(definition.Cost)},
-	}))
+	})
 	if err != nil {
 		return fmt.Errorf("activate npc: %w", translateResolution(err))
 	}

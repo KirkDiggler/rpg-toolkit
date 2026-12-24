@@ -90,7 +90,12 @@ func (d *tableDoor) input(ctx context.Context, in *payAsk) (*resolution.PayInput
 		}
 	}
 
+	game, err := d.scope.game()
+	if err != nil {
+		return nil, err
+	}
 	return &resolution.PayInput{
+		Game:      game,
 		Character: record, Monster: sheet, Others: others,
 		Cost:   &resolution.Cost{PayerID: in.Member, Profile: in.Profile},
 		Budget: in.Budget,

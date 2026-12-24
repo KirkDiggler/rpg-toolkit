@@ -15,6 +15,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // AttackInput swings one member at another.
@@ -345,12 +346,12 @@ func (m *Manager) Attack(ctx context.Context, in *AttackInput) (*AttackOutput, e
 	// (resolutionInput installs this session's dice), or the swing is resolved
 	// with randomness the host never supplied.
 	lent := scope.enc
-	out, err := resolution.Resolve(ctx, m.resolutionInput(ctx, scope, resolutionAsk{
+	out, err := m.resolve(ctx, scope, resolutionAsk{
 		Live:         lent,
 		Participants: cast,
 		Machine:      machine,
 		Cost:         cost,
-	}))
+	})
 	if err != nil {
 		translated := translateAttack(err)
 		if errors.Is(translated, ErrOutOfReach) {
@@ -895,6 +896,7 @@ type resolutionDependencyFailure struct {
 func (m *Manager) compileResolutionCast(
 	ctx context.Context,
 	data *SessionData,
+	game *status.Game,
 	roster []encounter.Member,
 	readied *character.Data,
 ) ([]resolution.Participant, []resolutionDependencyFailure) {
@@ -953,6 +955,7 @@ func (m *Manager) compileResolutionCast(
 	// menu above needs — see [resolution.Preflight] for why it collects rather
 	// than stopping at the first.
 	preflight, err := resolution.Preflight(ctx, &resolution.PreflightInput{
+		Game:         game,
 		Participants: cast,
 		Roller:       &diceSeam{roller: m.dice},
 	})

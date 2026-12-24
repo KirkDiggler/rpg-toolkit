@@ -177,7 +177,11 @@ func (s sheetSeam) readFacts(id encounter.MemberID) (encounter.SheetFacts, error
 
 	switch {
 	case held.character != nil:
-		projected, projectErr := projectCharacter(s.ctx, string(id), held.character)
+		game, gameErr := standingSeam(s).statusGame()
+		if gameErr != nil {
+			return encounter.SheetFacts{}, gameErr
+		}
+		projected, projectErr := projectCharacter(s.ctx, string(id), held.character, game)
 		if projectErr != nil {
 			return encounter.SheetFacts{}, projectErr
 		}

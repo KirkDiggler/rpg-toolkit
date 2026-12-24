@@ -109,11 +109,11 @@ func (a announcerSeam) Announce(
 	// THE VERB'S OWN ENCOUNTER, lent: resolution reads it rather than
 	// loading a second one from its data (rpg-project#753, T12).
 	lent := enc
-	out, err := resolution.Resolve(ctx, a.m.resolutionInput(ctx, a.scope, resolutionAsk{
+	out, err := a.m.resolve(ctx, a.scope, resolutionAsk{
 		Live:         lent,
 		Participants: cast,
 		Machine:      machine,
-	}))
+	})
 	if err != nil {
 		return fmt.Errorf("announce: %w", translateResolution(err))
 	}

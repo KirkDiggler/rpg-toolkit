@@ -18,6 +18,7 @@ import (
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -323,13 +324,17 @@ func (m *Manager) compileOffersFor(
 	var (
 		resolutionCast     []resolution.Participant
 		dependencyFailures []resolutionDependencyFailure
+		game               *status.Game
 	)
 	if requested[VerbAttack] || requested[VerbCast] {
 		readied, err := sheet.ToData()
 		if err != nil {
 			return nil, fmt.Errorf("member %q: %w: %v", member, ErrBadCharacter, err)
 		}
-		resolutionCast, dependencyFailures = m.compileResolutionCast(ctx, data, roster, readied)
+		if game, err = statusGameOf(data); err != nil {
+			return nil, fmt.Errorf("member %q: %w", member, err)
+		}
+		resolutionCast, dependencyFailures = m.compileResolutionCast(ctx, data, game, roster, readied)
 	}
 
 	var casts []compiledOffer
@@ -337,7 +342,7 @@ func (m *Manager) compileOffersFor(
 		var err error
 		casts, err = m.buildCastOffers(
 			ctx, enc, sessionID, member, spellTurnIdentity(sessionID, data.Encounter, clock), sheet,
-			roster, positions, holdings, resolutionCast, dependencyFailures,
+			roster, positions, holdings, resolutionCast, dependencyFailures, game,
 		)
 		if err != nil {
 			return nil, err
@@ -421,7 +426,7 @@ func (m *Manager) compileOffersFor(
 	// participation provider then removes only states it marks ineligible as an
 	// AttackTarget: Dying and Stabilized remain; Dead and Defeated do not. The
 	// executor regenerates this same offer, so it needs no second target rule.
-	candidates, err = filterAttackTargets(ctx, candidates, cast)
+	candidates, err = filterAttackTargets(ctx, candidates, cast, game)
 	if err != nil {
 		return nil, err
 	}
@@ -1265,9 +1270,9 @@ func buildTargetPreflight(
 }
 
 func filterAttackTargets(
-	ctx context.Context, candidates []targetPreflight, cast []resolution.Participant,
+	ctx context.Context, candidates []targetPreflight, cast []resolution.Participant, game *status.Game,
 ) ([]targetPreflight, error) {
-	participation, err := resolution.Participation(ctx, &resolution.ParticipationInput{Participants: cast})
+	participation, err := resolution.Participation(ctx, &resolution.ParticipationInput{Participants: cast, Game: game})
 	if err != nil {
 		return nil, fmt.Errorf("attack target participation: %w", translateResolution(err))
 	}

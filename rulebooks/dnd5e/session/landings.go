@@ -508,7 +508,12 @@ func (m *Manager) landCheck(
 		if err != nil {
 			return err
 		}
+		game, err := scope.game()
+		if err != nil {
+			return err
+		}
 		out, err = resolution.ResumeCheck(ctx, &resolution.CheckResumeInput{
+			Game:      game,
 			Pause:     w.Pause,
 			Answer:    answer,
 			Character: data,

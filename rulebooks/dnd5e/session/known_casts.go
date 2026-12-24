@@ -56,7 +56,7 @@ func knownCastCandidates(ctx context.Context, input *compileCastOfferInput, poli
 	answers, err := resolution.KnownCreatureTargets(ctx, &resolution.KnownCreatureTargetsInput{
 		Encounter: input.Encounter, CasterID: input.Member,
 		Candidates: ids, Participants: input.Participants, RangeFeet: input.Definition.Cast.RangeFeet,
-		StaleTargetPolicy: resolution.StaleTargetPolicy(policy),
+		StaleTargetPolicy: resolution.StaleTargetPolicy(policy), Game: input.Game,
 	})
 	if err != nil {
 		return nil, translateResolution(err)

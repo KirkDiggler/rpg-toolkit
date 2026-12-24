@@ -95,14 +95,14 @@ func (s moverSeam) Move(
 		return fmt.Errorf("move: mover %q: %w: %v", step.Mover, ErrInvalidWorld, err)
 	}
 
-	out, err := resolution.Resolve(ctx, s.m.resolutionInput(ctx, s.scope, resolutionAsk{
+	out, err := s.m.resolve(ctx, s.scope, resolutionAsk{
 		// THE VERB'S OWN ENCOUNTER, lent, post-step (rpg-project#753, T12).
 		Live:         enc,
 		Participants: cast,
 		// NO COST. A step is not a declared action; a reaction taken during
 		// it is charged by resolution at the one door as it is taken.
 		Machine: machine,
-	}))
+	})
 	if err != nil {
 		return fmt.Errorf("move: %w", translateResolution(err))
 	}

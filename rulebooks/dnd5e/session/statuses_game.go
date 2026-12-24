@@ -1,0 +1,241 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package session
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// THE GAME PER VERB (statuses-are-data, session task S1).
+//
+// A game's statuses are the rulebook's and the site's, joined by id
+// ([status.NewGame]). The two are kept differently, on purpose:
+//
+//   - the site's are compiled once, at Launch, and saved with the session
+//     ([SessionData.Statuses]); nothing writes them again, so a running game
+//     keeps the site statuses it started with, and an author's later edit
+//     reaches only games launched afterwards;
+//   - the rulebook's are never saved: every game is built over
+//     [status.Rulebook] as it is now, so a fix to the rules reaches a game
+//     already running.
+//
+// A verb builds its game once, at the first ask ([writeScope.game]), and
+// keeps it for that verb alone; no game outlives the verb that built it (S4).
+// A read that holds a session but no scope builds the same game with
+// [statusGameOf].
+
+// rulebookStatusIDs is the ids of the rulebook's statuses. A site status may
+// not take one of them: [status.NewGame] refuses the join, and a site's
+// `status:` word would read true for either.
+var rulebookStatusIDs = func() map[string]bool {
+	ids := map[string]bool{}
+	for _, st := range status.Rulebook() {
+		ids[st.Name] = true
+	}
+
+	return ids
+}()
+
+// statusGameOf builds the game of a session: the rulebook's statuses as they are
+// now and the site's as the session saved them at Launch. A nil session, or
+// one launched with no site statuses, is the rulebook's statuses alone.
+//
+// It joins and does not check: the site's statuses were checked whole when
+// the run launched ([launchStatuses]), and checking at every verb would
+// cost several milliseconds a verb.
+//
+// Errors: the join refuses ([status.NewGame]), as [ErrInvalidWorld].
+func statusGameOf(data *SessionData) (*status.Game, error) {
+	var site map[string]json.RawMessage
+	if data != nil {
+		site = data.Statuses
+	}
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	if err != nil {
+		return nil, fmt.Errorf("the game's statuses: %w: %v", ErrInvalidWorld, err)
+	}
+
+	return game, nil
+}
+
+// game is the verb's game: built at the first call over the session the
+// scope loaded ([statusGameOf]) and kept for the rest of the verb. A scope whose
+// standing seam keeps a facts memo shares the game kept there
+// ([standingSeam.statusGame]), so a verb builds one game whether a verb or a
+// seam asks first. Errors: those
+// of statusGameOf, each time it is asked, since a failed build is not kept.
+func (s *writeScope) game() (*status.Game, error) {
+	if s.standing.facts != nil {
+		return s.standing.statusGame()
+	}
+	if s.statusGame != nil {
+		return s.statusGame, nil
+	}
+	game, err := statusGameOf(s.data)
+	if err != nil {
+		return nil, err
+	}
+	s.statusGame = game
+
+	return game, nil
+}
+
+// launchStatuses is the site's statuses as a launch saves them
+// ([SessionData.Statuses]): every status a line of the site or one of its
+// table games can give, compiled with [status.CompileStatus] in id order and
+// joined into one map. [CheckContent] compiles them the same way, so a
+// studio's save and a launch refuse alike.
+//
+// Errors: the first refusal, as [ErrUnknownContent] naming the status and
+// its path.
+func launchStatuses(dungeon *dungeonspec.Compiled) (map[string]json.RawMessage, error) {
+	grants, pathOf := siteStatusesOf(dungeon)
+	joined := newSiteStatuses()
+	var refusals []StatusRefusal
+	for _, id := range sortedGrantIDs(grants) {
+		if rulebookStatusIDs[id] {
+			refusals = append(refusals, rulebookIDRefusal(id, pathOf(id)))
+			continue
+		}
+		refusals = append(refusals, joined.add(id, pathOf(id), grants[id])...)
+	}
+	refusals = append(refusals, joined.check(pathOf)...)
+	if len(refusals) > 0 {
+		r := refusals[0]
+		return nil, fmt.Errorf("%w: status %q at %s: %s", ErrUnknownContent, r.StatusID, r.Path, r.Message)
+	}
+
+	return joined.site, nil
+}
+
+// siteStatusesOf is every status the site can give, by id, and the path a
+// refusal about each names: a line's status at `statuses.<id>`, and one only
+// a table game gives at `games.<game>.<id>`. One id has one body: a line's,
+// or the first game's that gives it.
+func siteStatusesOf(dungeon *dungeonspec.Compiled) (map[string]encounter.StatusGrant, func(string) string) {
+	grants := siteStatusGrants(dungeon)
+	paths := map[string]string{}
+	for game, given := range gameStatusGivings(dungeon.GameTables) {
+		id := given.Status
+		if _, known := grants[id]; !known {
+			grants[id] = encounter.StatusGrant{ID: id, Status: given.Block}
+			paths[id] = "games." + game + "." + id
+		}
+	}
+	pathOf := func(id string) string {
+		if path, ok := paths[id]; ok {
+			return path
+		}
+
+		return "statuses." + id
+	}
+
+	return grants, pathOf
+}
+
+// rulebookIDRefusal is the refusal of a site status that takes a rulebook
+// status's id (rpg-project#1654).
+func rulebookIDRefusal(id, path string) StatusRefusal {
+	return StatusRefusal{StatusID: id, Path: path,
+		Message: fmt.Sprintf("`%s` is a condition of the rules; a site's own status needs another id", id)}
+}
+
+// siteStatuses is the site's statuses being joined: each compiled status's
+// entries ([status.CompileStatusOutput].Site), and which status put each
+// entry there, so a refusal about an entry names the status the author
+// wrote.
+type siteStatuses struct {
+	site  map[string]json.RawMessage
+	owner map[string]string
+}
+
+// newSiteStatuses is an empty join.
+func newSiteStatuses() *siteStatuses {
+	return &siteStatuses{site: map[string]json.RawMessage{}, owner: map[string]string{}}
+}
+
+// add compiles one site status and joins its entries. Nothing of a status
+// that is refused is joined. An entry another status already put there is
+// joined once when it is the same JSON, and refused when it differs.
+//
+// The concentrating status ([status.ConcentratingID]) that CompileStatus
+// writes beside a status that writes concentration is the one entry that
+// takes a rulebook id: the rulebook's own is kept and the site's is not
+// joined (session-plan Q3's recommendation; [status.NewGame] refuses a site
+// id that is a rulebook id).
+func (s *siteStatuses) add(id, path string, grant encounter.StatusGrant) []StatusRefusal {
+	compiled, err := status.CompileStatus(&status.CompileInput{ID: id, Status: grant.Status, Until: untilOf(grant.Until)})
+	if err != nil {
+		return []StatusRefusal{{StatusID: id, Path: path, Message: err.Error()}}
+	}
+	entries := map[string]json.RawMessage{}
+	var refusals []StatusRefusal
+	for _, key := range slices.Sorted(maps.Keys(compiled.Site)) {
+		text := compiled.Site[key]
+		if key == status.ConcentratingID && rulebookStatusIDs[key] {
+			continue
+		}
+		if rulebookStatusIDs[key] {
+			refusals = append(refusals, StatusRefusal{StatusID: id, Path: path,
+				Message: fmt.Sprintf("it compiles a status `%s`, and that id is a status of the rules", key)})
+			continue
+		}
+		if held, ok := s.site[key]; ok && !bytes.Equal(held, text) {
+			refusals = append(refusals, StatusRefusal{StatusID: id, Path: path,
+				Message: fmt.Sprintf("it compiles a status `%s` that status %q compiles differently", key, s.owner[key])})
+			continue
+		}
+		entries[key] = text
+	}
+	if len(refusals) > 0 {
+		return refusals
+	}
+	for key, text := range entries {
+		if _, ok := s.site[key]; !ok {
+			s.site[key], s.owner[key] = text, id
+		}
+	}
+
+	return nil
+}
+
+// check joins the site's statuses with the rulebook's and checks them whole
+// ([status.NewGame], [status.Game.Check]), since one status may name another.
+// Each problem is one refusal of the status the author wrote, found by the
+// id the problem starts with; one that names no joined entry is refused
+// under the empty id.
+func (s *siteStatuses) check(pathOf func(string) string) []StatusRefusal {
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: s.site})
+	if err != nil {
+		return []StatusRefusal{s.refusal(err, pathOf)}
+	}
+	var refusals []StatusRefusal
+	for _, problem := range game.Check() {
+		refusals = append(refusals, s.refusal(problem, pathOf))
+	}
+
+	return refusals
+}
+
+// refusal is problem as a refusal of the status whose entry it names.
+func (s *siteStatuses) refusal(problem error, pathOf func(string) string) StatusRefusal {
+	text := problem.Error()
+	for _, key := range slices.Sorted(maps.Keys(s.owner)) {
+		if strings.HasPrefix(text, key+":") || strings.Contains(text, fmt.Sprintf("%q", key)) {
+			id := s.owner[key]
+			return StatusRefusal{StatusID: id, Path: pathOf(id), Message: text}
+		}
+	}
+
+	return StatusRefusal{Message: text}
+}

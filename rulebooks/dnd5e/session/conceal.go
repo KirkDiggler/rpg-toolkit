@@ -182,7 +182,12 @@ func (m *Manager) resolveStagedCheckPoseable(
 	if err != nil {
 		return nil, err
 	}
+	game, err := scope.game()
+	if err != nil {
+		return nil, err
+	}
 	out, err := resolution.MakeCheck(staged.ctx, &resolution.CheckInput{
+		Game:       game,
 		Character:  staged.data,
 		Others:     others,
 		Approaches: approaches,
@@ -326,7 +331,12 @@ func (m *Manager) declineStagedOffer(
 	if err != nil {
 		return nil, err
 	}
+	game, err := scope.game()
+	if err != nil {
+		return nil, err
+	}
 	out, err := resolution.ResumeCheck(staged.ctx, &resolution.CheckResumeInput{
+		Game:      game,
 		Pause:     pause,
 		Answer:    resolution.Decline(),
 		Character: staged.data,

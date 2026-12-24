@@ -231,23 +231,27 @@ func (d compelledDriver) obey(
 	// THE VERB'S OWN ENCOUNTER, lent: resolution reads it rather than
 	// loading a second one from its data (rpg-project#753, T12).
 	lent := d.scope.enc
+	interaction, err := d.m.gameInput(d.ctx, d.scope, resolutionAsk{
+		// Machine is deliberately absent: the word is the machine, and
+		// Obey refuses an interaction that already carries one.
+		//
+		// The input carries this verb's compelled driver, this wrapper
+		// included, because resolutionInput is the one builder. That is
+		// safe: resolution never drives a turn. It reads the lent
+		// encounter and calls no encounter verb, so neither
+		// the driver nor the check resolver it carries is ever invoked.
+		Live:         lent,
+		Participants: cast,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("compelled turn %q: %w", member, err)
+	}
 	out, err := resolution.Obey(d.ctx, &resolution.ObeyInput{
-		Interaction: d.m.resolutionInput(d.ctx, d.scope, resolutionAsk{
-			// Machine is deliberately absent: the word is the machine, and
-			// Obey refuses an interaction that already carries one.
-			//
-			// The input carries this verb's compelled driver, this wrapper
-			// included, because resolutionInput is the one builder. That is
-			// safe: resolution never drives a turn. It reads the lent
-			// encounter and calls no encounter verb, so neither
-			// the driver nor the check resolver it carries is ever invoked.
-			Live:         lent,
-			Participants: cast,
-		}),
-		Member:   string(member),
-		CasterID: commanded.CasterID,
-		Word:     commanded.Word,
-		Source:   *refs.Conditions.Commanded(),
+		Interaction: interaction,
+		Member:      string(member),
+		CasterID:    commanded.CasterID,
+		Word:        commanded.Word,
+		Source:      *refs.Conditions.Commanded(),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("compelled turn %q: %w", member, translateResolution(err))

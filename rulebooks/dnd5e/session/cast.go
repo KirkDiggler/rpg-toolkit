@@ -422,7 +422,11 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 	if err != nil {
 		return nil, fmt.Errorf("cast: caster %q: %w: %v", in.Member, ErrBadCharacter, err)
 	}
-	participants, failures := m.compileResolutionCast(ctx, scope.data, roster, readied)
+	game, err := scope.game()
+	if err != nil {
+		return nil, fmt.Errorf("cast: %w", err)
+	}
+	participants, failures := m.compileResolutionCast(ctx, scope.data, game, roster, readied)
 	if len(failures) > 0 {
 		return nil, fmt.Errorf("cast: participant %q: %w: %v",
 			failures[0].member, ErrBadCharacter, failures[0].err)
@@ -431,7 +435,7 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 	// THE VERB'S OWN ENCOUNTER, lent: resolution reads it rather than
 	// loading a second one from its data (rpg-project#753, T12).
 	lent := scope.enc
-	out, err := resolution.Resolve(ctx, m.resolutionInput(ctx, scope, resolutionAsk{
+	out, err := m.resolve(ctx, scope, resolutionAsk{
 		Live:         lent,
 		Participants: participants,
 		Machine:      machine,
@@ -445,7 +449,7 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 			SpellTurn: spellTurnIdentity(scope.session, scope.data.Encounter, clock),
 			Turn:      &resolution.Turn{Number: clock.Round},
 		},
-	}))
+	})
 	if err != nil {
 		return nil, fmt.Errorf("cast: %w", translateResolution(err))
 	}

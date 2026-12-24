@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // sheetFactsMemo is one verb's sheet facts, each member's read at most once
@@ -48,6 +49,11 @@ import (
 // at every read ([sheetSeam.factsOf]).
 type sheetFactsMemo struct {
 	kept map[encounter.MemberID]encounter.SheetFacts
+
+	// game is the verb's game of statuses, which a sheet's facts are read
+	// with: built at the first read ([standingSeam.statusGame]) and kept for
+	// the verb. Nil until then.
+	game *status.Game
 }
 
 // newSheetFactsMemo returns an empty memo for one verb.

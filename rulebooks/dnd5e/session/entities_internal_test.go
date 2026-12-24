@@ -59,7 +59,7 @@ func TestProjectCharacterFoldsFromTheRecord(t *testing.T) {
 		Conditions:     []json.RawMessage{raw},
 	}
 
-	projected, err := projectCharacter(context.Background(), "unattached", record)
+	projected, err := projectCharacter(context.Background(), "unattached", record, nil)
 	require.NoError(t, err)
 
 	state := characterStateFrom(projected)
@@ -80,7 +80,7 @@ func TestProjectCharacterFoldsFromTheRecord(t *testing.T) {
 // with itself.
 func TestProjectCharacterRefusesARecordItCannotUse(t *testing.T) {
 	t.Run("no record at all", func(t *testing.T) {
-		projected, err := projectCharacter(context.Background(), "hero", nil)
+		projected, err := projectCharacter(context.Background(), "hero", nil, nil)
 
 		require.ErrorIs(t, err, ErrBadCharacter)
 		require.Nil(t, projected)
@@ -89,7 +89,7 @@ func TestProjectCharacterRefusesARecordItCannotUse(t *testing.T) {
 	t.Run("a record resolution refuses", func(t *testing.T) {
 		// No ID: the entry validates its participant, and a sheet with no ID
 		// cannot be read back out of the cast it was just put into.
-		projected, err := projectCharacter(context.Background(), "hero", &character.Data{})
+		projected, err := projectCharacter(context.Background(), "hero", &character.Data{}, nil)
 
 		require.ErrorIs(t, err, ErrBadCharacter)
 		require.Nil(t, projected)

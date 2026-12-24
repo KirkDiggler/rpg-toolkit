@@ -291,7 +291,12 @@ func (m *Manager) restOne(
 		return restResult{}, err
 	}
 
+	game, err := scope.game()
+	if err != nil {
+		return restResult{}, err
+	}
 	out, err := resolution.ShortRest(ctx, &resolution.ShortRestInput{
+		Game:      game,
 		Character: record,
 		HitDice:   rester.HitDice,
 		Roller:    &diceSeam{roller: m.dice},

@@ -16,6 +16,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -359,7 +360,7 @@ func templateFor(templates map[string]dungeonspec.TemplateSpec, ref string) *dun
 // matching on a package this seam exists to keep it away from (S2,
 // rpg-toolkit#1066).
 func projectCharacter(
-	ctx context.Context, id string, record *character.Data,
+	ctx context.Context, id string, record *character.Data, game *status.Game,
 ) (*resolution.ProjectCharacterOutput, error) {
 	if record == nil {
 		return nil, fmt.Errorf("character %q: %w: no record to project", id, ErrBadCharacter)
@@ -367,6 +368,7 @@ func projectCharacter(
 
 	projected, err := resolution.ProjectCharacter(ctx, &resolution.ProjectCharacterInput{
 		Character: record,
+		Game:      game,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("character %q: %w: %v", id, projectionSentinel(err), err)

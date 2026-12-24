@@ -80,12 +80,12 @@ func (s strikerSeam) Dash(ctx context.Context, enc *encounter.Encounter, member 
 	}
 
 	// THE VERB'S OWN ENCOUNTER, lent, mid-verb (rpg-project#753, T12).
-	out, err := resolution.Resolve(ctx, s.m.resolutionInput(ctx, s.scope, resolutionAsk{
+	out, err := s.m.resolve(ctx, s.scope, resolutionAsk{
 		Live:         enc,
 		Participants: cast,
 		Machine:      machine,
 		Cost:         &resolution.Cost{PayerID: string(member), Profile: price.Cost},
-	}))
+	})
 	if err != nil {
 		return fmt.Errorf("dash: %w", translateResolution(err))
 	}

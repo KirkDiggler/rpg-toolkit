@@ -180,7 +180,13 @@ func (m *Manager) equipUnseated(
 	if err != nil {
 		return nil, err
 	}
-	changed, err := resolution.Equip(ctx, &resolution.EquipInput{Character: record, Slot: slot, ItemID: item})
+	// UNSEATED, the character plays in no run: the game is the rulebook's
+	// statuses alone.
+	game, err := statusGameOf(nil)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := resolution.Equip(ctx, &resolution.EquipInput{Character: record, Slot: slot, ItemID: item, Game: game})
 	if err != nil {
 		return nil, translateResolution(err)
 	}
@@ -232,8 +238,12 @@ func (m *Manager) equipSeated(
 	if err != nil {
 		return nil, err
 	}
+	game, err := scope.game()
+	if err != nil {
+		return nil, err
+	}
 	changed, err := resolution.Equip(ctx, &resolution.EquipInput{
-		Character: record, Slot: slot, ItemID: item, Fight: fight, Others: others,
+		Character: record, Slot: slot, ItemID: item, Fight: fight, Others: others, Game: game,
 	})
 	if err != nil {
 		// PriceEquipment puts at most the remaining object interactions in

@@ -340,7 +340,11 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	if err != nil {
 		return nil, fmt.Errorf("activate: actor %q: %w: %v", in.Member, ErrBadCharacter, err)
 	}
-	cast, failures := m.compileResolutionCast(ctx, scope.data, roster, readied)
+	game, err := scope.game()
+	if err != nil {
+		return nil, fmt.Errorf("activate: %w", err)
+	}
+	cast, failures := m.compileResolutionCast(ctx, scope.data, game, roster, readied)
 	if len(failures) > 0 {
 		return nil, fmt.Errorf("activate: participant %q: %w: %v",
 			failures[0].member, ErrBadCharacter, failures[0].err)
@@ -351,12 +355,12 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	lent := scope.enc
 	// Cost is nil for a feature that spends for itself and the description's
 	// own price for one that carries a description — see this verb's own doc.
-	out, err := resolution.Resolve(ctx, m.resolutionInput(ctx, scope, resolutionAsk{
+	out, err := m.resolve(ctx, scope, resolutionAsk{
 		Live:         lent,
 		Participants: cast,
 		Machine:      machine,
 		Cost:         cost,
-	}))
+	})
 	if err != nil {
 		return nil, activateRefusal(err)
 	}

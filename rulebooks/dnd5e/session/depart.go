@@ -92,7 +92,11 @@ func (m *Manager) depart(ctx context.Context, scope *writeScope, leavers []strin
 		if err != nil {
 			return nil, err
 		}
-		left, err := resolution.Depart(ctx, &resolution.DepartInput{Character: record, Others: others})
+		game, err := scope.game()
+		if err != nil {
+			return nil, err
+		}
+		left, err := resolution.Depart(ctx, &resolution.DepartInput{Character: record, Others: others, Game: game})
 		if err != nil {
 			return nil, translateDepart(leaver, err)
 		}

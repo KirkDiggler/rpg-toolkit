@@ -893,7 +893,12 @@ func (m *Manager) askGiving(
 	if castErr != nil {
 		return nil, nil, castErr
 	}
+	game, err := scope.game()
+	if err != nil {
+		return nil, nil, err
+	}
 	in := &resolution.GiveStatusInput{
+		Game: game,
 		Interaction: m.resolutionInput(ctx, scope, resolutionAsk{
 			// Machine is absent: giving a status is its own machine.
 			Live:         scope.enc,
@@ -1253,7 +1258,12 @@ type CoinsRefusal struct {
 // site's content, asked without launching anything, so a studio's save can
 // refuse what a launch would. Today it is every status a line of the site
 // can give, compiled with the rules ([status.Compile]); a status the rules
-// refuse is one [StatusRefusal], in status id order. A status only a game gives
+// refuse is one [StatusRefusal], in status id order. A status that takes a
+// rulebook status's id is refused. Each status is also compiled as a launch
+// saves it ([launchStatuses], [status.CompileStatus]) and the site's statuses
+// are joined with the rulebook's and checked whole ([status.NewGame],
+// [status.Game.Check]); each refusal there is one more [StatusRefusal], the
+// whole-game ones after the rest. A status only a game gives
 // (a written game's `on[].give`) is read too, its
 // path `games.<game>.<status>`. A status that
 // compiles is then asked about the place each of its `relocate` pieces names:
@@ -1279,29 +1289,17 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 		return nil, fmt.Errorf("check content: %w", ErrNilInput)
 	}
 	out := &CheckContentOutput{}
-	grants := siteStatusGrants(in.Dungeon)
 	// One id has one body, but may have several givers. Keep the first path
 	// for refusals about the body and each giving for refusals about its giver.
-	paths := map[string]string{}
+	grants, pathOf := siteStatusesOf(in.Dungeon)
 	sheetless := propStatusGivings(&in.Dungeon.Field)
 	for game, given := range gameStatusGivings(in.Dungeon.GameTables) {
 		id := given.Status
-		path := "games." + game + "." + id
-		if _, known := grants[id]; !known {
-			grants[id] = encounter.StatusGrant{ID: id, Status: given.Block}
-			paths[id] = path
-		}
-		sheetless[id] = append(sheetless[id], StatusRefusal{StatusID: id, Path: path,
+		sheetless[id] = append(sheetless[id], StatusRefusal{StatusID: id, Path: "games." + game + "." + id,
 			Message: fmt.Sprintf("Status %q is kept up by its giver, but the table game %q has no sheet to keep it on. %s",
 				id, game, keptStatusAuthorRemedy)})
 	}
-	pathOf := func(id string) string {
-		if path, ok := paths[id]; ok {
-			return path
-		}
-
-		return "statuses." + id
-	}
+	joined := newSiteStatuses()
 	// The regions of the site are the ids the compiled field lists
 	// ([dungeonspec.Compiled].Field.Regions, each an [encounter.RegionInput]).
 	regions := map[string]bool{}
@@ -1309,14 +1307,14 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 		regions[r.ID] = true
 	}
 	for _, id := range sortedGrantIDs(grants) {
-		// A SITE STATUS MAY NOT TAKE A CONDITION'S ID (rpg-project#1654): the
-		// `status:` word reads a held condition by its id too, so a status of
-		// the site's own with that id would read true for either. Refused here,
-		// the one place every launch and every studio save asks, whether or not
+		// A SITE STATUS MAY NOT TAKE A RULEBOOK STATUS'S ID (rpg-project#1654):
+		// the `status:` word reads a held rulebook status by its id too, so a
+		// status of the site's own with that id would read true for either, and
+		// the game joins the two by id ([status.NewGame]). Refused here, the
+		// one place every launch and every studio save asks, whether or not
 		// the loader was handed the rulebook's names.
-		if readableConditions[id] {
-			out.Refusals = append(out.Refusals, StatusRefusal{StatusID: id, Path: pathOf(id),
-				Message: fmt.Sprintf("`%s` is a condition of the rules; a site's own status needs another id", id)})
+		if rulebookStatusIDs[id] {
+			out.Refusals = append(out.Refusals, rulebookIDRefusal(id, pathOf(id)))
 			continue
 		}
 		compiled, err := status.Compile(&status.CompileInput{ID: id, Status: grants[id].Status, Until: untilOf(grants[id].Until)})
@@ -1335,7 +1333,11 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 		if compiled.KeptByGiver {
 			out.Refusals = append(out.Refusals, sheetless[id]...)
 		}
+		// The status as a launch saves it ([launchStatuses]): compiled to the
+		// new status shape and joined with the others.
+		out.Refusals = append(out.Refusals, joined.add(id, pathOf(id), grants[id])...)
 	}
+	out.Refusals = append(out.Refusals, joined.check(pathOf)...)
 	out.Coins = siteCoinRefusals(in.Dungeon)
 	items := siteItemGrants(in.Dungeon)
 	ids := make([]string, 0, len(items))

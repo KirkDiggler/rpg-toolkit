@@ -4,6 +4,8 @@
 package session
 
 import (
+	"encoding/json"
+
 	"github.com/KirkDiggler/rpg-toolkit/npc"
 	"github.com/KirkDiggler/rpg-toolkit/play/interrupt"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -148,4 +150,13 @@ type SessionData struct {
 	// A session written before this field has no tables key and unmarshals to
 	// nil, which reads as "no tables" — so older sessions load unchanged.
 	Tables []tableplay.SittingData `json:"tables,omitempty"`
+
+	// Statuses are the site's statuses, compiled at Launch, by id: the JSON
+	// [status.GameInput].Site reads, the keeper's records and the group's
+	// statuses beside them ([launchStatuses]). Written once, at Launch, and
+	// never again, so a game keeps the site statuses it started with: an
+	// author's later edit reaches only games launched afterwards. The
+	// rulebook's statuses are never saved here; every verb reads them from
+	// [status.Rulebook], so a rules fix reaches a running game.
+	Statuses map[string]json.RawMessage `json:"statuses,omitempty"`
 }

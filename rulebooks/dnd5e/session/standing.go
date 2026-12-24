@@ -11,6 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Who is standing, answered where the sheets are.
@@ -104,6 +105,25 @@ type standingSeam struct {
 	// facts is this verb's sheet facts read once per member
 	// ([sheetFactsMemo]), shared by pointer like memo. Nil keeps nothing.
 	facts *sheetFactsMemo
+}
+
+// statusGame is the game of statuses the seam's session plays, which a
+// sheet's facts are read with: built once per verb and kept on the facts
+// memo ([sheetFactsMemo]), or built at every ask when there is no memo.
+// Errors: those of [statusGameOf].
+func (s standingSeam) statusGame() (*status.Game, error) {
+	if s.facts != nil && s.facts.game != nil {
+		return s.facts.game, nil
+	}
+	game, err := statusGameOf(s.data)
+	if err != nil {
+		return nil, err
+	}
+	if s.facts != nil {
+		s.facts.game = game
+	}
+
+	return game, nil
 }
 
 // liveEncounter is the slot [standingSeam.live] points at: nil until the

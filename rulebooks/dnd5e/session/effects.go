@@ -11,6 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // EffectState is how one effect bears on a declared action, as the player
@@ -120,6 +121,9 @@ type attachEffectsInput struct {
 	// Offers are Afford's compiled offers. Their declarations gain rows in
 	// place; nothing else on them is touched.
 	Offers []compiledOffer
+	// Game is the session's game of statuses ([statusGameOf]), which InformAttack
+	// loads the actor's held statuses from.
+	Game *status.Game
 }
 
 // attachEffects writes effect rows onto the declarations Afford compiled
@@ -169,7 +173,7 @@ func attachEffects(in *attachEffectsInput) error {
 			targets = append(targets, candidate.Member)
 		}
 		informed, err := resolution.InformAttack(&resolution.InformAttackInput{
-			Observed: observed, Actor: in.Actor, Attack: attack, Targets: targets,
+			Observed: observed, Actor: in.Actor, Attack: attack, Targets: targets, Game: in.Game,
 		})
 		if err != nil {
 			return fmt.Errorf("effect rows for %s: %w", offer.declaration.Verb, translateResolution(err))
