@@ -160,8 +160,19 @@ func (c *courier) contributionSource(src heldSource) contributions.Source {
 	return contributions.Source{Ref: status.RefOf(src.Status), Name: c.titleOf(src), SourceID: src.Holder}
 }
 
-// titleOf is src's title, or its name when its holder no longer holds it
-// or it has none.
+// titleOf is src's title: as its holder holds it, or, when it ended in this
+// call, as it was read before it ended ([courier.recordGone]) — a die taken
+// from a status its own drain ends (Resistance, Guidance) is settled after
+// the status is gone, and keeps its title. Its name when it has none.
 func (c *courier) titleOf(src heldSource) string {
-	return status.TitleOf(c.heldBy(src.Holder), src.Status)
+	if title := status.TitleOf(c.heldBy(src.Holder), src.Status); title != src.Status {
+		return title
+	}
+	for i := len(c.gone) - 1; i >= 0; i-- {
+		g := c.gone[i]
+		if g.Holder == src.Holder && g.Gone.Status == src.Status && g.Gone.Link == src.Link && g.Title != "" {
+			return g.Title
+		}
+	}
+	return src.Status
 }

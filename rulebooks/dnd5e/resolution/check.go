@@ -90,6 +90,10 @@ type CheckInput struct {
 	// no condition held, the call is on the statuses path ([callOnStatuses]);
 	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
+
+	// Chooser answers a status's offer made during this check on the
+	// statuses path (Guidance's die); nil takes every offer it can pay.
+	Chooser StatusChooser
 }
 
 // CheckOutput is the check's verdict. All of it is data.
@@ -228,6 +232,9 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 	// and not a lighter one — there is exactly one function that may do this,
 	// and this is a caller of it.
 	ctx = installTruth(ctx, nil, cast, nil)
+	if callShape(cast) == shapeStatuses {
+		return makeStatusCheck(ctx, in, checker, surf)
+	}
 
 	applied, modifier, skill, selErr := bestApproach(sheet, in.Approaches)
 	if selErr != nil {
