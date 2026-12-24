@@ -3,17 +3,16 @@ package features_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -54,77 +53,51 @@ func (s *RecklessAttackTestSuite) TestCanActivate_Always() {
 }
 
 func (s *RecklessAttackTestSuite) TestRecklessAttackRefusedWhileAlreadyReckless() {
-	s.character.conditions = []dnd5eEvents.ConditionBehavior{
-		conditions.NewRecklessAttackCondition(s.character.GetID()),
-	}
+	s.character.statuses = []status.Data{{ID: "reckless_attack"}}
 
 	err := s.feature.CanActivate(s.ctx, s.character, features.FeatureInput{})
 	s.Require().Error(err)
 	s.Equal(rpgerr.CodeConflictingState, rpgerr.GetCode(err))
 	s.Contains(err.Error(), "already attacking recklessly")
 
-	published := 0
-	_, subErr := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-		func(context.Context, dnd5eEvents.ConditionAppliedEvent) error { published++; return nil })
-	s.Require().NoError(subErr)
-	s.Require().Error(s.feature.Activate(s.ctx, s.character, features.FeatureInput{Bus: s.bus}))
-	s.Zero(published, "a refused Reckless Attack applies no second condition")
+	described, ok := s.feature.(features.Described)
+	s.Require().True(ok)
+	definition, err := described.Definition(s.character)
+	s.Require().Error(err, "the description refuses as the row does")
+	s.Nil(definition)
+	s.Equal(rpgerr.CodeConflictingState, rpgerr.GetCode(err))
 }
 
-func (s *RecklessAttackTestSuite) TestActivate_PublishesConditionAppliedEvent() {
-	// Subscribe to ConditionAppliedTopic to verify the feature publishes correctly
-	var receivedEvent *dnd5eEvents.ConditionAppliedEvent
-	topic := dnd5eEvents.ConditionAppliedTopic.On(s.bus)
-	_, err := topic.Subscribe(s.ctx, func(_ context.Context, event dnd5eEvents.ConditionAppliedEvent) error {
-		receivedEvent = &event
-		// Simulate what the character manager does: apply the condition to the bus
-		return event.Condition.Apply(s.ctx, s.bus)
-	})
+// TestRecklessAttackGivesItsStatus: a free action whose description gives its
+// user the rulebook's reckless_attack status, which the rulebook game takes.
+func (s *RecklessAttackTestSuite) TestRecklessAttackGivesItsStatus() {
+	described, ok := s.feature.(features.Described)
+	s.Require().True(ok, "Reckless Attack is used from its description")
+
+	definition, err := described.Definition(s.character)
+
 	s.Require().NoError(err)
+	s.Equal(*refs.Features.RecklessAttack(), definition.Ref)
+	s.Nil(definition.Cost, "it costs nothing")
+	s.Require().NotNil(definition.Effect)
+	s.Equal(actions.EffectSelf, definition.Effect.To)
+	s.Equal(&actions.StatusGiving{ID: "reckless_attack"}, definition.Effect.Status)
+	s.Require().NoError(definition.Validate())
+	id, onUser := definition.RulebookStatusOnUser()
+	s.True(onUser)
+	s.Equal("reckless_attack", id)
 
-	// Activate Reckless Attack
-	err = s.feature.Activate(s.ctx, s.character, features.FeatureInput{
-		Bus: s.bus,
-	})
+	given, err := giveRulebookStatus(s.T(), definition.Effect.Status)
 	s.Require().NoError(err)
-
-	// Verify ConditionAppliedEvent was published with correct fields
-	s.Require().NotNil(receivedEvent, "Should publish ConditionAppliedEvent")
-	s.Equal(refs.Conditions.RecklessAttack(), receivedEvent.Condition.Ref())
-	s.Equal(dnd5eEvents.ConditionSourceFeature, receivedEvent.Source)
-	s.Equal(s.character.GetID(), receivedEvent.Target.GetID())
-	s.Require().NotNil(receivedEvent.Condition, "Should include condition behavior")
-
-	// Verify the condition is active by checking attack chain
-	attackEvent := dnd5eEvents.AttackChainEvent{
-		AttackerID: s.character.GetID(),
-		TargetID:   "goblin-1",
-		Frame: contributions.Frame{
-			Actor:  s.character.GetID(),
-			Target: contributions.Known("goblin-1"),
-			Action: contributions.ActionFacts{
-				Roll:        contributions.Known(contributions.RollKindAttack),
-				Melee:       contributions.Known(true),
-				Opportunity: contributions.Known(false),
-			},
-		},
-	}
-
-	attackChain := events.NewStagedChain[dnd5eEvents.AttackChainEvent](combat.ModifierStages)
-	attackTopic := dnd5eEvents.AttackChain.On(s.bus)
-	modifiedChain, err := attackTopic.PublishWithChain(s.ctx, attackEvent, attackChain)
-	s.Require().NoError(err)
-
-	finalEvent, err := modifiedChain.Execute(s.ctx, attackEvent)
-	s.Require().NoError(err)
-
-	s.Require().NotEmpty(finalEvent.AdvantageSources, "Should have advantage after activation")
-	s.Equal("Reckless Attack", finalEvent.AdvantageSources[0].Reason)
+	s.Equal(status.Data{ID: "reckless_attack"}, given)
 }
 
-func (s *RecklessAttackTestSuite) TestActivate_FailsWithoutBus() {
-	err := s.feature.Activate(s.ctx, s.character, features.FeatureInput{})
-	s.Require().Error(err, "Should fail without event bus")
+// TestTheFeaturesOwnCodeRefuses: Reckless Attack is used from its
+// description; its Activate gives nothing.
+func (s *RecklessAttackTestSuite) TestTheFeaturesOwnCodeRefuses() {
+	err := s.feature.Activate(s.ctx, s.character, features.FeatureInput{Bus: s.bus})
+	s.Require().Error(err)
+	s.True(errors.Is(err, features.ErrUsedFromItsDescription), "got %v", err)
 }
 
 func (s *RecklessAttackTestSuite) TestToJSON() {

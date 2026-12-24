@@ -7,116 +7,132 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-type conditionHolder struct {
-	held []dnd5eEvents.ConditionBehavior
+// statusesHolder reports the statuses it holds, as a character or a monster
+// does.
+type statusesHolder struct {
+	held []status.Data
 }
 
-func (h *conditionHolder) GetID() string                                  { return "holder-1" }
-func (h *conditionHolder) GetType() core.EntityType                       { return EntityTypeFeature }
-func (h *conditionHolder) GetConditions() []dnd5eEvents.ConditionBehavior { return h.held }
+func (h *statusesHolder) GetID() string            { return "holder-1" }
+func (h *statusesHolder) GetType() core.EntityType { return EntityTypeFeature }
+func (h *statusesHolder) Statuses() []status.Data  { return h.held }
 
-// mute holds no way to report its conditions.
+// mute holds no way to report its statuses.
 type mute struct{}
 
 func (mute) GetID() string            { return "mute-1" }
 func (mute) GetType() core.EntityType { return EntityTypeFeature }
 
-func ragingCondition(t *testing.T) dnd5eEvents.ConditionBehavior {
-	t.Helper()
-	built, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{
-		Ref: refs.Conditions.Raging().String(), Config: json.RawMessage(`{"damage_bonus":{"fixed":2}}`), MemberID: "holder-1",
-		Origin: &dnd5eEvents.ConditionOrigin{Ref: *refs.Features.Rage(), EntityID: "holder-1"},
-	})
-	require.NoError(t, err)
-	return built.Condition
+// raging is the raging status as a sheet saves it.
+func raging() status.Data {
+	return status.Data{ID: "raging", With: map[string]any{"damage_bonus": 2}}
 }
 
-func rageDescription(t *testing.T) *actions.Definition {
-	t.Helper()
-	d, err := describeRageFor(t, `{"damage_bonus": 2}`, map[coreResources.ResourceKey]int{"ring:charges": 1})
-	require.NoError(t, err)
+// RefuseHeldStatusSuite asks whether a description's rulebook status is
+// already held, of a live holder and of a stored sheet.
+type RefuseHeldStatusSuite struct {
+	suite.Suite
+}
+
+func TestRefuseHeldStatusSuite(t *testing.T) { suite.Run(t, new(RefuseHeldStatusSuite)) }
+
+func (s *RefuseHeldStatusSuite) rage() *actions.Definition {
+	return s.describe(*refs.Features.Rage(), `{"damage_bonus": 2}`, map[coreResources.ResourceKey]int{"ring:charges": 1})
+}
+
+func (s *RefuseHeldStatusSuite) heal() *actions.Definition {
+	return s.describe(*refs.Features.SecondWind(), `{"level":1}`, nil)
+}
+
+func (s *RefuseHeldStatusSuite) describe(ref core.Ref, params string, pools map[coreResources.ResourceKey]int) *actions.Definition {
+	d, err := DescribeFromRef(&DescribeFromRefInput{Ref: ref, Parameters: json.RawMessage(params), Giver: rageItemGiver(s.T()), Pools: pools})
+	s.Require().NoError(err)
 	return d
 }
 
-func describeFor(t *testing.T, ref core.Ref, params string, pools map[coreResources.ResourceKey]int) *actions.Definition {
-	t.Helper()
-	d, err := DescribeFromRef(&DescribeFromRefInput{Ref: ref, Parameters: json.RawMessage(params), Giver: rageItemGiver(t), Pools: pools})
-	require.NoError(t, err)
-	return d
-}
-
-// Test 1: which status. Fails before the change (no such method); not a pin.
-func TestStatusOnUserNamesTheStatusADescriptionPutsOnItsUser(t *testing.T) {
-	rage := rageDescription(t)
-	ref, ok := rage.StatusOnUser()
-	assert.True(t, ok)
-	assert.Equal(t, *refs.Conditions.Raging(), ref)
+// Which status: a rage gives its user raging by id; a heal, an action surge,
+// an attack and a status given to another give the user none.
+func (s *RefuseHeldStatusSuite) TestRulebookStatusOnUserNamesWhatADescriptionGivesItsUser() {
+	id, ok := s.rage().RulebookStatusOnUser()
+	s.True(ok)
+	s.Equal("raging", id)
 
 	for name, d := range map[string]*actions.Definition{
-		"second wind":  describeFor(t, *refs.Features.SecondWind(), `{"level":1}`, nil),
-		"action surge": describeFor(t, *refs.Features.ActionSurge(), `{}`, map[coreResources.ResourceKey]int{"ring:charges": 1}),
+		"second wind":  s.heal(),
+		"action surge": s.describe(*refs.Features.ActionSurge(), `{}`, map[coreResources.ResourceKey]int{"ring:charges": 1}),
 		"an attack": {Ref: core.Ref{Module: "dnd5e", Type: "actions", ID: "strike"}, Name: "Strike",
 			Attack: &actions.AttackProfile{}},
-		"a status put on another": {Effect: &actions.EffectProfile{To: actions.EffectTarget("another"),
-			Condition: &actions.ConditionApplication{Ref: *refs.Conditions.Raging()}}},
+		"a status given to another": {Effect: &actions.EffectProfile{To: actions.EffectOther,
+			Status: &actions.StatusGiving{ID: "inspired"}}},
 	} {
-		_, ok := d.StatusOnUser()
-		assert.False(t, ok, name)
+		_, ok := d.RulebookStatusOnUser()
+		s.False(ok, name)
 	}
 }
 
-// Test 2: the question, live.
-func TestRefuseHeldStatusAsksALiveHolder(t *testing.T) {
-	rage := rageDescription(t)
-	heal := describeFor(t, *refs.Features.SecondWind(), `{"level":1}`, nil)
-	raging := &conditionHolder{held: []dnd5eEvents.ConditionBehavior{ragingCondition(t)}}
+// The question, live: a holder of raging is refused a rage, in the status's
+// own words; a holder of nothing is not; a heal is not refused while she
+// rages; a holder that cannot report its statuses is refused.
+func (s *RefuseHeldStatusSuite) TestRefuseHeldStatusAsksALiveHolder() {
+	holding := &statusesHolder{held: []status.Data{raging()}}
 
-	assert.NoError(t, RefuseHeldStatus(&RefuseHeldStatusInput{Definition: rage, Holder: &conditionHolder{}}))
+	s.NoError(RefuseHeldStatus(&RefuseHeldStatusInput{Definition: s.rage(), Holder: &statusesHolder{}}))
 
-	err := RefuseHeldStatus(&RefuseHeldStatusInput{Definition: rage, Holder: raging})
-	require.Error(t, err)
-	assert.Equal(t, "already raging", err.Error())
-	assert.Equal(t, rpgerr.CodeConflictingState, rpgerr.GetCode(err))
+	err := RefuseHeldStatus(&RefuseHeldStatusInput{Definition: s.rage(), Holder: holding})
+	s.Require().Error(err)
+	s.Equal("already raging", err.Error())
+	s.Equal(rpgerr.CodeConflictingState, rpgerr.GetCode(err))
 
-	assert.NoError(t, RefuseHeldStatus(&RefuseHeldStatusInput{Definition: heal, Holder: raging}),
-		"a description that puts no status on its user is not refused while she rages")
+	s.NoError(RefuseHeldStatus(&RefuseHeldStatusInput{Definition: s.heal(), Holder: holding}),
+		"a description that gives its user no status is not refused while she rages")
 
-	assert.Error(t, RefuseHeldStatus(&RefuseHeldStatusInput{Definition: rage, Holder: mute{}}),
-		"a holder that cannot report its conditions is refused")
+	err = RefuseHeldStatus(&RefuseHeldStatusInput{Definition: s.rage(), Holder: mute{}})
+	s.Require().Error(err, "a holder that cannot report its statuses is refused")
+	s.Contains(err.Error(), "owner does not expose its statuses")
 }
 
-// Test 3: the question, stored.
-func TestRefuseHeldStatusStoredAsksAStoredSheet(t *testing.T) {
-	rage := rageDescription(t)
-	blob, err := ragingCondition(t).ToJSON()
-	require.NoError(t, err)
+// The question, stored: raging among the sheet's statuses refuses a rage; a
+// sheet holding another status or none does not.
+func (s *RefuseHeldStatusSuite) TestRefuseHeldStatusStoredAsksAStoredSheet() {
+	err := RefuseHeldStatusStored(&RefuseHeldStatusStoredInput{Definition: s.rage(), Statuses: []status.Data{raging()}})
+	s.Require().Error(err)
+	s.Equal("already raging", err.Error())
+	s.Equal(rpgerr.CodeConflictingState, rpgerr.GetCode(err))
 
-	err = RefuseHeldStatusStored(&RefuseHeldStatusStoredInput{Definition: rage, Stored: []json.RawMessage{blob}})
-	require.Error(t, err)
-	assert.Equal(t, "already raging", err.Error())
-	assert.Equal(t, rpgerr.CodeConflictingState, rpgerr.GetCode(err))
-
-	assert.NoError(t, RefuseHeldStatusStored(&RefuseHeldStatusStoredInput{Definition: rage}))
-
-	err = RefuseHeldStatusStored(&RefuseHeldStatusStoredInput{Definition: rage, Stored: []json.RawMessage{json.RawMessage(`not json`)}})
-	require.Error(t, err, "a list HoldsRef cannot read is an error, not nil")
-	assert.NotEqual(t, rpgerr.CodeConflictingState, rpgerr.GetCode(err))
+	s.NoError(RefuseHeldStatusStored(&RefuseHeldStatusStoredInput{Definition: s.rage()}))
+	s.NoError(RefuseHeldStatusStored(&RefuseHeldStatusStoredInput{
+		Definition: s.rage(), Statuses: []status.Data{{ID: "reckless_attack"}},
+	}))
 }
 
-// A status with no display reads by its ref.
-func TestAHeldStatusWithNoDisplayReadsByItsRef(t *testing.T) {
-	ref := core.Ref{Module: "dnd5e", Type: "conditions", ID: "no_such_status"}
-	assert.Equal(t, "already holding dnd5e:conditions:no_such_status", heldStatusReason(ref))
+// The reason is the rulebook status's title; an id the rulebook does not
+// have reads by its id.
+func (s *RefuseHeldStatusSuite) TestTheReasonIsTheStatusTitle() {
+	s.Equal("already raging", heldStatusReason("raging"))
+	s.Equal("already reckless attack", heldStatusReason("reckless_attack"))
+	s.Equal("already holding no_such_status", heldStatusReason("no_such_status"))
+}
+
+// TestRefuseWhileRagingReadsStatuses: Rage itself refuses an owner holding
+// raging among its statuses, whatever conditions it carries.
+func (s *RefuseHeldStatusSuite) TestRefuseWhileRagingReadsStatuses() {
+	err := refuseWhileHolding(&refuseWhileHoldingInput{
+		Owner: &statusesHolder{held: []status.Data{raging()}}, ID: ragingStatus, Reason: heldStatusReason(ragingStatus),
+	})
+	s.Require().Error(err)
+	s.Equal("already raging", err.Error())
+
+	s.NoError(refuseWhileHolding(&refuseWhileHoldingInput{
+		Owner: &statusesHolder{held: []status.Data{{ID: "dodging"}}}, ID: ragingStatus, Reason: heldStatusReason(ragingStatus),
+	}))
 }

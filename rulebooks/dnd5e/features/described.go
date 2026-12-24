@@ -26,3 +26,6 @@ var ErrUsedFromItsDescription = errors.New(
 var _ Described = (*SecondWind)(nil)
 var _ Described = (*ActionSurge)(nil)
 var _ Described = (*Rage)(nil)
+var _ Described = (*RecklessAttack)(nil)
+var _ Described = (*StepOfTheWind)(nil)
+var _ Described = (*BardicInspiration)(nil)

@@ -10,15 +10,20 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	dnd5eCombat "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 )
 
-// StepOfTheWind represents the monk's Step of the Wind feature.
-// It implements core.Action[FeatureInput] for activation.
-// When activated, consumes 1 Ki point and allows the monk to take the Disengage or Dash action as a bonus action.
+// StepOfTheWind represents the monk's Step of the Wind feature: a bonus action
+// and 1 ki point to Disengage, giving its user the rulebook's disengaging
+// status. It is used from its description ([StepOfTheWind.Definition]), not
+// from its own code.
+//
+// Its Dash half is not described: the old Dash branch only published a
+// telemetry event (StepOfTheWindActivatedEvent) and gave no movement, so no
+// rule is lost; Dash arrives with a description of its own.
 type StepOfTheWind struct {
 	id          string
 	name        string
@@ -78,76 +83,44 @@ func (s *StepOfTheWind) CanActivate(_ context.Context, owner core.Entity, _ Feat
 	return nil
 }
 
-// Activate implements core.Action[FeatureInput]
-func (s *StepOfTheWind) Activate(ctx context.Context, owner core.Entity, input FeatureInput) error {
-	// Check if we can activate
-	if err := s.CanActivate(ctx, owner, input); err != nil {
-		return err
+// disengagingStatus is the id of the rulebook status Disengage gives its user
+// (status.Rulebook's disengaging). It has no hole to fill.
+const disengagingStatus = "disengaging"
+
+// Definition describes Step of the Wind as data: a bonus action and 1 ki
+// point, to give its user the disengaging status. This is the one way to use
+// it: the resolver pays the cost at the gate and gives the status, and
+// [StepOfTheWind.Activate] refuses. An empty ki pool is not refused here; the
+// gate refuses that payment.
+func (s *StepOfTheWind) Definition(_ core.Entity) (*actions.Definition, error) {
+	name := s.name
+	if name == "" {
+		name = "Step of the Wind"
 	}
-
-	// Cast owner to ResourceAccessor to consume Ki
-	accessor, ok := owner.(coreResources.ResourceAccessor)
-	if !ok {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "owner does not implement ResourceAccessor")
+	definition := &actions.Definition{
+		Ref:         *refs.Features.StepOfTheWind(),
+		Name:        name,
+		Description: s.Description(),
+		Cost: &dnd5eCombat.SpendProfile{
+			Slots: map[combat.ActionType]int{combat.ActionBonus: 1},
+			Pools: map[coreResources.ResourceKey]int{resources.Ki: 1},
+		},
+		Effect: &actions.EffectProfile{
+			To: actions.EffectSelf, Status: &actions.StatusGiving{ID: disengagingStatus},
+		},
 	}
-
-	// Consume 1 Ki point
-	if err := accessor.UseResource(resources.Ki, 1); err != nil {
-		return rpgerr.Wrapf(err, "failed to use ki for step of the wind")
+	if err := definition.Validate(); err != nil {
+		return nil, rpgerr.Wrapf(err, "step of the wind description is invalid")
 	}
+	return definition, nil
+}
 
-	// Determine which action to take (defaults to "disengage" if not specified)
-	action := input.Action
-	if action == "" {
-		action = "disengage"
-	}
-
-	// Validate action choice
-	if action != "disengage" && action != "dash" {
-		return rpgerr.Newf(rpgerr.CodeInvalidArgument, "invalid action: %s (must be 'disengage' or 'dash')", action)
-	}
-
-	if input.Bus != nil {
-		// Wave 2.11e (#666 Q1=(a)): toolkit-side rule application for the
-		// disengage branch. Applying DisengagingCondition here lets the
-		// monk's bonus-action Disengage suppress OAs end-to-end without
-		// rpg-api needing to know "Step of the Wind activated" means
-		// "apply DisengagingCondition" (boundary smell). The "dash"
-		// branch stays event-only; Dash itself doesn't suppress OAs in
-		// 5e, and the Dash action is not part of Wave 2.11e's scope.
-		if action == "disengage" {
-			// Published rather than applied, for Disengage's reason
-			// (rpg-toolkit#1272): a direct Apply reaches the interaction's bus
-			// and never the owner's sheet, so the condition dies with the call.
-			// Not reachable by a player yet — Step of the Wind is monk level 2
-			// — and fixed here anyway, because leaving one copy of a defect
-			// behind is how it comes back.
-			condition := conditions.NewDisengagingCondition(owner.GetID())
-			topic := dnd5eEvents.ConditionAppliedTopic.On(input.Bus)
-			if err := topic.Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
-				Target:    owner,
-				Source:    dnd5eEvents.ConditionSourceFeature,
-				Condition: condition,
-			}); err != nil {
-				return rpgerr.Wrapf(err, "failed to publish disengaging condition")
-			}
-		}
-
-		// Telemetry event for the game server — kept after the condition
-		// application so any stream consumers (UI, audit log) see the
-		// activation regardless of which branch was taken.
-		topic := dnd5eEvents.StepOfTheWindActivatedTopic.On(input.Bus)
-		err := topic.Publish(ctx, dnd5eEvents.StepOfTheWindActivatedEvent{
-			CharacterID: owner.GetID(),
-			Action:      action,
-			Source:      refs.Features.StepOfTheWind().ID,
-		})
-		if err != nil {
-			return rpgerr.Wrapf(err, "failed to publish step of the wind event")
-		}
-	}
-
-	return nil
+// Activate implements core.Action[FeatureInput] by refusing: Step of the Wind
+// is used from its description. Build the action with
+// [StepOfTheWind.Definition]; the resolver pays its cost and gives the status.
+// Nothing here spends, gives or publishes.
+func (s *StepOfTheWind) Activate(_ context.Context, _ core.Entity, _ FeatureInput) error {
+	return rpgerr.Wrapf(ErrUsedFromItsDescription, "step of the wind")
 }
 
 // loadJSON loads Step of the Wind state from JSON

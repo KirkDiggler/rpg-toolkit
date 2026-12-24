@@ -12,30 +12,26 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	dnd5eCombat "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 )
 
-// BardicInspiration is the bard's level-1 feature: a bonus action that hands
-// an ally a die.
-//
-// # It grants across entities, and it is the second thing that does
-//
-// Help is the first (combatabilities/help.go): the ability publishes a
-// ConditionAppliedEvent naming a target OTHER than the activator, and the
-// recipient's own SheetKeeper is what applies it. This takes the same path,
-// which is why it needs no new machinery to put a condition on somebody else's
-// sheet.
+// BardicInspiration is the bard's level-1 feature: a bonus action and one use
+// that gives another creature the rulebook's inspired status with its die.
+// It is used from its description ([BardicInspiration.Definition]), not from
+// its own code: the description's effect lands on another creature
+// ([actions.EffectOther]), named when it is used, and the courier fills who
+// gave it.
 //
 // # What it does not do is decide whether the ally is reachable
 //
 // Range, line of sight, whether the ally is standing, and whether they already
 // hold a die are all questions about the BOARD, and only the session holds
-// positions and sight. This feature is handed a target and grants to it; the
-// candidate universe upstream is where a target 65 feet away is refused, with
-// a reason a player can read.
+// positions and sight. The candidate universe upstream is where a target 65
+// feet away, or the bard herself (RAW: "a creature other than you"), is
+// refused, with a reason a player can read.
 type BardicInspiration struct {
 	id   string
 	name string
@@ -49,13 +45,27 @@ type BardicInspirationData struct {
 	Name string    `json:"name"`
 }
 
+// inspiredStatus is the id of the rulebook status Bardic Inspiration gives
+// (status.Rulebook's inspired), and inspiredDie the hole its die fills.
+const (
+	inspiredStatus = "inspired"
+	inspiredDie    = "die"
+)
+
+// InspirationDie is the die a level-1 bard's inspiration gives: a d6 until the
+// die grows with the bard's level.
+const InspirationDie = "1d6"
+
+// InspirationName is what the die is called wherever a player is shown it.
+const InspirationName = "Bardic Inspiration"
+
 // NewBardicInspiration creates the feature. It holds no character id because
 // it owns no state about one: the uses are a Character resource and the die
 // lands on whoever is targeted, so there is nothing here to key by owner.
 func NewBardicInspiration() *BardicInspiration {
 	return &BardicInspiration{
 		id:   refs.Features.BardicInspiration().ID,
-		name: conditions.InspiredName,
+		name: InspirationName,
 	}
 }
 
@@ -96,14 +106,14 @@ func (b *BardicInspiration) Status(in *StatusInput) (*StatusOutput, error) {
 	}
 	name := b.name
 	if name == "" {
-		name = conditions.InspiredName
+		name = InspirationName
 	}
 	return &StatusOutput{Status: &Status{
 		Ref:  *refs.Features.BardicInspiration(),
 		Name: name,
 		Resource: &ResourceStatus{
 			Key:     resources.Inspiration,
-			Name:    conditions.InspiredName,
+			Name:    InspirationName,
 			Current: current,
 			Maximum: maximum,
 		},
@@ -129,51 +139,44 @@ func (b *BardicInspiration) CanActivate(_ context.Context, owner core.Entity, _ 
 	return nil
 }
 
-// Activate spends one use and publishes the die onto the ally's sheet.
-//
-// The order is spend-then-publish, and it is the order that fails safely: a
-// publish that errors leaves a use spent on a grant that did not land, which
-// the caller reports; a grant that landed with nothing spent would be a free
-// die nobody could find. The action slot is not touched here — the Character
-// consumes it around this call, as it does for every feature.
-func (b *BardicInspiration) Activate(ctx context.Context, owner core.Entity, input FeatureInput) error {
-	if err := b.CanActivate(ctx, owner, input); err != nil {
-		return err
+// Definition describes Bardic Inspiration as data: a bonus action and one
+// inspiration use, to give another creature the inspired status with the die
+// [InspirationDie]. This is the one way to use it: the resolver pays the cost
+// at the gate and gives the status to the creature named, and
+// [BardicInspiration.Activate] refuses. An empty pool is not refused here;
+// the gate refuses that payment.
+func (b *BardicInspiration) Definition(_ core.Entity) (*actions.Definition, error) {
+	name := b.name
+	if name == "" {
+		name = InspirationName
 	}
-	if input.Bus == nil {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "event bus required for bardic inspiration")
+	definition := &actions.Definition{
+		Ref:         *refs.Features.BardicInspiration(),
+		Name:        name,
+		Description: b.Description(),
+		Cost: &dnd5eCombat.SpendProfile{
+			Slots: map[combat.ActionType]int{combat.ActionBonus: 1},
+			Pools: map[coreResources.ResourceKey]int{resources.Inspiration: 1},
+		},
+		Effect: &actions.EffectProfile{
+			To: actions.EffectOther,
+			Status: &actions.StatusGiving{
+				ID: inspiredStatus, With: map[string]any{inspiredDie: InspirationDie},
+			},
+		},
 	}
-	if input.Target == nil {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "target ally required for bardic inspiration")
+	if err := definition.Validate(); err != nil {
+		return nil, rpgerr.Wrapf(err, "bardic inspiration description is invalid")
 	}
-	if input.Target.GetID() == owner.GetID() {
-		// RAW: "a creature other than yourself". Refused here as well as in
-		// the candidate universe above, because this is the one place that
-		// holds both identities at once and a self-grant that got this far
-		// would spend a use on nothing.
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "bardic inspiration cannot target yourself")
-	}
+	return definition, nil
+}
 
-	accessor, ok := owner.(coreResources.ResourceAccessor)
-	if !ok {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "owner does not implement ResourceAccessor")
-	}
-	if err := accessor.UseResource(resources.Inspiration, 1); err != nil {
-		return rpgerr.Wrapf(err, "failed to spend bardic inspiration")
-	}
-
-	inspired := conditions.NewInspiredCondition(
-		input.Target.GetID(), owner.GetID(), conditions.InspiredDie,
-	)
-	if err := dnd5eEvents.ConditionAppliedTopic.On(input.Bus).Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:    input.Target,
-		Source:    dnd5eEvents.ConditionSourceFeature,
-		Condition: inspired,
-	}); err != nil {
-		return rpgerr.Wrapf(err, "failed to publish inspired condition")
-	}
-
-	return nil
+// Activate implements core.Action[FeatureInput] by refusing: Bardic
+// Inspiration is used from its description. Build the action with
+// [BardicInspiration.Definition]; the resolver pays its cost and gives the
+// status. Nothing here spends, gives or publishes.
+func (b *BardicInspiration) Activate(_ context.Context, _ core.Entity, _ FeatureInput) error {
+	return rpgerr.Wrapf(ErrUsedFromItsDescription, "bardic inspiration")
 }
 
 // ToJSON converts the feature to JSON for persistence.
@@ -198,7 +201,7 @@ func (b *BardicInspiration) loadJSON(data json.RawMessage) error {
 	}
 	b.name = stored.Name
 	if b.name == "" {
-		b.name = conditions.InspiredName
+		b.name = InspirationName
 	}
 	return nil
 }

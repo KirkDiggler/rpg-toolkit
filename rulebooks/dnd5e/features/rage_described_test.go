@@ -5,7 +5,6 @@ package features
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
@@ -18,10 +17,9 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // RageDescribedSuite pins the description a barbarian's Rage compiles to and
@@ -63,10 +61,10 @@ func (s *RageDescribedSuite) TestABarbariansDescription() {
 	s.Require().NotNil(definition.Effect)
 	s.Equal(actions.EffectSelf, definition.Effect.To)
 	s.Nil(definition.Effect.Healing, "rage heals nobody")
-	s.Require().NotNil(definition.Effect.Condition)
-	s.Equal(*refs.Conditions.Raging(), definition.Effect.Condition.Ref)
-	s.JSONEq(`{"damage_bonus":{"barbarian_level":true}}`, string(definition.Effect.Condition.Parameters),
-		"the bonus is read from her level when she strikes: no number is written")
+	s.Nil(definition.Effect.Condition, "rage gives a status, not a condition")
+	s.Require().NotNil(definition.Effect.Status)
+	s.Equal(&actions.StatusGiving{ID: "raging", With: map[string]any{"damage_bonus": 2}}, definition.Effect.Status,
+		"the bonus is her level's, written when she rages")
 	s.Require().NoError(definition.Validate())
 }
 
@@ -83,13 +81,7 @@ func (s *RageDescribedSuite) TestAtLevel20TheCostHasNoPool() {
 func (s *RageDescribedSuite) TestARageAlreadyRagingIsRefusedWithTheSentenceCanActivateGives() {
 	for _, level := range []int{3, 20} {
 		owner := newStubEntityWithRage("barbarian-1", level)
-		raging, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{
-			Ref: refs.Conditions.Raging().String(), MemberID: "barbarian-1",
-			Origin: &dnd5eEvents.ConditionOrigin{Ref: *refs.Features.Rage(), EntityID: "barbarian-1"},
-			Config: json.RawMessage(`{"damage_bonus":{"barbarian_level":true}}`),
-		})
-		s.Require().NoError(err)
-		owner.conditions = []dnd5eEvents.ConditionBehavior{raging.Condition}
+		owner.statuses = []status.Data{{ID: "raging", With: map[string]any{"damage_bonus": 2}}}
 
 		definition, err := s.rage.Definition(owner)
 		canActivate := s.rage.CanActivate(s.ctx, owner, FeatureInput{})
@@ -102,7 +94,7 @@ func (s *RageDescribedSuite) TestARageAlreadyRagingIsRefusedWithTheSentenceCanAc
 	}
 }
 
-func (s *RageDescribedSuite) TestAnOwnerWhoseConditionsCannotBeReadIsRefused() {
+func (s *RageDescribedSuite) TestAnOwnerWhoseStatusesCannotBeReadIsRefused() {
 	owner := &resourceOnlyOwner{StubEntity: newStubEntityWithRage("barbarian-1", 3)}
 
 	definition, err := s.rage.Definition(owner)
@@ -146,62 +138,51 @@ func (s *RageDescribedSuite) TestNoChargeLeftStillGetsADescriptionAndTheGateRefu
 
 func (s *RageDescribedSuite) TestUsedFromItsDescriptionCostsACharge() {
 	owner := newStubEntityWithRage("barbarian-1", 3)
-	var published []dnd5eEvents.ConditionAppliedEvent
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-		func(_ context.Context, event dnd5eEvents.ConditionAppliedEvent) error {
-			published = append(published, event)
-			return nil
-		})
-	s.Require().NoError(err)
 
-	status, err := useRageFromItsDescription(s.ctx, s.T(), s.rage, owner, s.bus)
+	given, err := useRageFromItsDescription(s.T(), s.rage, owner)
 
 	s.Require().NoError(err)
 	s.Equal(2, owner.resources[resources.RageCharges], "3 charges to 2")
-	s.Require().Len(published, 1)
-	s.Equal(owner, published[0].Target)
-	s.Equal(dnd5eEvents.ConditionSourceFeature, published[0].Source)
-	s.Equal(refs.Conditions.Raging(), published[0].Condition.Ref())
-	s.Same(status, published[0].Condition)
-	composed, ok := status.(*conditions.ComposedCondition)
-	s.Require().True(ok, "the status is built through the shared composed creator")
-	raw, err := composed.ToJSON()
-	s.Require().NoError(err)
-	var data conditions.ComposedData
-	s.Require().NoError(json.Unmarshal(raw, &data))
-	s.Equal("barbarian-1", data.MemberID)
-	s.Require().NotNil(data.Origin)
-	s.Equal(*refs.Features.Rage(), data.Origin.Ref)
-	s.Equal("barbarian-1", data.Origin.EntityID)
-	s.JSONEq(`{"damage_bonus":{"barbarian_level":true}}`, string(data.Bindings),
-		"persist the strategy, never a cached class level or computed bonus")
+	s.Equal(status.Data{ID: "raging", With: map[string]any{"damage_bonus": 2}}, given,
+		"the saved status carries the bonus it was given with, never a class level")
+	s.Equal([]status.Data{given}, owner.statuses)
 }
 
 func (s *RageDescribedSuite) TestAtLevel20SheRagesAndNoChargeExistsOrIsSpent() {
 	owner := &StubEntity{id: "barbarian-1", levels: map[classes.Class]int{classes.Barbarian: 20}}
-	published := 0
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-		func(context.Context, dnd5eEvents.ConditionAppliedEvent) error { published++; return nil })
-	s.Require().NoError(err)
 
-	_, err = useRageFromItsDescription(s.ctx, s.T(), s.rage, owner, s.bus)
+	given, err := useRageFromItsDescription(s.T(), s.rage, owner)
 
 	s.Require().NoError(err)
-	s.Equal(1, published)
+	s.Equal([]status.Data{given}, owner.statuses)
+	s.Equal(map[string]any{"damage_bonus": 4}, given.With, "her twentieth level's bonus")
 	s.Nil(owner.resources, "no pool was ever needed")
+}
+
+// TestRageGivesItsBonusByLevel: the description gives raging the rage table's
+// bonus for her barbarian level, and the rulebook game takes it.
+func (s *RageDescribedSuite) TestRageGivesItsBonusByLevel() {
+	for level, bonus := range map[int]int{1: 2, 8: 2, 9: 3, 15: 3, 16: 4, 20: 4} {
+		owner := &StubEntity{id: "barbarian-1", resources: map[coreResources.ResourceKey]int{resources.RageCharges: 3},
+			levels: map[classes.Class]int{classes.Barbarian: level}}
+
+		definition, err := s.rage.Definition(owner)
+		s.Require().NoError(err, "level %d", level)
+		s.Equal(map[string]any{"damage_bonus": bonus}, definition.Effect.Status.With, "level %d", level)
+
+		given, err := giveFromDescription(s.T(), definition, nil)
+		s.Require().NoError(err, "level %d: the rulebook's raging takes the bonus", level)
+		s.Equal("raging", given.ID)
+	}
 }
 
 func (s *RageDescribedSuite) TestTheFeaturesOwnCodeRefusesAndTouchesNothing() {
 	owner := newStubEntityWithRage("barbarian-1", 3)
-	published := 0
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-		func(context.Context, dnd5eEvents.ConditionAppliedEvent) error { published++; return nil })
-	s.Require().NoError(err)
 
-	err = s.rage.Activate(s.ctx, owner, FeatureInput{Bus: s.bus})
+	err := s.rage.Activate(s.ctx, owner, FeatureInput{Bus: s.bus})
 
 	s.Require().Error(err)
 	s.True(errors.Is(err, ErrUsedFromItsDescription), "got %v", err)
 	s.Equal(3, owner.resources[resources.RageCharges], "the refusal spends nothing")
-	s.Zero(published, "the refusal applies no status")
+	s.Nil(owner.statuses, "the refusal gives no status")
 }

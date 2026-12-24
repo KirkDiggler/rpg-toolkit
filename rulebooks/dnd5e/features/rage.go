@@ -23,9 +23,9 @@ import (
 // code. The character owns the rage charges resource; the description's cost
 // names it and the gate spends it.
 //
-// It stores no barbarian level. The description asks its owner whether rages
-// are unlimited (barbarian 20); the Raging condition it names reads its damage
-// bonus from each attack's frame.
+// It stores no barbarian level. The description asks its owner for it: whether
+// rages are unlimited (barbarian 20), and the damage bonus the raging status is
+// given with, from the rage table ([rageDamageBonus]).
 type Rage struct {
 	id   string
 	name string
@@ -93,16 +93,15 @@ func (r *Rage) GetType() core.EntityType {
 }
 
 // refuseOwner refuses what Rage asks about WHO the owner is and WHAT she
-// holds, and returns her barbarian level: a barbarian already raging is refused
-// (a second Rage would put a second Raging condition on the sheet), and so is
-// an owner whose conditions cannot be read, since not knowing is not "not
-// raging". So is an owner that cannot answer its barbarian level, or holds
+// holds, and returns her barbarian level: a barbarian already raging (holding
+// the raging status) is refused, and so is an owner whose statuses cannot be
+// read, since not knowing is not "not raging". So is an owner that cannot answer its barbarian level, or holds
 // none: whether rages are unlimited is asked of the owner, never assumed. Both
 // [Rage.CanActivate] and [Rage.Definition] ask it, so the two never differ. It
 // does not ask for a charge: that is the gate's, and the row's CanActivate.
 func (r *Rage) refuseOwner(owner core.Entity) (int, error) {
 	if err := refuseWhileHolding(&refuseWhileHoldingInput{
-		Owner: owner, Ref: refs.Conditions.Raging(), Reason: heldStatusReason(*refs.Conditions.Raging()),
+		Owner: owner, ID: ragingStatus, Reason: heldStatusReason(ragingStatus),
 	}); err != nil {
 		return 0, err
 	}
@@ -110,11 +109,10 @@ func (r *Rage) refuseOwner(owner core.Entity) (int, error) {
 }
 
 // Definition describes Rage as data, with this owner's numbers: a bonus action
-// and one rage charge (none at barbarian 20, whose rages are unlimited), to put
-// the raging status on its user. The status's damage bonus is read from her
-// barbarian level when she strikes, so no number is written here. This is the
-// one way to use it: the resolver builds the status, pays the cost at the gate
-// and publishes the status, and [Rage.Activate] refuses. A barbarian already
+// and one rage charge (none at barbarian 20, whose rages are unlimited), to give
+// its user the raging status with the damage bonus of her barbarian level
+// (2; 3 from 9th; 4 from 16th). This is the one way to use it: the resolver
+// pays the cost at the gate and gives the status, and [Rage.Activate] refuses. A barbarian already
 // raging, and an owner with no barbarian level, are refused as
 // [Rage.CanActivate] refuses them; an empty pool is not refused here, the gate
 // refuses that payment.
@@ -129,7 +127,7 @@ func (r *Rage) Definition(owner core.Entity) (*actions.Definition, error) {
 	}
 	definition, err := DescribeFromRef(&DescribeFromRefInput{
 		Ref:        *refs.Features.Rage(),
-		Parameters: json.RawMessage(`{"damage_bonus": "barbarian level"}`),
+		Parameters: json.RawMessage(fmt.Sprintf(`{"damage_bonus": %d}`, rageDamageBonus(level))),
 		Giver: dnd5eEvents.RollSource{
 			Ref: refs.Classes.Barbarian(), Name: "Barbarian", Label: "Barbarian", SourceID: owner.GetID(),
 		},
@@ -178,7 +176,7 @@ func (r *Rage) CanActivate(_ context.Context, owner core.Entity, _ FeatureInput)
 }
 
 // Activate implements core.Action[FeatureInput] by refusing: Rage is used from
-// its description. Build the action with [Rage.Definition]; the resolver builds
+// its description. Build the action with [Rage.Definition]; the resolver gives
 // the status and pays its cost at the gate. Nothing here builds, spends or
 // publishes.
 func (r *Rage) Activate(_ context.Context, _ core.Entity, _ FeatureInput) error {

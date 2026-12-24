@@ -162,8 +162,7 @@ func DescribeFromRef(in *DescribeFromRefInput) (*actions.Definition, error) {
 // It is asked by content only (a kit, an item, a stat block), so after the
 // entry's check passes it also holds each value the entry's values table names,
 // when present, to a whole number of at least Min and, unless NoMax, at most
-// Max. An ability's own check may accept a form that only a class feature can
-// answer (Rage by barbarian level); content may not write it.
+// Max.
 func ValidateParameters(in *ValidateParametersInput) error {
 	if in == nil {
 		return fmt.Errorf("validating ability parameters requires input")

@@ -6,23 +6,22 @@ import (
 	"errors"
 	"testing"
 
+	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/stretchr/testify/suite"
 )
 
-// Wave 2.11e (#666) — Step of the Wind tests below this line verify the
-// toolkit-side condition application added in this wave. Per director
-// signoff (#666 Q1=(a)), Activate with action="disengage" must apply
-// DisengagingCondition directly to input.Bus in addition to publishing
-// the existing telemetry event. The "dash" branch keeps event-only
-// behavior because Dash is not part of Wave 2.11e's OA-suppression goal.
+// Step of the Wind is used from its description: a bonus action and 1 ki
+// point that gives its user the rulebook's disengaging status (#666's
+// OA-suppression, now the status's). Its Activate refuses.
 
 type StepOfTheWindTestSuite struct {
 	suite.Suite
@@ -90,207 +89,39 @@ func (s *StepOfTheWindTestSuite) TestCanActivate_WithoutKi() {
 	s.Assert().Equal(rpgerr.CodeResourceExhausted, rpgErr.Code)
 }
 
-func (s *StepOfTheWindTestSuite) TestActivate_ConsumesKi() {
-	// Arrange
-	ki := s.accessor.GetResource(resources.Ki)
-	initialKi := ki.Current()
-	s.Require().Equal(3, initialKi)
+// TestStepOfTheWindDisengageGivesDisengaging: the description costs a bonus
+// action and 1 ki and gives its user the disengaging status, which the
+// rulebook game takes.
+func (s *StepOfTheWindTestSuite) TestStepOfTheWindDisengageGivesDisengaging() {
+	described, ok := s.feature.(features.Described)
+	s.Require().True(ok, "Step of the Wind is used from its description")
 
-	// Act
-	err := s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
-		Bus:    s.bus,
-		Action: "disengage",
-	})
+	definition, err := described.Definition(s.accessor)
 
-	// Assert
 	s.Require().NoError(err)
-	s.Assert().Equal(2, ki.Current(), "Should consume 1 Ki point")
+	s.Equal(*refs.Features.StepOfTheWind(), definition.Ref)
+	s.Require().NotNil(definition.Cost)
+	s.Equal(map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1}, definition.Cost.Slots)
+	s.Equal(map[coreResources.ResourceKey]int{resources.Ki: 1}, definition.Cost.Pools)
+	s.Require().NotNil(definition.Effect)
+	s.Equal(actions.EffectSelf, definition.Effect.To)
+	s.Equal(&actions.StatusGiving{ID: "disengaging"}, definition.Effect.Status)
+	s.Require().NoError(definition.Validate())
+
+	given, err := giveRulebookStatus(s.T(), definition.Effect.Status)
+	s.Require().NoError(err)
+	s.Equal(status.Data{ID: "disengaging"}, given)
 }
 
-//nolint:dupl // Test functions intentionally similar - different action parameter
-func (s *StepOfTheWindTestSuite) TestActivate_PublishesEvent_Disengage() {
-	// Arrange
-	var receivedEvent *dnd5eEvents.StepOfTheWindActivatedEvent
-	topic := dnd5eEvents.StepOfTheWindActivatedTopic.On(s.bus)
-	_, err := topic.Subscribe(s.ctx, func(_ context.Context, event dnd5eEvents.StepOfTheWindActivatedEvent) error {
-		receivedEvent = &event
-		return nil
-	})
-	s.Require().NoError(err)
-
-	// Act
-	err = s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
-		Bus:    s.bus,
-		Action: "disengage",
-	})
-
-	// Assert
-	s.Require().NoError(err)
-	s.Require().NotNil(receivedEvent)
-	s.Assert().Equal(s.accessor.GetID(), receivedEvent.CharacterID)
-	s.Assert().Equal("disengage", receivedEvent.Action)
-	s.Assert().Equal(refs.Features.StepOfTheWind().ID, receivedEvent.Source)
-}
-
-//nolint:dupl // Test functions intentionally similar - different action parameter
-func (s *StepOfTheWindTestSuite) TestActivate_PublishesEvent_Dash() {
-	// Arrange
-	var receivedEvent *dnd5eEvents.StepOfTheWindActivatedEvent
-	topic := dnd5eEvents.StepOfTheWindActivatedTopic.On(s.bus)
-	_, err := topic.Subscribe(s.ctx, func(_ context.Context, event dnd5eEvents.StepOfTheWindActivatedEvent) error {
-		receivedEvent = &event
-		return nil
-	})
-	s.Require().NoError(err)
-
-	// Act
-	err = s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
-		Bus:    s.bus,
-		Action: "dash",
-	})
-
-	// Assert
-	s.Require().NoError(err)
-	s.Require().NotNil(receivedEvent)
-	s.Assert().Equal(s.accessor.GetID(), receivedEvent.CharacterID)
-	s.Assert().Equal("dash", receivedEvent.Action)
-	s.Assert().Equal(refs.Features.StepOfTheWind().ID, receivedEvent.Source)
-}
-
-func (s *StepOfTheWindTestSuite) TestActivate_DefaultsToDisengage() {
-	// Arrange
-	var receivedEvent *dnd5eEvents.StepOfTheWindActivatedEvent
-	topic := dnd5eEvents.StepOfTheWindActivatedTopic.On(s.bus)
-	_, err := topic.Subscribe(s.ctx, func(_ context.Context, event dnd5eEvents.StepOfTheWindActivatedEvent) error {
-		receivedEvent = &event
-		return nil
-	})
-	s.Require().NoError(err)
-
-	// Act - no action specified
-	err = s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
-		Bus: s.bus,
-	})
-
-	// Assert - should default to "disengage"
-	s.Require().NoError(err)
-	s.Require().NotNil(receivedEvent)
-	s.Assert().Equal("disengage", receivedEvent.Action)
-}
-
-func (s *StepOfTheWindTestSuite) TestActivate_InvalidAction() {
-	// Act - invalid action
-	err := s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
-		Bus:    s.bus,
-		Action: "jump", // Invalid action
-	})
-
-	// Assert
-	s.Require().Error(err)
-	var rpgErr *rpgerr.Error
-	s.True(errors.As(err, &rpgErr))
-	s.Assert().Equal(rpgerr.CodeInvalidArgument, rpgErr.Code)
-}
-
-func (s *StepOfTheWindTestSuite) TestActivate_FailsWhenNoKi() {
-	// Arrange - consume all Ki
-	ki := s.accessor.GetResource(resources.Ki)
-	err := ki.Use(3)
-	s.Require().NoError(err)
-
-	// Act
-	err = s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
-		Bus:    s.bus,
-		Action: "disengage",
-	})
-
-	// Assert
-	s.Require().Error(err)
-	var rpgErr *rpgerr.Error
-	s.True(errors.As(err, &rpgErr))
-	s.Assert().Equal(rpgerr.CodeResourceExhausted, rpgErr.Code)
-}
-
-// TestActivate_DisengageBranch_AppliesDisengagingCondition is the
-// load-bearing wave-2.11e (#666) test: when Activate runs with
-// action="disengage", the DisengagingCondition must be applied to the
-// owner on input.Bus so the next MovementChain for the owner emits an
-// OAPreventionSources entry. Without this, monks using Step of the Wind
-// would take OAs when moving past enemies — breaking the playable goal.
-// listenAsTheOwnerWould stands in for the owner's SheetKeeper — see the twin
-// helper in combatabilities/disengage_test.go and rpg-toolkit#1272. Step of the
-// Wind's disengage branch publishes now rather than applying directly, so the
-// condition reaches the owner's sheet instead of dying with the bus.
-func (s *StepOfTheWindTestSuite) listenAsTheOwnerWould() {
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-		func(ctx context.Context, event dnd5eEvents.ConditionAppliedEvent) error {
-			return event.Condition.Apply(ctx, s.bus)
-		})
-	s.Require().NoError(err)
-}
-
-func (s *StepOfTheWindTestSuite) TestActivate_DisengageBranch_AppliesDisengagingCondition() {
-	s.listenAsTheOwnerWould()
-	err := s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
-		Bus:    s.bus,
-		Action: "disengage",
-	})
-	s.Require().NoError(err)
-
-	// Now drive a MovementChain for the owner and verify the applied
-	// DisengagingCondition adds an OAPreventionSources entry.
-	movementChain := dnd5eEvents.MovementChain.On(s.bus)
-	chainBuilder := events.NewStagedChain[*dnd5eEvents.MovementChainEvent](combat.ModifierStages)
-	event := &dnd5eEvents.MovementChainEvent{
-		EntityID:            s.accessor.GetID(),
-		FromPosition:        dnd5eEvents.Position{X: 0, Y: 0},
-		ToPosition:          dnd5eEvents.Position{X: 1, Y: 0},
-		OAPreventionSources: []dnd5eEvents.MovementModifierSource{},
+// TestTheFeaturesOwnCodeRefusesAndSpendsNothing: Activate refuses, whatever
+// action it is asked for, and no ki is spent.
+func (s *StepOfTheWindTestSuite) TestTheFeaturesOwnCodeRefusesAndSpendsNothing() {
+	for _, action := range []string{"", "disengage", "dash"} {
+		err := s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{Bus: s.bus, Action: action})
+		s.Require().Error(err, "action %q", action)
+		s.True(errors.Is(err, features.ErrUsedFromItsDescription), "got %v", err)
 	}
-
-	modifiedChain, err := movementChain.PublishWithChain(s.ctx, event, chainBuilder)
-	s.Require().NoError(err)
-
-	finalEvent, err := modifiedChain.Execute(s.ctx, event)
-	s.Require().NoError(err)
-
-	s.Require().NotEmpty(finalEvent.OAPreventionSources,
-		"DisengagingCondition must add OAPreventionSources after Step of the Wind disengage activation")
-	s.True(finalEvent.IsOAPrevented(),
-		"IsOAPrevented must be true so OpportunityAttackCondition predicate skips")
-	s.Equal("Disengaging", finalEvent.OAPreventionSources[0].Name)
-}
-
-// TestActivate_DashBranch_DoesNotApplyDisengagingCondition verifies the
-// "dash" branch keeps event-only behavior — no DisengagingCondition is
-// applied because Dash itself doesn't suppress OAs in 5e rules. This
-// preserves the wave-scope split (Q2 director signoff).
-func (s *StepOfTheWindTestSuite) TestActivate_DashBranch_DoesNotApplyDisengagingCondition() {
-	err := s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
-		Bus:    s.bus,
-		Action: "dash",
-	})
-	s.Require().NoError(err)
-
-	// Movement should NOT see any OAPreventionSources added.
-	movementChain := dnd5eEvents.MovementChain.On(s.bus)
-	chainBuilder := events.NewStagedChain[*dnd5eEvents.MovementChainEvent](combat.ModifierStages)
-	event := &dnd5eEvents.MovementChainEvent{
-		EntityID:            s.accessor.GetID(),
-		FromPosition:        dnd5eEvents.Position{X: 0, Y: 0},
-		ToPosition:          dnd5eEvents.Position{X: 1, Y: 0},
-		OAPreventionSources: []dnd5eEvents.MovementModifierSource{},
-	}
-
-	modifiedChain, err := movementChain.PublishWithChain(s.ctx, event, chainBuilder)
-	s.Require().NoError(err)
-
-	finalEvent, err := modifiedChain.Execute(s.ctx, event)
-	s.Require().NoError(err)
-
-	s.Empty(finalEvent.OAPreventionSources,
-		"Dash branch must NOT apply DisengagingCondition — only disengage branch suppresses OAs")
-	s.False(finalEvent.IsOAPrevented())
+	s.Equal(3, s.accessor.GetResource(resources.Ki).Current(), "no ki spent")
 }
 
 func (s *StepOfTheWindTestSuite) TestToJSON() {

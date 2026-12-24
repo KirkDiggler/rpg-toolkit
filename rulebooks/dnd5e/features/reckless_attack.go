@@ -9,14 +9,15 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
-// RecklessAttack represents the Barbarian's Reckless Attack feature.
-// When activated (free action), applies RecklessAttackCondition which grants
-// advantage on melee STR attacks but also gives attackers advantage against you.
+// RecklessAttack represents the Barbarian's Reckless Attack feature: a free
+// action that gives its user the rulebook's reckless_attack status (advantage
+// on its melee attacks that are not opportunity attacks, and advantage on
+// attacks against it, until its next turn starts). It is used from its
+// description ([RecklessAttack.Definition]), not from its own code.
 type RecklessAttack struct {
 	id          string
 	name        string
@@ -65,44 +66,53 @@ func (r *RecklessAttack) GetType() core.EntityType {
 	return EntityTypeFeature
 }
 
+// recklessAttackStatus is the id of the rulebook status Reckless Attack gives
+// its user (status.Rulebook's reckless_attack). It has no hole to fill.
+const recklessAttackStatus = "reckless_attack"
+
 // CanActivate implements core.Action[FeatureInput]. Reckless Attack costs
-// nothing, so the only refusal is a barbarian already attacking recklessly: a
-// second activation would put a second condition on the sheet. That refusal
-// is also the reason the row reads unavailable on Afford. An owner whose
-// conditions cannot be read is refused.
+// nothing, so the only refusal is a barbarian already attacking recklessly
+// (holding the reckless_attack status). That refusal is also the reason the
+// row reads unavailable on Afford. An owner whose statuses cannot be read is
+// refused.
 func (r *RecklessAttack) CanActivate(_ context.Context, owner core.Entity, _ FeatureInput) error {
 	return refuseWhileHolding(&refuseWhileHoldingInput{
-		Owner: owner, Ref: refs.Conditions.RecklessAttack(), Reason: "already attacking recklessly",
+		Owner: owner, ID: recklessAttackStatus, Reason: "already attacking recklessly",
 	})
 }
 
-// Activate implements core.Action[FeatureInput].
-// Applies the RecklessAttackCondition to the event bus, granting advantage on
-// the barbarian's melee attacks and giving enemies advantage against the barbarian.
-func (r *RecklessAttack) Activate(ctx context.Context, owner core.Entity, input FeatureInput) error {
-	if err := r.CanActivate(ctx, owner, input); err != nil {
-		return err
+// Definition describes Reckless Attack as data: a free action that gives its
+// user the reckless_attack status. This is the one way to use it: the resolver
+// gives the status, and [RecklessAttack.Activate] refuses. A barbarian already
+// attacking recklessly is refused as [RecklessAttack.CanActivate] refuses her.
+func (r *RecklessAttack) Definition(owner core.Entity) (*actions.Definition, error) {
+	if err := r.CanActivate(context.Background(), owner, FeatureInput{}); err != nil {
+		return nil, err
 	}
-
-	if input.Bus == nil {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "event bus required for reckless attack")
+	name := r.name
+	if name == "" {
+		name = "Reckless Attack"
 	}
-
-	// Publish via ConditionAppliedTopic so the character's condition manager
-	// applies and stores it (same pattern as Rage). A second one would replace
-	// the first on the sheet; it never gets that far, because CanActivate
-	// refuses an already-active Reckless Attack (operator ruling on #1944).
-	condition := conditions.NewRecklessAttackCondition(owner.GetID())
-	topic := dnd5eEvents.ConditionAppliedTopic.On(input.Bus)
-	if err := topic.Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:    owner,
-		Source:    dnd5eEvents.ConditionSourceFeature,
-		Condition: condition,
-	}); err != nil {
-		return rpgerr.Wrapf(err, "failed to publish reckless attack condition")
+	definition := &actions.Definition{
+		Ref:         *refs.Features.RecklessAttack(),
+		Name:        name,
+		Description: r.Description(),
+		Effect: &actions.EffectProfile{
+			To: actions.EffectSelf, Status: &actions.StatusGiving{ID: recklessAttackStatus},
+		},
 	}
+	if err := definition.Validate(); err != nil {
+		return nil, rpgerr.Wrapf(err, "reckless attack description is invalid")
+	}
+	return definition, nil
+}
 
-	return nil
+// Activate implements core.Action[FeatureInput] by refusing: Reckless Attack
+// is used from its description. Build the action with
+// [RecklessAttack.Definition]; the resolver gives the status. Nothing here
+// gives or publishes.
+func (r *RecklessAttack) Activate(_ context.Context, _ core.Entity, _ FeatureInput) error {
+	return rpgerr.Wrapf(ErrUsedFromItsDescription, "reckless attack")
 }
 
 // loadJSON loads Reckless Attack state from JSON

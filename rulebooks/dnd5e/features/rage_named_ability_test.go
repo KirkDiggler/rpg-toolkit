@@ -15,7 +15,6 @@ import (
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	dnd5eCombat "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -33,13 +32,6 @@ func describeRageFor(t *testing.T, params string, pools map[coreResources.Resour
 	return DescribeFromRef(&DescribeFromRefInput{
 		Ref: *refs.Features.Rage(), Parameters: json.RawMessage(params), Giver: rageItemGiver(t), Pools: pools,
 	})
-}
-
-func ragingBindings(t *testing.T, d *actions.Definition) conditions.RagingBindings {
-	t.Helper()
-	var b conditions.RagingBindings
-	require.NoError(t, json.Unmarshal(d.Effect.Condition.Parameters, &b))
-	return b
 }
 
 // Test 1: the word. Fails before the change (no entry); not a pin.
@@ -64,8 +56,10 @@ func TestRageIsFoundByAllFive(t *testing.T) {
 	}}, word.Values)
 }
 
-// Test 2: described with a number.
-func TestRageDescribedWithANumber(t *testing.T) {
+// Test 2: described with a number. TestAnNPCRageGivesItsFixedBonus: an item
+// or a stat block's rage gives raging its written bonus, which the rulebook
+// game takes.
+func TestAnNPCRageGivesItsFixedBonus(t *testing.T) {
 	pools := map[coreResources.ResourceKey]int{"ring:charges": 1}
 	d, err := describeRageFor(t, `{"damage_bonus": 2}`, pools)
 	require.NoError(t, err)
@@ -76,20 +70,17 @@ func TestRageDescribedWithANumber(t *testing.T) {
 	assert.Equal(t, pools, d.Cost.Pools)
 	assert.Empty(t, d.Cost.GrantSlots)
 	assert.Equal(t, actions.EffectSelf, d.Effect.To)
-	assert.Equal(t, *refs.Conditions.Raging(), d.Effect.Condition.Ref)
-	assert.JSONEq(t, `{"damage_bonus":{"fixed":2}}`, string(d.Effect.Condition.Parameters))
-	two := 2
-	assert.Equal(t, conditions.RagingBindings{DamageBonus: conditions.RagingDamageBonus{Fixed: &two}}, ragingBindings(t, d))
+	assert.Nil(t, d.Effect.Condition)
+	assert.Equal(t, &actions.StatusGiving{ID: "raging", With: map[string]any{"damage_bonus": 2}}, d.Effect.Status)
 	require.NoError(t, d.Validate())
 
-	// The same parameters build the raging status, as rage_described_test.go
-	// proves for the by-level form: CreateFromRef accepts them.
-	_, err = conditions.CreateFromRef(&conditions.CreateFromRefInput{
-		Ref: refs.Conditions.Raging().String(), MemberID: "wearer",
-		Origin: &dnd5eEvents.ConditionOrigin{Ref: *refs.Features.Rage(), EntityID: "wearer"},
-		Config: d.Effect.Condition.Parameters,
-	})
-	require.NoError(t, err)
+	given, err := giveFromDescription(t, d, nil)
+	require.NoError(t, err, "the rulebook's raging takes the written bonus")
+	assert.Equal(t, map[string]any{"damage_bonus": 2}, given.With)
+
+	five, err := describeRageFor(t, `{"damage_bonus": 5}`, nil)
+	require.NoError(t, err, "a stat block may write any bonus of at least 1")
+	assert.Equal(t, map[string]any{"damage_bonus": 5}, five.Effect.Status.With)
 
 	none, err := describeRageFor(t, `{"damage_bonus": 2}`, nil)
 	require.NoError(t, err, "not counted: no pools is fine")
@@ -98,13 +89,21 @@ func TestRageDescribedWithANumber(t *testing.T) {
 	require.NoError(t, none.Validate())
 }
 
-// Test 3: described by barbarian level.
-func TestRageDescribedByBarbarianLevel(t *testing.T) {
-	d, err := describeRageFor(t, `{"damage_bonus": "barbarian level"}`, nil)
-	require.NoError(t, err)
-	assert.Equal(t, conditions.RagingBindings{DamageBonus: conditions.RagingDamageBonus{BarbarianLevel: true}}, ragingBindings(t, d))
-	assert.Equal(t, newRageForTest("rage-feature").Description(), d.Description)
-	require.NoError(t, d.Validate())
+// Test 3: the by-level form is gone. The bonus is worked out where the level
+// is known (Rage.Definition, from the rage table), so no giver may write
+// "barbarian level" any more.
+func TestRageRefusesTheByLevelForm(t *testing.T) {
+	_, err := describeRageFor(t, `{"damage_bonus": "barbarian level"}`, nil)
+	require.Error(t, err)
+	assert.Equal(t, `rage damage_bonus is "barbarian level"; it is a whole number of at least 1`, err.Error())
+}
+
+// TestRageDamageBonusIsTheRageTable: 2 from 1st level, 3 from 9th, 4 from
+// 16th.
+func TestRageDamageBonusIsTheRageTable(t *testing.T) {
+	for level, bonus := range map[int]int{1: 2, 2: 2, 8: 2, 9: 3, 10: 3, 15: 3, 16: 4, 17: 4, 20: 4} {
+		assert.Equal(t, bonus, rageDamageBonus(level), "level %d", level)
+	}
 }
 
 // Test 4: the check refuses.
@@ -118,6 +117,7 @@ func TestRageCheckRefuses(t *testing.T) {
 		"negative":      json.RawMessage(`{"damage_bonus": -1}`),
 		"fraction":      json.RawMessage(`{"damage_bonus": 2.5}`),
 		"other string":  json.RawMessage(`{"damage_bonus": "fighter level"}`),
+		"by level":      json.RawMessage(`{"damage_bonus": "barbarian level"}`),
 		"object":        json.RawMessage(`{"damage_bonus": {"fixed": 2}}`),
 		"null value":    json.RawMessage(`{"damage_bonus": null}`),
 	} {
@@ -145,7 +145,7 @@ func TestRageGiverAndPoolsAreJudgedAsForEveryEntry(t *testing.T) {
 	assert.Equal(t, `rage pool "ring:charges" amount 0 must be at least 1`, err.Error())
 }
 
-// Test 6 (part): content writes a number, never the by-level form.
+// Test 6 (part): content writes a number, never a word.
 func TestContentWritesANumberForRage(t *testing.T) {
 	rage := *refs.Features.Rage()
 	require.NoError(t, ValidateParameters(&ValidateParametersInput{Ref: rage, Parameters: json.RawMessage(`{"damage_bonus": 2}`)}))
@@ -153,10 +153,6 @@ func TestContentWritesANumberForRage(t *testing.T) {
 	err := ValidateParameters(&ValidateParametersInput{Ref: rage, Parameters: json.RawMessage(`{"damage_bonus": "barbarian level"}`)})
 	require.Error(t, err)
 	assert.Equal(t, `rage damage_bonus is "barbarian level"; it is a whole number of at least 1`, err.Error())
-
-	// The class feature's own description is unaffected: DescribeFromRef runs check only.
-	_, err = describeRageFor(t, `{"damage_bonus": "barbarian level"}`, nil)
-	require.NoError(t, err)
 
 	// Second Wind and Action Surge refuse with the sentences they always did.
 	err = ValidateParameters(&ValidateParametersInput{
@@ -169,10 +165,10 @@ func TestContentWritesANumberForRage(t *testing.T) {
 	assert.Equal(t, "action surge takes no values", err.Error())
 }
 
-// Test 7a: the barbarian's own Rage, pinned to a literal written from the code
-// before the change.
+// Test 7a: the barbarian's own Rage, pinned to a literal: a bonus action and a
+// charge (none at 20), giving raging with her level's bonus.
 func TestBarbariansRageDefinitionIsWhatItWas(t *testing.T) {
-	for _, level := range []int{1, 20} {
+	for level, bonus := range map[int]int{1: 2, 20: 4} {
 		rage := newRageForTest("rage-feature")
 		d, err := rage.Definition(newStubEntityWithRage("barbarian-1", level))
 		require.NoError(t, err)
@@ -183,18 +179,15 @@ func TestBarbariansRageDefinitionIsWhatItWas(t *testing.T) {
 			Description: rage.Description(),
 			Cost:        costOf(level),
 			Effect: &actions.EffectProfile{
-				To: actions.EffectSelf,
-				Condition: &actions.ConditionApplication{
-					Ref:        *refs.Conditions.Raging(),
-					Parameters: json.RawMessage(`{"damage_bonus":{"barbarian_level":true}}`),
-				},
+				To:     actions.EffectSelf,
+				Status: &actions.StatusGiving{ID: "raging", With: map[string]any{"damage_bonus": bonus}},
 			},
 		}
 		assert.Equal(t, want, d, "level %d", level)
 	}
 }
 
-// Test 7b: and it equals what the entry gives for Design 3's input.
+// Test 7b: and it equals what the entry gives for her level's number.
 func TestBarbariansRageIsTheEntrysDescription(t *testing.T) {
 	rage := newRageForTest("rage-feature")
 	owner := newStubEntityWithRage("barbarian-1", 3)
@@ -203,7 +196,7 @@ func TestBarbariansRageIsTheEntrysDescription(t *testing.T) {
 
 	want, err := DescribeFromRef(&DescribeFromRefInput{
 		Ref:        *refs.Features.Rage(),
-		Parameters: json.RawMessage(`{"damage_bonus": "barbarian level"}`),
+		Parameters: json.RawMessage(`{"damage_bonus": 2}`),
 		Giver: dnd5eEvents.RollSource{
 			Ref: refs.Classes.Barbarian(), Name: "Barbarian", Label: "Barbarian", SourceID: owner.GetID(),
 		},
