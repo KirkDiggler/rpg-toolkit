@@ -125,13 +125,13 @@ func withoutBroken(ended []encounter.ActivationResult, told concentration) []enc
 	})
 }
 
-// bookkeepingEnding reports whether an ended result is a bookkeeping
-// record's ([status.IsBookkeeping] on a status ref): a keeper's record of a
-// status kept by its giver, or a group's record. Its holder was never under
-// a status by that id, so its ending is no status ending and is never told
-// as one.
-func bookkeepingEnding(r encounter.ActivationResult) bool {
-	if r.Kind != encounter.ResultConditionRemoved || r.Address == nil {
+// bookkeepingRecord reports whether a giving or an ending result is a
+// bookkeeping record's ([status.IsBookkeeping] on a status ref): a keeper's
+// record of a status kept by its giver, or a group's record. Its holder was
+// never under a status by that id, so its giving is no status given and its
+// ending no status ended, and neither is ever told as one.
+func bookkeepingRecord(r encounter.ActivationResult) bool {
+	if (r.Kind != encounter.ResultConditionRemoved && r.Kind != encounter.ResultConditionApplied) || r.Address == nil {
 		return false
 	}
 	ref, err := core.ParseString(r.Address.ConditionRef)
@@ -141,20 +141,20 @@ func bookkeepingEnding(r encounter.ActivationResult) bool {
 	return status.IsBookkeeping(ref.ID)
 }
 
-// withoutBookkeeping is ended less every bookkeeping record's ending
-// ([bookkeepingEnding]).
+// withoutBookkeeping is results less every bookkeeping record's giving or
+// ending ([bookkeepingRecord]).
 func withoutBookkeeping(ended []encounter.ActivationResult) []encounter.ActivationResult {
-	if !slices.ContainsFunc(ended, bookkeepingEnding) {
+	if !slices.ContainsFunc(ended, bookkeepingRecord) {
 		return ended
 	}
-	return slices.DeleteFunc(slices.Clone(ended), bookkeepingEnding)
+	return slices.DeleteFunc(slices.Clone(ended), bookkeepingRecord)
 }
 
 // breaksWithoutBookkeeping is breaks with each break's removals less every
-// bookkeeping record's ([bookkeepingEnding]); the breaks themselves are kept.
+// bookkeeping record's ([bookkeepingRecord]); the breaks themselves are kept.
 func breaksWithoutBookkeeping(breaks []encounter.ConcentrationBreak) []encounter.ConcentrationBreak {
 	if !slices.ContainsFunc(breaks, func(b encounter.ConcentrationBreak) bool {
-		return slices.ContainsFunc(b.Removed, bookkeepingEnding)
+		return slices.ContainsFunc(b.Removed, bookkeepingRecord)
 	}) {
 		return breaks
 	}

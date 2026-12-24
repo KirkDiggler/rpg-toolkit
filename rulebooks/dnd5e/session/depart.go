@@ -159,7 +159,7 @@ func leaverChanged(leaver string, left *resolution.DepartOutput) bool {
 
 // add files one removal under the member it came off.
 func (d *departure) add(removed encounter.ActivationResult) {
-	if bookkeepingEnding(removed) {
+	if bookkeepingRecord(removed) {
 		return // a bookkeeping record is no status ending on its holder
 	}
 	member := ""
