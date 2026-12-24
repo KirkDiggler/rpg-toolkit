@@ -304,7 +304,7 @@ type statusLanding struct {
 	keeper       encounter.MemberID
 	holdsNothing bool
 	// onStatuses is a giving the rules gave on the statuses path
-	// ([givesOnStatuses]): its count is the status's own, never the grant's
+	// ([resolution.OnStatuses]): its count is the status's own, never the grant's
 	// until.
 	onStatuses bool
 }
@@ -335,9 +335,11 @@ func armOrClear(enc *encounter.Encounter, grant encounter.StatusGrant, keeper en
 var errNoStatusAtApplication = errors.New("no site status record at that application address")
 
 // statusIDAtApplication reads the status's site origin from the named sheet.
-// With statuses live, a status held on the statuses path is found first, by
-// its link: the application is the link it was given under, and its id is
-// the label. With statuses off nothing but the stored conditions is read.
+// A sheet read by its statuses ([readsStatuses]: statuses live and no
+// condition held) is read by them alone: the status held under the
+// application as its link, its id the label, a site's status and the
+// rulebook's alike; none held there is [errNoStatusAtApplication]. Any
+// other sheet is read by its stored conditions alone, as below.
 // A giving's own record has the application id as its exact address source;
 // the receiver's separate benefit need not. The application id stays opaque.
 //
@@ -346,22 +348,21 @@ var errNoStatusAtApplication = errors.New("no site status record at that applica
 // whose address source is not its application. Its label is its condition
 // ref; the encounter stores a count's label and reads it for nothing.
 func (m *Manager) statusIDAtApplication(ctx context.Context, scope *writeScope, member, application string) (string, error) {
-	if game, err := scope.game(); err != nil {
+	held, stored, err := m.storedHoldingsOf(ctx, scope, member)
+	if err != nil {
 		return "", err
-	} else if game != nil {
-		held, err := m.storedStatusesOf(ctx, scope, member)
-		if err != nil {
-			return "", err
-		}
+	}
+	game, err := scope.game()
+	if err != nil {
+		return "", err
+	}
+	if readsStatuses(game, len(stored) > 0) {
 		for _, d := range held {
 			if d.Link == application {
 				return d.ID, nil
 			}
 		}
-	}
-	stored, err := m.storedConditionsOf(ctx, scope, member)
-	if err != nil {
-		return "", err
+		return "", errNoStatusAtApplication
 	}
 	label, err := siteStatusAtApplication(stored, member, application)
 	if !errors.Is(err, errNoStatusAtApplication) {
@@ -386,19 +387,19 @@ func (m *Manager) storedConditionsOf(ctx context.Context, scope *writeScope, mem
 	return sheet.Conditions, nil
 }
 
-// storedStatusesOf is the named member's stored statuses, a monster's from
-// the session record and a character's from its sheet. A creature that holds
-// conditions holds none (the statuses path is taken only when no participant
-// holds a condition), so a count's label is read from whichever it holds.
-func (m *Manager) storedStatusesOf(ctx context.Context, scope *writeScope, member string) ([]status.Data, error) {
+// storedHoldingsOf is the named member's stored statuses and stored
+// conditions, a monster's from the session record and a character's from its
+// sheet, read once: which of the two a reader goes by is [readsStatuses]'s
+// answer for that sheet.
+func (m *Manager) storedHoldingsOf(ctx context.Context, scope *writeScope, member string) ([]status.Data, []json.RawMessage, error) {
 	if npc, ok := npcSheet(scope.data, member); ok {
-		return npc.Statuses, nil
+		return npc.Statuses, npc.Conditions, nil
 	}
 	sheet, err := m.sheetsFor(scope).load(ctx, "count holder", member)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return sheet.Statuses, nil
+	return sheet.Statuses, sheet.Conditions, nil
 }
 
 // ruleRecordAtApplication finds, among stored conditions, a rulebook
@@ -933,27 +934,6 @@ func shapeOfGiving(scope *writeScope, grant encounter.StatusGrant) (*status.Comp
 	return &status.CompileOutput{Name: given.Status.Title, KeptByGiver: kept, HoldsNothing: given.Status.Fleeting}, nil
 }
 
-// givesOnStatuses is whether a giving of id takes the statuses path: the
-// session has a game ([Config.StatusesLive]), the game has the status, and
-// no member of the cast holds a condition. It is the rule resolution's
-// GiveStatus applies to its call (a game and no condition held), asked
-// here because the two paths take different inputs: the statuses path
-// names the status by id and nothing else.
-func givesOnStatuses(game *status.Game, id string, cast []resolution.Participant) bool {
-	if game == nil || !game.Has(id) {
-		return false
-	}
-	for _, p := range cast {
-		switch {
-		case p.Character != nil && len(p.Character.Conditions) > 0:
-			return false
-		case p.Monster != nil && len(p.Monster.Conditions) > 0:
-			return false
-		}
-	}
-	return true
-}
-
 // askGivingOnStatuses is [Manager.askGiving] on the statuses path: the
 // status is given by id from the session's game under the giving's
 // application as its link ([resolution.GiveStatusInput]: StatusID,
@@ -1074,7 +1054,10 @@ func (m *Manager) askGiving(
 	if err != nil {
 		return nil, nil, err
 	}
-	if givesOnStatuses(game, g.Grant.ID, cast) {
+	// THE PATH IS THE COURIER'S ([resolution.OnStatuses]): a game and no
+	// condition held by the cast. A status the game does not have (none was
+	// saved at launch for it) is given the legacy way.
+	if game != nil && game.Has(g.Grant.ID) && resolution.OnStatuses(game, cast) {
 		return m.askGivingOnStatuses(ctx, scope, source, granted, compiled, road, keeper, application, game, cast)
 	}
 	if game != nil && game.Has(g.Grant.ID) {

@@ -9,12 +9,15 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // status_landing.go is A CREATURE'S MACHINE REACTS TO A STATUS AT ONCE
@@ -80,6 +83,48 @@ func heldFacts(stored []json.RawMessage) (map[string]string, bool) {
 	return held, true
 }
 
+// heldStatusFacts is [heldFacts] for a sheet read by its statuses
+// ([readsStatuses]): each held status's id (a site's status and the
+// rulebook's alike, as the status word reads them) and who gave it, its
+// [status.GiverHole]. A keeper's record (<id>-kept, [status.KeptSuffix])
+// only keeps a status for its giver and lands no held moment.
+func heldStatusFacts(saved []status.Data) map[string]string {
+	held := map[string]string{}
+	for _, d := range saved {
+		if strings.HasSuffix(d.ID, status.KeptSuffix) {
+			continue
+		}
+		giver, _ := d.With[status.GiverHole].(string)
+		held[d.ID] = giver
+	}
+	return held
+}
+
+// heldNow is what a monster sheet holds now as the status word reads it, by
+// the one decision ([readsStatuses]): its statuses when it is read by them,
+// its conditions otherwise. ok is false when its conditions do not load.
+func heldNow(game *status.Game, sheet *monster.Data) (map[string]string, bool) {
+	if readsStatuses(game, len(sheet.Conditions) > 0) {
+		return heldStatusFacts(sheet.Statuses), true
+	}
+	return heldFacts(sheet.Conditions)
+}
+
+// seeStatusesBefore takes in, the first time a verb replaces a monster sheet
+// read by its statuses ([readsStatuses]), what it held before as already
+// seen: that is the "before" [Manager.landStatusChanges] compares with. A
+// sheet read by its conditions is compared with its stored conditions
+// instead, as always, and nothing is noted for it here.
+func (s *writeScope) seeStatusesBefore(id encounter.MemberID, before *monster.Data) {
+	game, err := s.game()
+	if err != nil || !readsStatuses(game, len(before.Conditions) > 0) {
+		return
+	}
+	if _, known := s.statusSeen[id]; !known {
+		s.noteStatusSeen(id, idsOf(heldStatusFacts(before.Statuses)))
+	}
+}
+
 // readableConditionID is the id of a held condition's ref when it is one of the
 // rulebook's readable conditions ([heldConditionIDs] says which).
 func readableConditionID(ref *core.Ref) (string, bool) {
@@ -106,12 +151,17 @@ func (m *Manager) landStatusChanges(ctx context.Context, scope *writeScope) {
 		ids = append(ids, id)
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	game, err := scope.game()
+	if err != nil {
+		scope.faults = append(scope.faults, fmt.Sprintf("creatures did not hear of their status changes: %v", err))
+		return
+	}
 	for _, id := range ids {
 		sheet, found := npcSheet(scope.data, string(id))
 		if !found {
 			continue
 		}
-		now, ok := heldFacts(sheet.Conditions)
+		now, ok := heldNow(game, sheet)
 		if !ok {
 			continue
 		}
@@ -149,12 +199,16 @@ func (m *Manager) landStatusChanges(ctx context.Context, scope *writeScope) {
 // statuses a landing's answers made due were given: they land no moment in this
 // verb (the loop guard: one pass per verb).
 func (m *Manager) absorbStatusChanges(scope *writeScope) {
+	game, err := scope.game()
+	if err != nil {
+		return
+	}
 	for id := range scope.npcConditionsStored {
 		sheet, found := npcSheet(scope.data, string(id))
 		if !found {
 			continue
 		}
-		if now, ok := heldFacts(sheet.Conditions); ok {
+		if now, ok := heldNow(game, sheet); ok {
 			scope.noteStatusSeen(id, idsOf(now))
 		}
 	}

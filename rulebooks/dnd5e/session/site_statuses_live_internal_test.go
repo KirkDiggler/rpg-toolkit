@@ -6,6 +6,7 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -29,6 +30,7 @@ import (
 var siteLiveStatuses = map[string]string{
 	"warmed-up": `{"name":"Warmed up","changes":[{"initiative":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`,
 	"renewed":   `{"name":"Renewed","changes":[{"initiative":1}],"maintenance":[{"ends_on":"run"}],"again":"starts over"}`,
+	"gust":      `{"name":"Gust","changes":[{"initiative":1}],"maintenance":[{"ends_on":"next turn"}],"again":"ignored"}`,
 	"quick":     `{"name":"Quick","changes":[{"initiative":1}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`,
 	"chorus":    `{"name":"Chorus","kept_by":"giver","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`,
 	"marched-to-the-cells": `{"name":"Marched to the cells","when_given":["fade_out",` +
@@ -193,6 +195,11 @@ func (s *SiteStatusesLiveSuite) TestASiteStatusGivenTwiceFollowsItsAgain() {
 	again := s.ask("renewed")
 	s.True(again.answer.AlreadyHeld, "the second giving finds it held")
 	s.True(again.answer.StartedOver, "and starts it over, as its again says")
+	s.Require().NotNil(again.landing, "a started-over giving lands")
+	s.Require().Len(again.landing.told, 1)
+	s.Equal(&encounter.ConditionAddress{MemberID: "alice", ConditionKey: encounter.ConditionKey{
+		ConditionRef: status.RefOf("renewed").String(), SourceID: statusApplicationID("sess", "renewed", "alice"),
+	}}, again.landing.told[0].Address, "told at the address the rules name, not one read from conditions (heldAddress)")
 	s.Len(s.held("renewed"), 1, "still one holding")
 	s.Equal(statusApplicationID("sess", "renewed", "alice"), s.held("renewed")[0].Link)
 }
@@ -276,4 +283,69 @@ func (s *SiteStatusesLiveSuite) TestAConditionHolderIsGivenOnTheLegacyPath() {
 	s.Empty(s.held("quick"), "no status: the legacy giving ran")
 	s.NotEmpty(s.chars.byID["alice"].Conditions, "the status was given as a condition")
 	s.Len(s.lapses(statusApplicationID("sess", "quick", "alice")), 1, "armed once, by the legacy arm-or-clear")
+}
+
+// TestACountIsLabelledByTheOneDecision: a sheet read by its statuses has its
+// count labelled by the status held under the link, and nothing held there
+// is no status at that application; a sheet that still holds a condition is
+// read by its conditions alone, even with a status held under that link.
+func (s *SiteStatusesLiveSuite) TestACountIsLabelledByTheOneDecision() {
+	s.say("warmed-up")
+	application := statusApplicationID("sess", "warmed-up", "alice")
+	scope, err := s.mgr.openForChange(s.ctx, "wait", "sess")
+	s.Require().NoError(err)
+
+	label, err := s.mgr.statusIDAtApplication(s.ctx, scope, "alice", application)
+	s.Require().NoError(err)
+	s.Equal("warmed-up", label, "the status held under the link")
+	_, err = s.mgr.statusIDAtApplication(s.ctx, scope, "alice", "no-such-giving")
+	s.True(errors.Is(err, errNoStatusAtApplication), "nothing held under that link")
+
+	alice := s.chars.byID["alice"]
+	alice.Conditions = append(alice.Conditions, json.RawMessage(`{"ref":"dnd5e:conditions:opportunity_attack","member_id":"alice"}`))
+	scope, err = s.mgr.openForChange(s.ctx, "wait", "sess")
+	s.Require().NoError(err)
+	_, err = s.mgr.statusIDAtApplication(s.ctx, scope, "alice", application)
+	s.True(errors.Is(err, errNoStatusAtApplication), "a condition holder is read by its conditions, never its statuses")
+}
+
+// TestANextTurnStatusAwaitsNoTurnOnTheStatusesPath: a status ending at its
+// holder's next turn, given on the statuses path, reports no next-turn wait:
+// only a condition announces one, so [Manager.ruleWaitAt], which reads
+// conditions, is never asked on this path.
+func (s *SiteStatusesLiveSuite) TestANextTurnStatusAwaitsNoTurnOnTheStatusesPath() {
+	asked := s.ask("gust")
+	s.Require().True(asked.given())
+	s.Require().NotNil(asked.landing)
+	s.Require().NotNil(asked.landing.resolved)
+	s.Empty(asked.landing.resolved.NextTurnsAwaited, "no condition attached, so no wait announced")
+}
+
+// TestACreatureHearsAStatusItIsGivenOnTheStatusesPath: the cook, read by its
+// statuses, is replaced by a sheet that holds `warmed-up` beside the
+// `prayed` it held before; the landing compares statuses, so what the
+// creature has seen is both, with the giver read from the giving, and a
+// keeper's record is not a holding.
+func (s *SiteStatusesLiveSuite) TestACreatureHearsAStatusItIsGivenOnTheStatusesPath() {
+	npcs := s.sessions.byID["sess"].NPCs
+	npcs[0].Statuses = []status.Data{{ID: "prayed", Link: "before"}}
+	scope, err := s.mgr.openForChange(s.ctx, "speak", "sess")
+	s.Require().NoError(err)
+	cook, ok := npcSheet(scope.data, "cook")
+	s.Require().True(ok)
+	dirty := *cook
+	dirty.Statuses = []status.Data{
+		{ID: "prayed", Link: "before"},
+		{ID: "warmed-up", Link: "now", With: map[string]any{status.GiverHole: "alice"}},
+		{ID: "chorus" + status.KeptSuffix, Link: "kept"},
+	}
+	scope.replaceMonsterSheet(&dirty)
+	s.Equal(map[string]bool{"prayed": true}, scope.statusSeen["cook"], "what it held before is taken as seen")
+
+	s.mgr.landStatusChanges(s.ctx, scope)
+
+	s.Empty(scope.faults)
+	s.Equal(map[string]bool{"prayed": true, "warmed-up": true}, scope.statusSeen["cook"],
+		"the giving is heard, and the keeper's record is no holding")
+	s.Equal(map[string]string{"prayed": "", "warmed-up": "alice"}, heldStatusFacts(dirty.Statuses))
 }
