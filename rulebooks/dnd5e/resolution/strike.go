@@ -251,6 +251,9 @@ func (m *strikeMachine) Start(ctx context.Context, cast *Participants) (Step, er
 	if callShape(cast) == shapeStatuses {
 		return m.statusStart(ctx, cast)
 	}
+	if err := m.legacyOnHitCarried(cast); err != nil {
+		return nil, err
+	}
 	if m.resume != nil && m.resume.postHit != nil {
 		m.cast = cast
 		m.outcome = m.resume.postHit.Outcome
