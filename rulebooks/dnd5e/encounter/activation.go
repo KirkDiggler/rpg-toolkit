@@ -401,13 +401,43 @@ func (e *Encounter) prepareActivation(in *RecordActivationInput) ([]preparedActi
 	if in.Target != "" {
 		activationSubjects = append(activationSubjects, in.Target)
 	}
-	prepared := make([]preparedActivationBeat, 0, len(in.Results)+2)
+	follow, err := e.prepareActivationFollowUps("record activation", activationFollowUps{
+		Actor: in.Actor, Ability: in.Ability, Results: in.Results, Save: in.Save,
+		ConcentrationChecks: in.ConcentrationChecks, ConcentrationBreaks: in.ConcentrationBreaks,
+	})
+	if err != nil {
+		return nil, err
+	}
+	prepared := make([]preparedActivationBeat, 0, len(follow)+1)
 	prepared = append(prepared, preparedActivationBeat{
 		payload:  activationBytes,
 		subjects: activationSubjects,
 	})
+	return append(prepared, follow...), nil
+}
+
+// activationFollowUps is what an activation tells behind its activated
+// beat: the actor and ability they belong to, the save, the results, and
+// the concentration checks and breaks.
+type activationFollowUps struct {
+	Actor               MemberID
+	Ability             ActivationIdentity
+	Results             []ActivationResult
+	Save                *CastSave
+	ConcentrationChecks []ConcentrationCheck
+	ConcentrationBreaks []ConcentrationBreak
+}
+
+// prepareActivationFollowUps validates and marshals in's beats, in the
+// order an activation tells them behind its activated beat: the save beat,
+// one activation-result beat per result, the concentration checks, then the
+// breaks. It is shared by [Encounter.RecordActivation] and
+// [Encounter.TellActivationResults], so the same results land as the same
+// beats either way. verb names the caller in every refusal.
+func (e *Encounter) prepareActivationFollowUps(verb string, in activationFollowUps) ([]preparedActivationBeat, error) {
+	prepared := make([]preparedActivationBeat, 0, len(in.Results)+1)
 	if in.Save != nil {
-		savedBytes, subjects, saveErr := e.prepareSaveBeat("record activation", in.Actor, in.Save, spellIdentityPayload{Ref: in.Ability.Ref, Name: in.Ability.Name})
+		savedBytes, subjects, saveErr := e.prepareSaveBeat(verb, in.Actor, in.Save, spellIdentityPayload{Ref: in.Ability.Ref, Name: in.Ability.Name})
 		if saveErr != nil {
 			return nil, saveErr
 		}
@@ -415,7 +445,7 @@ func (e *Encounter) prepareActivation(in *RecordActivationInput) ([]preparedActi
 	}
 
 	for i, result := range in.Results {
-		resultPayload, validationErr := e.prepareActivationResult("record activation", i, result)
+		resultPayload, validationErr := e.prepareActivationResult(verb, i, result)
 		if validationErr != nil {
 			return nil, validationErr
 		}
@@ -425,7 +455,7 @@ func (e *Encounter) prepareActivation(in *RecordActivationInput) ([]preparedActi
 			Result: resultPayload,
 		})
 		if marshalErr != nil {
-			return nil, fmt.Errorf("record activation: result %d payload: %w", i, marshalErr)
+			return nil, fmt.Errorf("%s: result %d payload: %w", verb, i, marshalErr)
 		}
 		prepared = append(prepared, preparedActivationBeat{
 			payload:  resultBytes,
@@ -433,11 +463,11 @@ func (e *Encounter) prepareActivation(in *RecordActivationInput) ([]preparedActi
 		})
 	}
 
-	checks, err := e.prepareConcentrationChecks("record activation", in.Actor, in.ConcentrationChecks)
+	checks, err := e.prepareConcentrationChecks(verb, in.Actor, in.ConcentrationChecks)
 	if err != nil {
 		return nil, err
 	}
-	breaks, err := e.prepareConcentrationBreaks("record activation", in.Actor, in.ConcentrationBreaks)
+	breaks, err := e.prepareConcentrationBreaks(verb, in.Actor, in.ConcentrationBreaks)
 	if err != nil {
 		return nil, err
 	}
@@ -445,6 +475,89 @@ func (e *Encounter) prepareActivation(in *RecordActivationInput) ([]preparedActi
 	prepared = append(prepared, breaks...)
 
 	return prepared, nil
+}
+
+// TellActivationResultsInput is what an activation told in an earlier call
+// goes on to do in this one: the actor and ability it belongs to, and the
+// save, results and concentration it brings, with
+// [RecordActivationInput]'s meaning for each.
+type TellActivationResultsInput struct {
+	// Actor is the earlier activation's actor. Must be a current member.
+	Actor MemberID
+	// Ability is the earlier activation's ability; its Ref and Name are
+	// required, and the save beat names it as the activation's does.
+	Ability             ActivationIdentity
+	Results             []ActivationResult
+	Save                *CastSave
+	ConcentrationChecks []ConcentrationCheck
+	ConcentrationBreaks []ConcentrationBreak
+}
+
+// TellActivationResultsOutput reports where every beat landed, in append
+// order, and any intel changes produced while noticing their consequences.
+type TellActivationResultsOutput struct {
+	Seqs        []uint64
+	IntelDeltas map[MemberID]*IntelDelta
+}
+
+// TellActivationResults tells an activation's results with no activated
+// beat: the beats [Encounter.RecordActivation] appends behind its activated
+// beat (the save, one activation-result beat per result, the concentration
+// checks, then the breaks), the same beats with the same payloads and the
+// same audience, so a client groups them under the activation told before.
+//
+// A host uses it when results land in a later call than the activation
+// they belong to: an activation taken and told in a call that then paused
+// (a reaction's save waiting on the saver's own offer), whose save and
+// damage land at the resume. Recording them with RecordActivation would
+// tell the activation twice. It is not for an activation whose results
+// land in the call it is taken in.
+//
+// Like [Encounter.TellConcentration], it shares the train's append-and-
+// consult body with no unit beat: the world notices what it told once,
+// and no world-action price is charged, since the activation's own call
+// paid it.
+//
+// Errors: [ErrNilInput]; [ErrClosed]; [ErrNoMember] or [ErrNotMember] for
+// the actor; [ErrInvalidData] for an ability with no ref or name, or
+// nothing to tell; whatever the shared preparation refuses, under the verb
+// name "tell activation results". Every refusal runs before anything is
+// appended.
+func (e *Encounter) TellActivationResults(in *TellActivationResultsInput) (*TellActivationResultsOutput, error) {
+	const verb = "tell activation results"
+	if in == nil {
+		return nil, fmt.Errorf("%s: %w", verb, ErrNilInput)
+	}
+	if e.outcome != nil {
+		return nil, fmt.Errorf("%s: %w", verb, ErrClosed)
+	}
+	if in.Actor == "" {
+		return nil, fmt.Errorf("%s: actor: %w", verb, ErrNoMember)
+	}
+	if _, ok := e.members[in.Actor]; !ok {
+		return nil, fmt.Errorf("%s: actor %q: %w", verb, in.Actor, ErrNotMember)
+	}
+	if in.Ability.Ref == "" {
+		return nil, fmt.Errorf("%s: ability ref: %w", verb, ErrInvalidData)
+	}
+	if in.Ability.Name == "" {
+		return nil, fmt.Errorf("%s: ability name: %w", verb, ErrInvalidData)
+	}
+	if in.Save == nil && len(in.Results) == 0 && len(in.ConcentrationChecks) == 0 && len(in.ConcentrationBreaks) == 0 {
+		return nil, fmt.Errorf("%s: nothing to tell: %w", verb, ErrInvalidData)
+	}
+	beats, err := e.prepareActivationFollowUps(verb, activationFollowUps{
+		Actor: in.Actor, Ability: in.Ability, Results: in.Results, Save: in.Save,
+		ConcentrationChecks: in.ConcentrationChecks, ConcentrationBreaks: in.ConcentrationBreaks,
+	})
+	if err != nil {
+		return nil, err
+	}
+	landed, intelDeltas, err := e.appendTrainAndNotice(verb, []preparedUnit{{beats: beats}})
+	if err != nil {
+		return nil, err
+	}
+	return &TellActivationResultsOutput{Seqs: landed[0].FollowUpSeqs, IntelDeltas: intelDeltas}, nil
 }
 
 // prepareActivationResult validates one result and returns the payload shape
