@@ -117,7 +117,7 @@ func (s *CompileStatusFixturesSuite) TestEveryFixtureAgrees() {
 				s.Equal(old.Name, got.Name, f.at)
 				// CompileStatus builds its site beside the rulebook and checks
 				// it, refusing what the rules refuse, so an output is a game's.
-				s.NotEmpty(got.Site, f.at)
+				s.NotEmpty(got.Statuses, f.at)
 				compiled++
 			}
 		}

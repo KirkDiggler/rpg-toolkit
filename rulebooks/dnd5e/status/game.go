@@ -18,22 +18,23 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 )
 
-// Game is a game's statuses: the rulebook's, a site's and a world's list,
-// joined by id.
+// Game is a game's statuses: the rulebook's and a world's list, joined by
+// id. There are no site statuses (rpg-project#1932): what a site writes is
+// listed in the site and owned by the world.
 // Build one with [NewGame]; check it whole with [Game.Check]; give a status
 // from it with [Game.Give]; load a saved one with [Game.Load]. A Game is
 // never changed once built, so it is safe to share: the one thing that
 // grows is its world list's compiled entries, under a lock.
 //
 // The rulebook's statuses are Go values in this module and are never saved
-// with a game, so a fix to one reaches every game. A site's statuses are
-// saved with the game that started with them, as the JSON [Decode] reads.
-// Every status is kept as that JSON, holes and all, and is filled and read
-// again at each giving. A world's list is handed in by the host on every
-// verb and never saved: its entries are the author's words, each compiled
-// the first time the game is asked for it ([Game.WithWorld]), so an edit
-// to the list reaches every game. Its ids start with [WorldPrefix], which
-// no rulebook or site id may, so the three never meet.
+// with a game, so a fix to one reaches every game. Every status is kept as
+// the JSON [Decode] reads, holes and all, and is filled and read again at
+// each giving. A world's list is handed in by the host on every verb and
+// never saved: its entries are the author's words, each compiled the first
+// time the game is asked for it ([Game.WithWorld]), so an edit to the list
+// reaches every game. An id the rulebook does not have is the world's: one
+// name is one status, and an entry whose name the rulebook has is left
+// out ([InertClash]).
 type Game struct {
 	written map[string]json.RawMessage
 	// read is statuses of written already read for [Game.Check], by id:
@@ -54,33 +55,24 @@ type GameInput struct {
 	// as an [Apply]'s Link written "$link"; a resource sized by the giving
 	// writes pools.Resource{From: "turns"}.
 	Rulebook []Status
-	// Site is a site's statuses by id, as they are saved with a game: the
-	// JSON [Decode] reads, with holes.
-	Site map[string]json.RawMessage
 	// World is a world's list of statuses by id, in the author's words (the
 	// words [CompileStatus] reads), handed in by the host on every verb and
-	// never saved with a game. Every id starts with [WorldPrefix]. See
-	// [Game.WithWorld].
+	// never saved with a game. See [Game.WithWorld].
 	World map[string]json.RawMessage
 }
 
-// NewGame joins the rulebook's statuses and a site's by id. It fails on a
-// nil input, on a rulebook status with no Name or a Name two of them
-// share, on a rulebook status whose Name or a site status whose id
-// [CheckID] refuses (every id the released compiler and the castle's
-// content produce passes), on a status
-// (rulebook or site) whose id is [TurnCost], on a rulebook status [Encode]
-// refuses, on a site status with an
-// empty id or no text, and on a site status whose id is a rulebook
-// status's id, naming that id. A rulebook or site id may not start with
-// [WorldPrefix]; a world id must, and is refused as [Game.WithWorld]
-// refuses it; that is how a world id never meets a rulebook's or a site's.
-// It does not check the statuses: see [Game.Check].
+// NewGame joins the rulebook's statuses and a world's list by id. It fails
+// on a nil input, on a rulebook status with no Name or a Name two of them
+// share, on a rulebook status whose Name [CheckID] refuses, on one called
+// [TurnCost], on a rulebook status [Encode] refuses, and on what
+// [Game.WithWorld] refuses of the world's list. A world entry whose id is
+// the rulebook's is left out, not refused ([Game.WithWorld]). It does not
+// check the statuses: see [Game.Check].
 func NewGame(in *GameInput) (*Game, error) {
 	if in == nil {
 		return nil, errors.New("status: a game needs an input")
 	}
-	g := &Game{written: make(map[string]json.RawMessage, len(in.Rulebook)+len(in.Site))}
+	g := &Game{written: make(map[string]json.RawMessage, len(in.Rulebook))}
 	for i, st := range in.Rulebook {
 		switch {
 		case st.Name == "":
@@ -93,9 +85,6 @@ func NewGame(in *GameInput) (*Game, error) {
 		if err := CheckID(st.Name); err != nil {
 			return nil, fmt.Errorf("status: rulebook %w", err)
 		}
-		if err := notWorldID("rulebook", st.Name); err != nil {
-			return nil, err
-		}
 		text, err := Encode(st)
 		if err != nil {
 			return nil, fmt.Errorf("status: rulebook status %q: %w", st.Name, err)
@@ -107,10 +96,6 @@ func NewGame(in *GameInput) (*Game, error) {
 			}
 			g.hostRead[st.Name] = keys
 		}
-	}
-	g, err := g.WithSite(in.Site)
-	if err != nil {
-		return nil, err
 	}
 	return g.WithWorld(in.World)
 }
@@ -160,10 +145,8 @@ func (g *Game) Give(in *GiveInput) (*GiveOutput, error) {
 	switch {
 	case err != nil:
 		return nil, err
-	case !ok && IsWorldID(in.ID):
-		return nil, errNotOnTheList{id: in.ID}
 	case !ok:
-		return nil, fmt.Errorf("no status called %q", in.ID)
+		return nil, errNotOnTheList{id: in.ID}
 	}
 	for _, key := range g.hostRead[in.ID] {
 		if v, _ := in.With[key].(string); v == "" {
@@ -281,41 +264,50 @@ type LoadOutput struct {
 }
 
 // Load gives the saved status from g again and puts its link, pool counts
-// and marks back. g is the game the status was held in: a game keeps the
-// site statuses it started with. Marks are keyed by name, so they hold
-// when an effect has moved in the definition. It fails on a nil input, on
-// whatever [Game.Give] refuses, on a saved resource the status no longer
-// declares, and on a count outside 0 to its Max.
+// and marks back. Marks are keyed by name, so they hold when an effect has
+// moved in the definition. It fails on a nil input, and, for a rulebook
+// status, on whatever [Game.Give] refuses, on a saved resource the status
+// no longer declares, and on a count outside 0 to its Max.
 //
 // A world's list is edited while games run, so nothing a held world
-// status ([IsWorldID]) can meet on load may fail its holder's load: one
-// creature's stale status must never refuse every verb that loads her. It
-// loads INERT instead ([InertOf], [Inert]) when its entry is not on the
-// list ([InertGone]), is there and does not compile ([InertBroken]), or
-// compiles but no longer fits what it was saved with ([InertChanged]:
-// anything this load or [Game.Give] refuses of the saved data). A
-// rulebook's or a site's status the game does not have, or that does not
-// fit, is still refused.
+// status can meet on load may fail its holder's load: one creature's stale
+// status must never refuse every verb that loads her. Every id the
+// rulebook does not have is the world's, and loads INERT instead
+// ([InertOf], [Inert]) when its entry is not on the list ([InertGone]),
+// is there and does not compile ([InertBroken]), or compiles but no
+// longer fits what it was saved with ([InertChanged]: anything this load
+// or [Game.Give] refuses of the saved data). A held copy of a world entry
+// whose name the rulebook has since taken loads as the rulebook's status
+// when it fits it, and inert ([InertClash]) when it does not.
+//
+// So an id that is neither the rulebook's nor on the list loads inert as
+// gone, a rulebook typo or a renamed rulebook status included: quiet, not
+// loud. What keeps that from hiding a bug is [Game.Unknown], which a host
+// or a test asks of what it holds.
 func (g *Game) Load(in *LoadInput) (*LoadOutput, error) {
 	if in == nil {
 		return nil, errors.New("status: a load needs an input")
 	}
 	saved := in.Saved
-	if IsWorldID(saved.ID) {
-		_, ok, err := g.lookup(saved.ID)
-		switch {
-		case err != nil:
-			return &LoadOutput{Status: inert(saved, InertBroken)}, nil
-		case !ok:
-			return &LoadOutput{Status: inert(saved, InertGone)}, nil
-		}
+	if _, rulebook := g.written[saved.ID]; rulebook {
 		out, err := g.load(saved)
-		if err != nil {
-			return &LoadOutput{Status: inert(saved, InertChanged)}, nil
+		if err != nil && g.world != nil && g.world.clashed[saved.ID] {
+			return &LoadOutput{Status: inert(saved, InertClash)}, nil
 		}
-		return out, nil
+		return out, err
 	}
-	return g.load(saved)
+	_, ok, err := g.lookup(saved.ID)
+	switch {
+	case err != nil:
+		return &LoadOutput{Status: inert(saved, InertBroken)}, nil
+	case !ok:
+		return &LoadOutput{Status: inert(saved, InertGone)}, nil
+	}
+	out, err := g.load(saved)
+	if err != nil {
+		return &LoadOutput{Status: inert(saved, InertChanged)}, nil
+	}
+	return out, nil
 }
 
 // load is [Game.Load] of saved, every refusal an error.
@@ -751,7 +743,7 @@ func numbersRead(d Do) []string {
 
 // RulebookGame is the game of [Rulebook]'s statuses alone, built and read
 // once (they are Go values that never change while the program runs) and
-// shared: join a site's statuses to it with [Game.WithSite], which is
+// shared: join a world's list to it with [Game.WithWorld], which is
 // [NewGame] with the rulebook's work already done. It panics only if the
 // rulebook itself does not build, which its tests rule out.
 func RulebookGame() *Game { return rulebookGame() }
@@ -772,8 +764,8 @@ var rulebookGame = sync.OnceValue(func() *Game {
 	return g
 })
 
-// Has is whether the game defines a status by that id: the rulebook's, the
-// site's, or the world's list's (its own id, its kept record, its group's
+// Has is whether the game defines a status by that id: the rulebook's or
+// the world's list's (its own id, its kept record, its group's
 // status), a world entry compiled to answer. A world entry whose words do
 // not compile is had; giving it reports why. A host asks it before
 // [Game.Give] rather than reading Give's error.
@@ -782,40 +774,54 @@ func (g *Game) Has(id string) bool {
 	return ok
 }
 
-// WithSite is a new game: g's statuses with site's beside them, refused as
-// [NewGame] refuses a site's (an empty id or text, [TurnCost], an id
-// [CheckID] refuses, an id that starts with [WorldPrefix], an id g already
-// has). g's world list, if any, comes too, compiled afresh. g is left as
-// it was.
-func (g *Game) WithSite(site map[string]json.RawMessage) (*Game, error) {
-	return g.withSite(site, "site")
+// Unknown is every id in saved that g has no status for, neither the
+// rulebook's nor on its world's list, in order, each once; nil when g has
+// them all. [Game.Load] loads such an id inert as gone, so a rulebook typo
+// or a renamed rulebook status would go quiet: a host or a test asks this
+// of what it holds to keep that loud.
+func (g *Game) Unknown(saved []Data) []string {
+	var out []string
+	for _, d := range saved {
+		if !g.Has(d.ID) && !slices.Contains(out, d.ID) {
+			out = append(out, d.ID)
+		}
+	}
+	return out
 }
 
-// withSite is [Game.WithSite], what naming whose statuses site is: "site"
-// refuses an id that starts with [WorldPrefix]; "world" (a world entry's
-// compiled statuses, joined to be checked) does not.
-func (g *Game) withSite(site map[string]json.RawMessage, what string) (*Game, error) {
+// WithShapes is a new game: g's statuses with shapes beside them, by id,
+// written in the rules' own shape (the JSON [Decode] reads, holes and all)
+// rather than an author's words: for code that writes a status no
+// author's words can say, a test of a kind or a rulebook status in the
+// making. Authored content never comes this way: there are no site
+// statuses (rpg-project#1932), and what an author writes is the world's
+// list ([Game.WithWorld]). Nothing joined here is saved with a game. It
+// refuses an empty id or text, [TurnCost], an id [CheckID] refuses and an
+// id g already has. g's world list, if any, comes too, compiled afresh. g
+// is left as it was.
+func (g *Game) WithShapes(shapes map[string]json.RawMessage) (*Game, error) {
+	return g.withShapes(shapes)
+}
+
+// withShapes is [Game.WithShapes]: also what [CompileStatus] compiles,
+// joined to be checked against the rulebook.
+func (g *Game) withShapes(shapes map[string]json.RawMessage) (*Game, error) {
 	out := &Game{written: maps.Clone(g.written), read: g.read, hostRead: g.hostRead}
-	for _, id := range slices.Sorted(maps.Keys(site)) {
+	for _, id := range slices.Sorted(maps.Keys(shapes)) {
 		switch {
 		case id == "":
-			return nil, errors.New("status: a site status has no id")
+			return nil, errors.New("status: a status has no id")
 		case id == TurnCost:
 			return nil, fmt.Errorf("status: %q is the turn's economy, not a status", TurnCost)
-		case len(site[id]) == 0:
-			return nil, fmt.Errorf("status: site status %q is empty", id)
+		case len(shapes[id]) == 0:
+			return nil, fmt.Errorf("status: status %q is empty", id)
 		case out.written[id] != nil:
-			return nil, fmt.Errorf("status: site status %q has the id of a rulebook status", id)
+			return nil, fmt.Errorf("status: status %q has the name of a rulebook status", id)
 		}
 		if err := CheckID(id); err != nil {
-			return nil, fmt.Errorf("status: site %w", err)
+			return nil, fmt.Errorf("status: %w", err)
 		}
-		if what == "site" {
-			if err := notWorldID("site", id); err != nil {
-				return nil, err
-			}
-		}
-		out.written[id] = slices.Clone(site[id])
+		out.written[id] = slices.Clone(shapes[id])
 	}
 	if g.world != nil {
 		return out.WithWorld(g.world.words)

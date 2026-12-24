@@ -28,7 +28,7 @@ func (s *RefusesGivingSuite) siteGame(again string) *status.Game {
 	doc := `{"name":"Well Fed","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"` + again + `"}`
 	out, err := status.CompileStatus(&status.CompileInput{ID: "well-fed", Status: json.RawMessage(doc)})
 	s.Require().NoError(err)
-	game, err := status.RulebookGame().WithSite(out.Site)
+	game, err := status.RulebookGame().WithShapes(out.Statuses)
 	s.Require().NoError(err)
 	return game
 }

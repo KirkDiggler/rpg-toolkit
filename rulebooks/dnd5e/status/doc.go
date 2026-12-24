@@ -121,5 +121,14 @@
 // [OccupantTurnStart]) reach the creature with To [PartOccupant]; and what
 // a site's place gives a creature records [OriginPlace].
 //
+// There are no site statuses (rpg-project#1932): a game's statuses are the
+// rulebook's and the world's list ([Game.WithWorld]), and every line above
+// that joins a site's statuses to a game is superseded by it. An id the
+// rulebook does not have is the world's, with no prefix; a world entry
+// whose name the rulebook takes is left out ([InertClash]); every held id
+// that is not the rulebook's loads inert when it cannot play, and
+// [Game.Unknown] keeps an id that is nobody's loud. A site's blocks are
+// checked together by [CheckAuthored].
+//
 // [kept-status run record]: https://github.com/KirkDiggler/rpg-toolkit/blob/main/rulebooks/dnd5e/knowledge/runs/2026-12-10-a-status-can-be-kept-up-by-its-giver.md
 package status

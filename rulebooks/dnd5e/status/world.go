@@ -9,47 +9,28 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
-	"strings"
 	"sync"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 )
 
-// WorldPrefix begins every id on a world's list of statuses and no other:
-// a site's or a rulebook's id may not start with it, a world's must
-// (rpg-project#1932). A world's list grows while games run, so a clash
-// between a site's id and a world's could appear after launch; the prefix
-// makes one impossible rather than checked. A status's id names its ref
-// ([RefOf]), whose id parts are joined by ":", so a world id is a ref id
-// of two parts ("world:feasted"); a "." cannot name a ref.
-const WorldPrefix = "world:"
-
-// IsWorldID is whether id names a status on a world's list ([WorldPrefix]),
-// or a world status's kept record ([KeptSuffix]).
-func IsWorldID(id string) bool {
-	return strings.HasPrefix(id, WorldPrefix)
-}
-
-// checkWorldID refuses a world id without [WorldPrefix], with nothing
-// after it, or that [CheckID] refuses.
+// checkWorldID refuses an id no entry on a world's list may have: one
+// [CheckID] refuses, [TurnCost], a kept record's ([KeptSuffix]) or a
+// group's ([GroupPrefix]), which the compiler writes beside an entry (law
+// 16). A world id is otherwise any id: a game's statuses are the
+// rulebook's and the world's, and an id the rulebook does not have is the
+// world's (rpg-project#1932).
 func checkWorldID(id string) error {
-	name, ok := strings.CutPrefix(id, WorldPrefix)
-	if !ok || name == "" {
-		return fmt.Errorf("status: world status %q does not start with %q and a name: every id on a world's list does", id, WorldPrefix)
-	}
 	if err := CheckID(id); err != nil {
 		return fmt.Errorf("status: world %w", err)
 	}
-	return nil
-}
-
-// notWorldID refuses a rulebook's or a site's id that starts with
-// [WorldPrefix]; what says whose it is.
-func notWorldID(what, id string) error {
-	if IsWorldID(id) {
-		return fmt.Errorf("status: %s status %q starts with %q, which only a world's list may use", what, id, WorldPrefix)
+	_, kept := KeptStatusOf(id)
+	_, group := GroupOf(id)
+	if id == TurnCost || kept || group {
+		return fmt.Errorf("status: world status %q has a name the rules reserve: %q, a %q ending or a %q start", id, TurnCost, KeptSuffix, GroupPrefix)
 	}
 	return nil
 }
@@ -66,15 +47,25 @@ type world struct {
 	compiled map[string]json.RawMessage
 	// refused is each world status that did not compile, and why.
 	refused map[string]error
+	// clashed is each entry left out because the rulebook has a status of
+	// its id ([InertClash]).
+	clashed map[string]bool
 }
 
 // WithWorld is a new game: g's statuses with world's list beside them, by
 // id, as the author wrote them. Nothing is compiled here: each entry is
 // compiled the first time a giving, a load, [Game.Has] or a check asks for
 // it ([CompileStatus], so a world status says any of the four agains and
-// carries its kept record and its group as a site's does). It fails on an
-// id that is not a world id ([WorldPrefix], [CheckID]), on an entry with no
-// words, and on a game that already has a world list. g is left as it was.
+// carries its kept record and its group). It fails on an id a world entry
+// may not have ([CheckID], the reserved names), on an entry with no words,
+// and on a game that already has a world list. g is left as it was.
+//
+// An entry whose id the rulebook has is LEFT OUT, not refused: a toolkit
+// release that adds a rulebook status of a world entry's name must not
+// stop every game in that world. The rulebook's status is the name's;
+// a held copy that does not fit it loads inert ([InertClash]) until the
+// author renames the entry. [CheckWorld] and [CheckAuthored] refuse the
+// clash when an entry is written.
 func (g *Game) WithWorld(words map[string]json.RawMessage) (*Game, error) {
 	if g.world != nil {
 		return nil, errors.New("status: the game already has a world's list")
@@ -83,7 +74,8 @@ func (g *Game) WithWorld(words map[string]json.RawMessage) (*Game, error) {
 	if len(words) == 0 {
 		return out, nil
 	}
-	w := &world{words: make(map[string]json.RawMessage, len(words)), compiled: map[string]json.RawMessage{}, refused: map[string]error{}}
+	w := &world{words: make(map[string]json.RawMessage, len(words)), compiled: map[string]json.RawMessage{},
+		refused: map[string]error{}, clashed: map[string]bool{}}
 	for _, id := range slices.Sorted(maps.Keys(words)) {
 		if err := checkWorldID(id); err != nil {
 			return nil, err
@@ -91,14 +83,18 @@ func (g *Game) WithWorld(words map[string]json.RawMessage) (*Game, error) {
 		if len(words[id]) == 0 {
 			return nil, fmt.Errorf("status: world status %q is empty", id)
 		}
+		if _, rulebook := g.written[id]; rulebook {
+			w.clashed[id] = true
+			continue
+		}
 		w.words[id] = slices.Clone(words[id])
 	}
 	out.world = w
 	return out, nil
 }
 
-// lookup is the status id as the game has it, written: the rulebook's or
-// the site's, else the world's, compiled the first time it is asked for.
+// lookup is the status id as the game has it, written: the rulebook's,
+// else the world's, compiled the first time it is asked for.
 // ok is whether the game has it at all; err is a world status that does
 // not compile (or compiles to something the game cannot hold), which a
 // giving of it reports.
@@ -149,7 +145,7 @@ func (w *world) lookup(g *Game, id string) (json.RawMessage, bool, error) {
 
 // compile compiles the world status id and keeps what it writes: itself,
 // its kept record, its group's status. A group's status the game already
-// has (a site's, another world status's) must be the same text; anything
+// has (the rulebook's, another world status's) must be the same text; anything
 // else it writes must be its own. Called with w.mu held.
 func (w *world) compile(g *Game, id string) error {
 	if err := w.refused[id]; err != nil {
@@ -160,8 +156,8 @@ func (w *world) compile(g *Game, id string) error {
 		w.refused[id] = fmt.Errorf("world status %q: %w", id, err)
 		return w.refused[id]
 	}
-	for _, at := range slices.Sorted(maps.Keys(out.Site)) {
-		text := out.Site[at]
+	for _, at := range slices.Sorted(maps.Keys(out.Statuses)) {
+		text := out.Statuses[at]
 		_, isGroup := GroupOf(at)
 		kept, isKept := KeptStatusOf(at)
 		switch {
@@ -180,7 +176,7 @@ func (w *world) compile(g *Game, id string) error {
 			return w.refused[id]
 		}
 	}
-	for at, text := range out.Site {
+	for at, text := range out.Statuses {
 		if _, ok := g.written[at]; !ok {
 			w.compiled[at] = text
 		}
@@ -205,7 +201,8 @@ func (w *world) ids(id string) []string {
 // CheckWorld checks the one entry id of a world's list, words, against the
 // rulebook and the rest of the list, for an authoring host (the studio,
 // the api) to call when an entry is written, as [Game.Check] is called for
-// a site: its id must be a world id ([WorldPrefix]); its words must
+// a site: its id must be one a world entry may have and not the
+// rulebook's (whose name it would lose, [Game.WithWorld]); its words must
 // compile ([CompileStatus]); and what it compiles to must pass
 // [Game.Check]'s rules, read against the rulebook and the world's list (an
 // "apply" naming a status neither has, a hole left empty, a save or roll
@@ -216,6 +213,9 @@ func (w *world) ids(id string) []string {
 func CheckWorld(words map[string]json.RawMessage, id string) []error {
 	if err := checkWorldID(id); err != nil {
 		return []error{err}
+	}
+	if RulebookGame().Has(id) {
+		return []error{fmt.Errorf("status: world status %q has the name of a rulebook status", id)}
 	}
 	if _, ok := words[id]; !ok {
 		return []error{fmt.Errorf("status: the world's list has no %q", id)}
@@ -234,6 +234,104 @@ func CheckWorld(words map[string]json.RawMessage, id string) []error {
 		}
 	}
 	return g.check(ids)
+}
+
+// Authored is one status block a site writes: a line's or a state's
+// grant, a table game's giving, a custom item's defined status. The site
+// lists it; the world owns it (rpg-project#1932). At is where it is
+// written (a site path), named in every refusal.
+type Authored struct {
+	ID     string
+	Status json.RawMessage
+	At     string
+}
+
+// CheckAuthored checks the blocks a site writes, together, against the
+// rulebook and the world's list (nil when there is none): the one check
+// a host's content check and its launch share, so the two cannot differ.
+// It refuses, each naming the status and where it is written:
+//
+//   - an id a world entry may not have, and an id the rulebook has (the
+//     entry would lose its name to the rulebook's, [Game.WithWorld]);
+//   - one name written two ways in the site, naming both places (the same
+//     words written twice are one entry), and a name the world's list
+//     already writes otherwise;
+//   - an entry that does not compile ([CompileStatus]);
+//   - what [Game.Check]'s rules refuse of what each compiles to, read in
+//     one game of the rulebook, the world's list and the site's blocks (an
+//     "apply" naming a status none of them has, a hole left empty, a save
+//     or roll nothing hears).
+//
+// Words are compared as JSON values, so spacing and key order do not make
+// two writings. It returns every problem; none is a pass.
+func CheckAuthored(world map[string]json.RawMessage, authored []Authored) []error {
+	var problems []error
+	first := map[string]Authored{}
+	var ids []string
+	for _, a := range authored {
+		if err := checkWorldID(a.ID); err != nil {
+			problems = append(problems, fmt.Errorf("%s: %w", a.At, err))
+			continue
+		}
+		if RulebookGame().Has(a.ID) {
+			problems = append(problems, fmt.Errorf("%s: status %q has the name of a rulebook status", a.At, a.ID))
+			continue
+		}
+		if was, ok := first[a.ID]; ok {
+			if !sameWords(was.Status, a.Status) {
+				problems = append(problems, fmt.Errorf("status %q is written two ways: at %s and at %s", a.ID, was.At, a.At))
+			}
+			continue
+		}
+		if listed, ok := world[a.ID]; ok && !sameWords(listed, a.Status) {
+			problems = append(problems, fmt.Errorf("%s: status %q is written otherwise on the world's list", a.At, a.ID))
+			continue
+		}
+		first[a.ID] = a
+		ids = append(ids, a.ID)
+	}
+	words := maps.Clone(world)
+	if words == nil {
+		words = map[string]json.RawMessage{}
+	}
+	for id, a := range first {
+		words[id] = a.Status
+	}
+	g, err := RulebookGame().WithWorld(words)
+	if err != nil {
+		return append(problems, err)
+	}
+	for _, id := range ids {
+		at := first[id].At
+		if _, _, err := g.lookup(id); err != nil {
+			problems = append(problems, fmt.Errorf("%s: %w", at, err))
+			continue
+		}
+		written := g.world.ids(id)
+		var bad bool
+		for _, other := range written[1:] {
+			if _, _, err := g.lookup(other); err != nil {
+				problems = append(problems, fmt.Errorf("%s: %w", at, err))
+				bad = true
+			}
+		}
+		if bad {
+			continue
+		}
+		for _, problem := range g.check(written) {
+			problems = append(problems, fmt.Errorf("%s: %w", at, problem))
+		}
+	}
+	return problems
+}
+
+// sameWords is whether a and b are the same JSON value.
+func sameWords(a, b json.RawMessage) bool {
+	var x, y any
+	if json.Unmarshal(a, &x) != nil || json.Unmarshal(b, &y) != nil {
+		return bytes.Equal(a, b)
+	}
+	return reflect.DeepEqual(x, y)
 }
 
 // InertReason is why a held world status loaded inert ([Game.Load]): a
@@ -256,6 +354,12 @@ const (
 	// not compile: it plays again when the entry is mended. A giving of
 	// such an entry is refused at the giving.
 	InertBroken InertReason = "broken"
+	// InertClash is a world status whose name the rulebook has taken since
+	// it was given (a toolkit release added a status of that name), and
+	// that does not fit the rulebook's: the rulebook's status is the
+	// name's ([Game.WithWorld]), and this copy plays again only if the
+	// author's renamed entry is given anew.
+	InertClash InertReason = "clash"
 )
 
 // inertDetails is each reason's words, the inert status's Detail.
@@ -263,6 +367,7 @@ var inertDetails = map[InertReason]string{
 	InertGone:    "gone from the world's list",
 	InertChanged: "changed on the world's list since it was given: what it holds no longer fits",
 	InertBroken:  "its entry on the world's list does not compile",
+	InertClash:   "the rulebook now has a status of this name",
 }
 
 // inert is saved as an inert status, for why: titled by its id, its Detail
@@ -299,7 +404,7 @@ func inert(saved Data, why InertReason) Status {
 // its reason says, never as a working status; whether it then ends, and
 // is told, or waits for its entry is the host's.
 func InertOf(st Status) (InertReason, bool) {
-	if !IsWorldID(st.Name) || len(st.Effects) > 0 || len(st.Ends) > 0 {
+	if len(st.Effects) > 0 || len(st.Ends) > 0 {
 		return "", false
 	}
 	for why, detail := range inertDetails {

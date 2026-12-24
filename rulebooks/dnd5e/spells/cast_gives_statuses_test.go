@@ -207,6 +207,7 @@ func (s *CastGivesStatusesSuite) TestNothingACastGivesIsACondition() {
 			continue
 		}
 		profile := definition.Cast
+		var gives []status.Data
 		for index, effect := range profile.Effects {
 			s.NotNil(effect.Status, "%s effect %d gives no status", id, index)
 			s.Zero(effect.Ref, "%s effect %d gives a condition", id, index)
@@ -214,8 +215,22 @@ func (s *CastGivesStatusesSuite) TestNothingACastGivesIsACondition() {
 			s.Empty(effect.CounterpartKey, "%s effect %d", id, index)
 			s.Empty(effect.OptionKey, "%s effect %d", id, index)
 			s.Empty(effect.SaveDCKey, "%s effect %d", id, index)
+			if effect.Status != nil {
+				gives = append(gives, status.Data{ID: effect.Status.ID})
+			}
 		}
 		s.Empty(profile.RecipientBlockedBy, "%s: a status refuses its own recipients", id)
+		for _, giving := range []*actions.StatusGiving{profile.Concentrating, profile.Lasting} {
+			if giving != nil {
+				gives = append(gives, status.Data{ID: giving.ID})
+			}
+		}
+		if profile.Area != nil && profile.Area.Place != nil {
+			gives = append(gives, status.Data{ID: profile.Area.Place.Status.ID})
+		}
+		// A held id the game does not have loads inert, so a typo here
+		// would go quiet: every id a cast gives is the rulebook's.
+		s.Nil(status.RulebookGame().Unknown(gives), "%s gives an id the rulebook does not have", id)
 		if profile.Attack != nil {
 			s.Empty(profile.Attack.OnHit, "%s: a hit gives no condition", id)
 		}

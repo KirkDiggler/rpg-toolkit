@@ -78,7 +78,7 @@ func (g *Game) KeptRecordOf(id string) (string, bool) {
 // is replace, so a second giving of the group by the same keeper ends the
 // first; as it ends it ends everything that carries its link. Each keeper
 // holds its own, so two keepers never compete. [CompileStatus] adds it to
-// the site of every status that writes one_at_a_time.
+// what every status that writes one_at_a_time compiles to.
 const GroupPrefix = "group-"
 
 // GroupOf is whether id names the record a keeper holds for the one giving
@@ -136,13 +136,13 @@ const (
 const CountRounds = "rounds"
 
 // CompileStatusOutput is an authored status in the new status shape, as a
-// game's site statuses hold it.
+// world entry compiles to it.
 type CompileStatusOutput struct {
 	// Name is the status's display name, as the author wrote it; it is also
 	// the status's Title.
 	Name string
-	// Status is the status as the JSON a [GameInput] Site entry takes, under
-	// the input's ID.
+	// Status is the status as the JSON [Decode] reads, holes and all,
+	// under the input's ID.
 	Status json.RawMessage
 	// KeeperID and Keeper are, for a status `kept_by: giver`, the record its
 	// giver keeps: every ending the author wrote, about the giver, and as it
@@ -153,17 +153,17 @@ type CompileStatusOutput struct {
 	// that is not kept.
 	KeeperID string
 	Keeper   json.RawMessage
-	// Site is every entry above by id, with the group's status
-	// ([GroupPrefix]) when it writes one_at_a_time, ready to join a
-	// [GameInput]'s Site. The concentrating status a status that writes
-	// concentration applies is the rulebook's ([ConcentratingID]), never
-	// the site's: a game needs [Rulebook] beside this Site.
-	Site map[string]json.RawMessage
+	// Statuses is every entry above by id, with the group's status
+	// ([GroupPrefix]) when it writes one_at_a_time: what a world entry
+	// compiles to ([Game.WithWorld]). The concentrating status a status
+	// that writes concentration applies is the rulebook's
+	// ([ConcentratingID]): these read against [Rulebook].
+	Statuses map[string]json.RawMessage
 }
 
 // CompileStatus reads a status in an author's words, as [Compile] does, and
-// returns it in the new status shape: the JSON a game's site statuses hold
-// ([GameInput]), never a conditions library. It refuses what [Compile]
+// returns it in the new status shape: the JSON a world entry compiles to
+// ([Game.WithWorld]), never a conditions library. It refuses what [Compile]
 // refuses, with the same [Refusal], except the old engine's own check of
 // the library it does not build (the new status is checked by [Decode]
 // instead). It also refuses, wrapping [ErrStatusGap], the words the new
@@ -266,7 +266,7 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 		return nil, gap(c.turnHalves.paths[0], wordTurnsHalve,
 			"deferred until a use case brings it: it needs a drain of half of what a resource has left, an odd number rounding down (pools.Amount is N, All or From)")
 	}
-	out := &CompileStatusOutput{Name: c.name, Site: map[string]json.RawMessage{}}
+	out := &CompileStatusOutput{Name: c.name, Statuses: map[string]json.RawMessage{}}
 	held := Status{Title: c.name, Fleeting: c.holdsNothing}
 	if !c.holdsNothing {
 		held.Again = leafAgain[c.again]
@@ -302,7 +302,7 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 		if err != nil {
 			return nil, refuse("", "%q compiles to a status that cannot be written: %v", id, err)
 		}
-		out.Site[id] = text
+		out.Statuses[id] = text
 		return text, nil
 	}
 	var err error
@@ -321,13 +321,9 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 		}
 	}
 	// The rules' own check of what was written, holes and all.
-	whose := "site"
-	if IsWorldID(c.id) {
-		whose = "world"
-	}
-	g, err := RulebookGame().withSite(out.Site, whose)
+	g, err := RulebookGame().withShapes(out.Statuses)
 	if err == nil {
-		err = errors.Join(g.check(slices.Sorted(maps.Keys(out.Site)))...)
+		err = errors.Join(g.check(slices.Sorted(maps.Keys(out.Statuses)))...)
 	}
 	if err != nil {
 		refusal := refuse("", "%q compiles to a status the rules refuse: %v", c.id, err)

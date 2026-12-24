@@ -120,19 +120,24 @@ func (s *GameCheckSuite) TestEachStatusIsReadToo() {
 	}, messages(g.Check()))
 }
 
-// A site status with a rulebook status's id is refused, naming the id.
-func (s *GameCheckSuite) TestASiteCannotTakeARulebookID() {
-	blessed := status.Status{Name: "blessed", Again: effects.Overlap, Effects: []status.Effect{
+// A world entry with a rulebook status's id is left out, not refused: the
+// game is built, the name is the rulebook's, and the rest of the list
+// plays.
+func (s *GameCheckSuite) TestAWorldEntryWithARulebookIDIsLeftOut() {
+	blessed := status.Status{Name: "blessed", Title: "Blessed", Again: effects.Overlap, Effects: []status.Effect{
 		{On: []effects.Subject{status.Attack, status.Save}, Do: []status.Do{status.Bonus{Dice: "1d4"}}},
 	}}
-	_, err := status.NewGame(&status.GameInput{
+	g, err := status.NewGame(&status.GameInput{
 		Rulebook: []status.Status{blessed},
-		Site: map[string]json.RawMessage{
-			"drunk":   json.RawMessage(`{"again": "replace"}`),
-			"blessed": json.RawMessage(`{"again": "replace"}`),
+		World: map[string]json.RawMessage{
+			"drunk":   json.RawMessage(`{"name": "Drunk"}`),
+			"blessed": json.RawMessage(`{"name": "Blessed by the cook"}`),
 		},
 	})
-	s.EqualError(err, `status: site status "blessed" has the id of a rulebook status`)
+	s.Require().NoError(err)
+	s.True(g.Has("drunk"))
+	got := given(s.T(), g, "blessed", nil)
+	s.NotEmpty(got.Effects, "the rulebook's blessed, not the world's")
 }
 
 func (s *GameCheckSuite) TestOtherRefusalsBuildingAGame() {
@@ -150,28 +155,27 @@ func (s *GameCheckSuite) TestOtherRefusalsBuildingAGame() {
 		{"a nil do", &status.GameInput{Rulebook: []status.Status{{Name: "odd", Again: effects.Replace,
 			Effects: []status.Effect{{On: []effects.Subject{status.Attack}, Do: []status.Do{nil}}}}}},
 			`status: rulebook status "odd": effect 0, do 0: <nil> is not a kind`},
-		{"a site status with no id", &status.GameInput{Site: map[string]json.RawMessage{"": json.RawMessage(`{}`)}},
-			"status: a site status has no id"},
-		{"an empty site status", &status.GameInput{Site: map[string]json.RawMessage{"drunk": nil}},
-			`status: site status "drunk" is empty`},
+		{"a world status with no id", &status.GameInput{World: map[string]json.RawMessage{"": json.RawMessage(`{}`)}},
+			`status: world status id "" cannot name a ref: id cannot be empty`},
+		{"an empty world status", &status.GameInput{World: map[string]json.RawMessage{"drunk": nil}},
+			`status: world status "drunk" is empty`},
 	} {
 		_, err := status.NewGame(bad.in)
 		s.EqualError(err, bad.err, bad.name)
 	}
 }
 
-// The rulebook's statuses and a site's are one set: the check reads
-// across them, and either can give the other.
-func (s *GameCheckSuite) TestRulebookAndSiteAreOneSet() {
+// The rulebook's statuses and those written beside them are one set: the
+// check reads across them, and either can give the other.
+func (s *GameCheckSuite) TestRulebookAndShapesAreOneSet() {
 	prone := status.Status{Name: "prone", Again: effects.Replace, Effects: []status.Effect{
 		{On: []effects.Subject{status.Attacked}, When: []effects.When{{status.FacetReach: {status.Melee}}},
 			Do: []status.Do{status.Mode{Toward: status.ModeAdvantage}}},
 	}}
-	g, err := status.NewGame(&status.GameInput{
-		Rulebook: []status.Status{prone},
-		Site: map[string]json.RawMessage{"tripwire": json.RawMessage(`{"again": "replace", "effects": [
-		  {"on": ["damage"], "do": [{"kind": "apply", "status": "prone", "to": "target"}, {"kind": "apply", "status": "tangled", "to": "target"}]}]}`)},
-	})
+	g, err := status.NewGame(&status.GameInput{Rulebook: []status.Status{prone}})
+	s.Require().NoError(err)
+	g, err = g.WithShapes(map[string]json.RawMessage{"tripwire": json.RawMessage(`{"again": "replace", "effects": [
+		  {"on": ["damage"], "do": [{"kind": "apply", "status": "prone", "to": "target"}, {"kind": "apply", "status": "tangled", "to": "target"}]}]}`)})
 	s.Require().NoError(err)
 	s.Equal([]string{`tripwire: effect 0 applies "tangled", which the game does not have`}, messages(g.Check()))
 

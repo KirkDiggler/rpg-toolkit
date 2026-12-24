@@ -45,12 +45,16 @@ func (s *CourierSuite) TestNewGameRefusesIDs() {
 	}{
 		{"a rulebook id with a space", &status.GameInput{Rulebook: []status.Status{{Name: "martial arts", Again: effects.Replace}}},
 			`status: rulebook status id "martial arts" cannot name a ref`},
-		{"a site id with a space", &status.GameInput{Site: map[string]json.RawMessage{"marched to the cells": json.RawMessage(`{"again": "replace"}`)}},
-			`status: site status id "marched to the cells" cannot name a ref`},
+		{"a world id with a space", &status.GameInput{World: map[string]json.RawMessage{"marched to the cells": json.RawMessage(`{"name": "Marched"}`)}},
+			`status: world status id "marched to the cells" cannot name a ref`},
 		{"a rulebook status called turn", &status.GameInput{Rulebook: []status.Status{{Name: status.TurnCost, Again: effects.Replace}}},
 			`status: "turn" is the turn's economy, not a status`},
-		{"a site status called turn", &status.GameInput{Site: map[string]json.RawMessage{"turn": json.RawMessage(`{"again": "replace"}`)}},
-			`status: "turn" is the turn's economy, not a status`},
+		{"a world status called turn", &status.GameInput{World: map[string]json.RawMessage{"turn": json.RawMessage(`{"name": "Turn"}`)}},
+			`status: world status "turn" has a name the rules reserve`},
+		{"a world status that is a kept record", &status.GameInput{World: map[string]json.RawMessage{"drunk-kept": json.RawMessage(`{"name": "Drunk"}`)}},
+			`status: world status "drunk-kept" has a name the rules reserve`},
+		{"a world status that is a group", &status.GameInput{World: map[string]json.RawMessage{"group-song": json.RawMessage(`{"name": "Song"}`)}},
+			`status: world status "group-song" has a name the rules reserve`},
 	} {
 		_, err := status.NewGame(c.in)
 		s.ErrorContains(err, c.want, c.name)

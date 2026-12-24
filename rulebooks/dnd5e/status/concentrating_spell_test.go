@@ -79,7 +79,7 @@ func (s *ConcentratingSpellSuite) TestViewShowsTheSpellsName() {
 // An Apply of concentrating that leaves the spell out is found by the
 // game's check, as a missing hole is.
 func (s *ConcentratingSpellSuite) TestTheCheckAsksAnApplyForTheSpell() {
-	g, err := status.RulebookGame().WithSite(map[string]json.RawMessage{
+	g, err := status.RulebookGame().WithShapes(map[string]json.RawMessage{
 		"kept-up": json.RawMessage(`{"again":"replace","effects":[{"name":"keep","on":["taken"],` +
 			`"do":[{"kind":"apply","status":"concentrating","to":"holder","link":"$link","with":{"link":"$link","ability":"con"}}]}]}`),
 	})

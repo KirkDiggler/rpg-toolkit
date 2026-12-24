@@ -48,9 +48,9 @@ func (s *CompileStatusCastleSuite) TestEveryStatusCompilesForASite() {
 		out, err := status.CompileStatus(&status.CompileInput{ID: id, Status: json.RawMessage(doc)})
 		s.Require().NoError(err, id)
 		s.Empty(out.KeeperID, id)
-		maps.Copy(site, out.Site)
+		maps.Copy(site, out.Statuses)
 	}
-	g, err := status.RulebookGame().WithSite(site)
+	g, err := status.RulebookGame().WithShapes(site)
 	s.Require().NoError(err)
 	s.Empty(g.Check())
 }

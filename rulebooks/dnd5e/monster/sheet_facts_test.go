@@ -4,11 +4,11 @@
 package monster_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -44,9 +44,9 @@ func (s *MonsterSheetFactsSuite) TestUnarmoredDefenseOnAMonsterIsRefused() {
 func (s *MonsterSheetFactsSuite) TestABaseSettingStatusStillReads() {
 	skeleton := monsters.NewSkeleton("s-1")
 	facts := skeleton.SheetFacts()
-	game, err := status.RulebookGame().WithSite(map[string]json.RawMessage{
-		"barkskin": json.RawMessage(`{"again":"replace","effects":[{"name":"bark","on":["armor_class"],"do":[{"kind":"base","amount":16}]}]}`),
-	})
+	barkskin := status.Status{Name: "barkskin", Again: effects.Replace, Effects: []status.Effect{
+		{Name: "bark", On: []effects.Subject{status.ArmorClass}, Do: []status.Do{status.Base{Amount: 16}}}}}
+	game, err := status.NewGame(&status.GameInput{Rulebook: append(status.Rulebook(), barkskin)})
 	s.Require().NoError(err)
 	held, err := game.LoadHeld(append(skeleton.Statuses(), status.Data{ID: "barkskin"}, status.Data{ID: "shield_of_faith"}))
 	s.Require().NoError(err)

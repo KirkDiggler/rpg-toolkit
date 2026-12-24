@@ -268,7 +268,7 @@ func (s *WordsSuite) TestKindsOnTheWrongEvent() {
 
 // The same kinds where they belong are sound.
 func (s *WordsSuite) TestKindsWhereTheyBelong() {
-	g, err := status.NewGame(&status.GameInput{Site: map[string]json.RawMessage{
+	g, err := gameOfShapes(map[string]json.RawMessage{
 		"placed": json.RawMessage(`{"again": "replace", "effects": [
 		  {"on": ["armor_class"], "do": [{"kind": "base", "amount": 10}, {"kind": "bonus", "amount": 1}]},
 		  {"on": ["can"], "do": [{"kind": "cannot", "what": ["move"]}]},
@@ -283,7 +283,7 @@ func (s *WordsSuite) TestKindsWhereTheyBelong() {
 		  {"on": ["leaving_reach"], "do": [{"kind": "cancel"}]},
 		  {"on": ["ends"], "do": [{"kind": "show", "screen": "fade_in"}, {"kind": "relocate", "to": "cellar"}]}
 		]}`),
-	}})
+	})
 	s.Require().NoError(err)
 	s.Empty(g.Check())
 }

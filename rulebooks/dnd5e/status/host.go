@@ -181,8 +181,8 @@ func (r SheetRead) cannotNotice() bool {
 var sheetCans = []effects.Value{CanMove, CanAct, CanNotice, CanSpeak}
 
 // ErrNotInGame is a held status the game reading it does not have: a
-// site's status read over [RulebookGame], which only the game it was given
-// in can read. A reader that meets one fails closed and wraps this, so a
+// world's status read over [RulebookGame], which only a game with its
+// world's list can read. A reader that meets one fails closed and wraps this, so a
 // caller can tell "cannot, because a status says so" from "cannot, because
 // a status could not be read" with errors.Is. A giving of a world id not
 // on the world's list ([Game.Give]) wraps it too, in its own words, since
@@ -533,7 +533,8 @@ func View(held Held) []StatusRow {
 // sheet never holds a game; a host that shows a character outside a game
 // (its character view, its armor class line) calls this with the sheet's
 // saved statuses and its facts. It fails closed on a saved status the
-// rulebook does not have (a site's, which only its game can read), naming
+// rulebook does not have (a world's, which only a game with its list can
+// read), naming
 // it, and on whatever [Game.LoadHeld] or ReadSheet refuses.
 func RulebookSheet(saved []Data, facts SheetFacts) (SheetRead, []StatusRow, error) {
 	g := RulebookGame()

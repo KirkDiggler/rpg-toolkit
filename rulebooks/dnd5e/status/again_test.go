@@ -80,7 +80,7 @@ func (s *statusSuite) TestEachAnswerIsItsLeafAgain() {
 		doc := strings.Replace(cook, `"again":"refused"`, `"again":"`+word+`"`, 1)
 		out, err := status.CompileStatus(&status.CompileInput{ID: "well-fed", Status: json.RawMessage(doc)})
 		s.Require().NoError(err, word)
-		game, err := status.RulebookGame().WithSite(out.Site)
+		game, err := status.RulebookGame().WithShapes(out.Statuses)
 		s.Require().NoError(err, word)
 		again, err := game.AgainOf("well-fed")
 		s.Require().NoError(err, word)

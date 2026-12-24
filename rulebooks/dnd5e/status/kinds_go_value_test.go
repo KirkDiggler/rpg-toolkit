@@ -64,12 +64,11 @@ var bless = status.Status{
 }
 
 func (s *GoValueSuite) game() *status.Game {
-	g, err := status.NewGame(&status.GameInput{
-		Rulebook: []status.Status{rage, bless},
-		Site: map[string]json.RawMessage{
-			"blessed":       json.RawMessage(`{"again": "overlap", "effects": [{"on": ["attack", "save"], "do": [{"kind": "bonus", "dice": "1d4"}]}]}`),
-			"concentrating": json.RawMessage(`{"again": "replace", "ends": [{"on": ["hurt"], "when": [{"save": ["failed"]}]}], "effects": [{"on": ["ends"], "do": [{"kind": "end", "link": "$link", "to": "everyone"}]}]}`),
-		},
+	g, err := status.NewGame(&status.GameInput{Rulebook: []status.Status{rage, bless}})
+	s.Require().NoError(err)
+	g, err = g.WithShapes(map[string]json.RawMessage{
+		"blessed":       json.RawMessage(`{"again": "overlap", "effects": [{"on": ["attack", "save"], "do": [{"kind": "bonus", "dice": "1d4"}]}]}`),
+		"concentrating": json.RawMessage(`{"again": "replace", "ends": [{"on": ["hurt"], "when": [{"save": ["failed"]}]}], "effects": [{"on": ["ends"], "do": [{"kind": "end", "link": "$link", "to": "everyone"}]}]}`),
 	})
 	s.Require().NoError(err)
 	return g
