@@ -7,8 +7,8 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
 // The cost compilers: where an action's price stops being a class table and
@@ -75,15 +75,7 @@ func CanMakeMartialArtsBonusAttack(c *Character) bool {
 		return false
 	}
 
-	hasMartialArts := false
-	for _, condition := range c.GetConditions() {
-		conditionRef := condition.Ref()
-		if conditionRef != nil && conditionRef.Equals(refs.Conditions.MartialArts()) {
-			hasMartialArts = true
-			break
-		}
-	}
-	if !hasMartialArts || c.HasShieldEquipped() {
+	if !c.holdsStatus(refs.Conditions.MartialArts().ID) || c.HasShieldEquipped() {
 		return false
 	}
 	if equippedArmor := c.GetEquippedSlot(SlotArmor); equippedArmor != nil &&
@@ -95,7 +87,7 @@ func CanMakeMartialArtsBonusAttack(c *Character) bool {
 	if err != nil {
 		return false
 	}
-	return conditions.IsMartialArtsWeapon(refs.Weapons.ByID(string(weapon.ID)))
+	return weapon.ID == weapons.UnarmedStrike || weapons.IsMonkWeapon(weapon.ID)
 }
 
 // CostOfStrike compiles what one swing costs this character: a single banked

@@ -128,3 +128,15 @@ func (d *Draft) compileStatuses(scores shared.AbilityScores) ([]status.Data, err
 	}
 	return withoutHeld(nil, given), nil
 }
+
+// holdsStatus reports whether the character holds a status with this id.
+//
+// TODO(statuses-are-data C0): status.Find when it lands.
+func (c *Character) holdsStatus(id string) bool {
+	for _, d := range c.statuses {
+		if d.ID == id {
+			return true
+		}
+	}
+	return false
+}

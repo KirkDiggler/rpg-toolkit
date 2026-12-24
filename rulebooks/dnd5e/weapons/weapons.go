@@ -464,3 +464,23 @@ func GetMartialWeapons() []Weapon {
 	result = append(result, GetByCategory(CategoryMartialRanged)...)
 	return result
 }
+
+// IsMonkWeapon reports whether the weapon with this id is a monk weapon: a
+// shortsword, or a simple melee weapon that is neither Heavy nor Two-Handed.
+// An unarmed strike is not a weapon here, though Martial Arts also covers it;
+// an id this package does not know is not a monk weapon.
+func IsMonkWeapon(id WeaponID) bool {
+	switch id {
+	case Shortsword:
+		return true
+	case UnarmedStrike:
+		return false
+	}
+	weapon, err := GetByID(id)
+	if err != nil {
+		return false
+	}
+	return weapon.Category == CategorySimpleMelee &&
+		!weapon.HasProperty(PropertyHeavy) &&
+		!weapon.HasProperty(PropertyTwoHanded)
+}
