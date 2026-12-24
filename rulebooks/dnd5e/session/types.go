@@ -1782,6 +1782,11 @@ type StatusRow struct {
 	// for an ability. Empty when the giving recorded none.
 	From string `json:"from,omitempty"`
 
+	// Gone is true when the status is the world's and its entry has gone
+	// from the world's list (rpg-project#1932): it is held, as saved, and
+	// does nothing; Title is its id. False for every other status.
+	Gone bool `json:"gone,omitempty"`
+
 	// Have is what each of the status's resources has left, by resource
 	// name; nil when it has none.
 	Have map[string]int `json:"have,omitempty"`

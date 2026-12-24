@@ -43,6 +43,10 @@ import (
 // under the world id ([worldStatusID]) when the verb's game has it
 // ([worldGivingOf]), so its holder holds the world's id and reads it from
 // the world's list, whoever holds the thing now.
+//
+// A HELD WORLD STATUS WHOSE ENTRY IS GONE loads inert in the root: it does
+// nothing, its holder and everyone else act as ever, and the sheet's row
+// says it is gone ([StatusRow].Gone). Missing is simply missing.
 
 // WorldStatusRepository is the host's world list of statuses, key-value:
 // one get, by world id, of the whole list as the author wrote it.
@@ -61,6 +65,10 @@ type WorldStatusRepository interface {
 // worldStatusID is the world's id of a thing's status: the author's id
 // under [status.WorldPrefix]. The interim list mints it from the giving's
 // id ([RunWorldStatuses]); the real one mints it when an entry is added.
+//
+// THE ONE PLACE A THING'S STATUS IS RENAMED from the giving's id: a line's
+// site status and a thing's world status of one name are two statuses
+// because of it, and whatever is ruled on that changes here alone.
 func worldStatusID(id string) string {
 	return status.WorldPrefix + id
 }
@@ -121,89 +129,6 @@ func (e *WorldStatusClashError) Error() string {
 
 // Unwrap exposes the sentinel.
 func (e *WorldStatusClashError) Unwrap() error { return ErrWorldStatusClash }
-
-// ErrWorldStatusGone refuses a verb whose acting member holds a status of
-// the world's list that the list no longer has (rpg-project#1932: an
-// author's entry edited away while the game runs). Its sentence names the
-// status. What should become of such a status is the operator's call; until
-// it is made, its holder's verbs refuse and say why.
-var ErrWorldStatusGone = errors.New("a status held is gone from this world's list")
-
-// WorldStatusGoneError is [ErrWorldStatusGone]'s detail: the member and the
-// status, as the player reads them.
-type WorldStatusGoneError struct {
-	// Member is the acting member who holds it.
-	Member string
-	// Status is the status's id without the world's prefix: its title went
-	// with its entry.
-	Status string
-}
-
-// Error is the sentence the acting member is shown.
-func (e *WorldStatusGoneError) Error() string {
-	return fmt.Sprintf("You hold %q, which this world no longer has; you cannot act until it is put back.", e.Status)
-}
-
-// Unwrap exposes the sentinel.
-func (e *WorldStatusGoneError) Unwrap() error { return ErrWorldStatusGone }
-
-// goneWorldStatus is the first of saved that is a world status game does
-// not have ([status.IsWorldID], [status.Game.Has]); "" when none is, or
-// there is no game.
-func goneWorldStatus(game *status.Game, saved []status.Data) string {
-	if game == nil {
-		return ""
-	}
-	for _, d := range saved {
-		if status.IsWorldID(d.ID) && !game.Has(d.ID) {
-			return d.ID
-		}
-	}
-	return ""
-}
-
-// refuseGoneWorldStatus refuses a verb actor acts in when the actor holds a
-// world status the verb's game does not have ([WorldStatusGoneError]),
-// before anything is asked or written. The actor's saved statuses are read
-// from the session's stat blocks for a creature, else from the character
-// repository; no game (statuses not live) and [anyWaitingRoll] refuse
-// nothing.
-//
-// Errors: the refusal; the game cannot be built; the sheet cannot be read.
-func (m *Manager) refuseGoneWorldStatus(ctx context.Context, scope *writeScope, actor string) error {
-	if actor == anyWaitingRoll {
-		return nil
-	}
-	game, err := scope.game()
-	if err != nil || game == nil {
-		return err
-	}
-	saved, err := m.savedStatusesOf(ctx, scope, actor)
-	if err != nil {
-		return err
-	}
-	if gone := goneWorldStatus(game, saved); gone != "" {
-		return &WorldStatusGoneError{Member: actor, Status: strings.TrimPrefix(gone, status.WorldPrefix)}
-	}
-	return nil
-}
-
-// savedStatusesOf is the statuses member holds as saved: its stat block's
-// in the session for a creature, its character sheet's otherwise. A member
-// with no sheet holds none here; the verb refuses it in its own words.
-func (m *Manager) savedStatusesOf(ctx context.Context, scope *writeScope, member string) ([]status.Data, error) {
-	if sheet, found := npcSheet(scope.data, member); found {
-		return sheet.Statuses, nil
-	}
-	record, err := m.sheetsFor(scope).load(ctx, "actor", member)
-	if errors.Is(err, ErrNoCharacter) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return record.Statuses, nil
-}
 
 // worldEntry is one author's block found in a thing: the status's world id,
 // its words, and the thing it was found in (for a clash's sentence).

@@ -250,32 +250,50 @@ func TestATwoThingsOfOneNameWithDifferentRulesCannotShareARun(t *testing.T) {
 	require.Equal(t, []string{worldBulls}, s.heldIDs("alice"), "and alice plays on")
 }
 
-// TestAHeldWorldStatusGoneFromTheListRefusesItsHoldersVerbsByName: alice
+// TestAHeldWorldStatusGoneFromTheListDoesNothingAndBlocksNobody: alice
 // holds the world's Bull's strength and the author edits it off the list
-// while the run goes on. Her own verbs (an Unlock, a Wait) are refused in a
-// sentence naming the status, before anything is asked: no die is drawn.
-// The status stays on her sheet, as saved, for whatever the operator rules.
-func TestAHeldWorldStatusGoneFromTheListRefusesItsHoldersVerbsByName(t *testing.T) {
+// while the run goes on. Missing is simply missing: she acts as ever and
+// the status does nothing (her strength check at the door is one d20, not
+// two); her sheet's row says it is gone, titled by its id; it stays saved,
+// as it was.
+func TestAHeldWorldStatusGoneFromTheListDoesNothingAndBlocksNobody(t *testing.T) {
+	s := launchWorldScene(t, nil, fighter("alice", 40), fighter("bob", 40))
+	s.givenBy("alice", "give-tonic")
+	s.activate("alice", s.rowsNamed("alice", tonicRow)[0].ID)
+	saved := s.heldWorld("alice")
+	s.dropFromWorld(worldBulls)
+
+	s.unlock(statusDoor, "alice", 17)
+	rolled, _ := rolledD20(t, s.doorRoll("alice"))
+	require.Equal(t, []int{17}, rolled, "one d20: the gone status gives nothing")
+	require.Empty(t, influences(s.doorRoll("alice"), session.InfluenceAdvantage))
+	_, err := s.mgr.Wait(context.Background(), &session.WaitInput{Session: s.run, Member: "alice"})
+	require.NoError(t, err, "her own wait is not refused")
+
+	require.Equal(t, saved, s.heldWorld("alice"), "still held, as saved")
+	var row *session.StatusRow
+	for i, r := range heldOf(t, s.mgr, s.run, "alice").Rows {
+		if r.Gone {
+			row = &heldOf(t, s.mgr, s.run, "alice").Rows[i]
+		}
+	}
+	require.NotNil(t, row, "her sheet shows a gone row")
+	require.Equal(t, worldBulls, row.Title, "titled by its id")
+}
+
+// TestAGoneWorldStatusInTheCastBlocksNobodyElse: alice holds the world's
+// Bull's strength, gone from the list; bob's verbs that load her sheet
+// into their cast (an Afford, an Unlock, a line said) answer as ever.
+func TestAGoneWorldStatusInTheCastBlocksNobodyElse(t *testing.T) {
 	s := launchWorldScene(t, nil, fighter("alice", 40), fighter("bob", 40))
 	s.givenBy("alice", "give-tonic")
 	s.activate("alice", s.rowsNamed("alice", tonicRow)[0].ID)
 	s.dropFromWorld(worldBulls)
-	ctx := context.Background()
-	const sentence = `You hold "bulls-strength", which this world no longer has; you cannot act until it is put back.`
 
-	s.d20.next(4, 17)
-	_, err := s.mgr.Unlock(ctx, &session.UnlockInput{Session: s.run, Member: "alice", Door: statusDoor})
-	require.ErrorIs(t, err, session.ErrWorldStatusGone)
-	var gone *session.WorldStatusGoneError
-	require.ErrorAs(t, err, &gone)
-	require.Equal(t, sentence, gone.Error())
-	require.Equal(t, "alice", gone.Member)
-	require.Equal(t, 2, s.d20.left(), "nothing was rolled")
-	_, err = s.mgr.Wait(ctx, &session.WaitInput{Session: s.run, Member: "alice"})
-	require.ErrorAs(t, err, &gone)
-	require.Equal(t, sentence, gone.Error())
-
-	require.Equal(t, []string{worldBulls}, s.heldIDs("alice"), "the status is still held, as saved")
-	_, err = s.mgr.Wait(ctx, &session.WaitInput{Session: s.run, Member: "bob"})
-	require.NoError(t, err, "bob's own wait is not refused")
+	require.NotEmpty(t, s.offered("bob"), "bob's Afford answers")
+	s.unlock(statusDoor, "bob", 12)
+	rolled, _ := rolledD20(t, s.doorRoll("bob"))
+	require.Equal(t, []int{12}, rolled, "bob's Unlock rolls")
+	s.givenBy("bob", "bull-me")
+	require.Equal(t, 1, s.holds("bob", bullsName), "bob's line gives him its status")
 }
