@@ -341,6 +341,9 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 			TargetIDs:           targets,
 			Roller:              roller,
 			StatusApplicationID: statusApplication,
+			// A THING'S STATUS RECORDS THE THING it came from, not the
+			// rulebook's status ability its grant is described as.
+			From: thingRefOf(selected.sheet, selected.declaration.Ability.Giver),
 		})
 		if err != nil {
 			// A described ability the resolver will not build is a malformed
@@ -590,4 +593,21 @@ func carriedBy(thing bool, member, givingID string) whenGivenCarried {
 		return whenGivenCarried{}
 	}
 	return whenGivenCarried{Holders: []string{member}, Status: givingID}
+}
+
+// thingRefOf is the ref of the thing behind a granted ability: the kind the
+// sheet's owned item giver names is a copy of ([magicitems.Description].Ref,
+// "site:items:bulls-tonic"). Nil for an ability no thing grants, or a giver
+// the sheet does not own (the activation refuses it in its own words).
+func thingRefOf(sheet *character.Character, giver *AbilityGiver) *core.Ref {
+	if sheet == nil || giver == nil {
+		return nil
+	}
+	for _, item := range sheet.Items() {
+		if item.ID == giver.ItemID {
+			ref := item.Description.Ref
+			return &ref
+		}
+	}
+	return nil
 }

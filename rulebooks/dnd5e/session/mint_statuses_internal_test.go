@@ -66,7 +66,7 @@ func (s *MintStatusesSuite) TestASpawnedSkeletonHoldsItsTraitsAsStatuses() {
 	skeleton, err := instantiate("skel-1", refs.Monsters.Skeleton().String(), nil, nil)
 	s.Require().NoError(err)
 
-	from := refs.Monsters.Skeleton().String()
+	from := status.OriginOfRef(refs.Monsters.Skeleton()).String()
 	s.Equal([]status.Data{
 		{ID: refs.MonsterTraits.Vulnerability().ID, With: map[string]any{"type": "bludgeoning", status.FromHole: from}},
 		{ID: refs.MonsterTraits.Immunity().ID, With: map[string]any{"type": "poison", status.FromHole: from}},

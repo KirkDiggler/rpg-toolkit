@@ -724,6 +724,9 @@ func sheetStatusRows(game *status.Game, holdsCondition bool, saved []status.Data
 		if view.Ref != nil {
 			row.Ref = view.Ref.String()
 		}
+		if !view.From.IsZero() {
+			row.From = view.From.String()
+		}
 		rows = append(rows, row)
 	}
 	return rows, nil

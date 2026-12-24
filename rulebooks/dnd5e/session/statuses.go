@@ -97,6 +97,23 @@ func statusSourceRef(id string) core.Ref {
 	return core.Ref{Module: statusRefModule, Type: statusRefType, ID: id}
 }
 
+// statusOriginOf is the rules' origin of the encounter's ([status.Origin]
+// of [encounter.StatusOrigin]), kind for kind: a prop, a member; the zero
+// origin for none. A kind the rules do not know passes through as written
+// and is refused by the rules, naming it.
+func statusOriginOf(from encounter.StatusOrigin) status.Origin {
+	switch from.Kind {
+	case "":
+		return status.Origin{}
+	case encounter.StatusOriginProp:
+		return status.OriginOfProp(from.ID)
+	case encounter.StatusOriginMember:
+		return status.OriginOfMember(from.ID)
+	default:
+		return status.Origin{Kind: status.OriginKind(from.Kind), ID: from.ID}
+	}
+}
+
 // statusIDOf is [statusSourceRef] read back: the id of a site status when ref
 // names one, false for any other ref (a spell's, an ordinary condition's, a
 // thing's) and for a site status with no id.
@@ -987,10 +1004,15 @@ func (m *Manager) askGivingOnStatuses(
 			Live:         scope.enc,
 			Participants: cast,
 		}),
-		Member:        string(g.Member),
-		StatusID:      g.Grant.ID,
-		SourceID:      source,
-		Source:        statusSourceRef(g.Grant.ID),
+		Member:   string(g.Member),
+		StatusID: g.Grant.ID,
+		SourceID: source,
+		Source:   statusSourceRef(g.Grant.ID),
+		// WHAT GAVE IT is recorded on the status ([status.FromHole]): the
+		// line's owner or the state's creature, as the encounter named it
+		// ([statusOriginOf]). Source stays the giving's address, which the
+		// rules require; From, when there is one, is what is recorded.
+		From:          statusOriginOf(g.From),
 		ApplicationID: application,
 		// A THING A PLAYER USED IS A CHOSEN GIVING: when every receiver
 		// would refuse it, the rules refuse it in their words

@@ -105,3 +105,17 @@ func TestARefusedThingIsRefusedBeforeItsChargeOnStatuses(t *testing.T) {
 	require.Equal(t, 1, s.holds("alice", bullsName), "still held once")
 	require.Equal(t, 1, itemLeft(s.stored("alice"), left[0].ID), "the second tonic keeps its charge")
 }
+
+// TestASecondGiverOfARefusedStatusIsAnsweredHeldOnStatuses: under "refused"
+// the first cook's giving is held; the second cook's line is said, and its
+// giving is answered already held and skipped silently: the Speak succeeds,
+// alice holds one giving, and it counts once: 28, then 33, and 33.
+func TestASecondGiverOfARefusedStatusIsAnsweredHeldOnStatuses(t *testing.T) {
+	s := twoGiversRun(t, "refused")
+	initial := s.playedMaxHP(t)
+	require.NoError(t, s.speak())
+	require.Equal(t, initial+5, s.playedMaxHP(t))
+	require.NoError(t, s.speakTo("other-cook"), "the second giver's line is said, not refused")
+	require.Equal(t, 1, s.held(t, "alice"), "only the first giving is held")
+	require.Equal(t, initial+5, s.playedMaxHP(t), "and it counts once")
+}

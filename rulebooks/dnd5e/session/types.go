@@ -1775,6 +1775,13 @@ type StatusRow struct {
 	// Giver is who gave the status, empty when the giving named nobody.
 	Giver string `json:"giver,omitempty"`
 
+	// From is what the status came from, in the rules' origin text
+	// "<kind>:<id>" (rpg-project#1932): "ref:site:items:bulls-tonic" for a
+	// thing, "prop:the-mad-king/cooks-ledger" for a prop's line,
+	// "member:cook" for a creature's line or state, "ref:dnd5e:features:rage"
+	// for an ability. Empty when the giving recorded none.
+	From string `json:"from,omitempty"`
+
 	// Have is what each of the status's resources has left, by resource
 	// name; nil when it has none.
 	Have map[string]int `json:"have,omitempty"`
