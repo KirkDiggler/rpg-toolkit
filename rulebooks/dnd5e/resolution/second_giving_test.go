@@ -95,7 +95,7 @@ func (s *GiveStatusStatusesTestSuite) TestALineRefusesARefusedStatusInTheReaders
 	}, s.party(first.Resolved)...)
 
 	s.Require().ErrorIs(err, ErrSecondGivingRefused)
-	s.ErrorContains(err, "already toughened")
+	s.ErrorContains(err, "already holding Toughened")
 	s.Nil(out)
 }
 
@@ -158,7 +158,7 @@ func (s *GiveStatusStatusesTestSuite) TestALineToSeveralWhoAllHoldItIsRefused() 
 	}, s.party(first.Resolved)...)
 
 	s.Require().ErrorIs(err, ErrSecondGivingRefused)
-	s.ErrorContains(err, "already toughened")
+	s.ErrorContains(err, "already holding Toughened")
 	s.Nil(out)
 }
 
@@ -267,7 +267,7 @@ func (s *EffectGiveRoundsTestSuite) TestAThingRefusesARefusedStatusBeforePaying(
 	out, err := s.useOn(sheet, second, "tough-b", 2)
 
 	s.Require().ErrorIs(err, ErrActivationRefused)
-	s.ErrorContains(err, "already toughened")
+	s.ErrorContains(err, "already holding Toughened")
 	s.Nil(out)
 	left, listed := chargesLeft(sheet, "tonic-b")
 	s.Require().True(listed)

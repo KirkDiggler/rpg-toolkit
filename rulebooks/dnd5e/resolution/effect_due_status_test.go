@@ -55,7 +55,7 @@ const (
 	tonicItem       = "tonic-1"
 	bullsRounds     = 10
 	tonicWords      = "Bull's tonic"
-	heldRefusal     = "already bull's strength" // the reader's words (status.Game.RefusesGiving)
+	heldRefusal     = "already holding Bull's strength" // the reader's words (status.Game.RefusesGiving)
 	missingAppWords = "names no application to give it under"
 )
 

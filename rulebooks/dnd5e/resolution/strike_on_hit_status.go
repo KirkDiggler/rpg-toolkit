@@ -131,7 +131,7 @@ func (m *strikeMachine) statusGiveOnHit(ctx context.Context, t *pendingTest) (St
 		contest = c.gateOutcome(m.attack.OnHitSave, t)
 		by = status.BySave
 	}
-	from := sourced{Holder: m.in.AttackerID, Status: m.in.Definition.Ref.ID}
+	from := sourced{Holder: m.in.AttackerID, Status: m.in.Definition.Ref.ID, From: cloneCoreRef(m.sourceRef)}
 	at := courierEvent{Holder: m.in.AttackerID, Parts: m.statusParts(), Event: generic.Event{
 		Subject: status.Hit, Facts: generic.Facts{status.FacetBy: by, status.FacetAttacker: generic.Value(m.in.AttackerID)},
 	}}

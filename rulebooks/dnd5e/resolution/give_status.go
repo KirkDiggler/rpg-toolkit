@@ -67,8 +67,11 @@ type GiveStatusInput struct {
 	// the giver's sheet; other statuses do not.
 	SourceID string
 
-	// Source is what gave it, as content names it (a site's status, say). It is
-	// the origin's ref and must be a valid ref.
+	// Source is what gave it, as content names it (the thing, the line's
+	// source, a site's status). It is the origin's ref and must be a valid
+	// ref. On the statuses path it is recorded as the status's origin
+	// ([status.FromHole], read by [status.FromOf]); it is never the status
+	// given unless the caller names that.
 	Source core.Ref
 
 	// ApplicationID is the status's identity, chosen by the caller. THE SAME ID

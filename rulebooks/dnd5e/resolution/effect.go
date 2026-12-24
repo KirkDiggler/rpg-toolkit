@@ -80,6 +80,10 @@ type effectMachine struct {
 	chooser StatusChooser
 	// roller is [ActionInput.Roller], the courier's dice for the effect.
 	roller dice.Roller
+
+	// from is what the effect came from ([ActionInput.From]), else its
+	// description's ref: the origin the status it gives records.
+	from *core.Ref
 }
 
 // newEffect builds the machine for a definition whose body is an effect on its
@@ -154,7 +158,7 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	}
 
 	return &effectMachine{delivery: delivery, definition: &definition, actorID: actorID, due: due,
-		statusLink: in.StatusApplicationID, chooser: in.Chooser, roller: in.Roller}, nil
+		statusLink: in.StatusApplicationID, chooser: in.Chooser, roller: in.Roller, from: effectFrom(in.From, definition.Ref)}, nil
 }
 
 // Start is pure preflight: a user who already holds the status this
@@ -249,4 +253,14 @@ func (m *effectMachine) dueStatuses() []DueStatus {
 	owed.Defined = bytes.Clone(owed.Defined)
 
 	return []DueStatus{owed}
+}
+
+// effectFrom is the effect's origin: from when the caller named one, else
+// the description's own ref, each a copy.
+func effectFrom(from *core.Ref, own core.Ref) *core.Ref {
+	if from != nil {
+		named := *from
+		return &named
+	}
+	return &own
 }

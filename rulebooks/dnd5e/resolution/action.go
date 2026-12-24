@@ -42,10 +42,18 @@ type ActionInput struct {
 	//
 	// The id is the session's to make. This package never builds or parses it:
 	// it asks whether the user already holds that application (a use is refused
-	// while she does, unless the status says a second giving starts over), and it hands the same id back in
+	// while she does, when the status's own again refuses a second giving), and it hands the same id back in
 	// [DueStatus.ApplicationID] so the session gives the status under it.
 	// It is not [ActionInput.ApplicationID], which keys a maintained cast.
 	StatusApplicationID string
+
+	// From is what an effect's description came from when it is not the
+	// description itself: the thing whose grant it is (a thing's grant is
+	// described as the rulebook's status ability, whose ref names no thing).
+	// On the statuses path the status the effect gives records it as its
+	// origin ([status.FromHole]); nil records the description's own ref.
+	// Read by the effect arm only.
+	From *core.Ref
 
 	// AreaCenter is the encounter-validated selected point of a persistent area.
 	AreaCenter *spatial.Position

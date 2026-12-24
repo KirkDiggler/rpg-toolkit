@@ -96,7 +96,7 @@ func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (St
 func (m *effectMachine) statusGive(ctx context.Context, cast *Participants, giving combatActions.StatusGiving) (activationGiven, error) {
 	c := cast.courier
 	mark := c.givingMark()
-	from := sourced{Holder: m.actorID, Status: m.definition.Ref.ID}
+	from := sourced{Holder: m.actorID, Status: m.definition.Ref.ID, From: m.from}
 	at := courierEvent{Holder: m.actorID}
 	apply := status.Apply{Status: giving.ID, To: m.actorID, With: maps.Clone(giving.With), Link: m.statusLink}
 	if _, err := c.giveOne(ctx, from, apply, at); err != nil {

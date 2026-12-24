@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -43,10 +44,24 @@ type heldSource struct {
 	Label  string `json:"label,omitempty"`
 }
 
-// sourced is one do and the held status that did it.
+// sourced is one do and the held status that did it, or the door that
+// did it: a door names its holder (the actor) and its own id as Status.
+// From is what the do came from, written by the courier's give as the
+// status given's origin ([status.FromHole]) when the giving names none:
+// the door's whole ref (the ability, the spell, the thing, the attack, the
+// compelling word, the line's source), or the applying status's ref for a
+// held status's own step. Nil gives no origin: a giving nothing gave
+// records nothing.
 type sourced struct {
 	Holder, Status, Link string
 	Do                   status.Do
+	From                 *core.Ref
+}
+
+// heldSourced is the do d of the held status st, held by holder: its
+// origin is st itself.
+func heldSourced(holder string, st status.Status, d status.Do) sourced {
+	return sourced{Holder: holder, Status: st.Name, Link: st.Link, Do: d, From: status.RefOf(st.Name)}
 }
 
 // source is the held status that did s.
@@ -189,7 +204,7 @@ func (c *courier) ask(at courierEvent) ([]sourced, error) {
 			return nil, fmt.Errorf("%w: %s's %s on %q: %w", ErrBadStep, at.Holder, sp.status.Name, e.Subject, err)
 		}
 		for _, d := range filled {
-			out = append(out, sourced{Holder: at.Holder, Status: sp.status.Name, Link: sp.status.Link, Do: d})
+			out = append(out, heldSourced(at.Holder, sp.status, d))
 		}
 	}
 	return out, nil
@@ -278,7 +293,7 @@ func fillSpoken(holder string, e generic.Event, spoke []spoken) (answers, steps 
 			return nil, nil, fmt.Errorf("%w: %s's %s on %q: %w", ErrBadStep, holder, sp.status.Name, e.Subject, err)
 		}
 		for _, d := range filled {
-			one := sourced{Holder: holder, Status: sp.status.Name, Link: sp.status.Link, Do: d}
+			one := heldSourced(holder, sp.status, d)
 			if isStep(d) {
 				steps = append(steps, one)
 			} else {

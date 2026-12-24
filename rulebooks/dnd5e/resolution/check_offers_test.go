@@ -205,8 +205,8 @@ func (s *CheckPoseTestSuite) TestOneOfferFreezesToTheBytesItAlwaysDid() {
 
 	// The bytes are the recorded ones but for the header's version, which
 	// status offers raised from 4 to 5, and pausing status saves to 6.
-	s.Contains(string(out.Posed.Frozen), `"v":7,`)
-	asWritten := strings.Replace(string(out.Posed.Frozen), `"v":7,`, `"v":4,`, 1)
+	s.Contains(string(out.Posed.Frozen), `"v":8,`)
+	asWritten := strings.Replace(string(out.Posed.Frozen), `"v":8,`, `"v":4,`, 1)
 	sum := sha256.Sum256([]byte(asWritten))
 	s.Equal(singleOfferFrozenDigest, hex.EncodeToString(sum[:]))
 	s.NotContains(string(out.Posed.Frozen), "remaining")

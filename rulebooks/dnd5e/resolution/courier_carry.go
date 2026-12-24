@@ -126,7 +126,7 @@ func (c *courier) carry(ctx context.Context, from heldSource, steps []status.Do,
 	}
 	remaining := make([]sourced, 0, len(steps))
 	for _, d := range steps {
-		remaining = append(remaining, sourced{Holder: from.Holder, Status: from.Status, Link: from.Link, Do: d})
+		remaining = append(remaining, sourced{Holder: from.Holder, Status: from.Status, Link: from.Link, Do: d, From: status.RefOf(from.Status)})
 	}
 	return c.run(ctx, &courierFrame{Event: at, Remaining: remaining})
 }
@@ -271,7 +271,8 @@ func (c *courier) resolveTo(s sourced, to string, parts map[string][]string) ([]
 // answers records the giving as stopped and Given is never heard, so a
 // recast ending (a first ward) does not fire for a giving that does not
 // land. Otherwise the recipient hears Given, then the game
-// gives the status ("giver" filled with s's holder unless With says), with
+// gives the status ("giver" filled with s's holder and "from" with s's
+// origin, [sourced.From], unless With says), with
 // step's link, and the recipient takes it. What the statuses it replaced
 // did as they ended and what it does on taken are carried with the
 // recipient as holder; every status that ended is recorded and its link
@@ -335,6 +336,9 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	}
 	if _, said := with[status.GiverHole]; !said {
 		with[status.GiverHole] = s.Holder
+	}
+	if _, said := with[status.FromHole]; !said && s.From != nil {
+		with[status.FromHole] = s.From.String()
 	}
 	given, err := c.game.Give(&status.GiveInput{ID: step.Status, With: with})
 	if err != nil {
