@@ -89,7 +89,7 @@ var (
 		Effects: []status.Effect{
 			{
 				Name: "offer", On: []effects.Subject{status.Rolled},
-				When: []effects.When{{status.FacetTest: {status.TestCheck}}},
+				When: []effects.When{{status.FacetRollKind: {status.RollCheck}}},
 				Do:   []status.Do{status.Offer{To: "holder", For: "guidance", Costs: effects.Cost{"guided": {"die": 1}}}},
 			},
 			{
@@ -193,8 +193,8 @@ func (s *ConditionsAsGoSuite) TestGuidance() {
 	cleric := status.Held{given(s.T(), s.game, "guided", nil)}
 	guidance := status.Offer{To: "holder", For: "guidance", Costs: effects.Cost{"guided": {"die": 1}}}
 
-	s.Empty(asked(cleric, event(status.Rolled, facts{status.FacetTest: status.TestSave})), "not on a save")
-	s.Equal([]status.Do{guidance}, asked(cleric, event(status.Rolled, facts{status.FacetTest: status.TestCheck,
+	s.Empty(asked(cleric, event(status.Rolled, facts{status.FacetRollKind: status.RollSave})), "not on a save")
+	s.Equal([]status.Do{guidance}, asked(cleric, event(status.Rolled, facts{status.FacetRollKind: status.RollCheck,
 		status.FacetAbility: status.Wis})), "offered after the check's d20")
 
 	// Declined: nothing is spent.
@@ -207,7 +207,7 @@ func (s *ConditionsAsGoSuite) TestGuidance() {
 	cleric, err := cleric.Pay(guidance.Costs)
 	s.Require().NoError(err)
 	dos, cleric, gone = cleric.Hear(event(status.Choice, facts{status.FacetFor: "guidance", status.FacetChoice: status.Yes,
-		status.FacetTest: status.TestCheck}))
+		status.FacetRollKind: status.RollCheck}))
 	s.Equal([]string{"1d4"}, bonusDice(dos))
 	s.Equal([]effects.Gone{{Status: "guided", Why: effects.Emptied}}, gone)
 	s.Empty(cleric)

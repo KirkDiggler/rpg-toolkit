@@ -463,20 +463,23 @@ var rage = status.Status{
 
 | Event | Asked or fired | What answers it |
 |-------|----------------|-----------------|
-| `can` (fact `what`: move/act/notice/speak) | asked | `cannot` — read with `CannotAny` |
+| `can` (fact `what`: move/act/notice/speak/unequip) | asked | `cannot` — read with `CannotAny` |
 | `appearance` | asked | `show` with `does` (activity id) or `drawn` (visual id) — read with `SeenFrom` |
 | `armor_class` | asked | `base` (a whole formula) then `bonus` — read with `ArmorClassOf` |
 | `weapon` (Go: `Wield`) | asked before the attack rolls | `use` (abilities offered, a replacement damage die, magical) — read with `UseOf` |
 | `attack` | asked | `crit_range` too — read with `CritFrom` |
-| `dropped_to_zero` | fired before the damage lands | `leave_at`, or a step whose result returns one |
-| `rolled` (fact `test`) | fired after the d20 is seen | `offer`; the `choice` it brings back adds to the pending roll |
+| `damaged` (fact `to_zero`) | asked before the damage lands | `leave_at`, or a step whose result returns one while the damage is pending |
+| `dropped_to_zero` | fired after the holder fell to 0 | steps, endings |
+| `targeted` (facts `attacker`, `harms`) | fired before any roll | steps; a `cancel` from their results loses the attack |
+| `sheet` | asked by the turn driver | `compelled` (word, by) — read with `CompelledBy` |
+| `rolled` (fact `roll_kind`) | fired after the d20 is seen | `offer`; the `choice` it brings back adds to the pending roll |
 | `other_attacked`, `leaving_reach` | fired | `offer`; `cancel` (provokes nothing) |
 | `initiative`, `max_hit_points` | asked | `bonus` |
 | `fight_start`, `fight_end`, `run_end`, `relocated`, `lapsed` (fact `count`) | fired | steps |
 
 Steps added: `heal`, `pass` (world rounds), `relocate` (to a region), and
 `show` with `screen` `fade_out` / `words` / `fade_in`. `bonus` gains
-`subtract` (bane's -1d4), `type` (divine favor's radiant), `weapon_dice` and
-`not_doubled` (brutal critical); `reroll` gains `weapon` (great weapon
-fighting). `Game.Check` refuses an answer away from its event, a step on a
+`subtract` (bane's -1d4), `type` (divine favor's radiant), `die_from` with
+`count` and `no_crit` (brutal critical), and `at_least` (two-weapon
+fighting); `reroll` gains `weapon` (great weapon fighting). `Game.Check` refuses an answer away from its event, a step on a
 question, and an answer on `ends`.

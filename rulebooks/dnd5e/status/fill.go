@@ -12,8 +12,10 @@ import (
 
 // Fill is dos with every amount that is named or stepped looked up in
 // numbers: the numbers the event carries and the holder's own. A
-// [Bonus]'s AmountFrom is added to its Amount and its By picks its amount,
-// dice and weapon dice; a [Use]'s DiceBy picks its Dice; an [AskSave]'s
+// [Bonus]'s AmountFrom is added to its Amount, its By picks its amount,
+// dice and count, its AtLeast floors its amount, and its DieFrom with its
+// Count becomes its Dice ("2d12"; no dice when the count is 0; an error
+// when it already has Dice); a [Use]'s DiceBy picks its Dice; an [AskSave]'s
 // DCFrom works out its DC; a [DealDamage]'s or a [Heal]'s AmountFrom
 // replaces its Amount. A step below the lowest written leaves the value as
 // written. ([Base]'s AmountFrom is read by [ArmorClassOf].) Each field Fill reads (and an
@@ -54,12 +56,28 @@ func Fill(dos []Do, numbers map[string]int) ([]Do, error) {
 						do.Dice = do.By.Dice[step]
 					}
 				}
-				for _, step := range slices.Sorted(maps.Keys(do.By.WeaponDice)) {
+				for _, step := range slices.Sorted(maps.Keys(do.By.Count)) {
 					if step <= n {
-						do.WeaponDice = do.By.WeaponDice[step]
+						do.Count = do.By.Count[step]
 					}
 				}
 				do.By = nil
+			}
+			if do.AtLeast != nil {
+				do.Amount, do.AtLeast = max(do.Amount, *do.AtLeast), nil
+			}
+			if do.DieFrom != "" {
+				if do.Dice != "" {
+					return nil, fmt.Errorf("a bonus with dice %q cannot take its die from %q too", do.Dice, do.DieFrom)
+				}
+				die, err := number(do.DieFrom)
+				if err != nil {
+					return nil, err
+				}
+				if do.Count > 0 && die > 0 {
+					do.Dice = fmt.Sprintf("%dd%d", do.Count, die)
+				}
+				do.DieFrom, do.Count = "", 0
 			}
 			out[i] = do
 		case AskSave:

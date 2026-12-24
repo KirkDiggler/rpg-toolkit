@@ -256,7 +256,7 @@ type written struct {
 // For each effect it refuses a kind on an event that can never deliver it:
 // an answer with one home on any other event (base only on armor_class,
 // cannot only on can, use only on weapon, crit_range only on attack,
-// leave_at only on dropped_to_zero or the result of a step, become only on sheet, resistance,
+// leave_at only on damaged or the result of a step, compelled only on sheet, become only on sheet, resistance,
 // immunity and vulnerability only on damaged, reroll only on damage, and a
 // show with does or drawn only on appearance); a step on a question (armor
 // class, sheet, speed, ability_score, max_hit_points, initiative, can,
@@ -442,17 +442,17 @@ func (w written) hears(on effects.Subject, what any, fact effects.Facet, value e
 
 // homes is each answer kind that is asked on a few events only, and those
 // events. A leave_at may also come back from the result of a step that
-// dropped_to_zero asked for (undead fortitude's save).
+// damaged asked for (undead fortitude's save).
 var homes = map[string][]effects.Subject{
 	"base": {ArmorClass}, "cannot": {Can}, "use": {Wield}, "crit_range": {Attack},
-	"leave_at": {DroppedToZero, SaveResult, RollResult, Choice},
-	"become":   {Sheet}, "resistance": {Damaged}, "immunity": {Damaged}, "vulnerability": {Damaged}, "reroll": {Damage},
+	"leave_at": {Damaged, SaveResult, RollResult, Choice}, "compelled": {Sheet},
+	"become": {Sheet}, "resistance": {Damaged}, "immunity": {Damaged}, "vulnerability": {Damaged}, "reroll": {Damage},
 }
 
 // answerKinds are the kinds that answer a question rather than ask the
 // courier to do something. A show is an answer when it has does or drawn.
 var answerKinds = wordSet("mode", "bonus", "resistance", "immunity", "vulnerability", "auto_fail",
-	"become", "reroll", "cannot", "base", "use", "crit_range", "leave_at")
+	"become", "reroll", "cannot", "base", "use", "crit_range", "leave_at", "compelled")
 
 // questions are the events that are only ever asked, never heard: a step
 // on one is never carried out.

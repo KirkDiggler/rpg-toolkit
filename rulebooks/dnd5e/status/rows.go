@@ -120,12 +120,14 @@ func SayDo(do Do) string {
 		return fmt.Sprintf("%d rounds pass", do.Rounds)
 	case Relocate:
 		return "moves to " + do.To
+	case Compelled:
+		return fmt.Sprintf("compelled to %s by %s", do.Word, do.By)
 	}
 	return fmt.Sprintf("%T", do)
 }
 
 // sayBonus is a bonus in a player's words: "+2", "+1d4", "-1d4",
-// "+1 and 1d4", "+1d4 radiant", "+1 weapon die".
+// "+1 and 1d4", "+1d4 radiant", "+2dweapon_die".
 func sayBonus(b Bonus) string {
 	sign := "+"
 	if b.Subtract {
@@ -141,19 +143,19 @@ func sayBonus(b Bonus) string {
 		} else {
 			parts = append(parts, sign+b.Dice)
 		}
-	case b.Amount != 0 || b.WeaponDice == 0:
+	case b.Amount != 0 || b.DieFrom == "":
 		if b.Subtract {
 			parts = append(parts, fmt.Sprintf("-%d", b.Amount))
 		} else {
 			parts = append(parts, fmt.Sprintf("%+d", b.Amount))
 		}
 	}
-	if b.WeaponDice != 0 {
-		die := "weapon die"
-		if b.WeaponDice != 1 {
-			die = "weapon dice"
+	if b.DieFrom != "" {
+		if b.By != nil {
+			parts = append(parts, fmt.Sprintf("%sd%s by %s", sign, b.DieFrom, b.By.Number))
+		} else {
+			parts = append(parts, fmt.Sprintf("%s%dd%s", sign, b.Count, b.DieFrom))
 		}
-		parts = append(parts, fmt.Sprintf("%s%d %s", sign, b.WeaponDice, die))
 	}
 	out := strings.Join(parts, ", ")
 	if b.Type != "" {

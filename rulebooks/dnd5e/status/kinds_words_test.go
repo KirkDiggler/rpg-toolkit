@@ -35,7 +35,8 @@ func (s *WordsSuite) TestEveryNewKindRoundTrips() {
 			on(status.Wield, status.Use{Ability: []effects.Value{status.Dex, status.Wis}, Dice: "1d8",
 				DiceBy: &status.Steps{Number: "monk_level", Dice: map[int]string{1: "1d4"}}, Magical: true}),
 			on(status.Attack, status.CritRange{From: 19}),
-			on(status.DroppedToZero, status.LeaveAt{HP: 1}),
+			on(status.Damaged, status.LeaveAt{HP: 1}),
+			on(status.Sheet, status.Compelled{Word: "flee", By: "$giver"}),
 			on(status.FightStart,
 				status.Heal{Amount: 5, AmountFrom: "con_mod"},
 				status.Pass{Rounds: 3},
@@ -49,8 +50,9 @@ func (s *WordsSuite) TestEveryNewKindRoundTrips() {
 			on(status.Damage,
 				status.Bonus{Dice: "1d4", Subtract: true},
 				status.Bonus{Dice: "1d4", Type: status.Radiant},
-				status.Bonus{WeaponDice: 1, NotDoubled: true,
-					By: &status.Steps{Number: "barbarian_level", WeaponDice: map[int]int{9: 1, 13: 2, 17: 3}}},
+				status.Bonus{DieFrom: "weapon_die", Count: 1, NoCrit: true,
+					By: &status.Steps{Number: "barbarian_level", Count: map[int]int{9: 1, 13: 2, 17: 3}}},
+				status.Bonus{AmountFrom: "ability_mod", AtLeast: new(0)},
 				status.Reroll{Below: 2, Weapon: true},
 			),
 		},
@@ -69,12 +71,14 @@ func (s *WordsSuite) TestTheDataForm() {
 	  {"on": ["armor_class"], "do": [{"kind": "base", "amount": 10, "amount_from": ["dex_mod", "wis_mod"]}]},
 	  {"on": ["weapon"], "do": [{"kind": "use", "ability": ["dex"], "dice_by": {"number": "monk_level", "dice": {"1": "1d4", "5": "1d6"}}}]},
 	  {"on": ["attack"], "do": [{"kind": "crit_range", "from": 19}]},
-	  {"on": ["dropped_to_zero"], "do": [{"kind": "leave_at", "hp": 1}]},
+	  {"on": ["damaged"], "when": [{"to_zero": ["yes"]}], "do": [{"kind": "leave_at", "hp": 1}]},
+	  {"on": ["sheet"], "do": [{"kind": "compelled", "word": "flee", "by": "$giver"}]},
 	  {"on": ["relocated"], "do": [{"kind": "heal", "amount": 4}, {"kind": "pass", "rounds": 2}, {"kind": "relocate", "to": "cellar"},
 	    {"kind": "show", "screen": "words", "words": "Hic."}]},
 	  {"on": ["appearance"], "do": [{"kind": "show", "does": "dnd5e:activities:drunken-sway"}]},
 	  {"on": ["damage"], "do": [{"kind": "bonus", "dice": "1d4", "type": "radiant"}, {"kind": "bonus", "dice": "1d4", "subtract": true},
-	    {"kind": "bonus", "weapon_dice": 1, "not_doubled": true}, {"kind": "reroll", "below": 2, "weapon": true}]}
+	    {"kind": "bonus", "die_from": "weapon_die", "count": 1, "no_crit": true}, {"kind": "bonus", "amount_from": "ability_mod", "at_least": 0},
+	    {"kind": "reroll", "below": 2, "weapon": true}]}
 	]}`)
 	var dos []status.Do
 	for _, e := range st.Effects {
@@ -86,11 +90,13 @@ func (s *WordsSuite) TestTheDataForm() {
 		status.Use{Ability: []effects.Value{status.Dex}, DiceBy: &status.Steps{Number: "monk_level", Dice: map[int]string{1: "1d4", 5: "1d6"}}},
 		status.CritRange{From: 19},
 		status.LeaveAt{HP: 1},
+		status.Compelled{Word: "flee", By: "$giver"},
 		status.Heal{Amount: 4}, status.Pass{Rounds: 2}, status.Relocate{To: "cellar"},
 		status.Show{Screen: status.ScreenWords, Words: "Hic."},
 		status.Show{Does: "dnd5e:activities:drunken-sway"},
 		status.Bonus{Dice: "1d4", Type: status.Radiant}, status.Bonus{Dice: "1d4", Subtract: true},
-		status.Bonus{WeaponDice: 1, NotDoubled: true}, status.Reroll{Below: 2, Weapon: true},
+		status.Bonus{DieFrom: "weapon_die", Count: 1, NoCrit: true}, status.Bonus{AmountFrom: "ability_mod", AtLeast: new(0)},
+		status.Reroll{Below: 2, Weapon: true},
 	}, dos)
 
 	_, err := status.Decode([]byte(`{"again": "replace", "effects": [{"on": ["can"], "do": [{"kind": "cannot", "what": ["move"], "why": "asleep"}]}]}`))
@@ -105,17 +111,16 @@ func (s *WordsSuite) TestTally() {
 		{Dice: "1d4"},
 		{Dice: "1d4", Subtract: true},
 		{Amount: 1, Subtract: true},
-		{Dice: "2d6", NotDoubled: true},
-		{WeaponDice: 2},
-		{WeaponDice: 1, NotDoubled: true},
+		{Dice: "2d6", NoCrit: true},
+		{DieFrom: "weapon_die", Count: 1},
 		{Dice: "1d4", Type: status.Radiant},
 	})
 	s.Equal(status.Tallied{
 		Amount: 1, Dice: []string{"1d4"}, Kept: []string{"2d6"}, Minus: []string{"1d4"},
-		WeaponDice: 2, KeptWeaponDice: 1, Typed: []status.Bonus{{Dice: "1d4", Type: status.Radiant}},
+		Typed: []status.Bonus{{Dice: "1d4", Type: status.Radiant}},
 	}, t)
 
-	amount, dice := status.Sum([]status.Bonus{{Amount: 2, Dice: "1d4"}, {Dice: "1d4", Subtract: true}, {Dice: "2d6", NotDoubled: true}, {Dice: "1d8", Type: status.Fire}})
+	amount, dice := status.Sum([]status.Bonus{{Amount: 2, Dice: "1d4"}, {Dice: "1d4", Subtract: true}, {Dice: "2d6", NoCrit: true}, {Dice: "1d8", Type: status.Fire}})
 	s.Equal(2, amount)
 	s.Equal([]string{"1d4", "2d6"}, dice, "Sum is the dice that add, untyped")
 }
@@ -134,21 +139,30 @@ func (s *WordsSuite) TestCritFromAndUseOf() {
 
 func (s *WordsSuite) TestFillTheNewNumbers() {
 	filled, err := status.Fill([]status.Do{
-		status.Bonus{WeaponDice: 0, By: &status.Steps{Number: "barbarian_level", WeaponDice: map[int]int{9: 1, 13: 2, 17: 3}}, NotDoubled: true},
+		status.Bonus{DieFrom: "weapon_die", By: &status.Steps{Number: "barbarian_level", Count: map[int]int{9: 1, 13: 2, 17: 3}}, NoCrit: true},
+		status.Bonus{AmountFrom: "ability_mod", AtLeast: new(0)},
+		status.Bonus{AmountFrom: "wis_mod", AtLeast: new(0)},
 		status.Heal{AmountFrom: "con_mod"},
 		status.Use{Ability: []effects.Value{status.Dex}, DiceBy: &status.Steps{Number: "monk_level", Dice: map[int]string{1: "1d4", 5: "1d6"}}},
-	}, map[string]int{"barbarian_level": 13, "con_mod": 3, "monk_level": 6})
+	}, map[string]int{"barbarian_level": 13, "weapon_die": 12, "ability_mod": -1, "wis_mod": 3, "con_mod": 3, "monk_level": 6})
 	s.Require().NoError(err)
 	s.Equal([]status.Do{
-		status.Bonus{WeaponDice: 2, NotDoubled: true},
+		status.Bonus{Dice: "2d12", NoCrit: true},
+		status.Bonus{Amount: 0},
+		status.Bonus{Amount: 3},
 		status.Heal{Amount: 3},
 		status.Use{Ability: []effects.Value{status.Dex}, Dice: "1d6"},
 	}, filled)
 
-	low, err := status.Fill([]status.Do{status.Bonus{By: &status.Steps{Number: "barbarian_level", WeaponDice: map[int]int{9: 1}}}},
-		map[string]int{"barbarian_level": 5})
+	low, err := status.Fill([]status.Do{status.Bonus{DieFrom: "weapon_die", By: &status.Steps{Number: "barbarian_level", Count: map[int]int{9: 1}}}},
+		map[string]int{"barbarian_level": 5, "weapon_die": 12})
 	s.Require().NoError(err)
 	s.Equal([]status.Do{status.Bonus{}}, low, "below the first step: no weapon dice")
+
+	_, err = status.Fill([]status.Do{status.Bonus{Dice: "1d6", DieFrom: "weapon_die", Count: 1}}, map[string]int{"weapon_die": 12})
+	s.EqualError(err, `a bonus with dice "1d6" cannot take its die from "weapon_die" too`)
+	_, err = status.Fill([]status.Do{status.Bonus{DieFrom: "weapon_die", Count: 1}}, nil)
+	s.EqualError(err, `no number called "weapon_die"`)
 }
 
 func (s *WordsSuite) TestCannotAny() {
@@ -206,8 +220,9 @@ func (s *WordsSuite) TestSayDoForTheNewKinds() {
 		{status.Bonus{Dice: "1d4", Subtract: true}, "-1d4"},
 		{status.Bonus{Amount: 1, Subtract: true}, "-1"},
 		{status.Bonus{Dice: "1d4", Type: status.Radiant}, "+1d4 radiant"},
-		{status.Bonus{WeaponDice: 1}, "+1 weapon die"},
-		{status.Bonus{WeaponDice: 3}, "+3 weapon dice"},
+		{status.Bonus{DieFrom: "weapon_die", Count: 2}, "+2dweapon_die"},
+		{status.Bonus{DieFrom: "weapon_die", By: &status.Steps{Number: "barbarian_level"}}, "+dweapon_die by barbarian_level"},
+		{status.Compelled{Word: "flee", By: "cleric"}, "compelled to flee by cleric"},
 		{status.Reroll{Below: 2, Weapon: true}, "rerolls weapon damage dice of 2 or less"},
 	} {
 		s.Equal(x.says, status.SayDo(x.do))
@@ -220,7 +235,7 @@ func (s *WordsSuite) TestKindsOnTheWrongEvent() {
 	g := siteGame(s.T(), `{
 	  "misplaced": {"again": "replace", "effects": [
 	    {"on": ["attack"], "do": [{"kind": "base", "amount": 10}, {"kind": "cannot", "what": ["move"]}, {"kind": "use", "ability": ["dex"]},
-	      {"kind": "leave_at", "hp": 1}, {"kind": "become", "armor_class": 12}, {"kind": "resistance"}, {"kind": "reroll", "below": 2}]},
+	      {"kind": "leave_at", "hp": 1}, {"kind": "become", "armor_class": 12}, {"kind": "resistance"}, {"kind": "reroll", "below": 2}, {"kind": "compelled", "word": "flee"}]},
 	    {"on": ["damage"], "do": [{"kind": "crit_range", "from": 19}, {"kind": "show", "does": "dnd5e:activities:sleeping"}]}
 	  ]},
 	  "steps on questions": {"again": "replace", "effects": [
@@ -237,10 +252,11 @@ func (s *WordsSuite) TestKindsOnTheWrongEvent() {
 		`misplaced: effect 0: a base answers only "armor_class", not "attack"`,
 		`misplaced: effect 0: a cannot answers only "can", not "attack"`,
 		`misplaced: effect 0: a use answers only "weapon", not "attack"`,
-		`misplaced: effect 0: a leave_at answers only "dropped_to_zero" or "save_result" or "roll_result" or "choice", not "attack"`,
+		`misplaced: effect 0: a leave_at answers only "damaged" or "save_result" or "roll_result" or "choice", not "attack"`,
 		`misplaced: effect 0: a become answers only "sheet", not "attack"`,
 		`misplaced: effect 0: a resistance answers only "damaged", not "attack"`,
 		`misplaced: effect 0: a reroll answers only "damage", not "attack"`,
+		`misplaced: effect 0: a compelled answers only "sheet", not "attack"`,
 		`misplaced: effect 1: a crit_range answers only "attack", not "damage"`,
 		`misplaced: effect 1: a show with does or drawn answers only "appearance", not "damage"`,
 		`steps on questions: effect 0: a heal is a step, and "armor_class" is a question that carries out none`,
@@ -258,7 +274,10 @@ func (s *WordsSuite) TestKindsWhereTheyBelong() {
 		  {"on": ["can"], "do": [{"kind": "cannot", "what": ["move"]}]},
 		  {"on": ["weapon"], "do": [{"kind": "use", "ability": ["dex"]}]},
 		  {"on": ["attack"], "do": [{"kind": "crit_range", "from": 19}, {"kind": "mode", "toward": "advantage"}]},
-		  {"on": ["dropped_to_zero"], "do": [{"kind": "leave_at", "hp": 1}, {"kind": "save", "to": "holder", "ability": "con", "dc": 5, "for": "fortitude"}]},
+		  {"on": ["damaged"], "when": [{"to_zero": ["yes"]}], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 5, "for": "fortitude"}]},
+		  {"on": ["sheet"], "do": [{"kind": "compelled", "word": "halt", "by": "$giver"}]},
+		  {"on": ["targeted"], "when": [{"harms": ["yes"]}], "do": [{"kind": "save", "to": "attacker", "ability": "wis", "dc": 13, "for": "sanctuary"}]},
+		  {"on": ["save_result"], "when": [{"for": ["sanctuary"], "save": ["failed"]}], "do": [{"kind": "cancel"}]},
 		  {"on": ["save_result"], "when": [{"for": ["fortitude"], "save": ["passed"]}], "do": [{"kind": "leave_at", "hp": 1}]},
 		  {"on": ["appearance"], "do": [{"kind": "show", "drawn": "dnd5e:visuals:flames"}]},
 		  {"on": ["leaving_reach"], "do": [{"kind": "cancel"}]},
@@ -267,4 +286,27 @@ func (s *WordsSuite) TestKindsWhereTheyBelong() {
 	}})
 	s.Require().NoError(err)
 	s.Empty(g.Check())
+}
+
+func (s *WordsSuite) TestCompelledBy() {
+	_, _, ok := status.CompelledBy(nil)
+	s.False(ok)
+	word, from, ok := status.CompelledBy([]status.Answer{
+		{Status: "shaken", State: effects.Applies, Do: []status.Do{status.Mode{Toward: status.ModeDisadvantage}}},
+		{Status: "commanded#1", State: effects.DoesNotApply, Do: []status.Do{status.Compelled{Word: "grovel", By: "a"}}},
+		{Status: "commanded#2", State: effects.Applies, Do: []status.Do{status.Compelled{Word: "flee", By: "b"}}},
+		{Status: "commanded#3", State: effects.Applies, Do: []status.Do{status.Compelled{Word: "halt", By: "c"}}},
+	})
+	s.True(ok)
+	s.Equal(status.Compelled{Word: "flee", By: "b"}, word, "the first command given that applies wins")
+	s.Equal("commanded#2", from)
+}
+
+// Shillelagh's hand: cannot unequip, read the same way as asleep's.
+func (s *WordsSuite) TestCannotUnequip() {
+	cannot, by := status.CannotAny([]status.Answer{
+		{Status: "shillelagh", State: effects.Applies, Do: []status.Do{status.Cannot{What: []effects.Value{status.CanUnequip}}}},
+	}, status.CanUnequip)
+	s.True(cannot)
+	s.Equal([]string{"shillelagh"}, by)
 }

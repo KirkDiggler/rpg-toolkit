@@ -48,9 +48,20 @@ type Bonus struct {
 	// "con_mod", added to Amount. [Fill] reads it each time the effect
 	// fires.
 	AmountFrom string `json:"amount_from,omitempty"`
-	// By picks the amount, the dice or the weapon dice by a number, such as
-	// a class level. [Fill] reads it each time the effect fires.
+	// By picks the amount, the dice or the count by a number, such as a
+	// class level. [Fill] reads it each time the effect fires.
 	By *Steps `json:"by,omitempty"`
+	// AtLeast floors the amount once AmountFrom is added: two-weapon
+	// fighting's off-hand damage adds the modifier only when it is
+	// positive (AtLeast 0). [Fill] applies it.
+	AtLeast *int `json:"at_least,omitempty"`
+	// DieFrom names a number of the event's that is a die size, such as
+	// "weapon_die" (12 for a greataxe), and Count is how many of that die:
+	// brutal critical is DieFrom "weapon_die" with Count by barbarian
+	// level. [Fill] turns them into Dice ("2d12"); a bonus with both Dice
+	// and DieFrom cannot be filled.
+	DieFrom string `json:"die_from,omitempty"`
+	Count   int    `json:"count,omitempty"`
 	// Subtract takes the whole bonus away instead of adding it: bane's
 	// "minus 1d4" is Dice "1d4" with Subtract. Dice stays an ordinary dice
 	// expression, so whoever rolls it needs no signed dice.
@@ -59,14 +70,11 @@ type Bonus struct {
 	// the weapon's (divine favor's radiant 1d4). Empty means the damage's
 	// own type.
 	Type DamageType `json:"type,omitempty"`
-	// WeaponDice, on damage, is that many more of the weapon's own damage
-	// die (brutal critical). The courier reads the die off the weapon.
-	WeaponDice int `json:"weapon_dice,omitempty"`
-	// NotDoubled, on damage, keeps the bonus dice from being doubled on a
+	// NoCrit, on damage, keeps the bonus dice from being doubled on a
 	// critical hit. By default a critical doubles bonus dice as it doubles
 	// the weapon's (sneak attack, divine favor); brutal critical's extra
 	// dice are not.
-	NotDoubled bool `json:"not_doubled,omitempty"`
+	NoCrit bool `json:"no_crit,omitempty"`
 }
 
 // Steps picks a value by a number: the one written at the highest step
@@ -78,8 +86,8 @@ type Steps struct {
 	Amount map[int]int `json:"amount,omitempty"`
 	// Dice is the dice at each step.
 	Dice map[int]string `json:"dice,omitempty"`
-	// WeaponDice is a [Bonus]'s WeaponDice at each step.
-	WeaponDice map[int]int `json:"weapon_dice,omitempty"`
+	// Count is a [Bonus]'s Count at each step.
+	Count map[int]int `json:"count,omitempty"`
 }
 
 // String is b as its amount and dice, such as "{2 1d4}".
@@ -175,8 +183,10 @@ type AskRoll struct {
 // "holder" or a part the event names, For is what is offered, and Costs is
 // what saying yes costs them. The courier does not ask someone who cannot
 // pay, takes the cost on a yes, and fires [Choice] back at the status that
-// offered, with FacetChoice (Yes or No) and FacetFor set to For. Its kind
-// is "offer".
+// offered, with FacetChoice (Yes or No) and FacetFor set to For. When the
+// event that offered is still pending (a roll on [Rolled], an attack on
+// [OtherAttacked]), the answers that Choice returns apply to that event:
+// guidance's +1d4 joins the check it was offered on. Its kind is "offer".
 type Offer struct {
 	To    string        `json:"to,omitempty"`
 	For   effects.Value `json:"for,omitempty"`
@@ -259,6 +269,16 @@ type Cannot struct {
 	What []effects.Value `json:"what,omitempty"`
 }
 
+// Compelled is an answer on [Sheet], read by whoever drives the holder's
+// turn: the holder is compelled to obey Word (commanded's "approach",
+// "flee" and the rest; the word is resolution's to carry out), as By (the
+// caster's id, written "$giver") commanded. [CompelledBy] picks the one
+// that drives the turn. Its kind is "compelled".
+type Compelled struct {
+	Word string `json:"word,omitempty"`
+	By   string `json:"by,omitempty"`
+}
+
 // Base is an answer on [ArmorClass]: a whole armor class formula, not a
 // bonus: Amount plus each number named in AmountFrom ("dex_mod",
 // "con_mod"). Unarmored defense is Base{10, [dex_mod, con_mod]}. The
@@ -296,9 +316,14 @@ type CritRange struct {
 	From int `json:"from,omitempty"`
 }
 
-// LeaveAt is an answer on [DroppedToZero]: the holder is left at HP hit
-// points instead of 0 (undead fortitude's 1). See DroppedToZero for when
-// the courier asks it. Its kind is "leave_at".
+// LeaveAt is an answer on [Damaged], asked before the damage lands (with
+// FacetToZero Yes when it would drop the holder to 0): the holder is left
+// at HP hit points instead of what the damage would leave (undead
+// fortitude's 1). The damage is pending while the steps of that firing are
+// carried out, so a LeaveAt among the answers of a [SaveResult],
+// [RollResult] or [Choice] fired back while it is pending (undead
+// fortitude's Constitution save) applies to it too. Its kind is
+// "leave_at".
 type LeaveAt struct {
 	HP int `json:"hp,omitempty"`
 }
@@ -351,6 +376,7 @@ func (LeaveAt) do()       {}
 func (Heal) do()          {}
 func (Pass) do()          {}
 func (Relocate) do()      {}
+func (Compelled) do()     {}
 
 // kind is one kind's name in data, its reader, and how to tell a do is one.
 type kind struct {
@@ -392,6 +418,7 @@ var kinds = []kind{
 	kindOf[Heal]("heal"),
 	kindOf[Pass]("pass"),
 	kindOf[Relocate]("relocate"),
+	kindOf[Compelled]("compelled"),
 }
 
 // kindNamed is the kind called name.
@@ -458,7 +485,7 @@ func Cancel(pushes []Mode) effects.Value {
 // Sum is the short form of [Tally] for a roll or a number: the flat
 // amounts added up (a Subtract bonus's taken away), and the dice still to
 // roll that add, in order. Dice a Subtract bonus takes away, typed bonus
-// damage and weapon dice are not in it; the courier uses Tally for those.
+// damage is not in it; the courier uses Tally for those.
 // It never returns nil dice.
 func Sum(pushes []Bonus) (int, []string) {
 	dice := []string{}

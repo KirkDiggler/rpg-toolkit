@@ -20,16 +20,10 @@ type Tallied struct {
 	// doubles.
 	Dice []string
 	// Kept is the untyped dice that add and that a critical hit does not
-	// double (NotDoubled), in order.
+	// double (NoCrit), in order.
 	Kept []string
 	// Minus is the untyped dice a Subtract bonus takes away, in order.
 	Minus []string
-	// WeaponDice is how many more of the weapon's own damage die to roll,
-	// which a critical hit doubles; a Subtract bonus's are taken away.
-	WeaponDice int
-	// KeptWeaponDice is how many more of the weapon's own damage die to
-	// roll that a critical hit does not double.
-	KeptWeaponDice int
 	// Typed is every bonus with a Type, as written: each is damage of its
 	// own type, dealt beside the rest.
 	Typed []Bonus
@@ -37,7 +31,8 @@ type Tallied struct {
 
 // Tally is how 5e combines bonuses, for the courier: flat amounts summed,
 // dice to add, dice to keep from a critical's doubling, dice to take away,
-// weapon dice, and typed damage set apart. Every slice is non-nil.
+// and typed damage set apart. It reads filled bonuses (see [Fill]): a
+// DieFrom still set is not counted. Every slice is non-nil.
 func Tally(pushes []Bonus) Tallied {
 	t := Tallied{Dice: []string{}, Kept: []string{}, Minus: []string{}, Typed: []Bonus{}}
 	for _, p := range pushes {
@@ -50,16 +45,11 @@ func Tally(pushes []Bonus) Tallied {
 			sign = -1
 		}
 		t.Amount += sign * p.Amount
-		if p.NotDoubled {
-			t.KeptWeaponDice += sign * p.WeaponDice
-		} else {
-			t.WeaponDice += sign * p.WeaponDice
-		}
 		switch {
 		case p.Dice == "":
 		case p.Subtract:
 			t.Minus = append(t.Minus, p.Dice)
-		case p.NotDoubled:
+		case p.NoCrit:
 			t.Kept = append(t.Kept, p.Dice)
 		default:
 			t.Dice = append(t.Dice, p.Dice)
@@ -195,4 +185,20 @@ func SeenFrom(answers []Answer) Seen {
 	}
 	slices.Reverse(out.Body)
 	return out
+}
+
+// CompelledBy is what compels the holder's turn, from its answers to
+// [Sheet] in the order its statuses were given: the first [Compelled] that
+// applies (the first command given wins), the status it came from, and
+// whether there is one at all.
+func CompelledBy(answers []Answer) (Compelled, string, bool) {
+	for _, a := range answers {
+		if a.State != effects.Applies {
+			continue
+		}
+		if c := Of[Compelled](a.Do); len(c) > 0 {
+			return c[0], a.Status, true
+		}
+	}
+	return Compelled{}, "", false
 }
