@@ -1030,6 +1030,12 @@ func CastDefinition(input CastDefinitionInput) *actions.Definition {
 	if input.Spell == Shillelagh && !bindShillelagh(&profile, input) {
 		return nil
 	}
+	if profile.Concentrating != nil {
+		// concentrating says which spell it keeps up, so a break the record
+		// tells later names it: the cast knows its own ref and name.
+		profile.Concentrating.With[status.ConcentratingSpellRef] = ref.String()
+		profile.Concentrating.With[status.ConcentratingSpellName] = data.Name
+	}
 	casting := content.casting
 	profile.Casting = &casting
 	if profile.Attack != nil {

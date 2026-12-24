@@ -14,6 +14,43 @@ import "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 // another ability), beside the spell's own statuses under the same link.
 const ConcentratingID = "concentrating"
 
+// ConcentratingSpellRef and ConcentratingSpellName are what concentrating
+// is given to say which spell it keeps up: the spell's ref as text
+// ("dnd5e:spells:bless") and its display name ("Bless"). No effect reads
+// them; a host does: the record's concentration-ended beat names the spell
+// (read with [ConcentratingOn]) and [View]'s row shows its name. Both are
+// required: [Game.Give] refuses concentrating without either, by name. A
+// spell's casting gives them (spells.CastDefinition); an author's
+// concentration ([CompileStatus]) gives its own status's ref and title.
+const (
+	ConcentratingSpellRef  = "spell_ref"
+	ConcentratingSpellName = "spell_name"
+)
+
+// hostReads is, by rulebook status id, the given values no effect reads
+// and a host does. A game takes them for the rulebook statuses it is built
+// with ([NewGame]); [Game.Give] requires each, a non-empty text, and lets
+// it pass the check that refuses a key the status has no use for, and
+// [Game.Check]'s Apply rule asks an Apply of the status to carry them. A
+// status written as data cannot say this (a hole is a value an effect
+// reads), so the rulebook declares it beside its own Go value: a site
+// status, even one that shares a name in a game without the rulebook, has
+// none.
+var hostReads = map[string][]string{ConcentratingID: {ConcentratingSpellRef, ConcentratingSpellName}}
+
+// ConcentratingOn is the spell a saved status keeps up: its ref and name,
+// as [ConcentratingSpellRef] and [ConcentratingSpellName] were given. ok is
+// false for a status that is not concentrating or that carries neither
+// as text.
+func ConcentratingOn(saved Data) (ref, name string, ok bool) {
+	if saved.ID != ConcentratingID {
+		return "", "", false
+	}
+	ref, _ = saved.With[ConcentratingSpellRef].(string)
+	name, _ = saved.With[ConcentratingSpellName].(string)
+	return ref, name, ref != "" && name != ""
+}
+
 // concentrationStatuses is the rulebook's concentration: the one
 // concentrating status.
 func concentrationStatuses() []Status { return []Status{concentrating()} }

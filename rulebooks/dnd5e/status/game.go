@@ -33,6 +33,9 @@ type Game struct {
 	// read is statuses of written already read for [Game.Check], by id:
 	// the rulebook's, read once ([rulebookGame]). Never changed once built.
 	read map[string]written
+	// hostRead is [hostReads] for the rulebook statuses the game was built
+	// with, by id. Never changed once built.
+	hostRead map[string][]string
 }
 
 // GameInput is what a game's statuses are built from.
@@ -79,6 +82,12 @@ func NewGame(in *GameInput) (*Game, error) {
 			return nil, fmt.Errorf("status: rulebook status %q: %w", st.Name, err)
 		}
 		g.written[st.Name] = text
+		if keys, ok := hostReads[st.Name]; ok {
+			if g.hostRead == nil {
+				g.hostRead = map[string][]string{}
+			}
+			g.hostRead[st.Name] = keys
+		}
 	}
 	return g.WithSite(in.Site)
 }
@@ -114,6 +123,10 @@ type GiveOutput struct {
 // carry whether or not the status reads it: the courier puts the giver on
 // every giving, it is what the given event names as the giver (a recast by
 // the same caster), and [View] shows it.
+//
+// A status may also be given values no effect reads and a host does
+// ([hostReads]): the rulebook concentrating's spell ref and name. Each is required, a
+// non-empty text, and refused by name when missing.
 func (g *Game) Give(in *GiveInput) (*GiveOutput, error) {
 	if in == nil {
 		return nil, errors.New("status: a giving needs an input")
@@ -122,7 +135,12 @@ func (g *Game) Give(in *GiveInput) (*GiveOutput, error) {
 	if !ok {
 		return nil, fmt.Errorf("no status called %q", in.ID)
 	}
-	st, err := give(text, in.With)
+	for _, key := range g.hostRead[in.ID] {
+		if v, _ := in.With[key].(string); v == "" {
+			return nil, fmt.Errorf("%s: given no %q, a text a host reads from it", in.ID, key)
+		}
+	}
+	st, err := give(text, in.With, g.hostRead[in.ID]...)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", in.ID, err)
 	}
@@ -130,8 +148,9 @@ func (g *Game) Give(in *GiveInput) (*GiveOutput, error) {
 	return &GiveOutput{Status: st}, nil
 }
 
-// give fills text's holes from with and decodes it.
-func give(text []byte, with map[string]any) (Status, error) {
+// give fills text's holes from with and decodes it. read are the keys of
+// with a host reads ([hostReads]), which no hole names.
+func give(text []byte, with map[string]any, read ...string) (Status, error) {
 	var tree any
 	if err := json.Unmarshal(text, &tree); err != nil {
 		return Status{}, fmt.Errorf("decode status: %w", err)
@@ -148,7 +167,7 @@ func give(text []byte, with map[string]any) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	if err := unused(text, with); err != nil {
+	if err := unused(text, with, read...); err != nil {
 		return Status{}, err
 	}
 	numbers := GivenNumbers(Status{Given: with})
@@ -402,13 +421,16 @@ func (g *Game) check(ids []string) []error {
 							}
 						}
 					}
+					for _, key := range g.hostRead[target] {
+						wants[key] = true
+					}
 					delete(wants, GiverHole)
 					for _, h := range slices.Sorted(maps.Keys(wants)) {
 						if _, ok := with[h]; !ok {
 							bad("effect %d applies %q and leaves its $%s empty", i, target, h)
 						}
 					}
-					if err := unused(text, with); err != nil {
+					if err := unused(text, with, g.hostRead[target]...); err != nil {
 						bad("effect %d applies %q: %v", i, target, err)
 					}
 				case "end":
@@ -672,7 +694,7 @@ func (g *Game) Has(id string) bool {
 // [NewGame] refuses a site's (an empty id or text, [TurnCost], an id
 // [CheckID] refuses, an id g already has). g is left as it was.
 func (g *Game) WithSite(site map[string]json.RawMessage) (*Game, error) {
-	out := &Game{written: maps.Clone(g.written), read: g.read}
+	out := &Game{written: maps.Clone(g.written), read: g.read, hostRead: g.hostRead}
 	for _, id := range slices.Sorted(maps.Keys(site)) {
 		switch {
 		case id == "":
@@ -693,12 +715,16 @@ func (g *Game) WithSite(site map[string]json.RawMessage) (*Game, error) {
 }
 
 // unused refuses a key of with that the status written as text has no use
-// for: one not in [withKeys]. [Game.Give] and [Game.Check]'s rule for an
-// [Apply]'s With both use it, so the two cannot differ.
-func unused(text []byte, with map[string]any) error {
+// for: one not in [withKeys] and not one of read, the keys a host reads
+// ([hostReads]). [Game.Give] and [Game.Check]'s rule for an [Apply]'s With
+// both use it, so the two cannot differ.
+func unused(text []byte, with map[string]any, read ...string) error {
 	used, err := withKeys(text)
 	if err != nil {
 		return err
+	}
+	for _, key := range read {
+		used[key] = true
 	}
 	for _, key := range slices.Sorted(maps.Keys(with)) {
 		if !used[key] {

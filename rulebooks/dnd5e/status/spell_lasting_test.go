@@ -40,7 +40,7 @@ func (s *SpellLastingSuite) bless(link string, turnEnds int) (status.Held, []sta
 	caster := status.Held{}
 	for _, st := range []status.Status{
 		s.give(status.SpellLastingID, link, map[string]any{status.NumberTurnEnds: turnEnds}),
-		s.give(status.ConcentratingID, link, map[string]any{status.AbilityHole: "con"}),
+		s.give(status.ConcentratingID, link, map[string]any{status.AbilityHole: "con", status.ConcentratingSpellRef: "dnd5e:spells:bless", status.ConcentratingSpellName: "Bless"}),
 	} {
 		var err error
 		_, caster, _, err = caster.Take(st)
@@ -143,7 +143,7 @@ func (s *SpellLastingSuite) TestASecondConcentrationReplacesTheFirst() {
 	caster, targets := s.bless("bless#1", 11)
 	_, caster, _, err := caster.Take(s.give(status.SpellLastingID, "fire#2", map[string]any{status.NumberTurnEnds: 11}))
 	s.Require().NoError(err)
-	dos, caster, gone, err := caster.Take(s.give(status.ConcentratingID, "fire#2", map[string]any{status.AbilityHole: "con"}))
+	dos, caster, gone, err := caster.Take(s.give(status.ConcentratingID, "fire#2", map[string]any{status.AbilityHole: "con", status.ConcentratingSpellRef: "dnd5e:spells:faerie-fire", status.ConcentratingSpellName: "Faerie Fire"}))
 	s.Require().NoError(err)
 	s.Equal([]effects.Gone{{Status: status.ConcentratingID, Link: "bless#1", Why: effects.Replaced}}, gone)
 	s.Contains(dos, endsLink("bless#1"))

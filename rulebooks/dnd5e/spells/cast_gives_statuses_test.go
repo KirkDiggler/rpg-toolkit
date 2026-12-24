@@ -11,6 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
@@ -68,11 +69,16 @@ func (s *CastGivesStatusesSuite) giveWith(id string, with map[string]any) status
 }
 
 // concentrates asserts profile gives its caster concentrating, saved with
-// Constitution, and that, given under the casting's link, it holds that link.
-func (s *CastGivesStatusesSuite) concentrates(profile *actions.CastProfile) {
+// Constitution and saying which spell it keeps up (the spell's ref and
+// catalogue name), and that, given under the casting's link, it holds that
+// link and the spell reads back ([status.ConcentratingOn]).
+func (s *CastGivesStatusesSuite) concentrates(spell spells.Spell, profile *actions.CastProfile) {
 	s.Require().NotNil(profile.Concentrating, "a concentration spell gives concentrating")
 	s.Equal(status.ConcentratingID, profile.Concentrating.ID)
-	s.Equal(map[string]any{status.AbilityHole: string(abilities.CON)}, profile.Concentrating.With)
+	ref := refs.Spells.ByID(string(spell))
+	s.Require().NotNil(ref)
+	s.Equal(map[string]any{status.AbilityHole: string(abilities.CON),
+		status.ConcentratingSpellRef: ref.String(), status.ConcentratingSpellName: spells.Name(spell)}, profile.Concentrating.With)
 	with := map[string]any{status.LinkHole: "cast-1"}
 	for name, value := range profile.Concentrating.With {
 		with[name] = value
@@ -80,6 +86,10 @@ func (s *CastGivesStatusesSuite) concentrates(profile *actions.CastProfile) {
 	data := s.giveWith(profile.Concentrating.ID, with)
 	s.Equal(status.ConcentratingID, data.ID)
 	s.Equal("cast-1", data.With[status.LinkHole])
+	onRef, onName, ok := status.ConcentratingOn(data)
+	s.True(ok)
+	s.Equal(ref.String(), onRef)
+	s.Equal(spells.Name(spell), onName)
 }
 
 func (s *CastGivesStatusesSuite) TestBladeWardGivesTwoTurnEnds() {
@@ -108,7 +118,7 @@ func (s *CastGivesStatusesSuite) TestSanctuaryGivesTheCastersSaveDCThenItsImmuni
 	data := s.give(ward, "")
 	s.Equal("sanctuary", data.ID)
 	s.Equal(13, data.With[status.NumberCasterSaveDC], "the caster's DC, which the attacker saves against")
-	s.concentrates(profile)
+	s.concentrates(spells.Sanctuary, profile)
 	s.Equal("sanctuary_immune", s.give(immune, "").ID, "the immunity is given after the ward it would stop")
 	s.True(immune.IndependentDuration, "the immunity keeps its own count, under no link")
 }
@@ -139,7 +149,7 @@ func (s *CastGivesStatusesSuite) TestShillelaghWithTwoClubsLetsTheOptionNameTheH
 
 func (s *CastGivesStatusesSuite) TestTrueStrikeGivesTheCasterItsTarget() {
 	profile := s.cast(spells.TrueStrike)
-	s.concentrates(profile)
+	s.concentrates(spells.TrueStrike, profile)
 	s.Equal(actions.CastRecipientCaster, profile.Effects[0].Recipient)
 	data := s.give(profile.Effects[0], "")
 	s.Equal("true_strike", data.ID)
@@ -175,7 +185,7 @@ func (s *CastGivesStatusesSuite) TestConcentrationSpellsGiveTheirsThenConcentrat
 	} {
 		s.Run(string(spell), func() {
 			profile := s.cast(spell)
-			s.concentrates(profile)
+			s.concentrates(spell, profile)
 			s.Equal(want.recipient, profile.Effects[0].Recipient)
 			data := s.give(profile.Effects[0], "")
 			s.Equal(want.id, data.ID)

@@ -500,7 +500,8 @@ func (c *compiler) ending(st *Status, key string, rounds int) error {
 		}
 		apply := on(key, effects.Taken)
 		apply.Do = []Do{Apply{Status: ConcentratingID, To: "holder", Link: "$" + LinkHole,
-			With: map[string]any{LinkHole: "$" + LinkHole, AbilityHole: ability}}}
+			With: map[string]any{LinkHole: "$" + LinkHole, AbilityHole: ability,
+				ConcentratingSpellRef: RefOf(c.id).String(), ConcentratingSpellName: c.name}}}
 		st.Effects = append(st.Effects, apply)
 	case "end_on_save":
 		ability, _ := params["ability"].(string)

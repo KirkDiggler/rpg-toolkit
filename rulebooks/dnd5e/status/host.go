@@ -341,14 +341,17 @@ func ReadWield(held Held, facts WieldFacts, numbers map[string]int) ([]SourcedUs
 
 // StatusRow is one line a sheet shows for one held status: its ref
 // ([RefOf]), what a player is shown ([TitleOf] and its Detail), who gave it
-// (its With[[GiverHole]], empty when none was named), what each of its
-// resources has left (nil when it has none), and what its effects do, one
-// entry per effect that does something, as "<effect>: <words>" in [SayDo]'s
-// words, the words [Rows] uses.
+// (its With[[GiverHole]], empty when none was named), the spell a
+// concentrating status keeps up (its [ConcentratingSpellName], empty for
+// every other status), what each of its resources has left (nil when it
+// has none), and what its effects do, one entry per effect that does
+// something, as "<effect>: <words>" in [SayDo]'s words, the words [Rows]
+// uses.
 type StatusRow struct {
 	Ref           *core.Ref
 	Title, Detail string
 	Giver         string
+	Spell         string
 	Have          map[string]int
 	Does          []string
 }
@@ -360,6 +363,9 @@ func View(held Held) []StatusRow {
 	for _, st := range held {
 		row := StatusRow{Ref: RefOf(st.Name), Title: TitleOf(held, st.Name), Detail: st.Detail}
 		row.Giver, _ = st.Given[GiverHole].(string)
+		if st.Name == ConcentratingID {
+			row.Spell, _ = st.Given[ConcentratingSpellName].(string)
+		}
 		for _, name := range slices.Sorted(maps.Keys(st.Resources)) {
 			if row.Have == nil {
 				row.Have = map[string]int{}

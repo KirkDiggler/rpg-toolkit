@@ -276,12 +276,22 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 func (s *CompileStatusWordsSuite) concentrates(ability effects.Value) func(st, _ status.Status, out *status.CompileStatusOutput) {
 	return func(st, _ status.Status, out *status.CompileStatusOutput) {
 		s.Equal(status.Effect{Name: "concentration", On: subjects(effects.Taken), Do: []status.Do{status.Apply{Status: status.ConcentratingID,
-			To: "holder", Link: "giving#1", With: map[string]any{status.LinkHole: "giving#1", status.AbilityHole: string(ability)}}}},
+			To: "holder", Link: "giving#1", With: map[string]any{status.LinkHole: "giving#1", status.AbilityHole: string(ability),
+				status.ConcentratingSpellRef: status.RefOf("authored").String(), status.ConcentratingSpellName: "Worded"}}}},
 			s.effectNamed(st, "concentration"))
 		s.NotContains(out.Site, status.ConcentratingID, "the rulebook's concentrating, never the site's")
 		g, err := status.RulebookGame().WithSite(out.Site)
 		s.Require().NoError(err)
-		focus := given(s.T(), g, status.ConcentratingID, map[string]any{status.LinkHole: "giving#1", status.AbilityHole: string(ability)})
+		// The author's concentration says its own status: its ref and title.
+		apply, ok := s.effectNamed(st, "concentration").Do[0].(status.Apply)
+		s.Require().True(ok)
+		focus := given(s.T(), g, status.ConcentratingID, apply.With)
+		data, err := status.ToData(focus)
+		s.Require().NoError(err)
+		ref, name, ok := status.ConcentratingOn(data)
+		s.True(ok)
+		s.Equal("dnd5e:statuses:authored", ref)
+		s.Equal("Worded", name)
 		s.Equal(effects.Replace, focus.Again, "one concentration at a time")
 		s.Equal([]status.Do{status.AskSave{To: "holder", Ability: ability, DC: 10, DCFrom: status.NumberDamage, DCHalf: true, For: status.ForConcentration}},
 			s.effectNamed(focus, "hit").Do)

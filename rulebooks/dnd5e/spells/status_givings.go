@@ -53,7 +53,9 @@ func rulebookStatus(id string, with map[string]any) *actions.StatusGiving {
 // concentrating is a concentration spell's last giving: the rulebook's
 // concentrating ([status.ConcentratingID]) on its caster, saved with
 // [concentrationAbility], under the casting's link, which the courier fills
-// with the link the spell's own statuses are given under.
+// with the link the spell's own statuses are given under. [CastDefinition]
+// adds the spell's ref and name ([status.ConcentratingSpellRef],
+// [status.ConcentratingSpellName]).
 func concentrating() *actions.StatusGiving {
 	return rulebookStatus(status.ConcentratingID, map[string]any{status.AbilityHole: string(concentrationAbility)})
 }
