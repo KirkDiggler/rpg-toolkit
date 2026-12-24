@@ -10,7 +10,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
 // class_levels_frame_test.go holds slice 3 of rpg-project#538: every frame
@@ -56,30 +55,14 @@ func (s *FrameTestSuite) resolveCampWith(
 	}, newSurface(bus))
 }
 
-// THE DONE-WHEN. A level-3 rogue's dagger at the scout, with the fighter beside
-// it: the information row reads +2d6 and the swing rolls exactly 2d6, from one
-// rule function reading one level. Both frames got the level from the same
-// sheet — the information frame from the actor's loaded sheet, the execution
-// frame from the cast's.
-func (s *FrameTestSuite) TestInformAndExecutionAgreeOnSneakAttackAtRogueThree() {
+// THE DONE-WHEN, execution half. A level-3 rogue's dagger at the scout, with
+// the fighter beside it: the swing rolls exactly 2d6, the execution frame
+// reading the level from the cast's sheet. The information half is
+// TestSneakAttackAtRogueThreeReadsTheSheetsLevel (inform_test.go), on the
+// statuses path.
+func (s *FrameTestSuite) TestExecutionRollsSneakAttackAtRogueThree() {
 	sheet, err := character.Load(s.ctx, s.rogueAtThree())
 	s.Require().NoError(err)
-	observed, err := s.holdOut().camp().ObservedContext(&encounter.ViewInput{Member: holdOutRogue})
-	s.Require().NoError(err)
-
-	informed, err := InformAttack(&InformAttackInput{
-		Observed: observed, Actor: sheet, Attack: dagger().Attack, Targets: []string{holdOutScout},
-	})
-	s.Require().NoError(err)
-	var row *contributions.Effect
-	for i, effect := range informed.ByTarget[holdOutScout] {
-		if effect.ID == refs.Conditions.SneakAttack().String() {
-			row = &informed.ByTarget[holdOutScout][i]
-		}
-	}
-	s.Require().NotNil(row, "the rogue's Sneak Attack bears on the dagger: %+v", informed.ByTarget[holdOutScout])
-	s.Equal(contributions.StateApplies, row.State, "reason: %s", row.Reason)
-	s.Equal("+2d6 damage", row.Benefit, "one d6 per two rogue levels, rounded up")
 
 	bus := events.NewEventBus()
 	spy := s.watchFrames(bus)
