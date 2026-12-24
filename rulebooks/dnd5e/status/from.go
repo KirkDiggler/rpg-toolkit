@@ -34,10 +34,14 @@ const (
 	// status, or whose machine's state did. Its ID is the member's id,
 	// verbatim.
 	OriginMember OriginKind = "member"
+	// OriginTable is a table game: a session-owned sitting, neither a prop
+	// nor a member, that gave the status. Its ID is the table's id
+	// (tableplay.Settings.ID), verbatim.
+	OriginTable OriginKind = "table"
 )
 
 // originKinds is the closed set of [OriginKind].
-var originKinds = map[OriginKind]bool{OriginRef: true, OriginProp: true, OriginMember: true}
+var originKinds = map[OriginKind]bool{OriginRef: true, OriginProp: true, OriginMember: true, OriginTable: true}
 
 // Origin is what gave a status: a kind and an id. An origin is not always
 // content with a ref (a castle's prop is "wall/gate-wall/span/1"), so it is
@@ -61,6 +65,9 @@ func OriginOfProp(id string) Origin { return Origin{Kind: OriginProp, ID: id} }
 
 // OriginOfMember is the origin that is the encounter's member id.
 func OriginOfMember(id string) Origin { return Origin{Kind: OriginMember, ID: id} }
+
+// OriginOfTable is the origin that is the table game's id.
+func OriginOfTable(id string) Origin { return Origin{Kind: OriginTable, ID: id} }
 
 // IsZero is whether o records nothing.
 func (o Origin) IsZero() bool { return o == Origin{} }
@@ -88,7 +95,7 @@ func (o Origin) Ref() (*core.Ref, bool) {
 // id is empty, or, for [OriginRef], whose id is not a ref's text.
 func (o Origin) Check() error {
 	if !originKinds[o.Kind] {
-		return fmt.Errorf("origin kind %q is not one of %q, %q, %q", o.Kind, OriginRef, OriginProp, OriginMember)
+		return fmt.Errorf("origin kind %q is not one of %q, %q, %q, %q", o.Kind, OriginRef, OriginProp, OriginMember, OriginTable)
 	}
 	if o.ID == "" {
 		return fmt.Errorf("origin %q has no id", o.Kind)
