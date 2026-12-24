@@ -42,6 +42,8 @@ github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224081336-705
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224081336-7055d9885b06/go.mod h1:aPM8h3oxr3W1GaScdsLbFy7uw3JoZh/vmNoxhVlfRaA=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224083111-290e39093950 h1:f3w3JeI4I46683AT08S9ZmRpmHntcpiii2juBU9xYYM=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224083111-290e39093950/go.mod h1:dVmXgvpfvTSeCr+Zbsw4iUcp9pkpaoeiv+qjjvokW6c=
+github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224084458-aaa037786aea h1:QrgZv0O66HPApFpJ+Hsr0zCoVdt3XACd/ZkDYCl04ZI=
+github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224084458-aaa037786aea/go.mod h1:dVmXgvpfvTSeCr+Zbsw4iUcp9pkpaoeiv+qjjvokW6c=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.188.0 h1:wPVRUECsOXP9IW26jWN2kpwChaKoKe0KzGICo1L59R4=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.188.0/go.mod h1:cbBOLyjP3E6zfmaT5lYteIepaFvtbdZPdCN2G+9NBmQ=
 github.com/KirkDiggler/rpg-toolkit/tools/spatial v0.16.1 h1:bN6QuGWZTOzk6bLDFgJ0vKol6NpY/MZ1y+ERJ7CF3lY=

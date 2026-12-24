@@ -85,7 +85,7 @@ func RollSave(ctx context.Context, in *SaveRollInput) (*SaveRollOutput, error) {
 	}
 
 	surf := newSurface(events.NewEventBus())
-	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others)
+	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, nil)
 	if err != nil {
 		return nil, err
 	}

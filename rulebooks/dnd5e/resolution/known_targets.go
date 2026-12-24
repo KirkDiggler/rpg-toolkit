@@ -10,6 +10,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // StaleTargetPolicy decides the consequence of aiming at a remembered location
@@ -42,6 +43,10 @@ type KnownCreatureTargetsInput struct {
 	Participants      []Participant
 	RangeFeet         int
 	StaleTargetPolicy StaleTargetPolicy
+
+	// Game is the game's statuses, built by the host's session. It is
+	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	Game *status.Game
 }
 
 // KnownCreatureTargets projects declaration eligibility without spending or
@@ -54,7 +59,7 @@ func KnownCreatureTargets(ctx context.Context, in *KnownCreatureTargetsInput) (m
 	if err := in.StaleTargetPolicy.validate(); err != nil {
 		return nil, err
 	}
-	view, err := Participation(ctx, &ParticipationInput{Participants: in.Participants})
+	view, err := Participation(ctx, &ParticipationInput{Participants: in.Participants, Game: in.Game})
 	if err != nil {
 		return nil, err
 	}

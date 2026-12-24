@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // PayInput is one cost charged to one character or monster, with no machine.
@@ -40,6 +41,10 @@ type PayInput struct {
 	// [Input.Budget]: an item's or a game's own count. Nil pays from the sheet
 	// alone.
 	Budget combat.PoolSource
+
+	// Game is the game's statuses, built by the host's session. It is
+	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	Game *status.Game
 }
 
 // PayOutput is what a payment changed.
@@ -75,11 +80,14 @@ func Pay(ctx context.Context, in *PayInput) (*PayOutput, error) {
 	if err := in.Cost.validate(); err != nil {
 		return nil, err
 	}
+	if err := requireGame(in.Game, append([]Participant{{Character: in.Character, Monster: in.Monster}}, in.Others...)...); err != nil {
+		return nil, err
+	}
 
 	surf := newSurface(events.NewEventBus())
 	// The same attach every roll of a skill starts from: the payer, and
 	// whoever is handed in beside them.
-	attached, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others)
+	attached, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game)
 	if err != nil {
 		return nil, err
 	}
