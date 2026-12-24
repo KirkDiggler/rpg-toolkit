@@ -16,7 +16,7 @@ import (
 const (
 	// drunkHalvesDoc is Drunk: disadvantage on saving throws; it ends at a rest,
 	// and its turns halve when its holder is given coffee.
-	drunkHalvesDoc = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"turns_halve_when_given":"coffee"}],"again":"ignored"}`
+	drunkHalvesDoc = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"turns_halve_when_given":"coffee"}],"again":"refused"}`
 
 	// drunkHalvesLibrary is the whole library Compile gives it when it is given
 	// for 8 of its holder's turns.
@@ -53,7 +53,7 @@ func (s *statusSuite) TestAStatusWithNoTurnsHalveAndACountIsExactlyWhatItWasBefo
 }
 
 func (s *statusSuite) TestTurnsHalveCanBeWrittenForSeveralNamesBesideEveryEnding() {
-	const doc = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"turns_halve_when_given":"coffee"},{"ends_on":"rest"},{"ends_when_given":"a-priest"},{"ends_after_given":{"status":"tea","turns":4}},{"turns_halve_when_given":"a-tavern-in-another-castle"}],"again":"ignored"}`
+	const doc = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"turns_halve_when_given":"coffee"},{"ends_on":"rest"},{"ends_when_given":"a-priest"},{"ends_after_given":{"status":"tea","turns":4}},{"turns_halve_when_given":"a-tavern-in-another-castle"}],"again":"refused"}`
 	out, err := s.compileHalves(doc, &status.Until{Turns: turns(8)})
 	s.Require().NoError(err)
 	var lib struct {
@@ -71,7 +71,7 @@ func (s *statusSuite) TestTurnsHalveIsRefusedByItsSentence() {
 	s.Require().NoError(err)
 	s.Equal(drunkHalvesLibrary, string(ok.Library))
 	with := func(rules string) string {
-		return `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[` + rules + `],"again":"ignored"}`
+		return `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[` + rules + `],"again":"refused"}`
 	}
 	const bad = `status: not a status this engine can run: `
 	for _, tc := range []struct{ name, doc, says string }{
@@ -94,6 +94,6 @@ func (s *statusSuite) TestTurnsHalveIsRefusedByItsSentence() {
 func (s *statusSuite) TestTurnsHalveSaysItself() {
 	out, err := s.say("drunk", drunkHalvesDoc)
 	s.Require().NoError(err)
-	s.Equal("Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given coffee, the turns it has left are halved, an odd number rounding down, and with one left it ends. A second giving is ignored.", out.Sentence)
+	s.Equal("Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given coffee, the turns it has left are halved, an odd number rounding down, and with one left it ends. A second giving is refused while it is held.", out.Sentence)
 	s.Equal(status.SaidPart{Path: "maintenance[1]", Text: "each time its holder is given coffee, the turns it has left are halved, an odd number rounding down, and with one left it ends"}, out.Parts[2])
 }

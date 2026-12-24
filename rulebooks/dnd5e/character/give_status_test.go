@@ -21,7 +21,7 @@ import (
 
 // bullsStrengthBlock is the status in the words of the status table; the tonic
 // carries it under `defined`.
-const bullsStrengthBlock = `{"name":"Bull's strength","changes":[{"advantage":"checks","when":{"ability":"strength"}}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+const bullsStrengthBlock = `{"name":"Bull's strength","changes":[{"advantage":"checks","when":{"ability":"strength"}}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 
 const (
 	tonicBlock = `{"name":"Bull's tonic","charges":{"max":1},"lets":[{"give":{"status":"bulls-strength","until":{"rounds":10},"defined":` + bullsStrengthBlock + `},"cost":{"charges":1,"action":"bonus"}}]}`

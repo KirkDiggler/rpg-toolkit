@@ -1,7 +1,7 @@
 A status that waits for a condition of the rules: Alice is knocked prone, and the curse is lifted.
 
 Alice is given Cursed.
-  Cursed: disadvantage on attacks. It ends when its holder is given prone. A second giving is ignored.
+  Cursed: disadvantage on attacks. It ends when its holder is given prone. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds:
     Cursed: disadvantage on attacks. Ends when its holder is given prone.

@@ -16,14 +16,14 @@ import (
 const (
 	// cursedDoc is Cursed: it keeps its holder from moving, and the only thing
 	// that lifts it is being given Kathy's blessing.
-	cursedDoc = `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"kathys-blessing"}],"again":"ignored"}`
+	cursedDoc = `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"kathys-blessing"}],"again":"refused"}`
 
 	// cursedLibrary is the whole library Compile gives it.
 	cursedLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"cursed":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"ends-0","part":"ends-0"}],"name":"Cursed"}},"parts":{"change-0":{"kind":"cannot","params":{"what":["move"]}},"ends-0":{"kind":"end_when_given","params":{"given":"kathys-blessing"}}}}`
 
 	// cursedBesideLibrary is the same status that also ends at a rest, and is
 	// given for three rounds: each ending beside the others.
-	cursedBesideDoc = `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"},{"ends_when_given":"kathys-blessing"},{"ends_when_given":"a-priest"}],"again":"ignored"}`
+	cursedBesideDoc = `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"},{"ends_when_given":"kathys-blessing"},{"ends_when_given":"a-priest"}],"again":"refused"}`
 )
 
 func (s *statusSuite) TestCompileWithEndsWhenGivenCarriesThePartWithTheName() {
@@ -72,7 +72,7 @@ func (s *statusSuite) TestAMarkWithOnlyEndsWhenGivenHasItsEnd() {
 // The name need not exist where the status is compiled: the one who lifts it
 // may be in another encounter.
 func (s *statusSuite) TestEndsWhenGivenNamesAStatusThatIsNotKnownHere() {
-	const doc = `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"a-priest-in-another-castle"}],"again":"ignored"}`
+	const doc = `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"a-priest-in-another-castle"}],"again":"refused"}`
 	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "cursed", Status: json.RawMessage(doc)})
 	s.Require().NoError(err)
 	s.Contains(string(out.Library), `"params":{"given":"a-priest-in-another-castle"}`)
@@ -85,13 +85,13 @@ func (s *statusSuite) TestEndsWhenGivenIsRefusedByItsSentence() {
 	s.Require().NotNil(ok)
 	s.Equal(cursedLibrary, string(ok.Library))
 	for _, tc := range []struct{ name, doc, says string }{
-		{"itself", `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"cursed"}],"again":"ignored"}`,
+		{"itself", `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"cursed"}],"again":"refused"}`,
 			`status: not a status this engine can run: maintenance[0].ends_when_given: a status cannot wait to be given itself: "cursed" is this status's own id; a second giving of the same status is what again is for`},
-		{"empty", `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":""}],"again":"ignored"}`,
+		{"empty", `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":""}],"again":"refused"}`,
 			`status: not a status this engine can run: maintenance[0].ends_when_given: must be non-empty text`},
-		{"blank", `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"   "}],"again":"ignored"}`,
+		{"blank", `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"   "}],"again":"refused"}`,
 			`status: not a status this engine can run: maintenance[0].ends_when_given: must be non-empty text`},
-		{"not text", `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":3}],"again":"ignored"}`,
+		{"not text", `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":3}],"again":"refused"}`,
 			`status: not a status this engine can run: maintenance[0].ends_when_given: must be non-empty text`},
 	} {
 		s.Run(tc.name, func() {
@@ -107,7 +107,7 @@ func (s *statusSuite) TestEndsWhenGivenIsRefusedByItsSentence() {
 func (s *statusSuite) TestEndsWhenGivenSaysItself() {
 	out, err := s.say("cursed", cursedDoc)
 	s.Require().NoError(err)
-	s.Equal("Cursed: cannot move by its own will. It ends when its holder is given kathys-blessing. A second giving is ignored.", out.Sentence)
+	s.Equal("Cursed: cannot move by its own will. It ends when its holder is given kathys-blessing. A second giving is refused while it is held.", out.Sentence)
 	s.Equal(status.SaidPart{Path: "maintenance[0]", Text: "ends when its holder is given kathys-blessing"}, out.Parts[1])
 }
 
@@ -135,5 +135,5 @@ func (s *statusSuite) TestEndsWhenGivenIsReleasedToSites() {
 
 	said, err := status.Say(&status.SayInput{ID: "cursed", Status: json.RawMessage(cursedDoc)})
 	s.Require().NoError(err)
-	s.Equal("Cursed: cannot move by its own will. It ends when its holder is given kathys-blessing. A second giving is ignored.", said.Sentence)
+	s.Equal("Cursed: cannot move by its own will. It ends when its holder is given kathys-blessing. A second giving is refused while it is held.", said.Sentence)
 }

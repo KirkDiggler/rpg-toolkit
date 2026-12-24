@@ -17,9 +17,9 @@ import (
 
 func (s *authoredApplicationSuite) TestLoadedRecordsSayWhetherTheHolderHasIt() {
 	const (
-		ordinary = `{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+		ordinary = `{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 		mark     = `{"name":"Held","maintenance":[{"ends_on":"rest"}]}`
-		kept     = `{"name":"Held","kept_by":"giver","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+		kept     = `{"name":"Held","kept_by":"giver","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 		cook     = "A"
 		alice    = "B"
 		keeper   = conditions.LinkedCoordinator

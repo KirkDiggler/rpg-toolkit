@@ -1,7 +1,7 @@
 Kathy keeps a song on Alice and a blessing by concentration on Bob. One hit asks her two saving throws, one for each, in the order the held parts ask: the song's first, then the blessing's.
 
 Kathy gives Alice Kathy's song.
-  Kathy's song: advantage on saving throws. It ends when the holder drops to zero hit points. A new giving of the group song by the same keeper replaces it. When its holder takes damage, it asks its holder for a charisma saving throw against 10 or half the damage, the higher, and a failure ends it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's song: advantage on saving throws. It ends when the holder drops to zero hit points. A new giving of the group song by the same keeper replaces it. When its holder takes damage, it asks its holder for a charisma saving throw against 10 or half the damage, the higher, and a failure ends it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.
   When its holder takes damage it asks for a charisma saving throw of 10 or half the damage, the higher. A failure ends it.
   Kathy keeps up:
     Kathy's song, for Alice: Ends when its keeper takes damage and fails a charisma saving throw against 10 or half the damage, the higher, or when its keeper drops to zero hit points, or when the last one sharing it has left.
@@ -9,7 +9,7 @@ Kathy gives Alice Kathy's song.
     Kathy's song: advantage on saving throws. Kept up by Kathy.
   Bob holds: nothing.
 Kathy gives Bob Kathy's blessing.
-  Kathy's blessing: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's blessing: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Kathy keeps up:
     Kathy's song, for Alice: Ends when its keeper takes damage and fails a charisma saving throw against 10 or half the damage, the higher, or when its keeper drops to zero hit points, or when the last one sharing it has left.

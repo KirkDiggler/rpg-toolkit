@@ -16,7 +16,7 @@ import (
 )
 
 // bullsStrength is the tonic's status as the status table writes it.
-const bullsStrength = `{"name":"Bull's strength","changes":[{"advantage":"checks","when":{"ability":"strength"}}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+const bullsStrength = `{"name":"Bull's strength","changes":[{"advantage":"checks","when":{"ability":"strength"}}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 
 // glow is a status that holds nothing: only what it does when given.
 const glow = `{"name":"Glow","when_given":["fade_out",{"words":"You glow."},"fade_in"]}`
@@ -71,7 +71,7 @@ func TestEveryRefusalOfAStatusGiveReadsAsAnAuthorWouldRead(t *testing.T) {
 		{"status that is not text", `{"max": 1}`, `[{"give": {"status": 3, ` + defined + `}` + paid + `}]`,
 			"lets[0] `give.status` is 3; it is the status's id, written as text"},
 		{"defined that the status compiler refuses", `{"max": 1}`,
-			`[{"give": {` + status + `, "defined": {"name":"B","changes":[{"advantage":"checks","when":{"ability":"str"}}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}}` + paid + `}]`,
+			`[{"give": {` + status + `, "defined": {"name":"B","changes":[{"advantage":"checks","when":{"ability":"str"}}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}}` + paid + `}]`,
 			"lets[0] `give.defined` for \"bulls-strength\": status: not a status this engine can run: changes[0].when.ability: \"str\" is not one of: \"strength\", \"dexterity\", \"constitution\", \"intelligence\", \"wisdom\", \"charisma\""},
 		{"defined that is not an object", `{"max": 1}`, `[{"give": {` + status + `, "defined": 3}` + paid + `}]`,
 			"lets[0] `give.defined` must be an object of words"},

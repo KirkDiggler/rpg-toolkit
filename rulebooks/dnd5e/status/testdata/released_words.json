@@ -63,13 +63,23 @@
    "Shape": "one of",
    "Values": [
     {
-     "Word": "ignored",
-     "Label": "a second giving is ignored",
+     "Word": "refused",
+     "Label": "a second giving is refused while it is held",
      "When": null
     },
     {
      "Word": "starts over",
      "Label": "a second giving does what a first does, and its count of rounds starts over",
+     "When": null
+    },
+    {
+     "Word": "stacks",
+     "Label": "a second giving is held beside the first, and both count",
+     "When": null
+    },
+    {
+     "Word": "one applies",
+     "Label": "a second giving is held beside the first, and only the first given counts while it lasts",
      "When": null
     }
    ],

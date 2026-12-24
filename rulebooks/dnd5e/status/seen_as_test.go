@@ -19,12 +19,12 @@ import (
 
 const (
 	// tipsyDoc is Tipsy: its body does drunken-sway, and it ends at a rest.
-	tipsyDoc = `{"name":"Tipsy","changes":[{"disadvantage":"saves"},{"body_does":"dnd5e:activities:drunken-sway"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	tipsyDoc = `{"name":"Tipsy","changes":[{"disadvantage":"saves"},{"body_does":"dnd5e:activities:drunken-sway"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 	// slumpedDoc is Slumped: its body does slumped.
-	slumpedDoc = `{"name":"Slumped","changes":[{"body_does":"dnd5e:activities:slumped"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	slumpedDoc = `{"name":"Slumped","changes":[{"body_does":"dnd5e:activities:slumped"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 	// onFireDoc draws flames; poisonedDoc draws green-bubbles; both end at a rest.
-	onFireDoc    = `{"name":"On Fire","changes":[{"drawn_on":"dnd5e:visuals:flames"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
-	poisonedDoc  = `{"name":"Poisoned by a Spider","changes":[{"drawn_on":"dnd5e:visuals:green-bubbles"},{"drawn_on":"dnd5e:visuals:flames"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	onFireDoc    = `{"name":"On Fire","changes":[{"drawn_on":"dnd5e:visuals:flames"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
+	poisonedDoc  = `{"name":"Poisoned by a Spider","changes":[{"drawn_on":"dnd5e:visuals:green-bubbles"},{"drawn_on":"dnd5e:visuals:flames"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 	tipsyLibrary = `{"benefit_sets":{"changes":["change-0","change-1"]},"definitions":{"tipsy":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"ends-0","part":"ends-0"}],"name":"Tipsy"}},"parts":{"change-0":{"kind":"disadvantage","params":{"on":"saving_throw"}},"change-1":{"kind":"seen_as","params":{"does":"dnd5e:activities:drunken-sway"}},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}}}}`
 )
 
@@ -39,7 +39,7 @@ func (s *statusSuite) TestTheSeenWordsCompileToTheSeenAsPart() {
 	s.Contains(string(both.Library), `"change-0":{"kind":"seen_as","params":{"drawn":"dnd5e:visuals:green-bubbles"}},"change-1":{"kind":"seen_as","params":{"drawn":"dnd5e:visuals:flames"}}`)
 
 	plain, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "tipsy",
-		Status: json.RawMessage(`{"name":"Tipsy","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`)})
+		Status: json.RawMessage(`{"name":"Tipsy","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`)})
 	s.Require().NoError(err)
 	s.Equal(`{"benefit_sets":{"changes":["change-0"]},"definitions":{"tipsy":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"ends-0","part":"ends-0"}],"name":"Tipsy"}},"parts":{"change-0":{"kind":"disadvantage","params":{"on":"saving_throw"}},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}}}}`, string(plain.Library))
 }
@@ -48,7 +48,7 @@ func (s *statusSuite) TestTheSeenWordsCompileToTheSeenAsPart() {
 func (s *statusSuite) TestTheSeenWordsAreRefusedByTheirSentences() {
 	const bad = `status: not a status this engine can run: `
 	write := func(changes string) string {
-		return `{"name":"Seen","changes":[` + changes + `],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+		return `{"name":"Seen","changes":[` + changes + `],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 	}
 	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "seen", Status: json.RawMessage(write(`{"body_does":"dnd5e:activities:drunken-sway"},{"drawn_on":"dnd5e:visuals:flames"}`))})
 	s.Require().NoError(err, "both words, written once each, compile")
@@ -82,11 +82,11 @@ func (s *statusSuite) TestTheSeenWordsAreRefusedByTheirSentences() {
 func (s *statusSuite) TestAStatusSaysHowItsHolderIsSeen() {
 	said, err := status.Say(&status.SayInput{AllowUnreleased: true, ID: "tipsy", Status: json.RawMessage(tipsyDoc)})
 	s.Require().NoError(err)
-	s.Equal("Tipsy: disadvantage on saving throws; its body does drunken-sway. It ends at the next rest. A second giving is ignored.", said.Sentence)
+	s.Equal("Tipsy: disadvantage on saving throws; its body does drunken-sway. It ends at the next rest. A second giving is refused while it is held.", said.Sentence)
 
 	fire, err := status.Say(&status.SayInput{AllowUnreleased: true, ID: "on-fire", Status: json.RawMessage(onFireDoc)})
 	s.Require().NoError(err)
-	s.Equal("On Fire: drawn on it: flames. It ends at the next rest. A second giving is ignored.", fire.Sentence)
+	s.Equal("On Fire: drawn on it: flames. It ends at the next rest. A second giving is refused while it is held.", fire.Sentence)
 }
 
 // seenGiven gives each status to B, in order, each under its own application.
@@ -178,7 +178,7 @@ func (s *statusSuite) endApplication(w *world, application string) {
 // AN ID OF FOUR PARTS is said by its last part in a status's sentence too.
 func (s *statusSuite) TestAStatusSaysAnIdOfFourPartsByItsLastPart() {
 	said, err := status.Say(&status.SayInput{AllowUnreleased: true, ID: "tipsy",
-		Status: json.RawMessage(`{"name":"Tipsy","changes":[{"body_does":"dnd5e:activities:sway:fast"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`)})
+		Status: json.RawMessage(`{"name":"Tipsy","changes":[{"body_does":"dnd5e:activities:sway:fast"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`)})
 	s.Require().NoError(err)
-	s.Equal("Tipsy: its body does fast. It ends at the next rest. A second giving is ignored.", said.Sentence)
+	s.Equal("Tipsy: its body does fast. It ends at the next rest. A second giving is refused while it is held.", said.Sentence)
 }

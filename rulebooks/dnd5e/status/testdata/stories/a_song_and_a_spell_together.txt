@@ -1,7 +1,7 @@
 Kathy keeps a song on Alice and a blessing kept by concentration on Bob: a song and a spell are different groups, so both stand; a second concentration then ends the blessing and the song stands.
 
 Kathy gives Alice Kathy's song.
-  Kathy's song: advantage on saving throws. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's song: advantage on saving throws. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Kathy keeps up:
     Kathy's song, for Alice: Ends at a rest, or when the last one sharing it has left.
@@ -9,7 +9,7 @@ Kathy gives Alice Kathy's song.
     Kathy's song: advantage on saving throws. Kept up by Kathy.
   Bob holds: nothing.
 Kathy gives Bob Kathy's blessing.
-  Kathy's blessing: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's blessing: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Kathy keeps up:
     Kathy's song, for Alice: Ends at a rest, or when the last one sharing it has left.
@@ -19,7 +19,7 @@ Kathy gives Bob Kathy's blessing.
   Bob holds:
     Kathy's blessing: advantage on saving throws. Kept up by Kathy.
 Kathy gives Alice Kathy's ward.
-  Kathy's ward: resistance to fire damage. It ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's ward: resistance to fire damage. It ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Kathy's blessing ends on Bob: Kathy, who kept it up, ended it: a new giving replaced it.
   Concentrating on Kathy's blessing ends on Kathy: a new giving replaced it.

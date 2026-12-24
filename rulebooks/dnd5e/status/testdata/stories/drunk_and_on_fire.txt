@@ -1,13 +1,13 @@
 Alice is given Tipsy and then On Fire: her body sways and flames are drawn on her, both at once.
 
 Alice is given Tipsy.
-  Tipsy: disadvantage on saving throws; its body does drunken-sway. It ends at the next rest. A second giving is ignored.
+  Tipsy: disadvantage on saving throws; its body does drunken-sway. It ends at the next rest. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds:
     Tipsy: disadvantage on saving throws; its body does drunken-sway. Ends at a rest.
   Bob holds: nothing.
 Alice is given On Fire.
-  On Fire: drawn on it: flames. It ends when the fight ends. A second giving is ignored.
+  On Fire: drawn on it: flames. It ends when the fight ends. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds:
     Tipsy: disadvantage on saving throws; its body does drunken-sway. Ends at a rest.

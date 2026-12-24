@@ -10,10 +10,10 @@ import "testing"
 // at the foot of the story.
 
 // kathysWard is a second status Kathy keeps up by concentration.
-const kathysWard = `{"name":"Kathy's ward","kept_by":"giver","changes":[{"resistance":["fire"]}],"maintenance":[{"concentration":"constitution"}],"again":"ignored"}`
+const kathysWard = `{"name":"Kathy's ward","kept_by":"giver","changes":[{"resistance":["fire"]}],"maintenance":[{"concentration":"constitution"}],"again":"refused"}`
 
 // bobsBlessing is the same blessing, Bob's to give.
-const bobsBlessing = `{"name":"Bob's blessing","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"concentration":"constitution"},{"ends_on":"rest"}],"again":"ignored"}`
+const bobsBlessing = `{"name":"Bob's blessing","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"concentration":"constitution"},{"ends_on":"rest"}],"again":"refused"}`
 
 // KATHY CONCENTRATES ON A BLESSING FOR ALICE.
 func TestStoryKathyConcentratesOnABlessingForAlice(t *testing.T) {
@@ -94,13 +94,13 @@ func TestStoryAnotherSaveIsStillOneAtATime(t *testing.T) {
 const kathysSong = songDoc
 
 // bobsSong is another status of the same group, Bob's to give.
-const bobsSong = `{"name":"Bob's song","kept_by":"giver","changes":[{"resistance":["fire"]}],"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"ignored"}`
+const bobsSong = `{"name":"Bob's song","kept_by":"giver","changes":[{"resistance":["fire"]}],"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"refused"}`
 
 // ONE SONG AT A TIME.
 func TestStoryOneSongAtATime(t *testing.T) {
 	runStoryWith(t, kathyAliceBob, "one_song_at_a_time", "Kathy keeps one song at a time: when she gives Bob another status of the group song, the one she gave Alice ends and Bob's stands.",
 		givesFrom("Kathy", "Alice", "Kathys song", kathysSong),
-		givesFrom("Kathy", "Bob", "Kathys second song", `{"name":"Kathy's second song","kept_by":"giver","changes":[{"resistance":["fire"]}],"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"ignored"}`),
+		givesFrom("Kathy", "Bob", "Kathys second song", `{"name":"Kathy's second song","kept_by":"giver","changes":[{"resistance":["fire"]}],"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"refused"}`),
 	)
 }
 
@@ -126,7 +126,7 @@ func TestStoryASongIsKeptThroughASaveAndALoad(t *testing.T) {
 	runStoryWith(t, kathyAliceBob, "a_song_is_kept_through_a_save_and_a_load", "Kathy keeps a song on Alice; all sheets are saved and loaded, and a second song of Kathy's still replaces the first.",
 		givesFrom("Kathy", "Alice", "Kathys song", kathysSong),
 		saved("Kathy"),
-		givesFrom("Kathy", "Bob", "Kathys second song", `{"name":"Kathy's second song","kept_by":"giver","changes":[{"resistance":["fire"]}],"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"ignored"}`),
+		givesFrom("Kathy", "Bob", "Kathys second song", `{"name":"Kathy's second song","kept_by":"giver","changes":[{"resistance":["fire"]}],"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"refused"}`),
 	)
 }
 
@@ -172,12 +172,12 @@ func TestStoryAFearThrownOffWhenStruck(t *testing.T) {
 const (
 	// burningDoc draws flames until the fight ends; bubblesDoc draws green-bubbles
 	// until a rest.
-	burningDoc = `{"name":"On Fire","changes":[{"drawn_on":"dnd5e:visuals:flames"}],"maintenance":[{"ends_on":"fight ends"}],"again":"ignored"}`
-	bubblesDoc = `{"name":"Poisoned","changes":[{"drawn_on":"dnd5e:visuals:green-bubbles"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	burningDoc = `{"name":"On Fire","changes":[{"drawn_on":"dnd5e:visuals:flames"}],"maintenance":[{"ends_on":"fight ends"}],"again":"refused"}`
+	bubblesDoc = `{"name":"Poisoned","changes":[{"drawn_on":"dnd5e:visuals:green-bubbles"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 	// slumpedUntilNextTurn: its body does slumped until its holder's next turn.
-	slumpedUntilNextTurn = `{"name":"Slumped","changes":[{"body_does":"dnd5e:activities:slumped"}],"maintenance":[{"ends_on":"next turn"}],"again":"ignored"}`
+	slumpedUntilNextTurn = `{"name":"Slumped","changes":[{"body_does":"dnd5e:activities:slumped"}],"maintenance":[{"ends_on":"next turn"}],"again":"refused"}`
 	// tranceDoc is kept up by its giver and says what the body does.
-	tranceDoc = `{"name":"Kathy's trance","kept_by":"giver","changes":[{"body_does":"dnd5e:activities:swaying"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	tranceDoc = `{"name":"Kathy's trance","kept_by":"giver","changes":[{"body_does":"dnd5e:activities:swaying"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 )
 
 // A TIPSY GUARD SWAYS.

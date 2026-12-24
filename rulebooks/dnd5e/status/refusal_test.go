@@ -1,0 +1,102 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package status_test
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// RefusesGivingSuite holds the one rule a door asks before it pays: a second
+// giving of a status whose again is "refused" is refused while one is held,
+// whoever gave it, in the status's words (rpg-project#1932).
+type RefusesGivingSuite struct {
+	suite.Suite
+}
+
+func TestRefusesGivingSuite(t *testing.T) { suite.Run(t, new(RefusesGivingSuite)) }
+
+// siteGame is the rulebook's game with one site status, again written as
+// again.
+func (s *RefusesGivingSuite) siteGame(again string) *status.Game {
+	doc := `{"name":"Well Fed","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"` + again + `"}`
+	out, err := status.CompileStatus(&status.CompileInput{ID: "well-fed", Status: json.RawMessage(doc)})
+	s.Require().NoError(err)
+	game, err := status.RulebookGame().WithSite(out.Site)
+	s.Require().NoError(err)
+	return game
+}
+
+func (s *RefusesGivingSuite) TestRagingHeldIsRefusedAsTheOldFeatureWas() {
+	words, refused, err := status.RulebookGame().RefusesGiving([]status.Data{{ID: "raging"}}, "raging")
+	s.Require().NoError(err)
+	s.True(refused)
+	s.Equal("already raging", words)
+}
+
+func (s *RefusesGivingSuite) TestRecklessAttackHasItsOwnWords() {
+	words, refused, err := status.RulebookGame().RefusesGiving([]status.Data{{ID: "reckless_attack"}}, "reckless_attack")
+	s.Require().NoError(err)
+	s.True(refused)
+	s.Equal("already attacking recklessly", words)
+}
+
+func (s *RefusesGivingSuite) TestNotHeldIsNotRefused() {
+	_, refused, err := status.RulebookGame().RefusesGiving([]status.Data{{ID: "dodging"}}, "raging")
+	s.Require().NoError(err)
+	s.False(refused)
+}
+
+func (s *RefusesGivingSuite) TestAnotherGiversCopyIsHeldAll() {
+	held := []status.Data{{ID: "raging", Link: "someone-else"}}
+	_, refused, err := status.RulebookGame().RefusesGiving(held, "raging")
+	s.Require().NoError(err)
+	s.True(refused, "a refusal is by name, whoever gave the held one")
+}
+
+func (s *RefusesGivingSuite) TestEveryOtherAgainIsNotRefused() {
+	for _, id := range []string{"dodging", "blessed", "guiding_bolt"} {
+		_, refused, err := status.RulebookGame().RefusesGiving([]status.Data{{ID: id}}, id)
+		s.Require().NoError(err, id)
+		s.False(refused, "%s: a second giving is a giving", id)
+	}
+}
+
+func (s *RefusesGivingSuite) TestASiteStatusIsRefusedByItsName() {
+	words, refused, err := s.siteGame("refused").RefusesGiving([]status.Data{{ID: "well-fed"}}, "well-fed")
+	s.Require().NoError(err)
+	s.True(refused)
+	s.Equal("already well fed", words)
+}
+
+func (s *RefusesGivingSuite) TestASiteStatusThatStartsOverIsNotRefused() {
+	_, refused, err := s.siteGame("starts over").RefusesGiving([]status.Data{{ID: "well-fed"}}, "well-fed")
+	s.Require().NoError(err)
+	s.False(refused)
+}
+
+func (s *RefusesGivingSuite) TestAnUnknownStatusIsAnError() {
+	_, _, err := status.RulebookGame().RefusesGiving(nil, "no-such")
+	s.Error(err, "not knowing is not 'not refused'")
+}
+
+func (s *RefusesGivingSuite) TestAgainOfReadsEachOfTheFour() {
+	for word, leaf := range map[string]effects.Again{
+		"refused": effects.Ignore, "starts over": effects.Replace, "stacks": effects.Stack, "one applies": effects.Overlap,
+	} {
+		again, err := s.siteGame(word).AgainOf("well-fed")
+		s.Require().NoError(err, word)
+		s.Equal(leaf, again, word)
+	}
+	again, err := status.RulebookGame().AgainOf("raging")
+	s.Require().NoError(err)
+	s.Equal(effects.Ignore, again)
+	_, err = status.RulebookGame().AgainOf("no-such")
+	s.Error(err)
+}

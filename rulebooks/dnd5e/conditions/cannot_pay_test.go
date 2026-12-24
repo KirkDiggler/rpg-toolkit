@@ -86,7 +86,7 @@ func (w slotWorld) give(t *testing.T, what string) {
 	ctx := context.Background()
 	id := w.holder.GetID()
 	compiled, err := status.Compile(&status.CompileInput{ID: "only-" + what, AllowUnreleased: true,
-		Status: json.RawMessage(`{"name":"Only ` + what + `","changes":[{"cannot":["` + what + `"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`),
+		Status: json.RawMessage(`{"name":"Only ` + what + `","changes":[{"cannot":["` + what + `"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`),
 	})
 	require.NoError(t, err)
 	defs, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: compiled.Library})

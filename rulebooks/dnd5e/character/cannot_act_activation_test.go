@@ -57,7 +57,7 @@ func holdCannotActStatuses(t *testing.T, c *Character, names ...string) {
 	for _, name := range names {
 		id := "hold-" + name
 		compiled, err := status.Compile(&status.CompileInput{ID: id, AllowUnreleased: true,
-			Status: json.RawMessage(`{"name":"` + name + `","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`),
+			Status: json.RawMessage(`{"name":"` + name + `","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`),
 		})
 		require.NoError(t, err)
 		defs, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: compiled.Library})

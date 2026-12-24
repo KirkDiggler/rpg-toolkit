@@ -1,7 +1,7 @@
 Kathy concentrates on a blessing for Alice; both sheets are saved and loaded, and Kathy is still asked for her saving throw and still loses it.
 
 Kathy gives Alice Kathy's blessing.
-  Kathy's blessing: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's blessing: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Kathy keeps up:
     Concentrating on Kathy's blessing, for Alice: Ends when the one keeping it up takes damage and fails a Constitution saving throw, or drops to zero hit points, or at a rest, or when the last one sharing it has left.

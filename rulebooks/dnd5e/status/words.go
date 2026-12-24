@@ -295,8 +295,10 @@ var table = []entry{
 	{place: PlaceStatus, word: wordMaintenance, shape: ShapeList, holds: PlaceMaintenance, requiredWith: wordChanges, label: "what ends the status; any one rule ends it"},
 	{place: PlaceStatus, word: wordWhenGiven, shape: ShapeList, holds: PlaceWhenGiven, label: "what happens when the status is given"},
 	{place: PlaceAgain, in: PlaceStatus, requiredWith: wordChanges, word: wordAgain, shape: ShapeOneOf, label: "what a second giving does", values: []value{
-		{word: string(AgainIgnored), label: "a second giving is ignored"},
+		{word: string(AgainRefused), label: "a second giving is refused while it is held"},
 		{word: string(AgainStartsOver), label: "a second giving does what a first does, and its count of rounds starts over"},
+		{word: string(AgainStacks), label: "a second giving is held beside the first, and both count"},
+		{word: string(AgainOneApplies), label: "a second giving is held beside the first, and only the first given counts while it lasts"},
 	}},
 
 	// kept_by is written on the status: who holds the giving's own record, with

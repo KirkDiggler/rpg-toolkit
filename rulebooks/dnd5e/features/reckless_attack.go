@@ -71,7 +71,7 @@ func (r *RecklessAttack) GetType() core.EntityType {
 // refused.
 func (r *RecklessAttack) CanActivate(_ context.Context, owner core.Entity, _ FeatureInput) error {
 	return refuseWhileHolding(&refuseWhileHoldingInput{
-		Owner: owner, Status: recklessAttackStatus, Reason: "already attacking recklessly",
+		Owner: owner, Status: recklessAttackStatus,
 	})
 }
 

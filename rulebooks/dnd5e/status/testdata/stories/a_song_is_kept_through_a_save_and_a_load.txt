@@ -1,7 +1,7 @@
 Kathy keeps a song on Alice; all sheets are saved and loaded, and a second song of Kathy's still replaces the first.
 
 Kathy gives Alice Kathy's song.
-  Kathy's song: advantage on saving throws. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's song: advantage on saving throws. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Kathy keeps up:
     Kathy's song, for Alice: Ends at a rest, or when the last one sharing it has left.
@@ -15,7 +15,7 @@ Kathy's sheet is saved and loaded.
     Kathy's song: advantage on saving throws. Kept up by Kathy.
   Bob holds: nothing.
 Kathy gives Bob Kathy's second song.
-  Kathy's second song: resistance to fire damage. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's second song: resistance to fire damage. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Kathy's song ends on Alice: Kathy, who kept it up, ended it: a new giving replaced it.
   Kathy's song ends on Kathy: a new giving replaced it.

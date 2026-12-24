@@ -14,8 +14,8 @@ import (
 // set, and Say says it.
 func (s *statusSuite) TestBodyDoesAndDrawnOnAreReleasedToSites() {
 	for name, tc := range map[string]struct{ id, doc, sentence string }{
-		"body_does": {"tipsy", tipsyDoc, "Tipsy: disadvantage on saving throws; its body does drunken-sway. It ends at the next rest. A second giving is ignored."},
-		"drawn_on":  {"on-fire", onFireDoc, "On Fire: drawn on it: flames. It ends at the next rest. A second giving is ignored."},
+		"body_does": {"tipsy", tipsyDoc, "Tipsy: disadvantage on saving throws; its body does drunken-sway. It ends at the next rest. A second giving is refused while it is held."},
+		"drawn_on":  {"on-fire", onFireDoc, "On Fire: drawn on it: flames. It ends at the next rest. A second giving is refused while it is held."},
 	} {
 		s.Run(name, func() {
 			below, err := status.Compile(&status.CompileInput{ID: tc.id, Status: json.RawMessage(tc.doc), AllowUnreleased: true})
@@ -36,7 +36,7 @@ func (s *statusSuite) TestBodyDoesAndDrawnOnAreReleasedToSites() {
 // A refusal that lists the change words a site may write now names the two,
 // above the line and below it alike.
 func (s *statusSuite) TestARefusalListingChangeWordsNamesTheReleasedSeenWords() {
-	const doc = `{"name":"Test","changes":[{"inspiration":"checks"}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+	const doc = `{"name":"Test","changes":[{"inspiration":"checks"}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 	for name, tc := range map[string]struct {
 		unreleased bool
 		says       string

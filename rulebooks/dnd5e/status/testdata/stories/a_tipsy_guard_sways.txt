@@ -1,7 +1,7 @@
 Bob is given Tipsy: his body does drunken-sway for as long as he holds it, and when he rests he is seen as nothing.
 
 Bob is given Tipsy.
-  Tipsy: disadvantage on saving throws; its body does drunken-sway. It ends at the next rest. A second giving is ignored.
+  Tipsy: disadvantage on saving throws; its body does drunken-sway. It ends at the next rest. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds: nothing.
   Bob holds:

@@ -11,13 +11,13 @@ import (
 
 func (s *statusSuite) TestReleasedCannotValuesCompileAndSayTheSameWithTheFlagUnset() {
 	for _, tc := range []struct{ name, what, sentence string }{
-		{"act", `["act"]`, "Asleep: cannot act. It ends at the next rest. A second giving is ignored."},
-		{"speak", `["speak"]`, "Asleep: cannot speak. It ends at the next rest. A second giving is ignored."},
-		{"act, speak and move", `["act","speak","move"]`, "Asleep: cannot act and cannot speak and cannot move by its own will. It ends at the next rest. A second giving is ignored."},
-		{"notice", `["notice"]`, "Asleep: notices nothing. It ends at the next rest. A second giving is ignored."},
-		{"act, speak, move and notice", `["act","speak","move","notice"]`, "Asleep: cannot act and cannot speak and cannot move by its own will and notices nothing. It ends at the next rest. A second giving is ignored."},
-		{"act and notice", `["act","notice"]`, "Asleep: cannot act and notices nothing. It ends at the next rest. A second giving is ignored."},
-		{"move and notice", `["move","notice"]`, "Asleep: cannot move by its own will and notices nothing. It ends at the next rest. A second giving is ignored."},
+		{"act", `["act"]`, "Asleep: cannot act. It ends at the next rest. A second giving is refused while it is held."},
+		{"speak", `["speak"]`, "Asleep: cannot speak. It ends at the next rest. A second giving is refused while it is held."},
+		{"act, speak and move", `["act","speak","move"]`, "Asleep: cannot act and cannot speak and cannot move by its own will. It ends at the next rest. A second giving is refused while it is held."},
+		{"notice", `["notice"]`, "Asleep: notices nothing. It ends at the next rest. A second giving is refused while it is held."},
+		{"act, speak, move and notice", `["act","speak","move","notice"]`, "Asleep: cannot act and cannot speak and cannot move by its own will and notices nothing. It ends at the next rest. A second giving is refused while it is held."},
+		{"act and notice", `["act","notice"]`, "Asleep: cannot act and notices nothing. It ends at the next rest. A second giving is refused while it is held."},
+		{"move and notice", `["move","notice"]`, "Asleep: cannot move by its own will and notices nothing. It ends at the next rest. A second giving is refused while it is held."},
 	} {
 		s.Run(tc.name, func() {
 			doc := json.RawMessage(s.cannotDoc(tc.what))

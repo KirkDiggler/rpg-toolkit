@@ -77,7 +77,7 @@ func (s *KeptRecordSuite) TestOnlyARecordsIDAnswers() {
 
 // musicDoc is a kept status one of the group "music": its giver holds its
 // record and the group's.
-const musicDoc = `{"name":"Kathy's tune","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"one_at_a_time":"music"},{"ends_on":"rest"}],"again":"ignored"}`
+const musicDoc = `{"name":"Kathy's tune","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"one_at_a_time":"music"},{"ends_on":"rest"}],"again":"refused"}`
 
 func (s *KeptRecordSuite) TestTheKeeperHoldsOnlyBookkeepingAndTheListenerAStatus() {
 	b := newCompileStatusBench(s.Require(), compileStatusAuthored{id: "tune", doc: musicDoc})

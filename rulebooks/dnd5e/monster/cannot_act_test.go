@@ -44,7 +44,7 @@ func TestCannotActMakesTheSavedMonsterLedgerRefuseABankedStrike(t *testing.T) {
 func savedCannotActCondition(t *testing.T, id string) json.RawMessage {
 	t.Helper()
 	compiled, err := status.Compile(&status.CompileInput{ID: "only-act", AllowUnreleased: true,
-		Status: json.RawMessage(`{"name":"Only act","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`),
+		Status: json.RawMessage(`{"name":"Only act","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`),
 	})
 	require.NoError(t, err)
 	defs, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: compiled.Library})

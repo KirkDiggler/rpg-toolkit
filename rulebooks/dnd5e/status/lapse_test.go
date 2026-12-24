@@ -13,7 +13,7 @@ import (
 const heldStatus = `{"name":"Held",
  "changes":[{"cannot":["move"]}],
  "maintenance":[{"ends_on":"run"}],
- "again":"ignored"}`
+ "again":"refused"}`
 
 type libraryDoc struct {
 	Definitions map[string]struct {
@@ -62,7 +62,7 @@ func (s *statusSuite) TestCompileRefusesUntilOutsideItsBounds() {
 }
 
 func (s *statusSuite) TestAStatusWithOnlyALapseStillNeedsItsOwnMaintenance() {
-	bare := `{"name":"Held","changes":[{"cannot":["move"]}],"again":"ignored"}`
+	bare := `{"name":"Held","changes":[{"cannot":["move"]}],"again":"refused"}`
 	_, today := status.Compile(&status.CompileInput{ID: "held", Status: json.RawMessage(bare)})
 	s.Require().Error(today)
 	_, err := status.Compile(&status.CompileInput{ID: "held", Status: json.RawMessage(bare), Until: &status.Until{Rounds: 3}})

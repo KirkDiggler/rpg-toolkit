@@ -95,8 +95,3 @@ func TestRefuseHeldStatusAsksALiveHolder(t *testing.T) {
 	assert.Error(t, RefuseHeldStatus(&RefuseHeldStatusInput{Definition: rage, Holder: mute{}}),
 		"a holder that cannot report its statuses is refused")
 }
-
-// A status whose title cannot be read reads by its id.
-func TestAHeldStatusWithNoDisplayReadsByItsRef(t *testing.T) {
-	assert.Equal(t, "already holding no_such_status", heldStatusReason(nil, "no_such_status"))
-}

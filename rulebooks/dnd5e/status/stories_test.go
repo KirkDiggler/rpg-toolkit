@@ -10,7 +10,7 @@ import "testing"
 
 // drunk is an author's status: it changes something while held and ends at a
 // rest.
-const drunk = `{"name":"Drunk","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+const drunk = `{"name":"Drunk","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 
 // A STATUS GIVEN FOR A NUMBER OF ROUNDS is ended by its rounds: nothing in the
 // status counts for itself, the world says when they are up.
@@ -81,7 +81,7 @@ func TestStoryTwoHolders(t *testing.T) {
 // DAMAGED: no ending an author writes names taking damage; dropping to zero does.
 func TestStoryDamaged(t *testing.T) {
 	runStory(t, "damaged", "A holder takes damage: nothing ends until the hit takes the last hit point.",
-		gives("Alice", "Shaken", `{"name":"Shaken","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"dropped to zero"}],"again":"ignored"}`, 0),
+		gives("Alice", "Shaken", `{"name":"Shaken","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"dropped to zero"}],"again":"refused"}`, 0),
 		takesDamage("Alice", 5),
 		takesDamage("Alice", 10),
 		takesDamage("Alice", 5),

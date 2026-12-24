@@ -1,7 +1,7 @@
 A holder takes damage: nothing ends until the hit takes the last hit point.
 
 Alice is given Shaken.
-  Shaken: disadvantage on attacks. It ends when the holder drops to zero hit points. A second giving is ignored.
+  Shaken: disadvantage on attacks. It ends when the holder drops to zero hit points. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds:
     Shaken: disadvantage on attacks. Ends when its holder drops to zero hit points.

@@ -1,7 +1,7 @@
 Kathy sings a song for Alice that a hit may break: when Kathy takes damage she is asked for a Charisma saving throw of 10 or half the damage, the higher, and a failure ends the song for Alice.
 
 Kathy gives Alice Kathy's song.
-  Kathy's song: advantage on saving throws. It ends when the holder drops to zero hit points. A new giving of the group song by the same keeper replaces it. When its holder takes damage, it asks its holder for a charisma saving throw against 10 or half the damage, the higher, and a failure ends it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's song: advantage on saving throws. It ends when the holder drops to zero hit points. A new giving of the group song by the same keeper replaces it. When its holder takes damage, it asks its holder for a charisma saving throw against 10 or half the damage, the higher, and a failure ends it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.
   When its holder takes damage it asks for a charisma saving throw of 10 or half the damage, the higher. A failure ends it.
   Kathy keeps up:
     Kathy's song, for Alice: Ends when its keeper takes damage and fails a charisma saving throw against 10 or half the damage, the higher, or when its keeper drops to zero hit points, or when the last one sharing it has left.

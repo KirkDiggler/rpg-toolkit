@@ -1,7 +1,7 @@
 Every cup halves what is left: eight, four, two, one, then none.
 
 Alice is given Drunk for 8 rounds.
-  Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given coffee, the rounds it has left are halved, an odd number rounding down, and with one left it ends. A second giving is ignored.
+  Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given coffee, the rounds it has left are halved, an odd number rounding down, and with one left it ends. A second giving is refused while it is held.
   Its rounds are counted for it, from outside: the world says when they are up.
   Alice holds:
     Drunk: disadvantage on saving throws. Ends at a rest, or when its rounds are up (the world counts them; it keeps no count itself), halved each time its holder is given coffee.

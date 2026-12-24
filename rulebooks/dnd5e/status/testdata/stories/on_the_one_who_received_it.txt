@@ -1,7 +1,7 @@
 Kathy keeps a trance up for Alice: Alice is seen swaying, and Kathy is seen as nothing because of it.
 
 Kathy gives Alice Kathy's trance.
-  Kathy's trance: its body does swaying. It ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's trance: its body does swaying. It ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Kathy keeps up:
     Kathy's trance, for Alice: Ends at a rest, or when the last one sharing it has left.

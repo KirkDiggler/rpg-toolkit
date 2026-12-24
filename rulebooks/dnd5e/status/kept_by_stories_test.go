@@ -19,7 +19,7 @@ var (
 )
 
 // cursed waits for the blessing Kathy keeps up for Alice.
-const cursedByKathysBlessing = `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"kathys-blessing"}],"again":"ignored"}`
+const cursedByKathysBlessing = `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"kathys-blessing"}],"again":"refused"}`
 
 // KATHY KEEPS A BLESSING UP FOR ALICE: Alice taking damage is not about it; Kathy taking damage is.
 func TestStoryKathyKeepsABlessingUpForAlice(t *testing.T) {

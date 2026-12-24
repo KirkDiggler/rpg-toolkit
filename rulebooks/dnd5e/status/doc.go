@@ -101,5 +101,12 @@
 // do the reading, and [Game.Check] refuses a kind on an event that can never
 // deliver it.
 //
+// What a second giving does is one choice per status (rpg-project#1932),
+// and the paragraph on again above is superseded by it: again is
+// "refused", "starts over", "stacks" or "one applies" ([Again]), the
+// leaf's ignore, replace, stack and overlap. A refused one is refused at
+// a door a player chose, in words, before anything is paid
+// ([Game.RefusesGiving]); "ignored" is no longer a word.
+//
 // [kept-status run record]: https://github.com/KirkDiggler/rpg-toolkit/blob/main/rulebooks/dnd5e/knowledge/runs/2026-12-10-a-status-can-be-kept-up-by-its-giver.md
 package status

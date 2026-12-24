@@ -1,13 +1,13 @@
 Asleep, composed: it takes away moving, acting, noticing and speaking, and ends at a rest, when its holder takes damage, or when its holder is given shaken. The bench asks each sheet.
 
 Alice is given Asleep.
-  Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. It ends at the next rest, or ends when its holder takes damage, or ends when its holder is given shaken. A second giving is ignored.
+  Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. It ends at the next rest, or ends when its holder takes damage, or ends when its holder is given shaken. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds:
     Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. Ends at a rest, or when its holder takes damage, or when its holder is given shaken.
   Bob holds: nothing.
 Bob is given Asleep.
-  Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. It ends at the next rest, or ends when its holder takes damage, or ends when its holder is given shaken. A second giving is ignored.
+  Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. It ends at the next rest, or ends when its holder takes damage, or ends when its holder is given shaken. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds:
     Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. Ends at a rest, or when its holder takes damage, or when its holder is given shaken.
@@ -18,7 +18,7 @@ The bench asks Alice's sheet.
 The bench asks Bob's sheet.
   Bob cannot move, act, notice or speak: Asleep.
 Alice is given Shaken.
-  Shaken: changes nothing while it is held. It ends when the holder's next turn starts or, outside a fight, after one world round. A second giving is ignored.
+  Shaken: changes nothing while it is held. It ends when the holder's next turn starts or, outside a fight, after one world round. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Asleep ends on Alice: its holder was given shaken.
   Alice holds:

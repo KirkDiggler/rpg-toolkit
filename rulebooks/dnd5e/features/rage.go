@@ -101,7 +101,7 @@ func (r *Rage) GetType() core.EntityType {
 // does not ask for a charge: that is the gate's, and the row's CanActivate.
 func (r *Rage) refuseOwner(owner core.Entity) (int, error) {
 	if err := refuseWhileHolding(&refuseWhileHoldingInput{
-		Owner: owner, Status: ragingStatus, Reason: "already raging",
+		Owner: owner, Status: ragingStatus,
 	}); err != nil {
 		return 0, err
 	}

@@ -47,7 +47,7 @@ func (s *statusSuite) TestReleasedRoundCountsSayBothWordsWithTheFlagUnset() {
 	above, err := status.Say(&status.SayInput{ID: "drunk", Status: doc})
 	s.Require().NoError(err)
 	s.Equal(below, above)
-	s.Equal("Drunk: disadvantage on saving throws; disadvantage on attacks. It ends at the next rest, or ends 4 rounds after its holder is given coffee. Each time its holder is given coffee, the rounds it has left are halved, an odd number rounding down, and with one left it ends. A second giving is ignored.", above.Sentence)
+	s.Equal("Drunk: disadvantage on saving throws; disadvantage on attacks. It ends at the next rest, or ends 4 rounds after its holder is given coffee. Each time its holder is given coffee, the rounds it has left are halved, an odd number rounding down, and with one left it ends. A second giving is refused while it is held.", above.Sentence)
 	s.T().Log(above.Sentence)
 }
 

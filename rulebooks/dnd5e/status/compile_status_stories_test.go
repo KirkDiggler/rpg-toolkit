@@ -42,7 +42,7 @@ func compileStatusTurns(n int) *int { return &n }
 const compileStatusMarched = `{"name":"Marched to the cells","when_given":["fade_out",{"words":"The guards march you to the cells."},{"rounds":5},{"relocate":"the cells"},"fade_in"]}`
 
 // compileStatusShakenToZero is the story damaged's status.
-const compileStatusShakenToZero = `{"name":"Shaken","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"dropped to zero"}],"again":"ignored"}`
+const compileStatusShakenToZero = `{"name":"Shaken","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"dropped to zero"}],"again":"refused"}`
 
 func (s *CompileStatusStoriesSuite) TestRoundsEndIt() {
 	b := s.bench(compileStatusAuthored{id: "drunk", doc: drunk, until: &status.Until{Rounds: 3}})
@@ -259,7 +259,7 @@ func (s *CompileStatusStoriesSuite) TestRoundsAfterCoffeeThroughSave() {
 }
 
 func (s *CompileStatusStoriesSuite) TestTheKeeperStartsTheRoundCount() {
-	kept := `{"name":"Drunk","kept_by":"giver","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_after_given":{"status":"coffee","rounds":4}}],"again":"ignored"}`
+	kept := `{"name":"Drunk","kept_by":"giver","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_after_given":{"status":"coffee","rounds":4}}],"again":"refused"}`
 	b := s.bench(compileStatusAuthored{id: "drunk", doc: kept}, compileStatusAuthored{id: "coffee", doc: coffee})
 	b.give("Alice", "Bob", "drunk")
 	b.give("Bob", "Bob", "coffee")

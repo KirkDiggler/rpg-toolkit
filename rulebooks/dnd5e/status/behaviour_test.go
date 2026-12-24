@@ -259,7 +259,7 @@ func (s *statusSuite) cannotMove(w *world, i int) *conditions.CannotMoveOutput {
 // doubled, put in the library as a part, or carrying the wrong amount.
 func (s *statusSuite) TestTheFeastGivesItsChangesAndOneHeal() {
 	const feast = `{"name":"Feasted","changes":[{"max_hit_points":2},{"initiative":1}],` +
-		`"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+		`"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 	compiled, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "feasted", Status: json.RawMessage(feast)})
 	s.Require().NoError(err)
 	s.Equal([]status.WhenGivenAct{{Kind: status.WhenGivenHeal, Amount: 2}}, compiled.WhenGiven)
@@ -283,7 +283,7 @@ func (s *statusSuite) TestTheFeastGivesItsChangesAndOneHeal() {
 
 // compile is a status named Probe with one change and one rule.
 func (s *statusSuite) compile(change, rule string) *status.CompileOutput {
-	doc := `{"name":"Probe","changes":[` + change + `],"maintenance":[` + rule + `],"again":"ignored"}`
+	doc := `{"name":"Probe","changes":[` + change + `],"maintenance":[` + rule + `],"again":"refused"}`
 	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "probe", Status: json.RawMessage(doc)})
 	s.Require().NoError(err, doc)
 	return out

@@ -1,7 +1,7 @@
 A mark: a name and an end, and nothing else.
 
 Alice is given Marked.
-  Marked: changes nothing while it is held. It ends when the fight ends. A second giving is ignored.
+  Marked: changes nothing while it is held. It ends when the fight ends. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds:
     Marked: changes nothing. Ends when the fight ends.

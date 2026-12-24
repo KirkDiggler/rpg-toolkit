@@ -31,9 +31,9 @@ func TestMonsterStatusLimitsSuite(t *testing.T) { suite.Run(t, new(MonsterStatus
 func (s *MonsterStatusLimitsSuite) SetupTest() {
 	site := map[string]json.RawMessage{}
 	for id, doc := range map[string]string{
-		"asleep":  `{"name":"Asleep","changes":[{"cannot":["move","act","notice","speak"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`,
-		"feasted": `{"name":"Feasted","changes":[{"max_hit_points":2}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`,
-		"warmed":  `{"name":"Warmed by the kitchen","changes":[{"initiative":1}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`,
+		"asleep":  `{"name":"Asleep","changes":[{"cannot":["move","act","notice","speak"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`,
+		"feasted": `{"name":"Feasted","changes":[{"max_hit_points":2}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`,
+		"warmed":  `{"name":"Warmed by the kitchen","changes":[{"initiative":1}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`,
 	} {
 		out, err := status.CompileStatus(&status.CompileInput{ID: id, Status: json.RawMessage(doc)})
 		s.Require().NoError(err, id)

@@ -13,10 +13,10 @@ import (
 
 // The castle's three statuses, as the-mad-king.yaml writes them.
 const (
-	castleFeasted       = `{"name":"Feasted","changes":[{"max_hit_points":2}],"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
-	castleWarmedUp      = `{"name":"Warmed up","changes":[{"initiative":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
-	castleHeldRelocated = `{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"relocated"},{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"ignored"}`
-	castleHeld          = `{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"ignored"}`
+	castleFeasted       = `{"name":"Feasted","changes":[{"max_hit_points":2}],"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
+	castleWarmedUp      = `{"name":"Warmed up","changes":[{"initiative":1}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
+	castleHeldRelocated = `{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"relocated"},{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"refused"}`
+	castleHeld          = `{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"refused"}`
 )
 
 func (s *statusSuite) say(id, doc string) (*status.SayOutput, error) {
@@ -30,36 +30,36 @@ func (s *statusSuite) TestSayTheCastlesStatuses() {
 		parts                   []status.SaidPart
 	}{
 		{"feasted", castleFeasted, "Feasted",
-			"Feasted: raises the holder's hit point maximum by 2. Heals the holder by 2 when given. It ends when the run ends. A second giving is ignored.",
+			"Feasted: raises the holder's hit point maximum by 2. Heals the holder by 2 when given. It ends when the run ends. A second giving is refused while it is held.",
 			[]status.SaidPart{
 				{Path: "changes[0]", Text: "raises the holder's hit point maximum by 2"},
 				{Path: "when_given[0]", Text: "heals the holder by 2 when given"},
 				{Path: "maintenance[0]", Text: "ends when the run ends"},
-				{Path: "again", Text: "a second giving is ignored"},
+				{Path: "again", Text: "a second giving is refused while it is held"},
 			}},
 		{"warmed-up", castleWarmedUp, "Warmed up",
-			"Warmed up: adds 1 to the holder's initiative. It ends when the run ends. A second giving is ignored.",
+			"Warmed up: adds 1 to the holder's initiative. It ends when the run ends. A second giving is refused while it is held.",
 			[]status.SaidPart{
 				{Path: "changes[0]", Text: "adds 1 to the holder's initiative"},
 				{Path: "maintenance[0]", Text: "ends when the run ends"},
-				{Path: "again", Text: "a second giving is ignored"},
+				{Path: "again", Text: "a second giving is refused while it is held"},
 			}},
 		{"held", castleHeld, "Held",
-			"Held: cannot move by its own will. It ends when a fight the holder is in starts, or ends when the run ends. A second giving is ignored.",
+			"Held: cannot move by its own will. It ends when a fight the holder is in starts, or ends when the run ends. A second giving is refused while it is held.",
 			[]status.SaidPart{
 				{Path: "changes[0]", Text: "cannot move by its own will"},
 				{Path: "maintenance[0]", Text: "ends when a fight the holder is in starts"},
 				{Path: "maintenance[1]", Text: "ends when the run ends"},
-				{Path: "again", Text: "a second giving is ignored"},
+				{Path: "again", Text: "a second giving is refused while it is held"},
 			}},
 		{"held-relocated", castleHeldRelocated, "Held",
-			"Held: cannot move by its own will. It ends when the holder is relocated, or ends when a fight the holder is in starts, or ends when the run ends. A second giving is ignored.",
+			"Held: cannot move by its own will. It ends when the holder is relocated, or ends when a fight the holder is in starts, or ends when the run ends. A second giving is refused while it is held.",
 			[]status.SaidPart{
 				{Path: "changes[0]", Text: "cannot move by its own will"},
 				{Path: "maintenance[0]", Text: "ends when the holder is relocated"},
 				{Path: "maintenance[1]", Text: "ends when a fight the holder is in starts"},
 				{Path: "maintenance[2]", Text: "ends when the run ends"},
-				{Path: "again", Text: "a second giving is ignored"},
+				{Path: "again", Text: "a second giving is refused while it is held"},
 			}},
 	} {
 		s.Run(tc.id, func() {
@@ -75,7 +75,7 @@ func (s *statusSuite) TestSayTheCastlesStatuses() {
 // A when AND A LIST OF TWO say through the table too: the change, then each
 // when label in word order; a list of values joined with "and".
 func (s *statusSuite) TestSayJoinsWhensAndLists() {
-	out, err := s.say("t", `{"name":"Charming","changes":[{"advantage":"checks","when":{"ability":"charisma"}},{"damage":-1,"when":{"attack":"melee","ability":"strength"}},{"resistance":["fire","cold"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`)
+	out, err := s.say("t", `{"name":"Charming","changes":[{"advantage":"checks","when":{"ability":"charisma"}},{"damage":-1,"when":{"attack":"melee","ability":"strength"}},{"resistance":["fire","cold"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`)
 	s.Require().NoError(err)
 	s.Equal("advantage on checks, only when the ability is charisma", out.Parts[0].Text)
 	s.Equal("-1 to the damage the holder deals, only when the ability is strength and only for melee attacks", out.Parts[1].Text)
@@ -201,5 +201,5 @@ func (s *statusSuite) TestSayAStatusThatHoldsNothing() {
 
 	feasted, err := s.say("feasted", castleFeasted)
 	s.Require().NoError(err)
-	s.Equal("Feasted: raises the holder's hit point maximum by 2. Heals the holder by 2 when given. It ends when the run ends. A second giving is ignored.", feasted.Sentence)
+	s.Equal("Feasted: raises the holder's hit point maximum by 2. Heals the holder by 2 when given. It ends when the run ends. A second giving is refused while it is held.", feasted.Sentence)
 }

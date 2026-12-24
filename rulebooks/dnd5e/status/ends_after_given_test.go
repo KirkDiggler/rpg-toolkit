@@ -16,10 +16,10 @@ import (
 const (
 	// drunkAfterCoffeeDoc is Drunk: disadvantage on saving throws; it ends at a
 	// rest, or 4 of its holder's turns after its holder is given coffee.
-	drunkAfterCoffeeDoc = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_after_given":{"status":"coffee","turns":4}}],"again":"ignored"}`
+	drunkAfterCoffeeDoc = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_after_given":{"status":"coffee","turns":4}}],"again":"refused"}`
 
 	// drunkAfterCoffeeOnlyDoc is the same with the new word alone.
-	drunkAfterCoffeeOnlyDoc = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_after_given":{"status":"coffee","turns":4}}],"again":"ignored"}`
+	drunkAfterCoffeeOnlyDoc = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_after_given":{"status":"coffee","turns":4}}],"again":"refused"}`
 
 	// drunkAfterCoffeeOnlyLibrary is the whole library Compile gives it.
 	drunkAfterCoffeeOnlyLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"drunk":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"after-given","part":"after-given"}],"name":"Drunk"}},"parts":{"after-given":{"kind":"end_after_given","params":{"given":"coffee","turns":4}},"change-0":{"kind":"disadvantage","params":{"on":"saving_throw"}}}}`
@@ -27,7 +27,7 @@ const (
 	// drunkPlainDoc and drunkPlainLibrary are today's output for a status that
 	// does not use the new word: the bytes were written by hand before the word
 	// existed.
-	drunkPlainDoc     = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	drunkPlainDoc     = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 	drunkPlainLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"drunk":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"ends-0","part":"ends-0"}],"name":"Drunk"}},"parts":{"change-0":{"kind":"disadvantage","params":{"on":"saving_throw"}},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}}}}`
 )
 
@@ -38,7 +38,7 @@ func (s *statusSuite) TestCompileWithEndsAfterGivenCarriesThePartWithTheNameAndT
 }
 
 func (s *statusSuite) TestEndsAfterGivenStandsBesideEveryOtherEnding() {
-	const doc = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_when_given":"a-priest"},{"ends_after_given":{"status":"coffee","turns":4}},{"ends_after_given":{"status":"tea","turns":2}}],"again":"ignored"}`
+	const doc = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_when_given":"a-priest"},{"ends_after_given":{"status":"coffee","turns":4}},{"ends_after_given":{"status":"tea","turns":2}}],"again":"refused"}`
 	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "drunk", Status: json.RawMessage(doc), Until: &status.Until{Rounds: 3, Turns: turns(6)}})
 	s.Require().NoError(err)
 	var lib struct {
@@ -68,7 +68,7 @@ func (s *statusSuite) TestEndsAfterGivenStandsBesideEveryOtherEnding() {
 
 // The name need not exist where the status is compiled.
 func (s *statusSuite) TestEndsAfterGivenNamesAStatusThatIsNotKnownHere() {
-	const doc = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_after_given":{"status":"a-tavern-in-another-castle","turns":4}}],"again":"ignored"}`
+	const doc = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_after_given":{"status":"a-tavern-in-another-castle","turns":4}}],"again":"refused"}`
 	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "drunk", Status: json.RawMessage(doc)})
 	s.Require().NoError(err)
 	s.Contains(string(out.Library), `"params":{"given":"a-tavern-in-another-castle","turns":4}`)
@@ -81,7 +81,7 @@ func (s *statusSuite) TestEndsAfterGivenIsRefusedByItsSentence() {
 	s.Require().NoError(err)
 	s.Equal(drunkAfterCoffeeOnlyLibrary, string(ok.Library))
 	with := func(word string) string {
-		return `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_after_given":` + word + `}],"again":"ignored"}`
+		return `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_after_given":` + word + `}],"again":"refused"}`
 	}
 	const at = `status: not a status this engine can run: maintenance[0].ends_after_given`
 	for _, tc := range []struct{ name, doc, says string }{
@@ -110,10 +110,10 @@ func (s *statusSuite) TestEndsAfterGivenIsRefusedByItsSentence() {
 // The self-naming refusal is the sentence ends_when_given already has, made
 // true of both words: it names the status, not the word.
 func (s *statusSuite) TestTheSelfNamingSentenceIsTheSameForBothWords() {
-	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "cursed", Status: json.RawMessage(`{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"cursed"}],"again":"ignored"}`)})
+	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "cursed", Status: json.RawMessage(`{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"cursed"}],"again":"refused"}`)})
 	s.Require().Error(err)
 	s.Equal(`status: not a status this engine can run: maintenance[0].ends_when_given: a status cannot wait to be given itself: "cursed" is this status's own id; a second giving of the same status is what again is for`, err.Error())
-	_, err = status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "cursed", Status: json.RawMessage(`{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_after_given":{"status":"cursed","turns":2}}],"again":"ignored"}`)})
+	_, err = status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "cursed", Status: json.RawMessage(`{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_after_given":{"status":"cursed","turns":2}}],"again":"refused"}`)})
 	s.Require().Error(err)
 	s.Equal(`status: not a status this engine can run: maintenance[0].ends_after_given.status: a status cannot wait to be given itself: "cursed" is this status's own id; a second giving of the same status is what again is for`, err.Error())
 }
@@ -122,7 +122,7 @@ func (s *statusSuite) TestTheSelfNamingSentenceIsTheSameForBothWords() {
 func (s *statusSuite) TestEndsAfterGivenSaysItself() {
 	out, err := s.say("drunk", drunkAfterCoffeeDoc)
 	s.Require().NoError(err)
-	s.Equal("Drunk: disadvantage on saving throws. It ends at the next rest, or ends 4 of its holder's turns after its holder is given coffee. A second giving is ignored.", out.Sentence)
+	s.Equal("Drunk: disadvantage on saving throws. It ends at the next rest, or ends 4 of its holder's turns after its holder is given coffee. A second giving is refused while it is held.", out.Sentence)
 	s.Equal(status.SaidPart{Path: "maintenance[1]", Text: "ends 4 of its holder's turns after its holder is given coffee"}, out.Parts[2])
 }
 
