@@ -287,6 +287,9 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	var (
 		machine resolution.Machine
 		cost    *resolution.Cost
+		// statusApplication names the status the use gives, when it gives
+		// one ([recordActivation] tells that giving by sight of its holder).
+		statusApplication string
 	)
 	if described {
 		var targets []string
@@ -300,7 +303,6 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		// room for its `relocate`, refuses the use here, in the rules' words.
 		// The status itself is given where the output lands, from what the
 		// resolution says is due.
-		var statusApplication string
 		if giving := statusGivingOf(definition); giving != nil {
 			if err := m.refuseThingStatusAhead(ctx, scope, roster, encounter.MemberID(in.Member), giving); err != nil {
 				return nil, fmt.Errorf("activate: %w", err)
@@ -386,11 +388,10 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	// named by reportUnrecorded while this unsaved encounter scope is dropped.
 	result, err := m.land(ctx, scope, out, &landing{
 		Record: func(enc *encounter.Encounter, told concentration) error {
-			_, err := enc.RecordActivation(activationInput(
+			return recordActivation(enc,
 				encounter.MemberID(in.Member), encounter.MemberID(in.Target),
 				encounter.ActivationIdentity{Ref: selected.declaration.Ability.Ref, Name: selected.declaration.Ability.Name},
-				activated.Effects, out.Ended, told))
-			return err
+				activated.Effects, out.Ended, told, statusApplication)
 		},
 		RecordTellsEnded: true,
 	})
@@ -411,21 +412,76 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 // through rollCalculationFor so no captured trace aliases the provider's own
 // graph; the providers own kind validity, identity, arithmetic, and which
 // fields are meaningful for each kind.
-// activationInput is the record of an ability, for a player's activation and a
-// creature's alike: its results, then what the activation ended
-// ([resolution.Output.Ended]), and the concentration it carried. An ending
-// the activation caused is told with its beat, to that beat's audience, after
-// the giving that caused it. A status the ability ended that a told break
-// also removes is told by the break and left out of the results
-// ([withoutBroken]): the removal reaches each member once, through the break,
-// on both paths.
+// recordActivation records an ability's activation, a player's and a
+// creature's alike, and tells what a status giving the use carries gave.
+//
+// ONE RULE FOR WHO IS TOLD: a telling goes to its cause's audience, and an
+// ending goes with what caused it. The ability's own results, and what they
+// ended, ride the activation's beat to that beat's audience
+// ([activationInput]). A status a giving gives — a thing's, named by its
+// status application (statusApplicationID), as a line's giving is — is told
+// to whoever sees its holder ([encounter.Encounter.TellGiven]) after the
+// beat, as the legacy path tells it from the giving's own record
+// ([tellGivenRecord]); and what ended on that holder is told with it, by the
+// same sight ([tellEnded]). Who sees what is the encounter's, never widened
+// here: a member behind a wall is not handed another's giving through the
+// activation's beat.
+func recordActivation(
+	enc *encounter.Encounter, actor, target encounter.MemberID, ability encounter.ActivationIdentity,
+	effects []resolution.ActivationEffect, ended []encounter.ActivationResult, told concentration, application string,
+) error {
+	results := activationResults(effects)
+	var given, givenEnded []encounter.ActivationResult
+	if application != "" {
+		results, given = splitResults(results, func(r encounter.ActivationResult) bool {
+			return r.Kind == encounter.ResultConditionApplied && r.Address != nil && r.Address.SourceID == application
+		})
+		given = withoutKeptRecords(given)
+		ended, givenEnded = splitResults(ended, func(r encounter.ActivationResult) bool {
+			return r.Address != nil && slices.ContainsFunc(given, func(g encounter.ActivationResult) bool {
+				return g.Address.MemberID == r.Address.MemberID
+			})
+		})
+	}
+	if _, err := enc.RecordActivation(activationInput(actor, target, ability, results, ended, told)); err != nil {
+		return err
+	}
+	if len(given) == 0 {
+		return nil
+	}
+	if _, err := enc.TellGiven(&encounter.TellGivenInput{Given: given}); err != nil {
+		return err
+	}
+	return tellEnded(enc, withoutBroken(givenEnded, told))
+}
+
+// splitResults is results split by keep: those it does not keep, then those it
+// keeps, each in its own order.
+func splitResults(results []encounter.ActivationResult, keep func(encounter.ActivationResult) bool) (rest, kept []encounter.ActivationResult) {
+	for _, r := range results {
+		if keep(r) {
+			kept = append(kept, r)
+			continue
+		}
+		rest = append(rest, r)
+	}
+	return rest, kept
+}
+
+// activationInput is the record of an ability's beat: its results, then what
+// the activation ended ([resolution.Output.Ended]), and the concentration it
+// carried. An ending the activation caused is told with its beat, to that
+// beat's audience, after the giving that caused it. A status the ability ended
+// that a told break also removes is told by the break and left out of the
+// results ([withoutBroken]): the removal reaches each member once, through the
+// break, on both paths.
 func activationInput(
 	actor, target encounter.MemberID, ability encounter.ActivationIdentity,
-	effects []resolution.ActivationEffect, ended []encounter.ActivationResult, told concentration,
+	results, ended []encounter.ActivationResult, told concentration,
 ) *encounter.RecordActivationInput {
 	return &encounter.RecordActivationInput{
 		Actor: actor, Target: target, Ability: ability,
-		Results:             withoutKeptRecords(withoutBroken(slices.Concat(activationResults(effects), ended), told)),
+		Results:             withoutKeptRecords(withoutBroken(slices.Concat(results, ended), told)),
 		ConcentrationChecks: told.Checks, ConcentrationBreaks: told.Breaks,
 	}
 }

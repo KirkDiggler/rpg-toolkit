@@ -31,6 +31,13 @@ const (
 // newGivenScene launches the site for the sheets given, in free roam.
 func newGivenScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	t.Helper()
+	return launchGivenScene(t, false, sheets...)
+}
+
+// launchGivenScene is [newGivenScene] with statuses live or not
+// ([session.Config.StatusesLive]).
+func launchGivenScene(t *testing.T, live bool, sheets ...*character.Data) *statusScene {
+	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
 		acts:        &actCapture{}, d20: &queueDice{},
@@ -38,7 +45,7 @@ func newGivenScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	s.chars = newFakeCharacters(sheets...)
 	var err error
 	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+		StatusesLive: live, Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
