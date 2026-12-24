@@ -180,6 +180,72 @@ func (s *WorldSuite) TestTheEntryReturningRevivesIt() {
 	s.True(held[0].Marks["kept rest"], "its marks as they were")
 }
 
+// worldOf is a game whose world list holds world:drunk as words.
+func (s *WorldSuite) worldOf(words string) *status.Game {
+	g, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), World: map[string]json.RawMessage{"world:drunk": json.RawMessage(words)}})
+	s.Require().NoError(err)
+	return g
+}
+
+// A held world status whose entry was edited so that what it was saved
+// with no longer fits loads inert and marked changed, apart from gone, in
+// every way the load can refuse the saved data; its data is untouched, and
+// an edit that fits again revives it.
+func (s *WorldSuite) TestAHeldStatusItsEntryNoLongerFitsLoadsInertAsChanged() {
+	saved := s.drunkSaved()
+	keptDrunk := `{"name":"Drunk","kept_by":"giver","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
+	for name, tc := range map[string]struct {
+		saved status.Data
+		words string
+	}{
+		"a count for a resource it no longer declares": {func() status.Data { d := s.drunkSaved(); d.Have = map[string]int{"uses": 1}; return d }(), worldDrunk},
+		"a key it no longer reads":                     {func() status.Data { d := s.drunkSaved(); d.With["dc"] = 13; return d }(), worldDrunk},
+		"a hole it now has that was never filled":      {saved, keptDrunk},
+		"a value of the wrong kind":                    {func() status.Data { d := s.drunkSaved(); d.With[status.FromHole] = 7; return d }(), worldDrunk},
+	} {
+		s.Run(name, func() {
+			held, err := s.worldOf(tc.words).LoadHeld([]status.Data{{ID: "dodging"}, tc.saved})
+			s.Require().NoError(err, "the holder loads")
+			s.Equal([]string{"world:drunk"}, status.Changed(held))
+			s.Empty(status.Gone(held), "changed is not gone")
+			s.True(status.IsChanged(held[1]))
+			s.False(status.IsGone(held[1]))
+			s.Empty(held[1].Effects)
+			rows := status.View(held)
+			s.True(rows[1].Changed)
+			s.False(rows[1].Gone)
+			s.Equal(status.ChangedDetail, rows[1].Detail)
+			again, err := status.ToData(held[1])
+			s.Require().NoError(err)
+			s.Equal(tc.saved, again, "saved unchanged")
+		})
+	}
+
+	// An edit that fits again revives it.
+	stale, err := s.worldOf(keptDrunk).LoadHeld([]status.Data{saved})
+	s.Require().NoError(err)
+	resaved, err := status.ToData(stale[0])
+	s.Require().NoError(err)
+	held, err := s.worldOf(worldDrunk).LoadHeld([]status.Data{resaved})
+	s.Require().NoError(err)
+	s.False(status.IsChanged(held[0]))
+	s.Equal("Drunk", held[0].Title)
+}
+
+// An entry that does not compile is not a fit: the load is refused, as a
+// giving of it is.
+func (s *WorldSuite) TestAnEntryThatDoesNotCompileStillRefusesTheLoad() {
+	_, err := s.worldOf(worldBroken).LoadHeld([]status.Data{s.drunkSaved()})
+	s.Require().Error(err)
+	s.Contains(err.Error(), `world status "world:drunk"`)
+}
+
+// A rulebook status that does not fit what was saved is refused as before.
+func (s *WorldSuite) TestARulebookStatusThatNoLongerFitsIsStillRefused() {
+	_, err := status.RulebookGame().LoadHeld([]status.Data{{ID: "dodging", Have: map[string]int{"uses": 1}}})
+	s.Require().Error(err)
+}
+
 // Only a world id is let through: a site's or the rulebook's id the game
 // does not have is refused as before.
 func (s *WorldSuite) TestAnUnknownSiteOrRulebookIDIsStillRefused() {

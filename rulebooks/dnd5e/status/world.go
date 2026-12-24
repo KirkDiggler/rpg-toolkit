@@ -240,15 +240,22 @@ func CheckWorld(words map[string]json.RawMessage, id string) []error {
 // the game's world list ([IsGone]): what a reader shows in its place.
 const GoneDetail = "gone from the world's list"
 
-// gone is saved as an inert status ([IsGone]): titled by its id, with no
-// effect and no ending, so it answers nothing, hears nothing and never
-// ends of itself; its link, what it was given with, its marks and what
-// each resource had left kept as they were saved, so [ToData] saves it
-// unchanged and it plays again, as it was, if its entry returns. A giving
-// of it is refused while the entry is gone ([ErrNotInGame]), so it is
-// never refreshed or stacked upon.
-func gone(saved Data) Status {
-	st := Status{Name: saved.ID, Title: saved.ID, Detail: GoneDetail, Link: saved.Link, Given: saved.With, Again: effects.Ignore}
+// ChangedDetail is the Detail of a held world status whose entry was
+// changed on the world's list so that what it was saved with no longer
+// fits ([IsChanged]): what a reader shows in its place.
+const ChangedDetail = "changed on the world's list since it was given: what it holds no longer fits"
+
+// inert is saved as an inert status, its Detail detail ([GoneDetail] or
+// [ChangedDetail]): titled by its id, with no effect and no ending, so it
+// answers nothing, hears nothing and never ends of itself; its link, what
+// it was given with, its marks and what each resource had left kept as
+// they were saved, so [ToData] saves it unchanged and it plays again, as
+// it was, once its entry fits it again. While the entry is gone a giving
+// of it is refused ([ErrNotInGame]); while the entry is there but changed,
+// a giving of it is a giving of the entry as it now is, beside or in place
+// of the inert copy as the entry's again says.
+func inert(saved Data, detail string) Status {
+	st := Status{Name: saved.ID, Title: saved.ID, Detail: detail, Link: saved.Link, Given: saved.With, Again: effects.Ignore}
 	for _, name := range slices.Sorted(maps.Keys(saved.Have)) {
 		if st.Resources == nil {
 			st.Resources = pools.Pool{}
@@ -270,16 +277,42 @@ func gone(saved Data) Status {
 // shows it as gone ([View]'s Gone), never as a working status. Whether it
 // then ends, and is told, or waits for its entry to return is the host's.
 func IsGone(st Status) bool {
-	return IsWorldID(st.Name) && st.Detail == GoneDetail && len(st.Effects) == 0 && len(st.Ends) == 0
+	return isInert(st, GoneDetail)
+}
+
+// IsChanged is whether st is a held world status whose entry is on the
+// list it was loaded from but no longer fits what st was saved with
+// ([Game.Load] loads it inert): a reader shows it as changed ([View]'s
+// Changed), never as a working status. Whether it then ends, and is told,
+// or waits for an edit that fits is the host's.
+func IsChanged(st Status) bool {
+	return isInert(st, ChangedDetail)
+}
+
+// isInert is whether st is a world status loaded inert with detail.
+func isInert(st Status, detail string) bool {
+	return IsWorldID(st.Name) && st.Detail == detail && len(st.Effects) == 0 && len(st.Ends) == 0
 }
 
 // Gone is the ids of every status in held that [IsGone], in order: the
 // list a host reads after [Game.LoadHeld] to end them, tell of them, or
 // leave them until their entries return. Nil when none is.
 func Gone(held Held) []string {
+	return idsWhere(held, IsGone)
+}
+
+// Changed is the ids of every status in held that [IsChanged], in order:
+// the list a host reads after [Game.LoadHeld] to end them, tell of them,
+// or leave them until an edit fits them again. Nil when none is.
+func Changed(held Held) []string {
+	return idsWhere(held, IsChanged)
+}
+
+// idsWhere is the ids of the statuses in held that is says, in order.
+func idsWhere(held Held, is func(Status) bool) []string {
 	var out []string
 	for _, st := range held {
-		if IsGone(st) {
+		if is(st) {
 			out = append(out, st.Name)
 		}
 	}
