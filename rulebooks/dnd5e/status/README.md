@@ -423,3 +423,38 @@ what to look for, and which story shows it happening.
 - The rulebook's other conditions that have a ref and no behaviour yet (for
   example frightened and incapacitated).
 - Releasing the two turn forms to sites.
+
+## The kinds and a game's statuses
+
+This package now also holds what the 5e rulebook brings to the statuses of
+`mechanics/effects`, the shape worked out in
+[`docs/ideas/statuses-are-data/`](../../../docs/ideas/statuses-are-data/)
+(its design and plan). The word compiler above still compiles to the
+conditions library; it moves onto these statuses in the plan's task 3.
+
+| File | Holds |
+|---|---|
+| [`subjects.go`](subjects.go) | the events a status hears and the facts a `when` reads, as typed constants |
+| [`kinds.go`](kinds.go) | the kinds a `do` can be: answers (`mode`, `bonus`, `resistance`, `immunity`, `vulnerability`, `auto_fail`, `become`, `reroll`) and steps (`apply`, `end`, `save`, `roll`, `offer`, `strike`, `damage`, `cancel`, `move`, `show`); `Of`, `Cancel`, `Sum`, `Taken` |
+| [`decode.go`](decode.go) | `Decode` and `Encode`: a status as the JSON saved with a game, each do named by `"kind"` |
+| [`fill.go`](fill.go) | `Fill`: named and stepped amounts at fire time; the `$name` holes filled at a giving |
+| [`rows.go`](rows.go) | `Rows` and `SayDo`: answers as lines a player can be shown |
+| [`game.go`](game.go) | `Game`: the rulebook's statuses (Go values) and a site's (JSON) joined by id, a site id that is a rulebook id refused; `Check`, the whole-set check; `Give`; `Data`, `ToData` and `Load` |
+
+A status written as a Go value looks like this (the `kinds_go_value_test.go`
+suite gives and fires it):
+
+```go
+var rage = status.Status{
+	Name:  "rage",
+	Again: effects.Replace,
+	Ends: []effects.Ending{
+		{Name: "keeps going", On: []effects.Subject{status.TurnEnd}, Unless: []effects.Subject{status.Attack, status.Damaged}},
+	},
+	Effects: []status.Effect{{
+		Name: "hits harder", On: []effects.Subject{status.Damage},
+		When: []effects.When{{status.FacetReach: {status.Melee}, status.FacetAbility: {status.Str}}},
+		Do:   []status.Do{status.Bonus{Amount: 2}},
+	}},
+}
+```

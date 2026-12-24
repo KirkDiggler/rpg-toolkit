@@ -72,5 +72,21 @@
 // architecture page docs/architecture/components/rulebook-dnd5e-status-effects.md
 // follows one status from its words to its ending.
 //
+// # The kinds and a game's statuses
+//
+// The package also holds what the 5e rulebook brings to the statuses of
+// mechanics/effects (see docs/ideas/statuses-are-data/ at the repository
+// root): the events a status hears and the facts its "when" reads, as typed
+// constants ([Attack], [FacetReach] and the rest); the kinds a "do" can be,
+// answers such as [Mode], [Bonus] and [Resistance] and steps such as
+// [Apply], [AskSave] and [DealDamage]; [Decode] and [Encode] for a status
+// written as data; [Fill], [Taken], [Rows] and [SayDo] for whoever carries
+// the dos out; and [Game], a game's statuses: the rulebook's, written as Go
+// values, and a site's, saved with the game, joined by id and checked whole.
+// A held status saves as [Data] and loads again through [Game.Load].
+//
+// The word compiler above ([Compile]) still targets the conditions library;
+// it moves onto these statuses in the plan's task 3.
+//
 // [kept-status run record]: https://github.com/KirkDiggler/rpg-toolkit/blob/main/rulebooks/dnd5e/knowledge/runs/2026-12-10-a-status-can-be-kept-up-by-its-giver.md
 package status
