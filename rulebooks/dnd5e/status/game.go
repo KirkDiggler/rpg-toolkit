@@ -10,6 +10,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
@@ -252,6 +253,16 @@ type written struct {
 // and every other hole as nothing, so what is reported is the shape, and
 // the values are checked when it is given.
 //
+// For each effect it refuses a kind on an event that can never deliver it:
+// an answer with one home on any other event (base only on armor_class,
+// cannot only on can, use only on weapon, crit_range only on attack,
+// leave_at only on dropped_to_zero or the result of a step, become only on sheet, resistance,
+// immunity and vulnerability only on damaged, reroll only on damage, and a
+// show with does or drawn only on appearance); a step on a question (armor
+// class, sheet, speed, ability_score, max_hit_points, initiative, can,
+// appearance, weapon), which is asked and never heard, so its steps are
+// never carried out; and an answer on ends, which nobody asks.
+//
 // Across statuses it finds: a "from", an "apply" or an "end" that names a
 // status the game does not have; a drain, fill or when under "from" that
 // names a resource the other status does not have; an "apply" whose "with"
@@ -302,6 +313,9 @@ func (g *Game) Check() []error {
 						}
 					}
 				}
+			}
+			for _, problem := range kindsOnSubjects(effect.On, effect.Do) {
+				bad("effect %d: %s", i, problem)
 			}
 			for _, do := range effect.Do {
 				target, _ := do["status"].(string)
@@ -424,4 +438,59 @@ func (w written) hears(on effects.Subject, what any, fact effects.Facet, value e
 		}
 	}
 	return false
+}
+
+// homes is each answer kind that is asked on a few events only, and those
+// events. A leave_at may also come back from the result of a step that
+// dropped_to_zero asked for (undead fortitude's save).
+var homes = map[string][]effects.Subject{
+	"base": {ArmorClass}, "cannot": {Can}, "use": {Wield}, "crit_range": {Attack},
+	"leave_at": {DroppedToZero, SaveResult, RollResult, Choice},
+	"become":   {Sheet}, "resistance": {Damaged}, "immunity": {Damaged}, "vulnerability": {Damaged}, "reroll": {Damage},
+}
+
+// answerKinds are the kinds that answer a question rather than ask the
+// courier to do something. A show is an answer when it has does or drawn.
+var answerKinds = wordSet("mode", "bonus", "resistance", "immunity", "vulnerability", "auto_fail",
+	"become", "reroll", "cannot", "base", "use", "crit_range", "leave_at")
+
+// questions are the events that are only ever asked, never heard: a step
+// on one is never carried out.
+var questions = wordSet(ArmorClass, Sheet, Speed, AbilityScore, MaxHitPoints, Initiative, Can, Appearance, Wield)
+
+// kindsOnSubjects is what is wrong with dos written on the events on: an
+// answer away from its one home, a step on a question, an answer on ends.
+func kindsOnSubjects(on []string, dos []map[string]any) []string {
+	var problems []string
+	for _, do := range dos {
+		kind, _ := do["kind"].(string)
+		answer := answerKinds[kind]
+		home, homed := homes[kind]
+		if kind == "show" {
+			does, _ := do["does"].(string)
+			drawn, _ := do["drawn"].(string)
+			answer = does != "" || drawn != ""
+			home, homed = []effects.Subject{Appearance}, answer
+		}
+		for _, word := range on {
+			subject := effects.Subject(word)
+			switch {
+			case homed && !slices.Contains(home, subject):
+				what := "a " + kind
+				if kind == "show" {
+					what = "a show with does or drawn"
+				}
+				quoted := make([]string, len(home))
+				for i, h := range home {
+					quoted[i] = strconv.Quote(string(h))
+				}
+				problems = append(problems, fmt.Sprintf("%s answers only %s, not %q", what, strings.Join(quoted, " or "), subject))
+			case !answer && questions[subject]:
+				problems = append(problems, fmt.Sprintf("a %s is a step, and %q is a question that carries out none", kind, subject))
+			case answer && subject == effects.Ends:
+				problems = append(problems, fmt.Sprintf("a %s is an answer, and %q asks nothing", kind, subject))
+			}
+		}
+	}
+	return problems
 }
