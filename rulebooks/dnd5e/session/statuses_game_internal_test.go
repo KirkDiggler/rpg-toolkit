@@ -254,53 +254,53 @@ func (s *StatusesGameSuite) TestTheCastleCompilesAtLaunch() {
 	s.Empty(game.Check())
 }
 
-// TestEveryResolutionEntryIsGivenTheGame: alice holds opportunity_attack, a
-// status given by hand (until creation gives it, task C1). Every verb that
-// reaches a resolution entry hands it the game, so none is refused for
-// holding statuses with no game. A door still on the condition path may
-// refuse her statuses in its own words; that is the courier's flip, not this.
-// An attack and a cast reach resolution through the same [Manager.resolve]
-// a step does, and the sheet facts through [projectCharacter], both pinned by
-// TestTheVerbsGameIsBuiltOnce.
+// statusesGameUnknown is a status id no game has: a sheet holding it is
+// refused by name when a call loads its statuses from a game, and nowhere
+// else, since a call given no game reads conditions and ignores statuses.
+const statusesGameUnknown = "no-such-status"
+
+// TestEveryResolutionEntryIsGivenTheGame: a call takes the statuses path only
+// when it is handed a game and no participant holds a condition. alice and
+// bob hold no condition and nobody else is in the run, so when alice holds a
+// status no game has, every verb that hands its resolution entry the game is
+// refused by that status's name. A verb that handed none would read alice's
+// conditions, ignore the status, and go on.
 func (s *StatusesGameSuite) TestEveryResolutionEntryIsGivenTheGame() {
-	noGame := func(verb string, err error) {
-		s.T().Logf("%s: %v", verb, err)
-		if err != nil {
-			s.NotContains(err.Error(), "no game was given", "%s hands resolution the game", verb)
-		}
+	byName := func(verb string, err error) {
+		s.Require().Error(err, "%s loads alice's statuses from the game", verb)
+		s.Contains(err.Error(), statusesGameUnknown, "%s is refused by the status's name", verb)
 	}
-	launchScene(s.T(), s.mgr, s.kitchen(map[string]string{"prayed": statusesGamePrayed}))
-	s.chars.byID["alice"].Statuses = []status.Data{{ID: "opportunity_attack"}}
+	party := s.kitchen(nil)
+	party.Monsters = nil
+	launchScene(s.T(), s.mgr, party)
+	s.chars.byID["alice"].Statuses = []status.Data{{ID: statusesGameUnknown}}
 
-	// Afford: the sheet projection and the attack rows (InformAttack).
+	// Afford: the sheet facts and projection, the participation reads.
 	_, err := s.mgr.Afford(s.ctx, &AffordInput{Session: "sess", Member: "alice"})
-	noGame("afford", err)
-
-	// Speak: a line's status is given (GiveStatus).
-	_, err = s.mgr.Speak(s.ctx, &SpeakInput{Session: "sess", Member: "alice", Target: "cook", OptionID: "give-prayed"})
-	noGame("speak", err)
+	byName("afford", err)
 
 	// Move: a step (Resolve, the same door every swing, cast and activation
 	// goes through: [Manager.resolve]).
 	_, err = s.mgr.Move(s.ctx, &MoveInput{Session: "sess", Member: "alice", Path: []spatial.Position{{X: 2, Y: 1}}})
-	noGame("move", err)
+	byName("move", err)
 
 	// Rest: a short rest (ShortRest).
 	_, err = s.mgr.Rest(s.ctx, &RestInput{Session: "sess", Kind: RestShort, Resters: []Rester{{Member: "alice"}}})
-	noGame("rest", err)
+	byName("rest", err)
 
 	// Exit: the leaver departs (Depart).
 	_, err = s.mgr.Exit(s.ctx, &ExitInput{Session: "sess", Member: "alice", At: time.Now()})
-	noGame("exit", err)
+	byName("exit", err)
 
 	// Launch: the first admission's long rest and the sheet projection, for
 	// a fighter who holds the status before the run starts.
 	s.chars.byID["carol"] = strikeFixtureFighter("carol")
-	s.chars.byID["carol"].Statuses = []status.Data{{ID: "opportunity_attack"}}
-	again := s.kitchen(map[string]string{"prayed": statusesGamePrayed})
+	s.chars.byID["carol"].Statuses = []status.Data{{ID: statusesGameUnknown}}
+	again := s.kitchen(nil)
+	again.Monsters = nil
 	again.Party = []sceneSeat{seatAt("carol", 2, 0)}
 	_, err = s.mgr.Launch(s.ctx, &LaunchInput{Session: "sess-again", Dungeon: s.compiled(again), Party: []string{"carol"}})
-	noGame("launch", err)
+	byName("launch", err)
 }
 
 // TestTheVerbsGameIsBuiltOnce: a scope builds its game at the first ask and
