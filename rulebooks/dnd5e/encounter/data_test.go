@@ -2006,13 +2006,15 @@ func (s *DataTestSuite) TestSightAreaMembershipStoryAudienceAndRemoval() {
 	s.Require().NoError(err)
 	// This observer remains obscured before and after the other cloud changes.
 	s.Require().NoError(enc.AddSightArea(&encounter.SightAreaInput{ID: "cover", SourceID: "other", Center: spatial.Position{X: 3, Y: 3}, RadiusFeet: 5}))
-	s.Require().NoError(enc.AddSightArea(&encounter.SightAreaInput{ID: "fog", SourceID: "spell", Center: spatial.Position{X: 1, Y: 1}, RadiusFeet: 5, MembershipRef: "dnd5e:conditions:in_fog", MembershipName: "In Fog", MembershipSourceID: "opaque"}))
+	s.Require().NoError(enc.AddSightArea(&encounter.SightAreaInput{ID: "fog", SourceID: "spell", Center: spatial.Position{X: 1, Y: 1}, RadiusFeet: 5, Ref: "dnd5e:spells:fog-cloud", Told: "In Fog"}))
 	for _, id := range []encounter.MemberID{"p1", "visible"} {
 		entries, err := enc.Story(&encounter.StoryInput{Audience: id})
 		s.Require().NoError(err)
 		s.Require().Len(entries, 1, string(id))
 		s.Contains(string(entries[0].Payload), `"condition-applied"`)
-		s.Contains(string(entries[0].Payload), `"opaque"`)
+		s.Contains(string(entries[0].Payload), `"In Fog"`)
+		s.Contains(string(entries[0].Payload), `"dnd5e:spells:fog-cloud"`, "told under the area's ref")
+		s.NotContains(string(entries[0].Payload), `"fog"`, "the area's id is never spelled")
 	}
 	entries, err := enc.Story(&encounter.StoryInput{Audience: "hidden"})
 	s.Require().NoError(err)

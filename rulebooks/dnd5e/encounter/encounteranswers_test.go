@@ -27,12 +27,12 @@ func TestEncounterAnswersSuite(t *testing.T) {
 	suite.Run(t, new(EncounterAnswersSuite))
 }
 
-// fogAt is a labelled area the spell would have declared: its membership
-// label is content's, carried and never read here.
+// fogAt is a told area the spell would have declared: its words are
+// content's, carried and never read here.
 func fogAt(center spatial.Position) *encounter.SightAreaInput {
 	return &encounter.SightAreaInput{
 		ID: "fog", SourceID: "caster", Center: center, RadiusFeet: 5,
-		MembershipRef: "dnd5e:conditions:in_fog", MembershipName: "In Fog", MembershipSourceID: "spell",
+		Ref: "dnd5e:spells:fog-cloud", Told: "In Fog",
 	}
 }
 

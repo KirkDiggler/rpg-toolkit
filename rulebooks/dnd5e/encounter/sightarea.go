@@ -8,41 +8,45 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
-// SightArea is a runtime, sight-only obscuring volume. SourceID is opaque to
-// encounter and lets its owner remove the area when the effect ends.
+// SightArea is a runtime place on the map: a stretch a cast opens (Fog
+// Cloud's cloud) that may bear on sight and that its occupants are told of.
+// SourceID is opaque to encounter and lets its owner remove the area when the
+// effect ends. Whether it veils sight, and how far each observer sees
+// through it, is not stored here: it is asked each refresh ([Veils]).
 type SightArea struct {
-	ID                 string
-	SourceID           string
-	Name               string
-	Ref                string
-	Center             spatial.Position
-	RadiusFeet         int
-	MembershipRef      string
-	MembershipName     string
-	MembershipSourceID string
+	ID         string
+	SourceID   string
+	Name       string
+	Ref        string
+	Center     spatial.Position
+	RadiusFeet int
+	// Told is the words an occupant is told on entering and leaving the
+	// area ("In Fog"), told under the area's Ref; empty tells nobody.
+	Told string
 }
 
+// SightAreaData is a [SightArea] as the encounter's blob saves it.
 type SightAreaData struct {
-	ID                 string
-	SourceID           string
-	Name               string
-	Ref                string
-	Center             PositionData
-	RadiusFeet         int
-	MembershipRef      string
-	MembershipName     string
-	MembershipSourceID string
+	ID         string
+	SourceID   string
+	Name       string
+	Ref        string
+	Center     PositionData
+	RadiusFeet int
+	Told       string
 }
+
+// SightAreaInput opens a [SightArea] ([Encounter.AddSightArea]).
 type SightAreaInput struct {
-	ID                 string
-	SourceID           string
-	Name               string
-	Ref                string
-	Center             spatial.Position
-	RadiusFeet         int
-	MembershipRef      string
-	MembershipName     string
-	MembershipSourceID string
+	ID         string
+	SourceID   string
+	Name       string
+	Ref        string
+	Center     spatial.Position
+	RadiusFeet int
+	// Told is the words an occupant is told on entering and leaving;
+	// it needs a Ref to be told under.
+	Told string
 }
 
 func (in *SightAreaInput) area() (SightArea, error) {
@@ -52,16 +56,15 @@ func (in *SightAreaInput) area() (SightArea, error) {
 	if in.ID == "" || in.SourceID == "" || in.RadiusFeet <= 0 || !finite(in.Center.X) || !finite(in.Center.Y) {
 		return SightArea{}, fmt.Errorf("sight area: invalid identity or radius: %w", ErrInvalidData)
 	}
-	if (in.MembershipRef == "") != (in.MembershipName == "") || (in.MembershipRef == "") != (in.MembershipSourceID == "") {
-		return SightArea{}, fmt.Errorf("sight area: membership metadata must be all present or absent: %w", ErrInvalidData)
+	if in.Told != "" && in.Ref == "" {
+		return SightArea{}, fmt.Errorf("sight area: told %q under no ref: %w", in.Told, ErrInvalidData)
 	}
-	return SightArea{ID: in.ID, SourceID: in.SourceID, Name: in.Name, Ref: in.Ref, Center: in.Center, RadiusFeet: in.RadiusFeet, MembershipRef: in.MembershipRef, MembershipName: in.MembershipName, MembershipSourceID: in.MembershipSourceID}, nil
+	return SightArea{ID: in.ID, SourceID: in.SourceID, Name: in.Name, Ref: in.Ref, Center: in.Center, RadiusFeet: in.RadiusFeet, Told: in.Told}, nil
 }
 
 // AddSightArea opens one runtime area and tells its story at once: every
 // member whose placement the area holds is told it entered, with the area's
-// own membership label. An area without a membership label obscures sight
-// and tells nobody anything.
+// Told words. An area that tells nothing tells nobody anything.
 //
 // TELLING IS IMMEDIATE, SO ORDER IS THE CALLER'S. The beats append when the
 // area is applied, never held for later, so a save or a step cannot lose or
@@ -69,8 +72,8 @@ func (in *SightAreaInput) area() (SightArea, error) {
 // that caused it (the cast, the broken concentration), and the story then
 // reads cause before membership.
 //
-// Errors: ErrNilInput; ErrInvalidData for an invalid identity, radius or
-// partial membership label, or an id already open; any error reading the
+// Errors: ErrNilInput; ErrInvalidData for an invalid identity or radius,
+// Told words under no Ref, or an id already open; any error reading the
 // roster's placement or the sight answer the audience is told by, with the
 // area set and the story untouched.
 func (e *Encounter) AddSightArea(in *SightAreaInput) error {
@@ -174,14 +177,14 @@ func sightAreasDataFrom(in map[string]SightArea) []SightAreaData {
 	out := make([]SightAreaData, 0, len(ids))
 	for _, id := range ids {
 		a := in[id]
-		out = append(out, SightAreaData{ID: a.ID, SourceID: a.SourceID, Name: a.Name, Ref: a.Ref, MembershipRef: a.MembershipRef, MembershipName: a.MembershipName, MembershipSourceID: a.MembershipSourceID, Center: PositionData{X: a.Center.X, Y: a.Center.Y}, RadiusFeet: a.RadiusFeet})
+		out = append(out, SightAreaData{ID: a.ID, SourceID: a.SourceID, Name: a.Name, Ref: a.Ref, Told: a.Told, Center: PositionData{X: a.Center.X, Y: a.Center.Y}, RadiusFeet: a.RadiusFeet})
 	}
 	return out
 }
 func sightAreasFromData(in []SightAreaData) map[string]SightArea {
 	out := make(map[string]SightArea, len(in))
 	for _, d := range in {
-		out[d.ID] = SightArea{ID: d.ID, SourceID: d.SourceID, Name: d.Name, Ref: d.Ref, MembershipRef: d.MembershipRef, MembershipName: d.MembershipName, MembershipSourceID: d.MembershipSourceID, Center: spatial.Position{X: d.Center.X, Y: d.Center.Y}, RadiusFeet: d.RadiusFeet}
+		out[d.ID] = SightArea{ID: d.ID, SourceID: d.SourceID, Name: d.Name, Ref: d.Ref, Told: d.Told, Center: spatial.Position{X: d.Center.X, Y: d.Center.Y}, RadiusFeet: d.RadiusFeet}
 	}
 	return out
 }
@@ -217,8 +220,8 @@ func validateSightAreasData(in []SightAreaData) error {
 			return fmt.Errorf("duplicate sight area %q: %w", d.ID, ErrInvalidData)
 		}
 		seen[d.ID] = true
-		if (d.MembershipRef == "") != (d.MembershipName == "") || (d.MembershipRef == "") != (d.MembershipSourceID == "") {
-			return fmt.Errorf("invalid sight area %q membership metadata: %w", d.ID, ErrInvalidData)
+		if d.Told != "" && d.Ref == "" {
+			return fmt.Errorf("invalid sight area %q: told under no ref: %w", d.ID, ErrInvalidData)
 		}
 	}
 	return nil

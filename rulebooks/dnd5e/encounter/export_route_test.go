@@ -123,7 +123,7 @@ func (e *Encounter) ExportedSeesFrom(observer MemberID, cell spatial.Position, s
 		return false, err
 	}
 	positions := map[MemberID]spatial.Position{observer: cell, subject: at}
-	return e.newSightReach(positions, ranges).Reaches("sight", observer, subject), nil
+	return e.newSightReach(positions, ranges, nil).Reaches("sight", observer, subject), nil
 }
 
 // ExportedFloodsComputed is how many distance fields this run has flooded.

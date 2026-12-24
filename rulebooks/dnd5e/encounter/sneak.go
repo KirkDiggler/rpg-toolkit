@@ -435,7 +435,11 @@ func (e *Encounter) placedSightReach() (sightReach, error) {
 		}
 	}
 
-	return e.newSightReach(positions, ranges), nil
+	veils, err := e.veilsOf(ranges, e.sightAreas)
+	if err != nil {
+		return sightReach{}, err
+	}
+	return e.newSightReach(positions, ranges, veils), nil
 }
 
 // watchersIn is every placed non-player among ids, sorted: the members a

@@ -2406,6 +2406,12 @@ func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDe
 	if err != nil {
 		return nil, err
 	}
+	// And how each standing place bears on each member's sight, from the
+	// same reading ([Veils]): asked once a pass, only while a place stands.
+	veils, err := e.veilsOf(reach, e.sightAreas)
+	if err != nil {
+		return nil, err
+	}
 
 	// EVERY LOOK COVERS WHAT CHANGED SINCE THE LAST ONE (rpg-project#762):
 	// the observers asked for, and every member within sight of a cell
@@ -2617,7 +2623,7 @@ func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDe
 	// ANSWER — with nothing here moving — which is exactly the promise
 	// [Standing] makes about hit points. All of it lives in [sightReach] now,
 	// which is the only thing in this pass that knows what a wall is.
-	geometry := e.newSightReach(positions, reach)
+	geometry := e.newSightReach(positions, reach, veils)
 
 	// THE STEALTH JUDGEMENT, BEFORE ANY COPY OF THE REACH (sneak.go, design
 	// R10/R11). appendMutablePresences copies the geometry into the

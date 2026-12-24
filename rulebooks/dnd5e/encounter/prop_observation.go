@@ -297,7 +297,11 @@ func (e *Encounter) subjectSeers(subject core.EntityID, actor MemberID, mustSeeA
 			positions[member] = cell
 		}
 	}
-	geometry := e.newSightReach(positions, ranges)
+	veils, err := e.veilsOf(ranges, e.sightAreas)
+	if err != nil {
+		return nil, err
+	}
+	geometry := e.newSightReach(positions, ranges, veils)
 	_, reach, err := e.appendMutablePresences(nil, geometry)
 	if err != nil {
 		return nil, err

@@ -1,6 +1,8 @@
 package encounter
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -21,9 +23,8 @@ import (
 // [Encounter.sightAreaTransitions], so a step and an area change cannot
 // disagree about who entered, who left and who saw the area end.
 //
-// The labels are content's: the area carries its MembershipRef, Name and
-// SourceID as the spell declared them, and this module interprets geometry
-// only (C1).
+// The words are content's: the area carries its Told words and Ref as the
+// cast declared them, and this module interprets geometry only (C1).
 
 type sightAreaTransition struct {
 	payload  []byte
@@ -72,10 +73,9 @@ func (e *Encounter) sightAreaTransitions(
 	for _, id := range ids {
 		was, hadWas := before[id]
 		now, hasNow := after[id]
-		in := hadWas && was.MembershipRef != "" && e.inSightArea(was, from)
-		is := hasNow && now.MembershipRef != "" && e.inSightArea(now, to)
-		same := hadWas && hasNow &&
-			was.MembershipRef == now.MembershipRef && was.MembershipSourceID == now.MembershipSourceID
+		in := hadWas && was.Told != "" && e.inSightArea(was, from)
+		is := hasNow && now.Told != "" && e.inSightArea(now, to)
+		same := hadWas && hasNow && was.Ref == now.Ref && was.Told == now.Told
 		if in && (!is || !same) {
 			reason := "left area"
 			if !same {
@@ -148,7 +148,7 @@ func (e *Encounter) makeSightAreaTransition(member MemberID, area SightArea, ent
 		kind = ResultConditionApplied
 	}
 	result, err := e.prepareActivationResult("area membership", 0, ActivationResult{
-		Kind: kind, Address: &ConditionAddress{MemberID: member, ConditionKey: ConditionKey{ConditionRef: area.MembershipRef, SourceID: area.MembershipSourceID}}, Name: area.MembershipName, Reason: reason,
+		Kind: kind, Address: &ConditionAddress{MemberID: member, ConditionKey: ConditionKey{ConditionRef: area.Ref, SourceID: toldSourceID(area.ID)}}, Name: area.Told, Reason: reason,
 	})
 	if err != nil {
 		return sightAreaTransition{}, err
@@ -158,6 +158,10 @@ func (e *Encounter) makeSightAreaTransition(member MemberID, area SightArea, ent
 		return sightAreaTransition{}, err
 	}
 	ranges, err := e.sightNow()
+	if err != nil {
+		return sightAreaTransition{}, err
+	}
+	veils, err := e.veilsOf(ranges, before, after)
 	if err != nil {
 		return sightAreaTransition{}, err
 	}
@@ -174,10 +178,10 @@ func (e *Encounter) makeSightAreaTransition(member MemberID, area SightArea, ent
 			continue
 		}
 		positions[member] = from
-		beforeReach := sightReach{positions: positions, cells: ranges, canvas: e.canvas, areas: before}
+		beforeReach := sightReach{positions: positions, cells: ranges, canvas: e.canvas, areas: before, veils: veils}
 		visibleBefore := beforeReach.Reaches("sight", observer, member)
 		positions[member] = to
-		afterReach := sightReach{positions: positions, cells: ranges, canvas: e.canvas, areas: after}
+		afterReach := sightReach{positions: positions, cells: ranges, canvas: e.canvas, areas: after, veils: veils}
 		if visibleBefore || afterReach.Reaches("sight", observer, member) {
 			audience = append(audience, observer)
 		}
@@ -188,4 +192,12 @@ func (e *Encounter) makeSightAreaTransition(member MemberID, area SightArea, ent
 func (e *Encounter) appendSightAreaTransition(transition sightAreaTransition) error {
 	_, err := e.appendBeat(&record.AppendInput{At: uint64(e.clock.ToData().HighWater), Audience: transition.audience, Tags: map[string]string{"tag": "outcome"}, Payload: transition.payload})
 	return err
+}
+
+// toldSourceID is the opaque source a told beat names the area by: a digest
+// of the area's id, so a beat others hear never spells the id (a caster's
+// "<caster>/concentration", a cast's link).
+func toldSourceID(areaID string) string {
+	sum := sha256.Sum256([]byte(areaID))
+	return hex.EncodeToString(sum[:16])
 }

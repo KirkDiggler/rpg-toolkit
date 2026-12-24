@@ -121,7 +121,7 @@ func TestASightPassComputesItsSharedAnswersOnceForEveryWatcher(t *testing.T) {
 		positions[id], _ = enc.canvas.GetEntityPosition(string(id))
 		cells[id] = 60
 	}
-	reach := enc.newSightReach(positions, cells)
+	reach := enc.newSightReach(positions, cells, nil)
 
 	opacity, placements := f.originOpacityComputed, f.placedCellsComputed
 	end := f.beginSightPass()

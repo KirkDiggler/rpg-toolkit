@@ -127,7 +127,7 @@ func unlearned(t *testing.T, enc *Encounter, observer MemberID) []spatial.Positi
 			positions[id] = at
 		}
 	}
-	reach := enc.newSightReach(positions, cells)
+	reach := enc.newSightReach(positions, cells, nil)
 	hidden := enc.hiddenFrom(observer)
 	known := enc.world.knownCells(observer)
 	var out []spatial.Position
