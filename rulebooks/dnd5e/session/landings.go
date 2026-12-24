@@ -409,7 +409,8 @@ func retaliationUnit(r *resolution.RetaliationOutcome, told concentration) (*enc
 
 // openWindow poses a pause through [poseWindow] and tells the roll-window
 // beat that asks, where the story has one: a player's own attack paused on
-// its d20, and a cast's save offered a die with no choices. Every other
+// its d20, a status's offer on a roll ([resolution.PauseStatusOffer] with
+// Ask.Roll set), and a cast's save offered a die with no choices. Every other
 // window is told by the composition's own beats.
 // errNoWindow is openWindow's news that this story kind poses no roll
 // window — the caller resumes without a beat (#2220: an error may carry the
@@ -435,6 +436,21 @@ func openWindow(
 			Roll:           ask.Roll,
 			Total:          ask.Total,
 		})
+	case pause.Kind == resolution.PauseStatusOffer && ask.Roll != 0:
+		// A STATUS'S OFFER ON A ROLL (Guidance, Resistance, Bardic
+		// Inspiration on `rolled`) is a roll window, asked of whoever the
+		// status names. The presentation id is the attacker's own throw, so
+		// it rides only when the attacker is the one asked.
+		in := &encounter.RollWindowInput{
+			Audience: encounter.MemberID(ask.Audience),
+			Offer:    offer,
+			Roll:     ask.Roll,
+			Total:    ask.Total,
+		}
+		if story.Kind == storyAttack && ask.Audience == story.Attacker {
+			in.PresentationID = story.PresentationID
+		}
+		return enc.RecordRollWindow(in)
 	case story.Kind == storyCast && len(ask.Offer.Choices) == 0:
 		return enc.RecordRollWindow(&encounter.RollWindowInput{
 			Audience: encounter.MemberID(ask.Audience),
