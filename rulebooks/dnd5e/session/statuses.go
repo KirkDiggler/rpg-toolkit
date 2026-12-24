@@ -307,6 +307,9 @@ type statusLanding struct {
 	// ([resolution.OnStatuses]): its count is the status's own, never the grant's
 	// until.
 	onStatuses bool
+	// carried is the giving whose when-given acts this verb carries out
+	// ([landing.Carried]).
+	carried whenGivenCarried
 }
 
 // given reports whether the receiver's answer is carried out. An ignored
@@ -842,7 +845,7 @@ func (m *Manager) giveStatusGroup(
 }
 
 func (m *Manager) landStatus(ctx context.Context, scope *writeScope, grant encounter.StatusGrant, status *statusLanding) error {
-	l := &landing{Live: scope.enc}
+	l := &landing{Live: scope.enc, Carried: status.carried}
 	if len(status.told) != 0 {
 		l.Record = tellGivenRecord(status.told)
 	}
@@ -1001,18 +1004,6 @@ func (m *Manager) askGivingOnStatuses(
 	if giveErr != nil {
 		return nil, statusGivingRefusal(giveErr, g, len(granted)), nil
 	}
-	// Every act the giving's own interaction asked for is landed or
-	// refused ([landActs]); its receivers' when-given acts are this verb's
-	// to carry out, over their answers ([carryOutTogether]).
-	carried := whenGivenCarried{Status: g.Grant.ID}
-	for _, receiver := range granted {
-		carried.Holders = append(carried.Holders, string(receiver.Member))
-	}
-	if out.Resolved != nil {
-		if err := landActs(scope.enc, carried, out.Resolved.Acts); err != nil {
-			return nil, nil, err
-		}
-	}
 	answers, err := readStatusAnswersOnStatuses(granted, shape, keeper, application, out)
 	return answers, nil, err
 }
@@ -1028,7 +1019,13 @@ func readStatusAnswersOnStatuses(
 		return nil, fmt.Errorf("status %q: rules answered for %d of %d receivers", granted[0].Grant.ID, len(out.Receivers), len(granted))
 	}
 	landing := &statusLanding{resolved: out.Resolved, keeper: keeper, application: application,
-		holdsNothing: shape.HoldsNothing, onStatuses: true}
+		holdsNothing: shape.HoldsNothing, onStatuses: true,
+		// Its receivers' when-given acts are this verb's to carry out, over
+		// their answers ([carryOutTogether]).
+		carried: whenGivenCarried{Status: granted[0].Grant.ID}}
+	for _, receiver := range granted {
+		landing.carried.Holders = append(landing.carried.Holders, string(receiver.Member))
+	}
 	asked := make([]askedStatus, len(granted))
 	first := -1
 	for i, answer := range out.Receivers {
@@ -1180,7 +1177,13 @@ func readStatusAnswers(
 	if len(answers) != len(granted) {
 		return nil, fmt.Errorf("status %q: rules answered for %d of %d receivers", granted[0].Grant.ID, len(answers), len(granted))
 	}
-	landing := &statusLanding{resolved: out.Resolved, keeper: keeper, application: application, holdsNothing: compiled.HoldsNothing}
+	landing := &statusLanding{resolved: out.Resolved, keeper: keeper, application: application, holdsNothing: compiled.HoldsNothing,
+		// Its receivers' when-given acts are this verb's to carry out, over
+		// their answers ([carryOutTogether]).
+		carried: whenGivenCarried{Status: granted[0].Grant.ID}}
+	for _, receiver := range granted {
+		landing.carried.Holders = append(landing.carried.Holders, string(receiver.Member))
+	}
 	asked := make([]askedStatus, len(granted))
 	first := -1
 	for i, answer := range answers {

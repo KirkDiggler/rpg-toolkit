@@ -546,7 +546,16 @@ func (m *Manager) landCheck(
 		// EVERY SHEET THE ANSWER CHANGED IS STORED, between two questions as
 		// at the verdict: a die the answer spent must be gone from the sheet
 		// the next answer loads, and the cast that kept it up must be told.
+		takes, err := checkActs(whenGivenCarried{}, out.Acts)
+		if err != nil {
+			return err
+		}
 		if err := m.saveCheckDirty(ctx, scope, out); err != nil {
+			return err
+		}
+		// WHAT THE ANSWER TOOK is told at once: the check's own beat, or the
+		// next question's window, is what it caused, and comes after.
+		if err := recordTakes(scope.enc, takes); err != nil {
 			return err
 		}
 		if out.Posed == nil {

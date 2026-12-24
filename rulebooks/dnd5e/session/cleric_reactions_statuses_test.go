@@ -374,6 +374,7 @@ func (s *CastSuite) TestWrathMonsterTurnReloadResumesWithoutSecondStrikeOnStatus
 	s.Equal(2, s.usesLeft("cleric", "wrath_of_the_storm"))
 	taken := s.requireTakenBy("wrath_of_the_storm", "Wrath of the Storm")
 	s.Less(taken.Seq, s.firstSeq(encounter.BeatSaved), "the take is told ahead of the save it caused")
+	s.requireTriggerTakeConsequence(taken, encounter.BeatSaved, string(encounter.OutcomeStruck))
 	s.Nil(s.encounters.byID["sess"].Pause)
 	turn, err := s.mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "cleric"})
 	s.Require().NoError(err)
@@ -408,6 +409,8 @@ func (s *CastSuite) TestWrathAfterSpellAttackRecordsOneCastAndReactionOnStatuses
 	s.Len(s.beats(encounter.BeatSaved), 1, "the one reaction's save is told once")
 	taken := s.requireTakenBy("wrath_of_the_storm", "Wrath of the Storm")
 	s.Less(taken.Seq, s.firstSeq(encounter.BeatSaved), "the take is told ahead of the save it caused")
+	s.requireTriggerTakeConsequence(taken, encounter.BeatSaved, encounter.BeatCast)
+	s.requireTriggerTakeConsequence(taken, encounter.BeatSaved, string(encounter.OutcomeStruck))
 }
 
 // TestAWalkThatPausesOnItsSecondReactionTellsBothOnStatuses is
@@ -683,6 +686,44 @@ func (s *CastSuite) firstSeq(names ...string) uint64 {
 	return told[0].Seq
 }
 
+// requireTriggerTakeConsequence requires the story order a take reads in:
+// the last beat named one of triggers before the first beat named
+// consequence (the beat the take answered), then the take, then that
+// consequence (what it caused).
+func (s *CastSuite) requireTriggerTakeConsequence(taken witnessed, consequence string, triggers ...string) {
+	s.T().Helper()
+	caused := beatsNamed(storyBeats(s.T(), s.mgr, "sess", "cleric"), consequence)
+	s.Require().NotEmpty(caused, "a %s beat", consequence)
+	var answered *witnessed
+	for _, beat := range beatsNamed(storyBeats(s.T(), s.mgr, "sess", "cleric"), triggers...) {
+		if beat.Seq < caused[0].Seq {
+			answered = &beat
+		}
+	}
+	s.Require().NotNil(answered, "a %v beat before the %s", triggers, consequence)
+	s.Less(answered.Seq, taken.Seq, "the take reads after the %s it answers", answered.Beat)
+	s.Less(taken.Seq, caused[0].Seq, "the take reads before the %s it caused", consequence)
+}
+
+// TestAWalkersWrathReadsAfterTheHitAndBeforeItsSaveOnStatuses: movement's
+// order. The second skeleton's swing at the walker hits; her Wrath of the
+// Storm, taken on the resume, reads after that hit and before the save it
+// caused.
+func (s *CastSuite) TestAWalkersWrathReadsAfterTheHitAndBeforeItsSaveOnStatuses() {
+	s.sceneWithSecondSkeleton(s.tempestSheet(), 1, 1, 15, 3, 3, 3, 3, 3, 3, 3, 3)
+	s.onStatuses()
+	ctx := context.Background()
+	out, err := s.mgr.Move(ctx, &session.MoveInput{Session: "sess", Member: "cleric",
+		DeclarationID: currentMoveID(s.T(), s.mgr, "sess", "cleric"), Path: []spatial.Position{{X: 0, Y: 1}}})
+	s.Require().NoError(err)
+	s.Require().Equal(session.MovementPaused, out.Status)
+	row := s.statusReactRow("cleric", "wrath_of_the_storm")
+	_, err = s.mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Take(wrathThunder)})
+	s.Require().NoError(err)
+	taken := s.requireTakenBy("wrath_of_the_storm", "Wrath of the Storm")
+	s.requireTriggerTakeConsequence(taken, encounter.BeatSaved, string(encounter.OutcomeStruck))
+}
+
 // TestAnUnseatedClericsWrathIsTakenAtOnceAndToldOnStatuses: with no seat
 // (nobody to ask), the skeleton's hit on the cleric does not pause; her
 // Wrath of the Storm is taken inside the call (its first choice), one use
@@ -699,6 +740,7 @@ func (s *CastSuite) TestAnUnseatedClericsWrathIsTakenAtOnceAndToldOnStatuses() {
 	s.Equal(2, s.usesLeft("cleric", "wrath_of_the_storm"))
 	taken := s.requireTakenBy("wrath_of_the_storm", "Wrath of the Storm")
 	s.Less(taken.Seq, s.firstSeq(encounter.BeatSaved), "the take is told ahead of the save it caused")
+	s.requireTriggerTakeConsequence(taken, encounter.BeatSaved, string(encounter.OutcomeStruck))
 }
 
 // requireWrathChoicesInTheirOwnWords requires a Wrath of the Storm row's two

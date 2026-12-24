@@ -372,9 +372,6 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		Participants: cast,
 		Machine:      machine,
 		Cost:         cost,
-		// A thing's status's when-given acts are carried out below, after
-		// the beat ([carryOutTogether]).
-		Carried: carriedBy(selected.declaration.Ability.Giver != nil, in.Member, givingID),
 	})
 	if err != nil {
 		return nil, activateRefusal(err)
@@ -405,6 +402,9 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 				activated.Effects, out.Ended, told, thingGiving, activated.StartedOver)
 		},
 		RecordTellsEnded: true,
+		// A thing's status's when-given acts are carried out below, after
+		// the beat ([carryOutTogether]).
+		Carried: carriedBy(selected.declaration.Ability.Giver != nil, in.Member, givingID),
 		// A THING'S STATUS DOES WHAT IT DOES WHEN GIVEN after it is told, as a
 		// line's giving does ([carryOutTogether]): its words, fades, rounds
 		// and relocation are the caller's pieces the rules report

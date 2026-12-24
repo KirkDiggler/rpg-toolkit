@@ -422,6 +422,11 @@ func (m *Manager) Unlock(ctx context.Context, in *UnlockInput) (*UnlockOutput, e
 		if verr != nil {
 			return nil, fmt.Errorf("unlock %q: %w", in.Door, verr)
 		}
+		// WHAT THE CHECK TOOK is told first: the lock's beat, or the window
+		// the check poses, is what it caused ([recordTakes]).
+		if err := recordTakes(scope.enc, outcome.Takes); err != nil {
+			return nil, fmt.Errorf("unlock %q: %w", in.Door, err)
+		}
 
 		// THE ATTEMPT STOPPED TO ASK. The checker holds something that could
 		// join the roll — Guidance is the first — and resolution posed

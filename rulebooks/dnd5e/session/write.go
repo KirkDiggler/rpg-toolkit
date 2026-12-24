@@ -1137,6 +1137,9 @@ func (s *writeScope) frozen() error {
 // and the sequence boundary separating what was already recorded from what this
 // verb records.
 type writeScope struct {
+	// heldTakes are the offers a check took, kept until the verb tells them
+	// ahead of the beat the check lands ([writeScope.holdTakes]).
+	heldTakes []resolution.TakenOffer
 	// explorationSharing is each staged member's resolved discovery audience,
 	// written once by prepareExploration from the host's character
 	// configuration and read by joinInputFor. A missing entry is private.
@@ -1568,6 +1571,13 @@ func (m *Manager) commitPace(ctx context.Context, scope *writeScope) (SaveReport
 // final closes the act and, under the fence, marks the verb's save as landed
 // (checkpointFence.saved); a pace commit does neither.
 func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (SaveReport, DeliveryReport, error) {
+	// AN OFFER A CHECK TOOK INSIDE AN ENCOUNTER CALL ([checkSeam]) is told
+	// now, never dropped: the seam answers mid-call and cannot append to the
+	// encounter that called it ([writeScope.holdTakes]).
+	if err := scope.tellHeldTakes(); err != nil {
+		report := SaveReport{Written: append([]string(nil), scope.written...)}
+		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
+	}
 	// NO WAITING ROLL OUTLIVES WHAT IT ASKED ABOUT (rpg-project#989): each open
 	// check window is asked again of the encounter, and one that lost reach or
 	// sight settles now, kept, while one that can no longer land is closed with
