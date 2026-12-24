@@ -287,16 +287,15 @@ type LoadOutput struct {
 // whatever [Game.Give] refuses, on a saved resource the status no longer
 // declares, and on a count outside 0 to its Max.
 //
-// A saved world status ([IsWorldID]) loads INERT rather than failing when
-// its entry is not on the game's world list ([IsGone]), or when its entry
-// is there and compiles but what it was saved with no longer fits it (a
-// count for a resource it no longer declares, a hole it no longer has or
-// a key it no longer reads, a value of the wrong kind, a count outside its
-// bounds: anything this load or [Game.Give] refuses of the saved data;
-// [IsChanged]). A world entry is edited while games run, and one
-// creature's stale status must not refuse every verb that loads her. An
-// entry that does not compile at all is refused, as are a rulebook's or a
-// site's status the game does not have or that does not fit.
+// A world's list is edited while games run, so nothing a held world
+// status ([IsWorldID]) can meet on load may fail its holder's load: one
+// creature's stale status must never refuse every verb that loads her. It
+// loads INERT instead ([InertOf], [Inert]) when its entry is not on the
+// list ([InertGone]), is there and does not compile ([InertBroken]), or
+// compiles but no longer fits what it was saved with ([InertChanged]:
+// anything this load or [Game.Give] refuses of the saved data). A
+// rulebook's or a site's status the game does not have, or that does not
+// fit, is still refused.
 func (g *Game) Load(in *LoadInput) (*LoadOutput, error) {
 	if in == nil {
 		return nil, errors.New("status: a load needs an input")
@@ -306,15 +305,15 @@ func (g *Game) Load(in *LoadInput) (*LoadOutput, error) {
 		_, ok, err := g.lookup(saved.ID)
 		switch {
 		case err != nil:
+			return &LoadOutput{Status: inert(saved, InertBroken)}, nil
 		case !ok:
-			return &LoadOutput{Status: inert(saved, GoneDetail)}, nil
-		default:
-			out, err := g.load(saved)
-			if err != nil {
-				return &LoadOutput{Status: inert(saved, ChangedDetail)}, nil
-			}
-			return out, nil
+			return &LoadOutput{Status: inert(saved, InertGone)}, nil
 		}
+		out, err := g.load(saved)
+		if err != nil {
+			return &LoadOutput{Status: inert(saved, InertChanged)}, nil
+		}
+		return out, nil
 	}
 	return g.load(saved)
 }

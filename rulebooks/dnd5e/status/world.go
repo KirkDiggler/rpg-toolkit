@@ -236,26 +236,48 @@ func CheckWorld(words map[string]json.RawMessage, id string) []error {
 	return g.check(ids)
 }
 
-// GoneDetail is the Detail of a held world status whose entry is not on
-// the game's world list ([IsGone]): what a reader shows in its place.
-const GoneDetail = "gone from the world's list"
+// InertReason is why a held world status loaded inert ([Game.Load]): a
+// world's list is edited while games run, so nothing a held world status
+// can meet on load may fail its holder's load. Each reason is shown in the
+// status's Detail ([InertOf], [View]'s Inert).
+type InertReason string
 
-// ChangedDetail is the Detail of a held world status whose entry was
-// changed on the world's list so that what it was saved with no longer
-// fits ([IsChanged]): what a reader shows in its place.
-const ChangedDetail = "changed on the world's list since it was given: what it holds no longer fits"
+const (
+	// InertGone is a world status whose entry is not on the list: it plays
+	// again when its entry returns.
+	InertGone InertReason = "gone"
+	// InertChanged is a world status whose entry is on the list and
+	// compiles, but no longer fits what the status was saved with (a count
+	// for a resource it no longer declares, a hole it no longer has or a
+	// key it no longer reads, a value of the wrong kind, a count out of
+	// bounds): it plays again when an edit fits it.
+	InertChanged InertReason = "changed"
+	// InertBroken is a world status whose entry is on the list and does
+	// not compile: it plays again when the entry is mended. A giving of
+	// such an entry is refused at the giving.
+	InertBroken InertReason = "broken"
+)
 
-// inert is saved as an inert status, its Detail detail ([GoneDetail] or
-// [ChangedDetail]): titled by its id, with no effect and no ending, so it
-// answers nothing, hears nothing and never ends of itself; its link, what
-// it was given with, its marks and what each resource had left kept as
-// they were saved, so [ToData] saves it unchanged and it plays again, as
-// it was, once its entry fits it again. While the entry is gone a giving
-// of it is refused ([ErrNotInGame]); while the entry is there but changed,
-// a giving of it is a giving of the entry as it now is, beside or in place
-// of the inert copy as the entry's again says.
-func inert(saved Data, detail string) Status {
-	st := Status{Name: saved.ID, Title: saved.ID, Detail: detail, Link: saved.Link, Given: saved.With, Again: effects.Ignore}
+// inertDetails is each reason's words, the inert status's Detail.
+var inertDetails = map[InertReason]string{
+	InertGone:    "gone from the world's list",
+	InertChanged: "changed on the world's list since it was given: what it holds no longer fits",
+	InertBroken:  "its entry on the world's list does not compile",
+}
+
+// inert is saved as an inert status, for why: titled by its id, its Detail
+// why's words, with no effect and no ending, so it answers nothing, hears
+// nothing and never ends of itself; its link, what it was given with, its
+// marks and what each resource had left kept as they were saved, so
+// [ToData] saves it unchanged and it plays again, as it was, once its
+// entry is there, compiles and fits it. While the entry is gone a giving
+// of it is refused ([ErrNotInGame]); while it does not compile a giving is
+// refused with the compiler's words; while it has changed, a giving is a
+// giving of the entry as it now is, beside or in place of the inert copy
+// as the entry's again says (a "refused" entry counts the inert copy as
+// held).
+func inert(saved Data, why InertReason) Status {
+	st := Status{Name: saved.ID, Title: saved.ID, Detail: inertDetails[why], Link: saved.Link, Given: saved.With, Again: effects.Ignore}
 	for _, name := range slices.Sorted(maps.Keys(saved.Have)) {
 		if st.Resources == nil {
 			st.Resources = pools.Pool{}
@@ -272,48 +294,36 @@ func inert(saved Data, detail string) Status {
 	return st
 }
 
-// IsGone is whether st is a held world status whose entry was not on the
-// world list it was loaded from ([Game.Load] loads it inert): a reader
-// shows it as gone ([View]'s Gone), never as a working status. Whether it
-// then ends, and is told, or waits for its entry to return is the host's.
-func IsGone(st Status) bool {
-	return isInert(st, GoneDetail)
+// InertOf is why st, a held status, was loaded inert, and whether it was:
+// false for every status that plays. A reader shows an inert one as what
+// its reason says, never as a working status; whether it then ends, and
+// is told, or waits for its entry is the host's.
+func InertOf(st Status) (InertReason, bool) {
+	if !IsWorldID(st.Name) || len(st.Effects) > 0 || len(st.Ends) > 0 {
+		return "", false
+	}
+	for why, detail := range inertDetails {
+		if st.Detail == detail {
+			return why, true
+		}
+	}
+	return "", false
 }
 
-// IsChanged is whether st is a held world status whose entry is on the
-// list it was loaded from but no longer fits what st was saved with
-// ([Game.Load] loads it inert): a reader shows it as changed ([View]'s
-// Changed), never as a working status. Whether it then ends, and is told,
-// or waits for an edit that fits is the host's.
-func IsChanged(st Status) bool {
-	return isInert(st, ChangedDetail)
+// InertStatus is one held status loaded inert: its id and why.
+type InertStatus struct {
+	ID  string
+	Why InertReason
 }
 
-// isInert is whether st is a world status loaded inert with detail.
-func isInert(st Status, detail string) bool {
-	return IsWorldID(st.Name) && st.Detail == detail && len(st.Effects) == 0 && len(st.Ends) == 0
-}
-
-// Gone is the ids of every status in held that [IsGone], in order: the
-// list a host reads after [Game.LoadHeld] to end them, tell of them, or
-// leave them until their entries return. Nil when none is.
-func Gone(held Held) []string {
-	return idsWhere(held, IsGone)
-}
-
-// Changed is the ids of every status in held that [IsChanged], in order:
-// the list a host reads after [Game.LoadHeld] to end them, tell of them,
-// or leave them until an edit fits them again. Nil when none is.
-func Changed(held Held) []string {
-	return idsWhere(held, IsChanged)
-}
-
-// idsWhere is the ids of the statuses in held that is says, in order.
-func idsWhere(held Held, is func(Status) bool) []string {
-	var out []string
+// Inert is every status in held loaded inert ([InertOf]), in order: the
+// list a host reads after [Game.LoadHeld] to end them and tell of them,
+// or to leave them until their entries play again. Nil when none is.
+func Inert(held Held) []InertStatus {
+	var out []InertStatus
 	for _, st := range held {
-		if is(st) {
-			out = append(out, st.Name)
+		if why, ok := InertOf(st); ok {
+			out = append(out, InertStatus{ID: st.Name, Why: why})
 		}
 	}
 	return out
