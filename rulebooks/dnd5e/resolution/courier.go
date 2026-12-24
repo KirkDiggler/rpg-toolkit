@@ -548,7 +548,9 @@ func (c *courier) toldAsBreak(g goneRecord) bool {
 //     sheet lost it, and its giving and what it did are told ([Output.Acts]);
 //   - a status a giving started over ([goneRecord.Renewed]): the giving
 //     tells it, started over ([GiveStatusOutcome.StartedOver]);
-//   - a group's record ([isGroupRecord]), bookkeeping no sheet shows;
+//   - a bookkeeping record ([status.IsBookkeeping]): a keeper's record of
+//     a kept giving or a group's record, which a keeper holds to keep a
+//     giving and no creature is under; its ending is the keeper's;
 //   - a hold whose break tells it ([courier.toldAsBreak]); what came off
 //     under it keeps its row, which a host matches to the break's Removed.
 //
@@ -559,7 +561,7 @@ func (c *courier) endedResults() []encounter.ActivationResult {
 	}
 	out := make([]encounter.ActivationResult, 0, len(c.gone))
 	for _, g := range c.gone {
-		if g.Gone.Why == generic.Done || g.Renewed || c.toldAsBreak(g) || isGroupRecord(g.Gone.Status) {
+		if g.Gone.Why == generic.Done || g.Renewed || c.toldAsBreak(g) || status.IsBookkeeping(g.Gone.Status) {
 			continue
 		}
 		out = append(out, encounter.ActivationResult{

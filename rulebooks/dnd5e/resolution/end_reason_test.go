@@ -24,7 +24,8 @@ const keptNextTurnSite = `{
 // TestAKeptRecordsEndingTellsItsReceiversItsReason: the cleric's watch
 // record ends at her next turn, next_turn, and the hero's watch it ends
 // is told with the same word, as the legacy path told a kept giving's
-// receivers; ended by another status's effect (a breaker, not ending)
+// receivers. The record itself is bookkeeping ([status.IsBookkeeping]):
+// its ending is the keeper's and is not told. Ended by another status's effect (a breaker, not ending)
 // they are told "ended", as before.
 func (s *BoundaryStatusesTestSuite) TestAKeptRecordsEndingTellsItsReceiversItsReason() {
 	s.scenes.game = s.scenes.gameOf(keptNextTurnSite)
@@ -34,10 +35,8 @@ func (s *BoundaryStatusesTestSuite) TestAKeptRecordsEndingTellsItsReceiversItsRe
 	out, err := s.cross(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, courierClericID)}},
 		s.scenes.member(heroID, watch), s.scenes.member(courierClericID, record), s.scenes.member(allyID))
 	s.Require().NoError(err)
-	s.ElementsMatch([][3]string{
-		{courierClericID, ref("watch-kept"), "next_turn"},
-		{heroID, ref("watch"), "next_turn"},
-	}, boundaryEnded(out))
+	s.Equal([][3]string{{heroID, ref("watch"), "next_turn"}}, boundaryEnded(out),
+		"the receiver is told; the keeper's record is bookkeeping and is not told")
 
 	out, err = s.scenes.resolve(&courierProbe{at: doused(allyID)},
 		s.scenes.member(heroID, watch), s.scenes.member(courierClericID, record), s.scenes.member(allyID, status.Data{ID: "breaker"}))
