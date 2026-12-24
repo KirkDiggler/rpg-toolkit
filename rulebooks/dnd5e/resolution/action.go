@@ -426,6 +426,11 @@ func (m *castMachine) Start(ctx context.Context, cast *Participants) (Step, erro
 	if callShape(cast) == shapeStatuses {
 		return m.statusStart(ctx, cast)
 	}
+	if m.statusOnly() {
+		// A status-only effect has no condition for this path to deliver:
+		// refused by why the call is here, never run delivering nothing.
+		return nil, requireShape(cast, shapeStatuses)
+	}
 	if len(m.profile.Maintenance) > 0 {
 		if _, err := cast.entity(m.casterID); err != nil {
 			return nil, fmt.Errorf("%w: maintainer %q is absent: %w", ErrBadActivation, m.casterID, err)
@@ -979,6 +984,17 @@ func directiveFor(declared *combatActions.CastMove, casterID string) *MoveDirect
 	}
 }
 
+// statusOnly reports whether the cast carries an effect that gives a
+// status and names no condition, which only the statuses path can give.
+func (m *castMachine) statusOnly() bool {
+	for _, e := range m.profile.Effects {
+		if e.Status != nil && e.Ref == (core.Ref{}) {
+			return true
+		}
+	}
+	return false
+}
+
 // newGatelessCast is a delivery, not a resolution. Nobody resists it, so there
 // is nothing to roll and no policy to apply: the conditions are built here —
 // pure, before the door charges anybody — and published on the interaction's
@@ -1000,6 +1016,12 @@ func newGatelessCast(definition combatActions.Definition, casterID, targetID, op
 	if bound == nil {
 		deliveries = make([]preparedDelivery, 0, len(profile.Effects))
 		for _, effect := range profile.Effects {
+			if effect.Ref == (core.Ref{}) {
+				// A status-only effect names no condition: there is nothing to
+				// prepare, and only the statuses path gives it. A legacy Start
+				// refuses a cast that carries one ([castMachine.Start]).
+				continue
+			}
 			recipientID, counterpartID := casterID, targetID
 			if effect.Recipient == combatActions.CastRecipientTarget {
 				recipientID, counterpartID = targetID, casterID
