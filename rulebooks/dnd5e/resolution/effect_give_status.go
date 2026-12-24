@@ -147,7 +147,7 @@ func (c *courier) activationGiven(mark givingMark, holder, id string) activation
 func givenEffects(c *courier, mark int) []ActivationEffect {
 	var out []ActivationEffect
 	for _, g := range c.given[mark:] {
-		if g.Stopped {
+		if g.untold() {
 			continue
 		}
 		ref := status.RefOf(g.Status).String()

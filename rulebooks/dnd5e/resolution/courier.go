@@ -91,6 +91,15 @@ type givenRecord struct {
 	Stopped                     bool
 }
 
+// untold is whether g is no giving anyone is told, in any list of givings
+// ([givenEffects], [appliedStatuses]): a giving stopped before it landed
+// ([givenRecord.Stopped]), or a bookkeeping record's ([status.IsBookkeeping]),
+// a keeper's record or a group's, which is the giving's own keeping and
+// never a status given. Its endings' twin is [goneRecord.untold].
+func (g givenRecord) untold() bool {
+	return g.Stopped || status.IsBookkeeping(g.Status)
+}
+
 // spoken is what one held status said and did at one firing: its answers
 // to the subject, the dos of the effects that applied and, when it ended,
 // why and what it did as it ended.

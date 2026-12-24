@@ -687,7 +687,7 @@ func (m *castMachine) statusApplied(mark int) []ImposedEffect {
 func appliedStatuses(c *courier, mark int) []ImposedEffect {
 	var applied []ImposedEffect
 	for _, g := range c.given[mark:] {
-		if g.Stopped {
+		if g.untold() {
 			continue
 		}
 		ref := status.RefOf(g.Status)

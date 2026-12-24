@@ -98,3 +98,22 @@ func (s *EffectGiveRoundsTestSuite) TestAKeptStatusGivenUnderNoLinkIsRefused() {
 	s.Contains(err.Error(), bullsID)
 	s.Empty(c.heldBy(data.ID), "nothing is given")
 }
+
+// TestAThingsKeptStatusIsAppliedOnceToItsUser: the quick tonic's Bull's
+// strength lands on its user, who also keeps its record. The activation's
+// effects name the status applied once; the keeper's record is bookkeeping
+// ([status.IsBookkeeping]) and is never told as a status given.
+func (s *EffectGiveRoundsTestSuite) TestAThingsKeptStatusIsAppliedOnceToItsUser() {
+	out := s.use(s.keptTonic(keptBullsBlock))
+
+	outcome, ok := out.Outcome.(ActivationOutcome)
+	s.Require().True(ok)
+	var applied []string
+	for _, e := range outcome.Effects {
+		if e.Kind == EffectConditionApplied {
+			applied = append(applied, e.TargetID+" "+e.Ref)
+		}
+	}
+	s.Equal([]string{activationFighterID + " " + status.RefOf(bullsID).String()}, applied,
+		"Bull's strength is applied once; its record is not a second one")
+}

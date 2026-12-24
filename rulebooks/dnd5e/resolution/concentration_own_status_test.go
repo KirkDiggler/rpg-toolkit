@@ -93,3 +93,22 @@ func (s *GiveStatusStatusesTestSuite) TestAKeptHoldsBreakRemovesNoBookkeepingRec
 	s.Equal([][2]string{{heroID, status.RefOf("guarded").String()}}, removed,
 		"the receiver's Guarded comes off; the keeper's record is not a removal")
 }
+
+// TestAKeptGivingIsAppliedWithoutItsKeepersRecord: the cleric gives
+// Guarded to the hero and keeps its record. The giving's effects name the
+// hero's Guarded (and the cleric's concentrating, her hold, which is no
+// bookkeeping); the cleric's record is bookkeeping and is never told as a
+// status given.
+func (s *GiveStatusStatusesTestSuite) TestAKeptGivingIsAppliedWithoutItsKeepersRecord() {
+	s.ownHoldGame()
+	guarded, err := s.give(GiveStatusInput{Member: heroID, StatusID: "guarded", ApplicationID: "g-1"}, s.party(nil)...)
+	s.Require().NoError(err)
+
+	var applied [][2]string
+	for _, e := range guarded.Effects {
+		applied = append(applied, [2]string{e.RecipientID, e.Ref.String()})
+	}
+	s.Contains(applied, [2]string{heroID, status.RefOf("guarded").String()}, "the hero's Guarded is given")
+	s.NotContains(applied, [2]string{courierClericID, status.RefOf("guarded" + status.KeptSuffix).String()},
+		"the keeper's record is not told as given")
+}
