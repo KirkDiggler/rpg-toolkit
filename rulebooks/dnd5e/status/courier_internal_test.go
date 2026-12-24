@@ -34,6 +34,7 @@ var everyDo = []Do{
 		Says: "Cast shield as a reaction?"},
 	MakeAttack{To: "mover"},
 	DealDamage{Amount: 5, AmountFrom: "damage", Type: Cold, To: "attacker"},
+	DealDamage{Dice: "2d8", Half: true, Type: Thunder, To: "saver"},
 	Stop{},
 	Move{Away: "giver", Feet: "10"},
 	Show{What: "flames", Screen: ScreenWords, Words: "Hic.", Does: "dnd5e:activities:sway", Drawn: "dnd5e:visuals:flames"},

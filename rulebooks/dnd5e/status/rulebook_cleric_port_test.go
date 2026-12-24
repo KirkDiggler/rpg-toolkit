@@ -15,6 +15,7 @@ package status_test
 // | … "out of range" (31 feet) | gap: no fact carries the attacker's distance beyond FacetWithin5ft; until one does, any seen attacker is offered (TestWardingFlareReadsNoDistance) |
 // | … "fog" | ported: TestWardingFlareNeedsToSeeTheAttacker |
 // | … "unknown sight" | ported: TestWardingFlareNeedsToSeeTheAttacker (Depends, nothing offered) |
+// | (no old test) the uses sized by the Wisdom modifier, at least 1 | ported: TestTheUsesAreGiven (the giving's "uses") |
 // | … "exhausted" (no uses) | ported: TestWardingFlareSpendsAUseAndTheReaction (Pay is short, so the courier does not ask) |
 // | … "incapacitated" | courier: the reaction is priced by the courier, which asks Can (CanAct) and does not ask a holder who cannot act; the old down and CanReact checks go the same way |
 // | … "another target" | courier: Attacked is fired only at the target's statuses |
@@ -27,7 +28,7 @@ package status_test
 // | wrath_of_the_storm_test.go TestWrathOfTheStormIsReactionOnly | ported: TestWrathSpendsAUseAndTheReaction (the cost is the turn's reaction); "refuses standalone activation" is machinery as above |
 // | wrath_of_the_storm_test.go TestWrathOfTheStormRoundTripsIdentity | machinery: the feature's saved identity |
 // | wrath_of_the_storm_test.go TestWrathOfTheStormRequiresVisibleAttacker | ported: TestWrathNeedsToSeeTheAttackerWithin5Feet; every offer naming the wrath pool is TestWrathSpendsAUseAndTheReaction |
-// | (no old test) the DC 8 + proficiency + Wisdom, Dexterity save, half on success | ported in part: TestWrathAsksTheAttackerToSave (the save at the given DC); the 2d8 and the half cannot be written (DealDamage has no dice and no half): TestWrathDealsNoAmountYet pins that the steps carry none |
+// | (no old test) the DC 8 + proficiency + Wisdom, Dexterity save, half on success | ported: TestWrathAsksTheAttackerToSave (the save at the given DC) and TestWrathDeals2d8HalfOnASave |
 
 import (
 	"errors"
@@ -59,7 +60,7 @@ type ClericPortSuite struct {
 func TestClericPortSuite(t *testing.T) { suite.Run(t, new(ClericPortSuite)) }
 
 func (s *ClericPortSuite) SetupTest() {
-	g, err := status.NewGame(&status.GameInput{Rulebook: status.ClericStatuses()})
+	g, err := status.NewGame(&status.GameInput{Rulebook: rulebookFamily(s.T(), rulebookCleric)})
 	s.Require().NoError(err)
 	s.game = g
 }
@@ -90,16 +91,37 @@ var (
 	clericThunderOffer   = status.Offer{To: "holder", For: clericThunder, Costs: clericCost(clericWrath)}
 )
 
+// clericWith is with and one use, as the feature gives it to a cleric
+// with Wisdom +1 or less.
+func clericWith(with map[string]any) map[string]any {
+	out := map[string]any{status.NumberUses: 1}
+	for k, v := range with {
+		out[k] = v
+	}
+	return out
+}
+
 func (s *ClericPortSuite) give(id string, with map[string]any) status.Held {
-	return status.Held{given(s.T(), s.game, id, with)}
+	return status.Held{given(s.T(), s.game, id, clericWith(with))}
+}
+
+// The uses are the number given with the status: the Wisdom modifier, at
+// least 1, worked out by the feature. A giving without it is refused.
+func (s *ClericPortSuite) TestTheUsesAreGiven() {
+	for _, id := range []string{clericFlare, clericWrath} {
+		cleric := status.Held{given(s.T(), s.game, id, map[string]any{status.NumberUses: 3, "save_dc": 13})}
+		s.Equal(pools.Resource{Max: 3, Have: 3}, cleric[0].Resources["uses"], id)
+		_, err := s.game.Give(&status.GiveInput{ID: id, With: map[string]any{"save_dc": 13}})
+		s.EqualError(err, id+`: resource "uses" is sized by "uses", and nothing whole was given for it`)
+	}
 }
 
 func (s *ClericPortSuite) TestTheSetIsSound() {
 	s.Empty(s.game.Check())
-	flare := given(s.T(), s.game, clericFlare, nil)
+	flare := given(s.T(), s.game, clericFlare, clericWith(nil))
 	s.Equal("Warding Flare", flare.Title)
 	s.Equal("As a reaction, spend a use to impose disadvantage on an attack roll against you from a creature you can see within 30 feet.", flare.Detail)
-	wrath := given(s.T(), s.game, clericWrath, nil)
+	wrath := given(s.T(), s.game, clericWrath, clericWith(nil))
 	s.Equal("Wrath of the Storm", wrath.Title)
 	s.Equal("As a reaction when a creature you can see within 5 feet hits you, spend a use to deal 2d8 lightning or thunder damage to it. It makes a Dexterity saving throw and takes half damage on a success.", wrath.Detail)
 }
@@ -167,7 +189,7 @@ func (s *ClericPortSuite) TestGivenAgainChangesNothing() {
 		cleric := s.give(id, nil)
 		_, cleric, _, err := cleric.Pay(effects.Cost{id: {"uses": 1}})
 		s.Require().NoError(err)
-		_, after, gone := cleric.Take(given(s.T(), s.game, id, nil))
+		_, after, gone := took(s.T(), cleric, given(s.T(), s.game, id, clericWith(nil)))
 		s.Empty(gone, id)
 		s.Equal([]string{id}, heldNames(after), id)
 		s.Equal(0, after[0].Resources["uses"].Have, "%s: giving it again does not refill the uses", id)
@@ -216,24 +238,20 @@ func (s *ClericPortSuite) TestWrathAsksTheAttackerToSave() {
 		s.Equal([]status.Do{status.AskSave{To: "attacker", Ability: status.Dex, DC: 13, For: want}}, filled, "the DC it was given")
 		s.Empty(asked(cleric, clericChoice(forWhat, status.No)), "a no asks nothing")
 	}
-	_, err := status.FillFor(given(s.T(), s.game, clericWrath, nil), asked(cleric, clericChoice(clericLightning, status.Yes)), nil)
+	_, err := status.FillFor(given(s.T(), s.game, clericWrath, clericWith(nil)), asked(cleric, clericChoice(clericLightning, status.Yes)), nil)
 	s.Error(err, "no DC given: the save cannot be filled")
 }
 
-// The damage is missing: the steps name the type and whom, and no amount.
-func (s *ClericPortSuite) TestWrathDealsNoAmountYet() {
+// 2d8 of the chosen type to the saver: whole on a failed save, half on a
+// passed one. The courier rolls the dice.
+func (s *ClericPortSuite) TestWrathDeals2d8HalfOnASave() {
 	cleric := s.give(clericWrath, map[string]any{"save_dc": 13})
 	for forWhat, kind := range map[effects.Value]effects.Value{clericLightning: status.Lightning, clericThunder: status.Thunder} {
-		for _, save := range []effects.Value{status.Failed, status.Passed} {
+		for save, half := range map[effects.Value]bool{status.Failed: false, status.Passed: true} {
 			dos := asked(cleric, event(status.SaveResult, facts{status.FacetFor: forWhat, status.FacetSave: save}))
-			s.Equal([]status.Do{status.DealDamage{Type: kind, To: "saver"}}, dos, "%s %s", forWhat, save)
+			s.Equal([]status.Do{status.DealDamage{Dice: "2d8", Half: half, Type: kind, To: "saver"}}, dos, "%s %s", forWhat, save)
 		}
 	}
-}
-
-// Joined with the rulebook's other families, the set is still sound.
-func (s *ClericPortSuite) TestJoinsTheRulebook() {
-	g, err := status.NewGame(&status.GameInput{Rulebook: append(status.Rulebook(), status.ClericStatuses()...)})
-	s.Require().NoError(err)
-	s.Empty(g.Check())
+	s.Equal("half of 2d8 thunder damage to saver",
+		status.SayDo(status.DealDamage{Dice: "2d8", Half: true, Type: status.Thunder, To: "saver"}))
 }
