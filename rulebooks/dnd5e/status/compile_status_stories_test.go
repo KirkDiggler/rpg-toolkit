@@ -313,7 +313,7 @@ func (s *CompileStatusStoriesSuite) TestAStatusThatOnlySilences() {
 func (s *CompileStatusStoriesSuite) TestNextTurnAwaitsItsOwnCount() {
 	b := s.bench(compileStatusAuthored{id: "shaken", doc: shaken})
 	b.give("Alice", "Alice", "shaken")
-	s.Equal([]status.Count{{Name: "ends-0", Rounds: 1}}, b.counts["Alice"], "one world round, in or out of a fight")
+	s.Equal([]status.Count{{Name: "ends-0", Rounds: 1, OutsideFight: true}}, b.counts["Alice"], "one world round, for a holder outside a fight")
 	b.hear("Alice", status.Lapsed, effects.Facts{status.FacetCount: "ends-0"}, nil)
 	s.Empty(b.names("Alice"))
 	s.Equal(status.ReasonNextTurn, b.whys("Alice")["shaken"])
@@ -736,7 +736,8 @@ func (s *CompileStatusStoriesSuite) TestNoRoundsToHalve() {
 	b := s.bench(compileStatusAuthored{id: "drunk", doc: drunkHalvesRounds}, compileStatusAuthored{id: "coffee", doc: coffee})
 	b.give("Alice", "Alice", "drunk")
 	b.give("Alice", "Alice", "coffee")
-	s.Empty(b.counts["Alice"], "no count started, none halved")
+	s.Equal([]status.Count{{Name: status.CountRounds, Halve: true}}, b.counts["Alice"], "the coffee asks a halving")
+	s.Empty(b.running["Alice"], "and with no count started, none is halved")
 	s.Contains(b.names("Alice"), "drunk")
 	b.hear("Alice", status.LongRest, nil, nil)
 	s.NotContains(b.names("Alice"), "drunk")

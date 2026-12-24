@@ -632,6 +632,12 @@ const (
 	// that ends it (ends_when_given, and a count of turns or rounds
 	// halved to nothing by a giving); the Given event names which.
 	ReasonGiven effects.Value = "given"
+	// ReasonSaved is a status its holder threw off with a saving throw made:
+	// a giving's until save, or an author's save_when that ends on success.
+	ReasonSaved effects.Value = "saved"
+	// ReasonSaveFailed is a status ended by its holder failing a saving
+	// throw: an author's save_when that ends on failure.
+	ReasonSaveFailed effects.Value = "save_failed"
 )
 
 // reasons are the Why values an ending may write.
@@ -640,5 +646,5 @@ var reasons = map[effects.Value]bool{
 	ReasonRelocated: true, ReasonNextTurn: true, ReasonDroppedToZero: true, ReasonDamaged: true,
 	ReasonExpired: true, ReasonConsumed: true, ReasonDeparted: true, ReasonRecast: true,
 	ReasonMembersEmpty: true, ReasonNoCombatActivity: true, ReasonStoodUp: true, ReasonCured: true,
-	ReasonBroken: true, ReasonGiven: true,
+	ReasonBroken: true, ReasonGiven: true, ReasonSaved: true, ReasonSaveFailed: true,
 }

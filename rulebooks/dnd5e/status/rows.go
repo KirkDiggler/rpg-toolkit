@@ -5,6 +5,7 @@ package status
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
@@ -149,10 +150,15 @@ func SayDo(do Do) string {
 		if do.Halve {
 			return fmt.Sprintf("halves the count %s", do.Name)
 		}
+		rounds := strconv.Itoa(do.Rounds)
 		if do.RoundsFrom != "" {
-			return fmt.Sprintf("counts %s rounds as %s", do.RoundsFrom, do.Name)
+			rounds = do.RoundsFrom
 		}
-		return fmt.Sprintf("counts %d rounds as %s", do.Rounds, do.Name)
+		text := fmt.Sprintf("counts %s rounds as %s", rounds, do.Name)
+		if do.OutsideFight {
+			text += " outside a fight"
+		}
+		return text
 	case LeaveAt:
 		return fmt.Sprintf("left at %d hit points", do.HP)
 	case Heal:

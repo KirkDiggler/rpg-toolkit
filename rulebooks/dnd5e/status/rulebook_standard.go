@@ -88,7 +88,9 @@ var standardPoisoned = Status{
 // standardDodging is dodging as the old code has it (conditions/dodging.go
 // dodgingParts): disadvantage on every attack against its holder, melee or
 // ranged, and advantage on its holder's Dexterity saving throws. It ends at
-// its holder's next turn start and at any rest.
+// its holder's next turn start, after one world round for a holder who
+// takes no turn (outside a fight, or once its fight ends: [nextTurnCounts]),
+// and at any rest.
 //
 // Departure from 5e kept from the old code: it reads no sight. The 5e text
 // gives disadvantage only to "an attacker you can see"; the old code
@@ -101,17 +103,18 @@ var standardDodging = Status{
 	Again:  effects.Replace,
 	Ends: []effects.Ending{
 		{On: []effects.Subject{TurnStart}, Why: ReasonNextTurn},
+		nextTurnLapses(countNextTurn),
 		{On: []effects.Subject{ShortRest}, Why: ReasonRested},
 		{On: []effects.Subject{LongRest}, Why: ReasonRested},
 	},
-	Effects: []Effect{
+	Effects: append(nextTurnCounts(countNextTurn), []Effect{
 		{Name: "harder to hit", On: []effects.Subject{Attacked}, Do: []Do{Mode{Toward: ModeDisadvantage}}},
 		{
 			Name: "dex saves", On: []effects.Subject{Save},
 			When: []effects.When{{FacetAbility: {Dex}}},
 			Do:   []Do{Mode{Toward: ModeAdvantage}},
 		},
-	},
+	}...),
 }
 
 // standardDisengaging is disengaging as the old code has it

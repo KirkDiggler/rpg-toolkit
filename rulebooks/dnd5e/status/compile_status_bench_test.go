@@ -44,6 +44,9 @@ type compileStatusBench struct {
 	// running is world time's counts on each holder, by name: what a
 	// Count step started, halved by a Count with Halve.
 	running map[string]map[string]int
+	// fighting is who is in a fight's turn order, not on the world clock:
+	// world time starts no OutsideFight count for them.
+	fighting map[string]bool
 }
 
 // newCompileStatusBench compiles every status with CompileStatus into one
@@ -52,7 +55,8 @@ type compileStatusBench struct {
 func newCompileStatusBench(r *require.Assertions, authored ...compileStatusAuthored) *compileStatusBench {
 	b := &compileStatusBench{r: r, out: map[string]*status.CompileStatusOutput{}, held: map[string]status.Held{},
 		rolls: map[string][]int{}, counts: map[string][]status.Count{}, asked: map[string][]status.AskSave{},
-		acts: map[string][]status.Do{}, gone: map[string][]effects.Gone{}, running: map[string]map[string]int{}}
+		acts: map[string][]status.Do{}, gone: map[string][]effects.Gone{}, running: map[string]map[string]int{},
+		fighting: map[string]bool{}}
 	site := map[string]json.RawMessage{}
 	for _, a := range authored {
 		out, err := status.CompileStatus(&status.CompileInput{ID: a.id, Status: json.RawMessage(a.doc), Until: a.until, AllowUnreleased: true})
@@ -161,6 +165,9 @@ func (b *compileStatusBench) count(who string, do status.Count) {
 		b.running[who] = map[string]int{}
 	}
 	if !do.Halve {
+		if do.OutsideFight && b.fighting[who] {
+			return
+		}
 		b.running[who][do.Name] = do.Rounds
 		return
 	}
@@ -173,6 +180,23 @@ func (b *compileStatusBench) count(who string, do status.Count) {
 	if left == 0 {
 		delete(b.running[who], do.Name)
 		b.hear(who, status.Lapsed, effects.Facts{status.FacetCount: effects.Value(do.Name), status.FacetHalved: status.Yes}, nil)
+	}
+}
+
+// roundWraps is world time passing n rounds: each running count goes down
+// by one, and one run out lapses, with FacetHalved No, at its holder.
+func (b *compileStatusBench) roundWraps(n int) {
+	for range n {
+		for _, who := range slices.Sorted(maps.Keys(b.running)) {
+			for _, name := range slices.Sorted(maps.Keys(b.running[who])) {
+				b.running[who][name]--
+				if b.running[who][name] > 0 {
+					continue
+				}
+				delete(b.running[who], name)
+				b.hear(who, status.Lapsed, effects.Facts{status.FacetCount: effects.Value(name), status.FacetHalved: status.No}, nil)
+			}
+		}
 	}
 }
 
