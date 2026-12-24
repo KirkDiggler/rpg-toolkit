@@ -276,25 +276,15 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 func (s *CompileStatusWordsSuite) concentrates(ability effects.Value) func(st, _ status.Status, out *status.CompileStatusOutput) {
 	return func(st, _ status.Status, out *status.CompileStatusOutput) {
 		s.Equal(status.Effect{Name: "concentration", On: subjects(effects.Taken), Do: []status.Do{status.Apply{Status: status.ConcentratingID,
-			To: "holder", Link: "giving#1", With: map[string]any{status.LinkHole: "giving#1", status.AbilityHole: string(ability), status.NumberTurnEnds: float64(status.UntilTurnsMax), status.NumberEndsWithFight: float64(0)}}}},
+			To: "holder", Link: "giving#1", With: map[string]any{status.LinkHole: "giving#1", status.AbilityHole: string(ability)}}}},
 			s.effectNamed(st, "concentration"))
 		s.NotContains(out.Site, status.ConcentratingID, "the rulebook's concentrating, never the site's")
 		g, err := status.RulebookGame().WithSite(out.Site)
 		s.Require().NoError(err)
-		focus := given(s.T(), g, status.ConcentratingID, map[string]any{status.LinkHole: "giving#1", status.AbilityHole: string(ability), status.NumberTurnEnds: 10, status.NumberEndsWithFight: 0})
+		focus := given(s.T(), g, status.ConcentratingID, map[string]any{status.LinkHole: "giving#1", status.AbilityHole: string(ability)})
 		s.Equal(effects.Replace, focus.Again, "one concentration at a time")
 		s.Equal([]status.Do{status.AskSave{To: "holder", Ability: ability, DC: 10, DCFrom: status.NumberDamage, DCHalf: true, For: status.ForConcentration}},
 			s.effectNamed(focus, "hit").Do)
-
-		// An author's concentration holds through the fight's end, as the old
-		// concentration part did: the compiler gives ends_with_fight 0.
-		apply, ok := s.effectNamed(st, "concentration").Do[0].(status.Apply)
-		s.Require().True(ok)
-		compiled := given(s.T(), g, status.ConcentratingID, apply.With)
-		compiled.Link = "giving#1"
-		_, after, gone := status.Held{compiled}.Hear(event(status.FightEnd, nil))
-		s.Empty(gone, "the fight's end does not end an author's concentration")
-		s.Len(after, 1)
 	}
 }
 
