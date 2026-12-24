@@ -57,6 +57,11 @@ var concentrationWords = map[generic.Value]string{
 // Errors: a reason with no legacy word ([ErrBadStep]).
 func concentrationBreakWord(gone goneRecord, all []goneRecord) (string, error) {
 	why := gone.Gone.Why
+	if why == status.ReasonMembersEmpty {
+		if own, ok := ownSpellGone(gone, all); ok {
+			return endedReason(own), nil
+		}
+	}
 	if why == generic.Ended {
 		cause, ok := linkCause(gone, all)
 		if !ok {
@@ -65,11 +70,53 @@ func concentrationBreakWord(gone goneRecord, all []goneRecord) (string, error) {
 		why = cause
 	}
 	word, ok := concentrationWords[why]
-	if !ok {
-		return "", fmt.Errorf("%w: %q's concentration ended %q, which has no word in the record",
-			ErrBadStep, gone.Holder, why)
+	if ok {
+		return word, nil
 	}
-	return word, nil
+	if passed, ok := passedOn(gone, all); ok {
+		return endedReason(passed), nil
+	}
+	return "", fmt.Errorf("%w: %q's concentration ended %q, which has no word in the record",
+		ErrBadStep, gone.Holder, why)
+}
+
+// passedOn is the status under gone's link whose ending ended the hold and
+// passed it its reason ([courier.endingWhy]): a keeper's record of a giving
+// it keeps, ended (a giving of the status it ends on, its keeper's next
+// turn), ends everything under its link with its own reason. The break is
+// told as that status's ending is ("given_<status>", "next_turn").
+func passedOn(gone goneRecord, all []goneRecord) (goneRecord, bool) {
+	for _, other := range all {
+		if other.Gone.Link == gone.Gone.Link && other.Gone.Status != gone.Gone.Status && other.Gone.Why == gone.Gone.Why {
+			return other, true
+		}
+	}
+	return goneRecord{}, false
+}
+
+// ownSpellGone is the status the hold gone kept up, when it is its keeper's
+// own and ended under the hold's link in this call: a status that keeps
+// itself up by concentrating (a site's status with concentration among its
+// maintenance). Its keeper's hold ends members_empty because that status
+// ended, so the break is told with that status's own reason (the giving
+// that ended it, "given_<status>"; its rounds, "expired"), not with the
+// hold's. A hold whose spell is held by others, or names a spell rather
+// than a status, has no such status.
+func ownSpellGone(gone goneRecord, all []goneRecord) (goneRecord, bool) {
+	if gone.Saved == nil {
+		return goneRecord{}, false
+	}
+	ref, _, ok := status.ConcentratingOn(*gone.Saved)
+	if !ok {
+		return goneRecord{}, false
+	}
+	for _, other := range all {
+		if other.Holder == gone.Holder && other.Gone.Link == gone.Gone.Link &&
+			other.Gone.Status != gone.Gone.Status && status.RefOf(other.Gone.Status).String() == ref {
+			return other, true
+		}
+	}
+	return goneRecord{}, false
 }
 
 // linkCause is why the first status that ended under gone's link for a

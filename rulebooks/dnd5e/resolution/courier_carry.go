@@ -352,7 +352,7 @@ func (c *courier) end(ctx context.Context, s sourced, step status.End, at courie
 	match := func(h status.Status) bool {
 		return (step.Status == "" || h.Name == step.Status) && (step.Link == "" || h.Link == step.Link)
 	}
-	why := c.endingWhy(s)
+	why, givenBy := c.endingWhy(s)
 	var out []sourced
 	for _, to := range whom {
 		before := c.heldBy(to)
@@ -373,7 +373,11 @@ func (c *courier) end(ctx context.Context, s sourced, step status.End, at courie
 			return nil, err
 		}
 		c.held[to] = after
+		mark := len(c.gone)
 		c.recordGone(to, before, gone)
+		for i := mark; i < len(c.gone); i++ {
+			c.gone[i].GivenBy = givenBy
+		}
 		if err := c.linkEnded(ctx, to, gone, at.Parts); err != nil {
 			return nil, err
 		}
@@ -389,19 +393,22 @@ func (c *courier) end(ctx context.Context, s sourced, step status.End, at courie
 // endingWhy is why s's status is ending, when the End s carries runs
 // because it is: it has ended in this call (it is recorded gone) and is
 // no longer held. Otherwise, an End an effect carries, it is Ended.
-func (c *courier) endingWhy(s sourced) generic.Value {
+//
+// With the reason comes the giving that ended it, when a giving did
+// ([goneRecord.GivenBy]): what it ends is told "given_<status>" as it is.
+func (c *courier) endingWhy(s sourced) (generic.Value, string) {
 	for _, h := range c.heldBy(s.Holder) {
 		if h.Name == s.Status && h.Link == s.Link {
-			return generic.Ended
+			return generic.Ended, ""
 		}
 	}
 	for i := len(c.gone) - 1; i >= 0; i-- {
 		g := c.gone[i]
 		if g.Holder == s.Holder && g.Gone.Status == s.Status && g.Gone.Link == s.Link {
-			return g.Gone.Why
+			return g.Gone.Why, g.GivenBy
 		}
 	}
-	return generic.Ended
+	return generic.Ended, ""
 }
 
 // askSave has each step names make a saving throw: the saver hears Save,

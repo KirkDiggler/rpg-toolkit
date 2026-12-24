@@ -1,0 +1,74 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package resolution
+
+import (
+	"encoding/json"
+	"maps"
+
+	"github.com/KirkDiggler/rpg-toolkit/dice"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// ownHoldWords are statuses a holder keeps up by concentrating: bracing,
+// its own, which Dodge's giving ends; guarded, kept by its giver, which a
+// giving of hush ends on its receiver; and hush.
+var ownHoldWords = map[string]string{
+	"bracing": `{"name":"Bracing","maintenance":[{"concentration":"constitution"},{"ends_when_given":"dodging"}],"again":"ignored"}`,
+	"guarded": `{"name":"Guarded","kept_by":"giver","maintenance":[{"concentration":"constitution"},{"ends_when_given":"hush"}],"again":"ignored"}`,
+	"hush":    `{"name":"Hush","maintenance":[{"ends_on":"rest"}],"again":"ignored"}`,
+}
+
+// ownHoldGame is the cast site with ownHoldWords compiled into it.
+func (s *GiveStatusStatusesTestSuite) ownHoldGame() {
+	var site map[string]json.RawMessage
+	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
+	for id, words := range ownHoldWords {
+		maps.Copy(site, s.compiled(id, words))
+	}
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	s.Require().NoError(err)
+	s.scenes.game = game
+}
+
+// TestAStatusKeepingItselfUpTellsItsBreakWithItsOwnReason: the hero keeps
+// Bracing up by concentrating, and her Dodge gives dodging, which ends
+// Bracing. Her hold then ends members_empty, because Bracing was its only
+// member; the break is told with the reason Bracing ended, given_dodging,
+// and so is Bracing's removal under it. A kept giving the keeper's record
+// ends (the cleric keeping Guarded on the hero, her record ended by a
+// giving of hush to her) passes its reason down its link: the hero's
+// Guarded and the cleric's hold are told given_hush, as the record is.
+func (s *GiveStatusStatusesTestSuite) TestAStatusKeepingItselfUpTellsItsBreakWithItsOwnReason() {
+	s.ownHoldGame()
+	braced, err := s.give(GiveStatusInput{Member: heroID, SourceID: heroID, StatusID: "bracing", ApplicationID: "b-1"}, s.party(nil)...)
+	s.Require().NoError(err)
+	party := s.party(braced.Resolved)
+	party[0].Character.ActionEconomy = &character.ActionEconomyData{
+		TurnNumber: 1, ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: 1, MovementRemaining: 30,
+	}
+	dodge, err := NewActivation(&ActivationInput{MemberID: heroID, Ability: refs.CombatAbilities.Dodge(), Roller: dice.NewRoller(), ApplicationID: "dodge-1"})
+	s.Require().NoError(err)
+	out, err := s.scenes.resolve(dodge, party...)
+	s.Require().NoError(err)
+	s.Require().Len(out.ConcentrationBreaks, 1)
+	broke := out.ConcentrationBreaks[0]
+	s.Equal("Bracing", broke.Spell.Name)
+	s.Equal("given_dodging", broke.Reason, "the hold ended because Bracing did, and is told why Bracing did")
+	s.Require().Len(broke.Removed, 1)
+	s.Equal("given_dodging", broke.Removed[0].Reason)
+
+	guarded, err := s.give(GiveStatusInput{Member: heroID, StatusID: "guarded", ApplicationID: "g-1"}, s.party(nil)...)
+	s.Require().NoError(err)
+	hushed, err := s.give(GiveStatusInput{Member: courierClericID, SourceID: courierClericID, StatusID: "hush", ApplicationID: "h-1"}, s.party(guarded.Resolved)...)
+	s.Require().NoError(err)
+	s.Require().Len(hushed.Resolved.ConcentrationBreaks, 1)
+	s.Equal(courierClericID, string(hushed.Resolved.ConcentrationBreaks[0].Caster))
+	s.Equal("given_hush", hushed.Resolved.ConcentrationBreaks[0].Reason,
+		"the hold was ended by its keeper's record, which hush ended, and is told why")
+	s.Contains(endedReasons(hushed.Resolved), [3]string{heroID, status.RefOf("guarded").String(), "given_hush"},
+		"the receiver's Guarded is told as the record that ended it")
+}
