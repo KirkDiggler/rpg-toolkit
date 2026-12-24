@@ -778,7 +778,7 @@ All in `rulebooks/dnd5e` (root module).
    This is not an M5 gate.
 4. C0's `RulebookGame` and `FreeReactions` exist, and C1's TODOs point
    at them.
-5. F2 is ruled. (Q11 and Q12 are decided, 2026-12-24.)
+5. F2, Q11 and Q12 are decided (2026-12-24).
 6. `go test ./...` from `rulebooks/dnd5e` is green and `golangci-lint`
    is clean.
 7. Resolution and session bump to M5's head only when every door their
@@ -1008,7 +1008,11 @@ not from rpg-api main.
   the catalog and the grants in this wave, or keep the catalog as it is?
   Recommendation: keep the catalog as it is in this wave (port, not
   extend) and open a small issue per creature.
-- **F2 (missing-data default, behaviour).** Warding Flare's and Wrath's
+- **F2 — DECIDED 2026-12-24 by the session driving the wave (design
+  R26), the operator's to overturn; no longer a gate on M5.** The uses'
+  one home is the status's own pool, sized by the giving's `uses`,
+  resized at a long rest; the sheet's count goes at M5.
+  (missing-data default, behaviour) Warding Flare's and Wrath's
   uses move from the sheet's pools to the status pool, sized at creation
   by the Wisdom modifier. A Wisdom change mid-day cannot resize it without
   a new word. Recommendation: resize at the next long rest (the cleric

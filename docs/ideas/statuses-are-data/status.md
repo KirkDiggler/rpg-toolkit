@@ -19,7 +19,7 @@ develops on its providers' pushed commits.
 | | `feat/courier-armor` (`e240828a`) | none | R5 (armor class without the chain) | none | |
 | | `feat/courier-boundaries` (`4b276026`) | none | R10 (boundaries, rests, run end, counts). The per-call door shape, tested in all four cases (`20b0c17a`) | none | |
 | | `feat/courier-preview` (`51f66cae`, on boundaries) | none | R11 (preview per call, beside the legacy one) | none | R6, R7, R8, R9, R12, R13 |
-| `session` | none | none | none | none | S1–S7 |
+| `session` | none pushed | none | none | S1: built locally, unpushed, while its worker finishes a race run | S2–S7 |
 | `encounter` | none | none | no change planned beyond session's shapes | none | none |
 | rpg-api | none | none | none | none | pin bump (W1); A1, the status rows on the wire (Q8) |
 
@@ -28,10 +28,10 @@ three courier branches each merge `resolution-status-facts`, and
 `courier-preview` also merges `courier-boundaries`. No branch has R5 and
 R10 together yet.
 
-**A drift to settle:** C3 at `f9163475` makes features give statuses
-*only*: their `Activate` refuses and the five files no longer import
-`conditions`. The ruling for M4 is "beside conditions until M5". Either
-C3 is taken as part of the flip, or it gives the condition again until M5.
+**C3's drift is known and being corrected.** At `f9163475` C3 makes
+features give statuses *only*, against the ruling that M4 gives the
+status beside the condition until M5. Its worker is redoing it as M4.
+`feat/status-features-c3` is reference only and will never be merged.
 
 ## Waiting on the operator
 
@@ -41,8 +41,10 @@ the lead's interim decisions are on rpg-project#1932.
   tactics, brutal critical and improved critical grants. The statuses
   work, but nothing gives them. Recommended: keep the catalog as it is
   this wave.
-- **F2 (behaviour).** Warding flare and wrath uses move from the sheet's
-  pools to the status pool, resized at the long rest. **Gates M5.**
+- **F2 (behaviour). Decided on his behalf (design R26), his to
+  overturn.** The uses live only in the status's own pool, sized by the
+  giving's `uses` and resized at a long rest. The sheet's count goes at
+  M5. It no longer gates M5.
 - **F3 (missing data).** An item whose status the game was not launched
   with is refused when given.
 - **F4 (behaviour).** The next-turn count is armed only outside a fight,
@@ -55,15 +57,11 @@ the lead's interim decisions are on rpg-project#1932.
   nothing changes.
 - **Q1–Q5 (courier) and Q11/Q12 (session).** Decided by the lead and open
   to overturn.
-- **`design.md` "Open".**
-  - Built work now answers most of the list, but `design.md` has not been
-    updated: a count that starts later (leaf `982ac8d6`), a status that
-    holds nothing (fleeting, `982ac8d6`), standing answers that are not
-    rolls (`ReadSheet`), what an observer has seen (`SeenFrom`, the
-    preview's sightings), rules every creature has (`FreeReactions`), and
-    damage rerolls and bonus dice (owed by R7).
-  - Still open: time outside a fight (R10 keeps the host's timers) and a
-    frenzy given again (exhaustion).
+- **`design.md` "Open"** (refreshed; R1–R9 are his own rulings, R10–R28
+  were taken on his behalf).
+  - Still open: time outside a fight, `turns_halve_when_given`, a frenzy
+    given again, radiant against Undead Fortitude (Q2b), and the
+    runtime/stored split.
 
 ## The next two milestones
 
@@ -82,10 +80,11 @@ resolution test, run on statuses only, with no flip.
 **W1: the same fight live on :3030.** Create a fighter in the web, enter a
 site, and attack a skeleton beside you, with nobody leaving reach.
 - Still needs, everything above plus:
-  - toolkit root: M1, M4's rest, **M5** (the flip, gated on F2 and its
-    checklist);
+  - toolkit root: M1, M4 (being redone beside), **M5** (the flip,
+    gated on its checklist);
   - resolution: **R12**, R10 joined in, and a bump to M5's head;
-  - session: **S1, S3, S4**, none started, then a bump to M5;
+  - session: **S1** (built, unpushed), **S3, S4** (not started), then a
+    bump to M5;
   - rpg-api: a pin bump;
   - a check of whether the web's action menu previews through
     resolution (if so, R11, which is built, joins).

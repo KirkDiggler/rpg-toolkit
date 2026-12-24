@@ -68,7 +68,10 @@ flowchart LR
    table of words a site author writes.
 3. `rulebooks/dnd5e/resolution` is the courier. It raises events, carries out
    steps, pays costs and pauses when a creature must choose. A status never
-   carries out its own step.
+   carries out its own step. *(Built, 2026-12-24: a door may be given a
+   chooser that answers at once (courier Q5), and when it pauses, the pause
+   is the courier's frozen state: the remaining steps and hearings, not a
+   re-derivation.)*
 4. The leaf holds no state machine. A status that moves through stages is
    written as statuses that give and end one another.
 5. The leaf carries its own pools. `mechanics/resources` is not part of this
@@ -91,8 +94,13 @@ flowchart LR
     what they cannot pay; the door that takes the action pays.
 11. Lifecycle is written as endings (`ends`, `ends_when_empty`, `once_per`),
     never as a pool that exists only to remember.
-12. When a status ends, it says why (emptied, by rule, ended by another,
-    replaced), and the reason is a fact its own "ends" effects can read.
+12. When a status ends, it says why, and the reason is a fact its own
+    "ends" effects can read. *(Changed by the build: the leaf carries the
+    reason as an opaque `Ending.Why`. The 5e reasons are the rulebook's own
+    named list in `status` (`run_ended`, `rested`, `fight_ended`,
+    `dropped_to_zero`, `expired`, `consumed`, `departed`, `recast`,
+    `members_empty`, `broken` and the rest), not the four the leaf once
+    named.)*
 13. A status given to several creatures by one giving shares a link. Everyone
     still holding the link hears when one leaves, with how many remain.
 14. Asking never changes anything. The same walk answers a preview and a
@@ -108,18 +116,25 @@ flowchart LR
 
 16. A game's statuses are the rulebook's and the site's, joined by id. A site
     status whose id is a rulebook status's id is refused when the site
-    compiles.
+    compiles. *(Widened by the build: reserved ids are refused too:
+    `turn`, an id starting `group-` and one ending `-kept`. `NewGame`
+    refuses them again when the game is made.)*
 17. The whole set is checked together: a name that no status has, a roll
     nobody hears, a hole nobody fills is a refusal with the status named.
 18. The rulebook's statuses are Go values in the `dnd5e` module and are never
-    saved with a game. A fix to one reaches every game.
+    saved with a game. A fix to one reaches every game. A number a
+    rulebook status needs (a level, a modifier, a save DC, uses) is
+    supplied at the giving or read from the holder's sheet, never written
+    into the value.
 19. A site's statuses are saved with the game that started with them. An
     author's later edit or removal reaches only games started afterwards.
 20. What a creature has saved against a status (pool counts, marks) names an
     effect by a stable name, never by its position, because law 18 lets the
     definition change under a running game.
-21. A held status saves as its id, its filled holes, its pool counts and its
-    marks. No stored shape from before this design is read.
+21. A held status saves as its id, its link, its filled holes, its pool
+    counts and its marks (`status.Data{ID, Link, With, Have, Marks}`). No
+    stored shape from before this design is read. *(Changed by the build:
+    the link is saved, because law 13's link must survive a reload.)*
 
 ### What an author writes
 
@@ -133,7 +148,9 @@ flowchart LR
 
 24. `rulebooks/dnd5e/conditions`, `rulebooks/dnd5e/effects`, the legacy API of
     `mechanics/effects` and `mechanics/effects/machine` are deleted by this
-    design. Nothing adapts the old shapes to the new.
+    design. Nothing adapts the old shapes to the new. The event bus itself
+    is not deleted: it stays this wave for listeners that are not
+    statuses.
 25. A condition's Go is deleted only after its existing assertions pass
     against its data.
 
@@ -150,23 +167,61 @@ flowchart LR
 | R7: no state machine in the leaf | settled | law 4 | KirkDiggler | 2026-12-23 |
 | R8: a `when` sees the pool as the event arrived; an offer states its cost; the door pays; endings replace memory pools | settled | laws 8, 10, 11 | KirkDiggler | 2026-12 |
 | R9: the author's words stay and compile to the new shape | settled | laws 22, 23 | KirkDiggler | 2026-12-23 |
-| R10: a site id that matches a rulebook id is refused | open — assumed, on rpg-project#1932 | law 16 | | |
-| R11: assertions are ported before a condition's Go is deleted | open — assumed, on rpg-project#1932 | law 25 | | |
-| R12: the rulebook's statuses are Go values, not text | open — assumed, on rpg-project#1932 | law 18 | | |
+| R10: a site id that matches a rulebook id is refused | taken on his behalf; built (`CompileStatus`, `NewGame`) | law 16 | the session driving the wave | 2026-12-24 |
+| R11: assertions are ported before a condition's Go is deleted | taken on his behalf; built (the `port-*` branches' ledgers) | law 25 | the session driving the wave | 2026-12-24 |
+| R12: the rulebook's statuses are Go values, not text, with their numbers supplied at the giving | taken on his behalf; built (`status.Rulebook()`, `FillFor`) | law 18 | the session driving the wave | 2026-12-24 |
+| R13: statuses are named by bare id; the ref is `dnd5e:statuses:<id>` (`status.RefOf`) | taken on his behalf; built | laws 16, 21 | the session driving the wave | 2026-12-24 |
+| R14: reserved ids (`turn`, `group-*`, `*-kept`, any rulebook id) are refused | taken on his behalf; built (`3492b58c`) | law 16 | the session driving the wave | 2026-12-24 |
+| R15: a door's shape is chosen per call (statuses when any participant holds one, legacy otherwise, a mixed cast refused) until the legacy path is deleted | taken on his behalf; built (`20b0c17a`) | law 24; session-plan.md "The root module's own flip" | the session driving the wave | 2026-12-24 |
+| R16: a pause stays the courier's frozen state (`status_offer`, `PauseVersion` 5); a door's chooser answers without pausing | taken on his behalf; built (`94fb7863`) | law 3; courier-plan.md Q5 | the session driving the wave | 2026-12-24 |
+| R17: session builds the game per verb and saves a site's statuses compiled, at launch | taken on his behalf; S1 being built | law 19; session-plan.md Q1, S1 | the session driving the wave | 2026-12-24 |
+| R18: a sheet never gets a game; it exposes facts (`SheetFacts`), and readers live with callers that hold one (`ReadSheet`, `ReadWield`, the courier) | taken on his behalf | session-plan.md "The root module's own flip" | the session driving the wave | 2026-12-24 |
+| R19: a number a status reads only from its giving fails closed when the giving lacks it | taken on his behalf; built (`724bfc39`) | law 9 | the session driving the wave | 2026-12-24 |
+| R20: `hurt` is heard once per blow (where steps fire); `damaged` is a question per typed component (where answers apply) | taken on his behalf; built | courier-plan.md Q2 | the session driving the wave | 2026-12-24 |
+| R21: the attack order: `declares_attack` (attacker) → `attack_proceeds` (target, only if nothing stopped it) → `attack` → `attacked` → `other_attacked`, as written on `declares_attack` | taken on his behalf; built (`9456aadd`) | courier-plan.md Q3 | the session driving the wave | 2026-12-24 |
+| R22: an offer's cost is the turn's real economy (`turn`: action, bonus action, reaction, movement), priced through the sheet | taken on his behalf; built | law 10; courier-plan.md Q4 | the session driving the wave | 2026-12-24 |
+| R23: Warding Flare and Wrath of the Storm are rulebook statuses; the strike stops publishing its chains | taken on his behalf; built (cleric family) | courier-plan.md Q1 | the session driving the wave | 2026-12-24 |
+| R24: the event bus stays this wave for listeners that are not statuses | taken on his behalf | law 24; courier-plan.md header | the session driving the wave | 2026-12-24 |
+| R25: `turns_halve_when_given` is deferred (a released word the shape does not yet express) | taken on his behalf | law 23; Open below | the session driving the wave | 2026-12-24 |
+| R26: Warding Flare's and Wrath's uses live only in the status's own pool, sized by the giving's `uses`, resized at a long rest; the sheet's count goes at M5 | taken on his behalf | session-plan.md F2 | the session driving the wave | 2026-12-24 |
+| R27: M5 deletes only root readers with no caller outside the root module; M6 the rest | taken on his behalf | session-plan.md Q12 | the session driving the wave | 2026-12-24 |
+| R28: a sheet read out of play goes through `status.RulebookSheet`; a site status there fails closed | taken on his behalf (default of F6, which stays the operator's) | session-plan.md Q11, F6 | the session driving the wave | 2026-12-24 |
+
+R1–R9 are the operator's own rulings. R10–R28 were taken on his behalf
+by the session driving the wave, each within this design, and each is his
+to overturn on rpg-project#1932.
 
 ## Open
 
-- **A count that starts later.** `ends_after_given` begins counting when
-  another status is given. A pool that starts empty ends its status at once.
-- **A status that holds nothing.** It is given, does its acts and is never
-  held.
+Truly open:
+
 - **Time outside a fight.** `ends_on: next turn` and every count in rounds
-  need the world's rounds as events a status hears.
-- **Standing answers that are not rolls.** `cannot`, a changed sheet number,
-  what a body does and what is drawn on it are asked for by the sheet and the
-  screen, not by a d20 test.
-- **What an observer has seen.** A status as its holder knows it against a
-  status as another creature sees it.
-- **Rules every creature has without holding them.**
+  need the world's rounds as events a status hears. R10 (courier) keeps the
+  host's lapse timers meanwhile.
+- **`turns_halve_when_given`** (R25): a released word the shape does not
+  yet express, so it is a gap under law 23, not a word to withdraw.
 - **A frenzy given again**: whether the second giving leaves exhaustion.
-- **Damage rerolls and bonus dice** are reported by the bench and not rolled.
+- **Any radiant component denies Undead Fortitude** (courier Q2b):
+  assumed from the rules text.
+- **The runtime/stored split** (`Character`/`Data`, `ToData`) against
+  "one way to represent data": raised on rpg-project#1932 by the tech debt
+  survey, not ruled.
+- **The operator's calls** in session-plan.md: F1 (creatures and grants
+  that should hold statuses nobody gives yet), F3 (an item's status the
+  game was not launched with), F4 (the next-turn count inside a fight), F5
+  (shillelagh names one weapon), F6 (a site status read out of play; a
+  default is built).
+
+Answered since this list was written:
+
+- **A count that starts later**, and **a status that holds nothing**:
+  the leaf (`982ac8d6`: counts that start later, fleeting statuses).
+- **Standing answers that are not rolls**: `status.ReadSheet` (cannot,
+  seen, compelled, initiative, max hit points, armor class) and
+  `ReadWield`.
+- **What an observer has seen**: `Show`/`Screen` kinds and `SeenFrom`;
+  the preview asks what each viewer saw (R11).
+- **Rules every creature has without holding them**: they are held,
+  given at creation (`status.FreeReactions()`: the opportunity attack).
+- **Damage rerolls and bonus dice**: the words exist (`Reroll.Weapon`,
+  `NoCrit`, `Bonus.Dice`); the rolling is courier task R7.
