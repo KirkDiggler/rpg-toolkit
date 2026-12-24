@@ -109,7 +109,7 @@ func CostOfDisengage(in *CostOfDisengageInput) (*CostOfDisengageOutput, error) {
 		return nil, rpgerr.New(rpgerr.CodeNil, "no monster sheet to price a Disengage for")
 	}
 
-	held := holdsStatus(in.Sheet.Statuses, refs.MonsterTraits.NimbleEscape().ID)
+	_, held := status.Find(in.Sheet.Statuses, refs.MonsterTraits.NimbleEscape().ID)
 	if !held {
 		// The old trait blob, read while catalog monsters carry both. This
 		// half goes when the readers flip and no sheet holds the condition.
@@ -168,14 +168,4 @@ func CostOfDash(in *CostOfDashInput) (*CostOfDashOutput, error) {
 // oneSlot is a profile of exactly one of the given slot and nothing else.
 func oneSlot(slot coreCombat.ActionType) *combat.SpendProfile {
 	return &combat.SpendProfile{Slots: map[coreCombat.ActionType]int{slot: 1}}
-}
-
-// holdsStatus reports whether held names the status id.
-func holdsStatus(held []status.Data, id string) bool {
-	for _, d := range held {
-		if d.ID == id {
-			return true
-		}
-	}
-	return false
 }

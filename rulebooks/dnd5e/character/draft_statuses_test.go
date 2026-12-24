@@ -156,8 +156,7 @@ func (s *DraftStatusesSuite) TestALifeClericHoldsNoDomainReaction() {
 // Every status a new character holds is one the rulebook gives with what it
 // was given, and survives a save to JSON and a load unchanged.
 func (s *DraftStatusesSuite) TestEveryHeldStatusGivesAndRoundTrips() {
-	game, err := rulebookGame()
-	s.Require().NoError(err)
+	game := status.RulebookGame()
 	for _, draft := range []*Draft{
 		newFighterDraft(s.T()), newBarbarianDraft(s.T()), newMonkDraft(s.T()), newRogueDraft(s.T()),
 		s.cleric(classes.LightDomain, 15), s.cleric(classes.TempestDomain, 15),

@@ -15,20 +15,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// opportunityAttack is the reaction every combatant holds from creation: the
-// one entry of the old conditions.FreeReactions.
-//
-// TODO(statuses-are-data C0): status.FreeReactions() when it lands.
-const opportunityAttack = "opportunity_attack"
-
-// rulebookGame is a game over the rulebook's statuses alone, which is all a
-// creature is created holding: a site's statuses are given in play.
-//
-// TODO(statuses-are-data C0): status.RulebookGame() when it lands.
-func rulebookGame() (*status.Game, error) {
-	return status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
-}
-
 // giveStatuses gives each StatusRef from the rulebook's statuses, in order,
 // and returns them as they are saved. A giving the rulebook refuses — no such
 // status, a hole left empty, a pool with nothing to size it — fails, naming
@@ -39,10 +25,9 @@ func giveStatuses(givings []classes.StatusRef) ([]status.Data, error) {
 	if len(givings) == 0 {
 		return nil, nil
 	}
-	game, err := rulebookGame()
-	if err != nil {
-		return nil, rpgerr.Wrap(err, "build the rulebook's statuses")
-	}
+	// A creature is created holding rulebook statuses only: a site's are
+	// given in play.
+	game := status.RulebookGame()
 	out := make([]status.Data, 0, len(givings))
 	for _, giving := range givings {
 		given, err := game.Give(&status.GiveInput{ID: giving.ID, With: maps.Clone(giving.With)})
@@ -88,7 +73,7 @@ func clericUses(scores shared.AbilityScores) int {
 
 // compileStatuses is what a new character holds: its class's level-1 grant
 // statuses, the status of its chosen fighting style, its domain's reaction
-// with its uses, and the opportunity attack every combatant holds. scores are
+// with its uses, and what every combatant holds ([status.FreeReactions]). scores are
 // the character's final ability scores. During the statuses wave the
 // character is also given the matching conditions ([Draft.compileConditions]);
 // those go when the readers flip.
@@ -120,23 +105,13 @@ func (d *Draft) compileStatuses(scores shared.AbilityScores) ([]status.Data, err
 		}
 	}
 
-	givings = append(givings, classes.StatusRef{ID: opportunityAttack})
+	for _, free := range status.FreeReactions() {
+		givings = append(givings, classes.StatusRef{ID: free.ID, With: free.With})
+	}
 
 	given, err := giveStatuses(givings)
 	if err != nil {
 		return nil, err
 	}
 	return withoutHeld(nil, given), nil
-}
-
-// holdsStatus reports whether the character holds a status with this id.
-//
-// TODO(statuses-are-data C0): status.Find when it lands.
-func (c *Character) holdsStatus(id string) bool {
-	for _, d := range c.statuses {
-		if d.ID == id {
-			return true
-		}
-	}
-	return false
 }

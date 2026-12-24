@@ -8,6 +8,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -75,7 +76,7 @@ func CanMakeMartialArtsBonusAttack(c *Character) bool {
 		return false
 	}
 
-	if !c.holdsStatus(refs.Conditions.MartialArts().ID) || c.HasShieldEquipped() {
+	if _, held := status.Find(c.statuses, refs.Conditions.MartialArts().ID); !held || c.HasShieldEquipped() {
 		return false
 	}
 	if equippedArmor := c.GetEquippedSlot(SlotArmor); equippedArmor != nil &&

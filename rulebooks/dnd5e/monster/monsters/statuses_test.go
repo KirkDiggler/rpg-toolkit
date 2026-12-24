@@ -57,8 +57,7 @@ func (s *CatalogStatusesSuite) TestAGoblinHoldsNimbleEscape() {
 // Every catalog monster's statuses are ones the rulebook gives with what they
 // were given; a monster with no trait holds none.
 func (s *CatalogStatusesSuite) TestEveryCatalogStatusGives() {
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
-	s.Require().NoError(err)
+	game := status.RulebookGame()
 	for ref, construct := range byRef {
 		for _, d := range s.statuses(construct("m-1")) {
 			_, err := game.Give(&status.GiveInput{ID: d.ID, With: d.With})
@@ -76,9 +75,7 @@ func (s *CatalogStatusesSuite) TestAWrongGivingPanicsWhereTheMonsterIsMade() {
 
 // refusal is the error the rulebook gives for the giving, as mustGive wraps it.
 func (s *CatalogStatusesSuite) refusal(id string, with map[string]any) string {
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
-	s.Require().NoError(err)
-	_, err = game.Give(&status.GiveInput{ID: id, With: with})
+	_, err := status.RulebookGame().Give(&status.GiveInput{ID: id, With: with})
 	s.Require().Error(err)
 	return err.Error()
 }

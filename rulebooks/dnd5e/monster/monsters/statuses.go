@@ -5,24 +5,11 @@ package monsters
 
 import (
 	"fmt"
-	"sync"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
-
-// rulebookGame is one game over the rulebook's statuses alone, built the
-// first time a catalog monster is made and shared after: a [status.Game] is
-// never changed once built, and the rulebook is Go values compiled into this
-// binary, so a fix to it reaches the next process. Building one costs about
-// half a millisecond (43 statuses encoded), which a skeleton would otherwise
-// pay once per trait.
-//
-// TODO(statuses-are-data C0): status.RulebookGame(), or its cache, when it lands.
-var rulebookGame = sync.OnceValues(func() (*status.Game, error) {
-	return status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
-})
 
 // mustGive is the rulebook status id given with with, as a monster saves it.
 // It gives the status from the rulebook's statuses alone, so a catalog entry
@@ -31,11 +18,7 @@ var rulebookGame = sync.OnceValues(func() (*status.Game, error) {
 // The catalog is code, so a refusal here is a bug in this package, never in
 // a caller.
 func mustGive(id string, with map[string]any) status.Data {
-	game, err := rulebookGame()
-	if err != nil {
-		panic(fmt.Sprintf("monsters: build the rulebook's statuses: %v", err))
-	}
-	given, err := game.Give(&status.GiveInput{ID: id, With: with})
+	given, err := status.RulebookGame().Give(&status.GiveInput{ID: id, With: with})
 	if err != nil {
 		panic(fmt.Sprintf("monsters: give status %q: %v", id, err))
 	}
