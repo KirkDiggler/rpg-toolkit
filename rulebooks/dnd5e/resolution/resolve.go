@@ -372,6 +372,13 @@ type Output struct {
 	// out, and a heal already done. Empty is the ordinary case.
 	Acts []StatusAct
 
+	// Passed is every status's offer passed over in this call, in order: an
+	// offer met inside a hearing that cannot pause (a turn boundary, a
+	// damage hearing …) that no chooser answered at once. The call goes on
+	// without it; this says who would have been asked what, and why not.
+	// Empty is the ordinary case.
+	Passed []PassedOffer
+
 	// Saved is every non-concentration follow-up save rolled in this interaction,
 	// once each and in roll order. A boundary tells its own list on
 	// [BoundaryOutcome.Saved] and leaves this one empty, as it does for Ended.
@@ -693,6 +700,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		ConcentrationBreaks:     ended,
 		Ended:                   append(statusesEnded, courierEnded...),
 		Acts:                    cast.courier.statusActs(),
+		Passed:                  cast.courier.passedOffers(),
 		Saved:                   saved,
 		StatusRoundCountChanges: append(counts, cast.counts...),
 		NextTurnsAwaited:        nextTurns,

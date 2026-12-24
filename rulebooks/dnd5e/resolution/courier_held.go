@@ -64,8 +64,10 @@ type courier struct {
 	// frames is the stack of hearings being carried, outermost first.
 	frames []*courierFrame
 	// sealed counts the hearings in progress that cannot pause: an offer
-	// heard inside one is refused ([ErrStepNotHere]).
+	// heard inside one is passed over ([PassedOffer]).
 	sealed int
+	// passed is every offer passed over in this call, in order.
+	passed []PassedOffer
 	// chooser answers an offer without pausing, when a door gives one.
 	chooser StatusChooser
 

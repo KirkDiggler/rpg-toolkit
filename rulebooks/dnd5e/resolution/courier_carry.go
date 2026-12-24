@@ -467,62 +467,32 @@ func (c *courier) endingWhy(s sourced) (generic.Value, string) {
 // its d20 is thrown with its sheet's save modifier ([courier.rollTest]),
 // it hears Rolled, and the total is held against the DC (any AutoFail
 // fails it). The result is fired back at the status that asked, with the
-// saver as the part "saver", and what it answers is returned. The saver's
-// hearings cannot pause.
+// saver as the part "saver". What it answers joins the hearing carrying
+// the step, and nothing is returned.
+//
+// The save is held on that hearing's frame while it is thrown
+// ([statusSave]), so it pauses like a door's: an offer on it that no
+// chooser answers stops the call, the frame is frozen with the save where
+// it stands, and the resume carries it on ([courier.resumeSave]). Inside a
+// hearing that cannot pause, the offer is passed over ([PassedOffer]).
 //
 // Errors: [ErrStepLimit]; an ability the rulebook does not have
 // ([ErrBadStep]); an answer out of place ([ErrAnswerOutOfPlace]); the
-// roller's.
+// roller's; [courierPaused].
 func (c *courier) askSave(ctx context.Context, s sourced, step status.AskSave, at courierEvent) ([]sourced, error) {
-	ability, err := abilities.GetByID(string(step.Ability))
-	if err != nil {
+	if _, err := abilities.GetByID(string(step.Ability)); err != nil {
 		return nil, fmt.Errorf("%w: %s's %s asks a save of %q: %w", ErrBadStep, s.Holder, s.Status, step.Ability, err)
 	}
 	whom, err := c.resolveTo(s, step.To, at.Parts)
 	if err != nil {
 		return nil, err
 	}
-	var out []sourced
-	for _, saver := range whom {
-		if err := c.spend(s, at); err != nil {
-			return nil, err
-		}
-		passed, err := c.save(ctx, s, saver, ability, step.DC, at.Parts)
-		if err != nil {
-			return nil, err
-		}
-		parts := maps.Clone(at.Parts)
-		if parts == nil {
-			parts = map[string][]string{}
-		}
-		parts["saver"] = []string{saver}
-		back, err := c.fireBack(ctx, s.source(), generic.Event{Subject: status.SaveResult, Facts: generic.Facts{
-			status.FacetSave: pick(passed, status.Passed, status.Failed), status.FacetFor: step.For,
-		}}, parts)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, back...)
+	frame := c.top()
+	if frame == nil {
+		return nil, fmt.Errorf("%w: %s's %s asks a save outside a hearing", ErrBadStep, s.Holder, s.Status)
 	}
-	return out, nil
-}
-
-// save is one saving throw saver makes against dc for the status s, thrown
-// as a door's is ([courier.throwTest]) with the die named by s. The throw is
-// recorded there: kept for the strike's ward ([courier.lastSave]) and told
-// on the interaction's Saved (or a boundary's), once and in roll order.
-func (c *courier) save(ctx context.Context, s sourced, saver string, ability abilities.Ability, dc int,
-	parts map[string][]string,
-) (bool, error) {
-	by := s.source()
-	t, err := c.throwSave(ctx, &doorSave{
-		Saver: saver, Ability: ability, DC: dc, Parts: parts, By: &by,
-		Source: dnd5eEvents.RollSource{Ref: status.RefOf(s.Status), Name: c.titleOf(by), SourceID: saver},
-	})
-	if err != nil {
-		return false, err
-	}
-	return t.passed(), nil
+	frame.Save = &statusSave{Step: s, Savers: whom}
+	return nil, c.carrySave(ctx, frame)
 }
 
 // savedThrow is one saving throw a step asked for: the status that asked,

@@ -254,12 +254,6 @@ func (s *BoundaryStatusesTestSuite) TestATurnEndSaveIsRolledWithTheBoundarysRoll
 	s.Require().ErrorIs(err, ErrNoRoller, "no roller refuses, never rolls with hidden randomness")
 }
 
-func (s *BoundaryStatusesTestSuite) TestAnOfferAtABoundaryIsRefusedNotStranded() {
-	_, err := s.cross(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnEnded, heroID)}},
-		s.scenes.member(heroID, status.Data{ID: "turnoffer"}))
-	s.Require().ErrorIs(err, ErrStepNotHere)
-}
-
 func (s *BoundaryStatusesTestSuite) TestACastHoldingNoStatusesStaysOnTheLegacyPath() {
 	out, err := s.cross(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnEnded, heroID)}}, s.scenes.member(heroID))
 	s.Require().NoError(err)

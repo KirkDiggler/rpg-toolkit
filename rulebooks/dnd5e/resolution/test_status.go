@@ -28,9 +28,9 @@ import (
 // A door's own test can pause: an offer its chooser does not answer stops
 // the call, the door freezes the test where it stands ([openTest]) beside
 // the frozen courier, and the resume carries it on ([courier.resumeTest]).
-// A status's save asked inside another hearing cannot
-// ([courier.throwTest]). Every save thrown, a door's or a status's
-// ([courier.save]), is recorded in one place ([courier.recordSave]).
+// A status's save pauses the same way, held on the frame of the hearing
+// that asked it ([statusSave]). Every save thrown, a door's or a status's
+// ([courier.firedSave]), is recorded in one place ([courier.recordSave]).
 
 // doorTest is one d20 test a door throws on the statuses path.
 //
@@ -148,8 +148,8 @@ func newOpenTest(in *doorTest) *openTest {
 }
 
 // throwTest throws in on c in hearings that cannot pause and hands back the
-// settled test: a status's save asked inside another hearing, which no
-// door can freeze. An offer no chooser answers there is [ErrStepNotHere].
+// settled test: a roll door's test that no door freezes. An offer no
+// chooser answers there is passed over ([PassedOffer]).
 //
 // Errors: [courier.carryTest]'s.
 func (c *courier) throwTest(ctx context.Context, in *doorTest) (*pendingTest, error) {
@@ -184,8 +184,7 @@ func (c *courier) useDoor(in *doorTest) func() {
 // hearing it again. A pause ([courierPaused]) leaves open at the hearing
 // that paused, for its door to freeze.
 //
-// Errors: the hearings' ([courierPaused], [ErrStepNotHere] for an offer
-// inside a hearing that cannot pause, [ErrStatusCannotAnswer],
+// Errors: the hearings' ([courierPaused], [ErrStatusCannotAnswer],
 // [ErrStepLimit]); [ErrAnswerOutOfPlace]; the roller's.
 func (c *courier) carryTest(ctx context.Context, in *doorTest, open *openTest, resumed []sourced) error {
 	defer c.useDoor(in)()
@@ -284,23 +283,6 @@ type doorSave struct {
 	By      *heldSource
 	Dice    dice.Roller
 	Chooser StatusChooser
-}
-
-// throwSave throws a saving throw in hearings that cannot pause
-// ([courier.throwTest]) and records it ([courier.recordSave]).
-//
-// Errors: [courier.saveTest]'s; throwTest's.
-func (c *courier) throwSave(ctx context.Context, in *doorSave) (*pendingTest, error) {
-	door, err := c.saveTest(in)
-	if err != nil {
-		return nil, err
-	}
-	t, err := c.throwTest(ctx, door)
-	if err != nil {
-		return nil, err
-	}
-	c.recordSave(in, t)
-	return t, nil
 }
 
 // saveTest is in as the d20 test its saver throws: the save event at the

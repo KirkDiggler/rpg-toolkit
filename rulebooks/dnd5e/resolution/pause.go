@@ -15,9 +15,9 @@ import (
 
 // PauseVersion is written into every frozen header and checked on every
 // resume. It sits above every version an earlier build wrote (the strike wrote
-// 3, and 4 before statuses could offer), so no old blob can pass for a new
-// one.
-const PauseVersion = 5
+// 3, 4 before statuses could offer, and 5 before a status's save could
+// pause), so no old blob can pass for a new one.
+const PauseVersion = 6
 
 // PauseKind names the question a pause asks. It is the innermost question;
 // the containers that hold it (sequence, movement, cast, contest) are machine

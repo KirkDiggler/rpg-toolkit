@@ -27,8 +27,9 @@ import (
 //	a departure   RunEnd at the leaver ([hearAtEntry], from [endRunThenRead])
 //
 // None of these hearings can pause: no boundary, rest or departure has a
-// resumer, so an offer heard at one is refused by name ([ErrStepNotHere])
-// rather than stranded. What ends is recorded by the courier and told on
+// resumer, so an offer heard at one that no chooser answers is passed over
+// and told on [Output.Passed] ([PassedOffer]), never refused and never
+// stranded. What ends is recorded by the courier and told on
 // [BoundaryOutcome.Ended] (or the rest's and departure's Ended).
 
 // perCallShape marks the boundary as running on the call's path

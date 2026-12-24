@@ -36,7 +36,7 @@ import (
 //     it; the resume carries the save on and goes on from what it settled.
 //
 // The givings and the damage are heard in hearings that cannot pause
-// ([courier.sealedHear]): an offer made there is refused by name. The
+// ([courier.sealedHear]): an offer made there is passed over ([PassedOffer]). The
 // targets the cast already reached are in the frozen outcome and are never
 // reached again; the targets after the pause are checked again at the
 // resume. A cast is one told unit, so nothing settles with the pause; a

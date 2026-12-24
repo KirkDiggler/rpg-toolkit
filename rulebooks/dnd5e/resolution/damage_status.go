@@ -338,8 +338,8 @@ func (c *courier) rollDice(ctx context.Context, notation string, doubled bool) (
 //     sheet applies it.
 //  5. The target hears hurt once, when it took any.
 //
-// The hearings cannot pause: an offer made on dropped_to_zero or hurt is
-// [ErrStepNotHere].
+// The hearings cannot pause: an offer made on dropped_to_zero or hurt that
+// no chooser answers is passed over ([PassedOffer]).
 //
 // Errors: the halving's; the askings' and hearings'; a settlement combat
 // refuses; a trace that does not explain the number.

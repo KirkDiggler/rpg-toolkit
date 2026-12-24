@@ -44,9 +44,11 @@ type StatusChooser interface {
 // askAt is ask with the roll t stands at, when its die is thrown: the
 // face, the total the offer would join, and the arithmetic so far, as the
 // legacy posed window shows it ([Ask.Calculation]). Before the die it is
-// ask as it is.
+// ask as it is, and so is an ask that already shows its roll: the courier
+// put it on the test it was made on ([courier.offerStep]), a status's save
+// inside the door's own test.
 func askAt(ask Ask, t *pendingTest) Ask {
-	if t == nil || t.Die == nil {
+	if t == nil || t.Die == nil || ask.Calculation != nil {
 		return ask
 	}
 	ask.Roll, ask.Total = t.Die.Face, t.Die.Total
@@ -64,11 +66,13 @@ type takeEveryOffer struct{}
 func (takeEveryOffer) Choose(context.Context, Ask) (Answer, bool) { return Take(""), true }
 
 // courierFrame is one hearing being carried: its event, the steps it has
-// still to carry, and the answers it has gathered so far.
+// still to carry, the answers it has gathered so far, and the save a step
+// of it is throwing ([statusSave]), or nil.
 type courierFrame struct {
 	Event     courierEvent
 	Remaining []sourced
 	Joined    []sourced
+	Save      *statusSave
 }
 
 // sourcedData is a sourced do as data: its status and the do as the status
@@ -80,9 +84,10 @@ type sourcedData struct {
 
 // frozenFrame is a [courierFrame] as data.
 type frozenFrame struct {
-	Event     courierEvent  `json:"event"`
-	Remaining []sourcedData `json:"remaining,omitempty"`
-	Joined    []sourcedData `json:"joined,omitempty"`
+	Event     courierEvent      `json:"event"`
+	Remaining []sourcedData     `json:"remaining,omitempty"`
+	Joined    []sourcedData     `json:"joined,omitempty"`
+	Save      *frozenStatusSave `json:"save,omitempty"`
 }
 
 // frozenCourier is the courier stopped at an offer: the steps it has
@@ -94,6 +99,40 @@ type frozenCourier struct {
 	Offer   json.RawMessage `json:"offer"`
 	By      heldSource      `json:"by"`
 	Chooser string          `json:"chooser"`
+}
+
+// PassedReason says why an offer was passed over.
+type PassedReason string
+
+// PassedCannotPause is an offer met inside a hearing that cannot pause
+// (a turn boundary, a damage hearing, a departure …) that no chooser
+// answered at once: it could not be asked there.
+const PassedCannotPause PassedReason = "could not be asked here"
+
+// PassedOffer is a status's offer that was never put, so the call is not
+// refused for it: who holds the offering status, the status, the ask as it
+// would have been put (its Audience is who would have been asked; its
+// Offer the offer's ref, words and choices; its Roll the roll it was made
+// on), and why it was passed over. A host tells it or counts it; it is
+// never silent.
+type PassedOffer struct {
+	// Holder is who holds the offering status.
+	Holder string
+	// Status is the offering status's name.
+	Status string
+	// Ask is the offer as it would have been asked.
+	Ask Ask
+	// Why is why it was not.
+	Why PassedReason
+}
+
+// passedOffers is every offer passed over in this call; a nil courier
+// passed none.
+func (c *courier) passedOffers() []PassedOffer {
+	if c == nil {
+		return nil
+	}
+	return c.passed
 }
 
 // courierPaused is the courier stopping the call for an offer its chooser
@@ -128,8 +167,11 @@ func (p *courierPaused) Error() string {
 // offer its chooser cannot pay is not a choice, and a single payable offer
 // is asked as an offer alone, with no choices.
 //
-// Errors: [ErrStepLimit]; [ErrStepNotHere] inside a hearing that cannot
-// pause; [ErrNotOffered] for a chooser's answer naming no choice it was
+// An offer no chooser answers inside a hearing that cannot pause is passed
+// over: nothing is asked, nothing fires, and it is recorded as a
+// [PassedOffer] for the door to tell.
+//
+// Errors: [ErrStepLimit]; [ErrNotOffered] for a chooser's answer naming no choice it was
 // offered; *courierPaused.
 func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, at courierEvent) ([]sourced, error) {
 	group := append([]status.Offer{offer}, c.siblingOffers(s, offer)...)
@@ -166,6 +208,11 @@ func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, 
 			continue
 		}
 		ask := c.askOf(s.source(), chooser, at.Event)
+		if c.rolled != nil {
+			// Made on a roll: the ask shows that roll, a status's save
+			// inside a door's test included.
+			ask = askAt(ask, c.rolled.open.Test)
+		}
 		ask.Offer.Choices = choicesOf(payable)
 		lone(&ask.Offer, payable)
 		if c.chooser != nil {
@@ -188,8 +235,10 @@ func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, 
 			}
 		}
 		if c.sealed > 0 {
-			return nil, fmt.Errorf("%w: %s's %s offers %s to %s inside a hearing that cannot pause",
-				ErrStepNotHere, s.Holder, s.Status, forsOf(payable), chooser)
+			// An offer met where the call cannot pause never refuses the
+			// call: it is passed over, and the passing is told as data.
+			c.passed = append(c.passed, PassedOffer{Holder: s.Holder, Status: s.Status, Ask: ask, Why: PassedCannotPause})
+			continue
 		}
 		return nil, &courierPaused{offers: payable, by: s.source(), chooser: chooser, ask: ask, cost: cost}
 	}
@@ -590,7 +639,13 @@ func (c *courier) freeze(p *courierPaused) (*frozenCourier, error) {
 		if err != nil {
 			return nil, err
 		}
-		out.Frames = append(out.Frames, frozenFrame{Event: f.Event, Remaining: remaining, Joined: joined})
+		frozen := frozenFrame{Event: f.Event, Remaining: remaining, Joined: joined}
+		if f.Save != nil {
+			if frozen.Save, err = freezeSave(f.Save); err != nil {
+				return nil, err
+			}
+		}
+		out.Frames = append(out.Frames, frozen)
 	}
 	return out, nil
 }
@@ -640,8 +695,30 @@ func (c *courier) resume(ctx context.Context, f *frozenCourier, a Answer) ([]sou
 		if err != nil {
 			return nil, err
 		}
-		c.frames = append(c.frames, &courierFrame{Event: ff.Event, Remaining: remaining, Joined: joined})
+		frame := &courierFrame{Event: ff.Event, Remaining: remaining, Joined: joined}
+		if ff.Save != nil {
+			if frame.Save, err = thawSave(ff.Save); err != nil {
+				return nil, err
+			}
+		}
+		c.frames = append(c.frames, frame)
 	}
+	// A status's save frozen at its rolled hearing is watched again while
+	// that hearing is carried on ([courier.pastTheDC]), innermost last; each
+	// watch ends as its frame is reached.
+	watches := map[*courierFrame]func(){}
+	for _, f := range c.frames {
+		if f.Save != nil && f.Save.Open != nil && f.Save.Open.Stage == stageRolled {
+			watches[f] = c.watchRolled(f.Save.Open, f.Save.Open.Base)
+		}
+	}
+	defer func() {
+		for i := len(c.frames) - 1; i >= 0; i-- {
+			if stop, ok := watches[c.frames[i]]; ok {
+				stop()
+			}
+		}
+	}()
 	top := c.top()
 	if c.holds(f.By) {
 		more, err := c.answerOffers(ctx, f.By, offers, chosen, f.Chooser, a.Taken(), top.Event)
@@ -659,6 +736,16 @@ func (c *courier) resume(ctx context.Context, f *frozenCourier, a Answer) ([]sou
 		outer := c.top()
 		if outer == nil {
 			return frame.Joined, nil
+		}
+		if stop, ok := watches[outer]; ok {
+			stop()
+			delete(watches, outer)
+		}
+		if outer.Save != nil {
+			if err := c.resumeSave(ctx, outer, frame.Joined); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		outer.Joined = append(outer.Joined, frame.Joined...)
 	}
