@@ -286,11 +286,22 @@ type LoadOutput struct {
 // when an effect has moved in the definition. It fails on a nil input, on
 // whatever [Game.Give] refuses, on a saved resource the status no longer
 // declares, and on a count outside 0 to its Max.
+//
+// A saved world status ([IsWorldID]) whose entry is not on the game's
+// world list loads INERT rather than failing: missing is simply missing,
+// and one creature's stale status must not refuse every verb that loads
+// her. See [IsGone]. A rulebook or site id the game does not have is still
+// refused.
 func (g *Game) Load(in *LoadInput) (*LoadOutput, error) {
 	if in == nil {
 		return nil, errors.New("status: a load needs an input")
 	}
 	saved := in.Saved
+	if IsWorldID(saved.ID) {
+		if _, ok, err := g.lookup(saved.ID); err == nil && !ok {
+			return &LoadOutput{Status: gone(saved)}, nil
+		}
+	}
 	given, err := g.Give(&GiveInput{ID: saved.ID, With: saved.With})
 	if err != nil {
 		return nil, err

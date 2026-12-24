@@ -12,6 +12,9 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 )
 
 // WorldPrefix begins every id on a world's list of statuses and no other:
@@ -231,4 +234,54 @@ func CheckWorld(words map[string]json.RawMessage, id string) []error {
 		}
 	}
 	return g.check(ids)
+}
+
+// GoneDetail is the Detail of a held world status whose entry is not on
+// the game's world list ([IsGone]): what a reader shows in its place.
+const GoneDetail = "gone from the world's list"
+
+// gone is saved as an inert status ([IsGone]): titled by its id, with no
+// effect and no ending, so it answers nothing, hears nothing and never
+// ends of itself; its link, what it was given with, its marks and what
+// each resource had left kept as they were saved, so [ToData] saves it
+// unchanged and it plays again, as it was, if its entry returns. A giving
+// of it is refused while the entry is gone ([ErrNotInGame]), so it is
+// never refreshed or stacked upon.
+func gone(saved Data) Status {
+	st := Status{Name: saved.ID, Title: saved.ID, Detail: GoneDetail, Link: saved.Link, Given: saved.With, Again: effects.Ignore}
+	for _, name := range slices.Sorted(maps.Keys(saved.Have)) {
+		if st.Resources == nil {
+			st.Resources = pools.Pool{}
+		}
+		have := saved.Have[name]
+		st.Resources[name] = pools.Resource{Max: have, Have: have}
+	}
+	for _, mark := range saved.Marks {
+		if st.Marks == nil {
+			st.Marks = map[string]bool{}
+		}
+		st.Marks[mark] = true
+	}
+	return st
+}
+
+// IsGone is whether st is a held world status whose entry was not on the
+// world list it was loaded from ([Game.Load] loads it inert): a reader
+// shows it as gone ([View]'s Gone), never as a working status. Whether it
+// then ends, and is told, or waits for its entry to return is the host's.
+func IsGone(st Status) bool {
+	return IsWorldID(st.Name) && st.Detail == GoneDetail && len(st.Effects) == 0 && len(st.Ends) == 0
+}
+
+// Gone is the ids of every status in held that [IsGone], in order: the
+// list a host reads after [Game.LoadHeld] to end them, tell of them, or
+// leave them until their entries return. Nil when none is.
+func Gone(held Held) []string {
+	var out []string
+	for _, st := range held {
+		if IsGone(st) {
+			out = append(out, st.Name)
+		}
+	}
+	return out
 }

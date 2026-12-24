@@ -459,9 +459,12 @@ type StatusRow struct {
 	Title, Detail string
 	Giver         string
 	From          Origin
-	Spell         string
-	Have          map[string]int
-	Does          []string
+	// Gone is a world status whose entry is gone from the list ([IsGone]):
+	// its Title is its id, its Detail [GoneDetail], and it does nothing.
+	Gone  bool
+	Spell string
+	Have  map[string]int
+	Does  []string
 }
 
 // View is the rows a sheet shows for what held holds, one per status in
@@ -473,6 +476,7 @@ func View(held Held) []StatusRow {
 		row := StatusRow{Ref: RefOf(st.Name), Title: TitleOf(held, st.Name), Detail: st.Detail}
 		row.Giver, _ = st.Given[GiverHole].(string)
 		row.From, _, _ = fromOf(st.Given)
+		row.Gone = IsGone(st)
 		if st.Name == ConcentratingID {
 			row.Spell, _ = st.Given[ConcentratingSpellName].(string)
 		}
