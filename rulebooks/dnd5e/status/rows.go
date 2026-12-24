@@ -26,15 +26,20 @@ type Row struct {
 
 // Rows is answers as rows, one per answer in order, for who holds the
 // statuses that answered, held. Does is each do in [SayDo]'s words, joined
-// by ", ", and Title is [TitleOf] the status in held.
+// by ", ", and Title is [TitleOf] the status in held. An answer from a
+// keeper's record ([IsBookkeeping]) is left out: it is no status the
+// creature is under.
 func Rows(who string, held Held, answers []Answer) []Row {
-	rows := make([]Row, len(answers))
-	for i, a := range answers {
+	rows := make([]Row, 0, len(answers))
+	for _, a := range answers {
+		if IsBookkeeping(a.Status) {
+			continue
+		}
 		words := make([]string, len(a.Do))
 		for j, do := range a.Do {
 			words[j] = SayDo(do)
 		}
-		rows[i] = Row{Who: who, Status: a.Status, Title: TitleOf(held, a.Status), State: a.State, Does: strings.Join(words, ", "), Why: a.Why}
+		rows = append(rows, Row{Who: who, Status: a.Status, Title: TitleOf(held, a.Status), State: a.State, Does: strings.Join(words, ", "), Why: a.Why})
 	}
 	return rows
 }

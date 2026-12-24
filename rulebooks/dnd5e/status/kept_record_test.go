@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -112,4 +113,39 @@ func (s *KeptRecordSuite) TestOnlyAGroupRecordsIDIsAGroups() {
 	_, err = status.CompileStatus(&status.CompileInput{ID: "tune", Status: json.RawMessage(strings.Replace(musicDoc, `"music"`, `"music-kept"`, 1))})
 	s.Require().Error(err)
 	s.Contains(err.Error(), status.KeptSuffix, "a group's name cannot read as a kept record")
+}
+
+func (s *KeptRecordSuite) TestTheViewsShowNoBookkeeping() {
+	b := newCompileStatusBench(s.Require(), compileStatusAuthored{id: "tune", doc: musicDoc})
+	b.give("Kathy", "Alice", "tune")
+	s.Empty(status.View(b.held["Kathy"]), "the keeper is under nothing")
+	rows := status.View(b.held["Alice"])
+	s.Require().Len(rows, 1)
+	s.Equal("Kathy's tune", rows[0].Title)
+}
+
+func (s *KeptRecordSuite) TestARecordSaysNothingToTheSheet() {
+	// A record that answered a sheet question (hand-written, as no
+	// compiler writes one) is still left out of every sheet read.
+	record := func(name string) status.Status {
+		return status.Status{Name: name, Title: name, Again: effects.Ignore, Effects: []status.Effect{
+			{On: []effects.Subject{status.Can}, Do: []status.Do{status.Cannot{What: []effects.Value{status.CanAct}}}},
+			{On: []effects.Subject{status.Initiative}, Do: []status.Do{status.Bonus{Amount: 5}}},
+		}}
+	}
+	held := status.Held{record("group-music"), record("tune-kept")}
+	read, err := status.ReadSheet(held, status.SheetFacts{})
+	s.Require().NoError(err)
+	s.Empty(read.Cannot)
+	s.Empty(read.Initiative)
+	s.Empty(status.Rows("Kathy", held, held.Ask(effects.Event{Subject: status.Initiative})))
+
+	held = append(held, record("drowsy"))
+	read, err = status.ReadSheet(held, status.SheetFacts{})
+	s.Require().NoError(err)
+	s.Equal([]string{"drowsy"}, read.Cannot[status.CanAct], "a status the creature is under still answers")
+	s.Equal([]status.Sourced{{Status: "drowsy", Title: "drowsy", Amount: 5}}, read.Initiative)
+	asked := status.Rows("Kathy", held, held.Ask(effects.Event{Subject: status.Initiative}))
+	s.Require().Len(asked, 1)
+	s.Equal("drowsy", asked[0].Status)
 }
