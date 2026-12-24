@@ -28,8 +28,9 @@ type LongRestInput struct {
 	// attaches it on its own transient interaction surface.
 	Character *character.Data
 
-	// Game is the game's statuses, built by the host's session. It is
-	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	// Game is the game's statuses, built by the host's session. With it and
+	// no condition held, the call is on the statuses path ([callOnStatuses]);
+	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
 }
 
@@ -89,10 +90,6 @@ func longRestOn(
 	if in == nil {
 		return nil, ErrNilInput
 	}
-	if err := requireGame(in.Game, append([]Participant{{Character: in.Character}}, in.Others...)...); err != nil {
-		return nil, err
-	}
-
 	// Clone at the record boundary. character.Load owns the rules but retains
 	// references to a few immutable-on-load maps and slices; putting an owned
 	// copy through the cast guarantees neither the rest nor its output aliases
@@ -138,9 +135,6 @@ func longRestOn(
 		return nil, err
 	}
 
-	if err := requireRestShape(cast); err != nil {
-		return nil, err
-	}
 	result, err := ch.LongRest(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("resolution: long rest %q: %w", one.ID(), err)

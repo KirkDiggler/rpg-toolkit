@@ -116,16 +116,9 @@ type statusStrike struct {
 	answer Answer
 }
 
-// doorShapeFor is the strike's shape in a call over cast, decided per call
-// until R13: the statuses path when anyone in cast holds a status, the
-// legacy path otherwise ([castHoldsStatuses]); [requireShape] still refuses
-// a cast carrying both.
-func (m *strikeMachine) doorShapeFor(cast *Participants) doorShape {
-	if castHoldsStatuses(cast) {
-		return shapeStatuses
-	}
-	return shapeLegacy
-}
+// perCallShape marks the strike as running on the call's path
+// ([callOnStatuses]) until the legacy path is deleted at R13.
+func (m *strikeMachine) perCallShape() {}
 
 // resumeStrikeStatus finishes a strike frozen at a status's offer. The
 // frozen price must be the pause's.

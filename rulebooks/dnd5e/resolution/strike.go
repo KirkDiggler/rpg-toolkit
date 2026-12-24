@@ -248,7 +248,7 @@ type strikeMachine struct {
 // records an attempt would record two — and re-rolling would throw away the
 // number the player was asked about.
 func (m *strikeMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
-	if m.doorShapeFor(cast) == shapeStatuses {
+	if callShape(cast) == shapeStatuses {
 		return m.statusStart(ctx, cast)
 	}
 	if m.resume != nil && m.resume.postHit != nil {

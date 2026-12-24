@@ -24,8 +24,9 @@ type ProjectCharacterInput struct {
 	// the caller holding the thing this entry exists to keep it from holding.
 	Character *character.Data
 
-	// Game is the game's statuses, built by the host's session. It is
-	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	// Game is the game's statuses, built by the host's session. With it and
+	// no condition held, the call is on the statuses path ([callOnStatuses]);
+	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
 }
 
@@ -160,10 +161,6 @@ func projectCharacterOn(
 	if in == nil {
 		return nil, ErrNilInput
 	}
-	if err := requireGame(in.Game, Participant{Character: in.Character}); err != nil {
-		return nil, err
-	}
-
 	// The same validation every participant gets, from the same function, for
 	// the same reason: a sheet with no ID cannot be read back out of the cast
 	// it was just put into.
@@ -245,22 +242,20 @@ func projectCharacterOn(
 }
 
 // projectArmorClass is ch's armor class and equipment view, read by one
-// system, never both (the one flip). A sheet that holds statuses is read on
-// the statuses path: its held statuses, already loaded in cast, a condition
-// blob beside them is refused ([requireShape], [ErrLegacyHeld]), and the
+// system, never both (the one flip). On the statuses path ([callShape]) the
 // armor class is the courier's ([Participants.armorClass]): the sheet's own
-// with the statuses' answers to the armor class question on top. The
+// with the statuses' answers to the armor class question on top, and the
 // equipment view's total and note are that same breakdown's, so the two
-// cannot disagree. A sheet with no statuses is read on the condition path
-// as before: [character.Character.EffectiveAC], the folded chain.
+// cannot disagree. On the legacy path it is read as before:
+// [character.Character.EffectiveAC], the folded chain, and held statuses are
+// carried untouched.
 //
-// Errors: [ErrLegacyHeld]; what
-// [Participants.armorClass] or the fold refuses; the equipment view's own
-// refusal.
+// Errors: what [Participants.armorClass] or the fold refuses; the equipment
+// view's own refusal.
 func projectArmorClass(
 	ctx context.Context, cast *Participants, ch *character.Character,
 ) (*combat.ACBreakdown, *character.EquipmentView, error) {
-	if len(ch.Statuses()) == 0 {
+	if callShape(cast) == shapeLegacy {
 		breakdown, err := ch.EffectiveAC(ctx)
 		if err != nil {
 			return nil, nil, err
@@ -269,9 +264,6 @@ func projectArmorClass(
 		// ArmorClass is: the view's AC is a fold, and a fold needs the door.
 		equipment, err := ch.EquipmentView(ctx)
 		return breakdown, equipment, err
-	}
-	if err := requireShape(cast, shapeStatuses); err != nil {
-		return nil, nil, err
 	}
 	breakdown, err := cast.armorClass(ch.GetID())
 	if err != nil {

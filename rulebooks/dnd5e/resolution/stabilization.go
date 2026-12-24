@@ -48,8 +48,10 @@ type StabilizationTargetsInput struct {
 	Candidates   []string
 	Participants []Participant
 
-	// Game is the game's statuses, built by the host's session. It is
-	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	// Game is the game's statuses, built by the host's session. It is not
+	// read yet: stabilization loads no sheet's statuses (no status answers
+	// whether a creature can be stabilized), so held statuses are carried
+	// untouched with or without it.
 	Game *status.Game
 }
 
@@ -58,9 +60,6 @@ type StabilizationTargetsInput struct {
 func StabilizationTargets(ctx context.Context, input *StabilizationTargetsInput) (map[string]bool, error) {
 	if input == nil {
 		return nil, ErrNilInput
-	}
-	if err := requireGame(input.Game, input.Participants...); err != nil {
-		return nil, err
 	}
 	sheets := make(map[string]*character.Data)
 	for _, participant := range input.Participants {

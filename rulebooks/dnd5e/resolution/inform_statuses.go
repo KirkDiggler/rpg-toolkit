@@ -17,12 +17,18 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// informOnStatuses is [InformAttack]'s per-call door shape: the statuses path
-// when the actor holds a status or anyone was seen holding one, the legacy
-// path otherwise.
+// informOnStatuses is [InformAttack]'s path, the interim rule
+// ([callOnStatuses]) read from what the preview has: the statuses path if and
+// only if a game was given and no participant holds a condition, neither the
+// actor nor anyone as the actor saw them. Otherwise the legacy path, and the
+// statuses held or seen are carried untouched. An actor whose sheet does not
+// write is left to the legacy path, which reports it.
 func informOnStatuses(in *InformAttackInput) bool {
-	if len(in.Actor.Statuses()) > 0 {
-		return true
+	if in.Game == nil {
+		return false
+	}
+	if data, err := in.Actor.ToData(); err != nil || len(data.Conditions) > 0 {
+		return false
 	}
 	prefix := status.RefOf("").String()
 	for _, member := range in.Observed.Members {
@@ -30,12 +36,56 @@ func informOnStatuses(in *InformAttackInput) bool {
 			continue
 		}
 		for _, key := range member.Conditions.Conditions {
+			if !strings.HasPrefix(key.ConditionRef, prefix) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// withoutSightedStatuses is in for the legacy path: the same call with every
+// status a member was seen holding left out of its sighting, so the legacy
+// assessment, which knows only conditions, carries the statuses untouched
+// rather than reading them. in itself is not changed; a call with no sighted
+// status is returned as it is.
+func withoutSightedStatuses(in *InformAttackInput) *InformAttackInput {
+	prefix := status.RefOf("").String()
+	sawStatus := func(set *encounter.ConditionSet) bool {
+		if set == nil {
+			return false
+		}
+		for _, key := range set.Conditions {
 			if strings.HasPrefix(key.ConditionRef, prefix) {
 				return true
 			}
 		}
+		return false
 	}
-	return false
+	any := false
+	for _, member := range in.Observed.Members {
+		any = any || sawStatus(member.Conditions)
+	}
+	if !any {
+		return in
+	}
+	observed := *in.Observed
+	observed.Members = append([]encounter.ObservedContextMember(nil), in.Observed.Members...)
+	for i, member := range observed.Members {
+		if !sawStatus(member.Conditions) {
+			continue
+		}
+		kept := &encounter.ConditionSet{Conditions: []encounter.ConditionKey{}}
+		for _, key := range member.Conditions.Conditions {
+			if !strings.HasPrefix(key.ConditionRef, prefix) {
+				kept.Conditions = append(kept.Conditions, key)
+			}
+		}
+		observed.Members[i].Conditions = kept
+	}
+	call := *in
+	call.Observed = &observed
+	return &call
 }
 
 // informStatuses is [InformAttack] on the statuses path: the preview (design
@@ -71,9 +121,7 @@ func informOnStatuses(in *InformAttackInput) bool {
 // size its giving filled, which a sighting does not carry) is one depending
 // row, naming why.
 //
-// Errors: [ErrLegacyHeld] for a condition blob on the actor or a sighting
-// naming a condition (a mixed cast); [ErrNoGame]; a saved status the game
-// refuses; an empty or repeated target; an information frame that fails
+// Errors: a saved status the game refuses; an empty or repeated target; an information frame that fails
 // validation.
 func informStatuses(in *InformAttackInput) (*InformAttackOutput, error) {
 	p, err := newPreview(in)
@@ -127,21 +175,13 @@ type seenHeld struct {
 	refused []status.Row
 }
 
-// newPreview runs the one-flip guard and loads the actor's statuses from its
-// own sheet and what every sighted member was seen holding.
+// newPreview loads the actor's statuses from its own sheet and what every
+// sighted member was seen holding. It is only reached on the statuses path
+// ([informOnStatuses]).
 //
-// Errors: [ErrLegacyHeld] for a condition blob on the actor or a sighting
-// naming a condition; [ErrNoGame]; a sheet that does not write; a saved
-// status the game refuses.
+// Errors: a saved status the game refuses.
 func newPreview(in *InformAttackInput) (*preview, error) {
 	actor := in.Actor.GetID()
-	data, err := in.Actor.ToData()
-	if err != nil {
-		return nil, fmt.Errorf("inform attack: %w", err)
-	}
-	if len(data.Conditions) > 0 {
-		return nil, fmt.Errorf("%w: %q holds %s", ErrLegacyHeld, actor, blobRef(data.Conditions[0]))
-	}
 	cast := &Participants{
 		characters: map[string]*character.Character{actor: in.Actor},
 		order:      []string{actor},
@@ -168,8 +208,8 @@ func newPreview(in *InformAttackInput) (*preview, error) {
 // again from the game by its id under the link it was seen with. A nil
 // sighting observed nothing: the holdings are unknown.
 //
-// Errors: [ErrLegacyHeld] for a sighting naming a condition; [ErrNoGame]
-// for one naming a status with no game.
+// It is only reached on the statuses path ([informOnStatuses]), where no
+// sighting names a condition and a game was given.
 func (p *preview) seenHolding(member string, sighting *encounter.ConditionSet) (seenHeld, error) {
 	if sighting == nil {
 		return seenHeld{}, nil
@@ -177,13 +217,7 @@ func (p *preview) seenHolding(member string, sighting *encounter.ConditionSet) (
 	out := seenHeld{known: true}
 	prefix := status.RefOf("").String()
 	for _, key := range sighting.Conditions {
-		id, ok := strings.CutPrefix(key.ConditionRef, prefix)
-		if !ok {
-			return seenHeld{}, fmt.Errorf("%w: %q was seen holding %s", ErrLegacyHeld, member, key.ConditionRef)
-		}
-		if p.in.Game == nil {
-			return seenHeld{}, fmt.Errorf("%w: %q was seen holding %s", ErrNoGame, member, key.ConditionRef)
-		}
+		id, _ := strings.CutPrefix(key.ConditionRef, prefix)
 		given, err := p.in.Game.Give(&status.GiveInput{ID: id})
 		if err != nil {
 			out.refused = append(out.refused, status.Row{
