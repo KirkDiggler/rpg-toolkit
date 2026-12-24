@@ -58,6 +58,8 @@ type EffectRowsSuite struct {
 	characters *fakeCharacters
 	mgr        *session.Manager
 	actor      string
+	// live sets [session.Config.StatusesLive] for the cave.
+	live bool
 }
 
 func TestEffectRowsSuite(t *testing.T) { suite.Run(t, new(EffectRowsSuite)) }
@@ -79,7 +81,7 @@ func (s *EffectRowsSuite) cave(actor *character.Data) {
 	initial := *actor
 	initial.Conditions = nil
 	s.characters = newFakeCharacters(&initial, armedFighter(erAlly))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: s.live, Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
