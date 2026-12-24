@@ -207,6 +207,14 @@ func (m *strikeMachine) statusResume(ctx context.Context, bus events.EventBus) (
 	if st.phase == strikeOnHitSave {
 		return m.statusResumeOnHit(ctx, frozen.Courier)
 	}
+	if st.phase == strikeHurt {
+		// The blow landed before the pause and is on the outcome; the
+		// hurt hearing is carried on, then what the hit gives.
+		if _, err := m.cast.courier.resume(ctx, frozen.Courier, st.answer); err != nil {
+			return m.statusPaused(err)
+		}
+		return m.nextCondition(0)
+	}
 	joined, err := m.cast.courier.resume(ctx, frozen.Courier, st.answer)
 	if err != nil {
 		return m.statusPaused(err)

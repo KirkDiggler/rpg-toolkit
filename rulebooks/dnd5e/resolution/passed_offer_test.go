@@ -4,7 +4,10 @@
 package resolution
 
 import (
+	"strings"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -47,27 +50,20 @@ func (s *BoundaryStatusesTestSuite) TestAResistedTurnEndSaveIsPassedOverNotRefus
 	s.Contains(held(out, heroID), "resistance", "the die is not spent")
 }
 
-// TestAResistedConcentrationSaveIsPassedOverNotRefused: the hero's dagger
-// hits the concentrating cleric, who holds a Resistance die, and nobody
-// chooses for the cleric. The concentration save is asked inside the
-// damage hearing, which cannot pause: the strike is not refused, the die
-// is passed over and told, and the save breaks the hold on its own 1.
-func (s *CastStatusTestSuite) TestAResistedConcentrationSaveIsPassedOverNotRefused() {
-	party := s.blessed()
-	for i := range party {
-		if party[i].Character != nil && party[i].Character.ID == courierClericID {
-			party[i].Character.Statuses = append(party[i].Character.Statuses, status.Data{ID: "resistance"})
-		}
-	}
-	roller := &facesRoller{faces: []int{18, 1, 3, 1}}
-	out, err := s.scenes.resolveWith(NewStrike(&StrikeInput{
-		AttackerID: heroID, TargetID: courierClericID, Definition: dagger(), Roller: roller,
-	}), roller, party...)
-	s.Require().NoError(err, "a legal attack is never refused because two statuses meet")
+// TestAnOfferOnACastsDamageIsPassedOverNotRefused: Toll the Dead's
+// damage lands on the hero, who holds flinch (an offer on hurt); the
+// cast's damage is heard where the cast cannot pause, and nobody chooses:
+// the cast is not refused, the offer is passed over and told.
+func (s *CastStatusTestSuite) TestAnOfferOnACastsDamageIsPassedOverNotRefused() {
+	s.scenes.game = s.scenes.gameOf(strings.Replace(castStatusSite, `"marker":`,
+		`"flinch": {"again": "replace", "effects": [{"on": ["hurt"], "do": [{"kind": "offer", "to": "holder", "for": "flinch"}]}]},
+  "marker":`, 1))
+	party := s.party(nil)
+	party[0] = s.scenes.member(heroID, status.Data{ID: "flinch"})
+	out, err := s.castIn(spells.TollTheDead, "", []string{heroID}, "", facedRoller{d20: 2, other: 3}, party...)
+	s.Require().NoError(err, "a cast is never refused because an offer met its damage")
 	s.Nil(out.Posed)
-	s.Empty(roller.faces, "no die of Resistance's was rolled")
-	s.Equal([][4]string{{courierClericID, "resistance", courierClericID, string(PassedCannotPause)}}, passed(out))
-	s.Require().Len(out.ConcentrationBreaks, 1, "the save failed without the die")
+	s.Equal([][4]string{{heroID, "flinch", heroID, string(PassedCannotPause)}}, passed(out))
 }
 
 // TestAResistedFortitudeSaveIsPassedOverNotRefused: the ally, on 5 hit

@@ -137,7 +137,25 @@ func (m *strikeMachine) statusDealBlow(ctx context.Context, bus events.EventBus,
 		Attack:     m.attack,
 		Mode:       m.statusMode(),
 		Then:       func(context.Context) (Step, error) { return m.nextCondition(0) },
+		HearHurt:   m.statusHearHurt,
 	})
+}
+
+// strikeHurt is the target hearing hurt after the blow landed: a
+// concentration save asked there pauses the strike, its blow received and
+// on the outcome.
+const strikeHurt strikePhase = "hurt"
+
+// statusHearHurt is the target hearing hurt at, in a hearing that can
+// pause; then what the hit gives ([strikeMachine.nextCondition]).
+//
+// Errors: the hearing's (a pause freezes the strike in [strikeHurt]).
+func (m *strikeMachine) statusHearHurt(ctx context.Context, at courierEvent) (Step, error) {
+	m.status.phase = strikeHurt
+	if _, err := m.cast.courier.hear(ctx, at); err != nil {
+		return m.statusPaused(err)
+	}
+	return m.nextCondition(0)
 }
 
 // receiveStatusDamage is the target step on the statuses path
@@ -151,6 +169,9 @@ func receiveStatusDamage(ctx context.Context, in targetStepInput) (Step, error) 
 	}
 	if in.Received != nil {
 		in.Received(received)
+	}
+	if received.Hurt != nil {
+		return in.HearHurt(ctx, *received.Hurt)
 	}
 	if in.Then == nil {
 		return nil, fmt.Errorf("%w: a target step with nothing after it", ErrBadStep)
@@ -336,10 +357,11 @@ func (c *courier) rollDice(ctx context.Context, notation string, doubled bool) (
 //     the target at that many hit points; the trace explains either.
 //  4. The trace must explain the number ([ErrBadAction] otherwise); the
 //     sheet applies it.
-//  5. The target hears hurt once, when it took any.
+//  5. The target hears hurt once, when it took any: here, or by its door
+//     when the door hears it ([targetStepInput.HearHurt]).
 //
-// The hearings cannot pause: an offer made on dropped_to_zero or hurt that
-// no chooser answers is passed over ([PassedOffer]).
+// The hearings here cannot pause: an offer made on dropped_to_zero, or on
+// hurt heard here, that no chooser answers is passed over ([PassedOffer]).
 //
 // Errors: the halving's; the askings' and hearings'; a settlement combat
 // refuses; a trace that does not explain the number.
@@ -421,7 +443,12 @@ func (c *courier) takeBlow(ctx context.Context, in *targetStepInput) (receivedDa
 		if err != nil {
 			return receivedDamage{}, err
 		}
-		if _, err := c.sealedHear(ctx, courierEvent{Holder: targetID, Event: e, Parts: parts}); err != nil {
+		hurt := courierEvent{Holder: targetID, Event: e, Parts: parts}
+		if in.HearHurt != nil {
+			received.Hurt = &hurt
+			return received, nil
+		}
+		if _, err := c.sealedHear(ctx, hurt); err != nil {
 			return receivedDamage{}, err
 		}
 	}
