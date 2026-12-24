@@ -8,7 +8,8 @@ import "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 // The standard conditions and actions, written as data: what
 // rulebooks/dnd5e/conditions does today for prone, poisoned, dodging,
 // disengaging, hidden, helped and the opportunity attack. Each Name is the
-// old condition's ref, so stored ids and refs line up; each Title and Detail
+// bare id of the old condition's ref ("prone"), the one namespace a game's
+// statuses share with a site's; each Title and Detail
 // is its old display name and detail. "Rest" in the old code is any rest
 // (conditions/rest.go subscribeRemoveOnRest), so a rest ending is both
 // ShortRest and LongRest.
@@ -28,7 +29,7 @@ import "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 // raises StoodUp until the movement half lands, so until then it changes
 // nothing.
 var standardProne = Status{
-	Name:   "dnd5e:conditions:prone",
+	Name:   "prone",
 	Title:  "Prone",
 	Detail: "A prone creature's attacks have disadvantage; attacks against it from within 5 feet have advantage, otherwise disadvantage.",
 	Again:  effects.Replace,
@@ -71,7 +72,7 @@ var standardProne = Status{
 // the first rather than replacing it; the answers are the same, and the
 // poisoning lasts until the later of the two links ends.
 var standardPoisoned = Status{
-	Name:   "dnd5e:conditions:poisoned",
+	Name:   "poisoned",
 	Title:  "Poisoned",
 	Detail: "Disadvantage on attack rolls and ability checks.",
 	Again:  effects.Overlap,
@@ -94,7 +95,7 @@ var standardPoisoned = Status{
 // flagged that for a ruling and did not build it, so this has no
 // FacetSeen (the bench's dodging adds one).
 var standardDodging = Status{
-	Name:   "dnd5e:conditions:dodging",
+	Name:   "dodging",
 	Title:  "Dodging",
 	Detail: "Attack rolls against a dodging creature have disadvantage, and it has advantage on Dexterity saving throws.",
 	Again:  effects.Replace,
@@ -121,7 +122,7 @@ var standardDodging = Status{
 // [Stop], which the courier reads as "this move provokes nothing from that
 // creature". It ends at its holder's turn end and at any rest.
 var standardDisengaging = Status{
-	Name:  "dnd5e:conditions:disengaging",
+	Name:  "disengaging",
 	Title: "Disengaging",
 	Again: effects.Replace,
 	Ends: []effects.Ending{
@@ -145,7 +146,7 @@ var standardDisengaging = Status{
 // disadvantage whether or not the attacker can see it, and being seen or
 // found does not end it (nothing models being noticed).
 var standardHidden = Status{
-	Name:   "dnd5e:conditions:hidden",
+	Name:   "hidden",
 	Title:  "Hidden",
 	Detail: "A hidden creature's attacks have advantage, and attacks against it have disadvantage. Attacking ends it.",
 	Again:  effects.Replace,
@@ -170,7 +171,7 @@ var standardHidden = Status{
 // a creature within 5 feet of the helper, and helping an ability check is
 // not built.
 var standardHelped = Status{
-	Name:   "dnd5e:conditions:helped",
+	Name:   "helped",
 	Title:  "Helped",
 	Detail: "Your next attack roll has advantage.",
 	Again:  effects.Replace,
@@ -210,7 +211,7 @@ var standardHelped = Status{
 // into the status; and the yes would come back as a Choice that needs the
 // mover carried through to its MakeAttack.
 var standardOpportunityAttack = Status{
-	Name:   "dnd5e:conditions:opportunity_attack",
+	Name:   "opportunity_attack",
 	Title:  "Opportunity Attack",
 	Detail: "Use your reaction to make one melee attack against a creature that leaves your reach.",
 	Again:  effects.Replace,
@@ -225,7 +226,7 @@ var standardOpportunityAttack = Status{
 
 // standardStatuses is the standard conditions and actions as the rulebook's
 // statuses: prone, poisoned, dodging, disengaging, hidden, helped and the
-// opportunity attack, each named by its old condition's ref.
+// opportunity attack, each named by the bare id of its old condition's ref.
 func standardStatuses() []Status {
 	return []Status{
 		standardProne, standardPoisoned, standardDodging, standardDisengaging,

@@ -147,15 +147,15 @@ type StandardConditionsSuite struct {
 
 func TestStandardConditionsSuite(t *testing.T) { suite.Run(t, new(StandardConditionsSuite)) }
 
-// The ids, as the old refs write them.
+// The ids: the bare id of each old ref.
 var (
-	standardProneID       = refs.Conditions.Prone().String()
-	standardPoisonedID    = refs.Conditions.Poisoned().String()
-	standardDodgingID     = refs.Conditions.Dodging().String()
-	standardDisengagingID = refs.Conditions.Disengaging().String()
-	standardHiddenID      = refs.Conditions.Hidden().String()
-	standardHelpedID      = refs.Conditions.Helped().String()
-	standardOAID          = refs.Conditions.OpportunityAttack().String()
+	standardProneID       = refs.Conditions.Prone().ID
+	standardPoisonedID    = refs.Conditions.Poisoned().ID
+	standardDodgingID     = refs.Conditions.Dodging().ID
+	standardDisengagingID = refs.Conditions.Disengaging().ID
+	standardHiddenID      = refs.Conditions.Hidden().ID
+	standardHelpedID      = refs.Conditions.Helped().ID
+	standardOAID          = refs.Conditions.OpportunityAttack().ID
 )
 
 // standardWith is what each status is given with in these tests.
@@ -202,7 +202,7 @@ func (s *StandardConditionsSuite) TestEachIsGivenByItsOldRef() {
 		st := given(s.T(), s.game, id, standardWith(id))
 		s.Equal(id, st.Name)
 	}
-	s.Equal("dnd5e:conditions:prone", standardProneID)
+	s.Equal("prone", standardProneID, "the bare id, not the whole ref")
 }
 
 func (s *StandardConditionsSuite) TestEachKeepsItsOldTitleAndDetail() {
