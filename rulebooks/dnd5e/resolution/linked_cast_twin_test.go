@@ -81,11 +81,6 @@ func (s *CastStatusTestSuite) TestTwinCastSealReloadAndExactRemoval() {
 		changed.Frozen, err = writeFrozen(header.Machine, header.Kind, state)
 		s.Require().NoError(err)
 		_, err = Resume(&ResumeInput{Pause: changed, Answer: Decline(), Roller: roller})
-		if err == nil {
-			s.T().Skip("FINDING: a statuses-path cast's frozen pause with its link emptied resumes " +
-				"(Resume returned no error); the legacy cast refuses a frozen pause that lost its maintenance " +
-				"with ErrBadFrozen, and the statuses frozen cast does not check its link")
-		}
 		s.Require().ErrorIs(err, ErrBadFrozen)
 	})
 
@@ -187,4 +182,29 @@ func (s *CastStatusTestSuite) TestTwinUnfinalizedActualDeliveryCannotLeaveASucce
 	s.T().Skip("FINDING (no counterpart): the claim is about the legacy two-phase delivery " +
 		"(conditions.PrepareApplication, then finalization); a statuses-path giving is one courier step, " +
 		"so no source can leave a delivery unfinalized. The claim dies with the legacy path")
+}
+
+// TestAFrozenCastsChangedLinkIsRefused: a link swapped for another, not
+// emptied, disagrees with what the cast already landed under its own.
+func (s *CastStatusTestSuite) TestAFrozenCastsChangedLinkIsRefused() {
+	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.Bane, SpellSaveDC: castStatusDC})
+	roller := facedRoller{d20: 1, other: 1}
+	party := s.party(nil)
+	party[0] = s.scenes.member(heroID, status.Data{ID: "resistance"})
+	machine, err := NewAction(&ActionInput{ApplicationID: twinBaneLink, Definition: *d, AttackerID: courierClericID,
+		TargetIDs: []string{allyID, heroID}, Roller: roller})
+	s.Require().NoError(err)
+	paused, err := s.scenes.resolveWith(machine, roller, party...)
+	s.Require().NoError(err)
+	s.Require().NotNil(paused.Posed)
+	header, err := readFrozen(paused.Posed.Frozen)
+	s.Require().NoError(err)
+	var state frozenCastStatus
+	s.Require().NoError(decodeState(header, &state))
+	state.Link = "another-bane"
+	changed := *paused.Posed
+	changed.Frozen, err = writeFrozen(header.Machine, header.Kind, state)
+	s.Require().NoError(err)
+	_, err = Resume(&ResumeInput{Pause: changed, Answer: Decline(), Roller: roller})
+	s.ErrorIs(err, ErrBadFrozen)
 }
