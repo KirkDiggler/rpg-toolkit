@@ -19,7 +19,7 @@ type Ending struct {
 }
 
 // Gone is one status that ended: its name, its link, and why (one of the
-// reason values Emptied, ByRule, Ended, Replaced).
+// reason values Emptied, ByRule, Ended, Replaced, Done).
 type Gone struct {
 	Status, Link string
 	Why          Value
@@ -31,7 +31,8 @@ type Gone struct {
 const (
 	// Reason is the facet that carries why a status ended on the Ends event.
 	Reason Facet = "reason"
-	// Emptied means a resource named in EndsWhenEmpty ran out.
+	// Emptied means a drain, an effect's or Pay's, left a resource named
+	// in EndsWhenEmpty empty.
 	Emptied Value = "emptied"
 	// ByRule means one of the status's own Endings came up.
 	ByRule Value = "rule"
@@ -39,6 +40,8 @@ const (
 	Ended Value = "ended"
 	// Replaced means a status of its name with Again Replace was given.
 	Replaced Value = "replaced"
+	// Done means a fleeting status has done what it does on Taken.
+	Done Value = "done"
 )
 
 // last is what c does as it ends: the dos of its effects on Ends whose When

@@ -15,13 +15,17 @@ import (
 
 // Subject is what fired, from the holder's side: "attack" when the holder
 // attacks, "attacked" when the holder is attacked. The rulebook names them;
-// the leaf names only Ends.
+// the leaf names only Ends and Taken.
 type Subject string
 
-// Ends is the one subject the leaf names: it fires at a status as that
+// Ends is one of the two subjects the leaf names: it fires at a status as that
 // status ends, with the fact Reason saying why, so the status can do
 // something on its way out.
 const Ends Subject = "ends"
+
+// Taken is the subject a status hears, alone, as Take gives it: what its
+// effects on Taken do is returned by Take. The event carries no facts.
+const Taken Subject = "taken"
 
 // Facet is the name of one fact an event carries, such as "ability" or
 // "reach". A When also reads a status's own resources by name as facets.

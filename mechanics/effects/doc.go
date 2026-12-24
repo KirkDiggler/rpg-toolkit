@@ -12,7 +12,10 @@
 // effect would do and changes nothing, Hear fires an event and returns what
 // was done, what is held afterwards and what ended, Take gives a status by
 // its Again (replace, stack, overlap or ignore), Leave ends statuses with a
-// reason, and Pay takes a Cost all or nothing. Marks are keyed by an effect's
+// reason, and Pay takes a Cost all or nothing. A status given hears Taken; a
+// Fleeting one acts on it and is not held. A status ends when a drain, an
+// effect's or Pay's, empties a resource named in EndsWhenEmpty, so a count may
+// start empty and be filled later. Marks are keyed by an effect's
 // or ending's Name, never its position; Status.Check refuses a status that
 // stores a mark without one. The leaf takes no context, publishes nothing,
 // holds no state machine and returns its results as values.

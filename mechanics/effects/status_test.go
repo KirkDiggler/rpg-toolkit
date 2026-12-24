@@ -94,7 +94,7 @@ func (s *NamesSuite) TestMarksSurviveAnEffectMoving() {
 	// The definition changes under the running game: a new effect goes in
 	// front, the saved marks stay.
 	moved := sneakAttack()
-	moved.Effects = append([]effects.Effect[string]{{Name: "cunning", On: on("hit"), OncePer: "turn_start", Do: []string{"dash"}}}, moved.Effects...)
+	moved.Effects = append([]effects.Effect[string]{{Name: "cunning", On: on("hit"), OncePer: on("turn_start"), Do: []string{"dash"}}}, moved.Effects...)
 	moved.Marks = h[0].Marks
 	s.Require().NoError(moved.Check())
 
@@ -137,8 +137,8 @@ func (s *NamesSuite) TestCheckRefusesAMissingOrRepeatedName() {
 		status effects.Status[string]
 		err    string
 	}{
-		{"once per with no name", base([]effects.Effect[string]{{On: on("hit"), OncePer: "turn_start"}}),
-			`effect 0 is once per "turn_start" and has no name to keep its mark under`},
+		{"once per with no name", base([]effects.Effect[string]{{On: on("hit"), OncePer: on("turn_start")}}),
+			`effect 0 is once per turn_start and has no name to keep its mark under`},
 		{"two effects with one name", base([]effects.Effect[string]{{Name: "x", On: on("a")}, {Name: "x", On: on("b")}}),
 			`two effects are named "x"`},
 		{"unless with no name", base(nil, effects.Ending{On: on("turn_end"), Unless: on("attack")}),
@@ -179,8 +179,6 @@ func (s *CheckSuite) TestRefusals() {
 			`resource "ki" starts at 4, outside 0 to 3`},
 		{"ends when an undeclared resource is empty", func(c *effects.Status[string]) { c.EndsWhenEmpty = []string{"rage"} },
 			`ends when "rage" is empty, which is not a declared resource`},
-		{"ends when a resource that starts empty is empty", func(c *effects.Status[string]) { c.Resources = pools.Pool{"ki": {Max: 3}} },
-			`ends when "ki" is empty, and it starts empty`},
 		{"again not set", func(c *effects.Status[string]) { c.Again = "" },
 			`again is not set: write "replace", "stack", "overlap" or "ignore"`},
 		{"an unknown again", func(c *effects.Status[string]) { c.Again = "merge" }, `unknown again "merge"`},

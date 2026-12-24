@@ -63,7 +63,7 @@ func (s *HeldSuite) TestPlant() {
 func sneakAttack() effects.Status[string] {
 	return effects.Status[string]{
 		Name: "sneak", Again: effects.Replace,
-		Effects: []effects.Effect[string]{{Name: "sneak_attack", On: on("hit"), OncePer: "turn_start", Do: []string{"extra"}}},
+		Effects: []effects.Effect[string]{{Name: "sneak_attack", On: on("hit"), OncePer: on("turn_start"), Do: []string{"extra"}}},
 	}
 }
 
@@ -95,18 +95,22 @@ func (s *HeldSuite) TestPayIsAllOrNothing() {
 		{Name: "caster", Again: effects.Replace, Resources: pools.Pool{"slots": {Max: 2, Have: 1}}},
 	}
 
-	after, err := h.Pay(effects.Cost{"monk": {"ki": 1}, "caster": {"slots": 2}})
+	do, after, gone, err := h.Pay(effects.Cost{"monk": {"ki": 1}, "caster": {"slots": 2}})
+	s.Empty(do)
+	s.Empty(gone)
 	var short *pools.Short
 	s.Require().ErrorAs(err, &short)
 	s.Equal(pools.Short{Name: "slots", Want: 2, Have: 1}, *short)
 	s.EqualError(err, `caster: "slots" has 1, and 2 was wanted`)
 	s.Equal(h, after, "the ki is not taken either")
 
-	_, err = h.Pay(effects.Cost{"rage": {"uses": 1}})
+	_, _, _, err = h.Pay(effects.Cost{"rage": {"uses": 1}})
 	s.EqualError(err, `"rage" is not held`)
 
-	after, err = h.Pay(effects.Cost{"monk": {"ki": 2}, "caster": {"slots": 1}})
+	do, after, gone, err = h.Pay(effects.Cost{"monk": {"ki": 2}, "caster": {"slots": 1}})
 	s.Require().NoError(err)
+	s.Empty(do)
+	s.Empty(gone, "neither ends without its resource")
 	s.Equal(1, after[0].Resources["ki"].Have)
 	s.Equal(0, after[1].Resources["slots"].Have)
 	s.Equal(3, h[0].Resources["ki"].Have, "h is left alone")
@@ -190,7 +194,7 @@ func rage() effects.Held[string] {
 		Marks:         map[string]bool{"once reckless": true},
 		Effects: []effects.Effect[string]{
 			{Name: "damage", On: on("attack"), When: []effects.When{{"ability": {"str"}, "reach": {"melee"}}}, Do: []string{"+2"}},
-			{Name: "reckless", On: on("attack"), OncePer: "turn_start", Do: []string{"advantage"}},
+			{Name: "reckless", On: on("attack"), OncePer: on("turn_start"), Do: []string{"advantage"}},
 			{Name: "tick", On: on("turn_end"), Change: drainOf("rounds", pools.Amount{N: 1})},
 			{Name: "gone", On: on(effects.Ends), Do: []string{"tired"}},
 		},

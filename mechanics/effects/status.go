@@ -4,8 +4,10 @@
 package effects
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 )
@@ -32,10 +34,50 @@ type Effect[D any] struct {
 	pools.Change
 	// Do is what it does.
 	Do []D
-	// OncePer names an event. The effect then does its things at most once
-	// between one of those events and the next: once per turn is OncePer
-	// "turn_start". Empty means every time.
-	OncePer Subject
+	// OncePer names events. The effect then does its things at most once
+	// between any one of those events and the next: once per turn is
+	// OncePer "turn_start", once per anyone's turn is "turn_start" and
+	// "other_turn_start". Empty means every time. Written as data it is
+	// once_per, a single subject or a list.
+	OncePer Subjects `json:"once_per,omitempty"`
+}
+
+// Subjects is a list of subjects that reads from data as a single string or
+// a list of strings, and writes a single string when it holds one.
+type Subjects []Subject
+
+// MarshalJSON writes one subject as a string and any other number of them
+// as a list.
+func (ss Subjects) MarshalJSON() ([]byte, error) {
+	if len(ss) == 1 {
+		return json.Marshal(string(ss[0]))
+	}
+	return json.Marshal([]Subject(ss))
+}
+
+// UnmarshalJSON reads a single string or a list of strings. It fails on
+// anything else.
+func (ss *Subjects) UnmarshalJSON(data []byte) error {
+	var one Subject
+	if err := json.Unmarshal(data, &one); err == nil {
+		*ss = Subjects{one}
+		return nil
+	}
+	var list []Subject
+	if err := json.Unmarshal(data, &list); err != nil {
+		return fmt.Errorf("subjects are a string or a list of strings, not %s", data)
+	}
+	*ss = list
+	return nil
+}
+
+// words is ss as words: "turn_start", or "turn_start or other_turn_start".
+func (ss Subjects) words() string {
+	words := make([]string, len(ss))
+	for i, subject := range ss {
+		words[i] = string(subject)
+	}
+	return strings.Join(words, " or ")
 }
 
 // applies reports whether r is on e and one of its whens covers e's facts.
@@ -57,7 +99,8 @@ type Answer[D any] struct {
 
 // Again is what happens when a status is given to someone who already
 // holds one of its name. The zero value is not an Again: Status.Check
-// refuses it.
+// refuses it. A fleeting status is never held, so a second giving of one
+// always acts, whatever its Again.
 type Again string
 
 const (
@@ -71,7 +114,7 @@ const (
 	// by its own rules. Two clerics' blessings overlap.
 	Overlap Again = "overlap"
 	// Ignore means a second giving is ignored: nothing changes and nothing
-	// fires.
+	// fires, not even Taken.
 	Ignore Again = "ignore"
 )
 
@@ -93,12 +136,19 @@ type Status[D any] struct {
 	Again Again
 	// Resources is the status's own pool.
 	Resources pools.Pool
-	// EndsWhenEmpty names resources; the status ends when any one is empty.
+	// EndsWhenEmpty names resources; the status ends when a drain leaves any
+	// one of them empty: one that was not empty before the drain. A
+	// resource may start empty and be filled later; it then counts down.
 	EndsWhenEmpty []string
 	// Ends are the ways it ends by itself, any one of them.
 	Ends []Ending
 	// Effects are what it does, in order.
 	Effects []Effect[D]
+	// Fleeting means the status is never held: when Take gives it, it hears
+	// Taken, its effects on Taken do their things, and it is gone with the
+	// reason Done. Check refuses a fleeting status that could hear anything
+	// else.
+	Fleeting bool `json:"fleeting,omitempty"`
 	// Marks is what it remembers between events: which once-per effects
 	// have been used ("once <effect name>"), and which endings have been put
 	// off ("kept <ending name>"). The walk keeps it; nil means nothing.
@@ -106,8 +156,9 @@ type Status[D any] struct {
 }
 
 // Check reports the first thing wrong with c: a resource that starts
-// outside 0 to its Max; an EndsWhenEmpty that names no resource or one that
-// starts empty; an Again that is not Replace, Stack, Overlap or Ignore
+// outside 0 to its Max; an EndsWhenEmpty that names no resource; a fleeting
+// status with resources, endings, EndsWhenEmpty or an effect on any subject
+// but Taken; an Again that is not Replace, Stack, Overlap or Ignore
 // (including the empty value); an effect with OncePer and no Name, or two
 // effects with one Name; an ending with Unless and no Name, or two endings
 // with one Name; or an effect without From that names a resource c does not
@@ -118,13 +169,12 @@ func (c Status[D]) Check() error {
 		return err
 	}
 	for _, name := range c.EndsWhenEmpty {
-		r, ok := c.Resources[name]
-		if !ok {
+		if _, ok := c.Resources[name]; !ok {
 			return fmt.Errorf("ends when %q is empty, which is not a declared resource", name)
 		}
-		if r.Have == 0 {
-			return fmt.Errorf("ends when %q is empty, and it starts empty", name)
-		}
+	}
+	if err := c.checkFleeting(); err != nil {
+		return err
 	}
 	switch c.Again {
 	case Replace, Stack, Overlap, Ignore:
@@ -136,8 +186,8 @@ func (c Status[D]) Check() error {
 	named := map[string]bool{}
 	for i, effect := range c.Effects {
 		switch {
-		case effect.Name == "" && effect.OncePer != "":
-			return fmt.Errorf("effect %d is once per %q and has no name to keep its mark under", i, effect.OncePer)
+		case effect.Name == "" && len(effect.OncePer) > 0:
+			return fmt.Errorf("effect %d is once per %s and has no name to keep its mark under", i, effect.OncePer.words())
 		case effect.Name != "" && named[effect.Name]:
 			return fmt.Errorf("two effects are named %q", effect.Name)
 		}
@@ -162,6 +212,28 @@ func (c Status[D]) Check() error {
 	return nil
 }
 
+// checkFleeting refuses a fleeting status that holds anything or could
+// hear anything but Taken: it is never held, so nothing else reaches it.
+func (c Status[D]) checkFleeting() error {
+	if !c.Fleeting {
+		return nil
+	}
+	switch {
+	case len(c.Resources) > 0:
+		return fmt.Errorf("a fleeting status is never held, so it cannot have resources")
+	case len(c.Ends) > 0, len(c.EndsWhenEmpty) > 0:
+		return fmt.Errorf("a fleeting status is never held, so it cannot have endings")
+	}
+	for i, effect := range c.Effects {
+		for _, subject := range effect.On {
+			if subject != Taken {
+				return fmt.Errorf("effect %d is on %q, which a fleeting status never hears; it hears only %q", i, subject, Taken)
+			}
+		}
+	}
+	return nil
+}
+
 // Fire fires e at c alone. An effect's when reads e's facts and, by name,
 // how much of each of c's resources there was when e arrived: what an
 // earlier effect spends does not change what a later one sees, so the order
@@ -174,7 +246,7 @@ func (c Status[D]) Check() error {
 // whether it ended. An effect with a From does nothing here, since no other
 // status is held. c is left alone.
 func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
-	dos, left, marks, over, _ := Held[D]{c}.fire(e)
+	dos, left, marks, over, _ := Held[D]{c}.fire(e, everyone)
 	return dos[0], c.with(left[0], marks[0]), over[0] != ""
 }
 
