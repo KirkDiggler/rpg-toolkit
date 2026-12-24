@@ -44,7 +44,7 @@ func (s *CastGivesStatusesSuite) cast(spell spells.Spell) *actions.CastProfile {
 // giver, which every giving may carry. The casting's link is the courier's to
 // set on what it holds, so it is not asked of Give.
 func (s *CastGivesStatusesSuite) give(effect actions.CastEffect, option string) status.Data {
-	s.Require().NotNil(effect.Status, "the effect gives no status beside its condition")
+	s.Require().NotNil(effect.Status, "the effect gives no status")
 	s.Require().True(effect.Status.Rulebook())
 	with := map[string]any{status.GiverHole: "cleric-1"}
 	for name, value := range effect.Status.With {
@@ -193,11 +193,11 @@ func (s *CastGivesStatusesSuite) TestConcentrationSpellsGiveTheirsThenConcentrat
 	}
 }
 
-// Every condition a cast gives has its status beside it, every on-hit
-// condition its on-hit status, and every concentration spell that gives a
-// status gives concentrating too. This is what lets the root module stop
-// giving conditions in one commit.
-func (s *CastGivesStatusesSuite) TestEveryConditionACastGivesHasItsStatusBeside() {
+// No cast gives a condition: each effect gives a status and none of a
+// condition's words, a hit gives no condition, no recipient is refused by a
+// condition it holds, and every concentration spell that gives a status
+// gives concentrating too.
+func (s *CastGivesStatusesSuite) TestNothingACastGivesIsACondition() {
 	for id := range spells.SpellData {
 		definition := spells.CastDefinition(spells.CastDefinitionInput{
 			Spell: id, SpellSaveDC: 13, SpellAttackBonus: 5, SpellcastingAbility: abilities.WIS,
@@ -208,11 +208,16 @@ func (s *CastGivesStatusesSuite) TestEveryConditionACastGivesHasItsStatusBeside(
 		}
 		profile := definition.Cast
 		for index, effect := range profile.Effects {
-			s.NotNil(effect.Status, "%s effect %d gives %s with no status beside it", id, index, effect.Ref.String())
+			s.NotNil(effect.Status, "%s effect %d gives no status", id, index)
+			s.Zero(effect.Ref, "%s effect %d gives a condition", id, index)
+			s.Empty(effect.Parameters, "%s effect %d", id, index)
+			s.Empty(effect.CounterpartKey, "%s effect %d", id, index)
+			s.Empty(effect.OptionKey, "%s effect %d", id, index)
+			s.Empty(effect.SaveDCKey, "%s effect %d", id, index)
 		}
+		s.Empty(profile.RecipientBlockedBy, "%s: a status refuses its own recipients", id)
 		if profile.Attack != nil {
-			s.Equal(len(profile.Attack.OnHit), len(profile.Attack.OnHitStatuses),
-				"%s: each on-hit condition has its on-hit status", id)
+			s.Empty(profile.Attack.OnHit, "%s: a hit gives no condition", id)
 		}
 		held, err := effects.DescribeMaintenance(&effects.DescribeMaintenanceInput{Parts: profile.Maintenance})
 		s.Require().NoError(err)

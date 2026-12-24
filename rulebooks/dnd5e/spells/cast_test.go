@@ -13,12 +13,12 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -47,13 +47,13 @@ func (s *CastContentSuite) TestBlessDeclaresKnownTargetsAndOwnedConcentration() 
 	s.Nil(d.Cast.Healing)
 	s.Require().Len(d.Cast.Effects, 1)
 	s.Equal(actions.CastRecipientTarget, d.Cast.Effects[0].Recipient)
-	s.Equal(*refs.Conditions.Blessed(), d.Cast.Effects[0].Ref)
-	s.Empty(d.Cast.Effects[0].CounterpartKey, "linked delivery binds origin and address explicitly")
+	s.Equal("blessed", d.Cast.Effects[0].Status.ID)
+	s.Empty(d.Cast.Effects[0].CounterpartHole, "the giver is the courier's to fill")
 	s.assertMaintenance(d.Cast, 10, true)
 	clone := d.Clone()
-	clone.Cast.Effects[0].CounterpartKey = "wrong"
+	clone.Cast.Effects[0].Status.ID = "wrong"
 	clone.Cast.Maintenance[1].Params[0] = '!'
-	s.Empty(d.Cast.Effects[0].CounterpartKey)
+	s.Equal("blessed", d.Cast.Effects[0].Status.ID)
 	s.assertMaintenance(d.Cast, 10, true)
 	for _, bounds := range [][2]int{{0, 3}, {2, 1}} {
 		invalid := d.Clone()
@@ -79,13 +79,12 @@ func (s *CastContentSuite) TestGuidanceDeclaresTouchAndOwnedConcentration() {
 	s.Nil(d.Cast.Healing)
 	s.Require().Len(d.Cast.Effects, 1)
 	s.Equal(actions.CastRecipientTarget, d.Cast.Effects[0].Recipient)
-	s.Equal(*refs.Conditions.Guided(), d.Cast.Effects[0].Ref)
-	s.Equal("source_id", d.Cast.Effects[0].CounterpartKey)
+	s.Equal("guided", d.Cast.Effects[0].Status.ID)
 	s.assertMaintenance(d.Cast, 10, true)
 	clone := d.Clone()
-	clone.Cast.Effects[0].CounterpartKey = "wrong"
+	clone.Cast.Effects[0].Status.ID = "wrong"
 	clone.Cast.Maintenance[1].Params[0] = '!'
-	s.Equal("source_id", d.Cast.Effects[0].CounterpartKey)
+	s.NotEqual("wrong", d.Cast.Effects[0].Status.ID)
 	s.assertMaintenance(d.Cast, 10, true)
 	raw, err := json.Marshal(d)
 	s.Require().NoError(err)
@@ -112,13 +111,12 @@ func (s *CastContentSuite) TestResistanceDeclaresTouchAndOwnedConcentration() {
 	s.Nil(d.Cast.Healing)
 	s.Require().Len(d.Cast.Effects, 1)
 	s.Equal(actions.CastRecipientTarget, d.Cast.Effects[0].Recipient)
-	s.Equal(*refs.Conditions.Resistance(), d.Cast.Effects[0].Ref)
-	s.Equal("source_id", d.Cast.Effects[0].CounterpartKey)
+	s.Equal("resistance", d.Cast.Effects[0].Status.ID)
 	s.assertMaintenance(d.Cast, 10, true)
 	clone := d.Clone()
-	clone.Cast.Effects[0].CounterpartKey = "wrong"
+	clone.Cast.Effects[0].Status.ID = "wrong"
 	clone.Cast.Maintenance[1].Params[0] = '!'
-	s.Equal("source_id", d.Cast.Effects[0].CounterpartKey)
+	s.NotEqual("wrong", d.Cast.Effects[0].Status.ID)
 	s.assertMaintenance(d.Cast, 10, true)
 	raw, err := json.Marshal(d)
 	s.Require().NoError(err)
@@ -129,7 +127,7 @@ func (s *CastContentSuite) TestResistanceDeclaresTouchAndOwnedConcentration() {
 }
 
 func (s *CastContentSuite) TestSanctuaryDeclaresTouchBonusActionAndOwnedConcentration() {
-	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.Sanctuary})
+	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.Sanctuary, SpellSaveDC: 13})
 	s.Require().NotNil(d)
 	s.Require().NoError(d.Validate())
 	s.Equal(*refs.Spells.Sanctuary(), d.Ref)
@@ -145,21 +143,19 @@ func (s *CastContentSuite) TestSanctuaryDeclaresTouchBonusActionAndOwnedConcentr
 	s.Empty(d.Cast.Damage)
 	s.Nil(d.Cast.Healing)
 	s.Require().Len(d.Cast.Effects, 2)
-	s.Equal(*refs.Conditions.SanctuaryImmune(), d.Cast.Effects[1].Ref)
+	s.Equal("sanctuary_immune", d.Cast.Effects[1].Status.ID)
 	s.Equal(actions.CastRecipientTarget, d.Cast.Effects[1].Recipient)
 	s.True(d.Cast.Effects[1].IndependentDuration)
-	s.Require().Len(d.Cast.RecipientBlockedBy, 1)
-	s.Equal(*refs.Conditions.SanctuaryImmune(), d.Cast.RecipientBlockedBy[0])
+	s.Empty(d.Cast.RecipientBlockedBy, "the immunity status refuses the next sanctuary itself")
 	s.Equal(actions.CastRecipientTarget, d.Cast.Effects[0].Recipient)
-	s.Equal(*refs.Conditions.Sanctuary(), d.Cast.Effects[0].Ref)
-	s.Equal("save_dc", d.Cast.Effects[0].SaveDCKey, "the ward records the caster's DC when it lands")
-	s.Empty(d.Cast.Effects[1].SaveDCKey, "the immunity rolls nothing and keeps no DC")
-	s.Equal("source_id", d.Cast.Effects[0].CounterpartKey)
+	s.Equal("sanctuary", d.Cast.Effects[0].Status.ID)
+	s.Equal(13, d.Cast.Effects[0].Status.With[status.NumberCasterSaveDC], "the ward records the caster's DC when it lands")
+	s.Empty(d.Cast.Effects[1].Status.With, "the immunity rolls nothing and keeps no DC")
 	s.assertMaintenance(d.Cast, 10, true)
 	clone := d.Clone()
-	clone.Cast.Effects[0].CounterpartKey = "wrong"
+	clone.Cast.Effects[0].Status.ID = "wrong"
 	clone.Cast.Maintenance[1].Params[0] = '!'
-	s.Equal("source_id", d.Cast.Effects[0].CounterpartKey)
+	s.NotEqual("wrong", d.Cast.Effects[0].Status.ID)
 	s.assertMaintenance(d.Cast, 10, true)
 	raw, err := json.Marshal(d)
 	s.Require().NoError(err)
@@ -254,7 +250,7 @@ func (s *CastContentSuite) TestBaneCompilesItsCompleteLevelOneProfile() {
 	s.Equal(saves.RecurrenceNone, profile.Save.Recurrence)
 	s.Require().Len(profile.Effects, 1)
 	s.Equal(actions.CastRecipientTarget, profile.Effects[0].Recipient)
-	s.Equal(*refs.Conditions.Baned(), profile.Effects[0].Ref)
+	s.Equal("baned", profile.Effects[0].Status.ID)
 	s.assertMaintenance(profile, 10, true)
 	s.True(spells.HasCastProfile(spells.Bane))
 	s.Equal([]spells.Spell{spells.Bane}, spells.Castable([]spells.Spell{spells.CharmPerson, spells.Bane}))
@@ -408,8 +404,8 @@ func (s *CastContentSuite) TestViciousMockeryCarriesItsSaveGateAndDamage() {
 
 	s.Require().Len(profile.Effects, 1)
 	s.Equal(actions.CastRecipientTarget, profile.Effects[0].Recipient)
-	s.Equal(refs.Conditions.ViciousMockery().String(), profile.Effects[0].Ref.String())
-	s.Equal(spells.ViciousMockeryCasterParameter, profile.Effects[0].CounterpartKey)
+	s.Equal("vicious_mockery", profile.Effects[0].Status.ID)
+	s.Empty(profile.Effects[0].CounterpartHole, "the bard is its giver, the courier's to fill")
 }
 
 func (s *CastContentSuite) TestTheDCIsTheCastersRatherThanTheSpells() {
@@ -438,8 +434,8 @@ func (s *CastContentSuite) TestTrueStrikeCarriesNoSave() {
 	s.Require().Len(profile.Effects, 1)
 	s.Equal(actions.CastRecipientCaster, profile.Effects[0].Recipient,
 		"the advantage lands on the caster, not the creature named")
-	s.Equal(refs.Conditions.TrueStrike().String(), profile.Effects[0].Ref.String())
-	s.Equal(spells.TrueStrikeTargetParameter, profile.Effects[0].CounterpartKey)
+	s.Equal("true_strike", profile.Effects[0].Status.ID)
+	s.Equal(spells.TrueStrikeTargetHole, profile.Effects[0].CounterpartHole)
 }
 
 // The retrofit (rpg-project#407 R8): True Strike IS a concentration cantrip,
@@ -718,11 +714,12 @@ func (s *CastContentSuite) TestCommandCarriesItsMenuAndBindsBothKeys() {
 	s.Require().Len(profile.Effects, 1)
 	effect := profile.Effects[0]
 	s.Equal(actions.CastRecipientTarget, effect.Recipient, "the compulsion lands on whoever failed")
-	s.Equal(*refs.Conditions.Commanded(), effect.Ref)
-	s.Equal(spells.CommandCasterParameter, effect.CounterpartKey,
-		"resolution writes the caster here, because Approach and Flee measure from them")
-	s.Equal(spells.CommandWordParameter, effect.OptionKey,
-		"and the door writes the chosen word here")
+	s.Equal("commanded", effect.Status.ID)
+	s.Empty(effect.CounterpartHole, "the caster, whom Approach and Flee measure from, is its giver")
+	for _, word := range []string{spells.CommandWordApproach, spells.CommandWordFlee, spells.CommandWordGrovel} {
+		s.Equal(map[string]any{spells.CommandWordParameter: word}, effect.WithByOption[word],
+			"and the chosen option writes its word")
+	}
 }
 
 // TestEveryCommandOptionIsLabelledForAPersonToRead — the client draws what it
@@ -769,9 +766,9 @@ func (s *CastContentSuite) TestGuidingBoltDeclaresSpellAttackAndOnHitLight() {
 	s.Nil(a.Weapon)
 	s.Nil(a.Ability)
 	s.Equal([]damage.Damage{{Dice: "4d6", Type: damage.Radiant}}, a.Damage)
-	s.Require().Len(a.OnHit, 1)
-	s.Equal(*refs.Conditions.GuidingBolt(), a.OnHit[0].Ref)
-	s.Equal("source_id", a.OnHit[0].CounterpartKey)
+	s.Empty(a.OnHit)
+	s.Require().Len(a.OnHitStatuses, 1)
+	s.Equal("guiding_bolt", a.OnHitStatuses[0].ID)
 }
 
 func (s *CastContentSuite) TestInflictWoundsDeclaresTouchSpellAttack() {
@@ -810,8 +807,7 @@ func (s *CastContentSuite) TestShieldOfFaithDeclaresBonusActionAndOwnedProtectio
 	s.Equal(1, d.Cast.MinTargets)
 	s.Equal(1, d.Cast.MaxTargets)
 	s.Require().Len(d.Cast.Effects, 1)
-	s.Equal(*refs.Conditions.ShieldOfFaith(), d.Cast.Effects[0].Ref)
-	s.Equal("source_id", d.Cast.Effects[0].CounterpartKey)
+	s.Equal("shield_of_faith", d.Cast.Effects[0].Status.ID)
 	s.assertMaintenance(d.Cast, 100, true)
 	s.Nil(d.Cast.Attack)
 	s.Nil(d.Cast.Save)
@@ -831,8 +827,8 @@ func (s *CastContentSuite) TestDivineFavorDeclaresBonusActionAndOwnedProtection(
 	s.Zero(d.Cast.MinTargets)
 	s.Zero(d.Cast.MaxTargets)
 	s.Require().Len(d.Cast.Effects, 1)
-	s.Equal(*refs.Conditions.DivineFavor(), d.Cast.Effects[0].Ref)
-	s.Empty(d.Cast.Effects[0].CounterpartKey)
+	s.Equal("divine_favor", d.Cast.Effects[0].Status.ID)
+	s.Empty(d.Cast.Effects[0].CounterpartHole)
 	s.Equal(actions.CastRecipientCaster, d.Cast.Effects[0].Recipient)
 	s.assertMaintenance(d.Cast, 10, true)
 	s.Nil(d.Cast.Attack)
@@ -903,7 +899,7 @@ func (s *CastContentSuite) TestFaerieFireDeclaresSharedPointBoxSaveAndConcentrat
 	s.Equal(saves.Negated, d.Cast.Save.OnSuccess)
 	s.Empty(d.Cast.Damage)
 	s.Equal(60, d.Cast.RangeFeet)
-	s.Equal(*refs.Conditions.FaerieFire(), d.Cast.Effects[0].Ref)
+	s.Equal("faerie_fire", d.Cast.Effects[0].Status.ID)
 	s.Nil(d.Cast.Move)
 	s.assertMaintenance(d.Cast, 10, true)
 	s.Contains(spells.Selectable([]spells.Spell{spells.FaerieFire}), spells.FaerieFire)
@@ -953,16 +949,14 @@ func (s *CastContentSuite) TestShillelaghRequiresHeldEligibleWeaponAndBindsOneOr
 	s.Empty(d.Cast.Options)
 	s.Empty(d.Cast.Damage)
 	s.Nil(d.Cast.Attack)
-	var config conditions.ShillelaghConfig
-	s.Require().NoError(json.Unmarshal(d.Cast.Effects[0].Parameters, &config))
-	s.Equal("off_hand", config.WeaponSlot)
-	s.Len(config.Weapons, 1)
+	s.Equal(map[string]any{"ability": "wis", "slot": "off_hand", "item": "club"}, d.Cast.Effects[0].Status.With,
+		"the one club in hand is the one enchanted")
 	input.HeldWeapons[0] = spells.HeldWeapon{Slot: "main_hand", ItemID: "club", WeaponID: weapons.Club, Name: "Club"}
 	d = spells.CastDefinition(input)
 	s.Require().NoError(d.Validate())
 	s.Require().Len(d.Cast.Options, 2)
 	s.NotEqual(d.Cast.Options[0].ID, d.Cast.Options[1].ID, "identical catalog weapons remain distinct choices")
-	s.Equal("weapon_slot", d.Cast.Effects[0].OptionKey)
+	s.Len(d.Cast.Effects[0].WithByOption, 2, "each hand is an option naming its own slot and item")
 }
 
 func (s *CastContentSuite) TestThornWhipDeclaresOptionalOnHitPull() {

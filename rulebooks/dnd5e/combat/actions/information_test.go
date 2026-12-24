@@ -198,7 +198,7 @@ func (s *InformationSuite) TestBaneCastFacts() {
 	s.True(cast.Save.DCKnown)
 	s.Equal(saves.Negated, cast.Save.OnSuccess)
 	s.Equal(saves.RecurrenceNone, cast.Save.Recurrence)
-	s.Equal([]actions.EffectFact{{Ref: *refs.Conditions.Baned(), Recipient: actions.CastRecipientTarget, OnFailedSave: true}}, cast.Effects)
+	s.Equal([]actions.EffectFact{{Status: "baned", Recipient: actions.CastRecipientTarget, OnFailedSave: true}}, cast.Effects)
 	s.Equal(actions.TargetsFact{Rule: actions.CastTargetOneCreature, Min: 1, Max: 3}, cast.Targets)
 	s.Equal(spells.BaneRangeFeet, cast.RangeFeet)
 	s.Equal(30, cast.RangeFeet)
