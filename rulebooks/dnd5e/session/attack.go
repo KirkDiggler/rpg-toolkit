@@ -275,7 +275,11 @@ func (m *Manager) Attack(ctx context.Context, in *AttackInput) (*AttackOutput, e
 	// The path loads the actor strictly ONCE. The downed verdict and every
 	// piece of the regenerated offer are derived from this same snapshot; a
 	// repository cannot answer standing to one gate and downed to compilation.
-	actor := m.loadActorSheet(ctx, in.Attacker)
+	game, err := scope.game()
+	if err != nil {
+		return nil, err
+	}
+	actor := m.loadActorSheet(ctx, in.Attacker, game)
 	if errors.Is(actor.err, ErrNoCharacter) {
 		// THE STORE'S ONE ANSWER (rpg-project#542): an attacker the store does
 		// not hold is refused by name, not as a stale offer — re-reading
@@ -881,14 +885,14 @@ func recordDamageComponents(in []dnd5eEvents.DamageComponent) []encounter.Damage
 // on a sheet nobody hands over.
 //
 // Load errors keep their inner reason as text so the host sees only this seam's
-// sentinel vocabulary.
-func (m *Manager) loadAttackSheet(ctx context.Context, attacker string) (*character.Character, error) {
+// sentinel vocabulary. The sheet reads its statuses over game ([playCharacter]).
+func (m *Manager) loadAttackSheet(ctx context.Context, attacker string, game *status.Game) (*character.Character, error) {
 	data, err := m.sheetsFor(nil).load(ctx, "attacker", attacker)
 	if err != nil {
 		return nil, err
 	}
 
-	loaded, err := character.Load(ctx, data)
+	loaded, err := playCharacter(ctx, data, game)
 	if err != nil {
 		return nil, fmt.Errorf("attacker %q: %w: %v", attacker, ErrBadCharacter, err)
 	}

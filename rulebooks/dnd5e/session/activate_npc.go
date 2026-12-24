@@ -57,7 +57,11 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 	if !found {
 		return fmt.Errorf("activate npc: member %q has no stat block: %w", member, ErrNoSheet)
 	}
-	read, err := monster.AbilitiesOf(&monster.AbilitiesOfInput{Sheet: sheet})
+	game, err := s.scope.game()
+	if err != nil {
+		return fmt.Errorf("activate npc: %w", err)
+	}
+	read, err := monster.AbilitiesOf(&monster.AbilitiesOfInput{Sheet: playMonsterData(sheet, game)})
 	if err != nil {
 		return fmt.Errorf("activate npc: member %q: %w", member, err)
 	}

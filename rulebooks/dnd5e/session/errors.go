@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 var (
@@ -1222,11 +1224,25 @@ type CannotActError struct {
 	Member string
 	// HeldBy names the holds in their sheet's order.
 	HeldBy []string
+	// Unread is why what holds the member could not be read, when it could
+	// not: a sheet whose holds cannot be read cannot act (it fails closed),
+	// and it is told why rather than as a hold it may not be under. Nil
+	// when HeldBy answers.
+	Unread error
 }
 
-// Error is the sentence the acting member is shown.
+// Error is the sentence the acting member is shown: what holds them, or, when
+// that could not be read, why (a status this game does not have,
+// [status.ErrNotInGame], is said so).
 func (e *CannotActError) Error() string {
-	return heldSentence("You", "you", "act", e.HeldBy)
+	switch {
+	case e.Unread == nil:
+		return heldSentence("You", "you", "act", e.HeldBy)
+	case errors.Is(e.Unread, status.ErrNotInGame):
+		return "You hold a status this game does not have; you cannot act."
+	default:
+		return "What holds you cannot be read; you cannot act."
+	}
 }
 
 // Unwrap exposes the refusal's sentinel.

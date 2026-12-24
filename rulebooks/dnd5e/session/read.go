@@ -136,6 +136,10 @@ func (m *Manager) rosterFrom(ctx context.Context, enc *encounter.Encounter, data
 	// Authorization is deliberately a separate pass. A caller who owns no
 	// seat must not learn whether another row is missing or corrupt, while a
 	// seated caller must still receive those integrity failures below.
+	game, err := m.statusesGame(data)
+	if err != nil {
+		return nil, fmt.Errorf("roster: %w", err)
+	}
 	characters := make(map[string]rosterCharacterRow)
 	seated := false
 	for _, member := range roster {
@@ -201,7 +205,7 @@ func (m *Manager) rosterFrom(ctx context.Context, enc *encounter.Encounter, data
 			if row.err != nil {
 				return nil, fmt.Errorf("roster: %w", row.err)
 			}
-			loaded, err := character.Load(ctx, row.data)
+			loaded, err := playCharacter(ctx, row.data, game)
 			if err != nil {
 				return nil, fmt.Errorf("roster: character %q: %w: %v", id, ErrBadCharacter, err)
 			}

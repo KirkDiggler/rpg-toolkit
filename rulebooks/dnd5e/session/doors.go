@@ -626,7 +626,11 @@ func (m *Manager) waysOpenToMember(
 	if !asksForATool || !isPlayerMember(scope.enc, in.Member) {
 		return ways, nil
 	}
-	holder, err := readMemberSheet(ctx, m.sheetsFor(scope), scope.enc, in.Member)
+	game, err := scope.game()
+	if err != nil {
+		return nil, err
+	}
+	holder, err := readMemberSheet(ctx, m.sheetsFor(scope), scope.enc, in.Member, game)
 	if err != nil {
 		return nil, fmt.Errorf("unlock: %w", err)
 	}

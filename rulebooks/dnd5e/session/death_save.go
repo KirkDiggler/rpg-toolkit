@@ -140,7 +140,11 @@ func (m *Manager) DeathSave(ctx context.Context, in *DeathSaveInput) (*DeathSave
 
 	// One actor record load. This same sheet proves eligibility, regenerates the
 	// selector, and supplies resolution's persisted input.
-	actor := m.loadActorSheet(ctx, in.Member)
+	game, err := scope.game()
+	if err != nil {
+		return nil, fmt.Errorf("death save: %w", err)
+	}
+	actor := m.loadActorSheet(ctx, in.Member, game)
 	offers, err := m.compileOffersFor(
 		ctx, scope.enc, scope.data, scope.session, in.Member, clock, actor, VerbDeathSave,
 	)
@@ -167,10 +171,6 @@ func (m *Manager) DeathSave(ctx context.Context, in *DeathSaveInput) (*DeathSave
 	record, err := selected.sheet.ToData()
 	if err != nil {
 		return nil, fmt.Errorf("death save: member %q: %w: %v", in.Member, ErrBadCharacter, err)
-	}
-	game, err := scope.game()
-	if err != nil {
-		return nil, fmt.Errorf("death save: %w", err)
 	}
 	resolved, err := resolution.DeathSave(ctx, &resolution.DeathSaveInput{
 		Game:      game,

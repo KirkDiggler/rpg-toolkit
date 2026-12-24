@@ -211,7 +211,7 @@ func (s *PreviewRowsSuite) TestExecutionPathsNeverAttachInformationOnStatuses() 
 	s.Require().NoError(err)
 	clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: "alice"})
 	s.Require().NoError(err)
-	offers, err := s.mgr.compileOffersFor(s.ctx, enc, data, "sess", "alice", clock, s.mgr.loadActorSheet(s.ctx, "alice"),
+	offers, err := s.mgr.compileOffersFor(s.ctx, enc, data, "sess", "alice", clock, s.mgr.loadActorSheet(s.ctx, "alice", mustStatusesGame(s.T(), s.mgr, data)),
 		VerbAttack, VerbMove, VerbActivate, VerbCast, VerbSpeak, VerbDeathSave, VerbEndTurn,
 	)
 	s.Require().NoError(err)

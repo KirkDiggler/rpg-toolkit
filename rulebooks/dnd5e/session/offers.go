@@ -308,7 +308,11 @@ func (m *Manager) compileOffersFor(
 		// WHAT THE SPEAKER HAS (rpg-project#1448): a line that requires a thing
 		// is listed for who holds it. One sheet read, and none when the run's
 		// lines require nothing.
-		has, err := hasKeys(ctx, m.sheetsFor(nil), enc, data.Dungeon, member)
+		game, err := m.statusesGame(data)
+		if err != nil {
+			return nil, err
+		}
+		has, err := hasKeys(ctx, m.sheetsFor(nil), enc, data.Dungeon, member, game)
 		if err != nil {
 			return nil, err
 		}
@@ -672,9 +676,9 @@ type actorSheet struct {
 // loadActorSheet performs the one strict actor load shared by the downed gate,
 // offer compilation, pricing, and execution. combat.IsDown is evaluated once
 // on that sheet so callers and compileOffersFor reuse one verdict as well as one
-// repository snapshot.
-func (m *Manager) loadActorSheet(ctx context.Context, member string) actorSheet {
-	sheet, err := m.loadAttackSheet(ctx, member)
+// repository snapshot. The sheet reads its statuses over game ([playCharacter]).
+func (m *Manager) loadActorSheet(ctx context.Context, member string, game *status.Game) actorSheet {
+	sheet, err := m.loadAttackSheet(ctx, member, game)
 	if err != nil || sheet == nil {
 		return actorSheet{sheet: sheet, err: err}
 	}

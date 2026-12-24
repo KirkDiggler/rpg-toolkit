@@ -6,10 +6,8 @@ package session
 import (
 	"fmt"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 )
 
 // COMPILE-TIME PROOF that the one sheet seam answers the composition's sight
@@ -66,7 +64,7 @@ func (s sheetSeam) sightFeetOf(id encounter.MemberID) (int, error) {
 	}
 	switch {
 	case held.character != nil:
-		loaded, loadErr := character.Load(s.ctx, held.character)
+		loaded, loadErr := playCharacter(s.ctx, held.character, game)
 		if loadErr != nil {
 			return 0, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, loadErr)
 		}
@@ -80,13 +78,13 @@ func (s sheetSeam) sightFeetOf(id encounter.MemberID) (int, error) {
 		return read.read.SightFeet(loaded.SightFeet()), nil
 	case held.monster != nil:
 		if !readsStatuses(game, len(held.monster.Conditions) > 0) {
-			loaded, loadErr := monster.Load(s.ctx, held.monster)
+			loaded, loadErr := playMonsterRecord(s.ctx, held.monster, game)
 			if loadErr != nil {
 				return 0, fmt.Errorf("monster %q: %w: %v", id, ErrInvalidSession, loadErr)
 			}
 			return loaded.SightFeet(), nil
 		}
-		loaded, loadErr := loadMonsterForSheet(s.ctx, held.monster)
+		loaded, loadErr := playMonster(s.ctx, held.monster, game)
 		if loadErr != nil {
 			return 0, fmt.Errorf("monster %q: %w", id, loadErr)
 		}

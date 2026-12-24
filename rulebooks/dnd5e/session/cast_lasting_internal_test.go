@@ -122,7 +122,7 @@ func (s *CastLastingSuite) declaration(member string, verb Verb) Declaration {
 	s.Require().NoError(err)
 	clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: encounter.MemberID(member)})
 	s.Require().NoError(err)
-	offers, err := s.mgr.compileOffersFor(s.ctx, enc, data, "sess", member, clock, s.mgr.loadActorSheet(s.ctx, member), verb)
+	offers, err := s.mgr.compileOffersFor(s.ctx, enc, data, "sess", member, clock, s.mgr.loadActorSheet(s.ctx, member, mustStatusesGame(s.T(), s.mgr, data)), verb)
 	s.Require().NoError(err)
 	for _, offer := range offers {
 		d := offer.declaration
