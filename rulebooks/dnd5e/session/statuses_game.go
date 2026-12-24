@@ -167,12 +167,9 @@ func newSiteStatuses() *siteStatuses {
 // add compiles one site status and joins its entries. Nothing of a status
 // that is refused is joined. An entry another status already put there is
 // joined once when it is the same JSON, and refused when it differs.
-//
-// The concentrating status ([status.ConcentratingID]) that CompileStatus
-// writes beside a status that writes concentration is the one entry that
-// takes a rulebook id: the rulebook's own is kept and the site's is not
-// joined (session-plan Q3's recommendation; [status.NewGame] refuses a site
-// id that is a rulebook id).
+// An entry under a rulebook id is refused ([status.NewGame] refuses a site
+// id that is a rulebook id); CompileStatus writes none, the concentrating
+// status a status's concentration applies being the rulebook's own.
 func (s *siteStatuses) add(id, path string, grant encounter.StatusGrant) []StatusRefusal {
 	compiled, err := status.CompileStatus(&status.CompileInput{ID: id, Status: grant.Status, Until: untilOf(grant.Until)})
 	if err != nil {
@@ -182,9 +179,6 @@ func (s *siteStatuses) add(id, path string, grant encounter.StatusGrant) []Statu
 	var refusals []StatusRefusal
 	for _, key := range slices.Sorted(maps.Keys(compiled.Site)) {
 		text := compiled.Site[key]
-		if key == status.ConcentratingID && rulebookStatusIDs[key] {
-			continue
-		}
 		if rulebookStatusIDs[key] {
 			refusals = append(refusals, StatusRefusal{StatusID: id, Path: path,
 				Message: fmt.Sprintf("it compiles a status `%s`, and that id is a status of the rules", key)})
