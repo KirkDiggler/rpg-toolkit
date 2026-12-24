@@ -247,8 +247,15 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	if boundary, ok := out.Outcome.(resolution.BoundaryOutcome); ok {
 		saved, ended = boundary.Saved, boundary.Ended
 	}
+	gating, saved := gatingSaves(saved)
 	first, after, saved := placeTakes(takes, saved)
 	if err := recordTakes(enc, first); err != nil {
+		return nil, err
+	}
+	// A SAVE THAT GATED THE ACT is told before it ([gatingSaves]): the ward's
+	// save reads before the swing it let through or stopped, after the take
+	// that helped it.
+	if err := tellSaved(enc, gating); err != nil {
 		return nil, err
 	}
 

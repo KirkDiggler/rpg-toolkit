@@ -41,6 +41,11 @@ type statusTelling struct {
 	Save *encounter.CastSave
 	// Results are what it did ([resolution.StatusAct.Damage]), in order.
 	Results []encounter.ActivationResult
+	// Continues says its activation was told in an earlier call, when the
+	// call that took it paused ([resolution.StatusAct.Continues]): its save
+	// and results are what the resume decided, and are told as results of
+	// that activation, not as a new one ([tellContinued]).
+	Continues bool
 }
 
 // checkActs reads every act a held status's step asked for in one
@@ -53,10 +58,11 @@ type statusTelling struct {
 //     own activation, on whom the yes acts.
 //   - DAMAGE A STATUS DEALT ([resolution.StatusAct.Damage]) is a result of
 //     the telling of the take it follows, of the same holder and status, in
-//     this call. With none (the take was heard in an earlier call, and the
-//     damage waited on a save that paused) it is told as a telling of its
-//     own, tied to the same holder and status, on whom it landed: the
-//     encounter has no way to tell a result without its activation.
+//     this call. With none, when the take was told in an earlier call that
+//     paused ([resolution.StatusAct.Continues]), it continues that take: a
+//     telling of the take as it was told, marked Continues ([tellContinued]).
+//     With neither, it is told as a telling of its own, tied to the same
+//     holder and status, on whom it landed.
 //   - A MOVE ([resolution.StatusAct.Move]) is refused: no verb carries out
 //     a move a status directs ([ErrUnlandedAct]).
 //   - WHAT A STATUS DOES WHEN GIVEN (fade out, words, fade in, rounds,
@@ -81,6 +87,12 @@ func checkActs(carried whenGivenCarried, acts []resolution.StatusAct) ([]statusT
 				Target: act.Taken.Target})
 		case act.Damage != nil:
 			at := lastTellingOf(told, act.Holder, act.Damage.Ref)
+			if at < 0 && act.Continues != nil {
+				taken := act.Continues.Taken
+				told = append(told, statusTelling{Actor: taken.By, Ref: taken.Ref, Name: taken.Name,
+					Target: taken.Target, Continues: true})
+				at = len(told) - 1
+			}
 			if at < 0 {
 				told = append(told, statusTelling{Actor: act.Holder, Ref: act.Damage.Ref, Name: act.Damage.Name,
 					Target: string(act.Damage.Target)})
@@ -122,6 +134,12 @@ func lastTellingOf(told []statusTelling, holder, ref string) int {
 // Errors: the encounter's refusal of a beat.
 func recordTakes(enc *encounter.Encounter, told []statusTelling) error {
 	for _, t := range told {
+		if t.Continues {
+			if err := tellContinued(enc, t); err != nil {
+				return err
+			}
+			continue
+		}
 		if _, err := enc.RecordActivation(&encounter.RecordActivationInput{
 			Actor:   encounter.MemberID(t.Actor),
 			Target:  encounter.MemberID(t.Target),
@@ -133,6 +151,42 @@ func recordTakes(enc *encounter.Encounter, told []statusTelling) error {
 		}
 	}
 	return nil
+}
+
+// tellContinued tells a continued telling ([statusTelling.Continues]): the
+// save and results a resume decided for a take told in an earlier call.
+// They belong to that call's activation, through the encounter's
+// results-only tell; until the encounter has it, they are told as an
+// activation of their own, on the take's target, which reads as the take
+// told again.
+//
+// Errors: the encounter's refusal of a beat.
+func tellContinued(enc *encounter.Encounter, t statusTelling) error {
+	if _, err := enc.RecordActivation(&encounter.RecordActivationInput{
+		Actor:   encounter.MemberID(t.Actor),
+		Target:  encounter.MemberID(t.Target),
+		Ability: encounter.ActivationIdentity{Ref: t.Ref, Name: t.Name},
+		Save:    t.Save,
+		Results: t.Results,
+	}); err != nil {
+		return fmt.Errorf("%s's %s continued: %w", t.Actor, t.Name, translate(err))
+	}
+	return nil
+}
+
+// gatingSaves splits a landing's saves into those that decided whether the
+// act after them happened ([resolution.SaveToTell.Gates]: Sanctuary's ward,
+// asked before the swing or the spell), told before the verb's record, and
+// the rest, told after it, each in order.
+func gatingSaves(saved []resolution.SaveToTell) (gating, rest []resolution.SaveToTell) {
+	for _, save := range saved {
+		if save.Gates {
+			gating = append(gating, save)
+			continue
+		}
+		rest = append(rest, save)
+	}
+	return gating, rest
 }
 
 // placeTakes splits a landing's tellings by where each is told: before the

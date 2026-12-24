@@ -197,10 +197,44 @@ func (s *CastSuite) TestAWrathSaveTheAttackerMayResistPausesForHisDieOnStatuses(
 	}
 }
 
+// requireWardBeforeSwing requires the ward's save and the swing it let
+// through each told once, the save first: it gated the swing
+// ([resolution.SaveToTell.Gates]).
+func (s *CastSuite) requireWardBeforeSwing(told []witnessed) {
+	s.T().Helper()
+	swing := func(b witnessed) bool {
+		return b.Beat == string(encounter.OutcomeStruck) || b.Beat == string(encounter.OutcomeMissed)
+	}
+	s.Require().Equal(1, countBeats(told, savedFrom("sanctuary")), "the ward's save is told once")
+	s.Require().Equal(1, countBeats(told, swing), "the swing the save let through is told once")
+	s.Less(slices.IndexFunc(told, savedFrom("sanctuary")), slices.IndexFunc(told, swing), "the ward's save reads before the swing it gated")
+	save := told[slices.IndexFunc(told, savedFrom("sanctuary"))]
+	s.Equal(true, save.Fields["succeeded"])
+	s.Equal("aaron", save.Fields["saver"])
+}
+
+// TestASanctuarySaveIsToldBeforeTheSwingItGatedOnStatuses: aaron attacks a
+// cleric warded by Sanctuary, with no die to pause for. His Wisdom save is
+// made, and it reads before the swing it let through.
+func (s *CastSuite) TestASanctuarySaveIsToldBeforeTheSwingItGatedOnStatuses() {
+	s.sceneWithAllies(armedFighter("aaron"), []*character.Data{s.tempestSheet()}, 6, 15, 15, 3, 3, 3)
+	s.onStatuses()
+	cleric := s.characters.byID["cleric"]
+	cleric.Statuses = slices.DeleteFunc(cleric.Statuses, func(d status.Data) bool { return d.ID == "wrath_of_the_storm" })
+	cleric.Statuses = append(cleric.Statuses, status.Data{ID: "sanctuary",
+		With: map[string]any{status.GiverHole: "cleric", status.NumberCasterSaveDC: 13}})
+	_, err := s.mgr.Attack(context.Background(), &session.AttackInput{Session: "sess", Attacker: "aaron", Target: "cleric",
+		DeclarationID: s.attackRow("aaron").ID})
+	s.Require().NoError(err)
+	s.requireNoWindow("aaron")
+	s.requireWardBeforeSwing(s.toldAll("cleric", "aaron"))
+}
+
 // TestASanctuarySaveTheAttackerMayResistPausesForHisDieOnStatuses: aaron
 // attacks a cleric warded by Sanctuary, holding a Resistance die. The ward's
 // Wisdom save pauses for his die; answering lands the save and the swing,
-// each told once, and the die is spent only when taken.
+// each told once, the save before the swing (and the die's take before the
+// save), and the die is spent only when taken.
 func (s *CastSuite) TestASanctuarySaveTheAttackerMayResistPausesForHisDieOnStatuses() {
 	for _, take := range []bool{true, false} {
 		s.Run(map[bool]string{true: "die taken", false: "die declined"}[take], func() {
@@ -222,10 +256,11 @@ func (s *CastSuite) TestASanctuarySaveTheAttackerMayResistPausesForHisDieOnStatu
 			s.requireNoWindow("aaron")
 			told := s.toldAll("cleric", "aaron")
 			s.Equal(before, told[:len(before)], "nothing told before the pause is told again")
-			s.Equal(1, countBeats(told, savedFrom("sanctuary")), "the ward's save is told once")
-			s.Equal(1, countBeats(told, func(b witnessed) bool {
-				return b.Beat == string(encounter.OutcomeStruck) || b.Beat == string(encounter.OutcomeMissed)
-			}), "the swing the save let through is told once")
+			s.requireWardBeforeSwing(told)
+			if take {
+				s.Less(slices.IndexFunc(told, activatedBy("resistance")), slices.IndexFunc(told, savedFrom("sanctuary")),
+					"the die that helped the save reads before it")
+			}
 			s.requireDieSpent(told, take)
 		})
 	}

@@ -160,6 +160,35 @@ func (s *StatusActsSuite) TestDamageWithNoTakeInTheCallIsToldOnItsOwn() {
 		Results: []encounter.ActivationResult{*wrathDamage("aaron", 9)}}, told[1])
 }
 
+// TestDamageThatContinuesAnEarlierTakeIsMarkedContinued: damage landing at
+// a resume, whose take was told in the call that paused
+// ([resolution.StatusAct.Continues]), is a telling of that take as it was
+// told, marked Continues, so it is told as its results ([tellContinued]).
+func (s *StatusActsSuite) TestDamageThatContinuesAnEarlierTakeIsMarkedContinued() {
+	taken := resolution.TakenOffer{By: "cleric", Ref: wrathRef, Name: "Wrath of the Storm", Target: "aaron"}
+	told, err := checkActs(whenGivenCarried{}, []resolution.StatusAct{{
+		Holder: "cleric", Status: "wrath_of_the_storm", Damage: wrathDamage("aaron", 9),
+		Continues: &resolution.ContinuedTaking{Holder: "cleric", Status: "wrath_of_the_storm", Taken: taken},
+	}})
+	s.Require().NoError(err)
+	s.Equal([]statusTelling{{Actor: "cleric", Ref: wrathRef, Name: "Wrath of the Storm", Target: "aaron",
+		Results: []encounter.ActivationResult{*wrathDamage("aaron", 9)}, Continues: true}}, told)
+	_, after, _ := placeTakes(told, nil)
+	s.Equal(told, after, "it follows the record, as the take it continues did")
+}
+
+// TestAGatingSaveIsSplitFromTheRest: a save that decided whether the act
+// after it happened is told before the record; the rest after, each in
+// order.
+func (s *StatusActsSuite) TestAGatingSaveIsSplitFromTheRest() {
+	ward := resolution.SaveToTell{Source: encounter.SpellIdentity{Ref: "dnd5e:statuses:sanctuary", Name: "Sanctuary"}, Gates: true}
+	wrath := resolution.SaveToTell{Source: encounter.SpellIdentity{Ref: wrathRef, Name: "Wrath of the Storm"}}
+	other := resolution.SaveToTell{Source: encounter.SpellIdentity{Ref: "dnd5e:spells:x", Name: "X"}}
+	gating, rest := gatingSaves([]resolution.SaveToTell{wrath, ward, other})
+	s.Equal([]resolution.SaveToTell{ward}, gating)
+	s.Equal([]resolution.SaveToTell{wrath, other}, rest)
+}
+
 // TestATellingThatActsOnSomeoneFollowsTheRecordWithItsSave: a telling that
 // acts on someone, asked a save or did something answered the record's
 // beat (Wrath, the hit) and follows it, with its own save folded in and not
