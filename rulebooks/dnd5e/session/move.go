@@ -260,7 +260,11 @@ func (m *Manager) Move(ctx context.Context, in *MoveInput) (*MoveOutput, error) 
 		// repository from changing the answer between the blocker and selector.
 		// Only Move is regenerated: Attack pricing, assembly, target view and
 		// participant preflight are unrelated dependencies of this execution.
-		actor := m.loadActorSheet(ctx, in.Member)
+		game, err := scope.game()
+		if err != nil {
+			return nil, err
+		}
+		actor := m.loadActorSheet(ctx, in.Member, game)
 		if actor.downed {
 			return nil, fmt.Errorf("move: member %q: %w", in.Member, ErrDowned)
 		}
@@ -730,7 +734,7 @@ func (m *Manager) walk(
 			}
 		}
 		if clock.Kind == encounter.ClockTurn {
-			sheet, loadErr := character.Load(ctx, scope.walker)
+			sheet, loadErr := scope.playCharacter(ctx, scope.walker)
 			if loadErr != nil {
 				return fmt.Errorf("walk sheet: %w", loadErr)
 			}
@@ -779,7 +783,7 @@ func (m *Manager) walk(
 		}
 
 		if clock.Kind == encounter.ClockTurn {
-			sheet, loadErr := character.Load(ctx, scope.walker)
+			sheet, loadErr := scope.playCharacter(ctx, scope.walker)
 			if loadErr != nil {
 				return fmt.Errorf("walk sheet: %w", loadErr)
 			}
@@ -1104,7 +1108,7 @@ func (m *Manager) saveWalkProgress(ctx context.Context, scope *writeScope) error
 	if scope.walker == nil {
 		return nil
 	}
-	sheet, err := character.Load(ctx, scope.walker)
+	sheet, err := scope.playCharacter(ctx, scope.walker)
 	if err != nil {
 		return saveErrorAfterWrites(scope, "", fmt.Errorf("save walking sheet: %w", err))
 	}

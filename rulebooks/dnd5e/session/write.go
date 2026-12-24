@@ -1941,7 +1941,7 @@ func (m *Manager) exitCombatIfPlayer(ctx context.Context, scope *writeScope, id 
 	if err != nil {
 		return err
 	}
-	sheet, err := character.Load(ctx, data)
+	sheet, err := scope.playCharacter(ctx, data)
 	if err != nil {
 		return fmt.Errorf("member %q: %w: %v", id, ErrBadCharacter, err)
 	}
@@ -2113,7 +2113,7 @@ func (m *Manager) settleOneFall(ctx context.Context, scope *writeScope, fallen s
 		if err != nil {
 			return err
 		}
-		paid, err := character.Load(ctx, data)
+		paid, err := scope.playCharacter(ctx, data)
 		if err != nil {
 			return fmt.Errorf("member %q: %w: %v", id, ErrBadCharacter, err)
 		}

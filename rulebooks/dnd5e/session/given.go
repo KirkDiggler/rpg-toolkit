@@ -158,7 +158,7 @@ func (m *Manager) takeOff(
 	ctx context.Context, scope *writeScope, record *character.Data, source string, thing encounter.HandedOverThing,
 ) (string, core.Ref, error) {
 	if thing.Item != nil {
-		loaded, err := character.Load(ctx, record)
+		loaded, err := scope.playCharacter(ctx, record)
 		if err != nil {
 			return "", core.Ref{}, fmt.Errorf("what %q has cannot be read: %w: %v", thing.Member, ErrBadCharacter, err)
 		}

@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -301,7 +300,7 @@ func (m *Manager) concentrating(
 		return slices.ContainsFunc(data.Statuses, func(d status.Data) bool { return d.ID == status.ConcentratingID }), nil
 	}
 
-	loaded, err := character.Load(ctx, data)
+	loaded, err := playCharacter(ctx, data, game)
 	if err != nil {
 		return false, fmt.Errorf("turn: character %q: %w: %v", member, ErrBadCharacter, err)
 	}

@@ -209,7 +209,7 @@ func (s equipmentSeam) monsterShows(sheet *monster.Data, game *status.Game) (enc
 	if !statuses && len(sheet.Conditions) == 0 {
 		return encounter.StatusShown{}, false
 	}
-	loaded, err := loadMonsterForSheet(s.ctx, sheet)
+	loaded, err := playMonster(s.ctx, sheet, game)
 	if err != nil {
 		return encounter.StatusShown{}, false
 	}
@@ -230,7 +230,7 @@ func (s equipmentSeam) monsterShows(sheet *monster.Data, game *status.Game) (enc
 // characterShows is monsterShows for a player's sheet
 // ([character.Character.SeenAs] on the conditions side).
 func (s equipmentSeam) characterShows(data *character.Data, game *status.Game) (encounter.StatusShown, bool) {
-	loaded, err := character.Load(s.ctx, data)
+	loaded, err := playCharacter(s.ctx, data, game)
 	if err != nil {
 		return encounter.StatusShown{}, false
 	}

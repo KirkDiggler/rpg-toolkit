@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -42,7 +43,8 @@ func (s *SheetReadsStatusesSuite) SetupTest() {
 	s.ctx = context.Background()
 	site := newSiteStatuses()
 	docs := map[string]string{"warmed-up": statusesGameCastle["warmed-up"], "held": statusesGameCastle["held"], "kneeling": sheetReadsKneeling,
-		"dazed": `{"name":"Dazed","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`}
+		"dazed": `{"name":"Dazed","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`,
+		"hale":  `{"name":"Hale","changes":[{"max_hit_points":5}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`}
 	for id, doc := range docs {
 		refusals := site.add(id, "statuses."+id, encounter.StatusGrant{ID: id, Status: json.RawMessage(doc)})
 		s.Require().Empty(refusals, id)
@@ -206,7 +208,17 @@ func (s *SheetReadsStatusesSuite) TestAStatusThatTakesActingAwayExplainsTheRefus
 	refusal := wordActShortfall(sheet, s.game)
 	s.Require().NotNil(refusal)
 	s.Equal([]string{"Dazed"}, refusal.HeldBy)
-	s.Nil(wordActShortfall(sheet, nil), "statuses off reads the conditions, which hold none")
+	// Statuses off, the session reads the conditions, which hold none; the
+	// sheet itself, given no game, reads its statuses over the rulebook's
+	// alone (rulebooks/dnd5e status-kinds 7c5dc412), where "dazed", a site
+	// status, is not: it fails closed, and the refusal says so, never naming
+	// a hold it may not be under.
+	off := wordActShortfall(sheet, nil)
+	s.Require().NotNil(off, "a sheet whose holds cannot be read cannot act")
+	s.Empty(off.HeldBy)
+	s.Require().ErrorIs(off.Unread, status.ErrNotInGame)
+	s.EqualError(off, "You hold a status this game does not have; you cannot act.")
+	s.Require().ErrorIs(off, ErrCannotAct)
 }
 
 // TestAMonsterIsPricedFromOneSystem: a reader that would read both is handed
@@ -221,4 +233,42 @@ func (s *SheetReadsStatusesSuite) TestAMonsterIsPricedFromOneSystem() {
 	s.Empty(legacy.Statuses)
 	s.Len(goblin.Statuses, 1, "the stored sheet is not changed")
 	s.Empty(oneSystemOf(&monster.Data{Statuses: goblin.Statuses}, nil).Statuses, "statuses off reads the conditions")
+}
+
+// TestASiteStatusRaisingMaxHitPointsShowsOnThePlayedSheet: the sheet the one
+// loader builds for play ([playCharacter]) reads its statuses over the
+// verb's game, so Hale, a site status, raises its maximum by 5; the same
+// record handed no game reads them over the rulebook's alone, where Hale is
+// not, and keeps its base (the root fails that read closed).
+func (s *SheetReadsStatusesSuite) TestASiteStatusRaisingMaxHitPointsShowsOnThePlayedSheet() {
+	bare, err := playCharacter(s.ctx, s.fighter(), s.game)
+	s.Require().NoError(err)
+	base := bare.GetMaxHitPoints()
+	s.Require().Positive(base)
+
+	hale, err := playCharacter(s.ctx, s.fighter(status.Data{ID: "hale"}), s.game)
+	s.Require().NoError(err)
+	s.Equal(base+5, hale.GetMaxHitPoints(), "the played sheet reads Hale over the session's game")
+
+	unplayed, err := playCharacter(s.ctx, s.fighter(status.Data{ID: "hale"}), nil)
+	s.Require().NoError(err)
+	s.Equal(base, unplayed.GetMaxHitPoints(), "with no game Hale is not the rulebook's, and does not count")
+}
+
+// TestAPlayedMonsterSheetCountsItsSlotsOverTheGame: the saved stat block the
+// NPC drive reads ([playMonsterData]) holding Warmed up, a site status that
+// takes nothing away, has its action over the session's game; handed no
+// game it cannot read Warmed up and has none (fails closed); held, a site
+// status that takes acting away, it has none over the game either. The
+// stored sheet is not changed.
+func (s *SheetReadsStatusesSuite) TestAPlayedMonsterSheetCountsItsSlotsOverTheGame() {
+	warmed := &monster.Data{ID: "ogre-1", Name: "Ogre", HitPoints: 20, MaxHitPoints: 20, ArmorClass: 11,
+		Statuses: []status.Data{{ID: "warmed-up"}}}
+	s.Equal(1, playMonsterData(warmed, s.game).SlotsLeft(coreCombat.ActionStandard), "warmed, it may act")
+	s.Zero(playMonsterData(warmed, nil).SlotsLeft(coreCombat.ActionStandard), "no game reads no site status")
+
+	dazed := &monster.Data{ID: "ogre-1", Name: "Ogre", HitPoints: 20, MaxHitPoints: 20, ArmorClass: 11,
+		Statuses: []status.Data{{ID: "dazed"}}}
+	s.Zero(playMonsterData(dazed, s.game).SlotsLeft(coreCombat.ActionStandard), "dazed, it may not act")
+	s.Zero(warmed.SlotsLeft(coreCombat.ActionStandard), "the stored sheet itself was not handed the game")
 }

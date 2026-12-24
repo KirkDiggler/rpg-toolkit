@@ -79,7 +79,7 @@ func TestExecutionPathsNeverAttachInformation(t *testing.T) {
 			require.NoError(t, err)
 			clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: "alice"})
 			require.NoError(t, err)
-			offers, err := mgr.compileOffersFor(ctx, enc, data, "sess", "alice", clock, mgr.loadActorSheet(ctx, "alice"),
+			offers, err := mgr.compileOffersFor(ctx, enc, data, "sess", "alice", clock, mgr.loadActorSheet(ctx, "alice", mustStatusesGame(t, mgr, data)),
 				VerbAttack, VerbMove, VerbActivate, VerbCast, VerbSpeak, VerbDeathSave, VerbEndTurn,
 			)
 			require.NoError(t, err)

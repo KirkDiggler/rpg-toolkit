@@ -334,7 +334,7 @@ func (m *Manager) equipTurn(
 	if string(clock.Active) != id {
 		return nil, nil, fmt.Errorf("character %q: %w", id, ErrNotYourTurn)
 	}
-	sheet, err := character.Load(ctx, record)
+	sheet, err := scope.playCharacter(ctx, record)
 	if err != nil {
 		return nil, nil, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
 	}

@@ -203,7 +203,11 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	// Loaded strictly ONCE. Standing and every piece of the regenerated offer
 	// come from this same snapshot, so a repository cannot answer standing to
 	// one gate and downed to compilation.
-	actor := m.loadActorSheet(ctx, in.Member)
+	game, err := scope.game()
+	if err != nil {
+		return nil, fmt.Errorf("activate: %w", err)
+	}
+	actor := m.loadActorSheet(ctx, in.Member, game)
 	if actor.downed {
 		return nil, fmt.Errorf("activate: member %q: %w", in.Member, ErrDowned)
 	}
@@ -347,10 +351,6 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	readied, err := selected.sheet.ToData()
 	if err != nil {
 		return nil, fmt.Errorf("activate: actor %q: %w: %v", in.Member, ErrBadCharacter, err)
-	}
-	game, err := scope.game()
-	if err != nil {
-		return nil, fmt.Errorf("activate: %w", err)
 	}
 	cast, failures := m.compileResolutionCast(ctx, scope.data, game, roster, readied)
 	if len(failures) > 0 {

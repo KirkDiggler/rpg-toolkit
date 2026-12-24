@@ -306,7 +306,11 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 
 	// Loaded strictly ONCE, so standing and every piece of the regenerated
 	// offer come from the same repository snapshot.
-	actor := m.loadActorSheet(ctx, in.Member)
+	game, err := scope.game()
+	if err != nil {
+		return nil, fmt.Errorf("cast: %w", err)
+	}
+	actor := m.loadActorSheet(ctx, in.Member, game)
 	if actor.downed {
 		return nil, fmt.Errorf("cast: member %q: %w", in.Member, ErrDowned)
 	}
@@ -421,10 +425,6 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 	readied, err := selected.sheet.ToData()
 	if err != nil {
 		return nil, fmt.Errorf("cast: caster %q: %w: %v", in.Member, ErrBadCharacter, err)
-	}
-	game, err := scope.game()
-	if err != nil {
-		return nil, fmt.Errorf("cast: %w", err)
 	}
 	participants, failures := m.compileResolutionCast(ctx, scope.data, game, roster, readied)
 	if len(failures) > 0 {
