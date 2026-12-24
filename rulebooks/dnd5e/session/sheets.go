@@ -645,7 +645,7 @@ func (r *statusSheet) titles(ids []string) []string {
 // heldReads is the sheet's held facts as the encounter is told them: what
 // takes moving, speaking, acting and noticing away, by title, in the order
 // held; the site's statuses it holds and the rulebook's, each by id, once,
-// in id order, a keeper's record ([status.KeptStatusOf]) left out (the split [heldStatusIDs] and [heldConditionIDs] make of
+// in id order, a bookkeeping record ([status.IsBookkeeping]) left out (the split [heldStatusIDs] and [heldConditionIDs] make of
 // conditions, here by who owns the id).
 func (r *statusSheet) heldReads() heldReads {
 	out := heldReads{
@@ -660,8 +660,8 @@ func (r *statusSheet) heldReads() heldReads {
 			continue
 		}
 		seen[d.ID] = true
-		if _, record := status.KeptStatusOf(d.ID); record {
-			continue // A keeper's record is bookkeeping, not a status she is under.
+		if status.IsBookkeeping(d.ID) {
+			continue // A keeper's or a group's record, not a status she is under.
 		}
 		if isRulebookStatus(d.ID) {
 			out.heldConditions = append(out.heldConditions, d.ID)
@@ -704,7 +704,8 @@ func participantStatuses(ctx context.Context, p resolution.Participant, game *st
 }
 
 // sheetStatusRows are the rows a sheet shows for the statuses it holds
-// ([status.View]), each with its status ref, in the order held; nil when
+// ([status.View]), each with its status ref, in the order held, a
+// bookkeeping record ([status.IsBookkeeping]) left out; nil when
 // [readsStatuses] says the sheet is read from its conditions.
 // Errors: a held status the game does not have, as [status.Game.LoadHeld]
 // reports it.
@@ -719,6 +720,9 @@ func sheetStatusRows(game *status.Game, holdsCondition bool, saved []status.Data
 	views := status.View(held)
 	rows := make([]StatusRow, 0, len(views))
 	for _, view := range views {
+		if view.Ref != nil && status.IsBookkeeping(view.Ref.ID) {
+			continue // A keeper's or a group's record, not a status the sheet is under.
+		}
 		row := StatusRow{Title: view.Title, Detail: view.Detail, Giver: view.Giver, Have: view.Have, Does: view.Does}
 		if view.Ref != nil {
 			row.Ref = view.Ref.String()

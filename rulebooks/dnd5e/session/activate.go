@@ -444,7 +444,7 @@ func recordActivation(
 		results, given = splitResults(results, func(r encounter.ActivationResult) bool {
 			return r.Kind == encounter.ResultConditionApplied && r.Address != nil && r.Address.SourceID == thingApplication
 		})
-		given = withoutKeptRecords(given)
+		given = withoutBookkeeping(given)
 		ended, givenEnded = splitResults(ended, func(r encounter.ActivationResult) bool {
 			return r.Address != nil && slices.ContainsFunc(given, func(g encounter.ActivationResult) bool {
 				return g.Address.MemberID == r.Address.MemberID
@@ -489,7 +489,7 @@ func activationInput(
 ) *encounter.RecordActivationInput {
 	return &encounter.RecordActivationInput{
 		Actor: actor, Target: target, Ability: ability,
-		Results:             withoutKeptRecords(withoutBroken(slices.Concat(results, ended), told)),
+		Results:             withoutBookkeeping(withoutBroken(slices.Concat(results, ended), told)),
 		ConcentrationChecks: told.Checks, ConcentrationBreaks: told.Breaks,
 	}
 }

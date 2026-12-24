@@ -85,12 +85,13 @@ func heldFacts(stored []json.RawMessage) (map[string]string, bool) {
 // heldStatusFacts is [heldFacts] for a sheet read by its statuses
 // ([readsStatuses]): each held status's id (a site's status and the
 // rulebook's alike, as the status word reads them) and who gave it, its
-// [status.GiverHole]. A keeper's record ([status.KeptStatusOf]) only keeps a
-// status for its giver and lands no held moment.
+// [status.GiverHole]. A bookkeeping record ([status.IsBookkeeping]: a
+// keeper's record of a status kept for its giver, or a group's record) lands
+// no held moment.
 func heldStatusFacts(saved []status.Data) map[string]string {
 	held := map[string]string{}
 	for _, d := range saved {
-		if _, record := status.KeptStatusOf(d.ID); record {
+		if status.IsBookkeeping(d.ID) {
 			continue
 		}
 		giver, _ := d.With[status.GiverHole].(string)

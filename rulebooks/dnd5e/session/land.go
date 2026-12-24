@@ -125,11 +125,12 @@ func withoutBroken(ended []encounter.ActivationResult, told concentration) []enc
 	})
 }
 
-// keptRecordEnding reports whether an ended result is a keeper's record of a
-// status kept by its giver ([status.KeptStatusOf] on a status ref): the
-// keeper was never under that status, so its record ending is no status
-// ending on the keeper and is never told as one.
-func keptRecordEnding(r encounter.ActivationResult) bool {
+// bookkeepingEnding reports whether an ended result is a bookkeeping
+// record's ([status.IsBookkeeping] on a status ref): a keeper's record of a
+// status kept by its giver, or a group's record. Its holder was never under
+// a status by that id, so its ending is no status ending and is never told
+// as one.
+func bookkeepingEnding(r encounter.ActivationResult) bool {
 	if r.Kind != encounter.ResultConditionRemoved || r.Address == nil {
 		return false
 	}
@@ -137,37 +138,37 @@ func keptRecordEnding(r encounter.ActivationResult) bool {
 	if err != nil || ref.Type != status.RefType {
 		return false
 	}
-	_, kept := status.KeptStatusOf(ref.ID)
-	return kept
+	return status.IsBookkeeping(ref.ID)
 }
 
-// withoutKeptRecords is ended less every keeper's record ([keptRecordEnding]).
-func withoutKeptRecords(ended []encounter.ActivationResult) []encounter.ActivationResult {
-	if !slices.ContainsFunc(ended, keptRecordEnding) {
+// withoutBookkeeping is ended less every bookkeeping record's ending
+// ([bookkeepingEnding]).
+func withoutBookkeeping(ended []encounter.ActivationResult) []encounter.ActivationResult {
+	if !slices.ContainsFunc(ended, bookkeepingEnding) {
 		return ended
 	}
-	return slices.DeleteFunc(slices.Clone(ended), keptRecordEnding)
+	return slices.DeleteFunc(slices.Clone(ended), bookkeepingEnding)
 }
 
-// breaksWithoutKeptRecords is breaks with each break's removals less every
-// keeper's record ([keptRecordEnding]); the breaks themselves are kept.
-func breaksWithoutKeptRecords(breaks []encounter.ConcentrationBreak) []encounter.ConcentrationBreak {
+// breaksWithoutBookkeeping is breaks with each break's removals less every
+// bookkeeping record's ([bookkeepingEnding]); the breaks themselves are kept.
+func breaksWithoutBookkeeping(breaks []encounter.ConcentrationBreak) []encounter.ConcentrationBreak {
 	if !slices.ContainsFunc(breaks, func(b encounter.ConcentrationBreak) bool {
-		return slices.ContainsFunc(b.Removed, keptRecordEnding)
+		return slices.ContainsFunc(b.Removed, bookkeepingEnding)
 	}) {
 		return breaks
 	}
 	out := slices.Clone(breaks)
 	for i := range out {
-		out[i].Removed = withoutKeptRecords(out[i].Removed)
+		out[i].Removed = withoutBookkeeping(out[i].Removed)
 	}
 	return out
 }
 
 // toldConcentration is the concentration a landing tells: its checks, and its
-// breaks less every keeper's record ([breaksWithoutKeptRecords]).
+// breaks less every bookkeeping record ([breaksWithoutBookkeeping]).
 func toldConcentration(checks []encounter.ConcentrationCheck, breaks []encounter.ConcentrationBreak) concentration {
-	return concentration{Checks: checks, Breaks: breaksWithoutKeptRecords(breaks)}
+	return concentration{Checks: checks, Breaks: breaksWithoutBookkeeping(breaks)}
 }
 
 // empty reports that there is no concentration to tell.

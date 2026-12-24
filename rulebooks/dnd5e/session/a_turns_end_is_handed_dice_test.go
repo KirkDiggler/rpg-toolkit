@@ -38,6 +38,13 @@ func newTurnsEndScene(t *testing.T, driver session.TurnDriver, sheets ...*charac
 // when a test needs to separate direct delivery from sharing.
 func newTurnsEndSceneSharing(t *testing.T, driver session.TurnDriver, sharing encounter.Sharing, sheets ...*character.Data) *statusScene {
 	t.Helper()
+	return launchTurnsEndScene(t, false, driver, sharing, sheets...)
+}
+
+// launchTurnsEndScene is [newTurnsEndSceneSharing] with statuses live or not
+// ([session.Config.StatusesLive]).
+func launchTurnsEndScene(t *testing.T, live bool, driver session.TurnDriver, sharing encounter.Sharing, sheets ...*character.Data) *statusScene {
+	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
 		acts:        &actCapture{}, d20: &queueDice{},
@@ -45,7 +52,7 @@ func newTurnsEndSceneSharing(t *testing.T, driver session.TurnDriver, sharing en
 	s.chars = newFakeCharacters(sheets...)
 	var err error
 	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+		StatusesLive: live, Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: driver, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
