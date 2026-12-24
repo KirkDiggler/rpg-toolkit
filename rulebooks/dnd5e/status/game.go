@@ -161,7 +161,7 @@ func (g *Game) Give(in *GiveInput) (*GiveOutput, error) {
 	case err != nil:
 		return nil, err
 	case !ok && IsWorldID(in.ID):
-		return nil, fmt.Errorf("%w: no status called %q on the world's list", ErrNotInGame, in.ID)
+		return nil, errNotOnTheList{id: in.ID}
 	case !ok:
 		return nil, fmt.Errorf("no status called %q", in.ID)
 	}

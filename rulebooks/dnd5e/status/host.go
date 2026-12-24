@@ -178,8 +178,23 @@ var sheetCans = []effects.Value{CanMove, CanAct, CanNotice, CanSpeak}
 // site's status read over [RulebookGame], which only the game it was given
 // in can read. A reader that meets one fails closed and wraps this, so a
 // caller can tell "cannot, because a status says so" from "cannot, because
-// a status could not be read" with errors.Is.
+// a status could not be read" with errors.Is. A giving of a world id not
+// on the world's list ([Game.Give]) wraps it too, in its own words, since
+// nothing is held yet ([errNotOnTheList]).
 var ErrNotInGame = errors.New("status: a held status is not the game's")
+
+// errNotOnTheList is a giving of a world status whose entry is not on the
+// game's world list. It reads in its own words, a giving's rather than a
+// held status's, and is [ErrNotInGame] to errors.Is.
+type errNotOnTheList struct{ id string }
+
+// Error is the words a player reads.
+func (e errNotOnTheList) Error() string {
+	return fmt.Sprintf("status: no status called %q on the world's list", e.id)
+}
+
+// Is makes the giving [ErrNotInGame] to errors.Is.
+func (e errNotOnTheList) Is(target error) bool { return target == ErrNotInGame }
 
 // Limits is what a live creature's statuses say with no facts but its own
 // numbers: what they take away and what they add to its maximum hit

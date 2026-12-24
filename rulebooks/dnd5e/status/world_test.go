@@ -163,6 +163,7 @@ func (s *WorldSuite) TestAHeldStatusGoneFromTheListLoadsInert() {
 
 	_, err = empty.Give(&status.GiveInput{ID: "world:drunk"})
 	s.True(errors.Is(err, status.ErrNotInGame), "never refreshed or stacked upon while gone")
+	s.EqualError(err, `status: no status called "world:drunk" on the world's list`, "a giving's words, not a held status's")
 }
 
 func (s *WorldSuite) TestTheEntryReturningRevivesIt() {
