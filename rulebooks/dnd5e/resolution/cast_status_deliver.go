@@ -165,19 +165,20 @@ func (m *castMachine) statusStabilize(targetID string) (ImposedEffect, error) {
 }
 
 // statusMove is the cast's move of targetID, described for whoever owns
-// the board: nil for a target that is down (the dropped are not pushed);
+// the board: none (false) for a target that is down (the dropped are not
+// pushed);
 // a move the target cannot pay its reaction for, described and not taken;
 // otherwise the reaction charged through the sheet's economy when the move
 // pays one, then the move.
 //
 // Errors: a target with no sheet; the charge's.
-func (m *castMachine) statusMove(ctx context.Context, targetID string) (*ImposedEffect, error) {
+func (m *castMachine) statusMove(ctx context.Context, targetID string) (ImposedEffect, bool, error) {
 	target, err := combatantFor(m.cast, targetID)
 	if err != nil {
-		return nil, err
+		return ImposedEffect{}, false, err
 	}
 	if combat.IsDown(target) {
-		return nil, nil
+		return ImposedEffect{}, false, nil
 	}
 	move := directiveFor(m.profile.Move, m.casterID)
 	ref := m.spell
@@ -185,11 +186,11 @@ func (m *castMachine) statusMove(ctx context.Context, targetID string) (*Imposed
 	if move.Pays != combatActions.PaysNothing {
 		if !target.CanReact() {
 			effect.NotTaken = noReactionToSpend
-			return &effect, nil
+			return effect, true, nil
 		}
 		if err := payAtTheDoor(ctx, reactionCost(targetID, ""), m.cast); err != nil {
-			return nil, fmt.Errorf("charge %q for a move: %w", targetID, err)
+			return ImposedEffect{}, false, fmt.Errorf("charge %q for a move: %w", targetID, err)
 		}
 	}
-	return &effect, nil
+	return effect, true, nil
 }

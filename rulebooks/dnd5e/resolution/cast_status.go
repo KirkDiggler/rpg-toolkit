@@ -478,12 +478,12 @@ func (m *castMachine) statusDeliver(ctx context.Context, targetID, noEffect stri
 	}
 	applied = append(applied, m.statusApplied(mark)...)
 	if m.profile.Move != nil {
-		moved, err := m.statusMove(ctx, targetID)
+		moved, ok, err := m.statusMove(ctx, targetID)
 		if err != nil {
 			return nil, err
 		}
-		if moved != nil {
-			applied = append(applied, *moved)
+		if ok {
+			applied = append(applied, moved)
 		}
 	}
 	return applied, nil
@@ -615,10 +615,15 @@ func (m *castMachine) statusConcentrate(ctx context.Context) error {
 }
 
 // statusApplied is every giving that landed since mark, as the cast's
-// applied effects: the status's ref and title, the recipient, and its
-// address (member, ref, link).
+// applied effects ([appliedStatuses]).
 func (m *castMachine) statusApplied(mark int) []ImposedEffect {
-	c := m.cast.courier
+	return appliedStatuses(m.cast.courier, mark)
+}
+
+// appliedStatuses is every giving that landed on c since mark, as applied
+// effects: the status's ref and title, the recipient, and its address
+// (member, ref, link).
+func appliedStatuses(c *courier, mark int) []ImposedEffect {
 	var applied []ImposedEffect
 	for _, g := range c.given[mark:] {
 		if g.Stopped {

@@ -251,6 +251,9 @@ func endRunThenRead(ctx context.Context, bus events.EventBus, leaver *character.
 	if err := hearAtEntry(ctx, cast, leaver.ID, status.RunEnd); err != nil {
 		return nil, err
 	}
+	if err := releaseStatuses(ctx, cast, leaver.ID); err != nil { // the statuses half (depart_status.go)
+		return nil, err
+	}
 	return heldOn(leaver, cast)
 }
 

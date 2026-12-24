@@ -12,6 +12,9 @@ import (
 // clean and dirty sheets are still in the cast; Effects need not carry a
 // delivery for a record to be present.
 func (m *giveStatusMachine) finishReceivers(cast *Participants, out *GiveStatusOutcome) {
+	if m.definitions == nil && !m.in.HoldsNothing {
+		return // the statuses path answers its own receivers (give_status_statuses.go)
+	}
 	if len(m.in.Members) <= 1 {
 		out.projectSingleReceiver(m.in.Member)
 	}

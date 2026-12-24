@@ -400,8 +400,8 @@ func newGiveStatus(in *GiveStatusInput) (Machine, error) {
 			return nil, fmt.Errorf("%w: status %q when_given[%d]: %q is not something done when given", ErrBadAction, in.refusalName(), i, act.Kind)
 		}
 	}
-	if in.HoldsNothing {
-		return &giveStatusMachine{in: in}, nil
+	if in.HoldsNothing || len(in.Library) == 0 {
+		return &giveStatusMachine{in: in}, nil // no library: the statuses path's ([giveStatusMachine.statusStart])
 	}
 	compiled, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: in.Library})
 	if err != nil {
@@ -428,6 +428,9 @@ func newGiveStatus(in *GiveStatusInput) (Machine, error) {
 // Start checks the member, answers a repeated give, and otherwise prepares
 // the application against the whole cast and delivers it in bus-owned steps.
 func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, error) {
+	if m.doorShapeFor(cast) == shapeStatuses || (m.definitions == nil && !m.in.HoldsNothing) {
+		return m.statusStart(cast)
+	}
 	if len(m.in.Members) > 1 {
 		return m.startGroup(cast)
 	}
