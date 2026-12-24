@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -89,8 +88,8 @@ type courierFrame struct {
 type sourcedData struct {
 	Source heldSource      `json:"source"`
 	Do     json.RawMessage `json:"do"`
-	// From is the step's origin ([sourced.From]) as a ref's text; empty
-	// when it has none.
+	// From is the step's origin ([sourced.From]) as its text
+	// ([status.Origin.String]); empty when it has none.
 	From string `json:"from,omitempty"`
 }
 
@@ -813,7 +812,7 @@ func encodeSourced(dos []sourced) ([]sourcedData, error) {
 			return nil, fmt.Errorf("%w: freeze %s's %s: %w", ErrBadFrozen, d.Holder, d.Status, err)
 		}
 		one := sourcedData{Source: d.source(), Do: raw}
-		if d.From != nil {
+		if !d.From.IsZero() {
 			one.From = d.From.String()
 		}
 		out = append(out, one)
@@ -831,7 +830,7 @@ func decodeSourced(data []sourcedData) ([]sourced, error) {
 		}
 		one := sourced{Holder: d.Source.Holder, Status: d.Source.Status, Link: d.Source.Link, Do: dos[0]}
 		if d.From != "" {
-			from, err := core.ParseString(d.From)
+			from, err := status.ParseOrigin(d.From)
 			if err != nil {
 				return nil, fmt.Errorf("%w: thaw %s's %s: its origin %q: %w", ErrBadFrozen, d.Source.Holder, d.Source.Status, d.From, err)
 			}

@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -49,19 +48,20 @@ type heldSource struct {
 // From is what the do came from, written by the courier's give as the
 // status given's origin ([status.FromHole]) when the giving names none:
 // the door's whole ref (the ability, the spell, the thing, the attack, the
-// compelling word, the line's source), or the applying status's ref for a
-// held status's own step. Nil gives no origin: a giving nothing gave
+// compelling word, a line's content source) or a site's own origin (a
+// line's prop or creature), or the applying status's ref for a held
+// status's own step. The zero Origin gives none: a giving nothing gave
 // records nothing.
 type sourced struct {
 	Holder, Status, Link string
 	Do                   status.Do
-	From                 *core.Ref
+	From                 status.Origin
 }
 
 // heldSourced is the do d of the held status st, held by holder: its
 // origin is st itself.
 func heldSourced(holder string, st status.Status, d status.Do) sourced {
-	return sourced{Holder: holder, Status: st.Name, Link: st.Link, Do: d, From: status.RefOf(st.Name)}
+	return sourced{Holder: holder, Status: st.Name, Link: st.Link, Do: d, From: status.OriginOfRef(status.RefOf(st.Name))}
 }
 
 // source is the held status that did s.

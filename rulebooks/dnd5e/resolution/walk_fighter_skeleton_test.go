@@ -195,7 +195,7 @@ func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 	skeleton := monsters.NewSkeleton(walkSkeletonID).ToData()
 	statusesOnly(fighterData, skeleton)
 	s.Require().Equal([]status.Data{
-		{ID: "fighting_style_dueling", With: map[string]any{status.FromHole: "dnd5e:classes:fighter"}},
+		{ID: "fighting_style_dueling", With: map[string]any{status.FromHole: "ref:dnd5e:classes:fighter"}},
 		{ID: "opportunity_attack"},
 	}, fighterData.Statuses, "creation gives the style (from the class) and the reaction as statuses")
 	stripped, err := character.Load(s.ctx, fighterData)
@@ -216,11 +216,11 @@ func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 	s.Require().NoError(err)
 	dueling := status.Row{
 		Who: walkFighterID, Status: "fighting_style_dueling", Title: "Dueling", State: generic.Applies, Does: "+2",
-		From: &core.Ref{Module: "dnd5e", Type: "classes", ID: "fighter"},
+		From: status.OriginOfRef(&core.Ref{Module: "dnd5e", Type: "classes", ID: "fighter"}),
 	}
 	s.Equal([]status.Row{dueling}, preview.StatusRows, "Dueling applies; opportunity_attack says nothing of a swing")
 	s.Equal([]status.Row{dueling}, preview.StatusRowsByTarget[walkSkeletonID])
-	skeletonRef := &core.Ref{Module: "dnd5e", Type: "monsters", ID: "skeleton"}
+	skeletonRef := status.OriginOfRef(&core.Ref{Module: "dnd5e", Type: "monsters", ID: "skeleton"})
 	s.Equal([]status.Row{
 		{
 			Who: walkSkeletonID, Status: "vulnerability", Title: "Damage Vulnerability", State: generic.Applies, Does: "double damage",

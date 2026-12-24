@@ -28,7 +28,7 @@ func toughenedBlock(again string) string {
 	return `{"name":"Toughened","changes":[{"max_hit_points":2}],"maintenance":[{"ends_on":"rest"}],"again":"` + again + `"}`
 }
 
-// toughenedKeptBlock is Toughened kept by its giver, which a line gives to
+// toughenedKeptBlock is Toughened kept by its giver, which one giving gives to
 // several receivers at once.
 func toughenedKeptBlock(again string) string {
 	return `{"name":"Toughened","kept_by":"giver","changes":[{"max_hit_points":2}],"maintenance":[{"ends_on":"rest"}],"again":"` + again + `"}`
@@ -55,21 +55,21 @@ func (s *GiveStatusStatusesTestSuite) maximumOf(out *Output, member string, game
 	return loaded.GetMaxHitPoints()
 }
 
-// TestALineGivesAStackingOrOneAppliesStatusTwice: the cleric and the ally
-// each give the hero Toughened under their own giving, on lines she chose.
+// TestASecondGiverGivesAStackingOrOneAppliesStatus: the cleric and the
+// ally each give the hero Toughened under their own giving, on lines.
 // Neither again refuses, so both givings are held; "stacks" counts both
 // (+4), "one applies" counts one (+2).
-func (s *GiveStatusStatusesTestSuite) TestALineGivesAStackingOrOneAppliesStatusTwice() {
+func (s *GiveStatusStatusesTestSuite) TestASecondGiverGivesAStackingOrOneAppliesStatus() {
 	for again, raise := range map[string]int{"stacks": 4, "one applies": 2} {
 		s.Run(again, func() {
 			game := s.toughenedGame(toughenedBlock(again))
 			party := s.party(nil)
 			base := party[0].Character.MaxHitPoints
 
-			first, err := s.give(GiveStatusInput{Member: heroID, StatusID: toughenedID, ApplicationID: "tough-cleric", Chosen: true}, party...)
+			first, err := s.give(GiveStatusInput{Member: heroID, StatusID: toughenedID, ApplicationID: "tough-cleric"}, party...)
 			s.Require().NoError(err)
 			second, err := s.give(GiveStatusInput{
-				Member: heroID, StatusID: toughenedID, ApplicationID: "tough-ally", SourceID: allyID, Chosen: true,
+				Member: heroID, StatusID: toughenedID, ApplicationID: "tough-ally", SourceID: allyID,
 			}, s.party(first.Resolved)...)
 			s.Require().NoError(err)
 
@@ -81,13 +81,44 @@ func (s *GiveStatusStatusesTestSuite) TestALineGivesAStackingOrOneAppliesStatusT
 	}
 }
 
-// TestALineRefusesARefusedStatusInTheReadersWords: the hero holds Toughened
-// from the cleric; the ally's line, which she chose, gives it again. Its
-// again is "refused", so the line is refused before anything is given, in
-// the rulebook reader's words, and nothing comes back.
-func (s *GiveStatusStatusesTestSuite) TestALineRefusesARefusedStatusInTheReadersWords() {
+// TestALineFromASecondGiverOfARefusedStatusIsNotGiven: the hero holds a
+// refused Toughened (kept by its giver, or not) from the cleric; the
+// ally's line, which nobody chose, gives it again. It is not refused, and
+// the hero is answered already holding it, not given it: no fresh
+// giving's answer with no address, nothing new on her sheet, and no
+// keeper's record for the ally, whose giving did not land.
+func (s *GiveStatusStatusesTestSuite) TestALineFromASecondGiverOfARefusedStatusIsNotGiven() {
+	for name, block := range map[string]string{"kept": toughenedKeptBlock("refused"), "not kept": toughenedBlock("refused")} {
+		s.Run(name, func() {
+			s.toughenedGame(block)
+			first, err := s.give(GiveStatusInput{Members: []string{heroID}, StatusID: toughenedID, ApplicationID: "tough-cleric"}, s.party(nil)...)
+			s.Require().NoError(err)
+
+			out, err := s.give(GiveStatusInput{
+				Members: []string{heroID}, StatusID: toughenedID, ApplicationID: "tough-ally", SourceID: allyID,
+			}, s.party(first.Resolved)...)
+
+			s.Require().NoError(err, "a line nobody chose is never refused")
+			s.Require().Len(out.Receivers, 1)
+			answer := out.Receivers[0]
+			s.True(answer.AlreadyHeld, "she already holds it: not given")
+			s.True(out.AlreadyHeld)
+			s.False(answer.NotGivenGivingStands)
+			s.False(answer.StartedOver)
+			s.Empty(answer.Address.SourceID, "no address, and none expected")
+			s.Nil(dirty(out.Resolved, heroID), "nothing of the hero's changed")
+			s.Nil(dirty(out.Resolved, allyID), "the ally keeps no record of a giving that did not land")
+		})
+	}
+}
+
+// TestAChosenGivingRefusesARefusedStatusInTheReadersWords: the hero holds
+// Toughened from the cleric; a chosen giving from the ally gives it again.
+// Its again is "refused", so the giving is refused before anything is
+// given, in the reader's words, and nothing comes back.
+func (s *GiveStatusStatusesTestSuite) TestAChosenGivingRefusesARefusedStatusInTheReadersWords() {
 	s.toughenedGame(toughenedBlock("refused"))
-	first, err := s.give(GiveStatusInput{Member: heroID, StatusID: toughenedID, ApplicationID: "tough-cleric", Chosen: true}, s.party(nil)...)
+	first, err := s.give(GiveStatusInput{Member: heroID, StatusID: toughenedID, ApplicationID: "tough-cleric"}, s.party(nil)...)
 	s.Require().NoError(err)
 
 	out, err := s.give(GiveStatusInput{
@@ -99,67 +130,58 @@ func (s *GiveStatusStatusesTestSuite) TestALineRefusesARefusedStatusInTheReaders
 	s.Nil(out)
 }
 
-// TestAGivingNobodyChoseNeverAsks: the same second giving of a refused
-// Toughened, from a giving nobody chose (a state's status): nothing is
-// asked and nothing is refused; the leaf gives her nothing new, and she
-// holds the one Toughened.
-func (s *GiveStatusStatusesTestSuite) TestAGivingNobodyChoseNeverAsks() {
-	s.toughenedGame(toughenedBlock("refused"))
-	first, err := s.give(GiveStatusInput{Member: heroID, StatusID: toughenedID, ApplicationID: "tough-cleric"}, s.party(nil)...)
-	s.Require().NoError(err)
+// TestAGivingToSeveralSkipsTheHolders: the hero holds a refused, kept
+// Toughened from the cleric's first giving; a second giving goes to the
+// hero and the ally. Chosen or not, it is not refused (not every receiver
+// holds it): the hero is answered already holding it and given nothing,
+// the ally is given it.
+func (s *GiveStatusStatusesTestSuite) TestAGivingToSeveralSkipsTheHolders() {
+	for _, chosen := range []bool{true, false} {
+		s.Run(map[bool]string{true: "chosen", false: "a line"}[chosen], func() {
+			s.toughenedGame(toughenedKeptBlock("refused"))
+			first, err := s.give(GiveStatusInput{Members: []string{heroID}, StatusID: toughenedID, ApplicationID: "tough-1"}, s.party(nil)...)
+			s.Require().NoError(err)
 
-	out, err := s.give(GiveStatusInput{
-		Member: heroID, StatusID: toughenedID, ApplicationID: "tough-ally", SourceID: allyID,
-	}, s.party(first.Resolved)...)
+			out, err := s.give(GiveStatusInput{
+				Members: []string{heroID, allyID}, StatusID: toughenedID, ApplicationID: "tough-2", Chosen: chosen,
+			}, s.party(first.Resolved)...)
 
-	s.Require().NoError(err)
-	held := statusesOf(first.Resolved, heroID)
-	if sheet := dirty(out.Resolved, heroID); sheet != nil {
-		held = sheet.Statuses
+			s.Require().NoError(err)
+			s.Require().Len(out.Receivers, 2)
+			s.Equal(heroID, out.Receivers[0].Member)
+			s.True(out.Receivers[0].AlreadyHeld, "the holder is skipped")
+			s.Empty(out.Receivers[0].Address.SourceID, "and given nothing")
+			s.Equal(allyID, out.Receivers[1].Member)
+			s.False(out.Receivers[1].AlreadyHeld)
+			s.Equal("tough-2", out.Receivers[1].Address.SourceID, "the ally is given it")
+			s.Equal("tough-2", links(statusesOf(out.Resolved, allyID))[toughenedID])
+			s.Nil(dirty(out.Resolved, heroID), "nothing of the hero's changed")
+		})
 	}
-	s.Equal(map[string]string{toughenedID: "tough-cleric"}, links(held), "still the first giving alone")
 }
 
-// TestALineToSeveralSkipsTheHolders: the hero holds a refused, kept
-// Toughened from the cleric's first giving; the cleric's second line gives
-// it to the hero and the ally. Not every receiver would refuse it, so the
-// line is not refused: the hero is answered already holding it and given
-// nothing, the ally is given it.
-func (s *GiveStatusStatusesTestSuite) TestALineToSeveralSkipsTheHolders() {
+// TestAChosenGivingToSeveralWhoAllHoldItIsRefused: both receivers already
+// hold the refused, kept Toughened; a chosen giving to both is refused in
+// the reader's words. A line to both gives nothing and answers both
+// already holding it.
+func (s *GiveStatusStatusesTestSuite) TestAChosenGivingToSeveralWhoAllHoldItIsRefused() {
 	s.toughenedGame(toughenedKeptBlock("refused"))
-	first, err := s.give(GiveStatusInput{Members: []string{heroID}, StatusID: toughenedID, ApplicationID: "tough-1", Chosen: true}, s.party(nil)...)
+	first, err := s.give(GiveStatusInput{Members: []string{heroID, allyID}, StatusID: toughenedID, ApplicationID: "tough-1"}, s.party(nil)...)
 	s.Require().NoError(err)
+	again := GiveStatusInput{Members: []string{heroID, allyID}, StatusID: toughenedID, ApplicationID: "tough-2", Chosen: true}
 
-	out, err := s.give(GiveStatusInput{
-		Members: []string{heroID, allyID}, StatusID: toughenedID, ApplicationID: "tough-2", Chosen: true,
-	}, s.party(first.Resolved)...)
-
-	s.Require().NoError(err)
-	s.Require().Len(out.Receivers, 2)
-	s.Equal(heroID, out.Receivers[0].Member)
-	s.True(out.Receivers[0].AlreadyHeld, "the holder is skipped")
-	s.Empty(out.Receivers[0].Address.SourceID, "and given nothing")
-	s.Equal(allyID, out.Receivers[1].Member)
-	s.False(out.Receivers[1].AlreadyHeld)
-	s.Equal("tough-2", out.Receivers[1].Address.SourceID, "the ally is given it")
-	s.Equal("tough-2", links(statusesOf(out.Resolved, allyID))[toughenedID])
-	s.Nil(dirty(out.Resolved, heroID), "nothing of the hero's changed")
-}
-
-// TestALineToSeveralWhoAllHoldItIsRefused: both receivers already hold the
-// refused, kept Toughened; a line to both is refused in the reader's words.
-func (s *GiveStatusStatusesTestSuite) TestALineToSeveralWhoAllHoldItIsRefused() {
-	s.toughenedGame(toughenedKeptBlock("refused"))
-	first, err := s.give(GiveStatusInput{Members: []string{heroID, allyID}, StatusID: toughenedID, ApplicationID: "tough-1", Chosen: true}, s.party(nil)...)
-	s.Require().NoError(err)
-
-	out, err := s.give(GiveStatusInput{
-		Members: []string{heroID, allyID}, StatusID: toughenedID, ApplicationID: "tough-2", Chosen: true,
-	}, s.party(first.Resolved)...)
-
+	out, err := s.give(again, s.party(first.Resolved)...)
 	s.Require().ErrorIs(err, ErrSecondGivingRefused)
 	s.ErrorContains(err, "already holding Toughened")
 	s.Nil(out)
+
+	again.Chosen = false
+	line, err := s.give(again, s.party(first.Resolved)...)
+	s.Require().NoError(err)
+	s.Require().Len(line.Receivers, 2)
+	s.True(line.Receivers[0].AlreadyHeld)
+	s.True(line.Receivers[1].AlreadyHeld)
+	s.Empty(line.Resolved.DirtyCharacters, "nothing is given, and nothing is kept")
 }
 
 // toughTonic is a one-charge thing whose grant gives Toughened (the block)

@@ -83,7 +83,7 @@ type effectMachine struct {
 
 	// from is what the effect came from ([ActionInput.From]), else its
 	// description's ref: the origin the status it gives records.
-	from *core.Ref
+	from status.Origin
 }
 
 // newEffect builds the machine for a definition whose body is an effect on its
@@ -256,11 +256,10 @@ func (m *effectMachine) dueStatuses() []DueStatus {
 }
 
 // effectFrom is the effect's origin: from when the caller named one, else
-// the description's own ref, each a copy.
-func effectFrom(from *core.Ref, own core.Ref) *core.Ref {
+// the description's own ref.
+func effectFrom(from *core.Ref, own core.Ref) status.Origin {
 	if from != nil {
-		named := *from
-		return &named
+		return status.OriginOfRef(from)
 	}
-	return &own
+	return status.OriginOfRef(&own)
 }

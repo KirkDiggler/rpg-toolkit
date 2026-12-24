@@ -252,7 +252,7 @@ func (m *activationMachine) statusGive(ctx context.Context, profile combatAction
 	}
 	c := m.world.courier
 	mark := c.givingMark()
-	from := sourced{Holder: m.member, Status: m.ability.ID, From: m.ability}
+	from := sourced{Holder: m.member, Status: m.ability.ID, From: status.OriginOfRef(m.ability)}
 	apply := status.Apply{Status: profile.Status.ID, To: to, With: maps.Clone(profile.Status.With), Link: m.link}
 	if _, err := c.giveOne(ctx, from, apply, courierEvent{Holder: m.member}); err != nil {
 		return activationGiven{}, err

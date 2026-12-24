@@ -22,17 +22,24 @@ import (
 // (rpg-project#1932), written in one place, the courier's give
 // ([status.FromHole]), from the origin each door hands it ([sourced.From]).
 
-// originOf is what the status id held by member in out came from, as
-// status.FromOf reads it off the saved status; nil when it records none.
-func originOf(s interface{ Require() *require.Assertions }, saved []status.Data, id string) *core.Ref {
+// recordedOrigin is what the status id held in saved came from, as
+// status.FromOf reads it off the saved status; zero when it records none.
+func recordedOrigin(s interface{ Require() *require.Assertions }, saved []status.Data, id string) status.Origin {
 	found, held := status.Find(saved, id)
 	s.Require().True(held, "precondition: %s is held", id)
 	from, recorded, err := status.FromOf(found)
 	s.Require().NoError(err)
 	if !recorded {
-		return nil
+		return status.Origin{}
 	}
 	return from
+}
+
+// originOf is recordedOrigin as the content ref it names; it must be one.
+func originOf(s interface{ Require() *require.Assertions }, saved []status.Data, id string) *core.Ref {
+	ref, isRef := recordedOrigin(s, saved, id).Ref()
+	s.Require().True(isRef, "the origin of %s is a content ref", id)
+	return ref
 }
 
 // TestAnActivationsStatusComesFromItsAbility: Dodge's dodging records the
@@ -133,6 +140,22 @@ func (s *GiveStatusStatusesTestSuite) TestALinesStatusComesFromItsSource() {
 	s.Equal(cook.String(), originOf(s, statusesOf(out.Resolved, heroID), "fed").String())
 }
 
+// TestALinesStatusComesFromItsSitesOwnOrigin: a line said to a prop whose
+// id is no ref ("the-mad-king/cooks-ledger") names it as a site's origin
+// (GiveStatusInput.From); the status records it verbatim in place of
+// Source. A From the rules cannot read is refused before anything is given.
+func (s *GiveStatusStatusesTestSuite) TestALinesStatusComesFromItsSitesOwnOrigin() {
+	ledger := status.OriginOfProp("the-mad-king/cooks-ledger")
+	out, err := s.give(GiveStatusInput{Member: heroID, StatusID: "fed", ApplicationID: "fed-1", From: ledger}, s.party(nil)...)
+	s.Require().NoError(err)
+	s.Equal(ledger, recordedOrigin(s, statusesOf(out.Resolved, heroID), "fed"))
+
+	_, err = s.give(GiveStatusInput{Member: heroID, StatusID: "fed", ApplicationID: "fed-2",
+		From: status.Origin{Kind: "shelf", ID: "x"}}, s.party(nil)...)
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.ErrorContains(err, "from")
+}
+
 // TestACompelledWordsStatusComesFromTheCompulsion: grovel puts the hero
 // prone, recording the compulsion that ordered it.
 func (s *GiveStatusStatusesTestSuite) TestACompelledWordsStatusComesFromTheCompulsion() {
@@ -173,11 +196,11 @@ func (s *CourierPauseTestSuite) TestAnApplyStepsStatusComesFromTheApplyingStatus
 // worldToughened is Toughened on a world's list, refused when given again.
 const worldToughened = "world:toughened"
 
-// TestAWorldStatusGivesLoadsAndRefusesThroughALine: a status on the world's
-// list (status.GameInput.World) is given by a line, loads from the saved
-// sheet on the next call, and a second chosen line is refused in the
+// TestAWorldStatusGivesLoadsAndRefusesThroughAGiving: a status on the world's
+// list (status.GameInput.World) is given, loads from the saved
+// sheet on the next call, and a second chosen giving is refused in the
 // reader's words: the courier needs nothing of its own for world entries.
-func (s *GiveStatusStatusesTestSuite) TestAWorldStatusGivesLoadsAndRefusesThroughALine() {
+func (s *GiveStatusStatusesTestSuite) TestAWorldStatusGivesLoadsAndRefusesThroughAGiving() {
 	var site map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
 	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site,
@@ -185,7 +208,7 @@ func (s *GiveStatusStatusesTestSuite) TestAWorldStatusGivesLoadsAndRefusesThroug
 	s.Require().NoError(err)
 	s.scenes.game = game
 
-	first, err := s.give(GiveStatusInput{Member: heroID, StatusID: worldToughened, ApplicationID: "tough-1", Chosen: true}, s.party(nil)...)
+	first, err := s.give(GiveStatusInput{Member: heroID, StatusID: worldToughened, ApplicationID: "tough-1"}, s.party(nil)...)
 	s.Require().NoError(err)
 	s.Equal(map[string]string{worldToughened: "tough-1"}, links(statusesOf(first.Resolved, heroID)))
 	cook := cookRef()

@@ -126,7 +126,7 @@ func (c *courier) carry(ctx context.Context, from heldSource, steps []status.Do,
 	}
 	remaining := make([]sourced, 0, len(steps))
 	for _, d := range steps {
-		remaining = append(remaining, sourced{Holder: from.Holder, Status: from.Status, Link: from.Link, Do: d, From: status.RefOf(from.Status)})
+		remaining = append(remaining, sourced{Holder: from.Holder, Status: from.Status, Link: from.Link, Do: d, From: status.OriginOfRef(status.RefOf(from.Status))})
 	}
 	return c.run(ctx, &courierFrame{Event: at, Remaining: remaining})
 }
@@ -337,7 +337,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	if _, said := with[status.GiverHole]; !said {
 		with[status.GiverHole] = s.Holder
 	}
-	if _, said := with[status.FromHole]; !said && s.From != nil {
+	if _, said := with[status.FromHole]; !said && !s.From.IsZero() {
 		with[status.FromHole] = s.From.String()
 	}
 	given, err := c.game.Give(&status.GiveInput{ID: step.Status, With: with})

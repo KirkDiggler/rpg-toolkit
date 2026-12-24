@@ -70,8 +70,8 @@ type GiveStatusInput struct {
 	// Source is what gave it, as content names it (the thing, the line's
 	// source, a site's status). It is the origin's ref and must be a valid
 	// ref. On the statuses path it is recorded as the status's origin
-	// ([status.FromHole], read by [status.FromOf]); it is never the status
-	// given unless the caller names that.
+	// ([status.FromHole], read by [status.FromOf]) unless From names a
+	// site's own; it is never the status given unless the caller names that.
 	Source core.Ref
 
 	// ApplicationID is the status's identity, chosen by the caller. THE SAME ID
@@ -127,16 +127,38 @@ type GiveStatusInput struct {
 	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
 
-	// Chosen is true when a player chose this giving: a line they picked.
+	// From is what gave the status when it is a site's own and no content
+	// ref names it: a line's owner, the prop or the creature it was said to
+	// ([status.OriginOfProp], [status.OriginOfMember]). On the statuses
+	// path it is recorded as the status's origin ([status.FromHole]) in
+	// place of Source; zero records Source. A From the rules cannot read
+	// ([status.Origin.Check]) is [ErrBadAction] before anything is given.
+	// The legacy path does not read it.
+	From status.Origin
+
+	// Chosen is true when a player chose this giving: a thing used, an
+	// ability or a cast, never a line.
 	// On the statuses path a chosen giving asks the rules, before anything
 	// is given, whether a second giving is refused to each receiver
 	// ([status.Game.RefusesGiving]): when every receiver would refuse it,
 	// the giving is [ErrSecondGivingRefused] in the reader's words; when
 	// only some would, those are answered AlreadyHeld and given nothing,
-	// and the rest are given it. A giving nobody chose (a state's status, a
-	// grant) leaves it false: it never asks, and a refused status's second
-	// giving gives nothing, silently. The legacy path does not read it.
+	// and the rest are given it. A giving nobody chose (a line, a state's
+	// status, a grant) leaves it false: it is never refused, and a
+	// receiver who holds a refused status, whoever gave it, is answered
+	// AlreadyHeld and given nothing, silently. The legacy path does not
+	// read it.
 	Chosen bool
+}
+
+// origin is what the giving records the status came from: From when the
+// caller named a site's own origin, else Source, the content that gave it.
+func (in *GiveStatusInput) origin() status.Origin {
+	if !in.From.IsZero() {
+		return in.From
+	}
+	source := in.Source
+	return status.OriginOfRef(&source)
 }
 
 // refusalName names the status in a refusal: its StatusID, or, for a status
@@ -398,6 +420,11 @@ func newGiveStatus(in *GiveStatusInput) (Machine, error) {
 	source := in.Source
 	if err := source.IsValid(); err != nil {
 		return nil, fmt.Errorf("%w: status %q source: %w", ErrBadAction, in.refusalName(), err)
+	}
+	if !in.From.IsZero() {
+		if err := in.From.Check(); err != nil {
+			return nil, fmt.Errorf("%w: status %q from: %w", ErrBadAction, in.refusalName(), err)
+		}
 	}
 	if in.HoldsNothing {
 		if len(in.Library) != 0 || in.StatusID != "" {
