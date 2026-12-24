@@ -174,11 +174,14 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 			}
 			answer.StartedOver = true
 		}
-		before := len(c.acts)
+		before, gone := len(c.acts), len(c.gone)
 		at := courierEvent{Holder: in.SourceID, Event: generic.Event{Subject: generic.Taken},
 			Parts: map[string][]string{"giver": {in.SourceID}, "receiver": {r}}}
 		if _, err := c.give(ctx, from, status.Apply{Status: in.StatusID, To: r, With: m.statusWith(m.linked), Link: in.ApplicationID}, at); err != nil {
 			return nil, err
+		}
+		if answer.StartedOver {
+			m.renew(c, r, gone)
 		}
 		answer.WhenGiven = statusWhenGiven(c.acts[before:], r, in.StatusID)
 		if m.statusHeld(c, r) {
@@ -203,6 +206,20 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 		out.AlreadyHeld, out.StartedOver, out.WhenGiven = answer.AlreadyHeld, answer.StartedOver, answer.WhenGiven
 	}
 	return Done{Outcome: out}, nil
+}
+
+// renew marks what the giving's start-over replaced on receiver, among the
+// endings from mark on, as renewed: the giving's own status, ended
+// [generic.Replaced] and held again in its place. The giving tells it
+// started over ([GiveStatusOutcome.StartedOver]), and the legacy path's
+// restart is no ending to report either ([GiveStatusOutcome] renewed).
+func (m *giveStatusMachine) renew(c *courier, receiver string, mark int) {
+	for i := mark; i < len(c.gone); i++ {
+		g := &c.gone[i]
+		if g.Holder == receiver && g.Gone.Status == m.in.StatusID && g.Gone.Why == generic.Replaced {
+			g.Renewed = true
+		}
+	}
 }
 
 // statusStands is whether the giver keeps the giving already: it holds

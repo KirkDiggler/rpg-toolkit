@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -77,6 +78,10 @@ type goneRecord struct {
 	// Saved is the status as it was held when it ended, saved; nil when it
 	// could not be saved. A concentration break reads its spell from it.
 	Saved *status.Data
+	// Renewed is whether a giving that starts over replaced this status
+	// with its own remade one ([giveStatusMachine.renew]): the giving
+	// tells it, so it is no ending of its own ([courier.endedResults]).
+	Renewed bool
 }
 
 // givenRecord is one giving a step made: who was given what by whom, and
@@ -500,21 +505,43 @@ func (c *courier) keepersGone() []string {
 	return out
 }
 
+// toldAsBreak reports whether g is a hold a concentration break tells
+// ([courier.concentrationRecord]) and its Removed does not: a
+// concentrating, every one of which is a break, or the spell_lasting its
+// keeper kept under the same link. What came off under the hold keeps its
+// own row here, with its own reason, and its Removed entry on the break.
+func (c *courier) toldAsBreak(g goneRecord) bool {
+	switch g.Gone.Status {
+	case status.ConcentratingID:
+		return true
+	case status.SpellLastingID:
+		return slices.ContainsFunc(c.gone, func(o goneRecord) bool {
+			return o.Holder == g.Holder && o.Gone.Status == status.ConcentratingID && o.Gone.Link == g.Gone.Link
+		})
+	}
+	return false
+}
+
 // endedResults is every status that ended in this call as the encounter
 // records a removed condition: the member, the status's ref and its link,
-// its title (or its name) and why it ended. A fleeting status, gone
-// [generic.Done] without ever being held, is no removal and is left out. A
-// nil courier ended nothing.
+// its title (or its name) and why it ended. Left out, so no ending is told
+// in two lists of one call (as the legacy path's [endingsHeard.told]
+// leaves out a break's own hold and a restart's renewed records):
+//   - a fleeting status, gone [generic.Done] without ever being held: no
+//     sheet lost it, and its giving and what it did are told ([Output.Acts]);
+//   - a status a giving started over ([goneRecord.Renewed]): the giving
+//     tells it, started over ([GiveStatusOutcome.StartedOver]);
+//   - a hold whose break tells it ([courier.toldAsBreak]); what came off
+//     under it keeps its row, which a host matches to the break's Removed.
+//
+// A nil courier ended nothing.
 func (c *courier) endedResults() []encounter.ActivationResult {
 	if c == nil {
 		return nil
 	}
 	out := make([]encounter.ActivationResult, 0, len(c.gone))
 	for _, g := range c.gone {
-		if g.Gone.Why == generic.Done {
-			// A fleeting status did what it does and was never held: no
-			// sheet lost it, so there is no removal to record. Its giving
-			// and what it did are told ([Output.Acts]).
+		if g.Gone.Why == generic.Done || g.Renewed || c.toldAsBreak(g) {
 			continue
 		}
 		out = append(out, encounter.ActivationResult{
