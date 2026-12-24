@@ -2,6 +2,9 @@ package session_test
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
+	"testing"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -10,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
+	"github.com/stretchr/testify/require"
 )
 
 // The cleric's reactions on statuses: twins of the Warding Flare and Wrath of
@@ -436,4 +440,179 @@ func (s *CastSuite) TestWrathWindowCarriesProseAcrossReloadOnStatuses() {
 	s.Equal(before.ID, after.ID)
 	s.Equal(before.Information, after.Information)
 	s.Equal(before.Options, after.Options)
+}
+
+// TestPendingAttackWindowCarriesProseAcrossReloadOnStatuses is
+// TestPendingAttackWindowCarriesProseAcrossReload on statuses: the second
+// skeleton's hit during the cleric's walk asks about the status's Wrath of
+// the Storm, described, with its two choices, and a reload shows the same
+// row. (No prose per choice: see
+// TestWrathWindowCarriesProseAcrossReloadOnStatuses.)
+func (s *CastSuite) TestPendingAttackWindowCarriesProseAcrossReloadOnStatuses() {
+	s.sceneWithSecondSkeleton(s.tempestSheet(), 1, 1, 15, 3, 3, 3, 3, 3, 3, 3, 3)
+	s.onStatuses()
+	out, err := s.mgr.Move(context.Background(), &session.MoveInput{Session: "sess", Member: "cleric",
+		DeclarationID: currentMoveID(s.T(), s.mgr, "sess", "cleric"), Path: []spatial.Position{{X: 0, Y: 1}}})
+	s.Require().NoError(err)
+	s.Require().Equal(session.MovementPaused, out.Status, "precondition: the walk stopped to ask")
+
+	before := s.statusReactRow("cleric", "wrath_of_the_storm")
+	s.Require().NotNil(before.Information)
+	s.NotEmpty(before.Information.Description, "the offer is described")
+	s.Equal([]string{wrathLightning, wrathThunder}, reactOptionIDs(before))
+
+	s.reloadOnStatuses(session.Pass{})
+	after := s.statusReactRow("cleric", "wrath_of_the_storm")
+	s.Equal(before.ID, after.ID)
+	s.Equal(before.Information, after.Information)
+	s.Equal(before.Options, after.Options)
+}
+
+// TestAMonsterTurnWrathRowKeepsItsProseAcrossReloadOnStatuses is
+// TestReactWindowKeepsOfferAndOptionProseAcrossReload on statuses, with the
+// cleric seated in the shared seat store (the legacy test's own seat store
+// leaves her unseated, and on statuses an unseated creature's offer is taken,
+// not posed): the skeleton's hit asks her about the status's Wrath of the
+// Storm, described with no details, with its two choices, and a reload shows
+// the same row.
+func (s *CastSuite) TestAMonsterTurnWrathRowKeepsItsProseAcrossReloadOnStatuses() {
+	s.scene(s.tempestSheet(), 1, 15, 2, 1, 4, 5)
+	s.onStatusesDriven(reachlessAttacker{})
+	_, err := s.mgr.EndTurn(context.Background(), &session.EndTurnInput{Session: "sess", Member: "cleric",
+		DeclarationID: currentEndTurnID(s.T(), s.mgr, "sess", "cleric")})
+	s.Require().NoError(err)
+
+	before := s.statusReactRow("cleric", "wrath_of_the_storm")
+	s.Require().NotNil(before.Information)
+	s.NotEmpty(before.Information.Description, "the status that offers the reaction authors its prose")
+	s.Empty(before.Information.Details)
+	s.Equal([]string{wrathLightning, wrathThunder}, reactOptionIDs(before))
+
+	s.reloadOnStatuses(reachlessAttacker{})
+	after := s.statusReactRow("cleric", "wrath_of_the_storm")
+	s.Equal(before.ID, after.ID)
+	s.Equal(before.Information, after.Information)
+	s.Equal(before.Options, after.Options)
+}
+
+// statusesPostHitWindow is [realPostHitWindow] on statuses: the stored
+// window a skeleton's driven hit poses for a seated Tempest cleric holding
+// Wrath of the Storm as a status, stopped at the pause.
+func statusesPostHitWindow(t *testing.T) map[string]any {
+	t.Helper()
+	wrath := &CastSuite{}
+	wrath.SetT(t)
+	wrath.scene(wrath.tempestSheet(), 1, 15, 2, 1, 4, 5)
+	wrath.onStatusesDriven(reachlessAttacker{})
+	_, err := wrath.mgr.EndTurn(context.Background(), &session.EndTurnInput{Session: "sess", Member: "cleric",
+		DeclarationID: currentEndTurnID(t, wrath.mgr, "sess", "cleric")})
+	require.NoError(t, err)
+	for _, window := range wrath.sessions.byID["sess"].Windows.Windows {
+		if string(window.Audience) != "cleric" {
+			continue
+		}
+		var posed map[string]any
+		require.NoError(t, json.Unmarshal(window.Payload, &posed))
+		return posed
+	}
+	require.FailNow(t, "the Wrath scene posed no window to the cleric")
+	return nil
+}
+
+// TestAPostHitAnswerDuringAHeldDirectiveResumesTheDirectiveOnStatuses is
+// TestAPostHitAnswerDuringAHeldDirectiveResumesTheDirective on statuses: the
+// whisper's flight is held on the fighter's opportunity attack, her window
+// is swapped in the stored record for a statuses Wrath of the Storm window
+// (minted by a seated cleric's real pose), and declining it resumes the held
+// directive: the walk finishes its thirty feet and the table moves again.
+func (s *CastPauseSuite) TestAPostHitAnswerDuringAHeldDirectiveResumesTheDirectiveOnStatuses() {
+	s.oneFighterScene()
+	for _, sheet := range s.characters.byID {
+		toStatuses(sheet)
+	}
+	s.Require().NoError(npcsToStatuses(s.sessions))
+	var err error
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
+		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+		PresentationIDs: testPresentationIDs{}, Dice: whisperDice{}, TurnDriver: session.Pass{},
+		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
+	})
+	s.Require().NoError(err)
+
+	out, err := s.whisper()
+	s.Require().NoError(err)
+	s.Require().True(out.Paused, "the flight is held on the fighter's question")
+
+	// On statuses the frozen courier resumes over its participants, so the
+	// minted window is re-addressed whole: every "cleric" it names becomes
+	// the fighter (the skeleton is "skeleton" in both scenes).
+	payload, err := json.Marshal(readdressed(statusesPostHitWindow(s.T()), "cleric", "fighter"))
+	s.Require().NoError(err)
+	stored := s.sessions.byID["sess"]
+	swapped := false
+	for i := range stored.Windows.Windows {
+		if string(stored.Windows.Windows[i].Audience) == "fighter" {
+			stored.Windows.Windows[i].Payload = payload
+			swapped = true
+		}
+	}
+	s.Require().True(swapped, "the fighter has an open window to swap")
+
+	row := s.reactRow("fighter")
+	s.Require().NotNil(row.Reaction)
+	s.Equal(status.RefOf("wrath_of_the_storm").String(), row.Reaction.Ref, "and it is the post-hit offer now")
+	_, err = s.mgr.React(context.Background(), &session.ReactInput{
+		Session: "sess", Member: "fighter", DeclarationID: row.ID, Answer: session.Decline(),
+	})
+	s.Require().NoError(err, "the last answer resumes the held directive, not a turn nobody paused")
+	s.Equal(6, s.fledCells(), "the held walk finished its thirty feet")
+	s.Empty(s.reactRow("fighter").ID, "nothing is being asked any more")
+	s.Require().NoError(s.endBardsTurn(), "and the table moves again")
+}
+
+// readdressed is v with every string equal to from replaced by to, at any
+// depth of maps and slices, and inside a pause's frozen machine (which the
+// record carries as base64 JSON).
+func readdressed(v any, from, to string) any {
+	switch value := v.(type) {
+	case string:
+		if value == from {
+			return to
+		}
+		return value
+	case map[string]any:
+		out := make(map[string]any, len(value))
+		for key, inner := range value {
+			out[key] = readdressed(inner, from, to)
+		}
+		if frozen, ok := value["frozen"].(string); ok {
+			out["frozen"] = readdressedFrozen(frozen, from, to)
+		}
+		return out
+	case []any:
+		out := make([]any, len(value))
+		for i, inner := range value {
+			out[i] = readdressed(inner, from, to)
+		}
+		return out
+	}
+	return v
+}
+
+// readdressedFrozen is a frozen machine's base64 JSON readdressed by
+// [readdressed]; a blob that is not base64 JSON is returned as it was.
+func readdressedFrozen(frozen, from, to string) string {
+	raw, err := base64.StdEncoding.DecodeString(frozen)
+	if err != nil {
+		return frozen
+	}
+	var state any
+	if json.Unmarshal(raw, &state) != nil {
+		return frozen
+	}
+	out, err := json.Marshal(readdressed(state, from, to))
+	if err != nil {
+		return frozen
+	}
+	return base64.StdEncoding.EncodeToString(out)
 }
