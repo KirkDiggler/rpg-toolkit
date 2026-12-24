@@ -91,17 +91,11 @@ type SaveFact struct {
 	Recurrence saves.Recurrence
 }
 
-// EffectFact is one thing a cast gives: a status by id, or a condition by
-// ref.
+// EffectFact is one condition a cast delivers.
 type EffectFact struct {
-	// Ref is the condition's ref; empty for a status.
-	Ref core.Ref
-	// Status is the status's id; empty for a condition.
-	Status    string
+	Ref       core.Ref
 	Recipient CastRecipient
-	// OnFailedSave is true when a save gates this giving: the cast has a save
-	// and it lands on the target. What the caster takes (concentrating) is not
-	// the target's save to stop.
+	// OnFailedSave is true when a save gates delivery of this condition.
 	OnFailedSave bool
 }
 
@@ -233,14 +227,9 @@ func castFacts(cast *CastProfile) (CastFacts, error) {
 		facts.DamageIfInjured = append(facts.DamageIfInjured, plainDamageFact(pool))
 	}
 	for _, effect := range cast.Effects {
-		fact := EffectFact{
-			Ref: effect.Ref, Recipient: effect.Recipient,
-			OnFailedSave: cast.Save != nil && effect.Recipient == CastRecipientTarget,
-		}
-		if effect.Status != nil {
-			fact.Status = effect.Status.ID
-		}
-		facts.Effects = append(facts.Effects, fact)
+		facts.Effects = append(facts.Effects, EffectFact{
+			Ref: effect.Ref, Recipient: effect.Recipient, OnFailedSave: cast.Save != nil,
+		})
 	}
 	if cast.Healing != nil {
 		healed := &HealingFact{Dice: cast.Healing.Dice}

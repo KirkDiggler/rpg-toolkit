@@ -5,11 +5,12 @@ package spells_test
 
 import (
 	"encoding/json"
+	"testing"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/stretchr/testify/suite"
-	"testing"
 )
 
 func (s *CastContentSuite) maintenance(p *actions.CastProfile) *effects.MaintenanceDescription {

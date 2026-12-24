@@ -45,7 +45,9 @@ type EffectProfile struct {
 	// of the rulebook's own by its id (status.Rulebook), or one an author
 	// defined, which carries its own block. It describes the giving and does
 	// not make it: the one who runs the effect gives it from the game's
-	// statuses.
+	// statuses. A rulebook status may stand beside Condition, the old
+	// condition it replaces, on the user: both are given until the
+	// condition goes (the root flip).
 	Status *StatusGiving `json:"status,omitempty"`
 }
 
@@ -86,6 +88,62 @@ type StatusGiving struct {
 // carries no definition of its own.
 func (g StatusGiving) Rulebook() bool {
 	return len(bytes.TrimSpace(g.Defined)) == 0
+}
+
+// UnmarshalJSON reads a giving and keeps its With's whole numbers whole: a
+// status's numbers (a turn count, a bonus, a DC) are whole, so a giving read
+// back holds the int it was written with rather than a float64, and a
+// description reloaded is the description stored. A number with a fraction
+// stays a float64. It refuses JSON that is not a giving.
+func (g *StatusGiving) UnmarshalJSON(raw []byte) error {
+	type plain StatusGiving
+	var read struct {
+		plain
+		With json.RawMessage `json:"with,omitempty"`
+	}
+	if err := json.Unmarshal(raw, &read); err != nil {
+		return err
+	}
+	*g = StatusGiving(read.plain)
+	g.With = nil
+	if len(bytes.TrimSpace(read.With)) == 0 {
+		return nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(read.With))
+	decoder.UseNumber()
+	var with map[string]any
+	if err := decoder.Decode(&with); err != nil {
+		return fmt.Errorf("status giving %q with: %w", g.ID, err)
+	}
+	if with != nil {
+		g.With = wholeNumbers(with).(map[string]any)
+	}
+	return nil
+}
+
+// wholeNumbers turns each json.Number in v into an int when it is whole and
+// a float64 when it is not, through maps and lists.
+func wholeNumbers(v any) any {
+	switch t := v.(type) {
+	case json.Number:
+		if n, err := t.Int64(); err == nil {
+			return int(n)
+		}
+		f, _ := t.Float64()
+		return f
+	case map[string]any:
+		for k, e := range t {
+			t[k] = wholeNumbers(e)
+		}
+		return t
+	case []any:
+		for i, e := range t {
+			t[i] = wholeNumbers(e)
+		}
+		return t
+	default:
+		return v
+	}
 }
 
 // StatusAgain is what giving a status to someone who already holds it does.
@@ -151,14 +209,20 @@ func (p EffectProfile) Validate() error {
 			kinds++
 		}
 	}
+	// A rulebook status given beside the condition it replaces is one thing
+	// said both ways, until the condition goes (the root flip, M5). An
+	// author's status beside a condition is two things.
+	beside := p.Condition != nil && p.Status != nil && p.Healing == nil && p.Status.Rulebook()
 	switch {
 	case kinds == 0:
 		return fmt.Errorf("effect must do exactly one thing: a heal, a condition or a status, and it has none of them")
-	case kinds > 1:
+	case kinds > 1 && !beside:
 		return fmt.Errorf("effect must do exactly one thing: a heal, a condition or a status, and it has more than one of them")
 	}
 	if p.Status != nil {
-		return p.Status.validate()
+		if err := p.Status.validate(); err != nil || !beside {
+			return err
+		}
 	}
 	if p.To != EffectSelf {
 		return fmt.Errorf("effect target %q is for a status only; a heal or a condition lands on %q", p.To, EffectSelf)

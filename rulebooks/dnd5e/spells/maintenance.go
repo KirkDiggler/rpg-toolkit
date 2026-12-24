@@ -5,9 +5,10 @@ package spells
 
 import (
 	"encoding/json"
+	"strconv"
+
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
-	"strconv"
 )
 
 type spellMaintenanceInput struct {

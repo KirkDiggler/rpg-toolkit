@@ -4,7 +4,11 @@
 package spells
 
 import (
+	"encoding/json"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -17,25 +21,18 @@ type HeldWeapon struct {
 	Name     string
 }
 
-// The shillelagh status's holes: the hand ("slot") and the item in it
-// ("item") the enchantment is on, and the caster's spellcasting ability.
-const (
-	shillelaghSlot    = "slot"
-	shillelaghItem    = "item"
-	shillelaghAbility = "ability"
-)
-
-// bindShillelagh gives the caster the shillelagh status for the club or
-// quarterstaff she holds, with her spellcasting ability. One such weapon is
-// written into the giving; two make the cast offer a choice of hand, each
-// option writing its own hand and item. It reports false, and binds nothing,
-// for a caster with no spellcasting ability or no such weapon in hand.
+// bindShillelagh writes the enchantment the caster's club or quarterstaff in
+// hand takes: the shillelagh condition, and beside it the shillelagh status
+// with her spellcasting ability. One such weapon is written into both; two
+// make the cast offer a choice of hand, which the condition reads by its
+// option key and the status by what each option adds (its hand and item).
+// It reports false, binding nothing, for a caster with no spellcasting
+// ability or no such weapon in hand.
 func bindShillelagh(profile *actions.CastProfile, input CastDefinitionInput) bool {
 	if input.SpellcastingAbility == "" {
 		return false
 	}
-	type held struct{ slot, item, label string }
-	var candidates []held
+	config := conditions.ShillelaghConfig{Ability: input.SpellcastingAbility}
 	for _, weapon := range input.HeldWeapons {
 		if weapon.WeaponID != weapons.Club && weapon.WeaponID != weapons.Quarterstaff {
 			continue
@@ -43,26 +40,31 @@ func bindShillelagh(profile *actions.CastProfile, input CastDefinitionInput) boo
 		if weapon.Slot == "" || weapon.ItemID == "" {
 			continue
 		}
-		candidates = append(candidates, held{slot: weapon.Slot, item: weapon.ItemID, label: weapon.Name + " (" + weapon.Slot + ")"})
+		label := weapon.Name + " (" + weapon.Slot + ")"
+		config.Weapons = append(config.Weapons, conditions.HeldWeapon{Slot: weapon.Slot, ItemID: weapon.ItemID, Label: label})
 	}
-	if len(candidates) == 0 {
+	if len(config.Weapons) == 0 {
 		return false
 	}
-	effect := give(actions.CastRecipientCaster, statusShillelagh,
-		map[string]any{shillelaghAbility: string(input.SpellcastingAbility)})
-	if len(candidates) == 1 {
-		effect.Status.With[shillelaghSlot] = candidates[0].slot
-		effect.Status.With[shillelaghItem] = candidates[0].item
+	effect := actions.CastEffect{Recipient: actions.CastRecipientCaster, Ref: *refs.Conditions.Shillelagh(),
+		Status: rulebookStatus(statusShillelagh, map[string]any{shillelaghAbility: string(input.SpellcastingAbility)})}
+	if len(config.Weapons) == 1 {
+		config.WeaponSlot = config.Weapons[0].Slot
+		effect.Status.With[shillelaghSlot] = config.Weapons[0].Slot
+		effect.Status.With[shillelaghItem] = config.Weapons[0].ItemID
 	} else {
+		effect.OptionKey = "weapon_slot"
 		effect.WithByOption = map[string]map[string]any{}
-		for _, weapon := range candidates {
+		for _, weapon := range config.Weapons {
+			effect.WithByOption[weapon.Slot] = map[string]any{shillelaghSlot: weapon.Slot, shillelaghItem: weapon.ItemID}
 			profile.Options = append(profile.Options, actions.CastOption{
-				ID: weapon.slot, Label: weapon.label,
-				Description: "Imbue " + weapon.label + ": it deals 1d8 magical bludgeoning damage and uses the better of Strength or your spellcasting ability.",
+				ID: weapon.Slot, Label: weapon.Label,
+				Description: "Imbue " + weapon.Label + ": it deals 1d8 magical bludgeoning damage and uses the better of Strength or your spellcasting ability.",
 			})
-			effect.WithByOption[weapon.slot] = map[string]any{shillelaghSlot: weapon.slot, shillelaghItem: weapon.item}
 		}
 	}
+	// This structure contains only strings and slices, so marshaling cannot fail.
+	effect.Parameters, _ = json.Marshal(config)
 	profile.Effects = []actions.CastEffect{effect}
 	return true
 }
