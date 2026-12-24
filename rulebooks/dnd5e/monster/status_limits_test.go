@@ -152,3 +152,36 @@ func (s *MonsterStatusLimitsSuite) TestRulebookStatusesAddNothingToInitiativeWit
 		s.Equal(2, out.Total)
 	}
 }
+
+// fedWolf is the wolf holding feasted, at hp hit points, read in the game.
+func (s *MonsterStatusLimitsSuite) fedWolf(hp int, ids ...string) *monster.Monster {
+	var held []status.Data
+	for _, id := range ids {
+		held = append(held, status.Data{ID: id, Link: "giving-" + id})
+	}
+	m, err := monster.Load(context.Background(), &monster.Data{
+		ID: "wolf-1", Name: "Wolf", HitPoints: hp, MaxHitPoints: 11, ArmorClass: 13,
+		AbilityScores: shared.AbilityScores{abilities.STR: 12, abilities.DEX: 15, abilities.CON: 12,
+			abilities.INT: 3, abilities.WIS: 12, abilities.CHA: 6},
+		Statuses: held,
+	})
+	s.Require().NoError(err)
+	s.Equal(hp, m.GetHitPoints(), "a load never caps")
+	return m
+}
+
+func (s *MonsterStatusLimitsSuite) TestAnEndedRaiseTakesTheHitPointsAboveIt() {
+	m := s.fedWolf(13, "feasted", "warmed")
+	m.ReadStatusesIn(s.game)
+	m.SetStatuses([]status.Data{{ID: "feasted", Link: "giving-feasted"}})
+	s.Equal(13, m.GetHitPoints(), "warmed does not touch the maximum")
+	m.SetStatuses(nil)
+	s.Equal(11, m.GetHitPoints(), "feasted ended: 13 becomes the base 11")
+	s.True(m.IsDirty())
+}
+
+func (s *MonsterStatusLimitsSuite) TestWithNoGameASiteStatusIsNeverCappedAgainst() {
+	m := s.fedWolf(13, "feasted", "warmed")
+	m.SetStatuses([]status.Data{{ID: "feasted", Link: "giving-feasted"}})
+	s.Equal(13, m.GetHitPoints())
+}
