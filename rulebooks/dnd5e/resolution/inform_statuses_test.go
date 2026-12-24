@@ -63,22 +63,22 @@ func (s *PreviewTestSuite) SetupTest() {
 // status id ([status.RefOf]), under the given link: a member it does not name
 // has nothing to observe. It is read at each sight refresh, so a change to it
 // is seen at the next and not before.
-type previewSeen map[encounter.MemberID][]encounter.ConditionKey
+type previewSeen map[encounter.MemberID][]encounter.SeenCondition
 
 func (m previewSeen) Conditions(members []encounter.MemberID) (map[encounter.MemberID]*encounter.ConditionSet, error) {
 	out := make(map[encounter.MemberID]*encounter.ConditionSet, len(members))
 	for _, id := range members {
 		out[id] = nil
 		if keys, ok := m[id]; ok {
-			out[id] = &encounter.ConditionSet{Conditions: append([]encounter.ConditionKey{}, keys...)}
+			out[id] = &encounter.ConditionSet{Conditions: append([]encounter.SeenCondition{}, keys...)}
 		}
 	}
 	return out, nil
 }
 
 // seenStatus is the key a sighting carries for status id under link.
-func previewSeenStatus(id, link string) encounter.ConditionKey {
-	return encounter.ConditionKey{ConditionRef: status.RefOf(id).String(), SourceID: link}
+func previewSeenStatus(id, link string) encounter.SeenCondition {
+	return encounter.SeenCondition{ConditionKey: encounter.ConditionKey{ConditionRef: status.RefOf(id).String(), SourceID: link}}
 }
 
 // scene seats the rogue beside goblin one, the lone goblin two well away and,
@@ -255,7 +255,7 @@ func (s *PreviewTestSuite) TestThePreviewEqualsTheFiring() {
 	s.Require().NoError(err)
 	p, err := newPreview(&InformAttackInput{
 		Observed: observed, Actor: actor, Attack: dagger().Attack, Targets: []string{informGoblin1}, Game: s.game,
-	}, sightedGiven)
+	})
 	s.Require().NoError(err)
 	goblin := p.seen[informGoblin1]
 	s.Require().True(goblin.known)
@@ -508,7 +508,7 @@ func (s *PreviewTestSuite) TestAConditionPutsTheCallOnTheLegacyPath() {
 	s.NotNil(byActor.ByTarget, "a condition-holding actor beside a seen status runs legacy")
 	s.Nil(byActor.StatusRowsHeldByTarget)
 
-	oldSighting := previewSeen{informGoblin1: {{ConditionRef: "dnd5e:conditions:prone"}}}
+	oldSighting := previewSeen{informGoblin1: {{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:prone"}}}}
 	bySighting := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, oldSighting), s.armed(), informGoblin1)
 	s.NotNil(bySighting.ByTarget, "a status-holding actor beside a seen condition runs legacy")
 	s.Nil(bySighting.StatusRowsByTarget)
@@ -547,42 +547,35 @@ func (s *PreviewTestSuite) TestAProtectorNearLeavesTheModeUnsettled() {
 		"a sighted creature whose holdings are unknown may be a protector")
 }
 
-// TestASightingCarryingWhatWasGivenGivesItAgain: today a sighting carries a
-// status's id and link only, so a seen vulnerability, whose damage type was
-// filled at its giving, depends. When the sighting carries what it was
-// given with ([sightedGiven], filled here by hand), it is given again with
-// that and answers; a given that does not read is a depending row naming
-// why.
+// TestASightingCarryingWhatWasGivenGivesItAgain: a sighting row carries
+// what its status was given with ([encounter.SeenCondition] Given, as
+// [status.GivenKey] writes it), and the preview gives the seen status again
+// with that, under the row's source as its link. A seen vulnerability whose
+// row says nothing depends (its damage type was filled at its giving); one
+// whose row says piercing applies to the dagger, fire does not; a Given that
+// does not read is a depending row naming why.
 func (s *PreviewTestSuite) TestASightingCarryingWhatWasGivenGivesItAgain() {
-	seen := previewSeen{informGoblin1: {previewSeenStatus("vulnerability", "")}}
-	observed, err := s.scene(everyoneSeesTheWholeMap{}, false, seen).ObservedContext(&encounter.ViewInput{Member: informRogue})
-	s.Require().NoError(err)
-	in := &InformAttackInput{Observed: observed, Actor: s.armed(), Attack: dagger().Attack, Targets: []string{informGoblin1}, Game: s.game}
-	carrying := func(given string) func(encounter.ConditionKey) string {
-		return func(encounter.ConditionKey) string { return given }
+	seeing := func(given string) *InformAttackOutput {
+		row := previewSeenStatus("vulnerability", "")
+		row.Given = given
+		return s.inform(s.scene(everyoneSeesTheWholeMap{}, false, previewSeen{informGoblin1: {row}}), s.armed(), informGoblin1)
+	}
+	keyOf := func(with map[string]any) string {
+		key, err := status.GivenKey(with)
+		s.Require().NoError(err)
+		return key
 	}
 
-	today, err := informStatusesWith(in, sightedGiven)
-	s.Require().NoError(err)
-	s.Equal(generic.Depends, s.rowOf(today.StatusRowsHeldByTarget[informGoblin1], "vulnerability").State)
+	s.Equal(generic.Depends, s.rowOf(seeing("").StatusRowsHeldByTarget[informGoblin1], "vulnerability").State)
 
-	piercing, err := status.GivenKey(map[string]any{"type": "piercing"})
-	s.Require().NoError(err)
-	carried, err := informStatusesWith(in, carrying(piercing))
-	s.Require().NoError(err)
-	row := s.rowOf(carried.StatusRowsHeldByTarget[informGoblin1], "vulnerability")
+	row := s.rowOf(seeing(keyOf(map[string]any{"type": "piercing"})).StatusRowsHeldByTarget[informGoblin1], "vulnerability")
 	s.Equal(generic.Applies, row.State, "the dagger pierces")
 	s.Equal("double damage", row.Does)
 
-	fire, err := status.GivenKey(map[string]any{"type": "fire"})
-	s.Require().NoError(err)
-	other, err := informStatusesWith(in, carrying(fire))
-	s.Require().NoError(err)
-	s.Equal(generic.DoesNotApply, s.rowOf(other.StatusRowsHeldByTarget[informGoblin1], "vulnerability").State)
+	s.Equal(generic.DoesNotApply,
+		s.rowOf(seeing(keyOf(map[string]any{"type": "fire"})).StatusRowsHeldByTarget[informGoblin1], "vulnerability").State)
 
-	broken, err := informStatusesWith(in, carrying(`not json`))
-	s.Require().NoError(err)
-	row = s.rowOf(broken.StatusRowsHeldByTarget[informGoblin1], "vulnerability")
+	row = s.rowOf(seeing("not json").StatusRowsHeldByTarget[informGoblin1], "vulnerability")
 	s.Equal(generic.Depends, row.State)
 	s.Contains(row.Why, "what it was given with does not read")
 }

@@ -54,11 +54,11 @@ func (c sheetConditions) Conditions(
 		if err != nil {
 			return nil, err
 		}
-		set := &encounter.ConditionSet{Conditions: []encounter.ConditionKey{}}
+		set := &encounter.ConditionSet{Conditions: []encounter.SeenCondition{}}
 		for _, address := range addresses {
-			set.Conditions = append(set.Conditions, encounter.ConditionKey{
+			set.Conditions = append(set.Conditions, encounter.SeenCondition{ConditionKey: encounter.ConditionKey{
 				ConditionRef: address.ConditionRef, SourceID: address.SourceID,
-			})
+			}})
 		}
 		out[id] = set
 	}
@@ -273,8 +273,8 @@ func (s *FrameTestSuite) TestInformationFrameHeldFromSightingsOnly() {
 		Observed: &encounter.ObservedContextOutput{
 			Observer: holdOutRogue,
 			Members: []encounter.ObservedContextMember{
-				{ID: holdOutScout, Conditions: &encounter.ConditionSet{Conditions: []encounter.ConditionKey{
-					{ConditionRef: refs.Conditions.FaerieFire().String(), SourceID: heldCaster},
+				{ID: holdOutScout, Conditions: &encounter.ConditionSet{Conditions: []encounter.SeenCondition{
+					{ConditionKey: encounter.ConditionKey{ConditionRef: refs.Conditions.FaerieFire().String(), SourceID: heldCaster}},
 				}}},
 				{ID: holdOutChief},
 				{ID: holdOutAlly, Conditions: &encounter.ConditionSet{}},

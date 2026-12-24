@@ -155,17 +155,19 @@ func statusComponents(components []dnd5eEvents.DamageComponent) map[string][]int
 	return out
 }
 
-// savedWith is a sighting's Given as the host would fill it from saved: each
-// status's With as [status.GivenKey] writes it, by status ref
-// ([sightedGiven]).
-func (s *WalkTestSuite) savedWith(saved []status.Data) func(encounter.ConditionKey) string {
-	written := map[string]string{}
+// sighted is the sighting rows the host reports for saved: each status by
+// its ref under its link, carrying what it was given with as
+// [status.GivenKey] writes it.
+func (s *WalkTestSuite) sighted(saved []status.Data) []encounter.SeenCondition {
+	var out []encounter.SeenCondition
 	for _, d := range saved {
+		row := previewSeenStatus(d.ID, d.Link)
 		key, err := status.GivenKey(d.With)
 		s.Require().NoError(err)
-		written[status.RefOf(d.ID).String()] = key
+		row.Given = key
+		out = append(out, row)
 	}
-	return func(key encounter.ConditionKey) string { return written[key.ConditionRef] }
+	return out
 }
 
 // TestAFinalizedFighterStrikesACatalogSkeleton is W0: a dueling fighter
@@ -178,12 +180,11 @@ func (s *WalkTestSuite) savedWith(saved []status.Data) func(encounter.ConditionK
 //     armor class is its sheet's: chain mail and a shield, 18.
 //   - 20 kills a 13 hit point skeleton.
 //   - opportunity_attack is held and silent.
-//   - The preview of the same swing shows Dueling's row as what fired. The
-//     skeleton's statuses, as the fighter sees them today, depend: a
-//     sighting carries a status's id and link, not the damage type its
-//     giving filled. When the sighting carries what each was given with
-//     ([sightedGiven], filled here by hand as the host will), the preview
-//     says the swing doubles, as it fired.
+//   - The preview of the same swing shows Dueling's row as what fired, and
+//     the skeleton's statuses as the fighter sees them: each sighting row
+//     carries what it was given with ([sightedGiven]), so vulnerability
+//     says the swing doubles, as it fired, and immunity (poison) does not
+//     apply.
 func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 	fighter := s.duelingFighter()
 	fighterData, err := fighter.ToData()
@@ -201,11 +202,7 @@ func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 	s.Require().NoError(err)
 	s.Equal(18, projected.ArmorClass.Total, "chain mail's 16 and the shield's 2, from the sheet")
 
-	seen := previewSeen{}
-	for _, held := range skeleton.Statuses {
-		seen[walkSkeletonID] = append(seen[walkSkeletonID], previewSeenStatus(held.ID, held.Link))
-	}
-	enc := s.walkScene(seen)
+	enc := s.walkScene(previewSeen{walkSkeletonID: s.sighted(skeleton.Statuses)})
 	observed, err := enc.ObservedContext(&encounter.ViewInput{Member: walkFighterID})
 	s.Require().NoError(err)
 	preview, err := InformAttack(&InformAttackInput{
@@ -215,23 +212,13 @@ func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 	dueling := status.Row{Who: walkFighterID, Status: "fighting_style_dueling", Title: "Dueling", State: generic.Applies, Does: "+2"}
 	s.Equal([]status.Row{dueling}, preview.StatusRows, "Dueling applies; opportunity_attack says nothing of a swing")
 	s.Equal([]status.Row{dueling}, preview.StatusRowsByTarget[walkSkeletonID])
-	held := preview.StatusRowsHeldByTarget[walkSkeletonID]
-	s.Require().Len(held, 2)
-	for _, row := range held {
-		s.Equal(generic.Depends, row.State, "%s as seen: its damage type was filled at its giving", row.Status)
-	}
-
-	carried, err := informStatusesWith(&InformAttackInput{
-		Observed: observed, Actor: stripped, Attack: swing.Attack, Targets: []string{walkSkeletonID}, Game: s.game,
-	}, s.savedWith(skeleton.Statuses))
-	s.Require().NoError(err)
 	s.Equal([]status.Row{
 		{Who: walkSkeletonID, Status: "vulnerability", Title: "Damage Vulnerability", State: generic.Applies, Does: "double damage"},
 		{
 			Who: walkSkeletonID, Status: "immunity", Title: "Damage Immunity", State: generic.DoesNotApply, Does: "no damage",
 			Why: `type is "bludgeoning", not poison`,
 		},
-	}, carried.StatusRowsHeldByTarget[walkSkeletonID], "a sighting carrying what was given says the swing doubles")
+	}, preview.StatusRowsHeldByTarget[walkSkeletonID], "the sighting carries what was given: the swing doubles")
 
 	s.roller.faces = []int{10, 5}
 	out, err := Resolve(s.ctx, &Input{

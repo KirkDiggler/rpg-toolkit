@@ -68,7 +68,7 @@ func (s *PreviewTestSuite) TestTheTargetsOfferLeavesTheModeUnsettled() {
 		s.given("helped", "help-1", map[string]any{status.GiverHole: informFighter}),
 		s.given("keen", "", nil),
 	)
-	seenHolding := func(held ...encounter.ConditionKey) *InformAttackOutput {
+	seenHolding := func(held ...encounter.SeenCondition) *InformAttackOutput {
 		return s.inform(s.scene(everyoneSeesTheWholeMap{}, true, previewSeen{
 			informGoblin1: held, informGoblin2: {}, informFighter: {},
 		}), actor, informGoblin1)
@@ -118,7 +118,7 @@ func (s *PreviewTestSuite) TestThePreviewAsksInTheStrikesOrder() {
 	s.Require().NoError(err)
 	p, err := newPreview(&InformAttackInput{
 		Observed: observed, Actor: s.armed(), Attack: dagger().Attack, Targets: []string{informGoblin1}, Game: s.game,
-	}, sightedGiven)
+	})
 	s.Require().NoError(err)
 	frame, err := p.frame(informGoblin1)
 	s.Require().NoError(err)
