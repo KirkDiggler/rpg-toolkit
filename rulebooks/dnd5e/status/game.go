@@ -1,0 +1,427 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package status
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+)
+
+// Game is a game's statuses: the rulebook's and a site's, joined by id.
+// Build one with [NewGame]; check it whole with [Game.Check]; give a status
+// from it with [Game.Give]; load a saved one with [Game.Load]. A Game is
+// never changed once built, so it is safe to share.
+//
+// The rulebook's statuses are Go values in this module and are never saved
+// with a game, so a fix to one reaches every game. A site's statuses are
+// saved with the game that started with them, as the JSON [Decode] reads.
+// Every status is kept as that JSON, holes and all, and is filled and read
+// again at each giving.
+type Game struct {
+	written map[string]json.RawMessage
+}
+
+// GameInput is what a game's statuses are built from.
+type GameInput struct {
+	// Rulebook is the rulebook's statuses, written as Go values. Each one's
+	// Name is its id. A Go value can hold a hole only in a text field, such
+	// as an [Apply]'s Link written "$link".
+	Rulebook []Status
+	// Site is a site's statuses by id, as they are saved with a game: the
+	// JSON [Decode] reads, with holes.
+	Site map[string]json.RawMessage
+}
+
+// NewGame joins the rulebook's statuses and a site's by id. It fails on a
+// nil input, on a rulebook status with no Name or a Name two of them
+// share, on a rulebook status [Encode] refuses, on a site status with an
+// empty id or no text, and on a site status whose id is a rulebook
+// status's id, naming that id. It does not check the statuses: see
+// [Game.Check].
+func NewGame(in *GameInput) (*Game, error) {
+	if in == nil {
+		return nil, errors.New("status: a game needs an input")
+	}
+	g := &Game{written: make(map[string]json.RawMessage, len(in.Rulebook)+len(in.Site))}
+	for i, st := range in.Rulebook {
+		switch {
+		case st.Name == "":
+			return nil, fmt.Errorf("status: rulebook status %d has no name", i)
+		case g.written[st.Name] != nil:
+			return nil, fmt.Errorf("status: two rulebook statuses are called %q", st.Name)
+		}
+		text, err := Encode(st)
+		if err != nil {
+			return nil, fmt.Errorf("status: rulebook status %q: %w", st.Name, err)
+		}
+		g.written[st.Name] = text
+	}
+	for _, id := range slices.Sorted(maps.Keys(in.Site)) {
+		switch {
+		case id == "":
+			return nil, errors.New("status: a site status has no id")
+		case len(in.Site[id]) == 0:
+			return nil, fmt.Errorf("status: site status %q is empty", id)
+		case g.written[id] != nil:
+			return nil, fmt.Errorf("status: site status %q has the id of a rulebook status", id)
+		}
+		g.written[id] = slices.Clone(in.Site[id])
+	}
+	return g, nil
+}
+
+// GiveInput is one giving of a status.
+type GiveInput struct {
+	// ID is the status's id in the game.
+	ID string
+	// With fills the status's holes, by name without the "$".
+	With map[string]any
+}
+
+// GiveOutput is a status given.
+type GiveOutput struct {
+	// Status is the status with its holes filled, its Name set to its id
+	// and its Given set to With. Its Link is the caller's to set.
+	Status Status
+}
+
+// Give fills the holes of the status called in.ID from in.With and reads
+// it. It fails on a nil input, on an id the game does not have, on a hole
+// With leaves empty, and on whatever [Decode] refuses once the holes are
+// filled (such as a word given where a number goes); each error but the
+// first two starts with the id.
+func (g *Game) Give(in *GiveInput) (*GiveOutput, error) {
+	if in == nil {
+		return nil, errors.New("status: a giving needs an input")
+	}
+	text, ok := g.written[in.ID]
+	if !ok {
+		return nil, fmt.Errorf("no status called %q", in.ID)
+	}
+	st, err := give(text, in.With)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", in.ID, err)
+	}
+	st.Name, st.Given = in.ID, in.With
+	return &GiveOutput{Status: st}, nil
+}
+
+// give fills text's holes from with and decodes it.
+func give(text []byte, with map[string]any) (Status, error) {
+	var tree any
+	if err := json.Unmarshal(text, &tree); err != nil {
+		return Status{}, fmt.Errorf("decode status: %w", err)
+	}
+	filled, err := fillHoles(tree, with)
+	if err != nil {
+		return Status{}, err
+	}
+	out, err := json.Marshal(filled)
+	if err != nil {
+		return Status{}, err
+	}
+	return Decode(out)
+}
+
+// Data is a held status as it is saved: not what it is, which the game
+// knows, but which one it is and where it has got to.
+type Data struct {
+	// ID is the status's id in the game.
+	ID string `json:"id"`
+	// Link is the link it was given under.
+	Link string `json:"link,omitempty"`
+	// With is what filled its holes.
+	With map[string]any `json:"with,omitempty"`
+	// Have is what each of its resources has left, by name.
+	Have map[string]int `json:"have,omitempty"`
+	// Marks is what it remembers, by the name of the effect or ending:
+	// once-per effects used ("once <effect>") and endings put off ("kept
+	// <ending>").
+	Marks []string `json:"marks,omitempty"`
+}
+
+// ToData is st as it is saved: its id, its link, what filled its holes,
+// what each of its resources has left, and its marks, sorted. It fails on
+// a status with no Name, which did not come from a game and so cannot be
+// found again.
+func ToData(st Status) (Data, error) {
+	if st.Name == "" {
+		return Data{}, errors.New("a status with no name cannot be saved")
+	}
+	out := Data{ID: st.Name, Link: st.Link, With: st.Given}
+	for name, r := range st.Resources {
+		if out.Have == nil {
+			out.Have = map[string]int{}
+		}
+		out.Have[name] = r.Have
+	}
+	for _, mark := range slices.Sorted(maps.Keys(st.Marks)) {
+		if st.Marks[mark] {
+			out.Marks = append(out.Marks, mark)
+		}
+	}
+	return out, nil
+}
+
+// LoadInput is a saved status to load.
+type LoadInput struct {
+	// Saved is the status as [ToData] saved it.
+	Saved Data
+}
+
+// LoadOutput is a status loaded.
+type LoadOutput struct {
+	// Status is the status given again, with its link, pool counts and
+	// marks as they were saved.
+	Status Status
+}
+
+// Load gives the saved status from g again and puts its link, pool counts
+// and marks back. g is the game the status was held in: a game keeps the
+// site statuses it started with. Marks are keyed by name, so they hold
+// when an effect has moved in the definition. It fails on a nil input, on
+// whatever [Game.Give] refuses, on a saved resource the status no longer
+// declares, and on a count outside 0 to its Max.
+func (g *Game) Load(in *LoadInput) (*LoadOutput, error) {
+	if in == nil {
+		return nil, errors.New("status: a load needs an input")
+	}
+	saved := in.Saved
+	given, err := g.Give(&GiveInput{ID: saved.ID, With: saved.With})
+	if err != nil {
+		return nil, err
+	}
+	out := given.Status
+	out.Link = saved.Link
+	for _, mark := range saved.Marks {
+		if out.Marks == nil {
+			out.Marks = map[string]bool{}
+		}
+		out.Marks[mark] = true
+	}
+	for _, name := range slices.Sorted(maps.Keys(saved.Have)) {
+		r, ok := out.Resources[name]
+		if !ok {
+			return nil, fmt.Errorf("%s: saved resource %q is not declared", saved.ID, name)
+		}
+		r.Have = saved.Have[name]
+		out.Resources[name] = r
+	}
+	if err := out.Check(); err != nil {
+		return nil, fmt.Errorf("%s: %w", saved.ID, err)
+	}
+	return &LoadOutput{Status: out}, nil
+}
+
+// hole finds the "$name" holes in a status as it is written.
+var hole = regexp.MustCompile(`"\$(\w+)"`)
+
+// written is a status as it sits in a game, holes and all: just enough of
+// it to check what it says about the other statuses.
+type written struct {
+	Resources map[string]any `json:"resources"`
+	Ends      []struct {
+		On   []string         `json:"on"`
+		When []map[string]any `json:"when"`
+	} `json:"ends"`
+	Effects []struct {
+		On    []string         `json:"on"`
+		From  string           `json:"from"`
+		When  []map[string]any `json:"when"`
+		Drain map[string]any   `json:"drain"`
+		Fill  map[string]any   `json:"fill"`
+		Do    []map[string]any `json:"do"`
+	} `json:"effects"`
+}
+
+// Check checks the game's statuses as a whole. It returns every problem it
+// finds, each starting with the id of the status it is in, in order of id,
+// and nothing when the set is sound.
+//
+// For each status it reports what [Decode] refuses (which includes
+// [effects.Status.Check]). A status with holes is read with each hole
+// standing in: a resource's max or start that is a hole stands in as 1,
+// and every other hole as nothing, so what is reported is the shape, and
+// the values are checked when it is given.
+//
+// Across statuses it finds: a "from", an "apply" or an "end" that names a
+// status the game does not have; a drain, fill or when under "from" that
+// names a resource the other status does not have; an "apply" whose "with"
+// leaves one of the given status's holes empty (other than "$giver", see
+// [GiverHole]) or fills one it does not have; an "offer", "save" or "roll"
+// whose answer no effect or ending of the same status hears; and an
+// "offer" whose cost names a status or a resource that is not there.
+func (g *Game) Check() []error {
+	all := map[string]written{}
+	var problems []error
+	ids := slices.Sorted(maps.Keys(g.written))
+	for _, id := range ids {
+		var w written
+		if err := json.Unmarshal(g.written[id], &w); err != nil {
+			problems = append(problems, fmt.Errorf("%s: %w", id, err))
+		}
+		all[id] = w
+	}
+	for _, id := range ids {
+		bad := func(format string, args ...any) {
+			problems = append(problems, fmt.Errorf("%s: "+format, append([]any{id}, args...)...))
+		}
+		if err := checkShape(g.written[id]); err != nil {
+			bad("%w", err)
+		}
+		w := all[id]
+		for i, effect := range w.Effects {
+			if effect.From != "" {
+				other, ok := all[effect.From]
+				if !ok {
+					bad("effect %d works from %q, which the game does not have", i, effect.From)
+					continue
+				}
+				pool := other.Resources
+				for _, when := range effect.When {
+					for _, fact := range slices.Sorted(maps.Keys(when)) {
+						_, own := w.Resources[fact]
+						_, theirs := pool[fact]
+						if !facets[effects.Facet(fact)] && !own && !theirs {
+							bad("effect %d: unknown fact %q", i, fact)
+						}
+					}
+				}
+				for _, change := range []map[string]any{effect.Drain, effect.Fill} {
+					for _, resource := range slices.Sorted(maps.Keys(change)) {
+						if _, ok := pool[resource]; !ok {
+							bad("effect %d uses %q, which %q does not have", i, resource, effect.From)
+						}
+					}
+				}
+			}
+			for _, do := range effect.Do {
+				target, _ := do["status"].(string)
+				switch do["kind"] {
+				case "apply":
+					text, ok := g.written[target]
+					if !ok {
+						bad("effect %d applies %q, which the game does not have", i, target)
+						continue
+					}
+					with, _ := do["with"].(map[string]any)
+					wants := map[string]bool{}
+					for _, m := range hole.FindAllSubmatch(text, -1) {
+						wants[string(m[1])] = true
+					}
+					delete(wants, GiverHole)
+					for _, h := range slices.Sorted(maps.Keys(wants)) {
+						if _, ok := with[h]; !ok {
+							bad("effect %d applies %q and leaves its $%s empty", i, target, h)
+						}
+					}
+					for _, h := range slices.Sorted(maps.Keys(with)) {
+						if !wants[h] {
+							bad("effect %d applies %q with %q, which it has no hole for", i, target, h)
+						}
+					}
+				case "end":
+					if _, ok := g.written[target]; !ok && target != "" && !strings.HasPrefix(target, "$") {
+						bad("effect %d ends %q, which the game does not have", i, target)
+					}
+				case "save":
+					if !w.hears(SaveResult, do["for"], "", "") {
+						bad("effect %d asks for a save for %q, and nothing here hears the result", i, do["for"])
+					}
+				case "roll":
+					if !w.hears(RollResult, do["for"], "", "") {
+						bad("effect %d asks for a roll for %q, and nothing here hears the result", i, do["for"])
+					}
+				case "offer":
+					if !w.hears(Choice, do["for"], FacetChoice, Yes) {
+						bad("effect %d offers %q, and nothing here hears a yes", i, do["for"])
+						continue
+					}
+					costs, _ := do["costs"].(map[string]any)
+					for _, from := range slices.Sorted(maps.Keys(costs)) {
+						other, ok := all[from]
+						if !ok {
+							bad("effect %d offers %q at a cost from %q, which the game does not have", i, do["for"], from)
+							continue
+						}
+						amounts, _ := costs[from].(map[string]any)
+						for _, resource := range slices.Sorted(maps.Keys(amounts)) {
+							if _, ok := other.Resources[resource]; !ok {
+								bad("effect %d offers %q for %q, which %q does not have", i, do["for"], resource, from)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return problems
+}
+
+// checkShape is what Decode refuses in text, with each hole standing in:
+// a resource's max or start that is a hole as 1, every other hole as
+// nothing.
+func checkShape(text []byte) error {
+	var tree any
+	if err := json.Unmarshal(text, &tree); err != nil {
+		return err
+	}
+	if top, ok := tree.(map[string]any); ok {
+		resources, _ := top["resources"].(map[string]any)
+		for _, r := range resources {
+			r, _ := r.(map[string]any)
+			for _, key := range []string{"max", "start"} {
+				if v, ok := r[key].(string); ok && strings.HasPrefix(v, "$") {
+					r[key] = 1
+				}
+			}
+		}
+	}
+	tree, err := walkHoles(tree, func(string) (any, bool) { return nil, true })
+	if err != nil {
+		return err
+	}
+	stood, err := json.Marshal(tree)
+	if err != nil {
+		return err
+	}
+	_, err = Decode(stood)
+	return err
+}
+
+// hears reports whether an effect or an ending of w is on the event on,
+// with a when whose "for" allows what and, if fact is given, whose fact
+// allows value.
+func (w written) hears(on effects.Subject, what any, fact effects.Facet, value effects.Value) bool {
+	allows := func(when map[string]any, key string, want any) bool {
+		values, _ := when[key].([]any)
+		return slices.Contains(values, want)
+	}
+	matches := func(ons []string, whens []map[string]any) bool {
+		if !slices.Contains(ons, string(on)) {
+			return false
+		}
+		return slices.ContainsFunc(whens, func(when map[string]any) bool {
+			return allows(when, string(FacetFor), what) && (fact == "" || allows(when, string(fact), string(value)))
+		})
+	}
+	for _, ending := range w.Ends {
+		if matches(ending.On, ending.When) {
+			return true
+		}
+	}
+	for _, effect := range w.Effects {
+		if matches(effect.On, effect.When) {
+			return true
+		}
+	}
+	return false
+}
