@@ -48,7 +48,10 @@ func (m *giveStatusMachine) perCallShape() {}
 // Errors: [ErrBadStatusLibrary] for no library on the legacy path;
 // [ErrBadAction] for a legacy word on this path, more than one receiver
 // of a status not kept by its giver, or a giving the Game refuses;
-// [ErrUnknownStatus] for an id the Game does not have; [ErrBadParticipant]
+// [ErrUnknownStatus] for an id the Game does not have (for a world id gone
+// from the world's list, with [status.ErrNotInGame] and its words; a world
+// entry there that does not compile is [ErrBadAction] with the compiler's
+// words); [ErrBadParticipant]
 // for a receiver not in the run; [ErrNoStatusKeeperSheet] (with
 // [ErrBadAction]) for a kept status whose giver has no sheet.
 func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
@@ -79,6 +82,10 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 	given, err := game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(m.linked)})
 	if err != nil {
 		if !game.Has(in.StatusID) {
+			if status.IsWorldID(in.StatusID) {
+				// gone from the world's list: the root's words say so
+				return nil, fmt.Errorf("%w: %w", ErrUnknownStatus, err)
+			}
 			return nil, fmt.Errorf("%w: %q", ErrUnknownStatus, in.StatusID)
 		}
 		return nil, fmt.Errorf("%w: %w", ErrBadAction, err)
