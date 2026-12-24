@@ -118,7 +118,7 @@ type StatusOrigin struct {
 }
 
 // String is the origin's text, "<kind>:<id>" with the id verbatim
-// ("prop:the-mad-king/cooks-ledger"): the rules' origin text, and the key
+// ("prop:altar", "member:guard-1"): the rules' origin text, and the key
 // a line's once-to-each rule names its owner by. Empty for the zero value.
 func (o StatusOrigin) String() string {
 	if o.Kind == "" {

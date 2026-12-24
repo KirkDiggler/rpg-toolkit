@@ -28,10 +28,10 @@ func TestALinesStatusComesFromTheCreatureItWasSaidTo(t *testing.T) {
 }
 
 // TestADeedsStatusComesFromThePropItWasDoneTo: alice rings a bell whose
-// deed blesses her; Blessed is from the bell, its id verbatim, however it
-// is spelled.
+// deed blesses her; Blessed is from the bell, its prop id verbatim, as the
+// site wrote it ("prop:chapel-bell").
 func TestADeedsStatusComesFromThePropItWasDoneTo(t *testing.T) {
-	const bell PropID = "the-mad-king/chapel-bell"
+	const bell PropID = "chapel-bell"
 	no := false
 	g := soListener(t, tkGuard, 2, 1, soRecipe(t), nil)
 	in := postedSetup(everyoneSeesTheWholeMap{}, g, spPerson("bob", 4))
@@ -52,5 +52,5 @@ func TestADeedsStatusComesFromThePropItWasDoneTo(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, out.Statuses, 1)
 	require.Equal(t, StatusOrigin{Kind: StatusOriginProp, ID: string(bell)}, out.Statuses[0].From)
-	require.Equal(t, "prop:the-mad-king/chapel-bell", out.Statuses[0].From.String())
+	require.Equal(t, "prop:chapel-bell", out.Statuses[0].From.String())
 }
