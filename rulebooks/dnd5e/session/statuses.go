@@ -338,7 +338,9 @@ var errNoStatusAtApplication = errors.New("no site status record at that applica
 // A sheet read by its statuses ([readsStatuses]: statuses live and no
 // condition held) is read by them alone: the status held under the
 // application as its link, its id the label, a site's status and the
-// rulebook's alike; none held there is [errNoStatusAtApplication]. Any
+// rulebook's alike (a keeper's `<id>-kept` record is labelled by the status
+// it keeps, [status.KeptStatusOf]); none held there is
+// [errNoStatusAtApplication]. Any
 // other sheet is read by its stored conditions alone, as below.
 // A giving's own record has the application id as its exact address source;
 // the receiver's separate benefit need not. The application id stays opaque.
@@ -358,9 +360,15 @@ func (m *Manager) statusIDAtApplication(ctx context.Context, scope *writeScope, 
 	}
 	if readsStatuses(game, len(stored) > 0) {
 		for _, d := range held {
-			if d.Link == application {
-				return d.ID, nil
+			if d.Link != application {
+				continue
 			}
+			// A keeper holds the giving's `<id>-kept` record under its link:
+			// the count is the status it keeps, labelled by that status's id.
+			if kept, ok := status.KeptStatusOf(d.ID); ok {
+				return kept, nil
+			}
+			return d.ID, nil
 		}
 		return "", errNoStatusAtApplication
 	}

@@ -105,7 +105,7 @@ func TestADrivenDisengageThatEndsAConcentratingStatusIsToldTheEndingOnce(t *test
 	s.play(1)
 
 	require.Zero(t, s.linkedHeld("skirmisher"), "its sheet has lost the status (the reader that showed it held)")
-	require.Equal(t, []removalTold{{Holder: "skirmisher", Name: "Elusive", Reason: givenEnding("disengaging").reason(t, s.mgr, "sess", "skirmisher")}},
+	require.Equal(t, drivenDisengageEndings(t, s.mgr, "sess", "skirmisher"),
 		removalsInStory(t, s, "alice", mark), "alice is handed the removal once")
 	ended := 0
 	for _, b := range beatsNamed(storyBeatsAfter(t, s.mgr, "sess", "alice", mark), "concentration_ended") {
