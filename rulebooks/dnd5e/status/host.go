@@ -183,8 +183,9 @@ var ErrNotInGame = errors.New("status: a held status is not the game's")
 
 // Limits is what a live creature's statuses say with no facts but its own
 // numbers: what they take away and what they add to its maximum hit
-// points. It is the part of [SheetRead] a sheet answers for itself in play
-// (can it act, move, notice, speak; its maximum), with no armor question,
+// points and its initiative. It is the part of [SheetRead] a sheet answers
+// for itself in play (can it act, move, notice, speak; its maximum; its
+// initiative), with no armor question,
 // so a status that needs the sheet's armor does not stop it being read.
 type Limits struct {
 	// Cannot is, for each of move, act, notice and speak taken away, the
@@ -196,6 +197,9 @@ type Limits struct {
 	// MaxHitPoints is each status's flat bonus on [MaxHitPoints], in the
 	// order held, as [SheetRead].MaxHitPoints.
 	MaxHitPoints []Sourced
+	// Initiative is each status's flat bonus on [Initiative], in the order
+	// held, as [SheetRead].Initiative.
+	Initiative []Sourced
 }
 
 // ReadLimits loads saved over g ([Game.LoadHeld]) and asks the held
@@ -239,6 +243,9 @@ func readLimits(held Held, numbers map[string]int) (Limits, error) {
 	if out.MaxHitPoints, err = sourced(held, MaxHitPoints, ask); err != nil {
 		return Limits{}, err
 	}
+	if out.Initiative, err = sourced(held, Initiative, ask); err != nil {
+		return Limits{}, err
+	}
 	return out, nil
 }
 
@@ -258,7 +265,7 @@ func ReadSheet(held Held, facts SheetFacts) (SheetRead, error) {
 	if err != nil {
 		return SheetRead{}, err
 	}
-	out := SheetRead{Cannot: limits.Cannot, MaxHitPoints: limits.MaxHitPoints}
+	out := SheetRead{Cannot: limits.Cannot, MaxHitPoints: limits.MaxHitPoints, Initiative: limits.Initiative}
 	ask := func(e effects.Event) ([]Answer, error) { return askSheet(held, e, facts.Numbers) }
 	answers, err := ask(effects.Event{Subject: Appearance})
 	if err != nil {
@@ -270,9 +277,6 @@ func ReadSheet(held Held, facts SheetFacts) (SheetRead, error) {
 	}
 	if c, by, ok := CompelledBy(answers); ok {
 		out.Compelled, out.CompelledBy = &c, by
-	}
-	if out.Initiative, err = sourced(held, Initiative, ask); err != nil {
-		return SheetRead{}, err
 	}
 	acFacts := effects.Facts{}
 	for facet, said := range map[effects.Facet]Said{FacetArmored: facts.Armored, FacetShield: facts.Shield} {
