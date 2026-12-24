@@ -87,6 +87,14 @@ func previewSeenStatus(id, link string) encounter.ConditionKey {
 // two cells from the rogue. The goblins are hostile to the party. seen is what
 // the conditions capability reports.
 func (s *PreviewTestSuite) scene(sight encounter.Sight, withFighter bool, seen previewSeen) *encounter.Encounter {
+	return s.sceneWithHands(sight, withFighter, seen, noHandsAreObserved{})
+}
+
+// sceneWithHands is [PreviewTestSuite.scene] with hands, what the equipment
+// capability reports.
+func (s *PreviewTestSuite) sceneWithHands(
+	sight encounter.Sight, withFighter bool, seen previewSeen, hands encounter.Equipment,
+) *encounter.Encounter {
 	members := []encounter.MemberInput{
 		{ID: informRogue, Kind: encounter.KindPlayer, Position: spatial.Position{X: 1, Y: 1}},
 		{ID: informGoblin1, Kind: encounter.KindMonster, Position: spatial.Position{X: 2, Y: 1}, Faction: informGoblins},
@@ -116,7 +124,7 @@ func (s *PreviewTestSuite) scene(sight encounter.Sight, withFighter bool, seen p
 			Driver:        passDriver{},
 			Participation: everyoneParticipates{},
 			Sight:         sight,
-			Equipment:     noHandsAreObserved{},
+			Equipment:     hands,
 			Conditions:    seen,
 			Sheets:        standStillSheets{},
 			Actors: encounter.Actors{
