@@ -510,6 +510,256 @@ imports); the whole suite.
 **Verification:** `go test -race -count=1 ./...`; `go vet ./...`;
 `git grep -n 'dnd5e/conditions"' -- '*.go'` in the module prints nothing.
 
+## Session's remaining work, split for parallel builders
+
+Read off `origin/feat/session-statuses` `f0d6ca92`. Done there:
+- S1, the game per verb (`2b39af89`, `statuses_game.go`: `statusGameOf`,
+  `writeScope.game`, `launchStatuses`, `SessionData.Statuses`);
+- a giving by id with no definition accepted by the rulebook (`3f99cc6c`);
+- the six new `combat/actions` fields classified as selector identity
+  (`f0d6ca92`);
+- no site `concentrating` (`933f7de7`).
+
+The branch pins resolution `d1f1e3cf`, root `d4a94b34` and encounter
+`v0.348.1`. Everything below is cut from session's head after P0, and
+merged back into `feat/session-statuses` by the session driving the
+wave. That is a merge, never a rebase.
+
+**Rules for every piece:**
+- A file is owned by one piece. Another piece may touch it only by the one
+  line named.
+- `write.go`, `data.go` and `session.go` are owned by nobody past P0.
+  Additions there are one line, and never a restructure.
+- Every suite that exercises statuses sets `Config.StatusesLive` (P0).
+- A piece that finds it needs another piece's file stops and reports
+  rather than editing it.
+
+### P0: pins and the live switch (first, alone)
+- **Owns:** `go.mod`, `go.sum`, `statuses_game.go`; one line in
+  `session.go` (`Config.StatusesLive bool`, doc: "off by default; removed
+  at the flip").
+- **Does:**
+  - pins resolution at the spine head with courier-giving merged
+    (`65183901` or later);
+  - pins root at `776956e2` or later;
+  - `writeScope.game()` and the read-side game return no game unless
+    `StatusesLive` is set (decision R30). With no game, every call takes
+    the legacy path under R29.
+- **Needs:** resolution's interim path rule (`0d09efb0`); root
+  `status.NewGame`, `Game.Has`.
+- **Tests:**
+  - `TestNoGameIsPassedWhileStatusesAreOff`;
+  - `TestTheGameIsPassedWhenStatusesAreLive`;
+  - `TestAGameWithAConditionHolderTakesTheLegacyPath`;
+  - the whole suite green with the switch off. This is the bar every
+    later piece keeps.
+- **Why first:** every other piece needs these pins and the switch to
+  write its tests.
+
+### P1: giving site statuses as statuses (S2)
+- **Owns:** `statuses.go`, `status_given.go`, `status_landing.go`,
+  `given.go`, `land.go`, `table_statuses.go`.
+- **Touches by one line:** `write.go`, which applies the giving's output.
+- **Needs:**
+  - resolution `GiveStatus` / `GiveStatusInput{StatusID, ApplicationID,
+    Again, …}`, `Output.Acts`, `Output.Ended`,
+    `StatusRoundCountChanges`, `Lapse`;
+  - root `Game.Has`, `Game.Give`, `status.Data`.
+- **Tests:** S2's list (a site status given by id with
+  `With{"link": application}`; `armOrClear` gone; a lapse ends it by
+  link), plus `TestASiteStatusGivenTwiceFollowsItsAgain`.
+- **Order:** after P0. Parallel with P2–P8.
+
+### P2: the activation link
+- **Owns:** `activate.go`, `activate_npc.go`, `activations.go`, `dash.go`,
+  `disengage.go`, `carried_removals.go`.
+- **Does:** every `resolution.NewActivation` and action input carries
+  the session's application id as `ActivationInput.ApplicationID` /
+  `StatusApplicationID`. Ending the activation releases its statuses by
+  that link.
+- **Needs:** resolution `ActivationInput.ApplicationID` (`26ef65ff`),
+  `ActionInput.StatusApplicationID`, and the release at depart
+  (`d8a03630`).
+- **Tests:**
+  - `TestRageGivesRagingUnderItsActivationsLink`;
+  - `TestEndingAnActivationEndsWhatItGave`;
+  - `TestDashAndDisengageCarryTheirLink` (Dash's movement stays the
+    economy's, R33).
+- **Order:** after P0. Parallel with all the others.
+
+### P3: reading sheets (S3)
+- **Owns:** `sheets.go`, `read.go`, `compelled.go`, `inspiration.go`,
+  `initiative.go`, `participation.go`, `participation_memo.go`,
+  `standing.go`, `sheet_facts_memo.go`, `offers.go`.
+- **Does:**
+  - every held read goes through `status.ReadSheet(held,
+    sheet.SheetFacts())`, `status.ReadWield`, `status.Find` and
+    `StatusNames`, over `Game.LoadHeld`;
+  - the sheet's status rows come from `status.View`;
+  - a fact a sheet does not know stays unsaid (R34).
+- **Needs:**
+  - root `status.ReadSheet`, `ReadWield`, `View`, `Find`, `StatusNames`,
+    `Game.LoadHeld`;
+  - `Character.SheetFacts()`, `Monster.SheetFacts()`,
+    `Character.HeldStatusView`.
+- **Tests:** S3's list, plus `TestTheSheetsStatusRowsCarryStatusRefs`
+  and `TestAnUnknownFactIsLeftUnsaid`.
+- **Order:** after P0 and P7a (its rows go into P7a's wire fields).
+  Parallel with the rest.
+
+### P4: the sighting's `Given`
+- **Owns:** `conditions_seen.go`.
+- **Touches by one line:** `status_given.go` (P1's), to set `Given` on
+  the `ConditionAddress` it builds.
+- **Does:** each sighting key carries what its status was given with,
+  so the preview can give a seen status again (resolution's
+  `sightedGiven` then reads `key.Given`).
+- **Needs:** encounter `ConditionKey.Given` (#3138, `9f7158bd`; its
+  shape is being reworked). The session pin of encounter moves to
+  #3138's head.
+- **Tests:**
+  - `TestASightingCarriesWhatItsStatusWasGivenWith`;
+  - `TestAChangedGivingIsAChangedSighting`;
+  - resolution's preview test that gives a seen status again, run
+    through session.
+- **Order:** after P0. **Blocked on #3138's final shape.** The work can
+  start, but it cannot settle until #3138 does. Parallel otherwise.
+
+### P5: the preview's status rows (S6, rows)
+- **Owns:** `information.go`, `effects.go`.
+- **Does:** maps `InformAttackOutput.StatusRows`, `StatusRowsByTarget`,
+  `StatusRowsHeldByTarget` and `StatusRowsOthersByTarget` into P7a's wire
+  fields. It deletes the `conditions.DisplayFor` read.
+- **Needs:** resolution `InformAttackOutput.StatusRows*` (R11), root
+  `status.Row`.
+- **Tests:** `TestThePreviewShowsTheActorsStatusRows`,
+  `TestThePreviewShowsWhatATargetHolds`,
+  `TestThePreviewShowsABystandersProtection`.
+- **Order:** after P0 and P7a. Parallel with the rest.
+
+### P6: pause and resume of a statuses offer (S5)
+- **Owns:** `window.go`, `attack.go`, `react.go`, `landings.go`,
+  `seats.go`.
+- **Does:**
+  - stores a `PauseStatusOffer` pause whole (`windowVersion` 2,
+    `PauseVersion` 5);
+  - resumes it with the seated player's `Answer`;
+  - seats a `StatusChooser` for an unseated character or monster (Q7).
+- **Needs:** resolution `PauseStatusOffer`, `Pause{Ask, Cost, Frozen}`,
+  `StatusChooser`, `Take`, and the `Chooser` fields on the strike,
+  save, check and cast inputs (`cca79e0a` for casts).
+- **Tests:** S5's list, plus `TestAPausedOpportunityAttackResumesWithTheAnswer`
+  and `TestAStaleWindowIsRefused`.
+- **Order:** after P0. Parallel with the rest. It must not share
+  `attack.go` or `landings.go` with P9; P9 touches them by one line,
+  through P6's helpers.
+
+### P7: the wire for rpg-api
+- **P7a (small, right after P0):**
+  - **Owns:** `types.go`, the session's output types.
+  - **Declares:** every new wire field, empty, each with its doc:
+    - the sheet's `Statuses []StatusRow{Ref, Title, Giver, Have}`;
+    - the preview's status rows by actor, by target, held by target and
+      others by target.
+  - **Why first:** P3 and P5 fill these fields; declaring them once
+    keeps those two from editing one file.
+- **P7b (after P3 and P5):**
+  - **Owns:** a session-level golden or round-trip test of the
+    projection.
+  - **Does:** proves the refs are `dnd5e:statuses:<id>` on the wire.
+  - **Feeds:** rpg-api's A1 maps these fields; that is rpg-api's PR,
+    not a session piece.
+- **Tests:** P7a, `TestTheWireDeclaresTheStatusRows` (field list
+  pinned); P7b, `TestTheProjectionCarriesStatusRefs`.
+
+### P8: monsters minted holding statuses (S4)
+- **Owns:** `entities.go`.
+- **Does:** the NPC mint gives `status.FreeReactions()` as statuses, not
+  the old blob.
+- **Needs:** root `status.FreeReactions`, `Monster.AddStatus`.
+- **Tests:** `TestAMintedMonsterHoldsTheOpportunityAttack`.
+- **Order:** after P0. Parallel.
+
+### P9: a cast's lasting and concentration (S6, endings)
+- **Owns:** `cast.go`, `castoutcome.go`, `act.go`, `act_bodies.go`,
+  `act_family.go`.
+- **Touches by one line:** `turn.go`, `rest.go`, `depart.go`,
+  `death_save.go`.
+- **Does:** session stops tracking a cast's duration and concentration
+  itself. It reads them from `spell_lasting` and `concentrating` under
+  the cast's link (R32), and from `Output.Ended`/`Saved`.
+- **Needs:** root `status.SpellLastingID`, `ConcentratingID`; resolution
+  `Output.Ended` and `StatusRoundCountChanges`.
+- **Tests:**
+  - `TestACastsDurationCountsTheCastersTurnEnds`;
+  - `TestAFightsEndEndsTheCastsLasting`;
+  - `TestASecondConcentrationEndsTheFirst`;
+  - `TestALongRestEndsALasting`.
+- **Caution:** I did not read these files. "concentrat" appears in 23
+  session files, so the builder maps them first and reports any file
+  outside this list.
+- **Order:** after P0, beside P6 under P6's caution.
+
+### What cannot run in parallel, and why
+- **P0 before everything.** It sets the pins and the switch, and no
+  piece's statuses test can be written without them.
+- **P7a before P3 and P5.** They write into one wire type; declaring it
+  once removes the only shared file between them.
+- **P4 is bounded by #3138.** Encounter's key shape is still moving, and
+  a session built on a moving key is rework.
+- **P6 and P9 meet at `attack.go` and `landings.go`.** One owner (P6),
+  and P9 adds only one-line calls.
+- **S7** (session imports no `conditions`) is last, after every piece
+  and after M6's root deletions.
+
+With P0 and P7a landed, **P1, P2, P3, P5, P6, P8 and P9 can run at once
+on seven branches**, and P4 can run as far as #3138 allows.
+
+### Before the flip commit (creatures stop being given conditions)
+
+Each line is a named test or a command, run at the candidate heads.
+"Statuses live" means `Config.StatusesLive` set.
+
+- [ ] **Root green at the flip candidate.** From `rulebooks/dnd5e`,
+  `go test -race -count=1 ./...` and `golangci-lint run ./...`.
+- [ ] **Every giver gives the status beside its condition (M4).**
+  `go test ./features/... ./combatabilities/... ./spells/... ./character/...`
+  (the M4 commits `77ddfe20`, `d90ceb81`, `694ea9b3`). Then
+  `TestNothingGivenByAnAbilityIsACondition`, written red-first in the
+  flip commit.
+- [ ] **Sheets offer facts and views.** `SheetFactsSuite`;
+  `HeldStatusView`'s suite (`6bdb92a7`); `ReadSheetSuite`,
+  `ReadWieldSuite`, `ViewSuite`, `RulebookSheet` tests in `status`.
+- [ ] **Every resolution door has its statuses path.** From
+  `rulebooks/dnd5e/resolution` at the spine head pinned to the flip
+  candidate, `go test -race -count=1 ./...`. `TestWalkSuite`
+  (`TestAFinalizedFighterStrikesACatalogSkeleton`) must be green, along
+  with the per-door suites for strike and damage (R6/R7), saves (R8),
+  giving (R9), boundaries (R10), preview (R11) and movement (R12).
+- [ ] **Every split claim's replacement test is green.** These are in
+  the root-flip test table:
+  - R5's Unarmored Defense armor class;
+  - R7's sneak dice by level, traits and Undead Fortitude;
+  - R12's `TestAFinalizedCharacterTakesItsOpportunityAttack`;
+  - R3's `TestEachSubjectIsRaisedAtItsListener`.
+- [ ] **Session plays on statuses alone.** P0–P3, P5, P6, P8 and P9 are
+  merged into session's head. From `rulebooks/dnd5e/session`,
+  `go test -race -count=1 ./...` is green with the switch off, and green
+  for `TestALaunchedRunPlaysOnStatusesOnly`. That test is new in P0 and
+  extended by each piece: statuses live, creatures stripped of
+  conditions, launch, move, strike, a turn's end, a rest.
+- [ ] **The switch goes with the flip.** Once nothing holds a condition,
+  a call with no game would run the legacy path with nothing on it. So
+  the flip commit and session's "remove `StatusesLive`, always pass the
+  game" commit are pinned together. `TestTheGameIsAlwaysPassed` replaces
+  P0's two switch tests.
+- [ ] **Encounter.** #3138 is merged-ready with its final shape, and
+  session pins it: `go test ./...` from `rulebooks/dnd5e/encounter`.
+- [ ] **rpg-api builds on the flipped pins.** `go build ./... && go test
+  ./internal/...` in rpg-api with its toolkit pins bumped. A1 is not
+  required for the flip; without it the sheet shows no statuses.
+
+
 ## Parallel work and order
 
 | track | tasks | files it owns | runs beside |
@@ -767,7 +1017,9 @@ All in `rulebooks/dnd5e` (root module).
   and `contributions/configured_effects.go`. M6 runs after R13, S7 and
   A1, and is the last commit of the wave.
 
-**What must be true before M5 lands (checkable):**
+**What must be true before M5 lands (checkable).** The line-by-line
+checklist with a named test or command each is in "Session's remaining
+work" → "Before the flip commit"; the list below is its summary.
 1. M1–M4 are pushed and the module is green.
 2. For every row of the reader table that M5 deletes or changes, the
    replacing task is pushed and its replacement test (test table) is

@@ -172,9 +172,9 @@ flowchart LR
 | R12: the rulebook's statuses are Go values, not text, with their numbers supplied at the giving | taken on his behalf; built (`status.Rulebook()`, `FillFor`) | law 18 | the session driving the wave | 2026-12-24 |
 | R13: statuses are named by bare id; the ref is `dnd5e:statuses:<id>` (`status.RefOf`) | taken on his behalf; built | laws 16, 21 | the session driving the wave | 2026-12-24 |
 | R14: reserved ids (`turn`, `group-*`, `*-kept`, any rulebook id) are refused | taken on his behalf; built (`3492b58c`) | law 16 | the session driving the wave | 2026-12-24 |
-| R15: a door's shape is chosen per call (statuses when any participant holds one, legacy otherwise, a mixed cast refused) until the legacy path is deleted | taken on his behalf; built (`20b0c17a`) | law 24; session-plan.md "The root module's own flip" | the session driving the wave | 2026-12-24 |
+| R15: a door's shape is chosen per call (statuses when any participant holds one, legacy otherwise, a mixed cast refused) until the legacy path is deleted | **superseded by R29** |  law 24; session-plan.md "The root module's own flip" | the session driving the wave | 2026-12-24 |
 | R16: a pause stays the courier's frozen state (`status_offer`, `PauseVersion` 5); a door's chooser answers without pausing | taken on his behalf; built (`94fb7863`) | law 3; courier-plan.md Q5 | the session driving the wave | 2026-12-24 |
-| R17: session builds the game per verb and saves a site's statuses compiled, at launch | taken on his behalf; S1 being built | law 19; session-plan.md Q1, S1 | the session driving the wave | 2026-12-24 |
+| R17: session builds the game per verb and saves a site's statuses compiled, at launch | taken on his behalf; built (session `2b39af89`) | law 19; session-plan.md Q1, S1 | the session driving the wave | 2026-12-24 |
 | R18: a sheet never gets a game; it exposes facts (`SheetFacts`), and readers live with callers that hold one (`ReadSheet`, `ReadWield`, the courier) | taken on his behalf | session-plan.md "The root module's own flip" | the session driving the wave | 2026-12-24 |
 | R19: a number a status reads only from its giving fails closed when the giving lacks it | taken on his behalf; built (`724bfc39`) | law 9 | the session driving the wave | 2026-12-24 |
 | R20: `hurt` is heard once per blow (where steps fire); `damaged` is a question per typed component (where answers apply) | taken on his behalf; built | courier-plan.md Q2 | the session driving the wave | 2026-12-24 |
@@ -186,8 +186,17 @@ flowchart LR
 | R26: Warding Flare's and Wrath's uses live only in the status's own pool, sized by the giving's `uses`, resized at a long rest; the sheet's count goes at M5 | taken on his behalf | session-plan.md F2 | the session driving the wave | 2026-12-24 |
 | R27: M5 deletes only root readers with no caller outside the root module; M6 the rest | taken on his behalf | session-plan.md Q12 | the session driving the wave | 2026-12-24 |
 | R28: a sheet read out of play goes through `status.RulebookSheet`; a site status there fails closed | taken on his behalf (default of F6, which stays the operator's) | session-plan.md Q11, F6 | the session driving the wave | 2026-12-24 |
+| R29: until the flip, a call takes the statuses path only when it is given a game and no participant holds a condition; otherwise legacy, with statuses ignored (replaces R15's mixed-cast refusal) | taken on his behalf; built (resolution `0d09efb0`) | law 24 | the session driving the wave | 2026-12-24 |
+| R30: session passes the game only when one setting (`Config.StatusesLive`) says statuses are live; off by default; removed at the flip | taken on his behalf | session-plan.md P0 | the session driving the wave | 2026-12-24 |
+| R31: the courier asks `given` before hearing it, and does not hear it when an answer stops the giving | taken on his behalf; built (resolution `4ea93fd7`) | law 14 | the session driving the wave | 2026-12-24 |
+| R32: a cast's duration is one count on the caster's `spell_lasting` under the cast's link, counting the caster's turn ends, ending on fight end and rests, as the old maintenance did | taken on his behalf; built (root `a8223728`, `776956e2`; resolution `b98c304d`) | law 4 | the session driving the wave | 2026-12-24 |
+| R33: Dash and extra movement stay with the turn's economy; statuses say nothing about movement amounts | taken on his behalf | session-plan.md P2 | the session driving the wave | 2026-12-24 |
+| R34: a sheet leaves a fact it does not know unsaid (it is missing, law 9, not false) | taken on his behalf; built (root `41249ffb`) | law 9 | the session driving the wave | 2026-12-24 |
+| R35: `Give` refuses a `With` key that nothing in the status reads | taken on his behalf; built (root `5143bf48`, `de4e866b`) | law 17 | the session driving the wave | 2026-12-24 |
+| R36: the opportunity attack offers nothing when sight is unknown (a departure from the old code, stated in the status's godoc) | taken on his behalf; built | law 9 | the session driving the wave | 2026-12-24 |
+| R37: encounter gains one opaque field on sightings (`ConditionKey.Given`), never parsed; "encounter needs no change" no longer holds | taken on his behalf; in flight (#3138, shape being reworked) | law 3 | the session driving the wave | 2026-12-24 |
 
-R1–R9 are the operator's own rulings. R10–R28 were taken on his behalf
+R1–R9 are the operator's own rulings. R10–R37 were taken on his behalf
 by the session driving the wave, each within this design, and each is his
 to overturn on rpg-project#1932.
 
