@@ -8,26 +8,22 @@ import (
 	"errors"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
 // held_frame_test.go holds target-held effects through resolution's frames
 // (rpg-project#520, R16–R18): what each member holds and who sees whom, in the
 // information frame from the actor's sightings alone and in the strike's
-// execution frames from authoritative state. The rows a candidate shows are
-// the preview's (inform_test.go), on the statuses path.
+// execution frames from authoritative state — and the row a candidate shows
+// agreeing with what the swing does.
 
 const heldCaster = "cleric"
 
@@ -149,20 +145,28 @@ func (s *FrameTestSuite) heldEncounter(h *heldScene) *encounter.Encounter {
 	return enc
 }
 
-// heldRogue is the acting rogue's sheet: a level-1 rogue carrying Sneak
-// Attack, holding nothing that bears on the target's statuses.
+// heldRogue is the acting rogue's sheet, holding nothing that bears.
 func (s *FrameTestSuite) heldRogue() *character.Data {
-	sneak, err := conditions.NewSneakAttackCondition(conditions.SneakAttackInput{MemberID: informRogue}).ToJSON()
+	informs := &InformAttackTestSuite{}
+	informs.SetT(s.T())
+	informs.ctx = s.ctx
+	data, err := informs.rogue().ToData()
 	s.Require().NoError(err)
-	return &character.Data{
-		ID: informRogue, PlayerID: "player-rogue", Name: "Rook", Level: 1, ClassID: classes.Rogue, RaceID: races.Human,
-		AbilityScores: shared.AbilityScores{
-			abilities.STR: 10, abilities.DEX: 16, abilities.CON: 12,
-			abilities.INT: 10, abilities.WIS: 12, abilities.CHA: 10,
-		},
-		HitPoints: 10, MaxHitPoints: 10, ProficiencyBonus: 2,
-		Conditions: []json.RawMessage{sneak},
-	}
+	return data
+}
+
+// informHeld asks the rogue's rows for an attack over the scene's observed
+// context.
+func (s *FrameTestSuite) informHeld(
+	enc *encounter.Encounter, attack combatActions.Definition, targets ...string,
+) *InformAttackOutput {
+	observed, err := enc.ObservedContext(&encounter.ViewInput{Member: informRogue})
+	s.Require().NoError(err)
+	actor, err := character.Load(s.ctx, s.heldRogue())
+	s.Require().NoError(err)
+	out, err := InformAttack(&InformAttackInput{Observed: observed, Actor: actor, Attack: attack.Attack, Targets: targets})
+	s.Require().NoError(err)
+	return out
 }
 
 // strikeHeld swings the rogue's attack at goblin one on the scene's world,
@@ -212,6 +216,56 @@ func (s *FrameTestSuite) proneJSON(member string) json.RawMessage {
 	raw, err := conditions.NewProneCondition(member).ToJSON()
 	s.Require().NoError(err)
 	return raw
+}
+
+func (s *FrameTestSuite) dodgingJSON(member string) json.RawMessage {
+	raw, err := newDodging(member).ToJSON()
+	s.Require().NoError(err)
+	return raw
+}
+
+var (
+	faerieFireRowID = "target:" + refs.Conditions.FaerieFire().String() + "@" + heldCaster
+	proneRowID      = "target:" + refs.Conditions.Prone().String()
+	dodgingRowID    = "target:" + refs.Conditions.Dodging().String() + "@" + informGoblin1
+)
+
+// rowNamed finds the row with the given ID, reporting whether it is there.
+func rowNamed(effects []contributions.Effect, id string) (contributions.Effect, bool) {
+	for _, effect := range effects {
+		if effect.ID == id {
+			return effect, true
+		}
+	}
+	return contributions.Effect{}, false
+}
+
+// sourcedBy reports whether a folded advantage or disadvantage list carries
+// the given condition.
+func sourcedBy(sources []refSource, ref string) bool {
+	for _, source := range sources {
+		if source.ref == ref {
+			return true
+		}
+	}
+	return false
+}
+
+type refSource struct{ ref, id string }
+
+func foldedSources(out *Output) (advantage, disadvantage []refSource) {
+	outcome := out.Outcome.(StrikeOutcome)
+	for _, source := range outcome.Folded.AdvantageSources {
+		if source.SourceRef != nil {
+			advantage = append(advantage, refSource{source.SourceRef.String(), source.SourceID})
+		}
+	}
+	for _, source := range outcome.Folded.DisadvantageSources {
+		if source.SourceRef != nil {
+			disadvantage = append(disadvantage, refSource{source.SourceRef.String(), source.SourceID})
+		}
+	}
+	return advantage, disadvantage
 }
 
 func (s *FrameTestSuite) TestInformationFrameHeldFromSightingsOnly() {
@@ -280,6 +334,153 @@ func (s *FrameTestSuite) TestInformationFrameSeesOnlyObserverToSighted() {
 		"whether the scout sees the observer is not the observer's to know")
 	s.Equal(contributions.Unknown[bool](), frame.Pair(holdOutScout, holdOutChief).Sees)
 	s.Equal(contributions.Unknown[bool](), frame.Pair(holdOutChief, holdOutRogue).Sees)
+}
+
+// TestInformAttackHeldRowsPerTarget: goblin one is seen holding Faerie Fire,
+// so its candidate carries the row; goblin two is seen holding nothing, so its
+// candidate carries none; the actor's own rows never carry a target's effect.
+func (s *FrameTestSuite) TestInformAttackHeldRowsPerTarget() {
+	scene := s.newHeldScene(2, s.faerieFireJSON())
+	out := s.informHeld(s.heldEncounter(scene), dagger(), informGoblin1, informGoblin2)
+
+	row, found := rowNamed(out.HeldByTarget[informGoblin1], faerieFireRowID)
+	s.Require().True(found, "%+v", out.HeldByTarget[informGoblin1])
+	s.Equal(contributions.StateApplies, row.State)
+	s.Equal("Advantage on the attack roll", row.Benefit)
+	s.Equal(heldCaster, row.Source.SourceID)
+
+	s.Contains(out.HeldByTarget, informGoblin2)
+	s.Empty(out.HeldByTarget[informGoblin2], "seen holding nothing that bears gives no rows")
+
+	_, onDeclaration := rowNamed(out.Effects, faerieFireRowID)
+	s.False(onDeclaration, "the declaration's rows are the actor's own")
+	_, onTarget := rowNamed(out.ByTarget[informGoblin1], faerieFireRowID)
+	s.False(onTarget, "ByTarget is the actor's own effects per candidate")
+}
+
+// TestUnknownHoldingsGiveNoRowsAndNoError: a candidate whose sighting
+// observed no conditions, and a candidate not sighted at all, carry no held
+// rows and are no error — no effect is known to exist there.
+func (s *FrameTestSuite) TestUnknownHoldingsGiveNoRowsAndNoError() {
+	scene := s.newHeldScene(2, s.faerieFireJSON())
+	scene.unobserved = map[encounter.MemberID]bool{informGoblin1: true}
+	scene.sight = sightOf{informRogue: 3}
+	out := s.informHeld(s.heldEncounter(scene), dagger(), informGoblin1, informGoblin2)
+
+	s.Contains(out.HeldByTarget, informGoblin1)
+	s.Empty(out.HeldByTarget[informGoblin1], "a sighting that observed no conditions gives no rows")
+	s.Contains(out.HeldByTarget, informGoblin2)
+	s.Empty(out.HeldByTarget[informGoblin2], "an unsighted candidate gives no rows")
+}
+
+// TestHeldRowsAreTestimony is K3 and R16: a condition the observer has not
+// seen does not change the rows — goblin one starts dodging after the sight
+// pass, and the rows still show only what was seen. The next sight refresh
+// sees it.
+func (s *FrameTestSuite) TestHeldRowsAreTestimony() {
+	scene := s.newHeldScene(2, s.faerieFireJSON())
+	enc := s.heldEncounter(scene)
+	before := s.informHeld(enc, dagger(), informGoblin1)
+
+	scene.goblin.Conditions = append(scene.goblin.Conditions, s.dodgingJSON(informGoblin1))
+	unseen := s.informHeld(enc, dagger(), informGoblin1)
+	s.Equal(before.HeldByTarget, unseen.HeldByTarget, "hidden state cannot change an information answer")
+	_, dodging := rowNamed(unseen.HeldByTarget[informGoblin1], dodgingRowID)
+	s.False(dodging)
+
+	_, err := enc.Recheck(&encounter.RecheckInput{Members: []encounter.MemberID{informGoblin1}})
+	s.Require().NoError(err)
+	seen := s.informHeld(enc, dagger(), informGoblin1)
+	row, dodging := rowNamed(seen.HeldByTarget[informGoblin1], dodgingRowID)
+	s.Require().True(dodging, "once seen, the row is there: %+v", seen.HeldByTarget[informGoblin1])
+	s.Equal(contributions.StateApplies, row.State)
+}
+
+// TestHeldRowAgreesWithTheStrike: for each scene the candidate's row and the
+// swing give the same answer, because they ask the same rule over frames
+// resolution built from the same facts — the row from what the rogue saw, the
+// swing from the truth.
+func (s *FrameTestSuite) TestHeldRowAgreesWithTheStrike() {
+	fire := refs.Conditions.FaerieFire().String()
+	prone := refs.Conditions.Prone().String()
+	for _, tc := range []struct {
+		name    string
+		goblinX float64
+		sight   encounter.Sight
+		held    func() json.RawMessage
+		attack  combatActions.Definition
+		rowID   string
+		// row is the candidate's row state; empty means no row at all.
+		row          contributions.EffectState
+		benefit      string
+		advantage    string
+		disadvantage string
+	}{
+		{
+			name: "faerie fire, the rogue sees the goblin", goblinX: 2, sight: everyoneSeesTheWholeMap{},
+			held: func() json.RawMessage { return s.faerieFireJSON() }, attack: dagger(),
+			rowID: faerieFireRowID, row: contributions.StateApplies, benefit: "Advantage on the attack roll", advantage: fire,
+		},
+		{
+			name: "faerie fire, the rogue cannot see the goblin", goblinX: 4, sight: sightOf{informRogue: 1},
+			held: func() json.RawMessage { return s.faerieFireJSON() }, attack: handaxe(),
+			rowID: faerieFireRowID,
+		},
+		{
+			name: "prone, within five feet", goblinX: 2, sight: everyoneSeesTheWholeMap{},
+			held: func() json.RawMessage { return s.proneJSON(informGoblin1) }, attack: dagger(),
+			rowID: proneRowID, row: contributions.StateApplies, benefit: "Advantage on the attack roll", advantage: prone,
+		},
+		{
+			name: "prone, beyond five feet", goblinX: 4, sight: everyoneSeesTheWholeMap{},
+			held: func() json.RawMessage { return s.proneJSON(informGoblin1) }, attack: handaxe(),
+			rowID: proneRowID, row: contributions.StateApplies, benefit: "Disadvantage on the attack roll", disadvantage: prone,
+		},
+	} {
+		s.Run(tc.name, func() {
+			scene := s.newHeldScene(tc.goblinX, tc.held())
+			scene.sight = tc.sight
+			informed := s.informHeld(s.heldEncounter(scene), tc.attack, informGoblin1)
+			row, found := rowNamed(informed.HeldByTarget[informGoblin1], tc.rowID)
+			if tc.row == "" {
+				s.False(found, "no row: %+v", informed.HeldByTarget[informGoblin1])
+			} else {
+				s.Require().True(found, "%+v", informed.HeldByTarget[informGoblin1])
+				s.Equal(tc.row, row.State)
+				s.Equal(tc.benefit, row.Benefit)
+			}
+
+			bus := events.NewEventBus()
+			rolled := s.watchAttackFrames(bus)
+			out, err := s.strikeHeld(bus, s.newHeldSceneLike(scene, tc.held()), tc.attack, 1)
+			s.Require().NoError(err)
+			advantage, disadvantage := foldedSources(out)
+			for _, ref := range []string{fire, prone} {
+				s.Equal(ref == tc.advantage, sourcedBy(advantage, ref), "advantage from %s: %+v", ref, advantage)
+				s.Equal(ref == tc.disadvantage, sourcedBy(disadvantage, ref), "disadvantage from %s: %+v", ref, disadvantage)
+			}
+
+			// The same rule over the execution frame answers as the swing did.
+			s.Require().Len(*rolled, 1)
+			executed, err := conditions.AssessTargetHeldEffects(&conditions.AssessTargetHeldEffectsInput{Frame: (*rolled)[0]})
+			s.Require().NoError(err)
+			truth, found := rowNamed(executed.Effects, tc.rowID)
+			s.Require().True(found)
+			if tc.row == "" {
+				s.Equal(contributions.StateDoesNotApply, truth.State, "the swing knew the rogue could not see")
+			} else {
+				s.Equal(row, truth, "the row the candidate showed is the swing's answer")
+			}
+		})
+	}
+}
+
+// newHeldSceneLike is a fresh copy of a scene with the same held effect, so
+// the strike's sheets are not the ones the information pass read.
+func (s *FrameTestSuite) newHeldSceneLike(h *heldScene, held json.RawMessage) *heldScene {
+	fresh := s.newHeldScene(h.goblinAt.X, held)
+	fresh.sight = h.sight
+	return fresh
 }
 
 // TestStrikeFrameCarriesHeldAndSight: the attack chain's frame lists what
