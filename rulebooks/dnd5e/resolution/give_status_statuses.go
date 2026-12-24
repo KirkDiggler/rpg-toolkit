@@ -194,10 +194,8 @@ func statusWhenGiven(acts []StatusAct, member, id string) []WhenGivenDone {
 	return out
 }
 
-// gameHas is whether game has a status called id. [status.Game.Give]
-// refuses an id it does not have before anything else, with an error that
-// does not start with the id; every other refusal does.
+// gameHas is whether game has a status called id, rulebook or site
+// ([status.Game.Has]).
 func gameHas(game *status.Game, id string) bool {
-	_, err := game.Give(&status.GiveInput{ID: id})
-	return err == nil || strings.HasPrefix(err.Error(), id+":")
+	return game.Has(id)
 }
