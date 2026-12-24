@@ -28,7 +28,7 @@ func TestInitiativeRollsSuite(t *testing.T) { suite.Run(t, new(InitiativeRollsSu
 // stream were handed.
 func (s *InitiativeRollsSuite) formed(party []*character.Data, monster dungeonspec.MonsterPlacement, faces ...int) (*fakeRecord, *fakeStream) {
 	rec, stream := &fakeRecord{}, &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: rec, Acts: stream, Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{Record: rec, Acts: session.Told(stream), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: faces}, TurnDriver: session.Pass{},
 		Sessions: newFakeSessions(), Encounters: newFakeEncounters(),

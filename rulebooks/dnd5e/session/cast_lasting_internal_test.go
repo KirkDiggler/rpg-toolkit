@@ -86,7 +86,7 @@ func (s *CastLastingSuite) launch(fight bool) {
 		dice = append([]int{10, 10, 10}, dice...)
 	}
 	mgr, err := NewManager(&Config{StatusesLive: true, StaleTargetPolicy: StaleTargetRefuse,
-		Record: DiscardRecord{}, Acts: DiscardActs{},
+		Record: DiscardRecord{}, Acts: Told(DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: dice}, TurnDriver: Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.chars,

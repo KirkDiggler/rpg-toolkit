@@ -41,7 +41,7 @@ func (s *StatusOfferChooserSuite) SetupTest() {
 	s.sessions, s.encounters, s.seats = newFakeSessions(), newFakeEncounters(), newFakeSeats()
 	s.characters = newFakeCharacters(shielded, armedFighter("bob"), armedFighter("carol"))
 	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: s.seats,
+		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{15, 5}}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,

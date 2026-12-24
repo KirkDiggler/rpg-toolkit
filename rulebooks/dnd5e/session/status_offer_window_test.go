@@ -37,7 +37,7 @@ func (s *StatusOfferWindowSuite) SetupTest() {
 // live, the one switch every test here turns on.
 func (s *StatusOfferWindowSuite) statusesLive(driver session.TurnDriver) *session.Manager {
 	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 		TurnDriver: driver, Sessions: s.rw.sessions, Encounters: s.rw.encounters, Characters: s.rw.characters,
 	})

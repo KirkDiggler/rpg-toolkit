@@ -47,7 +47,7 @@ func (s *SpeakReachSuite) SetupTest() {
 // and the given creatures in it, neutral, so the clock is the world's.
 func (s *SpeakReachSuite) aHall(props []encounter.PropInput, monsters ...dungeonspec.MonsterPlacement) *session.Manager {
 	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &sequenceDice{rolls: []int{10, 10, 10, 10, 10, 10}},
 		TurnDriver: session.Pass{},
 		Sessions:   s.sessions, Encounters: s.encounters,
@@ -191,7 +191,7 @@ func (s *SpeakReachSuite) TestSpeakMenu_HiddenPropNotOffered() {
 // under a secret nobody can find.
 func (s *SpeakReachSuite) aHallWithASecret(props ...encounter.PropInput) *session.Manager {
 	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &sequenceDice{rolls: []int{10, 10, 10, 10, 10, 10}},
 		TurnDriver: session.Pass{},
 		Sessions:   s.sessions, Encounters: s.encounters,

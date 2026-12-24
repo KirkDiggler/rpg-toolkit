@@ -105,7 +105,7 @@ func newDisSceneConfigured(t *testing.T, driver session.TurnDriver, hook func(*s
 	s.chars = newFakeCharacters(talkingFighter("alice"), talkingFighter("bob"))
 	var err error
 	cfg := &session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: driver, Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: s.chars,
 	}

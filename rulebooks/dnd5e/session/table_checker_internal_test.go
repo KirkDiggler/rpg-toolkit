@@ -30,7 +30,7 @@ func checkerScene(t *testing.T) (*tableChecker, *scriptedDice, *SessionData) {
 		"alice": strikeFixtureFighter("alice"), "bob": strikeFixtureFighter("bob"),
 	}}
 	dice := &scriptedDice{rolls: []int{10, 12, 4}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: &stabilizationStream{}, Seats: newFakeSeats(),
+	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(&stabilizationStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: dice, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters, Characters: characters,
 	})

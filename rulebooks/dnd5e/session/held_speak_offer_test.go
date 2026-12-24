@@ -26,7 +26,7 @@ func speechOfferScene(t *testing.T, actor *character.Data, fight bool, prop *enc
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
 	chars := newFakeCharacters(actor, armedFighter("bob"))
 	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters, Characters: chars,
 	})

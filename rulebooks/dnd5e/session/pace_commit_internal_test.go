@@ -78,7 +78,7 @@ func (s *PaceCommitInternalSuite) SetupTest() {
 		}},
 	}
 	mgr, err := NewManager(&Config{
-		Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+		Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
 		Sessions: s.store.sessions, Encounters: s.store, Characters: s.store.chars,
 	})

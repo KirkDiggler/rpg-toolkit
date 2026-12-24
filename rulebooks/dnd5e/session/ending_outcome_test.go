@@ -40,7 +40,7 @@ func (s *EndingOutcomeSuite) manager(live *actCapture) *session.Manager {
 	mgr, err := session.NewManager(&session.Config{
 		Record: session.DiscardRecord{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters, Acts: live,
+		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters, Acts: session.Told(live),
 	})
 	s.Require().NoError(err)
 	return mgr

@@ -248,7 +248,7 @@ func (s *piecesBase) SetupTest() {
 
 func (s *piecesBase) managerOver(store *appendingStore, encounters session.EncounterRepository) *session.Manager {
 	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: &fakeStream{}, Seats: store.seats,
+		Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: storeSessions{store: store.fencedStore}, Encounters: encounters, Characters: store.chars,

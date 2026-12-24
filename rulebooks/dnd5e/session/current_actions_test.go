@@ -20,7 +20,7 @@ func actionReader(t *testing.T, sessions *fakeSessions, encounters *fakeEncounte
 	repo := &currentReadRepo{fakeEncounters: encounters}
 	t.Cleanup(func() { require.Zero(t, repo.fullReads, "action reads fetched the story") })
 	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: repo, Characters: characters,
 	})

@@ -36,7 +36,7 @@ func (s *StatusesOnlyRunSuite) SetupTest() {
 		"alice": strikeFixtureFighter("alice"), "bob": strikeFixtureFighter("bob"),
 	}}
 	s.encounters = &strikeEncounters{byID: map[string]*encounter.EncounterData{}}
-	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: DiscardActs{},
+	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: []int{15, 6, 6, 6, 6, 6, 6, 6}}, TurnDriver: Pass{},
 		Sessions: &strikeSessions{byID: map[string]*SessionData{}}, Encounters: s.encounters, Characters: s.chars,

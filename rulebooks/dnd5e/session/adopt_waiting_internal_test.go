@@ -25,7 +25,7 @@ import (
 // at once, and a newcomer with no roster kind is refused by name.
 func TestAdoptKeepsTheWaitingReserveKinds(t *testing.T) {
 	ctx := context.Background()
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
 		Sessions:   &strikeSessions{byID: map[string]*SessionData{}},
 		Encounters: &strikeEncounters{byID: map[string]*encounter.EncounterData{}},

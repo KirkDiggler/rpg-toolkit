@@ -27,7 +27,7 @@ import (
 // composition would hand over the day sight stops being mutual.
 func TestASeenRefusalNamesNobodyThePlayerCannotSee(t *testing.T) {
 	ctx := context.Background()
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{}, TurnDriver: Pass{},
 		Sessions:   &strikeSessions{byID: map[string]*SessionData{}},
 		Encounters: &strikeEncounters{byID: map[string]*encounter.EncounterData{}},

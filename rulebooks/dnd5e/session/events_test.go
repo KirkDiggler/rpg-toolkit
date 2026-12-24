@@ -41,7 +41,7 @@ func (s *EventsTestSuite) SetupTest() {
 	s.characters = testCharacters()
 	s.stream = &fakeStream{}
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters, Acts: s.stream,
+		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters, Acts: session.Told(s.stream),
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
@@ -144,7 +144,7 @@ func (s *EventsTestSuite) TestNothingIsPublishedWhenTheSaveFails() {
 	encounters := &failingEncounters{fakeEncounters: newFakeEncounters()}
 	stream := &fakeStream{}
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: newFakeSessions(), Encounters: encounters, Characters: testCharacters(), Acts: stream,
+		Sessions: newFakeSessions(), Encounters: encounters, Characters: testCharacters(), Acts: session.Told(stream),
 	})
 	s.Require().NoError(err)
 
@@ -170,7 +170,7 @@ func (s *EventsTestSuite) TestNothingIsPublishedWhenTheSaveFails() {
 func (s *EventsTestSuite) TestDeliveryFailureDoesNotFailTheVerb() {
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
-		Acts: &failingStream{err: errBroken},
+		Acts: session.Told(&failingStream{err: errBroken}),
 	})
 	s.Require().NoError(err)
 
@@ -195,7 +195,7 @@ func (s *EventsTestSuite) TestDeliveryFailureDoesNotFailTheVerb() {
 // handed to a stream that chose to drop them.
 func (s *EventsTestSuite) TestDiscardingActsIsNotFailing() {
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters, Acts: session.DiscardActs{},
+		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters, Acts: session.Told(session.DiscardActs{}),
 	})
 	s.Require().NoError(err)
 
@@ -248,7 +248,7 @@ func (s *EventsTestSuite) TestDeliveryFailureNamesEachRefusingStream() {
 	for _, tc := range cases {
 		s.Run(tc.name, func() {
 			sessions, encounters := newFakeSessions(), newFakeEncounters()
-			mgr, err := session.NewManager(&session.Config{Record: tc.record, Acts: tc.acts, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+			mgr, err := session.NewManager(&session.Config{Record: tc.record, Acts: session.Told(tc.acts), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 				Sessions: sessions, Encounters: encounters, Characters: testCharacters(),
 			})
 			s.Require().NoError(err)
