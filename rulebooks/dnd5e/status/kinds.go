@@ -34,6 +34,10 @@ type Answer = effects.Answer[Do]
 // ModeDisadvantage. [Cancel] combines several. Its kind is "mode".
 type Mode struct {
 	Toward effects.Value `json:"toward,omitempty"`
+
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
 }
 
 // Bonus is an answer: it pushes a number up or down by Amount and Dice: a
@@ -75,6 +79,10 @@ type Bonus struct {
 	// the weapon's (sneak attack, divine favor); brutal critical's extra
 	// dice are not.
 	NoCrit bool `json:"no_crit,omitempty"`
+
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
 }
 
 // Steps picks a value by a number: the one written at the highest step
@@ -95,19 +103,35 @@ func (b Bonus) String() string { return fmt.Sprintf("{%d %s}", b.Amount, b.Dice)
 
 // Resistance is an answer to [Damaged]: the holder takes half. See
 // [Taken]. Its kind is "resistance".
-type Resistance struct{}
+type Resistance struct {
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
+}
 
 // Immunity is an answer to [Damaged]: the holder takes none. See [Taken].
 // Its kind is "immunity".
-type Immunity struct{}
+type Immunity struct {
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
+}
 
 // Vulnerability is an answer to [Damaged]: the holder takes double. See
 // [Taken]. Its kind is "vulnerability".
-type Vulnerability struct{}
+type Vulnerability struct {
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
+}
 
 // AutoFail is an answer: the roll fails without being rolled. Its kind is
 // "auto_fail".
-type AutoFail struct{}
+type AutoFail struct {
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
+}
 
 // Become is an answer to [Sheet]: while the status is held, the holder's
 // armor class, weapon and damage are these, not its own. Its kind is
@@ -127,6 +151,10 @@ type Reroll struct {
 	// fighting): bonus dice from other statuses are not rerolled. False
 	// rerolls every damage die.
 	Weapon bool `json:"weapon,omitempty"`
+
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
 }
 
 // Apply is a step: give the status called Status to someone. To is
@@ -312,6 +340,10 @@ const (
 // names it; [CannotAny] does the reading. Its kind is "cannot".
 type Cannot struct {
 	What []effects.Value `json:"what,omitempty"`
+
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
 }
 
 // Compelled is an answer on [Sheet], read by whoever drives the holder's
@@ -333,6 +365,10 @@ type Compelled struct {
 type Base struct {
 	Amount     int      `json:"amount,omitempty"`
 	AmountFrom []string `json:"amount_from,omitempty"`
+
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
 }
 
 // Use is an answer on [Wield], given while the holder's weapon attack is
@@ -352,6 +388,10 @@ type Use struct {
 	Dice    string          `json:"dice,omitempty"`
 	DiceBy  *Steps          `json:"dice_by,omitempty"`
 	Magical bool            `json:"magical,omitempty"`
+
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
 }
 
 // CritRange is an answer on [Attack]: a natural roll of From or more is a
@@ -361,6 +401,10 @@ type Use struct {
 type CritRange struct {
 	From       int    `json:"from,omitempty"`
 	FromNumber string `json:"from_number,omitempty"`
+
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
 }
 
 // Count is a step: start a count of Rounds world rounds for the status
@@ -530,6 +574,34 @@ var kinds = []kind{
 	kindOf[Compelled]("compelled"),
 	kindOf[Count]("count"),
 }
+
+// LabelOf is the words a player is shown for the source of the answer d,
+// or "" when it names none and the status's title stands. An answer names
+// a source on a roll's mode, a bonus, a damage multiplier, an automatic
+// failure, a reroll, an armor class base, a wield, a critical range or a
+// thing taken away ([Mode], [Bonus], [Resistance], [Immunity],
+// [Vulnerability], [AutoFail], [Reroll], [Base], [Use], [CritRange],
+// [Cannot]); each carries a Label for a status that names its cases more
+// finely than its title (prone's "Prone target within 5 feet"). Every
+// other do is "".
+func LabelOf(d Do) string {
+	if l, ok := d.(interface{ label() string }); ok {
+		return l.label()
+	}
+	return ""
+}
+
+func (d Mode) label() string          { return d.Label }
+func (d Bonus) label() string         { return d.Label }
+func (d Resistance) label() string    { return d.Label }
+func (d Immunity) label() string      { return d.Label }
+func (d Vulnerability) label() string { return d.Label }
+func (d AutoFail) label() string      { return d.Label }
+func (d Reroll) label() string        { return d.Label }
+func (d Base) label() string          { return d.Label }
+func (d Use) label() string           { return d.Label }
+func (d CritRange) label() string     { return d.Label }
+func (d Cannot) label() string        { return d.Label }
 
 // kindNamed is the kind called name.
 func kindNamed(name string) (kind, bool) {

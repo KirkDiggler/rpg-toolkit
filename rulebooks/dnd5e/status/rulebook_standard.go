@@ -41,17 +41,17 @@ var standardProne = Status{
 	Effects: []Effect{
 		{
 			Name: "on the floor", On: []effects.Subject{Attack},
-			Do: []Do{Mode{Toward: ModeDisadvantage}},
+			Do: []Do{Mode{Toward: ModeDisadvantage, Label: "Prone attacker"}},
 		},
 		{
 			Name: "stood over", On: []effects.Subject{Attacked},
 			When: []effects.When{{FacetWithin5ft: {Yes}}},
-			Do:   []Do{Mode{Toward: ModeAdvantage}},
+			Do:   []Do{Mode{Toward: ModeAdvantage, Label: "Prone target within 5 feet"}},
 		},
 		{
 			Name: "shot at lying down", On: []effects.Subject{Attacked},
 			When: []effects.When{{FacetWithin5ft: {No}}},
-			Do:   []Do{Mode{Toward: ModeDisadvantage}},
+			Do:   []Do{Mode{Toward: ModeDisadvantage, Label: "Prone target beyond 5 feet"}},
 		},
 	},
 }

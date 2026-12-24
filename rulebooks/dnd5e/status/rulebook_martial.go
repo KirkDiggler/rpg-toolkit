@@ -162,11 +162,11 @@ var martialRecklessAttack = Status{
 		{
 			Name: "reckless", On: []effects.Subject{Attack},
 			When: []effects.When{{FacetReach: {Melee}, FacetOpportunity: {No}}},
-			Do:   []Do{Mode{Toward: ModeAdvantage}},
+			Do:   []Do{Mode{Toward: ModeAdvantage, Label: "Reckless Attack"}},
 		},
 		{
 			Name: "exposed", On: []effects.Subject{Attacked},
-			Do: []Do{Mode{Toward: ModeAdvantage}},
+			Do: []Do{Mode{Toward: ModeAdvantage, Label: "Target is reckless"}},
 		},
 	}...),
 }
