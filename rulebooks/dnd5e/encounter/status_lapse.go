@@ -20,8 +20,9 @@ import (
 //
 // THE ENCOUNTER NEVER SEES A STATUS ENDING. A timer whose status already ended
 // another way fires harmlessly: no rules part reacts to it. The host owns
-// the names and decides when to arm a timer, replace that count's timer, or
-// clear all counts of the application so none can end a later giving.
+// the names and decides when to arm a timer, replace that count's timer,
+// stop one count, or clear all counts of the application so none can end a
+// later giving.
 
 const (
 	minStatusLapseRounds = 1
@@ -92,19 +93,55 @@ func (e *Encounter) ArmStatusLapse(in *ArmStatusLapseInput) error {
 }
 
 // ClearStatusLapseInput is [Encounter.ClearStatusLapse]'s input.
+//
+// With Member and Count both empty it clears every timer of Application.
+// With both set it stops that one count and nothing else. One without the
+// other is refused.
 type ClearStatusLapseInput struct {
-	// Application identifies all the timers to take off, including its own count.
+	// Application identifies the timers to take off: all of them, including
+	// its own count, unless Member and Count name one.
 	Application string
+	// Member is the holder of the one count to stop. Empty, with Count
+	// empty, clears every count of Application; set, Count must be set too.
+	Member MemberID
+	// Count is the host's opaque name of the one count to stop, the count
+	// ArmStatusLapse armed it under. Empty, with Member empty, clears every
+	// count of Application; set, Member must be set too. The giving's own
+	// count (empty name) is stopped only by the clear-all.
+	Count string
 }
 
-// ClearStatusLapse takes every timer of an application off, so a stale count
-// can never end a later giving of the same status. An application with no
-// timers is no error.
+// ClearStatusLapse takes timers of an application off, so a stale count can
+// never end a later giving of the same status. With neither Member nor Count
+// it takes every timer of the application. With both it stops only the timer
+// of that count, held by that member, and every other count of the
+// application keeps running and lapses on time. Neither form announces a
+// lapse, and an application or count with no timer is no error. A clearing
+// changes only the saved timers ([EncounterData]'s lapses), as the clear-all
+// does; it writes no beat.
 //
-// Errors: [ErrNilInput].
+// Errors: [ErrNilInput]; [ErrInvalidData] when only one of Member and Count is
+// set, or when the named count is running under another member.
 func (e *Encounter) ClearStatusLapse(in *ClearStatusLapseInput) error {
 	if in == nil {
 		return fmt.Errorf("clear status lapse: %w", ErrNilInput)
+	}
+	if (in.Member == "") != (in.Count == "") {
+		return fmt.Errorf("clear status lapse %q: stopping one count needs both a member and a count, given member %q and count %q: %w",
+			in.Application, in.Member, in.Count, ErrInvalidData)
+	}
+	if in.Count != "" {
+		key := lapseKey(in.Application, in.Count)
+		d, running := e.lapseAt[key]
+		if !running {
+			return nil
+		}
+		if d.Member != in.Member {
+			return fmt.Errorf("clear status lapse %q: count %q is held by %q, not %q: %w",
+				in.Application, in.Count, d.Member, in.Member, ErrInvalidData)
+		}
+		e.disarmLapse(key)
+		return nil
 	}
 	for key, d := range e.lapseAt {
 		if d.Application == in.Application {
