@@ -20,9 +20,11 @@ import (
 // On the statuses path the word is the root's ("given", "expired"), and the rest
 // is read where the statuses path tells it (ending-reasons map, ruling B):
 //
-//   - given: which status's giving ended it is the status the test's own verb
-//     gave, read from the told story (the giving's row stands before the
-//     ending's) or from the verb the test played.
+//   - given: an ending heard on a giving is told "given_<status>" on both
+//     paths (the courier names the giving, spine f73336ef: until session pins
+//     it, the statuses path tells "given" and these rows fail there). A count
+//     halved to nothing by a giving is "given" on the statuses path. Which
+//     giving it was is also pinned by the test's own verb and story rows.
 //   - expired: which count lapsed is the lapse the session armed, read by its
 //     count name from the lapses saved around the ending ([endedCounts]).
 //
@@ -49,15 +51,19 @@ var (
 	endsAfterCoffee = ending{legacy: "rounds_after_given_coffee", word: string(status.ReasonExpired), count: "after-given"}
 	// endsAfterBell is endsAfterCoffee for a bell.
 	endsAfterBell = ending{legacy: "rounds_after_given_bell", word: string(status.ReasonExpired), count: "after-given"}
-	// endsGivenCoffee is a status ended by coffee being given, or by a count
-	// coffee halved to nothing.
-	endsGivenCoffee = ending{legacy: "given_coffee", word: string(status.ReasonGiven)}
+	// endsGivenCoffee is a status ended by coffee being given
+	// (ends_when_given: coffee).
+	endsGivenCoffee = givenEnding("coffee")
+	// endsHalvedByCoffee is a status whose count coffee halved to nothing
+	// (rounds_halve_when_given: coffee): the legacy path names the coffee, the
+	// statuses path hears it on the lapse and says "given".
+	endsHalvedByCoffee = ending{legacy: "given_coffee", word: string(status.ReasonGiven)}
 )
 
-// givenEnding is a status ended by a giving of the status id, as both systems
-// tell it.
+// givenEnding is a status ended by a giving of the status id: "given_<id>" on
+// both paths (the statuses path from the courier pin, spine f73336ef).
 func givenEnding(id string) ending {
-	return ending{legacy: "given_" + id, word: string(status.ReasonGiven)}
+	return ending{legacy: "given_" + id, word: "given_" + id}
 }
 
 // reason is the word holder's ending is told with: the legacy word while the

@@ -249,24 +249,40 @@ type castSheets struct {
 // refused. Nil when the mover is read from its conditions or cannot be read,
 // so the refusal is translated as it came.
 func (s moverSeam) heldMover(ctx context.Context, cast []resolution.Participant, mover string) error {
-	game, err := s.scope.game()
-	if err != nil || game == nil {
+	reads, ok := castHeldReads(ctx, s.scope, cast, mover)
+	if !ok {
 		return nil
+	}
+	return &CannotMoveError{Member: mover, HeldBy: reads.cannotMove}
+}
+
+// castHeldReads is what member's held statuses take away
+// ([statusSheet.heldReads]), read from the cast a call was refused with, for
+// telling a statuses-path refusal by the names the legacy path tells it with.
+// ok is false when the verb has no game, member is not in the cast, is read
+// from its conditions ([readsStatuses]), or cannot be read: the refusal is
+// then translated as it came.
+func castHeldReads(
+	ctx context.Context, scope *writeScope, cast []resolution.Participant, member string,
+) (heldReads, bool) {
+	game, err := scope.game()
+	if err != nil || game == nil {
+		return heldReads{}, false
 	}
 	for _, p := range cast {
 		switch {
-		case p.Character != nil && p.Character.ID == mover:
-		case p.Monster != nil && p.Monster.ID == mover:
+		case p.Character != nil && p.Character.ID == member:
+		case p.Monster != nil && p.Monster.ID == member:
 		default:
 			continue
 		}
 		read, err := participantStatuses(ctx, p, game)
 		if err != nil || read == nil {
-			return nil
+			return heldReads{}, false
 		}
-		return &CannotMoveError{Member: mover, HeldBy: read.heldReads().cannotMove}
+		return read.heldReads(), true
 	}
-	return nil
+	return heldReads{}, false
 }
 
 // sheetsByID indexes the cast this call already gathered, so answering a

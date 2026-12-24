@@ -254,10 +254,10 @@ func TestCoffeeRoundsWithOneLeftEndsInTheCupVerb(t *testing.T) {
 	s.givenBy("alice", "drink-coffee")
 	require.Zero(t, s.encs.byID[s.run].Clock.HighWater, "no clock advance hid the same-verb lapse")
 	require.Equal(t, 1, s.holds("alice", coffeeName), "the cup still lands")
-	checkDrunkEnding(t, s, endsGivenCoffee)
-	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, drunkName, endsGivenCoffee))
+	checkDrunkEnding(t, s, endsHalvedByCoffee)
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, drunkName, endsHalvedByCoffee))
 	s.wait("alice")
-	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, drunkName, endsGivenCoffee), endedRow(t, s, coffeeName, endsRoundsPassed))
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, drunkName, endsHalvedByCoffee), endedRow(t, s, coffeeName, endsRoundsPassed))
 }
 
 func TestCoffeeRoundsImmediateScaleAndNamedCountOnTheSameCup(t *testing.T) {
@@ -265,13 +265,13 @@ func TestCoffeeRoundsImmediateScaleAndNamedCountOnTheSameCup(t *testing.T) {
 	// before the next change is applied, so the landing must read it first.
 	s := newCoffeeRounds(t, halfCoffee+afterCoffee, 1)
 	s.givenBy("alice", "drink-ale", "drink-coffee")
-	checkDrunkEnding(t, s, endsGivenCoffee)
-	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, drunkName, endsGivenCoffee))
+	checkDrunkEnding(t, s, endsHalvedByCoffee)
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, drunkName, endsHalvedByCoffee))
 	for range 4 {
 		s.wait("alice")
 	}
-	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, drunkName, endsGivenCoffee), endedRow(t, s, coffeeName, endsRoundsPassed))
-	checkDrunkEnding(t, s, endsGivenCoffee)
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, drunkName, endsHalvedByCoffee), endedRow(t, s, coffeeName, endsRoundsPassed))
+	checkDrunkEnding(t, s, endsHalvedByCoffee)
 }
 
 func TestCoffeeRoundsSecondFreshCupDoesNotMoveTheNamedDeadline(t *testing.T) {

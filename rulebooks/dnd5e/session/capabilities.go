@@ -129,6 +129,23 @@ func (m *Manager) resolve(ctx context.Context, scope *writeScope, ask resolution
 		return nil, err
 	}
 
+	// STAGED FOR THE COURIER PIN (spine f73336ef, resolution.ErrCannotAct,
+	// wrapped in ErrCannotPay): once session pins it, a payment a held
+	// status refuses is told as the legacy path tells it, before
+	// translateResolution reads ErrCannotPay:
+	//
+	//	out, err := resolution.Resolve(ctx, in)
+	//	if err != nil && ask.Cost != nil && errors.Is(err, resolution.ErrCannotAct) {
+	//		if reads, ok := castHeldReads(ctx, scope, ask.Participants, ask.Cost.PayerID); ok {
+	//			return nil, &CannotActError{Member: ask.Cost.PayerID, HeldBy: reads.cannotAct}
+	//		}
+	//	}
+	//	return out, err
+	//
+	// with an arm in translateResolution before ErrCannotPay
+	// (errors.Is(err, resolution.ErrCannotAct) → ErrCannotAct), a row in
+	// translate_internal_test.go, and HoldStatusLiveSuite's twin for an
+	// asleep payer refused an attack as *CannotActError.
 	return resolution.Resolve(ctx, in)
 }
 
