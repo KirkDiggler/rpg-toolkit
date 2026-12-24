@@ -139,9 +139,7 @@ func (m *castMachine) statusPose(err error, phase castPhase, hearer string, inde
 	ask := stop.ask
 	if saving {
 		state.Save, state.Pools, state.NoEffect = save.open, save.pools, save.noEffect
-		if save.open.Test.Die != nil {
-			ask.Total = save.open.Test.Die.Total
-		}
+		ask = askAt(ask, save.open.Test)
 	}
 	frozen, err := writeFrozen(machineCastStatus, PauseStatusOffer, state)
 	if err != nil {

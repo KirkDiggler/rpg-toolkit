@@ -607,10 +607,7 @@ func (m *strikeMachine) statusPaused(err error) (Step, error) {
 	if err != nil {
 		return nil, err
 	}
-	ask := stop.ask
-	if st.pending != nil && st.pending.Die != nil {
-		ask.Total = st.pending.Die.Total
-	}
+	ask := askAt(stop.ask, st.pending)
 	return Pause{Kind: PauseStatusOffer, Ask: ask, Cost: stop.cost, Frozen: frozen}, nil
 }
 

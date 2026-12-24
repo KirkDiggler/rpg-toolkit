@@ -109,9 +109,7 @@ func (p *pendingProbe) paused(c *courier, err error) (Step, error) {
 	if err != nil {
 		return nil, err
 	}
-	ask := stop.ask
-	ask.Total = p.test.Die.Total
-	return Pause{Kind: PauseStatusOffer, Ask: ask, Cost: stop.cost, Frozen: frozen}, nil
+	return Pause{Kind: PauseStatusOffer, Ask: askAt(stop.ask, p.test), Cost: stop.cost, Frozen: frozen}, nil
 }
 
 // pauseSite is the site the frozen pause is tested with, beside the

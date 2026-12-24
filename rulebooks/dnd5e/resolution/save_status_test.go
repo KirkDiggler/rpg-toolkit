@@ -230,6 +230,10 @@ func (s *SaveCourierTestSuite) TestAnOfferNoChooserAnswersPausesTheSave() {
 			s.Equal(PauseStatusOffer, out.Posed.Kind)
 			s.Equal(heroID, out.Posed.Ask.Audience)
 			s.Equal(plain.Total, out.Posed.Ask.Total, "the ask carries the total the die made")
+			s.Equal(8, out.Posed.Ask.Roll)
+			s.Require().NotNil(out.Posed.Ask.Calculation, "a posed roll shows its arithmetic")
+			s.Equal(plain.Calculation.Components, out.Posed.Ask.Calculation.Components,
+				"the d20 and the ability's part, as the settled save would show them")
 			s.Nil(out.Outcome, "nothing is settled while the offer is open")
 		})
 	}

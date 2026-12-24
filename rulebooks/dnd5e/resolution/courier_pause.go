@@ -12,6 +12,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -35,6 +36,19 @@ import (
 type StatusChooser interface {
 	// Choose answers ask, the offer as a pause would put it.
 	Choose(ctx context.Context, ask Ask) (answer Answer, ok bool)
+}
+
+// askAt is ask with the roll t stands at, when its die is thrown: the
+// face, the total the offer would join, and the arithmetic so far, as the
+// legacy posed window shows it ([Ask.Calculation]). Before the die it is
+// ask as it is.
+func askAt(ask Ask, t *pendingTest) Ask {
+	if t == nil || t.Die == nil {
+		return ask
+	}
+	ask.Roll, ask.Total = t.Die.Face, t.Die.Total
+	ask.Calculation = dnd5eEvents.CloneRollCalculation(t.Die.Calc)
+	return ask
 }
 
 // takeEveryOffer takes every offer put to it, at once. It is no door's

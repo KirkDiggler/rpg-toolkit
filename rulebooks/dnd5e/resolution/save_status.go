@@ -205,10 +205,7 @@ func (m *saveMachine) statusPose(c *courier, open *openTest, err error) (Step, e
 	if err != nil {
 		return nil, err
 	}
-	ask := stop.ask
-	if open.Test.Die != nil {
-		ask.Total = open.Test.Die.Total
-	}
+	ask := askAt(stop.ask, open.Test)
 	return Pause{Kind: PauseStatusOffer, Ask: ask, Cost: stop.cost, Frozen: frozen}, nil
 }
 

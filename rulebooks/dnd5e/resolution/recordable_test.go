@@ -34,6 +34,7 @@ var (
 	encounterCompType   = reflect.TypeOf(encounter.RollComponent{})
 	encounterSaveType   = reflect.TypeOf(encounter.CastSave{})
 	strikeType          = reflect.TypeOf(StrikeOutcome{})
+	askType             = reflect.TypeOf(Ask{})
 )
 
 // unrecordable is every reason encounter would refuse a roll the call
@@ -49,6 +50,9 @@ var (
 //   - Every save encounter is told ([encounter.CastSave]) and every strike
 //     agrees with its calculation: the roll is the d20's subtotal and the
 //     total its total.
+//   - A posed pause that asks about a roll shows its arithmetic: an
+//     [Ask] with a roll or a total carries a calculation that agrees
+//     with them (a host refuses to open a posed roll's window without one).
 func unrecordable(out any) []string {
 	v := reflect.ValueOf(out)
 	if v.Kind() != reflect.Pointer || v.IsNil() {
@@ -67,6 +71,21 @@ func unrecordable(out any) []string {
 		}
 	}
 	return problems
+}
+
+// checkAsk is the reason a posed ask about a roll would not show its
+// arithmetic, or "".
+func checkAsk(ask Ask) string {
+	if ask.Roll == 0 && ask.Total == 0 {
+		return ""
+	}
+	if ask.Calculation == nil {
+		return fmt.Sprintf("asks about a roll of %d (total %d) and shows no calculation", ask.Roll, ask.Total)
+	}
+	if ask.Calculation.Total != ask.Total {
+		return fmt.Sprintf("total %d, calculation %d", ask.Total, ask.Calculation.Total)
+	}
+	return ""
 }
 
 // walkRecordable checks v at path and everything it holds.
@@ -101,6 +120,10 @@ func walkRecordable(v reflect.Value, path string, seen map[uintptr]bool, problem
 	}
 
 	switch v.Type() {
+	case askType:
+		if problem := checkAsk(v.Interface().(Ask)); problem != "" {
+			*problems = append(*problems, path+": "+problem)
+		}
 	case eventsCalcType:
 		calc := v.Interface().(dnd5eEvents.RollCalculation)
 		checkCalculation(encounterRollCalculation(&calc), path, problems)
@@ -216,4 +239,15 @@ func (s *RecordableTestSuite) TestAnAnonymousPartIsRefusedWhereEncounterRefusesI
 		d20, {Source: dnd5eEvents.RollSource{Ref: refs.Weapons.Longsword(), Name: "Longsword"}, Modifier: &five},
 	})}
 	s.Empty(unrecordable(&Output{Outcome: named}))
+}
+
+// TestAPosedRollWithNoArithmeticIsRefused: a pause asking about a roll
+// with no calculation is a window the host refuses to open.
+func (s *RecordableTestSuite) TestAPosedRollWithNoArithmeticIsRefused() {
+	out := &Output{Posed: &Pause{Kind: PauseStatusOffer, Ask: Ask{Audience: "a", Roll: 8, Total: 10}}}
+	s.Require().Len(unrecordable(out), 1)
+	s.Contains(unrecordable(out)[0], "shows no calculation")
+
+	out.Posed.Ask.Roll, out.Posed.Ask.Total = 0, 0
+	s.Empty(unrecordable(out), "an ask before any die shows nothing to add up")
 }

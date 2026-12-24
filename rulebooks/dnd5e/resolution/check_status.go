@@ -153,10 +153,7 @@ func statusCheckPose(cast *Participants, f *frozenCheckStatus, err error) (*Chec
 	if err != nil {
 		return nil, err
 	}
-	ask := stop.ask
-	if f.Open.Test.Die != nil {
-		ask.Total = f.Open.Test.Die.Total
-	}
+	ask := askAt(stop.ask, f.Open.Test)
 	if err := c.writeBack(cast); err != nil {
 		return nil, err
 	}

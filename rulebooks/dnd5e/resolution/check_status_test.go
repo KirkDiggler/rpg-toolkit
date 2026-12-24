@@ -265,3 +265,36 @@ func (s *CheckCourierTestSuite) TestABystandersStatusChangesNoCheck() {
 	s.Equal(plain.Result.Total, out.Result.Total, "nothing the bystander holds joins")
 	s.Empty(unrecordable(out))
 }
+
+// TestAGuidancePauseShowsItsArithmeticAndTheTakeAddsTheDie: the check
+// paused at Guidance shows the roll as it stands, the d20 (named for the
+// approach) and the sheet's part (named for the approach too), and the
+// face and the total; taken, the resumed check's calculation is that one
+// with Guidance's d4 after it.
+func (s *CheckCourierTestSuite) TestAGuidancePauseShowsItsArithmeticAndTheTakeAddsTheDie() {
+	paused := s.guidedPause(nil)
+	ask := paused.Posed.Ask
+	s.Require().NotNil(ask.Calculation, "a posed roll shows its arithmetic")
+	s.Equal(8, ask.Roll)
+	s.Equal(ask.Total, ask.Calculation.Total)
+	parts := ask.Calculation.Components
+	s.Require().Len(parts, 2, "the d20 and the sheet's part, nothing offered yet")
+	s.Require().NotNil(parts[0].Dice)
+	s.Equal(20, parts[0].Dice.DieSize)
+	s.Equal(8, parts[0].Dice.Subtotal)
+	s.Require().NotNil(parts[1].Modifier, "the sheet's part")
+	for _, part := range parts {
+		s.Require().NotNil(part.Source.Ref, "every part carries its ref")
+		s.NotEmpty(part.Source.Name)
+	}
+
+	taken, err := s.answerCheck(paused, Take(""))
+	s.Require().NoError(err)
+	got := taken.Calculation.Components
+	s.Require().Len(got, 3)
+	s.Equal(parts, got[:2], "the pause's arithmetic, unchanged")
+	s.Equal(status.RefOf("guided").String(), got[2].Source.Ref.String(), "then Guidance's die")
+	s.Require().NotNil(got[2].Dice)
+	s.Equal(4, got[2].Dice.DieSize)
+	s.Equal(ask.Total+2, taken.Calculation.Total)
+}
