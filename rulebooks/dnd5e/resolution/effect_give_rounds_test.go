@@ -109,3 +109,31 @@ func (s *EffectGiveRoundsTestSuite) TestAThingsRoundsAreTheGivingsCountAndItsLap
 		"the giving's rounds are up, and the status ends")
 	s.Empty(statusesOf(ended, activationFighterID))
 }
+
+// TestAThingsRoundsEndAStatusWithNoRoundsOfItsOwn: Bull's strength
+// compiled with no until of its own (the trial's tonic: "a status's own
+// count never ends it") still ends when the thing's count of rounds
+// lapses. The root gives every status that holds something the lapse of
+// [status.CountRounds], so the thing's ten rounds, the only count asked
+// for, end it as expired.
+func (s *EffectGiveRoundsTestSuite) TestAThingsRoundsEndAStatusWithNoRoundsOfItsOwn() {
+	compiled, err := status.CompileStatus(&status.CompileInput{ID: bullsID, Status: json.RawMessage(bullsBlock)})
+	s.Require().NoError(err)
+	site, err := json.Marshal(compiled.Site)
+	s.Require().NoError(err)
+	s.scenes.game = s.scenes.gameOf(string(site))
+	data := s.fixtures.holder(s.fixtures.tonic(tonicItem, 1))
+	data.Conditions = nil
+
+	out := s.use(data)
+
+	s.Equal([]StatusRoundCountChange{
+		{Member: activationFighterID, ApplicationID: tonicLink, CountName: status.CountRounds, Rounds: bullsRounds},
+	}, out.StatusRoundCountChanges, "the thing's rounds are the only count")
+
+	ended := s.lapse(status.CountRounds, statusesOf(out, activationFighterID))
+
+	s.Equal([][3]string{{activationFighterID, ref(bullsID), string(status.ReasonExpired)}}, boundaryEnded(ended),
+		"the thing's rounds are up, and the status ends")
+	s.Empty(statusesOf(ended, activationFighterID))
+}

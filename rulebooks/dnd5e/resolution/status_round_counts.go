@@ -16,6 +16,12 @@ import (
 // Otherwise the caller scales the giving's unnamed count by Numerator over
 // Denominator, rounding down when RoundDown is set. If no rounds remain, the
 // caller sends back a Lapse for that count with Cause. Resolution keeps no time.
+//
+// OutsideFight marks a beginning the host starts only for a member outside
+// a fight ([status.Count] OutsideFight): for a member in a fight's turn
+// order the host starts nothing, since that member's own turn ends the
+// status. Whoever keeps world time knows which clock the member is on;
+// resolution does not, and passes the mark through.
 type StatusRoundCountChange struct {
 	Member        string
 	ApplicationID string
@@ -25,6 +31,7 @@ type StatusRoundCountChange struct {
 	Denominator   int
 	RoundDown     bool
 	Cause         string
+	OutsideFight  bool
 }
 
 // NextTurnAwaited records a status waiting for Member's next turn, announced
@@ -77,7 +84,7 @@ func (c *courier) count(s sourced, n status.Count, at courierEvent) error {
 	case n.Rounds <= 0:
 		return fmt.Errorf("%w: %s's %s counts %q for %d rounds", ErrBadStep, s.Holder, s.Status, n.Name, n.Rounds)
 	default:
-		change.Rounds = n.Rounds
+		change.Rounds, change.OutsideFight = n.Rounds, n.OutsideFight
 	}
 	c.cast.counts = append(c.cast.counts, change)
 	return nil
