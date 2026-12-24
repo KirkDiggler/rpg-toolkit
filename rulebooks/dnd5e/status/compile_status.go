@@ -21,6 +21,14 @@ var ErrStatusGap = errors.New("status: the new status shape cannot yet say this"
 
 // KeptSuffix is added to a status's id to name the record its giver keeps
 // when the status is `kept_by: giver` (see [CompileStatusOutput]).
+//
+// The courier's contract: it gives the record (<id>-kept) to the giver
+// only after the receiver has taken the status, and only when the receiver
+// then holds a status under the giving's link. A giving the receiver did
+// not take — a second giving its again ignores, one refused — gives no
+// record: a record kept for nothing would hold its keeper's concentration
+// or group, and end only by its own endings. The receiver's status is
+// given first, then the record, under the one link.
 const KeptSuffix = "-kept"
 
 // ConcentratingID is the id of the one status a keeper holds while keeping
@@ -29,6 +37,14 @@ const KeptSuffix = "-kept"
 // its link. [CompileStatus] adds it to the site of every status that writes
 // concentration.
 const ConcentratingID = "concentrating"
+
+// GroupPrefix is added to a group's name to name the one status a keeper
+// holds for the giving of that group it keeps (`one_at_a_time`). Its again
+// is replace, so a second giving of the group by the same keeper ends the
+// first; as it ends it ends everything that carries its link. Each keeper
+// holds its own, so two keepers never compete. [CompileStatus] adds it to
+// the site of every status that writes one_at_a_time.
+const GroupPrefix = "group-"
 
 // LinkHole and AbilityHole are the holes a compiled status may leave for
 // its giving to fill: the giving's link (a kept status and a status kept by
@@ -73,8 +89,9 @@ type CompileStatusOutput struct {
 	KeeperID string
 	Keeper   json.RawMessage
 	// Site is every entry above by id, with the concentrating status
-	// ([ConcentratingID]) when the status writes concentration, ready to
-	// join a [GameInput]'s Site.
+	// ([ConcentratingID]) when the status writes concentration and the
+	// group's status ([GroupPrefix]) when it writes one_at_a_time, ready
+	// to join a [GameInput]'s Site.
 	Site map[string]json.RawMessage
 }
 
@@ -84,8 +101,8 @@ type CompileStatusOutput struct {
 // refuses, with the same [Refusal], except the old engine's own check of
 // the library it does not build (the new status is checked by [Decode]
 // instead). It also refuses, wrapping [ErrStatusGap], the words the new
-// shape cannot yet say: turns_halve_when_given, rounds_halve_when_given and
-// one_at_a_time.
+// shape cannot yet say: turns_halve_when_given (it waits on a halving
+// amount in the leaf's pools).
 //
 // The words map as follows. name is the Title. again "ignored" is
 // [effects.Ignore] and "starts over" [effects.Replace] (Taken is heard
@@ -99,11 +116,16 @@ type CompileStatusOutput struct {
 // [Show] on appearance; a when's ability and attack the facts ability and
 // reach. Each maintenance rule is an ending, with its word's reason:
 // ends_on on its event (rest on either rest, damaged on hurt, next turn on
-// the holder's turn start or a one-round count), ends_when_given on given,
+// the holder's turn start or a one-round count, in or out of a fight),
+// ends_when_given on given,
 // ends_after_given a count that starts on given (turns a resource the
-// holder's turn ends drain, rounds a [Count]), save_when an [AskSave] and
+// holder's turn ends drain, ending with its word's reason on the turn end
+// that takes the last, rounds a [Count]), rounds_halve_when_given a
+// [Count] Halve of the giving's rounds on given (halved to nothing, it
+// ends as given), save_when an [AskSave] and
 // an ending on its result, concentration an [Apply] of the concentrating
-// status under the giving's link. The input's Until adds a count of rounds
+// status under the giving's link, one_at_a_time an Apply of the group's
+// status ([GroupPrefix]) the same way. The input's Until adds a count of rounds
 // ([Count] on Taken, ended on [Lapsed]), a count of turns (a resource the
 // holder's turn ends drain), and a save to throw it off at each turn end.
 func CompileStatus(in *CompileInput) (*CompileStatusOutput, error) {
@@ -145,14 +167,6 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 	if len(c.turnHalves.paths) > 0 {
 		return nil, gap(c.turnHalves.paths[0], wordTurnsHalve,
 			"an amount of half of what a resource has left, an odd number rounding down (pools.Amount is N, All or From)")
-	}
-	if len(c.roundHalves.paths) > 0 {
-		return nil, gap(c.roundHalves.paths[0], wordRoundsHalve,
-			"a step that halves what is left of a running count of world rounds, by the count's name (no kind does)")
-	}
-	if c.group != "" {
-		return nil, gap(c.groupAt, wordOneAtATime,
-			"an again keyed by a group and its keeper; the leaf keys a second giving by the status's name alone")
 	}
 	out := &CompileStatusOutput{Name: c.name, Site: map[string]json.RawMessage{}}
 	held := Status{Title: c.name, Fleeting: c.holdsNothing}
@@ -208,6 +222,11 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 			return nil, err
 		}
 	}
+	if c.group != "" {
+		if _, err := add(GroupPrefix+c.group, groupKeeper(c.group)); err != nil {
+			return nil, err
+		}
+	}
 	// The rules' own check of what was written, holes and all.
 	g, err := NewGame(&GameInput{Site: out.Site})
 	if err == nil {
@@ -221,6 +240,31 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 	return out, nil
 }
 
+// groupKeeper is the status a keeper holds for the one giving of group it
+// keeps (one_at_a_time): a second of the group replaces it; as it ends, for
+// any reason, it ends everything on everyone that carries its link; and it
+// ends itself when nothing else carries its link.
+func groupKeeper(group string) Status {
+	return Status{Title: group, Again: effects.Replace,
+		Ends:    []effects.Ending{linkEmptied()},
+		Effects: []Effect{letsGo()}}
+}
+
+// linkEmptied is the ending of a keeper's status whose own link no one
+// else holds any more. LinkEnded is heard by every status its holder holds,
+// so the ending names its own link: another giving's link emptying is not
+// its own.
+func linkEmptied() effects.Ending {
+	return effects.Ending{Name: "nothing left", On: []effects.Subject{LinkEnded},
+		When: []effects.When{{FacetLink: {"$" + LinkHole}, FacetLeft: {"0"}}}, Why: ReasonMembersEmpty}
+}
+
+// letsGo is the effect of a keeper's status that, as it ends, ends
+// everything on everyone that carries its link.
+func letsGo() Effect {
+	return Effect{Name: "lets go", On: []effects.Subject{effects.Ends}, Do: []Do{End{Link: "$" + LinkHole, To: "everyone"}}}
+}
+
 // concentrating is the status a keeper holds while keeping something up by
 // concentration: hurt, it asks for a saving throw of 10 or half the damage,
 // the higher, with the ability its giving names; a failure, or dropping to
@@ -232,11 +276,12 @@ func concentrating() Status {
 			{Name: "lost", On: []effects.Subject{SaveResult},
 				When: []effects.When{{FacetFor: {ForConcentration}, FacetSave: {Failed}}}, Why: ReasonDamaged},
 			{Name: "down", On: []effects.Subject{DroppedToZero}, Why: ReasonDroppedToZero},
+			linkEmptied(),
 		},
 		Effects: []Effect{
 			{Name: "hit", On: []effects.Subject{Hurt}, Do: []Do{AskSave{To: "holder", Ability: "$" + AbilityHole,
 				DC: 10, DCFrom: NumberDamage, DCHalf: true, For: ForConcentration}}},
-			{Name: "lets go", On: []effects.Subject{effects.Ends}, Do: []Do{End{Link: "$" + LinkHole, To: "everyone"}}},
+			letsGo(),
 		}}
 }
 
@@ -375,6 +420,11 @@ func (c *compiler) ending(st *Status, key string, rounds int) error {
 		}
 		st.Resources[name] = pools.Resource{Max: max, Have: have}
 		st.EndsWhenEmpty = append(st.EndsWhenEmpty, name)
+		// The turn end that drains the last one ends it, with the word's
+		// reason: an ending heard on the same event reads the count before
+		// the drain, and its Why is reported in place of the leaf's emptied.
+		st.Ends = append(st.Ends, effects.Ending{Name: name + " runs out", On: []effects.Subject{TurnEnd},
+			When: []effects.When{{effects.Facet(name): {"1"}}}, Why: ReasonExpired})
 		drain := on(name+" counts", TurnEnd)
 		drain.When = []effects.When{{effects.Facet(name): {effects.Some}}}
 		drain.Change = pools.Change{Drain: map[string]pools.Amount{name: {N: 1}}}
@@ -389,7 +439,15 @@ func (c *compiler) ending(st *Status, key string, rounds int) error {
 		}
 		st.Ends = append(st.Ends, effects.Ending{Name: key, On: e.on, Why: e.why})
 		if beat == "turn_start" {
-			// Or, outside a fight, after one world round: a count of its own.
+			// Or after one world round: a count of its own, started in or
+			// out of a fight, and the courier holds none back. Whichever
+			// comes first ends it, both as next_turn. In a fight the
+			// holder's turn starts within the round, so the count wins only
+			// for a holder who takes no turn in it (not in its order), who
+			// should be let go after a round; and a count that lapses once
+			// the status is gone fires at nothing ([Count]). The old engine
+			// armed it only outside a fight; the status cannot know if one
+			// is on, and needs not.
 			starts := on(key+" starts", effects.Taken)
 			starts.Do = []Do{Count{Name: key, Rounds: 1}}
 			st.Effects = append(st.Effects, starts)
@@ -399,7 +457,7 @@ func (c *compiler) ending(st *Status, key string, rounds int) error {
 	case "end_when_given":
 		given, _ := params["given"].(string)
 		st.Ends = append(st.Ends, effects.Ending{Name: key, On: []effects.Subject{Given},
-			When: []effects.When{{FacetStatus: {effects.Value(given)}}}})
+			When: []effects.When{{FacetStatus: {effects.Value(given)}}}, Why: ReasonGiven})
 	case "end_after_given":
 		given, _ := params["given"].(string)
 		if n, ok := params[wordTurns].(int); ok {
@@ -429,6 +487,14 @@ func (c *compiler) ending(st *Status, key string, rounds int) error {
 		st.Effects = append(st.Effects, starts)
 		st.Ends = append(st.Ends, effects.Ending{Name: key, On: []effects.Subject{Lapsed},
 			When: []effects.When{{FacetCount: {effects.Value(key)}}}, Why: ReasonExpired})
+	case "one_at_a_time":
+		// The keeper takes the group's status under the giving's link; a
+		// second of the group replaces the first, which ends its link.
+		group, _ := params["group"].(string)
+		apply := on(key, effects.Taken)
+		apply.Do = []Do{Apply{Status: GroupPrefix + group, To: "holder", Link: "$" + LinkHole,
+			With: map[string]any{LinkHole: "$" + LinkHole}}}
+		st.Effects = append(st.Effects, apply)
 	case "concentration":
 		ability := string(abilities.CON)
 		if a, ok := params["ability"].(string); ok {
@@ -478,6 +544,19 @@ func (c *compiler) ending(st *Status, key string, rounds int) error {
 		starts := on(key+" starts", effects.Taken)
 		starts.Do = []Do{Count{Name: CountRounds, Rounds: rounds}}
 		st.Effects = append(st.Effects, starts)
+		for _, name := range c.roundHalves.names {
+			// rounds_halve_when_given: each giving of name halves what is
+			// left of the giving's rounds; halved to nothing, it ends with
+			// the giving's reason, ahead of the count's own ending.
+			halves := on(key+" halved by "+name, Given)
+			halves.When = []effects.When{{FacetStatus: {effects.Value(name)}}}
+			halves.Do = []Do{Count{Name: CountRounds, Halve: true}}
+			st.Effects = append(st.Effects, halves)
+		}
+		if len(c.roundHalves.names) > 0 {
+			st.Ends = append(st.Ends, effects.Ending{Name: key + " halved away", On: []effects.Subject{Lapsed},
+				When: []effects.When{{FacetCount: {CountRounds}, FacetHalved: {Yes}}}, Why: ReasonGiven})
+		}
 		st.Ends = append(st.Ends, effects.Ending{Name: key, On: []effects.Subject{Lapsed},
 			When: []effects.When{{FacetCount: {CountRounds}}}, Why: ReasonExpired})
 	case "duration":
@@ -486,10 +565,11 @@ func (c *compiler) ending(st *Status, key string, rounds int) error {
 		// The keeper's record: it ends when the last status sharing its
 		// link has left, and as it ends it ends every status that carries
 		// its link.
-		st.Ends = append(st.Ends, effects.Ending{Name: key, On: []effects.Subject{LinkEnded},
-			When: []effects.When{{FacetLeft: {"0"}}}, Why: ReasonMembersEmpty})
-		lets := on(key, effects.Ends)
-		lets.Do = []Do{End{Link: "$" + LinkHole, To: "everyone"}}
+		ending := linkEmptied()
+		ending.Name = key
+		st.Ends = append(st.Ends, ending)
+		lets := letsGo()
+		lets.Name = key
 		st.Effects = append(st.Effects, lets)
 	default:
 		return fmt.Errorf("%s: no new shape for the rule %q", key, part["kind"])

@@ -353,10 +353,18 @@ type CritRange struct {
 // nothing is fired if the status is gone. It is how a status lasts "N
 // rounds from when it was given": Count on [effects.Taken], and an ending
 // on Lapsed when count is Name. Its kind is "count".
+//
+// With Halve set it starts nothing: the count called Name the host is
+// already running for that status is halved, an odd number rounding down
+// (5 rounds left become 2). A count halved to nothing lapses at once, and
+// that Lapsed carries FacetHalved Yes (every other Lapsed carries it No),
+// so an ending can tell a count run out from one halved away. With no
+// such count running, a halving does nothing. A halving writes no Rounds.
 type Count struct {
 	Name       string `json:"name,omitempty"`
 	Rounds     int    `json:"rounds,omitempty"`
 	RoundsFrom string `json:"rounds_from,omitempty"`
+	Halve      bool   `json:"halve,omitempty"`
 }
 
 // LeaveAt is an answer: the holder is left at HP hit points instead of

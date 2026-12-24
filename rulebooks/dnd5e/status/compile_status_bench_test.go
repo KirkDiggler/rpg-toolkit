@@ -41,6 +41,9 @@ type compileStatusBench struct {
 	asked  map[string][]status.AskSave
 	acts   map[string][]status.Do
 	gone   map[string][]effects.Gone
+	// running is world time's counts on each holder, by name: what a
+	// Count step started, halved by a Count with Halve.
+	running map[string]map[string]int
 }
 
 // newCompileStatusBench compiles every status with CompileStatus into one
@@ -49,7 +52,7 @@ type compileStatusBench struct {
 func newCompileStatusBench(r *require.Assertions, authored ...compileStatusAuthored) *compileStatusBench {
 	b := &compileStatusBench{r: r, out: map[string]*status.CompileStatusOutput{}, held: map[string]status.Held{},
 		rolls: map[string][]int{}, counts: map[string][]status.Count{}, asked: map[string][]status.AskSave{},
-		acts: map[string][]status.Do{}, gone: map[string][]effects.Gone{}}
+		acts: map[string][]status.Do{}, gone: map[string][]effects.Gone{}, running: map[string]map[string]int{}}
 	site := map[string]json.RawMessage{}
 	for _, a := range authored {
 		out, err := status.CompileStatus(&status.CompileInput{ID: a.id, Status: json.RawMessage(a.doc), Until: a.until, AllowUnreleased: true})
@@ -143,37 +146,59 @@ func (b *compileStatusBench) carry(who string, dos []status.Do, numbers map[stri
 			b.hear(who, status.SaveResult, effects.Facts{status.FacetSave: result, status.FacetFor: do.For}, nil)
 		case status.Count:
 			b.counts[who] = append(b.counts[who], do)
+			b.count(who, do)
 		default:
 			b.acts[who] = append(b.acts[who], do)
 		}
 	}
 }
 
-// ended remembers what left who, and tells everyone else still holding
-// its link how many of that link they hold.
+// count is world time carrying out a Count for who: a count started, or
+// a running one halved, an odd number rounding down; halved to nothing it
+// lapses at once, with FacetHalved Yes.
+func (b *compileStatusBench) count(who string, do status.Count) {
+	if b.running[who] == nil {
+		b.running[who] = map[string]int{}
+	}
+	if !do.Halve {
+		b.running[who][do.Name] = do.Rounds
+		return
+	}
+	left, ok := b.running[who][do.Name]
+	if !ok {
+		return
+	}
+	left /= 2
+	b.running[who][do.Name] = left
+	if left == 0 {
+		delete(b.running[who], do.Name)
+		b.hear(who, status.Lapsed, effects.Facts{status.FacetCount: effects.Value(do.Name), status.FacetHalved: status.Yes}, nil)
+	}
+}
+
+// ended remembers what left who, and tells everyone still holding its link
+// how many statuses with that link others than they still hold (FacetLeft).
 func (b *compileStatusBench) ended(who string, gone []effects.Gone) {
 	b.gone[who] = append(b.gone[who], gone...)
 	for _, g := range gone {
 		if g.Link == "" {
 			continue
 		}
-		left := 0
-		var others []string
+		holding := map[string]int{}
+		total := 0
 		for _, m := range b.members() {
-			n := 0
 			for _, st := range b.held[m] {
 				if st.Link == g.Link {
-					n++
+					holding[m]++
+					total++
 				}
 			}
-			if m != who {
-				left += n
-			}
-			if n > 0 {
-				others = append(others, m)
-			}
 		}
-		for _, m := range others {
+		for _, m := range b.members() {
+			if holding[m] == 0 {
+				continue
+			}
+			left := total - holding[m]
 			b.hear(m, status.LinkEnded, effects.Facts{status.FacetLink: effects.Value(g.Link), status.FacetLeft: effects.Value(strconv.Itoa(left))}, nil)
 		}
 	}

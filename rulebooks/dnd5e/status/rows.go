@@ -139,6 +139,9 @@ func SayDo(do Do) string {
 		}
 		return fmt.Sprintf("critical on %d-20", do.From)
 	case Count:
+		if do.Halve {
+			return fmt.Sprintf("halves the count %s", do.Name)
+		}
 		if do.RoundsFrom != "" {
 			return fmt.Sprintf("counts %s rounds as %s", do.RoundsFrom, do.Name)
 		}

@@ -319,6 +319,9 @@ const (
 	FacetWhat effects.Facet = "what"
 	// FacetCount names the count that ran out, on Lapsed.
 	FacetCount effects.Facet = "count"
+	// FacetHalved is Yes on a Lapsed whose count a halving ([Count] Halve)
+	// took to nothing, and No on every other Lapsed.
+	FacetHalved effects.Facet = "halved"
 	// FacetRollKind is which d20 was rolled, on Rolled: RollAttack,
 	// RollSave or RollCheck.
 	FacetRollKind effects.Facet = "roll_kind"
@@ -452,7 +455,7 @@ var (
 		FacetTargetMarked, FacetTargetHurt, FacetSpell, FacetSave, FacetRoll, FacetChoice, FacetFor,
 		FacetStatus, FacetGiver, FacetWhose, FacetLink, FacetLeft, effects.Reason,
 		FacetCritical, FacetOpportunity, FacetOffHand, FacetUnarmed, FacetWeaponKind, FacetMonkWeapon,
-		FacetItem, FacetSlot, FacetShield, FacetWithin5ft, FacetWithin30ft, FacetTarget, FacetAttacker, FacetBy,
+		FacetItem, FacetSlot, FacetShield, FacetWithin5ft, FacetWithin30ft, FacetHalved, FacetTarget, FacetAttacker, FacetBy,
 		FacetHolderSeen, FacetTargetAlly, FacetBesideHolder, FacetHarms, FacetToZero,
 		FacetYourTurn, FacetWhat, FacetCount, FacetRollKind, FacetRadiant)
 )
@@ -583,6 +586,10 @@ const (
 	// ReasonBroken is a ward broken by its own holder (sanctuary ending
 	// on its holder's attack or harmful cast).
 	ReasonBroken effects.Value = "broken"
+	// ReasonGiven is a status ended by its holder being given another
+	// that ends it (ends_when_given, and a count of turns or rounds
+	// halved to nothing by a giving); the Given event names which.
+	ReasonGiven effects.Value = "given"
 )
 
 // reasons are the Why values an ending may write.
@@ -591,5 +598,5 @@ var reasons = map[effects.Value]bool{
 	ReasonRelocated: true, ReasonNextTurn: true, ReasonDroppedToZero: true, ReasonDamaged: true,
 	ReasonExpired: true, ReasonConsumed: true, ReasonDeparted: true, ReasonRecast: true,
 	ReasonMembersEmpty: true, ReasonNoCombatActivity: true, ReasonStoodUp: true, ReasonCured: true,
-	ReasonBroken: true,
+	ReasonBroken: true, ReasonGiven: true,
 }

@@ -123,7 +123,7 @@ func (s *CompileStatusStoriesSuite) TestDrunkSixTurns() {
 	s.Equal(1, b.held["Alice"][0].Resources["turns"].Have)
 	b.turnEnds("Alice", 1)
 	s.Empty(b.names("Alice"), "its turns ran out")
-	s.Equal(effects.Emptied, b.whys("Alice")["drunk"])
+	s.Equal(status.ReasonExpired, b.whys("Alice")["drunk"], "the word's reason, not the leaf's emptied")
 }
 
 func (s *CompileStatusStoriesSuite) TestTurnsRestEndsItFirst() {
@@ -313,7 +313,7 @@ func (s *CompileStatusStoriesSuite) TestAStatusThatOnlySilences() {
 func (s *CompileStatusStoriesSuite) TestNextTurnAwaitsItsOwnCount() {
 	b := s.bench(compileStatusAuthored{id: "shaken", doc: shaken})
 	b.give("Alice", "Alice", "shaken")
-	s.Equal([]status.Count{{Name: "ends-0", Rounds: 1}}, b.counts["Alice"], "outside a fight, one world round")
+	s.Equal([]status.Count{{Name: "ends-0", Rounds: 1}}, b.counts["Alice"], "one world round, in or out of a fight")
 	b.hear("Alice", status.Lapsed, effects.Facts{status.FacetCount: "ends-0"}, nil)
 	s.Empty(b.names("Alice"))
 	s.Equal(status.ReasonNextTurn, b.whys("Alice")["shaken"])
@@ -331,7 +331,7 @@ func (s *CompileStatusStoriesSuite) TestCurseLiftedByBlessing() {
 	s.Equal([]string{"cursed"}, b.names("Alice"), "a rest and a fight's end do not lift it")
 	b.give("Kathy", "Alice", "blessing-of-kathy")
 	s.Equal([]string{"blessing-of-kathy"}, b.names("Alice"))
-	s.Equal(effects.ByRule, b.whys("Alice")["cursed"])
+	s.Equal(status.ReasonGiven, b.whys("Alice")["cursed"])
 }
 
 func (s *CompileStatusStoriesSuite) TestBlessingFirst() {
@@ -591,7 +591,8 @@ func (s *CompileStatusStoriesSuite) TestTheSaveIsKeptThroughASaveAndALoad() {
 }
 
 // TestGapStories is every story whose status writes a word the new shape
-// cannot yet say: CompileStatus refuses it with the gap, at the word.
+// cannot yet say: CompileStatus refuses it with the gap, at the word. Only
+// turns_halve_when_given is left; it waits on the leaf's halving amount.
 func (s *CompileStatusStoriesSuite) TestGapStories() {
 	for _, tc := range []struct {
 		stories []string
@@ -604,12 +605,6 @@ func (s *CompileStatusStoriesSuite) TestGapStories() {
 		{[]string{"drunk_both_coffees"}, &status.Until{Turns: compileStatusTurns(8)}, drunkBothCoffees, "maintenance[2]"},
 		{[]string{"a_mark_halves_the_turns_once"}, &status.Until{Turns: compileStatusTurns(8)}, drunkHalvedByTea, "maintenance[1]"},
 		{[]string{"a_rulebook_condition_halves_the_turns_once"}, &status.Until{Turns: compileStatusTurns(8)}, drunkHalvedByProne, "maintenance[1]"},
-		{[]string{"each_cup_halves_the_rounds_again", "no_rounds_to_halve", "a_second_cup_of_coffee_still_held_halves_again"},
-			&status.Until{Rounds: 3}, drunkHalvesRounds, "maintenance[1]"},
-		{[]string{"drunk_both_round_counts"}, &status.Until{Rounds: 3}, drunkBothRounds, ""},
-		{[]string{"one_song_at_a_time", "two_singers", "a_song_is_kept_through_a_save_and_a_load", "a_song_and_a_spell_together"},
-			nil, kathysSong, "maintenance[0]"},
-		{[]string{"a_song_a_hit_may_break", "she_sings_and_concentrates"}, nil, bardsSongDoc, "maintenance[0]"},
 	} {
 		_, err := status.CompileStatus(&status.CompileInput{ID: "authored", Status: json.RawMessage(tc.doc), Until: tc.until, AllowUnreleased: true})
 		s.ErrorIs(err, status.ErrStatusGap, "%v", tc.stories)
@@ -622,4 +617,138 @@ func (s *CompileStatusStoriesSuite) TestGapStories() {
 		_, err = status.Compile(&status.CompileInput{ID: "authored", Status: json.RawMessage(tc.doc), Until: tc.until, AllowUnreleased: true})
 		s.NoError(err, "Compile takes it: %v", tc.stories)
 	}
+}
+
+// one_song_at_a_time: a second song of Kathy's ends the first, on Alice,
+// and Bob's stands.
+func (s *CompileStatusStoriesSuite) TestOneSongAtATime() {
+	b := s.bench(compileStatusAuthored{id: "kathys-song", doc: kathysSong}, compileStatusAuthored{id: "kathys-second-song", doc: bobsSong})
+	b.give("Kathy", "Alice", "kathys-song")
+	s.ElementsMatch([]string{"kathys-song" + status.KeptSuffix, status.GroupPrefix + "song"}, b.names("Kathy"))
+	b.give("Kathy", "Bob", "kathys-second-song")
+	s.Empty(b.names("Alice"), "the second song of the group ends the first")
+	s.Equal(effects.Ended, b.whys("Alice")["kathys-song"], "its keeper ended it")
+	s.Equal([]string{"kathys-second-song"}, b.names("Bob"))
+	s.ElementsMatch([]string{"kathys-second-song" + status.KeptSuffix, status.GroupPrefix + "song"}, b.names("Kathy"))
+}
+
+// two_singers: each keeper keeps one of the group, and both stand.
+func (s *CompileStatusStoriesSuite) TestTwoSingers() {
+	b := s.bench(compileStatusAuthored{id: "kathys-song", doc: kathysSong}, compileStatusAuthored{id: "bobs-song", doc: bobsSong})
+	b.give("Kathy", "Alice", "kathys-song")
+	b.give("Bob", "Kathy", "bobs-song")
+	s.Equal([]string{"kathys-song"}, b.names("Alice"))
+	s.Contains(b.names("Kathy"), "bobs-song")
+	s.Contains(b.names("Kathy"), status.GroupPrefix+"song", "Kathy's own group status")
+	s.Contains(b.names("Bob"), status.GroupPrefix+"song", "and Bob's")
+}
+
+// a_song_is_kept_through_a_save_and_a_load: after a save and a load a
+// second song still replaces the first.
+func (s *CompileStatusStoriesSuite) TestASongIsKeptThroughASaveAndALoad() {
+	b := s.bench(compileStatusAuthored{id: "kathys-song", doc: kathysSong}, compileStatusAuthored{id: "kathys-second-song", doc: bobsSong})
+	b.give("Kathy", "Alice", "kathys-song")
+	for _, m := range b.members() {
+		b.reload(m)
+	}
+	b.give("Kathy", "Bob", "kathys-second-song")
+	s.Empty(b.names("Alice"))
+	s.Equal([]string{"kathys-second-song"}, b.names("Bob"))
+}
+
+// a_song_and_a_spell_together: a song and a concentration are different
+// groups, so both stand; a second concentration ends the blessing only.
+func (s *CompileStatusStoriesSuite) TestASongAndASpellTogether() {
+	b := s.bench(compileStatusAuthored{id: "kathys-song", doc: kathysSong},
+		compileStatusAuthored{id: "kathys-blessing", doc: concentrationBlessingDoc}, compileStatusAuthored{id: "kathys-ward", doc: kathysWard})
+	b.give("Kathy", "Alice", "kathys-song")
+	b.give("Kathy", "Bob", "kathys-blessing")
+	s.Equal([]string{"kathys-song"}, b.names("Alice"))
+	s.Equal([]string{"kathys-blessing"}, b.names("Bob"))
+	b.give("Kathy", "Carol", "kathys-ward")
+	s.Empty(b.names("Bob"), "the second concentration ends the blessing")
+	s.Equal([]string{"kathys-song"}, b.names("Alice"), "and the song stands")
+	s.Equal([]string{"kathys-ward"}, b.names("Carol"))
+}
+
+// a_song_a_hit_may_break: Kathy hurt is asked a Charisma save of 10 or
+// half the damage; a failure ends the song for Alice.
+func (s *CompileStatusStoriesSuite) TestASongAHitMayBreak() {
+	b := s.bench(compileStatusAuthored{id: "kathys-song", doc: bardsSongDoc})
+	b.give("Kathy", "Alice", "kathys-song")
+	b.rolls["Kathy"] = []int{12, 9}
+	b.hurt("Kathy", 8, false)
+	s.Equal(effects.Value("cha"), b.asked["Kathy"][0].Ability)
+	s.Equal([]string{"kathys-song"}, b.names("Alice"), "a 12 holds it")
+	b.hurt("Kathy", 30, false)
+	s.Equal(15, b.asked["Kathy"][1].DC)
+	s.Empty(b.names("Alice"), "a 9 against 15 breaks it")
+	s.Empty(b.names("Kathy"), "nothing of it is left on its keeper")
+}
+
+// she_sings_and_concentrates: one hit asks two saves, the song's first,
+// then the blessing's.
+func (s *CompileStatusStoriesSuite) TestSheSingsAndConcentrates() {
+	b := s.bench(compileStatusAuthored{id: "kathys-song", doc: bardsSongDoc}, compileStatusAuthored{id: "kathys-blessing", doc: concentrationBlessingDoc})
+	b.give("Kathy", "Alice", "kathys-song")
+	b.give("Kathy", "Bob", "kathys-blessing")
+	b.rolls["Kathy"] = []int{20, 20}
+	b.hurt("Kathy", 8, false)
+	s.Require().Len(b.asked["Kathy"], 2)
+	s.Equal([]effects.Value{"cha", "con"}, []effects.Value{b.asked["Kathy"][0].Ability, b.asked["Kathy"][1].Ability})
+	s.Equal([]string{"kathys-song"}, b.names("Alice"))
+	s.Equal([]string{"kathys-blessing"}, b.names("Bob"))
+}
+
+// each_cup_halves_the_rounds_again: 8, 4, 2, 1, then none, and the last
+// cup ends it with the giving's reason.
+func (s *CompileStatusStoriesSuite) TestEachCupHalvesTheRoundsAgain() {
+	b := s.bench(compileStatusAuthored{id: "drunk", doc: drunkHalvesRounds, until: &status.Until{Rounds: 8}}, compileStatusAuthored{id: "coffee", doc: coffee})
+	b.give("Alice", "Alice", "drunk")
+	for _, left := range []int{4, 2, 1} {
+		b.give("Alice", "Alice", "coffee")
+		s.Equal(left, b.running["Alice"][status.CountRounds])
+		s.Contains(b.names("Alice"), "drunk")
+	}
+	b.reload("Alice")
+	b.give("Alice", "Alice", "coffee")
+	s.NotContains(b.names("Alice"), "drunk", "halved to nothing")
+	s.Equal(status.ReasonGiven, b.whys("Alice")["drunk"], "its holder was given coffee")
+}
+
+// a_second_cup_of_coffee_still_held_halves_again: coffee still held, a
+// second cup halves again.
+func (s *CompileStatusStoriesSuite) TestASecondCupStillHeldHalvesAgain() {
+	b := s.bench(compileStatusAuthored{id: "drunk", doc: drunkHalvesRounds, until: &status.Until{Rounds: 8}}, compileStatusAuthored{id: "coffee", doc: coffee})
+	b.give("Alice", "Alice", "drunk")
+	b.give("Alice", "Alice", "coffee")
+	s.Contains(b.names("Alice"), "coffee")
+	b.give("Alice", "Alice", "coffee")
+	s.Equal(2, b.running["Alice"][status.CountRounds])
+	b.hear("Alice", status.Lapsed, effects.Facts{status.FacetCount: status.CountRounds, status.FacetHalved: status.No}, nil)
+	s.NotContains(b.names("Alice"), "drunk")
+	s.Equal(status.ReasonExpired, b.whys("Alice")["drunk"], "run out, not halved away")
+}
+
+// no_rounds_to_halve: with no rounds set, coffee has nothing to halve.
+func (s *CompileStatusStoriesSuite) TestNoRoundsToHalve() {
+	b := s.bench(compileStatusAuthored{id: "drunk", doc: drunkHalvesRounds}, compileStatusAuthored{id: "coffee", doc: coffee})
+	b.give("Alice", "Alice", "drunk")
+	b.give("Alice", "Alice", "coffee")
+	s.Empty(b.counts["Alice"], "no count started, none halved")
+	s.Contains(b.names("Alice"), "drunk")
+	b.hear("Alice", status.LongRest, nil, nil)
+	s.NotContains(b.names("Alice"), "drunk")
+}
+
+// drunk_both_round_counts: the coffee starts four rounds and halves the
+// five left of the giving's count; the two counts are separate.
+func (s *CompileStatusStoriesSuite) TestDrunkBothRoundCounts() {
+	b := s.bench(compileStatusAuthored{id: "drunk", doc: drunkBothRounds, until: &status.Until{Rounds: 5}}, compileStatusAuthored{id: "coffee", doc: coffee})
+	b.give("Alice", "Alice", "drunk")
+	b.give("Alice", "Alice", "coffee")
+	s.Equal(map[string]int{status.CountRounds: 2, "after-given": 4}, b.running["Alice"])
+	b.hear("Alice", status.Lapsed, effects.Facts{status.FacetCount: status.CountRounds, status.FacetHalved: status.No}, nil)
+	s.NotContains(b.names("Alice"), "drunk", "the giving's two rounds ran out first")
+	s.Equal(status.ReasonExpired, b.whys("Alice")["drunk"])
 }

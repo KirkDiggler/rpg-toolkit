@@ -536,3 +536,14 @@ reads the holder's current spell save DC from the event's `save_dc`
 (`NumberSaveDC`, wrath of the storm); a DC that is another creature's
 (sanctuary, the caster's) is given with the status, and the giving's
 number wins.
+
+`CompileStatus` turns an author's words into statuses: the same reading
+and refusals as `Compile`, which name the first wrong word in order. A
+`count` with `halve` halves the running count of its name (the courier's
+world time); halved to nothing it lapses at once with `halved` yes.
+`rounds_halve_when_given` is that halving on `given`, ending as `given`.
+`one_at_a_time` gives the keeper a `group-<name>` status, again replace:
+a second of the group by the same keeper ends the first and everything on
+its link. A count of turns ends on the turn end that takes the last, with
+the word's reason. `turns_halve_when_given` is still a gap, waiting on a
+halving amount in the leaf's pools.

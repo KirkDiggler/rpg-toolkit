@@ -117,8 +117,8 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 			s.Empty(st.Ends, "the receiver's status ends only with its link")
 			s.Equal(effects.Overlap, keeper.Again, "each giving keeps its own record")
 			s.Equal(effects.Ending{Name: "ends-0", On: subjects(status.ShortRest, status.LongRest), Why: status.ReasonRested}, s.endingNamed(keeper, "ends-0"))
-			s.Equal(effects.Ending{Name: "empty", On: subjects(status.LinkEnded), When: []effects.When{{status.FacetLeft: {"0"}}},
-				Why: status.ReasonMembersEmpty}, s.endingNamed(keeper, "empty"))
+			s.Equal(effects.Ending{Name: "empty", On: subjects(status.LinkEnded), When: []effects.When{{status.FacetLink: {"giving#1"}, status.FacetLeft: {"0"}}},
+				Why: status.ReasonMembersEmpty}, s.endingNamed(keeper, "empty"), "its own link, emptied")
 			s.Equal(status.Effect{Name: "empty", On: subjects(effects.Ends), Do: []status.Do{status.End{Link: "giving#1", To: "everyone"}}},
 				s.effectNamed(keeper, "empty"))
 		}}
@@ -182,7 +182,7 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 				s.Equal(want, s.endingNamed(st, "ends-0"))
 				if word == "next turn" {
 					s.Equal(status.Effect{Name: "ends-0 starts", On: subjects(effects.Taken), Do: []status.Do{status.Count{Name: "ends-0", Rounds: 1}}},
-						s.effectNamed(st, "ends-0 starts"), "or, outside a fight, one world round")
+						s.effectNamed(st, "ends-0 starts"), "or one world round, in or out of a fight")
 					s.Equal(effects.Ending{Name: "ends-0 lapses", On: subjects(status.Lapsed), When: []effects.When{{status.FacetCount: {"ends-0"}}},
 						Why: status.ReasonNextTurn}, s.endingNamed(st, "ends-0 lapses"))
 				}
@@ -190,14 +190,26 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 	}
 	c["maintenance rule/ends_when_given"] = compileStatusWordCase{doc: compileStatusDoc("", `{"ends_when_given":"blessing"}`),
 		check: func(st, _ status.Status, _ *status.CompileStatusOutput) {
-			s.Equal(effects.Ending{Name: "ends-0", On: subjects(status.Given), When: []effects.When{{status.FacetStatus: {"blessing"}}}},
+			s.Equal(effects.Ending{Name: "ends-0", On: subjects(status.Given), When: []effects.When{{status.FacetStatus: {"blessing"}}}, Why: status.ReasonGiven},
 				s.endingNamed(st, "ends-0"))
 		}}
 	c["maintenance rule/turns_halve_when_given"] = compileStatusWordCase{doc: compileStatusDoc("", `{"ends_on":"rest"},{"turns_halve_when_given":"coffee"}`),
 		until: &status.Until{Turns: compileStatusTurns(8)}}
 	c["maintenance rule/rounds_halve_when_given"] = compileStatusWordCase{doc: compileStatusDoc("", `{"ends_on":"rest"},{"rounds_halve_when_given":"coffee"}`),
-		until: &status.Until{Rounds: 8}}
-	c["maintenance rule/one_at_a_time"] = compileStatusWordCase{doc: compileStatusDoc("", `{"ends_on":"rest"},{"one_at_a_time":"song"}`)}
+		until: &status.Until{Rounds: 8},
+		check: func(st, _ status.Status, _ *status.CompileStatusOutput) {
+			s.Equal(status.Effect{Name: "lapse halved by coffee", On: subjects(status.Given), When: []effects.When{{status.FacetStatus: {"coffee"}}},
+				Do: []status.Do{status.Count{Name: status.CountRounds, Halve: true}}}, s.effectNamed(st, "lapse halved by coffee"))
+			s.Equal(effects.Ending{Name: "lapse halved away", On: subjects(status.Lapsed),
+				When: []effects.When{{status.FacetCount: {status.CountRounds}, status.FacetHalved: {status.Yes}}}, Why: status.ReasonGiven},
+				s.endingNamed(st, "lapse halved away"))
+		}}
+	c["maintenance rule/one_at_a_time"] = compileStatusWordCase{doc: compileStatusDoc("", `{"ends_on":"rest"},{"one_at_a_time":"song"}`),
+		check: func(st, _ status.Status, out *status.CompileStatusOutput) {
+			s.Equal(status.Effect{Name: "group", On: subjects(effects.Taken), Do: []status.Do{status.Apply{Status: status.GroupPrefix + "song", To: "holder",
+				Link: "giving#1", With: map[string]any{status.LinkHole: "giving#1"}}}}, s.effectNamed(st, "group"))
+			s.Contains(out.Site, status.GroupPrefix+"song", "the group's status joins the site")
+		}}
 	afterTurns := compileStatusWordCase{doc: compileStatusDoc("", `{"ends_after_given":{"status":"coffee","turns":4}}`),
 		check: func(st, _ status.Status, _ *status.CompileStatusOutput) {
 			s.Equal(pools.Resource{Max: 4}, st.Resources["after-given"], "it starts empty")
@@ -356,7 +368,7 @@ func (s *CompileStatusWordsSuite) TestTheSameRefusals() {
 	s.ErrorIs(err, status.ErrBadStatus)
 	_, err = status.CompileStatus(&status.CompileInput{ID: "x", Status: json.RawMessage(compileStatusDoc("", "")), Until: &status.Until{Rounds: 0, Turns: compileStatusTurns(0)}})
 	s.ErrorIs(err, status.ErrBadStatus)
-	_, err = status.CompileStatus(&status.CompileInput{ID: "x", Status: json.RawMessage(compileStatusDoc("", `{"one_at_a_time":"song"},{"ends_on":"rest"}`))})
+	_, err = status.CompileStatus(&status.CompileInput{ID: "x", Status: json.RawMessage(compileStatusDoc("", `{"turns_halve_when_given":"coffee"},{"ends_on":"rest"}`)), Until: &status.Until{Turns: compileStatusTurns(4)}, AllowUnreleased: true})
 	s.ErrorIs(err, status.ErrStatusGap)
 	s.ErrorIs(err, status.ErrBadStatus, "a gap is still the author's refusal")
 }
