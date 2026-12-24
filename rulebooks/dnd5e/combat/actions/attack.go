@@ -41,6 +41,10 @@ type AttackProfile struct {
 	IsOffHandAttack bool                   `json:"off_hand_attack,omitempty"`
 	Damage          []damage.Damage        `json:"damage,omitempty"`
 	OnHit           []ConditionApplication `json:"on_hit,omitempty"`
+	// OnHitStatuses are the statuses a hit gives its target, in order: the
+	// rulebook's by id with their With (guiding bolt's glow), or an author's.
+	// Who gave it is filled by whoever gives it.
+	OnHitStatuses []StatusGiving `json:"on_hit_statuses,omitempty"`
 }
 
 // Validate reports whether the profile declares a supported category,
@@ -70,8 +74,8 @@ func (p AttackProfile) Validate() error {
 			return fmt.Errorf("two-weapon bonus attack requires melee delivery")
 		}
 	}
-	if len(p.Damage) == 0 && len(p.OnHit) == 0 {
-		return fmt.Errorf("attack must declare damage or an on-hit condition")
+	if len(p.Damage) == 0 && len(p.OnHit) == 0 && len(p.OnHitStatuses) == 0 {
+		return fmt.Errorf("attack must declare damage or an on-hit condition or status")
 	}
 	if len(p.Damage) > 0 {
 		if err := damage.Validate(p.Damage); err != nil {
@@ -101,6 +105,11 @@ func (p AttackProfile) Validate() error {
 	for index, application := range p.OnHit {
 		if err := application.Validate(); err != nil {
 			return fmt.Errorf("on-hit condition %d is invalid: %w", index, err)
+		}
+	}
+	for index, giving := range p.OnHitStatuses {
+		if err := giving.validate(); err != nil {
+			return fmt.Errorf("on-hit status %d is invalid: %w", index, err)
 		}
 	}
 
@@ -133,6 +142,12 @@ func (p AttackProfile) Clone() AttackProfile {
 		clone.OnHit = make([]ConditionApplication, len(p.OnHit))
 		for index, application := range p.OnHit {
 			clone.OnHit[index] = application.Clone()
+		}
+	}
+	if p.OnHitStatuses != nil {
+		clone.OnHitStatuses = make([]StatusGiving, len(p.OnHitStatuses))
+		for index, giving := range p.OnHitStatuses {
+			clone.OnHitStatuses[index] = giving.Clone()
 		}
 	}
 	return clone

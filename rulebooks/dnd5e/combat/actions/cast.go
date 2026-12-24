@@ -148,7 +148,9 @@ type CastProfile struct {
 	// own answer too, and Damage is that answer.
 	DamageIfInjured []damage.Damage `json:"damage_if_injured,omitempty"`
 
-	// Effects are the conditions the cast delivers when it lands.
+	// Effects are what the cast gives when it lands, in the order given:
+	// statuses (a concentration spell's last is concentrating, on its
+	// caster) or conditions.
 	Effects []CastEffect `json:"effects,omitempty"`
 
 	// Area is the shape this cast covers, or nil for a cast that names its
@@ -232,17 +234,23 @@ func (p *CastProfile) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// CastEffect declares one condition a cast delivers, and who receives it.
+// CastEffect declares one thing a cast gives, and who receives it: a status
+// (Status), or a condition of the rules by ref (Ref and Parameters), which
+// goes with the conditions. A status effect fills its giving's holes from what
+// the cast knows when it lands: CounterpartKey names the hole the other party
+// fills, WithByOption what the chosen option adds. The casting's link and who
+// gave it are filled by whoever gives it.
 type CastEffect struct {
 	// IndependentDuration keeps this effect outside the cast's concentration
 	// children. Its own condition owns expiry (for example, a recast cooldown).
 	IndependentDuration bool `json:"independent_duration,omitempty"`
 
-	// Recipient is which party the condition lands on.
+	// Recipient is which party the status or condition lands on.
 	Recipient CastRecipient `json:"recipient"`
 
-	// Ref names the condition to build. Always a dnd5e:conditions ref.
-	Ref core.Ref `json:"ref"`
+	// Ref names the condition to build: a dnd5e:conditions ref, left out
+	// (the zero Ref, omitted on the wire) when the effect gives a Status.
+	Ref core.Ref `json:"ref,omitzero"`
 
 	// Parameters are the condition's own configuration, opaque here.
 	Parameters json.RawMessage `json:"parameters,omitempty"`
@@ -271,8 +279,21 @@ type CastEffect struct {
 
 	// OptionKey names the parameter the chosen option is written under, the
 	// way CounterpartKey names the other party's. Empty means the effect does
-	// not read the option.
+	// not read the option. A status effect reads the option through
+	// WithByOption instead.
 	OptionKey string `json:"option_key,omitempty"`
+
+	// Status is the status this effect gives: a rulebook status by id with
+	// the numbers the description knows in its With (blade ward's
+	// "turn_ends", sanctuary's "save_dc"). Set, Ref, Parameters, SaveDCKey
+	// and OptionKey are left out.
+	Status *StatusGiving `json:"status,omitempty"`
+
+	// WithByOption is what each of the cast's options adds to the status's
+	// With when it is chosen, by option id: command's word, shillelagh's
+	// hand and item. When set it covers the cast's options exactly. Only a
+	// status effect has it.
+	WithByOption map[string]map[string]any `json:"with_by_option,omitempty"`
 }
 
 // Validate reports whether the profile declares a reachable range, a known
@@ -516,9 +537,11 @@ func (p CastProfile) Clone() CastProfile {
 	return clone
 }
 
-// validate reports whether this effect names a D&D 5e condition, a known
-// recipient, and bindings the cast's target rule and menu can actually satisfy.
-func (e CastEffect) validate(target CastTargetRule, hasOptions bool) error {
+// validate reports whether this effect names a status or a D&D 5e condition, a
+// known recipient, and bindings the cast's target rule and menu can actually
+// satisfy.
+func (e CastEffect) validate(target CastTargetRule, options []CastOption) error {
+	hasOptions := len(options) > 0
 	switch e.Recipient {
 	case CastRecipientCaster, CastRecipientTarget:
 	default:
@@ -538,6 +561,12 @@ func (e CastEffect) validate(target CastTargetRule, hasOptions bool) error {
 	if err := e.bindingsAreDistinct(); err != nil {
 		return err
 	}
+	if e.Status != nil {
+		return e.validateStatus(options)
+	}
+	if e.WithByOption != nil {
+		return fmt.Errorf("effect gives a condition, and only a status reads with_by_option")
+	}
 	if err := e.Ref.IsValid(); err != nil {
 		return fmt.Errorf("condition ref is invalid: %w", err)
 	}
@@ -552,6 +581,44 @@ func (e CastEffect) validate(target CastTargetRule, hasOptions bool) error {
 	// promised left empty — which is the quiet half of the binding.
 	if e.OptionKey != "" && !hasOptions {
 		return fmt.Errorf("effect names option key %q but the cast declares no options", e.OptionKey)
+	}
+	return nil
+}
+
+// validateStatus judges a status effect: the giving itself, no condition's
+// words beside it, a counterpart hole the giving's own With does not already
+// fill, and options read exactly when the cast has a menu.
+func (e CastEffect) validateStatus(options []CastOption) error {
+	if err := e.Status.validate(); err != nil {
+		return err
+	}
+	if e.Ref != (core.Ref{}) || len(e.Parameters) > 0 || e.SaveDCKey != "" || e.OptionKey != "" {
+		return fmt.Errorf("effect status %q is invalid: a status carries its numbers in its with, "+
+			"so ref, parameters, save_dc_key and option_key are left out", e.Status.ID)
+	}
+	if _, filled := e.Status.With[e.CounterpartKey]; e.CounterpartKey != "" && filled {
+		return fmt.Errorf("effect status %q is invalid: its with already fills %q, the counterpart's hole",
+			e.Status.ID, e.CounterpartKey)
+	}
+	if e.WithByOption == nil {
+		return nil
+	}
+	if len(options) == 0 {
+		return fmt.Errorf("effect status %q reads options but the cast declares none", e.Status.ID)
+	}
+	if len(e.WithByOption) != len(options) {
+		return fmt.Errorf("effect status %q must say what each of the cast's options adds", e.Status.ID)
+	}
+	for _, option := range options {
+		with, ok := e.WithByOption[option.ID]
+		if !ok {
+			return fmt.Errorf("effect status %q says nothing for option %q", e.Status.ID, option.ID)
+		}
+		for name := range with {
+			if name == "" {
+				return fmt.Errorf("effect status %q option %q names an empty hole", e.Status.ID, option.ID)
+			}
+		}
 	}
 	return nil
 }
@@ -573,10 +640,21 @@ func (e CastEffect) bindingsAreDistinct() error {
 	return nil
 }
 
-// Clone returns a deep copy of the effect's opaque parameters.
+// Clone returns a deep copy of the effect's opaque parameters, its status and
+// what each option adds.
 func (e CastEffect) Clone() CastEffect {
 	clone := e
 	clone.Parameters = append(json.RawMessage(nil), e.Parameters...)
+	if e.Status != nil {
+		status := e.Status.Clone()
+		clone.Status = &status
+	}
+	if e.WithByOption != nil {
+		clone.WithByOption = make(map[string]map[string]any, len(e.WithByOption))
+		for id, with := range e.WithByOption {
+			clone.WithByOption[id] = cloneWith(with)
+		}
+	}
 	return clone
 }
 
@@ -629,10 +707,10 @@ func (p CastProfile) validateOptions() error {
 		}
 	}
 	for index, effect := range p.Effects {
-		if err := effect.validate(p.Target, len(p.Options) > 0); err != nil {
+		if err := effect.validate(p.Target, p.Options); err != nil {
 			return fmt.Errorf("cast effect %d is invalid: %w", index, err)
 		}
-		if effect.OptionKey != "" {
+		if effect.OptionKey != "" || effect.WithByOption != nil {
 			reads = true
 		}
 	}
