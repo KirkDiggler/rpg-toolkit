@@ -98,7 +98,7 @@ func (s strikerSeam) Strike(
 		return fmt.Errorf("strike: %w", err)
 	}
 
-	machine, err := resolution.NewAction(&resolution.ActionInput{
+	machine, err := s.m.newAction(s.scope, &resolution.ActionInput{
 		Definition: definition,
 		AttackerID: string(attacker),
 		TargetIDs:  []string{string(target)},

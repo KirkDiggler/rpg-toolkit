@@ -329,7 +329,7 @@ func (m *Manager) Attack(ctx context.Context, in *AttackInput) (*AttackOutput, e
 	// strictly preflighted during compilation. Resolution reconstitutes those
 	// bytes; execution performs no participant repository read after selection.
 	cast := selected.cast
-	machine, err := resolution.NewAction(&resolution.ActionInput{
+	machine, err := m.newAction(scope, &resolution.ActionInput{
 		Definition: definition,
 		AttackerID: in.Attacker,
 		TargetIDs:  []string{in.Target},
@@ -1021,4 +1021,21 @@ func (m *Manager) castFor(
 		cast = append(cast, resolution.Participant{Character: data})
 	}
 	return cast, nil
+}
+
+// newAction builds an action machine for a verb in scope: the one place a
+// verb's [resolution.ActionInput] is handed the scope's status chooser
+// ([Manager.statusChooser], decision Q7), so a monster's or an unseated
+// character's offer is answered and a seated player's pauses to ask them.
+//
+// THE CHOOSER IS NOT WIRED YET. Resolution cf14c498 has no ActionInput.Chooser
+// (the courier is adding it); until the repin, every statuses-path offer in an
+// action pauses, as a nil chooser does. On the repin this function gains one
+// line, `in.Chooser = m.statusChooser(scope)`, and every caller is covered.
+// A verb building an action (attack, the driven swing, cast, activate) calls
+// this rather than [resolution.NewAction].
+//
+// Errors: whatever [resolution.NewAction] refuses.
+func (m *Manager) newAction(scope *writeScope, in *resolution.ActionInput) (resolution.Machine, error) {
+	return resolution.NewAction(in)
 }
