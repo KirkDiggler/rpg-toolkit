@@ -72,6 +72,36 @@ func (g *Game) KeptRecordOf(id string) (string, bool) {
 // the site of every status that writes one_at_a_time.
 const GroupPrefix = "group-"
 
+// GroupOf is whether id names the record a keeper holds for the one giving
+// of a group it keeps (one_at_a_time, [GroupPrefix]) rather than a status
+// a creature is under, and if so the group's name ("music" for
+// "group-music"). Like a kept record ([KeptStatusOf]) it is bookkeeping:
+// its ending is the keeper's, never a status a player is told ended. The
+// answer needs no game: [CompileStatus] refuses an author's id that starts
+// with GroupPrefix, no rulebook status's does, and a group's name may not
+// end with [KeptSuffix], so the two kinds of record never read as each
+// other. An id that is the prefix alone is not a record.
+func GroupOf(id string) (string, bool) {
+	group, ok := strings.CutPrefix(id, GroupPrefix)
+	if !ok || group == "" {
+		return "", false
+	}
+	return group, true
+}
+
+// IsBookkeeping is the one question a host asks of a held id before it
+// lists or tells it as a status a creature is under: true for a kept
+// status's record ([KeptStatusOf]) and a group's record ([GroupOf]), which
+// a keeper holds to keep a giving, false for every status a creature is
+// under. Like both, it needs no game.
+func IsBookkeeping(id string) bool {
+	if _, ok := KeptStatusOf(id); ok {
+		return true
+	}
+	_, ok := GroupOf(id)
+	return ok
+}
+
 // LinkHole and AbilityHole are the holes a compiled status may leave for
 // its giving to fill: the giving's link (a kept status and a status kept by
 // concentration) and the ability the concentrating status saves with.
