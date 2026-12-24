@@ -97,7 +97,7 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	prepared := &preparedCast{source: ref}
 	var due *DueStatus
 	switch {
-	case profile.Status != nil:
+	case profile.Status != nil && profile.Condition == nil:
 		// Nothing is built and nothing is given: the status is owed, and the
 		// application it is owed under is the caller's to name.
 		if in.StatusApplicationID == "" {
