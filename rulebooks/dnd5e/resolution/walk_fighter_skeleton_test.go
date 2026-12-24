@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -157,16 +156,14 @@ func statusComponents(components []dnd5eEvents.DamageComponent) map[string][]int
 }
 
 // savedWith is a sighting's Given as the host would fill it from saved: each
-// status's With, written as JSON, by status ref ([sightedGiven]).
+// status's With as [status.GivenKey] writes it, by status ref
+// ([sightedGiven]).
 func (s *WalkTestSuite) savedWith(saved []status.Data) func(encounter.ConditionKey) string {
 	written := map[string]string{}
 	for _, d := range saved {
-		if len(d.With) == 0 {
-			continue
-		}
-		raw, err := json.Marshal(d.With)
+		key, err := status.GivenKey(d.With)
 		s.Require().NoError(err)
-		written[status.RefOf(d.ID).String()] = string(raw)
+		written[status.RefOf(d.ID).String()] = key
 	}
 	return func(key encounter.ConditionKey) string { return written[key.ConditionRef] }
 }

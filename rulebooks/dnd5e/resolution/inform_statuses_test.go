@@ -566,13 +566,17 @@ func (s *PreviewTestSuite) TestASightingCarryingWhatWasGivenGivesItAgain() {
 	s.Require().NoError(err)
 	s.Equal(generic.Depends, s.rowOf(today.StatusRowsHeldByTarget[informGoblin1], "vulnerability").State)
 
-	carried, err := informStatusesWith(in, carrying(`{"type":"piercing"}`))
+	piercing, err := status.GivenKey(map[string]any{"type": "piercing"})
+	s.Require().NoError(err)
+	carried, err := informStatusesWith(in, carrying(piercing))
 	s.Require().NoError(err)
 	row := s.rowOf(carried.StatusRowsHeldByTarget[informGoblin1], "vulnerability")
 	s.Equal(generic.Applies, row.State, "the dagger pierces")
 	s.Equal("double damage", row.Does)
 
-	other, err := informStatusesWith(in, carrying(`{"type":"fire"}`))
+	fire, err := status.GivenKey(map[string]any{"type": "fire"})
+	s.Require().NoError(err)
+	other, err := informStatusesWith(in, carrying(fire))
 	s.Require().NoError(err)
 	s.Equal(generic.DoesNotApply, s.rowOf(other.StatusRowsHeldByTarget[informGoblin1], "vulnerability").State)
 
