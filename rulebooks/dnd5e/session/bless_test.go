@@ -63,10 +63,10 @@ func (s *CastSuite) TestBlessKnownDyingAndStabilizedRecipientsPersistWithConcent
 					s.Require().NoError(err)
 					s.Contains(string(raw), "blessed")
 					if member == "cleric" {
-						// On statuses she concentrates on the cast by
-						// keeping the giving's own record.
+						// On statuses her concentration is the
+						// concentrating status, naming the spell it keeps.
 						s.True(slices.ContainsFunc(held.Saved, func(d status.Data) bool {
-							return d.ID == refs.Conditions.Blessed().ID+status.KeptSuffix
+							return d.ID == status.ConcentratingID && d.With[status.ConcentratingSpellRef] == refs.Spells.Bless().String()
 						}))
 					}
 					continue
