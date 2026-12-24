@@ -618,7 +618,7 @@ lives until R13 and calls `EffectiveAC`, `GetEffectiveAC`,
 `ConcentrationHeld` and `GetConditions`. Session calls `Cannot*`,
 `SeenAs`, `Initiative` and `GetConditions` until S3/S7. A root head
 without those methods fails both modules' builds the moment they pin it.
-**Recommendation (Q12):** split the deletion.
+**Decided (Q12, 2026-12-24):** split the deletion.
 - **M5 (the flip)** stops giving conditions. It makes the two dual
   readers statuses-only. It deletes only the readers with no caller
   outside root: `DescribeSelectedRollContributions`, `load.go`'s
@@ -709,13 +709,30 @@ All in `rulebooks/dnd5e` (root module).
   extended).
   - `ReadSheet(held Held, facts SheetFacts) (SheetRead, error)` gains
     `ArmorClass int` (`ArmorClassOf` over `armor_class` answers).
-  - `ReadWield(held Held, facts SheetFacts) (WieldRead, error)` *new*
-    asks `wield` per wielded weapon and returns `UseOf` per slot:
-    ability, die, item (shillelagh, martial arts).
-  - `View(held Held) []StatusRow` *new*, with
+    **Built** (`status-kinds` `4737289e`).
+  - `ReadWield(held Held, facts WieldFacts, numbers map[string]int)
+    ([]SourcedUse, error)`, with `SourcedUse{Status, Title string; Use
+    Use}`. It returns one entry per status that applies, in held order,
+    not merged, so the attack assembly sees who offered what (Martial
+    Arts and Shillelagh on one club). **Built** (`2ea7b412`). R6 and
+    session's attack menu call it.
+  - `View(held Held) []StatusRow`, with
     `StatusRow{Ref *core.Ref; Title, Giver string; Have map[string]int}`
-    (`RefOf(id)`, `TitleOf`, `With["giver"]`).
-  - Q11's `RulebookSheet`.
+    (`RefOf(id)`, `TitleOf`, `With["giver"]`). **Not built yet.**
+  - `RulebookSheet(saved []Data, facts SheetFacts) (SheetRead,
+    []StatusRow, error)` (Q11, decided). **Not built yet.** Contract:
+    - loads `saved` over `RulebookGame()` and returns `ReadSheet(held,
+      facts)` and `View(held)` from the one load;
+    - it is the only reader for a sheet with no session (rpg-api's
+      character view, `equipment_display.go`'s AC line);
+    - an id the rulebook does not have fails the whole call, naming the
+      id (F6's default), and nothing partial is returned;
+    - a `Depends` answer fails as `ReadSheet`'s does;
+    - it holds no cache beyond `RulebookGame()`'s.
+
+    Tests: `TestRulebookSheetReadsAMonksArmorClass`,
+    `TestRulebookSheetRowsCarryStatusRefs`,
+    `TestRulebookSheetRefusesASiteStatusNamingIt`.
 
   *Tests:* `ReadSheetSuite` adds AC; `ReadWieldSuite`; `ViewSuite`.
   *Additive:* yes.
@@ -761,7 +778,7 @@ All in `rulebooks/dnd5e` (root module).
    This is not an M5 gate.
 4. C0's `RulebookGame` and `FreeReactions` exist, and C1's TODOs point
    at them.
-5. F2 is ruled, and Q11 and Q12 are ruled.
+5. F2 is ruled. (Q11 and Q12 are decided, 2026-12-24.)
 6. `go test ./...` from `rulebooks/dnd5e` is green and `golangci-lint`
    is clean.
 7. Resolution and session bump to M5's head only when every door their
@@ -961,7 +978,9 @@ not from rpg-api main.
   status. Both the facts maker and character's strike costing read it,
   and `status` should not import the weapon catalogue for one predicate.
 
-- **Q11: the sheet out of play.** rpg-api's character view and
+- **Q11: the sheet out of play. DECIDED 2026-12-24 (lead; the
+  operator's to overturn on rpg-project#1932): yes, as recommended;
+  built in M2 with the contract there.** rpg-api's character view and
   `equipment_display.go`'s AC line read a sheet with no session and so
   no game, and the sheet itself never gets one. **Recommendation:**
   `status.RulebookSheet(saved []Data, facts SheetFacts) (SheetRead,
@@ -969,7 +988,11 @@ not from rpg-api main.
   `ReadSheet` and `View` in one call, and rpg-api calls it with
   `Statuses()` and `SheetFacts()`. A site status held out of play is an
   error naming its id (fail closed, F6).
-- **Q12: what M5 may delete.** Resolution's legacy path (until R13) and
+- **Q12: what M5 may delete. DECIDED 2026-12-24 (lead; the operator's
+  to overturn): yes.** M5 stops giving conditions and deletes only the
+  readers with no caller outside the root module. M6 deletes the rest
+  once resolution (R13) and session (S7) no longer call them.
+  Resolution's legacy path (until R13) and
   session (until S3/S7) still call `EffectiveAC`, `GetEffectiveAC`,
   `Cannot*`, `SeenAs`, `Initiative`, `ConcentrationHeld` and
   `GetConditions`. **Recommendation:** M5 deletes only the readers with
@@ -1008,7 +1031,14 @@ not from rpg-api main.
   onto a sheet read out of play (a curse carried home)? Today every site
   status ends on `run_ended`. Recommendation: no. Out of play, a site
   status is an error naming it (Q11), and a status meant to travel is
-  written into the rulebook.
+  written into the rulebook. **Built as the default until ruled.**
+  **What a player would see:** if a site status somehow survived its run
+  (a bug, or a future status that does not end on `run_ended`), that
+  character's sheet would not open outside a game. rpg-api's character
+  view would return an error naming the status id, and the player would
+  see a failed load of that character rather than a sheet missing the
+  status. Inside a game nothing changes: the game knows its site's
+  statuses.
 
 ## What I did not read
 
