@@ -372,6 +372,9 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		Participants: cast,
 		Machine:      machine,
 		Cost:         cost,
+		// A thing's status's when-given acts are carried out below, after
+		// the beat ([carryOutTogether]).
+		Carried: carriedBy(selected.declaration.Ability.Giver != nil, in.Member, givingID),
 	})
 	if err != nil {
 		return nil, activateRefusal(err)
@@ -565,4 +568,14 @@ func activationResults(effects []resolution.ActivationEffect) []encounter.Activa
 // "activation:" prefix keeps it disjoint from every status's application.
 func activationApplicationID(session, ability string, member encounter.MemberID) string {
 	return fmt.Sprintf("activation:%s:%s:%s", session, ability, member)
+}
+
+// carriedBy is the giving a thing's use carries out the when-given acts of
+// (the user, given givingID), or none when the use is no thing's or gives
+// nothing.
+func carriedBy(thing bool, member, givingID string) whenGivenCarried {
+	if !thing || givingID == "" {
+		return whenGivenCarried{}
+	}
+	return whenGivenCarried{Holders: []string{member}, Status: givingID}
 }

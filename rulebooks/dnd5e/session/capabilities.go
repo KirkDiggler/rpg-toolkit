@@ -106,6 +106,10 @@ type resolutionAsk struct {
 	Machine      resolution.Machine
 	// Cost is nil for a free action, which is the common case.
 	Cost *resolution.Cost
+	// Carried names the giving whose when-given acts the verb carries out
+	// itself after its record ([landActs]); zero for every verb but a
+	// thing's use ([Manager.Activate]).
+	Carried whenGivenCarried
 }
 
 // gameInput is [Manager.resolutionInput] carrying the verb's game of
@@ -122,8 +126,9 @@ func (m *Manager) gameInput(ctx context.Context, scope *writeScope, ask resoluti
 	return in, nil
 }
 
-// resolve is [resolution.Resolve] over [Manager.gameInput]. Errors: the
-// game cannot be built, or resolution's own.
+// resolve is [resolution.Resolve] over [Manager.gameInput], with every act
+// a held status asked for landed or refused ([landActs]). Errors: the game
+// cannot be built, resolution's own, or [landActs]'s.
 func (m *Manager) resolve(ctx context.Context, scope *writeScope, ask resolutionAsk) (*resolution.Output, error) {
 	in, err := m.gameInput(ctx, scope, ask)
 	if err != nil {
@@ -139,7 +144,20 @@ func (m *Manager) resolve(ctx context.Context, scope *writeScope, ask resolution
 			return nil, &CannotActError{Member: ask.Cost.PayerID, HeldBy: reads.cannotAct}
 		}
 	}
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	// EVERY ACT A HELD STATUS ASKED FOR IS LANDED HERE OR REFUSED, before the
+	// verb records what the call settled ([landActs]): a taken offer is told
+	// ahead of the beats it caused, in the verb's own encounter.
+	enc := ask.Live
+	if enc == nil {
+		enc = scope.enc
+	}
+	if err := landActs(enc, ask.Carried, out.Acts); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // resolutionInput is the only constructor of [resolution.Input] in this

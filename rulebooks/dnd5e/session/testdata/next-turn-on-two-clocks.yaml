@@ -25,6 +25,16 @@ statuses:
     changes: [{advantage: checks}]
     maintenance: [{ends_on: next turn}]
     again: starts over
+  chant:
+    name: Kept chant
+    kept_by: giver
+    changes: [{advantage: checks}]
+    when_given:
+      - fade_out
+      - words: The chant takes up again.
+      - fade_in
+    maintenance: [{ends_on: next turn}]
+    again: starts over
   three:
     name: Three-round mark
     changes: [{advantage: checks}]
@@ -112,6 +122,11 @@ conversations:
         success:
           - say: Until my next turn.
             apply_status: {status: chorus, to: party_in_sight}
+      - id: chant-us
+        say: Chant for both of us.
+        success:
+          - say: Again and again.
+            apply_status: {status: chant, to: party_in_sight}
       - id: three-me
         say: Give me three rounds.
         success:

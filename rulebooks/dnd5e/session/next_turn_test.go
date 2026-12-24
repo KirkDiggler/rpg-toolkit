@@ -462,3 +462,25 @@ func TestNextTurnControlNoEndingArmsNothing(t *testing.T) {
 	require.Zero(t, s.holds("alice", "Plain dose"), "the dose does its act but holds nothing")
 	s.endings()
 }
+
+// TestAKeptGivingThatStartsOverShowsItsWordsAgainOnStatuses verifies the
+// open case of the act audit: a kept giving (kept by its giver) whose status
+// starts over and does something when given, given a second time by a line
+// with statuses live. The second giving does its when-given act again, and
+// session lands it by the line's route (the giving's own outcome), shown to
+// each receiver once per giving; nothing is refused or dropped.
+func TestAKeptGivingThatStartsOverShowsItsWordsAgainOnStatuses(t *testing.T) {
+	s := launchNextTurnScene(t, true)
+	s.givenBy("alice", "chant-us")
+	for _, receiver := range []string{"alice", "bob"} {
+		require.Equal(t, 1, timesShown(s.shown(receiver), chantWords), receiver+" is shown the words at the first giving")
+	}
+	s.givenBy("alice", "chant-us")
+	for _, receiver := range []string{"alice", "bob"} {
+		require.Equal(t, 1, s.holds(receiver, "Kept chant"), receiver+" holds the one chant")
+		require.Equal(t, 2, timesShown(s.shown(receiver), chantWords), receiver+" is shown the words again as it starts over")
+	}
+}
+
+// chantWords is what the kept chant says when given.
+const chantWords = "The chant takes up again."

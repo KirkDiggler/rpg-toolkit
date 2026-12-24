@@ -60,6 +60,15 @@ var (
 	// now that a driver arrives per verb rather than at NewManager.
 	ErrNoTurnDriver = errors.New("no turn driver for this session")
 
+	// ErrUnlandedAct is returned by a verb whose resolution asked for an act of
+	// a held status that session has no way to carry out: a move a status
+	// directs (a creature driven away from someone), or what a status does when
+	// given ([resolution.WhenGivenDone]) from a giving whose verb does not carry
+	// those acts out. The verb is refused and nothing it did is saved: an act
+	// silently dropped would leave the table wrong with nothing said (a creature
+	// that "simply does not move", words nobody is shown).
+	ErrUnlandedAct = errors.New("a held status asked for an act this game cannot carry out")
+
 	// ErrNotFound is what a repository returns when the requested ID does not
 	// exist. Implementations must return an error satisfying errors.Is against
 	// this sentinel — the manager distinguishes "no such session" (a clean

@@ -235,6 +235,7 @@ var sessionSentinels = map[string]error{
 	"ErrIncompleteConfig":         session.ErrIncompleteConfig,
 	"ErrAmbiguousConfig":          session.ErrAmbiguousConfig,
 	"ErrNoTurnDriver":             session.ErrNoTurnDriver,
+	"ErrUnlandedAct":              session.ErrUnlandedAct,
 	"ErrNotFound":                 session.ErrNotFound,
 	"ErrBadRepository":            session.ErrBadRepository,
 	"ErrNoSession":                session.ErrNoSession,
