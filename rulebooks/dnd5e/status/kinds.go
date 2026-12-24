@@ -502,6 +502,47 @@ type Relocate struct {
 	To string `json:"to,omitempty"`
 }
 
+// Obscures is an answer on [Sight], asked of a place (see the package doc): the
+// place takes Veil away from sight. A creature sees through it only as far
+// as a [SeesThrough] it holds counters Veil ([ReadVeils]); Fog Cloud is
+// [VeilHeavy], and nothing but [VeilAny] counters it. Veil is never
+// VeilAny. Its kind is "obscures".
+type Obscures struct {
+	Veil Veil `json:"veil,omitempty"`
+}
+
+// SeesThrough is an answer on [Sight], asked of a creature: the holder
+// sees through Veil for Feet feet, or through every veil when Veil is
+// [VeilAny] (blindsight, which perceives without sight). Darkvision is
+// {VeilDarkness, 60}, and so sees nothing through a Darkness spell's
+// [VeilMagicalDarkness]; that is data alone ([ReadVeils]). Its kind is
+// "sees_through".
+type SeesThrough struct {
+	Veil Veil `json:"veil,omitempty"`
+	Feet int  `json:"feet,omitempty"`
+}
+
+// Veil is what a place's [Obscures] takes away from sight and what a
+// creature's [SeesThrough] counters. It is a fact's value.
+type Veil = effects.Value
+
+// The veils.
+const (
+	// VeilHeavy is a heavily obscured place: fog, dense foliage (Fog
+	// Cloud). Only [VeilAny] counters it.
+	VeilHeavy Veil = "heavy"
+	// VeilDarkness is natural darkness, what darkvision counters. The
+	// light model (R10) will say where it lies; until then only a place
+	// that says it obscures it holds it.
+	VeilDarkness Veil = "darkness"
+	// VeilMagicalDarkness is the Darkness spell's: darkvision does not
+	// counter it; devil's sight and truesight do.
+	VeilMagicalDarkness Veil = "magical_darkness"
+	// VeilAny is only a [SeesThrough]'s: perceiving without sight
+	// (blindsight), which counters every veil. A place never obscures it.
+	VeilAny Veil = "any"
+)
+
 func (Mode) do()          {}
 func (Bonus) do()         {}
 func (Resistance) do()    {}
@@ -530,6 +571,8 @@ func (Pass) do()          {}
 func (Relocate) do()      {}
 func (Compelled) do()     {}
 func (Count) do()         {}
+func (Obscures) do()      {}
+func (SeesThrough) do()   {}
 
 // kind is one kind's name in data, its reader, and how to tell a do is one.
 type kind struct {
@@ -573,6 +616,8 @@ var kinds = []kind{
 	kindOf[Relocate]("relocate"),
 	kindOf[Compelled]("compelled"),
 	kindOf[Count]("count"),
+	kindOf[Obscures]("obscures"),
+	kindOf[SeesThrough]("sees_through"),
 }
 
 // LabelOf is the words a player is shown for the source of the answer d,

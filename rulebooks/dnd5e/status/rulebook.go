@@ -16,8 +16,8 @@ import "slices"
 // The order is stable: the standard conditions and actions, the monster
 // traits, the barbarian, monk, rogue and champion features, the fighting
 // styles, the spells on a creature, and the spells with clocks and
-// markers, the cleric's reactions, concentration, and a spell's lasting, each family in its
-// own order. Each call returns a new slice.
+// markers, the cleric's reactions, concentration, a spell's lasting, and
+// the statuses a place holds, each family in its own order. Each call returns a new slice.
 func Rulebook() []Status {
 	return slices.Concat(
 		standardStatuses(),
@@ -29,5 +29,6 @@ func Rulebook() []Status {
 		clericStatuses(),
 		concentrationStatuses(),
 		lastingStatuses(),
+		placesStatuses(),
 	)
 }

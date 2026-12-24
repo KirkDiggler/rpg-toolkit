@@ -118,6 +118,7 @@ var (
 	rulebookCleric        = []string{"warding_flare", "wrath_of_the_storm"}
 	rulebookConcentration = []string{status.ConcentratingID}
 	rulebookLasting       = []string{status.SpellLastingID}
+	rulebookPlaces        = []string{status.FogCloudID}
 )
 
 // rulebookFamily is the rulebook's statuses called ids, in that order. It
@@ -142,7 +143,7 @@ func rulebookFamily(t *testing.T, ids []string) []status.Status {
 func (s *RulebookSuite) TestTheFamiliesAreTheRulebook() {
 	var all []string
 	for _, ids := range [][]string{rulebookStandard, rulebookTraits, rulebookMartial, rulebookStyles,
-		rulebookSpellscreature, rulebookSpellsclocks, rulebookCleric, rulebookConcentration, rulebookLasting} {
+		rulebookSpellscreature, rulebookSpellsclocks, rulebookCleric, rulebookConcentration, rulebookLasting, rulebookPlaces} {
 		all = append(all, ids...)
 	}
 	var names []string

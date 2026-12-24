@@ -143,14 +143,51 @@ type CastArea struct {
 	// Catches is which creatures standing in the footprint this cast affects.
 	Catches AreaCatches `json:"catches"`
 
-	// ObscuresSight persists the footprint as a sight-only volume held by the
-	// cast's concentration. It affects perception continuously, not recipients.
-	ObscuresSight bool `json:"obscures_sight,omitempty"`
+	// Place, when set, is the place the cast opens on its footprint: a
+	// holder that is not a creature (rpg-project#1932), holding Place.Status
+	// under the cast's link for as long as that link lasts. What the place
+	// does is its status's effects (Fog Cloud's obscures sight); the cast
+	// gives nothing to the creatures standing in it.
+	Place *PlaceGiving `json:"place,omitempty"`
+}
 
-	// MembershipRef and MembershipName declare the source-qualified membership
-	// condition maintained while a creature occupies this sight-obscuring area.
-	MembershipRef  string `json:"membership_ref,omitempty"`
-	MembershipName string `json:"membership_name,omitempty"`
+// PlaceGiving is what a cast's place holds and how it is placed.
+type PlaceGiving struct {
+	// Status is the status the place is given, under the cast's link: a
+	// rulebook status by id (Fog Cloud's "fog_cloud").
+	Status StatusGiving `json:"status"`
+
+	// Anchor is where the place stands: [PlaceAnchorPoint], the
+	// footprint's point, the one anchor there is (empty is the point).
+	Anchor PlaceAnchor `json:"anchor,omitempty"`
+
+	// Told is the words an occupant is told on entering and leaving the
+	// place ("In Fog"); empty when nothing is told.
+	Told string `json:"told,omitempty"`
+}
+
+// PlaceAnchor is where a cast's place stands.
+type PlaceAnchor string
+
+// PlaceAnchorPoint is a place standing where the cast's footprint was
+// placed, never moving.
+const PlaceAnchorPoint PlaceAnchor = "point"
+
+// Clone returns a copy of the giving whose status shares nothing with it.
+func (p PlaceGiving) Clone() PlaceGiving {
+	p.Status = p.Status.Clone()
+	return p
+}
+
+// Validate reports whether the place names a status and a known anchor.
+func (p PlaceGiving) Validate() error {
+	if err := p.Status.validate(); err != nil {
+		return fmt.Errorf("place: %w", err)
+	}
+	if p.Anchor != "" && p.Anchor != PlaceAnchorPoint {
+		return fmt.Errorf("place: unknown anchor %q", p.Anchor)
+	}
+	return nil
 }
 
 // Validate reports whether the area declares a legal footprint and a known
@@ -164,11 +201,8 @@ func (a CastArea) Validate() error {
 	default:
 		return fmt.Errorf("unknown area projection %q", a.Catches)
 	}
-	if (a.MembershipRef == "") != (a.MembershipName == "") {
-		return fmt.Errorf("area membership metadata requires both ref and name")
-	}
-	if a.MembershipRef != "" && !a.ObscuresSight {
-		return fmt.Errorf("area membership metadata requires an obscuring area")
+	if a.Place != nil {
+		return a.Place.Validate()
 	}
 	return nil
 }

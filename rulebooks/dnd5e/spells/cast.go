@@ -22,9 +22,9 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// fogCloudMembershipName is the name the story gives a Fog Cloud area's
-// membership label when a member enters or leaves it.
-const fogCloudMembershipName = "In Fog"
+// fogCloudTold is the words a creature is told on entering and leaving a
+// Fog Cloud's place.
+const fogCloudTold = "In Fog"
 
 // BaneRangeFeet is how far a caster may point Bane (PHB p.216).
 const BaneRangeFeet = 30
@@ -415,14 +415,17 @@ var castContent = map[Spell]castProfileBuilder{
 			return actions.CastProfile{
 				RangeFeet: 120, Target: actions.CastTargetArea,
 				Area: &actions.CastArea{
-					Footprint:      actions.Footprint{Shape: actions.AreaRadius, SizeFeet: 20, Origin: actions.AreaOriginPoint},
-					Catches:        actions.AreaCatchesEveryone,
-					ObscuresSight:  true,
-					MembershipRef:  refs.Conditions.InFog().String(),
-					MembershipName: fogCloudMembershipName,
+					Footprint: actions.Footprint{Shape: actions.AreaRadius, SizeFeet: 20, Origin: actions.AreaOriginPoint},
+					Catches:   actions.AreaCatchesEveryone,
+					// The cloud is a place holding fog_cloud under the cast's
+					// link: concentrating and spell_lasting under the same
+					// link end it (rpg-project#1932).
+					Place: &actions.PlaceGiving{Status: *rulebookStatus(status.FogCloudID, nil), Anchor: actions.PlaceAnchorPoint, Told: fogCloudTold},
 				},
 				// One hour in the current turn-count model. Wind dispersal is deferred.
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: 600, skipFirst: true}),
+				Concentrating: concentrating(),
+				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: 600, skipFirst: true}),
+				Lasting:       lasting(spellMaintenanceInput{turnEnds: 600, skipFirst: true}),
 			}
 		},
 	},

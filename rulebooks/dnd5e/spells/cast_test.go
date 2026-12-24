@@ -19,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -852,23 +853,26 @@ func (s *CastContentSuite) TestFogCloudDeclaresPersistentSightWithoutRecipientsO
 	s.Require().NotNil(d.Cast.Area)
 	s.Equal(actions.AreaOriginPoint, d.Cast.Area.Footprint.Origin)
 	s.Equal(20, d.Cast.Area.Footprint.SizeFeet)
-	s.True(d.Cast.Area.ObscuresSight)
-	s.Equal(refs.Conditions.InFog().String(), d.Cast.Area.MembershipRef)
-	s.Equal("In Fog", d.Cast.Area.MembershipName)
+	s.Require().NotNil(d.Cast.Area.Place, "the cloud is a place")
+	s.Equal(status.FogCloudID, d.Cast.Area.Place.Status.ID)
+	s.True(d.Cast.Area.Place.Status.Rulebook())
+	s.Equal(actions.PlaceAnchorPoint, d.Cast.Area.Place.Anchor)
+	s.Equal("In Fog", d.Cast.Area.Place.Told)
+	s.Require().NotNil(d.Cast.Concentrating, "the caster concentrates under the cast's link")
+	s.Equal(status.ConcentratingID, d.Cast.Concentrating.ID)
+	s.Require().NotNil(d.Cast.Lasting)
+	s.Equal(map[string]any{status.NumberTurnEnds: 601}, d.Cast.Lasting.With, "an hour of turn ends, the casting turn's counted")
 	s.assertMaintenance(d.Cast, 600, true)
 	s.Empty(d.Cast.Damage)
 	s.Empty(d.Cast.Effects)
 	s.Nil(d.Cast.Save)
 	s.Nil(d.Cast.Healing)
 	clone := d.Clone()
-	clone.Cast.Maintenance = nil
-	s.Error(clone.Validate())
+	clone.Cast.Concentrating, clone.Cast.Lasting = nil, nil
+	s.Error(clone.Validate(), "nothing would close the place")
 	clone = d.Clone()
-	clone.Cast.Area.ObscuresSight = false
-	s.True(d.Cast.Area.ObscuresSight)
-	clone = d.Clone()
-	clone.Cast.Area.MembershipRef = "changed"
-	s.Equal(refs.Conditions.InFog().String(), d.Cast.Area.MembershipRef)
+	clone.Cast.Area.Place.Status.ID = "changed"
+	s.Equal(status.FogCloudID, d.Cast.Area.Place.Status.ID)
 }
 
 func (s *CastContentSuite) TestBurningHandsDeclaresTriangleAndDexterityHalfFire() {

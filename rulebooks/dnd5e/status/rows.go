@@ -185,6 +185,10 @@ func SayDo(do Do) string {
 		return "moves to " + do.To
 	case Compelled:
 		return fmt.Sprintf("compelled to %s by %s", do.Word, do.By)
+	case Obscures:
+		return fmt.Sprintf("obscures sight: %s", do.Veil)
+	case SeesThrough:
+		return fmt.Sprintf("sees through %s for %d feet", do.Veil, do.Feet)
 	}
 	return fmt.Sprintf("%T", do)
 }

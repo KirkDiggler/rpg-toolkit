@@ -216,7 +216,8 @@ func (s *CastGivesStatusesSuite) TestEveryConditionACastGivesHasItsStatusBeside(
 		}
 		held, err := effects.DescribeMaintenance(&effects.DescribeMaintenanceInput{Parts: profile.Maintenance})
 		s.Require().NoError(err)
-		wantsConcentrating := held.Concentration && len(profile.Effects) > 0
+		opensPlace := profile.Area != nil && profile.Area.Place != nil
+		wantsConcentrating := held.Concentration && (len(profile.Effects) > 0 || opensPlace)
 		s.Equal(wantsConcentrating, profile.Concentrating != nil, "%s: concentrating given exactly when held by it", id)
 	}
 }
@@ -224,13 +225,14 @@ func (s *CastGivesStatusesSuite) TestEveryConditionACastGivesHasItsStatusBeside(
 // Each maintained spell gives its caster spell_lasting with its old
 // duration in the caster's turn ends, the casting turn's end counted
 // (the maintenance's count, plus one where it skipped that end); fog
-// cloud gives no status, so nothing lasts for it; a spell with no
-// maintenance gives none.
+// cloud's place lasts its hour of turn ends; a spell with no maintenance
+// gives none.
 func (s *CastGivesStatusesSuite) TestMaintainedSpellsGiveTheirCasterOneLasting() {
 	for spell, turnEnds := range map[spells.Spell]int{
 		spells.Bless: 11, spells.Bane: spells.BaneTurnEnds + 1, spells.FaerieFire: 11, spells.DivineFavor: 11,
 		spells.ShieldOfFaith: 101, spells.Sanctuary: spells.SanctuaryTurnEnds + 1, spells.Guidance: spells.GuidanceTurnEnds + 1,
 		spells.Resistance: spells.ResistanceTurnEnds + 1, spells.TrueStrike: spells.TrueStrikeTurnEnds,
+		spells.FogCloud: 601,
 	} {
 		profile := s.cast(spell)
 		s.Require().NotNil(profile.Lasting, "%s", spell)
@@ -241,7 +243,4 @@ func (s *CastGivesStatusesSuite) TestMaintainedSpellsGiveTheirCasterOneLasting()
 	}
 	s.Nil(s.cast(spells.BladeWard).Lasting, "blade ward counts its own turn ends")
 	s.Nil(s.cast(spells.ViciousMockery).Lasting)
-	fog := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.FogCloud})
-	s.Require().NotNil(fog)
-	s.Nil(fog.Cast.Lasting, "fog cloud gives no status under its link")
 }

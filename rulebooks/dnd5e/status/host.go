@@ -141,6 +141,10 @@ type SheetRead struct {
 	// ArmorClass is the creature's armor class: [ArmorClassOf] over the
 	// facts' Sheet and every answer to [ArmorClass].
 	ArmorClass int
+	// WithoutSight is how far, in feet, the creature perceives without
+	// sight: the most Feet of any [SeesThrough] on [Sight] whose Veil is
+	// [VeilAny] (blindsight), 0 when none.
+	WithoutSight int
 }
 
 // PassivePerception is the creature's passive Perception as its statuses
@@ -157,11 +161,13 @@ func (r SheetRead) PassivePerception(sheet int) int {
 }
 
 // SightFeet is how far the creature sees as its statuses leave it: sheet,
-// the sheet's own range, or zero when a status takes noticing away, as
-// [SheetRead.PassivePerception] says it.
+// the sheet's own range; or, when a status takes noticing away, as
+// [SheetRead.PassivePerception] says it, only as far as it perceives
+// without sight ([SheetRead.WithoutSight], blindsight), zero when it does
+// not.
 func (r SheetRead) SightFeet(sheet int) int {
 	if r.cannotNotice() {
-		return 0
+		return r.WithoutSight
 	}
 	return sheet
 }
@@ -311,6 +317,11 @@ func ReadSheet(held Held, facts SheetFacts) (SheetRead, error) {
 	if out.ArmorClass, err = ArmorClassOf(facts.Sheet, said, facts.Numbers); err != nil {
 		return SheetRead{}, fmt.Errorf("status: armor class: %w", err)
 	}
+	sight, err := sightSays(held)
+	if err != nil {
+		return SheetRead{}, err
+	}
+	out.WithoutSight = reachThrough(Of[SeesThrough](sight), VeilAny)
 	return out, nil
 }
 

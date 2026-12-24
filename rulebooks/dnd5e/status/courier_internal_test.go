@@ -49,6 +49,8 @@ var everyDo = []Do{
 	Relocate{To: "cells"},
 	Compelled{Word: "flee", By: "$giver"},
 	Count{Name: "rage", Rounds: 10, RoundsFrom: "rounds"},
+	Obscures{Veil: VeilHeavy},
+	SeesThrough{Veil: VeilAny, Feet: 60},
 }
 
 func (s *DosSuite) TestEveryKindIsSampled() {
