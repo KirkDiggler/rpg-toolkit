@@ -220,7 +220,8 @@ func (s *InformAttackTestSuite) TestInformAttackInputCarriesNoTargetSheets() {
 		fields = append(fields, kind.Field(i).Name)
 	}
 
-	s.Equal([]string{"Observed", "Actor", "Attack", "Targets"}, fields)
+	// Game is the game's status definitions, never a sheet (courier plan R2).
+	s.Equal([]string{"Observed", "Actor", "Attack", "Targets", "Game"}, fields)
 	s.Equal(reflect.TypeOf([]string(nil)), kind.Field(3).Type, "targets are ids, never sheets")
 }
 

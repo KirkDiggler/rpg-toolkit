@@ -11,6 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // InformAttackInput is everything effect information for one attack may draw
@@ -38,6 +39,10 @@ type InformAttackInput struct {
 	// Each must be non-empty and appear once. Empty asks only the no-target
 	// question.
 	Targets []string
+
+	// Game is the game's statuses, built by the host's session. It is
+	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	Game *status.Game
 }
 
 // InformAttackOutput is each loaded effect's answer for the attack. It holds
@@ -85,6 +90,9 @@ func InformAttack(in *InformAttackInput) (*InformAttackOutput, error) {
 	if string(in.Observed.Observer) != in.Actor.GetID() {
 		return nil, fmt.Errorf("inform attack: observed context is %q's, not the actor %q's",
 			in.Observed.Observer, in.Actor.GetID())
+	}
+	if in.Game == nil && len(in.Actor.Statuses()) > 0 {
+		return nil, fmt.Errorf("%w: %q holds statuses", ErrNoGame, in.Actor.GetID())
 	}
 	loaded := in.Actor.GetConditions()
 	actorData, err := in.Actor.ToData()

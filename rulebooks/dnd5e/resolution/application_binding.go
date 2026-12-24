@@ -55,6 +55,9 @@ func attachAll(ctx context.Context, surf *surface, in *attachAllInput) (*Partici
 		}
 		cast.order = append(cast.order, id)
 	}
+	if err := loadCourier(cast, in.Game); err != nil {
+		return nil, err
+	}
 	for _, id := range cast.order {
 		held, err := concentrationHeldBy(cast, id)
 		if err != nil {

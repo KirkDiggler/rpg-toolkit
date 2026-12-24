@@ -111,6 +111,10 @@ type GiveStatusInput struct {
 	// it names the source of its heal. A status that holds something is named
 	// by its library, as it always was, and Name is not read.
 	Name string
+
+	// Game is the game's statuses, built by the host's session. It is
+	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	Game *status.Game
 }
 
 // refusalName names the status in a refusal: its StatusID, or, for a status
@@ -302,6 +306,9 @@ func GiveStatus(ctx context.Context, in *GiveStatusInput) (*GiveStatusOutput, er
 
 	interaction := *in.Interaction
 	interaction.Machine = machine
+	if interaction.Game == nil {
+		interaction.Game = in.Game
+	}
 	out, err := Resolve(ctx, &interaction)
 	if err != nil {
 		return nil, err
@@ -346,6 +353,9 @@ func newGiveStatus(in *GiveStatusInput) (Machine, error) {
 	}
 	if in.Interaction == nil {
 		return nil, fmt.Errorf("%w: a status is given inside an interaction", ErrNilInput)
+	}
+	if in.Game != nil && in.Interaction.Game != nil && in.Game != in.Interaction.Game {
+		return nil, fmt.Errorf("%w: a giving names two games", ErrBadAction)
 	}
 	if in.Interaction.Machine != nil {
 		return nil, fmt.Errorf("%w: giving a status is its own machine", ErrBadAction)

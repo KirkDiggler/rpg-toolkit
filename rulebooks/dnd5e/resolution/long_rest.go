@@ -27,6 +27,10 @@ type LongRestInput struct {
 	// Character is a record, not a live sheet. The entry strictly loads and
 	// attaches it on its own transient interaction surface.
 	Character *character.Data
+
+	// Game is the game's statuses, built by the host's session. It is
+	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	Game *status.Game
 }
 
 // LongRestOutput is the recovered character record ready for persistence and
@@ -84,6 +88,9 @@ func longRestOn(
 
 	if in == nil {
 		return nil, ErrNilInput
+	}
+	if err := requireGame(in.Game, append([]Participant{{Character: in.Character}}, in.Others...)...); err != nil {
+		return nil, err
 	}
 
 	// Clone at the record boundary. character.Load owns the rules but retains

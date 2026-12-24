@@ -15,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ShortRestInput is the persisted character to rest through the root D&D
@@ -41,6 +42,10 @@ type ShortRestInput struct {
 	// reaches a member left out refuses the rest with [ErrBadParticipant]
 	// before anything ends.
 	Others []Participant
+
+	// Game is the game's statuses, built by the host's session. It is
+	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	Game *status.Game
 }
 
 // ShortRestOutput contains the rested record and the root rulebook's complete
@@ -123,6 +128,9 @@ func shortRestOn(
 
 	if in == nil {
 		return nil, ErrNilInput
+	}
+	if err := requireGame(in.Game, append([]Participant{{Character: in.Character}}, in.Others...)...); err != nil {
+		return nil, err
 	}
 	if in.HitDice > 0 && in.Roller == nil {
 		return nil, fmt.Errorf("%w: a short rest rolls the hit dice it spends", ErrNoRoller)

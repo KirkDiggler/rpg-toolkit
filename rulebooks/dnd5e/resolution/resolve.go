@@ -22,6 +22,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -165,6 +166,13 @@ type Input struct {
 	// CheckResolver and Witness are required exactly when World carries
 	// concealed structure, which the load door decides by reading the blob.
 	encounter.Capabilities
+
+	// Game is the game's statuses, built by the host's session from the
+	// rulebook's and the site's. It is required when any participant holds
+	// statuses ([ErrNoGame]); each held status is loaded from it, worked on
+	// as a copy, and written back to its sheet only when the call succeeds
+	// or pauses.
+	Game *status.Game
 }
 
 // Validate reports whether this input describes a resolvable interaction.
@@ -226,6 +234,9 @@ func (in *Input) Validate() error {
 			return fmt.Errorf("%w: %q appears twice", ErrBadParticipant, p.ID())
 		}
 		seen[p.ID()] = struct{}{}
+	}
+	if err := requireGame(in.Game, in.Participants...); err != nil {
+		return err
 	}
 
 	// Last, because it is the only clause that talks about somebody in the cast
@@ -395,6 +406,10 @@ type Participants struct {
 	// saved holds the follow-ups to tell from this call only, collected as
 	// they are rolled rather than from nested or flattened outcomes.
 	saved []SaveToTell
+
+	// courier holds the statuses this call's participants hold, loaded from
+	// the input's game. Nil when the call was given no game.
+	courier *courier
 }
 
 // Character returns the loaded character with this ID.
@@ -493,6 +508,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	cast, err := attachAll(ctx, surf, &attachAllInput{
 		Participants: in.Participants,
 		Roller:       roller,
+		Game:         in.Game,
 		// DropUnreadable is not set, and its absence is the statement: this
 		// entry hands back sheets to be persisted, so it refuses a blob it
 		// cannot read rather than writing one back without it.
@@ -930,6 +946,9 @@ func attachMonster(
 // Errors: a sheet that cannot be written whole — the resolution fails rather
 // than hand back a record that silently lost an effect.
 func dirtyCharacters(cast *Participants) ([]*character.Data, error) {
+	if err := cast.courier.writeBack(cast); err != nil {
+		return nil, err
+	}
 	var out []*character.Data
 	for _, id := range cast.order {
 		ch, ok := cast.characters[id]
@@ -989,6 +1008,10 @@ func dueStatuses(machine Machine) []DueStatus {
 	return owes.dueStatuses()
 }
 
+// dirtyMonsters snapshots the monsters that changed.
+//
+// A call holding statuses writes them back in [dirtyCharacters], which every
+// entry with a courier runs first; this cannot fail, so it does not.
 func dirtyMonsters(cast *Participants) []*monster.Data {
 	var out []*monster.Data
 	for _, id := range cast.order {
@@ -1041,6 +1064,11 @@ type attachAllInput struct {
 	// before attaching, so there is no cast to observe. An earlier version of
 	// Preflight's doc claimed otherwise and was wrong; see it for the record.
 	Refusals *[]ParticipantRefusal
+
+	// Game is the game the participants' held statuses are loaded from; nil
+	// builds no courier, and then a participant holding statuses is refused
+	// ([ErrNoGame]).
+	Game *status.Game
 
 	// Roller reconstitutes effects that roll when they are triggered rather
 	// than when they are loaded. The same value reaches Character conditions

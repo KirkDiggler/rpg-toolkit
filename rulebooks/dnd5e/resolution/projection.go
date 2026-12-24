@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ProjectCharacterInput is the one character a projection folds, on the way in.
@@ -22,6 +23,10 @@ type ProjectCharacterInput struct {
 	// Handing a live *character.Character across this boundary instead would be
 	// the caller holding the thing this entry exists to keep it from holding.
 	Character *character.Data
+
+	// Game is the game's statuses, built by the host's session. It is
+	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	Game *status.Game
 }
 
 // ProjectCharacterOutput is what the projection derived. All of it is data.
@@ -152,6 +157,9 @@ func projectCharacterOn(
 ) (*ProjectCharacterOutput, error) {
 	if in == nil {
 		return nil, ErrNilInput
+	}
+	if err := requireGame(in.Game, Participant{Character: in.Character}); err != nil {
+		return nil, err
 	}
 
 	// The same validation every participant gets, from the same function, for

@@ -20,6 +20,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // DepartedReason is the removal reason a departure writes: on each effect of
@@ -37,6 +38,10 @@ type DepartInput struct {
 	// holds a concentration whose effect sits on the leaver must be here, so
 	// the hold can be told. They are cloned before they are loaded.
 	Others []Participant
+
+	// Game is the game's statuses, built by the host's session. It is
+	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	Game *status.Game
 }
 
 // DepartOutput is the leaver's record and every other sheet the departure
@@ -110,6 +115,9 @@ func departOn(
 
 	if in == nil {
 		return nil, ErrNilInput
+	}
+	if err := requireGame(in.Game, append([]Participant{{Character: in.Character}}, in.Others...)...); err != nil {
+		return nil, err
 	}
 
 	one := Participant{Character: cloneCharacterData(in.Character)}

@@ -188,4 +188,18 @@ var (
 	// would turn an old record into no ward at all. A ward never looks up its
 	// caster, so a caster who has left the interaction is not this error.
 	ErrWardUnreadable = errors.New("resolution: sanctuary ward's save DC cannot be read")
+
+	// ErrNoGame refuses a call in which a participant holds statuses and no
+	// [status.Game] was given: a saved status is only its id and what filled
+	// its holes, and only the game says what it is.
+	ErrNoGame = errors.New("resolution: statuses are held and no game was given")
+
+	// ErrLegacyHeld refuses a door that reads statuses when a participant
+	// still carries a condition blob: the door would silently ignore it. The
+	// error names the participant and the blob's ref.
+	ErrLegacyHeld = errors.New("resolution: a statuses door met a condition blob")
+
+	// ErrStatusesUnheard refuses a door still on the condition path when a
+	// participant holds statuses: the door would silently ignore them.
+	ErrStatusesUnheard = errors.New("resolution: a condition door met held statuses")
 )
