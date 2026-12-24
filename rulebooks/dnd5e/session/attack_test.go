@@ -89,6 +89,7 @@ func armedFighter(id string) *character.Data {
 		EquipmentSlots: character.EquipmentSlots{
 			character.SlotMainHand: string(weapons.Longsword),
 		},
+		Statuses: session.CreatedStatusesForTest(classes.Fighter, 3),
 	}
 }
 
@@ -163,7 +164,7 @@ func (s *AttackTestSuite) breakableDuel(dice session.Roller) (*session.Manager, 
 // hit points (24 of 28), exactly as the sheets were stored before the run.
 func rewound(characters *fakeCharacters, sheets ...*character.Data) {
 	for _, sheet := range sheets {
-		characters.byID[sheet.ID] = withFreeReactions(sheet)
+		characters.byID[sheet.ID] = withFreeStatuses(withFreeReactions(sheet))
 	}
 }
 
@@ -854,7 +855,7 @@ func (s *AttackTestSuite) duelAmong(members []string, sheets ...*character.Data)
 	seats := make([]sceneSeat, 0, len(members))
 	for i, id := range members {
 		seats = append(seats, seatAt(id, i+1, 1))
-		s.characters.byID[id] = withFreeReactions(armedFighter(id))
+		s.characters.byID[id] = withFreeStatuses(withFreeReactions(armedFighter(id)))
 	}
 	launchOnClock(s.T(), mgr, s.encounters, scene{
 		Field: encounter.FieldInput{Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 8, 8)}},
@@ -863,7 +864,7 @@ func (s *AttackTestSuite) duelAmong(members []string, sheets ...*character.Data)
 
 	s.characters.byID = map[string]*character.Data{}
 	for _, sheet := range sheets {
-		s.characters.byID[sheet.ID] = withFreeReactions(sheet)
+		s.characters.byID[sheet.ID] = withFreeStatuses(withFreeReactions(sheet))
 	}
 	return mgr
 }
@@ -903,7 +904,7 @@ func competingOffersMonk(s *AttackTestSuite, id string) *character.Data {
 		s.Require().NoError(blobErr)
 		sheet.Conditions = append(sheet.Conditions, blob)
 	}
-	return withFreeReactions(sheet)
+	return withFreeStatuses(withFreeReactions(sheet))
 }
 
 // TestCompetingAttackOffersBlockAttackAsUnavailable: two conditions each offer

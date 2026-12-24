@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -63,17 +62,21 @@ func (s *StatusOfferWindowSuite) fighterAndSkeleton() *session.Manager {
 // statusesOnly strips every condition the launch gave, from the fighter's
 // stored sheet and the skeleton's spawned one, so every call takes the
 // statuses path (until the flip, creatures hold both, and a call that meets a
-// condition runs legacy). The statuses they hold stay, and the fighter is
-// given the opportunity attack as a status by hand: its giving at creation is
-// the character draft's and the NPC mint's (session-plan P-rows), not built
-// yet.
-func (s *StatusOfferWindowSuite) statusesOnly() {
+// condition runs legacy). The statuses they hold stay, the fighter's
+// opportunity attack among them: her fixture is born holding it, as a created
+// character is.
+func (s *StatusOfferWindowSuite) statusesOnly() { s.statusesOnlyFor("fighter") }
+
+// statusesOnlyFor is [StatusOfferWindowSuite.statusesOnly] for the seated
+// characters named.
+func (s *StatusOfferWindowSuite) statusesOnlyFor(characters ...string) {
 	ctx := context.Background()
-	stored, err := s.rw.characters.GetCharacter(ctx, "fighter")
-	s.Require().NoError(err)
-	stored.Conditions = nil
-	stored.Statuses = append(stored.Statuses, status.FreeReactions()...)
-	s.Require().NoError(s.rw.characters.SaveCharacter(ctx, stored))
+	for _, id := range characters {
+		stored, err := s.rw.characters.GetCharacter(ctx, id)
+		s.Require().NoError(err)
+		stored.Conditions = nil
+		s.Require().NoError(s.rw.characters.SaveCharacter(ctx, stored))
+	}
 	data, err := s.rw.sessions.GetSession(ctx, "sess")
 	s.Require().NoError(err)
 	for i := range data.NPCs {
@@ -117,22 +120,35 @@ func (s *StatusOfferWindowSuite) TestAPausedOpportunityAttackResumesWithTheAnswe
 }
 
 // TestATakenOpportunityAttackSpendsTheReaction: a yes pays at the door and
-// swings. The swing's record is the open statuses-path finding (a roll part
-// with no ref, which encounter refuses), so the test stops there.
+// swings. Two fighters are asked at one step, so the step (and the round)
+// waits on the second answer: the taker's reaction is seen spent as the take
+// saved it. When the second declines, the skeleton's turn finishes, the round
+// ticks, and the taker's next turn refreshes the spent reaction.
 func (s *StatusOfferWindowSuite) TestATakenOpportunityAttackSpendsTheReaction() {
-	mgr := s.fighterAndSkeleton()
+	mgr := s.statusesLive(&pathWalker{
+		paths:  map[string][]spatial.Position{"skel-1": {hexCell(4, 0), hexCell(5, 0)}},
+		walked: map[string]bool{},
+	})
+	s.rw.start(mgr, []sceneSeat{seatAt("fighter", 2, 0), seatAt("second", 2, 1)}, reactSkeleton("skel-1", 3, 0))
+	s.statusesOnlyFor("fighter", "second")
+	s.rw.endTurn(mgr, "fighter")
+	s.rw.endTurn(mgr, "second")
 	row := s.reactRow(mgr)
-	s.Require().NotEmpty(row.ID)
+	s.Require().NotEmpty(row.ID, "control: the fighter is asked")
+	s.Require().NotEmpty(s.rw.reactRow(mgr, "second").ID, "control: and so is the second, at once")
+	s.Require().Equal(1, s.rw.reactionsLeft("fighter"))
+
 	_, err := mgr.React(context.Background(), &session.ReactInput{
 		Session: "sess", Member: "fighter", DeclarationID: row.ID, Answer: session.Take(""),
 	})
-	if err != nil {
-		s.Require().ErrorContains(err, "invalid encounter data", "only the known finding may stop the take")
-		s.T().Skipf("resolution cf14c498: a statuses-path strike's roll breakdown carries a part with no ref, "+
-			"which encounter refuses to record (known finding): %v", err)
-	}
-	s.Equal(0, s.rw.reactionsLeft("fighter"), "taking spends the reaction")
+	s.Require().NoError(err)
+	s.Equal(0, s.rw.reactionsLeft("fighter"), "taking spends the taker's reaction")
 	s.Len(s.rw.reactionBeats(mgr, "fighter"), 1, "the swing is told")
+	s.Equal(hexCell(3, 0), s.rw.where(mgr, "skel-1"), "the step waits on the second answer")
+
+	s.rw.react(mgr, "second", session.Decline())
+	s.Equal(hexCell(5, 0), s.rw.where(mgr, "skel-1"), "the last answer takes the step and resumes the turn")
+	s.Equal(1, s.rw.reactionsLeft("fighter"), "the spent reaction refreshes at her next turn start")
 }
 
 // TestAStaleWindowIsRefused: a window stored at version 1, before a status's

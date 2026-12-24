@@ -69,7 +69,7 @@ func (s strikerSeam) Dash(ctx context.Context, enc *encounter.Encounter, member 
 		return fmt.Errorf("dash: %w", err)
 	}
 
-	machine, err := resolution.NewActivation(&resolution.ActivationInput{
+	machine, err := s.m.newActivation(s.scope, &resolution.ActivationInput{
 		MemberID: string(member),
 		Ability:  refs.CombatAbilities.Dash(),
 		Driven:   true,

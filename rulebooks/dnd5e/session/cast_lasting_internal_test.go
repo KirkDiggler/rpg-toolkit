@@ -79,10 +79,16 @@ func (s *CastLastingSuite) launch(fight bool) {
 	}}
 	s.encounters = &strikeEncounters{byID: map[string]*encounter.EncounterData{}}
 	s.sessions = &strikeSessions{byID: map[string]*SessionData{}}
+	dice := s.rolls
+	if fight {
+		// The launch rolls the three's initiative (d20 each), which the
+		// authored clock below then replaces: those three are spent first.
+		dice = append([]int{10, 10, 10}, dice...)
+	}
 	mgr, err := NewManager(&Config{StatusesLive: true, StaleTargetPolicy: StaleTargetRefuse,
 		Record: DiscardRecord{}, Acts: DiscardActs{},
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: &scriptedDice{rolls: s.rolls}, TurnDriver: Pass{},
+		Dice: &scriptedDice{rolls: dice}, TurnDriver: Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.chars,
 	})
 	s.Require().NoError(err)
@@ -147,10 +153,29 @@ func (s *CastLastingSuite) endTurn(member string) {
 	s.Require().NoError(err)
 }
 
-// held is the sorted ids of what member's stored sheet holds.
+// given is what member's stored sheet was given beyond birth: every status
+// it holds except the free reactions every combatant is born holding (the
+// ids [status.FreeReactions] yields), which a fixture holds as a created
+// character does and no duration here gives or ends.
+func (s *CastLastingSuite) given(member string) []status.Data {
+	born := map[string]bool{}
+	for _, free := range status.FreeReactions() {
+		born[free.ID] = true
+	}
+	out := make([]status.Data, 0)
+	for _, d := range s.chars.byID[member].Statuses {
+		if !born[d.ID] {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// held is the sorted ids of what member's stored sheet was given beyond
+// birth ([CastLastingSuite.given]).
 func (s *CastLastingSuite) held(member string) []string {
 	ids := make([]string, 0)
-	for _, d := range s.chars.byID[member].Statuses {
+	for _, d := range s.given(member) {
 		ids = append(ids, d.ID)
 	}
 	slices.Sort(ids)
@@ -200,7 +225,7 @@ func (s *CastLastingSuite) TestACastGivesItsLastingAndConcentrationUnderItsLink(
 	link := s.lasting().Link
 	s.NotEmpty(link)
 	for _, member := range []string{"cleric", "ally"} {
-		for _, d := range s.chars.byID[member].Statuses {
+		for _, d := range s.given(member) {
 			s.Equal(link, d.Link, "%s's %s is under the cast's link", member, d.ID)
 		}
 	}
@@ -269,18 +294,13 @@ func (s *CastLastingSuite) TestTheTurnRowReadsConcentrationFromTheStatuses() {
 	s.True(s.concentratingRow(), "concentrating is held on the statuses path; no condition says so")
 }
 
-// courierGap names what the tests below wait on: the courier filling
-// ConcentrationChecks / ConcentrationBreaks on the statuses path in the
-// legacy shape (with the spell's name) and closing a concentrated area
-// through ClosedAreas. Session copies both unchanged; these tests are
-// session's follow-up once that courier head is pinned.
-const courierGap = "waits on the courier (resolution): the statuses path fills ConcentrationBreaks in the " +
-	"legacy shape and closes a concentrated area through ClosedAreas; session copies both unchanged"
-
-// strikeGap names the second wait of a test that swings: a statuses-path
-// strike's calculation carries a part with no ref, which encounter refuses.
-const strikeGap = "and on resolution cf14c498's statuses-path strike naming every part " +
-	"(a part with no ref is refused by encounter)"
+// departureGap names why the departure test is skipped: resolution.Depart
+// ends the leaver's concentration and returns the break, but session never
+// closes an area from a departure's breaks (depart.go collects
+// departure.breaks and nothing reads them; only Rest has closeBrokenAreas),
+// on either path. Filed as KirkDiggler/rpg-toolkit#3140.
+const departureGap = "rpg-toolkit#3140: session closes no sight area at a departure: Exit's departure.breaks is collected and " +
+	"never read (rest.go's closeBrokenAreas has no departure twin), on both paths"
 
 // fogHeld gives the cleric a Fog Cloud it holds together: its lasting and
 // concentration under one link, and the area standing in the encounter
@@ -294,7 +314,8 @@ func (s *CastLastingSuite) fogHeld() {
 			With: map[string]any{"giver": "cleric", "link": link, "turn_ends": 600},
 			Have: map[string]int{"turns": 600}},
 		status.Data{ID: status.ConcentratingID, Link: link,
-			With: map[string]any{"giver": "cleric", "link": link, "ability": "con"}},
+			With: map[string]any{"giver": "cleric", "link": link, "ability": "con",
+				"spell_ref": refs.Spells.FogCloud().String(), "spell_name": "Fog Cloud"}},
 	)
 	stored := s.encounters.byID["sess"]
 	stored.SightAreas = append(stored.SightAreas, encounter.SightAreaData{
@@ -342,9 +363,9 @@ func (s *CastLastingSuite) concentrationEnded() []string {
 func (s *CastLastingSuite) passToAlly() { s.endTurn("cleric") }
 
 func (s *CastLastingSuite) TestABreakByDamageWritesTheBeatNamingTheSpell() {
-	s.T().Skip(courierGap + ", " + strikeGap)
-	// The ally's d20 18 hits; 5 on the longsword; the cleric's CON save
-	// rolls 1, plus 1 on Bless's d4 and 2 for CON 14: 4 against DC 10.
+	// After the launch's initiative: the ally's d20 18 hits, 5 on the
+	// longsword; the cleric's CON save rolls 1, plus 1 on Bless's d4 and 2
+	// for CON 14: 4 against DC 10.
 	s.rolls = []int{18, 5, 1, 1}
 	s.launch(true)
 	s.blessOn("cleric")
@@ -358,8 +379,7 @@ func (s *CastLastingSuite) TestABreakByDamageWritesTheBeatNamingTheSpell() {
 }
 
 func (s *CastLastingSuite) TestAConcentratedAreaClosesAtABreak() {
-	s.T().Skip(courierGap + ", " + strikeGap)
-	s.rolls = []int{18, 5, 1, 1} // as the break above: a hit, 5 damage, a failed save
+	s.rolls = []int{18, 5, 1} // after the launch's initiative: a hit, 5 damage, the CON save's 1
 	s.launch(true)
 	s.fogHeld()
 	s.passToAlly()
@@ -368,7 +388,6 @@ func (s *CastLastingSuite) TestAConcentratedAreaClosesAtABreak() {
 }
 
 func (s *CastLastingSuite) TestAConcentratedAreaClosesAtARest() {
-	s.T().Skip(courierGap)
 	s.launch(false)
 	s.fogHeld()
 	_, err := s.mgr.Rest(s.ctx, &RestInput{Session: "sess", Kind: RestShort, Resters: []Rester{{Member: "cleric"}}})
@@ -378,10 +397,11 @@ func (s *CastLastingSuite) TestAConcentratedAreaClosesAtARest() {
 }
 
 func (s *CastLastingSuite) TestAConcentratedAreaClosesAtADeparture() {
-	s.T().Skip(courierGap)
+	s.T().Skip(departureGap)
 	s.launch(false)
 	s.fogHeld()
 	_, err := s.mgr.Exit(s.ctx, &ExitInput{At: time.Unix(1_800_000_000, 0), Session: "sess", Member: "cleric"})
 	s.Require().NoError(err)
+	s.Empty(s.held("cleric"), "the departure ended the concentration")
 	s.Empty(s.areas("ally"), "the fog closed as its caster left")
 }

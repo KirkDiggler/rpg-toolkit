@@ -94,9 +94,6 @@ func (s *StatusesOnlyRunSuite) declaration(member string, verb Verb) Declaration
 func (s *StatusesOnlyRunSuite) stepAttack() {
 	attack := s.declaration("alice", VerbAttack)
 	s.Require().NotEmpty(attack.ID)
-	s.T().Skip("resolution cf14c498: a statuses-path strike's attack calculation carries one modifier " +
-		"component with no ref, which encounter's record refuses (reported to the lead); the step below runs " +
-		"once the courier names each part")
 	before := s.chars.byID["bob"].HitPoints
 	out, err := s.mgr.Attack(s.ctx, &AttackInput{Session: "sess", Attacker: "alice", Target: "bob", DeclarationID: attack.ID})
 	s.Require().NoError(err)
