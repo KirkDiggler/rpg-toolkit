@@ -175,7 +175,7 @@ flowchart LR
 | R15: a door's shape is chosen per call (statuses when any participant holds one, legacy otherwise, a mixed cast refused) until the legacy path is deleted | **superseded by R29** |  law 24; session-plan.md "The root module's own flip" | the session driving the wave | 2026-12-24 |
 | R16: a pause stays the courier's frozen state (`status_offer`, `PauseVersion` 5); a door's chooser answers without pausing | taken on his behalf; built (`94fb7863`) | law 3; courier-plan.md Q5 | the session driving the wave | 2026-12-24 |
 | R17: session builds the game per verb and saves a site's statuses compiled, at launch | taken on his behalf; built (session `2b39af89`) | law 19; session-plan.md Q1, S1 | the session driving the wave | 2026-12-24 |
-| R18: a sheet never gets a game; it exposes facts (`SheetFacts`), and readers live with callers that hold one (`ReadSheet`, `ReadWield`, the courier) | taken on his behalf | session-plan.md "The root module's own flip" | the session driving the wave | 2026-12-24 |
+| R18: a sheet never gets a game; it exposes facts (`SheetFacts`), and readers live with callers that hold one (`ReadSheet`, `ReadWield`, the courier) | taken on his behalf; **reversed by R66** | session-plan.md "The root module's own flip" | the session driving the wave | 2026-12-24 |
 | R19: a number a status reads only from its giving fails closed when the giving lacks it | taken on his behalf; built (`724bfc39`) | law 9 | the session driving the wave | 2026-12-24 |
 | R20: `hurt` is heard once per blow (where steps fire); `damaged` is a question per typed component (where answers apply) | taken on his behalf; built | courier-plan.md Q2 | the session driving the wave | 2026-12-24 |
 | R21: the attack order: `declares_attack` (attacker) → `attack_proceeds` (target, only if nothing stopped it) → `attack` → `attacked` → `other_attacked`, as written on `declares_attack` | taken on his behalf; built (`9456aadd`) | courier-plan.md Q3 | the session driving the wave | 2026-12-24 |
@@ -199,7 +199,7 @@ flowchart LR
 | R39: what a sighting carries is `status.GivenKey`: the givings as canonical JSON, the link left out, the giver kept | taken on his behalf; built (root `7f15f294`) | laws 13, 21 | the session driving the wave | 2026-12-24 |
 | R40: resolution's tests moved to the current encounter in their own commit (they had been 160 versions behind what session builds with) | taken on his behalf; built (resolution `1b7069ba`) | plan task 5 | the session driving the wave | 2026-12-24 |
 | R41: every roll part an outcome hands back carries a ref. The sheet's bonus stays one part under the legacy ref (weapon, ability, approach), as the old path has it. A guard checks every statuses outcome against encounter's recording rules | taken on his behalf; built (resolution `99f5a7ff`) | law 14 | the session driving the wave | 2026-12-24 |
-| R42: no chooser means a pause, on every door; the opportunity attack's own swing taking every offer is the one explicit exception | taken on his behalf; built (resolution `4712ca4c`, `8ae9a113`) | law 3; R16 | the session driving the wave | 2026-12-24 |
+| R42: no chooser means a pause, on every door; the opportunity attack's own swing taking every offer is the one explicit exception | taken on his behalf; built (resolution `4712ca4c`, `8ae9a113`); **partly reversed by R57 (a seated player's offer inside the swing pauses)** | law 3; R16 | the session driving the wave | 2026-12-24 |
 | R43: a check, a save and a cast's save pause at an offer by the strike's mechanism; a status-asked save nested inside another hearing still cannot | taken on his behalf; built (resolution `2cfac16f`) | law 3 | the session driving the wave | 2026-12-24 |
 | R44: `concentrating` names the spell it keeps up (ref and name, read by the host), required on the rulebook's status only | taken on his behalf; built (root `4677cfd0`) | law 18 | the session driving the wave | 2026-12-24 |
 | R45: a broken concentration is recorded in the old shape with the old reason words through one mapping; the save rides the check or break and is not told twice | taken on his behalf; built (resolution `0131d378`) | law 12 | the session driving the wave | 2026-12-24 |
@@ -207,10 +207,39 @@ flowchart LR
 | R47: session's error text for a refused record stays as it is (the detail is not appended) | taken on his behalf | session | the session driving the wave | 2026-12-24 |
 | R48: the flip is trialled on its own branch (`status-flip`) before it replaces the stable root head | taken on his behalf | session-plan.md, "Before the flip commit" | the session driving the wave | 2026-12-24 |
 | R49: the wield reader (`status.ReadWield`) is not wired into session; the courier asks the wield | taken on his behalf | session-plan.md P3 | the session driving the wave | 2026-12-24 |
+| R50: on-hit statuses: a statuses-path strike gives the attack's `OnHitStatuses` to the target. `AttackProfile.OnHitSave` gates all of them through the one save mechanism (a made save gives nothing, a miss asks no save), and a cast strips the on-hit parts from its own strike, so one place gives. Reverses "only the cast gives" (the wolf's bite) | taken on his behalf; built (root `12609467`, resolution `aac36bca`) | law 3 | the session driving the wave | 2026-12-24 |
+| R51: a gateless cast that gives only a status (Blade Ward) is allowed. Preparing its condition before the path was known refused it with an empty ref | taken on his behalf; built (resolution `c2ebe97f`) | law 3 | the session driving the wave | 2026-12-24 |
+| R52: no game, no giving. A giving ability activated with no game is refused. A legacy strike whose hit gives only statuses is refused by name before its die, because the legacy strike cannot give a status and gave nothing silently. An attack that also declares a legacy on-hit gives that, as before | taken on his behalf; built (resolution `f5fb381b`) | R29 | the session driving the wave | 2026-12-24 |
+| R53: one source of dice per door. On the statuses path each door installs its own roller on the courier, as the legacy path reads it, instead of the call's capability roller | taken on his behalf; built (resolution `796dd818`) | law 3 | the session driving the wave | 2026-12-24 |
+| R54: a frozen statuses cast checks its link like every other frozen field. A resume with the link emptied or changed would give the rest of the cast under a link nothing keeps (`ErrBadFrozen`) | taken on his behalf; built (resolution `a9bb9039`) | R16 | the session driving the wave | 2026-12-24 |
+| R55: a long rest with no game over a sheet holding a site's status fails closed, as an inconsistent call | taken on his behalf | law 9 | the session driving the wave | 2026-12-24 |
+| R56: ending reasons: the root's words stay, and the root adds `saved` and `save_failed`; the courier carries `given_<status>` for an ending a giving caused; session adds no mapping of its own | taken on his behalf; built (root `1146568c`, resolution `f73336ef`, session `d12cdf35`) | law 12 | the session driving the wave | 2026-12-24 |
+| R57: a seated player's offer inside an opportunity attack or a walk pauses; an unseated creature takes. The swing took every offer, so a seated player's Warding Flare was taken for them and their reaction spent without asking; legacy paused. Reverses part of R42 | taken on his behalf; built (resolution `124511f1`) | law 3; R42 | the session driving the wave | 2026-12-24 |
+| R58: sibling offers are one ask with choices: one status's several payable offers to the same audience at the same cost are one ask (Wrath of the Storm: lightning or thunder), and only the chosen one is paid. A bare take is refused only where choices exist; a lone offer (Warding Flare) needs no choice | taken on his behalf; built (resolution `6f88b6ad`) | law 10 | the session driving the wave | 2026-12-24 |
+| R59: a kept record's receivers are told the record's own reason, as the legacy path told a kept giving's receivers. A starts-over regiving re-arms its count, remakes the keeper's record and drops receivers outside the new set with "restarted", as the legacy restart remade the whole giving. This departs from a quirk of the old code | taken on his behalf; built (resolution `85ce0bb8`, `5351c5fe`, `324c82e4`) | laws 12, 13 | the session driving the wave | 2026-12-24 |
+| R60: a "next turn" count is armed by the host only outside a fight (`Count.OutsideFight`). Armed in a fight too, a status given after its holder's turn lapsed at the round wrap before that turn | taken on his behalf; built (root `1146568c`, resolution `d2b34487`) | F4 | the session driving the wave | 2026-12-24 |
+| R61: an activation whose status starts a count needs its link: with no `ApplicationID` it is refused by name before the ability's price. Resolution mints no link and drops no count | taken on his behalf; built (resolution `5507909d`) | law 13 | the session driving the wave | 2026-12-24 |
+| R62: an ended status clears its other counts for the host. A status with two counts that ended on one left the other armed (Drunk) | taken on his behalf; built (resolution `a13b750b`, session `4f3bfd69`) | law 11 | the session driving the wave | 2026-12-24 |
+| R63: no further die is offered once a check or save already passes, the legacy check's stop rule kept for a door's d20 test. Attacks are unchanged | taken on his behalf; built (resolution `6d63cb71`) | law 10 | the session driving the wave | 2026-12-24 |
+| R64: a held status refuses a use in the rulebook's words; the row stays listed, refused, and `Activate` answers with that sentence | taken on his behalf; built (root `4c9730c5`, session `cb508917`) | law 14 | the session driving the wave | 2026-12-24 |
+| R65: kept differences from the old code: a giving is told before the ending it causes; a driven Disengage's expiry is told "expired"; Wrath of the Storm is asked at the hit, before damage | taken on his behalf | law 12 | the session driving the wave | 2026-12-24 |
+| R66: the live sheet gets its game (option A). `ReadStatusesIn` on `Character`, `Monster` and saved monster `Data`; runtime only, never saved. One reader per kind of creature for cannot act/move/notice/speak, slots, capacity, maximum hit points and initiative. It fails closed with `ErrNotInGame`, which is distinguishable from asleep. The courier and session each own one loader that sets it, guarded by a test that refuses a raw load elsewhere, and session's own initiative addition is removed. Reason: no rulebook status takes acting away, so a cannot-act status is always a site's, which only its game can read. Reverses R18 | taken on his behalf; built (root `d8e267ca`, `7c5dc412`, `cf184495`; resolution `0a67ada3`; session `dc4227ee`, `49d6b507`). **Asked of Kirk, unanswered: keep A or take C** | R18, R46 | the session driving the wave | 2026-12-24 |
+| R67: one audience rule. A telling goes to its cause's audience and an ending goes with its cause; an ability's results ride its beat; a thing's giving is told to whoever sees the holder, as the legacy giving record does | taken on his behalf; built (session `0abef631`, `82f8f28b`, `0d707c1f`) | law 3 | the session driving the wave | 2026-12-24 |
+| R68: bookkeeping records. A keeper's record and a group's record are bookkeeping (`status.IsBookkeeping`): never listed and never told, and the root's readers shown to players skip them at the source. A group name ending in the kept suffix is refused at compile, so the two kinds of record never read as each other | taken on his behalf; built (root `62fee94d`, `057bde70`, `63fbb12e`; session `fd0069e3`). **Open with Kirk: whether a kept status's ending is told on the keeper** (eight old tests pin that it is) | laws 13, 16 | the session driving the wave | 2026-12-24 |
+| R69: content changed after launch is refused at launch on statuses | taken on his behalf | law 19 | the session driving the wave | 2026-12-24 |
+| R70: a line's own `until` is that giving's own count, armed by session after the rules' counts; a site's statuses compile with no `until`, so two lines giving one status for different durations end on their own counts | taken on his behalf; built (session `a8463b71`, resolution `f9856ca9`) | law 19; Q2 | the session driving the wave | 2026-12-24 |
+| R71: a regiving renews at every door (givings, casts, abilities, things, on-hit, applied) and tells no ending of its own status; a second Dodge under one link no longer tells "replaced" at the address the new holding is at | taken on his behalf; built (resolution `d9df9aad`, `8b3f73d2`) | law 15 | the session driving the wave | 2026-12-24 |
+| R72: Grovel on statuses gives the rulebook's `prone` status through the courier; it published the legacy prone condition, which statuses never heard | taken on his behalf; built (resolution `8b3f73d2`) | law 3 | the session driving the wave | 2026-12-24 |
+| R73: a status's own heal sees the status just taken: the holder's statuses are written to the sheet before the when-given heal | taken on his behalf; built (resolution `d9df9aad`) | law 14 | the session driving the wave | 2026-12-24 |
+| R74: a thing's status words are carried by the courier (`ActivationOutcome.WhenGiven`, `.StartedOver`); session compiles nothing | taken on his behalf; built (resolution `d9df9aad`) | law 22 | the session driving the wave | 2026-12-24 |
+| R75: the three legacy multiattack-resume tests retire at the flip, because a pause resumes only on the path that made it | taken on his behalf | session-plan.md, flip checklist | the session driving the wave | 2026-12-24 |
 
-R1–R9 are the operator's own rulings. R10–R49 were taken on his behalf
+R1–R9 are the operator's own rulings. R10–R75 were taken on his behalf
 by the session driving the wave, each within this design, and each is his
-to overturn on rpg-project#1932.
+to overturn on rpg-project#1932. R50–R75 are the coordinator's decisions
+of 2026-12-24 and none is his ruling; Kirk may veto any. Two are put to
+him and not yet answered: R66 (keep option A or take C) and R68's
+question (whether a kept status's ending is told on the keeper).
 
 ## Open
 
@@ -238,6 +267,21 @@ Truly open:
 - **Session fixtures that build creatures by hand hold neither system.**
   After the flip they test nothing that a status does (flip checklist
   line 14).
+- **Status names on the wire:** `dnd5e:statuses:<id>` against
+  `dnd5e:conditions:<id>` (30 checks). Recommendation: statuses.
+- **Two givers of the same max-HP status:** 33 stacked (the old code)
+  against 28.
+- **A kept status's ending told on the keeper** (8 checks; R68).
+- **Whether a status row says what gave it** (2 checks).
+- **Count labels, and what a repeat does** (4 checks).
+- **An authored count also named `rounds`** is replaced by a line's
+  `until` (R70).
+- **A share can outlive its keeper.**
+- **A structured cause on the removed row.**
+- **A second die against an armor class.**
+- **A status bound to an item needs its own ending.**
+- **A count armed outside a fight keeps running into one** (R60).
+- **The live sheet's game, option A or C** (R66: asked, unanswered).
 - **The operator's calls** in session-plan.md: F1 (creatures and grants
   that should hold statuses nobody gives yet), F3 (an item's status the
   game was not launched with), F4 (the next-turn count inside a fight), F5
