@@ -66,6 +66,8 @@ github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.115.3-0.2026122
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.115.3-0.20261224101406-cf14c49842af/go.mod h1:JCm2LRVVHeNLzHkgZuvTZ7BQjvWrDykYy1rq32BFalw=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.115.3-0.20261224104659-57e44a733afc h1:3fMVvMxcNB2pA1K+Ct0faIvFlTd4oWlX1KRRefTTSFc=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.115.3-0.20261224104659-57e44a733afc/go.mod h1:RRHlaE/NV15QpATYKiI4+Bk5aVVe1sdjs63RQ8H2TCI=
+github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.115.3-0.20261224105743-8ae9a1134e8f h1:jKrajEcPw45bVxdzhdQmeg/FAXlFccrUvzwKrW8JHhA=
+github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.115.3-0.20261224105743-8ae9a1134e8f/go.mod h1:RRHlaE/NV15QpATYKiI4+Bk5aVVe1sdjs63RQ8H2TCI=
 github.com/KirkDiggler/rpg-toolkit/tools/spatial v0.17.0 h1:x2A5kVsEZUTzP5CZYs+Wh2WOYaZQqLGbPA5zJYVaymo=
 github.com/KirkDiggler/rpg-toolkit/tools/spatial v0.17.0/go.mod h1:wUfswqKns4MiPSyxl08OSkzHt+zVQWpiiWrtOpbxenU=
 github.com/KirkDiggler/rpg-toolkit/world v0.4.0 h1:/Ag3BfgOH5wXODtnw8jDqX1dtURZWYdQeYtnm85veko=
