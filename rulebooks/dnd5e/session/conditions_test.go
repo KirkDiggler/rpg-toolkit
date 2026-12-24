@@ -59,7 +59,7 @@ func (s *ConditionsTestSuite) SetupTest() {
 	launchScene(s.T(), s.mgr, ambushWorld())
 	// The launch long-rests every party sheet, and a long rest ends a rage:
 	// alice is put back mid-rage after it, as the suite's subject needs.
-	s.characters.byID["alice"] = withFreeReactions(ragingDwarf("alice"))
+	s.characters.byID["alice"] = withFreeStatuses(withFreeReactions(ragingDwarf("alice")))
 }
 
 func (s *ConditionsTestSuite) SetupSubTest() { s.SetupTest() }

@@ -14,6 +14,7 @@ import (
 
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -63,6 +64,7 @@ func TestCastSuite(t *testing.T) {
 // CHA 16 and proficiency 2 make the spell save DC 13: 8 + 2 + 3.
 func castingBard(id string, cantrips ...spells.Spell) *character.Data {
 	bard := levelOneBard(id, 2)
+	bard.Statuses = session.CreatedStatusesForTest(classes.Bard, 1)
 	for _, cantrip := range cantrips {
 		ref := refs.Spells.ByID(string(cantrip))
 		if ref == nil {
