@@ -230,10 +230,9 @@ var spellsclocksShillelagh = Status{
 // The DC is the caster's spell save DC when the ward landed, which the old
 // ward stored and refused to read when it was zero. It is another
 // creature's DC (the caster's), not the holder's, so unlike wrath of the
-// storm it is given with the ward: the save reads [NumberSaveDC], and the
-// giving's number wins over the holder's own that the courier puts on the
-// event ([FillFor]). The caster's giving must supply it: a ward given
-// without it would read the warded creature's DC.
+// storm it is given with the ward as [NumberCasterSaveDC], which the
+// courier never puts on an event: a giving without it is refused at
+// [Game.Give], and the ward can never read the warded creature's DC.
 //
 // Departs from 5e as the old code does: there is no retarget (RAW lets the
 // attacker choose a new target; resolution loses the attack); the
@@ -256,12 +255,12 @@ var spellsclocksSanctuary = Status{
 	Effects: []Effect{
 		{
 			Name: "ward", On: []effects.Subject{Attacked},
-			Do: []Do{AskSave{To: "attacker", Ability: Wis, DCFrom: NumberSaveDC, For: "sanctuary"}},
+			Do: []Do{AskSave{To: "attacker", Ability: Wis, DCFrom: NumberCasterSaveDC, For: "sanctuary"}},
 		},
 		{
 			Name: "ward against spells", On: []effects.Subject{Targeted},
 			When: []effects.When{{FacetHarms: {Yes}}},
-			Do:   []Do{AskSave{To: "attacker", Ability: Wis, DCFrom: NumberSaveDC, For: "sanctuary"}},
+			Do:   []Do{AskSave{To: "attacker", Ability: Wis, DCFrom: NumberCasterSaveDC, For: "sanctuary"}},
 		},
 		{
 			Name: "lost", On: []effects.Subject{SaveResult},

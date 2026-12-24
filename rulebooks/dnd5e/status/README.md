@@ -545,5 +545,8 @@ world time); halved to nothing it lapses at once with `halved` yes.
 `one_at_a_time` gives the keeper a `group-<name>` status, again replace:
 a second of the group by the same keeper ends the first and everything on
 its link. A count of turns ends on the turn end that takes the last, with
-the word's reason. `turns_halve_when_given` is still a gap, waiting on a
-halving amount in the leaf's pools.
+the word's reason. `turns_halve_when_given` is deferred: held back and
+unused, it stays a gap until a use case brings a halving amount to the
+leaf's pools. `caster_save_dc` is sanctuary's caster's DC, given only;
+a giving that lacks a given-only number its status reads (`caster_save_dc`,
+`damage_bonus`, `crit_from`) is refused.

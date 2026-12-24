@@ -124,8 +124,14 @@ func GivenNumbers(st Status) map[string]int {
 // [GivenNumbers] of st, so AskSave{DCFrom: "save_dc"} reads the DC st was
 // given with. A name in both is st's: what the giver fixed for this giving
 // (the caster's save DC) is more particular than what the event or the
-// holder happens to carry under the same name (the holder's own DC). It
-// fails as Fill does.
+// holder happens to carry under the same name. It fails as Fill does.
+//
+// The courier may put on an event only the numbers it supplies:
+// [NumberDamage], [NumberRoll], [NumberWeaponDie] and [NumberSaveDC], and
+// the holder's own (its ability modifiers, its levels). The given-only
+// numbers ([NumberCasterSaveDC], [NumberDamageBonus], [NumberCritFrom],
+// [NumberTurnEnds], [NumberUses]) come from the giving alone; [Game.Give]
+// refuses a status that reads one its giving lacks.
 func FillFor(st Status, dos []Do, numbers map[string]int) ([]Do, error) {
 	all := maps.Clone(numbers)
 	if all == nil {

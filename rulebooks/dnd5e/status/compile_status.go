@@ -101,8 +101,12 @@ type CompileStatusOutput struct {
 // refuses, with the same [Refusal], except the old engine's own check of
 // the library it does not build (the new status is checked by [Decode]
 // instead). It also refuses, wrapping [ErrStatusGap], the words the new
-// shape cannot yet say: turns_halve_when_given (it waits on a halving
-// amount in the leaf's pools).
+// shape cannot yet say: turns_halve_when_given. That word is deferred, not
+// forgotten: it is held back from sites and no site uses it, so it gets
+// its mechanism when a use case brings one. It would need the leaf's
+// pools to drain by half of what a resource has left, an odd number
+// rounding down (an amount "half", in a drain only), and an ending on
+// given at one turn left, as given.
 //
 // The words map as follows. name is the Title. again "ignored" is
 // [effects.Ignore] and "starts over" [effects.Replace] (Taken is heard
@@ -166,7 +170,7 @@ func gap(path, word, missing string) error {
 func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 	if len(c.turnHalves.paths) > 0 {
 		return nil, gap(c.turnHalves.paths[0], wordTurnsHalve,
-			"an amount of half of what a resource has left, an odd number rounding down (pools.Amount is N, All or From)")
+			"deferred until a use case brings it: it needs a drain of half of what a resource has left, an odd number rounding down (pools.Amount is N, All or From)")
 	}
 	out := &CompileStatusOutput{Name: c.name, Site: map[string]json.RawMessage{}}
 	held := Status{Title: c.name, Fleeting: c.holdsNothing}

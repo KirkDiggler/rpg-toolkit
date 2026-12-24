@@ -183,7 +183,7 @@ func (s *MartialRagingSuite) TestNothingOfTheCountIsSaved() {
 
 func (s *MartialRagingSuite) TestARestEndsIt() {
 	for _, rest := range []effects.Subject{status.ShortRest, status.LongRest} {
-		held := martialTake(s.T(), martialRagingID, nil)
+		held := martialTake(s.T(), martialRagingID, map[string]any{status.NumberDamageBonus: 2})
 		_, after, gone := martialHear(held, rest, nil)
 		s.Equal([]effects.Gone{{Status: martialRagingID, Why: status.ReasonRested}}, gone, string(rest))
 		s.Empty(after)
@@ -210,14 +210,14 @@ func (s *MartialRagingSuite) TestOtherCreaturesTurnsDoNotEndIt() {
 
 func (s *MartialRagingSuite) TestASecondRageChangesNothing() {
 	s.hear(status.TurnEnd, nil)
-	dos, after, gone := took(s.T(), s.held, given(s.T(), martialGame(s.T()), martialRagingID, nil))
+	dos, after, gone := took(s.T(), s.held, given(s.T(), martialGame(s.T()), martialRagingID, map[string]any{status.NumberDamageBonus: 2}))
 	s.Empty(dos)
 	s.Empty(gone)
 	s.Equal(s.held, after, "the first rage keeps its rounds and has spent its grace")
 }
 
 func (s *MartialRagingSuite) TestTwoGivingsAreIndependent() {
-	other := martialTake(s.T(), martialRagingID, nil)
+	other := martialTake(s.T(), martialRagingID, map[string]any{status.NumberDamageBonus: 2})
 	s.hear(status.TurnEnd, nil)
 	_, _, gone := martialHear(other, status.TurnEnd, nil)
 	s.Empty(gone, "the other holder's grace is its own, unspent")
@@ -276,9 +276,8 @@ func (s *MartialRagingSuite) TestTheBonusIsTheGivenNumber() {
 }
 
 func (s *MartialRagingSuite) TestNoDamageBonusIsRefused() {
-	held := martialTake(s.T(), martialRagingID, nil)
-	_, err := status.FillFor(held[0], asked(held, event(status.Damage, martialStrengthMelee)), map[string]int{"barbarian_level": 5})
-	s.EqualError(err, `no number called "damage_bonus"`, "a missing bonus is never read as zero")
+	_, err := martialGame(s.T()).Give(&status.GiveInput{ID: martialRagingID})
+	s.ErrorContains(err, `reads "damage_bonus", which only its giving supplies`, "a missing bonus is never read as zero")
 }
 
 func (s *MartialRagingSuite) TestTheBonusNeedsStrengthMeleeWeapon() {

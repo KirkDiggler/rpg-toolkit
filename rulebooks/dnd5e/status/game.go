@@ -162,6 +162,15 @@ func give(text []byte, with map[string]any) (Status, error) {
 		}
 		st.Resources[name] = pools.Resource{Max: n, Have: n}
 	}
+	for _, effect := range st.Effects {
+		for _, d := range effect.Do {
+			for _, name := range numbersRead(d) {
+				if _, ok := numbers[name]; givenOnly[name] && !ok {
+					return Status{}, fmt.Errorf("effect %q reads %q, which only its giving supplies, and the giving does not carry it", effect.Name, name)
+				}
+			}
+		}
+	}
 	return st, st.Check()
 }
 
@@ -591,4 +600,32 @@ func kindsOnSubjects(on []string, dos []map[string]any) []string {
 		}
 	}
 	return problems
+}
+
+// numbersRead is the names of the numbers d reads through [Fill].
+func numbersRead(d Do) []string {
+	steps := func(s *Steps) string {
+		if s == nil {
+			return ""
+		}
+		return s.Number
+	}
+	var names []string
+	switch d := d.(type) {
+	case Bonus:
+		names = []string{d.AmountFrom, d.DieFrom, steps(d.By)}
+	case AskSave:
+		names = []string{d.DCFrom}
+	case DealDamage:
+		names = []string{d.AmountFrom}
+	case Count:
+		names = []string{d.RoundsFrom}
+	case Heal:
+		names = []string{d.AmountFrom}
+	case CritRange:
+		names = []string{d.FromNumber}
+	case Use:
+		names = []string{steps(d.DiceBy)}
+	}
+	return slices.DeleteFunc(names, func(n string) bool { return n == "" })
 }

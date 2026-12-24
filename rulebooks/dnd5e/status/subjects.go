@@ -529,11 +529,23 @@ const (
 	// bonus + spellcasting modifier), which the courier puts on every
 	// event: a status's own save reads it through AskSave.DCFrom (wrath of
 	// the storm), so a level-up or a new score reaches it with nothing
-	// given again. A status whose DC is another creature's (sanctuary, the
-	// caster's) is given it instead, and the giving's number wins
-	// ([FillFor]).
+	// given again. A DC that is another creature's is never this one: it
+	// is [NumberCasterSaveDC].
 	NumberSaveDC = "save_dc"
+	// NumberCasterSaveDC is "caster_save_dc": the spell save DC of the
+	// creature whose casting gave the status (sanctuary's caster), fixed
+	// when it was given. It is supplied only by the giving, never put on
+	// an event by the courier; [Game.Give] refuses a status that reads it
+	// when the giving does not carry it, so a ward can never fall back on
+	// its holder's own DC.
+	NumberCasterSaveDC = "caster_save_dc"
 )
+
+// givenOnly are the numbers only a giving supplies: the courier puts none
+// of them on an event, and [Game.Give] refuses a status that reads one its
+// giving does not carry. (turn_ends and uses size resources, which Give
+// refuses the same way.)
+var givenOnly = map[string]bool{NumberCasterSaveDC: true, NumberDamageBonus: true, NumberCritFrom: true}
 
 // Why a status ended, beyond the leaf's own reasons: the value an ending's
 // Why reports as Gone.Why and as the [effects.Reason] fact on Ends. The

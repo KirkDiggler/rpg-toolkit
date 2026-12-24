@@ -100,14 +100,16 @@ func (s *MartialSetSuite) TestNamesAndTitlesAreTheOldOnes() {
 	}, titles)
 }
 
-// Every status but unarmored defense is given with nothing; unarmored
-// defense needs both of its holes.
+// Every status but three is given with nothing: unarmored defense needs
+// both of its holes, raging its damage_bonus and improved critical its
+// crit_from (numbers only a giving supplies).
 func (s *MartialSetSuite) TestGivenWithNothingButUnarmoredDefense() {
 	g := martialGame(s.T())
+	needs := map[string]bool{martialUnarmoredDefenseID: true, martialRagingID: true, martialImprovedCriticalID: true}
 	for _, st := range rulebookFamily(s.T(), rulebookMartial) {
 		_, err := g.Give(&status.GiveInput{ID: st.Name})
-		if st.Name == martialUnarmoredDefenseID {
-			s.Error(err)
+		if needs[st.Name] {
+			s.Error(err, st.Name)
 			continue
 		}
 		s.NoError(err, st.Name)
