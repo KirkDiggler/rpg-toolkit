@@ -1458,12 +1458,14 @@ func (c *Character) applySlots(next EquipmentSlots) error {
 	clear(c.equipmentSlots)
 	maps.Copy(c.equipmentSlots, next)
 
+	c.removeReleasedEquipmentStatuses(previous)
 	return c.removeReleasedEquipmentConditions(previous)
 }
 
 // UnequipItem removes the item from the specified slot.
 func (c *Character) UnequipItem(slot InventorySlot) error {
 	c.equipmentSlots.Clear(slot)
+	c.removeReleasedEquipmentStatuses(nil)
 	return c.removeReleasedEquipmentConditions(nil)
 }
 
