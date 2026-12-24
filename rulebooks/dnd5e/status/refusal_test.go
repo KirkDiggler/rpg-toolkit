@@ -72,7 +72,7 @@ func (s *RefusesGivingSuite) TestASiteStatusIsRefusedByItsName() {
 	words, refused, err := s.siteGame("refused").RefusesGiving([]status.Data{{ID: "well-fed"}}, "well-fed")
 	s.Require().NoError(err)
 	s.True(refused)
-	s.Equal("already well fed", words)
+	s.Equal("already holding Well Fed", words, "a title reads as written")
 }
 
 func (s *RefusesGivingSuite) TestASiteStatusThatStartsOverIsNotRefused() {

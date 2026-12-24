@@ -70,7 +70,7 @@ func (s *RefuseHeldStatusesSuite) TestAThingsStatusSaysItsOwnAgain() {
 	err := RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: givingTo(actions.EffectSelf, thingGiving("refused")), Statuses: held})
 	s.Require().Error(err)
 	s.Equal(rpgerr.CodeConflictingState, rpgerr.GetCode(err))
-	s.Equal("already bull's strength", err.Error())
+	s.Equal("already holding Bull's strength", err.Error())
 
 	for _, again := range []string{"starts over", "stacks", "one applies"} {
 		s.NoError(RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: givingTo(actions.EffectSelf, thingGiving(again)), Statuses: held}), again)
@@ -173,5 +173,5 @@ func (s *RefuseHeldStatusesSuite) TestALiveHolderIsAskedInItsGame() {
 	holder := &gameStatusHolder{held: []status.Data{{ID: "site_glow"}}}
 	err = RefuseHeldStatus(&RefuseHeldStatusInput{Definition: d, Holder: holder, Game: game})
 	s.Require().Error(err)
-	s.Equal("already glow", err.Error())
+	s.Equal("already holding Glow", err.Error())
 }
