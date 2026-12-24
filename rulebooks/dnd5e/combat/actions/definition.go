@@ -61,6 +61,18 @@ func (d Definition) StatusOnUser() (core.Ref, bool) {
 	return d.Effect.Condition.Ref, true
 }
 
+// RulebookStatusOnUser returns the id of the rulebook status this description
+// gives its user, and whether it gives one: its effect lands on its user and
+// is a status named by id alone ([StatusGiving.Rulebook]). An author's status
+// is not one: what its second giving does is its own Again. Whoever asks "does
+// she already hold it" asks here for which status, so that is stated once.
+func (d Definition) RulebookStatusOnUser() (string, bool) {
+	if d.Effect == nil || d.Effect.To != EffectSelf || d.Effect.Status == nil || !d.Effect.Status.Rulebook() {
+		return "", false
+	}
+	return d.Effect.Status.ID, true
+}
+
 // Validate reports whether the definition has complete identity, a valid
 // optional price, and exactly one valid profile, or no profile when the
 // description is only its price ([Definition.OnlyItsPrice]). Two or more
