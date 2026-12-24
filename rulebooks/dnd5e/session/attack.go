@@ -1028,14 +1028,23 @@ func (m *Manager) castFor(
 // ([Manager.statusChooser], decision Q7), so a monster's or an unseated
 // character's offer is answered and a seated player's pauses to ask them.
 //
-// THE CHOOSER IS NOT WIRED YET. Resolution cf14c498 has no ActionInput.Chooser
-// (the courier is adding it); until the repin, every statuses-path offer in an
-// action pauses, as a nil chooser does. On the repin this function gains one
-// line, `in.Chooser = m.statusChooser(scope)`, and every caller is covered.
-// A verb building an action (attack, the driven swing, cast, activate) calls
-// this rather than [resolution.NewAction].
+// A nil chooser would pause at every offer, a contest's save included, so no
+// verb builds an action without one: a verb building an action (attack, the
+// driven swing, cast, activate) calls this rather than [resolution.NewAction].
 //
 // Errors: whatever [resolution.NewAction] refuses.
 func (m *Manager) newAction(scope *writeScope, in *resolution.ActionInput) (resolution.Machine, error) {
+	in.Chooser = m.statusChooser(scope)
 	return resolution.NewAction(in)
+}
+
+// newActivation builds an activation machine for a verb in scope, handing it
+// the scope's status chooser exactly as [Manager.newAction] does. A verb
+// building an activation (activate, dash, disengage) calls this rather than
+// [resolution.NewActivation].
+//
+// Errors: whatever [resolution.NewActivation] refuses.
+func (m *Manager) newActivation(scope *writeScope, in *resolution.ActivationInput) (resolution.Machine, error) {
+	in.Chooser = m.statusChooser(scope)
+	return resolution.NewActivation(in)
 }

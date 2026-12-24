@@ -80,7 +80,7 @@ func (s strikerSeam) Disengage(ctx context.Context, enc *encounter.Encounter, me
 		return fmt.Errorf("disengage: %w", err)
 	}
 
-	machine, err := resolution.NewActivation(&resolution.ActivationInput{
+	machine, err := s.m.newActivation(s.scope, &resolution.ActivationInput{
 		MemberID: string(member),
 		Ability:  refs.CombatAbilities.Disengage(),
 		Driven:   true,

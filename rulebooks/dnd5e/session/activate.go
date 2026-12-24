@@ -295,7 +295,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 			}
 			statusApplication = statusApplicationID(scope.session, giving.ID, encounter.MemberID(in.Member))
 		}
-		machine, err = resolution.NewAction(&resolution.ActionInput{
+		machine, err = m.newAction(scope, &resolution.ActionInput{
 			AttackerID:          in.Member,
 			Definition:          *definition,
 			TargetIDs:           targets,
@@ -322,7 +322,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 			Turn:    &resolution.Turn{Number: round, Speed: selected.sheet.GetSpeed()},
 		}
 	} else {
-		machine, err = resolution.NewActivation(&resolution.ActivationInput{
+		machine, err = m.newActivation(scope, &resolution.ActivationInput{
 			MemberID:      in.Member,
 			Ability:       ability,
 			TargetID:      in.Target,
