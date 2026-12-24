@@ -101,16 +101,18 @@ task 2 is pushed, and task 4 splits across sessions.
 - `Held.Ask(event) []Answer[D]`; `Held.Hear(event) ([]D, Held[D], []Gone)`;
   `Held.Take(status) ([]D, Held[D], []Gone)`;
   `Held.Leave(match, why) ([]D, Held[D], []Gone)`; `Held.Pay(cost) (Held[D], error)`.
-- **Changed from the bench:** `Effect.Name string`. `Answer.Effect` is that
-  name. Marks are keyed by it. `Status.Check() error` refuses an effect that
-  has `once_per` or an `unless`-kept ending and no name, and two effects with
+- **Changed from the bench:** `Effect.Name` and `Ending.Name`. `Answer.Effect`
+  is the effect's name. Marks are keyed by name ("once <effect>", "kept
+  <ending>"). `Status.Check() error` refuses an effect with `once_per` or an
+  ending with `unless` that has no name, and two effects or two endings with
   one name.
 - **Changed from the bench:** `Again` gains `Ignore`; `Replace` is written
   `"replace"` and the zero value is refused by `Status.Check`.
 
 **Behavior:** as the bench's `mechanics` package at `cede4ed3`, with the two
-changes above. A missing fact gives `Depends`; `Hear` skips such an effect and
-reports it, and never fires it.
+changes above. A missing fact gives `Depends`; `Hear` never fires such an
+effect, and `Ask` is what reports it. Refusing the event is the courier's job
+(task 5), which asks before it fires.
 
 **Tests** (testify suites; each bench example becomes a suite method with the
 same inputs and the bench's pinned output as its assertions):
