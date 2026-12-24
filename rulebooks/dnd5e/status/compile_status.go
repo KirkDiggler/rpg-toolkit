@@ -498,9 +498,13 @@ func (c *compiler) ending(st *Status, key string, rounds int) error {
 		if a, ok := params["ability"].(string); ok {
 			ability = a
 		}
+		// An author's status counts its own until; the concentrating it
+		// gives counts the longest any until can name (UntilTurnsMax of
+		// its keeper's turn ends), so it never ends the giving first: it
+		// ends when broken, or when the statuses under the link have left.
 		apply := on(key, effects.Taken)
 		apply.Do = []Do{Apply{Status: ConcentratingID, To: "holder", Link: "$" + LinkHole,
-			With: map[string]any{LinkHole: "$" + LinkHole, AbilityHole: ability}}}
+			With: map[string]any{LinkHole: "$" + LinkHole, AbilityHole: ability, NumberTurnEnds: UntilTurnsMax}}}
 		st.Effects = append(st.Effects, apply)
 	case "end_on_save":
 		ability, _ := params["ability"].(string)

@@ -53,9 +53,15 @@ func rulebookStatus(id string, with map[string]any) *actions.StatusGiving {
 // concentrating is a concentration spell's last giving: the rulebook's
 // concentrating ([status.ConcentratingID]) on its caster, saved with
 // [concentrationAbility], under the casting's link, which the courier fills
-// with the link the spell's own statuses are given under.
-func concentrating() *actions.StatusGiving {
-	return rulebookStatus(status.ConcentratingID, map[string]any{status.AbilityHole: string(concentrationAbility)})
+// with the link the spell's own statuses are given under. turnEnds is the
+// spell's duration as [status.NumberTurnEnds]: how many of the caster's
+// turn ends after the casting turn's it lasts (the spell's maintenance
+// duration with its first skipped). Concentrating counts them, one count
+// per cast, and as it expires it ends every status under the link.
+func concentrating(turnEnds int) *actions.StatusGiving {
+	return rulebookStatus(status.ConcentratingID, map[string]any{
+		status.AbilityHole: string(concentrationAbility), status.NumberTurnEnds: turnEnds,
+	})
 }
 
 // commandWords is what each of Command's options writes into the commanded

@@ -68,11 +68,13 @@ func (s *CastGivesStatusesSuite) giveWith(id string, with map[string]any) status
 }
 
 // concentrates asserts profile gives its caster concentrating, saved with
-// Constitution, and that, given under the casting's link, it holds that link.
-func (s *CastGivesStatusesSuite) concentrates(profile *actions.CastProfile) {
+// Constitution and lasting turnEnds of the caster's turn ends after the
+// casting turn's, and that, given under the casting's link, it holds that
+// link and counts those turn ends.
+func (s *CastGivesStatusesSuite) concentrates(profile *actions.CastProfile, turnEnds int) {
 	s.Require().NotNil(profile.Concentrating, "a concentration spell gives concentrating")
 	s.Equal(status.ConcentratingID, profile.Concentrating.ID)
-	s.Equal(map[string]any{status.AbilityHole: string(abilities.CON)}, profile.Concentrating.With)
+	s.Equal(map[string]any{status.AbilityHole: string(abilities.CON), status.NumberTurnEnds: turnEnds}, profile.Concentrating.With)
 	with := map[string]any{status.LinkHole: "cast-1"}
 	for name, value := range profile.Concentrating.With {
 		with[name] = value
@@ -80,6 +82,7 @@ func (s *CastGivesStatusesSuite) concentrates(profile *actions.CastProfile) {
 	data := s.giveWith(profile.Concentrating.ID, with)
 	s.Equal(status.ConcentratingID, data.ID)
 	s.Equal("cast-1", data.With[status.LinkHole])
+	s.Equal(turnEnds, data.Have["turns"], "the cast's one count, on its caster")
 }
 
 func (s *CastGivesStatusesSuite) TestBladeWardGivesTwoTurnEnds() {
@@ -108,7 +111,7 @@ func (s *CastGivesStatusesSuite) TestSanctuaryGivesTheCastersSaveDCThenItsImmuni
 	data := s.give(ward, "")
 	s.Equal("sanctuary", data.ID)
 	s.Equal(13, data.With[status.NumberCasterSaveDC], "the caster's DC, which the attacker saves against")
-	s.concentrates(profile)
+	s.concentrates(profile, spells.SanctuaryTurnEnds)
 	s.Equal("sanctuary_immune", s.give(immune, "").ID, "the immunity is given after the ward it would stop")
 	s.True(immune.IndependentDuration, "the immunity keeps its own count, under no link")
 }
@@ -139,7 +142,7 @@ func (s *CastGivesStatusesSuite) TestShillelaghWithTwoClubsLetsTheOptionNameTheH
 
 func (s *CastGivesStatusesSuite) TestTrueStrikeGivesTheCasterItsTarget() {
 	profile := s.cast(spells.TrueStrike)
-	s.concentrates(profile)
+	s.concentrates(profile, spells.TrueStrikeTurnEnds-1)
 	s.Equal(actions.CastRecipientCaster, profile.Effects[0].Recipient)
 	data := s.give(profile.Effects[0], "")
 	s.Equal("true_strike", data.ID)
@@ -164,18 +167,19 @@ func (s *CastGivesStatusesSuite) TestConcentrationSpellsGiveTheirsThenConcentrat
 	for spell, want := range map[spells.Spell]struct {
 		id        string
 		recipient actions.CastRecipient
+		turnEnds  int
 	}{
-		spells.Bless:         {"blessed", actions.CastRecipientTarget},
-		spells.Bane:          {"baned", actions.CastRecipientTarget},
-		spells.ShieldOfFaith: {"shield_of_faith", actions.CastRecipientTarget},
-		spells.FaerieFire:    {"faerie_fire", actions.CastRecipientTarget},
-		spells.DivineFavor:   {"divine_favor", actions.CastRecipientCaster},
-		spells.Guidance:      {"guided", actions.CastRecipientTarget},
-		spells.Resistance:    {"resistance", actions.CastRecipientTarget},
+		spells.Bless:         {"blessed", actions.CastRecipientTarget, 10},
+		spells.Bane:          {"baned", actions.CastRecipientTarget, spells.BaneTurnEnds},
+		spells.ShieldOfFaith: {"shield_of_faith", actions.CastRecipientTarget, 100},
+		spells.FaerieFire:    {"faerie_fire", actions.CastRecipientTarget, 10},
+		spells.DivineFavor:   {"divine_favor", actions.CastRecipientCaster, 10},
+		spells.Guidance:      {"guided", actions.CastRecipientTarget, spells.GuidanceTurnEnds},
+		spells.Resistance:    {"resistance", actions.CastRecipientTarget, spells.ResistanceTurnEnds},
 	} {
 		s.Run(string(spell), func() {
 			profile := s.cast(spell)
-			s.concentrates(profile)
+			s.concentrates(profile, want.turnEnds)
 			s.Equal(want.recipient, profile.Effects[0].Recipient)
 			data := s.give(profile.Effects[0], "")
 			s.Equal(want.id, data.ID)

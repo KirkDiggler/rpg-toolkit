@@ -276,12 +276,12 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 func (s *CompileStatusWordsSuite) concentrates(ability effects.Value) func(st, _ status.Status, out *status.CompileStatusOutput) {
 	return func(st, _ status.Status, out *status.CompileStatusOutput) {
 		s.Equal(status.Effect{Name: "concentration", On: subjects(effects.Taken), Do: []status.Do{status.Apply{Status: status.ConcentratingID,
-			To: "holder", Link: "giving#1", With: map[string]any{status.LinkHole: "giving#1", status.AbilityHole: string(ability)}}}},
+			To: "holder", Link: "giving#1", With: map[string]any{status.LinkHole: "giving#1", status.AbilityHole: string(ability), status.NumberTurnEnds: float64(status.UntilTurnsMax)}}}},
 			s.effectNamed(st, "concentration"))
 		s.NotContains(out.Site, status.ConcentratingID, "the rulebook's concentrating, never the site's")
 		g, err := status.RulebookGame().WithSite(out.Site)
 		s.Require().NoError(err)
-		focus := given(s.T(), g, status.ConcentratingID, map[string]any{status.LinkHole: "giving#1", status.AbilityHole: string(ability)})
+		focus := given(s.T(), g, status.ConcentratingID, map[string]any{status.LinkHole: "giving#1", status.AbilityHole: string(ability), status.NumberTurnEnds: 10})
 		s.Equal(effects.Replace, focus.Again, "one concentration at a time")
 		s.Equal([]status.Do{status.AskSave{To: "holder", Ability: ability, DC: 10, DCFrom: status.NumberDamage, DCHalf: true, For: status.ForConcentration}},
 			s.effectNamed(focus, "hit").Do)
