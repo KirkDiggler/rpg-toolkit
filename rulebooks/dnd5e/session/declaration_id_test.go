@@ -597,6 +597,12 @@ func TestSelectorIgnoresProse(t *testing.T) {
 func TestSelectorTracksOptionID(t *testing.T) {
 	def := goldenCastDefinition(t)
 	before := selectorIDOf(t, VerbCast, def)
+	// The commanded giving's WithByOption covers the options exactly, so the
+	// renamed option's entry moves with it and the definition stays valid.
+	effect := &def.Cast.Effects[0]
+	old := def.Cast.Options[0].ID
+	effect.WithByOption["kneel"] = effect.WithByOption[old]
+	delete(effect.WithByOption, old)
 	def.Cast.Options[0].ID = "kneel"
 	require.NotEqual(t, before, selectorIDOf(t, VerbCast, def))
 }
