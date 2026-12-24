@@ -73,9 +73,9 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 	}
 	game := cast.courier.game
 	keeperID := in.StatusID + status.KeptSuffix
-	kept := gameHas(game, keeperID)
+	kept := game.Has(keeperID)
 	if _, err := game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(kept)}); err != nil {
-		if !gameHas(game, in.StatusID) {
+		if !game.Has(in.StatusID) {
 			return nil, fmt.Errorf("%w: %q", ErrUnknownStatus, in.StatusID)
 		}
 		return nil, fmt.Errorf("%w: %w", ErrBadAction, err)
@@ -192,10 +192,4 @@ func statusWhenGiven(acts []StatusAct, member, id string) []WhenGivenDone {
 		}
 	}
 	return out
-}
-
-// gameHas is whether game has a status called id, rulebook or site
-// ([status.Game.Has]).
-func gameHas(game *status.Game, id string) bool {
-	return game.Has(id)
 }
