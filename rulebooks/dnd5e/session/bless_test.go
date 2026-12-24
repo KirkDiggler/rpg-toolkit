@@ -6,6 +6,7 @@ package session_test
 import (
 	"context"
 	"encoding/json"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -14,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -55,6 +57,20 @@ func (s *CastSuite) TestBlessKnownDyingAndStabilizedRecipientsPersistWithConcent
 			}
 			s.Positive(applied, "the cast must have applied Blessed at least once for this to prove anything")
 			for _, member := range []string{"patient", "cleric"} {
+				held := heldOf(s.T(), s.mgr, "sess", member)
+				if held.Statuses {
+					raw, err := json.Marshal(held.Saved)
+					s.Require().NoError(err)
+					s.Contains(string(raw), "blessed")
+					if member == "cleric" {
+						// On statuses she concentrates on the cast by
+						// keeping the giving's own record.
+						s.True(slices.ContainsFunc(held.Saved, func(d status.Data) bool {
+							return d.ID == refs.Conditions.Blessed().ID+status.KeptSuffix
+						}))
+					}
+					continue
+				}
 				raw, err := json.Marshal(s.characters.byID[member].Conditions)
 				s.Require().NoError(err)
 				s.Contains(string(raw), "blessed")

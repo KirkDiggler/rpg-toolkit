@@ -138,6 +138,11 @@ func (f *npcPaysFixture) disengage(id string) error {
 
 func (f *npcPaysFixture) disengaging(t *testing.T, id string) int {
 	t.Helper()
+	reads, err := f.mgr.heldIn(context.Background(), f.scope.data, id)
+	require.NoError(t, err)
+	if reads.Statuses {
+		return disengagingStatuses(reads.Saved)
+	}
 	held, err := conditions.HeldAddresses(id, f.sheet(t, id).Conditions)
 	require.NoError(t, err)
 	count := 0

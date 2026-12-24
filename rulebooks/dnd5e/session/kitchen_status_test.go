@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
@@ -131,16 +132,29 @@ func (s *KitchenStatusSuite) TestAnEndedInitiativeStatusAddsNothing() {
 	s.say("warm")
 	before, err := s.characters.GetCharacter(context.Background(), "alice")
 	s.Require().NoError(err)
-	s.Contains(string(mustJSON(s.T(), before.Conditions)), "Warmed up", "she holds it before the rest")
+	s.Contains(s.heldWords("alice", before), "Warmed up", "she holds it before the rest")
 	_, err = s.mgr.Rest(context.Background(), &session.RestInput{Session: "sess", Kind: session.RestShort,
 		Resters: []session.Rester{{Member: "alice"}}})
 	s.Require().NoError(err)
 	stored, err := s.characters.GetCharacter(context.Background(), "alice")
 	s.Require().NoError(err)
-	for _, held := range stored.Conditions {
-		s.NotContains(string(held), "Warmed up", "the rest ended Warmed up")
+	if held := heldOf(s.T(), s.mgr, "sess", "alice"); held.Statuses {
+		s.NotContains(s.heldWords("alice", stored), "Warmed up", "the rest ended Warmed up")
+	} else {
+		for _, held := range stored.Conditions {
+			s.NotContains(string(held), "Warmed up", "the rest ended Warmed up")
+		}
 	}
 	s.Equal([]string{"a-goblin", "alice"}, s.walk())
+}
+
+// heldWords is what member holds, as words to search: the rows the sheet
+// shows when the session reads her statuses, else her stored conditions.
+func (s *KitchenStatusSuite) heldWords(member string, stored *character.Data) string {
+	if held := heldOf(s.T(), s.mgr, "sess", member); held.Statuses {
+		return string(mustJSON(s.T(), held.Rows))
+	}
+	return string(mustJSON(s.T(), stored.Conditions))
 }
 
 // wound sets alice's saved hit points, after the launch's first-admission

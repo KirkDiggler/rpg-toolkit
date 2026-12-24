@@ -87,6 +87,8 @@ func TestKeptStatusHolderFactsDoNotCountKeeping(t *testing.T) {
 		members    []string
 		roles      []conditions.LinkedRole
 	}{
+		// The two ordinary controls claim the legacy shape: an ordinary
+		// giving seats a coordinator record, which statuses do not have.
 		{"ordinary receiver control", heldStatus, "speaker", []string{"alice"}, []conditions.LinkedRole{conditions.LinkedCoordinator, conditions.LinkedRecipient}},
 		{"mark holder control", mark, "speaker", []string{"alice"}, []conditions.LinkedRole{conditions.LinkedCoordinator, conditions.LinkedRecipient}},
 		{"kept receivers control", keptDamaged, "party_in_sight", []string{"alice", "bob"}, []conditions.LinkedRole{conditions.LinkedRecipient}},

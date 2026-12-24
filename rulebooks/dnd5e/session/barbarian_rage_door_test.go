@@ -15,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // barbarian_rage_door_test.go plays "a barbarian rages" (rpg-project#1131,
@@ -38,9 +39,21 @@ type ragingStatus struct {
 	} `json:"origin"`
 }
 
-// ragingStatusOf is the raging condition on a stored sheet, or nil.
-func ragingStatusOf(t *testing.T, stored []json.RawMessage) *ragingStatus {
+// ragingStatusOf is the raging condition on a stored sheet, or nil. On
+// statuses it is the raging status's row: its ref answers as the condition's,
+// and who gave it as the origin's entity. The status names no origin feature.
+func ragingStatusOf(t *testing.T, mgr *session.Manager, member string, stored []json.RawMessage) *ragingStatus {
 	t.Helper()
+	if held := heldOf(t, mgr, "sess", member); held.Statuses {
+		for _, row := range held.Rows {
+			if row.Ref == status.RefOf(refs.Conditions.Raging().ID).String() {
+				found := &ragingStatus{Ref: refs.Conditions.Raging().String()}
+				found.Origin.EntityID = row.Giver
+				return found
+			}
+		}
+		return nil
+	}
 	for _, raw := range stored {
 		var status ragingStatus
 		require.NoError(t, json.Unmarshal(raw, &status))
@@ -69,7 +82,7 @@ func TestABarbarianRagesThroughTheDoor(t *testing.T) {
 	require.Equal(t, 1, stored.Resources[resources.RageCharges].Current, "one charge is spent")
 	require.Equal(t, 2, stored.Resources[resources.RageCharges].Maximum)
 
-	status := ragingStatusOf(t, stored.Conditions)
+	status := ragingStatusOf(t, scene.mgr, "alice", stored.Conditions)
 	require.NotNil(t, status, "her sheet holds the raging status")
 	require.Equal(t, ref, status.Origin.Ref, "its origin is Rage")
 	require.Equal(t, "alice", status.Origin.EntityID, "and her")
