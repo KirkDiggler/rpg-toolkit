@@ -551,6 +551,14 @@ const (
 	// for a count of them lasts (blade ward's 2, commanded's 1): its "turns"
 	// resource is sized by it at [Game.Give] (pools.Resource.From).
 	NumberTurnEnds = "turn_ends"
+	// NumberEndsWithFight is 1 when a status given for a count of its
+	// holder's turn ends also ends when the fight ends, and 0 when it does
+	// not: [ConcentratingID]'s, which a spell's casting gives 1 (the old
+	// maintenance ended the spell with the fight) and an author's
+	// concentration ([CompileStatus]) 0 (the old concentration part did
+	// not). Its "fight" resource is sized by it at [Game.Give], so a giving
+	// without it is refused.
+	NumberEndsWithFight = "ends_with_fight"
 	// NumberUses is how many uses a feature's status holds, given with it
 	// (warding flare's and wrath of the storm's Wisdom modifier, at least
 	// 1): its "uses" resource is sized by it at [Game.Give].

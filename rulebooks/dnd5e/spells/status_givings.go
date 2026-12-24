@@ -53,23 +53,17 @@ func rulebookStatus(id string, with map[string]any) *actions.StatusGiving {
 // concentrating is a concentration spell's last giving: the rulebook's
 // concentrating ([status.ConcentratingID]) on its caster, saved with
 // [concentrationAbility], under the casting's link, which the courier fills
-// with the link the spell's own statuses are given under.
-func concentrating() *actions.StatusGiving {
-	return rulebookStatus(status.ConcentratingID, map[string]any{status.AbilityHole: string(concentrationAbility)})
-}
-
-// lasting is a maintained spell's giving of the rulebook's spell_lasting
-// ([status.SpellLastingID]) to its caster, under the casting's link, with
-// the spell's duration as [status.NumberTurnEnds]: the maintenance's count
-// of the caster's turn ends, plus the casting turn's end when the
-// maintenance skipped it, since spell_lasting counts it as blade ward does
-// (bless's ten become 11; true strike's two stay two).
-func lasting(in spellMaintenanceInput) *actions.StatusGiving {
-	turnEnds := in.turnEnds
-	if in.skipFirst {
-		turnEnds++
-	}
-	return rulebookStatus(status.SpellLastingID, map[string]any{status.NumberTurnEnds: turnEnds})
+// with the link the spell's own statuses are given under. turnEnds is the
+// spell's duration as [status.NumberTurnEnds]: how many of the caster's
+// turn ends after the casting turn's it lasts (the spell's maintenance
+// duration with its first skipped). Concentrating counts them, one count
+// per cast, and as it expires it ends every status under the link. It ends
+// with the fight too ([status.NumberEndsWithFight] 1), as the old
+// maintenance ended the spell.
+func concentrating(turnEnds int) *actions.StatusGiving {
+	return rulebookStatus(status.ConcentratingID, map[string]any{
+		status.AbilityHole: string(concentrationAbility), status.NumberTurnEnds: turnEnds, status.NumberEndsWithFight: 1,
+	})
 }
 
 // commandWords is what each of Command's options writes into the commanded

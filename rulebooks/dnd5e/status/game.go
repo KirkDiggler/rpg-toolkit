@@ -661,6 +661,13 @@ var rulebookGame = sync.OnceValue(func() *Game {
 	return g
 })
 
+// Has is whether the game defines a status by that id, rulebook or site.
+// A host asks it before [Game.Give] rather than reading Give's error.
+func (g *Game) Has(id string) bool {
+	_, ok := g.written[id]
+	return ok
+}
+
 // WithSite is a new game: g's statuses with site's beside them, refused as
 // [NewGame] refuses a site's (an empty id or text, [TurnCost], an id
 // [CheckID] refuses, an id g already has). g is left as it was.

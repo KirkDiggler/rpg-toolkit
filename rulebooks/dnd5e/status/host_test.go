@@ -273,3 +273,19 @@ func (s *HostSuite) TestApplyWithFollowsGivesRule() {
 	_, err = g.Give(&status.GiveInput{ID: "sanctuary", With: map[string]any{status.GiverHole: "c1", status.NumberCasterSaveDC: 13, "save_dcc": 13}})
 	s.EqualError(err, `sanctuary: given "save_dcc", which the status has no hole, resource or number for`, "the same words at Give")
 }
+
+// Has answers for a rulebook status, a site's, and neither, and the
+// rulebook's game does not have the site's.
+func (s *HostSuite) TestHasNamesWhatTheGameDefines() {
+	s.True(s.game.Has(status.ConcentratingID))
+	s.True(s.game.Has("heavy-handed"))
+	s.True(status.RulebookGame().Has("blessed"))
+	s.False(s.game.Has("no-such-status"))
+	s.False(s.game.Has(""))
+	g, err := status.RulebookGame().WithSite(map[string]json.RawMessage{
+		"warding-word": json.RawMessage(`{"again":"replace"}`),
+	})
+	s.Require().NoError(err)
+	s.True(g.Has("warding-word"))
+	s.False(status.RulebookGame().Has("warding-word"))
+}

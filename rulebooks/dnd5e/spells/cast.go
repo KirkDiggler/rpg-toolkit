@@ -383,9 +383,8 @@ var castContent = map[Spell]castProfileBuilder{
 					Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.Blessed(),
 					Status: rulebookStatus(statusBlessed, nil),
 				}},
-				Concentrating: concentrating(),
+				Concentrating: concentrating(10),
 				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
-				Lasting:       lasting(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
 			}
 		},
 	},
@@ -402,9 +401,8 @@ var castContent = map[Spell]castProfileBuilder{
 				Save: &saves.SaveGate{Abilities: []abilities.Ability{abilities.DEX}, DC: saves.DCStatic(spellSaveDC), OnSuccess: saves.Negated, Recurrence: saves.RecurrenceNone},
 				Effects: []actions.CastEffect{{Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.FaerieFire(), CounterpartKey: "source_id",
 					Status: rulebookStatus(statusFaerieFire, nil)}},
-				Concentrating: concentrating(),
+				Concentrating: concentrating(10),
 				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
-				Lasting:       lasting(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
 			}
 		},
 	},
@@ -437,9 +435,8 @@ var castContent = map[Spell]castProfileBuilder{
 				RangeFeet: 5, Target: actions.CastTargetSelf,
 				Effects: []actions.CastEffect{{Recipient: actions.CastRecipientCaster, Ref: *refs.Conditions.DivineFavor(),
 					Status: rulebookStatus(statusDivineFavor, nil)}},
-				Concentrating: concentrating(),
+				Concentrating: concentrating(10),
 				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
-				Lasting:       lasting(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
 			}
 		},
 	},
@@ -454,9 +451,8 @@ var castContent = map[Spell]castProfileBuilder{
 				RangeFeet: 60, Target: actions.CastTargetKnownCreature, MinTargets: 1, MaxTargets: 1,
 				Effects: []actions.CastEffect{{Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.ShieldOfFaith(), CounterpartKey: "source_id",
 					Status: rulebookStatus(statusShieldOfFaith, nil)}},
-				Concentrating: concentrating(),
+				Concentrating: concentrating(100),
 				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: 100, skipFirst: true}),
-				Lasting:       lasting(spellMaintenanceInput{turnEnds: 100, skipFirst: true}),
 			}
 		},
 	},
@@ -505,9 +501,8 @@ var castContent = map[Spell]castProfileBuilder{
 					Status:              rulebookStatus(statusSanctuaryImmune, nil),
 				}},
 				RecipientBlockedBy: []core.Ref{*refs.Conditions.SanctuaryImmune()},
-				Concentrating:      concentrating(),
+				Concentrating:      concentrating(SanctuaryTurnEnds),
 				Maintenance:        spellMaintenance(spellMaintenanceInput{turnEnds: SanctuaryTurnEnds, skipFirst: true}),
-				Lasting:            lasting(spellMaintenanceInput{turnEnds: SanctuaryTurnEnds, skipFirst: true}),
 			}
 		},
 	},
@@ -539,9 +534,8 @@ var castContent = map[Spell]castProfileBuilder{
 					Ref:       *refs.Conditions.Baned(),
 					Status:    rulebookStatus(statusBaned, nil),
 				}},
-				Concentrating: concentrating(),
+				Concentrating: concentrating(BaneTurnEnds),
 				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: BaneTurnEnds, skipFirst: true}),
-				Lasting:       lasting(spellMaintenanceInput{turnEnds: BaneTurnEnds, skipFirst: true}),
 			}
 		},
 	},
@@ -783,9 +777,8 @@ var castContent = map[Spell]castProfileBuilder{
 					Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.Guided(), CounterpartKey: "source_id",
 					Status: rulebookStatus(statusGuided, nil),
 				}},
-				Concentrating: concentrating(),
+				Concentrating: concentrating(GuidanceTurnEnds),
 				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: GuidanceTurnEnds, skipFirst: true}),
-				Lasting:       lasting(spellMaintenanceInput{turnEnds: GuidanceTurnEnds, skipFirst: true}),
 			}
 		},
 	},
@@ -804,9 +797,8 @@ var castContent = map[Spell]castProfileBuilder{
 					Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.Resistance(), CounterpartKey: "source_id",
 					Status: rulebookStatus(statusResistance, nil),
 				}},
-				Concentrating: concentrating(),
+				Concentrating: concentrating(ResistanceTurnEnds),
 				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: ResistanceTurnEnds, skipFirst: true}),
-				Lasting:       lasting(spellMaintenanceInput{turnEnds: ResistanceTurnEnds, skipFirst: true}),
 			}
 		},
 	},
@@ -935,7 +927,6 @@ var castContent = map[Spell]castProfileBuilder{
 				// one: the caster holds it for two turn ends and the advantage
 				// ends with the hold.
 				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: TrueStrikeTurnEnds}),
-				Lasting:     lasting(spellMaintenanceInput{turnEnds: TrueStrikeTurnEnds}),
 				Effects: []actions.CastEffect{{
 					Recipient:      actions.CastRecipientCaster,
 					Ref:            *refs.Conditions.TrueStrike(),
@@ -945,7 +936,7 @@ var castContent = map[Spell]castProfileBuilder{
 					Status:          rulebookStatus(statusTrueStrike, nil),
 					CounterpartHole: TrueStrikeTargetHole,
 				}},
-				Concentrating: concentrating(),
+				Concentrating: concentrating(TrueStrikeTurnEnds - 1),
 			}
 		},
 	},

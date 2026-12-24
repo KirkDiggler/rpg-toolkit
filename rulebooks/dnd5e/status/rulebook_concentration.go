@@ -3,15 +3,19 @@
 
 package status
 
-import "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+import (
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
+)
 
 // ConcentratingID is the id of the rulebook's one status a creature holds
 // while it keeps anything up by concentration: bless, bane, shield of
 // faith, faerie fire, divine favor, guidance, resistance and true strike,
 // and every author's status that writes concentration ([CompileStatus]).
 // The casting gives it to the caster under the casting's link, With
-// {"link": <the link>, "ability": "con"} (an author's status may name
-// another ability), beside the spell's own statuses under the same link.
+// {"link": <the link>, "ability": "con", "turn_ends": <the spell's
+// duration>} (an author's status may name another ability), beside the
+// spell's own statuses under the same link.
 const ConcentratingID = "concentrating"
 
 // concentrationStatuses is the rulebook's concentration: the one
@@ -35,12 +39,25 @@ func concentrationStatuses() []Status { return []Status{concentrating()} }
 //     carries its link;
 //   - it ends itself when nothing else carries its link (members_empty):
 //     the spell's statuses ended by their own rules (a rest, their count,
-//     the fight's end) let it go, as the old last-member loss did.
+//     the fight's end) let it go, as the old last-member loss did;
+//   - it carries the cast's one duration count: [NumberTurnEnds] given
+//     with it (refused when missing) is how many of its holder's turn ends
+//     after the casting turn's it lasts, the old maintenance's duration
+//     (spells/maintenance.go: that many of the caster's turn ends, the
+//     first skipped). The casting turn's end drains only "casting turn";
+//     each later one drains "turns", and the last ends it expired, which
+//     ends the targets' statuses through the link. The targets' statuses
+//     count nothing of their own. An author's concentration
+//     ([CompileStatus]) is given the most an until can name, so its own
+//     until governs.
 //
-// The old hold's other ends were the spell's own: its duration, the
-// fight's end and a rest are the cast's maintenance, which is
-// [SpellLastingID] on the caster under the same link; as it ends it ends
-// the link, this one with it. No old rule broke concentration
+// The old maintenance's combat-end policy (the spell ended with the fight)
+// is here when the giving turns it on: [NumberEndsWithFight] given 1 (a
+// spell's casting) ends it on the fight's end, fight_ended, and the link
+// takes the targets' statuses; given 0 (an author's concentration, which
+// the old concentration part never ended with the fight) it holds.
+//
+// No old rule broke concentration
 // on incapacitation (nothing in the old concentration part or the
 // resolution collector reads it), so this status has none; 5e's rule
 // would need an incapacitated subject, which does not exist.
@@ -48,7 +65,15 @@ func concentrating() Status {
 	return Status{Name: ConcentratingID, Title: "Concentrating",
 		Detail: "Keeping a spell up. Taking damage asks a saving throw of 10 or half the damage, the higher; failing it, or dropping to 0 hit points, ends the spell.",
 		Again:  effects.Replace,
+		Resources: pools.Pool{
+			"turns":        {From: NumberTurnEnds},
+			"casting turn": {Max: 1, Have: 1},
+			"fight":        {From: NumberEndsWithFight},
+		},
 		Ends: []effects.Ending{
+			{Name: "duration", On: []effects.Subject{TurnEnd},
+				When: []effects.When{{"casting turn": {"0"}, "turns": {"1"}}}, Why: ReasonExpired},
+			{Name: "fight", On: []effects.Subject{FightEnd}, When: []effects.When{{"fight": {"1"}}}, Why: ReasonFightEnded},
 			{Name: "lost", On: []effects.Subject{SaveResult},
 				When: []effects.When{{FacetFor: {ForConcentration}, FacetSave: {Failed}}}, Why: ReasonDamaged},
 			{Name: "down", On: []effects.Subject{DroppedToZero}, Why: ReasonDroppedToZero},
@@ -57,6 +82,10 @@ func concentrating() Status {
 		Effects: []Effect{
 			{Name: "hit", On: []effects.Subject{Hurt}, Do: []Do{AskSave{To: "holder", Ability: "$" + AbilityHole,
 				DC: 10, DCFrom: NumberDamage, DCHalf: true, For: ForConcentration}}},
+			{Name: "casting turn", On: []effects.Subject{TurnEnd}, When: []effects.When{{"casting turn": {"1"}}},
+				Change: pools.Change{Drain: map[string]pools.Amount{"casting turn": {N: 1}}}},
+			{Name: "duration", On: []effects.Subject{TurnEnd}, When: []effects.When{{"casting turn": {"0"}}},
+				Change: pools.Change{Drain: map[string]pools.Amount{"turns": {N: 1}}}},
 			letsGo(),
 		}}
 }
