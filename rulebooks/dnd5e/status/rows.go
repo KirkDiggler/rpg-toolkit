@@ -8,13 +8,17 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 )
 
 // Row is one line a player can be shown about one effect: whose status it
 // is, which status (Status is its id, Title what a player is shown: the
 // status's Title, or its id when it has none), whether it applies, what it
-// does in words, and why not if it does not.
+// does in words, why not if it does not, and what the status came from
+// ([FromHole]; nil when its giving recorded nothing). An answer names its
+// status by id alone, so where a creature holds two of one id (stacked, or
+// one applying) From is the first held's.
 type Row struct {
 	Who    string
 	Status string
@@ -22,6 +26,7 @@ type Row struct {
 	State  effects.State
 	Does   string
 	Why    string
+	From   *core.Ref
 }
 
 // Rows is answers as rows, one per answer in order, for who holds the
@@ -39,7 +44,7 @@ func Rows(who string, held Held, answers []Answer) []Row {
 		for j, do := range a.Do {
 			words[j] = SayDo(do)
 		}
-		rows = append(rows, Row{Who: who, Status: a.Status, Title: TitleOf(held, a.Status), State: a.State, Does: strings.Join(words, ", "), Why: a.Why})
+		rows = append(rows, Row{Who: who, Status: a.Status, Title: TitleOf(held, a.Status), State: a.State, Does: strings.Join(words, ", "), Why: a.Why, From: heldFrom(held, a.Status)})
 	}
 	return rows
 }

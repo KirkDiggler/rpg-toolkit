@@ -6,6 +6,7 @@ package character
 import (
 	"maps"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -41,6 +42,22 @@ func giveStatuses(givings []classes.StatusRef) ([]status.Data, error) {
 		out = append(out, data)
 	}
 	return out, nil
+}
+
+// givenFrom is giving recording that it came from from ([status.FromHole]),
+// its With copied so the grant table is never written to.
+func givenFrom(giving classes.StatusRef, from *core.Ref) classes.StatusRef {
+	with := maps.Clone(giving.With)
+	if with == nil {
+		with = map[string]any{}
+	}
+	with[status.FromHole] = from.String()
+	return classes.StatusRef{ID: giving.ID, With: with}
+}
+
+// classRef is class's ref, what its grants' statuses came from.
+func classRef(class classes.Class) *core.Ref {
+	return &core.Ref{Module: refs.Module, Type: refs.TypeClasses, ID: core.ID(class)}
 }
 
 // withoutHeld is more with every status whose id held already holds, or that
@@ -120,7 +137,7 @@ func StatusesAtLevel(in *StatusesAtLevelInput) (*StatusesAtLevelOutput, error) {
 		return nil, err
 	}
 	for level := 2; level <= in.Level; level++ {
-		gained, err := statusesGained(held, classes.GetGrantsGainedAtLevel(in.Class, level))
+		gained, err := statusesGained(held, classes.GetGrantsGainedAtLevel(in.Class, level), in.Class)
 		if err != nil {
 			return nil, err
 		}
@@ -131,11 +148,18 @@ func StatusesAtLevel(in *StatusesAtLevelInput) (*StatusesAtLevelOutput, error) {
 
 // bornHolding is what a new character holds at level 1: its class's level-1
 // grant statuses, the status of its chosen fighting style, its domain's
-// reaction with its uses, and what every combatant holds.
+// reaction with its uses, and what every combatant holds. Each records what
+// it came from ([status.FromHole]): a grant's and a fighting style's, the
+// class (a style has no ref of its own; the class is what offers it); a
+// domain's reaction, its feature. The free reactions record nothing: no
+// thing gives them, every combatant holds them.
 func bornHolding(in *StatusesAtLevelInput) ([]status.Data, error) {
 	givings := make([]classes.StatusRef, 0)
+	class := classRef(in.Class)
 	for _, grant := range classes.GetGrantsForLevel(in.Class, 1) {
-		givings = append(givings, grant.Statuses...)
+		for _, giving := range grant.Statuses {
+			givings = append(givings, givenFrom(giving, class))
+		}
 	}
 
 	if in.FightingStyle != nil {
@@ -143,20 +167,20 @@ func bornHolding(in *StatusesAtLevelInput) ([]status.Data, error) {
 		if !ok {
 			return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "unknown fighting style: %s", *in.FightingStyle)
 		}
-		givings = append(givings, classes.StatusRef{ID: id})
+		givings = append(givings, givenFrom(classes.StatusRef{ID: id}, class))
 	}
 
 	if in.Class == classes.Cleric {
 		switch in.Subclass {
 		case classes.LightDomain:
-			givings = append(givings, classes.StatusRef{
+			givings = append(givings, givenFrom(classes.StatusRef{
 				ID: refs.Features.WardingFlare().ID, With: map[string]any{status.NumberUses: clericUses(in.Scores)},
-			})
+			}, refs.Features.WardingFlare()))
 		case classes.TempestDomain:
 			// No save DC: Wrath reads its holder's own from the event.
-			givings = append(givings, classes.StatusRef{
+			givings = append(givings, givenFrom(classes.StatusRef{
 				ID: refs.Features.WrathOfTheStorm().ID, With: map[string]any{status.NumberUses: clericUses(in.Scores)},
-			})
+			}, refs.Features.WrathOfTheStorm()))
 		}
 	}
 
@@ -171,13 +195,16 @@ func bornHolding(in *StatusesAtLevelInput) ([]status.Data, error) {
 	return withoutHeld(nil, given), nil
 }
 
-// statusesGained gives the statuses grants name, from the rulebook's
-// statuses, leaving out any held already holds. It fails on bad content and
-// changes nothing.
-func statusesGained(held []status.Data, grants []classes.Grant) ([]status.Data, error) {
+// statusesGained gives the statuses grants of class name, from the
+// rulebook's statuses, each recording the class it came from, leaving out
+// any held already holds. It fails on bad content and changes nothing.
+func statusesGained(held []status.Data, grants []classes.Grant, class classes.Class) ([]status.Data, error) {
 	givings := make([]classes.StatusRef, 0)
+	from := classRef(class)
 	for _, grant := range grants {
-		givings = append(givings, grant.Statuses...)
+		for _, giving := range grant.Statuses {
+			givings = append(givings, givenFrom(giving, from))
+		}
 	}
 	given, err := giveStatuses(givings)
 	if err != nil {

@@ -829,9 +829,17 @@ func requireNameable(condition dnd5eEvents.ConditionBehavior, sheetID string) er
 // first (status.Game.Give, then status.ToData), so a giving the rulebook
 // refuses fails where the monster is made. A monster may hold one id twice
 // with different fillings — animated armor's two immunities are two
-// holdings of "immunity".
+// holdings of "immunity". A status whose giving recorded nothing it came from
+// ([status.FromHole]) records the monster's own ref: its stat block gave it.
 func (m *Monster) AddStatus(held status.Data) {
-	m.statuses = append(m.statuses, cloneStatuses([]status.Data{held})...)
+	added := cloneStatuses([]status.Data{held})
+	if _, said := added[0].With[status.FromHole]; !said && m.ref != nil {
+		if added[0].With == nil {
+			added[0].With = map[string]any{}
+		}
+		added[0].With[status.FromHole] = m.ref.String()
+	}
+	m.statuses = append(m.statuses, added...)
 }
 
 // AddTraitData adds a raw condition blob to the monster, carried until it is
