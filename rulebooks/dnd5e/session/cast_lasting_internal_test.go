@@ -279,8 +279,8 @@ func (s *CastLastingSuite) TestTheTurnRowReadsConcentrationFromTheStatuses() {
 // ends the leaver's concentration and returns the break, but session never
 // closes an area from a departure's breaks (depart.go collects
 // departure.breaks and nothing reads them; only Rest has closeBrokenAreas),
-// on either path. The fix is session code outside this piece's files.
-const departureGap = "session closes no sight area at a departure: Exit's departure.breaks is collected and " +
+// on either path. Filed as KirkDiggler/rpg-toolkit#3140.
+const departureGap = "rpg-toolkit#3140: session closes no sight area at a departure: Exit's departure.breaks is collected and " +
 	"never read (rest.go's closeBrokenAreas has no departure twin), on both paths"
 
 // fogHeld gives the cleric a Fog Cloud it holds together: its lasting and
