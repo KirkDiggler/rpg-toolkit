@@ -15,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 )
 
 // recordable_test.go is the guard that every roll a call hands back can be
@@ -35,6 +36,7 @@ var (
 	encounterSaveType   = reflect.TypeOf(encounter.CastSave{})
 	strikeType          = reflect.TypeOf(StrikeOutcome{})
 	askType             = reflect.TypeOf(Ask{})
+	savingThrowType     = reflect.TypeOf(saves.SavingThrowResult{})
 )
 
 // unrecordable is every reason encounter would refuse a roll the call
@@ -50,6 +52,9 @@ var (
 //   - Every save encounter is told ([encounter.CastSave]) and every strike
 //     agrees with its calculation: the roll is the d20's subtotal and the
 //     total its total.
+//   - Every saving throw an outcome carries ([saves.SavingThrowResult]: a
+//     ward's save, a target's) carries its calculation and agrees with it,
+//     as encounter's warded record requires of the ward's.
 //   - A posed pause that asks about a roll shows its arithmetic: an
 //     [Ask] with a roll or a total carries a calculation that agrees
 //     with them (a host refuses to open a posed roll's window without one).
@@ -150,6 +155,13 @@ func walkRecordable(v reflect.Value, path string, seen map[uintptr]bool, problem
 			*problems = append(*problems, path+": a save told with no calculation")
 		} else {
 			checkAgreement(save.Calculation, save.Roll, save.Total, path, problems)
+		}
+	case savingThrowType:
+		thrown := v.Interface().(saves.SavingThrowResult)
+		if thrown.Calculation == nil {
+			*problems = append(*problems, path+": a saving throw with no calculation")
+		} else {
+			checkAgreement(encounterRollCalculation(thrown.Calculation), thrown.Roll, thrown.Total, path, problems)
 		}
 	case strikeType:
 		if struck := v.Interface().(StrikeOutcome); struck.Calculation != nil {

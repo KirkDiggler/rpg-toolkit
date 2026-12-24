@@ -11,27 +11,29 @@ import (
 )
 
 // TestASanctuarySaveGatesTheSwing: the hero's save against the ally's
-// ward, made or failed, is told as the save that decided whether the
-// swing was made ([SaveToTell.Gates]), so a teller can put it before the
-// swing.
+// ward decided whether the swing was made. Made, the swing goes on and the
+// save is told on Saved, marked as gating ([SaveToTell.Gates]), so a teller
+// puts it before the swing. Failed, the swing is stopped and the save is
+// told once, on the ward outcome with its calculation, and not on Saved.
 func (s *StrikeCourierTestSuite) TestASanctuarySaveGatesTheSwing() {
 	ward := []status.Data{{ID: "sanctuary", With: map[string]any{status.GiverHole: courierClericID, status.NumberCasterSaveDC: 13}}}
-	for _, tc := range []struct {
-		name  string
-		faces []int
-		made  bool
-	}{
-		{"failed, the swing is stopped", []int{2}, false},
-		{"made, the swing goes on", []int{18, 15, 3}, true},
-	} {
-		s.Run(tc.name, func() {
-			s.roll(tc.faces...)
-			_, out := s.strikeAt(s.strike(), s.three(nil, ward, nil)...)
-			s.Require().Len(out.Saved, 1)
-			s.Equal(tc.made, out.Saved[0].Save.Succeeded)
-			s.True(out.Saved[0].Gates, "the ward's save decided whether the swing was made")
-		})
-	}
+	s.Run("made, the swing goes on", func() {
+		s.roll(18, 15, 3)
+		o, out := s.strikeAt(s.strike(), s.three(nil, ward, nil)...)
+		s.Nil(o.Warded)
+		s.Require().Len(out.Saved, 1)
+		s.True(out.Saved[0].Save.Succeeded)
+		s.True(out.Saved[0].Gates, "the ward's save decided whether the swing was made")
+	})
+	s.Run("failed, the swing is stopped", func() {
+		s.roll(2)
+		o, out := s.strikeAt(s.strike(), s.three(nil, ward, nil)...)
+		s.Require().NotNil(o.Warded)
+		s.Require().NotNil(o.Warded.Save)
+		s.False(o.Warded.Save.Success)
+		s.Require().NotNil(o.Warded.Save.Calculation, "the ward's record requires the save's calculation")
+		s.Empty(out.Saved, "the stopping save is told on the ward, not twice")
+	})
 }
 
 // TestASaveAfterTheHitGatesNothing: the hero's save against the ally's
@@ -49,32 +51,46 @@ func (s *StrikeCourierTestSuite) TestASaveAfterTheHitGatesNothing() {
 // targeting the hero for a Wisdom save and stops the spell on a failure,
 // as Sanctuary's ward against spells does (the ward itself asks only a
 // hostile caster, and the party is not hostile). Toll the Dead at the hero
-// asks the cleric that save as the spell targets the hero; made or failed,
-// it decided whether the spell reached the hero and is told so.
+// asks the cleric that save as the spell targets the hero. Made, the spell
+// reaches and the save is told on Saved as gating; failed, the spell is
+// lost and the save is told once, on the ward outcome with its
+// calculation.
 func (s *CastStatusTestSuite) TestAWardSaveGatesTheSpell() {
-	s.scenes.game = s.scenes.gameOf(strings.Replace(castStatusSite, `"marker":`,
+	s.scenes.game = s.scenes.gameOf(wardingSite())
+	cast := func(d20 int) *Output {
+		party := s.party(nil)
+		party[0] = s.scenes.member(heroID, status.Data{ID: "warding"})
+		out, err := s.castIn(spells.TollTheDead, "", []string{heroID}, "", facedRoller{d20: d20, other: 3}, party...)
+		s.Require().NoError(err)
+		return out
+	}
+	s.Run("made, the spell reaches", func() {
+		out := cast(18)
+		s.Require().Len(out.Saved, 1, "the ward's save; the spell's own save is told on its outcome")
+		s.True(out.Saved[0].Save.Succeeded)
+		s.True(out.Saved[0].Gates, "the ward's save decided whether the spell reached the hero")
+	})
+	s.Run("failed, the spell is lost", func() {
+		out := cast(2)
+		targets := s.castOf(out).Targets
+		s.Require().Len(targets, 1)
+		s.Require().NotNil(targets[0].Warded)
+		s.Require().NotNil(targets[0].Warded.Save)
+		s.False(targets[0].Warded.Save.Success)
+		s.Require().NotNil(targets[0].Warded.Save.Calculation, "the ward's record requires the save's calculation")
+		s.Empty(out.Saved, "the stopping save is told on the ward, not twice")
+	})
+}
+
+// wardingSite is the cast site with warding: a ward against spells any
+// caster meets, its save asked of the caster as the spell targets the
+// holder, the spell stopped on a failure.
+func wardingSite() string {
+	return strings.Replace(castStatusSite, `"marker":`,
 		`"warding": {"again": "replace", "effects": [
     {"on": ["targeted"], "do": [{"kind": "save", "to": "attacker", "ability": "wis", "dc": 13, "for": "warding"}]},
     {"on": ["save_result"], "when": [{"for": ["warding"], "save": ["failed"]}], "do": [{"kind": "cancel"}]}]},
-  "marker":`, 1))
-	for _, tc := range []struct {
-		name string
-		d20  int
-		made bool
-	}{
-		{"failed, the spell is lost", 2, false},
-		{"made, the spell reaches", 18, true},
-	} {
-		s.Run(tc.name, func() {
-			party := s.party(nil)
-			party[0] = s.scenes.member(heroID, status.Data{ID: "warding"})
-			out, err := s.castIn(spells.TollTheDead, "", []string{heroID}, "", facedRoller{d20: tc.d20, other: 3}, party...)
-			s.Require().NoError(err)
-			s.Require().Len(out.Saved, 1, "the ward's save; the spell's own save is told on its outcome")
-			s.Equal(tc.made, out.Saved[0].Save.Succeeded)
-			s.True(out.Saved[0].Gates, "the ward's save decided whether the spell reached the hero")
-		})
-	}
+  "marker":`, 1)
 }
 
 // TestAWardSavePausedOnADieStillGatesTheSwing: the hero holds a Resistance

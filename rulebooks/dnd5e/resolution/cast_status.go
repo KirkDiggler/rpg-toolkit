@@ -567,10 +567,8 @@ func (m *castMachine) statusWard(mark int) *WardOutcome {
 		if thrown.Saver != m.casterID || thrown.Test == nil || thrown.Test.Die == nil {
 			continue
 		}
-		return &WardOutcome{SourceID: m.statusGiverOf(thrown.By), Ability: thrown.Ability, Save: &saves.SavingThrowResult{
-			Roll: thrown.Test.Die.Face, Total: thrown.Test.Die.Total, DC: thrown.Test.Against,
-			Success: thrown.Test.passed(), IsNat1: thrown.Test.Die.Face == 1, IsNat20: thrown.Test.Die.Face == 20,
-		}}
+		m.cast.wardSaveTold(m.casterID, status.RefOf(thrown.By.Status).String())
+		return &WardOutcome{SourceID: m.statusGiverOf(thrown.By), Ability: thrown.Ability, Save: savingThrowOf(thrown.Test)}
 	}
 	return &WardOutcome{Ability: abilities.WIS}
 }

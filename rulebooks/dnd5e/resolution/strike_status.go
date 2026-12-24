@@ -540,6 +540,7 @@ func (m *strikeMachine) statusStopped(by heldSource) Step {
 	if saved := c.lastSave(by, m.in.AttackerID); saved != nil {
 		ward.Ability = saved.Ability
 		ward.Save = savingThrowOf(saved.Test)
+		m.cast.wardSaveTold(m.in.AttackerID, status.RefOf(by.Status).String())
 	}
 	m.outcome = StrikeOutcome{AttackerID: m.in.AttackerID, TargetID: m.in.TargetID, Warded: ward}
 	return Done{Outcome: m.reported()}
@@ -553,6 +554,7 @@ func savingThrowOf(t *pendingTest) *saves.SavingThrowResult {
 	return &saves.SavingThrowResult{
 		Roll: t.Die.Face, Total: t.Die.Total, DC: t.Against, Success: t.passed(),
 		IsNat1: t.Die.Face == 1, IsNat20: t.Die.Face == 20,
+		Calculation: dnd5eEvents.CloneRollCalculation(t.Die.Calc),
 	}
 }
 

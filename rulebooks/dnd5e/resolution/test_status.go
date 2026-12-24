@@ -380,6 +380,21 @@ func (cast *Participants) gateSaves(from int) int {
 	return len(cast.saved)
 }
 
+// wardSaveTold takes off the saves this call tells the last gating save
+// saver made against the status named ref: a ward's save that stopped its
+// act is told on the ward outcome ([WardOutcome.Save]) and not on
+// [Output.Saved] too. A ward save that is made, so that the act goes
+// ahead, stays on Saved, marked as gating.
+func (cast *Participants) wardSaveTold(saver, ref string) {
+	for i := len(cast.saved) - 1; i >= 0; i-- {
+		told := cast.saved[i]
+		if told.Gates && string(told.Save.Saver) == saver && told.Source.Ref == ref {
+			cast.saved = append(cast.saved[:i], cast.saved[i+1:]...)
+			return
+		}
+	}
+}
+
 // autoFailed is the statuses that failed t whatever it rolled, as roll
 // sources.
 func (c *courier) autoFailed(t *pendingTest) []dnd5eEvents.RollSource {
