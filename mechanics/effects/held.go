@@ -293,10 +293,11 @@ func (h Held[D]) Pay(cost Cost) ([]D, Held[D], []Gone, error) {
 }
 
 // Give returns h with given added, and what the statuses it replaced did as
-// they ended. Take also says which it replaced. h is left alone.
-func (h Held[D]) Give(given Status[D]) ([]D, Held[D]) {
-	last, after, _ := h.Take(given)
-	return last, after
+// they ended and what given did on Taken. Take also says which ended. It
+// fails as Take does. h is left alone.
+func (h Held[D]) Give(given Status[D]) ([]D, Held[D], error) {
+	last, after, _, err := h.Take(given)
+	return last, after, err
 }
 
 // Take returns h with given added, by given's Again. With Replace, any
@@ -313,11 +314,18 @@ func (h Held[D]) Give(given Status[D]) ([]D, Held[D]) {
 // event, with a Gone. A Fleeting status is then gone with the reason Done:
 // it is never held, so every giving of one acts, whatever its Again. An
 // ending with Grace has its kept mark set before Taken, so it is put off
-// the first time it comes up. h is left alone.
-func (h Held[D]) Take(given Status[D]) ([]D, Held[D], []Gone) {
+// the first time it comes up.
+//
+// Take fails, returning nothing done, h unchanged and nothing gone, when
+// given has a resource whose From is still set (pools.Pool.Unresolved): the
+// giver must fill its size first. h is left alone.
+func (h Held[D]) Take(given Status[D]) ([]D, Held[D], []Gone, error) {
+	if err := given.Resources.Unresolved(); err != nil {
+		return nil, h, nil, fmt.Errorf("%s: %w", given.Name, err)
+	}
 	held := func(s Status[D]) bool { return s.Name == given.Name }
 	if given.Again == Ignore && slices.ContainsFunc(h, held) {
-		return nil, h, nil
+		return nil, h, nil, nil
 	}
 	replace := func(Status[D]) bool { return false }
 	if given.Again == Replace {
@@ -334,7 +342,7 @@ func (h Held[D]) Take(given Status[D]) ([]D, Held[D], []Gone) {
 		after = after[:len(after)-1] // still the newest: it did not end
 		gone = append(gone, Gone{Status: given.Name, Link: given.Link, Why: Done})
 	}
-	return append(replaced, do...), after, gone
+	return append(replaced, do...), after, gone, nil
 }
 
 // End returns h without the statuses that match, and what they did as they

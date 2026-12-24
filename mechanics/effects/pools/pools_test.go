@@ -141,3 +141,30 @@ func (s *PoolsSuite) TestAmountReadsANumberAllOrAName() {
 	var a pools.Amount
 	s.EqualError(json.Unmarshal([]byte(`true`), &a), `an amount is a number, "all" or a name, not true`)
 }
+
+func (s *PoolsSuite) TestFromRoundTrips() {
+	p := pools.Pool{"rounds": {From: "duration"}, "ki": {Max: 3, Have: 3}}
+	data, err := json.Marshal(p)
+	s.Require().NoError(err)
+	s.JSONEq(`{"rounds": {"Max": 0, "Have": 0, "from": "duration"}, "ki": {"Max": 3, "Have": 3}}`, string(data))
+	var back pools.Pool
+	s.Require().NoError(json.Unmarshal(data, &back))
+	s.Equal(p, back)
+}
+
+func (s *PoolsSuite) TestCheckAcceptsASizeFromTheGiving() {
+	s.Require().NoError(pools.Pool{"rounds": {From: "duration"}}.Check())
+}
+
+func (s *PoolsSuite) TestCheckRefusesFromWithASize() {
+	s.EqualError(pools.Pool{"rounds": {From: "duration", Max: 10}}.Check(),
+		`resource "rounds" is sized by "duration" and also sets max 10 and have 0; write one or the other`)
+	s.EqualError(pools.Pool{"rounds": {From: "duration", Have: 1}}.Check(),
+		`resource "rounds" is sized by "duration" and also sets max 0 and have 1; write one or the other`)
+}
+
+func (s *PoolsSuite) TestUnresolvedNamesTheResource() {
+	s.Require().NoError(pools.Pool{"rounds": {Max: 10, Have: 10}}.Unresolved())
+	s.EqualError(pools.Pool{"ki": {Max: 1}, "rounds": {From: "duration"}}.Unresolved(),
+		`resource "rounds" is still sized by "duration": the giver fills its max and have before the status is held`)
+}

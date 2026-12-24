@@ -6,6 +6,7 @@ package effects_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
@@ -17,6 +18,20 @@ import (
 type HeldSuite struct{ suite.Suite }
 
 func TestHeldSuite(t *testing.T) { suite.Run(t, new(HeldSuite)) }
+
+// take is Held.Take with its error required to be nil.
+func take(r *require.Assertions, h effects.Held[string], given effects.Status[string]) ([]string, effects.Held[string], []effects.Gone) {
+	do, after, gone, err := h.Take(given)
+	r.NoError(err)
+	return do, after, gone
+}
+
+// give is Held.Give with its error required to be nil.
+func give(r *require.Assertions, h effects.Held[string], given effects.Status[string]) ([]string, effects.Held[string]) {
+	do, after, err := h.Give(given)
+	r.NoError(err)
+	return do, after
+}
 
 func on(subjects ...effects.Subject) []effects.Subject { return subjects }
 

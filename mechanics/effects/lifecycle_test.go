@@ -234,7 +234,7 @@ func (s *TakenSuite) TestAFleetingStatusActsAndIsNotHeld() {
 	s.Require().NoError(m.Check())
 	others := effects.Held[string]{{Name: "prone", Again: effects.Replace}}
 
-	do, h, gone := others.Take(m)
+	do, h, gone := take(s.Require(), others, m)
 	s.Equal([]string{"fade", "words", "rounds pass", "relocate"}, do)
 	s.Equal(others, h)
 	s.Equal([]effects.Gone{{Status: "marched_to_the_cells", Link: "guard-1", Why: effects.Done}}, gone)
@@ -243,7 +243,7 @@ func (s *TakenSuite) TestAFleetingStatusActsAndIsNotHeld() {
 		for _, again := range []effects.Again{effects.Replace, effects.Stack, effects.Overlap, effects.Ignore} {
 			m := marched("guard-2")
 			m.Again = again
-			do, _, gone := h.Take(m)
+			do, _, gone := take(s.Require(), h, m)
 			s.Equal([]string{"fade", "words", "rounds pass", "relocate"}, do, again)
 			s.Equal([]effects.Gone{{Status: "marched_to_the_cells", Link: "guard-2", Why: effects.Done}}, gone, again)
 		}
@@ -293,11 +293,11 @@ func (s *TakenSuite) TestTakenComesAfterWhatTheReplacedOneDid() {
 		return effects.Status[string]{Name: "hex", Link: link, Again: effects.Replace, Effects: append(endsSay(),
 			effects.Effect[string]{On: on(effects.Taken), Do: []string{"arrives " + link}})}
 	}
-	do, h, gone := effects.Held[string]{}.Take(given("a"))
+	do, h, gone := take(s.Require(), effects.Held[string]{}, given("a"))
 	s.Equal([]string{"arrives a"}, do)
 	s.Empty(gone)
 
-	do, h, gone = h.Take(given("b"))
+	do, h, gone = take(s.Require(), h, given("b"))
 	s.Equal([]string{"ends replaced", "arrives b"}, do)
 	s.Equal([]effects.Gone{{Status: "hex", Link: "a", Why: effects.Replaced}}, gone)
 	s.Equal([]string{"b"}, links(h))
@@ -306,9 +306,9 @@ func (s *TakenSuite) TestTakenComesAfterWhatTheReplacedOneDid() {
 func (s *TakenSuite) TestTakenIsHeardByTheNewStatusAlone() {
 	listener := effects.Status[string]{Name: "ear", Again: effects.Stack,
 		Effects: []effects.Effect[string]{{On: on(effects.Taken), Do: []string{"heard"}}}}
-	_, h, _ := effects.Held[string]{}.Take(listener)
+	_, h, _ := take(s.Require(), effects.Held[string]{}, listener)
 
-	do, h, _ := h.Take(effects.Status[string]{Name: "quiet", Again: effects.Stack})
+	do, h, _ := take(s.Require(), h, effects.Status[string]{Name: "quiet", Again: effects.Stack})
 	s.Empty(do, "the status already held does not hear Taken")
 	s.Equal([]string{"ear", "quiet"}, []string{h[0].Name, h[1].Name})
 }
@@ -318,7 +318,7 @@ func (s *TakenSuite) TestTakenCanFillItsOwnPool() {
 	st.Effects = append(st.Effects, effects.Effect[string]{On: on(effects.Taken),
 		Change: pools.Change{Fill: map[string]pools.Amount{"sobering": {All: true}}}})
 
-	do, h, gone := effects.Held[string]{}.Take(st)
+	do, h, gone := take(s.Require(), effects.Held[string]{}, st)
 	s.Empty(do)
 	s.Empty(gone)
 	s.Equal(4, h[0].Resources["sobering"].Have)
@@ -328,10 +328,10 @@ func (s *TakenSuite) TestIgnoreGivesNoTaken() {
 	st := effects.Status[string]{Name: "mark", Again: effects.Ignore,
 		Effects: []effects.Effect[string]{{On: on(effects.Taken), Do: []string{"marked"}}}}
 
-	do, h, _ := effects.Held[string]{}.Take(st)
+	do, h, _ := take(s.Require(), effects.Held[string]{}, st)
 	s.Equal([]string{"marked"}, do)
 
-	do, after, gone := h.Take(st)
+	do, after, gone := take(s.Require(), h, st)
 	s.Nil(do)
 	s.Nil(gone)
 	s.Equal(h, after)
@@ -341,9 +341,9 @@ func (s *TakenSuite) TestUnderOverlapTheOlderAnswersTaken() {
 	st := effects.Status[string]{Name: "bless", Again: effects.Overlap,
 		Effects: []effects.Effect[string]{{On: on(effects.Taken), Do: []string{"glow"}}}}
 
-	do, h, _ := effects.Held[string]{}.Take(st)
+	do, h, _ := take(s.Require(), effects.Held[string]{}, st)
 	s.Equal([]string{"glow"}, do)
-	do, h, _ = h.Take(st)
+	do, h, _ = take(s.Require(), h, st)
 	s.Empty(do, "an earlier bless already counts")
 	s.Len(h, 2)
 }
@@ -375,7 +375,7 @@ func (s *GraceSuite) TestTheFirstTurnEndIsPutOff() {
 	s.Require().NoError(st.Check())
 	s.Nil(st.Marks, "the definition carries no mark")
 
-	_, h, gone := effects.Held[string]{}.Take(st)
+	_, h, gone := take(s.Require(), effects.Held[string]{}, st)
 	s.Empty(gone)
 	s.Equal(map[string]bool{"kept calm": true}, h[0].Marks)
 	s.Nil(st.Marks, "the given status is left alone")
@@ -398,7 +398,7 @@ func (s *GraceSuite) TestTheFirstTurnEndIsPutOff() {
 // the attack are one put-off, as the old condition cleared its flags at the
 // first turn end.
 func (s *GraceSuite) TestAnAttackInTheFirstTurnDoesNotCarryOver() {
-	_, h, _ := effects.Held[string]{}.Take(raging())
+	_, h, _ := take(s.Require(), effects.Held[string]{}, raging())
 	_, h, _ = h.Hear(effects.Event{Subject: "attack"})
 	_, h, gone := h.Hear(effects.Event{Subject: "turn_end"})
 	s.Empty(gone)
@@ -409,7 +409,7 @@ func (s *GraceSuite) TestAnAttackInTheFirstTurnDoesNotCarryOver() {
 func (s *GraceSuite) TestWithoutGraceTheFirstTurnEndEndsIt() {
 	st := raging()
 	st.Ends[0].Grace = false
-	_, h, _ := effects.Held[string]{}.Take(st)
+	_, h, _ := take(s.Require(), effects.Held[string]{}, st)
 	_, _, gone := h.Hear(effects.Event{Subject: "turn_end"})
 	s.Equal([]effects.Gone{{Status: "raging", Why: effects.ByRule}}, gone)
 }
@@ -433,11 +433,48 @@ func (s *GraceSuite) TestGraceAndWordsLoadFromData() {
 func (s *GraceSuite) TestTitleIsCarriedAndNameIsReported() {
 	st := raging()
 	st.Effects = append(st.Effects, effects.Effect[string]{Name: "roar", On: on("attack"), Do: []string{"roar"}})
-	_, h, _ := effects.Held[string]{}.Take(st)
+	_, h, _ := take(s.Require(), effects.Held[string]{}, st)
 
 	s.Equal("raging", h.Ask(effects.Event{Subject: "attack"})[0].Status)
 	s.Equal("Raging", h[0].Title)
 	s.Equal("You fight with primal ferocity.", h[0].Detail)
 	_, _, gone := h.Leave(func(effects.Status[string]) bool { return true }, effects.Ended)
 	s.Equal([]effects.Gone{{Status: "raging", Why: effects.Ended}}, gone)
+}
+
+// SizedSuite covers a resource sized by the giving.
+type SizedSuite struct{ suite.Suite }
+
+func TestSizedSuite(t *testing.T) { suite.Run(t, new(SizedSuite)) }
+
+func sized() effects.Status[string] {
+	return effects.Status[string]{Name: "bless", Again: effects.Ignore,
+		Resources: pools.Pool{"rounds": {From: "duration"}}, EndsWhenEmpty: []string{"rounds"},
+		Effects: []effects.Effect[string]{{On: on(effects.Taken), Do: []string{"glow"}}}}
+}
+
+func (s *SizedSuite) TestCheckAcceptsTheDefinition() {
+	s.Require().NoError(sized().Check())
+}
+
+func (s *SizedSuite) TestTakeRefusesAnUnresolvedSize() {
+	h := effects.Held[string]{sized()}
+	h[0].Resources = pools.Pool{"rounds": {Max: 10, Have: 10}}
+
+	do, after, gone, err := h.Take(sized())
+	s.EqualError(err, `bless: resource "rounds" is still sized by "duration": the giver fills its max and have before the status is held`)
+	s.Nil(do, "nothing fires, not even Taken")
+	s.Nil(gone)
+	s.Equal(h, after)
+
+	_, _, err = effects.Held[string]{}.Give(sized())
+	s.Require().Error(err, "Give refuses it too")
+}
+
+func (s *SizedSuite) TestTakeHoldsAResolvedSize() {
+	st := sized()
+	st.Resources = pools.Pool{"rounds": {Max: 10, Have: 10}}
+	do, h, _ := take(s.Require(), effects.Held[string]{}, st)
+	s.Equal([]string{"glow"}, do)
+	s.Equal(10, h[0].Resources["rounds"].Have)
 }

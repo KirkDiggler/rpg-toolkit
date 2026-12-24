@@ -31,8 +31,8 @@ func links(h effects.Held[string]) []string {
 }
 
 func (s *AgainSuite) TestReplace() {
-	_, h := effects.Held[string]{}.Give(bless("a", effects.Replace))
-	last, h, gone := h.Take(bless("b", effects.Replace))
+	_, h := give(s.Require(), effects.Held[string]{}, bless("a", effects.Replace))
+	last, h, gone := take(s.Require(), h, bless("b", effects.Replace))
 
 	s.Equal([]string{"ends replaced"}, last, "being replaced is an ending")
 	s.Equal([]effects.Gone{{Status: "bless", Link: "a", Why: effects.Replaced}}, gone)
@@ -40,8 +40,8 @@ func (s *AgainSuite) TestReplace() {
 }
 
 func (s *AgainSuite) TestStack() {
-	_, h := effects.Held[string]{}.Give(bless("a", effects.Stack))
-	last, h, gone := h.Take(bless("b", effects.Stack))
+	_, h := give(s.Require(), effects.Held[string]{}, bless("a", effects.Stack))
+	last, h, gone := take(s.Require(), h, bless("b", effects.Stack))
 	s.Empty(last)
 	s.Empty(gone)
 	s.Equal([]string{"a", "b"}, links(h))
@@ -51,8 +51,8 @@ func (s *AgainSuite) TestStack() {
 }
 
 func (s *AgainSuite) TestOverlapTheOldestAnswers() {
-	_, h := effects.Held[string]{}.Give(bless("a", effects.Overlap))
-	_, h = h.Give(bless("b", effects.Overlap))
+	_, h := give(s.Require(), effects.Held[string]{}, bless("a", effects.Overlap))
+	_, h = give(s.Require(), h, bless("b", effects.Overlap))
 	s.Equal([]string{"a", "b"}, links(h), "each giving is held")
 	attack := effects.Event{Subject: "attack"}
 
@@ -70,10 +70,10 @@ func (s *AgainSuite) TestOverlapTheOldestAnswers() {
 }
 
 func (s *AgainSuite) TestIgnore() {
-	_, h := effects.Held[string]{}.Give(bless("a", effects.Ignore))
+	_, h := give(s.Require(), effects.Held[string]{}, bless("a", effects.Ignore))
 	s.Equal([]string{"a"}, links(h), "a first giving is held")
 
-	last, after, gone := h.Take(bless("b", effects.Ignore))
+	last, after, gone := take(s.Require(), h, bless("b", effects.Ignore))
 	s.Nil(last)
 	s.Nil(gone)
 	s.Equal(h, after, "nothing changes")

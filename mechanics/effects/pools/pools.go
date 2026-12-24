@@ -12,9 +12,16 @@ import (
 
 // Resource is a count that never goes below 0 or above Max. Have is what is
 // left now.
+//
+// From, when set, names a number the giving supplies: Max and Have are that
+// number. The leaf carries From and never reads it. The layer that gives a
+// status resolves it, filling Max and Have and clearing From, before the
+// status is held; a held status never has From set, and package effects
+// refuses to hold one that does (Pool.Unresolved).
 type Resource struct {
 	Max  int
 	Have int
+	From string `json:"from,omitempty"`
 }
 
 // Pool is resources by name. A Pool is a value to Apply: Apply returns a new
@@ -85,11 +92,32 @@ func (s *Short) Error() string {
 }
 
 // Check reports the first resource, by name in sorted order, that starts
-// outside 0 to its Max. It returns nil when every resource is in range.
+// outside 0 to its Max, or that sets From and also a non-zero Max or Have. A
+// resource sized by From is not range checked: its size is not known until
+// the giving. It returns nil when every resource is sound.
 func (p Pool) Check() error {
 	for _, name := range slices.Sorted(maps.Keys(p)) {
-		if r := p[name]; r.Have < 0 || r.Have > r.Max {
+		r := p[name]
+		if r.From != "" {
+			if r.Max != 0 || r.Have != 0 {
+				return fmt.Errorf("resource %q is sized by %q and also sets max %d and have %d; write one or the other", name, r.From, r.Max, r.Have)
+			}
+			continue
+		}
+		if r.Have < 0 || r.Have > r.Max {
 			return fmt.Errorf("resource %q starts at %d, outside 0 to %d", name, r.Have, r.Max)
+		}
+	}
+	return nil
+}
+
+// Unresolved reports the first resource, by name in sorted order, whose From
+// is still set: its size was never filled from the giving. A pool about to be
+// held must have none. It returns nil when every resource is resolved.
+func (p Pool) Unresolved() error {
+	for _, name := range slices.Sorted(maps.Keys(p)) {
+		if from := p[name].From; from != "" {
+			return fmt.Errorf("resource %q is still sized by %q: the giver fills its max and have before the status is held", name, from)
 		}
 	}
 	return nil
