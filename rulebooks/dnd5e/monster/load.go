@@ -111,6 +111,7 @@ func loadMonster(d *Data, policy conditionPolicy) (*Monster, error) {
 		actions:          make([]combatActions.Definition, 0, len(d.Actions)),
 		proficiencies:    proficienciesOf(d.Proficiencies),
 		conditions:       make([]dnd5eEvents.ConditionBehavior, 0, len(d.Conditions)),
+		statuses:         cloneStatuses(d.Statuses),
 	}
 
 	for index, definition := range d.Actions {

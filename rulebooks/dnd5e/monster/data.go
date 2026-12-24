@@ -16,6 +16,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/kits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Data represents the serializable form of a monster.
@@ -59,6 +60,13 @@ type Data struct {
 
 	// Conditions (runtime state: poisoned, hidden, etc.)
 	Conditions []json.RawMessage `json:"conditions,omitempty"`
+
+	// Statuses are the statuses this monster holds, as they are saved:
+	// which status each one is and where it has got to (see [status.Data]).
+	// The sheet only carries them from load to save; nothing on it reads
+	// them for rules. Whoever holds the game's statuses reads them through
+	// [Monster.Statuses] and writes them back with [Monster.SetStatuses].
+	Statuses []status.Data `json:"statuses,omitempty"`
 
 	// Inventory (potions, items)
 	Inventory []InventoryItemData `json:"inventory,omitempty"`

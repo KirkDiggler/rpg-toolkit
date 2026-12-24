@@ -38,6 +38,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // spellSaveDCBase is the 8 every spell save DC starts from (PHB p.205).
@@ -127,6 +128,10 @@ type Character struct {
 	// with the ref its loader routed on. Attach drains this; a character that
 	// was never loaded from data has none.
 	pendingEffects []dnd5eEvents.ConditionBehavior
+
+	// statuses are the held statuses as saved, carried unchanged from load
+	// to save. See [Data.Statuses].
+	statuses []status.Data
 
 	// What this sheet does with a persisted blob it cannot read - decided by
 	// how it was loaded, and honored again when it is attached.
@@ -1495,6 +1500,7 @@ func (c *Character) ToData() (*Data, error) {
 		SubclassID:          c.subclassID,
 		BackgroundID:        c.backgroundID,
 		Appearance:          customization.CloneAppearance(c.appearance),
+		Statuses:            cloneStatuses(c.statuses),
 		AbilityScores:       c.abilityScores,
 		HitPoints:           c.hitPoints,
 		MaxHitPoints:        c.maxHitPoints,

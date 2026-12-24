@@ -22,6 +22,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Data represents the serializable form of a character
@@ -141,6 +142,14 @@ type Data struct {
 
 	// Conditions (raging, poisoned, stunned, etc)
 	Conditions []json.RawMessage `json:"conditions,omitempty"`
+
+	// Statuses are the statuses this character holds, as they are saved:
+	// which status each one is and where it has got to (see [status.Data]).
+	// The sheet only carries them from load to save; nothing on it reads
+	// them for rules. Whoever holds the game's statuses reads them through
+	// [Character.Statuses] and writes them back with
+	// [Character.SetStatuses].
+	Statuses []status.Data `json:"statuses,omitempty"`
 
 	// Action economy state (nil outside combat)
 	ActionEconomy *ActionEconomyData `json:"action_economy,omitempty"`

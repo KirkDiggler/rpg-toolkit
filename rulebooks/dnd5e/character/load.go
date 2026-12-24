@@ -286,6 +286,7 @@ func loadSheet(d *Data, policy effectPolicy) (*Character, error) {
 		subclassID:          d.SubclassID,
 		backgroundID:        d.BackgroundID,
 		appearance:          customization.CloneAppearance(d.Appearance),
+		statuses:            cloneStatuses(d.Statuses),
 		createdAt:           d.CreatedAt,
 		abilityScores:       d.AbilityScores,
 		hitPoints:           d.HitPoints,

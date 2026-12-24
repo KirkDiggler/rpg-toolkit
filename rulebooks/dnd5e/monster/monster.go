@@ -22,6 +22,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/kits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Monster represents a hostile creature for combat encounters.
@@ -51,6 +52,10 @@ type Monster struct {
 	// This is populated by factory functions and serialized to Data.Conditions.
 	// When LoadFromData is called, these get applied via LoadMonsterConditions.
 	traitData []json.RawMessage
+
+	// statuses are the held statuses as saved, carried unchanged from load
+	// to save. See [Data.Statuses].
+	statuses []status.Data
 
 	// Proficiencies
 	proficiencyBonus int            // Base proficiency bonus (CR-based)
@@ -1018,6 +1023,7 @@ func (m *Monster) ToData() *Data {
 		Wallet:           m.wallet,
 		Speed:            m.speed,
 		Senses:           m.senses,
+		Statuses:         cloneStatuses(m.statuses),
 		Targeting:        m.targeting,
 		Economy:          copyEconomy(m.economy),
 		Actions:          make([]combatActions.Definition, len(m.actions)),
