@@ -6,6 +6,7 @@ package resolution
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
@@ -75,7 +76,8 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 	keeperID := in.StatusID + status.KeptSuffix
 	kept := game.Has(keeperID)
 	m.linked = kept || m.readsLink(game)
-	if _, err := game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(m.linked)}); err != nil {
+	given, err := game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(m.linked)})
+	if err != nil {
 		if !game.Has(in.StatusID) {
 			return nil, fmt.Errorf("%w: %q", ErrUnknownStatus, in.StatusID)
 		}
@@ -92,6 +94,20 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 	for _, r := range receivers {
 		if err := admitStatusReceiver(cast, r); err != nil {
 			return nil, err
+		}
+	}
+	startsOver := given.Status.Again == generic.Replace
+	if kept && !startsOver && m.statusStands(cast.courier) {
+		return Done{Outcome: m.standingAnswer(cast.courier, receivers)}, nil
+	}
+	if heals(given.Status) {
+		for _, r := range receivers {
+			if m.statusHeld(cast.courier, r) && !startsOver {
+				continue
+			}
+			if _, err := healable(cast, r); err != nil {
+				return nil, fmt.Errorf("give status %q to %q: %w", in.StatusID, r, err)
+			}
 		}
 	}
 	if kept {
@@ -185,6 +201,48 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 		out.AlreadyHeld, out.StartedOver, out.WhenGiven = answer.AlreadyHeld, answer.StartedOver, answer.WhenGiven
 	}
 	return Done{Outcome: out}, nil
+}
+
+// statusStands is whether the giver keeps the giving already: it holds
+// the keeper's record (<id>-kept) under the giving's link.
+func (m *giveStatusMachine) statusStands(c *courier) bool {
+	for _, st := range c.heldBy(m.in.SourceID) {
+		if st.Name == m.in.StatusID+status.KeptSuffix && st.Link == m.in.ApplicationID {
+			return true
+		}
+	}
+	return false
+}
+
+// standingAnswer is a giving its keeper already keeps, whose again is not
+// to start over, answered as the legacy path answers it: nothing is given
+// to anyone; a receiver who holds the status already holds it, and one who
+// does not is told the standing giving is not given again.
+func (m *giveStatusMachine) standingAnswer(c *courier, receivers []string) GiveStatusOutcome {
+	var out GiveStatusOutcome
+	for _, r := range receivers {
+		held := m.statusHeld(c, r)
+		out.Receivers = append(out.Receivers, GiveStatusReceiverOutcome{Member: r, AlreadyHeld: held, NotGivenGivingStands: !held})
+	}
+	if len(receivers) == 1 {
+		out.AlreadyHeld = out.Receivers[0].AlreadyHeld
+	}
+	return out
+}
+
+// heals is whether st heals its receiver as it is taken.
+func heals(st status.Status) bool {
+	for _, e := range st.Effects {
+		if !slices.Contains(e.On, generic.Taken) {
+			continue
+		}
+		for _, do := range e.Do {
+			if _, ok := do.(status.Heal); ok {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // statusHeld is whether member holds the giving's status under its link.
