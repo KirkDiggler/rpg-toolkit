@@ -375,7 +375,7 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 	if actID == "" {
 		return nil, fmt.Errorf("cast: %w: no current act for application identity", ErrInvalidSession)
 	}
-	machine, err := resolution.NewAction(&resolution.ActionInput{
+	machine, err := m.newAction(scope, &resolution.ActionInput{
 		// One application per selected cast. The resolver freezes this identity;
 		// answering a window never generates another invocation key.
 		ApplicationID: actID + "/application/0",

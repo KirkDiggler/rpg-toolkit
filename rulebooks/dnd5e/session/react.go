@@ -226,7 +226,8 @@ func (m *Manager) answerWindow(
 		Answer: answer,
 		// The HOST'S dice, through the same seam every other roll takes —
 		// required whichever the answer is.
-		Roller: &diceSeam{roller: m.dice},
+		Roller:  &diceSeam{roller: m.dice},
+		Chooser: m.statusChooser(scope),
 	})
 	if err != nil {
 		return nil, translateResolution(err)

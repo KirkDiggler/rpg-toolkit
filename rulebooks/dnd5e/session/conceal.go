@@ -192,6 +192,7 @@ func (m *Manager) resolveStagedCheckPoseable(
 		Others:     others,
 		Approaches: approaches,
 		Roller:     &diceSeam{roller: m.dice},
+		Chooser:    m.statusChooser(scope),
 	})
 	switch {
 	case errors.Is(err, resolution.ErrBadCheck):
@@ -342,6 +343,7 @@ func (m *Manager) declineStagedOffer(
 		Character: staged.data,
 		Others:    others,
 		Roller:    &diceSeam{roller: m.dice},
+		Chooser:   m.statusChooser(scope),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("member %q: resume check failed: %v", member, err)

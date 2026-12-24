@@ -83,7 +83,7 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 	if giving := statusGivingOf(definition); giving != nil {
 		statusApplication = statusApplicationID(s.scope.session, giving.ID, member)
 	}
-	machine, err := resolution.NewAction(&resolution.ActionInput{
+	machine, err := s.m.newAction(s.scope, &resolution.ActionInput{
 		AttackerID:          string(member),
 		Definition:          *definition,
 		Roller:              &diceSeam{roller: s.m.dice},
