@@ -36,9 +36,11 @@ type ProjectCharacterInput struct {
 // caller a serialization affordance outside the keeper discipline, and a seam
 // holding one has stopped holding records and started holding sheets.
 type ProjectCharacterOutput struct {
-	// ArmorClass is the folded AC, carrying every contributor's component —
-	// the same breakdown an interaction folds, because it is folded the same
-	// way, on a bus with the same subscribers.
+	// ArmorClass is the AC, carrying every contributor's component — the same
+	// breakdown an interaction reads, because it is read the same way: for a
+	// sheet that holds statuses, the sheet's own with the statuses' answers
+	// ([Participants.armorClass]); for one that does not, folded on a bus
+	// with the same subscribers ([projectArmorClass]).
 	ArmorClass *combat.ACBreakdown
 
 	// Sheet is what the record reconstituted into, as numbers and strings.
@@ -176,7 +178,15 @@ func projectCharacterOn(
 		Roller:          refusingRoller{},
 		// DropUnreadable stays at its zero value: this entry's answer is
 		// written back by its callers, so it refuses what it cannot attach.
+		Game: in.Game,
 	})
+	if err == nil && cast.courier == nil {
+		// The local attach does not load held statuses from the game (only
+		// the interaction attach does), so the projection loads them here:
+		// a sheet's statuses load wherever its game is handed in. Once the
+		// local attach loads them itself this is skipped.
+		err = loadCourier(cast, in.Game)
+	}
 	if err != nil {
 		// Tear down whatever did attach before giving up, exactly as the
 		// interaction path does: a half-attached bus is garbage either way, and
@@ -204,13 +214,7 @@ func projectCharacterOn(
 		)
 	}
 
-	breakdown, foldErr := ch.EffectiveAC(ctx)
-	var equipment *character.EquipmentView
-	if foldErr == nil {
-		// Under the same installed truth, before teardown, for the reason
-		// ArmorClass is: the view's AC is a fold, and a fold needs the door.
-		equipment, foldErr = ch.EquipmentView(ctx)
-	}
+	breakdown, equipment, foldErr := projectArmorClass(ctx, cast, ch)
 
 	// Revoked on every exit whether or not the fold worked, because a
 	// subscription that outlives its interaction is the leak this package
@@ -238,6 +242,50 @@ func projectCharacterOn(
 	return &ProjectCharacterOutput{
 		ArmorClass: breakdown, Sheet: facts, Actions: actions, Equipment: equipment,
 	}, nil
+}
+
+// projectArmorClass is ch's armor class and equipment view, read by one
+// system, never both (the one flip). A sheet that holds statuses is read on
+// the statuses path: its held statuses, already loaded in cast, a condition
+// blob beside them is refused ([requireShape], [ErrLegacyHeld]), and the
+// armor class is the courier's ([Participants.armorClass]): the sheet's own
+// with the statuses' answers to the armor class question on top. The
+// equipment view's total and note are that same breakdown's, so the two
+// cannot disagree. A sheet with no statuses is read on the condition path
+// as before: [character.Character.EffectiveAC], the folded chain.
+//
+// Errors: [ErrLegacyHeld]; what
+// [Participants.armorClass] or the fold refuses; the equipment view's own
+// refusal.
+func projectArmorClass(
+	ctx context.Context, cast *Participants, ch *character.Character,
+) (*combat.ACBreakdown, *character.EquipmentView, error) {
+	if len(ch.Statuses()) == 0 {
+		breakdown, err := ch.EffectiveAC(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		// Under the same installed truth, before teardown, for the reason
+		// ArmorClass is: the view's AC is a fold, and a fold needs the door.
+		equipment, err := ch.EquipmentView(ctx)
+		return breakdown, equipment, err
+	}
+	if err := requireShape(cast, shapeStatuses); err != nil {
+		return nil, nil, err
+	}
+	breakdown, err := cast.armorClass(ch.GetID())
+	if err != nil {
+		return nil, nil, err
+	}
+	equipment, err := ch.EquipmentView(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	// The view folds the chain, which nothing subscribes on this path (the
+	// sheet carries no condition): its total is the sheet's own. The armor
+	// class shown is the courier's.
+	equipment.ACTotal, equipment.ACNote = breakdown.Total, character.ACNote(breakdown)
+	return breakdown, equipment, nil
 }
 
 // factsOf reads a loaded sheet's static answers and compiles every attack it
