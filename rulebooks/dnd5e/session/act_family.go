@@ -696,7 +696,23 @@ func activatedPiece(payload []byte) ([]piece, error) {
 		return nil, err
 	}
 	act := ActivateAct{By: member(p.Actor), Ability: p.Ability, Target: member(p.Target)}
-	return one(piece{family: FamilyAct, body: act, opens: true, continues: restartActivation})
+	return one(piece{family: FamilyAct, body: act, opens: true, continues: func(prior ActBody) ActBody {
+		return restartSameActivation(prior, act)
+	}})
+}
+
+// restartSameActivation carries the previous activation's header into a
+// later activated beat of the same act only when that beat restates the
+// same activation (the same actor and ability). A different activation
+// under the same act (a check that takes a second offered die: Guidance,
+// then Bardic Inspiration) keeps its own header, so it is never told under
+// the first one's name.
+func restartSameActivation(prior ActBody, header ActivateAct) ActBody {
+	a, ok := prior.(ActivateAct)
+	if !ok || a.By != header.By || a.Ability.Ref != header.Ability.Ref {
+		return nil
+	}
+	return restartActivation(prior)
 }
 
 // restartActivation carries the previous activation's header, or declines a
