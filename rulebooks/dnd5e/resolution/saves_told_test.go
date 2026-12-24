@@ -12,7 +12,7 @@ import (
 // holder's turn end is told on the boundary's Saved, as a strike tells its
 // statuses' saves on the output's.
 func (s *BoundaryStatusesTestSuite) TestATurnEndSaveIsToldOnTheBoundary() {
-	out, err := s.cross(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnEnded, heroID)}},
+	out, err := s.cross(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnEnded, heroID)}, Roller: &sequenceRoller{singles: []int{19}}},
 		s.scenes.member(heroID, status.Data{ID: "turnsaver"}))
 	s.Require().NoError(err)
 	boundary, ok := out.Outcome.(BoundaryOutcome)
