@@ -378,8 +378,11 @@ func resumeInner(inner []byte, in *ResumeInput, allowed ...string) (Machine, err
 	return resume(h, &nested)
 }
 
-// strikeMachines are the three kinds a sequence or a walk can hold.
-var strikeMachines = []string{machineBeforeRoll, machinePostRoll, machinePostHit}
+// strikeMachines are the kinds a sequence or a walk can hold: the three
+// the legacy strike freezes, and the one the statuses strike does (its
+// own Start refuses it on the legacy path, as the legacy kinds are refused
+// on the statuses path).
+var strikeMachines = []string{machineBeforeRoll, machinePostRoll, machinePostHit, machineStrikeStatus}
 
 // samePrice refuses a frozen price that is not the price the pause states.
 // The host never hands a price back; an edited one is a blob nobody should act
