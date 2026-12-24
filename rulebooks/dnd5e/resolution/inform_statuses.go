@@ -4,6 +4,7 @@
 package resolution
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"strings"
@@ -118,14 +119,27 @@ func withoutSightedStatuses(in *InformAttackInput) *InformAttackInput {
 // there is no target. A do whose number is missing is shown as depending,
 // with the reason ([status.FillFor]).
 //
-// A seen status that cannot be given again from its id alone (a hole or a
-// size its giving filled, which a sighting does not carry) is one depending
-// row, naming why.
+// A seen status is given again with what it was given with when the
+// sighting carries that ([sightedGiven]); one that cannot be given again
+// (a hole or a size its giving filled, and the sighting does not carry it)
+// is one depending row, naming why.
 //
-// Errors: a saved status the game refuses; an empty or repeated target; an information frame that fails
-// validation.
+// Errors: a saved status the game refuses; an empty or repeated target; an
+// information frame that fails validation.
 func informStatuses(in *InformAttackInput) (*InformAttackOutput, error) {
-	p, err := newPreview(in)
+	return informStatusesWith(in, sightedGiven)
+}
+
+// sightedGiven is what a sighting key says its status was given with: the
+// saved [status.Data] With, written as JSON. It is "" today, because
+// [encounter.ConditionKey] carries no Given yet (report-courier-r11.md's
+// ask); when it lands this returns key.Given and nothing else changes.
+func sightedGiven(encounter.ConditionKey) string { return "" }
+
+// informStatusesWith is [informStatuses] with givenOf reading what each
+// sighting key says its status was given with.
+func informStatusesWith(in *InformAttackInput, givenOf func(encounter.ConditionKey) string) (*InformAttackOutput, error) {
+	p, err := newPreview(in, givenOf)
 	if err != nil {
 		return nil, err
 	}
@@ -165,6 +179,9 @@ type preview struct {
 	cast *Participants
 	held status.Held
 	seen map[string]seenHeld
+	// givenOf is what a sighting key says its status was given with
+	// ([sightedGiven]).
+	givenOf func(encounter.ConditionKey) string
 }
 
 // seenHeld is what one sighted member was seen holding: the statuses given
@@ -177,11 +194,12 @@ type seenHeld struct {
 }
 
 // newPreview loads the actor's statuses from its own sheet and what every
-// sighted member was seen holding. It is only reached on the statuses path
+// sighted member was seen holding, each given again with what givenOf says
+// it was given with. It is only reached on the statuses path
 // ([informOnStatuses]).
 //
 // Errors: a saved status the game refuses.
-func newPreview(in *InformAttackInput) (*preview, error) {
+func newPreview(in *InformAttackInput, givenOf func(encounter.ConditionKey) string) (*preview, error) {
 	actor := in.Actor.GetID()
 	cast := &Participants{
 		characters: map[string]*character.Character{actor: in.Actor},
@@ -190,7 +208,7 @@ func newPreview(in *InformAttackInput) (*preview, error) {
 	if err := loadCourier(cast, in.Game); err != nil {
 		return nil, fmt.Errorf("inform attack: %w", err)
 	}
-	p := &preview{in: in, cast: cast, held: cast.courier.heldBy(actor), seen: map[string]seenHeld{}}
+	p := &preview{in: in, cast: cast, held: cast.courier.heldBy(actor), seen: map[string]seenHeld{}, givenOf: givenOf}
 	for _, member := range in.Observed.Members {
 		id := string(member.ID)
 		if id == actor {
@@ -206,8 +224,10 @@ func newPreview(in *InformAttackInput) (*preview, error) {
 }
 
 // seenHolding is what member was seen holding (sighting), each status given
-// again from the game by its id under the link it was seen with. A nil
-// sighting observed nothing: the holdings are unknown.
+// again from the game by its id under the link it was seen with, with what
+// the sighting says it was given with when it says ([preview.givenOf]). A
+// nil sighting observed nothing: the holdings are unknown. A given that does
+// not read as a JSON object is a depending row, naming why.
 //
 // It is only reached on the statuses path ([informOnStatuses]), where no
 // sighting names a condition and a game was given.
@@ -219,7 +239,17 @@ func (p *preview) seenHolding(member string, sighting *encounter.ConditionSet) (
 	prefix := status.RefOf("").String()
 	for _, key := range sighting.Conditions {
 		id, _ := strings.CutPrefix(key.ConditionRef, prefix)
-		given, err := p.in.Game.Give(&status.GiveInput{ID: id})
+		var with map[string]any
+		if written := p.givenOf(key); written != "" {
+			if err := json.Unmarshal([]byte(written), &with); err != nil {
+				out.refused = append(out.refused, status.Row{
+					Who: member, Status: id, Title: id, State: generic.Depends,
+					Why: fmt.Sprintf("what it was given with does not read: %v", err),
+				})
+				continue
+			}
+		}
+		given, err := p.in.Game.Give(&status.GiveInput{ID: id, With: with})
 		if err != nil {
 			out.refused = append(out.refused, status.Row{
 				Who: member, Status: id, Title: id, State: generic.Depends,

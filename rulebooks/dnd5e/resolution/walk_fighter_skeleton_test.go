@@ -5,6 +5,7 @@ package resolution
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -155,6 +156,21 @@ func statusComponents(components []dnd5eEvents.DamageComponent) map[string][]int
 	return out
 }
 
+// savedWith is a sighting's Given as the host would fill it from saved: each
+// status's With, written as JSON, by status ref ([sightedGiven]).
+func (s *WalkTestSuite) savedWith(saved []status.Data) func(encounter.ConditionKey) string {
+	written := map[string]string{}
+	for _, d := range saved {
+		if len(d.With) == 0 {
+			continue
+		}
+		raw, err := json.Marshal(d.With)
+		s.Require().NoError(err)
+		written[status.RefOf(d.ID).String()] = string(raw)
+	}
+	return func(key encounter.ConditionKey) string { return written[key.ConditionRef] }
+}
+
 // TestAFinalizedFighterStrikesACatalogSkeleton is W0: a dueling fighter
 // finalized through the draft swings its warhammer one-handed at the
 // catalog skeleton, both holding only their statuses, through [Resolve]
@@ -166,10 +182,11 @@ func statusComponents(components []dnd5eEvents.DamageComponent) map[string][]int
 //   - 20 kills a 13 hit point skeleton.
 //   - opportunity_attack is held and silent.
 //   - The preview of the same swing shows Dueling's row as what fired. The
-//     skeleton's statuses, as the fighter sees them, depend: a sighting
-//     carries a status's id and link, not the damage type its giving filled,
-//     so the preview cannot say what the firing doubles (a finding, held
-//     here as it is).
+//     skeleton's statuses, as the fighter sees them today, depend: a
+//     sighting carries a status's id and link, not the damage type its
+//     giving filled. When the sighting carries what each was given with
+//     ([sightedGiven], filled here by hand as the host will), the preview
+//     says the swing doubles, as it fired.
 func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 	fighter := s.duelingFighter()
 	fighterData, err := fighter.ToData()
@@ -207,6 +224,18 @@ func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 		s.Equal(generic.Depends, row.State, "%s as seen: its damage type was filled at its giving", row.Status)
 	}
 
+	carried, err := informStatusesWith(&InformAttackInput{
+		Observed: observed, Actor: stripped, Attack: swing.Attack, Targets: []string{walkSkeletonID}, Game: s.game,
+	}, s.savedWith(skeleton.Statuses))
+	s.Require().NoError(err)
+	s.Equal([]status.Row{
+		{Who: walkSkeletonID, Status: "vulnerability", Title: "Damage Vulnerability", State: generic.Applies, Does: "double damage"},
+		{
+			Who: walkSkeletonID, Status: "immunity", Title: "Damage Immunity", State: generic.DoesNotApply, Does: "no damage",
+			Why: `type is "bludgeoning", not poison`,
+		},
+	}, carried.StatusRowsHeldByTarget[walkSkeletonID], "a sighting carrying what was given says the swing doubles")
+
 	s.roller.faces = []int{10, 5}
 	out, err := Resolve(s.ctx, &Input{
 		World: enc.ToData(), Game: s.game,
@@ -236,4 +265,6 @@ func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 
 	s.Equal(fmt.Sprintf("%+d", statusComponents(o.DamageComponents)["fighting_style_dueling"][0]), dueling.Does,
 		"the preview's row is what fired")
+	s.Equal(o.Damage/2, statusComponents(o.DamageComponents)["vulnerability"][0],
+		"and the vulnerability the carried sighting previewed doubled the line")
 }

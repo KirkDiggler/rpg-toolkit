@@ -255,7 +255,7 @@ func (s *PreviewTestSuite) TestThePreviewEqualsTheFiring() {
 	s.Require().NoError(err)
 	p, err := newPreview(&InformAttackInput{
 		Observed: observed, Actor: actor, Attack: dagger().Attack, Targets: []string{informGoblin1}, Game: s.game,
-	})
+	}, sightedGiven)
 	s.Require().NoError(err)
 	goblin := p.seen[informGoblin1]
 	s.Require().True(goblin.known)
@@ -545,4 +545,40 @@ func (s *PreviewTestSuite) TestAProtectorNearLeavesTheModeUnsettled() {
 		actor, informGoblin1)
 	s.Equal(generic.Depends, s.rowOf(unknown.StatusRowsByTarget[informGoblin1], "keen").State,
 		"a sighted creature whose holdings are unknown may be a protector")
+}
+
+// TestASightingCarryingWhatWasGivenGivesItAgain: today a sighting carries a
+// status's id and link only, so a seen vulnerability, whose damage type was
+// filled at its giving, depends. When the sighting carries what it was
+// given with ([sightedGiven], filled here by hand), it is given again with
+// that and answers; a given that does not read is a depending row naming
+// why.
+func (s *PreviewTestSuite) TestASightingCarryingWhatWasGivenGivesItAgain() {
+	seen := previewSeen{informGoblin1: {previewSeenStatus("vulnerability", "")}}
+	observed, err := s.scene(everyoneSeesTheWholeMap{}, false, seen).ObservedContext(&encounter.ViewInput{Member: informRogue})
+	s.Require().NoError(err)
+	in := &InformAttackInput{Observed: observed, Actor: s.armed(), Attack: dagger().Attack, Targets: []string{informGoblin1}, Game: s.game}
+	carrying := func(given string) func(encounter.ConditionKey) string {
+		return func(encounter.ConditionKey) string { return given }
+	}
+
+	today, err := informStatusesWith(in, sightedGiven)
+	s.Require().NoError(err)
+	s.Equal(generic.Depends, s.rowOf(today.StatusRowsHeldByTarget[informGoblin1], "vulnerability").State)
+
+	carried, err := informStatusesWith(in, carrying(`{"type":"piercing"}`))
+	s.Require().NoError(err)
+	row := s.rowOf(carried.StatusRowsHeldByTarget[informGoblin1], "vulnerability")
+	s.Equal(generic.Applies, row.State, "the dagger pierces")
+	s.Equal("double damage", row.Does)
+
+	other, err := informStatusesWith(in, carrying(`{"type":"fire"}`))
+	s.Require().NoError(err)
+	s.Equal(generic.DoesNotApply, s.rowOf(other.StatusRowsHeldByTarget[informGoblin1], "vulnerability").State)
+
+	broken, err := informStatusesWith(in, carrying(`not json`))
+	s.Require().NoError(err)
+	row = s.rowOf(broken.StatusRowsHeldByTarget[informGoblin1], "vulnerability")
+	s.Equal(generic.Depends, row.State)
+	s.Contains(row.Why, "what it was given with does not read")
 }

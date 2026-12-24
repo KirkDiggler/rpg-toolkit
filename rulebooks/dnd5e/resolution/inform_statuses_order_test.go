@@ -118,7 +118,7 @@ func (s *PreviewTestSuite) TestThePreviewAsksInTheStrikesOrder() {
 	s.Require().NoError(err)
 	p, err := newPreview(&InformAttackInput{
 		Observed: observed, Actor: s.armed(), Attack: dagger().Attack, Targets: []string{informGoblin1}, Game: s.game,
-	})
+	}, sightedGiven)
 	s.Require().NoError(err)
 	frame, err := p.frame(informGoblin1)
 	s.Require().NoError(err)
