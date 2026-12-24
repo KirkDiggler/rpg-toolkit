@@ -93,7 +93,7 @@ func (s *GameCheckSuite) TestEachStatusIsReadToo() {
 	g := siteGame(s.T(), `{
 	  "careless": {"effects": [{"on": ["attack"], "do": [{"kind": "bonus", "amount": 1}]}]},
 	  "ward": {"again": "replace", "resources": {"ward": {"max": "$ward", "start": "$ward"}}, "ends_when_empty": ["ward"],
-	    "effects": [{"on": ["damaged"], "drain": {"ward": "damage"}, "do": [{"kind": "show", "what": "$glow"}]}]},
+	    "effects": [{"on": ["hurt"], "drain": {"ward": "damage"}, "do": [{"kind": "show", "what": "$glow"}]}]},
 	  "lucky": {"again": "replace", "effects": [{"on": ["damage"], "once_per": "turn_start", "do": [{"kind": "bonus", "dice": "$die"}]}]}
 	}`)
 	s.Equal([]string{

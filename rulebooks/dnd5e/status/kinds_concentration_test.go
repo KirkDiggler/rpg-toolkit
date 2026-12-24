@@ -52,10 +52,10 @@ func (s *ConcentrationKindsSuite) TestLosingIt() {
 	concentrating.Link = "bless#1"
 	cleric := status.Held{concentrating}
 
-	dos, cleric, gone := cleric.Hear(event(status.Damaged, facts{status.FacetSave: status.Passed}))
+	dos, cleric, gone := cleric.Hear(event(status.Hurt, facts{status.FacetSave: status.Passed}))
 	s.Empty(dos, "hit, and holds on")
 	s.Empty(gone)
-	dos, cleric, gone = cleric.Hear(event(status.Damaged, facts{status.FacetSave: status.Failed}))
+	dos, cleric, gone = cleric.Hear(event(status.Hurt, facts{status.FacetSave: status.Failed}))
 	s.Empty(cleric, "hit, and loses it")
 	s.Equal([]effects.Gone{{Status: "concentrating", Link: "bless#1", Why: effects.ByRule}}, gone)
 	s.Equal([]status.End{{Link: "bless#1", To: "everyone"}}, status.Of[status.End](dos), "its last word")

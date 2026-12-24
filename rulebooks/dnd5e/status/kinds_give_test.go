@@ -34,7 +34,7 @@ func (s *GiveSuite) SetupTest() {
 
 // Whoever casts armor of agathys works the numbers out and gives them.
 func (s *GiveSuite) TestArmorOfAgathysBySlot() {
-	clawed := effects.Event{Subject: status.Damaged, Facts: facts{status.FacetReach: status.Melee}, Numbers: map[string]int{"damage": 1}}
+	clawed := effects.Event{Subject: status.Hurt, Facts: facts{status.FacetReach: status.Melee}, Numbers: map[string]int{"damage": 1}}
 	for slot := 1; slot <= 3; slot++ {
 		spell := given(s.T(), s.game, "armor of agathys", map[string]any{"ward": 5 * slot, "cold": 5 * slot})
 		s.Equal(5*slot, spell.Resources["ward"].Have, "slot %d: ward", slot)

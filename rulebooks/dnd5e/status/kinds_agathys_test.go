@@ -44,7 +44,7 @@ func (s *StepsSuite) TestArmorOfAgathys() {
 	} {
 		before := left()
 		var dos []status.Do
-		dos, warlock = warlock.Fire(effects.Event{Subject: status.Damaged,
+		dos, warlock = warlock.Fire(effects.Event{Subject: status.Hurt,
 			Facts: facts{status.FacetReach: hit.reach}, Numbers: map[string]int{"damage": hit.damage}})
 		s.Equal(hit.takes, before-left(), "%s: the ward takes", hit.name)
 		s.Equal(hit.back, status.Of[status.DealDamage](dos), "%s: back at the attacker", hit.name)

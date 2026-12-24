@@ -55,7 +55,7 @@ func (s *SavedSuite) restore(g *status.Game, data []byte) status.Held {
 
 func (s *SavedSuite) TestSavedHalfWay() {
 	hit := func(held status.Held, damage int) status.Held {
-		_, after := held.Fire(effects.Event{Subject: status.Damaged,
+		_, after := held.Fire(effects.Event{Subject: status.Hurt,
 			Facts: facts{status.FacetReach: status.Melee}, Numbers: map[string]int{"damage": damage}})
 		return after
 	}
@@ -71,7 +71,7 @@ func (s *SavedSuite) TestSavedHalfWay() {
 	s.Equal(10, warlock[0].Resources["ward"].Max, "loaded: of")
 	s.Equal("bless#1", warlock[1].Link, "loaded: link")
 
-	clawed := effects.Event{Subject: status.Damaged, Facts: facts{status.FacetReach: status.Melee, status.FacetSave: status.Failed},
+	clawed := effects.Event{Subject: status.Hurt, Facts: facts{status.FacetReach: status.Melee, status.FacetSave: status.Failed},
 		Numbers: map[string]int{"damage": 9}}
 	dos, warlock := warlock.Fire(clawed)
 	s.Equal([]status.DealDamage{{Amount: 10, Type: status.Cold, To: "attacker"}}, status.Of[status.DealDamage](dos), "back at the attacker")

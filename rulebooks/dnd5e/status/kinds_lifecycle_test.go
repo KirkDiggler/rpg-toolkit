@@ -70,7 +70,7 @@ func (s *LifecycleSuite) TestRage() {
 	}
 	turn("attack")
 	s.Equal([]string{"rage"}, heldNames(barbarian), "a turn with an attack")
-	turn("damaged")
+	turn("hurt")
 	s.Equal([]string{"rage"}, heldNames(barbarian), "a turn where it was only hit")
 	turn()
 	s.Empty(barbarian, "a turn of nothing")

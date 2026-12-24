@@ -16,8 +16,8 @@ package status_test
 const benchArmorOfAgathys = `{"again": "replace",
   "resources": {"ward": {"max": 5, "start": 5}}, "ends_when_empty": ["ward"],
   "effects": [
-    {"on": ["damaged"], "when": [{"reach": ["melee"]}], "do": [{"kind": "damage", "amount": 5, "type": "cold", "to": "attacker"}]},
-    {"on": ["damaged"], "drain": {"ward": "damage"}}
+    {"on": ["hurt"], "when": [{"reach": ["melee"]}], "do": [{"kind": "damage", "amount": 5, "type": "cold", "to": "attacker"}]},
+    {"on": ["hurt"], "drain": {"ward": "damage"}}
   ]
 }`
 
@@ -159,7 +159,7 @@ const benchBroken = `{
     {"kind": "end", "status": "bane"}
   ]}]},
   "concentrating": {"again": "replace", "effects": [
-    {"on": ["damaged"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "concentration"}]},
+    {"on": ["hurt"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "concentration"}]},
     {"on": ["save_result"], "when": [{"for": ["concentraton"], "save": ["failed"]}]},
     {"on": ["ends"], "do": [{"kind": "end", "link": "$link"}]}
   ]},
@@ -192,7 +192,7 @@ const benchSpells = `{
   "hexed": {"again": "replace", "effects": [
     {"on": ["check"], "do": [{"kind": "mode", "toward": "disadvantage"}]}
   ]},
-  "concentrating": {"again": "replace", "ends": [{"on": ["damaged"], "when": [{"save": ["failed"]}]}], "effects": [
+  "concentrating": {"again": "replace", "ends": [{"on": ["hurt"], "when": [{"save": ["failed"]}]}], "effects": [
     {"on": ["ends"], "do": [{"kind": "end", "link": "$link", "to": "everyone"}]}
   ]}
 }`
@@ -211,7 +211,7 @@ const benchConditions = `{
     {"on": ["attacked"], "do": [{"kind": "mode", "toward": "advantage"}]},
     {"on": ["attack"], "do": [{"kind": "mode", "toward": "disadvantage"}]}
   ]},
-  "rage": {"again": "replace", "ends": [{"name": "keeps going", "on": ["turn_end"], "unless": ["attack", "damaged"]}], "effects": [
+  "rage": {"again": "replace", "ends": [{"name": "keeps going", "on": ["turn_end"], "unless": ["attack", "hurt"]}], "effects": [
     {"on": ["check", "save"], "when": [{"ability": ["str"]}], "do": [{"kind": "mode", "toward": "advantage"}]},
     {"on": ["damage"], "when": [{"reach": ["melee"], "ability": ["str"]}], "do": [{"kind": "bonus", "amount": 2}]},
     {"on": ["damaged"], "when": [{"type": ["bludgeoning", "piercing", "slashing"]}], "do": [{"kind": "resistance"}]}
@@ -250,9 +250,9 @@ const benchArmorOfAgathysTemplate = `{"again": "replace",
   "resources": {"ward": {"max": "$ward", "start": "$ward"}},
   "ends_when_empty": ["ward"],
   "effects": [
-    {"on": ["damaged"], "when": [{"reach": ["melee"]}],
+    {"on": ["hurt"], "when": [{"reach": ["melee"]}],
      "do": [{"kind": "damage", "amount": "$cold", "type": "cold", "to": "attacker"}]},
-    {"on": ["damaged"], "drain": {"ward": "damage"}}
+    {"on": ["hurt"], "drain": {"ward": "damage"}}
   ]
 }`
 
@@ -284,14 +284,14 @@ const benchLifecycle = `{
     {"name": "sneak attack", "on": ["damage"], "when": [{"finesse": ["yes"]}], "once_per": "turn_start",
      "do": [{"kind": "bonus", "dice": "1d6"}]}
   ]},
-  "rage": {"again": "replace", "ends": [{"name": "keeps going", "on": ["turn_end"], "unless": ["attack", "damaged"]}], "effects": [
+  "rage": {"again": "replace", "ends": [{"name": "keeps going", "on": ["turn_end"], "unless": ["attack", "hurt"]}], "effects": [
     {"on": ["damage"], "when": [{"reach": ["melee"]}], "do": [{"kind": "bonus", "amount": 2}]}
   ]},
   "dodging": {"again": "replace", "ends": [{"on": ["turn_start"]}], "effects": [
     {"on": ["attacked"], "do": [{"kind": "mode", "toward": "disadvantage"}]}
   ]},
   "concentrating": {"again": "replace", "ends": [{"on": ["save_result"], "when": [{"for": ["concentration"], "save": ["failed"]}]}], "effects": [
-    {"on": ["damaged"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "concentration"}]},
+    {"on": ["hurt"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "concentration"}]},
     {"on": ["ends"], "do": [{"kind": "end", "link": "$link", "to": "everyone"}]}
   ]}
 }`
@@ -324,15 +324,13 @@ const benchPooled = `{
 
 // benchReactions is from the bench's reaction_test.go.
 //
-// What a turn gives a creature: an action and a reaction, back at the start
-// of its turn. An attack costs the action, at the door. Shield costs the
-// reaction and a spell slot, from two statuses, when its holder is hit, and
+// Shield costs the reaction and a spell slot when its holder is hit, and
 // may turn that hit into a miss. An opportunity attack costs the reaction,
-// when someone leaves the holder's reach.
+// when someone leaves the holder's reach. The bench held a "turn" status
+// with an action and a reaction, filled at turn start; here "turn" is the
+// reserved name of the sheet's own economy (status.TurnCost), priced by the
+// courier, and no status holds it.
 const benchReactions = `{
-  "turn": {"again": "replace", "resources": {"action": {"max": 1, "start": 1}, "reaction": {"max": 1, "start": 1}}, "effects": [
-    {"on": ["turn_start"], "fill": {"action": "all", "reaction": "all"}}
-  ]},
   "spell slots": {"again": "replace", "resources": {"slots": {"max": "$slots", "start": "$slots"}}},
   "shield": {"again": "replace", "effects": [
     {"on": ["hit"],
@@ -364,7 +362,7 @@ const benchFight = `{
     {"on": ["attack", "save"], "do": [{"kind": "bonus", "dice": "1d4"}]}
   ]},
   "concentrating": {"again": "replace", "ends": [{"on": ["save_result"], "when": [{"for": ["concentration"], "save": ["failed"]}]}], "effects": [
-    {"on": ["damaged"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "concentration"}]},
+    {"on": ["hurt"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "concentration"}]},
     {"on": ["ends"], "do": [{"kind": "end", "link": "$link", "to": "everyone"}]}
   ]},
   "sneak attack": {"again": "replace", "effects": [
@@ -393,14 +391,14 @@ const benchFight = `{
 // Statuses saved half-way through and loaded again.
 const benchStored = `{
   "armor of agathys": {"again": "replace", "resources": {"ward": {"max": "$ward", "start": "$ward"}}, "ends_when_empty": ["ward"], "effects": [
-    {"on": ["damaged"], "when": [{"reach": ["melee"]}],
+    {"on": ["hurt"], "when": [{"reach": ["melee"]}],
      "do": [{"kind": "damage", "amount": "$cold", "type": "cold", "to": "attacker"}]},
-    {"on": ["damaged"], "drain": {"ward": "damage"}}
+    {"on": ["hurt"], "drain": {"ward": "damage"}}
   ]},
   "blessed": {"again": "replace", "effects": [
     {"on": ["attack", "save"], "do": [{"kind": "bonus", "dice": "1d4"}]}
   ]},
-  "concentrating": {"again": "replace", "ends": [{"on": ["damaged"], "when": [{"save": ["failed"]}]}], "effects": [
+  "concentrating": {"again": "replace", "ends": [{"on": ["hurt"], "when": [{"save": ["failed"]}]}], "effects": [
     {"on": ["ends"], "do": [{"kind": "end", "link": "$link", "to": "everyone"}]}
   ]}
 }`
@@ -435,7 +433,7 @@ const benchSaves = `{
     {"on": ["attack", "save"], "do": [{"kind": "bonus", "dice": "1d4"}]}
   ]},
   "concentrating": {"again": "replace", "ends": [{"on": ["save_result"], "when": [{"for": ["concentration"], "save": ["failed"]}]}], "effects": [
-    {"on": ["damaged"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "concentration"}]},
+    {"on": ["hurt"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "concentration"}]},
     {"on": ["ends"], "do": [{"kind": "end", "link": "$link", "to": "everyone"}]}
   ]}
 }`
@@ -499,7 +497,8 @@ const benchSurvey = `{
     {"on": ["attacked"], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
   "stormcaller's ring": {"again": "replace", "resources": {"charge": {"max": 1, "start": 0}}, "effects": [
-    {"on": ["damaged"], "when": [{"type": ["lightning"]}], "do": [{"kind": "resistance"}], "fill": {"charge": 1}},
+    {"on": ["damaged"], "when": [{"type": ["lightning"]}], "do": [{"kind": "resistance"}]},
+    {"on": ["hurt"], "when": [{"type": ["lightning"]}], "fill": {"charge": 1}},
     {"on": ["damage"], "drain": {"charge": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]}
   ]},
   "pack tactics": {"again": "replace", "effects": [
@@ -519,7 +518,7 @@ const benchRefusals = `{
     {"on": ["ends"], "do": [{"kind": "apply", "status": "hiccups", "to": "holder"}]}
   ]},
   "fright": {"again": "replace", "effects": [
-    {"on": ["damaged"], "do": [{"kind": "apply", "status": "hiccups", "to": "holder"}]}
+    {"on": ["hurt"], "do": [{"kind": "apply", "status": "hiccups", "to": "holder"}]}
   ]},
   "poison": {"again": "replace", "effects": [
     {"on": ["turn_start"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 12, "for": "poison"}]},

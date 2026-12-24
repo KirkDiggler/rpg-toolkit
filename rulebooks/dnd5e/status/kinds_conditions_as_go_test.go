@@ -26,7 +26,7 @@ func TestConditionsAsGoSuite(t *testing.T) { suite.Run(t, new(ConditionsAsGoSuit
 
 var (
 	unarmoredDefenseAsGo = status.Status{
-		Name: "unarmored defense", Again: effects.Ignore,
+		Name: "unarmored-defense", Again: effects.Ignore,
 		Effects: []status.Effect{{
 			On:   []effects.Subject{status.ArmorClass},
 			When: []effects.When{{status.FacetArmored: {status.No}}},
@@ -34,7 +34,7 @@ var (
 		}},
 	}
 	unarmoredDefenseMonkAsGo = status.Status{
-		Name: "unarmored defense (monk)", Again: effects.Ignore,
+		Name: "unarmored-defense-monk", Again: effects.Ignore,
 		Effects: []status.Effect{{
 			On:   []effects.Subject{status.ArmorClass},
 			When: []effects.When{{status.FacetArmored: {status.No}, status.FacetShield: {status.No}}},
@@ -42,7 +42,7 @@ var (
 		}},
 	}
 	martialArtsAsGo = status.Status{
-		Name: "martial arts", Again: effects.Ignore,
+		Name: "martial-arts", Again: effects.Ignore,
 		Effects: []status.Effect{
 			{
 				Name: "unarmed", On: []effects.Subject{status.Wield},
@@ -68,7 +68,7 @@ var (
 	asleepAsGo = status.Status{
 		Name: "asleep", Again: effects.Replace,
 		Ends: []effects.Ending{
-			{On: []effects.Subject{status.Damaged}}, {On: []effects.Subject{status.ShortRest}}, {On: []effects.Subject{status.LongRest}},
+			{On: []effects.Subject{status.Hurt}}, {On: []effects.Subject{status.ShortRest}}, {On: []effects.Subject{status.LongRest}},
 		},
 		Effects: []status.Effect{
 			{
@@ -118,7 +118,7 @@ func (s *ConditionsAsGoSuite) TestTheSetIsSound() {
 
 func (s *ConditionsAsGoSuite) TestUnarmoredDefense() {
 	numbers := map[string]int{"dex_mod": 2, "con_mod": 3, "wis_mod": 4}
-	barbarian := status.Held{given(s.T(), s.game, "unarmored defense", nil)}
+	barbarian := status.Held{given(s.T(), s.game, "unarmored-defense", nil)}
 	ac := func(held status.Held, f facts, sheet int) int {
 		n, err := status.ArmorClassOf(sheet, asked(held, event(status.ArmorClass, f)), numbers)
 		s.Require().NoError(err)
@@ -128,7 +128,7 @@ func (s *ConditionsAsGoSuite) TestUnarmoredDefense() {
 	s.Equal(16, ac(barbarian, facts{status.FacetArmored: status.Yes}, 16), "armored: the sheet's own")
 	s.Equal(17, ac(barbarian, facts{status.FacetArmored: status.No}, 17), "the sheet's own when higher")
 
-	monk := status.Held{given(s.T(), s.game, "unarmored defense (monk)", nil)}
+	monk := status.Held{given(s.T(), s.game, "unarmored-defense-monk", nil)}
 	s.Equal(16, ac(monk, facts{status.FacetArmored: status.No, status.FacetShield: status.No}, 12), "10 + dex + wis")
 	s.Equal(12, ac(monk, facts{status.FacetArmored: status.No, status.FacetShield: status.Yes}, 12), "a monk with a shield gets nothing")
 
@@ -137,7 +137,7 @@ func (s *ConditionsAsGoSuite) TestUnarmoredDefense() {
 }
 
 func (s *ConditionsAsGoSuite) TestMartialArts() {
-	monk := status.Held{given(s.T(), s.game, "martial arts", nil)}
+	monk := status.Held{given(s.T(), s.game, "martial-arts", nil)}
 	wield := func(f facts, level int) status.Use {
 		filled, err := status.Fill(asked(monk, event(status.Wield, f)), map[string]int{"monk_level": level})
 		s.Require().NoError(err)
@@ -186,7 +186,7 @@ func (s *ConditionsAsGoSuite) TestAsleep() {
 	s.Equal(status.Seen{Body: []status.SeenDoing{{Activity: "dnd5e:activities:sleeping", Status: "asleep"}}},
 		status.SeenFrom(guard.Ask(event(status.Appearance, nil))))
 
-	_, guard = guard.Fire(event(status.Damaged, nil))
+	_, guard = guard.Fire(event(status.Hurt, nil))
 	cannot, by := status.CannotAny(guard.Ask(event(status.Can, facts{status.FacetWhat: status.CanMove})), status.CanMove)
 	s.False(cannot, "woken by damage")
 	s.Empty(by)

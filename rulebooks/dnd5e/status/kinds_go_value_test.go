@@ -28,7 +28,7 @@ var rage = status.Status{
 	Name:  "rage",
 	Again: effects.Replace,
 	Ends: []effects.Ending{
-		{Name: "keeps going", On: []effects.Subject{status.TurnEnd}, Unless: []effects.Subject{status.Attack, status.Damaged}},
+		{Name: "keeps going", On: []effects.Subject{status.TurnEnd}, Unless: []effects.Subject{status.Attack, status.Hurt}},
 	},
 	Effects: []status.Effect{
 		{
@@ -68,7 +68,7 @@ func (s *GoValueSuite) game() *status.Game {
 		Rulebook: []status.Status{rage, bless},
 		Site: map[string]json.RawMessage{
 			"blessed":       json.RawMessage(`{"again": "overlap", "effects": [{"on": ["attack", "save"], "do": [{"kind": "bonus", "dice": "1d4"}]}]}`),
-			"concentrating": json.RawMessage(`{"again": "replace", "ends": [{"on": ["damaged"], "when": [{"save": ["failed"]}]}], "effects": [{"on": ["ends"], "do": [{"kind": "end", "link": "$link", "to": "everyone"}]}]}`),
+			"concentrating": json.RawMessage(`{"again": "replace", "ends": [{"on": ["hurt"], "when": [{"save": ["failed"]}]}], "effects": [{"on": ["ends"], "do": [{"kind": "end", "link": "$link", "to": "everyone"}]}]}`),
 		},
 	})
 	s.Require().NoError(err)

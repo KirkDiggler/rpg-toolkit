@@ -42,7 +42,7 @@ const castleLeafSet = `{
       {"name": "a round", "on": ["turn_start"], "drain": {"coffee": 1}}
     ]},
   "raging": {"title": "Raging", "again": "replace",
-    "ends": [{"name": "fades", "on": ["turn_end"], "unless": ["attack", "damaged"], "grace": true}],
+    "ends": [{"name": "fades", "on": ["turn_end"], "unless": ["attack", "hurt"], "grace": true}],
     "effects": [
       {"on": ["damage"], "when": [{"reach": ["melee"], "ability": ["str"]}], "do": [{"kind": "bonus", "amount": 2}]}
     ]}

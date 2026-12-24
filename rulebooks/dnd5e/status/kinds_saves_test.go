@@ -59,7 +59,7 @@ func (s *SavesSuite) TestConcentration() {
 	cleric := status.Held{concentrating}
 
 	s.Equal([]status.Do{status.AskSave{To: "holder", Ability: status.Con, DC: 10, For: "concentration"}},
-		asked(cleric, event(status.Damaged, nil)), "the cleric is hit")
+		asked(cleric, event(status.Hurt, nil)), "the cleric is hit")
 	_, cleric, gone := cleric.Hear(result("concentration", status.Passed))
 	s.Empty(gone, "passed")
 	dos, cleric, gone := cleric.Hear(result("concentration", status.Failed))

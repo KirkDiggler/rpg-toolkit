@@ -57,9 +57,10 @@ func (s *SurveySuite) TestStormcallersRing() {
 	_, dice := s.plus(ring, event(status.Damage, nil))
 	s.Equal([]string{}, dice, "before")
 
-	dos, ring := ring.Fire(event(status.Damaged, facts{status.FacetType: status.Lightning}))
-	s.Equal([]status.Resistance{{}}, status.Of[status.Resistance](dos), "struck by lightning: resists")
-	dos, ring = ring.Fire(event(status.Damage, nil))
+	lightning := facts{status.FacetType: status.Lightning}
+	s.Equal([]status.Resistance{{}}, status.Of[status.Resistance](asked(ring, event(status.Damaged, lightning))), "struck by lightning: resists")
+	_, ring = ring.Fire(event(status.Hurt, lightning))
+	dos, ring := ring.Fire(event(status.Damage, nil))
 	s.Equal([]string{"1d8"}, bonusDice(dos), "next damage")
 	_, dice = s.plus(ring, event(status.Damage, nil))
 	s.Equal([]string{}, dice, "the one after")
