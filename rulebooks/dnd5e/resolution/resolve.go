@@ -837,7 +837,7 @@ func attachAllLocal(ctx context.Context, surf *surface, in *attachAllInput) (*Pa
 
 		switch {
 		case p.Character != nil:
-			ch, err := attachCharacter(ctx, view, p.Character, in.Roller, in.DropUnreadable)
+			ch, err := attachCharacter(ctx, view, p.Character, in.Roller, in.DropUnreadable, in.Game)
 			if err != nil {
 				if in.Refusals == nil {
 					return nil, fmt.Errorf("resolution: attach character %q: %w", id, err)
@@ -865,7 +865,7 @@ func attachAllLocal(ctx context.Context, surf *surface, in *attachAllInput) (*Pa
 			// So DropUnreadable is honestly a CHARACTER policy, and the day a
 			// lenient monster loader exists this branch is where it is wired,
 			// not another entry.
-			m, err := attachMonster(ctx, view, p.Monster, in.Roller)
+			m, err := attachMonster(ctx, view, p.Monster, in.Roller, in.Game)
 			if err != nil {
 				if in.Refusals == nil {
 					return nil, fmt.Errorf("resolution: attach monster %q: %w", id, err)
@@ -909,7 +909,7 @@ func attachAllLocal(ctx context.Context, surf *surface, in *attachAllInput) (*Pa
 // it hands back sheets to be persisted, so an effect quietly dropped on the way
 // in is an effect deleted on the way out (rpg-toolkit#948).
 func attachCharacter(
-	ctx context.Context, view *surface, data *character.Data, roller dice.Roller, dropUnreadable bool,
+	ctx context.Context, view *surface, data *character.Data, roller dice.Roller, dropUnreadable bool, game *status.Game,
 ) (*character.Character, error) {
 	// The lenient half is character.LoadFromDataWithRoller, which is the same
 	// two calls with the other policy — loadSheet then AttachWithRoller, onto
@@ -918,10 +918,10 @@ func attachCharacter(
 	// loader must not disagree about what a failure means, and there is exactly
 	// one place that decides.
 	if dropUnreadable {
-		return character.LoadFromDataWithRoller(ctx, data, view, roller)
+		return loadCharacterLenientIn(ctx, data, view, roller, game)
 	}
 
-	ch, err := character.Load(ctx, data)
+	ch, err := loadCharacterIn(ctx, data, game)
 	if err != nil {
 		return nil, err
 	}
@@ -946,9 +946,9 @@ func attachCharacter(
 // failed attach is a no-op: the blobs go back, whatever was applied comes off,
 // and nothing half-attached survives the error this returns.
 func attachMonster(
-	ctx context.Context, view *surface, data *monster.Data, roller dice.Roller,
+	ctx context.Context, view *surface, data *monster.Data, roller dice.Roller, game *status.Game,
 ) (*monster.Monster, error) {
-	m, err := monstertraits.LoadMonster(ctx, data)
+	m, err := loadMonsterIn(ctx, data, game)
 	if err != nil {
 		return nil, err
 	}

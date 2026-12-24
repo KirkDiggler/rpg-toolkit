@@ -120,6 +120,13 @@ var entries = map[string]entryCall{
 	},
 }
 
+// readsHitPointsUnloaded are the rows whose legacy run (no game) reads the
+// sheet's maximum hit points, which the root reads from its statuses over
+// the rulebook alone when no game is set, failing closed on a status the
+// rulebook does not have ([status.ErrNotInGame]): a long rest refills hit
+// points to that maximum.
+var readsHitPointsUnloaded = map[string]bool{"LongRestInput": true}
+
 // coveredElsewhere are inputs with a Game whose loading is proved by their
 // own tests, by name.
 var coveredElsewhere = map[string]string{
@@ -145,7 +152,12 @@ func (s *EntriesGameTestSuite) TestEveryEntryTakingAGameLoadsTheStatusesHeld() {
 			s.saved = status.Data{ID: "bystander"}
 			s.Require().NoError(call(s, s.game), "with the game the held status loads")
 			s.saved = status.Data{ID: "nobody_wrote_this"}
-			s.Require().NoError(call(s, nil), "no game runs legacy and ignores statuses: not even loaded")
+			if legacy := call(s, nil); readsHitPointsUnloaded[name] {
+				s.Require().ErrorIs(legacy, status.ErrNotInGame,
+					"no game: the sheet reads its maximum hit points over the rulebook alone, which fails closed on a site's status")
+			} else {
+				s.Require().NoError(legacy, "no game runs legacy and ignores statuses: not even loaded")
+			}
 			err := call(s, s.game)
 			s.Require().ErrorIs(err, ErrBadParticipant,
 				"with the game a statuses-only cast loads them, and an unknown status is refused by name")

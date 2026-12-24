@@ -39,13 +39,13 @@ func attachAll(ctx context.Context, surf *surface, in *attachAllInput) (*Partici
 		id := participant.ID()
 		switch {
 		case participant.Character != nil:
-			ch, err := character.Load(ctx, participant.Character)
+			ch, err := loadCharacterIn(ctx, participant.Character, in.Game)
 			if err != nil {
 				return nil, fmt.Errorf("resolution: load character %q: %w", id, err)
 			}
 			cast.characters[id] = ch
 		case participant.Monster != nil:
-			m, err := monstertraits.LoadMonster(ctx, participant.Monster)
+			m, err := loadMonsterIn(ctx, participant.Monster, in.Game)
 			if err != nil {
 				return nil, fmt.Errorf("resolution: load monster %q: %w", id, err)
 			}
