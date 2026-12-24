@@ -217,13 +217,13 @@ func (s *TableSuite) TestASearchIsATimeWordAtTheCompositionsDoor() {
 	s.Equal("search", answerWord(row))
 }
 
-// TestACloneDoesNotShareASearch: a cloned table's search is its own, the rule
+// TestACloneDoesNotShareASearch: a cloned row's search is its own, the rule
 // every pointer on a row keeps.
 func (s *TableSuite) TestACloneDoesNotShareASearch() {
-	table := Table{AnswerTime: {{Weight: 1, Search: &Search{Distance: 6, Heading: HeadingWent}}}}
-	clone := cloneTable(table)
-	table[AnswerTime][0].Search.Distance = 2
-	s.Equal(6, clone[AnswerTime][0].Search.Distance)
+	row := Answer{Weight: 1, Search: &Search{Distance: 6, Heading: HeadingWent}}
+	clone := cloneAnswer(row)
+	row.Search.Distance = 2
+	s.Equal(6, clone.Search.Distance)
 }
 
 // TestACurrentSightingIsNeverRewritten: a holding sustained on sight right now

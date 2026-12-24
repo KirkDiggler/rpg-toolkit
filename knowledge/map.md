@@ -41,9 +41,7 @@ flowchart TD
 
   subgraph TOOLS["Tools"]
     SPATIAL["tools/spatial"]
-    ENV["tools/environments"]
     SEL["tools/selectables"]
-    SPAWN["tools/spawn"]
   end
 
   subgraph MECH["Mechanics"]
@@ -57,7 +55,6 @@ flowchart TD
     DICE["dice"]
     GAME["game"]
     ERR["rpgerr"]
-    ITEMS["items"]
   end
 
   HOST --> RB
@@ -65,11 +62,9 @@ flowchart TD
   EXP --> WORLD
   EXB --> EXP
   EXI --> EFF & EV & RB & DICE & RES
-  RB --> MIND & PLAY & WORLD & NPC & SPATIAL & ENV & RES & EFF & EV & DICE & ERR
+  RB --> MIND & PLAY & WORLD & NPC & SPATIAL & RES & EFF & EV & DICE & ERR
   BEH --> MACH & PERC & SPATIAL
   PERC --> PLAY
-  SPAWN --> ENV & SPATIAL
-  ENV --> SEL & SPATIAL & EV
   SEL --> DICE & EV
   SPATIAL --> GAME & EV
   GAME --> EV
@@ -88,7 +83,7 @@ repo is `(…)`; neither is read as a module.
 ## Seams
 
 **Core ↔ every layer above**
-- Flows: upward imports of `core` (Entity, Ref), `events` (typed topics, the bus types), `dice`, `rpgerr`, `game` and the `items` base interfaces.
+- Flows: upward imports of `core` (Entity, Ref), `events` (typed topics, the bus types), `dice`, `rpgerr` and `game`.
 - Must not cross: an import from a Core module to anything above Core.
 
 **Mechanics ↔ Rulebooks**

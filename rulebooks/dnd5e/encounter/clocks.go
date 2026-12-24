@@ -833,11 +833,12 @@ func qualifiedPick(chosen *Pick, instance string) *Pick {
 // something; empty for a `time` pick and every other opportunity.
 func (e *Encounter) appendPickBeat(member MemberID, chosen *Pick, named pickedFor, instance string) (string, error) {
 	at := uint64(e.clock.ToData().HighWater)
-	// THE SYMBOLS FIRST (rpg-project#674): the member's own table for this
-	// key, described before the first pick that indexes it — the table the
-	// driver was handed ([MonsterView.Table] is the member's).
+	// THE SYMBOLS FIRST (rpg-project#674): the behavior instance's table for
+	// this key, described before the first pick that indexes it. A member
+	// holds no table of its own (rpg-toolkit#3120), so a pick named by no
+	// instance describes no rows.
 	if m, ok := e.members[member]; ok {
-		rows := m.Table[chosen.Key]
+		var rows []Answer
 		if instance != "" {
 			bound := m.behaviors.input.Instances[m.behaviors.byID[instance]]
 			rows = bound.Instance.Table[chosen.Key]
@@ -2635,7 +2636,6 @@ func (e *Encounter) buildMonsterView(
 		Position:   ownCell,
 		Actions:    sheet.Actions,
 		Targeting:  sheet.Targeting,
-		Table:      m.Table,
 		Temper:     m.Temper,
 		Deeds:      heldDeedsAgainst(holdings, m.ID),
 		AllyDeeds:  heldDeedsAgainstSide(e, holdings, m.ID),

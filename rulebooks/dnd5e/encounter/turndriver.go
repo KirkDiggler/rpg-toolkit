@@ -40,9 +40,10 @@ import (
 // # One capability, not one per member
 //
 // The same driver instance answers for every unplayed member the clock lands
-// on, keying its own decision off View.Self and whatever View tells it. The
-// shipped implementation is [TableDriver], which reads the table the view
-// carries; nothing yet requires a second capability shape at this seam.
+// on, keying its own decision off View.Self and whatever View tells it.
+// [TableDriver] reads [MonsterView.Table], which this composition no longer
+// fills (rpg-toolkit#3120); nothing yet requires a second capability shape at
+// this seam.
 type Driver interface {
 	// Act decides what a member with no player does with its time, given
 	// everything this composition is willing to tell it about its own
@@ -111,10 +112,11 @@ type MonsterView struct {
 	// rulebook that authored the string is the one reading it.
 	Targeting string
 
-	// Table is this member's whole policy, already layered: the rulebook's
-	// default for its kind under the author's orders on its faction under
-	// the author's orders on the placement ([Layer]). The [Driver] rolls it;
-	// this composition compiles nothing and decides nothing.
+	// Table is RETIRED (rpg-toolkit#3120): this composition never fills it.
+	// A member holds no table of its own — its policy is its behaviors — so
+	// the view a driver is handed carries an empty table. [TableDriver]
+	// still reads it; removing the field and that driver is a separate
+	// decision.
 	Table Table
 
 	// Temper is the temperament loading this member's die — the word it goes
