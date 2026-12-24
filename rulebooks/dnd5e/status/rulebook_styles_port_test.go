@@ -131,7 +131,7 @@ type StylesPortSuite struct {
 func TestStylesPortSuite(t *testing.T) { suite.Run(t, new(StylesPortSuite)) }
 
 func (s *StylesPortSuite) SetupTest() {
-	g, err := status.NewGame(&status.GameInput{Rulebook: status.StylesStatuses()})
+	g, err := status.NewGame(&status.GameInput{Rulebook: rulebookFamily(s.T(), rulebookStyles)})
 	s.Require().NoError(err)
 	s.game = g
 }
@@ -140,7 +140,7 @@ func (s *StylesPortSuite) SetupTest() {
 func (s *StylesPortSuite) holding(ids ...string) status.Held {
 	var held status.Held
 	for _, id := range ids {
-		_, held, _ = held.Take(given(s.T(), s.game, id, nil))
+		_, held, _ = took(s.T(), held, given(s.T(), s.game, id, nil))
 	}
 	return held
 }
@@ -191,7 +191,7 @@ func (s *StylesPortSuite) TestGivenAgainReplacesAndEndedByTheSheet() {
 	s.Equal(ids, heldNames(held))
 
 	for _, id := range ids {
-		_, after, gone := held.Take(given(s.T(), s.game, id, nil))
+		_, after, gone := took(s.T(), held, given(s.T(), s.game, id, nil))
 		s.Equal([]effects.Gone{{Status: id, Why: effects.Replaced}}, gone, id)
 		s.Len(after, len(ids), "%s: one is held, not two", id)
 	}

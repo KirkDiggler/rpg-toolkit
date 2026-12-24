@@ -107,7 +107,7 @@ type SpellscreatureSuite struct {
 func TestSpellscreatureSuite(t *testing.T) { suite.Run(t, new(SpellscreatureSuite)) }
 
 func (s *SpellscreatureSuite) SetupTest() {
-	g, err := status.NewGame(&status.GameInput{Rulebook: status.SpellscreatureStatuses()})
+	g, err := status.NewGame(&status.GameInput{Rulebook: rulebookFamily(s.T(), rulebookSpellscreature)})
 	s.Require().NoError(err)
 	s.game = g
 }
@@ -123,7 +123,7 @@ func (s *SpellscreatureSuite) give(id string, with map[string]any, link string) 
 func (s *SpellscreatureSuite) holding(sts ...status.Status) status.Held {
 	var held status.Held
 	for _, st := range sts {
-		_, held, _ = held.Take(st)
+		_, held, _ = took(s.T(), held, st)
 	}
 	return held
 }
@@ -235,7 +235,7 @@ func (s *SpellscreatureSuite) TestConcentrationSpellsEndOnEitherRestAndWithTheir
 		for _, rest := range []effects.Subject{status.ShortRest, status.LongRest} {
 			_, after, gone := status.Held{s.give(id, nil, "spell#1")}.Hear(event(rest, nil))
 			s.Empty(after, "%s on %s", id, rest)
-			s.Equal([]effects.Gone{{Status: id, Link: "spell#1", Why: effects.ByRule}}, gone, "%s on %s", id, rest)
+			s.Equal([]effects.Gone{{Status: id, Link: "spell#1", Why: ruleWhy(rest)}}, gone, "%s on %s", id, rest)
 		}
 		_, after, gone := status.Held{s.give(id, nil, "spell#1")}.Hear(event(status.FightEnd, nil))
 		s.NotEmpty(after, "%s outlasts the fight: concentration holds it", id)
@@ -343,7 +343,7 @@ func (s *SpellscreatureSuite) TestDivineFavor() {
 
 func (s *SpellscreatureSuite) TestGuidedOffersAfterTheHoldersCheck() {
 	rogue := status.Held{s.give(spellscreatureGuided, nil, "guidance#1")}
-	offer := status.Offer{To: "holder", For: spellscreatureGuidanceFor}
+	offer := status.Offer{To: "holder", For: spellscreatureGuidanceFor, Says: "Add your Guidance die to this ability check. The die is spent when you take it."}
 	for _, ability := range []effects.Value{status.Dex, status.Int, status.Wis} {
 		s.Equal([]status.Do{offer}, asked(rogue, event(status.Rolled, facts{status.FacetRollKind: status.RollCheck, status.FacetAbility: ability})),
 			"any check: %s", ability)
@@ -363,7 +363,7 @@ func (s *SpellscreatureSuite) TestGuidedIsSpentOnlyWhenTaken() {
 
 func (s *SpellscreatureSuite) TestResistanceOffersAfterTheHoldersSave() {
 	rogue := status.Held{s.give(spellscreatureResistance, nil, "resistance#1")}
-	offer := status.Offer{To: "holder", For: spellscreatureResistanceFor}
+	offer := status.Offer{To: "holder", For: spellscreatureResistanceFor, Says: "Add your Resistance die to this saving throw. The die is spent when you take it."}
 	for _, ability := range []effects.Value{status.Str, status.Con, status.Wis} {
 		s.Equal([]status.Do{offer}, asked(rogue, event(status.Rolled, facts{status.FacetRollKind: status.RollSave, status.FacetAbility: ability})),
 			"any save: %s", ability)
@@ -379,7 +379,7 @@ func (s *SpellscreatureSuite) TestResistanceIsSpentOnlyWhenTaken() {
 
 func (s *SpellscreatureSuite) TestInspiredOffersOnAttacksAndChecksNotSaves() {
 	fighter := status.Held{s.inspired()}
-	offer := []status.Do{status.Offer{To: "holder", For: spellscreatureBardicDie}}
+	offer := []status.Do{status.Offer{To: "holder", For: spellscreatureBardicDie, Says: "Add your Bardic Inspiration die to this attack roll. The die is spent when you take it."}}
 	s.Equal(offer, asked(fighter, spellscreatureRolled(status.RollAttack)))
 	s.Equal(offer, asked(fighter, spellscreatureRolled(status.RollCheck)))
 	s.Empty(asked(fighter, spellscreatureRolled(status.RollSave)), "the old code does not yet offer on saves")
@@ -417,7 +417,7 @@ func (s *SpellscreatureSuite) spentOnlyWhenTaken(st status.Status, forWhat effec
 func (s *SpellscreatureSuite) TestInspiredEndsWithTheFight() {
 	_, after, gone := status.Held{s.inspired()}.Hear(event(status.FightEnd, nil))
 	s.Empty(after)
-	s.Equal([]effects.Gone{{Status: spellscreatureInspired, Why: effects.ByRule}}, gone)
+	s.Equal([]effects.Gone{{Status: spellscreatureInspired, Why: status.ReasonFightEnded}}, gone)
 
 	for _, id := range []string{spellscreatureGuided, spellscreatureResistance} {
 		_, after, gone = status.Held{s.give(id, nil, "x#1")}.Hear(event(status.FightEnd, nil))
@@ -431,7 +431,7 @@ func (s *SpellscreatureSuite) TestRestsEndTheDice() {
 		for _, rest := range []effects.Subject{status.ShortRest, status.LongRest} {
 			_, after, gone := status.Held{st}.Hear(event(rest, nil))
 			s.Empty(after, "%s on %s", st.Name, rest)
-			s.Equal([]effects.Gone{{Status: st.Name, Why: effects.ByRule}}, gone)
+			s.Equal([]effects.Gone{{Status: st.Name, Why: status.ReasonRested}}, gone)
 		}
 	}
 }
@@ -441,11 +441,11 @@ func (s *SpellscreatureSuite) TestGivenAgainReplaces() {
 		s.give(spellscreatureDivineFavor, nil, "df#2")} {
 		first := again
 		first.Link = "first"
-		_, held, gone := status.Held{first}.Take(again)
+		_, held, gone := took(s.T(), status.Held{first}, again)
 		s.Equal([]effects.Gone{{Status: again.Name, Link: "first", Why: effects.Replaced}}, gone, again.Name)
 		s.Equal([]string{again.Link}, []string{held[0].Link}, again.Name)
 	}
-	_, held, gone := status.Held{s.inspired()}.Take(s.give(spellscreatureInspired, map[string]any{"die": "1d8"}, ""))
+	_, held, gone := took(s.T(), status.Held{s.inspired()}, s.give(spellscreatureInspired, map[string]any{"die": "1d8"}, ""))
 	s.Equal([]effects.Gone{{Status: spellscreatureInspired, Why: effects.Replaced}}, gone)
 	s.Equal([]string{"1d8"}, bonusDice(asked(held, spellscreatureChoice(spellscreatureBardicDie, status.Yes))), "the new die")
 }
@@ -462,11 +462,11 @@ func (s *SpellscreatureSuite) TestOffersComeInTheOrderGiven() {
 	guided := s.give(spellscreatureGuided, nil, "guidance#1")
 	check := spellscreatureRolled(status.RollCheck)
 	s.Equal([]status.Do{
-		status.Offer{To: "holder", For: spellscreatureGuidanceFor},
-		status.Offer{To: "holder", For: spellscreatureBardicDie},
+		status.Offer{To: "holder", For: spellscreatureGuidanceFor, Says: "Add your Guidance die to this ability check. The die is spent when you take it."},
+		status.Offer{To: "holder", For: spellscreatureBardicDie, Says: "Add your Bardic Inspiration die to this attack roll. The die is spent when you take it."},
 	}, asked(s.holding(guided, s.inspired()), check))
 	s.Equal([]status.Do{
-		status.Offer{To: "holder", For: spellscreatureBardicDie},
-		status.Offer{To: "holder", For: spellscreatureGuidanceFor},
+		status.Offer{To: "holder", For: spellscreatureBardicDie, Says: "Add your Bardic Inspiration die to this attack roll. The die is spent when you take it."},
+		status.Offer{To: "holder", For: spellscreatureGuidanceFor, Says: "Add your Guidance die to this ability check. The die is spent when you take it."},
 	}, asked(s.holding(s.inspired(), guided), check))
 }

@@ -63,12 +63,12 @@ package status_test
 //
 // conditions/improved_critical_test.go (7 test methods):
 //
-//	TestNewImprovedCriticalCondition                   ported: TestImprovedCriticalOn19 (the default); "explicit threshold 18": lost (no hole in CritRange.From)
+//	TestNewImprovedCriticalCondition                   ported: TestImprovedCriticalOn19 (the feature gives 19); "explicit threshold 18": TestImprovedCriticalFromTheGiving
 //	TestApplyAndRemove                                 machinery: bus; "fails to apply twice": Again Ignore (TestMartialSetSuite)
 //	TestCriticalThresholdModification                  ported: TestImprovedCriticalOnlyLowers; "other characters": courier
-//	TestSerialization                                  ported: TestImprovedCriticalSaves; "threshold 0 defaults to 19": lost with the threshold
+//	TestSerialization                                  ported: TestImprovedCriticalSaves; "threshold 0 defaults to 19": TestImprovedCriticalFromTheGiving (a giving without crit_from is refused, never read as 0)
 //	TestLoader                                         ported: TestImprovedCriticalSaves
-//	TestFactory                                        lost with the threshold config ("creates with default" = TestImprovedCriticalOn19)
+//	TestFactory                                        ported: TestImprovedCriticalFromTheGiving ("creates with default" = TestImprovedCriticalOn19)
 //	TestIntegrationWithAttackChain                     ported: TestImprovedCriticalOn19
 //
 // conditions/martial_arts_test.go (7 test methods):
@@ -193,7 +193,11 @@ func (s *MartialFeaturesSuite) TestRecklessEnds() {
 	for _, ending := range []effects.Subject{status.TurnStart, status.ShortRest, status.LongRest} {
 		barbarian := martialTake(s.T(), martialRecklessAttackID, nil)
 		_, after, gone := martialHear(barbarian, ending, nil)
-		s.Equal([]effects.Gone{{Status: martialRecklessAttackID, Why: effects.ByRule}}, gone, string(ending))
+		why := status.ReasonRested
+		if ending == status.TurnStart {
+			why = status.ReasonNextTurn
+		}
+		s.Equal([]effects.Gone{{Status: martialRecklessAttackID, Why: why}}, gone, string(ending))
 		s.Empty(after)
 	}
 	barbarian := martialTake(s.T(), martialRecklessAttackID, nil)
@@ -206,7 +210,7 @@ func (s *MartialFeaturesSuite) TestRecklessEnds() {
 
 func (s *MartialFeaturesSuite) TestRecklessGivenAgainChangesNothing() {
 	barbarian := martialTake(s.T(), martialRecklessAttackID, nil)
-	dos, after, gone := barbarian.Take(given(s.T(), martialGame(s.T()), martialRecklessAttackID, nil))
+	dos, after, gone := took(s.T(), barbarian, given(s.T(), martialGame(s.T()), martialRecklessAttackID, nil))
 	s.Empty(dos)
 	s.Empty(gone)
 	s.Equal(barbarian, after)
@@ -216,7 +220,7 @@ func (s *MartialFeaturesSuite) TestRecklessSavesAndLoads() {
 	data, loaded := s.saved(martialTake(s.T(), martialRecklessAttackID, nil))
 	s.Equal(status.Data{ID: martialRecklessAttackID}, data)
 	_, _, gone := status.Held{loaded}.Hear(event(status.TurnStart, nil))
-	s.Equal([]effects.Gone{{Status: martialRecklessAttackID, Why: effects.ByRule}}, gone, "the loaded one still ends at turn start")
+	s.Equal([]effects.Gone{{Status: martialRecklessAttackID, Why: status.ReasonNextTurn}}, gone, "the loaded one still ends at turn start")
 }
 
 // unarmored is unarmored defense given as variant gives it.
@@ -299,29 +303,43 @@ func (s *MartialFeaturesSuite) TestUnarmoredDefenseSaves() {
 	s.Equal(14, n, "the loaded barbarian still adds CON with a shield")
 }
 
+// champion is improved critical given with crit_from from.
+func (s *MartialFeaturesSuite) champion(from int) status.Held {
+	return martialTake(s.T(), martialImprovedCriticalID, map[string]any{status.NumberCritFrom: from})
+}
+
 func (s *MartialFeaturesSuite) TestImprovedCriticalOn19() {
-	champion := martialTake(s.T(), martialImprovedCriticalID, nil)
-	from := status.CritFrom(asked(champion, event(status.Attack, nil)))
+	champion := s.champion(19)
+	from := status.CritFrom(martialFilledFor(s.T(), champion, status.Attack, nil, nil))
 	s.Equal(19, from)
 	for roll, crit := range map[int]bool{18: false, 19: true, 20: true} {
 		s.Equal(crit, roll >= from, "a natural %d", roll)
 	}
-	s.Equal(19, status.CritFrom(asked(champion, event(status.Attack, facts{status.FacetWeapon: status.No}))),
+	s.Equal(19, status.CritFrom(martialFilledFor(s.T(), champion, status.Attack, facts{status.FacetWeapon: status.No}, nil)),
 		"departure kept: a spell attack too")
 }
 
+// The threshold is the giving's crit_from: 18 for Superior Critical; a
+// giving without it is refused when the range is read.
+func (s *MartialFeaturesSuite) TestImprovedCriticalFromTheGiving() {
+	s.Equal(18, status.CritFrom(martialFilledFor(s.T(), s.champion(18), status.Attack, nil, nil)))
+	bare := martialTake(s.T(), martialImprovedCriticalID, nil)
+	_, err := status.FillFor(bare[0], asked(bare, event(status.Attack, nil)), nil)
+	s.EqualError(err, `no number called "crit_from"`)
+}
+
 func (s *MartialFeaturesSuite) TestImprovedCriticalOnlyLowers() {
-	champion := martialTake(s.T(), martialImprovedCriticalID, nil)
-	_, champion = champion.Give(status.Status{Name: "superior", Again: effects.Ignore, Effects: []status.Effect{
+	champion := s.champion(19)
+	_, champion, _ = took(s.T(), champion, status.Status{Name: "superior", Again: effects.Ignore, Effects: []status.Effect{
 		{On: []effects.Subject{status.Attack}, Do: []status.Do{status.CritRange{From: 18}}},
 	}})
-	s.Equal(18, status.CritFrom(asked(champion, event(status.Attack, nil))), "a lower threshold already there is kept")
+	s.Equal(18, status.CritFrom(martialFilledFor(s.T(), champion, status.Attack, nil, nil)), "a lower threshold already there is kept")
 }
 
 func (s *MartialFeaturesSuite) TestImprovedCriticalSaves() {
-	data, loaded := s.saved(martialTake(s.T(), martialImprovedCriticalID, nil))
-	s.Equal(status.Data{ID: martialImprovedCriticalID}, data)
-	s.Equal(19, status.CritFrom(asked(status.Held{loaded}, event(status.Attack, nil))))
+	data, loaded := s.saved(s.champion(19))
+	s.Equal(status.Data{ID: martialImprovedCriticalID, With: map[string]any{status.NumberCritFrom: 19}}, data)
+	s.Equal(19, status.CritFrom(martialFilledFor(s.T(), status.Held{loaded}, status.Attack, nil, nil)))
 }
 
 // wield is what martial arts answers to an attack assembled with f, at

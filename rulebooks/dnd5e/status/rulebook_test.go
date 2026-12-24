@@ -6,9 +6,11 @@ package status_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -58,4 +60,90 @@ func (s *RulebookSuite) TestEveryOldConditionHasAStatus() {
 		}
 		s.True(ids[ref.ID], "%s (%s) has no status and no exception", ref.ID, text)
 	}
+}
+
+// Every rulebook status goes through the data form and comes back as it
+// was: what a Go value says, its JSON says.
+func (s *RulebookSuite) TestEveryStatusRoundTrips() {
+	for _, st := range status.Rulebook() {
+		text, err := status.Encode(st)
+		s.Require().NoError(err, st.Name)
+		back, err := status.Decode(text)
+		s.Require().NoError(err, "%s: %s", st.Name, text)
+		back.Name = st.Name
+		s.Equal(st, back, st.Name)
+	}
+}
+
+// Every effect of every rulebook status reads as words: each do has
+// SayDo text, and its row carries the status's title and, when the effect
+// does anything, what it does.
+func (s *RulebookSuite) TestEveryEffectSaysWhatItDoes() {
+	for _, st := range status.Rulebook() {
+		held := status.Held{st}
+		for i, e := range st.Effects {
+			for j, do := range e.Do {
+				s.NotEmpty(status.SayDo(do), "%s effect %d do %d (%T)", st.Name, i, j, do)
+			}
+			rows := status.Rows("someone", held, []status.Answer{{Status: st.Name, Effect: e.Name, State: effects.Applies, Do: e.Do}})
+			s.Require().Len(rows, 1)
+			s.NotEmpty(rows[0].Title, "%s effect %d", st.Name, i)
+			if len(e.Do) > 0 {
+				s.NotEmpty(rows[0].Does, "%s effect %d", st.Name, i)
+			} else {
+				s.NotEmpty(e.Change, "%s effect %d does nothing and changes nothing", st.Name, i)
+			}
+		}
+	}
+}
+
+// The families' statuses, by id in the order each family declares them.
+// They are read out of [status.Rulebook] by id, not through an
+// export_test.go: a package-external type check (combat's
+// member_widening_test.go) reads status_test without the internal test
+// files, and must still type-check it.
+var (
+	rulebookMartial = []string{"raging", "brutal_critical", "reckless_attack", "unarmored_defense",
+		"improved_critical", "martial_arts", "sneak_attack"}
+	rulebookSpellsclocks = []string{"blade_ward", "true_strike", "vicious_mockery", "guiding_bolt", "shillelagh",
+		"sanctuary", "sanctuary_immune", "commanded"}
+	rulebookSpellscreature = []string{"blessed", "baned", "shield_of_faith", "faerie_fire", "divine_favor",
+		"guided", "resistance", "inspired"}
+	rulebookStandard = []string{"prone", "poisoned", "dodging", "disengaging", "hidden", "helped",
+		"opportunity_attack"}
+	rulebookStyles = []string{"fighting_style_archery", "fighting_style_defense", "fighting_style_dueling",
+		"fighting_style_great_weapon_fighting", "fighting_style_protection", "fighting_style_two_weapon_fighting"}
+	rulebookTraits = []string{"immunity", "vulnerability", "pack_tactics", "undead_fortitude", "nimble_escape"}
+)
+
+// rulebookFamily is the rulebook's statuses called ids, in that order. It
+// fails the test if one is missing.
+func rulebookFamily(t *testing.T, ids []string) []status.Status {
+	t.Helper()
+	byID := map[string]status.Status{}
+	for _, st := range status.Rulebook() {
+		byID[st.Name] = st
+	}
+	out := make([]status.Status, len(ids))
+	for i, id := range ids {
+		st, ok := byID[id]
+		require.True(t, ok, "the rulebook has no %q", id)
+		out[i] = st
+	}
+	return out
+}
+
+// Every rulebook status is in exactly one family, so a family's suite sees
+// all of it.
+func (s *RulebookSuite) TestTheFamiliesAreTheRulebook() {
+	var all []string
+	for _, ids := range [][]string{rulebookStandard, rulebookTraits, rulebookMartial, rulebookStyles,
+		rulebookSpellscreature, rulebookSpellsclocks} {
+		all = append(all, ids...)
+	}
+	var names []string
+	for _, st := range status.Rulebook() {
+		names = append(names, st.Name)
+	}
+	s.Equal(names, all)
 }

@@ -168,7 +168,7 @@ func standardWith(id string) map[string]any {
 }
 
 func (s *StandardConditionsSuite) SetupTest() {
-	g, err := status.NewGame(&status.GameInput{Rulebook: status.StandardStatusesForTest()})
+	g, err := status.NewGame(&status.GameInput{Rulebook: rulebookFamily(s.T(), rulebookStandard)})
 	s.Require().NoError(err)
 	s.game = g
 }
@@ -176,7 +176,7 @@ func (s *StandardConditionsSuite) SetupTest() {
 // holding is one creature holding the status called id.
 func (s *StandardConditionsSuite) holding(id string) status.Held {
 	var held status.Held
-	_, held, gone := held.Take(given(s.T(), s.game, id, standardWith(id)))
+	_, held, gone := took(s.T(), held, given(s.T(), s.game, id, standardWith(id)))
 	s.Require().Empty(gone)
 	return held
 }
@@ -243,13 +243,13 @@ func (s *StandardConditionsSuite) TestAGivingAgainLeavesOne() {
 	for _, id := range []string{standardProneID, standardDodgingID, standardDisengagingID,
 		standardHiddenID, standardHelpedID, standardOAID} {
 		held := s.holding(id)
-		_, held, gone := held.Take(given(s.T(), s.game, id, standardWith(id)))
+		_, held, gone := took(s.T(), held, given(s.T(), s.game, id, standardWith(id)))
 		s.Equal([]effects.Gone{{Status: id, Why: effects.Replaced}}, gone, id)
 		s.Equal([]string{id}, heldNames(held), id)
 	}
 
 	held := s.holding(standardPoisonedID)
-	_, held, gone := held.Take(given(s.T(), s.game, standardPoisonedID, nil))
+	_, held, gone := took(s.T(), held, given(s.T(), s.game, standardPoisonedID, nil))
 	s.Empty(gone, "poisoned overlaps")
 	s.Equal([]string{standardPoisonedID, standardPoisonedID}, heldNames(held))
 	s.Equal(status.ModeDisadvantage, rollMode(asked(held, event(status.Attack, nil))))
@@ -262,7 +262,7 @@ func (s *StandardConditionsSuite) TestEachEndsOnAnyRestOrNot() {
 	for _, rest := range []effects.Subject{status.ShortRest, status.LongRest} {
 		for _, id := range []string{standardProneID, standardDodgingID, standardDisengagingID, standardHiddenID, standardHelpedID} {
 			_, after, gone := s.holding(id).Hear(event(rest, nil))
-			s.Equal([]effects.Gone{{Status: id, Why: effects.ByRule}}, gone, "%s on %s", id, rest)
+			s.Equal([]effects.Gone{{Status: id, Why: ruleWhy(rest)}}, gone, "%s on %s", id, rest)
 			s.Empty(after)
 		}
 		for _, id := range []string{standardPoisonedID, standardOAID} {
@@ -337,7 +337,7 @@ func (s *StandardConditionsSuite) TestPoisonedEndsWhenGivenAntidoteOnly() {
 	}
 
 	// Both overlapping poisonings end on one antidote.
-	_, held, _ = held.Take(given(s.T(), s.game, standardPoisonedID, nil))
+	_, held, _ = took(s.T(), held, given(s.T(), s.game, standardPoisonedID, nil))
 	_, held, gone = held.Hear(event(status.Given, facts{status.FacetStatus: "antidote"}))
 	s.Equal([]effects.Gone{{Status: standardPoisonedID, Why: effects.ByRule}, {Status: standardPoisonedID, Why: effects.ByRule}}, gone)
 	s.Empty(held)
@@ -378,7 +378,7 @@ func (s *StandardConditionsSuite) TestDodgingEnds() {
 		s.Empty(gone, string(keeps))
 	}
 	_, held, gone := held.Hear(event(status.TurnStart, nil))
-	s.Equal([]effects.Gone{{Status: standardDodgingID, Why: effects.ByRule}}, gone, "its own next turn")
+	s.Equal([]effects.Gone{{Status: standardDodgingID, Why: status.ReasonNextTurn}}, gone, "its own next turn")
 	s.Empty(held)
 }
 
@@ -404,7 +404,7 @@ func (s *StandardConditionsSuite) TestDisengagingEnds() {
 		s.Empty(gone, string(keeps))
 	}
 	_, held, gone := held.Hear(event(status.TurnEnd, nil))
-	s.Equal([]effects.Gone{{Status: standardDisengagingID, Why: effects.ByRule}}, gone)
+	s.Equal([]effects.Gone{{Status: standardDisengagingID, Why: status.ReasonExpired}}, gone)
 	s.Empty(held)
 }
 
@@ -417,7 +417,7 @@ func (s *StandardConditionsSuite) TestHiddenAttacksThenEnds() {
 
 	dos, after, gone := hidden.Hear(attack)
 	s.Equal(status.ModeAdvantage, rollMode(dos), "the attack that ends it keeps its advantage")
-	s.Equal([]effects.Gone{{Status: standardHiddenID, Why: effects.ByRule}}, gone)
+	s.Equal([]effects.Gone{{Status: standardHiddenID, Why: status.ReasonConsumed}}, gone)
 	s.Empty(after)
 }
 
@@ -440,7 +440,7 @@ func (s *StandardConditionsSuite) TestHelpedNextAttackThenEnds() {
 
 	dos, after, gone := helped.Hear(event(status.Attack, nil))
 	s.Equal(status.ModeAdvantage, rollMode(dos))
-	s.Equal([]effects.Gone{{Status: standardHelpedID, Why: effects.ByRule}}, gone, "used up")
+	s.Equal([]effects.Gone{{Status: standardHelpedID, Why: status.ReasonConsumed}}, gone, "used up")
 	s.Empty(asked(after, event(status.Attack, nil)), "the next attack has none")
 }
 
@@ -461,7 +461,7 @@ func (s *StandardConditionsSuite) TestHelpedEndsAtItsHelpersTurn() {
 	_, held, gone = held.Hear(event(status.TurnStart, nil))
 	s.Empty(gone, "its own turn")
 	_, held, gone = held.Hear(event(status.OtherTurnStart, facts{status.FacetWhose: "cleric"}))
-	s.Equal([]effects.Gone{{Status: standardHelpedID, Why: effects.ByRule}}, gone, "the helper's turn")
+	s.Equal([]effects.Gone{{Status: standardHelpedID, Why: status.ReasonExpired}}, gone, "the helper's turn")
 	s.Empty(held)
 }
 
@@ -470,7 +470,8 @@ func (s *StandardConditionsSuite) TestHelpedEndsAtItsHelpersTurn() {
 // standardOAOffer is the opportunity attack's offer: one attack for the
 // turn's reaction.
 var standardOAOffer = status.Offer{To: "holder", For: "opportunity attack",
-	Costs: effects.Cost{status.TurnCost: {status.CostReaction: 1}}}
+	Costs: effects.Cost{status.TurnCost: {status.CostReaction: 1}},
+	Says:  "Use your reaction to make one melee attack against a creature that leaves your reach."}
 
 // standardOAYes is the holder's answer to the offer, fired back with the
 // left_reach facts: the mover as the target.

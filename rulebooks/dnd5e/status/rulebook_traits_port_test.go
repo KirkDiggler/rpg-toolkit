@@ -81,7 +81,7 @@ type TraitsSuite struct {
 func TestTraitsSuite(t *testing.T) { suite.Run(t, new(TraitsSuite)) }
 
 func (s *TraitsSuite) SetupTest() {
-	g, err := status.NewGame(&status.GameInput{Rulebook: status.TraitsStatuses()})
+	g, err := status.NewGame(&status.GameInput{Rulebook: rulebookFamily(s.T(), rulebookTraits)})
 	s.Require().NoError(err)
 	s.game = g
 }
@@ -90,7 +90,7 @@ func (s *TraitsSuite) SetupTest() {
 func (s *TraitsSuite) traitsHeld(gives ...traitsGiving) status.Held {
 	var held status.Held
 	for _, g := range gives {
-		_, held, _ = held.Take(given(s.T(), s.game, g.id, g.with))
+		_, held, _ = took(s.T(), held, given(s.T(), s.game, g.id, g.with))
 	}
 	return held
 }
@@ -118,7 +118,7 @@ func traitsTaken(held status.Held, t status.DamageType, amount int) int {
 func (s *TraitsSuite) TestTheSetIsSound() {
 	s.Empty(s.game.Check())
 	names := []string{}
-	for _, st := range status.TraitsStatuses() {
+	for _, st := range rulebookFamily(s.T(), rulebookTraits) {
 		names = append(names, st.Name)
 	}
 	s.Equal([]string{"immunity", "vulnerability", "pack_tactics", "undead_fortitude", "nimble_escape"}, names,
@@ -277,7 +277,7 @@ func (s *TraitsSuite) TestPackTacticsEndsOnlyWhenEnded() {
 
 func (s *TraitsSuite) TestPackTacticsASecondGivingChangesNothing() {
 	wolf := s.traitsHeld(traitsGiving{"pack_tactics", nil})
-	dos, after, gone := wolf.Take(given(s.T(), s.game, "pack_tactics", nil))
+	dos, after, gone := took(s.T(), wolf, given(s.T(), s.game, "pack_tactics", nil))
 	s.Empty(dos)
 	s.Empty(gone)
 	s.Equal([]string{"pack_tactics"}, heldNames(after))
@@ -404,7 +404,7 @@ func (s *TraitsSuite) TestNimbleEscapeTitleAndDetail() {
 
 func (s *TraitsSuite) TestNimbleEscapeASecondGivingChangesNothing() {
 	goblin := s.traitsHeld(traitsGiving{"nimble_escape", nil})
-	dos, after, gone := goblin.Take(given(s.T(), s.game, "nimble_escape", nil))
+	dos, after, gone := took(s.T(), goblin, given(s.T(), s.game, "nimble_escape", nil))
 	s.Empty(dos)
 	s.Empty(gone)
 	s.Equal([]string{"nimble_escape"}, heldNames(after))
@@ -412,7 +412,7 @@ func (s *TraitsSuite) TestNimbleEscapeASecondGivingChangesNothing() {
 	_, after, gone = after.Leave(func(st status.Status) bool { return st.Name == "nimble_escape" }, effects.Ended)
 	s.Equal([]effects.Gone{{Status: "nimble_escape", Why: effects.Ended}}, gone)
 	s.Empty(after)
-	_, after, _ = after.Take(given(s.T(), s.game, "nimble_escape", nil))
+	_, after, _ = took(s.T(), after, given(s.T(), s.game, "nimble_escape", nil))
 	s.Equal([]string{"nimble_escape"}, heldNames(after), "an ended trait can be given again")
 }
 

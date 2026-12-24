@@ -102,3 +102,14 @@ func took(t *testing.T, held status.Held, st status.Status) ([]status.Do, status
 	require.NoError(t, err)
 	return dos, after, gone
 }
+
+// ruleWhy is the reason the rulebook's statuses give an ending on subject:
+// rested for either rest, fight_ended for the fight's end, next_turn for
+// the holder's turn start, dropped_to_zero, and expired for a turn end.
+func ruleWhy(subject effects.Subject) effects.Value {
+	return map[effects.Subject]effects.Value{
+		status.ShortRest: status.ReasonRested, status.LongRest: status.ReasonRested,
+		status.FightEnd: status.ReasonFightEnded, status.TurnStart: status.ReasonNextTurn,
+		status.DroppedToZero: status.ReasonDroppedToZero, status.TurnEnd: status.ReasonExpired,
+	}[subject]
+}

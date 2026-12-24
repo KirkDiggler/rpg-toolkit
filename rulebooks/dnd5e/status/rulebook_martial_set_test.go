@@ -28,7 +28,7 @@ var (
 // martialGame is a game whose statuses are the martial family alone.
 func martialGame(t *testing.T) *status.Game {
 	t.Helper()
-	g, err := status.NewGame(&status.GameInput{Rulebook: status.MartialStatusesForTest()})
+	g, err := status.NewGame(&status.GameInput{Rulebook: rulebookFamily(t, rulebookMartial)})
 	require.NoError(t, err)
 	return g
 }
@@ -38,7 +38,7 @@ func martialGame(t *testing.T) *status.Game {
 // ending's grace is set.
 func martialTake(t *testing.T, id string, with map[string]any) status.Held {
 	t.Helper()
-	_, held, gone := status.Held{}.Take(given(t, martialGame(t), id, with))
+	_, held, gone := took(t, status.Held{}, given(t, martialGame(t), id, with))
 	require.Empty(t, gone)
 	return held
 }
@@ -81,7 +81,7 @@ func (s *MartialSetSuite) TestTheSetIsSound() {
 // with an old detail shows it. Unarmored defense had none.
 func (s *MartialSetSuite) TestNamesAndTitlesAreTheOldOnes() {
 	titles := map[string]string{}
-	for _, st := range status.MartialStatusesForTest() {
+	for _, st := range rulebookFamily(s.T(), rulebookMartial) {
 		s.Require().NoError(st.Check(), st.Name)
 		s.Equal(effects.Ignore, st.Again, st.Name)
 		titles[st.Name] = st.Title
@@ -104,7 +104,7 @@ func (s *MartialSetSuite) TestNamesAndTitlesAreTheOldOnes() {
 // defense needs both of its holes.
 func (s *MartialSetSuite) TestGivenWithNothingButUnarmoredDefense() {
 	g := martialGame(s.T())
-	for _, st := range status.MartialStatusesForTest() {
+	for _, st := range rulebookFamily(s.T(), rulebookMartial) {
 		_, err := g.Give(&status.GiveInput{ID: st.Name})
 		if st.Name == martialUnarmoredDefenseID {
 			s.Error(err)
@@ -112,4 +112,14 @@ func (s *MartialSetSuite) TestGivenWithNothingButUnarmoredDefense() {
 		}
 		s.NoError(err, st.Name)
 	}
+}
+
+// martialFilledFor is the dos held answers to subject with f, filled from
+// the numbers held[0] was given with and numbers, as the courier fills
+// them ([status.FillFor]).
+func martialFilledFor(t *testing.T, held status.Held, subject effects.Subject, f facts, numbers map[string]int) []status.Do {
+	t.Helper()
+	out, err := status.FillFor(held[0], asked(held, event(subject, f)), numbers)
+	require.NoError(t, err)
+	return out
 }

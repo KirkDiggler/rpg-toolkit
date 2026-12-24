@@ -13,7 +13,7 @@
 //
 //	| old test | why not here |
 //	|---|---|
-//	| BladeWard TestTheFactoryRefusesAWardWithNoClock | machinery: the two turn ends are written in the Go value (it cannot hold a per-giving number in a pool's max), so there is no missing or zero clock to refuse. Gap reported. |
+//	| BladeWard TestTheFactoryRefusesAWardWithNoClock | ported: TestBladeWardLastsTheGivenTurnEnds (a giving without turn_ends is refused at Give). |
 //	| BladeWard TestItIsInTheDisplayCatalog | machinery: the old display registry. The Title is asserted by TestTheTitlesAreTheOldDisplayNames. |
 //	| TrueStrike TestSomebodyElsesAttackIsUntouched | courier: Attack is fired only at the attacker, so another creature's attack never reaches the caster's status. Asserted instead: the caster hearing OtherAttacked does nothing. |
 //	| TrueStrike TestItsSourceIsTheSpell | machinery: the source spell is what the courier records of the giving (the casting's link); a status has no source ref field. |
@@ -64,7 +64,7 @@ type SpellsclocksSuite struct {
 func TestSpellsclocksSuite(t *testing.T) { suite.Run(t, new(SpellsclocksSuite)) }
 
 func (s *SpellsclocksSuite) SetupTest() {
-	g, err := status.NewGame(&status.GameInput{Rulebook: status.SpellsclocksStatuses()})
+	g, err := status.NewGame(&status.GameInput{Rulebook: rulebookFamily(s.T(), rulebookSpellsclocks)})
 	s.Require().NoError(err)
 	s.game = g
 }
@@ -106,7 +106,7 @@ func (s *SpellsclocksSuite) TestTheSetIsSound() {
 // words name a status by.
 func (s *SpellsclocksSuite) TestTheNamesAreTheOldRefs() {
 	var names []string
-	for _, st := range status.SpellsclocksStatuses() {
+	for _, st := range rulebookFamily(s.T(), rulebookSpellsclocks) {
 		names = append(names, st.Name)
 	}
 	s.Equal([]string{
@@ -126,7 +126,7 @@ func (s *SpellsclocksSuite) TestTheNamesAreTheOldRefs() {
 // titles are the old display names.
 func (s *SpellsclocksSuite) TestTheTitlesAreTheOldDisplayNames() {
 	titles := map[string]string{}
-	for _, st := range status.SpellsclocksStatuses() {
+	for _, st := range rulebookFamily(s.T(), rulebookSpellsclocks) {
 		titles[st.Name] = st.Title
 		s.NotEmpty(st.Detail, st.Name)
 	}
@@ -150,12 +150,14 @@ func (s *SpellsclocksSuite) TestTheFightAndEveryRestEndThem() {
 		refs.Conditions.TrueStrike().ID:  {"target": "goblin-1"},
 		refs.Conditions.GuidingBolt().ID: {"giver": "cleric-1"},
 		refs.Conditions.Shillelagh().ID:  {"slot": "main_hand", "item": "club", "ability": "wis"},
-		refs.Conditions.Commanded().ID:   {"giver": "cleric-1", "word": "flee"},
+		refs.Conditions.Commanded().ID:   {"giver": "cleric-1", "word": "flee", status.NumberTurnEnds: 1},
+		refs.Conditions.BladeWard().ID:   {status.NumberTurnEnds: 2},
+		refs.Conditions.Sanctuary().ID:   {"giver": "cleric-1"},
 	}
-	for _, st := range status.SpellsclocksStatuses() {
+	for _, st := range rulebookFamily(s.T(), rulebookSpellsclocks) {
 		ends := []effects.Subject{status.FightEnd, status.ShortRest, status.LongRest}
 		if st.Name == refs.Conditions.Sanctuary().ID {
-			_, held, gone := s.hear(s.hold(st.Name, nil), status.FightEnd, nil)
+			_, held, gone := s.hear(s.hold(st.Name, with[st.Name]), status.FightEnd, nil)
 			s.Len(held, 1, "the fight's end does not end sanctuary")
 			s.Empty(gone)
 			ends = ends[1:]
@@ -165,7 +167,39 @@ func (s *SpellsclocksSuite) TestTheFightAndEveryRestEndThem() {
 			held[0].Link = "casting#1"
 			_, after, gone := s.hear(held, subject, nil)
 			s.Empty(after, "%s on %s", st.Name, subject)
-			s.Equal([]effects.Gone{{Status: st.Name, Link: "casting#1", Why: effects.ByRule}}, gone, "%s on %s", st.Name, subject)
+			s.Equal([]effects.Gone{{Status: st.Name, Link: "casting#1", Why: ruleWhy(subject)}}, gone, "%s on %s", st.Name, subject)
 		}
+	}
+}
+
+// A same-caster recast replaces a guiding bolt, a sanctuary or a command
+// (the old address: member, ref, caster); another caster's stands beside
+// it. The recast ending is heard on Given, before the new one lands.
+func (s *SpellsclocksSuite) TestASameCasterRecastReplaces() {
+	for id, with := range map[string]map[string]any{
+		refs.Conditions.GuidingBolt().ID: {},
+		refs.Conditions.Sanctuary().ID:   {},
+		refs.Conditions.Commanded().ID:   {"word": "flee", status.NumberTurnEnds: 1},
+	} {
+		by := func(giver string) map[string]any {
+			out := map[string]any{"giver": giver}
+			for k, v := range with {
+				out[k] = v
+			}
+			return out
+		}
+		held := s.hold(id, by("cleric-1"))
+		_, held, gone := s.hear(held, status.Given, facts{status.FacetStatus: effects.Value(id), status.FacetGiver: "cleric-2"})
+		s.Empty(gone, "%s: another caster's stands beside it", id)
+		_, held, _ = took(s.T(), held, given(s.T(), s.game, id, by("cleric-2")))
+		s.Len(held, 2, id)
+
+		_, held, gone = s.hear(held, status.Given, facts{status.FacetStatus: effects.Value(id), status.FacetGiver: "cleric-1"})
+		s.Equal([]effects.Gone{{Status: id, Why: status.ReasonRecast}}, gone, "%s: the same caster's ends", id)
+		_, held, _ = took(s.T(), held, given(s.T(), s.game, id, by("cleric-1")))
+		s.Len(held, 2, "%s: cleric-2's and the new cleric-1's", id)
+
+		_, _, gone = s.hear(held, status.Given, facts{status.FacetStatus: "blessed", status.FacetGiver: "cleric-1"})
+		s.Empty(gone, "%s: another status from the same caster ends nothing", id)
 	}
 }
