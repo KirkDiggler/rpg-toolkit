@@ -116,6 +116,12 @@ type ActionInput struct {
 	Components []combatActions.Definition
 
 	Roller dice.Roller
+
+	// Chooser answers, on the statuses path, every offer the action's
+	// statuses make: the strike's, and every door a cast or an effect opens
+	// (its saves, its targeted hearing). Nil pauses the call at an offer
+	// ([Output.Posed]). The legacy path never asks.
+	Chooser StatusChooser
 }
 
 // NewAction validates an inert definition and dispatches by populated profile arm.
@@ -157,6 +163,7 @@ func NewAction(in *ActionInput) (Machine, error) {
 			TargetID:   targetIDs[0],
 			Definition: in.Definition.Clone(),
 			Roller:     in.Roller,
+			Chooser:    in.Chooser,
 		}), nil
 	}
 	if in.Definition.Cast != nil {
@@ -272,7 +279,7 @@ func newCast(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		var err error
 		switch {
 		case profile.Attack != nil:
-			inner = newAttackCast(definition, casterID, targetID, in.Roller)
+			inner = newAttackCast(definition, casterID, targetID, in.Roller, in.Chooser)
 		case profile.Save != nil:
 			inner, err = newGatedCast(definition, casterID, targetID, in.Option, cause, in.Roller, nil)
 		default:
@@ -301,7 +308,7 @@ func newCast(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		spell: definition.Ref, spellName: definition.Name, casterID: casterID, option: in.Option,
 		profile: profile.Clone(), applicationID: applicationID, statusLink: in.ApplicationID, targets: entries,
 		areaCenter:     in.AreaCenter,
-		derivedTargets: derived, staleTargetPolicy: in.StaleTargetPolicy, roller: in.Roller,
+		derivedTargets: derived, staleTargetPolicy: in.StaleTargetPolicy, roller: in.Roller, chooser: in.Chooser,
 	}, nil
 }
 
@@ -383,6 +390,10 @@ type castTargetMachine struct {
 
 type castMachine struct {
 	areaCenter *spatial.Position
+
+	// chooser is [ActionInput.Chooser]: the courier's for the cast, and
+	// each attack cast's strike's.
+	chooser StatusChooser
 
 	spell           core.Ref
 	spellName       string
@@ -1132,10 +1143,13 @@ func writeParameter(ref core.Ref, parameters json.RawMessage, key string, value 
 
 // newAttackCast delegates a cast's attack delivery to the ordinary strike path.
 // Payment belongs to the outer cast; the inner definition declares no cost.
-func newAttackCast(definition combatActions.Definition, casterID, targetID string, roller dice.Roller) Machine {
+func newAttackCast(
+	definition combatActions.Definition, casterID, targetID string, roller dice.Roller, chooser StatusChooser,
+) Machine {
 	attack := definition.Cast.Attack.Clone()
 	return NewStrike(&StrikeInput{AttackerID: casterID, TargetID: targetID,
-		Definition: combatActions.Definition{Ref: definition.Ref, Name: definition.Name, Attack: &attack}, Roller: roller})
+		Definition: combatActions.Definition{Ref: definition.Ref, Name: definition.Name, Attack: &attack},
+		Roller:     roller, Chooser: chooser})
 }
 
 // areaMembershipSourceID is the opaque source id an area's membership label

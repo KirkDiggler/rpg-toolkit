@@ -87,6 +87,7 @@ func (m *castMachine) statusStart(ctx context.Context, cast *Participants) (Step
 		return nil, err
 	}
 	m.outcome = CastOutcome{Spell: m.spell, CasterID: m.casterID}
+	cast.courier.chooser = m.chooser
 	if m.profile.Attack != nil && len(m.profile.Attack.Damage) > 0 {
 		m.outcome.AttackDamageType = m.profile.Attack.Damage[0].Type
 	}
@@ -123,7 +124,8 @@ func (m *castMachine) statusPreflight(ctx context.Context, cast *Participants, f
 		if m.profile.Attack == nil || missed {
 			continue
 		}
-		first, err := newAttackCast(m.statusStrikeDefinition(), m.casterID, target.targetID, m.roller).Start(ctx, cast)
+		first, err := newAttackCast(m.statusStrikeDefinition(), m.casterID, target.targetID, m.roller, m.chooser).
+			Start(ctx, cast)
 		if err != nil {
 			return nil, fmt.Errorf("target %d %q: %w", i, target.targetID, err)
 		}

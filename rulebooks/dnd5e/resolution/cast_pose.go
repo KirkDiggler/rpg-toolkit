@@ -217,7 +217,7 @@ func (m *castResumeMachine) Start(ctx context.Context, cast *Participants) (Step
 			var err error
 			switch {
 			case m.definition.Cast.Attack != nil:
-				inner = newAttackCast(m.definition, m.cast.casterID, target.targetID, m.roller)
+				inner = newAttackCast(m.definition, m.cast.casterID, target.targetID, m.roller, nil)
 			case m.cast.application != nil:
 				inner, err = m.cast.maintainedTarget(i)
 			case gated:

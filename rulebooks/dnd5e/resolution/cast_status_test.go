@@ -270,3 +270,34 @@ func endedWho(out *Output) [][2]string {
 	}
 	return got
 }
+
+// TestACastsChooserAnswersItsTargetsOffer: the chooser the host gives
+// [NewAction] answers the offers a cast's saves make. Bane's target holds
+// Resistance: with a chooser that takes, the cast does not pause and the
+// die is spent; with one that declines, the die is kept. With none, the
+// cast is refused as before: its save is thrown inside a hearing that
+// cannot pause ([ErrStepNotHere]).
+func (s *CastStatusTestSuite) TestACastsChooserAnswersItsTargetsOffer() {
+	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.Bane, SpellSaveDC: castStatusDC})
+	cast := func(chooser StatusChooser) (*Output, error) {
+		machine, err := NewAction(&ActionInput{ApplicationID: "bane-1", Definition: *d, AttackerID: courierClericID,
+			TargetIDs: []string{heroID}, Roller: facedRoller{d20: 2, other: 1}, Chooser: chooser})
+		s.Require().NoError(err)
+		party := s.party(nil)
+		party[0] = s.scenes.member(heroID, status.Data{ID: "resistance"})
+		return s.scenes.resolveWith(machine, facedRoller{d20: 2, other: 1}, party...)
+	}
+
+	out, err := cast(takeEveryOffer{})
+	s.Require().NoError(err)
+	s.Nil(out.Posed, "the chooser answered Resistance's offer")
+	s.NotContains(links(statusesOf(out, heroID)), "resistance", "the die is spent")
+
+	out, err = cast(decliningChooser{})
+	s.Require().NoError(err)
+	s.Nil(out.Posed)
+	s.Contains(links(statusesOf(out, heroID)), "resistance", "declined, the die is kept")
+
+	_, err = cast(nil)
+	s.Require().ErrorIs(err, ErrStepNotHere, "with no chooser the save's offer has nowhere to go")
+}

@@ -73,6 +73,8 @@ type effectMachine struct {
 	// statusLink is [ActionInput.StatusApplicationID], the link the
 	// statuses path gives the effect's status under (effect_give_status.go).
 	statusLink string
+	// chooser is [ActionInput.Chooser], the courier's for the effect.
+	chooser StatusChooser
 }
 
 // newEffect builds the machine for a definition whose body is an effect on its
@@ -147,7 +149,7 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	}
 
 	return &effectMachine{delivery: delivery, definition: &definition, actorID: actorID, due: due,
-		statusLink: in.StatusApplicationID}, nil
+		statusLink: in.StatusApplicationID, chooser: in.Chooser}, nil
 }
 
 // Start is pure preflight: a user who already holds the status this

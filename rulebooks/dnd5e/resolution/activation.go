@@ -93,6 +93,11 @@ type ActivationInput struct {
 	// ignores it.
 	ApplicationID string
 
+	// Chooser answers, on the statuses path, every offer the activation's
+	// statuses make. Nil pauses the call at an offer ([Output.Posed]). The
+	// legacy path never asks.
+	Chooser StatusChooser
+
 	// cast is the CAST DOOR'S ARM, and the reason it is unexported is the
 	// reason [ContestInput.prepared] is: it is conditions already built, by
 	// the one caller in this package that can build them ([NewAction]), rather
@@ -613,6 +618,7 @@ func NewActivation(in *ActivationInput) (Machine, error) {
 		roller:    in.Roller,
 		driven:    in.Driven,
 		link:      in.ApplicationID,
+		chooser:   in.Chooser,
 	}, nil
 }
 
@@ -634,6 +640,10 @@ type activationMachine struct {
 	// link is [ActivationInput.ApplicationID] (activate_status.go).
 	link string
 
+	// chooser is [ActivationInput.Chooser], the courier's for the
+	// activation.
+	chooser StatusChooser
+
 	// world is the loaded cast, kept at Start so a step can read what its
 	// holders call the statuses they carry.
 	world *Participants
@@ -651,6 +661,7 @@ type activationMachine struct {
 func (m *activationMachine) Start(_ context.Context, cast *Participants) (Step, error) {
 	m.world = cast
 	if m.cast == nil && callShape(cast) == shapeStatuses {
+		cast.courier.chooser = m.chooser
 		return m.statusStart(cast)
 	}
 	if m.cast != nil {

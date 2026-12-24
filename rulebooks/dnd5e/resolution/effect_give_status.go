@@ -47,6 +47,7 @@ func (m *effectMachine) perCallShape() {}
 // for a user already holding a status a second giving ignores.
 func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (Step, error) {
 	m.due = nil
+	cast.courier.chooser = m.chooser
 	profile := m.definition.Effect
 	if profile.Status == nil {
 		if profile.Healing != nil {

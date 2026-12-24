@@ -152,6 +152,7 @@ func newSequence(in *ActionInput, normalizedTargetIDs []string) (Machine, error)
 				Definition: component.Definition,
 				Imposed:    imposedFor(definition.Ref, in.AttackerID, component.Step),
 				Roller:     in.Roller,
+				Chooser:    in.Chooser,
 			}),
 		})
 	}
