@@ -32,6 +32,11 @@ type landing struct {
 	// adopts the encounter it lent the resolution ([Manager.adopt]). A Live landing never commits: the encounter
 	// that called the seam is mid-verb, and the calling verb commits.
 	Live *encounter.Encounter
+
+	// Carried names the giving whose when-given acts the verb carries out
+	// itself after its record ([checkActs]); zero for every landing but a
+	// thing's use and a giving's.
+	Carried whenGivenCarried
 	// Record tells the outcome's beats on enc, given the interaction's
 	// concentration, and owns what it tells. Nil records nothing, and then a
 	// landing handed concentration tells it itself ([tellConcentrations]).
@@ -213,6 +218,14 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 			ErrInvalidWorld)
 	}
 
+	// 0b. EVERY ACT A HELD STATUS ASKED FOR IS LANDED OR REFUSED, before
+	// anything is written ([checkActs]); the offers taken are told below, by
+	// the one function that tells them ([recordTakes]), where they belong.
+	takes, err := checkActs(l.Carried, out.Acts)
+	if err != nil {
+		return nil, err
+	}
+
 	// 1. Adopt: the encounter the verb lent the resolution is the world the
 	// interaction ran in. A seam's landing adopts nothing, because the
 	// encounter that called it is mid-verb.
@@ -222,6 +235,20 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 			return nil, err
 		}
 		enc = scope.enc
+	}
+
+	// 1a. WHAT WAS TAKEN is told between the beat it answered and what it
+	// caused ([placeTakes]): a take whose save is told after the record
+	// follows the record (3a); every other take caused what the record
+	// tells and is told now, while the sheets still stand as the reactor
+	// took it: a swing that drops her is written in step 2.
+	toldSaved := out.Saved
+	if boundary, ok := out.Outcome.(resolution.BoundaryOutcome); ok {
+		toldSaved = boundary.Saved
+	}
+	first, after := placeTakes(takes, toldSaved)
+	if err := recordTakes(enc, first); err != nil {
+		return nil, err
 	}
 
 	// 1b. WHAT WAS USED UP is worded now, while the sheets still hold the
@@ -253,6 +280,13 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	// Dash); a landing that can never be handed any declares
 	// [refusesConcentration]. No landing drops it.
 	told := toldConcentration(out.ConcentrationChecks, out.ConcentrationBreaks)
+	saved, ended := out.Saved, out.Ended
+	if boundary, ok := out.Outcome.(resolution.BoundaryOutcome); ok {
+		saved, ended = boundary.Saved, boundary.Ended
+	}
+	if l.RecordTellsEnded {
+		ended = nil
+	}
 	if l.Record != nil {
 		if err := l.Record(enc, told); err != nil {
 			return nil, unrecorded(err)
@@ -264,12 +298,8 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	// 3a. SAVES ARE TOLD before the endings they caused. Resolution gives
 	// these in roll order, already converted and without concentration saves.
 	// A boundary carries its saves and endings on its outcome, not the output.
-	saved, ended := out.Saved, out.Ended
-	if boundary, ok := out.Outcome.(resolution.BoundaryOutcome); ok {
-		saved, ended = boundary.Saved, boundary.Ended
-	}
-	if l.RecordTellsEnded {
-		ended = nil
+	if err := recordTakes(enc, after); err != nil {
+		return nil, unrecorded(err)
 	}
 	if err := tellSaved(enc, saved); err != nil {
 		return nil, unrecorded(err)

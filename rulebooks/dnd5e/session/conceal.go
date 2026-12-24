@@ -145,6 +145,10 @@ func (c checkSeam) ResolveDiscoveryCheck(in *encounter.ResolveCheckInput) (*enco
 type stagedCheckOutcome struct {
 	Verdict *encounter.ResolveCheckOutput
 	Posed   *resolution.Pause
+	// Takes are the offers the check took on its way (a Guidance an unseated
+	// cleric gave at once), in order, for the verb to tell ahead of the
+	// beat the check lands or the window it poses ([recordTakes]).
+	Takes []resolution.TakenOffer
 }
 
 // resolveStagedCheckPoseable is THE ONE PLACE A CHECK CROSSES TO RESOLUTION
@@ -209,11 +213,17 @@ func (m *Manager) resolveStagedCheckPoseable(
 		return nil, fmt.Errorf("member %q: check failed: %v", member, err)
 	}
 
+	// EVERY ACT A HELD STATUS ASKED FOR IS LANDED OR REFUSED ([checkActs]):
+	// a check carries out no giving, so only its takes pass.
+	takes, err := checkActs(whenGivenCarried{}, out.Acts)
+	if err != nil {
+		return nil, err
+	}
 	if err := m.saveCheckDirty(staged.ctx, scope, out); err != nil {
 		return nil, err
 	}
 	if out.Posed != nil {
-		return &stagedCheckOutcome{Posed: out.Posed}, nil
+		return &stagedCheckOutcome{Posed: out.Posed, Takes: takes}, nil
 	}
 
 	// THE CALCULATION CROSSES WITH THE VERDICT. This seam used to narrow the
@@ -225,7 +235,7 @@ func (m *Manager) resolveStagedCheckPoseable(
 		Applied:     out.Applied,
 		Total:       out.Result.Total,
 		Calculation: rollCalculationFor(out.Calculation),
-	}}, nil
+	}, Takes: takes}, nil
 }
 
 // checkOthers is every other member of the run, loaded fresh at this moment,
@@ -308,6 +318,7 @@ func (m *Manager) resolveStagedCheck(
 	if err != nil {
 		return nil, err
 	}
+	scope.holdTakes(outcome.Takes)
 	if outcome.Verdict != nil {
 		return outcome.Verdict, nil
 	}
@@ -348,9 +359,14 @@ func (m *Manager) declineStagedOffer(
 	if err != nil {
 		return nil, fmt.Errorf("member %q: resume check failed: %v", member, err)
 	}
+	takes, err := checkActs(whenGivenCarried{}, out.Acts)
+	if err != nil {
+		return nil, err
+	}
 	if err := m.saveCheckDirty(staged.ctx, scope, out); err != nil {
 		return nil, err
 	}
+	scope.holdTakes(takes)
 
 	return &encounter.ResolveCheckOutput{
 		Beaten:      out.Result.Success,

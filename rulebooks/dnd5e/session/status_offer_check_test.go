@@ -24,6 +24,7 @@ type StatusGuidedUnlockSuite struct {
 	sessions   *fakeSessions
 	encounters *fakeEncounters
 	characters *fakeCharacters
+	seats      *fakeSeats
 	mgr        *session.Manager
 }
 
@@ -33,8 +34,9 @@ func (s *StatusGuidedUnlockSuite) SetupTest() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	// DEX 10 (+0): testDice's flat 10 misses tombDC (12) on its own.
 	s.characters = newFakeCharacters(deftCharacter("alice", 10))
+	s.seats = newFakeSeats()
 	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 		TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -149,4 +151,66 @@ func (s *StatusGuidedUnlockSuite) TestDecliningGuidanceKeepsTheDie() {
 	s.answer(session.Decline())
 	s.Equal("locked", s.doorState(), "declining leaves the miss a miss")
 	s.True(s.holdsTheDie(), "declining costs nothing")
+}
+
+// guidanceTaken is every beat telling alice took Guidance's offer: her own
+// activation, naming the status.
+func (s *StatusGuidedUnlockSuite) guidanceTaken() []witnessed {
+	var out []witnessed
+	for _, beat := range beatsNamed(storyBeats(s.T(), s.mgr, "sess", "alice"), encounter.BeatActivated) {
+		ability, _ := beat.Fields["ability"].(map[string]any)
+		if ability["ref"] == status.RefOf("guided").String() {
+			out = append(out, beat)
+		}
+	}
+	return out
+}
+
+// requireTakeBetween requires Guidance's one take, told as alice's own beat
+// (her, the status's ref and title), after every beat named after and
+// before the lock's beat it caused.
+func (s *StatusGuidedUnlockSuite) requireTakeBetween(after ...string) {
+	taken := s.guidanceTaken()
+	s.Require().Len(taken, 1, "the take is told once, as alice's own beat")
+	s.Equal("alice", taken[0].Fields["actor"])
+	ability, _ := taken[0].Fields["ability"].(map[string]any)
+	s.Equal("Guidance", ability["name"])
+	for _, before := range beatsNamed(storyBeats(s.T(), s.mgr, "sess", "alice"), after...) {
+		s.Less(before.Seq, taken[0].Seq, "the take follows the %s beat it answers", before.Beat)
+	}
+	doors := beatsNamed(storyBeats(s.T(), s.mgr, "sess", "alice"), "door")
+	s.Require().Len(doors, 1, "one lock beat")
+	s.Less(taken[0].Seq, doors[0].Seq, "the take precedes the lock's beat it caused")
+}
+
+// TestGuidanceTakenOnTheResumeIsToldBeforeTheLockItOpened: the seated
+// checker's yes, on the resume, is told as her own beat: after the window
+// that asked her, before the lock's beat the die turned.
+func (s *StatusGuidedUnlockSuite) TestGuidanceTakenOnTheResumeIsToldBeforeTheLockItOpened() {
+	s.True(s.tryLock().Paused)
+	s.Empty(s.guidanceTaken(), "nothing is taken before she answers")
+	s.answer(session.Take(""))
+	s.Equal("open", s.doorState())
+	s.requireTakeBetween(encounter.BeatRollWindowOpened)
+}
+
+// TestGuidanceTakenAtOnceForAnUnseatedCheckerIsToldBeforeTheLock: with no
+// seat (nobody to ask) the check does not pause; Guidance is taken inside
+// the call and told once, ahead of the lock's beat it caused.
+func (s *StatusGuidedUnlockSuite) TestGuidanceTakenAtOnceForAnUnseatedCheckerIsToldBeforeTheLock() {
+	s.seats.mu.Lock()
+	s.seats.byID = map[string]session.SeatData{}
+	s.seats.mu.Unlock()
+	out := s.tryLock()
+	s.False(out.Paused, "nobody to ask: the check settles in the call")
+	s.Equal("open", s.doorState(), "the die joined the roll")
+	s.False(s.holdsTheDie(), "the die is spent")
+	s.requireTakeBetween()
+}
+
+// TestDecliningGuidanceTellsNoTake: a no tells nothing as taken.
+func (s *StatusGuidedUnlockSuite) TestDecliningGuidanceTellsNoTake() {
+	s.True(s.tryLock().Paused)
+	s.answer(session.Decline())
+	s.Empty(s.guidanceTaken(), "a declined offer is not told as taken")
 }

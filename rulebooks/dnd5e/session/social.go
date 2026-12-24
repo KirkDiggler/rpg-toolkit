@@ -318,6 +318,11 @@ func (m *Manager) social(ctx context.Context, verb Verb, in *SpeakInput) (*Speak
 	if verr != nil {
 		return nil, fmt.Errorf("%s %q: %w", verb, in.OptionID, verr)
 	}
+	// WHAT THE CHECK TOOK is told first: the line's beat, or the window the
+	// check poses, is what it caused ([recordTakes]).
+	if err := recordTakes(scope.enc, outcome.Takes); err != nil {
+		return nil, fmt.Errorf("%s %q: %w", verb, in.OptionID, err)
+	}
 
 	// THE ATTEMPT STOPPED TO ASK. The checker holds something that could join
 	// the roll and resolution posed rather than settling. Nothing has reached
