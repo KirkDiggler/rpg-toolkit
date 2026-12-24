@@ -360,3 +360,26 @@ func (s *CompileStatusWordsSuite) TestTheSameRefusals() {
 	s.ErrorIs(err, status.ErrStatusGap)
 	s.ErrorIs(err, status.ErrBadStatus, "a gap is still the author's refusal")
 }
+
+// A status with several wrong words is refused at the same word every
+// time: the words are read in order, not in a map's order. Before, which of
+// two unknown top-level words Compile named varied from run to run.
+func (s *CompileStatusWordsSuite) TestTheRefusalIsTheSameEveryRun() {
+	for name, raw := range map[string]string{
+		"two unknown top-level words":   `{"name": "Odd", "zzz": 1, "aaa": 2, "changes": [{"damage": 1}]}`,
+		"two changes in one entry":      `{"name": "Odd", "changes": [{"initiative": 1, "damage": 1}]}`,
+		"two unknown words in a change": `{"name": "Odd", "changes": [{"zzz": 1, "aaa": 2}]}`,
+	} {
+		in := &status.CompileInput{ID: "odd", Status: json.RawMessage(raw)}
+		_, first := status.Compile(in)
+		s.Require().Error(first, name)
+		for range 50 {
+			_, again := status.Compile(in)
+			s.Equal(first.Error(), again.Error(), name)
+			_, shaped := status.CompileStatus(in)
+			s.Equal(first.Error(), shaped.Error(), name)
+		}
+	}
+	_, err := status.Compile(&status.CompileInput{ID: "odd", Status: json.RawMessage(`{"name": "Odd", "zzz": 1, "aaa": 2, "changes": [{"damage": 1}]}`)})
+	s.ErrorContains(err, "unknown word aaa", "the first word in order")
+}

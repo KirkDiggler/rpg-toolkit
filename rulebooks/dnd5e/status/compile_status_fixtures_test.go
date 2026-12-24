@@ -98,14 +98,7 @@ func (s *CompileStatusFixturesSuite) TestEveryFixtureAgrees() {
 					}
 					refused++
 					s.Require().Error(err, "%s: Compile refused %q", f.at, oldErr)
-					if strings.Contains(oldErr.Error(), "the status: unknown word") {
-						// Compile names whichever unknown word its map
-						// walk meets first, so two runs of the same
-						// status may name different ones.
-						s.Contains(err.Error(), "the status: unknown word", f.at)
-					} else {
-						s.Equal(oldErr.Error(), err.Error(), f.at)
-					}
+					s.Equal(oldErr.Error(), err.Error(), f.at)
 					s.ErrorIs(err, status.ErrBadStatus, f.at)
 					continue
 				}

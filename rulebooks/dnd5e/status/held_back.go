@@ -5,6 +5,7 @@ package status
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"strconv"
 )
@@ -57,7 +58,7 @@ func checkReleased(raw json.RawMessage) error {
 	var changes []map[string]json.RawMessage
 	if json.Unmarshal(top[wordChanges], &changes) == nil {
 		for i, change := range changes {
-			for word := range change {
+			for _, word := range slices.Sorted(maps.Keys(change)) {
 				if isHeldWord(PlaceChange, word) {
 					return refuse(pathAt(wordChanges, i, word, -1), heldBackSentence, pathAt(wordChanges, i, word, -1), word)
 				}
@@ -76,7 +77,8 @@ func checkReleased(raw json.RawMessage) error {
 	var rules []map[string]json.RawMessage
 	if json.Unmarshal(top[wordMaintenance], &rules) == nil {
 		for i, rule := range rules {
-			for word, value := range rule {
+			for _, word := range slices.Sorted(maps.Keys(rule)) {
+				value := rule[word]
 				if isHeldWord(PlaceMaintenance, word) {
 					return refuse(pathAt(wordMaintenance, i, word, -1), heldBackSentence, pathAt(wordMaintenance, i, word, -1), word)
 				}
@@ -87,7 +89,7 @@ func checkReleased(raw json.RawMessage) error {
 			}
 		}
 	}
-	for word := range top {
+	for _, word := range slices.Sorted(maps.Keys(top)) {
 		if isHeldWord(PlaceStatus, word) {
 			return refuse(word, heldBackSentence, word, word)
 		}

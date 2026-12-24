@@ -9,6 +9,7 @@ import (
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -245,6 +246,31 @@ type WhenGivenAct struct {
 // when_given is optional beside changes and returns as
 // [CompileOutput.WhenGiven], beside the library rather than in it.
 func Compile(in *CompileInput) (*CompileOutput, error) {
+	c, err := read(in)
+	if err != nil {
+		return nil, err
+	}
+	if c.holdsNothing {
+		return &CompileOutput{Name: c.name, WhenGiven: c.whenGiven, HoldsNothing: true}, nil
+	}
+	library, err := c.library()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: library}); err != nil {
+		refusal := refuse("", "%q compiles to a definition the engine refuses: %v", c.id, err)
+		refusal.cause = err
+		return nil, refusal
+	}
+	return &CompileOutput{Name: c.name, Library: library, DefinitionID: c.id, WhenGiven: c.whenGiven, Again: c.again, KeptByGiver: c.kept}, nil
+}
+
+// read is the author's input read and judged, shared by [Compile] and
+// [CompileStatus]: the id, the words (released ones only unless the input
+// allows the unreleased), the status, and the input's Until, with every
+// refusal they make. The giving's rounds are kept on the compiler. The
+// library is not built here.
+func read(in *CompileInput) (*compiler, error) {
 	if in == nil {
 		return nil, refuse("", "no input")
 	}
@@ -288,23 +314,12 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 			return nil, refuse("", "until: a status with no changes holds nothing, so it has no time to last")
 		}
 		c.timed = roundsGiven
+		c.rounds = in.Until.Rounds
 		if in.Until.Turns != nil {
 			c.turns = *in.Until.Turns
 		}
 	}
-	if c.holdsNothing {
-		return &CompileOutput{Name: c.name, WhenGiven: c.whenGiven, HoldsNothing: true}, nil
-	}
-	library, err := c.library()
-	if err != nil {
-		return nil, err
-	}
-	if _, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: library}); err != nil {
-		refusal := refuse("", "%q compiles to a definition the engine refuses: %v", id, err)
-		refusal.cause = err
-		return nil, refusal
-	}
-	return &CompileOutput{Name: c.name, Library: library, DefinitionID: id, WhenGiven: c.whenGiven, Again: c.again, KeptByGiver: c.kept}, nil
+	return c, nil
 }
 
 // compiler gathers one status's library pieces.
@@ -326,6 +341,7 @@ type compiler struct {
 	// edges are the advantage and disadvantage changes read so far, by word, value and when.
 	edges                   map[string]*rollEdge
 	timed                   bool // given for a number of rounds: carries a lapse part
+	rounds                  int  // the giving's rounds, when timed
 	turnHalves, roundHalves halvingNames
 	kept                    bool   // kept up by its giver: the coordinator is the user
 	save                    string // the ability of an until save, as the part writes it (zero: none)
@@ -346,7 +362,7 @@ type compiler struct {
 }
 
 func (c *compiler) status(top map[string]jsontext.Value) error {
-	for word := range top {
+	for _, word := range slices.Sorted(maps.Keys(top)) {
 		if !isTopWord(word) {
 			return refuse(word, "the status: unknown word %s; one of: %s", word, c.lx.topWords())
 		}
@@ -568,7 +584,7 @@ func (c *compiler) change(raw jsontext.Value, path string, place Place) error {
 		return err
 	}
 	var kind string
-	for word := range fields {
+	for _, word := range slices.Sorted(maps.Keys(fields)) {
 		if narrows(place, word) {
 			continue
 		}

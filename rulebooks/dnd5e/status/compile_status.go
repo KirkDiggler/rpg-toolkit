@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
@@ -115,56 +114,13 @@ func CompileStatus(in *CompileInput) (*CompileStatusOutput, error) {
 	return c.newShape(rounds)
 }
 
-// readAuthored is [Compile]'s reading and every refusal it makes, without
-// the old engine's check of the library: the compiler with its parts, and
-// the giving's rounds.
+// readAuthored is [Compile]'s reading ([read]) and every refusal it
+// makes, without the old engine's check of the library: the compiler with
+// its parts, and the giving's rounds.
 func readAuthored(in *CompileInput) (*compiler, int, error) {
-	if in == nil {
-		return nil, 0, refuse("", "no input")
-	}
-	id := strings.TrimSpace(in.ID)
-	if id == "" || id != in.ID {
-		return nil, 0, refuse("", "a status needs an id without surrounding spaces")
-	}
-	lx := lex(in.AllowUnreleased)
-	top, err := lx.object(in.Status, "the status", PlaceStatus)
+	c, err := read(in)
 	if err != nil {
 		return nil, 0, err
-	}
-	if !in.AllowUnreleased {
-		if err := checkReleased(in.Status); err != nil {
-			return nil, 0, err
-		}
-	}
-	c := &compiler{id: id, parts: map[string]any{}, lx: lx}
-	if err := c.status(top); err != nil {
-		return nil, 0, err
-	}
-	rounds := 0
-	if in.Until != nil {
-		roundsGiven := in.Until.Rounds != 0 || (in.Until.Turns == nil && in.Until.Save == nil)
-		if roundsGiven && (in.Until.Rounds < UntilRoundsMin || in.Until.Rounds > UntilRoundsMax) {
-			return nil, 0, refuse("", "until.rounds must be a whole number of one or more, at most 1000")
-		}
-		if in.Until.Turns != nil && (*in.Until.Turns < UntilTurnsMin || *in.Until.Turns > UntilTurnsMax) {
-			return nil, 0, refuse("", "until.turns must be a whole number of one or more, at most 1000")
-		}
-		if in.Until.Save != nil {
-			ability, err := saveAbility(in.Until.Save)
-			if err != nil {
-				return nil, 0, err
-			}
-			c.save = ability
-			c.saveDC = in.Until.Save.DC
-		}
-		if c.holdsNothing {
-			return nil, 0, refuse("", "until: a status with no changes holds nothing, so it has no time to last")
-		}
-		c.timed = roundsGiven
-		rounds = in.Until.Rounds
-		if in.Until.Turns != nil {
-			c.turns = *in.Until.Turns
-		}
 	}
 	if !c.holdsNothing {
 		// The library's own refusals (no change, no ending), and the parts
@@ -173,7 +129,7 @@ func readAuthored(in *CompileInput) (*compiler, int, error) {
 			return nil, 0, err
 		}
 	}
-	return c, rounds, nil
+	return c, c.rounds, nil
 }
 
 // gap refuses a word the new shape cannot yet say, at path.
