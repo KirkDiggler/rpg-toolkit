@@ -245,6 +245,78 @@ func (s *PostRollWindowSuite) TestWindowPresentationIDReachesEveryRecipientBefor
 	s.Equal(out.PresentationID, s.outcomeBeat(mgr)["presentation_id"])
 }
 
+func (s *PostRollWindowSuite) TestSpendAppendsToTheOriginalThrow() {
+	s.checkThrow(session.Take(""), 1)
+}
+
+func (s *PostRollWindowSuite) TestKeepPreservesTheOriginalThrow() {
+	s.checkThrow(session.Decline(), 0)
+}
+
+// The adjacent prone target gives advantage. Both dice show 10, so nothing
+// about the kept face alone identifies which die the player saw discarded.
+func (s *PostRollWindowSuite) checkThrow(answer session.Answer, added int) {
+	ctx := context.Background()
+	mgr := s.scene()
+	s.inspire("alice")
+	bob, err := s.characters.GetCharacter(ctx, "bob")
+	s.Require().NoError(err)
+	prone, err := conditions.NewProneCondition("bob").ToJSON()
+	s.Require().NoError(err)
+	bob.Conditions = append(bob.Conditions, prone)
+	s.Require().NoError(s.characters.SaveCharacter(ctx, bob))
+	posed := s.swing(mgr)
+	s.Require().True(posed.Paused)
+
+	original := make(map[string]*session.Roll)
+	for _, member := range []string{"alice", "bob"} {
+		story, err := mgr.Acts(ctx, &session.ActsInput{Session: "sess", Member: member})
+		s.Require().NoError(err)
+		for _, act := range story.Acts {
+			entry, ok := act.Body.(session.ClockEntry)
+			if !ok || entry.RollWindow == nil {
+				continue
+			}
+			s.Equal(posed.PresentationID, entry.RollWindow.PresentationID)
+			original[member] = entry.RollWindow.Roll
+		}
+		roll := original[member]
+		s.Require().NotNil(roll)
+		s.Nil(roll.Against)
+		s.Nil(roll.Beaten)
+		s.Equal(posed.Total, roll.Total)
+		s.Require().Len(roll.Terms, 1)
+		d20 := roll.Terms[0]
+		s.Equal(20, d20.DieSize)
+		s.Equal([]int{10, 10}, d20.Rolled)
+		s.Len(d20.KeptIndices, 1)
+		s.Equal([]int{posed.Roll}, d20.Faces)
+		s.NotEmpty(roll.Influences)
+	}
+	s.Equal(original["alice"], original["bob"])
+	mgr = s.duelOverStores()
+	s.answer(mgr, answer)
+	for member, before := range original {
+		story, err := mgr.Acts(ctx, &session.ActsInput{Session: "sess", Member: member})
+		s.Require().NoError(err)
+		var outcome *session.Roll
+		for _, act := range story.Acts {
+			if a, ok := act.Body.(session.AttackAct); ok && a.PresentationID == posed.PresentationID {
+				outcome = a.Roll
+			}
+		}
+		s.Require().NotNil(outcome)
+		n := len(before.Terms)
+		s.Require().Len(outcome.Terms, n+added)
+		s.Equal(before.Terms, outcome.Terms[:n])
+		s.Equal(before.Modifiers, outcome.Modifiers)
+		if added > 0 {
+			s.Equal("bob", outcome.Terms[n].SourceID)
+			s.Equal(6, outcome.Terms[n].DieSize)
+		}
+	}
+}
+
 // TestTheDockIsToldWhatItMayDo is the panel the player actually sees: their own
 // REACT row named for the die, and everybody else told the table is waiting.
 func (s *PostRollWindowSuite) TestTheDockIsToldWhatItMayDo() {

@@ -430,6 +430,7 @@ func openWindow(
 		// throw against since before the dice fell.
 		return enc.RecordRollWindow(&encounter.RollWindowInput{
 			PresentationID: story.PresentationID,
+			Calculation:    rollCalculationFor(ask.Calculation),
 			Audience:       encounter.MemberID(ask.Audience),
 			Offer:          offer,
 			Roll:           ask.Roll,
