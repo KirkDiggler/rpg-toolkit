@@ -909,7 +909,7 @@ func compileGrantedStatus(g encounter.StatusGrant) (*status.CompileOutput, error
 // asks: its name, whether it is kept by its giver, whether it holds nothing.
 // With statuses live and the status in the session's game, it is read from
 // the game's status, as launch compiled it ([launchStatuses]): its Title, its
-// keeper's record (<id>-kept, [status.KeptSuffix]) and Fleeting. Nothing is
+// keeper's record ([status.Game.KeptRecordOf]) and Fleeting. Nothing is
 // compiled at the giving then, and the answer carries no library. Otherwise
 // it is the author's block compiled now ([compileGrantedStatus]).
 //
@@ -923,7 +923,7 @@ func shapeOfGiving(scope *writeScope, grant encounter.StatusGrant) (*status.Comp
 	if game == nil || !game.Has(grant.ID) {
 		return compileGrantedStatus(grant)
 	}
-	kept := game.Has(grant.ID + status.KeptSuffix)
+	_, kept := game.KeptRecordOf(grant.ID)
 	// The holes a giving fills are filled with stand-ins: only the status's
 	// own words are read here, never what it was given with.
 	given, err := game.Give(&status.GiveInput{ID: grant.ID, With: map[string]any{

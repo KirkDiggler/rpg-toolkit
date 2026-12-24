@@ -50,10 +50,14 @@ github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224105438-467
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224105438-4677cfd045c7/go.mod h1:dVmXgvpfvTSeCr+Zbsw4iUcp9pkpaoeiv+qjjvokW6c=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224123410-1146568c08d4 h1:KUMnq4U5OEomRHULR3jjIFXNA9KZZgO51krdmZUGVT0=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224123410-1146568c08d4/go.mod h1:dVmXgvpfvTSeCr+Zbsw4iUcp9pkpaoeiv+qjjvokW6c=
+github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224125415-62fee94d6c11 h1:Sb4QtdOgyVypLZ5WmOLjLswdv2sTy4Zb2mDHdAJRCX4=
+github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224125415-62fee94d6c11/go.mod h1:dVmXgvpfvTSeCr+Zbsw4iUcp9pkpaoeiv+qjjvokW6c=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.348.1 h1:yX0hbqQwU4HKf01/r2Q/aKw+4dUpH9NepyReVcesQ1Y=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.348.1/go.mod h1:ICuGyiyUHre80bw3wcYMHFfCku3QFI02fXJELGrpYXc=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.348.4-0.20261224101445-fae711cdf87e h1:nN579tw0nhGxkyPTPXTwENwQFAEOh2TjgaAlf8iiitM=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.348.4-0.20261224101445-fae711cdf87e/go.mod h1:ICuGyiyUHre80bw3wcYMHFfCku3QFI02fXJELGrpYXc=
+github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.348.4-0.20261224125804-c20a1905f638 h1:848EqqwJ+x8Uuze6RlBDAv7sUai2udv5JU26ujmVTNU=
+github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.348.4-0.20261224125804-c20a1905f638/go.mod h1:ICuGyiyUHre80bw3wcYMHFfCku3QFI02fXJELGrpYXc=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.115.2 h1:987pMkbVt1tip1GtvTdpXjN/JujJJWmgqg12DBMD4UY=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.115.2/go.mod h1:CgpeNMQ/WW9BDkBD0ICjMS8pw8i4F/dwkQBXUkGNrso=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.115.3-0.20261224084508-94fb78636966 h1:tnc5dYvQGUhNitsFpfRGOhOKcxmZxHd8E8S/NVN4fbU=

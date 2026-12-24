@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
@@ -86,12 +85,12 @@ func heldFacts(stored []json.RawMessage) (map[string]string, bool) {
 // heldStatusFacts is [heldFacts] for a sheet read by its statuses
 // ([readsStatuses]): each held status's id (a site's status and the
 // rulebook's alike, as the status word reads them) and who gave it, its
-// [status.GiverHole]. A keeper's record (<id>-kept, [status.KeptSuffix])
-// only keeps a status for its giver and lands no held moment.
+// [status.GiverHole]. A keeper's record ([status.KeptStatusOf]) only keeps a
+// status for its giver and lands no held moment.
 func heldStatusFacts(saved []status.Data) map[string]string {
 	held := map[string]string{}
 	for _, d := range saved {
-		if strings.HasSuffix(d.ID, status.KeptSuffix) {
+		if _, record := status.KeptStatusOf(d.ID); record {
 			continue
 		}
 		giver, _ := d.With[status.GiverHole].(string)

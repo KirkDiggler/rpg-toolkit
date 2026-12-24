@@ -4,41 +4,26 @@
 package session
 
 import (
+	"fmt"
 	"maps"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// createdStatuses MIRRORS CREATION: it is what a character of class
-// created at level 1 and advanced to level holds, built only from the root's
-// own exported tables and givers, with no id written here. It mirrors
-// character.Draft.compileStatuses (the class's level-1 grant statuses from
-// [classes.GetGrantsForLevel], then [status.FreeReactions]) followed by
-// character.Character.buildGrantedStatuses for each later level (that
-// level's grants from the same table, an id already held left out, as
-// withoutHeld does), each given on [status.RulebookGame] as giveStatuses
-// gives it. Both root functions are unexported and finalizing a draft needs
-// a bus this module may not import, so this mirror is the closest a session
-// test can come.
-//
-// What creation also gives and this does not: a chosen fighting style's
-// status and a cleric domain's reaction, whose uses come from a rule
-// (clericUses) session would have to restate. No fixture here claims either.
+// createdStatuses is what a character of class created at level 1 and
+// advanced to level holds, as the rules make it
+// ([character.StatusesAtLevel]: creation's statuses, then each level's). No
+// subclass, style or scores: the fixtures here claim none of what those
+// give. A rulebook refusal panics: a fixture that cannot be built is a broken
+// test, not a case.
 func createdStatuses(class classes.Class, level int) []status.Data {
-	givings := make([]classes.StatusRef, 0)
-	for _, grant := range classes.GetGrantsForLevel(class, 1) {
-		givings = append(givings, grant.Statuses...)
+	out, err := character.StatusesAtLevel(&character.StatusesAtLevelInput{Class: class, Level: level})
+	if err != nil {
+		panic(fmt.Sprintf("fixture statuses for %s at %d: %v", class, level, err))
 	}
-	for _, free := range status.FreeReactions() {
-		givings = append(givings, classes.StatusRef{ID: free.ID, With: free.With})
-	}
-	for _, grant := range classes.GetGrantsForLevel(class, level) {
-		if grant.Level > 1 {
-			givings = append(givings, grant.Statuses...)
-		}
-	}
-	return givenStatuses(givings)
+	return out.Statuses
 }
 
 // givenStatuses gives each StatusRef on the rulebook's game as creation

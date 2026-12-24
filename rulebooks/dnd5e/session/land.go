@@ -282,7 +282,8 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 }
 
 // statusCountMayLapse reports whether landing an answer may synchronously
-// change other sheets: arming cannot, but scaling a count may end a giving.
+// change other sheets: arming and clearing cannot, but scaling a count may
+// end a giving.
 func statusCountMayLapse(out *resolution.Output) bool {
 	return slices.ContainsFunc(out.StatusRoundCountChanges, func(c resolution.StatusRoundCountChange) bool {
 		return c.Rounds <= 0 && !c.Cleared
@@ -298,7 +299,16 @@ func (m *Manager) landStatusRoundCounts(
 	labels := make([]string, len(changes))
 	for i, change := range changes {
 		if change.Cleared {
-			continue // not honoured yet: a clearing stops nothing here (the clearing piece)
+			continue // A clearing needs no label: it arms nothing.
+		}
+		if change.Rounds > 0 && change.OutsideFight {
+			inFight, err := inFightTurnOrder(enc, change.Member)
+			if err != nil {
+				return statusRoundCountError(change, err)
+			}
+			if inFight { // A count only outside a fight starts nothing in one.
+				continue
+			}
 		}
 		if change.Rounds > 0 {
 			label, err := m.statusIDAtApplication(ctx, scope, change.Member, change.ApplicationID)
@@ -315,6 +325,13 @@ func (m *Manager) landStatusRoundCounts(
 	}
 	for i, change := range changes {
 		if change.Cleared {
+			// The status that counted it has ended: stop the one count and
+			// send back no lapse. A count not running is no error.
+			if err := enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{
+				Application: change.ApplicationID, Member: encounter.MemberID(change.Member), Count: change.CountName,
+			}); err != nil {
+				return statusRoundCountError(change, err)
+			}
 			continue
 		}
 		if change.Rounds > 0 {
@@ -372,15 +389,28 @@ func (m *Manager) landNextTurnsAwaited(
 				return statusRoundCountError(arm, err)
 			}
 		}
-		clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: encounter.MemberID(wait.Member)})
+		inFight, err := inFightTurnOrder(enc, wait.Member)
 		if err != nil {
 			return statusRoundCountError(arm, err)
 		}
-		if clock.Kind == encounter.ClockWorld {
+		if !inFight {
 			arms = append(arms, arm)
 		}
 	}
 	return m.landStatusRoundCounts(ctx, enc, scope, arms, true)
+}
+
+// inFightTurnOrder reports whether member is in a fight's turn order: on a
+// clock that is not the world's. A count the rules start only outside a
+// fight (OutsideFight) starts nothing for such a member; whoever keeps world
+// time knows which clock the holder is on, and in this stack that is the
+// encounter.
+func inFightTurnOrder(enc *encounter.Encounter, member string) (bool, error) {
+	clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: encounter.MemberID(member)})
+	if err != nil {
+		return false, err
+	}
+	return clock.Kind != encounter.ClockWorld, nil
 }
 
 func statusRoundCountError(change resolution.StatusRoundCountChange, err error) error {

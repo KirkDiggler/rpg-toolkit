@@ -6,6 +6,7 @@ import (
 
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -22,7 +23,7 @@ func (s *CastSuite) flareSheet() *character.Data {
 	s.Require().NoError(err)
 	sheet.Features = append(sheet.Features, raw)
 	sheet.Resources[resources.WardingFlare] = character.RecoverableResourceData{Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest}
-	sheet.Statuses = append(sheet.Statuses, domainReaction(refs.Features.WardingFlare(), 3)...)
+	sheet.Statuses = append(sheet.Statuses, domainReaction(s.T(), classes.LightDomain, 16)...)
 	return sheet
 }
 

@@ -24,6 +24,13 @@ type nextTurnScene struct{ *statusScene }
 
 func newNextTurnScene(t *testing.T, otherMembers ...string) *nextTurnScene {
 	t.Helper()
+	return launchNextTurnScene(t, false, otherMembers...)
+}
+
+// launchNextTurnScene is [newNextTurnScene] with statuses live or not
+// ([session.Config.StatusesLive]).
+func launchNextTurnScene(t *testing.T, live bool, otherMembers ...string) *nextTurnScene {
+	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
 		acts:        &actCapture{}, d20: &queueDice{},
@@ -36,7 +43,7 @@ func newNextTurnScene(t *testing.T, otherMembers ...string) *nextTurnScene {
 	s.chars = newFakeCharacters(sheets...)
 	var err error
 	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+		StatusesLive: live, Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})

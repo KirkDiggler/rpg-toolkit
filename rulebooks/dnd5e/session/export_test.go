@@ -231,6 +231,20 @@ func init() {
 // far, package-wide (rpg-toolkit#2493). A count, never a gate.
 func MonsterSheetLoadsForTest() int { return int(monsterSheetLoads.Load()) }
 
+// SightForTest is how far member sees, in cells, as the encounter's sight
+// question is answered ([sheetSeam.Sight]). A read: nothing is written.
+func SightForTest(ctx context.Context, m *Manager, sessionID, member string) (int, error) {
+	scope, err := m.openForWrite(ctx, sessionID)
+	if err != nil {
+		return 0, err
+	}
+	reach, err := sheetsBeside(scope.standing).Sight([]encounter.MemberID{encounter.MemberID(member)})
+	if err != nil {
+		return 0, err
+	}
+	return reach[encounter.MemberID(member)], nil
+}
+
 // SheetFactsForTest is what the sheet seam tells the encounter about a member
 // of a launched session, read off the stored sheet as a verb would read it
 // (rpg-project#1561). A read: nothing is written.

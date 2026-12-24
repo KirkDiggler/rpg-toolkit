@@ -50,6 +50,13 @@ func launchKeptRun(t *testing.T, definition, receiver string, rounds int, edits 
 
 func launchKeptRunWithDriver(t *testing.T, driver session.TurnDriver, definition, receiver string, rounds int, edits ...func(*scene)) keptRun {
 	t.Helper()
+	return launchKeptRunWith(t, false, driver, definition, receiver, rounds, edits...)
+}
+
+// launchKeptRunWith is [launchKeptRunWithDriver] with statuses live or not
+// ([session.Config.StatusesLive]).
+func launchKeptRunWith(t *testing.T, live bool, driver session.TurnDriver, definition, receiver string, rounds int, edits ...func(*scene)) keptRun {
+	t.Helper()
 	sc := partyKitchen()
 	sc.Field.Sharing = encounter.SharingOwn
 	sc.Monsters = sc.Monsters[:1]
@@ -66,7 +73,7 @@ func launchKeptRunWithDriver(t *testing.T, driver session.TurnDriver, definition
 	characters := newFakeCharacters(armedFighter("alice"), armedFighter("bob"), armedFighter("carol"))
 	encounters, sessions := newFakeEncounters(), newFakeSessions()
 	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		StatusesLive: live, Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: keptDice{}, TurnDriver: driver, Sessions: sessions, Encounters: encounters, Characters: characters,
 	})

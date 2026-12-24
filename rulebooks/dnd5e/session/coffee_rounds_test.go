@@ -27,6 +27,13 @@ const (
 // into a sheet or onto an encounter timer. Both seats start beside the guard.
 func newCoffeeRounds(t *testing.T, maintenance string, rounds int, edits ...string) *statusScene {
 	t.Helper()
+	return launchCoffeeRounds(t, false, maintenance, rounds, edits...)
+}
+
+// launchCoffeeRounds is [newCoffeeRounds] with statuses live or not
+// ([session.Config.StatusesLive]).
+func launchCoffeeRounds(t *testing.T, live bool, maintenance string, rounds int, edits ...string) *statusScene {
+	t.Helper()
 	const statuses = `statuses:
   coffee:
     name: Coffee
@@ -54,7 +61,7 @@ func newCoffeeRounds(t *testing.T, maintenance string, rounds int, edits ...stri
           - say: Here is your coffee.
             apply_status: { status: coffee, to: speaker, until: { rounds: 1 } }
 `
-	return newStatusScene(t, session.Pass{}, append([]string{
+	return launchStatusScene(t, live, session.Pass{}, append([]string{
 		"statuses:\n", statuses + maintenance + "    again: ignored\n",
 		"  the-remedies:\n    lines:\n", lines + drunkGrant + "\n" + cup,
 	}, edits...), fighter("alice", 40), fighter("bob", 40))
