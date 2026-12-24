@@ -117,18 +117,23 @@ type CompileStatusOutput struct {
 // [Show] on appearance; a when's ability and attack the facts ability and
 // reach. Each maintenance rule is an ending, with its word's reason:
 // ends_on on its event (rest on either rest, damaged on hurt, next turn on
-// the holder's turn start or a one-round count, in or out of a fight),
+// the holder's turn start, or a one-round count started for a holder
+// outside a fight and again when its fight ends: [nextTurnCounts]),
 // ends_when_given on given,
 // ends_after_given a count that starts on given (turns a resource the
 // holder's turn ends drain, ending with its word's reason on the turn end
 // that takes the last, rounds a [Count]), rounds_halve_when_given a
 // [Count] Halve of the giving's rounds on given (halved to nothing, it
 // ends as given), save_when an [AskSave] and
-// an ending on its result, concentration an [Apply] of the concentrating
+// an ending on its result (saved, or save_failed for one that ends on a
+// failure), concentration an [Apply] of the concentrating
 // status under the giving's link, one_at_a_time an Apply of the group's
-// status ([GroupPrefix]) the same way. The input's Until adds a count of rounds
-// ([Count] on Taken, ended on [Lapsed]), a count of turns (a resource the
-// holder's turn ends drain), and a save to throw it off at each turn end.
+// status ([GroupPrefix]) the same way. Every status that holds something
+// ends with the reason expired when a count called [CountRounds] lapses,
+// whoever started it: a thing that gives it for a count of rounds starts
+// that count itself. The input's Until adds the start of that count of
+// rounds ([Count] on Taken), a count of turns (a resource the holder's
+// turn ends drain), and a save to throw it off at each turn end (saved).
 func CompileStatus(in *CompileInput) (*CompileStatusOutput, error) {
 	c, rounds, err := readAuthored(in)
 	if err != nil {
@@ -222,6 +227,9 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 			return nil, err
 		}
 	}
+	if !c.holdsNothing {
+		c.roundsEnd(keeper)
+	}
 	add := func(id string, st Status) (json.RawMessage, error) {
 		text, err := Encode(st)
 		if err != nil {
@@ -256,6 +264,29 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 		return nil, refusal
 	}
 	return out, nil
+}
+
+// roundsEnd adds to st, the status that holds the endings, the ending of
+// the giving's count of rounds ([CountRounds]) and each halving of it
+// (rounds_halve_when_given), whether or not the input's Until starts
+// that count: a thing that gives the status for a count of rounds starts
+// the count itself, and the status must still end when it lapses.
+func (c *compiler) roundsEnd(st *Status) {
+	for _, name := range c.roundHalves.names {
+		// rounds_halve_when_given: each giving of name halves what is
+		// left of the giving's rounds; halved to nothing, it ends with
+		// the giving's reason, ahead of the count's own ending.
+		halves := Effect{Name: "lapse halved by " + name, On: []effects.Subject{Given}}
+		halves.When = []effects.When{{FacetStatus: {effects.Value(name)}}}
+		halves.Do = []Do{Count{Name: CountRounds, Halve: true}}
+		st.Effects = append(st.Effects, halves)
+	}
+	if len(c.roundHalves.names) > 0 {
+		st.Ends = append(st.Ends, effects.Ending{Name: "lapse halved away", On: []effects.Subject{Lapsed},
+			When: []effects.When{{FacetCount: {CountRounds}, FacetHalved: {Yes}}}, Why: ReasonGiven})
+	}
+	st.Ends = append(st.Ends, effects.Ending{Name: "lapse", On: []effects.Subject{Lapsed},
+		When: []effects.When{{FacetCount: {CountRounds}}}, Why: ReasonExpired})
 }
 
 // groupKeeper is the status a keeper holds for the one giving of group it
@@ -437,20 +468,10 @@ func (c *compiler) ending(st *Status, key string, rounds int) error {
 		}
 		st.Ends = append(st.Ends, effects.Ending{Name: key, On: e.on, Why: e.why})
 		if beat == "turn_start" {
-			// Or after one world round: a count of its own, started in or
-			// out of a fight, and the courier holds none back. Whichever
-			// comes first ends it, both as next_turn. In a fight the
-			// holder's turn starts within the round, so the count wins only
-			// for a holder who takes no turn in it (not in its order), who
-			// should be let go after a round; and a count that lapses once
-			// the status is gone fires at nothing ([Count]). The old engine
-			// armed it only outside a fight; the status cannot know if one
-			// is on, and needs not.
-			starts := on(key+" starts", effects.Taken)
-			starts.Do = []Do{Count{Name: key, Rounds: 1}}
-			st.Effects = append(st.Effects, starts)
-			st.Ends = append(st.Ends, effects.Ending{Name: key + " lapses", On: []effects.Subject{Lapsed},
-				When: []effects.When{{FacetCount: {effects.Value(key)}}}, Why: ReasonNextTurn})
+			// Or after one world round for a holder who takes no turn:
+			// outside a fight, or after its fight ends ([nextTurnCounts]).
+			st.Effects = append(st.Effects, nextTurnCounts(key)...)
+			st.Ends = append(st.Ends, nextTurnLapses(key))
 		}
 	case "end_when_given":
 		given, _ := params["given"].(string)
@@ -517,7 +538,7 @@ func (c *compiler) ending(st *Status, key string, rounds int) error {
 			}
 			st.Effects = append(st.Effects, ask)
 			st.Ends = append(st.Ends, effects.Ending{Name: key, On: []effects.Subject{SaveResult},
-				When: []effects.When{{FacetFor: {ForThrowOff}, FacetSave: {Passed}}}})
+				When: []effects.When{{FacetFor: {ForThrowOff}, FacetSave: {Passed}}}, Why: ReasonSaved})
 			return nil
 		}
 		save := AskSave{To: "holder", Ability: effects.Value(ability), For: ForSaveWhen}
@@ -530,34 +551,21 @@ func (c *compiler) ending(st *Status, key string, rounds int) error {
 		if params["on"] == "damaged" {
 			subject = Hurt
 		}
-		answer := Passed
+		answer, why := Passed, ReasonSaved
 		if params["ends_on"] == "failure" {
-			answer = Failed
+			answer, why = Failed, ReasonSaveFailed
 		}
 		ask := on(key, subject)
 		ask.Do = []Do{save}
 		st.Effects = append(st.Effects, ask)
 		st.Ends = append(st.Ends, effects.Ending{Name: key, On: []effects.Subject{SaveResult},
-			When: []effects.When{{FacetFor: {ForSaveWhen}, FacetSave: {answer}}}})
+			When: []effects.When{{FacetFor: {ForSaveWhen}, FacetSave: {answer}}}, Why: why})
 	case "lapse":
+		// The giving's until rounds: the count starts as it is taken. Its
+		// endings are every status's ([compiler.roundsEnd]).
 		starts := on(key+" starts", effects.Taken)
 		starts.Do = []Do{Count{Name: CountRounds, Rounds: rounds}}
 		st.Effects = append(st.Effects, starts)
-		for _, name := range c.roundHalves.names {
-			// rounds_halve_when_given: each giving of name halves what is
-			// left of the giving's rounds; halved to nothing, it ends with
-			// the giving's reason, ahead of the count's own ending.
-			halves := on(key+" halved by "+name, Given)
-			halves.When = []effects.When{{FacetStatus: {effects.Value(name)}}}
-			halves.Do = []Do{Count{Name: CountRounds, Halve: true}}
-			st.Effects = append(st.Effects, halves)
-		}
-		if len(c.roundHalves.names) > 0 {
-			st.Ends = append(st.Ends, effects.Ending{Name: key + " halved away", On: []effects.Subject{Lapsed},
-				When: []effects.When{{FacetCount: {CountRounds}, FacetHalved: {Yes}}}, Why: ReasonGiven})
-		}
-		st.Ends = append(st.Ends, effects.Ending{Name: key, On: []effects.Subject{Lapsed},
-			When: []effects.When{{FacetCount: {CountRounds}}}, Why: ReasonExpired})
 	case "duration":
 		counter(key, c.turns, c.turns)
 	case "until_empty":

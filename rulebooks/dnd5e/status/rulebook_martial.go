@@ -138,8 +138,9 @@ var martialBrutalCritical = Status{
 // (conditions/reckless_attack.go, weapon_effect_rules.go recklessAttackRule,
 // target_held.go newRecklessHeldRule): advantage on its holder's melee
 // attacks that are not opportunity attacks, and advantage on every attack
-// against its holder. It ends at its holder's next turn start and at any
-// rest.
+// against its holder. It ends at its holder's next turn start, after one
+// world round for a holder who takes no turn (outside a fight, or once its
+// fight ends: [nextTurnCounts]), and at any rest.
 //
 // Departures from 5e kept from the old code: the holder's own advantage
 // reads only that the attack is melee (by delivery) and not an opportunity
@@ -153,10 +154,11 @@ var martialRecklessAttack = Status{
 	Again:  effects.Ignore,
 	Ends: []effects.Ending{
 		{On: []effects.Subject{TurnStart}, Why: ReasonNextTurn},
+		nextTurnLapses(countNextTurn),
 		{On: []effects.Subject{ShortRest}, Why: ReasonRested},
 		{On: []effects.Subject{LongRest}, Why: ReasonRested},
 	},
-	Effects: []Effect{
+	Effects: append(nextTurnCounts(countNextTurn), []Effect{
 		{
 			Name: "reckless", On: []effects.Subject{Attack},
 			When: []effects.When{{FacetReach: {Melee}, FacetOpportunity: {No}}},
@@ -166,7 +168,7 @@ var martialRecklessAttack = Status{
 			Name: "exposed", On: []effects.Subject{Attacked},
 			Do: []Do{Mode{Toward: ModeAdvantage}},
 		},
-	},
+	}...),
 }
 
 // martialUnarmoredDefense is unarmored defense as the old code has it

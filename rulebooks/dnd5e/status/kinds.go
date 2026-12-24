@@ -371,11 +371,49 @@ type CritRange struct {
 // that Lapsed carries FacetHalved Yes (every other Lapsed carries it No),
 // so an ending can tell a count run out from one halved away. With no
 // such count running, a halving does nothing. A halving writes no Rounds.
+//
+// With OutsideFight set the count is started only for a holder outside a
+// fight: on the world clock, not in a fight's turn order. For a holder in
+// a fight it starts nothing. Whoever keeps world time knows which clock
+// the holder is on when the step is carried, so it is the host's to
+// decide, not a fact the status is told. It is how a status that ends at
+// its holder's next turn start is let go after a round by a holder who
+// takes no turns ([nextTurnCounts]).
 type Count struct {
-	Name       string `json:"name,omitempty"`
-	Rounds     int    `json:"rounds,omitempty"`
-	RoundsFrom string `json:"rounds_from,omitempty"`
-	Halve      bool   `json:"halve,omitempty"`
+	Name         string `json:"name,omitempty"`
+	Rounds       int    `json:"rounds,omitempty"`
+	RoundsFrom   string `json:"rounds_from,omitempty"`
+	Halve        bool   `json:"halve,omitempty"`
+	OutsideFight bool   `json:"outside_fight,omitempty"`
+}
+
+// nextTurnCounts are the effects that let a status ending at its holder's
+// next turn start ([TurnStart]) go after one world round for a holder who
+// takes no turn, as the old engine did: a one-round count called name,
+// started as it is taken only for a holder outside a fight (OutsideFight),
+// and started again when the holder's fight ends with it still held. In a
+// fight the holder's turn ends it; a count armed there would lapse at the
+// round's wrap before that turn when the status is given after the
+// holder's turn in the round. [nextTurnLapses] is the ending the count
+// lapsing writes.
+func nextTurnCounts(name string) []Effect {
+	return []Effect{
+		{Name: name + " starts", On: []effects.Subject{effects.Taken},
+			Do: []Do{Count{Name: name, Rounds: 1, OutsideFight: true}}},
+		{Name: name + " after the fight", On: []effects.Subject{FightEnd},
+			Do: []Do{Count{Name: name, Rounds: 1}}},
+	}
+}
+
+// countNextTurn is the name of the [nextTurnCounts] count of a rulebook
+// status that ends at its holder's next turn start.
+const countNextTurn = "next turn"
+
+// nextTurnLapses is the ending of a status whose [nextTurnCounts] count
+// called name runs out, with the next turn's reason.
+func nextTurnLapses(name string) effects.Ending {
+	return effects.Ending{Name: name + " lapses", On: []effects.Subject{Lapsed},
+		When: []effects.When{{FacetCount: {effects.Value(name)}}}, Why: ReasonNextTurn}
 }
 
 // LeaveAt is an answer: the holder is left at HP hit points instead of

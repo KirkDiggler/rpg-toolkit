@@ -181,8 +181,10 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 			check: func(st, _ status.Status, _ *status.CompileStatusOutput) {
 				s.Equal(want, s.endingNamed(st, "ends-0"))
 				if word == "next turn" {
-					s.Equal(status.Effect{Name: "ends-0 starts", On: subjects(effects.Taken), Do: []status.Do{status.Count{Name: "ends-0", Rounds: 1}}},
-						s.effectNamed(st, "ends-0 starts"), "or one world round, in or out of a fight")
+					s.Equal(status.Effect{Name: "ends-0 starts", On: subjects(effects.Taken), Do: []status.Do{status.Count{Name: "ends-0", Rounds: 1, OutsideFight: true}}},
+						s.effectNamed(st, "ends-0 starts"), "or one world round for a holder outside a fight")
+					s.Equal(status.Effect{Name: "ends-0 after the fight", On: subjects(status.FightEnd), Do: []status.Do{status.Count{Name: "ends-0", Rounds: 1}}},
+						s.effectNamed(st, "ends-0 after the fight"), "or one world round after its fight ends")
 					s.Equal(effects.Ending{Name: "ends-0 lapses", On: subjects(status.Lapsed), When: []effects.When{{status.FacetCount: {"ends-0"}}},
 						Why: status.ReasonNextTurn}, s.endingNamed(st, "ends-0 lapses"))
 				}
@@ -232,25 +234,25 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 			s.Equal(effects.Ending{Name: "after-given", On: subjects(status.Lapsed), When: []effects.When{{status.FacetCount: {"after-given"}}},
 				Why: status.ReasonExpired}, s.endingNamed(st, "after-given"))
 		}}
-	saveWhen := func(on, dc, endsOn string, want status.Effect, answer effects.Value) compileStatusWordCase {
+	saveWhen := func(on, dc, endsOn string, want status.Effect, answer, why effects.Value) compileStatusWordCase {
 		return compileStatusWordCase{
 			doc: compileStatusDoc("", fmt.Sprintf(`{"save_when":{"on":%q,"ability":"wisdom","dc":%s,"ends_on":%q}}`, on, dc, endsOn)),
 			check: func(st, _ status.Status, _ *status.CompileStatusOutput) {
 				want.Name = "save-when"
 				s.Equal(want, s.effectNamed(st, "save-when"))
 				s.Equal(effects.Ending{Name: "save-when", On: subjects(status.SaveResult),
-					When: []effects.When{{status.FacetFor: {status.ForSaveWhen}, status.FacetSave: {answer}}}}, s.endingNamed(st, "save-when"))
+					When: []effects.When{{status.FacetFor: {status.ForSaveWhen}, status.FacetSave: {answer}}}, Why: why}, s.endingNamed(st, "save-when"))
 			}}
 	}
 	ask := func(on effects.Subject, save status.AskSave) status.Effect {
 		save.To, save.Ability, save.For = "holder", "wis", status.ForSaveWhen
 		return status.Effect{On: subjects(on), Do: []status.Do{save}}
 	}
-	c["maintenance rule/save_when"] = saveWhen("turn ends", "13", "failure", ask(status.TurnEnd, status.AskSave{DC: 13}), status.Failed)
+	c["maintenance rule/save_when"] = saveWhen("turn ends", "13", "failure", ask(status.TurnEnd, status.AskSave{DC: 13}), status.Failed, status.ReasonSaveFailed)
 	c["save when/on=turn ends"] = c["maintenance rule/save_when"]
-	c["save when/on=damaged"] = saveWhen("damaged", "12", "success", ask(status.Hurt, status.AskSave{DC: 12}), status.Passed)
+	c["save when/on=damaged"] = saveWhen("damaged", "12", "success", ask(status.Hurt, status.AskSave{DC: 12}), status.Passed, status.ReasonSaved)
 	c["save when/dc=half the damage"] = saveWhen("damaged", `"half the damage"`, "failure",
-		ask(status.Hurt, status.AskSave{DC: 10, DCFrom: status.NumberDamage, DCHalf: true}), status.Failed)
+		ask(status.Hurt, status.AskSave{DC: 10, DCFrom: status.NumberDamage, DCHalf: true}), status.Failed, status.ReasonSaveFailed)
 	c["save when/ends_on=success"] = c["save when/on=damaged"]
 	c["save when/ends_on=failure"] = c["maintenance rule/save_when"]
 	given := func(act string, want ...status.Do) compileStatusWordCase {
@@ -343,7 +345,7 @@ func (s *CompileStatusWordsSuite) TestTheGivingsUntil() {
 	s.Equal(pools.Resource{Max: 2, Have: 2}, st.Resources["turns"])
 	s.Equal(status.Effect{Name: "save", On: subjects(status.TurnEnd), When: []effects.When{{"turns": {"2+"}}},
 		Do: []status.Do{status.AskSave{To: "holder", Ability: "wis", DC: 11, For: status.ForThrowOff}}}, s.effectNamed(st, "save"))
-	s.Equal(effects.Ending{Name: "save", On: subjects(status.SaveResult), When: []effects.When{{status.FacetFor: {status.ForThrowOff}, status.FacetSave: {status.Passed}}}},
+	s.Equal(effects.Ending{Name: "save", On: subjects(status.SaveResult), When: []effects.When{{status.FacetFor: {status.ForThrowOff}, status.FacetSave: {status.Passed}}}, Why: status.ReasonSaved},
 		s.endingNamed(st, "save"))
 }
 
