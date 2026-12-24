@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -73,25 +74,47 @@ type courier struct {
 	dealt []StatusDamage
 }
 
-// callOnStatuses is the interim rule that picks a call's path, the one
-// definition every door and entry reads: the statuses path if and only if
-// the call is given a game and no participant in cast holds a condition.
+// OnStatuses is the interim rule that picks a call's path, as a host can
+// ask it before building an input: the statuses path if and only if the
+// call is given a game and no participant's sheet holds a condition. Every
+// door and entry reads it ([callOnStatuses]); a host that must know the
+// path ahead (to say who chooses, or which record to expect) calls it with
+// the sheets and the game it will hand in, so the two never drift.
+//
+// It goes away at the final deletion of the legacy path (courier plan
+// R13), when every call is on the statuses path.
+func OnStatuses(game *status.Game, sheets []Participant) bool {
+	if game == nil {
+		return false
+	}
+	for _, p := range sheets {
+		if p.Character != nil && len(p.Character.Conditions) > 0 {
+			return false
+		}
+		if p.Monster != nil && len(p.Monster.Conditions) > 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// callOnStatuses is [OnStatuses] over cast's attached sheets, as they
+// loaded: the one rule every door and entry reads.
 //
 // Errors: a sheet whose conditions cannot be read.
 func callOnStatuses(cast *Participants, game *status.Game) (bool, error) {
 	if game == nil || cast == nil {
 		return false, nil
 	}
+	sheets := make([]Participant, 0, len(cast.order))
 	for _, id := range cast.order {
 		blobs, err := conditionBlobs(cast, id)
 		if err != nil {
 			return false, err
 		}
-		if len(blobs) > 0 {
-			return false, nil
-		}
+		sheets = append(sheets, Participant{Character: &character.Data{ID: id, Conditions: blobs}})
 	}
-	return true, nil
+	return OnStatuses(game, sheets), nil
 }
 
 // loadCourier builds cast's courier from game when the call is on the
