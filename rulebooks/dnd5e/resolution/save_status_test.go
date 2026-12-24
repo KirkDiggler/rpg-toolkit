@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
@@ -250,10 +249,10 @@ func (s *SaveCourierTestSuite) TestDodgingGivesAdvantageOnDexteritySavesOnly() {
 }
 
 func (s *SaveCourierTestSuite) TestRagingGivesAdvantageOnStrengthSaves() {
-	_, str := s.throw(abilities.STR, &d20Script{d20s: []int{3, 17}}, status.Data{ID: "raging"})
+	_, str := s.throw(abilities.STR, &d20Script{d20s: []int{3, 17}}, raging(""))
 	s.Equal(17, str.Roll)
 
-	_, dex := s.throw(abilities.DEX, &d20Script{d20s: []int{3, 17}}, status.Data{ID: "raging"})
+	_, dex := s.throw(abilities.DEX, &d20Script{d20s: []int{3, 17}}, raging(""))
 	s.Equal(3, dex.Roll)
 }
 
@@ -264,16 +263,6 @@ func (s *SaveCourierTestSuite) TestRestrainedImposesDisadvantageOnDexteritySaves
 	_, both := s.throw(abilities.DEX, &d20Script{d20s: []int{17, 3}},
 		status.Data{ID: "restrained"}, status.Data{ID: "dodging"})
 	s.Equal(17, both.Roll, "dodging and restrained cancel: one die")
-}
-
-func (s *SaveCourierTestSuite) TestAMixedCastIsRefused() {
-	legacy := s.h.scenes.barbarian()
-	legacy.ID = heroID
-	legacy.Conditions = []json.RawMessage{s.h.scenes.dodging()}
-	out, err := s.h.resolve(s.save(abilities.DEX, &d20Script{d20s: []int{10}}, nil),
-		Participant{Character: legacy}, s.h.member(allyID, status.Data{ID: "blessed"}))
-	s.Require().ErrorIs(err, ErrLegacyHeld)
-	s.Nil(out)
 }
 
 // contest is the hero's Constitution save against DC 13, raised by the ally,
@@ -296,7 +285,7 @@ func (s *SaveCourierTestSuite) contest(roller dice.Roller) Machine {
 
 func (s *SaveCourierTestSuite) TestAContestHearsTheSaversStatusesAndNotTheInstigators() {
 	out, err := s.h.resolve(s.contest(&d20Script{d20s: []int{3}, other: 4}),
-		s.h.member(heroID, status.Data{ID: "blessed"}, status.Data{ID: "raging"}),
+		s.h.member(heroID, status.Data{ID: "blessed"}, raging("")),
 		s.h.member(allyID, status.Data{ID: "baned"}))
 	s.Require().NoError(err)
 	outcome, ok := out.Outcome.(ContestOutcome)

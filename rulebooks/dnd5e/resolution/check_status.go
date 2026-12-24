@@ -26,8 +26,7 @@ import (
 // makeStatusCheck is [makeCheckOn] on the statuses path, for the attached
 // checker. It tears the surface down on every exit.
 //
-// Errors: a cast carrying both statuses and a condition blob
-// ([ErrLegacyHeld]); an approach the sheet cannot roll ([bestApproach]'s);
+// Errors: an approach the sheet cannot roll ([bestApproach]'s);
 // [courier.throwTest]'s; a status that cannot be written back.
 func makeStatusCheck(ctx context.Context, in *CheckInput, checker *checker, surf *surface) (*CheckOutput, error) {
 	out, err := statusCheck(ctx, in, checker)
@@ -43,9 +42,6 @@ func makeStatusCheck(ctx context.Context, in *CheckInput, checker *checker, surf
 // statusCheck throws the check and builds its output.
 func statusCheck(ctx context.Context, in *CheckInput, checker *checker) (*CheckOutput, error) {
 	cast, id := checker.cast, checker.one.ID()
-	if err := requireShape(cast, shapeStatuses); err != nil {
-		return nil, err
-	}
 	applied, modifier, skill, err := bestApproach(checker.sheet, in.Approaches)
 	if err != nil {
 		return nil, err

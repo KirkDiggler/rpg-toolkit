@@ -4,7 +4,6 @@
 package resolution
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -92,11 +91,11 @@ func (s *CheckCourierTestSuite) TestAnOfferNoChooserAnswersRefusesTheCheck() {
 }
 
 func (s *CheckCourierTestSuite) TestRagingGivesAdvantageOnStrengthChecksOnly() {
-	str, err := s.check(route(skills.Athletics, 10), &d20Script{d20s: []int{3, 17}}, nil, status.Data{ID: "raging"})
+	str, err := s.check(route(skills.Athletics, 10), &d20Script{d20s: []int{3, 17}}, nil, raging(""))
 	s.Require().NoError(err)
 	s.Equal(17, str.Result.Roll, "the higher of two on Athletics")
 
-	wis, err := s.check(route(skills.Perception, 10), &d20Script{d20s: []int{3, 17}}, nil, status.Data{ID: "raging"})
+	wis, err := s.check(route(skills.Perception, 10), &d20Script{d20s: []int{3, 17}}, nil, raging(""))
 	s.Require().NoError(err)
 	s.Equal(3, wis.Result.Roll, "one die on Perception")
 }
@@ -105,19 +104,4 @@ func (s *CheckCourierTestSuite) TestBlessDoesNotTouchACheck() {
 	plain := s.perception(8, 3, status.Data{ID: "marked"})
 	out := s.perception(8, 3, status.Data{ID: "blessed"})
 	s.Equal(plain.Result.Total, out.Result.Total, "bless is attacks and saves")
-}
-
-func (s *CheckCourierTestSuite) TestAMixedCastIsRefused() {
-	legacy := s.h.scenes.barbarian()
-	legacy.ID = heroID
-	legacy.Conditions = []json.RawMessage{s.h.scenes.dodging()}
-	out, err := MakeCheck(s.h.ctx, &CheckInput{
-		Character:  legacy,
-		Others:     []Participant{s.h.member(allyID, status.Data{ID: "blessed"})},
-		Approaches: []encounter.CheckApproach{route(skills.Perception, 10)},
-		Roller:     &d20Script{d20s: []int{10}},
-		Game:       s.h.game,
-	})
-	s.Require().ErrorIs(err, ErrLegacyHeld)
-	s.Nil(out)
 }
