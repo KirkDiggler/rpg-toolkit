@@ -47,7 +47,7 @@ func pooled(key coreResources.ResourceKey, n int) *combat.SpendProfile {
 func TestACoinShortfallIsNeverCalledCharges(t *testing.T) {
 	// POSITIVE FIRST: a pool that is not coin and has none left is still
 	// charges, by its own name, so the coin case below is the only change.
-	empty := shortfallForPay(sheetWithCoin(t, 20), pooled(resources.RageCharges, 1), "")
+	empty := shortfallForPay(sheetWithCoin(t, 20), pooled(resources.RageCharges, 1), nil)
 	require.Equal(t, CurrencyCharges, empty.Currency)
 	require.Equal(t, "Rage: 1 needed, 0 left", empty.Text)
 
@@ -61,7 +61,7 @@ func TestACoinShortfallIsNeverCalledCharges(t *testing.T) {
 		{"two gold asked, 80 copper held", 80, 200, "2 gp", "1 ep 3 sp"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := shortfallForPay(sheetWithCoin(t, tc.held), pooled(combat.CoinPool, tc.price), "")
+			got := shortfallForPay(sheetWithCoin(t, tc.held), pooled(combat.CoinPool, tc.price), nil)
 			require.Equal(t, ShortfallNoBudget, got.Reason)
 			require.Equal(t, CurrencyCoin, got.Currency)
 			require.Equal(t, tc.price, got.Needed, "the figures are copper")

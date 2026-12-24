@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -57,6 +58,7 @@ func (m *Manager) buildActivationOffers(
 	positions map[string]spatial.Position,
 	holdings []perception.Holding,
 	onATurn bool,
+	game *status.Game,
 ) ([]compiledOffer, error) {
 	available := sheet.AvailableAbilities()
 	economy := sheet.GetActionEconomy()
@@ -96,7 +98,7 @@ func (m *Manager) buildActivationOffers(
 		if !ability.CanUse {
 			why := activationWhy(ability, slot, economy)
 			if slot != SlotNone {
-				if refusal := wordActShortfall(sheet); refusal != nil {
+				if refusal := wordActShortfall(sheet, game); refusal != nil {
 					why, unreadable = heldShortfall(refusal), refusal
 				}
 			}

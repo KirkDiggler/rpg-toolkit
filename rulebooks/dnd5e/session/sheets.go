@@ -723,3 +723,16 @@ func sheetStatusRows(game *status.Game, holdsCondition bool, saved []status.Data
 	}
 	return rows, nil
 }
+
+// oneSystemOf is a monster's stored sheet as one system holds it, for a
+// rulebook reader that would otherwise read both: the sheet itself when
+// [readsStatuses] says it is read from its statuses (it holds no condition),
+// and a copy holding no statuses when it is read from its conditions.
+func oneSystemOf(sheet *monster.Data, game *status.Game) *monster.Data {
+	if readsStatuses(game, len(sheet.Conditions) > 0) {
+		return sheet
+	}
+	conditionsOnly := *sheet
+	conditionsOnly.Statuses = nil
+	return &conditionsOnly
+}

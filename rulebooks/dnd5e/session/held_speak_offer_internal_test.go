@@ -115,7 +115,7 @@ func TestCapacityShortfallShowsTheFirstKeyInStableOrder(t *testing.T) {
 		combat.CapacityMovement: 5, combat.CapacityAttack: 1,
 	}}
 	for range 128 {
-		why := shortfallForPay(sheet, profile, SlotNone)
+		why := shortfallForPay(sheet, profile, nil)
 		require.Equal(t, "attack: 1 needed, 0 left", why.Text)
 	}
 }

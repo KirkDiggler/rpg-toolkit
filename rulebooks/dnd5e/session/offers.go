@@ -291,7 +291,7 @@ func (m *Manager) compileOffersFor(
 		activations, err = m.buildActivationOffers(
 			ctx, enc, m.standingFor(ctx, data, encounterRosterKinds(roster)),
 			sessionID, member, sheet, roster, positions, holdings,
-			ClockKind(clock.Kind) == ClockTurn,
+			ClockKind(clock.Kind) == ClockTurn, game,
 		)
 		if err != nil {
 			return nil, err
@@ -443,7 +443,7 @@ func (m *Manager) compileOffersFor(
 	mainAttack, err := compileAttackOffer(&compileAttackOfferInput{
 		SessionID: sessionID, Member: member, Sheet: sheet,
 		Definition: definition, Price: price, Candidates: candidates,
-		Cast: cast, DependencyFailures: dependencyFailures,
+		Cast: cast, DependencyFailures: dependencyFailures, Game: game,
 	})
 	if err != nil {
 		return nil, err
@@ -477,7 +477,7 @@ func (m *Manager) compileOffersFor(
 		martialArtsAttack, offerErr := compileAttackOffer(&compileAttackOfferInput{
 			SessionID: sessionID, Member: member, Sheet: sheet,
 			Definition: martialArtsDefinition, Price: martialArtsPrice, Candidates: candidates,
-			Cast: cast, DependencyFailures: dependencyFailures,
+			Cast: cast, DependencyFailures: dependencyFailures, Game: game,
 		})
 		if offerErr != nil {
 			return nil, offerErr
@@ -508,7 +508,7 @@ func (m *Manager) compileOffersFor(
 		offHandAttack, offerErr := compileAttackOffer(&compileAttackOfferInput{
 			SessionID: sessionID, Member: member, Sheet: sheet,
 			Definition: offHandDefinition, Price: offHandPrice, Candidates: candidates,
-			Cast: cast, DependencyFailures: dependencyFailures,
+			Cast: cast, DependencyFailures: dependencyFailures, Game: game,
 		})
 		if offerErr != nil {
 			return nil, offerErr
@@ -533,6 +533,9 @@ type compileAttackOfferInput struct {
 	Candidates         []targetPreflight
 	Cast               []resolution.Participant
 	DependencyFailures []resolutionDependencyFailure
+	// Game is the verb's game, what the attacker's holds are read with
+	// ([readsStatuses]); nil while statuses are not live.
+	Game *status.Game
 }
 
 // compileAttackOffer applies the shared budget, dependency, candidate,
@@ -545,7 +548,7 @@ func compileAttackOffer(input *compileAttackOfferInput) (compiledOffer, error) {
 	var budgetWhy *Shortfall
 	var budgetRefusal error
 	if !budgetOK {
-		shortfall := shortfallForPay(input.Sheet, definition.Cost, slot)
+		shortfall := shortfallForPay(input.Sheet, definition.Cost, input.Game)
 		budgetWhy, budgetRefusal = &shortfall.Shortfall, shortfall.refusal
 	}
 
@@ -905,7 +908,7 @@ func speakShortfall(
 		why := heldShortfall(speechHold)
 		return speakAvailability{why: &why, refusal: speechHold}
 	case sheet != nil && profile != nil && !combat.CanPay(sheet, profile):
-		why := shortfallForPay(sheet, profile, SlotAction)
+		why := shortfallForPay(sheet, profile, menu.game)
 		return speakAvailability{why: &why.Shortfall, refusal: why.refusal}
 	case len(menu.lines) > 0:
 		return speakAvailability{}
