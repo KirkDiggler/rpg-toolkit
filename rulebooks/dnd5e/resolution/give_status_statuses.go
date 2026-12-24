@@ -74,7 +74,8 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 	game := cast.courier.game
 	keeperID := in.StatusID + status.KeptSuffix
 	kept := game.Has(keeperID)
-	if _, err := game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(kept)}); err != nil {
+	m.linked = kept || m.readsLink(game)
+	if _, err := game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(m.linked)}); err != nil {
 		if !game.Has(in.StatusID) {
 			return nil, fmt.Errorf("%w: %q", ErrUnknownStatus, in.StatusID)
 		}
@@ -107,12 +108,26 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 	}}, nil
 }
 
+// readsLink is whether the status given leaves a hole for the giving's
+// link: one kept by concentration (its concentrating is given under the
+// link) or one at a time, which a site writes on a status its holder
+// keeps up. The game refuses a key the status has no use for, so a giving
+// with the link that the game takes is one that reads it. A giving with no
+// link has none to fill, and the status's own refusal names the hole.
+func (m *giveStatusMachine) readsLink(game *status.Game) bool {
+	if m.in.ApplicationID == "" {
+		return false
+	}
+	_, err := game.Give(&status.GiveInput{ID: m.in.StatusID, With: m.statusWith(true)})
+	return err == nil
+}
+
 // statusWith is what each giving fills: the giver, and the link when the
-// status is kept by its giver (its record and its receivers' statuses
-// leave a hole for it).
-func (m *giveStatusMachine) statusWith(kept bool) map[string]any {
+// status reads it: one kept by its giver (its record and its receivers'
+// statuses leave a hole for it) or one that keeps itself up.
+func (m *giveStatusMachine) statusWith(linked bool) map[string]any {
 	with := map[string]any{status.GiverHole: m.in.SourceID}
-	if kept {
+	if linked {
 		with[status.LinkHole] = m.in.ApplicationID
 	}
 	return with
@@ -133,7 +148,7 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 		answer := GiveStatusReceiverOutcome{Member: r}
 		if m.statusHeld(c, r) {
 			answer.AlreadyHeld = true
-			given, err := c.game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(kept)})
+			given, err := c.game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(m.linked)})
 			if err != nil {
 				return nil, err
 			}
@@ -146,7 +161,7 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 		before := len(c.acts)
 		at := courierEvent{Holder: in.SourceID, Event: generic.Event{Subject: generic.Taken},
 			Parts: map[string][]string{"giver": {in.SourceID}, "receiver": {r}}}
-		if _, err := c.give(ctx, from, status.Apply{Status: in.StatusID, To: r, With: m.statusWith(kept), Link: in.ApplicationID}, at); err != nil {
+		if _, err := c.give(ctx, from, status.Apply{Status: in.StatusID, To: r, With: m.statusWith(m.linked), Link: in.ApplicationID}, at); err != nil {
 			return nil, err
 		}
 		answer.WhenGiven = statusWhenGiven(c.acts[before:], r, in.StatusID)

@@ -344,6 +344,9 @@ type giveStatusMachine struct {
 	in          *GiveStatusInput
 	definitions *conditions.CompiledDefinitions
 	receiptRole conditions.LinkedRole
+	// linked is whether the statuses path fills the giving's link into
+	// the status it gives ([giveStatusMachine.readsLink]).
+	linked bool
 }
 
 // newGiveStatus validates the give and compiles the library before any
