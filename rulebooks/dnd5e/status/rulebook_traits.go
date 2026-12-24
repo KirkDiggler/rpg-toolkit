@@ -14,6 +14,24 @@ func traitsStatuses() []Status {
 	return []Status{traitImmunity, traitVulnerability, traitPackTactics, traitUndeadFortitude, traitNimbleEscape}
 }
 
+// IsMonsterTrait says whether the status called id is one of the
+// rulebook's monster traits: damage immunity, damage vulnerability, pack
+// tactics, undead fortitude and nimble escape, the old code's
+// dnd5e:monster_traits refs. A host shows such a status as a monster
+// trait (the damage source category "monster_trait", as the old trait
+// conditions said), not as a condition; its title and labels are
+// unchanged. It reads the rulebook's own family of traits, so a trait
+// added there is one here. A site's status is never one: a site cannot
+// take a rulebook id ([NewGame]).
+func IsMonsterTrait(id string) bool {
+	for _, st := range traitsStatuses() {
+		if st.Name == id {
+			return true
+		}
+	}
+	return false
+}
+
 // traitImmunity is damage immunity to one damage type, the hole "$type"
 // filled at the giving: damage of that type that the holder takes is
 // answered with [Immunity], so [Taken] makes it nothing. A monster immune to
@@ -41,7 +59,7 @@ var traitImmunity = Status{
 		Name: "immune",
 		On:   []effects.Subject{Damaged},
 		When: []effects.When{{FacetType: {"$type"}}},
-		Do:   []Do{Immunity{}},
+		Do:   []Do{Immunity{Label: "Immunity"}},
 	}},
 }
 
@@ -61,7 +79,7 @@ var traitVulnerability = Status{
 		Name: "vulnerable",
 		On:   []effects.Subject{Damaged},
 		When: []effects.When{{FacetType: {"$type"}}},
-		Do:   []Do{Vulnerability{}},
+		Do:   []Do{Vulnerability{Label: "Vulnerability"}},
 	}},
 }
 
@@ -93,7 +111,7 @@ var traitPackTactics = Status{
 		Name: "packmate beside",
 		On:   []effects.Subject{Attack},
 		When: []effects.When{{FacetAllyBesideTarget: {Yes}}},
-		Do:   []Do{Mode{Toward: ModeAdvantage}},
+		Do:   []Do{Mode{Toward: ModeAdvantage, Label: "Pack Tactics - ally adjacent to target"}},
 	}},
 }
 

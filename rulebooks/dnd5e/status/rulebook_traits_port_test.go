@@ -146,7 +146,7 @@ func (s *TraitsSuite) TestImmunityNeedsItsType() {
 
 func (s *TraitsSuite) TestImmunityTakesNoneOfItsType() {
 	monster := s.traitsHeld(traitsImmune(status.Poison))
-	s.Equal([]status.Do{status.Immunity{}}, asked(monster, event(status.Damaged, facts{status.FacetType: status.Poison})))
+	s.Equal([]status.Do{status.Immunity{Label: "Immunity"}}, asked(monster, event(status.Damaged, facts{status.FacetType: status.Poison})))
 	s.Equal(0, traitsTaken(monster, status.Poison, 9))
 }
 
@@ -184,7 +184,7 @@ func (s *TraitsSuite) TestTwoImmunitiesAnswerOneHitOfBothTypes() {
 // old fold refused the duplicate and failed the damage).
 func (s *TraitsSuite) TestTheSameImmunityTwiceIsStillNothing() {
 	monster := s.traitsHeld(traitsImmune(status.Poison), traitsImmune(status.Poison))
-	s.Equal([]status.Do{status.Immunity{}, status.Immunity{}}, asked(monster, event(status.Damaged, facts{status.FacetType: status.Poison})))
+	s.Equal([]status.Do{status.Immunity{Label: "Immunity"}, status.Immunity{Label: "Immunity"}}, asked(monster, event(status.Damaged, facts{status.FacetType: status.Poison})))
 	s.Equal(0, traitsTaken(monster, status.Poison, 9))
 }
 
@@ -203,7 +203,7 @@ func (s *TraitsSuite) TestImmunityDependsOnAnUntypedComponent() {
 
 func (s *TraitsSuite) TestVulnerabilityDoublesItsType() {
 	monster := s.traitsHeld(traitsVulnerable(status.Bludgeoning))
-	s.Equal([]status.Do{status.Vulnerability{}}, asked(monster, event(status.Damaged, facts{status.FacetType: status.Bludgeoning})))
+	s.Equal([]status.Do{status.Vulnerability{Label: "Vulnerability"}}, asked(monster, event(status.Damaged, facts{status.FacetType: status.Bludgeoning})))
 	s.Equal(18, traitsTaken(monster, status.Bludgeoning, 9))
 }
 
@@ -256,7 +256,7 @@ func (s *TraitsSuite) TestPackTacticsDependsWhenTheFactIsMissing() {
 	wolf := s.traitsHeld(traitsGiving{"pack_tactics", nil})
 	said := wolf.Ask(event(status.Attack, nil))
 	s.Equal([]status.Answer{{Status: "pack_tactics", Effect: "packmate beside", State: effects.Depends,
-		Why: "ally_beside_target is missing", Do: []status.Do{status.Mode{Toward: status.ModeAdvantage}}}}, said)
+		Why: "ally_beside_target is missing", Do: []status.Do{status.Mode{Toward: status.ModeAdvantage, Label: "Pack Tactics - ally adjacent to target"}}}}, said)
 	s.Empty(asked(wolf, event(status.Attack, nil)), "never fired on a depends")
 }
 

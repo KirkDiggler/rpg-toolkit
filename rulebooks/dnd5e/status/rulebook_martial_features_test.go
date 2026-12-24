@@ -186,7 +186,7 @@ func (s *MartialFeaturesSuite) TestRecklessAskAndHearAgree() {
 	s.Equal(map[string]effects.State{"exposed": effects.Applies}, martialStates(answers))
 	dos, _, _ := barbarian.Hear(event(status.Attacked, facts{status.FacetReach: status.Melee}))
 	s.Equal(answers[0].Do, dos)
-	s.Equal([]status.Mode{{Toward: status.ModeAdvantage}}, status.Of[status.Mode](dos), "exactly one advantage")
+	s.Equal([]status.Mode{{Toward: status.ModeAdvantage, Label: "Target is reckless"}}, status.Of[status.Mode](dos), "exactly one advantage")
 }
 
 func (s *MartialFeaturesSuite) TestRecklessEnds() {
