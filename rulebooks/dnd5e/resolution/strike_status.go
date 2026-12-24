@@ -81,6 +81,12 @@ const (
 	strikeDamage strikePhase = "damage"
 )
 
+// strikeBeforeTheDie is the strike's phases before the d20, in the order
+// [strikeMachine.statusAbsorb] raises them. The preview asks in this order
+// ([preview.questions]), and a test walks both against it, so the two
+// cannot drift.
+var strikeBeforeTheDie = []strikePhase{strikeDeclares, strikeAttacked, strikeAttack, strikeProceeds, strikeOthers}
+
 // frozenStrikeStatus is a strike on the statuses path stopped at an offer:
 // the strike's input, the phase it froze in (and, in other_attacked, the
 // participant it had reached), its pending test and blow, the outcome so

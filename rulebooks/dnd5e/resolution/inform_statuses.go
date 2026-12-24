@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
@@ -264,49 +265,46 @@ type previewed struct {
 	mine, theirs, others []status.Row
 }
 
-// against is the rows for target.
+// against is the rows for target: [previewQuestions] asked in the strike's
+// order, each answer a row under its holder.
 //
-// Errors: an information frame that fails validation.
+// Errors: an information frame that fails validation; an event that cannot
+// be built.
 func (p *preview) against(target string) (previewed, error) {
 	frame, err := p.frame(target)
 	if err != nil {
 		return previewed{}, err
 	}
-	in := &statusAttackInput{Frame: frame, Attack: p.in.Attack, Cast: p.cast}
-	attackEvent, err := statusAttackEvent(in)
-	if err != nil {
-		return previewed{}, err
-	}
-	attackedEvent, err := statusAttackedEvent(in)
+	asked, err := p.questions(frame, target)
 	if err != nil {
 		return previewed{}, err
 	}
 	seen := p.seen[target]
-	attack := previewAsk(p.held, attackEvent)
-	attacked := previewAsk(seen.held, attackedEvent)
 	settled := seen.known && len(seen.refused) == 0
-	pushes := [][]status.Answer{attack, attacked}
-
-	var out previewed
 	for _, member := range p.in.Observed.Members {
 		id := string(member.ID)
 		if id == frame.Actor || id == target {
 			continue
 		}
-		bystander := p.seen[id]
-		if !bystander.known || len(bystander.refused) > 0 {
+		if bystander := p.seen[id]; !bystander.known || len(bystander.refused) > 0 {
 			settled = false
 		}
-		if len(bystander.held) == 0 {
-			continue
-		}
-		e, err := statusOtherAttackedEvent(in, id)
-		if err != nil {
-			return previewed{}, err
-		}
-		said := previewAsk(bystander.held, e)
+	}
+
+	var out previewed
+	pushes := make([][]status.Answer, 0, len(asked))
+	for _, q := range asked {
+		said := previewAsk(q.held, q.event)
 		pushes = append(pushes, said)
-		out.others = append(out.others, status.Rows(id, bystander.held, said)...)
+		rows := status.Rows(q.holder, q.held, said)
+		switch q.holder {
+		case frame.Actor:
+			out.mine = append(out.mine, rows...)
+		case target:
+			out.theirs = append(out.theirs, rows...)
+		default:
+			out.others = append(out.others, rows...)
+		}
 	}
 	mode := generic.Value("")
 	if settled {
@@ -314,13 +312,116 @@ func (p *preview) against(target string) (previewed, error) {
 	}
 
 	actor := p.in.Actor.GetID()
-	out.mine = append(status.Rows(actor, p.held, attack),
+	out.mine = append(out.mine,
 		status.Rows(actor, p.held, previewAsk(p.held, p.attackerEvent(status.Damage, frame, mode)))...)
-	out.theirs = append(status.Rows(target, seen.held, attacked), seen.refused...)
+	out.theirs = append(out.theirs, seen.refused...)
 	for _, e := range p.damagedEvents(frame, mode) {
 		out.theirs = append(out.theirs, status.Rows(target, seen.held, previewAsk(seen.held, e))...)
 	}
 	return out, nil
+}
+
+// previewQuestion is one event the preview asks before the d20: the strike
+// phase it stands for, who hears it and what they were seen (or are known)
+// to hold.
+type previewQuestion struct {
+	phase  strikePhase
+	holder string
+	held   status.Held
+	event  generic.Event
+}
+
+// questions is what the preview asks of an attack at target, before the
+// d20, in the strike's own order ([strikeBeforeTheDie]): declares_attack and
+// attack at the actor, attacked and attack_proceeds at the target, and
+// other_attacked at every other sighted creature seen holding a status, in
+// sighting order. A bystander whose hands were seen has the fact shield
+// from them ([previewShield]); one whose hands were not seen leaves it out.
+//
+// Errors: an event that cannot be built; a phase this list does not know.
+func (p *preview) questions(frame contributions.Frame, target string) ([]previewQuestion, error) {
+	in := &statusAttackInput{Frame: frame, Attack: p.in.Attack, Cast: p.cast}
+	seen := p.seen[target].held
+	var out []previewQuestion
+	for _, phase := range strikeBeforeTheDie {
+		var (
+			holder string
+			held   status.Held
+			e      generic.Event
+			err    error
+		)
+		switch phase {
+		case strikeDeclares:
+			holder, held = frame.Actor, p.held
+			e, err = statusDeclaresAttackEvent(in)
+		case strikeAttacked:
+			holder, held = target, seen
+			e, err = statusAttackedEvent(in)
+		case strikeAttack:
+			holder, held = frame.Actor, p.held
+			e, err = statusAttackEvent(in)
+		case strikeProceeds:
+			holder, held = target, seen
+			e, err = statusAttackProceedsEvent(in)
+		case strikeOthers:
+			others, err := p.otherQuestions(in, target)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, others...)
+			continue
+		default:
+			return nil, fmt.Errorf("%w: a preview has no phase %q", ErrBadStep, phase)
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, previewQuestion{phase: phase, holder: holder, held: held, event: e})
+	}
+	return out, nil
+}
+
+// otherQuestions is other_attacked at every sighted creature but the actor
+// and target that was seen holding a status, in sighting order.
+//
+// Errors: an event that cannot be built.
+func (p *preview) otherQuestions(in *statusAttackInput, target string) ([]previewQuestion, error) {
+	var out []previewQuestion
+	for _, member := range p.in.Observed.Members {
+		id := string(member.ID)
+		if id == in.Frame.Actor || id == target {
+			continue
+		}
+		bystander := p.seen[id]
+		if len(bystander.held) == 0 {
+			continue
+		}
+		e, err := statusOtherAttackedEvent(in, id)
+		if err != nil {
+			return nil, err
+		}
+		previewShield(e.Facts, member.Equipment)
+		out = append(out, previewQuestion{phase: strikeOthers, holder: id, held: bystander.held, event: e})
+	}
+	return out, nil
+}
+
+// previewShield sets the fact shield from the hands a sighting saw: yes when
+// either hand holds an item the armor table files as a shield, as
+// [character.Character.HasShieldEquipped] reads the sheet; no when the hands
+// were seen without one. Hands not seen (nil) leave the fact out, and a when
+// that reads it depends.
+func previewShield(facts generic.Facts, hands *encounter.HeldEquipment) {
+	if hands == nil {
+		return
+	}
+	shield := false
+	for _, item := range []string{hands.MainHand, hands.OffHand} {
+		if a, err := armor.GetByID(armor.ArmorID(item)); err == nil && a.Category == armor.CategoryShield {
+			shield = true
+		}
+	}
+	facts[status.FacetShield] = pick(shield, status.Yes, status.No)
 }
 
 // attackerEvent is the attack as the actor hears it under subject (attack or
