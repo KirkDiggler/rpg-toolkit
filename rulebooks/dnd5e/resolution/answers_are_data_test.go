@@ -226,6 +226,7 @@ var outcomeTypes = []reflect.Type{
 	reflect.TypeOf(ObeyOutcome{}),
 	reflect.TypeOf(GiveStatusOutcome{}),
 	reflect.TypeOf(SequenceOutcome{}),
+	reflect.TypeOf(StandUpOutcome{}),
 	reflect.TypeOf(StrikeOutcome{}),
 }
 

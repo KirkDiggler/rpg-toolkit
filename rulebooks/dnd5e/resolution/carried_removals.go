@@ -81,8 +81,9 @@ func carriedIn(outcome Outcome, carried map[dnd5eEvents.ConditionAddress]bool) b
 		imposed(o.Effects)
 	case GiveStatusOutcome:
 		imposed(o.Effects)
-	case SaveOutcome:
-		// A saving throw on its own imposes nothing: no removal is carried.
+	case SaveOutcome, StandUpOutcome:
+		// A saving throw or standing up on its own imposes nothing: no removal
+		// is carried (what standing up ended is on [Output.Ended]).
 	case BoundaryOutcome:
 		// A boundary tells what it ended on [BoundaryOutcome.Ended], and
 		// [endingsHeard.told] leaves [Output.Ended] empty for it before this
