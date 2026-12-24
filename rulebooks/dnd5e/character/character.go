@@ -2052,18 +2052,56 @@ func (c *Character) EffectiveAC(ctx context.Context) (*combat.ACBreakdown, error
 				"so every condition and feature that contributes AC is absent")
 	}
 
+	breakdown := c.SheetAC()
+	shieldItem := c.GetEquippedSlot(SlotOffHand).AsArmor()
+
+	// Fire ACChain event for conditions and features to modify
+	acEvent := &combat.ACChainEvent{
+		CharacterID: c.id,
+		Breakdown:   breakdown,
+		HasArmor:    c.WearsArmor(),
+		HasShield:   shieldItem != nil && shieldItem.Category == armor.CategoryShield,
+	}
+
+	// Create and publish through AC chain
+	acChain := events.NewStagedChain[*combat.ACChainEvent](combat.ModifierStages)
+	acTopic := combat.ACChain.On(c.bus)
+
+	modifiedChain, err := acTopic.PublishWithChain(ctx, acEvent, acChain)
+	if err != nil {
+		return nil, rpgerr.Wrapf(err, "publish AC chain for character %s", c.id)
+	}
+
+	finalEvent, err := modifiedChain.Execute(ctx, acEvent)
+	if err != nil {
+		return nil, rpgerr.Wrapf(err, "fold AC chain for character %s", c.id)
+	}
+
+	return finalEvent.Breakdown, nil
+}
+
+// SheetAC is this character's armor class from the sheet alone: worn armor
+// (or the unarmored base of 10), the Dexterity modifier that armor allows,
+// and a shield in the off hand, labelled as [Character.EffectiveAC] labels
+// them. It is the breakdown EffectiveAC builds before it folds
+// [combat.ACChain], so it needs no bus and cannot fail.
+//
+// Deliberately left out is everything that arrives on that chain, all of it
+// conditions today: Fighting Style (Defense), Shield of Faith and Unarmored
+// Defense. A sheet that holds them reads lower here than through
+// EffectiveAC, by design: the courier adds the held statuses on top of this
+// number. Each call returns a new breakdown the caller may change.
+func (c *Character) SheetAC() *combat.ACBreakdown {
 	breakdown := &combat.ACBreakdown{
 		Total:      0,
 		Components: []combat.ACComponent{},
 	}
 
 	// Check for equipped armor
-	equippedArmor := c.GetEquippedSlot(SlotArmor)
-	armorItem := equippedArmor.AsArmor()
+	armorItem := c.GetEquippedSlot(SlotArmor).AsArmor()
 
 	// Check for equipped shield (shields are armor type in off-hand)
-	equippedShield := c.GetEquippedSlot(SlotOffHand)
-	shieldItem := equippedShield.AsArmor()
+	shieldItem := c.GetEquippedSlot(SlotOffHand).AsArmor()
 
 	// Calculate base AC
 	if armorItem != nil {
@@ -2102,29 +2140,15 @@ func (c *Character) EffectiveAC(ctx context.Context) (*combat.ACBreakdown, error
 		breakdown.AddComponent(calculateShieldAC(shieldItem))
 	}
 
-	// Fire ACChain event for conditions and features to modify
-	acEvent := &combat.ACChainEvent{
-		CharacterID: c.id,
-		Breakdown:   breakdown,
-		HasArmor:    armorItem != nil,
-		HasShield:   shieldItem != nil && shieldItem.Category == armor.CategoryShield,
-	}
+	return breakdown
+}
 
-	// Create and publish through AC chain
-	acChain := events.NewStagedChain[*combat.ACChainEvent](combat.ModifierStages)
-	acTopic := combat.ACChain.On(c.bus)
-
-	modifiedChain, err := acTopic.PublishWithChain(ctx, acEvent, acChain)
-	if err != nil {
-		return nil, rpgerr.Wrapf(err, "publish AC chain for character %s", c.id)
-	}
-
-	finalEvent, err := modifiedChain.Execute(ctx, acEvent)
-	if err != nil {
-		return nil, rpgerr.Wrapf(err, "fold AC chain for character %s", c.id)
-	}
-
-	return finalEvent.Breakdown, nil
+// WearsArmor reports whether armor occupies the armor slot: the "wearing
+// armor" fact [Character.EffectiveAC] hands the AC chain, which Fighting
+// Style (Defense) and Unarmored Defense read. A shield alone is not armor;
+// see [Character.HasShieldEquipped] for that.
+func (c *Character) WearsArmor() bool {
+	return c.GetEquippedSlot(SlotArmor).AsArmor() != nil
 }
 
 // SpellSaveDC is the difficulty class of a saving throw against this
