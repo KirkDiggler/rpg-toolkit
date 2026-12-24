@@ -14,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/checks"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // frozenCheck is a check stopped after its d20, in enough detail to finish it
@@ -148,6 +149,10 @@ type CheckResumeInput struct {
 
 	// Roller rolls the offered die. REQUIRED when the answer takes.
 	Roller dice.Roller
+
+	// Game is the game's statuses, built by the host's session. It is
+	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	Game *status.Game
 }
 
 // ResumeCheck finishes a check somebody answered.
@@ -238,10 +243,14 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 	if err != nil {
 		return nil, err
 	}
+	if err := requireGame(in.Game, participants...); err != nil {
+		return nil, err
+	}
 
 	cast, err := attachAll(ctx, surf, &attachAllInput{
 		Participants: participants,
 		Roller:       refusingRoller{},
+		Game:         in.Game,
 	})
 	if err != nil {
 		_ = surf.teardown(ctx)

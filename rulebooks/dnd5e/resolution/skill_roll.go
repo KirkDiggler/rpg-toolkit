@@ -94,7 +94,7 @@ func RollSkill(ctx context.Context, in *SkillRollInput) (*SkillRollOutput, error
 	}
 
 	surf := newSurface(events.NewEventBus())
-	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others)
+	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -110,7 +110,7 @@ func (s *CourierBenchTestSuite) TestOthers() {
 	out, probe, err = s.raise(courierClericID, cast, targets, nil, healer("antidote"), s.scene.member(allyID, status.Data{ID: "poisoned"}))
 	s.Require().NoError(err)
 	s.Equal([]string{"antidote"}, heldNames(probe.courier.heldBy(allyID)))
-	s.Equal([][3]string{{allyID, status.RefOf("poisoned").String(), "rule"}}, endedReasons(out))
+	s.Equal([][3]string{{allyID, status.RefOf("poisoned").String(), "cured"}}, endedReasons(out))
 
 	_, probe, err = s.raise(courierClericID, cast, targets, nil, healer("sanctuary"), s.scene.member(allyID, status.Data{ID: "sanctuary_immune"}))
 	s.Require().NoError(err)

@@ -220,7 +220,7 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 		return nil, fmt.Errorf("%w: check lists no approaches", ErrBadCheck)
 	}
 
-	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others)
+	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game)
 	if err != nil {
 		return nil, err
 	}
@@ -359,7 +359,7 @@ type checker struct {
 // every error the surface is torn down here, so the caller returns the error
 // as it is. [makeCheckOn] and [RollSkill] both call it, then the door.
 func attachChecker(
-	ctx context.Context, surf *surface, char *character.Data, mon *monster.Data, others []Participant,
+	ctx context.Context, surf *surface, char *character.Data, mon *monster.Data, others []Participant, game *status.Game,
 ) (*checker, error) {
 	// The same validation every participant gets, from the same function, for
 	// the same reason: a sheet with no ID cannot be read back out of the cast
@@ -386,6 +386,7 @@ func attachChecker(
 		Roller: refusingRoller{},
 		// DropUnreadable stays at its zero value: this entry refuses what it
 		// cannot read. See the strictness section of [MakeCheck]'s doc.
+		Game: game,
 	})
 	if err != nil {
 		// Tear down whatever did attach before giving up, exactly as every
