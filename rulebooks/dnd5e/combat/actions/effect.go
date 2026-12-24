@@ -268,10 +268,10 @@ func (g StatusGiving) validate() error {
 	}
 	if g.Rulebook() {
 		if g.Rounds != 0 {
-			return fmt.Errorf("effect status %q is invalid: a rulebook status counts its own rounds, so rounds is left out", g.ID)
+			return fmt.Errorf("effect status %q is invalid: it carries no definition, so it names a rulebook status, which counts its own rounds: rounds is left out", g.ID)
 		}
 		if g.Again != StatusAgainIgnored {
-			return fmt.Errorf("effect status %q is invalid: a rulebook status says its own again, so again is left out", g.ID)
+			return fmt.Errorf("effect status %q is invalid: it carries no definition, so it names a rulebook status, which says its own again: again is left out", g.ID)
 		}
 	}
 	for name := range g.With {

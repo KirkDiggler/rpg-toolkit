@@ -361,13 +361,11 @@ func (s *EffectProfileSuite) TestAGivenStatusWithNoIdOrNoBlockIsRefusedBySaying(
 	s.Require().Error(err)
 	s.Contains(err.Error(), "effect status is invalid: it names no id")
 
-	// A giving with no block names a rulebook status, which counts its own
-	// rounds: the author's ten rounds with no block are refused.
 	noBlock := s.givenStatusDefinition()
 	noBlock.Effect.Status.Defined = nil
 	err = noBlock.Validate()
 	s.Require().Error(err)
-	s.Contains(err.Error(), `effect status "bulls-strength" is invalid: a rulebook status counts its own rounds, so rounds is left out`)
+	s.Contains(err.Error(), `effect status "bulls-strength" is invalid: it carries no definition`)
 
 	negative := s.givenStatusDefinition()
 	negative.Effect.Status.Rounds = -1
@@ -452,7 +450,7 @@ func (s *EffectProfileSuite) TestARulebookStatusCarriesNoAgainOfItsOwn() {
 	err := definition.Validate()
 
 	s.Require().Error(err)
-	s.Contains(err.Error(), `effect status "raging" is invalid: a rulebook status says its own again, so again is left out`)
+	s.Contains(err.Error(), `effect status "raging" is invalid: it carries no definition, so it names a rulebook status, which says its own again: again is left out`)
 }
 
 func (s *EffectProfileSuite) TestAWithNamesNoEmptyHole() {

@@ -225,7 +225,7 @@ func (s *CastStatusSuite) TestARulebookStatusStandsBesideItsConditionOnTheUser()
 	effect.Status.Rounds = 10
 	err := effect.Validate()
 	s.Require().Error(err, "the status beside is still judged")
-	s.Contains(err.Error(), "a rulebook status counts its own rounds")
+	s.Contains(err.Error(), "which counts its own rounds")
 
 	effect.Status.Rounds = 0
 	effect.To = actions.EffectOther
