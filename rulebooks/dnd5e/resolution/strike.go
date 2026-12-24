@@ -998,9 +998,15 @@ func (m *strikeMachine) damageCause() dnd5eEvents.SaveCause {
 
 func (m *strikeMachine) nextCondition(index int) (Step, error) {
 	if index >= len(m.prepared) {
-		if !m.outcome.Hit || m.status != nil {
+		if m.status != nil {
 			// The statuses path publishes no post-hit chain: wrath of the
-			// storm is a status, heard on hit.
+			// storm is a status, heard on hit. What the hit gives is given
+			// last ([strikeMachine.statusOnHit]).
+			return Gather{name: "on hit, given", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+				return m.statusOnHit(ctx)
+			}}, nil
+		}
+		if !m.outcome.Hit {
 			return Done{Outcome: m.reported()}, nil
 		}
 		return collectPostHitOffers(m.outcome.AttackerID, m.outcome.TargetID, func(_ context.Context, offers []dnd5eEvents.PostHitOffer) (Step, error) {

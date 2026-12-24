@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -245,6 +246,42 @@ func (c *courier) saveTest(in *doorSave) (*doorTest, error) {
 		Source: in.Source, Modifier: modifier, ModifierSource: abilitySource(in.Ability),
 		Parts: in.Parts, Dice: in.Dice, Chooser: in.Chooser,
 	}, nil
+}
+
+// gateSave is the saving throw a gate asks of a creature, as the courier
+// throws it: a cast's save and a strike's on-hit save are both made
+// through it, so there is one save mechanism. The gate is one ability
+// (the cast and the attack refuse more before they start); its DC is read
+// with what the input knows (the damage the hit dealt, for a DC that
+// rises with it).
+type gateSave struct {
+	Saver  string
+	Gate   *saves.SaveGate
+	DC     saves.DCInput
+	Source dnd5eEvents.RollSource
+	Parts  map[string][]string
+}
+
+// gateTest is in as the d20 test its saver throws ([courier.saveTest]).
+//
+// Errors: a gate of no ability ([ErrBadStep]); [courier.saveTest]'s.
+func (c *courier) gateTest(in *gateSave) (*doorTest, error) {
+	if in.Gate == nil || len(in.Gate.Abilities) != 1 {
+		return nil, fmt.Errorf("%w: a gated save names exactly one ability", ErrBadStep)
+	}
+	return c.saveTest(&doorSave{
+		Saver: in.Saver, Ability: in.Gate.Abilities[0], DC: in.Gate.DC.DC(in.DC),
+		Source: in.Source, Parts: in.Parts,
+	})
+}
+
+// gateOutcome is the settled gated save t as a contest outcome: the DC,
+// the ability, whether it was made, and the throw.
+func (c *courier) gateOutcome(gate *saves.SaveGate, t *pendingTest) *ContestOutcome {
+	return &ContestOutcome{
+		DC: t.Against, Ability: gate.Abilities[0], Succeeded: t.passed(),
+		Save: SaveOutcome{Result: c.savingThrow(t)},
+	}
 }
 
 // recordSave is the one place every save the courier throws is recorded:

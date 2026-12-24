@@ -101,6 +101,7 @@ type frozenStrikeStatus struct {
 	Other       int                                `json:"other,omitempty"`
 	Test        *pendingTest                       `json:"test"`
 	Blow        *pendingBlow                       `json:"blow,omitempty"`
+	Save        *openTest                          `json:"save,omitempty"`
 	Primary     int                                `json:"primary"`
 	Outcome     StrikeOutcome                      `json:"outcome"`
 	Cost        *Cost                              `json:"cost,omitempty"`
@@ -115,6 +116,9 @@ type statusStrike struct {
 	blow    *pendingBlow
 	// primary is the index of the weapon's own component in blow, or -1.
 	primary int
+	// save is the target's save against what the hit gives, once asked
+	// ([strikeOnHitSave]).
+	save *openTest
 
 	// frozen and answer are a resumed strike's frozen half and the answer
 	// it came back with.
@@ -172,6 +176,9 @@ func (m *strikeMachine) statusStart(ctx context.Context, cast *Participants) (St
 	if err := m.statusWield(cast); err != nil {
 		return nil, err
 	}
+	if err := m.statusOnHitCarried(); err != nil {
+		return nil, err
+	}
 	c := cast.courier
 	c.chooser = m.in.Chooser
 	if m.status == nil {
@@ -188,12 +195,16 @@ func (m *strikeMachine) statusResume(ctx context.Context, bus events.EventBus) (
 	frozen := m.status.frozen
 	st := m.status
 	st.phase, st.other, st.pending, st.blow, st.primary = frozen.Phase, frozen.Other, frozen.Test, frozen.Blow, frozen.Primary
+	st.save = frozen.Save
 	st.frozen = nil
 	m.outcome = frozen.Outcome
 	if st.answer.Taken() {
 		if err := payAtTheDoor(ctx, frozen.Cost, m.cast); err != nil {
 			return nil, err
 		}
+	}
+	if st.phase == strikeOnHitSave {
+		return m.statusResumeOnHit(ctx, frozen.Courier)
 	}
 	joined, err := m.cast.courier.resume(ctx, frozen.Courier, st.answer)
 	if err != nil {
@@ -601,13 +612,17 @@ func (m *strikeMachine) statusPaused(err error) (Step, error) {
 	frozen, err := writeFrozen(machineStrikeStatus, PauseStatusOffer, frozenStrikeStatus{
 		AttackerID: m.in.AttackerID, TargetID: m.in.TargetID, Definition: m.in.Definition.Clone(),
 		Opportunity: m.in.Opportunity, Imposed: m.in.Imposed,
-		Phase: st.phase, Other: st.other, Test: st.pending, Blow: st.blow, Primary: st.primary,
+		Phase: st.phase, Other: st.other, Test: st.pending, Blow: st.blow, Primary: st.primary, Save: st.save,
 		Outcome: m.outcome, Cost: stop.cost, Courier: f,
 	})
 	if err != nil {
 		return nil, err
 	}
-	ask := askAt(stop.ask, st.pending)
+	asked := st.pending
+	if st.phase == strikeOnHitSave {
+		asked = st.save.Test
+	}
+	ask := askAt(stop.ask, asked)
 	return Pause{Kind: PauseStatusOffer, Ask: ask, Cost: stop.cost, Frozen: frozen}, nil
 }
 
