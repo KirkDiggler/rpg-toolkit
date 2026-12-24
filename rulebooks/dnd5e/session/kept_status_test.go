@@ -228,7 +228,8 @@ func (s keptRun) keeperLinks(t *testing.T, keeper string) []keptLinks {
 	t.Helper()
 	// Read from statuses, the keeper's record of a giving is its <id>-kept
 	// status ([status.KeptSuffix]), and the giving's pieces are every other
-	// member's status saved under the same link.
+	// member's status of the same id saved under the same link (the
+	// keeper's own concentration shares the link and is not a piece).
 	if held := heldOf(t, s.mgr, "sess", keeper); held.Statuses {
 		var apps []keptLinks
 		for _, record := range held.Saved {
@@ -236,9 +237,10 @@ func (s keptRun) keeperLinks(t *testing.T, keeper string) []keptLinks {
 				continue
 			}
 			app := keptLinks{id: record.Link}
+			given := strings.TrimSuffix(record.ID, status.KeptSuffix)
 			for _, member := range s.membersForTest() {
 				for _, piece := range heldOf(t, s.mgr, "sess", member).Saved {
-					if piece.Link == record.Link && !strings.HasSuffix(piece.ID, status.KeptSuffix) {
+					if piece.Link == record.Link && piece.ID == given {
 						app.children = append(app.children, member)
 					}
 				}
