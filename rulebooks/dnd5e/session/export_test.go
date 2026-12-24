@@ -56,7 +56,7 @@ func FamilyOfBeatForTest(beat string) (family Family, mapped, recordOnlyBeat boo
 // SpeakMenuForTest counts lines on an already-loaded world, including the
 // same stored monster hold hints as Afford.
 func SpeakMenuForTest(enc *encounter.Encounter, data *SessionData, member string) (int, error) {
-	menu, err := readSpeakMenu(context.Background(), enc, data, member, nil)
+	menu, err := (&Manager{}).readSpeakMenu(context.Background(), enc, data, member, nil)
 	return len(menu.lines), err
 }
 

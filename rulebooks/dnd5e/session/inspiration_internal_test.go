@@ -31,7 +31,7 @@ func TestABlobNamedInspiredUnderAnotherTypeIsNotADie(t *testing.T) {
 	}}
 	m := &Manager{characters: repo}
 
-	held, err := m.holdsInspiration(context.Background(), "ally")
+	held, err := m.holdsInspiration(context.Background(), "ally", nil)
 	require.NoError(t, err)
 	require.False(t, held, "dnd5e:features:inspired is not dnd5e:conditions:inspired")
 }
@@ -46,7 +46,7 @@ func TestAnInspiredBlobIsADie(t *testing.T) {
 	}}
 	m := &Manager{characters: repo}
 
-	held, err := m.holdsInspiration(context.Background(), "ally")
+	held, err := m.holdsInspiration(context.Background(), "ally", nil)
 	require.NoError(t, err)
 	require.True(t, held, refs.Conditions.Inspired().String())
 }

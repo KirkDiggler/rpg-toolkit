@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -119,17 +120,43 @@ func (d compelledDriver) Act(view encounter.MonsterView) (encounter.Decision, er
 	return encounter.Decision{Intent: intent}, nil
 }
 
-// compulsionOn reads the member's stored conditions and decodes the compulsion
-// if one is there.
-func (d compelledDriver) compulsionOn(
-	member encounter.MemberID,
-) (*conditions.CommandedConditionData, bool, error) {
+// compulsion is the order a compelled turn obeys: the word, and who gave it.
+type compulsion struct {
+	word, caster string
+}
+
+// compulsionOn reads the member's stored sheet and finds the compulsion if
+// one is there: what its statuses say compels it ([status.ReadSheet]'s
+// Compelled, the first given winning) when [readsStatuses] says so for the
+// verb's game, and the Commanded among its conditions ([commandedIn])
+// otherwise.
+func (d compelledDriver) compulsionOn(member encounter.MemberID) (compulsion, bool, error) {
 	characters, monsters, err := d.scope.standing.recordsFor([]encounter.MemberID{member})
 	if err != nil {
-		return nil, false, fmt.Errorf("compelled turn %q: %w", member, err)
+		return compulsion{}, false, fmt.Errorf("compelled turn %q: %w", member, err)
+	}
+	game, err := d.scope.game()
+	if err != nil {
+		return compulsion{}, false, fmt.Errorf("compelled turn %q: %w", member, err)
+	}
+	for _, record := range append(slices.Clone(characters), monsters...) {
+		read, err := participantStatuses(d.ctx, record, game)
+		if err != nil {
+			return compulsion{}, false, fmt.Errorf("compelled turn %q: %w", member, err)
+		}
+		if read == nil {
+			continue
+		}
+		if read.read.Compelled == nil {
+			return compulsion{}, false, nil
+		}
+		return compulsion{word: read.read.Compelled.Word, caster: read.read.Compelled.By}, true, nil
 	}
 	data, held := commandedIn(storedConditionsOf(characters, monsters)[string(member)])
-	return data, held, nil
+	if !held {
+		return compulsion{}, false, nil
+	}
+	return compulsion{word: data.Word, caster: data.CasterID}, true, nil
 }
 
 // commandedIn finds the compulsion among a sheet's stored blobs, asking
@@ -216,7 +243,7 @@ func commandedIn(stored []json.RawMessage) (*conditions.CommandedConditionData, 
 // is reported the way a failed swing's is rather than swallowed into a turn
 // that looks like it worked.
 func (d compelledDriver) obey(
-	member encounter.MemberID, commanded *conditions.CommandedConditionData,
+	member encounter.MemberID, commanded compulsion,
 ) (*resolution.ObeyOutput, error) {
 	roster, err := d.scope.enc.Members()
 	if err != nil {
@@ -249,8 +276,8 @@ func (d compelledDriver) obey(
 	out, err := resolution.Obey(d.ctx, &resolution.ObeyInput{
 		Interaction: interaction,
 		Member:      string(member),
-		CasterID:    commanded.CasterID,
-		Word:        commanded.Word,
+		CasterID:    commanded.caster,
+		Word:        commanded.word,
 		Source:      *refs.Conditions.Commanded(),
 	})
 	if err != nil {

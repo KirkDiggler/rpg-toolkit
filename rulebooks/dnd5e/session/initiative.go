@@ -15,6 +15,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/initiative"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Roller is the host's source of randomness. Required.
@@ -77,8 +78,17 @@ func (m *Manager) initiativeFor(sheets sheetSeam) initiativeSeam {
 // answers zero speed. A member the verb holds no sheet for is refused by
 // [sheetSeam.sheetOf], never answered with no modifiers: zero is a real
 // modifier.
+//
+// A sheet [readsStatuses] reads from its statuses holds no condition, so its
+// own answer is Dexterity alone; each status's flat bonus follows it, one
+// modifier per status in the order held ([status.ReadSheet]'s Initiative),
+// sourced by the status's ref and title.
 func (s initiativeSeam) initiativeModifiers(id encounter.MemberID) ([]initiative.Modifier, error) {
 	held, err := s.sheets.sheetOf(id)
+	if err != nil {
+		return nil, err
+	}
+	game, err := standingSeam(s.sheets).statusGame()
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +102,8 @@ func (s initiativeSeam) initiativeModifiers(id encounter.MemberID) ([]initiative
 		if err != nil {
 			return nil, err
 		}
-		return modifiersFor(answer.Contributions), nil
+		return withStatusInitiative(modifiersFor(answer.Contributions), game, len(held.character.Conditions) > 0,
+			held.character.Statuses, sheet.SheetFacts)
 	case held.monster != nil:
 		sheet, err := monstertraits.LoadMonster(s.sheets.ctx, held.monster)
 		if err != nil {
@@ -102,10 +113,33 @@ func (s initiativeSeam) initiativeModifiers(id encounter.MemberID) ([]initiative
 		if err != nil {
 			return nil, err
 		}
-		return modifiersFor(answer.Contributions), nil
+		return withStatusInitiative(modifiersFor(answer.Contributions), game, len(held.monster.Conditions) > 0,
+			held.monster.Statuses, sheet.SheetFacts)
 	default:
 		return nil, nil
 	}
+}
+
+// withStatusInitiative is own (the sheet's own modifiers) followed by each
+// held status's flat initiative bonus, when [readsStatuses] says the sheet is
+// read from its statuses; own alone otherwise.
+func withStatusInitiative(
+	own []initiative.Modifier, game *status.Game, holdsCondition bool, saved []status.Data, facts func() status.SheetFacts,
+) ([]initiative.Modifier, error) {
+	if !readsStatuses(game, holdsCondition) {
+		return own, nil
+	}
+	read, err := readStatuses(game, saved, facts())
+	if err != nil {
+		return nil, err
+	}
+	for _, bonus := range read.read.Initiative {
+		own = append(own, initiative.Modifier{
+			Source: dnd5eEvents.RollSource{Ref: status.RefOf(bonus.Status), Name: bonus.Title},
+			Amount: bonus.Amount,
+		})
+	}
+	return own, nil
 }
 
 // modifiersFor turns a sheet's initiative contributions into the modifiers the

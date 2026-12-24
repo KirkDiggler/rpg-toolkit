@@ -49,7 +49,7 @@ func TestSpeakMenuKeepsListenerWhenOnlyTheHoldHintFails(t *testing.T) {
 		require.NoError(t, err)
 		enc, err := mgr.loadWorld(ctx, data)
 		require.NoError(t, err)
-		menu, err := readSpeakMenu(ctx, enc, data, "alice", nil)
+		menu, err := mgr.readSpeakMenu(ctx, enc, data, "alice", nil)
 		require.NoError(t, err)
 		require.Len(t, menu.lines, 1, "the same creature line is offered")
 		return menu.targets
