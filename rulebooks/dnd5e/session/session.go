@@ -28,6 +28,16 @@ type Config struct {
 	// offers explicitly unavailable; other spells remain usable. API/SDK
 	// setup should choose StaleTargetRefuse unless the host wants paid attempts.
 	StaleTargetPolicy StaleTargetPolicy
+	// StatusesLive puts the session's game of statuses into play: when true,
+	// every verb hands resolution the game ([Manager.statusesGame]), and a
+	// call whose participants hold no condition runs on the statuses path.
+	// False, the default, hands no verb a game, so every call stays on the
+	// legacy path and statuses held are carried untouched. Launch and
+	// [Manager.CheckContent] compile and check a site's statuses either way.
+	//
+	// It is the interim switch of the statuses wave and goes away at the
+	// flip, when the game is always in play.
+	StatusesLive bool
 	// Sessions persists session state. Required.
 	Sessions SessionRepository
 
@@ -204,6 +214,7 @@ type Manager struct {
 	// logger is the host's Logger, or nil.
 	logger            *slog.Logger
 	staleTargetPolicy StaleTargetPolicy
+	statusesLive      bool
 	sessions          SessionRepository
 	locker            SessionLocker
 	continuations     ContinuationRunner
@@ -365,6 +376,7 @@ func NewManager(cfg *Config) (*Manager, error) {
 	return &Manager{
 		logger:            cfg.Logger,
 		staleTargetPolicy: cfg.StaleTargetPolicy,
+		statusesLive:      cfg.StatusesLive,
 		sessions:          cfg.Sessions,
 		locker:            cfg.Locker,
 		continuations:     cfg.Continuations,

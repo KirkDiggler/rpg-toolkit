@@ -121,7 +121,7 @@ type attachEffectsInput struct {
 	// Offers are Afford's compiled offers. Their declarations gain rows in
 	// place; nothing else on them is touched.
 	Offers []compiledOffer
-	// Game is the session's game of statuses ([statusGameOf]), which InformAttack
+	// Game is the session's game of statuses ([Manager.statusesGame]; nil while statuses are not live), which InformAttack
 	// loads the actor's held statuses from.
 	Game *status.Game
 }

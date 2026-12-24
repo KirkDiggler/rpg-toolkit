@@ -48,6 +48,7 @@ type StatusesGameSuite struct {
 	ctx      context.Context
 	sessions *strikeSessions
 	chars    *strikeCharacters
+	encs     *strikeEncounters
 	mgr      *Manager
 }
 
@@ -59,16 +60,23 @@ func (s *StatusesGameSuite) SetupTest() {
 	s.chars = &strikeCharacters{byID: map[string]*character.Data{
 		"alice": strikeFixtureFighter("alice"), "bob": strikeFixtureFighter("bob"),
 	}}
+	s.encs = &strikeEncounters{byID: map[string]*encounter.EncounterData{}}
 	s.mgr = s.manager()
 }
 
 // manager is a Manager over the suite's stores, so a second one reads what
-// the first saved.
+// the first saved (its sessions and encounters), with statuses live ([Config.StatusesLive]): the suite is
+// about the game a verb hands resolution.
 func (s *StatusesGameSuite) manager() *Manager {
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(),
+	return s.managerLive(true)
+}
+
+// managerLive is [StatusesGameSuite.manager] with statuses live or not.
+func (s *StatusesGameSuite) managerLive(live bool) *Manager {
+	mgr, err := NewManager(&Config{StatusesLive: live, Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
-		Sessions: s.sessions, Encounters: &strikeEncounters{byID: map[string]*encounter.EncounterData{}},
+		Sessions: s.sessions, Encounters: s.encs,
 		Characters: s.chars,
 	})
 	s.Require().NoError(err)
@@ -303,6 +311,31 @@ func (s *StatusesGameSuite) TestEveryResolutionEntryIsGivenTheGame() {
 	byName("launch", err)
 }
 
+// TestStatusesLiveIsTheOneSwitch: with statuses not live, the default, no
+// verb hands resolution a game, so a participant holding no condition and a
+// status no game has stays on the legacy path, where the status is carried
+// untouched and nothing refuses it. Live, the same verb is refused by the
+// status's name. Launch checks the site's statuses either way.
+func (s *StatusesGameSuite) TestStatusesLiveIsTheOneSwitch() {
+	party := s.kitchen(nil)
+	party.Monsters = nil
+
+	off := s.managerLive(false)
+	launchScene(s.T(), off, party)
+	s.chars.byID["alice"].Statuses = []status.Data{{ID: statusesGameUnknown}}
+	_, err := off.Afford(s.ctx, &AffordInput{Session: "sess", Member: "alice"})
+	s.Require().NoError(err, "not live: the legacy path ignores the status")
+
+	_, err = s.mgr.Afford(s.ctx, &AffordInput{Session: "sess", Member: "alice"})
+	s.Require().Error(err)
+	s.Contains(err.Error(), statusesGameUnknown, "live: refused by the status's name")
+
+	bad := s.kitchen(map[string]string{"prone": statusesGamePrayed})
+	_, err = off.Launch(s.ctx, &LaunchInput{Session: "sess-bad", Dungeon: s.compiled(bad), Party: []string{"bob"}})
+	s.Require().Error(err, "not live, a launch still checks the site's statuses")
+	s.Contains(err.Error(), "prone")
+}
+
 // TestTheVerbsGameIsBuiltOnce: a scope builds its game at the first ask and
 // hands the same game to every later ask, and the resolution input a verb
 // builds carries it.
@@ -312,6 +345,7 @@ func (s *StatusesGameSuite) TestTheVerbsGameIsBuiltOnce() {
 	s.Require().NoError(err)
 	first, err := scope.game()
 	s.Require().NoError(err)
+	s.Require().NotNil(first, "statuses are live in this suite")
 	again, err := scope.game()
 	s.Require().NoError(err)
 	s.Same(first, again)

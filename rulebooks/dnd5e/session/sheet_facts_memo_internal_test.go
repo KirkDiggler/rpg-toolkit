@@ -61,7 +61,7 @@ func heldBlob(t *testing.T, member string) json.RawMessage {
 }
 
 func TestCannotNoticeMemoDoesNotLendSourceNames(t *testing.T) {
-	memo := newSheetFactsMemo()
+	memo := newSheetFactsMemo(nil)
 	stored := encounter.SheetFacts{CannotNotice: []string{"Unnoticing"}}
 	fresh := func(encounter.MemberID) (encounter.SheetFacts, error) { return stored, nil }
 	first, err := memo.read("guard", fresh)
@@ -90,7 +90,7 @@ func TestASheetIsReadOncePerVerbAndAWrittenSheetIsReadAgain(t *testing.T) {
 	scope := &writeScope{data: data, standing: standingSeam{
 		ctx: context.Background(), sheets: storeOf(repo), data: data,
 		kinds: map[string]encounter.MemberKind{"alice": encounter.KindPlayer, "skel-1": encounter.KindMonster},
-		memo:  newParticipationMemo(), facts: newSheetFactsMemo(),
+		memo:  newParticipationMemo(), facts: newSheetFactsMemo(nil),
 	}}
 	seam := sheetsBeside(scope.standing)
 	both := []encounter.MemberID{"alice", "skel-1"}

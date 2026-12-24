@@ -31,8 +31,9 @@ import (
 //
 // A verb builds its game once, at the first ask ([writeScope.game]), and
 // keeps it for that verb alone; no game outlives the verb that built it (S4).
-// A read that holds a session but no scope builds the same game with
-// [statusGameOf].
+// A read that holds a session but no scope asks [Manager.statusesGame] for
+// the same game. While statuses are not live ([Config.StatusesLive]) no verb
+// has a game; launch and [Manager.CheckContent] build and check one anyway.
 
 // rulebookStatusIDs is the ids of the rulebook's statuses. A site status may
 // not take one of them: [status.NewGame] refuses the join, and a site's
@@ -68,26 +69,27 @@ func statusGameOf(data *SessionData) (*status.Game, error) {
 	return game, nil
 }
 
-// game is the verb's game: built at the first call over the session the
-// scope loaded ([statusGameOf]) and kept for the rest of the verb. A scope whose
-// standing seam keeps a facts memo shares the game kept there
-// ([standingSeam.statusGame]), so a verb builds one game whether a verb or a
-// seam asks first. Errors: those
-// of statusGameOf, each time it is asked, since a failed build is not kept.
-func (s *writeScope) game() (*status.Game, error) {
-	if s.standing.facts != nil {
-		return s.standing.statusGame()
+// statusesGame is the game a verb hands resolution: nil while statuses are
+// not live ([Config.StatusesLive]), so no call leaves the legacy path, and
+// the session's game ([statusGameOf]) once they are. It is the one place the
+// setting is read; every verb's game comes through it.
+// Errors: those of statusGameOf.
+func (m *Manager) statusesGame(data *SessionData) (*status.Game, error) {
+	if !m.statusesLive {
+		return nil, nil //nolint:nilnil // no game is the answer while statuses are not live
 	}
-	if s.statusGame != nil {
-		return s.statusGame, nil
-	}
-	game, err := statusGameOf(s.data)
-	if err != nil {
-		return nil, err
-	}
-	s.statusGame = game
 
-	return game, nil
+	return statusGameOf(data)
+}
+
+// game is the verb's game: the one its standing seam keeps on its facts memo
+// ([standingSeam.statusGame]), so a verb builds one game whether a verb or a
+// seam asks first. A scope with no standing seam yet has no game (nil), as a
+// verb with statuses not live has none. Errors: those of
+// [Manager.statusesGame], each time it is asked, since a failed build is not
+// kept.
+func (s *writeScope) game() (*status.Game, error) {
+	return s.standing.statusGame()
 }
 
 // launchStatuses is the site's statuses as a launch saves them

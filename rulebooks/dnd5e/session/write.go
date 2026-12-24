@@ -1144,11 +1144,8 @@ type writeScope struct {
 	encounter string
 	data      *SessionData
 
-	// statusGame is the verb's game of statuses, built at the first ask
-	// ([writeScope.game]) and kept for this verb only.
-	statusGame *status.Game
-	enc        *encounter.Encounter
-	baseline   uint64
+	enc      *encounter.Encounter
+	baseline uint64
 
 	// committed is the commit cursor: the first record seq the verb's last
 	// landed commit did not hold, or 0 before any commit landed. A verb that

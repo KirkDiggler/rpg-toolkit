@@ -108,20 +108,22 @@ type standingSeam struct {
 }
 
 // statusGame is the game of statuses the seam's session plays, which a
-// sheet's facts are read with: built once per verb and kept on the facts
-// memo ([sheetFactsMemo]), or built at every ask when there is no memo.
-// Errors: those of [statusGameOf].
+// sheet's facts are read with: built once per verb by the memo's games
+// ([Manager.statusesGame]) and kept on the facts memo ([sheetFactsMemo]). Nil
+// when there is no memo, or statuses are not live. Errors: those of
+// [Manager.statusesGame].
 func (s standingSeam) statusGame() (*status.Game, error) {
-	if s.facts != nil && s.facts.game != nil {
+	if s.facts == nil || s.facts.games == nil {
+		return nil, nil //nolint:nilnil // no game is the answer while statuses are not live
+	}
+	if s.facts.game != nil {
 		return s.facts.game, nil
 	}
-	game, err := statusGameOf(s.data)
+	game, err := s.facts.games(s.data)
 	if err != nil {
 		return nil, err
 	}
-	if s.facts != nil {
-		s.facts.game = game
-	}
+	s.facts.game = game
 
 	return game, nil
 }
@@ -157,7 +159,7 @@ func (m *Manager) standingFor(
 		copiedKinds[id] = kind
 	}
 	return standingSeam{ctx: ctx, sheets: m.sheetsFor(nil), data: data, kinds: copiedKinds, live: &liveEncounter{}, memo: newParticipationMemo(),
-		facts: newSheetFactsMemo()}
+		facts: newSheetFactsMemo(m.statusesGame)}
 }
 
 // Assess returns the provider-derived scheduling/contact answer, Down

@@ -331,7 +331,7 @@ func (m *Manager) compileOffersFor(
 		if err != nil {
 			return nil, fmt.Errorf("member %q: %w: %v", member, ErrBadCharacter, err)
 		}
-		if game, err = statusGameOf(data); err != nil {
+		if game, err = m.statusesGame(data); err != nil {
 			return nil, fmt.Errorf("member %q: %w", member, err)
 		}
 		resolutionCast, dependencyFailures = m.compileResolutionCast(ctx, data, game, roster, readied)
