@@ -693,7 +693,7 @@ var acceptedRootVersions = [...]int{5}
 // list and the workspace are gone and `room.room.regions` carries the floor,
 // so a 3 or a 4 is a file of the retired shape. It is refused by name rather
 // than read, and there is no dual-dialect period: the shipped content
-// converts once ([ConvertV4]).
+// was converted once.
 const retiredRootVersions = "versions 3 and 4 are retired; regions are the floor (rpg-project#725)"
 
 // rootVersionDefect is the refusal for a root version this decoder does not

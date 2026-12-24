@@ -87,12 +87,12 @@ func TestASaveWithNoStatusRowWritesNoStatusKey(t *testing.T) {
 }
 
 func TestAClonedStatusConditionKeepsItsId(t *testing.T) {
-	table := ssTable()
-	clone := cloneTable(table)
-	require.Equal(t, ssDrunk, clone[AnswerTime][0].When[0].Status)
+	row := ssTable()[AnswerTime][0]
+	clone := cloneAnswer(row)
+	require.Equal(t, ssDrunk, clone.When[0].Status)
 
-	clone[AnswerTime][0].When[0].Status = "changed"
-	require.Equal(t, ssDrunk, table[AnswerTime][0].When[0].Status, "the original is its own")
+	clone.When[0].Status = "changed"
+	require.Equal(t, ssDrunk, row.When[0].Status, "the original is its own")
 
 	inner := ssHolds(ssDrunk)
 	require.Equal(t, ssDrunk, cloneWhen(When{Not: &inner}).Not.Status)

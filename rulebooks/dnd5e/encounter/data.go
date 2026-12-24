@@ -560,17 +560,17 @@ type ReserveData struct {
 	MaterialChannels []MaterialChannelAdjustmentData `json:"material_channels,omitempty"`
 	Cell             PositionData                    `json:"cell"`
 
-	// Options, Table and Temper are [MemberData]'s own keys, kept for a
-	// member still waiting to arrive — its facts are the same facts, and
-	// losing them across a save would make an arrival speechless, or
-	// policyless, for reasons nobody authored.
+	// Options and Temper are [MemberData]'s own keys, kept for a member
+	// still waiting to arrive — its facts are the same facts, and losing
+	// them across a save would make an arrival speechless for reasons
+	// nobody authored. Table is [MemberData.Table]'s retired key.
 	//
 	// TEMPER IS THE UNDEALT SHAPE HERE, which is the difference between a
 	// member on the board and one still waiting: this one's deal has not
 	// happened yet. See [UndealtTemperData].
-	Options []OptionData            `json:"options,omitempty"`
-	Table   map[string][]AnswerData `json:"table,omitempty"`
-	Temper  UndealtTemperData       `json:"temper,omitzero"`
+	Options []OptionData               `json:"options,omitempty"`
+	Table   map[string]json.RawMessage `json:"table,omitempty"`
+	Temper  UndealtTemperData          `json:"temper,omitzero"`
 	// Behaviors is canonical policy retained while this member is in reserve.
 	Behaviors *BehaviorData `json:"behaviors,omitempty"`
 
@@ -1893,25 +1893,6 @@ type TemperProfileData struct {
 	Hold   int `json:"hold,omitempty"`
 }
 
-// tableDataFrom renders a member's table for the blob, nil staying nil for
-// approachesDataFrom's reason: a placement nobody authored a table on, and
-// whose rulebook shipped none, writes no key at all.
-func tableDataFrom(table Table) map[string][]AnswerData {
-	if table == nil {
-		return nil
-	}
-	out := make(map[string][]AnswerData, len(table))
-	for key, entries := range table {
-		rows := make([]AnswerData, 0, len(entries))
-		for _, entry := range entries {
-			rows = append(rows, answerDataFrom(entry))
-		}
-		out[string(key)] = rows
-	}
-
-	return out
-}
-
 // answerDataFrom renders one entry, pointers and all.
 func answerDataFrom(entry Answer) AnswerData {
 	out := AnswerData{
@@ -2007,27 +1988,6 @@ func copyFacings(in []*float64) []*float64 {
 			degrees := *f
 			out[i] = &degrees
 		}
-	}
-
-	return out
-}
-
-// tableFromData resolves a persisted table back to the entries it names, nil
-// staying nil for tableDataFrom's reason. What it CANNOT do is judge the
-// table: an unknown key, an unrollable weight, a word under the wrong key or
-// a malformed condition is refused by [validateTable] at the load's own
-// validation step, where every other blob refusal lives.
-func tableFromData(data map[string][]AnswerData) Table {
-	if data == nil {
-		return nil
-	}
-	out := make(Table, len(data))
-	for key, rows := range data {
-		entries := make([]Answer, 0, len(rows))
-		for _, row := range rows {
-			entries = append(entries, answerFromData(row))
-		}
-		out[AnswerKey(key)] = entries
 	}
 
 	return out
@@ -2353,9 +2313,9 @@ type MemberData struct {
 	// claims — and loses nothing, because the truth they copied is always
 	// on the sheet. Nothing is migrated.
 
-	// Options, Table and Temper carry forward the member's lines and its
-	// whole policy (rpg-project#569, rpg-project#465) — see
-	// [MemberInput.Options], [MemberInput.Table] and [MemberInput.Temper].
+	// Options and Temper carry forward the member's lines and its die's
+	// loading (rpg-project#569, rpg-project#465) — see
+	// [MemberInput.Options] and [MemberInput.Temper].
 	// All omit when unset, so a blob written for a roster with none of them
 	// is byte-identical to one written before these keys existed.
 	//
@@ -2365,21 +2325,20 @@ type MemberData struct {
 	// priced verb to that would not invent the line and the answer the
 	// author never wrote.
 	//
-	// `mind` IS GONE, not kept beside `table`. It named a preset that
-	// decided everything the table now decides, and two surfaces for one
-	// question is the dual representation this repo bans. A blob that still
-	// carries the key LOADS, with the key ignored — encoding/json drops what
-	// no field claims — which is the honest answer for a word this build has
-	// no machinery behind: there is nothing to migrate it to that the blob's
-	// own `table` does not already say.
+	// `mind` IS GONE. It named a preset that decided everything a
+	// creature's policy now decides, and two surfaces for one question is
+	// the dual representation this repo bans. A blob that still carries the
+	// key LOADS, with the key ignored — encoding/json drops what no field
+	// claims — which is the honest answer for a word this build has no
+	// machinery behind.
 	//
-	// A LOADED RUN NEEDS NO SPEC. The table persisted here is the LAYERED
-	// one — rulebook under faction under placement — so reopening a run does
-	// not re-read the dungeon file, and a dungeon edited mid-campaign does
-	// not silently rewrite a creature that is already in play.
-	Options []OptionData            `json:"options,omitempty"`
-	Table   map[string][]AnswerData `json:"table,omitempty"`
-	Temper  TemperData              `json:"temper,omitzero"`
+	// TABLE IS RETIRED (rpg-toolkit#3120). Policy is [MemberData.Behaviors];
+	// the key is recognized, never written and never read into the run, so
+	// that LoadEncounter REFUSES a blob that still carries a non-empty one
+	// rather than silently dropping the policy it described.
+	Options []OptionData               `json:"options,omitempty"`
+	Table   map[string]json.RawMessage `json:"table,omitempty"`
+	Temper  TemperData                 `json:"temper,omitzero"`
 
 	// Pace is how far this member has walked on the world clock since it
 	// last paid a round for it — memberRecord.PaceCells (design §5). Omits
@@ -2664,7 +2623,6 @@ func (e *Encounter) snapshot(log record.LogData) EncounterData {
 			MaterialChannels:   materialChannelsData(m.MaterialChannels),
 			Cell:               &PositionData{X: cell.X, Y: cell.Y},
 			Options:            optionsDataFrom(m.Options),
-			Table:              tableDataFrom(m.Table),
 			Temper:             temperDataFrom(m.Temper),
 			Pace:               m.PaceCells,
 			Facing:             &facing,
@@ -2761,7 +2719,6 @@ func (e *Encounter) snapshot(log record.LogData) EncounterData {
 			MaterialChannels:   materialChannelsData(rm.record.MaterialChannels),
 			Cell:               PositionData{X: rm.at.X, Y: rm.at.Y},
 			Options:            optionsDataFrom(rm.record.Options),
-			Table:              tableDataFrom(rm.record.Table),
 			Temper:             undealtTemperDataFrom(rm.record.Temper),
 			Behaviors:          rm.record.behaviors.toData(),
 			BlockingStates:     slices.Clone(rm.record.BlockingStates),
@@ -3454,13 +3411,19 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 			return nil, fmt.Errorf("load encounter: reserve %q: %w: %w", r.ID, ErrInvalidData, err)
 		}
 		reserveChannels[i] = channels
+		// A reserved member's table is refused as a seated member's is
+		// above: the key is recognized only so a blob that carries one is
+		// refused, never silently emptied.
+		if len(r.Table) != 0 {
+			return nil, fmt.Errorf("load encounter: reserve: %w: member %s: use canonical behaviors, not Table/Machine: %w",
+				ErrInvalidData, r.ID, ErrBadMember)
+		}
 		if err := validateMemberFacts(memberFacts{
 			ID:                 r.ID,
 			MaterialChannels:   channels,
 			AppearanceRef:      r.AppearanceRef,
 			DefaultActivityRef: r.DefaultActivityRef,
 			Facing:             r.Facing,
-			Table:              tableFromData(r.Table),
 			Machine:            r.Recipe,
 			Behaviors:          behaviorInputOf(r.Behaviors),
 			BlockingStates:     r.BlockingStates,
@@ -3902,7 +3865,6 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 			DefaultActivityRef: m.DefaultActivityRef,
 			MaterialChannels:   cloneMaterialChannels(memberChannels[m.ID]),
 			Options:            memberOptions[m.ID],
-			Table:              tableFromData(m.Table),
 			Temper:             temperFromData(m.Temper),
 			PaceCells:          m.Pace,
 			Facing:             seedFacing(m.Facing),
@@ -3964,7 +3926,6 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 				DefaultActivityRef: r.DefaultActivityRef,
 				MaterialChannels:   cloneMaterialChannels(reserveChannels[i]),
 				Options:            reserveOptions[i],
-				Table:              tableFromData(r.Table),
 				Temper:             undealtTemperFromData(r.Temper),
 				Facing:             seedFacing(r.Facing),
 				BlocksMovement:     r.BlocksMovement,
