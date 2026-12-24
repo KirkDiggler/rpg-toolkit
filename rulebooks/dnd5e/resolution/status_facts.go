@@ -185,10 +185,27 @@ var weaponDiePattern = regexp.MustCompile(`\d*d(\d+)`)
 //
 // Errors: [statusAttackInput.check]'s.
 func statusAttackedEvent(in *statusAttackInput) (generic.Event, error) {
+	return statusTargetAttackEvent(in, status.Attacked)
+}
+
+// statusAttackProceedsEvent is [status.AttackProceeds] at the target: the
+// attack going ahead, after the attacker heard attack, with the same facts
+// and numbers as [statusAttackedEvent].
+//
+// Errors: [statusAttackInput.check]'s.
+func statusAttackProceedsEvent(in *statusAttackInput) (generic.Event, error) {
+	return statusTargetAttackEvent(in, status.AttackProceeds)
+}
+
+// statusTargetAttackEvent is subject at the target with the facts of
+// [statusAttackedEvent].
+//
+// Errors: [statusAttackInput.check]'s.
+func statusTargetAttackEvent(in *statusAttackInput, subject generic.Subject) (generic.Event, error) {
 	if err := in.check(); err != nil {
 		return generic.Event{}, err
 	}
-	event := statusTargetSide(in, status.Attacked)
+	event := statusTargetSide(in, subject)
 	if cells, known := in.Frame.Pair(in.Frame.Actor, in.target()).DistanceCells.Get(); known {
 		event.Facts[status.FacetWithin30ft] = pick(cells <= statusCells30ft, status.Yes, status.No)
 	}
