@@ -21,14 +21,23 @@ const (
 	// the attack is lost), stops the attack, and the attacker never hears
 	// Attack.
 	Attacked effects.Subject = "attacked"
+	// AttackProceeds is an attack on the holder going ahead: heard by the
+	// target after the attacker has heard [Attack], only when nothing
+	// stopped the attack at [Attacked], and before the d20, with the same
+	// facts as Attacked. It answers nothing (the roll's modes were answered
+	// on Attacked); it is where a target's status that an attack made
+	// against it spends is spent (guiding bolt).
+	AttackProceeds effects.Subject = "attack_proceeds"
 	// DeclaresAttack is the holder declaring an attack, heard by the
 	// attacker first, before the target is asked anything. The order of one
 	// attack is: DeclaresAttack (attacker), [Attacked] (target, where a ward
-	// may stop it), [Attack] (attacker, only when the attack proceeds), the
-	// d20, [Rolled], [Hit], [Damage] and [Damaged]/[Hurt]. A status that
-	// ends on any attempt (sanctuary's self-break) ends here; one that is
-	// spent by an attack that is made (helped, true strike) is spent on
-	// Attack, so a warded attack spends nothing.
+	// may stop it), [Attack] (attacker, only when the attack proceeds),
+	// [AttackProceeds] (target, likewise), the d20, [Rolled], [Hit],
+	// [Damage] and [Damaged]/[Hurt]. A status that ends on any attempt
+	// (sanctuary's self-break) ends here; one that is spent by an attack
+	// that is made is spent on Attack by the attacker (helped, true strike,
+	// hidden, vicious mockery) or on AttackProceeds by the target (guiding
+	// bolt), so a warded attack spends nothing.
 	DeclaresAttack effects.Subject = "declares_attack"
 	// Damage is the holder dealing damage: heard by the dealer once per
 	// blow, with the primary component's type and FacetCritical, and the
@@ -451,7 +460,7 @@ const (
 // "when". A word that is not here is refused when the status is read, so a
 // typo cannot load and then never fire.
 var (
-	subjects = wordSet(Attack, Attacked, Damage, Damaged, Save, Check, Hit,
+	subjects = wordSet(Attack, Attacked, AttackProceeds, Damage, Damaged, Save, Check, Hit,
 		AbilityScore, Speed, ArmorClass, Sheet,
 		TurnStart, TurnEnd, OtherTurnStart, OtherTurnEnd, ShortRest, LongRest,
 		Cast, CastSeen, Inspire, Doused, StoodUp, LeftReach, Given, LinkEnded,

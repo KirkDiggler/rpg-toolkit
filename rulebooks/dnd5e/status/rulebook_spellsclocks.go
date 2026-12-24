@@ -150,8 +150,10 @@ var spellsclocksViciousMockery = Status{
 // The old code gave the advantage at the attack's assembly and spent it
 // only after an actual roll (conditions/guiding_bolt.go onRolled, on
 // PostRollOfferChain), so an attack cancelled between the two did not spend
-// it. Here it is spent when Attacked fires; keeping the old timing needs the
-// courier to fire Attacked only for an attack that is rolled (C4).
+// it. Here the advantage is answered on Attacked, which changes nothing,
+// and the use is spent on [AttackProceeds], which the target hears only
+// when nothing stopped the attack: an attack a sanctuary save stops keeps
+// the glow.
 var spellsclocksGuidingBolt = Status{
 	Name:   "guiding_bolt",
 	Title:  "Guiding Bolt",
@@ -167,8 +169,11 @@ var spellsclocksGuidingBolt = Status{
 	Effects: []Effect{
 		{
 			Name: "advantage", On: []effects.Subject{Attacked},
+			Do: []Do{Mode{Toward: ModeAdvantage}},
+		},
+		{
+			Name: "spent", On: []effects.Subject{AttackProceeds},
 			Change: spellsclocksDrain("uses"),
-			Do:     []Do{Mode{Toward: ModeAdvantage}},
 		},
 		{
 			Name: "caster clock", On: []effects.Subject{OtherTurnEnd},

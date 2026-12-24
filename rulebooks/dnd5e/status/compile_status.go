@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
@@ -144,6 +145,9 @@ func readAuthored(in *CompileInput) (*compiler, int, error) {
 	if err != nil {
 		return nil, 0, err
 	}
+	if err := reserved(c.id); err != nil {
+		return nil, 0, err
+	}
 	if !c.holdsNothing {
 		// The library's own refusals (no change, no ending), and the parts
 		// it adds last: the giving's counts and save, the group, the keeper.
@@ -152,6 +156,25 @@ func readAuthored(in *CompileInput) (*compiler, int, error) {
 		}
 	}
 	return c, c.rounds, nil
+}
+
+// reserved refuses an author's status id that a game keeps for its own
+// statuses: a rulebook status's id ([Rulebook]; concentrating among them),
+// a group's status ([GroupPrefix]), a kept record ([KeptSuffix]) and the
+// turn's economy ([TurnCost]). [Compile] does not refuse them; the old
+// engine has none of these.
+func reserved(id string) error {
+	switch {
+	case id == TurnCost:
+		return refuse("", "the id %q is the turn's economy (%q); choose another id", id, TurnCost)
+	case strings.HasPrefix(id, GroupPrefix):
+		return refuse("", "the id %q starts with %q, which names the status a keeper holds for a group (one_at_a_time); choose an id that does not", id, GroupPrefix)
+	case strings.HasSuffix(id, KeptSuffix):
+		return refuse("", "the id %q ends with %q, which names the record a giver keeps (kept_by: giver); choose an id that does not", id, KeptSuffix)
+	case RulebookGame().written[id] != nil:
+		return refuse("", "the id %q is a rulebook status's id; choose another id", id)
+	}
+	return nil
 }
 
 // gap refuses a word the new shape cannot yet say, at path.

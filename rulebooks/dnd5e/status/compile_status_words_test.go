@@ -395,3 +395,24 @@ func (s *CompileStatusWordsSuite) TestTheRefusalIsTheSameEveryRun() {
 	_, err := status.Compile(&status.CompileInput{ID: "odd", Status: json.RawMessage(`{"name": "Odd", "zzz": 1, "aaa": 2, "changes": [{"damage": 1}]}`)})
 	s.ErrorContains(err, "unknown word aaa", "the first word in order")
 }
+
+// An author's id the game keeps for its own statuses is refused, one form
+// at a time, in the author's words.
+func (s *CompileStatusWordsSuite) TestReservedIDsAreRefused() {
+	doc := json.RawMessage(compileStatusDoc("", ""))
+	for id, says := range map[string]string{
+		status.ConcentratingID:      `the id "concentrating" is a rulebook status's id; choose another id`,
+		"prone":                     `the id "prone" is a rulebook status's id; choose another id`,
+		status.GroupPrefix + "song": `the id "group-song" starts with "group-", which names the status a keeper holds for a group (one_at_a_time); choose an id that does not`,
+		"song" + status.KeptSuffix:  `the id "song-kept" ends with "-kept", which names the record a giver keeps (kept_by: giver); choose an id that does not`,
+		status.TurnCost:             `the id "turn" is the turn's economy ("turn"); choose another id`,
+	} {
+		_, err := status.CompileStatus(&status.CompileInput{ID: id, Status: doc})
+		var refusal *status.Refusal
+		s.Require().ErrorAs(err, &refusal, id)
+		s.Equal(says, refusal.Says, id)
+		s.ErrorIs(err, status.ErrBadStatus, id)
+	}
+	_, err := status.CompileStatus(&status.CompileInput{ID: "songs-kept-up", Status: doc})
+	s.NoError(err, "only the forms themselves are reserved")
+}
