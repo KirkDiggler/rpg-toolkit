@@ -89,6 +89,7 @@ func (s *CastSuite) TestAWalkTriggeredFlareWaitsForASeatedClericAndIsTakenForAnU
 		s.Equal(spatial.Position{X: 1, Y: 1}, s.cellOf("cleric"))
 		s.Equal(3, s.usesLeft("cleric", "warding_flare"))
 		s.statusReactRow("cleric", "warding_flare")
+		s.Empty(s.takenBeats("warding_flare"), "a pause takes nothing")
 	})
 	s.Run("unseated", func() {
 		s.scene(s.flareSheet(), 1, 15, 2, 1)
@@ -101,6 +102,8 @@ func (s *CastSuite) TestAWalkTriggeredFlareWaitsForASeatedClericAndIsTakenForAnU
 		s.Equal(2, s.usesLeft("cleric", "warding_flare"), "and the flare is spent")
 		s.Equal(spatial.Position{X: 0, Y: 1}, s.cellOf("cleric"))
 		s.Len(s.flareBeats(swung...), 1)
+		taken := s.requireTakenBy("warding_flare", "Warding Flare")
+		s.Less(taken.Seq, s.firstSeq(swung...), "the take is told ahead of the swing it hindered")
 	})
 }
 
@@ -126,6 +129,8 @@ func (s *CastSuite) TestFlareDuringOpportunityAttackResumesWithoutRepeatingStepO
 	_, err = s.mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Take("")})
 	s.Require().NoError(err)
 	s.Len(s.flareBeats(swung...), 1)
+	taken := s.requireTakenBy("warding_flare", "Warding Flare")
+	s.Less(taken.Seq, s.firstSeq(swung...), "the take is told ahead of the swing it hindered")
 	s.Equal(2, s.usesLeft("cleric", "warding_flare"))
 	s.Equal(spatial.Position{X: 0, Y: 1}, s.cellOf("cleric"))
 	s.Equal(movement-5, s.characters.byID["cleric"].ActionEconomy.MovementRemaining, "resuming does not pay movement twice")
@@ -153,6 +158,8 @@ func (s *CastSuite) TestFlareBeforeSpellAttackResumesAcrossAReloadOnStatuses() {
 	s.Equal(1, s.characters.byID["aaron"].Resources[resources.SpellSlotLevel1].Current)
 	s.Equal(2, s.usesLeft("cleric", "warding_flare"))
 	s.Len(s.flareBeats(encounter.BeatCast), 1)
+	taken := s.requireTakenBy("warding_flare", "Warding Flare")
+	s.Less(taken.Seq, s.firstSeq(swung...), "taken before the roll, told ahead of the hit it hindered")
 }
 
 // TestFlareMonsterTurnReloadResumesWithoutRepeatingAttackOnStatuses is
@@ -193,6 +200,11 @@ func (s *CastSuite) TestFlareMonsterTurnReloadResumesWithoutRepeatingAttackOnSta
 			s.Equal(uses, s.usesLeft("cleric", "warding_flare"))
 			live := s.flareBeats(swung...)
 			s.Require().Len(live, 1)
+			if take {
+				s.requireTakenBy("warding_flare", "Warding Flare")
+			} else {
+				s.Empty(s.takenBeats("warding_flare"), "a decline is silent")
+			}
 			_, err = s.mgr.React(ctx, in)
 			s.ErrorIs(err, session.ErrNoWindow)
 			turn, err := s.mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "cleric"})
@@ -200,6 +212,9 @@ func (s *CastSuite) TestFlareMonsterTurnReloadResumesWithoutRepeatingAttackOnSta
 			s.Equal("cleric", turn.Active)
 			s.reloadOnStatuses(reachlessAttacker{})
 			s.Equal(live, s.flareBeats(swung...), "a reload tells the one swing, not a repeat")
+			if take {
+				s.requireTakenBy("warding_flare", "Warding Flare")
+			}
 		})
 	}
 }
@@ -238,6 +253,11 @@ func (s *CastSuite) TestFlareLethalResumeCommitsDefeatAndClosesWindowOnStatuses(
 				uses = 2
 			}
 			s.Equal(uses, s.usesLeft("cleric", "warding_flare"))
+			if take {
+				s.requireTakenBy("warding_flare", "Warding Flare")
+			} else {
+				s.Empty(s.takenBeats("warding_flare"), "a decline is silent")
+			}
 			s.reloadOnStatuses(reachlessAttacker{})
 			_, err = s.mgr.LoadWorldForTest(ctx, "sess")
 			s.Require().NoError(err, "closed world reloads")
@@ -292,6 +312,7 @@ func (s *CastSuite) TestWrathPublicAttackReactPersistsWithoutRepeatingHitOnStatu
 			}
 			s.Equal(rolls, s.dice.next)
 			s.Equal(3, s.usesLeft("cleric", "wrath_of_the_storm"))
+			s.Empty(s.takenBeats("wrath_of_the_storm"), "a refused answer takes nothing")
 
 			in := &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Take(wrathThunder)}
 			switch choice {
@@ -313,6 +334,12 @@ func (s *CastSuite) TestWrathPublicAttackReactPersistsWithoutRepeatingHitOnStatu
 			struck := hp - s.characters.byID["cleric"].HitPoints
 			s.Positive(struck, "the hit lands after the answer")
 			s.Equal(uses, s.usesLeft("cleric", "wrath_of_the_storm"))
+			if choice == "hold" {
+				s.Empty(s.takenBeats("wrath_of_the_storm"), "a decline is silent")
+			} else {
+				taken := s.requireTakenBy("wrath_of_the_storm", "Wrath of the Storm")
+				s.Less(taken.Seq, s.firstSeq(encounter.BeatSaved), "the take is told ahead of the save it caused")
+			}
 			_, err = s.mgr.React(ctx, in)
 			s.ErrorIs(err, session.ErrNoWindow)
 			s.Equal(hp-struck, s.characters.byID["cleric"].HitPoints, "the hit never repeats")
@@ -345,6 +372,8 @@ func (s *CastSuite) TestWrathMonsterTurnReloadResumesWithoutSecondStrikeOnStatus
 	s.Positive(struck, "the strike lands after the answer")
 	s.Len(s.flareBeats(string(encounter.OutcomeStruck)), 1, "once")
 	s.Equal(2, s.usesLeft("cleric", "wrath_of_the_storm"))
+	taken := s.requireTakenBy("wrath_of_the_storm", "Wrath of the Storm")
+	s.Less(taken.Seq, s.firstSeq(encounter.BeatSaved), "the take is told ahead of the save it caused")
 	s.Nil(s.encounters.byID["sess"].Pause)
 	turn, err := s.mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "cleric"})
 	s.Require().NoError(err)
@@ -354,8 +383,8 @@ func (s *CastSuite) TestWrathMonsterTurnReloadResumesWithoutSecondStrikeOnStatus
 // TestWrathAfterSpellAttackRecordsOneCastAndReactionOnStatuses is
 // TestWrathAfterSpellAttackRecordsOneCastAndReaction on statuses: Inflict
 // Wounds' hit on the cleric is asked about before its damage; lightning taken
-// after a reload records one cast and the status's one save (no activation
-// beat: the reaction is the status's, told by its save), the slot paid once and
+// after a reload records one cast, the reactor's one take of it and the
+// save it caused, the slot paid once and
 // one use spent from the status's pool.
 func (s *CastSuite) TestWrathAfterSpellAttackRecordsOneCastAndReactionOnStatuses() {
 	s.sceneWithAllies(castingBardWithSpells("aaron", spells.InflictWounds), []*character.Data{s.tempestSheet()}, 6, 15, 1, 1, 1, 1, 4, 5)
@@ -376,7 +405,9 @@ func (s *CastSuite) TestWrathAfterSpellAttackRecordsOneCastAndReactionOnStatuses
 	s.Equal(1, s.characters.byID["aaron"].Resources[resources.SpellSlotLevel1].Current)
 	s.Equal(2, s.usesLeft("cleric", "wrath_of_the_storm"))
 	s.Len(s.beats(encounter.BeatCast), 1)
-	s.Len(s.beats(encounter.BeatSaved), 1, "the one reaction is told as the status's save, not as an activation")
+	s.Len(s.beats(encounter.BeatSaved), 1, "the one reaction's save is told once")
+	taken := s.requireTakenBy("wrath_of_the_storm", "Wrath of the Storm")
+	s.Less(taken.Seq, s.firstSeq(encounter.BeatSaved), "the take is told ahead of the save it caused")
 }
 
 // TestAWalkThatPausesOnItsSecondReactionTellsBothOnStatuses is
@@ -405,6 +436,7 @@ func (s *CastSuite) TestAWalkThatPausesOnItsSecondReactionTellsBothOnStatuses() 
 	s.Require().Len(told, 2, "the struck beat follows the answer, and the miss is not told again")
 	s.Equal(missed, told[0].Beat)
 	s.Equal(struck, told[1].Beat)
+	s.Empty(s.takenBeats("wrath_of_the_storm"), "a decline is silent")
 }
 
 // reactOptionIDs is the ids of a react row's choices, in order.
@@ -615,4 +647,58 @@ func readdressedFrozen(frozen, from, to string) string {
 		return frozen
 	}
 	return base64.StdEncoding.EncodeToString(out)
+}
+
+// takenBeats is every activated beat the cleric has witnessed that tells
+// her taking the offer of the status id: the reactor's own beat.
+func (s *CastSuite) takenBeats(id string) []witnessed {
+	s.T().Helper()
+	var out []witnessed
+	for _, beat := range beatsNamed(storyBeats(s.T(), s.mgr, "sess", "cleric"), encounter.BeatActivated) {
+		ability, _ := beat.Fields["ability"].(map[string]any)
+		if ability["ref"] == status.RefOf(id).String() {
+			out = append(out, beat)
+		}
+	}
+	return out
+}
+
+// requireTakenBy requires the one beat telling the cleric took the status
+// id's offer, as the reactor's own activation: her, the status's ref and
+// title. It is returned.
+func (s *CastSuite) requireTakenBy(id, name string) witnessed {
+	s.T().Helper()
+	taken := s.takenBeats(id)
+	s.Require().Len(taken, 1, "the take is told once, as the reactor's own beat")
+	s.Equal("cleric", taken[0].Fields["actor"])
+	ability, _ := taken[0].Fields["ability"].(map[string]any)
+	s.Equal(name, ability["name"])
+	return taken[0]
+}
+
+// firstSeq is the sequence of the cleric's first witnessed beat named one
+// of names; it fails the test when there is none.
+func (s *CastSuite) firstSeq(names ...string) uint64 {
+	s.T().Helper()
+	told := beatsNamed(storyBeats(s.T(), s.mgr, "sess", "cleric"), names...)
+	s.Require().NotEmpty(told, "a beat named %v", names)
+	return told[0].Seq
+}
+
+// TestAnUnseatedClericsWrathIsTakenAtOnceAndToldOnStatuses: with no seat
+// (nobody to ask), the skeleton's hit on the cleric does not pause; her
+// Wrath of the Storm is taken inside the call (its first choice), one use
+// is spent from the status's pool, and the take is told once as her own
+// beat, ahead of the save it caused.
+func (s *CastSuite) TestAnUnseatedClericsWrathIsTakenAtOnceAndToldOnStatuses() {
+	s.scene(s.tempestSheet(), 1, 15, 2, 1, 4, 5)
+	s.seats = newFakeSeats()
+	s.onStatusesDriven(reachlessAttacker{})
+	_, err := s.mgr.EndTurn(context.Background(), &session.EndTurnInput{Session: "sess", Member: "cleric",
+		DeclarationID: currentEndTurnID(s.T(), s.mgr, "sess", "cleric")})
+	s.Require().NoError(err)
+	s.Nil(s.encounters.byID["sess"].Pause, "nobody is asked")
+	s.Equal(2, s.usesLeft("cleric", "wrath_of_the_storm"))
+	taken := s.requireTakenBy("wrath_of_the_storm", "Wrath of the Storm")
+	s.Less(taken.Seq, s.firstSeq(encounter.BeatSaved), "the take is told ahead of the save it caused")
 }
