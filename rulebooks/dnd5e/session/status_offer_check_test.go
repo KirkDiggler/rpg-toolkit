@@ -5,11 +5,12 @@ package session_test
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -64,10 +65,6 @@ func (s *StatusGuidedUnlockSuite) holdsTheDie() bool {
 // tryLock is alice's Unlock of the gate.
 func (s *StatusGuidedUnlockSuite) tryLock() *session.UnlockOutput {
 	out, err := s.mgr.Unlock(context.Background(), &session.UnlockInput{Session: "sess", Member: "alice", Door: "gate"})
-	if errors.Is(err, session.ErrNoCalculation) {
-		s.T().Skipf("resolution 8ae9a113: a statuses-path check paused at a status's offer asks with no "+
-			"Ask.Calculation, which session refuses to pose (rpg-project#462 R5; provider finding): %v", err)
-	}
 	s.Require().NoError(err)
 	return out
 }
@@ -81,6 +78,18 @@ func (s *StatusGuidedUnlockSuite) answer(choice session.Answer) {
 		Session: "sess", Member: "alice", DeclarationID: rows[0].ID, Answer: choice,
 	})
 	s.Require().NoError(err)
+}
+
+// calculationOf is the roll calculation on alice's one beat named name.
+func (s *StatusGuidedUnlockSuite) calculationOf(name string) session.RollCalculation {
+	beats := beatsNamed(storyBeats(s.T(), s.mgr, "sess", "alice"), name)
+	s.Require().Len(beats, 1, "one %s beat", name)
+	var body struct {
+		Calculation *session.RollCalculation `json:"calculation"`
+	}
+	s.Require().NoError(json.Unmarshal(beats[0].Payload, &body))
+	s.Require().NotNil(body.Calculation, "the %s beat carries its calculation", name)
+	return *body.Calculation
 }
 
 // doorState is the gate's state as alice reads it.
@@ -106,7 +115,29 @@ func (s *StatusGuidedUnlockSuite) TestGuidanceOffersAfterTheRollAndJoinsIt() {
 	s.Require().Len(rows, 1)
 	s.Equal(session.SlotNone, rows[0].Slot, "Guidance costs nothing of the turn")
 
+	// THE WINDOW SHOWS ITS ARITHMETIC: the d20 and the sheet's part, each
+	// sourced, totalling what the player decides on.
+	opened := s.calculationOf(encounter.BeatRollWindowOpened)
+	s.Require().Len(opened.Components, 2, "the d20 and the sheet's part")
+	s.Require().NotNil(opened.Components[0].Dice)
+	s.Equal(20, opened.Components[0].Dice.DieSize)
+	s.Equal([]int{10}, opened.Components[0].Dice.FinalRolls)
+	s.Equal("dnd5e:abilities:dex", opened.Components[1].Source.Ref, "the sheet's part names its source")
+	s.Require().NotNil(opened.Components[1].Modifier)
+	s.Equal(0, *opened.Components[1].Modifier, "DEX 10")
+	s.Equal(10, opened.Total)
+
 	s.answer(session.Take(""))
+
+	// ON TAKE, THE RESULT IS THOSE PLUS THE D4.
+	settled := s.calculationOf("door")
+	s.Require().Len(settled.Components, 3)
+	s.Equal(opened.Components, settled.Components[:2], "the window's parts, unchanged")
+	guided := settled.Components[2]
+	s.Equal("dnd5e:statuses:guided", guided.Source.Ref)
+	s.Require().NotNil(guided.Dice)
+	s.Equal(4, guided.Dice.DieSize)
+	s.Equal(14, settled.Total)
 	s.Equal("open", s.doorState(), "10 + 4 (a d4 rolling its own face) beats DC 12")
 	s.False(s.holdsTheDie(), "the die is spent when it is taken")
 }
