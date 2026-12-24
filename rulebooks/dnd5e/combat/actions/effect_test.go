@@ -420,3 +420,87 @@ func (s *EffectProfileSuite) TestAGivenStatusRoundTripsAndLeavesRoundsOutWhenNon
 	s.Require().NoError(err)
 	s.NotContains(string(heal), `"status"`)
 }
+
+// Test 9: a rulebook status is given by its id alone, with the numbers its
+// holes need; it may land on another creature, which nothing else may.
+
+func (s *EffectProfileSuite) ragingGiving() actions.Definition {
+	return actions.Definition{
+		Ref: core.Ref{Module: "dnd5e", Type: "features", ID: "rage"}, Name: "Rage",
+		Effect: &actions.EffectProfile{To: actions.EffectSelf, Status: &actions.StatusGiving{
+			ID: "raging", With: map[string]any{"damage_bonus": 2},
+		}},
+	}
+}
+
+func (s *EffectProfileSuite) TestARulebookStatusIsGivenByIDWithItsNumbers() {
+	definition := s.ragingGiving()
+
+	s.Require().NoError(definition.Validate())
+	s.True(definition.Effect.Status.Rulebook())
+	id, ok := definition.RulebookStatusOnUser()
+	s.True(ok)
+	s.Equal("raging", id)
+}
+
+func (s *EffectProfileSuite) TestARulebookStatusCarriesNoAgainOfItsOwn() {
+	definition := s.ragingGiving()
+	definition.Effect.Status.Again = actions.StatusAgainStartsOver
+
+	err := definition.Validate()
+
+	s.Require().Error(err)
+	s.Contains(err.Error(), `effect status "raging" is invalid: it carries no definition, so it names a rulebook status, which says its own again: again is left out`)
+}
+
+func (s *EffectProfileSuite) TestAWithNamesNoEmptyHole() {
+	definition := s.ragingGiving()
+	definition.Effect.Status.With[""] = 1
+
+	err := definition.Validate()
+
+	s.Require().Error(err)
+	s.Contains(err.Error(), `effect status "raging" is invalid: its with names an empty hole`)
+}
+
+func (s *EffectProfileSuite) TestAnAuthorsStatusIsNotARulebookStatusOnItsUser() {
+	_, ok := s.givenStatusDefinition().RulebookStatusOnUser()
+	s.False(ok, "an author's status says its own again; it is not refused as held")
+}
+
+func (s *EffectProfileSuite) TestAStatusMayLandOnAnother() {
+	definition := s.ragingGiving()
+	definition.Effect.To = actions.EffectOther
+
+	s.Require().NoError(definition.Validate())
+	_, ok := definition.RulebookStatusOnUser()
+	s.False(ok, "a status given to another is not the user's to hold")
+}
+
+func (s *EffectProfileSuite) TestAHealMayNotLandOnAnother() {
+	definition := s.effect()
+	definition.Effect.To = actions.EffectOther
+
+	err := definition.Validate()
+
+	s.Require().Error(err)
+	s.Contains(err.Error(), `effect target "other" is for a status only; a heal or a condition lands on "self"`)
+}
+
+func (s *EffectProfileSuite) TestACloneOfAGivingsWithIsIndependent() {
+	original := s.ragingGiving()
+	original.Effect.Status.With["nested"] = map[string]any{"die": "1d6"}
+
+	clone := original.Clone()
+	clone.Effect.Status.With["damage_bonus"] = 4
+	clone.Effect.Status.With["nested"].(map[string]any)["die"] = "1d8"
+
+	s.Equal(2, original.Effect.Status.With["damage_bonus"])
+	s.Equal("1d6", original.Effect.Status.With["nested"].(map[string]any)["die"])
+}
+
+func (s *EffectProfileSuite) TestARulebookGivingRoundTripsWithNoDefinition() {
+	data, err := json.Marshal(s.ragingGiving().Effect)
+	s.Require().NoError(err)
+	s.Equal(`{"to":"self","status":{"id":"raging","with":{"damage_bonus":2}}}`, string(data))
+}

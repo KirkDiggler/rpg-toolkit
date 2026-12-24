@@ -138,6 +138,9 @@ func (r *Rage) Definition(owner core.Entity) (*actions.Definition, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Beside the raging condition, the raging status with her bonus from
+	// the barbarian table.
+	definition.Effect.Status = ragingGiving(rageDamageBonus(level))
 	definition.Description = r.Description()
 	if r.name != "" {
 		definition.Name = r.name

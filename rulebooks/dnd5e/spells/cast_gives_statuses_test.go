@@ -1,0 +1,212 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package spells_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
+)
+
+// CastGivesStatusesSuite holds each cast's givings against the rulebook: the
+// status it names beside its condition is the rulebook's, and what the
+// description supplies, with what the courier fills (the giver, the other
+// party, the chosen option, the casting's link), is everything that status
+// asks for.
+type CastGivesStatusesSuite struct {
+	suite.Suite
+}
+
+func TestCastGivesStatusesSuite(t *testing.T) { suite.Run(t, new(CastGivesStatusesSuite)) }
+
+// cast is the cast profile of spell for a DC 13 caster with a club in hand.
+func (s *CastGivesStatusesSuite) cast(spell spells.Spell) *actions.CastProfile {
+	definition := spells.CastDefinition(spells.CastDefinitionInput{
+		Spell: spell, SpellSaveDC: 13, SpellAttackBonus: 5, SpellcastingAbility: abilities.WIS,
+		HeldWeapons: []spells.HeldWeapon{{Slot: "main_hand", ItemID: "club-1", WeaponID: weapons.Club, Name: "Club"}},
+	})
+	s.Require().NotNil(definition, "%s has no cast", spell)
+	s.Require().NoError(definition.Validate())
+	return definition.Cast
+}
+
+// give gives one effect's status the way the courier does: its With, then
+// the other party under CounterpartHole, the option's additions, and the
+// giver, which every giving may carry. The casting's link is the courier's to
+// set on what it holds, so it is not asked of Give.
+func (s *CastGivesStatusesSuite) give(effect actions.CastEffect, option string) status.Data {
+	s.Require().NotNil(effect.Status, "the effect gives no status beside its condition")
+	s.Require().True(effect.Status.Rulebook())
+	with := map[string]any{status.GiverHole: "cleric-1"}
+	for name, value := range effect.Status.With {
+		with[name] = value
+	}
+	if effect.CounterpartHole != "" {
+		with[effect.CounterpartHole] = "goblin-1"
+	}
+	for name, value := range effect.WithByOption[option] {
+		with[name] = value
+	}
+	return s.giveWith(effect.Status.ID, with)
+}
+
+// giveWith gives the rulebook status id with with from the rulebook game.
+func (s *CastGivesStatusesSuite) giveWith(id string, with map[string]any) status.Data {
+	out, err := status.RulebookGame().Give(&status.GiveInput{ID: id, With: with})
+	s.Require().NoError(err, "%s", id)
+	data, err := status.ToData(out.Status)
+	s.Require().NoError(err)
+	return data
+}
+
+// concentrates asserts profile gives its caster concentrating, saved with
+// Constitution, and that, given under the casting's link, it holds that link.
+func (s *CastGivesStatusesSuite) concentrates(profile *actions.CastProfile) {
+	s.Require().NotNil(profile.Concentrating, "a concentration spell gives concentrating")
+	s.Equal(status.ConcentratingID, profile.Concentrating.ID)
+	s.Equal(map[string]any{status.AbilityHole: string(abilities.CON)}, profile.Concentrating.With)
+	with := map[string]any{status.LinkHole: "cast-1"}
+	for name, value := range profile.Concentrating.With {
+		with[name] = value
+	}
+	data := s.giveWith(profile.Concentrating.ID, with)
+	s.Equal(status.ConcentratingID, data.ID)
+	s.Equal("cast-1", data.With[status.LinkHole])
+}
+
+func (s *CastGivesStatusesSuite) TestBladeWardGivesTwoTurnEnds() {
+	profile := s.cast(spells.BladeWard)
+	s.Equal(actions.CastRecipientCaster, profile.Effects[0].Recipient)
+	data := s.give(profile.Effects[0], "")
+	s.Equal("blade_ward", data.ID)
+	s.Equal(spells.BladeWardTurnEnds, data.With[status.NumberTurnEnds])
+	s.Equal(map[string]int{"turns": spells.BladeWardTurnEnds}, data.Have)
+}
+
+func (s *CastGivesStatusesSuite) TestCommandGivesOneTurnEndAndTheWord() {
+	profile := s.cast(spells.Command)
+	for _, word := range []string{spells.CommandWordApproach, spells.CommandWordFlee, spells.CommandWordGrovel} {
+		data := s.give(profile.Effects[0], word)
+		s.Equal("commanded", data.ID)
+		s.Equal(word, data.With[spells.CommandWordParameter])
+		s.Equal(spells.CommandTurnEnds, data.With[status.NumberTurnEnds])
+		s.Equal("cleric-1", data.With[status.GiverHole], "the words are measured from whoever gave them")
+	}
+}
+
+func (s *CastGivesStatusesSuite) TestSanctuaryGivesTheCastersSaveDCThenItsImmunity() {
+	profile := s.cast(spells.Sanctuary)
+	ward, immune := profile.Effects[0], profile.Effects[1]
+	data := s.give(ward, "")
+	s.Equal("sanctuary", data.ID)
+	s.Equal(13, data.With[status.NumberCasterSaveDC], "the caster's DC, which the attacker saves against")
+	s.concentrates(profile)
+	s.Equal("sanctuary_immune", s.give(immune, "").ID, "the immunity is given after the ward it would stop")
+	s.True(immune.IndependentDuration, "the immunity keeps its own count, under no link")
+}
+
+func (s *CastGivesStatusesSuite) TestShillelaghGivesItsHandItemAndAbility() {
+	data := s.give(s.cast(spells.Shillelagh).Effects[0], "")
+	s.Equal("shillelagh", data.ID)
+	s.Equal("main_hand", data.With["slot"])
+	s.Equal("club-1", data.With["item"])
+	s.Equal(string(abilities.WIS), data.With["ability"])
+}
+
+func (s *CastGivesStatusesSuite) TestShillelaghWithTwoClubsLetsTheOptionNameTheHand() {
+	definition := spells.CastDefinition(spells.CastDefinitionInput{
+		Spell: spells.Shillelagh, SpellcastingAbility: abilities.WIS,
+		HeldWeapons: []spells.HeldWeapon{
+			{Slot: "main_hand", ItemID: "club-1", WeaponID: weapons.Club, Name: "Club"},
+			{Slot: "off_hand", ItemID: "club-2", WeaponID: weapons.Club, Name: "Club"},
+		},
+	})
+	s.Require().NotNil(definition)
+	s.Require().NoError(definition.Validate())
+	data := s.give(definition.Cast.Effects[0], "off_hand")
+	s.Equal("off_hand", data.With["slot"])
+	s.Equal("club-2", data.With["item"])
+	s.Equal(string(abilities.WIS), data.With["ability"])
+}
+
+func (s *CastGivesStatusesSuite) TestTrueStrikeGivesTheCasterItsTarget() {
+	profile := s.cast(spells.TrueStrike)
+	s.concentrates(profile)
+	s.Equal(actions.CastRecipientCaster, profile.Effects[0].Recipient)
+	data := s.give(profile.Effects[0], "")
+	s.Equal("true_strike", data.ID)
+	s.Equal("goblin-1", data.With[spells.TrueStrikeTargetHole])
+}
+
+func (s *CastGivesStatusesSuite) TestGuidingBoltLightsWhatItHits() {
+	hits := s.cast(spells.GuidingBolt).Attack.OnHitStatuses
+	s.Require().NotEmpty(hits)
+	data := s.give(actions.CastEffect{Status: &hits[0]}, "")
+	s.Equal("guiding_bolt", data.ID)
+	s.Equal("cleric-1", data.With[status.GiverHole], "its clock is the caster's turns")
+}
+
+func (s *CastGivesStatusesSuite) TestViciousMockeryGivesItsStatusAlone() {
+	profile := s.cast(spells.ViciousMockery)
+	s.Equal(actions.CastRecipientTarget, profile.Effects[0].Recipient)
+	s.Equal("vicious_mockery", s.give(profile.Effects[0], "").ID)
+}
+
+func (s *CastGivesStatusesSuite) TestConcentrationSpellsGiveTheirsThenConcentrating() {
+	for spell, want := range map[spells.Spell]struct {
+		id        string
+		recipient actions.CastRecipient
+	}{
+		spells.Bless:         {"blessed", actions.CastRecipientTarget},
+		spells.Bane:          {"baned", actions.CastRecipientTarget},
+		spells.ShieldOfFaith: {"shield_of_faith", actions.CastRecipientTarget},
+		spells.FaerieFire:    {"faerie_fire", actions.CastRecipientTarget},
+		spells.DivineFavor:   {"divine_favor", actions.CastRecipientCaster},
+		spells.Guidance:      {"guided", actions.CastRecipientTarget},
+		spells.Resistance:    {"resistance", actions.CastRecipientTarget},
+	} {
+		s.Run(string(spell), func() {
+			profile := s.cast(spell)
+			s.concentrates(profile)
+			s.Equal(want.recipient, profile.Effects[0].Recipient)
+			data := s.give(profile.Effects[0], "")
+			s.Equal(want.id, data.ID)
+		})
+	}
+}
+
+// Every condition a cast gives has its status beside it, every on-hit
+// condition its on-hit status, and every concentration spell that gives a
+// status gives concentrating too. This is what lets the root module stop
+// giving conditions in one commit.
+func (s *CastGivesStatusesSuite) TestEveryConditionACastGivesHasItsStatusBeside() {
+	for id := range spells.SpellData {
+		definition := spells.CastDefinition(spells.CastDefinitionInput{
+			Spell: id, SpellSaveDC: 13, SpellAttackBonus: 5, SpellcastingAbility: abilities.WIS,
+			HeldWeapons: []spells.HeldWeapon{{Slot: "main_hand", ItemID: "club-1", WeaponID: weapons.Club, Name: "Club"}},
+		})
+		if definition == nil {
+			continue
+		}
+		profile := definition.Cast
+		for index, effect := range profile.Effects {
+			s.NotNil(effect.Status, "%s effect %d gives %s with no status beside it", id, index, effect.Ref.String())
+		}
+		if profile.Attack != nil {
+			s.Equal(len(profile.Attack.OnHit), len(profile.Attack.OnHitStatuses),
+				"%s: each on-hit condition has its on-hit status", id)
+		}
+		held, err := effects.DescribeMaintenance(&effects.DescribeMaintenanceInput{Parts: profile.Maintenance})
+		s.Require().NoError(err)
+		wantsConcentrating := held.Concentration && len(profile.Effects) > 0
+		s.Equal(wantsConcentrating, profile.Concentrating != nil, "%s: concentrating given exactly when held by it", id)
+	}
+}

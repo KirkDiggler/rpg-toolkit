@@ -5,8 +5,9 @@ package spells
 
 import (
 	"encoding/json"
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"strconv"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
@@ -18,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // fogCloudMembershipName is the name the story gives a Fog Cloud area's
@@ -234,6 +236,11 @@ const SanctuaryTurnEnds = 10
 // the creature the advantage is good against.
 const TrueStrikeTargetParameter = "target_id"
 
+// TrueStrikeTargetHole is the true_strike status's hole naming the creature
+// the advantage is good against: the cast's other party, bound by the
+// effect's CounterpartHole.
+const TrueStrikeTargetHole = "target"
+
 // TrueStrikeTurnEnds is how many of the caster's turn ends the concentration
 // survives: the end of the turn it was cast on, and the end of the next one.
 //
@@ -359,6 +366,9 @@ var castContent = map[Spell]castProfileBuilder{
 					Delivery: actions.AttackDelivery{Ranged: &actions.RangedDelivery{NormalFeet: 120, LongFeet: 120}},
 					Damage:   []damage.Damage{{Dice: "4d6", Type: damage.Radiant}},
 					OnHit:    []actions.ConditionApplication{{Ref: *refs.Conditions.GuidingBolt(), CounterpartKey: "source_id"}},
+					// Beside the condition: the glow as a status; who cast
+					// it is the courier's to fill.
+					OnHitStatuses: []actions.StatusGiving{{ID: statusGuidingBolt}},
 				},
 			}
 		},
@@ -371,8 +381,10 @@ var castContent = map[Spell]castProfileBuilder{
 				RangeFeet: 30, Target: actions.CastTargetKnownCreature, MinTargets: 1, MaxTargets: 3,
 				Effects: []actions.CastEffect{{
 					Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.Blessed(),
+					Status: rulebookStatus(statusBlessed, nil),
 				}},
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
+				Concentrating: concentrating(),
+				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
 			}
 		},
 	},
@@ -386,9 +398,11 @@ var castContent = map[Spell]castProfileBuilder{
 					Footprint: actions.Footprint{Shape: actions.AreaBox, SizeFeet: 20, Origin: actions.AreaOriginPoint},
 					Catches:   actions.AreaCatchesEveryone,
 				},
-				Save:        &saves.SaveGate{Abilities: []abilities.Ability{abilities.DEX}, DC: saves.DCStatic(spellSaveDC), OnSuccess: saves.Negated, Recurrence: saves.RecurrenceNone},
-				Effects:     []actions.CastEffect{{Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.FaerieFire(), CounterpartKey: "source_id"}},
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
+				Save: &saves.SaveGate{Abilities: []abilities.Ability{abilities.DEX}, DC: saves.DCStatic(spellSaveDC), OnSuccess: saves.Negated, Recurrence: saves.RecurrenceNone},
+				Effects: []actions.CastEffect{{Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.FaerieFire(), CounterpartKey: "source_id",
+					Status: rulebookStatus(statusFaerieFire, nil)}},
+				Concentrating: concentrating(),
+				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
 			}
 		},
 	},
@@ -419,8 +433,10 @@ var castContent = map[Spell]castProfileBuilder{
 		build: func(_ int) actions.CastProfile {
 			return actions.CastProfile{
 				RangeFeet: 5, Target: actions.CastTargetSelf,
-				Effects:     []actions.CastEffect{{Recipient: actions.CastRecipientCaster, Ref: *refs.Conditions.DivineFavor()}},
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
+				Effects: []actions.CastEffect{{Recipient: actions.CastRecipientCaster, Ref: *refs.Conditions.DivineFavor(),
+					Status: rulebookStatus(statusDivineFavor, nil)}},
+				Concentrating: concentrating(),
+				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
 			}
 		},
 	},
@@ -433,8 +449,10 @@ var castContent = map[Spell]castProfileBuilder{
 		build: func(_ int) actions.CastProfile {
 			return actions.CastProfile{
 				RangeFeet: 60, Target: actions.CastTargetKnownCreature, MinTargets: 1, MaxTargets: 1,
-				Effects:     []actions.CastEffect{{Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.ShieldOfFaith(), CounterpartKey: "source_id"}},
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: 100, skipFirst: true}),
+				Effects: []actions.CastEffect{{Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.ShieldOfFaith(), CounterpartKey: "source_id",
+					Status: rulebookStatus(statusShieldOfFaith, nil)}},
+				Concentrating: concentrating(),
+				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: 100, skipFirst: true}),
 			}
 		},
 	},
@@ -457,24 +475,33 @@ var castContent = map[Spell]castProfileBuilder{
 			Slots: map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1},
 			Pools: map[coreResources.ResourceKey]int{resources.SpellSlotLevel1: 1},
 		},
-		build: func(_ int) actions.CastProfile {
+		build: func(spellSaveDC int) actions.CastProfile {
 			// Self is a legal touch recipient, [Guidance]'s own reason: CastTargetSelf
 			// is a no-picker mode and cannot stand for "choose yourself among others".
 			// The ward itself — the save an attacker rolls, the retarget, the
 			// self-break, the earned immunity — lives entirely in resolution
 			// (docs/ideas/cleric plan's Sanctuary section); this profile only
 			// delivers the marker condition resolution reads.
+			//
+			// Beside each condition, its status: the ward with the caster's
+			// DC (status.NumberCasterSaveDC, which only a giving supplies),
+			// then the immunity, after the ward it would otherwise stop, and
+			// concentrating last, as this build's maintenance holds the ward
+			// by concentration (RAW does not; ported as this build has it).
 			return actions.CastProfile{
 				RangeFeet: SanctuaryReachFeet, Target: actions.CastTargetTouch,
 				MinTargets: 1, MaxTargets: 1,
 				Effects: []actions.CastEffect{{
 					Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.Sanctuary(), CounterpartKey: "source_id",
 					SaveDCKey: "save_dc",
+					Status:    rulebookStatus(statusSanctuary, map[string]any{status.NumberCasterSaveDC: spellSaveDC}),
 				}, {
 					Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.SanctuaryImmune(), CounterpartKey: "source_id",
 					IndependentDuration: true,
+					Status:              rulebookStatus(statusSanctuaryImmune, nil),
 				}},
 				RecipientBlockedBy: []core.Ref{*refs.Conditions.SanctuaryImmune()},
+				Concentrating:      concentrating(),
 				Maintenance:        spellMaintenance(spellMaintenanceInput{turnEnds: SanctuaryTurnEnds, skipFirst: true}),
 			}
 		},
@@ -505,8 +532,10 @@ var castContent = map[Spell]castProfileBuilder{
 				Effects: []actions.CastEffect{{
 					Recipient: actions.CastRecipientTarget,
 					Ref:       *refs.Conditions.Baned(),
+					Status:    rulebookStatus(statusBaned, nil),
 				}},
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: BaneTurnEnds, skipFirst: true}),
+				Concentrating: concentrating(),
+				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: BaneTurnEnds, skipFirst: true}),
 			}
 		},
 	},
@@ -711,6 +740,10 @@ var castContent = map[Spell]castProfileBuilder{
 					Parameters:     commandedParameters,
 					CounterpartKey: CommandCasterParameter,
 					OptionKey:      CommandWordParameter,
+					// Beside it, the status: its clock, and the word each
+					// option writes; the caster is its giver.
+					Status:       rulebookStatus(statusCommanded, map[string]any{status.NumberTurnEnds: CommandTurnEnds}),
+					WithByOption: commandWords(),
 				}},
 			}
 		},
@@ -742,8 +775,10 @@ var castContent = map[Spell]castProfileBuilder{
 				MinTargets: 1, MaxTargets: 1,
 				Effects: []actions.CastEffect{{
 					Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.Guided(), CounterpartKey: "source_id",
+					Status: rulebookStatus(statusGuided, nil),
 				}},
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: GuidanceTurnEnds, skipFirst: true}),
+				Concentrating: concentrating(),
+				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: GuidanceTurnEnds, skipFirst: true}),
 			}
 		},
 	},
@@ -760,8 +795,10 @@ var castContent = map[Spell]castProfileBuilder{
 				MinTargets: 1, MaxTargets: 1,
 				Effects: []actions.CastEffect{{
 					Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.Resistance(), CounterpartKey: "source_id",
+					Status: rulebookStatus(statusResistance, nil),
 				}},
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: ResistanceTurnEnds, skipFirst: true}),
+				Concentrating: concentrating(),
+				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: ResistanceTurnEnds, skipFirst: true}),
 			}
 		},
 	},
@@ -868,6 +905,7 @@ var castContent = map[Spell]castProfileBuilder{
 					// NO CounterpartKey. A self-targeted cast has no other
 					// party to bind, and CastEffect.validate refuses one.
 					Parameters: bladeWardParameters,
+					Status:     rulebookStatus(statusBladeWard, map[string]any{status.NumberTurnEnds: BladeWardTurnEnds}),
 				}},
 			}
 		},
@@ -893,7 +931,12 @@ var castContent = map[Spell]castProfileBuilder{
 					Recipient:      actions.CastRecipientCaster,
 					Ref:            *refs.Conditions.TrueStrike(),
 					CounterpartKey: TrueStrikeTargetParameter,
+					// Beside it, the status, whose target is the creature
+					// named.
+					Status:          rulebookStatus(statusTrueStrike, nil),
+					CounterpartHole: TrueStrikeTargetHole,
 				}},
+				Concentrating: concentrating(),
 			}
 		},
 	},
@@ -925,6 +968,7 @@ var castContent = map[Spell]castProfileBuilder{
 					Recipient:      actions.CastRecipientTarget,
 					Ref:            *refs.Conditions.ViciousMockery(),
 					CounterpartKey: ViciousMockeryCasterParameter,
+					Status:         rulebookStatus(statusViciousMockery, nil),
 				}},
 			}
 		},

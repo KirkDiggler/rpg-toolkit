@@ -115,6 +115,44 @@ func describeRage(in *describeInput) (*actions.Definition, error) {
 				Ref:        *refs.Conditions.Raging(),
 				Parameters: parameters,
 			},
+			Status: ragingBeside(bindings),
 		},
 	}, nil
+}
+
+// The raging status's id and its hole for the damage bonus, which only a
+// giving supplies (status.NumberDamageBonus).
+const (
+	ragingStatus      = "raging"
+	ragingDamageBonus = "damage_bonus"
+)
+
+// ragingBeside is the raging status given beside the raging condition, with
+// a fixed bonus (an NPC's or an item's rage). The by-level form has no
+// number until the barbarian's level is read: [Rage.Definition] gives it
+// from [rageDamageBonus], and a by-level description with no owner gives no
+// status yet.
+func ragingBeside(bindings conditions.RagingBindings) *actions.StatusGiving {
+	if bindings.DamageBonus.Fixed == nil {
+		return nil
+	}
+	return ragingGiving(*bindings.DamageBonus.Fixed)
+}
+
+// ragingGiving is the raging status with its damage bonus.
+func ragingGiving(bonus int) *actions.StatusGiving {
+	return &actions.StatusGiving{ID: ragingStatus, With: map[string]any{ragingDamageBonus: bonus}}
+}
+
+// rageDamageBonus is the rage damage bonus by barbarian level, from the
+// barbarian table: 2, then 3 from 9th level and 4 from 16th.
+func rageDamageBonus(level int) int {
+	switch {
+	case level >= 16:
+		return 4
+	case level >= 9:
+		return 3
+	default:
+		return 2
+	}
 }
