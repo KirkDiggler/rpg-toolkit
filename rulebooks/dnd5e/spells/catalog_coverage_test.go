@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -137,16 +137,36 @@ func (s *CatalogCoverageSuite) TestShillelaghOptionNamesItsWeapon() {
 	}
 }
 
-func (s *CatalogCoverageSuite) TestEveryCastAppliedConditionHasDetail() {
+func (s *CatalogCoverageSuite) TestEveryCastGivenStatusHasDetail() {
+	rulebook := map[string]status.Status{}
+	for _, st := range status.Rulebook() {
+		rulebook[st.Name] = st
+	}
 	for id := range castContent {
 		s.Run(id, func() {
 			definition := CastDefinition(coverageInput(id, false))
 			s.Require().NotNil(definition)
+			var given []string
 			for _, effect := range definition.Cast.Effects {
-				display, ok := conditions.DisplayFor(effect.Ref)
-				s.Require().True(ok, "%s applies %s, which has no display entry", id, effect.Ref.String())
-				s.NotEmpty(display.Name)
-				s.NotEmpty(display.Detail, "%s applies %s, a condition with no authored detail", id, effect.Ref.String())
+				s.Require().NotNil(effect.Status, "%s gives a condition, not a status", id)
+				given = append(given, effect.Status.ID)
+			}
+			if definition.Cast.Attack != nil {
+				s.Empty(definition.Cast.Attack.OnHit, "%s gives a condition on a hit, not a status", id)
+				for _, giving := range definition.Cast.Attack.OnHitStatuses {
+					given = append(given, giving.ID)
+				}
+			}
+			for _, name := range given {
+				if name == status.ConcentratingID {
+					// Concentrating joins status.Rulebook in the status
+					// owner's next push; until then it is checked by name.
+					continue
+				}
+				st, ok := rulebook[name]
+				s.Require().True(ok, "%s gives %s, which is not a rulebook status", id, name)
+				s.NotEmpty(st.Title)
+				s.NotEmpty(st.Detail, "%s gives %s, a status with no authored detail", id, name)
 			}
 		})
 	}

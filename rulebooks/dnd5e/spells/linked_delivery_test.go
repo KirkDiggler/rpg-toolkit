@@ -4,44 +4,33 @@
 package spells_test
 
 import (
-	"encoding/json"
-
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// Use the current cast declaration as the creator's consumer. A leftover opaque
-// source_id parameter would ask the linked descriptor to read a retired config.
+// Use the current cast declaration as the giver's consumer. A linked
+// spell's giving names its status by id and carries no opaque parameters or
+// counterpart: who cast it and the casting's link are the courier's to fill,
+// and a leftover source_id would ask the status for a hole it does not have.
+// What the courier fills is all the status needs: it is given.
 func (s *MaintenanceDeclarationsSuite) TestNamedCastDeliveryUsesCurrentOriginAndAddressBindings() {
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
+	s.Require().NoError(err)
 	for _, spell := range []spells.Spell{spells.Bless, spells.Bane} {
 		s.Run(string(spell), func() {
 			def := spells.CastDefinition(spells.CastDefinitionInput{Spell: spell, SpellSaveDC: 13})
 			s.Require().NotNil(def)
 			effect := def.Cast.Effects[0]
-			params := map[string]json.RawMessage{}
-			if len(effect.Parameters) > 0 {
-				s.Require().NoError(json.Unmarshal(effect.Parameters, &params))
-			}
-			if effect.CounterpartKey != "" {
-				params[effect.CounterpartKey] = json.RawMessage(`"caster"`)
-			}
-			var config json.RawMessage
-			if len(params) > 0 {
-				raw, err := json.Marshal(params)
-				s.Require().NoError(err)
-				config = raw
-			}
-			prepared, err := conditions.PrepareApplication(&conditions.PrepareApplicationInput{ID: "cast-1", CoordinatorID: "caster", Origin: dndevents.ConditionOrigin{Ref: def.Ref, EntityID: "caster"},
-				Existing: []conditions.ParticipantConditions{{MemberID: "caster"}, {MemberID: "target"}}, Spec: conditions.ApplicationSpec{Name: def.Name, CoordinatorParts: def.Cast.Maintenance,
-					Recipients: []conditions.RecipientSpec{{MemberID: "target", Ref: effect.Ref.String(), AddressSourceID: "caster", Config: config, Lifetime: conditions.LifetimeShared}}}})
+			s.Require().NotNil(effect.Status)
+			s.Empty(effect.Parameters, "no opaque config rides with a status")
+			s.Empty(effect.CounterpartKey, "the caster is the giver, filled by the courier")
+			s.Empty(effect.Status.With)
+			s.Equal(actions.CastRecipientTarget, effect.Recipient)
+
+			out, err := game.Give(&status.GiveInput{ID: effect.Status.ID, With: map[string]any{status.GiverHole: "caster"}})
 			s.Require().NoError(err)
-			candidate, err := conditions.CreateRecipient(&conditions.CreateRecipientInput{Prepared: prepared, SpecIndex: 0})
-			s.Require().NoError(err)
-			s.Equal("caster", candidate.Candidate.Address.SourceID)
-			origin := candidate.Condition.(dndevents.ConditionOriginProvider).ConditionOrigin()
-			s.Equal(def.Ref, origin.Ref)
-			s.Equal("caster", origin.EntityID)
+			s.Equal(effect.Status.ID, out.Status.Name)
 		})
 	}
 }
