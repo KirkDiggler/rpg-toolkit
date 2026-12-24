@@ -63,6 +63,12 @@ import (
 //     by the NPC and item rages in session and resolution) is not here: a Go
 //     value cannot hold a hole in Bonus.Amount, and Fill reads no number
 //     from a giving's With. Only the barbarian-level steps are written.
+//     Once Fill reads the numbers filled at the giving, the shape is one
+//     Bonus{AmountFrom: "damage_bonus"} with every giving filling
+//     damage_bonus (the rage feature from its level table, an NPC or item
+//     its fixed number). A Bonus cannot say "this number when given, else
+//     the steps": Fill adds AmountFrom first and By then overwrites Amount,
+//     and a missing number fails the fill.
 var martialRaging = Status{
 	Name:  "raging",
 	Title: "Raging",
@@ -211,6 +217,8 @@ var martialUnarmoredDefense = Status{
 // The old config's "threshold" (18 for Superior Critical) is not here: a Go
 // value cannot hold a hole in CritRange.From. Nothing in the rulebook gives
 // it with a threshold today, and the old default, 19, is what is written.
+// Giving it as a number ("crit_from") needs a CritRange field naming a
+// number and a Fill case for it; CritRange has neither today.
 var martialImprovedCritical = Status{
 	Name:   "improved_critical",
 	Title:  "Improved Critical",
