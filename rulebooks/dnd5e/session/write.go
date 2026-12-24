@@ -1365,6 +1365,7 @@ func (s *writeScope) replaceMonsterSheet(dirty *monster.Data) {
 				s.npcConditionsStored = make(map[encounter.MemberID][]json.RawMessage)
 			}
 			s.npcConditionsStored[id] = slices.Clone(s.data.NPCs[i].Conditions)
+			s.seeStatusesBefore(id, &s.data.NPCs[i])
 		}
 		if _, seen := s.npcConditionsBefore[id]; !seen {
 			if s.npcConditionsBefore == nil {
