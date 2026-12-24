@@ -6,6 +6,7 @@ package resolution
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -317,9 +318,13 @@ func addSlot(slots map[coreCombat.ActionType]int, slot coreCombat.ActionType, n 
 
 // canPay says whether chooser can pay an offer: the turn part from its
 // sheet's economy, without spending it, and the rest from its held
-// statuses, without paying it.
+// statuses, without paying it. A chooser holding a status that says it
+// cannot act cannot pay a turn part that acts ([cannotAct]): its offer is
+// passed over, driven or played, as the legacy path passed over a driven
+// reactor who could not pay, rather than taken and refused at the door.
 //
-// Errors: a turn cost the economy cannot price ([ErrBadCost]).
+// Errors: a turn cost the economy cannot price ([ErrBadCost]); the
+// question cannotAct asks.
 func (c *courier) canPay(chooser string, cost *Cost, pool generic.Cost) (bool, error) {
 	if len(pool) > 0 {
 		if _, _, _, err := c.heldBy(chooser).Pay(pool); err != nil {
@@ -334,6 +339,11 @@ func (c *courier) canPay(chooser string, cost *Cost, pool generic.Cost) (bool, e
 	}
 	ch, mon, err := payerFor(c.cast, chooser)
 	if err != nil {
+		return false, err
+	}
+	if err := cannotAct(c.cast, cost); errors.Is(err, ErrCannotAct) {
+		return false, nil
+	} else if err != nil {
 		return false, err
 	}
 	if mon != nil {
