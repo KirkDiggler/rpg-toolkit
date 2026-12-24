@@ -327,11 +327,23 @@ func sourced(held Held, subject effects.Subject, ask func(effects.Event) ([]Answ
 	return out, nil
 }
 
-// askSheet is held's answers to e, each one's steps filled from numbers
+// shown is held without its bookkeeping ([IsBookkeeping]): a keeper's
+// records say nothing of the creature that holds them, so no sheet
+// question, view or row reads them. held itself is returned when it holds
+// none.
+func shown(held Held) Held {
+	if !slices.ContainsFunc(held, func(st Status) bool { return IsBookkeeping(st.Name) }) {
+		return held
+	}
+	return slices.DeleteFunc(slices.Clone(held), func(st Status) bool { return IsBookkeeping(st.Name) })
+}
+
+// askSheet is held's answers to e, a keeper's records left out ([shown]), each one's steps filled from numbers
 // with the numbers its own status was given over them. Held.Ask says once for each effect on
 // e's subject, status by status in order, so each answer is matched to the
 // status that said it by walking held the same way.
 func askSheet(held Held, e effects.Event, numbers map[string]int) ([]Answer, error) {
+	held = shown(held)
 	answers := held.Ask(e)
 	at := 0
 	for _, st := range held {
@@ -450,10 +462,11 @@ type StatusRow struct {
 }
 
 // View is the rows a sheet shows for what held holds, one per status in
-// the order held. It asks nothing and cannot fail.
+// the order held, leaving out a keeper's records ([IsBookkeeping]), which
+// are no status the creature is under. It asks nothing and cannot fail.
 func View(held Held) []StatusRow {
 	rows := make([]StatusRow, 0, len(held))
-	for _, st := range held {
+	for _, st := range shown(held) {
 		row := StatusRow{Ref: RefOf(st.Name), Title: TitleOf(held, st.Name), Detail: st.Detail}
 		row.Giver, _ = st.Given[GiverHole].(string)
 		if st.Name == ConcentratingID {
