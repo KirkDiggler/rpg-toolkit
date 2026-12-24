@@ -120,8 +120,9 @@ func hearPlain(ctx context.Context, c *courier, holder string, subject generic.S
 // l.Member holds under the link l.ApplicationID, one by one, found again by
 // its name and link before it hears (a status an earlier one ended hears
 // nothing). Nobody else hears it, and a link nobody holds hears nothing: the
-// count's status is gone. l.Cause is the host's echo of a scaled count, which
-// nothing on this path writes yet ([courier.count]).
+// count's status is gone. halved is yes when l.Cause is set, the host's echo
+// of a halving that took the count to nothing ([courier.count]), and no
+// otherwise.
 //
 // Errors: whatever hearing returns, naming the lapse.
 func (m *boundaryMachine) hearLapse(ctx context.Context, l Lapse) error {
@@ -135,7 +136,10 @@ func (m *boundaryMachine) hearLapse(ctx context.Context, l Lapse) error {
 			names = append(names, st.Name)
 		}
 	}
-	e := generic.Event{Subject: status.Lapsed, Facts: generic.Facts{status.FacetCount: generic.Value(l.CountName)}}
+	e := generic.Event{Subject: status.Lapsed, Facts: generic.Facts{
+		status.FacetCount:  generic.Value(l.CountName),
+		status.FacetHalved: pick(l.Cause != "", status.Yes, status.No),
+	}}
 	c.sealed++
 	defer func() { c.sealed-- }()
 	for _, name := range names {

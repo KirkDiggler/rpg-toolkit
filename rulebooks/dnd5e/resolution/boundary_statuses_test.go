@@ -22,9 +22,13 @@ import (
 //	counter    a count on a status with no link
 //	lapsing    ends on a lapsed "spell" count
 //	turnsaver  asks its holder a Con save at the holder's turn end
+//	failsaver  asks its holder a Con save at the holder's turn end; ends on a failure
 //	turnoffer  offers its holder something at the holder's turn end
 //	arrived    says "arrived" when relocated, "fight" when a fight starts
 //	runner     ends when the run ends
+//	halvable   its "spell" count is halved by a giving of dispel; halved away
+//	           it ends "given", run out "expired"
+//	selfdispel when doused, gives its holder dispel
 const boundarySite = `{
   "rager": {"again": "replace", "effects": [{"on": ["doused"], "do": [
     {"kind": "apply", "status": "raging", "to": "holder", "link": "rage-1", "with": {"damage_bonus": 2}}]}]},
@@ -33,11 +37,21 @@ const boundarySite = `{
   "turnsaver": {"again": "replace", "effects": [
     {"on": ["turn_end"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "shake"}]},
     {"on": ["save_result"], "when": [{"for": ["shake"], "save": ["passed"]}], "do": [{"kind": "show", "words": "shaken off"}]}]},
+  "failsaver": {"again": "replace",
+    "ends": [{"on": ["save_result"], "when": [{"for": ["hold"], "save": ["failed"]}]}],
+    "effects": [{"on": ["turn_end"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "hold"}]}]},
   "turnoffer": {"again": "replace", "effects": [{"on": ["turn_end"], "do": [{"kind": "offer", "to": "holder", "for": "go"}]}]},
   "arrived": {"again": "replace", "effects": [
     {"on": ["relocated"], "do": [{"kind": "show", "words": "arrived"}]},
     {"on": ["fight_start"], "do": [{"kind": "show", "words": "fight"}]}]},
-  "runner": {"again": "replace", "ends": [{"on": ["run_end"], "why": "run_ended"}]}
+  "runner": {"again": "replace", "ends": [{"on": ["run_end"], "why": "run_ended"}]},
+  "halvable": {"again": "stack",
+    "ends": [
+      {"name": "halved away", "on": ["lapsed"], "when": [{"count": ["spell"], "halved": ["yes"]}], "why": "given"},
+      {"name": "ran out", "on": ["lapsed"], "when": [{"count": ["spell"]}], "why": "expired"}],
+    "effects": [{"on": ["given"], "when": [{"status": ["dispel"]}], "do": [{"kind": "count", "name": "spell", "halve": true}]}]},
+  "selfdispel": {"again": "replace", "effects": [{"on": ["doused"], "do": [{"kind": "apply", "status": "dispel", "to": "holder"}]}]},
+  "dispel": {"again": "replace"}
 }`
 
 // BoundaryStatusesTestSuite drives the boundaries, the rests and the
@@ -307,4 +321,57 @@ func (s *BoundaryStatusesTestSuite) TestTheRunEndingIsHeardByTheLeaver() {
 	s.Require().Len(out.Ended, 1)
 	s.Equal("run_ended", out.Ended[0].Reason)
 	s.Empty(out.DirtyCharacters, "the others' runs go on")
+}
+
+func (s *BoundaryStatusesTestSuite) TestAGivingHalvesTheCountAndAHalvedLapseSaysSo() {
+	cast := s.scenes.member(heroID, status.Data{ID: "halvable", Link: "h-1"}, status.Data{ID: "selfdispel"})
+	out, err := s.scenes.resolve(&courierProbe{at: doused(heroID)}, cast)
+	s.Require().NoError(err)
+	s.Equal([]StatusRoundCountChange{{
+		Member: heroID, ApplicationID: "h-1", CountName: "spell",
+		Numerator: 1, Denominator: 2, RoundDown: true, Cause: "dispel",
+	}}, out.StatusRoundCountChanges, "the host halves the count it runs, rounding down, caused by the giving")
+
+	halvable := s.scenes.member(heroID, status.Data{ID: "halvable", Link: "h-1"})
+	out, err = s.cross(&BoundaryInput{Lapses: []Lapse{{Member: heroID, ApplicationID: "h-1", CountName: "spell", Cause: "dispel"}}}, halvable)
+	s.Require().NoError(err)
+	s.Equal([][3]string{{heroID, ref("halvable"), "given"}}, boundaryEnded(out), "halved to nothing: halved yes")
+
+	out, err = s.cross(&BoundaryInput{Lapses: []Lapse{{Member: heroID, ApplicationID: "h-1", CountName: "spell"}}}, halvable)
+	s.Require().NoError(err)
+	s.Equal([][3]string{{heroID, ref("halvable"), "expired"}}, boundaryEnded(out), "run out on its own: halved no")
+}
+
+func (s *BoundaryStatusesTestSuite) TestACreatureHoldingAStatusLoadsAtARest() {
+	runner := status.Data{ID: "runner"}
+	short, err := ShortRest(s.ctx, &ShortRestInput{
+		Character: s.scenes.member(heroID, runner).Character, Game: s.scenes.game,
+		Others: []Participant{s.scenes.member(allyID, runner)},
+	})
+	s.Require().NoError(err, "the rest hands its game to the attach, so held statuses load")
+	s.Equal([]status.Data{runner}, short.Character.Statuses, "a status no rest ends is kept")
+
+	long, err := LongRest(s.ctx, &LongRestInput{
+		Character: s.scenes.member(heroID, runner).Character, Game: s.scenes.game,
+		Others: []Participant{s.scenes.member(allyID, runner)},
+	})
+	s.Require().NoError(err)
+	s.Equal([]status.Data{runner}, long.Character.Statuses)
+
+	_, err = ShortRest(s.ctx, &ShortRestInput{Character: s.scenes.member(heroID, runner).Character})
+	s.Require().ErrorIs(err, ErrNoGame, "with no game a held status is refused, never dropped")
+}
+
+func (s *BoundaryStatusesTestSuite) TestAFailedTurnEndSaveEndsItsStatus() {
+	cast := s.scenes.member(heroID, status.Data{ID: "failsaver"})
+	end := []encounter.Boundary{turn(encounter.TurnEnded, heroID)}
+
+	out, err := s.cross(&BoundaryInput{Crossed: end, Roller: &sequenceRoller{singles: []int{1}}}, cast)
+	s.Require().NoError(err)
+	s.Equal([][3]string{{heroID, ref("failsaver"), "rule"}}, boundaryEnded(out), "a natural 1 fails DC 10 and ends it")
+	s.Empty(held(out, heroID))
+
+	out, err = s.cross(&BoundaryInput{Crossed: end, Roller: &sequenceRoller{singles: []int{19}}}, cast)
+	s.Require().NoError(err)
+	s.Empty(boundaryEnded(out), "a pass keeps it")
 }

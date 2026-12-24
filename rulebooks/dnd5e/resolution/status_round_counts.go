@@ -38,21 +38,26 @@ type NextTurnAwaited struct {
 	CountName     string
 }
 
-// count carries a [status.Count] step s did under at: it asks the host for
-// n.Rounds world rounds for s's status, appended to
-// [Output.StatusRoundCountChanges] as {Member: the holder, ApplicationID: the
-// status's link, CountName: n.Name, Rounds}. The host keeps the rounds, in or
-// out of a fight, and sends back a [Lapse] by that holder, link and name; the
-// boundary fires [status.Lapsed] at the status of that link
-// ([boundaryMachine.lapse]). Rounds is read after [status.FillFor], so a
-// RoundsFrom number has filled it.
+// count carries a [status.Count] step s did under at, as a change on
+// [Output.StatusRoundCountChanges] by {Member: the holder, ApplicationID: the
+// status's link, CountName: n.Name}:
 //
-// GAP: a count only begins here. Scaling a count (the change's Numerator,
-// Denominator, RoundDown and Cause) waits for a Count that says so (a Halve)
-// in the status words at a later pin; nothing on this path writes them.
+//   - a beginning asks the host for n.Rounds world rounds (Rounds, read after
+//     [status.FillFor], so a RoundsFrom number has filled it);
+//   - a halving (n.Halve) asks the host to halve the count it is running,
+//     rounding down: Numerator 1, Denominator 2, RoundDown, and Cause the
+//     status whose giving halved it (the event's "status" fact; the halving
+//     status's own name on any other event). Halved to nothing, the host
+//     sends back a Lapse with that Cause at once, and the boundary fires
+//     Lapsed with halved yes ([boundaryMachine.hearLapse]).
+//
+// The host keeps the rounds, in or out of a fight, and sends back a [Lapse]
+// by that holder, link and name; the boundary fires [status.Lapsed] at the
+// status of that link.
 //
 // Errors: [ErrStepLimit]; a count on a status with no link, which no Lapse
-// could name, or one of no rounds ([ErrBadStep], naming the holder and status).
+// could name, or a beginning of no rounds ([ErrBadStep], naming the holder
+// and status).
 func (c *courier) count(s sourced, n status.Count, at courierEvent) error {
 	if err := c.spend(s, at); err != nil {
 		return err
@@ -61,11 +66,19 @@ func (c *courier) count(s sourced, n status.Count, at courierEvent) error {
 		return fmt.Errorf("%w: %s's %s counts %q on %q, and a status with no link cannot be lapsed",
 			ErrBadStep, s.Holder, s.Status, n.Name, at.Event.Subject)
 	}
-	if n.Rounds <= 0 {
+	change := StatusRoundCountChange{Member: s.Holder, ApplicationID: s.Link, CountName: n.Name}
+	switch {
+	case n.Halve:
+		change.Numerator, change.Denominator, change.RoundDown = 1, 2, true
+		change.Cause = s.Status
+		if given, ok := at.Event.Facts[status.FacetStatus]; ok && given != "" {
+			change.Cause = string(given)
+		}
+	case n.Rounds <= 0:
 		return fmt.Errorf("%w: %s's %s counts %q for %d rounds", ErrBadStep, s.Holder, s.Status, n.Name, n.Rounds)
+	default:
+		change.Rounds = n.Rounds
 	}
-	c.cast.counts = append(c.cast.counts, StatusRoundCountChange{
-		Member: s.Holder, ApplicationID: s.Link, CountName: n.Name, Rounds: n.Rounds,
-	})
+	c.cast.counts = append(c.cast.counts, change)
 	return nil
 }
