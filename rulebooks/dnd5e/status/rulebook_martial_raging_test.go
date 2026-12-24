@@ -46,7 +46,7 @@ package status_test
 //	TestARoundlessTurnEndDoesNotREADAsAClockReset      lost with the clock reset; a turn end after an attack keeps it (TestActivityKeepsItForOneTurnOnly)
 //	TestANegativeRoundNeverBecomesTheAnchor            lost: no anchor; the grace is spent by any first turn end (TestTheTurnItStartedIsNotChecked)
 //	TestRageEndsWhenTheBarbarianDropsToZero            ported: TestDroppingToZeroEndsIt
-//	TestRageSurvivesDamageThatDoesNotDropTheBarbarian  ported: TestBeingDamagedKeepsIt; "only positive damage sustains": lost, pinned by TestAnyDamagedKeepsIt; other members' damage: courier
+//	TestRageSurvivesDamageThatDoesNotDropTheBarbarian  ported: TestBeingDamagedKeepsIt; "only positive damage sustains": lost, pinned by TestAnyHurtKeepsIt; other members' damage: courier
 //	TestASavingThrowFrameFoldsOnTheDamageChain         ported: TestSaveDamageIsResistedToo (the sneak attack half: rulebook_martial_sneak_test.go TestNotOnASpellsDamage)
 //	TestRagingRuleAppliesToMeleeStrengthWeapon         ported: TestTheBonusOnStrengthMelee
 //	TestRagingRuleBonusScalesWithBarbarianLevel        ported: TestTheBonusScalesWithBarbarianLevel
@@ -123,19 +123,24 @@ func (s *MartialRagingSuite) TestAnAttackHitOrMissKeepsIt() {
 
 func (s *MartialRagingSuite) TestBeingDamagedKeepsIt() {
 	s.hear(status.TurnEnd, nil)
-	s.hear(status.Damaged, facts{status.FacetType: status.Slashing, status.FacetToZero: status.No})
+	s.hear(status.Hurt, facts{status.FacetType: status.Slashing})
 	s.Empty(s.hear(status.TurnEnd, nil), "damage that does not drop the barbarian keeps the rage")
 	s.Equal([]string{martialRagingID}, heldNames(s.held))
 }
 
 // Departure from the old code: it counted only positive damage applied to
-// the holder. Any Damaged the holder hears keeps it here, whatever the
-// damage comes to.
-func (s *MartialRagingSuite) TestAnyDamagedKeepsIt() {
+// the holder. Any Hurt the holder hears keeps it here, whatever the
+// damage comes to. Damaged, a question asked per component, never keeps
+// it.
+func (s *MartialRagingSuite) TestAnyHurtKeepsIt() {
 	s.hear(status.TurnEnd, nil)
-	_, held, _ := s.held.Hear(effects.Event{Subject: status.Damaged, Facts: facts{status.FacetType: status.Fire}, Numbers: map[string]int{"damage": 0}})
+	_, held, _ := s.held.Hear(effects.Event{Subject: status.Hurt, Facts: facts{status.FacetType: status.Fire}, Numbers: map[string]int{"damage": 0}})
 	s.held = held
-	s.Empty(s.hear(status.TurnEnd, nil), "a Damaged of 0 keeps it; the old code did not")
+	s.Empty(s.hear(status.TurnEnd, nil), "a Hurt of 0 keeps it; the old code did not")
+
+	s.hear(status.Damaged, facts{status.FacetType: status.Slashing})
+	s.Equal([]effects.Gone{{Status: martialRagingID, Why: effects.ByRule}}, s.hear(status.TurnEnd, nil),
+		"damaged is asked, never heard: it keeps nothing")
 }
 
 func (s *MartialRagingSuite) TestDealingDamageDoesNotKeepIt() {

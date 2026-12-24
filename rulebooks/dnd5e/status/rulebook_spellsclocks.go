@@ -203,10 +203,12 @@ var spellsclocksShillelagh = Status{
 }
 
 // spellsclocksSanctuary is Sanctuary's ward on the warded creature. When
-// someone chooses it as the target of an attack, or of a spell that harms
-// it, that creature makes a Wisdom save against the ward's DC first; on a
-// failure the attack or spell against the holder is lost. The ward ends
-// when its holder makes an attack or casts a spell that harms another
+// someone attacks it ([Attacked], heard before the attacker's [Attack]) or
+// chooses it as the target of a spell that harms it ([Targeted]), that
+// creature makes a Wisdom save against the ward's DC first; on a failure
+// the attack or spell against the holder is lost. The ward ends when its
+// holder declares an attack ([DeclaresAttack]: the attempt, whether or not
+// a ward on its target then stops it) or casts a spell that harms another
 // creature, on a rest, and with the casting's link (the cast's maintenance,
 // ten turn ends with the first skipped, spells/cast.go, which this status
 // does not hold, as the old condition did not).
@@ -232,13 +234,17 @@ var spellsclocksSanctuary = Status{
 	// casters' wards both stand and both ask. Stack.
 	Again: effects.Stack,
 	Ends: append([]effects.Ending{
-		{Name: "attacks", On: []effects.Subject{Attack}},
+		{Name: "attacks", On: []effects.Subject{DeclaresAttack}},
 		{Name: "casts harm", On: []effects.Subject{Cast}, When: []effects.When{{FacetHarms: {Yes}}}},
 	}, spellsclocksRests...),
 	Effects: []Effect{
 		{
-			Name: "ward", On: []effects.Subject{Targeted},
-			When: []effects.When{{FacetBy: {ByAttackRoll}}, {FacetHarms: {Yes}}},
+			Name: "ward", On: []effects.Subject{Attacked},
+			Do: []Do{AskSave{To: "attacker", Ability: Wis, DCFrom: "save_dc", For: "sanctuary"}},
+		},
+		{
+			Name: "ward against spells", On: []effects.Subject{Targeted},
+			When: []effects.When{{FacetHarms: {Yes}}},
 			Do:   []Do{AskSave{To: "attacker", Ability: Wis, DCFrom: "save_dc", For: "sanctuary"}},
 		},
 		{

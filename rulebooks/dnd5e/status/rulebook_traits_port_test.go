@@ -285,31 +285,35 @@ func (s *TraitsSuite) TestPackTacticsASecondGivingChangesNothing() {
 
 // --- undead fortitude ---
 
-// traitsLethal is a component that would drop the holder to 0, not from a
-// critical hit.
-func traitsLethal(t status.DamageType) facts {
-	return facts{status.FacetType: t, status.FacetToZero: status.Yes, status.FacetCritical: status.No}
+// traitsLethal is a blow that drops the holder to 0, not from a critical
+// hit, radiant or not.
+func traitsLethal(radiant effects.Value) facts {
+	return facts{status.FacetRadiant: radiant, status.FacetCritical: status.No, status.FacetType: status.Slashing}
 }
 
 func (s *TraitsSuite) TestUndeadFortitudeAsksASaveOnLethalDamage() {
 	zombie := s.traitsHeld(traitsGiving{"undead_fortitude", nil})
-	dos := asked(zombie, event(status.Damaged, traitsLethal(status.Slashing)))
+	dos := asked(zombie, event(status.DroppedToZero, traitsLethal(status.No)))
 	filled, err := status.Fill(dos, map[string]int{"damage": 10})
 	s.Require().NoError(err)
-	s.Equal([]status.Do{status.AskSave{To: "holder", Ability: status.Con, DC: 15, For: "undead fortitude"}}, filled, "DC 5 + 10")
+	s.Equal([]status.Do{status.AskSave{To: "holder", Ability: status.Con, DC: 15, For: "undead fortitude"}}, filled, "DC 5 + the blow's 10")
 
-	filled, err = status.Fill(asked(zombie, event(status.Damaged, traitsLethal(status.Necrotic))), map[string]int{"damage": 0})
+	filled, err = status.Fill(dos, map[string]int{"damage": 0})
 	s.Require().NoError(err)
 	s.Equal([]status.Do{status.AskSave{To: "holder", Ability: status.Con, DC: 5, For: "undead fortitude"}}, filled, "never below 5")
 
 	_, err = status.Fill(dos, nil)
 	s.EqualError(err, `no number called "damage"`)
+
+	mixed := traitsLethal(status.No)
+	delete(mixed, status.FacetType) // a blow of two types carries no single type
+	s.Equal(dos, asked(zombie, event(status.DroppedToZero, mixed)), "the type is not read")
 }
 
 func (s *TraitsSuite) TestUndeadFortitudePassLeavesItAtOne() {
 	zombie := s.traitsHeld(traitsGiving{"undead_fortitude", nil})
 	dos, after, gone := zombie.Hear(event(status.SaveResult, facts{status.FacetFor: "undead fortitude", status.FacetSave: status.Passed}))
-	s.Equal([]status.Do{status.LeaveAt{HP: 1}}, dos)
+	s.Equal([]status.Do{status.LeaveAt{HP: 1}}, dos, "joins the pending blow")
 	s.Empty(gone, "it holds on for the next blow")
 	s.Equal([]string{"undead_fortitude"}, heldNames(after))
 }
@@ -323,38 +327,40 @@ func (s *TraitsSuite) TestUndeadFortitudeFailLeavesTheDamage() {
 
 func (s *TraitsSuite) TestUndeadFortitudeNotOnRadiant() {
 	zombie := s.traitsHeld(traitsGiving{"undead_fortitude", nil})
-	said := zombie.Ask(event(status.Damaged, traitsLethal(status.Radiant)))
+	said := zombie.Ask(event(status.DroppedToZero, traitsLethal(status.Yes)))
 	s.Require().Len(said, 1)
-	s.Equal(effects.DoesNotApply, said[0].State)
-	s.Empty(asked(zombie, event(status.Damaged, traitsLethal(status.Radiant))))
+	s.Equal(effects.DoesNotApply, said[0].State, "any radiant in the blow denies the save")
+	s.Empty(asked(zombie, event(status.DroppedToZero, traitsLethal(status.Yes))))
 }
 
 func (s *TraitsSuite) TestUndeadFortitudeNotOnACritical() {
 	zombie := s.traitsHeld(traitsGiving{"undead_fortitude", nil})
-	lethal := traitsLethal(status.Slashing)
+	lethal := traitsLethal(status.No)
 	lethal[status.FacetCritical] = status.Yes
-	s.Empty(asked(zombie, event(status.Damaged, lethal)))
+	s.Empty(asked(zombie, event(status.DroppedToZero, lethal)))
 }
 
 func (s *TraitsSuite) TestUndeadFortitudeNotOnDamageThatLeavesItStanding() {
 	zombie := s.traitsHeld(traitsGiving{"undead_fortitude", nil})
-	hurt := traitsLethal(status.Slashing)
-	hurt[status.FacetToZero] = status.No
-	s.Empty(asked(zombie, event(status.Damaged, hurt)), "the old trait rolled on every hit")
+	for _, subject := range []effects.Subject{status.Damaged, status.Hurt} {
+		f := traitsLethal(status.No)
+		f[status.FacetToZero] = status.Yes
+		s.Empty(asked(zombie, event(subject, f)), "%s: only dropped_to_zero asks (the old trait rolled on every hit)", subject)
+	}
 }
 
 // A fact the courier does not supply is never read as "no": the save
 // depends, and is not asked.
 func (s *TraitsSuite) TestUndeadFortitudeDependsOnMissingFacts() {
 	zombie := s.traitsHeld(traitsGiving{"undead_fortitude", nil})
-	for _, missing := range []effects.Facet{status.FacetToZero, status.FacetCritical, status.FacetType} {
-		f := traitsLethal(status.Slashing)
+	for _, missing := range []effects.Facet{status.FacetRadiant, status.FacetCritical} {
+		f := traitsLethal(status.No)
 		delete(f, missing)
-		said := zombie.Ask(event(status.Damaged, f))
+		said := zombie.Ask(event(status.DroppedToZero, f))
 		s.Require().Len(said, 1, string(missing))
 		s.Equal(effects.Depends, said[0].State, string(missing))
 		s.Equal(string(missing)+" is missing", said[0].Why)
-		s.Empty(asked(zombie, event(status.Damaged, f)), string(missing))
+		s.Empty(asked(zombie, event(status.DroppedToZero, f)), string(missing))
 	}
 }
 
@@ -362,7 +368,7 @@ func (s *TraitsSuite) TestUndeadFortitudeEndsOnlyWhenEnded() {
 	zombie := s.traitsHeld(traitsGiving{"undead_fortitude", nil})
 	_, zombie, gone := zombie.Leave(func(st status.Status) bool { return st.Name == "undead_fortitude" }, effects.Ended)
 	s.Equal([]effects.Gone{{Status: "undead_fortitude", Why: effects.Ended}}, gone)
-	s.Empty(asked(zombie, event(status.Damaged, traitsLethal(status.Slashing))))
+	s.Empty(asked(zombie, event(status.DroppedToZero, traitsLethal(status.No))))
 }
 
 // --- nimble escape ---

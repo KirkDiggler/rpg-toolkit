@@ -82,14 +82,15 @@ func (s *SpellsclocksSuite) warded() status.Held {
 }
 
 // wardSave is the save sanctuary asks of an attacker, filled with numbers.
-func (s *SpellsclocksSuite) wardSave(held status.Held, f facts, numbers map[string]int) ([]status.Do, error) {
-	return status.Fill(asked(held, event(status.Targeted, f)), numbers)
+// The ward hears an attack as attacked and a spell as targeted.
+func (s *SpellsclocksSuite) wardSave(held status.Held, on effects.Subject, f facts, numbers map[string]int) ([]status.Do, error) {
+	return status.Fill(asked(held, event(on, f)), numbers)
 }
 
 // Ports Sanctuary TestWardSaveDCIsTheWardsOwn: whoever targets the ward
 // with an attack saves with Wisdom against the ward's DC.
 func (s *SpellsclocksSuite) TestSanctuaryAsksTheAttackerToSave() {
-	dos, err := s.wardSave(s.warded(), facts{status.FacetAttacker: "goblin-1", status.FacetBy: status.ByAttackRoll}, map[string]int{"save_dc": 13})
+	dos, err := s.wardSave(s.warded(), status.Attacked, facts{status.FacetAttacker: "goblin-1"}, map[string]int{"save_dc": 13})
 	s.Require().NoError(err)
 	s.Equal([]status.Do{status.AskSave{To: "attacker", Ability: status.Wis, DC: 13, For: "sanctuary"}}, dos)
 }
@@ -98,7 +99,7 @@ func (s *SpellsclocksSuite) TestSanctuaryAsksTheAttackerToSave() {
 // spell that harms nobody does not.
 func (s *SpellsclocksSuite) TestSanctuaryWardsAgainstHarmfulSpells() {
 	harm := facts{status.FacetAttacker: "goblin-1", status.FacetBy: status.BySave, status.FacetSpell: "sacred-flame", status.FacetHarms: status.Yes}
-	dos, err := s.wardSave(s.warded(), harm, map[string]int{"save_dc": 13})
+	dos, err := s.wardSave(s.warded(), status.Targeted, harm, map[string]int{"save_dc": 13})
 	s.Require().NoError(err)
 	s.Equal([]status.Do{status.AskSave{To: "attacker", Ability: status.Wis, DC: 13, For: "sanctuary"}}, dos)
 
@@ -111,7 +112,7 @@ func (s *SpellsclocksSuite) TestSanctuaryWardsAgainstHarmfulSpells() {
 // refuses its save rather than ask one nobody can fail; it still loads.
 func (s *SpellsclocksSuite) TestSanctuaryWithoutADCRefusesItsSave() {
 	held := s.reload(s.warded())
-	_, err := s.wardSave(held, facts{status.FacetBy: status.ByAttackRoll}, nil)
+	_, err := s.wardSave(held, status.Attacked, nil, nil)
 	s.EqualError(err, `no number called "save_dc"`)
 }
 
@@ -126,21 +127,22 @@ func (s *SpellsclocksSuite) TestSanctuaryStopsAFailedSaver() {
 	s.Len(held, 1, "the ward stands either way")
 }
 
-// The ward breaks when its holder attacks or casts a spell that harms
-// another creature, and not for a harmless spell.
+// The ward breaks when its holder declares an attack or casts a spell that
+// harms another creature, and not for a harmless spell.
 func (s *SpellsclocksSuite) TestSanctuaryBreaksWhenItsHolderAttacksOrHarms() {
 	_, held, gone := s.hear(s.warded(), status.Cast, facts{status.FacetSpell: "cure-wounds", status.FacetHarms: status.No})
 	s.Empty(gone, "a harmless spell")
 	_, _, gone = s.hear(held, status.Cast, facts{status.FacetSpell: "sacred-flame", status.FacetHarms: status.Yes})
 	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().ID, Why: effects.ByRule}}, gone)
-	_, _, gone = s.hear(s.warded(), status.Attack, facts{status.FacetTarget: "goblin-1"})
-	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().ID, Why: effects.ByRule}}, gone)
+	_, _, gone = s.hear(s.warded(), status.DeclaresAttack, facts{status.FacetTarget: "goblin-1"})
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().ID, Why: effects.ByRule}}, gone,
+		"the attempt breaks it, whether or not the attack then proceeds")
 }
 
 // Two casters' wards both stand, and an attacker saves against each.
 func (s *SpellsclocksSuite) TestSanctuaryFromTwoCastersAsksTwoSaves() {
 	_, held := s.warded().Give(given(s.T(), s.game, refs.Conditions.Sanctuary().ID, map[string]any{"giver": "cleric-b"}))
-	dos, err := s.wardSave(held, facts{status.FacetBy: status.ByAttackRoll}, map[string]int{"save_dc": 13})
+	dos, err := s.wardSave(held, status.Attacked, nil, map[string]int{"save_dc": 13})
 	s.Require().NoError(err)
 	save := status.AskSave{To: "attacker", Ability: status.Wis, DC: 13, For: "sanctuary"}
 	s.Equal([]status.Do{save, save}, dos)

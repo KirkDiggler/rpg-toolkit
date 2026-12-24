@@ -58,7 +58,7 @@ import (
 //     "unconscious", "rest", "combat_ended") are two here: Emptied for the
 //     ten rounds, ByRule for every other;
 //   - the activity check counted only positive damage applied to the holder;
-//     here any Damaged the holder hears keeps the rage, whatever it comes to;
+//     here any Hurt the holder hears keeps the rage, whatever it comes to;
 //   - the fixed damage bonus (bindings {"damage_bonus": {"fixed": n}}, used
 //     by the NPC and item rages in session and resolution) is not here: a Go
 //     value cannot hold a hole in Bonus.Amount, and Fill reads no number
@@ -74,7 +74,7 @@ var martialRaging = Status{
 	Ends: []effects.Ending{
 		{
 			Name: "no combat activity", On: []effects.Subject{TurnEnd},
-			Unless: []effects.Subject{Attack, Damaged}, Grace: true,
+			Unless: []effects.Subject{Attack, Hurt}, Grace: true,
 		},
 		{On: []effects.Subject{DroppedToZero}},
 		{On: []effects.Subject{ShortRest}},

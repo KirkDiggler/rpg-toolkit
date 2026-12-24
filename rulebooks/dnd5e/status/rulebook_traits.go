@@ -97,12 +97,13 @@ var traitPackTactics = Status{
 	}},
 }
 
-// traitUndeadFortitude is the INTENDED rule, not the old code: damage that
-// would drop the holder to 0 hit points, unless it is radiant or from a
+// traitUndeadFortitude is the INTENDED rule, not the old code: a blow that
+// drops the holder to 0 hit points, unless any of it is radiant or it is a
 // critical hit, asks the holder for a Constitution save against 5 + the
-// damage taken; on a pass the holder is left at 1 hit point instead
-// ([LeaveAt] on the [SaveResult], which the courier applies to the damage
-// still pending: C1).
+// damage taken; on a pass the holder is left at 1 hit point instead. The
+// save is asked on [DroppedToZero], heard once per blow with the blow
+// pending, so the [LeaveAt] its passed [SaveResult] answers applies to that
+// blow (C1), and "the damage" in the DC is the whole blow's total.
 //
 // The old trait heard every damage received, rolled d20 + its config
 // con_modifier against 5 + the amount, and discarded the result
@@ -110,19 +111,10 @@ var traitPackTactics = Status{
 // behaviour of it is kept. Its con_modifier config is gone: the courier
 // rolls the save with the holder's own Constitution.
 //
-// What the courier owes it: FacetToZero and FacetCritical on [Damaged]
-// (critical No for damage no attack roll dealt, such as a failed save's, or
-// the effect Depends and never fires), and the number "damage", which the
-// DC is worked out from ([Fill]).
-//
-// Not determined, reported: the courier fires [Damaged] once per damage
-// component, so "the damage" in the DC is one component's taken amount,
-// not the whole hit's, and a two-type hit that drops the holder may ask
-// for two saves or for none, by how FacetToZero is set per component.
-//
-// "Not radiant" is written as every other damage type, since a when cannot
-// say "not"; an untyped component leaves FacetType out, and the effect
-// Depends.
+// What the courier owes it: FacetRadiant (any radiant component in the
+// blow) and FacetCritical (No for a blow no attack roll dealt) on
+// DroppedToZero, or the effect Depends and never fires, and the number
+// "damage", the blow's total, which the DC is worked out from ([Fill]).
 //
 // Again Ignore: the old trait refused a second Apply and kept the one it
 // had (trait_undead_fortitude.go Apply, CodeAlreadyExists).
@@ -133,14 +125,9 @@ var traitUndeadFortitude = Status{
 	Effects: []Effect{
 		{
 			Name: "holds on",
-			On:   []effects.Subject{Damaged},
-			When: []effects.When{{
-				FacetToZero:   {Yes},
-				FacetCritical: {No},
-				FacetType: {Acid, Bludgeoning, Cold, Fire, Force, Lightning,
-					Necrotic, Piercing, Poison, Psychic, Slashing, Thunder},
-			}},
-			Do: []Do{AskSave{To: "holder", Ability: Con, DC: 5, DCFrom: "damage", DCPlus: 5, For: "undead fortitude"}},
+			On:   []effects.Subject{DroppedToZero},
+			When: []effects.When{{FacetRadiant: {No}, FacetCritical: {No}}},
+			Do:   []Do{AskSave{To: "holder", Ability: Con, DC: 5, DCFrom: "damage", DCPlus: 5, For: "undead fortitude"}},
 		},
 		{
 			Name: "stays up",
