@@ -562,6 +562,16 @@ is none.
 | `CannotAny` on `can`; `CompelledBy` on `sheet` for whoever drives the turn; `SeenFrom` on `appearance`; `Become` on `sheet` | `Cannot`, `Compelled`, `Show`, `Become` | R3 (asks); session plan (projection) |
 | `initiative` and `max_hit_points` asked when they are worked out | `Initiative`, `MaxHitPoints` | R5 (max hit points with the sheet read); initiative is encounter's, outside this plan |
 
+**From the compiled site statuses** (`origin/feat/status-compile`
+`8629c50c`, `report-compile.md`)
+
+| obligation | source | task |
+|---|---|---|
+| On a lethal blow, raise `dropped_to_zero` before `hurt`, so a status that ends on dropping (concentrating) ends before it is asked to save | story `the_keeper_goes_down` | R7 |
+| Raise no `hurt` for a blow that comes to 0 | story `damaged_ends_it` | R7 |
+| Give a kept status's keeper record (`<id>-kept`) to the giver only when the receiver took the status, both under one link | `CompileStatusOutput.KeeperID` | R9 |
+| Give `Game` on every entry that reads sheets: also `ParticipationInput`, the healing, stabilization and known-creature target inputs, `PayInput`, `CheckResumeInput` | `session-plan.md` P-R2b | R2 (follow-up) |
+
 **Departures the godoc accepts** (no courier work, listed so nobody builds
 them): guiding bolt is spent on `attacked` even when a ward then stops the
 attack (C4); warding flare's two-option offer is two offers; prone ignores
