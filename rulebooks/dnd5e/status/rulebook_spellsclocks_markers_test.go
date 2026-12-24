@@ -336,3 +336,38 @@ func (s *SpellsclocksSuite) TestCommandedLoadsASpentClock() {
 	s.Empty(gone)
 	s.Len(held, 1)
 }
+
+// A second sanctuary from the same caster on a creature still immune
+// changes nothing it holds, as the old cast was refused whole
+// (RecipientBlockedBy): the ward's giving is stopped when Given is asked,
+// so Given is not heard and the first ward's recast ending does not fire;
+// the immunity's giving lands on a held immunity and is ignored, so its
+// count is not refreshed.
+func (s *SpellsclocksSuite) TestASecondSanctuaryOnAnImmuneCreatureChangesNothing() {
+	_, held, _ := took(s.T(), s.warded(), given(s.T(), s.game, refs.Conditions.SanctuaryImmune().ID, map[string]any{"giver": "cleric-a"}))
+	_, held, _ = s.hear(held, status.TurnEnd, nil)
+	before := s.saved(held)
+
+	again := facts{status.FacetStatus: effects.Value(refs.Conditions.Sanctuary().ID), status.FacetGiver: "cleric-a"}
+	s.Contains(asked(held, event(status.Given, again)), status.Do(status.Stop{}), "the ward's giving is stopped, so Given is not heard")
+
+	immunity := facts{status.FacetStatus: effects.Value(refs.Conditions.SanctuaryImmune().ID), status.FacetGiver: "cleric-a"}
+	s.Empty(asked(held, event(status.Given, immunity)), "the immunity's giving is not stopped")
+	_, held, gone := s.hear(held, status.Given, immunity)
+	s.Empty(gone)
+	_, held, gone = took(s.T(), held, given(s.T(), s.game, refs.Conditions.SanctuaryImmune().ID, map[string]any{"giver": "cleric-a"}))
+	s.Empty(gone)
+
+	s.Equal(before, s.saved(held), "the first ward and the immunity's count are as they were")
+}
+
+// saved is every status held as it is saved.
+func (s *SpellsclocksSuite) saved(held status.Held) []status.Data {
+	out := make([]status.Data, len(held))
+	for i, st := range held {
+		data, err := status.ToData(st)
+		s.Require().NoError(err)
+		out[i] = data
+	}
+	return out
+}

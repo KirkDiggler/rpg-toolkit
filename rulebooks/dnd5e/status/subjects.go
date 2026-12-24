@@ -104,7 +104,13 @@ const (
 	// LeftReach is someone leaving the holder's reach.
 	LeftReach effects.Subject = "left_reach"
 	// Given is a status about to be given to the holder, with the facts
-	// FacetStatus and FacetGiver. A [Stop] answer keeps it from landing.
+	// FacetStatus and FacetGiver. The courier asks it first, a question
+	// that changes nothing: a [Stop] among the answers keeps the status
+	// from landing, and then Given is not heard at all, so a giving that is
+	// stopped changes nothing the holder holds (no ending on Given fires,
+	// such as a recast's). Only a giving that lands is heard, before the
+	// status is taken. This is the old cast's RecipientBlockedBy, which
+	// refused the cast before anything was given.
 	Given effects.Subject = "given"
 	// LinkEnded is a status that shares a link with one the holder holds
 	// leaving someone, with the facts FacetLink and FacetLeft.

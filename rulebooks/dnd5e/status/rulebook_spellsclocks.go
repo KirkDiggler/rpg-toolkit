@@ -290,10 +290,10 @@ var spellsclocksSanctuaryImmune = Status{
 	Name:   "sanctuary_immune",
 	Title:  "Sanctuary Immune",
 	Detail: "You cannot receive another Sanctuary until this ends.",
-	// It blocks the only thing that gives it, so a second giving can come
-	// only after it ends; the old address replaces one from the same
-	// caster.
-	Again:         effects.Replace,
+	// It blocks the sanctuary it comes with, and the old cast was refused
+	// whole while it was held (RecipientBlockedBy), so nothing refreshed
+	// it: a second giving while it is held changes nothing. Ignore.
+	Again:         effects.Ignore,
 	Resources:     pools.Pool{"turns": {Max: 20, Have: 20}},
 	EndsWhenEmpty: []string{"turns"},
 	Ends:          spellsclocksEnds(),
