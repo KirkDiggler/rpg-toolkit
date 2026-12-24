@@ -76,3 +76,15 @@ func cannotSpeakOf(limits status.Limits) *conditions.CannotSpeakOutput {
 	by := statusCannot(limits, status.CanSpeak)
 	return &conditions.CannotSpeakOutput{CannotSpeak: len(by) > 0, Sources: by}
 }
+
+// withStatusInitiative is own, the rules' initiative, with each held
+// status's flat bonus ([status.Limits].Initiative) after the rules, by the
+// status's ref and title, and the total with them.
+func withStatusInitiative(own *conditions.InitiativeOutput, limits status.Limits) *conditions.InitiativeOutput {
+	for _, bonus := range limits.Initiative {
+		own.Contributions = append(own.Contributions, conditions.InitiativeContribution{
+			Ref: status.RefOf(bonus.Status), Source: bonus.Title, Amount: bonus.Amount})
+		own.Total += bonus.Amount
+	}
+	return own
+}

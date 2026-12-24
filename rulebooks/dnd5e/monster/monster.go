@@ -188,10 +188,24 @@ func (m *Monster) Ref() *core.Ref {
 
 // Initiative is everything the monster adds to initiative, with each source:
 // the rules every creature has (Dexterity), read from its stat block's
-// ability scores, then each held effect that adds to initiative.
+// ability scores, then each held effect that adds to initiative. When it
+// holds no condition its held statuses are read instead, over the game
+// [Monster.ReadStatusesIn] gave it: each status's flat bonus follows the
+// rules, by the status's ref and title.
 //
-// Errors: whatever [conditions.Initiative] refuses.
+// Errors: whatever [conditions.Initiative] refuses; a held status the
+// reading game does not have ([status.ErrNotInGame]).
 func (m *Monster) Initiative() (*conditions.InitiativeOutput, error) {
+	if limits, reads, err := m.statusLimits(); reads {
+		if err != nil {
+			return nil, err
+		}
+		own, err := conditions.Initiative(&conditions.InitiativeInput{MemberID: m.id, Scores: m.abilityScores})
+		if err != nil {
+			return nil, err
+		}
+		return withStatusInitiative(own, limits), nil
+	}
 	return conditions.Initiative(&conditions.InitiativeInput{MemberID: m.id, Scores: m.abilityScores, Conditions: m.conditions})
 }
 

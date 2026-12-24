@@ -24,6 +24,9 @@ const siteAsleep = `{"name":"Asleep","changes":[{"cannot":["move","act","notice"
 // siteFeasted is a site's status that raises maximum hit points by two.
 const siteFeasted = `{"name":"Feasted","changes":[{"max_hit_points":2}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
 
+// siteWarmed is the castle kitchen's warmth: one more on initiative.
+const siteWarmed = `{"name":"Warmed by the kitchen","changes":[{"initiative":1}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+
 // StatusLimitsSuite is a live character's own limits read from its
 // statuses over the game its host gives it (ReadStatusesIn): its slots,
 // what it may use, its maximum hit points; failing closed with no game
@@ -41,7 +44,7 @@ func (s *StatusLimitsSuite) SetupTest() {
 	s.ctx = context.Background()
 	s.bus = events.NewEventBus()
 	site := map[string]json.RawMessage{}
-	for id, doc := range map[string]string{"asleep": siteAsleep, "feasted": siteFeasted} {
+	for id, doc := range map[string]string{"asleep": siteAsleep, "feasted": siteFeasted, "warmed": siteWarmed} {
 		out, err := status.CompileStatus(&status.CompileInput{ID: id, Status: json.RawMessage(doc)})
 		s.Require().NoError(err, id)
 		for k, v := range out.Site {
@@ -167,4 +170,29 @@ func (s *StatusLimitsSuite) TestACopyCarriesTheGameAndALoadDoesNot() {
 	s.Require().NoError(err)
 	_, err = reloaded.CannotAct()
 	s.ErrorIs(err, status.ErrNotInGame, "after a load the host sets the game again")
+}
+
+func (s *StatusLimitsSuite) TestAStatusAddsToInitiativeInItsGame() {
+	char := s.holding("warmed")
+	_, err := char.Initiative()
+	s.ErrorIs(err, status.ErrNotInGame, "with no game the site's status cannot be read")
+	char.ReadStatusesIn(s.game)
+	out, err := char.Initiative()
+	s.Require().NoError(err)
+	s.Equal(4, out.Total, "Dexterity's 3 and the kitchen's 1")
+	s.Len(out.Contributions, 2)
+	s.Equal("Dexterity", out.Contributions[0].Source)
+	s.Equal(status.RefOf("warmed"), out.Contributions[1].Ref)
+	s.Equal("Warmed by the kitchen", out.Contributions[1].Source)
+	s.Equal(1, out.Contributions[1].Amount)
+}
+
+func (s *StatusLimitsSuite) TestRulebookStatusesAddNothingToInitiativeWithOrWithoutAGame() {
+	for _, game := range []*status.Game{nil, s.game} {
+		char := s.holding("dodging")
+		char.ReadStatusesIn(game)
+		out, err := char.Initiative()
+		s.Require().NoError(err)
+		s.Equal(3, out.Total)
+	}
 }

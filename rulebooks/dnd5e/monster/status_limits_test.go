@@ -11,8 +11,10 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -31,6 +33,7 @@ func (s *MonsterStatusLimitsSuite) SetupTest() {
 	for id, doc := range map[string]string{
 		"asleep":  `{"name":"Asleep","changes":[{"cannot":["move","act","notice","speak"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`,
 		"feasted": `{"name":"Feasted","changes":[{"max_hit_points":2}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`,
+		"warmed":  `{"name":"Warmed by the kitchen","changes":[{"initiative":1}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`,
 	} {
 		out, err := status.CompileStatus(&status.CompileInput{ID: id, Status: json.RawMessage(doc)})
 		s.Require().NoError(err, id)
@@ -51,6 +54,8 @@ func (s *MonsterStatusLimitsSuite) wolf(conditions []json.RawMessage, ids ...str
 	}
 	m, err := monster.Load(context.Background(), &monster.Data{
 		ID: "wolf-1", Name: "Wolf", HitPoints: 11, MaxHitPoints: 11, ArmorClass: 13,
+		AbilityScores: shared.AbilityScores{abilities.STR: 12, abilities.DEX: 15, abilities.CON: 12,
+			abilities.INT: 3, abilities.WIS: 12, abilities.CHA: 6},
 		Statuses: held, Conditions: conditions,
 	})
 	s.Require().NoError(err)
@@ -125,4 +130,25 @@ func (s *MonsterStatusLimitsSuite) TestASavedSheetReadsItsSlotsInTheGameItIsGive
 	var back monster.Data
 	s.Require().NoError(json.Unmarshal(raw, &back))
 	s.Zero(back.SlotsLeft(coreCombat.ActionStandard), "decoded again, the game is gone and it fails closed")
+}
+
+func (s *MonsterStatusLimitsSuite) TestAStatusAddsToInitiativeInItsGame() {
+	m := s.wolf(nil, "warmed")
+	_, err := m.Initiative()
+	s.ErrorIs(err, status.ErrNotInGame)
+	m.ReadStatusesIn(s.game)
+	out, err := m.Initiative()
+	s.Require().NoError(err)
+	s.Equal(3, out.Total, "Dexterity's 2 and the kitchen's 1")
+	s.Equal("Warmed by the kitchen", out.Contributions[len(out.Contributions)-1].Source)
+}
+
+func (s *MonsterStatusLimitsSuite) TestRulebookStatusesAddNothingToInitiativeWithOrWithoutAGame() {
+	for _, game := range []*status.Game{nil, s.game} {
+		m := s.wolf(nil, "pack_tactics")
+		m.ReadStatusesIn(game)
+		out, err := m.Initiative()
+		s.Require().NoError(err)
+		s.Equal(2, out.Total)
+	}
 }

@@ -941,10 +941,24 @@ func (c *Character) DescribeRollContributions(
 // Initiative is everything the character adds to initiative, with each
 // source: the rules every creature has (Dexterity), read from this sheet's
 // ability scores, then each held effect that adds to initiative. Nothing it
-// reads from the rules is on the sheet or in ToData.
+// reads from the rules is on the sheet or in ToData. When it holds no
+// condition its held statuses are read instead, over the game
+// [Character.ReadStatusesIn] gave it: each status's flat bonus follows the
+// rules, by the status's ref and title.
 //
-// Errors: whatever [conditions.Initiative] refuses.
+// Errors: whatever [conditions.Initiative] refuses; a held status the
+// reading game does not have ([status.ErrNotInGame]).
 func (c *Character) Initiative() (*conditions.InitiativeOutput, error) {
+	if limits, reads, err := c.statusLimits(); reads {
+		if err != nil {
+			return nil, err
+		}
+		own, err := conditions.Initiative(&conditions.InitiativeInput{MemberID: c.id, Scores: c.abilityScores})
+		if err != nil {
+			return nil, err
+		}
+		return withStatusInitiative(own, limits), nil
+	}
 	return conditions.Initiative(&conditions.InitiativeInput{MemberID: c.id, Scores: c.abilityScores, Conditions: c.conditions})
 }
 
