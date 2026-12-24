@@ -17,6 +17,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -79,6 +80,20 @@ func withTheLines(text, statuses, line string) string {
 	return text + "\nstatuses:\n" + statuses + "conversations:\n  the-lines:\n    lines:\n" + line
 }
 
+// drivenDisengageEndings is what a driven Disengage that ends the holder's
+// Elusive is told as ending, in the one system the holder is read in: Elusive,
+// ended by the giving of disengaging; and over statuses, ruled kept, the
+// Disengaging the creature gave itself expiring at its turn's end, told with
+// the word "expired" (the legacy path tells no such ending).
+func drivenDisengageEndings(t *testing.T, mgr *session.Manager, run, holder string) []removalTold {
+	t.Helper()
+	told := []removalTold{{Holder: holder, Name: "Elusive", Reason: givenEnding("disengaging").reason(t, mgr, run, holder)}}
+	if heldOf(t, mgr, run, holder).Statuses {
+		told = append(told, removalTold{Holder: holder, Name: "Disengaging", Reason: string(status.ReasonExpired)})
+	}
+	return told
+}
+
 // A driven Disengage ends a status its creature holds: the removal its
 // activation carries is told to who sees the creature, once, by the status's
 // own name with its reason, and the creature's sheet no longer holds it.
@@ -96,7 +111,7 @@ func TestADrivenDisengageThatEndsAStatusIsTold(t *testing.T) {
 	s.play(1)
 
 	require.Zero(t, s.linkedHeld("skirmisher"), "its sheet has lost the status (the reader that showed it held)")
-	require.Equal(t, []removalTold{{Holder: "skirmisher", Name: "Elusive", Reason: givenEnding("disengaging").reason(t, s.mgr, "sess", "skirmisher")}},
+	require.Equal(t, drivenDisengageEndings(t, s.mgr, "sess", "skirmisher"),
 		removalsInStory(t, s, "alice", mark), "alice, who sees it, is told the status ended, once")
 }
 

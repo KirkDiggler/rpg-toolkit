@@ -267,9 +267,12 @@ func TestAnEndingInsideAnAbilityIsToldOnce(t *testing.T) {
 
 	s.activate("alice", s.rowsNamed("alice", "Dodge")[0].ID)
 
-	dodged := []statusTell{
-		{Holder: "alice", Name: "Wary", Ended: true, Reason: givenEnding("dodging").reason(t, s.mgr, s.run, "alice")},
-		{Holder: "alice", Name: "Dodging"},
+	wary := statusTell{Holder: "alice", Name: "Wary", Ended: true, Reason: givenEnding("dodging").reason(t, s.mgr, s.run, "alice")}
+	dodged := []statusTell{wary, {Holder: "alice", Name: "Dodging"}}
+	if heldOf(t, s.mgr, s.run, "alice").Statuses {
+		// Ruled kept: over statuses a giving is told before the ending it
+		// causes, Dodging and then Wary ended.
+		dodged = []statusTell{{Holder: "alice", Name: "Dodging"}, wary}
 	}
 	require.Equal(t, dodged, s.storyTellsAfter("alice", aliceMark), "alice's story: Wary ended once, then Dodging")
 	require.Equal(t, dodged, s.storyTellsAfter("bob", bobMark), "bob's story: the same")
