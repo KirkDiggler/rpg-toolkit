@@ -93,6 +93,10 @@ type RefuseHeldStatusInput struct {
 	Definition *actions.Definition
 	// Holder is the live user, asked through GetConditions. Required.
 	Holder core.Entity
+	// Game is the game the user plays, whose statuses say what a second
+	// giving does ([RefuseHeldStatusesInput.Game]); nil is the rulebook's
+	// alone. A site's status the holder holds is told only by its game.
+	Game *status.Game
 }
 
 // RefuseHeldStatus refuses a description that puts a status on its user while
@@ -107,7 +111,7 @@ func RefuseHeldStatus(in *RefuseHeldStatusInput) error {
 		return rpgerr.New(rpgerr.CodeNil, "no description to ask whether its status is held")
 	}
 	if statuses, reads := readsStatuses(in.Holder); reads {
-		return RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: in.Definition, Statuses: statuses})
+		return RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: in.Definition, Statuses: statuses, Game: in.Game})
 	}
 	ref, puts := in.Definition.StatusOnUser()
 	if !puts {
