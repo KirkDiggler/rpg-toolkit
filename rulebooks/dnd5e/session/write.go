@@ -316,6 +316,10 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 	}
 
 	state := characterStateFrom(projected)
+	if state.Statuses, err = sheetStatusRows(game, len(record.Conditions) > 0, record.Statuses); err != nil {
+		return nil, fmt.Errorf("join: %w", saveErrorAfterWrites(scope, "",
+			fmt.Errorf("character %q: %w: %v", in.Member, ErrBadCharacter, err)))
+	}
 
 	report, delivery, err := m.commit(ctx, scope)
 	if err != nil {

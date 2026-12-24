@@ -162,7 +162,7 @@ func (m *Manager) compileCastOffer(
 	var budgetWhy *Shortfall
 	var budgetRefusal error
 	if !budgetOK {
-		shortfall := shortfallForPay(input.Sheet, definition.Cost, slot)
+		shortfall := shortfallForPay(input.Sheet, definition.Cost, input.Game)
 		if errors.Is(paymentErr, combat.ErrBonusActionSpell) {
 			shortfall = payShortfall{Shortfall: Shortfall{Reason: ShortfallUnavailable, Text: paymentErr.Error()}}
 		} else if combat.CanPay(input.Sheet, definition.Cost) {

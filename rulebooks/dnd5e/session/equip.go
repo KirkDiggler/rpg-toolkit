@@ -250,7 +250,7 @@ func (m *Manager) equipSeated(
 		// this profile, plus action slots, and no other currency. The same
 		// readied ledger pays it, so only an action slot can run short.
 		if actor != nil && errors.Is(err, resolution.ErrCannotPay) && rpgerr.GetCode(err) == rpgerr.CodeResourceExhausted {
-			if refusal := wordActShortfall(actor); refusal != nil {
+			if refusal := wordActShortfall(actor, game); refusal != nil {
 				return nil, refusal
 			}
 		}

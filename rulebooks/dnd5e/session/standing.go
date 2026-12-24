@@ -302,8 +302,20 @@ func refuseIfDown(scope *writeScope, role, id string) error {
 
 // wordActShortfall is only for an existing refusal for want of a slot or
 // action-banked capacity. If the sheet gives no reason, keep the refusal the
-// caller already has; this is not another rule or payment gate.
-func wordActShortfall(sheet *character.Character) *CannotActError {
+// caller already has; this is not another rule or payment gate. What holds
+// the sheet is read from its statuses or its conditions, as [readsStatuses]
+// says for game.
+func wordActShortfall(sheet *character.Character, game *status.Game) *CannotActError {
+	read, err := characterStatuses(sheet, game)
+	if err != nil {
+		return nil
+	}
+	if read != nil {
+		if heldBy := read.heldReads().cannotAct; len(heldBy) > 0 {
+			return &CannotActError{Member: sheet.GetID(), HeldBy: heldBy}
+		}
+		return nil
+	}
 	held, err := sheet.CannotAct()
 	if err != nil || !held.CannotAct {
 		return nil

@@ -495,7 +495,11 @@ func (m *Manager) spendOnSocial(
 		return fmt.Errorf("member %q: %w: %v", member, ErrBadCost, err)
 	}
 	if err := combat.Pay(sheet, profile); err != nil {
-		if refusal := shortfallForPay(sheet, profile, SlotAction).refusal; refusal != nil {
+		game, gameErr := scope.game()
+		if gameErr != nil {
+			return gameErr
+		}
+		if refusal := shortfallForPay(sheet, profile, game).refusal; refusal != nil {
 			return refusal
 		}
 		return fmt.Errorf("member %q: %w: the action is already spent", member, ErrCannotAfford)

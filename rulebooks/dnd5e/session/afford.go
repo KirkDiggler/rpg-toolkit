@@ -18,6 +18,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -823,7 +824,7 @@ func heldShortfall(refusal error) Shortfall {
 // when that slot is actually short; a definition with its action intact and
 // its pool exhausted therefore reports labelled charges rather than a
 // misleading action shortfall.
-func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, _ Slot) payShortfall {
+func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, game *status.Game) payShortfall {
 	if profile == nil {
 		return payShortfall{Shortfall: Shortfall{Reason: ShortfallNoBudget, Text: "action cannot be paid for"}}
 	}
@@ -838,7 +839,7 @@ func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, _
 	} {
 		needed := profile.Slots[entry.slotKey]
 		if left := sheet.SlotsLeft(entry.slotKey); left < needed {
-			if refusal := wordActShortfall(sheet); refusal != nil {
+			if refusal := wordActShortfall(sheet, game); refusal != nil {
 				return payShortfall{Shortfall: heldShortfall(refusal), refusal: refusal}
 			}
 			return payShortfall{Shortfall: slotShortfall(sheet, entry.slotKey, entry.currency, needed)}
@@ -849,7 +850,7 @@ func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, _
 		amount := profile.Capacity[key]
 		if left := sheet.CapacityLeft(key); left < amount {
 			if combat.IsActionBankedCapacity(key) {
-				if refusal := wordActShortfall(sheet); refusal != nil {
+				if refusal := wordActShortfall(sheet, game); refusal != nil {
 					return payShortfall{Shortfall: heldShortfall(refusal), refusal: refusal}
 				}
 			}
@@ -890,7 +891,7 @@ func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, _
 	}
 	for _, key := range slices.Sorted(maps.Keys(profile.Requires)) {
 		if combat.IsActionBankedCapacity(key) && sheet.CapacityLeft(key) < profile.Requires[key] {
-			if refusal := wordActShortfall(sheet); refusal != nil {
+			if refusal := wordActShortfall(sheet, game); refusal != nil {
 				return payShortfall{Shortfall: heldShortfall(refusal), refusal: refusal}
 			}
 		}
@@ -1033,7 +1034,7 @@ func (m *Manager) speakRowOnTheWorldClock(
 	if sheet != nil && slices.ContainsFunc(menu.lines, func(line speakLine) bool { return line.option.Checked() }) {
 		// The world clock charges no turn slot, but the encounter still
 		// refuses checked options when their actor cannot act.
-		if refusal := wordActShortfall(sheet); refusal != nil {
+		if refusal := wordActShortfall(sheet, menu.game); refusal != nil {
 			why := heldShortfall(refusal)
 			checkedHold = &why
 		}

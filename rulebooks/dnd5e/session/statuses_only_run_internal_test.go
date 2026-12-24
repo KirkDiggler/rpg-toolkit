@@ -11,6 +11,9 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
 // StatusesOnlyRunSuite is a launched run with statuses live
@@ -99,4 +102,22 @@ func (s *StatusesOnlyRunSuite) stepAttack() {
 	s.Require().NoError(err)
 	s.Require().True(out.Hit, "the scripted 15 hits")
 	s.Less(s.chars.byID["bob"].HitPoints, before, "bob's stored sheet took the damage")
+}
+
+// TestAJoinedSheetShowsItsStatusRows: a character joining with statuses live
+// and no condition is handed back its sheet's status rows, each naming its
+// status by ref.
+func (s *StatusesOnlyRunSuite) TestAJoinedSheetShowsItsStatusRows() {
+	s.launch()
+	carol := strikeFixtureFighter("carol")
+	carol.Conditions = nil
+	carol.Statuses = []status.Data{{ID: refs.Conditions.MartialArts().ID}}
+	s.chars.byID["carol"] = carol
+
+	out, err := s.mgr.Join(s.ctx, &JoinInput{Session: "sess", Member: "carol", Position: spatial.Position{X: 1, Y: 2}})
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Character)
+	s.Require().Len(out.Character.Statuses, 1)
+	s.Equal(status.RefOf(refs.Conditions.MartialArts().ID).String(), out.Character.Statuses[0].Ref)
+	s.NotEmpty(out.Character.Statuses[0].Title)
 }

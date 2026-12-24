@@ -41,7 +41,8 @@ func TestSheetReadsStatusesSuite(t *testing.T) { suite.Run(t, new(SheetReadsStat
 func (s *SheetReadsStatusesSuite) SetupTest() {
 	s.ctx = context.Background()
 	site := newSiteStatuses()
-	docs := map[string]string{"warmed-up": statusesGameCastle["warmed-up"], "held": statusesGameCastle["held"], "kneeling": sheetReadsKneeling}
+	docs := map[string]string{"warmed-up": statusesGameCastle["warmed-up"], "held": statusesGameCastle["held"], "kneeling": sheetReadsKneeling,
+		"dazed": `{"name":"Dazed","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`}
 	for id, doc := range docs {
 		refusals := site.add(id, "statuses."+id, encounter.StatusGrant{ID: id, Status: json.RawMessage(doc)})
 		s.Require().Empty(refusals, id)
@@ -194,4 +195,30 @@ func (s *SheetReadsStatusesSuite) TestAViewerSeesTheirOwnStatusShown() {
 	off, err := (&Manager{}).ownShown(&SessionData{Statuses: s.site}, sheet)
 	s.Require().NoError(err)
 	s.Zero(off, "statuses off reads the conditions, which show nothing")
+}
+
+// TestAStatusThatTakesActingAwayExplainsTheRefusal: a slot refusal is
+// explained by the status that takes acting away, named by its title.
+func (s *SheetReadsStatusesSuite) TestAStatusThatTakesActingAwayExplainsTheRefusal() {
+	sheet, err := character.Load(s.ctx, s.fighter(status.Data{ID: "dazed"}))
+	s.Require().NoError(err)
+
+	refusal := wordActShortfall(sheet, s.game)
+	s.Require().NotNil(refusal)
+	s.Equal([]string{"Dazed"}, refusal.HeldBy)
+	s.Nil(wordActShortfall(sheet, nil), "statuses off reads the conditions, which hold none")
+}
+
+// TestAMonsterIsPricedFromOneSystem: a reader that would read both is handed
+// the sheet as one system holds it: whole on the statuses path, its
+// statuses dropped when it still holds a condition.
+func (s *SheetReadsStatusesSuite) TestAMonsterIsPricedFromOneSystem() {
+	goblin := &monster.Data{ID: "gob-1", Statuses: []status.Data{{ID: refs.MonsterTraits.NimbleEscape().ID}}}
+	s.Same(goblin, oneSystemOf(goblin, s.game))
+
+	goblin.Conditions = []json.RawMessage{json.RawMessage(`{}`)}
+	legacy := oneSystemOf(goblin, s.game)
+	s.Empty(legacy.Statuses)
+	s.Len(goblin.Statuses, 1, "the stored sheet is not changed")
+	s.Empty(oneSystemOf(&monster.Data{Statuses: goblin.Statuses}, nil).Statuses, "statuses off reads the conditions")
 }
