@@ -96,18 +96,6 @@ func TestRefuseHeldStatusAsksALiveHolder(t *testing.T) {
 		"a holder that cannot report its statuses is refused")
 }
 
-// Test 3: the question, stored.
-func TestRefuseHeldStatusStoredAsksAStoredSheet(t *testing.T) {
-	rage := rageDescription(t)
-
-	err := RefuseHeldStatusStored(&RefuseHeldStatusStoredInput{Definition: rage, Statuses: []status.Data{ragingHeld(t)}})
-	require.Error(t, err)
-	assert.Equal(t, "already raging", err.Error())
-	assert.Equal(t, rpgerr.CodeConflictingState, rpgerr.GetCode(err))
-
-	assert.NoError(t, RefuseHeldStatusStored(&RefuseHeldStatusStoredInput{Definition: rage}))
-}
-
 // A status whose title cannot be read reads by its id.
 func TestAHeldStatusWithNoDisplayReadsByItsRef(t *testing.T) {
 	assert.Equal(t, "already holding no_such_status", heldStatusReason(nil, "no_such_status"))

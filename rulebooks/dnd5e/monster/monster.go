@@ -381,6 +381,8 @@ var _ combat.SightHolder = (*Monster)(nil)
 // Before a light model exists, an authored darkvision IS the monster's range,
 // so authoring senses narrows sight relative to a silent stat block — today's
 // behaviour, kept under R12; the light model (R10) revisits it.
+// A host that reads the creature's statuses asks [status.SheetRead.SightFeet]
+// with this number: a status that takes noticing away is read there.
 func (m *Monster) SightFeet() int {
 	if !m.canNotice() {
 		return 0
@@ -610,6 +612,8 @@ func (m *Monster) GetSkillModifier(skill skills.Skill) int {
 // PassivePerception returns the monster's passive Perception score from its
 // stored Senses, or zero when the monster cannot notice or its held conditions
 // cannot be read. Implements combat.Combatant.
+// A host that reads the creature's statuses asks [status.SheetRead.PassivePerception]
+// with this number: a status that takes noticing away is read there.
 func (m *Monster) PassivePerception() int {
 	if !m.canNotice() {
 		return 0

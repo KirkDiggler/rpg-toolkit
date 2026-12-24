@@ -249,6 +249,8 @@ var _ combat.SightHolder = (*Character)(nil)
 // seeing in dim light and darkness, and until a light model exists (R10)
 // there is no darkness for it to answer against. It is asked each time and
 // never stored.
+// A host that reads the creature's statuses asks [status.SheetRead.SightFeet]
+// with this number: a status that takes noticing away is read there.
 func (c *Character) SightFeet() int {
 	if !c.canNotice() {
 		return 0
@@ -387,6 +389,8 @@ func (c *Character) GetSkillModifier(skill skills.Skill) int {
 // PassivePerception returns the character's passive Perception score
 // (10 + Perception skill modifier), or zero when the character cannot notice
 // or its held conditions cannot be read. Implements combat.Combatant.
+// A host that reads the creature's statuses asks [status.SheetRead.PassivePerception]
+// with this number: a status that takes noticing away is read there.
 func (c *Character) PassivePerception() int {
 	if !c.canNotice() {
 		return 0

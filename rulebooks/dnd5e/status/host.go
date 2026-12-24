@@ -142,6 +142,34 @@ type SheetRead struct {
 	ArmorClass int
 }
 
+// PassivePerception is the creature's passive Perception as its statuses
+// leave it: sheet, the sheet's own score (10 plus its Perception modifier,
+// or a stat block's), or zero when a status takes noticing away
+// (Cannot[CanNotice]), the same zero a held condition that takes it gives.
+// The rule is written once, here, for every kind of creature: a host asks
+// the sheet for its number and the statuses for this.
+func (r SheetRead) PassivePerception(sheet int) int {
+	if r.cannotNotice() {
+		return 0
+	}
+	return sheet
+}
+
+// SightFeet is how far the creature sees as its statuses leave it: sheet,
+// the sheet's own range, or zero when a status takes noticing away, as
+// [SheetRead.PassivePerception] says it.
+func (r SheetRead) SightFeet(sheet int) int {
+	if r.cannotNotice() {
+		return 0
+	}
+	return sheet
+}
+
+// cannotNotice is whether a held status takes noticing away.
+func (r SheetRead) cannotNotice() bool {
+	return len(r.Cannot[CanNotice]) > 0
+}
+
 // sheetCans are the things [ReadSheet] asks [Can] about.
 var sheetCans = []effects.Value{CanMove, CanAct, CanNotice, CanSpeak}
 
