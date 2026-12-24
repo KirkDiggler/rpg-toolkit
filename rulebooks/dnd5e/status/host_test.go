@@ -34,6 +34,9 @@ var hostSite = map[string]status.Status{
 		Effects: []status.Effect{{Name: "quick", On: []effects.Subject{status.Initiative}, Do: []status.Do{status.Bonus{Amount: 1}}}}},
 	"feasted": {Title: "Feasted", Again: effects.Ignore,
 		Effects: []status.Effect{{Name: "full", On: []effects.Subject{status.MaxHitPoints}, Do: []status.Do{status.Bonus{Amount: 2}}}}},
+	"heavy-handed": {Title: "Heavy-handed", Again: effects.Ignore,
+		Effects: []status.Effect{{Name: "grip", On: []effects.Subject{status.Wield},
+			When: []effects.When{{status.FacetWeaponKind: {status.Melee}}}, Do: []status.Do{status.Use{Ability: []effects.Value{status.Str}}}}}},
 	"picky": {Title: "Picky", Again: effects.Ignore,
 		Effects: []status.Effect{{Name: "strong start", On: []effects.Subject{status.Initiative},
 			When: []effects.When{{status.FacetAbility: {status.Str}}}, Do: []status.Do{status.Bonus{Amount: 1}}}}},
@@ -164,4 +167,40 @@ func (s *HostSuite) TestReadSheetArmorClass() {
 
 	_, err = status.ReadSheet(monk, status.SheetFacts{Sheet: 13})
 	s.ErrorContains(err, "wis_mod", "a number the sheet does not carry is an error, not a zero")
+}
+
+// Martial Arts and Shillelagh on one club are two sources, each with its
+// own Use, so the caller can tell them apart (UseOf would merge them).
+func (s *HostSuite) TestReadWieldNamesEachStatusThatOffers() {
+	held := s.holding(
+		status.Data{ID: "martial_arts"},
+		status.Data{ID: "shillelagh", With: map[string]any{"slot": "main_hand", "item": "club-1", "ability": "wis"}},
+	)
+	club := status.WieldFacts{Slot: "main_hand", Item: "club-1", MonkWeapon: true}
+	got, err := status.ReadWield(held, club, nil)
+	s.Require().NoError(err)
+	s.Equal([]status.SourcedUse{
+		{Status: "martial_arts", Title: "Martial Arts", Use: status.Use{Ability: []effects.Value{status.Dex}}},
+		{Status: "shillelagh", Title: "Shillelagh", Use: status.Use{Ability: []effects.Value{status.Wis}, Dice: "1d8", Magical: true}},
+	}, got)
+
+	got, err = status.ReadWield(held, status.WieldFacts{Slot: "main_hand", Unarmed: true}, map[string]int{"monk_level": 5})
+	s.Require().NoError(err)
+	s.Equal([]status.SourcedUse{
+		{Status: "martial_arts", Title: "Martial Arts", Use: status.Use{Ability: []effects.Value{status.Dex}, Dice: "1d6"}},
+	}, got, "an unarmed strike: no item, so shillelagh does not apply; the die from the numbers")
+
+	got, err = status.ReadWield(held, status.WieldFacts{Slot: "off_hand", Item: "dagger-1"}, nil)
+	s.Require().NoError(err)
+	s.Empty(got, "another weapon, not a monk weapon")
+}
+
+func (s *HostSuite) TestReadWieldRefusesADependsAnswer() {
+	_, err := status.ReadWield(s.holding(status.Data{ID: "heavy-handed"}), status.WieldFacts{Slot: "main_hand", Item: "club-1"}, nil)
+	s.EqualError(err, `status: "heavy-handed" cannot be read on the sheet: its "grip" on weapon depends: weapon_kind is missing`)
+}
+
+func (s *HostSuite) TestReadWieldNamesANumberItLacks() {
+	_, err := status.ReadWield(s.holding(status.Data{ID: "martial_arts"}), status.WieldFacts{Unarmed: true}, nil)
+	s.ErrorContains(err, `"martial_arts"`, "the die needs monk_level, which the numbers lack")
 }

@@ -242,3 +242,67 @@ func yesOrNo(b bool) effects.Value {
 	}
 	return No
 }
+
+// WieldFacts is the weapon attack being assembled, as the [Wield] question
+// needs it: the hand it is made from (Slot, [FacetSlot]), the weapon's item
+// id (Item, [FacetItem]; empty for an unarmed strike), whether it is an
+// unarmed strike ([FacetUnarmed]) and whether the weapon is a monk weapon
+// ([FacetMonkWeapon]). Every facet is set, an empty Slot or Item as the
+// empty value, so a status that asks after a hand or an item does not
+// apply to an attack made without one rather than depending on it.
+type WieldFacts struct {
+	Slot, Item          string
+	Unarmed, MonkWeapon bool
+}
+
+// SourcedUse is one status's [Use] for a weapon attack: the status, its
+// title, and its Use, filled.
+type SourcedUse struct {
+	Status, Title string
+	Use           Use
+}
+
+// ReadWield asks held [Wield] with facts and returns one [SourcedUse] per
+// status that applies, in the order held: each status's own Uses taken as
+// one ([UseOf]), filled from numbers with the numbers the status was given
+// over them ([FillFor]). It is ReadSheet's twin for the attack assembly,
+// which needs to see who offered what: [UseOf] over every answer merges
+// two statuses' offers (Martial Arts and Shillelagh on one club), and the
+// caller decides what two sources on one attack mean. It fails on an
+// answer that depends on a fact, naming the status, and on an answer that
+// does not fill.
+func ReadWield(held Held, facts WieldFacts, numbers map[string]int) ([]SourcedUse, error) {
+	answers, err := askSheet(held, effects.Event{Subject: Wield, Facts: effects.Facts{
+		FacetSlot:       effects.Value(facts.Slot),
+		FacetItem:       effects.Value(facts.Item),
+		FacetUnarmed:    yesOrNo(facts.Unarmed),
+		FacetMonkWeapon: yesOrNo(facts.MonkWeapon),
+	}}, numbers)
+	if err != nil {
+		return nil, err
+	}
+	var out []SourcedUse
+	var uses []Use
+	flush := func() {
+		if n := len(out); n > 0 {
+			out[n-1].Use = UseOf(uses)
+		}
+		uses = nil
+	}
+	for _, a := range answers {
+		if a.State != effects.Applies {
+			continue
+		}
+		said := Of[Use](a.Do)
+		if len(said) == 0 {
+			continue
+		}
+		if n := len(out); n == 0 || out[n-1].Status != a.Status {
+			flush()
+			out = append(out, SourcedUse{Status: a.Status, Title: TitleOf(held, a.Status)})
+		}
+		uses = append(uses, said...)
+	}
+	flush()
+	return out, nil
+}
