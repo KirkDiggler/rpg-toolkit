@@ -502,13 +502,21 @@ func (c *courier) keepersGone() []string {
 
 // endedResults is every status that ended in this call as the encounter
 // records a removed condition: the member, the status's ref and its link,
-// its title (or its name) and why it ended. A nil courier ended nothing.
+// its title (or its name) and why it ended. A fleeting status, gone
+// [generic.Done] without ever being held, is no removal and is left out. A
+// nil courier ended nothing.
 func (c *courier) endedResults() []encounter.ActivationResult {
 	if c == nil {
 		return nil
 	}
 	out := make([]encounter.ActivationResult, 0, len(c.gone))
 	for _, g := range c.gone {
+		if g.Gone.Why == generic.Done {
+			// A fleeting status did what it does and was never held: no
+			// sheet lost it, so there is no removal to record. Its giving
+			// and what it did are told ([Output.Acts]).
+			continue
+		}
 		out = append(out, encounter.ActivationResult{
 			Kind: encounter.ResultConditionRemoved,
 			Address: &encounter.ConditionAddress{

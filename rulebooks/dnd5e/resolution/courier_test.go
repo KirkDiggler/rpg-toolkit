@@ -414,7 +414,7 @@ func (s *CourierTestSuite) TestAFleetingStatusActsAndIsGone() {
 	s.True(out.Acts[0].Done.ForCaller)
 	s.Equal("flash", out.Acts[0].Status)
 	s.Empty(out.DirtyCharacters, "flash was never held")
-	s.Equal([][3]string{{heroID, status.RefOf("flash").String(), "done"}}, endedReasons(out))
+	s.Empty(endedReasons(out), "a status never held is no removal")
 }
 
 func (s *CourierTestSuite) TestAnUnpayableOfferAsksNobody() {
