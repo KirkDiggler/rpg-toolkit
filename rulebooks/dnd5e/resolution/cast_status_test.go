@@ -11,6 +11,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -300,4 +301,44 @@ func (s *CastStatusTestSuite) TestACastsChooserAnswersItsTargetsOffer() {
 
 	_, err = cast(nil)
 	s.Require().ErrorIs(err, ErrStepNotHere, "with no chooser the save's offer has nowhere to go")
+}
+
+// TestABrokenConcentrationClosesItsCastersArea: an area the cleric's
+// concentration keeps up stands in the world (the statuses path opens none
+// yet, cast_status.go); the cleric keeps Bless up. A blow that fails the
+// concentration save ends concentrating, and the cleric's area is closed
+// with it ([Output.ClosedAreas]), as the legacy path closes it (the blessed
+// hero swings: d20, Bless's d4, the dagger's d4, the save). A made save
+// closes nothing.
+func (s *CastStatusTestSuite) TestABrokenConcentrationClosesItsCastersArea() {
+	cast, err := s.castIn(spells.Bless, "bless-1", []string{heroID}, "", dice.NewRoller(), s.party(nil)...)
+	s.Require().NoError(err)
+	s.Require().Contains(links(statusesOf(cast, courierClericID)), status.ConcentratingID)
+
+	blow := func(faces ...int) *Output {
+		world := s.scenes.world()
+		world.SightAreas = []encounter.SightAreaData{fogCloudArea(courierClericID)}
+		roller := &facesRoller{faces: faces}
+		out, err := Resolve(s.ctx, &Input{
+			World: world, Participants: s.party(cast), Game: s.scenes.game,
+			Machine: NewStrike(&StrikeInput{
+				AttackerID: heroID, TargetID: courierClericID, Definition: dagger(), Chooser: takeEveryOffer{}, Roller: roller,
+			}),
+			Capabilities: encounter.Capabilities{
+				Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
+				Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+				Sheets: noSheetsAsked{}, Roller: roller, Actors: Actors,
+			},
+		})
+		s.Require().NoError(err)
+		s.Empty(roller.faces, "the script is spent")
+		return out
+	}
+
+	out := blow(18, 1, 3, 1)
+	s.NotContains(links(statusesOf(out, courierClericID)), status.ConcentratingID, "the failed save ends it")
+	s.Equal([]string{courierClericID}, out.ClosedAreas, "and the area it kept up closes")
+
+	out = blow(18, 1, 3, 20)
+	s.Empty(out.ClosedAreas, "a made save keeps the area")
 }

@@ -19,21 +19,36 @@ import (
 // concentration's caster opened any — a closure that ends nothing is not
 // reported — and never asks who is inside one, nor selects one by its spell.
 // Closed sources keep the order their concentration ended in, each once.
+//
+// ended is every caster whose hold ended, in order: on the legacy path the
+// maintainer of each concentration-ended fact, on the statuses path the
+// holder of each concentrating or spell_lasting that ended
+// ([courier.keepersGone]).
 func interactionAreas(
-	standing []encounter.SightAreaData, ended []dnd5eEvents.ConcentrationEndedEvent, outcome Outcome,
+	standing []encounter.SightAreaData, ended []string, outcome Outcome,
 ) (opened []encounter.SightAreaInput, closed []string) {
-	for _, fact := range ended {
-		if slices.Contains(closed, fact.MaintainerID) {
+	for _, caster := range ended {
+		if slices.Contains(closed, caster) {
 			continue
 		}
 		if slices.ContainsFunc(standing, func(area encounter.SightAreaData) bool {
-			return area.SourceID == fact.MaintainerID
+			return area.SourceID == caster
 		}) {
-			closed = append(closed, fact.MaintainerID)
+			closed = append(closed, caster)
 		}
 	}
 	if cast, ok := outcome.(CastOutcome); ok && cast.openedArea != nil {
 		opened = append(opened, *cast.openedArea)
 	}
 	return opened, closed
+}
+
+// maintainersOf is the maintainer of each concentration-ended fact, in
+// order.
+func maintainersOf(facts []dnd5eEvents.ConcentrationEndedEvent) []string {
+	out := make([]string, 0, len(facts))
+	for _, fact := range facts {
+		out = append(out, fact.MaintainerID)
+	}
+	return out
 }

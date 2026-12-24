@@ -450,6 +450,23 @@ func (c *courier) fireBack(ctx context.Context, asker heldSource, e generic.Even
 	return h.Answers, err
 }
 
+// keepersGone is the holder of each concentrating and spell_lasting that
+// ended in this call, in the order they ended: the casters whose holds
+// ended, whose areas end with them ([interactionAreas]). A nil courier
+// ended nothing.
+func (c *courier) keepersGone() []string {
+	if c == nil {
+		return nil
+	}
+	var out []string
+	for _, g := range c.gone {
+		if g.Gone.Status == status.ConcentratingID || g.Gone.Status == status.SpellLastingID {
+			out = append(out, g.Holder)
+		}
+	}
+	return out
+}
+
 // endedResults is every status that ended in this call as the encounter
 // records a removed condition: the member, the status's ref and its link,
 // its title (or its name) and why it ended. A nil courier ended nothing.

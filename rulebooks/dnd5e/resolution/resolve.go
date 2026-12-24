@@ -586,11 +586,12 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	// says whether there are any.
 	// A cast can open an area without ending concentration. Only closures
 	// need the standing set; avoid copying the world and its log otherwise.
+	keepers := append(maintainersOf(breaks.facts), cast.courier.keepersGone()...)
 	var standing []encounter.SightAreaData
-	if len(breaks.facts) > 0 {
+	if len(keepers) > 0 {
 		standing = enc.WorldView().SightAreas
 	}
-	opened, closed := interactionAreas(standing, breaks.facts, outcome)
+	opened, closed := interactionAreas(standing, keepers, outcome)
 
 	// R5: revoke everything granted, whether or not the machine succeeded.
 	tearErr := errors.Join(breaks.stop(ctx), heard.close(ctx), teardown())
