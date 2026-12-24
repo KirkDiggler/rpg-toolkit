@@ -97,6 +97,17 @@ func statusSourceRef(id string) core.Ref {
 	return core.Ref{Module: statusRefModule, Type: statusRefType, ID: id}
 }
 
+// statusOriginOfGiving is what a giving on the statuses path records it
+// came from: a table's sitting for the table's road (source is the
+// sitting's id), else the encounter's origin ([statusOriginOf]); the zero
+// origin, which records nothing, when neither names one.
+func statusOriginOfGiving(g encounter.GrantedStatus, road statusRoad, source string) status.Origin {
+	if road == statusFromTable {
+		return status.OriginOfTable(source)
+	}
+	return statusOriginOf(g.From)
+}
+
 // statusOriginOf is the rules' origin of the encounter's ([status.Origin]
 // of [encounter.StatusOrigin]), kind for kind: a prop, a member; the zero
 // origin for none. A kind the rules do not know passes through as written
@@ -738,12 +749,16 @@ func (m *Manager) giveStatuses(
 // answer to a verb, only the word giveStatusGroup uses inside itself.
 var errNotGiven = errors.New("session: a due status was not given")
 
+// statusRoad is the way a giving came: a line said, a creature's state, a
+// thing used, or a table game's sitting. A table's giving is given as a
+// line's is; it differs only in what it records it came from.
 type statusRoad uint8
 
 const (
 	statusFromLine statusRoad = iota
 	statusFromState
 	statusFromThing
+	statusFromTable
 )
 
 // giveStatusGroup gives the batch and answers whether any giving landed.
@@ -1007,12 +1022,11 @@ func (m *Manager) askGivingOnStatuses(
 		Member:   string(g.Member),
 		StatusID: g.Grant.ID,
 		SourceID: source,
-		Source:   statusSourceRef(g.Grant.ID),
 		// WHAT GAVE IT is recorded on the status ([status.FromHole]): the
-		// line's owner or the state's creature, as the encounter named it
-		// ([statusOriginOf]). Source stays the giving's address, which the
-		// rules require; From, when there is one, is what is recorded.
-		From:          statusOriginOf(g.From),
+		// line's owner or the state's creature, as the encounter named it,
+		// or the table's sitting ([statusOriginOfGiving]). No Source: the
+		// status is named by its id alone, never as its own origin.
+		From:          statusOriginOfGiving(g, road, source),
 		ApplicationID: application,
 		// A THING A PLAYER USED IS A CHOSEN GIVING: when every receiver
 		// would refuse it, the rules refuse it in their words

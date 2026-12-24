@@ -120,6 +120,9 @@ type tableScene struct {
 	live *actCapture
 	// logger, when set, is the host's logger.
 	logger *slog.Logger
+	// statusesLive, when set, hosts with statuses live
+	// ([session.Config.StatusesLive]).
+	statusesLive bool
 }
 
 func tableSiteText(t *testing.T, pairs ...string) string {
@@ -220,7 +223,7 @@ func (s *tableScene) manager() {
 	if s.live != nil {
 		acts = s.live
 	}
-	s.mgr, err = session.NewManager(&session.Config{
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: s.statusesLive,
 		Record: session.DiscardRecord{}, Acts: session.Told(acts), Seats: newFakeSeats(), Logger: s.logger,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: s.turnDriver(), Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
