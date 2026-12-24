@@ -230,12 +230,14 @@ func (s *CastActionTestSuite) TestBlessLifeStatesAndSameAddressReplacement() {
 const sightMemberKey = "member|"
 
 func (s *CastActionTestSuite) rememberedHero(world *encounter.EncounterData, state encounter.LocationState, pos spatial.Position) {
-	holding := world.Perception.Intel.Holdings[sightMemberKey+bardID][sightMemberKey+heroID]
+	// Sight testimony is filed on the default topic, "".
+	topics := world.Perception.Intel.Holdings[sightMemberKey+bardID][sightMemberKey+heroID]
+	holding := topics[""]
 	holding.CurrentVia = nil
 	var err error
 	holding.Payload, err = encounter.EncodeSightTestimony(encounter.SightTestimony{State: state, Position: pos})
 	s.Require().NoError(err)
-	world.Perception.Intel.Holdings[sightMemberKey+bardID][sightMemberKey+heroID] = holding
+	topics[""] = holding
 }
 
 func (s *CastActionTestSuite) TestBlessKnownSelfDyingAndMonsterPayOnce() {

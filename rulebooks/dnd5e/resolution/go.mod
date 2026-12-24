@@ -7,21 +7,21 @@ require (
 	github.com/KirkDiggler/rpg-toolkit/dice v0.3.2
 	github.com/KirkDiggler/rpg-toolkit/events v0.6.3
 	github.com/KirkDiggler/rpg-toolkit/mechanics/effects v0.9.2-0.20261224081010-939b2e834af9
-	github.com/KirkDiggler/rpg-toolkit/mind/perception v0.3.0
+	github.com/KirkDiggler/rpg-toolkit/mind/perception v0.4.0
 	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224101632-7f15f2949acd
-	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.188.0
-	github.com/KirkDiggler/rpg-toolkit/tools/spatial v0.16.1
+	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.348.3
+	github.com/KirkDiggler/rpg-toolkit/tools/spatial v0.17.0
 	github.com/stretchr/testify v1.11.1
 )
 
 require (
 	github.com/KirkDiggler/rpg-toolkit/game v0.1.0 // indirect
 	github.com/KirkDiggler/rpg-toolkit/mechanics/resources v0.3.1 // indirect
-	github.com/KirkDiggler/rpg-toolkit/mind/behavior v0.22.0 // indirect
-	github.com/KirkDiggler/rpg-toolkit/mind/machine v0.2.0 // indirect
+	github.com/KirkDiggler/rpg-toolkit/mind/behavior v0.34.2 // indirect
+	github.com/KirkDiggler/rpg-toolkit/mind/machine v0.4.1 // indirect
 	github.com/KirkDiggler/rpg-toolkit/play/clock v0.2.0 // indirect
-	github.com/KirkDiggler/rpg-toolkit/play/intel v0.4.0 // indirect
-	github.com/KirkDiggler/rpg-toolkit/play/record v0.3.0 // indirect
+	github.com/KirkDiggler/rpg-toolkit/play/intel v0.5.0 // indirect
+	github.com/KirkDiggler/rpg-toolkit/play/record v0.4.0 // indirect
 	github.com/KirkDiggler/rpg-toolkit/rpgerr v0.1.1 // indirect
 	github.com/KirkDiggler/rpg-toolkit/world v0.4.0 // indirect
 	github.com/davecgh/go-spew v1.1.1 // indirect
