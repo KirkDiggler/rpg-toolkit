@@ -1,0 +1,260 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package session
+
+import (
+	"context"
+	"slices"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// CastLastingSuite is a cast's lasting and concentration on the statuses
+// path (session-plan P9): statuses live, creatures holding statuses and no
+// condition. Session counts and ends nothing itself; the courier does
+// (spell_lasting and concentrating under the cast's link), and session
+// passes the link and the game and carries what ended.
+//
+// Declarations are compiled the way execution compiles them, as
+// [StatusesOnlyRunSuite] does: Afford's preview rows on the statuses path are
+// session-plan P5's.
+type CastLastingSuite struct {
+	suite.Suite
+	ctx        context.Context
+	chars      *strikeCharacters
+	encounters *strikeEncounters
+	sessions   *strikeSessions
+	mgr        *Manager
+}
+
+func TestCastLastingSuite(t *testing.T) { suite.Run(t, new(CastLastingSuite)) }
+
+func (s *CastLastingSuite) SetupTest() { s.ctx = context.Background() }
+
+// lastingCleric is a level-one cleric who knows Bless, with two first-level
+// slots.
+func lastingCleric() *character.Data {
+	return &character.Data{
+		ID: "cleric", PlayerID: "player-cleric", Name: "Cleric", Level: 1,
+		ClassID: classes.Cleric, RaceID: "human",
+		AbilityScores: shared.AbilityScores{
+			abilities.STR: 14, abilities.DEX: 10, abilities.CON: 14,
+			abilities.INT: 10, abilities.WIS: 16, abilities.CHA: 8,
+		},
+		HitPoints: 10, MaxHitPoints: 10, ProficiencyBonus: 2,
+		KnownSpells: []string{refs.Spells.Bless().String()},
+		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
+			resources.SpellSlotLevel1: {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
+		},
+	}
+}
+
+// launch launches the cleric and a fighter in a hall, statuses live, and
+// strips both stored sheets of conditions so every call takes the statuses
+// path. With fight, the two are in a fight, the cleric's turn up.
+func (s *CastLastingSuite) launch(fight bool) {
+	s.T().Helper()
+	s.chars = &strikeCharacters{byID: map[string]*character.Data{
+		"cleric": lastingCleric(), "ally": strikeFixtureFighter("ally"),
+	}}
+	s.encounters = &strikeEncounters{byID: map[string]*encounter.EncounterData{}}
+	s.sessions = &strikeSessions{byID: map[string]*SessionData{}}
+	mgr, err := NewManager(&Config{StatusesLive: true, StaleTargetPolicy: StaleTargetRefuse,
+		Record: DiscardRecord{}, Acts: DiscardActs{},
+		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+		Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
+		Sessions: s.sessions, Encounters: s.encounters, Characters: s.chars,
+	})
+	s.Require().NoError(err)
+	s.mgr = mgr
+	sc := scene{
+		Field: encounter.FieldInput{Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 8, 6)}},
+		Party: []sceneSeat{seatAt("cleric", 1, 1), seatAt("ally", 2, 1)},
+	}
+	if fight {
+		// A hostile keeps the fight standing: two allies alone are no sides.
+		sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("skeleton", refs.Monsters.Skeleton().String(), 6, 1)}
+	}
+	launchScene(s.T(), s.mgr, sc)
+	if fight {
+		authorTurnClock(s.T(), s.encounters.byID["sess"], []string{"cleric", "ally", "skeleton"}, 0)
+	}
+	for _, sheet := range s.chars.byID {
+		sheet.Conditions = nil
+	}
+	for i := range s.sessions.byID["sess"].NPCs {
+		s.sessions.byID["sess"].NPCs[i].Conditions = nil
+	}
+}
+
+// declaration is member's available offer for verb, as execution compiles it.
+func (s *CastLastingSuite) declaration(member string, verb Verb) Declaration {
+	s.T().Helper()
+	data, err := s.mgr.loadSessionData(s.ctx, "sess")
+	s.Require().NoError(err)
+	enc, err := s.mgr.loadWorld(s.ctx, data)
+	s.Require().NoError(err)
+	clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: encounter.MemberID(member)})
+	s.Require().NoError(err)
+	offers, err := s.mgr.compileOffersFor(s.ctx, enc, data, "sess", member, clock, s.mgr.loadActorSheet(s.ctx, member), verb)
+	s.Require().NoError(err)
+	for _, offer := range offers {
+		d := offer.declaration
+		if d.Verb == verb && d.Available && (verb != VerbCast || d.Spell != nil && d.Spell.Ref == refs.Spells.Bless().String()) {
+			return d
+		}
+	}
+	s.FailNow("no available offer", "%s has no %s offer", member, verb)
+	return Declaration{}
+}
+
+// bless has the cleric cast Bless on itself and the ally.
+func (s *CastLastingSuite) bless() {
+	s.T().Helper()
+	_, err := s.mgr.Cast(s.ctx, &CastInput{Session: "sess", Member: "cleric",
+		DeclarationID: s.declaration("cleric", VerbCast).ID, Targets: []string{"cleric", "ally"}})
+	s.Require().NoError(err)
+}
+
+// endTurn ends member's turn.
+func (s *CastLastingSuite) endTurn(member string) {
+	s.T().Helper()
+	_, err := s.mgr.EndTurn(s.ctx, &EndTurnInput{Session: "sess", Member: member,
+		DeclarationID: s.declaration(member, VerbEndTurn).ID})
+	s.Require().NoError(err)
+}
+
+// held is the sorted ids of what member's stored sheet holds.
+func (s *CastLastingSuite) held(member string) []string {
+	ids := make([]string, 0)
+	for _, d := range s.chars.byID[member].Statuses {
+		ids = append(ids, d.ID)
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// lasting is the cleric's stored spell_lasting, or nil.
+func (s *CastLastingSuite) lasting() *status.Data {
+	for _, d := range s.chars.byID["cleric"].Statuses {
+		if d.ID == status.SpellLastingID {
+			return &d
+		}
+	}
+	return nil
+}
+
+// setTurnsLeft writes n turns left on the cleric's stored lasting.
+func (s *CastLastingSuite) setTurnsLeft(n int) {
+	held := s.chars.byID["cleric"].Statuses
+	for i := range held {
+		if held[i].ID == status.SpellLastingID {
+			held[i].Have = map[string]int{"turns": n}
+		}
+	}
+}
+
+// concentratingRow is the cleric's turn row's Concentrating.
+func (s *CastLastingSuite) concentratingRow() bool {
+	s.T().Helper()
+	turn, err := s.mgr.Turn(s.ctx, &TurnInput{Session: "sess", Member: "cleric"})
+	s.Require().NoError(err)
+	for _, p := range turn.Participants {
+		if p.Member == "cleric" {
+			return p.Concentrating
+		}
+	}
+	s.FailNow("the cleric has no turn row")
+	return false
+}
+
+func (s *CastLastingSuite) TestACastGivesItsLastingAndConcentrationUnderItsLink() {
+	s.launch(true)
+	s.bless()
+	s.Equal([]string{"blessed", status.ConcentratingID, status.SpellLastingID}, s.held("cleric"))
+	s.Equal([]string{"blessed"}, s.held("ally"))
+	s.Require().NotNil(s.lasting())
+	link := s.lasting().Link
+	s.NotEmpty(link)
+	for _, member := range []string{"cleric", "ally"} {
+		for _, d := range s.chars.byID[member].Statuses {
+			s.Equal(link, d.Link, "%s's %s is under the cast's link", member, d.ID)
+		}
+	}
+}
+
+func (s *CastLastingSuite) TestACastsDurationCountsTheCastersTurnEnds() {
+	s.launch(true)
+	s.bless()
+	s.Require().NotNil(s.lasting())
+	s.Equal(11, s.lasting().Have["turns"], "Bless's ten turns and the casting turn's end")
+
+	s.endTurn("cleric")
+	s.Equal(10, s.lasting().Have["turns"], "the cleric's own turn end counts")
+	s.endTurn("ally")
+	s.Equal(10, s.lasting().Have["turns"], "another's turn end does not")
+}
+
+func (s *CastLastingSuite) TestTheLastTurnEndEndsTheCastOnEveryone() {
+	s.launch(true)
+	s.bless()
+	s.setTurnsLeft(1)
+	s.endTurn("cleric")
+	s.Empty(s.held("cleric"), "the lasting expired, and its link took concentration and the cleric's bless")
+	s.Empty(s.held("ally"), "and the ally's bless")
+}
+
+func (s *CastLastingSuite) TestAFightsEndEndsTheCastsLasting() {
+	s.launch(true)
+	s.bless()
+	_, err := s.mgr.Dissolve(s.ctx, &DissolveInput{Session: "sess", Member: "cleric", Cause: ByDecision()})
+	s.Require().NoError(err)
+	s.Empty(s.held("cleric"), "the fight's end ends the lasting, and its link everything under it")
+	s.Empty(s.held("ally"))
+}
+
+func (s *CastLastingSuite) TestASecondConcentrationEndsTheFirst() {
+	s.launch(true)
+	s.bless()
+	first := s.lasting().Link
+	s.endTurn("cleric")
+	s.endTurn("ally")
+	s.bless()
+	for _, member := range []string{"cleric", "ally"} {
+		for _, d := range s.chars.byID[member].Statuses {
+			s.NotEqual(first, d.Link, "%s holds nothing of the first cast", member)
+		}
+	}
+	s.Equal([]string{"blessed", status.ConcentratingID, status.SpellLastingID}, s.held("cleric"), "the second cast is whole")
+	s.Equal([]string{"blessed"}, s.held("ally"))
+}
+
+func (s *CastLastingSuite) TestARestEndsALasting() {
+	s.launch(false)
+	s.bless()
+	s.Require().NotNil(s.lasting())
+	_, err := s.mgr.Rest(s.ctx, &RestInput{Session: "sess", Kind: RestShort, Resters: []Rester{{Member: "cleric"}}})
+	s.Require().NoError(err)
+	s.Empty(s.held("cleric"), "a rest ends the lasting, and its link everything under it")
+	s.Empty(s.held("ally"))
+}
+
+func (s *CastLastingSuite) TestTheTurnRowReadsConcentrationFromTheStatuses() {
+	s.launch(true)
+	s.False(s.concentratingRow())
+	s.bless()
+	s.True(s.concentratingRow(), "concentrating is held on the statuses path; no condition says so")
+}

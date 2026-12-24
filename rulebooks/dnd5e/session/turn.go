@@ -232,7 +232,7 @@ func (m *Manager) participantsFor(
 		}
 		view := participation.views[key]
 
-		concentrating, err := m.concentrating(ctx, kinds[key], key)
+		concentrating, err := m.concentratingNow(ctx, kinds[key], key)
 		if err != nil {
 			return nil, err
 		}

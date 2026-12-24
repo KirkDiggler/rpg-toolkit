@@ -1749,6 +1749,68 @@ type CharacterState struct {
 
 	// ProficiencyBonus is the character's proficiency bonus.
 	ProficiencyBonus int `json:"proficiency_bonus"`
+
+	// Statuses are the rows the sheet shows for the statuses the character
+	// holds, one per status in the order held (the rulebook's view of them,
+	// status.View). Empty until session reads sheets from statuses
+	// (session-plan P3), and while the character holds none.
+	Statuses []StatusRow `json:"statuses,omitempty"`
+}
+
+// StatusRow is one line a sheet shows for one status its holder holds. Every
+// string is the rulebook's own; this seam names no status and authors no
+// text. A twin of the rulebook's row rather than the row itself (S2).
+type StatusRow struct {
+	// Ref is the status's reference, "dnd5e:statuses:<id>", for the
+	// rulebook's statuses and a site's alike.
+	Ref string `json:"ref"`
+
+	// Title is what a player is shown for the status: its title, or its id
+	// when it has none.
+	Title string `json:"title"`
+
+	// Detail is the status's longer words, empty when it has none.
+	Detail string `json:"detail,omitempty"`
+
+	// Giver is who gave the status, empty when the giving named nobody.
+	Giver string `json:"giver,omitempty"`
+
+	// Have is what each of the status's resources has left, by resource
+	// name; nil when it has none.
+	Have map[string]int `json:"have,omitempty"`
+
+	// Does is what the status's effects do, one entry per effect that does
+	// something, as "<effect>: <words>".
+	Does []string `json:"does,omitempty"`
+}
+
+// StatusPreviewRow is one status's answer to an action a declaration offers,
+// as the actor knows it: what the status would do to the action, and whether
+// it applies. Every string is the rulebook's own (S2).
+//
+// ROWS NEVER GRANT OR REFUSE, as [EffectRow]s do not: a declaration's
+// Available and Why are decided without them, execution never reads them,
+// and they are not selector material.
+type StatusPreviewRow struct {
+	// Holder is the member who holds the status.
+	Holder string `json:"holder"`
+
+	// Ref is the status's reference, "dnd5e:statuses:<id>".
+	Ref string `json:"ref"`
+
+	// Title is what a player is shown for the status.
+	Title string `json:"title"`
+
+	// State is the status's answer: applies, does not apply, or depends on a
+	// fact the actor does not know.
+	State EffectState `json:"state"`
+
+	// Does is what the status would do, in the rulebook's words, joined by
+	// ", ".
+	Does string `json:"does,omitempty"`
+
+	// Why is the rulebook's reason for State.
+	Why string `json:"why,omitempty"`
 }
 
 // MonsterState is what a spawned NPC reports about itself.
@@ -2295,6 +2357,22 @@ type TargetCandidate struct {
 	// actor has not sighted it holding anything. They never change
 	// Available.
 	HeldEffects []EffectRow `json:"held_effects,omitempty"`
+
+	// StatusRows are the actor's own statuses' answers with this candidate
+	// as the target (session-plan P5). Empty until session reads the
+	// preview's status rows, and on every declaration but an attack's.
+	StatusRows []StatusPreviewRow `json:"status_rows,omitempty"`
+
+	// HeldStatusRows are the answers of the statuses the actor SAW this
+	// candidate hold, to being attacked (session-plan P5). Empty when the
+	// actor saw it hold none, and until session reads them.
+	HeldStatusRows []StatusPreviewRow `json:"held_status_rows,omitempty"`
+
+	// OthersStatusRows are the answers of the statuses the actor saw anyone
+	// else hold that hear this candidate attacked, a protector's, each
+	// naming its holder (session-plan P5). Empty when there are none, and
+	// until session reads them.
+	OthersStatusRows []StatusPreviewRow `json:"others_status_rows,omitempty"`
 
 	// Approach is the cell the attacker's own walk THIS TURN ends on within
 	// the weapon's reach of this candidate, and in sight of it
