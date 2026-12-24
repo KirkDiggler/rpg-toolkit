@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // EquipInput is one equipment change on one persisted character: equip ItemID
@@ -45,6 +46,11 @@ type EquipInput struct {
 	// member is in a fight, and whose turn it is, are the encounter's to
 	// answer and the session's to ask; this entry is told.
 	Fight *Turn
+
+	// Game is the game the participants' held statuses are loaded from,
+	// built by the host's session. Nil loads none, and refuses a
+	// participant that holds statuses ([ErrNoGame]).
+	Game *status.Game
 }
 
 // EquipOutput is the changed record and what the change moved.
@@ -154,6 +160,7 @@ func equipOn(
 		Roller:       refusingRoller{},
 		// Strict: this entry writes the sheet back, so a dropped effect would
 		// be persisted as a deletion.
+		Game: in.Game,
 	})
 	if err != nil {
 		return nil, err

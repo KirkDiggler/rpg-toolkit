@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // DeathSaveInput is the persisted character and authoritative d20 for one
@@ -27,6 +28,11 @@ type DeathSaveInput struct {
 	// Roller is required and is threaded to character.MakeDeathSave unchanged.
 	// No default randomness is substituted for missing session wiring.
 	Roller dice.Roller
+
+	// Game is the game the participants' held statuses are loaded from,
+	// built by the host's session. Nil loads none, and refuses a
+	// participant that holds statuses ([ErrNoGame]).
+	Game *status.Game
 }
 
 // DeathSaveOutput contains the changed record and the root rulebook's complete
@@ -96,6 +102,7 @@ func deathSaveOn(
 		Roller:       refusingRoller{},
 		// The zero value is deliberately strict. This operation writes the
 		// sheet back, so dropping an unreadable effect would persist deletion.
+		Game: in.Game,
 	})
 	if err != nil {
 		return nil, err

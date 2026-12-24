@@ -44,12 +44,21 @@ func (s *GameInputsTestSuite) blessed() Participant {
 	return Participant{Character: data}
 }
 
+// TestParticipation holds Participation to loading what is held, not only
+// to accepting a game: a status the game does not know is refused by name,
+// which only a load can find.
 func (s *GameInputsTestSuite) TestParticipation() {
 	_, err := Participation(s.ctx, &ParticipationInput{Participants: []Participant{s.blessed()}})
 	s.Require().ErrorIs(err, ErrNoGame)
 	out, err := Participation(s.ctx, &ParticipationInput{Participants: []Participant{s.blessed()}, Game: s.game})
 	s.Require().NoError(err)
 	s.Len(out.Members, 1)
+
+	unknown := s.blessed()
+	unknown.Character.Statuses = []status.Data{{ID: "nobody_wrote_this"}}
+	_, err = Participation(s.ctx, &ParticipationInput{Participants: []Participant{unknown}, Game: s.game})
+	s.Require().ErrorIs(err, ErrBadParticipant)
+	s.ErrorContains(err, "nobody_wrote_this")
 }
 
 func (s *GameInputsTestSuite) TestHealingAndKnownTargetsAndStabilization() {

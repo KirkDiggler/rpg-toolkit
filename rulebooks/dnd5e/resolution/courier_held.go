@@ -90,6 +90,32 @@ func loadCourier(cast *Participants, game *status.Game) error {
 	return nil
 }
 
+// loadCourierCollecting is [loadCourier] for an attach that may collect
+// refusals ([attachAllInput.Refusals]): with refusals nil it is
+// loadCourier, and aborts; otherwise a participant whose statuses will not
+// load (or who holds statuses with no game) is appended to refusals and
+// dropped from cast, as a sheet that will not attach is, and the rest load.
+//
+// Errors: loadCourier's, only when refusals is nil.
+func loadCourierCollecting(cast *Participants, game *status.Game, refusals *[]ParticipantRefusal) error {
+	if refusals == nil {
+		return loadCourier(cast, game)
+	}
+	kept := cast.order[:0:0]
+	for _, id := range cast.order {
+		one := &Participants{characters: cast.characters, monsters: cast.monsters, order: []string{id}}
+		if err := loadCourier(one, game); err != nil {
+			*refusals = append(*refusals, ParticipantRefusal{Member: id, Reason: err})
+			delete(cast.characters, id)
+			delete(cast.monsters, id)
+			continue
+		}
+		kept = append(kept, id)
+	}
+	cast.order = kept
+	return loadCourier(cast, game)
+}
+
 // load gives each participant's saved statuses again from the courier's
 // game, in cast order.
 //

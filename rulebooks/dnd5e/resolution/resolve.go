@@ -877,6 +877,13 @@ func attachAllLocal(ctx context.Context, surf *surface, in *attachAllInput) (*Pa
 		cast.order = append(cast.order, id)
 	}
 
+	if err := loadCourierCollecting(cast, in.Game, in.Refusals); err != nil {
+		return nil, err
+	}
+	if cast.courier != nil {
+		cast.courier.roller, cast.courier.bus = in.Roller, surf.inner
+		cast.courier.dealDamage = cast.courier.dealStatusDamage
+	}
 	return cast, nil
 }
 

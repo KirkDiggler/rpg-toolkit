@@ -10,6 +10,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // PreflightInput is the cast an interaction would be given.
@@ -27,6 +28,11 @@ type PreflightInput struct {
 	// their refs. Silently using a real roller here would let a preflight consume
 	// randomness the interaction it is predicting has not spent yet.
 	Roller dice.Roller
+
+	// Game is the game the participants' held statuses are loaded from,
+	// built by the host's session. Nil loads none, and refuses a
+	// participant that holds statuses ([ErrNoGame]).
+	Game *status.Game
 }
 
 // PreflightOutput is what would go wrong.
@@ -128,6 +134,7 @@ func preflightOn(ctx context.Context, in *PreflightInput, surf *surface) (*Prefl
 		Participants:    in.Participants,
 		Roller:          in.Roller,
 		Refusals:        &refusals,
+		Game:            in.Game,
 	}); err != nil {
 		// Unreachable while Refusals is set — the attach reports per
 		// participant and returns no error of its own — so this refuses rather
