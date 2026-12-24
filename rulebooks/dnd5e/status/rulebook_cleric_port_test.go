@@ -75,10 +75,10 @@ func clericChoice(forWhat effects.Value, answer effects.Value) effects.Event {
 	return event(status.Choice, facts{status.FacetFor: forWhat, status.FacetChoice: answer})
 }
 
-// clericAttacked is the cleric attacked by a creature within 30 feet that
-// it sees, or not.
+// clericAttacked is an attack on the cleric going ahead, by a creature
+// within 30 feet that it sees, or not.
 func clericAttacked(seen effects.Value) effects.Event {
-	return event(status.Attacked, facts{status.FacetSeen: seen, status.FacetWithin30ft: status.Yes, status.FacetReach: status.Melee})
+	return event(status.AttackProceeds, facts{status.FacetSeen: seen, status.FacetWithin30ft: status.Yes, status.FacetReach: status.Melee})
 }
 
 // clericHit is the cleric hit by a creature it sees, within 5 feet or not.
@@ -142,16 +142,26 @@ func (s *ClericPortSuite) TestWardingFlareOffersBeforeTheRoll() {
 	s.Empty(asked(cleric, event(status.Attack, facts{status.FacetSeen: status.Yes})), "not on its own attacks")
 }
 
+// The flare is offered once the attack proceeds, never on attacked, where
+// a ward may still stop the attack and the reaction would be spent on
+// nothing.
+func (s *ClericPortSuite) TestWardingFlareWaitsForTheAttackToProceed() {
+	cleric := s.give(clericFlare, nil)
+	seen := facts{status.FacetSeen: status.Yes, status.FacetWithin30ft: status.Yes, status.FacetReach: status.Melee}
+	s.Empty(asked(cleric, event(status.Attacked, seen)), "attacked: a ward may still stop it")
+	s.Equal([]status.Do{clericFlareOffer}, asked(cleric, event(status.AttackProceeds, seen)))
+}
+
 func (s *ClericPortSuite) TestWardingFlareNeedsToSeeTheAttacker() {
 	cleric := s.give(clericFlare, nil)
 	s.Empty(asked(cleric, clericAttacked(status.No)), "fog: not offered")
 	s.Equal(effects.DoesNotApply, cleric.Ask(clericAttacked(status.No))[0].State)
 
 	near := facts{status.FacetWithin30ft: status.Yes}
-	unknown := cleric.Ask(event(status.Attacked, near))
+	unknown := cleric.Ask(event(status.AttackProceeds, near))
 	s.Equal(effects.Depends, unknown[0].State)
 	s.Equal("seen is missing", unknown[0].Why)
-	s.Empty(asked(cleric, event(status.Attacked, near)), "unknown sight: not offered")
+	s.Empty(asked(cleric, event(status.AttackProceeds, near)), "unknown sight: not offered")
 }
 
 // "Within 30 feet" is FacetWithin30ft: a seen attacker at range within it
@@ -163,7 +173,7 @@ func (s *ClericPortSuite) TestWardingFlareReachesThirtyFeet() {
 		if within30 != "" {
 			f[status.FacetWithin30ft] = within30
 		}
-		return event(status.Attacked, f)
+		return event(status.AttackProceeds, f)
 	}
 	s.Equal([]status.Do{clericFlareOffer}, asked(cleric, at(status.Yes)), "thirty feet")
 	s.Empty(asked(cleric, at(status.No)), "thirty-one feet")

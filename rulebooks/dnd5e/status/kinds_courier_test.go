@@ -178,7 +178,7 @@ func (s *CourierSuite) TestFillForReadsTheGiving() {
 	}}
 	g, err := status.NewGame(&status.GameInput{Rulebook: []status.Status{warded}})
 	s.Require().NoError(err)
-	st := given(s.T(), g, "warded", map[string]any{"save_dc": 13, "word": "halt"})
+	st := given(s.T(), g, "warded", map[string]any{"save_dc": 13})
 	dos := asked(status.Held{st}, event(status.Attacked, nil))
 
 	filled, err := status.FillFor(st, dos, nil)

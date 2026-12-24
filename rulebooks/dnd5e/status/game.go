@@ -101,9 +101,19 @@ type GiveOutput struct {
 // Give fills the holes of the status called in.ID from in.With, reads it,
 // and sizes each resource written with From by the number of that name in
 // in.With (see [GivenNumbers]). It fails on a nil input, on an id the game
-// does not have, on a hole or a resource's From that With leaves empty, and on whatever [Decode] refuses once the holes are
-// filled (such as a word given where a number goes); each error but the
-// first two starts with the id.
+// does not have, on a hole or a resource's From that With leaves empty, on
+// whatever [Decode] refuses once the holes are filled (such as a word given
+// where a number goes), and on a key of With the status has no use for;
+// each error but the first two starts with the id.
+//
+// A key of With is used when it fills a hole, sizes a resource (From), or
+// names a number an effect reads (a Do's AmountFrom, DCFrom and the rest,
+// or a Change's From), since a number given is read over the event's
+// ([FillFor]). Any other key is refused: a key silently ignored is how a
+// typo ("save_dcc") hides. [GiverHole] is the one key every giving may
+// carry whether or not the status reads it: the courier puts the giver on
+// every giving, it is what the given event names as the giver (a recast by
+// the same caster), and [View] shows it.
 func (g *Game) Give(in *GiveInput) (*GiveOutput, error) {
 	if in == nil {
 		return nil, errors.New("status: a giving needs an input")
@@ -136,6 +146,9 @@ func give(text []byte, with map[string]any) (Status, error) {
 	}
 	st, err := Decode(out)
 	if err != nil {
+		return Status{}, err
+	}
+	if err := unused(text, st, with); err != nil {
 		return Status{}, err
 	}
 	numbers := GivenNumbers(Status{Given: with})
@@ -672,4 +685,34 @@ func (g *Game) WithSite(site map[string]json.RawMessage) (*Game, error) {
 		out.written[id] = slices.Clone(site[id])
 	}
 	return out, nil
+}
+
+// unused refuses a key of with that the status written as text has no use
+// for (see [Game.Give]); st is it decoded.
+func unused(text []byte, st Status, with map[string]any) error {
+	used := map[string]bool{GiverHole: true, LinkHole: true}
+	for _, m := range hole.FindAllSubmatch(text, -1) {
+		used[string(m[1])] = true
+	}
+	for _, r := range st.Resources {
+		used[r.From] = true
+	}
+	for _, effect := range st.Effects {
+		for _, d := range effect.Do {
+			for _, name := range numbersRead(d) {
+				used[name] = true
+			}
+		}
+		for _, amounts := range []map[string]pools.Amount{effect.Drain, effect.Fill} {
+			for _, a := range amounts {
+				used[a.From] = true
+			}
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(with)) {
+		if !used[key] {
+			return fmt.Errorf("given %q, which the status has no hole, resource or number for", key)
+		}
+	}
+	return nil
 }
