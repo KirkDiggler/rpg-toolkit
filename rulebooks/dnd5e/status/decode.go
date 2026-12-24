@@ -304,7 +304,7 @@ var (
 		FacetCritical: yesNo, FacetOpportunity: yesNo, FacetOffHand: yesNo, FacetUnarmed: yesNo,
 		FacetMonkWeapon: yesNo, FacetShield: yesNo, FacetWithin5ft: yesNo, FacetWithin30ft: yesNo, FacetHalved: yesNo, FacetHolderSeen: yesNo,
 		FacetTargetAlly: yesNo, FacetBesideHolder: yesNo, FacetHarms: yesNo, FacetToZero: yesNo,
-		FacetRadiant: yesNo, FacetYourTurn: yesNo,
+		FacetRadiant: yesNo, FacetYourTurn: yesNo, FacetForced: yesNo,
 	}
 )
 
@@ -370,6 +370,13 @@ func checkDoValues(d Do) error {
 				return err
 			}
 		}
+	case Obscures:
+		return one("veil", d.Veil, wordSet(VeilHeavy, VeilDarkness, VeilMagicalDarkness))
+	case SeesThrough:
+		if d.Feet < 0 {
+			return fmt.Errorf("feet cannot be %d", d.Feet)
+		}
+		return one("veil", d.Veil, wordSet(VeilHeavy, VeilDarkness, VeilMagicalDarkness, VeilAny))
 	}
 	return nil
 }

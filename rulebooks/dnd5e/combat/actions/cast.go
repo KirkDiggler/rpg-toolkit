@@ -324,8 +324,7 @@ type CastEffect struct {
 // no-op: it would mint a row at the door that delivered nothing, which is the
 // affordance-with-nothing-behind-it this stack keeps finding.
 func (p CastProfile) Validate() error {
-	maintenance, err := effects.DescribeMaintenance(&effects.DescribeMaintenanceInput{Parts: p.Maintenance})
-	if err != nil {
+	if _, err := effects.DescribeMaintenance(&effects.DescribeMaintenanceInput{Parts: p.Maintenance}); err != nil {
 		return fmt.Errorf("cast maintenance: %w", err)
 	}
 	if p.Casting != nil {
@@ -379,12 +378,14 @@ func (p CastProfile) Validate() error {
 		}
 	}
 
-	if p.Area != nil && p.Area.ObscuresSight {
-		if p.Area.Footprint.Origin != AreaOriginPoint || p.Area.Footprint.Shape != AreaRadius ||
-			!maintenance.Concentration || p.Save != nil || p.Attack != nil || p.Healing != nil ||
+	if p.Area != nil && p.Area.Place != nil {
+		if p.Area.Footprint.Origin != AreaOriginPoint || p.Save != nil || p.Attack != nil || p.Healing != nil ||
 			p.Stabilize || len(p.Damage) > 0 || len(p.DamageIfInjured) > 0 || len(p.Effects) > 0 ||
 			p.Move != nil || len(p.Options) > 0 || p.Area.Catches != AreaCatchesEveryone {
-			return fmt.Errorf("sight-obscuring area requires only a point-centred radius and concentration")
+			return fmt.Errorf("a cast that opens a place requires a footprint at a point and gives nothing else: what the place does is its status's")
+		}
+		if p.Concentrating == nil && p.Lasting == nil {
+			return fmt.Errorf("a cast that opens a place needs concentrating or lasting under its link, or nothing ever closes the place")
 		}
 	}
 
@@ -456,7 +457,7 @@ func (p CastProfile) Validate() error {
 			return fmt.Errorf("stabilization requires an unopposed touch cast without other effects or concentration")
 		}
 	}
-	if len(p.Damage) == 0 && len(p.DamageIfInjured) == 0 && len(p.Effects) == 0 && p.Healing == nil && !p.Stabilize && (p.Area == nil || !p.Area.ObscuresSight) {
+	if len(p.Damage) == 0 && len(p.DamageIfInjured) == 0 && len(p.Effects) == 0 && p.Healing == nil && !p.Stabilize && (p.Area == nil || p.Area.Place == nil) {
 		return fmt.Errorf("cast must declare damage, a delivered condition, healing, or stabilization")
 	}
 	if len(p.Damage) > 0 {
@@ -547,6 +548,10 @@ func (p CastProfile) Clone() CastProfile {
 	}
 	if p.Area != nil {
 		area := *p.Area
+		if p.Area.Place != nil {
+			place := p.Area.Place.Clone()
+			area.Place = &place
+		}
 		clone.Area = &area
 	}
 	if p.Move != nil {

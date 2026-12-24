@@ -207,7 +207,34 @@ const (
 	// with FacetAttacker naming the creature whose reach it is. A [Stop]
 	// answer here means the move provokes nothing from that creature.
 	LeavingReach effects.Subject = "leaving_reach"
+
+	// Sight is the question "how does the holder bear on sight?". Asked of
+	// a place, its answers are [Obscures]: what the place takes away from
+	// sight. Asked of a creature, they are [SeesThrough]: which veils it
+	// sees through, and how far. [ReadVeils] asks both.
+	Sight effects.Subject = "sight"
+
+	// Entered is heard by a place (see the package doc) when a creature enters it:
+	// a step of a walk that ends in the place from outside it, with the
+	// part [PartOccupant] naming the creature and FacetForced Yes when it
+	// was moved rather than walked. It is heard inside the walk's step, so
+	// an offer on what it gives may pause the walk.
+	Entered effects.Subject = "entered"
+	// Left is [Entered] mirrored: heard by a place when a creature in it
+	// leaves it, with the same part and facts.
+	Left effects.Subject = "left"
+	// OccupantTurnStart is heard by a place when a creature standing in it
+	// starts its turn, after the creature's own [TurnStart], with the part
+	// [PartOccupant] naming it. It is heard at a turn's boundary, which
+	// cannot pause: an offer on what it gives is passed over.
+	OccupantTurnStart effects.Subject = "occupant_turn_start"
 )
+
+// PartOccupant is the part an occupant event ([Entered], [Left],
+// [OccupantTurnStart]) names: the creature that entered, left, or starts
+// its turn in the place. A place's step reaches it with To "occupant"
+// (a burning floor's [Apply] of its marker).
+const PartOccupant = "occupant"
 
 // The facts 5e names about an event. An event carries every one that
 // applies; an effect's "when" names only the ones it cares about. A "when"
@@ -355,6 +382,10 @@ const (
 	// FacetRollKind is which d20 was rolled, on Rolled: RollAttack,
 	// RollSave or RollCheck.
 	FacetRollKind effects.Facet = "roll_kind"
+	// FacetForced is Yes on [Entered] and [Left] when the occupant was
+	// moved (shoved, pulled, relocated) rather than walked, and No when it
+	// walked.
+	FacetForced effects.Facet = "forced"
 )
 
 // Ability is one of the six scores. It is a fact's value.
@@ -479,7 +510,7 @@ var (
 		SaveResult, RollResult, Choice, effects.Ends,
 		FightStart, FightEnd, RunEnd, Relocated, Lapsed, DroppedToZero, Initiative, MaxHitPoints,
 		Can, Appearance, Wield, Rolled, OtherAttacked, LeavingReach, Targeted, effects.Taken,
-		Hurt, DeclaresAttack)
+		Hurt, DeclaresAttack, Sight, Entered, Left, OccupantTurnStart)
 	facets = wordSet(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType,
 		FacetWeapon, FacetMode, FacetEnemyBesideTarget, FacetAllyBesideTarget, FacetArmored, FacetSeen,
 		FacetTargetMarked, FacetTargetHurt, FacetSpell, FacetSave, FacetRoll, FacetChoice, FacetFor,
@@ -487,7 +518,7 @@ var (
 		FacetCritical, FacetOpportunity, FacetOffHand, FacetUnarmed, FacetWeaponKind, FacetMonkWeapon,
 		FacetItem, FacetSlot, FacetShield, FacetWithin5ft, FacetWithin30ft, FacetHalved, FacetTarget, FacetAttacker, FacetBy,
 		FacetHolderSeen, FacetTargetAlly, FacetBesideHolder, FacetHarms, FacetToZero,
-		FacetYourTurn, FacetWhat, FacetCount, FacetRollKind, FacetRadiant)
+		FacetYourTurn, FacetWhat, FacetCount, FacetRollKind, FacetRadiant, FacetForced)
 )
 
 // wordSet is the words given, as a set.

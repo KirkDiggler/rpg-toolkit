@@ -109,17 +109,58 @@ func (s *AreaSuite) TestAFootprintMustBeAShapeSomebodyCanStandIn() {
 		s.Require().Error(err)
 		s.Contains(err.Error(), "unknown area projection")
 	})
-	s.Run("half-populated membership is refused", func() {
-		err := areaProfile(func(p *actions.CastProfile) { p.Area.MembershipRef = "dnd5e:conditions:in_fog" }).Validate()
-		s.Require().ErrorContains(err, "requires both ref and name")
-	})
-	s.Run("membership without sight obstruction is refused", func() {
-		err := areaProfile(func(p *actions.CastProfile) {
-			p.Area.MembershipRef = "dnd5e:conditions:in_fog"
-			p.Area.MembershipName = "In Fog"
-		}).Validate()
-		s.Require().ErrorContains(err, "requires an obscuring area")
-	})
+}
+
+// placeProfile is a cast that opens a place and does nothing else, as Fog
+// Cloud does, with mutate applied.
+func placeProfile(mutate func(p *actions.CastProfile)) actions.CastProfile {
+	p := actions.CastProfile{
+		RangeFeet: 120,
+		Target:    actions.CastTargetArea,
+		Area: &actions.CastArea{
+			Footprint: actions.Footprint{Shape: actions.AreaRadius, SizeFeet: 20, Origin: actions.AreaOriginPoint},
+			Catches:   actions.AreaCatchesEveryone,
+			Place:     &actions.PlaceGiving{Status: actions.StatusGiving{ID: "fog_cloud"}, Anchor: actions.PlaceAnchorPoint, Told: "In Fog"},
+		},
+		Concentrating: &actions.StatusGiving{ID: "concentrating"},
+	}
+	if mutate != nil {
+		mutate(&p)
+	}
+	return p
+}
+
+// A cast's place is the whole of what it does: it names a status, stands at
+// the footprint's point, gives nothing else, and has a keeper to close it.
+func (s *AreaSuite) TestACastThatOpensAPlace() {
+	s.Require().NoError(placeProfile(nil).Validate(), "a place is a consequence of its own")
+	s.Require().NoError(placeProfile(func(p *actions.CastProfile) {
+		p.Concentrating, p.Lasting = nil, &actions.StatusGiving{ID: "spell_lasting"}
+	}).Validate(), "lasting alone closes it")
+
+	for name, tc := range map[string]struct {
+		mutate func(p *actions.CastProfile)
+		want   string
+	}{
+		"no status":     {func(p *actions.CastProfile) { p.Area.Place.Status.ID = "" }, "names no id"},
+		"an anchor":     {func(p *actions.CastProfile) { p.Area.Place.Anchor = "caster" }, `unknown anchor "caster"`},
+		"damage beside": {func(p *actions.CastProfile) { p.Damage = []damage.Damage{{Dice: "1d6", Type: damage.Fire}} }, "gives nothing else"},
+		"not at a point": {func(p *actions.CastProfile) {
+			p.Area.Footprint = actions.Footprint{Shape: actions.AreaRadius, SizeFeet: 10, Origin: actions.AreaOriginCaster}
+		}, "gives nothing else"},
+		"no keeper": {func(p *actions.CastProfile) { p.Concentrating = nil }, "or nothing ever closes the place"},
+	} {
+		err := placeProfile(tc.mutate).Validate()
+		s.Require().Error(err, name)
+		s.Contains(err.Error(), tc.want, name)
+	}
+
+	d := placeProfile(nil)
+	clone := d.Clone()
+	clone.Area.Place.Status.ID = "changed"
+	clone.Area.Place.Told = "changed"
+	s.Equal("fog_cloud", d.Area.Place.Status.ID, "a clone shares no place")
+	s.Equal("In Fog", d.Area.Place.Told)
 }
 
 // TestASubCellFootprintIsNotRefusedHere, and the absence is deliberate.

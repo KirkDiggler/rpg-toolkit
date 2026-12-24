@@ -124,7 +124,7 @@ func (s *FromSuite) TestAGivingFromSomethingThatIsNotAnOriginIsRefused() {
 func (s *FromSuite) TestParseOriginReadsWhatStringWrites() {
 	for _, o := range []status.Origin{
 		status.OriginOfRef(blessSpell), status.OriginOfProp("wall/gate-wall/span/1"), status.OriginOfMember("m:1"),
-		status.OriginOfTable("table-7:night/2"),
+		status.OriginOfTable("table-7:night/2"), status.OriginOfPlace("the-mad-king/kitchen/fire-pit"),
 	} {
 		back, err := status.ParseOrigin(o.String())
 		s.Require().NoError(err)

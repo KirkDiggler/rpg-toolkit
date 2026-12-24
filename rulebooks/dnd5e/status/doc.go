@@ -108,5 +108,18 @@
 // a door a player chose, in words, before anything is paid
 // ([Game.RefusesGiving]); "ignored" is no longer a word.
 //
+// A place is a holder that is not a creature (rpg-project#1932): a
+// stretch of the map that a cast opens (Fog Cloud's cloud, under the
+// cast's link) or a site places, holding statuses as a creature does.
+// Its statuses are given, saved, loaded and ended as a creature's are; a
+// place has no sheet, and nothing asked of a place reads one. Where the
+// place is, and who stands in it, is the encounter's and is never stored;
+// what it holds is the host's, beside the sheets. What a place does is its
+// statuses' effects: an [Obscures] answer on [Sight] takes sight away, as
+// far as an observer's [SeesThrough] does not counter it ([ReadVeils]);
+// steps heard on the occupant events ([Entered], [Left],
+// [OccupantTurnStart]) reach the creature with To [PartOccupant]; and what
+// a site's place gives a creature records [OriginPlace].
+//
 // [kept-status run record]: https://github.com/KirkDiggler/rpg-toolkit/blob/main/rulebooks/dnd5e/knowledge/runs/2026-12-10-a-status-can-be-kept-up-by-its-giver.md
 package status

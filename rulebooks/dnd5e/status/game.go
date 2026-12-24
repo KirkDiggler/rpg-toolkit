@@ -639,16 +639,17 @@ var homes = map[string][]effects.Subject{
 	"base": {ArmorClass}, "cannot": {Can}, "use": {Wield}, "crit_range": {Attack},
 	"leave_at": {Damaged, DroppedToZero, SaveResult, RollResult, Choice}, "compelled": {Sheet},
 	"become": {Sheet}, "resistance": {Damaged}, "immunity": {Damaged}, "vulnerability": {Damaged}, "reroll": {Damage},
+	"obscures": {Sight}, "sees_through": {Sight},
 }
 
 // answerKinds are the kinds that answer a question rather than ask the
 // courier to do something. A show is an answer when it has does or drawn.
 var answerKinds = wordSet("mode", "bonus", "resistance", "immunity", "vulnerability", "auto_fail",
-	"become", "reroll", "cannot", "base", "use", "crit_range", "leave_at", "compelled")
+	"become", "reroll", "cannot", "base", "use", "crit_range", "leave_at", "compelled", "obscures", "sees_through")
 
 // questions are the events that are only ever asked, never heard: a step
 // on one is never carried out.
-var questions = wordSet(ArmorClass, Sheet, Speed, AbilityScore, MaxHitPoints, Initiative, Can, Appearance, Wield, Damaged)
+var questions = wordSet(ArmorClass, Sheet, Speed, AbilityScore, MaxHitPoints, Initiative, Can, Appearance, Wield, Damaged, Sight)
 
 // onQuestions is what is wrong with an effect or ending of w that is meant
 // to happen on a question, which is asked and never heard: a drain or fill
