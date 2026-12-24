@@ -277,6 +277,14 @@ func (m *Manager) compileOffersFor(
 		}
 	}
 
+	// The verb's game: what the member's and the roster's holds are read with
+	// ([readsStatuses]) and what resolution is handed; nil while statuses are
+	// not live.
+	game, err := m.statusesGame(data)
+	if err != nil {
+		return nil, fmt.Errorf("member %q: %w", member, err)
+	}
+
 	var activations []compiledOffer
 	if requested[VerbActivate] {
 		var err error
@@ -304,7 +312,7 @@ func (m *Manager) compileOffersFor(
 		if err != nil {
 			return nil, err
 		}
-		menu, err := readSpeakMenu(ctx, enc, data, member, has)
+		menu, err := m.readSpeakMenu(ctx, enc, data, member, has)
 		if err != nil {
 			return nil, err
 		}
@@ -324,15 +332,11 @@ func (m *Manager) compileOffersFor(
 	var (
 		resolutionCast     []resolution.Participant
 		dependencyFailures []resolutionDependencyFailure
-		game               *status.Game
 	)
 	if requested[VerbAttack] || requested[VerbCast] {
 		readied, err := sheet.ToData()
 		if err != nil {
 			return nil, fmt.Errorf("member %q: %w: %v", member, ErrBadCharacter, err)
-		}
-		if game, err = m.statusesGame(data); err != nil {
-			return nil, fmt.Errorf("member %q: %w", member, err)
 		}
 		resolutionCast, dependencyFailures = m.compileResolutionCast(ctx, data, game, roster, readied)
 	}
@@ -352,7 +356,7 @@ func (m *Manager) compileOffersFor(
 	var move compiledOffer
 	if requested[VerbMove] {
 		var err error
-		move, err = buildMoveOffer(sessionID, member, sheet)
+		move, err = buildMoveOffer(sessionID, member, sheet, game)
 		if err != nil {
 			return nil, err
 		}
@@ -722,7 +726,10 @@ func (m *Manager) buildDeathSaveOffer(
 // Move has no fixed price until a path is chosen, so Available answers only
 // whether ANY step at all is still possible — one cell, five feet, the
 // smallest unit this grid has — and Remaining is the actual feet left.
-func buildMoveOffer(session, member string, sheet *character.Character) (compiledOffer, error) {
+//
+// What holds the member is read from its statuses or its conditions as
+// [readsStatuses] says for game ([characterStatuses]).
+func buildMoveOffer(session, member string, sheet *character.Character, game *status.Game) (compiledOffer, error) {
 	id, variant, err := selectorIDFor(session, member, VerbMove, SlotNone, nil, nil, "", "")
 	if err != nil {
 		return compiledOffer{}, err
@@ -739,12 +746,12 @@ func buildMoveOffer(session, member string, sheet *character.Character) (compile
 	// HELD (rpg-project#990): what a held effect takes away is unavailable
 	// whatever the budget says, and says what holds them, in the verb's own
 	// sentence.
-	held, err := sheet.CannotMove()
+	heldBy, err := cannotMoveOf(sheet, game)
 	if err != nil {
 		return compiledOffer{}, fmt.Errorf("move offer %q: %w: %v", member, ErrBadCharacter, err)
 	}
-	if held.CannotMove {
-		refusal := &CannotMoveError{Member: member, HeldBy: held.Sources}
+	if len(heldBy) > 0 {
+		refusal := &CannotMoveError{Member: member, HeldBy: heldBy}
 		why := Shortfall{Reason: ShortfallHeld, Text: refusal.Error()}
 		decl.Why = &why
 		// Selecting it anyway is refused with the hold, not as stale.
@@ -924,6 +931,10 @@ type speakMenu struct {
 
 	// lines is the menu, in target order and then authored order.
 	lines []speakLine
+
+	// game is the game the speaker's and the creatures' holds are read with
+	// ([readsStatuses]); nil while statuses are not live.
+	game *status.Game
 }
 
 // speakLine is one (target, option) pair on the menu.
@@ -934,17 +945,18 @@ type speakLine struct {
 }
 
 // forSpeaker keeps prop options even when the member cannot address a creature.
-// The hold only explains a row if there is nothing left to offer.
+// The hold only explains a row if there is nothing left to offer. What holds
+// the speaker is read as [readsStatuses] says for the menu's game.
 func (m speakMenu) forSpeaker(sheet *character.Character) (speakMenu, *CannotSpeakError) {
 	if sheet != nil {
-		if held, err := sheet.CannotSpeak(); err == nil && held.CannotSpeak {
-			props := speakMenu{witnesses: m.witnesses}
+		if heldBy, err := cannotSpeakOf(sheet, m.game); err == nil && len(heldBy) > 0 {
+			props := speakMenu{witnesses: m.witnesses, game: m.game}
 			for _, line := range m.lines {
 				if line.prop != "" {
 					props.lines = append(props.lines, line)
 				}
 			}
-			return props, &CannotSpeakError{Member: sheet.GetID(), HeldBy: held.Sources}
+			return props, &CannotSpeakError{Member: sheet.GetID(), HeldBy: heldBy}
 		}
 	}
 	return m, nil
@@ -1074,10 +1086,16 @@ const InteractionReach = 3
 // A CREATURE THE COMPOSITION CANNOT ANSWER FOR FAILS THE READ rather than
 // being skipped: that would mean its sight and its roster disagree about who
 // is in the room, which is a defect to surface, not to paper over.
-func readSpeakMenu(
+func (m *Manager) readSpeakMenu(
 	ctx context.Context, enc *encounter.Encounter, data *SessionData, member string, has []encounter.HasKey,
 ) (speakMenu, error) {
 	near, props, err := speakUniverse(enc, member)
+	if err != nil {
+		return speakMenu{}, err
+	}
+	// The game a creature's hold is read with ([readsStatuses]): none while
+	// statuses are not live.
+	game, err := m.statusesGame(data)
 	if err != nil {
 		return speakMenu{}, err
 	}
@@ -1087,6 +1105,7 @@ func readSpeakMenu(
 	}
 
 	menu := speakMenu{
+		game:      game,
 		witnesses: make([]string, 0, len(near)),
 		targets:   make([]targetPreflight, 0, len(near)),
 	}
@@ -1121,7 +1140,7 @@ func readSpeakMenu(
 				lines = append(lines, o)
 			}
 		}
-		if len(lines) == 0 || cannotAnswerHint(ctx, data, string(id)) {
+		if len(lines) == 0 || cannotAnswerHint(ctx, data, string(id), game) {
 			continue
 		}
 		menu.targets = append(menu.targets, targetPreflight{member: string(id), available: true})
@@ -1149,12 +1168,12 @@ func readSpeakMenu(
 // Only authored creatures carry lines. The door is the rule; the offer is a
 // hint. If we cannot read this creature's hold, keep its lines in the offer
 // and let the door answer when a line is tried.
-func cannotAnswerHint(ctx context.Context, data *SessionData, id string) bool {
+func cannotAnswerHint(ctx context.Context, data *SessionData, id string, game *status.Game) bool {
 	record, ok := npcSheet(data, id)
 	if !ok {
 		return false
 	}
-	held, err := monsterHeldReads(ctx, id, record)
+	held, err := monsterHeldReads(ctx, id, record, game)
 	return err == nil && len(held.cannotSpeak) != 0
 }
 
@@ -1530,4 +1549,39 @@ func attackSlotRank(slot Slot) int {
 	default:
 		return 4
 	}
+}
+
+// cannotMoveOf is what takes moving away from the character, by name, in
+// the order held: from its statuses or its conditions, as [readsStatuses]
+// says for game. Empty when it may move.
+func cannotMoveOf(sheet *character.Character, game *status.Game) ([]string, error) {
+	read, err := characterStatuses(sheet, game)
+	if err != nil {
+		return nil, err
+	}
+	if read != nil {
+		return read.heldReads().cannotMove, nil
+	}
+	held, err := sheet.CannotMove()
+	if err != nil {
+		return nil, err
+	}
+	return held.Sources, nil
+}
+
+// cannotSpeakOf is what takes speaking away from the character, by name, in
+// the order held, read as [cannotMoveOf] reads moving.
+func cannotSpeakOf(sheet *character.Character, game *status.Game) ([]string, error) {
+	read, err := characterStatuses(sheet, game)
+	if err != nil {
+		return nil, err
+	}
+	if read != nil {
+		return read.heldReads().cannotSpeak, nil
+	}
+	held, err := sheet.CannotSpeak()
+	if err != nil {
+		return nil, err
+	}
+	return held.Sources, nil
 }

@@ -308,7 +308,7 @@ func (s *SheetSeamSuite) TestATraitWithNoDescriptorIsRefusedNotTold() {
 	s.placeMonster("gob-1", refs.Monsters.Goblin().String())
 	block := &s.data.NPCs[len(s.data.NPCs)-1]
 
-	_, err := bonusDisengageOf(block, func(core.Ref) (string, bool) { return "", false })
+	_, err := bonusDisengageOf(block, func(core.Ref) (string, bool) { return "", false }, nil)
 	s.ErrorIs(err, ErrUnknownContent)
 }
 

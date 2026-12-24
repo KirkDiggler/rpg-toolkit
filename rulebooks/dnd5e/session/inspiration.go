@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -97,11 +98,19 @@ func (m *Manager) inspirationCandidates(
 		return nil, err
 	}
 
+	// The verb's game, kept on its standing seam: what a sheet's hold is read
+	// with ([readsStatuses]); none while statuses are not live.
+	var game *status.Game
+	if seam, ok := standing.(standingSeam); ok {
+		if game, err = seam.statusGame(); err != nil {
+			return nil, fmt.Errorf("inspiration offers: %w", err)
+		}
+	}
 	for i := range allies {
 		if !allies[i].available {
 			continue
 		}
-		held, err := m.holdsInspiration(ctx, string(allies[i].member))
+		held, err := m.holdsInspiration(ctx, string(allies[i].member), game)
 		if err != nil {
 			return nil, fmt.Errorf("inspiration offers: %w", err)
 		}
@@ -127,7 +136,10 @@ func (m *Manager) inspirationCandidates(
 // to a question about a character sheet that does not exist. A sheet that
 // exists but cannot be read, or whose stored conditions cannot be read, is an
 // error: "we could not check" is not "they hold none".
-func (m *Manager) holdsInspiration(ctx context.Context, member string) (bool, error) {
+//
+// When [readsStatuses] says so for game, the die is the inspired status among
+// the ones the sheet holds ([status.Find], by id, loading nothing).
+func (m *Manager) holdsInspiration(ctx context.Context, member string, game *status.Game) (bool, error) {
 	data, err := m.sheetsFor(nil).load(ctx, "ally", member)
 	if err != nil {
 		if errors.Is(err, ErrNoCharacter) {
@@ -135,5 +147,10 @@ func (m *Manager) holdsInspiration(ctx context.Context, member string) (bool, er
 		}
 		return false, err
 	}
-	return conditions.HoldsRef(data.Conditions, refs.Conditions.Inspired())
+	inspired := refs.Conditions.Inspired()
+	if readsStatuses(game, len(data.Conditions) > 0) {
+		_, held := status.Find(data.Statuses, inspired.ID)
+		return held, nil
+	}
+	return conditions.HoldsRef(data.Conditions, inspired)
 }

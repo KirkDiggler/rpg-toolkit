@@ -14,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // loadEncounter is [encounter.LoadEncounter], the one call this package
@@ -210,11 +211,10 @@ func (m *Manager) rosterFrom(ctx context.Context, enc *encounter.Encounter, data
 			// every other player's row reads only what this viewer captured by
 			// sight, never the sheet.
 			if id == in.Member {
-				seenAs, seenErr := loaded.SeenAs()
+				shown, seenErr := m.ownShown(data, loaded)
 				if seenErr != nil {
 					return nil, fmt.Errorf("roster: character %q: %w: %v", id, ErrBadCharacter, seenErr)
 				}
-				shown := statusShownFrom(seenAs)
 				projected.StatusActivityRef, projected.StatusVisualRefs = shown.Activity, shown.Visuals
 			} else {
 				observed := observedPresentation[id]
@@ -1070,4 +1070,40 @@ func projectWatchZones(zones []encounter.WatchZone) []WatchZone {
 		out = append(out, WatchZone{Watcher: string(z.Watcher), Cells: z.Cells})
 	}
 	return out
+}
+
+// ownShown is what a player's body shows because of what they hold, read off
+// their own sheet: from their statuses ([status.ReadSheet]'s Seen) or their
+// conditions, as [readsStatuses] says for the session's game.
+func (m *Manager) ownShown(data *SessionData, sheet *character.Character) (encounter.StatusShown, error) {
+	game, err := m.statusesGame(data)
+	if err != nil {
+		return encounter.StatusShown{}, err
+	}
+	read, err := characterStatuses(sheet, game)
+	if err != nil {
+		return encounter.StatusShown{}, err
+	}
+	if read != nil {
+		return shownOf(read.read.Seen), nil
+	}
+	seenAs, err := sheet.SeenAs()
+	if err != nil {
+		return encounter.StatusShown{}, err
+	}
+	return statusShownFrom(seenAs), nil
+}
+
+// shownOf is how a sheet's statuses say it is seen, as the encounter takes
+// it: the activity of the first of Body (the one that plays) and every Drawn
+// visual in order, as [statusShownFrom] reads the conditions' answer.
+func shownOf(seen status.Seen) encounter.StatusShown {
+	var shown encounter.StatusShown
+	if len(seen.Body) > 0 {
+		shown.Activity = seen.Body[0].Activity
+	}
+	for _, drawn := range seen.Drawn {
+		shown.Visuals = append(shown.Visuals, drawn.Visual)
+	}
+	return shown
 }

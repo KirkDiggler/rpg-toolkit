@@ -1020,7 +1020,7 @@ func (m *Manager) speakRowOnTheWorldClock(
 	if err != nil {
 		return nil, err
 	}
-	menu, err := readSpeakMenu(ctx, enc, data, member, has)
+	menu, err := m.readSpeakMenu(ctx, enc, data, member, has)
 	if err != nil {
 		return nil, err
 	}

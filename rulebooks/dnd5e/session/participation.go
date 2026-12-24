@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // LifeState is the provider-derived combat life state projected by session.
@@ -76,14 +77,16 @@ func (s standingSeam) participation(
 	// carry: what each member is holding. A compulsion is a condition on a
 	// sheet, and the sheet is already in hand — fetching it again would be a
 	// second snapshot free to disagree with the one the life state came from.
-	compelled := make(map[string]bool, len(members))
-	for id, stored := range storedConditionsOf(characters, nil) {
-		compelled[id] = holdsCompulsion(stored)
-	}
-
 	game, err := s.statusGame()
 	if err != nil {
 		return nil, err
+	}
+	compelled := make(map[string]bool, len(members))
+	for _, participant := range characters {
+		if participant.Character != nil {
+			c := participant.Character
+			compelled[c.ID] = compelledHeld(c.Conditions, c.Statuses, game)
+		}
 	}
 	characterParticipation, err := participationOf(s.ctx, &resolution.ParticipationInput{
 		Participants: characters,
@@ -277,6 +280,9 @@ func encounterParticipation(
 // loader that produced it, whatever the layer above decides to do. See
 // [encounterParticipation], and [commandedIn], which keeps the same rule for
 // the driver's own lookup.
+//
+// A sheet [readsStatuses] reads from its statuses is asked [compelledHeld]'s
+// other way instead.
 func holdsCompulsion(stored []json.RawMessage) bool {
 	commanded := refs.Conditions.Commanded()
 	for _, raw := range stored {
@@ -296,4 +302,16 @@ func projectDeathSaveProgress(in *character.DeathSaveProgress) *DeathSaveProgres
 		SuccessesNeeded: in.SuccessesNeeded, FailuresRemaining: in.FailuresRemaining,
 		Stabilized: in.Stabilized, Dead: in.Dead,
 	}
+}
+
+// compelledHeld is whether a sheet holds a compulsion: the commanded status
+// among its statuses ([status.Find], by id, loading nothing) when
+// [readsStatuses] says so for game, and a Commanded among its conditions
+// ([holdsCompulsion]) otherwise.
+func compelledHeld(stored []json.RawMessage, statuses []status.Data, game *status.Game) bool {
+	if readsStatuses(game, len(stored) > 0) {
+		_, held := status.Find(statuses, refs.Conditions.Commanded().ID)
+		return held
+	}
+	return holdsCompulsion(stored)
 }
