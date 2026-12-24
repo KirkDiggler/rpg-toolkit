@@ -237,6 +237,41 @@ func choicesOf(offers []status.Offer) []Choice {
 	return out
 }
 
+// selfTold is whether a yes to the offer by made is told by what it does,
+// as chooser's own beat, so that no taking is told ahead of it: the
+// offering status, held by chooser, answers the yes ([status.Choice] with
+// facts, the answer's For and choice among them) with a
+// [status.MakeAttack], which the chooser makes and which is told as its
+// own attack (the opportunity attack's swing). It reads the status's
+// effects, never its name, and is decided before the yes is fired, so a
+// taking that is told rides a pause inside what the yes does.
+func (c *courier) selfTold(by heldSource, chooser string, facts generic.Facts) bool {
+	if by.Holder != chooser {
+		return false
+	}
+	for _, st := range c.heldBy(by.Holder) {
+		if st.Name != by.Status || st.Link != by.Link {
+			continue
+		}
+		for _, e := range st.Effects {
+			if !slices.Contains(e.On, status.Choice) || !answersFacts(e.When, facts) {
+				continue
+			}
+			if slices.ContainsFunc(e.Do, func(do status.Do) bool { _, swing := do.(status.MakeAttack); return swing }) {
+				return true
+			}
+		}
+		return false
+	}
+	return false
+}
+
+// answersFacts is whether an effect with whens answers facts: it has no
+// When, or one of them covers facts.
+func answersFacts(whens []generic.When, facts generic.Facts) bool {
+	return len(whens) == 0 || slices.ContainsFunc(whens, func(w generic.When) bool { return w.Covers(facts) })
+}
+
 // offerLabel is what o is called as a player picks it: its Label, or its
 // For when it has none.
 func offerLabel(o status.Offer) string {
@@ -406,8 +441,9 @@ func (c *courier) askOf(by heldSource, chooser string, e generic.Event) Ask {
 // choice is heard before the payment so a status that pays from its own
 // pool, and is emptied by it, still hears the answer it was given. What
 // both bring back is returned.
-// A yes is recorded first as the reactor's act ([TakenOffer]); a no is no
-// act.
+// A yes is recorded as the reactor's act ([TakenOffer]), ahead of what the
+// answer does, unless what it does is itself told as the chooser's own beat
+// ([selfTold]); a no is no act.
 func (c *courier) answer(ctx context.Context, by heldSource, offer status.Offer, chooser string, yes bool,
 	at courierEvent,
 ) ([]sourced, error) {
@@ -417,7 +453,7 @@ func (c *courier) answer(ctx context.Context, by heldSource, offer status.Offer,
 	}
 	facts[status.FacetFor] = offer.For
 	facts[status.FacetChoice] = pick(yes, status.Yes, status.No)
-	if yes {
+	if yes && !c.selfTold(by, chooser, facts) {
 		c.acts = append(c.acts, StatusAct{Holder: by.Holder, Status: by.Status, Taken: &TakenOffer{
 			By: chooser, Ref: status.RefOf(by.Status).String(), Name: c.titleOf(by), For: string(offer.For),
 			Label: offerLabel(offer),

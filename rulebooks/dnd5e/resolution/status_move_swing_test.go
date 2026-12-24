@@ -124,3 +124,19 @@ func (s *MoveStatusTestSuite) TestAStormOfferWithChoicesInsideAnOpportunityAttac
 		})
 	}
 }
+
+// TestAnOpportunityAttackTakenTellsTheSwingAndNoTaking: the hero leaves the
+// ally's reach and the ally takes its opportunity attack. What the yes does
+// is a swing by the ally ([status.MakeAttack]), told as the ally's own
+// attack, so no taking is told ahead of it; the hero's Warding Flare, taken
+// inside that swing, imposes disadvantage and is told as taken.
+func (s *MoveStatusTestSuite) TestAnOpportunityAttackTakenTellsTheSwingAndNoTaking() {
+	flare := status.Data{ID: "warding_flare", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1}}
+	s.game = status.RulebookGame()
+	out, err := s.run(s.flaredStep(&facesRoller{faces: []int{16, 4, 1, 1, 1}}, nil),
+		s.fighting(heroID, 1, flare), s.fighting(allyID, 1), s.fighting(courierClericID, 1))
+	s.Require().NoError(err)
+	s.Require().Len(s.moved(out).Reactions, 1, "the ally's swing is told as its own")
+	s.Equal([]StatusAct{taken(heroID, "warding_flare", "Warding Flare", "warding flare", "Warding Flare")}, takenOffers(out),
+		"the flare is told taken; the opportunity attack is not told a second time")
+}

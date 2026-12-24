@@ -448,3 +448,31 @@ func (s *CastStatusTestSuite) TestAResumedCastsChooserAnswersTheOffersAfterTheAn
 	s.Equal(PauseStatusOffer, again.Posed.Kind)
 	s.Equal(allyID, again.Posed.Ask.Audience)
 }
+
+// TestAResistanceTakenOnASaveIsTold: Bane's target holds Resistance and the
+// cast's chooser takes it on her save; the call's acts tell it once, and a
+// declined one tells nothing.
+func (s *CastStatusTestSuite) TestAResistanceTakenOnASaveIsTold() {
+	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.Bane, SpellSaveDC: castStatusDC})
+	cast := func(chooser StatusChooser) *Output {
+		machine, err := NewAction(&ActionInput{ApplicationID: "bane-1", Definition: *d, AttackerID: courierClericID,
+			TargetIDs: []string{heroID}, Roller: facedRoller{d20: 2, other: 1}, Chooser: chooser})
+		s.Require().NoError(err)
+		party := s.party(nil)
+		party[0] = s.scenes.member(heroID, status.Data{ID: "resistance"})
+		out, err := s.scenes.resolveWith(machine, facedRoller{d20: 2, other: 1}, party...)
+		s.Require().NoError(err)
+		return out
+	}
+
+	var taken []string
+	for _, act := range cast(takeEveryOffer{}).Acts {
+		if act.Taken != nil {
+			taken = append(taken, act.Taken.By+" "+act.Taken.Ref+" "+act.Taken.Label)
+		}
+	}
+	s.Equal([]string{heroID + " " + status.RefOf("resistance").String() + " Resistance"}, taken)
+	for _, act := range cast(decliningChooser{}).Acts {
+		s.Nil(act.Taken, "a declined offer is no act")
+	}
+}

@@ -122,7 +122,7 @@ func statusCheckDone(cast *Participants, f *frozenCheckStatus) (*CheckOutput, er
 		IsNat1: t.Die.Face == 1, IsNat20: t.Die.Face == 20,
 		AutoFailed: c.autoFailed(t), Calculation: t.Die.Calc,
 	}
-	out := &CheckOutput{Result: result, Applied: f.Applied, Calculation: t.Die.Calc}
+	out := &CheckOutput{Result: result, Applied: f.Applied, Calculation: t.Die.Calc, Acts: c.statusActs()}
 	var err error
 	out.DirtyCharacter, out.DirtyCharacters, err = checkDirty(cast, f.CheckerID)
 	if err != nil {
@@ -157,7 +157,10 @@ func statusCheckPose(cast *Participants, f *frozenCheckStatus, err error) (*Chec
 	if err := c.writeBack(cast); err != nil {
 		return nil, err
 	}
-	out := &CheckOutput{Posed: &Pause{Kind: PauseStatusOffer, Ask: ask, Cost: stop.cost, Frozen: raw}, Applied: f.Applied}
+	out := &CheckOutput{
+		Posed:   &Pause{Kind: PauseStatusOffer, Ask: ask, Cost: stop.cost, Frozen: raw},
+		Applied: f.Applied, Acts: c.statusActs(),
+	}
 	out.DirtyCharacter, out.DirtyCharacters, err = checkDirty(cast, f.CheckerID)
 	if err != nil {
 		return nil, err

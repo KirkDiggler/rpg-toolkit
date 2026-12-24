@@ -152,8 +152,19 @@ type CheckOutput struct {
 	// presence law: every other field on this struct is the zero value when
 	// this is set, and this is nil when the check ran to a finished result.
 	// Set only when the checker holds an offer (Guidance is the first) —
-	// every check without one finishes exactly as it does today.
+	// every check without one finishes exactly as it does today. The
+	// statuses path's pause also carries the route, the sheets written back
+	// before it and [CheckOutput.Acts].
 	Posed *Pause
+
+	// Acts is every act a held status's step asked for in this call, in
+	// order, as [Output.Acts]: an offer taken ([TakenOffer]: a Guidance,
+	// Resistance or Bardic Inspiration a chooser took, told once, by the call
+	// that heard the answer, the immediate one or the resume), and any other
+	// act a step asked for. Set on a finished check and on a pause alike: a
+	// resume that hears a yes and then stops on the next offer tells the yes
+	// on that pause. Empty on the legacy path, and the ordinary case.
+	Acts []StatusAct
 }
 
 // MakeCheck is the lawful way to make an ability check for a stored character:
