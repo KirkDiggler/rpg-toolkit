@@ -92,7 +92,8 @@ type CheckInput struct {
 	Game *status.Game
 
 	// Chooser answers a status's offer made during this check on the
-	// statuses path (Guidance's die); nil takes every offer it can pay.
+	// statuses path (Guidance's die). An offer it does not answer, or any when
+	// it is nil, pauses the check ([CheckOutput.Posed], [PauseStatusOffer]).
 	Chooser StatusChooser
 }
 

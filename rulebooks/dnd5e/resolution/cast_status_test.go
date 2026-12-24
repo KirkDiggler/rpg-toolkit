@@ -276,8 +276,8 @@ func endedWho(out *Output) [][2]string {
 // [NewAction] answers the offers a cast's saves make. Bane's target holds
 // Resistance: with a chooser that takes, the cast does not pause and the
 // die is spent; with one that declines, the die is kept. With none, the
-// cast is refused as before: its save is thrown inside a hearing that
-// cannot pause ([ErrStepNotHere]).
+// cast pauses at the save's offer ([PauseStatusOffer]); the host says who
+// chooses.
 func (s *CastStatusTestSuite) TestACastsChooserAnswersItsTargetsOffer() {
 	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.Bane, SpellSaveDC: castStatusDC})
 	cast := func(chooser StatusChooser) (*Output, error) {
@@ -299,8 +299,69 @@ func (s *CastStatusTestSuite) TestACastsChooserAnswersItsTargetsOffer() {
 	s.Nil(out.Posed)
 	s.Contains(links(statusesOf(out, heroID)), "resistance", "declined, the die is kept")
 
-	_, err = cast(nil)
-	s.Require().ErrorIs(err, ErrStepNotHere, "with no chooser the save's offer has nowhere to go")
+	out, err = cast(nil)
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Posed, "with no chooser the cast pauses at the save's offer")
+	s.Equal(PauseStatusOffer, out.Posed.Kind)
+}
+
+// TestResistanceOnACastsSavePausesThenTakesOrDeclines: Bane at a hero
+// holding Resistance, cast with no chooser, pauses at the hero's save after
+// its die; the answer resumes the cast from the frozen save. Taken, the
+// d4 joins the save and the die is spent; declined, it is kept; either way
+// the cast lands Bane on the hero and the cleric concentrates.
+func (s *CastStatusTestSuite) TestResistanceOnACastsSavePausesThenTakesOrDeclines() {
+	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.Bane, SpellSaveDC: castStatusDC})
+	roller := facedRoller{d20: 2, other: 1}
+	party := func() []Participant {
+		party := s.party(nil)
+		party[0] = s.scenes.member(heroID, status.Data{ID: "resistance"})
+		return party
+	}
+	pause := func() *Output {
+		machine, err := NewAction(&ActionInput{ApplicationID: "bane-1", Definition: *d, AttackerID: courierClericID,
+			TargetIDs: []string{heroID}, Roller: roller})
+		s.Require().NoError(err)
+		out, err := s.scenes.resolveWith(machine, roller, party()...)
+		s.Require().NoError(err)
+		s.Require().NotNil(out.Posed, "the save's offer pauses the cast")
+		s.Equal(PauseStatusOffer, out.Posed.Kind)
+		s.Equal(heroID, out.Posed.Ask.Audience, "the saver is asked")
+		s.Empty(out.Saved, "nothing is told while the save is open")
+		h, err := readFrozen(out.Posed.Frozen)
+		s.Require().NoError(err)
+		var f frozenCastStatus
+		s.Require().NoError(decodeState(h, &f))
+		s.Equal(castPhaseSave, f.Phase, "frozen at the save, the die thrown")
+		s.Require().NotNil(f.Save)
+		s.Equal(stageRolled, f.Save.Stage)
+		return out
+	}
+	answer := func(a Answer) (*Output, *ContestOutcome) {
+		machine, err := Resume(&ResumeInput{Pause: *pause().Posed, Answer: a, Roller: roller})
+		s.Require().NoError(err)
+		out, err := s.scenes.resolveWith(machine, roller, party()...)
+		s.Require().NoError(err)
+		s.Require().Nil(out.Posed)
+		outcome, ok := out.Outcome.(CastOutcome)
+		s.Require().True(ok)
+		s.Require().Len(outcome.Targets, 1)
+		s.Require().NotNil(outcome.Targets[0].Save)
+		return out, outcome.Targets[0].Save
+	}
+
+	taken, takenSave := answer(Take(""))
+	s.Equal(2, takenSave.Save.Result.Roll, "the frozen die is not thrown again")
+	s.Contains(refsOf(takenSave.Save.Result.Calculation), status.RefOf("resistance").String(), "the d4 joins")
+	s.NotContains(links(statusesOf(taken, heroID)), "resistance", "the die is spent")
+	s.Contains(links(statusesOf(taken, heroID)), "baned")
+
+	declined, declinedSave := answer(Decline())
+	s.Equal(takenSave.Save.Result.Total-1, declinedSave.Save.Result.Total, "declined, the d4 does not join")
+	s.NotContains(refsOf(declinedSave.Save.Result.Calculation), status.RefOf("resistance").String())
+	s.Contains(links(statusesOf(declined, heroID)), "resistance", "the die is kept")
+	s.Contains(links(statusesOf(declined, heroID)), "baned")
+	s.Contains(links(statusesOf(declined, courierClericID)), status.ConcentratingID)
 }
 
 // TestABrokenConcentrationClosesItsCastersArea: an area the cleric's

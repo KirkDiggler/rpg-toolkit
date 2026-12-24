@@ -185,6 +185,39 @@ func ResumeCheck(ctx context.Context, in *CheckResumeInput) (*CheckOutput, error
 	return resumeCheckOn(ctx, in, newSurface(events.NewEventBus()))
 }
 
+// readLegacyCheck reads and checks a check the legacy path froze into
+// frozen: its price, the answer, the die, the calculation, the offers.
+//
+// Errors: a price or a state that is not a check's ([ErrBadFrozen]); an
+// answer the offer does not accept, or an offer that is not the checker's
+// ([ErrNotOffered]).
+func readLegacyCheck(h frozenHeader, in *CheckResumeInput, frozen *frozenCheck) error {
+	if err := samePrice(nil, in.Pause.Cost); err != nil {
+		return err
+	}
+	if err := in.Answer.accepts(in.Pause.Ask.Offer); err != nil {
+		return err
+	}
+	if err := decodeState(h, frozen); err != nil {
+		return err
+	}
+	if frozen.Roll < 1 || frozen.Roll > 20 {
+		return fmt.Errorf("%w: a d20 does not read %d", ErrBadFrozen, frozen.Roll)
+	}
+	if err := dnd5eEvents.ValidateRollCalculation(frozen.Calculation); err != nil {
+		return fmt.Errorf("%w: calculation: %v", ErrBadFrozen, err)
+	}
+	if frozen.Calculation.Total != frozen.Total {
+		return fmt.Errorf("%w: total does not match the frozen calculation", ErrBadFrozen)
+	}
+	for _, offer := range append([]dnd5eEvents.Offer{frozen.Offer}, frozen.Remaining...) {
+		if err := validateCheckOffer(frozen.CheckerID, offer); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // resumeCheckOn is [ResumeCheck] with the surface handed in, for
 // [makeCheckOn]'s testing reason.
 func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*CheckOutput, error) {
@@ -195,33 +228,27 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 	if err != nil {
 		return nil, err
 	}
-	if h.Machine != machineCheck || h.Kind != PauseCheckRoll || in.Pause.Kind != PauseCheckRoll {
-		return nil, fmt.Errorf("%w: %q/%q is not the pause a check poses", ErrBadFrozen, h.Machine, h.Kind)
-	}
-	if err := samePrice(nil, in.Pause.Cost); err != nil {
-		return nil, err
-	}
-	if err := in.Answer.accepts(in.Pause.Ask.Offer); err != nil {
-		return nil, err
-	}
-
+	// A check the statuses path froze ([machineCheckStatus]) or the legacy
+	// check's ([machineCheck]): each read and refused before anything
+	// attaches, then attached through the one door below.
 	var frozen frozenCheck
-	if err := decodeState(h, &frozen); err != nil {
-		return nil, err
-	}
-	if frozen.Roll < 1 || frozen.Roll > 20 {
-		return nil, fmt.Errorf("%w: a d20 does not read %d", ErrBadFrozen, frozen.Roll)
-	}
-	if err := dnd5eEvents.ValidateRollCalculation(frozen.Calculation); err != nil {
-		return nil, fmt.Errorf("%w: calculation: %v", ErrBadFrozen, err)
-	}
-	if frozen.Calculation.Total != frozen.Total {
-		return nil, fmt.Errorf("%w: total does not match the frozen calculation", ErrBadFrozen)
-	}
-	for _, offer := range append([]dnd5eEvents.Offer{frozen.Offer}, frozen.Remaining...) {
-		if err := validateCheckOffer(frozen.CheckerID, offer); err != nil {
+	var onStatuses *frozenCheckStatus
+	switch {
+	case h.Machine == machineCheckStatus && h.Kind == PauseStatusOffer && in.Pause.Kind == PauseStatusOffer:
+		if err := in.Answer.accepts(in.Pause.Ask.Offer); err != nil {
 			return nil, err
 		}
+		onStatuses, err = readStatusCheck(h, in.Pause.Cost)
+		if err != nil {
+			return nil, err
+		}
+		frozen.CheckerID = onStatuses.CheckerID
+	case h.Machine == machineCheck && h.Kind == PauseCheckRoll && in.Pause.Kind == PauseCheckRoll:
+		if err := readLegacyCheck(h, in, &frozen); err != nil {
+			return nil, err
+		}
+	default:
+		return nil, fmt.Errorf("%w: %q/%q is not the pause a check poses", ErrBadFrozen, h.Machine, h.Kind)
 	}
 
 	if in.Character == nil {
@@ -254,6 +281,9 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 		return nil, err
 	}
 	ctx = installTruth(ctx, nil, cast, nil)
+	if onStatuses != nil {
+		return resumeStatusCheck(ctx, in, onStatuses, cast, surf)
+	}
 
 	ch, ok := cast.Character(one.ID())
 	if !ok {

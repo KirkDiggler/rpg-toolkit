@@ -5,6 +5,7 @@ package resolution
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 
@@ -340,7 +341,7 @@ func (m *castMachine) statusTarget(targets []statusCastTarget, index int) Step {
 			return m.statusPose(err, castPhaseTargeted, "", index)
 		}
 		if err := m.statusReach(ctx, targetID, targets[index].noEffect, h.Answers, savesBefore); err != nil {
-			return nil, err
+			return m.statusPose(err, castPhaseTargeted, "", index)
 		}
 		return next(), nil
 	}}
@@ -427,18 +428,38 @@ func (m *castMachine) statusReach(ctx context.Context, targetID, noEffect string
 		m.outcome.Targets = append(m.outcome.Targets, CastTargetOutcome{TargetID: targetID, Warded: m.statusWard(savesBefore)})
 		return nil
 	}
+	if m.profile.Save == nil {
+		return m.statusSaved(ctx, targetID, noEffect, nil, nil)
+	}
+	// Read before the save is rolled, as the legacy contest reads it
+	// before anything is dealt.
+	pools, err := m.statusPools(targetID)
+	if err != nil {
+		return err
+	}
+	door, err := m.statusSaveDoor(targetID)
+	if err != nil {
+		return err
+	}
+	open := newOpenTest(door)
+	if err := m.cast.courier.carryTest(ctx, door, open, nil); err != nil {
+		var stop *courierPaused
+		if errors.As(err, &stop) {
+			return &castSavePaused{stop: err, open: open, pools: pools, noEffect: noEffect}
+		}
+		return err
+	}
+	return m.statusSaved(ctx, targetID, noEffect, pools, open.Test)
+}
+
+// statusSaved is what the cast costs targetID once its save, if it has one,
+// is settled (t, nil for none), in the legacy contest's order: a made save
+// against a Half gate deals half of pools and nothing else; a failed save,
+// or no save, deals pools, then delivers ([castMachine.statusDeliver]).
+func (m *castMachine) statusSaved(ctx context.Context, targetID, noEffect string, pools []damage.Damage, t *pendingTest) error {
 	result := CastTargetOutcome{TargetID: targetID}
-	if m.profile.Save != nil {
-		// Read before the save is rolled, as the legacy contest reads it
-		// before anything is dealt.
-		pools, err := m.statusPools(targetID)
-		if err != nil {
-			return err
-		}
-		contest, err := m.statusSave(ctx, targetID)
-		if err != nil {
-			return err
-		}
+	if t != nil {
+		contest := m.statusSaveOf(t)
 		result.Save = contest
 		if contest.Succeeded {
 			if m.profile.Save.OnSuccess == saves.Half && len(pools) > 0 {
@@ -558,26 +579,15 @@ func (m *castMachine) statusGiverOf(src heldSource) string {
 	return src.Holder
 }
 
-// statusSave is the spell's saving throw made by saverID through the
-// courier: save heard by the saver, the d20, rolled heard, the test settled.
-// The roll is sourced to the spell and its caster.
+// statusSaveDoor is the spell's saving throw made by saverID as the
+// courier throws it: save heard by the saver, the d20 sourced to the spell
+// and its caster, rolled heard.
 //
-// Errors: the courier's hearings', the roller's, an answer out of place.
-func (m *castMachine) statusSave(ctx context.Context, saverID string) (*ContestOutcome, error) {
-	c := m.cast.courier
+// Errors: the save event's; the saver's sheet ([ErrNoSaver]).
+func (m *castMachine) statusSaveDoor(saverID string) (*doorTest, error) {
 	ability := m.profile.Save.Abilities[0]
-	dc := m.profile.Save.DC.DC(saves.DCInput{})
 	saveEvent, err := statusSaveEvent(&statusSaveInput{SaverID: saverID, Ability: ability, Cast: m.cast})
 	if err != nil {
-		return nil, err
-	}
-	parts := m.statusParts(saverID)
-	t := newPendingTest(status.RollSave, saverID, dc)
-	before, err := c.sealedHear(ctx, courierEvent{Holder: saverID, Event: saveEvent, Parts: parts})
-	if err != nil {
-		return nil, err
-	}
-	if err := t.join(before.Answers, phaseBeforeDie); err != nil {
 		return nil, err
 	}
 	modifier, err := savingThrowModifier(m.cast, saverID, ability)
@@ -585,32 +595,36 @@ func (m *castMachine) statusSave(ctx context.Context, saverID string) (*ContestO
 		return nil, err
 	}
 	spell := m.spell
-	src := dnd5eEvents.RollSource{Ref: &spell, Name: m.spellName, SourceID: m.casterID}
-	if err := c.rollTest(ctx, t, src, abilitySource(ability), modifier); err != nil {
-		return nil, err
-	}
-	rolled, err := statusRolledEvent(status.RollSave, saveEvent, t.Die.Face)
-	if err != nil {
-		return nil, err
-	}
-	after, err := c.sealedHear(ctx, courierEvent{Holder: saverID, Event: rolled, Parts: parts})
-	if err != nil {
-		return nil, err
-	}
-	if err := t.join(after.Answers, phaseAfterDie); err != nil {
-		return nil, err
-	}
-	if err := c.settleTest(ctx, t); err != nil {
-		return nil, err
-	}
+	return &doorTest{
+		Kind: status.RollSave, Roller: saverID, Event: saveEvent, Against: m.profile.Save.DC.DC(saves.DCInput{}),
+		Source:   dnd5eEvents.RollSource{Ref: &spell, Name: m.spellName, SourceID: m.casterID},
+		Modifier: modifier, ModifierSource: abilitySource(ability), Parts: m.statusParts(saverID),
+	}, nil
+}
+
+// castSavePaused is a cast's save stopped at an offer: the courier's pause,
+// the save where it stands, and what the target's reach needs to go on
+// after it (the damage pools read before the save, a heal's exclusion).
+type castSavePaused struct {
+	stop     error
+	open     *openTest
+	pools    []damage.Damage
+	noEffect string
+}
+
+// Error is the courier's pause's.
+func (p *castSavePaused) Error() string { return p.stop.Error() }
+
+// Unwrap is the courier's pause.
+func (p *castSavePaused) Unwrap() error { return p.stop }
+
+// statusSaveOf is the settled save t as the cast's contest outcome.
+func (m *castMachine) statusSaveOf(t *pendingTest) *ContestOutcome {
 	passed := t.passed()
 	return &ContestOutcome{
-		DC: dc, Ability: ability, Succeeded: passed,
-		Save: SaveOutcome{Result: &saves.SavingThrowResult{
-			Roll: t.Die.Face, Total: t.Die.Total, DC: dc, Success: passed,
-			IsNat1: t.Die.Face == 1, IsNat20: t.Die.Face == 20,
-		}},
-	}, nil
+		DC: t.Against, Ability: m.profile.Save.Abilities[0], Succeeded: passed,
+		Save: SaveOutcome{Result: m.cast.courier.savingThrow(t)},
+	}
 }
 
 // statusGive gives one status from the cast: the caster is the giver

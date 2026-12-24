@@ -37,11 +37,10 @@ type StatusChooser interface {
 	Choose(ctx context.Context, ask Ask) (answer Answer, ok bool)
 }
 
-// takeEveryOffer is the default chooser: it takes every offer put to it,
-// at once. Protection and the opportunity attack are offers costing the
-// turn's reaction; where no one is asked from outside, the door sets this
-// so they are taken whenever they can be paid (an unpayable one is asked of
-// nobody, law 10).
+// takeEveryOffer takes every offer put to it, at once. It is no door's
+// default (a door with no chooser pauses; the host says who chooses): it
+// is the chooser of a swing a moving creature's statuses provoke, which
+// takes every offer made during it (decision Q5, [statusMove.swing]).
 type takeEveryOffer struct{}
 
 // Choose takes ask.

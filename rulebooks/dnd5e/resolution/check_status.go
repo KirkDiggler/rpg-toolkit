@@ -8,6 +8,9 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/KirkDiggler/rpg-toolkit/dice"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/checks"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -18,10 +21,12 @@ import (
 // hears check (the approach's ability), its statuses' Mode, Bonus and
 // AutoFail join the test, the die is thrown, the checker hears rolled and an
 // offer it takes (Guidance's die, Bardic Inspiration's) joins
-// ([courier.throwTest]). The AbilityCheckChain and the check offer chain are
-// not published, and the check never poses: an offer goes to
-// [CheckInput.Chooser]. What the statuses spent is written back to their
-// sheets, which come back dirty.
+// ([courier.carryTest]). The AbilityCheckChain and the check offer chain are
+// not published. An offer goes to [CheckInput.Chooser]; one it does not
+// answer, or any with no chooser, pauses the check ([CheckOutput.Posed],
+// [PauseStatusOffer]) and [ResumeCheck] carries it on with the answer. What
+// the statuses spent is written back to their sheets, which come back
+// dirty.
 
 // makeStatusCheck is [makeCheckOn] on the statuses path, for the attached
 // checker. It tears the surface down on every exit.
@@ -39,33 +44,76 @@ func makeStatusCheck(ctx context.Context, in *CheckInput, checker *checker, surf
 	return out, nil
 }
 
-// statusCheck throws the check and builds its output.
+// machineCheckStatus is the check door on the statuses path frozen at a
+// status's offer. It is resumed by [ResumeCheck], not by [Resume]: a check
+// is not a [Machine].
+const machineCheckStatus = "check.status_offer"
+
+// frozenCheckStatus is a check on the statuses path stopped at an offer:
+// the checker, the route it rolls, the die's and the modifier's sources and
+// the modifier, the test where it stands, the turn's price of a yes, and
+// the frozen courier. The route is stored rather than chosen again, so a
+// sheet edited during the pause does not change what was asked.
+type frozenCheckStatus struct {
+	CheckerID      string                  `json:"checker_id"`
+	Applied        encounter.CheckApproach `json:"applied"`
+	Source         dnd5eEvents.RollSource  `json:"source"`
+	ModifierSource dnd5eEvents.RollSource  `json:"modifier_source"`
+	Modifier       int                     `json:"modifier"`
+	Open           *openTest               `json:"open"`
+	Cost           *Cost                   `json:"cost,omitempty"`
+	Courier        *frozenCourier          `json:"courier"`
+}
+
+// door is f's check as the courier throws it, with roller and chooser.
+//
+// Errors: the check event's.
+func (f *frozenCheckStatus) door(cast *Participants, roller dice.Roller, chooser StatusChooser) (*doorTest, error) {
+	e, err := statusCheckEvent(&statusCheckInput{CheckerID: f.CheckerID, Approach: f.Applied, Cast: cast})
+	if err != nil {
+		return nil, err
+	}
+	return &doorTest{
+		Kind: status.RollCheck, Roller: f.CheckerID, Event: e, Against: f.Applied.DC,
+		Source: f.Source, Modifier: f.Modifier, ModifierSource: f.ModifierSource,
+		Parts: map[string][]string{"checker": {f.CheckerID}}, Dice: roller, Chooser: chooser,
+	}, nil
+}
+
+// statusCheck throws the check, and builds its output or, at an offer no
+// chooser answers, pauses it ([CheckOutput.Posed], [PauseStatusOffer]).
 func statusCheck(ctx context.Context, in *CheckInput, checker *checker) (*CheckOutput, error) {
 	cast, id := checker.cast, checker.one.ID()
 	applied, modifier, skill, err := bestApproach(checker.sheet, in.Approaches)
 	if err != nil {
 		return nil, err
 	}
-	e, err := statusCheckEvent(&statusCheckInput{CheckerID: id, Approach: applied, Cast: cast})
-	if err != nil {
-		return nil, err
-	}
 	ref, name := checkApproachSource(applied, skill)
-	c := cast.courier
-	t, err := c.throwTest(ctx, &doorTest{
-		Kind: status.RollCheck, Roller: id, Event: e, Against: applied.DC,
-		Source:   dnd5eEvents.RollSource{Ref: ref, Name: name, SourceID: id},
-		Modifier: modifier,
+	f := &frozenCheckStatus{
+		CheckerID: id, Applied: applied, Modifier: modifier,
+		Source: dnd5eEvents.RollSource{Ref: ref, Name: name, SourceID: id},
 		// The legacy check names its modifier by the approach, as its die.
 		ModifierSource: dnd5eEvents.RollSource{Ref: ref, Name: name},
-		Granted:        checkSources(in.Granted),
-		Imposed:        checkSources(in.Imposed),
-		Parts:          map[string][]string{"checker": {id}},
-		Dice:           in.Roller, Chooser: c.doorChooser(in.Chooser),
-	})
+	}
+	door, err := f.door(cast, in.Roller, in.Chooser)
 	if err != nil {
 		return nil, err
 	}
+	door.Granted, door.Imposed = checkSources(in.Granted), checkSources(in.Imposed)
+	f.Open = newOpenTest(door)
+	c := cast.courier
+	if err := c.carryTest(ctx, door, f.Open, nil); err != nil {
+		return statusCheckPose(cast, f, err)
+	}
+	return statusCheckDone(cast, f)
+}
+
+// statusCheckDone is the output of f's settled check: the result, the route,
+// and every sheet the statuses changed, written back.
+//
+// Errors: a status that cannot be written back; the dirty sheets'.
+func statusCheckDone(cast *Participants, f *frozenCheckStatus) (*CheckOutput, error) {
+	c, t := cast.courier, f.Open.Test
 	if err := c.writeBack(cast); err != nil {
 		return nil, err
 	}
@@ -74,12 +122,107 @@ func statusCheck(ctx context.Context, in *CheckInput, checker *checker) (*CheckO
 		IsNat1: t.Die.Face == 1, IsNat20: t.Die.Face == 20,
 		AutoFailed: c.autoFailed(t), Calculation: t.Die.Calc,
 	}
-	out := &CheckOutput{Result: result, Applied: applied, Calculation: t.Die.Calc}
-	out.DirtyCharacter, out.DirtyCharacters, err = checkDirty(cast, id)
+	out := &CheckOutput{Result: result, Applied: f.Applied, Calculation: t.Die.Calc}
+	var err error
+	out.DirtyCharacter, out.DirtyCharacters, err = checkDirty(cast, f.CheckerID)
 	if err != nil {
 		return nil, err
 	}
 	out.DirtyMonsters = dirtyMonsters(cast)
+	return out, nil
+}
+
+// statusCheckPose freezes f when err is the courier stopping for an offer:
+// the output carries the pause and every sheet the statuses changed before
+// it, written back. Every other error is returned as it is.
+//
+// Errors: err; a state that cannot be written ([ErrBadFrozen]); a status
+// that cannot be written back.
+func statusCheckPose(cast *Participants, f *frozenCheckStatus, err error) (*CheckOutput, error) {
+	var stop *courierPaused
+	if !errors.As(err, &stop) {
+		return nil, err
+	}
+	c := cast.courier
+	fc, err := c.freeze(stop)
+	if err != nil {
+		return nil, err
+	}
+	f.Cost, f.Courier = stop.cost, fc
+	raw, err := writeFrozen(machineCheckStatus, PauseStatusOffer, f)
+	if err != nil {
+		return nil, err
+	}
+	ask := stop.ask
+	if f.Open.Test.Die != nil {
+		ask.Total = f.Open.Test.Die.Total
+	}
+	if err := c.writeBack(cast); err != nil {
+		return nil, err
+	}
+	out := &CheckOutput{Posed: &Pause{Kind: PauseStatusOffer, Ask: ask, Cost: stop.cost, Frozen: raw}, Applied: f.Applied}
+	out.DirtyCharacter, out.DirtyCharacters, err = checkDirty(cast, f.CheckerID)
+	if err != nil {
+		return nil, err
+	}
+	out.DirtyMonsters = dirtyMonsters(cast)
+	return out, nil
+}
+
+// readStatusCheck reads a check the statuses path froze, before anything
+// attaches.
+//
+// Errors: a state that cannot be read, or a price that is not the pause's
+// ([ErrBadFrozen]).
+func readStatusCheck(h frozenHeader, cost *Cost) (*frozenCheckStatus, error) {
+	var f frozenCheckStatus
+	if err := decodeState(h, &f); err != nil {
+		return nil, err
+	}
+	if f.CheckerID == "" || f.Open == nil || f.Open.Test == nil || f.Courier == nil {
+		return nil, fmt.Errorf("%w: invalid check continuation", ErrBadFrozen)
+	}
+	if err := samePrice(f.Cost, cost); err != nil {
+		return nil, err
+	}
+	return &f, nil
+}
+
+// resumeStatusCheck is [ResumeCheck] for a check the statuses path froze,
+// the checker attached and the truth installed ([resumeCheckOn]): the
+// turn's price of a yes paid at the door, the frozen test carried on with
+// the answer; it finishes or pauses again. It tears the surface down on
+// every exit.
+//
+// Errors: a call that is not on the statuses path ([ErrBadFrozen]); the
+// price's; [courier.resumeTest]'s.
+func resumeStatusCheck(
+	ctx context.Context, in *CheckResumeInput, f *frozenCheckStatus, cast *Participants, surf *surface,
+) (*CheckOutput, error) {
+	out, err := func() (*CheckOutput, error) {
+		if callShape(cast) != shapeStatuses {
+			return nil, fmt.Errorf("%w: a pause the statuses path made does not resume on the legacy path", ErrBadFrozen)
+		}
+		if in.Answer.Taken() {
+			if err := payAtTheDoor(ctx, f.Cost, cast); err != nil {
+				return nil, err
+			}
+		}
+		door, err := f.door(cast, in.Roller, nil)
+		if err != nil {
+			return nil, err
+		}
+		if err := cast.courier.resumeTest(ctx, door, f.Open, f.Courier, in.Answer); err != nil {
+			return statusCheckPose(cast, f, err)
+		}
+		return statusCheckDone(cast, f)
+	}()
+	if tearErr := surf.teardown(ctx); tearErr != nil {
+		return nil, errors.Join(err, fmt.Errorf("resolution: teardown: %w", tearErr))
+	}
+	if err != nil {
+		return nil, fmt.Errorf("resolution: check for %q: %w", f.CheckerID, err)
+	}
 	return out, nil
 }
 

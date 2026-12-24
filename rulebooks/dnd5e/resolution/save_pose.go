@@ -63,10 +63,13 @@ type saveResume struct {
 // stale version is [ErrStalePause]; a machine or kind that is not a save's is
 // [ErrBadFrozen]), a d20 in range, and a calculation that validates and agrees
 // with the stored total.
-func newSaveResumedFromJSON(raw json.RawMessage, answer Answer, roller dice.Roller) (Machine, error) {
+func newSaveResumedFromJSON(raw json.RawMessage, answer Answer, roller dice.Roller, cost *Cost) (Machine, error) {
 	h, err := readFrozen(raw)
 	if err != nil {
 		return nil, err
+	}
+	if h.Machine == machineSaveStatus {
+		return saveStatusResumed(h, cost, answer, roller, nil)
 	}
 	if h.Machine != machineSave || h.Kind != PauseSaveRoll {
 		return nil, fmt.Errorf("%w: %q/%q is not a frozen save", ErrBadFrozen, h.Machine, h.Kind)

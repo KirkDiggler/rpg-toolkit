@@ -49,7 +49,8 @@ type SaveInput struct {
 	Roller dice.Roller
 
 	// Chooser answers a status's offer made during this save on the statuses
-	// path (Resistance's die); nil takes every offer it can pay.
+	// path (Resistance's die). An offer it does not answer, or any when it is
+	// nil, pauses the save ([PauseStatusOffer]); the host says who chooses.
 	Chooser StatusChooser
 }
 
@@ -96,6 +97,10 @@ type saveMachine struct {
 	// resume is the answer to a pose this machine already made, or nil for a
 	// fresh save. See [NewSaveResumed].
 	resume *saveResume
+
+	// status is the answer to a pause this save made on the statuses path,
+	// or nil ([machineSaveStatus]).
+	status *saveStatusResume
 }
 
 func describeRollContributions(
@@ -132,6 +137,9 @@ func (m *saveMachine) Start(_ context.Context, cast *Participants) (Step, error)
 	}
 	if callShape(cast) == shapeStatuses {
 		return m.statusStart(cast)
+	}
+	if m.status != nil {
+		return nil, fmt.Errorf("%w: a pause the statuses path made does not resume on the legacy path", ErrBadFrozen)
 	}
 	if m.resume != nil {
 		return m.resumeStep(), nil

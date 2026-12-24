@@ -5,6 +5,7 @@ package resolution
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
@@ -23,11 +24,12 @@ import (
 // Bardic Inspiration's) joins after the die; then the test settles. No
 // chain is published on this path.
 //
-// The hearings cannot pause: an offer is put to the door's chooser
-// ([courier.doorChooser]: the caller's, else one that takes it), and an
-// offer no chooser answers is [ErrStepNotHere]. Every save thrown, a door's
-// or a status's ([courier.save]), is recorded in one place
-// ([courier.throwSave]).
+// A door's own test can pause: an offer its chooser does not answer stops
+// the call, the door freezes the test where it stands ([openTest]) beside
+// the frozen courier, and the resume carries it on ([courier.resumeTest]).
+// A status's save asked inside another hearing cannot
+// ([courier.throwTest]). Every save thrown, a door's or a status's
+// ([courier.save]), is recorded in one place ([courier.recordSave]).
 
 // doorTest is one d20 test a door throws on the statuses path.
 //
@@ -55,62 +57,142 @@ type doorTest struct {
 	Chooser        StatusChooser
 }
 
-// throwTest throws in on c and hands back the settled test. The door's
-// roller and chooser, when given, are the courier's for the throw and the
-// courier's own are put back after it, so a door nested in another (a
-// contest's save inside a cast) leaves the outer door's alone.
+// testStage is the hearing a door's d20 test stands at on the statuses
+// path: its event, before the die; rolled, after it; or settled.
+type testStage string
+
+const (
+	// stageEvent is the roller hearing its test's event (save or check),
+	// the die not yet thrown.
+	stageEvent testStage = "event"
+	// stageRolled is the roller hearing rolled, the die thrown.
+	stageRolled testStage = "rolled"
+	// stageSettled is the test settled.
+	stageSettled testStage = "settled"
+)
+
+// openTest is a door's d20 test in progress: the test so far and the
+// hearing it stands at. A pause freezes it whole beside the courier.
+type openTest struct {
+	Test  *pendingTest `json:"test"`
+	Stage testStage    `json:"stage"`
+}
+
+// newOpenTest is in's test, not yet heard: the door's own advantage and
+// disadvantage sources joined.
+func newOpenTest(in *doorTest) *openTest {
+	t := newPendingTest(in.Kind, in.Roller, in.Against)
+	t.GrantedBy = append(t.GrantedBy, in.Granted...)
+	t.ImposedBy = append(t.ImposedBy, in.Imposed...)
+	return &openTest{Test: t, Stage: stageEvent}
+}
+
+// throwTest throws in on c in hearings that cannot pause and hands back the
+// settled test: a status's save asked inside another hearing, which no
+// door can freeze. An offer no chooser answers there is [ErrStepNotHere].
 //
-// Errors: the hearings' ([ErrStepNotHere] for an offer no chooser answers,
-// [ErrStatusCannotAnswer], [ErrStepLimit]); [ErrAnswerOutOfPlace]; the
-// roller's.
+// Errors: [courier.carryTest]'s.
 func (c *courier) throwTest(ctx context.Context, in *doorTest) (*pendingTest, error) {
+	c.sealed++
+	defer func() { c.sealed-- }()
+	open := newOpenTest(in)
+	if err := c.carryTest(ctx, in, open, nil); err != nil {
+		return nil, err
+	}
+	return open.Test, nil
+}
+
+// useDoor makes in's roller and chooser, when given, the courier's, and
+// returns what puts the courier's own back, so a door nested in another (a
+// contest's save inside a cast) leaves the outer door's alone.
+func (c *courier) useDoor(in *doorTest) func() {
 	roller, chooser := c.roller, c.chooser
-	defer func() { c.roller, c.chooser = roller, chooser }()
 	if in.Dice != nil {
 		c.roller = in.Dice
 	}
 	if in.Chooser != nil {
 		c.chooser = in.Chooser
 	}
-
-	t := newPendingTest(in.Kind, in.Roller, in.Against)
-	t.GrantedBy = append(t.GrantedBy, in.Granted...)
-	t.ImposedBy = append(t.ImposedBy, in.Imposed...)
-	before, err := c.sealedHear(ctx, courierEvent{Holder: in.Roller, Event: in.Event, Parts: in.Parts})
-	if err != nil {
-		return nil, err
-	}
-	if err := t.join(before.Answers, phaseBeforeDie); err != nil {
-		return nil, err
-	}
-	if err := c.rollTest(ctx, t, in.Source, in.ModifierSource, in.Modifier); err != nil {
-		return nil, err
-	}
-	rolled, err := statusRolledEvent(in.Kind, in.Event, t.Die.Face)
-	if err != nil {
-		return nil, err
-	}
-	after, err := c.sealedHear(ctx, courierEvent{Holder: in.Roller, Event: rolled, Parts: in.Parts})
-	if err != nil {
-		return nil, err
-	}
-	if err := t.join(after.Answers, phaseAfterDie); err != nil {
-		return nil, err
-	}
-	if err := c.settleTest(ctx, t); err != nil {
-		return nil, err
-	}
-	return t, nil
+	return func() { c.roller, c.chooser = roller, chooser }
 }
 
-// doorChooser is the chooser a door throws with: the one its caller gave;
-// otherwise, when the courier has none, one that takes every offer it can
-// pay, so a door's own offers default to yes.
-func (c *courier) doorChooser(given StatusChooser) StatusChooser {
-	if given == nil && c.chooser == nil {
-		return takeEveryOffer{}
+// carryTest carries open from the hearing it stands at to settled: the
+// roller hears its event and what it answers joins before the die; the die
+// is thrown; the roller hears rolled and what it answers joins after it;
+// the test settles. resumed, when not nil, is what a resumed hearing
+// gathered at open's stage ([courier.resumeTest]), joined in place of
+// hearing it again. A pause ([courierPaused]) leaves open at the hearing
+// that paused, for its door to freeze.
+//
+// Errors: the hearings' ([courierPaused], [ErrStepNotHere] for an offer
+// inside a hearing that cannot pause, [ErrStatusCannotAnswer],
+// [ErrStepLimit]); [ErrAnswerOutOfPlace]; the roller's.
+func (c *courier) carryTest(ctx context.Context, in *doorTest, open *openTest, resumed []sourced) error {
+	defer c.useDoor(in)()
+	t := open.Test
+	heard := resumed != nil
+	for open.Stage != stageSettled {
+		answers := resumed
+		if !heard {
+			e := in.Event
+			if open.Stage == stageRolled {
+				rolled, err := statusRolledEvent(in.Kind, in.Event, t.Die.Face)
+				if err != nil {
+					return err
+				}
+				e = rolled
+			}
+			h, err := c.hear(ctx, courierEvent{Holder: in.Roller, Event: e, Parts: in.Parts})
+			if err != nil {
+				return err
+			}
+			answers = h.Answers
+		}
+		heard = false
+		switch open.Stage {
+		case stageEvent:
+			if err := t.join(answers, phaseBeforeDie); err != nil {
+				return err
+			}
+			if err := c.rollTest(ctx, t, in.Source, in.ModifierSource, in.Modifier); err != nil {
+				return err
+			}
+			open.Stage = stageRolled
+		case stageRolled:
+			if err := t.join(answers, phaseAfterDie); err != nil {
+				return err
+			}
+			if err := c.settleTest(ctx, t); err != nil {
+				return err
+			}
+			open.Stage = stageSettled
+		default:
+			return fmt.Errorf("%w: a test at %q", ErrBadFrozen, open.Stage)
+		}
 	}
-	return given
+	return nil
+}
+
+// resumeTest takes open up again at its pause: the frozen courier f is
+// carried on with the chooser's answer a ([courier.resume]) and what its
+// hearing gathered joins open at its stage; then the test is carried on to
+// settled ([courier.carryTest]). A new pause leaves open where it stopped.
+//
+// Errors: [courier.resume]'s; [courier.carryTest]'s.
+func (c *courier) resumeTest(ctx context.Context, in *doorTest, open *openTest, f *frozenCourier, a Answer) error {
+	if open == nil || open.Test == nil || (open.Stage == stageRolled) != (open.Test.Die != nil) {
+		return fmt.Errorf("%w: a test frozen with no die at its rolled hearing, or one at its event", ErrBadFrozen)
+	}
+	restore := c.useDoor(in)
+	joined, err := c.resume(ctx, f, a)
+	restore()
+	if err != nil {
+		return err
+	}
+	if joined == nil {
+		joined = []sourced{}
+	}
+	return c.carryTest(ctx, in, open, joined)
 }
 
 // doorSave is one saving throw on the statuses path: who saves, with which
@@ -128,14 +210,28 @@ type doorSave struct {
 	Chooser StatusChooser
 }
 
-// throwSave throws a saving throw ([courier.throwTest]) and records it, the
-// one place every save the courier throws is recorded: on the courier's
-// saves ([courier.lastSave]), and, when a status asked for it, told on the
-// interaction's Saved. A door's own save is told on its door's outcome
-// ([SaveOutcome]), so it is not told twice.
+// throwSave throws a saving throw in hearings that cannot pause
+// ([courier.throwTest]) and records it ([courier.recordSave]).
 //
-// Errors: the saver's sheet ([ErrNoSaver]); the event's; throwTest's.
+// Errors: [courier.saveTest]'s; throwTest's.
 func (c *courier) throwSave(ctx context.Context, in *doorSave) (*pendingTest, error) {
+	door, err := c.saveTest(in)
+	if err != nil {
+		return nil, err
+	}
+	t, err := c.throwTest(ctx, door)
+	if err != nil {
+		return nil, err
+	}
+	c.recordSave(in, t)
+	return t, nil
+}
+
+// saveTest is in as the d20 test its saver throws: the save event at the
+// saver, the saver's modifier named by the ability.
+//
+// Errors: the saver's sheet ([ErrNoSaver]); the event's.
+func (c *courier) saveTest(in *doorSave) (*doorTest, error) {
 	modifier, err := savingThrowModifier(c.cast, in.Saver, in.Ability)
 	if err != nil {
 		return nil, err
@@ -144,20 +240,25 @@ func (c *courier) throwSave(ctx context.Context, in *doorSave) (*pendingTest, er
 	if err != nil {
 		return nil, err
 	}
-	t, err := c.throwTest(ctx, &doorTest{
+	return &doorTest{
 		Kind: status.RollSave, Roller: in.Saver, Event: e, Against: in.DC,
-		Source: in.Source, Modifier: modifier, ModifierSource: abilitySource(in.Ability), Parts: in.Parts, Dice: in.Dice, Chooser: in.Chooser,
-	})
-	if err != nil {
-		return nil, err
-	}
+		Source: in.Source, Modifier: modifier, ModifierSource: abilitySource(in.Ability),
+		Parts: in.Parts, Dice: in.Dice, Chooser: in.Chooser,
+	}, nil
+}
+
+// recordSave is the one place every save the courier throws is recorded:
+// on the courier's saves ([courier.lastSave]), and, when a status asked for
+// it, told on the interaction's Saved. A door's own save is told on its
+// door's outcome ([SaveOutcome]), so it is not told twice.
+func (c *courier) recordSave(in *doorSave, t *pendingTest) {
 	thrown := savedThrow{Saver: in.Saver, Ability: in.Ability, Test: t}
 	if in.By != nil {
 		thrown.By = *in.By
 	}
 	c.saves = append(c.saves, thrown)
 	if in.By == nil {
-		return t, nil
+		return
 	}
 	ref := ""
 	if in.Source.Ref != nil {
@@ -170,7 +271,6 @@ func (c *courier) throwSave(ctx context.Context, in *doorSave) (*pendingTest, er
 			DC: in.DC, Calculation: encounterRollCalculation(t.Die.Calc), Succeeded: t.passed(),
 		},
 	})
-	return t, nil
 }
 
 // autoFailed is the statuses that failed t whatever it rolled, as roll

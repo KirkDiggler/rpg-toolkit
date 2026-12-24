@@ -77,7 +77,8 @@ func (r *d20Script) RollN(_ context.Context, count, size int) ([]int, error) {
 	return faces, nil
 }
 
-// silentChooser answers no offer, so a door that cannot pause refuses it.
+// silentChooser answers no offer, so the door pauses, or refuses it where
+// it cannot pause.
 type silentChooser struct{}
 
 func (silentChooser) Choose(context.Context, Ask) (Answer, bool) { return Answer{}, false }
@@ -123,9 +124,10 @@ func (s *SaveCourierTestSuite) save(ability abilities.Ability, roller dice.Rolle
 	})
 }
 
-// throw resolves the hero's save holding saved and hands back its result.
+// throw resolves the hero's save holding saved, with a chooser that takes
+// every offer, and hands back its result.
 func (s *SaveCourierTestSuite) throw(ability abilities.Ability, roller dice.Roller, saved ...status.Data) (*Output, *saves.SavingThrowResult) {
-	out, err := s.h.resolve(s.save(ability, roller, nil), s.h.member(heroID, saved...))
+	out, err := s.h.resolve(s.save(ability, roller, takeEveryOffer{}), s.h.member(heroID, saved...))
 	s.Require().NoError(err)
 	outcome, ok := out.Outcome.(SaveOutcome)
 	s.Require().True(ok)
@@ -180,7 +182,7 @@ func (s *SaveCourierTestSuite) TestResistanceIsOfferedAfterTheDieAndSpentWhenTak
 	plain := s.plain(abilities.CON, 8)
 
 	out, result := s.throw(abilities.CON, &d20Script{d20s: []int{8}, other: 2}, status.Data{ID: "resistance"})
-	s.Equal(plain.Total+2, result.Total, "the door's chooser takes the offer: the d4, a 2, joins")
+	s.Equal(plain.Total+2, result.Total, "a chooser that takes: the d4, a 2, joins")
 	s.Contains(refsOf(result.Calculation), status.RefOf("resistance").String())
 	s.Contains(names(result.Calculation), "Resistance",
 		"the die is settled after its drain ended the status, and keeps the title it had")
@@ -201,12 +203,79 @@ func (s *SaveCourierTestSuite) TestResistanceDeclinedKeepsItsDie() {
 	s.Empty(out.Ended, "and the die is kept")
 }
 
-func (s *SaveCourierTestSuite) TestAnOfferNoChooserAnswersRefusesTheSave() {
-	out, err := s.h.resolve(s.save(abilities.CON, &d20Script{d20s: []int{8}, other: 2}, silentChooser{}),
+// pausedSave is the hero's CON save on an 8 holding Resistance, asked of
+// chooser, which leaves the offer unanswered.
+func (s *SaveCourierTestSuite) pausedSave(chooser StatusChooser) *Output {
+	out, err := s.h.resolve(s.save(abilities.CON, &d20Script{d20s: []int{8}, other: 2}, chooser),
 		s.h.member(heroID, status.Data{ID: "resistance"}))
-	s.Require().ErrorIs(err, ErrStepNotHere, "the save door cannot pause")
-	s.ErrorContains(err, "resistance")
-	s.Nil(out)
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Posed, "the save pauses at the offer")
+	return out
+}
+
+// answerSave resumes paused with a, the hero holding Resistance again.
+func (s *SaveCourierTestSuite) answerSave(paused *Output, a Answer) (*Output, error) {
+	m, err := Resume(&ResumeInput{Pause: *paused.Posed, Answer: a, Roller: &d20Script{other: 2}})
+	if err != nil {
+		return nil, err
+	}
+	return s.h.resolve(m, s.h.member(heroID, status.Data{ID: "resistance"}))
+}
+
+func (s *SaveCourierTestSuite) TestAnOfferNoChooserAnswersPausesTheSave() {
+	plain := s.plain(abilities.CON, 8)
+	for name, chooser := range map[string]StatusChooser{"silent": silentChooser{}, "none": nil} {
+		s.Run(name, func() {
+			out := s.pausedSave(chooser)
+			s.Equal(PauseStatusOffer, out.Posed.Kind)
+			s.Equal(heroID, out.Posed.Ask.Audience)
+			s.Equal(plain.Total, out.Posed.Ask.Total, "the ask carries the total the die made")
+			s.Nil(out.Outcome, "nothing is settled while the offer is open")
+		})
+	}
+}
+
+func (s *SaveCourierTestSuite) TestAPausedSaveTakenJoinsTheDieAndDeclinedKeepsIt() {
+	plain := s.plain(abilities.CON, 8)
+
+	taken, err := s.answerSave(s.pausedSave(nil), Take(""))
+	s.Require().NoError(err)
+	s.Require().Nil(taken.Posed)
+	result := taken.Outcome.(SaveOutcome).Result
+	s.Equal(plain.Total+2, result.Total, "taken, the d4, a 2, joins after the die")
+	s.Equal(8, result.Roll, "the frozen die is not thrown again")
+	s.Contains(refsOf(result.Calculation), status.RefOf("resistance").String())
+	s.Empty(statusesOf(taken, heroID), "the die is spent and the status ends")
+
+	declined, err := s.answerSave(s.pausedSave(nil), Decline())
+	s.Require().NoError(err)
+	result = declined.Outcome.(SaveOutcome).Result
+	s.Equal(plain.Total, result.Total, "declined, nothing joins")
+	s.Empty(declined.Ended, "and the die is kept")
+}
+
+func (s *SaveCourierTestSuite) TestAStaleOrMismatchedSaveResumeIsRefused() {
+	paused := s.pausedSave(nil)
+
+	stale := *paused.Posed
+	var h frozenHeader
+	s.Require().NoError(json.Unmarshal(stale.Frozen, &h))
+	h.V = PauseVersion - 1
+	raw, err := json.Marshal(h)
+	s.Require().NoError(err)
+	stale.Frozen = raw
+	_, err = Resume(&ResumeInput{Pause: stale, Answer: Take(""), Roller: &d20Script{other: 2}})
+	s.ErrorIs(err, ErrStalePause)
+
+	wrongKind := *paused.Posed
+	wrongKind.Kind = PauseSaveRoll
+	_, err = Resume(&ResumeInput{Pause: wrongKind, Answer: Take(""), Roller: &d20Script{other: 2}})
+	s.ErrorIs(err, ErrBadFrozen, "a pause whose kind is not its frozen header's")
+
+	priced := *paused.Posed
+	priced.Cost = &Cost{PayerID: heroID}
+	_, err = Resume(&ResumeInput{Pause: priced, Answer: Take(""), Roller: &d20Script{other: 2}})
+	s.ErrorIs(err, ErrBadFrozen, "a price that is not the frozen one")
 }
 
 // Bardic inspiration is offered on attack rolls and checks, not on saves:

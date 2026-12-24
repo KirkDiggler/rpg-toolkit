@@ -82,8 +82,14 @@ func resumeContest(h frozenHeader, in *ResumeInput) (Machine, error) {
 	if err := decodeState(h, &frozen); err != nil {
 		return nil, err
 	}
-	if err := samePrice(nil, in.Pause.Cost); err != nil {
+	inner, err := readFrozen(frozen.Save)
+	if err != nil {
 		return nil, err
+	}
+	if inner.Machine != machineSaveStatus {
+		if err := samePrice(nil, in.Pause.Cost); err != nil {
+			return nil, err
+		}
 	}
 
 	source := frozen.Application.Ref.String()
@@ -122,6 +128,7 @@ func resumeContest(h frozenHeader, in *ResumeInput) (Machine, error) {
 
 	return &contestResumeMachine{
 		contest: m, ability: frozen.Ability, dc: frozen.DC, save: frozen.Save, answer: in.Answer, roller: in.Roller,
+		cost: in.Pause.Cost,
 	}, nil
 }
 
@@ -140,12 +147,16 @@ type contestResumeMachine struct {
 	save    json.RawMessage
 	answer  Answer
 	roller  dice.Roller
+	// cost is the price the pause stated: a statuses save's offer may cost
+	// the turn's reaction ([machineSaveStatus]); a legacy save's costs
+	// nothing.
+	cost *Cost
 }
 
 func (m *contestResumeMachine) Start(_ context.Context, cast *Participants) (Step, error) {
 	m.contest.cast = cast
 
-	saveMachine, err := newSaveResumedFromJSON(m.save, m.answer, m.roller)
+	saveMachine, err := newSaveResumedFromJSON(m.save, m.answer, m.roller, m.cost)
 	if err != nil {
 		return nil, err
 	}

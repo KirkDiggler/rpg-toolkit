@@ -50,9 +50,9 @@ func (s *CheckCourierTestSuite) check(approach encounter.CheckApproach, roller d
 }
 
 // perception is the hero's Perception check against DC 10 on face, holding
-// saved.
+// saved, with a chooser that takes every offer.
 func (s *CheckCourierTestSuite) perception(face, other int, saved ...status.Data) *CheckOutput {
-	out, err := s.check(route(skills.Perception, 10), &d20Script{d20s: []int{face}, other: other}, nil, saved...)
+	out, err := s.check(route(skills.Perception, 10), &d20Script{d20s: []int{face}, other: other}, takeEveryOffer{}, saved...)
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Result)
 	return out
@@ -62,7 +62,7 @@ func (s *CheckCourierTestSuite) TestGuidanceIsOfferedAfterTheDieAndSpentWhenTake
 	plain := s.perception(8, 2, status.Data{ID: "marked"})
 
 	out := s.perception(8, 2, status.Data{ID: "guided"})
-	s.Equal(plain.Result.Total+2, out.Result.Total, "the door's chooser takes the offer: the d4, a 2, joins")
+	s.Equal(plain.Result.Total+2, out.Result.Total, "a chooser that takes: the d4, a 2, joins")
 	s.Contains(refsOf(out.Calculation), status.RefOf("guided").String())
 	s.Require().NotNil(out.DirtyCharacter, "the spent die is written back")
 	s.Empty(out.DirtyCharacter.Statuses, "the status ends, emptied")
@@ -88,11 +88,88 @@ func (s *CheckCourierTestSuite) TestADeclinedOfferKeepsItsDieAndChangesNoSheet()
 	s.Nil(out.DirtyCharacter, "nothing was spent")
 }
 
-func (s *CheckCourierTestSuite) TestAnOfferNoChooserAnswersRefusesTheCheck() {
-	out, err := s.check(route(skills.Perception, 10), &d20Script{d20s: []int{8}, other: 2}, silentChooser{},
+// guidedPause is the hero's Perception check on an 8 holding Guidance,
+// asked of chooser, which leaves the offer unanswered.
+func (s *CheckCourierTestSuite) guidedPause(chooser StatusChooser) *CheckOutput {
+	out, err := s.check(route(skills.Perception, 10), &d20Script{d20s: []int{8}, other: 2}, chooser,
 		status.Data{ID: "guided"})
-	s.Require().ErrorIs(err, ErrStepNotHere, "the check door cannot pause")
-	s.Nil(out)
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Posed, "the check pauses at the offer")
+	return out
+}
+
+// answerCheck resumes paused with a, the hero holding Guidance again.
+func (s *CheckCourierTestSuite) answerCheck(paused *CheckOutput, a Answer) (*CheckOutput, error) {
+	out, err := ResumeCheck(s.h.ctx, &CheckResumeInput{
+		Pause: *paused.Posed, Answer: a, Roller: &d20Script{other: 2}, Game: s.h.game,
+		Character: s.h.member(heroID, status.Data{ID: "guided"}).Character,
+	})
+	if err == nil {
+		s.Empty(unrecordable(out), "encounter would refuse to record the check's roll")
+	}
+	return out, err
+}
+
+func (s *CheckCourierTestSuite) TestAnOfferNoChooserAnswersPausesTheCheck() {
+	plain := s.perception(8, 2, status.Data{ID: "marked"})
+	for name, chooser := range map[string]StatusChooser{"silent": silentChooser{}, "none": nil} {
+		s.Run(name, func() {
+			out := s.guidedPause(chooser)
+			s.Equal(PauseStatusOffer, out.Posed.Kind)
+			s.Equal(heroID, out.Posed.Ask.Audience)
+			s.Equal(plain.Result.Total, out.Posed.Ask.Total, "asked after the roll, with the total it made")
+			s.Nil(out.Result, "nothing is settled while the offer is open")
+		})
+	}
+}
+
+func (s *CheckCourierTestSuite) TestGuidanceAskedAfterTheRollJoinsOnTakeAndIsKeptOnDecline() {
+	plain := s.perception(8, 2, status.Data{ID: "marked"})
+
+	taken, err := s.answerCheck(s.guidedPause(nil), Take(""))
+	s.Require().NoError(err)
+	s.Require().Nil(taken.Posed)
+	s.Require().NotNil(taken.Result)
+	s.Equal(8, taken.Result.Roll, "the frozen die is not thrown again")
+	s.Equal(plain.Result.Total+2, taken.Result.Total, "taken, the d4, a 2, joins")
+	s.Contains(refsOf(taken.Calculation), status.RefOf("guided").String())
+	s.Require().NotNil(taken.DirtyCharacter, "the spent die is written back")
+	s.Empty(taken.DirtyCharacter.Statuses, "the status ends, emptied")
+
+	declined, err := s.answerCheck(s.guidedPause(nil), Decline())
+	s.Require().NoError(err)
+	s.Require().NotNil(declined.Result)
+	s.Equal(plain.Result.Total, declined.Result.Total, "declined, nothing joins")
+	s.NotContains(refsOf(declined.Calculation), status.RefOf("guided").String())
+}
+
+func (s *CheckCourierTestSuite) TestAStaleOrMismatchedCheckResumeIsRefused() {
+	paused := s.guidedPause(nil)
+
+	stale := &CheckOutput{Posed: &Pause{}}
+	*stale.Posed = *paused.Posed
+	var h frozenHeader
+	s.Require().NoError(json.Unmarshal(stale.Posed.Frozen, &h))
+	h.V = PauseVersion - 1
+	raw, err := json.Marshal(h)
+	s.Require().NoError(err)
+	stale.Posed.Frozen = raw
+	_, err = s.answerCheck(stale, Take(""))
+	s.ErrorIs(err, ErrStalePause)
+
+	wrongKind := &CheckOutput{Posed: &Pause{}}
+	*wrongKind.Posed = *paused.Posed
+	wrongKind.Posed.Kind = PauseCheckRoll
+	_, err = s.answerCheck(wrongKind, Take(""))
+	s.ErrorIs(err, ErrBadFrozen, "a pause whose kind is not its frozen header's")
+
+	other := &CheckOutput{Posed: &Pause{}}
+	*other.Posed = *paused.Posed
+	_, err = ResumeCheck(s.h.ctx, &CheckResumeInput{
+		Pause: *other.Posed, Answer: Take(""), Roller: &d20Script{other: 2}, Game: s.h.game,
+		Character: s.h.member(allyID).Character,
+	})
+	s.ErrorIs(err, ErrBadParticipant, "another's sheet does not resume the hero's check")
 }
 
 func (s *CheckCourierTestSuite) TestRagingGivesAdvantageOnStrengthChecksOnly() {
