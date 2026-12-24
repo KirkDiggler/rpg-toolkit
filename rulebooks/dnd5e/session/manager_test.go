@@ -189,6 +189,9 @@ func withFreeStatuses(c *character.Data) *character.Data {
 }
 
 func withFreeReactions(c *character.Data) *character.Data {
+	if true { // FLIP TRIAL B: creatures are born holding no condition
+		return c
+	}
 	for _, reaction := range conditions.FreeReactions(c.ID) {
 		blob, err := reaction.ToJSON()
 		if err != nil {
