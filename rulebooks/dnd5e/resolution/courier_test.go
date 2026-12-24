@@ -460,20 +460,12 @@ func heldNames(held status.Held) []string {
 // shapesGame is the rulebook's game with shapes beside it, written in the
 // rules' own shape ([status.Game.WithShapes]: a test's statuses no
 // author's words say), and world as the world's list when it is not nil.
-//
-// The world's list is joined last: [status.Game.WithShapes] re-lists a
-// game's world from the entries it kept, so a list joined first loses
-// the entries the rulebook's names left out, and with them the clash a
-// held copy of one loads inert as (root f1cf0c81).
 func shapesGame(shapes, world map[string]json.RawMessage) (*status.Game, error) {
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), World: world})
 	if err != nil {
 		return nil, err
 	}
-	if game, err = game.WithShapes(shapes); err != nil {
-		return nil, err
-	}
-	return game.WithWorld(world)
+	return game.WithShapes(shapes)
 }
 
 // misfitBlessed is the rulebook's blessed saved with a pool it does not
