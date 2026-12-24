@@ -110,16 +110,82 @@ func (s *WorldSuite) TestARulebookNameMayNotCarryThePrefix() {
 	s.Contains(err.Error(), "only a world's list may use")
 }
 
-// A held status whose entry has gone from the list fails closed, as a held
-// status the game does not have does: the load is refused, wrapping
-// ErrNotInGame.
-func (s *WorldSuite) TestAHeldStatusGoneFromTheListFailsClosed() {
-	g, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
+// worldDrunk is a world entry with an ending, so a gone status's marks can
+// be seen kept.
+const worldDrunk = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_after_given":{"status":"coffee","rounds":4}}],"again":"refused"}`
+
+// drunkSaved is world:drunk given from a game whose list has it, saved
+// with a turn spent and a mark.
+func (s *WorldSuite) drunkSaved() status.Data {
+	g, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), World: map[string]json.RawMessage{"world:drunk": json.RawMessage(worldDrunk)}})
 	s.Require().NoError(err)
-	_, err = g.LoadHeld([]status.Data{{ID: "world:feasted"}})
+	out, err := g.Give(&status.GiveInput{ID: "world:drunk", With: map[string]any{status.GiverHole: "bob"}})
+	s.Require().NoError(err)
+	data, err := status.ToData(out.Status)
+	s.Require().NoError(err)
+	data.Link = "l1"
+	data.Marks = []string{"kept rest"}
+	return data
+}
+
+// A held world status whose entry is gone from the list loads inert:
+// missing is simply missing, and one creature's stale status never refuses
+// the verbs that load her.
+func (s *WorldSuite) TestAHeldStatusGoneFromTheListLoadsInert() {
+	saved := s.drunkSaved()
+	saved.Have = map[string]int{"uses": 2} // what an entry's pool had left, kept whatever it was
+	empty := status.RulebookGame()
+	held, err := empty.LoadHeld([]status.Data{{ID: "dodging"}, saved})
+	s.Require().NoError(err, "the holder loads")
+	s.Equal([]string{"world:drunk"}, status.Gone(held))
+	s.False(status.IsGone(held[0]))
+	s.True(status.IsGone(held[1]))
+	s.Equal("world:drunk", held[1].Title, "titled by its id")
+	s.Empty(held[1].Effects, "it answers nothing and hears nothing")
+	s.Empty(held[1].Ends)
+
+	read, err := status.ReadSheet(held, status.SheetFacts{})
+	s.Require().NoError(err, "a reader over her statuses works")
+	s.NotNil(read)
+	rows := status.View(held)
+	s.Require().Len(rows, 2)
+	s.True(rows[1].Gone)
+	s.Equal(status.GoneDetail, rows[1].Detail)
+	s.Empty(rows[1].Does)
+	s.False(rows[0].Gone)
+
+	again, err := status.ToData(held[1])
+	s.Require().NoError(err)
+	s.Equal(saved, again, "saved unchanged")
+
+	_, err = empty.Give(&status.GiveInput{ID: "world:drunk"})
+	s.True(errors.Is(err, status.ErrNotInGame), "never refreshed or stacked upon while gone")
+}
+
+func (s *WorldSuite) TestTheEntryReturningRevivesIt() {
+	saved := s.drunkSaved()
+	inert, err := status.RulebookGame().LoadHeld([]status.Data{saved})
+	s.Require().NoError(err)
+	resaved, err := status.ToData(inert[0])
+	s.Require().NoError(err)
+
+	back, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), World: map[string]json.RawMessage{"world:drunk": json.RawMessage(worldDrunk)}})
+	s.Require().NoError(err)
+	held, err := back.LoadHeld([]status.Data{resaved})
+	s.Require().NoError(err)
+	s.False(status.IsGone(held[0]))
+	s.Equal("Drunk", held[0].Title)
+	s.NotEmpty(held[0].Effects)
+	s.Equal("l1", held[0].Link)
+	s.True(held[0].Marks["kept rest"], "its marks as they were")
+}
+
+// Only a world id is let through: a site's or the rulebook's id the game
+// does not have is refused as before.
+func (s *WorldSuite) TestAnUnknownSiteOrRulebookIDIsStillRefused() {
+	_, err := status.RulebookGame().LoadHeld([]status.Data{{ID: "marched-to-the-cells"}})
 	s.Require().Error(err)
-	s.True(errors.Is(err, status.ErrNotInGame))
-	s.Equal(`status: held status 0 ("world:feasted") does not load: status: a held status is not the game's: no status called "world:feasted" on the world's list`, err.Error())
+	s.False(errors.Is(err, status.ErrNotInGame))
 }
 
 // The launch check reads a site against the rulebook and the world: a site
