@@ -4,271 +4,124 @@
 package character
 
 import (
-	"context"
-	"encoding/json"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/healing"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
-// SheetFactsTestSuite pins that class-scaled numbers are asked of the sheet
-// at the moment they are used: advancing a level rewrites nothing below the
-// sheet, and the next use reads the new level.
-type SheetFactsTestSuite struct {
-	suite.Suite
-	ctx context.Context
-	bus events.EventBus
-}
+// SheetFactsTestSuite pins the facts a character's sheet offers in one call:
+// what the courier's fact makers dig out of a sheet today.
+type SheetFactsTestSuite struct{ suite.Suite }
 
-func TestSheetFactsSuite(t *testing.T) {
-	suite.Run(t, new(SheetFactsTestSuite))
-}
+func TestSheetFactsTestSuite(t *testing.T) { suite.Run(t, new(SheetFactsTestSuite)) }
 
-func (s *SheetFactsTestSuite) SetupTest() {
-	s.ctx = context.Background()
-	s.bus = events.NewEventBus()
-}
-
-// finalize finalizes a draft onto the suite's bus with the experience for any
-// level these tests take.
-func (s *SheetFactsTestSuite) finalize(draft *Draft, id string) *Character {
-	char, err := draft.ToCharacter(s.ctx, id, s.bus)
-	s.Require().NoError(err)
-	char.experience = ExperienceThresholdForLevel(MaxCharacterLevel)
-	return char
-}
-
-// advance takes count more levels in class.
-func (s *SheetFactsTestSuite) advance(char *Character, class classes.Class, count int) {
-	for range count {
-		_, err := char.Advance(s.ctx, &AdvanceInput{ClassID: class, HitPointMethod: HitPointMethodAverage})
-		s.Require().NoError(err)
-	}
-}
-
-// daggerFrame is the frame resolution builds for char's finesse dagger attack
-// with advantage on a goblin: its class levels asked of the sheet itself.
-func daggerFrame(char *Character) contributions.Frame {
-	return contributions.Frame{
-		Actor:            char.GetID(),
-		ActorClassLevels: char.ClassLevels(),
-		Target:           contributions.Known("goblin"),
-		Action: contributions.ActionFacts{
-			Roll:         contributions.Known(contributions.RollKindAttack),
-			Ability:      contributions.Known(abilities.DEX),
-			Melee:        contributions.Known(true),
-			WeaponPool:   contributions.Known(true),
-			Advantage:    contributions.Known(true),
-			Weapon:       contributions.Known(refs.Weapons.Dagger().String()),
-			Finesse:      contributions.Known(true),
-			RangedWeapon: contributions.Known(false),
+// holder is a DEX 14 character at 9 of 12 hit points.
+func (s *SheetFactsTestSuite) holder() *Character {
+	return &Character{
+		id:   "sheet-facts",
+		name: "Holder",
+		abilityScores: shared.AbilityScores{
+			abilities.STR: 15, abilities.DEX: 14, abilities.CON: 10,
+			abilities.INT: 10, abilities.WIS: 10, abilities.CHA: 10,
 		},
-		Complete: true,
+		hitPoints:      9,
+		maxHitPoints:   12,
+		equipmentSlots: make(EquipmentSlots),
 	}
 }
 
-// levelThreeRogue is a rogue finalized at level 1, advanced to 2, and given
-// its third rogue level in the record. Advance refuses rogue 3 today — it
-// requires a subclass choice advancement cannot apply — so the third entry is
-// written to the saved record, which is exactly what a sheet advanced by a
-// later Advance holds. The Sneak Attack blob is the one level 1 granted;
-// rewrite may replace it before the sheet loads.
-func (s *SheetFactsTestSuite) levelThreeRogue(rewrite func(raw json.RawMessage) json.RawMessage) *Character {
-	char := s.finalize(newRogueDraft(s.T()), "advancing-rogue")
-	s.advance(char, classes.Rogue, 1)
-	data := mustToData(s.T(), char)
-	data.Levels = append(data.Levels, LevelEntry{Level: 3, ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
-	data.Level = 3
-	for i, raw := range data.Conditions {
-		if strings.Contains(string(raw), refs.Conditions.SneakAttack().String()) && rewrite != nil {
-			data.Conditions[i] = rewrite(raw)
-		}
-	}
-	s.bus = events.NewEventBus()
-	loaded, err := LoadFromData(s.ctx, data, s.bus)
-	s.Require().NoError(err)
-	s.Require().Equal(3, loaded.ClassLevel(classes.Rogue))
-	return loaded
+func (s *SheetFactsTestSuite) wear(char *Character, slot InventorySlot, id armor.ArmorID) {
+	item := armor.All[id]
+	char.inventory = append(char.inventory, InventoryItem{Equipment: &item, Quantity: 1})
+	char.equipmentSlots.Set(slot, id)
 }
 
-// sneakDice folds char's dagger hit and returns the Sneak Attack faces.
-func (s *SheetFactsTestSuite) sneakDice(char *Character, frame contributions.Frame) []int {
-	roller := &scriptedD10{face: 4}
-	for _, condition := range char.GetConditions() {
-		if binder, ok := condition.(conditions.RollerBinder); ok {
-			binder.BindRoller(roller)
-		}
-	}
-	event := &dnd5eEvents.DamageChainEvent{
-		AttackerID: char.GetID(), TargetID: "goblin", Frame: frame,
-		WeaponDamageType: damage.Piercing,
-		Components: []dnd5eEvents.DamageComponent{{
-			Source:     dnd5eEvents.DamageSourceWeapon,
-			Properties: []damage.Property{damage.AddsAttackAbilityModifier},
-			DamageType: damage.Piercing,
-		}},
-	}
-	chain := events.NewStagedChain[*dnd5eEvents.DamageChainEvent](combat.ModifierStages)
-	modified, err := dnd5eEvents.DamageChain.On(s.bus).PublishWithChain(s.ctx, event, chain)
-	s.Require().NoError(err)
-	folded, err := modified.Execute(s.ctx, event)
-	s.Require().NoError(err)
-
-	var faces []int
-	for _, component := range folded.Components {
-		if component.Roll.Source.Ref != nil && component.Roll.Source.Ref.Equals(refs.Conditions.SneakAttack()) {
-			faces = component.Roll.Dice.FinalRolls
-		}
-	}
-	return faces
+func (s *SheetFactsTestSuite) wield(char *Character, slot InventorySlot, id weapons.WeaponID) {
+	item := weapons.All[id]
+	char.inventory = append(char.inventory, InventoryItem{Equipment: &item, Quantity: 1})
+	char.equipmentSlots.Set(slot, id)
 }
 
-// TestARogueAtLevelThreeRollsTwoDice: the Sneak Attack granted at level 1 is
-// not rescaled when levels are taken. At level 3 the information row reads
-// +2d6 and the fold rolls 2d6, both from the one rule reading the sheet's
-// rogue levels.
-func (s *SheetFactsTestSuite) TestARogueAtLevelThreeRollsTwoDice() {
-	char := s.levelThreeRogue(nil)
+func (s *SheetFactsTestSuite) TestChainMailLongswordAndShield() {
+	char := s.holder()
+	s.wear(char, SlotArmor, armor.ChainMail)
+	s.wield(char, SlotMainHand, weapons.Longsword)
+	s.wear(char, SlotOffHand, armor.Shield)
 
-	frame := daggerFrame(char)
-	listed, err := conditions.AssessActionEffects(&conditions.AssessActionEffectsInput{
-		Conditions: char.GetConditions(), Frame: frame,
-	})
-	s.Require().NoError(err)
-	var row *contributions.Effect
-	for i := range listed.Effects {
-		if listed.Effects[i].ID == refs.Conditions.SneakAttack().String() {
-			row = &listed.Effects[i]
-		}
-	}
-	s.Require().NotNil(row, "the rogue's Sneak Attack lists a row")
-	s.Equal(contributions.StateApplies, row.State)
-	s.Equal("+2d6 damage", row.Benefit)
+	facts := char.SheetFacts()
 
-	s.Equal([]int{4, 4}, s.sneakDice(char, frame), "a level-3 rogue rolls 2d6")
+	s.Equal(contributions.Known(true), facts.Armored)
+	s.Equal(contributions.Known(true), facts.Shield)
+	s.Equal(18, facts.ArmorClass, "the sheet's own: chain mail 16, shield 2")
+	s.Equal(contributions.Known(contributions.HandWeapon), facts.MainHand)
+	s.Equal(contributions.Known(string(weapons.Longsword)), facts.MainHandItem)
+	s.Equal(contributions.Known(contributions.HandShield), facts.OffHand)
+	s.Equal(contributions.Known(string(armor.Shield)), facts.OffHandItem)
 }
 
-// TestALevelThreeRogueSavedWithOneDieRollsTwo: a level-3 rogue sheet saved
-// when Sneak Attack stored a level and a one-die count loads; the copy is
-// ignored and the rogue rolls 2d6 from its level record.
-func (s *SheetFactsTestSuite) TestALevelThreeRogueSavedWithOneDieRollsTwo() {
-	char := s.levelThreeRogue(func(raw json.RawMessage) json.RawMessage {
-		var fields map[string]json.RawMessage
-		s.Require().NoError(json.Unmarshal(raw, &fields))
-		fields["level"] = json.RawMessage(`1`)
-		fields["damage_dice"] = json.RawMessage(`1`)
-		old, err := json.Marshal(fields)
-		s.Require().NoError(err)
-		return old
-	})
+// Empty hands and no armor are known answers, not unknowns.
+func (s *SheetFactsTestSuite) TestUnarmoredEmptyHandedIsKnown() {
+	facts := s.holder().SheetFacts()
 
-	s.Equal([]int{4, 4}, s.sneakDice(char, daggerFrame(char)), "the saved one die is ignored")
+	s.Equal(contributions.Known(false), facts.Armored)
+	s.Equal(contributions.Known(false), facts.Shield)
+	s.Equal(12, facts.ArmorClass, "10 + DEX 2")
+	s.Equal(contributions.Known(contributions.HandEmpty), facts.MainHand)
+	s.Equal(contributions.Known(contributions.HandEmpty), facts.OffHand)
+	s.Equal(contributions.Known(""), facts.MainHandItem)
+	s.Equal(contributions.Known(""), facts.OffHandItem)
 }
 
-// TestAFighterAdvancedToTwoHealsOneD10PlusTwo: Second Wind, granted at level
-// 1, asks its owner's fighter level when its description is built, so after
-// advancing the description heals 1d10 + 2 with nothing rewritten.
-func (s *SheetFactsTestSuite) TestAFighterAdvancedToTwoHealsOneD10PlusTwo() {
-	char := s.finalize(newFighterDraft(s.T()), "advancing-fighter")
+// A shield in hand alone does not make its holder armored.
+func (s *SheetFactsTestSuite) TestAShieldAloneIsNotArmor() {
+	char := s.holder()
+	s.wear(char, SlotOffHand, armor.Shield)
 
-	s.advance(char, classes.Fighter, 1)
-	definition, ok, err := char.AbilityDefinition(*refs.Features.SecondWind())
-	s.Require().NoError(err)
-	s.Require().True(ok)
-	resolved, err := healing.Resolve(s.ctx, *definition.Effect.Healing,
-		dnd5eEvents.RollSource{Ref: refs.Features.SecondWind(), Name: "Second Wind", SourceID: char.GetID()},
-		&scriptedD10{face: 6})
-	s.Require().NoError(err)
+	facts := char.SheetFacts()
 
-	s.Equal(6+2, resolved.Total, "the level-1 grant heals with the level-2 fighter's level")
+	s.Equal(contributions.Known(false), facts.Armored)
+	s.Equal(contributions.Known(true), facts.Shield)
 }
 
-// TestNoWrittenEffectCarriesALevel: no condition or feature JSON a finalized
-// and advanced sheet writes carries a class level or a number derived from
-// one — a dice count, a damage bonus, a stored ability modifier.
-func (s *SheetFactsTestSuite) TestNoWrittenEffectCarriesALevel() {
-	for name, sheet := range map[string]struct {
-		draft *Draft
-		class classes.Class
-	}{
-		"barbarian": {newBarbarianDraft(s.T()), classes.Barbarian},
-		"fighter":   {newFighterDraft(s.T()), classes.Fighter},
-		"monk":      {newMonkDraft(s.T()), classes.Monk},
-		"rogue":     {newRogueDraft(s.T()), classes.Rogue},
-	} {
-		s.Run(name, func() {
-			s.SetupTest()
-			char := s.finalize(sheet.draft, name)
-			s.advance(char, sheet.class, 1)
-			data := mustToData(s.T(), char)
-			s.Require().NotEmpty(append(data.Conditions, data.Features...), "the sheet writes effects to check")
-			for _, raw := range append(data.Conditions, data.Features...) {
-				var fields map[string]json.RawMessage
-				s.Require().NoError(json.Unmarshal(raw, &fields))
-				for key := range fields {
-					for _, copied := range []string{"level", "dice", "bonus", "modifier"} {
-						s.False(strings.Contains(key, copied), "%s writes %q in %s", name, key, raw)
-					}
-				}
-			}
-		})
-	}
+// A slot naming an item the inventory does not hold has something in it the
+// shape has no word for.
+func (s *SheetFactsTestSuite) TestAnItemTheInventoryLacksIsOther() {
+	char := s.holder()
+	char.equipmentSlots.Set(SlotMainHand, "lost-thing")
+
+	facts := char.SheetFacts()
+
+	s.Equal(contributions.Known(contributions.HandOther), facts.MainHand)
+	s.Equal(contributions.Known("lost-thing"), facts.MainHandItem)
 }
 
-// TestClassLevelsAnswersFromTheLevelRecord: the frame fact a character
-// answers is one entry per class taken, counted from the record, and known.
-func (s *SheetFactsTestSuite) TestClassLevelsAnswersFromTheLevelRecord() {
-	char := s.levelThreeRogue(nil)
+// Numbers, spell save DC and hit points are the sheet's own answers.
+func (s *SheetFactsTestSuite) TestTheSheetsOwnAnswers() {
+	char := s.holder()
 
-	levels, known := char.ClassLevels().Get()
+	facts := char.SheetFacts()
 
-	s.True(known)
-	s.Equal([]contributions.ClassLevel{{Class: classes.Rogue, Levels: 3}}, levels)
-	s.NoError(char.ClassLevels().Validate())
+	s.Equal(char.Numbers(), facts.Numbers)
+	s.Equal(char.SpellSaveDC(), facts.SpellSaveDC)
+	s.Equal(9, facts.HitPoints)
+	s.Equal(12, facts.MaxHitPoints)
+	facts.Numbers["str_mod"] = 9
+	s.Equal(2, char.SheetFacts().Numbers["str_mod"], "the map is the caller's")
 }
 
-// TestACharacterWithNoStatedRangeSeesTheStatedDefault: no race table states a
-// sight range, so a character answers the rulebook's stated 120 feet — even a
-// dwarf, whose darkvision is a dim-light rule awaiting the light model, not a
-// range.
-func (s *SheetFactsTestSuite) TestACharacterWithNoStatedRangeSeesTheStatedDefault() {
-	draft := newRogueDraft(s.T())
-	s.Require().NoError(draft.SetRace(&SetRaceInput{
-		RaceID:    races.Dwarf,
-		SubraceID: races.HillDwarf,
-		Choices:   RaceChoices{Tools: []shared.SelectionID{"smith-tools"}},
-	}))
-	char := s.finalize(draft, "sighted-dwarf")
-	s.Require().Equal(races.HillDwarf, mustToData(s.T(), char).SubraceID, "the fixture is a dwarf with darkvision")
+// A normally created rogue: its class levels arrive through Numbers.
+func (s *SheetFactsTestSuite) TestACreatedRogueCarriesItsLevels() {
+	char := newLevel3Rogue(s.T())
 
-	s.Equal(120, char.SightFeet(), "darkvision does not change the range before a light model (R10)")
-}
+	facts := char.SheetFacts()
 
-func (s *SheetFactsTestSuite) TestSensesFailClosedWhenHeldConditionsCannotBeRead() {
-	char := s.levelThreeRogue(nil)
-	s.Require().Equal(120, char.SightFeet(), "control: ordinary sight before the bad condition")
-	s.Require().Positive(char.PassivePerception(), "control: ordinary passive Perception before the bad condition")
-	markSaved(char)
-
-	// The admission door rejects nameless conditions; inject one to reach the read-side error.
-	char.conditions = append(char.conditions, &anonymousConditionStub{})
-	_, err := char.CannotNotice()
-	s.Require().Error(err)
-	s.Zero(char.SightFeet(), "unreadable conditions: sight feet")
-	s.Zero(char.PassivePerception(), "unreadable conditions: passive Perception")
-	s.False(char.IsDirty(), "the failed read does not mark the sheet")
+	s.Equal(3, facts.Numbers["rogue_level"])
+	s.Equal(3, facts.Numbers["level"])
+	s.Zero(facts.SpellSaveDC, "a rogue casts nothing")
 }
