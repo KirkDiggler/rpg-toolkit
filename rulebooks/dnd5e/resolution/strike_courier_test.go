@@ -114,14 +114,14 @@ func (s *strikeScenes) placedWorld() encounter.EncounterData {
 // run resolves machine over the cast in the placed room with the scripted
 // faces.
 func (s *strikeScenes) run(machine Machine, cast ...Participant) (*Output, error) {
-	return Resolve(s.ctx, &Input{
+	return s.recordable(Resolve(s.ctx, &Input{
 		World: s.placedWorld(), Participants: cast, Machine: machine, Game: s.game,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
 			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: s.roller, Actors: Actors,
 		},
-	})
+	}))
 }
 
 // three is the hero, the ally and the cleric, holding what each is given.

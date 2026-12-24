@@ -175,7 +175,7 @@ func (s *courierScenes) resolve(machine Machine, cast ...Participant) (*Output, 
 }
 
 func (s *courierScenes) resolveWith(machine Machine, roller dice.Roller, cast ...Participant) (*Output, error) {
-	return Resolve(s.ctx, &Input{
+	return s.recordable(Resolve(s.ctx, &Input{
 		World:        s.world(),
 		Participants: cast,
 		Machine:      machine,
@@ -191,7 +191,16 @@ func (s *courierScenes) resolveWith(machine Machine, roller dice.Roller, cast ..
 			Roller:        roller,
 			Actors:        Actors,
 		},
-	})
+	}))
+}
+
+// recordable hands out and err back, holding out to the guard that
+// encounter could record every roll it carries ([unrecordable]).
+func (s *courierScenes) recordable(out *Output, err error) (*Output, error) {
+	if err == nil {
+		s.Empty(unrecordable(out), "encounter would refuse to record what the call handed back")
+	}
+	return out, err
 }
 
 // statusesOf is what out wrote back for id, or nil when it wrote nothing.

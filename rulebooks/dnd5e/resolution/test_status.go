@@ -33,7 +33,8 @@ import (
 //
 // Kind is status.RollSave or RollCheck; Roller who throws it; Event the save
 // or check event its roller hears; Against its DC. Source names the die (the
-// door's cause) and Modifier is what the roller's sheet adds. Granted and
+// door's cause) and Modifier is what the roller's sheet adds, named on the
+// calculation by ModifierSource (the source the legacy path gives it). Granted and
 // Imposed are the door's own advantage and disadvantage sources (the
 // caller's), which cancel with the statuses' like any other. Parts names
 // the test's participants for the statuses' steps. Dice is the door's
@@ -45,11 +46,13 @@ type doorTest struct {
 	Against  int
 	Source   dnd5eEvents.RollSource
 	Modifier int
-	Granted  []dnd5eEvents.RollSource
-	Imposed  []dnd5eEvents.RollSource
-	Parts    map[string][]string
-	Dice     dice.Roller
-	Chooser  StatusChooser
+	// ModifierSource names Modifier on the calculation.
+	ModifierSource dnd5eEvents.RollSource
+	Granted        []dnd5eEvents.RollSource
+	Imposed        []dnd5eEvents.RollSource
+	Parts          map[string][]string
+	Dice           dice.Roller
+	Chooser        StatusChooser
 }
 
 // throwTest throws in on c and hands back the settled test. The door's
@@ -80,7 +83,7 @@ func (c *courier) throwTest(ctx context.Context, in *doorTest) (*pendingTest, er
 	if err := t.join(before.Answers, phaseBeforeDie); err != nil {
 		return nil, err
 	}
-	if err := c.rollTest(ctx, t, in.Source, in.Modifier); err != nil {
+	if err := c.rollTest(ctx, t, in.Source, in.ModifierSource, in.Modifier); err != nil {
 		return nil, err
 	}
 	rolled, err := statusRolledEvent(in.Kind, in.Event, t.Die.Face)
@@ -143,7 +146,7 @@ func (c *courier) throwSave(ctx context.Context, in *doorSave) (*pendingTest, er
 	}
 	t, err := c.throwTest(ctx, &doorTest{
 		Kind: status.RollSave, Roller: in.Saver, Event: e, Against: in.DC,
-		Source: in.Source, Modifier: modifier, Parts: in.Parts, Dice: in.Dice, Chooser: in.Chooser,
+		Source: in.Source, Modifier: modifier, ModifierSource: abilitySource(in.Ability), Parts: in.Parts, Dice: in.Dice, Chooser: in.Chooser,
 	})
 	if err != nil {
 		return nil, err
@@ -177,4 +180,10 @@ func (c *courier) autoFailed(t *pendingTest) []dnd5eEvents.RollSource {
 		return nil
 	}
 	return c.rollSources(t.AutoFail)
+}
+
+// abilitySource is ability as the source of a saving throw's modifier, as
+// the legacy save names it.
+func abilitySource(ability abilities.Ability) dnd5eEvents.RollSource {
+	return dnd5eEvents.RollSource{Ref: attackAbilityRef(ability), Name: ability.Display()}
 }

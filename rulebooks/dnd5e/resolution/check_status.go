@@ -56,10 +56,12 @@ func statusCheck(ctx context.Context, in *CheckInput, checker *checker) (*CheckO
 		Kind: status.RollCheck, Roller: id, Event: e, Against: applied.DC,
 		Source:   dnd5eEvents.RollSource{Ref: ref, Name: name, SourceID: id},
 		Modifier: modifier,
-		Granted:  checkSources(in.Granted),
-		Imposed:  checkSources(in.Imposed),
-		Parts:    map[string][]string{"checker": {id}},
-		Dice:     in.Roller, Chooser: c.doorChooser(in.Chooser),
+		// The legacy check names its modifier by the approach, as its die.
+		ModifierSource: dnd5eEvents.RollSource{Ref: ref, Name: name},
+		Granted:        checkSources(in.Granted),
+		Imposed:        checkSources(in.Imposed),
+		Parts:          map[string][]string{"checker": {id}},
+		Dice:           in.Roller, Chooser: c.doorChooser(in.Chooser),
 	})
 	if err != nil {
 		return nil, err

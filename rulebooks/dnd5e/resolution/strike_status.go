@@ -382,7 +382,10 @@ func (m *strikeMachine) statusAbsorb(ctx context.Context, bus events.EventBus, a
 		src := dnd5eEvents.RollSource{
 			Ref: cloneCoreRef(&m.in.Definition.Ref), Name: m.in.Definition.Name, SourceID: m.in.AttackerID,
 		}
-		if err := m.cast.courier.rollTest(ctx, st.pending, src, m.attack.AttackBonus); err != nil {
+		// The sheet's bonus is named as the legacy strike names it: by the
+		// attack's definition, with no holder.
+		bonus := dnd5eEvents.RollSource{Ref: cloneCoreRef(&m.in.Definition.Ref), Name: m.in.Definition.Name}
+		if err := m.cast.courier.rollTest(ctx, st.pending, src, bonus, m.attack.AttackBonus); err != nil {
 			return nil, fmt.Errorf("roll attack: %w", err)
 		}
 		st.phase = strikeRolled

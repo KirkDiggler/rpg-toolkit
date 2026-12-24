@@ -20,16 +20,23 @@ import (
 // resolver.
 
 // rollTest throws t's d20 for t.Roller with src as the die's source and
-// modifier as what the roller's sheet adds. The statuses that granted
+// modifier as what the roller's sheet adds, named on the calculation by
+// modSrc (the source the legacy path gives that part). The statuses that granted
 // advantage and imposed disadvantage go to [rolls.RollD20] as sources, each
 // named by its ref ([status.RefOf]), its title and its holder, followed by
 // the door's own (GrantedBy, ImposedBy). The dice the
 // statuses added are thrown ([courier.settleTest]) and t.Die is filled.
 //
-// Errors: a test already thrown ([ErrBadStep]); the roller's.
-func (c *courier) rollTest(ctx context.Context, t *pendingTest, src dnd5eEvents.RollSource, modifier int) error {
+// Errors: a test already thrown, or a modSrc with no ref ([ErrBadStep]);
+// the roller's.
+func (c *courier) rollTest(
+	ctx context.Context, t *pendingTest, src, modSrc dnd5eEvents.RollSource, modifier int,
+) error {
 	if t.Die != nil {
 		return fmt.Errorf("%w: %s's %s test is already thrown", ErrBadStep, t.Roller, t.Test)
+	}
+	if modSrc.Ref == nil {
+		return fmt.Errorf("%w: %s's %s test names no source for its modifier", ErrBadStep, t.Roller, t.Test)
 	}
 	d20, err := rolls.RollD20(ctx, &rolls.RollD20Input{
 		Roller:  c.roller,
@@ -44,7 +51,9 @@ func (c *courier) rollTest(ctx context.Context, t *pendingTest, src dnd5eEvents.
 	if d20.Trace != nil && len(d20.Trace.FinalRolls) > 0 {
 		faces = append([]int(nil), d20.Trace.FinalRolls...)
 	}
-	t.Die = &d20Rolled{Faces: faces, Face: d20.Face, Mode: t.mode(), Trace: d20.Trace, Source: src, Modifier: modifier}
+	t.Die = &d20Rolled{Faces: faces, Face: d20.Face, Mode: t.mode(), Trace: d20.Trace, Source: src, Modifier: modifier,
+		ModifierSource: modSrc,
+	}
 	return c.settleTest(ctx, t)
 }
 
@@ -91,7 +100,7 @@ func (c *courier) settleTest(ctx context.Context, t *pendingTest) error {
 	modifier := t.Die.Modifier
 	components := []dnd5eEvents.RollComponent{
 		{Source: t.Die.Source, Dice: t.Die.Trace},
-		{Source: dnd5eEvents.RollSource{Name: "modifier", SourceID: t.Roller}, Modifier: &modifier},
+		{Source: dnd5eEvents.CloneRollSource(t.Die.ModifierSource), Modifier: &modifier},
 	}
 	for _, a := range t.Amounts {
 		amount := a.Amount

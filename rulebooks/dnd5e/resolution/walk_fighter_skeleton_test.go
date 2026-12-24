@@ -185,6 +185,8 @@ func (s *WalkTestSuite) sighted(saved []status.Data) []encounter.SeenCondition {
 //     carries what it was given with ([sightedGiven]), so vulnerability
 //     says the swing doubles, as it fired, and immunity (poison) does not
 //     apply.
+//   - Encounter records the struck beat as the host hands it over: every
+//     roll the strike handed back names its source ([unrecordable]).
 func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 	fighter := s.duelingFighter()
 	fighterData, err := fighter.ToData()
@@ -251,4 +253,40 @@ func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 		"the preview's row is what fired")
 	s.Equal(o.Damage/2, statusComponents(o.DamageComponents)["vulnerability"][0],
 		"and the vulnerability the carried sighting previewed doubled the line")
+
+	s.Empty(unrecordable(out), "every roll the strike handed back is one encounter records")
+	attack := &encounter.AttackIdentity{Ref: swing.Ref.String(), Name: swing.Name, DamageType: "bludgeoning"}
+	recorded, err := enc.RecordTrain(&encounter.RecordTrainInput{Units: []encounter.TrainUnit{{
+		Outcome: recordedStrike(walkFighterID, walkSkeletonID, attack, o),
+	}}})
+	s.Require().NoError(err, "encounter records the struck beat")
+	s.Require().Len(recorded.Units, 1)
+	s.NotZero(recorded.Units[0].Seq, "the struck beat landed in the story")
+}
+
+// recordedStrike is o as the host hands a strike to encounter to record
+// (session's recordStrike): its kind, its values, the attack's identity,
+// the attack roll's calculation and, on a hit, each damage line.
+func recordedStrike(attacker, target string, attack *encounter.AttackIdentity, o StrikeOutcome) *encounter.RecordInput {
+	values := map[encounter.OutcomeValue]int{
+		encounter.ValueRoll: o.Roll, encounter.ValueTotal: o.Total, encounter.ValueAgainst: o.TargetAC,
+	}
+	kind := encounter.OutcomeMissed
+	if o.Hit {
+		kind = encounter.OutcomeStruck
+		values[encounter.ValueAmount] = o.Damage
+	}
+	in := &encounter.RecordInput{
+		Kind: kind, Actor: encounter.MemberID(attacker), Targets: []encounter.MemberID{encounter.MemberID(target)},
+		Values: values, Critical: o.Critical, Attack: attack, Calculation: encounterRollCalculation(o.Calculation),
+	}
+	if o.Hit {
+		for _, c := range o.DamageComponents {
+			line := encounterRollCalculation(&dnd5eEvents.RollCalculation{Components: []dnd5eEvents.RollComponent{c.Roll}})
+			in.DamageComponents = append(in.DamageComponents, encounter.DamageComponent{
+				Source: string(c.Source), Roll: line.Components[0], DamageType: string(c.DamageType),
+			})
+		}
+	}
+	return in
 }

@@ -129,9 +129,13 @@ func (s *MoveStatusTestSuite) step(reactions ReactionAttacks) Machine {
 
 // run resolves machine over cast in the step's room.
 func (s *MoveStatusTestSuite) run(machine Machine, cast ...Participant) (*Output, error) {
-	return Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{
 		World: s.stepWorld(), Participants: cast, Machine: machine, Game: s.game, Capabilities: s.capabilities(),
 	})
+	if err == nil {
+		s.Empty(unrecordable(out), "encounter would refuse to record what the step handed back")
+	}
+	return out, err
 }
 
 // moved is out's movement outcome.

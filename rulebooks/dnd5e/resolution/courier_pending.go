@@ -55,16 +55,21 @@ type sourcedDice struct {
 
 // d20Rolled is a test's d20 once thrown: every face thrown, the face kept
 // and the mode it was kept by, the die's trace and its source, and the
-// modifier the roller's sheet adds.
+// modifier the roller's sheet adds with the source that names it.
 type d20Rolled struct {
-	Faces    []int                        `json:"faces"`
-	Face     int                          `json:"face"`
-	Mode     generic.Value                `json:"mode"`
-	Trace    *dnd5eEvents.DiceTrace       `json:"trace,omitempty"`
-	Source   dnd5eEvents.RollSource       `json:"source"`
-	Modifier int                          `json:"modifier"`
-	Total    int                          `json:"total"`
-	Calc     *dnd5eEvents.RollCalculation `json:"calculation,omitempty"`
+	Faces    []int                  `json:"faces"`
+	Face     int                    `json:"face"`
+	Mode     generic.Value          `json:"mode"`
+	Trace    *dnd5eEvents.DiceTrace `json:"trace,omitempty"`
+	Source   dnd5eEvents.RollSource `json:"source"`
+	Modifier int                    `json:"modifier"`
+	// ModifierSource names Modifier on the calculation: the source the
+	// legacy path gives the sheet's own part (the weapon for an attack, the
+	// ability for a save, the approach for a check). Encounter refuses a
+	// component without a ref when it records the outcome.
+	ModifierSource dnd5eEvents.RollSource       `json:"modifier_source"`
+	Total          int                          `json:"total"`
+	Calc           *dnd5eEvents.RollCalculation `json:"calculation,omitempty"`
 }
 
 // pendingTest is a d20 test still open: what has joined it so far. Test is

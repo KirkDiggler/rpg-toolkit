@@ -36,13 +36,17 @@ func (s *CheckCourierTestSuite) SetupTest() {
 func (s *CheckCourierTestSuite) check(approach encounter.CheckApproach, roller dice.Roller, chooser StatusChooser,
 	saved ...status.Data,
 ) (*CheckOutput, error) {
-	return MakeCheck(s.h.ctx, &CheckInput{
+	out, err := MakeCheck(s.h.ctx, &CheckInput{
 		Character:  s.h.member(heroID, saved...).Character,
 		Approaches: []encounter.CheckApproach{approach},
 		Roller:     roller,
 		Game:       s.h.game,
 		Chooser:    chooser,
 	})
+	if err == nil {
+		s.Empty(unrecordable(out), "encounter would refuse to record the check's roll")
+	}
+	return out, err
 }
 
 // perception is the hero's Perception check against DC 10 on face, holding

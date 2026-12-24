@@ -584,7 +584,7 @@ func (m *castMachine) statusSave(ctx context.Context, saverID string) (*ContestO
 	}
 	spell := m.spell
 	src := dnd5eEvents.RollSource{Ref: &spell, Name: m.spellName, SourceID: m.casterID}
-	if err := c.rollTest(ctx, t, src, modifier); err != nil {
+	if err := c.rollTest(ctx, t, src, abilitySource(ability), modifier); err != nil {
 		return nil, err
 	}
 	rolled, err := statusRolledEvent(status.RollSave, saveEvent, t.Die.Face)

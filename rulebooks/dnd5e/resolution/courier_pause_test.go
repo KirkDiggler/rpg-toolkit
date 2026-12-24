@@ -70,7 +70,7 @@ func (p *pendingProbe) Start(ctx context.Context, cast *Participants) (Step, err
 	}
 	p.test = newPendingTest(status.RollCheck, p.roller, p.against)
 	src := dnd5eEvents.RollSource{Ref: status.RefOf("probe"), Name: "probe", SourceID: p.roller}
-	if err := c.rollTest(ctx, p.test, src, 0); err != nil {
+	if err := c.rollTest(ctx, p.test, src, src, 0); err != nil {
 		return nil, err
 	}
 	rolled, err := statusRolledEvent(status.RollCheck, generic.Event{}, p.test.Die.Face)
