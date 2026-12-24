@@ -282,10 +282,11 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 }
 
 // statusCountMayLapse reports whether landing an answer may synchronously
-// change other sheets: arming cannot, but scaling a count may end a giving.
+// change other sheets: arming and clearing cannot, but scaling a count may
+// end a giving.
 func statusCountMayLapse(out *resolution.Output) bool {
 	return slices.ContainsFunc(out.StatusRoundCountChanges, func(c resolution.StatusRoundCountChange) bool {
-		return c.Rounds <= 0
+		return c.Rounds <= 0 && !c.Cleared
 	})
 }
 
@@ -297,6 +298,9 @@ func (m *Manager) landStatusRoundCounts(
 	// belongs to. Then apply the changes in the exact order the rules gave them.
 	labels := make([]string, len(changes))
 	for i, change := range changes {
+		if change.Cleared { // WAITS ON THE SPINE HEAD: StatusRoundCountChange.Cleared.
+			continue // A clearing needs no label: it arms nothing.
+		}
 		if change.Rounds > 0 && change.OutsideFight { // WAITS ON THE SPINE HEAD: StatusRoundCountChange.OutsideFight.
 			inFight, err := inFightTurnOrder(enc, change.Member)
 			if err != nil {
@@ -320,6 +324,17 @@ func (m *Manager) landStatusRoundCounts(
 		}
 	}
 	for i, change := range changes {
+		if change.Cleared {
+			// The status that counted it has ended: stop the one count and
+			// send back no lapse. A count not running is no error.
+			// WAITS ON THE ENCOUNTER: ClearStatusLapseInput.Member and Count.
+			if err := enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{
+				Application: change.ApplicationID, Member: encounter.MemberID(change.Member), Count: change.CountName,
+			}); err != nil {
+				return statusRoundCountError(change, err)
+			}
+			continue
+		}
 		if change.Rounds > 0 {
 			if labels[i] == "" { // A wait for an application that is already gone.
 				continue
