@@ -91,6 +91,40 @@ type GrantedStatus struct {
 
 	// Grant is the status given, as authored.
 	Grant StatusGrant
+
+	// From is what gave it (rpg-project#1932): the line's owner, the prop or
+	// the creature it was said to or done to, for a line's grant; the
+	// creature whose machine's state gave it, for a state's.
+	From StatusOrigin
+}
+
+// StatusOriginKind is the kind of thing a [StatusOrigin] names: a site's
+// prop or member. It matches the rules' origin kinds ("prop", "member"),
+// which a host maps one to one.
+type StatusOriginKind string
+
+const (
+	// StatusOriginProp is a prop: a line said to or done to a thing.
+	StatusOriginProp StatusOriginKind = "prop"
+	// StatusOriginMember is a member: a line said to a creature, or the
+	// creature whose machine's state gave the status.
+	StatusOriginMember StatusOriginKind = "member"
+)
+
+// StatusOrigin is what gave a status: a kind and the id, verbatim.
+type StatusOrigin struct {
+	Kind StatusOriginKind
+	ID   string
+}
+
+// String is the origin's text, "<kind>:<id>" with the id verbatim
+// ("prop:the-mad-king/cooks-ledger"): the rules' origin text, and the key
+// a line's once-to-each rule names its owner by. Empty for the zero value.
+func (o StatusOrigin) String() string {
+	if o.Kind == "" {
+		return ""
+	}
+	return string(o.Kind) + ":" + o.ID
 }
 
 // validateStatusGrant refuses a status grant nobody could author on purpose:
@@ -177,7 +211,9 @@ func (e *Encounter) dueStatusFrom(m *memberRecord, state string, g StatusGrant, 
 		}
 		grant := g
 		grant.Status = append(json.RawMessage(nil), g.Status...)
-		*batch = append(*batch, DueStatus{By: m.ID, State: state, Status: GrantedStatus{Member: member, Grant: grant}})
+		*batch = append(*batch, DueStatus{By: m.ID, State: state, Status: GrantedStatus{
+			Member: member, Grant: grant, From: StatusOrigin{Kind: StatusOriginMember, ID: string(m.ID)},
+		}})
 	}
 
 	return nil

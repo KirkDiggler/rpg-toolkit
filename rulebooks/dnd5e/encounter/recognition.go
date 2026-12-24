@@ -492,9 +492,9 @@ func cloneGrants(grants []RowGrant) []RowGrant {
 
 // grantStatus is one status grant landing: returned, not applied
 // (status_grant.go) — one [GrantedStatus] for each member its word resolves
-// to now ([landing.whoNow]), appended to given. A member given has this
-// status from this row already is not named again.
-func (e *Encounter) grantStatus(g StatusGrant, line recognitionLine, given []GrantedStatus) ([]GrantedStatus, error) {
+// to now ([landing.whoNow]), appended to given, from the line's owner. A
+// member given has this status from this row already is not named again.
+func (e *Encounter) grantStatus(g StatusGrant, owner StatusOrigin, line recognitionLine, given []GrantedStatus) ([]GrantedStatus, error) {
 	receivers, err := e.landingOf(line).whoNow(WhoInApplyStatusTo, g.To)
 	if err != nil {
 		return nil, err
@@ -505,7 +505,7 @@ func (e *Encounter) grantStatus(g StatusGrant, line recognitionLine, given []Gra
 		}
 		grant := g
 		grant.Status = append(json.RawMessage(nil), g.Status...)
-		given = append(given, GrantedStatus{Member: member, Grant: grant})
+		given = append(given, GrantedStatus{Member: member, Grant: grant, From: owner})
 	}
 	return given, nil
 }
@@ -515,7 +515,7 @@ func (e *Encounter) grantStatus(g StatusGrant, line recognitionLine, given []Gra
 // (rpg-project#929, #932): the same write an outcome makes, by the same live
 // sight, inside the same Speak. It returns the fight a relocation formed on
 // arrival, if one did (rpg-project#958).
-func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner string, line recognitionLine) (*FormedBubble, []GrantedStatus, []GivenThing, []HandedOverThing, error) {
+func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner StatusOrigin, line recognitionLine) (*FormedBubble, []GrantedStatus, []GivenThing, []HandedOverThing, error) {
 	var formed *FormedBubble
 	var statuses []GrantedStatus
 	var given []GivenThing
@@ -534,7 +534,7 @@ func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner string, li
 		case c.Relocate != nil:
 			formed, err = e.grantRelocate(*c.Relocate, line)
 		case c.ApplyStatus != nil:
-			statuses, err = e.grantStatus(*c.ApplyStatus, line, statuses)
+			statuses, err = e.grantStatus(*c.ApplyStatus, owner, line, statuses)
 		case c.Prop != "":
 			// THE CREATURE SPOKEN TO HANDS THE SPEAKER A THING IT HOLDS
 			// (rpg-project#1496): every time the row lands, as long as it holds it.
@@ -564,7 +564,7 @@ func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner string, li
 			// ONCE TO EACH CHARACTER IN A RUN: the same member saying it again
 			// is not given it again; it is remembered below, once the whole
 			// row has landed, so a refused line remembers nothing.
-			key := givenKey(owner, o.ID, g.Failure, g.Row, i)
+			key := givenKey(owner.String(), o.ID, g.Failure, g.Row, i)
 			if e.hasBeenGiven(line.speaker, key) {
 				continue
 			}

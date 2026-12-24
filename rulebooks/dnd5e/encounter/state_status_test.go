@@ -59,7 +59,7 @@ func TestEnteringAStateMakesItsStatusDue(t *testing.T) {
 	require.True(t, enc.HasDueStatuses(), "entering wary gave a status")
 	due := enc.TakeDueStatuses()
 	require.Equal(t, []DueStatus{{
-		By: soGuard, State: "wary", Status: GrantedStatus{Member: "alice", Grant: ssGrant(WhoTheOneNamed)},
+		By: soGuard, State: "wary", Status: GrantedStatus{Member: "alice", Grant: ssGrant(WhoTheOneNamed), From: StatusOrigin{Kind: StatusOriginMember, ID: string(soGuard)}},
 	}}, due)
 	require.Empty(t, enc.TakeDueStatuses(), "a second take hands over nothing")
 	require.False(t, enc.HasDueStatuses(), "and nothing is due after a take")

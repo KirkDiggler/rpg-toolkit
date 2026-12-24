@@ -75,14 +75,15 @@ func CoinsRefusal(coins string) string {
 	return ""
 }
 
-// givenOwner names what a line was said to or done to, for [givenKey]: the
-// prop, or else the creature.
-func givenOwner(target MemberID, prop PropID) string {
+// givenOwner names what a line was said to or done to: the prop, or else
+// the creature. Its text keys [givenKey], and it is the origin of a status
+// the line gives ([GrantedStatus.From]).
+func givenOwner(target MemberID, prop PropID) StatusOrigin {
 	if prop != "" {
-		return "prop:" + string(prop)
+		return StatusOrigin{Kind: StatusOriginProp, ID: string(prop)}
 	}
 
-	return "member:" + string(target)
+	return StatusOrigin{Kind: StatusOriginMember, ID: string(target)}
 }
 
 // givenKey names one give of a line's row, for the once-to-each-character
