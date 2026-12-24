@@ -61,6 +61,16 @@ type StatusAct struct {
 	// of that already told taking, not a new use; nil when the taking,
 	// if any, is told in this call.
 	Continues *ContinuedTaking
+	// ConcentrationChecks and ConcentrationBreaks are the concentration
+	// this act's damage tested and ended: the checks made and the holds
+	// broken when its target heard the hurt (the attacker's concentration
+	// broken by Wrath of the Storm's lightning). They are told with the
+	// act, after its damage, as an activation tells its own
+	// ([encounter.RecordActivationInput]), and never on
+	// [Output.ConcentrationChecks] or [Output.ConcentrationBreaks] too.
+	// Empty for every other act, and when the damage tested nobody.
+	ConcentrationChecks []encounter.ConcentrationCheck
+	ConcentrationBreaks []encounter.ConcentrationBreak
 }
 
 // ContinuedTaking names a taking told in an earlier call that an act
@@ -521,6 +531,10 @@ type savedThrow struct {
 	Saver   string
 	Ability abilities.Ability
 	Test    *pendingTest
+	// act is one past the index in the call's acts of the status damage
+	// whose hurt asked this save, told with that act
+	// ([StatusAct.ConcentrationChecks]); 0 when no act caused it.
+	act int
 }
 
 // lastSave is the last saving throw by's status asked of saver in this

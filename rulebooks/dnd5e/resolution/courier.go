@@ -94,6 +94,10 @@ type goneRecord struct {
 	// with its own remade one ([giveStatusMachine.renew]): the giving
 	// tells it, so it is no ending of its own ([courier.endedResults]).
 	Renewed bool
+	// act is one past the index in the call's acts of the status damage
+	// whose hurt ended this one, told with that act
+	// ([StatusAct.ConcentrationBreaks]); 0 when no act caused it.
+	act int
 }
 
 // givenRecord is one giving a step made: who was given what by whom, and

@@ -165,19 +165,29 @@ func toldSave(thrown savedThrow) *encounter.CastSave {
 }
 
 // concentrationRecord is the checks and breaks of concentration the
-// courier carried in this call, in the order they happened. A nil courier
-// carried none.
+// courier carried in this call, in the order they happened, less those a
+// status's damage caused, which are told with its act
+// ([StatusAct.ConcentrationChecks]). A nil courier carried none.
 //
-// Errors: a hold that names no spell, or ended for a reason with no word
-// ([keptSpell], [concentrationBreakWord]); a removal the record
-// cannot name.
+// Errors: [courier.concentrationFor]'s.
 func (c *courier) concentrationRecord() ([]encounter.ConcentrationCheck, []encounter.ConcentrationBreak, error) {
 	if c == nil {
 		return nil, nil, nil
 	}
+	return c.concentrationFor(0)
+}
+
+// concentrationFor is the checks and breaks of concentration the courier
+// carried in this call that act caused (one past its index in the call's
+// acts), or that no act caused when act is 0, in the order they happened.
+//
+// Errors: a hold that names no spell, or ended for a reason with no word
+// ([keptSpell], [concentrationBreakWord]); a removal the record
+// cannot name.
+func (c *courier) concentrationFor(act int) ([]encounter.ConcentrationCheck, []encounter.ConcentrationBreak, error) {
 	var checks []encounter.ConcentrationCheck
 	for _, thrown := range c.saves {
-		if !isConcentrationSave(thrown) || !thrown.Test.passed() {
+		if thrown.act != act || !isConcentrationSave(thrown) || !thrown.Test.passed() {
 			continue
 		}
 		spell, err := c.spellKeptBy(thrown.By)
@@ -190,7 +200,7 @@ func (c *courier) concentrationRecord() ([]encounter.ConcentrationCheck, []encou
 	var breaks []encounter.ConcentrationBreak
 	used := make([]bool, len(c.saves))
 	for _, gone := range c.gone {
-		if gone.Gone.Status != status.ConcentratingID {
+		if gone.act != act || gone.Gone.Status != status.ConcentratingID {
 			continue
 		}
 		spell, err := keptSpell(gone.Holder, gone.Saved)

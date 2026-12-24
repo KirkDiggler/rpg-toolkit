@@ -620,6 +620,7 @@ func (c *courier) dealStatusDamage(ctx context.Context, from heldSource, step st
 	if step.Half {
 		in.Halving = &damageHalving{Cause: cause, SourceName: c.titleOf(from)}
 	}
+	savesFrom, goneFrom := len(c.saves), len(c.gone)
 	received, err := c.takeBlow(ctx, &in)
 	if err != nil {
 		return nil, err
@@ -628,14 +629,21 @@ func (c *courier) dealStatusDamage(ctx context.Context, from heldSource, step st
 		Status: status.RefOf(from.Status).String(), Name: c.titleOf(from), By: from.Holder, TargetID: to,
 		Damage: received.Applied.TotalDamage, DamageInstances: received.Instances, DamageComponents: received.Trace,
 	})
-	c.tellDamage(from, to, string(step.Type), received)
+	if err := c.tellDamage(from, to, string(step.Type), received, savesFrom, goneFrom); err != nil {
+		return nil, err
+	}
 	return nil, nil
 }
 
 // tellDamage is THE ONE PLACE a status's damage is told: from's status
 // dealt received, of kind, to to, recorded as an act ([StatusAct.Damage])
-// in the call that dealt it, whatever door the step fired from.
-func (c *courier) tellDamage(from heldSource, to string, kind string, received receivedDamage) {
+// in the call that dealt it, whatever door the step fired from. The
+// concentration its hurt tested and ended (the saves and endings since
+// savesFrom and goneFrom no earlier act claimed) is the act's own, told
+// with it ([StatusAct.ConcentrationChecks]).
+//
+// Errors: [courier.concentrationFor]'s.
+func (c *courier) tellDamage(from heldSource, to string, kind string, received receivedDamage, savesFrom, goneFrom int) error {
 	row := &encounter.ActivationResult{
 		Kind: encounter.ResultDamageApplied, Target: encounter.MemberID(to),
 		Ref: status.RefOf(from.Status).String(), Name: c.titleOf(from), DamageType: kind,
@@ -644,5 +652,22 @@ func (c *courier) tellDamage(from heldSource, to string, kind string, received r
 	if received.Applied != nil {
 		row.Amount, row.Before, row.After = received.Applied.TotalDamage, received.Applied.PreviousHP, received.Applied.CurrentHP
 	}
-	c.acts = append(c.acts, StatusAct{Holder: from.Holder, Status: from.Status, Damage: row, Continues: c.continuedTaking()})
+	act := len(c.acts) + 1
+	for i := savesFrom; i < len(c.saves); i++ {
+		if c.saves[i].act == 0 && isConcentrationSave(c.saves[i]) {
+			c.saves[i].act = act
+		}
+	}
+	for i := goneFrom; i < len(c.gone); i++ {
+		if c.gone[i].act == 0 && c.gone[i].Gone.Status == status.ConcentratingID {
+			c.gone[i].act = act
+		}
+	}
+	checks, breaks, err := c.concentrationFor(act)
+	if err != nil {
+		return err
+	}
+	c.acts = append(c.acts, StatusAct{Holder: from.Holder, Status: from.Status, Damage: row, Continues: c.continuedTaking(),
+		ConcentrationChecks: checks, ConcentrationBreaks: breaks})
+	return nil
 }
