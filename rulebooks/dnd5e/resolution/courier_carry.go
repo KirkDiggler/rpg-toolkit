@@ -329,7 +329,10 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 }
 
 // end ends what step names (a status, a link, or both) on each it names,
-// with the reason Ended. What they do as they end is carried with each
+// with the reason Ended, or, when the status that ends them is itself
+// ending ([courier.endingWhy]), with its reason: a kept record ending at
+// its keeper's next turn ends its receivers with the next-turn word, as
+// the legacy path told them. What they do as they end is carried with each
 // holder as holder; every one is recorded and its link told. It returns
 // what those steps' results brought back.
 //
@@ -349,21 +352,22 @@ func (c *courier) end(ctx context.Context, s sourced, step status.End, at courie
 	match := func(h status.Status) bool {
 		return (step.Status == "" || h.Name == step.Status) && (step.Link == "" || h.Link == step.Link)
 	}
+	why := c.endingWhy(s)
 	var out []sourced
 	for _, to := range whom {
 		before := c.heldBy(to)
 		var spoke []spoken
 		for _, h := range before {
 			if match(h) {
-				last, _, _ := status.Held{h}.Leave(func(status.Status) bool { return true }, generic.Ended)
-				spoke = append(spoke, spoken{status: h, dos: last, why: generic.Ended})
+				last, _, _ := status.Held{h}.Leave(func(status.Status) bool { return true }, why)
+				spoke = append(spoke, spoken{status: h, dos: last, why: why})
 			}
 		}
 		if len(spoke) == 0 {
 			continue
 		}
-		_, after, gone := before.Leave(match, generic.Ended)
-		ends := generic.Event{Subject: generic.Ends, Facts: generic.Facts{generic.Reason: generic.Ended}, Numbers: statusHolderNumbers(c.cast, to)}
+		_, after, gone := before.Leave(match, why)
+		ends := generic.Event{Subject: generic.Ends, Facts: generic.Facts{generic.Reason: why}, Numbers: statusHolderNumbers(c.cast, to)}
 		_, steps, err := fillSpoken(to, ends, spoke)
 		if err != nil {
 			return nil, err
@@ -380,6 +384,24 @@ func (c *courier) end(ctx context.Context, s sourced, step status.End, at courie
 		out = append(out, more...)
 	}
 	return out, nil
+}
+
+// endingWhy is why s's status is ending, when the End s carries runs
+// because it is: it has ended in this call (it is recorded gone) and is
+// no longer held. Otherwise, an End an effect carries, it is Ended.
+func (c *courier) endingWhy(s sourced) generic.Value {
+	for _, h := range c.heldBy(s.Holder) {
+		if h.Name == s.Status && h.Link == s.Link {
+			return generic.Ended
+		}
+	}
+	for i := len(c.gone) - 1; i >= 0; i-- {
+		g := c.gone[i]
+		if g.Holder == s.Holder && g.Gone.Status == s.Status && g.Gone.Link == s.Link {
+			return g.Gone.Why
+		}
+	}
+	return generic.Ended
 }
 
 // askSave has each step names make a saving throw: the saver hears Save,

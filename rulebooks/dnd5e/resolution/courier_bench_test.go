@@ -180,7 +180,7 @@ func (s *CourierBenchTestSuite) TestLeftover() {
 	s.Require().NoError(err)
 	s.Equal([][3]string{
 		{bard, status.RefOf("keeping_up").String(), "rule"},
-		{heroID, status.RefOf("heroic").String(), "ended"},
+		{heroID, status.RefOf("heroic").String(), "rule"},
 	}, endedReasons(out), "14 against 15 fails, and the giving ends everywhere")
 	s.Empty(probe.courier.heldBy(heroID))
 }
