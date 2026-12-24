@@ -252,5 +252,6 @@ func TestAGivenStatusThatRunsOutIsToldGivenOnceAndEndedOnce(t *testing.T) {
 	require.Equal(t, []given{{Holder: "alice", Name: bullsName}}, s.toldGiven("alice"), "given once")
 	told := s.lifted("alice", "alice", bullsName)
 	require.Len(t, told, 1, "ended once")
-	require.Equal(t, "rounds_passed", told[0].Reason)
+	require.Equal(t, endsRoundsPassed.reason(t, s.mgr, s.run, "alice"), told[0].Reason)
+	endsRoundsPassed.requireCount(t, s.mgr, s.encs, s.run, "alice", "bulls-strength")
 }

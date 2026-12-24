@@ -366,7 +366,8 @@ func TestNextTurnControlThreeRoundTimerUnchanged(t *testing.T) {
 	s.endings()
 	s.wait("alice")
 	require.Zero(t, s.holds("alice", "Three-round mark"))
-	s.endings(nextTurnEnding{"alice", "Three-round mark", "rounds_passed"})
+	s.endings(nextTurnEnding{"alice", "Three-round mark", endsRoundsPassed.reason(t, s.mgr, s.run, "alice")})
+	endsRoundsPassed.requireCount(t, s.mgr, s.encs, s.run, "alice", "three")
 }
 
 func TestNextTurnControlEarlierOfBothEndingsWins(t *testing.T) {
@@ -391,7 +392,8 @@ func TestNextTurnControlEarlierOfBothEndingsWins(t *testing.T) {
 		s.endTurn("bob")
 		require.Equal(t, "alice", s.turn().Active)
 		require.False(t, s.sparrerHolds("both"), "the round wraps before the sparrer's turn")
-		want := nextTurnEnding{"sparrer", "Double deadline", "rounds_passed"}
+		want := nextTurnEnding{"sparrer", "Double deadline", endsRoundsPassed.reason(t, s.mgr, s.run, "sparrer")}
+		endsRoundsPassed.requireCount(t, s.mgr, s.encs, s.run, "sparrer", "both")
 		s.endings(want)
 		s.endTurn("alice")
 		s.endings(want)
@@ -410,7 +412,8 @@ func TestNextTurnControlNamedCountUnchanged(t *testing.T) {
 	s.endings()
 	s.wait("alice")
 	require.Zero(t, s.holds("alice", "Named deadline"))
-	s.endings(nextTurnEnding{"alice", "Named deadline", "rounds_after_given_bell"})
+	s.endings(nextTurnEnding{"alice", "Named deadline", endsAfterBell.reason(t, s.mgr, s.run, "alice")})
+	endsAfterBell.requireCount(t, s.mgr, s.encs, s.run, "alice", "named")
 }
 
 func TestNextTurnControlNoEndingArmsNothing(t *testing.T) {

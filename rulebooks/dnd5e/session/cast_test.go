@@ -48,6 +48,10 @@ type CastSuite struct {
 	characters *fakeCharacters
 	stream     *fakeStream
 	dice       *sequenceDice
+	// seats is the scene's seat store, which a reloaded manager shares as a
+	// restarted host shares its repositories: the launch seats the party, and
+	// a status's offer to a seated character is asked, not taken for her.
+	seats *fakeSeats
 	// from is the last record seq the member held when the scene was set:
 	// [CastSuite.beats] reads what came after it.
 	from uint64
@@ -171,7 +175,8 @@ func (s *CastSuite) build(
 	s.encounters = newFakeEncounters()
 	s.stream = &fakeStream{}
 	s.dice = &sequenceDice{rolls: scripted}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	s.seats = newFakeSeats()
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream, Seats: s.seats, CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Pass{},
 		Sessions:   s.sessions, Encounters: s.encounters,

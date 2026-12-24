@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -144,6 +145,10 @@ func (s equipmentSeam) StatusShows(
 	members []encounter.MemberID,
 ) (map[encounter.MemberID]encounter.StatusShown, error) {
 	out := make(map[encounter.MemberID]encounter.StatusShown, len(members))
+	game, err := s.statusGame()
+	if err != nil {
+		return nil, err
+	}
 
 	for _, id := range members {
 		name := string(id)
@@ -153,24 +158,20 @@ func (s equipmentSeam) StatusShows(
 				"status shows member %q has no roster kind: %w", name, ErrInvalidSession)
 		}
 
-		var seen *conditions.SeenAsOutput
+		var shown encounter.StatusShown
 		switch kind {
 		case encounter.KindWorld:
 			continue
 		case encounter.KindMonster:
 			sheet, found := npcSheet(s.data, name)
-			if !found || len(sheet.Conditions) == 0 {
+			if !found {
 				continue
 			}
-			loaded, loadErr := loadMonsterForSheet(s.ctx, sheet)
-			if loadErr != nil {
+			answer, known := s.monsterShows(sheet, game)
+			if !known {
 				continue
 			}
-			answer, seenErr := loaded.SeenAs()
-			if seenErr != nil {
-				continue
-			}
-			seen = answer
+			shown = answer
 		case encounter.KindPlayer:
 			data, fetchErr := s.sheets.load(s.ctx, "character", name)
 			if fetchErr != nil {
@@ -179,21 +180,17 @@ func (s equipmentSeam) StatusShows(
 				}
 				return nil, fetchErr
 			}
-			loaded, loadErr := character.Load(s.ctx, data)
-			if loadErr != nil {
+			answer, known := s.characterShows(data, game)
+			if !known {
 				continue
 			}
-			answer, seenErr := loaded.SeenAs()
-			if seenErr != nil {
-				continue
-			}
-			seen = answer
+			shown = answer
 		default:
 			return nil, fmt.Errorf(
 				"status shows member %q has unknown roster kind %q: %w", name, kind, ErrInvalidSession)
 		}
 
-		if shown := statusShownFrom(seen); shown.Activity != "" || len(shown.Visuals) > 0 {
+		if shown.Activity != "" || len(shown.Visuals) > 0 {
 			out[id] = shown
 		}
 	}
@@ -201,10 +198,73 @@ func (s equipmentSeam) StatusShows(
 	return out, nil
 }
 
+// monsterShows is what a monster's body shows, read from one system
+// ([readsStatuses]): its held statuses' answer ([status.SheetRead.Seen])
+// when it holds no condition and the verb has a game, its conditions'
+// ([monster.Monster.SeenAs]) otherwise. known is false for a sheet that
+// shows nothing because it holds nothing, and for one that cannot be read
+// (see [equipmentSeam.StatusShows] for why that is not refused here).
+func (s equipmentSeam) monsterShows(sheet *monster.Data, game *status.Game) (encounter.StatusShown, bool) {
+	statuses := readsStatuses(game, len(sheet.Conditions) > 0)
+	if !statuses && len(sheet.Conditions) == 0 {
+		return encounter.StatusShown{}, false
+	}
+	loaded, err := loadMonsterForSheet(s.ctx, sheet)
+	if err != nil {
+		return encounter.StatusShown{}, false
+	}
+	if statuses {
+		read, err := readStatuses(game, sheet.Statuses, loaded.SheetFacts())
+		if err != nil {
+			return encounter.StatusShown{}, false
+		}
+		return statusShownFromStatuses(read.read.Seen), true
+	}
+	answer, err := loaded.SeenAs()
+	if err != nil {
+		return encounter.StatusShown{}, false
+	}
+	return statusShownFrom(answer), true
+}
+
+// characterShows is monsterShows for a player's sheet
+// ([character.Character.SeenAs] on the conditions side).
+func (s equipmentSeam) characterShows(data *character.Data, game *status.Game) (encounter.StatusShown, bool) {
+	loaded, err := character.Load(s.ctx, data)
+	if err != nil {
+		return encounter.StatusShown{}, false
+	}
+	if readsStatuses(game, len(data.Conditions) > 0) {
+		read, err := readStatuses(game, data.Statuses, loaded.SheetFacts())
+		if err != nil {
+			return encounter.StatusShown{}, false
+		}
+		return statusShownFromStatuses(read.read.Seen), true
+	}
+	answer, err := loaded.SeenAs()
+	if err != nil {
+		return encounter.StatusShown{}, false
+	}
+	return statusShownFrom(answer), true
+}
+
 // statusShownFrom reads a sheet's answer to how it is seen as what the
 // encounter takes: the activity is the first of Body (the one that plays, the
 // rules already chose it), and the visuals are every Drawn visual in order.
 func statusShownFrom(seen *conditions.SeenAsOutput) encounter.StatusShown {
+	var shown encounter.StatusShown
+	if len(seen.Body) > 0 {
+		shown.Activity = seen.Body[0].Activity
+	}
+	for _, drawn := range seen.Drawn {
+		shown.Visuals = append(shown.Visuals, drawn.Visual)
+	}
+	return shown
+}
+
+// statusShownFromStatuses is [statusShownFrom] over the held statuses'
+// answer ([status.SeenFrom]): the same reading of the rules' own order.
+func statusShownFromStatuses(seen status.Seen) encounter.StatusShown {
 	var shown encounter.StatusShown
 	if len(seen.Body) > 0 {
 		shown.Activity = seen.Body[0].Activity

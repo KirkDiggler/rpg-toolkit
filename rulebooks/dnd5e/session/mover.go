@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -104,6 +105,11 @@ func (s moverSeam) Move(
 		Machine: machine,
 	})
 	if err != nil {
+		if errors.Is(err, resolution.ErrCannotMove) {
+			if held := s.heldMover(ctx, cast, string(step.Mover)); held != nil {
+				return held
+			}
+		}
 		return fmt.Errorf("move: %w", translateResolution(err))
 	}
 
@@ -234,6 +240,33 @@ func moverKind(roster []encounter.Member, mover encounter.MemberID) string {
 type castSheets struct {
 	character *character.Data
 	monster   *monster.Data
+}
+
+// heldMover is the statuses path's refused step told the way the legacy
+// path's is ([CannotMoveError], naming what holds the mover): the names are
+// the rulebook's answer for the mover's held statuses
+// ([status.SheetRead.Cannot] for moving), read from the cast that was
+// refused. Nil when the mover is read from its conditions or cannot be read,
+// so the refusal is translated as it came.
+func (s moverSeam) heldMover(ctx context.Context, cast []resolution.Participant, mover string) error {
+	game, err := s.scope.game()
+	if err != nil || game == nil {
+		return nil
+	}
+	for _, p := range cast {
+		switch {
+		case p.Character != nil && p.Character.ID == mover:
+		case p.Monster != nil && p.Monster.ID == mover:
+		default:
+			continue
+		}
+		read, err := participantStatuses(ctx, p, game)
+		if err != nil || read == nil {
+			return nil
+		}
+		return &CannotMoveError{Member: mover, HeldBy: read.heldReads().cannotMove}
+	}
+	return nil
 }
 
 // sheetsByID indexes the cast this call already gathered, so answering a

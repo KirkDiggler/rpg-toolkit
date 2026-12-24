@@ -20,7 +20,6 @@ const (
 	afterCoffee = "      - ends_after_given: { status: coffee, rounds: 4 }\n"
 	halfCoffee  = "      - rounds_halve_when_given: coffee\n"
 	coffeeName  = "Coffee"
-	afterReason = "rounds_after_given_coffee"
 	restEnds    = "      - ends_on: rest\n"
 )
 
@@ -71,9 +70,15 @@ func requireCoffeeBeforeEnding(t *testing.T, s *statusScene) {
 	}
 }
 
-func checkDrunkEnding(t *testing.T, s *statusScene, reason string) {
+// checkDrunkEnding is Drunk gone from alice, every reader told it ended once
+// with the word she is read through, and on the statuses path the count the
+// ending names is the one that lapsed. An ending by a giving is pinned by the
+// story rows ([coffeeRows]): the giving's row stands before the ending's.
+func checkDrunkEnding(t *testing.T, s *statusScene, e ending) {
 	t.Helper()
 	assert.Zero(t, s.holds("alice", drunkName), "Drunk should be gone at round %d", s.encs.byID[s.run].Clock.HighWater)
+	reason := e.reason(t, s.mgr, s.run, "alice")
+	e.requireCount(t, s.mgr, s.encs, s.run, "alice", "drunk")
 	for _, reader := range []string{"alice", "bob"} {
 		var reasons []string
 		for _, lift := range s.lifted(reader, "alice", drunkName) {
@@ -100,8 +105,8 @@ func TestCoffeeRoundsR1ArmsFourRoundsAfterTheCup(t *testing.T) {
 	}
 	s.wait("alice")
 	require.Equal(t, start+6, s.encs.byID[s.run].Clock.HighWater)
-	checkDrunkEnding(t, s, afterReason)
-	coffeeRows(t, s, drunkGiven, coffeeGiven, coffeeEnded, drunkAfter)
+	checkDrunkEnding(t, s, endsAfterCoffee)
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, drunkName, endsAfterCoffee))
 }
 
 func TestCoffeeRoundsR2HalvesSevenRemainingRounds(t *testing.T) {
@@ -120,14 +125,14 @@ func TestCoffeeRoundsR2HalvesSevenRemainingRounds(t *testing.T) {
 	}
 	s.wait("alice")
 	require.Equal(t, start+6, s.encs.byID[s.run].Clock.HighWater)
-	checkDrunkEnding(t, s, "rounds_passed")
+	checkDrunkEnding(t, s, endsRoundsPassed)
 	// Also play the original deadline: on the pins it ends here, which
 	// distinguishes the scale being lost from the giving's timer being lost.
 	for range 4 {
 		s.wait("alice")
 	}
-	checkDrunkEnding(t, s, "rounds_passed")
-	coffeeRows(t, s, drunkGiven, coffeeGiven, coffeeEnded, drunkUp)
+	checkDrunkEnding(t, s, endsRoundsPassed)
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, drunkName, endsRoundsPassed))
 }
 
 // coffeeRows reads the two player stories, not a shared-view copy of an act.
@@ -159,10 +164,14 @@ func coffeeRows(t *testing.T, s *statusScene, want ...string) {
 const (
 	drunkGiven  = "Drunk given"
 	coffeeGiven = "Coffee given"
-	coffeeEnded = "Coffee ended (rounds_passed)"
-	drunkAfter  = "Drunk ended (rounds_after_given_coffee)"
-	drunkUp     = "Drunk ended (rounds_passed)"
 )
+
+// endedRow is the story row of name ending on alice, told with the word
+// she is read through ([ending.reason]).
+func endedRow(t *testing.T, s *statusScene, name string, e ending) string {
+	t.Helper()
+	return fmt.Sprintf("%s ended (%s)", name, e.reason(t, s.mgr, s.run, "alice"))
+}
 
 func TestCoffeeRoundsControls(t *testing.T) {
 	t.Run("no_coffee_no_named_count", func(t *testing.T) {
@@ -181,13 +190,13 @@ func TestCoffeeRoundsControls(t *testing.T) {
 			s.wait("alice")
 		}
 		require.Equal(t, 1, s.holds("alice", drunkName))
-		coffeeRows(t, s, drunkGiven, coffeeGiven, coffeeEnded)
+		coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed))
 	})
 	t.Run("ends_when_given_is_still_immediate", func(t *testing.T) {
 		s := newCoffeeRounds(t, "      - ends_when_given: coffee\n", 0)
 		s.givenBy("alice", "drink-ale", "drink-coffee")
-		checkDrunkEnding(t, s, "given_coffee")
-		coffeeRows(t, s, drunkGiven, coffeeGiven, "Drunk ended (given_coffee)")
+		checkDrunkEnding(t, s, endsGivenCoffee)
+		coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, drunkName, endsGivenCoffee))
 	})
 }
 
@@ -204,8 +213,8 @@ func TestCoffeeRoundsTwoFreshCupsScaleTheRemainingCount(t *testing.T) {
 	s.wait("alice")
 	require.Equal(t, 1, s.holds("alice", drunkName))
 	s.wait("alice")
-	checkDrunkEnding(t, s, "rounds_passed")
-	coffeeRows(t, s, drunkGiven, coffeeGiven, coffeeEnded, coffeeGiven, coffeeEnded, drunkUp)
+	checkDrunkEnding(t, s, endsRoundsPassed)
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, drunkName, endsRoundsPassed))
 }
 
 // Today's rule, before call 103: the same-round ignored cup publishes no giving.
@@ -223,8 +232,8 @@ func TestCoffeeRoundsTodaysIgnoredCupInTheSameRoundHalvesOnlyOnce(t *testing.T) 
 		require.Equal(t, 1, s.holds("alice", drunkName))
 	}
 	s.wait("alice")
-	checkDrunkEnding(t, s, "rounds_passed")
-	coffeeRows(t, s, drunkGiven, coffeeGiven, coffeeEnded, drunkUp)
+	checkDrunkEnding(t, s, endsRoundsPassed)
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, drunkName, endsRoundsPassed))
 }
 
 func assertDrunkDeadline(t *testing.T, s *statusScene, want uint64) {
@@ -245,10 +254,10 @@ func TestCoffeeRoundsWithOneLeftEndsInTheCupVerb(t *testing.T) {
 	s.givenBy("alice", "drink-coffee")
 	require.Zero(t, s.encs.byID[s.run].Clock.HighWater, "no clock advance hid the same-verb lapse")
 	require.Equal(t, 1, s.holds("alice", coffeeName), "the cup still lands")
-	checkDrunkEnding(t, s, "given_coffee")
-	coffeeRows(t, s, drunkGiven, coffeeGiven, "Drunk ended (given_coffee)")
+	checkDrunkEnding(t, s, endsGivenCoffee)
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, drunkName, endsGivenCoffee))
 	s.wait("alice")
-	coffeeRows(t, s, drunkGiven, coffeeGiven, "Drunk ended (given_coffee)", coffeeEnded)
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, drunkName, endsGivenCoffee), endedRow(t, s, coffeeName, endsRoundsPassed))
 }
 
 func TestCoffeeRoundsImmediateScaleAndNamedCountOnTheSameCup(t *testing.T) {
@@ -256,13 +265,13 @@ func TestCoffeeRoundsImmediateScaleAndNamedCountOnTheSameCup(t *testing.T) {
 	// before the next change is applied, so the landing must read it first.
 	s := newCoffeeRounds(t, halfCoffee+afterCoffee, 1)
 	s.givenBy("alice", "drink-ale", "drink-coffee")
-	checkDrunkEnding(t, s, "given_coffee")
-	coffeeRows(t, s, drunkGiven, coffeeGiven, "Drunk ended (given_coffee)")
+	checkDrunkEnding(t, s, endsGivenCoffee)
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, drunkName, endsGivenCoffee))
 	for range 4 {
 		s.wait("alice")
 	}
-	coffeeRows(t, s, drunkGiven, coffeeGiven, "Drunk ended (given_coffee)", coffeeEnded)
-	checkDrunkEnding(t, s, "given_coffee")
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, drunkName, endsGivenCoffee), endedRow(t, s, coffeeName, endsRoundsPassed))
+	checkDrunkEnding(t, s, endsGivenCoffee)
 }
 
 func TestCoffeeRoundsSecondFreshCupDoesNotMoveTheNamedDeadline(t *testing.T) {
@@ -280,22 +289,22 @@ func TestCoffeeRoundsSecondFreshCupDoesNotMoveTheNamedDeadline(t *testing.T) {
 	s.wait("alice")
 	require.Equal(t, 1, s.holds("alice", drunkName))
 	s.wait("alice")
-	checkDrunkEnding(t, s, afterReason)
-	coffeeRows(t, s, drunkGiven, coffeeGiven, coffeeEnded, coffeeGiven, coffeeEnded, drunkAfter)
+	checkDrunkEnding(t, s, endsAfterCoffee)
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, drunkName, endsAfterCoffee))
 	for range 2 {
 		s.wait("alice")
 	}
-	checkDrunkEnding(t, s, afterReason)
+	checkDrunkEnding(t, s, endsAfterCoffee)
 }
 
 func TestCoffeeRoundsBothWordsEndAtTheFirstCountOnly(t *testing.T) {
 	for _, tc := range []struct {
 		name                  string
 		original, first, last int
-		reason, row           string
+		reason                ending
 	}{
-		{"scaled_first", 6, 3, 4, "rounds_passed", drunkUp},
-		{"named_first", 10, 4, 5, afterReason, drunkAfter},
+		{"scaled_first", 6, 3, 4, endsRoundsPassed},
+		{"named_first", 10, 4, 5, endsAfterCoffee},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newCoffeeRounds(t, afterCoffee+halfCoffee, tc.original)
@@ -309,7 +318,7 @@ func TestCoffeeRoundsBothWordsEndAtTheFirstCountOnly(t *testing.T) {
 			for range tc.last - tc.first {
 				s.wait("alice")
 			}
-			coffeeRows(t, s, drunkGiven, coffeeGiven, coffeeEnded, tc.row)
+			coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, drunkName, tc.reason))
 			checkDrunkEnding(t, s, tc.reason)
 		})
 	}
@@ -321,8 +330,8 @@ func TestCoffeeRoundsRestJumpsPastTheNamedCount(t *testing.T) {
 	requireCoffeeBeforeEnding(t, s)
 	s.shortRest("bob") // neither of Alice's statuses is being rested.
 	require.GreaterOrEqual(t, uint64(s.encs.byID[s.run].Clock.HighWater), uint64(4))
-	checkDrunkEnding(t, s, afterReason)
-	coffeeRows(t, s, drunkGiven, coffeeGiven, coffeeEnded, drunkAfter)
+	checkDrunkEnding(t, s, endsAfterCoffee)
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, drunkName, endsAfterCoffee))
 }
 
 func TestCoffeeRoundsSaveAndReloadBetweenCupAndEnding(t *testing.T) {
@@ -343,8 +352,8 @@ func TestCoffeeRoundsSaveAndReloadBetweenCupAndEnding(t *testing.T) {
 		require.Equal(t, 1, s.holds("alice", drunkName))
 	}
 	s.wait("alice")
-	checkDrunkEnding(t, s, afterReason)
-	coffeeRows(t, s, drunkGiven, coffeeGiven, coffeeEnded, drunkAfter)
+	checkDrunkEnding(t, s, endsAfterCoffee)
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, drunkName, endsAfterCoffee))
 }
 
 func assertNamedDrunkCount(t *testing.T, s *statusScene, member encounter.MemberID, at uint64) {
@@ -376,12 +385,12 @@ func TestCoffeeRoundsRestartClearsThePreviousNamedCountEvenWithOwnCount(t *testi
 		s.wait("alice")
 	}
 	require.Equal(t, 1, s.holds("alice", drunkName), "the first cup's deadline cannot end the next drink")
-	coffeeRows(t, s, drunkGiven, coffeeGiven, coffeeEnded, "Drunk given (starts over)")
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), "Drunk given (starts over)")
 	for range 8 {
 		s.wait("alice")
 	}
-	checkDrunkEnding(t, s, "rounds_passed")
-	coffeeRows(t, s, drunkGiven, coffeeGiven, coffeeEnded, "Drunk given (starts over)", drunkUp)
+	checkDrunkEnding(t, s, endsRoundsPassed)
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), "Drunk given (starts over)", endedRow(t, s, drunkName, endsRoundsPassed))
 }
 
 const checkedRoundsLine = `      - id: count-round
@@ -408,8 +417,8 @@ func TestCoffeeRoundsWorldPacesAndCheckedLines(t *testing.T) {
 					}
 				}
 			}
-			checkDrunkEnding(t, s, afterReason)
-			coffeeRows(t, s, drunkGiven, coffeeGiven, coffeeEnded, drunkAfter)
+			checkDrunkEnding(t, s, endsAfterCoffee)
+			coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, drunkName, endsAfterCoffee))
 		})
 	}
 }
@@ -467,8 +476,8 @@ func TestCoffeeRoundsCupAndEndingInsideFightRounds(t *testing.T) {
 	}
 	require.Equal(t, start+4, s.encs.byID[s.run].Clock.HighWater)
 	require.Greater(t, turn().Round, first, "only EndTurn advanced the live fight")
-	checkDrunkEnding(t, s, afterReason)
-	coffeeRows(t, s, drunkGiven, coffeeGiven, coffeeEnded, drunkAfter)
+	checkDrunkEnding(t, s, endsAfterCoffee)
+	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, drunkName, endsAfterCoffee))
 }
 
 const keeperCoffeeLine = `      - id: coffee-for-keeper
@@ -480,11 +489,12 @@ const keeperCoffeeLine = `      - id: coffee-for-keeper
 
 func TestCoffeeRoundsKeptGivingUsesTheGiversCupNotTheReceivers(t *testing.T) {
 	for _, tc := range []struct {
-		name, maintenance, reason, ending string
-		count, after                      int
+		name, maintenance string
+		reason            ending
+		count, after      int
 	}{
-		{"arms", afterCoffee, afterReason, drunkAfter, 0, 4},
-		{"scales", restEnds + halfCoffee, "rounds_passed", drunkUp, 10, 4},
+		{"arms", afterCoffee, endsAfterCoffee, 0, 4},
+		{"scales", restEnds + halfCoffee, endsRoundsPassed, 10, 4},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newCoffeeRounds(t, tc.maintenance, tc.count,
@@ -526,9 +536,9 @@ func TestCoffeeRoundsKeptGivingUsesTheGiversCupNotTheReceivers(t *testing.T) {
 			for _, reader := range []string{"alice", "bob"} {
 				keeper := s.lifted(reader, "guard-1", drunkName)
 				require.Len(t, keeper, 1, reader)
-				require.Equal(t, tc.reason, keeper[0].Reason, reader)
+				require.Equal(t, tc.reason.reason(t, s.mgr, s.run, "guard-1"), keeper[0].Reason, reader)
 			}
-			coffeeRows(t, s, drunkGiven, coffeeGiven, coffeeEnded, coffeeEnded, tc.ending, tc.ending)
+			coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, drunkName, tc.reason), endedRow(t, s, drunkName, tc.reason))
 		})
 	}
 }
@@ -582,8 +592,8 @@ func TestCoffeeRoundsAlsoReactsToGivingsFromItemUseAndStateEntry(t *testing.T) {
 			}
 			s.wait("alice")
 			require.Equal(t, start+4, s.encs.byID[s.run].Clock.HighWater)
-			checkDrunkEnding(t, s, afterReason)
-			coffeeRows(t, s, drunkGiven, coffeeGiven, coffeeEnded, drunkAfter)
+			checkDrunkEnding(t, s, endsAfterCoffee)
+			coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, drunkName, endsAfterCoffee))
 		})
 	}
 }

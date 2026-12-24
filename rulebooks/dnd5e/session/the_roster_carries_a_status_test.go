@@ -33,6 +33,13 @@ const (
 // newRosterStatusScene launches the site in free roam for the sheets given.
 func newRosterStatusScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	t.Helper()
+	return launchRosterStatusScene(t, false, sheets...)
+}
+
+// launchRosterStatusScene is [newRosterStatusScene] with statuses live or
+// not ([session.Config.StatusesLive]).
+func launchRosterStatusScene(t *testing.T, live bool, sheets ...*character.Data) *statusScene {
+	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
 		acts:        &actCapture{}, d20: &queueDice{},
@@ -40,7 +47,7 @@ func newRosterStatusScene(t *testing.T, sheets ...*character.Data) *statusScene 
 	s.chars = newFakeCharacters(sheets...)
 	var err error
 	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+		StatusesLive: live, Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})

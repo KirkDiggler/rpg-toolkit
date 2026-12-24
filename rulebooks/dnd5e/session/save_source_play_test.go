@@ -67,6 +67,7 @@ func TestRuleOneSacredFlameDoesNotAbsorbDazed(t *testing.T) {
 	s, marks := castAtAlice(t, encounter.SharingOwn, "daze-me", dazedName, 1)
 	want := []string{
 		`cast "bob" Sacred Flame; save alice dex dice=[1] total=3 dc=13 beaten=false Sacred Flame`,
+		// Save reason waits on the root's saved/save_failed words (ruling C); on statuses today it reads "rule".
 		"activate", "save alice con dice=[1] total=3 dc=10 beaten=false Dazed", "removed alice Dazed save_failed",
 	}
 	require.Equal(t, map[string][]string{"alice": want, "bob": want, "carol": want[:2]}, s.saveLinesByReader(marks, false),
@@ -121,6 +122,7 @@ func TestRuleOneWrathDoesNotAbsorbDazed(t *testing.T) {
 	s, marks := answerWrathHit(t, true)
 	want := []string{
 		"hit bob->alice", "activate; save bob dex dice=[1] total=3 dc=11 beaten=false Wrath of the Storm",
+		// Save reason waits on the root's saved/save_failed words (ruling C); on statuses today it reads "rule".
 		"save bob con dice=[1] total=3 dc=10 beaten=false Dazed", "removed bob Dazed save_failed",
 	}
 	require.Equal(t, map[string][]string{"alice": want, "bob": want, "carol": want}, s.saveLinesByReader(marks, false))

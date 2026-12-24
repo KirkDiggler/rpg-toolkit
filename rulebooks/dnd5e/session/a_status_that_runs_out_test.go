@@ -98,7 +98,8 @@ func TestAStatusThatRunsOutAfterItsRoundsIsToldOnceByNameWithItsReason(t *testin
 	told := s.lifted("alice", "alice", bullsName)
 	require.Len(t, told, 1, "told exactly once")
 	require.Equal(t, bullsName, told[0].Name, "by its own name")
-	require.Equal(t, "rounds_passed", told[0].Reason, "with the reason the rules give")
+	require.Equal(t, endsRoundsPassed.reason(t, s.mgr, s.run, "alice"), told[0].Reason, "with the reason the rules give")
+	endsRoundsPassed.requireCount(t, s.mgr, s.encs, s.run, "alice", "bulls-strength")
 }
 
 // Test 2. A status a fight's end ends: given by a line, a fight started and
@@ -240,7 +241,8 @@ func TestAStatusEndedAtABoundaryIsNotToldAgainAtTheNextRest(t *testing.T) {
 	s.wait("alice")
 	before := s.lifted("alice", "alice", bullsName)
 	require.Len(t, before, 1, "the boundary told it once")
-	require.Equal(t, "rounds_passed", before[0].Reason)
+	require.Equal(t, endsRoundsPassed.reason(t, s.mgr, s.run, "alice"), before[0].Reason)
+	endsRoundsPassed.requireCount(t, s.mgr, s.encs, s.run, "alice", "bulls-strength")
 
 	s.shortRest("alice")
 
@@ -252,7 +254,7 @@ func TestAStatusEndedAtABoundaryIsNotToldAgainAtTheNextRest(t *testing.T) {
 
 	again := s.lifted("alice", "alice", bullsName)
 	require.Len(t, again, 2, "a rest that ends a held status tells that one, once")
-	require.Equal(t, []string{"rounds_passed", "rested"}, []string{again[0].Reason, again[1].Reason})
+	require.Equal(t, []string{endsRoundsPassed.reason(t, s.mgr, s.run, "alice"), "rested"}, []string{again[0].Reason, again[1].Reason})
 }
 
 // Test 6. A turn passing in a fight that ends nothing authored tells no

@@ -451,7 +451,10 @@ func openWindow(
 			in.PresentationID = story.PresentationID
 		}
 		return enc.RecordRollWindow(in)
-	case story.Kind == storyCast && len(ask.Offer.Choices) == 0:
+	case story.Kind == storyCast && len(ask.Offer.Choices) == 0 && pause.Kind != resolution.PauseStatusOffer:
+		// A status's offer is the case above or none: one posed before the
+		// cast's roll (Warding Flare against a spell attack) has no roll to
+		// show, and opens no window, as the strike's pre-roll offer does.
 		return enc.RecordRollWindow(&encounter.RollWindowInput{
 			Audience: encounter.MemberID(ask.Audience),
 			Offer:    offer,
