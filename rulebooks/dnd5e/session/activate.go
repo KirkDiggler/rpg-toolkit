@@ -288,8 +288,8 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		machine resolution.Machine
 		cost    *resolution.Cost
 		// statusApplication names the status the use gives, when it gives
-		// one.
-		statusApplication string
+		// one, and givingID is that status's id.
+		statusApplication, givingID string
 	)
 	if described {
 		var targets []string
@@ -308,6 +308,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 				return nil, fmt.Errorf("activate: %w", err)
 			}
 			statusApplication = statusApplicationID(scope.session, giving.ID, encounter.MemberID(in.Member))
+			givingID = giving.ID
 		}
 		machine, err = m.newAction(scope, &resolution.ActionInput{
 			AttackerID:          in.Member,
@@ -398,9 +399,24 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 			return recordActivation(enc,
 				encounter.MemberID(in.Member), encounter.MemberID(in.Target),
 				encounter.ActivationIdentity{Ref: selected.declaration.Ability.Ref, Name: selected.declaration.Ability.Name},
-				activated.Effects, out.Ended, told, thingGiving)
+				activated.Effects, out.Ended, told, thingGiving, activated.StartedOver)
 		},
 		RecordTellsEnded: true,
+		// A THING'S STATUS DOES WHAT IT DOES WHEN GIVEN after it is told, as a
+		// line's giving does ([carryOutTogether]): its words, fades, rounds
+		// and relocation are the caller's pieces the rules report
+		// ([resolution.ActivationOutcome.WhenGiven]), carried out for its one
+		// holder, the user. Nothing is compiled here; nothing given, nothing
+		// carried out.
+		Continue: func(*encounter.Encounter) error {
+			if thingGiving == "" || len(activated.WhenGiven) == 0 {
+				return nil
+			}
+			return carryOutTogether(scope, grantedParty{{
+				grant:  encounter.GrantedStatus{Member: encounter.MemberID(in.Member), Grant: encounter.StatusGrant{ID: givingID}},
+				answer: resolution.GiveStatusReceiverOutcome{Member: in.Member, StartedOver: activated.StartedOver, WhenGiven: activated.WhenGiven},
+			}})
+		},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("activate: %w", err)
@@ -431,12 +447,14 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 // is, and is told to whoever sees its holder ([encounter.Encounter.TellGiven]) after the
 // beat, as the legacy path tells it from the giving's own record
 // ([tellGivenRecord]); and what ended on that holder is told with it, by the
-// same sight ([tellEnded]). Who sees what is the encounter's, never widened
+// same sight ([tellEnded]); one that started over (startedOver) is told with
+// that detail. Who sees what is the encounter's, never widened
 // here: a member behind a wall is not handed another's giving through the
 // activation's beat.
 func recordActivation(
 	enc *encounter.Encounter, actor, target encounter.MemberID, ability encounter.ActivationIdentity,
 	effects []resolution.ActivationEffect, ended []encounter.ActivationResult, told concentration, thingApplication string,
+	startedOver bool,
 ) error {
 	results := activationResults(effects)
 	var given, givenEnded []encounter.ActivationResult
@@ -445,6 +463,13 @@ func recordActivation(
 			return r.Kind == encounter.ResultConditionApplied && r.Address != nil && r.Address.SourceID == thingApplication
 		})
 		given = withoutBookkeeping(given)
+		if startedOver {
+			// A giving that started over is told with that detail, as a
+			// line's restart is ([givingResult]).
+			for i := range given {
+				given[i].Detail = startsOverDetail
+			}
+		}
 		ended, givenEnded = splitResults(ended, func(r encounter.ActivationResult) bool {
 			return r.Address != nil && slices.ContainsFunc(given, func(g encounter.ActivationResult) bool {
 				return g.Address.MemberID == r.Address.MemberID
