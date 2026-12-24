@@ -91,7 +91,17 @@ func SayDo(do Do) string {
 	case MakeAttack:
 		return fmt.Sprintf("attacks %s", do.To)
 	case DealDamage:
-		return fmt.Sprintf("%d %s damage to %s", do.Amount, do.Type, do.To)
+		amount := fmt.Sprint(do.Amount)
+		switch {
+		case do.Dice != "" && do.Amount != 0:
+			amount = fmt.Sprintf("%d and %s", do.Amount, do.Dice)
+		case do.Dice != "":
+			amount = do.Dice
+		}
+		if do.Half {
+			amount = "half of " + amount
+		}
+		return fmt.Sprintf("%s %s damage to %s", amount, do.Type, do.To)
 	case Move:
 		return fmt.Sprintf("moves %s feet away from %s", do.Feet, do.Away)
 	case Show:

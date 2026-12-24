@@ -208,19 +208,38 @@ type MakeAttack struct {
 	To string `json:"to,omitempty"`
 }
 
-// DealDamage is a step: deal Amount damage of Type to someone the event
-// names, such as "attacker" or "holder". Its kind is "damage".
+// DealDamage is a step: deal Amount damage, plus Dice rolled when it is
+// carried out, of Type to someone the event names, such as "attacker" or
+// "holder". Half halves the total, rounded down: a save for half damage is
+// two [SaveResult] effects, the failed one dealing Dice and the passed one
+// the same Dice with Half (wrath of the storm's 2d8). The courier rolls the
+// dice; a status never does. Its kind is "damage".
 type DealDamage struct {
 	Amount int `json:"amount,omitempty"`
 	// AmountFrom names a number the event carries, such as "damage", to
 	// deal instead of Amount. [Fill] reads it.
-	AmountFrom string        `json:"amount_from,omitempty"`
-	Type       effects.Value `json:"type,omitempty"`
-	To         string        `json:"to,omitempty"`
+	AmountFrom string `json:"amount_from,omitempty"`
+	// Dice is rolled when the step is carried out and added to Amount
+	// ("2d8").
+	Dice string `json:"dice,omitempty"`
+	// Half halves the total dealt, rounded down.
+	Half bool          `json:"half,omitempty"`
+	Type effects.Value `json:"type,omitempty"`
+	To   string        `json:"to,omitempty"`
 }
 
-// String is d as amount, type and whom, such as "{5 cold attacker}".
-func (d DealDamage) String() string { return fmt.Sprintf("{%d %s %s}", d.Amount, d.Type, d.To) }
+// String is d as amount, dice, type and whom, such as "{5 cold attacker}"
+// or "{0+2d8/2 thunder saver}".
+func (d DealDamage) String() string {
+	amount := fmt.Sprint(d.Amount)
+	if d.Dice != "" {
+		amount += "+" + d.Dice
+	}
+	if d.Half {
+		amount += "/2"
+	}
+	return fmt.Sprintf("{%s %s %s}", amount, d.Type, d.To)
+}
 
 // Stop is a step: stop what is happening. An attack does not land; a
 // status being given does not take hold. The courier carries it out at the

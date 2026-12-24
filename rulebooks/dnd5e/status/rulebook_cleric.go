@@ -8,16 +8,17 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 )
 
-// clericUses is a cleric feature's uses: one, refilled by a long rest.
+// clericUses is a cleric feature's uses, sized by the number "uses" given
+// with the status ([NumberUses]; [Game.Give] fills max and start from it)
+// and refilled by a long rest.
 //
-// The old sheet sized the pool by the cleric's Wisdom modifier, at least 1
-// (character/draft.go, resources WardingFlare and WrathOfTheStorm with
-// ResetLongRest). A Go value cannot hold a per-giving number in a pool's
-// max, and Rulebook passes no [GameInput] Sized, so the size is fixed at
-// the minimum here; the number it would be sized by is "uses" (the Wisdom
-// modifier, at least 1), written Sized{"<id>": {"uses": "uses"}} once the
-// rulebook set carries Sized.
-func clericUses() pools.Pool { return pools.Pool{"uses": {Max: 1, Have: 1}} }
+// This pool is the uses' one home. The old sheet kept them as its own
+// resources (character/draft.go, resources WardingFlare and
+// WrathOfTheStorm with ResetLongRest, sized by the Wisdom modifier, at
+// least 1). The feature now gives the status with that size and keeps no
+// second count on the sheet; the sheet shows this pool. Removing the
+// sheet's resources happens with the feature's port, not here.
+func clericUses() pools.Pool { return pools.Pool{"uses": {From: NumberUses}} }
 
 // clericRefill is the effect that refills a feature's uses on a long rest.
 func clericRefill() Effect {
@@ -33,6 +34,17 @@ func clericRefill() Effect {
 // holder with no reaction or no use left cannot pay and is not asked.
 func clericCost(id string) effects.Cost {
 	return effects.Cost{TurnCost: {CostReaction: 1}, id: {"uses": 1}}
+}
+
+// clericLands is wrath of the storm's 2d8 of kind to the saver on the
+// save for forWhat ending save: whole on a failed save, half on a passed
+// one.
+func clericLands(name string, forWhat effects.Value, kind effects.Value, save effects.Value) Effect {
+	return Effect{
+		Name: name, On: []effects.Subject{SaveResult},
+		When: []effects.When{{FacetFor: {forWhat}, FacetSave: {save}}},
+		Do:   []Do{DealDamage{Dice: "2d8", Half: save == Passed, Type: kind, To: "saver"}},
+	}
 }
 
 // clericWardingFlare is the Light Domain's Warding Flare on the cleric:
@@ -90,11 +102,10 @@ var clericWardingFlare = Status{
 // the full cost: a yes to one spends the reaction, so the other cannot be
 // paid and is not asked.
 //
-// MISSING, and not approximated: the damage. The old option dealt 2d8 of
-// the chosen type, halved on a passed save. [DealDamage] has no dice and
-// no half, so the steps on [SaveResult] name the type and whom, and carry
-// no amount: a courier must not carry them until DealDamage can say "2d8,
-// half on a save". Again is Ignore, as Warding Flare's.
+// The damage is 2d8 of the chosen type to the saver, halved on a passed
+// save: one [SaveResult] effect per outcome, as a save for half damage is
+// written ([DealDamage] Dice, and Half on the passed one). Again is
+// Ignore, as Warding Flare's.
 //
 // As for Warding Flare, the holder not down, able to react and not
 // incapacitated is the courier's pricing of the reaction.
@@ -123,16 +134,10 @@ var clericWrathOfTheStorm = Status{
 			When: []effects.When{{FacetFor: {"wrath of the storm: thunder"}, FacetChoice: {Yes}}},
 			Do:   []Do{AskSave{To: "attacker", Ability: Dex, DCFrom: "save_dc", For: "wrath of the storm: thunder"}},
 		},
-		{
-			Name: "lightning lands", On: []effects.Subject{SaveResult},
-			When: []effects.When{{FacetFor: {"wrath of the storm: lightning"}}},
-			Do:   []Do{DealDamage{Type: Lightning, To: "saver"}},
-		},
-		{
-			Name: "thunder lands", On: []effects.Subject{SaveResult},
-			When: []effects.When{{FacetFor: {"wrath of the storm: thunder"}}},
-			Do:   []Do{DealDamage{Type: Thunder, To: "saver"}},
-		},
+		clericLands("lightning lands", "wrath of the storm: lightning", Lightning, Failed),
+		clericLands("lightning halved", "wrath of the storm: lightning", Lightning, Passed),
+		clericLands("thunder lands", "wrath of the storm: thunder", Thunder, Failed),
+		clericLands("thunder halved", "wrath of the storm: thunder", Thunder, Passed),
 		clericRefill(),
 	},
 }
@@ -141,8 +146,8 @@ var clericWrathOfTheStorm = Status{
 // Warding Flare and Wrath of the Storm, each named by the bare id of its
 // old feature's ref. They were features on the strike's chains; they are
 // statuses so one roll is never two systems (courier plan, decision Q1).
-// The feature keeps granting them (giving the status, with "save_dc" for
-// Wrath) and showing the uses on the sheet.
+// The feature keeps granting them (giving the status with "uses", and
+// "save_dc" for Wrath); the uses live only in the status.
 func clericStatuses() []Status {
 	return []Status{clericWardingFlare, clericWrathOfTheStorm}
 }

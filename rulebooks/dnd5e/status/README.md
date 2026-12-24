@@ -526,3 +526,8 @@ with `crit_from`; blade ward and commanded with `turn_ends`, which sizes
 their `turns`. Guiding bolt, sanctuary and commanded stack, and end on
 `given` of their own name by the same giver (`recast`), which is the old
 replace-by-caster.
+
+A `damage` step may carry `dice` ("2d8"), rolled by the courier, and
+`half`: a save for half damage is two `save_result` effects, the passed
+one with `half`. Warding flare and wrath of the storm are given with
+`uses`, which sizes their `uses` pool, the uses' one home.

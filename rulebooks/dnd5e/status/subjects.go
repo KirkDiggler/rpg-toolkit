@@ -514,6 +514,10 @@ const (
 	// for a count of them lasts (blade ward's 2, commanded's 1): its "turns"
 	// resource is sized by it at [Game.Give] (pools.Resource.From).
 	NumberTurnEnds = "turn_ends"
+	// NumberUses is how many uses a feature's status holds, given with it
+	// (warding flare's and wrath of the storm's Wisdom modifier, at least
+	// 1): its "uses" resource is sized by it at [Game.Give].
+	NumberUses = "uses"
 )
 
 // Why a status ended, beyond the leaf's own reasons: the value an ending's
