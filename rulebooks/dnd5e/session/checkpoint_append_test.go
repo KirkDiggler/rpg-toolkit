@@ -161,7 +161,7 @@ func (s *AppendedRecordSuite) SetupTest() {
 
 func (s *AppendedRecordSuite) managerOver(encounters session.EncounterRepository) *session.Manager {
 	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: &fakeStream{}, Seats: s.store.seats,
+		Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: storeSessions{store: s.store.fencedStore}, Encounters: encounters, Characters: s.store.chars,

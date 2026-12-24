@@ -28,7 +28,7 @@ import (
 func TestAHeldCrossingOnTheTurnClockPaysNoMovement(t *testing.T) {
 	ctx := context.Background()
 	characters := newFakeCharacters(armedFighter("alice"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: &fakeStream{}, Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
 		Characters: characters,

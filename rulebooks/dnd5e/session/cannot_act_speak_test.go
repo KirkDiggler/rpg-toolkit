@@ -57,7 +57,7 @@ func launchSleepScene(
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
 	chars := newFakeCharacters(actor, castingCleric())
 	mgr, err := session.NewManager(&session.Config{
-		StatusesLive: live, Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		StatusesLive: live, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: driver, Sessions: sessions, Encounters: encounters, Characters: chars,
 	})

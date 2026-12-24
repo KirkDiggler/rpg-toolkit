@@ -100,7 +100,7 @@ func residentManager(
 ) *session.Manager {
 	t.Helper()
 	cfg := &session.Config{
-		Record: session.DiscardRecord{}, Acts: &fakeStream{}, Seats: store.seats,
+		Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: storeSessions{store: store.fencedStore}, Encounters: encounters, Characters: store.chars,

@@ -79,7 +79,7 @@ func TestPaceCommitSuite(t *testing.T) { suite.Run(t, new(PaceCommitSuite)) }
 func (s *PaceCommitSuite) launch(shape host, continued bool) *pacedRun {
 	run := &pacedRun{stream: &batchStream{}, plain: newFakeEncounters(), store: newPiecesStore()}
 	cfg := &session.Config{
-		Record: session.DiscardRecord{}, Acts: run.stream,
+		Record: session.DiscardRecord{}, Acts: session.Told(run.stream),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 	}

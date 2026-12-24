@@ -116,7 +116,7 @@ func playThePassage() error {
 		characters: newFakeCharacters(armedFighter("alice"), healingCleric(), armedFighter("bob"), armedFighter("dan")),
 		encounters: newFakeEncounters(), sessions: newFakeSessions(), seats: newFakeSeats(),
 	}
-	c.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: c.live, Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
+	c.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(c.live), Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: c.dice, TurnDriver: session.Driver(),
 		Sessions: c.sessions, Encounters: c.encounters, Characters: c.characters,
 	})

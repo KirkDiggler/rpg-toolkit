@@ -24,7 +24,7 @@ func TestSpeakMenuKeepsListenerWhenOnlyTheHoldHintFails(t *testing.T) {
 	ctx := context.Background()
 	sessions := &strikeSessions{byID: map[string]*SessionData{}}
 	mgr, err := NewManager(&Config{
-		Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+		Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &scriptedDice{}, TurnDriver: Pass{},
 		Sessions: sessions, Encounters: &strikeEncounters{byID: map[string]*encounter.EncounterData{}},
 		Characters: &strikeCharacters{byID: map[string]*character.Data{"alice": strikeFixtureFighter("alice")}},

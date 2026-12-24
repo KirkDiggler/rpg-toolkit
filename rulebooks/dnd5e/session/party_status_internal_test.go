@@ -38,7 +38,7 @@ func givingParty(t *testing.T) (*Manager, *strikeCharacters, *writeScope) {
 	chars := &strikeCharacters{byID: map[string]*character.Data{
 		"alice": strikeFixtureFighter("alice"), "bob": strikeFixtureFighter("bob"),
 	}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
 		Sessions:   &strikeSessions{byID: map[string]*SessionData{}},
 		Encounters: &strikeEncounters{byID: map[string]*encounter.EncounterData{}},

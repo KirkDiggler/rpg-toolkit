@@ -104,7 +104,7 @@ func newCloakSceneOn(t *testing.T, siteText, sessionID string, chars *fakeCharac
 	s.repo = &failingSaves{fakeCharacters: s.chars}
 	var err error
 	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: s.seats,
+		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Driver(), Sessions: s.sess, Encounters: newFakeEncounters(), Characters: s.repo,
 	})
@@ -343,7 +343,7 @@ func TestCheckContentJudgesEveryCustomItem(t *testing.T) {
 
 	// Starting a session on such a site is refused.
 	compiled := compileCloakSite(t, cloakSite(t, "slot: cloak", "slot: cape"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: &actCapture{}, Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
 		TurnDriver: session.Driver(), Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
 		Characters: newFakeCharacters(secondWindFighter(t, "alice", 10, 40))})
@@ -359,7 +359,7 @@ func TestCheckContentJudgesEveryCustomItem(t *testing.T) {
 func TestALaunchedCreatureCarriesItsEquipment(t *testing.T) {
 	ctx := context.Background()
 	compiled := compileCloakSite(t, cloakSite(t))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: &actCapture{}, Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
 		TurnDriver: session.Driver(), Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
 		Characters: newFakeCharacters(secondWindFighter(t, "alice", 10, 40))})

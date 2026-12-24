@@ -166,7 +166,7 @@ func (s *ContinuationSuite) launchWith(runner session.ContinuationRunner) *conti
 		encounters: newFakeEncounters(), stream: &fakeStream{}, locker: newSlotLocker(),
 	}
 	cfg := &session.Config{
-		Record: session.DiscardRecord{}, Acts: run.stream, Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: session.Told(run.stream), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(), Sessions: newFakeSessions(),
 		Encounters: run.encounters, Characters: contextCharacters{testCharacters(), &run.reads},
@@ -573,7 +573,7 @@ func (s *ContinuationSuite) TestARunnerContinuingUnderItsRunContextCompletes() {
 	runner := &detachingRunner{}
 	var seen []any
 	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: &fakeStream{}, Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(), Sessions: newFakeSessions(),
 		Encounters: newFakeEncounters(), Characters: valueCharacters{testCharacters(), &seen},

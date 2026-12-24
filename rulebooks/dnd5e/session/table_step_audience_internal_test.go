@@ -27,7 +27,7 @@ func TestANarrowedTableStepReachesOnlyItsSeat(t *testing.T) {
 	characters := &strikeCharacters{byID: map[string]*character.Data{
 		"alice": strikeFixtureFighter("alice"), "bob": strikeFixtureFighter("bob"),
 	}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: &stabilizationStream{}, Seats: newFakeSeats(),
+	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(&stabilizationStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: []int{10, 12}}, TurnDriver: Pass{},
 		Sessions: sessions, Encounters: encounters, Characters: characters,

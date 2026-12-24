@@ -36,7 +36,7 @@ func (s *CastSuite) onStatusesDriven(driver session.TurnDriver) {
 	s.Require().NoError(npcsToStatuses(s.sessions))
 	var err error
 	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: s.stream, Seats: s.seats, CharacterConfig: newFakeCharacterConfig(),
+		Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: driver,
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -147,7 +147,7 @@ func (s *MonsterTurnTestSuite) TestAPostHitInsideAMultiattackPausesAndResumesOnS
 	// concentration save is a 1; on the resume swing two rolls at
 	// disadvantage, 15 and 15, damage 3.
 	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &sequenceDice{rolls: []int{10, 10, 15, 3, 1, 15, 15, 3, 20, 20}},
 		TurnDriver: firstInReach{}, Sessions: s.sessions, Encounters: s.encounters, Characters: chars,
 	})

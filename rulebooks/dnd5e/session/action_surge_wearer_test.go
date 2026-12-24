@@ -75,7 +75,7 @@ func newSurgeFight(t *testing.T) *surgeFight {
 		dice: &secondWindDice{}, seats: newFakeSeats(), member: "alice", id: "sess"}
 	s.repo = &failingSaves{fakeCharacters: s.chars}
 	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: s.seats,
+		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Driver(), Sessions: s.sess, Encounters: newFakeEncounters(), Characters: s.repo,
 	})

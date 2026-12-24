@@ -114,7 +114,7 @@ func newStateOutcomeNote(t *testing.T) *stateOutcomeNote {
 
 func (n *stateOutcomeNote) manager(rolls ...int) *session.Manager {
 	n.t.Helper()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: &fakeStream{}, Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &d20Script{faces: rolls},
 		TurnDriver: session.Pass{}, Sessions: n.sessions, Encounters: n.encounters, Characters: n.characters,
 	})

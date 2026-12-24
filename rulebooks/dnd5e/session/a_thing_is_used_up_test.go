@@ -97,7 +97,7 @@ func newUsedUpSceneWith(
 func (s *usedUpScene) manager(driver session.TurnDriver) {
 	var err error
 	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: &actCapture{}, Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: driver, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})

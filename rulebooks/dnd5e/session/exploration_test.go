@@ -102,7 +102,7 @@ func (s *AutomaticDiscoverySDKSuite) TestAPrivateChoiceSeedsANewEncounterWithout
 	profiles := newFakeCharacterConfig()
 	profiles.choose("alice", false)
 	encounters := newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		Sessions: newFakeSessions(), Encounters: encounters, Characters: testCharacters(),
 		CharacterConfig: profiles, Dice: testDice{},
 		PresentationIDs: testPresentationIDs{}, TurnDriver: session.Pass{},
@@ -134,7 +134,7 @@ func (s *AutomaticDiscoverySDKSuite) TestDiscoveryBelongsToTheEncounterNotTheCha
 			ctx := context.Background()
 			profiles := newFakeCharacterConfig()
 			sessions, encounters := newFakeSessions(), newFakeEncounters()
-			cfg := &session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), Sessions: sessions, Encounters: encounters, Characters: testCharacters(),
+			cfg := &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), Sessions: sessions, Encounters: encounters, Characters: testCharacters(),
 				CharacterConfig: profiles, Dice: testDice{},
 				PresentationIDs: testPresentationIDs{}, TurnDriver: session.Pass{}}
 			mgr, err := session.NewManager(cfg)
@@ -217,7 +217,7 @@ type sharingRig struct {
 }
 
 func newSharingRig(profiles *characterConfigStore) *sharingRig {
-	return &sharingRig{profiles: profiles, cfg: &session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+	return &sharingRig{profiles: profiles, cfg: &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: testCharacters(),
 		CharacterConfig: profiles, Dice: testDice{},
 		PresentationIDs: testPresentationIDs{}, TurnDriver: session.Pass{},

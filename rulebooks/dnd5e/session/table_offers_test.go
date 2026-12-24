@@ -208,7 +208,7 @@ func (s *tableScene) captureStreams(acts session.ActStream, record session.Recor
 	s.t.Helper()
 	var err error
 	s.mgr, err = session.NewManager(&session.Config{
-		Record: record, Acts: acts, Seats: newFakeSeats(),
+		Record: record, Acts: session.Told(acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: s.turnDriver(), Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})

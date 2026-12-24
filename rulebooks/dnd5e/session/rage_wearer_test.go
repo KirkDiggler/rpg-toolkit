@@ -81,7 +81,7 @@ func newRageFight(t *testing.T) *rageFight {
 	sessions := newFakeSessions()
 	f := &rageFight{t: t, chars: newFakeCharacters(alice), cloak: "cloak-1"}
 	f.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: &actCapture{}, Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
 		TurnDriver: session.Driver(), Sessions: sessions, Encounters: newFakeEncounters(), Characters: f.chars,
 	})

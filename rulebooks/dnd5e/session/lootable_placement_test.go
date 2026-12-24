@@ -27,7 +27,7 @@ func launchLootableSite(t *testing.T) (*session.Manager, *session.AtlasOfInput) 
 	dungeon, err := loadLootSite(string(raw), session.ItemNames())
 	require.NoError(t, err)
 	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: newFakeSessions(),
 		Encounters: newFakeEncounters(), Characters: newFakeCharacters(armedFighter("alice"), armedFighter("bob")),

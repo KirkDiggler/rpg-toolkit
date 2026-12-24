@@ -38,7 +38,7 @@ func fighterWithDex(id string, dex int) *character.Data {
 // plain sight, the given initiative faces in sorted-ID order, and returns the
 // order of the fight that forms.
 func (s *InitiativeDexteritySuite) formed(party []*character.Data, monster dungeonspec.MonsterPlacement, faces ...int) []string {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: &fakeStream{}, Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: faces}, TurnDriver: session.Pass{},
 		Sessions: newFakeSessions(), Encounters: newFakeEncounters(),

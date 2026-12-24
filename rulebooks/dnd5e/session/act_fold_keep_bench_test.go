@@ -60,7 +60,7 @@ func keepMoves(t *testing.T, stream session.ActStream, n int, watch *session.Act
 	compiled := garrisonKeep(t)
 	ctx := context.Background()
 	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+		Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &castleDice{d20s: []int{10}}, TurnDriver: session.Driver(),
 		Sessions: newFakeSessions(), Encounters: jsonEncounters{newFakeEncounters()}, Characters: newFakeCharacters(talkingFighter("alice")),
 	})

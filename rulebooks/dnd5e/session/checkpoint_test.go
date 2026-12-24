@@ -159,7 +159,7 @@ func (s *CheckpointFenceSuite) managerWith(
 	acts *fakeStream, runner session.ContinuationRunner, dice session.Roller,
 ) *session.Manager {
 	cfg := &session.Config{
-		Record: session.DiscardRecord{}, Acts: acts, Seats: s.store.seats,
+		Record: session.DiscardRecord{}, Acts: session.Told(acts), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: dice, TurnDriver: session.Driver(),
 		Sessions: storeSessions{store: s.store}, Encounters: s.store, Characters: s.store.chars,
@@ -323,7 +323,7 @@ func (s *CheckpointFenceSuite) TestAFencedReadKeepsTheContract() {
 	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
 	mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: &fakeStream{}, Seats: s.store.seats,
+		Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: storeSessions{store: s.store}, Encounters: emptyReadStore{s.store}, Characters: s.store.chars,
@@ -354,7 +354,7 @@ func (n noAdvanceStore) SaveFenced(_ context.Context, in *session.SaveFencedInpu
 
 func (s *CheckpointFenceSuite) TestASaveThatDoesNotAdvanceTheVersionIsABrokenRepository() {
 	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: &fakeStream{}, Seats: s.store.seats,
+		Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: storeSessions{store: s.store}, Encounters: noAdvanceStore{s.store}, Characters: s.store.chars,
@@ -376,7 +376,7 @@ func (s *CheckpointFenceSuite) fight(rolls ...int) *session.Manager {
 	// member moves up by the same 1, so the order is what it was with 0s).
 	roller := &sequenceDice{rolls: append([]int{1, 1}, rolls...)}
 	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: s.store.seats,
+		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: roller, TurnDriver: session.Pass{},
 		Sessions: storeSessions{store: s.store}, Encounters: s.store, Characters: s.store.chars,
@@ -605,7 +605,7 @@ func (l *heldLocker) held(character string) bool {
 func (s *CheckpointFenceSuite) TestTheClearedSeatsGuardIsHeldAcrossTheSave() {
 	locker := &heldLocker{characters: map[string]bool{}}
 	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: &fakeStream{}, Seats: s.store.seats,
+		Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(), Locker: locker,
 		Sessions: storeSessions{store: s.store}, Encounters: s.store, Characters: s.store.chars,

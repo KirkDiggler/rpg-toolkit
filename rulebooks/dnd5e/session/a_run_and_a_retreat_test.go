@@ -76,7 +76,7 @@ func newRunWalkScene(t *testing.T, text string) *runWalkScene {
 	setLevel(fighter, 1)
 	fighter.HitPoints, fighter.MaxHitPoints = 60, 60
 	s := &runWalkScene{t: t, sessions: newFakeSessions()}
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: &actCapture{}, Seats: newFakeSeats(),
+	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
 		TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: newFakeEncounters(), Characters: newFakeCharacters(fighter),
 	})

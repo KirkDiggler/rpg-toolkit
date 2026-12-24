@@ -42,7 +42,7 @@ func (s *LaunchSuite) TestBehaviorRecordLiveMatchesCatchupAfterReload() {
 			s.Equal(string(event.Fields), string(byID[event.ID]), "published record %s must already be saved unchanged", event.ID)
 		}
 	}}
-	cfg := &session.Config{Record: probe, Acts: s.stream, Seats: s.seats,
+	cfg := &session.Config{Record: probe, Acts: session.Told(s.stream), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: die, TurnDriver: session.Driver(),
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters}
 	s.mgr, err = session.NewManager(cfg)

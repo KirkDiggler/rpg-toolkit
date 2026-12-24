@@ -221,7 +221,7 @@ func (s *tableScene) manager() {
 		acts = s.live
 	}
 	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: acts, Seats: newFakeSeats(), Logger: s.logger,
+		Record: session.DiscardRecord{}, Acts: session.Told(acts), Seats: newFakeSeats(), Logger: s.logger,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: s.turnDriver(), Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
