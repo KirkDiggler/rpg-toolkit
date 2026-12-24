@@ -166,6 +166,9 @@ func instantiateWithWeaponAugments(id string, ref string, weaponRefs []string, a
 		return nil, err
 	}
 
+	if err := mintStatuses(ref, built); err != nil {
+		return nil, err
+	}
 	data := built.ToData()
 
 	// The reactions every combatant has are written into the new sheet's
@@ -181,6 +184,58 @@ func instantiateWithWeaponAugments(id string, ref string, weaponRefs []string, a
 	}
 
 	return data, nil
+}
+
+// mintStatuses gives a freshly built monster the statuses every combatant
+// holds from creation ([status.FreeReactions]: the opportunity attack), as
+// statuses beside the condition blobs the mint still writes (until the flip,
+// a creature holds both), and then refuses a monster holding any status the
+// game cannot load, naming the monster's ref and the status.
+//
+// # Given, not copied
+//
+// Each free reaction goes through the rulebook game's Give and
+// [status.ToData], as the character draft and the catalog's constructors do
+// theirs, so what is saved is a giving the game accepted. The catalog's own
+// statuses (a skeleton's vulnerability and immunity, a goblin's nimble
+// escape) arrive already given, from the constructors ([monsters.ByRef]).
+//
+// # Refused at the mint, so at launch
+//
+// Launch mints every placement before anything is written
+// ([resolveLaunchMonsters]), so a status that does not load refuses the
+// launch by name rather than failing at the first verb that reads it. Every
+// status a monster is minted holding is the rulebook's: a placement names no
+// statuses, and the rulebook's statuses are in every session's game (the
+// session's game is the rulebook's statuses joined with the site's), so the
+// rulebook's game is the one that judges them here.
+//
+// Errors: a free reaction the game refuses, or a held status that does not
+// load, as [ErrUnknownContent] naming both.
+func mintStatuses(ref string, built *monster.Monster) error {
+	game := status.RulebookGame()
+	for _, reaction := range status.FreeReactions() {
+		given, err := game.Give(&status.GiveInput{ID: reaction.ID, With: reaction.With})
+		if err != nil {
+			return fmt.Errorf("%q: free reaction %q: %w: %v", ref, reaction.ID, ErrUnknownContent, err)
+		}
+		saved, err := status.ToData(given.Status)
+		if err != nil {
+			return fmt.Errorf("%q: free reaction %q: %w: %v", ref, reaction.ID, ErrUnknownContent, err)
+		}
+		built.AddStatus(saved)
+	}
+	return refuseUnloadableStatuses(ref, game, built.Statuses())
+}
+
+// refuseUnloadableStatuses refuses a minted sheet holding a status game
+// cannot load ([status.Game.LoadHeld]), naming ref and, through LoadHeld's
+// own error, the status's id and place. Errors: [ErrUnknownContent].
+func refuseUnloadableStatuses(ref string, game *status.Game, held []status.Data) error {
+	if _, err := game.LoadHeld(held); err != nil {
+		return fmt.Errorf("%q: %w: %v", ref, ErrUnknownContent, err)
+	}
+	return nil
 }
 
 // arm rebuilds a freshly built monster's weapon attacks from the weapons
