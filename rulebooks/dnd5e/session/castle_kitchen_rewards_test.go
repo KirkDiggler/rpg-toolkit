@@ -190,14 +190,19 @@ func (c *freeRoamCastle) setCell(member string, x, y float64) error {
 }
 
 // kitchenSheet reads a member's saved sheet as the host would: loaded from
-// the character store, asked for its status view, its maximum and its
-// initiative.
+// the character store, handed the session's game, asked for its status
+// view, its maximum and its initiative.
 func (c *freeRoamCastle) kitchenSheet(member string) (kitchenSheet, error) {
 	stored := c.characters.byID[member]
 	loaded, err := character.Load(context.Background(), stored)
 	if err != nil {
 		return kitchenSheet{}, err
 	}
+	game, err := c.mgr.StatusGameForTest(context.Background(), "sess")
+	if err != nil {
+		return kitchenSheet{}, err
+	}
+	loaded.ReadStatusesIn(game)
 	view, err := loaded.StatusView(&character.StatusViewInput{})
 	if err != nil {
 		return kitchenSheet{}, err

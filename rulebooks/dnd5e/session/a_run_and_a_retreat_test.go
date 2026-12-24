@@ -99,8 +99,12 @@ func (s *runWalkScene) play(n int) {
 		})
 		require.NoError(s.t, err, "claim 6: EndTurn in round %d returns no error", i+1)
 		round := runWalkRound{beats: storyBeatsAfter(s.t, s.mgr, "sess", "alice", mark), left: map[string]runWalkLeft{}}
+		game, err := s.mgr.StatusGameForTest(context.Background(), "sess")
+		require.NoError(s.t, err)
 		for _, id := range []string{"runner", "skirmisher"} {
-			sheet := s.sheet(id)
+			// Read as the session plays it: over the session's game.
+			sheet := *s.sheet(id)
+			sheet.ReadStatusesIn(game)
 			round.left[id] = runWalkLeft{action: sheet.SlotsLeft(coreCombat.ActionStandard), bonus: sheet.SlotsLeft(coreCombat.ActionBonus)}
 		}
 		s.rounds = append(s.rounds, round)

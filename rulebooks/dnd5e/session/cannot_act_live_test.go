@@ -34,13 +34,16 @@ func (s *CannotActLiveSuite) SetupTest() {
 // launch is the sleep scene, statuses live, every creature stripped to its
 // statuses, its monsters driven by driver.
 //
-// The cook also offers "warm", a line giving alice Warmed up, a site status
-// that takes nothing away. A sheet read with no game cannot read a site
-// status and fails closed (cannot act), so a warmed alice whose offers stay
-// available is the proof her sheet was handed the session's game.
+// The cook also offers two lines giving Warmed up, a site status that takes
+// nothing away: "warm" to alice, "warm-guard" to the cook. A sheet read with
+// no game cannot read a site status and fails closed (cannot act), so a
+// warmed creature that still acts is the proof its sheet was handed the
+// session's game, by session's loader and by the courier's alike.
 func (s *CannotActLiveSuite) launch(driver session.TurnDriver) *sleepScene {
+	warmGuard := cookLine("warm-guard", "warmed-up", warmedUp)
+	warmGuard.Grants[0].Consequence.ApplyStatus.To = "spoken_to"
 	scene := launchSleepScene(s.T(), armedFighter("alice"), true, driver, true,
-		cookLine("warm", "warmed-up", warmedUp))
+		cookLine("warm", "warmed-up", warmedUp), warmGuard)
 	for _, sheet := range scene.chars.byID {
 		sheet.Conditions = nil
 	}
@@ -103,8 +106,9 @@ func (s *CannotActLiveSuite) TestAnAsleepCreaturesOffersAreUnavailableNamingAsle
 	assertHeldOffer(s.T(), s.s.offer(session.VerbActivate, dodge), cannotActSentence)
 }
 
-// TestAnAsleepMonstersTurnEndsWithNoStrike: the same guard, made hostile by
-// alice's swing, strikes on its turn while awake; held asleep as a status,
+// TestAnAsleepMonstersTurnEndsWithNoStrike: the same guard, warmed and made
+// hostile by alice's swing, strikes on its turn while awake (its sheet read
+// over the game by the drive and by the courier's door); held asleep as a status,
 // its turn ends with no strike planned and no error, and play comes back to
 // alice.
 func (s *CannotActLiveSuite) TestAnAsleepMonstersTurnEndsWithNoStrike() {
@@ -126,6 +130,7 @@ func (s *CannotActLiveSuite) TestAnAsleepMonstersTurnEndsWithNoStrike() {
 	}
 	setup := func(asleep bool) *sleepScene {
 		scene := s.launch(firstInReach{})
+		s.Require().NoError(scene.speak("warm-guard"), "the guard holds Warmed up, a site status")
 		if asleep {
 			s.Require().NoError(scene.speak("sleep-guard"))
 			for _, npc := range scene.sessions.byID["sess"].NPCs {
