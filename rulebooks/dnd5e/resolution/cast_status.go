@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
@@ -46,12 +47,14 @@ import (
 // effect keeps outside it ([combatActions.CastEffect.IndependentDuration]:
 // sanctuary_immune, given with no link).
 //
-// What this path does not carry is refused by name before the door charges
-// anybody: damage, healing, stabilization, a move, an area that obscures
-// sight, an effect that gives no status, an author's own status, a status
-// given for a count of rounds, and a save gate with more than one ability.
-// A pause inside the cast (an offer nobody answered) is refused by the
-// driver: no statuses-path cast is frozen.
+// Damage on a save, a heal, stabilizing and a move are delivered beside the
+// statuses, in the legacy contest's order ([castMachine.statusReach],
+// cast_status_deliver.go). What this path does not carry is refused by name
+// before the door charges anybody: damage with no save, an area that
+// obscures sight, an effect that gives no status, an author's own status, a
+// status given for a count of rounds, and a save gate with more than one
+// ability. A pause inside the cast (an offer nobody answered) is refused by
+// the driver: no statuses-path cast is frozen.
 
 // doorShapeFor is the cast's shape in a call over cast, decided per call:
 // the statuses path when anyone in cast holds a status, the legacy path
@@ -70,6 +73,9 @@ func (m *castMachine) doorShapeFor(cast *Participants) doorShape {
 type statusCastTarget struct {
 	missed bool
 	strike Step
+	// noEffect is a heal's "No effect on <type>" for a target its
+	// exclusions name, or "" ([preparedHealing.prepare]).
+	noEffect string
 }
 
 // statusStart is Start on the statuses path: the preflight, and the first
@@ -98,6 +104,11 @@ func (m *castMachine) statusStart(ctx context.Context, cast *Participants) (Step
 			return nil, fmt.Errorf("target %d %q: %w", i, target.targetID, err)
 		}
 		targets[i].missed = missed
+		if !missed {
+			if targets[i].noEffect, err = m.statusPrepare(cast, target.targetID); err != nil {
+				return nil, fmt.Errorf("target %d %q: %w", i, target.targetID, err)
+			}
+		}
 		if m.profile.Attack == nil || missed {
 			continue
 		}
@@ -124,18 +135,22 @@ func (m *castMachine) statusCarried() error {
 		return fmt.Errorf("%w: %s on the statuses path: %s is not carried yet", ErrBadAction, m.spell.String(), what)
 	}
 	switch {
-	case len(p.Damage) > 0 || len(p.DamageIfInjured) > 0:
-		return refuse("damage on a save")
-	case p.Healing != nil:
-		return refuse("healing")
-	case p.Stabilize:
-		return refuse("stabilizing")
-	case p.Move != nil:
-		return refuse("a move")
+	case (len(p.Damage) > 0 || len(p.DamageIfInjured) > 0) && p.Save == nil:
+		return fmt.Errorf("%w: %s deals damage with no save, which this module cannot yet deliver", ErrBadAction, m.spell.String())
+	case p.Healing != nil && m.roller == nil:
+		return fmt.Errorf("%w: healing requires a roller", ErrBadAction)
 	case p.Area != nil && p.Area.ObscuresSight:
 		return refuse("an area that obscures sight")
 	case p.Save != nil && len(p.Save.Abilities) != 1:
 		return refuse("a save of more than one ability")
+	}
+	for _, pools := range [][]damage.Damage{p.Damage, p.DamageIfInjured} {
+		if len(pools) == 0 {
+			continue
+		}
+		if err := damage.Validate(pools); err != nil {
+			return fmt.Errorf("%w: %w", ErrBadAction, err)
+		}
 	}
 	givings := 0
 	for i, e := range p.Effects {
@@ -183,6 +198,8 @@ func (m *castMachine) statusCheckTarget(ctx context.Context, cast *Participants,
 		return validateKnownCreatureTarget(ctx, cast, m.casterID, targetID, m.profile.RangeFeet, m.staleTargetPolicy)
 	case m.profile.Target == combatActions.CastTargetTouch:
 		return false, validateTouchTarget(ctx, m.casterID, targetID)
+	case m.profile.Healing != nil:
+		return false, validateRangedHealingTarget(ctx, m.casterID, targetID, m.profile.RangeFeet)
 	case m.derivedTargets:
 		return false, castRecipientIsEligible(cast, targetID)
 	default:
@@ -302,7 +319,7 @@ func (m *castMachine) statusTarget(targets []statusCastTarget, index int) Step {
 		}
 	}
 	return Gather{name: "cast " + m.spell.String() + " on " + targetID, run: func(ctx context.Context, _ events.EventBus) (Step, error) {
-		if err := m.statusReach(ctx, targetID); err != nil {
+		if err := m.statusReach(ctx, targetID, targets[index].noEffect); err != nil {
 			return nil, err
 		}
 		return next(), nil
@@ -332,7 +349,14 @@ func (m *castMachine) statusStruck(ctx context.Context, targetID string, out Out
 				return err
 			}
 		}
-		result.Applied = m.statusApplied(mark)
+		if m.profile.Move != nil {
+			move := directiveFor(m.profile.Move, m.casterID)
+			ref := m.spell
+			result.Applied = append(result.Applied, ImposedEffect{
+				Kind: ImposedMove, Ref: &ref, Description: describeMove(*move), RecipientID: targetID, Move: move,
+			})
+		}
+		result.Applied = append(result.Applied, m.statusApplied(mark)...)
 	}
 	m.outcome.Targets = append(m.outcome.Targets, result)
 	return nil
@@ -340,9 +364,12 @@ func (m *castMachine) statusStruck(ctx context.Context, targetID string, out Out
 
 // statusReach is one target of a cast with no attack: targeted, heard by
 // the target (a Stop is the ward: the spell is lost against it), then the
-// save, then on a failure or with no save the effects' statuses, given in
-// the order written.
-func (m *castMachine) statusReach(ctx context.Context, targetID string) error {
+// save, then what it costs, in the legacy contest's order: a made save
+// against a Half gate deals half the damage and nothing else; a failed
+// save, or no save, deals the damage, heals, stabilizes, gives the
+// effects' statuses in the order written, and last describes the move
+// ([castMachine.statusDeliver]). noEffect is a heal's exclusion, or "".
+func (m *castMachine) statusReach(ctx context.Context, targetID, noEffect string) error {
 	c := m.cast.courier
 	facts := generic.Facts{status.FacetSpell: generic.Value(m.spell.ID), status.FacetAttacker: generic.Value(m.casterID)}
 	if harms, ok := m.statusHarms(ctx, targetID); ok {
@@ -363,15 +390,69 @@ func (m *castMachine) statusReach(ctx context.Context, targetID string) error {
 	}
 	result := CastTargetOutcome{TargetID: targetID}
 	if m.profile.Save != nil {
+		// Read before the save is rolled, as the legacy contest reads it
+		// before anything is dealt.
+		pools, err := m.statusPools(targetID)
+		if err != nil {
+			return err
+		}
 		contest, err := m.statusSave(ctx, targetID)
 		if err != nil {
 			return err
 		}
 		result.Save = contest
 		if contest.Succeeded {
+			if m.profile.Save.OnSuccess == saves.Half && len(pools) > 0 {
+				dealt, err := m.statusDamage(ctx, targetID, pools, true)
+				if err != nil {
+					return err
+				}
+				result.Applied = append(result.Applied, dealt)
+				contest.Imposed = result.Applied
+			}
 			m.outcome.Targets = append(m.outcome.Targets, result)
 			return nil
 		}
+		if len(pools) > 0 {
+			dealt, err := m.statusDamage(ctx, targetID, pools, false)
+			if err != nil {
+				return err
+			}
+			result.Applied = append(result.Applied, dealt)
+		}
+	}
+	delivered, err := m.statusDeliver(ctx, targetID, noEffect)
+	if err != nil {
+		return err
+	}
+	result.Applied = append(result.Applied, delivered...)
+	if result.Save != nil {
+		result.Save.Imposed = result.Applied
+	}
+	m.outcome.Targets = append(m.outcome.Targets, result)
+	return nil
+}
+
+// statusDeliver is what a cast lands on targetID once nothing stands in
+// its way (no save, or a failed one): the heal, the stabilizing, each
+// effect's status in the order written, then the move, last, so what the
+// cast put on the creature is on it before it is moved.
+func (m *castMachine) statusDeliver(ctx context.Context, targetID, noEffect string) ([]ImposedEffect, error) {
+	c := m.cast.courier
+	var applied []ImposedEffect
+	if m.profile.Healing != nil {
+		healed, err := m.statusHeal(ctx, targetID, noEffect)
+		if err != nil {
+			return nil, err
+		}
+		applied = append(applied, healed)
+	}
+	if m.profile.Stabilize {
+		stable, err := m.statusStabilize(targetID)
+		if err != nil {
+			return nil, err
+		}
+		applied = append(applied, stable)
 	}
 	mark := len(c.given)
 	for _, e := range m.profile.Effects {
@@ -392,15 +473,20 @@ func (m *castMachine) statusReach(ctx context.Context, targetID string) error {
 			link = ""
 		}
 		if err := m.statusGive(ctx, recipient, status.Apply{Status: e.Status.ID, To: recipient, With: with, Link: link}); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	result.Applied = m.statusApplied(mark)
-	if result.Save != nil {
-		result.Save.Imposed = result.Applied
+	applied = append(applied, m.statusApplied(mark)...)
+	if m.profile.Move != nil {
+		moved, err := m.statusMove(ctx, targetID)
+		if err != nil {
+			return nil, err
+		}
+		if moved != nil {
+			applied = append(applied, *moved)
+		}
 	}
-	m.outcome.Targets = append(m.outcome.Targets, result)
-	return nil
+	return applied, nil
 }
 
 // statusWard is the ward that lost the spell: the last save made since
