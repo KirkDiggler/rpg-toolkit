@@ -179,7 +179,7 @@ func (s *StrikeCourierTestSuite) outcomeOf(out *Output) StrikeOutcome {
 func (s *StrikeCourierTestSuite) TestAPlainHitDealsItsDamage() {
 	s.roll(15, 3)
 	out, err := s.resolveWith(NewStrike(s.strike()), s.roller,
-		s.member(heroID), s.member(allyID), s.member(courierClericID))
+		s.member(heroID), s.member(allyID), s.member(courierClericID, status.Data{ID: "bystander"}))
 	s.Require().NoError(err)
 	o := s.outcomeOf(out)
 	s.True(o.Hit)
@@ -226,7 +226,7 @@ func (s *StrikeCourierTestSuite) TestImprovedCriticalLowersTheThreshold() {
 	s.Equal(7, o.Damage, "2d4 of 2 and 2 and Dexterity's 3")
 
 	s.roll(19, 2)
-	o, _ = s.strikeAt(s.strike(), s.three(nil, nil, nil)...)
+	o, _ = s.strikeAt(s.strike(), s.three(nil, nil, []status.Data{{ID: "bystander"}})...)
 	s.False(o.Critical, "19 does not crit without it")
 }
 

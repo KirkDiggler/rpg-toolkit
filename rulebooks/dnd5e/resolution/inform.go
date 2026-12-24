@@ -65,6 +65,23 @@ type InformAttackOutput struct {
 	// nothing that bears. These rows are never in Effects or ByTarget, whose
 	// rows are the actor's own (R18). Non-nil, with one entry per target.
 	HeldByTarget map[string][]contributions.Effect
+
+	// StatusRows, StatusRowsByTarget, StatusRowsHeldByTarget and
+	// StatusRowsOthersByTarget are the preview on the statuses path
+	// ([InformAttack] chooses the path per call): what each status in the
+	// actor's view would say to the attack, as [status.Row]s. They are nil on
+	// the legacy path, and the four lists above are nil on the statuses path.
+	// See [informStatuses] for what each holds.
+	StatusRows []status.Row
+	// StatusRowsByTarget is the actor's own statuses' rows per candidate.
+	StatusRowsByTarget map[string][]status.Row
+	// StatusRowsHeldByTarget is, per candidate, the rows of the statuses the
+	// actor saw that candidate hold.
+	StatusRowsHeldByTarget map[string][]status.Row
+	// StatusRowsOthersByTarget is, per candidate, the rows of the statuses the
+	// actor saw anyone else hold that hear another creature attacked (a
+	// protector's), each row naming its holder.
+	StatusRowsOthersByTarget map[string][]status.Row
 }
 
 // InformAttack answers which of the actor's own effects bear on an attack and
@@ -78,6 +95,12 @@ type InformAttackOutput struct {
 //
 // Reading spends, rolls and publishes nothing, and rows never grant or refuse
 // the attack.
+//
+// The path is chosen per call until the legacy path is deleted: when the
+// actor holds a status, or anyone was seen holding one, the call is on the
+// statuses path ([informStatuses]: the Status* fields), and then a condition
+// blob on the actor or a sighting naming a condition is refused
+// ([ErrLegacyHeld]). Otherwise it is on the legacy path described above.
 //
 // Errors: a nil input, a nil Observed, Actor or Attack, an actor that is not
 // Observed's observer, an empty or repeated target, an information frame that
@@ -93,6 +116,9 @@ func InformAttack(in *InformAttackInput) (*InformAttackOutput, error) {
 	}
 	if in.Game == nil && len(in.Actor.Statuses()) > 0 {
 		return nil, fmt.Errorf("%w: %q holds statuses", ErrNoGame, in.Actor.GetID())
+	}
+	if informOnStatuses(in) {
+		return informStatuses(in)
 	}
 	loaded := in.Actor.GetConditions()
 	actorData, err := in.Actor.ToData()

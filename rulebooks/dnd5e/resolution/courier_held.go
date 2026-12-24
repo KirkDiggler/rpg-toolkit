@@ -205,15 +205,12 @@ type shaped interface {
 	doorShape() doorShape
 }
 
-// castShaped is a machine whose door's shape depends on the call: the
-// strike takes the statuses path when the call carries a game (the cast has
-// a courier) and the old path otherwise, until every door that strikes is
-// on the new path (R13 makes it [shaped]).
+// castShaped is a machine whose door shape depends on the call's cast.
 type castShaped interface {
 	doorShapeFor(cast *Participants) doorShape
 }
 
-// shapeOf is machine's door shape in a call over cast.
+// shapeOf is machine's door shape for cast.
 func shapeOf(machine Machine, cast *Participants) doorShape {
 	if s, ok := machine.(castShaped); ok {
 		return s.doorShapeFor(cast)

@@ -107,10 +107,12 @@ type statusStrike struct {
 	answer Answer
 }
 
-// doorShapeFor is the strike's shape in a call over cast: statuses when the
-// call carries a game (cast has a courier), the old path otherwise.
+// doorShapeFor is the strike's shape in a call over cast, decided per call
+// until R13: the statuses path when anyone in cast holds a status, the
+// legacy path otherwise ([castHoldsStatuses]); [requireShape] still refuses
+// a cast carrying both.
 func (m *strikeMachine) doorShapeFor(cast *Participants) doorShape {
-	if cast != nil && cast.courier != nil {
+	if castHoldsStatuses(cast) {
 		return shapeStatuses
 	}
 	return shapeLegacy
