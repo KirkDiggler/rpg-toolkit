@@ -39,23 +39,50 @@ func mergeWritten(before, after *Output) *Output {
 	return &merged
 }
 
-func (s *CastStatusTestSuite) TestAConcentrationCastLastsItsCastersTurnEndsAndThenEndsItsTargets() {
-	const turnEnds = 10 // bless, as the rulebook's giving names it
+// castBless casts bless on the hero and the ally under bless-1, and checks
+// what keeps it up is held.
+func (s *CastStatusTestSuite) castBless() *Output {
 	out, err := s.castIn(spells.Bless, "bless-1", []string{heroID, allyID}, "", dice.NewRoller(), s.party(nil)...)
 	s.Require().NoError(err)
-	s.Equal("bless-1", links(statusesOf(out, courierClericID))[status.ConcentratingID])
+	s.blessHeld(out, true, "as cast")
+	return out
+}
 
-	// The casting turn's own end, then all but the last.
-	held := s.casterTurnEnds(out, turnEnds)
-	for _, member := range []string{heroID, allyID} {
-		s.Equal("bless-1", links(statusesOf(held, member))["blessed"], "%s is still blessed after %d turn ends", member, turnEnds-1)
+// blessHeld checks that every status under bless-1 is held (or, when held
+// is false, that none is): the targets' blessings, the cleric's
+// concentrating and spell_lasting.
+func (s *CastStatusTestSuite) blessHeld(out *Output, held bool, when string) {
+	for member, names := range map[string][]string{
+		heroID: {"blessed"}, allyID: {"blessed"},
+		courierClericID: {status.ConcentratingID, status.SpellLastingID},
+	} {
+		for _, name := range names {
+			link, ok := links(statusesOf(out, member))[name]
+			if held {
+				s.Equal("bless-1", link, "%s holds %s %s", member, name, when)
+			} else {
+				s.False(ok, "%s no longer holds %s %s", member, name, when)
+			}
+		}
 	}
-	s.Equal("bless-1", links(statusesOf(held, courierClericID))[status.ConcentratingID])
+}
+
+func (s *CastStatusTestSuite) TestABlessLastsItsCastersTurnEndsAndThenEndsEverythingUnderItsLink() {
+	const turnEnds = 11 // bless's ten, and the casting turn's end, as the rulebook's giving names it
+	held := s.casterTurnEnds(s.castBless(), turnEnds-1)
+	s.blessHeld(held, true, "after all but the last turn end")
 
 	gone := s.casterTurnEnds(held, 1)
-	for _, member := range []string{heroID, allyID} {
-		s.NotContains(links(statusesOf(gone, member)), "blessed", "%s's blessing ends with the duration", member)
-	}
-	s.NotContains(links(statusesOf(gone, courierClericID)), status.ConcentratingID)
-	s.Contains(boundaryEnded(gone), [3]string{courierClericID, status.RefOf(status.ConcentratingID).String(), string(status.ReasonExpired)})
+	s.blessHeld(gone, false, "after the last turn end")
+	s.Contains(boundaryEnded(gone), [3]string{courierClericID, status.RefOf(status.SpellLastingID).String(), string(status.ReasonExpired)})
+}
+
+func (s *CastStatusTestSuite) TestTheFightsEndEndsABless() {
+	out := s.castBless()
+	machine, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.CombatEnded, courierClericID)}})
+	s.Require().NoError(err)
+	ended, err := s.scenes.resolve(machine, s.party(out)...)
+	s.Require().NoError(err)
+	s.blessHeld(mergeWritten(out, ended), false, "after the fight's end")
+	s.Contains(boundaryEnded(ended), [3]string{courierClericID, status.RefOf(status.SpellLastingID).String(), string(status.ReasonFightEnded)})
 }

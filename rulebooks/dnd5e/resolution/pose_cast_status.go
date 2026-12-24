@@ -202,15 +202,21 @@ func resumeCastStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 	return resumed, nil
 }
 
-// doorShape is the statuses path: only that path freezes this way.
-func (*castStatusResumed) doorShape() doorShape { return shapeStatuses }
+// perCallShape marks the resumed cast as running on the call's path
+// ([callShape]); only the statuses path freezes this way, so a legacy call
+// refuses it ([castStatusResumed.Start]).
+func (*castStatusResumed) perCallShape() {}
 
 // Start checks the targets the cast has still to reach and goes on from
 // the pause: the strike resumed, or the courier carried on with the answer
 // (a yes paying the turn's price at the door first).
 //
-// Errors: the targets' checks; the strike's preflight.
+// Errors: a call on the legacy path ([ErrBadFrozen]: the pause was the
+// statuses path's); the targets' checks; the strike's preflight.
 func (r *castStatusResumed) Start(ctx context.Context, cast *Participants) (Step, error) {
+	if callShape(cast) != shapeStatuses {
+		return nil, fmt.Errorf("%w: a pause the statuses path made does not resume on the legacy path", ErrBadFrozen)
+	}
 	m, f := r.cast, r.frozen
 	m.cast = cast
 	m.outcome = f.Outcome

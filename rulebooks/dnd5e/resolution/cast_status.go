@@ -620,13 +620,16 @@ func (m *castMachine) statusGive(ctx context.Context, targetID string, apply sta
 	return err
 }
 
-// statusConcentrate gives concentrating to the caster last, under the
-// cast's link, when the spell keeps concentration and something landed
-// under the link. A second concentration's giving replaces the first
-// (concentrating's again), which ends everything of the first's link.
+// statusConcentrate gives the caster what keeps the spell up, under the
+// cast's link, when something landed under the link: the spell's lasting
+// (spell_lasting, the cast's one duration count, when the spell has a
+// maintenance), then concentrating last (when the spell keeps
+// concentration). Each giving's With passes through as the profile names
+// it (turn_ends, the save's ability); the cast fills only giver and link.
+// A second concentration's giving replaces the first (concentrating's
+// again), which ends everything of the first's link.
 func (m *castMachine) statusConcentrate(ctx context.Context) error {
-	held := m.profile.Concentrating
-	if held == nil {
+	if m.profile.Lasting == nil && m.profile.Concentrating == nil {
 		return nil
 	}
 	landed := false
@@ -639,9 +642,20 @@ func (m *castMachine) statusConcentrate(ctx context.Context) error {
 	if !landed {
 		return nil
 	}
-	id := held.ID
-	if id == "" {
-		id = status.ConcentratingID
+	if err := m.statusKeep(ctx, m.profile.Lasting, status.SpellLastingID); err != nil {
+		return err
+	}
+	return m.statusKeep(ctx, m.profile.Concentrating, status.ConcentratingID)
+}
+
+// statusKeep gives held to the caster under the cast's link, as id when
+// held names none. A nil held gives nothing.
+func (m *castMachine) statusKeep(ctx context.Context, held *combatActions.StatusGiving, id string) error {
+	if held == nil {
+		return nil
+	}
+	if held.ID != "" {
+		id = held.ID
 	}
 	with := maps.Clone(held.With)
 	if with == nil {

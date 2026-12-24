@@ -123,7 +123,7 @@ func (s *CastStatusTestSuite) TestBlessGivesThreeTargetsOneLinkAndConcentrationE
 	s.Equal(map[string]string{"blessed": "bless-1"}, links(statusesOf(out, heroID)))
 	s.Equal(map[string]string{"blessed": "bless-1"}, links(statusesOf(out, allyID)))
 	cleric := statusesOf(out, courierClericID)
-	s.Equal(map[string]string{"marker": "", "blessed": "bless-1", status.ConcentratingID: "bless-1"}, links(cleric))
+	s.Equal(map[string]string{"marker": "", "blessed": "bless-1", status.ConcentratingID: "bless-1", status.SpellLastingID: "bless-1"}, links(cleric))
 	s.Equal(status.ConcentratingID, cleric[len(cleric)-1].ID, "concentrating is given last")
 	s.Equal(courierClericID, cleric[len(cleric)-1].With[status.GiverHole], "the caster is its giver")
 	s.Equal(map[string][]string{heroID: {"blessed"}, allyID: {"blessed"}, courierClericID: {"blessed"}}, appliedIDs(s.castOf(out)))
@@ -155,7 +155,7 @@ func (s *CastStatusTestSuite) TestASecondConcentrationSpellEndsTheFirst() {
 	s.Require().NoError(err)
 	s.Equal(map[string]string{"shield_of_faith": "faith-1"}, links(statusesOf(out, heroID)), "the hero's blessing is gone, the shield stands")
 	s.Empty(links(statusesOf(out, allyID)), "the ally's blessing is gone")
-	s.Equal(map[string]string{"marker": "", status.ConcentratingID: "faith-1"}, links(statusesOf(out, courierClericID)),
+	s.Equal(map[string]string{"marker": "", status.ConcentratingID: "faith-1", status.SpellLastingID: "faith-1"}, links(statusesOf(out, courierClericID)),
 		"one concentration at a time: the new one replaced the first")
 	s.Contains(endedWho(out), [2]string{allyID, ref("blessed")}, "and the ending is told")
 }
@@ -253,7 +253,7 @@ func (s *CastStatusTestSuite) TestTrueStrikeIsKeyedToItsTarget() {
 	out, err := s.castIn(spells.TrueStrike, "ts-1", []string{heroID}, "", dice.NewRoller(), s.party(nil)...)
 	s.Require().NoError(err)
 	s.Equal(heroID, s.with(out, courierClericID, "true_strike")["target"], "the counterpart fills the status's target")
-	s.Equal(map[string]string{"marker": "", "true_strike": "ts-1", status.ConcentratingID: "ts-1"}, links(statusesOf(out, courierClericID)))
+	s.Equal(map[string]string{"marker": "", "true_strike": "ts-1", status.ConcentratingID: "ts-1", status.SpellLastingID: "ts-1"}, links(statusesOf(out, courierClericID)))
 	s.Nil(statusesOf(out, heroID), "the target holds nothing")
 }
 
