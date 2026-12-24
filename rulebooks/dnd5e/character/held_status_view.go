@@ -4,98 +4,43 @@
 package character
 
 import (
-	"sort"
-
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// HeldStatusView is the immutable projection of one status the character
-// holds: its ref ([status.RefOf], "dnd5e:statuses:<id>"), the title a player
-// is shown, the status's own detail, and the member who gave it. It is the
-// statuses' row beside [ConditionView], which reads the old conditions; the
-// two live side by side until the flip retires the condition rows.
-type HeldStatusView struct {
-	// Ref is the status's ref: {Module: "dnd5e", Type: "statuses", ID: id}.
-	Ref core.Ref
-
-	// Name is the status's title. Never empty: a status with no title is
-	// named by its id.
-	Name string
-
-	// Detail is what the status says about itself. May be empty.
-	Detail string
-
-	// SourceMember is the member that gave the status (its With["giver"],
-	// [status.GiverHole]), or nil for a status given with no giver, such as
-	// one the character's class grants.
-	SourceMember *string
-}
-
 // HeldStatusViewInput is the input to (*Character).HeldStatusView. It
-// carries nothing today: the projection reads only the sheet's statuses.
+// carries nothing today: the view reads only the sheet.
 type HeldStatusViewInput struct{}
 
-// HeldStatusViewOutput wraps the projected rows.
+// HeldStatusViewOutput is the character's held statuses read out of play.
 type HeldStatusViewOutput struct {
-	// Statuses is one row per held status, sorted by Ref.String(). Empty,
-	// never nil, for a character holding none.
-	Statuses []HeldStatusView
+	// Statuses is one row per held status, in the order held
+	// ([status.View]): its ref ([status.RefOf], "dnd5e:statuses:<id>"), its
+	// title and detail, its giver ("" for one given with none, such as a
+	// class grant), what it has left, and what it does.
+	Statuses []status.StatusRow
+
+	// Sheet is what the held statuses say of the sheet ([status.ReadSheet]):
+	// what they take away, how the character is seen, what compels it, and
+	// its armor class with them.
+	Sheet status.SheetRead
 }
 
-// HeldStatusView projects the statuses the character holds as rows a player
-// reads: each loaded from the rulebook's status game ([status.RulebookGame])
-// so its title and detail are the status's own. It reads the sheet's saved
-// statuses only, changes nothing and never publishes; the rows are detached
-// values.
+// HeldStatusView is the character's statuses as a player sees them outside a
+// game, beside the condition rows of [Character.StatusView], which it does
+// not change. It reads the sheet's saved statuses with its own facts
+// ([Character.SheetFacts]) through [status.RulebookSheet]: out of play there
+// is no game but the rulebook's. A host in play reads the same rows from the
+// game it holds ([status.View]).
 //
-// It fails, with no partial output, when a held status does not load from
-// the rulebook (an unknown id, or a giving the status refuses), or when a
-// status's giver is not a member id (a non-string, or empty).
+// It changes nothing and never publishes. It fails, with no partial output,
+// when a held status is not the rulebook's (a site's, which only its game
+// can read), does not load, or answers a sheet question with a fact the
+// sheet does not give.
 func (c *Character) HeldStatusView(_ *HeldStatusViewInput) (*HeldStatusViewOutput, error) {
-	held, err := status.RulebookGame().LoadHeld(c.statuses)
+	read, rows, err := status.RulebookSheet(c.statuses, c.SheetFacts())
 	if err != nil {
 		return nil, rpgerr.Wrap(err, "held status view")
 	}
-	rows := make([]HeldStatusView, 0, len(held))
-	for _, st := range held {
-		giver, err := statusGiver(st.Name, st.Given)
-		if err != nil {
-			return nil, err
-		}
-		var source *string
-		if giver != "" {
-			source = &giver
-		}
-		name := st.Title
-		if name == "" {
-			name = st.Name
-		}
-		rows = append(rows, HeldStatusView{
-			Ref:          *status.RefOf(st.Name),
-			Name:         name,
-			Detail:       st.Detail,
-			SourceMember: source,
-		})
-	}
-	sort.SliceStable(rows, func(i, j int) bool {
-		return rows[i].Ref.String() < rows[j].Ref.String()
-	})
-	return &HeldStatusViewOutput{Statuses: rows}, nil
-}
-
-// statusGiver is the giver a status was given with, "" when it names none,
-// and an error when its giver is not a non-empty string.
-func statusGiver(id string, given map[string]any) (string, error) {
-	raw, ok := given[status.GiverHole]
-	if !ok {
-		return "", nil
-	}
-	giver, ok := raw.(string)
-	if !ok || giver == "" {
-		return "", rpgerr.Newf(rpgerr.CodeInvalidArgument,
-			"held status %s names a giver that is not a member id: %v", id, raw)
-	}
-	return giver, nil
+	return &HeldStatusViewOutput{Statuses: rows, Sheet: read}, nil
 }

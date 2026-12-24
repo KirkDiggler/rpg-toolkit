@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
@@ -17,19 +18,18 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// HeldStatusViewSuite makes the old condition rows' claims (status_view_test,
-// cleric_finalize_test, sheet_owned_items_test) on the statuses' new rows:
-// each row named by status.RefOf, its title and detail the status's own, its
-// source member the status's giver.
+// HeldStatusViewSuite pins task M3: the statuses' rows beside the old
+// condition rows, making the old view's claims (status_view_test,
+// cleric_finalize_test, sheet_owned_items_test) on status refs.
 type HeldStatusViewSuite struct{ suite.Suite }
 
 func TestHeldStatusViewSuite(t *testing.T) { suite.Run(t, new(HeldStatusViewSuite)) }
 
-func (s *HeldStatusViewSuite) rows(c *Character) []HeldStatusView {
+func (s *HeldStatusViewSuite) view(c *Character) *HeldStatusViewOutput {
 	out, err := c.HeldStatusView(&HeldStatusViewInput{})
 	s.Require().NoError(err)
 	s.Require().NotNil(out)
-	return out.Statuses
+	return out
 }
 
 // give appends the rulebook statuses to c's sheet as a giving would.
@@ -39,59 +39,63 @@ func (s *HeldStatusViewSuite) give(c *Character, givings ...classes.StatusRef) {
 	c.statuses = append(c.statuses, given...)
 }
 
-func statusRefString(id string) string { return status.RefOf(id).String() }
-
-func rowRefs(rows []HeldStatusView) []string {
-	out := make([]string, len(rows))
-	for i, row := range rows {
-		out[i] = row.Ref.String()
-	}
-	return out
-}
-
-// A created fighter's rows: its fighting style and the free opportunity
-// attack, sorted by ref, neither with a source member (the baseline fighter
-// of sheet_owned_items_test, on statuses).
-func (s *HeldStatusViewSuite) TestACreatedFightersRows() {
-	fighter := newLevel3Fighter(s.T())
-
-	rows := s.rows(fighter)
-
-	s.Equal([]string{statusRefString("fighting_style_defense"), statusRefString("opportunity_attack")}, rowRefs(rows))
-	s.Equal("Defense", rows[0].Name)
-	s.Equal("Opportunity Attack", rows[1].Name)
-	reaction, known := conditions.DisplayFor(*refs.Conditions.OpportunityAttack())
-	s.Require().True(known)
-	s.Equal(reaction.Detail, rows[1].Detail, "the status's detail is the old display's")
-	for _, row := range rows {
-		s.Nil(row.SourceMember, "a granted status has no giver")
+func (s *HeldStatusViewSuite) created() map[string]*Character {
+	return map[string]*Character{
+		"fighter":   newLevel3Fighter(s.T()),
+		"rogue":     newLevel3Rogue(s.T()),
+		"monk":      newLevel3Monk(s.T()),
+		"barbarian": newLevel3Barbarian(s.T()),
 	}
 }
 
-// Sneak Attack is a row named by its status ref, with the old display's name
-// and detail and no source member.
-func (s *HeldStatusViewSuite) TestARoguesSneakAttackRow() {
-	rogue := newLevel3Rogue(s.T())
-
-	found := false
-	for _, row := range s.rows(rogue) {
-		if row.Ref.String() != statusRefString("sneak_attack") {
-			continue
+// One row per held status, in the order held, each named by its status ref.
+func (s *HeldStatusViewSuite) TestEveryRowCarriesTheStatusRef() {
+	for class, char := range s.created() {
+		rows := s.view(char).Statuses
+		s.Require().Len(rows, len(char.statuses), class)
+		for i, row := range rows {
+			s.Equal(status.RefOf(char.statuses[i].ID), row.Ref, class)
+			s.Equal("statuses", row.Ref.Type, class)
 		}
-		found = true
-		display, known := conditions.DisplayFor(*refs.Conditions.SneakAttack())
-		s.Require().True(known)
-		s.Equal("Sneak Attack", row.Name)
-		s.NotEmpty(row.Detail)
-		s.Equal(display.Detail, row.Detail)
-		s.Nil(row.SourceMember)
+	}
+	fighterRows := s.view(newLevel3Fighter(s.T())).Statuses
+	ids := make([]string, len(fighterRows))
+	for i, row := range fighterRows {
+		ids[i] = row.Ref.ID
+	}
+	s.ElementsMatch([]string{"fighting_style_defense", "opportunity_attack"}, ids)
+}
+
+// Each class's row shows the old condition's name and detail: a status id
+// equals its old condition's id.
+func (s *HeldStatusViewSuite) TestTitlesEqualTheOldNames() {
+	for class, char := range s.created() {
+		for _, row := range s.view(char).Statuses {
+			display, known := conditions.DisplayFor(core.Ref{Module: refs.Module, Type: refs.TypeConditions, ID: row.Ref.ID})
+			s.Require().True(known, "%s %s has an old display", class, row.Ref.ID)
+			s.Equal(display.Name, row.Title, "%s %s", class, row.Ref.ID)
+			s.Equal(display.Detail, row.Detail, "%s %s", class, row.Ref.ID)
+			s.Empty(row.Giver, "%s %s: a granted status has no giver", class, row.Ref.ID)
+		}
+	}
+}
+
+// Sneak Attack is a row with its old name and a detail.
+func (s *HeldStatusViewSuite) TestARoguesSneakAttackRow() {
+	found := false
+	for _, row := range s.view(newLevel3Rogue(s.T())).Statuses {
+		if row.Ref.ID == "sneak_attack" {
+			found = true
+			s.Equal("Sneak Attack", row.Title)
+			s.NotEmpty(row.Detail)
+		}
 	}
 	s.True(found, "Sneak Attack must be a row")
 }
 
-// A status given by another member names that member; reading the rows,
+// A status given by another member names that member; reading the view,
 // twice, changes nothing persisted.
-func (s *HeldStatusViewSuite) TestAGiverIsTheSourceMemberAndReadingChangesNothing() {
+func (s *HeldStatusViewSuite) TestTheGiverIsTheSource() {
 	char, err := newBarbarianDraft(s.T()).ToCharacter(context.Background(), "status-rows-barbarian", events.NewEventBus())
 	s.Require().NoError(err)
 	s.give(char, classes.StatusRef{ID: "blessed", With: map[string]any{status.GiverHole: "cleric-ally"}})
@@ -100,31 +104,20 @@ func (s *HeldStatusViewSuite) TestAGiverIsTheSourceMemberAndReadingChangesNothin
 	s.Require().NoError(err)
 
 	for range 2 {
-		found := false
-		for _, row := range s.rows(char) {
-			if row.Ref.String() != statusRefString("blessed") {
-				s.Nil(row.SourceMember, row.Ref.String())
-				continue
-			}
-			found = true
-			display, known := conditions.DisplayFor(*refs.Conditions.Blessed())
-			s.Require().True(known)
-			s.Equal(display.Name, row.Name)
-			s.Equal(display.Detail, row.Detail)
-			s.Require().NotNil(row.SourceMember)
-			s.Equal("cleric-ally", *row.SourceMember)
+		givers := map[string]string{}
+		for _, row := range s.view(char).Statuses {
+			givers[row.Ref.ID] = row.Giver
 		}
-		s.True(found, "blessed must be a row")
+		s.Equal("cleric-ally", givers["blessed"])
 		afterData := mustToData(s.T(), char)
 		afterData.UpdatedAt = beforeData.UpdatedAt
 		after, err := json.Marshal(afterData)
 		s.Require().NoError(err)
-		s.Equal(before, after, "reading the rows must not change the sheet")
+		s.Equal(before, after, "reading the view must not change the sheet")
 	}
 }
 
-// Two blesses from two casters and a bane survive a save and a reload, each
-// row naming its own giver, and a returned row is detached from the sheet.
+// Two blesses and a bane keep their givers through a save and a reload.
 func (s *HeldStatusViewSuite) TestGiversSurviveAReload() {
 	char := newLevel3Fighter(s.T())
 	s.give(char,
@@ -139,50 +132,45 @@ func (s *HeldStatusViewSuite) TestGiversSurviveAReload() {
 	loaded, err := LoadFromData(context.Background(), &stored, events.NewEventBus())
 	s.Require().NoError(err)
 
-	rows := s.rows(loaded)
-
 	sources := map[string][]string{}
-	for _, row := range rows {
-		if row.SourceMember != nil {
-			sources[row.Ref.String()] = append(sources[row.Ref.String()], *row.SourceMember)
+	for _, row := range s.view(loaded).Statuses {
+		if row.Giver != "" {
+			sources[row.Ref.ID] = append(sources[row.Ref.ID], row.Giver)
 		}
 	}
-	s.ElementsMatch([]string{"caster-a", "caster-b"}, sources[statusRefString("blessed")])
-	s.Equal([]string{"caster-c"}, sources[statusRefString("baned")])
-	s.Equal(sortedCopy(rowRefs(rows)), rowRefs(rows), "rows sorted by ref string")
-
-	*rows[0].SourceMember = "changed"
-	s.NotEqual("changed", *s.rows(loaded)[0].SourceMember, "a row is detached from the sheet")
+	s.Equal([]string{"caster-a", "caster-b"}, sources["blessed"])
+	s.Equal([]string{"caster-c"}, sources["baned"])
 }
 
-// A held status the rulebook does not know fails the whole view.
-func (s *HeldStatusViewSuite) TestAnUnknownStatusFailsTheView() {
+// The armor class the held statuses read off the sheet's facts agrees with
+// the legacy chain's, for the classes whose statuses add to it.
+func (s *HeldStatusViewSuite) TestTheArmorClassAgreesWithTheLegacyChain() {
+	for class, char := range s.created() {
+		legacy, err := char.EffectiveAC(castOf(context.Background(), char))
+		s.Require().NoError(err, class)
+
+		s.Equal(legacy.Total, s.view(char).Sheet.ArmorClass, class)
+	}
+	monk := newLevel3Monk(s.T())
+	s.Greater(s.view(monk).Sheet.ArmorClass, monk.SheetFacts().Sheet,
+		"unarmored defense adds Wisdom: the statuses, not the sheet, give it")
+}
+
+// A held status the rulebook does not have fails the whole view, naming it.
+func (s *HeldStatusViewSuite) TestAStatusNotTheRulebooksFailsTheView() {
 	char := newLevel3Fighter(s.T())
-	char.statuses = append(char.statuses, status.Data{ID: "totally_unknown"})
+	char.statuses = append(char.statuses, status.Data{ID: "marched-to-the-cells"})
 
 	out, err := char.HeldStatusView(&HeldStatusViewInput{})
 
 	s.Require().Error(err)
 	s.Nil(out)
-	s.Contains(err.Error(), "totally_unknown")
+	s.Contains(err.Error(), "marched-to-the-cells")
 }
 
-// A giver that is not a member id fails the whole view.
-func (s *HeldStatusViewSuite) TestAGiverThatIsNotAnIDFailsTheView() {
-	char := newLevel3Fighter(s.T())
-	s.give(char, classes.StatusRef{ID: "blessed", With: map[string]any{status.GiverHole: "x"}})
-	char.statuses[len(char.statuses)-1].With[status.GiverHole] = 7
-
-	out, err := char.HeldStatusView(&HeldStatusViewInput{})
-
-	s.Require().Error(err)
-	s.Nil(out)
-}
-
-// A character holding nothing has no rows, and an empty list rather than nil.
+// A character holding nothing has no rows.
 func (s *HeldStatusViewSuite) TestHoldingNothingIsNoRows() {
-	rows := s.rows(&Character{id: "bare"})
+	out := s.view(&Character{id: "bare", equipmentSlots: make(EquipmentSlots)})
 
-	s.NotNil(rows)
-	s.Empty(rows)
+	s.Empty(out.Statuses)
 }

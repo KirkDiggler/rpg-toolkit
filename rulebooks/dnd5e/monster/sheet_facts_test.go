@@ -8,43 +8,33 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// MonsterSheetFactsSuite pins what a stat block answers through SheetFacts,
-// and what it leaves unknown.
+// MonsterSheetFactsSuite pins task M1 for a monster: what its stat block
+// offers its held statuses.
 type MonsterSheetFactsSuite struct{ suite.Suite }
 
 func TestMonsterSheetFactsSuite(t *testing.T) { suite.Run(t, new(MonsterSheetFactsSuite)) }
 
-// A skeleton: AC 13, 13 hit points, its stat block's numbers.
+// A skeleton: its written AC 13 and its stat block's numbers; no armor and
+// no shield for a status to add for, since both are inside the 13.
 func (s *MonsterSheetFactsSuite) TestASkeletonsFactsAreItsStatBlocks() {
 	skeleton := monsters.NewSkeleton("s-1")
 
-	facts := skeleton.SheetFacts()
-
-	s.Equal(13, facts.ArmorClass)
-	s.Equal(skeleton.SheetAC().Total, facts.ArmorClass)
-	s.Equal(skeleton.Numbers(), facts.Numbers)
-	s.Equal(skeleton.GetHitPoints(), facts.HitPoints)
-	s.Equal(skeleton.GetMaxHitPoints(), facts.MaxHitPoints)
-	s.Zero(facts.SpellSaveDC, "nothing in a stat block casts")
-	shield, known := facts.Shield.Get()
-	s.True(known, "a stat block's no-shield is an answer")
-	s.False(shield)
+	s.Equal(status.SheetFacts{Sheet: 13, Numbers: skeleton.Numbers()}, skeleton.SheetFacts())
 }
 
-// A stat block names a number, not a loadout: armor and hands are unknown,
-// never a definite no.
-func (s *MonsterSheetFactsSuite) TestArmorAndHandsAreUnknown() {
-	facts := monsters.NewSkeleton("s-1").SheetFacts()
+// The skeleton's held statuses read with its facts: the armor class is
+// still the stat block's.
+func (s *MonsterSheetFactsSuite) TestItsStatusesReadItsArmorClass() {
+	skeleton := monsters.NewSkeleton("s-1")
 
-	s.Equal(contributions.Unknown[bool](), facts.Armored)
-	s.Equal(contributions.Unknown[contributions.Hand](), facts.MainHand)
-	s.Equal(contributions.Unknown[contributions.Hand](), facts.OffHand)
-	s.Equal(contributions.Unknown[string](), facts.MainHandItem)
-	s.Equal(contributions.Unknown[string](), facts.OffHandItem)
+	read, _, err := status.RulebookSheet(skeleton.Statuses(), skeleton.SheetFacts())
+
+	s.Require().NoError(err)
+	s.Equal(13, read.ArmorClass)
 }
 
 func (s *MonsterSheetFactsSuite) TestNumbersAreTheCallersToChange() {

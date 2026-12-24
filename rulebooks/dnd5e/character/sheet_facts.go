@@ -5,49 +5,55 @@ package character
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
-// SheetFacts is what the character's sheet says about it, in one call: the
-// facts the courier and session's status reads give a held status (whether
-// it wears armor, its hands, its numbers) beside its sheet armor class, spell
-// save DC and hit points. See [contributions.SheetFacts] for each field.
+// SheetFacts is what the character's sheet says for its held statuses'
+// sheet questions ([status.ReadSheet], [status.RulebookSheet]), in one
+// call:
+//   - Armored: armor, not a shield, occupies the armor slot;
+//   - Shield: a shield is in either hand ([Character.HasShieldEquipped]);
+//   - Sheet: the sheet's own armor class before any status or condition,
+//     the total of [Character.SheetAC];
+//   - Numbers: the character's own numbers ([Character.Numbers]).
 //
-// It reads the sheet only — no status, condition or bus — so it cannot fail.
-// Each call returns new values the caller may change.
-func (c *Character) SheetFacts() contributions.SheetFacts {
+// The sheet holds no game and asks no status: the caller that holds one
+// asks. What the hands wield, for [status.ReadWield], is
+// [Character.Wielded]. It reads the sheet only and cannot fail; the Numbers
+// map is the caller's.
+func (c *Character) SheetFacts() status.SheetFacts {
 	worn := c.GetEquippedSlot(SlotArmor).AsArmor()
-	mainItem, mainHand := c.handFacts(SlotMainHand)
-	offItem, offHand := c.handFacts(SlotOffHand)
-	return contributions.SheetFacts{
-		Armored:      contributions.Known(worn != nil && worn.Category != armor.CategoryShield),
-		Shield:       contributions.Known(c.HasShieldEquipped()),
-		ArmorClass:   c.SheetAC().Total,
-		Numbers:      c.Numbers(),
-		SpellSaveDC:  c.SpellSaveDC(),
-		HitPoints:    c.GetHitPoints(),
-		MaxHitPoints: c.GetMaxHitPoints(),
-		MainHand:     contributions.Known(mainHand),
-		OffHand:      contributions.Known(offHand),
-		MainHandItem: contributions.Known(mainItem),
-		OffHandItem:  contributions.Known(offItem),
+	return status.SheetFacts{
+		Armored: worn != nil && worn.Category != armor.CategoryShield,
+		Shield:  c.HasShieldEquipped(),
+		Sheet:   c.SheetAC().Total,
+		Numbers: c.Numbers(),
 	}
 }
 
-// handFacts is the item id slot names and what the hand holds: empty when
-// the slot names nothing, shield or weapon by the inventory's item, and other
-// for an item that is neither or one the inventory does not hold.
-func (c *Character) handFacts(slot InventorySlot) (string, contributions.Hand) {
-	id := c.equipmentSlots.Get(slot)
-	if id == "" {
-		return "", contributions.HandEmpty
+// Wielded is one [status.WieldFacts] for each hand holding a weapon, main
+// hand first: Slot is the hand ("main_hand", "off_hand"), Item the weapon's
+// id as the slot names it, Unarmed false, and MonkWeapon whether the weapon
+// is a monk weapon ([weapons.IsMonkWeapon]). A caller asking
+// [status.ReadWield] for an attack takes the entry for the attack's hand.
+//
+// A hand that is empty, holds a shield, or names an item the inventory does
+// not hold as a weapon has no entry. The unarmed strike is never in a hand:
+// a caller asking for one builds WieldFacts{Unarmed: true} itself. Each call
+// returns a new slice, nil when no hand holds a weapon.
+func (c *Character) Wielded() []status.WieldFacts {
+	var out []status.WieldFacts
+	for _, slot := range [...]InventorySlot{SlotMainHand, SlotOffHand} {
+		weapon := c.GetEquippedSlot(slot).AsWeapon()
+		if weapon == nil {
+			continue
+		}
+		out = append(out, status.WieldFacts{
+			Slot:       string(slot),
+			Item:       c.equipmentSlots.Get(slot),
+			MonkWeapon: weapons.IsMonkWeapon(weapon.ID),
+		})
 	}
-	held := c.GetEquippedSlot(slot)
-	if a := held.AsArmor(); a != nil && a.Category == armor.CategoryShield {
-		return id, contributions.HandShield
-	}
-	if held.AsWeapon() != nil {
-		return id, contributions.HandWeapon
-	}
-	return id, contributions.HandOther
+	return out
 }

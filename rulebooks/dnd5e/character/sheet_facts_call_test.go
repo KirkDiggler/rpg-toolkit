@@ -10,18 +10,19 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
-// SheetFactsCallSuite pins the facts a character's sheet offers in one call:
-// what the courier's fact makers dig out of a sheet today.
+// SheetFactsCallSuite pins task M1: the facts a character's sheet offers its
+// held statuses in one call (status.SheetFacts), and what its hands wield
+// (status.WieldFacts per hand).
 type SheetFactsCallSuite struct{ suite.Suite }
 
 func TestSheetFactsCallSuite(t *testing.T) { suite.Run(t, new(SheetFactsCallSuite)) }
 
-// holder is a DEX 14 character at 9 of 12 hit points.
+// holder is a DEX 14 character holding nothing.
 func (s *SheetFactsCallSuite) holder() *Character {
 	return &Character{
 		id:   "sheet-facts",
@@ -30,8 +31,6 @@ func (s *SheetFactsCallSuite) holder() *Character {
 			abilities.STR: 15, abilities.DEX: 14, abilities.CON: 10,
 			abilities.INT: 10, abilities.WIS: 10, abilities.CHA: 10,
 		},
-		hitPoints:      9,
-		maxHitPoints:   12,
 		equipmentSlots: make(EquipmentSlots),
 	}
 }
@@ -56,26 +55,22 @@ func (s *SheetFactsCallSuite) TestChainMailLongswordAndShield() {
 
 	facts := char.SheetFacts()
 
-	s.Equal(contributions.Known(true), facts.Armored)
-	s.Equal(contributions.Known(true), facts.Shield)
-	s.Equal(18, facts.ArmorClass, "the sheet's own: chain mail 16, shield 2")
-	s.Equal(contributions.Known(contributions.HandWeapon), facts.MainHand)
-	s.Equal(contributions.Known(string(weapons.Longsword)), facts.MainHandItem)
-	s.Equal(contributions.Known(contributions.HandShield), facts.OffHand)
-	s.Equal(contributions.Known(string(armor.Shield)), facts.OffHandItem)
+	s.True(facts.Armored)
+	s.True(facts.Shield)
+	s.Equal(18, facts.Sheet, "the sheet's own: chain mail 16, shield 2")
+	s.Equal([]status.WieldFacts{{Slot: "main_hand", Item: string(weapons.Longsword)}}, char.Wielded(),
+		"the shield hand wields nothing; a longsword is no monk weapon")
 }
 
-// Empty hands and no armor are known answers, not unknowns.
-func (s *SheetFactsCallSuite) TestUnarmoredEmptyHandedIsKnown() {
-	facts := s.holder().SheetFacts()
+func (s *SheetFactsCallSuite) TestUnarmoredEmptyHanded() {
+	char := s.holder()
 
-	s.Equal(contributions.Known(false), facts.Armored)
-	s.Equal(contributions.Known(false), facts.Shield)
-	s.Equal(12, facts.ArmorClass, "10 + DEX 2")
-	s.Equal(contributions.Known(contributions.HandEmpty), facts.MainHand)
-	s.Equal(contributions.Known(contributions.HandEmpty), facts.OffHand)
-	s.Equal(contributions.Known(""), facts.MainHandItem)
-	s.Equal(contributions.Known(""), facts.OffHandItem)
+	facts := char.SheetFacts()
+
+	s.False(facts.Armored)
+	s.False(facts.Shield)
+	s.Equal(12, facts.Sheet, "10 + DEX 2")
+	s.Nil(char.Wielded())
 }
 
 // A shield in hand alone does not make its holder armored.
@@ -85,43 +80,65 @@ func (s *SheetFactsCallSuite) TestAShieldAloneIsNotArmor() {
 
 	facts := char.SheetFacts()
 
-	s.Equal(contributions.Known(false), facts.Armored)
-	s.Equal(contributions.Known(true), facts.Shield)
+	s.False(facts.Armored)
+	s.True(facts.Shield)
 }
 
-// A slot naming an item the inventory does not hold has something in it the
-// shape has no word for.
-func (s *SheetFactsCallSuite) TestAnItemTheInventoryLacksIsOther() {
+// A monk weapon in the main hand and a dagger in the off hand: both wielded,
+// each with its own monk-weapon answer from weapons.IsMonkWeapon.
+func (s *SheetFactsCallSuite) TestAMonkWeaponInTheMainHand() {
+	char := s.holder()
+	s.wield(char, SlotMainHand, weapons.Shortsword)
+	s.wield(char, SlotOffHand, weapons.Greataxe)
+
+	s.Equal([]status.WieldFacts{
+		{Slot: "main_hand", Item: string(weapons.Shortsword), MonkWeapon: true},
+		{Slot: "off_hand", Item: string(weapons.Greataxe), MonkWeapon: false},
+	}, char.Wielded())
+}
+
+// A slot naming an item the inventory does not hold wields nothing.
+func (s *SheetFactsCallSuite) TestAnItemTheInventoryLacksIsNotWielded() {
 	char := s.holder()
 	char.equipmentSlots.Set(SlotMainHand, "lost-thing")
 
-	facts := char.SheetFacts()
-
-	s.Equal(contributions.Known(contributions.HandOther), facts.MainHand)
-	s.Equal(contributions.Known("lost-thing"), facts.MainHandItem)
+	s.Nil(char.Wielded())
 }
 
-// Numbers, spell save DC and hit points are the sheet's own answers.
-func (s *SheetFactsCallSuite) TestTheSheetsOwnAnswers() {
+// Numbers are the sheet's own, and the map is the caller's.
+func (s *SheetFactsCallSuite) TestNumbersAreTheSheetsOwn() {
 	char := s.holder()
 
 	facts := char.SheetFacts()
 
 	s.Equal(char.Numbers(), facts.Numbers)
-	s.Equal(char.SpellSaveDC(), facts.SpellSaveDC)
-	s.Equal(9, facts.HitPoints)
-	s.Equal(12, facts.MaxHitPoints)
 	facts.Numbers["str_mod"] = 9
-	s.Equal(2, char.SheetFacts().Numbers["str_mod"], "the map is the caller's")
+	s.Equal(2, char.SheetFacts().Numbers["str_mod"])
 }
 
-// A normally created rogue: its class levels arrive through Numbers.
-func (s *SheetFactsCallSuite) TestACreatedRogueCarriesItsLevels() {
-	char := newLevel3Rogue(s.T())
-
-	facts := char.SheetFacts()
+// A normally created level 3 rogue: its class level reaches a status
+// through the facts.
+func (s *SheetFactsCallSuite) TestSheetFactsSayRogueLevelThree() {
+	facts := newLevel3Rogue(s.T()).SheetFacts()
 
 	s.Equal(3, facts.Numbers["rogue_level"])
 	s.Equal(3, facts.Numbers["level"])
-	s.Zero(facts.SpellSaveDC, "a rogue casts nothing")
+}
+
+// No status a created character holds saves a level: a level is read from
+// the sheet when it is asked, never carried.
+func (s *SheetFactsCallSuite) TestNoHeldStatusCarriesALevel() {
+	for _, char := range []*Character{
+		newLevel3Rogue(s.T()), newLevel3Monk(s.T()), newLevel3Barbarian(s.T()), newLevel3Fighter(s.T()),
+	} {
+		s.Require().NotEmpty(char.statuses)
+		for _, held := range char.statuses {
+			for name := range held.With {
+				s.NotContains(name, "level", "%s %s", char.GetID(), held.ID)
+			}
+			for name := range held.Have {
+				s.NotContains(name, "level", "%s %s", char.GetID(), held.ID)
+			}
+		}
+	}
 }
