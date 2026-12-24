@@ -224,7 +224,7 @@ func TestTakenSuite(t *testing.T) { suite.Run(t, new(TakenSuite)) }
 // marched is the castle's "Marched to the cells".
 func marched(link string) effects.Status[string] {
 	return effects.Status[string]{
-		Name: "marched_to_the_cells", Link: link, Again: effects.Replace, Fleeting: true,
+		Name: "marched_to_the_cells", Link: link, Fleeting: true,
 		Effects: []effects.Effect[string]{{On: on(effects.Taken), Do: []string{"fade", "words", "rounds pass", "relocate"}}},
 	}
 }
@@ -279,6 +279,13 @@ func (s *TakenSuite) TestCheckRefusesAFleetingStatusThatCouldHearMore() {
 		st.EndsWhenEmpty = []string{"x"}
 		s.EqualError(st.Check(), "a fleeting status is never held, so it cannot have resources")
 	})
+}
+
+func (s *TakenSuite) TestAFleetingStatusNeedsNoAgain() {
+	st := marched("l")
+	s.Require().NoError(st.Check(), "no again is needed")
+	st.Again = effects.Stack
+	s.EqualError(st.Check(), "a fleeting status is never held, so again says nothing")
 }
 
 func (s *TakenSuite) TestTakenComesAfterWhatTheReplacedOneDid() {
@@ -343,7 +350,7 @@ func (s *TakenSuite) TestUnderOverlapTheOlderAnswersTaken() {
 
 func (s *TakenSuite) TestFleetingLoadsFromData() {
 	var st effects.Status[string]
-	s.Require().NoError(json.Unmarshal([]byte(`{"Name": "m", "Again": "replace", "fleeting": true,
+	s.Require().NoError(json.Unmarshal([]byte(`{"Name": "m", "fleeting": true,
 		"Effects": [{"On": ["taken"], "Do": ["relocate"]}]}`), &st))
 	s.True(st.Fleeting)
 	s.Require().NoError(st.Check())

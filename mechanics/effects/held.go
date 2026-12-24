@@ -222,7 +222,10 @@ type Cost map[string]map[string]int
 // held afterwards without the ones that ended. It fails, returning h
 // unchanged and nothing done, when a status named is not held, and with a
 // wrapped *pools.Short when a resource has too little. When several
-// statuses share a name, the first held pays.
+// statuses share a name, the first held pays. Because Pay ends the status
+// at the payment, a caller offering a choice paid from a resource the
+// status ends on should drain it in the choice's own effect, not pay it
+// here as a cost.
 func (h Held[D]) Pay(cost Cost) ([]D, Held[D], []Gone, error) {
 	after := slices.Clone(h)
 	for _, name := range slices.Sorted(maps.Keys(cost)) {

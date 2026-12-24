@@ -164,9 +164,10 @@ type Status[D any] struct {
 // outside 0 to its Max; an EndsWhenEmpty that names no resource; a fleeting
 // status with resources, endings, EndsWhenEmpty or an effect on any subject
 // but Taken; an Again that is not Replace, Stack, Overlap or Ignore
-// (including the empty value); an effect with OncePer and no Name, or two
+// (including the empty value, unless the status is fleeting); an effect with OncePer and no Name, or two
 // effects with one Name; an ending with Unless and no Name, two endings
-// with one Name, or one with Grace and no Unless; or an effect without From that names a resource c does not
+// with one Name, or one with Grace and no Unless; a fleeting status with an
+// Again, which it never uses (a fleeting status needs none); or an effect without From that names a resource c does not
 // declare. A status read from data is checked once, when it is loaded; the
 // walk assumes a checked status.
 func (c Status[D]) Check() error {
@@ -181,9 +182,12 @@ func (c Status[D]) Check() error {
 	if err := c.checkFleeting(); err != nil {
 		return err
 	}
-	switch c.Again {
-	case Replace, Stack, Overlap, Ignore:
-	case "":
+	switch {
+	case c.Fleeting && c.Again != "":
+		return fmt.Errorf("a fleeting status is never held, so again says nothing")
+	case c.Fleeting:
+	case c.Again == Replace, c.Again == Stack, c.Again == Overlap, c.Again == Ignore:
+	case c.Again == "":
 		return fmt.Errorf("again is not set: write %q, %q, %q or %q", Replace, Stack, Overlap, Ignore)
 	default:
 		return fmt.Errorf("unknown again %q", c.Again)
