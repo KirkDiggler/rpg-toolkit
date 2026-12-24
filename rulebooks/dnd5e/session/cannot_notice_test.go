@@ -32,9 +32,16 @@ type noticeRun struct {
 
 func launchNoticeRun(t *testing.T, sc scene, driver session.TurnDriver) *noticeRun {
 	t.Helper()
+	return launchNoticeRunWith(t, sc, driver, false)
+}
+
+// launchNoticeRunWith is [launchNoticeRun] with statuses live or not
+// ([session.Config.StatusesLive]).
+func launchNoticeRunWith(t *testing.T, sc scene, driver session.TurnDriver, live bool) *noticeRun {
+	t.Helper()
 	encounters := newFakeEncounters()
 	cfg := session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		StatusesLive: live, Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: driver, Sessions: newFakeSessions(), Encounters: encounters,
 		Characters: newFakeCharacters(armedFighter("alice"), armedFighter("bob")),

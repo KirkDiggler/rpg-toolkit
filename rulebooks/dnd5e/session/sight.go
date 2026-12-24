@@ -34,6 +34,10 @@ var _ encounter.Sight = sheetSeam{}
 // dressed as a fact. Nothing is cached between consults: a sheet is read at
 // the moment the composition asks (sheets.go, "no cache").
 //
+// A SHEET READ FROM ITS STATUSES ([readsStatuses]) sees as far as those
+// statuses leave it ([status.SheetRead.SightFeet] over the sheet's own
+// range): nowhere when one takes noticing away.
+//
 // STILL LOS-BOUNDED: this answers RANGE alone. The composition's own
 // rebuildPercepts walls off anything a wall or door blocks.
 func (s sheetSeam) Sight(members []encounter.MemberID) (map[encounter.MemberID]int, error) {
@@ -56,25 +60,46 @@ func (s sheetSeam) sightFeetOf(id encounter.MemberID) (int, error) {
 		return 0, err
 	}
 
-	var holder combat.SightHolder
+	game, err := standingSeam(s).statusGame()
+	if err != nil {
+		return 0, err
+	}
 	switch {
 	case held.character != nil:
 		loaded, loadErr := character.Load(s.ctx, held.character)
 		if loadErr != nil {
 			return 0, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, loadErr)
 		}
-		holder = loaded
-	case held.monster != nil:
-		loaded, loadErr := monster.Load(s.ctx, held.monster)
-		if loadErr != nil {
-			return 0, fmt.Errorf("monster %q: %w: %v", id, ErrInvalidSession, loadErr)
+		if !readsStatuses(game, len(held.character.Conditions) > 0) {
+			return loaded.SightFeet(), nil
 		}
-		holder = loaded
+		read, readErr := readStatuses(game, held.character.Statuses, loaded.SheetFacts())
+		if readErr != nil {
+			return 0, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, readErr)
+		}
+		// WAITS ON THE ROOT AT 1146568c: SheetRead.SightFeet.
+		return read.read.SightFeet(loaded.SightFeet()), nil
+	case held.monster != nil:
+		if !readsStatuses(game, len(held.monster.Conditions) > 0) {
+			loaded, loadErr := monster.Load(s.ctx, held.monster)
+			if loadErr != nil {
+				return 0, fmt.Errorf("monster %q: %w: %v", id, ErrInvalidSession, loadErr)
+			}
+			return loaded.SightFeet(), nil
+		}
+		loaded, loadErr := loadMonsterForSheet(s.ctx, held.monster)
+		if loadErr != nil {
+			return 0, fmt.Errorf("monster %q: %w", id, loadErr)
+		}
+		read, readErr := readStatuses(game, held.monster.Statuses, loaded.SheetFacts())
+		if readErr != nil {
+			return 0, fmt.Errorf("monster %q: %w: %v", id, ErrBadNPC, readErr)
+		}
+		// WAITS ON THE ROOT AT 1146568c: SheetRead.SightFeet.
+		return read.read.SightFeet(loaded.SightFeet()), nil
 	default:
 		// A placed world NPC: its content states no senses (sheetOf found
 		// its record, so this is a sheet that states none, not a missing one).
 		return combat.DefaultSightFeet, nil
 	}
-
-	return holder.SightFeet(), nil
 }

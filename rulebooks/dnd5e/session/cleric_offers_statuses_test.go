@@ -7,6 +7,7 @@ import (
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -132,7 +133,7 @@ func (s *MonsterTurnTestSuite) TestAPostHitInsideAMultiattackPausesAndResumesOnS
 	}
 	fighter.Resources[resources.WrathOfTheStorm] = character.RecoverableResourceData{
 		Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest}
-	fighter.Statuses = append(fighter.Statuses, domainReaction(refs.Features.WrathOfTheStorm(), 3)...)
+	fighter.Statuses = append(fighter.Statuses, domainReaction(s.T(), classes.TempestDomain, 16)...)
 	chars := newFakeCharacters(fighter)
 	// Initiative twice; swing one attacks 15, damage 3, and the fighter's
 	// concentration save is a 1; on the resume swing two rolls at

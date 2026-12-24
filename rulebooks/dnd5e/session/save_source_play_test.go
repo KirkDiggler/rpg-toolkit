@@ -12,6 +12,7 @@ import (
 
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -97,7 +98,7 @@ func answerWrathHit(t *testing.T, daze bool) (*statusScene, map[string]string) {
 	alice.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
 		resources.WrathOfTheStorm: {Current: 1, Maximum: 1, ResetType: coreResources.ResetLongRest},
 	}
-	alice.Statuses = append(alice.Statuses, domainReaction(refs.Features.WrathOfTheStorm(), 1)...)
+	alice.Statuses = append(alice.Statuses, domainReaction(t, classes.TempestDomain, 10)...)
 	s := newTurnsEndScene(t, session.Pass{}, alice, fighter("bob", 40), fighter("carol", 40))
 	if daze {
 		s.say("bob", "guard-1", "daze-me")

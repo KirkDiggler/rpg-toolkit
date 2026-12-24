@@ -5,16 +5,20 @@ package session_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -81,12 +85,23 @@ func ownCountName(t testing.TB, mgr *session.Manager, run, member string) string
 	return ""
 }
 
-// domainReaction is the status creation gives a cleric's domain reaction
-// (character.Draft.compileStatuses): the feature's own id, given with its
-// uses. A fixture that hand-adds the feature and its pool gives this beside
-// them, with the pool's uses.
-func domainReaction(feature *core.Ref, uses int) []status.Data {
-	return session.GivenStatusesForTest(classes.StatusRef{ID: feature.ID, With: map[string]any{status.NumberUses: uses}})
+// domainReaction is what a cleric's domain gives at creation beyond what
+// any cleric holds, as the rules make it ([character.StatusesAtLevel] with
+// the domain, less the same without it): its reaction, with the uses its
+// Wisdom score gives. A fixture that hand-adds the feature and its pool gives
+// this beside them.
+//
+// WAITS ON THE ROOT AT 1146568c: character.StatusesAtLevel.
+func domainReaction(t testing.TB, domain classes.Subclass, wisdom int) []status.Data {
+	t.Helper()
+	scores := shared.AbilityScores{abilities.WIS: wisdom}
+	with, err := character.StatusesAtLevel(&character.StatusesAtLevelInput{Class: classes.Cleric, Level: 1, Subclass: domain, Scores: scores})
+	require.NoError(t, err)
+	without, err := character.StatusesAtLevel(&character.StatusesAtLevelInput{Class: classes.Cleric, Level: 1, Scores: scores})
+	require.NoError(t, err)
+	return slices.DeleteFunc(with.Statuses, func(d status.Data) bool {
+		return slices.ContainsFunc(without.Statuses, func(w status.Data) bool { return w.ID == d.ID })
+	})
 }
 
 // commandedIn is Command's compulsion among the statuses member holds, as
@@ -118,4 +133,16 @@ func commandsIn(saved []status.Data) int {
 		}
 	}
 	return n
+}
+
+// holdNoConditions clears every condition the run's sheets hold, players' and
+// stat blocks' alike, so each is read from its statuses alone: a live test's
+// ground, as launch still seats the free reactions as conditions.
+func holdNoConditions(chars *fakeCharacters, sessions *fakeSessions, run string) {
+	for _, sheet := range chars.byID {
+		sheet.Conditions = nil
+	}
+	for i := range sessions.byID[run].NPCs {
+		sessions.byID[run].NPCs[i].Conditions = nil
+	}
 }

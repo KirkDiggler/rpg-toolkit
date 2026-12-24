@@ -337,8 +337,9 @@ type monsterReads struct {
 }
 
 // characterHeldReads reads perception and the held facts from one load: from
-// the statuses the sheet holds when [readsStatuses] says so for game, and
-// from its conditions otherwise.
+// the statuses the sheet holds when [readsStatuses] says so for game (passive
+// Perception as [status.SheetRead.PassivePerception] leaves the sheet's own),
+// and from its conditions otherwise.
 func characterHeldReads(ctx context.Context, id string, record *character.Data, game *status.Game) (int, heldReads, error) {
 	sheet, err := character.Load(ctx, record)
 	if err != nil {
@@ -349,7 +350,8 @@ func characterHeldReads(ctx context.Context, id string, record *character.Data, 
 		if err != nil {
 			return 0, heldReads{}, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
 		}
-		return sheet.PassivePerception(), read.heldReads(), nil
+		// WAITS ON THE ROOT AT 1146568c: SheetRead.PassivePerception.
+		return read.read.PassivePerception(sheet.PassivePerception()), read.heldReads(), nil
 	}
 	move, err := sheet.CannotMove()
 	if err != nil {
@@ -401,7 +403,8 @@ func monsterCannotMove(ctx context.Context, id string, record *monster.Data) ([]
 //
 // When [readsStatuses] says so for game, the held facts are the statuses the
 // stat block holds instead, read over the loaded sheet's facts, and passive
-// Perception is the loaded sheet's.
+// Perception is the loaded sheet's as those statuses leave it
+// ([status.SheetRead.PassivePerception]: zero when one takes noticing away).
 func monsterHeldReads(ctx context.Context, id string, record *monster.Data, game *status.Game) (monsterReads, error) {
 	if readsStatuses(game, len(record.Conditions) > 0) {
 		sheet, err := loadMonsterForSheet(ctx, record)
@@ -412,7 +415,8 @@ func monsterHeldReads(ctx context.Context, id string, record *monster.Data, game
 		if err != nil {
 			return monsterReads{}, fmt.Errorf("monster %q: %w: %v", id, ErrBadNPC, err)
 		}
-		return monsterReads{passive: sheet.PassivePerception(), heldReads: read.heldReads()}, nil
+		// WAITS ON THE ROOT AT 1146568c: SheetRead.PassivePerception.
+		return monsterReads{passive: read.read.PassivePerception(sheet.PassivePerception()), heldReads: read.heldReads()}, nil
 	}
 	if len(record.Conditions) == 0 {
 		return monsterReads{passive: record.Senses.PassivePerception}, nil
