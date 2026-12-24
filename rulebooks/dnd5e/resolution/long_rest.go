@@ -110,6 +110,7 @@ func longRestOn(
 		Participants:   participants,
 		Roller:         refusingRoller{},
 		DropUnreadable: false,
+		Game:           in.Game,
 	})
 	if err != nil {
 		return nil, err
@@ -137,9 +138,15 @@ func longRestOn(
 		return nil, err
 	}
 
+	if err := requireRestShape(cast); err != nil {
+		return nil, err
+	}
 	result, err := ch.LongRest(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("resolution: long rest %q: %w", one.ID(), err)
+	}
+	if err := hearAtEntry(ctx, cast, one.ID(), status.LongRest); err != nil {
+		return nil, err
 	}
 
 	// Snapshot before the deferred teardown. Character.Cleanup is deliberately
@@ -163,7 +170,7 @@ func longRestOn(
 		Result:              *result,
 		DirtyMonsters:       dirtyMonsters(cast),
 		ConcentrationBreaks: breaks,
-		Ended:               ended,
+		Ended:               append(ended, cast.courier.endedResults()...),
 	}
 	dirty, err := dirtyCharacters(cast)
 	if err != nil {

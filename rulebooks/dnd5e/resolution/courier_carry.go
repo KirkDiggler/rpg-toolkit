@@ -122,8 +122,7 @@ func (c *courier) step(ctx context.Context, s sourced, at courierEvent) ([]sourc
 			return c.dealDamage(ctx, s.source(), d, to)
 		}, c.dealDamage == nil)
 	case status.Count:
-		return nil, fmt.Errorf("%w: %s's %s asks for a count on %q, and no door here keeps counts",
-			ErrStepNotHere, s.Holder, s.Status, at.Event.Subject)
+		return nil, c.count(s, d, at)
 	case status.Show, status.Pass, status.Relocate, status.Heal, status.Move:
 		if err := c.spend(s, at); err != nil {
 			return nil, err

@@ -126,7 +126,7 @@ func departOn(
 		return nil, err
 	}
 
-	cast, err := attachAll(ctx, surf, &attachAllInput{Participants: participants, Roller: refusingRoller{}})
+	cast, err := attachAll(ctx, surf, &attachAllInput{Participants: participants, Roller: refusingRoller{}, Game: in.Game})
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +177,7 @@ func departOn(
 		return nil, err
 	}
 
-	out = &DepartOutput{Character: left, Ended: ended, ConcentrationBreaks: breaks}
+	out = &DepartOutput{Character: left, Ended: append(ended, cast.courier.endedResults()...), ConcentrationBreaks: breaks}
 	dirty, err := dirtyCharacters(cast)
 	if err != nil {
 		return nil, err
@@ -234,11 +234,22 @@ func cloneMonsterData(in *monster.Data) (*monster.Data, error) {
 	return out, nil
 }
 
-// endRunThenRead tells the run's bus that the leaver's run ended, then reads
-// what holds still tie the leaver to the run.
+// endRunThenRead tells the run's bus that the leaver's run ended, raises
+// [status.RunEnd] at the leaver's statuses ([hearAtEntry], after the one-flip
+// guard [requireRestShape]), then reads what holds still tie the leaver to the
+// run.
+//
+// Errors: [ErrLegacyHeld] for a cast carrying both systems; the bus's;
+// whatever hearing returns.
 func endRunThenRead(ctx context.Context, bus events.EventBus, leaver *character.Data, cast *Participants) ([]heldEffects, error) {
+	if err := requireRestShape(cast); err != nil {
+		return nil, err
+	}
 	if err := dnd5eEvents.RunEndTopic.On(bus).Publish(ctx, dnd5eEvents.RunEndEvent{SubjectID: leaver.ID}); err != nil {
 		return nil, fmt.Errorf("resolution: depart %q: end run: %w", leaver.ID, err)
+	}
+	if err := hearAtEntry(ctx, cast, leaver.ID, status.RunEnd); err != nil {
+		return nil, err
 	}
 	return heldOn(leaver, cast)
 }

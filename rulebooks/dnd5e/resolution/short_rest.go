@@ -149,6 +149,7 @@ func shortRestOn(
 		Roller: refusingRoller{},
 		// Strict: this entry writes the sheet back, so a dropped effect would
 		// be persisted as a deletion.
+		Game: in.Game,
 	})
 	if err != nil {
 		return nil, err
@@ -204,9 +205,15 @@ func restAnHour(
 		return nil, err
 	}
 
+	if err := requireRestShape(cast); err != nil {
+		return nil, err
+	}
 	result, err := ch.ShortRest(ctx, &character.ShortRestInput{HitDice: in.HitDice, Roller: in.Roller})
 	if err != nil {
 		return nil, fmt.Errorf("resolution: short rest %q: %w", ch.GetID(), err)
+	}
+	if err := hearAtEntry(ctx, cast, ch.GetID(), status.ShortRest); err != nil {
+		return nil, err
 	}
 
 	// Snapshot before the deferred teardown. Cleanup is never called: it would
@@ -229,7 +236,7 @@ func restAnHour(
 		Character:           rested,
 		Result:              *result,
 		ConcentrationBreaks: breaks,
-		Ended:               ended,
+		Ended:               append(ended, cast.courier.endedResults()...),
 	}, nil
 }
 
