@@ -690,8 +690,16 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 		}
 	}
 
+	// What the character holds from creation, given from the rulebook's
+	// statuses so a giving the rulebook refuses stops finalization here.
+	initialStatuses, err := d.compileStatuses(finalScores)
+	if err != nil {
+		return nil, rpgerr.Wrapf(err, "failed to compile statuses")
+	}
+
 	// Create the character
 	char := &Character{
+		statuses:   initialStatuses,
 		id:         characterID,
 		playerID:   d.playerID,
 		name:       d.name,

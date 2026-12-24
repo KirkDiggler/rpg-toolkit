@@ -89,6 +89,8 @@ func NewAnimatedArmor(id string) *monster.Monster {
 	// has nothing to poison and no mind to assail.
 	m.AddTraitData(conditions.MustImmunityJSON(id, damage.Poison))
 	m.AddTraitData(conditions.MustImmunityJSON(id, damage.Psychic))
+	m.AddStatus(immunity(damage.Poison))
+	m.AddStatus(immunity(damage.Psychic))
 
 	return m
 }

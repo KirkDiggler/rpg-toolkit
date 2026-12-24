@@ -750,6 +750,17 @@ func requireNameable(condition dnd5eEvents.ConditionBehavior, sheetID string) er
 	return nil
 }
 
+// AddStatus adds one status this monster holds, as it is saved (see
+// [Data.Statuses]), after any it already holds. A copy is kept. Nothing is
+// checked here: a creator gives the status from the rulebook's statuses
+// first (status.Game.Give, then status.ToData), so a giving the rulebook
+// refuses fails where the monster is made. A monster may hold one id twice
+// with different fillings — animated armor's two immunities are two
+// holdings of "immunity".
+func (m *Monster) AddStatus(held status.Data) {
+	m.statuses = append(m.statuses, cloneStatuses([]status.Data{held})...)
+}
+
 // AddTraitData adds raw trait JSON data to the monster.
 // This is used by factory functions to store trait data before a bus is available.
 // The traits will be serialized to Data.Conditions and applied when LoadFromData

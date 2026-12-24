@@ -51,6 +51,7 @@ func NewZombie(id string) *monster.Monster {
 
 	// Add immunity to poison damage (D&D 5e SRD)
 	m.AddTraitData(conditions.MustImmunityJSON(id, damage.Poison))
+	m.AddStatus(immunity(damage.Poison))
 
 	// Note: Undead Fortitude trait (CON save to stay at 1 HP when dropped to 0)
 	// requires a dice roller and is applied when the monster is loaded into combat

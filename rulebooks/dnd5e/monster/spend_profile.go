@@ -12,6 +12,7 @@ import (
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // The cost compilers for a monster: what its turn's actions are priced at.
@@ -74,8 +75,9 @@ func CostOfAction(in *CostOfActionInput) (*CostOfActionOutput, error) {
 
 // CostOfDisengageInput names the monster's sheet.
 type CostOfDisengageInput struct {
-	// Sheet is the monster's stored sheet, whose conditions are read for the
-	// Nimble Escape trait. It is required.
+	// Sheet is the monster's stored sheet, whose statuses (and, during the
+	// statuses wave, conditions) are read for the Nimble Escape trait. It is
+	// required.
 	Sheet *Data
 }
 
@@ -93,8 +95,9 @@ type CostOfDisengageOutput struct {
 // a creature with the trait; it is written because a price function must
 // answer for every sheet, and the wrong answer there would be "free".
 //
-// The trait is read with [conditions.HoldsRef] off the stored sheet, loading
-// nothing.
+// The trait is read off the stored sheet, loading nothing: first as the
+// nimble_escape status in [Data.Statuses], then, during the statuses wave,
+// as the old condition blob with [conditions.HoldsRef].
 //
 // Refuses a nil input or a nil Sheet with [rpgerr.CodeNil], and a sheet whose
 // stored conditions cannot be read with an error wrapping the read's own.
@@ -106,9 +109,15 @@ func CostOfDisengage(in *CostOfDisengageInput) (*CostOfDisengageOutput, error) {
 		return nil, rpgerr.New(rpgerr.CodeNil, "no monster sheet to price a Disengage for")
 	}
 
-	held, err := conditions.HoldsRef(in.Sheet.Conditions, refs.MonsterTraits.NimbleEscape())
-	if err != nil {
-		return nil, fmt.Errorf("monster %q: reading its traits to price Disengage: %w", in.Sheet.ID, err)
+	held := holdsStatus(in.Sheet.Statuses, refs.MonsterTraits.NimbleEscape().ID)
+	if !held {
+		// The old trait blob, read while catalog monsters carry both. This
+		// half goes when the readers flip and no sheet holds the condition.
+		var err error
+		held, err = conditions.HoldsRef(in.Sheet.Conditions, refs.MonsterTraits.NimbleEscape())
+		if err != nil {
+			return nil, fmt.Errorf("monster %q: reading its traits to price Disengage: %w", in.Sheet.ID, err)
+		}
 	}
 	if held {
 		return &CostOfDisengageOutput{Cost: oneSlot(coreCombat.ActionBonus)}, nil
@@ -159,4 +168,14 @@ func CostOfDash(in *CostOfDashInput) (*CostOfDashOutput, error) {
 // oneSlot is a profile of exactly one of the given slot and nothing else.
 func oneSlot(slot coreCombat.ActionType) *combat.SpendProfile {
 	return &combat.SpendProfile{Slots: map[coreCombat.ActionType]int{slot: 1}}
+}
+
+// holdsStatus reports whether held names the status id.
+func holdsStatus(held []status.Data, id string) bool {
+	for _, d := range held {
+		if d.ID == id {
+			return true
+		}
+	}
+	return false
 }

@@ -38,6 +38,12 @@ type Grant struct {
 	Features   []FeatureRef
 	Spells     []SpellRef
 
+	// Statuses are the rulebook statuses this grant gives its character to
+	// hold, each with the numbers and hole fillings its giving needs. During
+	// the statuses wave a grant names both its old condition (Conditions) and
+	// its status here; the conditions go when the readers flip.
+	Statuses []StatusRef
+
 	// Languages
 	Languages []languages.Language
 }
@@ -50,6 +56,19 @@ type ConditionRef struct {
 	Ref string `json:"ref"`
 	// Config is condition-specific configuration parsed by the condition factory
 	Config json.RawMessage `json:"config,omitempty"`
+}
+
+// StatusRef is a rulebook status a grant gives: the status's id in the
+// rulebook (status.Rulebook) and what its giving is given with — the
+// fillings of its holes and the numbers it reads (status.Game.Give). A
+// StatusRef the rulebook refuses to give fails the character's creation,
+// naming the id.
+type StatusRef struct {
+	// ID is the rulebook status's id, e.g. "unarmored_defense".
+	ID string `json:"id"`
+	// With is what the giving is given with, e.g. {"mod": "con_mod",
+	// "with_shield": "yes"}. Nil gives it with nothing.
+	With map[string]any `json:"with,omitempty"`
 }
 
 // FeatureRef references a feature with optional configuration.
@@ -183,6 +202,11 @@ func getBarbarianGrants() []Grant {
 					Config: json.RawMessage(`{"variant": "barbarian"}`),
 				},
 			},
+			// The same, as a status: the Constitution modifier, kept with a
+			// shield.
+			Statuses: []StatusRef{
+				{ID: refs.Conditions.UnarmoredDefense().ID, With: map[string]any{"mod": "con_mod", "with_shield": "yes"}},
+			},
 		},
 	}
 }
@@ -212,6 +236,12 @@ func getMonkGrants() []Grant {
 					Config: json.RawMessage(`{"variant": "monk"}`),
 				},
 				{Ref: refs.Conditions.MartialArts().String()},
+			},
+			// The same, as statuses: the Wisdom modifier, lost with a shield;
+			// martial arts reads the monk level when it fires.
+			Statuses: []StatusRef{
+				{ID: refs.Conditions.UnarmoredDefense().ID, With: map[string]any{"mod": "wis_mod", "with_shield": "no"}},
+				{ID: refs.Conditions.MartialArts().ID},
 			},
 		},
 	}
@@ -291,6 +321,8 @@ func getRogueGrants() []Grant {
 			Conditions: []ConditionRef{
 				{Ref: refs.Conditions.SneakAttack().String()},
 			},
+			// Sneak attack reads the rogue level when it fires.
+			Statuses: []StatusRef{{ID: refs.Conditions.SneakAttack().ID}},
 			// Thieves' Cant - secret rogue language
 			Languages: []languages.Language{
 				languages.ThievesCant,
@@ -358,6 +390,7 @@ type MergedGrants struct {
 	Conditions          []ConditionRef
 	Features            []FeatureRef
 	Spells              []SpellRef
+	Statuses            []StatusRef
 	Languages           []languages.Language
 }
 
@@ -378,6 +411,7 @@ func MergeGrants(grants []Grant) *MergedGrants {
 		Conditions:          make([]ConditionRef, 0),
 		Features:            make([]FeatureRef, 0),
 		Spells:              make([]SpellRef, 0),
+		Statuses:            make([]StatusRef, 0),
 		Languages:           make([]languages.Language, 0),
 	}
 
@@ -390,6 +424,7 @@ func MergeGrants(grants []Grant) *MergedGrants {
 		result.Conditions = append(result.Conditions, grant.Conditions...)
 		result.Features = append(result.Features, grant.Features...)
 		result.Spells = append(result.Spells, grant.Spells...)
+		result.Statuses = append(result.Statuses, grant.Statuses...)
 		result.Languages = append(result.Languages, grant.Languages...)
 	}
 
