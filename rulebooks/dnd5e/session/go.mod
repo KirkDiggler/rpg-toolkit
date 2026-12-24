@@ -15,7 +15,7 @@ require (
 	github.com/KirkDiggler/rpg-toolkit/play/interrupt v0.1.0
 	github.com/KirkDiggler/rpg-toolkit/play/record v0.4.0
 	github.com/KirkDiggler/rpg-toolkit/rpgerr v0.1.1
-	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224142342-6b53b35d401f
+	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224143434-cf1844955627
 	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.348.4-0.20261224125804-c20a1905f638
 	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.115.3-0.20261224140158-0a67ada3ef4c
 	github.com/KirkDiggler/rpg-toolkit/tools/spatial v0.17.0

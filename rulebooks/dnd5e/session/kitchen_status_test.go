@@ -37,8 +37,11 @@ const (
 type KitchenStatusSuite struct {
 	suite.Suite
 	characters *fakeCharacters
+	sessions   *fakeSessions
 	mgr        *session.Manager
 	stream     *fakeStream
+	// live sets [session.Config.StatusesLive] for the scene.
+	live bool
 }
 
 func TestKitchenStatusSuite(t *testing.T) { suite.Run(t, new(KitchenStatusSuite)) }
@@ -57,9 +60,10 @@ func cookLine(id, statusID, status string) encounter.Option {
 func (s *KitchenStatusSuite) SetupTest() {
 	s.characters = newFakeCharacters(armedFighter("alice"))
 	s.stream = &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream, Seats: newFakeSeats(),
+	s.sessions = newFakeSessions()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: s.live, Record: session.DiscardRecord{}, Acts: s.stream, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: s.characters,
+		Sessions: s.sessions, Encounters: newFakeEncounters(), Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr

@@ -104,24 +104,29 @@ func (s *SheetReadsStatusesSuite) TestASheetHoldingAConditionReadsAsToday() {
 }
 
 // TestAWarmedUpMemberRollsInitiativePlusOne: a status's flat initiative bonus
-// follows the sheet's own modifiers, sourced by the status's ref and title.
+// is the sheet's own contribution, sourced by the status's ref and title, and
+// the session's modifiers carry it exactly once ([modifiersFor] over the
+// played sheet's [character.Character.Initiative]).
 func (s *SheetReadsStatusesSuite) TestAWarmedUpMemberRollsInitiativePlusOne() {
 	alice := s.fighter(status.Data{ID: "warmed-up"})
-	sheet, err := character.Load(s.ctx, alice)
-	s.Require().NoError(err)
-	own := []initiative.Modifier{{Amount: 2}}
+	warmed := func(game *status.Game) []initiative.Modifier {
+		sheet, err := playCharacter(s.ctx, alice, game)
+		s.Require().NoError(err)
+		answer, err := sheet.Initiative()
+		s.Require().NoError(err)
+		var found []initiative.Modifier
+		for _, m := range modifiersFor(answer.Contributions) {
+			if m.Source.Ref != nil && *m.Source.Ref == *status.RefOf("warmed-up") {
+				found = append(found, m)
+			}
+		}
+		return found
+	}
 
-	got, err := withStatusInitiative(own, s.game, false, alice.Statuses, sheet.SheetFacts)
-	s.Require().NoError(err)
-	s.Require().Len(got, 2)
-	s.Equal(own[0], got[0], "the sheet's own modifier first")
-	s.Equal(1, got[1].Amount)
-	s.Equal(status.RefOf("warmed-up"), got[1].Source.Ref)
-	s.Equal("Warmed up", got[1].Source.Name)
-
-	off, err := withStatusInitiative(own, nil, false, alice.Statuses, sheet.SheetFacts)
-	s.Require().NoError(err)
-	s.Equal(own, off, "statuses off adds nothing")
+	got := warmed(s.game)
+	s.Require().Len(got, 1, "the status is counted once")
+	s.Equal(1, got[0].Amount)
+	s.Equal("Warmed up", got[0].Source.Name)
 }
 
 // TestTheSheetsStatusRowsCarryStatusRefs: each row the sheet shows names its
