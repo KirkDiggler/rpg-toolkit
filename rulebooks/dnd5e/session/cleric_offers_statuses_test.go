@@ -23,6 +23,13 @@ import (
 // monster is minted holding them).
 func (s *CastSuite) onStatuses() {
 	s.T().Helper()
+	s.onStatusesDriven(session.Pass{})
+}
+
+// onStatusesDriven is [CastSuite.onStatuses] with driver deciding the
+// monsters' turns.
+func (s *CastSuite) onStatusesDriven(driver session.TurnDriver) {
+	s.T().Helper()
 	for _, sheet := range s.characters.byID {
 		toStatuses(sheet)
 	}
@@ -30,7 +37,7 @@ func (s *CastSuite) onStatuses() {
 	var err error
 	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: s.stream, Seats: s.seats, CharacterConfig: newFakeCharacterConfig(),
-		PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: session.Pass{},
+		PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: driver,
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)

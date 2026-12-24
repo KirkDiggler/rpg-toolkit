@@ -93,6 +93,10 @@ func (s moverSeam) Move(
 			askPlayers: kind == string(KindMonster),
 		},
 		Roller: &diceSeam{roller: s.m.dice},
+		// WHO ANSWERS A STATUS'S OFFER the step's hearing makes (a cleric's
+		// Warding Flare, a second reaction): a seated player's pauses the
+		// walk, anyone else's is taken ([Manager.statusChooser]).
+		Chooser: s.m.statusChooser(s.scope),
 		// THE ONE THING THIS SEAM ADDS TO THE STEP. The composition below
 		// knows the creature did not choose to move and says so; the machine
 		// above knows what an opportunity attack is.
