@@ -137,9 +137,12 @@ func (s *WorldSuite) TestAHeldStatusGoneFromTheListLoadsInert() {
 	empty := status.RulebookGame()
 	held, err := empty.LoadHeld([]status.Data{{ID: "dodging"}, saved})
 	s.Require().NoError(err, "the holder loads")
-	s.Equal([]string{"world:drunk"}, status.Gone(held))
-	s.False(status.IsGone(held[0]))
-	s.True(status.IsGone(held[1]))
+	s.Equal([]status.InertStatus{{ID: "world:drunk", Why: status.InertGone}}, status.Inert(held))
+	_, inert := status.InertOf(held[0])
+	s.False(inert)
+	why, inert := status.InertOf(held[1])
+	s.True(inert)
+	s.Equal(status.InertGone, why)
 	s.Equal("world:drunk", held[1].Title, "titled by its id")
 	s.Empty(held[1].Effects, "it answers nothing and hears nothing")
 	s.Empty(held[1].Ends)
@@ -149,10 +152,10 @@ func (s *WorldSuite) TestAHeldStatusGoneFromTheListLoadsInert() {
 	s.NotNil(read)
 	rows := status.View(held)
 	s.Require().Len(rows, 2)
-	s.True(rows[1].Gone)
-	s.Equal(status.GoneDetail, rows[1].Detail)
+	s.Equal(status.InertGone, rows[1].Inert)
+	s.Equal("gone from the world's list", rows[1].Detail)
 	s.Empty(rows[1].Does)
-	s.False(rows[0].Gone)
+	s.Empty(rows[0].Inert)
 
 	again, err := status.ToData(held[1])
 	s.Require().NoError(err)
@@ -173,7 +176,7 @@ func (s *WorldSuite) TestTheEntryReturningRevivesIt() {
 	s.Require().NoError(err)
 	held, err := back.LoadHeld([]status.Data{resaved})
 	s.Require().NoError(err)
-	s.False(status.IsGone(held[0]))
+	s.Empty(status.Inert(held))
 	s.Equal("Drunk", held[0].Title)
 	s.NotEmpty(held[0].Effects)
 	s.Equal("l1", held[0].Link)
@@ -206,15 +209,11 @@ func (s *WorldSuite) TestAHeldStatusItsEntryNoLongerFitsLoadsInertAsChanged() {
 		s.Run(name, func() {
 			held, err := s.worldOf(tc.words).LoadHeld([]status.Data{{ID: "dodging"}, tc.saved})
 			s.Require().NoError(err, "the holder loads")
-			s.Equal([]string{"world:drunk"}, status.Changed(held))
-			s.Empty(status.Gone(held), "changed is not gone")
-			s.True(status.IsChanged(held[1]))
-			s.False(status.IsGone(held[1]))
+			s.Equal([]status.InertStatus{{ID: "world:drunk", Why: status.InertChanged}}, status.Inert(held), "changed, not gone")
 			s.Empty(held[1].Effects)
 			rows := status.View(held)
-			s.True(rows[1].Changed)
-			s.False(rows[1].Gone)
-			s.Equal(status.ChangedDetail, rows[1].Detail)
+			s.Equal(status.InertChanged, rows[1].Inert)
+			s.Equal("changed on the world's list since it was given: what it holds no longer fits", rows[1].Detail)
 			again, err := status.ToData(held[1])
 			s.Require().NoError(err)
 			s.Equal(tc.saved, again, "saved unchanged")
@@ -228,16 +227,33 @@ func (s *WorldSuite) TestAHeldStatusItsEntryNoLongerFitsLoadsInertAsChanged() {
 	s.Require().NoError(err)
 	held, err := s.worldOf(worldDrunk).LoadHeld([]status.Data{resaved})
 	s.Require().NoError(err)
-	s.False(status.IsChanged(held[0]))
+	s.Empty(status.Inert(held))
 	s.Equal("Drunk", held[0].Title)
 }
 
-// An entry that does not compile is not a fit: the load is refused, as a
-// giving of it is.
-func (s *WorldSuite) TestAnEntryThatDoesNotCompileStillRefusesTheLoad() {
-	_, err := s.worldOf(worldBroken).LoadHeld([]status.Data{s.drunkSaved()})
-	s.Require().Error(err)
+// An entry on the list that does not compile loads its holder's status
+// inert as broken; a giving of it is still refused, at the giving; an entry
+// mended revives it.
+func (s *WorldSuite) TestAnEntryThatDoesNotCompileLoadsInertAsBroken() {
+	saved := s.drunkSaved()
+	broken := s.worldOf(worldBroken)
+	held, err := broken.LoadHeld([]status.Data{{ID: "dodging"}, saved})
+	s.Require().NoError(err, "the holder loads")
+	s.Equal([]status.InertStatus{{ID: "world:drunk", Why: status.InertBroken}}, status.Inert(held))
+	rows := status.View(held)
+	s.Equal(status.InertBroken, rows[1].Inert)
+	s.Equal("its entry on the world's list does not compile", rows[1].Detail)
+	again, err := status.ToData(held[1])
+	s.Require().NoError(err)
+	s.Equal(saved, again, "saved unchanged")
+
+	_, err = broken.Give(&status.GiveInput{ID: "world:drunk"})
+	s.Require().Error(err, "a giving of it is refused at the giving")
 	s.Contains(err.Error(), `world status "world:drunk"`)
+
+	mended, err := s.worldOf(worldDrunk).LoadHeld([]status.Data{again})
+	s.Require().NoError(err)
+	s.Empty(status.Inert(mended))
 }
 
 // A rulebook status that does not fit what was saved is refused as before.

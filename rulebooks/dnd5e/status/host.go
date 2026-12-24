@@ -459,16 +459,13 @@ type StatusRow struct {
 	Title, Detail string
 	Giver         string
 	From          Origin
-	// Gone is a world status whose entry is gone from the list ([IsGone]):
-	// its Title is its id, its Detail [GoneDetail], and it does nothing.
-	Gone bool
-	// Changed is a world status whose entry changed so that it no longer
-	// fits what was saved ([IsChanged]): its Title is its id, its Detail
-	// [ChangedDetail], and it does nothing.
-	Changed bool
-	Spell   string
-	Have    map[string]int
-	Does    []string
+	// Inert is why the status loaded inert ([InertOf]), empty for one
+	// that plays: its Title is then its id, its Detail its reason's words,
+	// and it does nothing.
+	Inert InertReason
+	Spell string
+	Have  map[string]int
+	Does  []string
 }
 
 // View is the rows a sheet shows for what held holds, one per status in
@@ -480,8 +477,7 @@ func View(held Held) []StatusRow {
 		row := StatusRow{Ref: RefOf(st.Name), Title: TitleOf(held, st.Name), Detail: st.Detail}
 		row.Giver, _ = st.Given[GiverHole].(string)
 		row.From, _, _ = fromOf(st.Given)
-		row.Gone = IsGone(st)
-		row.Changed = IsChanged(st)
+		row.Inert, _ = InertOf(st)
 		if st.Name == ConcentratingID {
 			row.Spell, _ = st.Given[ConcentratingSpellName].(string)
 		}
