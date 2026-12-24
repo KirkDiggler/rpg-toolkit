@@ -6,6 +6,7 @@ package session
 import (
 	"fmt"
 
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
@@ -141,6 +142,11 @@ type attachEffectsInput struct {
 // declaration's rows; a candidate carries a [TargetEffect] only where its
 // answer differs from that row.
 //
+// On the statuses path ([informedOnStatuses]) the answers are status rows
+// instead, written by [attachStatusRows] onto the declaration's and each
+// candidate's StatusRows, HeldStatusRows and OthersStatusRows; the effect
+// rows stay empty there.
+//
 // Every other declaration is left without rows: blockers, which compiled no
 // attack, and every verb whose action makes no attack roll.
 //
@@ -178,6 +184,12 @@ func attachEffects(in *attachEffectsInput) error {
 		if err != nil {
 			return fmt.Errorf("effect rows for %s: %w", offer.declaration.Verb, translateResolution(err))
 		}
+		if informedOnStatuses(informed) {
+			if err := attachStatusRows(&offer.declaration, informed); err != nil {
+				return fmt.Errorf("status rows for %s: %w", offer.declaration.Verb, err)
+			}
+			continue
+		}
 
 		rows := make([]EffectRow, 0, len(informed.Effects))
 		for _, effect := range informed.Effects {
@@ -210,6 +222,88 @@ func attachEffects(in *attachEffectsInput) error {
 		offer.declaration.Candidates = candidates
 	}
 	return nil
+}
+
+// informedOnStatuses is whether InformAttack answered on the statuses path.
+// That path always answers its per-target rows, a map even when empty; the
+// legacy path never sets them. Which path a call takes is resolution's rule
+// (the game given, and no participant holding a condition), not this seam's.
+func informedOnStatuses(informed *resolution.InformAttackOutput) bool {
+	return informed.StatusRowsByTarget != nil
+}
+
+// attachStatusRows writes the statuses path's preview onto a declaration
+// (session-plan P5): the actor's own rows with no target, and per candidate
+// the actor's rows against it, the rows of what the actor saw it holding, and
+// the rows of what the actor saw anyone else holding (a protector's). The
+// legacy rows (Effects, HeldEffects) stay empty on this path. Resolution
+// answers every target asked, so a candidate missing from the per-target
+// answer fails the read, as on the legacy path.
+func attachStatusRows(declaration *Declaration, informed *resolution.InformAttackOutput) error {
+	rows, err := statusPreviewRowsOf(informed.StatusRows)
+	if err != nil {
+		return err
+	}
+	// A fresh candidate slice, for [attachEffects]'s reason.
+	candidates := make([]TargetCandidate, len(declaration.Candidates))
+	copy(candidates, declaration.Candidates)
+	for j := range candidates {
+		member := candidates[j].Member
+		mine, answered := informed.StatusRowsByTarget[member]
+		if !answered {
+			return fmt.Errorf("resolution gave no status answer for %q: %w", member, ErrBadAttack)
+		}
+		if candidates[j].StatusRows, err = statusPreviewRowsOf(mine); err != nil {
+			return fmt.Errorf("status rows for %q: %w", member, err)
+		}
+		if candidates[j].HeldStatusRows, err = statusPreviewRowsOf(informed.StatusRowsHeldByTarget[member]); err != nil {
+			return fmt.Errorf("held status rows for %q: %w", member, err)
+		}
+		if candidates[j].OthersStatusRows, err = statusPreviewRowsOf(informed.StatusRowsOthersByTarget[member]); err != nil {
+			return fmt.Errorf("others' status rows for %q: %w", member, err)
+		}
+	}
+	declaration.StatusRows = rows
+	declaration.Candidates = candidates
+	return nil
+}
+
+// statusPreviewRowsOf projects the rulebook's status rows onto the wire, field
+// for field: the holder, the status's ref ([status.RefOf]), its title, its
+// state, what it does and why. Nil for no rows.
+//
+// Errors: a state this seam has no word for ([ErrInvalidWorld]).
+func statusPreviewRowsOf(rows []status.Row) ([]StatusPreviewRow, error) {
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	out := make([]StatusPreviewRow, 0, len(rows))
+	for _, row := range rows {
+		state, err := statusStateOf(row.State)
+		if err != nil {
+			return nil, fmt.Errorf("status row %q of %q: %w", row.Status, row.Who, err)
+		}
+		out = append(out, StatusPreviewRow{
+			Holder: row.Who, Ref: status.RefOf(row.Status).String(), Title: row.Title,
+			State: state, Does: row.Does, Why: row.Why,
+		})
+	}
+	return out, nil
+}
+
+// statusStateOf maps a status's answer onto this seam's closed set: "does not
+// apply" is [EffectDoesNotApply].
+func statusStateOf(state generic.State) (EffectState, error) {
+	switch state {
+	case generic.Applies:
+		return EffectApplies, nil
+	case generic.DoesNotApply:
+		return EffectDoesNotApply, nil
+	case generic.Depends:
+		return EffectDepends, nil
+	default:
+		return "", fmt.Errorf("%w: status state %q", ErrInvalidWorld, state)
+	}
 }
 
 // heldRowsOf maps one candidate's held effects onto full rows, set only on
