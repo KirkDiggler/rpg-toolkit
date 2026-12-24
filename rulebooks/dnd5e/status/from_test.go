@@ -79,6 +79,27 @@ func (s *FromSuite) TestTheRowsCarryIt() {
 	s.Equal(member, rows[0].From)
 }
 
+// A table game is its own kind: saved as "table:" and its id verbatim,
+// loaded and shown as the table it came from.
+func (s *FromSuite) TestATableGameIsItsOwnOrigin() {
+	table := status.OriginOfTable("tbl-01H:night/2")
+	saved := s.given(table)
+	s.Equal("table:tbl-01H:night/2", saved.With[status.FromHole])
+
+	held, err := status.RulebookGame().LoadHeld([]status.Data{saved})
+	s.Require().NoError(err)
+	rows := status.View(held)
+	s.Require().Len(rows, 1)
+	s.Equal(table, rows[0].From)
+	s.Equal(status.OriginTable, rows[0].From.Kind)
+	_, isRef := rows[0].From.Ref()
+	s.False(isRef, "a table names no ref")
+	s.Require().NoError(table.Check())
+
+	_, err = status.RulebookGame().Give(&status.GiveInput{ID: "dodging", With: map[string]any{status.FromHole: "table:"}})
+	s.Error(err, "a table with no id")
+}
+
 func (s *FromSuite) TestNoneRecordedIsTheZeroOrigin() {
 	from, recorded, err := status.FromOf(status.Data{ID: "dodging"})
 	s.Require().NoError(err)
@@ -103,6 +124,7 @@ func (s *FromSuite) TestAGivingFromSomethingThatIsNotAnOriginIsRefused() {
 func (s *FromSuite) TestParseOriginReadsWhatStringWrites() {
 	for _, o := range []status.Origin{
 		status.OriginOfRef(blessSpell), status.OriginOfProp("wall/gate-wall/span/1"), status.OriginOfMember("m:1"),
+		status.OriginOfTable("table-7:night/2"),
 	} {
 		back, err := status.ParseOrigin(o.String())
 		s.Require().NoError(err)
