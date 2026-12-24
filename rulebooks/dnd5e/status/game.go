@@ -122,7 +122,9 @@ type GiveOutput struct {
 // typo ("save_dcc") hides. [GiverHole] is the one key every giving may
 // carry whether or not the status reads it: the courier puts the giver on
 // every giving, it is what the given event names as the giver (a recast by
-// the same caster), and [View] shows it.
+// the same caster), and [View] shows it. [FromHole], what the status came
+// from, is the other: any giving may carry it, and one that is not a ref's
+// text is refused.
 //
 // A status may also be given values no effect reads and a host does
 // ([hostReads]): the rulebook concentrating's spell ref and name. Each is required, a
@@ -139,6 +141,9 @@ func (g *Game) Give(in *GiveInput) (*GiveOutput, error) {
 		if v, _ := in.With[key].(string); v == "" {
 			return nil, fmt.Errorf("%s: given no %q, a text a host reads from it", in.ID, key)
 		}
+	}
+	if _, _, err := fromOf(in.With); err != nil {
+		return nil, fmt.Errorf("%s: %w", in.ID, err)
 	}
 	st, err := give(text, in.With, g.hostRead[in.ID]...)
 	if err != nil {
@@ -747,11 +752,11 @@ var numberKeys = []string{"amount_from", "die_from", "dc_from", "rounds_from", "
 // withKeys is every key a giving of the status written as text may carry:
 // a hole's name, a resource's From, a number an effect's step reads (its
 // *_from fields and the Number of its steps tables), a number a change
-// drains or fills by, and [GiverHole] and [LinkHole], which every giving
-// may carry. It reads the text as written, holes unfilled, so a game's
+// drains or fills by, and [GiverHole], [LinkHole] and [FromHole], which
+// every giving may carry. It reads the text as written, holes unfilled, so a game's
 // check and a giving read it alike.
 func withKeys(text []byte) (map[string]bool, error) {
-	used := map[string]bool{GiverHole: true, LinkHole: true}
+	used := map[string]bool{GiverHole: true, LinkHole: true, FromHole: true}
 	for _, m := range hole.FindAllSubmatch(text, -1) {
 		used[string(m[1])] = true
 	}

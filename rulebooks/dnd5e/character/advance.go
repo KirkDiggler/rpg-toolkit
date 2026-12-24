@@ -198,7 +198,7 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 	// The level's statuses, given now so a giving the rulebook refuses fails
 	// the level before anything is committed. One the sheet already holds is
 	// left out: a grant's status is held once.
-	newStatuses, err := c.buildGrantedStatuses(grants)
+	newStatuses, err := c.buildGrantedStatuses(grants, input.ClassID)
 	if err != nil {
 		return nil, err
 	}
@@ -695,9 +695,10 @@ func (c *Character) buildGranted(
 
 // buildGrantedStatuses gives the statuses this level's grants name, from the
 // rulebook's statuses, leaving out any the sheet already holds. Like
-// [Character.buildGranted] it fails on bad content and mutates nothing.
-func (c *Character) buildGrantedStatuses(grants []classes.Grant) ([]status.Data, error) {
-	return statusesGained(c.statuses, grants)
+// [Character.buildGranted] it fails on bad content and mutates nothing. Each
+// records classID as what it came from.
+func (c *Character) buildGrantedStatuses(grants []classes.Grant, classID classes.Class) ([]status.Data, error) {
+	return statusesGained(c.statuses, grants, classID)
 }
 
 // grantedStatusIDs is the ids of the statuses a level gave, nil for none.

@@ -25,32 +25,32 @@ func (s *CatalogStatusesSuite) statuses(m *monster.Monster) []status.Data {
 }
 
 func (s *CatalogStatusesSuite) TestASkeletonHoldsItsVulnerabilityAndImmunity() {
-	for name, m := range map[string]*monster.Monster{
-		"skeleton": NewSkeleton("s-1"), "captain": NewSkeletonCaptain("c-1"),
+	for from, m := range map[string]*monster.Monster{
+		"dnd5e:monsters:skeleton": NewSkeleton("s-1"), "dnd5e:monsters:skeleton-captain": NewSkeletonCaptain("c-1"),
 	} {
 		s.Equal([]status.Data{
-			{ID: "vulnerability", With: map[string]any{"type": "bludgeoning"}},
-			{ID: "immunity", With: map[string]any{"type": "poison"}},
-		}, s.statuses(m), name)
+			{ID: "vulnerability", With: map[string]any{"type": "bludgeoning", status.FromHole: from}},
+			{ID: "immunity", With: map[string]any{"type": "poison", status.FromHole: from}},
+		}, s.statuses(m), from)
 	}
 }
 
 func (s *CatalogStatusesSuite) TestAZombieHoldsItsPoisonImmunity() {
-	s.Equal([]status.Data{{ID: "immunity", With: map[string]any{"type": "poison"}}}, s.statuses(NewZombie("z-1")))
+	s.Equal([]status.Data{{ID: "immunity", With: map[string]any{"type": "poison", status.FromHole: "dnd5e:monsters:zombie"}}}, s.statuses(NewZombie("z-1")))
 }
 
 func (s *CatalogStatusesSuite) TestAnAnimatedArmorHoldsTwoImmunities() {
 	s.Equal([]status.Data{
-		{ID: "immunity", With: map[string]any{"type": "poison"}},
-		{ID: "immunity", With: map[string]any{"type": "psychic"}},
+		{ID: "immunity", With: map[string]any{"type": "poison", status.FromHole: "dnd5e:monsters:animated-armor"}},
+		{ID: "immunity", With: map[string]any{"type": "psychic", status.FromHole: "dnd5e:monsters:animated-armor"}},
 	}, s.statuses(NewAnimatedArmor("a-1")), "one id held twice, with different fillings")
 }
 
 func (s *CatalogStatusesSuite) TestAGoblinHoldsNimbleEscape() {
-	for name, m := range map[string]*monster.Monster{
-		"goblin": NewGoblin("g-1"), "goblin boss": NewGoblinBoss("b-1"),
+	for from, m := range map[string]*monster.Monster{
+		"dnd5e:monsters:goblin": NewGoblin("g-1"), "dnd5e:monsters:goblin-boss": NewGoblinBoss("b-1"),
 	} {
-		s.Equal([]status.Data{{ID: "nimble_escape"}}, s.statuses(m), name)
+		s.Equal([]status.Data{{ID: "nimble_escape", With: map[string]any{status.FromHole: from}}}, s.statuses(m), from)
 	}
 }
 
