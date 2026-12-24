@@ -4,6 +4,7 @@
 package resolution
 
 import (
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -81,4 +82,45 @@ func (s *MoveStatusTestSuite) TestWithNoChooserASwingsOfferIsTaken() {
 	s.Require().Len(moved.Reactions, 1)
 	s.Equal(4, moved.Reactions[0].Struck.Roll, "taken: disadvantage")
 	s.Equal(spatial.Position{X: 5, Y: 1}, moved.To)
+}
+
+// TestAStormOfferWithChoicesInsideAnOpportunityAttackPauses: the hero, a
+// seated Tempest cleric, leaves the ally's reach and the ally's swing
+// hits her; Wrath of the Storm's two offers are one ask of her, with its
+// two choices, and the door's chooser does not answer, so the step pauses
+// inside the swing. Resumed with each choice, the swing deals the storm of
+// that choice's type back at the ally, her reaction is spent once, and the
+// step lands once.
+func (s *MoveStatusTestSuite) TestAStormOfferWithChoicesInsideAnOpportunityAttackPauses() {
+	wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1, "save_dc": 13}}
+	s.game = status.RulebookGame()
+	cast := func() []Participant {
+		return []Participant{s.fighting(heroID, 1, wrath), s.fighting(allyID, 1), s.fighting(courierClericID, 1)}
+	}
+	out, err := s.run(s.flaredStep(&facesRoller{faces: []int{19}}, silentChooser{}), cast()...)
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Posed, "the step paused inside the swing")
+	posed := *out.Posed
+	s.Equal(heroID, posed.Ask.Audience)
+	var ids []string
+	for _, choice := range posed.Ask.Offer.Choices {
+		ids = append(ids, choice.ID)
+	}
+	s.Equal([]string{stormLightning, stormThunder}, ids, "the pause carries the offer's choices")
+
+	for choice, kind := range map[string]damage.Type{stormLightning: damage.Lightning, stormThunder: damage.Thunder} {
+		s.Run(choice, func() {
+			roller := &facesRoller{faces: []int{1, 1, 1, 1, 1, 1, 5, 4, 6, 3}}
+			m, err := Resume(&ResumeInput{Pause: posed, Answer: Take(choice), Roller: roller, Chooser: silentChooser{}})
+			s.Require().NoError(err)
+			out, err := s.run(m, cast()...)
+			s.Require().NoError(err)
+			s.Require().Nil(out.Posed, "the step completes")
+			moved := s.moved(out)
+			s.Equal(spatial.Position{X: 5, Y: 1}, moved.To, "the step lands, once")
+			s.Require().Len(moved.Reactions, 1)
+			s.Equal([]damage.Type{kind}, stormTypes(moved.Reactions[0].Struck))
+			s.Equal(0, reactionsOf(out, heroID), "her reaction is spent once")
+		})
+	}
 }

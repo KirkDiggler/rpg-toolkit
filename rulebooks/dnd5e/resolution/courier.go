@@ -405,6 +405,7 @@ func (c *courier) recordGone(holder string, before status.Held, gone []generic.G
 		}
 		c.gone = append(c.gone, record)
 	}
+	c.clearCounts(holder, before, gone)
 }
 
 // goneOnGiving names, on the last n statuses recorded gone, the status
