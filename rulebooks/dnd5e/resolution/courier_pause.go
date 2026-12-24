@@ -159,6 +159,11 @@ func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, 
 		if len(payable) == 0 {
 			continue
 		}
+		if past, err := c.pastTheDC(ctx); err != nil {
+			return nil, err
+		} else if past {
+			continue
+		}
 		ask := c.askOf(s.source(), chooser, at.Event)
 		ask.Offer.Choices = choicesOf(payable)
 		if c.chooser != nil {

@@ -77,6 +77,65 @@ const (
 type openTest struct {
 	Test  *pendingTest `json:"test"`
 	Stage testStage    `json:"stage"`
+	// Joined is how many of the rolled hearing's answers have joined Test
+	// while the hearing is carried ([courier.pastTheDC]); the rest join
+	// when it ends.
+	Joined int `json:"joined,omitempty"`
+	// Asked is how many offers the rolled hearing has put so far.
+	Asked int `json:"asked,omitempty"`
+	// Base is the rolled hearing's place on the courier's stack of
+	// hearings, kept for the resume.
+	Base int `json:"base,omitempty"`
+}
+
+// rolledHearing is a door's test whose rolled hearing is being carried,
+// and the index of that hearing's frame on the courier's stack.
+type rolledHearing struct {
+	open *openTest
+	base int
+}
+
+// watchRolled has the courier watch open's rolled hearing, the frame at
+// base, until the returned func is called.
+func (c *courier) watchRolled(open *openTest, base int) func() {
+	before := c.rolled
+	open.Base = base
+	c.rolled = &rolledHearing{open: open, base: base}
+	return func() { c.rolled = before }
+}
+
+// pastTheDC is the stop rule the legacy check kept at its door
+// (check_pose.go, resumeCheckOn: "a die that makes the check pass lands the
+// verdict and the offers still left are never asked and never spent"): in
+// a door's rolled hearing, once one offer has been put, another is put
+// only while the test still fails. What the hearing has joined so far
+// joins the test now, its dice rolled as they join (the legacy die was
+// rolled as it was taken), and the test is settled to read whether it
+// passes; settling again when the hearing ends changes nothing already
+// rolled. The first offer is always put, as legacy posed it whatever the
+// roll. Outside a door's rolled hearing it says nothing.
+//
+// Errors: an answer out of place ([ErrAnswerOutOfPlace]); the roller's.
+func (c *courier) pastTheDC(ctx context.Context) (bool, error) {
+	w := c.rolled
+	if w == nil || w.base >= len(c.frames) {
+		return false, nil
+	}
+	open, joined := w.open, c.frames[w.base].Joined
+	if open.Joined < len(joined) {
+		if err := open.Test.join(joined[open.Joined:], phaseAfterDie); err != nil {
+			return false, err
+		}
+		open.Joined = len(joined)
+		if err := c.settleTest(ctx, open.Test); err != nil {
+			return false, err
+		}
+	}
+	if open.Asked > 0 && open.Test.Die != nil && open.Test.Die.Calc != nil && open.Test.passed() {
+		return true, nil
+	}
+	open.Asked++
+	return false, nil
 }
 
 // newOpenTest is in's test, not yet heard: the door's own advantage and
@@ -143,7 +202,14 @@ func (c *courier) carryTest(ctx context.Context, in *doorTest, open *openTest, r
 				}
 				e = rolled
 			}
+			var stop func()
+			if open.Stage == stageRolled {
+				stop = c.watchRolled(open, len(c.frames))
+			}
 			h, err := c.hear(ctx, courierEvent{Holder: in.Roller, Event: e, Parts: in.Parts})
+			if stop != nil {
+				stop()
+			}
 			if err != nil {
 				return err
 			}
@@ -160,9 +226,13 @@ func (c *courier) carryTest(ctx context.Context, in *doorTest, open *openTest, r
 			}
 			open.Stage = stageRolled
 		case stageRolled:
-			if err := t.join(answers, phaseAfterDie); err != nil {
+			if open.Joined > len(answers) {
+				return fmt.Errorf("%w: a rolled hearing joined %d answers and gathered %d", ErrBadFrozen, open.Joined, len(answers))
+			}
+			if err := t.join(answers[open.Joined:], phaseAfterDie); err != nil {
 				return err
 			}
+			open.Joined = 0
 			if err := c.settleTest(ctx, t); err != nil {
 				return err
 			}
@@ -185,7 +255,12 @@ func (c *courier) resumeTest(ctx context.Context, in *doorTest, open *openTest, 
 		return fmt.Errorf("%w: a test frozen with no die at its rolled hearing, or one at its event", ErrBadFrozen)
 	}
 	restore := c.useDoor(in)
+	stop := func() {}
+	if open.Stage == stageRolled {
+		stop = c.watchRolled(open, open.Base)
+	}
 	joined, err := c.resume(ctx, f, a)
+	stop()
 	restore()
 	if err != nil {
 		return err

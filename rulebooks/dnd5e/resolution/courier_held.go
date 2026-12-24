@@ -33,8 +33,13 @@ import (
 // (only participants that hold statuses have an entry), and carries what
 // they do ([courier.hear]).
 type courier struct {
-	game *status.Game
-	held map[string]status.Held
+	// rolled is the door's d20 test whose rolled hearing is being carried,
+	// and the frame that hearing is: an offer posed in it after another
+	// was answered is not posed once the test passes
+	// ([courier.pastTheDC]). Nil outside such a hearing.
+	rolled *rolledHearing
+	game   *status.Game
+	held   map[string]status.Held
 
 	// cast is the call's participants: their sheets and ids.
 	cast *Participants
