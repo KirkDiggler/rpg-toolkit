@@ -89,6 +89,10 @@ type CheckInput struct {
 	// Game is the game's statuses, built by the host's session. It is
 	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
 	Game *status.Game
+
+	// Chooser answers a status's offer made during this check on the
+	// statuses path (Guidance's die); nil takes every offer it can pay.
+	Chooser StatusChooser
 }
 
 // CheckOutput is the check's verdict. All of it is data.
@@ -230,6 +234,9 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 	// and not a lighter one — there is exactly one function that may do this,
 	// and this is a caller of it.
 	ctx = installTruth(ctx, nil, cast, nil)
+	if castHoldsStatuses(cast) {
+		return makeStatusCheck(ctx, in, checker, surf)
+	}
 
 	applied, modifier, skill, selErr := bestApproach(sheet, in.Approaches)
 	if selErr != nil {

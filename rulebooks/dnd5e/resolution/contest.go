@@ -680,6 +680,7 @@ func applyPreparedDamage(
 				Cast:    cast,
 				Cause:   cause,
 				Roller:  roller,
+				Courier: statusCourier(cast),
 				Received: func(received receivedDamage) {
 					landed(ImposedEffect{
 						Kind:        ImposedDamage,
@@ -1100,6 +1101,9 @@ func (m *contestMachine) Start(_ context.Context, cast *Participants) (Step, err
 		return nil, ErrNilInput
 	}
 	m.cast = cast
+	if err := m.statusPreflight(cast); err != nil {
+		return nil, err
+	}
 
 	// Read before the gate is checked, because the gate's own question is what
 	// this contest DELIVERS: a Half gate is legal here only when damage is the

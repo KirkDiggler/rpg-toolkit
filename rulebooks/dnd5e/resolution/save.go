@@ -47,6 +47,10 @@ type SaveInput struct {
 
 	// Roller rolls the save. It is required; resolution never substitutes hidden randomness.
 	Roller dice.Roller
+
+	// Chooser answers a status's offer made during this save on the statuses
+	// path (Resistance's die); nil takes every offer it can pay.
+	Chooser StatusChooser
 }
 
 // SaveOutcome is what a saving throw produces.
@@ -125,6 +129,9 @@ func describeRollContributions(
 func (m *saveMachine) Start(_ context.Context, cast *Participants) (Step, error) {
 	if m.in == nil {
 		return nil, ErrNilInput
+	}
+	if m.doorShapeFor(cast) == shapeStatuses {
+		return m.statusStart(cast)
 	}
 	if m.resume != nil {
 		return m.resumeStep(), nil
