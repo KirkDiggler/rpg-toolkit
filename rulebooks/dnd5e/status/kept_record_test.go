@@ -14,7 +14,7 @@ import (
 )
 
 // KeptRecordSuite is telling the record a giver keeps for a `kept_by:
-// giver status, and a group's record, from a status a creature is under,
+// giver` status, and a group's record, from a status a creature is under,
 // from what is held, and finding a kept status's record in a game.
 type KeptRecordSuite struct {
 	suite.Suite
