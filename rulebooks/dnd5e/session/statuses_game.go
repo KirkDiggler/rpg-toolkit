@@ -35,17 +35,13 @@ import (
 // the same game. While statuses are not live ([Config.StatusesLive]) no verb
 // has a game; launch and [Manager.CheckContent] build and check one anyway.
 
-// rulebookStatusIDs is the ids of the rulebook's statuses. A site status may
-// not take one of them: [status.NewGame] refuses the join, and a site's
-// `status:` word would read true for either.
-var rulebookStatusIDs = func() map[string]bool {
-	ids := map[string]bool{}
-	for _, st := range status.Rulebook() {
-		ids[st.Name] = true
-	}
-
-	return ids
-}()
+// isRulebookStatus is whether id is one of the rulebook's statuses
+// ([status.RulebookGame], [status.Game.Has]). A site status may not take one
+// of them: [status.NewGame] refuses the join, and a site's `status:` word
+// would read true for either.
+func isRulebookStatus(id string) bool {
+	return status.RulebookGame().Has(id)
+}
 
 // statusGameOf builds the game of a session: the rulebook's statuses as they are
 // now and the site's as the session saved them at Launch. A nil session, or
@@ -105,7 +101,7 @@ func launchStatuses(dungeon *dungeonspec.Compiled) (map[string]json.RawMessage, 
 	joined := newSiteStatuses()
 	var refusals []StatusRefusal
 	for _, id := range sortedGrantIDs(grants) {
-		if rulebookStatusIDs[id] {
+		if isRulebookStatus(id) {
 			refusals = append(refusals, rulebookIDRefusal(id, pathOf(id)))
 			continue
 		}
@@ -181,7 +177,7 @@ func (s *siteStatuses) add(id, path string, grant encounter.StatusGrant) []Statu
 	var refusals []StatusRefusal
 	for _, key := range slices.Sorted(maps.Keys(compiled.Site)) {
 		text := compiled.Site[key]
-		if rulebookStatusIDs[key] {
+		if isRulebookStatus(key) {
 			refusals = append(refusals, StatusRefusal{StatusID: id, Path: path,
 				Message: fmt.Sprintf("it compiles a status `%s`, and that id is a status of the rules", key)})
 			continue

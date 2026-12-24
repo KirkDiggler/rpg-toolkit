@@ -65,6 +65,7 @@ type selectorCastProfile struct {
 	DamageIfInjured    []damage.Damage              `json:"damage_if_injured,omitempty"`
 	Effects            []combatActions.CastEffect   `json:"effects,omitempty"`
 	Concentrating      *combatActions.StatusGiving  `json:"concentrating,omitempty"`
+	Lasting            *combatActions.StatusGiving  `json:"lasting,omitempty"`
 	Area               *combatActions.CastArea      `json:"area,omitempty"`
 	Move               *combatActions.CastMove      `json:"move,omitempty"`
 	Maintenance        []effects.PartDeclaration    `json:"maintenance,omitempty"`
@@ -125,6 +126,7 @@ func selectorCastProfileOf(profile *combatActions.CastProfile) *selectorCastProf
 		DamageIfInjured:    profile.DamageIfInjured,
 		Effects:            profile.Effects,
 		Concentrating:      profile.Concentrating,
+		Lasting:            profile.Lasting,
 		Area:               profile.Area,
 		Move:               profile.Move,
 		Maintenance:        profile.Maintenance,

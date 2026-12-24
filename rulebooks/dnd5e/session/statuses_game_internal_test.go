@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -204,7 +205,7 @@ func (s *StatusesGameSuite) TestARunningGameKeepsItsStatusesAfterTheSiteChanges(
 func (s *StatusesGameSuite) TestARulebookFixReachesARunningGame() {
 	launchScene(s.T(), s.mgr, s.kitchen(map[string]string{"prayed": statusesGamePrayed}))
 	for id := range s.saved().Statuses {
-		s.False(rulebookStatusIDs[id], "rulebook status %q is not saved with the run", id)
+		s.False(isRulebookStatus(id), "rulebook status %q is not saved with the run", id)
 	}
 	game, err := statusGameOf(s.saved())
 	s.Require().NoError(err)
@@ -311,29 +312,64 @@ func (s *StatusesGameSuite) TestEveryResolutionEntryIsGivenTheGame() {
 	byName("launch", err)
 }
 
-// TestStatusesLiveIsTheOneSwitch: with statuses not live, the default, no
-// verb hands resolution a game, so a participant holding no condition and a
-// status no game has stays on the legacy path, where the status is carried
-// untouched and nothing refuses it. Live, the same verb is refused by the
-// status's name. Launch checks the site's statuses either way.
-func (s *StatusesGameSuite) TestStatusesLiveIsTheOneSwitch() {
+// statusesOnlyParty is the kitchen with alice and bob alone, alice holding
+// a status no game has: a verb handed the game is refused by its name, and one
+// on the legacy path carries it untouched.
+func (s *StatusesGameSuite) statusesOnlyParty() scene {
 	party := s.kitchen(nil)
 	party.Monsters = nil
+	return party
+}
 
+// TestNoGameIsPassedWhileStatusesAreOff: with statuses not live, the
+// default, no verb hands resolution a game, so alice, holding no condition
+// and a status no game has, stays on the legacy path, where the status is
+// carried untouched. Launch still checks the site's statuses.
+func (s *StatusesGameSuite) TestNoGameIsPassedWhileStatusesAreOff() {
 	off := s.managerLive(false)
-	launchScene(s.T(), off, party)
+	launchScene(s.T(), off, s.statusesOnlyParty())
 	s.chars.byID["alice"].Statuses = []status.Data{{ID: statusesGameUnknown}}
-	_, err := off.Afford(s.ctx, &AffordInput{Session: "sess", Member: "alice"})
-	s.Require().NoError(err, "not live: the legacy path ignores the status")
 
-	_, err = s.mgr.Afford(s.ctx, &AffordInput{Session: "sess", Member: "alice"})
-	s.Require().Error(err)
-	s.Contains(err.Error(), statusesGameUnknown, "live: refused by the status's name")
+	scope, err := off.openForChange(s.ctx, "afford", "sess")
+	s.Require().NoError(err)
+	game, err := scope.game()
+	s.Require().NoError(err)
+	s.Nil(game, "no verb has a game while statuses are off")
+	_, err = off.Afford(s.ctx, &AffordInput{Session: "sess", Member: "alice"})
+	s.Require().NoError(err, "the legacy path carries the status untouched")
 
 	bad := s.kitchen(map[string]string{"prone": statusesGamePrayed})
 	_, err = off.Launch(s.ctx, &LaunchInput{Session: "sess-bad", Dungeon: s.compiled(bad), Party: []string{"bob"}})
-	s.Require().Error(err, "not live, a launch still checks the site's statuses")
+	s.Require().Error(err, "a launch still checks the site's statuses")
 	s.Contains(err.Error(), "prone")
+}
+
+// TestTheGameIsPassedWhenStatusesAreLive: live, the same verb is handed the
+// game, and alice's call takes the statuses path, refused by the status's
+// name.
+func (s *StatusesGameSuite) TestTheGameIsPassedWhenStatusesAreLive() {
+	launchScene(s.T(), s.mgr, s.statusesOnlyParty())
+	s.chars.byID["alice"].Statuses = []status.Data{{ID: statusesGameUnknown}}
+
+	_, err := s.mgr.Afford(s.ctx, &AffordInput{Session: "sess", Member: "alice"})
+	s.Require().Error(err)
+	s.Contains(err.Error(), statusesGameUnknown, "refused by the status's name")
+}
+
+// TestAGameWithAConditionHolderTakesTheLegacyPath: live, a call whose
+// participant holds a condition stays on the legacy path under the courier's
+// interim rule, game or no game, so alice's unknown status is carried
+// untouched.
+func (s *StatusesGameSuite) TestAGameWithAConditionHolderTakesTheLegacyPath() {
+	launchScene(s.T(), s.mgr, s.statusesOnlyParty())
+	alice := s.chars.byID["alice"]
+	alice.Statuses = []status.Data{{ID: statusesGameUnknown}}
+	held, err := conditions.NewMartialArtsCondition(conditions.MartialArtsInput{MemberID: "alice"}).ToJSON()
+	s.Require().NoError(err)
+	alice.Conditions = append(alice.Conditions, held)
+
+	_, err = s.mgr.Afford(s.ctx, &AffordInput{Session: "sess", Member: "alice"})
+	s.Require().NoError(err, "a condition holder's call is legacy, and the status is carried untouched")
 }
 
 // TestTheVerbsGameIsBuiltOnce: a scope builds its game at the first ask and

@@ -90,6 +90,7 @@ var selectorMechanicalFields = []string{
 	"actions.CastProfile.Attack",
 	"actions.CastProfile.Casting",
 	"actions.CastProfile.Concentrating",
+	"actions.CastProfile.Lasting",
 	"actions.CastProfile.Maintenance",
 	"actions.CastProfile.Damage",
 	"actions.CastProfile.DamageIfInjured",

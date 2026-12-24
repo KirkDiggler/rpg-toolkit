@@ -1057,13 +1057,13 @@ func (m *Manager) refuseThingStatusAhead(
 }
 
 // refuseRulebookGiving is the ahead-check of a giving that names a status by
-// id alone: nil when the rulebook's statuses have that id (the ids
-// [status.RulebookGame] is built from, [rulebookStatusIDs]), and
+// id alone: nil when the rulebook's statuses have that id
+// ([status.RulebookGame], [status.Game.Has]), and
 // [ErrUnknownContent] naming it when they do not. The giving itself is the
 // courier's (resolution gives a rulebook status on the statuses path); the
 // session only refuses a use that names a status nobody wrote.
 func refuseRulebookGiving(id string) error {
-	if !rulebookStatusIDs[id] {
+	if !isRulebookStatus(id) {
 		return fmt.Errorf("%w: the status %q is no status of the rules and the use defines none", ErrUnknownContent, id)
 	}
 	return nil
@@ -1334,7 +1334,7 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 		// the game joins the two by id ([status.NewGame]). Refused here, the
 		// one place every launch and every studio save asks, whether or not
 		// the loader was handed the rulebook's names.
-		if rulebookStatusIDs[id] {
+		if isRulebookStatus(id) {
 			out.Refusals = append(out.Refusals, rulebookIDRefusal(id, pathOf(id)))
 			continue
 		}
