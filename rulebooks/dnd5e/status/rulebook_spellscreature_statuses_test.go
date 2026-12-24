@@ -168,7 +168,7 @@ func (s *SpellscreatureSuite) TestTitlesAndDetails() {
 	}
 	inspired := s.inspired()
 	s.Equal("Bardic Inspiration", inspired.Title)
-	s.Equal("Holds a Bardic Inspiration die. After seeing your attack roll you may add it; the die is spent only when you take it.", inspired.Detail)
+	s.Equal("Holds a Bardic Inspiration die. After seeing your attack roll or ability check you may add it; the die is spent only when you take it.", inspired.Detail)
 }
 
 func (s *SpellscreatureSuite) TestBlessedAddsAnUnrolledDieToAttacksAndSavesOnly() {

@@ -212,7 +212,7 @@ func spellscreatureStatuses() []Status {
 		{
 			Name:          "inspired",
 			Title:         "Bardic Inspiration",
-			Detail:        "Holds a Bardic Inspiration die. After seeing your attack roll you may add it; the die is spent only when you take it.",
+			Detail:        "Holds a Bardic Inspiration die. After seeing your attack roll or ability check you may add it; the die is spent only when you take it.",
 			Again:         effects.Replace,
 			Resources:     pools.Pool{"die": {Max: 1, Have: 1}},
 			EndsWhenEmpty: []string{"die"},
