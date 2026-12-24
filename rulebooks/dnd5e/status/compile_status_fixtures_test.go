@@ -89,6 +89,13 @@ func (s *CompileStatusFixturesSuite) TestEveryFixtureAgrees() {
 				in := &status.CompileInput{ID: "authored", Status: json.RawMessage(f.text), Until: until, AllowUnreleased: allow}
 				old, oldErr := status.Compile(in)
 				got, err := status.CompileStatus(in)
+				if errors.Is(oldErr, status.ErrStatusGap) {
+					// The conditions library cannot carry "stacks" or "one
+					// applies"; the statuses path can.
+					s.Require().NoError(err, "%s: CompileStatus carries what only Compile leaves out", f.at)
+					compiled++
+					continue
+				}
 				if oldErr != nil {
 					var refusal *status.Refusal
 					s.Require().ErrorAs(oldErr, &refusal, f.at)

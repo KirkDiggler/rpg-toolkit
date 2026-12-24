@@ -321,7 +321,11 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 		}
 	}
 	// The rules' own check of what was written, holes and all.
-	g, err := RulebookGame().WithSite(out.Site)
+	whose := "site"
+	if IsWorldID(c.id) {
+		whose = "world"
+	}
+	g, err := RulebookGame().withSite(out.Site, whose)
 	if err == nil {
 		err = errors.Join(g.check(slices.Sorted(maps.Keys(out.Site)))...)
 	}
