@@ -31,6 +31,7 @@ func (s *waitingCheckBase) relaunch() {
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
+	s.run = "two"
 	two := clericHallScene()
 	two.Session = "two"
 	_, err = mgr.Launch(context.Background(), sceneInput(two))

@@ -83,6 +83,9 @@ func newStatusScene(t *testing.T, driver session.TurnDriver, changes []string, s
 // a status a line gave and for one a thing gave.
 func (s *statusScene) holds(member, name string) int {
 	s.t.Helper()
+	if held := heldOf(s.t, s.mgr, s.run, member); held.Statuses {
+		return titled(held.Rows, name)
+	}
 	stored, err := s.chars.GetCharacter(context.Background(), member)
 	require.NoError(s.t, err)
 	loaded, err := character.Load(context.Background(), stored)

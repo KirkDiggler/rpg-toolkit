@@ -227,7 +227,7 @@ func TestNextTurnR6GiversClockEndsEveryKeptReceiver(t *testing.T) {
 	require.Len(t, lapses, 1, "one application and one timer, not one per receiver")
 	require.Equal(t, encounter.MemberID("guard-1"), lapses[0].Member, "the giver's clock, not the receivers'")
 	require.EqualValues(t, start+1, lapses[0].At)
-	require.NotEmpty(t, lapses[0].Count, "the rules' named wait, not the giving's own timer")
+	require.NotEqual(t, ownCountName(t, s.mgr, s.run, string(lapses[0].Member)), lapses[0].Count, "the rules' named wait, not the giving's own timer")
 }
 
 func TestNextTurnR7SameKeptGivingStartsOverAsBuilt(t *testing.T) {
@@ -357,7 +357,7 @@ func TestNextTurnControlThreeRoundTimerUnchanged(t *testing.T) {
 	s.givenBy("alice", "three-me")
 	lapses := s.encs.byID[s.run].Lapses
 	require.Len(t, lapses, 1)
-	require.Empty(t, lapses[0].Count, "only the giving's own timer")
+	require.Equal(t, ownCountName(t, s.mgr, s.run, string(lapses[0].Member)), lapses[0].Count, "only the giving's own timer")
 	require.EqualValues(t, s.highWater()+3, lapses[0].At)
 	for range 2 {
 		s.wait("alice")

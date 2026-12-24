@@ -47,6 +47,13 @@ func (s *waitingCheckBase) holdOffers(id string, which ...string) {
 
 // holds reads whether a member's stored sheet still carries one condition.
 func (s *waitingCheckBase) holds(id string, ref *core.Ref) bool {
+	run := s.run
+	if run == "" {
+		run = "sess"
+	}
+	if held := heldOf(s.T(), s.mgr, run, id); held.Statuses {
+		return rowOf(held.Rows, ref.ID)
+	}
 	stored, err := s.characters.GetCharacter(context.Background(), id)
 	s.Require().NoError(err)
 	for _, raw := range stored.Conditions {

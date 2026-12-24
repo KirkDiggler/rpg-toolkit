@@ -107,12 +107,15 @@ func (s *PartyStatusSuite) say(option string) error {
 
 // held counts the Held rows on who's saved sheet, as the host reads it.
 func (s *PartyStatusSuite) held(who string) int {
-	return heldRowsOf(s.T(), s.characters, who)
+	return heldRowsOf(s.T(), s.mgr, "sess", s.characters, who)
 }
 
 // heldRowsOf counts the Held rows a saved sheet shows: one status is one row.
-func heldRowsOf(t *testing.T, characters *fakeCharacters, who string) int {
+func heldRowsOf(t *testing.T, mgr *session.Manager, run string, characters *fakeCharacters, who string) int {
 	t.Helper()
+	if held := heldOf(t, mgr, run, who); held.Statuses {
+		return titled(held.Rows, "Held")
+	}
 	stored, err := characters.GetCharacter(context.Background(), who)
 	if err != nil {
 		t.Fatalf("reading %s: %v", who, err)
@@ -253,7 +256,7 @@ func TestAPartyHoldOnAFencedStoreIsAllOrNothing(t *testing.T) {
 	if store.fencedSaves != landed {
 		t.Fatalf("a fenced save landed: %d, was %d", store.fencedSaves, landed)
 	}
-	if n := heldRowsOf(t, store.chars, "alice"); n != 0 {
+	if n := heldRowsOf(t, mgr, "sess", store.chars, "alice"); n != 0 {
 		t.Fatalf("alice is held %d times; nothing of the line may be kept", n)
 	}
 }

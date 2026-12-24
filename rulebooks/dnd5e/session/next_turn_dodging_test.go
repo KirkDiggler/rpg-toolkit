@@ -30,6 +30,9 @@ func (s *nextTurnScene) dodge(member string) {
 // dodging reports whether member's saved sheet holds Dodging.
 func (s *nextTurnScene) dodging(member string) bool {
 	s.t.Helper()
+	if held := heldOf(s.t, s.mgr, s.run, member); held.Statuses {
+		return rowOf(held.Rows, refs.Conditions.Dodging().ID)
+	}
 	held, err := conditions.HoldsRef(storedSheet(s.t, s.chars, member).Conditions, refs.Conditions.Dodging())
 	require.NoError(s.t, err)
 	return held

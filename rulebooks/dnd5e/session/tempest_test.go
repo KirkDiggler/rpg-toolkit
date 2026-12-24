@@ -29,6 +29,7 @@ func (s *CastSuite) tempestSheet() *character.Data {
 	s.Require().NoError(err)
 	sheet.Features = append(sheet.Features, raw)
 	sheet.Resources[resources.WrathOfTheStorm] = character.RecoverableResourceData{Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest}
+	sheet.Statuses = append(sheet.Statuses, domainReaction(refs.Features.WrathOfTheStorm(), 3)...)
 	return sheet
 }
 
@@ -629,6 +630,7 @@ func (s *CastSuite) flareFogScene(wrath bool) {
 		s.Require().NoError(err)
 		sheet.Features = append(sheet.Features, raw)
 		sheet.Resources[resources.WrathOfTheStorm] = character.RecoverableResourceData{Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest}
+		sheet.Statuses = append(sheet.Statuses, domainReaction(refs.Features.WrathOfTheStorm(), 3)...)
 	}
 	// The skeleton's attack 15 and damage 2, then the cleric's concentration
 	// save 1.

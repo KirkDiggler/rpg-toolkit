@@ -96,6 +96,9 @@ func (s *HoldStatusSuite) requireHeld(err error, sentence string) {
 // heldRows counts name among the conditions alice's saved sheet shows, as the
 // host reads it: one status is one row, whatever halves it is stored as.
 func (s *HoldStatusSuite) heldRows(name string) int {
+	if held := heldOf(s.T(), s.mgr, "sess", "alice"); held.Statuses {
+		return titled(held.Rows, name)
+	}
 	stored, err := s.characters.GetCharacter(context.Background(), "alice")
 	s.Require().NoError(err)
 	loaded, err := character.Load(context.Background(), stored)

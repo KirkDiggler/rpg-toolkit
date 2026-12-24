@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -42,6 +43,9 @@ func TestABlessedPlayerCanTurnADie(t *testing.T) {
 // holdsBless is whether a member's stored sheet carries the Blessed condition.
 func holdsBless(t *testing.T, s *tableScene, member string) bool {
 	t.Helper()
+	if held := heldOf(t, s.mgr, "sess", member); held.Statuses {
+		return rowOf(held.Rows, refs.Conditions.Blessed().ID)
+	}
 	stored, err := s.chars.GetCharacter(context.Background(), member)
 	require.NoError(t, err)
 	for _, condition := range stored.Conditions {

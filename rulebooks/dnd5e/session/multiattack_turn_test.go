@@ -431,6 +431,7 @@ func (s *MonsterTurnTestSuite) bossBreaksTheFightersAreaWith(wrath bool, roller 
 			fighter.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{}
 		}
 		fighter.Resources[resources.WrathOfTheStorm] = character.RecoverableResourceData{Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest}
+		fighter.Statuses = append(fighter.Statuses, domainReaction(refs.Features.WrathOfTheStorm(), 3)...)
 	}
 	chars := newFakeCharacters(fighter)
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),

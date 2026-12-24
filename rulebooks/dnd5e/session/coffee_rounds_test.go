@@ -231,7 +231,7 @@ func assertDrunkDeadline(t *testing.T, s *statusScene, want uint64) {
 	t.Helper()
 	var rounds []uint64
 	for _, lapse := range s.encs.byID[s.run].Lapses {
-		if lapse.Status == "drunk" && lapse.Count == "" {
+		if lapse.Status == "drunk" && lapse.Count == ownCountName(t, s.mgr, s.run, string(lapse.Member)) {
 			rounds = append(rounds, lapse.At)
 		}
 	}
@@ -351,7 +351,7 @@ func assertNamedDrunkCount(t *testing.T, s *statusScene, member encounter.Member
 	t.Helper()
 	var found []uint64
 	for _, lapse := range s.encs.byID[s.run].Lapses {
-		if lapse.Status == "drunk" && lapse.Member == member && lapse.Count != "" {
+		if lapse.Status == "drunk" && lapse.Member == member && lapse.Count != ownCountName(t, s.mgr, s.run, string(member)) {
 			found = append(found, lapse.At)
 		}
 	}
@@ -370,7 +370,7 @@ func TestCoffeeRoundsRestartClearsThePreviousNamedCountEvenWithOwnCount(t *testi
 	require.Equal(t, 1, s.holds("alice", drunkName), "the new giving is held")
 	assertDrunkDeadline(t, s, 12)
 	for _, lapse := range s.encs.byID[s.run].Lapses {
-		assert.Empty(t, lapse.Count, "the restarted giving did not keep the old named count")
+		assert.Equal(t, ownCountName(t, s.mgr, s.run, string(lapse.Member)), lapse.Count, "the restarted giving did not keep the old named count")
 	}
 	for range 2 {
 		s.wait("alice")

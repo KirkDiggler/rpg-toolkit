@@ -15,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 func keptStatusFacts(t *testing.T, s keptRun, member string) []string {
@@ -28,6 +29,21 @@ func keptStatusFacts(t *testing.T, s keptRun, member string) []string {
 // shape. The seam under test uses the public facts, not these record roles.
 func storedHeldRecords(t *testing.T, s keptRun, member string) []conditions.LinkedRole {
 	t.Helper()
+	// Read from statuses, a kept giving's records are the statuses saved
+	// under its link: the receiver's status, and the giver's record of it
+	// (<id>-kept, [status.KeptSuffix]).
+	if held := heldOf(t, s.mgr, "sess", member); held.Statuses {
+		var roles []conditions.LinkedRole
+		for _, saved := range held.Saved {
+			switch saved.ID {
+			case "held" + status.KeptSuffix:
+				roles = append(roles, conditions.LinkedCoordinator)
+			case "held":
+				roles = append(roles, conditions.LinkedRecipient)
+			}
+		}
+		return roles
+	}
 	var blobs []json.RawMessage
 	if member == "cook" {
 		for _, npc := range s.sessions.byID["sess"].NPCs {

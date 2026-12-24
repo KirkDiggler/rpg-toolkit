@@ -257,6 +257,7 @@ func TestAbilitySaveStaysInItsRow(t *testing.T) {
 	alice.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
 		resources.WrathOfTheStorm: {Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest},
 	}
+	alice.Statuses = append(alice.Statuses, domainReaction(refs.Features.WrathOfTheStorm(), 3)...)
 	s := newTurnsEndScene(t, session.Driver(), alice, fighter("bob", 40), fighter("carol", 40))
 	s.hideBehindTheCornerWall("carol")
 	s.swing("alice", "sparrer")

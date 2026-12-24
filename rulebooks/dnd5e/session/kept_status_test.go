@@ -18,6 +18,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -109,7 +110,7 @@ func (s keptRun) given(t *testing.T, reader string) []string {
 
 func (s keptRun) held(t *testing.T, who string) int {
 	t.Helper()
-	return heldRowsOf(t, s.characters, who)
+	return heldRowsOf(t, s.mgr, "sess", s.characters, who)
 }
 
 func TestKeptGivingR1TellsAtTheReceiversRecord(t *testing.T) {
@@ -209,8 +210,43 @@ type keptLinks struct {
 	children []string
 }
 
+// membersForTest is every member of the run with a stored sheet: the
+// session's monsters and the character store's players, in id order.
+func (s keptRun) membersForTest() []string {
+	var members []string
+	for _, npc := range s.sessions.byID["sess"].NPCs {
+		members = append(members, npc.ID)
+	}
+	for id := range s.characters.byID {
+		members = append(members, id)
+	}
+	slices.Sort(members)
+	return slices.Compact(members)
+}
+
 func (s keptRun) keeperLinks(t *testing.T, keeper string) []keptLinks {
 	t.Helper()
+	// Read from statuses, the keeper's record of a giving is its <id>-kept
+	// status ([status.KeptSuffix]), and the giving's pieces are every other
+	// member's status saved under the same link.
+	if held := heldOf(t, s.mgr, "sess", keeper); held.Statuses {
+		var apps []keptLinks
+		for _, record := range held.Saved {
+			if !strings.HasSuffix(record.ID, status.KeptSuffix) {
+				continue
+			}
+			app := keptLinks{id: record.Link}
+			for _, member := range s.membersForTest() {
+				for _, piece := range heldOf(t, s.mgr, "sess", member).Saved {
+					if piece.Link == record.Link && !strings.HasSuffix(piece.ID, status.KeptSuffix) {
+						app.children = append(app.children, member)
+					}
+				}
+			}
+			apps = append(apps, app)
+		}
+		return apps
+	}
 	var apps []keptLinks
 	for _, npc := range s.sessions.byID["sess"].NPCs {
 		if npc.ID != keeper {
