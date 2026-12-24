@@ -1,0 +1,175 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package effects
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
+)
+
+// Subject is what fired, from the holder's side: "attack" when the holder
+// attacks, "attacked" when the holder is attacked. The rulebook names them;
+// the leaf names only Ends.
+type Subject string
+
+// Ends is the one subject the leaf names: it fires at a status as that
+// status ends, with the fact Reason saying why, so the status can do
+// something on its way out.
+const Ends Subject = "ends"
+
+// Facet is the name of one fact an event carries, such as "ability" or
+// "reach". A When also reads a status's own resources by name as facets.
+type Facet string
+
+// Value is what a facet holds, such as "str" or "melee".
+type Value string
+
+// Facts are one value for each facet that applies to an event. A facet left
+// out is unknown, not empty: a When that reads it Depends.
+type Facts map[Facet]Value
+
+// Event is what fired: its subject, its facts, and any numbers it carries,
+// such as how much damage was taken, which an Amount's From reads.
+type Event struct {
+	Subject Subject
+	Facts   Facts
+	Numbers map[string]int
+	// counts is how much there is of each of the status's own resources,
+	// which the walk adds for a when to read.
+	counts map[Facet]int
+}
+
+// When is the facts an effect accepts: for each facet it names, the values it
+// accepts. A facet it leaves out accepts any value; a facet named with no
+// values accepts none. An effect's list of Whens are alternatives: any one
+// is enough.
+type When map[Facet][]Value
+
+// Empty and Some are two of the values a When can ask of one of the
+// status's own resources, by the resource's name: "empty" is nothing left,
+// "some" is more than nothing. A When can also ask an exact count ("3") or
+// at least a count ("3+").
+const (
+	Empty Value = "empty"
+	Some  Value = "some"
+)
+
+// Covers reports whether facts have, for every facet w names, one of the
+// values w accepts. A facet missing from facts is not covered. It reads only
+// facts, never a status's resource counts.
+func (w When) Covers(facts Facts) bool {
+	for f, vs := range w {
+		if !slices.Contains(vs, facts[f]) {
+			return false
+		}
+	}
+	return true
+}
+
+// State is the answer to "would this effect apply?".
+type State string
+
+// The three answers an effect gives to an event. Depends means a fact that
+// would decide it is missing from the event: nobody said.
+const (
+	// Applies means the effect is on the event, a When covers it, and its
+	// pool can pay.
+	Applies State = "applies"
+	// DoesNotApply means a fact or count refused it, it was already done
+	// since its OncePer event, an older overlapping status answers instead,
+	// its From status is not held, or its pool is short.
+	DoesNotApply State = "does not apply"
+	// Depends means a fact a When names is missing from the event and no
+	// alternative applies. The effect is never fired on a Depends.
+	Depends State = "depends"
+)
+
+// judge is whether w accepts e, and why not if it does not. A facet with a
+// count is met by "some" when the count is above nothing, by "empty" when
+// it is nothing, by the count itself written as a number ("3"), and by "3+"
+// when the count is at least that. One facet that is refused makes it
+// DoesNotApply whatever is unknown.
+func (w When) judge(e Event) (State, string) {
+	state, why := Applies, ""
+	for _, f := range slices.Sorted(maps.Keys(w)) {
+		vs := w[f]
+		if n, counted := e.counts[f]; counted {
+			met := slices.ContainsFunc(vs, func(v Value) bool {
+				if least, ok := strings.CutSuffix(string(v), "+"); ok {
+					at, err := strconv.Atoi(least)
+					return err == nil && n >= at
+				}
+				return v == Value(strconv.Itoa(n)) || (v == Some && n > 0) || (v == Empty && n == 0)
+			})
+			if !met {
+				return DoesNotApply, fmt.Sprintf("%s is %d, not %s", f, n, wanted(vs))
+			}
+			continue
+		}
+		switch got, has := e.Facts[f]; {
+		case !has:
+			state, why = Depends, fmt.Sprintf("%s is missing", f)
+		case !slices.Contains(vs, got):
+			return DoesNotApply, fmt.Sprintf("%s is %q, not %s", f, got, wanted(vs))
+		}
+	}
+	return state, why
+}
+
+// wanted is vs as words: "melee", or "str or dex".
+func wanted(vs []Value) string {
+	words := make([]string, len(vs))
+	for i, v := range vs {
+		words[i] = string(v)
+	}
+	return strings.Join(words, " or ")
+}
+
+// covers reports whether w accepts e for certain.
+func (w When) covers(e Event) bool {
+	state, _ := w.judge(e)
+	return state == Applies
+}
+
+// judge is whether any of whens accepts e: Applies if one does, Depends if
+// none does but one might, and otherwise the first one's reason. None at
+// all always applies.
+func judge(whens []When, e Event) (State, string) {
+	if len(whens) == 0 {
+		return Applies, ""
+	}
+	state, why := DoesNotApply, ""
+	for n, w := range whens {
+		s, y := w.judge(e)
+		switch {
+		case s == Applies:
+			return Applies, ""
+		case s == Depends && state != Depends, n == 0:
+			state, why = s, y
+		}
+	}
+	return state, why
+}
+
+// withLevels is e with a count for each resource in pool, by its name: how
+// much of it there is. An event's own fact of the same name gives way.
+func withLevels(e Event, pool pools.Pool) Event {
+	if len(pool) == 0 {
+		return e
+	}
+	counts := maps.Clone(e.counts)
+	if counts == nil {
+		counts = map[Facet]int{}
+	}
+	for name, r := range pool {
+		counts[Facet(name)] = r.Have
+	}
+	e.counts = counts
+	return e
+}

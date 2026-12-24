@@ -24,7 +24,8 @@ func effectsAllows(path string) bool {
 		return true // standard library
 	}
 	switch path {
-	case toolkit + "core", toolkit + "core/chain", toolkit + "events", toolkit + "mechanics/effects/machine":
+	case toolkit + "core", toolkit + "core/chain", toolkit + "events", toolkit + "mechanics/effects/machine",
+		toolkit + "mechanics/effects/pools":
 		return true
 	}
 	return false
