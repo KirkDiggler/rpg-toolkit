@@ -1,7 +1,7 @@
 A second cup of coffee does not start the count again: it keeps running from the first.
 
 Alice is given Drunk.
-  Drunk: disadvantage on saving throws. It ends at the next rest, or ends 4 of its holder's turns after its holder is given coffee. A second giving is ignored.
+  Drunk: disadvantage on saving throws. It ends at the next rest, or ends 4 of its holder's turns after its holder is given coffee. A second giving is refused while it is held.
   It waits for its holder to be given coffee, then counts its own turn ends: 4.
   Alice holds:
     Drunk: disadvantage on saving throws. Ends at a rest, or 4 of its holder's turns after its holder is given coffee.

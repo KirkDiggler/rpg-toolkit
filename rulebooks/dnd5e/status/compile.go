@@ -137,16 +137,30 @@ const (
 	UntilSaveDCMax = 30
 )
 
-// Again is what a second giving of a status does, in the words of the table.
+// Again is what a second giving of a status does, in the words of the table:
+// one choice per status (rpg-project#1932). A second giving is one made to
+// a creature that already holds a status of that id, whoever gave either.
 type Again string
 
 const (
-	// AgainIgnored is a second giving that does nothing: the status keeps what
-	// it was given with.
-	AgainIgnored Again = "ignored"
-	// AgainStartsOver is a second giving that is a giving: what the status does
-	// when given is done again and its count of rounds is the second giving's.
+	// AgainRefused is a second giving refused while the status is held: a
+	// door a player chose (a thing used, an ability) refuses it in words
+	// before anything is paid ([Game.RefusesGiving]); a giving nobody chose
+	// (a status's own step, a hit, a creature's state) gives nothing, and
+	// the status keeps what it was given with. It is [effects.Ignore].
+	AgainRefused Again = "refused"
+	// AgainStartsOver is a second giving that is a giving: every copy held
+	// ends, whoever gave it, what the status does when given is done again,
+	// and its count of rounds is the second giving's. It is
+	// [effects.Replace].
 	AgainStartsOver Again = "starts over"
+	// AgainStacks is a second giving held beside the first: both count. It
+	// is [effects.Stack].
+	AgainStacks Again = "stacks"
+	// AgainOneApplies is a second giving held beside the first, of which
+	// only the first given counts; when it ends the next takes over. Two
+	// blessings do not add up. It is [effects.Overlap].
+	AgainOneApplies Again = "one applies"
 )
 
 // CompileOutput is the authored status as the engine runs it.
@@ -165,13 +179,14 @@ type CompileOutput struct {
 	// the author wrote it; nil when the author wrote no when_given. These are
 	// not effect parts and are not in Library: the caller runs them on a FIRST
 	// giving, and on a second giving only when Again is [AgainStartsOver]; for
-	// [AgainIgnored] a member who already holds the status, and so is answered
+	// [AgainRefused] a member who already holds the status, and so is answered
 	// "already held", receives none of them again. A status that
 	// HoldsNothing has no such member: its WhenGiven runs at every giving.
 	WhenGiven []WhenGivenAct
 
 	// Again is what a second giving of the status does, as the author wrote it:
-	// [AgainIgnored] or [AgainStartsOver]. It is the zero value for a status
+	// [AgainRefused] or [AgainStartsOver] ([Compile] refuses the other two,
+	// which only [CompileStatus] carries). It is the zero value for a status
 	// that HoldsNothing, which has no again: every giving does its WhenGiven.
 	// Whoever gives the status reads it; nothing in this package acts on it.
 	Again Again
@@ -236,7 +251,7 @@ type WhenGivenAct struct {
 // A status with only a name and a maintenance is a MARK (rpg-project#1653): it
 // is held, with an end and no changes, so it compiles to a library and a
 // DefinitionID like a status with changes, with no benefits; again is optional
-// and is [AgainIgnored] when not written. With changes (the key written,
+// and is [AgainRefused] when not written. With changes (the key written,
 // even as []) it is as it always was: maintenance and again are required,
 // changes needs at least one change, and when_given runs on a first giving
 // and, only when again is "starts over", on a second. Without changes the status HOLDS NOTHING: it writes name and
@@ -253,6 +268,21 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 	if c.holdsNothing {
 		return &CompileOutput{Name: c.name, WhenGiven: c.whenGiven, HoldsNothing: true}, nil
 	}
+	if c.again == AgainStacks || c.again == AgainOneApplies {
+		return nil, gap(wordAgain, wordAgain,
+			fmt.Sprintf("%q is carried by the statuses path only (CompileStatus); the conditions library has no such again", c.again))
+	}
+	library, err := c.checkedLibrary()
+	if err != nil {
+		return nil, err
+	}
+	return &CompileOutput{Name: c.name, Library: library, DefinitionID: c.id, WhenGiven: c.whenGiven, Again: c.again, KeptByGiver: c.kept}, nil
+}
+
+// checkedLibrary is the conditions library c compiles to, refused as the
+// engine refuses it. The library does not carry again, so [Say] judges a
+// status by it whatever its again says.
+func (c *compiler) checkedLibrary() (json.RawMessage, error) {
 	library, err := c.library()
 	if err != nil {
 		return nil, err
@@ -262,7 +292,7 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 		refusal.cause = err
 		return nil, refusal
 	}
-	return &CompileOutput{Name: c.name, Library: library, DefinitionID: c.id, WhenGiven: c.whenGiven, Again: c.again, KeptByGiver: c.kept}, nil
+	return library, nil
 }
 
 // read is the author's input read and judged, shared by [Compile] and
@@ -457,7 +487,7 @@ func (c *compiler) holds(top map[string]jsontext.Value) error {
 		c.again = Again(answer.word)
 	} else {
 		// A mark that does not say: a second giving finds it already held.
-		c.again = AgainIgnored
+		c.again = AgainRefused
 	}
 	if raw, ok := top[wordKeptBy]; ok {
 		kept, _ := lookup(PlaceStatus, wordKeptBy)

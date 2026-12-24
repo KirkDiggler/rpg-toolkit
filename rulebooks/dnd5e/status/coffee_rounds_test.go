@@ -17,11 +17,11 @@ func (s *statusSuite) TestCoffeeRoundFormsCompileAndSayBelowTheLine() {
 		until                     *status.Until
 	}{
 		{"after", drunkAfterRounds, `"after-given":{"kind":"end_after_given","params":{"given":"coffee","rounds":4}}`,
-			"Drunk: disadvantage on saving throws. It ends at the next rest, or ends 4 rounds after its holder is given coffee. A second giving is ignored.", nil},
+			"Drunk: disadvantage on saving throws. It ends at the next rest, or ends 4 rounds after its holder is given coffee. A second giving is refused while it is held.", nil},
 		{"halve", drunkHalvesRounds, `"lapse":{"kind":"lapse","params":{"halved_by":["coffee"]}}`,
-			"Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given coffee, the rounds it has left are halved, an odd number rounding down, and with one left it ends. A second giving is ignored.", &status.Until{Rounds: 8}},
+			"Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given coffee, the rounds it has left are halved, an odd number rounding down, and with one left it ends. A second giving is refused while it is held.", &status.Until{Rounds: 8}},
 		{"no giver count", drunkHalvesRounds, drunkPlainLibrary,
-			"Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given coffee, the rounds it has left are halved, an odd number rounding down, and with one left it ends. A second giving is ignored.", nil},
+			"Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given coffee, the rounds it has left are halved, an odd number rounding down, and with one left it ends. A second giving is refused while it is held.", nil},
 	} {
 		s.Run(tc.name, func() {
 			out, err := status.Compile(&status.CompileInput{ID: "drunk", Status: json.RawMessage(tc.doc), Until: tc.until, AllowUnreleased: true})

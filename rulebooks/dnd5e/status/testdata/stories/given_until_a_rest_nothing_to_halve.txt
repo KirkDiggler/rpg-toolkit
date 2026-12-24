@@ -1,7 +1,7 @@
 The same Drunk, given with no count of turns: the coffee has nothing to halve, and a rest ends it.
 
 Alice is given Drunk.
-  Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given coffee, the turns it has left are halved, an odd number rounding down, and with one left it ends. A second giving is ignored.
+  Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given coffee, the turns it has left are halved, an odd number rounding down, and with one left it ends. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds:
     Drunk: disadvantage on saving throws. Ends at a rest.

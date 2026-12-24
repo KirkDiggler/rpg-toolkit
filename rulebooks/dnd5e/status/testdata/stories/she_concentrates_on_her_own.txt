@@ -1,7 +1,7 @@
 Alice is given Focus and keeps it up herself: when she takes damage and fails the saving throw, it ends.
 
 Alice is given Focus.
-  Focus: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points. A second giving is ignored.
+  Focus: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Kathy holds: nothing.
   Alice holds:

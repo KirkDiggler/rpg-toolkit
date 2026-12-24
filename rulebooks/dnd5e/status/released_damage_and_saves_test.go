@@ -16,8 +16,8 @@ import (
 // sentences.
 
 const (
-	wailDoc = `{"name":"Wail","changes":[{"advantage":"saves"}],"maintenance":[{"save_when":{"on":"damaged","ability":"charisma","dc":"half the damage","ends_on":"failure"}},{"ends_on":"rest"}],"again":"ignored"}`
-	humDoc  = `{"name":"Hum","changes":[{"advantage":"saves"}],"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"ignored"}`
+	wailDoc = `{"name":"Wail","changes":[{"advantage":"saves"}],"maintenance":[{"save_when":{"on":"damaged","ability":"charisma","dc":"half the damage","ends_on":"failure"}},{"ends_on":"rest"}],"again":"refused"}`
+	humDoc  = `{"name":"Hum","changes":[{"advantage":"saves"}],"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"refused"}`
 )
 
 // 1. EACH RELEASED WORD, WITH THE FLAG UNSET, COMPILES TO EXACTLY WHAT IT DOES
@@ -26,12 +26,12 @@ func (s *statusSuite) TestEachReleasedDamageAndSaveWordCompilesAndSaysTheSameWit
 	for _, tc := range []struct {
 		name, id, doc, sentence string
 	}{
-		{"ends_on damaged", "dazed", dazedDoc, "Dazed: disadvantage on attacks. It ends at the next rest, or ends when its holder takes damage. A second giving is ignored."},
-		{"save_when on damaged, half the damage", "wail", wailDoc, "Wail: advantage on saving throws. It ends at the next rest. When its holder takes damage, it asks its holder for a charisma saving throw against 10 or half the damage, the higher, and a failure ends it. A second giving is ignored."},
-		{"save_when on damaged, a number", "fear", fearDoc, "Fear: disadvantage on attacks. When its holder takes damage, it asks its holder for a wisdom saving throw against 12, and a success ends it. A second giving is ignored."},
-		{"save_when on turn ends, a number", "dread", dreadDoc, "Dread: disadvantage on saving throws. It ends at the next rest. When its holder's turn ends, it asks its holder for a wisdom saving throw against 13, and a failure ends it. A second giving is ignored."},
-		{"concentration", "focus", focusDoc, "Focus: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points. A second giving is ignored."},
-		{"one_at_a_time", "hum", humDoc, "Hum: advantage on saving throws. It ends at the next rest. A new giving of the group song by the same keeper replaces it. A second giving is ignored."},
+		{"ends_on damaged", "dazed", dazedDoc, "Dazed: disadvantage on attacks. It ends at the next rest, or ends when its holder takes damage. A second giving is refused while it is held."},
+		{"save_when on damaged, half the damage", "wail", wailDoc, "Wail: advantage on saving throws. It ends at the next rest. When its holder takes damage, it asks its holder for a charisma saving throw against 10 or half the damage, the higher, and a failure ends it. A second giving is refused while it is held."},
+		{"save_when on damaged, a number", "fear", fearDoc, "Fear: disadvantage on attacks. When its holder takes damage, it asks its holder for a wisdom saving throw against 12, and a success ends it. A second giving is refused while it is held."},
+		{"save_when on turn ends, a number", "dread", dreadDoc, "Dread: disadvantage on saving throws. It ends at the next rest. When its holder's turn ends, it asks its holder for a wisdom saving throw against 13, and a failure ends it. A second giving is refused while it is held."},
+		{"concentration", "focus", focusDoc, "Focus: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points. A second giving is refused while it is held."},
+		{"one_at_a_time", "hum", humDoc, "Hum: advantage on saving throws. It ends at the next rest. A new giving of the group song by the same keeper replaces it. A second giving is refused while it is held."},
 	} {
 		s.Run(tc.name, func() {
 			below, err := status.Compile(&status.CompileInput{ID: tc.id, Status: json.RawMessage(tc.doc), AllowUnreleased: true})
@@ -53,7 +53,7 @@ func (s *statusSuite) TestEachReleasedDamageAndSaveWordCompilesAndSaysTheSameWit
 func (s *statusSuite) TestTheRulesOfTheReleasedWordsHoldWithTheFlagUnset() {
 	const bad = `status: not a status this engine can run: `
 	doc := func(rules string) string {
-		return `{"name":"Focus","changes":[{"advantage":"saves"}],"maintenance":[` + rules + `],"again":"ignored"}`
+		return `{"name":"Focus","changes":[{"advantage":"saves"}],"maintenance":[` + rules + `],"again":"refused"}`
 	}
 	for name, tc := range map[string]struct{ ok, bad, says string }{
 		"half the damage at a turn's end": {

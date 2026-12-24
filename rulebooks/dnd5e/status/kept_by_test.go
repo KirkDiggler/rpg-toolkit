@@ -20,14 +20,14 @@ import (
 const (
 	// keptBlessingDoc is Kathy's blessing: advantage on saving throws, kept up
 	// by its giver; it ends at a rest, when it takes damage, or when dropped to zero.
-	keptBlessingDoc = `{"name":"Kathy's blessing","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_on":"damaged"},{"ends_on":"dropped to zero"}],"again":"ignored"}`
+	keptBlessingDoc = `{"name":"Kathy's blessing","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_on":"damaged"},{"ends_on":"dropped to zero"}],"again":"refused"}`
 	// keptBlessingLibrary is the whole library Compile gives it: the
 	// coordinator is the user, and the giving's own record ends when its last
 	// receiver has left.
 	keptBlessingLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"kathys-blessing":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"user","maintenance":[{"key":"ends-0","part":"ends-0"},{"key":"ends-1","part":"ends-1"},{"key":"ends-2","part":"ends-2"},{"key":"empty","part":"empty"}],"name":"Kathy's blessing"}},"parts":{"change-0":{"kind":"advantage","params":{"on":"saving_throw"}},"empty":{"kind":"until_empty"},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}},"ends-1":{"kind":"end_on","params":{"beat":"damage_received","reason":"damaged"}},"ends-2":{"kind":"end_on","params":{"beat":"dropped_to_zero","reason":"dropped_to_zero"}}}}`
 	// ownBlessingDoc and ownBlessingLibrary are the same status without the
 	// word: today's output, by hand.
-	ownBlessingDoc     = `{"name":"Kathy's blessing","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_on":"damaged"},{"ends_on":"dropped to zero"}],"again":"ignored"}`
+	ownBlessingDoc     = `{"name":"Kathy's blessing","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_on":"damaged"},{"ends_on":"dropped to zero"}],"again":"refused"}`
 	ownBlessingLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"kathys-blessing":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"ends-0","part":"ends-0"},{"key":"ends-1","part":"ends-1"},{"key":"ends-2","part":"ends-2"}],"name":"Kathy's blessing"}},"parts":{"change-0":{"kind":"advantage","params":{"on":"saving_throw"}},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}},"ends-1":{"kind":"end_on","params":{"beat":"damage_received","reason":"damaged"}},"ends-2":{"kind":"end_on","params":{"beat":"dropped_to_zero","reason":"dropped_to_zero"}}}}`
 )
 
@@ -51,7 +51,7 @@ func (s *statusSuite) TestKeptByIsRefusedByItsSentence() {
 	s.Require().NoError(err, "the same status with the word compiles")
 	const bad = `status: not a status this engine can run: `
 	for name, tc := range map[string]struct{ doc, says string }{
-		"another value": {`{"name":"B","kept_by":"owner","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`,
+		"another value": {`{"name":"B","kept_by":"owner","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`,
 			bad + `kept_by: "owner" is not one of: "giver"`},
 		"a status that holds nothing": {`{"name":"Warm","kept_by":"giver","when_given":[{"heal":3}]}`,
 			bad + `kept_by: a status with no changes holds nothing, so there is nothing to keep up: remove kept_by`},
@@ -67,7 +67,7 @@ func (s *statusSuite) TestKeptByIsRefusedByItsSentence() {
 func (s *statusSuite) TestKeptByGiverSaysItself() {
 	out, err := s.say("kathys-blessing", keptBlessingDoc)
 	s.Require().NoError(err)
-	s.Equal("Kathy's blessing: advantage on saving throws. It ends at the next rest, or ends when its holder takes damage, or ends when the holder drops to zero hit points. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.", out.Sentence)
+	s.Equal("Kathy's blessing: advantage on saving throws. It ends at the next rest, or ends when its holder takes damage, or ends when the holder drops to zero hit points. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.", out.Sentence)
 	s.Equal(status.SaidPart{Path: "kept_by", Text: "kept up by the one who gave it"}, out.Parts[4])
 }
 

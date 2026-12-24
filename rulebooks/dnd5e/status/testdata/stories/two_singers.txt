@@ -1,7 +1,7 @@
 Kathy keeps a song on Alice and Bob keeps a song on Kathy: each keeps one of the group, and both stand.
 
 Kathy gives Alice Kathy's song.
-  Kathy's song: advantage on saving throws. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's song: advantage on saving throws. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Kathy keeps up:
     Kathy's song, for Alice: Ends at a rest, or when the last one sharing it has left.
@@ -9,7 +9,7 @@ Kathy gives Alice Kathy's song.
     Kathy's song: advantage on saving throws. Kept up by Kathy.
   Bob holds: nothing.
 Bob gives Kathy Bob's song.
-  Bob's song: resistance to fire damage. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Bob's song: resistance to fire damage. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Kathy holds:
     Bob's song: resistance to fire damage. Kept up by Bob.

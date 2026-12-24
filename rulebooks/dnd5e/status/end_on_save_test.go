@@ -16,7 +16,7 @@ import (
 
 const (
 	// heldFastDoc is Held Fast: disadvantage on attacks; it ends at a rest.
-	heldFastDoc = `{"name":"Held Fast","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	heldFastDoc = `{"name":"Held Fast","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 	// heldFastSaveLibrary is the whole library Compile gives it with a
 	// constitution save of 13.
 	heldFastSaveLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"held-fast":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"ends-0","part":"ends-0"},{"key":"save","part":"save"}],"name":"Held Fast"}},"parts":{"change-0":{"kind":"disadvantage","params":{"on":"attack","side":"by_holder"}},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}},"save":{"kind":"end_on_save","params":{"ability":"con","dc":13}}}}`

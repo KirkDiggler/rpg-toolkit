@@ -1,7 +1,7 @@
 Alice is gripped by fear that a hit may shake off: when she takes damage she is asked for a Wisdom saving throw of 12, and a success ends it.
 
 Alice is given Fear.
-  Fear: disadvantage on attacks. When its holder takes damage, it asks its holder for a wisdom saving throw against 12, and a success ends it. A second giving is ignored.
+  Fear: disadvantage on attacks. When its holder takes damage, it asks its holder for a wisdom saving throw against 12, and a success ends it. A second giving is refused while it is held.
   When its holder takes damage it asks for a wisdom saving throw of 12. A success ends it.
   Alice holds:
     Fear: disadvantage on attacks. Ends when its holder takes damage and succeeds on a wisdom saving throw of 12 or more.

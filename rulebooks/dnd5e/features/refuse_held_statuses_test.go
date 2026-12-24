@@ -5,6 +5,7 @@ package features
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -53,9 +54,37 @@ func (s *RefuseHeldStatusesSuite) TestNotHeldIsNotRefused() {
 	s.NoError(RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: rageDescription(s.T())}))
 }
 
-func (s *RefuseHeldStatusesSuite) TestASecondGivingThatStartsOverIsNotRefused() {
-	d := givingTo(actions.EffectSelf, actions.StatusGiving{ID: "raging", With: map[string]any{"damage_bonus": 2}, Again: actions.StatusAgainStartsOver})
-	s.NoError(RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: d, Statuses: []status.Data{s.raging()}}))
+func (s *RefuseHeldStatusesSuite) TestARulebookStatusThatIsNotRefusedIsNotRefused() {
+	d := givingTo(actions.EffectSelf, actions.StatusGiving{ID: "dodging"})
+	s.NoError(RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: d, Statuses: []status.Data{{ID: "dodging"}}}))
+}
+
+// thingGiving is a thing's own status, its again written as again.
+func thingGiving(again string) actions.StatusGiving {
+	return actions.StatusGiving{ID: "bulls-strength", Defined: json.RawMessage(
+		`{"name":"Bull's strength","changes":[{"advantage":"checks","when":{"ability":"strength"}}],"maintenance":[{"ends_on":"rest"}],"again":"` + again + `"}`)}
+}
+
+func (s *RefuseHeldStatusesSuite) TestAThingsStatusSaysItsOwnAgain() {
+	held := []status.Data{{ID: "bulls-strength"}}
+	err := RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: givingTo(actions.EffectSelf, thingGiving("refused")), Statuses: held})
+	s.Require().Error(err)
+	s.Equal(rpgerr.CodeConflictingState, rpgerr.GetCode(err))
+	s.Equal("already bull's strength", err.Error())
+
+	for _, again := range []string{"starts over", "stacks", "one applies"} {
+		s.NoError(RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: givingTo(actions.EffectSelf, thingGiving(again)), Statuses: held}), again)
+	}
+}
+
+func (s *RefuseHeldStatusesSuite) TestASiteStatusInTheGameSaysItsOwnAgain() {
+	out, err := status.CompileStatus(&status.CompileInput{ID: "site_glow", Status: json.RawMessage(
+		`{"name":"Glow","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"starts over"}`)})
+	s.Require().NoError(err)
+	game, err := status.RulebookGame().WithSite(out.Site)
+	s.Require().NoError(err)
+	d := givingTo(actions.EffectSelf, actions.StatusGiving{ID: "site_glow"})
+	s.NoError(RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: d, Statuses: []status.Data{{ID: "site_glow"}}, Game: game}))
 }
 
 func (s *RefuseHeldStatusesSuite) TestAGivingToAnotherIsNotTheUsersToRefuse() {
@@ -68,11 +97,11 @@ func (s *RefuseHeldStatusesSuite) TestADescriptionGivingNoStatusIsNotRefused() {
 	s.NoError(RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: d, Statuses: []status.Data{s.raging()}}))
 }
 
-func (s *RefuseHeldStatusesSuite) TestASitesStatusIsNamedByItsID() {
+func (s *RefuseHeldStatusesSuite) TestAStatusTheGameDoesNotHaveCannotBeTold() {
 	d := givingTo(actions.EffectSelf, actions.StatusGiving{ID: "site_glow"})
 	err := RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: d, Statuses: []status.Data{{ID: "site_glow"}}})
 	s.Require().Error(err)
-	s.Equal("already holding site_glow", err.Error())
+	s.Equal(rpgerr.CodeInvalidArgument, rpgerr.GetCode(err), "not knowing is not 'not refused'")
 }
 
 func (s *RefuseHeldStatusesSuite) TestNoInputIsRefused() {

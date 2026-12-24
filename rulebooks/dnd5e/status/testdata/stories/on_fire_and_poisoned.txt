@@ -1,13 +1,13 @@
 Alice is on fire and poisoned: flames and green-bubbles are both drawn on her; when the fight ends the flames go and the bubbles stay.
 
 Alice is given On Fire.
-  On Fire: drawn on it: flames. It ends when the fight ends. A second giving is ignored.
+  On Fire: drawn on it: flames. It ends when the fight ends. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds:
     On Fire: drawn on it: flames. Ends when the fight ends.
   Bob holds: nothing.
 Alice is given Poisoned.
-  Poisoned: drawn on it: green-bubbles. It ends at the next rest. A second giving is ignored.
+  Poisoned: drawn on it: green-bubbles. It ends at the next rest. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds:
     On Fire: drawn on it: flames. Ends when the fight ends.

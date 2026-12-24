@@ -1,7 +1,7 @@
 It is the keeper's coffee, not the receiver's, that starts a kept giving's count.
 
 Alice gives Bob Drunk.
-  Drunk: disadvantage on saving throws. It ends at the next rest, or ends 4 rounds after its holder is given coffee. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Drunk: disadvantage on saving throws. It ends at the next rest, or ends 4 rounds after its holder is given coffee. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.
   It waits for its holder to be given coffee, then asks world time to count 4 rounds.
   Alice keeps up:
     Drunk, for Bob: Ends at a rest, or 4 rounds after its keeper is given coffee (the world counts them; it keeps no count itself), or when the last one sharing it has left.

@@ -1,7 +1,7 @@
 Held Fast, given to Alice with a constitution save of 13 at the end of each of her turns: a 9 fails, nothing is asked of Bob, and a 15 throws it off.
 
 Alice is given Held Fast.
-  Held Fast: disadvantage on attacks. It ends at the next rest. A second giving is ignored.
+  Held Fast: disadvantage on attacks. It ends at the next rest. A second giving is refused while it is held.
   At the end of each of its holder's turns it asks for a constitution saving throw of 13.
   Alice holds:
     Held Fast: disadvantage on attacks. Ends at a rest, or when its holder succeeds on a constitution saving throw of 13 or more, made at the end of each of its holder's turns.

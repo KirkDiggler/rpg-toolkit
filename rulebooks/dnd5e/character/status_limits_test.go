@@ -19,13 +19,13 @@ import (
 
 // siteAsleep is a site's asleep: it takes moving, acting, noticing and
 // speaking away, as the castle writes it.
-const siteAsleep = `{"name":"Asleep","changes":[{"cannot":["move","act","notice","speak"]}],"maintenance":[{"ends_on":"rest"},{"ends_on":"damaged"}],"again":"ignored"}`
+const siteAsleep = `{"name":"Asleep","changes":[{"cannot":["move","act","notice","speak"]}],"maintenance":[{"ends_on":"rest"},{"ends_on":"damaged"}],"again":"refused"}`
 
 // siteFeasted is a site's status that raises maximum hit points by two.
-const siteFeasted = `{"name":"Feasted","changes":[{"max_hit_points":2}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+const siteFeasted = `{"name":"Feasted","changes":[{"max_hit_points":2}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 
 // siteWarmed is the castle kitchen's warmth: one more on initiative.
-const siteWarmed = `{"name":"Warmed by the kitchen","changes":[{"initiative":1}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+const siteWarmed = `{"name":"Warmed by the kitchen","changes":[{"initiative":1}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 
 // StatusLimitsSuite is a live character's own limits read from its
 // statuses over the game its host gives it (ReadStatusesIn): its slots,

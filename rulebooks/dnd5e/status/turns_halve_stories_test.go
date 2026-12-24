@@ -14,7 +14,7 @@ const (
 	// on saving throws and on attacks; it ends at a rest, or 4 of its holder's
 	// turns after its holder is given coffee; and its turns halve when its holder
 	// is given coffee. The one who gives it sets its count of turns.
-	drunkBothCoffees = `{"name":"Drunk","changes":[{"disadvantage":"saves"},{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"rest"},{"ends_after_given":{"status":"coffee","turns":4}},{"turns_halve_when_given":"coffee"}],"again":"ignored"}`
+	drunkBothCoffees = `{"name":"Drunk","changes":[{"disadvantage":"saves"},{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"rest"},{"ends_after_given":{"status":"coffee","turns":4}},{"turns_halve_when_given":"coffee"}],"again":"refused"}`
 )
 
 // COFFEE HALVES WHAT IS LEFT: 7 left becomes 3, and only her own turns count down the rest.
@@ -83,8 +83,8 @@ const (
 	// drunkHalvedByTea and drunkHalvedByProne are Drunk, whose turns halve when
 	// its holder is given a mark (tea: a name and an ending) or a condition of
 	// the rules (prone).
-	drunkHalvedByTea   = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"turns_halve_when_given":"tea"}],"again":"ignored"}`
-	drunkHalvedByProne = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"turns_halve_when_given":"prone"}],"again":"ignored"}`
+	drunkHalvedByTea   = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"turns_halve_when_given":"tea"}],"again":"refused"}`
+	drunkHalvedByProne = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"turns_halve_when_given":"prone"}],"again":"refused"}`
 	// tea is a mark: a name and an ending, no changes.
 	tea = `{"name":"Tea","maintenance":[{"ends_on":"rest"}]}`
 )

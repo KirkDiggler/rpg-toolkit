@@ -158,7 +158,7 @@ func (s *statusSuite) TestDisadvantageIsNotAnothersMembers() {
 func (s *statusSuite) TestAdvantageAndDisadvantageFromTwoStatusesCancel() {
 	w := s.probe(`{"disadvantage":"checks"}`)
 	s.pair(s.checkTrace(w, "B", abilities.STR), "the disadvantage alone")
-	doc := `{"name":"Blessed","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	doc := `{"name":"Blessed","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 	blessed, err := status.Compile(&status.CompileInput{ID: "blessed", Status: json.RawMessage(doc)})
 	s.Require().NoError(err)
 	s.giveAs(w, blessed, "blessed")
@@ -183,7 +183,7 @@ func (s *statusSuite) TestDisadvantageEndsWithTheStatus() {
 // 9. REFUSALS, each with its sentence.
 func (s *statusSuite) TestDisadvantageRefusals() {
 	doc := func(changes string) string {
-		return `{"name":"Cursed","changes":[` + changes + `],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+		return `{"name":"Cursed","changes":[` + changes + `],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 	}
 	for name, tc := range map[string]struct{ changes, want string }{
 		"a value that is not one of the four": {`{"disadvantage":"sneezes"}`, `changes[0].disadvantage: "sneezes" is not one of`},
@@ -216,7 +216,7 @@ func (s *statusSuite) TestDisadvantageRefusals() {
 // 10. WHAT A PERSON READS: the say text uses the table's labels, and Words()
 // lists the word with its four values and their when words.
 func (s *statusSuite) TestDisadvantageIsSaidAndPublished() {
-	out, err := s.say("cursed", `{"name":"Cursed","changes":[{"disadvantage":"checks","when":{"ability":"strength"}},{"disadvantage":"attacks"},{"disadvantage":"saves"},{"disadvantage":"attacks against you","when":{"attack":"melee"}}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`)
+	out, err := s.say("cursed", `{"name":"Cursed","changes":[{"disadvantage":"checks","when":{"ability":"strength"}},{"disadvantage":"attacks"},{"disadvantage":"saves"},{"disadvantage":"attacks against you","when":{"attack":"melee"}}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`)
 	s.Require().NoError(err)
 	s.Equal("disadvantage on checks, only when the ability is strength", out.Parts[0].Text)
 	s.Equal("disadvantage on attacks", out.Parts[1].Text)

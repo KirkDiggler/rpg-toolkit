@@ -46,24 +46,31 @@ type SayOutput struct {
 }
 
 // Say gives the engine's sentence for one status, built from the words
-// table's labels and nothing else but the joining words. A status [Compile]
-// refuses is refused the same way, unchanged: the [*Refusal] carries the place
-// inside the status.
+// table's labels and nothing else but the joining words. A status whose words
+// [Compile] refuses is refused the same way, unchanged: the [*Refusal]
+// carries the place inside the status. Again is not the library's, so a
+// status whose again Compile leaves to [CompileStatus] ("stacks", "one
+// applies") is said.
 func Say(in *SayInput) (*SayOutput, error) {
 	var compile *CompileInput
 	if in != nil {
 		compile = &CompileInput{ID: in.ID, Status: in.Status, AllowUnreleased: in.AllowUnreleased}
 	}
-	compiled, err := Compile(compile)
+	compiled, err := read(compile)
 	if err != nil {
 		return nil, err
 	}
-	// Compile accepted it, so every decode below is of a document it judged.
+	if !compiled.holdsNothing {
+		if _, err := compiled.checkedLibrary(); err != nil {
+			return nil, err
+		}
+	}
+	// read accepted it, so every decode below is of a document it judged.
 	top, err := allWords.object(in.Status, "the status", PlaceStatus)
 	if err != nil {
 		return nil, err
 	}
-	out := &SayOutput{Name: compiled.Name}
+	out := &SayOutput{Name: compiled.name}
 	var changes, given, rules, halves []string
 	for _, w := range table {
 		if w.writtenIn() != PlaceStatus || w.shape != ShapeList {
@@ -97,7 +104,7 @@ func Say(in *SayInput) (*SayOutput, error) {
 			}
 		}
 	}
-	if compiled.HoldsNothing {
+	if compiled.holdsNothing {
 		// Only its when_given rows: there is no maintenance and no again to say.
 		out.Sentence = out.Name + ": " + upperFirst(strings.Join(given, "; ")) +
 			". It holds nothing, so this happens every time it is given."
@@ -115,7 +122,7 @@ func Say(in *SayInput) (*SayOutput, error) {
 	written, ok := top[wordAgain]
 	if !ok {
 		// A mark that does not say: a second giving finds it already held.
-		written = jsontext.Value(`"` + string(AgainIgnored) + `"`)
+		written = jsontext.Value(`"` + string(AgainRefused) + `"`)
 	}
 	v, err := allWords.oneOf(again, written, wordAgain)
 	if err != nil {

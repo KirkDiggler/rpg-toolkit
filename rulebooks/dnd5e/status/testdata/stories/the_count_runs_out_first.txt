@@ -1,7 +1,7 @@
 The same Held Fast, given also for 2 of Alice's turns: at a turn's end the count runs first, so when the count runs out nothing is left to ask.
 
 Alice is given Held Fast for 2 of Alice's turns.
-  Held Fast: disadvantage on attacks. It ends at the next rest. A second giving is ignored.
+  Held Fast: disadvantage on attacks. It ends at the next rest. A second giving is refused while it is held.
   It counts its own turn ends: 2.
   At the end of each of its holder's turns it asks for a constitution saving throw of 13.
   Alice holds:

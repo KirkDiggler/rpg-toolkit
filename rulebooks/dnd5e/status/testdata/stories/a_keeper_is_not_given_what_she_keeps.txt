@@ -1,14 +1,14 @@
 Kathy is Cursed until she is given Kathy's blessing. She keeps it up for Alice, and is not Cursed less for it; when Bob gives it to her, it is lifted.
 
 Kathy is given Cursed.
-  Cursed: cannot move by its own will. It ends when its holder is given kathys-blessing. A second giving is ignored.
+  Cursed: cannot move by its own will. It ends when its holder is given kathys-blessing. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Kathy holds:
     Cursed: cannot move by its own will. Ends when its holder is given kathys-blessing.
   Alice holds: nothing.
   Bob holds: nothing.
 Kathy gives Alice Kathy's blessing.
-  Kathy's blessing: advantage on saving throws. It ends at the next rest, or ends when its holder takes damage, or ends when the holder drops to zero hit points. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's blessing: advantage on saving throws. It ends at the next rest, or ends when its holder takes damage, or ends when the holder drops to zero hit points. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Kathy holds:
     Cursed: cannot move by its own will. Ends when its holder is given kathys-blessing.
@@ -18,7 +18,7 @@ Kathy gives Alice Kathy's blessing.
     Kathy's blessing: advantage on saving throws. Kept up by Kathy.
   Bob holds: nothing.
 Bob gives Kathy Kathy's blessing.
-  Kathy's blessing: advantage on saving throws. It ends at the next rest, or ends when its holder takes damage, or ends when the holder drops to zero hit points. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's blessing: advantage on saving throws. It ends at the next rest, or ends when its holder takes damage, or ends when the holder drops to zero hit points. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Cursed ends on Kathy: its holder was given kathys-blessing.
   Kathy holds:

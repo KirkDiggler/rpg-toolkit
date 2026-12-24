@@ -30,7 +30,7 @@ import (
 const cook = `{"name":"Well fed",
  "changes":[{"advantage":"checks","when":{"ability":"charisma"}}],
  "maintenance":[{"ends_on":"run"}],
- "again":"ignored"}`
+ "again":"refused"}`
 
 type statusSuite struct{ suite.Suite }
 
@@ -148,7 +148,7 @@ func (s *statusSuite) TestEachAbilityByNameGuardsItsOwnRolls() {
 	for name, id := range ids {
 		s.Run(name, func() {
 			doc := `{"name":"Sharp","changes":[{"advantage":"checks","when":{"ability":"` + name + `"}},` +
-				`{"advantage":"saves","when":{"ability":"` + name + `"}}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+				`{"advantage":"saves","when":{"ability":"` + name + `"}}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 			compiled, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "sharp", Status: json.RawMessage(doc)})
 			s.Require().NoError(err)
 			w := s.world()
@@ -199,7 +199,7 @@ func documents(words []status.Word) map[string]string {
 	base := func(change, rule, again string) string {
 		return `{"name":"Test","changes":[` + change + `],"maintenance":[` + rule + `],"again":` + again + `}`
 	}
-	const change, rule, again = `{"advantage":"checks"}`, `{"ends_on":"run"}`, `"ignored"`
+	const change, rule, again = `{"advantage":"checks"}`, `{"ends_on":"run"}`, `"refused"`
 	out := map[string]string{}
 	for _, w := range words {
 		for _, v := range w.Values {
@@ -220,7 +220,7 @@ func documents(words []status.Word) map[string]string {
 				out[name] = base(change, rule, string(quoted))
 			case status.PlaceStatus:
 				// A word written on the status itself beside the others (kept_by).
-				out[name] = strings.Replace(base(change, rule, again), `"again":"ignored"}`, `"again":"ignored","`+w.Word+`":`+string(quoted)+`}`, 1)
+				out[name] = strings.Replace(base(change, rule, again), `"again":"refused"}`, `"again":"refused","`+w.Word+`":`+string(quoted)+`}`, 1)
 			}
 		}
 		if w.Place == status.PlaceMaintenance && w.Shape == status.ShapeText {
@@ -277,6 +277,12 @@ func documents(words []status.Word) map[string]string {
 // the conditions package and can be given to a holder.
 func (s *statusSuite) TestEveryWordAndValueCompilesAndRuns() {
 	for name, doc := range documents(status.AllWords(&status.WordsInput{}).Words) {
+		if name == "again again=stacks" || name == "again again=one applies" {
+			// The conditions library cannot carry them (Compile refuses them
+			// as a gap); the statuses path's own suite compiles and runs them
+			// (TestEachAnswerIsItsLeafAgain, compile_status_words_test.go).
+			continue
+		}
 		s.Run(name, func() {
 			compiled, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "test", Status: json.RawMessage(doc)})
 			s.Require().NoError(err, doc)
@@ -402,10 +408,10 @@ func (s *statusSuite) numberEdges(w status.Word) {
 		change := fmt.Sprintf(`{"%s":%d}`, w.Word, n)
 		if w.Place == status.PlaceEndsAfterGiven {
 			rule := fmt.Sprintf(`{"ends_after_given":{"status":"coffee","%s":%d}}`, w.Word, n)
-			return `{"name":"Test","changes":[{"advantage":"checks"}],"maintenance":[` + rule + `],"again":"ignored"}`
+			return `{"name":"Test","changes":[{"advantage":"checks"}],"maintenance":[` + rule + `],"again":"refused"}`
 		}
 		if w.Place == status.PlaceWhenGiven {
-			return strings.Replace(cook, `"again":"ignored"`, fmt.Sprintf(`"again":"ignored","when_given":[%s]`, change), 1)
+			return strings.Replace(cook, `"again":"refused"`, fmt.Sprintf(`"again":"refused","when_given":[%s]`, change), 1)
 		}
 		return s.withChange(change)
 	}
@@ -473,17 +479,17 @@ func (s *statusSuite) TestRefusalsNameThePathAndTheWords() {
 		"empty maintenance":          {strings.Replace(cook, `[{"ends_on":"run"}]`, `[]`, 1), "maintenance: needs at least one rule", "maintenance"},
 		"unknown rule":               {strings.Replace(cook, `"ends_on":"run"`, `"lasts":"run"`, 1), "maintenance[0].lasts: not a maintenance rule; one of: ends_on", "maintenance[0].lasts"},
 		"unknown rule value":         {strings.Replace(cook, `"ends_on":"run"`, `"ends_on":"dawn"`, 1), `maintenance[0].ends_on: "dawn" is not one of: "run"`, "maintenance[0].ends_on"},
-		"unknown again":              {strings.Replace(cook, `"again":"ignored"`, `"again":"refresh"`, 1), `again: "refresh" is not one of: "ignored", "starts over"`, "again"},
+		"unknown again":              {strings.Replace(cook, `"again":"refused"`, `"again":"refresh"`, 1), `again: "refresh" is not one of: "refused", "starts over", "stacks", "one applies"`, "again"},
 		"missing name":               {strings.Replace(cook, `"name":"Well fed",`, ``, 1), "the status has no name", "name"},
 		"blank name":                 {strings.Replace(cook, `"Well fed"`, `" "`, 1), "name: must be non-empty text", "name"},
-		"unknown top-level word":     {strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","lasts":"forever"`, 1), "the status: unknown word lasts; one of: name, changes, maintenance, when_given, again", "lasts"},
+		"unknown top-level word":     {strings.Replace(cook, `"again":"refused"`, `"again":"refused","lasts":"forever"`, 1), "the status: unknown word lasts; one of: name, changes, maintenance, when_given, again", "lasts"},
 		"no changes":                 {strings.Replace(cook, `[{"advantage":"checks","when":{"ability":"charisma"}}]`, `[]`, 1), "changes: needs at least one change", "changes"},
 		"unknown change list":        {strings.Replace(cook, `"advantage":"checks"`, `"inspiration":"checks"`, 1), "a change is one of: advantage, disadvantage, resistance, damage, max_hit_points, initiative", "changes[0].inspiration"},
-		"unknown when_given word":    {strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":[{"feed":2}]`, 1), "when_given[0].feed: not something done when given; one of: heal, fade_out, words, rounds, relocate, fade_in", "when_given[0].feed"},
-		"when_given not a list":      {strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":{"heal":2}`, 1), "when_given: must be a list", "when_given"},
-		"two acts in one entry":      {strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":[{"heal":2,"feed":1}]`, 1), "when_given[0]: one act per entry", "when_given[0]"},
-		"when_given without changes": {strings.Replace(strings.Replace(cook, `[{"advantage":"checks","when":{"ability":"charisma"}}]`, `[]`, 1), `"again":"ignored"`, `"again":"ignored","when_given":[{"heal":2}]`, 1), "changes: needs at least one change", "changes"},
-		"repeated key":               {strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","again":"ignored"`, 1), "the status: must be an object of", ""},
+		"unknown when_given word":    {strings.Replace(cook, `"again":"refused"`, `"again":"refused","when_given":[{"feed":2}]`, 1), "when_given[0].feed: not something done when given; one of: heal, fade_out, words, rounds, relocate, fade_in", "when_given[0].feed"},
+		"when_given not a list":      {strings.Replace(cook, `"again":"refused"`, `"again":"refused","when_given":{"heal":2}`, 1), "when_given: must be a list", "when_given"},
+		"two acts in one entry":      {strings.Replace(cook, `"again":"refused"`, `"again":"refused","when_given":[{"heal":2,"feed":1}]`, 1), "when_given[0]: one act per entry", "when_given[0]"},
+		"when_given without changes": {strings.Replace(strings.Replace(cook, `[{"advantage":"checks","when":{"ability":"charisma"}}]`, `[]`, 1), `"again":"refused"`, `"again":"refused","when_given":[{"heal":2}]`, 1), "changes: needs at least one change", "changes"},
+		"repeated key":               {strings.Replace(cook, `"again":"refused"`, `"again":"refused","again":"refused"`, 1), "the status: must be an object of", ""},
 	} {
 		s.Run(name, func() {
 			s.refused(tc.doc, tc.says)
@@ -504,7 +510,7 @@ func (s *statusSuite) TestNewNumbersRefuseWhatIsNotOneOrMore() {
 		"changes[0].max_hit_points": func(v string) string { return s.withChange(`{"max_hit_points":` + v + `}`) },
 		"changes[0].initiative":     func(v string) string { return s.withChange(`{"initiative":` + v + `}`) },
 		"when_given[0].heal": func(v string) string {
-			return strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":[{"heal":`+v+`}]`, 1)
+			return strings.Replace(cook, `"again":"refused"`, `"again":"refused","when_given":[{"heal":`+v+`}]`, 1)
 		},
 	}
 	for path, doc := range numbers {
@@ -536,7 +542,7 @@ func (s *statusSuite) TestEveryNumberIsBounded() {
 		"changes[0].initiative": {func(v string) string { return s.withChange(`{"initiative":` + v + `}`) },
 			[]string{"1000"}, []string{"1001"}, "must be a whole number of one or more, at most 1000"},
 		"when_given[0].heal": {func(v string) string {
-			return strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":[{"heal":`+v+`}]`, 1)
+			return strings.Replace(cook, `"again":"refused"`, `"again":"refused","when_given":[{"heal":`+v+`}]`, 1)
 		}, []string{"1000"}, []string{"1001"}, "must be a whole number of one or more, at most 1000"},
 		"changes[0].damage": {func(v string) string { return s.withChange(`{"damage":` + v + `}`) },
 			[]string{"1000", "-1000"}, []string{"1001", "-1001", "-9223372036854775808", "2.0", "true", "null"}, "must be a whole number other than zero, from -1000 to 1000"},
@@ -565,7 +571,7 @@ func (s *statusSuite) TestEachWhenGivenWordIsItsOwnKind() {
 		}
 		found++
 		entries, want := whenGivenExample(w)
-		doc := strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":[`+entries+`]`, 1)
+		doc := strings.Replace(cook, `"again":"refused"`, `"again":"refused","when_given":[`+entries+`]`, 1)
 		out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(doc)})
 		s.Require().NoError(err, w.Word)
 		s.Equal(want, out.WhenGiven)
@@ -612,7 +618,7 @@ func (s *statusSuite) refused(doc, says string) {
 
 // given is the cook's status with a when_given of the entries written.
 func (s *statusSuite) given(entries string) string {
-	return strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":[`+entries+`]`, 1)
+	return strings.Replace(cook, `"again":"refused"`, `"again":"refused","when_given":[`+entries+`]`, 1)
 }
 
 const guardsList = `"fade_out",{"words":"The guards march you to the cells."},{"rounds":5},{"relocate":"region-cells"},"fade_in"`
@@ -787,11 +793,11 @@ func (s *statusSuite) TestAStatusWithNoChangesIsRefusedWhereItWritesWhatItCannot
 	for name, tc := range map[string]struct{ doc, says, path string }{
 		"nothing at all":      {`{"name":"Nothing"}`, "a status that changes nothing needs an end: write maintenance, what ends it", "maintenance"},
 		"maintenance written": {`{"name":"M","when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}]}`, "maintenance: a status with no changes holds nothing, so nothing ends it: remove maintenance", "maintenance"},
-		"again written":       {`{"name":"M","when_given":[{"rounds":1}],"again":"ignored"}`, "again: a status with no changes holds nothing, so every giving does its when_given: remove again", "again"},
-		"both written":        {`{"name":"M","when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`, "maintenance: a status with no changes holds nothing", "maintenance"},
+		"again written":       {`{"name":"M","when_given":[{"rounds":1}],"again":"refused"}`, "again: a status with no changes holds nothing, so every giving does its when_given: remove again", "again"},
+		"both written":        {`{"name":"M","when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`, "maintenance: a status with no changes holds nothing", "maintenance"},
 		"no name":             {`{"when_given":[{"rounds":1}]}`, "the status has no name", "name"},
 		"when_given empty":    {`{"name":"M","when_given":[]}`, "when_given: a status with no changes does something when given: write at least one act", "when_given"},
-		"changes empty":       {`{"name":"M","changes":[],"when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`, "changes: needs at least one change", "changes"},
+		"changes empty":       {`{"name":"M","changes":[],"when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`, "changes: needs at least one change", "changes"},
 	} {
 		s.Run(name, func() {
 			s.refused(tc.doc, tc.says)
@@ -847,8 +853,8 @@ func (s *statusSuite) TestTheTableSaysWhichWordsGoWithChanges() {
 			written = strings.Replace(march, `"when_given"`, `"maintenance":[{"ends_on":"run"}],"when_given"`, 1)
 		case "again":
 			missing = strings.Replace(cook, `,
- "again":"ignored"`, ``, 1)
-			written = strings.Replace(march, `"when_given"`, `"again":"ignored","when_given"`, 1)
+ "again":"refused"`, ``, 1)
+			written = strings.Replace(march, `"when_given"`, `"again":"refused","when_given"`, 1)
 		}
 		s.NotEqual(cook, missing, word)
 		s.refused(missing, "the status has no "+word)

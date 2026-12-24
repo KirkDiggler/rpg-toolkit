@@ -9,11 +9,11 @@ import "testing"
 
 const (
 	// dazed ends at a rest, or when its holder takes damage.
-	dazed = `{"name":"Dazed","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"rest"},{"ends_on":"damaged"}],"again":"ignored"}`
+	dazed = `{"name":"Dazed","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"rest"},{"ends_on":"damaged"}],"again":"refused"}`
 	// asleep is held until a rest, until its holder takes damage, or until its
 	// holder is given shaken. Its disadvantage on saving throws stands in for
 	// what a sleeper cannot do, which is a later piece.
-	asleep = `{"name":"Asleep","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_on":"damaged"},{"ends_when_given":"shaken"}],"again":"ignored"}`
+	asleep = `{"name":"Asleep","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_on":"damaged"},{"ends_when_given":"shaken"}],"again":"refused"}`
 	// shaken is a name only, and ends at its holder's next turn.
 	shaken = `{"name":"Shaken","maintenance":[{"ends_on":"next turn"}]}`
 )
@@ -42,9 +42,9 @@ func TestStoryAsleepUntilDamagedOrShaken(t *testing.T) {
 const (
 	// asleepComposed takes away everything a sleeper cannot do; it ends at a
 	// rest, when its holder takes damage, or when its holder is given shaken.
-	asleepComposed = `{"name":"Asleep","changes":[{"cannot":["move","act","notice","speak"]}],"maintenance":[{"ends_on":"rest"},{"ends_on":"damaged"},{"ends_when_given":"shaken"}],"again":"ignored"}`
+	asleepComposed = `{"name":"Asleep","changes":[{"cannot":["move","act","notice","speak"]}],"maintenance":[{"ends_on":"rest"},{"ends_on":"damaged"},{"ends_when_given":"shaken"}],"again":"refused"}`
 	// hushed takes away speaking only; it ends at a rest.
-	hushed = `{"name":"Hushed","changes":[{"cannot":["speak"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	hushed = `{"name":"Hushed","changes":[{"cannot":["speak"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 )
 
 // ASLEEP, COMPOSED: it takes the four things away, and the sheet says so.

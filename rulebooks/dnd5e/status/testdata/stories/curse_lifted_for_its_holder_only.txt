@@ -1,20 +1,20 @@
 Alice and Bob are both cursed. Bob is given the blessing: only Bob's curse is lifted.
 
 Alice is given Cursed.
-  Cursed: disadvantage on attacks. It ends when its holder is given blessing-of-kathy. A second giving is ignored.
+  Cursed: disadvantage on attacks. It ends when its holder is given blessing-of-kathy. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds:
     Cursed: disadvantage on attacks. Ends when its holder is given blessing-of-kathy.
   Bob holds: nothing.
 Bob is given Cursed.
-  Cursed: disadvantage on attacks. It ends when its holder is given blessing-of-kathy. A second giving is ignored.
+  Cursed: disadvantage on attacks. It ends when its holder is given blessing-of-kathy. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds:
     Cursed: disadvantage on attacks. Ends when its holder is given blessing-of-kathy.
   Bob holds:
     Cursed: disadvantage on attacks. Ends when its holder is given blessing-of-kathy.
 Bob is given Blessing of Kathy.
-  Blessing of Kathy: advantage on saving throws. It ends when the run ends. A second giving is ignored.
+  Blessing of Kathy: advantage on saving throws. It ends when the run ends. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Cursed ends on Bob: its holder was given blessing-of-kathy.
   Alice holds:

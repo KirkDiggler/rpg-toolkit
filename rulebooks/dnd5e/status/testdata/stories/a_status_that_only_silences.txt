@@ -1,7 +1,7 @@
 Hushed takes away speaking and nothing else; the bench asks the sheet, and a rest ends it.
 
 Alice is given Hushed.
-  Hushed: cannot speak. It ends at the next rest. A second giving is ignored.
+  Hushed: cannot speak. It ends at the next rest. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds:
     Hushed: cannot speak. Ends at a rest.

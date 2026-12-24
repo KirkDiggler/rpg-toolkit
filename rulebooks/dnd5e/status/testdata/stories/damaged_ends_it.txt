@@ -1,7 +1,7 @@
 Dazed ends when its holder takes damage: another's damage and a hit for nothing leave it held; damage that lands on Alice ends it.
 
 Alice is given Dazed.
-  Dazed: disadvantage on attacks. It ends at the next rest, or ends when its holder takes damage. A second giving is ignored.
+  Dazed: disadvantage on attacks. It ends at the next rest, or ends when its holder takes damage. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds:
     Dazed: disadvantage on attacks. Ends at a rest, or when its holder takes damage.

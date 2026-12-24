@@ -1,7 +1,7 @@
 Drunk's turns halve when Alice is knocked prone, a condition of the rules: 8 become 4, once.
 
 Alice is given Drunk for 8 of Alice's turns.
-  Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given prone, the turns it has left are halved, an odd number rounding down, and with one left it ends. A second giving is ignored.
+  Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given prone, the turns it has left are halved, an odd number rounding down, and with one left it ends. A second giving is refused while it is held.
   It counts its own turn ends: 8.
   Each time its holder is given prone, it halves the turns it has left.
   Alice holds:

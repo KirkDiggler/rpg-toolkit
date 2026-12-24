@@ -46,7 +46,7 @@ func compileStatusDoc(change, rule string) string {
 	if rule == "" {
 		rule = `{"ends_on":"rest"}`
 	}
-	return fmt.Sprintf(`{"name":"Worded","changes":[%s],"maintenance":[%s],"again":"ignored"}`, change, rule)
+	return fmt.Sprintf(`{"name":"Worded","changes":[%s],"maintenance":[%s],"again":"refused"}`, change, rule)
 }
 
 // effectNamed is the effect of st called name.
@@ -106,12 +106,16 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 			s.Equal(status.Effect{Name: "when_given", On: subjects(effects.Taken), Do: []status.Do{status.Heal{Amount: 3}}},
 				s.effectNamed(st, "when_given"))
 		}}
-	c["again/again=ignored"] = compileStatusWordCase{doc: plain, check: func(st, _ status.Status, _ *status.CompileStatusOutput) {
+	c["again/again=refused"] = compileStatusWordCase{doc: plain, check: func(st, _ status.Status, _ *status.CompileStatusOutput) {
 		s.Equal(effects.Ignore, st.Again)
 	}}
-	c["again/again=starts over"] = compileStatusWordCase{doc: strings.Replace(plain, `"ignored"`, `"starts over"`, 1),
+	c["again/again=starts over"] = compileStatusWordCase{doc: strings.Replace(plain, `"refused"`, `"starts over"`, 1),
 		check: func(st, _ status.Status, _ *status.CompileStatusOutput) { s.Equal(effects.Replace, st.Again) }}
-	c["status/kept_by=giver"] = compileStatusWordCase{doc: `{"name":"Worded","kept_by":"giver","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`,
+	c["again/again=stacks"] = compileStatusWordCase{doc: strings.Replace(plain, `"refused"`, `"stacks"`, 1),
+		check: func(st, _ status.Status, _ *status.CompileStatusOutput) { s.Equal(effects.Stack, st.Again) }}
+	c["again/again=one applies"] = compileStatusWordCase{doc: strings.Replace(plain, `"refused"`, `"one applies"`, 1),
+		check: func(st, _ status.Status, _ *status.CompileStatusOutput) { s.Equal(effects.Overlap, st.Again) }}
+	c["status/kept_by=giver"] = compileStatusWordCase{doc: `{"name":"Worded","kept_by":"giver","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`,
 		check: func(st, keeper status.Status, out *status.CompileStatusOutput) {
 			s.Equal("authored"+status.KeptSuffix, out.KeeperID)
 			s.Empty(st.Ends, "the receiver's status ends only with its link")
@@ -256,7 +260,7 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 	c["save when/ends_on=success"] = c["save when/on=damaged"]
 	c["save when/ends_on=failure"] = c["maintenance rule/save_when"]
 	given := func(act string, want ...status.Do) compileStatusWordCase {
-		return compileStatusWordCase{doc: fmt.Sprintf(`{"name":"Worded","changes":[{"advantage":"checks"}],"when_given":[%s],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`, act),
+		return compileStatusWordCase{doc: fmt.Sprintf(`{"name":"Worded","changes":[{"advantage":"checks"}],"when_given":[%s],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`, act),
 			check: func(st, _ status.Status, _ *status.CompileStatusOutput) {
 				s.False(st.Fleeting)
 				s.Equal(status.Effect{Name: "when_given", On: subjects(effects.Taken), Do: want}, s.effectNamed(st, "when_given"))

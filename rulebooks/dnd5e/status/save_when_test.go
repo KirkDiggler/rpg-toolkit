@@ -17,13 +17,13 @@ const (
 	// bardsSongDoc is Kathy's song: kept by its giver, one at a time in the group
 	// song, a Charisma saving throw of 10 or half the damage when it takes damage, a failure
 	// ends it, and it ends when dropped to zero.
-	bardsSongDoc = `{"name":"Kathy's song","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"one_at_a_time":"song"},{"save_when":{"on":"damaged","ability":"charisma","dc":"half the damage","ends_on":"failure"}},{"ends_on":"dropped to zero"}],"again":"ignored"}`
+	bardsSongDoc = `{"name":"Kathy's song","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"one_at_a_time":"song"},{"save_when":{"on":"damaged","ability":"charisma","dc":"half the damage","ends_on":"failure"}},{"ends_on":"dropped to zero"}],"again":"refused"}`
 	// fearDoc ends on a success when its holder takes damage (a Wisdom save of 12).
-	fearDoc = `{"name":"Fear","changes":[{"disadvantage":"attacks"}],"maintenance":[{"save_when":{"on":"damaged","ability":"wisdom","dc":12,"ends_on":"success"}}],"again":"ignored"}`
+	fearDoc = `{"name":"Fear","changes":[{"disadvantage":"attacks"}],"maintenance":[{"save_when":{"on":"damaged","ability":"wisdom","dc":12,"ends_on":"success"}}],"again":"refused"}`
 	// fearLibrary is what Compile gives it.
 	fearLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"fear":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"save-when","part":"save-when"}],"name":"Fear"}},"parts":{"change-0":{"kind":"disadvantage","params":{"on":"attack","side":"by_holder"}},"save-when":{"kind":"end_on_save","params":{"ability":"wis","dc":12,"ends_on":"success","on":"damaged"}}}}`
 	// dreadDoc asks at a turn's end and ends on a failure.
-	dreadDoc = `{"name":"Dread","changes":[{"disadvantage":"saves"}],"maintenance":[{"save_when":{"on":"turn ends","ability":"wisdom","dc":13,"ends_on":"failure"}},{"ends_on":"rest"}],"again":"ignored"}`
+	dreadDoc = `{"name":"Dread","changes":[{"disadvantage":"saves"}],"maintenance":[{"save_when":{"on":"turn ends","ability":"wisdom","dc":13,"ends_on":"failure"}},{"ends_on":"rest"}],"again":"refused"}`
 )
 
 // 5. THE WORD COMPILES TO THE PART THAT ASKS, by exact library text, for two combinations.
@@ -41,7 +41,7 @@ func (s *statusSuite) TestTheSaveWhenWordCompilesToTheAskingPart() {
 func (s *statusSuite) TestTheSaveWhenWordIsRefusedByItsSentences() {
 	const bad = `status: not a status this engine can run: `
 	write := func(rules string) string {
-		return `{"name":"Fear","changes":[{"disadvantage":"attacks"}],"maintenance":[` + rules + `],"again":"ignored"}`
+		return `{"name":"Fear","changes":[{"disadvantage":"attacks"}],"maintenance":[` + rules + `],"again":"refused"}`
 	}
 	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "fear", Status: json.RawMessage(fearDoc)})
 	s.Require().NoError(err, "the word with every field compiles")
@@ -75,11 +75,11 @@ func (s *statusSuite) TestTheSaveWhenWordIsRefusedByItsSentences() {
 func (s *statusSuite) TestASaveWhenStatusSaysItself() {
 	song, err := status.Say(&status.SayInput{AllowUnreleased: true, ID: "kathys-song", Status: json.RawMessage(bardsSongDoc)})
 	s.Require().NoError(err)
-	s.Equal("Kathy's song: advantage on saving throws. It ends when the holder drops to zero hit points. A new giving of the group song by the same keeper replaces it. When its holder takes damage, it asks its holder for a charisma saving throw against 10 or half the damage, the higher, and a failure ends it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.", song.Sentence)
+	s.Equal("Kathy's song: advantage on saving throws. It ends when the holder drops to zero hit points. A new giving of the group song by the same keeper replaces it. When its holder takes damage, it asks its holder for a charisma saving throw against 10 or half the damage, the higher, and a failure ends it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.", song.Sentence)
 
 	fear, err := status.Say(&status.SayInput{AllowUnreleased: true, ID: "fear", Status: json.RawMessage(fearDoc)})
 	s.Require().NoError(err)
-	s.Equal("Fear: disadvantage on attacks. When its holder takes damage, it asks its holder for a wisdom saving throw against 12, and a success ends it. A second giving is ignored.", fear.Sentence)
+	s.Equal("Fear: disadvantage on attacks. When its holder takes damage, it asks its holder for a wisdom saving throw against 12, and a success ends it. A second giving is refused while it is held.", fear.Sentence)
 }
 
 // A TURN-END COMBINATION, asked at the end of the holder's turn, a failure ends it.

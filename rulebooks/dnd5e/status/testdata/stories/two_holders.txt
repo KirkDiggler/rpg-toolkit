@@ -1,13 +1,13 @@
 The same status on two people: when Bob rests, only Bob's ends.
 
 Alice is given Drunk.
-  Drunk: disadvantage on attacks. It ends at the next rest. A second giving is ignored.
+  Drunk: disadvantage on attacks. It ends at the next rest. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds:
     Drunk: disadvantage on attacks. Ends at a rest.
   Bob holds: nothing.
 Bob is given Drunk.
-  Drunk: disadvantage on attacks. It ends at the next rest. A second giving is ignored.
+  Drunk: disadvantage on attacks. It ends at the next rest. A second giving is refused while it is held.
   Nothing in it counts for itself.
   Alice holds:
     Drunk: disadvantage on attacks. Ends at a rest.

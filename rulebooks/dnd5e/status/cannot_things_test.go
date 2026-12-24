@@ -14,13 +14,13 @@ import (
 
 const (
 	// sleeperDoc takes away all four things; it ends at a rest.
-	sleeperDoc = `{"name":"Asleep","changes":[{"cannot":["move","act","notice","speak"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	sleeperDoc = `{"name":"Asleep","changes":[{"cannot":["move","act","notice","speak"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 	// sleeperLibrary is the whole library Compile gives it.
 	sleeperLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"asleep":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"ends-0","part":"ends-0"}],"name":"Asleep"}},"parts":{"change-0":{"kind":"cannot","params":{"what":["move","act","notice","speak"]}},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}}}}`
 )
 
 func (s *statusSuite) cannotDoc(what string) string {
-	return `{"name":"Asleep","changes":[{"cannot":` + what + `}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	return `{"name":"Asleep","changes":[{"cannot":` + what + `}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 }
 
 // Each new thing, and all four, compile to the part by its exact parameter text.
@@ -64,5 +64,5 @@ func (s *statusSuite) TestCannotIsRefusedByItsSentenceNowListingFourThings() {
 func (s *statusSuite) TestCannotAllFourSaysItself() {
 	out, err := s.say("asleep", sleeperDoc)
 	s.Require().NoError(err)
-	s.Equal("Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. It ends at the next rest. A second giving is ignored.", out.Sentence)
+	s.Equal("Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. It ends at the next rest. A second giving is refused while it is held.", out.Sentence)
 }

@@ -1,7 +1,7 @@
 Saving and loading preserves both waiting and counting, without sending another message.
 
 Alice is given Drunk.
-  Drunk: disadvantage on saving throws. It ends at the next rest, or ends 4 rounds after its holder is given coffee. A second giving is ignored.
+  Drunk: disadvantage on saving throws. It ends at the next rest, or ends 4 rounds after its holder is given coffee. A second giving is refused while it is held.
   It waits for its holder to be given coffee, then asks world time to count 4 rounds.
   Alice holds:
     Drunk: disadvantage on saving throws. Ends at a rest, or 4 rounds after its holder is given coffee (the world counts them; it keeps no count itself).

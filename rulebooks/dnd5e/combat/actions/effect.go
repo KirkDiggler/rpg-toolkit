@@ -57,10 +57,10 @@ type EffectProfile struct {
 //   - a rulebook status, by its id alone (Defined left out), with the numbers
 //     and words its holes need in With: raging's "damage_bonus", inspired's
 //     "die". The game's statuses hold its definition, its rounds and what a
-//     second giving does, so Rounds and Again are left out; a giving the
+//     second giving does, so Rounds is left out; a giving the
 //     game cannot fill is refused when it is given (status.Game.Give);
-//   - a status an author defined, which carries its whole block in Defined,
-//     with Rounds and Again from the author's words.
+//   - a status an author defined, which carries its whole block in Defined
+//     (its again among its words), with Rounds from the author's until.
 type StatusGiving struct {
 	// ID is the status's id: a rulebook status's bare id ("raging"), or the
 	// id an author's definition is held under.
@@ -75,13 +75,11 @@ type StatusGiving struct {
 	// status has no hole the description can fill.
 	With map[string]any `json:"with,omitempty"`
 	// Rounds is how many rounds this giving lasts; left out when the status
-	// ends only as it states itself, and always for a rulebook status.
+	// ends only as it states itself, and always for a rulebook status. What
+	// a second giving does is the status's own again: a rulebook status's
+	// in the game, an author's in Defined (status.Game.AgainOf,
+	// status.Game.RefusesGiving); the giving does not say it.
 	Rounds int `json:"rounds,omitempty"`
-	// Again is what a second giving of the status does, from the status's own
-	// answer; left out when it is [StatusAgainIgnored], the answer a thing
-	// stored before the word was written has, and always for a rulebook
-	// status.
-	Again StatusAgain `json:"again,omitempty"`
 }
 
 // Rulebook reports whether this giving names a rulebook status by id: it
@@ -156,17 +154,6 @@ func wholeNumbers(v any) any {
 type GivesStatus interface {
 	StatusGiven() EffectProfile
 }
-
-// StatusAgain is what giving a status to someone who already holds it does.
-type StatusAgain string
-
-const (
-	// StatusAgainIgnored is the zero value: the second giving does nothing.
-	StatusAgainIgnored StatusAgain = ""
-	// StatusAgainStartsOver makes the second giving a giving: what the status
-	// does when given is done again, and its count of rounds starts over.
-	StatusAgainStartsOver StatusAgain = "starts over"
-)
 
 // Clone returns a copy that shares no byte, map or list with the original.
 func (g StatusGiving) Clone() StatusGiving {
@@ -269,9 +256,6 @@ func (g StatusGiving) validate() error {
 	if g.Rulebook() {
 		if g.Rounds != 0 {
 			return fmt.Errorf("effect status %q is invalid: it carries no definition, so it names a rulebook status, which counts its own rounds: rounds is left out", g.ID)
-		}
-		if g.Again != StatusAgainIgnored {
-			return fmt.Errorf("effect status %q is invalid: it carries no definition, so it names a rulebook status, which says its own again: again is left out", g.ID)
 		}
 	}
 	for name := range g.With {

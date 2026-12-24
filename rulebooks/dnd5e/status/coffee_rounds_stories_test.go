@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	drunkAfterRounds  = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_after_given":{"status":"coffee","rounds":4}}],"again":"ignored"}`
-	drunkHalvesRounds = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"rounds_halve_when_given":"coffee"}],"again":"ignored"}`
-	drunkBothRounds   = `{"name":"Drunk","changes":[{"disadvantage":"saves"},{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"rest"},{"ends_after_given":{"status":"coffee","rounds":4}},{"rounds_halve_when_given":"coffee"}],"again":"ignored"}`
+	drunkAfterRounds  = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_after_given":{"status":"coffee","rounds":4}}],"again":"refused"}`
+	drunkHalvesRounds = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"rounds_halve_when_given":"coffee"}],"again":"refused"}`
+	drunkBothRounds   = `{"name":"Drunk","changes":[{"disadvantage":"saves"},{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"rest"},{"ends_after_given":{"status":"coffee","rounds":4}},{"rounds_halve_when_given":"coffee"}],"again":"refused"}`
 )
 
 type storyRoundKey struct{ holder, application, count string }

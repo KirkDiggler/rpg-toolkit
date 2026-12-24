@@ -21,7 +21,7 @@ func (s *statusSuite) TestANameOnlyStatusCompilesToAHeldMark() {
 	s.False(out.HoldsNothing, "a mark is held: it has a definition")
 	s.Equal("drunk", out.DefinitionID)
 	s.Equal("Drunk (placeholder)", out.Name)
-	s.Equal(status.AgainIgnored, out.Again, "a second giving of a mark is already held")
+	s.Equal(status.AgainRefused, out.Again, "a second giving of a mark is already held")
 	s.Empty(out.WhenGiven)
 	s.Contains(string(out.Library), `"ends-0"`, "it ends at the end its author wrote")
 	s.NotContains(string(out.Library), `"change-0"`, "and changes nothing")
@@ -49,5 +49,5 @@ func (s *statusSuite) TestAMarkSaysItselfInWords() {
 	out, err := s.say("drunk", drunkMark)
 	s.Require().NoError(err)
 	s.Equal("Drunk (placeholder)", out.Name)
-	s.Equal("Drunk (placeholder): changes nothing while it is held. It ends at the next rest. A second giving is ignored.", out.Sentence)
+	s.Equal("Drunk (placeholder): changes nothing while it is held. It ends at the next rest. A second giving is refused while it is held.", out.Sentence)
 }

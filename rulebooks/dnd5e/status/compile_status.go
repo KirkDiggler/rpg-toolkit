@@ -16,6 +16,15 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 )
 
+// leafAgain is the leaf's again for a. An again not in the table is no
+// again; the compiler never writes one.
+var leafAgain = map[Again]effects.Again{
+	AgainRefused:    effects.Ignore,
+	AgainStartsOver: effects.Replace,
+	AgainStacks:     effects.Stack,
+	AgainOneApplies: effects.Overlap,
+}
+
 // ErrStatusGap is wrapped, beside [ErrBadStatus], by a refusal of
 // [CompileStatus] for a word the author may write and the new status shape
 // cannot yet say. The message names the word's path and the missing piece.
@@ -165,9 +174,10 @@ type CompileStatusOutput struct {
 // rounding down (an amount "half", in a drain only), and an ending on
 // given at one turn left, as given.
 //
-// The words map as follows. name is the Title. again "ignored" is
-// [effects.Ignore] and "starts over" [effects.Replace] (Taken is heard
-// again, so when_given acts and a giving's counts start over). A status
+// The words map as follows. name is the Title. again "refused" is
+// [effects.Ignore], "starts over" [effects.Replace] (Taken is heard
+// again, so when_given acts and a giving's counts start over), "stacks"
+// [effects.Stack] and "one applies" [effects.Overlap]. A status
 // that holds nothing is Fleeting. when_given is one effect on Taken, its
 // acts as [Heal], [Show] on the screen, [Pass] and [Relocate] steps. Each
 // change is one effect: advantage and disadvantage a [Mode] on check, save,
@@ -259,10 +269,7 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 	out := &CompileStatusOutput{Name: c.name, Site: map[string]json.RawMessage{}}
 	held := Status{Title: c.name, Fleeting: c.holdsNothing}
 	if !c.holdsNothing {
-		held.Again = effects.Ignore
-		if c.again == AgainStartsOver {
-			held.Again = effects.Replace
-		}
+		held.Again = leafAgain[c.again]
 	}
 	if acts := c.acts(); len(acts) > 0 {
 		held.Effects = append(held.Effects, Effect{Name: wordWhenGiven, On: []effects.Subject{effects.Taken}, Do: acts})

@@ -36,7 +36,7 @@ func (s *statusSuite) TestAPartSaysWhatTheAuthorsRowSays() {
 	docs = append(docs, `{"resistance":["fire"]}`, `{"resistance":["fire","cold"]}`, `{"damage":2}`, `{"damage":-1,"when":{"ability":"strength"}}`,
 		`{"max_hit_points":5}`, `{"initiative":3}`, `{"cannot":["move"]}`)
 	for _, change := range docs {
-		doc := `{"name":"Said","changes":[` + change + `],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+		doc := `{"name":"Said","changes":[` + change + `],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 		said, err := s.say("said", doc)
 		s.Require().NoError(err, change)
 		compiled, err := status.Compile(&status.CompileInput{ID: "said", Status: json.RawMessage(doc)})
