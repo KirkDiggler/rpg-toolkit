@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -63,10 +62,9 @@ func (s *StatusOfferWindowSuite) fighterAndSkeleton() *session.Manager {
 // statusesOnly strips every condition the launch gave, from the fighter's
 // stored sheet and the skeleton's spawned one, so every call takes the
 // statuses path (until the flip, creatures hold both, and a call that meets a
-// condition runs legacy). The statuses they hold stay, and the fighter is
-// given the opportunity attack as a status by hand: its giving at creation is
-// the character draft's and the NPC mint's (session-plan P-rows), not built
-// yet.
+// condition runs legacy). The statuses they hold stay, the fighter's
+// opportunity attack among them: her fixture is born holding it, as a created
+// character is.
 func (s *StatusOfferWindowSuite) statusesOnly() { s.statusesOnlyFor("fighter") }
 
 // statusesOnlyFor is [StatusOfferWindowSuite.statusesOnly] for the seated
@@ -77,7 +75,6 @@ func (s *StatusOfferWindowSuite) statusesOnlyFor(characters ...string) {
 		stored, err := s.rw.characters.GetCharacter(ctx, id)
 		s.Require().NoError(err)
 		stored.Conditions = nil
-		stored.Statuses = append(stored.Statuses, status.FreeReactions()...)
 		s.Require().NoError(s.rw.characters.SaveCharacter(ctx, stored))
 	}
 	data, err := s.rw.sessions.GetSession(ctx, "sess")

@@ -10,17 +10,21 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// createdStatuses is what a character of class created at level 1 and
-// advanced to level holds, read from where creation reads it
-// (character.Draft.compileStatuses, then each level's grants): its class's
-// level-1 grant statuses, every combatant's free reactions
-// ([status.FreeReactions]), then the grants of each later level, each id
-// once, given on the rulebook's game. A chosen fighting style or domain is
-// the fixture's own claim and is not given here.
+// createdStatuses MIRRORS CREATION: it is what a character of class
+// created at level 1 and advanced to level holds, built only from the root's
+// own exported tables and givers, with no id written here. It mirrors
+// character.Draft.compileStatuses (the class's level-1 grant statuses from
+// [classes.GetGrantsForLevel], then [status.FreeReactions]) followed by
+// character.Character.buildGrantedStatuses for each later level (that
+// level's grants from the same table, an id already held left out, as
+// withoutHeld does), each given on [status.RulebookGame] as giveStatuses
+// gives it. Both root functions are unexported and finalizing a draft needs
+// a bus this module may not import, so this mirror is the closest a session
+// test can come.
 //
-// Until the flip a hand-built fixture holds these beside its conditions,
-// as a created character does; TestTheFixturesHoldWhatCreationGives keeps
-// the two from drifting.
+// What creation also gives and this does not: a chosen fighting style's
+// status and a cleric domain's reaction, whose uses come from a rule
+// (clericUses) session would have to restate. No fixture here claims either.
 func createdStatuses(class classes.Class, level int) []status.Data {
 	givings := make([]classes.StatusRef, 0)
 	for _, grant := range classes.GetGrantsForLevel(class, 1) {

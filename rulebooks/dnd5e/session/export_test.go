@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/record"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -446,7 +445,3 @@ func CreatedStatusesForTest(class classes.Class, level int) []status.Data {
 
 // FreeStatusesForTest is freeStatuses for the external fixtures.
 func FreeStatusesForTest() []status.Data { return freeStatuses() }
-
-// StrikeFixtureFighterForTest is strikeFixtureFighter, for the fixtures'
-// guard against drifting from creation.
-func StrikeFixtureFighterForTest(id string) *character.Data { return strikeFixtureFighter(id) }
