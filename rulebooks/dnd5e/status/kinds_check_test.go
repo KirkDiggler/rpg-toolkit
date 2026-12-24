@@ -78,6 +78,24 @@ func (s *GameCheckSuite) TestTheThreeRefusals() {
 	}, messages(g.Check()))
 }
 
+// A hand-written offer carries the words a player is shown: an offer with
+// no label, or no sentence, is refused, naming the status and the offer.
+func (s *GameCheckSuite) TestAWordlessOfferIsRefused() {
+	g := siteGame(s.T(), `{
+	  "parry": {"again": "replace", "effects": [
+	    {"on": ["attack"], "do": [{"kind": "offer", "to": "holder", "for": "parry"}]},
+	    {"on": ["hit"], "do": [{"kind": "offer", "to": "holder", "for": "riposte", "label": "Riposte"}]},
+	    {"on": ["damage"], "do": [{"kind": "offer", "to": "holder", "for": "duck", "says": "Duck under the blow?"}]},
+	    {"on": ["choice"], "when": [{"for": ["parry", "riposte", "duck"], "choice": ["yes"]}], "do": [{"kind": "bonus", "amount": 1}]}]}
+	}`)
+	s.Equal([]string{
+		`parry: effect 0 offers "parry" with no label: a player is shown the offer's words, never its for`,
+		`parry: effect 0 offers "parry" with no says: a player is shown the offer's words, never its for`,
+		`parry: effect 1 offers "riposte" with no says: a player is shown the offer's words, never its for`,
+		`parry: effect 2 offers "duck" with no label: a player is shown the offer's words, never its for`,
+	}, messages(g.Check()))
+}
+
 // A roll is heard by an ending as well as by an effect.
 func (s *GameCheckSuite) TestARollHeardByAnEnding() {
 	g := siteGame(s.T(), `{

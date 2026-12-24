@@ -335,7 +335,8 @@ type written struct {
 // names a resource the other status does not have; an "apply" whose "with"
 // leaves one of the given status's holes empty (other than "$giver", see
 // [GiverHole]) or fills one it does not have; an "offer", "save" or "roll"
-// whose answer no effect or ending of the same status hears; and an
+// whose answer no effect or ending of the same status hears; an "offer"
+// with no "label" or no "says", the words a player is shown; and an
 // "offer" whose cost names a status or a resource that is not there (a
 // cost on [TurnCost] needs no status, and may name only its four
 // resources); and an
@@ -446,6 +447,11 @@ func (g *Game) check(ids []string) []error {
 						bad("effect %d asks for a roll for %q, and nothing here hears the result", i, do["for"])
 					}
 				case "offer":
+					for _, words := range []string{"label", "says"} {
+						if said, _ := do[words].(string); said == "" {
+							bad("effect %d offers %q with no %s: a player is shown the offer's words, never its for", i, do["for"], words)
+						}
+					}
 					if !w.hears(Choice, do["for"], FacetChoice, Yes) {
 						bad("effect %d offers %q, and nothing here hears a yes", i, do["for"])
 						continue

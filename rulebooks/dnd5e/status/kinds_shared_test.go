@@ -26,7 +26,8 @@ func (s *SharedPoolSuite) TestPaladin() {
 		given(s.T(), g, "divine-smite", nil), given(s.T(), g, "shield-of-faith", nil)}
 	slots := func() int { return paladin[0].Resources["slots"].Have }
 	hit := event(status.Damage, facts{status.FacetWeapon: status.Yes})
-	smite := status.Offer{To: "holder", For: "divine-smite", Costs: effects.Cost{"spell-slots": {"slots": 1}}}
+	smite := status.Offer{To: "holder", For: "divine-smite", Costs: effects.Cost{"spell-slots": {"slots": 1}},
+		Label: "Divine Smite", Says: "Use Divine Smite?"}
 
 	dos, paladin := paladin.Fire(hit)
 	s.Equal([]status.Offer{smite}, status.Of[status.Offer](dos), "the paladin hits")

@@ -90,7 +90,7 @@ var (
 			{
 				Name: "offer", On: []effects.Subject{status.Rolled},
 				When: []effects.When{{status.FacetRollKind: {status.RollCheck}}},
-				Do:   []status.Do{status.Offer{To: "holder", For: "guidance"}},
+				Do:   []status.Do{status.Offer{To: "holder", For: "guidance", Label: "Guidance", Says: "Add your Guidance die to this ability check."}},
 			},
 			{
 				// The yes spends the die: a cost on the offer would empty
@@ -194,7 +194,7 @@ func (s *ConditionsAsGoSuite) TestAsleep() {
 
 func (s *ConditionsAsGoSuite) TestGuidance() {
 	cleric := status.Held{given(s.T(), s.game, "guided", nil)}
-	guidance := status.Offer{To: "holder", For: "guidance"}
+	guidance := status.Offer{To: "holder", For: "guidance", Label: "Guidance", Says: "Add your Guidance die to this ability check."}
 
 	s.Empty(asked(cleric, event(status.Rolled, facts{status.FacetRollKind: status.RollSave})), "not on a save")
 	s.Equal([]status.Do{guidance}, asked(cleric, event(status.Rolled, facts{status.FacetRollKind: status.RollCheck,
