@@ -346,10 +346,19 @@ func (s *StrikeCourierTestSuite) TestWrathOfTheStormAsksOnlyOneOffer() {
 	s.Equal("dex", out.Saved[0].Save.Ability)
 	s.Equal(13, out.Saved[0].Save.DC)
 	s.False(out.Saved[0].Save.Succeeded)
+	s.Require().Len(o.StatusDamage, 1, "the storm's damage is told on the strike")
+	storm := o.StatusDamage[0]
+	s.Equal(status.RefOf("wrath_of_the_storm").String(), storm.Status)
+	s.Equal(allyID, storm.By)
+	s.Equal(heroID, storm.TargetID)
+	s.Equal(10, storm.Damage)
+	s.NotEmpty(storm.DamageComponents)
 
 	s.roll(15, 18, 4, 6, 3)
-	_, out = s.strikeAt(s.strike(), s.member(heroID), s.reacting(allyID, wrath), s.member(courierClericID))
+	o, out = s.strikeAt(s.strike(), s.member(heroID), s.reacting(allyID, wrath), s.member(courierClericID))
 	s.Equal(9, hitPointsOf(out, heroID), "a made save takes half of 10")
+	s.Require().Len(o.StatusDamage, 1)
+	s.Equal(5, o.StatusDamage[0].Damage, "the halving is on the strike's record too")
 }
 
 // TestAnUnplacedProtectorRefusesTheAttack: protection measures the target
