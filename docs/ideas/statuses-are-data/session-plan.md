@@ -526,6 +526,7 @@ imports); the whole suite.
 | session spine | S1 → S2 | `data.go`, `launch.go`, `statuses*.go`, `land.go`, `given.go` | S3 (after S1) |
 | reading | S3, then S4 | the S3 list; `entities.go` | S2, S5 |
 | pauses | S5 → S6 | `window.go`, `attack.go`, `landings.go`, `react.go`, `information.go`, `effects.go` | S2, S3 |
+| root flip | M1, M2, M3 → M4 → M5; M6 last | `character`, `monster`, `monstertraits`, `combat`, `combatabilities`, `weapons` | C0 first; R1–R7 beside |
 | deletion | S7 | all of the above | last |
 
 Against the courier: S1 needs only R2 (pushed) and can start now. S2 after
@@ -539,7 +540,231 @@ Session therefore adopts the C1/C2 pins in S3/S4 only after the courier
 branch has flipped the doors those tests reach (R6 for an attack, R10 for a
 turn, R12 for a move); before then, session tests give statuses by hand
 where a door is flipped and keep condition fixtures where it is not. The
-walk (plan task 7) runs on all heads together.
+walk (plan task 7) runs on all heads together. **This misses the root
+module's own readers**: see "The root module's own flip" below, which
+replaces this paragraph's order for C1/C2 pins.
+
+## The root module's own flip
+
+"The one flip" above covers resolution's doors and session's pins. It
+missed the root module (`rulebooks/dnd5e` minus its nested `encounter`,
+`resolution` and `session` modules). Readers inside it still read the old
+conditions. The creation worker measured this on
+`origin/feat/status-creation` `8be731ca`:
+- with Finalize giving no conditions, 25 `character` tests fail;
+- with `AddTraitData` a no-op, tests fail in `monster`, `monster/monsters`
+  and `monstertraits`.
+
+C1/C2 are therefore pushed additive: creatures hold statuses beside the
+old conditions and trait blobs. R2's guard refuses a creature holding
+both at every door, and by the per-call shape (decided since: statuses
+when any participant holds statuses, legacy otherwise, a mixed cast
+refused both ways) no door can take such a creature. Nothing can be walked
+until the root module stops giving conditions, and it cannot stop until
+its own readers read statuses.
+
+The way through: **move every reader first, while creatures hold both**.
+A reader moved to statuses gives the same answer on a creature holding
+both, so its behaviour test stays green unchanged. The flip commit then
+only stops giving conditions and deletes what tested the old machinery.
+
+### Every root reader of conditions, and what it reads instead
+
+Non-test files in the root module, outside `conditions`, `effects` (the
+rulebook's) and `status`, that import `conditions` or name
+`ConditionBehavior`, the condition topics or `ACChain`, at `8be731ca`.
+The list comes from a grep, checked against the seams survey's
+by-package list.
+
+| file | reads today | reads instead | task |
+|---|---|---|---|
+| `character/character.go` `EffectiveAC` | `combat.ACChain` folded over attached conditions | `SheetAC()` then `status.ReadSheet(held, facts).ArmorClass` (C0 extended: `ArmorClassOf` over the `armor_class` answers, with the sheet's own facts `armored`, `shield` and numbers) | M1 |
+| `character/character.go` cannot, seen-as, initiative, max HP, concentration, `DescribeSelectedRollContributions` | `CannotMove/Act/Notice/Speak`, `SeenAs`, `Initiative`, `HitPointMaximumBonus`, `ConcentrationHeld`, the selection | `ReadSheet` (`Cannot`, `Seen`, `Initiative`, `MaxHitPoints`), `status.Find(.., "concentrating")`; the selection per Q9 | M1 |
+| `character/character.go` storage, apply/remove on `ConditionApplied/Removed/StateChangedTopic`, `ConditionAddressOf`, `ConditionRemovalMatches` | the bus | `Statuses()` (built), `RemoveStatus(status.Data)`; changes come back as values from the door, written by the host | M5 deletes the bus half |
+| `character/sheet_keeper.go` | subscribes the sheet to the three topics | nothing | M5 deletes |
+| `character/load.go` `loadEffects`, `RollerBinder` | condition blobs by ref, bound to a roller | statuses only (`Data.Statuses`); no roller | M5 |
+| `character/draft.go` `compileConditions`, `advance.go` | `CreateFromRef`, `FreeReactions`, `ConditionAppliedTopic` | `compileStatuses` (built, `status_givings.go`) | M5 deletes the condition half |
+| `character/attack_definition.go` | `WeaponAttackOverride` | `status.UseOf` over held answers | M1 |
+| `character/equipment_conditions.go` | conditions granted by equipment, `ConditionAddressOf` | the thing's `StatusGiving` given at equip, addressed by `(id, link)` with the item as link | M4 |
+| `character/spend_profile.go` | `IsMartialArtsWeapon` | `weapons.IsMonkWeapon` | M1 |
+| `character/status_view.go` | `DescribeCondition`, `LinkedCondition`, `MarkDetail` | held statuses: `TitleOf` over `RulebookGame()`, the giver from `With["giver"]`, `Have` for uses left | M3 |
+| sheet numbers (`TestSheetFactsSuite`'s subject) | the condition's own level field and the sheet asked through the frame | `Character.Numbers() map[string]int` *new*: class levels (`rogue_level`, `monk_level`, `barbarian_level`, `fighter_level`), `level`, ability modifiers (`con_mod`, `wis_mod`, …), `proficiency`. R1's facts maker reads it for the holder (contract C3, "which sheet") | M2 |
+| `monster/monster.go` | stored `[]ConditionBehavior`, `EffectiveAC`, cannot, seen-as, initiative | `Statuses()` (built); `EffectiveAC` and the rest as character, through `ReadSheet` | M1 |
+| `monster/spend_profile.go` | `HoldsRef(nimble_escape)` | statuses first (built, `8be731ca`); `status.Find` | M5 drops the old half |
+| `monster/load.go` | TurnStart, DamageReceived and condition topic subscriptions | nothing: the courier raises boundaries and damage | M5 deletes |
+| `monster/monsters/*.go` (6 files, plus `wolf.go`'s `ConditionBehavior`) | `Must{Immunity,Vulnerability,NimbleEscape}JSON` | `mustGive` (built, `statuses.go`) | M5 drops the blobs |
+| `monstertraits/loader.go`, `prepare.go` | `LoadJSON`, `RollerBinder`, attaching traits on the bus | nothing: no trait is attached; immunity, vulnerability and undead fortitude answer in the courier | M5 deletes the package's condition half (and the package, if nothing else is left: likely) |
+| `combat/ac.go` | `ACChain` | nothing once `EffectiveAC` reads statuses | M6 deletes |
+| `combat/combatant.go` `GetEffectiveAC` | `EffectiveAC` | unchanged (it calls the moved `EffectiveAC`) | M1 |
+| `combat/actions/attack.go`, `effect.go` | `EffectProfile.Condition *ConditionApplication` | `EffectProfile.Status` only | M4 |
+| `combat/actions/cast.go`, `information.go` | `effects.DescribeMaintenance`, `PartDeclaration` | the status's own words (`status.Say`, until words) | M4 (C4) |
+| `combatabilities/{dodge,disengage,help,hide}.go` | `New*Condition`/`CreateFromRef`, publish `ConditionAppliedTopic` | the ability's profile gives `dodging`, `disengaging`, `helped`, `hidden` by id; R9 carries it | M4 (C3 adds these four, missing from C3's file list) |
+| `features/{reckless_attack,step_of_the_wind,bardic_inspiration}.go`, `rage_named_ability.go`, `refuse_while_holding.go` | publish Applied; `RagingBindings`; `HoldsRef`, `DisplayFor` | C3 as written; `status.Find`, `TitleOf` | M4 (C3) |
+| `spells/cast.go`, `maintenance.go`, `shillelagh.go` | `ConditionApplication`, `PartDeclaration`, `ShillelaghConfig` | C4 as written | M4 (C4) |
+| `events/events.go`, `scope.go` | define `ConditionBehavior` and the three topics | nothing | M6 deletes |
+| `contributions/configured_effects.go` | legacy `mechanics/effects.Output` as a frame detail | nothing once R13 drops the frame | M6 |
+
+### Root tests: which to re-point, which go
+
+Classified by file name and the creation report's runs. The worker of
+each M-task confirms per test, keeping this rule: **a behaviour claim is
+never deleted, only moved**. If its new form lives in resolution, the
+claim's new test is pushed and green before the old one goes.
+
+| test file(s) | kind | new home |
+|---|---|---|
+| `character/effective_ac_attached_test.go`, `TestUnarmoredDefenseACTestSuite` (barbarian Con, monk Wis), `monster/effective_ac_test.go` | behaviour | unchanged, green after M1 (the reader moved) |
+| `character/sheet_ac_test.go` | behaviour (no conditions) | unchanged |
+| `character/cannot_act_activation_test.go`, `monster/cannot_act_test.go`, `cannot_move_test.go`, `seen_as_test.go` | behaviour | M1: build the creature holding the status (`commanded`, `held`) instead of the condition; same assertions |
+| `character/concentration_test.go` | behaviour | M1 via `Find(.., "concentrating")`; needs P-4 (`concentrating` in `Rulebook()`) |
+| `character/attack_definition_test.go`, `spend_profile_test.go`, `martial_arts_attack_test.go` | behaviour | M1 (`UseOf`, `IsMonkWeapon`); martial arts' die → R7 `TestMartialArtsUsesItsDieForAMonkWeapon` |
+| `character/sheet_facts_test.go` (`TestARogueAtLevelThreeRollsTwoDice`, `TestALevelThreeRogueSavedWithOneDieRollsTwo`, `TestNoWrittenEffectCarriesALevel`) | behaviour, split | the numbers half stays: M2 `TestALevelThreeRogueNumbersSayRogueLevelThree`, `TestNoHeldStatusCarriesALevel`; the dice half → R7 `TestSneakAttackDiceFollowTheRogueLevel` (levels 1 and 3, the saved-at-one-die sheet) |
+| `character/free_reactions_test.go` (`TestAFinalizedCharacterStoresItsFreeReactionAndItFires`) | behaviour, split | "stores" is `DraftStatusesSuite` (built); "fires" → R12 `TestAFinalizedCharacterTakesItsOpportunityAttack` |
+| `character/status_view_test.go`, `TestStatusViewProjectsFighterWithoutPersistenceJSON`, `TestStatusViewRogueProjectsSneakAttackCondition`, `TestACharacterWithNoCustomItemsSeesWhatTheySawBefore`, `ClericFinalizeSuite.TestStatusProjectionAfterFinalizationAndReload` | behaviour | unchanged, green after M3 (titles equal the old display names: checked by `TestEveryRulebookStatusHasATitle` in R11 and one equality subtest per class here) |
+| `character/blessed_test.go` | behaviour | bless's die → R6 `TestBlessAddsItsDieToAttacksAndSavesOnly`; the giving → C4 |
+| `character/nobody_rages_twice_test.go`, `one_condition_per_identity_test.go`, `monster/nobody_rages_twice_test.go`, `features/rage_while_raging_test.go`, `refuse_held_status_test.go` | behaviour | `Again: Ignore` on the status and `withoutHeld` (built); the refusal → C3 `TestRefuseWhileRagingReadsStatuses` |
+| `features/rage_test.go`, `rage_named_ability_test.go`, `reckless_attack_test.go`, `bardic_inspiration_test.go`, `combatabilities/dodge_test.go`, `help_hide_test.go`, `spells/cast_test.go`, `linked_delivery_test.go`, `catalog_coverage_test.go` | behaviour, split | the giving → C3/C4 tests; what the status does → the courier table (courier-plan.md, "Test coverage") |
+| `monster/monsters/*TraitsLoadedFromData`, `monstertraits/undead_fortitude_attach_test.go`, `effect_scoping_test.go` | behaviour | R7 `TestImmunityAndVulnerabilityAnswerOnTheDealtAmount` with a catalog skeleton and animated armor; R7's fortitude tests; scoping → R3 `TestEachSubjectIsRaisedAtItsListener` |
+| `monster/monsters/*TraitsIncludedInData`, `TestAnimatedArmorCarriesBothImmunities`, `TestNimbleEscapeContentSuite`, goblin golden, `TestAMonsterThatSpentNothingSavesNoAccount` | content of the old blob | re-expressed on `Statuses()` (`CatalogStatusesSuite`, built, already says it) |
+| `character/conditions_test.go` (5), `TestFightingStyleCreationSuite` (8), `TestFighterFinalizeSuite` Archery/GWF | content of the old list | re-expressed on `Statuses()` in M5 |
+| `integration/fighter_encounter_test.go`, `rogue_encounter_test.go`, `rage_helper_test.go` | behaviour through the bus | → resolution's walk test W0 (below) and its siblings; deleted in M5 |
+| `character/composed_fixture_test.go`, `concentration_fixture_test.go`, `named_linked_fixture_test.go`, `linked_source_test.go`, `mark_detail_test.go`, `held_raise_level_test.go`, `load_test.go` (condition half), `roller_binding_test.go`, `rage_described_test.go`, `rage_helper_test.go`, `features/rage_described_test.go`, `rage_example_helper_test.go`, `rage_helper_test.go`, `monster/condition_removed_test.go`, `held_raise_test.go`, `monstertraits/attach_noop_internal_test.go`, `attach_rollback_test.go`, `load_test.go`, `loader_test.go`, `monster_carries_a_condition_test.go` | machinery (bus, blobs, fixtures, roller binding, address) | deleted with the code they test (M5/M6) |
+
+### Tasks M1–M6
+
+All in `rulebooks/dnd5e` (root module), one PR per task or one branch
+of commits. A task re-points no test outside its module.
+
+- **M1: sheet readers on statuses.** `Character` and `Monster`
+  `EffectiveAC`, cannot, seen-as, initiative, max HP and concentration
+  read `status.ReadSheet`/`Find`. `attack_definition.go` reads `UseOf`.
+  `IsMartialArtsWeapon` moves to `weapons.IsMonkWeapon`.
+  *Needs:* C0, with `ReadSheet` extended to
+  `ReadSheet(held Held, facts SheetFacts) (SheetRead, error)`, where
+  `SheetFacts{Armored, Shield bool; Numbers map[string]int}`, and
+  `SheetRead.ArmorClass` computed from a `Sheet int` in the facts
+  (`ArmorClassOf`).
+  *Tests:* the behaviour tests in the table stay green unchanged, and
+  `TestTheACReaderAgreesWithTheOldFoldForEveryClass` (all five classes,
+  holding both).
+  *Additive:* yes.
+- **M2: the sheet's numbers.** `Character.Numbers()` and
+  `Monster.Numbers()` (a monster's numbers are its stat block's: `level`
+  is its challenge-derived proficiency source, plus the ability
+  modifiers). R1's facts maker reads them.
+  *Tests:* `NumbersSuite` (the class levels, modifiers, proficiency; a
+  multiclass-free sheet has one class level).
+  *Additive:* yes.
+- **M3: `StatusView` from statuses.** As in the exports table (C1's
+  "also").
+  *Tests:* the four status-view tests unchanged.
+  *Additive:* yes. A creature holding both shows each once, from its
+  statuses, and the old condition rows are dropped.
+- **M4: using an ability or a cast gives a status.** C3 and C4 as
+  written, plus `combatabilities` (dodge, disengage, help, hide) and
+  `equipment_conditions.go`. This is the `feat/status-features` worker's
+  branch.
+  *Not additive:* using one stops publishing a condition. Until R9's
+  giving step and S2 consume the profile's `Status`, the ability gives
+  nothing end to end. So M4 lands with or just before M5, never
+  earlier on a walked stack.
+- **M5: the flip commit.**
+  - Finalize, Advance and the catalog stop giving conditions and trait
+    blobs; `compileConditions` and `AddTraitData`'s callers are deleted.
+  - The condition halves of `load.go`, `sheet_keeper.go`,
+    `monster/load.go`, `CostOfDisengage` and `monstertraits` go.
+  - The cleric's sheet pools for Warding Flare and Wrath go (F2).
+  - New tests: `TestNoCharacterIsCreatedHoldingAConditionBlob` (every
+    class, Finalize and Advance to 3) and
+    `TestNoCatalogMonsterHoldsATraitBlob`.
+  - The "content of the old list" tests are re-expressed; the machinery
+    tests are deleted.
+- **M6: the old package goes.** `conditions`, the rulebook's `effects`,
+  `combat/ac.go`'s chain, `events`' `ConditionBehavior` and topics, and
+  `contributions/configured_effects.go`. This happens after R13 and S7,
+  when no module pins a root head that still has them. It is the last
+  commit of the wave.
+
+**What must be true before M5 lands:**
+1. M1, M2 and M3 are pushed, and the whole module is green on them, with
+   creatures holding both.
+2. Each split behaviour claim has its new test pushed and green on the
+   courier branch:
+   - R5: a finalized barbarian and monk are armored by Unarmored Defense
+     at the door;
+   - R7: sneak attack dice by rogue level, martial arts' die, immunity
+     and vulnerability on the catalog skeleton and animated armor,
+     undead fortitude;
+   - R12: a finalized character takes its opportunity attack;
+   - R3: the listener table.
+
+   These run on test-only creatures (W0's helper, below).
+3. M4 is pushed, so no ability or cast publishes a condition onto a
+   creature that holds statuses. Without M4 every such use is a mixed
+   cast and is refused.
+4. C0's `RulebookGame` and `FreeReactions` exist. C1's TODOs point at
+   them.
+5. F2 is ruled.
+6. `go test ./...` from `rulebooks/dnd5e` is green, `golangci-lint` is
+   clean, and nothing pins M5's head yet. Resolution and session bump to
+   it only when every door their tests reach is on statuses. That needs
+   R5–R7, R10 and R12 for resolution, and S1 and S4 for session (the NPC
+   mint stops writing `FreeReactions` blobs).
+
+### The first walks, and the order
+
+**W0: the smallest walk, recommended first. It needs no flip.** This is
+a resolution test, `TestAFinalizedFighterStrikesACatalogSkeleton`:
+- Resolution pins C1/C2 `8be731ca` and finalizes a dueling fighter
+  wielding a warhammer one-handed.
+- It takes the catalog skeleton (vulnerable to bludgeoning).
+- A test helper, `statusesOnly`, strips `Conditions` and the trait blobs
+  from both creatures' data before loading.
+- It runs one Strike through `Resolve`.
+- In play: `dueling` (+2, `NoCrit`), `vulnerability` (doubled after the
+  bonus), and `opportunity_attack` held and silent.
+- The assertions are the hit against the sheet AC and the damage line,
+  sourced per status.
+
+*Needs:* R1, R3, R5, R6 and R7 (R2 is built). No root change, no session,
+no rpg-api. It proves the courier on really-created creatures, which no
+unit test does. The `statusesOnly` helper is the bridge every R-task test
+uses until M5, and M5 deletes it.
+
+**W1: the first live walk on :3030.** Create a fighter in the web, enter a
+site, and attack a skeleton the fighter starts beside. The script moves
+the fighter into reach and nobody leaves reach, so no opportunity
+attack is offered.
+
+*Needs:*
+- toolkit root: C0, M1–M3, M4, M5;
+- resolution: R1, R3, R5, R6, R7, R10 (every turn's start and end), R12
+  (the movement door takes status-holding movers even when nothing
+  provokes);
+- session: S1 (the game per verb), S4 (monsters minted holding
+  `opportunity_attack` as a status);
+- rpg-api: a pin bump only. Its character handler finds no condition
+  blobs and shows none until Q8.
+
+*Check before W1:* whether the web's action menu previews through a
+resolution door (`AssessActionEffects` via session's information). If
+it does, R11 joins W1's set.
+
+R4, S5 and the walk of an opportunity attack or any offer come with W2.
+So do S2 (site statuses), S3 (reading statuses, without which the sheet
+shows none of them), R8 and R9 (saves and abilities in play).
+
+**Order:**
+
+| step | toolkit root | resolution | session | walk |
+|---|---|---|---|---|
+| 1 now | C0; M1, M2, M3 (additive) | R1, R3 | S1 (on R2) | |
+| 2 | | R5, R6, R7 + W0 | | **W0** (test) |
+| 3 | M4 (with R9's giving step) | R10, R12, R9 | S4 | |
+| 4 | **M5** (preconditions above) | bump to M5 | bump to M5 | |
+| 5 | | (R11 if the menu needs it) | | **W1** on :3030 |
+| 6 | | R4, R8, R11 | S2, S3, S5, S6; rpg-api Q8 | W2 (offers, saves, abilities, site statuses) |
+| 7 | M6 | R13 | S7 | the wave's walk |
 
 ## Requirement coverage
 
