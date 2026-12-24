@@ -18,7 +18,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
@@ -118,11 +117,9 @@ func (s *CharacterConditionsTestSuite) TestCharacterReceivesRageCondition() {
 	// Add rage charges resource (in production this would be done during class assignment)
 	addRageChargesToCharacter(char, 1)
 
-	// Verify character has only Unarmored Defense condition initially (from class grants)
-	initialConds := char.GetConditions()
-	_, isUnarmoredDefense := conditionOfType[*conditions.UnarmoredDefenseCondition](initialConds)
-	s.True(isUnarmoredDefense, "Barbarian should start with the Unarmored Defense condition")
-	s.Zero(heldCount(initialConds, refs.Conditions.Raging().String()), "Barbarian should not start raging")
+	// The class grant is a status, and no condition is held before the rage.
+	s.True(hasStatus(char, refs.Conditions.UnarmoredDefense().ID), "Barbarian should start holding Unarmored Defense")
+	s.Zero(heldCount(char.GetConditions(), refs.Conditions.Raging().String()), "Barbarian should not start raging")
 
 	// Get rage feature
 	rageFeature := char.GetFeature("rage")
@@ -134,8 +131,7 @@ func (s *CharacterConditionsTestSuite) TestCharacterReceivesRageCondition() {
 
 	// Verify character now has both Unarmored Defense and Raging conditions
 	conds := char.GetConditions()
-	_, keptUnarmoredDefense := conditionOfType[*conditions.UnarmoredDefenseCondition](conds)
-	s.True(keptUnarmoredDefense, "Unarmored Defense stays after rage")
+	s.True(hasStatus(char, refs.Conditions.UnarmoredDefense().ID), "Unarmored Defense stays after rage")
 
 	// Find and verify the raging condition
 	var ragingCond dnd5eEvents.ConditionBehavior
@@ -196,11 +192,10 @@ func (s *CharacterConditionsTestSuite) TestCharacterIgnoresOtherCharacterConditi
 	char, err := draft.ToCharacter(s.ctx, "char-1", s.bus)
 	s.Require().NoError(err)
 
-	// Capture initial conditions - Fighter has a FightingStyleCondition from choosing Defense
-	initialConditions := char.GetConditions()
-	initialRefs := heldRefs(initialConditions)
-	s.Contains(initialRefs, refs.Conditions.FightingStyleDefense().String(),
-		"Fighter should start with the Defense fighting style condition")
+	// The fighter holds the Defense style as a status, and no condition.
+	initialRefs := heldRefs(char.GetConditions())
+	s.True(hasStatus(char, refs.Conditions.FightingStyleDefense().ID),
+		"Fighter should start holding the Defense fighting style")
 
 	// Publish a condition for a DIFFERENT character
 	differentChar := &DummyEntity{id: "char-2"}
@@ -217,7 +212,7 @@ func (s *CharacterConditionsTestSuite) TestCharacterIgnoresOtherCharacterConditi
 	s.Require().NoError(err)
 
 	// Verify our character did NOT receive the raging condition
-	// It should still only have its initial FightingStyleCondition
+	// It should still hold no condition
 	s.ElementsMatch(initialRefs, heldRefs(char.GetConditions()),
 		"Character should ignore conditions for other characters")
 
@@ -299,8 +294,7 @@ func (s *CharacterConditionsTestSuite) TestCharacterRemovesExpiredCondition() {
 
 	// Verify only Unarmored Defense remains after rage expires
 	remainingConds := char.GetConditions()
-	_, isUnarmoredDefense := conditionOfType[*conditions.UnarmoredDefenseCondition](remainingConds)
-	s.True(isUnarmoredDefense, "Unarmored Defense remains after rage expires")
+	s.True(hasStatus(char, refs.Conditions.UnarmoredDefense().ID), "Unarmored Defense remains after rage expires")
 	s.Zero(heldCount(remainingConds, refs.Conditions.Raging().String()), "Raging is gone after rage expires")
 }
 
@@ -366,77 +360,6 @@ func (s *CharacterConditionsTestSuite) TestCharacterIgnoresOtherCharacterRemoval
 
 	// Verify our character still has both conditions
 	s.requireUnarmoredDefenseAndRaging(char, "Character should still have both conditions")
-}
-
-func (s *CharacterConditionsTestSuite) TestMonkReceivesMartialArtsCondition() {
-	// Create a monk
-	draft := LoadDraftFromData(&DraftData{
-		ID:       "test-monk",
-		PlayerID: "player1",
-	})
-
-	// Setup character
-	s.Require().NoError(draft.SetName(&SetNameInput{Name: "Sensei"}))
-	s.Require().NoError(draft.SetRace(&SetRaceInput{
-		RaceID:  races.Human,
-		Choices: RaceChoices{Languages: []languages.Language{languages.Elvish}},
-	}))
-	s.Require().NoError(draft.SetClass(&SetClassInput{
-		ClassID: classes.Monk,
-		Choices: ClassChoices{
-			Skills: []skills.Skill{skills.Acrobatics, skills.Stealth},
-			Equipment: []EquipmentChoiceSelection{
-				{ChoiceID: choices.MonkWeaponsPrimary, OptionID: choices.MonkWeaponShortsword},
-				{ChoiceID: choices.MonkPack, OptionID: choices.MonkPackDungeoneer},
-			},
-			Tools: []shared.SelectionID{"brewer-supplies"},
-		},
-	}))
-	s.Require().NoError(draft.SetBackground(&SetBackgroundInput{
-		BackgroundID: backgrounds.Hermit,
-		Choices:      BackgroundChoices{},
-	}))
-	s.Require().NoError(draft.SetAbilityScores(&SetAbilityScoresInput{
-		Scores: shared.AbilityScores{
-			abilities.STR: 10,
-			abilities.DEX: 16, // +3
-			abilities.CON: 12, // +1
-			abilities.INT: 10,
-			abilities.WIS: 14, // +2
-			abilities.CHA: 8,
-		},
-	}))
-
-	// Convert to character with event bus
-	char, err := draft.ToCharacter(s.ctx, "char-monk", s.bus)
-	s.Require().NoError(err)
-	s.Require().NotNil(char)
-
-	// Verify character has both Unarmored Defense and Martial Arts conditions
-	conds := char.GetConditions()
-
-	// Find the conditions
-	var hasUnarmoredDefense, hasMartialArts bool
-	var martialArtsCond *conditions.MartialArtsCondition
-	for _, cond := range conds {
-		if _, ok := cond.(*conditions.UnarmoredDefenseCondition); ok {
-			hasUnarmoredDefense = true
-		}
-		if ma, ok := cond.(*conditions.MartialArtsCondition); ok {
-			hasMartialArts = true
-			martialArtsCond = ma
-		}
-	}
-
-	s.True(hasUnarmoredDefense, "Monk should have Unarmored Defense condition")
-	s.True(hasMartialArts, "Monk should have Martial Arts condition")
-
-	// Martial Arts stores no monk level: the die is read from the sheet at
-	// each swing.
-	s.Require().NotNil(martialArtsCond)
-	raw, err := martialArtsCond.ToJSON()
-	s.Require().NoError(err)
-	s.NotContains(string(raw), "level")
 }
 
 func (s *CharacterConditionsTestSuite) TestCharacterConditionRoundTrip() {
@@ -506,22 +429,12 @@ func (d *DummyEntity) GetType() core.EntityType {
 	return "test"
 }
 
-// conditionOfType finds the first held condition of the given concrete type.
-func conditionOfType[T dnd5eEvents.ConditionBehavior](held []dnd5eEvents.ConditionBehavior) (T, bool) {
-	for _, condition := range held {
-		if typed, ok := condition.(T); ok {
-			return typed, true
-		}
-	}
-	var none T
-	return none, false
-}
-
-// requireUnarmoredDefenseAndRaging asserts both conditions are held, by
-// membership: what else a sheet holds is not this suite's question.
+// requireUnarmoredDefenseAndRaging asserts Unarmored Defense is held (a
+// status, from creation) and the raging condition once, by membership: what
+// else a sheet holds is not this suite's question.
 func (s *CharacterConditionsTestSuite) requireUnarmoredDefenseAndRaging(char *Character, msg string) {
 	s.T().Helper()
-	_, unarmoredDefense := conditionOfType[*conditions.UnarmoredDefenseCondition](char.GetConditions())
+	unarmoredDefense := hasStatus(char, refs.Conditions.UnarmoredDefense().ID)
 	raging := heldCount(char.GetConditions(), refs.Conditions.Raging().String()) == 1
 	s.True(unarmoredDefense && raging, msg)
 }

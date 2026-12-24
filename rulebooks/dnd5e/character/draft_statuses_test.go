@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
@@ -225,4 +226,41 @@ func (s *DraftStatusesSuite) TestALevelWithNoGrantStatusesGivesNone() {
 
 	s.Empty(out.Gained.Statuses)
 	s.Equal(before, char.Statuses(), "monk 1 to 2 keeps one martial arts")
+}
+
+// No class is created, or advanced, holding a condition: Finalize and
+// Advance give statuses only. Each sheet is advanced to level 2 (level 3
+// asks for a subclass choice Advance does not take today), and each saves no
+// condition blob and holds none live.
+func (s *DraftStatusesSuite) TestNoCharacterIsCreatedHoldingAConditionBlob() {
+	for name, sheet := range map[string]struct {
+		draft *Draft
+		class classes.Class
+	}{
+		"fighter":   {newFighterDraft(s.T()), classes.Fighter},
+		"barbarian": {newBarbarianDraft(s.T()), classes.Barbarian},
+		"monk":      {newMonkDraft(s.T()), classes.Monk},
+		"rogue":     {newRogueDraft(s.T()), classes.Rogue},
+		"cleric":    {s.cleric(classes.LightDomain, 14), classes.Cleric},
+	} {
+		s.Run(name, func() {
+			char := s.finalize(sheet.draft)
+			s.Empty(mustToData(s.T(), char).Conditions, "created")
+			s.Empty(char.GetConditions(), "created")
+			s.NotEmpty(char.Statuses(), "created holding statuses")
+
+			char.experience = ExperienceThresholdForLevel(MaxCharacterLevel)
+
+			input := &AdvanceInput{ClassID: sheet.class, HitPointMethod: HitPointMethodAverage}
+			if sheet.class == classes.Cleric {
+				// A cleric prepares one more spell at level 2.
+				input.Choices = []choices.ChoiceData{{Category: shared.ChoiceSpells, Source: shared.SourceClass,
+					ChoiceID: choices.SpellChoiceID(classes.Cleric, 2), SpellSelection: []spells.Spell{spells.GuidingBolt}}}
+			}
+			_, err := char.Advance(s.ctx, input)
+			s.Require().NoError(err)
+			s.Empty(mustToData(s.T(), char).Conditions, "advanced")
+			s.Empty(char.GetConditions(), "advanced")
+		})
+	}
 }

@@ -33,6 +33,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -62,12 +63,13 @@ func TestStatusViewProjectsFighterWithoutPersistenceJSON(t *testing.T) {
 	// Exactly one row per key — no duplicates.
 	require.Equal(t, len(keys), len(uniqueKeys(keys)), "resources must not duplicate keys")
 
-	// The fighter's fighting style condition is projected as a condition view.
-	require.NotEmpty(t, view.Conditions)
-	require.Equal(t,
-		refs.Conditions.FightingStyleDefense().String(),
-		view.Conditions[0].Ref.String(),
-	)
+	// The fighter's fighting style is a held status, projected as the first
+	// status row; nothing is projected as a condition.
+	require.Empty(t, view.Conditions)
+	held, err := fighter.HeldStatusView(&HeldStatusViewInput{})
+	require.NoError(t, err)
+	require.NotEmpty(t, held.Statuses)
+	require.Equal(t, status.RefOf(refs.Conditions.FightingStyleDefense().ID), held.Statuses[0].Ref)
 
 	// Features are sorted by ref string: action_surge before second_wind.
 	require.NotEmpty(t, view.Features)
@@ -168,20 +170,20 @@ func TestStatusViewRogueProjectsSneakAttackCondition(t *testing.T) {
 	require.NotNil(t, out)
 	require.NotNil(t, out.View)
 
-	// Sneak Attack is a condition named by its one condition ref.
+	// Sneak Attack is a held status, projected as a status row named by its
+	// one status ref, with its title and detail and no giver.
+	held, err := rogue.HeldStatusView(&HeldStatusViewInput{})
+	require.NoError(t, err)
 	foundSneakAttack := false
-	for _, c := range out.View.Conditions {
-		if c.Ref.String() == refs.Conditions.SneakAttack().String() {
-			require.Equal(t, "Sneak Attack", c.Name)
-			display, known := conditions.DisplayFor(c.Ref)
-			require.True(t, known)
-			require.NotEmpty(t, c.Detail)
-			require.Equal(t, display.Detail, c.Detail)
-			require.Nil(t, c.SourceMember)
+	for _, row := range held.Statuses {
+		if row.Ref.Equals(status.RefOf(refs.Conditions.SneakAttack().ID)) {
+			require.Equal(t, "Sneak Attack", row.Title)
+			require.NotEmpty(t, row.Detail)
+			require.Empty(t, row.Giver)
 			foundSneakAttack = true
 		}
 	}
-	require.True(t, foundSneakAttack, "Sneak Attack condition must be projected")
+	require.True(t, foundSneakAttack, "Sneak Attack must be projected")
 
 	// Rogue has only the owner-owned Hit Dice resource.
 	keys := resourceKeys(out.View.Resources)

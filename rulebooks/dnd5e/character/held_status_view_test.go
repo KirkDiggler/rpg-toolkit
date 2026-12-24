@@ -142,14 +142,26 @@ func (s *HeldStatusViewSuite) TestGiversSurviveAReload() {
 	s.Equal([]string{"caster-c"}, sources["baned"])
 }
 
-// The armor class the held statuses read off the sheet's facts agrees with
-// the legacy chain's, for the classes whose statuses add to it.
+// The armor class the held statuses read off the sheet's facts is the
+// number the legacy chain gave: the sheet's own where no status adds to it,
+// and 10 + Dexterity + Constitution (barbarian) or Wisdom (monk) under
+// Unarmored Defense, unarmored as created.
 func (s *HeldStatusViewSuite) TestTheArmorClassAgreesWithTheLegacyChain() {
 	for class, char := range s.created() {
-		legacy, err := char.EffectiveAC(castOf(context.Background(), char))
-		s.Require().NoError(err, class)
+		numbers := char.SheetFacts().Numbers
+		want := char.SheetFacts().Sheet
+		switch class {
+		case "barbarian":
+			want = 10 + numbers["dex_mod"] + numbers["con_mod"]
+		case "monk":
+			want = 10 + numbers["dex_mod"] + numbers["wis_mod"]
+		default:
+			legacy, err := char.EffectiveAC(castOf(context.Background(), char))
+			s.Require().NoError(err, class)
+			s.Equal(legacy.Total, want, "%s: no status adds to its armor class", class)
+		}
 
-		s.Equal(legacy.Total, s.view(char).Sheet.ArmorClass, class)
+		s.Equal(want, s.view(char).Sheet.ArmorClass, class)
 	}
 	monk := newLevel3Monk(s.T())
 	s.Greater(s.view(monk).Sheet.ArmorClass, monk.SheetFacts().Sheet,

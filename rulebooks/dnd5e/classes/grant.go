@@ -33,29 +33,17 @@ type Grant struct {
 	// Equipment
 	Equipment []EquipmentItem
 
-	// Ref-based grants (conditions, features, spells)
-	Conditions []ConditionRef
-	Features   []FeatureRef
-	Spells     []SpellRef
+	// Ref-based grants (features, spells)
+	Features []FeatureRef
+	Spells   []SpellRef
 
 	// Statuses are the rulebook statuses this grant gives its character to
-	// hold, each with the numbers and hole fillings its giving needs. During
-	// the statuses wave a grant names both its old condition (Conditions) and
-	// its status here; the conditions go when the readers flip.
+	// hold, each with the numbers and hole fillings its giving needs. A grant
+	// gives statuses only, never conditions.
 	Statuses []StatusRef
 
 	// Languages
 	Languages []languages.Language
-}
-
-// ConditionRef references a condition with optional configuration.
-// The config is parsed by the condition itself via its factory.
-type ConditionRef struct {
-	// Ref is the condition reference in "module:type:value" format
-	// e.g., "dnd5e:conditions:unarmored_defense"
-	Ref string `json:"ref"`
-	// Config is condition-specific configuration parsed by the condition factory
-	Config json.RawMessage `json:"config,omitempty"`
 }
 
 // StatusRef is a rulebook status a grant gives: the status's id in the
@@ -195,15 +183,8 @@ func getBarbarianGrants() []Grant {
 			Equipment: []EquipmentItem{
 				{ID: weapons.Javelin, Quantity: 4},
 			},
-			// Unarmored Defense condition (always active)
-			Conditions: []ConditionRef{
-				{
-					Ref:    refs.Conditions.UnarmoredDefense().String(),
-					Config: json.RawMessage(`{"variant": "barbarian"}`),
-				},
-			},
-			// The same, as a status: the Constitution modifier, kept with a
-			// shield.
+			// Unarmored Defense (always active): the Constitution modifier,
+			// kept with a shield.
 			Statuses: []StatusRef{
 				{ID: refs.Conditions.UnarmoredDefense().ID, With: map[string]any{"mod": "con_mod", "with_shield": "yes"}},
 			},
@@ -228,17 +209,9 @@ func getMonkGrants() []Grant {
 			Equipment: []EquipmentItem{
 				{ID: weapons.Dart, Quantity: 10},
 			},
-			// Unarmored Defense condition (monk variant - uses WIS instead of CON)
-			// Martial Arts condition (grants DEX for unarmed/monk weapons, scales damage)
-			Conditions: []ConditionRef{
-				{
-					Ref:    refs.Conditions.UnarmoredDefense().String(),
-					Config: json.RawMessage(`{"variant": "monk"}`),
-				},
-				{Ref: refs.Conditions.MartialArts().String()},
-			},
-			// The same, as statuses: the Wisdom modifier, lost with a shield;
-			// martial arts reads the monk level when it fires.
+			// Unarmored Defense (monk variant): the Wisdom modifier, lost with
+			// a shield; martial arts (Dexterity for unarmed and monk weapons)
+			// reads the monk level when it fires.
 			Statuses: []StatusRef{
 				{ID: refs.Conditions.UnarmoredDefense().ID, With: map[string]any{"mod": "wis_mod", "with_shield": "no"}},
 				{ID: refs.Conditions.MartialArts().ID},
@@ -316,12 +289,8 @@ func getRogueGrants() []Grant {
 				{ID: weapons.Dagger, Quantity: 2},
 				{ID: tools.ThievesTools, Quantity: 1},
 			},
-			// Sneak Attack condition (scales with rogue level, read at each
-			// attack — the grant carries no level)
-			Conditions: []ConditionRef{
-				{Ref: refs.Conditions.SneakAttack().String()},
-			},
-			// Sneak attack reads the rogue level when it fires.
+			// Sneak attack reads the rogue level when it fires: the grant
+			// carries no level.
 			Statuses: []StatusRef{{ID: refs.Conditions.SneakAttack().ID}},
 			// Thieves' Cant - secret rogue language
 			Languages: []languages.Language{
@@ -387,7 +356,6 @@ type MergedGrants struct {
 	ToolProficiencies   []proficiencies.Tool
 	SkillProficiencies  []skills.Skill
 	Equipment           []EquipmentItem
-	Conditions          []ConditionRef
 	Features            []FeatureRef
 	Spells              []SpellRef
 	Statuses            []StatusRef
@@ -408,7 +376,6 @@ func MergeGrants(grants []Grant) *MergedGrants {
 		ToolProficiencies:   make([]proficiencies.Tool, 0),
 		SkillProficiencies:  make([]skills.Skill, 0),
 		Equipment:           make([]EquipmentItem, 0),
-		Conditions:          make([]ConditionRef, 0),
 		Features:            make([]FeatureRef, 0),
 		Spells:              make([]SpellRef, 0),
 		Statuses:            make([]StatusRef, 0),
@@ -421,7 +388,6 @@ func MergeGrants(grants []Grant) *MergedGrants {
 		result.ToolProficiencies = append(result.ToolProficiencies, grant.ToolProficiencies...)
 		result.SkillProficiencies = append(result.SkillProficiencies, grant.SkillProficiencies...)
 		result.Equipment = append(result.Equipment, grant.Equipment...)
-		result.Conditions = append(result.Conditions, grant.Conditions...)
 		result.Features = append(result.Features, grant.Features...)
 		result.Spells = append(result.Spells, grant.Spells...)
 		result.Statuses = append(result.Statuses, grant.Statuses...)

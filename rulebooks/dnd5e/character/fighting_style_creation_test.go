@@ -20,6 +20,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -78,7 +79,7 @@ func (s *FightingStyleCreationSuite) TestEveryClassWithAFightingStyleCanBeCreate
 
 			// Archery for both, so the assertion is about the style reaching
 			// the sheet rather than about which style each class picked.
-			s.True(hasCondition(char, refs.Conditions.FightingStyleArchery().ID),
+			s.True(hasStatus(char, refs.Conditions.FightingStyleArchery().ID),
 				"%s carries its chosen fighting style", classID)
 		})
 	}
@@ -183,23 +184,18 @@ func (s *FightingStyleCreationSuite) rangerDraft() *Draft {
 	return draft
 }
 
-// hasCondition reports whether the sheet carries a condition with this ref id.
-func hasCondition(char *Character, id string) bool {
-	for _, condition := range char.conditions {
-		if ref := condition.Ref(); ref != nil && ref.ID == id {
-			return true
-		}
-	}
-	return false
+// hasStatus reports whether the sheet holds the status with this id.
+func hasStatus(char *Character, id string) bool {
+	_, held := status.Find(char.statuses, id)
+	return held
 }
 
-// TestEveryFightingStyleIsCreatedThroughTheFactory: a chosen style reaches the
-// sheet as the condition fightingstyles.ConditionRef names, built by the
-// conditions factory from that ref and by nothing in this package.
-func (s *FightingStyleCreationSuite) TestEveryFightingStyleIsCreatedThroughTheFactory() {
+// TestEveryFightingStyleIsHeldAsItsStatus: a chosen style reaches the sheet
+// as the status fightingstyles.StatusID names, held once.
+func (s *FightingStyleCreationSuite) TestEveryFightingStyleIsHeldAsItsStatus() {
 	for _, style := range fightingstyles.All() {
 		s.Run(string(style), func() {
-			want, ok := fightingstyles.ConditionRef(style)
+			want, ok := fightingstyles.StatusID(style)
 			s.Require().True(ok)
 
 			draft := s.fighterDraftWith(style)
@@ -207,11 +203,11 @@ func (s *FightingStyleCreationSuite) TestEveryFightingStyleIsCreatedThroughTheFa
 			s.Require().NoError(err)
 
 			var got []string
-			for _, condition := range char.conditions {
-				got = append(got, condition.Ref().String())
+			for _, held := range char.statuses {
+				got = append(got, held.ID)
 			}
-			s.Contains(got, want.String(), "%s grants its condition", style)
-			s.Equal(1, countOf(got, want.String()), "and grants it once")
+			s.Contains(got, want, "%s gives its status", style)
+			s.Equal(1, countOf(got, want), "and gives it once")
 		})
 	}
 }

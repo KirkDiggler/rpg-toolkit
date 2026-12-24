@@ -26,6 +26,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -207,10 +208,6 @@ func (s *ClericFinalizeSuite) TestStatusProjectionAfterFinalizationAndReload() {
 	s.Equal(1, out.View.Resources[1].Current, "projection preserves spent slots")
 	sources := map[string][]string{}
 	for _, condition := range out.View.Conditions {
-		if condition.Ref.String() == refs.Conditions.OpportunityAttack().String() {
-			s.Nil(condition.SourceMember, "the reaction attach recorded has no source member")
-			continue
-		}
 		s.Require().NotNil(condition.SourceMember)
 		sources[condition.Ref.String()] = append(sources[condition.Ref.String()], *condition.SourceMember)
 	}
@@ -224,8 +221,9 @@ func (s *ClericFinalizeSuite) TestStatusProjectionAfterFinalizationAndReload() {
 	for _, condition := range rested.View.Conditions {
 		restedRefs = append(restedRefs, condition.Ref.String())
 	}
-	s.Equal([]string{refs.Conditions.OpportunityAttack().String()}, restedRefs,
-		"the rest ends every spell; the recorded reaction stays")
+	s.Empty(restedRefs, "the rest ends every spell")
+	_, held := status.Find(loaded.Statuses(), refs.Conditions.OpportunityAttack().ID)
+	s.True(held, "the reaction, a status from creation, stays")
 	s.Equal(1, out.View.Resources[1].Current, "prior projection is detached")
 }
 

@@ -18,7 +18,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/weaponattack"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
@@ -265,20 +264,6 @@ type namelessCondition struct{ unregisteredCondition }
 
 func (namelessCondition) Ref() *core.Ref { return nil }
 
-func TestEveryFightingStyleNamesARegisteredCondition(t *testing.T) {
-	registered := RegisteredRefs()
-	for _, style := range fightingstyles.All() {
-		ref, ok := fightingstyles.ConditionRef(style)
-		require.True(t, ok, style)
-		require.Contains(t, registered, ref.String(), style)
-	}
-
-	_, ok := fightingstyles.ConditionRef(fightingstyles.Unspecified)
-	require.False(t, ok, "no style chosen names no condition")
-	_, ok = fightingstyles.ConditionRef("not_a_style")
-	require.False(t, ok)
-}
-
 func TestUnarmoredDefenseRefusesAMissingOrUnknownVariant(t *testing.T) {
 	for name, config := range map[string]json.RawMessage{
 		"no config":      nil,
@@ -317,20 +302,20 @@ func TestUnarmoredDefenseRefusesAMissingOrUnknownVariant(t *testing.T) {
 	}
 }
 
-// TestSneakAttackHasOneRef: the rogue grant, the condition's own name, its
-// persisted form and the factory all name the one condition ref. The damage
-// line's source is asserted beside the fold, in
+// TestSneakAttackHasOneRef: the rogue grant (by the ref's id, as its status),
+// the condition's own name, its persisted form and the factory all name the
+// one condition ref. The damage line's source is asserted beside the fold, in
 // SneakAttackTestSuite.TestTheDamageLineNamesTheConditionRef.
 func TestSneakAttackHasOneRef(t *testing.T) {
 	want := refs.Conditions.SneakAttack().String()
 
 	var granted []string
 	for _, grant := range classes.GetGrantsForLevel(classes.Rogue, 1) {
-		for _, condition := range grant.Conditions {
-			granted = append(granted, condition.Ref)
+		for _, given := range grant.Statuses {
+			granted = append(granted, given.ID)
 		}
 	}
-	require.Contains(t, granted, want, "the rogue's level-1 grant names the condition ref")
+	require.Contains(t, granted, refs.Conditions.SneakAttack().ID, "the rogue's level-1 grant names the ref's id, its status")
 
 	sneak := NewSneakAttackCondition(SneakAttackInput{MemberID: "rogue-1"})
 	require.Equal(t, want, sneak.Ref().String())

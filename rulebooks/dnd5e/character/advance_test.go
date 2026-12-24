@@ -116,7 +116,7 @@ func (s *AdvanceTestSuite) TestAFighterTakesLevelTwoAndGainsActionSurge() {
 	s.Equal(2, out.Gained.CharacterLevel)
 	s.Equal(2, out.Gained.ClassLevel)
 	s.Equal([]string{refs.Features.ActionSurge().ID}, refIDs(out.Gained.Features))
-	s.Empty(out.Gained.Conditions)
+	s.Empty(out.Gained.Statuses)
 }
 
 func (s *AdvanceTestSuite) TestTheRecordHoldsBothLevelsInOrder() {
@@ -608,7 +608,7 @@ func (s *AdvanceTestSuite) TestAFailedAttachTakesBackTheFeaturesThatWentOn() {
 		failApply: true,
 	}
 
-	attached, err := char.attachGranted(s.ctx, []features.Feature{first, second}, nil)
+	attached, err := char.attachGranted(s.ctx, []features.Feature{first, second})
 
 	s.Require().Error(err)
 	s.Nil(attached)
@@ -624,7 +624,7 @@ func (s *AdvanceTestSuite) TestASheetWithNoBusAttachesNothing() {
 	char.bus = nil
 	feature := &attachingFeature{ref: &core.Ref{Module: "dnd5e", Type: "features", ID: "inert"}}
 
-	attached, err := char.attachGranted(s.ctx, []features.Feature{feature}, nil)
+	attached, err := char.attachGranted(s.ctx, []features.Feature{feature})
 
 	s.Require().NoError(err)
 	s.Nil(attached)

@@ -65,44 +65,6 @@ func withFreeReactions(t *testing.T, data *Data) *Data {
 	return data
 }
 
-// An opportunity attack is not a class feature — every melee combatant has one,
-// monsters included, which is why it is correctly absent from all twelve grant
-// lists. Finalize writes it into the new sheet's stored conditions, so the
-// stored record names it from creation and it is live on the bus.
-func TestAFinalizedCharacterStoresItsFreeReactionAndItFires(t *testing.T) {
-	ctx := context.Background()
-	bus := events.NewEventBus()
-	sheet, err := newFighterDraft(t).ToCharacter(ctx, "fighter-1", bus)
-	require.NoError(t, err)
-
-	stored := mustToData(t, sheet)
-	require.Contains(t, conditionRefs(stored), refs.Conditions.OpportunityAttack().String())
-
-	held, err := conditions.HeldAddresses(sheet.GetID(), stored.Conditions)
-	require.NoError(t, err)
-	opportunity := 0
-	for _, address := range held {
-		if address.ConditionRef == refs.Conditions.OpportunityAttack().String() {
-			opportunity++
-		}
-	}
-	require.Equal(t, 1, opportunity, "HeldAddresses on the stored list returns the reaction once")
-
-	for _, condition := range sheet.GetConditions() {
-		if condition.Ref().String() == refs.Conditions.OpportunityAttack().String() {
-			require.True(t, condition.IsApplied(), "Finalize applied the reaction it stored")
-		}
-	}
-
-	// The stored record alone is what makes a reloaded sheet react.
-	reloaded, err := Load(ctx, inFight(stored))
-	require.NoError(t, err)
-	reloadedBus := events.NewEventBus()
-	require.NoError(t, Attach(ctx, reloaded, reloadedBus))
-	require.Equal(t, 1, triggersOnAStepAway(t, reloadedBus, reloaded),
-		"the stored reaction is LIVE — one that was merely constructed could never fire")
-}
-
 // triggersOnAStepAway runs a real movement fold with an enemy leaving the
 // fighter's reach and counts the reaction triggers it produced.
 //

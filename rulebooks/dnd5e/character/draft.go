@@ -17,7 +17,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/customization"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/equipment"
@@ -754,23 +753,6 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 		return nil, rpgerr.Wrapf(err, "failed to subscribe to events")
 	}
 
-	// Apply conditions from choices (e.g., fighting styles)
-	initialConditions, err := d.compileConditions(characterID)
-	if err != nil {
-		return nil, rpgerr.Wrapf(err, "failed to compile conditions")
-	}
-
-	conditionTopic := dnd5eEvents.ConditionAppliedTopic.On(bus)
-	for _, cond := range initialConditions {
-		if err := conditionTopic.Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
-			Target:    char,
-			Source:    dnd5eEvents.ConditionSourceClass,
-			Condition: cond,
-		}); err != nil {
-			return nil, rpgerr.Wrapf(err, "failed to apply initial condition")
-		}
-	}
-
 	return char, nil
 }
 
@@ -1441,57 +1423,6 @@ func (d *Draft) compileFeatures(characterID string) ([]features.Feature, error) 
 	}
 
 	return featureList, nil
-}
-
-// compileConditions creates conditions from grants, draft choices (e.g.,
-// fighting styles) and the free reactions every combatant carries.
-// Conditions can come from two sources:
-// 1. Class grants (e.g., Barbarian's Unarmored Defense)
-// 2. Player choices (e.g., Fighter's chosen Fighting Style)
-func (d *Draft) compileConditions(characterID string) ([]dnd5eEvents.ConditionBehavior, error) {
-	conditionList := make([]dnd5eEvents.ConditionBehavior, 0)
-
-	// Get conditions from class grants
-	grants := classes.GetGrantsForLevel(d.class, 1)
-	classSourceRef := "dnd5e:classes:" + d.class
-	for _, grant := range grants {
-		for _, condRef := range grant.Conditions {
-			output, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{
-				Ref:       condRef.Ref,
-				Config:    condRef.Config,
-				MemberID:  characterID,
-				SourceRef: classSourceRef,
-			})
-			if err != nil {
-				return nil, rpgerr.Wrapf(err, "failed to create condition from ref %s", condRef.Ref)
-			}
-			conditionList = append(conditionList, output.Condition)
-		}
-	}
-
-	// Add conditions from player choices (e.g., fighting styles)
-	// Fighting styles are CHOICES, not grants, so they're handled separately
-	// Each fighting style maps to its corresponding condition
-	if style := d.GetFightingStyleSelection(); style != nil {
-		ref, ok := fightingstyles.ConditionRef(*style)
-		if !ok {
-			return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "unknown fighting style: %s", *style)
-		}
-		output, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{
-			Ref: ref.String(), MemberID: characterID,
-		})
-		if err != nil {
-			return nil, rpgerr.Wrap(err, "failed to create fighting style condition")
-		}
-		conditionList = append(conditionList, output.Condition)
-	}
-
-	// The reactions every combatant has are written with the rest, so the new
-	// sheet's stored conditions name them from creation and nothing downstream
-	// adds them later (rpg-project tier-3-closeout R2).
-	conditionList = append(conditionList, conditions.FreeReactions(characterID)...)
-
-	return conditionList, nil
 }
 
 // Progress validation methods
