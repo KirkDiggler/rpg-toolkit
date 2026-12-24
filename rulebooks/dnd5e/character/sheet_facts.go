@@ -19,8 +19,9 @@ import (
 //     the total of [Character.SheetAC];
 //   - Numbers: the character's own numbers ([Character.Numbers]).
 //
-// The sheet holds no game and asks no status: the caller that holds one
-// asks. What the hands wield, for [status.ReadWield], is
+// The sheet saves no game: for these questions the caller that holds one
+// asks ([Character.ReadStatusesIn] is the runtime game the sheet's own
+// limits are read in). What the hands wield, for [status.ReadWield], is
 // [Character.Wielded]. It reads the sheet only and cannot fail; the Numbers
 // map is the caller's.
 func (c *Character) SheetFacts() status.SheetFacts {

@@ -133,6 +133,10 @@ type Character struct {
 	// to save. See [Data.Statuses].
 	statuses []status.Data
 
+	// statusGame is the game the host gave the live sheet to read its
+	// statuses in ([Character.ReadStatusesIn]); runtime only, never saved.
+	statusGame *status.Game
+
 	// What this sheet does with a persisted blob it cannot read - decided by
 	// how it was loaded, and honored again when it is attached.
 	policy effectPolicy
@@ -946,11 +950,20 @@ func (c *Character) Initiative() (*conditions.InitiativeOutput, error) {
 
 // CannotMove says whether the character may not move by its own will, and
 // the names of the held effects that take moving away. Worked out from this
-// sheet's held conditions each time it is asked; nothing about it is in
-// ToData but the conditions themselves.
+// sheet's held conditions each time it is asked, or from its statuses when
+// it holds no condition (over the game [Character.ReadStatusesIn] gave it);
+// nothing about it is in ToData but what is held.
 //
-// Errors: whatever [conditions.CannotMove] refuses.
+// Errors: whatever [conditions.CannotMove] refuses; a held status the
+// reading game does not have ([status.ErrNotInGame]), so a caller that
+// treats an error as "cannot" fails closed.
 func (c *Character) CannotMove() (*conditions.CannotMoveOutput, error) {
+	if limits, reads, err := c.statusLimits(); reads {
+		if err != nil {
+			return nil, err
+		}
+		return cannotMoveOf(limits), nil
+	}
 	return conditions.CannotMove(&conditions.CannotMoveInput{Conditions: c.conditions})
 }
 
@@ -966,19 +979,37 @@ func (c *Character) SeenAs() (*conditions.SeenAsOutput, error) {
 
 // CannotAct says whether the character may not act (no action, bonus action or
 // reaction of its own), and the names of the held effects that take acting
-// away. Worked out from this sheet's held conditions each time it is asked.
+// away. Worked out from this sheet's held conditions each time it is asked,
+// or from its statuses when it holds no condition (over the game
+// [Character.ReadStatusesIn] gave it).
 //
-// Errors: whatever [conditions.CannotAct] refuses.
+// Errors: whatever [conditions.CannotAct] refuses; a held status the
+// reading game does not have, wrapping [status.ErrNotInGame]: "cannot read"
+// rather than "cannot act", which [Character.SlotsLeft] takes as cannot.
 func (c *Character) CannotAct() (*conditions.CannotActOutput, error) {
+	if limits, reads, err := c.statusLimits(); reads {
+		if err != nil {
+			return nil, err
+		}
+		return cannotActOf(limits), nil
+	}
 	return conditions.CannotAct(&conditions.CannotActInput{Conditions: c.conditions})
 }
 
 // CannotNotice says whether the character perceives nothing of what happens
 // around it, and the names of the held effects that take noticing away. Worked
-// out from this sheet's held conditions each time it is asked.
+// out from this sheet's held conditions each time it is asked, or from its
+// statuses when it holds no condition ([Character.ReadStatusesIn]).
 //
-// Errors: whatever [conditions.CannotNotice] refuses.
+// Errors: whatever [conditions.CannotNotice] refuses; a held status the
+// reading game does not have ([status.ErrNotInGame]).
 func (c *Character) CannotNotice() (*conditions.CannotNoticeOutput, error) {
+	if limits, reads, err := c.statusLimits(); reads {
+		if err != nil {
+			return nil, err
+		}
+		return cannotNoticeOf(limits), nil
+	}
 	return conditions.CannotNotice(&conditions.CannotNoticeInput{Conditions: c.conditions})
 }
 
@@ -990,10 +1021,18 @@ func (c *Character) canNotice() bool {
 
 // CannotSpeak says whether the character may not say a line or answer one, and
 // the names of the held effects that take speaking away. Worked out from this
-// sheet's held conditions each time it is asked.
+// sheet's held conditions each time it is asked, or from its statuses when
+// it holds no condition ([Character.ReadStatusesIn]).
 //
-// Errors: whatever [conditions.CannotSpeak] refuses.
+// Errors: whatever [conditions.CannotSpeak] refuses; a held status the
+// reading game does not have ([status.ErrNotInGame]).
 func (c *Character) CannotSpeak() (*conditions.CannotSpeakOutput, error) {
+	if limits, reads, err := c.statusLimits(); reads {
+		if err != nil {
+			return nil, err
+		}
+		return cannotSpeakOf(limits), nil
+	}
 	return conditions.CannotSpeak(&conditions.CannotSpeakInput{Conditions: c.conditions})
 }
 
@@ -1019,11 +1058,23 @@ func (c *Character) GetMaxHitPoints() int {
 	return maximum
 }
 
-// effectiveMaxHitPoints is the stored base plus every held condition's raise.
+// effectiveMaxHitPoints is the stored base plus every held condition's raise,
+// or every held status's when it holds no condition
+// ([Character.ReadStatusesIn]); a status the reading game does not have is
+// an error, and [Character.GetMaxHitPoints] falls back to the base.
 // Every READ of the maximum goes through here; every WRITE (creation,
 // levelling, load, save) touches only the base field.
 func (c *Character) effectiveMaxHitPoints() (int, error) {
 	maximum := c.maxHitPoints
+	if limits, reads, err := c.statusLimits(); reads {
+		if err != nil {
+			return 0, err
+		}
+		for _, raise := range limits.MaxHitPoints {
+			maximum += raise.Amount
+		}
+		return maximum, nil
+	}
 	for _, held := range c.conditions {
 		raise, err := conditions.HitPointMaximumBonus(&conditions.HeldBonusInput{Condition: held})
 		if err != nil {

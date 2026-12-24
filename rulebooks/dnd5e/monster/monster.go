@@ -57,6 +57,10 @@ type Monster struct {
 	// to save. See [Data.Statuses].
 	statuses []status.Data
 
+	// statusGame is the game the host gave the live sheet to read its
+	// statuses in ([Monster.ReadStatusesIn]); runtime only, never saved.
+	statusGame *status.Game
+
 	// Proficiencies
 	proficiencyBonus int            // Base proficiency bonus (CR-based)
 	proficiencies    map[string]int // skill -> bonus
@@ -193,18 +197,38 @@ func (m *Monster) Initiative() (*conditions.InitiativeOutput, error) {
 
 // CannotMove says whether the monster may not move by its own will, and the
 // names of the held effects that take moving away. Worked out from its held
-// conditions each time it is asked; nothing about it is stored.
+// conditions each time it is asked, or from its statuses when it holds no
+// condition (over the game [Monster.ReadStatusesIn] gave it); nothing about
+// it is stored.
 //
-// Errors: whatever [conditions.CannotMove] refuses.
+// Errors: whatever [conditions.CannotMove] refuses; a held status the
+// reading game does not have ([status.ErrNotInGame]).
 func (m *Monster) CannotMove() (*conditions.CannotMoveOutput, error) {
+	if limits, reads, err := m.statusLimits(); reads {
+		if err != nil {
+			return nil, err
+		}
+		return cannotMoveOf(limits), nil
+	}
 	return conditions.CannotMove(&conditions.CannotMoveInput{Conditions: m.conditions})
 }
 
 // CannotAct says whether the monster may not act (no action, bonus action or
-// reaction of its own), and names the held effects that take acting away.
+// reaction of its own), and names the held effects that take acting away:
+// its conditions, or its statuses when it holds no condition (over the game
+// [Monster.ReadStatusesIn] gave it).
 //
-// Errors: unreadable carried conditions or whatever [conditions.CannotAct] refuses.
+// Errors: unreadable carried conditions or whatever [conditions.CannotAct]
+// refuses; a held status the reading game does not have, wrapping
+// [status.ErrNotInGame]: "cannot read" rather than "cannot act", which
+// [Monster.SlotsLeft] takes as cannot.
 func (m *Monster) CannotAct() (*conditions.CannotActOutput, error) {
+	if limits, reads, err := m.statusLimits(); reads {
+		if err != nil {
+			return nil, err
+		}
+		return cannotActOf(limits), nil
+	}
 	return cannotActFromConditions(m.conditions, m.traitData)
 }
 
@@ -218,10 +242,20 @@ func cannotActFromConditions(held []dnd5eEvents.ConditionBehavior, stored []json
 }
 
 // CannotNotice says whether the monster perceives nothing of what happens
-// around it, and names the held effects that take noticing away.
+// around it, and names the held effects that take noticing away: its
+// conditions, or its statuses when it holds no condition
+// ([Monster.ReadStatusesIn]).
 //
-// Errors: unreadable carried conditions or whatever [conditions.CannotNotice] refuses.
+// Errors: unreadable carried conditions or whatever [conditions.CannotNotice]
+// refuses; a held status the reading game does not have
+// ([status.ErrNotInGame]).
 func (m *Monster) CannotNotice() (*conditions.CannotNoticeOutput, error) {
+	if limits, reads, err := m.statusLimits(); reads {
+		if err != nil {
+			return nil, err
+		}
+		return cannotNoticeOf(limits), nil
+	}
 	held, err := readHeldConditions(m.conditions, m.traitData)
 	if err != nil {
 		return nil, err
@@ -236,10 +270,19 @@ func (m *Monster) canNotice() bool {
 }
 
 // CannotSpeak says whether the monster may not say a line or answer one, and
-// names the held effects that take speaking away.
+// names the held effects that take speaking away: its conditions, or its
+// statuses when it holds no condition ([Monster.ReadStatusesIn]).
 //
-// Errors: unreadable carried conditions or whatever [conditions.CannotSpeak] refuses.
+// Errors: unreadable carried conditions or whatever [conditions.CannotSpeak]
+// refuses; a held status the reading game does not have
+// ([status.ErrNotInGame]).
 func (m *Monster) CannotSpeak() (*conditions.CannotSpeakOutput, error) {
+	if limits, reads, err := m.statusLimits(); reads {
+		if err != nil {
+			return nil, err
+		}
+		return cannotSpeakOf(limits), nil
+	}
 	held, err := readHeldConditions(m.conditions, m.traitData)
 	if err != nil {
 		return nil, err
@@ -310,10 +353,22 @@ func (m *Monster) GetMaxHitPoints() int {
 	return maximum
 }
 
-// effectiveMaxHP is the stored base plus every held condition's raise. Every
-// READ of the maximum goes through here; every WRITE touches only the base.
+// effectiveMaxHP is the stored base plus every held condition's raise, or
+// every held status's when it holds no condition ([Monster.ReadStatusesIn]);
+// a status the reading game does not have is an error, and
+// [Monster.GetMaxHitPoints] falls back to the base. Every READ of the
+// maximum goes through here; every WRITE touches only the base.
 func (m *Monster) effectiveMaxHP() (int, error) {
 	maximum := m.maxHP
+	if limits, reads, err := m.statusLimits(); reads {
+		if err != nil {
+			return 0, err
+		}
+		for _, raise := range limits.MaxHitPoints {
+			maximum += raise.Amount
+		}
+		return maximum, nil
+	}
 	for _, held := range m.conditions {
 		raise, err := conditions.HitPointMaximumBonus(&conditions.HeldBonusInput{Condition: held})
 		if err != nil {
