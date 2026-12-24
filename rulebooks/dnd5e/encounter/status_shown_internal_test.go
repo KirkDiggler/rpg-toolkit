@@ -192,7 +192,7 @@ func TestTheStatusKeysOnTheWire(t *testing.T) {
 	full := SightTestimony{
 		State: LocationKnown, Position: spatial.Position{X: 1, Y: 2},
 		StatusActivityRef: shownSway, StatusVisualRefs: []string{shownFlames, shownSmoke},
-		Conditions: &ConditionSet{Conditions: []ConditionKey{{ConditionRef: "dnd5e:conditions:poisoned"}}},
+		Conditions: &ConditionSet{Conditions: []SeenCondition{{ConditionKey: ConditionKey{ConditionRef: "dnd5e:conditions:poisoned"}}}},
 	}
 	payload, err := EncodeSightTestimony(full)
 	require.NoError(t, err)

@@ -92,7 +92,7 @@ func TestStrictSightFieldsAreTheObjectsKeys(t *testing.T) {
 		"every fact": encoded(SightTestimony{
 			State: LocationKnown, Position: spatial.Position{X: 3, Y: 4}, Down: &down, BlocksMovement: &down,
 			HoldsDoor: "gate", Equipment: &HeldEquipment{MainHand: "sword"},
-			Conditions: &ConditionSet{Conditions: []ConditionKey{}}, AppearanceRef: appearanceMerchant,
+			Conditions: &ConditionSet{Conditions: []SeenCondition{}}, AppearanceRef: appearanceMerchant,
 			DefaultActivityRef: activityThoughtful, Facing: &facing, Heading: &heading,
 			StatusActivityRef: "dnd5e:activities:drunken-sway", StatusVisualRefs: []string{"dnd5e:visuals:flames"},
 		}),

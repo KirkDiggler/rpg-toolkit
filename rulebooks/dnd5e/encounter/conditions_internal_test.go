@@ -14,7 +14,7 @@ func TestDeliveredSightPayload(t *testing.T) {
 		without, err := EncodeSightTestimony(SightTestimony{State: LocationKnown})
 		require.NoError(t, err)
 		with, err := EncodeSightTestimony(SightTestimony{
-			State: LocationKnown, Conditions: &ConditionSet{Conditions: []ConditionKey{{ConditionRef: "r", SourceID: "s"}}},
+			State: LocationKnown, Conditions: &ConditionSet{Conditions: []SeenCondition{{ConditionKey: ConditionKey{ConditionRef: "r", SourceID: "s"}}}},
 		})
 		require.NoError(t, err)
 		got, err := deliveredSightPayload(with)

@@ -673,7 +673,7 @@ func (s *RecordActivationSuite) TestRecordActivationNoticeDownFailure() {
 func (s *RecordActivationSuite) TestRecordActivationClosedShapes() {
 	s.Equal([]string{"Ref", "Name"}, structFieldNames(encounter.ActivationIdentity{}))
 	s.Equal([]string{"MemberID", "ConditionKey"}, structFieldNames(encounter.ConditionAddress{}))
-	s.Equal([]string{"ConditionRef", "SourceID", "Given"}, structFieldNames(encounter.ConditionKey{}))
+	s.Equal([]string{"ConditionRef", "SourceID"}, structFieldNames(encounter.ConditionKey{}))
 	// The move facts are two more PRIMITIVES, which is the whole of what this
 	// assertion guards: an int and a string, not a spatial position and not a
 	// root event type. A result says how far a creature went and what stopped

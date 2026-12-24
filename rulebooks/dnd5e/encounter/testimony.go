@@ -189,9 +189,9 @@ type sightWire struct {
 	Equipment          *handsWire                      `json:"equipment,omitempty"`
 	// Conditions is a pointer to a slice so that nil (not observed) omits the
 	// key while an observed empty set encodes [].
-	Conditions *[]ConditionKey `json:"conditions,omitempty"`
-	Facing     *float64        `json:"facing,omitempty"`
-	Heading    *float64        `json:"heading,omitempty"`
+	Conditions *[]SeenCondition `json:"conditions,omitempty"`
+	Facing     *float64         `json:"facing,omitempty"`
+	Heading    *float64         `json:"heading,omitempty"`
 }
 
 // sightField is one key canonical sight testimony may carry, as a bit, so the
@@ -280,7 +280,7 @@ func EncodeSightTestimony(testimony SightTestimony) ([]byte, error) {
 			if err := validateConditionSet(testimony.Conditions); err != nil {
 				return nil, fmt.Errorf("invalid conditions: %w", err)
 			}
-			held := append(make([]ConditionKey, 0, len(testimony.Conditions.Conditions)), testimony.Conditions.Conditions...)
+			held := append(make([]SeenCondition, 0, len(testimony.Conditions.Conditions)), testimony.Conditions.Conditions...)
 			wire.Conditions = &held
 		}
 		return json.Marshal(wire)
@@ -491,7 +491,7 @@ func DecodeSightTestimony(payload []byte) (SightTestimony, bool) {
 	}
 	var held *ConditionSet
 	if wire.Conditions != nil {
-		held = &ConditionSet{Conditions: append(make([]ConditionKey, 0, len(*wire.Conditions)), *wire.Conditions...)}
+		held = &ConditionSet{Conditions: append(make([]SeenCondition, 0, len(*wire.Conditions)), *wire.Conditions...)}
 		if validateConditionSet(held) != nil {
 			return SightTestimony{}, false
 		}

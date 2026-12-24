@@ -16,12 +16,32 @@ import (
 // [Equipment] gives for hands: collapsing them would let an unobserved member
 // read as a member observed to be clean.
 type ConditionSet struct {
-	// Conditions are the held conditions, each by its [ConditionKey], in the
-	// order the rulebook reported them. No key repeats (Given included), and
-	// none has an empty ConditionRef. A key carries no condition state: what
-	// was held, by whose hand and what it was given with is enough for a rule
-	// that answers by reference.
-	Conditions []ConditionKey
+	// Conditions are the held conditions, each a [SeenCondition], in the
+	// order the rulebook reported them. No key repeats, and none has an empty
+	// ConditionRef. A row carries no condition state: what was held, by whose
+	// hand and what it was given with is enough for a rule that answers by
+	// reference.
+	Conditions []SeenCondition
+}
+
+// SeenCondition is one condition a sighting saw held: its [ConditionKey] and
+// what it was given with.
+//
+// Given is what the condition was given with, as the rulebook spells it (for
+// a status, its saved With as canonical JSON), so a reader can give the same
+// condition again from a sighting. It is opaque here: this module carries
+// and compares it and never parses it (C1). It is a string so the row stays
+// comparable. Empty is "nothing given" and is omitted from JSON, so a row
+// without it encodes exactly as a bare key did.
+//
+// Given is beside the key, not in it, because the key is also the identity
+// of a condition on a member ([ConditionAddress]): what a condition was
+// given with is a fact a sighting saw, not part of which condition it is.
+// Within one set the key alone must not repeat. Across refreshes a changed
+// Given is a changed sighting, because testimony is compared as encoded.
+type SeenCondition struct {
+	ConditionKey
+	Given string `json:"given,omitempty"`
 }
 
 // Conditions reports which conditions each of the given members holds. The
@@ -103,7 +123,7 @@ func (e *Encounter) conditionsNow() (map[MemberID]*ConditionSet, error) {
 }
 
 // validateConditionSet refuses an entry with no ConditionRef and a repeated
-// key. A nil set is valid: nothing to observe.
+// key (whatever its Given). A nil set is valid: nothing to observe.
 func validateConditionSet(set *ConditionSet) error {
 	if set == nil {
 		return nil
@@ -113,10 +133,10 @@ func validateConditionSet(set *ConditionSet) error {
 		if held.ConditionRef == "" {
 			return fmt.Errorf("condition with no ref")
 		}
-		if _, repeated := seen[held]; repeated {
+		if _, repeated := seen[held.ConditionKey]; repeated {
 			return fmt.Errorf("condition %q from %q held twice", held.ConditionRef, held.SourceID)
 		}
-		seen[held] = struct{}{}
+		seen[held.ConditionKey] = struct{}{}
 	}
 	return nil
 }

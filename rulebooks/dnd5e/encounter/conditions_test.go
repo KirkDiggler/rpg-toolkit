@@ -72,7 +72,11 @@ func (conditionsForAStranger) Conditions(members []encounter.MemberID) (map[enco
 // heldSet builds an observed set. Its list is never nil, matching what decode
 // yields for an observed empty set.
 func heldSet(conditions ...encounter.ConditionKey) *encounter.ConditionSet {
-	return &encounter.ConditionSet{Conditions: append([]encounter.ConditionKey{}, conditions...)}
+	seen := make([]encounter.SeenCondition, 0, len(conditions))
+	for _, key := range conditions {
+		seen = append(seen, encounter.SeenCondition{ConditionKey: key})
+	}
+	return &encounter.ConditionSet{Conditions: seen}
 }
 
 type sightingConditionsSuite struct {
