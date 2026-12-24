@@ -248,3 +248,31 @@ func (s *EffectGiveRoundsTestSuite) TestAWorldStatusGivesAndRefusesThroughAThing
 	s.ErrorContains(err, "already holding Toughened")
 	s.Nil(out)
 }
+
+// TestAGivingThatNamesNothingThatGaveItRecordsNothing: a giving with no
+// Source and no From (a table game's, until its origin is named) gives the
+// status, named by StatusID alone, and records no origin: never the status
+// as its own. A Source written wrong is still refused.
+func (s *GiveStatusStatusesTestSuite) TestAGivingThatNamesNothingThatGaveItRecordsNothing() {
+	out, err := s.giveFromNothing(GiveStatusInput{Member: heroID, StatusID: "fed", ApplicationID: "fed-1"}, s.party(nil)...)
+	s.Require().NoError(err)
+	found, held := status.Find(statusesOf(out.Resolved, heroID), "fed")
+	s.Require().True(held, "the status is given")
+	_, recorded, err := status.FromOf(found)
+	s.Require().NoError(err)
+	s.False(recorded, "nothing gave it, so nothing is recorded")
+
+	_, err = s.giveFromNothing(GiveStatusInput{Member: heroID, StatusID: "fed", ApplicationID: "fed-2",
+		Source: core.Ref{Module: "site", Type: "statuses"}}, s.party(nil)...)
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.ErrorContains(err, "source")
+}
+
+// TestALegacyGivingStillNamesItsSource: the legacy path reads Source as
+// the site's status, so a library giving with none is refused.
+func (s *GiveStatusStatusesTestSuite) TestALegacyGivingStillNamesItsSource() {
+	_, err := s.giveFromNothing(GiveStatusInput{Member: heroID, Library: json.RawMessage(wellFedLibrary), StatusID: "well-fed",
+		ApplicationID: "fed-1"}, s.party(nil)...)
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.ErrorContains(err, "source")
+}

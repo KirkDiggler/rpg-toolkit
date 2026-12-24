@@ -85,6 +85,23 @@ func (s *GiveStatusStatusesTestSuite) give(in GiveStatusInput, cast ...Participa
 	return GiveStatus(s.ctx, &in)
 }
 
+// giveFromNothing is give with no Source: the giving names nothing that
+// gave it, unless in.From does.
+func (s *GiveStatusStatusesTestSuite) giveFromNothing(in GiveStatusInput, cast ...Participant) (*GiveStatusOutput, error) {
+	in.Interaction = &Input{
+		World: s.scenes.world(), Participants: cast, Game: s.scenes.game,
+		Capabilities: encounter.Capabilities{
+			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
+		},
+	}
+	if in.SourceID == "" {
+		in.SourceID = courierClericID
+	}
+	return GiveStatus(s.ctx, &in)
+}
+
 func (s *GiveStatusStatusesTestSuite) TestAGivingHealsAndIsHeldUnderItsLink() {
 	party := s.party(nil)
 	party[0].Character.HitPoints = party[0].Character.MaxHitPoints - 5

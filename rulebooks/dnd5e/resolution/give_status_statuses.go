@@ -206,7 +206,7 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 	c := cast.courier
 	in := m.in
 	mark := len(c.given)
-	from := sourced{Holder: in.SourceID, Status: in.Source.ID, From: in.origin()}
+	from := sourced{Holder: in.SourceID, Status: in.StatusID, From: in.origin()}
 	var out GiveStatusOutcome
 	landed := false
 	for _, r := range receivers {

@@ -58,8 +58,10 @@ type GiveStatusInput struct {
 	// [ErrBadStatusLibrary].
 	Library json.RawMessage
 
-	// StatusID is the definition in Library to give. An id the library does not
-	// define is [ErrUnknownStatus].
+	// StatusID is the status given: on the statuses path the game's id, on the
+	// legacy path the definition in Library. An id neither has is
+	// [ErrUnknownStatus]. It is the one field that names the status; Source
+	// and From name only what gave it.
 	StatusID string
 
 	// SourceID is who gave it — the member whose line, item or hand the status
@@ -67,11 +69,12 @@ type GiveStatusInput struct {
 	// the giver's sheet; other statuses do not.
 	SourceID string
 
-	// Source is what gave it, as content names it (the thing, the line's
-	// source, a site's status). It is the origin's ref and must be a valid
-	// ref. On the statuses path it is recorded as the status's origin
-	// ([status.FromHole], read by [status.FromOf]) unless From names a
-	// site's own; it is never the status given unless the caller names that.
+	// Source is what gave it, as content names it (a thing, a spell). On the
+	// statuses path it is recorded as the status's origin ([status.FromHole],
+	// read by [status.FromOf]) unless From names a site's own; it may be left
+	// zero, and a giving that names neither records nothing. A Source that is
+	// written must be a valid ref. The legacy path requires it: it names the
+	// site's status there ([StatusSourceRef]).
 	Source core.Ref
 
 	// ApplicationID is the status's identity, chosen by the caller. THE SAME ID
@@ -152,10 +155,14 @@ type GiveStatusInput struct {
 }
 
 // origin is what the giving records the status came from: From when the
-// caller named a site's own origin, else Source, the content that gave it.
+// caller named a site's own origin, else Source, the content that gave it,
+// else nothing (the zero Origin, which records none).
 func (in *GiveStatusInput) origin() status.Origin {
 	if !in.From.IsZero() {
 		return in.From
+	}
+	if in.Source == (core.Ref{}) {
+		return status.Origin{}
 	}
 	source := in.Source
 	return status.OriginOfRef(&source)
@@ -417,9 +424,11 @@ func newGiveStatus(in *GiveStatusInput) (Machine, error) {
 	if strings.TrimSpace(in.SourceID) == "" {
 		return nil, fmt.Errorf("%w: status %q was given by nobody", ErrBadAction, in.refusalName())
 	}
-	source := in.Source
-	if err := source.IsValid(); err != nil {
-		return nil, fmt.Errorf("%w: status %q source: %w", ErrBadAction, in.refusalName(), err)
+	legacy := in.HoldsNothing || len(in.Library) > 0
+	if source := in.Source; legacy || source != (core.Ref{}) {
+		if err := source.IsValid(); err != nil {
+			return nil, fmt.Errorf("%w: status %q source: %w", ErrBadAction, in.refusalName(), err)
+		}
 	}
 	if !in.From.IsZero() {
 		if err := in.From.Check(); err != nil {
