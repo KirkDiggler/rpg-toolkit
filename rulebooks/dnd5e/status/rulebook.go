@@ -17,10 +17,10 @@ import "slices"
 // traits, the barbarian, monk, rogue and champion features, the fighting
 // styles, the spells on a creature, and the spells with clocks and
 // markers, the cleric's reactions, and concentration, each family in its
-// own order. Each
-// call returns a new slice.
+// own order. Each maintained spell's status counts its duration
+// ([spellDurations]). Each call returns a new slice.
 func Rulebook() []Status {
-	return slices.Concat(
+	return withSpellDurations(slices.Concat(
 		standardStatuses(),
 		traitsStatuses(),
 		martialStatuses(),
@@ -29,5 +29,5 @@ func Rulebook() []Status {
 		spellsclocksStatuses(),
 		clericStatuses(),
 		concentrationStatuses(),
-	)
+	))
 }
