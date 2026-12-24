@@ -86,8 +86,9 @@ type CheckInput struct {
 	// randomness into a result that looks fine.
 	Roller dice.Roller
 
-	// Game is the game's statuses, built by the host's session. It is
-	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	// Game is the game's statuses, built by the host's session. With it and
+	// no condition held, the call is on the statuses path ([callOnStatuses]);
+	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
 
 	// Chooser answers a status's offer made during this check on the
@@ -211,9 +212,6 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 	if in == nil {
 		return nil, ErrNilInput
 	}
-	if err := requireGame(in.Game, append([]Participant{{Character: in.Character, Monster: in.Monster}}, in.Others...)...); err != nil {
-		return nil, err
-	}
 	if in.Roller == nil {
 		return nil, fmt.Errorf("%w: a check rolls a d20", ErrNoRoller)
 	}
@@ -234,7 +232,7 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 	// and not a lighter one — there is exactly one function that may do this,
 	// and this is a caller of it.
 	ctx = installTruth(ctx, nil, cast, nil)
-	if castHoldsStatuses(cast) {
+	if callShape(cast) == shapeStatuses {
 		return makeStatusCheck(ctx, in, checker, surf)
 	}
 

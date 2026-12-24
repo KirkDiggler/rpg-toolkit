@@ -54,7 +54,7 @@ const courierSite = `{
   "starter": {"again": "replace", "effects": [{"on": ["doused"], "do": [{"kind": "apply", "status": "$what", "to": "holder"}]}]},
   "echo": {"again": "stack", "effects": [{"on": ["taken"], "do": [{"kind": "apply", "status": "echo", "to": "holder"}]}]},
   "flash": {"fleeting": true, "effects": [{"on": ["taken"], "do": [{"kind": "show", "screen": "fade_out"}]}]},
-  "ward_caster": {"again": "replace", "effects": [{"on": ["doused"], "do": [{"kind": "apply", "status": "sanctuary", "to": "targets"}]}]},
+  "ward_caster": {"again": "replace", "effects": [{"on": ["doused"], "do": [{"kind": "apply", "status": "sanctuary", "to": "targets", "with": {"caster_save_dc": 13}}]}]},
   "timed": {"again": "replace", "resources": {"turns": {"max": 0, "start": 0, "from": "turn_ends"}}, "ends_when_empty": ["turns"]},
   "asked": {"again": "replace", "effects": [
     {"on": ["doused"], "do": [{"kind": "offer", "to": "holder", "for": "go"}]},
@@ -91,7 +91,9 @@ func doused(holder string) courierEvent {
 	return courierEvent{Holder: holder, Event: generic.Event{Subject: status.Doused}}
 }
 
-type CourierTestSuite struct {
+// courierScenes are the courier's fixtures, apart from its tests, so a suite
+// that builds on them does not run the courier's tests again.
+type courierScenes struct {
 	suite.Suite
 
 	ctx    context.Context
@@ -99,11 +101,16 @@ type CourierTestSuite struct {
 	game   *status.Game
 }
 
+// CourierTestSuite is the courier's own tests over its scenes.
+type CourierTestSuite struct {
+	courierScenes
+}
+
 func TestCourierSuite(t *testing.T) {
 	suite.Run(t, new(CourierTestSuite))
 }
 
-func (s *CourierTestSuite) SetupTest() {
+func (s *courierScenes) SetupTest() {
 	s.ctx = context.Background()
 	s.scenes = &ResolveTestSuite{}
 	s.scenes.SetT(s.T())
@@ -112,7 +119,7 @@ func (s *CourierTestSuite) SetupTest() {
 }
 
 // gameOf is the game of the rulebook and a site written as JSON.
-func (s *CourierTestSuite) gameOf(site string) *status.Game {
+func (s *courierScenes) gameOf(site string) *status.Game {
 	var written map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(site), &written))
 	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: written})
@@ -121,10 +128,10 @@ func (s *CourierTestSuite) gameOf(site string) *status.Game {
 }
 
 // scene is the test barbarian's sheet.
-func (s *CourierTestSuite) scene() *character.Data { return s.scenes.barbarian() }
+func (s *courierScenes) scene() *character.Data { return s.scenes.barbarian() }
 
 // member is the test barbarian as id, holding saved.
-func (s *CourierTestSuite) member(id string, saved ...status.Data) Participant {
+func (s *courierScenes) member(id string, saved ...status.Data) Participant {
 	data := s.scenes.barbarian()
 	data.ID = id
 	data.Statuses = saved
@@ -132,7 +139,7 @@ func (s *CourierTestSuite) member(id string, saved ...status.Data) Participant {
 }
 
 // world is a room holding the hero, the ally and the cleric.
-func (s *CourierTestSuite) world() encounter.EncounterData {
+func (s *courierScenes) world() encounter.EncounterData {
 	enc, err := encounter.NewEncounter(&encounter.SetupInput{
 		Field: encounter.FieldInput{
 			Canvas:  hexCanvas(),
@@ -163,11 +170,11 @@ func (s *CourierTestSuite) world() encounter.EncounterData {
 	return enc.ToData()
 }
 
-func (s *CourierTestSuite) resolve(machine Machine, cast ...Participant) (*Output, error) {
+func (s *courierScenes) resolve(machine Machine, cast ...Participant) (*Output, error) {
 	return s.resolveWith(machine, dice.NewRoller(), cast...)
 }
 
-func (s *CourierTestSuite) resolveWith(machine Machine, roller dice.Roller, cast ...Participant) (*Output, error) {
+func (s *courierScenes) resolveWith(machine Machine, roller dice.Roller, cast ...Participant) (*Output, error) {
 	return Resolve(s.ctx, &Input{
 		World:        s.world(),
 		Participants: cast,
@@ -266,8 +273,8 @@ func savedNames(saved []status.Data) []string {
 }
 
 func (s *CourierTestSuite) TestARecastByTheSameGiverEndsTheEarlierCopy() {
-	mine := status.Data{ID: "sanctuary", With: map[string]any{status.GiverHole: courierClericID}}
-	theirs := status.Data{ID: "sanctuary", With: map[string]any{status.GiverHole: allyID}}
+	mine := status.Data{ID: "sanctuary", With: map[string]any{status.GiverHole: courierClericID, status.NumberCasterSaveDC: 13}}
+	theirs := status.Data{ID: "sanctuary", With: map[string]any{status.GiverHole: allyID, status.NumberCasterSaveDC: 13}}
 	probe := &courierProbe{at: courierEvent{Holder: courierClericID, Event: generic.Event{Subject: status.Doused},
 		Parts: map[string][]string{"targets": {heroID}}}}
 	out, err := s.resolve(probe, s.member(heroID, mine, theirs), s.member(courierClericID, status.Data{ID: "ward_caster"}), s.member(allyID))

@@ -18,16 +18,9 @@ import (
 // statuses cast does not hold, so a contest declaring one is refused before
 // anything is rolled.
 
-// doorShapeFor is the contest's shape in a call over cast, decided per
-// call: the statuses path when anyone in cast holds a status, the legacy
-// path otherwise ([castHoldsStatuses]); [requireShape] still refuses a cast
-// carrying both.
-func (m *contestMachine) doorShapeFor(cast *Participants) doorShape {
-	if castHoldsStatuses(cast) {
-		return shapeStatuses
-	}
-	return shapeLegacy
-}
+// perCallShape marks the contest as running on the call's path
+// ([callOnStatuses]) until the legacy path is deleted at R13.
+func (m *contestMachine) perCallShape() {}
 
 // statusPreflight refuses, on the statuses path, a contest whose failure
 // costs what that path cannot deliver. On the legacy path it refuses
@@ -36,22 +29,13 @@ func (m *contestMachine) doorShapeFor(cast *Participants) doorShape {
 // Errors: a condition or a removal declared over a cast holding
 // statuses ([ErrStatusesUnheard]).
 func (m *contestMachine) statusPreflight(cast *Participants) error {
-	if m.doorShapeFor(cast) != shapeStatuses {
+	if callShape(cast) != shapeStatuses {
 		return nil
 	}
 	in := m.in
 	if in.prepared != nil || in.Application.Ref != (core.Ref{}) || in.Removal != nil {
 		return fmt.Errorf("%w: a contest over statuses delivers damage and a move; its condition or removal is not built",
 			ErrStatusesUnheard)
-	}
-	return nil
-}
-
-// statusCourier is cast's courier when its door is on the statuses path,
-// so the damage a contest delivers is taken there; nil otherwise.
-func statusCourier(cast *Participants) *courier {
-	if castHoldsStatuses(cast) {
-		return cast.courier
 	}
 	return nil
 }

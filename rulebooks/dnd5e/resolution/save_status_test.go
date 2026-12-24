@@ -5,6 +5,7 @@ package resolution
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -181,8 +182,9 @@ func (s *SaveCourierTestSuite) TestResistanceIsOfferedAfterTheDieAndSpentWhenTak
 	out, result := s.throw(abilities.CON, &d20Script{d20s: []int{8}, other: 2}, status.Data{ID: "resistance"})
 	s.Equal(plain.Total+2, result.Total, "the door's chooser takes the offer: the d4, a 2, joins")
 	s.Contains(refsOf(result.Calculation), status.RefOf("resistance").String())
-	// Named by its id, not its title: the die is settled after the drain
-	// ended the status, so its title can no longer be read (reported).
+	s.Contains(names(result.Calculation), "Resistance",
+		"the die is settled after its drain ended the status, and keeps the title it had")
+	s.Empty(out.Saved, "a door's own save is told on its outcome, not again as a follow-up")
 	s.Empty(statusesOf(out, heroID), "the die is spent and the status ends, emptied")
 	s.Require().Len(out.Ended, 1)
 	s.Equal(heroID, string(out.Ended[0].Address.MemberID))
@@ -263,6 +265,18 @@ func (s *SaveCourierTestSuite) TestRestrainedImposesDisadvantageOnDexteritySaves
 	_, both := s.throw(abilities.DEX, &d20Script{d20s: []int{17, 3}},
 		status.Data{ID: "restrained"}, status.Data{ID: "dodging"})
 	s.Equal(17, both.Roll, "dodging and restrained cancel: one die")
+}
+
+func (s *SaveCourierTestSuite) TestACreatureHoldingBothRunsLegacy() {
+	both := s.h.member(heroID, status.Data{ID: "blessed"}, status.Data{ID: "restrained"}).Character
+	both.Conditions = []json.RawMessage{s.h.scenes.dodging()}
+	out, err := s.h.resolve(s.save(abilities.DEX, &d20Script{d20s: []int{3, 17}, other: 3}, nil),
+		Participant{Character: both})
+	s.Require().NoError(err)
+	result := out.Outcome.(SaveOutcome).Result
+	s.Equal(17, result.Roll, "the dodging blob's advantage, read on the legacy chain; restrained is not heard")
+	s.NotContains(refsOf(result.Calculation), status.RefOf("blessed").String(), "held statuses are ignored")
+	s.Empty(statusesOf(out, heroID), "and carried untouched: the sheet is not written")
 }
 
 // contest is the hero's Constitution save against DC 13, raised by the ally,

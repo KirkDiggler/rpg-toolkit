@@ -130,7 +130,7 @@ func (m *saveMachine) Start(_ context.Context, cast *Participants) (Step, error)
 	if m.in == nil {
 		return nil, ErrNilInput
 	}
-	if m.doorShapeFor(cast) == shapeStatuses {
+	if callShape(cast) == shapeStatuses {
 		return m.statusStart(cast)
 	}
 	if m.resume != nil {

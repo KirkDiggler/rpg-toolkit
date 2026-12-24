@@ -9,7 +9,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // save_status.go is the save door on the statuses path (courier plan R8):
@@ -20,16 +19,10 @@ import (
 // chain are not published on this path, and the save never poses: an offer
 // goes to the door's chooser ([SaveInput.Chooser]).
 
-// doorShapeFor is the save's shape in a call over cast, decided per call:
-// the statuses path when anyone in cast holds a status, the legacy path
-// otherwise ([castHoldsStatuses]); [requireShape] still refuses a cast
-// carrying both. A contest's save is this door too ([requestSave]).
-func (m *saveMachine) doorShapeFor(cast *Participants) doorShape {
-	if castHoldsStatuses(cast) {
-		return shapeStatuses
-	}
-	return shapeLegacy
-}
+// perCallShape marks the save as running on the call's path
+// ([callOnStatuses]) until the legacy path is deleted at R13. A contest's
+// save is this door too ([requestSave]).
+func (m *saveMachine) perCallShape() {}
 
 // statusStart is Start on the statuses path: the save's preflight, then the
 // step that throws it.
@@ -41,8 +34,7 @@ func (m *saveMachine) statusStart(cast *Participants) (Step, error) {
 	if m.resume != nil {
 		return nil, fmt.Errorf("%w: a pause the old save posed does not resume on the statuses path", ErrBadFrozen)
 	}
-	modifier, err := savingThrowModifier(cast, m.in.SaverID, m.in.Ability)
-	if err != nil {
+	if _, err := savingThrowModifier(cast, m.in.SaverID, m.in.Ability); err != nil {
 		return nil, err
 	}
 	if m.in.Roller == nil {
@@ -54,27 +46,22 @@ func (m *saveMachine) statusStart(cast *Participants) (Step, error) {
 	return Gather{
 		name: "saving throw, heard",
 		run: func(ctx context.Context, _ events.EventBus) (Step, error) {
-			return m.statusThrow(ctx, cast, modifier)
+			return m.statusThrow(ctx, cast)
 		},
 	}, nil
 }
 
-// statusThrow throws the save through the courier and finishes with its
-// outcome.
+// statusThrow throws the save through the courier ([courier.throwSave])
+// and finishes with its outcome.
 //
-// Errors: [courier.throwTest]'s.
-func (m *saveMachine) statusThrow(ctx context.Context, cast *Participants, modifier int) (Step, error) {
+// Errors: throwSave's.
+func (m *saveMachine) statusThrow(ctx context.Context, cast *Participants) (Step, error) {
 	c := cast.courier
-	e, err := statusSaveEvent(&statusSaveInput{SaverID: m.in.SaverID, Ability: m.in.Ability, Cast: cast})
-	if err != nil {
-		return nil, err
-	}
 	src := m.in.D20Source
 	src.SourceID = m.in.SaverID
-	t, err := c.throwTest(ctx, &doorTest{
-		Kind: status.RollSave, Roller: m.in.SaverID, Event: e, Against: m.in.DC,
-		Source: src, Modifier: modifier, Parts: m.statusParts(),
-		Dice: m.in.Roller, Chooser: m.in.Chooser,
+	t, err := c.throwSave(ctx, &doorSave{
+		Saver: m.in.SaverID, Ability: m.in.Ability, DC: m.in.DC, Source: src, Parts: m.statusParts(),
+		Dice: m.in.Roller, Chooser: c.doorChooser(m.in.Chooser),
 	})
 	if err != nil {
 		return nil, err

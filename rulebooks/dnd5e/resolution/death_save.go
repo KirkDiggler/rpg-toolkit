@@ -30,8 +30,8 @@ type DeathSaveInput struct {
 	Roller dice.Roller
 
 	// Game is the game the participants' held statuses are loaded from,
-	// built by the host's session. Nil loads none, and refuses a
-	// participant that holds statuses ([ErrNoGame]).
+	// built by the host's session. Nil, or a participant holding a condition,
+	// loads none and the call runs legacy ([callOnStatuses]).
 	Game *status.Game
 }
 

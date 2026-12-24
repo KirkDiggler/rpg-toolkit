@@ -295,19 +295,24 @@ func (s *BoundaryStatusesTestSuite) TestARestEndsWhatEndsOnARest() {
 	s.Empty(short.DirtyCharacters, "somebody else's rest leaves their rage")
 }
 
-func (s *BoundaryStatusesTestSuite) TestARestRefusesACastCarryingBothSystems() {
+// TestACastCarryingBothSystemsRestsAndCrossesLegacy: a condition anywhere in
+// the cast puts a rest and a boundary on the legacy path ([callOnStatuses]),
+// and the statuses held are carried untouched until R13.
+func (s *BoundaryStatusesTestSuite) TestACastCarryingBothSystemsRestsAndCrossesLegacy() {
 	legacy := s.scenes.member(heroID)
 	legacy.Character.Conditions = []json.RawMessage{s.scenes.scenes.dodging()}
-	_, err := ShortRest(s.ctx, &ShortRestInput{
+	rest, err := ShortRest(s.ctx, &ShortRestInput{
 		Character: s.scenes.member(allyID, raging("rage-1")).Character, Game: s.scenes.game,
 		Others: []Participant{legacy},
 	})
-	s.Require().ErrorIs(err, ErrLegacyHeld, "a rest on the statuses path never silently ignores a condition blob")
+	s.Require().NoError(err, "a mixed rest is no refusal until R13")
+	s.Equal([]status.Data{raging("rage-1")}, rest.Character.Statuses, "carried untouched")
+	s.Empty(rest.Ended)
 
 	out, err := s.cross(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnEnded, allyID)}},
 		s.scenes.member(allyID, raging("rage-1")), legacy)
-	s.Require().ErrorIs(err, ErrLegacyHeld, "nor does a boundary")
-	s.Nil(out)
+	s.Require().NoError(err, "nor is a mixed boundary")
+	s.Empty(out.Ended, "nothing heard the crossing")
 }
 
 func (s *BoundaryStatusesTestSuite) TestTheRunEndingIsHeardByTheLeaver() {
@@ -358,8 +363,9 @@ func (s *BoundaryStatusesTestSuite) TestACreatureHoldingAStatusLoadsAtARest() {
 	s.Require().NoError(err)
 	s.Equal([]status.Data{runner}, long.Character.Statuses)
 
-	_, err = ShortRest(s.ctx, &ShortRestInput{Character: s.scenes.member(heroID, runner).Character})
-	s.Require().ErrorIs(err, ErrNoGame, "with no game a held status is refused, never dropped")
+	short, err = ShortRest(s.ctx, &ShortRestInput{Character: s.scenes.member(heroID, runner).Character})
+	s.Require().NoError(err, "with no game the rest is legacy, no refusal until R13")
+	s.Equal([]status.Data{runner}, short.Character.Statuses, "and the held status is carried, never dropped")
 }
 
 func (s *BoundaryStatusesTestSuite) TestAFailedTurnEndSaveEndsItsStatus() {

@@ -680,7 +680,7 @@ func applyPreparedDamage(
 				Cast:    cast,
 				Cause:   cause,
 				Roller:  roller,
-				Courier: statusCourier(cast),
+				Courier: cast.courier,
 				Received: func(received receivedDamage) {
 					landed(ImposedEffect{
 						Kind:        ImposedDamage,

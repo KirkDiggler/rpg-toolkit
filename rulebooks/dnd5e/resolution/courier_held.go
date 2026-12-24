@@ -21,9 +21,12 @@ import (
 // paused ([dirtyCharacters]). A call that fails returns no sheets, so what
 // the courier changed is dropped with it.
 //
-// It also holds the one-flip guard ([requireShape]): within one call no
-// participant carries both systems into a door, and no door silently ignores
-// either.
+// It also holds the one rule that picks a call's path until the flip (M5,
+// R13) ([callOnStatuses]): the statuses path when the call is given a game
+// and no participant holds a condition; otherwise the legacy path, on which
+// held statuses are a shadow, carried untouched and never read. Nothing is
+// refused for being mixed until R13, when [ErrNoGame], [ErrLegacyHeld] and
+// [ErrStatusesUnheard] return as hard refusals.
 
 // courier holds the statuses one call works on, keyed by participant id
 // (only participants that hold statuses have an entry), and carries what
@@ -65,22 +68,44 @@ type courier struct {
 	// makeAttack carries a MakeAttack step; nil until the strike door sets
 	// it, and a MakeAttack step is [ErrStepNotHere] until then.
 	makeAttack func(ctx context.Context, from heldSource, step status.MakeAttack, to string) ([]sourced, error)
+	// dealt is the damage the statuses' own steps dealt in this call, in
+	// order ([courier.dealStatusDamage]); a door reports it.
+	dealt []StatusDamage
 }
 
-// loadCourier builds cast's courier from game: each participant's saved
-// statuses, in cast order, loaded through [status.Game.Load]. With no game it
-// builds none, and refuses a participant that holds statuses ([ErrNoGame]).
+// callOnStatuses is the interim rule that picks a call's path, the one
+// definition every door and entry reads: the statuses path if and only if
+// the call is given a game and no participant in cast holds a condition.
 //
-// Errors: [ErrNoGame]; a saved status the game refuses, naming the
-// participant and the status id.
-func loadCourier(cast *Participants, game *status.Game) error {
-	if game == nil {
-		for _, id := range cast.order {
-			if len(savedStatuses(cast, id)) > 0 {
-				return fmt.Errorf("%w: %q holds statuses", ErrNoGame, id)
-			}
+// Errors: a sheet whose conditions cannot be read.
+func callOnStatuses(cast *Participants, game *status.Game) (bool, error) {
+	if game == nil || cast == nil {
+		return false, nil
+	}
+	for _, id := range cast.order {
+		blobs, err := conditionBlobs(cast, id)
+		if err != nil {
+			return false, err
 		}
-		return nil
+		if len(blobs) > 0 {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// loadCourier builds cast's courier from game when the call is on the
+// statuses path ([callOnStatuses]): each participant's saved statuses, in
+// cast order, loaded through [status.Game.Load]. On the legacy path it builds
+// none, and the statuses held are carried untouched: never loaded, read or
+// written.
+//
+// Errors: a sheet whose conditions cannot be read; a saved status the game
+// refuses, naming the participant and the status id.
+func loadCourier(cast *Participants, game *status.Game) error {
+	on, err := callOnStatuses(cast, game)
+	if err != nil || !on {
+		return err
 	}
 	c := &courier{game: game, held: map[string]status.Held{}, cast: cast}
 	if err := c.load(cast); err != nil {
@@ -92,14 +117,18 @@ func loadCourier(cast *Participants, game *status.Game) error {
 
 // loadCourierCollecting is [loadCourier] for an attach that may collect
 // refusals ([attachAllInput.Refusals]): with refusals nil it is
-// loadCourier, and aborts; otherwise a participant whose statuses will not
-// load (or who holds statuses with no game) is appended to refusals and
-// dropped from cast, as a sheet that will not attach is, and the rest load.
+// loadCourier, and aborts; otherwise, on the statuses path, a participant
+// whose statuses will not load is appended to refusals and dropped from
+// cast, as a sheet that will not attach is, and the rest load.
 //
 // Errors: loadCourier's, only when refusals is nil.
 func loadCourierCollecting(cast *Participants, game *status.Game, refusals *[]ParticipantRefusal) error {
 	if refusals == nil {
 		return loadCourier(cast, game)
+	}
+	on, err := callOnStatuses(cast, game)
+	if err != nil || !on {
+		return err
 	}
 	kept := cast.order[:0:0]
 	for _, id := range cast.order {
@@ -191,37 +220,15 @@ func savedStatuses(cast *Participants, id string) []status.Data {
 	return nil
 }
 
-// requireGame refuses participants that hold statuses when no game was
-// given ([ErrNoGame]). It is the validation every entry input with a Game
-// field runs.
-func requireGame(game *status.Game, participants ...Participant) error {
-	if game != nil {
-		return nil
-	}
-	for _, p := range participants {
-		var held []status.Data
-		switch {
-		case p.Character != nil:
-			held = p.Character.Statuses
-		case p.Monster != nil:
-			held = p.Monster.Statuses
-		}
-		if len(held) > 0 {
-			return fmt.Errorf("%w: %q holds statuses", ErrNoGame, p.ID())
-		}
-	}
-	return nil
-}
-
 // doorShape is which system a door reads a participant's effects from.
 type doorShape int
 
 const (
-	// shapeLegacy is a door still on the condition path: it reads condition
-	// blobs and refuses held statuses ([ErrStatusesUnheard]).
+	// shapeLegacy is a door on the condition path: it reads condition blobs,
+	// and held statuses are carried untouched.
 	shapeLegacy doorShape = iota
-	// shapeStatuses is a door on the statuses path: it reads held statuses
-	// and refuses condition blobs ([ErrLegacyHeld]).
+	// shapeStatuses is a door on the statuses path: it reads held statuses,
+	// and condition blobs are carried untouched.
 	shapeStatuses
 )
 
@@ -231,15 +238,18 @@ type shaped interface {
 	doorShape() doorShape
 }
 
-// castShaped is a machine whose door shape depends on the call's cast.
+// castShaped is a machine that runs on either path, the call's
+// ([callOnStatuses], read as whether its cast carries a courier).
 type castShaped interface {
-	doorShapeFor(cast *Participants) doorShape
+	perCallShape()
 }
 
-// shapeOf is machine's door shape for cast.
+// shapeOf is machine's door shape for cast: a [castShaped] machine's is the
+// call's, statuses when cast carries a courier; a [shaped] machine's is its
+// own; any other is [shapeLegacy].
 func shapeOf(machine Machine, cast *Participants) doorShape {
-	if s, ok := machine.(castShaped); ok {
-		return s.doorShapeFor(cast)
+	if _, ok := machine.(castShaped); ok {
+		return callShape(cast)
 	}
 	if s, ok := machine.(shaped); ok {
 		return s.doorShape()
@@ -247,37 +257,38 @@ func shapeOf(machine Machine, cast *Participants) doorShape {
 	return shapeLegacy
 }
 
-// requireShape is the one-flip guard, run before every machine starts
-// ([start]). A legacy door refuses a participant holding statuses; a
-// statuses door refuses a participant carrying a condition blob, naming its
-// ref.
+// callShape is the path cast's call is on: statuses when it carries a
+// courier ([loadCourier] builds one only on that path).
+func callShape(cast *Participants) doorShape {
+	if cast != nil && cast.courier != nil {
+		return shapeStatuses
+	}
+	return shapeLegacy
+}
+
+// requireShape is the guard run before every machine starts ([start]).
+// Until R13 it refuses one thing: a door that runs only on statuses (a
+// [shaped] door saying [shapeStatuses]) in a call on the legacy path, which
+// has no courier for it to read. It names why the call is on the legacy
+// path: a condition blob ([ErrLegacyHeld]) or no game ([ErrNoGame]). A
+// legacy door on a statuses call, or a mixed cast, is never refused.
 //
-// Errors: [ErrStatusesUnheard], [ErrLegacyHeld], and a sheet that cannot be
-// written to read its blobs.
+// Errors: [ErrLegacyHeld], [ErrNoGame], and a sheet whose blobs cannot be
+// read.
 func requireShape(cast *Participants, shape doorShape) error {
-	if cast == nil {
+	if shape != shapeStatuses || callShape(cast) == shapeStatuses || cast == nil {
 		return nil
 	}
 	for _, id := range cast.order {
-		switch shape {
-		case shapeLegacy:
-			if held := savedStatuses(cast, id); len(held) > 0 {
-				return fmt.Errorf("%w: %q holds %s", ErrStatusesUnheard, id, status.RefOf(held[0].ID))
-			}
-			if held := cast.courier.heldBy(id); len(held) > 0 {
-				return fmt.Errorf("%w: %q holds %s", ErrStatusesUnheard, id, status.RefOf(held[0].Name))
-			}
-		case shapeStatuses:
-			blobs, err := conditionBlobs(cast, id)
-			if err != nil {
-				return err
-			}
-			if len(blobs) > 0 {
-				return fmt.Errorf("%w: %q holds %s", ErrLegacyHeld, id, blobRef(blobs[0]))
-			}
+		blobs, err := conditionBlobs(cast, id)
+		if err != nil {
+			return err
+		}
+		if len(blobs) > 0 {
+			return fmt.Errorf("%w: %q holds %s", ErrLegacyHeld, id, blobRef(blobs[0]))
 		}
 	}
-	return nil
+	return fmt.Errorf("%w: a door that reads only statuses was given no game", ErrNoGame)
 }
 
 // conditionBlobs is participant id's condition blobs as its sheet saves them.

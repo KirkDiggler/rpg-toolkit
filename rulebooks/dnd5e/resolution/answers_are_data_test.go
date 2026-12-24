@@ -106,8 +106,28 @@ var allowedInterfaceFields = map[string]string{
 	"World.Reserve.Recipe.States.Transitions.Do.Set.Value":                                 "mind/machine scalar: bool, int or string; world data, not a sheet",
 	"DirtyMonsters.Actions.Cast.Attack.OnHit.Save.DC":                                      "sealed in saves; same declarative DC as a direct attack rider",
 	"DirtyCharacters.Actions.Cast.Attack.OnHit.Save.DC":                                    "sealed in saves; same declarative DC as a direct attack rider",
-	"Actions.Effect.Condition.Save.DC":                                                     "sealed in saves; and always absent: an effect on its user is not saved against (actions.EffectProfile.Validate refuses a Save)",
-	"DirtyMonsters.Actions.Effect.Condition.Save.DC":                                       "sealed in saves; and always absent: an effect on its user is not saved against (actions.EffectProfile.Validate refuses a Save)",
+	// A description's status givings (actions.StatusGiving) carry the
+	// numbers and words the description knows, read back as JSON values.
+	"Actions.Attack.OnHitStatuses.With":                      "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"Actions.Cast.Attack.OnHitStatuses.With":                 "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"Actions.Cast.Effects.Status.With":                       "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"Actions.Cast.Effects.WithByOption":                      "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"Actions.Cast.Concentrating.With":                        "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"Actions.Effect.Status.With":                             "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyMonsters.Actions.Attack.OnHitStatuses.With":        "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyMonsters.Actions.Cast.Attack.OnHitStatuses.With":   "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyMonsters.Actions.Cast.Effects.Status.With":         "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyMonsters.Actions.Cast.Effects.WithByOption":        "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyMonsters.Actions.Cast.Concentrating.With":          "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyMonsters.Actions.Effect.Status.With":               "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyCharacters.Actions.Attack.OnHitStatuses.With":      "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyCharacters.Actions.Cast.Attack.OnHitStatuses.With": "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyCharacters.Actions.Cast.Effects.Status.With":       "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyCharacters.Actions.Cast.Effects.WithByOption":      "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyCharacters.Actions.Cast.Concentrating.With":        "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyCharacters.Actions.Effect.Status.With":             "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"Actions.Effect.Condition.Save.DC":                       "sealed in saves; and always absent: an effect on its user is not saved against (actions.EffectProfile.Validate refuses a Save)",
+	"DirtyMonsters.Actions.Effect.Condition.Save.DC":         "sealed in saves; and always absent: an effect on its user is not saved against (actions.EffectProfile.Validate refuses a Save)",
 	// Preflight's refusal causes are prose — they exist to be read by a person
 	// deciding which offer row is dead and why. A sheet smuggled behind an
 	// error would have to survive the entry's own construction, and Preflight

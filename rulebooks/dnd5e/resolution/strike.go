@@ -135,6 +135,12 @@ type StrikeOutcome struct {
 	// zero, because the hit was told in the output that paused.
 	Continued bool
 
+	// StatusDamage is the damage a status's own step dealt during this
+	// strike, in the order it was dealt: wrath of the storm's lightning at
+	// the attacker, say. Statuses path only; empty on the old path and when
+	// no status dealt any.
+	StatusDamage []StatusDamage
+
 	// Warded is set when the target's Sanctuary ward stopped this attack
 	// before any roll — the attacker failed a Wisdom save against the
 	// warding caster. Every other field above stays zero: there was no d20,
@@ -242,7 +248,7 @@ type strikeMachine struct {
 // records an attempt would record two — and re-rolling would throw away the
 // number the player was asked about.
 func (m *strikeMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
-	if m.doorShapeFor(cast) == shapeStatuses {
+	if callShape(cast) == shapeStatuses {
 		return m.statusStart(ctx, cast)
 	}
 	if m.resume != nil && m.resume.postHit != nil {
@@ -511,6 +517,9 @@ func (m *strikeMachine) effectiveACStep(target combat.Member, longRange bool) Ga
 func (m *strikeMachine) reported() StrikeOutcome {
 	out := m.outcome
 	out.Folded.Frame = contributions.Frame{}
+	if m.status != nil && m.cast != nil && m.cast.courier != nil {
+		out.StatusDamage = append([]StatusDamage(nil), m.cast.courier.dealt...)
+	}
 	return out
 }
 

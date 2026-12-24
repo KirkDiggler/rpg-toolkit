@@ -59,7 +59,7 @@ func statusCheck(ctx context.Context, in *CheckInput, checker *checker) (*CheckO
 		Granted:  checkSources(in.Granted),
 		Imposed:  checkSources(in.Imposed),
 		Parts:    map[string][]string{"checker": {id}},
-		Dice:     in.Roller, Chooser: in.Chooser,
+		Dice:     in.Roller, Chooser: c.doorChooser(in.Chooser),
 	})
 	if err != nil {
 		return nil, err

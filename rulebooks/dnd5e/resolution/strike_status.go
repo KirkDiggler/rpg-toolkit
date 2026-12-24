@@ -11,7 +11,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -27,14 +26,20 @@ import (
 //  2. declares_attack, heard by the attacker (its own sanctuary ends);
 //  3. attacked, heard by the target: a Stop there (sanctuary's failed save)
 //     is the Warded outcome, and the attacker never hears attack;
-//  4. attack, heard by the attacker (its CritRange read through FillFor);
-//  5. other_attacked, heard by every other participant, never the attacker
-//     (protection's Mode goes on the attacker's roll);
-//  6. the d20 ([courier.rollTest]), then rolled, heard by the attacker;
-//  7. the hit settled with [pendingTest] CritFrom; on a hit, hit, heard by
+//  4. attack, heard by the attacker (its CritRange read through FillFor;
+//     true strike and helped spent here);
+//  5. attack_proceeds, heard by the target, only when nothing stopped the
+//     attack (guiding bolt spent, warding flare offered), so a warded
+//     attack spends nothing;
+//  6. other_attacked, heard by every other participant, never the attacker,
+//     after attack_proceeds so a protector's reaction is never spent on an
+//     attack a ward stopped (protection's Mode goes on the attacker's roll);
+//  7. the d20 ([courier.rollTest]), then rolled, heard by the attacker;
+//  8. the hit settled with [pendingTest] CritFrom; on a hit, hit, heard by
 //     the target: a Stop cancels the hit, and the armor class is read again
 //     and the hit settled again;
-//  8. damage ([strikeMachine.statusRollBlow]).
+//  9. damage ([strikeMachine.statusRollBlow]): damage, damaged per
+//     component, dropped_to_zero if lethal, hurt.
 //
 // The attack chain, the post-roll and post-hit chains and the sanctuary
 // ward are not published on this path. An offer the door's chooser does
@@ -59,6 +64,10 @@ const (
 	strikeAttacked strikePhase = "attacked"
 	// strikeAttack is attack, heard by the attacker.
 	strikeAttack strikePhase = "attack"
+	// strikeProceeds is attack_proceeds, heard by the target once nothing
+	// stopped the attack: where an attack made against it spends a status
+	// (guiding bolt) and warding flare offers.
+	strikeProceeds strikePhase = "attack_proceeds"
 	// strikeOthers is other_attacked, heard by each other participant in
 	// cast order.
 	strikeOthers strikePhase = "other_attacked"
@@ -71,6 +80,12 @@ const (
 	// strikeDamage is damage, heard by the attacker once per blow.
 	strikeDamage strikePhase = "damage"
 )
+
+// strikeBeforeTheDie is the strike's phases before the d20, in the order
+// [strikeMachine.statusAbsorb] raises them. The preview asks in this order
+// ([preview.questions]), and a test walks both against it, so the two
+// cannot drift.
+var strikeBeforeTheDie = []strikePhase{strikeDeclares, strikeAttacked, strikeAttack, strikeProceeds, strikeOthers}
 
 // frozenStrikeStatus is a strike on the statuses path stopped at an offer:
 // the strike's input, the phase it froze in (and, in other_attacked, the
@@ -107,16 +122,9 @@ type statusStrike struct {
 	answer Answer
 }
 
-// doorShapeFor is the strike's shape in a call over cast, decided per call
-// until R13: the statuses path when anyone in cast holds a status, the
-// legacy path otherwise ([castHoldsStatuses]); [requireShape] still refuses
-// a cast carrying both.
-func (m *strikeMachine) doorShapeFor(cast *Participants) doorShape {
-	if castHoldsStatuses(cast) {
-		return shapeStatuses
-	}
-	return shapeLegacy
-}
+// perCallShape marks the strike as running on the call's path
+// ([callOnStatuses]) until the legacy path is deleted at R13.
+func (m *strikeMachine) perCallShape() {}
 
 // resumeStrikeStatus finishes a strike frozen at a status's offer. The
 // frozen price must be the pause's.
@@ -303,6 +311,9 @@ func (m *strikeMachine) statusAttackEvent(in *statusAttackInput) (string, generi
 	case strikeAttack:
 		e, err := statusAttackEvent(in)
 		return m.in.AttackerID, e, err
+	case strikeProceeds:
+		e, err := statusAttackProceedsEvent(in)
+		return m.in.TargetID, e, err
 	case strikeRolled:
 		base, err := statusAttackEvent(in)
 		if err != nil {
@@ -333,9 +344,9 @@ func (nextPhase) isStep() {}
 func (m *strikeMachine) statusAbsorb(ctx context.Context, bus events.EventBus, answers []sourced) (Step, error) {
 	st := m.status
 	switch st.phase {
-	case strikeDeclares, strikeAttacked, strikeAttack, strikeOthers:
+	case strikeDeclares, strikeAttacked, strikeAttack, strikeProceeds, strikeOthers:
 		if st.pending == nil {
-			ac, err := m.statusArmorClass(ctx)
+			ac, err := m.statusArmorClass()
 			if err != nil {
 				return nil, err
 			}
@@ -356,6 +367,8 @@ func (m *strikeMachine) statusAbsorb(ctx context.Context, bus events.EventBus, a
 		case strikeAttacked:
 			st.phase = strikeAttack
 		case strikeAttack:
+			st.phase = strikeProceeds
+		case strikeProceeds:
 			st.phase, st.other = strikeOthers, 0
 		case strikeOthers:
 			if st.other >= len(m.statusOthers()) {
@@ -395,7 +408,7 @@ func (m *strikeMachine) statusAbsorb(ctx context.Context, bus events.EventBus, a
 			m.outcome.Hit, m.outcome.Critical = false, false
 			return Done{Outcome: m.reported()}, nil
 		}
-		ac, err := m.statusArmorClass(ctx)
+		ac, err := m.statusArmorClass()
 		if err != nil {
 			return nil, err
 		}
@@ -435,20 +448,17 @@ func (m *strikeMachine) statusSettle() {
 	m.outcome.Critical = m.outcome.Hit && face >= t.CritFrom
 }
 
-// statusArmorClass is the target's armor class as the strike reads it.
+// statusArmorClass is the target's armor class as the strike reads it:
+// the sheet's, with what the target's statuses answer to armor_class
+// ([Participants.armorClass]), read before the die and again after hit.
 //
-// The courier's own armor class (R5, [courier.armorClass] over
-// [status.ArmorClassOf]) is built beside this task; until it joins, the
-// strike reads the sheet's effective armor class, which does not yet hear a
-// status's ArmorClass answer.
-//
-// Errors: a target that cannot report its armor class.
-func (m *strikeMachine) statusArmorClass(ctx context.Context) (int, error) {
-	ac, err := combat.GetEffectiveAC(ctx, m.target)
+// Errors: [Participants.armorClass]'s, naming the target.
+func (m *strikeMachine) statusArmorClass() (int, error) {
+	ac, err := m.cast.armorClass(m.in.TargetID)
 	if err != nil {
-		return 0, fmt.Errorf("effective AC for target %s: %w", m.in.TargetID, err)
+		return 0, fmt.Errorf("armor class of target %s: %w", m.in.TargetID, err)
 	}
-	return ac, nil
+	return ac.Total, nil
 }
 
 // statusDoorModes puts the door's own advantage and disadvantage on the
