@@ -31,7 +31,8 @@ func (s *PoolSuite) SetupTest() {
 func (s *PoolSuite) TestOfferedOnlyWithADie() {
 	fighter := status.Held{given(s.T(), s.game, "battle-master", nil)}
 	hit := event(status.Damage, facts{status.FacetWeapon: status.Yes})
-	trip := status.Offer{To: "holder", For: "trip attack", Costs: effects.Cost{"battle-master": {"dice": 1}}}
+	trip := status.Offer{To: "holder", For: "trip attack", Costs: effects.Cost{"battle-master": {"dice": 1}},
+		Label: "Trip Attack", Says: "Use Trip Attack?"}
 
 	dos, fighter := fighter.Fire(hit)
 	s.Equal([]status.Offer{trip}, status.Of[status.Offer](dos), "with a die")

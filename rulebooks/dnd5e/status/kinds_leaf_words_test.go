@@ -178,7 +178,7 @@ func (s *LeafWordsSuite) TestRowsShowTheTitle() {
 func (s *LeafWordsSuite) TestAnOfferCannotSpendWhatEndsIt() {
 	g := siteGame(s.T(), `{
 	  "inspired": {"again": "replace", "resources": {"die": {"max": 1, "start": 1}}, "ends_when_empty": ["die"], "effects": [
-	    {"on": ["rolled"], "do": [{"kind": "offer", "to": "holder", "for": "bardic-inspiration", "costs": {"inspired": {"die": 1}}}]},
+	    {"on": ["rolled"], "do": [{"kind": "offer", "to": "holder", "for": "bardic-inspiration", "label": "Bardic Inspiration", "says": "Use Bardic Inspiration?", "costs": {"inspired": {"die": 1}}}]},
 	    {"on": ["choice"], "when": [{"for": ["bardic-inspiration"], "choice": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d6"}]}
 	  ]}
 	}`)

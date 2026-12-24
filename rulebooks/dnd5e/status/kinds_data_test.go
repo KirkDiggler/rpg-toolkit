@@ -122,7 +122,7 @@ const benchEndings = `{
 const benchChoices = `{
   "battle-master": {"again": "replace", "resources": {"dice": {"max": "$dice", "start": "$dice"}}, "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"]}],
-     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"battle-master": {"dice": 1}}}]},
+     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "label": "Trip Attack", "says": "Use Trip Attack?", "costs": {"battle-master": {"dice": 1}}}]},
     {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}],
      "do": [{"kind": "bonus", "dice": "1d8"},
             {"kind": "save", "to": "target", "ability": "str", "dc": "$dc", "for": "trip attack"}]},
@@ -138,7 +138,7 @@ const benchChoices = `{
      "do": [{"kind": "apply", "status": "inspired", "to": "target", "with": {"die": "$die"}}]}
   ]},
   "inspired": {"again": "replace", "resources": {"die": {"max": 1, "start": 1}}, "ends_when_empty": ["die"], "effects": [
-    {"on": ["attack", "check", "save"], "do": [{"kind": "offer", "to": "holder", "for": "bardic-inspiration"}]},
+    {"on": ["attack", "check", "save"], "do": [{"kind": "offer", "to": "holder", "for": "bardic-inspiration", "label": "Bardic Inspiration", "says": "Use Bardic Inspiration?"}]},
     {"on": ["choice"], "when": [{"for": ["bardic-inspiration"], "choice": ["yes"]}], "drain": {"die": 1},
      "do": [{"kind": "bonus", "dice": "$die"}]}
   ]}
@@ -164,8 +164,8 @@ const benchBroken = `{
     {"on": ["ends"], "do": [{"kind": "end", "link": "$link"}]}
   ]},
   "battle-master": {"again": "replace", "resources": {"dice": {"max": 2, "start": 2}}, "effects": [
-    {"on": ["damage"], "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"battle-mastr": {"dice": 1}, "battle-master": {"dise": 1}}},
-                              {"kind": "offer", "to": "holder", "for": "riposte"}]},
+    {"on": ["damage"], "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "label": "Trip Attack", "says": "Use Trip Attack?", "costs": {"battle-mastr": {"dice": 1}, "battle-master": {"dise": 1}}},
+                              {"kind": "offer", "to": "holder", "for": "riposte", "label": "Riposte", "says": "Use Riposte?"}]},
     {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}], "drain": {"dice": 2}}
   ]}
 }`
@@ -306,7 +306,7 @@ const benchLifecycle = `{
 const benchPooled = `{
   "battle-master": {"again": "replace", "resources": {"dice": {"max": 1, "start": 1}}, "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"], "dice": ["some"]}],
-     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"battle-master": {"dice": 1}}}]},
+     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "label": "Trip Attack", "says": "Use Trip Attack?", "costs": {"battle-master": {"dice": 1}}}]},
     {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}],
      "do": [{"kind": "bonus", "dice": "1d8"}]},
     {"on": ["short_rest"], "fill": {"dice": "all"}}
@@ -334,7 +334,7 @@ const benchReactions = `{
   "spell-slots": {"again": "replace", "resources": {"slots": {"max": "$slots", "start": "$slots"}}},
   "shield": {"again": "replace", "effects": [
     {"on": ["hit"],
-     "do": [{"kind": "offer", "to": "holder", "for": "shield", "costs": {"turn": {"reaction": 1}, "spell-slots": {"slots": 1}}}]},
+     "do": [{"kind": "offer", "to": "holder", "for": "shield", "label": "Shield", "says": "Use Shield?", "costs": {"turn": {"reaction": 1}, "spell-slots": {"slots": 1}}}]},
     {"on": ["choice"], "when": [{"for": ["shield"], "choice": ["yes"]}],
      "do": [{"kind": "apply", "status": "shielded", "to": "holder"}]}
   ]},
@@ -343,7 +343,7 @@ const benchReactions = `{
   ]},
   "opportunity-attack": {"again": "replace", "effects": [
     {"on": ["left_reach"],
-     "do": [{"kind": "offer", "to": "holder", "for": "opportunity-attack", "costs": {"turn": {"reaction": 1}}}]},
+     "do": [{"kind": "offer", "to": "holder", "for": "opportunity-attack", "label": "Opportunity Attack", "says": "Use Opportunity Attack?", "costs": {"turn": {"reaction": 1}}}]},
     {"on": ["choice"], "when": [{"for": ["opportunity-attack"], "choice": ["yes"]}],
      "do": [{"kind": "strike", "to": "mover"}]}
   ]}
@@ -373,7 +373,7 @@ const benchFight = `{
   ]},
   "battle-master": {"again": "replace", "resources": {"dice": {"max": "$dice", "start": "$dice"}}, "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"], "dice": ["some"]}],
-     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"battle-master": {"dice": 1}}}]},
+     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "label": "Trip Attack", "says": "Use Trip Attack?", "costs": {"battle-master": {"dice": 1}}}]},
     {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}],
      "do": [{"kind": "bonus", "dice": "1d8"},
             {"kind": "save", "to": "target", "ability": "str", "dc": "$dc", "for": "trip attack"}]},
@@ -449,7 +449,7 @@ const benchShared = `{
   ]},
   "divine-smite": {"again": "replace", "effects": [
     {"on": ["damage"], "from": "spell-slots", "when": [{"weapon": ["yes"], "slots": ["some"]}],
-     "do": [{"kind": "offer", "to": "holder", "for": "divine-smite", "costs": {"spell-slots": {"slots": 1}}}]},
+     "do": [{"kind": "offer", "to": "holder", "for": "divine-smite", "label": "Divine Smite", "says": "Use Divine Smite?", "costs": {"spell-slots": {"slots": 1}}}]},
     {"on": ["choice"], "when": [{"for": ["divine-smite"], "choice": ["yes"]}],
      "do": [{"kind": "bonus", "dice": "2d8"}]}
   ]},

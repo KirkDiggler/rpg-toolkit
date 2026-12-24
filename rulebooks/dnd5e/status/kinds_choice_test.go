@@ -34,7 +34,8 @@ func (s *ChoiceSuite) TestBattleMaster() {
 	fighter := status.Held{given(s.T(), s.game, "battle-master", map[string]any{"dice": 2, "dc": 13})}
 	dice := func() int { return fighter[0].Resources["dice"].Have }
 	hit := event(status.Damage, facts{status.FacetWeapon: status.Yes})
-	trip := status.Offer{To: "holder", For: "trip attack", Costs: effects.Cost{"battle-master": {"dice": 1}}}
+	trip := status.Offer{To: "holder", For: "trip attack", Costs: effects.Cost{"battle-master": {"dice": 1}},
+		Label: "Trip Attack", Says: "Use Trip Attack?"}
 	yes := event(status.Choice, facts{status.FacetFor: "trip attack", status.FacetChoice: status.Yes})
 
 	// The fighter hits the ogre and takes the offer: it pays a die, adds
@@ -89,7 +90,7 @@ func (s *ChoiceSuite) TestBardicInspiration() {
 	rogue := status.Held{given(s.T(), s.game, "inspired", map[string]any{"die": "1d6"})}
 	// The die is spent by the yes itself: a cost on the offer would empty
 	// "inspired" at the payment and end it before the yes is heard.
-	inspiration := status.Offer{To: "holder", For: "bardic-inspiration"}
+	inspiration := status.Offer{To: "holder", For: "bardic-inspiration", Label: "Bardic Inspiration", Says: "Use Bardic Inspiration?"}
 
 	// The rogue attacks and keeps it.
 	dos, rogue = rogue.Fire(event(status.Attack, nil))

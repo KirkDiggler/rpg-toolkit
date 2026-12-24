@@ -60,13 +60,13 @@ func (s *CourierSuite) TestNewGameRefusesIDs() {
 func (s *CourierSuite) TestTurnCosts() {
 	g := siteGame(s.T(), `{
 	  "shield": {"again": "replace", "effects": [
-	    {"on": ["hit"], "do": [{"kind": "offer", "to": "holder", "for": "shield", "costs": {"turn": {"reaction": 1}, "slots": {"slots": 1}}}]},
+	    {"on": ["hit"], "do": [{"kind": "offer", "to": "holder", "for": "shield", "label": "Shield", "says": "Use Shield?", "costs": {"turn": {"reaction": 1}, "slots": {"slots": 1}}}]},
 	    {"on": ["choice"], "when": [{"for": ["shield"], "choice": ["yes"]}], "do": [{"kind": "apply", "status": "shielded", "to": "holder"}]}
 	  ]},
 	  "shielded": {"again": "replace", "ends": [{"on": ["turn_start"]}], "effects": [{"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 5}]}]},
 	  "slots": {"again": "replace", "resources": {"slots": {"max": 2, "start": 2}}},
 	  "lunge": {"again": "replace", "effects": [
-	    {"on": ["attack"], "do": [{"kind": "offer", "to": "holder", "for": "lunge", "costs": {"turn": {"bonus": 1}}}]},
+	    {"on": ["attack"], "do": [{"kind": "offer", "to": "holder", "for": "lunge", "label": "Lunge", "says": "Use Lunge?", "costs": {"turn": {"bonus": 1}}}]},
 	    {"on": ["choice"], "when": [{"for": ["lunge"], "choice": ["yes"]}], "do": [{"kind": "bonus", "amount": 1}]}
 	  ]}
 	}`)
