@@ -45,6 +45,15 @@ type AttackProfile struct {
 	// rulebook's by id with their With (guiding bolt's glow), or an author's.
 	// Who gave it is filled by whoever gives it.
 	OnHitStatuses []StatusGiving `json:"on_hit_statuses,omitempty"`
+	// OnHitSave is the saving throw the target makes against all of
+	// OnHitStatuses together, or nil when a hit gives them with no save (the
+	// wolf's bite: STR 11 or prone). The order is the hit, then the save, then
+	// the giving: a made save gives nothing, a failed one gives every status
+	// in OnHitStatuses, and a miss asks for no save. The attacker is the giver
+	// of whatever is given. It gates statuses only, so it is refused beside
+	// OnHit (a condition rider carries its own ConditionApplication.Save), and
+	// it is one ability, negated on a success, made once.
+	OnHitSave *saves.SaveGate `json:"on_hit_save,omitempty"`
 }
 
 // Validate reports whether the profile declares a supported category,
@@ -112,7 +121,36 @@ func (p AttackProfile) Validate() error {
 			return fmt.Errorf("on-hit status %d is invalid: %w", index, err)
 		}
 	}
+	if p.OnHitSave != nil {
+		if err := validateOnHitSave(p); err != nil {
+			return err
+		}
+	}
 
+	return nil
+}
+
+// validateOnHitSave reports whether an attack's OnHitSave is one the
+// declaration can carry: it gates statuses the hit gives (OnHitStatuses
+// non-empty, no OnHit beside it), with one ability, negated on a success,
+// made once, and the gate itself valid.
+func validateOnHitSave(p AttackProfile) error {
+	gate := p.OnHitSave
+	switch {
+	case len(p.OnHitStatuses) == 0:
+		return fmt.Errorf("on-hit save gates no on-hit status")
+	case len(p.OnHit) > 0:
+		return fmt.Errorf("on-hit save cannot sit beside an on-hit condition")
+	case len(gate.Abilities) != 1:
+		return fmt.Errorf("on-hit save must name exactly one ability, got %d", len(gate.Abilities))
+	case gate.OnSuccess != saves.Negated:
+		return fmt.Errorf("on-hit save must negate the statuses on success")
+	case gate.Recurrence != saves.RecurrenceNone:
+		return fmt.Errorf("on-hit save must be made once, got recurrence %q", gate.Recurrence)
+	}
+	if err := gate.Validate(); err != nil {
+		return fmt.Errorf("on-hit save is invalid: %w", err)
+	}
 	return nil
 }
 
@@ -149,6 +187,11 @@ func (p AttackProfile) Clone() AttackProfile {
 		for index, giving := range p.OnHitStatuses {
 			clone.OnHitStatuses[index] = giving.Clone()
 		}
+	}
+	if p.OnHitSave != nil {
+		save := *p.OnHitSave
+		save.Abilities = append([]abilities.Ability(nil), p.OnHitSave.Abilities...)
+		clone.OnHitSave = &save
 	}
 	return clone
 }
