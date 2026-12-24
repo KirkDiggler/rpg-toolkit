@@ -44,9 +44,10 @@ import (
 // ([worldGivingOf]), so its holder holds the world's id and reads it from
 // the world's list, whoever holds the thing now.
 //
-// A HELD WORLD STATUS WHOSE ENTRY IS GONE loads inert in the root: it does
-// nothing, its holder and everyone else act as ever, and the sheet's row
-// says it is gone ([StatusRow].Gone). Missing is simply missing.
+// A HELD WORLD STATUS WHOSE ENTRY IS GONE, CHANGED OR BROKEN loads inert
+// in the root ([status.InertOf]): it does nothing, its holder and everyone
+// else act as ever, and the sheet's row says why ([StatusRow].Inert).
+// Missing is simply missing.
 
 // WorldStatusRepository is the host's world list of statuses, key-value:
 // one get, by world id, of the whole list as the author wrote it.

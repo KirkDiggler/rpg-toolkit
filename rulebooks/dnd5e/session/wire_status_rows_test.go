@@ -37,7 +37,7 @@ func jsonFields(v any) map[string]string {
 // status rows under these names.
 func (s *WireStatusRowsSuite) TestTheWireDeclaresTheStatusRows() {
 	s.Equal(map[string]string{
-		"Ref": "ref", "Title": "title", "Detail": "detail,omitempty", "Giver": "giver,omitempty", "From": "from,omitempty", "Gone": "gone,omitempty",
+		"Ref": "ref", "Title": "title", "Detail": "detail,omitempty", "Giver": "giver,omitempty", "From": "from,omitempty", "Inert": "inert,omitempty",
 		"Have": "have,omitempty", "Does": "does,omitempty",
 	}, jsonFields(session.StatusRow{}), "a sheet's status row")
 	s.Equal(map[string]string{

@@ -1782,10 +1782,13 @@ type StatusRow struct {
 	// for an ability. Empty when the giving recorded none.
 	From string `json:"from,omitempty"`
 
-	// Gone is true when the status is the world's and its entry has gone
-	// from the world's list (rpg-project#1932): it is held, as saved, and
-	// does nothing; Title is its id. False for every other status.
-	Gone bool `json:"gone,omitempty"`
+	// Inert is why the status plays no part, as a word, when it is the
+	// world's and loaded inert (rpg-project#1932): "gone" (its entry left
+	// the world's list), "changed" (its entry no longer fits what it was
+	// saved with), "broken" (its entry does not compile). It is held, as
+	// saved, and does nothing; Title is its id and Detail the reason's
+	// words. Empty for a status that plays.
+	Inert string `json:"inert,omitempty"`
 
 	// Have is what each of the status's resources has left, by resource
 	// name; nil when it has none.

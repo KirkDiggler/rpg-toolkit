@@ -720,7 +720,7 @@ func sheetStatusRows(game *status.Game, holdsCondition bool, saved []status.Data
 	views := status.View(held)
 	rows := make([]StatusRow, 0, len(views))
 	for _, view := range views {
-		row := StatusRow{Title: view.Title, Detail: view.Detail, Giver: view.Giver, Gone: view.Gone, Have: view.Have, Does: view.Does}
+		row := StatusRow{Title: view.Title, Detail: view.Detail, Giver: view.Giver, Inert: string(view.Inert), Have: view.Have, Does: view.Does}
 		if view.Ref != nil {
 			row.Ref = view.Ref.String()
 		}

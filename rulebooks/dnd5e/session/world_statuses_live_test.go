@@ -5,6 +5,7 @@ package session_test
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -121,7 +122,11 @@ func (s *statusScene) heldWorld(member string) status.Data {
 
 // dropFromWorld edits id out of the run's world list, as an author's edit
 // to the list would, while the game runs.
-func (s *statusScene) dropFromWorld(id string) {
+func (s *statusScene) dropFromWorld(id string) { s.editWorld(id, nil) }
+
+// editWorld sets id's words on the run's world list (nil takes it off), as
+// an author's edit to the list would, while the game runs.
+func (s *statusScene) editWorld(id string, words json.RawMessage) {
 	s.t.Helper()
 	ctx := context.Background()
 	list, err := session.RunWorldStatuses(s.sess).GetWorldStatuses(ctx, s.run)
@@ -129,7 +134,11 @@ func (s *statusScene) dropFromWorld(id string) {
 	require.Contains(s.t, list, id, "precondition: the world's list has it")
 	kept, err := s.sess.GetSession(ctx, "world-statuses/"+s.run)
 	require.NoError(s.t, err)
-	delete(kept.Statuses, id)
+	if words == nil {
+		delete(kept.Statuses, id)
+	} else {
+		kept.Statuses[id] = words
+	}
 	require.NoError(s.t, s.sess.SaveSession(ctx, kept))
 }
 
@@ -250,50 +259,95 @@ func TestATwoThingsOfOneNameWithDifferentRulesCannotShareARun(t *testing.T) {
 	require.Equal(t, []string{worldBulls}, s.heldIDs("alice"), "and alice plays on")
 }
 
-// TestAHeldWorldStatusGoneFromTheListDoesNothingAndBlocksNobody: alice
-// holds the world's Bull's strength and the author edits it off the list
-// while the run goes on. Missing is simply missing: she acts as ever and
-// the status does nothing (her strength check at the door is one d20, not
-// two); her sheet's row says it is gone, titled by its id; it stays saved,
-// as it was.
-func TestAHeldWorldStatusGoneFromTheListDoesNothingAndBlocksNobody(t *testing.T) {
-	s := launchWorldScene(t, nil, fighter("alice", 40), fighter("bob", 40))
-	s.givenBy("alice", "give-tonic")
-	s.activate("alice", s.rowsNamed("alice", tonicRow)[0].ID)
-	saved := s.heldWorld("alice")
-	s.dropFromWorld(worldBulls)
+// THE THREE WAYS A HELD WORLD STATUS LOADS INERT (rpg-project#1932): its
+// entry gone from the list, changed so what it was saved with no longer
+// fits, or broken so it does not compile. Each is missing, simply: its
+// holder acts as ever and the status does nothing, everyone else's verbs
+// that load her answer as ever, and her row says why.
 
-	s.unlock(statusDoor, "alice", 17)
-	rolled, _ := rolledD20(t, s.doorRoll("alice"))
-	require.Equal(t, []int{17}, rolled, "one d20: the gone status gives nothing")
-	require.Empty(t, influences(s.doorRoll("alice"), session.InfluenceAdvantage))
-	_, err := s.mgr.Wait(context.Background(), &session.WaitInput{Session: s.run, Member: "alice"})
-	require.NoError(t, err, "her own wait is not refused")
-
-	require.Equal(t, saved, s.heldWorld("alice"), "still held, as saved")
-	var row *session.StatusRow
-	for i, r := range heldOf(t, s.mgr, s.run, "alice").Rows {
-		if r.Gone {
-			row = &heldOf(t, s.mgr, s.run, "alice").Rows[i]
-		}
-	}
-	require.NotNil(t, row, "her sheet shows a gone row")
-	require.Equal(t, worldBulls, row.Title, "titled by its id")
+// inertCase is one way alice's Bull's strength, drunk from the tonic, is
+// made inert while the run goes on.
+type inertCase struct {
+	name string
+	why  status.InertReason
+	make func(s *statusScene)
 }
 
-// TestAGoneWorldStatusInTheCastBlocksNobodyElse: alice holds the world's
-// Bull's strength, gone from the list; bob's verbs that load her sheet
-// into their cast (an Afford, an Unlock, a line said) answer as ever.
-func TestAGoneWorldStatusInTheCastBlocksNobodyElse(t *testing.T) {
+// inertCases are the three: the entry edited off the list; her saved
+// status given a count for a resource the entry does not declare (the
+// state a save from an earlier entry with that resource is left in once
+// the author edits it away); the entry edited to words that do not compile.
+var inertCases = []inertCase{
+	{"gone", status.InertGone, func(s *statusScene) { s.dropFromWorld(worldBulls) }},
+	{"changed", status.InertChanged, func(s *statusScene) {
+		sheet := s.stored("alice")
+		for i := range sheet.Statuses {
+			if sheet.Statuses[i].ID == worldBulls {
+				sheet.Statuses[i].Have = map[string]int{"surges": 1}
+			}
+		}
+		require.NoError(s.t, s.chars.SaveCharacter(context.Background(), sheet))
+	}},
+	{"broken", status.InertBroken, func(s *statusScene) {
+		s.editWorld(worldBulls, json.RawMessage(`{"name":"Bull's strength","again":"sometimes"}`))
+	}},
+}
+
+// inertScene is alice and bob, alice holding the world's Bull's strength
+// from the tonic, made inert as c says; her saved status as it then is.
+func inertScene(t *testing.T, c inertCase) (*statusScene, status.Data) {
+	t.Helper()
 	s := launchWorldScene(t, nil, fighter("alice", 40), fighter("bob", 40))
 	s.givenBy("alice", "give-tonic")
 	s.activate("alice", s.rowsNamed("alice", tonicRow)[0].ID)
-	s.dropFromWorld(worldBulls)
+	c.make(s)
+	return s, s.heldWorld("alice")
+}
 
-	require.NotEmpty(t, s.offered("bob"), "bob's Afford answers")
-	s.unlock(statusDoor, "bob", 12)
-	rolled, _ := rolledD20(t, s.doorRoll("bob"))
-	require.Equal(t, []int{12}, rolled, "bob's Unlock rolls")
-	s.givenBy("bob", "bull-me")
-	require.Equal(t, 1, s.holds("bob", bullsName), "bob's line gives him its status")
+// TestAnInertWorldStatusDoesNothingAndItsHolderActs: for each way, alice's
+// strength check at the door is one d20, not two; her wait is not
+// refused; the status is still held as saved; her row is titled by its id
+// and says why, as a word.
+func TestAnInertWorldStatusDoesNothingAndItsHolderActs(t *testing.T) {
+	for _, c := range inertCases {
+		t.Run(c.name, func(t *testing.T) {
+			s, saved := inertScene(t, c)
+
+			s.unlock(statusDoor, "alice", 17)
+			rolled, _ := rolledD20(t, s.doorRoll("alice"))
+			require.Equal(t, []int{17}, rolled, "one d20: the inert status gives nothing")
+			require.Empty(t, influences(s.doorRoll("alice"), session.InfluenceAdvantage))
+			_, err := s.mgr.Wait(context.Background(), &session.WaitInput{Session: s.run, Member: "alice"})
+			require.NoError(t, err, "her own wait is not refused")
+
+			require.Equal(t, saved, s.heldWorld("alice"), "still held, as saved")
+			var inert []session.StatusRow
+			for _, row := range heldOf(t, s.mgr, s.run, "alice").Rows {
+				if row.Inert != "" {
+					inert = append(inert, row)
+				}
+			}
+			require.Len(t, inert, 1, "her sheet shows one inert row")
+			require.Equal(t, string(c.why), inert[0].Inert, "saying why")
+			require.Equal(t, worldBulls, inert[0].Title, "titled by its id")
+		})
+	}
+}
+
+// TestAnInertWorldStatusInTheCastBlocksNobodyElse: for each way, bob's
+// verbs that load alice's sheet into their cast (an Afford, an Unlock, a
+// line said) answer as ever.
+func TestAnInertWorldStatusInTheCastBlocksNobodyElse(t *testing.T) {
+	for _, c := range inertCases {
+		t.Run(c.name, func(t *testing.T) {
+			s, _ := inertScene(t, c)
+
+			require.NotEmpty(t, s.offered("bob"), "bob's Afford answers")
+			s.unlock(statusDoor, "bob", 12)
+			rolled, _ := rolledD20(t, s.doorRoll("bob"))
+			require.Equal(t, []int{12}, rolled, "bob's Unlock rolls")
+			s.givenBy("bob", "bull-me")
+			require.Equal(t, 1, s.holds("bob", bullsName), "bob's line gives him its status")
+		})
+	}
 }
