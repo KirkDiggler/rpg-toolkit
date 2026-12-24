@@ -64,7 +64,7 @@ statuses:
       - words: Your skin turns to stone.
       - fade_in
     maintenance: [ { ends_on: rest } ]
-    again: ignored
+    again: refused
   mending:
     name: Mending
     changes:

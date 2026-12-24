@@ -29,9 +29,9 @@ import (
 // only be the status's +1.
 
 const (
-	warmedUp = `{"name":"Warmed up","changes":[{"initiative":1}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	warmedUp = `{"name":"Warmed up","changes":[{"initiative":1}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 	feasted  = `{"name":"Feasted","changes":[{"max_hit_points":2}],"when_given":[{"heal":2}],` +
-		`"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+		`"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 )
 
 type KitchenStatusSuite struct {

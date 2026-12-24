@@ -127,7 +127,6 @@ var selectorMechanicalFields = []string{
 	// and change the identity of the row they are written on.
 	"actions.EffectProfile.Status",
 	"actions.EffectProfile.To",
-	"actions.StatusGiving.Again",
 	"actions.StatusGiving.Defined",
 	"actions.StatusGiving.ID",
 	"actions.StatusGiving.Rounds",

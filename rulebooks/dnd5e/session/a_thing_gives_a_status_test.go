@@ -223,16 +223,12 @@ func TestAMembersStrengthCheckWithTheTonicsStatusIsTwoD20sAndTheHigherCounts(t *
 }
 
 // alreadyHoldingBulls is the sentence a use refused because the member holds
-// Bull's strength reads, in the one system read for the member: the rules'
-// words over statuses name the site's status by its id
-// (features.RefuseHeldStatuses), and the resolution's over conditions name it
-// by its title.
-func (s *statusScene) alreadyHoldingBulls(member string) string {
-	s.t.Helper()
-	if heldOf(s.t, s.mgr, s.run, member).Statuses {
-		return "Already holding bulls-strength."
-	}
-	return "Already holding Bull's strength."
+// Bull's strength reads: the rules' words, the same over statuses
+// (status.Game.RefusesGiving) and over conditions
+// (features.RefuseHeldStatus): "already" and the status's title in lower
+// case.
+func (s *statusScene) alreadyHoldingBulls(string) string {
+	return "Already bull's strength."
 }
 
 // Test 4. A second tonic while the status is held is refused BECAUSE it is
@@ -451,7 +447,7 @@ func TestASiteWhoseThingNamesAStatusTheCompilerRefusesDoesNotLoad(t *testing.T) 
 		"give: { status: ox-strength, until: { rounds: 2 } }", 1)
 	text = strings.Replace(text, "statuses:\n", "statuses:\n  ox-strength:\n    name: Ox strength\n"+
 		"    changes:\n      - advantage: checks\n        when: { ability: brawn }\n"+
-		"    maintenance: [ { ends_on: rest } ]\n    again: ignored\n", 1)
+		"    maintenance: [ { ends_on: rest } ]\n    again: refused\n", 1)
 	compiled, err := dungeonspec.Load([]byte(text))
 	require.NoError(t, err, "the file reads; the refusal is the rules'")
 	s := newStatusScene(t, session.Pass{}, nil, fighter("alice", 40))

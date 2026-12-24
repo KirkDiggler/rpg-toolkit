@@ -171,7 +171,7 @@ func (s *LandSuite) TestNextTurnWaitIsSkippedWhenTheInteractionAlsoEndsIt() {
 	// only the final sheets: the same shape as a giving that ends after
 	// announcing a wait, before its output can be landed.
 	compiled, err := compileGrantedStatus(encounter.StatusGrant{ID: "blink",
-		Status: json.RawMessage(`{"name":"Blink","maintenance":[{"ends_on":"next turn"}],"again":"ignored"}`),
+		Status: json.RawMessage(`{"name":"Blink","maintenance":[{"ends_on":"next turn"}],"again":"refused"}`),
 	})
 	s.Require().NoError(err)
 	data, err := s.mgr.sheetsFor(s.scope).load(ctx, "holder", member)
@@ -246,7 +246,7 @@ func (s *LandSuite) TestCountAtANonSiteOriginNamesTheDifferentRefusal() {
 	// Have resolution store an addressed record with a spell's origin; the
 	// application id exists, but the origin cannot label a site's timer.
 	compiled, err := compileGrantedStatus(encounter.StatusGrant{ID: "fixture",
-		Status: json.RawMessage(`{"name":"Fixture","maintenance":[{"ends_on":"rest"}],"again":"ignored"}`),
+		Status: json.RawMessage(`{"name":"Fixture","maintenance":[{"ends_on":"rest"}],"again":"refused"}`),
 	})
 	s.Require().NoError(err)
 	data, err := s.mgr.sheetsFor(s.scope).load(ctx, "holder", member)
@@ -279,7 +279,7 @@ func (s *LandSuite) TestScaleInBatchCannotWriteBackAnEndedBenefit() {
 	grant := encounter.GrantedStatus{Member: receiver, Grant: encounter.StatusGrant{
 		ID: "drunk", Until: &encounter.StatusUntil{Rounds: 1},
 		Status: json.RawMessage(`{"name":"Drunk","kept_by":"giver","changes":[{"disadvantage":"saves"}],` +
-			`"maintenance":[{"ends_on":"rest"},{"rounds_halve_when_given":"coffee"}],"again":"ignored"}`),
+			`"maintenance":[{"ends_on":"rest"},{"rounds_halve_when_given":"coffee"}],"again":"refused"}`),
 	}}
 	s.Require().NoError(s.mgr.giveStatuses(ctx, s.scope, keeper, []encounter.GrantedStatus{grant}))
 	holdings := func() map[string]string {
@@ -290,7 +290,7 @@ func (s *LandSuite) TestScaleInBatchCannotWriteBackAnEndedBenefit() {
 		return got
 	}
 	s.Require().Contains(holdings(), "drunk")
-	const mark = `{"name":%q,"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	const mark = `{"name":%q,"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 	batch := []encounter.GrantedStatus{
 		{Member: keeper, Grant: encounter.StatusGrant{ID: "coffee", Status: json.RawMessage(fmt.Sprintf(mark, "Coffee")), Until: &encounter.StatusUntil{Rounds: 1}}},
 		{Member: receiver, Grant: encounter.StatusGrant{ID: "second", Status: json.RawMessage(fmt.Sprintf(mark, "Second"))}},

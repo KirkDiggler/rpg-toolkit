@@ -24,7 +24,7 @@ func keptReviewBatch(t *testing.T, remake bool) keptRun {
 	t.Helper()
 	definition := strings.Replace(keptDamaged, `"cannot":["move"]`, `"advantage":"saves"`, 1)
 	if remake {
-		definition = strings.Replace(definition, "ignored", "starts over", 1)
+		definition = strings.Replace(definition, "refused", "starts over", 1)
 	}
 	s := launchKeptRun(t, definition, "party_in_sight", 0, repeatHall, func(sc *scene) {
 		cook := &sc.Monsters[0]

@@ -29,7 +29,7 @@ func TestASiteStatusAtItsAddressIsFoundBeforeARuleRecord(t *testing.T) {
 		application = "one-giving"
 	)
 	compiled, err := status.Compile(&status.CompileInput{ID: "held",
-		Status: json.RawMessage(`{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`)})
+		Status: json.RawMessage(`{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`)})
 	require.NoError(t, err)
 	defs, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: compiled.Library})
 	require.NoError(t, err)
@@ -75,7 +75,7 @@ func statusOriginForTest(member string) dnd5eEvents.ConditionOrigin {
 func givingRecordsForTest(t *testing.T, member, application string, origin dnd5eEvents.ConditionOrigin) (giving, receiver json.RawMessage) {
 	t.Helper()
 	compiled, err := status.Compile(&status.CompileInput{ID: "held",
-		Status: json.RawMessage(`{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`)})
+		Status: json.RawMessage(`{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`)})
 	require.NoError(t, err)
 	defs, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: compiled.Library})
 	require.NoError(t, err)

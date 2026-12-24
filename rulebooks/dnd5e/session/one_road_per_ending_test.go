@@ -43,7 +43,7 @@ func newConcentratingWardedScene(t *testing.T, sheets ...*character.Data) *statu
 	require.NoError(t, err)
 	text := string(raw)
 	for _, change := range [][2]string{
-		{"statuses:\n", "statuses:\n  warded:\n    name: Warded\n    maintenance: [ { concentration: constitution }, { ends_when_given: blade_ward } ]\n    again: ignored\n"},
+		{"statuses:\n", "statuses:\n  warded:\n    name: Warded\n    maintenance: [ { concentration: constitution }, { ends_when_given: blade_ward } ]\n    again: refused\n"},
 		{"    lines:\n", "    lines:\n      - id: warded-me\n        say: Make me warded\n        success:\n          - say: Done.\n            apply_status: { status: warded, to: speaker }\n"},
 	} {
 		require.Contains(t, text, change[0])
@@ -93,7 +93,7 @@ func TestACastThatEndsAConcentratingStatusIsToldTheEndingOnce(t *testing.T) {
 // once each.
 func TestADrivenDisengageThatEndsAConcentratingStatusIsToldTheEndingOnce(t *testing.T) {
 	s := newRunWalkScene(t, withTheLines(runWalkSite(t),
-		"  elusive:\n    name: Elusive\n    maintenance: [ { concentration: constitution }, { ends_when_given: disengaging } ]\n    again: ignored\n",
+		"  elusive:\n    name: Elusive\n    maintenance: [ { concentration: constitution }, { ends_when_given: disengaging } ]\n    again: refused\n",
 		"      - id: elusive-guard\n        say: Be elusive\n        success:\n          - say: Done.\n            apply_status: { status: elusive, to: spoken_to }\n"))
 	_, err := speakAsOffered(context.Background(), s.mgr, &session.SpeakInput{
 		Session: "sess", Member: "alice", Target: "skirmisher", OptionID: "elusive-guard",

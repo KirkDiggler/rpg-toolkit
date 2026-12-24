@@ -18,7 +18,7 @@ import (
 // A SECOND GIVING OF A STATUS THAT STARTS OVER (rpg-project#1572, story
 // #1448). One small site (testdata/a-second-giving-starts-over-walk.yaml): a
 // status that says `again: starts over` (Bull's strength), one that says
-// `ignored` (Stone skin) and one that heals when given and starts over
+// `refused` (Stone skin) and one that heals when given and starts over
 // (Mending); a tonic for the first two, three rounds apiece; a line that gives
 // each with no count; two members. The scene is the thing-gives-a-status
 // scene's readers and doors (a row, a use, what was shown, the saved sheet, a

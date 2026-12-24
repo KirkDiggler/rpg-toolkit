@@ -226,7 +226,7 @@ func TestAHitThatDefeatsThePartyAndEndsAStatusSucceedsAndTheRunIsOver(t *testing
 	alice := fighter("alice", 1)
 	s := newUsedUpSceneWith(t, session.Driver(), []string{
 		"stance: neutral # sparrers", "stance: hostile # sparrers",
-		"templates:\n", "statuses:\n  fragile:\n    name: Fragile\n    maintenance: [ { ends_on: dropped to zero } ]\n    again: ignored\ntemplates:\n",
+		"templates:\n", "statuses:\n  fragile:\n    name: Fragile\n    maintenance: [ { ends_on: dropped to zero } ]\n    again: refused\ntemplates:\n",
 		"    lines:\n      - id: give-draught",
 		"    lines:\n      - id: fragile-me\n        say: Make me fragile\n        success:\n          - say: Done.\n            apply_status: { status: fragile, to: speaker }\n      - id: give-draught",
 	}, alice)

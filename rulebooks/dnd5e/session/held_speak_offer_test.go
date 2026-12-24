@@ -17,7 +17,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
-const silenceStatus = `{"name":"Asleep","changes":[{"cannot":["speak"]}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+const silenceStatus = `{"name":"Asleep","changes":[{"cannot":["speak"]}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 
 // speechOfferScene has a creature beside Alice and, optionally, a prop in
 // reach or across the room. No other creature can offer her a line.

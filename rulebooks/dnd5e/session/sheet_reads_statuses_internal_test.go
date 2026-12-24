@@ -27,7 +27,7 @@ import (
 
 // sheetReadsKneeling is a site status that shows on the body: it kneels,
 // and a halo is drawn on it.
-const sheetReadsKneeling = `{"name":"Kneeling","changes":[{"body_does":"dnd5e:activities:kneel"},{"drawn_on":"dnd5e:visuals:halo"}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+const sheetReadsKneeling = `{"name":"Kneeling","changes":[{"body_does":"dnd5e:activities:kneel"},{"drawn_on":"dnd5e:visuals:halo"}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 
 // SheetReadsStatusesSuite reads sheets against the castle's site statuses.
 type SheetReadsStatusesSuite struct {
@@ -43,8 +43,8 @@ func (s *SheetReadsStatusesSuite) SetupTest() {
 	s.ctx = context.Background()
 	site := newSiteStatuses()
 	docs := map[string]string{"warmed-up": statusesGameCastle["warmed-up"], "held": statusesGameCastle["held"], "kneeling": sheetReadsKneeling,
-		"dazed": `{"name":"Dazed","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`,
-		"hale":  `{"name":"Hale","changes":[{"max_hit_points":5}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`}
+		"dazed": `{"name":"Dazed","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`,
+		"hale":  `{"name":"Hale","changes":[{"max_hit_points":5}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`}
 	for id, doc := range docs {
 		refusals := site.add(id, "statuses."+id, encounter.StatusGrant{ID: id, Status: json.RawMessage(doc)})
 		s.Require().Empty(refusals, id)

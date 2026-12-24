@@ -27,7 +27,7 @@ func antidoteScene(t *testing.T, antidote string) *statusScene {
     name: Poisoned at the gate
     changes: [{ disadvantage: saves }]
     maintenance: [{ ends_when_given: antidote }]
-    again: ignored
+    again: refused
   antidote:
     name: Antidote
 `
@@ -130,7 +130,7 @@ func TestAnAntidoteThatStartsOverCuresWhileStillHeld(t *testing.T) {
 
 func TestTwoStartsOverCupsInTheSameRoundHalveTwice(t *testing.T) {
 	s := newCoffeeRounds(t, restEnds+halfCoffee, 10,
-		"    again: ignored\n  drunk:", "    again: starts over\n  drunk:")
+		"    again: refused\n  drunk:", "    again: starts over\n  drunk:")
 	start := s.encs.byID[s.run].Clock.HighWater
 	s.givenBy("alice", "drink-ale")
 	assertDrunkDeadline(t, s, uint64(start)+10)
@@ -151,7 +151,7 @@ func TestTwoStartsOverCupsInTheSameRoundHalveTwice(t *testing.T) {
 func TestCoffeeThatHoldsNothingStartsTheNamedCount(t *testing.T) {
 	const words = "The cup warms your hands."
 	s := newCoffeeRounds(t, afterCoffee, 0,
-		"    name: Coffee\n    maintenance: [{ ends_on: rest }]\n    again: ignored\n",
+		"    name: Coffee\n    maintenance: [{ ends_on: rest }]\n    again: refused\n",
 		"    name: Coffee\n    when_given: [fade_out, { words: "+words+" }, fade_in]\n",
 		"{ status: coffee, to: speaker, until: { rounds: 1 } }", "{ status: coffee, to: speaker }")
 	s.givenBy("alice", "drink-ale")

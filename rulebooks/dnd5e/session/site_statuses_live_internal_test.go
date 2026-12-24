@@ -28,11 +28,11 @@ import (
 // siteLiveStatuses are the statuses the cook's lines give, as the author
 // wrote them, by id.
 var siteLiveStatuses = map[string]string{
-	"warmed-up": `{"name":"Warmed up","changes":[{"initiative":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`,
+	"warmed-up": `{"name":"Warmed up","changes":[{"initiative":1}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`,
 	"renewed":   `{"name":"Renewed","changes":[{"initiative":1}],"maintenance":[{"ends_on":"run"}],"again":"starts over"}`,
-	"gust":      `{"name":"Gust","changes":[{"initiative":1}],"maintenance":[{"ends_on":"next turn"}],"again":"ignored"}`,
-	"quick":     `{"name":"Quick","changes":[{"initiative":1}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`,
-	"chorus":    `{"name":"Chorus","kept_by":"giver","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`,
+	"gust":      `{"name":"Gust","changes":[{"initiative":1}],"maintenance":[{"ends_on":"next turn"}],"again":"refused"}`,
+	"quick":     `{"name":"Quick","changes":[{"initiative":1}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`,
+	"chorus":    `{"name":"Chorus","kept_by":"giver","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`,
 	"marched-to-the-cells": `{"name":"Marched to the cells","when_given":["fade_out",` +
 		`{"words":"The guards march you to the cells."},{"rounds":5},{"relocate":"region-cells"},"fade_in"]}`,
 }

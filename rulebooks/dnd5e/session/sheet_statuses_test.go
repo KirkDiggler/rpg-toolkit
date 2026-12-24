@@ -62,7 +62,7 @@ func TestTwoStatusesAreBothToldEachOnce(t *testing.T) {
 
 	s.say("alice", "curse-me")
 	require.Equal(t, []string{"cursed", "marked"}, s.statusesOf("alice"),
-		"the same status given again under `again: ignored` is still listed once")
+		"the same status given again under `again: refused` is still listed once")
 }
 
 func TestOnlyTheMembersOwnStatusesAreTold(t *testing.T) {

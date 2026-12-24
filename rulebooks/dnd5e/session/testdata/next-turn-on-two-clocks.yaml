@@ -14,7 +14,7 @@ statuses:
   gust:
     name: Fleeting gust
     maintenance: [{ends_on: next turn}]
-    again: ignored
+    again: refused
   renewed-gust:
     name: Renewed gust
     maintenance: [{ends_on: next turn}]
@@ -39,19 +39,19 @@ statuses:
     name: Three-round mark
     changes: [{advantage: checks}]
     maintenance: [{ends_on: rest}]
-    again: ignored
+    again: refused
   both:
     name: Double deadline
     maintenance: [{ends_on: next turn}]
-    again: ignored
+    again: refused
   named:
     name: Named deadline
     maintenance: [{ends_after_given: {status: bell, rounds: 2}}]
-    again: ignored
+    again: refused
   bell:
     name: Bell mark
     maintenance: [{ends_on: rest}]
-    again: ignored
+    again: refused
   plain:
     name: Plain dose
     when_given: [{heal: 2}]

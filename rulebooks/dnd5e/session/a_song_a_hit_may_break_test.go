@@ -308,7 +308,7 @@ func TestAStatusWithOnlyOneAtATimeIsRefusedAtLaunch(t *testing.T) {
 	raw, err := os.ReadFile(turnsEndSitePath)
 	require.NoError(t, err)
 	text := strings.Replace(string(raw), "statuses:\n",
-		"statuses:\n  lonely:\n    name: Lonely\n    maintenance: [ { one_at_a_time: music } ]\n    again: ignored\n", 1)
+		"statuses:\n  lonely:\n    name: Lonely\n    maintenance: [ { one_at_a_time: music } ]\n    again: refused\n", 1)
 	text = strings.Replace(text, "    lines:\n", "    lines:\n      - id: lonely-me\n        say: Make me lonely\n"+
 		"        success:\n          - say: Done.\n            apply_status: { status: lonely, to: speaker }\n", 1)
 	compiled, err := dungeonspec.Load([]byte(text))

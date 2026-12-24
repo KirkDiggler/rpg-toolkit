@@ -992,6 +992,12 @@ func (m *Manager) askGivingOnStatuses(
 		SourceID:      source,
 		Source:        statusSourceRef(g.Grant.ID),
 		ApplicationID: application,
+		// A THING A PLAYER USED IS A CHOSEN GIVING: when every receiver
+		// would refuse it, the rules refuse it in their words
+		// ([resolution.ErrSecondGivingRefused]). A state's giving is never
+		// chosen and stays silent. A line's road is not marked yet: its
+		// giving is the creature's answer, landed after the line is said.
+		Chosen: road == statusFromThing,
 	}
 	if shape.KeptByGiver && road != statusFromThing {
 		in.Member = ""
@@ -1153,7 +1159,22 @@ type missingStatusKeeperSheet struct{ error }
 
 func (e missingStatusKeeperSheet) Unwrap() error { return e.error }
 
+// secondGivingRefusal is a chosen giving the rules refused because its
+// receiver already holds the status ([resolution.ErrSecondGivingRefused]),
+// as a held-status refusal of the use ([CannotActivateError]) in the
+// rules' words, which follow the sentinel's text.
+func secondGivingRefusal(err error) error {
+	words := err.Error()
+	if at := strings.LastIndex(words, resolution.ErrSecondGivingRefused.Error()+": "); at >= 0 {
+		words = words[at+len(resolution.ErrSecondGivingRefused.Error())+2:]
+	}
+	return &CannotActivateError{Reason: words, cause: fmt.Errorf("%w: %w", resolution.ErrActivationRefused, err)}
+}
+
 func statusGivingRefusal(err error, first encounter.GrantedStatus, receivers int) error {
+	if errors.Is(err, resolution.ErrSecondGivingRefused) {
+		return secondGivingRefusal(err)
+	}
 	if errors.Is(err, resolution.ErrNoStatusKeeperSheet) {
 		err = missingStatusKeeperSheet{fmt.Errorf("%w: %v", ErrNoSheet, err)}
 	} else {
@@ -1255,7 +1276,11 @@ func thingStatusGrant(member encounter.MemberID, id string, defined json.RawMess
 // and refused by name when they do not ([refuseRulebookGiving]).
 func (m *Manager) refuseThingStatusAhead(
 	ctx context.Context, scope *writeScope, roster []encounter.Member, member encounter.MemberID, giving *combatActions.StatusGiving,
+	held []status.Data,
 ) error {
+	if err := refuseSecondGivingAhead(scope, held, giving.ID); err != nil {
+		return err
+	}
 	if len(giving.Defined) == 0 {
 		return refuseRulebookGiving(giving.ID)
 	}
@@ -1271,6 +1296,32 @@ func (m *Manager) refuseThingStatusAhead(
 		return nil
 	}
 	return refuseNoRoomAhead(scope, []askedStatus{asked})
+}
+
+// refuseSecondGivingAhead refuses a thing's giving of status id to a member
+// who holds held (their sheet's statuses), before anything is paid, when the
+// session's game says a second giving of it is refused
+// ([status.Game.RefusesGiving]), in the rules' words, as a held-status
+// refusal ([CannotActivateError]). A member read over conditions (held
+// empty) is answered by the rules' own refusal of the row instead.
+//
+// Errors: the refusal; the game's failure to read the status.
+func refuseSecondGivingAhead(scope *writeScope, held []status.Data, id string) error {
+	if len(held) == 0 {
+		return nil
+	}
+	game, err := scope.game()
+	if err != nil || game == nil || !game.Has(id) {
+		return err
+	}
+	words, refused, err := game.RefusesGiving(held, id)
+	if err != nil {
+		return fmt.Errorf("status %q: %w", id, err)
+	}
+	if !refused {
+		return nil
+	}
+	return &CannotActivateError{Reason: words, cause: fmt.Errorf("%w: %s", resolution.ErrActivationRefused, words)}
 }
 
 // refuseRulebookGiving is the ahead-check of a giving that names a status by
@@ -1556,6 +1607,18 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 			continue
 		}
 		compiled, err := status.Compile(&status.CompileInput{ID: id, Status: grants[id].Status, Until: untilOf(grants[id].Until)})
+		if errors.Is(err, status.ErrStatusGap) {
+			// A WORD ONLY THE STATUSES PATH SAYS ("stacks", "one applies") is
+			// not refused for the conditions library's gap: the status is
+			// asked of the new shape alone, as a launch saves it. On the
+			// conditions path its giving is refused when given
+			// ([compileGrantedStatus]), never run as something else.
+			if shape, shapeErr := status.CompileStatus(&status.CompileInput{ID: id, Status: grants[id].Status}); shapeErr == nil && shape.KeeperID != "" {
+				out.Refusals = append(out.Refusals, sheetless[id]...)
+			}
+			out.Refusals = append(out.Refusals, joined.add(id, pathOf(id), grants[id])...)
+			continue
+		}
 		if err != nil {
 			out.Refusals = append(out.Refusals, StatusRefusal{StatusID: id, Path: pathOf(id), Message: err.Error()})
 			continue

@@ -81,7 +81,7 @@ statuses:
       - ends_on: relocated
       - ends_on: fight starts
       - ends_on: run
-    again: ignored
+    again: refused
   marched-to-the-cells:
     name: Marched to the cells
     when_given:

@@ -304,7 +304,12 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		// The status itself is given where the output lands, from what the
 		// resolution says is due.
 		if giving := statusGivingOf(definition); giving != nil {
-			if err := m.refuseThingStatusAhead(ctx, scope, roster, encounter.MemberID(in.Member), giving); err != nil {
+			if err := m.refuseThingStatusAhead(ctx, scope, roster, encounter.MemberID(in.Member), giving,
+				selected.sheet.Statuses()); err != nil {
+				var refused *CannotActivateError
+				if errors.As(err, &refused) {
+					return nil, err
+				}
 				return nil, fmt.Errorf("activate: %w", err)
 			}
 			statusApplication = statusApplicationID(scope.session, giving.ID, encounter.MemberID(in.Member))

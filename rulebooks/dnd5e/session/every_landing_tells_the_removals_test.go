@@ -99,7 +99,7 @@ func drivenDisengageEndings(t *testing.T, mgr *session.Manager, run, holder stri
 // own name with its reason, and the creature's sheet no longer holds it.
 func TestADrivenDisengageThatEndsAStatusIsTold(t *testing.T) {
 	s := newRunWalkScene(t, withTheLines(runWalkSite(t),
-		"  elusive:\n    name: Elusive\n    maintenance: [ { ends_when_given: disengaging } ]\n    again: ignored\n",
+		"  elusive:\n    name: Elusive\n    maintenance: [ { ends_when_given: disengaging } ]\n    again: refused\n",
 		"      - id: elusive-guard\n        say: Be elusive\n        success:\n          - say: Done.\n            apply_status: { status: elusive, to: spoken_to }\n"))
 	_, err := speakAsOffered(context.Background(), s.mgr, &session.SpeakInput{
 		Session: "sess", Member: "alice", Target: "skirmisher", OptionID: "elusive-guard",
@@ -159,7 +159,7 @@ func TestADrivenDashImposesNoConditionSoNothingIsToldAsEnded(t *testing.T) {
 	text := strings.Replace(runWalkSite(t), "partyStart: { q: -8, r: 4 }", "partyStart: { q: 0, r: 4 }", 1)
 	text = strings.Replace(text, "      runner:\n        faction: garrison\n",
 		"      runner:\n        faction: garrison\n        options:\n          - use: the-lines\n", 1)
-	text += "\nstatuses:\n  hasty:\n    name: Hasty\n    maintenance: [ { ends_when_given: dashing } ]\n    again: ignored\n" +
+	text += "\nstatuses:\n  hasty:\n    name: Hasty\n    maintenance: [ { ends_when_given: dashing } ]\n    again: refused\n" +
 		"conversations:\n  the-lines:\n    lines:\n      - id: hasty-guard\n        say: Be hasty\n        success:\n          - say: Done.\n            apply_status: { status: hasty, to: spoken_to }\n"
 	s := newRunWalkScene(t, text)
 	_, err := speakAsOffered(context.Background(), s.mgr, &session.SpeakInput{
@@ -204,7 +204,7 @@ func newWardedScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	require.NoError(t, err)
 	text := string(raw)
 	for _, change := range [][2]string{
-		{"statuses:\n", "statuses:\n  warded:\n    name: Warded\n    maintenance: [ { ends_when_given: blade_ward } ]\n    again: ignored\n"},
+		{"statuses:\n", "statuses:\n  warded:\n    name: Warded\n    maintenance: [ { ends_when_given: blade_ward } ]\n    again: refused\n"},
 		{"    lines:\n", "    lines:\n      - id: warded-me\n        say: Make me warded\n        success:\n          - say: Done.\n            apply_status: { status: warded, to: speaker }\n"},
 	} {
 		require.Contains(t, text, change[0])

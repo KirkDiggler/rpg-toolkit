@@ -27,7 +27,7 @@ import (
 func heldGrant(who encounter.MemberID) encounter.GrantedStatus {
 	return encounter.GrantedStatus{Member: who, Grant: encounter.StatusGrant{ID: "held", To: "party_in_sight",
 		Status: json.RawMessage(`{"name":"Held","changes":[{"cannot":["move"]}],` +
-			`"maintenance":[{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"ignored"}`)}}
+			`"maintenance":[{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"refused"}`)}}
 }
 
 // givingParty launches two fighters beside a cook on a plain store and opens

@@ -45,7 +45,7 @@ statuses:
       - words: Your arms feel like oak.
       - fade_in
     maintenance: [ { ends_on: rest } ]
-    again: ignored
+    again: refused
   fury:
     name: Battle fury
     changes:
@@ -56,7 +56,7 @@ statuses:
       - words: Your blood runs hot.
       - fade_in
     maintenance: [ { ends_on: fight ends } ]
-    again: ignored
+    again: refused
   gust:
     name: Fleeting gust
     changes:
@@ -67,14 +67,14 @@ statuses:
       - words: A gust lifts you.
       - fade_in
     maintenance: [ { ends_on: next turn } ]
-    again: ignored
+    again: refused
   drunk:
     name: Drunk
     changes:
       - advantage: checks
         when: { ability: strength }
     maintenance: [ { ends_on: rest } ]
-    again: ignored
+    again: refused
   dizzy:
     name: Dizzy
     changes:

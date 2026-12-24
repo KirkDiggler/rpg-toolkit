@@ -21,7 +21,7 @@ import (
 // ("getting drunk would mean your saving throws ... are at disadvantage").
 
 // tipsyChanges is the status of the issue: disadvantage on saves.
-const tipsyChanges = "statuses:\n  tipsy:\n    name: Tipsy\n    changes:\n      - disadvantage: saves\n    again: ignored\n    maintenance: [ { ends_on: rest } ]\n"
+const tipsyChanges = "statuses:\n  tipsy:\n    name: Tipsy\n    changes:\n      - disadvantage: saves\n    again: refused\n    maintenance: [ { ends_on: rest } ]\n"
 
 // heldDetail is the detail the sheet shows for the status of that name.
 func heldDetail(t *testing.T, s *tableScene, member, name string) string {

@@ -26,7 +26,7 @@
 #   marched-to-the-cells  fade out, words, five rounds, set down in the cells,
 #                         fade in; it holds nothing.
 #   marched-and-held      the same pieces, and it holds something (a change, a
-#                         maintenance, `again: ignored`).
+#                         maintenance, `again: refused`).
 #   marched-to-the-full-room  heal, fade out, set down in a full room, fade in.
 #   marched-back          set down in the hall, then one round: what the jailer
 #                         gives when a test wants two creatures to keep making
@@ -76,7 +76,7 @@ statuses:
       - initiative: 1
     maintenance:
       - ends_on: rest
-    again: ignored
+    again: refused
     when_given:
       - fade_out
       - words: The guards march you to the cells.

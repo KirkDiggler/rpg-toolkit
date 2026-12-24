@@ -38,7 +38,7 @@ func launchCoffeeRounds(t *testing.T, live bool, maintenance string, rounds int,
   coffee:
     name: Coffee
     maintenance: [{ ends_on: rest }]
-    again: ignored
+    again: refused
   drunk:
     name: Drunk
     changes: [{ disadvantage: saves }]
@@ -62,7 +62,7 @@ func launchCoffeeRounds(t *testing.T, live bool, maintenance string, rounds int,
             apply_status: { status: coffee, to: speaker, until: { rounds: 1 } }
 `
 	return launchStatusScene(t, live, session.Pass{}, append([]string{
-		"statuses:\n", statuses + maintenance + "    again: ignored\n",
+		"statuses:\n", statuses + maintenance + "    again: refused\n",
 		"  the-remedies:\n    lines:\n", lines + drunkGrant + "\n" + cup,
 	}, edits...), fighter("alice", 40), fighter("bob", 40))
 }
@@ -376,7 +376,7 @@ func assertNamedDrunkCount(t *testing.T, s *statusScene, member encounter.Member
 
 func TestCoffeeRoundsRestartClearsThePreviousNamedCountEvenWithOwnCount(t *testing.T) {
 	s := newCoffeeRounds(t, afterCoffee, 10,
-		afterCoffee+"    again: ignored\n", afterCoffee+"    again: starts over\n")
+		afterCoffee+"    again: refused\n", afterCoffee+"    again: starts over\n")
 	s.givenBy("alice", "drink-ale", "drink-coffee")
 	assertNamedDrunkCount(t, s, "alice", 4)
 	for range 2 {

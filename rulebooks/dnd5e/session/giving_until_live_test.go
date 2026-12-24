@@ -55,8 +55,8 @@ func TestALiveStatusGivenByTwoLinesEndsOnEachGivingsOwnCount(t *testing.T) {
 
 func TestALiveGivingThatStartsOverStartsItsCountOver(t *testing.T) {
 	for _, tc := range []struct{ name, definition, receiver string }{
-		{"ordinary", strings.Replace(heldStatus, `"again":"ignored"`, `"again":"starts over"`, 1), "speaker"},
-		{"kept by its giver", strings.Replace(keptDamaged, `"again":"ignored"`, `"again":"starts over"`, 1), "party_in_sight"},
+		{"ordinary", strings.Replace(heldStatus, `"again":"refused"`, `"again":"starts over"`, 1), "speaker"},
+		{"kept by its giver", strings.Replace(keptDamaged, `"again":"refused"`, `"again":"starts over"`, 1), "party_in_sight"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := launchKeptRunWith(t, true, session.Pass{}, tc.definition, tc.receiver, 2)

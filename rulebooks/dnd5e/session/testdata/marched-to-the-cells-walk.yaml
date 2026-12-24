@@ -57,7 +57,7 @@ statuses:
       - initiative: 1
     maintenance:
       - ends_on: rest
-    again: ignored
+    again: refused
     when_given:
       - fade_out
       - words: The guards march you to the cells.

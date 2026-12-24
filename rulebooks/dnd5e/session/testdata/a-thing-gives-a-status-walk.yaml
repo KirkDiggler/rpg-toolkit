@@ -51,7 +51,7 @@ statuses:
       - words: Your arms feel like oak.
       - fade_in
     maintenance: [ { ends_on: rest } ]
-    again: ignored
+    again: refused
 room:
   version: 3
   id: a-thing-gives-a-status-room

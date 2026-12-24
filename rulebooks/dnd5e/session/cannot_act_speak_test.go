@@ -18,8 +18,8 @@ import (
 )
 
 const (
-	asleepStatus         = `{"name":"Asleep","changes":[{"cannot":["act","speak"]}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
-	actOnlyStatus        = `{"name":"Asleep","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+	asleepStatus         = `{"name":"Asleep","changes":[{"cannot":["act","speak"]}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
+	actOnlyStatus        = `{"name":"Asleep","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 	cannotActSentence    = "You are Asleep; you cannot act."
 	cannotSpeakSentence  = "You are Asleep; you cannot speak."
 	cannotAnswerSentence = "They are Asleep; they cannot answer."

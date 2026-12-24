@@ -24,8 +24,8 @@ import (
 )
 
 const (
-	keptDamaged       = `{"name":"Held","kept_by":"giver","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"damaged"}],"again":"ignored"}`
-	keptConcentration = `{"name":"Held","kept_by":"giver","changes":[{"cannot":["move"]}],"maintenance":[{"concentration":"constitution"}],"again":"ignored"}`
+	keptDamaged       = `{"name":"Held","kept_by":"giver","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"damaged"}],"again":"refused"}`
+	keptConcentration = `{"name":"Held","kept_by":"giver","changes":[{"cannot":["move"]}],"maintenance":[{"concentration":"constitution"}],"again":"refused"}`
 )
 
 type keptRun struct {
@@ -316,11 +316,11 @@ func (s keptRun) readers(t *testing.T, alice, bob, carol []string) {
 }
 
 func TestKeptGivingAgainJudgesTheGivingNotTheRequestedSet(t *testing.T) {
-	for _, again := range []string{"ignored", "starts over"} {
+	for _, again := range []string{"refused", "starts over"} {
 		for _, changed := range []string{"both", "speaker only", "newcomer"} {
 			t.Run(again+"/"+changed, func(t *testing.T) {
 				definition := strings.Replace(keptDamaged, `"cannot":["move"]`, `"advantage":"saves"`, 1)
-				definition = strings.Replace(definition, "ignored", again, 1)
+				definition = strings.Replace(definition, "refused", again, 1)
 				s := launchKeptRun(t, definition, "party_in_sight", 0, repeatHall)
 				require.NoError(t, s.speak())
 				require.Equal(t, 1, s.held(t, "alice"))
@@ -337,7 +337,7 @@ func TestKeptGivingAgainJudgesTheGivingNotTheRequestedSet(t *testing.T) {
 				before := lastSeq(storyBeats(t, s.mgr, "sess", "alice"))
 				require.NoError(t, s.speak())
 				require.NotEmpty(t, beatsNamed(storyBeatsAfter(t, s.mgr, "sess", "alice", before), encounter.BeatSpeech), "the repeated line still lands")
-				if again == "ignored" {
+				if again == "refused" {
 					require.Equal(t, 1, s.held(t, "alice"))
 					require.Equal(t, 1, s.held(t, "bob"))
 					require.Zero(t, s.held(t, "carol"))
@@ -372,11 +372,11 @@ func TestKeptGivingAgainJudgesTheGivingNotTheRequestedSet(t *testing.T) {
 }
 
 func TestKeptGivingPartyCountArmsOnTheGiverAndCanRestart(t *testing.T) {
-	for _, repeat := range []string{"none", "ignored", "starts over"} {
+	for _, repeat := range []string{"none", "refused", "starts over"} {
 		t.Run(repeat, func(t *testing.T) {
 			definition := keptDamaged
 			if repeat == "starts over" {
-				definition = strings.Replace(definition, "ignored", repeat, 1)
+				definition = strings.Replace(definition, "refused", repeat, 1)
 			}
 			s := launchKeptRun(t, definition, "party_in_sight", 2)
 			require.NoError(t, s.speak())
@@ -416,7 +416,7 @@ func TestKeptGivingPartyCountArmsOnTheGiverAndCanRestart(t *testing.T) {
 }
 
 func TestKeptGivingCarriesOutHealsAndWordsForBoth(t *testing.T) {
-	definition := strings.Replace(keptDamaged, `"again":"ignored"`, `"when_given":[{"heal":2},"fade_out",{"words":"Take heart."},"fade_in"],"again":"ignored"`, 1)
+	definition := strings.Replace(keptDamaged, `"again":"refused"`, `"when_given":[{"heal":2},"fade_out",{"words":"Take heart."},"fade_in"],"again":"refused"`, 1)
 	s := launchKeptRun(t, definition, "party_in_sight", 0)
 	// Leave enough space below the cap to distinguish one heal from two.
 	for _, id := range []string{"alice", "bob", "carol"} {
@@ -507,7 +507,7 @@ func TestKeptGivingStateDoesNotSplitAPartyAcrossAnEarlierGrant(t *testing.T) {
 		cook := &sc.Monsters[0]
 		partyGrant := *cook.Options[0].Grants[0].Consequence.ApplyStatus
 		otherGrant := encounter.StatusGrant{ID: "ordinary", To: "the_one_named", Status: json.RawMessage(
-			`{"name":"Ordinary","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`)}
+			`{"name":"Ordinary","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`)}
 		cook.Options[0].Grants[0].Consequence = encounter.Consequence{Recognize: &encounter.Recognition{
 			Topic: "ready", Holder: encounter.RecognitionSpokenTo, About: encounter.RecognitionSpeaker,
 		}}

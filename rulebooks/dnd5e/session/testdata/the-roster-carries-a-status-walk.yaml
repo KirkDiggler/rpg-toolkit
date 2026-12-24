@@ -39,33 +39,33 @@ statuses:
     changes:
       - body_does: dnd5e:activities:drunken-sway
     maintenance: [ { ends_on: rest } ]
-    again: ignored
+    again: refused
   slump:
     name: Slump
     changes:
       - body_does: dnd5e:activities:slumped
     maintenance: [ { ends_on: fight ends } ]
-    again: ignored
+    again: refused
   aflame:
     name: Aflame
     changes:
       - drawn_on: dnd5e:visuals:flames
       - drawn_on: dnd5e:visuals:smoke
     maintenance: [ { ends_on: rest } ]
-    again: ignored
+    again: refused
   glow:
     name: Glow
     changes:
       - drawn_on: dnd5e:visuals:glow
     maintenance: [ { ends_on: rest } ]
-    again: ignored
+    again: refused
   plain:
     name: Plain
     changes:
       - advantage: checks
         when: { ability: strength }
     maintenance: [ { ends_on: rest } ]
-    again: ignored
+    again: refused
 room:
   version: 3
   id: a-status-that-is-given-room

@@ -19,7 +19,7 @@ import (
 )
 
 const keptWithHealAndWords = `{"name":"Held","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"damaged"}],` +
-	`"when_given":[{"heal":2},"fade_out",{"words":"Take heart."},"fade_in"],"again":"ignored"}`
+	`"when_given":[{"heal":2},"fade_out",{"words":"Take heart."},"fade_in"],"again":"refused"}`
 
 func (s keptRun) writes() [3]int {
 	return [3]int{s.characters.saves, s.sessions.saves, s.encounters.saves}
@@ -152,7 +152,7 @@ func TestKeptReviewIgnoredPeopleDoNotNeedRoomOrRepeatPieces(t *testing.T) {
 }
 
 func TestKeptReviewUncountedRestartClearsTheTimer(t *testing.T) {
-	s := launchKeptRun(t, strings.Replace(keptDamaged, "ignored", "starts over", 1), "party_in_sight", 2, func(sc *scene) {
+	s := launchKeptRun(t, strings.Replace(keptDamaged, "refused", "starts over", 1), "party_in_sight", 2, func(sc *scene) {
 		cook := &sc.Monsters[0]
 		line := cook.Options[0]
 		grant := *line.Grants[0].Consequence.ApplyStatus

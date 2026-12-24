@@ -78,7 +78,7 @@ var drunkStatus = []string{
     changes:
       - disadvantage: attacks
     maintenance: [ { ends_on: rest } ]
-    again: ignored
+    again: refused
 games:
   ladys-favor:`,
 	"      - id: hand-key\n", `      - id: drink-me
@@ -238,7 +238,7 @@ func loadedStatusView(t *testing.T, chars *fakeCharacters, member string) ([]str
 // count over, which is TOLD: so a status given twice is visible in the record.
 func drunkStartsOver() []string {
 	site := append([]string(nil), drunkStatus...)
-	site[1] = strings.Replace(site[1], "again: ignored", "again: starts over", 1)
+	site[1] = strings.Replace(site[1], "again: refused", "again: starts over", 1)
 
 	return site
 }

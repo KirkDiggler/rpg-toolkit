@@ -102,7 +102,7 @@ func (m *Manager) buildActivationOffers(
 			if why.Reason == ShortfallUnavailable {
 				// A HELD STATUS REFUSES, IT IS NEVER STALE. The row stays listed
 				// with the rules' words, and Activate answers it with them.
-				if refusal := heldStatusRefusal(sheet, ability); refusal != nil {
+				if refusal := heldStatusRefusal(sheet, ability, game); refusal != nil {
 					unreadable = refusal
 				}
 			}
@@ -494,9 +494,10 @@ func anyAvailable(candidates []targetPreflight) bool {
 // [character.Character.GrantedAbility] asks for a thing's use), as the
 // [CannotActivateError] Activate returns for the unavailable row: the rules'
 // own words ("already raging", "already holding bulls-strength"), refused,
-// nothing spent. Any other reason, or a description the rules do not refuse,
+// nothing spent. The game is the session's: its statuses say what a second
+// giving does. Any other reason, or a description the rules do not refuse,
 // is nil and the row stays an ordinary unavailable one.
-func heldStatusRefusal(sheet *character.Character, ability character.AvailableAbility) error {
+func heldStatusRefusal(sheet *character.Character, ability character.AvailableAbility, game *status.Game) error {
 	var refusal error
 	if ability.Giver != nil {
 		_, refusal = sheet.GrantedAbility(&character.GrantedAbilityInput{
@@ -507,7 +508,7 @@ func heldStatusRefusal(sheet *character.Character, ability character.AvailableAb
 		if err != nil || !described {
 			return nil
 		}
-		refusal = features.RefuseHeldStatus(&features.RefuseHeldStatusInput{Definition: definition, Holder: sheet})
+		refusal = features.RefuseHeldStatus(&features.RefuseHeldStatusInput{Definition: definition, Holder: sheet, Game: game})
 	}
 	if refusal == nil || rpgerr.GetCode(refusal) != rpgerr.CodeConflictingState {
 		return nil

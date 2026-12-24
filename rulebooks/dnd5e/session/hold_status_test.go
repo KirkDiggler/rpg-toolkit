@@ -29,10 +29,10 @@ import (
 const (
 	// heldStatus ends when a fight she is in starts, or with her run.
 	heldStatus = `{"name":"Held","changes":[{"cannot":["move"]}],` +
-		`"maintenance":[{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"ignored"}`
+		`"maintenance":[{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"refused"}`
 	// snaredStatus ends only at a rest, so it can be held inside a fight.
 	snaredStatus = `{"name":"Snared","changes":[{"cannot":["move"]}],` +
-		`"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+		`"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 )
 
 type HoldStatusSuite struct {

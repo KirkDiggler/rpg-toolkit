@@ -17,15 +17,15 @@ statuses:
     changes:
       - disadvantage: checks
     maintenance: [ { ends_when_given: remedy }, { ends_on: rest } ]
-    again: ignored
+    again: refused
   remedy:
     name: Remedy
     maintenance: [ { ends_on: next turn } ]
-    again: ignored
+    again: refused
   wary:
     name: Wary
     maintenance: [ { ends_when_given: dodging } ]
-    again: ignored
+    again: refused
 room:
   version: 3
   id: a-landing-ended-room

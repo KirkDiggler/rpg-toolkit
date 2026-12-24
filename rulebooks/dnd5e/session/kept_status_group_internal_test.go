@@ -16,7 +16,7 @@ import (
 
 func TestKeptReviewRepeatingDueReceiverStartsANewGiving(t *testing.T) {
 	grant := encounter.StatusGrant{ID: "held", To: "party_in_sight", Status: json.RawMessage(
-		`{"name":"Held","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`)}
+		`{"name":"Held","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`)}
 	var due []encounter.DueStatus
 	for _, member := range []encounter.MemberID{"alice", "bob", "bob", "carol"} {
 		due = append(due, encounter.DueStatus{By: "cook", State: "giving", Status: encounter.GrantedStatus{Member: member, Grant: grant}})
@@ -37,7 +37,7 @@ func TestKeptReviewSheetlessGiverPreservesFirstRulesRefusal(t *testing.T) {
 			}
 			g := heldGrant("alice")
 			g.Grant.Status = json.RawMessage(`{"name":"Held","kept_by":"giver","changes":[{"advantage":"saves"}],` +
-				`"maintenance":[{"ends_on":"run"}],"when_given":[{"heal":2}],"again":"ignored"}`)
+				`"maintenance":[{"ends_on":"run"}],"when_given":[{"heal":2}],"again":"refused"}`)
 			roster, err := scope.enc.Members()
 			require.NoError(t, err)
 			before := chars.saves

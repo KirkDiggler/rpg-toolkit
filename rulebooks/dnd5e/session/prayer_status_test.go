@@ -25,7 +25,7 @@ import (
 // Persuasion proficiency. DC 12 therefore needs a d20 of 13 or more. The
 // scripted d20s are 5 (total 4, a miss) and 18 (total 17, a pass).
 
-const prayed = `{"name":"Prayed","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+const prayed = `{"name":"Prayed","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 
 const (
 	prayerLow  = 5

@@ -19,7 +19,7 @@ const (
     kept_by: giver
     changes: [{ cannot: [move] }]
     maintenance: [{ ends_on: damaged }]
-    again: ignored
+    again: refused
 `
 	shelfGivesTipsy = "                apply_status: { status: tipsy, to: speaker }\n"
 	guardGivesTipsy = "            apply_status: { status: tipsy, to: speaker }\n"
@@ -77,7 +77,7 @@ func TestCheckKeptStatusGivers(t *testing.T) {
 		raw, err := os.ReadFile("testdata/a-guard-marches-you-walk.yaml")
 		require.NoError(t, err)
 		const name = "    name: A dose\n"
-		raw = replaceOnce(t, raw, name, name+"    kept_by: giver\n    changes: [{ cannot: [move] }]\n    maintenance: [{ ends_on: damaged }]\n    again: ignored\n")
+		raw = replaceOnce(t, raw, name, name+"    kept_by: giver\n    changes: [{ cannot: [move] }]\n    maintenance: [{ ends_on: damaged }]\n    again: refused\n")
 		require.Empty(t, checkSite(t, raw))
 	})
 	t.Run("control_kept_status_only_from_used_things_passes", func(t *testing.T) {

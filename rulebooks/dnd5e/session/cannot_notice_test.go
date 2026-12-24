@@ -20,7 +20,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
-const unnoticingStatus = `{"name":"Unnoticing","changes":[{"cannot":["notice"]}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+const unnoticingStatus = `{"name":"Unnoticing","changes":[{"cannot":["notice"]}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 const noticeFaction encounter.FactionID = "watch"
 
 type noticeRun struct {
