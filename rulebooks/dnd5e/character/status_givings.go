@@ -51,7 +51,7 @@ func givenFrom(giving classes.StatusRef, from *core.Ref) classes.StatusRef {
 	if with == nil {
 		with = map[string]any{}
 	}
-	with[status.FromHole] = from.String()
+	with[status.FromHole] = status.OriginOfRef(from).String()
 	return classes.StatusRef{ID: giving.ID, With: with}
 }
 
