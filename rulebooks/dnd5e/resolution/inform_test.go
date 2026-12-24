@@ -519,3 +519,21 @@ func (s *InformAttackTestSuite) TestInformAttackRefusesWhatItCannotAnswerFrom() 
 	s.ErrorIs(err, ErrLegacyHeld)
 	s.True(strings.Contains(err.Error(), "dnd5e:conditions:prone"), err.Error())
 }
+
+// TestACreatureHoldingAStatusLoadsThere: the entry hands its Game to the
+// load, so a status the actor's sheet holds is loaded and answers, and a
+// saved status the game does not have fails the call naming it — proof the
+// load ran rather than skipped.
+func (s *InformAttackTestSuite) TestACreatureHoldingAStatusLoadsThere() {
+	enc := s.scene(everyoneSeesTheWholeMap{}, false, nil)
+	out := s.inform(enc, s.rogue(s.given("blessed", "bless-1", nil)))
+	s.Equal(generic.Applies, s.rowOf(out.Rows, "blessed").State)
+
+	observed, err := enc.ObservedContext(&encounter.ViewInput{Member: informRogue})
+	s.Require().NoError(err)
+	_, err = InformAttack(&InformAttackInput{
+		Observed: observed, Actor: s.rogue(status.Data{ID: "nope"}), Attack: dagger().Attack, Game: s.game,
+	})
+	s.Require().Error(err)
+	s.Contains(err.Error(), "nope")
+}
