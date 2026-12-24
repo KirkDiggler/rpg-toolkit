@@ -166,7 +166,8 @@ type Status[D any] struct {
 // but Taken; an Again that is not Replace, Stack, Overlap or Ignore
 // (including the empty value, unless the status is fleeting); an effect with OncePer and no Name, or two
 // effects with one Name; an ending with Unless and no Name, two endings
-// with one Name, or one with Grace and no Unless; a fleeting status with an
+// with one Name, one with Grace and no Unless, or one whose Why is a
+// reason the leaf keeps (Emptied, Ended, Replaced, Done); a fleeting status with an
 // Again, which it never uses (a fleeting status needs none); or an effect without From that names a resource c does not
 // declare. A status read from data is checked once, when it is loaded; the
 // walk assumes a checked status.
@@ -215,6 +216,8 @@ func (c Status[D]) Check() error {
 			return fmt.Errorf("ending %d has unless and no name to keep its mark under", i)
 		case ending.Name != "" && endings[ending.Name]:
 			return fmt.Errorf("two endings are named %q", ending.Name)
+		case slices.Contains([]Value{Emptied, Ended, Replaced, Done}, ending.Why):
+			return fmt.Errorf("ending %d gives the reason %q, which the leaf keeps for something else", i, ending.Why)
 		case ending.Grace && len(ending.Unless) == 0:
 			return fmt.Errorf("ending %d has grace and no unless; grace puts off an unless ending once", i)
 		}

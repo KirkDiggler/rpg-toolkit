@@ -21,6 +21,11 @@ type Ending struct {
 	// the holder having heard an Unless event. Rage does not end at the end
 	// of the turn it was entered on. Check refuses Grace without Unless.
 	Grace bool `json:"grace,omitempty"`
+	// Why is the reason a status ended by this ending reports, as Gone.Why
+	// and as the Reason fact its own Ends effects read, such as "rested" or
+	// "fight_ended". Empty means ByRule. Check refuses the leaf's other
+	// reasons (Emptied, Ended, Replaced, Done), which mean something else.
+	Why Value `json:"why,omitempty"`
 }
 
 // Gone is one status that ended: its name, its link, and why (one of the
@@ -39,7 +44,8 @@ const (
 	// Emptied means a drain, an effect's or Pay's, left a resource named
 	// in EndsWhenEmpty empty.
 	Emptied Value = "emptied"
-	// ByRule means one of the status's own Endings came up.
+	// ByRule means one of the status's own Endings came up and it names no
+	// Why of its own.
 	ByRule Value = "rule"
 	// Ended means something else ended it, through End or Leave.
 	Ended Value = "ended"

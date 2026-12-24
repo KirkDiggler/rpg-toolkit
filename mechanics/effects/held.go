@@ -4,6 +4,7 @@
 package effects
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -97,8 +98,10 @@ func (h Held[D]) fire(e Event, only int) (dos [][]D, left []pools.Pool, marks []
 		if emptied(c, left[i]) {
 			ended[i] = Emptied
 		}
-		if hears(i) && c.endsByRule(e, marks[i]) {
-			ended[i] = ByRule
+		if hears(i) {
+			if why := c.endsByRule(e, marks[i]); why != "" {
+				ended[i] = why
+			}
 		}
 		if ended[i] != "" {
 			dos[i] = append(dos[i], c.last(ended[i])...)
@@ -110,11 +113,13 @@ func (h Held[D]) fire(e Event, only int) (dos [][]D, left []pools.Pool, marks []
 	return dos, left, marks, ended, said
 }
 
-// endsByRule reports whether one of c's Ends comes up on e, keeping marks
-// for its Unless endings: an Unless event heard puts the ending off once,
-// and the mark is cleared when the ending is put off.
-func (c Status[D]) endsByRule(e Event, marks map[string]bool) bool {
-	ends := false
+// endsByRule is why c ends on e by one of its own Ends, or empty if none
+// comes up: the first ending that comes up gives its Why, or ByRule when it
+// has none. It keeps marks for every Unless ending: an Unless event heard
+// puts the ending off once, and the mark is cleared when the ending is put
+// off.
+func (c Status[D]) endsByRule(e Event, marks map[string]bool) Value {
+	var ends Value
 	arrived := withLevels(e, c.Resources)
 	for _, ending := range c.Ends {
 		kept := keptMark(ending.Name)
@@ -129,7 +134,9 @@ func (c Status[D]) endsByRule(e Event, marks map[string]bool) bool {
 			delete(marks, kept) // put off this once; next time it is asked again
 			continue
 		}
-		ends = true
+		if ends == "" {
+			ends = cmp.Or(ending.Why, ByRule)
+		}
 	}
 	return ends
 }

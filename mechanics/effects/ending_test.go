@@ -4,6 +4,12 @@
 package effects_test
 
 import (
+	"encoding/json"
+	"fmt"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 )
 
@@ -74,4 +80,69 @@ func (s *HeldSuite) TestEndAndLeaveCarryTheirReason() {
 	s.Equal(effects.Held[string]{h[0]}, after)
 	s.Equal([]effects.Gone{{Status: "b", Link: "y", Why: effects.Emptied}}, gone)
 	s.Len(h, 2, "h is left alone")
+}
+
+// WhySuite covers an ending that says its own reason.
+type WhySuite struct{ suite.Suite }
+
+func TestWhySuite(t *testing.T) { suite.Run(t, new(WhySuite)) }
+
+// hidden ends "rested" on a rest and "fight_ended" when the fight ends,
+// and says something only on rested.
+func hidden() effects.Status[string] {
+	return effects.Status[string]{Name: "hidden", Link: "l", Again: effects.Replace,
+		Ends: []effects.Ending{
+			{On: on("rest"), Why: "rested"},
+			{On: on("combat_end"), Why: "fight_ended"},
+			{On: on("turn_end")},
+		},
+		Effects: []effects.Effect[string]{
+			{On: on(effects.Ends), When: []effects.When{{effects.Reason: {"rested"}}}, Do: []string{"you wake"}},
+			{On: on(effects.Ends), When: []effects.When{{effects.Reason: {effects.ByRule}}}, Do: []string{"by rule"}},
+		}}
+}
+
+func (s *WhySuite) TestEachEndingReportsItsOwnReason() {
+	s.Require().NoError(hidden().Check())
+	cases := []struct {
+		subject effects.Subject
+		why     effects.Value
+		does    []string
+	}{
+		{"rest", "rested", []string{"you wake"}},
+		{"combat_end", "fight_ended", nil},
+		{"turn_end", effects.ByRule, []string{"by rule"}},
+	}
+	for _, c := range cases {
+		s.Run(string(c.subject), func() {
+			do, after, gone := effects.Held[string]{hidden()}.Hear(effects.Event{Subject: c.subject})
+			s.Equal(c.does, do)
+			s.Empty(after)
+			s.Equal([]effects.Gone{{Status: "hidden", Link: "l", Why: c.why}}, gone)
+		})
+	}
+}
+
+func (s *WhySuite) TestCheckRefusesAReasonTheLeafKeeps() {
+	for _, why := range []effects.Value{effects.Emptied, effects.Ended, effects.Replaced, effects.Done} {
+		st := hidden()
+		st.Ends[1].Why = why
+		s.EqualError(st.Check(), fmt.Sprintf("ending 1 gives the reason %q, which the leaf keeps for something else", why))
+	}
+	st := hidden()
+	st.Ends[1].Why = effects.ByRule
+	s.Require().NoError(st.Check(), "rule may be written out")
+}
+
+func (s *WhySuite) TestWhyRoundTrips() {
+	data, err := json.Marshal(effects.Ending{Name: "e", On: on("rest"), Why: "rested"})
+	s.Require().NoError(err)
+	s.Contains(string(data), `"why":"rested"`)
+	var back effects.Ending
+	s.Require().NoError(json.Unmarshal(data, &back))
+	s.Equal(effects.Ending{Name: "e", On: on("rest"), Why: "rested"}, back)
+
+	data, err = json.Marshal(effects.Ending{On: on("rest")})
+	s.Require().NoError(err)
+	s.NotContains(string(data), "why", "empty is left out")
 }
