@@ -164,7 +164,7 @@ func TestTheWearerRagesThroughTheDoor(t *testing.T) {
 	saved := f.stored()
 	require.Zero(t, saved.ActionEconomy.BonusActionsRemaining, "her bonus action is spent")
 	require.Equal(t, 1, itemLeft(saved, f.cloak), "one charge is spent")
-	status := ragingStatusOf(t, saved.Conditions)
+	status := ragingStatusOf(t, f.mgr, "alice", saved.Conditions)
 	require.NotNil(t, status, "her sheet holds the raging status")
 	require.Equal(t, refs.Features.Rage().String(), status.Origin.Ref)
 	require.Equal(t, "alice", status.Origin.EntityID)
@@ -192,7 +192,7 @@ func TestTheWearerIsRefusedARageWhileSheRages(t *testing.T) {
 	before := f.stored()
 	require.Equal(t, 1, before.ActionEconomy.BonusActionsRemaining, "her bonus action is back")
 	require.Equal(t, 1, itemLeft(before, f.cloak), "a charge is left")
-	require.NotNil(t, ragingStatusOf(t, before.Conditions), "and she is still raging")
+	require.NotNil(t, ragingStatusOf(t, f.mgr, "alice", before.Conditions), "and she is still raging")
 	marks := storyLengths(t, f.mgr, "alice")
 
 	row := f.row()

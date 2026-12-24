@@ -151,6 +151,13 @@ func playHallHold() error {
 // heldRows counts Held among the conditions member's saved sheet shows, as
 // the host reads it: one status is one row, whatever halves it is stored as.
 func (c *freeRoamCastle) heldRows(member string) (int, error) {
+	held, err := c.mgr.HeldForTest(context.Background(), "sess", member)
+	if err != nil {
+		return 0, err
+	}
+	if held.Statuses {
+		return titled(held.Rows, heldName), nil
+	}
 	stored, err := c.characters.GetCharacter(context.Background(), member)
 	if err != nil {
 		return 0, err

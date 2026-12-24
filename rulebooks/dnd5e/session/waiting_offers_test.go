@@ -14,20 +14,29 @@ import (
 	"encoding/json"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// holdOffers puts the named real conditions on a member's stored sheet, in the
+// holdOffers puts the named real dice on a member's stored sheet, in the
 // order given: "guided" and "inspired". The sheet's list order is the order
-// the questions are asked in.
+// the questions are asked in. They are given in the one system the session
+// reads the member through: as statuses, with their giver and die, when it
+// reads her statuses ([heldOf]), else as conditions.
 func (s *waitingCheckBase) holdOffers(id string, which ...string) {
 	ctx := context.Background()
+	statuses := heldOf(s.T(), s.mgr, s.session(), id).Statuses
 	stored, err := s.characters.GetCharacter(ctx, id)
 	s.Require().NoError(err)
 	for _, w := range which {
+		if statuses {
+			stored.Statuses = append(stored.Statuses, offeredDie(w)...)
+			continue
+		}
 		var raw json.RawMessage
 		switch w {
 		case "guided":
@@ -45,13 +54,17 @@ func (s *waitingCheckBase) holdOffers(id string, which ...string) {
 	s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
 }
 
+// session is the run the scene plays: "sess" unless a test relaunched it.
+func (s *waitingCheckBase) session() string {
+	if s.run == "" {
+		return "sess"
+	}
+	return s.run
+}
+
 // holds reads whether a member's stored sheet still carries one condition.
 func (s *waitingCheckBase) holds(id string, ref *core.Ref) bool {
-	run := s.run
-	if run == "" {
-		run = "sess"
-	}
-	if held := heldOf(s.T(), s.mgr, run, id); held.Statuses {
+	if held := heldOf(s.T(), s.mgr, s.session(), id); held.Statuses {
 		return rowOf(held.Rows, ref.ID)
 	}
 	stored, err := s.characters.GetCharacter(context.Background(), id)
@@ -275,4 +288,17 @@ func (s *WaitingOffersSuite) TestTheConditionGrantedFirstIsAskedFirst() {
 		s.Require().NoError(err)
 		s.Equal(c.first, s.asked("alice"), "held %v", c.held)
 	}
+}
+
+// offeredDie is the status a die named "guided" or "inspired" is, as the
+// rulebook gives it: Guidance's from a cleric, Bardic Inspiration's d6 from a
+// bard.
+func offeredDie(which string) []status.Data {
+	switch which {
+	case "guided":
+		return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Guided().ID, With: map[string]any{status.GiverHole: "cleric-1"}})
+	case "inspired":
+		return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Inspired().ID, With: map[string]any{status.GiverHole: "bard-1", "die": conditions.InspiredDie}})
+	}
+	panic("no offered die " + which)
 }

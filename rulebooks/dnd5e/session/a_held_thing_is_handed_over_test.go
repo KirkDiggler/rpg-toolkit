@@ -306,6 +306,9 @@ func TestAWaitingVerdictCannotLandOnceTheGuardLosesTheKey(t *testing.T) {
 // holdsDie is whether the member's stored sheet still carries Guidance.
 func (s *handScene) holdsDie(member string) bool {
 	s.t.Helper()
+	if held := heldOf(s.t, s.mgr, "sess", member); held.Statuses {
+		return rowOf(held.Rows, refs.Conditions.Guided().ID)
+	}
 	for _, raw := range storedSheet(s.t, s.chars, member).Conditions {
 		var peek struct {
 			Ref *core.Ref `json:"ref"`

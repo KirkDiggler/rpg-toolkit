@@ -476,6 +476,13 @@ func (m *Manager) HeldForTest(ctx context.Context, sessionID, member string) (He
 	if err != nil {
 		return HeldForTest{}, err
 	}
+	return m.heldIn(ctx, data, member)
+}
+
+// heldIn is [Manager.HeldForTest] over session data already in hand: the
+// package's own tests, which hold a write scope rather than a saved session,
+// read a member the same one way.
+func (m *Manager) heldIn(ctx context.Context, data *SessionData, member string) (HeldForTest, error) {
 	game, err := m.statusesGame(data)
 	if err != nil {
 		return HeldForTest{}, err

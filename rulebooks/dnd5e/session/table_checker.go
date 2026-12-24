@@ -77,6 +77,11 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *skillAsk) (*tableplay.
 		}
 		roll.Character = record
 	}
+	game, err := c.scope.game()
+	if err != nil {
+		return nil, err
+	}
+	roll.Game = game
 	out, err := resolution.RollSkill(ctx, roll)
 	if err != nil {
 		return nil, translateCheck(in.Member, err)
@@ -126,6 +131,11 @@ func (c *tableChecker) RollSave(ctx context.Context, in *saveAsk) (*tableplay.Sc
 		}
 		roll.Character = record
 	}
+	game, err := c.scope.game()
+	if err != nil {
+		return nil, err
+	}
+	roll.Game = game
 	out, err := resolution.RollSave(ctx, roll)
 	if err != nil {
 		return nil, translateCheck(in.Member, err)

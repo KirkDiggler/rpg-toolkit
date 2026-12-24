@@ -26,6 +26,14 @@ const tipsyChanges = "statuses:\n  tipsy:\n    name: Tipsy\n    changes:\n      
 // heldDetail is the detail the sheet shows for the status of that name.
 func heldDetail(t *testing.T, s *tableScene, member, name string) string {
 	t.Helper()
+	if held := heldOf(t, s.mgr, "sess", member); held.Statuses {
+		for _, row := range held.Rows {
+			if row.Title == name {
+				return row.Detail
+			}
+		}
+		t.Fatalf("%s does not hold %q", member, name)
+	}
 	stored, err := s.chars.GetCharacter(context.Background(), member)
 	require.NoError(t, err)
 	loaded, err := character.Load(context.Background(), stored)

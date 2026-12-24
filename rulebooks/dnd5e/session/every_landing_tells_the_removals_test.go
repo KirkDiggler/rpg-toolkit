@@ -51,6 +51,17 @@ func removalsInStory(t *testing.T, s *runWalkScene, member string, afterSeq uint
 // sheet holds.
 func (s *runWalkScene) linkedHeld(id string) int {
 	s.t.Helper()
+	if held := heldOf(s.t, s.mgr, "sess", id); held.Statuses {
+		// On statuses a linked giving's piece is the status saved under
+		// its link.
+		n := 0
+		for _, saved := range held.Saved {
+			if saved.Link != "" {
+				n++
+			}
+		}
+		return n
+	}
 	n := 0
 	for _, c := range s.sheet(id).Conditions {
 		if strings.Contains(string(c), "linked-effects") {

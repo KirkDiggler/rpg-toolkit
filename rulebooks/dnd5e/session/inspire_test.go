@@ -201,9 +201,7 @@ func (s *InspireSuite) TestTheGrantSpendsOneUseAndLandsTheDie() {
 	s.Equal(1, s.poolLeft(), "the pool drops by one")
 	s.Equal(refs.Features.BardicInspiration().String(), out.Ability)
 
-	stored, err := s.characters.GetCharacter(context.Background(), "fighter")
-	s.Require().NoError(err)
-	s.True(carriesInspiration(s.T(), stored), "the die is on the ALLY's sheet")
+	s.True(s.carriesTheDie(mgr, "fighter"), "the die is on the ALLY's sheet")
 
 	// And the story says so, as an activation with one condition-applied
 	// result — the beat the shipped Activate path already writes.
@@ -245,4 +243,16 @@ func (s *InspireSuite) TestTheBardCannotInspireThemselves() {
 // countBeat counts beats of one kind in the bard's story.
 func (s *InspireSuite) countBeat(mgr *session.Manager, kind string) int {
 	return len(beatsNamed(storyBeats(s.T(), mgr, "sess", "bard"), kind))
+}
+
+// carriesTheDie reads whether member holds a Bardic Inspiration die, as the
+// session reads the member: the inspired status on statuses, else the stored
+// sheet's condition.
+func (s *InspireSuite) carriesTheDie(mgr *session.Manager, member string) bool {
+	if held := heldOf(s.T(), mgr, "sess", member); held.Statuses {
+		return rowOf(held.Rows, refs.Conditions.Inspired().ID)
+	}
+	stored, err := s.characters.GetCharacter(context.Background(), member)
+	s.Require().NoError(err)
+	return carriesInspiration(s.T(), stored)
 }

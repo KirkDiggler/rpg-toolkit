@@ -285,7 +285,7 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 // change other sheets: arming cannot, but scaling a count may end a giving.
 func statusCountMayLapse(out *resolution.Output) bool {
 	return slices.ContainsFunc(out.StatusRoundCountChanges, func(c resolution.StatusRoundCountChange) bool {
-		return c.Rounds <= 0
+		return c.Rounds <= 0 && !c.Cleared
 	})
 }
 
@@ -297,6 +297,9 @@ func (m *Manager) landStatusRoundCounts(
 	// belongs to. Then apply the changes in the exact order the rules gave them.
 	labels := make([]string, len(changes))
 	for i, change := range changes {
+		if change.Cleared {
+			continue // not honoured yet: a clearing stops nothing here (the clearing piece)
+		}
 		if change.Rounds > 0 {
 			label, err := m.statusIDAtApplication(ctx, scope, change.Member, change.ApplicationID)
 			if skipGone && errors.Is(err, errNoStatusAtApplication) {
@@ -311,6 +314,9 @@ func (m *Manager) landStatusRoundCounts(
 		}
 	}
 	for i, change := range changes {
+		if change.Cleared {
+			continue
+		}
 		if change.Rounds > 0 {
 			if labels[i] == "" { // A wait for an application that is already gone.
 				continue

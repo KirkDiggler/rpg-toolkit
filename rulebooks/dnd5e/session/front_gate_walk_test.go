@@ -49,6 +49,9 @@ type FrontGateWalkSuite struct {
 	characters *fakeCharacters
 	sessions   *fakeSessions
 	encounters *fakeEncounters
+	// mgr is the manager the test last made: the one whose rule says how a
+	// member's held statuses are read.
+	mgr *session.Manager
 }
 
 // The nine tests are split over five top-level suites by what they play, each
@@ -124,6 +127,7 @@ func (s *FrontGateWalkSuite) manager() *session.Manager {
 		TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
+	s.mgr = mgr
 	return mgr
 }
 
@@ -242,6 +246,9 @@ func (s *FrontGateWalkSuite) offeredIs(mgr *session.Manager, member, guard, when
 
 // heldRows counts name among the conditions a member's saved sheet shows.
 func (s *FrontGateWalkSuite) heldRows(member, name string) int {
+	if held := heldOf(s.T(), s.mgr, "sess", member); held.Statuses {
+		return titled(held.Rows, name)
+	}
 	stored, err := s.characters.GetCharacter(context.Background(), member)
 	s.Require().NoError(err)
 	loaded, err := character.Load(context.Background(), stored)
