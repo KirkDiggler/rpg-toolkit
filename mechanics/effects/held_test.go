@@ -244,3 +244,58 @@ func (s *AskSuite) TestAskSaysWhatEachEffectWould() {
 		{Status: "rage", Effect: "reckless", State: effects.DoesNotApply, Why: "already done since the last turn_start", Do: []string{"advantage"}},
 	}, got)
 }
+
+// AtSuite covers firing at one held status by its index.
+type AtSuite struct{ suite.Suite }
+
+func TestAtSuite(t *testing.T) { suite.Run(t, new(AtSuite)) }
+
+// warded is two statuses that both listen for save_result: index 0 counts
+// its own, index 1 ends on a success.
+func warded() effects.Held[string] {
+	return effects.Held[string]{
+		{Name: "ward", Link: "w", Again: effects.Stack, Resources: pools.Pool{"charges": {Max: 3, Have: 3}},
+			Effects: []effects.Effect[string]{{Name: "count", On: on("save_result"), OncePer: on("turn_start"),
+				Change: drainOf("charges", pools.Amount{N: 1}), Do: []string{"ward counts"}}}},
+		{Name: "hold_person", Link: "spell-1", Again: effects.Stack,
+			Ends:    []effects.Ending{{On: on("save_result"), When: []effects.When{{"outcome": {"success"}}}}},
+			Effects: append(endsSay(), effects.Effect[string]{On: on("save_result"), Do: []string{"held"}})},
+	}
+}
+
+func (s *AtSuite) TestHearAtLeavesTheOthersAlone() {
+	h := warded()
+	do, after, gone := h.HearAt(1, effects.Event{Subject: "save_result", Facts: effects.Facts{"outcome": "failure"}})
+	s.Equal([]string{"held"}, do)
+	s.Empty(gone)
+	s.Equal(h[0], after[0], "index 0's pools and marks are untouched")
+	s.Equal(warded(), h, "h is left alone")
+
+	_, everyone := h.Fire(effects.Event{Subject: "save_result", Facts: effects.Facts{"outcome": "failure"}})
+	s.NotEqual(h[0], everyone[0], "heard by everyone, index 0 would have counted")
+}
+
+func (s *AtSuite) TestAnEndingAtTheIndexReportsItsReason() {
+	do, after, gone := warded().HearAt(1, effects.Event{Subject: "save_result", Facts: effects.Facts{"outcome": "success"}})
+	s.Equal([]string{"held", "ends rule"}, do)
+	s.Equal([]effects.Gone{{Status: "hold_person", Link: "spell-1", Why: effects.ByRule}}, gone)
+	s.Equal([]string{"w"}, links(after))
+}
+
+func (s *AtSuite) TestAskAtAnswersForOneAndChangesNothing() {
+	h := warded()
+	got := h.AskAt(0, effects.Event{Subject: "save_result"})
+	s.Equal([]effects.Answer[string]{{Status: "ward", Effect: "count", State: effects.Applies, Do: []string{"ward counts"}}}, got)
+	s.Equal(warded(), h)
+}
+
+func (s *AtSuite) TestOutOfRange() {
+	h := warded()
+	for _, i := range []int{-1, 2} {
+		do, after, gone := h.HearAt(i, effects.Event{Subject: "save_result"})
+		s.Nil(do)
+		s.Nil(gone)
+		s.Equal(h, after)
+		s.Nil(h.AskAt(i, effects.Event{Subject: "save_result"}))
+	}
+}

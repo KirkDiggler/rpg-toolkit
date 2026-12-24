@@ -194,6 +194,34 @@ func (h Held[D]) Hear(e Event) ([]D, Held[D], []Gone) {
 	return h.settle(h.fire(e, everyone))
 }
 
+// HearAt is Hear with only the status at index i hearing e: its effects,
+// once-per resets, endings, pools and marks. A From effect of that status
+// may still reach another held status's pool, and that status ends Emptied
+// if the drain empties a resource it ends without; no other status hears e.
+// i is the position in h as passed. Hear, HearAt, Take, Pay, End and Leave
+// can remove statuses, so a caller that kept an index across such a call
+// must find the status again, matching its Name and Link (the first match).
+// An i out of range returns nothing done, h unchanged and nothing gone. h
+// is left alone.
+func (h Held[D]) HearAt(i int, e Event) ([]D, Held[D], []Gone) {
+	if i < 0 || i >= len(h) {
+		return nil, h, nil
+	}
+	return h.settle(h.fire(e, i))
+}
+
+// AskAt is Ask with only the status at index i answering: what each of its
+// effects on e's subject would say, in order. It changes nothing. i is the
+// position in h as passed, as for HearAt; an i out of range returns
+// nothing.
+func (h Held[D]) AskAt(i int, e Event) []Answer[D] {
+	if i < 0 || i >= len(h) {
+		return nil
+	}
+	_, _, _, _, said := h.fire(e, i)
+	return said
+}
+
 // settle is the result of a walk as Hear returns it: everything done, in
 // status order, what is still held, and a Gone for each status that ended.
 func (h Held[D]) settle(dos [][]D, left []pools.Pool, marks []map[string]bool, ended []Value, _ []Answer[D]) ([]D, Held[D], []Gone) {
