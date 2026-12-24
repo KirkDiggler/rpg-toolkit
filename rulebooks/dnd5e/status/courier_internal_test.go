@@ -21,7 +21,7 @@ func TestDosSuite(t *testing.T) { suite.Run(t, new(DosSuite)) }
 var everyDo = []Do{
 	Mode{Toward: ModeAdvantage},
 	Bonus{Amount: 1, Dice: "1d4", AmountFrom: "con_mod", By: &Steps{Number: "level", Amount: map[int]int{1: 2},
-		Dice: map[int]string{1: "1d6"}, Count: map[int]int{9: 1}}, AtLeast: new(0), DieFrom: "weapon_die", Count: 1,
+		Dice: map[int]string{1: "1d6"}, Count: map[int]int{9: 1}, Unless: "damage_bonus"}, AtLeast: new(0), DieFrom: "weapon_die", Count: 1,
 		Subtract: true, Type: Radiant, NoCrit: true},
 	Resistance{}, Immunity{}, Vulnerability{}, AutoFail{},
 	Become{ArmorClass: 13, Weapon: effects.Facts{FacetReach: Melee}, Damage: 4},
@@ -30,7 +30,8 @@ var everyDo = []Do{
 	End{Status: "blessed", Link: "bless#1", To: "everyone"},
 	AskSave{To: "attacker", Ability: Wis, DC: 13, For: "sanctuary", DCFrom: "damage", DCHalf: true, DCPlus: 1},
 	AskRoll{To: "holder", Against: 12, For: "grapple"},
-	Offer{To: "holder", For: "shield", Costs: effects.Cost{TurnCost: {CostReaction: 1}, "spell slots": {"slots": 1}}},
+	Offer{To: "holder", For: "shield", Costs: effects.Cost{TurnCost: {CostReaction: 1}, "spell slots": {"slots": 1}},
+		Says: "Cast shield as a reaction?"},
 	MakeAttack{To: "mover"},
 	DealDamage{Amount: 5, AmountFrom: "damage", Type: Cold, To: "attacker"},
 	Stop{},
@@ -39,12 +40,13 @@ var everyDo = []Do{
 	Cannot{What: []effects.Value{CanMove, CanUnequip}},
 	Base{Amount: 10, AmountFrom: []string{"dex_mod", "con_mod"}},
 	Use{Ability: []effects.Value{Dex}, Dice: "1d8", DiceBy: &Steps{Number: "monk_level", Dice: map[int]string{1: "1d4"}}, Magical: true},
-	CritRange{From: 19},
+	CritRange{From: 19, FromNumber: "crit_from?"},
 	LeaveAt{HP: 1},
 	Heal{Amount: 3, AmountFrom: "con_mod"},
 	Pass{Rounds: 5},
 	Relocate{To: "cells"},
 	Compelled{Word: "flee", By: "$giver"},
+	Count{Name: "rage", Rounds: 10, RoundsFrom: "rounds?"},
 }
 
 func (s *DosSuite) TestEveryKindIsSampled() {

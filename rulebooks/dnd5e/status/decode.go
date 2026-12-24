@@ -42,6 +42,7 @@ type endingData struct {
 	When   []effects.When    `json:"when,omitempty"`
 	Unless []effects.Subject `json:"unless,omitempty"`
 	Grace  bool              `json:"grace,omitempty"`
+	Why    effects.Value     `json:"why,omitempty"`
 }
 
 // effectData is one effect as it is written.
@@ -82,13 +83,16 @@ func (a amountData) MarshalJSON() ([]byte, error) {
 // when it is given "again" ("replace", "stack", "overlap" or "ignore"; it
 // must be written), its "resources" (each with "max" and "start"; a
 // resource may start empty), the resources it "ends_when_empty", its
-// "ends" (each with "name", "on", "when", "unless" and "grace"), and its
+// "ends" (each with "name", "on", "when", "unless", "grace" and "why", a
+// reason such as [ReasonRested]), and its
 // "effects" (each with "name", "on", "when", "from", "drain", "fill",
 // "once_per", an event or a list of them, and "do"). An amount drained or filled is a
 // number, "all", or the name of a number the event carries. Each do is
 // named by "kind", with that kind's fields beside it.
 //
-// It fails on a field no part has, on a do with a missing or unknown kind,
+// It fails on a field no part has, on a value a closed fact or field
+// cannot take (see [Values]; a hole filled with "poisn" for a damage type
+// is refused here, so [Game.Give] refuses it too), on a do with a missing or unknown kind,
 // on an event or fact name this package does not have (a "when" may also
 // name one of the status's own resources, and anything at all under
 // "from"), and on whatever [effects.Status.Check] refuses. The status it
@@ -100,6 +104,9 @@ func Decode(data []byte) (Status, error) {
 	}
 	out := Status{Title: in.Title, Detail: in.Detail, Fleeting: in.Fleeting, EndsWhenEmpty: in.EndsWhenEmpty, Again: in.Again}
 	for i, ending := range in.Ends {
+		if err := checkValues(ending.When); err != nil {
+			return Status{}, fmt.Errorf("ending %d: %w", i, err)
+		}
 		for _, subject := range slices.Concat(ending.On, ending.Unless) {
 			if !subjects[subject] {
 				return Status{}, fmt.Errorf("ending %d: unknown event %q", i, subject)
@@ -108,7 +115,11 @@ func Decode(data []byte) (Status, error) {
 		if len(ending.On) == 0 {
 			return Status{}, fmt.Errorf("ending %d is on no event", i)
 		}
-		out.Ends = append(out.Ends, effects.Ending{Name: ending.Name, On: ending.On, When: ending.When, Unless: ending.Unless, Grace: ending.Grace})
+		if ending.Why != "" && !reasons[ending.Why] && !leafReasons[ending.Why] {
+			return Status{}, fmt.Errorf("ending %d: unknown reason %q", i, ending.Why)
+		}
+		out.Ends = append(out.Ends, effects.Ending{Name: ending.Name, On: ending.On, When: ending.When, Unless: ending.Unless,
+			Grace: ending.Grace, Why: ending.Why})
 	}
 	for name, r := range in.Resources {
 		if out.Resources == nil {
@@ -129,6 +140,9 @@ func Decode(data []byte) (Status, error) {
 				}
 			}
 		}
+		if err := checkValues(r.When); err != nil {
+			return Status{}, fmt.Errorf("effect %d: %w", i, err)
+		}
 		for _, subject := range r.OncePer {
 			if !subjects[subject] {
 				return Status{}, fmt.Errorf("effect %d: once per unknown event %q", i, subject)
@@ -140,6 +154,9 @@ func Decode(data []byte) (Status, error) {
 			d, err := decodeDo(rec)
 			if err != nil {
 				return Status{}, fmt.Errorf("effect %d, do %d%w", i, j, err)
+			}
+			if err := checkDoValues(d); err != nil {
+				return Status{}, fmt.Errorf("effect %d, do %d (%s): %w", i, j, rec["kind"], err)
 			}
 			effect.Do = append(effect.Do, d)
 		}
@@ -202,7 +219,8 @@ func Encode(st Status) ([]byte, error) {
 		out.Resources[name] = resourceData{Max: r.Max, Start: r.Have}
 	}
 	for _, ending := range st.Ends {
-		out.Ends = append(out.Ends, endingData{Name: ending.Name, On: ending.On, When: ending.When, Unless: ending.Unless, Grace: ending.Grace})
+		out.Ends = append(out.Ends, endingData{Name: ending.Name, On: ending.On, When: ending.When, Unless: ending.Unless,
+			Grace: ending.Grace, Why: ending.Why})
 	}
 	for i, effect := range st.Effects {
 		written := effectData{Name: effect.Name, OncePer: effect.OncePer, On: effect.On, When: effect.When,
@@ -254,4 +272,94 @@ func strict(data []byte, v any) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	return dec.Decode(v)
+}
+
+// leafReasons are the leaf's own reasons. An ending that writes one is let
+// through to effects.Status.Check, which refuses it with its own words.
+var leafReasons = map[effects.Value]bool{
+	effects.Emptied: true, effects.ByRule: true, effects.Ended: true, effects.Replaced: true, effects.Done: true,
+}
+
+// valueSets are the facts and kind fields whose values are a closed set,
+// by the name of the set. A value outside its set is refused; an empty
+// value (a hole standing in, in the whole-set check) is let through.
+var (
+	damageTypes = wordSet(Acid, Bludgeoning, Cold, Fire, Force, Lightning, Necrotic, Piercing, Poison, Psychic,
+		Radiant, Slashing, Thunder)
+	abilitySet  = wordSet(Str, Dex, Con, Int, Wis, Cha)
+	yesNo       = wordSet(Yes, No)
+	closedFacts = map[effects.Facet]map[effects.Value]bool{
+		FacetType: damageTypes, FacetAbility: abilitySet,
+		FacetReach: wordSet(Melee, Ranged), FacetWeaponKind: wordSet(Melee, Ranged),
+		FacetSave: wordSet(Passed, Failed), FacetChoice: yesNo,
+		FacetMode:     wordSet(ModeAdvantage, ModeDisadvantage, ModeNormal),
+		FacetRollKind: wordSet(RollAttack, RollSave, RollCheck),
+		FacetWhat:     wordSet(CanMove, CanAct, CanNotice, CanSpeak, CanUnequip),
+		FacetBy:       wordSet(ByAttackRoll, BySave),
+		FacetCritical: yesNo, FacetOpportunity: yesNo, FacetOffHand: yesNo, FacetUnarmed: yesNo,
+		FacetMonkWeapon: yesNo, FacetShield: yesNo, FacetWithin5ft: yesNo, FacetHolderSeen: yesNo,
+		FacetTargetAlly: yesNo, FacetBesideHolder: yesNo, FacetHarms: yesNo, FacetToZero: yesNo,
+		FacetRadiant: yesNo, FacetYourTurn: yesNo,
+	}
+)
+
+// Values is the closed set of values the fact can take, and false when
+// its values are open (a status name, an id, a "for").
+func Values(fact effects.Facet) ([]effects.Value, bool) {
+	set, ok := closedFacts[fact]
+	if !ok {
+		return nil, false
+	}
+	return slices.Sorted(maps.Keys(set)), true
+}
+
+// checkValues refuses a when value its fact cannot take.
+func checkValues(whens []effects.When) error {
+	for _, when := range whens {
+		for _, facet := range slices.Sorted(maps.Keys(when)) {
+			set, ok := closedFacts[facet]
+			if !ok {
+				continue
+			}
+			for _, v := range when[facet] {
+				if v != "" && !set[v] {
+					return fmt.Errorf("%q cannot be %q", facet, v)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// checkDoValues refuses a kind field written with a value outside its set.
+func checkDoValues(d Do) error {
+	one := func(field string, v effects.Value, set map[effects.Value]bool) error {
+		if v != "" && !set[v] {
+			return fmt.Errorf("%s cannot be %q", field, v)
+		}
+		return nil
+	}
+	switch d := d.(type) {
+	case Bonus:
+		return one("type", d.Type, damageTypes)
+	case DealDamage:
+		return one("type", d.Type, damageTypes)
+	case AskSave:
+		return one("ability", d.Ability, abilitySet)
+	case Mode:
+		return one("toward", d.Toward, wordSet(ModeAdvantage, ModeDisadvantage))
+	case Use:
+		for _, a := range d.Ability {
+			if err := one("ability", a, abilitySet); err != nil {
+				return err
+			}
+		}
+	case Cannot:
+		for _, w := range d.What {
+			if err := one("what", w, closedFacts[FacetWhat]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

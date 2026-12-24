@@ -84,6 +84,9 @@ func SayDo(do Do) string {
 	case AskRoll:
 		return fmt.Sprintf("%s rolls against %d", do.To, do.Against)
 	case Offer:
+		if do.Says != "" {
+			return fmt.Sprintf("offers %s: %s", do.For, do.Says)
+		}
 		return fmt.Sprintf("offers %s", do.For)
 	case MakeAttack:
 		return fmt.Sprintf("attacks %s", do.To)
@@ -121,7 +124,15 @@ func SayDo(do Do) string {
 		}
 		return strings.Join(parts, ", ")
 	case CritRange:
+		if do.FromNumber != "" {
+			return fmt.Sprintf("critical from %s (else %d)", strings.TrimSuffix(do.FromNumber, "?"), do.From)
+		}
 		return fmt.Sprintf("critical on %d-20", do.From)
+	case Count:
+		if do.RoundsFrom != "" {
+			return fmt.Sprintf("counts %s rounds as %s", strings.TrimSuffix(do.RoundsFrom, "?"), do.Name)
+		}
+		return fmt.Sprintf("counts %d rounds as %s", do.Rounds, do.Name)
 	case LeaveAt:
 		return fmt.Sprintf("left at %d hit points", do.HP)
 	case Heal:

@@ -88,6 +88,10 @@ type Steps struct {
 	Dice map[int]string `json:"dice,omitempty"`
 	// Count is a [Bonus]'s Count at each step.
 	Count map[int]int `json:"count,omitempty"`
+	// Unless names a number that, when it is there, keeps the steps from
+	// being read at all: an NPC's rage given a fixed "damage_bonus" does
+	// not read barbarian levels it does not have. See [Fill].
+	Unless string `json:"unless,omitempty"`
 }
 
 // String is b as its amount and dice, such as "{2 1d4}".
@@ -195,6 +199,10 @@ type Offer struct {
 	To    string        `json:"to,omitempty"`
 	For   effects.Value `json:"for,omitempty"`
 	Costs effects.Cost  `json:"costs,omitempty"`
+	// Says is the sentence the chooser reads when the offer is put to them
+	// ("Use your reaction to impose disadvantage on the attack?"). [SayDo]
+	// shows it; empty, the offer is named by For.
+	Says string `json:"says,omitempty"`
 }
 
 // MakeAttack is a step: the holder attacks someone. To is a part the event
@@ -314,10 +322,26 @@ type Use struct {
 }
 
 // CritRange is an answer on [Attack]: a natural roll of From or more is a
-// critical hit. [CritFrom] takes the lowest that applies. Its kind is
-// "crit_range".
+// critical hit. [CritFrom] takes the lowest that applies. FromNumber names
+// a number to take From from instead ("crit_from?": the giving's, else
+// From); [Fill] reads it. Its kind is "crit_range".
 type CritRange struct {
-	From int `json:"from,omitempty"`
+	From       int    `json:"from,omitempty"`
+	FromNumber string `json:"from_number,omitempty"`
+}
+
+// Count is a step: start a count of Rounds world rounds for the status
+// that carries it, called Name. RoundsFrom names a number to take Rounds
+// from instead ("rounds?": the giving's, else Rounds); [Fill] reads it. The host counts the
+// rounds from now, in or out of a fight, and when they run out fires
+// [Lapsed] with FacetCount Name at that status (by its name and link);
+// nothing is fired if the status is gone. It is how a status lasts "N
+// rounds from when it was given": Count on [effects.Taken], and an ending
+// on Lapsed when count is Name. Its kind is "count".
+type Count struct {
+	Name       string `json:"name,omitempty"`
+	Rounds     int    `json:"rounds,omitempty"`
+	RoundsFrom string `json:"rounds_from,omitempty"`
 }
 
 // LeaveAt is an answer: the holder is left at HP hit points instead of
@@ -382,6 +406,7 @@ func (Heal) do()          {}
 func (Pass) do()          {}
 func (Relocate) do()      {}
 func (Compelled) do()     {}
+func (Count) do()         {}
 
 // kind is one kind's name in data, its reader, and how to tell a do is one.
 type kind struct {
@@ -424,6 +449,7 @@ var kinds = []kind{
 	kindOf[Pass]("pass"),
 	kindOf[Relocate]("relocate"),
 	kindOf[Compelled]("compelled"),
+	kindOf[Count]("count"),
 }
 
 // kindNamed is the kind called name.

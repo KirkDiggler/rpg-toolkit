@@ -234,3 +234,107 @@ func (s *CourierSuite) TestSizedByTheGiving() {
 	_, err = g.Give(&status.GiveInput{ID: "commanded"})
 	s.EqualError(err, `commanded: nothing given for "$turns"`)
 }
+
+// An ending's reason goes through the data form and comes back as the
+// Gone's Why; one outside the reasons is refused.
+func (s *CourierSuite) TestEndingReasons() {
+	st := decoded(s.T(), `{"again": "replace", "ends": [{"on": ["long_rest"], "why": "rested"}, {"on": ["fight_end"], "why": "fight_ended"}]}`)
+	s.Equal(status.ReasonRested, st.Ends[0].Why)
+	text, err := status.Encode(st)
+	s.Require().NoError(err)
+	back, err := status.Decode(text)
+	s.Require().NoError(err)
+	s.Equal(st, back)
+
+	st.Name = "inspired"
+	_, _, gone := status.Held{st}.Hear(event(status.FightEnd, nil))
+	s.Equal([]effects.Gone{{Status: "inspired", Why: status.ReasonFightEnded}}, gone)
+
+	_, err = status.Decode([]byte(`{"again": "replace", "ends": [{"on": ["long_rest"], "why": "napped"}]}`))
+	s.EqualError(err, `ending 0: unknown reason "napped"`)
+	_, err = status.Decode([]byte(`{"again": "replace", "ends": [{"on": ["long_rest"], "why": "emptied"}]}`))
+	s.Error(err, "the leaf's own reasons are the leaf's")
+}
+
+// A hole filled with a value its fact or field cannot take is refused at
+// the giving.
+func (s *CourierSuite) TestAFilledHoleIsHeldToItsValues() {
+	g := siteGame(s.T(), `{
+	  "warded against": {"again": "replace", "effects": [
+	    {"on": ["damaged"], "when": [{"type": ["$type"]}], "do": [{"kind": "resistance"}]},
+	    {"on": ["hurt"], "do": [{"kind": "damage", "amount": 2, "type": "$type", "to": "attacker"}]}
+	  ]}
+	}`)
+	s.Empty(g.Check())
+	given(s.T(), g, "warded against", map[string]any{"type": "fire"})
+	_, err := g.Give(&status.GiveInput{ID: "warded against", With: map[string]any{"type": "poisn"}})
+	s.EqualError(err, `warded against: effect 0: "type" cannot be "poisn"`)
+
+	_, err = status.Decode([]byte(`{"again": "replace", "effects": [{"on": ["save"], "do": [{"kind": "save", "to": "holder", "ability": "luck", "dc": 10}]}]}`))
+	s.EqualError(err, `effect 0, do 0 ("save"): ability cannot be "luck"`)
+	values, closed := status.Values(status.FacetRollKind)
+	s.True(closed)
+	s.ElementsMatch([]effects.Value{status.RollAttack, status.RollSave, status.RollCheck}, values)
+	_, closed = status.Values(status.FacetFor)
+	s.False(closed, "what is offered is open")
+}
+
+// "This number if given, else that": an optional name, and steps that are
+// not read when the given number is there.
+func (s *CourierSuite) TestGivenElseDefault() {
+	rage := status.Bonus{AmountFrom: "damage_bonus?",
+		By: &status.Steps{Number: "barbarian_level", Unless: "damage_bonus", Amount: map[int]int{1: 2, 9: 3, 16: 4}}}
+	keen := status.CritRange{From: 19, FromNumber: "crit_from?"}
+	fill := func(numbers map[string]int) []status.Do {
+		out, err := status.Fill([]status.Do{rage, keen}, numbers)
+		s.Require().NoError(err)
+		return out
+	}
+	s.Equal([]status.Do{status.Bonus{Amount: 3}, status.CritRange{From: 19}}, fill(map[string]int{"barbarian_level": 9}), "a barbarian")
+	s.Equal([]status.Do{status.Bonus{Amount: 5}, status.CritRange{From: 18}}, fill(map[string]int{"damage_bonus": 5, "crit_from": 18}),
+		"an NPC given its bonus: no levels read")
+	_, err := status.Fill([]status.Do{rage}, nil)
+	s.EqualError(err, `no number called "barbarian_level"`, "neither given nor a barbarian")
+
+	// The same through the giving, with FillFor.
+	ogre := status.Status{Name: "raging", Given: map[string]any{"damage_bonus": 4}}
+	out, err := status.FillFor(ogre, []status.Do{rage}, nil)
+	s.Require().NoError(err)
+	s.Equal([]status.Do{status.Bonus{Amount: 4}}, out)
+}
+
+// Brutal critical reads the weapon's die from the number the courier
+// supplies.
+func (s *CourierSuite) TestWeaponDie() {
+	brutal := status.Bonus{DieFrom: status.NumberWeaponDie, NoCrit: true,
+		By: &status.Steps{Number: "barbarian_level", Count: map[int]int{9: 1, 13: 2, 17: 3}}}
+	out, err := status.Fill([]status.Do{brutal}, map[string]int{status.NumberWeaponDie: 12, "barbarian_level": 13})
+	s.Require().NoError(err)
+	s.Equal([]status.Do{status.Bonus{Dice: "2d12", NoCrit: true}}, out)
+}
+
+// An offer carries the sentence its chooser reads.
+func (s *CourierSuite) TestOfferSays() {
+	o := status.Offer{To: "holder", For: "warding flare", Says: "Use your reaction to impose disadvantage on the attack?"}
+	s.Equal("offers warding flare: Use your reaction to impose disadvantage on the attack?", status.SayDo(o))
+	s.Equal("offers warding flare", status.SayDo(status.Offer{For: "warding flare"}))
+}
+
+// Raging lasts ten rounds from when it was given: a Count started on
+// taken, and an ending on the lapsed count.
+func (s *CourierSuite) TestTenRoundsFromTheGiving() {
+	g := siteGame(s.T(), `{
+	  "raging": {"again": "replace",
+	    "ends": [{"on": ["lapsed"], "when": [{"count": ["rage"]}], "why": "expired"}],
+	    "effects": [{"on": ["taken"], "do": [{"kind": "count", "name": "rage", "rounds": 10}]}]}
+	}`)
+	s.Empty(g.Check())
+	var barbarian status.Held
+	dos, barbarian, _ := barbarian.Take(given(s.T(), g, "raging", nil))
+	s.Equal([]status.Do{status.Count{Name: "rage", Rounds: 10}}, dos, "the host starts the count")
+	_, barbarian, gone := barbarian.Hear(event(status.Lapsed, facts{status.FacetCount: "other"}))
+	s.Empty(gone)
+	_, _, gone = barbarian.Hear(event(status.Lapsed, facts{status.FacetCount: "rage"}))
+	s.Equal([]effects.Gone{{Status: "raging", Why: status.ReasonExpired}}, gone)
+	s.Equal("counts 10 rounds as rage", status.SayDo(status.Count{Name: "rage", Rounds: 10}))
+}

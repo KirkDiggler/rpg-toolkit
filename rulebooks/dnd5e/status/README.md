@@ -508,3 +508,13 @@ name `turn` (`action`, `bonus_action`, `reaction`, `movement`), which no
 status holds; `SplitCost` separates it. `FillFor` adds the numbers a status
 was given with (they win over the event's), and `GameInput.Sized` lets a Go
 value's resource take its size from the giving.
+
+A number name ending in `?` is optional to `Fill` ("this number if given,
+else what is written"), and `Steps.Unless` skips the steps when a given
+number is there (an NPC's fixed rage bonus). `weapon_die`, `damage` and
+`roll` are the numbers the courier supplies (`NumberWeaponDie` and the
+rest). An ending's `why` is one of the `Reason*` values: the author words'
+reasons as released, plus the old conditions' own. `count` starts a host
+round count for the status, whose running out it hears as `lapsed`: "ten
+rounds from when it was given". An offer's `says` is the sentence its
+chooser reads. A filled hole is held to its fact's values (`Values`).

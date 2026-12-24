@@ -118,8 +118,9 @@ const (
 	// Relocated is the holder being moved to another place of the site.
 	Relocated effects.Subject = "relocated"
 	// Lapsed is a named count of world rounds, kept by the host for this
-	// status, running out. FacetCount names the count. The courier fires it
-	// at the status the count was started for.
+	// status, running out: one a [Count] step started, or one the giving
+	// set. FacetCount names the count. The courier fires it at the status
+	// the count was started for.
 	Lapsed effects.Subject = "lapsed"
 
 	// DroppedToZero is a blow dropping the holder to 0 hit points: heard
@@ -483,3 +484,73 @@ const (
 
 // turnResources are the resources a cost may name under TurnCost.
 var turnResources = map[string]bool{CostAction: true, CostBonusAction: true, CostReaction: true, CostMovement: true}
+
+// The numbers the courier supplies on an event, beside the holder's own,
+// by name. A status reads them through [Fill]'s From and By fields.
+const (
+	// NumberDamage is "damage": on [Damage], the primary component's total;
+	// on [Damaged], the component as dealt; on [Hurt] and [DroppedToZero],
+	// the blow's total.
+	NumberDamage = "damage"
+	// NumberRoll is "roll": on [Rolled] and the [Choice] fired back from an
+	// offer made there, the d20's kept face.
+	NumberRoll = "roll"
+	// NumberWeaponDie is "weapon_die": on [Damage] and [Attack] for a weapon
+	// attack, the number of faces of the primary weapon component's damage
+	// die (12 for a greataxe's 1d12; a versatile weapon's die as wielded).
+	// Brutal critical reads it through Bonus.DieFrom. The courier leaves it
+	// out when the attack has no weapon die, so a status that names it
+	// without "?" refuses there.
+	NumberWeaponDie = "weapon_die"
+)
+
+// Why a status ended, beyond the leaf's own reasons: the value an ending's
+// Why reports as Gone.Why and as the [effects.Reason] fact on Ends. The
+// first eight are the released author words' reasons (an "ends_on" rule in
+// words.go), spelled exactly as they are; the rest are the old conditions'
+// reasons that no author word has. [Decode] refuses any other Why.
+const (
+	// ReasonRunEnded is "ends when the run ends".
+	ReasonRunEnded effects.Value = "run_ended"
+	// ReasonRested is "ends at the next rest" (the old conditions' "rest").
+	ReasonRested effects.Value = "rested"
+	// ReasonFightStarted is "ends when a fight the holder is in starts".
+	ReasonFightStarted effects.Value = "fight_started"
+	// ReasonFightEnded is "ends when the fight ends" (the old "combat_end",
+	// "combat_ended").
+	ReasonFightEnded effects.Value = "fight_ended"
+	// ReasonRelocated is "ends when the holder is relocated".
+	ReasonRelocated effects.Value = "relocated"
+	// ReasonNextTurn is "ends when the holder's next turn starts".
+	ReasonNextTurn effects.Value = "next_turn"
+	// ReasonDroppedToZero is "ends when the holder drops to zero hit points"
+	// (the old "unconscious", "caster_down").
+	ReasonDroppedToZero effects.Value = "dropped_to_zero"
+	// ReasonDamaged is "ends when its holder takes damage" (the old
+	// concentration "damage").
+	ReasonDamaged effects.Value = "damaged"
+	// ReasonExpired is a count of turns or rounds running out (the old
+	// "expired", "duration", "duration_expired").
+	ReasonExpired effects.Value = "expired"
+	// ReasonConsumed is a status used up by what it is for (true strike,
+	// guiding bolt, vicious mockery).
+	ReasonConsumed effects.Value = "consumed"
+	// ReasonDeparted is the holder leaving the run (resolution's
+	// DepartedReason).
+	ReasonDeparted effects.Value = "departed"
+	// ReasonRecast is concentration displaced by a new casting.
+	ReasonRecast effects.Value = "recast"
+	// ReasonMembersEmpty is concentration whose last linked status is gone.
+	ReasonMembersEmpty effects.Value = "members_empty"
+	// ReasonNoCombatActivity is rage ending at a turn without an attack or
+	// a hurt.
+	ReasonNoCombatActivity effects.Value = "no_combat_activity"
+)
+
+// reasons are the Why values an ending may write.
+var reasons = map[effects.Value]bool{
+	ReasonRunEnded: true, ReasonRested: true, ReasonFightStarted: true, ReasonFightEnded: true,
+	ReasonRelocated: true, ReasonNextTurn: true, ReasonDroppedToZero: true, ReasonDamaged: true,
+	ReasonExpired: true, ReasonConsumed: true, ReasonDeparted: true, ReasonRecast: true,
+	ReasonMembersEmpty: true, ReasonNoCombatActivity: true,
+}
