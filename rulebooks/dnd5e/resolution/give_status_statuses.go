@@ -187,7 +187,9 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 		}
 		out.Receivers = append(out.Receivers, answer)
 	}
-	if kept && landed {
+	if kept && landed && !m.statusStands(c) {
+		// One record per link: a remade giving whose keeper still keeps
+		// it is not kept twice.
 		at := courierEvent{Holder: in.SourceID, Event: generic.Event{Subject: generic.Taken},
 			Parts: map[string][]string{"giver": {in.SourceID}}}
 		apply := status.Apply{Status: in.StatusID + status.KeptSuffix, To: in.SourceID, With: m.statusWith(true), Link: in.ApplicationID}

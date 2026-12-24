@@ -4,7 +4,12 @@
 package resolution
 
 import (
+	"encoding/json"
+	"maps"
+	"strings"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // TestAStandingKeptGivingIsNotGivenAgain: the cleric keeps the blessing
@@ -47,4 +52,38 @@ func (s *GiveStatusStatusesTestSuite) TestAHealingStatusIsRefusedForAReceiverWho
 	out, err = s.give(GiveStatusInput{Member: heroID, StatusID: "kept-blessing", ApplicationID: "kb-1"}, party...)
 	s.Require().NoError(err, "a status that does not heal is given to her")
 	s.Contains(links(statusesOf(out.Resolved, heroID)), "kept-blessing")
+}
+
+// TestARemadeKeptGivingKeepsOneRecord: a kept blessing that starts over is
+// given again under its link; its receivers start over, and the cleric
+// still keeps exactly one record for the link, never two.
+func (s *GiveStatusStatusesTestSuite) TestARemadeKeptGivingKeepsOneRecord() {
+	var site map[string]json.RawMessage
+	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
+	maps.Copy(site, s.compiled("remade", strings.Replace(keptWords, `"again":"ignored"`, `"again":"starts over"`, 1)))
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	s.Require().NoError(err)
+	s.scenes.game = game
+
+	in := GiveStatusInput{Members: []string{heroID, allyID}, StatusID: "remade", ApplicationID: "r-1"}
+	first, err := s.give(in, s.party(nil)...)
+	s.Require().NoError(err)
+	party := s.party(first.Resolved)
+	again, err := s.give(in, party...)
+	s.Require().NoError(err)
+	for _, ch := range again.Resolved.DirtyCharacters {
+		if ch.ID == courierClericID {
+			party[2].Character = ch
+		}
+	}
+	s.Require().Len(again.Receivers, 2)
+	s.True(again.Receivers[0].StartedOver)
+	records := 0
+	for _, d := range party[2].Character.Statuses {
+		if d.ID == "remade"+status.KeptSuffix {
+			s.Equal("r-1", d.Link)
+			records++
+		}
+	}
+	s.Equal(1, records, "one keeper record per link")
 }
