@@ -43,18 +43,12 @@ func (s *NimbleEscapeTestSuite) TestRoundTripsThroughTheLoader() {
 	s.JSONEq(string(stored), string(again))
 }
 
-// TestFactoryBlobIsTheTraitsOwnBlob: what a stat block stores before any bus
-// exists is exactly what the trait itself would persist.
-func (s *NimbleEscapeTestSuite) TestFactoryBlobIsTheTraitsOwnBlob() {
-	fromTrait, err := conditions.NimbleEscape("goblin-1").ToJSON()
-	s.Require().NoError(err)
-	s.JSONEq(string(fromTrait), string(conditions.MustNimbleEscapeJSON("goblin-1")))
-}
-
 // TestTheFactIsReadOffTheStoredSheet is the engine's read: a seam deciding a
 // turn asks HoldsRef of the stored conditions, loading nothing.
 func (s *NimbleEscapeTestSuite) TestTheFactIsReadOffTheStoredSheet() {
-	stored := []json.RawMessage{conditions.MustNimbleEscapeJSON("goblin-1")}
+	blob, err := conditions.NimbleEscapeJSON("goblin-1")
+	s.Require().NoError(err)
+	stored := []json.RawMessage{blob}
 
 	holds, err := conditions.HoldsRef(stored, refs.MonsterTraits.NimbleEscape())
 	s.Require().NoError(err)

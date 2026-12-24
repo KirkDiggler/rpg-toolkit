@@ -5,7 +5,6 @@ package monsters
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -49,10 +48,9 @@ func NewGoblin(id string) *monster.Monster {
 
 	m.SetSpeed(monster.SpeedData{Walk: 30})
 
-	// Nimble Escape is carried, not spent: the stored ref is the fact a seam
+	// Nimble Escape is carried, not spent: the held status is the fact a seam
 	// reads off the sheet. Deciding when the bonus action goes on a Disengage
 	// is the encounter's.
-	m.AddTraitData(conditions.MustNimbleEscapeJSON(id))
 	m.AddStatus(nimbleEscape())
 
 	return m

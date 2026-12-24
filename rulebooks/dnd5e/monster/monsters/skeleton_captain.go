@@ -6,7 +6,6 @@ package monsters
 import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -78,11 +77,9 @@ func NewSkeletonCaptain(id string) *monster.Monster {
 	m.SetSpeed(monster.SpeedData{Walk: 30})
 
 	// Add vulnerability to bludgeoning damage (skeleton archetype, D&D 5e SRD)
-	m.AddTraitData(conditions.MustVulnerabilityJSON(id, damage.Bludgeoning))
 	m.AddStatus(vulnerability(damage.Bludgeoning))
 
 	// Add immunity to poison damage (skeleton archetype, D&D 5e SRD)
-	m.AddTraitData(conditions.MustImmunityJSON(id, damage.Poison))
 	m.AddStatus(immunity(damage.Poison))
 
 	return m

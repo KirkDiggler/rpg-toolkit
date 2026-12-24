@@ -4,13 +4,10 @@
 package monster
 
 import (
-	"fmt"
-
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -75,9 +72,8 @@ func CostOfAction(in *CostOfActionInput) (*CostOfActionOutput, error) {
 
 // CostOfDisengageInput names the monster's sheet.
 type CostOfDisengageInput struct {
-	// Sheet is the monster's stored sheet, whose statuses (and, during the
-	// statuses wave, conditions) are read for the Nimble Escape trait. It is
-	// required.
+	// Sheet is the monster's stored sheet, whose statuses are read for the
+	// Nimble Escape trait. It is required.
 	Sheet *Data
 }
 
@@ -95,12 +91,11 @@ type CostOfDisengageOutput struct {
 // a creature with the trait; it is written because a price function must
 // answer for every sheet, and the wrong answer there would be "free".
 //
-// The trait is read off the stored sheet, loading nothing: first as the
-// nimble_escape status in [Data.Statuses], then, during the statuses wave,
-// as the old condition blob with [conditions.HoldsRef].
+// The trait is read off the stored sheet, loading nothing: the nimble_escape
+// status in [Data.Statuses]. A sheet's conditions are not read: nothing gives
+// a monster the trait as a condition.
 //
-// Refuses a nil input or a nil Sheet with [rpgerr.CodeNil], and a sheet whose
-// stored conditions cannot be read with an error wrapping the read's own.
+// Refuses a nil input or a nil Sheet with [rpgerr.CodeNil].
 func CostOfDisengage(in *CostOfDisengageInput) (*CostOfDisengageOutput, error) {
 	if in == nil {
 		return nil, rpgerr.New(rpgerr.CodeNil, "no input to price a monster's Disengage for")
@@ -109,17 +104,7 @@ func CostOfDisengage(in *CostOfDisengageInput) (*CostOfDisengageOutput, error) {
 		return nil, rpgerr.New(rpgerr.CodeNil, "no monster sheet to price a Disengage for")
 	}
 
-	_, held := status.Find(in.Sheet.Statuses, refs.MonsterTraits.NimbleEscape().ID)
-	if !held {
-		// The old trait blob, read while catalog monsters carry both. This
-		// half goes when the readers flip and no sheet holds the condition.
-		var err error
-		held, err = conditions.HoldsRef(in.Sheet.Conditions, refs.MonsterTraits.NimbleEscape())
-		if err != nil {
-			return nil, fmt.Errorf("monster %q: reading its traits to price Disengage: %w", in.Sheet.ID, err)
-		}
-	}
-	if held {
+	if _, held := status.Find(in.Sheet.Statuses, refs.MonsterTraits.NimbleEscape().ID); held {
 		return &CostOfDisengageOutput{Cost: oneSlot(coreCombat.ActionBonus)}, nil
 	}
 

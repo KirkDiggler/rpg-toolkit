@@ -6,7 +6,6 @@ package monsters
 import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -16,12 +15,10 @@ import (
 // NewAnimatedArmor creates a CR 1 animated armor that makes two slam attacks,
 // with immunity to poison and psychic damage.
 //
-// The first monster here carrying TWO damage immunities. That works because
-// AddTraitData appends to a slice and the loader builds a fresh condition per
-// blob — the two immunity traits share a ref but are separate conditions, each
-// subscribing to the bus on its own. TestAnimatedArmorTraitsIncludedInData
-// asserts both survive, since one clobbering the other is exactly the failure
-// a single-immunity roster could never have caught.
+// The first monster here carrying TWO damage immunities: two holdings of the
+// one "immunity" status, each with its own type. Its tests assert both
+// survive, since one clobbering the other is exactly the failure a
+// single-immunity roster could never have caught.
 //
 // Deliberately NOT represented, each because the mechanism does not exist —
 // not because the SRD was skimmed:
@@ -87,8 +84,6 @@ func NewAnimatedArmor(id string) *monster.Monster {
 
 	// Add immunity to poison and psychic damage (D&D 5e SRD) — an empty suit
 	// has nothing to poison and no mind to assail.
-	m.AddTraitData(conditions.MustImmunityJSON(id, damage.Poison))
-	m.AddTraitData(conditions.MustImmunityJSON(id, damage.Psychic))
 	m.AddStatus(immunity(damage.Poison))
 	m.AddStatus(immunity(damage.Psychic))
 

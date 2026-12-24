@@ -761,10 +761,10 @@ func (m *Monster) AddStatus(held status.Data) {
 	m.statuses = append(m.statuses, cloneStatuses([]status.Data{held})...)
 }
 
-// AddTraitData adds raw trait JSON data to the monster.
-// This is used by factory functions to store trait data before a bus is available.
-// The traits will be serialized to Data.Conditions and applied when LoadFromData
-// is called with LoadMonsterConditions.
+// AddTraitData adds a raw condition blob to the monster, carried until it is
+// attached. No catalog monster is made with one (a trait is a status, see
+// [Monster.AddStatus]); monstertraits puts back the blobs a failed attach
+// took, and the blobs are serialized to Data.Conditions.
 //
 // [Load] carries persisted condition blobs the same way, and
 // monstertraits.AttachMonster is what turns either into behaviour — see

@@ -59,16 +59,6 @@ func NimbleEscapeJSON(ownerID string) (json.RawMessage, error) {
 	})
 }
 
-// MustNimbleEscapeJSON is [NimbleEscapeJSON] for factory functions, where a
-// marshal failure is a programming bug. It panics if marshaling fails.
-func MustNimbleEscapeJSON(ownerID string) json.RawMessage {
-	data, err := NimbleEscapeJSON(ownerID)
-	if err != nil {
-		panic("conditions: failed to marshal nimble escape JSON: " + err.Error())
-	}
-	return data
-}
-
 // IsApplied returns true if this condition is currently applied
 func (n *nimbleEscapeCondition) IsApplied() bool {
 	return n.bus != nil

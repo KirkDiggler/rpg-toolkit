@@ -5,15 +5,12 @@ package monsters
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/stretchr/testify/suite"
 )
@@ -88,67 +85,18 @@ func (s *SkeletonTestSuite) TestSkeletonTraits() {
 	s.Assert().Equal(5, scores[abilities.CHA], "skeletons have very low CHA")
 }
 
-func (s *SkeletonTestSuite) TestSkeletonTraitsIncludedInData() {
-	// Create skeleton - factory should add trait data
-	skeleton := NewSkeleton("skeleton-1")
-	s.Require().NotNil(skeleton)
-
-	// Convert to Data - should include traits
-	data := skeleton.ToData()
-	s.Require().NotNil(data)
-
-	// Should have 2 conditions: vulnerability to bludgeoning, immunity to poison
-	s.Require().Len(data.Conditions, 2, "skeleton should have 2 trait conditions")
-
-	// Verify the traits by peeking at the refs
-	// Refs are serialized as strings like "dnd5e:monster_traits:vulnerability"
-	var hasVulnerability, hasImmunity bool
-	for _, condJSON := range data.Conditions {
-		var peek struct {
-			Ref        string      `json:"ref"`
-			DamageType damage.Type `json:"damage_type"`
-		}
-		err := json.Unmarshal(condJSON, &peek)
-		s.Require().NoError(err)
-
-		if peek.Ref == refs.MonsterTraits.Vulnerability().String() {
-			hasVulnerability = true
-			s.Assert().Equal(damage.Bludgeoning, peek.DamageType, "vulnerability should be to bludgeoning")
-		}
-		if peek.Ref == refs.MonsterTraits.Immunity().String() {
-			hasImmunity = true
-			s.Assert().Equal(damage.Poison, peek.DamageType, "immunity should be to poison")
-		}
-	}
-
-	s.Assert().True(hasVulnerability, "skeleton should have vulnerability trait")
-	s.Assert().True(hasImmunity, "skeleton should have immunity trait")
-}
-
+// TestSkeletonTraitsLoadedFromData proves the vulnerability and immunity survive the save: loaded back from its data, the
+// monster holds the statuses it was made with, each filling intact.
 func (s *SkeletonTestSuite) TestSkeletonTraitsLoadedFromData() {
 	ctx := context.Background()
 
-	// Create skeleton and get its data
-	skeleton := NewSkeleton("skeleton-1")
-	data := skeleton.ToData()
+	made := NewSkeleton("skeleton-1")
+	data := made.ToData()
+	s.Require().NotEmpty(data.Statuses)
 
-	// Create event bus and load from data
-	bus := events.NewEventBus()
-	loaded, err := monster.LoadFromData(ctx, data, bus)
+	loaded, err := monster.LoadFromData(ctx, data, events.NewEventBus())
 	s.Require().NoError(err)
-	s.Require().NotNil(loaded)
 	defer func() { _ = loaded.Cleanup(ctx) }()
 
-	// Load conditions using the helper (this applies them to the bus)
-	err = monstertraits.LoadMonsterConditions(ctx, loaded, data.Conditions, bus, nil)
-	s.Require().NoError(err)
-
-	// Verify conditions were applied
-	conditions := loaded.GetConditions()
-	s.Assert().Len(conditions, 2, "loaded skeleton should have 2 conditions applied")
-
-	// Verify all conditions are applied (subscribed to bus)
-	for _, cond := range conditions {
-		s.Assert().True(cond.IsApplied(), "condition should be applied to bus")
-	}
+	s.Equal(data.Statuses, loaded.ToData().Statuses)
 }

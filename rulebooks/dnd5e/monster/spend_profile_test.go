@@ -103,14 +103,17 @@ func TestTheGateTakesDisengageThenTheScimitarInOneTurn(t *testing.T) {
 	require.Error(t, combat.Pay(goblin, disengageOf(t, sheet)), "a second Disengage is refused")
 }
 
-// Test 6.
-func TestAStoredTraitThatCannotBeReadIsAnErrorNotAPrice(t *testing.T) {
-	sheet := &monster.Data{ID: "bad-1", Conditions: []json.RawMessage{json.RawMessage(`{not json`)}}
+// Test 6. A sheet's stored conditions are not read for the price: the trait
+// is the nimble_escape status alone. A condition blob, even an unreadable one,
+// neither prices the Disengage nor refuses it.
+func TestAStoredConditionNeitherPricesNorRefusesADisengage(t *testing.T) {
+	unreadable := []json.RawMessage{json.RawMessage(`{not json`)}
 
-	out, err := monster.CostOfDisengage(&monster.CostOfDisengageInput{Sheet: sheet})
-	require.Error(t, err)
-	require.Nil(t, out)
-	require.Contains(t, err.Error(), "bad-1")
+	holder := &monster.Data{ID: "goblin-1", Conditions: unreadable, Statuses: []status.Data{{ID: "nimble_escape"}}}
+	require.Equal(t, oneOf(coreCombat.ActionBonus), disengageOf(t, holder))
+
+	without := &monster.Data{ID: "bad-1", Conditions: unreadable}
+	require.Equal(t, oneOf(coreCombat.ActionStandard), disengageOf(t, without))
 }
 
 // Test 7.

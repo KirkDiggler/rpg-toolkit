@@ -67,6 +67,18 @@ func (s *CatalogStatusesSuite) TestEveryCatalogStatusGives() {
 	s.Empty(s.statuses(NewWolf("w-1")), "no catalog trait is added that a creature does not have today")
 }
 
+// No catalog monster is made holding a trait as a condition: its traits are
+// statuses alone, and its saved sheet carries no condition blob.
+func (s *CatalogStatusesSuite) TestNoCatalogMonsterHoldsATraitBlob() {
+	for ref, construct := range byRef {
+		m := construct("m-1")
+		s.Empty(m.GetConditions(), "%s holds no condition", ref)
+		data := m.ToData()
+		s.Require().NotNil(data, ref)
+		s.Empty(data.Conditions, "%s saves no condition blob", ref)
+	}
+}
+
 func (s *CatalogStatusesSuite) TestAWrongGivingPanicsWhereTheMonsterIsMade() {
 	s.PanicsWithValue(`monsters: give status "immunity": `+s.refusal("immunity", nil), func() {
 		mustGive("immunity", nil)
