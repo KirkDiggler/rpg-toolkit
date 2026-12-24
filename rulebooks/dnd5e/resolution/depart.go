@@ -126,7 +126,7 @@ func departOn(
 		return nil, err
 	}
 
-	cast, err := attachAll(ctx, surf, &attachAllInput{Participants: participants, Roller: refusingRoller{}})
+	cast, err := attachAll(ctx, surf, &attachAllInput{Participants: participants, Roller: refusingRoller{}, Game: in.Game})
 	if err != nil {
 		return nil, err
 	}

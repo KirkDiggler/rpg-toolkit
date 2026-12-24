@@ -16,6 +16,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/healing"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -136,7 +137,7 @@ func HealingTargets(ctx context.Context, input *HealingTargetsInput) (map[string
 	if input == nil {
 		return nil, ErrNilInput
 	}
-	view, err := Participation(ctx, &ParticipationInput{Participants: input.Participants})
+	view, err := Participation(ctx, &ParticipationInput{Participants: input.Participants, Game: input.Game})
 	if err != nil {
 		return nil, err
 	}
@@ -166,6 +167,10 @@ type HealingTargetsInput struct {
 	CasterID     string
 	Candidates   []string
 	Participants []Participant
+
+	// Game is the game's statuses, built by the host's session. It is
+	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	Game *status.Game
 }
 
 // RangedHealingTargetsInput supplies the same candidate universe as touch
@@ -183,7 +188,7 @@ func RangedHealingTargets(ctx context.Context, input *RangedHealingTargetsInput)
 	if input == nil {
 		return nil, ErrNilInput
 	}
-	view, err := Participation(ctx, &ParticipationInput{Participants: input.Participants})
+	view, err := Participation(ctx, &ParticipationInput{Participants: input.Participants, Game: input.Game})
 	if err != nil {
 		return nil, err
 	}
