@@ -6,7 +6,6 @@ package session
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -107,11 +106,6 @@ func linkOf(held []status.Data, id string) (string, bool) {
 
 func (s *ActivationLinkSuite) TestRageGivesRagingUnderItsActivationsLink() {
 	_, err := s.activate("alice", refs.Features.Rage().String())
-	if errors.Is(err, errNoStatusAtApplication) {
-		s.T().Skip("rage's count lands through land.go's landStatusRoundCounts, which looks for a site " +
-			"status record at the link (statuses.go, P1's) and finds none for a status an activation gave; " +
-			"reported to the lead. raging is already held under its link on the sheet")
-	}
 	s.Require().NoError(err)
 	link, held := linkOf(s.chars.byID["alice"].Statuses, "raging")
 	s.Require().True(held, "alice rages")
