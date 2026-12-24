@@ -15,13 +15,13 @@ import (
 
 // The martial family's ids: the old conditions' refs.
 const (
-	martialRagingID           = "dnd5e:conditions:raging"
-	martialBrutalCriticalID   = "dnd5e:conditions:brutal_critical"
-	martialRecklessAttackID   = "dnd5e:conditions:reckless_attack"
-	martialUnarmoredDefenseID = "dnd5e:conditions:unarmored_defense"
-	martialImprovedCriticalID = "dnd5e:conditions:improved_critical"
-	martialMartialArtsID      = "dnd5e:conditions:martial_arts"
-	martialSneakAttackID      = "dnd5e:conditions:sneak_attack"
+	martialRagingID           = "raging"
+	martialBrutalCriticalID   = "brutal_critical"
+	martialRecklessAttackID   = "reckless_attack"
+	martialUnarmoredDefenseID = "unarmored_defense"
+	martialImprovedCriticalID = "improved_critical"
+	martialMartialArtsID      = "martial_arts"
+	martialSneakAttackID      = "sneak_attack"
 )
 
 // martialGame is a game whose statuses are the martial family alone.

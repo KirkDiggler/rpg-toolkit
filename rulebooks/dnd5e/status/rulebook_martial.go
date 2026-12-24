@@ -64,7 +64,7 @@ import (
 //     value cannot hold a hole in Bonus.Amount, and Fill reads no number
 //     from a giving's With. Only the barbarian-level steps are written.
 var martialRaging = Status{
-	Name:  "dnd5e:conditions:raging",
+	Name:  "raging",
 	Title: "Raging",
 	Detail: "Adds your rage damage bonus to melee weapon attacks that use Strength. Also grants advantage on " +
 		"Strength-based skill checks and Strength saving throws, and resistance to bludgeoning, piercing, and slashing damage.",
@@ -119,7 +119,7 @@ var martialRaging = Status{
 // applies (a critical), so a non-critical hit by such a holder is not
 // refused.
 var martialBrutalCritical = Status{
-	Name:   "dnd5e:conditions:brutal_critical",
+	Name:   "brutal_critical",
 	Title:  "Brutal Critical",
 	Detail: "Adds extra weapon damage dice when you score a critical hit.",
 	Again:  effects.Ignore,
@@ -147,7 +147,7 @@ var martialBrutalCritical = Status{
 // does not read it), no weapon check, and nothing about the first attack of
 // the turn.
 var martialRecklessAttack = Status{
-	Name:   "dnd5e:conditions:reckless_attack",
+	Name:   "reckless_attack",
 	Title:  "Reckless Attack",
 	Detail: "A reckless creature's melee attacks other than opportunity attacks have advantage until its next turn, and attacks against it have advantage.",
 	Again:  effects.Ignore,
@@ -189,7 +189,7 @@ var martialRecklessAttack = Status{
 // the old code adds the modifier on top of whatever the unarmored sheet
 // worked out.
 var martialUnarmoredDefense = Status{
-	Name:  "dnd5e:conditions:unarmored_defense",
+	Name:  "unarmored_defense",
 	Title: "Unarmored Defense",
 	Again: effects.Ignore,
 	Effects: []Effect{{
@@ -212,7 +212,7 @@ var martialUnarmoredDefense = Status{
 // value cannot hold a hole in CritRange.From. Nothing in the rulebook gives
 // it with a threshold today, and the old default, 19, is what is written.
 var martialImprovedCritical = Status{
-	Name:   "dnd5e:conditions:improved_critical",
+	Name:   "improved_critical",
 	Title:  "Improved Critical",
 	Detail: "Your weapon attacks score a critical hit on a roll below 20 as well as on a 20.",
 	Again:  effects.Ignore,
@@ -233,7 +233,7 @@ var martialImprovedCritical = Status{
 // The bench's fixture (kinds_conditions_as_go_test.go) writes the same two
 // effects; this one adds the old name, title and detail.
 var martialMartialArts = Status{
-	Name:   "dnd5e:conditions:martial_arts",
+	Name:   "martial_arts",
 	Title:  "Martial Arts",
 	Detail: "Unarmed strikes and monk weapons can use Dexterity, and unarmed strikes deal your Martial Arts die.",
 	Again:  effects.Ignore,
@@ -273,7 +273,7 @@ var martialMartialArts = Status{
 //     ability or the delivery, so a Strength finesse attack qualifies
 //     (rpg-toolkit#1929).
 var martialSneakAttack = Status{
-	Name:   "dnd5e:conditions:sneak_attack",
+	Name:   "sneak_attack",
 	Title:  "Sneak Attack",
 	Detail: "Once per turn, adds extra damage to a qualifying attack when you have advantage or another enemy of the target is within 5 feet.",
 	Again:  effects.Ignore,
