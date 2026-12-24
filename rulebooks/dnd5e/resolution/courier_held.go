@@ -65,6 +65,9 @@ type courier struct {
 	// makeAttack carries a MakeAttack step; nil until the strike door sets
 	// it, and a MakeAttack step is [ErrStepNotHere] until then.
 	makeAttack func(ctx context.Context, from heldSource, step status.MakeAttack, to string) ([]sourced, error)
+	// dealt is the damage the statuses' own steps dealt in this call, in
+	// order ([courier.dealStatusDamage]); a door reports it.
+	dealt []StatusDamage
 }
 
 // loadCourier builds cast's courier from game: each participant's saved

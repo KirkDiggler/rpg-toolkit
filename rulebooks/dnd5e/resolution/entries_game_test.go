@@ -29,7 +29,7 @@ import (
 // ([ErrBadParticipant]), which only an entry that loads what is held can
 // say.
 type EntriesGameTestSuite struct {
-	CourierTestSuite
+	courierScenes
 	// saved is the status the hero holds.
 	saved status.Data
 }

@@ -6,6 +6,7 @@ package resolution
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -46,11 +47,10 @@ func (r *facesRoller) RollN(ctx context.Context, count, size int) ([]int, error)
 	return out, nil
 }
 
-// StrikeCourierTestSuite is the strike door on the statuses path (courier
-// plan R6): the hero (1,1) strikes the ally (1,2) beside it; the cleric
-// stands at (2,1).
-type StrikeCourierTestSuite struct {
-	CourierTestSuite
+// strikeScenes are the strike's fixtures over the courier's: the hero
+// (1,1) strikes the ally (1,2) beside it; the cleric stands at (2,1).
+type strikeScenes struct {
+	courierScenes
 	roller *facesRoller
 	// at moves a member from where the courier's room puts it.
 	at map[string]spatial.Position
@@ -58,8 +58,8 @@ type StrikeCourierTestSuite struct {
 	off map[string]bool
 }
 
-func (s *StrikeCourierTestSuite) SetupTest() {
-	s.CourierTestSuite.SetupTest()
+func (s *strikeScenes) SetupTest() {
+	s.courierScenes.SetupTest()
 	s.at = map[string]spatial.Position{}
 	s.off = map[string]bool{}
 	s.roller = &facesRoller{}
@@ -67,7 +67,7 @@ func (s *StrikeCourierTestSuite) SetupTest() {
 
 // place is where id stands: where s.at moved it, or where it stands in
 // the courier's room.
-func (s *StrikeCourierTestSuite) place(id string, x, y float64) spatial.Position {
+func (s *strikeScenes) place(id string, x, y float64) spatial.Position {
 	if p, ok := s.at[id]; ok {
 		return p
 	}
@@ -76,7 +76,7 @@ func (s *StrikeCourierTestSuite) place(id string, x, y float64) spatial.Position
 
 // members are the hero, the ally and the cleric where they stand, less any
 // left off the map.
-func (s *StrikeCourierTestSuite) members() []encounter.MemberInput {
+func (s *strikeScenes) members() []encounter.MemberInput {
 	var out []encounter.MemberInput
 	for _, m := range []encounter.MemberInput{
 		{ID: heroID, Kind: encounter.KindPlayer, Position: s.place(heroID, 1, 1)},
@@ -92,7 +92,7 @@ func (s *StrikeCourierTestSuite) members() []encounter.MemberInput {
 
 // placedWorld is the courier's room, wide enough to stand 35 feet apart,
 // with the members where s.at moved them.
-func (s *StrikeCourierTestSuite) placedWorld() encounter.EncounterData {
+func (s *strikeScenes) placedWorld() encounter.EncounterData {
 	enc, err := encounter.NewEncounter(&encounter.SetupInput{
 		Field: encounter.FieldInput{
 			Canvas:  hexCanvas(),
@@ -113,7 +113,7 @@ func (s *StrikeCourierTestSuite) placedWorld() encounter.EncounterData {
 
 // run resolves machine over the cast in the placed room with the scripted
 // faces.
-func (s *StrikeCourierTestSuite) run(machine Machine, cast ...Participant) (*Output, error) {
+func (s *strikeScenes) run(machine Machine, cast ...Participant) (*Output, error) {
 	return Resolve(s.ctx, &Input{
 		World: s.placedWorld(), Participants: cast, Machine: machine, Game: s.game,
 		Capabilities: encounter.Capabilities{
@@ -125,12 +125,12 @@ func (s *StrikeCourierTestSuite) run(machine Machine, cast ...Participant) (*Out
 }
 
 // three is the hero, the ally and the cleric, holding what each is given.
-func (s *StrikeCourierTestSuite) three(hero, ally, cleric []status.Data) []Participant {
+func (s *strikeScenes) three(hero, ally, cleric []status.Data) []Participant {
 	return []Participant{s.member(heroID, hero...), s.member(allyID, ally...), s.member(courierClericID, cleric...)}
 }
 
 // reacting is a member with its turn's reaction to spend.
-func (s *StrikeCourierTestSuite) reacting(id string, saved ...status.Data) Participant {
+func (s *strikeScenes) reacting(id string, saved ...status.Data) Participant {
 	p := s.member(id, saved...)
 	p.Character.ActionEconomy = &character.ActionEconomyData{
 		TurnNumber: 1, ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: 1, MovementRemaining: 30,
@@ -150,26 +150,32 @@ func reactionsOf(out *Output, id string) int {
 }
 
 // strikeAt is the hero's strike, run over cast, and its outcome.
-func (s *StrikeCourierTestSuite) strikeAt(in *StrikeInput, cast ...Participant) (StrikeOutcome, *Output) {
+func (s *strikeScenes) strikeAt(in *StrikeInput, cast ...Participant) (StrikeOutcome, *Output) {
 	out, err := s.run(NewStrike(in), cast...)
 	s.Require().NoError(err)
 	return s.outcomeOf(out), out
 }
 
 // roll scripts the faces the next strike rolls.
-func (s *StrikeCourierTestSuite) roll(faces ...int) { s.roller.faces = faces }
+func (s *strikeScenes) roll(faces ...int) { s.roller.faces = faces }
+
+// StrikeCourierTestSuite is the strike door on the statuses path (courier
+// plan R6).
+type StrikeCourierTestSuite struct {
+	strikeScenes
+}
 
 func TestStrikeCourierSuite(t *testing.T) {
 	suite.Run(t, new(StrikeCourierTestSuite))
 }
 
 // strike is the hero's dagger strike at the ally.
-func (s *StrikeCourierTestSuite) strike() *StrikeInput {
+func (s *strikeScenes) strike() *StrikeInput {
 	return &StrikeInput{AttackerID: heroID, TargetID: allyID, Definition: dagger(), Chooser: takeEveryOffer{}, Roller: s.roller}
 }
 
 // outcomeOf is out's strike outcome.
-func (s *StrikeCourierTestSuite) outcomeOf(out *Output) StrikeOutcome {
+func (s *strikeScenes) outcomeOf(out *Output) StrikeOutcome {
 	s.Require().NotNil(out)
 	o, ok := out.Outcome.(StrikeOutcome)
 	s.Require().True(ok, "a strike outcome, got %T", out.Outcome)
@@ -231,7 +237,7 @@ func (s *StrikeCourierTestSuite) TestImprovedCriticalLowersTheThreshold() {
 }
 
 func (s *StrikeCourierTestSuite) TestSanctuaryStopsTheAttackOnAFailedSave() {
-	ward := []status.Data{{ID: "sanctuary", With: map[string]any{status.GiverHole: courierClericID, "save_dc": 13}}}
+	ward := []status.Data{{ID: "sanctuary", With: map[string]any{status.GiverHole: courierClericID, status.NumberCasterSaveDC: 13}}}
 	s.roll(2)
 	o, out := s.strikeAt(s.strike(), s.three(nil, ward, nil)...)
 	s.Require().NotNil(o.Warded, "a failed Wisdom save stops the attack")
@@ -241,7 +247,7 @@ func (s *StrikeCourierTestSuite) TestSanctuaryStopsTheAttackOnAFailedSave() {
 }
 
 func (s *StrikeCourierTestSuite) TestSanctuaryLetsItThroughOnASuccess() {
-	ward := []status.Data{{ID: "sanctuary", With: map[string]any{status.GiverHole: courierClericID, "save_dc": 13}}}
+	ward := []status.Data{{ID: "sanctuary", With: map[string]any{status.GiverHole: courierClericID, status.NumberCasterSaveDC: 13}}}
 	s.roll(18, 15, 3)
 	o, _ := s.strikeAt(s.strike(), s.three(nil, ward, nil)...)
 	s.Nil(o.Warded)
@@ -250,8 +256,8 @@ func (s *StrikeCourierTestSuite) TestSanctuaryLetsItThroughOnASuccess() {
 }
 
 func (s *StrikeCourierTestSuite) TestAWardedAttackSpendsNothingAndBreaksTheAttackersSanctuary() {
-	mine := []status.Data{{ID: "sanctuary", With: map[string]any{status.GiverHole: courierClericID, "save_dc": 13}}}
-	ward := []status.Data{{ID: "sanctuary", With: map[string]any{status.GiverHole: courierClericID, "save_dc": 13}}}
+	mine := []status.Data{{ID: "sanctuary", With: map[string]any{status.GiverHole: courierClericID, status.NumberCasterSaveDC: 13}}}
+	ward := []status.Data{{ID: "sanctuary", With: map[string]any{status.GiverHole: courierClericID, status.NumberCasterSaveDC: 13}}}
 	s.roll(2)
 	o, out := s.strikeAt(s.strike(), s.reacting(heroID, mine...), s.member(allyID, ward...), s.member(courierClericID))
 	s.Require().NotNil(o.Warded)
@@ -334,10 +340,25 @@ func (s *StrikeCourierTestSuite) TestWrathOfTheStormAsksOnlyOneOffer() {
 	s.Equal(0, reactionsOf(out, allyID), "the first yes spent the reaction")
 	s.Equal(4, hitPointsOf(out, heroID), "a failed Dexterity save takes the whole 2d8 of 10")
 	s.Equal(8, hitPointsOf(out, allyID), "the dagger still lands for 6")
+	s.Require().Len(out.Saved, 1, "the status's save is told on Saved")
+	s.Equal(status.RefOf("wrath_of_the_storm").String(), out.Saved[0].Source.Ref)
+	s.Equal(encounter.MemberID(heroID), out.Saved[0].Save.Saver)
+	s.Equal("dex", out.Saved[0].Save.Ability)
+	s.Equal(13, out.Saved[0].Save.DC)
+	s.False(out.Saved[0].Save.Succeeded)
+	s.Require().Len(o.StatusDamage, 1, "the storm's damage is told on the strike")
+	storm := o.StatusDamage[0]
+	s.Equal(status.RefOf("wrath_of_the_storm").String(), storm.Status)
+	s.Equal(allyID, storm.By)
+	s.Equal(heroID, storm.TargetID)
+	s.Equal(10, storm.Damage)
+	s.NotEmpty(storm.DamageComponents)
 
 	s.roll(15, 18, 4, 6, 3)
-	_, out = s.strikeAt(s.strike(), s.member(heroID), s.reacting(allyID, wrath), s.member(courierClericID))
+	o, out = s.strikeAt(s.strike(), s.member(heroID), s.reacting(allyID, wrath), s.member(courierClericID))
 	s.Equal(9, hitPointsOf(out, heroID), "a made save takes half of 10")
+	s.Require().Len(o.StatusDamage, 1)
+	s.Equal(5, o.StatusDamage[0].Damage, "the halving is on the strike's record too")
 }
 
 // TestAnUnplacedProtectorRefusesTheAttack: protection measures the target
@@ -398,4 +419,22 @@ func (s *StrikeCourierTestSuite) TestAnOfferWithNoChooserPausesTheStrikeAndTheAn
 	s.Require().NoError(err)
 	s.Equal(16, s.outcomeOf(out).Roll)
 	s.NotEqual(0, reactionsOf(out, allyID))
+}
+
+// shieldSite is a Shield-like reaction for the test, which the rulebook
+// does not hold: on hit its holder is given shielded, +5 armor class.
+const shieldSite = `"shield_on_hit": {"again": "replace", "effects": [
+    {"on": ["hit"], "do": [{"kind": "apply", "status": "shielded", "to": "holder"}]}]},
+  "shielded": {"again": "replace", "effects": [{"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 5}]}]},
+  `
+
+// TestShieldOnHitRereadsArmorClass: what a hit gives the target can raise
+// its armor class, and the hit is settled again against it.
+func (s *StrikeCourierTestSuite) TestShieldOnHitRereadsArmorClass() {
+	s.game = s.gameOf(strings.Replace(courierSite, `"watchful":`, shieldSite+`"watchful":`, 1))
+	s.roll(10)
+	o, _ := s.strikeAt(s.strike(), s.member(heroID), s.member(allyID, status.Data{ID: "shield_on_hit"}), s.member(courierClericID))
+	s.False(o.Hit, "10 + 5 beat 12, not 17")
+	s.Equal(17, o.TargetAC)
+	s.Empty(s.roller.faces)
 }

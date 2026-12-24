@@ -15,6 +15,7 @@ import (
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -419,7 +420,9 @@ func (c *courier) askSave(ctx context.Context, s sourced, step status.AskSave, a
 	return out, nil
 }
 
-// save is one saving throw saver makes against dc for the status s.
+// save is one saving throw saver makes against dc for the status s. The
+// throw is kept for the strike's ward ([courier.lastSave]) and told on the
+// interaction's Saved (or a boundary's), once and in roll order.
 func (c *courier) save(ctx context.Context, s sourced, saver string, ability abilities.Ability, dc int,
 	parts map[string][]string,
 ) (bool, error) {
@@ -458,6 +461,13 @@ func (c *courier) save(ctx context.Context, s sourced, saver string, ability abi
 		return false, err
 	}
 	c.saves = append(c.saves, savedThrow{By: s.source(), Saver: saver, Ability: ability, Test: t})
+	c.cast.saved = append(c.cast.saved, SaveToTell{
+		Source: encounter.SpellIdentity{Ref: status.RefOf(s.Status).String(), Name: c.titleOf(s.source())},
+		Save: encounter.CastSave{
+			Saver: encounter.MemberID(saver), Ability: string(ability), Roll: t.Die.Face, Total: t.Die.Total, DC: dc,
+			Calculation: encounterRollCalculation(t.Die.Calc), Succeeded: t.passed(),
+		},
+	})
 	return t.passed(), nil
 }
 

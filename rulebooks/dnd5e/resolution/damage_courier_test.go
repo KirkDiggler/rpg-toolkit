@@ -19,7 +19,7 @@ import (
 // DamageCourierTestSuite is damage and the target step on the statuses path
 // (courier plan R7): the hero strikes the ally beside it.
 type DamageCourierTestSuite struct {
-	StrikeCourierTestSuite
+	strikeScenes
 }
 
 func TestDamageCourierSuite(t *testing.T) {
@@ -36,7 +36,7 @@ const focusedSite = `"focused": {"again": "replace",
   `
 
 func (s *DamageCourierTestSuite) SetupTest() {
-	s.StrikeCourierTestSuite.SetupTest()
+	s.strikeScenes.SetupTest()
 	s.game = s.gameOf(strings.Replace(courierSite, `"watchful":`, focusedSite+`"watchful":`, 1))
 }
 
@@ -207,24 +207,27 @@ func (s *DamageCourierTestSuite) TestABystandersStatusChangesNoDamage() {
 	s.Empty(s.roller.faces)
 }
 
-func (s *DamageCourierTestSuite) TestTrueStrikeAndGuidingBoltAreSpentWhereTheyFire() {
+// TestAWardedAttackSpendsNoGuidingBoltOrTrueStrike: guiding bolt is spent
+// on attack_proceeds and true strike on attack, so an attack a ward stops
+// spends neither; an attack that goes ahead spends both.
+func (s *DamageCourierTestSuite) TestAWardedAttackSpendsNoGuidingBoltOrTrueStrike() {
 	strike := status.Data{ID: "true_strike", With: map[string]any{"target": allyID}}
 	bolt := status.Data{ID: "guiding_bolt", With: map[string]any{status.GiverHole: courierClericID}}
-	ward := status.Data{ID: "sanctuary", With: map[string]any{status.GiverHole: courierClericID, "save_dc": 13}}
+	ward := status.Data{ID: "sanctuary", With: map[string]any{status.GiverHole: courierClericID, status.NumberCasterSaveDC: 13}}
 	s.roll(2)
 	o, out := s.strikeAt(s.strike(), s.member(heroID, strike), s.member(allyID, bolt, ward), s.member(courierClericID))
 	s.Require().NotNil(o.Warded)
-	ended := endedReasons(out)
-	s.Contains(ended, [3]string{allyID, status.RefOf("guiding_bolt").String(), "emptied"},
-		"guiding bolt is spent on attacked though the ward stops the attack (departure C4)")
-	for _, e := range ended {
+	for _, e := range endedReasons(out) {
+		s.NotEqual(status.RefOf("guiding_bolt").String(), e[1], "the warded attack never proceeded: the bolt is kept")
 		s.NotEqual(status.RefOf("true_strike").String(), e[1], "the attacker never heard attack: true strike is kept")
 	}
 
-	s.roll(4, 16, 1)
-	o, out = s.strikeAt(s.strike(), s.member(heroID, strike), s.member(allyID), s.member(courierClericID))
-	s.Equal(16, o.Roll, "true strike's advantage")
-	s.Contains(endedReasons(out), [3]string{heroID, status.RefOf("true_strike").String(), "emptied"})
+	s.roll(4, 16, 1, 1)
+	o, out = s.strikeAt(s.strike(), s.member(heroID, strike), s.member(allyID, bolt), s.member(courierClericID))
+	s.Equal(16, o.Roll, "true strike's and the bolt's advantage")
+	ended := endedReasons(out)
+	s.Contains(ended, [3]string{heroID, status.RefOf("true_strike").String(), "emptied"})
+	s.Contains(ended, [3]string{allyID, status.RefOf("guiding_bolt").String(), "emptied"}, "spent on attack_proceeds")
 }
 
 // TestConcentrationSavesOncePerBlow: a two-type blow is heard as hurt once,
