@@ -43,7 +43,7 @@ import (
 // The damage bonus is the number "damage_bonus" given with it
 // ([FillFor]): every giving supplies it, the rage feature from its level
 // table (2, 3 at 9th, 4 at 16th), an NPC or item rage its fixed number. A
-// giving without it is refused when the bonus is read.
+// giving without it is refused at [Game.Give].
 //
 // Departures from 5e kept from the old code: the first turn end is not
 // checked; the activity check reads any attack the holder makes, hit or miss
@@ -57,7 +57,13 @@ import (
 //     with "clock_reset"; nothing here reads the round, so that ending is
 //     gone. A fight ending still ends it (FightEnd);
 //   - the activity check counted only positive damage applied to the holder;
-//     here any Hurt the holder hears keeps the rage, whatever it comes to.
+//     here any Hurt the holder hears keeps the rage, whatever it comes to;
+//   - BEHAVIOUR CHANGE, the ten rounds: the old rage counted them from an
+//     anchor at its holder's first turn end and checked them only at its
+//     holder's turn end, so it always ended at a turn end of its own. Here
+//     the host's world-round count lapses whenever it runs out, at any point
+//     in a round, so a rage can end mid-round, before its holder's tenth
+//     turn end (TestTenRoundsLapseIt).
 var martialRaging = Status{
 	Name:  "raging",
 	Title: "Raging",

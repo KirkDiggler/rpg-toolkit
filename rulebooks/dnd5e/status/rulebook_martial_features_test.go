@@ -323,9 +323,8 @@ func (s *MartialFeaturesSuite) TestImprovedCriticalOn19() {
 // giving without it is refused when the range is read.
 func (s *MartialFeaturesSuite) TestImprovedCriticalFromTheGiving() {
 	s.Equal(18, status.CritFrom(martialFilledFor(s.T(), s.champion(18), status.Attack, nil, nil)))
-	bare := martialTake(s.T(), martialImprovedCriticalID, nil)
-	_, err := status.FillFor(bare[0], asked(bare, event(status.Attack, nil)), nil)
-	s.EqualError(err, `no number called "crit_from"`)
+	_, err := martialGame(s.T()).Give(&status.GiveInput{ID: martialImprovedCriticalID})
+	s.ErrorContains(err, `reads "crit_from", which only its giving supplies`, "never read as 0, and never from an event")
 }
 
 func (s *MartialFeaturesSuite) TestImprovedCriticalOnlyLowers() {

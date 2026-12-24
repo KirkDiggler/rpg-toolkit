@@ -7,6 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
@@ -30,13 +33,6 @@ var ErrStatusGap = errors.New("status: the new status shape cannot yet say this"
 // or group, and end only by its own endings. The receiver's status is
 // given first, then the record, under the one link.
 const KeptSuffix = "-kept"
-
-// ConcentratingID is the id of the one status a keeper holds while keeping
-// anything up by concentration. Its again is replace, so a second
-// concentration ends the first; as it ends it ends everything that carries
-// its link. [CompileStatus] adds it to the site of every status that writes
-// concentration.
-const ConcentratingID = "concentrating"
 
 // GroupPrefix is added to a group's name to name the one status a keeper
 // holds for the giving of that group it keeps (`one_at_a_time`). Its again
@@ -88,10 +84,11 @@ type CompileStatusOutput struct {
 	// that is not kept.
 	KeeperID string
 	Keeper   json.RawMessage
-	// Site is every entry above by id, with the concentrating status
-	// ([ConcentratingID]) when the status writes concentration and the
-	// group's status ([GroupPrefix]) when it writes one_at_a_time, ready
-	// to join a [GameInput]'s Site.
+	// Site is every entry above by id, with the group's status
+	// ([GroupPrefix]) when it writes one_at_a_time, ready to join a
+	// [GameInput]'s Site. The concentrating status a status that writes
+	// concentration applies is the rulebook's ([ConcentratingID]), never
+	// the site's: a game needs [Rulebook] beside this Site.
 	Site map[string]json.RawMessage
 }
 
@@ -101,8 +98,12 @@ type CompileStatusOutput struct {
 // refuses, with the same [Refusal], except the old engine's own check of
 // the library it does not build (the new status is checked by [Decode]
 // instead). It also refuses, wrapping [ErrStatusGap], the words the new
-// shape cannot yet say: turns_halve_when_given (it waits on a halving
-// amount in the leaf's pools).
+// shape cannot yet say: turns_halve_when_given. That word is deferred, not
+// forgotten: it is held back from sites and no site uses it, so it gets
+// its mechanism when a use case brings one. It would need the leaf's
+// pools to drain by half of what a resource has left, an odd number
+// rounding down (an amount "half", in a drain only), and an ending on
+// given at one turn left, as given.
 //
 // The words map as follows. name is the Title. again "ignored" is
 // [effects.Ignore] and "starts over" [effects.Replace] (Taken is heard
@@ -144,6 +145,9 @@ func readAuthored(in *CompileInput) (*compiler, int, error) {
 	if err != nil {
 		return nil, 0, err
 	}
+	if err := reserved(c.id); err != nil {
+		return nil, 0, err
+	}
 	if !c.holdsNothing {
 		// The library's own refusals (no change, no ending), and the parts
 		// it adds last: the giving's counts and save, the group, the keeper.
@@ -152,6 +156,25 @@ func readAuthored(in *CompileInput) (*compiler, int, error) {
 		}
 	}
 	return c, c.rounds, nil
+}
+
+// reserved refuses an author's status id that a game keeps for its own
+// statuses: a rulebook status's id ([Rulebook]; concentrating among them),
+// a group's status ([GroupPrefix]), a kept record ([KeptSuffix]) and the
+// turn's economy ([TurnCost]). [Compile] does not refuse them; the old
+// engine has none of these.
+func reserved(id string) error {
+	switch {
+	case id == TurnCost:
+		return refuse("", "the id %q is the turn's economy (%q); choose another id", id, TurnCost)
+	case strings.HasPrefix(id, GroupPrefix):
+		return refuse("", "the id %q starts with %q, which names the status a keeper holds for a group (one_at_a_time); choose an id that does not", id, GroupPrefix)
+	case strings.HasSuffix(id, KeptSuffix):
+		return refuse("", "the id %q ends with %q, which names the record a giver keeps (kept_by: giver); choose an id that does not", id, KeptSuffix)
+	case RulebookGame().written[id] != nil:
+		return refuse("", "the id %q is a rulebook status's id; choose another id", id)
+	}
+	return nil
 }
 
 // gap refuses a word the new shape cannot yet say, at path.
@@ -166,7 +189,7 @@ func gap(path, word, missing string) error {
 func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 	if len(c.turnHalves.paths) > 0 {
 		return nil, gap(c.turnHalves.paths[0], wordTurnsHalve,
-			"an amount of half of what a resource has left, an odd number rounding down (pools.Amount is N, All or From)")
+			"deferred until a use case brings it: it needs a drain of half of what a resource has left, an odd number rounding down (pools.Amount is N, All or From)")
 	}
 	out := &CompileStatusOutput{Name: c.name, Site: map[string]json.RawMessage{}}
 	held := Status{Title: c.name, Fleeting: c.holdsNothing}
@@ -217,20 +240,15 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 			return nil, err
 		}
 	}
-	if c.concentration != "" {
-		if _, err := add(ConcentratingID, concentrating()); err != nil {
-			return nil, err
-		}
-	}
 	if c.group != "" {
 		if _, err := add(GroupPrefix+c.group, groupKeeper(c.group)); err != nil {
 			return nil, err
 		}
 	}
 	// The rules' own check of what was written, holes and all.
-	g, err := NewGame(&GameInput{Site: out.Site})
+	g, err := RulebookGame().WithSite(out.Site)
 	if err == nil {
-		err = errors.Join(g.Check()...)
+		err = errors.Join(g.check(slices.Sorted(maps.Keys(out.Site)))...)
 	}
 	if err != nil {
 		refusal := refuse("", "%q compiles to a status the rules refuse: %v", c.id, err)
@@ -263,26 +281,6 @@ func linkEmptied() effects.Ending {
 // everything on everyone that carries its link.
 func letsGo() Effect {
 	return Effect{Name: "lets go", On: []effects.Subject{effects.Ends}, Do: []Do{End{Link: "$" + LinkHole, To: "everyone"}}}
-}
-
-// concentrating is the status a keeper holds while keeping something up by
-// concentration: hurt, it asks for a saving throw of 10 or half the damage,
-// the higher, with the ability its giving names; a failure, or dropping to
-// zero, ends it; a second concentration replaces it; and as it ends, for
-// any reason, it ends everything on everyone that carries its link.
-func concentrating() Status {
-	return Status{Title: "Concentrating", Again: effects.Replace,
-		Ends: []effects.Ending{
-			{Name: "lost", On: []effects.Subject{SaveResult},
-				When: []effects.When{{FacetFor: {ForConcentration}, FacetSave: {Failed}}}, Why: ReasonDamaged},
-			{Name: "down", On: []effects.Subject{DroppedToZero}, Why: ReasonDroppedToZero},
-			linkEmptied(),
-		},
-		Effects: []Effect{
-			{Name: "hit", On: []effects.Subject{Hurt}, Do: []Do{AskSave{To: "holder", Ability: "$" + AbilityHole,
-				DC: 10, DCFrom: NumberDamage, DCHalf: true, For: ForConcentration}}},
-			letsGo(),
-		}}
 }
 
 // acts is the when_given acts as steps, in the author's order.

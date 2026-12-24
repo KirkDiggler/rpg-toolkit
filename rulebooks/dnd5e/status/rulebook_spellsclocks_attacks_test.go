@@ -302,8 +302,25 @@ func (s *SpellsclocksSuite) TestGuidingBoltSpendsOnceForAnyAttacker() {
 
 	dos, held, gone := s.hear(held, status.Attacked, facts{status.FacetAttacker: "ally"})
 	s.Equal(status.ModeAdvantage, rollMode(dos))
-	s.Equal([]effects.Gone{{Status: refs.Conditions.GuidingBolt().ID, Why: effects.Emptied}}, gone)
+	s.Empty(gone, "attacked is still pending: a ward may stop the attack")
+	s.Equal(1, s.left(held, "uses"))
+	_, held, gone = s.hear(held, status.AttackProceeds, facts{status.FacetAttacker: "ally"})
+	s.Equal([]effects.Gone{{Status: refs.Conditions.GuidingBolt().ID, Why: effects.Emptied}}, gone, "spent once the attack proceeds")
 	s.Empty(asked(held, event(status.Attacked, nil)))
+}
+
+// An attack a sanctuary save stops never proceeds, so the target never
+// hears attack_proceeds and the glow is kept for the next attack.
+func (s *SpellsclocksSuite) TestGuidingBoltIsKeptByAStoppedAttack() {
+	held := s.lit()
+	_, held, gone := s.hear(held, status.Attacked, facts{status.FacetAttacker: "goblin-1"})
+	s.Empty(gone)
+	// the ward's save fails and the attack is lost: no attack_proceeds.
+	dos, held, _ := s.hear(held, status.Attacked, facts{status.FacetAttacker: "ally"})
+	s.Equal(status.ModeAdvantage, rollMode(dos), "the next attack still has advantage")
+	_, held, gone = s.hear(held, status.AttackProceeds, facts{status.FacetAttacker: "ally"})
+	s.Empty(held)
+	s.Len(gone, 1)
 }
 
 // Ports TestGuidingBoltCasterClockSurvivesReload: the clock is the
@@ -334,6 +351,8 @@ func (s *SpellsclocksSuite) TestGuidingBoltFromTwoCastersStacks() {
 	}
 	s.Equal([]any{"cleric-1", "cleric-2"}, givers)
 	_, held, gone := s.hear(held, status.Attacked, nil)
+	s.Empty(gone)
+	_, held, gone = s.hear(held, status.AttackProceeds, nil)
 	s.Empty(held)
 	bolt := effects.Gone{Status: refs.Conditions.GuidingBolt().ID, Why: effects.Emptied}
 	s.Equal([]effects.Gone{bolt, bolt}, gone)

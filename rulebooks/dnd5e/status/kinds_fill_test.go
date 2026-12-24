@@ -83,6 +83,7 @@ func (s *FillSuite) TestSayDo() {
 		{status.AskRoll{To: "holder", Against: 10}, "holder rolls against 10"},
 		{status.Offer{For: "trip attack"}, "offers trip attack"},
 		{status.MakeAttack{To: "mover"}, "attacks mover"},
+		{status.MakeAttack{To: "target", Reach: status.Melee, Opportunity: true}, "makes an opportunity attack on target, melee"},
 		{status.DealDamage{Amount: 5, Type: status.Cold, To: "attacker"}, "5 cold damage to attacker"},
 		{status.Move{Away: "giver", Feet: "speed"}, "moves speed feet away from giver"},
 		{status.Show{What: "flames"}, "flames"},

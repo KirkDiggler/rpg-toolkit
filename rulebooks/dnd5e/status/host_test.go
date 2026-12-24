@@ -1,0 +1,206 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package status_test
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// HostSuite is the rulebook's readers for a host: Find, FreeReactions,
+// StatusNames, LoadHeld and ReadSheet, over the rulebook and a small site.
+type HostSuite struct {
+	suite.Suite
+	game *status.Game
+}
+
+func TestHostSuite(t *testing.T) { suite.Run(t, new(HostSuite)) }
+
+// hostSite is the site's statuses the tests hold, written as Go values.
+var hostSite = map[string]status.Status{
+	"held": {Title: "Held", Again: effects.Ignore,
+		Effects: []status.Effect{{Name: "pinned", On: []effects.Subject{status.Can}, Do: []status.Do{status.Cannot{What: []effects.Value{status.CanMove}}}}}},
+	"bound": {Title: "Bound", Again: effects.Ignore,
+		Effects: []status.Effect{{Name: "tied", On: []effects.Subject{status.Can}, Do: []status.Do{status.Cannot{What: []effects.Value{status.CanMove, status.CanAct}}}}}},
+	"glowing": {Title: "Glowing", Again: effects.Ignore,
+		Effects: []status.Effect{{Name: "glow", On: []effects.Subject{status.Appearance}, Do: []status.Do{status.Show{Drawn: "glow"}}}}},
+	"warmed-up": {Title: "Warmed up", Again: effects.Ignore,
+		Effects: []status.Effect{{Name: "quick", On: []effects.Subject{status.Initiative}, Do: []status.Do{status.Bonus{Amount: 1}}}}},
+	"feasted": {Title: "Feasted", Again: effects.Ignore,
+		Effects: []status.Effect{{Name: "full", On: []effects.Subject{status.MaxHitPoints}, Do: []status.Do{status.Bonus{Amount: 2}}}}},
+	"heavy-handed": {Title: "Heavy-handed", Again: effects.Ignore,
+		Effects: []status.Effect{{Name: "grip", On: []effects.Subject{status.Wield},
+			When: []effects.When{{status.FacetWeaponKind: {status.Melee}}}, Do: []status.Do{status.Use{Ability: []effects.Value{status.Str}}}}}},
+	"picky": {Title: "Picky", Again: effects.Ignore,
+		Effects: []status.Effect{{Name: "strong start", On: []effects.Subject{status.Initiative},
+			When: []effects.When{{status.FacetAbility: {status.Str}}}, Do: []status.Do{status.Bonus{Amount: 1}}}}},
+}
+
+func (s *HostSuite) SetupTest() {
+	site := map[string]json.RawMessage{}
+	for id, st := range hostSite {
+		text, err := status.Encode(st)
+		s.Require().NoError(err, id)
+		site[id] = text
+	}
+	g, err := status.RulebookGame().WithSite(site)
+	s.Require().NoError(err)
+	s.Require().Empty(g.Check())
+	s.game = g
+}
+
+// holding is what a creature holding saved has, loaded.
+func (s *HostSuite) holding(saved ...status.Data) status.Held {
+	held, err := s.game.LoadHeld(saved)
+	s.Require().NoError(err)
+	return held
+}
+
+func (s *HostSuite) TestFindReturnsTheFirstWithThatID() {
+	saved := []status.Data{{ID: "prone"}, {ID: "blessed", Link: "cast#1"}, {ID: "blessed", Link: "cast#2"}}
+	found, ok := status.Find(saved, "blessed")
+	s.True(ok)
+	s.Equal(status.Data{ID: "blessed", Link: "cast#1"}, found, "the first, with its link")
+}
+
+func (s *HostSuite) TestFindMissesAnAbsentID() {
+	found, ok := status.Find([]status.Data{{ID: "prone"}}, status.ConcentratingID)
+	s.False(ok)
+	s.Equal(status.Data{}, found)
+	_, ok = status.Find(nil, "prone")
+	s.False(ok)
+}
+
+func (s *HostSuite) TestFreeReactionsIsTheOpportunityAttack() {
+	s.Equal([]status.Data{{ID: "opportunity_attack"}}, status.FreeReactions())
+	held := s.holding(status.FreeReactions()...)
+	s.Equal([]string{"opportunity_attack"}, heldNames(held), "it loads from the rulebook with nothing given")
+}
+
+func (s *HostSuite) TestStatusNamesAreTheRulebooksTitles() {
+	names := status.StatusNames()
+	s.Equal("Prone", names["prone"])
+	s.Equal("Concentrating", names[status.ConcentratingID])
+	s.Len(names, len(status.Rulebook()))
+}
+
+func (s *HostSuite) TestLoadHeldNamesTheBadID() {
+	_, err := s.game.LoadHeld([]status.Data{{ID: "prone"}, {ID: "nonesuch"}})
+	s.ErrorContains(err, `held status 1 ("nonesuch") does not load`)
+	_, err = s.game.LoadHeld([]status.Data{{ID: "commanded", With: map[string]any{"giver": "c1"}}})
+	s.ErrorContains(err, `"commanded"`, "a giving the status cannot take is named too")
+}
+
+func (s *HostSuite) TestReadSheetCannotMoveNamesItsStatuses() {
+	read, err := status.ReadSheet(s.holding(status.Data{ID: "held"}, status.Data{ID: "bound"}), status.SheetFacts{})
+	s.Require().NoError(err)
+	s.Equal(map[effects.Value][]string{
+		status.CanMove: {"held", "bound"},
+		status.CanAct:  {"bound"},
+	}, read.Cannot, "notice and speak are not taken, so not named")
+	empty, err := status.ReadSheet(nil, status.SheetFacts{})
+	s.Require().NoError(err)
+	s.Empty(empty.Cannot)
+	s.Nil(empty.Compelled)
+}
+
+func (s *HostSuite) TestReadSheetSeenAndCompelled() {
+	read, err := status.ReadSheet(s.holding(
+		status.Data{ID: "glowing"},
+		status.Data{ID: "commanded", With: map[string]any{"giver": "c1", "word": "flee", status.NumberTurnEnds: 1}},
+	), status.SheetFacts{})
+	s.Require().NoError(err)
+	s.Equal(status.Seen{Drawn: []status.SeenDrawn{{Visual: "glow", Statuses: []string{"glowing"}}}}, read.Seen)
+	s.Require().NotNil(read.Compelled)
+	s.Equal(status.Compelled{Word: "flee", By: "c1"}, *read.Compelled)
+	s.Equal("commanded", read.CompelledBy)
+}
+
+func (s *HostSuite) TestReadSheetInitiativeIsPerStatus() {
+	read, err := status.ReadSheet(s.holding(status.Data{ID: "warmed-up"}, status.Data{ID: "prone"}), status.SheetFacts{})
+	s.Require().NoError(err)
+	s.Equal([]status.Sourced{{Status: "warmed-up", Title: "Warmed up", Amount: 1}}, read.Initiative)
+	s.Empty(read.MaxHitPoints)
+}
+
+func (s *HostSuite) TestReadSheetMaxHitPoints() {
+	read, err := status.ReadSheet(s.holding(status.Data{ID: "feasted"}), status.SheetFacts{})
+	s.Require().NoError(err)
+	s.Equal([]status.Sourced{{Status: "feasted", Title: "Feasted", Amount: 2}}, read.MaxHitPoints)
+	s.Empty(read.Initiative)
+}
+
+func (s *HostSuite) TestReadSheetRefusesADependsAnswer() {
+	_, err := status.ReadSheet(s.holding(status.Data{ID: "warmed-up"}, status.Data{ID: "picky"}), status.SheetFacts{})
+	s.EqualError(err, `status: "picky" cannot be read on the sheet: its "strong start" on initiative depends: ability is missing`)
+}
+
+// The armor class is the sheet's own, raised by a Base, plus every bonus:
+// unarmored defense reads its modifier from the sheet's numbers, and
+// defense asks whether armor is worn.
+func (s *HostSuite) TestReadSheetArmorClass() {
+	monk := s.holding(
+		status.Data{ID: "unarmored_defense", With: map[string]any{"mod": "wis_mod", "with_shield": "no"}},
+		status.Data{ID: "shield_of_faith"},
+	)
+	read, err := status.ReadSheet(monk, status.SheetFacts{Sheet: 13, Numbers: map[string]int{"wis_mod": 3}})
+	s.Require().NoError(err)
+	s.Equal(13+3+2, read.ArmorClass, "unarmored: dex AC plus wisdom, plus shield of faith")
+
+	read, err = status.ReadSheet(monk, status.SheetFacts{Shield: true, Sheet: 15, Numbers: map[string]int{"wis_mod": 3}})
+	s.Require().NoError(err)
+	s.Equal(15+2, read.ArmorClass, "a shield in hand stops the monk's unarmored defense")
+
+	fighter := s.holding(status.Data{ID: "fighting_style_defense"})
+	read, err = status.ReadSheet(fighter, status.SheetFacts{Armored: true, Sheet: 16})
+	s.Require().NoError(err)
+	s.Equal(17, read.ArmorClass)
+	read, err = status.ReadSheet(fighter, status.SheetFacts{Sheet: 12})
+	s.Require().NoError(err)
+	s.Equal(12, read.ArmorClass, "defense needs armor")
+
+	_, err = status.ReadSheet(monk, status.SheetFacts{Sheet: 13})
+	s.ErrorContains(err, "wis_mod", "a number the sheet does not carry is an error, not a zero")
+}
+
+// Martial Arts and Shillelagh on one club are two sources, each with its
+// own Use, so the caller can tell them apart (UseOf would merge them).
+func (s *HostSuite) TestReadWieldNamesEachStatusThatOffers() {
+	held := s.holding(
+		status.Data{ID: "martial_arts"},
+		status.Data{ID: "shillelagh", With: map[string]any{"slot": "main_hand", "item": "club-1", "ability": "wis"}},
+	)
+	club := status.WieldFacts{Slot: "main_hand", Item: "club-1", MonkWeapon: true}
+	got, err := status.ReadWield(held, club, nil)
+	s.Require().NoError(err)
+	s.Equal([]status.SourcedUse{
+		{Status: "martial_arts", Title: "Martial Arts", Use: status.Use{Ability: []effects.Value{status.Dex}}},
+		{Status: "shillelagh", Title: "Shillelagh", Use: status.Use{Ability: []effects.Value{status.Wis}, Dice: "1d8", Magical: true}},
+	}, got)
+
+	got, err = status.ReadWield(held, status.WieldFacts{Slot: "main_hand", Unarmed: true}, map[string]int{"monk_level": 5})
+	s.Require().NoError(err)
+	s.Equal([]status.SourcedUse{
+		{Status: "martial_arts", Title: "Martial Arts", Use: status.Use{Ability: []effects.Value{status.Dex}, Dice: "1d6"}},
+	}, got, "an unarmed strike: no item, so shillelagh does not apply; the die from the numbers")
+
+	got, err = status.ReadWield(held, status.WieldFacts{Slot: "off_hand", Item: "dagger-1"}, nil)
+	s.Require().NoError(err)
+	s.Empty(got, "another weapon, not a monk weapon")
+}
+
+func (s *HostSuite) TestReadWieldRefusesADependsAnswer() {
+	_, err := status.ReadWield(s.holding(status.Data{ID: "heavy-handed"}), status.WieldFacts{Slot: "main_hand", Item: "club-1"}, nil)
+	s.EqualError(err, `status: "heavy-handed" cannot be read on the sheet: its "grip" on weapon depends: weapon_kind is missing`)
+}
+
+func (s *HostSuite) TestReadWieldNamesANumberItLacks() {
+	_, err := status.ReadWield(s.holding(status.Data{ID: "martial_arts"}), status.WieldFacts{Unarmed: true}, nil)
+	s.ErrorContains(err, `"martial_arts"`, "the die needs monk_level, which the numbers lack")
+}

@@ -89,7 +89,14 @@ func SayDo(do Do) string {
 		}
 		return fmt.Sprintf("offers %s", do.For)
 	case MakeAttack:
-		return fmt.Sprintf("attacks %s", do.To)
+		what := "attacks"
+		if do.Opportunity {
+			what = "makes an opportunity attack on"
+		}
+		if do.Reach != "" {
+			return fmt.Sprintf("%s %s, %s", what, do.To, do.Reach)
+		}
+		return fmt.Sprintf("%s %s", what, do.To)
 	case DealDamage:
 		amount := fmt.Sprint(do.Amount)
 		switch {
