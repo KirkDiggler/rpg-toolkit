@@ -458,3 +458,25 @@ var rage = status.Status{
 	}},
 }
 ```
+
+### The words the conditions need
+
+| Event | Asked or fired | What answers it |
+|-------|----------------|-----------------|
+| `can` (fact `what`: move/act/notice/speak) | asked | `cannot` — read with `CannotAny` |
+| `appearance` | asked | `show` with `does` (activity id) or `drawn` (visual id) — read with `SeenFrom` |
+| `armor_class` | asked | `base` (a whole formula) then `bonus` — read with `ArmorClassOf` |
+| `weapon` (Go: `Wield`) | asked before the attack rolls | `use` (abilities offered, a replacement damage die, magical) — read with `UseOf` |
+| `attack` | asked | `crit_range` too — read with `CritFrom` |
+| `dropped_to_zero` | fired before the damage lands | `leave_at`, or a step whose result returns one |
+| `rolled` (fact `test`) | fired after the d20 is seen | `offer`; the `choice` it brings back adds to the pending roll |
+| `other_attacked`, `leaving_reach` | fired | `offer`; `cancel` (provokes nothing) |
+| `initiative`, `max_hit_points` | asked | `bonus` |
+| `fight_start`, `fight_end`, `run_end`, `relocated`, `lapsed` (fact `count`) | fired | steps |
+
+Steps added: `heal`, `pass` (world rounds), `relocate` (to a region), and
+`show` with `screen` `fade_out` / `words` / `fade_in`. `bonus` gains
+`subtract` (bane's -1d4), `type` (divine favor's radiant), `weapon_dice` and
+`not_doubled` (brutal critical); `reroll` gains `weapon` (great weapon
+fighting). `Game.Check` refuses an answer away from its event, a step on a
+question, and an answer on `ends`.

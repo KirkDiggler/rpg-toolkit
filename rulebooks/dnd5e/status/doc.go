@@ -88,5 +88,16 @@
 // The word compiler above ([Compile]) still targets the conditions library;
 // it moves onto these statuses in the plan's task 3.
 //
+// The words the real conditions need are here too: questions such as [Can],
+// [Appearance], [Wield] (the "weapon" event) and [DroppedToZero], with the
+// answers that belong on them ([Cannot], [Show], [Use], [LeaveAt], [Base],
+// [CritRange]); events the host fires ([FightStart], [Rolled],
+// [OtherAttacked], [LeavingReach], [Lapsed] and the rest); and the steps an
+// author's when_given acts become ([Heal], [Pass], [Relocate], a [Show]
+// with a [Screen]). Each kind's godoc is the courier's contract for it.
+// [Tally], [ArmorClassOf], [CritFrom], [UseOf], [CannotAny] and [SeenFrom]
+// do the reading, and [Game.Check] refuses a kind on an event that can never
+// deliver it.
+//
 // [kept-status run record]: https://github.com/KirkDiggler/rpg-toolkit/blob/main/rulebooks/dnd5e/knowledge/runs/2026-12-10-a-status-can-be-kept-up-by-its-giver.md
 package status
