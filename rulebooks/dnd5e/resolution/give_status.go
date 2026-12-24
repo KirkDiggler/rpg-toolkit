@@ -429,7 +429,7 @@ func newGiveStatus(in *GiveStatusInput) (Machine, error) {
 // Start checks the member, answers a repeated give, and otherwise prepares
 // the application against the whole cast and delivers it in bus-owned steps.
 func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, error) {
-	if m.doorShapeFor(cast) == shapeStatuses || (m.definitions == nil && !m.in.HoldsNothing) {
+	if callShape(cast) == shapeStatuses || (m.definitions == nil && !m.in.HoldsNothing) {
 		return m.statusStart(cast)
 	}
 	if len(m.in.Members) > 1 {

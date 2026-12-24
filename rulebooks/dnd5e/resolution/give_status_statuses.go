@@ -37,15 +37,9 @@ import (
 // itself when the last status sharing its link has left, which is how a
 // departing receiver releases it ([releaseStatuses]).
 
-// doorShapeFor is the giving's shape in a call over cast, decided per
-// call: the statuses path when anyone in cast holds a status
-// ([castHoldsStatuses]).
-func (m *giveStatusMachine) doorShapeFor(cast *Participants) doorShape {
-	if castHoldsStatuses(cast) {
-		return shapeStatuses
-	}
-	return shapeLegacy
-}
+// perCallShape marks the giving as running on the call's path
+// ([callShape]).
+func (m *giveStatusMachine) perCallShape() {}
 
 // statusStart is Start on the statuses path, and the legacy path's refusal
 // of a giving with no library: the preflight, then one step that gives.
@@ -58,7 +52,7 @@ func (m *giveStatusMachine) doorShapeFor(cast *Participants) doorShape {
 // [ErrBadAction]) for a kept status whose giver has no sheet.
 func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 	in := m.in
-	if m.doorShapeFor(cast) != shapeStatuses {
+	if callShape(cast) != shapeStatuses {
 		return nil, fmt.Errorf("%w: status %q names no library to give it from", ErrBadStatusLibrary, in.refusalName())
 	}
 	refuse := func(word string) error {
