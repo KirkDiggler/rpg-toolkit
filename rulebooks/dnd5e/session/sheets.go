@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"sync/atomic"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
@@ -590,8 +591,20 @@ func abilityFactsOf(sheet *monster.Data) ([]encounter.AbilityFacts, error) {
 // read reads both systems. It goes away at the flip, when every read is the
 // statuses one.
 func readsStatuses(game *status.Game, holdsCondition bool) bool {
+	switch {
+	case game == nil:
+		FlipTrialTally[0].Add(1)
+	case holdsCondition:
+		FlipTrialTally[1].Add(1)
+	default:
+		FlipTrialTally[2].Add(1)
+	}
 	return game != nil && !holdsCondition
 }
+
+// FlipTrialTally counts readsStatuses answers: no game, holds a condition,
+// statuses. FLIP TRIAL ONLY, never merged.
+var FlipTrialTally [3]atomic.Int64
 
 // characterStatuses is a loaded character's held statuses read the
 // rulebook's way, or nil when [readsStatuses] says the character is read from

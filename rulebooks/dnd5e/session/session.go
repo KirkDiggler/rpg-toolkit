@@ -376,7 +376,7 @@ func NewManager(cfg *Config) (*Manager, error) {
 	return &Manager{
 		logger:            cfg.Logger,
 		staleTargetPolicy: cfg.StaleTargetPolicy,
-		statusesLive:      cfg.StatusesLive,
+		statusesLive:      true, // FLIP TRIAL: switch on by default (cfg.StatusesLive ignored)
 		sessions:          cfg.Sessions,
 		locker:            cfg.Locker,
 		continuations:     cfg.Continuations,
