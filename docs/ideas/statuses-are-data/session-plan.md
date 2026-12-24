@@ -261,6 +261,9 @@ owner, or a commit on top of it).
 **Prerequisites:** status `154f4ee4`.
 **Files:** create `status/host.go`, `status/host_test.go`.
 **Interfaces:**
+- `func Find(saved []Data, id string) (Data, bool)` — the first held
+  status with that id; replaces `conditions.HoldsRef` and the
+  concentration query (see "Exports other packages call").
 - `func FreeReactions() []Data` — `[{ID: "opportunity_attack"}]`; the one
   list (the old `conditions.FreeReactions`' doc, one entry).
 - `func (g *Game) LoadHeld(saved []Data) (Held, error)` — `Load` of each,
@@ -275,7 +278,8 @@ owner, or a commit on top of it).
 - `func RulebookGame() (*Game, error)` — a game over `Rulebook()` alone,
   for creation's validation (`NewGame` once per call; no cache unless Q6
   measures one is needed).
-**Tests** (`HostSuite`): `TestFreeReactionsIsTheOpportunityAttack`;
+**Tests** (`HostSuite`): `TestFindReturnsTheFirstWithThatID`;
+`TestFindMissesAnAbsentID`; `TestFreeReactionsIsTheOpportunityAttack`;
 `TestLoadHeldNamesTheBadID`; `TestReadSheetCannotMoveNamesItsStatuses`
 (a site `held` status with `cannot: move`); `TestReadSheetSeenAndCompelled`
 (commanded `word: flee`, giver `c1`); `TestReadSheetInitiativeIsPerStatus`
@@ -300,6 +304,19 @@ branch of `compileFeatures` (also gives the two statuses with `uses`), and
 from the sheet's pools, F2).
 **Interfaces:** `classes.StatusRef`; `fightingstyles.StatusID(style)
 (string, bool)`.
+**Also (the exports with no replacement before):** `character/status_view.go`
+builds `ConditionView` from held statuses (`TitleOf`, giver from
+`With["giver"]`); `Character.RemoveStatus(status.Data)` replaces
+`ConditionRemovalMatches`; `Character.Concentration()` reads
+`status.Find(saved, "concentrating")`; the hit-point maximum and
+initiative read `ReadSheet`; `load.go` stops binding a roller
+(`RollerBinder`); `conditions.IsMartialArtsWeapon` moves to
+`weapons.IsMonkWeapon` and `spend_profile.go` calls it. Tests:
+`TestStatusViewNamesEachHeldStatusByTitle`,
+`TestStatusViewNamesTheGiverAsSource`,
+`TestRemoveStatusRemovesOnlyThatLink`, `weapons`'
+`TestIsMonkWeaponMatchesTheOldTable` (the old `TestMonkWeaponDetection`
+table, kept).
 **Behavior:** each giving goes through `RulebookGame().Give` then
 `status.ToData`, so a giving the rulebook refuses fails Finalize with the
 id named. The character's `GetConditions` is empty for a new character;
@@ -574,6 +591,50 @@ walk (plan task 7) runs on all heads together.
   in its expectations: raise `dropped_to_zero` before `hurt` on a lethal
   blow, and raise no `hurt` for a blow of 0. Both are R7's.
 
+## Exports other packages call, and what replaces each
+
+Every exported name in `conditions` that another package calls, with its
+owner and replacement. The list is part 4 of the independent
+reconciliation, checked against `origin/main` callers. Resolution's own
+machinery is in courier-plan.md ("Resolution's exports, and what replaces
+each"). Every name here is deleted with `conditions` (S7). Its callers
+move first, in the task named.
+
+**Already named on the status branch:**
+
+| export (callers) | replacement | task |
+|---|---|---|
+| `CannotAct`/`Move`/`Notice`/`Speak` (character, monster) | `CannotAny`, through `ReadSheet` | C0, C1, C2 |
+| `SeenAs` (character, monster, status) | `SeenFrom`, through `ReadSheet` | C0, C1, C2 |
+| `DecodeCommanded`, `CommandedConditionData` (session) | `CompelledBy`, through `ReadSheet` | S3 |
+| `WeaponAttackOverride` (character, `combat/weaponattack`) | `UseOf` | C1 |
+| `LoadJSON`, `CreateFromRef` (character, combatabilities, events, monster, monstertraits, resolution, session) | `Game.Load`, `Game.Give` | C1–C4, S1–S4, R2 |
+| `New*Condition` (combatabilities, features, resolution) | `Give` by id | C3, R9 |
+| `Must{Immunity,Vulnerability,NimbleEscape}JSON` (`monster/monsters`) | `AddStatus` with `$type` | C2 |
+| `InspiredDie`/`InspiredName` (features) | giving `inspired` with `$die` | C3 |
+| `RagingBindings`/`RagingDamageBonus` (features) | the feature gives `damage_bonus` | C3 |
+
+**Not named on the branch until now:**
+
+| export (callers) | owner | replacement | task |
+|---|---|---|---|
+| `HoldsRef` (features `refuse_while_holding`, monster, session `sheets`/`inspiration`/`participation`) | status | `func Find(saved []Data, id string) (Data, bool)`: the first held status with that id. One lookup; the caller reads `Link` or `With` from it when it needs more than "held". | C0; callers in C2, C3, S3 |
+| `FreeReactions`, `FreeReactionRefs` (character, resolution, session) | status | `func FreeReactions() []Data` (`[{ID: "opportunity_attack"}]`). The ids, where a caller wants only ids, are `Data.ID` of each. | C0; callers in C1, S4, R12 |
+| `ConcentrationHeld`, `ConcentrationQuery*` (character, `resolution/action.go`) | status (the status), character | the rulebook's `concentrating` status (Q3), read with `Find(saved, "concentrating")`. What is concentrated on is the found status's `Link`, the casting's link. Casting a second concentration spell ends the first through the courier's giving (`End{Link}` on the old link before the new giving). | status task 4 (writes it); C4 (spells give it); C1 (`Character.Concentration()` reads `Find`); R9 (resolution) |
+| `HeldAddresses`, `ConditionAddressOf`, `ConditionRemovalMatches` (character, monster, resolution `frame.go`, session `conditions_seen`, `status_given`) | status, character, monster | the address of a held status is `(Data.ID, Data.Link)`. `Character.RemoveStatus` and `Monster.RemoveStatus` take `status.Data` and remove the entry with that id and link. Session compares a result's `Gone{Status, Link}` against it. Resolution's frame addresses through the held door. No new function in `status`. | C1, C2, S2, S3, R2 |
+| `DescribeCondition`, `DisplayFor`, `StatusNames`, `InstanceDetailOf`, `MarkDetail`, `Display` (rpg-api, character `status_view.go`, features, resolution `depart`/`activation`/`contest`/`give_status`, session) | status, character | the title is `status.TitleOf(held, id)` over the loaded statuses. The detail is `Rows` for what it does. The giver is `With["giver"]` (the courier's `GiverHole`). The table session needs is `StatusNames()` (S3's read table). Character's `StatusView` builds its `ConditionView` per held status: `Ref` from the id, `Name` from `TitleOf`, the source member from `With["giver"]`. That makes `StatusView` the one place a host reads a status's name. | C1 (`StatusView`); S3; R9 (resolution's departure detail is `Gone.Why` + `TitleOf`) |
+| rpg-api `conditions.LoadJSON` + `conditions.DescribeCondition` (`internal/handlers/dnd5e/v1alpha1/character/converters.go:1429-1433`) | rpg-api, against character | the handler stops reading condition blobs. It maps `character.StatusView().Conditions` (ref, name, source), which C1 builds from statuses. `conditionIDToEnum` and `conditionIDToFightingStyle` keep working, because the status ids equal the old condition ids (`fighting_style_dueling` and the rest). The opaque `source`/`duration` read from the blob goes: source comes from the view, and duration from session's round counts. One rpg-api PR, on the toolkit wave's pushed pins. | rpg-api, after C1 (Q8) |
+| `DescribeSelectedRollContributions` (character, monster) | status | the oldest-of-a-kind selection is `Tally`'s overlap, done in the courier. For the sheet, the contributions shown are `Rows` over `Held.Ask` on `rolled` with the roll kind. | C0 adds `ReadSheet`'s rolls only if a caller still shows them (Q9) |
+| `Initiative`, `InitiativeContribution`, `HitPointMaximumBonus`, `HeldBonusInput` (character, monster, session `initiative.go`) | status | `ReadSheet(held).Initiative` and `.MaxHitPoints`, each `[]Sourced{Status, Title, Amount}`. Session's `modifiersFor` takes `[]status.Sourced` (`RollSource{Name: Title}`, ref from `Status`). Character's and monster's hit-point maximum add `MaxHitPoints`. | C0; C1, C2, S3 |
+| `RollerBinder` (character `load.go`, monstertraits) | courier | nothing replaces it: no status rolls. The courier rolls with the verb's `Input.Roller`. Loading stops binding. | C1, C2 delete the binding; R7 rolls |
+| `IsMartialArtsWeapon` (character `spend_profile.go`; the facts maker for `FacetMonkWeapon`) | `weapons` | `weapons.IsMonkWeapon(ref *core.Ref) bool`, moved, not rewritten. It is a catalogue fact, not a status. Until C1 lands it, R1's facts maker calls the old function, and R13's import test fails if it still does. | C1 (moves it); R1 (calls it) |
+| `HeldWeapon`, `ShillelaghConfig` (spells `shillelagh.go`, character `casting.go`) | spells | the cast gives `shillelagh` with `With{"slot": s, "item": id}` for one weapon. `spells.HeldWeapon` stays spells' own type, as the cast's candidates. The old config carried every candidate, but the status names one (F5). | C4 |
+| `SanctuaryCondition`, `SanctuaryName`, `ErrWardWithoutDC`, `GuidedCondition`, `OpportunityAttackCondition`, and resolution's application and definition machinery | courier | courier-plan.md, "Resolution's exports, and what replaces each". | R2–R13 |
+
+Not counted: `MartialArtsInput`, `SneakAttackInput`, `UnarmoredDefenseInput`
+and their constructors are called only from an rpg-api worktree devseed,
+not from rpg-api main.
+
 ## Open questions, each with a recommendation
 
 - **Q1: where the site's compiled statuses are saved.** `SessionData` or
@@ -610,6 +671,23 @@ walk (plan task 7) runs on all heads together.
   `NewGame` (a fix to the rulebook still reaches the next process).
 - **Q7: who answers an offer for a character no player is seated at.**
   **Recommendation: yes, as for a monster.** A seated player is asked.
+- **Q8: rpg-api's character handler reads condition blobs directly.**
+  It calls `conditions.LoadJSON` and `conditions.DescribeCondition`.
+  **Recommendation:** rpg-api maps `character.StatusView().Conditions`
+  instead, in one rpg-api PR on the wave's pushed pins, opened as soon as
+  C1 is pushed. The toolkit cannot delete `conditions` (S7) until no
+  tagged rpg-api build needs it. Pins make that safe, but the delete
+  should not be tagged before rpg-api has a branch off it.
+- **Q9: does anyone still show selected roll contributions on a sheet?**
+  `DescribeSelectedRollContributions` feeds character and monster.
+  **Recommendation:** C1 and C2 check their callers. If the only reader
+  is the roll itself, delete it with the courier's `Tally`. If a sheet
+  shows it, C0 adds `ReadSheet.Rolls []Sourced` from `Held.Ask` on
+  `rolled`.
+- **Q10: where the monk-weapon predicate lives.** **Recommendation:
+  `weapons.IsMonkWeapon`.** It is a fact about the catalogue, not about a
+  status. Both the facts maker and character's strike costing read it,
+  and `status` should not import the weapon catalogue for one predicate.
 
 ## For the operator to rule
 
@@ -630,6 +708,13 @@ walk (plan task 7) runs on all heads together.
   the old resolution armed it only outside a fight. Recommendation: the
   host keeps arming it only outside a fight (`land.go` unchanged), so a
   turn start inside a fight still ends it first, as today.
+
+- **F5 (gameplay eligibility).** Shillelagh's old configuration carried
+  every held club or quarterstaff, and the status names one `$slot` and
+  `$item`. A caster holding two eligible weapons must pick one.
+  Recommendation: the cast takes the weapon as its target (one giving);
+  with one candidate it is picked without asking. This matches the
+  spell's "a club or quarterstaff you are holding".
 
 ## What I did not read
 
