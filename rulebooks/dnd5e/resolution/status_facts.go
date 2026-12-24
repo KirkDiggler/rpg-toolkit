@@ -5,6 +5,9 @@ package resolution
 
 import (
 	"fmt"
+	"maps"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
 
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
@@ -18,14 +21,14 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
 // status_facts.go is the facts maker: what resolution already knows at an
-// attack, a damage component, a save or a check, turned into the
-// [generic.Event] a held status is asked with — the subject from the holder's
-// side, the [generic.Facts] its "when"s read, and the named numbers
-// [status.Fill] reads. Nothing calls it yet; the courier that raises these
-// events is the next step of statuses-are-data.
+// attack, a blow, a save, a check, a turn, a cast or a step out of reach,
+// turned into the [generic.Event] a held status is asked with — the subject
+// from the holder's side, the [generic.Facts] its "when"s read, and the named
+// numbers [status.Fill] reads. The courier raises these events.
 //
 // One law decides every line here (design law 9, ruling R4): a fact the real
 // code cannot establish is LEFT OUT — never guessed, never defaulted — so a
@@ -42,12 +45,14 @@ import (
 //     every status has answered; it is the courier's to compute from those
 //     answers, not a fact the event can carry in. A damage event carries its
 //     attack's mode ([statusAttackMode]).
-//   - spell: no event here is a cast. A spell attack's spell is the cast's
-//     fact and belongs on [status.Cast].
-//
-// Facts the shape has no facet for are not invented here: an opportunity
-// attack is [contributions.ActionFacts.Opportunity] on the frame, and "the
-// first attack on your turn" lives in no frame at all.
+//   - your_turn on an attack, a blow, a save or a check: no frame or door
+//     input says whose turn it is. Only the turn events
+//     ([statusTurnEvent]) know it.
+//   - to_zero on damaged: whether the blow drops the holder to 0 is known
+//     only once every component's answers have settled it, which is after
+//     damaged is asked. It is the courier's to add (R7).
+//   - harms on cast: nothing in a cast's profile says whether the spell
+//     harms another creature without a rule for what "harms" means.
 
 // The named numbers the maker writes, beside the per-ability "<ability>_mod"
 // and per-class "<class>_level" numbers ([statusHolderNumbers]).
@@ -57,8 +62,12 @@ const (
 	statusNumberAbilityMod = "ability_mod"
 	// statusNumberLevel is a character's total level.
 	statusNumberLevel = "level"
-	// statusNumberDamage is one damage component's amount.
+	// statusNumberDamage is an amount of damage: the blow's primary
+	// component on damage, one component on damaged, what was settled on
+	// dropped_to_zero.
 	statusNumberDamage = "damage"
+	// statusNumberRoll is the d20's face on rolled.
+	statusNumberRoll = "roll"
 )
 
 // statusAttackInput is what an attack's status events are built from: the
@@ -78,32 +87,15 @@ type statusAttackInput struct {
 // statusAttackEvent is the attack as its attacker hears it: [status.Attack],
 // with the attacker as holder.
 //
-// Facts, and where each comes from:
-//   - ability: Frame.Action.Ability, when the profile declares one. A stat
-//     block declares none (Known("")), and that is left out: there is no
-//     ability to name.
-//   - reach: Frame.Action.Melee — melee or ranged. A thrown melee weapon is
-//     ranged, as the delivery says.
-//   - finesse: Frame.Action.Finesse, when the weapon was read. An unreadable
-//     weapon leaves it out.
-//   - hands: Frame.Action.TwoHanded, only when the attack names the hand its
-//     weapon is held in (Frame.Action.WeaponSlot known and not ""). A stat
-//     block names no hand and a spell attack has no weapon in a hand, so both
-//     leave it out.
-//   - weapon: the profile's category — yes for a weapon, natural or unarmed
-//     attack, no for a spell attack.
+// The attack's own facts are [statusAttackFacts]'s. The holder's own, from
+// the attacker's side:
+//   - seen: Frame's attacker→target Sees; holder_seen: target→attacker Sees.
+//     Each left out when visibility did not answer.
 //   - other_hand: the attacker's other hand ([statusOtherHand]) — left out
 //     for a monster, for a two-handed grip and for an attack that names no
 //     hand.
 //   - armored: whether the attacker wears armor ([statusArmored]) — left out
 //     for a monster.
-//   - seen: Frame's attacker→target Sees, when visibility answered it.
-//   - enemy_beside_target and ally_beside_target: [statusBesideTarget], read
-//     from the frame's pairs as Sneak Attack and Pack Tactics read them.
-//   - target_hurt: the target's sheet, current hit points below its maximum.
-//     A target with no sheet in the cast leaves it out.
-//
-// Left out always: target_marked, mode and spell (see the file comment).
 //
 // Numbers: the attacker's own ([statusHolderNumbers]) and ability_mod, the
 // attack's assembled ability modifier, when the profile declares an ability.
@@ -116,6 +108,7 @@ func statusAttackEvent(in *statusAttackInput) (generic.Event, error) {
 	attacker, target := in.Frame.Actor, in.target()
 	facts := statusAttackFacts(in.Frame, in.Attack, in.Cast)
 	setYesNo(facts, status.FacetSeen, in.Frame.Pair(attacker, target).Sees)
+	setYesNo(facts, status.FacetHolderSeen, in.Frame.Pair(target, attacker).Sees)
 	statusOtherHand(facts, in.Frame, in.Cast)
 	statusArmored(facts, in.Cast, attacker)
 
@@ -125,18 +118,15 @@ func statusAttackEvent(in *statusAttackInput) (generic.Event, error) {
 }
 
 // statusAttackedEvent is the same attack as its target hears it:
-// [status.Attacked], with the target as holder.
-//
-// It carries the attack's facts exactly as [statusAttackEvent] does —
-// ability, reach, finesse, hands, weapon, enemy_beside_target,
-// ally_beside_target, target_hurt — and the holder's own facts from the
-// target's side:
-//   - seen: Frame's target→attacker Sees, when visibility answered it.
+// [status.Attacked], with the target as holder: [statusAttackFacts], and the
+// holder's own facts from the target's side —
+//   - seen: Frame's target→attacker Sees; holder_seen: attacker→target Sees
+//     (the attacker can see the holder). Each left out when visibility did
+//     not answer.
 //   - armored: whether the target wears armor ([statusArmored]) — left out
 //     for a monster.
 //
-// Left out, besides target_marked, mode and spell: other_hand, which is the
-// attacker's grip — the target holds nothing in this attack.
+// Left out: other_hand, which is the attacker's grip.
 //
 // Numbers: the target's own ([statusHolderNumbers]).
 //
@@ -145,19 +135,100 @@ func statusAttackedEvent(in *statusAttackInput) (generic.Event, error) {
 	if err := in.check(); err != nil {
 		return generic.Event{}, err
 	}
+	return statusTargetSide(in, status.Attacked), nil
+}
+
+// statusHitEvent is the attack, having hit, as its target hears it:
+// [status.Hit], before damage is dealt. It carries what [statusAttackedEvent]
+// carries and critical, whether the hit is a critical one.
+//
+// Errors: [statusAttackInput.check]'s.
+func statusHitEvent(in *statusAttackInput, critical bool) (generic.Event, error) {
+	if err := in.check(); err != nil {
+		return generic.Event{}, err
+	}
+	event := statusTargetSide(in, status.Hit)
+	event.Facts[status.FacetCritical] = pick(critical, status.Yes, status.No)
+	return event, nil
+}
+
+// statusTargetSide is the attack as the target hears it under subject.
+func statusTargetSide(in *statusAttackInput, subject generic.Subject) generic.Event {
 	attacker, target := in.Frame.Actor, in.target()
 	facts := statusAttackFacts(in.Frame, in.Attack, in.Cast)
 	setYesNo(facts, status.FacetSeen, in.Frame.Pair(target, attacker).Sees)
+	setYesNo(facts, status.FacetHolderSeen, in.Frame.Pair(attacker, target).Sees)
 	statusArmored(facts, in.Cast, target)
+	return generic.Event{Subject: subject, Facts: facts, Numbers: statusHolderNumbers(in.Cast, target)}
+}
 
-	return generic.Event{Subject: status.Attacked, Facts: facts, Numbers: statusHolderNumbers(in.Cast, target)}, nil
+// statusOtherAttackedEvent is the attack as a third creature, holder, hears
+// it before the roll: [status.OtherAttacked] (Protection's moment). It
+// carries [statusAttackFacts] and the holder's own:
+//   - target_ally: the stance from holder toward the target is allied (yes)
+//     or known otherwise (no); an unknown stance leaves it out.
+//   - beside_holder: the target is within 5 feet of the holder, by the
+//     frame's target→holder distance; unknown leaves it out.
+//   - seen: holder→attacker Sees — whether the holder can see the attacker.
+//   - shield: whether the holder has a shield in hand ([statusShield]).
+//   - armored: [statusArmored].
+//
+// Numbers: holder's own.
+//
+// Errors: [statusAttackInput.check]'s, and a holder that is the attacker or
+// the target, or empty ([ErrNilInput]).
+func statusOtherAttackedEvent(in *statusAttackInput, holder string) (generic.Event, error) {
+	if err := in.check(); err != nil {
+		return generic.Event{}, err
+	}
+	attacker, target := in.Frame.Actor, in.target()
+	if holder == "" || holder == attacker || holder == target {
+		return generic.Event{}, fmt.Errorf("%w: other_attacked is heard by a third creature, not %q", ErrNilInput, holder)
+	}
+	facts := statusAttackFacts(in.Frame, in.Attack, in.Cast)
+	if stance, known := in.Frame.Pair(holder, target).Stance.Get(); known {
+		facts[status.FacetTargetAlly] = pick(stance == contributions.StanceAllied, status.Yes, status.No)
+	}
+	if cells, known := in.Frame.Pair(target, holder).DistanceCells.Get(); known {
+		facts[status.FacetBesideHolder] = pick(cells <= combat.AdjacentCells, status.Yes, status.No)
+	}
+	setYesNo(facts, status.FacetSeen, in.Frame.Pair(holder, attacker).Sees)
+	statusShield(facts, in.Cast, holder)
+	statusArmored(facts, in.Cast, holder)
+	return generic.Event{Subject: status.OtherAttacked, Facts: facts, Numbers: statusHolderNumbers(in.Cast, holder)}, nil
+}
+
+// statusRolledEvent is a d20 seen before its outcome is decided:
+// [status.Rolled], heard by the holder of base (the roller). It carries
+// base's facts and numbers, roll_kind (RollAttack, RollSave or RollCheck),
+// and the number roll, the face kept. base is left alone.
+//
+// Errors: a roll kind that is not one of the three ([ErrBadAction]).
+func statusRolledEvent(kind generic.Value, base generic.Event, roll int) (generic.Event, error) {
+	switch kind {
+	case status.RollAttack, status.RollSave, status.RollCheck:
+	default:
+		return generic.Event{}, fmt.Errorf("%w: %q is not a roll kind", ErrBadAction, kind)
+	}
+	facts := maps.Clone(base.Facts)
+	if facts == nil {
+		facts = generic.Facts{}
+	}
+	facts[status.FacetRollKind] = kind
+	numbers := maps.Clone(base.Numbers)
+	if numbers == nil {
+		numbers = map[string]int{}
+	}
+	numbers[statusNumberRoll] = roll
+	return generic.Event{Subject: status.Rolled, Facts: facts, Numbers: numbers}, nil
 }
 
 // statusDamageInput is what a blow's damage events are built from.
 //
-// Dealt is the damage as the door holds it: its AttackerID, TargetID, Frame
-// (whose Actor is the attacker and whose Target, when known, is the target)
-// and its Components, one damage type each. Attack is the profile of the
+// Dealt is the damage as the door holds it: its AttackerID, TargetID,
+// IsCritical, Frame (whose Actor is the attacker and whose Target, when
+// known, is the target) and its Components, one damage type each, the
+// weapon's own first as the strike rolls them. Attack is the profile of the
 // attack that dealt it, or nil for damage no attack dealt (a failed save's
 // damage), which leaves weapon out. Mode is the attack's mode
 // ([statusAttackMode]), or "" for damage no attack roll decided, which leaves
@@ -169,56 +240,49 @@ type statusDamageInput struct {
 	Cast   *Participants
 }
 
-// statusDamageEvents is the damage as its dealer hears it: one [status.Damage]
-// per component, with the attacker as holder.
+// statusDamageEvent is the blow as its dealer hears it: one [status.Damage]
+// per blow, with the attacker as holder, so a weapon of two damage types
+// does not add a dealer's bonus twice.
 //
-// Real damage is several components of different types (a dagger's piercing
-// and a Divine Favor's radiant), and the shape's event names one type, so
-// each component is its own event, in the order the components arrive. Each
-// carries:
-//   - type: the component's damage type. A component typed "none" or not
-//     typed leaves it out.
-//   - mode: the input's Mode, when it is one.
-//   - the attack's facts, read from Dealt.Frame and Attack as
-//     [statusAttackEvent] reads them: ability, reach, finesse, hands, weapon,
-//     enemy_beside_target, ally_beside_target, target_hurt.
-//   - the dealer's own: seen (attacker→target), other_hand, armored.
-//
-// Left out: target_marked and spell (see the file comment).
+// It carries [statusBlowFacts] — the attack's facts, mode, critical, by —
+// and type, the primary component's (the first, the weapon's own as the
+// strike rolls them); the dealer's own: seen (attacker→target), other_hand,
+// armored.
 //
 // Numbers: the attacker's own, ability_mod as on the attack, and damage, the
-// component's total as dealt. The target's resistance has not been asked: the
-// courier replaces damage with the taken amount before the target hears it.
+// primary component's total as dealt.
 //
-// Errors: [statusDamageInput.check]'s.
-func statusDamageEvents(in *statusDamageInput) ([]generic.Event, error) {
+// Errors: [statusDamageInput.check]'s, and a blow with no component
+// ([ErrBadAction]).
+func statusDamageEvent(in *statusDamageInput) (generic.Event, error) {
 	if err := in.check(); err != nil {
-		return nil, err
+		return generic.Event{}, err
+	}
+	if len(in.Dealt.Components) == 0 {
+		return generic.Event{}, fmt.Errorf("%w: a blow with no damage component", ErrBadAction)
 	}
 	attacker, target := in.Dealt.AttackerID, in.Dealt.TargetID
-	return in.perComponent(status.Damage, func(facts generic.Facts, numbers map[string]int) map[string]int {
-		setYesNo(facts, status.FacetSeen, in.Dealt.Frame.Pair(attacker, target).Sees)
-		statusOtherHand(facts, in.Dealt.Frame, in.Cast)
-		statusArmored(facts, in.Cast, attacker)
-		own := statusHolderNumbers(in.Cast, attacker)
-		statusAbilityModifier(own, in.Dealt.Frame)
-		for name, n := range numbers {
-			own[name] = n
-		}
-		return own
-	}), nil
+	primary := &in.Dealt.Components[0]
+	facts := statusBlowFacts(in)
+	setDamageType(facts, primary.DamageType)
+	setYesNo(facts, status.FacetSeen, in.Dealt.Frame.Pair(attacker, target).Sees)
+	statusOtherHand(facts, in.Dealt.Frame, in.Cast)
+	statusArmored(facts, in.Cast, attacker)
+	numbers := statusHolderNumbers(in.Cast, attacker)
+	statusAbilityModifier(numbers, in.Dealt.Frame)
+	numbers[statusNumberDamage] = primary.Total()
+	return generic.Event{Subject: status.Damage, Facts: facts, Numbers: numbers}, nil
 }
 
-// statusDamagedEvents is the same damage as its target hears it: one
-// [status.Damaged] per component, with the target as holder, carrying the
-// component's type, the mode and the attack's facts exactly as
-// [statusDamageEvents] does, and the holder's own facts from the target's
-// side: seen (target→attacker) and armored. other_hand, the attacker's grip,
-// is left out.
+// statusDamagedEvents is the blow as its target is asked about it: one
+// [status.Damaged] per component, in order, because resistance, immunity and
+// vulnerability answer one damage type. Each carries [statusBlowFacts], the
+// component's type, and the holder's own facts from the target's side: seen
+// (target→attacker) and armored. other_hand, the attacker's grip, is left
+// out; so is to_zero (see the file comment).
 //
 // Numbers: the target's own, and damage, the component's total as dealt —
-// the courier replaces it with the taken amount ([status.Taken]) before
-// [status.Held.Hear].
+// the courier replaces it with the taken amount ([status.Taken]).
 //
 // Errors: [statusDamageInput.check]'s.
 func statusDamagedEvents(in *statusDamageInput) ([]generic.Event, error) {
@@ -226,36 +290,71 @@ func statusDamagedEvents(in *statusDamageInput) ([]generic.Event, error) {
 		return nil, err
 	}
 	attacker, target := in.Dealt.AttackerID, in.Dealt.TargetID
-	return in.perComponent(status.Damaged, func(facts generic.Facts, numbers map[string]int) map[string]int {
-		setYesNo(facts, status.FacetSeen, in.Dealt.Frame.Pair(target, attacker).Sees)
-		statusArmored(facts, in.Cast, target)
-		own := statusHolderNumbers(in.Cast, target)
-		for name, n := range numbers {
-			own[name] = n
-		}
-		return own
-	}), nil
-}
-
-// perComponent builds one event of subject per component of the dealt
-// damage, the side's own facts and numbers added by side.
-func (in *statusDamageInput) perComponent(
-	subject generic.Subject, side func(generic.Facts, map[string]int) map[string]int,
-) []generic.Event {
 	out := make([]generic.Event, 0, len(in.Dealt.Components))
 	for i := range in.Dealt.Components {
 		component := &in.Dealt.Components[i]
-		facts := statusAttackFacts(in.Dealt.Frame, in.Attack, in.Cast)
-		if component.DamageType != "" && component.DamageType != damage.None {
-			facts[status.FacetType] = generic.Value(component.DamageType)
-		}
-		if in.Mode != "" {
-			facts[status.FacetMode] = in.Mode
-		}
-		numbers := side(facts, map[string]int{statusNumberDamage: component.Total()})
-		out = append(out, generic.Event{Subject: subject, Facts: facts, Numbers: numbers})
+		facts := statusBlowFacts(in)
+		setDamageType(facts, component.DamageType)
+		setYesNo(facts, status.FacetSeen, in.Dealt.Frame.Pair(target, attacker).Sees)
+		statusArmored(facts, in.Cast, target)
+		numbers := statusHolderNumbers(in.Cast, target)
+		numbers[statusNumberDamage] = component.Total()
+		out = append(out, generic.Event{Subject: status.Damaged, Facts: facts, Numbers: numbers})
 	}
-	return out
+	return out, nil
+}
+
+// statusDroppedToZeroEvent is the target having fallen to 0 hit points after
+// the blow landed: [status.DroppedToZero], with the target as holder. It
+// carries [statusBlowFacts], type only when every component of the blow is of
+// one type, seen (target→attacker) and armored.
+//
+// Numbers: the target's own, and damage, the settled total that landed.
+//
+// Errors: [statusDamageInput.check]'s.
+func statusDroppedToZeroEvent(in *statusDamageInput, settled int) (generic.Event, error) {
+	if err := in.check(); err != nil {
+		return generic.Event{}, err
+	}
+	attacker, target := in.Dealt.AttackerID, in.Dealt.TargetID
+	facts := statusBlowFacts(in)
+	if len(in.Dealt.Components) > 0 {
+		one := in.Dealt.Components[0].DamageType
+		for i := range in.Dealt.Components {
+			if in.Dealt.Components[i].DamageType != one {
+				one = ""
+				break
+			}
+		}
+		setDamageType(facts, one)
+	}
+	setYesNo(facts, status.FacetSeen, in.Dealt.Frame.Pair(target, attacker).Sees)
+	statusArmored(facts, in.Cast, target)
+	numbers := statusHolderNumbers(in.Cast, target)
+	numbers[statusNumberDamage] = settled
+	return generic.Event{Subject: status.DroppedToZero, Facts: facts, Numbers: numbers}, nil
+}
+
+// statusBlowFacts are the facts every event of one blow carries:
+// [statusAttackFacts] over Dealt.Frame and Attack (attacker and target from
+// Dealt, by from the frame's roll kind), mode when the input names one, and
+// critical from Dealt.IsCritical.
+func statusBlowFacts(in *statusDamageInput) generic.Facts {
+	facts := statusAttackFacts(in.Dealt.Frame, in.Attack, in.Cast)
+	facts[status.FacetAttacker] = generic.Value(in.Dealt.AttackerID)
+	facts[status.FacetTarget] = generic.Value(in.Dealt.TargetID)
+	if in.Mode != "" {
+		facts[status.FacetMode] = in.Mode
+	}
+	facts[status.FacetCritical] = pick(in.Dealt.IsCritical, status.Yes, status.No)
+	return facts
+}
+
+// setDamageType sets type to t, unless t is "none" or empty.
+func setDamageType(facts generic.Facts, t damage.Type) {
+	if t != "" && t != damage.None {
+		facts[status.FacetType] = generic.Value(t)
+	}
 }
 
 // statusAttackMode is the mode a folded attack was rolled under, as the
@@ -392,9 +491,19 @@ func (in *statusDamageInput) check() error {
 }
 
 // statusAttackFacts are the facts about the attack itself, the same whoever
-// hears it: ability, reach, finesse, hands, weapon (from attack, when there
-// is one), enemy_beside_target, ally_beside_target and target_hurt. Each is
-// set only where frame (or the target's sheet in cast) knows it.
+// hears it. Each is set only where frame (or a sheet in cast) knows it:
+//   - ability: Frame.Action.Ability, when the profile declares one (a stat
+//     block declares none, Known(""), and that is left out).
+//   - reach: Frame.Action.Melee — melee or ranged, as the delivery says.
+//   - opportunity: Frame.Action.Opportunity.
+//   - by: attack_roll for an attack frame, save for a saving-throw frame
+//     (Frame.Action.Roll).
+//   - attacker and target: the frame's actor and known target, by id.
+//   - within_5ft: the attacker→target distance against
+//     [combat.AdjacentCells].
+//   - enemy_beside_target and ally_beside_target: [statusBesideTarget].
+//   - target_hurt: the target's sheet, current hit points below its maximum.
+//   - the weapon's facts: [statusWeaponFacts].
 func statusAttackFacts(frame contributions.Frame, attack *combatActions.AttackProfile, cast *Participants) generic.Facts {
 	facts := generic.Facts{}
 	action := frame.Action
@@ -404,21 +513,24 @@ func statusAttackFacts(frame contributions.Frame, attack *combatActions.AttackPr
 	if melee, known := action.Melee.Get(); known {
 		facts[status.FacetReach] = pick(melee, status.Melee, status.Ranged)
 	}
-	setYesNo(facts, status.FacetFinesse, action.Finesse)
-	if slot, known := action.WeaponSlot.Get(); known && slot != "" {
-		if two, known := action.TwoHanded.Get(); known {
-			facts[status.FacetHands] = pick(two, status.Two, status.One)
+	setYesNo(facts, status.FacetOpportunity, action.Opportunity)
+	if roll, known := action.Roll.Get(); known {
+		switch roll {
+		case contributions.RollKindAttack:
+			facts[status.FacetBy] = status.ByAttackRoll
+		case contributions.RollKindSavingThrow:
+			facts[status.FacetBy] = status.BySave
 		}
 	}
-	if attack != nil {
-		switch attack.Category {
-		case combatActions.AttackCategoryWeapon:
-			facts[status.FacetWeapon] = status.Yes
-		case combatActions.AttackCategorySpell:
-			facts[status.FacetWeapon] = status.No
-		}
+	if frame.Actor != "" {
+		facts[status.FacetAttacker] = generic.Value(frame.Actor)
 	}
+	statusWeaponFacts(facts, action, attack, cast, frame.Actor)
 	if target, known := frame.Target.Get(); known {
+		facts[status.FacetTarget] = generic.Value(target)
+		if cells, known := frame.Pair(frame.Actor, target).DistanceCells.Get(); known {
+			facts[status.FacetWithin5ft] = pick(cells <= combat.AdjacentCells, status.Yes, status.No)
+		}
 		enemy, ally := statusBesideTarget(frame, target)
 		setYesNo(facts, status.FacetEnemyBesideTarget, enemy)
 		setYesNo(facts, status.FacetAllyBesideTarget, ally)
@@ -427,6 +539,80 @@ func statusAttackFacts(frame contributions.Frame, attack *combatActions.AttackPr
 		}
 	}
 	return facts
+}
+
+// statusWeaponFacts sets the facts about the weapon an attack is made with,
+// from action (the frame's action facts) and attack (its profile, when there
+// is one), wielded by wielder:
+//   - weapon: the profile's category — yes for a weapon, natural or unarmed
+//     attack, no for a spell attack; left out with no profile.
+//   - finesse: Frame.Action.Finesse, when the weapon was read.
+//   - hands: Frame.Action.TwoHanded, only when the attack names its hand.
+//   - weapon_slot: Frame.Action.WeaponSlot, when it names a hand.
+//   - off_hand: Frame.Action.OffHandAttack.
+//   - unarmed, weapon_kind, monk_weapon: from the weapon's catalogue entry.
+//     An attack with no weapon at all (Weapon Known(""): a bite, a spell) is
+//     not unarmed and not a monk weapon, and has no weapon kind (left out). An
+//     unarmed strike is unarmed, a melee weapon kind, and not a monk weapon. A
+//     weapon the catalogue does not hold, or an unread weapon, leaves all three
+//     out. A monk weapon is a shortsword, or a simple melee weapon that is
+//     neither heavy nor two-handed.
+//   - weapon_item: the item id in the wielder's equipment slot the attack is
+//     made from — a character's only; an empty hand (the unarmed strike) and
+//     a monster leave it out.
+func statusWeaponFacts(facts generic.Facts, action contributions.ActionFacts, attack *combatActions.AttackProfile,
+	cast *Participants, wielder string,
+) {
+	if attack != nil {
+		switch attack.Category {
+		case combatActions.AttackCategoryWeapon:
+			facts[status.FacetWeapon] = status.Yes
+		case combatActions.AttackCategorySpell:
+			facts[status.FacetWeapon] = status.No
+		}
+	}
+	setYesNo(facts, status.FacetFinesse, action.Finesse)
+	setYesNo(facts, status.FacetOffHand, action.OffHandAttack)
+	if slot, known := action.WeaponSlot.Get(); known && slot != "" {
+		facts[status.FacetSlot] = generic.Value(slot)
+		if two, known := action.TwoHanded.Get(); known {
+			facts[status.FacetHands] = pick(two, status.Two, status.One)
+		}
+		if sheet, ok := cast.Character(wielder); ok {
+			if data, err := sheet.ToData(); err == nil {
+				if item := data.EquipmentSlots.Get(character.InventorySlot(slot)); item != "" {
+					facts[status.FacetItem] = generic.Value(item)
+				}
+			}
+		}
+	}
+	ref, known := action.Weapon.Get()
+	switch {
+	case !known:
+		return
+	case ref == "":
+		facts[status.FacetUnarmed] = status.No
+		facts[status.FacetMonkWeapon] = status.No
+		return
+	}
+	parsed, err := core.ParseString(ref)
+	if err != nil {
+		return
+	}
+	weapon, err := weapons.GetByID(weapons.WeaponID(parsed.ID))
+	if err != nil {
+		return
+	}
+	facts[status.FacetWeaponKind] = pick(weapon.IsRanged(), status.Ranged, status.Melee)
+	if weapon.ID == weapons.UnarmedStrike {
+		facts[status.FacetUnarmed] = status.Yes
+		facts[status.FacetMonkWeapon] = status.No
+		return
+	}
+	facts[status.FacetUnarmed] = status.No
+	monk := weapon.ID == weapons.Shortsword || (weapon.Category == weapons.CategorySimpleMelee &&
+		!weapon.HasProperty(weapons.PropertyHeavy) && !weapon.HasProperty(weapons.PropertyTwoHanded))
+	facts[status.FacetMonkWeapon] = pick(monk, status.Yes, status.No)
 }
 
 // statusBesideTarget reads, from frame's pairs, whether another enemy of the
@@ -656,4 +842,146 @@ func pick(b bool, yes, no generic.Value) generic.Value {
 		return yes
 	}
 	return no
+}
+
+// statusShield sets shield, whether holder has a shield in hand, from its
+// sheet's own answer. A monster's answer is known — a stat block holds no
+// loadout, and [monster.Monster.HasShieldEquipped] says so — so it is "no",
+// not left out. A holder with no sheet leaves it out.
+func statusShield(facts generic.Facts, cast *Participants, holder string) {
+	if c, ok := cast.Character(holder); ok {
+		facts[status.FacetShield] = pick(c.HasShieldEquipped(), status.Yes, status.No)
+	} else if m, ok := cast.Monster(holder); ok {
+		facts[status.FacetShield] = pick(m.HasShieldEquipped(), status.Yes, status.No)
+	}
+}
+
+// statusArmorClassEvent is the question of holder's armor class:
+// [status.ArmorClass], asked, never heard. Facts: armored ([statusArmored],
+// left out for a monster) and shield ([statusShield]). Numbers: holder's own.
+func statusArmorClassEvent(cast *Participants, holder string) generic.Event {
+	facts := generic.Facts{}
+	statusArmored(facts, cast, holder)
+	statusShield(facts, cast, holder)
+	return generic.Event{Subject: status.ArmorClass, Facts: facts, Numbers: statusHolderNumbers(cast, holder)}
+}
+
+// statusTurnEvent is a turn crossing as holder hears it. subject is
+// [status.TurnStart] or [status.TurnEnd] for holder's own turn (whose must be
+// holder), or [status.OtherTurnStart] or [status.OtherTurnEnd] for whose
+// turn (whose must not be holder). Facts: whose, the id whose turn it is,
+// and your_turn. Numbers: holder's own.
+//
+// Errors: another subject, an empty whose or holder, or a whose that does not
+// fit the subject ([ErrBadAction]).
+func statusTurnEvent(cast *Participants, subject generic.Subject, whose, holder string) (generic.Event, error) {
+	if whose == "" || holder == "" {
+		return generic.Event{}, fmt.Errorf("%w: a turn event names whose turn and who hears it", ErrBadAction)
+	}
+	own := whose == holder
+	switch subject {
+	case status.TurnStart, status.TurnEnd:
+		if !own {
+			return generic.Event{}, fmt.Errorf("%w: %s is heard by the creature whose turn it is", ErrBadAction, subject)
+		}
+	case status.OtherTurnStart, status.OtherTurnEnd:
+		if own {
+			return generic.Event{}, fmt.Errorf("%w: %s is heard by the others", ErrBadAction, subject)
+		}
+	default:
+		return generic.Event{}, fmt.Errorf("%w: %q is not a turn subject", ErrBadAction, subject)
+	}
+	return generic.Event{
+		Subject: subject,
+		Facts:   generic.Facts{status.FacetWhose: generic.Value(whose), status.FacetYourTurn: pick(own, status.Yes, status.No)},
+		Numbers: statusHolderNumbers(cast, holder),
+	}, nil
+}
+
+// statusCastInput is what a cast's status event is built from: who casts,
+// which spell (its ref), who hears it, and the loaded cast.
+type statusCastInput struct {
+	CasterID string
+	Spell    core.Ref
+	Holder   string
+	Cast     *Participants
+}
+
+// statusCastEvent is a spell being cast as holder hears it: [status.Cast]
+// when holder is the caster, [status.CastSeen] otherwise (the courier raises
+// it only at those who see the caster). Facts: spell, the spell's id
+// (Spell.ID), and attacker, the caster. harms is left out (see the file
+// comment). Numbers: holder's own.
+//
+// Errors: a nil input or cast, an empty caster, holder or spell id
+// ([ErrNilInput]).
+func statusCastEvent(in *statusCastInput) (generic.Event, error) {
+	if in == nil || in.Cast == nil || in.CasterID == "" || in.Holder == "" || in.Spell.ID == "" {
+		return generic.Event{}, fmt.Errorf("%w: a cast's status event needs a caster, a holder and a spell", ErrNilInput)
+	}
+	subject := status.CastSeen
+	if in.Holder == in.CasterID {
+		subject = status.Cast
+	}
+	return generic.Event{
+		Subject: subject,
+		Facts:   generic.Facts{status.FacetSpell: generic.Value(in.Spell.ID), status.FacetAttacker: generic.Value(in.CasterID)},
+		Numbers: statusHolderNumbers(in.Cast, in.Holder),
+	}, nil
+}
+
+// statusLeavingReachEvent is mover about to leave reactor's reach, as mover
+// hears it: [status.LeavingReach], with attacker the creature whose reach it
+// is. Numbers: mover's own. A Stop answer means the move provokes nothing
+// from reactor.
+//
+// Errors: an empty or equal mover and reactor ([ErrBadAction]).
+func statusLeavingReachEvent(cast *Participants, mover, reactor string) (generic.Event, error) {
+	if mover == "" || reactor == "" || mover == reactor {
+		return generic.Event{}, fmt.Errorf("%w: leaving reach names two creatures", ErrBadAction)
+	}
+	return generic.Event{
+		Subject: status.LeavingReach,
+		Facts:   generic.Facts{status.FacetAttacker: generic.Value(reactor), status.FacetTarget: generic.Value(mover)},
+		Numbers: statusHolderNumbers(cast, mover),
+	}, nil
+}
+
+// statusLeftReachEvent is mover leaving reactor's reach, as reactor hears it:
+// [status.LeftReach], with target the mover and attacker the reactor (who
+// would strike). seen is left out: the movement door reads no sight here.
+// Numbers: reactor's own.
+//
+// Errors: an empty or equal mover and reactor ([ErrBadAction]).
+func statusLeftReachEvent(cast *Participants, mover, reactor string) (generic.Event, error) {
+	if mover == "" || reactor == "" || mover == reactor {
+		return generic.Event{}, fmt.Errorf("%w: leaving reach names two creatures", ErrBadAction)
+	}
+	return generic.Event{
+		Subject: status.LeftReach,
+		Facts:   generic.Facts{status.FacetAttacker: generic.Value(reactor), status.FacetTarget: generic.Value(mover)},
+		Numbers: statusHolderNumbers(cast, reactor),
+	}, nil
+}
+
+// statusWieldEvent is the question asked while wielder's weapon attack is
+// assembled, before anything is rolled: [status.Wield]. Facts: the weapon's
+// ([statusWeaponFacts], over [attackActionFacts] of attack) and reach and
+// ability as the profile assembled them. Numbers: wielder's own.
+//
+// Errors: a nil attack or cast, or an empty wielder ([ErrNilInput]).
+func statusWieldEvent(cast *Participants, wielder string, attack *combatActions.AttackProfile) (generic.Event, error) {
+	if cast == nil || attack == nil || wielder == "" {
+		return generic.Event{}, fmt.Errorf("%w: a wield question needs a wielder and its attack", ErrNilInput)
+	}
+	action := attackActionFacts(attack, false)
+	facts := generic.Facts{}
+	if ability, known := action.Ability.Get(); known && ability != "" {
+		facts[status.FacetAbility] = generic.Value(ability)
+	}
+	if melee, known := action.Melee.Get(); known {
+		facts[status.FacetReach] = pick(melee, status.Melee, status.Ranged)
+	}
+	statusWeaponFacts(facts, action, attack, cast, wielder)
+	return generic.Event{Subject: status.Wield, Facts: facts, Numbers: statusHolderNumbers(cast, wielder)}, nil
 }

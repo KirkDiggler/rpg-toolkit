@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
@@ -154,8 +155,21 @@ func (s *StatusFactsTestSuite) TestAMeleeFinesseAttackByACharacterOnAMonster() {
 		status.FacetEnemyBesideTarget: status.No,
 		status.FacetAllyBesideTarget:  status.No,
 		status.FacetTargetHurt:        status.No,
+		status.FacetOpportunity:       status.No,
+		status.FacetBy:                status.ByAttackRoll,
+		status.FacetAttacker:          heroID,
+		status.FacetTarget:            wolfID,
+		status.FacetWithin5ft:         status.Yes,
+		status.FacetHolderSeen:        status.Yes,
+		status.FacetSlot:              "main_hand",
+		status.FacetOffHand:           status.No,
+		status.FacetUnarmed:           status.No,
+		status.FacetWeaponKind:        status.Melee,
+		status.FacetMonkWeapon:        status.No,
+		status.FacetItem:              generic.Value(weapons.Rapier),
 	}, event.Facts)
-	s.absent(event.Facts, status.FacetTargetMarked, status.FacetMode, status.FacetSpell, status.FacetType)
+	s.absent(event.Facts, status.FacetTargetMarked, status.FacetMode, status.FacetSpell, status.FacetType,
+		status.FacetYourTurn, status.FacetCritical)
 
 	s.Equal(2, event.Numbers["dex_mod"])
 	s.Equal(3, event.Numbers["str_mod"])
@@ -317,10 +331,20 @@ func (s *StatusFactsTestSuite) TestAMonsterAttacker() {
 		status.FacetEnemyBesideTarget: status.No,
 		status.FacetAllyBesideTarget:  status.No,
 		status.FacetTargetHurt:        status.Yes,
+		status.FacetOpportunity:       status.No,
+		status.FacetBy:                status.ByAttackRoll,
+		status.FacetAttacker:          wolfID,
+		status.FacetTarget:            heroID,
+		status.FacetWithin5ft:         status.Yes,
+		status.FacetHolderSeen:        status.Yes,
+		status.FacetOffHand:           status.No,
+		status.FacetUnarmed:           status.No,
+		status.FacetMonkWeapon:        status.No,
 	}, event.Facts)
 	s.absent(event.Facts,
 		status.FacetAbility, status.FacetHands, status.FacetOtherHand, status.FacetArmored,
-		status.FacetTargetMarked, status.FacetMode, status.FacetSpell)
+		status.FacetTargetMarked, status.FacetMode, status.FacetSpell,
+		status.FacetWeaponKind, status.FacetSlot, status.FacetItem, status.FacetYourTurn)
 	s.NotContains(event.Numbers, "ability_mod", "a stat block declares no ability")
 	s.NotContains(event.Numbers, "level")
 	s.Equal(2, event.Numbers["dex_mod"])
@@ -330,45 +354,90 @@ func (s *StatusFactsTestSuite) TestAMonsterAttacker() {
 	s.Equal(status.Yes, attacked.Facts[status.FacetArmored], "the hero, holding attacked, wears leather")
 }
 
-func (s *StatusFactsTestSuite) TestDamageIsOneEventPerComponent() {
-	hero := s.hero(weapons.Rapier, string(armor.Shield), "")
+// blow is the hero's longsword landing on the wolf for 6 slashing and a 1d4
+// fire rider that came up 3.
+func (s *StatusFactsTestSuite) blow(critical bool) (*statusDamageInput, *character.Character) {
+	hero := s.hero(weapons.Longsword, "", "")
 	attack := s.mainHandAttack(hero)
-	five, three := 5, 3
-	dealt := &dnd5eEvents.DamageChainEvent{
-		AttackerID: heroID, TargetID: wolfID,
-		Frame: frame(heroID, wolfID, attack, duel()...),
-		Components: []dnd5eEvents.DamageComponent{
-			{DamageType: damage.Piercing, Roll: dnd5eEvents.RollComponent{Modifier: &five}},
-			{DamageType: damage.Radiant, Roll: dnd5eEvents.RollComponent{Modifier: &three}},
+	six, three := 6, 3
+	return &statusDamageInput{
+		Dealt: &dnd5eEvents.DamageChainEvent{
+			AttackerID: heroID, TargetID: wolfID, IsCritical: critical,
+			Frame: frame(heroID, wolfID, attack, duel()...),
+			Components: []dnd5eEvents.DamageComponent{
+				{DamageType: damage.Slashing, Roll: dnd5eEvents.RollComponent{Modifier: &six}},
+				{DamageType: damage.Fire, Roll: dnd5eEvents.RollComponent{Modifier: &three}},
+			},
 		},
-	}
-	in := &statusDamageInput{Dealt: dealt, Attack: attack, Mode: status.ModeAdvantage, Cast: s.cast(hero)}
+		Attack: attack, Mode: status.ModeAdvantage, Cast: s.cast(hero),
+	}, hero
+}
 
-	dealing, err := statusDamageEvents(in)
+// The dealer hears a blow once, so a two-type weapon does not add a
+// dealer's bonus twice: the primary component's type and total.
+func (s *StatusFactsTestSuite) TestDamageIsOneEventPerBlow() {
+	in, _ := s.blow(false)
+
+	event, err := statusDamageEvent(in)
 	s.Require().NoError(err)
-	s.Require().Len(dealing, 2)
-	for i, want := range []struct {
-		kind   generic.Value
-		amount int
-	}{{status.Piercing, 5}, {status.Radiant, 3}} {
-		s.Equal(status.Damage, dealing[i].Subject)
-		s.Equal(want.kind, dealing[i].Facts[status.FacetType])
-		s.Equal(status.ModeAdvantage, dealing[i].Facts[status.FacetMode])
-		s.Equal(status.Yes, dealing[i].Facts[status.FacetWeapon])
-		s.Equal(status.Shield, dealing[i].Facts[status.FacetOtherHand])
-		s.Equal(want.amount, dealing[i].Numbers["damage"])
-		s.Equal(3, dealing[i].Numbers["ability_mod"])
-		s.absent(dealing[i].Facts, status.FacetTargetMarked, status.FacetSpell)
-	}
+
+	s.Equal(status.Damage, event.Subject)
+	s.Equal(status.Slashing, event.Facts[status.FacetType])
+	s.Equal(6, event.Numbers["damage"])
+	s.Equal(status.No, event.Facts[status.FacetCritical])
+	s.Equal(status.ModeAdvantage, event.Facts[status.FacetMode])
+	s.Equal(status.ByAttackRoll, event.Facts[status.FacetBy])
+	s.Equal(status.Yes, event.Facts[status.FacetWeapon])
+	s.Equal(status.Empty, event.Facts[status.FacetOtherHand])
+	s.Equal(3, event.Numbers["ability_mod"])
+	s.absent(event.Facts, status.FacetTargetMarked, status.FacetSpell)
+
+	critical, _ := s.blow(true)
+	event, err = statusDamageEvent(critical)
+	s.Require().NoError(err)
+	s.Equal(status.Yes, event.Facts[status.FacetCritical])
+
+	critical.Dealt.Components = nil
+	_, err = statusDamageEvent(critical)
+	s.Require().ErrorIs(err, ErrBadAction)
+}
+
+// The target is asked per component, because resistance answers one type.
+func (s *StatusFactsTestSuite) TestDamagedIsOneEventPerComponent() {
+	in, _ := s.blow(false)
 
 	taking, err := statusDamagedEvents(in)
 	s.Require().NoError(err)
 	s.Require().Len(taking, 2)
-	s.Equal(status.Damaged, taking[1].Subject)
-	s.Equal(status.Radiant, taking[1].Facts[status.FacetType])
-	s.Equal(3, taking[1].Numbers["damage"])
-	s.absent(taking[1].Facts, status.FacetOtherHand, status.FacetArmored, status.FacetTargetMarked)
-	s.NotContains(taking[1].Numbers, "ability_mod")
+	for i, want := range []struct {
+		kind   generic.Value
+		amount int
+	}{{status.Slashing, 6}, {status.Fire, 3}} {
+		s.Equal(status.Damaged, taking[i].Subject)
+		s.Equal(want.kind, taking[i].Facts[status.FacetType])
+		s.Equal(want.amount, taking[i].Numbers["damage"])
+		s.Equal(status.No, taking[i].Facts[status.FacetCritical])
+		s.Equal(status.ByAttackRoll, taking[i].Facts[status.FacetBy])
+		s.Equal(status.ModeAdvantage, taking[i].Facts[status.FacetMode])
+		s.absent(taking[i].Facts, status.FacetOtherHand, status.FacetArmored, status.FacetTargetMarked, status.FacetToZero)
+		s.NotContains(taking[i].Numbers, "ability_mod")
+	}
+}
+
+// Dropped to zero is heard once, after the blow landed: its type only when
+// the blow has one type, and the settled total.
+func (s *StatusFactsTestSuite) TestDroppedToZeroCarriesTheSettledBlow() {
+	in, _ := s.blow(false)
+	event, err := statusDroppedToZeroEvent(in, 7)
+	s.Require().NoError(err)
+	s.Equal(status.DroppedToZero, event.Subject)
+	s.Equal(7, event.Numbers["damage"])
+	s.absent(event.Facts, status.FacetType)
+
+	in.Dealt.Components = in.Dealt.Components[:1]
+	event, err = statusDroppedToZeroEvent(in, 6)
+	s.Require().NoError(err)
+	s.Equal(status.Slashing, event.Facts[status.FacetType])
 }
 
 // Damage no attack roll decided carries no mode, and damage no attack dealt
@@ -387,7 +456,7 @@ func (s *StatusFactsTestSuite) TestDamageWithoutAnAttackLeavesModeAndWeaponOut()
 	s.Equal(status.Fire, events[0].Facts[status.FacetType])
 	s.absent(events[0].Facts, status.FacetMode, status.FacetWeapon)
 
-	_, err = statusDamageEvents(&statusDamageInput{Dealt: dealt, Mode: "sideways", Cast: s.cast(hero)})
+	_, err = statusDamageEvent(&statusDamageInput{Dealt: dealt, Mode: "sideways", Cast: s.cast(hero)})
 	s.Require().ErrorIs(err, ErrBadAction)
 }
 
@@ -435,4 +504,183 @@ func (s *StatusFactsTestSuite) TestRefusals() {
 	s.Require().ErrorIs(err, ErrNilInput)
 	_, err = statusDamagedEvents(&statusDamageInput{})
 	s.Require().ErrorIs(err, ErrNilInput)
+}
+
+func (s *StatusFactsTestSuite) TestAnOpportunityAttackSaysSo() {
+	hero := s.hero(weapons.Rapier, "", "")
+	attack := s.mainHandAttack(hero)
+	framed := frame(heroID, wolfID, attack, duel()...)
+	framed.Action.Opportunity = contributions.Known(true)
+
+	event, err := statusAttackEvent(&statusAttackInput{Frame: framed, Attack: attack, Cast: s.cast(hero)})
+	s.Require().NoError(err)
+	s.Equal(status.Yes, event.Facts[status.FacetOpportunity])
+
+	framed.Action.Opportunity = contributions.Unknown[bool]()
+	event, err = statusAttackEvent(&statusAttackInput{Frame: framed, Attack: attack, Cast: s.cast(hero)})
+	s.Require().NoError(err)
+	s.absent(event.Facts, status.FacetOpportunity)
+}
+
+// A thrown dagger reaches at range, and is a melee weapon whatever its
+// delivery.
+func (s *StatusFactsTestSuite) TestAThrownDaggerIsAMeleeWeaponAtRange() {
+	hero := s.hero(weapons.Dagger, "", "")
+	thrown := *s.mainHandAttack(hero)
+	thrown.Delivery = combatActions.AttackDelivery{Ranged: &combatActions.RangedDelivery{NormalFeet: 20, LongFeet: 60}}
+
+	event, err := statusAttackEvent(&statusAttackInput{Frame: frame(heroID, wolfID, &thrown, duel()...), Attack: &thrown, Cast: s.cast(hero)})
+	s.Require().NoError(err)
+	s.Equal(status.Ranged, event.Facts[status.FacetReach])
+	s.Equal(status.Melee, event.Facts[status.FacetWeaponKind])
+	s.Equal(status.Yes, event.Facts[status.FacetMonkWeapon], "a dagger is a simple melee weapon, neither heavy nor two-handed")
+}
+
+// An empty hand's strike is unarmed, a melee weapon kind, not a monk weapon,
+// and names no item.
+func (s *StatusFactsTestSuite) TestAnUnarmedStrike() {
+	hero := s.hero(weapons.Rapier, "", "")
+	data, err := hero.ToData()
+	s.Require().NoError(err)
+	data.EquipmentSlots = character.EquipmentSlots{}
+	bare, err := character.Load(s.ctx, data)
+	s.Require().NoError(err)
+	attack := s.mainHandAttack(bare)
+
+	event, err := statusAttackEvent(&statusAttackInput{Frame: frame(heroID, wolfID, attack, duel()...), Attack: attack, Cast: s.cast(bare)})
+	s.Require().NoError(err)
+	s.Equal(status.Yes, event.Facts[status.FacetUnarmed])
+	s.Equal(status.Melee, event.Facts[status.FacetWeaponKind])
+	s.Equal(status.No, event.Facts[status.FacetMonkWeapon])
+	s.absent(event.Facts, status.FacetItem)
+}
+
+// A protector hears the attack on another: whether the target is its ally
+// and beside it, from the frame; an unknown stance is left out.
+func (s *StatusFactsTestSuite) TestOtherAttackedNamesAllyAndDistance() {
+	protector := s.hero(weapons.Longsword, string(armor.Shield), "")
+	cast := s.cast(protector)
+	bitten := bite().Attack
+	pairs := []contributions.PairFacts{
+		pair(wolfID, statusAllyID, 1, contributions.StanceHostile, true),
+		pair(statusAllyID, wolfID, 1, contributions.StanceHostile, true),
+		pair(heroID, statusAllyID, 1, contributions.StanceAllied, true),
+		pair(statusAllyID, heroID, 1, contributions.StanceAllied, true),
+		pair(heroID, wolfID, 2, contributions.StanceHostile, true),
+		pair(wolfID, heroID, 2, contributions.StanceHostile, true),
+	}
+	in := &statusAttackInput{Frame: frame(wolfID, statusAllyID, bitten, pairs...), Attack: bitten, Cast: cast}
+
+	event, err := statusOtherAttackedEvent(in, heroID)
+	s.Require().NoError(err)
+	s.Equal(status.OtherAttacked, event.Subject)
+	s.Equal(status.Yes, event.Facts[status.FacetTargetAlly])
+	s.Equal(status.Yes, event.Facts[status.FacetBesideHolder])
+	s.Equal(status.Yes, event.Facts[status.FacetSeen], "the protector sees the wolf")
+	s.Equal(status.Yes, event.Facts[status.FacetShield])
+	s.Equal(generic.Value(statusAllyID), event.Facts[status.FacetTarget])
+	s.Equal(1, event.Numbers["fighter_level"], "the protector's own numbers")
+
+	in.Frame.Pairs[2].Stance = contributions.Unknown[contributions.Stance]()
+	event, err = statusOtherAttackedEvent(in, heroID)
+	s.Require().NoError(err)
+	s.absent(event.Facts, status.FacetTargetAlly)
+
+	_, err = statusOtherAttackedEvent(in, wolfID)
+	s.Require().ErrorIs(err, ErrNilInput, "the attacker is not a third creature")
+}
+
+func (s *StatusFactsTestSuite) TestArmorClassFactsOfACharacterAndAMonster() {
+	cast := s.cast(s.hero(weapons.Longsword, string(armor.Shield), armor.ChainMail))
+
+	hero := statusArmorClassEvent(cast, heroID)
+	s.Equal(status.ArmorClass, hero.Subject)
+	s.Equal(generic.Facts{status.FacetArmored: status.Yes, status.FacetShield: status.Yes}, hero.Facts)
+
+	wolf := statusArmorClassEvent(cast, wolfID)
+	s.Equal(generic.Facts{status.FacetShield: status.No}, wolf.Facts)
+	s.absent(wolf.Facts, status.FacetArmored)
+}
+
+func (s *StatusFactsTestSuite) TestRolledCarriesTheRoll() {
+	hero := s.hero(weapons.Rapier, "", "")
+	attack := s.mainHandAttack(hero)
+	base, err := statusAttackEvent(&statusAttackInput{Frame: frame(heroID, wolfID, attack, duel()...), Attack: attack, Cast: s.cast(hero)})
+	s.Require().NoError(err)
+
+	rolled, err := statusRolledEvent(status.RollAttack, base, 14)
+	s.Require().NoError(err)
+	s.Equal(status.Rolled, rolled.Subject)
+	s.Equal(status.RollAttack, rolled.Facts[status.FacetRollKind])
+	s.Equal(14, rolled.Numbers["roll"])
+	s.Equal(status.Melee, rolled.Facts[status.FacetReach], "the roll's other facts ride along")
+	s.NotContains(base.Facts, status.FacetRollKind, "the base event is left alone")
+	s.NotContains(base.Numbers, "roll")
+
+	_, err = statusRolledEvent("damage", base, 3)
+	s.Require().ErrorIs(err, ErrBadAction)
+}
+
+func (s *StatusFactsTestSuite) TestHitCarriesTheTargetsSideAndTheCritical() {
+	hero := s.hero(weapons.Rapier, "", "")
+	attack := s.mainHandAttack(hero)
+	event, err := statusHitEvent(&statusAttackInput{Frame: frame(heroID, wolfID, attack, duel()...), Attack: attack, Cast: s.cast(hero)}, true)
+	s.Require().NoError(err)
+	s.Equal(status.Hit, event.Subject)
+	s.Equal(status.Yes, event.Facts[status.FacetCritical])
+	s.Equal(1, event.Numbers["str_mod"], "the wolf's own numbers")
+	s.absent(event.Facts, status.FacetOtherHand)
+}
+
+func (s *StatusFactsTestSuite) TestTurnEventsSayWhoseTurn() {
+	cast := s.cast(s.hero(weapons.Rapier, "", ""))
+	own, err := statusTurnEvent(cast, status.TurnStart, heroID, heroID)
+	s.Require().NoError(err)
+	s.Equal(generic.Facts{status.FacetWhose: heroID, status.FacetYourTurn: status.Yes}, own.Facts)
+
+	other, err := statusTurnEvent(cast, status.OtherTurnEnd, heroID, wolfID)
+	s.Require().NoError(err)
+	s.Equal(generic.Facts{status.FacetWhose: heroID, status.FacetYourTurn: status.No}, other.Facts)
+
+	_, err = statusTurnEvent(cast, status.TurnStart, heroID, wolfID)
+	s.Require().ErrorIs(err, ErrBadAction)
+	_, err = statusTurnEvent(cast, status.Attack, heroID, heroID)
+	s.Require().ErrorIs(err, ErrBadAction)
+}
+
+func (s *StatusFactsTestSuite) TestCastAndReachEvents() {
+	cast := s.cast(s.hero(weapons.Rapier, "", ""))
+	spell := core.Ref{Module: "dnd5e", Type: "spells", ID: "fire-bolt"}
+
+	casting, err := statusCastEvent(&statusCastInput{CasterID: heroID, Spell: spell, Holder: heroID, Cast: cast})
+	s.Require().NoError(err)
+	s.Equal(status.Cast, casting.Subject)
+	s.Equal(generic.Value("fire-bolt"), casting.Facts[status.FacetSpell])
+	s.absent(casting.Facts, status.FacetHarms)
+
+	seen, err := statusCastEvent(&statusCastInput{CasterID: heroID, Spell: spell, Holder: wolfID, Cast: cast})
+	s.Require().NoError(err)
+	s.Equal(status.CastSeen, seen.Subject)
+
+	leaving, err := statusLeavingReachEvent(cast, heroID, wolfID)
+	s.Require().NoError(err)
+	s.Equal(status.LeavingReach, leaving.Subject)
+	s.Equal(generic.Value(wolfID), leaving.Facts[status.FacetAttacker])
+
+	left, err := statusLeftReachEvent(cast, heroID, wolfID)
+	s.Require().NoError(err)
+	s.Equal(status.LeftReach, left.Subject)
+	s.Equal(generic.Value(heroID), left.Facts[status.FacetTarget])
+	s.Equal(1, left.Numbers["str_mod"], "the wolf hears it")
+}
+
+func (s *StatusFactsTestSuite) TestWieldAsksTheWeaponsFacts() {
+	hero := s.hero(weapons.Shortsword, "", "")
+	event, err := statusWieldEvent(s.cast(hero), heroID, s.mainHandAttack(hero))
+	s.Require().NoError(err)
+	s.Equal(status.Wield, event.Subject)
+	s.Equal(status.Yes, event.Facts[status.FacetMonkWeapon], "a shortsword is a monk weapon")
+	s.Equal(generic.Value(weapons.Shortsword), event.Facts[status.FacetItem])
+	s.Equal(generic.Value("main_hand"), event.Facts[status.FacetSlot])
+	s.absent(event.Facts, status.FacetTarget, status.FacetOpportunity)
 }
