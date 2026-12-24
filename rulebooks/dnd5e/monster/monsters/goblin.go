@@ -53,6 +53,7 @@ func NewGoblin(id string) *monster.Monster {
 	// reads off the sheet. Deciding when the bonus action goes on a Disengage
 	// is the encounter's.
 	m.AddTraitData(conditions.MustNimbleEscapeJSON(id))
+	m.AddStatus(nimbleEscape())
 
 	return m
 }

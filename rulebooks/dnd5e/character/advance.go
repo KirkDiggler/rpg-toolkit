@@ -21,6 +21,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // AdvanceInput contains everything a level needs that the toolkit cannot
@@ -81,6 +82,10 @@ type GainedAtLevel struct {
 
 	// Conditions are the refs of the conditions this level granted.
 	Conditions []core.Ref
+
+	// Statuses are the ids of the statuses this level gave the character to
+	// hold, leaving out any it already held.
+	Statuses []string
 
 	// HitPointGain is what this level added to maximum hit points.
 	HitPointGain int
@@ -190,6 +195,13 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 	if err != nil {
 		return nil, err
 	}
+	// The level's statuses, given now so a giving the rulebook refuses fails
+	// the level before anything is committed. One the sheet already holds is
+	// left out: a grant's status is held once.
+	newStatuses, err := c.buildGrantedStatuses(grants)
+	if err != nil {
+		return nil, err
+	}
 
 	hitPointGain, err := c.rollHitPointGain(ctx, input)
 	if err != nil {
@@ -216,6 +228,7 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 		entry:          entry,
 		newFeatures:    newFeatures,
 		newConditions:  newConditions,
+		newStatuses:    newStatuses,
 		attached:       attached,
 		knownCantrips:  chosenCantrips,
 		knownSpells:    chosenSpells,
@@ -235,6 +248,7 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 			ClassLevel:       classLevel,
 			Features:         grantedFeatureRefs(newFeatures),
 			Conditions:       grantedConditionRefs(newConditions),
+			Statuses:         grantedStatusIDs(newStatuses),
 			HitPointGain:     hitPointGain,
 			ProficiencyBonus: c.ProficiencyBonus(),
 			Resources:        resourceChanges,
@@ -679,6 +693,33 @@ func (c *Character) buildGranted(
 	return newFeatures, newConditions, nil
 }
 
+// buildGrantedStatuses gives the statuses this level's grants name, from the
+// rulebook's statuses, leaving out any the sheet already holds. Like
+// [Character.buildGranted] it fails on bad content and mutates nothing.
+func (c *Character) buildGrantedStatuses(grants []classes.Grant) ([]status.Data, error) {
+	givings := make([]classes.StatusRef, 0)
+	for _, grant := range grants {
+		givings = append(givings, grant.Statuses...)
+	}
+	given, err := giveStatuses(givings)
+	if err != nil {
+		return nil, err
+	}
+	return withoutHeld(c.statuses, given), nil
+}
+
+// grantedStatusIDs is the ids of the statuses a level gave, nil for none.
+func grantedStatusIDs(given []status.Data) []string {
+	if len(given) == 0 {
+		return nil
+	}
+	ids := make([]string, len(given))
+	for i, d := range given {
+		ids[i] = d.ID
+	}
+	return ids
+}
+
 // attachGranted puts this level's features and conditions on the bus the sheet
 // is holding, and reports what went on so a later teardown can take it off.
 //
@@ -745,6 +786,7 @@ type commitLevelInput struct {
 	entry         LevelEntry
 	newFeatures   []features.Feature
 	newConditions []dnd5eEvents.ConditionBehavior
+	newStatuses   []status.Data
 	attached      []attachedFeature
 
 	// knownCantrips and knownSpells are what this level's choices compiled to.
@@ -778,6 +820,8 @@ func (c *Character) commitLevel(input commitLevelInput) []ResourceChange {
 			c.pendingEffects = append(c.pendingEffects, effect)
 		}
 	}
+
+	c.statuses = append(c.statuses, input.newStatuses...)
 
 	// The level's choices reach the sheet, not just the record (R4.4c). A spell
 	// chosen at a level-up used to be written into an append-only entry and
