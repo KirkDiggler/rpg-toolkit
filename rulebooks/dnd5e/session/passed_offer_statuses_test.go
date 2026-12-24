@@ -23,6 +23,11 @@ import (
 // the offer's name and why it was not asked, caused by the offering status.
 // (A concentration save on a weapon hit pauses instead:
 // paused_save_statuses_test.go.)
+//
+// Accepted gaps: a call that closes the run tells no passed offer, as it
+// tells no save (the encounter refuses a shown line once closed); a
+// monster's line has no reader; and no status session can give asks a
+// save at its holder's turn end, so that case is unreachable here.
 
 // resistedPassedWords is what the fighter is shown for her Resistance die.
 const resistedPassedWords = "Resistance: could not be asked here"
