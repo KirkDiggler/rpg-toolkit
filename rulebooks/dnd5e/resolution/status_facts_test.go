@@ -441,8 +441,9 @@ func (s *StatusFactsTestSuite) TestDroppedToZeroCarriesTheSettledBlow() {
 }
 
 // Damage no attack roll decided carries no mode, and damage no attack dealt
-// says nothing of a weapon.
-func (s *StatusFactsTestSuite) TestDamageWithoutAnAttackLeavesModeAndWeaponOut() {
+// is known to have no weapon, so a weapon-damage status answers no, not
+// depends.
+func (s *StatusFactsTestSuite) TestDamageWithoutAnAttackHasNoModeAndNoWeapon() {
 	hero := s.hero(weapons.Rapier, "", "")
 	four := 4
 	dealt := &dnd5eEvents.DamageChainEvent{
@@ -454,7 +455,15 @@ func (s *StatusFactsTestSuite) TestDamageWithoutAnAttackLeavesModeAndWeaponOut()
 	s.Require().NoError(err)
 	s.Require().Len(events, 1)
 	s.Equal(status.Fire, events[0].Facts[status.FacetType])
-	s.absent(events[0].Facts, status.FacetMode, status.FacetWeapon)
+	s.absent(events[0].Facts, status.FacetMode, status.FacetWeaponKind, status.FacetSlot, status.FacetItem)
+	s.Equal(status.No, events[0].Facts[status.FacetWeapon])
+	s.Equal(status.No, events[0].Facts[status.FacetUnarmed])
+	s.Equal(status.No, events[0].Facts[status.FacetOffHand])
+	s.Equal(status.No, events[0].Facts[status.FacetCritical], "no attack roll dealt it")
+
+	dealing, err := statusDamageEvent(&statusDamageInput{Dealt: dealt, Cast: s.cast(hero)})
+	s.Require().NoError(err)
+	s.Equal(status.No, dealing.Facts[status.FacetWeapon], "the dealer hears it too")
 
 	_, err = statusDamageEvent(&statusDamageInput{Dealt: dealt, Mode: "sideways", Cast: s.cast(hero)})
 	s.Require().ErrorIs(err, ErrBadAction)
@@ -667,11 +676,22 @@ func (s *StatusFactsTestSuite) TestCastAndReachEvents() {
 	s.Equal(status.LeavingReach, leaving.Subject)
 	s.Equal(generic.Value(wolfID), leaving.Facts[status.FacetAttacker])
 
-	left, err := statusLeftReachEvent(cast, heroID, wolfID)
+	left, err := statusLeftReachEvent(cast, heroID, wolfID, contributions.Known(true))
 	s.Require().NoError(err)
 	s.Equal(status.LeftReach, left.Subject)
-	s.Equal(generic.Value(heroID), left.Facts[status.FacetTarget])
+	s.Equal(generic.Value(heroID), left.Facts[status.FacetTarget], "the mover is the one struck")
+	s.Equal(status.Yes, left.Facts[status.FacetSeen])
 	s.Equal(1, left.Numbers["str_mod"], "the wolf hears it")
+
+	unseen, err := statusLeftReachEvent(cast, heroID, wolfID, contributions.Unknown[bool]())
+	s.Require().NoError(err)
+	s.absent(unseen.Facts, status.FacetSeen)
+
+	stood, err := statusStoodUpEvent(cast, heroID)
+	s.Require().NoError(err)
+	s.Equal(status.StoodUp, stood.Subject)
+	_, err = statusStoodUpEvent(cast, "")
+	s.Require().ErrorIs(err, ErrNilInput)
 }
 
 func (s *StatusFactsTestSuite) TestWieldAsksTheWeaponsFacts() {

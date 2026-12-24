@@ -51,6 +51,8 @@ import (
 //   - to_zero on damaged: whether the blow drops the holder to 0 is known
 //     only once every component's answers have settled it, which is after
 //     damaged is asked. It is the courier's to add (R7).
+//   - radiant on damage and damaged: the fact is not in the status package
+//     at this pin; it arrives with the next one.
 //   - harms on cast: nothing in a cast's profile says whether the spell
 //     harms another creature without a rule for what "harms" means.
 
@@ -338,9 +340,26 @@ func statusDroppedToZeroEvent(in *statusDamageInput, settled int) (generic.Event
 // statusBlowFacts are the facts every event of one blow carries:
 // [statusAttackFacts] over Dealt.Frame and Attack (attacker and target from
 // Dealt, by from the frame's roll kind), mode when the input names one, and
-// critical from Dealt.IsCritical.
+// critical from Dealt.IsCritical — "no" too for damage no attack roll dealt.
+//
+// Damage no attack dealt (Attack nil: a fireball, a failed save's damage) is
+// known to have no weapon: weapon, unarmed, off_hand and monk_weapon are
+// "no", and the weapon's other facts (weapon_kind, finesse, hands,
+// weapon_slot, weapon_item) are left out — there is none to read them from.
+// Without this a status that adds to weapon damage would answer Depends on
+// every spell its holder casts.
 func statusBlowFacts(in *statusDamageInput) generic.Facts {
 	facts := statusAttackFacts(in.Dealt.Frame, in.Attack, in.Cast)
+	if in.Attack == nil {
+		for _, facet := range []generic.Facet{status.FacetWeaponKind, status.FacetFinesse, status.FacetHands,
+			status.FacetSlot, status.FacetItem} {
+			delete(facts, facet)
+		}
+		for _, facet := range []generic.Facet{status.FacetWeapon, status.FacetUnarmed, status.FacetOffHand,
+			status.FacetMonkWeapon} {
+			facts[facet] = status.No
+		}
+	}
 	facts[status.FacetAttacker] = generic.Value(in.Dealt.AttackerID)
 	facts[status.FacetTarget] = generic.Value(in.Dealt.TargetID)
 	if in.Mode != "" {
@@ -948,20 +967,31 @@ func statusLeavingReachEvent(cast *Participants, mover, reactor string) (generic
 }
 
 // statusLeftReachEvent is mover leaving reactor's reach, as reactor hears it:
-// [status.LeftReach], with target the mover and attacker the reactor (who
-// would strike). seen is left out: the movement door reads no sight here.
-// Numbers: reactor's own.
+// [status.LeftReach], with target the mover — the creature a MakeAttack
+// answer strikes, since an event carries no named parts at this pin — and
+// attacker the reactor (who would strike). seen is whether the reactor sees
+// the mover, as the movement door's sight answered (sees); unknown leaves it
+// out. Numbers: reactor's own.
 //
 // Errors: an empty or equal mover and reactor ([ErrBadAction]).
-func statusLeftReachEvent(cast *Participants, mover, reactor string) (generic.Event, error) {
+func statusLeftReachEvent(cast *Participants, mover, reactor string, sees contributions.Fact[bool]) (generic.Event, error) {
 	if mover == "" || reactor == "" || mover == reactor {
 		return generic.Event{}, fmt.Errorf("%w: leaving reach names two creatures", ErrBadAction)
 	}
-	return generic.Event{
-		Subject: status.LeftReach,
-		Facts:   generic.Facts{status.FacetAttacker: generic.Value(reactor), status.FacetTarget: generic.Value(mover)},
-		Numbers: statusHolderNumbers(cast, reactor),
-	}, nil
+	facts := generic.Facts{status.FacetAttacker: generic.Value(reactor), status.FacetTarget: generic.Value(mover)}
+	setYesNo(facts, status.FacetSeen, sees)
+	return generic.Event{Subject: status.LeftReach, Facts: facts, Numbers: statusHolderNumbers(cast, reactor)}, nil
+}
+
+// statusStoodUpEvent is holder standing up: [status.StoodUp]. It carries no
+// facts; numbers are holder's own.
+//
+// Errors: an empty holder ([ErrNilInput]).
+func statusStoodUpEvent(cast *Participants, holder string) (generic.Event, error) {
+	if holder == "" {
+		return generic.Event{}, fmt.Errorf("%w: standing up names who stands", ErrNilInput)
+	}
+	return generic.Event{Subject: status.StoodUp, Facts: generic.Facts{}, Numbers: statusHolderNumbers(cast, holder)}, nil
 }
 
 // statusWieldEvent is the question asked while wielder's weapon attack is
