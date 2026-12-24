@@ -5,7 +5,11 @@ package status
 
 import (
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 )
@@ -305,4 +309,71 @@ func ReadWield(held Held, facts WieldFacts, numbers map[string]int) ([]SourcedUs
 	}
 	flush()
 	return out, nil
+}
+
+// StatusRow is one line a sheet shows for one held status: its ref
+// ([RefOf]), what a player is shown ([TitleOf] and its Detail), who gave it
+// (its With[[GiverHole]], empty when none was named), what each of its
+// resources has left (nil when it has none), and what its effects do, one
+// entry per effect that does something, as "<effect>: <words>" in [SayDo]'s
+// words, the words [Rows] uses.
+type StatusRow struct {
+	Ref           *core.Ref
+	Title, Detail string
+	Giver         string
+	Have          map[string]int
+	Does          []string
+}
+
+// View is the rows a sheet shows for what held holds, one per status in
+// the order held. It asks nothing and cannot fail.
+func View(held Held) []StatusRow {
+	rows := make([]StatusRow, 0, len(held))
+	for _, st := range held {
+		row := StatusRow{Ref: RefOf(st.Name), Title: TitleOf(held, st.Name), Detail: st.Detail}
+		row.Giver, _ = st.Given[GiverHole].(string)
+		for _, name := range slices.Sorted(maps.Keys(st.Resources)) {
+			if row.Have == nil {
+				row.Have = map[string]int{}
+			}
+			row.Have[name] = st.Resources[name].Have
+		}
+		for _, effect := range st.Effects {
+			if len(effect.Do) == 0 {
+				continue
+			}
+			words := make([]string, len(effect.Do))
+			for i, do := range effect.Do {
+				words[i] = SayDo(do)
+			}
+			row.Does = append(row.Does, effect.Name+": "+strings.Join(words, ", "))
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
+// RulebookSheet is a sheet read out of play, where there is no game: saved
+// loaded over [RulebookGame], then [ReadSheet] with facts and [View]. A
+// sheet never holds a game; a host that shows a character outside a game
+// (its character view, its armor class line) calls this with the sheet's
+// saved statuses and its facts. It fails closed on a saved status the
+// rulebook does not have (a site's, which only its game can read), naming
+// it, and on whatever [Game.LoadHeld] or ReadSheet refuses.
+func RulebookSheet(saved []Data, facts SheetFacts) (SheetRead, []StatusRow, error) {
+	g := RulebookGame()
+	for i, d := range saved {
+		if _, ok := g.written[d.ID]; !ok {
+			return SheetRead{}, nil, fmt.Errorf("status: held status %d (%q) is not the rulebook's: only the game it was given in can read it", i, d.ID)
+		}
+	}
+	held, err := g.LoadHeld(saved)
+	if err != nil {
+		return SheetRead{}, nil, err
+	}
+	read, err := ReadSheet(held, facts)
+	if err != nil {
+		return SheetRead{}, nil, err
+	}
+	return read, View(held), nil
 }

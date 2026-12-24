@@ -37,7 +37,7 @@ func (s *GameCheckSuite) TestEachThingTheCheckFinds() {
 		`battle-master: effect 0 offers "riposte", and nothing here hears a yes`,
 		`bless: effect 0 applies "blesed", which the game does not have`,
 		`bless: effect 0 applies "concentrating" and leaves its $link empty`,
-		`bless: effect 0 applies "concentrating" with "lnik", which it has no hole for`,
+		`bless: effect 0 applies "concentrating": given "lnik", which the status has no hole, resource or number for`,
 		`bless: effect 0 ends "bane", which the game does not have`,
 		`concentrating: effect 0 asks for a save for "concentration", and nothing here hears the result`,
 		`divine-smite: effect 0 works from "spell-slot", which the game does not have`,

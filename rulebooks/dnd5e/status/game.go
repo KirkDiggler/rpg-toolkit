@@ -101,9 +101,19 @@ type GiveOutput struct {
 // Give fills the holes of the status called in.ID from in.With, reads it,
 // and sizes each resource written with From by the number of that name in
 // in.With (see [GivenNumbers]). It fails on a nil input, on an id the game
-// does not have, on a hole or a resource's From that With leaves empty, and on whatever [Decode] refuses once the holes are
-// filled (such as a word given where a number goes); each error but the
-// first two starts with the id.
+// does not have, on a hole or a resource's From that With leaves empty, on
+// whatever [Decode] refuses once the holes are filled (such as a word given
+// where a number goes), and on a key of With the status has no use for;
+// each error but the first two starts with the id.
+//
+// A key of With is used when it fills a hole, sizes a resource (From), or
+// names a number an effect reads (a Do's AmountFrom, DCFrom and the rest,
+// or a Change's From), since a number given is read over the event's
+// ([FillFor]). Any other key is refused: a key silently ignored is how a
+// typo ("save_dcc") hides. [GiverHole] is the one key every giving may
+// carry whether or not the status reads it: the courier puts the giver on
+// every giving, it is what the given event names as the giver (a recast by
+// the same caster), and [View] shows it.
 func (g *Game) Give(in *GiveInput) (*GiveOutput, error) {
 	if in == nil {
 		return nil, errors.New("status: a giving needs an input")
@@ -136,6 +146,9 @@ func give(text []byte, with map[string]any) (Status, error) {
 	}
 	st, err := Decode(out)
 	if err != nil {
+		return Status{}, err
+	}
+	if err := unused(text, with); err != nil {
 		return Status{}, err
 	}
 	numbers := GivenNumbers(Status{Given: with})
@@ -395,10 +408,8 @@ func (g *Game) check(ids []string) []error {
 							bad("effect %d applies %q and leaves its $%s empty", i, target, h)
 						}
 					}
-					for _, h := range slices.Sorted(maps.Keys(with)) {
-						if !wants[h] {
-							bad("effect %d applies %q with %q, which it has no hole for", i, target, h)
-						}
+					if err := unused(text, with); err != nil {
+						bad("effect %d applies %q: %v", i, target, err)
 					}
 				case "end":
 					if _, ok := g.written[target]; !ok && target != "" && !strings.HasPrefix(target, "$") {
@@ -672,4 +683,86 @@ func (g *Game) WithSite(site map[string]json.RawMessage) (*Game, error) {
 		out.written[id] = slices.Clone(site[id])
 	}
 	return out, nil
+}
+
+// unused refuses a key of with that the status written as text has no use
+// for: one not in [withKeys]. [Game.Give] and [Game.Check]'s rule for an
+// [Apply]'s With both use it, so the two cannot differ.
+func unused(text []byte, with map[string]any) error {
+	used, err := withKeys(text)
+	if err != nil {
+		return err
+	}
+	for _, key := range slices.Sorted(maps.Keys(with)) {
+		if !used[key] {
+			return fmt.Errorf("given %q, which the status has no hole, resource or number for", key)
+		}
+	}
+	return nil
+}
+
+// numberKeys are the fields of a step, as written, that name a number the
+// step reads.
+var numberKeys = []string{"amount_from", "die_from", "dc_from", "rounds_from", "from_number"}
+
+// withKeys is every key a giving of the status written as text may carry:
+// a hole's name, a resource's From, a number an effect's step reads (its
+// *_from fields and the Number of its steps tables), a number a change
+// drains or fills by, and [GiverHole] and [LinkHole], which every giving
+// may carry. It reads the text as written, holes unfilled, so a game's
+// check and a giving read it alike.
+func withKeys(text []byte) (map[string]bool, error) {
+	used := map[string]bool{GiverHole: true, LinkHole: true}
+	for _, m := range hole.FindAllSubmatch(text, -1) {
+		used[string(m[1])] = true
+	}
+	var w struct {
+		Resources map[string]struct {
+			From string `json:"from"`
+		} `json:"resources"`
+		Effects []struct {
+			Drain map[string]any   `json:"drain"`
+			Fill  map[string]any   `json:"fill"`
+			Do    []map[string]any `json:"do"`
+		} `json:"effects"`
+	}
+	if err := json.Unmarshal(text, &w); err != nil {
+		return nil, fmt.Errorf("decode status: %w", err)
+	}
+	name := func(v any) {
+		switch v := v.(type) {
+		case string:
+			used[v] = true
+		case []any:
+			for _, x := range v {
+				if x, ok := x.(string); ok {
+					used[x] = true
+				}
+			}
+		}
+	}
+	for _, r := range w.Resources {
+		used[r.From] = true
+	}
+	for _, effect := range w.Effects {
+		for _, change := range []map[string]any{effect.Drain, effect.Fill} {
+			for _, amount := range change {
+				if a, ok := amount.(string); ok && a != "all" {
+					used[a] = true
+				}
+			}
+		}
+		for _, do := range effect.Do {
+			for _, key := range numberKeys {
+				name(do[key])
+			}
+			for _, key := range []string{"by", "dice_by"} {
+				if steps, ok := do[key].(map[string]any); ok {
+					name(steps["number"])
+				}
+			}
+		}
+	}
+	delete(used, "")
+	return used, nil
 }
