@@ -81,6 +81,8 @@ func (s strikerSeam) Disengage(ctx context.Context, enc *encounter.Encounter, me
 		Ability:  refs.CombatAbilities.Disengage(),
 		Driven:   true,
 		Roller:   &diceSeam{roller: s.m.dice},
+		// The link what it gives (disengaging) is held under (activate.go).
+		ApplicationID: activationApplicationID(s.scope.session, refs.CombatAbilities.Disengage().ID, member),
 	})
 	if err != nil {
 		return fmt.Errorf("disengage: %w", translateResolution(err))

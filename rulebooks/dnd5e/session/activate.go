@@ -323,10 +323,11 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		}
 	} else {
 		machine, err = resolution.NewActivation(&resolution.ActivationInput{
-			MemberID: in.Member,
-			Ability:  ability,
-			TargetID: in.Target,
-			Roller:   roller,
+			MemberID:      in.Member,
+			Ability:       ability,
+			TargetID:      in.Target,
+			Roller:        roller,
+			ApplicationID: activationApplicationID(scope.session, ability.ID, encounter.MemberID(in.Member)),
 		})
 	}
 	if err != nil {
@@ -451,4 +452,16 @@ func activationResults(effects []resolution.ActivationEffect) []encounter.Activa
 		results = append(results, result)
 	}
 	return results
+}
+
+// activationApplicationID is the link one ability's activation gives under,
+// for one member in one run: what a Dodge, a Disengage or a Dash gives is
+// held under it, so the activation's statuses are released together by it
+// (a departure ends a leaver's linked statuses, resolution's depart). It is
+// stable per member and ability, as a described ability's
+// [statusApplicationID] is per status: an ability used again gives under
+// the same link, and its status's own again decides what that does. The
+// "activation:" prefix keeps it disjoint from every status's application.
+func activationApplicationID(session, ability string, member encounter.MemberID) string {
+	return fmt.Sprintf("activation:%s:%s:%s", session, ability, member)
 }

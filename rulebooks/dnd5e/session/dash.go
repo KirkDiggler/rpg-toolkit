@@ -74,6 +74,9 @@ func (s strikerSeam) Dash(ctx context.Context, enc *encounter.Encounter, member 
 		Ability:  refs.CombatAbilities.Dash(),
 		Driven:   true,
 		Roller:   &diceSeam{roller: s.m.dice},
+		// The link what it gives is held under (activate.go); a Dash's
+		// movement is the turn economy's and is not given under it.
+		ApplicationID: activationApplicationID(s.scope.session, refs.CombatAbilities.Dash().ID, member),
 	})
 	if err != nil {
 		return fmt.Errorf("dash: %w", translateResolution(err))
