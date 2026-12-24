@@ -407,8 +407,7 @@ func (m *Monster) EffectiveAC(ctx context.Context) (*combat.ACBreakdown, error) 
 	if m.bus == nil {
 		return nil, rpgerr.New(rpgerr.CodePrerequisiteNotMet, "effective AC needs an attached monster")
 	}
-	event := &combat.ACChainEvent{CharacterID: m.id, Breakdown: &combat.ACBreakdown{}}
-	event.Breakdown.AddComponent(combat.ACComponent{Type: combat.ACSourceBase, Value: m.ac})
+	event := &combat.ACChainEvent{CharacterID: m.id, Breakdown: m.SheetAC()}
 	staged := events.NewStagedChain[*combat.ACChainEvent](combat.ModifierStages)
 	modified, err := combat.ACChain.On(m.bus).PublishWithChain(ctx, event, staged)
 	if err != nil {
@@ -419,6 +418,19 @@ func (m *Monster) EffectiveAC(ctx context.Context) (*combat.ACBreakdown, error) 
 		return nil, rpgerr.Wrap(err, "fold monster AC chain")
 	}
 	return result.Breakdown, nil
+}
+
+// SheetAC is this monster's armor class from the stat block alone: one base
+// component of the armor class its author wrote, which already holds any
+// armor, shield and Dexterity the creature has. It is the breakdown
+// [Monster.EffectiveAC] builds before it folds [combat.ACChain], so it needs
+// no bus and cannot fail. Everything that arrives on that chain — conditions
+// such as Shield of Faith — is deliberately left out: the courier adds the
+// held statuses on top of this number. Each call returns a new breakdown.
+func (m *Monster) SheetAC() *combat.ACBreakdown {
+	breakdown := &combat.ACBreakdown{}
+	breakdown.AddComponent(combat.ACComponent{Type: combat.ACSourceBase, Value: m.ac})
+	return breakdown
 }
 
 // HasShieldEquipped answers FALSE, always, and the constant is the rule rather

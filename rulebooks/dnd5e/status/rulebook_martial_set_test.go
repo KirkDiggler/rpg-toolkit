@@ -1,0 +1,115 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package status_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
+
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// The martial family's ids: the bare ids of the old conditions' refs.
+var (
+	martialRagingID           = refs.Conditions.Raging().ID
+	martialBrutalCriticalID   = refs.Conditions.BrutalCritical().ID
+	martialRecklessAttackID   = refs.Conditions.RecklessAttack().ID
+	martialUnarmoredDefenseID = refs.Conditions.UnarmoredDefense().ID
+	martialImprovedCriticalID = refs.Conditions.ImprovedCritical().ID
+	martialMartialArtsID      = refs.Conditions.MartialArts().ID
+	martialSneakAttackID      = refs.Conditions.SneakAttack().ID
+)
+
+// martialGame is a game whose statuses are the martial family alone.
+func martialGame(t *testing.T) *status.Game {
+	t.Helper()
+	g, err := status.NewGame(&status.GameInput{Rulebook: status.MartialStatusesForTest()})
+	require.NoError(t, err)
+	return g
+}
+
+// martialTake is what a creature holding nothing holds once id is given to
+// it with with: given through Held.Take, as the courier gives it, so an
+// ending's grace is set.
+func martialTake(t *testing.T, id string, with map[string]any) status.Held {
+	t.Helper()
+	_, held, gone := status.Held{}.Take(given(t, martialGame(t), id, with))
+	require.Empty(t, gone)
+	return held
+}
+
+// martialHear is held hearing subject with f, what it does, what it holds
+// afterwards and what ended.
+func martialHear(held status.Held, subject effects.Subject, f facts) ([]status.Do, status.Held, []effects.Gone) {
+	return held.Hear(event(subject, f))
+}
+
+// martialFilled is the dos held answers to subject with f, filled from
+// numbers.
+func martialFilled(t *testing.T, held status.Held, subject effects.Subject, f facts, numbers map[string]int) []status.Do {
+	t.Helper()
+	out, err := status.Fill(asked(held, event(subject, f)), numbers)
+	require.NoError(t, err)
+	return out
+}
+
+// martialStates is each answer's effect name and state, in order.
+func martialStates(answers []status.Answer) map[string]effects.State {
+	out := map[string]effects.State{}
+	for _, a := range answers {
+		out[a.Effect] = a.State
+	}
+	return out
+}
+
+// MartialSetSuite checks the martial family as a rulebook set: it builds,
+// checks whole, and each status is the old ref with the old display.
+type MartialSetSuite struct{ suite.Suite }
+
+func TestMartialSetSuite(t *testing.T) { suite.Run(t, new(MartialSetSuite)) }
+
+func (s *MartialSetSuite) TestTheSetIsSound() {
+	s.Empty(martialGame(s.T()).Check())
+}
+
+// Each status is named by its old ref and shows its old display name; each
+// with an old detail shows it. Unarmored defense had none.
+func (s *MartialSetSuite) TestNamesAndTitlesAreTheOldOnes() {
+	titles := map[string]string{}
+	for _, st := range status.MartialStatusesForTest() {
+		s.Require().NoError(st.Check(), st.Name)
+		s.Equal(effects.Ignore, st.Again, st.Name)
+		titles[st.Name] = st.Title
+		if st.Name != martialUnarmoredDefenseID {
+			s.NotEmpty(st.Detail, st.Name)
+		}
+	}
+	s.Equal(map[string]string{
+		martialRagingID:           "Raging",
+		martialBrutalCriticalID:   "Brutal Critical",
+		martialRecklessAttackID:   "Reckless Attack",
+		martialUnarmoredDefenseID: "Unarmored Defense",
+		martialImprovedCriticalID: "Improved Critical",
+		martialMartialArtsID:      "Martial Arts",
+		martialSneakAttackID:      "Sneak Attack",
+	}, titles)
+}
+
+// Every status but unarmored defense is given with nothing; unarmored
+// defense needs both of its holes.
+func (s *MartialSetSuite) TestGivenWithNothingButUnarmoredDefense() {
+	g := martialGame(s.T())
+	for _, st := range status.MartialStatusesForTest() {
+		_, err := g.Give(&status.GiveInput{ID: st.Name})
+		if st.Name == martialUnarmoredDefenseID {
+			s.Error(err)
+			continue
+		}
+		s.NoError(err, st.Name)
+	}
+}
