@@ -25,7 +25,7 @@ func TestLeafWordsSuite(t *testing.T) { suite.Run(t, new(LeafWordsSuite)) }
 
 const castleLeafSet = `{
   "marched-to-the-cells": {"title": "Marched to the cells", "detail": "The guards march you down to the cells.",
-    "fleeting": true, "again": "stack", "effects": [
+    "fleeting": true, "effects": [
     {"on": ["taken"], "do": [
       {"kind": "show", "screen": "fade_out"},
       {"kind": "show", "screen": "words", "words": "The guards march you down to the cells."},
@@ -78,8 +78,11 @@ func (s *LeafWordsSuite) TestMarchedToTheCells() {
 
 // A fleeting status that could hear anything but taken is refused.
 func (s *LeafWordsSuite) TestAFleetingStatusHearsOnlyTaken() {
-	_, err := status.Decode([]byte(`{"fleeting": true, "again": "stack", "effects": [{"on": ["turn_start"], "do": [{"kind": "heal", "amount": 1}]}]}`))
+	_, err := status.Decode([]byte(`{"fleeting": true, "effects": [{"on": ["turn_start"], "do": [{"kind": "heal", "amount": 1}]}]}`))
 	s.EqualError(err, `effect 0 is on "turn_start", which a fleeting status never hears; it hears only "taken"`)
+
+	_, err = status.Decode([]byte(`{"fleeting": true, "again": "stack", "effects": [{"on": ["taken"], "do": [{"kind": "heal", "amount": 1}]}]}`))
+	s.Error(err, "a fleeting status is never given again, so it writes no again")
 }
 
 // Drunk holds until four of the holder's turns after coffee: the timer
@@ -149,7 +152,7 @@ func (s *LeafWordsSuite) TestTheNewFieldsRoundTrip() {
 	s.Require().NoError(err)
 	s.Equal(st, back)
 
-	fleeting := status.Status{Fleeting: true, Again: effects.Stack, Effects: []status.Effect{
+	fleeting := status.Status{Fleeting: true, Effects: []status.Effect{
 		{On: []effects.Subject{effects.Taken}, Do: []status.Do{status.Heal{Amount: 3}}},
 	}}
 	text, err = status.Encode(fleeting)
