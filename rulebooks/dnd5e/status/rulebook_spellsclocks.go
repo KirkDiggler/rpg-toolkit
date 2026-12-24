@@ -11,8 +11,9 @@ import (
 // rulebook_spellsclocks.go is the spells with clocks and markers, ported
 // from rulebooks/dnd5e/conditions as statuses written as Go values: blade
 // ward, true strike, vicious mockery, guiding bolt, shillelagh, sanctuary,
-// sanctuary's immunity and commanded. Each Name is the old condition's ref
-// as a string, so stored ids and refs line up. Each does what the old
+// sanctuary's immunity and commanded. Each Name is the bare id of the old
+// condition's ref ("blade_ward"), the kind of id a site author's words
+// name a status by, since a game's statuses are one namespace. Each does what the old
 // condition does, including where that departs from the 5e text; each
 // status's godoc names its departures.
 //
@@ -51,10 +52,10 @@ func spellsclocksDrain(resource string) pools.Change {
 // with a weapon (the old frame's roll kind and weapon pool), never from the
 // component's stamp. A save's damage and a spell attack are not warded. The
 // old count came from content ({"turn_ends":2}, spells/cast.go
-// BladeWardTurnEnds); a Go value cannot hold a hole in a pool's max, so the
-// two is written here.
+// BladeWardTurnEnds); a Go value cannot hold a per-giving number in a
+// pool's max, so the two is written here (it would be "turn_ends").
 var spellsclocksBladeWard = Status{
-	Name:   "dnd5e:conditions:blade_ward",
+	Name:   "blade_ward",
 	Title:  "Blade Ward",
 	Detail: "You have resistance to bludgeoning, piercing, and slashing damage from weapon attacks until the end of your next turn.",
 	// The old sheet keeps one condition per address (member, ref, source;
@@ -89,7 +90,7 @@ var spellsclocksBladeWard = Status{
 // fires, which in the old code was the attack's assembly, before the roll
 // (a cancelled attack still spent it), unlike guiding bolt.
 var spellsclocksTrueStrike = Status{
-	Name:   "dnd5e:conditions:true_strike",
+	Name:   "true_strike",
 	Title:  "True Strike",
 	Detail: "Your next attack against the chosen target has advantage.",
 	// One condition per address, and True Strike names no source: a second
@@ -111,7 +112,7 @@ var spellsclocksTrueStrike = Status{
 // at the mocked creature's first turn end (the end of its next turn, since
 // it is given on the bard's), the fight's end, or a rest.
 var spellsclocksViciousMockery = Status{
-	Name:   "dnd5e:conditions:vicious_mockery",
+	Name:   "vicious_mockery",
 	Title:  "Vicious Mockery",
 	Detail: "Your next attack roll has disadvantage.",
 	// One condition per address, and Vicious Mockery names no source in its
@@ -138,7 +139,7 @@ var spellsclocksViciousMockery = Status{
 // it. Here it is spent when Attacked fires; keeping the old timing needs the
 // courier to fire Attacked only for an attack that is rolled (C4).
 var spellsclocksGuidingBolt = Status{
-	Name:   "dnd5e:conditions:guiding_bolt",
+	Name:   "guiding_bolt",
 	Title:  "Guiding Bolt",
 	Detail: "The next attack roll against the lit creature has advantage.",
 	// The old address is member, ref and caster (guiding_bolt.go
@@ -177,7 +178,7 @@ var spellsclocksGuidingBolt = Status{
 // (MoveEquipmentBinding); a filled hole cannot move, so here the binding
 // stays on the hand it was given for.
 var spellsclocksShillelagh = Status{
-	Name:   "dnd5e:conditions:shillelagh",
+	Name:   "shillelagh",
 	Title:  "Shillelagh",
 	Detail: "Selected held weapon: 1d8 magical bludgeoning; uses the better of Strength or spellcasting ability.",
 	// The old address is member, ref and the member again (shillelagh.go
@@ -212,9 +213,10 @@ var spellsclocksShillelagh = Status{
 //
 // The DC is the caster's spell save DC when the ward landed, which the old
 // ward stored and refused to read when it was zero. A Go value cannot hold
-// it as a hole, so the save reads the number "save_dc", which the courier
-// must supply from the giving; [Fill] refuses the save when it is missing,
-// as the old WardSaveDC refused a ward without one.
+// a per-giving number, so the save reads the number "save_dc", given with
+// the ward: the numbers [Fill] reads are to include the ones filled at the
+// giving. [Fill] refuses the save when it is missing, as the old
+// WardSaveDC refused a ward without one.
 //
 // Departs from 5e as the old code does: there is no retarget (RAW lets the
 // attacker choose a new target; resolution loses the attack); the
@@ -222,7 +224,7 @@ var spellsclocksShillelagh = Status{
 // called hostile, read here as a spell that harms another creature; the
 // old godoc calls the duration concentration, which RAW Sanctuary is not.
 var spellsclocksSanctuary = Status{
-	Name:   "dnd5e:conditions:sanctuary",
+	Name:   "sanctuary",
 	Title:  "Sanctuary",
 	Detail: "A creature that targets the warded creature must first succeed on a Wisdom saving throw. The ward ends if the warded creature attacks.",
 	// The old address is member, ref and caster, and resolution makes an
@@ -257,7 +259,7 @@ var spellsclocksSanctuary = Status{
 // a Stop on Given, so the courier must give the ward before the immunity
 // that comes with it.
 var spellsclocksSanctuaryImmune = Status{
-	Name:   "dnd5e:conditions:sanctuary_immune",
+	Name:   "sanctuary_immune",
 	Title:  "Sanctuary Immune",
 	Detail: "You cannot receive another Sanctuary until this ends.",
 	// It blocks the only thing that gives it, so a second giving can come
@@ -270,7 +272,7 @@ var spellsclocksSanctuaryImmune = Status{
 	Effects: []Effect{
 		{
 			Name: "blocks", On: []effects.Subject{Given},
-			When: []effects.When{{FacetStatus: {"dnd5e:conditions:sanctuary"}}},
+			When: []effects.When{{FacetStatus: {"sanctuary"}}},
 			Do:   []Do{Stop{}},
 		},
 		{Name: "clock", On: []effects.Subject{TurnEnd}, Change: spellsclocksDrain("turns")},
@@ -281,9 +283,10 @@ var spellsclocksSanctuaryImmune = Status{
 // failed its save: whoever drives its turn reads the word ($word) and the
 // caster it is measured from ($giver). It lasts to its own first turn end
 // (the content's one, spells/cast.go CommandTurnEnds, written here since a
-// Go value cannot hold a hole in a pool's max), the fight, or a rest.
+// Go value cannot hold a per-giving number in a pool's max; it would be
+// "turn_ends"), the fight, or a rest.
 var spellsclocksCommanded = Status{
-	Name:   "dnd5e:conditions:commanded",
+	Name:   "commanded",
 	Title:  "Commanded",
 	Detail: "On your next turn you are compelled to obey the word you were commanded, and that turn ends with it. The compulsion ends at the end of that turn.",
 	// The old address is member, ref and caster (commanded.go
@@ -305,7 +308,7 @@ var spellsclocksCommanded = Status{
 // holes, filled at the giving: true strike's $target; guiding bolt's and
 // commanded's $giver (which the courier fills itself); shillelagh's $slot,
 // $item and $ability; commanded's $word. Sanctuary's save reads the number
-// "save_dc".
+// "save_dc", given with the ward.
 func spellsclocksStatuses() []Status {
 	return []Status{
 		spellsclocksBladeWard,

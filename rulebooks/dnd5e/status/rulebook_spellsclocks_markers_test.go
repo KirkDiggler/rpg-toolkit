@@ -14,7 +14,7 @@ import (
 
 // shillelagh is the caster holding shillelagh on the club in its main hand.
 func (s *SpellsclocksSuite) shillelagh() status.Held {
-	return s.hold(refs.Conditions.Shillelagh().String(), map[string]any{"slot": "main_hand", "item": "club", "ability": "wis"})
+	return s.hold(refs.Conditions.Shillelagh().ID, map[string]any{"slot": "main_hand", "item": "club", "ability": "wis"})
 }
 
 // wield is the one Use held answers for a weapon attack with f.
@@ -38,7 +38,7 @@ func (s *SpellsclocksSuite) TestShillelaghKeepsItsHandEquipped() {
 	held := s.shillelagh()
 	cannot, by := status.CannotAny(held.Ask(event(status.Can, facts{status.FacetWhat: status.CanUnequip, status.FacetSlot: "main_hand"})), status.CanUnequip)
 	s.True(cannot)
-	s.Equal([]string{refs.Conditions.Shillelagh().String()}, by)
+	s.Equal([]string{refs.Conditions.Shillelagh().ID}, by)
 
 	cannot, by = status.CannotAny(held.Ask(event(status.Can, facts{status.FacetWhat: status.CanUnequip, status.FacetSlot: "off_hand"})), status.CanUnequip)
 	s.False(cannot)
@@ -64,21 +64,21 @@ func (s *SpellsclocksSuite) TestShillelaghClock() {
 	}
 	s.Equal(1, s.left(held, "turns"))
 	_, held, gone := s.hear(held, status.TurnEnd, nil)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.Shillelagh().String(), Why: effects.Emptied}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Shillelagh().ID, Why: effects.Emptied}}, gone)
 	s.Equal(status.Use{}, s.wield(held, facts{status.FacetSlot: "main_hand", status.FacetItem: "club"}))
 }
 
 // A recast replaces the first (one per caster).
 func (s *SpellsclocksSuite) TestShillelaghRecastReplaces() {
-	_, held, gone := s.shillelagh().Take(given(s.T(), s.game, refs.Conditions.Shillelagh().String(),
+	_, held, gone := s.shillelagh().Take(given(s.T(), s.game, refs.Conditions.Shillelagh().ID,
 		map[string]any{"slot": "off_hand", "item": "quarterstaff", "ability": "wis"}))
-	s.Equal([]effects.Gone{{Status: refs.Conditions.Shillelagh().String(), Why: effects.Replaced}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Shillelagh().ID, Why: effects.Replaced}}, gone)
 	s.Equal("off_hand", held[0].Given["slot"])
 }
 
 // warded is a creature holding cleric-a's sanctuary.
 func (s *SpellsclocksSuite) warded() status.Held {
-	return s.hold(refs.Conditions.Sanctuary().String(), map[string]any{"giver": "cleric-a"})
+	return s.hold(refs.Conditions.Sanctuary().ID, map[string]any{"giver": "cleric-a"})
 }
 
 // wardSave is the save sanctuary asks of an attacker, filled with numbers.
@@ -132,14 +132,14 @@ func (s *SpellsclocksSuite) TestSanctuaryBreaksWhenItsHolderAttacksOrHarms() {
 	_, held, gone := s.hear(s.warded(), status.Cast, facts{status.FacetSpell: "cure-wounds", status.FacetHarms: status.No})
 	s.Empty(gone, "a harmless spell")
 	_, _, gone = s.hear(held, status.Cast, facts{status.FacetSpell: "sacred-flame", status.FacetHarms: status.Yes})
-	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().String(), Why: effects.ByRule}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().ID, Why: effects.ByRule}}, gone)
 	_, _, gone = s.hear(s.warded(), status.Attack, facts{status.FacetTarget: "goblin-1"})
-	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().String(), Why: effects.ByRule}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().ID, Why: effects.ByRule}}, gone)
 }
 
 // Two casters' wards both stand, and an attacker saves against each.
 func (s *SpellsclocksSuite) TestSanctuaryFromTwoCastersAsksTwoSaves() {
-	_, held := s.warded().Give(given(s.T(), s.game, refs.Conditions.Sanctuary().String(), map[string]any{"giver": "cleric-b"}))
+	_, held := s.warded().Give(given(s.T(), s.game, refs.Conditions.Sanctuary().ID, map[string]any{"giver": "cleric-b"}))
 	dos, err := s.wardSave(held, facts{status.FacetBy: status.ByAttackRoll}, map[string]int{"save_dc": 13})
 	s.Require().NoError(err)
 	save := status.AskSave{To: "attacker", Ability: status.Wis, DC: 13, For: "sanctuary"}
@@ -156,19 +156,19 @@ func (s *SpellsclocksSuite) TestSanctuaryRoundTripsAndEndsOnALongRest() {
 	s.Equal(map[string]any{"giver": "cleric-a"}, held[0].Given)
 	_, held, gone := s.hear(held, status.LongRest, nil)
 	s.Empty(held)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().String(), Link: "sanctuary#1", Why: effects.ByRule}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().ID, Link: "sanctuary#1", Why: effects.ByRule}}, gone)
 }
 
 // immune is a creature holding sanctuary's immunity from cleric-a.
 func (s *SpellsclocksSuite) immune() status.Held {
-	return s.hold(refs.Conditions.SanctuaryImmune().String(), map[string]any{"giver": "cleric-a"})
+	return s.hold(refs.Conditions.SanctuaryImmune().ID, map[string]any{"giver": "cleric-a"})
 }
 
 // While immune, another sanctuary does not take hold; anything else does.
 func (s *SpellsclocksSuite) TestSanctuaryImmuneBlocksAnotherSanctuary() {
-	dos, _, _ := s.hear(s.immune(), status.Given, facts{status.FacetStatus: effects.Value(refs.Conditions.Sanctuary().String()), status.FacetGiver: "cleric-b"})
+	dos, _, _ := s.hear(s.immune(), status.Given, facts{status.FacetStatus: effects.Value(refs.Conditions.Sanctuary().ID), status.FacetGiver: "cleric-b"})
 	s.Equal([]status.Do{status.Stop{}}, dos)
-	dos, _, _ = s.hear(s.immune(), status.Given, facts{status.FacetStatus: effects.Value(refs.Conditions.TrueStrike().String()), status.FacetGiver: "cleric-b"})
+	dos, _, _ = s.hear(s.immune(), status.Given, facts{status.FacetStatus: effects.Value(refs.Conditions.TrueStrike().ID), status.FacetGiver: "cleric-b"})
 	s.Empty(dos)
 }
 
@@ -178,7 +178,7 @@ func (s *SpellsclocksSuite) TestSanctuaryImmuneSavesItsCount() {
 	held := s.immune()
 	data, err := status.ToData(held[0])
 	s.Require().NoError(err)
-	s.Equal(status.Data{ID: "dnd5e:conditions:sanctuary_immune", With: map[string]any{"giver": "cleric-a"}, Have: map[string]int{"turns": 20}}, data)
+	s.Equal(status.Data{ID: "sanctuary_immune", With: map[string]any{"giver": "cleric-a"}, Have: map[string]int{"turns": 20}}, data)
 
 	_, held, _ = s.hear(held, status.OtherTurnEnd, facts{status.FacetWhose: "someone-else"})
 	s.Equal(20, s.left(held, "turns"))
@@ -201,7 +201,7 @@ func (s *SpellsclocksSuite) TestSanctuaryImmuneExpiresAfterTwentyOwnTurnEnds() {
 	s.Equal(1, s.left(held, "turns"), "it survives every turn end but its last")
 	_, held, gone := s.hear(held, status.TurnEnd, nil)
 	s.Empty(held)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.SanctuaryImmune().String(), Link: "sanctuary#1", Why: effects.Emptied}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.SanctuaryImmune().ID, Link: "sanctuary#1", Why: effects.Emptied}}, gone)
 }
 
 // Ports SanctuaryImmune TestItEndsWithTheFight and TestItEndsOnAnyRest
@@ -210,13 +210,13 @@ func (s *SpellsclocksSuite) TestSanctuaryImmuneEndsWithTheFightOrARest() {
 	for _, subject := range []effects.Subject{status.FightEnd, status.ShortRest, status.LongRest} {
 		_, held, gone := s.hear(s.immune(), subject, nil)
 		s.Empty(held, string(subject))
-		s.Equal([]effects.Gone{{Status: refs.Conditions.SanctuaryImmune().String(), Why: effects.ByRule}}, gone, string(subject))
+		s.Equal([]effects.Gone{{Status: refs.Conditions.SanctuaryImmune().ID, Why: effects.ByRule}}, gone, string(subject))
 	}
 }
 
 // commanded is a creature cleric-1 commanded to flee.
 func (s *SpellsclocksSuite) commanded() status.Held {
-	return s.hold(refs.Conditions.Commanded().String(), map[string]any{"giver": "cleric-1", "word": "flee"})
+	return s.hold(refs.Conditions.Commanded().ID, map[string]any{"giver": "cleric-1", "word": "flee"})
 }
 
 // Ports Commanded TestItCarriesTheAnchorAndTheWord and
@@ -225,7 +225,7 @@ func (s *SpellsclocksSuite) TestCommandedCarriesTheWordAndTheCaster() {
 	compelled, from, ok := status.CompelledBy(s.commanded().Ask(event(status.Sheet, nil)))
 	s.True(ok)
 	s.Equal(status.Compelled{Word: "flee", By: "cleric-1"}, compelled)
-	s.Equal(refs.Conditions.Commanded().String(), from)
+	s.Equal(refs.Conditions.Commanded().ID, from)
 
 	_, _, ok = status.CompelledBy(status.Held{}.Ask(event(status.Sheet, nil)))
 	s.False(ok, "nothing held, nothing compels")
@@ -239,7 +239,7 @@ func (s *SpellsclocksSuite) TestCommandedEndsAtItsOwnTurnEnd() {
 	held[0].Link = "command#1"
 	_, held, gone = s.hear(held, status.TurnEnd, nil)
 	s.Empty(held)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.Commanded().String(), Link: "command#1", Why: effects.Emptied}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Commanded().ID, Link: "command#1", Why: effects.Emptied}}, gone)
 }
 
 // Ports Commanded TestCombatEndTakesIt and, for what Gone carries,
@@ -248,14 +248,14 @@ func (s *SpellsclocksSuite) TestCommandedEndsWithTheFight() {
 	held := s.commanded()
 	held[0].Link = "command#1"
 	_, _, gone := s.hear(held, status.FightEnd, nil)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.Commanded().String(), Link: "command#1", Why: effects.ByRule}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Commanded().ID, Link: "command#1", Why: effects.ByRule}}, gone)
 }
 
 // Ports Commanded TestTheCasterIsPartOfItsIdentity, and the old decoder's
 // "the word already in force" through CompelledBy: two casters' commands
 // stand side by side, and the first given drives the turn.
 func (s *SpellsclocksSuite) TestCommandedFromTwoCastersStandsSideBySide() {
-	_, held := s.commanded().Give(given(s.T(), s.game, refs.Conditions.Commanded().String(), map[string]any{"giver": "cleric-2", "word": "grovel"}))
+	_, held := s.commanded().Give(given(s.T(), s.game, refs.Conditions.Commanded().ID, map[string]any{"giver": "cleric-2", "word": "grovel"}))
 	var words []string
 	for _, a := range held.Ask(event(status.Sheet, nil)) {
 		for _, c := range status.Of[status.Compelled](a.Do) {
@@ -273,10 +273,10 @@ func (s *SpellsclocksSuite) TestCommandedFromTwoCastersStandsSideBySide() {
 func (s *SpellsclocksSuite) TestCommandedSavesAndLoads() {
 	data, err := status.ToData(s.commanded()[0])
 	s.Require().NoError(err)
-	s.Equal(status.Data{ID: "dnd5e:conditions:commanded", With: map[string]any{"giver": "cleric-1", "word": "flee"}, Have: map[string]int{"turns": 1}}, data)
+	s.Equal(status.Data{ID: "commanded", With: map[string]any{"giver": "cleric-1", "word": "flee"}, Have: map[string]int{"turns": 1}}, data)
 
 	loaded, err := s.game.Load(&status.LoadInput{Saved: status.Data{
-		ID: "dnd5e:conditions:commanded", With: map[string]any{"giver": "cleric-9", "word": "halt"}, Have: map[string]int{"turns": 1},
+		ID: "commanded", With: map[string]any{"giver": "cleric-9", "word": "halt"}, Have: map[string]int{"turns": 1},
 	}})
 	s.Require().NoError(err)
 	held := status.Held{loaded.Status}
@@ -284,7 +284,7 @@ func (s *SpellsclocksSuite) TestCommandedSavesAndLoads() {
 	s.True(ok)
 	s.Equal(status.Compelled{Word: "halt", By: "cleric-9"}, compelled)
 	_, _, gone := s.hear(held, status.TurnEnd, nil)
-	s.Equal([]effects.Gone{{Status: "dnd5e:conditions:commanded", Why: effects.Emptied}}, gone)
+	s.Equal([]effects.Gone{{Status: "commanded", Why: effects.Emptied}}, gone)
 }
 
 // Ports Commanded TestTheConstructorRefusesACompulsionNobodyCouldObey,
@@ -292,13 +292,13 @@ func (s *SpellsclocksSuite) TestCommandedSavesAndLoads() {
 // TestTheLoaderRefusesABlobTheConstructorWouldHaveRefused (the caster and
 // the word; see the ledger for the count).
 func (s *SpellsclocksSuite) TestCommandedRefusesAMissingCasterOrWord() {
-	id := refs.Conditions.Commanded().String()
+	id := refs.Conditions.Commanded().ID
 	_, err := s.game.Give(&status.GiveInput{ID: id, With: map[string]any{"giver": "cleric-1"}})
-	s.EqualError(err, `dnd5e:conditions:commanded: nothing given for "$word"`)
+	s.EqualError(err, `commanded: nothing given for "$word"`)
 	_, err = s.game.Give(&status.GiveInput{ID: id, With: map[string]any{"word": "flee"}})
-	s.EqualError(err, `dnd5e:conditions:commanded: nothing given for "$giver"`)
+	s.EqualError(err, `commanded: nothing given for "$giver"`)
 	_, err = s.game.Load(&status.LoadInput{Saved: status.Data{ID: id, With: map[string]any{"giver": "cleric-1"}, Have: map[string]int{"turns": 1}}})
-	s.EqualError(err, `dnd5e:conditions:commanded: nothing given for "$word"`)
+	s.EqualError(err, `commanded: nothing given for "$word"`)
 }
 
 // Ports Commanded TestTheLoaderKeepsASpentClock: a saved count of nothing
@@ -308,7 +308,7 @@ func (s *SpellsclocksSuite) TestCommandedRefusesAMissingCasterOrWord() {
 // ended, so such a save does not arise from ToData).
 func (s *SpellsclocksSuite) TestCommandedLoadsASpentClock() {
 	loaded, err := s.game.Load(&status.LoadInput{Saved: status.Data{
-		ID: "dnd5e:conditions:commanded", With: map[string]any{"giver": "cleric-1", "word": "flee"}, Have: map[string]int{"turns": 0},
+		ID: "commanded", With: map[string]any{"giver": "cleric-1", "word": "flee"}, Have: map[string]int{"turns": 0},
 	}})
 	s.Require().NoError(err)
 	held := status.Held{loaded.Status}

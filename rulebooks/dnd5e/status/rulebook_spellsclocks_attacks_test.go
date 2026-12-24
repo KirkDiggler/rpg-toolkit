@@ -26,18 +26,18 @@ func (s *SpellsclocksSuite) taken(held status.Held, amount int, f facts) int {
 
 // Ports BladeWard TestAWardedCasterTakesHalfFromAWeaponSwing.
 func (s *SpellsclocksSuite) TestBladeWardHalvesAWeaponSwing() {
-	ward := s.hold(refs.Conditions.BladeWard().String(), nil)
+	ward := s.hold(refs.Conditions.BladeWard().ID, nil)
 	s.Equal(4, s.taken(ward, 9, spellsclocksWeaponHit(status.Slashing)), "9 slashing lands as 4")
 	answers := ward.Ask(event(status.Damaged, spellsclocksWeaponHit(status.Slashing)))
 	s.Require().Len(answers, 1)
-	s.Equal(refs.Conditions.BladeWard().String(), answers[0].Status)
+	s.Equal(refs.Conditions.BladeWard().ID, answers[0].Status)
 	s.Equal(effects.Applies, answers[0].State)
 }
 
 // Ports BladeWard TestItLeavesSavingThrowDamageAlone and
 // TestTheFrameDecidesNotTheComponentStamp: how the damage arrived decides.
 func (s *SpellsclocksSuite) TestBladeWardReadsHowTheDamageArrived() {
-	ward := s.hold(refs.Conditions.BladeWard().String(), nil)
+	ward := s.hold(refs.Conditions.BladeWard().ID, nil)
 	save := facts{status.FacetBy: status.BySave, status.FacetType: status.Slashing}
 	s.Equal(9, s.taken(ward, 9, save), "a save's slashing, weapon unknown, is not a weapon attack")
 	s.Equal(effects.DoesNotApply, ward.Ask(event(status.Damaged, save))[0].State)
@@ -49,7 +49,7 @@ func (s *SpellsclocksSuite) TestBladeWardReadsHowTheDamageArrived() {
 
 // Ports BladeWard TestItLeavesASpellAttackAlone.
 func (s *SpellsclocksSuite) TestBladeWardLeavesASpellAttackAlone() {
-	ward := s.hold(refs.Conditions.BladeWard().String(), nil)
+	ward := s.hold(refs.Conditions.BladeWard().ID, nil)
 	spell := facts{status.FacetWeapon: status.No, status.FacetBy: status.ByAttackRoll, status.FacetType: status.Bludgeoning}
 	s.Equal(9, s.taken(ward, 9, spell))
 }
@@ -58,7 +58,7 @@ func (s *SpellsclocksSuite) TestBladeWardLeavesASpellAttackAlone() {
 // fact depends, names the fact, and is never fired (the courier refuses
 // the firing, C5).
 func (s *SpellsclocksSuite) TestBladeWardDependsOnAnUnknownWeapon() {
-	ward := s.hold(refs.Conditions.BladeWard().String(), nil)
+	ward := s.hold(refs.Conditions.BladeWard().ID, nil)
 	unknown := facts{status.FacetBy: status.ByAttackRoll, status.FacetType: status.Slashing}
 	answers := ward.Ask(event(status.Damaged, unknown))
 	s.Require().Len(answers, 1)
@@ -70,7 +70,7 @@ func (s *SpellsclocksSuite) TestBladeWardDependsOnAnUnknownWeapon() {
 // Ports BladeWard TestItLeavesNonPhysicalWeaponDamageAlone and
 // TestItWardsEveryPhysicalType.
 func (s *SpellsclocksSuite) TestBladeWardWardsOnlyPhysicalTypes() {
-	ward := s.hold(refs.Conditions.BladeWard().String(), nil)
+	ward := s.hold(refs.Conditions.BladeWard().ID, nil)
 	for _, kind := range []status.DamageType{status.Slashing, status.Piercing, status.Bludgeoning} {
 		s.Equal(4, s.taken(ward, 9, spellsclocksWeaponHit(kind)), string(kind))
 	}
@@ -80,27 +80,27 @@ func (s *SpellsclocksSuite) TestBladeWardWardsOnlyPhysicalTypes() {
 // Ports BladeWard TestItLeavesSomebodyElsesDamageAlone: the ward reads
 // the damage its holder takes, not the damage its holder deals.
 func (s *SpellsclocksSuite) TestBladeWardLeavesDamageItsHolderDeals() {
-	ward := s.hold(refs.Conditions.BladeWard().String(), nil)
+	ward := s.hold(refs.Conditions.BladeWard().ID, nil)
 	s.Empty(asked(ward, event(status.Damage, spellsclocksWeaponHit(status.Slashing))))
 }
 
 // Ports BladeWard TestItSurvivesTheTurnItWasTracedOn.
 func (s *SpellsclocksSuite) TestBladeWardSurvivesTheTurnItWasTracedOn() {
-	ward := s.hold(refs.Conditions.BladeWard().String(), nil)
+	ward := s.hold(refs.Conditions.BladeWard().ID, nil)
 
 	_, ward, gone := s.hear(ward, status.TurnEnd, nil)
 	s.Empty(gone, "the casting turn's own end does not spend the ward")
 	s.Equal(4, s.taken(ward, 9, spellsclocksWeaponHit(status.Slashing)), "still warding")
 
 	_, ward, gone = s.hear(ward, status.TurnEnd, nil)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.BladeWard().String(), Why: effects.Emptied}}, gone,
+	s.Equal([]effects.Gone{{Status: refs.Conditions.BladeWard().ID, Why: effects.Emptied}}, gone,
 		"the end of the caster's next turn ends it")
 	s.Equal(9, s.taken(ward, 9, spellsclocksWeaponHit(status.Slashing)), "and the swing lands whole")
 }
 
 // Ports BladeWard TestSomebodyElsesTurnEndDoesNotSpendIt.
 func (s *SpellsclocksSuite) TestBladeWardIgnoresOthersTurnEnds() {
-	ward := s.hold(refs.Conditions.BladeWard().String(), nil)
+	ward := s.hold(refs.Conditions.BladeWard().ID, nil)
 	for range 5 {
 		_, ward, _ = s.hear(ward, status.OtherTurnEnd, facts{status.FacetWhose: "skeleton-1"})
 	}
@@ -109,31 +109,31 @@ func (s *SpellsclocksSuite) TestBladeWardIgnoresOthersTurnEnds() {
 
 // Ports BladeWard TestCombatEndTakesIt.
 func (s *SpellsclocksSuite) TestBladeWardEndsWithTheFight() {
-	_, held, gone := s.hear(s.hold(refs.Conditions.BladeWard().String(), nil), status.FightEnd, nil)
+	_, held, gone := s.hear(s.hold(refs.Conditions.BladeWard().ID, nil), status.FightEnd, nil)
 	s.Empty(held)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.BladeWard().String(), Why: effects.ByRule}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.BladeWard().ID, Why: effects.ByRule}}, gone)
 }
 
 // Ports BladeWard TestItPersistsTheExactWireShape and
 // TestTheFactoryBuildsItFromContentParameters.
 func (s *SpellsclocksSuite) TestBladeWardSavesItsCount() {
-	data, err := status.ToData(s.hold(refs.Conditions.BladeWard().String(), nil)[0])
+	data, err := status.ToData(s.hold(refs.Conditions.BladeWard().ID, nil)[0])
 	s.Require().NoError(err)
-	s.Equal(status.Data{ID: "dnd5e:conditions:blade_ward", Have: map[string]int{"turns": 2}}, data)
+	s.Equal(status.Data{ID: "blade_ward", Have: map[string]int{"turns": 2}}, data)
 }
 
 // Ports BladeWard TestAHandAuthoredBlobKeepsItsRemainingCount: judged by
 // when the ward ends.
 func (s *SpellsclocksSuite) TestBladeWardLoadedWithOneLeftEndsAtTheNextTurnEnd() {
-	loaded, err := s.game.Load(&status.LoadInput{Saved: status.Data{ID: "dnd5e:conditions:blade_ward", Have: map[string]int{"turns": 1}}})
+	loaded, err := s.game.Load(&status.LoadInput{Saved: status.Data{ID: "blade_ward", Have: map[string]int{"turns": 1}}})
 	s.Require().NoError(err)
 	_, _, gone := s.hear(status.Held{loaded.Status}, status.TurnEnd, nil)
-	s.Equal([]effects.Gone{{Status: "dnd5e:conditions:blade_ward", Why: effects.Emptied}}, gone)
+	s.Equal([]effects.Gone{{Status: "blade_ward", Why: effects.Emptied}}, gone)
 }
 
 // trueStrike is the caster holding true strike against goblin-1.
 func (s *SpellsclocksSuite) trueStrike() status.Held {
-	return s.hold(refs.Conditions.TrueStrike().String(), map[string]any{"target": "goblin-1"})
+	return s.hold(refs.Conditions.TrueStrike().ID, map[string]any{"target": "goblin-1"})
 }
 
 // Ports TrueStrike TestItAppendsAdvantageAgainstTheNamedTarget.
@@ -141,7 +141,7 @@ func (s *SpellsclocksSuite) TestTrueStrikeGivesAdvantageAgainstItsTargetOnce() {
 	dos, held, gone := s.hear(s.trueStrike(), status.Attack, facts{status.FacetTarget: "goblin-1"})
 	s.Equal(status.ModeAdvantage, rollMode(dos))
 	s.Empty(held, "one attack, then gone")
-	s.Equal([]effects.Gone{{Status: refs.Conditions.TrueStrike().String(), Why: effects.Emptied}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.TrueStrike().ID, Why: effects.Emptied}}, gone)
 }
 
 // Ports TrueStrike TestItAppendsNothingAgainstAnybodyElse.
@@ -189,14 +189,14 @@ func (s *SpellsclocksSuite) TestTrueStrikeEndsWithItsLink() {
 	held[0].Link = "true strike#1"
 	_, after, gone := held.Leave(func(st status.Status) bool { return st.Link == "true strike#1" }, effects.Ended)
 	s.Empty(after)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.TrueStrike().String(), Link: "true strike#1", Why: effects.Ended}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.TrueStrike().ID, Link: "true strike#1", Why: effects.Ended}}, gone)
 }
 
 // Ports TrueStrike TestItEndsWithTheFight.
 func (s *SpellsclocksSuite) TestTrueStrikeEndsWithTheFight() {
 	_, held, gone := s.hear(s.trueStrike(), status.FightEnd, nil)
 	s.Empty(held)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.TrueStrike().String(), Why: effects.ByRule}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.TrueStrike().ID, Why: effects.ByRule}}, gone)
 }
 
 // Ports TrueStrike TestItRoundTripsThroughJSON.
@@ -210,21 +210,21 @@ func (s *SpellsclocksSuite) TestTrueStrikeRoundTrips() {
 // Ports TrueStrike TestTheFactoryRefusesACastWithNoTarget and
 // TestTheFactoryBuildsItFromItsCounterpartKey.
 func (s *SpellsclocksSuite) TestTrueStrikeIsGivenWithItsTarget() {
-	_, err := s.game.Give(&status.GiveInput{ID: refs.Conditions.TrueStrike().String()})
-	s.EqualError(err, `dnd5e:conditions:true_strike: nothing given for "$target"`)
+	_, err := s.game.Give(&status.GiveInput{ID: refs.Conditions.TrueStrike().ID})
+	s.EqualError(err, `true_strike: nothing given for "$target"`)
 	s.Equal(map[string]any{"target": "goblin-1"}, s.trueStrike()[0].Given)
 }
 
 // mocked is the creature vicious mockery landed on, from bard-1.
 func (s *SpellsclocksSuite) mocked() status.Held {
-	return s.hold(refs.Conditions.ViciousMockery().String(), map[string]any{"giver": "bard-1"})
+	return s.hold(refs.Conditions.ViciousMockery().ID, map[string]any{"giver": "bard-1"})
 }
 
 // Ports ViciousMockery TestItImposesDisadvantageOnExactlyOneAttackRoll.
 func (s *SpellsclocksSuite) TestViciousMockeryImposesDisadvantageOnce() {
 	dos, held, gone := s.hear(s.mocked(), status.Attack, facts{status.FacetTarget: "fighter-1"})
 	s.Equal(status.ModeDisadvantage, rollMode(dos))
-	s.Equal([]effects.Gone{{Status: refs.Conditions.ViciousMockery().String(), Why: effects.Emptied}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.ViciousMockery().ID, Why: effects.Emptied}}, gone)
 	s.Empty(asked(held, event(status.Attack, nil)), "the next roll is untouched")
 }
 
@@ -244,13 +244,13 @@ func (s *SpellsclocksSuite) TestViciousMockeryEndsAtItsHoldersTurnEnd() {
 	s.Empty(gone, "the bard's turn end does not end it")
 	_, held, gone = s.hear(held, status.TurnEnd, nil)
 	s.Empty(held)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.ViciousMockery().String(), Why: effects.ByRule}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.ViciousMockery().ID, Why: effects.ByRule}}, gone)
 }
 
 // Ports ViciousMockery TestItEndsWithTheFight.
 func (s *SpellsclocksSuite) TestViciousMockeryEndsWithTheFight() {
 	_, _, gone := s.hear(s.mocked(), status.FightEnd, nil)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.ViciousMockery().String(), Why: effects.ByRule}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.ViciousMockery().ID, Why: effects.ByRule}}, gone)
 }
 
 // Ports ViciousMockery TestItRoundTripsThroughJSON,
@@ -264,7 +264,7 @@ func (s *SpellsclocksSuite) TestViciousMockeryRoundTripsWithItsBard() {
 
 // lit is a creature holding cleric-1's guiding bolt.
 func (s *SpellsclocksSuite) lit() status.Held {
-	return s.hold(refs.Conditions.GuidingBolt().String(), map[string]any{"giver": "cleric-1"})
+	return s.hold(refs.Conditions.GuidingBolt().ID, map[string]any{"giver": "cleric-1"})
 }
 
 // Ports TestGuidingBoltTargetConsumesOnceForAnyAttacker: asking (the old
@@ -281,7 +281,7 @@ func (s *SpellsclocksSuite) TestGuidingBoltSpendsOnceForAnyAttacker() {
 
 	dos, held, gone := s.hear(held, status.Attacked, facts{status.FacetAttacker: "ally"})
 	s.Equal(status.ModeAdvantage, rollMode(dos))
-	s.Equal([]effects.Gone{{Status: refs.Conditions.GuidingBolt().String(), Why: effects.Emptied}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.GuidingBolt().ID, Why: effects.Emptied}}, gone)
 	s.Empty(asked(held, event(status.Attacked, nil)))
 }
 
@@ -300,13 +300,13 @@ func (s *SpellsclocksSuite) TestGuidingBoltCountsTheCastersTurnEnds() {
 	s.Equal(1, s.left(held, "turns"))
 	_, held, gone := s.hear(held, status.OtherTurnEnd, facts{status.FacetWhose: "cleric-1"})
 	s.Empty(held)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.GuidingBolt().String(), Why: effects.Emptied}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.GuidingBolt().ID, Why: effects.Emptied}}, gone)
 }
 
 // Two casters' bolts stand side by side (the old address names the
 // caster), and one attack spends both, as each old instance spent itself.
 func (s *SpellsclocksSuite) TestGuidingBoltFromTwoCastersStacks() {
-	_, held := s.lit().Give(given(s.T(), s.game, refs.Conditions.GuidingBolt().String(), map[string]any{"giver": "cleric-2"}))
+	_, held := s.lit().Give(given(s.T(), s.game, refs.Conditions.GuidingBolt().ID, map[string]any{"giver": "cleric-2"}))
 	var givers []any
 	for _, st := range held {
 		givers = append(givers, st.Given["giver"])
@@ -314,6 +314,6 @@ func (s *SpellsclocksSuite) TestGuidingBoltFromTwoCastersStacks() {
 	s.Equal([]any{"cleric-1", "cleric-2"}, givers)
 	_, held, gone := s.hear(held, status.Attacked, nil)
 	s.Empty(held)
-	bolt := effects.Gone{Status: refs.Conditions.GuidingBolt().String(), Why: effects.Emptied}
+	bolt := effects.Gone{Status: refs.Conditions.GuidingBolt().ID, Why: effects.Emptied}
 	s.Equal([]effects.Gone{bolt, bolt}, gone)
 }

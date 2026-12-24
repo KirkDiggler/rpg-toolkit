@@ -13,7 +13,7 @@
 //
 //	| old test | why not here |
 //	|---|---|
-//	| BladeWard TestTheFactoryRefusesAWardWithNoClock | machinery: the two turn ends are written in the Go value (it cannot hold a hole in a pool's max), so there is no missing or zero clock to refuse. Gap reported. |
+//	| BladeWard TestTheFactoryRefusesAWardWithNoClock | machinery: the two turn ends are written in the Go value (it cannot hold a per-giving number in a pool's max), so there is no missing or zero clock to refuse. Gap reported. |
 //	| BladeWard TestItIsInTheDisplayCatalog | machinery: the old display registry. The Title is asserted by TestTheTitlesAreTheOldDisplayNames. |
 //	| TrueStrike TestSomebodyElsesAttackIsUntouched | courier: Attack is fired only at the attacker, so another creature's attack never reaches the caster's status. Asserted instead: the caster hearing OtherAttacked does nothing. |
 //	| TrueStrike TestItsSourceIsTheSpell | machinery: the source spell is what the courier records of the giving (the casting's link); a status has no source ref field. |
@@ -21,7 +21,7 @@
 //	| ViciousMockery TestTheFactoryRefusesAnUnattributedInsult | courier: the courier fills $giver itself when a status gives another (GiverHole); vicious mockery reads no giver, so a giving without one is not refused here. Gap reported. |
 //	| GuidingBolt TestGuidingBoltCasterClockSurvivesReload, its ConditionStateChanged count | courier: publishing a changed pool count is the courier's; the count itself is asserted. |
 //	| Sanctuary TestRequiresWardAndCanonicalSource | machinery: the holder is whoever the status is given to, and a status stores no source ref. |
-//	| Sanctuary TestTheFactoryTakesTheDCFromConfig | courier: the DC is the number "save_dc" the courier supplies from the giving (C3); Fill's use of it is asserted. |
+//	| Sanctuary TestTheFactoryTakesTheDCFromConfig | courier: the DC is the number "save_dc" given with the ward, which Fill is to read from the giving; Fill's use of it is asserted. |
 //	| Sanctuary TestApplyAndRemove | machinery: bus subscription and idempotent Remove. |
 //	| SanctuaryImmune TestRequiresRecipientAndOriginatingCaster | machinery: as Sanctuary TestRequiresWardAndCanonicalSource. |
 //	| SanctuaryImmune TestSomebodyElsesFightEndingLeavesIt | courier: FightEnd is fired only at the creatures in the fight that ended. |
@@ -102,21 +102,22 @@ func (s *SpellsclocksSuite) TestTheSetIsSound() {
 	s.Empty(s.game.Check())
 }
 
-// The names are the old refs, so stored ids and refs line up.
+// The names are the bare ids of the old refs, the kind of id a site's
+// words name a status by.
 func (s *SpellsclocksSuite) TestTheNamesAreTheOldRefs() {
 	var names []string
 	for _, st := range status.SpellsclocksStatuses() {
 		names = append(names, st.Name)
 	}
 	s.Equal([]string{
-		refs.Conditions.BladeWard().String(),
-		refs.Conditions.TrueStrike().String(),
-		refs.Conditions.ViciousMockery().String(),
-		refs.Conditions.GuidingBolt().String(),
-		refs.Conditions.Shillelagh().String(),
-		refs.Conditions.Sanctuary().String(),
-		refs.Conditions.SanctuaryImmune().String(),
-		refs.Conditions.Commanded().String(),
+		refs.Conditions.BladeWard().ID,
+		refs.Conditions.TrueStrike().ID,
+		refs.Conditions.ViciousMockery().ID,
+		refs.Conditions.GuidingBolt().ID,
+		refs.Conditions.Shillelagh().ID,
+		refs.Conditions.Sanctuary().ID,
+		refs.Conditions.SanctuaryImmune().ID,
+		refs.Conditions.Commanded().ID,
 	}, names)
 }
 
@@ -130,14 +131,14 @@ func (s *SpellsclocksSuite) TestTheTitlesAreTheOldDisplayNames() {
 		s.NotEmpty(st.Detail, st.Name)
 	}
 	s.Equal(map[string]string{
-		refs.Conditions.BladeWard().String():       "Blade Ward",
-		refs.Conditions.TrueStrike().String():      "True Strike",
-		refs.Conditions.ViciousMockery().String():  "Vicious Mockery",
-		refs.Conditions.GuidingBolt().String():     "Guiding Bolt",
-		refs.Conditions.Shillelagh().String():      "Shillelagh",
-		refs.Conditions.Sanctuary().String():       "Sanctuary",
-		refs.Conditions.SanctuaryImmune().String(): "Sanctuary Immune",
-		refs.Conditions.Commanded().String():       "Commanded",
+		refs.Conditions.BladeWard().ID:       "Blade Ward",
+		refs.Conditions.TrueStrike().ID:      "True Strike",
+		refs.Conditions.ViciousMockery().ID:  "Vicious Mockery",
+		refs.Conditions.GuidingBolt().ID:     "Guiding Bolt",
+		refs.Conditions.Shillelagh().ID:      "Shillelagh",
+		refs.Conditions.Sanctuary().ID:       "Sanctuary",
+		refs.Conditions.SanctuaryImmune().ID: "Sanctuary Immune",
+		refs.Conditions.Commanded().ID:       "Commanded",
 	}, titles)
 }
 
@@ -146,14 +147,14 @@ func (s *SpellsclocksSuite) TestTheTitlesAreTheOldDisplayNames() {
 // is the cast's).
 func (s *SpellsclocksSuite) TestTheFightAndEveryRestEndThem() {
 	with := map[string]map[string]any{
-		refs.Conditions.TrueStrike().String():  {"target": "goblin-1"},
-		refs.Conditions.GuidingBolt().String(): {"giver": "cleric-1"},
-		refs.Conditions.Shillelagh().String():  {"slot": "main_hand", "item": "club", "ability": "wis"},
-		refs.Conditions.Commanded().String():   {"giver": "cleric-1", "word": "flee"},
+		refs.Conditions.TrueStrike().ID:  {"target": "goblin-1"},
+		refs.Conditions.GuidingBolt().ID: {"giver": "cleric-1"},
+		refs.Conditions.Shillelagh().ID:  {"slot": "main_hand", "item": "club", "ability": "wis"},
+		refs.Conditions.Commanded().ID:   {"giver": "cleric-1", "word": "flee"},
 	}
 	for _, st := range status.SpellsclocksStatuses() {
 		ends := []effects.Subject{status.FightEnd, status.ShortRest, status.LongRest}
-		if st.Name == refs.Conditions.Sanctuary().String() {
+		if st.Name == refs.Conditions.Sanctuary().ID {
 			_, held, gone := s.hear(s.hold(st.Name, nil), status.FightEnd, nil)
 			s.Len(held, 1, "the fight's end does not end sanctuary")
 			s.Empty(gone)
