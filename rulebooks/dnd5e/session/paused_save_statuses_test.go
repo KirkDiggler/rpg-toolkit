@@ -9,6 +9,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -226,6 +227,76 @@ func (s *CastSuite) TestASanctuarySaveTheAttackerMayResistPausesForHisDieOnStatu
 				return b.Beat == string(encounter.OutcomeStruck) || b.Beat == string(encounter.OutcomeMissed)
 			}), "the swing the save let through is told once")
 			s.requireDieSpent(told, take)
+		})
+	}
+}
+
+// blessConcentration is the cleric's concentration on Bless as the casting
+// gives it, under the cast's link.
+func blessConcentration() []status.Data {
+	return []status.Data{
+		{ID: status.ConcentratingID, Link: "bless-1", With: map[string]any{
+			status.LinkHole: "bless-1", "ability": "con",
+			status.ConcentratingSpellRef: refs.Spells.Bless().String(), status.ConcentratingSpellName: "Bless",
+		}},
+		{ID: status.SpellLastingID, Link: "bless-1", With: map[string]any{status.LinkHole: "bless-1", "turn_ends": 10}},
+	}
+}
+
+// holdsStatus reads whether a character holds the status id.
+func (s *CastSuite) holdsStatus(member, id string) bool {
+	return slices.ContainsFunc(s.characters.byID[member].Statuses, func(d status.Data) bool { return d.ID == id })
+}
+
+// TestAConcentrationSaveFromAHitPausesForTheCasterDieOnStatuses: aaron's
+// longsword hits the seated cleric, concentrating on Bless and holding a
+// Resistance die. The blow lands and her concentration save pauses for the
+// die. Taking it keeps Bless; declining lets the save fail and breaks it.
+// The hit, the save and the die are each told once across the two calls,
+// and her hit points drop by the hit once.
+func (s *CastSuite) TestAConcentrationSaveFromAHitPausesForTheCasterDieOnStatuses() {
+	for _, take := range []bool{true, false} {
+		s.Run(map[bool]string{true: "die taken", false: "die declined"}[take], func() {
+			s.sceneWithAllies(armedFighter("aaron"), []*character.Data{s.tempestSheet()}, 6, 15, 3, 6, 4, 3, 3, 3, 3)
+			s.onStatuses()
+			cleric := s.characters.byID["cleric"]
+			cleric.Statuses = slices.DeleteFunc(cleric.Statuses, func(d status.Data) bool { return d.ID == "wrath_of_the_storm" })
+			cleric.Statuses = append(cleric.Statuses, blessConcentration()...)
+			cleric.Statuses = append(cleric.Statuses, status.Data{ID: "resistance"})
+			hp := cleric.HitPoints
+
+			_, err := s.mgr.Attack(context.Background(), &session.AttackInput{Session: "sess", Attacker: "aaron", Target: "cleric",
+				DeclarationID: s.attackRow("aaron").ID})
+			s.Require().NoError(err)
+			rows, err := s.mgr.ReactRowsForTest(context.Background(), "sess", "cleric")
+			s.Require().NoError(err)
+			s.Require().Len(rows, 1, "the concentration save pauses: the cleric is asked for her die")
+			s.Equal(status.RefOf("resistance").String(), rows[0].Reaction.Ref)
+			before := s.toldAll("cleric", "aaron")
+			s.Zero(countBeats(before, savedFrom(status.ConcentratingID)), "the save waits for the die")
+
+			answer := session.Decline()
+			if take {
+				answer = session.Take("")
+			}
+			_, err = s.mgr.React(context.Background(), &session.ReactInput{Session: "sess", Member: "cleric",
+				DeclarationID: rows[0].ID, Answer: answer})
+			s.Require().NoError(err)
+			s.requireNoWindow("cleric")
+			told := s.toldAll("cleric", "aaron")
+			s.Equal(before, told[:len(before)], "nothing told before the pause is told again")
+			struck := func(b witnessed) bool { return b.Beat == string(encounter.OutcomeStruck) }
+			s.Require().Equal(1, countBeats(told, struck), "the hit is told once")
+			amount := int(told[slices.IndexFunc(told, struck)].Fields["amount"].(float64))
+			s.Positive(amount)
+			s.Equal(hp-amount, s.characters.byID["cleric"].HitPoints, "the hit lands once")
+			s.Equal(1, countBeats(told, savedFrom(status.ConcentratingID)), "one concentration check")
+			s.Equal(take, told[slices.IndexFunc(told, savedFrom(status.ConcentratingID))].Fields["succeeded"], "the die decides the save")
+			ended := func(b witnessed) bool { return b.Beat == "concentration_ended" }
+			s.Equal(map[bool]int{true: 0, false: 1}[take], countBeats(told, ended))
+			s.Equal(take, s.holdsStatus("cleric", status.ConcentratingID), "the die keeps Bless; without it the save breaks it")
+			s.Equal(!take, s.holdsStatus("cleric", "resistance"), "the die is spent only when taken")
+			s.Equal(map[bool]int{true: 1, false: 0}[take], countBeats(told, activatedBy("resistance")))
 		})
 	}
 }
