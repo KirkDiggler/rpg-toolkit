@@ -14,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // DisengageSeamSuite is the session's half of a monster's bonus-action
@@ -68,6 +69,11 @@ func (s *DisengageSeamSuite) disengage(member encounter.MemberID) error {
 // disengagingBlobs counts the Disengaging conditions the goblin's stored
 // sheet holds right now.
 func (s *DisengageSeamSuite) disengagingBlobs() int {
+	reads, err := s.mgr.heldIn(context.Background(), s.scope.data, "goblin")
+	s.Require().NoError(err)
+	if reads.Statuses {
+		return disengagingStatuses(reads.Saved)
+	}
 	sheet, found := npcSheet(s.scope.data, "goblin")
 	s.Require().True(found)
 	held, err := conditions.HeldAddresses("goblin", sheet.Conditions)
@@ -127,4 +133,16 @@ func (s *DisengageSeamSuite) TestDisengageRefusesAStrangerAndAPlayer() {
 	s.ErrorIs(s.disengage("fighter"), ErrNoSheet)
 	s.Zero(s.disengagingBlobs())
 	s.False(s.scope.touched, "a refused ask writes nothing")
+}
+
+// disengagingStatuses counts the disengaging statuses saved: the rulebook
+// gives the Disengaging condition's status the condition's own id.
+func disengagingStatuses(saved []status.Data) int {
+	count := 0
+	for _, d := range saved {
+		if d.ID == refs.Conditions.Disengaging().ID {
+			count++
+		}
+	}
+	return count
 }

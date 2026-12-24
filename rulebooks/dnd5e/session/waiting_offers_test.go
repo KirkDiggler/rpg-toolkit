@@ -45,13 +45,17 @@ func (s *waitingCheckBase) holdOffers(id string, which ...string) {
 	s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
 }
 
+// session is the run the scene plays: "sess" unless a test relaunched it.
+func (s *waitingCheckBase) session() string {
+	if s.run == "" {
+		return "sess"
+	}
+	return s.run
+}
+
 // holds reads whether a member's stored sheet still carries one condition.
 func (s *waitingCheckBase) holds(id string, ref *core.Ref) bool {
-	run := s.run
-	if run == "" {
-		run = "sess"
-	}
-	if held := heldOf(s.T(), s.mgr, run, id); held.Statuses {
+	if held := heldOf(s.T(), s.mgr, s.session(), id); held.Statuses {
 		return rowOf(held.Rows, ref.ID)
 	}
 	stored, err := s.characters.GetCharacter(context.Background(), id)

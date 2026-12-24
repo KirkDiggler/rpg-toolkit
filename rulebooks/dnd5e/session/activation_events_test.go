@@ -377,7 +377,14 @@ func TestActivationRecordFailureReportsTheDurableSheetAndDropsTheEncounterScope(
 		"the encounter scope whose post-append notice failed must never be committed")
 	require.Equal(t, persistedBefore, encounters.byID[testSession],
 		"the activated/result beats existed only in the discarded write scope")
-	require.Contains(t, storedConditionRefs(t, innerCharacters, "alice"), refs.Conditions.Raging().String(),
+	// The durable sheet is read through a manager over the store as saved:
+	// the configured one refuses reads after the write by design.
+	reader, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions,
+		Encounters: encounters, Characters: innerCharacters,
+	})
+	require.NoError(t, err)
+	require.Contains(t, storedConditionRefs(t, reader, "sess", innerCharacters, "alice"), refs.Conditions.Raging().String(),
 		"the mechanical condition write remains durable and must be reported")
 }
 
@@ -449,7 +456,7 @@ func TestActivationDissolveReportsNestedBoundarySaveFailure(t *testing.T) {
 		"one aggregate can truthfully have an older write and newer failure")
 
 	storedAlice := storedSheet(t, innerCharacters, "alice")
-	require.Contains(t, storedConditionRefs(t, innerCharacters, "alice"), refs.Conditions.Raging().String(),
+	require.Contains(t, storedConditionRefs(t, mgr, "sess", innerCharacters, "alice"), refs.Conditions.Raging().String(),
 		"the initial activation condition is durable; combat-end removal was not")
 	require.Equal(t, 1, storedAlice.Resources[resources.RageCharges].Current,
 		"the initial activation resource spend is durable")

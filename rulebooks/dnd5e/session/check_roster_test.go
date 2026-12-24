@@ -14,6 +14,7 @@ package session_test
 import (
 	"context"
 	"encoding/json"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
@@ -21,6 +22,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // clericHallScene is the speak hall with alice and the cleric seated and a
@@ -102,6 +104,15 @@ func (s *waitingCheckBase) castRowsOf(member string) []session.Declaration {
 // cast's coordinating record, and whether she is concentrating on it. Both
 // must agree, so a half-ended cast fails here.
 func (s *waitingCheckBase) keepsTheCast() bool {
+	if held := heldOf(s.T(), s.mgr, s.session(), "cleric"); held.Statuses {
+		// On statuses the cast's record is the caster's spell_lasting
+		// status and her concentration the concentrating status, both under
+		// the cast's link.
+		lasting := slices.ContainsFunc(held.Saved, func(d status.Data) bool { return d.ID == status.SpellLastingID })
+		concentrating := slices.ContainsFunc(held.Saved, func(d status.Data) bool { return d.ID == status.ConcentratingID })
+		s.Equal(lasting, concentrating, "the cast record and the concentration stand or fall together")
+		return lasting
+	}
 	stored, err := s.characters.GetCharacter(context.Background(), "cleric")
 	s.Require().NoError(err)
 	holds := false

@@ -279,10 +279,11 @@ func TestADodgeThatEndsAConcentratingStatusIsToldOnceToEveryMember(t *testing.T)
 	require.NoError(t, s.dodgeOnAlicesTurn())
 
 	require.Zero(t, s.holds("alice", "Bracing"), "Dodge ended Bracing")
+	dodged := givenEnding("dodging").reason(t, s.mgr, s.run, "alice")
 	told := []string{
 		missLine,
-		"concentration_ended alice Bracing given_dodging",
-		"removed alice Bracing given_dodging",
+		"concentration_ended alice Bracing " + dodged,
+		"removed alice Bracing " + dodged,
 	}
 	got := s.toldAll(marks)
 	for _, member := range []string{"alice", "bob", "carol"} {

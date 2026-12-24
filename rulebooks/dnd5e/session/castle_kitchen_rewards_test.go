@@ -203,12 +203,20 @@ func (c *freeRoamCastle) kitchenSheet(member string) (kitchenSheet, error) {
 		return kitchenSheet{}, err
 	}
 	out := kitchenSheet{hitPoints: loaded.GetHitPoints(), maximum: loaded.GetMaxHitPoints(), storedMaximum: stored.MaxHitPoints}
-	for _, condition := range view.View.Conditions {
-		switch condition.Name {
-		case warmedUpName:
-			out.warmed++
-		case feastedName:
-			out.feasted++
+	held, err := c.mgr.HeldForTest(context.Background(), "sess", member)
+	if err != nil {
+		return kitchenSheet{}, err
+	}
+	if held.Statuses {
+		out.warmed, out.feasted = titled(held.Rows, warmedUpName), titled(held.Rows, feastedName)
+	} else {
+		for _, condition := range view.View.Conditions {
+			switch condition.Name {
+			case warmedUpName:
+				out.warmed++
+			case feastedName:
+				out.feasted++
+			}
 		}
 	}
 	initiative, err := loaded.Initiative()
