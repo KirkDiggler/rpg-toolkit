@@ -697,15 +697,7 @@ func (c *Character) buildGranted(
 // rulebook's statuses, leaving out any the sheet already holds. Like
 // [Character.buildGranted] it fails on bad content and mutates nothing.
 func (c *Character) buildGrantedStatuses(grants []classes.Grant) ([]status.Data, error) {
-	givings := make([]classes.StatusRef, 0)
-	for _, grant := range grants {
-		givings = append(givings, grant.Statuses...)
-	}
-	given, err := giveStatuses(givings)
-	if err != nil {
-		return nil, err
-	}
-	return withoutHeld(c.statuses, given), nil
+	return statusesGained(c.statuses, grants)
 }
 
 // grantedStatusIDs is the ids of the statuses a level gave, nil for none.

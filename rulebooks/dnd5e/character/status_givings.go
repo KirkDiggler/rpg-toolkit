@@ -71,36 +71,91 @@ func clericUses(scores shared.AbilityScores) int {
 	return max(1, scores.Modifier(abilities.WIS))
 }
 
-// compileStatuses is what a new character holds: its class's level-1 grant
-// statuses, the status of its chosen fighting style, its domain's reaction
-// with its uses, and what every combatant holds ([status.FreeReactions]). scores are
-// the character's final ability scores. During the statuses wave the
-// character is also given the matching conditions ([Draft.compileConditions]);
-// those go when the readers flip.
-func (d *Draft) compileStatuses(scores shared.AbilityScores) ([]status.Data, error) {
+// StatusesAtLevelInput names a character by what decides the statuses it
+// holds: its class, its level in that class, its subclass (a cleric's domain
+// gives its reaction), its fighting style if it chose one, and its final
+// ability scores (a domain reaction's uses are sized by Wisdom).
+type StatusesAtLevelInput struct {
+	// Class is the character's class. Required.
+	Class classes.Class
+	// Level is its level in Class, 1 through 20.
+	Level int
+	// Subclass is its subclass, or empty; only a cleric's domain changes
+	// what it holds.
+	Subclass classes.Subclass
+	// FightingStyle is its chosen fighting style, or nil.
+	FightingStyle *fightingstyles.FightingStyle
+	// Scores are its final ability scores.
+	Scores shared.AbilityScores
+}
+
+// StatusesAtLevelOutput is what such a character holds, as it is saved.
+type StatusesAtLevelOutput struct {
+	// Statuses are held in the order they are given: creation's, then each
+	// level's from 2 up.
+	Statuses []status.Data
+}
+
+// StatusesAtLevel is what a character of in's class, subclass, style and
+// scores holds at in.Level, made the way the rules make it: what creation
+// gives at level 1 (its class's level-1 grant statuses, the chosen fighting
+// style's status, a Light or Tempest cleric's reaction with its uses, and
+// what every combatant holds, [status.FreeReactions]), then what each level
+// from 2 up gives ([Character.Advance]'s statuses), each held once. Creation
+// calls it at level 1, so a host's fixture and a created sheet cannot say
+// different things. It needs no event bus and changes nothing.
+//
+// Errors: a nil input or a level outside 1..20 (CodeInvalidArgument), an
+// unknown fighting style, and a giving the rulebook refuses (a bug in the
+// grant table, named by its id).
+func StatusesAtLevel(in *StatusesAtLevelInput) (*StatusesAtLevelOutput, error) {
+	if in == nil {
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "no character to say the statuses of")
+	}
+	if in.Level < 1 || in.Level > 20 {
+		return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "level %d is not 1 through 20", in.Level)
+	}
+	held, err := bornHolding(in)
+	if err != nil {
+		return nil, err
+	}
+	for level := 2; level <= in.Level; level++ {
+		gained, err := statusesGained(held, classes.GetGrantsGainedAtLevel(in.Class, level))
+		if err != nil {
+			return nil, err
+		}
+		held = append(held, gained...)
+	}
+	return &StatusesAtLevelOutput{Statuses: held}, nil
+}
+
+// bornHolding is what a new character holds at level 1: its class's level-1
+// grant statuses, the status of its chosen fighting style, its domain's
+// reaction with its uses, and what every combatant holds.
+func bornHolding(in *StatusesAtLevelInput) ([]status.Data, error) {
 	givings := make([]classes.StatusRef, 0)
-	for _, grant := range classes.GetGrantsForLevel(d.class, 1) {
+	for _, grant := range classes.GetGrantsForLevel(in.Class, 1) {
 		givings = append(givings, grant.Statuses...)
 	}
 
-	if style := d.GetFightingStyleSelection(); style != nil {
-		id, ok := fightingstyles.StatusID(*style)
+	if in.FightingStyle != nil {
+		id, ok := fightingstyles.StatusID(*in.FightingStyle)
 		if !ok {
-			return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "unknown fighting style: %s", *style)
+			return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "unknown fighting style: %s", *in.FightingStyle)
 		}
 		givings = append(givings, classes.StatusRef{ID: id})
 	}
 
-	if d.class == classes.Cleric {
-		switch d.subclass {
+	if in.Class == classes.Cleric {
+		switch in.Subclass {
 		case classes.LightDomain:
 			givings = append(givings, classes.StatusRef{
-				ID: refs.Features.WardingFlare().ID, With: map[string]any{status.NumberUses: clericUses(scores)},
+				ID: refs.Features.WardingFlare().ID, With: map[string]any{status.NumberUses: clericUses(in.Scores)},
 			})
 		case classes.TempestDomain:
 			// No save DC: Wrath reads its holder's own from the event.
 			givings = append(givings, classes.StatusRef{
-				ID: refs.Features.WrathOfTheStorm().ID, With: map[string]any{status.NumberUses: clericUses(scores)},
+				ID: refs.Features.WrathOfTheStorm().ID, With: map[string]any{status.NumberUses: clericUses(in.Scores)},
 			})
 		}
 	}
@@ -114,4 +169,34 @@ func (d *Draft) compileStatuses(scores shared.AbilityScores) ([]status.Data, err
 		return nil, err
 	}
 	return withoutHeld(nil, given), nil
+}
+
+// statusesGained gives the statuses grants name, from the rulebook's
+// statuses, leaving out any held already holds. It fails on bad content and
+// changes nothing.
+func statusesGained(held []status.Data, grants []classes.Grant) ([]status.Data, error) {
+	givings := make([]classes.StatusRef, 0)
+	for _, grant := range grants {
+		givings = append(givings, grant.Statuses...)
+	}
+	given, err := giveStatuses(givings)
+	if err != nil {
+		return nil, err
+	}
+	return withoutHeld(held, given), nil
+}
+
+// compileStatuses is what a new character holds: [StatusesAtLevel] at level
+// 1. scores are the character's final ability scores. During the statuses
+// wave the character is also given the matching conditions
+// ([Draft.compileConditions]); those go when the readers flip.
+func (d *Draft) compileStatuses(scores shared.AbilityScores) ([]status.Data, error) {
+	out, err := StatusesAtLevel(&StatusesAtLevelInput{
+		Class: d.class, Level: 1, Subclass: d.subclass,
+		FightingStyle: d.GetFightingStyleSelection(), Scores: scores,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out.Statuses, nil
 }
