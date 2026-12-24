@@ -206,7 +206,7 @@ func (s *CourierPauseTestSuite) TestAnApplyStepsStatusComesFromTheApplyingStatus
 }
 
 // worldToughened is Toughened on a world's list, refused when given again.
-const worldToughened = "world:toughened"
+const worldToughened = "toughened"
 
 // TestAWorldStatusGivesLoadsAndRefusesThroughAGiving: a status on the world's
 // list (status.GameInput.World) is given, loads from the saved
@@ -215,8 +215,7 @@ const worldToughened = "world:toughened"
 func (s *GiveStatusStatusesTestSuite) TestAWorldStatusGivesLoadsAndRefusesThroughAGiving() {
 	var site map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site,
-		World: map[string]json.RawMessage{worldToughened: json.RawMessage(toughenedBlock("refused"))}})
+	game, err := shapesGame(site, map[string]json.RawMessage{worldToughened: json.RawMessage(toughenedBlock("refused"))})
 	s.Require().NoError(err)
 	s.scenes.game = game
 

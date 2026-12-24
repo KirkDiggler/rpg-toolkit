@@ -46,7 +46,7 @@ func (s *EffectGiveRoundsTestSuite) SetupTest() {
 		ID: bullsID, Status: json.RawMessage(bullsBlock), Until: &status.Until{Rounds: 3},
 	})
 	s.Require().NoError(err)
-	site, err := json.Marshal(compiled.Site)
+	site, err := json.Marshal(compiled.Statuses)
 	s.Require().NoError(err)
 	s.scenes.game = s.scenes.gameOf(string(site))
 	s.fixtures = &ActivationTestSuite{}
@@ -119,7 +119,7 @@ func (s *EffectGiveRoundsTestSuite) TestAThingsRoundsAreTheGivingsCountAndItsLap
 func (s *EffectGiveRoundsTestSuite) TestAThingsRoundsEndAStatusWithNoRoundsOfItsOwn() {
 	compiled, err := status.CompileStatus(&status.CompileInput{ID: bullsID, Status: json.RawMessage(bullsBlock)})
 	s.Require().NoError(err)
-	site, err := json.Marshal(compiled.Site)
+	site, err := json.Marshal(compiled.Statuses)
 	s.Require().NoError(err)
 	s.scenes.game = s.scenes.gameOf(string(site))
 	data := s.fixtures.holder(s.fixtures.tonic(tonicItem, 1))

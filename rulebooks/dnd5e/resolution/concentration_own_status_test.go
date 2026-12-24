@@ -29,7 +29,7 @@ func (s *GiveStatusStatusesTestSuite) ownHoldGame() {
 	for id, words := range ownHoldWords {
 		maps.Copy(site, s.compiled(id, words))
 	}
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	game, err := shapesGame(site, nil)
 	s.Require().NoError(err)
 	s.scenes.game = game
 }

@@ -14,7 +14,7 @@ import (
 func (s *MoveStatusTestSuite) withAsleep() {
 	compiled, err := status.CompileStatus(&status.CompileInput{ID: "asleep", Status: json.RawMessage(asleepSiteStatus)})
 	s.Require().NoError(err)
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: compiled.Site})
+	game, err := shapesGame(compiled.Statuses, nil)
 	s.Require().NoError(err)
 	s.game = game
 }

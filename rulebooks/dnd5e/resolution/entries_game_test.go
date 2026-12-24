@@ -158,10 +158,21 @@ func (s *EntriesGameTestSuite) TestEveryEntryTakingAGameLoadsTheStatusesHeld() {
 			} else {
 				s.Require().NoError(legacy, "no game runs legacy and ignores statuses: not even loaded")
 			}
+			if unknown := call(s, s.game); readsHitPointsUnloaded[name] {
+				// ROOT FINDING (f1cf0c81): the load is inert, but the sheet's
+				// limits ([status.Game.ReadLimits], its maximum hit points)
+				// still refuse a held id the game does not have, so a long
+				// rest by a creature holding a gone world status fails.
+				s.Require().ErrorIs(unknown, status.ErrNotInGame,
+					"the root's limits read refuses an id the game does not have, though its load is inert")
+			} else {
+				s.Require().NoError(unknown, "with the game an id nobody has loads inert, never refusing its holder")
+			}
+			s.saved = misfitBlessed
 			err := call(s, s.game)
 			s.Require().ErrorIs(err, ErrBadParticipant,
-				"with the game a statuses-only cast loads them, and an unknown status is refused by name")
-			s.ErrorContains(err, "nobody_wrote_this")
+				"with the game a statuses-only cast loads them, and a rulebook status that no longer fits is refused by name")
+			s.ErrorContains(err, "blessed")
 		})
 	}
 }

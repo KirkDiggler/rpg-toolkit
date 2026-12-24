@@ -38,13 +38,13 @@ func (s *RollStatusTestSuite) SetupTest() {
 	} {
 		out, err := status.CompileStatus(&status.CompileInput{ID: id, Status: json.RawMessage(words)})
 		s.Require().NoError(err)
-		for k, v := range out.Site {
+		for k, v := range out.Statuses {
 			site[k] = v
 		}
 	}
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	game, err := shapesGame(site, nil)
 	s.Require().NoError(err)
-	s.game = game
+	s.game, s.h.game = game, game
 }
 
 // TestATableSaveHearsWhatTheSaverHolds: holding steady, the save keeps the

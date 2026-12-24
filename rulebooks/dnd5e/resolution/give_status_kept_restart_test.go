@@ -20,8 +20,8 @@ func (s *GiveStatusStatusesTestSuite) withHeld() {
 	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
 	out, err := status.CompileStatus(&status.CompileInput{ID: "held", Status: json.RawMessage(heldWords), Until: &status.Until{Rounds: 2}})
 	s.Require().NoError(err)
-	maps.Copy(site, out.Site)
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	maps.Copy(site, out.Statuses)
+	game, err := shapesGame(site, nil)
 	s.Require().NoError(err)
 	s.scenes.game = game
 }

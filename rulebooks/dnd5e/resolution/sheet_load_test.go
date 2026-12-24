@@ -128,10 +128,10 @@ func (s *ActivateStatusTestSuite) TestASiteStatusRaisingMaximumHitPointsIsReadEv
 	compiled, err := status.CompileStatus(&status.CompileInput{ID: "feasted",
 		Status: json.RawMessage(`{"name":"Feasted","changes":[{"max_hit_points":5}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`)})
 	s.Require().NoError(err)
-	for id, raw := range compiled.Site {
+	for id, raw := range compiled.Statuses {
 		site[id] = raw
 	}
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	game, err := shapesGame(site, nil)
 	s.Require().NoError(err)
 
 	plain := s.loaded(game, s.scene(s.inCombat())...)

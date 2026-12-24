@@ -57,8 +57,8 @@ func (s *ActivateStatusTestSuite) TestAThingsStatusShowsItsWordsWhenGivenAndWhen
 	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
 	compiled, err := status.CompileStatus(&status.CompileInput{ID: "ponder", Status: json.RawMessage(ponderBlock), AllowUnreleased: true})
 	s.Require().NoError(err)
-	maps.Copy(site, compiled.Site)
-	s.scenes.game, err = status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	maps.Copy(site, compiled.Statuses)
+	s.scenes.game, err = shapesGame(site, nil)
 	s.Require().NoError(err)
 	words := []WhenGivenDone{
 		{Kind: status.WhenGivenFadeOut, ForCaller: true},

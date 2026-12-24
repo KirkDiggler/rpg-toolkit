@@ -39,7 +39,7 @@ func (s *GiveStatusStatusesTestSuite) toughenedGame(block string) *status.Game {
 	var site map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
 	maps.Copy(site, s.compiled(toughenedID, block))
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	game, err := shapesGame(site, nil)
 	s.Require().NoError(err)
 	s.scenes.game = game
 	return game
@@ -208,7 +208,7 @@ func (s *EffectGiveRoundsTestSuite) toughTonic(itemID, block string) magicitems.
 func (s *EffectGiveRoundsTestSuite) toughHolder(written, block string) (*character.Data, *status.Game) {
 	compiled, err := status.CompileStatus(&status.CompileInput{ID: bullsID, Status: json.RawMessage(block), AllowUnreleased: true})
 	s.Require().NoError(err)
-	site, err := json.Marshal(compiled.Site)
+	site, err := json.Marshal(compiled.Statuses)
 	s.Require().NoError(err)
 	s.scenes.game = s.scenes.gameOf(string(site))
 	data := s.fixtures.holder(s.toughTonic("tonic-a", written), s.toughTonic("tonic-b", written))

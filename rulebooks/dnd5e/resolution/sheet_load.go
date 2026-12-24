@@ -19,9 +19,9 @@ import (
 // to read its statuses in ([character.Character.ReadStatusesIn],
 // [monster.Monster.ReadStatusesIn]) before anything asks it: whether it
 // can act, its slots and capacity ([combat.CanPay], the abilities it may
-// use, the Dodge's spend), its maximum hit points. A site's status
+// use, the Dodge's spend), its maximum hit points. A world status
 // (asleep, say) only the call's game can read; a sheet left without it
-// reads the rulebook's alone and fails closed on a site's status
+// reads the rulebook's alone and fails closed on a world status
 // ([status.ErrNotInGame]). With no game (the legacy path) nothing is set.
 // TestEverySheetIsLoadedThroughTheOneLoader keeps a new load site from
 // going around it.

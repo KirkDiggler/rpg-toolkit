@@ -60,7 +60,7 @@ func (s *PreviewTestSuite) TestTheTargetsOfferLeavesTheModeUnsettled() {
 	var site map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(previewSite), &site))
 	s.Require().NoError(json.Unmarshal([]byte(previewFlareSite), &site))
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	game, err := shapesGame(site, nil)
 	s.Require().NoError(err)
 	s.game = game
 

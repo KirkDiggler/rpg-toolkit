@@ -81,6 +81,7 @@ func (s *CourierHeldTestSuite) hero(saved ...status.Data) *character.Data {
 }
 
 func (s *CourierHeldTestSuite) resolve(machine Machine, game *status.Game, cast ...Participant) (*Output, error) {
+	s.Empty(unknownHeld(game, cast, nil), "a scene holds an id the game does not have")
 	return Resolve(s.ctx, &Input{
 		World:        s.scenes.world(),
 		Participants: cast,
@@ -122,10 +123,18 @@ func (s *CourierHeldTestSuite) TestAFailedCallWritesNothing() {
 	s.Nil(out, "a failed call hands back no sheets, so the change is dropped")
 }
 
-func (s *CourierHeldTestSuite) TestAStatusTheGameDoesNotHaveFailsTheLoad() {
-	_, err := s.resolve(&heldProbe{}, s.game, Participant{Character: s.hero(status.Data{ID: "nope"})})
+// TestAStatusTheGameDoesNotHaveLoadsInert: an id nobody has loads inert
+// (gone) and the call goes on, the status carried as saved; a rulebook
+// status that no longer fits what it was saved with still fails the load,
+// naming the holder and the status.
+func (s *CourierHeldTestSuite) TestAStatusTheGameDoesNotHaveLoadsInert() {
+	out, err := s.resolve(&heldProbe{}, s.game, Participant{Character: s.hero(status.Data{ID: "nope"})})
+	s.Require().NoError(err)
+	s.Empty(out.DirtyCharacters, "the inert status is carried as saved")
+
+	_, err = s.resolve(&heldProbe{}, s.game, Participant{Character: s.hero(misfitBlessed)})
 	s.Require().ErrorIs(err, ErrBadParticipant)
-	s.ErrorContains(err, `"nope"`)
+	s.ErrorContains(err, `"blessed"`)
 	s.ErrorContains(err, heroID)
 }
 

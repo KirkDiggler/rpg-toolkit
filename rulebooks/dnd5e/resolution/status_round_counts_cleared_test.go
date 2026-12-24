@@ -19,7 +19,7 @@ func (s *BoundaryStatusesTestSuite) drunkTwoCounts(more map[string]json.RawMessa
 			`"maintenance":[{"ends_on":"rest"},` + afterCoffee + `]}`),
 	})
 	s.Require().NoError(err)
-	raw, err := json.Marshal(compiled.Site)
+	raw, err := json.Marshal(compiled.Statuses)
 	s.Require().NoError(err)
 	site := map[string]json.RawMessage{}
 	s.Require().NoError(json.Unmarshal(raw, &site))

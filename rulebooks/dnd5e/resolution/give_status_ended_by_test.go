@@ -21,7 +21,7 @@ func (s *GiveStatusStatusesTestSuite) TestAStatusAGivingEndsIsToldWhichGivingEnd
 	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
 	maps.Copy(site, s.compiled("site-poison", poisoned))
 	maps.Copy(site, s.compiled("lifted", lifted))
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	game, err := shapesGame(site, nil)
 	s.Require().NoError(err)
 	s.scenes.game = game
 

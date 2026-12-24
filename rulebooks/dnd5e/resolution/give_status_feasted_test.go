@@ -22,7 +22,7 @@ func (s *GiveStatusStatusesTestSuite) TestAStatusThatRaisesTheMaximumHealsIntoIt
 	var site map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
 	maps.Copy(site, s.compiled("feasted", feastedWords))
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	game, err := shapesGame(site, nil)
 	s.Require().NoError(err)
 	s.scenes.game = game
 	party := s.party(nil)
@@ -49,7 +49,7 @@ func (s *GiveStatusStatusesTestSuite) feastGame(words string) *status.Game {
 	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
 	maps.Copy(site, s.compiled("feasted", words))
 	maps.Copy(site, s.compiled("hush", ownHoldWords["hush"]))
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	game, err := shapesGame(site, nil)
 	s.Require().NoError(err)
 	s.scenes.game = game
 	return game

@@ -60,7 +60,7 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 		return nil, fmt.Errorf("%w: status %q names no library to give it from", ErrBadStatusLibrary, in.refusalName())
 	}
 	refuse := func(word string) error {
-		return fmt.Errorf("%w: status %q: %s is the legacy path's; on the statuses path a site's statuses come from the Game",
+		return fmt.Errorf("%w: status %q: %s is the legacy path's; on the statuses path an author's statuses come from the world's list in the Game",
 			ErrBadAction, in.refusalName(), word)
 	}
 	switch {
@@ -82,11 +82,8 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 	given, err := game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(m.linked)})
 	if err != nil {
 		if !game.Has(in.StatusID) {
-			if status.IsWorldID(in.StatusID) {
-				// gone from the world's list: the root's words say so
-				return nil, fmt.Errorf("%w: %w", ErrUnknownStatus, err)
-			}
-			return nil, fmt.Errorf("%w: %q", ErrUnknownStatus, in.StatusID)
+			// not on the world's list: the root's words say so
+			return nil, fmt.Errorf("%w: %w", ErrUnknownStatus, err)
 		}
 		return nil, fmt.Errorf("%w: %w", ErrBadAction, err)
 	}

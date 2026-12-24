@@ -122,7 +122,7 @@ func (s *courierScenes) SetupTest() {
 func (s *courierScenes) gameOf(site string) *status.Game {
 	var written map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(site), &written))
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: written})
+	game, err := shapesGame(written, nil)
 	s.Require().NoError(err)
 	return game
 }
@@ -130,12 +130,15 @@ func (s *courierScenes) gameOf(site string) *status.Game {
 // scene is the test barbarian's sheet.
 func (s *courierScenes) scene() *character.Data { return s.scenes.barbarian() }
 
-// member is the test barbarian as id, holding saved.
+// member is the test barbarian as id, holding saved, each an id the
+// scene's game has unless a test means it not to ([unknownHeld]).
 func (s *courierScenes) member(id string, saved ...status.Data) Participant {
 	data := s.scenes.barbarian()
 	data.ID = id
 	data.Statuses = saved
-	return Participant{Character: data}
+	p := Participant{Character: data}
+	s.Empty(unknownHeld(s.game, []Participant{p}, nil), "a scene holds an id the game does not have")
+	return p
 }
 
 // world is a room holding the hero, the ally and the cleric.
@@ -175,6 +178,7 @@ func (s *courierScenes) resolve(machine Machine, cast ...Participant) (*Output, 
 }
 
 func (s *courierScenes) resolveWith(machine Machine, roller dice.Roller, cast ...Participant) (*Output, error) {
+	s.Empty(unknownHeld(s.game, cast, nil), "a scene holds an id the game does not have")
 	return s.recordable(Resolve(s.ctx, &Input{
 		World:        s.world(),
 		Participants: cast,
@@ -452,3 +456,29 @@ func heldNames(held status.Held) []string {
 	}
 	return names
 }
+
+// shapesGame is the rulebook's game with shapes beside it, written in the
+// rules' own shape ([status.Game.WithShapes]: a test's statuses no
+// author's words say), and world as the world's list when it is not nil.
+//
+// The world's list is joined last: [status.Game.WithShapes] re-lists a
+// game's world from the entries it kept, so a list joined first loses
+// the entries the rulebook's names left out, and with them the clash a
+// held copy of one loads inert as (root f1cf0c81).
+func shapesGame(shapes, world map[string]json.RawMessage) (*status.Game, error) {
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
+	if err != nil {
+		return nil, err
+	}
+	if game, err = game.WithShapes(shapes); err != nil {
+		return nil, err
+	}
+	return game.WithWorld(world)
+}
+
+// misfitBlessed is the rulebook's blessed saved with a pool it does not
+// declare: a rulebook status that no longer fits what it was saved with,
+// which still fails its holder's load by name. An id nobody has loads
+// inert instead ([status.Game.Load]), so a test proving the load ran
+// holds this.
+var misfitBlessed = status.Data{ID: "blessed", Have: map[string]int{"stale": 1}}

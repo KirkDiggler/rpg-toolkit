@@ -26,7 +26,7 @@ const keptHeldBullsBlock = `{"name":"Bull's strength","kept_by":"giver","changes
 func (s *EffectGiveRoundsTestSuite) keptTonic(block string) *character.Data {
 	compiled, err := status.CompileStatus(&status.CompileInput{ID: bullsID, Status: json.RawMessage(block), AllowUnreleased: true})
 	s.Require().NoError(err)
-	site, err := json.Marshal(compiled.Site)
+	site, err := json.Marshal(compiled.Statuses)
 	s.Require().NoError(err)
 	s.scenes.game = s.scenes.gameOf(string(site))
 	given, err := features.GiveStatus(&features.GiveStatusInput{

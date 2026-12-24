@@ -96,7 +96,7 @@ func passedOn(gone goneRecord, all []goneRecord) (goneRecord, bool) {
 
 // ownSpellGone is the status the hold gone kept up, when it is its keeper's
 // own and ended under the hold's link in this call: a status that keeps
-// itself up by concentrating (a site's status with concentration among its
+// itself up by concentrating (a world status with concentration among its
 // maintenance). Its keeper's hold ends members_empty because that status
 // ended, so the break is told with that status's own reason (the giving
 // that ended it, "given_<status>"; its rounds, "expired"), not with the

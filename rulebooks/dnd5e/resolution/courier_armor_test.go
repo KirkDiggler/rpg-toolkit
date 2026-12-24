@@ -264,10 +264,10 @@ func (s *CourierArmorTestSuite) TestTheProjectionOfAConditionSheetIsUnchanged() 
 // difference; one that does not beat it adds nothing (bench Example_live's
 // unarmored defense written as a formula).
 func (s *CourierArmorTestSuite) TestABaseThatWinsIsTheDifference() {
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: map[string]json.RawMessage{
+	game, err := shapesGame(map[string]json.RawMessage{
 		"tough_hide": json.RawMessage(`{"again": "ignore", "effects": [{"name": "hide", "on": ["armor_class"],
 			"when": [{"armored": ["no"]}], "do": [{"kind": "base", "amount": 10, "amount_from": ["dex_mod", "con_mod"]}]}]}`),
-	}})
+	}, nil)
 	s.Require().NoError(err)
 	s.game = game
 
@@ -284,7 +284,8 @@ func (s *CourierArmorTestSuite) TestABaseThatWinsIsTheDifference() {
 }
 
 // The projection hands its game to the attach: a held status loads there
-// (shield of faith counts), and one the game cannot load refuses the
+// (shield of faith counts); an id nobody has loads inert and counts for
+// nothing; and a rulebook status that no longer fits refuses the
 // projection, naming the participant and the status, instead of being
 // skipped. With no game the projection is legacy and the status is carried
 // untouched.
@@ -294,11 +295,16 @@ func (s *CourierArmorTestSuite) TestTheProjectionLoadsHeldStatusesFromItsGame() 
 	s.Require().NoError(err)
 	s.Equal(14, out.ArmorClass.Total, "12 + shield of faith's 2: the status loaded")
 
-	_, err = ProjectCharacter(s.ctx, &ProjectCharacterInput{
+	out, err = ProjectCharacter(s.ctx, &ProjectCharacterInput{
 		Character: s.armorBarbarian(status.Data{ID: "no_such_status"}), Game: s.game})
+	s.Require().NoError(err, "an id nobody has loads inert")
+	s.Equal(12, out.ArmorClass.Total, "and counts for nothing")
+
+	_, err = ProjectCharacter(s.ctx, &ProjectCharacterInput{
+		Character: s.armorBarbarian(misfitBlessed), Game: s.game})
 	s.Require().ErrorIs(err, ErrBadParticipant)
 	s.Contains(err.Error(), heroID)
-	s.Contains(err.Error(), "no_such_status")
+	s.Contains(err.Error(), "blessed")
 
 	out, err = ProjectCharacter(s.ctx, &ProjectCharacterInput{
 		Character: s.armorBarbarian(status.Data{ID: "shield_of_faith", Link: "sof#1"})})

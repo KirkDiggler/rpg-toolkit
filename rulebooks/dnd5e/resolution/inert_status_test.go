@@ -21,10 +21,10 @@ import (
 const (
 	// worldDazed is Dazed on a world's list: disadvantage on its holder's
 	// attacks, so a strike by her takes the lower die.
-	worldDazed      = "world:dazed"
+	worldDazed      = "dazed"
 	worldDazedBlock = `{"name":"Dazed","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 	// worldMoved is a world status that ends when its holder is relocated.
-	worldMoved      = "world:moved"
+	worldMoved      = "moved"
 	worldMovedBlock = `{"name":"Moved","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"relocated"}],"again":"refused"}`
 	// brokenBlock is an entry that does not compile.
 	brokenBlock = `{"name":"Broken","changes":[{"fly":1}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
@@ -44,7 +44,7 @@ func (s *courierScenes) worldGameOf(site string, world map[string]string) *statu
 	for id, block := range world {
 		list[id] = json.RawMessage(block)
 	}
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: written, World: list})
+	game, err := shapesGame(written, list)
 	s.Require().NoError(err)
 	return game
 }
@@ -56,13 +56,16 @@ type inertCase struct {
 	saved status.Data
 }
 
-// inertCases are id's three inert loads, by reason, given block as the
-// entry that plays.
+// inertCases are id's inert loads, by reason, given block as the entry
+// that plays: gone, broken and changed; and a clash, a held copy of a
+// world entry whose name the rulebook has since taken (blessed) that does
+// not fit the rulebook's.
 func inertCases(id, block string) map[status.InertReason]inertCase {
 	return map[status.InertReason]inertCase{
 		status.InertGone:    {world: map[string]string{}, saved: status.Data{ID: id}},
 		status.InertBroken:  {world: map[string]string{id: brokenBlock}, saved: status.Data{ID: id}},
 		status.InertChanged: {world: map[string]string{id: block}, saved: status.Data{ID: id, Have: staleCount}},
+		status.InertClash:   {world: map[string]string{"blessed": block}, saved: status.Data{ID: "blessed", Have: staleCount}},
 	}
 }
 
@@ -146,7 +149,7 @@ func (s *GiveStatusStatusesTestSuite) TestAGivingOfAGoneOrBrokenWorldStatusIsRef
 		_, err := s.give(GiveStatusInput{Member: heroID, StatusID: worldDazed, ApplicationID: "dazed-1", Chosen: chosen}, s.party(nil)...)
 		s.Require().ErrorIs(err, ErrUnknownStatus)
 		s.Require().ErrorIs(err, status.ErrNotInGame)
-		s.ErrorContains(err, `no status called "world:dazed" on the world's list`)
+		s.ErrorContains(err, `no status called "dazed" on the world's list`)
 
 		s.scenes.game = s.scenes.worldGameOf(string(written), map[string]string{worldDazed: brokenBlock})
 		_, err = s.give(GiveStatusInput{Member: heroID, StatusID: worldDazed, ApplicationID: "dazed-1", Chosen: chosen}, s.party(nil)...)
@@ -197,7 +200,7 @@ func (s *EffectGiveRoundsTestSuite) TestAThingNamingAGoneOrBrokenWorldStatusIsRe
 		world map[string]json.RawMessage
 		want  string
 	}{
-		"gone":   {world: nil, want: `no status called "world:toughened" on the world's list`},
+		"gone":   {world: nil, want: `no status called "toughened" on the world's list`},
 		"broken": {world: map[string]json.RawMessage{worldToughened: json.RawMessage(brokenBlock)}, want: "fly: not a change"},
 	} {
 		s.Run(name, func() {

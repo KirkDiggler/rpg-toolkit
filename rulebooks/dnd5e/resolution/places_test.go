@@ -111,6 +111,7 @@ func (s *PlacesTestSuite) placesWorld(hero spatial.Position, areas ...encounter.
 
 // run resolves machine over cast in world, with places standing.
 func (s *PlacesTestSuite) run(machine Machine, roller dice.Roller, world encounter.EncounterData, places []Place, cast ...Participant) (*Output, error) {
+	s.Empty(unknownHeld(s.game, cast, places), "a scene holds an id the game does not have")
 	return s.recordable(Resolve(s.ctx, &Input{
 		World: world, Participants: cast, Places: places, Machine: machine, Game: s.game,
 		Capabilities: encounter.Capabilities{
@@ -553,7 +554,7 @@ func (s *PlacesTestSuite) TestAPlaceIsNamedOnceAndIsNoParticipant() {
 func (s *MoveStatusTestSuite) TestAnAskedStepRaisesNoOccupantEventUntilItLands() {
 	var site map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(placesSite), &site))
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	game, err := shapesGame(site, nil)
 	s.Require().NoError(err)
 	s.game = game
 	world := s.stepWorld()

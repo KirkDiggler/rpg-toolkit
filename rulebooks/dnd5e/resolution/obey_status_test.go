@@ -22,7 +22,7 @@ func (s *GiveStatusStatusesTestSuite) TestAGrovelEndsAStatusThatEndsWhenProneIsG
 	var site map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
 	maps.Copy(site, s.compiled("bowed", `{"name":"Bowed","maintenance":[{"concentration":"constitution"},{"ends_when_given":"prone"}],"again":"refused"}`))
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	game, err := shapesGame(site, nil)
 	s.Require().NoError(err)
 	s.scenes.game = game
 	bowed, err := s.give(GiveStatusInput{Member: heroID, SourceID: heroID, StatusID: "bowed", ApplicationID: "b-1"}, s.party(nil)...)

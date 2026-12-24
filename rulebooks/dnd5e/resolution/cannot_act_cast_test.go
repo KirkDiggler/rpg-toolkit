@@ -58,10 +58,10 @@ func (s *CastStatusTestSuite) TestAnAsleepCasterCannotPayForACast() {
 	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
 	compiled, err := status.CompileStatus(&status.CompileInput{ID: "asleep", Status: json.RawMessage(asleepSiteStatus)})
 	s.Require().NoError(err)
-	for id, raw := range compiled.Site {
+	for id, raw := range compiled.Statuses {
 		site[id] = raw
 	}
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	game, err := shapesGame(site, nil)
 	s.Require().NoError(err)
 	s.scenes.game = game
 

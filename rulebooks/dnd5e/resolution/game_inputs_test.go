@@ -45,15 +45,17 @@ func (s *GameInputsTestSuite) blessed() Participant {
 	return Participant{Character: data}
 }
 
-// unknown is the hero holding a status no game has, as a participant.
+// unknown is the hero holding a rulebook status that no longer fits what
+// it was saved with ([misfitBlessed]), as a participant: only a load can
+// refuse it. (An id no game has loads inert, and proves nothing.)
 func (s *GameInputsTestSuite) unknown() Participant {
 	data := s.scenes.barbarian()
-	data.Statuses = []status.Data{{ID: "nobody_wrote_this"}}
+	data.Statuses = []status.Data{misfitBlessed}
 	return Participant{Character: data}
 }
 
 // TestParticipation holds Participation to loading what is held, not only
-// to accepting a game: a status the game does not know is refused by name,
+// to accepting a game: a status that no longer fits is refused by name,
 // which only a load can find, and with no game it is not loaded at all.
 func (s *GameInputsTestSuite) TestParticipation() {
 	out, err := Participation(s.ctx, &ParticipationInput{Participants: []Participant{s.blessed()}, Game: s.game})
@@ -62,7 +64,7 @@ func (s *GameInputsTestSuite) TestParticipation() {
 
 	_, err = Participation(s.ctx, &ParticipationInput{Participants: []Participant{s.unknown()}, Game: s.game})
 	s.Require().ErrorIs(err, ErrBadParticipant)
-	s.ErrorContains(err, "nobody_wrote_this")
+	s.ErrorContains(err, "blessed")
 
 	_, err = Participation(s.ctx, &ParticipationInput{Participants: []Participant{s.unknown()}})
 	s.Require().NoError(err, "no game runs legacy and ignores statuses")

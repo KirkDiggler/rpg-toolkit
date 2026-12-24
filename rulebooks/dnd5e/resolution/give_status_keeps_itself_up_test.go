@@ -31,7 +31,7 @@ func (s *GiveStatusStatusesTestSuite) TestAStatusThatKeepsItselfUpIsGivenUnderIt
 	maps.Copy(site, s.compiled("song", selfSong))
 	maps.Copy(site, s.compiled("tune", selfTune))
 	maps.Copy(site, s.compiled("fed", fedWords))
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	game, err := shapesGame(site, nil)
 	s.Require().NoError(err)
 	s.scenes.game = game
 
