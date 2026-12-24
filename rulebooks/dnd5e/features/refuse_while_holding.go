@@ -4,6 +4,7 @@
 package features
 
 import (
+	"encoding/json"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
