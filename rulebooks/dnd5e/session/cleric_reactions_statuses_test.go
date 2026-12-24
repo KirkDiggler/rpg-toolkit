@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
@@ -339,6 +340,8 @@ func (s *CastSuite) TestWrathPublicAttackReactPersistsWithoutRepeatingHitOnStatu
 			} else {
 				taken := s.requireTakenBy("wrath_of_the_storm", "Wrath of the Storm")
 				s.Less(taken.Seq, s.firstSeq(encounter.BeatSaved), "the take is told ahead of the save it caused")
+				damageType := map[string]string{"thunder": "thunder", "lightning": "lightning", "thunder-save": "thunder"}[choice]
+				s.requireWrathRow(wrathRow{attacker: "aaron", damageType: damageType, saveMade: choice == "thunder-save", damage: damage})
 			}
 			_, err = s.mgr.React(ctx, in)
 			s.ErrorIs(err, session.ErrNoWindow)
@@ -375,6 +378,7 @@ func (s *CastSuite) TestWrathMonsterTurnReloadResumesWithoutSecondStrikeOnStatus
 	taken := s.requireTakenBy("wrath_of_the_storm", "Wrath of the Storm")
 	s.Less(taken.Seq, s.firstSeq(encounter.BeatSaved), "the take is told ahead of the save it caused")
 	s.requireTriggerTakeConsequence(taken, encounter.BeatSaved, string(encounter.OutcomeStruck))
+	s.requireWrathRow(wrathRow{attacker: "skeleton", damageType: "thunder", damage: 5})
 	s.Nil(s.encounters.byID["sess"].Pause)
 	turn, err := s.mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "cleric"})
 	s.Require().NoError(err)
@@ -411,6 +415,7 @@ func (s *CastSuite) TestWrathAfterSpellAttackRecordsOneCastAndReactionOnStatuses
 	s.Less(taken.Seq, s.firstSeq(encounter.BeatSaved), "the take is told ahead of the save it caused")
 	s.requireTriggerTakeConsequence(taken, encounter.BeatSaved, encounter.BeatCast)
 	s.requireTriggerTakeConsequence(taken, encounter.BeatSaved, string(encounter.OutcomeStruck))
+	s.requireWrathRow(wrathRow{attacker: "aaron", damageType: "lightning", damage: 2})
 }
 
 // TestAWalkThatPausesOnItsSecondReactionTellsBothOnStatuses is
@@ -722,6 +727,99 @@ func (s *CastSuite) TestAWalkersWrathReadsAfterTheHitAndBeforeItsSaveOnStatuses(
 	s.Require().NoError(err)
 	taken := s.requireTakenBy("wrath_of_the_storm", "Wrath of the Storm")
 	s.requireTriggerTakeConsequence(taken, encounter.BeatSaved, string(encounter.OutcomeStruck))
+	s.requireWrathRow(wrathRow{attacker: "skeleton2", damageType: "thunder", damage: 6})
+}
+
+// wrathRow is what one Wrath of the Storm is expected to have told: on
+// whom, its damage type, whether the attacker's save was made, and the
+// damage it applied.
+type wrathRow struct {
+	attacker, damageType string
+	saveMade             bool
+	damage               int
+}
+
+// requireWrathRow requires the cleric's one Wrath of the Storm told as the
+// legacy path told it, beat after beat: activated (her, the status, on the
+// attacker), the attacker's save (made or not), then the damage applied, in
+// full: on the attacker, the status's ref and title, the damage type, the
+// amount applied and asked, hit points before and after, and the dice that
+// explain it.
+func (s *CastSuite) requireWrathRow(want wrathRow) {
+	s.T().Helper()
+	taken := s.requireTakenBy("wrath_of_the_storm", "Wrath of the Storm")
+	s.Equal(want.attacker, taken.Fields["target"], "the activation names whom it acts on")
+	story := storyBeats(s.T(), s.mgr, "sess", "cleric")
+	at := slices.IndexFunc(story, func(b witnessed) bool { return b.Seq == taken.Seq })
+	s.Require().GreaterOrEqual(at, 0)
+	s.Require().Greater(len(story), at+2, "the save and the damage follow the activation")
+
+	saved := story[at+1]
+	s.Require().Equal(encounter.BeatSaved, saved.Beat, "the save follows the activation")
+	s.Equal(want.attacker, saved.Fields["saver"])
+	s.Equal(want.saveMade, saved.Fields["succeeded"])
+	source, _ := saved.Fields["source"].(map[string]any)
+	s.Equal(status.RefOf("wrath_of_the_storm").String(), source["ref"])
+
+	applied := story[at+2]
+	s.Require().Equal(encounter.BeatActivationResult, applied.Beat, "the damage follows the save")
+	s.Equal("cleric", applied.Fields["actor"])
+	result, _ := applied.Fields["result"].(map[string]any)
+	s.Require().NotNil(result)
+	s.Equal(string(encounter.ResultDamageApplied), result["kind"])
+	s.Equal(want.attacker, result["target"])
+	s.Equal(status.RefOf("wrath_of_the_storm").String(), result["ref"])
+	s.Equal("Wrath of the Storm", result["name"])
+	s.Equal(want.damageType, result["damage_type"])
+	s.EqualValues(want.damage, result["amount"])
+	requested, _ := result["requested"].(float64)
+	s.GreaterOrEqual(int(requested), want.damage, "asked at least what was applied")
+	before, _ := result["before"].(float64)
+	after, _ := result["after"].(float64)
+	s.EqualValues(want.damage, before-after, "before and after differ by the damage")
+	calculation, _ := result["calculation"].(map[string]any)
+	s.Require().NotNil(calculation, "the dice that explain it")
+	components, _ := calculation["components"].([]any)
+	s.NotEmpty(components)
+	s.Len(beatsNamed(story, encounter.BeatActivationResult), 1, "the damage is told once")
+}
+
+// TestAnUnseatedClericsWrathIsToldInFullOnStatuses: with no seat, the
+// fighter's hit on the cleric takes her Wrath of the Storm at once (its
+// first choice, lightning); the story tells it in full, save made or failed.
+func (s *CastSuite) TestAnUnseatedClericsWrathIsToldInFullOnStatuses() {
+	for _, made := range []bool{false, true} {
+		s.Run(map[bool]string{false: "save failed", true: "save made"}[made], func() {
+			saveRoll, damage := 1, 9
+			if made {
+				saveRoll, damage = 20, 4
+			}
+			s.sceneWithAllies(armedFighter("aaron"), []*character.Data{s.tempestSheet()}, 6, 15, saveRoll, 4, 5, 3)
+			s.seats = newFakeSeats()
+			s.onStatuses()
+			attackerHP := s.characters.byID["aaron"].HitPoints
+			_, err := s.mgr.Attack(context.Background(), &session.AttackInput{Session: "sess", Attacker: "aaron", Target: "cleric",
+				DeclarationID: s.attackRow("aaron").ID})
+			s.Require().NoError(err)
+			s.Nil(s.encounters.byID["sess"].Pause, "nobody is asked")
+			s.Equal(attackerHP-damage, s.characters.byID["aaron"].HitPoints)
+			s.requireWrathRow(wrathRow{attacker: "aaron", damageType: "lightning", saveMade: made, damage: damage})
+		})
+	}
+}
+
+// attackRow is member's first available attack row.
+func (s *CastSuite) attackRow(member string) session.Declaration {
+	s.T().Helper()
+	offered, err := s.mgr.Afford(context.Background(), &session.AffordInput{Session: "sess", Member: member})
+	s.Require().NoError(err)
+	for _, row := range offered.Declarations {
+		if row.Verb == session.VerbAttack && row.Available {
+			return row
+		}
+	}
+	s.FailNow("no attack row", member)
+	return session.Declaration{}
 }
 
 // TestAnUnseatedClericsWrathIsTakenAtOnceAndToldOnStatuses: with no seat
@@ -741,6 +839,7 @@ func (s *CastSuite) TestAnUnseatedClericsWrathIsTakenAtOnceAndToldOnStatuses() {
 	taken := s.requireTakenBy("wrath_of_the_storm", "Wrath of the Storm")
 	s.Less(taken.Seq, s.firstSeq(encounter.BeatSaved), "the take is told ahead of the save it caused")
 	s.requireTriggerTakeConsequence(taken, encounter.BeatSaved, string(encounter.OutcomeStruck))
+	s.requireWrathRow(wrathRow{attacker: "skeleton", damageType: "lightning", damage: 5})
 }
 
 // requireWrathChoicesInTheirOwnWords requires a Wrath of the Storm row's two

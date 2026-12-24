@@ -238,15 +238,16 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	}
 
 	// 1a. WHAT WAS TAKEN is told between the beat it answered and what it
-	// caused ([placeTakes]): a take whose save is told after the record
-	// follows the record (3a); every other take caused what the record
-	// tells and is told now, while the sheets still stand as the reactor
-	// took it: a swing that drops her is written in step 2.
-	toldSaved := out.Saved
+	// caused ([placeTakes]): a take that acts on someone, asked a save or
+	// did something follows the record (3a), with its save and results;
+	// every other take caused what the record tells and is told now, while
+	// the sheets still stand as the reactor took it: a swing that drops her
+	// is written in step 2.
+	saved, ended := out.Saved, out.Ended
 	if boundary, ok := out.Outcome.(resolution.BoundaryOutcome); ok {
-		toldSaved = boundary.Saved
+		saved, ended = boundary.Saved, boundary.Ended
 	}
-	first, after := placeTakes(takes, toldSaved)
+	first, after, saved := placeTakes(takes, saved)
 	if err := recordTakes(enc, first); err != nil {
 		return nil, err
 	}
@@ -280,10 +281,6 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	// Dash); a landing that can never be handed any declares
 	// [refusesConcentration]. No landing drops it.
 	told := toldConcentration(out.ConcentrationChecks, out.ConcentrationBreaks)
-	saved, ended := out.Saved, out.Ended
-	if boundary, ok := out.Outcome.(resolution.BoundaryOutcome); ok {
-		saved, ended = boundary.Saved, boundary.Ended
-	}
 	if l.RecordTellsEnded {
 		ended = nil
 	}
@@ -298,6 +295,7 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	// 3a. SAVES ARE TOLD before the endings they caused. Resolution gives
 	// these in roll order, already converted and without concentration saves.
 	// A boundary carries its saves and endings on its outcome, not the output.
+	// A take's own save is told inside it (1a), before what it did.
 	if err := recordTakes(enc, after); err != nil {
 		return nil, unrecorded(err)
 	}

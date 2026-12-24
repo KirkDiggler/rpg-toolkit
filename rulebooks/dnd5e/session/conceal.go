@@ -148,7 +148,7 @@ type stagedCheckOutcome struct {
 	// Takes are the offers the check took on its way (a Guidance an unseated
 	// cleric gave at once), in order, for the verb to tell ahead of the
 	// beat the check lands or the window it poses ([recordTakes]).
-	Takes []resolution.TakenOffer
+	Takes []statusTelling
 }
 
 // resolveStagedCheckPoseable is THE ONE PLACE A CHECK CROSSES TO RESOLUTION

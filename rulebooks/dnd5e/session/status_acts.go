@@ -24,14 +24,39 @@ func (c whenGivenCarried) carries(holder, status string) bool {
 	return c.Status != "" && c.Status == status && slices.Contains(c.Holders, holder)
 }
 
+// statusTelling is one activation a held status's acts are told as: the
+// reactor's own activated beat, then the save and the results it caused,
+// the shape the legacy path told a reaction in ([retaliationUnit]).
+type statusTelling struct {
+	// Actor is whose status it is: who took the offer, or who holds the
+	// status that dealt the damage.
+	Actor string
+	// Ref and Name are the status's ref and title.
+	Ref, Name string
+	// Target is whom it acts on ([resolution.TakenOffer.Target]); empty
+	// when it names nobody (Warding Flare).
+	Target string
+	// Save is the save it asked, folded in by [placeTakes] from the
+	// landing's saves; nil when it asked none in this call.
+	Save *encounter.CastSave
+	// Results are what it did ([resolution.StatusAct.Damage]), in order.
+	Results []encounter.ActivationResult
+}
+
 // checkActs reads every act a held status's step asked for in one
 // resolution call ([resolution.Output.Acts], [resolution.CheckOutput.Acts]),
-// before anything of the call is written, and returns the offers taken, in
-// order, for [recordTakes]. Each kind is landed, known to be landed by
+// before anything of the call is written, and returns what is told of them,
+// in order, for [recordTakes]. Each kind is landed, known to be landed by
 // another route, or refused; none is dropped:
 //
-//   - A TAKEN OFFER ([resolution.TakenOffer]) is returned, to be told as the
-//     reactor's own beat by [recordTakes] where the verb's landing places it.
+//   - A TAKEN OFFER ([resolution.TakenOffer]) opens a telling: the reactor's
+//     own activation, on whom the yes acts.
+//   - DAMAGE A STATUS DEALT ([resolution.StatusAct.Damage]) is a result of
+//     the telling of the take it follows, of the same holder and status, in
+//     this call. With none (the take was heard in an earlier call, and the
+//     damage waited on a save that paused) it is told as a telling of its
+//     own, tied to the same holder and status, on whom it landed: the
+//     encounter has no way to tell a result without its activation.
 //   - A MOVE ([resolution.StatusAct.Move]) is refused: no verb carries out
 //     a move a status directs ([ErrUnlandedAct]).
 //   - WHAT A STATUS DOES WHEN GIVEN (fade out, words, fade in, rounds,
@@ -39,7 +64,7 @@ func (c whenGivenCarried) carries(holder, status string) bool {
 //     verb names (carried), which carries them out itself after its record
 //     ([carryOutTogether]): [Manager.Activate], a thing's status's acts over
 //     [resolution.ActivationOutcome.WhenGiven]; a line's or a state's
-//     giving on statuses, its receivers' acts over
+//     giving, its receivers' acts over
 //     [resolution.GiveStatusReceiverOutcome.WhenGiven]. A heal is applied
 //     to the sheet by the rules themselves and travels on those same lists.
 //     Any other giving's acts (a cast's, whose outcome carries none; a
@@ -47,12 +72,21 @@ func (c whenGivenCarried) carries(holder, status string) bool {
 //     are refused ([ErrUnlandedAct]).
 //
 // Errors: [ErrUnlandedAct].
-func checkActs(carried whenGivenCarried, acts []resolution.StatusAct) ([]resolution.TakenOffer, error) {
-	var takes []resolution.TakenOffer
+func checkActs(carried whenGivenCarried, acts []resolution.StatusAct) ([]statusTelling, error) {
+	var told []statusTelling
 	for _, act := range acts {
 		switch {
 		case act.Taken != nil:
-			takes = append(takes, *act.Taken)
+			told = append(told, statusTelling{Actor: act.Taken.By, Ref: act.Taken.Ref, Name: act.Taken.Name,
+				Target: act.Taken.Target})
+		case act.Damage != nil:
+			at := lastTellingOf(told, act.Holder, act.Damage.Ref)
+			if at < 0 {
+				told = append(told, statusTelling{Actor: act.Holder, Ref: act.Damage.Ref, Name: act.Damage.Name,
+					Target: string(act.Damage.Target)})
+				at = len(told) - 1
+			}
+			told[at].Results = append(told[at].Results, *act.Damage)
 		case act.Move != nil:
 			return nil, fmt.Errorf("%w: %s's %s moves them (%s from %q), and no verb carries out a move a status directs",
 				ErrUnlandedAct, act.Holder, act.Status, act.Move.Policy, act.Move.AnchorID)
@@ -63,59 +97,83 @@ func checkActs(carried whenGivenCarried, acts []resolution.StatusAct) ([]resolut
 				ErrUnlandedAct, act.Holder, act.Status, act.Done.Kind)
 		}
 	}
-	return takes, nil
+	return told, nil
 }
 
-// recordTakes is THE ONE PLACE A TAKEN OFFER IS TOLD: each take, in order,
-// as the reactor's own activated beat, the way the legacy path told a
-// reaction's activation: the reactor, and the offering status by its ref and
-// title, to the activation's audience. Session compiles nothing: who took
-// it and what is told are the rules'. Where in the story it lands is the
-// caller's: after the beat it answers, before what it caused
-// ([placeTakes]).
+// lastTellingOf is the index of the last telling of holder's status ref
+// in told, or -1: the take a damage act follows.
+func lastTellingOf(told []statusTelling, holder, ref string) int {
+	for i := len(told) - 1; i >= 0; i-- {
+		if told[i].Actor == holder && told[i].Ref == ref {
+			return i
+		}
+	}
+	return -1
+}
+
+// recordTakes is THE ONE PLACE WHAT A HELD STATUS DID IS TOLD: each telling,
+// in order, as the reactor's own activation, the way the legacy path told a
+// reaction's ([retaliationUnit]): activated (the reactor, the status by its
+// ref and title, on whom it acts), then the save it asked, then what it did.
+// Session compiles nothing: who, on whom and what are the rules'. Where in
+// the story it lands is the caller's: after the beat it answers, before
+// what it caused ([placeTakes]).
 //
 // Errors: the encounter's refusal of a beat.
-func recordTakes(enc *encounter.Encounter, takes []resolution.TakenOffer) error {
-	for _, taken := range takes {
+func recordTakes(enc *encounter.Encounter, told []statusTelling) error {
+	for _, t := range told {
 		if _, err := enc.RecordActivation(&encounter.RecordActivationInput{
-			Actor:   encounter.MemberID(taken.By),
-			Ability: encounter.ActivationIdentity{Ref: taken.Ref, Name: taken.Name},
+			Actor:   encounter.MemberID(t.Actor),
+			Target:  encounter.MemberID(t.Target),
+			Ability: encounter.ActivationIdentity{Ref: t.Ref, Name: t.Name},
+			Save:    t.Save,
+			Results: t.Results,
 		}); err != nil {
-			return fmt.Errorf("%s's %s taken: %w", taken.By, taken.Name, translate(err))
+			return fmt.Errorf("%s's %s taken: %w", t.Actor, t.Name, translate(err))
 		}
 	}
 	return nil
 }
 
-// placeTakes splits a landing's takes by where each is told: before the
-// verb's own record (first), or after it (after). A take whose save the
-// landing tells after the record ([resolution.SaveToTell.Source]) answered
-// a beat the record tells: Wrath of the Storm answers the hit, so it reads
-// after the hit and before its save. Every other take caused what the
-// record tells (Warding Flare, the swing it hindered) and precedes it.
+// placeTakes splits a landing's tellings by where each is told: before the
+// verb's own record (first), or after it (after), and folds into each the
+// save it asked: the first of the landing's saves its status is the source
+// of ([resolution.SaveToTell.Source]), which is then told inside the
+// telling and not again (the rest are returned, in order).
+//
+// A telling that acts on someone, asked a save or did something answered a
+// beat the record tells: Wrath of the Storm answers the hit, so it reads
+// after the hit, then its save, then its damage. Every other telling caused
+// what the record tells (Warding Flare, the swing it hindered) and
+// precedes it.
 //
 // The record is one call, so a take that answers its first beat and caused
 // its next (a Flare against a spell attack: the cast, then the roll) is told
 // before the whole record: the encounter's cast record carries no take.
-func placeTakes(takes []resolution.TakenOffer, saved []resolution.SaveToTell) (first, after []resolution.TakenOffer) {
-	for _, taken := range takes {
-		if slices.ContainsFunc(saved, func(save resolution.SaveToTell) bool { return save.Source.Ref == taken.Ref }) {
-			after = append(after, taken)
+func placeTakes(told []statusTelling, saved []resolution.SaveToTell) (first, after []statusTelling, rest []resolution.SaveToTell) {
+	rest = slices.Clone(saved)
+	for _, t := range told {
+		if at := slices.IndexFunc(rest, func(save resolution.SaveToTell) bool { return save.Source.Ref == t.Ref }); at >= 0 {
+			save := rest[at].Save
+			t.Save = &save
+			rest = slices.Delete(rest, at, at+1)
+		}
+		if t.Target != "" || t.Save != nil || len(t.Results) != 0 {
+			after = append(after, t)
 			continue
 		}
-		first = append(first, taken)
+		first = append(first, t)
 	}
-	return first, after
+	return first, after, rest
 }
 
-// holdTakes keeps a check's takes on the verb's scope until the verb
-// tells them ([writeScope.tellHeldTakes]) ahead of the beat the check
-// lands, or its commit does.
-func (s *writeScope) holdTakes(takes []resolution.TakenOffer) {
-	s.heldTakes = append(s.heldTakes, takes...)
+// holdTakes keeps a check's tellings on the verb's scope until the verb
+// tells them ([writeScope.tellHeldTakes]): its commit does.
+func (s *writeScope) holdTakes(told []statusTelling) {
+	s.heldTakes = append(s.heldTakes, told...)
 }
 
-// tellHeldTakes tells every take [writeScope.holdTakes] kept, once, into
+// tellHeldTakes tells every telling [writeScope.holdTakes] kept, once, into
 // the verb's encounter ([recordTakes]).
 //
 // Errors: [recordTakes]'s.
@@ -123,7 +181,7 @@ func (s *writeScope) tellHeldTakes() error {
 	if len(s.heldTakes) == 0 || s.enc == nil {
 		return nil
 	}
-	takes := s.heldTakes
+	told := s.heldTakes
 	s.heldTakes = nil
-	return recordTakes(s.enc, takes)
+	return recordTakes(s.enc, told)
 }

@@ -91,35 +91,96 @@ func (s *StatusActsSuite) TestNoActsIsNothingToLand() {
 	s.Empty(takes)
 }
 
+// Refs of the two cleric statuses these tests take.
+const (
+	flareRef = "dnd5e:statuses:warding_flare"
+	wrathRef = "dnd5e:statuses:wrath_of_the_storm"
+)
+
+// wrathDamage is Wrath of the Storm's damage on target, as the courier
+// reports it.
+func wrathDamage(target string, amount int) *encounter.ActivationResult {
+	return &encounter.ActivationResult{Kind: encounter.ResultDamageApplied, Target: encounter.MemberID(target),
+		Ref: wrathRef, Name: "Wrath of the Storm", DamageType: "lightning", Amount: amount, Requested: amount,
+		Before: 20, After: 20 - amount}
+}
+
 // TestTakenOffersAreReturnedInOrderForTheLandingToPlace: a taken offer is
-// not told by [checkActs]; it is handed back, in order, past the acts the
-// verb carries out, for [recordTakes] to tell where the landing places it.
+// not told by [checkActs]; it is handed back as a telling, in order, past
+// the acts the verb carries out, for [recordTakes] to tell where the
+// landing places it, naming whom it acts on.
 func (s *StatusActsSuite) TestTakenOffersAreReturnedInOrderForTheLandingToPlace() {
-	flare := &resolution.TakenOffer{By: "cleric", Ref: "dnd5e:statuses:warding_flare", Name: "Warding Flare"}
-	wrath := &resolution.TakenOffer{By: "cleric", Ref: "dnd5e:statuses:wrath_of_the_storm", Name: "Wrath of the Storm"}
+	flare := &resolution.TakenOffer{By: "cleric", Ref: flareRef, Name: "Warding Flare"}
+	wrath := &resolution.TakenOffer{By: "cleric", Ref: wrathRef, Name: "Wrath of the Storm", Target: "aaron"}
 	carried := whenGivenCarried{Holders: []string{"alice"}, Status: "bulls-strength"}
-	takes, err := checkActs(carried, []resolution.StatusAct{
+	told, err := checkActs(carried, []resolution.StatusAct{
 		{Taken: flare},
 		{Holder: "alice", Status: "bulls-strength", Done: resolution.WhenGivenDone{Kind: status.WhenGivenWords}},
 		{Taken: wrath},
 	})
 	s.Require().NoError(err)
-	s.Equal([]resolution.TakenOffer{*flare, *wrath}, takes)
+	s.Equal([]statusTelling{
+		{Actor: "cleric", Ref: flareRef, Name: "Warding Flare"},
+		{Actor: "cleric", Ref: wrathRef, Name: "Wrath of the Storm", Target: "aaron"},
+	}, told)
 }
 
-// TestATakeWhoseSaveIsToldAfterTheRecordFollowsIt: a take whose own save
-// is told after the record answered the record's beat (Wrath, the hit) and
-// follows it; any other take (Flare) caused the record's beat and precedes it.
-func (s *StatusActsSuite) TestATakeWhoseSaveIsToldAfterTheRecordFollowsIt() {
-	flare := resolution.TakenOffer{By: "cleric", Ref: "dnd5e:statuses:warding_flare", Name: "Warding Flare"}
-	wrath := resolution.TakenOffer{By: "cleric", Ref: "dnd5e:statuses:wrath_of_the_storm", Name: "Wrath of the Storm"}
-	saved := []resolution.SaveToTell{{Source: encounter.SpellIdentity{Ref: wrath.Ref, Name: wrath.Name}}}
+// TestDamageAStatusDealtIsAResultOfTheTakeItFollows: the damage act of the
+// same holder and status, after its take in the call, is that telling's
+// result; a second take of the same status keeps its own damage.
+func (s *StatusActsSuite) TestDamageAStatusDealtIsAResultOfTheTakeItFollows() {
+	wrath := &resolution.TakenOffer{By: "cleric", Ref: wrathRef, Name: "Wrath of the Storm", Target: "aaron"}
+	again := &resolution.TakenOffer{By: "cleric", Ref: wrathRef, Name: "Wrath of the Storm", Target: "bob"}
+	told, err := checkActs(whenGivenCarried{}, []resolution.StatusAct{
+		{Taken: wrath},
+		{Holder: "cleric", Status: "wrath_of_the_storm", Damage: wrathDamage("aaron", 9)},
+		{Taken: again},
+		{Holder: "cleric", Status: "wrath_of_the_storm", Damage: wrathDamage("bob", 4)},
+	})
+	s.Require().NoError(err)
+	s.Require().Len(told, 2, "no telling of its own for damage that follows its take")
+	s.Equal([]encounter.ActivationResult{*wrathDamage("aaron", 9)}, told[0].Results)
+	s.Equal([]encounter.ActivationResult{*wrathDamage("bob", 4)}, told[1].Results)
+}
 
-	first, after := placeTakes([]resolution.TakenOffer{flare, wrath}, saved)
-	s.Equal([]resolution.TakenOffer{flare}, first)
-	s.Equal([]resolution.TakenOffer{wrath}, after)
+// TestDamageWithNoTakeInTheCallIsToldOnItsOwn: damage that landed on a
+// resume after the take was told (the attacker's save paused) is never
+// dropped: it is a telling of its own, of the same holder and status, on
+// whom it landed; another holder's take does not claim it.
+func (s *StatusActsSuite) TestDamageWithNoTakeInTheCallIsToldOnItsOwn() {
+	other := &resolution.TakenOffer{By: "priest", Ref: wrathRef, Name: "Wrath of the Storm", Target: "aaron"}
+	told, err := checkActs(whenGivenCarried{}, []resolution.StatusAct{
+		{Taken: other},
+		{Holder: "cleric", Status: "wrath_of_the_storm", Damage: wrathDamage("aaron", 9)},
+	})
+	s.Require().NoError(err)
+	s.Require().Len(told, 2)
+	s.Empty(told[0].Results, "the priest's take does not claim the cleric's damage")
+	s.Equal(statusTelling{Actor: "cleric", Ref: wrathRef, Name: "Wrath of the Storm", Target: "aaron",
+		Results: []encounter.ActivationResult{*wrathDamage("aaron", 9)}}, told[1])
+}
 
-	first, after = placeTakes([]resolution.TakenOffer{flare, wrath}, nil)
-	s.Equal([]resolution.TakenOffer{flare, wrath}, first, "no save told: every take precedes the record")
+// TestATellingThatActsOnSomeoneFollowsTheRecordWithItsSave: a telling that
+// acts on someone, asked a save or did something answered the record's
+// beat (Wrath, the hit) and follows it, with its own save folded in and not
+// told again; any other (Flare) caused the record's beat and precedes it.
+func (s *StatusActsSuite) TestATellingThatActsOnSomeoneFollowsTheRecordWithItsSave() {
+	flare := statusTelling{Actor: "cleric", Ref: flareRef, Name: "Warding Flare"}
+	wrath := statusTelling{Actor: "cleric", Ref: wrathRef, Name: "Wrath of the Storm", Target: "aaron"}
+	wrathSave := resolution.SaveToTell{Source: encounter.SpellIdentity{Ref: wrathRef, Name: "Wrath of the Storm"},
+		Save: encounter.CastSave{Saver: "aaron", DC: 13}}
+	otherSave := resolution.SaveToTell{Source: encounter.SpellIdentity{Ref: "dnd5e:spells:x", Name: "X"}}
+
+	first, after, rest := placeTakes([]statusTelling{flare, wrath}, []resolution.SaveToTell{wrathSave, otherSave})
+	s.Equal([]statusTelling{flare}, first)
+	s.Require().Len(after, 1)
+	s.Require().NotNil(after[0].Save, "its save is told inside it")
+	s.Equal(wrathSave.Save, *after[0].Save)
+	s.Equal([]resolution.SaveToTell{otherSave}, rest, "and not again")
+
+	untargeted := statusTelling{Actor: "cleric", Ref: wrathRef, Name: "Wrath of the Storm"}
+	first, after, rest = placeTakes([]statusTelling{flare, untargeted}, nil)
+	s.Len(first, 2, "nobody acted on, no save, nothing done: it precedes the record")
 	s.Empty(after)
+	s.Empty(rest)
 }

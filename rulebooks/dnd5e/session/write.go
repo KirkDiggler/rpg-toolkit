@@ -1139,7 +1139,7 @@ func (s *writeScope) frozen() error {
 type writeScope struct {
 	// heldTakes are the offers a check took, kept until the verb tells them
 	// ahead of the beat the check lands ([writeScope.holdTakes]).
-	heldTakes []resolution.TakenOffer
+	heldTakes []statusTelling
 	// explorationSharing is each staged member's resolved discovery audience,
 	// written once by prepareExploration from the host's character
 	// configuration and read by joinInputFor. A missing entry is private.
