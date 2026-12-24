@@ -18,8 +18,6 @@ import (
 // passive Perception of zero and sees nowhere, as the root says it
 // (status.SheetRead.PassivePerception and SightFeet over the sheet's own
 // numbers); the session passes the sheet's number and keeps none.
-//
-// WAITS ON THE ROOT AT 1146568c.
 
 func TestALiveUnnoticingPlayerHasNoPassiveAndNoSight(t *testing.T) {
 	s := launchNoticeRunWith(t, scene{Field: noticeHall(), Party: []sceneSeat{seatAt("alice", 2, 1), seatAt("bob", 3, 1)},

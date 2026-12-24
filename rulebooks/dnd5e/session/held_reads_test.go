@@ -90,8 +90,6 @@ func ownCountName(t testing.TB, mgr *session.Manager, run, member string) string
 // the domain, less the same without it): its reaction, with the uses its
 // Wisdom score gives. A fixture that hand-adds the feature and its pool gives
 // this beside them.
-//
-// WAITS ON THE ROOT AT 1146568c: character.StatusesAtLevel.
 func domainReaction(t testing.TB, domain classes.Subclass, wisdom int) []status.Data {
 	t.Helper()
 	scores := shared.AbilityScores{abilities.WIS: wisdom}

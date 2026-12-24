@@ -77,7 +77,6 @@ func (s sheetSeam) sightFeetOf(id encounter.MemberID) (int, error) {
 		if readErr != nil {
 			return 0, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, readErr)
 		}
-		// WAITS ON THE ROOT AT 1146568c: SheetRead.SightFeet.
 		return read.read.SightFeet(loaded.SightFeet()), nil
 	case held.monster != nil:
 		if !readsStatuses(game, len(held.monster.Conditions) > 0) {
@@ -95,7 +94,6 @@ func (s sheetSeam) sightFeetOf(id encounter.MemberID) (int, error) {
 		if readErr != nil {
 			return 0, fmt.Errorf("monster %q: %w: %v", id, ErrBadNPC, readErr)
 		}
-		// WAITS ON THE ROOT AT 1146568c: SheetRead.SightFeet.
 		return read.read.SightFeet(loaded.SightFeet()), nil
 	default:
 		// A placed world NPC: its content states no senses (sheetOf found

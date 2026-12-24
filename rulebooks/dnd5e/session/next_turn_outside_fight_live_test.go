@@ -15,8 +15,6 @@ import (
 // session, which knows which clock the holder is on, starts it for a holder
 // on the world clock and starts nothing for one in a fight's turn order.
 // Dodging's next-turn wait is that count.
-//
-// WAITS ON THE SPINE HEAD: the root at 1146568c and the resolution field.
 
 func TestALiveDodgeOutsideAFightStartsItsCountAndOneWaitEndsIt(t *testing.T) {
 	s := launchNextTurnScene(t, true)

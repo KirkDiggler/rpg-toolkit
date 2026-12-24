@@ -350,7 +350,6 @@ func characterHeldReads(ctx context.Context, id string, record *character.Data, 
 		if err != nil {
 			return 0, heldReads{}, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
 		}
-		// WAITS ON THE ROOT AT 1146568c: SheetRead.PassivePerception.
 		return read.read.PassivePerception(sheet.PassivePerception()), read.heldReads(), nil
 	}
 	move, err := sheet.CannotMove()
@@ -415,7 +414,6 @@ func monsterHeldReads(ctx context.Context, id string, record *monster.Data, game
 		if err != nil {
 			return monsterReads{}, fmt.Errorf("monster %q: %w: %v", id, ErrBadNPC, err)
 		}
-		// WAITS ON THE ROOT AT 1146568c: SheetRead.PassivePerception.
 		return monsterReads{passive: read.read.PassivePerception(sheet.PassivePerception()), heldReads: read.heldReads()}, nil
 	}
 	if len(record.Conditions) == 0 {

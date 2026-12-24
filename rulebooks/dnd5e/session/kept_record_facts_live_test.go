@@ -17,8 +17,6 @@ import (
 // cook keeps alice's Held up, so the cook saves the giving's record
 // (status.KeptStatusOf names it), yet the sheet's facts list it as nothing
 // the cook is under; alice, who is under Held, has it listed.
-//
-// WAITS ON THE ROOT AT 62fee94d: status.KeptStatusOf.
 
 func TestALiveKeepersRecordIsNotListedAsHeld(t *testing.T) {
 	s := launchKeptRunWith(t, true, session.Pass{}, keptDamaged, "speaker", 0)

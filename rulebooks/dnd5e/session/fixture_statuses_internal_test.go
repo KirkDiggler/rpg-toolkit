@@ -18,8 +18,6 @@ import (
 // subclass, style or scores: the fixtures here claim none of what those
 // give. A rulebook refusal panics: a fixture that cannot be built is a broken
 // test, not a case.
-//
-// WAITS ON THE ROOT AT 1146568c: character.StatusesAtLevel.
 func createdStatuses(class classes.Class, level int) []status.Data {
 	out, err := character.StatusesAtLevel(&character.StatusesAtLevelInput{Class: class, Level: level})
 	if err != nil {

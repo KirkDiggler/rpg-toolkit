@@ -13,9 +13,6 @@ import (
 // when a status ends, the courier clears every other count it named
 // (resolution.StatusRoundCountChange.Cleared), and the session stops that
 // count and arms nothing in its place, so no stale lapse is left to fire.
-//
-// WAITS ON THE SPINE HEAD (the Cleared field) and on the encounter
-// stopping one count (ClearStatusLapseInput.Member and Count).
 
 func TestALiveDrunkEndedOnItsRoundsLeavesNoAfterGivenCountArmed(t *testing.T) {
 	// Six rounds halved by the cup to three: Drunk ends on its own rounds,

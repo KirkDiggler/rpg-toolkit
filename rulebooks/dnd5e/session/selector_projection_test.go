@@ -56,6 +56,7 @@ var selectorMechanicalFields = []string{
 	"actions.AttackProfile.Delivery",
 	"actions.AttackProfile.IsOffHandAttack",
 	"actions.AttackProfile.OnHit",
+	"actions.AttackProfile.OnHitSave",
 	"actions.AttackProfile.OnHitStatuses",
 	"actions.AttackProfile.Weapon",
 	"actions.CastArea.Catches",

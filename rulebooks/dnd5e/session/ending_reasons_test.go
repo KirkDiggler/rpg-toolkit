@@ -84,11 +84,11 @@ func (e ending) requireCount(t testing.TB, mgr *session.Manager, encs *fakeEncou
 		"%s's %s ended by the count it names", holder, statusID)
 }
 
-// endedCounts is the names of the counts that lapsed and ended statusID:
-// after the last save that armed or moved one of its lapses, the lapses that
-// went in the first save that lost any. A lapse armed for a status that has
-// since ended can stay saved a while after it, so the last lapse saved is not
-// the answer; the first to go after the last arming is.
+// endedCounts is the names of the counts of statusID that went in the last
+// save that lost any: the save its ending was landed in. The count that
+// lapsed goes there, and so does every other count the status named, which
+// the courier clears as it ends (a cleared count goes with no lapse of its
+// own), so nothing of the status stays armed to be read past.
 func endedCounts(t testing.TB, encs *fakeEncounters, statusID string) []string {
 	t.Helper()
 	of := func(i int) []encounter.StatusLapseData {
@@ -100,20 +100,7 @@ func endedCounts(t testing.TB, encs *fakeEncounters, statusID string) []string {
 		}
 		return mine
 	}
-	armed := -1
-	for i := range encs.lapses {
-		var before []encounter.StatusLapseData
-		if i > 0 {
-			before = of(i - 1)
-		}
-		for _, lapse := range of(i) {
-			if !slices.Contains(before, lapse) {
-				armed = i
-			}
-		}
-	}
-	require.GreaterOrEqual(t, armed, 0, "a lapse of %q was armed", statusID)
-	for i := armed + 1; i < len(encs.lapses); i++ {
+	for i := len(encs.lapses) - 1; i > 0; i-- {
 		now := of(i)
 		var gone []string
 		for _, lapse := range of(i - 1) {
@@ -125,6 +112,6 @@ func endedCounts(t testing.TB, encs *fakeEncounters, statusID string) []string {
 			return gone
 		}
 	}
-	require.Fail(t, "no lapse went after the last arming", "status %q", statusID)
+	require.Fail(t, "no lapse of the status went", "status %q", statusID)
 	return nil
 }

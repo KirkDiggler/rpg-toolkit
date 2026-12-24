@@ -298,10 +298,10 @@ func (m *Manager) landStatusRoundCounts(
 	// belongs to. Then apply the changes in the exact order the rules gave them.
 	labels := make([]string, len(changes))
 	for i, change := range changes {
-		if change.Cleared { // WAITS ON THE SPINE HEAD: StatusRoundCountChange.Cleared.
+		if change.Cleared {
 			continue // A clearing needs no label: it arms nothing.
 		}
-		if change.Rounds > 0 && change.OutsideFight { // WAITS ON THE SPINE HEAD: StatusRoundCountChange.OutsideFight.
+		if change.Rounds > 0 && change.OutsideFight {
 			inFight, err := inFightTurnOrder(enc, change.Member)
 			if err != nil {
 				return statusRoundCountError(change, err)
@@ -327,7 +327,6 @@ func (m *Manager) landStatusRoundCounts(
 		if change.Cleared {
 			// The status that counted it has ended: stop the one count and
 			// send back no lapse. A count not running is no error.
-			// WAITS ON THE ENCOUNTER: ClearStatusLapseInput.Member and Count.
 			if err := enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{
 				Application: change.ApplicationID, Member: encounter.MemberID(change.Member), Count: change.CountName,
 			}); err != nil {
