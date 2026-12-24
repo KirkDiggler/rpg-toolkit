@@ -96,9 +96,7 @@ func AbilitiesOf(in *AbilitiesOfInput) (*AbilitiesOfOutput, error) {
 		}
 
 		refused := ""
-		if err := features.RefuseHeldStatusStored(&features.RefuseHeldStatusStoredInput{
-			Definition: definition, Stored: sheet.Conditions,
-		}); err != nil {
+		if err := refuseHeld(sheet, definition); err != nil {
 			refused = err.Error()
 		}
 
@@ -113,6 +111,21 @@ func AbilitiesOf(in *AbilitiesOfInput) (*AbilitiesOfOutput, error) {
 	}
 
 	return &AbilitiesOfOutput{Abilities: abilities}, nil
+}
+
+// refuseHeld asks whether the sheet's creature already holds what
+// definition gives it, of the one system the sheet holds: its statuses
+// ([features.RefuseHeldStatuses]) when it holds no condition, its stored
+// conditions ([features.RefuseHeldStatusStored]) otherwise.
+func refuseHeld(sheet *Data, definition *actions.Definition) error {
+	if len(sheet.Conditions) == 0 {
+		return features.RefuseHeldStatuses(&features.RefuseHeldStatusesInput{
+			Definition: definition, Statuses: sheet.Statuses,
+		})
+	}
+	return features.RefuseHeldStatusStored(&features.RefuseHeldStatusStoredInput{
+		Definition: definition, Stored: sheet.Conditions,
+	})
 }
 
 // wordOf is the rules' own word for an ability: the one name in
