@@ -154,6 +154,11 @@ type CheckResumeInput struct {
 	// no condition held, the call is on the statuses path ([callOnStatuses]);
 	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
+
+	// Chooser answers the offers that arise on the statuses path after the
+	// answer (a second status's die offered on the same check). Nil pauses
+	// again at the next one ([CheckOutput.Posed]).
+	Chooser StatusChooser
 }
 
 // ResumeCheck finishes a check somebody answered.

@@ -285,6 +285,12 @@ type ResumeInput struct {
 	// answer is: refusing a nil one at the door means a mis-wired caller finds
 	// out on the first decline instead of the first take.
 	Roller dice.Roller
+
+	// Chooser answers the offers that arise on the statuses path after the
+	// answer, as the resumed machine goes on (a monster's protection during
+	// a resumed strike, a later target's Resistance during a resumed cast).
+	// Nil pauses again at the next one; the host says who chooses.
+	Chooser StatusChooser
 }
 
 // resumer finishes one machine's pause.

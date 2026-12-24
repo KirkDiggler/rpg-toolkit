@@ -208,7 +208,7 @@ func resumeStatusCheck(
 				return nil, err
 			}
 		}
-		door, err := f.door(cast, in.Roller, nil)
+		door, err := f.door(cast, in.Roller, in.Chooser)
 		if err != nil {
 			return nil, err
 		}

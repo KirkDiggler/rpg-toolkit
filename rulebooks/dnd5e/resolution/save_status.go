@@ -60,7 +60,7 @@ type saveStatusResume struct {
 // Errors: a state that cannot be read, or a frozen price that is not the
 // pause's ([ErrBadFrozen]).
 func resumeSaveStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
-	return saveStatusResumed(h, in.Pause.Cost, in.Answer, in.Roller, nil)
+	return saveStatusResumed(h, in.Pause.Cost, in.Answer, in.Roller, in.Chooser)
 }
 
 // saveStatusResumed is the save machine that carries h's frozen save on

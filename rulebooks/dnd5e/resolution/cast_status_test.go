@@ -403,3 +403,45 @@ func (s *CastStatusTestSuite) TestABrokenConcentrationClosesItsCastersArea() {
 	out = blow(18, 1, 3, 20)
 	s.Empty(out.ClosedAreas, "a made save keeps the area")
 }
+
+// TestAResumedCastsChooserAnswersTheOffersAfterTheAnswer: Bane at the hero
+// and the ally, each holding Resistance, cast with no chooser, pauses at
+// the hero's save. Resumed with a chooser ([ResumeInput.Chooser]), the
+// ally's offer, which arises after the answer, is taken by it and the cast
+// finishes; resumed with none, the cast pauses again at the ally's save.
+func (s *CastStatusTestSuite) TestAResumedCastsChooserAnswersTheOffersAfterTheAnswer() {
+	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.Bane, SpellSaveDC: castStatusDC})
+	roller := facedRoller{d20: 2, other: 1}
+	party := func() []Participant {
+		return []Participant{
+			s.scenes.member(heroID, status.Data{ID: "resistance"}),
+			s.scenes.member(allyID, status.Data{ID: "resistance"}),
+			s.scenes.member(courierClericID, status.Data{ID: "marker"}),
+		}
+	}
+	machine, err := NewAction(&ActionInput{ApplicationID: "bane-1", Definition: *d, AttackerID: courierClericID,
+		TargetIDs: []string{heroID, allyID}, Roller: roller})
+	s.Require().NoError(err)
+	paused, err := s.scenes.resolveWith(machine, roller, party()...)
+	s.Require().NoError(err)
+	s.Require().NotNil(paused.Posed)
+	s.Equal(heroID, paused.Posed.Ask.Audience, "the first target's save asks first")
+
+	resume := func(chooser StatusChooser) *Output {
+		m, err := Resume(&ResumeInput{Pause: *paused.Posed, Answer: Decline(), Roller: roller, Chooser: chooser})
+		s.Require().NoError(err)
+		out, err := s.scenes.resolveWith(m, roller, party()...)
+		s.Require().NoError(err)
+		return out
+	}
+
+	chosen := resume(takeEveryOffer{})
+	s.Require().Nil(chosen.Posed, "the resume's chooser answered the ally's offer")
+	s.Contains(links(statusesOf(chosen, heroID)), "resistance", "the hero declined and kept the die")
+	s.NotContains(links(statusesOf(chosen, allyID)), "resistance", "the chooser took the ally's die")
+
+	again := resume(nil)
+	s.Require().NotNil(again.Posed, "with no chooser the ally's offer pauses again")
+	s.Equal(PauseStatusOffer, again.Posed.Kind)
+	s.Equal(allyID, again.Posed.Ask.Audience)
+}

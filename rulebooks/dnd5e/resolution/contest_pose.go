@@ -128,7 +128,7 @@ func resumeContest(h frozenHeader, in *ResumeInput) (Machine, error) {
 
 	return &contestResumeMachine{
 		contest: m, ability: frozen.Ability, dc: frozen.DC, save: frozen.Save, answer: in.Answer, roller: in.Roller,
-		cost: in.Pause.Cost,
+		cost: in.Pause.Cost, chooser: in.Chooser,
 	}, nil
 }
 
@@ -151,12 +151,15 @@ type contestResumeMachine struct {
 	// the turn's reaction ([machineSaveStatus]); a legacy save's costs
 	// nothing.
 	cost *Cost
+	// chooser answers the offers a resumed statuses save makes after the
+	// answer ([ResumeInput.Chooser]).
+	chooser StatusChooser
 }
 
 func (m *contestResumeMachine) Start(_ context.Context, cast *Participants) (Step, error) {
 	m.contest.cast = cast
 
-	saveMachine, err := newSaveResumedFromJSON(m.save, m.answer, m.roller, m.cost)
+	saveMachine, err := newSaveResumedFromJSON(m.save, m.answer, m.roller, m.cost, m.chooser)
 	if err != nil {
 		return nil, err
 	}

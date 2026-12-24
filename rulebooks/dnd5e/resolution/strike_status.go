@@ -149,6 +149,7 @@ func resumeStrikeStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 		Opportunity: frozen.Opportunity,
 		Imposed:     frozen.Imposed,
 		Roller:      in.Roller,
+		Chooser:     in.Chooser,
 	})
 	m.status = &statusStrike{frozen: &frozen, answer: in.Answer}
 	return m, nil

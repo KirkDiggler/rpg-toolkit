@@ -199,6 +199,7 @@ func resumeCastStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 		spell: f.Definition.Ref, spellName: f.Definition.Name, casterID: f.CasterID, option: f.Option,
 		profile: f.Definition.Cast.Clone(), statusLink: f.Link, targets: targets,
 		derivedTargets: f.DerivedTargets, staleTargetPolicy: f.StaleTargetPolicy, roller: in.Roller,
+		chooser: in.Chooser,
 	}
 	resumed := &castStatusResumed{cast: m, frozen: f, answer: in.Answer}
 	switch f.Phase {
@@ -247,6 +248,7 @@ func (r *castStatusResumed) Start(ctx context.Context, cast *Participants) (Step
 	}
 	m, f := r.cast, r.frozen
 	m.cast = cast
+	cast.courier.chooser = m.chooser
 	m.outcome = f.Outcome
 	from := f.Index
 	switch f.Phase {

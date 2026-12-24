@@ -207,3 +207,37 @@ func (s *CheckCourierTestSuite) TestACreatureHoldingBothRunsLegacy() {
 			"the held status is carried untouched")
 	}
 }
+
+// TestAResumedChecksChooserAnswersTheOffersAfterTheAnswer: the hero holds
+// Guidance and Bardic Inspiration; the check, with no chooser, pauses at
+// the first offer. Resumed with a chooser ([CheckResumeInput.Chooser]), the
+// second offer, which arises after the answer, is taken by it; resumed with
+// none, the check pauses again at the second.
+func (s *CheckCourierTestSuite) TestAResumedChecksChooserAnswersTheOffersAfterTheAnswer() {
+	held := func() []status.Data {
+		return []status.Data{{ID: "guided"}, {ID: "inspired", With: map[string]any{"die": "1d6"}}}
+	}
+	paused, err := s.check(route(skills.Perception, 10), &d20Script{d20s: []int{8}, other: 2}, nil, held()...)
+	s.Require().NoError(err)
+	s.Require().NotNil(paused.Posed)
+	first := paused.Posed.Ask.Offer
+
+	resume := func(chooser StatusChooser) *CheckOutput {
+		out, err := ResumeCheck(s.h.ctx, &CheckResumeInput{
+			Pause: *paused.Posed, Answer: Decline(), Roller: &d20Script{other: 2}, Game: s.h.game,
+			Character: s.h.member(heroID, held()...).Character, Chooser: chooser,
+		})
+		s.Require().NoError(err)
+		return out
+	}
+
+	chosen := resume(takeEveryOffer{})
+	s.Require().Nil(chosen.Posed, "the resume's chooser answered the second offer")
+	s.Require().NotNil(chosen.Result)
+	s.Require().NotNil(chosen.DirtyCharacter, "the second die is spent and written back")
+	s.Len(chosen.DirtyCharacter.Statuses, 1, "the declined status is kept, the taken one ends")
+
+	again := resume(nil)
+	s.Require().NotNil(again.Posed, "with no chooser the second offer pauses again")
+	s.NotEqual(first, again.Posed.Ask.Offer, "it asks about the other status")
+}
