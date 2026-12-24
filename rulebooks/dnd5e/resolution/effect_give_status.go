@@ -82,7 +82,11 @@ func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (St
 
 // statusGive gives the effect's status to its user under the link, asks
 // the host for its rounds when the giving counts any, and reports what
-// landed as the activation's effects.
+// landed as the activation's effects. A thing's rounds are the giving's
+// until rounds, so they are counted under the root's name for those
+// ([status.CountRounds]): a status that ends when its giving's rounds are
+// up ends at that count's lapse, and a count the status's own Until
+// started under that name is replaced by the thing's.
 func (m *effectMachine) statusGive(ctx context.Context, cast *Participants, giving combatActions.StatusGiving) ([]ActivationEffect, error) {
 	c := cast.courier
 	mark := len(c.given)
@@ -95,7 +99,7 @@ func (m *effectMachine) statusGive(ctx context.Context, cast *Participants, givi
 	landed := givenEffects(c, mark)
 	if giving.Rounds > 0 && len(landed) > 0 {
 		counted := sourced{Holder: m.actorID, Status: giving.ID, Link: m.statusLink}
-		if err := c.count(counted, status.Count{Rounds: giving.Rounds}, at); err != nil {
+		if err := c.count(counted, status.Count{Name: status.CountRounds, Rounds: giving.Rounds}, at); err != nil {
 			return nil, err
 		}
 	}
