@@ -50,7 +50,7 @@ func (s *CompileStatusCastleSuite) TestEveryStatusCompilesForASite() {
 		s.Empty(out.KeeperID, id)
 		maps.Copy(site, out.Site)
 	}
-	g, err := status.NewGame(&status.GameInput{Site: site})
+	g, err := status.RulebookGame().WithSite(site)
 	s.Require().NoError(err)
 	s.Empty(g.Check())
 }

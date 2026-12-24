@@ -33,6 +33,7 @@ var everyDo = []Do{
 	Offer{To: "holder", For: "shield", Costs: effects.Cost{TurnCost: {CostReaction: 1}, "spell slots": {"slots": 1}},
 		Says: "Cast shield as a reaction?"},
 	MakeAttack{To: "mover"},
+	MakeAttack{To: "mover", Reach: Melee, Opportunity: true},
 	DealDamage{Amount: 5, AmountFrom: "damage", Type: Cold, To: "attacker"},
 	DealDamage{Dice: "2d8", Half: true, Type: Thunder, To: "saver"},
 	Stop{},

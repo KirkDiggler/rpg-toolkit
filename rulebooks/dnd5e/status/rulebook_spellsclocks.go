@@ -237,7 +237,9 @@ var spellsclocksShillelagh = Status{
 // Departs from 5e as the old code does: there is no retarget (RAW lets the
 // attacker choose a new target; resolution loses the attack); the
 // self-break is any attack, and a cast at a creature the old code's stance
-// called hostile, read here as a spell that harms another creature; the
+// called hostile, which is what "harms" means ([FacetHarms]: aimed at an
+// enemy, not whether the spell does damage; an unknown stance leaves it out
+// and the cast is refused); the
 // old godoc calls the duration concentration, which RAW Sanctuary is not.
 var spellsclocksSanctuary = Status{
 	Name:   "sanctuary",

@@ -278,8 +278,8 @@ func (s *CompileStatusWordsSuite) concentrates(ability effects.Value) func(st, _
 		s.Equal(status.Effect{Name: "concentration", On: subjects(effects.Taken), Do: []status.Do{status.Apply{Status: status.ConcentratingID,
 			To: "holder", Link: "giving#1", With: map[string]any{status.LinkHole: "giving#1", status.AbilityHole: string(ability)}}}},
 			s.effectNamed(st, "concentration"))
-		s.Contains(out.Site, status.ConcentratingID)
-		g, err := status.NewGame(&status.GameInput{Site: out.Site})
+		s.NotContains(out.Site, status.ConcentratingID, "the rulebook's concentrating, never the site's")
+		g, err := status.RulebookGame().WithSite(out.Site)
 		s.Require().NoError(err)
 		focus := given(s.T(), g, status.ConcentratingID, map[string]any{status.LinkHole: "giving#1", status.AbilityHole: string(ability)})
 		s.Equal(effects.Replace, focus.Again, "one concentration at a time")
@@ -308,9 +308,9 @@ func (s *CompileStatusWordsSuite) TestEachWord() {
 			continue
 		}
 		s.Require().NoError(err, key)
-		g, err := status.NewGame(&status.GameInput{Site: out.Site})
+		g, err := status.RulebookGame().WithSite(out.Site)
 		s.Require().NoError(err, key)
-		s.Empty(g.Check(), key)
+		// CompileStatus checked out.Site against the rulebook.
 		st := given(s.T(), g, "authored", map[string]any{status.LinkHole: "giving#1"})
 		var keeper status.Status
 		if out.KeeperID != "" {

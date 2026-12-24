@@ -309,8 +309,17 @@ const (
 	// FacetBesideHolder, on OtherAttacked, is Yes when the target is within
 	// 5 feet of the holder.
 	FacetBesideHolder effects.Facet = "beside_holder"
-	// FacetHarms, on Cast and Targeted, is Yes when the spell harms a
-	// creature other than its caster.
+	// FacetHarms, on Cast and Targeted, is whether the cast is aimed at an
+	// enemy, as the old cast path decided it (resolution/action.go
+	// castIsHostile): Yes when the caster's authoritative stance toward the
+	// target is hostile, No when it is known and not hostile. It is not
+	// whether the spell does damage: a hostile Bane harms, a heal aimed at an
+	// enemy harms, a Bless on a friend does not. On Targeted it is about the
+	// one target hearing it; on Cast (heard by the caster) it is Yes when any
+	// target's stance is hostile, and No only when every target's is known
+	// and none is. When a stance it needs is unknown the courier leaves the
+	// fact out, so a status that reads it (sanctuary) answers Depends and the
+	// courier refuses the cast, as the old path failed it (law 9).
 	FacetHarms effects.Facet = "harms"
 	// FacetYourTurn is Yes when the event happens on the holder's own turn.
 	FacetYourTurn effects.Facet = "your_turn"

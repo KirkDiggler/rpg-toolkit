@@ -24,11 +24,11 @@ func spellscreatureRests() []effects.Ending {
 //
 // Concentration is by link. None of these statuses knows its caster's
 // concentration: the casting gives each one under the casting's link, and
-// concentrating, given to the caster under the same link, ends everyone
-// holding that link when it ends. So the casting must give, for bless:
+// concentrating ([ConcentratingID], the rulebook's), given to the caster
+// under the same link, ends everyone holding that link when it ends. So the casting must give, for bless:
 //
 //	Apply{Status: "blessed", To: "targets", Link: "$link"}
-//	Apply{Status: "concentrating", To: "holder", Link: "$link", With: {"link": "$link"}}
+//	Apply{Status: "concentrating", To: "holder", Link: "$link", With: {"link": "$link", "ability": "con"}}
 //
 // and the same for bane (baned), shield of faith, faerie fire, divine favor
 // (To "holder": the caster is its recipient), guidance (guided) and the
@@ -223,7 +223,7 @@ func spellscreatureStatuses() []Status {
 					On:   []effects.Subject{Rolled},
 					When: []effects.When{{FacetRollKind: {RollAttack, RollCheck}}},
 					Do: []Do{Offer{To: "holder", For: "bardic inspiration",
-						Says: "Add your Bardic Inspiration die to this attack roll. The die is spent when you take it."}},
+						Says: "Add your Bardic Inspiration die to this attack roll or ability check. The die is spent when you take it."}},
 				},
 				{
 					Name:   "taken",

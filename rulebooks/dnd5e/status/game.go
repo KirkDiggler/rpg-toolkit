@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
@@ -29,6 +30,9 @@ import (
 // again at each giving.
 type Game struct {
 	written map[string]json.RawMessage
+	// read is statuses of written already read for [Game.Check], by id:
+	// the rulebook's, read once ([rulebookGame]). Never changed once built.
+	read map[string]written
 }
 
 // GameInput is what a game's statuses are built from.
@@ -76,23 +80,7 @@ func NewGame(in *GameInput) (*Game, error) {
 		}
 		g.written[st.Name] = text
 	}
-	for _, id := range slices.Sorted(maps.Keys(in.Site)) {
-		switch {
-		case id == "":
-			return nil, errors.New("status: a site status has no id")
-		case id == TurnCost:
-			return nil, fmt.Errorf("status: %q is the turn's economy, not a status", TurnCost)
-		case len(in.Site[id]) == 0:
-			return nil, fmt.Errorf("status: site status %q is empty", id)
-		case g.written[id] != nil:
-			return nil, fmt.Errorf("status: site status %q has the id of a rulebook status", id)
-		}
-		if err := CheckID(id); err != nil {
-			return nil, fmt.Errorf("status: site %w", err)
-		}
-		g.written[id] = slices.Clone(in.Site[id])
-	}
-	return g, nil
+	return g.WithSite(in.Site)
 }
 
 // GiveInput is one giving of a status.
@@ -322,12 +310,21 @@ type written struct {
 // "offer" that costs one of its own ends_when_empty resources, since paying
 // the last of it ends the status before it hears the yes (Held.Pay ends it).
 func (g *Game) Check() []error {
+	return g.check(slices.Sorted(maps.Keys(g.written)))
+}
+
+// check is [Game.Check] of the statuses called ids alone, read against
+// every status the game has.
+func (g *Game) check(ids []string) []error {
 	all := map[string]written{}
 	var problems []error
-	ids := slices.Sorted(maps.Keys(g.written))
-	for _, id := range ids {
+	for id, text := range g.written {
+		if w, ok := g.read[id]; ok {
+			all[id] = w
+			continue
+		}
 		var w written
-		if err := json.Unmarshal(g.written[id], &w); err != nil {
+		if err := json.Unmarshal(text, &w); err != nil && slices.Contains(ids, id) {
 			problems = append(problems, fmt.Errorf("%s: %w", id, err))
 		}
 		all[id] = w
@@ -628,4 +625,51 @@ func numbersRead(d Do) []string {
 		names = []string{steps(d.DiceBy)}
 	}
 	return slices.DeleteFunc(names, func(n string) bool { return n == "" })
+}
+
+// RulebookGame is the game of [Rulebook]'s statuses alone, built and read
+// once (they are Go values that never change while the program runs) and
+// shared: join a site's statuses to it with [Game.WithSite], which is
+// [NewGame] with the rulebook's work already done. It panics only if the
+// rulebook itself does not build, which its tests rule out.
+func RulebookGame() *Game { return rulebookGame() }
+
+var rulebookGame = sync.OnceValue(func() *Game {
+	g, err := NewGame(&GameInput{Rulebook: Rulebook()})
+	if err != nil {
+		panic(fmt.Sprintf("status: the rulebook does not build: %v", err)) // a test of Rulebook() fails first
+	}
+	g.read = map[string]written{}
+	for id, text := range g.written {
+		var w written
+		if err := json.Unmarshal(text, &w); err != nil {
+			panic(fmt.Sprintf("status: rulebook status %q does not read: %v", id, err))
+		}
+		g.read[id] = w
+	}
+	return g
+})
+
+// WithSite is a new game: g's statuses with site's beside them, refused as
+// [NewGame] refuses a site's (an empty id or text, [TurnCost], an id
+// [CheckID] refuses, an id g already has). g is left as it was.
+func (g *Game) WithSite(site map[string]json.RawMessage) (*Game, error) {
+	out := &Game{written: maps.Clone(g.written), read: g.read}
+	for _, id := range slices.Sorted(maps.Keys(site)) {
+		switch {
+		case id == "":
+			return nil, errors.New("status: a site status has no id")
+		case id == TurnCost:
+			return nil, fmt.Errorf("status: %q is the turn's economy, not a status", TurnCost)
+		case len(site[id]) == 0:
+			return nil, fmt.Errorf("status: site status %q is empty", id)
+		case out.written[id] != nil:
+			return nil, fmt.Errorf("status: site status %q has the id of a rulebook status", id)
+		}
+		if err := CheckID(id); err != nil {
+			return nil, fmt.Errorf("status: site %w", err)
+		}
+		out.written[id] = slices.Clone(site[id])
+	}
+	return out, nil
 }
