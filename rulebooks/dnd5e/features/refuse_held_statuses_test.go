@@ -130,3 +130,23 @@ func (s *RefuseHeldStatusesSuite) TestALiveHolderOfStatusesOnlyIsAskedOfThem() {
 	s.Equal(rpgerr.CodeConflictingState, rpgerr.GetCode(can))
 	s.Equal("already raging", can.Error())
 }
+
+// gameStatusHolder is a live holder read by its statuses alone.
+type gameStatusHolder struct{ held []status.Data }
+
+func (h *gameStatusHolder) GetID() string            { return "holder-1" }
+func (h *gameStatusHolder) GetType() core.EntityType { return EntityTypeFeature }
+func (h *gameStatusHolder) Statuses() []status.Data  { return h.held }
+
+func (s *RefuseHeldStatusesSuite) TestALiveHolderIsAskedInItsGame() {
+	out, err := status.CompileStatus(&status.CompileInput{ID: "site_glow", Status: json.RawMessage(
+		`{"name":"Glow","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`)})
+	s.Require().NoError(err)
+	game, err := status.RulebookGame().WithSite(out.Site)
+	s.Require().NoError(err)
+	d := givingTo(actions.EffectSelf, actions.StatusGiving{ID: "site_glow"})
+	holder := &gameStatusHolder{held: []status.Data{{ID: "site_glow"}}}
+	err = RefuseHeldStatus(&RefuseHeldStatusInput{Definition: d, Holder: holder, Game: game})
+	s.Require().Error(err)
+	s.Equal("already glow", err.Error())
+}

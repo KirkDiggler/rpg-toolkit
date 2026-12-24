@@ -45,6 +45,10 @@ type RefuseHeldStatusInput struct {
 	Definition *actions.Definition
 	// Holder is the live user, asked through Statuses. Required.
 	Holder core.Entity
+	// Game is the game the user plays, whose statuses say what a second
+	// giving does ([RefuseHeldStatusesInput.Game]); nil is the rulebook's
+	// alone. A site's status the holder holds is told only by its game.
+	Game *status.Game
 }
 
 // RefuseHeldStatus asks [RefuseHeldStatuses] of a live holder's statuses. A
@@ -58,7 +62,7 @@ func RefuseHeldStatus(in *RefuseHeldStatusInput) error {
 	if !ok {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, "owner does not expose its statuses")
 	}
-	return RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: in.Definition, Statuses: holder.Statuses()})
+	return RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: in.Definition, Statuses: holder.Statuses(), Game: in.Game})
 }
 
 // RefuseHeldStatusesInput names a description and the statuses its user
