@@ -10,6 +10,8 @@ github.com/KirkDiggler/rpg-toolkit/mechanics/effects v0.9.0 h1:6DoPrFNts2pUjWoaC
 github.com/KirkDiggler/rpg-toolkit/mechanics/effects v0.9.0/go.mod h1:LzDmcu7qEGVOM087Hb/rOHQnxMVuai8xvg1sGbYd1kw=
 github.com/KirkDiggler/rpg-toolkit/mechanics/effects v0.9.2-0.20261224065926-657666edc09b h1:cuZiSm1qiBGXwCbQCKZOpzsunHviQdm+WPIvu0Ejggw=
 github.com/KirkDiggler/rpg-toolkit/mechanics/effects v0.9.2-0.20261224065926-657666edc09b/go.mod h1:LzDmcu7qEGVOM087Hb/rOHQnxMVuai8xvg1sGbYd1kw=
+github.com/KirkDiggler/rpg-toolkit/mechanics/effects v0.9.2-0.20261224075759-851921c962ee h1:CM2I5Gng5DcAUgbZSFHL/7oVVZU2W3bhzQ6kVPAQ+qY=
+github.com/KirkDiggler/rpg-toolkit/mechanics/effects v0.9.2-0.20261224075759-851921c962ee/go.mod h1:LzDmcu7qEGVOM087Hb/rOHQnxMVuai8xvg1sGbYd1kw=
 github.com/KirkDiggler/rpg-toolkit/mechanics/resources v0.3.1 h1:wRshHQZfLnEh03/Gqy96ZvuZ6Wc/Zl3whhBLbFGWnQY=
 github.com/KirkDiggler/rpg-toolkit/mechanics/resources v0.3.1/go.mod h1:LzyZd5OAAic1UnyPwCx6HnmWcOQ/jZvqMSc+Q0k7fH8=
 github.com/KirkDiggler/rpg-toolkit/mind/behavior v0.22.0 h1:RxcS4crh/K55OY9hd6MYpCtbuxaxqgQ2J+FFS2DOed8=
@@ -30,6 +32,8 @@ github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.324.0 h1:ZH1mFXuFpcUoBekD5
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.324.0/go.mod h1:Dvyz7MLuCaiRVOuZNJr7ttlNX0IaMj6eI48Dt/lycCs=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224071601-e8e7b00ccacb h1:l6rO2qeJgtYMnEuAgMgVeLBVB9utZtaWcYGUSTwDIpY=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224071601-e8e7b00ccacb/go.mod h1:Hw7eKg6WdJ1E8vnXS7mkE+KenVpnCEyj+mEVuPlkKvY=
+github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224075922-c540479c280c h1:6c9mGQTvYOhnERD0Dsl5TFY1Jeol/I+L2YWcAXGNgk8=
+github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224075922-c540479c280c/go.mod h1:XazPI2Cv6h02bFmU/NWkSw92t2zgchUkXX22SU7G3fw=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.188.0 h1:wPVRUECsOXP9IW26jWN2kpwChaKoKe0KzGICo1L59R4=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.188.0/go.mod h1:cbBOLyjP3E6zfmaT5lYteIepaFvtbdZPdCN2G+9NBmQ=
 github.com/KirkDiggler/rpg-toolkit/tools/spatial v0.16.1 h1:bN6QuGWZTOzk6bLDFgJ0vKol6NpY/MZ1y+ERJ7CF3lY=

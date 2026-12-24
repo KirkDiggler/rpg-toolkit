@@ -21,6 +21,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // TestCloneCharacterDataOwnsEveryMutableField is the structural guard on the
@@ -73,6 +74,10 @@ func TestCloneCharacterDataOwnsEveryMutableField(t *testing.T) {
 		KnownSpells:   []string{"dnd5e:spell:healing-word"},
 		Features:      []json.RawMessage{json.RawMessage(`{"feature":true}`)},
 		Conditions:    []json.RawMessage{json.RawMessage(`{"condition":true}`)},
+		Statuses: []status.Data{{
+			ID: "helped", Link: "l1", With: map[string]any{"giver": "ally", "list": []any{"a"}},
+			Have: map[string]int{"uses": 1}, Marks: []string{"once help"},
+		}},
 		ActionEconomy: &character.ActionEconomyData{
 			TurnNumber: 3,
 			Granted:    map[character.GrantedActionKey]int{character.GrantedAttacks: 2},
@@ -128,6 +133,14 @@ func TestCloneCharacterDataOwnsEveryMutableField(t *testing.T) {
 	// An authored row is a pointer to an item whose charges are a map; sharing
 	// either is the fault that matters.
 	require.NotSame(t, source.Inventory[1].Authored, clone.Inventory[1].Authored)
+
+	// A saved status's filled holes are JSON values, lists included; the
+	// clone owns them all the way down.
+	clone.Statuses[0].With["list"].([]any)[0] = "changed"
+	clone.Statuses[0].Have["uses"] = 0
+	require.Equal(t, "a", source.Statuses[0].With["list"].([]any)[0],
+		"mutating the clone's status holes must not reach the source")
+	require.Equal(t, 1, source.Statuses[0].Have["uses"])
 	clone.Inventory[1].Authored.Left["charges"] = 0
 	require.Equal(t, 2, source.Inventory[1].Authored.Left["charges"],
 		"spending the clone's item charges must not reach the source")

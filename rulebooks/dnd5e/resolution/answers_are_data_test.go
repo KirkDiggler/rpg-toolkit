@@ -112,6 +112,14 @@ var allowedInterfaceFields = map[string]string{
 	// deciding which offer row is dead and why. A sheet smuggled behind an
 	// error would have to survive the entry's own construction, and Preflight
 	// builds these from attachAll's returned error and nothing else.
+	// A saved status's filled holes are the JSON values its author's words
+	// take (status.Data.With: strings, numbers, lists and objects as JSON
+	// decodes them); the status package fills them into the status's text
+	// and Decode refuses anything else when the status is given or loaded.
+	// Reached through a dirty RECORD going back to be persisted.
+	"DirtyCharacters.Statuses.With": "status hole values as JSON decodes them; a record, not an answer",
+	"DirtyMonsters.Statuses.With":   "status hole values as JSON decodes them; a record, not an answer",
+
 	"Unreadable.Reason": "refusal causes are prose, built only from attachAll's error",
 
 	// A monster's saving-throw DC is a SEALED interface in the saves package:

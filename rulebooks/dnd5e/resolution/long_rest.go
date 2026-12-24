@@ -16,6 +16,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/customization"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // LongRestInput is the persisted character to recover through the root D&D
@@ -201,6 +202,7 @@ func cloneCharacterData(in *character.Data) *character.Data {
 	out.KnownSpells = slices.Clone(in.KnownSpells)
 	out.Features = cloneRawMessages(in.Features)
 	out.Conditions = cloneRawMessages(in.Conditions)
+	out.Statuses = cloneStatusData(in.Statuses)
 	if in.ActionEconomy != nil {
 		economy := *in.ActionEconomy
 		economy.Granted = maps.Clone(in.ActionEconomy.Granted)
@@ -208,6 +210,43 @@ func cloneCharacterData(in *character.Data) *character.Data {
 	}
 
 	return &out
+}
+
+// cloneStatusData deep-copies saved statuses: each one's filled holes, pool
+// counts and marks are the clone's own. Nil stays nil.
+func cloneStatusData(in []status.Data) []status.Data {
+	if in == nil {
+		return nil
+	}
+	out := make([]status.Data, len(in))
+	for i, d := range in {
+		out[i] = status.Data{ID: d.ID, Link: d.Link, Have: maps.Clone(d.Have), Marks: slices.Clone(d.Marks)}
+		if d.With != nil {
+			out[i].With = cloneJSONValue(d.With).(map[string]any)
+		}
+	}
+	return out
+}
+
+// cloneJSONValue deep-copies a value as JSON decodes it: maps and lists all
+// the way down, anything else as it is.
+func cloneJSONValue(v any) any {
+	switch v := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for k, e := range v {
+			out[k] = cloneJSONValue(e)
+		}
+		return out
+	case []any:
+		out := make([]any, len(v))
+		for i, e := range v {
+			out[i] = cloneJSONValue(e)
+		}
+		return out
+	default:
+		return v
+	}
 }
 
 func cloneRawMessages(in []json.RawMessage) []json.RawMessage {
