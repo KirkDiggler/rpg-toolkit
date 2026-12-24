@@ -251,3 +251,25 @@ func (s *HostSuite) TestRulebookSheetRefusesASiteStatus() {
 	_, _, err := status.RulebookSheet([]status.Data{{ID: "prone"}, {ID: "warmed-up"}}, status.SheetFacts{})
 	s.EqualError(err, `status: held status 1 ("warmed-up") is not the rulebook's: only the game it was given in can read it`)
 }
+
+// Check's rule for an Apply's With is Give's: a number the target only
+// reads (sanctuary's caster_save_dc, read by its DCFrom and filling no
+// hole) may be passed, and a key the target has no use for may not.
+func (s *HostSuite) TestApplyWithFollowsGivesRule() {
+	g, err := status.RulebookGame().WithSite(map[string]json.RawMessage{
+		"warding-word": json.RawMessage(`{"again":"replace","effects":[{"name":"ward","on":["taken"],` +
+			`"do":[{"kind":"apply","status":"sanctuary","to":"holder","with":{"caster_save_dc":13}}]}]}`),
+		"bad-word": json.RawMessage(`{"again":"replace","effects":[{"name":"ward","on":["taken"],` +
+			`"do":[{"kind":"apply","status":"sanctuary","to":"holder","with":{"caster_save_dc":13,"save_dcc":13}}]}]}`),
+	})
+	s.Require().NoError(err)
+	var problems []string
+	for _, e := range g.Check() {
+		problems = append(problems, e.Error())
+	}
+	s.Equal([]string{
+		`bad-word: effect 0 applies "sanctuary": given "save_dcc", which the status has no hole, resource or number for`,
+	}, problems)
+	_, err = g.Give(&status.GiveInput{ID: "sanctuary", With: map[string]any{status.GiverHole: "c1", status.NumberCasterSaveDC: 13, "save_dcc": 13}})
+	s.EqualError(err, `sanctuary: given "save_dcc", which the status has no hole, resource or number for`, "the same words at Give")
+}
