@@ -30,9 +30,9 @@ func TestTheEquipmentSeamCarriesEveryStandingField(t *testing.T) {
 		f := standing.Field(i)
 		// live: only the sheet seam reads it (a sneaker's halved speed).
 		// memo: only standing reads it (monster participation answers).
-		// facts: only the sheet seam reads it (a member's sheet facts, read
-		// once per verb, rpg-toolkit#2493); equipment asks no sheet facts.
-		if f.Name == "live" || f.Name == "memo" || f.Name == "facts" {
+		// facts is carried: the conditions answer reads the verb's game of
+		// statuses from it (session-plan P4).
+		if f.Name == "live" || f.Name == "memo" {
 			continue
 		}
 		got, ok := equipment.FieldByName(f.Name)
@@ -40,7 +40,7 @@ func TestTheEquipmentSeamCarriesEveryStandingField(t *testing.T) {
 			assert.Equal(t, f.Type, got.Type, "field %q", f.Name)
 		}
 	}
-	assert.Equal(t, standing.NumField()-3, equipment.NumField(),
+	assert.Equal(t, standing.NumField()-2, equipment.NumField(),
 		"equipmentSeam carries a field standingSeam does not")
 
 	// Every copied field is non-zero on the source, so a dropped one reads zero.
@@ -51,6 +51,7 @@ func TestTheEquipmentSeamCarriesEveryStandingField(t *testing.T) {
 		data:   &SessionData{},
 		live:   &liveEncounter{},
 		memo:   newParticipationMemo(),
+		facts:  newSheetFactsMemo(nil),
 	}
 	copied := reflect.ValueOf(equipmentBeside(source))
 	for i := 0; i < copied.NumField(); i++ {

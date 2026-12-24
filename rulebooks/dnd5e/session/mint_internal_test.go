@@ -65,5 +65,6 @@ func TestAMintedMonsterIsSeenHoldingItsFreeReactions(t *testing.T) {
 
 	require.NotNil(t, got["skel-1"])
 	require.Contains(t, got["skel-1"].Conditions,
-		encounter.ConditionKey{ConditionRef: conditions.NewOpportunityAttackCondition("skel-1").Ref().String()})
+		encounter.SeenCondition{ConditionKey: encounter.ConditionKey{
+			ConditionRef: conditions.NewOpportunityAttackCondition("skel-1").Ref().String()}})
 }

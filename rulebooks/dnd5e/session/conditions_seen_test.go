@@ -68,15 +68,15 @@ func (s *ConditionSeamSuite) TestConditionSeamReportsSheets() {
 	s.Require().NoError(err)
 
 	s.Equal(map[encounter.MemberID]*encounter.ConditionSet{
-		"player": {Conditions: []encounter.ConditionKey{
-			{ConditionRef: refs.Conditions.Prone().String()},
-			{ConditionRef: refs.Conditions.FaerieFire().String(), SourceID: "cleric"},
-			{ConditionRef: refs.Conditions.OpportunityAttack().String()},
+		"player": {Conditions: []encounter.SeenCondition{
+			{ConditionKey: encounter.ConditionKey{ConditionRef: refs.Conditions.Prone().String()}},
+			{ConditionKey: encounter.ConditionKey{ConditionRef: refs.Conditions.FaerieFire().String(), SourceID: "cleric"}},
+			{ConditionKey: encounter.ConditionKey{ConditionRef: refs.Conditions.OpportunityAttack().String()}},
 		}},
-		"goblin": {Conditions: []encounter.ConditionKey{
-			{ConditionRef: "dnd5e:monster_traits:vulnerability"},
-			{ConditionRef: refs.Conditions.Dodging().String(), SourceID: "goblin"},
-			{ConditionRef: refs.Conditions.OpportunityAttack().String()},
+		"goblin": {Conditions: []encounter.SeenCondition{
+			{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:monster_traits:vulnerability"}},
+			{ConditionKey: encounter.ConditionKey{ConditionRef: refs.Conditions.Dodging().String(), SourceID: "goblin"}},
+			{ConditionKey: encounter.ConditionKey{ConditionRef: refs.Conditions.OpportunityAttack().String()}},
 		}},
 		"door":      nil,
 		"ghost":     nil,
