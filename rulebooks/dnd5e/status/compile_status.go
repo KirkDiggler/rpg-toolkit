@@ -1,0 +1,542 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package status
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+)
+
+// ErrStatusGap is wrapped, beside [ErrBadStatus], by a refusal of
+// [CompileStatus] for a word the author may write and the new status shape
+// cannot yet say. The message names the word's path and the missing piece.
+// [Compile] accepts the same status; only the new shape refuses it.
+var ErrStatusGap = errors.New("status: the new status shape cannot yet say this")
+
+// KeptSuffix is added to a status's id to name the record its giver keeps
+// when the status is `kept_by: giver` (see [CompileStatusOutput]).
+const KeptSuffix = "-kept"
+
+// ConcentratingID is the id of the one status a keeper holds while keeping
+// anything up by concentration. Its again is replace, so a second
+// concentration ends the first; as it ends it ends everything that carries
+// its link. [CompileStatus] adds it to the site of every status that writes
+// concentration.
+const ConcentratingID = "concentrating"
+
+// LinkHole and AbilityHole are the holes a compiled status may leave for
+// its giving to fill: the giving's link (a kept status and a status kept by
+// concentration) and the ability the concentrating status saves with.
+const (
+	LinkHole    = "link"
+	AbilityHole = "ability"
+)
+
+// The "for" of each saving throw a compiled status asks, which its own
+// endings hear back on [SaveResult].
+const (
+	// ForConcentration is the save the concentrating status asks its keeper.
+	ForConcentration effects.Value = "concentration"
+	// ForSaveWhen is the save a `save_when` rule asks.
+	ForSaveWhen effects.Value = "save_when"
+	// ForThrowOff is the save a giving's until save asks at each of its
+	// holder's turn ends.
+	ForThrowOff effects.Value = "throw_off"
+)
+
+// CountRounds is the name of the [Count] a giving's until rounds start,
+// which a [Lapsed] with FacetCount "rounds" ends.
+const CountRounds = "rounds"
+
+// CompileStatusOutput is an authored status in the new status shape, as a
+// game's site statuses hold it.
+type CompileStatusOutput struct {
+	// Name is the status's display name, as the author wrote it; it is also
+	// the status's Title.
+	Name string
+	// Status is the status as the JSON a [GameInput] Site entry takes, under
+	// the input's ID.
+	Status json.RawMessage
+	// KeeperID and Keeper are, for a status `kept_by: giver`, the record its
+	// giver keeps: every ending the author wrote, about the giver, and as it
+	// ends an [End] of everything that carries its link; it ends itself when
+	// the last status sharing its link has left. The status under ID then
+	// holds the changes only and ends with its link. The giver gives both
+	// under one link, each With {"link": <that link>}. Empty for a status
+	// that is not kept.
+	KeeperID string
+	Keeper   json.RawMessage
+	// Site is every entry above by id, with the concentrating status
+	// ([ConcentratingID]) when the status writes concentration, ready to
+	// join a [GameInput]'s Site.
+	Site map[string]json.RawMessage
+}
+
+// CompileStatus reads a status in an author's words, as [Compile] does, and
+// returns it in the new status shape: the JSON a game's site statuses hold
+// ([GameInput]), never a conditions library. It refuses what [Compile]
+// refuses, with the same [Refusal], except the old engine's own check of
+// the library it does not build (the new status is checked by [Decode]
+// instead). It also refuses, wrapping [ErrStatusGap], the words the new
+// shape cannot yet say: turns_halve_when_given, rounds_halve_when_given and
+// one_at_a_time.
+//
+// The words map as follows. name is the Title. again "ignored" is
+// [effects.Ignore] and "starts over" [effects.Replace] (Taken is heard
+// again, so when_given acts and a giving's counts start over). A status
+// that holds nothing is Fleeting. when_given is one effect on Taken, its
+// acts as [Heal], [Show] on the screen, [Pass] and [Relocate] steps. Each
+// change is one effect: advantage and disadvantage a [Mode] on check, save,
+// attack or attacked; resistance a [Resistance] on damaged for those types;
+// damage a [Bonus] on damage; max_hit_points and initiative a Bonus on
+// their questions; cannot a [Cannot] on can; body_does and drawn_on a
+// [Show] on appearance; a when's ability and attack the facts ability and
+// reach. Each maintenance rule is an ending, with its word's reason:
+// ends_on on its event (rest on either rest, damaged on hurt, next turn on
+// the holder's turn start or a one-round count), ends_when_given on given,
+// ends_after_given a count that starts on given (turns a resource the
+// holder's turn ends drain, rounds a [Count]), save_when an [AskSave] and
+// an ending on its result, concentration an [Apply] of the concentrating
+// status under the giving's link. The input's Until adds a count of rounds
+// ([Count] on Taken, ended on [Lapsed]), a count of turns (a resource the
+// holder's turn ends drain), and a save to throw it off at each turn end.
+func CompileStatus(in *CompileInput) (*CompileStatusOutput, error) {
+	c, rounds, err := readAuthored(in)
+	if err != nil {
+		return nil, err
+	}
+	return c.newShape(rounds)
+}
+
+// readAuthored is [Compile]'s reading and every refusal it makes, without
+// the old engine's check of the library: the compiler with its parts, and
+// the giving's rounds.
+func readAuthored(in *CompileInput) (*compiler, int, error) {
+	if in == nil {
+		return nil, 0, refuse("", "no input")
+	}
+	id := strings.TrimSpace(in.ID)
+	if id == "" || id != in.ID {
+		return nil, 0, refuse("", "a status needs an id without surrounding spaces")
+	}
+	lx := lex(in.AllowUnreleased)
+	top, err := lx.object(in.Status, "the status", PlaceStatus)
+	if err != nil {
+		return nil, 0, err
+	}
+	if !in.AllowUnreleased {
+		if err := checkReleased(in.Status); err != nil {
+			return nil, 0, err
+		}
+	}
+	c := &compiler{id: id, parts: map[string]any{}, lx: lx}
+	if err := c.status(top); err != nil {
+		return nil, 0, err
+	}
+	rounds := 0
+	if in.Until != nil {
+		roundsGiven := in.Until.Rounds != 0 || (in.Until.Turns == nil && in.Until.Save == nil)
+		if roundsGiven && (in.Until.Rounds < UntilRoundsMin || in.Until.Rounds > UntilRoundsMax) {
+			return nil, 0, refuse("", "until.rounds must be a whole number of one or more, at most 1000")
+		}
+		if in.Until.Turns != nil && (*in.Until.Turns < UntilTurnsMin || *in.Until.Turns > UntilTurnsMax) {
+			return nil, 0, refuse("", "until.turns must be a whole number of one or more, at most 1000")
+		}
+		if in.Until.Save != nil {
+			ability, err := saveAbility(in.Until.Save)
+			if err != nil {
+				return nil, 0, err
+			}
+			c.save = ability
+			c.saveDC = in.Until.Save.DC
+		}
+		if c.holdsNothing {
+			return nil, 0, refuse("", "until: a status with no changes holds nothing, so it has no time to last")
+		}
+		c.timed = roundsGiven
+		rounds = in.Until.Rounds
+		if in.Until.Turns != nil {
+			c.turns = *in.Until.Turns
+		}
+	}
+	if !c.holdsNothing {
+		// The library's own refusals (no change, no ending), and the parts
+		// it adds last: the giving's counts and save, the group, the keeper.
+		if _, err := c.library(); err != nil {
+			return nil, 0, err
+		}
+	}
+	return c, rounds, nil
+}
+
+// gap refuses a word the new shape cannot yet say, at path.
+func gap(path, word, missing string) error {
+	r := refuse(path, "%s: %s is not yet in the new status shape: %s", path, word, missing)
+	r.cause = ErrStatusGap
+	return r
+}
+
+// newShape is the compiler's status in the new shape; rounds is the
+// giving's until rounds.
+func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
+	if len(c.turnHalves.paths) > 0 {
+		return nil, gap(c.turnHalves.paths[0], wordTurnsHalve,
+			"an amount of half of what a resource has left, an odd number rounding down (pools.Amount is N, All or From)")
+	}
+	if len(c.roundHalves.paths) > 0 {
+		return nil, gap(c.roundHalves.paths[0], wordRoundsHalve,
+			"a step that halves what is left of a running count of world rounds, by the count's name (no kind does)")
+	}
+	if c.group != "" {
+		return nil, gap(c.groupAt, wordOneAtATime,
+			"an again keyed by a group and its keeper; the leaf keys a second giving by the status's name alone")
+	}
+	out := &CompileStatusOutput{Name: c.name, Site: map[string]json.RawMessage{}}
+	held := Status{Title: c.name, Fleeting: c.holdsNothing}
+	if !c.holdsNothing {
+		held.Again = effects.Ignore
+		if c.again == AgainStartsOver {
+			held.Again = effects.Replace
+		}
+	}
+	if acts := c.acts(); len(acts) > 0 {
+		held.Effects = append(held.Effects, Effect{Name: wordWhenGiven, On: []effects.Subject{effects.Taken}, Do: acts})
+	}
+	for _, key := range c.benefits {
+		effect, err := changeEffect(key, c.parts[key].(map[string]any))
+		if err != nil {
+			return nil, err
+		}
+		held.Effects = append(held.Effects, effect)
+	}
+	// The status whose endings these are: the keeper's record for a kept
+	// status, which keeps its own giving, and the status itself otherwise.
+	keeper := &held
+	var kept Status
+	if c.kept {
+		kept = Status{Title: c.name, Again: effects.Overlap}
+		keeper = &kept
+	}
+	for _, key := range c.maintenance {
+		if err := c.ending(keeper, key, rounds); err != nil {
+			return nil, err
+		}
+	}
+	add := func(id string, st Status) (json.RawMessage, error) {
+		text, err := Encode(st)
+		if err != nil {
+			return nil, refuse("", "%q compiles to a status that cannot be written: %v", id, err)
+		}
+		out.Site[id] = text
+		return text, nil
+	}
+	var err error
+	if out.Status, err = add(c.id, held); err != nil {
+		return nil, err
+	}
+	if c.kept {
+		out.KeeperID = c.id + KeptSuffix
+		if out.Keeper, err = add(out.KeeperID, kept); err != nil {
+			return nil, err
+		}
+	}
+	if c.concentration != "" {
+		if _, err := add(ConcentratingID, concentrating()); err != nil {
+			return nil, err
+		}
+	}
+	// The rules' own check of what was written, holes and all.
+	g, err := NewGame(&GameInput{Site: out.Site})
+	if err == nil {
+		err = errors.Join(g.Check()...)
+	}
+	if err != nil {
+		refusal := refuse("", "%q compiles to a status the rules refuse: %v", c.id, err)
+		refusal.cause = err
+		return nil, refusal
+	}
+	return out, nil
+}
+
+// concentrating is the status a keeper holds while keeping something up by
+// concentration: hurt, it asks for a saving throw of 10 or half the damage,
+// the higher, with the ability its giving names; a failure, or dropping to
+// zero, ends it; a second concentration replaces it; and as it ends, for
+// any reason, it ends everything on everyone that carries its link.
+func concentrating() Status {
+	return Status{Title: "Concentrating", Again: effects.Replace,
+		Ends: []effects.Ending{
+			{Name: "lost", On: []effects.Subject{SaveResult},
+				When: []effects.When{{FacetFor: {ForConcentration}, FacetSave: {Failed}}}, Why: ReasonDamaged},
+			{Name: "down", On: []effects.Subject{DroppedToZero}, Why: ReasonDroppedToZero},
+		},
+		Effects: []Effect{
+			{Name: "hit", On: []effects.Subject{Hurt}, Do: []Do{AskSave{To: "holder", Ability: "$" + AbilityHole,
+				DC: 10, DCFrom: NumberDamage, DCHalf: true, For: ForConcentration}}},
+			{Name: "lets go", On: []effects.Subject{effects.Ends}, Do: []Do{End{Link: "$" + LinkHole, To: "everyone"}}},
+		}}
+}
+
+// acts is the when_given acts as steps, in the author's order.
+func (c *compiler) acts() []Do {
+	var dos []Do
+	for _, act := range c.whenGiven {
+		switch act.Kind {
+		case WhenGivenHeal:
+			dos = append(dos, Heal{Amount: act.Amount})
+		case WhenGivenFadeOut:
+			dos = append(dos, Show{Screen: ScreenFadeOut})
+		case WhenGivenWords:
+			dos = append(dos, Show{Screen: ScreenWords, Words: act.Text})
+		case WhenGivenRounds:
+			dos = append(dos, Pass{Rounds: act.Amount})
+		case WhenGivenRelocate:
+			dos = append(dos, Relocate{To: act.Text})
+		case WhenGivenFadeIn:
+			dos = append(dos, Show{Screen: ScreenFadeIn})
+		}
+	}
+	return dos
+}
+
+// rollSubjects is the event each advantage and disadvantage value is on,
+// by the params the compiler wrote for it.
+var rollSubjects = map[string]effects.Subject{
+	`{"on":"ability_check"}`:                  Check,
+	`{"on":"saving_throw"}`:                   Save,
+	`{"on":"attack","side":"by_holder"}`:      Attack,
+	`{"on":"attack","side":"against_holder"}`: Attacked,
+}
+
+// changeSubjects is the question each amount change answers.
+var changeSubjects = map[string]effects.Subject{
+	"damage_bonus":      Damage,
+	"hit_point_maximum": MaxHitPoints,
+	"initiative_bonus":  Initiative,
+}
+
+// changeEffect is the change the compiler read as part key, as an effect
+// named key.
+func changeEffect(key string, part map[string]any) (Effect, error) {
+	effect := Effect{Name: key}
+	params, _ := part["params"].(map[string]any)
+	switch kind, _ := part["kind"].(string); kind {
+	case wordAdvantage, wordDisadvantage:
+		raw, _ := part["params"].(json.RawMessage)
+		on, ok := rollSubjects[string(raw)]
+		if !ok {
+			return Effect{}, fmt.Errorf("%s: no event for %s", key, raw)
+		}
+		toward := ModeAdvantage
+		if kind == wordDisadvantage {
+			toward = ModeDisadvantage
+		}
+		effect.On, effect.Do = []effects.Subject{on}, []Do{Mode{Toward: toward}}
+	case "resistance":
+		effect.On, effect.Do = []effects.Subject{Damaged}, []Do{Resistance{}}
+		effect.When = []effects.When{{FacetType: values(params["types"])}}
+	case "cannot":
+		effect.On, effect.Do = []effects.Subject{Can}, []Do{Cannot{What: values(params["what"])}}
+	case "seen_as":
+		does, _ := params["does"].(string)
+		drawn, _ := params["drawn"].(string)
+		effect.On, effect.Do = []effects.Subject{Appearance}, []Do{Show{Does: does, Drawn: drawn}}
+	case "damage_bonus", "hit_point_maximum", "initiative_bonus":
+		amount, _ := part["amount"].(map[string]any)["fixed"].(int)
+		effect.On, effect.Do = []effects.Subject{changeSubjects[kind]}, []Do{Bonus{Amount: amount}}
+	default:
+		return Effect{}, fmt.Errorf("%s: no new shape for the change %q", key, kind)
+	}
+	if guard, ok := part["when"].(map[string]any); ok {
+		if effect.When == nil {
+			effect.When = []effects.When{{}}
+		}
+		facts := []map[string]any{guard}
+		if all, ok := guard["all"].([]map[string]any); ok {
+			facts = all
+		}
+		for _, f := range facts {
+			fact, _ := f["fact"].(map[string]any)
+			switch fact["name"] {
+			case "action.ability":
+				v, _ := fact["value"].(string)
+				effect.When[0][FacetAbility] = []effects.Value{effects.Value(v)}
+			case "action.melee":
+				effect.When[0][FacetReach] = []effects.Value{Melee}
+			default:
+				return Effect{}, fmt.Errorf("%s: no fact for %v", key, fact["name"])
+			}
+		}
+	}
+	return effect, nil
+}
+
+// values is a list of words the compiler read, as values.
+func values(words any) []effects.Value {
+	list, _ := words.([]string)
+	out := make([]effects.Value, 0, len(list))
+	for _, w := range list {
+		out = append(out, effects.Value(w))
+	}
+	return out
+}
+
+// endsOn is each ends_on value's events and reason, by the beat the
+// compiler wrote for it.
+var endsOn = map[string]struct {
+	on  []effects.Subject
+	why effects.Value
+}{
+	"run_end":         {[]effects.Subject{RunEnd}, ReasonRunEnded},
+	"rest":            {[]effects.Subject{ShortRest, LongRest}, ReasonRested},
+	"combat_start":    {[]effects.Subject{FightStart}, ReasonFightStarted},
+	"combat_end":      {[]effects.Subject{FightEnd}, ReasonFightEnded},
+	"relocated":       {[]effects.Subject{Relocated}, ReasonRelocated},
+	"turn_start":      {[]effects.Subject{TurnStart}, ReasonNextTurn},
+	"dropped_to_zero": {[]effects.Subject{DroppedToZero}, ReasonDroppedToZero},
+	"damage_received": {[]effects.Subject{Hurt}, ReasonDamaged},
+}
+
+// ending adds the maintenance part key to st, the status that holds the
+// endings (the keeper's record for a kept status); rounds is the giving's
+// until rounds.
+func (c *compiler) ending(st *Status, key string, rounds int) error {
+	part, _ := c.parts[key].(map[string]any)
+	params, _ := part["params"].(map[string]any)
+	on := func(name string, subjects ...effects.Subject) Effect {
+		return Effect{Name: name, On: subjects}
+	}
+	counter := func(name string, max, have int) {
+		if st.Resources == nil {
+			st.Resources = pools.Pool{}
+		}
+		st.Resources[name] = pools.Resource{Max: max, Have: have}
+		st.EndsWhenEmpty = append(st.EndsWhenEmpty, name)
+		drain := on(name+" counts", TurnEnd)
+		drain.When = []effects.When{{effects.Facet(name): {effects.Some}}}
+		drain.Change = pools.Change{Drain: map[string]pools.Amount{name: {N: 1}}}
+		st.Effects = append(st.Effects, drain)
+	}
+	switch part["kind"] {
+	case "end_on":
+		beat, _ := params["beat"].(string)
+		e, ok := endsOn[beat]
+		if !ok {
+			return fmt.Errorf("%s: no event for the beat %q", key, beat)
+		}
+		st.Ends = append(st.Ends, effects.Ending{Name: key, On: e.on, Why: e.why})
+		if beat == "turn_start" {
+			// Or, outside a fight, after one world round: a count of its own.
+			starts := on(key+" starts", effects.Taken)
+			starts.Do = []Do{Count{Name: key, Rounds: 1}}
+			st.Effects = append(st.Effects, starts)
+			st.Ends = append(st.Ends, effects.Ending{Name: key + " lapses", On: []effects.Subject{Lapsed},
+				When: []effects.When{{FacetCount: {effects.Value(key)}}}, Why: ReasonNextTurn})
+		}
+	case "end_when_given":
+		given, _ := params["given"].(string)
+		st.Ends = append(st.Ends, effects.Ending{Name: key, On: []effects.Subject{Given},
+			When: []effects.When{{FacetStatus: {effects.Value(given)}}}})
+	case "end_after_given":
+		given, _ := params["given"].(string)
+		if n, ok := params[wordTurns].(int); ok {
+			// A count of the holder's turn ends that starts empty and is
+			// filled by the first giving of what it waits for; a second,
+			// while it counts, changes nothing.
+			counter(key, n, 0)
+			starts := on(key+" starts", Given)
+			starts.When = []effects.When{{FacetStatus: {effects.Value(given)}, effects.Facet(key): {effects.Empty}}}
+			starts.Change = pools.Change{Fill: map[string]pools.Amount{key: {All: true}}}
+			st.Effects = append(st.Effects, starts)
+			return nil
+		}
+		// A count of world rounds, started by the first giving of what it
+		// waits for: a resource of one, filled as the count starts, keeps
+		// a second giving from starting it again.
+		n, _ := params[wordRounds].(int)
+		started := key + " started"
+		if st.Resources == nil {
+			st.Resources = pools.Pool{}
+		}
+		st.Resources[started] = pools.Resource{Max: 1}
+		starts := on(key+" starts", Given)
+		starts.When = []effects.When{{FacetStatus: {effects.Value(given)}, effects.Facet(started): {effects.Empty}}}
+		starts.Change = pools.Change{Fill: map[string]pools.Amount{started: {All: true}}}
+		starts.Do = []Do{Count{Name: key, Rounds: n}}
+		st.Effects = append(st.Effects, starts)
+		st.Ends = append(st.Ends, effects.Ending{Name: key, On: []effects.Subject{Lapsed},
+			When: []effects.When{{FacetCount: {effects.Value(key)}}}, Why: ReasonExpired})
+	case "concentration":
+		ability := string(abilities.CON)
+		if a, ok := params["ability"].(string); ok {
+			ability = a
+		}
+		apply := on(key, effects.Taken)
+		apply.Do = []Do{Apply{Status: ConcentratingID, To: "holder", Link: "$" + LinkHole,
+			With: map[string]any{LinkHole: "$" + LinkHole, AbilityHole: ability}}}
+		st.Effects = append(st.Effects, apply)
+	case "end_on_save":
+		ability, _ := params["ability"].(string)
+		if key == "save" {
+			// The giving's until save: at each of its holder's turn ends,
+			// and a success throws it off.
+			ask := on(key, TurnEnd)
+			ask.Do = []Do{AskSave{To: "holder", Ability: effects.Value(ability), DC: c.saveDC, For: ForThrowOff}}
+			if c.turns > 0 {
+				// The giving's count of turns runs first: on the turn end
+				// that ends it, nothing is left to ask.
+				ask.When = []effects.When{{"turns": {"2+"}}}
+			}
+			st.Effects = append(st.Effects, ask)
+			st.Ends = append(st.Ends, effects.Ending{Name: key, On: []effects.Subject{SaveResult},
+				When: []effects.When{{FacetFor: {ForThrowOff}, FacetSave: {Passed}}}})
+			return nil
+		}
+		save := AskSave{To: "holder", Ability: effects.Value(ability), For: ForSaveWhen}
+		if dc, ok := params["dc"].(int); ok {
+			save.DC = dc
+		} else {
+			save.DC, save.DCFrom, save.DCHalf = 10, NumberDamage, true
+		}
+		subject := TurnEnd
+		if params["on"] == "damaged" {
+			subject = Hurt
+		}
+		answer := Passed
+		if params["ends_on"] == "failure" {
+			answer = Failed
+		}
+		ask := on(key, subject)
+		ask.Do = []Do{save}
+		st.Effects = append(st.Effects, ask)
+		st.Ends = append(st.Ends, effects.Ending{Name: key, On: []effects.Subject{SaveResult},
+			When: []effects.When{{FacetFor: {ForSaveWhen}, FacetSave: {answer}}}})
+	case "lapse":
+		starts := on(key+" starts", effects.Taken)
+		starts.Do = []Do{Count{Name: CountRounds, Rounds: rounds}}
+		st.Effects = append(st.Effects, starts)
+		st.Ends = append(st.Ends, effects.Ending{Name: key, On: []effects.Subject{Lapsed},
+			When: []effects.When{{FacetCount: {CountRounds}}}, Why: ReasonExpired})
+	case "duration":
+		counter(key, c.turns, c.turns)
+	case "until_empty":
+		// The keeper's record: it ends when the last status sharing its
+		// link has left, and as it ends it ends every status that carries
+		// its link.
+		st.Ends = append(st.Ends, effects.Ending{Name: key, On: []effects.Subject{LinkEnded},
+			When: []effects.When{{FacetLeft: {"0"}}}, Why: ReasonMembersEmpty})
+		lets := on(key, effects.Ends)
+		lets.Do = []Do{End{Link: "$" + LinkHole, To: "everyone"}}
+		st.Effects = append(st.Effects, lets)
+	default:
+		return fmt.Errorf("%s: no new shape for the rule %q", key, part["kind"])
+	}
+	return nil
+}
