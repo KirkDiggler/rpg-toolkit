@@ -19,15 +19,15 @@ func spellscreatureRests() []effects.Ending {
 // spellscreatureStatuses is the rulebook's spells and inspiration that sit
 // on a creature: blessed, baned, shield of faith, faerie fire, divine favor,
 // guided, resistance (the cantrip's die) and inspired. Each Name is the old
-// condition's ref id, and Title and Detail are its old display name and
-// detail.
+// condition's bare id (its ref's ID, such as "blessed"), and Title and
+// Detail are its old display name and detail.
 //
 // Concentration is by link. None of these statuses knows its caster's
 // concentration: the casting gives each one under the casting's link, and
 // concentrating, given to the caster under the same link, ends everyone
 // holding that link when it ends. So the casting must give, for bless:
 //
-//	Apply{Status: "dnd5e:conditions:blessed", To: "targets", Link: "$link"}
+//	Apply{Status: "blessed", To: "targets", Link: "$link"}
 //	Apply{Status: "concentrating", To: "holder", Link: "$link", With: {"link": "$link"}}
 //
 // and the same for bane (baned), shield of faith, faerie fire, divine favor
@@ -43,7 +43,7 @@ func spellscreatureStatuses() []Status {
 		// castings add one 1d4 and removing the older exposes the other.
 		// The die is left for whoever rolls it, as the old contribution was.
 		{
-			Name:   "dnd5e:conditions:blessed",
+			Name:   "blessed",
 			Title:  "Blessed",
 			Detail: "Adds 1d4 to attack rolls and saving throws. Multiple Bless effects do not add extra dice to the same roll.",
 			Again:  effects.Overlap,
@@ -59,7 +59,7 @@ func spellscreatureStatuses() []Status {
 		// Again is Overlap for the same reason as blessed (baned_test.go
 		// TestDescribeSelectedRollContributionsKeepsOldestPerConditionGroup).
 		{
-			Name:   "dnd5e:conditions:baned",
+			Name:   "baned",
 			Title:  "Baned",
 			Detail: "Subtracts 1d4 from attack rolls and saving throws. Multiple Bane effects do not subtract extra dice from the same roll.",
 			Again:  effects.Overlap,
@@ -76,7 +76,7 @@ func spellscreatureStatuses() []Status {
 		// (shield_of_faith.go onACChain), so two castings give +2 and
 		// removing one leaves the other.
 		{
-			Name:   "dnd5e:conditions:shield_of_faith",
+			Name:   "shield_of_faith",
 			Title:  "Shield of Faith",
 			Detail: "Adds 2 to your Armor Class while the caster keeps concentrating.",
 			Again:  effects.Overlap,
@@ -100,7 +100,7 @@ func spellscreatureStatuses() []Status {
 		// failing closed is the courier's to do (inventory: "fail closed on
 		// unknown fact").
 		{
-			Name:   "dnd5e:conditions:faerie_fire",
+			Name:   "faerie_fire",
 			Title:  "Faerie Fire",
 			Detail: "Attack rolls against an outlined creature have advantage if the attacker can see it.",
 			Again:  effects.Overlap,
@@ -125,7 +125,7 @@ func spellscreatureStatuses() []Status {
 		// The old code failed the damage when the frame said weapon but no
 		// primary weapon component was marked; that check is the courier's.
 		{
-			Name:   "dnd5e:conditions:divine_favor",
+			Name:   "divine_favor",
 			Title:  "Divine Favor",
 			Detail: "Your weapon attacks deal an extra 1d4 radiant damage.",
 			Again:  effects.Replace,
@@ -146,7 +146,7 @@ func spellscreatureStatuses() []Status {
 		// take ended every guided the holder had and only one die was ever
 		// usable.
 		{
-			Name:          "dnd5e:conditions:guided",
+			Name:          "guided",
 			Title:         "Guidance",
 			Detail:        "Holds a Guidance die. After seeing your ability check roll you may add it; the die is spent only when you take it.",
 			Again:         effects.Replace,
@@ -173,7 +173,7 @@ func spellscreatureStatuses() []Status {
 		// holder's own saving throw. Again is Replace, on the same evidence
 		// (resistance.go onOfferTaken).
 		{
-			Name:          "dnd5e:conditions:resistance",
+			Name:          "resistance",
 			Title:         "Resistance",
 			Detail:        "Holds a Resistance die. After seeing your saving throw roll you may add it; the die is spent only when you take it.",
 			Again:         effects.Replace,
@@ -208,7 +208,7 @@ func spellscreatureStatuses() []Status {
 		// not after RAW's ten minutes. The old code defaulted an empty die
 		// to 1d6; here the giving must fill $die.
 		{
-			Name:          "dnd5e:conditions:inspired",
+			Name:          "inspired",
 			Title:         "Bardic Inspiration",
 			Detail:        "Holds a Bardic Inspiration die. After seeing your attack roll you may add it; the die is spent only when you take it.",
 			Again:         effects.Replace,

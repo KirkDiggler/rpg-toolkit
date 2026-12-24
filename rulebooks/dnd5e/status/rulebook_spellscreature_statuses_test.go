@@ -23,7 +23,7 @@ package status_test
 // | named_linked_test.go TestNamedBlessAndBaneCreateOnlyCurrentLinkedData | machinery: linked parts, their canonical comparison and the loader's refusal of changed parts; a rulebook status is a Go value never saved with the game (game.go), so its definition cannot be changed in a save |
 // | named_linked_test.go TestNamedBlessAndBaneRefuseHistoricalDataAndCreation | machinery: old saved shapes; release wipes stored data |
 // | named_rest_test.go TestNamedRecipientRestEndsOnlyThatAttachment | partly ported: TestConcentrationSpellsEndOnEitherRestAndWithTheirLink (a rest ends only the resting holder's blessed); the coordinator's live-member count, "only the last child's loss ends the shared hold", is the courier's (LinkEnded with FacetLeft) |
-// | registry_test.go TestBlessAndBaneAreCreatedFromARef | ported: TestTheSetIsSound gives each by its ref id |
+// | registry_test.go TestBlessAndBaneAreCreatedFromARef | ported: TestTheSetIsSound gives each by its bare id |
 // | action_effects_test.go TestSecondBlessDoesNotApplyWithReason | ported: TestTwoBlessesOverlapAndBaneStandsApart (the second answers DoesNotApply with its why, through Rows) |
 // | shield_of_faith_test.go TestProtectionSurvivesReloadDoesNotStackAndEndsIndependently | ported: TestShieldOfFaith; "does not change another creature" is the courier's (it asks ArmorClass of the holder's own statuses only); the reload is machinery |
 // | shield_of_faith_test.go TestRequiresRecipientCasterAndCanonicalSpell | machinery: the constructor's refusals |
@@ -82,16 +82,16 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// The ref ids of this family, as the statuses are named.
+// The bare ids of this family (the ID of each old ref), as the statuses are named.
 const (
-	spellscreatureBlessed       = "dnd5e:conditions:blessed"
-	spellscreatureBaned         = "dnd5e:conditions:baned"
-	spellscreatureShieldOfFaith = "dnd5e:conditions:shield_of_faith"
-	spellscreatureFaerieFire    = "dnd5e:conditions:faerie_fire"
-	spellscreatureDivineFavor   = "dnd5e:conditions:divine_favor"
-	spellscreatureGuided        = "dnd5e:conditions:guided"
-	spellscreatureResistance    = "dnd5e:conditions:resistance"
-	spellscreatureInspired      = "dnd5e:conditions:inspired"
+	spellscreatureBlessed       = "blessed"
+	spellscreatureBaned         = "baned"
+	spellscreatureShieldOfFaith = "shield_of_faith"
+	spellscreatureFaerieFire    = "faerie_fire"
+	spellscreatureDivineFavor   = "divine_favor"
+	spellscreatureGuided        = "guided"
+	spellscreatureResistance    = "resistance"
+	spellscreatureInspired      = "inspired"
 	spellscreatureBardicDie     = "bardic inspiration"
 	spellscreatureGuidanceFor   = "guidance"
 	spellscreatureResistanceFor = "resistance"
@@ -147,7 +147,7 @@ func (s *SpellscreatureSuite) TestTheSetIsSound() {
 	s.Empty(s.game.Check())
 	for _, id := range []string{spellscreatureBlessed, spellscreatureBaned, spellscreatureShieldOfFaith,
 		spellscreatureFaerieFire, spellscreatureDivineFavor, spellscreatureGuided, spellscreatureResistance} {
-		s.Equal(id, given(s.T(), s.game, id, nil).Name, "given by its ref id")
+		s.Equal(id, given(s.T(), s.game, id, nil).Name, "given by its bare id")
 	}
 	s.Equal(spellscreatureInspired, s.inspired().Name)
 }
