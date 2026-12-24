@@ -70,6 +70,9 @@ type effectMachine struct {
 	due *DueStatus
 	// ended is true once this machine's step ran to its end; reset by Start.
 	ended bool
+	// statusLink is [ActionInput.StatusApplicationID], the link the
+	// statuses path gives the effect's status under (effect_give_status.go).
+	statusLink string
 }
 
 // newEffect builds the machine for a definition whose body is an effect on its
@@ -97,7 +100,7 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	prepared := &preparedCast{source: ref}
 	var due *DueStatus
 	switch {
-	case profile.Status != nil:
+	case profile.Status != nil && profile.Condition == nil:
 		// Nothing is built and nothing is given: the status is owed, and the
 		// application it is owed under is the caller's to name.
 		if in.StatusApplicationID == "" {
@@ -143,7 +146,8 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		return nil, err
 	}
 
-	return &effectMachine{delivery: delivery, definition: &definition, actorID: actorID, due: due}, nil
+	return &effectMachine{delivery: delivery, definition: &definition, actorID: actorID, due: due,
+		statusLink: in.StatusApplicationID}, nil
 }
 
 // Start is pure preflight: a user who already holds the status this
@@ -155,6 +159,9 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 // refuses in its own words.
 func (m *effectMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
 	m.ended = false
+	if m.doorShapeFor(cast) == shapeStatuses {
+		return m.statusStart(ctx, cast)
+	}
 	if m.due != nil {
 		return m.startOwing(ctx, cast)
 	}

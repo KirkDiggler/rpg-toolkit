@@ -639,6 +639,9 @@ type activationMachine struct {
 // for a combatant it was never handed.
 func (m *activationMachine) Start(_ context.Context, cast *Participants) (Step, error) {
 	m.world = cast
+	if m.cast == nil && m.doorShapeFor(cast) == shapeStatuses {
+		return m.statusStart(cast)
+	}
 	if m.cast != nil {
 		return m.startCast(cast)
 	}

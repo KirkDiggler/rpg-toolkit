@@ -1,0 +1,288 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package resolution
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/KirkDiggler/rpg-toolkit/dice"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// castStatusSite is the site the statuses-path casts are tested with,
+// beside the rulebook (every spell's status comes from there).
+//
+//	marker   held so a call is on the statuses path; does nothing
+//	breaker  when doused, ends its holder's concentrating
+const castStatusSite = `{
+  "marker": {"again": "stack"},
+  "breaker": {"again": "replace", "effects": [{"on": ["doused"], "do": [
+    {"kind": "end", "status": "concentrating", "to": "holder"}]}]}
+}`
+
+// castStatusDC is the caster's spell save DC in every scene.
+const castStatusDC = 13
+
+// CastStatusTestSuite drives casts on the statuses path: the cleric casts,
+// the hero and the ally receive.
+type CastStatusTestSuite struct {
+	suite.Suite
+
+	ctx    context.Context
+	scenes *CourierTestSuite
+}
+
+func TestCastStatusSuite(t *testing.T) {
+	suite.Run(t, new(CastStatusTestSuite))
+}
+
+func (s *CastStatusTestSuite) SetupTest() {
+	s.ctx = context.Background()
+	s.scenes = &CourierTestSuite{}
+	s.scenes.SetT(s.T())
+	s.scenes.SetupTest()
+	s.scenes.game = s.scenes.gameOf(castStatusSite)
+}
+
+// castIn is one cast of spell by the cleric under app, at targets with
+// option, rolled with roller, over cast.
+func (s *CastStatusTestSuite) castIn(
+	spell spells.Spell, app string, targets []string, option string, roller dice.Roller, cast ...Participant,
+) (*Output, error) {
+	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spell, SpellSaveDC: castStatusDC, SpellAttackBonus: 5})
+	s.Require().NotNil(d, "%s has cast content", spell)
+	machine, err := NewAction(&ActionInput{
+		ApplicationID: app, Definition: *d, AttackerID: courierClericID,
+		TargetIDs: targets, Option: option, Roller: roller, StaleTargetPolicy: StaleTargetRefuse,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.scenes.resolveWith(machine, roller, cast...)
+}
+
+// party is the hero, the ally and the cleric, each holding what the
+// scene's last output wrote back for them (or what saved says), and the
+// cleric holding marker so the call is on the statuses path.
+func (s *CastStatusTestSuite) party(out *Output) []Participant {
+	cleric := []status.Data{{ID: "marker"}}
+	var hero, ally []status.Data
+	if out != nil {
+		hero, ally, cleric = s.keep(out, heroID, nil), s.keep(out, allyID, nil), s.keep(out, courierClericID, cleric)
+	}
+	return []Participant{s.scenes.member(heroID, hero...), s.scenes.member(allyID, ally...), s.scenes.member(courierClericID, cleric...)}
+}
+
+// keep is what out wrote back for id, or before when it wrote nothing.
+func (s *CastStatusTestSuite) keep(out *Output, id string, before []status.Data) []status.Data {
+	for _, ch := range out.DirtyCharacters {
+		if ch.ID == id {
+			return ch.Statuses
+		}
+	}
+	return before
+}
+
+// links is id → link of every status held, as written back.
+func links(saved []status.Data) map[string]string {
+	got := map[string]string{}
+	for _, d := range saved {
+		got[d.ID] = d.Link
+	}
+	return got
+}
+
+// castOf is out's cast outcome.
+func (s *CastStatusTestSuite) castOf(out *Output) CastOutcome {
+	cast, ok := out.Outcome.(CastOutcome)
+	s.Require().True(ok, "a cast outcome, not %T", out.Outcome)
+	return cast
+}
+
+// appliedIDs is every status the outcome says landed, by recipient.
+func appliedIDs(cast CastOutcome) map[string][]string {
+	got := map[string][]string{}
+	for _, t := range cast.Targets {
+		for _, a := range t.Applied {
+			got[a.RecipientID] = append(got[a.RecipientID], a.Ref.ID)
+		}
+	}
+	return got
+}
+
+func (s *CastStatusTestSuite) TestBlessGivesThreeTargetsOneLinkAndConcentrationEndsThemAll() {
+	out, err := s.castIn(spells.Bless, "bless-1", []string{heroID, allyID, courierClericID}, "", dice.NewRoller(), s.party(nil)...)
+	s.Require().NoError(err)
+
+	s.Equal(map[string]string{"blessed": "bless-1"}, links(statusesOf(out, heroID)))
+	s.Equal(map[string]string{"blessed": "bless-1"}, links(statusesOf(out, allyID)))
+	cleric := statusesOf(out, courierClericID)
+	s.Equal(map[string]string{"marker": "", "blessed": "bless-1", status.ConcentratingID: "bless-1"}, links(cleric))
+	s.Equal(status.ConcentratingID, cleric[len(cleric)-1].ID, "concentrating is given last")
+	s.Equal(courierClericID, cleric[len(cleric)-1].With[status.GiverHole], "the caster is its giver")
+	s.Equal(map[string][]string{heroID: {"blessed"}, allyID: {"blessed"}, courierClericID: {"blessed"}}, appliedIDs(s.castOf(out)))
+	for _, d := range statusesOf(out, heroID) {
+		s.Equal(courierClericID, d.With[status.GiverHole], "the courier fills the giver")
+	}
+
+	party := s.party(out)
+	party[2].Character.Statuses = append(party[2].Character.Statuses, status.Data{ID: "breaker"})
+	ended, err := s.scenes.resolve(&courierProbe{at: doused(courierClericID)}, party...)
+	s.Require().NoError(err)
+	s.Empty(links(statusesOf(ended, heroID)), "the hero's blessing ends with the concentration")
+	s.Empty(links(statusesOf(ended, allyID)), "and the ally's")
+	s.Equal(map[string]string{"marker": "", "breaker": ""}, links(statusesOf(ended, courierClericID)), "and the cleric's own")
+}
+
+// held is the With of the status id out wrote back for member, or nil.
+func (s *CastStatusTestSuite) with(out *Output, member, id string) map[string]any {
+	found, ok := status.Find(statusesOf(out, member), id)
+	s.Require().True(ok, "%s holds %s", member, id)
+	return found.With
+}
+
+func (s *CastStatusTestSuite) TestASecondConcentrationSpellEndsTheFirst() {
+	blessed, err := s.castIn(spells.Bless, "bless-1", []string{heroID, allyID}, "", dice.NewRoller(), s.party(nil)...)
+	s.Require().NoError(err)
+
+	out, err := s.castIn(spells.ShieldOfFaith, "faith-1", []string{heroID}, "", dice.NewRoller(), s.party(blessed)...)
+	s.Require().NoError(err)
+	s.Equal(map[string]string{"shield_of_faith": "faith-1"}, links(statusesOf(out, heroID)), "the hero's blessing is gone, the shield stands")
+	s.Empty(links(statusesOf(out, allyID)), "the ally's blessing is gone")
+	s.Equal(map[string]string{"marker": "", status.ConcentratingID: "faith-1"}, links(statusesOf(out, courierClericID)),
+		"one concentration at a time: the new one replaced the first")
+	s.Contains(endedWho(out), [2]string{allyID, ref("blessed")}, "and the ending is told")
+}
+
+func (s *CastStatusTestSuite) TestShieldOfFaithLandsOnTheTarget() {
+	out, err := s.castIn(spells.ShieldOfFaith, "faith-1", []string{allyID}, "", dice.NewRoller(), s.party(nil)...)
+	s.Require().NoError(err)
+	s.Equal(map[string]string{"shield_of_faith": "faith-1"}, links(statusesOf(out, allyID)))
+	s.Equal(map[string][]string{allyID: {"shield_of_faith"}}, appliedIDs(s.castOf(out)))
+}
+
+func (s *CastStatusTestSuite) TestFaerieFireOutlinesWhoFailsTheDexteritySave() {
+	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.FaerieFire, SpellSaveDC: castStatusDC})
+	machine, err := NewAction(&ActionInput{ApplicationID: "fire-1", Definition: *d, AttackerID: courierClericID,
+		AreaMembers: []string{heroID, allyID}, Roller: facedRoller{d20: 2, other: 1}})
+	s.Require().NoError(err)
+	out, err := s.scenes.resolveWith(machine, facedRoller{d20: 2, other: 1}, s.party(nil)...)
+	s.Require().NoError(err)
+
+	s.Equal(map[string]string{"faerie_fire": "fire-1"}, links(statusesOf(out, heroID)))
+	s.Equal(map[string]string{"faerie_fire": "fire-1"}, links(statusesOf(out, allyID)))
+	cast := s.castOf(out)
+	s.Require().NotNil(cast.Targets[0].Save)
+	s.False(cast.Targets[0].Save.Succeeded)
+	s.Equal(castStatusDC, cast.Targets[0].Save.DC)
+	s.Equal("fire-1", links(statusesOf(out, courierClericID))[status.ConcentratingID])
+}
+
+func (s *CastStatusTestSuite) TestBaneTakesHoldOnlyOnAFailedSave() {
+	out, err := s.castIn(spells.Bane, "bane-1", []string{heroID}, "", facedRoller{d20: 2, other: 1}, s.party(nil)...)
+	s.Require().NoError(err)
+	s.Equal(map[string]string{"baned": "bane-1"}, links(statusesOf(out, heroID)), "a 2 fails the Charisma save")
+	s.Equal("bane-1", links(statusesOf(out, courierClericID))[status.ConcentratingID])
+
+	out, err = s.castIn(spells.Bane, "bane-2", []string{heroID}, "", facedRoller{d20: 20, other: 1}, s.party(nil)...)
+	s.Require().NoError(err)
+	s.Empty(links(statusesOf(out, heroID)), "a 20 passes it")
+	cast := s.castOf(out)
+	s.Require().NotNil(cast.Targets[0].Save)
+	s.True(cast.Targets[0].Save.Succeeded)
+	s.NotContains(links(statusesOf(out, courierClericID)), status.ConcentratingID, "nothing landed, so nothing is kept up")
+}
+
+func (s *CastStatusTestSuite) TestSanctuaryCarriesTheCastersDCThenItsImmunityStopsTheNext() {
+	out, err := s.castIn(spells.Sanctuary, "sanc-1", []string{heroID}, "", dice.NewRoller(), s.party(nil)...)
+	s.Require().NoError(err)
+	s.Equal(map[string]string{"sanctuary": "sanc-1", "sanctuary_immune": ""}, links(statusesOf(out, heroID)),
+		"the ward under the cast's link, the cooldown outside it")
+	s.EqualValues(castStatusDC, s.with(out, heroID, "sanctuary")[status.NumberCasterSaveDC])
+	s.Equal(map[string][]string{heroID: {"sanctuary", "sanctuary_immune"}}, appliedIDs(s.castOf(out)), "given in the order written")
+
+	again, err := s.castIn(spells.Sanctuary, "sanc-2", []string{heroID}, "", dice.NewRoller(), s.party(out)...)
+	s.Require().NoError(err)
+	s.NotContains(appliedIDs(s.castOf(again))[heroID], "sanctuary", "the immunity stops a second sanctuary")
+	s.NotEqual("sanc-2", links(s.keep(again, heroID, nil))["sanctuary"], "no ward of the second cast is held")
+}
+
+func (s *CastStatusTestSuite) TestGuidingBoltsGlowIsSpentOnTheNextAttackThatProceeds() {
+	roller := facedRoller{d20: 19, other: 1}
+	out, err := s.castIn(spells.GuidingBolt, "bolt-1", []string{allyID}, "", roller, s.party(nil)...)
+	s.Require().NoError(err)
+	cast := s.castOf(out)
+	s.Require().NotNil(cast.Targets[0].Attack)
+	s.True(cast.Targets[0].Attack.Hit)
+	s.Equal(map[string]string{"guiding_bolt": "bolt-1"}, links(statusesOf(out, allyID)), "the hit leaves the glow")
+
+	// The strike at this pin raises no attack_proceeds (the spine's, R6);
+	// the target hearing it is what spends the glow.
+	proceeds := courierEvent{Holder: allyID, Event: generic.Event{Subject: status.AttackProceeds}}
+	spent, err := s.scenes.resolve(&courierProbe{at: proceeds}, s.party(out)...)
+	s.Require().NoError(err)
+	s.NotContains(links(s.keep(spent, allyID, statusesOf(out, allyID))), "guiding_bolt", "the attack that proceeds spends it")
+	s.Contains(endedWho(spent), [2]string{allyID, ref("guiding_bolt")}, "and the ending is told")
+}
+
+func (s *CastStatusTestSuite) TestCommandGivesEachWord() {
+	for _, word := range []string{spells.CommandWordApproach, spells.CommandWordFlee, spells.CommandWordGrovel} {
+		s.Run(word, func() {
+			out, err := s.castIn(spells.Command, "command-1", []string{heroID}, word, facedRoller{d20: 2, other: 1}, s.party(nil)...)
+			s.Require().NoError(err)
+			s.Equal(word, s.with(out, heroID, "commanded")[spells.CommandWordParameter])
+			s.Equal("command-1", links(statusesOf(out, heroID))["commanded"])
+		})
+	}
+}
+
+func (s *CastStatusTestSuite) TestBladeWardIsTheCastersOwn() {
+	out, err := s.castIn(spells.BladeWard, "ward-1", nil, "", dice.NewRoller(), s.party(nil)...)
+	s.Require().NoError(err)
+	s.Equal("ward-1", links(statusesOf(out, courierClericID))["blade_ward"])
+	s.Equal(map[string][]string{courierClericID: {"blade_ward"}}, appliedIDs(s.castOf(out)))
+}
+
+func (s *CastStatusTestSuite) TestTrueStrikeIsKeyedToItsTarget() {
+	out, err := s.castIn(spells.TrueStrike, "ts-1", []string{heroID}, "", dice.NewRoller(), s.party(nil)...)
+	s.Require().NoError(err)
+	s.Equal(heroID, s.with(out, courierClericID, "true_strike")["target"], "the counterpart fills the status's target")
+	s.Equal(map[string]string{"marker": "", "true_strike": "ts-1", status.ConcentratingID: "ts-1"}, links(statusesOf(out, courierClericID)))
+	s.Nil(statusesOf(out, heroID), "the target holds nothing")
+}
+
+func (s *CastStatusTestSuite) TestAMixedCastIsRefusedBothWays() {
+	party := s.party(nil)
+	party[0].Character.Conditions = append(party[0].Character.Conditions, s.scenes.scenes.dodging())
+	_, err := s.castIn(spells.Bless, "bless-1", []string{heroID}, "", dice.NewRoller(), party...)
+	s.Require().ErrorIs(err, ErrLegacyHeld, "a target carrying a condition beside the caster's status")
+
+	party = s.party(nil)
+	dodging, err := newDodging(courierClericID).ToJSON()
+	s.Require().NoError(err)
+	party[2].Character.Conditions = append(party[2].Character.Conditions, dodging)
+	party[2].Character.Statuses = nil
+	party[0].Character.Statuses = []status.Data{{ID: "marker"}}
+	_, err = s.castIn(spells.Bless, "bless-1", []string{heroID}, "", dice.NewRoller(), party...)
+	s.Require().ErrorIs(err, ErrLegacyHeld, "a caster carrying a condition beside the target's status")
+}
+
+func (s *CastStatusTestSuite) TestACastThatGivesStatusesNamesItsLink() {
+	_, err := s.castIn(spells.Bless, "", []string{heroID}, "", dice.NewRoller(), s.party(nil)...)
+	s.Require().ErrorIs(err, ErrBadAction)
+}
+
+// endedWho is each ended result's member and status ref.
+func endedWho(out *Output) [][2]string {
+	var got [][2]string
+	for _, e := range endedReasons(out) {
+		got = append(got, [2]string{e[0], e[1]})
+	}
+	return got
+}
