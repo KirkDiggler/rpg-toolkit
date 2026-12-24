@@ -193,8 +193,11 @@ func (c *courier) resolveTo(s sourced, to string, parts map[string][]string) ([]
 	return nil, fmt.Errorf("%w: %s's %s names %q, who is not here", ErrBadStep, s.Holder, s.Status, to)
 }
 
-// give gives step's status to each it names: the recipient hears Given
-// first (a Stop among its answers keeps it from landing), then the game
+// give gives step's status to each it names: the recipient is ASKED Given
+// first, which changes nothing ([status.Given]'s contract); a Stop among the
+// answers records the giving as stopped and Given is never heard, so a
+// recast ending (a first ward) does not fire for a giving that does not
+// land. Otherwise the recipient hears Given, then the game
 // gives the status ("giver" filled with s's holder unless With says), with
 // step's link, and the recipient takes it. What the statuses it replaced
 // did as they ended and what it does on taken are carried with the
@@ -215,16 +218,20 @@ func (c *courier) give(ctx context.Context, s sourced, step status.Apply, at cou
 		if err := c.spend(s, at); err != nil {
 			return nil, err
 		}
-		asked, err := c.sealedHear(ctx, courierEvent{Holder: to, Parts: at.Parts, Event: generic.Event{
+		given := courierEvent{Holder: to, Parts: at.Parts, Event: generic.Event{
 			Subject: status.Given,
 			Facts:   generic.Facts{status.FacetStatus: generic.Value(step.Status), status.FacetGiver: generic.Value(giver)},
-		}})
+		}}
+		asked, err := c.ask(given)
 		if err != nil {
 			return nil, err
 		}
-		if len(status.Of[status.Stop](dosOf(asked.Answers))) > 0 {
+		if len(status.Of[status.Stop](dosOf(asked))) > 0 {
 			c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: giver, Link: step.Link, Stopped: true})
 			continue
+		}
+		if _, err := c.sealedHear(ctx, given); err != nil {
+			return nil, err
 		}
 		more, err := c.take(ctx, s, step, to, at.Parts)
 		if err != nil {
@@ -419,45 +426,21 @@ func (c *courier) askSave(ctx context.Context, s sourced, step status.AskSave, a
 	return out, nil
 }
 
-// save is one saving throw saver makes against dc for the status s.
+// save is one saving throw saver makes against dc for the status s, thrown
+// as a door's is ([courier.throwTest]) with the die named by s. The throw is
+// recorded there: kept for the strike's ward ([courier.lastSave]) and told
+// on the interaction's Saved (or a boundary's), once and in roll order.
 func (c *courier) save(ctx context.Context, s sourced, saver string, ability abilities.Ability, dc int,
 	parts map[string][]string,
 ) (bool, error) {
-	saveEvent, err := statusSaveEvent(&statusSaveInput{SaverID: saver, Ability: ability, Cast: c.cast})
+	by := s.source()
+	t, err := c.throwSave(ctx, &doorSave{
+		Saver: saver, Ability: ability, DC: dc, Parts: parts, By: &by,
+		Source: dnd5eEvents.RollSource{Ref: status.RefOf(s.Status), Name: c.titleOf(by), SourceID: saver},
+	})
 	if err != nil {
 		return false, err
 	}
-	t := newPendingTest(status.RollSave, saver, dc)
-	before, err := c.sealedHear(ctx, courierEvent{Holder: saver, Event: saveEvent, Parts: parts})
-	if err != nil {
-		return false, err
-	}
-	if err := t.join(before.Answers, phaseBeforeDie); err != nil {
-		return false, err
-	}
-	modifier, err := savingThrowModifier(c.cast, saver, ability)
-	if err != nil {
-		return false, err
-	}
-	src := dnd5eEvents.RollSource{Ref: status.RefOf(s.Status), Name: c.titleOf(s.source()), SourceID: saver}
-	if err := c.rollTest(ctx, t, src, modifier); err != nil {
-		return false, err
-	}
-	rolled, err := statusRolledEvent(status.RollSave, saveEvent, t.Die.Face)
-	if err != nil {
-		return false, err
-	}
-	after, err := c.sealedHear(ctx, courierEvent{Holder: saver, Event: rolled, Parts: parts})
-	if err != nil {
-		return false, err
-	}
-	if err := t.join(after.Answers, phaseAfterDie); err != nil {
-		return false, err
-	}
-	if err := c.settleTest(ctx, t); err != nil {
-		return false, err
-	}
-	c.saves = append(c.saves, savedThrow{By: s.source(), Saver: saver, Ability: ability, Test: t})
 	return t.passed(), nil
 }
 

@@ -412,7 +412,7 @@ type castMachine struct {
 
 func (m *castMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
 	m.cast = cast
-	if m.doorShapeFor(cast) == shapeStatuses {
+	if callShape(cast) == shapeStatuses {
 		return m.statusStart(ctx, cast)
 	}
 	if len(m.profile.Maintenance) > 0 {

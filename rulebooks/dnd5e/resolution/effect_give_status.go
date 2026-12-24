@@ -35,14 +35,9 @@ import (
 // lands no condition). An effect whose body is only a condition is refused:
 // a statuses door puts no condition on a sheet.
 
-// doorShapeFor is the effect's shape in a call over cast, decided per call:
-// the statuses path when anyone in cast holds a status ([castHoldsStatuses]).
-func (m *effectMachine) doorShapeFor(cast *Participants) doorShape {
-	if castHoldsStatuses(cast) {
-		return shapeStatuses
-	}
-	return shapeLegacy
-}
+// perCallShape marks the effect as running on the call's path
+// ([callOnStatuses]) until the legacy path is deleted at R13.
+func (m *effectMachine) perCallShape() {}
 
 // statusStart is Start on the statuses path: the preflight, and the step
 // that gives the status once the door has charged.

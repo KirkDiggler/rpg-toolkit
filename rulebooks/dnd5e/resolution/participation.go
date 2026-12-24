@@ -34,8 +34,9 @@ type ParticipantParticipation struct {
 type ParticipationInput struct {
 	Participants []Participant
 
-	// Game is the game's statuses, built by the host's session. It is
-	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	// Game is the game's statuses, built by the host's session. With it and
+	// no condition held, the call is on the statuses path ([callOnStatuses]);
+	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
 }
 
@@ -89,9 +90,6 @@ func participationOn(
 		}
 	}
 
-	if err := requireGame(in.Game, in.Participants...); err != nil {
-		return nil, err
-	}
 	cast, err := attachAll(ctx, surf, &attachAllInput{
 		LocalProjection: true,
 		Participants:    in.Participants,

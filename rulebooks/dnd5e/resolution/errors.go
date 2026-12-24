@@ -191,16 +191,23 @@ var (
 
 	// ErrNoGame refuses a call in which a participant holds statuses and no
 	// [status.Game] was given: a saved status is only its id and what filled
-	// its holes, and only the game says what it is.
+	// its holes, and only the game says what it is. Until R13 a call with no
+	// game takes the legacy path and its statuses are carried untouched, so
+	// this refuses only a door that reads nothing but statuses; at R13 it
+	// returns as a hard refusal.
 	ErrNoGame = errors.New("resolution: statuses are held and no game was given")
 
 	// ErrLegacyHeld refuses a door that reads statuses when a participant
 	// still carries a condition blob: the door would silently ignore it. The
-	// error names the participant and the blob's ref.
+	// error names the participant and the blob's ref. Until R13 a call with a
+	// condition takes the legacy path, so this refuses only a door that reads
+	// nothing but statuses; at R13 it returns as a hard refusal.
 	ErrLegacyHeld = errors.New("resolution: a statuses door met a condition blob")
 
 	// ErrStatusesUnheard refuses a door still on the condition path when a
-	// participant holds statuses: the door would silently ignore them.
+	// participant holds statuses: the door would silently ignore them. Unused
+	// until R13: until then held statuses on the legacy path are a shadow,
+	// carried untouched; at R13 it returns as a hard refusal.
 	ErrStatusesUnheard = errors.New("resolution: a condition door met held statuses")
 )
 

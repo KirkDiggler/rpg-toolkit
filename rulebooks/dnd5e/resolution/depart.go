@@ -39,8 +39,9 @@ type DepartInput struct {
 	// the hold can be told. They are cloned before they are loaded.
 	Others []Participant
 
-	// Game is the game's statuses, built by the host's session. It is
-	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	// Game is the game's statuses, built by the host's session. With it and
+	// no condition held, the call is on the statuses path ([callOnStatuses]);
+	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
 }
 
@@ -116,10 +117,6 @@ func departOn(
 	if in == nil {
 		return nil, ErrNilInput
 	}
-	if err := requireGame(in.Game, append([]Participant{{Character: in.Character}}, in.Others...)...); err != nil {
-		return nil, err
-	}
-
 	one := Participant{Character: cloneCharacterData(in.Character)}
 	participants, err := castWithOthers(one, in.Others)
 	if err != nil {
@@ -235,16 +232,12 @@ func cloneMonsterData(in *monster.Data) (*monster.Data, error) {
 }
 
 // endRunThenRead tells the run's bus that the leaver's run ended, raises
-// [status.RunEnd] at the leaver's statuses ([hearAtEntry], after the one-flip
-// guard [requireRestShape]), then reads what holds still tie the leaver to the
-// run.
+// [status.RunEnd] at the leaver's statuses ([hearAtEntry], on the statuses
+// path only: [callOnStatuses]), then reads what holds still tie the leaver to
+// the run.
 //
-// Errors: [ErrLegacyHeld] for a cast carrying both systems; the bus's;
-// whatever hearing returns.
+// Errors: the bus's; whatever hearing returns.
 func endRunThenRead(ctx context.Context, bus events.EventBus, leaver *character.Data, cast *Participants) ([]heldEffects, error) {
-	if err := requireRestShape(cast); err != nil {
-		return nil, err
-	}
 	if err := dnd5eEvents.RunEndTopic.On(bus).Publish(ctx, dnd5eEvents.RunEndEvent{SubjectID: leaver.ID}); err != nil {
 		return nil, fmt.Errorf("resolution: depart %q: end run: %w", leaver.ID, err)
 	}

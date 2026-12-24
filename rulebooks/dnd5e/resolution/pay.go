@@ -42,8 +42,9 @@ type PayInput struct {
 	// alone.
 	Budget combat.PoolSource
 
-	// Game is the game's statuses, built by the host's session. It is
-	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	// Game is the game's statuses, built by the host's session. With it and
+	// no condition held, the call is on the statuses path ([callOnStatuses]);
+	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
 }
 
@@ -80,10 +81,6 @@ func Pay(ctx context.Context, in *PayInput) (*PayOutput, error) {
 	if err := in.Cost.validate(); err != nil {
 		return nil, err
 	}
-	if err := requireGame(in.Game, append([]Participant{{Character: in.Character, Monster: in.Monster}}, in.Others...)...); err != nil {
-		return nil, err
-	}
-
 	surf := newSurface(events.NewEventBus())
 	// The same attach every roll of a skill starts from: the payer, and
 	// whoever is handed in beside them.

@@ -45,15 +45,9 @@ import (
 // gives no status is refused rather than leaving the condition on a
 // statuses door.
 
-// doorShapeFor is the activation's shape in a call over cast, decided per
-// call: the statuses path when anyone in cast holds a status
-// ([castHoldsStatuses]).
-func (m *activationMachine) doorShapeFor(cast *Participants) doorShape {
-	if castHoldsStatuses(cast) {
-		return shapeStatuses
-	}
-	return shapeLegacy
-}
+// perCallShape marks the activation as running on the call's path
+// ([callOnStatuses]) until the legacy path is deleted at R13.
+func (m *activationMachine) perCallShape() {}
 
 // statusStart is Start on the statuses path for an ability activation:
 // the same preflight as the legacy path, then the step that runs the

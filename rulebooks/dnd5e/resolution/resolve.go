@@ -168,10 +168,11 @@ type Input struct {
 	encounter.Capabilities
 
 	// Game is the game's statuses, built by the host's session from the
-	// rulebook's and the site's. It is required when any participant holds
-	// statuses ([ErrNoGame]); each held status is loaded from it, worked on
-	// as a copy, and written back to its sheet only when the call succeeds
-	// or pauses.
+	// rulebook's and the site's. With it and no participant holding a
+	// condition the call is on the statuses path ([callOnStatuses]): each
+	// held status is loaded from it, worked on as a copy, and written back to
+	// its sheet only when the call succeeds or pauses. Otherwise the call runs
+	// legacy and held statuses are carried untouched.
 	Game *status.Game
 }
 
@@ -235,10 +236,6 @@ func (in *Input) Validate() error {
 		}
 		seen[p.ID()] = struct{}{}
 	}
-	if err := requireGame(in.Game, in.Participants...); err != nil {
-		return err
-	}
-
 	// Last, because it is the only clause that talks about somebody in the cast
 	// above: a cost names a payer, and whether the cast is one-sheet-per-ID is
 	// the question that has to be settled before naming anybody in it.
@@ -1084,9 +1081,9 @@ type attachAllInput struct {
 	// Preflight's doc claimed otherwise and was wrong; see it for the record.
 	Refusals *[]ParticipantRefusal
 
-	// Game is the game the participants' held statuses are loaded from; nil
-	// builds no courier, and then a participant holding statuses is refused
-	// ([ErrNoGame]).
+	// Game is the game the participants' held statuses are loaded from; nil,
+	// or a participant holding a condition, builds no courier and the call
+	// runs legacy ([callOnStatuses]).
 	Game *status.Game
 
 	// Roller reconstitutes effects that roll when they are triggered rather

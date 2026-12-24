@@ -40,8 +40,9 @@ type InformAttackInput struct {
 	// question.
 	Targets []string
 
-	// Game is the game's statuses, built by the host's session. It is
-	// required when a sheet this entry reads holds statuses ([ErrNoGame]).
+	// Game is the game's statuses, built by the host's session. With it and
+	// no condition held, the call is on the statuses path ([callOnStatuses]);
+	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
 }
 
@@ -96,11 +97,11 @@ type InformAttackOutput struct {
 // Reading spends, rolls and publishes nothing, and rows never grant or refuse
 // the attack.
 //
-// The path is chosen per call until the legacy path is deleted: when the
-// actor holds a status, or anyone was seen holding one, the call is on the
-// statuses path ([informStatuses]: the Status* fields), and then a condition
-// blob on the actor or a sighting naming a condition is refused
-// ([ErrLegacyHeld]). Otherwise it is on the legacy path described above.
+// The path is chosen per call until the legacy path is deleted (R13): with a
+// Game and no condition on the actor or in any sighting, the call is on the
+// statuses path ([informStatuses]: the Status* fields) ([informOnStatuses]).
+// Otherwise it is on the legacy path described above, and statuses held or
+// seen are carried untouched.
 //
 // Errors: a nil input, a nil Observed, Actor or Attack, an actor that is not
 // Observed's observer, an empty or repeated target, an information frame that
@@ -114,12 +115,10 @@ func InformAttack(in *InformAttackInput) (*InformAttackOutput, error) {
 		return nil, fmt.Errorf("inform attack: observed context is %q's, not the actor %q's",
 			in.Observed.Observer, in.Actor.GetID())
 	}
-	if in.Game == nil && len(in.Actor.Statuses()) > 0 {
-		return nil, fmt.Errorf("%w: %q holds statuses", ErrNoGame, in.Actor.GetID())
-	}
 	if informOnStatuses(in) {
 		return informStatuses(in)
 	}
+	in = withoutSightedStatuses(in)
 	loaded := in.Actor.GetConditions()
 	actorData, err := in.Actor.ToData()
 	if err != nil {

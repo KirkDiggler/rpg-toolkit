@@ -4,11 +4,13 @@
 package resolution
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"strings"
 
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
@@ -17,12 +19,18 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// informOnStatuses is [InformAttack]'s per-call door shape: the statuses path
-// when the actor holds a status or anyone was seen holding one, the legacy
-// path otherwise.
+// informOnStatuses is [InformAttack]'s path, the interim rule
+// ([callOnStatuses]) read from what the preview has: the statuses path if and
+// only if a game was given and no participant holds a condition, neither the
+// actor nor anyone as the actor saw them. Otherwise the legacy path, and the
+// statuses held or seen are carried untouched. An actor whose sheet does not
+// write is left to the legacy path, which reports it.
 func informOnStatuses(in *InformAttackInput) bool {
-	if len(in.Actor.Statuses()) > 0 {
-		return true
+	if in.Game == nil {
+		return false
+	}
+	if data, err := in.Actor.ToData(); err != nil || len(data.Conditions) > 0 {
+		return false
 	}
 	prefix := status.RefOf("").String()
 	for _, member := range in.Observed.Members {
@@ -30,12 +38,56 @@ func informOnStatuses(in *InformAttackInput) bool {
 			continue
 		}
 		for _, key := range member.Conditions.Conditions {
+			if !strings.HasPrefix(key.ConditionRef, prefix) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// withoutSightedStatuses is in for the legacy path: the same call with every
+// status a member was seen holding left out of its sighting, so the legacy
+// assessment, which knows only conditions, carries the statuses untouched
+// rather than reading them. in itself is not changed; a call with no sighted
+// status is returned as it is.
+func withoutSightedStatuses(in *InformAttackInput) *InformAttackInput {
+	prefix := status.RefOf("").String()
+	sawStatus := func(set *encounter.ConditionSet) bool {
+		if set == nil {
+			return false
+		}
+		for _, key := range set.Conditions {
 			if strings.HasPrefix(key.ConditionRef, prefix) {
 				return true
 			}
 		}
+		return false
 	}
-	return false
+	any := false
+	for _, member := range in.Observed.Members {
+		any = any || sawStatus(member.Conditions)
+	}
+	if !any {
+		return in
+	}
+	observed := *in.Observed
+	observed.Members = append([]encounter.ObservedContextMember(nil), in.Observed.Members...)
+	for i, member := range observed.Members {
+		if !sawStatus(member.Conditions) {
+			continue
+		}
+		kept := &encounter.ConditionSet{Conditions: []encounter.ConditionKey{}}
+		for _, key := range member.Conditions.Conditions {
+			if !strings.HasPrefix(key.ConditionRef, prefix) {
+				kept.Conditions = append(kept.Conditions, key)
+			}
+		}
+		observed.Members[i].Conditions = kept
+	}
+	call := *in
+	call.Observed = &observed
+	return &call
 }
 
 // informStatuses is [InformAttack] on the statuses path: the preview (design
@@ -67,16 +119,27 @@ func informOnStatuses(in *InformAttackInput) bool {
 // there is no target. A do whose number is missing is shown as depending,
 // with the reason ([status.FillFor]).
 //
-// A seen status that cannot be given again from its id alone (a hole or a
-// size its giving filled, which a sighting does not carry) is one depending
-// row, naming why.
+// A seen status is given again with what it was given with when the
+// sighting carries that ([sightedGiven]); one that cannot be given again
+// (a hole or a size its giving filled, and the sighting does not carry it)
+// is one depending row, naming why.
 //
-// Errors: [ErrLegacyHeld] for a condition blob on the actor or a sighting
-// naming a condition (a mixed cast); [ErrNoGame]; a saved status the game
-// refuses; an empty or repeated target; an information frame that fails
-// validation.
+// Errors: a saved status the game refuses; an empty or repeated target; an
+// information frame that fails validation.
 func informStatuses(in *InformAttackInput) (*InformAttackOutput, error) {
-	p, err := newPreview(in)
+	return informStatusesWith(in, sightedGiven)
+}
+
+// sightedGiven is what a sighting key says its status was given with: the
+// saved [status.Data] With, written as JSON. It is "" today, because
+// [encounter.ConditionKey] carries no Given yet (report-courier-r11.md's
+// ask); when it lands this returns key.Given and nothing else changes.
+func sightedGiven(encounter.ConditionKey) string { return "" }
+
+// informStatusesWith is [informStatuses] with givenOf reading what each
+// sighting key says its status was given with.
+func informStatusesWith(in *InformAttackInput, givenOf func(encounter.ConditionKey) string) (*InformAttackOutput, error) {
+	p, err := newPreview(in, givenOf)
 	if err != nil {
 		return nil, err
 	}
@@ -116,6 +179,9 @@ type preview struct {
 	cast *Participants
 	held status.Held
 	seen map[string]seenHeld
+	// givenOf is what a sighting key says its status was given with
+	// ([sightedGiven]).
+	givenOf func(encounter.ConditionKey) string
 }
 
 // seenHeld is what one sighted member was seen holding: the statuses given
@@ -127,21 +193,14 @@ type seenHeld struct {
 	refused []status.Row
 }
 
-// newPreview runs the one-flip guard and loads the actor's statuses from its
-// own sheet and what every sighted member was seen holding.
+// newPreview loads the actor's statuses from its own sheet and what every
+// sighted member was seen holding, each given again with what givenOf says
+// it was given with. It is only reached on the statuses path
+// ([informOnStatuses]).
 //
-// Errors: [ErrLegacyHeld] for a condition blob on the actor or a sighting
-// naming a condition; [ErrNoGame]; a sheet that does not write; a saved
-// status the game refuses.
-func newPreview(in *InformAttackInput) (*preview, error) {
+// Errors: a saved status the game refuses.
+func newPreview(in *InformAttackInput, givenOf func(encounter.ConditionKey) string) (*preview, error) {
 	actor := in.Actor.GetID()
-	data, err := in.Actor.ToData()
-	if err != nil {
-		return nil, fmt.Errorf("inform attack: %w", err)
-	}
-	if len(data.Conditions) > 0 {
-		return nil, fmt.Errorf("%w: %q holds %s", ErrLegacyHeld, actor, blobRef(data.Conditions[0]))
-	}
 	cast := &Participants{
 		characters: map[string]*character.Character{actor: in.Actor},
 		order:      []string{actor},
@@ -149,7 +208,7 @@ func newPreview(in *InformAttackInput) (*preview, error) {
 	if err := loadCourier(cast, in.Game); err != nil {
 		return nil, fmt.Errorf("inform attack: %w", err)
 	}
-	p := &preview{in: in, cast: cast, held: cast.courier.heldBy(actor), seen: map[string]seenHeld{}}
+	p := &preview{in: in, cast: cast, held: cast.courier.heldBy(actor), seen: map[string]seenHeld{}, givenOf: givenOf}
 	for _, member := range in.Observed.Members {
 		id := string(member.ID)
 		if id == actor {
@@ -165,11 +224,13 @@ func newPreview(in *InformAttackInput) (*preview, error) {
 }
 
 // seenHolding is what member was seen holding (sighting), each status given
-// again from the game by its id under the link it was seen with. A nil
-// sighting observed nothing: the holdings are unknown.
+// again from the game by its id under the link it was seen with, with what
+// the sighting says it was given with when it says ([preview.givenOf]). A
+// nil sighting observed nothing: the holdings are unknown. A given that does
+// not read as a JSON object is a depending row, naming why.
 //
-// Errors: [ErrLegacyHeld] for a sighting naming a condition; [ErrNoGame]
-// for one naming a status with no game.
+// It is only reached on the statuses path ([informOnStatuses]), where no
+// sighting names a condition and a game was given.
 func (p *preview) seenHolding(member string, sighting *encounter.ConditionSet) (seenHeld, error) {
 	if sighting == nil {
 		return seenHeld{}, nil
@@ -177,14 +238,18 @@ func (p *preview) seenHolding(member string, sighting *encounter.ConditionSet) (
 	out := seenHeld{known: true}
 	prefix := status.RefOf("").String()
 	for _, key := range sighting.Conditions {
-		id, ok := strings.CutPrefix(key.ConditionRef, prefix)
-		if !ok {
-			return seenHeld{}, fmt.Errorf("%w: %q was seen holding %s", ErrLegacyHeld, member, key.ConditionRef)
+		id, _ := strings.CutPrefix(key.ConditionRef, prefix)
+		var with map[string]any
+		if written := p.givenOf(key); written != "" {
+			if err := json.Unmarshal([]byte(written), &with); err != nil {
+				out.refused = append(out.refused, status.Row{
+					Who: member, Status: id, Title: id, State: generic.Depends,
+					Why: fmt.Sprintf("what it was given with does not read: %v", err),
+				})
+				continue
+			}
 		}
-		if p.in.Game == nil {
-			return seenHeld{}, fmt.Errorf("%w: %q was seen holding %s", ErrNoGame, member, key.ConditionRef)
-		}
-		given, err := p.in.Game.Give(&status.GiveInput{ID: id})
+		given, err := p.in.Game.Give(&status.GiveInput{ID: id, With: with})
 		if err != nil {
 			out.refused = append(out.refused, status.Row{
 				Who: member, Status: id, Title: id, State: generic.Depends,
@@ -230,49 +295,46 @@ type previewed struct {
 	mine, theirs, others []status.Row
 }
 
-// against is the rows for target.
+// against is the rows for target: [previewQuestions] asked in the strike's
+// order, each answer a row under its holder.
 //
-// Errors: an information frame that fails validation.
+// Errors: an information frame that fails validation; an event that cannot
+// be built.
 func (p *preview) against(target string) (previewed, error) {
 	frame, err := p.frame(target)
 	if err != nil {
 		return previewed{}, err
 	}
-	in := &statusAttackInput{Frame: frame, Attack: p.in.Attack, Cast: p.cast}
-	attackEvent, err := statusAttackEvent(in)
-	if err != nil {
-		return previewed{}, err
-	}
-	attackedEvent, err := statusAttackedEvent(in)
+	asked, err := p.questions(frame, target)
 	if err != nil {
 		return previewed{}, err
 	}
 	seen := p.seen[target]
-	attack := previewAsk(p.held, attackEvent)
-	attacked := previewAsk(seen.held, attackedEvent)
 	settled := seen.known && len(seen.refused) == 0
-	pushes := [][]status.Answer{attack, attacked}
-
-	var out previewed
 	for _, member := range p.in.Observed.Members {
 		id := string(member.ID)
 		if id == frame.Actor || id == target {
 			continue
 		}
-		bystander := p.seen[id]
-		if !bystander.known || len(bystander.refused) > 0 {
+		if bystander := p.seen[id]; !bystander.known || len(bystander.refused) > 0 {
 			settled = false
 		}
-		if len(bystander.held) == 0 {
-			continue
-		}
-		e, err := statusOtherAttackedEvent(in, id)
-		if err != nil {
-			return previewed{}, err
-		}
-		said := previewAsk(bystander.held, e)
+	}
+
+	var out previewed
+	pushes := make([][]status.Answer, 0, len(asked))
+	for _, q := range asked {
+		said := previewAsk(q.held, q.event)
 		pushes = append(pushes, said)
-		out.others = append(out.others, status.Rows(id, bystander.held, said)...)
+		rows := status.Rows(q.holder, q.held, said)
+		switch q.holder {
+		case frame.Actor:
+			out.mine = append(out.mine, rows...)
+		case target:
+			out.theirs = append(out.theirs, rows...)
+		default:
+			out.others = append(out.others, rows...)
+		}
 	}
 	mode := generic.Value("")
 	if settled {
@@ -280,13 +342,116 @@ func (p *preview) against(target string) (previewed, error) {
 	}
 
 	actor := p.in.Actor.GetID()
-	out.mine = append(status.Rows(actor, p.held, attack),
+	out.mine = append(out.mine,
 		status.Rows(actor, p.held, previewAsk(p.held, p.attackerEvent(status.Damage, frame, mode)))...)
-	out.theirs = append(status.Rows(target, seen.held, attacked), seen.refused...)
+	out.theirs = append(out.theirs, seen.refused...)
 	for _, e := range p.damagedEvents(frame, mode) {
 		out.theirs = append(out.theirs, status.Rows(target, seen.held, previewAsk(seen.held, e))...)
 	}
 	return out, nil
+}
+
+// previewQuestion is one event the preview asks before the d20: the strike
+// phase it stands for, who hears it and what they were seen (or are known)
+// to hold.
+type previewQuestion struct {
+	phase  strikePhase
+	holder string
+	held   status.Held
+	event  generic.Event
+}
+
+// questions is what the preview asks of an attack at target, before the
+// d20, in the strike's own order ([strikeBeforeTheDie]): declares_attack and
+// attack at the actor, attacked and attack_proceeds at the target, and
+// other_attacked at every other sighted creature seen holding a status, in
+// sighting order. A bystander whose hands were seen has the fact shield
+// from them ([previewShield]); one whose hands were not seen leaves it out.
+//
+// Errors: an event that cannot be built; a phase this list does not know.
+func (p *preview) questions(frame contributions.Frame, target string) ([]previewQuestion, error) {
+	in := &statusAttackInput{Frame: frame, Attack: p.in.Attack, Cast: p.cast}
+	seen := p.seen[target].held
+	var out []previewQuestion
+	for _, phase := range strikeBeforeTheDie {
+		var (
+			holder string
+			held   status.Held
+			e      generic.Event
+			err    error
+		)
+		switch phase {
+		case strikeDeclares:
+			holder, held = frame.Actor, p.held
+			e, err = statusDeclaresAttackEvent(in)
+		case strikeAttacked:
+			holder, held = target, seen
+			e, err = statusAttackedEvent(in)
+		case strikeAttack:
+			holder, held = frame.Actor, p.held
+			e, err = statusAttackEvent(in)
+		case strikeProceeds:
+			holder, held = target, seen
+			e, err = statusAttackProceedsEvent(in)
+		case strikeOthers:
+			others, err := p.otherQuestions(in, target)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, others...)
+			continue
+		default:
+			return nil, fmt.Errorf("%w: a preview has no phase %q", ErrBadStep, phase)
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, previewQuestion{phase: phase, holder: holder, held: held, event: e})
+	}
+	return out, nil
+}
+
+// otherQuestions is other_attacked at every sighted creature but the actor
+// and target that was seen holding a status, in sighting order.
+//
+// Errors: an event that cannot be built.
+func (p *preview) otherQuestions(in *statusAttackInput, target string) ([]previewQuestion, error) {
+	var out []previewQuestion
+	for _, member := range p.in.Observed.Members {
+		id := string(member.ID)
+		if id == in.Frame.Actor || id == target {
+			continue
+		}
+		bystander := p.seen[id]
+		if len(bystander.held) == 0 {
+			continue
+		}
+		e, err := statusOtherAttackedEvent(in, id)
+		if err != nil {
+			return nil, err
+		}
+		previewShield(e.Facts, member.Equipment)
+		out = append(out, previewQuestion{phase: strikeOthers, holder: id, held: bystander.held, event: e})
+	}
+	return out, nil
+}
+
+// previewShield sets the fact shield from the hands a sighting saw: yes when
+// either hand holds an item the armor table files as a shield, as
+// [character.Character.HasShieldEquipped] reads the sheet; no when the hands
+// were seen without one. Hands not seen (nil) leave the fact out, and a when
+// that reads it depends.
+func previewShield(facts generic.Facts, hands *encounter.HeldEquipment) {
+	if hands == nil {
+		return
+	}
+	shield := false
+	for _, item := range []string{hands.MainHand, hands.OffHand} {
+		if a, err := armor.GetByID(armor.ArmorID(item)); err == nil && a.Category == armor.CategoryShield {
+			shield = true
+		}
+	}
+	facts[status.FacetShield] = pick(shield, status.Yes, status.No)
 }
 
 // attackerEvent is the attack as the actor hears it under subject (attack or

@@ -526,6 +526,23 @@ func lessen(final []combat.DamageInstanceInput, by int, src dnd5eEvents.RollSour
 	return kept, lines
 }
 
+// StatusDamage is damage a status's own step dealt ([status.DealDamage]):
+// whose status dealt it, to whom, and what landed, explained.
+type StatusDamage struct {
+	// Status is the status's ref and Name its title; By is its holder.
+	Status string
+	Name   string
+	By     string
+	// TargetID is who took it.
+	TargetID string
+	// Damage is what landed and DamageInstances the typed amounts.
+	Damage          int
+	DamageInstances []damage.Instance
+	// DamageComponents explain Damage: the dice, the halving on a made
+	// save, and the target's reductions and multipliers.
+	DamageComponents []dnd5eEvents.DamageComponent
+}
+
 // dealStatusDamage carries a [status.DealDamage] step: from's status deals
 // Amount plus Dice, rolled, of Type to to, halved (rounded down) when Half,
 // through the target step on the statuses path, with the status as its
@@ -563,8 +580,13 @@ func (c *courier) dealStatusDamage(ctx context.Context, from heldSource, step st
 	if step.Half {
 		in.Halving = &damageHalving{Cause: cause, SourceName: c.titleOf(from)}
 	}
-	if _, err := c.takeBlow(ctx, &in); err != nil {
+	received, err := c.takeBlow(ctx, &in)
+	if err != nil {
 		return nil, err
 	}
+	c.dealt = append(c.dealt, StatusDamage{
+		Status: status.RefOf(from.Status).String(), Name: c.titleOf(from), By: from.Holder, TargetID: to,
+		Damage: received.Applied.TotalDamage, DamageInstances: received.Instances, DamageComponents: received.Trace,
+	})
 	return nil, nil
 }

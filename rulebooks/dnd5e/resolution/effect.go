@@ -159,7 +159,7 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 // refuses in its own words.
 func (m *effectMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
 	m.ended = false
-	if m.doorShapeFor(cast) == shapeStatuses {
+	if callShape(cast) == shapeStatuses {
 		return m.statusStart(ctx, cast)
 	}
 	if m.due != nil {

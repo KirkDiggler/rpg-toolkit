@@ -56,16 +56,9 @@ import (
 // ability. An offer nobody answers pauses the cast, which freezes and
 // resumes as the strike does (pose_cast_status.go).
 
-// doorShapeFor is the cast's shape in a call over cast, decided per call:
-// the statuses path when anyone in cast holds a status, the legacy path
-// otherwise ([castHoldsStatuses]); [requireShape] still refuses a cast
-// carrying both.
-func (m *castMachine) doorShapeFor(cast *Participants) doorShape {
-	if castHoldsStatuses(cast) {
-		return shapeStatuses
-	}
-	return shapeLegacy
-}
+// perCallShape marks the cast as running on the call's path
+// ([callOnStatuses]) until the legacy path is deleted at R13.
+func (m *castMachine) perCallShape() {}
 
 // statusCastTarget is one target's preflighted state on the statuses path:
 // a known target remembered somewhere it no longer is, and an attack cast's

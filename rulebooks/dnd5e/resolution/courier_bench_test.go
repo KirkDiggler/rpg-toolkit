@@ -124,10 +124,10 @@ const leftoverSite = `{
   "heroism": {"again": "replace", "effects": [
     {"on": ["doused"], "do": [
       {"kind": "apply", "status": "heroic", "to": "targets", "link": "L"},
-      {"kind": "apply", "status": "concentrating", "to": "holder", "link": "L"}]}]},
+      {"kind": "apply", "status": "keeping_up", "to": "holder", "link": "L"}]}]},
   "heroic": {"again": "replace", "resources": {"courage": {"max": 5, "start": 5}}, "ends_when_empty": ["courage"], "effects": [
     {"on": ["hurt"], "drain": {"courage": "damage"}}]},
-  "concentrating": {"again": "replace", "ends": [
+  "keeping_up": {"again": "replace", "ends": [
       {"on": ["save_result"], "when": [{"for": ["concentration"], "save": ["failed"]}]},
       {"on": ["link_ended"], "when": [{"left": ["0"]}]}],
     "effects": [
@@ -144,13 +144,13 @@ func (s *CourierBenchTestSuite) TestLeftover() {
 		return generic.Event{Subject: status.Hurt, Numbers: map[string]int{statusNumberDamage: damage}}
 	}
 	heroic := status.Data{ID: "heroic", Link: "L", Have: map[string]int{"courage": 5}}
-	concentrating := status.Data{ID: "concentrating", Link: "L"}
+	concentrating := status.Data{ID: "keeping_up", Link: "L"}
 	bard := courierClericID
 
 	_, probe, err := s.raise(bard, generic.Event{Subject: status.Doused}, map[string][]string{"targets": {heroID, allyID}}, nil,
 		s.scene.member(bard, status.Data{ID: "heroism"}), s.scene.member(heroID), s.scene.member(allyID))
 	s.Require().NoError(err)
-	s.Equal([]string{"heroism", "concentrating"}, heldNames(probe.courier.heldBy(bard)))
+	s.Equal([]string{"heroism", "keeping_up"}, heldNames(probe.courier.heldBy(bard)))
 	s.Equal([]string{"heroic"}, heldNames(probe.courier.heldBy(heroID)))
 	s.Equal([]string{"heroic"}, heldNames(probe.courier.heldBy(allyID)))
 
@@ -158,14 +158,14 @@ func (s *CourierBenchTestSuite) TestLeftover() {
 		s.scene.member(bard, status.Data{ID: "heroism"}, concentrating), s.scene.member(heroID, heroic), s.scene.member(allyID, heroic))
 	s.Require().NoError(err)
 	s.Equal([][3]string{{heroID, status.RefOf("heroic").String(), "emptied"}}, endedReasons(out))
-	s.Equal([]string{"heroism", "concentrating"}, heldNames(probe.courier.heldBy(bard)))
+	s.Equal([]string{"heroism", "keeping_up"}, heldNames(probe.courier.heldBy(bard)))
 
 	out, probe, err = s.raise(allyID, hurt(6), nil, nil,
 		s.scene.member(bard, status.Data{ID: "heroism"}, concentrating), s.scene.member(heroID), s.scene.member(allyID, heroic))
 	s.Require().NoError(err)
 	s.Equal([][3]string{
 		{allyID, status.RefOf("heroic").String(), "emptied"},
-		{bard, status.RefOf("concentrating").String(), "rule"},
+		{bard, status.RefOf("keeping_up").String(), "rule"},
 	}, endedReasons(out), "the last one leaves")
 	s.Equal([]string{"heroism"}, heldNames(probe.courier.heldBy(bard)))
 
@@ -174,12 +174,12 @@ func (s *CourierBenchTestSuite) TestLeftover() {
 	bardHolds := s.scene.member(bard, status.Data{ID: "heroism"}, concentrating)
 	_, probe, err = s.raise(bard, hurt(8), nil, []int{6}, bardHolds, s.scene.member(heroID, heroic))
 	s.Require().NoError(err)
-	s.Equal([]string{"heroism", "concentrating"}, heldNames(probe.courier.heldBy(bard)), "10 against 10 holds")
+	s.Equal([]string{"heroism", "keeping_up"}, heldNames(probe.courier.heldBy(bard)), "10 against 10 holds")
 
 	out, probe, err = s.raise(bard, hurt(30), nil, []int{10}, bardHolds, s.scene.member(heroID, heroic))
 	s.Require().NoError(err)
 	s.Equal([][3]string{
-		{bard, status.RefOf("concentrating").String(), "rule"},
+		{bard, status.RefOf("keeping_up").String(), "rule"},
 		{heroID, status.RefOf("heroic").String(), "ended"},
 	}, endedReasons(out), "14 against 15 fails, and the giving ends everywhere")
 	s.Empty(probe.courier.heldBy(heroID))
@@ -228,7 +228,7 @@ func (s *CourierBenchTestSuite) TestWild() {
 	priest, goblin := heroID, allyID
 	attacked := generic.Event{Subject: status.Attacked}
 	byGoblin := map[string][]string{"attacker": {goblin}}
-	sanctuary := s.scene.member(priest, status.Data{ID: "sanctuary", With: map[string]any{status.GiverHole: priest, statusNumberSaveDC: 13}})
+	sanctuary := s.scene.member(priest, status.Data{ID: "sanctuary", With: map[string]any{status.GiverHole: priest, status.NumberCasterSaveDC: 13}})
 
 	// The goblin's WIS is 10: +0.
 	_, probe, err := s.raise(priest, attacked, byGoblin, []int{5}, sanctuary, s.scene.member(goblin))

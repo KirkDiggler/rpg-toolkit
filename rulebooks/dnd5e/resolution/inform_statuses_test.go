@@ -6,7 +6,6 @@ package resolution
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -87,6 +86,14 @@ func previewSeenStatus(id, link string) encounter.ConditionKey {
 // two cells from the rogue. The goblins are hostile to the party. seen is what
 // the conditions capability reports.
 func (s *PreviewTestSuite) scene(sight encounter.Sight, withFighter bool, seen previewSeen) *encounter.Encounter {
+	return s.sceneWithHands(sight, withFighter, seen, noHandsAreObserved{})
+}
+
+// sceneWithHands is [PreviewTestSuite.scene] with hands, what the equipment
+// capability reports.
+func (s *PreviewTestSuite) sceneWithHands(
+	sight encounter.Sight, withFighter bool, seen previewSeen, hands encounter.Equipment,
+) *encounter.Encounter {
 	members := []encounter.MemberInput{
 		{ID: informRogue, Kind: encounter.KindPlayer, Position: spatial.Position{X: 1, Y: 1}},
 		{ID: informGoblin1, Kind: encounter.KindMonster, Position: spatial.Position{X: 2, Y: 1}, Faction: informGoblins},
@@ -116,7 +123,7 @@ func (s *PreviewTestSuite) scene(sight encounter.Sight, withFighter bool, seen p
 			Driver:        passDriver{},
 			Participation: everyoneParticipates{},
 			Sight:         sight,
-			Equipment:     noHandsAreObserved{},
+			Equipment:     hands,
 			Conditions:    seen,
 			Sheets:        standStillSheets{},
 			Actors: encounter.Actors{
@@ -248,7 +255,7 @@ func (s *PreviewTestSuite) TestThePreviewEqualsTheFiring() {
 	s.Require().NoError(err)
 	p, err := newPreview(&InformAttackInput{
 		Observed: observed, Actor: actor, Attack: dagger().Attack, Targets: []string{informGoblin1}, Game: s.game,
-	})
+	}, sightedGiven)
 	s.Require().NoError(err)
 	goblin := p.seen[informGoblin1]
 	s.Require().True(goblin.known)
@@ -456,16 +463,15 @@ func (s *PreviewTestSuite) TestACreatureHoldingAStatusLoadsThere() {
 	s.Contains(err.Error(), "nope")
 }
 
-// TestTheShapeIsChosenPerCall: a call where nobody holds a status and nobody
-// was seen holding one is on the legacy path, exactly as before (its rows,
-// none of the statuses'); a call where the actor holds one, or a candidate
-// was seen holding one, is on the statuses path (the statuses' rows, none of
-// the legacy lists).
+// TestTheShapeIsChosenPerCall is the interim rule ([informOnStatuses]): with
+// a game and no condition on the actor or in any sighting, the call is on the
+// statuses path (the statuses' rows, none of the legacy lists), whoever holds
+// a status; with no game it is on the legacy path, exactly as before, and the
+// actor's statuses are carried untouched.
 func (s *PreviewTestSuite) TestTheShapeIsChosenPerCall() {
-	legacy := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, nil), s.rogue(), informGoblin1)
-	s.NotNil(legacy.ByTarget)
-	s.Nil(legacy.StatusRows)
-	s.Nil(legacy.StatusRowsByTarget)
+	plain := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, nil), s.rogue(), informGoblin1)
+	s.Nil(plain.ByTarget, "a game and no condition is the statuses path")
+	s.NotNil(plain.StatusRowsByTarget)
 
 	mine := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, nil), s.armed(), informGoblin1)
 	s.Nil(mine.ByTarget)
@@ -476,12 +482,20 @@ func (s *PreviewTestSuite) TestTheShapeIsChosenPerCall() {
 	theirs := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, seen), s.rogue(), informGoblin1)
 	s.Nil(theirs.HeldByTarget)
 	s.NotEmpty(previewRowsOf(theirs.StatusRowsHeldByTarget[informGoblin1], "prone"))
+
+	armed := s.armed()
+	s.game = nil
+	legacy := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, nil), armed, informGoblin1)
+	s.NotNil(legacy.ByTarget, "no game is the legacy path, with no refusal until R13")
+	s.Nil(legacy.StatusRows)
+	s.Nil(legacy.StatusRowsByTarget, "and the actor's statuses are not read")
 }
 
-// TestAMixedCallIsRefusedBothWays is the one-flip guard per call: on the
-// statuses path, a condition blob on the actor, or a sighting naming a
-// condition, is refused by name; and statuses with no game are refused.
-func (s *PreviewTestSuite) TestAMixedCallIsRefusedBothWays() {
+// TestAConditionPutsTheCallOnTheLegacyPath: with the game, a condition blob
+// on the actor, or a sighting naming a condition, puts the call on the
+// legacy path, and the statuses held or seen beside it are carried
+// untouched. Nothing is refused for being mixed until R13.
+func (s *PreviewTestSuite) TestAConditionPutsTheCallOnTheLegacyPath() {
 	sneak, err := conditions.NewSneakAttackCondition(conditions.SneakAttackInput{MemberID: informRogue}).ToJSON()
 	s.Require().NoError(err)
 	legacy := s.rogueData()
@@ -490,22 +504,14 @@ func (s *PreviewTestSuite) TestAMixedCallIsRefusedBothWays() {
 	s.Require().NoError(err)
 
 	seen := previewSeen{informGoblin1: {previewSeenStatus("prone", "")}}
-	observed, err := s.scene(everyoneSeesTheWholeMap{}, false, seen).ObservedContext(&encounter.ViewInput{Member: informRogue})
-	s.Require().NoError(err)
-	_, err = InformAttack(&InformAttackInput{Observed: observed, Actor: blobbed, Attack: dagger().Attack, Game: s.game})
-	s.ErrorIs(err, ErrLegacyHeld, "a condition-holding actor beside a seen status")
+	byActor := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, seen), blobbed, informGoblin1)
+	s.NotNil(byActor.ByTarget, "a condition-holding actor beside a seen status runs legacy")
+	s.Nil(byActor.StatusRowsHeldByTarget)
 
 	oldSighting := previewSeen{informGoblin1: {{ConditionRef: "dnd5e:conditions:prone"}}}
-	observed, err = s.scene(everyoneSeesTheWholeMap{}, false, oldSighting).ObservedContext(&encounter.ViewInput{Member: informRogue})
-	s.Require().NoError(err)
-	_, err = InformAttack(&InformAttackInput{
-		Observed: observed, Actor: s.armed(), Attack: dagger().Attack, Game: s.game, Targets: []string{informGoblin1},
-	})
-	s.ErrorIs(err, ErrLegacyHeld, "a status-holding actor beside a seen condition")
-	s.True(strings.Contains(err.Error(), "dnd5e:conditions:prone"), err.Error())
-
-	_, err = InformAttack(&InformAttackInput{Observed: observed, Actor: s.armed(), Attack: dagger().Attack})
-	s.ErrorIs(err, ErrNoGame)
+	bySighting := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, oldSighting), s.armed(), informGoblin1)
+	s.NotNil(bySighting.ByTarget, "a status-holding actor beside a seen condition runs legacy")
+	s.Nil(bySighting.StatusRowsByTarget)
 }
 
 // TestAProtectorNearLeavesTheModeUnsettled: helped gives the rogue advantage,
@@ -539,4 +545,40 @@ func (s *PreviewTestSuite) TestAProtectorNearLeavesTheModeUnsettled() {
 		actor, informGoblin1)
 	s.Equal(generic.Depends, s.rowOf(unknown.StatusRowsByTarget[informGoblin1], "keen").State,
 		"a sighted creature whose holdings are unknown may be a protector")
+}
+
+// TestASightingCarryingWhatWasGivenGivesItAgain: today a sighting carries a
+// status's id and link only, so a seen vulnerability, whose damage type was
+// filled at its giving, depends. When the sighting carries what it was
+// given with ([sightedGiven], filled here by hand), it is given again with
+// that and answers; a given that does not read is a depending row naming
+// why.
+func (s *PreviewTestSuite) TestASightingCarryingWhatWasGivenGivesItAgain() {
+	seen := previewSeen{informGoblin1: {previewSeenStatus("vulnerability", "")}}
+	observed, err := s.scene(everyoneSeesTheWholeMap{}, false, seen).ObservedContext(&encounter.ViewInput{Member: informRogue})
+	s.Require().NoError(err)
+	in := &InformAttackInput{Observed: observed, Actor: s.armed(), Attack: dagger().Attack, Targets: []string{informGoblin1}, Game: s.game}
+	carrying := func(given string) func(encounter.ConditionKey) string {
+		return func(encounter.ConditionKey) string { return given }
+	}
+
+	today, err := informStatusesWith(in, sightedGiven)
+	s.Require().NoError(err)
+	s.Equal(generic.Depends, s.rowOf(today.StatusRowsHeldByTarget[informGoblin1], "vulnerability").State)
+
+	carried, err := informStatusesWith(in, carrying(`{"type":"piercing"}`))
+	s.Require().NoError(err)
+	row := s.rowOf(carried.StatusRowsHeldByTarget[informGoblin1], "vulnerability")
+	s.Equal(generic.Applies, row.State, "the dagger pierces")
+	s.Equal("double damage", row.Does)
+
+	other, err := informStatusesWith(in, carrying(`{"type":"fire"}`))
+	s.Require().NoError(err)
+	s.Equal(generic.DoesNotApply, s.rowOf(other.StatusRowsHeldByTarget[informGoblin1], "vulnerability").State)
+
+	broken, err := informStatusesWith(in, carrying(`not json`))
+	s.Require().NoError(err)
+	row = s.rowOf(broken.StatusRowsHeldByTarget[informGoblin1], "vulnerability")
+	s.Equal(generic.Depends, row.State)
+	s.Contains(row.Why, "what it was given with does not read")
 }
