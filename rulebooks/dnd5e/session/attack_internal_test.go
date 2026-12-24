@@ -726,6 +726,7 @@ func strikeFixtureFighter(id string) *character.Data {
 			Type: shared.EquipmentTypeWeapon, ID: string(weapons.Longsword), Quantity: 1,
 		}},
 		EquipmentSlots: character.EquipmentSlots{character.SlotMainHand: string(weapons.Longsword)},
+		Statuses:       createdStatuses(classes.Fighter, 3),
 	}
 }
 

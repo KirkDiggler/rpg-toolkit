@@ -12,9 +12,12 @@ import (
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/record"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -435,3 +438,15 @@ func (g *TableStatusesForTest) Failure() error { return g.raw.failure() }
 // ReadHostForTest is the host a view is judged by when no verb runs: the
 // session's own host over no seams.
 func ReadHostForTest() tableplay.Host { return readHost() }
+
+// CreatedStatusesForTest is createdStatuses for the external fixtures.
+func CreatedStatusesForTest(class classes.Class, level int) []status.Data {
+	return createdStatuses(class, level)
+}
+
+// FreeStatusesForTest is freeStatuses for the external fixtures.
+func FreeStatusesForTest() []status.Data { return freeStatuses() }
+
+// StrikeFixtureFighterForTest is strikeFixtureFighter, for the fixtures'
+// guard against drifting from creation.
+func StrikeFixtureFighterForTest(id string) *character.Data { return strikeFixtureFighter(id) }
