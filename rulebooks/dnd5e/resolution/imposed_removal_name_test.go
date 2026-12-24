@@ -87,7 +87,7 @@ func TestACastsDeliveredRemovalSaysTheNameAndReasonTheActivationGave(t *testing.
 
 // waryBoth is a status Dodge lifts and a hit wakes.
 const waryBoth = `{"name":"Wary","changes":[{"advantage":"saves"}],` +
-	`"maintenance":[{"ends_when_given":"dodging"},{"ends_on":"damaged"}],"again":"ignored"}`
+	`"maintenance":[{"ends_when_given":"dodging"},{"ends_on":"damaged"}],"again":"refused"}`
 
 // One status told three ways names itself the same way each time: an
 // activation's effect, an imposed effect and an Output.Ended entry.

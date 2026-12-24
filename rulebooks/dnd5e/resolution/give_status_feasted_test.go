@@ -57,7 +57,7 @@ func (s *GiveStatusStatusesTestSuite) feastGame(words string) *status.Game {
 
 // feastedHushed is Feasted that a giving of hush ends.
 const feastedHushed = `{"name":"Feasted","changes":[{"max_hit_points":2}],` +
-	`"when_given":[{"heal":2}],"maintenance":[{"ends_when_given":"hush"}],"again":"ignored"}`
+	`"when_given":[{"heal":2}],"maintenance":[{"ends_when_given":"hush"}],"again":"refused"}`
 
 // TestFeastedEndingLowersHerToHerBaseMaximum: the hero, full at base + 2
 // under Feasted, is given hush, which ends Feasted. The courier's write-back

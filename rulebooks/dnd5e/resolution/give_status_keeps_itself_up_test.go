@@ -14,11 +14,11 @@ import (
 // nobody else: the giving's link is what its concentrating is given
 // under.
 const selfSong = `{"name":"Song","changes":[{"advantage":"saves"}],` +
-	`"maintenance":[{"concentration":"charisma"}],"again":"ignored"}`
+	`"maintenance":[{"concentration":"charisma"}],"again":"refused"}`
 
 // selfTune is one of a group its holder keeps one at a time.
 const selfTune = `{"name":"Tune","changes":[{"advantage":"saves"}],` +
-	`"maintenance":[{"one_at_a_time":"tune"},{"ends_on":"rest"}],"again":"ignored"}`
+	`"maintenance":[{"one_at_a_time":"tune"},{"ends_on":"rest"}],"again":"refused"}`
 
 // TestAStatusThatKeepsItselfUpIsGivenUnderItsLink: a site status whose
 // holder keeps it up (concentration, or one at a time) leaves a hole for

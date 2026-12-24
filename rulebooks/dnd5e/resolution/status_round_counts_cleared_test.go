@@ -15,7 +15,7 @@ import (
 func (s *BoundaryStatusesTestSuite) drunkTwoCounts(more map[string]json.RawMessage) {
 	compiled, err := status.CompileStatus(&status.CompileInput{
 		ID: "drunk", Until: &status.Until{Rounds: 3}, AllowUnreleased: true,
-		Status: json.RawMessage(`{"name":"Drunk","changes":[{"disadvantage":"saves"}],"again":"ignored",` +
+		Status: json.RawMessage(`{"name":"Drunk","changes":[{"disadvantage":"saves"}],"again":"refused",` +
 			`"maintenance":[{"ends_on":"rest"},` + afterCoffee + `]}`),
 	})
 	s.Require().NoError(err)

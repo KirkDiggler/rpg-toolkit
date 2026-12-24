@@ -96,6 +96,10 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 			return nil, err
 		}
 	}
+	refused, err := m.refusedReceivers(cast.courier, receivers)
+	if err != nil {
+		return nil, err
+	}
 	startsOver := given.Status.Again == generic.Replace
 	if kept && !startsOver && m.kept().stands(cast.courier) {
 		return Done{Outcome: m.standingAnswer(cast.courier, receivers)}, nil
@@ -120,8 +124,44 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 		}
 	}
 	return Gather{name: "give " + in.StatusID, run: func(ctx context.Context, _ events.EventBus) (Step, error) {
-		return m.statusGive(ctx, cast, receivers, kept)
+		return m.statusGive(ctx, cast, receivers, kept, refused)
 	}}, nil
+}
+
+// refusedReceivers is, for a chosen giving ([GiveStatusInput.Chosen]), the
+// receivers the rules refuse a second giving to ([status.Game.RefusesGiving]),
+// asked before anything is given. A giving nobody chose asks nothing and
+// refuses nobody.
+//
+// Errors: [ErrSecondGivingRefused] in the reader's words when every receiver
+// is refused; [ErrBadAction] for a held status that does not save, or a
+// status the game cannot read.
+func (m *giveStatusMachine) refusedReceivers(c *courier, receivers []string) (map[string]bool, error) {
+	refused := map[string]bool{}
+	if !m.in.Chosen {
+		return refused, nil
+	}
+	var words string
+	for _, r := range receivers {
+		held, err := heldData(c.heldBy(r))
+		if err != nil {
+			return nil, fmt.Errorf("%w: %q: %w", ErrBadAction, r, err)
+		}
+		said, refuses, err := c.game.RefusesGiving(held, m.in.StatusID)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrBadAction, err)
+		}
+		if refuses {
+			refused[r] = true
+			if words == "" {
+				words = said
+			}
+		}
+	}
+	if len(refused) == len(receivers) {
+		return nil, fmt.Errorf("%w: %s", ErrSecondGivingRefused, words)
+	}
+	return refused, nil
 }
 
 // readsLink is whether the status given leaves a hole for the giving's
@@ -156,10 +196,12 @@ func (m *giveStatusMachine) statusWith(linked bool) map[string]any {
 }
 
 // statusGive gives the status to each receiver in order, then the
-// keeper's record, and answers each receiver.
+// keeper's record, and answers each receiver. A receiver in refused (a
+// chosen giving's holder, [giveStatusMachine.refusedReceivers]) is answered
+// AlreadyHeld and given nothing.
 //
 // Errors: whatever the courier's giving returns.
-func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, receivers []string, kept bool) (Step, error) {
+func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, receivers []string, kept bool, refused map[string]bool) (Step, error) {
 	c := cast.courier
 	in := m.in
 	mark := len(c.given)
@@ -168,6 +210,11 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 	landed := false
 	for _, r := range receivers {
 		answer := GiveStatusReceiverOutcome{Member: r}
+		if refused[r] {
+			answer.AlreadyHeld = true
+			out.Receivers = append(out.Receivers, answer)
+			continue
+		}
 		if m.statusHeld(c, r) {
 			answer.AlreadyHeld = true
 			given, err := c.game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(m.linked)})

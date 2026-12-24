@@ -15,11 +15,11 @@ import (
 
 // keptBullsBlock is the quick tonic's Bull's strength: kept by its giver.
 const keptBullsBlock = `{"name":"Bull's strength","kept_by":"giver","changes":[{"advantage":"checks","when":{"ability":"strength"}}],` +
-	`"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	`"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 
 // keptHeldBullsBlock is the same, kept up by its giver's concentration.
 const keptHeldBullsBlock = `{"name":"Bull's strength","kept_by":"giver","changes":[{"advantage":"checks","when":{"ability":"strength"}}],` +
-	`"maintenance":[{"concentration":"constitution"},{"ends_on":"rest"}],"again":"ignored"}`
+	`"maintenance":[{"concentration":"constitution"},{"ends_on":"rest"}],"again":"refused"}`
 
 // keptTonic is the fighter holding a one-charge tonic giving block for ten
 // rounds, the game compiled from the same block.

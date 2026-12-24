@@ -14,7 +14,7 @@ import (
 
 // asleepSiteStatus is a site's asleep, as an author writes it: the holder
 // cannot act.
-const asleepSiteStatus = `{"name":"Asleep","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+const asleepSiteStatus = `{"name":"Asleep","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 
 // withAsleep is the suite's game with the site's asleep compiled in.
 func (s *ActivateStatusTestSuite) withAsleep() {

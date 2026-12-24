@@ -21,7 +21,7 @@ const restoredWords = `{"name":"Restored","changes":[{"advantage":"checks","when
 
 // restoredIgnoredWords is the same status, ignoring a second giving.
 const restoredIgnoredWords = `{"name":"Restored","changes":[{"advantage":"checks","when":{"ability":"charisma"}}],` +
-	`"when_given":[{"heal":5}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+	`"when_given":[{"heal":5}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 
 // marchWords is a status whose when-given is all for the caller.
 const marchWords = `{"name":"The march","changes":[{"advantage":"checks","when":{"ability":"charisma"}}],` +

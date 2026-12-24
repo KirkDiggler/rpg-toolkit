@@ -20,7 +20,7 @@ import (
 // keptWords is a blessing its giver keeps up: it ends when its giver rests, takes
 // damage or is dropped to zero.
 const keptWords = `{"name":"Kept blessing","kept_by":"giver","changes":[{"advantage":"saves"}],` +
-	`"maintenance":[{"ends_on":"rest"},{"ends_on":"damaged"},{"ends_on":"dropped to zero"}],"again":"ignored"}`
+	`"maintenance":[{"ends_on":"rest"},{"ends_on":"damaged"},{"ends_on":"dropped to zero"}],"again":"refused"}`
 
 // keptStatus compiles it the low-level way a site cannot: this module's tests
 // pass the flag that releases the held-back words.

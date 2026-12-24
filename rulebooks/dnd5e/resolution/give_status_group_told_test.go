@@ -18,8 +18,8 @@ import (
 func (s *GiveStatusStatusesTestSuite) TestAGivingOfItsGroupEndsTheOldStatusRecast() {
 	var site map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
-	maps.Copy(site, s.compiled("tune", `{"name":"Song","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"},{"one_at_a_time":"music"}],"again":"ignored"}`))
-	maps.Copy(site, s.compiled("hymn", `{"name":"Hymn","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"},{"one_at_a_time":"music"}],"again":"ignored"}`))
+	maps.Copy(site, s.compiled("tune", `{"name":"Song","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"},{"one_at_a_time":"music"}],"again":"refused"}`))
+	maps.Copy(site, s.compiled("hymn", `{"name":"Hymn","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"},{"one_at_a_time":"music"}],"again":"refused"}`))
 	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
 	s.Require().NoError(err)
 	s.scenes.game = game

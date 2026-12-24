@@ -33,8 +33,8 @@ func (s *RollStatusTestSuite) SetupTest() {
 	s.h.SetupTest()
 	site := map[string]json.RawMessage{}
 	for id, words := range map[string]string{
-		"steady": `{"name":"Steady","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`,
-		"keen":   `{"name":"Keen","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`,
+		"steady": `{"name":"Steady","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`,
+		"keen":   `{"name":"Keen","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`,
 	} {
 		out, err := status.CompileStatus(&status.CompileInput{ID: id, Status: json.RawMessage(words)})
 		s.Require().NoError(err)

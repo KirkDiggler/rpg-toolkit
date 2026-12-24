@@ -126,7 +126,7 @@ func (s *ActivateStatusTestSuite) TestASiteStatusRaisingMaximumHitPointsIsReadEv
 	var site map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
 	compiled, err := status.CompileStatus(&status.CompileInput{ID: "feasted",
-		Status: json.RawMessage(`{"name":"Feasted","changes":[{"max_hit_points":5}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`)})
+		Status: json.RawMessage(`{"name":"Feasted","changes":[{"max_hit_points":5}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`)})
 	s.Require().NoError(err)
 	for id, raw := range compiled.Site {
 		site[id] = raw

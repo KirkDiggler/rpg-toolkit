@@ -46,7 +46,7 @@ func (s *GiveStatusTestSuite) TestOtherBadStatusGivesAreNotMissingKeeperRefusals
 		s.Run(tc.name, func() {
 			in := s.keptParty()
 			in.Participants[3].Monster.HitPoints = 0
-			request := singleStatusRequest(in, s.partyHeals(status.AgainIgnored), "other-refusal", heroID, false)
+			request := singleStatusRequest(in, s.partyHeals(status.AgainRefused), "other-refusal", heroID, false)
 			request.SourceID = "the-hall"
 			tc.change(request)
 			out, err := GiveStatus(s.ctx, request)

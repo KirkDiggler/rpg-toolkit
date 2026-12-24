@@ -194,7 +194,7 @@ func (s *GiveStatusTestSuite) TestSavedOnceFromARetaliation() {
 func (s *GiveStatusTestSuite) TestSavedMatchesTheConcentrationConversion() {
 	fixtures := s.fixtures()
 	const proof = `{"name":"Proof","kept_by":"giver","changes":[{"advantage":"saves"}],` +
-		`"maintenance":[{"save_when":{"on":"damaged","ability":"constitution","dc":10,"ends_on":"failure"}}],"again":"ignored"}`
+		`"maintenance":[{"save_when":{"on":"damaged","ability":"constitution","dc":10,"ends_on":"failure"}}],"again":"refused"}`
 	concentrating := s.bardKeeps(fixtures, [2]string{"proof", concentratesOn("Proof", "constitution")})
 	checked := s.bites(fixtures, bardID, concentrating.hero, concentrating.bard, hitsAnyone, passesEverySave)
 	s.Require().Len(checked.ConcentrationChecks, 1)

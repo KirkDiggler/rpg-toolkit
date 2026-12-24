@@ -37,26 +37,26 @@ const (
 // concentratesOn is a blessing its giver keeps up by concentrating on a save.
 func concentratesOn(name, ability string) string {
 	return `{"name":"` + name + `","kept_by":"giver","changes":[{"advantage":"saves"}],` +
-		`"maintenance":[{"concentration":"` + ability + `"}],"again":"ignored"}`
+		`"maintenance":[{"concentration":"` + ability + `"}],"again":"refused"}`
 }
 
 // aSong is a song in the group "song" the keeper keeps up; a hit may break it
 // (a Charisma save of 12, a failure ends it).
 func aSong(name string) string {
 	return `{"name":"` + name + `","kept_by":"giver","changes":[{"advantage":"saves"}],` +
-		`"maintenance":[{"one_at_a_time":"song"},{"save_when":{"on":"damaged","ability":"charisma","dc":12,"ends_on":"failure"}}],"again":"ignored"}`
+		`"maintenance":[{"one_at_a_time":"song"},{"save_when":{"on":"damaged","ability":"charisma","dc":12,"ends_on":"failure"}}],"again":"refused"}`
 }
 
 // aSongOnly is the same song with no save asked of a hit.
 func aSongOnly(name string) string {
 	return `{"name":"` + name + `","kept_by":"giver","changes":[{"advantage":"saves"}],` +
-		`"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"ignored"}`
+		`"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"refused"}`
 }
 
 // aFear is a fear its holder may throw off when it takes damage: a Wisdom save of 12, a
 // success ends it.
 const aFear = `{"name":"Fear","changes":[{"disadvantage":"attacks"}],` +
-	`"maintenance":[{"save_when":{"on":"damaged","ability":"wisdom","dc":12,"ends_on":"success"}}],"again":"ignored"}`
+	`"maintenance":[{"save_when":{"on":"damaged","ability":"wisdom","dc":12,"ends_on":"success"}}],"again":"refused"}`
 
 // compiledAs compiles a status the low-level way a site cannot.
 func (s *GiveStatusTestSuite) compiledAs(id, words string) *status.CompileOutput {

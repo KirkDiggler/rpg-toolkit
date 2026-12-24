@@ -29,20 +29,20 @@ const (
 	// concentrating, and that damage ends too. The concentration is asked
 	// first, then damage ends it.
 	tranceHeldByDamageOrConcentration = `{"name":"Trance","kept_by":"giver","changes":[{"advantage":"saves"}],` +
-		`"maintenance":[{"concentration":"constitution"},{"ends_on":"damaged"}],"again":"ignored"}`
+		`"maintenance":[{"concentration":"constitution"},{"ends_on":"damaged"}],"again":"refused"}`
 
 	// tranceHeldByDamageOrSave is the same, its question a save of its own.
 	tranceHeldByDamageOrSave = `{"name":"Trance","kept_by":"giver","changes":[{"advantage":"saves"}],` +
-		`"maintenance":[{"save_when":{"on":"damaged","ability":"wisdom","dc":13,"ends_on":"failure"}},{"ends_on":"damaged"}],"again":"ignored"}`
+		`"maintenance":[{"save_when":{"on":"damaged","ability":"wisdom","dc":13,"ends_on":"failure"}},{"ends_on":"damaged"}],"again":"refused"}`
 
 	// tranceOnTheReceiver is the save form with no keeper: only its holder.
 	tranceOnTheReceiver = `{"name":"Trance","changes":[{"disadvantage":"attacks"}],` +
-		`"maintenance":[{"save_when":{"on":"damaged","ability":"wisdom","dc":13,"ends_on":"failure"}},{"ends_on":"damaged"}],"again":"ignored"}`
+		`"maintenance":[{"save_when":{"on":"damaged","ability":"wisdom","dc":13,"ends_on":"failure"}},{"ends_on":"damaged"}],"again":"refused"}`
 
 	// tranceDamageFirst asks nothing of the hit: damage ends it before any
 	// question.
 	tranceDamageFirst = `{"name":"Trance","kept_by":"giver","changes":[{"advantage":"saves"}],` +
-		`"maintenance":[{"ends_on":"damaged"},{"concentration":"constitution"}],"again":"ignored"}`
+		`"maintenance":[{"ends_on":"damaged"},{"concentration":"constitution"}],"again":"refused"}`
 )
 
 // aWakeIsTold gives Ended its positive for the test that calls it: a hit on a

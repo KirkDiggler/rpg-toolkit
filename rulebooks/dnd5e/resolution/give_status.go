@@ -25,6 +25,13 @@ var (
 
 	// ErrUnknownStatus indicates a status id the library does not define.
 	ErrUnknownStatus = errors.New("resolution: status is not in its library")
+
+	// ErrSecondGivingRefused is a chosen giving ([GiveStatusInput.Chosen]) of
+	// a status whose own again refuses a second giving, to receivers who
+	// every one already hold it. Nothing is given; the error carries the
+	// rulebook reader's words ([status.Game.RefusesGiving]), "already
+	// rested", say.
+	ErrSecondGivingRefused = errors.New("resolution: a second giving of the status is refused")
 )
 
 // GiveStatusInput gives one authored status to one or more members.
@@ -74,7 +81,7 @@ type GiveStatusInput struct {
 
 	// Again is what giving the status to a member who already holds this
 	// application does: [status.CompileOutput.Again], passed through unchanged.
-	// The zero value and [status.AgainIgnored] do nothing, publish no giving,
+	// The zero value and [status.AgainRefused] do nothing, publish no giving,
 	// and answer [GiveStatusOutput.AlreadyHeld] alone. [status.AgainStartsOver]
 	// does every WhenGiven act again and answers [GiveStatusOutput.AlreadyHeld]
 	// and [GiveStatusOutput.StartedOver] with the list. A standing giver-kept
@@ -116,6 +123,17 @@ type GiveStatusInput struct {
 	// no condition held, the call is on the statuses path ([callOnStatuses]);
 	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
+
+	// Chosen is true when a player chose this giving: a line they picked.
+	// On the statuses path a chosen giving asks the rules, before anything
+	// is given, whether a second giving is refused to each receiver
+	// ([status.Game.RefusesGiving]): when every receiver would refuse it,
+	// the giving is [ErrSecondGivingRefused] in the reader's words; when
+	// only some would, those are answered AlreadyHeld and given nothing,
+	// and the rest are given it. A giving nobody chose (a state's status, a
+	// grant) leaves it false: it never asks, and a refused status's second
+	// giving gives nothing, silently. The legacy path does not read it.
+	Chosen bool
 }
 
 // refusalName names the status in a refusal: its StatusID, or, for a status

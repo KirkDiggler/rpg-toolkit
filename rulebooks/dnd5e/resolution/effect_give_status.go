@@ -25,8 +25,11 @@ import (
 //     use's link, with the user as its giver; a use that names none is
 //     refused before the door charges.
 //   - A user already holding the status is refused ([ErrActivationRefused])
-//     unless the status says a second giving starts over
-//     ([combatActions.StatusAgainStartsOver]).
+//     when the status's own again says a second giving is refused, in the
+//     reader's words ([status.Game.RefusesGiving], asked through
+//     [features.RefuseHeldStatuses] with the call's game). A thing's own
+//     status is compiled beside the game to be read. A use is a door its
+//     user chose, so it asks before the door charges.
 //   - A giving for a count of rounds asks the host for those rounds under
 //     the link ([Output.StatusRoundCountChanges]).
 //   - Nothing is due: [Output.DueStatuses] is empty on this path.
@@ -44,7 +47,7 @@ func (m *effectMachine) perCallShape() {}
 //
 // Errors: [ErrBadAction] for a condition with no status beside it, a user
 // not in the run, or no application to give under; [ErrActivationRefused]
-// for a user already holding a status a second giving ignores.
+// for a user already holding a status whose second giving is refused.
 func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (Step, error) {
 	m.due = nil
 	cast.courier.chooser = m.chooser
@@ -69,7 +72,7 @@ func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (St
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s for %q: %w", ErrBadAction, m.definition.Ref.String(), m.actorID, err)
 	}
-	if err := features.RefuseHeldStatuses(&features.RefuseHeldStatusesInput{Definition: m.definition, Statuses: held}); err != nil {
+	if err := features.RefuseHeldStatuses(&features.RefuseHeldStatusesInput{Definition: m.definition, Statuses: held, Game: cast.courier.game}); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrActivationRefused, err)
 	}
 	return Gather{name: "use " + m.definition.Ref.String(), run: func(ctx context.Context, _ events.EventBus) (Step, error) {

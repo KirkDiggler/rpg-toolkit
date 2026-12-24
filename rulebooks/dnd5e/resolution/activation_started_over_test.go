@@ -43,7 +43,7 @@ func ponderThing() *combatActions.Definition {
 		Ref:  core.Ref{Module: "site", Type: "items", ID: "orb"},
 		Name: "Orb",
 		Effect: &combatActions.EffectProfile{
-			To: combatActions.EffectSelf, Status: &combatActions.StatusGiving{ID: "ponder", Defined: json.RawMessage(ponderBlock), Again: combatActions.StatusAgainStartsOver},
+			To: combatActions.EffectSelf, Status: &combatActions.StatusGiving{ID: "ponder", Defined: json.RawMessage(ponderBlock)},
 		},
 	}
 }

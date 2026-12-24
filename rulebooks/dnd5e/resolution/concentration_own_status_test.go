@@ -17,9 +17,9 @@ import (
 // its own, which Dodge's giving ends; guarded, kept by its giver, which a
 // giving of hush ends on its receiver; and hush.
 var ownHoldWords = map[string]string{
-	"bracing": `{"name":"Bracing","maintenance":[{"concentration":"constitution"},{"ends_when_given":"dodging"}],"again":"ignored"}`,
-	"guarded": `{"name":"Guarded","kept_by":"giver","maintenance":[{"concentration":"constitution"},{"ends_when_given":"hush"}],"again":"ignored"}`,
-	"hush":    `{"name":"Hush","maintenance":[{"ends_on":"rest"}],"again":"ignored"}`,
+	"bracing": `{"name":"Bracing","maintenance":[{"concentration":"constitution"},{"ends_when_given":"dodging"}],"again":"refused"}`,
+	"guarded": `{"name":"Guarded","kept_by":"giver","maintenance":[{"concentration":"constitution"},{"ends_when_given":"hush"}],"again":"refused"}`,
+	"hush":    `{"name":"Hush","maintenance":[{"ends_on":"rest"}],"again":"refused"}`,
 }
 
 // ownHoldGame is the cast site with ownHoldWords compiled into it.

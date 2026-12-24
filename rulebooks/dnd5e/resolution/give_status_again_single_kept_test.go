@@ -27,7 +27,7 @@ func (s *GiveStatusTestSuite) TestControlKeptSingleSameReceiverOnlyReplaysActs()
 		list bool
 	}{{"Member", false}, {"Members", true}} {
 		s.Run(form.name, func() {
-			for _, mode := range []status.Again{status.AgainIgnored, status.AgainStartsOver} {
+			for _, mode := range []status.Again{status.AgainRefused, status.AgainStartsOver} {
 				s.Run(string(mode), func() {
 					in := s.keptParty()
 					s.partySheet(in, heroID).HitPoints = 6
@@ -45,7 +45,7 @@ func (s *GiveStatusTestSuite) TestControlKeptSingleSameReceiverOnlyReplaysActs()
 					s.Empty(again.Effects)
 					s.Empty(again.Resolved.Ended)
 					s.Empty(again.Resolved.ConcentrationBreaks)
-					if mode == status.AgainIgnored {
+					if mode == status.AgainRefused {
 						s.False(again.StartedOver)
 						s.Empty(again.WhenGiven)
 						s.Empty(again.Resolved.DirtyCharacters)
@@ -69,7 +69,7 @@ func (s *GiveStatusTestSuite) singleRepeatForms(run func(list bool, mode status.
 		list bool
 	}{{"Member", false}, {"Members", true}} {
 		s.Run(form.name, func() {
-			for _, mode := range []status.Again{status.AgainIgnored, status.AgainStartsOver} {
+			for _, mode := range []status.Again{status.AgainRefused, status.AgainStartsOver} {
 				s.Run(string(mode), func() { run(form.list, mode) })
 			}
 		})
@@ -116,7 +116,7 @@ func (s *GiveStatusTestSuite) TestKeptSingleRepeatCanDropTheOtherReceiver() {
 		out, err := GiveStatus(s.ctx, singleStatusRequest(in, compiled, id, heroID, list))
 		s.Require().NoError(err)
 		want := GiveStatusReceiverOutcome{Member: heroID, AlreadyHeld: true}
-		if mode == status.AgainIgnored {
+		if mode == status.AgainRefused {
 			s.singleStatusAnswer(out, want)
 			s.singleRepeatWritesNothing(out)
 			return
@@ -145,7 +145,7 @@ func (s *GiveStatusTestSuite) TestKeptSingleRepeatCanNameOnlyANewcomer() {
 
 		out, err := GiveStatus(s.ctx, singleStatusRequest(in, compiled, id, wolfID, list))
 		s.Require().NoError(err)
-		if mode == status.AgainIgnored {
+		if mode == status.AgainRefused {
 			s.singleStatusAnswer(out, GiveStatusReceiverOutcome{Member: wolfID, NotGivenGivingStands: true})
 			s.singleRepeatWritesNothing(out)
 			return
@@ -194,7 +194,7 @@ func (s *GiveStatusTestSuite) TestKeptSingleRepeatCanNameOnlyTheKeeper() {
 				out, err := GiveStatus(s.ctx, singleStatusRequest(in, compiled, id, bardID, list))
 				s.Require().NoError(err)
 				want := GiveStatusReceiverOutcome{Member: bardID, AlreadyHeld: selfHeld}
-				if mode == status.AgainIgnored {
+				if mode == status.AgainRefused {
 					want.NotGivenGivingStands = !selfHeld
 					s.singleStatusAnswer(out, want)
 					s.singleRepeatWritesNothing(out)

@@ -21,7 +21,7 @@ import (
 
 // heldSiteStatus is the castle's held, as a site author writes it: the
 // holder cannot move.
-const heldSiteStatus = `{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+const heldSiteStatus = `{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 
 // blindReactor is a Sight that gives the ally no sight at all and everyone
 // else the whole map: the ally sees nobody, and says so.

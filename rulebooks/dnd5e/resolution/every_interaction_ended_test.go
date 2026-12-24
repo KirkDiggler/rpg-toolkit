@@ -17,19 +17,19 @@ import (
 
 // poisoned is a status a cure lifts: it ends when the status "lifted" is given.
 const poisoned = `{"name":"Poisoned","changes":[{"disadvantage":"attacks"}],` +
-	`"maintenance":[{"ends_when_given":"lifted"}],"again":"ignored"}`
+	`"maintenance":[{"ends_when_given":"lifted"}],"again":"refused"}`
 
 // lifted is the status that cures it.
-const lifted = `{"name":"Lifted","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+const lifted = `{"name":"Lifted","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 
 // asleep is a status damage wakes.
 const asleep = `{"name":"Asleep","changes":[{"disadvantage":"attacks"}],` +
-	`"maintenance":[{"ends_on":"damaged"}],"again":"ignored"}`
+	`"maintenance":[{"ends_on":"damaged"}],"again":"refused"}`
 
 // charmed is a status a hit asks its holder to save against: a Charisma save
 // of 10 or half the damage, and a failure ends it.
 const charmed = `{"name":"Charmed","changes":[{"disadvantage":"attacks"}],` +
-	`"maintenance":[{"save_when":{"on":"damaged","ability":"charisma","dc":"half the damage","ends_on":"failure"}}],"again":"ignored"}`
+	`"maintenance":[{"save_when":{"on":"damaged","ability":"charisma","dc":"half the damage","ends_on":"failure"}}],"again":"refused"}`
 
 // holdsOnTheHero is the hero holding one status the bard gave, on the sheets
 // as the giving handed them back.
@@ -130,7 +130,7 @@ func (s *GiveStatusTestSuite) TestAConcentrationBrokenByAHitIsNotAlsoToldAsEnded
 // wary is a status that Dodge lifts: it ends when the rulebook's dodging is
 // given.
 const wary = `{"name":"Wary","changes":[{"advantage":"saves"}],` +
-	`"maintenance":[{"ends_when_given":"dodging"}],"again":"ignored"}`
+	`"maintenance":[{"ends_when_given":"dodging"}],"again":"refused"}`
 
 // EXAMPLE 6 (rpg-project#1732). An ending inside an activation is handed back
 // once: in the activation's own effects, and not also in Output.Ended. The hit

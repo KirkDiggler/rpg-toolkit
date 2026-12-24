@@ -60,7 +60,7 @@ func (s *GiveStatusStatusesTestSuite) TestAHealingStatusIsRefusedForAReceiverWho
 func (s *GiveStatusStatusesTestSuite) TestARemadeKeptGivingKeepsOneRecord() {
 	var site map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
-	maps.Copy(site, s.compiled("remade", strings.Replace(keptWords, `"again":"ignored"`, `"again":"starts over"`, 1)))
+	maps.Copy(site, s.compiled("remade", strings.Replace(keptWords, `"again":"refused"`, `"again":"starts over"`, 1)))
 	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
 	s.Require().NoError(err)
 	s.scenes.game = game

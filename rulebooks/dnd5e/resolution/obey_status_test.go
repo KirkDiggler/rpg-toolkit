@@ -21,7 +21,7 @@ import (
 func (s *GiveStatusStatusesTestSuite) TestAGrovelEndsAStatusThatEndsWhenProneIsGivenByTheOneRoad() {
 	var site map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
-	maps.Copy(site, s.compiled("bowed", `{"name":"Bowed","maintenance":[{"concentration":"constitution"},{"ends_when_given":"prone"}],"again":"ignored"}`))
+	maps.Copy(site, s.compiled("bowed", `{"name":"Bowed","maintenance":[{"concentration":"constitution"},{"ends_when_given":"prone"}],"again":"refused"}`))
 	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
 	s.Require().NoError(err)
 	s.scenes.game = game
