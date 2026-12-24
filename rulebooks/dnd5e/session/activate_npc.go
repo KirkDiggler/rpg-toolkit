@@ -116,9 +116,10 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 		Record: func(enc *encounter.Encounter, told concentration) error {
 			_, err := enc.RecordActivation(activationInput(
 				member, "", encounter.ActivationIdentity{Ref: definition.Ref.String(), Name: definition.Name},
-				activated.Effects, told))
+				activated.Effects, out.Ended, told))
 			return err
 		},
+		RecordTellsEnded: true,
 	}); err != nil {
 		return fmt.Errorf("activate npc: %w", err)
 	}

@@ -145,6 +145,7 @@ func (a announcerSeam) Announce(
 // landing whose own record step closed the run tells no ending after it, and
 // the encounter refuses a telling once closed.
 func tellEnded(enc *encounter.Encounter, ended []encounter.ActivationResult) error {
+	ended = withoutKeptRecords(ended)
 	if len(ended) == 0 {
 		return nil
 	}

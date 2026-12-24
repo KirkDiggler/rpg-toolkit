@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
@@ -388,9 +389,10 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 			_, err := enc.RecordActivation(activationInput(
 				encounter.MemberID(in.Member), encounter.MemberID(in.Target),
 				encounter.ActivationIdentity{Ref: selected.declaration.Ability.Ref, Name: selected.declaration.Ability.Name},
-				activated.Effects, told))
+				activated.Effects, out.Ended, told))
 			return err
 		},
+		RecordTellsEnded: true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("activate: %w", err)
@@ -410,17 +412,20 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 // graph; the providers own kind validity, identity, arithmetic, and which
 // fields are meaningful for each kind.
 // activationInput is the record of an ability, for a player's activation and a
-// creature's alike: its results and the concentration it carried. A status the
-// ability ended that a told break also removes is told by the break and left
-// out of the results ([withoutBroken]): the removal reaches each member once,
-// through the break, on both paths.
+// creature's alike: its results, then what the activation ended
+// ([resolution.Output.Ended]), and the concentration it carried. An ending
+// the activation caused is told with its beat, to that beat's audience, after
+// the giving that caused it. A status the ability ended that a told break
+// also removes is told by the break and left out of the results
+// ([withoutBroken]): the removal reaches each member once, through the break,
+// on both paths.
 func activationInput(
 	actor, target encounter.MemberID, ability encounter.ActivationIdentity,
-	effects []resolution.ActivationEffect, told concentration,
+	effects []resolution.ActivationEffect, ended []encounter.ActivationResult, told concentration,
 ) *encounter.RecordActivationInput {
 	return &encounter.RecordActivationInput{
 		Actor: actor, Target: target, Ability: ability,
-		Results:             withoutBroken(activationResults(effects), told),
+		Results:             withoutKeptRecords(withoutBroken(slices.Concat(activationResults(effects), ended), told)),
 		ConcentrationChecks: told.Checks, ConcentrationBreaks: told.Breaks,
 	}
 }

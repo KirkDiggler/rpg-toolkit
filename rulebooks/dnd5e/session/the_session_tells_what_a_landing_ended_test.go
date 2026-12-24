@@ -39,6 +39,13 @@ const (
 // newLandingEndedScene launches the site in free roam for the sheets given.
 func newLandingEndedScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	t.Helper()
+	return launchLandingEndedScene(t, false, sheets...)
+}
+
+// launchLandingEndedScene is [newLandingEndedScene] with statuses live or not
+// ([session.Config.StatusesLive]).
+func launchLandingEndedScene(t *testing.T, live bool, sheets ...*character.Data) *statusScene {
+	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
 		acts:        &actCapture{}, d20: &queueDice{},
@@ -49,6 +56,7 @@ func newLandingEndedScene(t *testing.T, sheets ...*character.Data) *statusScene 
 		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
+		StatusesLive: live,
 	})
 	require.NoError(t, err)
 	raw, err := os.ReadFile(landingEndedSitePath)

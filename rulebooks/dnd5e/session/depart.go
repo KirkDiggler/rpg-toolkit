@@ -126,7 +126,7 @@ func (m *Manager) depart(ctx context.Context, scope *writeScope, leavers []strin
 				out.add(removed)
 			}
 		}
-		out.breaks = append(out.breaks, left.ConcentrationBreaks...)
+		out.breaks = append(out.breaks, breaksWithoutKeptRecords(left.ConcentrationBreaks)...)
 	}
 
 	return out, nil
@@ -159,6 +159,9 @@ func leaverChanged(leaver string, left *resolution.DepartOutput) bool {
 
 // add files one removal under the member it came off.
 func (d *departure) add(removed encounter.ActivationResult) {
+	if keptRecordEnding(removed) {
+		return // a keeper's record is no status ending on the keeper
+	}
 	member := ""
 	if removed.Address != nil {
 		member = string(removed.Address.MemberID)

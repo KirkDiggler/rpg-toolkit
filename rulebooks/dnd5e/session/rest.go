@@ -341,8 +341,8 @@ func (m *Manager) restOne(
 			// full ref, each broken concentration with what it held, every
 			// condition or effect the rest took off the rester.
 			ResourcesRefilled:   refStrings(out.Result.Refilled),
-			ConcentrationBreaks: out.ConcentrationBreaks,
-			Ended:               out.Ended,
+			ConcentrationBreaks: breaksWithoutKeptRecords(out.ConcentrationBreaks),
+			Ended:               withoutKeptRecords(out.Ended),
 		},
 	}, nil
 }

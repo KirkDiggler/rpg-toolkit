@@ -202,7 +202,7 @@ func sequenceUnits(story windowStory, sequence resolution.SequenceOutcome) ([]en
 	identity := &encounter.SequenceIdentity{Ref: sequence.Action.String(), Name: story.Definition.Name}
 	units := make([]encounter.TrainUnit, 0, 2*len(sequence.Steps))
 	for _, step := range sequence.Steps {
-		told := concentration{Checks: step.ConcentrationChecks, Breaks: step.ConcentrationBreaks}
+		told := toldConcentration(step.ConcentrationChecks, step.ConcentrationBreaks)
 		if step.Strike.Continued {
 			retaliation, err := continuedUnit(step.Strike.Retaliation, told)
 			if err != nil {
@@ -306,7 +306,7 @@ func (m *Manager) stepLanding(
 func stepRecord(moved resolution.MovementOutcome) (func(*encounter.Encounter, concentration) error, error) {
 	var units []encounter.TrainUnit
 	for _, reaction := range moved.Reactions {
-		own := concentration{Checks: reaction.ConcentrationChecks, Breaks: reaction.ConcentrationBreaks}
+		own := toldConcentration(reaction.ConcentrationChecks, reaction.ConcentrationBreaks)
 		if reaction.Struck.Continued {
 			retaliation, err := continuedUnit(reaction.Struck.Retaliation, own)
 			if err != nil {

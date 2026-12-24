@@ -14,6 +14,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // This file is the only reader of a resolution output's World,
@@ -48,6 +49,11 @@ type landing struct {
 	// no record step to tell: they are told after the record step, before
 	// [resolution.Output.Ended], the way an ending is told.
 	Ended []encounter.ActivationResult
+	// RecordTellsEnded is a record step that tells [resolution.Output.Ended]
+	// itself, with its beat and to that beat's audience (an activation's
+	// endings ride its record, [activationInput]), so the landing does not
+	// tell them a second time.
+	RecordTellsEnded bool
 }
 
 // concentration is the interaction's concentration checks and breaks, handed
@@ -112,6 +118,51 @@ func withoutBroken(ended []encounter.ActivationResult, told concentration) []enc
 			})
 		})
 	})
+}
+
+// keptRecordEnding reports whether an ended result is a keeper's record of a
+// status kept by its giver ([status.KeptStatusOf] on a status ref): the
+// keeper was never under that status, so its record ending is no status
+// ending on the keeper and is never told as one.
+func keptRecordEnding(r encounter.ActivationResult) bool {
+	if r.Kind != encounter.ResultConditionRemoved || r.Address == nil {
+		return false
+	}
+	ref, err := core.ParseString(r.Address.ConditionRef)
+	if err != nil || ref.Type != status.RefType {
+		return false
+	}
+	_, kept := status.KeptStatusOf(ref.ID)
+	return kept
+}
+
+// withoutKeptRecords is ended less every keeper's record ([keptRecordEnding]).
+func withoutKeptRecords(ended []encounter.ActivationResult) []encounter.ActivationResult {
+	if !slices.ContainsFunc(ended, keptRecordEnding) {
+		return ended
+	}
+	return slices.DeleteFunc(slices.Clone(ended), keptRecordEnding)
+}
+
+// breaksWithoutKeptRecords is breaks with each break's removals less every
+// keeper's record ([keptRecordEnding]); the breaks themselves are kept.
+func breaksWithoutKeptRecords(breaks []encounter.ConcentrationBreak) []encounter.ConcentrationBreak {
+	if !slices.ContainsFunc(breaks, func(b encounter.ConcentrationBreak) bool {
+		return slices.ContainsFunc(b.Removed, keptRecordEnding)
+	}) {
+		return breaks
+	}
+	out := slices.Clone(breaks)
+	for i := range out {
+		out[i].Removed = withoutKeptRecords(out[i].Removed)
+	}
+	return out
+}
+
+// toldConcentration is the concentration a landing tells: its checks, and its
+// breaks less every keeper's record ([breaksWithoutKeptRecords]).
+func toldConcentration(checks []encounter.ConcentrationCheck, breaks []encounter.ConcentrationBreak) concentration {
+	return concentration{Checks: checks, Breaks: breaksWithoutKeptRecords(breaks)}
 }
 
 // empty reports that there is no concentration to tell.
@@ -185,7 +236,7 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	// can be handed some (a giving, a compelled turn, a driven Disengage or
 	// Dash); a landing that can never be handed any declares
 	// [refusesConcentration]. No landing drops it.
-	told := concentration{Checks: out.ConcentrationChecks, Breaks: out.ConcentrationBreaks}
+	told := toldConcentration(out.ConcentrationChecks, out.ConcentrationBreaks)
 	if l.Record != nil {
 		if err := l.Record(enc, told); err != nil {
 			return nil, unrecorded(err)
@@ -200,6 +251,9 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	saved, ended := out.Saved, out.Ended
 	if boundary, ok := out.Outcome.(resolution.BoundaryOutcome); ok {
 		saved, ended = boundary.Saved, boundary.Ended
+	}
+	if l.RecordTellsEnded {
+		ended = nil
 	}
 	if err := tellSaved(enc, saved); err != nil {
 		return nil, unrecorded(err)

@@ -27,7 +27,7 @@ func TestAnAbilitysRecordLeavesTheRemovalToTheBreakThatTellsIt(t *testing.T) {
 		{Kind: resolution.EffectConditionApplied, Name: "Dodging", Address: dnd5eEvents.ConditionAddress{MemberID: "orc", ConditionRef: "dnd5e:conditions:dodging"}},
 	}
 	ability := encounter.ActivationIdentity{Ref: "dnd5e:combat_abilities:dodge", Name: "Dodge"}
-	plain := activationInput("orc", "", ability, effects, concentration{})
+	plain := activationInput("orc", "", ability, effects, nil, concentration{})
 	require.Len(t, plain.Results, 2, "with no break the activation tells both of its own results")
 
 	broken := concentration{Breaks: []encounter.ConcentrationBreak{{
@@ -37,7 +37,7 @@ func TestAnAbilitysRecordLeavesTheRemovalToTheBreakThatTellsIt(t *testing.T) {
 			Address: &encounter.ConditionAddress{MemberID: "orc", ConditionKey: encounter.ConditionKey{ConditionRef: address.ConditionRef, SourceID: address.SourceID}},
 		}},
 	}}}
-	got := activationInput("orc", "", ability, effects, broken)
+	got := activationInput("orc", "", ability, effects, nil, broken)
 
 	require.Len(t, got.Results, 1, "the removal the break tells is left out of the results")
 	require.Equal(t, "Dodging", got.Results[0].Name, "the activation still tells its own application")
