@@ -338,7 +338,9 @@ func stylesOtherAttacked(changes facts) effects.Event {
 // stylesProtectionOffer is protection's offer: the holder's reaction for
 // the attack's disadvantage.
 var stylesProtectionOffer = status.Offer{To: "holder", For: "protection",
-	Costs: effects.Cost{status.TurnCost: {status.CostReaction: 1}}}
+	Costs: effects.Cost{status.TurnCost: {status.CostReaction: 1}},
+	Label: "Protection",
+	Says:  "Use your reaction to impose disadvantage on this attack roll against a creature within 5 feet of you."}
 
 // stylesYes is the holder's yes to protection's offer, fired back with the
 // attack's facts while it is pending.

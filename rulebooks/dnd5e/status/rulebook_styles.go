@@ -126,7 +126,12 @@ var fightingStyleProtection = Status{
 		{
 			Name: "shield raised", On: []effects.Subject{OtherAttacked},
 			When: []effects.When{{FacetReach: {Melee}, FacetBesideHolder: {Yes}, FacetShield: {Yes}}},
-			Do:   []Do{Offer{To: "holder", For: "protection", Costs: effects.Cost{TurnCost: {CostReaction: 1}}}},
+			// The old style asked nothing (it imposed disadvantage and took
+			// the reaction unasked), so it had no words to keep: the label
+			// is its display name, the sentence written here.
+			Do: []Do{Offer{To: "holder", For: "protection", Costs: effects.Cost{TurnCost: {CostReaction: 1}},
+				Label: "Protection",
+				Says:  "Use your reaction to impose disadvantage on this attack roll against a creature within 5 feet of you."}},
 		},
 		{
 			Name: "imposes", On: []effects.Subject{Choice},

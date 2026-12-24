@@ -78,7 +78,9 @@ var clericWardingFlare = Status{
 		{
 			Name: "flare", On: []effects.Subject{AttackProceeds},
 			When: []effects.When{{FacetSeen: {Yes}, FacetWithin30ft: {Yes}}},
-			Do:   []Do{Offer{To: "holder", For: "warding flare", Costs: clericCost("warding_flare")}},
+			Do: []Do{Offer{To: "holder", For: "warding flare", Costs: clericCost("warding_flare"),
+				Label: "Warding Flare",
+				Says:  "As a reaction, spend a use to impose disadvantage on an attack roll against you from a creature you can see within 30 feet."}},
 		},
 		{
 			Name: "imposes", On: []effects.Subject{Choice},
@@ -123,8 +125,12 @@ var clericWrathOfTheStorm = Status{
 			Name: "storm", On: []effects.Subject{Hit},
 			When: []effects.When{{FacetSeen: {Yes}, FacetWithin5ft: {Yes}}},
 			Do: []Do{
-				Offer{To: "holder", For: "wrath of the storm: lightning", Costs: clericCost("wrath_of_the_storm")},
-				Offer{To: "holder", For: "wrath of the storm: thunder", Costs: clericCost("wrath_of_the_storm")},
+				Offer{To: "holder", For: "wrath of the storm: lightning", Costs: clericCost("wrath_of_the_storm"),
+					Label: "Lightning",
+					Says:  "Deal 2d8 lightning damage to the attacker. It makes a Dexterity saving throw and takes half damage on a success."},
+				Offer{To: "holder", For: "wrath of the storm: thunder", Costs: clericCost("wrath_of_the_storm"),
+					Label: "Thunder",
+					Says:  "Deal 2d8 thunder damage to the attacker. It makes a Dexterity saving throw and takes half damage on a success."},
 			},
 		},
 		{

@@ -87,9 +87,12 @@ func clericHit(seen, within effects.Value) effects.Event {
 }
 
 var (
-	clericFlareOffer     = status.Offer{To: "holder", For: clericFlareFor, Costs: clericCost(clericFlare)}
-	clericLightningOffer = status.Offer{To: "holder", For: clericLightning, Costs: clericCost(clericWrath)}
-	clericThunderOffer   = status.Offer{To: "holder", For: clericThunder, Costs: clericCost(clericWrath)}
+	clericFlareOffer = status.Offer{To: "holder", For: clericFlareFor, Costs: clericCost(clericFlare),
+		Label: "Warding Flare", Says: "As a reaction, spend a use to impose disadvantage on an attack roll against you from a creature you can see within 30 feet."}
+	clericLightningOffer = status.Offer{To: "holder", For: clericLightning, Costs: clericCost(clericWrath),
+		Label: "Lightning", Says: "Deal 2d8 lightning damage to the attacker. It makes a Dexterity saving throw and takes half damage on a success."}
+	clericThunderOffer = status.Offer{To: "holder", For: clericThunder, Costs: clericCost(clericWrath),
+		Label: "Thunder", Says: "Deal 2d8 thunder damage to the attacker. It makes a Dexterity saving throw and takes half damage on a success."}
 )
 
 // clericWith is with and one use, as the feature gives it to a cleric

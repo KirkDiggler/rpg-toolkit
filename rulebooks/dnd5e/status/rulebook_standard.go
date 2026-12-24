@@ -243,7 +243,7 @@ var standardOpportunityAttack = Status{
 			Name: "swing", On: []effects.Subject{LeftReach},
 			When: []effects.When{{FacetSeen: {Yes}}},
 			Do: []Do{Offer{To: "holder", For: "opportunity attack", Costs: effects.Cost{TurnCost: {CostReaction: 1}},
-				Says: standardOpportunityAttackDetail}},
+				Label: "Opportunity Attack", Says: standardOpportunityAttackDetail}},
 		},
 		{
 			Name: "takes it", On: []effects.Subject{Choice},

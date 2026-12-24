@@ -158,7 +158,7 @@ func spellscreatureStatuses() []Status {
 					Name: "offer",
 					On:   []effects.Subject{Rolled},
 					When: []effects.When{{FacetRollKind: {RollCheck}}},
-					Do: []Do{Offer{To: "holder", For: "guidance",
+					Do: []Do{Offer{To: "holder", For: "guidance", Label: "Guidance",
 						Says: "Add your Guidance die to this ability check. The die is spent when you take it."}},
 				},
 				{
@@ -186,7 +186,7 @@ func spellscreatureStatuses() []Status {
 					Name: "offer",
 					On:   []effects.Subject{Rolled},
 					When: []effects.When{{FacetRollKind: {RollSave}}},
-					Do: []Do{Offer{To: "holder", For: "resistance",
+					Do: []Do{Offer{To: "holder", For: "resistance", Label: "Resistance",
 						Says: "Add your Resistance die to this saving throw. The die is spent when you take it."}},
 				},
 				{
@@ -222,7 +222,7 @@ func spellscreatureStatuses() []Status {
 					Name: "offer",
 					On:   []effects.Subject{Rolled},
 					When: []effects.When{{FacetRollKind: {RollAttack, RollCheck}}},
-					Do: []Do{Offer{To: "holder", For: "bardic inspiration",
+					Do: []Do{Offer{To: "holder", For: "bardic inspiration", Label: "Bardic Inspiration",
 						Says: "Add your Bardic Inspiration die to this attack roll or ability check. The die is spent when you take it."}},
 				},
 				{

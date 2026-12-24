@@ -195,9 +195,16 @@ type Offer struct {
 	To    string        `json:"to,omitempty"`
 	For   effects.Value `json:"for,omitempty"`
 	Costs effects.Cost  `json:"costs,omitempty"`
+	// Label is what the option is called, short, as a player picks it
+	// ("Lightning", "Warding Flare"): the button beside its sentence. For
+	// is the status's own key for the choice and is never shown. [SayDo]
+	// names the offer by it; empty, by For.
+	Label string `json:"label,omitempty"`
 	// Says is the sentence the chooser reads when the offer is put to them
 	// ("Use your reaction to impose disadvantage on the attack?"). [SayDo]
-	// shows it; empty, the offer is named by For.
+	// shows it after the Label. Every rulebook offer carries both, and a
+	// status with more than one offer must (each option is told apart by
+	// its words, not its For).
 	Says string `json:"says,omitempty"`
 }
 
