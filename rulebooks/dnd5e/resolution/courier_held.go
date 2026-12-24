@@ -229,23 +229,35 @@ func (c *courier) writeBack(cast *Participants) error {
 		return nil
 	}
 	for _, id := range cast.order {
-		held := c.held[id]
-		var data []status.Data
-		for _, st := range held {
-			d, err := status.ToData(st)
-			if err != nil {
-				return fmt.Errorf("resolution: write %q's status %q: %w", id, st.Name, err)
-			}
-			data = append(data, d)
+		if err := c.writeHeld(cast, id); err != nil {
+			return err
 		}
-		if reflect.DeepEqual(data, savedStatuses(cast, id)) {
-			continue
+	}
+	return nil
+}
+
+// writeHeld is [courier.writeBack] for participant id alone: what it holds
+// now, written to its sheet when it changed. A step that has the sheet read
+// what its statuses change (a heal, capped at the maximum a status raises)
+// writes its holder first, so the sheet reads the status just taken.
+//
+// Errors: a status [status.ToData] cannot save, naming the participant.
+func (c *courier) writeHeld(cast *Participants, id string) error {
+	var data []status.Data
+	for _, st := range c.held[id] {
+		d, err := status.ToData(st)
+		if err != nil {
+			return fmt.Errorf("resolution: write %q's status %q: %w", id, st.Name, err)
 		}
-		if ch, ok := cast.characters[id]; ok {
-			ch.SetStatuses(data)
-		} else if m, ok := cast.monsters[id]; ok {
-			m.SetStatuses(data)
-		}
+		data = append(data, d)
+	}
+	if reflect.DeepEqual(data, savedStatuses(cast, id)) {
+		return nil
+	}
+	if ch, ok := cast.characters[id]; ok {
+		ch.SetStatuses(data)
+	} else if m, ok := cast.monsters[id]; ok {
+		m.SetStatuses(data)
 	}
 	return nil
 }

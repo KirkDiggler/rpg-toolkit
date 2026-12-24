@@ -250,9 +250,11 @@ func (s *ActivationTwinTestSuite) TestADrivenMonsterDisengageLandsDisengagingOnI
 // TestASecondDrivenDisengageReplacesTheFirst twins
 // TestASecondDrivenDisengageReplacesTheFirst (driven_activation_test.go): a
 // second Disengage on the sheet the first wrote leaves one disengaging, and
-// says a replacement happened. On the statuses path the removal is told as
-// the first disengaging's ending, reason replaced ([Output.Ended]), and the
-// outcome's effects carry only the giving; the legacy outcome carried both,
+// says a replacement happened. On the statuses path the first disengaging
+// is renewed, not ended: no ending is told ([Output.Ended]), since a host
+// landing one at the same address would take off the new holding with it;
+// the outcome says it started over ([ActivationOutcome.StartedOver]) and
+// its effects carry only the giving. The legacy outcome carried both,
 // removed then applied.
 func (s *ActivationTwinTestSuite) TestASecondDrivenDisengageReplacesTheFirst() {
 	first, err := s.disengage(nimbleGoblin())
@@ -265,10 +267,10 @@ func (s *ActivationTwinTestSuite) TestASecondDrivenDisengageReplacesTheFirst() {
 
 	goblin := s.fixtures.dirtyMonster(second)
 	s.Equal([]string{"nimble_escape", "disengaging"}, twinHeldNames(goblin.Statuses), "one disengaging, not two")
-	s.Equal([][3]string{{goblinID, status.RefOf("disengaging").String(), ConditionReplacedReason}}, endedReasons(second),
-		"the replacement is told: the first disengaging ended, replaced")
+	s.Empty(endedReasons(second), "the first disengaging started over; no ending is told")
 	got, ok := second.Outcome.(ActivationOutcome)
 	s.Require().True(ok)
+	s.True(got.StartedOver, "the replacement is told: the giving started over")
 	s.Require().Len(got.Effects, 1, "the outcome tells the one given; the removal is told as its ending")
 	s.Equal(EffectConditionApplied, got.Effects[0].Kind)
 	s.Equal(status.RefOf("disengaging").String(), got.Effects[0].Ref)

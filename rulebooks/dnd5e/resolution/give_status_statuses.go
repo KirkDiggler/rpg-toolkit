@@ -175,14 +175,11 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 			}
 			answer.StartedOver = true
 		}
-		before, gone := len(c.acts), len(c.gone)
+		before := len(c.acts)
 		at := courierEvent{Holder: in.SourceID, Event: generic.Event{Subject: generic.Taken},
 			Parts: map[string][]string{"giver": {in.SourceID}, "receiver": {r}}}
 		if _, err := c.give(ctx, from, status.Apply{Status: in.StatusID, To: r, With: m.statusWith(m.linked), Link: in.ApplicationID}, at); err != nil {
 			return nil, err
-		}
-		if answer.StartedOver {
-			m.renew(c, r, gone)
 		}
 		answer.WhenGiven = statusWhenGiven(c.acts[before:], r, in.StatusID)
 		if m.statusHeld(c, r) {
@@ -263,14 +260,6 @@ func (m *giveStatusMachine) dropOutside(ctx context.Context, c *courier, receive
 		}
 	}
 	return nil
-}
-
-// renew marks what the giving's start-over replaced on receiver as
-// renewed ([courier.renew]). The giving tells it started over
-// ([GiveStatusOutcome.StartedOver]), and the legacy path's restart is no
-// ending to report either ([GiveStatusOutcome] renewed).
-func (m *giveStatusMachine) renew(c *courier, receiver string, mark int) {
-	c.renew(receiver, m.in.StatusID, mark)
 }
 
 // statusStands is whether the giver keeps the giving already: it holds

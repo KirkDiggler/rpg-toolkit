@@ -507,9 +507,12 @@ func (c *courier) keepersGone() []string {
 
 // renew marks, among the endings from mark on, holder's id that a giving
 // of id replaced ([generic.Replaced]) and that holder holds again in its
-// place, as renewed ([goneRecord.Renewed]): the status started over, and
-// its giving tells it; it stopped being held at no moment, so it is no
-// ending ([courier.endedResults]).
+// place, as renewed ([goneRecord.Renewed]): the status started over, at
+// the same address when the giving names the same link, so it stopped
+// being held at no moment and is no ending ([courier.endedResults]). Told
+// as one, a host landing its removal would take off the new holding with
+// the old. Every giving runs it ([courier.give]): a regiving's, a cast's
+// own (a second Blade Ward), an activation's (a second Dodge), a thing's.
 func (c *courier) renew(holder, id string, mark int) {
 	if !slices.ContainsFunc(c.heldBy(holder), func(st status.Status) bool { return st.Name == id }) {
 		return

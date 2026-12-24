@@ -135,11 +135,12 @@ func (m *activationMachine) statusStartDriven(cast *Participants) (Step, error) 
 	}
 	return Gather{name: fmt.Sprintf("driven %s for %s", m.ability.String(), m.member),
 		run: func(ctx context.Context, _ events.EventBus) (Step, error) {
-			effects, err := m.statusGive(ctx, disengaging)
+			given, err := m.statusGive(ctx, disengaging)
 			if err != nil {
 				return nil, err
 			}
-			return Done{Outcome: ActivationOutcome{Ability: m.ability.String(), Effects: effects}}, nil
+			return Done{Outcome: ActivationOutcome{Ability: m.ability.String(), Effects: given.effects,
+				StartedOver: given.startedOver, WhenGiven: given.whenGiven}}, nil
 		}}, nil
 }
 
@@ -171,6 +172,7 @@ func (m *activationMachine) statusStep(actor *character.Character, target core.E
 				return nil, fmt.Errorf("%w: %s", ErrActivationRefused, out.Error)
 			}
 			var kept []ActivationEffect
+			var given activationGiven
 			landed := false
 			for _, e := range collector.Effects() {
 				switch e.Kind {
@@ -193,17 +195,18 @@ func (m *activationMachine) statusStep(actor *character.Character, target core.E
 					return nil, fmt.Errorf("%w: %s on the statuses path lands a condition and gives no status",
 						ErrBadActivation, m.ability.String())
 				}
-				given, err := m.statusGive(ctx, giving)
+				given, err = m.statusGive(ctx, giving)
 				if err != nil {
 					return nil, err
 				}
-				kept = append(kept, given...)
+				kept = append(kept, given.effects...)
 			}
 			if out.GrantedCapacity != "" {
 				kept = append(kept, ActivationEffect{Kind: EffectCapacityGranted, TargetID: m.member, Description: out.GrantedCapacity})
 			}
 			return Done{Outcome: ActivationOutcome{
 				Ability: m.ability.String(), GrantedCapacity: out.GrantedCapacity, Effects: kept,
+				StartedOver: given.startedOver, WhenGiven: given.whenGiven,
 			}}, nil
 		},
 	}
@@ -233,25 +236,26 @@ func abilityStatus(actor *character.Character, ref *core.Ref) (combatActions.Eff
 }
 
 // statusGive gives the profile's status, from the user, to the user or the
-// creature named, and reports what landed.
-func (m *activationMachine) statusGive(ctx context.Context, profile combatActions.EffectProfile) ([]ActivationEffect, error) {
+// creature named, and reports what landed, whether it started over and
+// what it did when given ([courier.activationGiven]).
+func (m *activationMachine) statusGive(ctx context.Context, profile combatActions.EffectProfile) (activationGiven, error) {
 	if profile.Status == nil {
-		return nil, fmt.Errorf("%w: %s gives no status", ErrBadActivation, m.ability.String())
+		return activationGiven{}, fmt.Errorf("%w: %s gives no status", ErrBadActivation, m.ability.String())
 	}
 	to := m.member
 	if profile.To == combatActions.EffectOther {
 		if m.targetID == "" {
-			return nil, fmt.Errorf("%w: %s gives %s to another creature, and none was named",
+			return activationGiven{}, fmt.Errorf("%w: %s gives %s to another creature, and none was named",
 				ErrBadActivation, m.ability.String(), profile.Status.ID)
 		}
 		to = m.targetID
 	}
 	c := m.world.courier
-	mark := len(c.given)
+	mark := c.givingMark()
 	from := sourced{Holder: m.member, Status: m.ability.ID}
 	apply := status.Apply{Status: profile.Status.ID, To: to, With: maps.Clone(profile.Status.With), Link: m.link}
 	if _, err := c.give(ctx, from, apply, courierEvent{Holder: m.member}); err != nil {
-		return nil, err
+		return activationGiven{}, err
 	}
-	return givenEffects(c, mark), nil
+	return c.activationGiven(mark, to, profile.Status.ID), nil
 }

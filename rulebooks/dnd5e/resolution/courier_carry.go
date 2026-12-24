@@ -233,10 +233,12 @@ func (c *courier) give(ctx context.Context, s sourced, step status.Apply, at cou
 		if _, err := c.sealedHear(ctx, given); err != nil {
 			return nil, err
 		}
+		gone := len(c.gone)
 		more, err := c.take(ctx, s, step, to, at.Parts)
 		if err != nil {
 			return nil, err
 		}
+		c.renew(to, step.Status, gone)
 		out = append(out, more...)
 	}
 	return out, nil
@@ -553,6 +555,12 @@ func (c *courier) act(ctx context.Context, s sourced) error {
 	case status.Relocate:
 		act.Done = WhenGivenDone{Kind: status.WhenGivenRelocate, Text: d.To, ForCaller: true}
 	case status.Heal:
+		// The sheet caps the heal at its maximum over the statuses it holds,
+		// so it holds the one just taken first (Feasted's raise is room to
+		// heal into).
+		if err := c.writeHeld(c.cast, s.Holder); err != nil {
+			return err
+		}
 		healed, err := healMember(ctx, c.bus, *status.RefOf(s.Status), c.titleOf(s.source()), s.Holder, s.Holder, d.Amount)
 		if err != nil {
 			return fmt.Errorf("%s's %s heals: %w", s.Holder, s.Status, err)

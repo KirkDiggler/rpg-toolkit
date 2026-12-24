@@ -73,12 +73,13 @@ func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (St
 		return nil, fmt.Errorf("%w: %w", ErrActivationRefused, err)
 	}
 	return Gather{name: "use " + m.definition.Ref.String(), run: func(ctx context.Context, _ events.EventBus) (Step, error) {
-		effects, err := m.statusGive(ctx, cast, giving)
+		given, err := m.statusGive(ctx, cast, giving)
 		if err != nil {
 			return nil, err
 		}
 		m.ended = true
-		return Done{Outcome: ActivationOutcome{Ability: m.definition.Ref.String(), Effects: effects}}, nil
+		return Done{Outcome: ActivationOutcome{Ability: m.definition.Ref.String(), Effects: given.effects,
+			StartedOver: given.startedOver, WhenGiven: given.whenGiven}}, nil
 	}}, nil
 }
 
@@ -89,23 +90,55 @@ func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (St
 // ([status.CountRounds]): a status that ends when its giving's rounds are
 // up ends at that count's lapse, and a count the status's own Until
 // started under that name is replaced by the thing's.
-func (m *effectMachine) statusGive(ctx context.Context, cast *Participants, giving combatActions.StatusGiving) ([]ActivationEffect, error) {
+func (m *effectMachine) statusGive(ctx context.Context, cast *Participants, giving combatActions.StatusGiving) (activationGiven, error) {
 	c := cast.courier
-	mark := len(c.given)
+	mark := c.givingMark()
 	from := sourced{Holder: m.actorID, Status: m.definition.Ref.ID}
 	at := courierEvent{Holder: m.actorID}
 	apply := status.Apply{Status: giving.ID, To: m.actorID, With: maps.Clone(giving.With), Link: m.statusLink}
 	if _, err := c.give(ctx, from, apply, at); err != nil {
-		return nil, err
+		return activationGiven{}, err
 	}
-	landed := givenEffects(c, mark)
-	if giving.Rounds > 0 && len(landed) > 0 {
+	given := c.activationGiven(mark, m.actorID, giving.ID)
+	if giving.Rounds > 0 && len(given.effects) > 0 {
 		counted := sourced{Holder: m.actorID, Status: giving.ID, Link: m.statusLink}
 		if err := c.count(counted, status.Count{Name: status.CountRounds, Rounds: giving.Rounds}, at); err != nil {
-			return nil, err
+			return activationGiven{}, err
 		}
 	}
-	return landed, nil
+	return given, nil
+}
+
+// givingMark is where a giving starts in the courier's lists: what was
+// given, gone and done before it.
+type givingMark struct{ given, gone, acts int }
+
+// givingMark is the courier's lists' lengths now ([givingMark]).
+func (c *courier) givingMark() givingMark {
+	return givingMark{given: len(c.given), gone: len(c.gone), acts: len(c.acts)}
+}
+
+// activationGiven is what an activation's giving tells on its outcome
+// ([ActivationOutcome]): the statuses that landed as its effects, whether
+// the status started over, and what it did when given.
+type activationGiven struct {
+	effects     []ActivationEffect
+	startedOver bool
+	whenGiven   []WhenGivenDone
+}
+
+// activationGiven is what the giving of id to holder since mark landed
+// ([givenEffects]), whether it started a holding of id over (a renewed
+// ending, [courier.renew]) and what id did on holder when given
+// ([statusWhenGiven]).
+func (c *courier) activationGiven(mark givingMark, holder, id string) activationGiven {
+	out := activationGiven{effects: givenEffects(c, mark.given), whenGiven: statusWhenGiven(c.acts[mark.acts:], holder, id)}
+	for _, g := range c.gone[mark.gone:] {
+		if g.Renewed && g.Holder == holder && g.Gone.Status == id {
+			out.startedOver = true
+		}
+	}
+	return out
 }
 
 // givenEffects is every giving that landed since mark as an activation's
