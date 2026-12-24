@@ -554,6 +554,12 @@ func translateResolution(err error) error {
 		return fmt.Errorf("%w: %v", ErrCannotActivate, err)
 	case errors.Is(err, resolution.ErrBadActivation):
 		return fmt.Errorf("%w: %v", ErrBadActivation, err)
+	case errors.Is(err, resolution.ErrCannotMove):
+		// The statuses path's "held" (a status the mover holds says it cannot
+		// move): the same refusal the encounter's CannotMoveError is on the
+		// legacy path, which read.go translates. Resolution names the mover
+		// and the statuses in its text only, so the text rides along.
+		return fmt.Errorf("%w: %v", ErrCannotMove, err)
 	case errors.Is(err, resolution.ErrOutOfRange):
 		// A target beyond what the action reaches is out of range on every
 		// verb (rpg-project#539): a cast's or a heal's range, a known creature
