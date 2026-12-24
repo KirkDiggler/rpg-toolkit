@@ -9,6 +9,8 @@ import (
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -30,6 +32,9 @@ func (s *CharacterAttackTestSuite) monkSheet(mainHand weapons.WeaponID, str, dex
 	}).ToJSON()
 	s.Require().NoError(err)
 	data.Conditions = append(data.Conditions, martialArts)
+	// Held as a finalized monk holds it during the statuses wave: the status
+	// beside the old condition.
+	data.Statuses = append(data.Statuses, status.Data{ID: refs.Conditions.MartialArts().ID})
 	return data
 }
 

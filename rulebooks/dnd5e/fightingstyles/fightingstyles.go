@@ -58,6 +58,18 @@ func ConditionRef(f FightingStyle) (ref *core.Ref, ok bool) {
 	}
 }
 
+// StatusID is the rulebook status a fighting style gives its character to
+// hold: the id of the condition [ConditionRef] names, which is the status's
+// id in status.Rulebook. ok is false for Unspecified and for a style this
+// package does not name.
+func StatusID(f FightingStyle) (id string, ok bool) {
+	ref, ok := ConditionRef(f)
+	if !ok {
+		return "", false
+	}
+	return ref.ID, true
+}
+
 // All returns all available fighting styles
 func All() []FightingStyle {
 	return []FightingStyle{

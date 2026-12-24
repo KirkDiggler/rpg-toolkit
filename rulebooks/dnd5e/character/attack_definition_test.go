@@ -7,8 +7,9 @@ import (
 	"context"
 	"testing"
 
-	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/stretchr/testify/suite"
+
+	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
@@ -24,6 +25,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -492,6 +494,8 @@ func (s *CharacterAttackTestSuite) TestMartialArtsBonusAttackIsUnarmedWhateverTh
 	}).ToJSON()
 	s.Require().NoError(err)
 	data.Conditions = append(data.Conditions, martialArts)
+	// Held as a finalized monk holds it during the statuses wave.
+	data.Statuses = append(data.Statuses, status.Data{ID: refs.Conditions.MartialArts().ID})
 	monk := s.load(data)
 
 	cost, err := CostOfMartialArtsBonusAttack(monk)

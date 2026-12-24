@@ -21,7 +21,9 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -115,12 +117,16 @@ func (s *CostCompilerTestSuite) martialArtsMonk(
 	withMartialArts bool,
 ) *Character {
 	var conditionData []json.RawMessage
+	var statusData []status.Data
 	if withMartialArts {
 		martialArts, err := conditions.NewMartialArtsCondition(conditions.MartialArtsInput{
 			MemberID: id,
 		}).ToJSON()
 		s.Require().NoError(err)
 		conditionData = []json.RawMessage{martialArts}
+		// Held as a finalized monk holds it during the statuses wave: the
+		// status, which the cost compiler reads, beside the old condition.
+		statusData = []status.Data{{ID: refs.Conditions.MartialArts().ID}}
 	}
 
 	char, err := Load(s.ctx, &Data{
@@ -135,6 +141,7 @@ func (s *CostCompilerTestSuite) martialArtsMonk(
 		Inventory:           inventory,
 		EquipmentSlots:      slots,
 		Conditions:          conditionData,
+		Statuses:            statusData,
 	})
 	s.Require().NoError(err)
 

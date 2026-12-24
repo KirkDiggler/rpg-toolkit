@@ -15,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 func oneOf(slot coreCombat.ActionType) *combat.SpendProfile {
@@ -179,4 +180,14 @@ func TestADashRefusesNilByName(t *testing.T) {
 	require.Equal(t, rpgerr.CodeNil, rpgerr.GetCode(err))
 	_, err = monster.CostOfDash(&monster.CostOfDashInput{})
 	require.Equal(t, rpgerr.CodeNil, rpgerr.GetCode(err))
+}
+
+// Nimble Escape is read from the sheet's statuses: a sheet holding the status
+// and no trait blob disengages as a bonus action.
+func TestNimbleEscapeIsReadFromStatuses(t *testing.T) {
+	sheet := &monster.Data{ID: "nimble-1", Statuses: []status.Data{{ID: "nimble_escape"}}}
+	require.Equal(t, oneOf(coreCombat.ActionBonus), disengageOf(t, sheet))
+
+	bare := &monster.Data{ID: "bare-1", Statuses: []status.Data{{ID: "immunity", With: map[string]any{"type": "poison"}}}}
+	require.Equal(t, oneOf(coreCombat.ActionStandard), disengageOf(t, bare))
 }

@@ -111,6 +111,7 @@ func NewGoblinBoss(id string) *monster.Monster {
 	m.SetSpeed(monster.SpeedData{Walk: 30})
 
 	m.AddTraitData(conditions.MustNimbleEscapeJSON(id))
+	m.AddStatus(nimbleEscape())
 
 	return m
 }

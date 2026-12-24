@@ -1,0 +1,81 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package monsters
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// CatalogStatusesSuite pins task C2: a catalog monster is made holding its
+// traits as statuses, each given from the rulebook's statuses. During the
+// statuses wave it also carries the old trait blobs; the test that it carries
+// none is the flip's.
+type CatalogStatusesSuite struct{ suite.Suite }
+
+func TestCatalogStatusesSuite(t *testing.T) { suite.Run(t, new(CatalogStatusesSuite)) }
+
+func (s *CatalogStatusesSuite) statuses(m *monster.Monster) []status.Data {
+	return m.ToData().Statuses
+}
+
+func (s *CatalogStatusesSuite) TestASkeletonHoldsItsVulnerabilityAndImmunity() {
+	for name, m := range map[string]*monster.Monster{
+		"skeleton": NewSkeleton("s-1"), "captain": NewSkeletonCaptain("c-1"),
+	} {
+		s.Equal([]status.Data{
+			{ID: "vulnerability", With: map[string]any{"type": "bludgeoning"}},
+			{ID: "immunity", With: map[string]any{"type": "poison"}},
+		}, s.statuses(m), name)
+	}
+}
+
+func (s *CatalogStatusesSuite) TestAZombieHoldsItsPoisonImmunity() {
+	s.Equal([]status.Data{{ID: "immunity", With: map[string]any{"type": "poison"}}}, s.statuses(NewZombie("z-1")))
+}
+
+func (s *CatalogStatusesSuite) TestAnAnimatedArmorHoldsTwoImmunities() {
+	s.Equal([]status.Data{
+		{ID: "immunity", With: map[string]any{"type": "poison"}},
+		{ID: "immunity", With: map[string]any{"type": "psychic"}},
+	}, s.statuses(NewAnimatedArmor("a-1")), "one id held twice, with different fillings")
+}
+
+func (s *CatalogStatusesSuite) TestAGoblinHoldsNimbleEscape() {
+	for name, m := range map[string]*monster.Monster{
+		"goblin": NewGoblin("g-1"), "goblin boss": NewGoblinBoss("b-1"),
+	} {
+		s.Equal([]status.Data{{ID: "nimble_escape"}}, s.statuses(m), name)
+	}
+}
+
+// Every catalog monster's statuses are ones the rulebook gives with what they
+// were given; a monster with no trait holds none.
+func (s *CatalogStatusesSuite) TestEveryCatalogStatusGives() {
+	game := status.RulebookGame()
+	for ref, construct := range byRef {
+		for _, d := range s.statuses(construct("m-1")) {
+			_, err := game.Give(&status.GiveInput{ID: d.ID, With: d.With})
+			s.NoError(err, "%s holds %s", ref, d.ID)
+		}
+	}
+	s.Empty(s.statuses(NewWolf("w-1")), "no catalog trait is added that a creature does not have today")
+}
+
+func (s *CatalogStatusesSuite) TestAWrongGivingPanicsWhereTheMonsterIsMade() {
+	s.PanicsWithValue(`monsters: give status "immunity": `+s.refusal("immunity", nil), func() {
+		mustGive("immunity", nil)
+	})
+}
+
+// refusal is the error the rulebook gives for the giving, as mustGive wraps it.
+func (s *CatalogStatusesSuite) refusal(id string, with map[string]any) string {
+	_, err := status.RulebookGame().Give(&status.GiveInput{ID: id, With: with})
+	s.Require().Error(err)
+	return err.Error()
+}
