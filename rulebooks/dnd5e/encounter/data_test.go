@@ -947,8 +947,9 @@ func (s *DataTestSuite) TestATableSurvivesAReload() {
 // drops it.
 //
 // IGNORED RATHER THAN MIGRATED, and deliberately: there is nothing to migrate
-// it to. The preset the word named is deleted, and what replaced it is the
-// blob's own `table` — which the same blob either carries or does not.
+// it to. The preset the word named is deleted. Policy is the member's
+// `behaviors`; `table` is a retired key that is refused on load, never read
+// (rpg-toolkit#3120).
 func (s *DataTestSuite) TestALegacyMindKeyIsIgnoredOnLoad() {
 	setup := &encounter.SetupInput{
 		Field: encounter.FieldInput{
@@ -1007,13 +1008,16 @@ func (s *DataTestSuite) TestALegacyMindKeyIsIgnoredOnLoad() {
 	})
 	s.Require().NoError(err, "a blob carrying the retired word still loads")
 
+	// The word brought no policy with it: a member holds no table of its own
+	// (rpg-toolkit#3120), so there is nothing for it to have become. The
+	// goblin is simply still on the roster.
 	members, err := enc2.Members()
 	s.Require().NoError(err)
+	ids := make([]encounter.MemberID, 0, len(members))
 	for _, m := range members {
-		if m.ID == "goblin" {
-			s.Empty(m.Table, "and the word brought no policy with it — there is nothing for it to have become")
-		}
+		ids = append(ids, m.ID)
 	}
+	s.Contains(ids, encounter.MemberID("goblin"))
 }
 
 // ============================================================================

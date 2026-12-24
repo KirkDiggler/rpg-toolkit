@@ -1689,17 +1689,17 @@ type Member struct {
 	// [SightTestimony.Facing], never this.
 	Facing float64
 
-	// Table and Temper carry forward [MemberInput.Table] and
-	// [MemberInput.Temper] verbatim — see those fields' own docs. They are
-	// read by nobody outside this composition; they are on the roster row so
-	// a host can show an author what a placement carries, and so a client
-	// can say which goblin came out the coward.
+	// Temper carries forward [MemberInput.Temper] verbatim — see that
+	// field's own doc. It is read by nobody outside this composition; it is
+	// on the roster row so a host can show an author what a placement
+	// carries, and so a client can say which goblin came out the coward.
+	// A member holds no table of its own (rpg-toolkit#3120): its policy is
+	// its behaviors.
 	//
 	// A MEMBER'S OPTIONS ARE NOT ON THE ROSTER ROW. Which lines a creature
 	// offers depends on who is asking (R9), so the one read is
 	// [Encounter.OptionsFor], asked per speaker — a second, unfiltered copy
 	// here would be the read a caller reaches for by mistake.
-	Table  Table
 	Temper Temper
 
 	// BlocksMovement is whether this member's body blocks now: its current
@@ -1739,7 +1739,6 @@ type memberRecord struct {
 	DefaultActivityRef string
 	MaterialChannels   []MaterialChannelAdjustment
 	Options            []Option
-	Table              Table
 	Temper             Temper
 	BlocksMovement     bool
 
