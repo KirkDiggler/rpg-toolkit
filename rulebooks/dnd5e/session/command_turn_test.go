@@ -289,6 +289,9 @@ func (s *CommandTurnSuite) viewsOf(member string) []session.MonsterView {
 // compulsionOn decodes the compulsion a member's stored sheet is holding.
 func (s *CommandTurnSuite) compulsionOn(member string) (*conditions.CommandedConditionData, bool) {
 	s.T().Helper()
+	if held := heldOf(s.T(), s.mgr, "sess", member); held.Statuses {
+		return commandedIn(held.Saved, member)
+	}
 	data, err := s.sessions.GetSession(context.Background(), "sess")
 	s.Require().NoError(err)
 	for _, npc := range data.NPCs {
@@ -555,16 +558,7 @@ func (s *CommandTurnSuite) TestASecondWordReplacesTheFirst() {
 	s.Require().True(held)
 	s.Equal(spells.CommandWordGrovel, second.Word, "the newer word is the one in force")
 
-	commanded := 0
-	for _, raw := range s.storedConditions("skeleton") {
-		var peek struct {
-			Ref string `json:"ref"`
-		}
-		s.Require().NoError(json.Unmarshal(raw, &peek))
-		if peek.Ref == refs.Conditions.Commanded().String() {
-			commanded++
-		}
-	}
+	commanded := s.commandsOn("skeleton")
 	s.Equal(1, commanded,
 		"one caster holds one address, so the second word replaced the first rather than joining it")
 }
@@ -890,18 +884,7 @@ func (s *CommandTurnSuite) TestTwoCastersCommandsBothStandAndTheFirstIsObeyed() 
 	_, err = s.commandFrom("cleric", "skeleton", spells.CommandWordApproach)
 	s.Require().NoError(err)
 
-	stored := s.storedConditions("skeleton")
-	commanded := 0
-	for _, raw := range stored {
-		var peek struct {
-			Ref      string `json:"ref"`
-			CasterID string `json:"caster_id"`
-		}
-		s.Require().NoError(json.Unmarshal(raw, &peek))
-		if peek.Ref == refs.Conditions.Commanded().String() {
-			commanded++
-		}
-	}
+	commanded := s.commandsOn("skeleton")
 	s.Equal(2, commanded,
 		"nothing removes another caster's spell: both orders stand, each on its own clock")
 	s.Equal([]string{"bard", "cleric"}, s.appliedSources(refs.Conditions.Commanded().String()),
@@ -915,4 +898,24 @@ func (s *CommandTurnSuite) TestTwoCastersCommandsBothStandAndTheFirstIsObeyed() 
 		"and the cleric's later Approach did not also run: grovelling is not walking")
 	s.Zero(s.walkedCells("skeleton"))
 	s.Empty(s.viewsOf("skeleton"))
+}
+
+// commandsOn is how many Command orders member holds, as the session reads
+// the member: commanded statuses, else commanded conditions.
+func (s *CommandTurnSuite) commandsOn(member string) int {
+	s.T().Helper()
+	if held := heldOf(s.T(), s.mgr, "sess", member); held.Statuses {
+		return commandsIn(held.Saved)
+	}
+	commanded := 0
+	for _, raw := range s.storedConditions(member) {
+		var peek struct {
+			Ref string `json:"ref"`
+		}
+		s.Require().NoError(json.Unmarshal(raw, &peek))
+		if peek.Ref == refs.Conditions.Commanded().String() {
+			commanded++
+		}
+	}
+	return commanded
 }

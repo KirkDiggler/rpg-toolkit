@@ -143,6 +143,9 @@ func (s *disScene) say(member, line string) {
 // host reads it: the sheet's status view.
 func (s *disScene) holds(member, name string) int {
 	s.t.Helper()
+	if held := heldOf(s.t, s.mgr, s.run, member); held.Statuses {
+		return titled(held.Rows, name)
+	}
 	stored, err := s.chars.GetCharacter(context.Background(), member)
 	require.NoError(s.t, err)
 	loaded, err := character.Load(context.Background(), stored)

@@ -714,7 +714,7 @@ func (s *EffectRowsSuite) TestRagingAgainIsRefusedAndThePanelSurvives() {
 	s.Require().Error(err, "and activating it anyway is refused")
 
 	ragings := 0
-	for _, ref := range storedConditionRefs(s.T(), s.characters, "alice") {
+	for _, ref := range storedConditionRefs(s.T(), s.mgr, erSession, s.characters, "alice") {
 		if ref == refs.Conditions.Raging().String() {
 			ragings++
 		}

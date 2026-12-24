@@ -1317,6 +1317,17 @@ func (s *CastSuite) TestTheShoveReachesTheClientAsATypedResult() {
 	s.Equal("Thunderwave", pushed.Name)
 }
 
+// skeletonCompulsion is Command's compulsion on the skeleton as the session
+// reads the skeleton: its commanded status, else its commanded condition.
+func (s *CastSuite) skeletonCompulsion() (*conditions.CommandedConditionData, bool, error) {
+	s.T().Helper()
+	if held := heldOf(s.T(), s.mgr, "sess", "skeleton"); held.Statuses {
+		found, ok := commandedIn(held.Saved, "skeleton")
+		return found, ok, nil
+	}
+	return conditions.DecodeCommanded(s.storedSkeletonConditions())
+}
+
 // storedSkeletonConditions reads the NPC's condition blobs back out of the
 // session record — what the repository actually holds after the verb returned,
 // rather than what a beat said had happened.
@@ -1377,7 +1388,7 @@ func (s *CastSuite) TestTheChosenWordReachesTheCompulsionOnAFailedSave() {
 	})
 	s.Require().NoError(err)
 
-	commanded, held, err := conditions.DecodeCommanded(s.storedSkeletonConditions())
+	commanded, held, err := s.skeletonCompulsion()
 	s.Require().NoError(err)
 	s.Require().True(held, "a failed Wisdom save leaves the compulsion on the sheet")
 	s.Equal(spells.CommandWordFlee, commanded.Word)
@@ -1399,7 +1410,7 @@ func (s *CastSuite) TestEachWordOnTheMenuIsTheWordThatLands() {
 			})
 			s.Require().NoError(err)
 
-			commanded, held, err := conditions.DecodeCommanded(s.storedSkeletonConditions())
+			commanded, held, err := s.skeletonCompulsion()
 			s.Require().NoError(err)
 			s.Require().True(held)
 			s.Equal(word, commanded.Word)
@@ -1422,7 +1433,7 @@ func (s *CastSuite) TestAMadeSaveLeavesNoCompulsion() {
 	s.Require().Len(saves, 1)
 	s.True(savedOf(s.T(), saves[0]).Succeeded, "20 beats DC 13")
 
-	_, held, err := conditions.DecodeCommanded(s.storedSkeletonConditions())
+	_, held, err := s.skeletonCompulsion()
 	s.Require().NoError(err)
 	s.False(held, "a made save leaves no word behind")
 }
@@ -1466,7 +1477,7 @@ func (s *CastSuite) TestAMenuMustBeAnsweredAndAnsweredFromTheMenu() {
 			s.Equal(beforePool,
 				s.characters.byID["bard"].Resources[resources.SpellSlotLevel1].Current,
 				"a refused cast spends no slot")
-			_, held, decodeErr := conditions.DecodeCommanded(s.storedSkeletonConditions())
+			_, held, decodeErr := s.skeletonCompulsion()
 			s.Require().NoError(decodeErr)
 			s.False(held, "and leaves no compulsion on the target")
 		})
