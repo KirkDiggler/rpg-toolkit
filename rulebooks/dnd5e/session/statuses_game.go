@@ -168,8 +168,14 @@ func newSiteStatuses() *siteStatuses {
 // An entry under a rulebook id is refused ([status.NewGame] refuses a site
 // id that is a rulebook id); CompileStatus writes none, the concentrating
 // status a status's concentration applies being the rulebook's own.
+//
+// A LINE'S UNTIL IS NOT THE STATUS'S. The status compiles once, without any
+// giving's until: every status that holds something already ends, expired,
+// when its [status.CountRounds] count lapses, whoever started that count, and
+// each giving starts its own ([Manager.landStatus]). Two lines giving one
+// status for different durations are one status and two counts.
 func (s *siteStatuses) add(id, path string, grant encounter.StatusGrant) []StatusRefusal {
-	compiled, err := status.CompileStatus(&status.CompileInput{ID: id, Status: grant.Status, Until: untilOf(grant.Until)})
+	compiled, err := status.CompileStatus(&status.CompileInput{ID: id, Status: grant.Status})
 	if err != nil {
 		return []StatusRefusal{{StatusID: id, Path: path, Message: err.Error()}}
 	}

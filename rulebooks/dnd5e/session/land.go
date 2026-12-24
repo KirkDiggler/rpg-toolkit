@@ -40,6 +40,11 @@ type landing struct {
 	// The window a resume answered was consumed before the resume
 	// ([Manager.answerWindow]), so there is nothing to answer here.
 	Window func(enc *encounter.Encounter) error
+	// ArmGivingAfter arms the giving's own count AFTER the rules' counts are
+	// applied, so a count the rules clear in the same landing (the holding a
+	// giving that starts over replaces) does not take the new one with it.
+	// Nil arms nothing.
+	ArmGivingAfter func(enc *encounter.Encounter) error
 	// ArmGiving sets or clears the giving's own timer before the counts
 	// the rules listed are applied. Nil for landings other than a giving.
 	ArmGiving func(enc *encounter.Encounter) error
@@ -310,6 +315,11 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, unrecorded(err)
 	}
 	out.StatusRoundCountChanges = nil // Consumed, even if this output reaches a second landing.
+	if l.ArmGivingAfter != nil {
+		if err := l.ArmGivingAfter(enc); err != nil {
+			return nil, unrecorded(err)
+		}
+	}
 	if err := m.landNextTurnsAwaited(ctx, enc, scope, out.NextTurnsAwaited); err != nil {
 		return nil, unrecorded(err)
 	}

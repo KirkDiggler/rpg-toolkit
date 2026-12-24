@@ -332,6 +332,18 @@ func armOrClear(enc *encounter.Encounter, grant encounter.StatusGrant, keeper en
 	})
 }
 
+// armGivingRounds arms a giving's own until on the statuses path, if it has
+// one, as the [status.CountRounds] count on its keeper, labelled by the
+// status's id ([landing.ArmGivingAfter]).
+func armGivingRounds(enc *encounter.Encounter, grant encounter.StatusGrant, keeper encounter.MemberID, application string) error {
+	if grant.Until == nil || grant.Until.Rounds <= 0 {
+		return nil
+	}
+	return enc.ArmStatusLapse(&encounter.ArmStatusLapseInput{
+		Member: keeper, Status: grant.ID, Application: application, Count: status.CountRounds, Rounds: grant.Until.Rounds,
+	})
+}
+
 var errNoStatusAtApplication = errors.New("no site status record at that application address")
 
 // statusIDAtApplication reads the status's site origin from the named sheet.
@@ -837,13 +849,23 @@ func (m *Manager) landStatus(ctx context.Context, scope *writeScope, grant encou
 	switch {
 	case status.holdsNothing:
 	case status.onStatuses:
-		// ONE ROAD ARMS A COUNT on the statuses path: the status's own
-		// Count on taken, which the rules report as a round count change
-		// that land arms after this. Here only what an earlier giving under
-		// the same application left running is cleared, as [armOrClear]
-		// clears it, so a stale count cannot end the new holding.
+		// TWO OWNERS, TWO KINDS OF COUNT, on the statuses path. What an
+		// earlier giving under the same application left running is cleared
+		// first, as [armOrClear] clears it, so a stale count cannot end the
+		// new holding. A count the status's own words start is the rules',
+		// reported as a round count change that land applies next (a giving
+		// that starts over has the replaced holding's counts cleared there).
+		// Then THIS GIVING'S OWN UNTIL, which is the line's and never the
+		// status's (launch compiles the status without it,
+		// [siteStatuses.add]), is armed after them under [status.CountRounds],
+		// the count every status ends on: at a first giving and at one that
+		// starts over alike. The session owns that count; the rules arm none
+		// for it, since the status they hold names no until.
 		l.ArmGiving = func(enc *encounter.Encounter) error {
 			return enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{Application: status.application})
+		}
+		l.ArmGivingAfter = func(enc *encounter.Encounter) error {
+			return armGivingRounds(enc, grant, status.keeper, status.application)
 		}
 	default:
 		l.ArmGiving = func(enc *encounter.Encounter) error {
