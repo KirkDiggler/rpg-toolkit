@@ -5,6 +5,7 @@ package integration
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -42,14 +43,14 @@ func (l *freshTurnLedger) SpendSlots(slot coreCombat.ActionType, n int) {
 
 var _ dnd5eCombat.Ledger = (*freshTurnLedger)(nil)
 
-// useRageFromItsDescription stands in for the resolver's effect machine
-// (rulebooks/dnd5e/resolution/effect.go), which this module cannot import. It
-// does what the door does, in the door's order, and reads everything from the
-// DESCRIPTION: it asks the sheet for Rage's description, builds the status
-// first from definition.Effect.Condition with the ability and its user as its
-// origin, pays definition.Cost at the gate, and only then publishes the status
-// to its user as a feature's. It returns the first refusal.
-func useRageFromItsDescription(
+// rageByTheCondition pays Rage's cost from its description and puts the
+// raging CONDITION on the barbarian the way a giver outside this module that
+// still gives conditions does: built with Rage and its user as its origin,
+// published as a feature's. Nothing in this module gives the raging condition
+// any more — Rage's description gives the raging status (its rules are
+// status's MartialRagingSuite) — and these scenarios exercise the condition,
+// which stays for those givers. It returns the first refusal.
+func rageByTheCondition(
 	ctx context.Context, t *testing.T, c *character.Character, bus events.EventBus,
 ) error {
 	t.Helper()
@@ -58,12 +59,9 @@ func useRageFromItsDescription(
 		return err
 	}
 	require.True(t, ok, "the sheet carries Rage's description")
-	require.NotNil(t, definition.Effect, "the description says what Rage puts on its user")
-	require.NotNil(t, definition.Effect.Condition)
-	status := definition.Effect.Condition
 	built, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{
-		Ref:      status.Ref.String(),
-		Config:   status.Parameters,
+		Ref:      refs.Conditions.Raging().String(),
+		Config:   json.RawMessage(`{"damage_bonus":{"barbarian_level":true}}`),
 		MemberID: c.GetID(),
 		Origin:   &dnd5eEvents.ConditionOrigin{Ref: definition.Ref, EntityID: c.GetID()},
 	})

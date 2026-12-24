@@ -11,8 +11,8 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Example demonstrates how rage works with the event system
@@ -40,29 +40,15 @@ func Example() {
 	// Load the feature
 	feature, _ := features.LoadJSON(featureJSON)
 
-	// Listen for condition applications
-	topic := dnd5eEvents.ConditionAppliedTopic.On(bus)
-	_, err := topic.Subscribe(ctx, func(_ context.Context, event dnd5eEvents.ConditionAppliedEvent) error {
-		if event.Condition.Ref().String() == refs.Conditions.Raging().String() {
-			// The damage bonus is not on the condition: each attack reads it
-			// from the barbarian's level in its frame.
-			fmt.Printf("%s is now raging!\n", event.Target.GetID())
-		}
-
-		return nil
-	})
-	if err != nil {
-		fmt.Printf("Failed to subscribe to condition applied topic: %v\n", err)
-
-		return
-	}
-
 	// Player activates rage: it is used from its description, so the door
-	// builds the status, pays the cost and announces it on the barbarian's bus
-	err = rageFromItsDescription(ctx, feature, barbarian, bus)
+	// gives the status and pays the cost
+	given, err := rageFromItsDescription(ctx, feature, barbarian, bus)
 	if err != nil {
 		fmt.Printf("Failed to rage: %v\n", err)
 		return
+	}
+	if given.ID == "raging" {
+		fmt.Printf("%s is now raging!\n", barbarian.GetID())
 	}
 
 	// Output: conan is now raging!
@@ -88,6 +74,9 @@ func (m *mockCharacter) GetType() core.EntityType { return "character" }
 
 // GetConditions reports what the character holds: nothing, so Rage may start.
 func (m *mockCharacter) GetConditions() []dnd5eEvents.ConditionBehavior { return nil }
+
+// Statuses reports what the character holds: nothing, so Rage may start.
+func (m *mockCharacter) Statuses() []status.Data { return nil }
 
 // IsResourceAvailable implements coreResources.ResourceAccessor
 func (m *mockCharacter) IsResourceAvailable(key coreResources.ResourceKey) bool {

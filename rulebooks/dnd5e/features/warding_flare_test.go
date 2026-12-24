@@ -2,6 +2,8 @@ package features
 
 import (
 	"context"
+	"testing"
+
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
@@ -11,7 +13,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/stretchr/testify/suite"
-	"testing"
 )
 
 type flareCast struct {

@@ -15,10 +15,10 @@ import (
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	dnd5eCombat "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 func rageItemGiver(t *testing.T) dnd5eEvents.RollSource {
@@ -33,13 +33,6 @@ func describeRageFor(t *testing.T, params string, pools map[coreResources.Resour
 	return DescribeFromRef(&DescribeFromRefInput{
 		Ref: *refs.Features.Rage(), Parameters: json.RawMessage(params), Giver: rageItemGiver(t), Pools: pools,
 	})
-}
-
-func ragingBindings(t *testing.T, d *actions.Definition) conditions.RagingBindings {
-	t.Helper()
-	var b conditions.RagingBindings
-	require.NoError(t, json.Unmarshal(d.Effect.Condition.Parameters, &b))
-	return b
 }
 
 // Test 1: the word. Fails before the change (no entry); not a pin.
@@ -76,19 +69,14 @@ func TestRageDescribedWithANumber(t *testing.T) {
 	assert.Equal(t, pools, d.Cost.Pools)
 	assert.Empty(t, d.Cost.GrantSlots)
 	assert.Equal(t, actions.EffectSelf, d.Effect.To)
-	assert.Equal(t, *refs.Conditions.Raging(), d.Effect.Condition.Ref)
-	assert.JSONEq(t, `{"damage_bonus":{"fixed":2}}`, string(d.Effect.Condition.Parameters))
-	two := 2
-	assert.Equal(t, conditions.RagingBindings{DamageBonus: conditions.RagingDamageBonus{Fixed: &two}}, ragingBindings(t, d))
+	assert.Nil(t, d.Effect.Condition, "Rage gives no condition")
+	require.NotNil(t, d.Effect.Status)
+	assert.Equal(t, "raging", d.Effect.Status.ID)
+	assert.Equal(t, map[string]any{"damage_bonus": 2}, d.Effect.Status.With)
 	require.NoError(t, d.Validate())
 
-	// The same parameters build the raging status, as rage_described_test.go
-	// proves for the by-level form: CreateFromRef accepts them.
-	_, err = conditions.CreateFromRef(&conditions.CreateFromRefInput{
-		Ref: refs.Conditions.Raging().String(), MemberID: "wearer",
-		Origin: &dnd5eEvents.ConditionOrigin{Ref: *refs.Features.Rage(), EntityID: "wearer"},
-		Config: d.Effect.Condition.Parameters,
-	})
+	// The same numbers give the raging status: the rulebook accepts them.
+	_, err = status.RulebookGame().Give(&status.GiveInput{ID: d.Effect.Status.ID, With: d.Effect.Status.With})
 	require.NoError(t, err)
 
 	none, err := describeRageFor(t, `{"damage_bonus": 2}`, nil)
@@ -98,13 +86,16 @@ func TestRageDescribedWithANumber(t *testing.T) {
 	require.NoError(t, none.Validate())
 }
 
-// Test 3: described by barbarian level.
+// Test 3: described by barbarian level. With no owner there is no level, so
+// no number for the raging status: the description gives nothing yet and is
+// not valid to use; [Rage.Definition] reads her level and gives it.
 func TestRageDescribedByBarbarianLevel(t *testing.T) {
 	d, err := describeRageFor(t, `{"damage_bonus": "barbarian level"}`, nil)
 	require.NoError(t, err)
-	assert.Equal(t, conditions.RagingBindings{DamageBonus: conditions.RagingDamageBonus{BarbarianLevel: true}}, ragingBindings(t, d))
+	assert.Nil(t, d.Effect.Status)
+	assert.Nil(t, d.Effect.Condition)
 	assert.Equal(t, newRageForTest("rage-feature").Description(), d.Description)
-	require.NoError(t, d.Validate())
+	assert.ErrorContains(t, d.Validate(), "it has none of them")
 }
 
 // Test 4: the check refuses.
@@ -184,12 +175,8 @@ func TestBarbariansRageDefinitionIsWhatItWas(t *testing.T) {
 			Cost:        costOf(level),
 			Effect: &actions.EffectProfile{
 				To: actions.EffectSelf,
-				Condition: &actions.ConditionApplication{
-					Ref:        *refs.Conditions.Raging(),
-					Parameters: json.RawMessage(`{"damage_bonus":{"barbarian_level":true}}`),
-				},
-				// M4: the raging status beside the condition, with her
-				// bonus from the barbarian table.
+				// The raging status alone, with her bonus from the
+				// barbarian table.
 				Status: &actions.StatusGiving{ID: "raging", With: map[string]any{"damage_bonus": rageDamageBonus(level)}},
 			},
 		}

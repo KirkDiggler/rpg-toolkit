@@ -202,8 +202,8 @@ func (s *BarbarianEncounterSuite) TestRage_EndsAfter10Turns() {
 		s.T().Log("╚══════════════════════════════════════════════════════════════════╝")
 		s.T().Log("")
 
-		// Activate rage, from its description
-		err := useRageFromItsDescription(s.ctx, s.T(), s.barbarian, s.bus)
+		// Activate rage: its cost from its description, the raging condition published
+		err := rageByTheCondition(s.ctx, s.T(), s.barbarian, s.bus)
 		s.Require().NoError(err)
 		s.T().Log("→ Grog enters a rage!")
 
@@ -343,7 +343,7 @@ func (s *BarbarianEncounterSuite) TestEncounter_MultiTurnCombat() {
 		// Grog activates rage (bonus action) and attacks
 		s.T().Log("→ Grog's turn:")
 		s.T().Log("  [Bonus Action] Grog enters a RAGE!")
-		err = useRageFromItsDescription(s.ctx, s.T(), s.barbarian, s.bus)
+		err = rageByTheCondition(s.ctx, s.T(), s.barbarian, s.bus)
 		s.Require().NoError(err)
 		s.True(rageActive, "Rage should be active")
 		s.T().Logf("    Rage uses: %d/2", s.barbarian.GetResource(resources.RageCharges).Current())

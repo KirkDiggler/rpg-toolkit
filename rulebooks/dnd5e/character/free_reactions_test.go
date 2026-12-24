@@ -139,7 +139,7 @@ func TestAttachAppliesTheStoredReactionAndAddsNone(t *testing.T) {
 	bareBus := events.NewEventBus()
 	require.NoError(t, Attach(ctx, bare, bareBus))
 	require.Empty(t, heldRefs(bare.GetConditions()), "Attach adds no reaction the record does not name")
-	require.Empty(t, conditionRefs(mustToData(t, bare)))
+	require.Empty(t, mustToData(t, bare).Conditions)
 	require.Equal(t, 0, triggersOnAStepAway(t, bareBus, bare))
 }
 

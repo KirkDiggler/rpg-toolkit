@@ -14,33 +14,32 @@ import (
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-type conditionHolder struct {
-	held []dnd5eEvents.ConditionBehavior
+type statusesHolder struct {
+	held []status.Data
 }
 
-func (h *conditionHolder) GetID() string                                  { return "holder-1" }
-func (h *conditionHolder) GetType() core.EntityType                       { return EntityTypeFeature }
-func (h *conditionHolder) GetConditions() []dnd5eEvents.ConditionBehavior { return h.held }
+func (h *statusesHolder) GetID() string            { return "holder-1" }
+func (h *statusesHolder) GetType() core.EntityType { return EntityTypeFeature }
+func (h *statusesHolder) Statuses() []status.Data  { return h.held }
 
-// mute holds no way to report its conditions.
+// mute holds no way to report its statuses.
 type mute struct{}
 
 func (mute) GetID() string            { return "mute-1" }
 func (mute) GetType() core.EntityType { return EntityTypeFeature }
 
-func ragingCondition(t *testing.T) dnd5eEvents.ConditionBehavior {
+// ragingStatus is raging as a holder saves it, given by the rulebook.
+func ragingHeld(t *testing.T) status.Data {
 	t.Helper()
-	built, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{
-		Ref: refs.Conditions.Raging().String(), Config: json.RawMessage(`{"damage_bonus":{"fixed":2}}`), MemberID: "holder-1",
-		Origin: &dnd5eEvents.ConditionOrigin{Ref: *refs.Features.Rage(), EntityID: "holder-1"},
-	})
+	out, err := status.RulebookGame().Give(&status.GiveInput{ID: "raging", With: map[string]any{"damage_bonus": 2}})
 	require.NoError(t, err)
-	return built.Condition
+	data, err := status.ToData(out.Status)
+	require.NoError(t, err)
+	return data
 }
 
 func rageDescription(t *testing.T) *actions.Definition {
@@ -57,12 +56,13 @@ func describeFor(t *testing.T, ref core.Ref, params string, pools map[coreResour
 	return d
 }
 
-// Test 1: which status. Fails before the change (no such method); not a pin.
+// Test 1: which status. A description that gives its user a rulebook status
+// names it; one that gives none, or gives it to another, does not.
 func TestStatusOnUserNamesTheStatusADescriptionPutsOnItsUser(t *testing.T) {
 	rage := rageDescription(t)
-	ref, ok := rage.StatusOnUser()
+	id, ok := rage.RulebookStatusOnUser()
 	assert.True(t, ok)
-	assert.Equal(t, *refs.Conditions.Raging(), ref)
+	assert.Equal(t, "raging", id)
 
 	for name, d := range map[string]*actions.Definition{
 		"second wind":  describeFor(t, *refs.Features.SecondWind(), `{"level":1}`, nil),
@@ -70,9 +70,9 @@ func TestStatusOnUserNamesTheStatusADescriptionPutsOnItsUser(t *testing.T) {
 		"an attack": {Ref: core.Ref{Module: "dnd5e", Type: "actions", ID: "strike"}, Name: "Strike",
 			Attack: &actions.AttackProfile{}},
 		"a status put on another": {Effect: &actions.EffectProfile{To: actions.EffectTarget("another"),
-			Condition: &actions.ConditionApplication{Ref: *refs.Conditions.Raging()}}},
+			Status: &actions.StatusGiving{ID: "raging"}}},
 	} {
-		_, ok := d.StatusOnUser()
+		_, ok := d.RulebookStatusOnUser()
 		assert.False(t, ok, name)
 	}
 }
@@ -81,9 +81,9 @@ func TestStatusOnUserNamesTheStatusADescriptionPutsOnItsUser(t *testing.T) {
 func TestRefuseHeldStatusAsksALiveHolder(t *testing.T) {
 	rage := rageDescription(t)
 	heal := describeFor(t, *refs.Features.SecondWind(), `{"level":1}`, nil)
-	raging := &conditionHolder{held: []dnd5eEvents.ConditionBehavior{ragingCondition(t)}}
+	raging := &statusesHolder{held: []status.Data{ragingHeld(t)}}
 
-	assert.NoError(t, RefuseHeldStatus(&RefuseHeldStatusInput{Definition: rage, Holder: &conditionHolder{}}))
+	assert.NoError(t, RefuseHeldStatus(&RefuseHeldStatusInput{Definition: rage, Holder: &statusesHolder{}}))
 
 	err := RefuseHeldStatus(&RefuseHeldStatusInput{Definition: rage, Holder: raging})
 	require.Error(t, err)
@@ -92,31 +92,23 @@ func TestRefuseHeldStatusAsksALiveHolder(t *testing.T) {
 
 	assert.NoError(t, RefuseHeldStatus(&RefuseHeldStatusInput{Definition: heal, Holder: raging}),
 		"a description that puts no status on its user is not refused while she rages")
-
 	assert.Error(t, RefuseHeldStatus(&RefuseHeldStatusInput{Definition: rage, Holder: mute{}}),
-		"a holder that cannot report its conditions is refused")
+		"a holder that cannot report its statuses is refused")
 }
 
 // Test 3: the question, stored.
 func TestRefuseHeldStatusStoredAsksAStoredSheet(t *testing.T) {
 	rage := rageDescription(t)
-	blob, err := ragingCondition(t).ToJSON()
-	require.NoError(t, err)
 
-	err = RefuseHeldStatusStored(&RefuseHeldStatusStoredInput{Definition: rage, Stored: []json.RawMessage{blob}})
+	err := RefuseHeldStatusStored(&RefuseHeldStatusStoredInput{Definition: rage, Statuses: []status.Data{ragingHeld(t)}})
 	require.Error(t, err)
 	assert.Equal(t, "already raging", err.Error())
 	assert.Equal(t, rpgerr.CodeConflictingState, rpgerr.GetCode(err))
 
 	assert.NoError(t, RefuseHeldStatusStored(&RefuseHeldStatusStoredInput{Definition: rage}))
-
-	err = RefuseHeldStatusStored(&RefuseHeldStatusStoredInput{Definition: rage, Stored: []json.RawMessage{json.RawMessage(`not json`)}})
-	require.Error(t, err, "a list HoldsRef cannot read is an error, not nil")
-	assert.NotEqual(t, rpgerr.CodeConflictingState, rpgerr.GetCode(err))
 }
 
-// A status with no display reads by its ref.
+// A status whose title cannot be read reads by its id.
 func TestAHeldStatusWithNoDisplayReadsByItsRef(t *testing.T) {
-	ref := core.Ref{Module: "dnd5e", Type: "conditions", ID: "no_such_status"}
-	assert.Equal(t, "already holding dnd5e:conditions:no_such_status", heldStatusReason(ref))
+	assert.Equal(t, "already holding no_such_status", heldStatusReason(nil, "no_such_status"))
 }

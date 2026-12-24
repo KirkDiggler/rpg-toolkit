@@ -46,7 +46,7 @@ func (s *FeaturesGiveStatusesSuite) TestRageGivesItsBonusByLevel() {
 	for level, bonus := range map[int]int{1: 2, 8: 2, 9: 3, 15: 3, 16: 4, 20: 4} {
 		d, err := newRageForTest("rage-feature").Definition(newStubEntityWithRage("barbarian-1", level))
 		s.Require().NoError(err)
-		s.Require().NotNil(d.Effect.Condition, "the raging condition is still given until the flip")
+		s.Nil(d.Effect.Condition, "Rage gives no condition")
 		data := s.give(*d.Effect)
 		s.Equal("raging", data.ID)
 		s.Equal(bonus, data.With["damage_bonus"], "level %d", level)

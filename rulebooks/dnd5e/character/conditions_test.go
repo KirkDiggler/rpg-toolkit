@@ -125,8 +125,9 @@ func (s *CharacterConditionsTestSuite) TestCharacterReceivesRageCondition() {
 	rageFeature := char.GetFeature("rage")
 	s.Require().NotNil(rageFeature, "Barbarian should have rage feature")
 
-	// Rage from its description (publishes ConditionAppliedEvent)
-	err = useRageFromItsDescription(s.ctx, s.T(), char, s.bus)
+	// A raging condition arrives the way a legacy giver outside this module
+	// still sends one: published as a feature's, for the keeper to hold
+	err = s.publishRagingCondition(char)
 	s.Require().NoError(err)
 
 	// Verify character now has both Unarmored Defense and Raging conditions
@@ -267,7 +268,7 @@ func (s *CharacterConditionsTestSuite) TestCharacterRemovesExpiredCondition() {
 	// Get rage feature and activate it
 	rageFeature := char.GetFeature("rage")
 	s.Require().NotNil(rageFeature)
-	err = useRageFromItsDescription(s.ctx, s.T(), char, s.bus)
+	err = s.publishRagingCondition(char)
 	s.Require().NoError(err)
 
 	// Verify character has both Unarmored Defense (from grants) and Raging (from activation)
@@ -343,7 +344,7 @@ func (s *CharacterConditionsTestSuite) TestCharacterIgnoresOtherCharacterRemoval
 	// Activate rage
 	rageFeature := char.GetFeature("rage")
 	s.Require().NotNil(rageFeature)
-	err = useRageFromItsDescription(s.ctx, s.T(), char, s.bus)
+	err = s.publishRagingCondition(char)
 	s.Require().NoError(err)
 
 	// Verify character has Unarmored Defense + Raging conditions
@@ -427,6 +428,16 @@ func (d *DummyEntity) GetID() string {
 
 func (d *DummyEntity) GetType() core.EntityType {
 	return "test"
+}
+
+// publishRagingCondition publishes a raging condition to char as a feature's,
+// as the givers outside this module that still give conditions do. Nothing in
+// this module gives it any more: the keeper's claim is what it does with one
+// that arrives.
+func (s *CharacterConditionsTestSuite) publishRagingCondition(char *Character) error {
+	return dnd5eEvents.ConditionAppliedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.ConditionAppliedEvent{
+		Target: char, Source: dnd5eEvents.ConditionSourceFeature, Condition: composedCharacterRage(&s.Suite, char.GetID()),
+	})
 }
 
 // requireUnarmoredDefenseAndRaging asserts Unarmored Defense is held (a

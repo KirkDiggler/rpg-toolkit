@@ -5,6 +5,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 )
 
 // EconomySlot identifies which action-economy slot a menu entry draws from, so
@@ -165,6 +166,13 @@ type ActivateAbilityOutput struct {
 	Error           string
 	GrantedCapacity string // e.g. "1 attack", "30ft movement"
 	Abilities       []AvailableAbility
+	// Gives is the status this use landed, as the ability says it
+	// ([combatabilities.GivingAbility], [features.GivingFeature]): the one
+	// signal a courier reads to give a status for the use. It is nil when the
+	// use landed none (a failed Hide, Step of the Wind's Dash) and for an
+	// ability that gives no status. The use publishes no condition; nothing
+	// else says it landed.
+	Gives *combatActions.EffectProfile
 }
 
 // EndTurnInput provides input for ending a turn.

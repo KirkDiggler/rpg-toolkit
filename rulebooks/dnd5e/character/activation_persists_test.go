@@ -5,13 +5,13 @@ package character
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -56,9 +56,10 @@ func (s *ActivationPersistsTestSuite) sheet() *Data {
 }
 
 // activated loads a character ONTO THE BUS (which is what attaches its keeper),
-// puts it on a turn, activates one ability, and hands back the sheet as it
-// would be written.
-func (s *ActivationPersistsTestSuite) activated(ability *core.Ref) *Data {
+// puts it on a turn, activates one ability, and hands back what the
+// activation says it gives — the one signal the courier reads to hold the
+// status — and the sheet as it would be written.
+func (s *ActivationPersistsTestSuite) activated(ability *core.Ref) (*combatActions.EffectProfile, *Data) {
 	char, err := LoadFromData(s.ctx, s.sheet(), s.bus)
 	s.Require().NoError(err)
 
@@ -66,39 +67,31 @@ func (s *ActivationPersistsTestSuite) activated(ability *core.Ref) *Data {
 	s.Require().NoError(err)
 
 	// ONE ability per sheet. Both of these cost the action, so activating a
-	// second on the same turn would come back "no actions remaining" and the
-	// test would be reading an empty condition list for the wrong reason.
+	// second on the same turn would come back "no actions remaining".
 	out, err := char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: ability})
 	s.Require().NoError(err)
 	s.Require().True(out.Success, "activation must succeed: %s", out.Error)
 
-	return mustToData(s.T(), char)
+	return out.Gives, mustToData(s.T(), char)
 }
 
-func conditionRefs(data *Data) []string {
-	out := make([]string, 0, len(data.Conditions))
-	for _, raw := range data.Conditions {
-		var envelope struct {
-			Ref core.Ref `json:"ref"`
-		}
-		if err := json.Unmarshal(raw, &envelope); err != nil {
-			continue
-		}
-		out = append(out, envelope.Ref.String())
-	}
-	return out
-}
-
-// THE REGRESSION. Before rpg-toolkit#1272 this came back empty: Disengage
-// applied its own condition to the bus, the keeper never heard a
-// ConditionAppliedEvent, and the sheet was written without it.
+// THE REGRESSION, as it reads now. rpg-toolkit#1272 was a Disengage whose
+// condition never reached the sheet. The activation now gives its status as a
+// value on its output, and holds no condition: the courier reads Gives and
+// holds the status, so Gives is what must not come back empty.
 func (s *ActivationPersistsTestSuite) TestDisengagingReachesTheSheet() {
-	s.Contains(conditionRefs(s.activated(refs.CombatAbilities.Disengage())), "dnd5e:conditions:disengaging")
+	gives, sheet := s.activated(refs.CombatAbilities.Disengage())
+	s.Require().NotNil(gives, "a landed Disengage says what it gives")
+	s.Require().NotNil(gives.Status)
+	s.Equal("disengaging", gives.Status.ID)
+	s.Empty(sheet.Conditions, "no condition is held")
 }
 
-// The control, and the reason the bug was findable at all: Dodge has always
-// published, so it has always persisted. Two abilities three files apart
-// behaving differently is what the sweep below now prevents.
+// The control: Dodge, three files apart, says what it gives the same way.
 func (s *ActivationPersistsTestSuite) TestDodgingReachesTheSheet() {
-	s.Contains(conditionRefs(s.activated(refs.CombatAbilities.Dodge())), "dnd5e:conditions:dodging")
+	gives, sheet := s.activated(refs.CombatAbilities.Dodge())
+	s.Require().NotNil(gives, "a landed Dodge says what it gives")
+	s.Require().NotNil(gives.Status)
+	s.Equal("dodging", gives.Status.ID)
+	s.Empty(sheet.Conditions, "no condition is held")
 }

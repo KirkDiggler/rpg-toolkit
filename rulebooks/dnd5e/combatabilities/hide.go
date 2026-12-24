@@ -12,7 +12,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/checks"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
@@ -78,19 +78,27 @@ func (h *Hide) CanActivate(ctx context.Context, owner core.Entity, input CombatA
 	return nil
 }
 
-// Activate consumes 1 action, publishes a HideActivatedEvent, makes the
-// Stealth check, and — on success — applies HiddenCondition. A failed check
-// still consumes the action (RAW: no condition applied, no do-over).
+// Activate is [Hide.ActivateGiving] with the giving dropped.
 func (h *Hide) Activate(ctx context.Context, owner core.Entity, input CombatAbilityInput) error {
+	_, err := h.ActivateGiving(ctx, owner, input)
+	return err
+}
+
+// ActivateGiving consumes 1 action, publishes a HideActivatedEvent, makes the
+// Stealth check, and on success returns the hidden status giving
+// ([Hide.StatusGiven]) for whoever holds statuses to give. A failed check
+// still consumes the action and returns no giving (RAW: no do-over). It
+// publishes no condition.
+func (h *Hide) ActivateGiving(ctx context.Context, owner core.Entity, input CombatAbilityInput) (*actions.EffectProfile, error) {
 	if input.Bus == nil {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "event bus required for Hide")
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "event bus required for Hide")
 	}
 	sc, ok := owner.(stealthChecker)
 	if !ok {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "Hide requires a character that can make skill checks")
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "Hide requires a character that can make skill checks")
 	}
 	if err := h.BaseCombatAbility.Activate(ctx, owner, input); err != nil {
-		return err
+		return nil, err
 	}
 
 	dc := highestPassivePerception(input.ObserverPassivePerceptions)
@@ -109,29 +117,20 @@ func (h *Hide) Activate(ctx context.Context, owner core.Entity, input CombatAbil
 		ModifierSource: dnd5eEvents.RollSource{Ref: refs.Skills.Stealth(), Name: "Stealth"},
 	})
 	if err != nil {
-		return fmt.Errorf("failed to make stealth check: %w", err)
+		return nil, fmt.Errorf("failed to make stealth check: %w", err)
 	}
 
 	if err := dnd5eEvents.HideActivatedTopic.On(input.Bus).Publish(ctx, dnd5eEvents.HideActivatedEvent{
 		CharacterID: owner.GetID(),
 	}); err != nil {
-		return fmt.Errorf("failed to publish hide activated event: %w", err)
+		return nil, fmt.Errorf("failed to publish hide activated event: %w", err)
 	}
 
 	if !result.Success {
-		return nil
+		return nil, nil //nolint:nilnil // a failed check landed nothing: no giving is the answer
 	}
 
-	hiddenCondition := conditions.NewHiddenCondition(owner.GetID())
-	if err := dnd5eEvents.ConditionAppliedTopic.On(input.Bus).Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:    owner,
-		Source:    dnd5eEvents.ConditionSourceCombatAbility,
-		Condition: hiddenCondition,
-	}); err != nil {
-		return fmt.Errorf("failed to publish hidden condition applied event: %w", err)
-	}
-
-	return nil
+	return given(h), nil
 }
 
 // highestPassivePerception returns the highest value in observerPP, or 0 if

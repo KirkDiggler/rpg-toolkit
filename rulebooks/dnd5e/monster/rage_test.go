@@ -33,7 +33,10 @@ func TestAStatBlockLetsItsCreatureRage(t *testing.T) {
 	assert.True(t, ability.Payable)
 	assert.Equal(t, 1, ability.Definition.Cost.Pools[monster.PoolKey("rage")])
 	assert.Equal(t, map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1}, ability.Definition.Cost.Slots)
-	assert.JSONEq(t, `{"damage_bonus":{"fixed":2}}`, string(ability.Definition.Effect.Condition.Parameters))
+	assert.Nil(t, ability.Definition.Effect.Condition, "Rage gives no condition")
+	require.NotNil(t, ability.Definition.Effect.Status)
+	assert.Equal(t, "raging", ability.Definition.Effect.Status.ID)
+	assert.Equal(t, map[string]any{"damage_bonus": 2}, ability.Definition.Effect.Status.With)
 
 	granted, err := made.GrantedAbility(&monster.GrantedAbilityInput{Grant: "rage"})
 	require.NoError(t, err)

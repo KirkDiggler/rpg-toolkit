@@ -91,10 +91,6 @@ func describeRage(in *describeInput) (*actions.Definition, error) {
 	if err != nil {
 		return nil, err
 	}
-	parameters, err := json.Marshal(bindings)
-	if err != nil {
-		return nil, fmt.Errorf("encoding rage bindings: %w", err)
-	}
 	description := (&Rage{}).Description()
 	if bindings.DamageBonus.Fixed != nil {
 		description = fmt.Sprintf("Enter a rage. While raging you add %d to the damage of melee weapon hits made with Strength, "+
@@ -110,12 +106,8 @@ func describeRage(in *describeInput) (*actions.Definition, error) {
 			Pools: in.pools,
 		},
 		Effect: &actions.EffectProfile{
-			To: actions.EffectSelf,
-			Condition: &actions.ConditionApplication{
-				Ref:        *refs.Conditions.Raging(),
-				Parameters: parameters,
-			},
-			Status: ragingBeside(bindings),
+			To:     actions.EffectSelf,
+			Status: ragingFixed(bindings),
 		},
 	}, nil
 }
@@ -127,12 +119,12 @@ const (
 	ragingDamageBonus = "damage_bonus"
 )
 
-// ragingBeside is the raging status given beside the raging condition, with
-// a fixed bonus (an NPC's or an item's rage). The by-level form has no
-// number until the barbarian's level is read: [Rage.Definition] gives it
-// from [rageDamageBonus], and a by-level description with no owner gives no
-// status yet.
-func ragingBeside(bindings conditions.RagingBindings) *actions.StatusGiving {
+// ragingFixed is the raging status with a fixed bonus (an NPC's or an
+// item's rage). The by-level form has no number until the barbarian's level
+// is read: [Rage.Definition] gives it from [rageDamageBonus], and a by-level
+// description with no owner gives nothing (its Effect is not valid until the
+// level is read).
+func ragingFixed(bindings conditions.RagingBindings) *actions.StatusGiving {
 	if bindings.DamageBonus.Fixed == nil {
 		return nil
 	}

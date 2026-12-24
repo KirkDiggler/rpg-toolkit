@@ -45,8 +45,8 @@ func (s *RageWhileRagingSuite) barbarian() *Character {
 
 func (s *RageWhileRagingSuite) ragingCount(char *Character) int {
 	count := 0
-	for _, condition := range char.GetConditions() {
-		if condition.Ref().String() == refs.Conditions.Raging().String() {
+	for _, held := range char.Statuses() {
+		if held.ID == "raging" {
 			count++
 		}
 	}
@@ -75,7 +75,7 @@ func (s *RageWhileRagingSuite) TestActivatingRageWhileRagingIsRefused() {
 
 	s.Require().Error(second)
 	s.Contains(second.Error(), "already raging")
-	s.Equal(1, s.ragingCount(char), "one Raging condition on the sheet")
+	s.Equal(1, s.ragingCount(char), "one raging status on the sheet")
 	s.Equal(charges, char.GetResource(resources.RageCharges).Current(), "no charge spent")
 	s.Equal(bonus, char.GetActionEconomy().BonusActionsRemaining, "no bonus action spent")
 }
@@ -83,7 +83,13 @@ func (s *RageWhileRagingSuite) TestActivatingRageWhileRagingIsRefused() {
 func (s *RageWhileRagingSuite) TestNativeFirstTurnIsSavedThroughTheSharedCreator() {
 	char := s.barbarian()
 	before := char.GetResource(resources.RageCharges).Current()
-	s.Require().NoError(useRageFromItsDescription(s.ctx, s.T(), char, s.bus))
+	// Nothing in this module gives a raging condition any more; one arrives
+	// the way a giver outside it still sends one, with its charge paid, and
+	// the claim is what the sheet keeps of it.
+	s.Require().NoError(char.UseResource(resources.RageCharges, 1))
+	s.Require().NoError(dndevents.ConditionAppliedTopic.On(s.bus).Publish(s.ctx, dndevents.ConditionAppliedEvent{
+		Target: char, Source: dndevents.ConditionSourceFeature, Condition: composedCharacterRage(&s.Suite, char.GetID()),
+	}))
 	s.Equal(before-1, char.GetResource(resources.RageCharges).Current())
 	data, err := char.ToData()
 	s.Require().NoError(err)
@@ -139,17 +145,21 @@ func (s *RageWhileRagingSuite) TestRecklessAttackTwiceLeavesOneCondition() {
 	first, err := char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.RecklessAttack()})
 	s.Require().NoError(err)
 	s.Require().True(first.Success, first.Error)
+	// The courier holds what the activation says it gives.
+	char.SetStatuses(append(char.Statuses(), giveStatus(s.T(), first.Gives.Status)))
 
 	second, err := char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.RecklessAttack()})
 	s.Require().NoError(err)
 	s.False(second.Success)
 	s.Contains(second.Error, "already attacking recklessly")
 
+	s.Nil(second.Gives, "a refused activation gives nothing")
 	count := 0
-	for _, condition := range char.GetConditions() {
-		if condition.Ref().String() == refs.Conditions.RecklessAttack().String() {
+	for _, held := range char.Statuses() {
+		if held.ID == "reckless_attack" {
 			count++
 		}
 	}
 	s.Equal(1, count)
+	s.Empty(char.GetConditions(), "no condition is held")
 }

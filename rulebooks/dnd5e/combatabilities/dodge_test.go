@@ -9,6 +9,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -128,48 +129,48 @@ func (s *DodgeAbilityTestSuite) TestActivate_PublishesDodgeActivatedEvent() {
 	s.Assert().Equal(s.owner.GetID(), receivedEvent.CharacterID)
 }
 
-// TestActivate_PublishesDodgingCondition mirrors Rage/RecklessAttack's
-// ConditionAppliedTopic pattern: Activate must make the registry's Dodging for
-// the owner, with the identity DodgingIdentity names, and publish it via
-// ConditionAppliedTopic, not just the narration-only DodgeActivatedEvent above.
+// The use gives its user dodging, as the value it returns; it publishes no
+// condition. What dodging does is the status's (status
+// StandardConditionsSuite TestDodging*).
 func (s *DodgeAbilityTestSuite) TestActivate_PublishesDodgingCondition() {
-	// Arrange
-	var receivedEvent *dnd5eEvents.ConditionAppliedEvent
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(
-		s.ctx,
-		func(_ context.Context, event dnd5eEvents.ConditionAppliedEvent) error {
-			receivedEvent = &event
-			return nil
-		},
-	)
-	s.Require().NoError(err)
+	captured := captureConditionApplied(s.T(), s.ctx, s.bus)
 
-	// Act
-	err = s.dodge.Activate(s.ctx, s.owner, combatabilities.CombatAbilityInput{
+	gives, err := s.dodge.ActivateGiving(s.ctx, s.owner, combatabilities.CombatAbilityInput{
 		ActionEconomy: s.actionEconomy,
 		Bus:           s.bus,
 	})
 
-	// Assert
 	s.Require().NoError(err)
-	s.Require().NotNil(receivedEvent, "ConditionAppliedEvent should be published")
-	s.Assert().Equal(s.owner, receivedEvent.Target)
-	s.Assert().Equal(refs.Conditions.Dodging(), receivedEvent.Condition.Ref())
-	s.Assert().Equal(dnd5eEvents.ConditionSourceCombatAbility, receivedEvent.Source)
+	s.Require().NotNil(gives, "a landed Dodge gives its status")
+	s.Equal(actions.EffectSelf, gives.To)
+	s.Nil(gives.Condition, "it gives no condition")
+	s.Require().NotNil(gives.Status)
+	s.Equal("dodging", gives.Status.ID)
+	s.Empty(*captured, "no condition is published")
+}
 
-	dodging, ok := receivedEvent.Condition.(*conditions.LinkedCondition)
+// The record DodgingIdentity makes, which legacy givers outside the root
+// still use: kept by its own record, held by the member, at the member's own
+// address, its application the ability's id, its origin the Dodge ability.
+func (s *DodgeAbilityTestSuite) TestDodgingIdentityIsTheRecordDodgingIsMadeAs() {
+	made, err := conditions.CreateFromRef(combatabilities.DodgingIdentity(s.owner.GetID(), s.dodge.GetID()))
+	s.Require().NoError(err)
+	dodging, ok := made.Condition.(*conditions.LinkedCondition)
 	s.Require().True(ok, "Dodging is a list of parts")
 	s.Assert().True(dodging.IsHeldByHolder(), "kept by its own record, held by the owner")
 	s.Assert().Equal(dnd5eEvents.ConditionAddress{MemberID: s.owner.GetID(), ConditionRef: refs.Conditions.Dodging().String(), SourceID: s.owner.GetID()}, dodging.ConditionAddress())
 	s.Assert().Equal(dnd5eEvents.ConditionOrigin{Ref: *refs.CombatAbilities.Dodge(), EntityID: s.owner.GetID()}, dodging.ConditionOrigin())
 	s.Assert().Equal(s.dodge.GetID(), dodging.LinkedApplicationInfo().ID, "its application is the ability's id")
-	want, err := conditions.CreateFromRef(combatabilities.DodgingIdentity(s.owner.GetID(), s.dodge.GetID()))
-	s.Require().NoError(err)
-	wantJSON, err := want.Condition.ToJSON()
-	s.Require().NoError(err)
-	gotJSON, err := dodging.ToJSON()
-	s.Require().NoError(err)
-	s.Assert().JSONEq(string(wantJSON), string(gotJSON), "the record DodgingIdentity makes")
+}
+
+// A Dodge refused for want of an action gives nothing.
+func (s *DodgeAbilityTestSuite) TestARefusedDodgeGivesNothing() {
+	s.actionEconomy.ActionsRemaining = 0
+	gives, err := s.dodge.ActivateGiving(s.ctx, s.owner, combatabilities.CombatAbilityInput{
+		ActionEconomy: s.actionEconomy, Bus: s.bus,
+	})
+	s.Require().Error(err)
+	s.Nil(gives)
 }
 
 func (s *DodgeAbilityTestSuite) TestActivate_NoActionEconomy() {
