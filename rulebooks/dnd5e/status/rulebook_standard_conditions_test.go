@@ -90,7 +90,7 @@ package status_test
 // conditions/opportunity_attack_test.go
 //
 //	TestApplyAndRemove                         machinery: bus
-//	TestPublishesTriggerWhenReadyAndLeavingReach TestOpportunityAttackSwings
+//	TestPublishesTriggerWhenReadyAndLeavingReach TestOpportunityAttackSwings (the trigger is now an offer; the yes carries the swing)
 //	TestTheOpportunityTriggerCarriesItsDetail  TestEachKeepsItsOldTitleAndDetail
 //	TestADownedReactorTakesNoOpportunityAttack courier: "not down" is the courier's gate before it raises left_reach
 //	TestNoTriggerWhenReadinessOff              courier: readiness (gamectx.IsReactionReady)
@@ -102,18 +102,19 @@ package status_test
 //	TestJSONShapeContainsRef                   machinery: the old blob's ref shape
 //	TestFogBlockedSightPreventsOpportunityAttack TestOpportunityAttackNeedsSight
 //
-// conditions/opportunity_attack_meter_test.go (the reaction meter is the
-// courier's: the old condition asked the keeper and never spent)
+// conditions/opportunity_attack_meter_test.go (the reaction is now the
+// offer's cost under the turn's economy; keeping and refreshing it, and not
+// asking someone who cannot pay, is the courier's and the sheet's)
 //
-//	TestASecondEnemyFleeingTheSameTurnGetsAway courier: the reaction is spent by the bill after the swing
-//	TestARefreshedReactionSwingsAgain          courier: the keeper refreshes the reaction; TestOpportunityAttackSwings shows the status itself never runs out
+//	TestASecondEnemyFleeingTheSameTurnGetsAway courier: the door pays the offer's reaction on the yes; the second offer cannot be paid
+//	TestARefreshedReactionSwingsAgain          courier: the sheet refreshes the reaction; TestOpportunityAttackSwings shows the status itself never runs out
 //	TestAnotherMembersTurnStartDoesNotRefreshIt courier: meter
 //	TestACharacterWithAReactionLeftIsOfferedOneUntilItIsGone courier: meter
 //	TestACharacterWithNoReactionLeftDoesNotSwing courier: meter gate
 //	TestAMonsterWithAReactionLeftIsOfferedOneUntilItIsGone courier: meter
 //	TestAReactionSpentElsewhereIsStillSpent    courier: meter
 //	TestACharactersReactionSpentElsewhereIsStillSpent courier: meter
-//	TestATriggerNobodyTakesCostsNothing        courier: billing; TestOpportunityAttackSwings shows firing spends nothing of the status
+//	TestATriggerNobodyTakesCostsNothing        TestOpportunityAttackSwings: a no swings nothing, and the cost is paid only on a yes (Offer)
 //	TestAReactorNobodyCanLookUpDoesNotReact    courier: the cast lookup
 //	TestAFailedSubscribeLeavesItUnapplied      machinery: bus
 //	TestOpportunityTriggerCarriesItsName       TestEachKeepsItsOldTitleAndDetail
@@ -466,6 +467,17 @@ func (s *StandardConditionsSuite) TestHelpedEndsAtItsHelpersTurn() {
 
 // --- opportunity attack
 
+// standardOAOffer is the opportunity attack's offer: one attack for the
+// turn's reaction.
+var standardOAOffer = status.Offer{To: "holder", For: "opportunity attack",
+	Costs: effects.Cost{status.TurnCost: {status.CostReaction: 1}}}
+
+// standardOAYes is the holder's answer to the offer, fired back with the
+// mover's left_reach facts.
+func standardOAYes(answer effects.Value) effects.Event {
+	return event(status.Choice, facts{status.FacetSeen: status.Yes, status.FacetFor: "opportunity attack", status.FacetChoice: answer})
+}
+
 func (s *StandardConditionsSuite) TestOpportunityAttackSwings() {
 	oa := s.holding(standardOAID)
 	left := event(status.LeftReach, facts{status.FacetSeen: status.Yes})
@@ -473,10 +485,16 @@ func (s *StandardConditionsSuite) TestOpportunityAttackSwings() {
 		var dos []status.Do
 		var gone []effects.Gone
 		dos, oa, gone = oa.Hear(left)
-		s.Equal([]status.Do{status.MakeAttack{To: "mover"}}, dos, "fired, nobody asked")
+		s.Equal([]status.Do{standardOAOffer}, dos, "offered, at the cost of the turn's reaction")
+		s.Empty(gone)
+		dos, oa, gone = oa.Hear(standardOAYes(status.Yes))
+		s.Equal([]status.Do{status.MakeAttack{To: "mover"}}, dos, "the yes swings (the default chooser's answer keeps the old autofire)")
 		s.Empty(gone)
 	}
-	s.Empty(status.Of[status.Offer](asked(oa, left)), "no offer: the old code autofires")
+	s.Empty(asked(oa, standardOAYes(status.No)), "a no swings nothing")
+	turn, rest := status.SplitCost(standardOAOffer.Costs)
+	s.Equal(map[string]int{status.CostReaction: 1}, turn, "the door prices the reaction through the sheet")
+	s.Empty(rest, "nothing held pays")
 	s.Equal([]string{standardOAID}, heldNames(oa), "held for good")
 }
 
@@ -489,10 +507,11 @@ func (s *StandardConditionsSuite) TestOpportunityAttackNeedsSight() {
 func (s *StandardConditionsSuite) TestOpportunityAttackIsNotDisengagingsToStop() {
 	oa := s.holding(standardOAID)
 	s.Empty(asked(oa, event(status.LeavingReach, nil)), "the reactor never hears the mover's leaving_reach")
-	s.Equal([]status.Do{status.MakeAttack{To: "mover"}}, asked(oa, event(status.LeftReach, facts{status.FacetSeen: status.Yes})))
+	s.Equal([]status.Do{standardOAOffer}, asked(oa, event(status.LeftReach, facts{status.FacetSeen: status.Yes})))
 }
 
 func (s *StandardConditionsSuite) TestOpportunityAttackRemovedSwingsNoMore() {
 	_, after, _ := s.holding(standardOAID).Leave(func(status.Status) bool { return true }, effects.Ended)
 	s.Empty(asked(after, event(status.LeftReach, facts{status.FacetSeen: status.Yes})))
+	s.Empty(asked(after, standardOAYes(status.Yes)), "nor a yes still in flight")
 }

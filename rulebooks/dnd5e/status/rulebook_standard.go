@@ -188,28 +188,29 @@ var standardHelped = Status{
 
 // standardOpportunityAttack is the opportunity attack as the old code has
 // it (conditions/opportunity_attack.go): when someone leaves its holder's
-// reach and its holder can see them, its holder attacks them. The old code
-// fires without asking (the autofire ruling: nobody is prompted), so this is
-// a [MakeAttack] on LeftReach, not an [Offer].
+// reach and its holder can see them, its holder is offered one attack on
+// them, at the cost of the turn's reaction ([TurnCost], [CostReaction]), so
+// a holder with no reaction left is not asked (law 10). The yes comes back
+// as a [Choice], with the mover carried through, and carries the
+// [MakeAttack].
+//
+// The old code fired without asking (the autofire ruling: nobody is
+// prompted). The door's default chooser answers yes, which keeps that
+// behaviour (courier plan decision Q5); a player who is asked may now
+// decline. The reaction, which the old condition never spent (resolution
+// billed it once the swing had run), is now the offer's cost, paid by the
+// door on the yes.
 //
 // What the old condition checked that this leaves to the courier, which
 // raises LeftReach: that the mover is not its holder; that the mover was in
 // reach and leaves it, with reach fixed at 5 feet (one cell); that the
-// holder is not down and has its reaction (the keeper's meter); that the
-// holder is readied for it; and that a room is there to measure in. The old
-// condition never spent the reaction: resolution billed it once the swing
-// had run, and the courier still must. A mover whose LeavingReach answered
-// [Stop] (disengaging) provokes nothing, so no LeftReach is raised for it.
+// holder is not down; that the holder is readied for it; and that a room is
+// there to measure in. A mover whose LeavingReach answered [Stop]
+// (disengaging) provokes nothing, so no LeftReach is raised for it.
 //
 // One departure from the old code: an unknown sight let the old trigger
 // through ("not known unseen"), where here a missing FacetSeen depends and
-// the swing is refused (law 9).
-//
-// An offer would change three things: the holder would be asked and could
-// decline; the offer would state its cost (the turn's reaction) so nobody is
-// asked who cannot pay (law 10), moving the reaction gate from the courier
-// into the status; and the yes would come back as a Choice that needs the
-// mover carried through to its MakeAttack.
+// nothing is offered (law 9).
 var standardOpportunityAttack = Status{
 	Name:   "opportunity_attack",
 	Title:  "Opportunity Attack",
@@ -219,6 +220,11 @@ var standardOpportunityAttack = Status{
 		{
 			Name: "swing", On: []effects.Subject{LeftReach},
 			When: []effects.When{{FacetSeen: {Yes}}},
+			Do:   []Do{Offer{To: "holder", For: "opportunity attack", Costs: effects.Cost{TurnCost: {CostReaction: 1}}}},
+		},
+		{
+			Name: "takes it", On: []effects.Subject{Choice},
+			When: []effects.When{{FacetFor: {"opportunity attack"}, FacetChoice: {Yes}}},
 			Do:   []Do{MakeAttack{To: "mover"}},
 		},
 	},

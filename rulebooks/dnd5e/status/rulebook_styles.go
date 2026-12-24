@@ -5,7 +5,6 @@ package status
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
-	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 )
 
 // The fighting styles, ported from rulebooks/dnd5e/conditions
@@ -98,18 +97,22 @@ var fightingStyleGreatWeaponFighting = Status{
 	}},
 }
 
-// fightingStyleProtection gives disadvantage to a melee attack on someone
-// within 5 feet of its holder while the holder has a shield in hand, and
-// spends the holder's reaction for it: the effect drains "reaction" from the
-// holder's "turn" status, so with no reaction left, or no turn held, it does
-// nothing (fighting_style_protection.go onAttackChain, CanReact and
-// publishSpendRequested). It hears [OtherAttacked], before the attacker's
-// roll; the disadvantage is the attacker's.
+// fightingStyleProtection offers its holder, when someone makes a melee
+// attack on another creature within 5 feet of the holder while the holder
+// has a shield in hand, to spend its reaction to give that attack
+// disadvantage. The offer hears [OtherAttacked], before the attacker's
+// roll, and costs the turn's reaction ([TurnCost], [CostReaction]), so a
+// holder with no reaction left is not asked (law 10); its yes comes back as
+// a [Choice] whose [Mode] the courier puts on the attacker's pending roll
+// (fighting_style_protection.go onAttackChain, CanReact and
+// publishSpendRequested).
+//
+// The old code fired without asking: it spent the reaction itself
+// whenever it could (:230). The door's default chooser answers yes, which
+// keeps that behaviour (courier plan decision Q5); a player who is asked
+// may now decline.
 //
 // Departures from 5e, kept:
-//   - it never asks: the reaction is spent whenever it can be, as the old
-//     code spent it without a choice (:230). An [Offer] for the reaction,
-//     with a Choice effect answering the [Mode], is the 5e form;
 //   - melee attacks only (:156);
 //   - no sight check: FacetSeen is not read;
 //   - the one attacked need not be an ally: FacetTargetAlly is not read
@@ -118,12 +121,18 @@ var fightingStyleProtection = Status{
 	Name:  "fighting_style_protection",
 	Title: "Protection",
 	Again: effects.Replace,
-	Effects: []Effect{{
-		Name: "shield raised", On: []effects.Subject{OtherAttacked}, From: "turn",
-		When:   []effects.When{{FacetReach: {Melee}, FacetBesideHolder: {Yes}, FacetShield: {Yes}}},
-		Change: pools.Change{Drain: map[string]pools.Amount{"reaction": {N: 1}}},
-		Do:     []Do{Mode{Toward: ModeDisadvantage}},
-	}},
+	Effects: []Effect{
+		{
+			Name: "shield raised", On: []effects.Subject{OtherAttacked},
+			When: []effects.When{{FacetReach: {Melee}, FacetBesideHolder: {Yes}, FacetShield: {Yes}}},
+			Do:   []Do{Offer{To: "holder", For: "protection", Costs: effects.Cost{TurnCost: {CostReaction: 1}}}},
+		},
+		{
+			Name: "imposes", On: []effects.Subject{Choice},
+			When: []effects.When{{FacetFor: {"protection"}, FacetChoice: {Yes}}},
+			Do:   []Do{Mode{Toward: ModeDisadvantage}},
+		},
+	},
 }
 
 // fightingStyleTwoWeaponFighting adds the attack's ability modifier to the
@@ -145,9 +154,7 @@ var fightingStyleTwoWeaponFighting = Status{
 
 // stylesStatuses is the fighting styles as the rulebook's statuses: archery,
 // defense, dueling, great weapon fighting, protection and two-weapon
-// fighting, each named by its old condition's ref id. Protection works from
-// a "turn" status holding a "reaction" pool, which is not among them: a game
-// built from these alone reports it missing (see [Game.Check]).
+// fighting, each named by the bare id of its old condition's ref.
 func stylesStatuses() []Status {
 	return []Status{
 		fightingStyleArchery,

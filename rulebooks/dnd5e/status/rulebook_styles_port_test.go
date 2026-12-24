@@ -56,9 +56,10 @@ package status_test
 //	fighting_style_protection_test.go
 //	  TestNewFightingStyleProtectionCondition     machinery, as for archery
 //	  TestApplyAndRemove                          ported: TestGivenAgainReplacesAndEndedByTheSheet
-//	  TestImposesDisadvantageOnNearbyAlly         ported: TestProtectionSpendsTheReactionForDisadvantage; the Mode reaching the
-//	                                                attacker's roll is the courier's (see the report: a Mode answered on
-//	                                                other_attacked itself, not on a Choice)
+//	  TestImposesDisadvantageOnNearbyAlly         ported: TestProtectionOffersTheReactionForDisadvantage (the offer, its cost of the
+//	                                                turn's reaction, and the yes carrying the Mode); spending the reaction is the door's
+//	                                                (SplitCost: the courier prices the turn's part through the sheet), and the Mode
+//	                                                reaching the attacker's roll is the courier's (C1)
 //	  TestAllyBeyondFiveFeetIsNotProtected        ported: TestProtectionNeedsItAll
 //	  TestUnknownDistanceFailsTheAttack           ported: TestProtectionDependsOnWhatIsMissing (Depends; refusing the firing is C5)
 //	  TestUnplacedProtectorIsNotEligible          courier: an unplaced protector is beside_holder No, a protector no frame can
@@ -66,7 +67,8 @@ package status_test
 //	                                                TestProtectionDependsOnWhatIsMissing, the reading of a frame is the facts maker's
 //	  TestUnknownMeleeFailsTheAttack              ported: TestProtectionDependsOnWhatIsMissing
 //	  TestNoShieldMeansNoProtection               ported: TestProtectionNeedsItAll (no shield refuses though the distance is unknown)
-//	  TestNoReactionMeansNoProtection             ported: TestProtectionNeedsItAll
+//	  TestNoReactionMeansNoProtection             courier: the offer costs the turn's reaction and nobody is asked who cannot pay
+//	                                                (law 10); TestProtectionOffersTheReactionForDisadvantage asserts the cost
 //	  TestDoesNotProtectSelf                      ported: TestProtectionNeverForTheHoldersOwnAttacks (an attack on the holder is Attacked)
 //	  TestDoesNotTriggerOnOwnAttack               ported in part: TestProtectionNeverForTheHoldersOwnAttacks (the holder's attack is
 //	                                                Attack); that other_attacked is never fired at the attacker is the courier's
@@ -103,7 +105,6 @@ package status_test
 //	                                                door's replacement is the Again evidence (rulebook_styles.go)
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -122,12 +123,6 @@ const (
 	stylesTwoWeapon  = "fighting_style_two_weapon_fighting"
 )
 
-// stylesTurn is the bench's turn (kinds_data_test.go benchReactions): an
-// action and a reaction, back at the start of the holder's turn. No family
-// ports it; protection spends its reaction.
-const stylesTurn = `{"again": "replace", "resources": {"action": {"max": 1, "start": 1}, "reaction": {"max": 1, "start": 1}},
-  "effects": [{"on": ["turn_start"], "fill": {"action": "all", "reaction": "all"}}]}`
-
 type StylesPortSuite struct {
 	suite.Suite
 	game *status.Game
@@ -136,10 +131,7 @@ type StylesPortSuite struct {
 func TestStylesPortSuite(t *testing.T) { suite.Run(t, new(StylesPortSuite)) }
 
 func (s *StylesPortSuite) SetupTest() {
-	g, err := status.NewGame(&status.GameInput{
-		Rulebook: status.StylesStatuses(),
-		Site:     map[string]json.RawMessage{"turn": json.RawMessage(stylesTurn)},
-	})
+	g, err := status.NewGame(&status.GameInput{Rulebook: status.StylesStatuses()})
 	s.Require().NoError(err)
 	s.game = g
 }
@@ -168,14 +160,6 @@ func stylesStates(held status.Held, e effects.Event) []string {
 
 func (s *StylesPortSuite) TestTheSetIsSound() {
 	s.Empty(s.game.Check())
-}
-
-// Protection works from the holder's turn; a game of the styles alone says
-// so, and says nothing else.
-func (s *StylesPortSuite) TestProtectionNeedsATurn() {
-	g, err := status.NewGame(&status.GameInput{Rulebook: status.StylesStatuses()})
-	s.Require().NoError(err)
-	s.Equal([]string{`fighting_style_protection: effect 0 works from "turn", which the game does not have`}, messages(g.Check()))
 }
 
 func (s *StylesPortSuite) TestEachIsGivenByItsRefID() {
@@ -351,75 +335,69 @@ func stylesOtherAttacked(changes facts) effects.Event {
 	return event(status.OtherAttacked, f)
 }
 
-// stylesReactions is how many reactions the held turn has.
-func stylesReactions(held status.Held) int {
-	for _, st := range held {
-		if st.Name == "turn" {
-			return st.Resources["reaction"].Have
-		}
-	}
-	return -1
+// stylesProtectionOffer is protection's offer: the holder's reaction for
+// the attack's disadvantage.
+var stylesProtectionOffer = status.Offer{To: "holder", For: "protection",
+	Costs: effects.Cost{status.TurnCost: {status.CostReaction: 1}}}
+
+// stylesYes is the holder's yes to protection's offer, fired back with the
+// attack's facts while it is pending.
+func stylesYes(answer effects.Value) effects.Event {
+	f := stylesOtherAttacked(nil).Facts
+	f[status.FacetFor], f[status.FacetChoice] = "protection", answer
+	return event(status.Choice, f)
 }
 
-func (s *StylesPortSuite) TestProtectionSpendsTheReactionForDisadvantage() {
-	held := s.holding("turn", stylesProtection)
+func (s *StylesPortSuite) TestProtectionOffersTheReactionForDisadvantage() {
+	held := s.holding(stylesProtection)
 	dos, held, gone := held.Hear(stylesOtherAttacked(nil))
-	s.Equal([]status.Do{status.Mode{Toward: status.ModeDisadvantage}}, dos, "the attacker's roll, never asked")
+	s.Equal([]status.Do{stylesProtectionOffer}, dos, "asked, at the cost of the turn's reaction")
 	s.Empty(gone)
-	s.Equal(0, stylesReactions(held), "the reaction is spent")
+	turn, rest := status.SplitCost(status.Of[status.Offer](dos)[0].Costs)
+	s.Equal(map[string]int{status.CostReaction: 1}, turn, "the door prices the reaction through the sheet")
+	s.Empty(rest, "nothing held pays")
 
-	s.Equal([]string{"fighting_style_protection/shield raised: does not apply (\"reaction\" has 0, and 1 was wanted)"},
-		stylesStates(held, stylesOtherAttacked(nil)), "one reaction a turn")
-	_, held, _ = held.Hear(event(status.TurnStart, nil))
-	s.Equal(status.ModeDisadvantage, rollMode(asked(held, stylesOtherAttacked(nil))), "back on the holder's turn")
+	dos, held, gone = held.Hear(stylesYes(status.Yes))
+	s.Equal([]status.Do{status.Mode{Toward: status.ModeDisadvantage}}, dos, "the yes: the attacker's roll")
+	s.Empty(gone)
+	s.Empty(asked(held, stylesYes(status.No)), "a no changes nothing")
+	s.Equal([]string{stylesProtection}, heldNames(held), "held for good: it spends nothing of its own")
 
 	// The old code reads neither sight nor allegiance.
-	s.Equal(status.ModeDisadvantage, rollMode(asked(held, stylesOtherAttacked(facts{status.FacetSeen: status.No, status.FacetTargetAlly: status.No}))))
+	s.Equal([]status.Do{stylesProtectionOffer},
+		asked(held, stylesOtherAttacked(facts{status.FacetSeen: status.No, status.FacetTargetAlly: status.No})))
 }
 
 func (s *StylesPortSuite) TestProtectionNeedsItAll() {
-	held := s.holding("turn", stylesProtection)
+	held := s.holding(stylesProtection)
 	for name, e := range map[string]effects.Event{
 		"beyond 5 feet": stylesOtherAttacked(facts{status.FacetBesideHolder: status.No}),
 		"ranged attack": stylesOtherAttacked(facts{status.FacetReach: status.Ranged}),
 		"no shield":     stylesOtherAttacked(facts{status.FacetShield: status.No}),
 	} {
-		dos, after, _ := held.Hear(e)
-		s.Empty(dos, name)
-		s.Equal(1, stylesReactions(after), "%s: an untaken reaction is not spent", name)
+		s.Empty(asked(held, e), "%s: nothing offered", name)
 	}
 
 	noDistance := stylesOtherAttacked(facts{status.FacetShield: status.No})
 	delete(noDistance.Facts, status.FacetBesideHolder)
 	s.Equal(effects.DoesNotApply, held.Ask(noDistance)[0].State, "no shield refuses though the distance is unknown")
-
-	spent := s.holding("turn", stylesProtection)
-	_, spent, _ = spent.Hear(stylesOtherAttacked(nil))
-	s.Empty(asked(spent, stylesOtherAttacked(nil)), "no reaction left")
-
-	alone := s.holding(stylesProtection)
-	s.Equal([]string{`fighting_style_protection/shield raised: does not apply ("turn" is not held)`},
-		stylesStates(alone, stylesOtherAttacked(nil)))
 }
 
 func (s *StylesPortSuite) TestProtectionDependsOnWhatIsMissing() {
-	held := s.holding("turn", stylesProtection)
+	held := s.holding(stylesProtection)
 	for _, fact := range []effects.Facet{status.FacetBesideHolder, status.FacetReach, status.FacetShield} {
 		e := stylesOtherAttacked(nil)
 		delete(e.Facts, fact)
 		s.Equal([]string{"fighting_style_protection/shield raised: depends (" + string(fact) + " is missing)"}, stylesStates(held, e))
-		_, after, _ := held.Hear(e)
-		s.Equal(1, stylesReactions(after), "%s: a depends spends nothing", fact)
+		s.Empty(asked(held, e), "%s: a depends offers nothing", fact)
 	}
 }
 
 func (s *StylesPortSuite) TestProtectionNeverForTheHoldersOwnAttacks() {
-	held := s.holding("turn", stylesProtection)
+	held := s.holding(stylesProtection)
 	f := stylesOtherAttacked(nil).Facts
-	for _, subject := range []effects.Subject{status.Attacked, status.Attack} {
-		dos, after, _ := held.Hear(event(subject, f))
-		s.Empty(dos, string(subject))
-		s.Equal(1, stylesReactions(after), string(subject))
+	for _, subject := range []effects.Subject{status.Attacked, status.Attack, status.DeclaresAttack} {
+		s.Empty(asked(held, event(subject, f)), string(subject))
 	}
 }
 
