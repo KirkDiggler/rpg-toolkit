@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
 
@@ -48,4 +50,21 @@ func (s *CannotActLiveSuite) TestAnAsleepPayerIsRefusedAnAttackNamingWhatHoldsHe
 	row = s.s.offer(session.VerbAttack, "")
 
 	assertCannotAct(s.T(), s.s.attack(row.ID))
+}
+
+// TestAStowHeldBackByAStatusIsRefusedNamingWhatHoldsHer: the positive first
+// (awake, the action-priced stow is paid), then a scene where the cook's line
+// gives alice an act-only status and the stow is refused by the door as
+// [session.CannotActError] naming it, with nothing written.
+func (s *CannotActLiveSuite) TestAStowHeldBackByAStatusIsRefusedNamingWhatHoldsHer() {
+	s.Require().NoError(s.s.equip(character.SlotMainHand, ""), "awake, she may stow")
+
+	s.SetupTest()
+	s.Require().NoError(s.s.speak("still"))
+	alice := s.s.chars.byID["alice"]
+	s.Require().Empty(alice.Conditions, "precondition: the hold is not a condition")
+	s.Require().NotEmpty(alice.Statuses, "the hold is a status")
+
+	s.s.refusesWithoutWriting(func(err error) { assertCannotAct(s.T(), err) },
+		func() error { return s.s.equip(character.SlotMainHand, "") })
 }
