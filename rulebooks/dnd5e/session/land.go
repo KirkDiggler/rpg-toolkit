@@ -311,6 +311,12 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, unrecorded(err)
 	}
 
+	// 3b'. WHAT WAS PASSED OVER is told to its holder, after the record and
+	// the saves it went without ([tellPassed]): never dropped.
+	if err := tellPassed(enc, out.Passed); err != nil {
+		return nil, unrecorded(err)
+	}
+
 	// 3c. WHAT WAS USED UP is told after the beat of what used it, to the
 	// member whose spend used it up, alone.
 	if err := tellUsedUp(enc, used); err != nil {

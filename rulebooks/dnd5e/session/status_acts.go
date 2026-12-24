@@ -185,3 +185,36 @@ func (s *writeScope) tellHeldTakes() error {
 	s.heldTakes = nil
 	return recordTakes(s.enc, told)
 }
+
+// tellPassed tells each offer the rules passed over in a call
+// ([resolution.Output.Passed]: an offer met where the call could not pause,
+// that no chooser answered at once) to its holder alone, as words shown to
+// them ([encounter.Encounter.Show]): the offer's name and why it was not
+// asked, caused by the offering status. A passed offer is never silent; a
+// run the call closed is told nothing more, as its saves are not
+// ([tellSaved]).
+//
+// Errors: the encounter's refusal of a shown line.
+func tellPassed(enc *encounter.Encounter, passed []resolution.PassedOffer) error {
+	if len(passed) == 0 {
+		return nil
+	}
+	status, err := enc.Status()
+	if err != nil {
+		return err
+	}
+	if !status.Open {
+		return nil
+	}
+	for _, p := range passed {
+		if _, err := enc.Show(&encounter.ShowInput{
+			Member: encounter.MemberID(p.Holder),
+			Show:   encounter.ShowWords,
+			Words:  fmt.Sprintf("%s: %s", p.Ask.Offer.Name, p.Why),
+			Cause:  p.Ask.Offer.Ref,
+		}); err != nil {
+			return fmt.Errorf("%s's %s passed over: %w", p.Holder, p.Status, translate(err))
+		}
+	}
+	return nil
+}
