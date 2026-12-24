@@ -61,7 +61,7 @@ func (s *LeafWordsSuite) TestMarchedToTheCells() {
 	s.Equal("The guards march you down to the cells.", marched.Detail)
 
 	guarded := status.Held{given(s.T(), s.game, "drunk", nil)}
-	dos, after, gone := guarded.Take(marched)
+	dos, after, gone := took(s.T(), guarded, marched)
 	s.Equal([]status.Do{
 		status.Show{Screen: status.ScreenFadeOut},
 		status.Show{Screen: status.ScreenWords, Words: "The guards march you down to the cells."},
@@ -72,7 +72,7 @@ func (s *LeafWordsSuite) TestMarchedToTheCells() {
 	s.Equal([]effects.Gone{{Status: "marched-to-the-cells", Why: effects.Done}}, gone)
 	s.Equal([]string{"drunk"}, heldNames(after), "never held")
 
-	_, _, gone = after.Take(marched)
+	_, _, gone = took(s.T(), after, marched)
 	s.Equal([]effects.Gone{{Status: "marched-to-the-cells", Why: effects.Done}}, gone, "every giving acts")
 }
 
@@ -115,7 +115,7 @@ func (s *LeafWordsSuite) TestDrunksCoffeeTimer() {
 // a turn without an attack or damage ends it.
 func (s *LeafWordsSuite) TestRageWithGrace() {
 	var barbarian status.Held
-	_, barbarian, _ = barbarian.Take(given(s.T(), s.game, "raging", nil))
+	_, barbarian, _ = took(s.T(), barbarian, given(s.T(), s.game, "raging", nil))
 
 	_, barbarian, gone := barbarian.Hear(event(status.TurnEnd, nil))
 	s.Empty(gone, "the turn rage was entered on")
@@ -178,10 +178,10 @@ func (s *LeafWordsSuite) TestRowsShowTheTitle() {
 func (s *LeafWordsSuite) TestAnOfferCannotSpendWhatEndsIt() {
 	g := siteGame(s.T(), `{
 	  "inspired": {"again": "replace", "resources": {"die": {"max": 1, "start": 1}}, "ends_when_empty": ["die"], "effects": [
-	    {"on": ["rolled"], "do": [{"kind": "offer", "to": "holder", "for": "bardic inspiration", "costs": {"inspired": {"die": 1}}}]},
-	    {"on": ["choice"], "when": [{"for": ["bardic inspiration"], "choice": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d6"}]}
+	    {"on": ["rolled"], "do": [{"kind": "offer", "to": "holder", "for": "bardic-inspiration", "costs": {"inspired": {"die": 1}}}]},
+	    {"on": ["choice"], "when": [{"for": ["bardic-inspiration"], "choice": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d6"}]}
 	  ]}
 	}`)
-	s.Equal([]string{`inspired: effect 0 offers "bardic inspiration" for "die", which can empty it and end it before it hears the yes; drain "die" on the choice instead`},
+	s.Equal([]string{`inspired: effect 0 offers "bardic-inspiration" for "die", which can empty it and end it before it hears the yes; drain "die" on the choice instead`},
 		messages(g.Check()))
 }

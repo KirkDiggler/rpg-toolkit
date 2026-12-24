@@ -38,7 +38,6 @@ func (s *CourierSuite) TestRefOf() {
 }
 
 func (s *CourierSuite) TestNewGameRefusesIDs() {
-	plain := status.Status{Again: effects.Replace}
 	for _, c := range []struct {
 		name string
 		in   *status.GameInput
@@ -46,15 +45,12 @@ func (s *CourierSuite) TestNewGameRefusesIDs() {
 	}{
 		{"a rulebook id with a space", &status.GameInput{Rulebook: []status.Status{{Name: "martial arts", Again: effects.Replace}}},
 			`status: rulebook status id "martial arts" cannot name a ref`},
+		{"a site id with a space", &status.GameInput{Site: map[string]json.RawMessage{"marched to the cells": json.RawMessage(`{"again": "replace"}`)}},
+			`status: site status id "marched to the cells" cannot name a ref`},
 		{"a rulebook status called turn", &status.GameInput{Rulebook: []status.Status{{Name: status.TurnCost, Again: effects.Replace}}},
 			`status: "turn" is the turn's economy, not a status`},
 		{"a site status called turn", &status.GameInput{Site: map[string]json.RawMessage{"turn": json.RawMessage(`{"again": "replace"}`)}},
 			`status: "turn" is the turn's economy, not a status`},
-		{"sized, not a rulebook status", &status.GameInput{Sized: map[string]map[string]string{"ghost": {"turns": "turns"}}},
-			`status: sized "ghost", which is not a rulebook status`},
-		{"sized, no such resource", &status.GameInput{Rulebook: []status.Status{func() status.Status { p := plain; p.Name = "plain"; return p }()},
-			Sized: map[string]map[string]string{"plain": {"turns": "turns"}}},
-			`status: rulebook status "plain": sized resource "turns", which it does not declare`},
 	} {
 		_, err := status.NewGame(c.in)
 		s.ErrorContains(err, c.want, c.name)
@@ -90,7 +86,7 @@ func (s *CourierSuite) TestTurnCosts() {
 // so.
 func (s *CourierSuite) TestHurtAndDamagedApart() {
 	g := siteGame(s.T(), `{
-	  "old concentrating": {"again": "replace", "ends": [{"on": ["damaged"]}, {"name": "x", "on": ["turn_end"], "unless": ["damaged"]}], "effects": [
+	  "old-concentrating": {"again": "replace", "ends": [{"on": ["damaged"]}, {"name": "x", "on": ["turn_end"], "unless": ["damaged"]}], "effects": [
 	    {"on": ["damaged"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "concentration"}]},
 	    {"on": ["damaged"], "drain": {"hp": 1}},
 	    {"on": ["save_result"], "when": [{"for": ["concentration"]}], "do": [{"kind": "cancel"}]}
@@ -102,10 +98,10 @@ func (s *CourierSuite) TestHurtAndDamagedApart() {
 	  ]}
 	}`)
 	s.Equal([]string{
-		`old concentrating: effect 1 changes its resources on "damaged", a question that changes nothing; use "hurt"`,
-		`old concentrating: ending 0 is on "damaged", a question that is never heard; use "hurt"`,
-		`old concentrating: ending 1 is on "damaged", a question that is never heard; use "hurt"`,
-		`old concentrating: effect 0: a save is a step, and "damaged" is asked per damage component and carries out none; fire it on "hurt"`,
+		`old-concentrating: effect 1 changes its resources on "damaged", a question that changes nothing; use "hurt"`,
+		`old-concentrating: ending 0 is on "damaged", a question that is never heard; use "hurt"`,
+		`old-concentrating: ending 1 is on "damaged", a question that is never heard; use "hurt"`,
+		`old-concentrating: effect 0: a save is a step, and "damaged" is asked per damage component and carries out none; fire it on "hurt"`,
 	}, messages(g.Check()))
 
 	cleric := status.Held{given(s.T(), g, "concentrating", nil)}
@@ -214,12 +210,11 @@ func (s *CourierSuite) TestFillForReadsTheGiving() {
 func (s *CourierSuite) TestSizedByTheGiving() {
 	commanded := status.Status{
 		Name: "commanded", Again: effects.Replace,
-		Resources:     map[string]pools.Resource{"turns": {}},
+		Resources:     pools.Pool{"turns": {From: "turns"}},
 		EndsWhenEmpty: []string{"turns"},
 		Effects:       []status.Effect{{On: []effects.Subject{status.TurnEnd}, Change: pools.Change{Drain: map[string]pools.Amount{"turns": {N: 1}}}}},
 	}
-	g, err := status.NewGame(&status.GameInput{Rulebook: []status.Status{commanded},
-		Sized: map[string]map[string]string{"commanded": {"turns": "turns"}}})
+	g, err := status.NewGame(&status.GameInput{Rulebook: []status.Status{commanded}})
 	s.Require().NoError(err)
 	s.Empty(g.Check())
 
@@ -232,7 +227,37 @@ func (s *CourierSuite) TestSizedByTheGiving() {
 	s.Empty(held)
 
 	_, err = g.Give(&status.GiveInput{ID: "commanded"})
-	s.EqualError(err, `commanded: nothing given for "$turns"`)
+	s.EqualError(err, `commanded: resource "turns" is sized by "turns", and nothing whole was given for it`)
+	_, err = g.Give(&status.GiveInput{ID: "commanded", With: map[string]any{"turns": "two"}})
+	s.Error(err, "a word is not a size")
+
+	// The data form says it the same way, round trips, and a giving that
+	// applies it must fill it.
+	text, err := status.Encode(commanded)
+	s.Require().NoError(err)
+	s.Contains(string(text), `"turns":{"max":0,"start":0,"from":"turns"}`)
+	back, err := status.Decode(text)
+	s.Require().NoError(err)
+	back.Name = commanded.Name
+	s.Equal(commanded, back)
+	site := siteGame(s.T(), `{
+	  "command": {"again": "replace", "effects": [{"on": ["cast"], "do": [{"kind": "apply", "status": "commanded", "to": "targets"}]}]},
+	  "commanded": {"again": "replace", "resources": {"turns": {"max": 0, "start": 0, "from": "turns"}}, "ends_when_empty": ["turns"]}
+	}`)
+	s.Equal([]string{`command: effect 0 applies "commanded" and leaves its $turns empty`}, messages(site.Check()))
+	both := status.Status{Name: "both", Again: effects.Replace, Resources: pools.Pool{"turns": {Max: 2, Have: 2, From: "turns"}}}
+	g2, err := status.NewGame(&status.GameInput{Rulebook: []status.Status{both}})
+	s.Require().NoError(err)
+	s.Equal([]string{`both: resource "turns" is sized by "turns" and also sets max 2 and have 2; write one or the other`}, messages(g2.Check()))
+
+	// Saved and loaded, it keeps its size and where it got to.
+	held = status.Held{given(s.T(), g, "commanded", map[string]any{"turns": 3})}
+	_, held, _ = held.Hear(event(status.TurnEnd, nil))
+	data, err := status.ToData(held[0])
+	s.Require().NoError(err)
+	loaded, err := g.Load(&status.LoadInput{Saved: data})
+	s.Require().NoError(err)
+	s.Equal(pools.Resource{Max: 3, Have: 2}, loaded.Status.Resources["turns"])
 }
 
 // An ending's reason goes through the data form and comes back as the
@@ -260,15 +285,15 @@ func (s *CourierSuite) TestEndingReasons() {
 // the giving.
 func (s *CourierSuite) TestAFilledHoleIsHeldToItsValues() {
 	g := siteGame(s.T(), `{
-	  "warded against": {"again": "replace", "effects": [
+	  "warded-against": {"again": "replace", "effects": [
 	    {"on": ["damaged"], "when": [{"type": ["$type"]}], "do": [{"kind": "resistance"}]},
 	    {"on": ["hurt"], "do": [{"kind": "damage", "amount": 2, "type": "$type", "to": "attacker"}]}
 	  ]}
 	}`)
 	s.Empty(g.Check())
-	given(s.T(), g, "warded against", map[string]any{"type": "fire"})
-	_, err := g.Give(&status.GiveInput{ID: "warded against", With: map[string]any{"type": "poisn"}})
-	s.EqualError(err, `warded against: effect 0: "type" cannot be "poisn"`)
+	given(s.T(), g, "warded-against", map[string]any{"type": "fire"})
+	_, err := g.Give(&status.GiveInput{ID: "warded-against", With: map[string]any{"type": "poisn"}})
+	s.EqualError(err, `warded-against: effect 0: "type" cannot be "poisn"`)
 
 	_, err = status.Decode([]byte(`{"again": "replace", "effects": [{"on": ["save"], "do": [{"kind": "save", "to": "holder", "ability": "luck", "dc": 10}]}]}`))
 	s.EqualError(err, `effect 0, do 0 ("save"): ability cannot be "luck"`)
@@ -279,28 +304,30 @@ func (s *CourierSuite) TestAFilledHoleIsHeldToItsValues() {
 	s.False(closed, "what is offered is open")
 }
 
-// "This number if given, else that": an optional name, and steps that are
-// not read when the given number is there.
-func (s *CourierSuite) TestGivenElseDefault() {
-	rage := status.Bonus{AmountFrom: "damage_bonus?",
-		By: &status.Steps{Number: "barbarian_level", Unless: "damage_bonus", Amount: map[int]int{1: 2, 9: 3, 16: 4}}}
-	keen := status.CritRange{From: 19, FromNumber: "crit_from?"}
-	fill := func(numbers map[string]int) []status.Do {
-		out, err := status.Fill([]status.Do{rage, keen}, numbers)
-		s.Require().NoError(err)
-		return out
-	}
-	s.Equal([]status.Do{status.Bonus{Amount: 3}, status.CritRange{From: 19}}, fill(map[string]int{"barbarian_level": 9}), "a barbarian")
-	s.Equal([]status.Do{status.Bonus{Amount: 5}, status.CritRange{From: 18}}, fill(map[string]int{"damage_bonus": 5, "crit_from": 18}),
-		"an NPC given its bonus: no levels read")
-	_, err := status.Fill([]status.Do{rage}, nil)
-	s.EqualError(err, `no number called "barbarian_level"`, "neither given nor a barbarian")
-
-	// The same through the giving, with FillFor.
-	ogre := status.Status{Name: "raging", Given: map[string]any{"damage_bonus": 4}}
-	out, err := status.FillFor(ogre, []status.Do{rage}, nil)
+// Numbers given with the status: a rage's fixed bonus (every giving
+// supplies it) and a keen weapon's crit_from.
+func (s *CourierSuite) TestNumbersFromTheGiving() {
+	rage := status.Bonus{AmountFrom: "damage_bonus"}
+	keen := status.CritRange{From: 20, FromNumber: "crit_from"}
+	ogre := status.Status{Name: "raging", Given: map[string]any{"damage_bonus": 4, "crit_from": 19}}
+	out, err := status.FillFor(ogre, []status.Do{rage, keen}, nil)
 	s.Require().NoError(err)
-	s.Equal([]status.Do{status.Bonus{Amount: 4}}, out)
+	s.Equal([]status.Do{status.Bonus{Amount: 4}, status.CritRange{From: 19}}, out)
+	_, err = status.Fill([]status.Do{keen}, nil)
+	s.EqualError(err, `no number called "crit_from"`)
+}
+
+// A Bonus with both By and AmountFrom adds them: the stepped amount, plus
+// the named number.
+func (s *CourierSuite) TestStepsAndANamedNumberAdd() {
+	both := status.Bonus{AmountFrom: "con_mod", By: &status.Steps{Number: "level", Amount: map[int]int{1: 2, 9: 3}}}
+	out, err := status.Fill([]status.Do{both}, map[string]int{"con_mod": 2, "level": 9})
+	s.Require().NoError(err)
+	s.Equal([]status.Do{status.Bonus{Amount: 5}}, out)
+	floored := status.Bonus{AmountFrom: "dex_mod", AtLeast: new(0), By: &status.Steps{Number: "level", Amount: map[int]int{1: 1}}}
+	out, err = status.Fill([]status.Do{floored}, map[string]int{"dex_mod": -3, "level": 1})
+	s.Require().NoError(err)
+	s.Equal([]status.Do{status.Bonus{Amount: 0}}, out, "the floor comes after both")
 }
 
 // Brutal critical reads the weapon's die from the number the courier
@@ -330,7 +357,7 @@ func (s *CourierSuite) TestTenRoundsFromTheGiving() {
 	}`)
 	s.Empty(g.Check())
 	var barbarian status.Held
-	dos, barbarian, _ := barbarian.Take(given(s.T(), g, "raging", nil))
+	dos, barbarian, _ := took(s.T(), barbarian, given(s.T(), g, "raging", nil))
 	s.Equal([]status.Do{status.Count{Name: "rage", Rounds: 10}}, dos, "the host starts the count")
 	_, barbarian, gone := barbarian.Hear(event(status.Lapsed, facts{status.FacetCount: "other"}))
 	s.Empty(gone)

@@ -59,13 +59,13 @@ func (s *SavedSuite) TestSavedHalfWay() {
 			Facts: facts{status.FacetReach: status.Melee}, Numbers: map[string]int{"damage": damage}})
 		return after
 	}
-	agathys := given(s.T(), s.game, "armor of agathys", map[string]any{"ward": 10, "cold": 10})
+	agathys := given(s.T(), s.game, "armor-of-agathys", map[string]any{"ward": 10, "cold": 10})
 	concentrating := given(s.T(), s.game, "concentrating", map[string]any{"link": "bless#1"})
 	concentrating.Link = "bless#1"
 	warlock := hit(status.Held{agathys, concentrating}, 4)
 
 	data := s.store(warlock)
-	s.JSONEq(`[{"id":"armor of agathys","with":{"cold":10,"ward":10},"have":{"ward":6}},{"id":"concentrating","link":"bless#1","with":{"link":"bless#1"}}]`, string(data))
+	s.JSONEq(`[{"id":"armor-of-agathys","with":{"cold":10,"ward":10},"have":{"ward":6}},{"id":"concentrating","link":"bless#1","with":{"link":"bless#1"}}]`, string(data))
 	warlock = s.restore(s.game, data)
 	s.Equal(6, warlock[0].Resources["ward"].Have, "loaded: ward")
 	s.Equal(10, warlock[0].Resources["ward"].Max, "loaded: of")
@@ -83,13 +83,13 @@ func (s *SavedSuite) TestRefusals() {
 	_, err := status.ToData(status.Status{})
 	s.EqualError(err, "a status with no name cannot be saved")
 
-	_, err = s.game.Load(&status.LoadInput{Saved: status.Data{ID: "armor of agathys",
+	_, err = s.game.Load(&status.LoadInput{Saved: status.Data{ID: "armor-of-agathys",
 		With: map[string]any{"ward": 10, "cold": 10}, Have: map[string]int{"ward": 12}}})
-	s.EqualError(err, `armor of agathys: resource "ward" starts at 12, outside 0 to 10`, "more than its max")
+	s.EqualError(err, `armor-of-agathys: resource "ward" starts at 12, outside 0 to 10`, "more than its max")
 
-	_, err = s.game.Load(&status.LoadInput{Saved: status.Data{ID: "armor of agathys",
+	_, err = s.game.Load(&status.LoadInput{Saved: status.Data{ID: "armor-of-agathys",
 		With: map[string]any{"ward": 10, "cold": 10}, Have: map[string]int{"shield": 1}}})
-	s.EqualError(err, `armor of agathys: saved resource "shield" is not declared`)
+	s.EqualError(err, `armor-of-agathys: saved resource "shield" is not declared`)
 
 	_, err = s.game.Load(&status.LoadInput{Saved: status.Data{ID: "mage armor"}})
 	s.EqualError(err, `no status called "mage armor"`, "gone from the game")
@@ -105,13 +105,13 @@ func (s *SavedSuite) TestMarksHoldWhenTheDefinitionMoves() {
 	const before = `{"again": "replace", "resources": {"uses": {"max": 3, "start": 3}},
 	  "ends": [{"name": "keeps going", "on": ["turn_end"], "unless": ["attack"]}],
 	  "effects": [
-	    {"name": "sneak attack", "on": ["damage"], "once_per": "turn_start", "drain": {"uses": 1}, "do": [{"kind": "bonus", "dice": "1d6"}]}
+	    {"name": "sneak-attack", "on": ["damage"], "once_per": "turn_start", "drain": {"uses": 1}, "do": [{"kind": "bonus", "dice": "1d6"}]}
 	  ]}`
 	const after = `{"again": "replace", "resources": {"uses": {"max": 3, "start": 3}},
 	  "ends": [{"name": "runs out", "on": ["long_rest"]}, {"name": "keeps going", "on": ["turn_end"], "unless": ["attack"]}],
 	  "effects": [
 	    {"name": "steady aim", "on": ["attack"], "once_per": "turn_start", "do": [{"kind": "mode", "toward": "advantage"}]},
-	    {"name": "sneak attack", "on": ["damage"], "once_per": "turn_start", "drain": {"uses": 1}, "do": [{"kind": "bonus", "dice": "1d6"}]}
+	    {"name": "sneak-attack", "on": ["damage"], "once_per": "turn_start", "drain": {"uses": 1}, "do": [{"kind": "bonus", "dice": "1d6"}]}
 	  ]}`
 	game := func(text string) *status.Game {
 		g, err := status.NewGame(&status.GameInput{Site: map[string]json.RawMessage{"cunning": json.RawMessage(text)}})
@@ -123,14 +123,14 @@ func (s *SavedSuite) TestMarksHoldWhenTheDefinitionMoves() {
 	s.Empty(dos)
 	dos, rogue = rogue.Fire(event(status.Damage, nil))
 	s.Equal([]string{"1d6"}, bonusDice(dos))
-	s.Equal(map[string]bool{"once sneak attack": true, "kept keeps going": true}, rogue[0].Marks)
+	s.Equal(map[string]bool{"once sneak-attack": true, "kept keeps going": true}, rogue[0].Marks)
 
 	rogue = s.restore(game(after), s.store(rogue))
 	s.Equal(2, rogue[0].Resources["uses"].Have, "the count holds")
-	s.Equal(map[string]bool{"once sneak attack": true, "kept keeps going": true}, rogue[0].Marks, "the marks hold")
+	s.Equal(map[string]bool{"once sneak-attack": true, "kept keeps going": true}, rogue[0].Marks, "the marks hold")
 
 	dos, rogue = rogue.Fire(event(status.Damage, nil))
-	s.Equal([]string{}, bonusDice(dos), "sneak attack is still spent this turn")
+	s.Equal([]string{}, bonusDice(dos), "sneak-attack is still spent this turn")
 	s.Equal(2, rogue[0].Resources["uses"].Have)
 	dos, _ = rogue.Fire(event(status.Attack, nil))
 	s.Equal(status.ModeAdvantage, rollMode(dos), "the new effect has no mark yet")

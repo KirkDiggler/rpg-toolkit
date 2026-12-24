@@ -32,21 +32,21 @@ func messages(problems []error) []string {
 // A set with one of each thing the check finds.
 func (s *GameCheckSuite) TestEachThingTheCheckFinds() {
 	s.Equal([]string{
-		`battle master: effect 0 offers "trip attack" for "dise", which "battle master" does not have`,
-		`battle master: effect 0 offers "trip attack" at a cost from "battle mastr", which the game does not have`,
-		`battle master: effect 0 offers "riposte", and nothing here hears a yes`,
+		`battle-master: effect 0 offers "trip attack" for "dise", which "battle-master" does not have`,
+		`battle-master: effect 0 offers "trip attack" at a cost from "battle-mastr", which the game does not have`,
+		`battle-master: effect 0 offers "riposte", and nothing here hears a yes`,
 		`bless: effect 0 applies "blesed", which the game does not have`,
 		`bless: effect 0 applies "concentrating" and leaves its $link empty`,
 		`bless: effect 0 applies "concentrating" with "lnik", which it has no hole for`,
 		`bless: effect 0 ends "bane", which the game does not have`,
 		`concentrating: effect 0 asks for a save for "concentration", and nothing here hears the result`,
-		`divine smite: effect 0 works from "spell slot", which the game does not have`,
-		`divine smite: effect 1: unknown fact "slot"`,
-		`divine smite: effect 1 uses "slits", which "spell slots" does not have`,
+		`divine-smite: effect 0 works from "spell-slot", which the game does not have`,
+		`divine-smite: effect 1: unknown fact "slot"`,
+		`divine-smite: effect 1 uses "slits", which "spell-slots" does not have`,
 	}, messages(siteGame(s.T(), benchBroken).Check()))
 }
 
-// Every set the other suites use is sound, but one: the wet match gives
+// Every set the other suites use is sound, but one: the wet-match gives
 // burning without the damage it needs.
 func (s *GameCheckSuite) TestEveryBenchSet() {
 	for name, set := range map[string]string{
@@ -57,7 +57,7 @@ func (s *GameCheckSuite) TestEveryBenchSet() {
 	} {
 		s.Empty(messages(siteGame(s.T(), set).Check()), name)
 	}
-	s.Equal([]string{`wet match: effect 0 applies "burning" and leaves its $damage empty`},
+	s.Equal([]string{`wet-match: effect 0 applies "burning" and leaves its $damage empty`},
 		messages(siteGame(s.T(), benchFires).Check()))
 }
 

@@ -33,7 +33,7 @@ func result(what effects.Value, save effects.Value) effects.Event {
 }
 
 func (s *SavesSuite) TestWolfsBite() {
-	wolf := status.Held{given(s.T(), s.game, "wolf's bite", nil)}
+	wolf := status.Held{given(s.T(), s.game, "wolfs-bite", nil)}
 	s.Equal([]status.AskSave{{To: "target", Ability: status.Str, DC: 11, For: "bite"}},
 		status.Of[status.AskSave](asked(wolf, event(status.Damage, nil))))
 	s.Equal([]status.Do{status.Apply{Status: "prone", To: "saver"}}, asked(wolf, result("bite", status.Failed)), "the squire fails")
@@ -41,13 +41,13 @@ func (s *SavesSuite) TestWolfsBite() {
 }
 
 func (s *SavesSuite) TestBurningHands() {
-	wizard := status.Held{given(s.T(), s.game, "burning hands", map[string]any{"full": 6, "half": 3})}
-	s.Equal([]status.AskSave{{To: "targets", Ability: status.Dex, DC: 13, For: "burning hands"}},
+	wizard := status.Held{given(s.T(), s.game, "burning-hands", map[string]any{"full": 6, "half": 3})}
+	s.Equal([]status.AskSave{{To: "targets", Ability: status.Dex, DC: 13, For: "burning-hands"}},
 		status.Of[status.AskSave](asked(wizard, event(status.Cast, nil))))
-	s.Equal([]status.Do{status.DealDamage{Amount: 6, Type: status.Fire, To: "saver"}}, asked(wizard, result("burning hands", status.Failed)))
-	s.Equal([]status.Do{status.DealDamage{Amount: 3, Type: status.Fire, To: "saver"}}, asked(wizard, result("burning hands", status.Passed)))
+	s.Equal([]status.Do{status.DealDamage{Amount: 6, Type: status.Fire, To: "saver"}}, asked(wizard, result("burning-hands", status.Failed)))
+	s.Equal([]status.Do{status.DealDamage{Amount: 3, Type: status.Fire, To: "saver"}}, asked(wizard, result("burning-hands", status.Passed)))
 
-	barbarian := status.Held{given(s.T(), s.game, "danger sense", nil)}
+	barbarian := status.Held{given(s.T(), s.game, "danger-sense", nil)}
 	s.Equal(status.ModeAdvantage, rollMode(asked(barbarian, event(status.Save, facts{status.FacetAbility: status.Dex}))))
 	ghoul := status.Held{given(s.T(), s.game, "paralyzed", nil)}
 	s.Equal([]status.AutoFail{{}}, status.Of[status.AutoFail](asked(ghoul, event(status.Save, facts{status.FacetAbility: status.Dex}))))

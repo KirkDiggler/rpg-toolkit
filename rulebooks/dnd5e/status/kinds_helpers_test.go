@@ -94,3 +94,11 @@ func rollMode(dos []status.Do) effects.Value {
 
 // effectsSubject is a subject written as a plain word.
 func effectsSubject(word string) effects.Subject { return effects.Subject(word) }
+
+// took is held.Take(st), which must not fail.
+func took(t *testing.T, held status.Held, st status.Status) ([]status.Do, status.Held, []effects.Gone) {
+	t.Helper()
+	dos, after, gone, err := held.Take(st)
+	require.NoError(t, err)
+	return dos, after, gone
+}

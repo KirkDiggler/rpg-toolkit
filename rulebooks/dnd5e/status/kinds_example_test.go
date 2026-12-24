@@ -27,9 +27,9 @@ func (s *HeldTogetherSuite) TestParalyzedAndBlinded() {
 	s.Empty(status.Of[status.AutoFail](asked(held, event(status.Save, facts{status.FacetAbility: status.Wis}))), "wis save does not")
 }
 
-// Rage, bless, giant strength and ray of frost, held together.
+// Rage, bless, giant-strength and ray-of-frost, held together.
 func (s *HeldTogetherSuite) TestBarbarian() {
-	held := holdingFrom(s.T(), benchConditions, "rage", "bless", "giant strength", "ray of frost")
+	held := holdingFrom(s.T(), benchConditions, "rage", "bless", "giant-strength", "ray-of-frost")
 
 	strSave := asked(held, event(status.Save, facts{status.FacetAbility: status.Str}))
 	dexSave := asked(held, event(status.Save, facts{status.FacetAbility: status.Dex}))

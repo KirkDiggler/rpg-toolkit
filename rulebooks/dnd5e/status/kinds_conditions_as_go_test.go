@@ -158,12 +158,12 @@ func (s *ConditionsAsGoSuite) TestBane() {
 	for _, link := range []string{"bane#1", "bane#2"} {
 		b := given(s.T(), s.game, "baned", nil)
 		b.Link = link
-		_, fighter = fighter.Give(b)
+		_, fighter, _ = took(s.T(), fighter, b)
 	}
 	blessed := status.Status{Name: "blessed", Again: effects.Overlap, Effects: []status.Effect{
 		{On: []effects.Subject{status.Attack, status.Save}, Do: []status.Do{status.Bonus{Dice: "1d4"}}},
 	}}
-	_, fighter = fighter.Give(blessed)
+	_, fighter, _ = took(s.T(), fighter, blessed)
 
 	t := status.Tally(status.Of[status.Bonus](asked(fighter, event(status.Attack, nil))))
 	s.Equal([]string{"1d4"}, t.Minus, "two banes overlap: one 1d4 off")

@@ -27,7 +27,7 @@ func (s *OverlapSuite) TestTheOldestCounts() {
 	for _, link := range []string{"bless#1", "bless#2"} {
 		blessed := given(s.T(), g, "blessed", nil)
 		blessed.Link = link
-		_, fighter = fighter.Give(blessed)
+		_, fighter, _ = took(s.T(), fighter, blessed)
 	}
 	attack := effects.Event{Subject: status.Attack}
 

@@ -51,19 +51,19 @@ const benchBurning = `{"again": "replace",
 //
 // Statuses that give statuses.
 const benchBook = `{
-  "coward's buckler": {"again": "replace", "effects": [
-    {"on": ["turn_start"], "do": [{"kind": "apply", "status": "guard up", "to": "holder"}]}
+  "cowards-buckler": {"again": "replace", "effects": [
+    {"on": ["turn_start"], "do": [{"kind": "apply", "status": "guard-up", "to": "holder"}]}
   ]},
-  "guard up": {"again": "replace", "ends": [{"on": ["attack"]}], "effects": [
+  "guard-up": {"again": "replace", "ends": [{"on": ["attack"]}], "effects": [
     {"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 2}]}
   ]},
-  "rusty blade": {"again": "replace", "effects": [
+  "rusty-blade": {"again": "replace", "effects": [
     {"on": ["damage"], "do": [{"kind": "apply", "status": "bleeding", "to": "target"}]}
   ]},
   "bleeding": {"again": "stack", "effects": [
     {"on": ["turn_start"], "do": [{"kind": "damage", "amount": 1, "type": "slashing", "to": "holder"}]}
   ]},
-  "wolf's bite": {"again": "replace", "effects": [
+  "wolfs-bite": {"again": "replace", "effects": [
     {"on": ["damage"], "do": [{"kind": "apply", "status": "prone", "to": "target"}]}
   ]},
   "prone": {"again": "replace", "ends": [{"on": ["stood_up"]}], "effects": [
@@ -76,23 +76,23 @@ const benchBook = `{
 // benchFires is from the bench's apply_test.go.
 //
 // Burning with holes, and three things that set a creature alight, each in
-// its own way. The flame tongue's own hole is filled when the sword is
+// its own way. The flame-tongue's own hole is filled when the sword is
 // given, and passes straight through to the burning it applies.
 const benchFires = `{
   "burning": {"again": "replace", "resources": {"turns": {"max": "$turns", "start": "$turns"}}, "ends_when_empty": ["turns"], "effects": [
     {"on": ["turn_start"], "drain": {"turns": 1},
      "do": [{"kind": "damage", "amount": "$damage", "type": "fire", "to": "holder"}]}
   ]},
-  "alchemist's fire": {"again": "replace", "effects": [
+  "alchemists-fire": {"again": "replace", "effects": [
     {"on": ["damage"], "do": [{"kind": "apply", "status": "burning", "to": "target", "with": {"turns": 2, "damage": 1}}]}
   ]},
-  "dragon's breath": {"again": "replace", "effects": [
+  "dragons-breath": {"again": "replace", "effects": [
     {"on": ["damage"], "do": [{"kind": "apply", "status": "burning", "to": "target", "with": {"turns": 3, "damage": 5}}]}
   ]},
-  "flame tongue": {"again": "replace", "effects": [
+  "flame-tongue": {"again": "replace", "effects": [
     {"on": ["damage"], "do": [{"kind": "apply", "status": "burning", "to": "target", "with": {"turns": 1, "damage": "$heat"}}]}
   ]},
-  "wet match": {"again": "replace", "effects": [
+  "wet-match": {"again": "replace", "effects": [
     {"on": ["damage"], "do": [{"kind": "apply", "status": "burning", "to": "target", "with": {"turns": 1}}]}
   ]}
 }`
@@ -110,7 +110,7 @@ const benchEndings = `{
   "exhaustion": {"again": "stack", "effects": [
     {"on": ["check"], "do": [{"kind": "mode", "toward": "disadvantage"}]}
   ]},
-  "calm emotions": {"again": "replace", "effects": [
+  "calm-emotions": {"again": "replace", "effects": [
     {"on": ["cast"], "do": [{"kind": "end", "status": "frenzy", "to": "target"}]}
   ]}
 }`
@@ -120,9 +120,9 @@ const benchEndings = `{
 // The holder chooses. An effect offers; the answer comes back as an event;
 // another effect of the same status spends and does, if the answer was yes.
 const benchChoices = `{
-  "battle master": {"again": "replace", "resources": {"dice": {"max": "$dice", "start": "$dice"}}, "effects": [
+  "battle-master": {"again": "replace", "resources": {"dice": {"max": "$dice", "start": "$dice"}}, "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"]}],
-     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"battle master": {"dice": 1}}}]},
+     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"battle-master": {"dice": 1}}}]},
     {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}],
      "do": [{"kind": "bonus", "dice": "1d8"},
             {"kind": "save", "to": "target", "ability": "str", "dc": "$dc", "for": "trip attack"}]},
@@ -133,13 +133,13 @@ const benchChoices = `{
   "prone": {"again": "replace", "effects": [
     {"on": ["attacked"], "when": [{"reach": ["melee"]}], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
-  "bardic inspiration": {"again": "replace", "resources": {"uses": {"max": "$uses", "start": "$uses"}}, "effects": [
+  "bardic-inspiration": {"again": "replace", "resources": {"uses": {"max": "$uses", "start": "$uses"}}, "effects": [
     {"on": ["inspire"], "drain": {"uses": 1},
      "do": [{"kind": "apply", "status": "inspired", "to": "target", "with": {"die": "$die"}}]}
   ]},
   "inspired": {"again": "replace", "resources": {"die": {"max": 1, "start": 1}}, "ends_when_empty": ["die"], "effects": [
-    {"on": ["attack", "check", "save"], "do": [{"kind": "offer", "to": "holder", "for": "bardic inspiration"}]},
-    {"on": ["choice"], "when": [{"for": ["bardic inspiration"], "choice": ["yes"]}], "drain": {"die": 1},
+    {"on": ["attack", "check", "save"], "do": [{"kind": "offer", "to": "holder", "for": "bardic-inspiration"}]},
+    {"on": ["choice"], "when": [{"for": ["bardic-inspiration"], "choice": ["yes"]}], "drain": {"die": 1},
      "do": [{"kind": "bonus", "dice": "$die"}]}
   ]}
 }`
@@ -148,10 +148,10 @@ const benchChoices = `{
 //
 // A book with one of each thing Compile finds.
 const benchBroken = `{
-  "spell slots": {"again": "replace", "resources": {"slots": {"max": 2, "start": 2}}},
-  "divine smite": {"again": "replace", "effects": [
-    {"on": ["damage"], "from": "spell slot", "drain": {"slots": 1}},
-    {"on": ["damage"], "from": "spell slots", "when": [{"slot": ["some"]}], "drain": {"slits": 1}}
+  "spell-slots": {"again": "replace", "resources": {"slots": {"max": 2, "start": 2}}},
+  "divine-smite": {"again": "replace", "effects": [
+    {"on": ["damage"], "from": "spell-slot", "drain": {"slots": 1}},
+    {"on": ["damage"], "from": "spell-slots", "when": [{"slot": ["some"]}], "drain": {"slits": 1}}
   ]},
   "bless": {"again": "replace", "effects": [{"on": ["cast"], "do": [
     {"kind": "apply", "status": "blesed"},
@@ -163,8 +163,8 @@ const benchBroken = `{
     {"on": ["save_result"], "when": [{"for": ["concentraton"], "save": ["failed"]}]},
     {"on": ["ends"], "do": [{"kind": "end", "link": "$link"}]}
   ]},
-  "battle master": {"again": "replace", "resources": {"dice": {"max": 2, "start": 2}}, "effects": [
-    {"on": ["damage"], "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"battle mastr": {"dice": 1}, "battle master": {"dise": 1}}},
+  "battle-master": {"again": "replace", "resources": {"dice": {"max": 2, "start": 2}}, "effects": [
+    {"on": ["damage"], "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"battle-mastr": {"dice": 1}, "battle-master": {"dise": 1}}},
                               {"kind": "offer", "to": "holder", "for": "riposte"}]},
     {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}], "drain": {"dice": 2}}
   ]}
@@ -219,10 +219,10 @@ const benchConditions = `{
   "bless": {"again": "replace", "effects": [
     {"on": ["attack", "save"], "do": [{"kind": "bonus", "dice": "1d4"}]}
   ]},
-  "giant strength": {"again": "replace", "effects": [
+  "giant-strength": {"again": "replace", "effects": [
     {"on": ["ability_score"], "when": [{"ability": ["str"]}], "do": [{"kind": "bonus", "amount": 2}]}
   ]},
-  "ray of frost": {"again": "replace", "effects": [
+  "ray-of-frost": {"again": "replace", "effects": [
     {"on": ["speed"], "do": [{"kind": "bonus", "amount": -10}]}
   ]},
   "archery": {"again": "replace", "effects": [
@@ -232,8 +232,8 @@ const benchConditions = `{
     {"on": ["damage"], "when": [{"reach": ["melee"], "hands": ["one"], "other_hand": ["empty", "shield"]}],
      "do": [{"kind": "bonus", "amount": 2}]}
   ]},
-  "sneak attack": {"again": "replace", "effects": [
-    {"name": "sneak attack", "on": ["damage"], "once_per": "turn_start",
+  "sneak-attack": {"again": "replace", "effects": [
+    {"name": "sneak-attack", "on": ["damage"], "once_per": "turn_start",
      "when": [{"finesse": ["yes"], "mode": ["advantage"]},
               {"reach": ["ranged"], "mode": ["advantage"]},
               {"finesse": ["yes"], "enemy_beside_target": ["yes"], "mode": ["advantage", "normal"]},
@@ -258,7 +258,7 @@ const benchArmorOfAgathysTemplate = `{"again": "replace",
 
 // benchRageDamageTemplate is from the bench's give_test.go.
 //
-// Rage and sneak attack, with the one number that grows by level as a hole.
+// Rage and sneak-attack, with the one number that grows by level as a hole.
 const benchRageDamageTemplate = `{"again": "replace", "effects": [
   {"on": ["damage"], "when": [{"reach": ["melee"], "ability": ["str"]}],
    "do": [{"kind": "bonus", "amount": "$rage_damage"}]}
@@ -275,13 +275,13 @@ const benchSneakAttackTemplate = `{"again": "replace", "effects": [
 // Four statuses that used a resource only to remember something, written
 // with lifecycle rules: nothing is paid, and none of them has a pool.
 //
-//	sneak attack    was a pool of 1, drained by the bonus, filled at turn start
+//	sneak-attack    was a pool of 1, drained by the bonus, filled at turn start
 //	rage            was two pools: "continuation", and "raging" to run out
 //	dodging         was a pool of 1, drained at turn start so it would end
 //	concentrating   was a pool of 1, drained by a failed save so it would end
 const benchLifecycle = `{
-  "sneak attack": {"again": "replace", "effects": [
-    {"name": "sneak attack", "on": ["damage"], "when": [{"finesse": ["yes"]}], "once_per": "turn_start",
+  "sneak-attack": {"again": "replace", "effects": [
+    {"name": "sneak-attack", "on": ["damage"], "when": [{"finesse": ["yes"]}], "once_per": "turn_start",
      "do": [{"kind": "bonus", "dice": "1d6"}]}
   ]},
   "rage": {"again": "replace", "ends": [{"name": "keeps going", "on": ["turn_end"], "unless": ["attack", "hurt"]}], "effects": [
@@ -304,14 +304,14 @@ const benchLifecycle = `{
 // once luck is empty. The attack that spends the last luck is normal: a
 // when sees the pool as it was when the event arrived.
 const benchPooled = `{
-  "battle master": {"again": "replace", "resources": {"dice": {"max": 1, "start": 1}}, "effects": [
+  "battle-master": {"again": "replace", "resources": {"dice": {"max": 1, "start": 1}}, "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"], "dice": ["some"]}],
-     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"battle master": {"dice": 1}}}]},
+     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"battle-master": {"dice": 1}}}]},
     {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}],
      "do": [{"kind": "bonus", "dice": "1d8"}]},
     {"on": ["short_rest"], "fill": {"dice": "all"}}
   ]},
-  "coward's buckler": {"again": "replace", "resources": {"guard": {"max": 1, "start": 1}}, "effects": [
+  "cowards-buckler": {"again": "replace", "resources": {"guard": {"max": 1, "start": 1}}, "effects": [
     {"on": ["armor_class"], "when": [{"guard": ["some"]}], "do": [{"kind": "bonus", "amount": 2}]},
     {"on": ["attack"], "drain": {"guard": "all"}},
     {"on": ["turn_start"], "fill": {"guard": "all"}}
@@ -325,26 +325,26 @@ const benchPooled = `{
 // benchReactions is from the bench's reaction_test.go.
 //
 // Shield costs the reaction and a spell slot when its holder is hit, and
-// may turn that hit into a miss. An opportunity attack costs the reaction,
+// may turn that hit into a miss. An opportunity-attack costs the reaction,
 // when someone leaves the holder's reach. The bench held a "turn" status
 // with an action and a reaction, filled at turn start; here "turn" is the
 // reserved name of the sheet's own economy (status.TurnCost), priced by the
 // courier, and no status holds it.
 const benchReactions = `{
-  "spell slots": {"again": "replace", "resources": {"slots": {"max": "$slots", "start": "$slots"}}},
+  "spell-slots": {"again": "replace", "resources": {"slots": {"max": "$slots", "start": "$slots"}}},
   "shield": {"again": "replace", "effects": [
     {"on": ["hit"],
-     "do": [{"kind": "offer", "to": "holder", "for": "shield", "costs": {"turn": {"reaction": 1}, "spell slots": {"slots": 1}}}]},
+     "do": [{"kind": "offer", "to": "holder", "for": "shield", "costs": {"turn": {"reaction": 1}, "spell-slots": {"slots": 1}}}]},
     {"on": ["choice"], "when": [{"for": ["shield"], "choice": ["yes"]}],
      "do": [{"kind": "apply", "status": "shielded", "to": "holder"}]}
   ]},
   "shielded": {"again": "replace", "ends": [{"on": ["turn_start"]}], "effects": [
     {"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 5}]}
   ]},
-  "opportunity attack": {"again": "replace", "effects": [
+  "opportunity-attack": {"again": "replace", "effects": [
     {"on": ["left_reach"],
-     "do": [{"kind": "offer", "to": "holder", "for": "opportunity attack", "costs": {"turn": {"reaction": 1}}}]},
-    {"on": ["choice"], "when": [{"for": ["opportunity attack"], "choice": ["yes"]}],
+     "do": [{"kind": "offer", "to": "holder", "for": "opportunity-attack", "costs": {"turn": {"reaction": 1}}}]},
+    {"on": ["choice"], "when": [{"for": ["opportunity-attack"], "choice": ["yes"]}],
      "do": [{"kind": "strike", "to": "mover"}]}
   ]}
 }`
@@ -365,15 +365,15 @@ const benchFight = `{
     {"on": ["hurt"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "concentration"}]},
     {"on": ["ends"], "do": [{"kind": "end", "link": "$link", "to": "everyone"}]}
   ]},
-  "sneak attack": {"again": "replace", "effects": [
-    {"name": "sneak attack", "on": ["damage"], "once_per": "turn_start",
+  "sneak-attack": {"again": "replace", "effects": [
+    {"name": "sneak-attack", "on": ["damage"], "once_per": "turn_start",
      "when": [{"finesse": ["yes"], "mode": ["advantage"]},
               {"finesse": ["yes"], "enemy_beside_target": ["yes"], "mode": ["advantage", "normal"]}],
      "do": [{"kind": "bonus", "dice": "1d6"}]}
   ]},
-  "battle master": {"again": "replace", "resources": {"dice": {"max": "$dice", "start": "$dice"}}, "effects": [
+  "battle-master": {"again": "replace", "resources": {"dice": {"max": "$dice", "start": "$dice"}}, "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"], "dice": ["some"]}],
-     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"battle master": {"dice": 1}}}]},
+     "do": [{"kind": "offer", "to": "holder", "for": "trip attack", "costs": {"battle-master": {"dice": 1}}}]},
     {"on": ["choice"], "when": [{"for": ["trip attack"], "choice": ["yes"]}],
      "do": [{"kind": "bonus", "dice": "1d8"},
             {"kind": "save", "to": "target", "ability": "str", "dc": "$dc", "for": "trip attack"}]},
@@ -390,7 +390,7 @@ const benchFight = `{
 //
 // Statuses saved half-way through and loaded again.
 const benchStored = `{
-  "armor of agathys": {"again": "replace", "resources": {"ward": {"max": "$ward", "start": "$ward"}}, "ends_when_empty": ["ward"], "effects": [
+  "armor-of-agathys": {"again": "replace", "resources": {"ward": {"max": "$ward", "start": "$ward"}}, "ends_when_empty": ["ward"], "effects": [
     {"on": ["hurt"], "when": [{"reach": ["melee"]}],
      "do": [{"kind": "damage", "amount": "$cold", "type": "cold", "to": "attacker"}]},
     {"on": ["hurt"], "drain": {"ward": "damage"}}
@@ -408,7 +408,7 @@ const benchStored = `{
 // Saves that change things. An effect asks for a save; the result comes
 // back as an event; another effect of the same status goes on from it.
 const benchSaves = `{
-  "wolf's bite": {"again": "replace", "effects": [
+  "wolfs-bite": {"again": "replace", "effects": [
     {"on": ["damage"], "do": [{"kind": "save", "to": "target", "ability": "str", "dc": 11, "for": "bite"}]},
     {"on": ["save_result"], "when": [{"for": ["bite"], "save": ["failed"]}],
      "do": [{"kind": "apply", "status": "prone", "to": "saver"}]}
@@ -416,14 +416,14 @@ const benchSaves = `{
   "prone": {"again": "replace", "effects": [
     {"on": ["attacked"], "when": [{"reach": ["melee"]}], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
-  "burning hands": {"again": "replace", "effects": [
-    {"on": ["cast"], "do": [{"kind": "save", "to": "targets", "ability": "dex", "dc": 13, "for": "burning hands"}]},
-    {"on": ["save_result"], "when": [{"for": ["burning hands"], "save": ["failed"]}],
+  "burning-hands": {"again": "replace", "effects": [
+    {"on": ["cast"], "do": [{"kind": "save", "to": "targets", "ability": "dex", "dc": 13, "for": "burning-hands"}]},
+    {"on": ["save_result"], "when": [{"for": ["burning-hands"], "save": ["failed"]}],
      "do": [{"kind": "damage", "amount": "$full", "type": "fire", "to": "saver"}]},
-    {"on": ["save_result"], "when": [{"for": ["burning hands"], "save": ["passed"]}],
+    {"on": ["save_result"], "when": [{"for": ["burning-hands"], "save": ["passed"]}],
      "do": [{"kind": "damage", "amount": "$half", "type": "fire", "to": "saver"}]}
   ]},
-  "danger sense": {"again": "replace", "effects": [
+  "danger-sense": {"again": "replace", "effects": [
     {"on": ["save"], "when": [{"ability": ["dex"]}], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
   "paralyzed": {"again": "replace", "effects": [
@@ -444,17 +444,17 @@ const benchSaves = `{
 // smite and a spell each have effects that work "from" it: they drain it,
 // and their whens read it, as if it were their own.
 const benchShared = `{
-  "spell slots": {"again": "replace", "resources": {"slots": {"max": "$slots", "start": "$slots"}}, "effects": [
+  "spell-slots": {"again": "replace", "resources": {"slots": {"max": "$slots", "start": "$slots"}}, "effects": [
     {"on": ["long_rest"], "fill": {"slots": "all"}}
   ]},
-  "divine smite": {"again": "replace", "effects": [
-    {"on": ["damage"], "from": "spell slots", "when": [{"weapon": ["yes"], "slots": ["some"]}],
-     "do": [{"kind": "offer", "to": "holder", "for": "divine smite", "costs": {"spell slots": {"slots": 1}}}]},
-    {"on": ["choice"], "when": [{"for": ["divine smite"], "choice": ["yes"]}],
+  "divine-smite": {"again": "replace", "effects": [
+    {"on": ["damage"], "from": "spell-slots", "when": [{"weapon": ["yes"], "slots": ["some"]}],
+     "do": [{"kind": "offer", "to": "holder", "for": "divine-smite", "costs": {"spell-slots": {"slots": 1}}}]},
+    {"on": ["choice"], "when": [{"for": ["divine-smite"], "choice": ["yes"]}],
      "do": [{"kind": "bonus", "dice": "2d8"}]}
   ]},
-  "shield of faith": {"again": "replace", "effects": [
-    {"on": ["cast"], "from": "spell slots", "drain": {"slots": 1},
+  "shield-of-faith": {"again": "replace", "effects": [
+    {"on": ["cast"], "from": "spell-slots", "drain": {"slots": 1},
      "do": [{"kind": "apply", "status": "shielded", "to": "holder"}]}
   ]},
   "shielded": {"again": "replace", "effects": [
@@ -473,38 +473,38 @@ const benchSurvey = `{
   "defense": {"again": "replace", "effects": [
     {"on": ["armor_class"], "when": [{"armored": ["yes"]}], "do": [{"kind": "bonus", "amount": 1}]}
   ]},
-  "shield of faith": {"again": "replace", "effects": [
+  "shield-of-faith": {"again": "replace", "effects": [
     {"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 2}]}
   ]},
-  "danger sense": {"again": "replace", "effects": [
+  "danger-sense": {"again": "replace", "effects": [
     {"on": ["save"], "when": [{"ability": ["dex"], "seen": ["yes"]}], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
-  "hunter's mark": {"again": "replace", "effects": [
+  "hunters-mark": {"again": "replace", "effects": [
     {"on": ["damage"], "when": [{"target_marked": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d6"}]}
   ]},
-  "colossus slayer": {"again": "replace", "effects": [
-    {"name": "colossus slayer", "on": ["damage"], "when": [{"weapon": ["yes"], "target_hurt": ["yes"]}], "once_per": "turn_start",
+  "colossus-slayer": {"again": "replace", "effects": [
+    {"name": "colossus-slayer", "on": ["damage"], "when": [{"weapon": ["yes"], "target_hurt": ["yes"]}], "once_per": "turn_start",
      "do": [{"kind": "bonus", "dice": "1d8"}]}
   ]},
-  "divine favor": {"again": "replace", "effects": [
+  "divine-favor": {"again": "replace", "effects": [
     {"on": ["damage"], "when": [{"weapon": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d4"}]}
   ]},
   "dodging": {"again": "replace", "ends": [{"on": ["turn_start"]}], "effects": [
     {"on": ["attacked"], "when": [{"seen": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]},
     {"on": ["save"], "when": [{"ability": ["dex"]}], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
-  "guiding bolt's mark": {"again": "replace", "ends": [{"on": ["attacked"]}], "effects": [
+  "guiding-bolts-mark": {"again": "replace", "ends": [{"on": ["attacked"]}], "effects": [
     {"on": ["attacked"], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
-  "stormcaller's ring": {"again": "replace", "resources": {"charge": {"max": 1, "start": 0}}, "effects": [
+  "stormcallers-ring": {"again": "replace", "resources": {"charge": {"max": 1, "start": 0}}, "effects": [
     {"on": ["damaged"], "when": [{"type": ["lightning"]}], "do": [{"kind": "resistance"}]},
     {"on": ["hurt"], "when": [{"type": ["lightning"]}], "fill": {"charge": 1}},
     {"on": ["damage"], "drain": {"charge": 1}, "do": [{"kind": "bonus", "dice": "1d8"}]}
   ]},
-  "pack tactics": {"again": "replace", "effects": [
+  "pack-tactics": {"again": "replace", "effects": [
     {"on": ["attack"], "when": [{"ally_beside_target": ["yes"]}], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
-  "coward's buckler": {"again": "replace", "ends": [{"on": ["attack"]}], "effects": [
+  "cowards-buckler": {"again": "replace", "ends": [{"on": ["attack"]}], "effects": [
     {"on": ["armor_class"], "do": [{"kind": "bonus", "amount": 2}]}
   ]}
 }`

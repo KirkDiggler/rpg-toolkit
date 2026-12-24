@@ -26,12 +26,12 @@ func (s *PoolSuite) SetupTest() {
 	s.game = siteGame(s.T(), benchPooled)
 }
 
-// The battle master is offered a trip only while it has a die. Paying is
+// The battle-master is offered a trip only while it has a die. Paying is
 // the courier's; the suite pays by hand.
 func (s *PoolSuite) TestOfferedOnlyWithADie() {
-	fighter := status.Held{given(s.T(), s.game, "battle master", nil)}
+	fighter := status.Held{given(s.T(), s.game, "battle-master", nil)}
 	hit := event(status.Damage, facts{status.FacetWeapon: status.Yes})
-	trip := status.Offer{To: "holder", For: "trip attack", Costs: effects.Cost{"battle master": {"dice": 1}}}
+	trip := status.Offer{To: "holder", For: "trip attack", Costs: effects.Cost{"battle-master": {"dice": 1}}}
 
 	dos, fighter := fighter.Fire(hit)
 	s.Equal([]status.Offer{trip}, status.Of[status.Offer](dos), "with a die")
@@ -40,7 +40,7 @@ func (s *PoolSuite) TestOfferedOnlyWithADie() {
 	dos, fighter = fighter.Fire(event(status.Choice, facts{status.FacetFor: "trip attack", status.FacetChoice: status.Yes}))
 	s.Equal([]string{"1d8"}, bonusDice(dos))
 
-	s.Equal([]status.Answer{{Status: "battle master", State: effects.DoesNotApply, Why: "dice is 0, not some", Do: []status.Do{trip}}},
+	s.Equal([]status.Answer{{Status: "battle-master", State: effects.DoesNotApply, Why: "dice is 0, not some", Do: []status.Do{trip}}},
 		fighter.Ask(hit), "with none: says why")
 	dos, _ = fighter.Fire(hit)
 	s.Empty(dos, "with none")
@@ -48,12 +48,12 @@ func (s *PoolSuite) TestOfferedOnlyWithADie() {
 
 // The squire's buckler adds 2 until it attacks, and comes back next turn.
 func (s *PoolSuite) TestCowardsBuckler() {
-	squire := status.Held{given(s.T(), s.game, "coward's buckler", nil)}
+	squire := status.Held{given(s.T(), s.game, "cowards-buckler", nil)}
 	ac := func() int { return bonusAmount(asked(squire, event(status.ArmorClass, nil))) }
 	s.Equal(2, ac(), "the squire's armor class")
 	_, squire = squire.Fire(event(status.Attack, nil))
 	s.Equal(0, ac(), "after attacking")
-	s.Equal([]string{"coward's buckler"}, heldNames(squire), "still holds")
+	s.Equal([]string{"cowards-buckler"}, heldNames(squire), "still holds")
 	_, squire = squire.Fire(event(status.TurnStart, nil))
 	s.Equal(2, ac(), "next turn")
 }

@@ -19,7 +19,7 @@ type ClassesSuite struct{ suite.Suite }
 func TestClassesSuite(t *testing.T) { suite.Run(t, new(ClassesSuite)) }
 
 func (s *ClassesSuite) TestWhichFeaturesApply() {
-	held := holdingFrom(s.T(), benchConditions, "rage", "archery", "dueling", "sneak attack")
+	held := holdingFrom(s.T(), benchConditions, "rage", "archery", "dueling", "sneak-attack")
 
 	for _, x := range []struct {
 		name   string
@@ -31,18 +31,18 @@ func (s *ClassesSuite) TestWhichFeaturesApply() {
 			status.FacetHands: status.Two, status.FacetMode: status.ModeNormal, status.FacetEnemyBesideTarget: status.No}), 2, []string{}},
 		{"longbow attack", event(status.Attack, facts{status.FacetReach: status.Ranged, status.FacetAbility: status.Dex,
 			status.FacetHands: status.Two}), 2, []string{}},
-		// Advantage on the attack: sneak attack.
+		// Advantage on the attack: sneak-attack.
 		{"longbow damage, advantage", event(status.Damage, facts{status.FacetReach: status.Ranged, status.FacetAbility: status.Dex,
 			status.FacetHands: status.Two, status.FacetMode: status.ModeAdvantage, status.FacetEnemyBesideTarget: status.No}), 0, []string{"1d6"}},
-		// Dueling accepts a shield; another enemy beside the target gives sneak attack.
+		// Dueling accepts a shield; another enemy beside the target gives sneak-attack.
 		{"rapier and shield damage, enemy beside", event(status.Damage, facts{status.FacetReach: status.Melee, status.FacetAbility: status.Dex,
 			status.FacetFinesse: status.Yes, status.FacetHands: status.One, status.FacetOtherHand: status.Shield,
 			status.FacetMode: status.ModeNormal, status.FacetEnemyBesideTarget: status.Yes}), 2, []string{"1d6"}},
-		// Dueling refuses a second weapon; alone and no advantage: no sneak attack.
+		// Dueling refuses a second weapon; alone and no advantage: no sneak-attack.
 		{"rapier and dagger damage, alone", event(status.Damage, facts{status.FacetReach: status.Melee, status.FacetAbility: status.Dex,
 			status.FacetFinesse: status.Yes, status.FacetHands: status.One, status.FacetOtherHand: status.Weapon,
 			status.FacetMode: status.ModeNormal, status.FacetEnemyBesideTarget: status.No}), 0, []string{}},
-		// Every one of the four targets holds; sneak attack still pays once.
+		// Every one of the four targets holds; sneak-attack still pays once.
 		{"thrown dagger damage, advantage and enemy beside", event(status.Damage, facts{status.FacetReach: status.Ranged,
 			status.FacetAbility: status.Dex, status.FacetFinesse: status.Yes, status.FacetHands: status.One,
 			status.FacetOtherHand: status.Empty, status.FacetMode: status.ModeAdvantage, status.FacetEnemyBesideTarget: status.Yes}), 0, []string{"1d6"}},

@@ -238,17 +238,17 @@ func (s *WordsSuite) TestKindsOnTheWrongEvent() {
 	      {"kind": "leave_at", "hp": 1}, {"kind": "become", "armor_class": 12}, {"kind": "resistance"}, {"kind": "reroll", "below": 2}, {"kind": "compelled", "word": "flee"}]},
 	    {"on": ["damage"], "do": [{"kind": "crit_range", "from": 19}, {"kind": "show", "does": "dnd5e:activities:sleeping"}]}
 	  ]},
-	  "steps on questions": {"again": "replace", "effects": [
+	  "steps-on-questions": {"again": "replace", "effects": [
 	    {"on": ["armor_class", "can"], "do": [{"kind": "heal", "amount": 1}]},
 	    {"on": ["appearance"], "do": [{"kind": "show", "screen": "fade_out"}]},
 	    {"on": ["weapon"], "do": [{"kind": "cancel"}]}
 	  ]},
-	  "answers on ends": {"again": "replace", "effects": [
+	  "answers-on-ends": {"again": "replace", "effects": [
 	    {"on": ["ends"], "do": [{"kind": "mode", "toward": "advantage"}, {"kind": "apply", "status": "misplaced", "to": "holder"}]}
 	  ]}
 	}`)
 	s.Equal([]string{
-		`answers on ends: effect 0: a mode is an answer, and "ends" asks nothing`,
+		`answers-on-ends: effect 0: a mode is an answer, and "ends" asks nothing`,
 		`misplaced: effect 0: a base answers only "armor_class", not "attack"`,
 		`misplaced: effect 0: a cannot answers only "can", not "attack"`,
 		`misplaced: effect 0: a use answers only "weapon", not "attack"`,
@@ -259,10 +259,10 @@ func (s *WordsSuite) TestKindsOnTheWrongEvent() {
 		`misplaced: effect 0: a compelled answers only "sheet", not "attack"`,
 		`misplaced: effect 1: a crit_range answers only "attack", not "damage"`,
 		`misplaced: effect 1: a show with does or drawn answers only "appearance", not "damage"`,
-		`steps on questions: effect 0: a heal is a step, and "armor_class" is a question that carries out none`,
-		`steps on questions: effect 0: a heal is a step, and "can" is a question that carries out none`,
-		`steps on questions: effect 1: a show is a step, and "appearance" is a question that carries out none`,
-		`steps on questions: effect 2: a cancel is a step, and "weapon" is a question that carries out none`,
+		`steps-on-questions: effect 0: a heal is a step, and "armor_class" is a question that carries out none`,
+		`steps-on-questions: effect 0: a heal is a step, and "can" is a question that carries out none`,
+		`steps-on-questions: effect 1: a show is a step, and "appearance" is a question that carries out none`,
+		`steps-on-questions: effect 2: a cancel is a step, and "weapon" is a question that carries out none`,
 	}, messages(g.Check()))
 }
 

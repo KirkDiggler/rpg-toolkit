@@ -36,7 +36,7 @@ func (s *LifecycleSuite) TestTheSetIsSound() {
 
 // Sneak attack's once per turn survives a save and a load.
 func (s *LifecycleSuite) TestSneakAttackSavedAndLoaded() {
-	rogue := s.hold("sneak attack")
+	rogue := s.hold("sneak-attack")
 	hit := func() []string {
 		dos, after := rogue.Fire(event(status.Damage, facts{status.FacetFinesse: status.Yes}))
 		rogue = after
@@ -49,7 +49,7 @@ func (s *LifecycleSuite) TestSneakAttackSavedAndLoaded() {
 	s.Require().NoError(err)
 	data, err := json.Marshal(saved)
 	s.Require().NoError(err)
-	s.JSONEq(`{"id":"sneak attack","with":{"link":"bless#1"},"marks":["once sneak attack"]}`, string(data))
+	s.JSONEq(`{"id":"sneak-attack","with":{"link":"bless#1"},"marks":["once sneak-attack"]}`, string(data))
 
 	loaded, err := s.game.Load(&status.LoadInput{Saved: saved})
 	s.Require().NoError(err)

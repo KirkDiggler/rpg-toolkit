@@ -21,7 +21,7 @@ func TestDosSuite(t *testing.T) { suite.Run(t, new(DosSuite)) }
 var everyDo = []Do{
 	Mode{Toward: ModeAdvantage},
 	Bonus{Amount: 1, Dice: "1d4", AmountFrom: "con_mod", By: &Steps{Number: "level", Amount: map[int]int{1: 2},
-		Dice: map[int]string{1: "1d6"}, Count: map[int]int{9: 1}, Unless: "damage_bonus"}, AtLeast: new(0), DieFrom: "weapon_die", Count: 1,
+		Dice: map[int]string{1: "1d6"}, Count: map[int]int{9: 1}}, AtLeast: new(0), DieFrom: "weapon_die", Count: 1,
 		Subtract: true, Type: Radiant, NoCrit: true},
 	Resistance{}, Immunity{}, Vulnerability{}, AutoFail{},
 	Become{ArmorClass: 13, Weapon: effects.Facts{FacetReach: Melee}, Damage: 4},
@@ -40,13 +40,13 @@ var everyDo = []Do{
 	Cannot{What: []effects.Value{CanMove, CanUnequip}},
 	Base{Amount: 10, AmountFrom: []string{"dex_mod", "con_mod"}},
 	Use{Ability: []effects.Value{Dex}, Dice: "1d8", DiceBy: &Steps{Number: "monk_level", Dice: map[int]string{1: "1d4"}}, Magical: true},
-	CritRange{From: 19, FromNumber: "crit_from?"},
+	CritRange{From: 19, FromNumber: "crit_from"},
 	LeaveAt{HP: 1},
 	Heal{Amount: 3, AmountFrom: "con_mod"},
 	Pass{Rounds: 5},
 	Relocate{To: "cells"},
 	Compelled{Word: "flee", By: "$giver"},
-	Count{Name: "rage", Rounds: 10, RoundsFrom: "rounds?"},
+	Count{Name: "rage", Rounds: 10, RoundsFrom: "rounds"},
 }
 
 func (s *DosSuite) TestEveryKindIsSampled() {

@@ -25,7 +25,7 @@ func (s *WalkSuite) TestOneAttack() {
 		status.FacetHands: status.One, status.FacetOtherHand: status.Empty}
 
 	walk := func(ogre status.Held) (mode string, dice []string) {
-		rogue := holdingFrom(s.T(), benchConditions, "blinded", "sneak attack")
+		rogue := holdingFrom(s.T(), benchConditions, "blinded", "sneak-attack")
 
 		// 1. The attack fires. Each creature hears it from its own side.
 		a, rogue := rogue.Fire(event(status.Attack, rapier))
@@ -51,10 +51,10 @@ func (s *WalkSuite) TestOneAttack() {
 // Sneak attack is once per turn: twice in one turn, then once in the next.
 // The mark is kept under the effect's name.
 func (s *WalkSuite) TestOncePerTurn() {
-	rogue := holdingFrom(s.T(), benchConditions, "sneak attack")
+	rogue := holdingFrom(s.T(), benchConditions, "sneak-attack")
 	hit := event(status.Damage, facts{status.FacetReach: status.Melee, status.FacetFinesse: status.Yes,
 		status.FacetMode: status.ModeNormal, status.FacetEnemyBesideTarget: status.Yes})
-	used := map[string]bool{"once sneak attack": true}
+	used := map[string]bool{"once sneak-attack": true}
 
 	for _, step := range []struct {
 		name  string

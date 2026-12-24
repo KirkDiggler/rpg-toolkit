@@ -143,7 +143,7 @@ func (s *GoValueSuite) TestEveryKindRoundTrips() {
 					status.Show{What: "flames"},
 				},
 			},
-			{On: []effects.Subject{status.ShortRest}, From: "spell slots", Change: pools.Change{Fill: map[string]pools.Amount{"slots": {N: 1}}}},
+			{On: []effects.Subject{status.ShortRest}, From: "spell-slots", Change: pools.Change{Fill: map[string]pools.Amount{"slots": {N: 1}}}},
 		},
 	}
 	text, err := status.Encode(every)
