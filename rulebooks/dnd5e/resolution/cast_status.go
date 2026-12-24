@@ -172,6 +172,9 @@ func (m *castMachine) statusCarried() error {
 		givings++
 	}
 	if p.Attack != nil {
+		if p.Attack.OnHitSave != nil {
+			return refuse("a save against what the attack's hit gives")
+		}
 		for _, g := range p.Attack.OnHitStatuses {
 			if err := statusGivingCarried(g, refuse); err != nil {
 				return err
@@ -217,12 +220,14 @@ func (m *castMachine) statusCheckTarget(ctx context.Context, cast *Participants,
 }
 
 // statusStrikeDefinition is the definition an attack cast's strike runs on
-// this path: the spell's attack with no rider of its own, because the cast
-// gives the hit's statuses itself and the legacy conditions are never put
+// this path: the spell's attack with no rider of its own (no OnHit, no
+// OnHitStatuses, no OnHitSave), because the cast gives the hit's statuses
+// itself and the strike gives only what its own definition carries, so the
+// two never both give and the legacy conditions are never put
 // on a statuses door.
 func (m *castMachine) statusStrikeDefinition() combatActions.Definition {
 	attack := m.profile.Attack.Clone()
-	attack.OnHit, attack.OnHitStatuses = nil, nil
+	attack.OnHit, attack.OnHitStatuses, attack.OnHitSave = nil, nil, nil
 	cast := m.profile.Clone()
 	cast.Attack = &attack
 	return combatActions.Definition{Ref: m.spell, Name: m.spellName, Cast: &cast}
@@ -580,26 +585,17 @@ func (m *castMachine) statusGiverOf(src heldSource) string {
 }
 
 // statusSaveDoor is the spell's saving throw made by saverID as the
-// courier throws it: save heard by the saver, the d20 sourced to the spell
-// and its caster, rolled heard.
+// courier throws it ([courier.gateTest]): save heard by the saver, the d20
+// sourced to the spell and its caster, rolled heard.
 //
-// Errors: the save event's; the saver's sheet ([ErrNoSaver]).
+// Errors: [courier.gateTest]'s.
 func (m *castMachine) statusSaveDoor(saverID string) (*doorTest, error) {
-	ability := m.profile.Save.Abilities[0]
-	saveEvent, err := statusSaveEvent(&statusSaveInput{SaverID: saverID, Ability: ability, Cast: m.cast})
-	if err != nil {
-		return nil, err
-	}
-	modifier, err := savingThrowModifier(m.cast, saverID, ability)
-	if err != nil {
-		return nil, err
-	}
 	spell := m.spell
-	return &doorTest{
-		Kind: status.RollSave, Roller: saverID, Event: saveEvent, Against: m.profile.Save.DC.DC(saves.DCInput{}),
-		Source:   dnd5eEvents.RollSource{Ref: &spell, Name: m.spellName, SourceID: m.casterID},
-		Modifier: modifier, ModifierSource: abilitySource(ability), Parts: m.statusParts(saverID),
-	}, nil
+	return m.cast.courier.gateTest(&gateSave{
+		Saver: saverID, Gate: m.profile.Save,
+		Source: dnd5eEvents.RollSource{Ref: &spell, Name: m.spellName, SourceID: m.casterID},
+		Parts:  m.statusParts(saverID),
+	})
 }
 
 // castSavePaused is a cast's save stopped at an offer: the courier's pause,
@@ -618,13 +614,10 @@ func (p *castSavePaused) Error() string { return p.stop.Error() }
 // Unwrap is the courier's pause.
 func (p *castSavePaused) Unwrap() error { return p.stop }
 
-// statusSaveOf is the settled save t as the cast's contest outcome.
+// statusSaveOf is the settled save t as the cast's contest outcome
+// ([courier.gateOutcome]).
 func (m *castMachine) statusSaveOf(t *pendingTest) *ContestOutcome {
-	passed := t.passed()
-	return &ContestOutcome{
-		DC: t.Against, Ability: m.profile.Save.Abilities[0], Succeeded: passed,
-		Save: SaveOutcome{Result: m.cast.courier.savingThrow(t)},
-	}
+	return m.cast.courier.gateOutcome(m.profile.Save, t)
 }
 
 // statusGive gives one status from the cast: the caster is the giver

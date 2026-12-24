@@ -151,8 +151,10 @@ var allowedInterfaceFields = map[string]string{
 	// package that holds no sheets. Reached through DirtyMonsters, which is a
 	// RECORD going back to be persisted: records crossing outward is the shape
 	// R3 asks for, not what D11 forbids.
-	"DirtyMonsters.Actions.Attack.OnHit.Save.DC":   "sealed in saves; reached through a record, not an answer",
-	"DirtyCharacters.Actions.Attack.OnHit.Save.DC": "sealed in saves; reached through a record, not an answer",
+	"DirtyMonsters.Actions.Attack.OnHit.Save.DC":     "sealed in saves; reached through a record, not an answer",
+	"DirtyCharacters.Actions.Attack.OnHit.Save.DC":   "sealed in saves; reached through a record, not an answer",
+	"DirtyMonsters.Actions.Attack.OnHitSave.DC":      "sealed in saves; reached through a record, not an answer",
+	"DirtyMonsters.Actions.Cast.Attack.OnHitSave.DC": "sealed in saves; reached through a record, not an answer",
 
 	// A cast's gate holds the same sealed DC, reached the same way: the cast
 	// profile is a second arm on the same Definition, so a definition sitting
@@ -166,6 +168,8 @@ var allowedInterfaceFields = map[string]string{
 	"Actions.Attack.OnHit.Save.DC":      "sealed in saves; a projected definition is the same declarative data a monster carries",
 	"Actions.Cast.Attack.OnHit.Save.DC": "sealed in saves; a projected definition is the same declarative data a monster carries",
 	"Actions.Cast.Save.DC":              "sealed in saves; a projected definition is the same declarative data a monster carries",
+	"Actions.Attack.OnHitSave.DC":       "sealed in saves; an on-hit save is the same declarative gate as an on-hit rider's",
+	"Actions.Cast.Attack.OnHitSave.DC":  "sealed in saves; an on-hit save is the same declarative gate as an on-hit rider's",
 
 	// Resolve's outcome is a SEALED interface: isOutcome() is unexported, so
 	// only this package can implement it. That does not make it invisible, it
