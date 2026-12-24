@@ -88,10 +88,6 @@ type Steps struct {
 	Dice map[int]string `json:"dice,omitempty"`
 	// Count is a [Bonus]'s Count at each step.
 	Count map[int]int `json:"count,omitempty"`
-	// Unless names a number that, when it is there, keeps the steps from
-	// being read at all: an NPC's rage given a fixed "damage_bonus" does
-	// not read barbarian levels it does not have. See [Fill].
-	Unless string `json:"unless,omitempty"`
 }
 
 // String is b as its amount and dice, such as "{2 1d4}".
@@ -323,8 +319,8 @@ type Use struct {
 
 // CritRange is an answer on [Attack]: a natural roll of From or more is a
 // critical hit. [CritFrom] takes the lowest that applies. FromNumber names
-// a number to take From from instead ("crit_from?": the giving's, else
-// From); [Fill] reads it. Its kind is "crit_range".
+// a number to take From from instead ("crit_from", given with the status
+// and read through [FillFor]); [Fill] reads it. Its kind is "crit_range".
 type CritRange struct {
 	From       int    `json:"from,omitempty"`
 	FromNumber string `json:"from_number,omitempty"`
@@ -332,7 +328,7 @@ type CritRange struct {
 
 // Count is a step: start a count of Rounds world rounds for the status
 // that carries it, called Name. RoundsFrom names a number to take Rounds
-// from instead ("rounds?": the giving's, else Rounds); [Fill] reads it. The host counts the
+// from instead ("rounds"); [Fill] reads it. The host counts the
 // rounds from now, in or out of a fight, and when they run out fires
 // [Lapsed] with FacetCount Name at that status (by its name and link);
 // nothing is fired if the status is gone. It is how a status lasts "N

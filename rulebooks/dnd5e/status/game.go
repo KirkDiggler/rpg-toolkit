@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 )
 
 // Game is a game's statuses: the rulebook's and a site's, joined by id.
@@ -34,26 +35,21 @@ type Game struct {
 type GameInput struct {
 	// Rulebook is the rulebook's statuses, written as Go values. Each one's
 	// Name is its id. A Go value can hold a hole only in a text field, such
-	// as an [Apply]'s Link written "$link".
+	// as an [Apply]'s Link written "$link"; a resource sized by the giving
+	// writes pools.Resource{From: "turns"}.
 	Rulebook []Status
 	// Site is a site's statuses by id, as they are saved with a game: the
 	// JSON [Decode] reads, with holes.
 	Site map[string]json.RawMessage
-	// Sized says, for a rulebook status by id, which of its resources take
-	// their max and start from a number given at the giving: resource name
-	// to the number's name. A Go value cannot write "$turns" in an int, so
-	// Resources{"turns": {}} with Sized{"commanded": {"turns": "turns"}} is
-	// "max and start are the giving's turns", the same as the data form's
-	// {"max": "$turns", "start": "$turns"}.
-	Sized map[string]map[string]string
 }
 
 // NewGame joins the rulebook's statuses and a site's by id. It fails on a
 // nil input, on a rulebook status with no Name or a Name two of them
-// share, on a rulebook status whose Name [CheckID] refuses, on a status
+// share, on a rulebook status whose Name or a site status whose id
+// [CheckID] refuses (every id the released compiler and the castle's
+// content produce passes), on a status
 // (rulebook or site) whose id is [TurnCost], on a rulebook status [Encode]
-// refuses, on a Sized entry naming a rulebook status or a resource that
-// is not there, on a site status with an
+// refuses, on a site status with an
 // empty id or no text, and on a site status whose id is a rulebook
 // status's id, naming that id. It does not check the statuses: see
 // [Game.Check].
@@ -78,15 +74,7 @@ func NewGame(in *GameInput) (*Game, error) {
 		if err != nil {
 			return nil, fmt.Errorf("status: rulebook status %q: %w", st.Name, err)
 		}
-		if text, err = sized(text, in.Sized[st.Name]); err != nil {
-			return nil, fmt.Errorf("status: rulebook status %q: %w", st.Name, err)
-		}
 		g.written[st.Name] = text
-	}
-	for _, id := range slices.Sorted(maps.Keys(in.Sized)) {
-		if g.written[id] == nil {
-			return nil, fmt.Errorf("status: sized %q, which is not a rulebook status", id)
-		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(in.Site)) {
 		switch {
@@ -98,6 +86,9 @@ func NewGame(in *GameInput) (*Game, error) {
 			return nil, fmt.Errorf("status: site status %q is empty", id)
 		case g.written[id] != nil:
 			return nil, fmt.Errorf("status: site status %q has the id of a rulebook status", id)
+		}
+		if err := CheckID(id); err != nil {
+			return nil, fmt.Errorf("status: site %w", err)
 		}
 		g.written[id] = slices.Clone(in.Site[id])
 	}
@@ -119,9 +110,10 @@ type GiveOutput struct {
 	Status Status
 }
 
-// Give fills the holes of the status called in.ID from in.With and reads
-// it. It fails on a nil input, on an id the game does not have, on a hole
-// With leaves empty, and on whatever [Decode] refuses once the holes are
+// Give fills the holes of the status called in.ID from in.With, reads it,
+// and sizes each resource written with From by the number of that name in
+// in.With (see [GivenNumbers]). It fails on a nil input, on an id the game
+// does not have, on a hole or a resource's From that With leaves empty, and on whatever [Decode] refuses once the holes are
 // filled (such as a word given where a number goes); each error but the
 // first two starts with the id.
 func (g *Game) Give(in *GiveInput) (*GiveOutput, error) {
@@ -154,7 +146,23 @@ func give(text []byte, with map[string]any) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	return Decode(out)
+	st, err := Decode(out)
+	if err != nil {
+		return Status{}, err
+	}
+	numbers := GivenNumbers(Status{Given: with})
+	for _, name := range slices.Sorted(maps.Keys(st.Resources)) {
+		r := st.Resources[name]
+		if r.From == "" {
+			continue
+		}
+		n, ok := numbers[r.From]
+		if !ok {
+			return Status{}, fmt.Errorf("resource %q is sized by %q, and nothing whole was given for it", name, r.From)
+		}
+		st.Resources[name] = pools.Resource{Max: n, Have: n}
+	}
+	return st, st.Check()
 }
 
 // Data is a held status as it is saved: not what it is, which the game
@@ -368,6 +376,13 @@ func (g *Game) Check() []error {
 					for _, m := range hole.FindAllSubmatch(text, -1) {
 						wants[string(m[1])] = true
 					}
+					for _, r := range all[target].Resources {
+						if r, ok := r.(map[string]any); ok {
+							if from, ok := r["from"].(string); ok && from != "" {
+								wants[from] = true
+							}
+						}
+					}
 					delete(wants, GiverHole)
 					for _, h := range slices.Sorted(maps.Keys(wants)) {
 						if _, ok := with[h]; !ok {
@@ -576,25 +591,4 @@ func kindsOnSubjects(on []string, dos []map[string]any) []string {
 		}
 	}
 	return problems
-}
-
-// sized is a written status with each resource named in by holding the
-// hole of its number as its max and start.
-func sized(text json.RawMessage, by map[string]string) (json.RawMessage, error) {
-	if len(by) == 0 {
-		return text, nil
-	}
-	var tree map[string]any
-	if err := json.Unmarshal(text, &tree); err != nil {
-		return nil, err
-	}
-	resources, _ := tree["resources"].(map[string]any)
-	for _, name := range slices.Sorted(maps.Keys(by)) {
-		r, ok := resources[name].(map[string]any)
-		if !ok {
-			return nil, fmt.Errorf("sized resource %q, which it does not declare", name)
-		}
-		r["max"], r["start"] = "$"+by[name], "$"+by[name]
-	}
-	return json.Marshal(tree)
 }

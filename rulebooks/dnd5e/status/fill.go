@@ -12,10 +12,10 @@ import (
 
 // Fill is dos with every amount that is named or stepped looked up in
 // numbers: the numbers the event carries and the holder's own (and, through
-// [FillFor], the ones the status was given with). A [Bonus]'s AmountFrom is
-// added to its Amount, its By picks its amount, dice and count (not read at
-// all when By.Unless names a number that is there), its AtLeast floors its
-// amount, and its DieFrom with its Count becomes its Dice ("2d12"; no dice
+// [FillFor], the ones the status was given with). A [Bonus]'s By picks its
+// amount, dice and count, then its AmountFrom is added to its amount (so a
+// Bonus with both is the stepped amount plus the named number), its
+// AtLeast floors its amount, and its DieFrom with its Count becomes its Dice ("2d12"; no dice
 // when the count is 0; an error when it already has Dice); a [Use]'s DiceBy
 // picks its Dice; an [AskSave]'s DCFrom works out its DC; a [CritRange]'s
 // FromNumber replaces its From; a [Count]'s RoundsFrom replaces its Rounds;
@@ -23,48 +23,22 @@ import (
 // replaces its Amount. A step below the lowest written leaves the value as
 // written. ([Base]'s AmountFrom is read by [ArmorClassOf].)
 //
-// A name that ends in "?" ("damage_bonus?") is optional: when numbers has
-// no such number, that part is left as written. That is how "this number
-// if given, else that" is written: CritRange{From: 19, FromNumber:
-// "crit_from?"} is 19 unless the giving said otherwise; Bonus{AmountFrom:
-// "damage_bonus?", By: &Steps{Number: "barbarian_level", Unless:
-// "damage_bonus", ...}} is the given damage_bonus, else the steps.
-//
 // Each field Fill reads (and an AskSave's DCHalf and DCPlus with its
-// DCFrom) is cleared once read, whether or not an optional number was
-// there. Other dos are returned as they are, and dos is left alone. It
-// fails if a number a do names without "?" is not in numbers.
+// DCFrom) is cleared once read. Other dos are returned as they are, and
+// dos is left alone. It fails if a number a do names is not in numbers.
 func Fill(dos []Do, numbers map[string]int) ([]Do, error) {
 	number := func(name string) (int, bool, error) {
-		base, optional := strings.CutSuffix(name, "?")
-		n, ok := numbers[base]
-		if !ok && !optional {
-			return 0, false, fmt.Errorf("no number called %q", base)
+		n, ok := numbers[name]
+		if !ok {
+			return 0, false, fmt.Errorf("no number called %q", name)
 		}
-		return n, ok, nil
+		return n, true, nil
 	}
-	steps := func(by *Steps) (int, bool, error) {
-		if by.Unless != "" {
-			if _, there := numbers[strings.TrimSuffix(by.Unless, "?")]; there {
-				return 0, false, nil
-			}
-		}
-		return number(by.Number)
-	}
+	steps := func(by *Steps) (int, bool, error) { return number(by.Number) }
 	out := make([]Do, len(dos))
 	for i, do := range dos {
 		switch do := do.(type) {
 		case Bonus:
-			if do.AmountFrom != "" {
-				n, ok, err := number(do.AmountFrom)
-				if err != nil {
-					return nil, err
-				}
-				if ok {
-					do.Amount += n
-				}
-				do.AmountFrom = ""
-			}
 			if do.By != nil {
 				n, ok, err := steps(do.By)
 				if err != nil {
@@ -76,6 +50,16 @@ func Fill(dos []Do, numbers map[string]int) ([]Do, error) {
 					do.Count = stepped(do.By.Count, n, do.Count)
 				}
 				do.By = nil
+			}
+			if do.AmountFrom != "" {
+				n, ok, err := number(do.AmountFrom)
+				if err != nil {
+					return nil, err
+				}
+				if ok {
+					do.Amount += n
+				}
+				do.AmountFrom = ""
 			}
 			if do.AtLeast != nil {
 				do.Amount, do.AtLeast = max(do.Amount, *do.AtLeast), nil

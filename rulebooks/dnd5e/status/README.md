@@ -509,9 +509,9 @@ status holds; `SplitCost` separates it. `FillFor` adds the numbers a status
 was given with (they win over the event's), and `GameInput.Sized` lets a Go
 value's resource take its size from the giving.
 
-A number name ending in `?` is optional to `Fill` ("this number if given,
-else what is written"), and `Steps.Unless` skips the steps when a given
-number is there (an NPC's fixed rage bonus). `weapon_die`, `damage` and
+A `Bonus` with both `by` and `amount_from` is the stepped amount plus the
+named number. A resource written `{"from": "turns"}` takes its max and
+start from the giving's number. `weapon_die`, `damage` and
 `roll` are the numbers the courier supplies (`NumberWeaponDie` and the
 rest). An ending's `why` is one of the `Reason*` values: the author words'
 reasons as released, plus the old conditions' own. `count` starts a host

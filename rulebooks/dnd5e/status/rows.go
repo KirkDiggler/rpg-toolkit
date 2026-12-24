@@ -125,12 +125,12 @@ func SayDo(do Do) string {
 		return strings.Join(parts, ", ")
 	case CritRange:
 		if do.FromNumber != "" {
-			return fmt.Sprintf("critical from %s (else %d)", strings.TrimSuffix(do.FromNumber, "?"), do.From)
+			return fmt.Sprintf("critical from %s", do.FromNumber)
 		}
 		return fmt.Sprintf("critical on %d-20", do.From)
 	case Count:
 		if do.RoundsFrom != "" {
-			return fmt.Sprintf("counts %s rounds as %s", strings.TrimSuffix(do.RoundsFrom, "?"), do.Name)
+			return fmt.Sprintf("counts %s rounds as %s", do.RoundsFrom, do.Name)
 		}
 		return fmt.Sprintf("counts %d rounds as %s", do.Rounds, do.Name)
 	case LeaveAt:

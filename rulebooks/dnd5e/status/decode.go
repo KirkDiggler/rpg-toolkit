@@ -31,8 +31,9 @@ type statusData struct {
 // resourceData is one resource as it is written: its max and where it
 // starts.
 type resourceData struct {
-	Max   int `json:"max"`
-	Start int `json:"start"`
+	Max   int    `json:"max"`
+	Start int    `json:"start"`
+	From  string `json:"from,omitempty"`
 }
 
 // endingData is one ending as it is written.
@@ -81,8 +82,9 @@ func (a amountData) MarshalJSON() ([]byte, error) {
 // players call it and what it says of itself), whether it is "fleeting"
 // (never held: it does what it does on "taken" and is gone), what happens
 // when it is given "again" ("replace", "stack", "overlap" or "ignore"; it
-// must be written), its "resources" (each with "max" and "start"; a
-// resource may start empty), the resources it "ends_when_empty", its
+// must be written), its "resources" (each with "max" and "start", or
+// "from", the name of the giving's number that is both, which [Game.Give]
+// resolves; a resource may start empty), the resources it "ends_when_empty", its
 // "ends" (each with "name", "on", "when", "unless", "grace" and "why", a
 // reason such as [ReasonRested]), and its
 // "effects" (each with "name", "on", "when", "from", "drain", "fill",
@@ -125,7 +127,7 @@ func Decode(data []byte) (Status, error) {
 		if out.Resources == nil {
 			out.Resources = pools.Pool{}
 		}
-		out.Resources[name] = pools.Resource{Max: r.Max, Have: r.Start}
+		out.Resources[name] = pools.Resource{Max: r.Max, Have: r.Start, From: r.From}
 	}
 	for i, r := range in.Effects {
 		for _, subject := range r.On {
@@ -216,7 +218,7 @@ func Encode(st Status) ([]byte, error) {
 		if out.Resources == nil {
 			out.Resources = map[string]resourceData{}
 		}
-		out.Resources[name] = resourceData{Max: r.Max, Start: r.Have}
+		out.Resources[name] = resourceData{Max: r.Max, Start: r.Have, From: r.From}
 	}
 	for _, ending := range st.Ends {
 		out.Ends = append(out.Ends, endingData{Name: ending.Name, On: ending.On, When: ending.When, Unless: ending.Unless,
