@@ -6,7 +6,9 @@ package session
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -38,11 +40,16 @@ type CastLastingSuite struct {
 	encounters *strikeEncounters
 	sessions   *strikeSessions
 	mgr        *Manager
+	// rolls, when set before launch, are the dice the run is given.
+	rolls []int
 }
 
 func TestCastLastingSuite(t *testing.T) { suite.Run(t, new(CastLastingSuite)) }
 
-func (s *CastLastingSuite) SetupTest() { s.ctx = context.Background() }
+func (s *CastLastingSuite) SetupTest() {
+	s.ctx = context.Background()
+	s.rolls = []int{10, 10, 10, 10, 10, 10, 10, 10}
+}
 
 // lastingCleric is a level-one cleric who knows Bless, with two first-level
 // slots.
@@ -75,7 +82,7 @@ func (s *CastLastingSuite) launch(fight bool) {
 	mgr, err := NewManager(&Config{StatusesLive: true, StaleTargetPolicy: StaleTargetRefuse,
 		Record: DiscardRecord{}, Acts: DiscardActs{},
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
+		Dice: &scriptedDice{rolls: s.rolls}, TurnDriver: Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.chars,
 	})
 	s.Require().NoError(err)
@@ -122,10 +129,13 @@ func (s *CastLastingSuite) declaration(member string, verb Verb) Declaration {
 }
 
 // bless has the cleric cast Bless on itself and the ally.
-func (s *CastLastingSuite) bless() {
+func (s *CastLastingSuite) bless() { s.blessOn("cleric", "ally") }
+
+// blessOn has the cleric cast Bless on targets.
+func (s *CastLastingSuite) blessOn(targets ...string) {
 	s.T().Helper()
 	_, err := s.mgr.Cast(s.ctx, &CastInput{Session: "sess", Member: "cleric",
-		DeclarationID: s.declaration("cleric", VerbCast).ID, Targets: []string{"cleric", "ally"}})
+		DeclarationID: s.declaration("cleric", VerbCast).ID, Targets: targets})
 	s.Require().NoError(err)
 }
 
@@ -257,4 +267,121 @@ func (s *CastLastingSuite) TestTheTurnRowReadsConcentrationFromTheStatuses() {
 	s.False(s.concentratingRow())
 	s.bless()
 	s.True(s.concentratingRow(), "concentrating is held on the statuses path; no condition says so")
+}
+
+// courierGap names what the tests below wait on: the courier filling
+// ConcentrationChecks / ConcentrationBreaks on the statuses path in the
+// legacy shape (with the spell's name) and closing a concentrated area
+// through ClosedAreas. Session copies both unchanged; these tests are
+// session's follow-up once that courier head is pinned.
+const courierGap = "waits on the courier (resolution): the statuses path fills ConcentrationBreaks in the " +
+	"legacy shape and closes a concentrated area through ClosedAreas; session copies both unchanged"
+
+// strikeGap names the second wait of a test that swings: a statuses-path
+// strike's calculation carries a part with no ref, which encounter refuses.
+const strikeGap = "and on resolution cf14c498's statuses-path strike naming every part " +
+	"(a part with no ref is refused by encounter)"
+
+// fogHeld gives the cleric a Fog Cloud it holds together: its lasting and
+// concentration under one link, and the area standing in the encounter
+// under the cleric as its source (the source a break closes).
+func (s *CastLastingSuite) fogHeld() {
+	s.T().Helper()
+	link := "cast:fog/application/0"
+	cleric := s.chars.byID["cleric"]
+	cleric.Statuses = append(cleric.Statuses,
+		status.Data{ID: status.SpellLastingID, Link: link,
+			With: map[string]any{"giver": "cleric", "link": link, "turn_ends": 600},
+			Have: map[string]int{"turns": 600}},
+		status.Data{ID: status.ConcentratingID, Link: link,
+			With: map[string]any{"giver": "cleric", "link": link, "ability": "con"}},
+	)
+	stored := s.encounters.byID["sess"]
+	stored.SightAreas = append(stored.SightAreas, encounter.SightAreaData{
+		ID: "fog-cleric", SourceID: "cleric", Name: "Fog Cloud",
+		Center: encounter.PositionData{X: 5, Y: 4}, RadiusFeet: 5,
+	})
+	s.Require().Len(s.areas("ally"), 1, "the fog stands")
+}
+
+// areas is the sight areas member is shown.
+func (s *CastLastingSuite) areas(member string) []SightArea {
+	s.T().Helper()
+	out, err := s.mgr.Areas(s.ctx, &ViewInput{Session: "sess", Member: member})
+	s.Require().NoError(err)
+	return out
+}
+
+// allyStrikesCleric has the ally swing at the cleric.
+func (s *CastLastingSuite) allyStrikesCleric() {
+	s.T().Helper()
+	_, err := s.mgr.Attack(s.ctx, &AttackInput{Session: "sess", Attacker: "ally", Target: "cleric",
+		DeclarationID: s.declaration("ally", VerbAttack).ID})
+	s.Require().NoError(err)
+}
+
+// concentrationEnded is the concentration-ended beats the run told.
+func (s *CastLastingSuite) concentrationEnded() []string {
+	s.T().Helper()
+	data, err := s.mgr.loadSessionData(s.ctx, "sess")
+	s.Require().NoError(err)
+	enc, err := s.mgr.loadWorld(s.ctx, data)
+	s.Require().NoError(err)
+	entries, err := enc.Story(&encounter.StoryInput{Audience: "ally"})
+	s.Require().NoError(err)
+	out := []string{}
+	for _, e := range entries {
+		if strings.Contains(string(e.Payload), `"beat":"`+encounter.BeatConcentrationEnded+`"`) {
+			out = append(out, string(e.Payload))
+		}
+	}
+	return out
+}
+
+// passToAlly ends the cleric's turn, so the ally may swing.
+func (s *CastLastingSuite) passToAlly() { s.endTurn("cleric") }
+
+func (s *CastLastingSuite) TestABreakByDamageWritesTheBeatNamingTheSpell() {
+	s.T().Skip(courierGap + ", " + strikeGap)
+	// The ally's d20 18 hits; 5 on the longsword; the cleric's CON save
+	// rolls 1, plus 1 on Bless's d4 and 2 for CON 14: 4 against DC 10.
+	s.rolls = []int{18, 5, 1, 1}
+	s.launch(true)
+	s.blessOn("cleric")
+	s.passToAlly()
+	s.allyStrikesCleric()
+	beats := s.concentrationEnded()
+	s.Require().Len(beats, 1, "the break is told once")
+	s.Contains(beats[0], refs.Spells.Bless().String(), "the beat names the spell")
+	s.Contains(beats[0], `"name":"Bless"`)
+	s.Empty(s.held("cleric"), "the break ended the cast")
+}
+
+func (s *CastLastingSuite) TestAConcentratedAreaClosesAtABreak() {
+	s.T().Skip(courierGap + ", " + strikeGap)
+	s.rolls = []int{18, 5, 1, 1} // as the break above: a hit, 5 damage, a failed save
+	s.launch(true)
+	s.fogHeld()
+	s.passToAlly()
+	s.allyStrikesCleric()
+	s.Empty(s.areas("ally"), "the fog closed with the concentration")
+}
+
+func (s *CastLastingSuite) TestAConcentratedAreaClosesAtARest() {
+	s.T().Skip(courierGap)
+	s.launch(false)
+	s.fogHeld()
+	_, err := s.mgr.Rest(s.ctx, &RestInput{Session: "sess", Kind: RestShort, Resters: []Rester{{Member: "cleric"}}})
+	s.Require().NoError(err)
+	s.Empty(s.areas("ally"), "the fog closed with the rest")
+	s.Empty(s.held("cleric"))
+}
+
+func (s *CastLastingSuite) TestAConcentratedAreaClosesAtADeparture() {
+	s.T().Skip(courierGap)
+	s.launch(false)
+	s.fogHeld()
+	_, err := s.mgr.Exit(s.ctx, &ExitInput{At: time.Unix(1_800_000_000, 0), Session: "sess", Member: "cleric"})
+	s.Require().NoError(err)
+	s.Empty(s.areas("ally"), "the fog closed as its caster left")
 }
