@@ -253,6 +253,19 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 			ErrBadActivation, selected.declaration.Ability.Ref, err)
 	}
 
+	// The readied sheet goes into the cast rather than being fetched again:
+	// compileOffersFor readied this turn's economy on it, and a second read
+	// would hand resolution a ledger that had not been filled.
+	readied, err := selected.sheet.ToData()
+	if err != nil {
+		return nil, fmt.Errorf("activate: actor %q: %w: %v", in.Member, ErrBadCharacter, err)
+	}
+	cast, failures := m.compileResolutionCast(ctx, scope.data, game, roster, readied)
+	if len(failures) > 0 {
+		return nil, fmt.Errorf("activate: participant %q: %w: %v",
+			failures[0].member, ErrBadCharacter, failures[0].err)
+	}
+
 	// A FEATURE THAT CARRIES A DESCRIPTION IS RUN FROM IT AND PAID AT THE DOOR
 	// (rpg-project#1131). The sheet is asked for the ability's description with
 	// the character's own numbers; one that has none keeps the activation
@@ -292,6 +305,13 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		statusApplication, givingID string
 	)
 	if described {
+		// A THING'S STATUS IS THE WORLD'S on the statuses path: its giving
+		// names the world's entry ([worldDefinitionOf]), so its holder holds
+		// the world's id and reads it from the world's list whoever holds
+		// the thing later. On the legacy path the block rides as written.
+		if resolution.OnStatuses(game, cast) {
+			definition = worldDefinitionOf(game, definition)
+		}
 		var targets []string
 		if in.Target != "" {
 			targets = []string{in.Target}
@@ -352,19 +372,6 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	}
 	if err != nil {
 		return nil, activateRefusal(err)
-	}
-
-	// The readied sheet goes into the cast rather than being fetched again:
-	// compileOffersFor readied this turn's economy on it, and a second read
-	// would hand resolution a ledger that had not been filled.
-	readied, err := selected.sheet.ToData()
-	if err != nil {
-		return nil, fmt.Errorf("activate: actor %q: %w: %v", in.Member, ErrBadCharacter, err)
-	}
-	cast, failures := m.compileResolutionCast(ctx, scope.data, game, roster, readied)
-	if len(failures) > 0 {
-		return nil, fmt.Errorf("activate: participant %q: %w: %v",
-			failures[0].member, ErrBadCharacter, failures[0].err)
 	}
 
 	// THE VERB'S OWN ENCOUNTER, lent: resolution reads it rather than

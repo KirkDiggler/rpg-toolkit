@@ -159,4 +159,11 @@ type SessionData struct {
 	// rulebook's statuses are never saved here; every verb reads them from
 	// [status.Rulebook], so a rules fix reaches a running game.
 	Statuses map[string]json.RawMessage `json:"statuses,omitempty"`
+
+	// World is the id of the world the run is played in, as the host gave
+	// it at Launch ([LaunchInput.World]): what every verb asks the host's
+	// world list by ([Config.WorldStatuses]). An id only: the list itself is
+	// never saved here, so an edit to it reaches this game. Empty is no
+	// world's list.
+	World string `json:"world,omitempty"`
 }

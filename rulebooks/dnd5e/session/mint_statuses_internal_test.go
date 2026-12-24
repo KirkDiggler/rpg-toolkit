@@ -59,15 +59,18 @@ func (s *MintStatusesSuite) TestAMintedMonsterHoldsTheOpportunityAttack() {
 }
 
 // TestASpawnedSkeletonHoldsItsTraitsAsStatuses: the catalog's statuses come
-// through the mint, each with what it was given, beside the free reaction.
+// through the mint, each with what it was given and, from the root, what
+// gave it (the stat block, under [status.FromHole]), beside the free
+// reaction.
 func (s *MintStatusesSuite) TestASpawnedSkeletonHoldsItsTraitsAsStatuses() {
 	skeleton, err := instantiate("skel-1", refs.Monsters.Skeleton().String(), nil, nil)
 	s.Require().NoError(err)
 
+	from := refs.Monsters.Skeleton().String()
 	s.Equal([]status.Data{
-		{ID: refs.MonsterTraits.Vulnerability().ID, With: map[string]any{"type": "bludgeoning"}},
-		{ID: refs.MonsterTraits.Immunity().ID, With: map[string]any{"type": "poison"}},
-		{ID: refs.Conditions.OpportunityAttack().ID},
+		{ID: refs.MonsterTraits.Vulnerability().ID, With: map[string]any{"type": "bludgeoning", status.FromHole: from}},
+		{ID: refs.MonsterTraits.Immunity().ID, With: map[string]any{"type": "poison", status.FromHole: from}},
+		{ID: refs.Conditions.OpportunityAttack().ID, With: map[string]any{status.FromHole: from}},
 	}, skeleton.Statuses)
 }
 
@@ -85,7 +88,7 @@ func (s *MintStatusesSuite) TestATemplateMonsterHoldsTheOpportunityAttack() {
 func (s *MintStatusesSuite) TestTheMintedStatusesLoadOnTheSessionsGame() {
 	skeleton, err := instantiate("skel-1", refs.Monsters.Skeleton().String(), nil, nil)
 	s.Require().NoError(err)
-	game, err := statusGameOf(&SessionData{})
+	game, err := statusGameOf(&SessionData{}, nil)
 	s.Require().NoError(err)
 
 	held, err := game.LoadHeld(skeleton.Statuses)

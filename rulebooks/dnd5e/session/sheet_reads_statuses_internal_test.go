@@ -49,7 +49,7 @@ func (s *SheetReadsStatusesSuite) SetupTest() {
 		refusals := site.add(id, "statuses."+id, encounter.StatusGrant{ID: id, Status: json.RawMessage(doc)})
 		s.Require().Empty(refusals, id)
 	}
-	game, err := statusGameOf(&SessionData{Statuses: site.site})
+	game, err := statusGameOf(&SessionData{Statuses: site.site}, nil)
 	s.Require().NoError(err)
 	s.game = game
 	s.site = site.site
@@ -195,11 +195,15 @@ func (s *SheetReadsStatusesSuite) TestAViewerSeesTheirOwnStatusShown() {
 	s.Require().NoError(err)
 	mgr := &Manager{statusesLive: true}
 
-	shown, err := mgr.ownShown(&SessionData{Statuses: s.site}, sheet)
+	game, err := mgr.statusesGame(s.ctx, &SessionData{Statuses: s.site})
+	s.Require().NoError(err)
+	shown, err := ownShown(game, sheet)
 	s.Require().NoError(err)
 	s.Equal(encounter.StatusShown{Activity: "dnd5e:activities:kneel", Visuals: []string{"dnd5e:visuals:halo"}}, shown)
 
-	off, err := (&Manager{}).ownShown(&SessionData{Statuses: s.site}, sheet)
+	offGame, err := (&Manager{}).statusesGame(s.ctx, &SessionData{Statuses: s.site})
+	s.Require().NoError(err)
+	off, err := ownShown(offGame, sheet)
 	s.Require().NoError(err)
 	s.Zero(off, "statuses off reads the conditions, which show nothing")
 }

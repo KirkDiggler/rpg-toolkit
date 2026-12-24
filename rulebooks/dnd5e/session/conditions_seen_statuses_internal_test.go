@@ -35,7 +35,7 @@ func (s *StatusSightingSuite) SetupTest() {
 	s.seam = equipmentBeside(standingSeam{
 		ctx: context.Background(), sheets: storeOf(s.chars), data: s.data,
 		kinds: map[string]encounter.MemberKind{"player": encounter.KindPlayer, "goblin": encounter.KindMonster},
-		facts: newSheetFactsMemo(func(*SessionData) (*status.Game, error) {
+		facts: newSheetFactsMemo(func(context.Context, *SessionData) (*status.Game, error) {
 			return status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
 		}),
 	})

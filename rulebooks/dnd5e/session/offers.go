@@ -280,7 +280,7 @@ func (m *Manager) compileOffersFor(
 	// The verb's game: what the member's and the roster's holds are read with
 	// ([readsStatuses]) and what resolution is handed; nil while statuses are
 	// not live.
-	game, err := m.statusesGame(data)
+	game, err := m.statusesGame(ctx, data)
 	if err != nil {
 		return nil, fmt.Errorf("member %q: %w", member, err)
 	}
@@ -308,15 +308,11 @@ func (m *Manager) compileOffersFor(
 		// WHAT THE SPEAKER HAS (rpg-project#1448): a line that requires a thing
 		// is listed for who holds it. One sheet read, and none when the run's
 		// lines require nothing.
-		game, err := m.statusesGame(data)
-		if err != nil {
-			return nil, err
-		}
 		has, err := hasKeys(ctx, m.sheetsFor(nil), enc, data.Dungeon, member, game)
 		if err != nil {
 			return nil, err
 		}
-		menu, err := m.readSpeakMenu(ctx, enc, data, member, has)
+		menu, err := m.readSpeakMenu(ctx, enc, data, member, has, game)
 		if err != nil {
 			return nil, err
 		}
@@ -1095,17 +1091,14 @@ const InteractionReach = 3
 // is in the room, which is a defect to surface, not to paper over.
 func (m *Manager) readSpeakMenu(
 	ctx context.Context, enc *encounter.Encounter, data *SessionData, member string, has []encounter.HasKey,
+	game *status.Game,
 ) (speakMenu, error) {
 	near, props, err := speakUniverse(enc, member)
 	if err != nil {
 		return speakMenu{}, err
 	}
-	// The game a creature's hold is read with ([readsStatuses]): none while
-	// statuses are not live.
-	game, err := m.statusesGame(data)
-	if err != nil {
-		return speakMenu{}, err
-	}
+	// game is the verb's, which a creature's hold is read with
+	// ([readsStatuses]): nil while statuses are not live.
 	witnesses, err := enc.Witnesses(encounter.MemberID(member))
 	if err != nil {
 		return speakMenu{}, badCostUnlessSheet(translate(err))

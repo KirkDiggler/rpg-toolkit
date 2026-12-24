@@ -4,6 +4,7 @@
 package session
 
 import (
+	"context"
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -52,7 +53,7 @@ type sheetFactsMemo struct {
 
 	// games builds the verb's game ([Manager.statusesGame]); nil builds
 	// none, and the verb has no game.
-	games func(*SessionData) (*status.Game, error)
+	games func(context.Context, *SessionData) (*status.Game, error)
 
 	// game is the verb's game of statuses, which a sheet's facts are read
 	// with: built by games at the first read ([standingSeam.statusGame]) and
@@ -62,7 +63,7 @@ type sheetFactsMemo struct {
 
 // newSheetFactsMemo returns an empty memo for one verb, whose game games
 // builds (nil: no game).
-func newSheetFactsMemo(games func(*SessionData) (*status.Game, error)) *sheetFactsMemo {
+func newSheetFactsMemo(games func(context.Context, *SessionData) (*status.Game, error)) *sheetFactsMemo {
 	return &sheetFactsMemo{kept: make(map[encounter.MemberID]encounter.SheetFacts), games: games}
 }
 

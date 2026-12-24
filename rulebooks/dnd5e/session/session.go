@@ -38,6 +38,13 @@ type Config struct {
 	// It is the interim switch of the statuses wave and goes away at the
 	// flip, when the game is always in play.
 	StatusesLive bool
+	// WorldStatuses is the host's world list of statuses (rpg-project#1932):
+	// the statuses an author made for things, by world id, asked once per
+	// verb by the world id saved on the session ([LaunchInput.World]) and
+	// handed to the game, never saved with it, so an edit reaches running
+	// games. Optional: nil is an empty list. [RunWorldStatuses] is the
+	// toolkit's interim one, which gathers the blocks of the things in play.
+	WorldStatuses WorldStatusRepository
 	// Sessions persists session state. Required.
 	Sessions SessionRepository
 
@@ -215,11 +222,13 @@ type Manager struct {
 	logger            *slog.Logger
 	staleTargetPolicy StaleTargetPolicy
 	statusesLive      bool
-	sessions          SessionRepository
-	locker            SessionLocker
-	continuations     ContinuationRunner
-	characterConfig   CharacterConfigReader
-	encounters        EncounterRepository
+	// worldStatuses is the host's world list ([Config.WorldStatuses]), or nil.
+	worldStatuses   WorldStatusRepository
+	sessions        SessionRepository
+	locker          SessionLocker
+	continuations   ContinuationRunner
+	characterConfig CharacterConfigReader
+	encounters      EncounterRepository
 	// fenced is Encounters' optional fenced capability, or nil when the host's
 	// repository is plain (checkpoint.go).
 	fenced FencedEncounterRepository
@@ -377,6 +386,7 @@ func NewManager(cfg *Config) (*Manager, error) {
 		logger:            cfg.Logger,
 		staleTargetPolicy: cfg.StaleTargetPolicy,
 		statusesLive:      cfg.StatusesLive,
+		worldStatuses:     cfg.WorldStatuses,
 		sessions:          cfg.Sessions,
 		locker:            cfg.Locker,
 		continuations:     cfg.Continuations,

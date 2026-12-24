@@ -58,7 +58,7 @@ func FamilyOfBeatForTest(beat string) (family Family, mapped, recordOnlyBeat boo
 // SpeakMenuForTest counts lines on an already-loaded world, including the
 // same stored monster hold hints as Afford.
 func SpeakMenuForTest(enc *encounter.Encounter, data *SessionData, member string) (int, error) {
-	menu, err := (&Manager{}).readSpeakMenu(context.Background(), enc, data, member, nil)
+	menu, err := (&Manager{}).readSpeakMenu(context.Background(), enc, data, member, nil, nil)
 	return len(menu.lines), err
 }
 
@@ -497,7 +497,7 @@ func (m *Manager) HeldForTest(ctx context.Context, sessionID, member string) (He
 // package's own tests, which hold a write scope rather than a saved session,
 // read a member the same one way.
 func (m *Manager) heldIn(ctx context.Context, data *SessionData, member string) (HeldForTest, error) {
-	game, err := m.statusesGame(data)
+	game, err := m.statusesGame(ctx, data)
 	if err != nil {
 		return HeldForTest{}, err
 	}
@@ -537,5 +537,5 @@ func (m *Manager) StatusGameForTest(ctx context.Context, sessionID string) (*sta
 	if err != nil {
 		return nil, err
 	}
-	return m.statusesGame(data)
+	return m.statusesGame(ctx, data)
 }

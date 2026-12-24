@@ -268,6 +268,13 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 	if err != nil {
 		return nil, fmt.Errorf("join: %w", err)
 	}
+	// A THING CARRIED IN BRINGS ITS STATUS to the world's list
+	// ([RunWorldStatuses]); one whose status this world has written
+	// otherwise refuses the join, before anything is written.
+	if err := m.gatherWorld(ctx, scope.data.World, worldEntriesOfSheet(record)); err != nil {
+		return nil, fmt.Errorf("join: %w", err)
+	}
+	scope.forgetGame()
 	if !everAdmitted[in.Member] {
 		if record, err = m.restOnFirstAdmission(ctx, scope, record); err != nil {
 			return nil, fmt.Errorf("join: %w", err)
@@ -1052,12 +1059,18 @@ const anyWaitingRoll = ""
 // the table's time (a rest) passes [anyWaitingRoll] and waits on every waiting
 // roll, as do End and Dissolve. A window that does freeze the table has
 // already refused everyone by the time this asks.
+//
+// An actor who holds a world status the world's list no longer has is
+// refused here too, in a sentence naming it ([WorldStatusGoneError]).
 func (m *Manager) openForChangeBy(ctx context.Context, verb, sessionID, actor string) (*writeScope, error) {
 	scope, err := m.openForChange(ctx, verb, sessionID)
 	if err != nil {
 		return nil, err
 	}
 	if err := scope.rollWaitsOn(actor); err != nil {
+		return nil, err
+	}
+	if err := m.refuseGoneWorldStatus(ctx, scope, actor); err != nil {
 		return nil, err
 	}
 	return scope, nil

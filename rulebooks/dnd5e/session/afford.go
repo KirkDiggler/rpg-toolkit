@@ -701,7 +701,7 @@ func (m *Manager) Afford(ctx context.Context, in *AffordInput) (*AffordOutput, e
 	if world {
 		verbs = []Verb{VerbAttack, VerbActivate, VerbCast}
 	}
-	game, err := m.statusesGame(data)
+	game, err := m.statusesGame(ctx, data)
 	if err != nil {
 		return nil, fmt.Errorf("afford: %w", err)
 	}
@@ -1017,7 +1017,7 @@ func (m *Manager) speakRowOnTheWorldClock(
 	ctx context.Context, enc *encounter.Encounter, data *SessionData, session, member string, sheet *character.Character,
 ) ([]Declaration, error) {
 	// WHAT THE SPEAKER HAS (rpg-project#1448), as the turn clock's menu reads it.
-	game, err := m.statusesGame(data)
+	game, err := m.statusesGame(ctx, data)
 	if err != nil {
 		return nil, err
 	}
@@ -1025,7 +1025,7 @@ func (m *Manager) speakRowOnTheWorldClock(
 	if err != nil {
 		return nil, err
 	}
-	menu, err := m.readSpeakMenu(ctx, enc, data, member, has)
+	menu, err := m.readSpeakMenu(ctx, enc, data, member, has, game)
 	if err != nil {
 		return nil, err
 	}

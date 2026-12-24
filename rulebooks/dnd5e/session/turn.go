@@ -210,7 +210,7 @@ func (m *Manager) participantsFor(
 		return nil, translate(err)
 	}
 	names := rosterNames(roster)
-	game, err := m.statusesGame(data)
+	game, err := m.statusesGame(ctx, data)
 	if err != nil {
 		return nil, err
 	}

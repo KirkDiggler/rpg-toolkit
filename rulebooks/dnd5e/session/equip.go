@@ -182,7 +182,7 @@ func (m *Manager) equipUnseated(
 	}
 	// UNSEATED, the character plays in no run: the game, when statuses are
 	// live, is the rulebook's statuses alone.
-	game, err := m.statusesGame(nil)
+	game, err := m.statusesGame(ctx, nil)
 	if err != nil {
 		return nil, err
 	}

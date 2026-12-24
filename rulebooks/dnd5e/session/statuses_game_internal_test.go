@@ -152,12 +152,12 @@ func (s *StatusesGameSuite) TestLaunchSavesTheSitesStatusesCompiled() {
 			continue
 		}
 		sites++
-		saved, err := launchStatuses(&dungeon)
+		saved, err := launchStatuses(&dungeon, nil)
 		s.Require().NoError(err, path)
 		for id := range grants {
 			s.Contains(saved, id, "%s: status %q is saved", path, id)
 		}
-		game, err := statusGameOf(&SessionData{Statuses: saved})
+		game, err := statusGameOf(&SessionData{Statuses: saved}, nil)
 		s.Require().NoError(err, path)
 		s.Empty(game.Check(), path)
 	}
@@ -166,7 +166,7 @@ func (s *StatusesGameSuite) TestLaunchSavesTheSitesStatusesCompiled() {
 	// And through Launch itself: what is saved with the run.
 	launchScene(s.T(), s.mgr, s.kitchen(map[string]string{"prayed": statusesGamePrayed}))
 	s.Contains(s.saved().Statuses, "prayed")
-	_, err = statusGameOf(s.saved())
+	_, err = statusGameOf(s.saved(), nil)
 	s.Require().NoError(err)
 }
 
@@ -178,7 +178,7 @@ func (s *StatusesGameSuite) TestARunningGameKeepsItsStatusesAfterTheSiteChanges(
 	before := append(json.RawMessage(nil), s.saved().Statuses["prayed"]...)
 
 	edited := strings.Replace(statusesGamePrayed, `"name":"Prayed"`, `"name":"Prayed twice"`, 1)
-	later, err := launchStatuses(s.compiled(s.kitchen(map[string]string{"prayed": edited})))
+	later, err := launchStatuses(s.compiled(s.kitchen(map[string]string{"prayed": edited})), nil)
 	s.Require().NoError(err)
 	s.NotEqual(string(before), string(later["prayed"]), "the edit compiles to another status")
 
@@ -186,13 +186,13 @@ func (s *StatusesGameSuite) TestARunningGameKeepsItsStatusesAfterTheSiteChanges(
 	s.Require().NoError(err)
 	s.JSONEq(string(before), string(s.saved().Statuses["prayed"]), "a verb never writes the saved statuses")
 
-	game, err := statusGameOf(s.saved())
+	game, err := statusGameOf(s.saved(), nil)
 	s.Require().NoError(err)
 	given, err := game.Give(&status.GiveInput{ID: "prayed"})
 	s.Require().NoError(err)
 	s.Equal("Prayed", given.Status.Title, "the running game gives the prayer it started with")
 
-	game, err = statusGameOf(&SessionData{Statuses: later})
+	game, err = statusGameOf(&SessionData{Statuses: later}, nil)
 	s.Require().NoError(err)
 	given, err = game.Give(&status.GiveInput{ID: "prayed"})
 	s.Require().NoError(err)
@@ -207,7 +207,7 @@ func (s *StatusesGameSuite) TestARulebookFixReachesARunningGame() {
 	for id := range s.saved().Statuses {
 		s.False(isRulebookStatus(id), "rulebook status %q is not saved with the run", id)
 	}
-	game, err := statusGameOf(s.saved())
+	game, err := statusGameOf(s.saved(), nil)
 	s.Require().NoError(err)
 	given, err := game.Give(&status.GiveInput{ID: "prone"})
 	s.Require().NoError(err, "the rulebook's prone is in the running game")
@@ -237,7 +237,7 @@ func (s *StatusesGameSuite) TestCheckContentAndLaunchRefuseAlike() {
 			s.Contains(err.Error(), r.Message)
 			s.Contains(err.Error(), r.Path)
 
-			_, err = launchStatuses(dungeon)
+			_, err = launchStatuses(dungeon, nil)
 			s.Require().ErrorIs(err, ErrUnknownContent)
 			s.Contains(err.Error(), r.Message)
 		})
@@ -253,12 +253,12 @@ func (s *StatusesGameSuite) TestTheCastleCompilesAtLaunch() {
 	checked, err := CheckContent(&CheckContentInput{Dungeon: dungeon})
 	s.Require().NoError(err)
 	s.Empty(checked.Refusals)
-	saved, err := launchStatuses(dungeon)
+	saved, err := launchStatuses(dungeon, nil)
 	s.Require().NoError(err)
 	for id := range statusesGameCastle {
 		s.Contains(saved, id)
 	}
-	game, err := statusGameOf(&SessionData{Statuses: saved})
+	game, err := statusGameOf(&SessionData{Statuses: saved}, nil)
 	s.Require().NoError(err)
 	s.Empty(game.Check())
 }
@@ -409,7 +409,7 @@ func BenchmarkStatusGameOf(b *testing.B) {
 	data := &SessionData{Statuses: site}
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if _, err := statusGameOf(data); err != nil {
+		if _, err := statusGameOf(data, nil); err != nil {
 			b.Fatal(err)
 		}
 	}

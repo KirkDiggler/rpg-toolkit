@@ -1273,7 +1273,9 @@ func thingStatusGrant(member encounter.MemberID, id string, defined json.RawMess
 // A GIVING BY ID WITH NO DEFINITION NAMES A RULEBOOK STATUS (rage's
 // `raging`): there is no author's block to compile or ask about, so it is
 // accepted when the rulebook's statuses have that id ([status.RulebookGame])
-// and refused by name when they do not ([refuseRulebookGiving]).
+// and refused by name when they do not ([refuseRulebookGiving]). A giving
+// under a world id ([worldGivingOf]) is the world's entry, asked of the
+// game like a line's.
 func (m *Manager) refuseThingStatusAhead(
 	ctx context.Context, scope *writeScope, roster []encounter.Member, member encounter.MemberID, giving *combatActions.StatusGiving,
 	held []status.Data,
@@ -1281,7 +1283,7 @@ func (m *Manager) refuseThingStatusAhead(
 	if err := refuseSecondGivingAhead(scope, held, giving.ID); err != nil {
 		return err
 	}
-	if len(giving.Defined) == 0 {
+	if len(giving.Defined) == 0 && !status.IsWorldID(giving.ID) {
 		return refuseRulebookGiving(giving.ID)
 	}
 	g := thingStatusGrant(member, giving.ID, giving.Defined, giving.Rounds)
@@ -1638,7 +1640,7 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 		// new status shape and joined with the others.
 		out.Refusals = append(out.Refusals, joined.add(id, pathOf(id), grants[id])...)
 	}
-	out.Refusals = append(out.Refusals, joined.check(pathOf)...)
+	out.Refusals = append(out.Refusals, joined.check(pathOf, nil)...)
 	out.Coins = siteCoinRefusals(in.Dungeon)
 	items := siteItemGrants(in.Dungeon)
 	ids := make([]string, 0, len(items))

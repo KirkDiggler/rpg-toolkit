@@ -5,6 +5,7 @@ package session
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -44,20 +45,24 @@ func isRulebookStatus(id string) bool {
 }
 
 // statusGameOf builds the game of a session: the rulebook's statuses as they are
-// now and the site's as the session saved them at Launch. A nil session, or
-// one launched with no site statuses, is the rulebook's statuses alone.
+// now, the site's as the session saved them at Launch, and the world's list
+// as the host handed it for this verb ([WorldStatusRepository]). A nil
+// session, or one launched with no site statuses, has none of the site's; a
+// nil world has none of the world's.
 //
 // It joins and does not check: the site's statuses were checked whole when
-// the run launched ([launchStatuses]), and checking at every verb would
-// cost several milliseconds a verb.
+// the run launched ([launchStatuses]), a world's entries when they were
+// written ([status.CheckWorld]), and checking at every verb would cost
+// several milliseconds a verb. A world entry is compiled the first time the
+// game is asked for it, not here.
 //
 // Errors: the join refuses ([status.NewGame]), as [ErrInvalidWorld].
-func statusGameOf(data *SessionData) (*status.Game, error) {
+func statusGameOf(data *SessionData, world map[string]json.RawMessage) (*status.Game, error) {
 	var site map[string]json.RawMessage
 	if data != nil {
 		site = data.Statuses
 	}
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site, World: world})
 	if err != nil {
 		return nil, fmt.Errorf("the game's statuses: %w: %v", ErrInvalidWorld, err)
 	}
@@ -67,15 +72,35 @@ func statusGameOf(data *SessionData) (*status.Game, error) {
 
 // statusesGame is the game a verb hands resolution: nil while statuses are
 // not live ([Config.StatusesLive]), so no call leaves the legacy path, and
-// the session's game ([statusGameOf]) once they are. It is the one place the
-// setting is read; every verb's game comes through it.
-// Errors: those of statusGameOf.
-func (m *Manager) statusesGame(data *SessionData) (*status.Game, error) {
+// the session's game ([statusGameOf]) once they are, with the world's list
+// asked of the host once ([Manager.worldStatusesOf]). It is the one place
+// the setting is read; every verb's game comes through it.
+// Errors: those of statusGameOf and of the world's list.
+func (m *Manager) statusesGame(ctx context.Context, data *SessionData) (*status.Game, error) {
 	if !m.statusesLive {
 		return nil, nil //nolint:nilnil // no game is the answer while statuses are not live
 	}
+	world, err := m.worldStatusesOf(ctx, data)
+	if err != nil {
+		return nil, err
+	}
 
-	return statusGameOf(data)
+	return statusGameOf(data, world)
+}
+
+// worldStatusesOf is the world's list the session plays in: one get of the
+// host's [WorldStatusRepository] by the world id saved on the session
+// ([SessionData.World]). Nil with no repository, no session or no world id.
+// Errors: the repository's, naming the world.
+func (m *Manager) worldStatusesOf(ctx context.Context, data *SessionData) (map[string]json.RawMessage, error) {
+	if m.worldStatuses == nil || data == nil || data.World == "" {
+		return nil, nil //nolint:nilnil // no world: an empty list, as the repository says nil means
+	}
+	world, err := m.worldStatuses.GetWorldStatuses(ctx, data.World)
+	if err != nil {
+		return nil, fmt.Errorf("the statuses of world %q: %w", data.World, err)
+	}
+	return world, nil
 }
 
 // game is the verb's game: the one its standing seam keeps on its facts memo
@@ -88,15 +113,24 @@ func (s *writeScope) game() (*status.Game, error) {
 	return s.standing.statusGame()
 }
 
+// forgetGame drops the verb's game, so the next ask builds it afresh: a verb
+// that has just added to the world's list ([Manager.gatherWorld]) plays the
+// list it added to.
+func (s *writeScope) forgetGame() {
+	if s.standing.facts != nil {
+		s.standing.facts.game = nil
+	}
+}
+
 // launchStatuses is the site's statuses as a launch saves them
 // ([SessionData.Statuses]): every status a line of the site or one of its
 // table games can give, compiled with [status.CompileStatus] in id order and
-// joined into one map. [CheckContent] compiles them the same way, so a
+// joined into one map, checked beside the world's list (nil: none). [CheckContent] compiles them the same way, so a
 // studio's save and a launch refuse alike.
 //
 // Errors: the first refusal, as [ErrUnknownContent] naming the status and
 // its path.
-func launchStatuses(dungeon *dungeonspec.Compiled) (map[string]json.RawMessage, error) {
+func launchStatuses(dungeon *dungeonspec.Compiled, world map[string]json.RawMessage) (map[string]json.RawMessage, error) {
 	grants, pathOf := siteStatusesOf(dungeon)
 	joined := newSiteStatuses()
 	var refusals []StatusRefusal
@@ -107,7 +141,7 @@ func launchStatuses(dungeon *dungeonspec.Compiled) (map[string]json.RawMessage, 
 		}
 		refusals = append(refusals, joined.add(id, pathOf(id), grants[id])...)
 	}
-	refusals = append(refusals, joined.check(pathOf)...)
+	refusals = append(refusals, joined.check(pathOf, world)...)
 	if len(refusals) > 0 {
 		r := refusals[0]
 		return nil, fmt.Errorf("%w: status %q at %s: %s", ErrUnknownContent, r.StatusID, r.Path, r.Message)
@@ -207,13 +241,15 @@ func (s *siteStatuses) add(id, path string, grant encounter.StatusGrant) []Statu
 	return nil
 }
 
-// check joins the site's statuses with the rulebook's and checks them whole
-// ([status.NewGame], [status.Game.Check]), since one status may name another.
+// check joins the site's statuses with the rulebook's and the world's list
+// (nil: none; a studio's check has none) and checks the site's whole
+// ([status.NewGame], [status.Game.Check]), since one status may name another,
+// a world's among them.
 // Each problem is one refusal of the status the author wrote, found by the
 // id the problem starts with; one that names no joined entry is refused
 // under the empty id.
-func (s *siteStatuses) check(pathOf func(string) string) []StatusRefusal {
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: s.site})
+func (s *siteStatuses) check(pathOf func(string) string, world map[string]json.RawMessage) []StatusRefusal {
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: s.site, World: world})
 	if err != nil {
 		return []StatusRefusal{s.refusal(err, pathOf)}
 	}

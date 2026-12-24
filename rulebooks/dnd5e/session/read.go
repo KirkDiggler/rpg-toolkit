@@ -136,7 +136,7 @@ func (m *Manager) rosterFrom(ctx context.Context, enc *encounter.Encounter, data
 	// Authorization is deliberately a separate pass. A caller who owns no
 	// seat must not learn whether another row is missing or corrupt, while a
 	// seated caller must still receive those integrity failures below.
-	game, err := m.statusesGame(data)
+	game, err := m.statusesGame(ctx, data)
 	if err != nil {
 		return nil, fmt.Errorf("roster: %w", err)
 	}
@@ -215,7 +215,7 @@ func (m *Manager) rosterFrom(ctx context.Context, enc *encounter.Encounter, data
 			// every other player's row reads only what this viewer captured by
 			// sight, never the sheet.
 			if id == in.Member {
-				shown, seenErr := m.ownShown(data, loaded)
+				shown, seenErr := ownShown(game, loaded)
 				if seenErr != nil {
 					return nil, fmt.Errorf("roster: character %q: %w: %v", id, ErrBadCharacter, seenErr)
 				}
@@ -1078,12 +1078,9 @@ func projectWatchZones(zones []encounter.WatchZone) []WatchZone {
 
 // ownShown is what a player's body shows because of what they hold, read off
 // their own sheet: from their statuses ([status.ReadSheet]'s Seen) or their
-// conditions, as [readsStatuses] says for the session's game.
-func (m *Manager) ownShown(data *SessionData, sheet *character.Character) (encounter.StatusShown, error) {
-	game, err := m.statusesGame(data)
-	if err != nil {
-		return encounter.StatusShown{}, err
-	}
+// conditions, as [readsStatuses] says for the verb's game (nil while statuses are not
+// live).
+func ownShown(game *status.Game, sheet *character.Character) (encounter.StatusShown, error) {
 	read, err := characterStatuses(sheet, game)
 	if err != nil {
 		return encounter.StatusShown{}, err

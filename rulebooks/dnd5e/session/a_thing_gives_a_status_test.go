@@ -225,10 +225,10 @@ func TestAMembersStrengthCheckWithTheTonicsStatusIsTwoD20sAndTheHigherCounts(t *
 // alreadyHoldingBulls is the sentence a use refused because the member holds
 // Bull's strength reads: the rules' words, the same over statuses
 // (status.Game.RefusesGiving) and over conditions
-// (features.RefuseHeldStatus): "already" and the status's title in lower
-// case.
+// (features.RefuseHeldStatus): "already holding" and the status's title as
+// the author wrote it.
 func (s *statusScene) alreadyHoldingBulls(string) string {
-	return "Already bull's strength."
+	return "Already holding Bull's strength."
 }
 
 // Test 4. A second tonic while the status is held is refused BECAUSE it is

@@ -119,7 +119,7 @@ func (s standingSeam) statusGame() (*status.Game, error) {
 	if s.facts.game != nil {
 		return s.facts.game, nil
 	}
-	game, err := s.facts.games(s.data)
+	game, err := s.facts.games(s.ctx, s.data)
 	if err != nil {
 		return nil, err
 	}

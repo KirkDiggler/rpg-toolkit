@@ -4,6 +4,7 @@
 package session
 
 import (
+	"context"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -23,7 +24,7 @@ import (
 // directly.
 func mustStatusesGame(t *testing.T, mgr *Manager, data *SessionData) *status.Game {
 	t.Helper()
-	game, err := mgr.statusesGame(data)
+	game, err := mgr.statusesGame(context.Background(), data)
 	require.NoError(t, err)
 	return game
 }

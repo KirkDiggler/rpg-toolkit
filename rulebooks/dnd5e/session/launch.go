@@ -86,6 +86,12 @@ type LaunchInput struct {
 	// Party is the party's character ids in seat order: the first takes the
 	// dungeon's first seat. Each is also the character's member id.
 	Party []string
+
+	// World is the id of the world the run is played in: the key of the
+	// host's world list of statuses ([Config.WorldStatuses]), saved on the
+	// session as an id only ([SessionData.World]). Until a host has world
+	// ids it may pass the session's own id. Empty is no world's list.
+	World string
 }
 
 // LaunchOutput reports the launched run.
@@ -166,10 +172,21 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 	if err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
 	}
+	// THE SITE'S THINGS ARE THE WORLD'S (rpg-project#1932): the statuses
+	// its custom items give are gathered into the world's list when the
+	// host's list gathers ([RunWorldStatuses]), and the site's own statuses
+	// are checked beside that list.
+	if err := m.gatherWorld(ctx, in.World, worldEntriesOfSite(in.Dungeon)); err != nil {
+		return nil, fmt.Errorf("launch: %w", err)
+	}
+	worldStatuses, err := m.worldStatusesOf(ctx, &SessionData{World: in.World})
+	if err != nil {
+		return nil, fmt.Errorf("launch: %w", err)
+	}
 	// THE SITE'S STATUSES ARE COMPILED ONCE AND SAVED WITH THE GAME: the
 	// game keeps the statuses it started with; the rulebook's are read at
 	// every verb ([gameOf]).
-	siteStatuses, err := launchStatuses(in.Dungeon)
+	siteStatuses, err := launchStatuses(in.Dungeon, worldStatuses)
 	if err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
 	}
@@ -178,7 +195,8 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		return nil, fmt.Errorf("launch: %w", err)
 	}
 
-	data := &SessionData{ID: in.Session, Encounter: in.Session, Dungeon: in.DungeonKey, Tables: tables, Statuses: siteStatuses}
+	data := &SessionData{ID: in.Session, Encounter: in.Session, Dungeon: in.DungeonKey, Tables: tables, Statuses: siteStatuses,
+		World: in.World}
 	scope, err := m.openScope(ctx, data, world, in.Party...)
 	if err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
@@ -205,7 +223,13 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		if err := m.refuseSeatedElsewhere(ctx, in.Session, id); err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
-		if _, err := held.load(ctx, sheets, "party member", id); err != nil {
+		record, err := held.load(ctx, sheets, "party member", id)
+		if err != nil {
+			return nil, fmt.Errorf("launch: %w", err)
+		}
+		// A THING CARRIED IN BRINGS ITS STATUS to the world's list, before
+		// the verb's game is first built.
+		if err := m.gatherWorld(ctx, in.World, worldEntriesOfSheet(record)); err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
 	}
