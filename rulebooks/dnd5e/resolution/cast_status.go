@@ -1,0 +1,554 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package resolution
+
+import (
+	"context"
+	"fmt"
+	"maps"
+
+	"github.com/KirkDiggler/rpg-toolkit/events"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// cast_status.go is the cast on the statuses path (courier plan R9): the
+// spell's statuses given by the courier under the cast's one link, in this
+// order —
+//
+//  1. cast, heard by the caster, with spell and harms (sanctuary ends on a
+//     harmful cast);
+//  2. cast_seen, heard by every other participant, with spell and attacker;
+//  3. for each target in the order named: targeted, heard by the target
+//     before anything is rolled (a Stop loses the spell against that holder:
+//     sanctuary's failed save is the Warded outcome); then the spell's save,
+//     made through the courier, when it has one; then, on a failure or with
+//     no save, each effect's status given in the order written (sanctuary
+//     before the sanctuary_immune that would stop the next);
+//  4. concentrating, given last to the caster under the same link when the
+//     spell keeps concentration and anything was given under the link.
+//
+// An attack cast (guiding bolt) is the strike's, which raises attacked at
+// its target (an attack's targeting, [status.Targeted]'s own godoc); a hit
+// then gives the attack's OnHitStatuses to the target under the link.
+//
+// Every giving goes through [courier.give]: the recipient hears given first,
+// the giver is the caster and the link is the cast's
+// ([ActionInput.ApplicationID]). One cast is one link, so a link ending (the
+// caster's concentrating ending) ends everything the cast gave but what an
+// effect keeps outside it ([combatActions.CastEffect.IndependentDuration]:
+// sanctuary_immune, given with no link).
+//
+// What this path does not carry is refused by name before the door charges
+// anybody: damage, healing, stabilization, a move, an area that obscures
+// sight, an effect that gives no status, an author's own status, a status
+// given for a count of rounds, and a save gate with more than one ability.
+// A pause inside the cast (an offer nobody answered) is refused by the
+// driver: no statuses-path cast is frozen.
+
+// perCallShape marks the cast as running on the call's path
+// ([callOnStatuses]) until the legacy path is deleted at R13.
+func (m *castMachine) perCallShape() {}
+
+// statusCastTarget is one target's preflighted state on the statuses path:
+// a known target remembered somewhere it no longer is, and an attack cast's
+// strike, already started.
+type statusCastTarget struct {
+	missed bool
+	strike Step
+}
+
+// statusStart is Start on the statuses path: the preflight, and the first
+// step, which raises cast. Nothing is heard or given before the door
+// charges, so a cast the door refuses changes nothing.
+//
+// Errors: [ErrBadAction] for a shape this path does not carry or a giving
+// with no link to give it under; the caster missing; every target check the
+// legacy path makes (range, touch, a remembered target); an attack cast's
+// strike preflight.
+func (m *castMachine) statusStart(ctx context.Context, cast *Participants) (Step, error) {
+	if _, err := cast.entity(m.casterID); err != nil {
+		return nil, fmt.Errorf("%w: caster %q is absent: %w", ErrBadAction, m.casterID, err)
+	}
+	if err := m.statusCarried(); err != nil {
+		return nil, err
+	}
+	m.outcome = CastOutcome{Spell: m.spell, CasterID: m.casterID}
+	if m.profile.Attack != nil && len(m.profile.Attack.Damage) > 0 {
+		m.outcome.AttackDamageType = m.profile.Attack.Damage[0].Type
+	}
+	targets := make([]statusCastTarget, len(m.targets))
+	for i, target := range m.targets {
+		missed, err := m.statusCheckTarget(ctx, cast, target.targetID)
+		if err != nil {
+			return nil, fmt.Errorf("target %d %q: %w", i, target.targetID, err)
+		}
+		targets[i].missed = missed
+		if m.profile.Attack == nil || missed {
+			continue
+		}
+		first, err := newAttackCast(m.statusStrikeDefinition(), m.casterID, target.targetID, m.roller).Start(ctx, cast)
+		if err != nil {
+			return nil, fmt.Errorf("target %d %q: %w", i, target.targetID, err)
+		}
+		targets[i].strike = first
+	}
+	return Gather{name: "cast " + m.spell.String() + ", heard", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+		if err := m.statusHearCast(ctx); err != nil {
+			return nil, err
+		}
+		return m.statusTarget(targets, 0), nil
+	}}, nil
+}
+
+// statusCarried refuses, before anything is charged, what the statuses
+// path does not carry (the file's godoc), and a cast that gives a status
+// with no link to give it under.
+func (m *castMachine) statusCarried() error {
+	p := m.profile
+	refuse := func(what string) error {
+		return fmt.Errorf("%w: %s on the statuses path: %s is not carried yet", ErrBadAction, m.spell.String(), what)
+	}
+	switch {
+	case len(p.Damage) > 0 || len(p.DamageIfInjured) > 0:
+		return refuse("damage on a save")
+	case p.Healing != nil:
+		return refuse("healing")
+	case p.Stabilize:
+		return refuse("stabilizing")
+	case p.Move != nil:
+		return refuse("a move")
+	case p.Area != nil && p.Area.ObscuresSight:
+		return refuse("an area that obscures sight")
+	case p.Save != nil && len(p.Save.Abilities) != 1:
+		return refuse("a save of more than one ability")
+	}
+	givings := 0
+	for i, e := range p.Effects {
+		if e.Status == nil {
+			return refuse(fmt.Sprintf("effect %d, which gives no status", i))
+		}
+		if err := statusGivingCarried(*e.Status, refuse); err != nil {
+			return err
+		}
+		givings++
+	}
+	if p.Attack != nil {
+		for _, g := range p.Attack.OnHitStatuses {
+			if err := statusGivingCarried(g, refuse); err != nil {
+				return err
+			}
+			givings++
+		}
+	}
+	if givings > 0 && m.statusLink == "" {
+		return fmt.Errorf("%w: %s gives statuses and names no application to give them under: "+
+			"the caller sets ActionInput.ApplicationID", ErrBadAction, m.spell.String())
+	}
+	return nil
+}
+
+// statusGivingCarried refuses a giving this path does not carry: an
+// author's own status, or one given for a count of rounds.
+func statusGivingCarried(g combatActions.StatusGiving, refuse func(string) error) error {
+	if !g.Rulebook() {
+		return refuse(fmt.Sprintf("the author's status %q", g.ID))
+	}
+	if g.Rounds > 0 {
+		return refuse(fmt.Sprintf("%q given for %d rounds", g.ID, g.Rounds))
+	}
+	return nil
+}
+
+// statusCheckTarget is the legacy path's check of one named target (the
+// same switch as [castMachine.Start]): it reports a known target remembered
+// where it no longer is.
+func (m *castMachine) statusCheckTarget(ctx context.Context, cast *Participants, targetID string) (bool, error) {
+	switch {
+	case m.profile.Target == combatActions.CastTargetKnownCreature:
+		return validateKnownCreatureTarget(ctx, cast, m.casterID, targetID, m.profile.RangeFeet, m.staleTargetPolicy)
+	case m.profile.Target == combatActions.CastTargetTouch:
+		return false, validateTouchTarget(ctx, m.casterID, targetID)
+	case m.derivedTargets:
+		return false, castRecipientIsEligible(cast, targetID)
+	default:
+		return false, validateCastTarget(ctx, cast, m.casterID, targetID, m.profile.RangeFeet)
+	}
+}
+
+// statusStrikeDefinition is the definition an attack cast's strike runs on
+// this path: the spell's attack with no rider of its own, because the cast
+// gives the hit's statuses itself and the legacy conditions are never put
+// on a statuses door.
+func (m *castMachine) statusStrikeDefinition() combatActions.Definition {
+	attack := m.profile.Attack.Clone()
+	attack.OnHit, attack.OnHitStatuses = nil, nil
+	cast := m.profile.Clone()
+	cast.Attack = &attack
+	return combatActions.Definition{Ref: m.spell, Name: m.spellName, Cast: &cast}
+}
+
+// statusParts are the parts of the cast a step may name.
+func (m *castMachine) statusParts(targetID string) map[string][]string {
+	targets := make([]string, 0, len(m.targets))
+	for _, t := range m.targets {
+		targets = append(targets, t.targetID)
+	}
+	parts := map[string][]string{"attacker": {m.casterID}, "caster": {m.casterID}, "targets": targets}
+	if targetID != "" {
+		parts["target"] = []string{targetID}
+	}
+	return parts
+}
+
+// statusHarms is whether the cast harms targetID ([status.FacetHarms]): Yes
+// when the caster's authoritative stance toward it is hostile, No when it is
+// known and not hostile, and false (left out) when it is unknown. A cast on
+// oneself harms nobody.
+func (m *castMachine) statusHarms(ctx context.Context, targetID string) (generic.Value, bool) {
+	if targetID == m.casterID {
+		return status.No, true
+	}
+	cast, ok := gamectx.CastOf(ctx)
+	if !ok {
+		return "", false
+	}
+	stance, known := authoritativeStance(cast, m.casterID, targetID).Get()
+	if !known {
+		return "", false
+	}
+	return pick(stance == contributions.StanceHostile, status.Yes, status.No), true
+}
+
+// statusHearCast raises cast at the caster (harms Yes when any target's
+// stance is hostile, No only when every one is known and none is) and
+// cast_seen at every other participant.
+func (m *castMachine) statusHearCast(ctx context.Context) error {
+	c := m.cast.courier
+	facts := generic.Facts{status.FacetSpell: generic.Value(m.spell.ID)}
+	harms, known := status.No, true
+	for _, t := range m.targets {
+		h, ok := m.statusHarms(ctx, t.targetID)
+		if ok && h == status.Yes {
+			harms, known = status.Yes, true
+			break
+		}
+		if !ok {
+			known = false
+		}
+	}
+	if known {
+		facts[status.FacetHarms] = harms
+	}
+	parts := m.statusParts("")
+	if _, err := c.hear(ctx, courierEvent{Holder: m.casterID, Parts: parts,
+		Event: generic.Event{Subject: status.Cast, Facts: facts}}); err != nil {
+		return err
+	}
+	for _, id := range m.cast.order {
+		if id == m.casterID {
+			continue
+		}
+		seen := generic.Facts{status.FacetSpell: generic.Value(m.spell.ID), status.FacetAttacker: generic.Value(m.casterID)}
+		if _, err := c.hear(ctx, courierEvent{Holder: id, Parts: parts,
+			Event: generic.Event{Subject: status.CastSeen, Facts: seen}}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// statusTarget is the step for target index, then the next, then the
+// concentration and the outcome.
+func (m *castMachine) statusTarget(targets []statusCastTarget, index int) Step {
+	if index >= len(m.targets) {
+		return Gather{name: "cast " + m.spell.String() + ", concentration", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+			if err := m.statusConcentrate(ctx); err != nil {
+				return nil, err
+			}
+			return Done{Outcome: m.outcome}, nil
+		}}
+	}
+	targetID := m.targets[index].targetID
+	next := func() Step { return m.statusTarget(targets, index+1) }
+	if targets[index].missed {
+		m.outcome.Targets = append(m.outcome.Targets, CastTargetOutcome{TargetID: targetID, Missed: true})
+		return next()
+	}
+	if targets[index].strike != nil {
+		return Request{
+			name:    "cast " + m.spell.String() + " on " + targetID,
+			machine: startedStatusMachine{first: targets[index].strike},
+			next: func(ctx context.Context, out Outcome) (Step, error) {
+				if err := m.statusStruck(ctx, targetID, out); err != nil {
+					return nil, err
+				}
+				return next(), nil
+			},
+		}
+	}
+	return Gather{name: "cast " + m.spell.String() + " on " + targetID, run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+		if err := m.statusReach(ctx, targetID); err != nil {
+			return nil, err
+		}
+		return next(), nil
+	}}
+}
+
+// statusStruck records an attack cast's strike on targetID and, on a hit,
+// gives the attack's OnHitStatuses to the target under the link.
+func (m *castMachine) statusStruck(ctx context.Context, targetID string, out Outcome) error {
+	struck, ok := out.(StrikeOutcome)
+	if !ok {
+		return fmt.Errorf("%w: %s's attack produced %T", ErrBadStep, m.spell.String(), out)
+	}
+	result := CastTargetOutcome{TargetID: targetID}
+	if struck.Warded != nil {
+		result.Warded = struck.Warded
+		m.outcome.Targets = append(m.outcome.Targets, result)
+		return nil
+	}
+	result.Attack = &struck
+	m.outcome.FollowUps = append(m.outcome.FollowUps, struck.FollowUps...)
+	if struck.Hit {
+		mark := len(m.cast.courier.given)
+		for _, g := range m.profile.Attack.OnHitStatuses {
+			apply := status.Apply{Status: g.ID, To: targetID, With: maps.Clone(g.With), Link: m.statusLink}
+			if err := m.statusGive(ctx, targetID, apply); err != nil {
+				return err
+			}
+		}
+		result.Applied = m.statusApplied(mark)
+	}
+	m.outcome.Targets = append(m.outcome.Targets, result)
+	return nil
+}
+
+// statusReach is one target of a cast with no attack: targeted, heard by
+// the target (a Stop is the ward: the spell is lost against it), then the
+// save, then on a failure or with no save the effects' statuses, given in
+// the order written.
+func (m *castMachine) statusReach(ctx context.Context, targetID string) error {
+	c := m.cast.courier
+	facts := generic.Facts{status.FacetSpell: generic.Value(m.spell.ID), status.FacetAttacker: generic.Value(m.casterID)}
+	if harms, ok := m.statusHarms(ctx, targetID); ok {
+		facts[status.FacetHarms] = harms
+	}
+	if m.profile.Save != nil {
+		facts[status.FacetBy] = status.BySave
+	}
+	savesBefore := len(c.saves)
+	h, err := c.hear(ctx, courierEvent{Holder: targetID, Parts: m.statusParts(targetID),
+		Event: generic.Event{Subject: status.Targeted, Facts: facts}})
+	if err != nil {
+		return err
+	}
+	if len(status.Of[status.Stop](dosOf(h.Answers))) > 0 {
+		m.outcome.Targets = append(m.outcome.Targets, CastTargetOutcome{TargetID: targetID, Warded: m.statusWard(savesBefore)})
+		return nil
+	}
+	result := CastTargetOutcome{TargetID: targetID}
+	if m.profile.Save != nil {
+		contest, err := m.statusSave(ctx, targetID)
+		if err != nil {
+			return err
+		}
+		result.Save = contest
+		if contest.Succeeded {
+			m.outcome.Targets = append(m.outcome.Targets, result)
+			return nil
+		}
+	}
+	mark := len(c.given)
+	for _, e := range m.profile.Effects {
+		recipient, counterpart := m.casterID, targetID
+		if e.Recipient == combatActions.CastRecipientTarget {
+			recipient, counterpart = targetID, m.casterID
+		}
+		with := maps.Clone(e.Status.With)
+		if with == nil {
+			with = map[string]any{}
+		}
+		maps.Copy(with, e.WithByOption[m.option])
+		if e.CounterpartHole != "" {
+			with[e.CounterpartHole] = counterpart
+		}
+		link := m.statusLink
+		if e.IndependentDuration {
+			link = ""
+		}
+		if err := m.statusGive(ctx, recipient, status.Apply{Status: e.Status.ID, To: recipient, With: with, Link: link}); err != nil {
+			return err
+		}
+	}
+	result.Applied = m.statusApplied(mark)
+	if result.Save != nil {
+		result.Save.Imposed = result.Applied
+	}
+	m.outcome.Targets = append(m.outcome.Targets, result)
+	return nil
+}
+
+// statusWard is the ward that lost the spell: the last save made since
+// mark, the caster's, as a [WardOutcome] naming the ward's giver.
+func (m *castMachine) statusWard(mark int) *WardOutcome {
+	c := m.cast.courier
+	for i := len(c.saves) - 1; i >= mark; i-- {
+		thrown := c.saves[i]
+		if thrown.Saver != m.casterID || thrown.Test == nil || thrown.Test.Die == nil {
+			continue
+		}
+		return &WardOutcome{SourceID: m.statusGiverOf(thrown.By), Ability: thrown.Ability, Save: &saves.SavingThrowResult{
+			Roll: thrown.Test.Die.Face, Total: thrown.Test.Die.Total, DC: thrown.Test.Against,
+			Success: thrown.Test.passed(), IsNat1: thrown.Test.Die.Face == 1, IsNat20: thrown.Test.Die.Face == 20,
+		}}
+	}
+	return &WardOutcome{Ability: abilities.WIS}
+}
+
+// statusGiverOf is the giver of the status src names, when its holder still
+// holds it, and src's holder otherwise.
+func (m *castMachine) statusGiverOf(src heldSource) string {
+	for _, d := range m.cast.courier.heldBy(src.Holder) {
+		if d.Name == src.Status && d.Link == src.Link {
+			if giver, ok := d.Given[status.GiverHole].(string); ok && giver != "" {
+				return giver
+			}
+		}
+	}
+	return src.Holder
+}
+
+// statusSave is the spell's saving throw made by saverID through the
+// courier: save heard by the saver, the d20, rolled heard, the test settled.
+// The roll is sourced to the spell and its caster.
+//
+// Errors: the courier's hearings', the roller's, an answer out of place.
+func (m *castMachine) statusSave(ctx context.Context, saverID string) (*ContestOutcome, error) {
+	c := m.cast.courier
+	ability := m.profile.Save.Abilities[0]
+	dc := m.profile.Save.DC.DC(saves.DCInput{})
+	saveEvent, err := statusSaveEvent(&statusSaveInput{SaverID: saverID, Ability: ability, Cast: m.cast})
+	if err != nil {
+		return nil, err
+	}
+	parts := m.statusParts(saverID)
+	t := newPendingTest(status.RollSave, saverID, dc)
+	before, err := c.sealedHear(ctx, courierEvent{Holder: saverID, Event: saveEvent, Parts: parts})
+	if err != nil {
+		return nil, err
+	}
+	if err := t.join(before.Answers, phaseBeforeDie); err != nil {
+		return nil, err
+	}
+	modifier, err := savingThrowModifier(m.cast, saverID, ability)
+	if err != nil {
+		return nil, err
+	}
+	spell := m.spell
+	src := dnd5eEvents.RollSource{Ref: &spell, Name: m.spellName, SourceID: m.casterID}
+	if err := c.rollTest(ctx, t, src, modifier); err != nil {
+		return nil, err
+	}
+	rolled, err := statusRolledEvent(status.RollSave, saveEvent, t.Die.Face)
+	if err != nil {
+		return nil, err
+	}
+	after, err := c.sealedHear(ctx, courierEvent{Holder: saverID, Event: rolled, Parts: parts})
+	if err != nil {
+		return nil, err
+	}
+	if err := t.join(after.Answers, phaseAfterDie); err != nil {
+		return nil, err
+	}
+	if err := c.settleTest(ctx, t); err != nil {
+		return nil, err
+	}
+	passed := t.passed()
+	return &ContestOutcome{
+		DC: dc, Ability: ability, Succeeded: passed,
+		Save: SaveOutcome{Result: &saves.SavingThrowResult{
+			Roll: t.Die.Face, Total: t.Die.Total, DC: dc, Success: passed,
+			IsNat1: t.Die.Face == 1, IsNat20: t.Die.Face == 20,
+		}},
+	}, nil
+}
+
+// statusGive gives one status from the cast: the caster is the giver
+// ([courier.give] fills it), the step carried under cast at the caster.
+func (m *castMachine) statusGive(ctx context.Context, targetID string, apply status.Apply) error {
+	from := sourced{Holder: m.casterID, Status: m.spell.ID}
+	_, err := m.cast.courier.give(ctx, from, apply, courierEvent{Holder: m.casterID, Parts: m.statusParts(targetID),
+		Event: generic.Event{Subject: status.Cast}})
+	return err
+}
+
+// statusConcentrate gives concentrating to the caster last, under the
+// cast's link, when the spell keeps concentration and something landed
+// under the link. A second concentration's giving replaces the first
+// (concentrating's again), which ends everything of the first's link.
+func (m *castMachine) statusConcentrate(ctx context.Context) error {
+	held := m.profile.Concentrating
+	if held == nil {
+		return nil
+	}
+	landed := false
+	for _, g := range m.cast.courier.given {
+		if !g.Stopped && g.Link == m.statusLink && g.Giver == m.casterID {
+			landed = true
+			break
+		}
+	}
+	if !landed {
+		return nil
+	}
+	id := held.ID
+	if id == "" {
+		id = status.ConcentratingID
+	}
+	with := maps.Clone(held.With)
+	if with == nil {
+		with = map[string]any{}
+	}
+	with[status.LinkHole] = m.statusLink
+	return m.statusGive(ctx, m.casterID, status.Apply{Status: id, To: m.casterID, With: with, Link: m.statusLink})
+}
+
+// statusApplied is every giving that landed since mark, as the cast's
+// applied effects: the status's ref and title, the recipient, and its
+// address (member, ref, link).
+func (m *castMachine) statusApplied(mark int) []ImposedEffect {
+	c := m.cast.courier
+	var applied []ImposedEffect
+	for _, g := range c.given[mark:] {
+		if g.Stopped {
+			continue
+		}
+		ref := status.RefOf(g.Status)
+		applied = append(applied, ImposedEffect{
+			Kind: ImposedCondition, Ref: ref, Description: status.TitleOf(c.heldBy(g.Holder), g.Status),
+			RecipientID: g.Holder,
+			Address:     dnd5eEvents.ConditionAddress{MemberID: g.Holder, ConditionRef: ref.String(), SourceID: g.Link},
+		})
+	}
+	return applied
+}
+
+// startedStatusMachine is [startedMachine] on the statuses path: an attack
+// cast's strike, preflighted at the cast's Start, handed to the driver as a
+// statuses door so the one-flip guard reads the call the way the cast did.
+type startedStatusMachine struct{ first Step }
+
+func (startedStatusMachine) doorShape() doorShape { return shapeStatuses }
+
+// Start hands back the step the cast's preflight already started.
+func (m startedStatusMachine) Start(context.Context, *Participants) (Step, error) {
+	return m.first, nil
+}

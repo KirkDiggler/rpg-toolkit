@@ -525,6 +525,7 @@ func (s *CastActionTestSuite) TestTheCastBranchRefusesWhatItCannotDeliver() {
 		definition.Cast.MinTargets = 0
 		definition.Cast.MaxTargets = 0
 		definition.Cast.Effects[0].CounterpartKey = ""
+		definition.Cast.Effects[0].CounterpartHole = ""
 
 		_, err := NewAction(&ActionInput{Definition: definition, AttackerID: bardID, TargetIDs: []string{heroID}})
 		s.Require().ErrorIs(err, ErrBadAction)
@@ -641,6 +642,7 @@ func (s *CastActionTestSuite) TestASelfTargetedCastNamesTheCaster() {
 	definition.Cast.MinTargets = 0
 	definition.Cast.MaxTargets = 0
 	definition.Cast.Effects[0].CounterpartKey = ""
+	definition.Cast.Effects[0].CounterpartHole = ""
 	definition.Cast.Effects[0].Parameters = json.RawMessage(`{"target_id":"` + heroID + `"}`)
 	definition.Cost = oneAction()
 
