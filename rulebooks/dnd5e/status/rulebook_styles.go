@@ -100,9 +100,10 @@ var fightingStyleGreatWeaponFighting = Status{
 // fightingStyleProtection offers its holder, when someone makes a melee
 // attack on another creature within 5 feet of the holder while the holder
 // has a shield in hand, to spend its reaction to give that attack
-// disadvantage. The offer hears [OtherAttacked], before the attacker's
-// roll, and costs the turn's reaction ([TurnCost], [CostReaction]), so a
-// holder with no reaction left is not asked (law 10); its yes comes back as
+// disadvantage. The offer hears [OtherAttacked], after any ward has let
+// the attack proceed and before the attacker's roll, and costs the turn's
+// reaction ([TurnCost], [CostReaction]), so a holder with no reaction left
+// is not asked (law 10); its yes comes back as
 // a [Choice] whose [Mode] the courier puts on the attacker's pending roll
 // (fighting_style_protection.go onAttackChain, CanReact and
 // publishSpendRequested).

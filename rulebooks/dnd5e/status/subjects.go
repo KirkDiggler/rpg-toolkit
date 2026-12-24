@@ -32,8 +32,10 @@ const (
 	// attacker first, before the target is asked anything. The order of one
 	// attack is: DeclaresAttack (attacker), [Attacked] (target, where a ward
 	// may stop it), [Attack] (attacker, only when the attack proceeds),
-	// [AttackProceeds] (target, likewise), the d20, [Rolled], [Hit],
-	// [Damage] and [Damaged]/[Hurt]. A status that ends on any attempt
+	// [AttackProceeds] (target, likewise), [OtherAttacked] (each bystander,
+	// likewise), the d20, [Rolled], [Hit], [Damage] (dealer), [Damaged]
+	// (target), [DroppedToZero] (target, the blow pending) and [Hurt]
+	// (target). A status that ends on any attempt
 	// (sanctuary's self-break) ends here; one that is spent by an attack
 	// that is made is spent on Attack by the attacker (helped, true strike,
 	// hidden, vicious mockery) or on AttackProceeds by the target (guiding
@@ -189,11 +191,11 @@ const (
 	// FacetAttacker, FacetTargetAlly and FacetBesideHolder. The attack is
 	// pending: an [Offer] heard here is answered before the roll, and the
 	// [Mode] answers of the [Choice] it brings back apply to the attacker's
-	// pending roll. Its place in the order written on [DeclaresAttack] is
-	// only "before the d20": it is not yet placed relative to the target's
-	// [Attacked], where a ward's save may stop the attack. Heard beside
-	// Attacked, before that save, it asks Protection to spend a reaction on
-	// an attack the ward then stops.
+	// pending roll. In the order written on [DeclaresAttack] it comes after
+	// the target's [AttackProceeds] and before the d20: only an attack that
+	// nothing stopped (a ward's save on [Attacked]) is heard by bystanders,
+	// so Protection is never asked to spend a reaction on an attack a ward
+	// stopped.
 	OtherAttacked effects.Subject = "other_attacked"
 	// LeavingReach is the holder about to leave another creature's reach,
 	// with FacetAttacker naming the creature whose reach it is. A [Stop]
