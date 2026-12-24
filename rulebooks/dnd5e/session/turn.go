@@ -7,9 +7,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ClockKind names which kind of time a member is living in.
@@ -209,6 +211,10 @@ func (m *Manager) participantsFor(
 		return nil, translate(err)
 	}
 	names := rosterNames(roster)
+	game, err := m.statusesGame(data)
+	if err != nil {
+		return nil, err
+	}
 	kinds := make(map[string]encounter.MemberKind, len(roster))
 	for _, member := range roster {
 		kinds[string(member.ID)] = member.Kind
@@ -232,7 +238,7 @@ func (m *Manager) participantsFor(
 		}
 		view := participation.views[key]
 
-		concentrating, err := m.concentratingNow(ctx, kinds[key], key)
+		concentrating, err := m.concentrating(ctx, game, kinds[key], key)
 		if err != nil {
 			return nil, err
 		}
@@ -248,14 +254,21 @@ func (m *Manager) participantsFor(
 }
 
 // concentrating asks one member's own sheet whether it is holding a spell
-// together (R11).
+// together (R11). It is the one reader of that fact in this package, and it
+// reads the sheet through the one system [readsStatuses] says it is read
+// through for game: on statuses the held rulebook [status.ConcentratingID],
+// on conditions [character.Character.Concentration]. One system per sheet,
+// never both. A cast's concentration is the courier's (given under the
+// cast's link, ended by a failed save, a drop to zero, a second
+// concentration or the cast's lasting ending); session reads it and decides
+// none of it.
 //
 // # The caster answers, and this seam does not go looking
 //
-// It calls [character.Character.Concentration] rather than scanning a stored
-// condition list for a ref it recognises. A second reader of that list would be
-// free to disagree with the first about what counts as holding a spell, and the
-// sheet is the one that actually knows.
+// On conditions it calls [character.Character.Concentration] rather than
+// scanning a stored condition list for a ref it recognises: a second reader
+// of that list would be free to disagree with the first about what counts as
+// holding a spell, and the sheet is the one that actually knows.
 //
 // # Only players are asked
 //
@@ -271,7 +284,7 @@ func (m *Manager) participantsFor(
 // state rather than a defect. Any other failure is a repository that has
 // violated its contract, and refusing is what this verb already does with one.
 func (m *Manager) concentrating(
-	ctx context.Context, kind encounter.MemberKind, member string,
+	ctx context.Context, game *status.Game, kind encounter.MemberKind, member string,
 ) (bool, error) {
 	if kind != encounter.MemberKind(KindPlayer) {
 		return false, nil
@@ -283,6 +296,9 @@ func (m *Manager) concentrating(
 			return false, nil
 		}
 		return false, err
+	}
+	if readsStatuses(game, len(data.Conditions) > 0) {
+		return slices.ContainsFunc(data.Statuses, func(d status.Data) bool { return d.ID == status.ConcentratingID }), nil
 	}
 
 	loaded, err := character.Load(ctx, data)
