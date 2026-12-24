@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"reflect"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -188,8 +189,11 @@ func requireShape(cast *Participants, shape doorShape) error {
 	for _, id := range cast.order {
 		switch shape {
 		case shapeLegacy:
-			if len(cast.courier.heldBy(id)) > 0 || len(savedStatuses(cast, id)) > 0 {
-				return fmt.Errorf("%w: %q", ErrStatusesUnheard, id)
+			if held := savedStatuses(cast, id); len(held) > 0 {
+				return fmt.Errorf("%w: %q holds %s", ErrStatusesUnheard, id, status.RefOf(held[0].ID))
+			}
+			if held := cast.courier.heldBy(id); len(held) > 0 {
+				return fmt.Errorf("%w: %q holds %s", ErrStatusesUnheard, id, status.RefOf(held[0].Name))
 			}
 		case shapeStatuses:
 			blobs, err := conditionBlobs(cast, id)
@@ -219,13 +223,14 @@ func conditionBlobs(cast *Participants, id string) ([]json.RawMessage, error) {
 	return nil, nil
 }
 
-// blobRef is a condition blob's ref as written, or "a blob with no ref".
+// blobRef is a condition blob's ref, read as a [core.Ref] and written as
+// its canonical string, or "a blob with no ref".
 func blobRef(blob json.RawMessage) string {
 	var peek struct {
-		Ref json.RawMessage `json:"ref"`
+		Ref *core.Ref `json:"ref"`
 	}
-	if json.Unmarshal(blob, &peek) != nil || len(peek.Ref) == 0 {
+	if json.Unmarshal(blob, &peek) != nil || peek.Ref == nil || peek.Ref.ID == "" {
 		return "a blob with no ref"
 	}
-	return string(peek.Ref)
+	return peek.Ref.String()
 }

@@ -704,3 +704,73 @@ func (s *StatusFactsTestSuite) TestWieldAsksTheWeaponsFacts() {
 	s.Equal(generic.Value("main_hand"), event.Facts[status.FacetSlot])
 	s.absent(event.Facts, status.FacetTarget, status.FacetOpportunity)
 }
+
+// The attacker declares the attack before the target hears it: the same
+// facts under declares_attack, and a weapon attack names its die's faces.
+func (s *StatusFactsTestSuite) TestDeclaresAttackIsTheAttackBeforeItProceeds() {
+	hero := s.hero(weapons.Longsword, "", "")
+	attack := s.mainHandAttack(hero)
+	in := &statusAttackInput{Frame: frame(heroID, wolfID, attack, duel()...), Attack: attack, Cast: s.cast(hero)}
+
+	declared, err := statusDeclaresAttackEvent(in)
+	s.Require().NoError(err)
+	proceeds, err := statusAttackEvent(in)
+	s.Require().NoError(err)
+
+	s.Equal(status.DeclaresAttack, declared.Subject)
+	s.Equal(proceeds.Facts, declared.Facts)
+	s.Equal(proceeds.Numbers, declared.Numbers)
+	s.Equal(8, declared.Numbers[status.NumberWeaponDie], "a longsword's d8")
+
+	attacked, err := statusAttackedEvent(in)
+	s.Require().NoError(err)
+	s.NotContains(attacked.Numbers, status.NumberWeaponDie, "the target hears no die of its own")
+}
+
+// The dealer's blow names the weapon's die; a blow with no weapon die
+// leaves it out.
+func (s *StatusFactsTestSuite) TestTheBlowNamesTheWeaponDie() {
+	in, _ := s.blow(false)
+	in.Dealt.WeaponDamageDice = "1d8"
+	in.Dealt.WeaponDamageType = damage.Slashing
+	event, err := statusDamageEvent(in)
+	s.Require().NoError(err)
+	s.Equal(8, event.Numbers[status.NumberWeaponDie])
+
+	in.Dealt.WeaponDamageDice = ""
+	event, err = statusDamageEvent(in)
+	s.Require().NoError(err)
+	s.NotContains(event.Numbers, status.NumberWeaponDie)
+}
+
+// Hurt is the landed blow, once: its type only for a one-type blow, the
+// total taken, by and critical, and whether any part was radiant. Damaged
+// carries radiant too.
+func (s *StatusFactsTestSuite) TestHurtIsTheWholeBlowOnce() {
+	in, _ := s.blow(true)
+	event, err := statusHurtEvent(in, 9)
+	s.Require().NoError(err)
+	s.Equal(status.Hurt, event.Subject)
+	s.Equal(9, event.Numbers[status.NumberDamage])
+	s.absent(event.Facts, status.FacetType)
+	s.Equal(status.ByAttackRoll, event.Facts[status.FacetBy])
+	s.Equal(status.Yes, event.Facts[status.FacetCritical])
+	s.Equal(generic.Value(heroID), event.Facts[status.FacetAttacker])
+	s.Equal(status.No, event.Facts[status.FacetRadiant])
+
+	in.Dealt.Components[1].DamageType = damage.Radiant
+	event, err = statusHurtEvent(in, 9)
+	s.Require().NoError(err)
+	s.Equal(status.Yes, event.Facts[status.FacetRadiant])
+	taking, err := statusDamagedEvents(in)
+	s.Require().NoError(err)
+	for _, e := range taking {
+		s.Equal(status.Yes, e.Facts[status.FacetRadiant], "the blow has a radiant part")
+	}
+
+	in.Dealt.Components = in.Dealt.Components[:1]
+	event, err = statusHurtEvent(in, 6)
+	s.Require().NoError(err)
+	s.Equal(status.Slashing, event.Facts[status.FacetType])
+	s.Equal(status.No, event.Facts[status.FacetRadiant])
+}

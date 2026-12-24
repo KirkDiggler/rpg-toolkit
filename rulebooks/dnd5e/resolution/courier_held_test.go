@@ -15,6 +15,7 @@ import (
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -152,9 +153,10 @@ func (s *CourierHeldTestSuite) TestTheFlipGuardRefusesBothDirections() {
 	_, err := s.resolve(&heldProbe{}, s.game, Participant{Character: legacy})
 	s.Require().ErrorIs(err, ErrLegacyHeld)
 	s.ErrorContains(err, heroID)
-	s.ErrorContains(err, "dodging")
+	s.ErrorContains(err, refs.Conditions.Dodging().String())
 
 	_, err = s.resolve(&heldProbe{legacy: true}, s.game, Participant{Character: s.hero(status.Data{ID: "blessed"})})
 	s.Require().ErrorIs(err, ErrStatusesUnheard)
 	s.ErrorContains(err, heroID)
+	s.ErrorContains(err, status.RefOf("blessed").String())
 }

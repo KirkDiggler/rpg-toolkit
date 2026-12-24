@@ -6,6 +6,8 @@ package resolution
 import (
 	"fmt"
 	"maps"
+	"regexp"
+	"strconv"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 
@@ -49,10 +51,8 @@ import (
 //     input says whose turn it is. Only the turn events
 //     ([statusTurnEvent]) know it.
 //   - to_zero on damaged: whether the blow drops the holder to 0 is known
-//     only once every component's answers have settled it, which is after
-//     damaged is asked. It is the courier's to add (R7).
-//   - radiant on damage and damaged: the fact is not in the status package
-//     at this pin; it arrives with the next one.
+//     only from the holder's hit points and the components' answers taken
+//     together, which is the target step's to add when it asks (R7).
 //   - harms on cast: nothing in a cast's profile says whether the spell
 //     harms another creature without a rule for what "harms" means.
 
@@ -64,12 +64,16 @@ const (
 	statusNumberAbilityMod = "ability_mod"
 	// statusNumberLevel is a character's total level.
 	statusNumberLevel = "level"
-	// statusNumberDamage is an amount of damage: the blow's primary
-	// component on damage, one component on damaged, what was settled on
-	// dropped_to_zero.
-	statusNumberDamage = "damage"
-	// statusNumberRoll is the d20's face on rolled.
-	statusNumberRoll = "roll"
+	// statusNumberDamage is [status.NumberDamage]: the blow's primary
+	// component on damage, one component on damaged, the blow's total on
+	// hurt and dropped_to_zero.
+	statusNumberDamage = status.NumberDamage
+	// statusNumberRoll is [status.NumberRoll], the d20's kept face on
+	// rolled.
+	statusNumberRoll = status.NumberRoll
+	// statusNumberWeaponDie is [status.NumberWeaponDie]: the faces of the
+	// primary weapon damage die, on attack and damage of a weapon attack.
+	statusNumberWeaponDie = status.NumberWeaponDie
 )
 
 // statusAttackInput is what an attack's status events are built from: the
@@ -104,6 +108,23 @@ type statusAttackInput struct {
 //
 // Errors: [statusAttackInput.check]'s.
 func statusAttackEvent(in *statusAttackInput) (generic.Event, error) {
+	return statusAttackerSide(in, status.Attack)
+}
+
+// statusDeclaresAttackEvent is the attack as its attacker declares it:
+// [status.DeclaresAttack], heard first, before the target hears
+// [status.Attacked]. It carries what [statusAttackEvent] carries; only the
+// subject differs, because the attack has not yet proceeded.
+//
+// Errors: [statusAttackInput.check]'s.
+func statusDeclaresAttackEvent(in *statusAttackInput) (generic.Event, error) {
+	return statusAttackerSide(in, status.DeclaresAttack)
+}
+
+// statusAttackerSide is the attack as its attacker hears it under subject.
+// Numbers add weapon_die ([statusWeaponDie]) when the attack has a weapon
+// die.
+func statusAttackerSide(in *statusAttackInput, subject generic.Subject) (generic.Event, error) {
 	if err := in.check(); err != nil {
 		return generic.Event{}, err
 	}
@@ -116,8 +137,32 @@ func statusAttackEvent(in *statusAttackInput) (generic.Event, error) {
 
 	numbers := statusHolderNumbers(in.Cast, attacker)
 	statusAbilityModifier(numbers, in.Frame)
-	return generic.Event{Subject: status.Attack, Facts: facts, Numbers: numbers}, nil
+	if in.Attack != nil && in.Attack.Category == combatActions.AttackCategoryWeapon && len(in.Attack.Damage) > 0 {
+		primary := in.Attack.Damage[0]
+		for _, d := range in.Attack.Damage {
+			if d.HasProperty(damage.AddsAttackAbilityModifier) {
+				primary = d
+				break
+			}
+		}
+		statusWeaponDie(numbers, primary.Dice)
+	}
+	return generic.Event{Subject: subject, Facts: facts, Numbers: numbers}, nil
 }
+
+// statusWeaponDie sets weapon_die to the faces of the first die in dice
+// ("1d12" → 12). Dice with no die ("", "3") leave it out, so a status that
+// names it without "?" refuses there.
+func statusWeaponDie(numbers map[string]int, dice string) {
+	if m := weaponDiePattern.FindStringSubmatch(dice); m != nil {
+		if faces, err := strconv.Atoi(m[1]); err == nil && faces > 0 {
+			numbers[statusNumberWeaponDie] = faces
+		}
+	}
+}
+
+// weaponDiePattern finds the faces of the first die in a dice expression.
+var weaponDiePattern = regexp.MustCompile(`\d*d(\d+)`)
 
 // statusAttackedEvent is the same attack as its target hears it:
 // [status.Attacked], with the target as holder: [statusAttackFacts], and the
@@ -247,12 +292,12 @@ type statusDamageInput struct {
 // does not add a dealer's bonus twice.
 //
 // It carries [statusBlowFacts] — the attack's facts, mode, critical, by —
-// and type, the primary component's (the first, the weapon's own as the
-// strike rolls them); the dealer's own: seen (attacker→target), other_hand,
-// armored.
+// and type, the primary component's ([statusPrimary]); the dealer's own:
+// seen (attacker→target), other_hand, armored.
 //
-// Numbers: the attacker's own, ability_mod as on the attack, and damage, the
-// primary component's total as dealt.
+// Numbers: the attacker's own, ability_mod as on the attack, damage, the
+// primary component's total as dealt, and weapon_die, the faces of the
+// weapon's own damage die (Dealt.WeaponDamageDice), when it has one.
 //
 // Errors: [statusDamageInput.check]'s, and a blow with no component
 // ([ErrBadAction]).
@@ -264,7 +309,7 @@ func statusDamageEvent(in *statusDamageInput) (generic.Event, error) {
 		return generic.Event{}, fmt.Errorf("%w: a blow with no damage component", ErrBadAction)
 	}
 	attacker, target := in.Dealt.AttackerID, in.Dealt.TargetID
-	primary := &in.Dealt.Components[0]
+	primary := statusPrimary(in.Dealt)
 	facts := statusBlowFacts(in)
 	setDamageType(facts, primary.DamageType)
 	setYesNo(facts, status.FacetSeen, in.Dealt.Frame.Pair(attacker, target).Sees)
@@ -273,15 +318,37 @@ func statusDamageEvent(in *statusDamageInput) (generic.Event, error) {
 	numbers := statusHolderNumbers(in.Cast, attacker)
 	statusAbilityModifier(numbers, in.Dealt.Frame)
 	numbers[statusNumberDamage] = primary.Total()
+	statusWeaponDie(numbers, in.Dealt.WeaponDamageDice)
 	return generic.Event{Subject: status.Damage, Facts: facts, Numbers: numbers}, nil
+}
+
+// statusPrimary is a blow's primary component: the weapon's own damage. The
+// strike rolls the profile's damage in order and appends the ability
+// modifier as a component of its own with the primary's type
+// (strikeMachine.rollDamage), and names the primary's type as
+// WeaponDamageType; so the primary is the first component of that type that
+// is not the ability's. A blow that names no weapon type (no primary: a
+// spell's damage) has the first component as primary. Dealt has at least
+// one component.
+func statusPrimary(dealt *dnd5eEvents.DamageChainEvent) *dnd5eEvents.DamageComponent {
+	if dealt.WeaponDamageType != "" {
+		for i := range dealt.Components {
+			c := &dealt.Components[i]
+			if c.DamageType == dealt.WeaponDamageType && c.Source != dnd5eEvents.DamageSourceAbility {
+				return c
+			}
+		}
+	}
+	return &dealt.Components[0]
 }
 
 // statusDamagedEvents is the blow as its target is asked about it: one
 // [status.Damaged] per component, in order, because resistance, immunity and
-// vulnerability answer one damage type. Each carries [statusBlowFacts], the
-// component's type, and the holder's own facts from the target's side: seen
-// (target→attacker) and armored. other_hand, the attacker's grip, is left
-// out; so is to_zero (see the file comment).
+// vulnerability answer one damage type. Damaged is a question, never heard.
+// Each carries [statusBlowFacts], the component's type, radiant (whether
+// any component of the blow is radiant), and the holder's own facts from the
+// target's side: seen (target→attacker) and armored. other_hand, the
+// attacker's grip, is left out; so is to_zero (see the file comment).
 //
 // Numbers: the target's own, and damage, the component's total as dealt —
 // the courier replaces it with the taken amount ([status.Taken]).
@@ -297,6 +364,7 @@ func statusDamagedEvents(in *statusDamageInput) ([]generic.Event, error) {
 		component := &in.Dealt.Components[i]
 		facts := statusBlowFacts(in)
 		setDamageType(facts, component.DamageType)
+		facts[status.FacetRadiant] = statusRadiant(in.Dealt)
 		setYesNo(facts, status.FacetSeen, in.Dealt.Frame.Pair(target, attacker).Sees)
 		statusArmored(facts, in.Cast, target)
 		numbers := statusHolderNumbers(in.Cast, target)
@@ -306,15 +374,32 @@ func statusDamagedEvents(in *statusDamageInput) ([]generic.Event, error) {
 	return out, nil
 }
 
-// statusDroppedToZeroEvent is the target having fallen to 0 hit points after
-// the blow landed: [status.DroppedToZero], with the target as holder. It
-// carries [statusBlowFacts], type only when every component of the blow is of
-// one type, seen (target→attacker) and armored.
+// statusHurtEvent is the blow, landed, as its target hears it: [status.Hurt],
+// once per blow, where steps fire (concentration's save, Armor of Agathys)
+// and a status that ends on damage ends. It carries [statusWholeBlow]'s
+// facts. Numbers: the target's own, and damage, taken, the blow's total as
+// it landed.
 //
-// Numbers: the target's own, and damage, the settled total that landed.
+// Errors: [statusDamageInput.check]'s.
+func statusHurtEvent(in *statusDamageInput, taken int) (generic.Event, error) {
+	return statusWholeBlow(in, status.Hurt, taken)
+}
+
+// statusDroppedToZeroEvent is a blow dropping the target to 0 hit points:
+// [status.DroppedToZero], heard once with the blow settled and still pending,
+// before it is applied. It carries [statusWholeBlow]'s facts. Numbers: the
+// target's own, and damage, settled, the blow's total.
 //
 // Errors: [statusDamageInput.check]'s.
 func statusDroppedToZeroEvent(in *statusDamageInput, settled int) (generic.Event, error) {
+	return statusWholeBlow(in, status.DroppedToZero, settled)
+}
+
+// statusWholeBlow is the blow as one event its target hears under subject:
+// [statusBlowFacts], type only when every component is of one type, radiant
+// (any radiant component), seen (target→attacker) and armored; numbers the
+// target's own and damage, total.
+func statusWholeBlow(in *statusDamageInput, subject generic.Subject, total int) (generic.Event, error) {
 	if err := in.check(); err != nil {
 		return generic.Event{}, err
 	}
@@ -330,11 +415,22 @@ func statusDroppedToZeroEvent(in *statusDamageInput, settled int) (generic.Event
 		}
 		setDamageType(facts, one)
 	}
+	facts[status.FacetRadiant] = statusRadiant(in.Dealt)
 	setYesNo(facts, status.FacetSeen, in.Dealt.Frame.Pair(target, attacker).Sees)
 	statusArmored(facts, in.Cast, target)
 	numbers := statusHolderNumbers(in.Cast, target)
-	numbers[statusNumberDamage] = settled
-	return generic.Event{Subject: status.DroppedToZero, Facts: facts, Numbers: numbers}, nil
+	numbers[statusNumberDamage] = total
+	return generic.Event{Subject: subject, Facts: facts, Numbers: numbers}, nil
+}
+
+// statusRadiant is whether any component of the blow is radiant.
+func statusRadiant(dealt *dnd5eEvents.DamageChainEvent) generic.Value {
+	for i := range dealt.Components {
+		if dealt.Components[i].DamageType == damage.Radiant {
+			return status.Yes
+		}
+	}
+	return status.No
 }
 
 // statusBlowFacts are the facts every event of one blow carries:
