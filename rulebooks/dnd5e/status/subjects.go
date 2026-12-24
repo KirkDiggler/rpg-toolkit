@@ -189,7 +189,11 @@ const (
 	// FacetAttacker, FacetTargetAlly and FacetBesideHolder. The attack is
 	// pending: an [Offer] heard here is answered before the roll, and the
 	// [Mode] answers of the [Choice] it brings back apply to the attacker's
-	// pending roll.
+	// pending roll. Its place in the order written on [DeclaresAttack] is
+	// only "before the d20": it is not yet placed relative to the target's
+	// [Attacked], where a ward's save may stop the attack. Heard beside
+	// Attacked, before that save, it asks Protection to spend a reaction on
+	// an attack the ward then stops.
 	OtherAttacked effects.Subject = "other_attacked"
 	// LeavingReach is the holder about to leave another creature's reach,
 	// with FacetAttacker naming the creature whose reach it is. A [Stop]

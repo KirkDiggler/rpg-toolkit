@@ -95,13 +95,13 @@ func (s *HostSuite) TestLoadHeldNamesTheBadID() {
 }
 
 func (s *HostSuite) TestReadSheetCannotMoveNamesItsStatuses() {
-	read, err := status.ReadSheet(s.holding(status.Data{ID: "held"}, status.Data{ID: "bound"}))
+	read, err := status.ReadSheet(s.holding(status.Data{ID: "held"}, status.Data{ID: "bound"}), status.SheetFacts{})
 	s.Require().NoError(err)
 	s.Equal(map[effects.Value][]string{
 		status.CanMove: {"held", "bound"},
 		status.CanAct:  {"bound"},
 	}, read.Cannot, "notice and speak are not taken, so not named")
-	empty, err := status.ReadSheet(nil)
+	empty, err := status.ReadSheet(nil, status.SheetFacts{})
 	s.Require().NoError(err)
 	s.Empty(empty.Cannot)
 	s.Nil(empty.Compelled)
@@ -111,7 +111,7 @@ func (s *HostSuite) TestReadSheetSeenAndCompelled() {
 	read, err := status.ReadSheet(s.holding(
 		status.Data{ID: "glowing"},
 		status.Data{ID: "commanded", With: map[string]any{"giver": "c1", "word": "flee", status.NumberTurnEnds: 1}},
-	))
+	), status.SheetFacts{})
 	s.Require().NoError(err)
 	s.Equal(status.Seen{Drawn: []status.SeenDrawn{{Visual: "glow", Statuses: []string{"glowing"}}}}, read.Seen)
 	s.Require().NotNil(read.Compelled)
@@ -120,20 +120,48 @@ func (s *HostSuite) TestReadSheetSeenAndCompelled() {
 }
 
 func (s *HostSuite) TestReadSheetInitiativeIsPerStatus() {
-	read, err := status.ReadSheet(s.holding(status.Data{ID: "warmed-up"}, status.Data{ID: "prone"}))
+	read, err := status.ReadSheet(s.holding(status.Data{ID: "warmed-up"}, status.Data{ID: "prone"}), status.SheetFacts{})
 	s.Require().NoError(err)
 	s.Equal([]status.Sourced{{Status: "warmed-up", Title: "Warmed up", Amount: 1}}, read.Initiative)
 	s.Empty(read.MaxHitPoints)
 }
 
 func (s *HostSuite) TestReadSheetMaxHitPoints() {
-	read, err := status.ReadSheet(s.holding(status.Data{ID: "feasted"}))
+	read, err := status.ReadSheet(s.holding(status.Data{ID: "feasted"}), status.SheetFacts{})
 	s.Require().NoError(err)
 	s.Equal([]status.Sourced{{Status: "feasted", Title: "Feasted", Amount: 2}}, read.MaxHitPoints)
 	s.Empty(read.Initiative)
 }
 
 func (s *HostSuite) TestReadSheetRefusesADependsAnswer() {
-	_, err := status.ReadSheet(s.holding(status.Data{ID: "warmed-up"}, status.Data{ID: "picky"}))
+	_, err := status.ReadSheet(s.holding(status.Data{ID: "warmed-up"}, status.Data{ID: "picky"}), status.SheetFacts{})
 	s.EqualError(err, `status: "picky" cannot be read on the sheet: its "strong start" on initiative depends: ability is missing`)
+}
+
+// The armor class is the sheet's own, raised by a Base, plus every bonus:
+// unarmored defense reads its modifier from the sheet's numbers, and
+// defense asks whether armor is worn.
+func (s *HostSuite) TestReadSheetArmorClass() {
+	monk := s.holding(
+		status.Data{ID: "unarmored_defense", With: map[string]any{"mod": "wis_mod", "with_shield": "no"}},
+		status.Data{ID: "shield_of_faith"},
+	)
+	read, err := status.ReadSheet(monk, status.SheetFacts{Sheet: 13, Numbers: map[string]int{"wis_mod": 3}})
+	s.Require().NoError(err)
+	s.Equal(13+3+2, read.ArmorClass, "unarmored: dex AC plus wisdom, plus shield of faith")
+
+	read, err = status.ReadSheet(monk, status.SheetFacts{Shield: true, Sheet: 15, Numbers: map[string]int{"wis_mod": 3}})
+	s.Require().NoError(err)
+	s.Equal(15+2, read.ArmorClass, "a shield in hand stops the monk's unarmored defense")
+
+	fighter := s.holding(status.Data{ID: "fighting_style_defense"})
+	read, err = status.ReadSheet(fighter, status.SheetFacts{Armored: true, Sheet: 16})
+	s.Require().NoError(err)
+	s.Equal(17, read.ArmorClass)
+	read, err = status.ReadSheet(fighter, status.SheetFacts{Sheet: 12})
+	s.Require().NoError(err)
+	s.Equal(12, read.ArmorClass, "defense needs armor")
+
+	_, err = status.ReadSheet(monk, status.SheetFacts{Sheet: 13})
+	s.ErrorContains(err, "wis_mod", "a number the sheet does not carry is an error, not a zero")
 }

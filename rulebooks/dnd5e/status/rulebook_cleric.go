@@ -51,14 +51,16 @@ func clericLands(name string, forWhat effects.Value, kind effects.Value, save ef
 // when a creature the cleric can see attacks it, before the roll, the
 // cleric is offered its reaction and a use to give that attack
 // disadvantage (features/warding_flare.go onAttack). The offer hears
-// [Attacked] and its yes comes back as a [Choice] whose [Mode] joins the
+// [AttackProceeds], before the d20 and after any ward's save on [Attacked],
+// so the cleric is never asked to spend a reaction on an attack a ward has
+// stopped; its yes comes back as a [Choice] whose [Mode] joins the
 // attacker's pending roll; offering applies nothing and spends nothing.
 //
 // Again is Ignore: the old feature refused to attach twice (Apply: "already
 // attached"), and giving it again must not refill the uses.
 //
 // "A creature within 30 feet" is FacetWithin30ft, which the courier
-// supplies on Attacked; a missing one answers Depends and offers nothing.
+// supplies on AttackProceeds; a missing one answers Depends and offers nothing.
 //
 // What the old code checked that is not here:
 //   - the holder not down, able to react, not incapacitated: the reaction
@@ -74,7 +76,7 @@ var clericWardingFlare = Status{
 	Resources: clericUses(),
 	Effects: []Effect{
 		{
-			Name: "flare", On: []effects.Subject{Attacked},
+			Name: "flare", On: []effects.Subject{AttackProceeds},
 			When: []effects.When{{FacetSeen: {Yes}, FacetWithin30ft: {Yes}}},
 			Do:   []Do{Offer{To: "holder", For: "warding flare", Costs: clericCost("warding_flare")}},
 		},

@@ -78,8 +78,20 @@ type Sourced struct {
 	Amount        int
 }
 
+// SheetFacts is what a host knows of the creature's own sheet, for the
+// sheet's questions: whether it wears armor and has a shield in hand
+// ([FacetArmored], [FacetShield], asked on [ArmorClass]), its armor class
+// before any status (Sheet: the armor's or 10 plus Dexterity), and its own
+// numbers (ability modifiers such as "dex_mod", class levels,
+// "proficiency"), which fill what a status reads by name.
+type SheetFacts struct {
+	Armored, Shield bool
+	Sheet           int
+	Numbers         map[string]int
+}
+
 // SheetRead is what a creature's statuses say of its sheet, asked with no
-// facts but the thing asked.
+// facts but the thing asked and the sheet's own.
 type SheetRead struct {
 	// Cannot is, for each of move, act, notice and speak ([CanMove] and the
 	// rest) that is taken away, the statuses that take it, in order
@@ -97,24 +109,30 @@ type SheetRead struct {
 	// MaxHitPoints is each status's flat bonus on [MaxHitPoints], in the
 	// order held.
 	MaxHitPoints []Sourced
+	// ArmorClass is the creature's armor class: [ArmorClassOf] over the
+	// facts' Sheet and every answer to [ArmorClass].
+	ArmorClass int
 }
 
 // sheetCans are the things [ReadSheet] asks [Can] about.
 var sheetCans = []effects.Value{CanMove, CanAct, CanNotice, CanSpeak}
 
 // ReadSheet asks held the sheet's questions: [Can] for move, act, notice
-// and speak, [Appearance], [Sheet], [Initiative] and [MaxHitPoints], each
-// with no facts but FacetWhat on Can. Each answer's steps are filled with
-// the numbers its own status was given ([FillFor]) and no others. It fails
+// and speak, [Appearance], [Sheet], [Initiative], [MaxHitPoints] and
+// [ArmorClass], each with no facts but FacetWhat on Can and FacetArmored
+// and FacetShield on ArmorClass. Each answer's steps are filled from the
+// facts' Numbers with the numbers its own status was given over them
+// ([FillFor]). It fails
 // on an answer that Depends (law 9: a sheet question has no facts to give,
 // so a status that needs one cannot be read here), naming the status, the
 // question and the missing fact; on an answer that does not fill; and on a
 // bonus on initiative or maximum hit points with dice, which a sheet
-// cannot show as one number.
-func ReadSheet(held Held) (SheetRead, error) {
+// cannot show as one number; and as [ArmorClassOf] does.
+func ReadSheet(held Held, facts SheetFacts) (SheetRead, error) {
 	out := SheetRead{Cannot: map[effects.Value][]string{}}
+	ask := func(e effects.Event) ([]Answer, error) { return askSheet(held, e, facts.Numbers) }
 	for _, what := range sheetCans {
-		answers, err := askSheet(held, effects.Event{Subject: Can, Facts: effects.Facts{FacetWhat: what}})
+		answers, err := ask(effects.Event{Subject: Can, Facts: effects.Facts{FacetWhat: what}})
 		if err != nil {
 			return SheetRead{}, err
 		}
@@ -122,30 +140,44 @@ func ReadSheet(held Held) (SheetRead, error) {
 			out.Cannot[what] = by
 		}
 	}
-	answers, err := askSheet(held, effects.Event{Subject: Appearance})
+	answers, err := ask(effects.Event{Subject: Appearance})
 	if err != nil {
 		return SheetRead{}, err
 	}
 	out.Seen = SeenFrom(answers)
-	if answers, err = askSheet(held, effects.Event{Subject: Sheet}); err != nil {
+	if answers, err = ask(effects.Event{Subject: Sheet}); err != nil {
 		return SheetRead{}, err
 	}
 	if c, by, ok := CompelledBy(answers); ok {
 		out.Compelled, out.CompelledBy = &c, by
 	}
-	if out.Initiative, err = sourced(held, Initiative); err != nil {
+	if out.Initiative, err = sourced(held, Initiative, ask); err != nil {
 		return SheetRead{}, err
 	}
-	if out.MaxHitPoints, err = sourced(held, MaxHitPoints); err != nil {
+	if out.MaxHitPoints, err = sourced(held, MaxHitPoints, ask); err != nil {
 		return SheetRead{}, err
+	}
+	if answers, err = ask(effects.Event{Subject: ArmorClass, Facts: effects.Facts{
+		FacetArmored: yesOrNo(facts.Armored), FacetShield: yesOrNo(facts.Shield),
+	}}); err != nil {
+		return SheetRead{}, err
+	}
+	var said []Do
+	for _, a := range answers {
+		if a.State == effects.Applies {
+			said = append(said, a.Do...)
+		}
+	}
+	if out.ArmorClass, err = ArmorClassOf(facts.Sheet, said, facts.Numbers); err != nil {
+		return SheetRead{}, fmt.Errorf("status: armor class: %w", err)
 	}
 	return out, nil
 }
 
 // sourced is each status's flat bonus on subject, in the order held, with
 // its title; a status whose bonuses come to nothing is left out.
-func sourced(held Held, subject effects.Subject) ([]Sourced, error) {
-	answers, err := askSheet(held, effects.Event{Subject: subject})
+func sourced(held Held, subject effects.Subject, ask func(effects.Event) ([]Answer, error)) ([]Sourced, error) {
+	answers, err := ask(effects.Event{Subject: subject})
 	if err != nil {
 		return nil, err
 	}
@@ -170,11 +202,11 @@ func sourced(held Held, subject effects.Subject) ([]Sourced, error) {
 	return out, nil
 }
 
-// askSheet is held's answers to e, each one's steps filled from the
-// numbers its own status was given. Held.Ask says once for each effect on
+// askSheet is held's answers to e, each one's steps filled from numbers
+// with the numbers its own status was given over them. Held.Ask says once for each effect on
 // e's subject, status by status in order, so each answer is matched to the
 // status that said it by walking held the same way.
-func askSheet(held Held, e effects.Event) ([]Answer, error) {
+func askSheet(held Held, e effects.Event, numbers map[string]int) ([]Answer, error) {
 	answers := held.Ask(e)
 	at := 0
 	for _, st := range held {
@@ -193,7 +225,7 @@ func askSheet(held Held, e effects.Event) ([]Answer, error) {
 			if a.State != effects.Applies {
 				continue
 			}
-			filled, err := FillFor(st, a.Do, nil)
+			filled, err := FillFor(st, a.Do, numbers)
 			if err != nil {
 				return nil, fmt.Errorf("status: %q on %s: %w", st.Name, e.Subject, err)
 			}
@@ -201,4 +233,12 @@ func askSheet(held Held, e effects.Event) ([]Answer, error) {
 		}
 	}
 	return answers, nil
+}
+
+// yesOrNo is b as a yes/no fact value.
+func yesOrNo(b bool) effects.Value {
+	if b {
+		return Yes
+	}
+	return No
 }
