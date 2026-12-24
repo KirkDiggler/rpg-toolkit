@@ -1,0 +1,251 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package resolution
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/KirkDiggler/rpg-toolkit/events"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+)
+
+// pose_cast_status.go is a cast on the statuses path paused at a status's
+// offer (courier plan R9, round 2), the strike's way ([machineStrikeStatus]):
+// an offer the door does not answer stops the cast, which freezes what it
+// needs to go on and returns a [Pause] of kind [PauseStatusOffer]. Three
+// places can pause:
+//
+//   - a hearing of cast or cast_seen: the courier is frozen beside the
+//     participant whose hearing it was; the resume carries it on and hears
+//     the participants after them, then every target;
+//   - a target's targeted: the courier is frozen beside the target's index;
+//     the resume carries it on, and what the target answered (a ward's Stop)
+//     goes on as if it had answered at once;
+//   - an attack cast's strike: the strike freezes itself
+//     ([machineStrikeStatus]) and the cast holds its frozen header whole, as
+//     the legacy cast holds a target's ([frozenCast.Inner]); the resume
+//     resumes the strike through the one table and goes on from its outcome.
+//
+// The save, the givings and the damage are heard in hearings that cannot
+// pause ([courier.sealedHear]): an offer made there is refused by name. The
+// targets the cast already reached are in the frozen outcome and are never
+// reached again; the targets after the pause are checked again at the
+// resume. A cast is one told unit, so nothing settles with the pause; a
+// paused strike's concentration checks are told at the pause, as the legacy
+// cast tells them.
+
+// machineCastStatus is a cast on the statuses path frozen at a status's
+// offer.
+const machineCastStatus = "cast.status_offer"
+
+// init registers the resumer. The file is named to sort after pause.go,
+// whose init makes the table: a package's files are initialised in name
+// order.
+func init() {
+	resumers[machineCastStatus] = resumeCastStatus
+}
+
+// castPhase is where a cast on the statuses path paused.
+type castPhase string
+
+const (
+	// castPhaseSeen is the hearing of cast (the caster's) or cast_seen.
+	castPhaseSeen castPhase = "cast_seen"
+	// castPhaseTargeted is a target's hearing of targeted.
+	castPhaseTargeted castPhase = "targeted"
+	// castPhaseStrike is an attack cast's strike at a target.
+	castPhaseStrike castPhase = "strike"
+)
+
+// frozenCastStatus is a cast on the statuses path stopped at an offer: what
+// rebuilds the cast (its definition, as the cast resolved it, its caster,
+// option, link and targets), where it paused (the phase, the participant
+// whose cast or cast_seen hearing it was, or the target's index), the
+// outcome so far, the turn's price of a yes, and the frozen courier or the
+// strike's own frozen header.
+type frozenCastStatus struct {
+	Definition        combatActions.Definition `json:"definition"`
+	CasterID          string                   `json:"caster_id"`
+	Option            string                   `json:"option,omitempty"`
+	Link              string                   `json:"link,omitempty"`
+	Targets           []string                 `json:"targets"`
+	DerivedTargets    bool                     `json:"derived_targets,omitempty"`
+	StaleTargetPolicy StaleTargetPolicy        `json:"stale_target_policy,omitempty"`
+	Phase             castPhase                `json:"phase"`
+	Hearer            string                   `json:"hearer,omitempty"`
+	Index             int                      `json:"index"`
+	Outcome           CastOutcome              `json:"outcome"`
+	Cost              *Cost                    `json:"cost,omitempty"`
+	Courier           *frozenCourier           `json:"courier,omitempty"`
+	Inner             json.RawMessage          `json:"inner,omitempty"`
+}
+
+// statusFrozen is m as a frozen cast at phase, hearer and index, with the
+// outcome so far.
+func (m *castMachine) statusFrozen(phase castPhase, hearer string, index int) frozenCastStatus {
+	targets := make([]string, len(m.targets))
+	for i, t := range m.targets {
+		targets[i] = t.targetID
+	}
+	profile := m.profile.Clone()
+	waiting := m.outcome
+	waiting.FollowUps = nil
+	return frozenCastStatus{
+		Definition: combatActions.Definition{Ref: m.spell, Name: m.spellName, Cast: &profile},
+		CasterID:   m.casterID, Option: m.option, Link: m.statusLink, Targets: targets,
+		DerivedTargets: m.derivedTargets, StaleTargetPolicy: m.staleTargetPolicy,
+		Phase: phase, Hearer: hearer, Index: index, Outcome: waiting,
+	}
+}
+
+// statusPose freezes the cast when err is the courier stopping for an
+// offer at phase (hearer's hearing, or target index's), and returns every
+// other error as it is.
+//
+// Errors: err; a state that cannot be written ([ErrBadFrozen]).
+func (m *castMachine) statusPose(err error, phase castPhase, hearer string, index int) (Step, error) {
+	var stop *courierPaused
+	if !errors.As(err, &stop) {
+		return nil, err
+	}
+	f, err := m.cast.courier.freeze(stop)
+	if err != nil {
+		return nil, err
+	}
+	state := m.statusFrozen(phase, hearer, index)
+	state.Cost, state.Courier = stop.cost, f
+	frozen, err := writeFrozen(machineCastStatus, PauseStatusOffer, state)
+	if err != nil {
+		return nil, err
+	}
+	return Pause{Kind: PauseStatusOffer, Ask: stop.ask, Cost: stop.cost, Frozen: frozen, followUps: m.outcome.FollowUps}, nil
+}
+
+// statusPoseStrike turns target index's strike's own pause into the cast's,
+// holding the strike's frozen header whole.
+//
+// Errors: a state that cannot be written ([ErrBadFrozen]).
+func (m *castMachine) statusPoseStrike(index int, inner Pause) (Step, error) {
+	state := m.statusFrozen(castPhaseStrike, "", index)
+	state.Inner = json.RawMessage(inner.Frozen)
+	frozen, err := writeFrozen(machineCastStatus, inner.Kind, state)
+	if err != nil {
+		return nil, err
+	}
+	followUps := append([]FollowUpOutcome(nil), m.outcome.FollowUps...)
+	followUps = append(followUps, followUpsOf(inner.settled)...)
+	followUps = append(followUps, inner.followUps...)
+	return Pause{Kind: inner.Kind, Ask: inner.Ask, Cost: inner.Cost, Frozen: frozen, followUps: followUps}, nil
+}
+
+// castStatusResumed is a cast on the statuses path taken up again at its
+// pause: the cast rebuilt, the frozen half, the answer, and, for a strike's
+// pause, the strike resumed through the one table.
+type castStatusResumed struct {
+	cast   *castMachine
+	frozen frozenCastStatus
+	answer Answer
+	strike Machine
+}
+
+// resumeCastStatus rebuilds a cast frozen at a status's offer. The frozen
+// price must be the pause's; a strike's pause resumes through the one table.
+//
+// Errors: a state that cannot be read, a target index out of range, a phase
+// it does not know, or a frozen price that is not the pause's
+// ([ErrBadFrozen]); the strike's resumer's.
+func resumeCastStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
+	var f frozenCastStatus
+	if err := decodeState(h, &f); err != nil {
+		return nil, err
+	}
+	if f.Definition.Cast == nil || f.CasterID == "" || f.Index < 0 || f.Index >= max(len(f.Targets), 1) {
+		return nil, fmt.Errorf("%w: invalid cast continuation", ErrBadFrozen)
+	}
+	targets := make([]castTargetMachine, len(f.Targets))
+	for i, id := range f.Targets {
+		targets[i] = castTargetMachine{targetID: id}
+	}
+	m := &castMachine{
+		spell: f.Definition.Ref, spellName: f.Definition.Name, casterID: f.CasterID, option: f.Option,
+		profile: f.Definition.Cast.Clone(), statusLink: f.Link, targets: targets,
+		derivedTargets: f.DerivedTargets, staleTargetPolicy: f.StaleTargetPolicy, roller: in.Roller,
+	}
+	resumed := &castStatusResumed{cast: m, frozen: f, answer: in.Answer}
+	switch f.Phase {
+	case castPhaseStrike:
+		if f.Index >= len(f.Targets) {
+			return nil, fmt.Errorf("%w: a cast paused at target %d of %d", ErrBadFrozen, f.Index, len(f.Targets))
+		}
+		strike, err := resumeInner(f.Inner, in, machineStrikeStatus)
+		if err != nil {
+			return nil, err
+		}
+		resumed.strike = strike
+	case castPhaseSeen, castPhaseTargeted:
+		if err := samePrice(f.Cost, in.Pause.Cost); err != nil {
+			return nil, err
+		}
+		if f.Courier == nil {
+			return nil, fmt.Errorf("%w: a cast frozen at %s with no courier", ErrBadFrozen, f.Phase)
+		}
+		if f.Phase == castPhaseTargeted && f.Index >= len(f.Targets) {
+			return nil, fmt.Errorf("%w: a cast paused at target %d of %d", ErrBadFrozen, f.Index, len(f.Targets))
+		}
+	default:
+		return nil, fmt.Errorf("%w: a cast paused at %q", ErrBadFrozen, f.Phase)
+	}
+	return resumed, nil
+}
+
+// doorShape is the statuses path: only that path freezes this way.
+func (*castStatusResumed) doorShape() doorShape { return shapeStatuses }
+
+// Start checks the targets the cast has still to reach and goes on from
+// the pause: the strike resumed, or the courier carried on with the answer
+// (a yes paying the turn's price at the door first).
+//
+// Errors: the targets' checks; the strike's preflight.
+func (r *castStatusResumed) Start(ctx context.Context, cast *Participants) (Step, error) {
+	m, f := r.cast, r.frozen
+	m.cast = cast
+	m.outcome = f.Outcome
+	from := f.Index
+	switch f.Phase {
+	case castPhaseSeen:
+		from = 0
+	case castPhaseStrike:
+		from = f.Index + 1
+	}
+	targets, err := m.statusPreflight(ctx, cast, from)
+	if err != nil {
+		return nil, err
+	}
+	if f.Phase == castPhaseStrike {
+		return m.statusStrike(r.strike, targets, f.Index), nil
+	}
+	return Gather{name: "cast " + m.spell.String() + ", resumed", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+		if r.answer.Taken() {
+			if err := payAtTheDoor(ctx, f.Cost, cast); err != nil {
+				return nil, err
+			}
+		}
+		c := cast.courier
+		savesBefore := len(c.saves)
+		joined, err := c.resume(ctx, f.Courier, r.answer)
+		if err != nil {
+			return m.statusPose(err, f.Phase, f.Hearer, f.Index)
+		}
+		if f.Phase == castPhaseSeen {
+			return m.statusHearCast(ctx, targets, f.Hearer)
+		}
+		if err := m.statusReach(ctx, m.targets[f.Index].targetID, targets[f.Index].noEffect, joined, savesBefore); err != nil {
+			return nil, err
+		}
+		return m.statusTarget(targets, f.Index+1), nil
+	}}, nil
+}

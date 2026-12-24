@@ -53,8 +53,8 @@ import (
 // before the door charges anybody: damage with no save, an area that
 // obscures sight, an effect that gives no status, an author's own status, a
 // status given for a count of rounds, and a save gate with more than one
-// ability. A pause inside the cast (an offer nobody answered) is refused by
-// the driver: no statuses-path cast is frozen.
+// ability. An offer nobody answers pauses the cast, which freezes and
+// resumes as the strike does (pose_cast_status.go).
 
 // doorShapeFor is the cast's shape in a call over cast, decided per call:
 // the statuses path when anyone in cast holds a status, the legacy path
@@ -97,8 +97,26 @@ func (m *castMachine) statusStart(ctx context.Context, cast *Participants) (Step
 	if m.profile.Attack != nil && len(m.profile.Attack.Damage) > 0 {
 		m.outcome.AttackDamageType = m.profile.Attack.Damage[0].Type
 	}
+	targets, err := m.statusPreflight(ctx, cast, 0)
+	if err != nil {
+		return nil, err
+	}
+	return Gather{name: "cast " + m.spell.String() + ", heard", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+		return m.statusHearCast(ctx, targets, "")
+	}}, nil
+}
+
+// statusPreflight checks each target from index from on, as the legacy
+// path checks them, and starts an attack cast's strike at each: a target
+// remembered where it no longer is is missed, a heal's or a stabilize's
+// recipient is prepared. The targets before from are left unchecked (a
+// resumed cast already reached them, pose_cast_status.go).
+//
+// Errors: a target's check; a strike's preflight.
+func (m *castMachine) statusPreflight(ctx context.Context, cast *Participants, from int) ([]statusCastTarget, error) {
 	targets := make([]statusCastTarget, len(m.targets))
-	for i, target := range m.targets {
+	for i := from; i < len(m.targets); i++ {
+		target := m.targets[i]
 		missed, err := m.statusCheckTarget(ctx, cast, target.targetID)
 		if err != nil {
 			return nil, fmt.Errorf("target %d %q: %w", i, target.targetID, err)
@@ -118,12 +136,7 @@ func (m *castMachine) statusStart(ctx context.Context, cast *Participants) (Step
 		}
 		targets[i].strike = first
 	}
-	return Gather{name: "cast " + m.spell.String() + ", heard", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
-		if err := m.statusHearCast(ctx); err != nil {
-			return nil, err
-		}
-		return m.statusTarget(targets, 0), nil
-	}}, nil
+	return targets, nil
 }
 
 // statusCarried refuses, before anything is charged, what the statuses
@@ -253,40 +266,54 @@ func (m *castMachine) statusHarms(ctx context.Context, targetID string) (generic
 
 // statusHearCast raises cast at the caster (harms Yes when any target's
 // stance is hostile, No only when every one is known and none is) and
-// cast_seen at every other participant.
-func (m *castMachine) statusHearCast(ctx context.Context) error {
+// cast_seen at every other participant, then goes on to the targets. after
+// is the participant whose hearing a resumed cast already finished ("" for
+// a fresh cast, the caster for one that paused in its own): the hearings
+// start after it. An offer nobody answers pauses the cast
+// ([castMachine.statusPose]).
+//
+// Errors: whatever a hearing returns but a pause.
+func (m *castMachine) statusHearCast(ctx context.Context, targets []statusCastTarget, after string) (Step, error) {
 	c := m.cast.courier
-	facts := generic.Facts{status.FacetSpell: generic.Value(m.spell.ID)}
-	harms, known := status.No, true
-	for _, t := range m.targets {
-		h, ok := m.statusHarms(ctx, t.targetID)
-		if ok && h == status.Yes {
-			harms, known = status.Yes, true
-			break
-		}
-		if !ok {
-			known = false
-		}
-	}
-	if known {
-		facts[status.FacetHarms] = harms
-	}
 	parts := m.statusParts("")
-	if _, err := c.hear(ctx, courierEvent{Holder: m.casterID, Parts: parts,
-		Event: generic.Event{Subject: status.Cast, Facts: facts}}); err != nil {
-		return err
+	if after == "" {
+		facts := generic.Facts{status.FacetSpell: generic.Value(m.spell.ID)}
+		harms, known := status.No, true
+		for _, t := range m.targets {
+			h, ok := m.statusHarms(ctx, t.targetID)
+			if ok && h == status.Yes {
+				harms, known = status.Yes, true
+				break
+			}
+			if !ok {
+				known = false
+			}
+		}
+		if known {
+			facts[status.FacetHarms] = harms
+		}
+		if _, err := c.hear(ctx, courierEvent{Holder: m.casterID, Parts: parts,
+			Event: generic.Event{Subject: status.Cast, Facts: facts}}); err != nil {
+			return m.statusPose(err, castPhaseSeen, m.casterID, 0)
+		}
+		after = m.casterID
 	}
+	reached := after == m.casterID
 	for _, id := range m.cast.order {
+		if !reached {
+			reached = id == after
+			continue
+		}
 		if id == m.casterID {
 			continue
 		}
 		seen := generic.Facts{status.FacetSpell: generic.Value(m.spell.ID), status.FacetAttacker: generic.Value(m.casterID)}
 		if _, err := c.hear(ctx, courierEvent{Holder: id, Parts: parts,
 			Event: generic.Event{Subject: status.CastSeen, Facts: seen}}); err != nil {
-			return err
+			return m.statusPose(err, castPhaseSeen, id, 0)
 		}
 	}
-	return nil
+	return m.statusTarget(targets, 0), nil
 }
 
 // statusTarget is the step for target index, then the next, then the
@@ -307,23 +334,39 @@ func (m *castMachine) statusTarget(targets []statusCastTarget, index int) Step {
 		return next()
 	}
 	if targets[index].strike != nil {
-		return Request{
-			name:    "cast " + m.spell.String() + " on " + targetID,
-			machine: startedStatusMachine{first: targets[index].strike},
-			next: func(ctx context.Context, out Outcome) (Step, error) {
-				if err := m.statusStruck(ctx, targetID, out); err != nil {
-					return nil, err
-				}
-				return next(), nil
-			},
-		}
+		return m.statusStrike(startedStatusMachine{first: targets[index].strike}, targets, index)
 	}
 	return Gather{name: "cast " + m.spell.String() + " on " + targetID, run: func(ctx context.Context, _ events.EventBus) (Step, error) {
-		if err := m.statusReach(ctx, targetID, targets[index].noEffect); err != nil {
+		c := m.cast.courier
+		savesBefore := len(c.saves)
+		h, err := c.hear(ctx, courierEvent{Holder: targetID, Parts: m.statusParts(targetID),
+			Event: generic.Event{Subject: status.Targeted, Facts: m.statusTargetedFacts(ctx, targetID)}})
+		if err != nil {
+			return m.statusPose(err, castPhaseTargeted, "", index)
+		}
+		if err := m.statusReach(ctx, targetID, targets[index].noEffect, h.Answers, savesBefore); err != nil {
 			return nil, err
 		}
 		return next(), nil
 	}}
+}
+
+// statusStrike is target index's strike, run by machine (fresh, or resumed
+// from its own pause), then the next target. A pause inside the strike is
+// the cast's ([castMachine.statusPoseStrike]).
+func (m *castMachine) statusStrike(machine Machine, targets []statusCastTarget, index int) Step {
+	targetID := m.targets[index].targetID
+	return Request{
+		name:    "cast " + m.spell.String() + " on " + targetID,
+		machine: machine,
+		onPause: func(_ context.Context, inner Pause) (Step, error) { return m.statusPoseStrike(index, inner) },
+		next: func(ctx context.Context, out Outcome) (Step, error) {
+			if err := m.statusStruck(ctx, targetID, out); err != nil {
+				return nil, err
+			}
+			return m.statusTarget(targets, index+1), nil
+		},
+	}
 }
 
 // statusStruck records an attack cast's strike on targetID and, on a hit,
@@ -362,15 +405,10 @@ func (m *castMachine) statusStruck(ctx context.Context, targetID string, out Out
 	return nil
 }
 
-// statusReach is one target of a cast with no attack: targeted, heard by
-// the target (a Stop is the ward: the spell is lost against it), then the
-// save, then what it costs, in the legacy contest's order: a made save
-// against a Half gate deals half the damage and nothing else; a failed
-// save, or no save, deals the damage, heals, stabilizes, gives the
-// effects' statuses in the order written, and last describes the move
-// ([castMachine.statusDeliver]). noEffect is a heal's exclusion, or "".
-func (m *castMachine) statusReach(ctx context.Context, targetID, noEffect string) error {
-	c := m.cast.courier
+// statusTargetedFacts are the facts targeted carries at targetID: the
+// spell, the caster as attacker, harms when the stance is known, and by
+// save when the spell has one.
+func (m *castMachine) statusTargetedFacts(ctx context.Context, targetID string) generic.Facts {
 	facts := generic.Facts{status.FacetSpell: generic.Value(m.spell.ID), status.FacetAttacker: generic.Value(m.casterID)}
 	if harms, ok := m.statusHarms(ctx, targetID); ok {
 		facts[status.FacetHarms] = harms
@@ -378,13 +416,19 @@ func (m *castMachine) statusReach(ctx context.Context, targetID, noEffect string
 	if m.profile.Save != nil {
 		facts[status.FacetBy] = status.BySave
 	}
-	savesBefore := len(c.saves)
-	h, err := c.hear(ctx, courierEvent{Holder: targetID, Parts: m.statusParts(targetID),
-		Event: generic.Event{Subject: status.Targeted, Facts: facts}})
-	if err != nil {
-		return err
-	}
-	if len(status.Of[status.Stop](dosOf(h.Answers))) > 0 {
+	return facts
+}
+
+// statusReach is one target of a cast with no attack, once the target has
+// heard targeted and answered: a Stop among answers is the ward (the spell
+// is lost against it, the ward's save made since savesBefore); otherwise the
+// save, then what it costs, in the legacy contest's order: a made save
+// against a Half gate deals half the damage and nothing else; a failed
+// save, or no save, deals the damage, heals, stabilizes, gives the
+// effects' statuses in the order written, and last describes the move
+// ([castMachine.statusDeliver]). noEffect is a heal's exclusion, or "".
+func (m *castMachine) statusReach(ctx context.Context, targetID, noEffect string, answers []sourced, savesBefore int) error {
+	if len(status.Of[status.Stop](dosOf(answers))) > 0 {
 		m.outcome.Targets = append(m.outcome.Targets, CastTargetOutcome{TargetID: targetID, Warded: m.statusWard(savesBefore)})
 		return nil
 	}
