@@ -11,12 +11,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// flaringSkeleton is the catalog skeleton holding only its statuses and
+// flaringSkeleton is the catalog skeleton, holding its statuses, and
 // warding flare with one use: an offer the skeleton answers when it is
 // attacked.
 func flaringSkeleton() *monster.Data {
 	skeleton := monsters.NewSkeleton(walkSkeletonID).ToData()
-	statusesOnly(nil, skeleton)
 	skeleton.Statuses = append(skeleton.Statuses,
 		status.Data{ID: "warding_flare", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1}})
 	return skeleton
@@ -45,7 +44,7 @@ func (s *WalkTestSuite) swingThroughTheDoor(chooser StatusChooser) (*Output, err
 	fighter := s.duelingFighter()
 	fighterData, err := fighter.ToData()
 	s.Require().NoError(err)
-	statusesOnly(fighterData, nil)
+	s.holdNoCondition(fighterData, flaringSkeleton())
 	stripped, err := character.Load(s.ctx, fighterData)
 	s.Require().NoError(err)
 	swing, err := character.AssembleAttack(stripped, &character.AssembleAttackInput{Slot: character.SlotMainHand})

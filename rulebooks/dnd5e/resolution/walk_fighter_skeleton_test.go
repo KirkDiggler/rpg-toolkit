@@ -40,8 +40,8 @@ const (
 
 // WalkTestSuite is W0, the smallest walk (statuses-are-data session plan,
 // "The root module's own flip"): creatures made through the real creation
-// path, stripped to their statuses ([statusesOnly]), struck through
-// [Resolve] with the game, and the same swing previewed.
+// path, holding statuses and no condition ([WalkTestSuite.holdNoCondition]),
+// struck through [Resolve] with the game, and the same swing previewed.
 type WalkTestSuite struct {
 	suite.Suite
 	ctx    context.Context
@@ -61,17 +61,17 @@ func (s *WalkTestSuite) SetupTest() {
 	s.roller = &facesRoller{}
 }
 
-// statusesOnly strips what the legacy path reads from a character's and a
-// monster's records, the condition blobs (a monster's traits are among
-// them), so only their statuses remain. It is the bridge every courier test
-// on a really-created creature uses until M5 deletes it.
-func statusesOnly(ch *character.Data, m *monster.Data) {
+// holdNoCondition is the flip's claim on a really-created character and a
+// catalog monster: creation and the catalog give no condition, so a call
+// with a game takes the statuses path with nothing stripped ([OnStatuses]).
+func (s *WalkTestSuite) holdNoCondition(ch *character.Data, m *monster.Data) {
 	if ch != nil {
-		ch.Conditions = nil
+		s.Require().Empty(ch.Conditions, "creation gives %s no condition", ch.ID)
 	}
 	if m != nil {
-		m.Conditions = nil
+		s.Require().Empty(m.Conditions, "the catalog gives %s no condition", m.ID)
 	}
+	s.Require().True(OnStatuses(s.game, []Participant{{Character: ch}}), "a game and no condition is the statuses path")
 }
 
 // duelingFighter is a level-1 human fighter finalized through the draft
@@ -192,7 +192,7 @@ func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 	fighterData, err := fighter.ToData()
 	s.Require().NoError(err)
 	skeleton := monsters.NewSkeleton(walkSkeletonID).ToData()
-	statusesOnly(fighterData, skeleton)
+	s.holdNoCondition(fighterData, skeleton)
 	s.Require().Equal([]status.Data{{ID: "fighting_style_dueling"}, {ID: "opportunity_attack"}}, fighterData.Statuses,
 		"creation gives the style and the reaction as statuses")
 	stripped, err := character.Load(s.ctx, fighterData)

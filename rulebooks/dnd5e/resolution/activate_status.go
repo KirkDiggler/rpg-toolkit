@@ -13,7 +13,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -27,12 +26,10 @@ import (
 // The ability still runs its own Activate on the sheet: that is where its
 // price is paid, from the sheet's economy (the action, the bonus action,
 // a ki point, a use of inspiration) and where a use can fail (Hide's
-// Stealth check, Step of the Wind's Dash). The condition that Activate puts
-// on the sheet beside the status until the root stops giving conditions
-// (its flip, M5) is taken off again at once, through the sheet's own
-// removal, so a statuses door writes no condition back. The status is given
-// only when the ability landed its condition: a failed Hide and Step of the
-// Wind's Dash give nothing.
+// Stealth check, Step of the Wind's Dash). Activate publishes no condition;
+// the status it landed is [character.ActivateAbilityOutput.Gives], nil when
+// the use landed none (a failed Hide, Step of the Wind's Dash), and only
+// then is a status given.
 //
 // The status lands where the ability says ([combatActions.EffectProfile]
 // To: the user, or the creature named, for Help and Bardic Inspiration),
@@ -41,9 +38,8 @@ import (
 // that counts rounds needs a link to be lapsed by.
 //
 // A driven Disengage gives disengaging to the monster; a driven Dash lands
-// nothing, as on the legacy path. An ability that lands a condition and
-// gives no status is refused rather than leaving the condition on a
-// statuses door.
+// nothing, as on the legacy path. An ability that still lands a condition
+// is refused rather than leaving the condition on a statuses door.
 
 // perCallShape marks the activation as running on the call's path
 // ([callOnStatuses]) until the legacy path is deleted at R13.
@@ -136,29 +132,18 @@ func (m *activationMachine) statusStep(actor *character.Character, target core.E
 				return nil, fmt.Errorf("%w: %s", ErrActivationRefused, out.Error)
 			}
 			var kept []ActivationEffect
-			landed := false
 			for _, e := range collector.Effects() {
 				switch e.Kind {
 				case EffectConditionApplied:
-					landed = true
-					if err := dnd5eEvents.ConditionRemovedTopic.On(bus).Publish(ctx, dnd5eEvents.ConditionRemovedEvent{
-						MemberID: e.Address.MemberID, ConditionRef: e.Address.ConditionRef,
-						SourceID: e.Address.SourceID, Reason: "given as a status",
-					}); err != nil {
-						return nil, fmt.Errorf("activate %s for %q: take off %s: %w", m.ability.String(), m.member, e.Ref, err)
-					}
+					return nil, fmt.Errorf("%w: %s on the statuses path landed the condition %s",
+						ErrBadActivation, m.ability.String(), e.Ref)
 				case EffectConditionRemoved:
 				default:
 					kept = append(kept, e)
 				}
 			}
-			if landed {
-				giving, ok := abilityStatus(actor, m.ability)
-				if !ok {
-					return nil, fmt.Errorf("%w: %s on the statuses path lands a condition and gives no status",
-						ErrBadActivation, m.ability.String())
-				}
-				given, err := m.statusGive(ctx, giving)
+			if out.Gives != nil {
+				given, err := m.statusGive(ctx, *out.Gives)
 				if err != nil {
 					return nil, err
 				}
@@ -172,29 +157,6 @@ func (m *activationMachine) statusStep(actor *character.Character, target core.E
 			}}, nil
 		},
 	}
-}
-
-// abilityStatus is the status the actor's ability ref gives
-// ([combatActions.GivesStatus]), found among its combat abilities and its
-// features.
-func abilityStatus(actor *character.Character, ref *core.Ref) (combatActions.EffectProfile, bool) {
-	for _, ca := range actor.GetCombatAbilities() {
-		if ca.Ref().ID == ref.ID {
-			if g, ok := ca.(combatActions.GivesStatus); ok {
-				return g.StatusGiven(), true
-			}
-			return combatActions.EffectProfile{}, false
-		}
-	}
-	for _, f := range actor.GetFeatures() {
-		if f.Ref().ID == ref.ID {
-			if g, ok := f.(combatActions.GivesStatus); ok {
-				return g.StatusGiven(), true
-			}
-			return combatActions.EffectProfile{}, false
-		}
-	}
-	return combatActions.EffectProfile{}, false
 }
 
 // statusGive gives the profile's status, from the user, to the user or the
