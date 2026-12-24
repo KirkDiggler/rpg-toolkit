@@ -203,14 +203,11 @@ func TestTheWearerIsRefusedARageWhileSheRages(t *testing.T) {
 
 	out, err := f.activate(row.ID)
 	require.Nil(t, out)
-	// The verb regenerates the offers and refuses a selector naming one that is
-	// no longer available as stale (activate.go, selectCompiledOffer) BEFORE it
-	// asks the sheet for the item's ability, so the words "already raging" are
-	// the offer's (above), and the verb's answer is the barbarian's own
-	// "no charges" answer (barbarian_rage_door_test.go). The brief expected
-	// ErrCannotActivate here: reported as a gap on the issue.
-	require.ErrorIs(t, err, session.ErrStaleDeclaration)
-	require.NotErrorIs(t, err, session.ErrCannotActivate)
+	// A held status refuses in the rules' words and is never stale: the row
+	// stays listed, refused, and the verb answers it with the same reason.
+	require.ErrorIs(t, err, session.ErrCannotActivate)
+	require.NotErrorIs(t, err, session.ErrStaleDeclaration)
+	require.Equal(t, "Already raging.", err.Error())
 	t.Logf("the door's answer: %v", err)
 
 	require.Equal(t, before, f.stored(), "her sheet is unchanged")

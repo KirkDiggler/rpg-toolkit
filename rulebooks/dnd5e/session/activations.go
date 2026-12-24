@@ -9,10 +9,12 @@ import (
 	"sort"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
+	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -97,6 +99,13 @@ func (m *Manager) buildActivationOffers(
 		var unreadable error
 		if !ability.CanUse {
 			why := activationWhy(ability, slot, economy)
+			if why.Reason == ShortfallUnavailable {
+				// A HELD STATUS REFUSES, IT IS NEVER STALE. The row stays listed
+				// with the rules' words, and Activate answers it with them.
+				if refusal := heldStatusRefusal(sheet, ability); refusal != nil {
+					unreadable = refusal
+				}
+			}
 			if slot != SlotNone {
 				if refusal := wordActShortfall(sheet, game); refusal != nil {
 					why, unreadable = heldShortfall(refusal), refusal
@@ -478,4 +487,33 @@ func anyAvailable(candidates []targetPreflight) bool {
 		}
 	}
 	return false
+}
+
+// heldStatusRefusal is the rules' refusal of an ability whose description puts
+// a status on its user while she holds it ([features.RefuseHeldStatus], which
+// [character.Character.GrantedAbility] asks for a thing's use), as the
+// [CannotActivateError] Activate returns for the unavailable row: the rules'
+// own words ("already raging", "already holding bulls-strength"), refused,
+// nothing spent. Any other reason, or a description the rules do not refuse,
+// is nil and the row stays an ordinary unavailable one.
+func heldStatusRefusal(sheet *character.Character, ability character.AvailableAbility) error {
+	var refusal error
+	if ability.Giver != nil {
+		_, refusal = sheet.GrantedAbility(&character.GrantedAbilityInput{
+			ItemID: ability.Giver.ItemID, Grant: ability.Giver.Grant,
+		})
+	} else {
+		definition, described, err := sheet.AbilityDefinition(*ability.Ref)
+		if err != nil || !described {
+			return nil
+		}
+		refusal = features.RefuseHeldStatus(&features.RefuseHeldStatusInput{Definition: definition, Holder: sheet})
+	}
+	if refusal == nil || rpgerr.GetCode(refusal) != rpgerr.CodeConflictingState {
+		return nil
+	}
+	return &CannotActivateError{
+		Reason: refusal.Error(),
+		cause:  fmt.Errorf("%w: %w", resolution.ErrActivationRefused, refusal),
+	}
 }

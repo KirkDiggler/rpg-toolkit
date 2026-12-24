@@ -233,8 +233,8 @@ func TestAUseRefusedAheadBecauseTheStatusIsHeldTellsNothingMore(t *testing.T) {
 
 	_, err := s.tryActivate("alice", s.rowsNamed("alice", quickTonicRow)[0].ID)
 
-	require.Error(t, err)
-	require.Equal(t, "Already holding Bull's strength.", err.Error(), "refused because it is held")
+	require.ErrorIs(t, err, session.ErrCannotActivate, "refused, not stale")
+	require.Equal(t, s.alreadyHoldingBulls("alice"), err.Error(), "refused because it is held")
 	require.Equal(t, []given{{Holder: "alice", Name: bullsName}}, s.toldGiven("alice"), "still exactly one entry")
 }
 

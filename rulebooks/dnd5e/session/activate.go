@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -223,6 +224,12 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	}
 	selected, err := selectCompiledOffer(offers, VerbActivate, in.DeclarationID)
 	if err != nil {
+		// A row refused because its status is held answers in the rules'
+		// sentence alone, as the resolution's refusal of it does.
+		var refused *CannotActivateError
+		if errors.As(err, &refused) {
+			return nil, refused
+		}
 		return nil, fmt.Errorf("activate: %w", err)
 	}
 	if selected.declaration.Ability == nil || selected.sheet == nil {

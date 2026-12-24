@@ -222,6 +222,19 @@ func TestAMembersStrengthCheckWithTheTonicsStatusIsTwoD20sAndTheHigherCounts(t *
 	require.Equal(t, []int{17}, bobRolled, "bob's is one d20, read by the reader that showed alice's two")
 }
 
+// alreadyHoldingBulls is the sentence a use refused because the member holds
+// Bull's strength reads, in the one system read for the member: the rules'
+// words over statuses name the site's status by its id
+// (features.RefuseHeldStatuses), and the resolution's over conditions name it
+// by its title.
+func (s *statusScene) alreadyHoldingBulls(member string) string {
+	s.t.Helper()
+	if heldOf(s.t, s.mgr, s.run, member).Statuses {
+		return "Already holding bulls-strength."
+	}
+	return "Already holding Bull's strength."
+}
+
 // Test 4. A second tonic while the status is held is refused BECAUSE it is
 // held, as a refusal and not an internal error, and the second tonic is still
 // carried with its charge.
@@ -242,7 +255,7 @@ func TestASecondTonicWhileTheStatusIsHeldIsRefusedBecauseItIsHeld(t *testing.T) 
 	_, err := s.tryActivate("alice", fresh[0].ID)
 
 	require.ErrorIs(t, err, session.ErrCannotActivate, "a refusal with a sentence, not an internal error")
-	require.Equal(t, "Already holding Bull's strength.", err.Error(), "the player reads the sentence and nothing else")
+	require.Equal(t, s.alreadyHoldingBulls("alice"), err.Error(), "the player reads the sentence and nothing else")
 	require.ErrorIs(t, err, resolution.ErrActivationRefused, "the resolution's own refusal is still there to match")
 	require.Equal(t, 1, s.holds("alice", bullsName), "still held once")
 	still := held(s.stored("alice"), "bulls-tonic")
@@ -266,7 +279,7 @@ func TestATonicAfterTheSameStatusFromALineIsRefusedBecauseItIsHeld(t *testing.T)
 	_, err := s.tryActivate("alice", rows[0].ID)
 
 	require.ErrorIs(t, err, session.ErrCannotActivate)
-	require.Equal(t, "Already holding Bull's strength.", err.Error(), "refused because the line's giving is held, in one sentence")
+	require.Equal(t, s.alreadyHoldingBulls("alice"), err.Error(), "refused because the line's giving is held, in one sentence")
 	require.Equal(t, 1, s.holds("alice", bullsName), "still one")
 	require.Equal(t, 1, itemLeft(s.stored("alice"), tonic[0].ID), "the charge is not spent")
 }
