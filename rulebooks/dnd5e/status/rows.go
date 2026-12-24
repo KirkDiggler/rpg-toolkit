@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 )
 
@@ -16,7 +15,7 @@ import (
 // is, which status (Status is its id, Title what a player is shown: the
 // status's Title, or its id when it has none), whether it applies, what it
 // does in words, why not if it does not, and what the status came from
-// ([FromHole]; nil when its giving recorded nothing). An answer names its
+// ([FromHole]; the zero [Origin] when its giving recorded nothing). An answer names its
 // status by id alone, so where a creature holds two of one id (stacked, or
 // one applying) From is the first held's.
 type Row struct {
@@ -26,7 +25,7 @@ type Row struct {
 	State  effects.State
 	Does   string
 	Why    string
-	From   *core.Ref
+	From   Origin
 }
 
 // Rows is answers as rows, one per answer in order, for who holds the

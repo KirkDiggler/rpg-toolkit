@@ -5,51 +5,150 @@ package status
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 )
 
 // FromHole is the reserved key of a giving's With that records what the
-// status came from: the thing, feature, spell, class or status that gave
-// it, as a ref's string ("dnd5e:spells:bless"), beside [GiverHole], who
-// gave it (rpg-project#1932). Every giving may carry it whether or not the
-// status reads it; [Game.Give] refuses one that is not a ref. It is saved
-// with the status (in [Data.With]) and shown by [View] and [Rows]; read it
-// with [FromOf].
+// status came from, its [Origin] in its text form ([Origin.String]),
+// beside [GiverHole], who gave it (rpg-project#1932). Every giving may
+// carry it whether or not the status reads it; [Game.Give] refuses one
+// that is not an origin. It is saved with the status (in [Data.With]) and
+// shown by [View] and [Rows]; read it with [FromOf].
 const FromHole = "from"
 
-// FromOf is what the saved status d came from ([FromHole]), and whether its
-// giving recorded it at all. It fails on a recorded value that is not a ref.
-func FromOf(d Data) (*core.Ref, bool, error) {
-	return fromOf(d.With)
+// OriginKind is what kind of thing a status came from. The set is closed:
+// [Game.Give] refuses any other.
+type OriginKind string
+
+const (
+	// OriginRef is content named by a ref: a thing, feature, spell, class,
+	// monster or status. Its ID is the ref's text ("dnd5e:spells:bless").
+	OriginRef OriginKind = "ref"
+	// OriginProp is a site's prop, whose line gave the status. Its ID is
+	// the prop's id as the site names it, verbatim
+	// ("the-mad-king/cooks-ledger"): a prop's id need not be a ref's.
+	OriginProp OriginKind = "prop"
+	// OriginMember is a creature in the encounter: whose line gave the
+	// status, or whose machine's state did. Its ID is the member's id,
+	// verbatim.
+	OriginMember OriginKind = "member"
+)
+
+// originKinds is the closed set of [OriginKind].
+var originKinds = map[OriginKind]bool{OriginRef: true, OriginProp: true, OriginMember: true}
+
+// Origin is what gave a status: a kind and an id. An origin is not always
+// content with a ref (a castle's prop is "wall/gate-wall/span/1"), so it is
+// a kind and an id rather than a ref. The zero Origin is none recorded.
+type Origin struct {
+	Kind OriginKind
+	ID   string
 }
 
-// fromOf is the ref with records under [FromHole], and whether it records
-// one.
-func fromOf(with map[string]any) (*core.Ref, bool, error) {
-	v, ok := with[FromHole]
-	if !ok {
-		return nil, false, nil
+// OriginOfRef is the origin that is ref: a thing, feature, spell, class,
+// monster or status. A nil ref is no origin.
+func OriginOfRef(ref *core.Ref) Origin {
+	if ref == nil {
+		return Origin{}
 	}
-	text, ok := v.(string)
-	if !ok {
-		return nil, true, fmt.Errorf("given %q as %T, not a ref's text", FromHole, v)
+	return Origin{Kind: OriginRef, ID: ref.String()}
+}
+
+// OriginOfProp is the origin that is the site's prop id.
+func OriginOfProp(id string) Origin { return Origin{Kind: OriginProp, ID: id} }
+
+// OriginOfMember is the origin that is the encounter's member id.
+func OriginOfMember(id string) Origin { return Origin{Kind: OriginMember, ID: id} }
+
+// IsZero is whether o records nothing.
+func (o Origin) IsZero() bool { return o == Origin{} }
+
+// String is o's text form, the value [FromHole] holds: its kind, ":", and
+// its id verbatim ("prop:the-mad-king/cooks-ledger",
+// "ref:dnd5e:spells:bless"). A kind never holds ":", so the first one
+// ends it; the id may hold any.
+func (o Origin) String() string { return string(o.Kind) + ":" + o.ID }
+
+// Ref is the ref o names, when its kind is [OriginRef]; false for any
+// other kind, and for a ref's text that does not parse.
+func (o Origin) Ref() (*core.Ref, bool) {
+	if o.Kind != OriginRef {
+		return nil, false
 	}
-	ref, err := core.ParseString(text)
+	ref, err := core.ParseString(o.ID)
 	if err != nil {
-		return nil, true, fmt.Errorf("given %q %q, which is not a ref: %w", FromHole, text, err)
+		return nil, false
 	}
-	return ref, true, nil
+	return ref, true
 }
 
-// heldFrom is what the first status called name in held came from, nil when
-// none is held or it recorded nothing or nothing readable.
-func heldFrom(held Held, name string) *core.Ref {
-	for _, st := range held {
-		if st.Name == name {
-			ref, _, _ := fromOf(st.Given)
-			return ref
+// Check refuses an origin whose kind is not one of [OriginKind]'s, whose
+// id is empty, or, for [OriginRef], whose id is not a ref's text.
+func (o Origin) Check() error {
+	if !originKinds[o.Kind] {
+		return fmt.Errorf("origin kind %q is not one of %q, %q, %q", o.Kind, OriginRef, OriginProp, OriginMember)
+	}
+	if o.ID == "" {
+		return fmt.Errorf("origin %q has no id", o.Kind)
+	}
+	if o.Kind == OriginRef {
+		if _, err := core.ParseString(o.ID); err != nil {
+			return fmt.Errorf("origin %q is not a ref: %w", o.ID, err)
 		}
 	}
 	return nil
+}
+
+// ParseOrigin reads an origin's text form ([Origin.String]) and checks it
+// ([Origin.Check]).
+func ParseOrigin(text string) (Origin, error) {
+	kind, id, ok := strings.Cut(text, ":")
+	if !ok {
+		return Origin{}, fmt.Errorf("origin %q is not a kind, \":\" and an id", text)
+	}
+	o := Origin{Kind: OriginKind(kind), ID: id}
+	if err := o.Check(); err != nil {
+		return Origin{}, err
+	}
+	return o, nil
+}
+
+// FromOf is what the saved status d came from ([FromHole]), and whether
+// its giving recorded it at all. It fails on a recorded value that is not
+// an origin's text.
+func FromOf(d Data) (Origin, bool, error) {
+	return fromOf(d.With)
+}
+
+// fromOf is the origin with records under [FromHole], and whether it
+// records one.
+func fromOf(with map[string]any) (Origin, bool, error) {
+	v, ok := with[FromHole]
+	if !ok {
+		return Origin{}, false, nil
+	}
+	text, ok := v.(string)
+	if !ok {
+		return Origin{}, true, fmt.Errorf("given %q as %T, not an origin's text", FromHole, v)
+	}
+	o, err := ParseOrigin(text)
+	if err != nil {
+		return Origin{}, true, fmt.Errorf("given %q %q: %w", FromHole, text, err)
+	}
+	return o, true, nil
+}
+
+// heldFrom is what the first status called name in held came from; the
+// zero Origin when none is held, or it recorded nothing or nothing
+// readable.
+func heldFrom(held Held, name string) Origin {
+	for _, st := range held {
+		if st.Name == name {
+			o, _, _ := fromOf(st.Given)
+			return o
+		}
+	}
+	return Origin{}
 }

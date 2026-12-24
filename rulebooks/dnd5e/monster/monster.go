@@ -837,7 +837,7 @@ func (m *Monster) AddStatus(held status.Data) {
 		if added[0].With == nil {
 			added[0].With = map[string]any{}
 		}
-		added[0].With[status.FromHole] = m.ref.String()
+		added[0].With[status.FromHole] = status.OriginOfRef(m.ref).String()
 	}
 	m.statuses = append(m.statuses, added...)
 }

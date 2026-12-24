@@ -146,8 +146,8 @@ type GiveOutput struct {
 // carry whether or not the status reads it: the courier puts the giver on
 // every giving, it is what the given event names as the giver (a recast by
 // the same caster), and [View] shows it. [FromHole], what the status came
-// from, is the other: any giving may carry it, and one that is not a ref's
-// text is refused.
+// from, is the other: any giving may carry it, and one that is not an
+// [Origin]'s text ([ParseOrigin]) is refused.
 //
 // A status may also be given values no effect reads and a host does
 // ([hostReads]): the rulebook concentrating's spell ref and name. Each is required, a

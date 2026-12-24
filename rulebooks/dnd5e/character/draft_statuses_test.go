@@ -87,21 +87,21 @@ func (s *DraftStatusesSuite) cleric(subclass classes.Subclass, wisdom int) *Draf
 func (s *DraftStatusesSuite) TestABarbarianHoldsUnarmoredDefenseWithCon() {
 	char := s.finalize(newBarbarianDraft(s.T()))
 
-	s.Equal(map[string]any{"mod": "con_mod", "with_shield": "yes", status.FromHole: "dnd5e:classes:barbarian"}, s.held(char, "unarmored_defense").With)
+	s.Equal(map[string]any{"mod": "con_mod", "with_shield": "yes", status.FromHole: "ref:dnd5e:classes:barbarian"}, s.held(char, "unarmored_defense").With)
 }
 
 func (s *DraftStatusesSuite) TestAMonkHoldsUnarmoredDefenseWithWisAndMartialArts() {
 	char := s.finalize(newMonkDraft(s.T()))
 
-	s.Equal(map[string]any{"mod": "wis_mod", "with_shield": "no", status.FromHole: "dnd5e:classes:monk"}, s.held(char, "unarmored_defense").With)
-	s.Equal(map[string]any{status.FromHole: "dnd5e:classes:monk"}, s.held(char, "martial_arts").With,
+	s.Equal(map[string]any{"mod": "wis_mod", "with_shield": "no", status.FromHole: "ref:dnd5e:classes:monk"}, s.held(char, "unarmored_defense").With)
+	s.Equal(map[string]any{status.FromHole: "ref:dnd5e:classes:monk"}, s.held(char, "martial_arts").With,
 		"martial arts reads the monk level when it fires: it is given with nothing but what it came from")
 }
 
 func (s *DraftStatusesSuite) TestARogueHoldsSneakAttack() {
 	char := s.finalize(newRogueDraft(s.T()))
 
-	s.Equal(map[string]any{status.FromHole: "dnd5e:classes:rogue"}, s.held(char, "sneak_attack").With,
+	s.Equal(map[string]any{status.FromHole: "ref:dnd5e:classes:rogue"}, s.held(char, "sneak_attack").With,
 		"sneak attack reads the rogue level when it fires: it is given with nothing but what it came from")
 }
 
@@ -111,7 +111,7 @@ func (s *DraftStatusesSuite) TestAFighterHoldsTheChosenStyle() {
 	id, ok := fightingstyles.StatusID(fightingstyles.Defense)
 	s.Require().True(ok)
 	s.Equal("fighting_style_defense", id)
-	s.Equal(map[string]any{status.FromHole: "dnd5e:classes:fighter"}, s.held(char, id).With,
+	s.Equal(map[string]any{status.FromHole: "ref:dnd5e:classes:fighter"}, s.held(char, id).With,
 		"a style has no ref of its own: the class that offers it is what it came from")
 	for _, other := range []string{"fighting_style_archery", "fighting_style_dueling"} {
 		s.NotContains(s.ids(char), other)
@@ -136,7 +136,7 @@ func (s *DraftStatusesSuite) TestALightClericHoldsWardingFlareWithItsUses() {
 		char := s.finalize(s.cleric(classes.LightDomain, wisdom))
 
 		flare := s.held(char, "warding_flare")
-		s.Equal(map[string]any{"uses": uses, status.FromHole: "dnd5e:features:warding_flare"}, flare.With, "wisdom %d", wisdom)
+		s.Equal(map[string]any{"uses": uses, status.FromHole: "ref:dnd5e:features:warding_flare"}, flare.With, "wisdom %d", wisdom)
 		s.Equal(map[string]int{"uses": uses}, flare.Have, "the pool starts full")
 		s.NotContains(s.ids(char), "wrath_of_the_storm")
 	}
@@ -146,7 +146,7 @@ func (s *DraftStatusesSuite) TestATempestClericHoldsWrathWithoutASaveDC() {
 	char := s.finalize(s.cleric(classes.TempestDomain, 15))
 
 	wrath := s.held(char, "wrath_of_the_storm")
-	s.Equal(map[string]any{"uses": 3, status.FromHole: "dnd5e:features:wrath_of_the_storm"}, wrath.With, "uses only: the save DC is the holder's own, read from the event")
+	s.Equal(map[string]any{"uses": 3, status.FromHole: "ref:dnd5e:features:wrath_of_the_storm"}, wrath.With, "uses only: the save DC is the holder's own, read from the event")
 	s.NotContains(s.ids(char), "warding_flare")
 }
 

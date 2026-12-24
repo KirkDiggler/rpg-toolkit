@@ -447,7 +447,8 @@ func ReadWield(held Held, facts WieldFacts, numbers map[string]int) ([]SourcedUs
 // StatusRow is one line a sheet shows for one held status: its ref
 // ([RefOf]), what a player is shown ([TitleOf] and its Detail), who gave it
 // (its With[[GiverHole]], empty when none was named), what it came from
-// (its With[[FromHole]], nil when none was recorded), the spell a
+// (its With[[FromHole]] as an [Origin], the zero Origin when none was
+// recorded), the spell a
 // concentrating status keeps up (its [ConcentratingSpellName], empty for
 // every other status), what each of its resources has left (nil when it
 // has none), and what its effects do, one entry per effect that does
@@ -457,7 +458,7 @@ type StatusRow struct {
 	Ref           *core.Ref
 	Title, Detail string
 	Giver         string
-	From          *core.Ref
+	From          Origin
 	Spell         string
 	Have          map[string]int
 	Does          []string
