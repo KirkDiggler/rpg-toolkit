@@ -52,7 +52,7 @@ func TestThawWindowRefusesWhatThisBuildDidNotWrite(t *testing.T) {
 		posed  string
 		refuse error
 	}{
-		{"another version", func(w *pendingWindow) { w.Version = 2 }, "fighter", ErrStalePause},
+		{"another version", func(w *pendingWindow) { w.Version = 1 }, "fighter", ErrStalePause},
 		{"posed to somebody else", func(*pendingWindow) {}, "cleric", ErrInvalidSession},
 		{"asks somebody the window does not", func(w *pendingWindow) { w.Pause.Ask.Audience = "cleric" }, "fighter", ErrInvalidSession},
 		{"a kind that is not the pause's", func(w *pendingWindow) { w.Kind = resolution.PausePostRoll }, "fighter", ErrInvalidSession},

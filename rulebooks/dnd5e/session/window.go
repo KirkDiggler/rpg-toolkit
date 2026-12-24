@@ -32,7 +32,12 @@ func windowIDString(id interrupt.WindowID) string {
 // windowVersion is written on every stored window and checked on every read.
 // A payload carrying any other version — every payload an earlier build
 // wrote carries none — is [ErrStalePause] (one pause envelope, ruling E5).
-const windowVersion = 1
+//
+// 2 SINCE A STATUS'S OFFER CAN STOP A CALL ([resolution.PauseStatusOffer],
+// resolution's [resolution.PauseVersion] 5): a version-1 window holds a pause
+// whose frozen machine an earlier resolution wrote, so it is refused rather
+// than resumed by a build that reads it differently.
+const windowVersion = 2
 
 // The two answers this package poses on the ledger. They are the ledger's
 // bookkeeping and nothing else: what a window accepts is the offer's to say,

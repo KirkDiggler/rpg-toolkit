@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 )
 
 // The seat (rpg-project#542, "The seat").
@@ -302,4 +304,36 @@ func (m *Manager) guardBySeat(ctx context.Context, character string) (*actingGua
 		}
 		release()
 	}
+}
+
+// seatChooser answers a status's offer for whoever no player is seated at
+// (decision Q7): a monster, a world NPC, a character seated in no run or in
+// another. It takes such an offer, as the old autofire did. For a character
+// seated in this run it gives no answer, so the call pauses
+// ([resolution.PauseStatusOffer]) and the player is asked through a window.
+//
+// IT OWNS NO RULE. Whether the offer is worth taking, and whether it can be
+// paid, are the courier's: an unpayable offer is never put to a chooser.
+//
+// FAIL TOWARD ASKING: a seat that cannot be read gives no answer, so the
+// question is posed rather than answered for somebody who may be a player.
+type seatChooser struct {
+	m       *Manager
+	session string
+}
+
+// statusChooser is the [resolution.StatusChooser] every door input of a verb
+// in this scope carries ([seatChooser]).
+func (m *Manager) statusChooser(scope *writeScope) resolution.StatusChooser {
+	return seatChooser{m: m, session: scope.session}
+}
+
+// Choose takes the offer when its audience is seated by no player in this
+// run, and answers nothing (pausing the call) when a player sits there.
+func (c seatChooser) Choose(ctx context.Context, ask resolution.Ask) (resolution.Answer, bool) {
+	seated, err := c.m.seatOf(ctx, ask.Audience)
+	if err != nil || seated == c.session {
+		return resolution.Answer{}, false
+	}
+	return resolution.Take(""), true
 }
