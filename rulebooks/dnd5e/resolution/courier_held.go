@@ -202,8 +202,16 @@ type shaped interface {
 	doorShape() doorShape
 }
 
-// shapeOf is machine's door shape.
-func shapeOf(machine Machine) doorShape {
+// castShaped is a machine whose door shape depends on the call's cast.
+type castShaped interface {
+	doorShapeFor(cast *Participants) doorShape
+}
+
+// shapeOf is machine's door shape for cast.
+func shapeOf(machine Machine, cast *Participants) doorShape {
+	if s, ok := machine.(castShaped); ok {
+		return s.doorShapeFor(cast)
+	}
 	if s, ok := machine.(shaped); ok {
 		return s.doorShape()
 	}

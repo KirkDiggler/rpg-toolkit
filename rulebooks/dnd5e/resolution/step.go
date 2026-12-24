@@ -112,7 +112,7 @@ type Outcome interface {
 }
 
 func start(ctx context.Context, machine Machine, cast *Participants) (Step, error) {
-	if err := requireShape(cast, shapeOf(machine)); err != nil {
+	if err := requireShape(cast, shapeOf(machine, cast)); err != nil {
 		return nil, err
 	}
 	return machine.Start(ctx, cast)

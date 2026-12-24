@@ -84,6 +84,10 @@ type BoundaryOutcome struct {
 	// boundary every turn and is not here: nobody gave it to its holder by name.
 	// A concentration's end is on [Output.ConcentrationBreaks], and what came
 	// off with it is not repeated here.
+	//
+	// On the statuses path every held status that ended in the boundary is
+	// here too, once, with the reason its ending gave (raging "expired" on
+	// its count's lapse, guiding bolt "emptied"), and not on [Output.Ended].
 	Ended []encounter.ActivationResult
 	// Saved is every non-concentration follow-up save rolled at a turn's end
 	// in this boundary, once each and in roll order. [Output.Saved] is empty
@@ -97,6 +101,11 @@ type BoundaryOutcome struct {
 	// They are NOT read by the concentration telling: [followUpsOf] has no arm
 	// for a boundary, on purpose, because a turn-end save names a status held
 	// and never a spell kept up.
+	//
+	// GAP on the statuses path: a save a held status asks at a crossing is
+	// rolled by the courier with the boundary's [BoundaryInput.Roller] and
+	// its result fired back, but it is not recorded here or on Saved yet:
+	// the courier keeps no record of the saves it rolls.
 	FollowUps []FollowUpOutcome
 }
 
@@ -396,6 +405,14 @@ func (h *endingsHeard) told(outcome Outcome, holds []dnd5eEvents.ConcentrationEn
 func (m *boundaryMachine) Start(_ context.Context, cast *Participants) (Step, error) {
 	m.cast = cast
 	m.rolled = nil
+	// A save a held status asks at a crossing is the boundary's to roll, with
+	// the boundary's own roller, as the legacy turn-end check rolls it.
+	if cast.courier != nil {
+		cast.courier.roller = m.roller
+		if m.roller == nil {
+			cast.courier.roller = boundaryNoRoller{}
+		}
+	}
 	return Gather{
 		name: "initialize combat economies",
 		run: func(ctx context.Context, _ events.EventBus) (Step, error) {
@@ -440,6 +457,9 @@ func (m *boundaryMachine) at(i int) Step {
 			if err := publish(ctx, bus, b); err != nil {
 				return nil, fmt.Errorf("announce %s for %q: %w", b.Kind, b.Subject, err)
 			}
+			if err := m.hearCrossing(ctx, b); err != nil {
+				return nil, err
+			}
 			if b.Kind == encounter.TurnEnded {
 				return m.turnEndChecks(ctx, bus, b, func() Step { return m.at(i + 1) })
 			}
@@ -464,6 +484,9 @@ func (m *boundaryMachine) lapse(i int) Step {
 			})
 			if err != nil {
 				return nil, fmt.Errorf("lapse %q for %q: %w", l.ApplicationID, l.Member, err)
+			}
+			if err := m.hearLapse(ctx, l); err != nil {
+				return nil, err
 			}
 			return m.lapse(i + 1), nil
 		},

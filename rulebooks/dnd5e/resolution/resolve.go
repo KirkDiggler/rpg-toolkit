@@ -412,6 +412,10 @@ type Participants struct {
 	// they are rolled rather than from nested or flattened outcomes.
 	saved []SaveToTell
 
+	// counts are the round counts the courier's Count steps asked of the host
+	// in this call, in the order carried ([courier.count]).
+	counts []StatusRoundCountChange
+
 	// courier holds the statuses this call's participants hold, loaded from
 	// the input's game. Nil when the call was given no game.
 	courier *courier
@@ -612,9 +616,11 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		return nil, err
 	}
 	saved := cast.saved
+	courierEnded := cast.courier.endedResults()
 	if boundary, ok := outcome.(BoundaryOutcome); ok {
 		boundary.Saved = saved
-		outcome, saved = boundary, nil
+		boundary.Ended = append(boundary.Ended, courierEnded...)
+		outcome, saved, courierEnded = boundary, nil, nil
 	}
 
 	// Everything that settled before a pause is attributed to this output:
@@ -682,10 +688,10 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		Hooks:                   surf.registrations(),
 		ConcentrationChecks:     kept,
 		ConcentrationBreaks:     ended,
-		Ended:                   append(statusesEnded, cast.courier.endedResults()...),
+		Ended:                   append(statusesEnded, courierEnded...),
 		Acts:                    cast.courier.statusActs(),
 		Saved:                   saved,
-		StatusRoundCountChanges: counts,
+		StatusRoundCountChanges: append(counts, cast.counts...),
 		NextTurnsAwaited:        nextTurns,
 	}, nil
 }
