@@ -114,10 +114,9 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 	if _, err := s.m.land(ctx, s.scope, out, &landing{
 		Live: enc,
 		Record: func(enc *encounter.Encounter, told concentration) error {
-			_, err := enc.RecordActivation(activationInput(
+			return recordActivation(enc,
 				member, "", encounter.ActivationIdentity{Ref: definition.Ref.String(), Name: definition.Name},
-				activated.Effects, out.Ended, told))
-			return err
+				activated.Effects, out.Ended, told, statusApplication)
 		},
 		RecordTellsEnded: true,
 	}); err != nil {
