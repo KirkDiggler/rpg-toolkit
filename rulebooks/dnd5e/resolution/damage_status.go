@@ -13,6 +13,7 @@ import (
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -588,5 +589,21 @@ func (c *courier) dealStatusDamage(ctx context.Context, from heldSource, step st
 		Status: status.RefOf(from.Status).String(), Name: c.titleOf(from), By: from.Holder, TargetID: to,
 		Damage: received.Applied.TotalDamage, DamageInstances: received.Instances, DamageComponents: received.Trace,
 	})
+	c.tellDamage(from, to, string(step.Type), received)
 	return nil, nil
+}
+
+// tellDamage is THE ONE PLACE a status's damage is told: from's status
+// dealt received, of kind, to to, recorded as an act ([StatusAct.Damage])
+// in the call that dealt it, whatever door the step fired from.
+func (c *courier) tellDamage(from heldSource, to string, kind string, received receivedDamage) {
+	row := &encounter.ActivationResult{
+		Kind: encounter.ResultDamageApplied, Target: encounter.MemberID(to),
+		Ref: status.RefOf(from.Status).String(), Name: c.titleOf(from), DamageType: kind,
+		Requested: received.Requested, Calculation: encounterRollCalculation(received.Calculation),
+	}
+	if received.Applied != nil {
+		row.Amount, row.Before, row.After = received.Applied.TotalDamage, received.Applied.PreviousHP, received.Applied.CurrentHP
+	}
+	c.acts = append(c.acts, StatusAct{Holder: from.Holder, Status: from.Status, Damage: row})
 }

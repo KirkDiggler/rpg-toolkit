@@ -20,12 +20,16 @@ func takenOffers(out *Output) []StatusAct {
 }
 
 // taken is the act of reactor taking choice, called label, of the cleric
-// status id.
-func taken(reactor, id, name, choice, label string) StatusAct {
-	return StatusAct{Holder: reactor, Status: id, Taken: &TakenOffer{
+// status id; a yes that acts on someone names them as target.
+func taken(reactor, id, name, choice, label string, target ...string) StatusAct {
+	act := StatusAct{Holder: reactor, Status: id, Taken: &TakenOffer{
 		By: reactor, Ref: status.RefOf(id).String(), Name: name, For: choice, Label: label,
 		Spent: generic.Cost{status.TurnCost: {status.CostReaction: 1}, id: {"uses": 1}},
 	}}
+	if len(target) > 0 {
+		act.Taken.Target = target[0]
+	}
+	return act
 }
 
 // TestAWrathTakenOnTheResumeIsToldOnce: the ally, seated, is asked at the
@@ -47,7 +51,7 @@ func (s *StrikeCourierTestSuite) TestAWrathTakenOnTheResumeIsToldOnce() {
 	out, err := s.run(m, s.stormed()...)
 	s.Require().NoError(err)
 
-	s.Equal([]StatusAct{taken(allyID, "wrath_of_the_storm", "Wrath of the Storm", stormLightning, "Lightning")}, takenOffers(out))
+	s.Equal([]StatusAct{taken(allyID, "wrath_of_the_storm", "Wrath of the Storm", stormLightning, "Lightning", heroID)}, takenOffers(out))
 }
 
 // TestAWrathTakenAtOnceIsToldOnce: the ally, unseated, answers at once
@@ -60,7 +64,7 @@ func (s *StrikeCourierTestSuite) TestAWrathTakenAtOnceIsToldOnce() {
 	out, err := s.run(NewStrike(in), s.stormed()...)
 	s.Require().NoError(err)
 
-	s.Equal([]StatusAct{taken(allyID, "wrath_of_the_storm", "Wrath of the Storm", stormThunder, "Thunder")}, takenOffers(out))
+	s.Equal([]StatusAct{taken(allyID, "wrath_of_the_storm", "Wrath of the Storm", stormThunder, "Thunder", heroID)}, takenOffers(out))
 }
 
 // TestAWardingFlareTakenBeforeTheRollIsTold: the ally's flare, taken

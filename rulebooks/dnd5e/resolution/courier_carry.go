@@ -15,6 +15,7 @@ import (
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -35,7 +36,7 @@ type StatusAct struct {
 	// Status is the status's name.
 	Status string
 	// Done is the act, as a giving's acts are reported. Its Kind is empty
-	// for a move and for an offer taken.
+	// for a move, an offer taken and damage dealt.
 	Done WhenGivenDone
 	// Move is the move described, for a move step; nil otherwise.
 	Move *MoveDirective
@@ -43,6 +44,16 @@ type StatusAct struct {
 	// yes; nil otherwise. A declined offer, and one passed over (unpayable,
 	// or past the DC), is no act.
 	Taken *TakenOffer
+	// Damage is the damage the status's own step dealt
+	// ([status.DealDamage]), for a damage step; nil otherwise. It is the
+	// row the encounter records for damage taken: Kind
+	// [encounter.ResultDamageApplied], Target who took it, Ref and Name
+	// the status's ref and title (Holder is whose), DamageType, Amount
+	// applied and Requested, hit points Before and After, and the
+	// Calculation that explains it. It follows, in [Output.Acts], the
+	// taking that caused it, when one did and was heard in the same call;
+	// a save the step waited on is told between ([SaveToTell]).
+	Damage *encounter.ActivationResult
 }
 
 // TakenOffer is a status's offer its chooser took ([status.Offer] answered
@@ -60,6 +71,11 @@ type TakenOffer struct {
 	// For is the choice taken: the offer's For ("wrath of the storm:
 	// lightning"), the option a chooser names among several.
 	For string
+	// Target is whom the yes acts on: the first step the offering status
+	// answers the yes with that names a creature (Wrath of the Storm's save
+	// asked of the attacker), as the event that made the offer names it.
+	// Empty when the yes names nobody (Warding Flare's disadvantage).
+	Target string
 	// Label is what the choice is called ("Lightning"): the offer's Label
 	// as the root gives it, or For when it has none.
 	Label string

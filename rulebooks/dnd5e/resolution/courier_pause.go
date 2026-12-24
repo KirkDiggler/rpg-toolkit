@@ -266,6 +266,49 @@ func (c *courier) selfTold(by heldSource, chooser string, facts generic.Facts) b
 	return false
 }
 
+// yesTarget is whom a yes to by's offer acts on: the first creature a step
+// of by's answer to the yes ([status.Choice] with facts) names, resolved by
+// the event's parts. Empty when no step names one, or the name resolves to
+// nobody here.
+func (c *courier) yesTarget(by heldSource, facts generic.Facts, parts map[string][]string) string {
+	for _, st := range c.heldBy(by.Holder) {
+		if st.Name != by.Status || st.Link != by.Link {
+			continue
+		}
+		for _, e := range st.Effects {
+			if !slices.Contains(e.On, status.Choice) || !answersFacts(e.When, facts) {
+				continue
+			}
+			for _, do := range e.Do {
+				to := stepTo(do)
+				if to == "" {
+					continue
+				}
+				whom, err := c.resolveTo(sourced{Holder: by.Holder, Status: by.Status, Link: by.Link, Do: do}, to, parts)
+				if err == nil && len(whom) > 0 {
+					return whom[0]
+				}
+			}
+		}
+		return ""
+	}
+	return ""
+}
+
+// stepTo is the creature a step acting on one names: a save asked, damage
+// dealt or an attack made; "" for a step that names none.
+func stepTo(do status.Do) string {
+	switch d := do.(type) {
+	case status.AskSave:
+		return d.To
+	case status.DealDamage:
+		return d.To
+	case status.MakeAttack:
+		return d.To
+	}
+	return ""
+}
+
 // answersFacts is whether an effect with whens answers facts: it has no
 // When, or one of them covers facts.
 func answersFacts(whens []generic.When, facts generic.Facts) bool {
@@ -456,7 +499,7 @@ func (c *courier) answer(ctx context.Context, by heldSource, offer status.Offer,
 	if yes && !c.selfTold(by, chooser, facts) {
 		c.acts = append(c.acts, StatusAct{Holder: by.Holder, Status: by.Status, Taken: &TakenOffer{
 			By: chooser, Ref: status.RefOf(by.Status).String(), Name: c.titleOf(by), For: string(offer.For),
-			Label: offerLabel(offer),
+			Label: offerLabel(offer), Target: c.yesTarget(by, facts, at.Parts),
 			Spent: cloneCost(offer.Costs),
 		}})
 	}

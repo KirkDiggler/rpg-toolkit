@@ -5,6 +5,7 @@ package resolution
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -121,6 +122,18 @@ func (s *MoveStatusTestSuite) TestAStormOfferWithChoicesInsideAnOpportunityAttac
 			s.Require().Len(moved.Reactions, 1)
 			s.Equal([]damage.Type{kind}, stormTypes(moved.Reactions[0].Struck))
 			s.Equal(0, reactionsOf(out, heroID), "her reaction is spent once")
+			var rows []encounter.ActivationResult
+			for _, act := range out.Acts {
+				if act.Damage != nil {
+					s.Equal(heroID, act.Holder, "her storm dealt it")
+					rows = append(rows, *act.Damage)
+				}
+			}
+			s.Require().Len(rows, 1, "the storm's damage is told on the move's acts too")
+			s.Equal(encounter.ResultDamageApplied, rows[0].Kind)
+			s.Equal(encounter.MemberID(allyID), rows[0].Target)
+			s.Equal(string(kind), rows[0].DamageType)
+			s.Equal(rows[0].Before-rows[0].Amount, rows[0].After)
 		})
 	}
 }
