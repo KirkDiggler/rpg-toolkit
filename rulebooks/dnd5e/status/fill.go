@@ -12,9 +12,11 @@ import (
 
 // Fill is dos with every amount that is named or stepped looked up in
 // numbers: the numbers the event carries and the holder's own. A
-// [Bonus]'s AmountFrom is added to its Amount and its By picks its amount
-// and dice; an [AskSave]'s DCFrom works out its DC; a [DealDamage]'s
-// AmountFrom replaces its Amount. Each field Fill reads (and an
+// [Bonus]'s AmountFrom is added to its Amount and its By picks its amount,
+// dice and weapon dice; a [Use]'s DiceBy picks its Dice; an [AskSave]'s
+// DCFrom works out its DC; a [DealDamage]'s or a [Heal]'s AmountFrom
+// replaces its Amount. A step below the lowest written leaves the value as
+// written. ([Base]'s AmountFrom is read by [ArmorClassOf].) Each field Fill reads (and an
 // AskSave's DCHalf and DCPlus with its DCFrom) is cleared once read.
 // Other dos are returned as they are, and dos is left alone. It fails if
 // a number a do names is not in numbers.
@@ -52,6 +54,11 @@ func Fill(dos []Do, numbers map[string]int) ([]Do, error) {
 						do.Dice = do.By.Dice[step]
 					}
 				}
+				for _, step := range slices.Sorted(maps.Keys(do.By.WeaponDice)) {
+					if step <= n {
+						do.WeaponDice = do.By.WeaponDice[step]
+					}
+				}
 				do.By = nil
 			}
 			out[i] = do
@@ -65,6 +72,29 @@ func Fill(dos []Do, numbers map[string]int) ([]Do, error) {
 					n /= 2
 				}
 				do.DC, do.DCFrom, do.DCHalf, do.DCPlus = max(do.DC, n+do.DCPlus), "", false, 0
+			}
+			out[i] = do
+		case Use:
+			if do.DiceBy != nil {
+				n, err := number(do.DiceBy.Number)
+				if err != nil {
+					return nil, err
+				}
+				for _, step := range slices.Sorted(maps.Keys(do.DiceBy.Dice)) {
+					if step <= n {
+						do.Dice = do.DiceBy.Dice[step]
+					}
+				}
+				do.DiceBy = nil
+			}
+			out[i] = do
+		case Heal:
+			if do.AmountFrom != "" {
+				n, err := number(do.AmountFrom)
+				if err != nil {
+					return nil, err
+				}
+				do.Amount, do.AmountFrom = n, ""
 			}
 			out[i] = do
 		case DealDamage:

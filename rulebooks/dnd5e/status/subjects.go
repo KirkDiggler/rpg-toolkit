@@ -74,6 +74,68 @@ const (
 	// Choice is the answer to an [Offer] the status made, fired back at it
 	// with the facts FacetChoice and FacetFor.
 	Choice effects.Subject = "choice"
+
+	// FightStart is a fight starting with the holder in it.
+	FightStart effects.Subject = "fight_start"
+	// FightEnd is the fight the holder is in ending.
+	FightEnd effects.Subject = "fight_end"
+	// RunEnd is the run (the site's play-through) the holder is in ending.
+	RunEnd effects.Subject = "run_end"
+	// Relocated is the holder being moved to another place of the site.
+	Relocated effects.Subject = "relocated"
+	// Lapsed is a named count of world rounds, kept by the host for this
+	// status, running out. FacetCount names the count. The courier fires it
+	// at the status the count was started for.
+	Lapsed effects.Subject = "lapsed"
+
+	// DroppedToZero is damage that would drop the holder to 0 hit points.
+	// The courier fires it BEFORE the damage lands, with the damage's facts
+	// (FacetType, FacetCritical, FacetBy) and the number "damage". It
+	// carries out the steps it returns first (such as an [AskSave], whose
+	// result it fires back at once); a [LeaveAt] among the answers, or among
+	// what those results return, leaves the holder at that many hit points
+	// instead of 0. A status that ends here ends with the damage.
+	DroppedToZero effects.Subject = "dropped_to_zero"
+
+	// Initiative is the holder's initiative being rolled: a question. Its
+	// [Bonus] answers add to the roll; its [Mode] answers push it.
+	Initiative effects.Subject = "initiative"
+	// MaxHitPoints is the holder's hit point maximum being worked out: a
+	// question. Its [Bonus] amounts add to the maximum.
+	MaxHitPoints effects.Subject = "max_hit_points"
+	// Can is the question "may the holder do this?", with FacetWhat one of
+	// CanMove, CanAct, CanNotice or CanSpeak. A [Cannot] answer that names
+	// it takes it away. See [CannotAny].
+	Can effects.Subject = "can"
+	// Appearance is the question "how is the holder seen?": what its body
+	// does and what is drawn on it. Its answers are [Show]s with Does or
+	// Drawn. See [SeenFrom].
+	Appearance effects.Subject = "appearance"
+	// Wield is the question asked while the holder's weapon attack is
+	// assembled, before anything is rolled, with the attack's facts
+	// (FacetUnarmed, FacetMonkWeapon, FacetWeaponKind, FacetItem, FacetSlot
+	// and the rest). Its answers are [Use]s. Written "weapon" in data.
+	Wield effects.Subject = "weapon"
+
+	// Rolled is the holder's d20 rolled and seen, its outcome not yet
+	// decided. FacetTest says which test (TestAttack, TestSave or
+	// TestCheck) and the test's other facts ride along. An [Offer] heard
+	// here is put to its chooser before the outcome is decided; the courier
+	// fires [Choice] back at the offering status with the same facts and the
+	// number "roll", and the [Bonus] and [Mode] answers that firing returns
+	// join the pending roll.
+	Rolled effects.Subject = "rolled"
+	// OtherAttacked is a creature other than the holder being attacked,
+	// before the roll, with the attack's facts and FacetTarget,
+	// FacetAttacker, FacetAlly and FacetWithin5ft (the target within 5 feet
+	// of the holder). An [Offer] heard here is answered before the roll, and
+	// the [Mode] answers of the [Choice] it brings back push the attacker's
+	// pending roll.
+	OtherAttacked effects.Subject = "other_attacked"
+	// LeavingReach is the holder about to leave another creature's reach,
+	// with FacetAttacker naming the creature whose reach it is. A [Stop]
+	// answer here means the move provokes nothing from that creature.
+	LeavingReach effects.Subject = "leaving_reach"
 )
 
 // The facts 5e names about an event. An event carries every one that
@@ -138,6 +200,61 @@ const (
 	// FacetLeft is how many statuses with that link are still held by
 	// others, written as a number, on LinkEnded.
 	FacetLeft effects.Facet = "left"
+
+	// FacetCritical is Yes when the attack is a critical hit.
+	FacetCritical effects.Facet = "critical"
+	// FacetOpportunity is Yes when the attack is an opportunity attack.
+	FacetOpportunity effects.Facet = "opportunity"
+	// FacetOffHand is Yes when the attack is made with the off hand (the
+	// two-weapon fighting bonus attack). FacetOtherHand says only what the
+	// other hand holds.
+	FacetOffHand effects.Facet = "off_hand"
+	// FacetUnarmed is Yes when the attack is an unarmed strike.
+	FacetUnarmed effects.Facet = "unarmed"
+	// FacetWeaponKind is the weapon's category, Melee or Ranged, whatever
+	// the attack's delivery (FacetReach): a thrown dagger is a melee weapon
+	// attacking at range.
+	FacetWeaponKind effects.Facet = "weapon_kind"
+	// FacetMonkWeapon is Yes when the weapon is a monk weapon: a shortsword,
+	// or a simple melee weapon without heavy or two-handed.
+	FacetMonkWeapon effects.Facet = "monk_weapon"
+	// FacetItem is the item id of the weapon the attack is made with.
+	FacetItem effects.Facet = "weapon_item"
+	// FacetSlot is the hand (equipment slot) the weapon is held in.
+	FacetSlot effects.Facet = "weapon_slot"
+	// FacetShield is Yes when the holder has a shield in hand. It is asked
+	// outside an attack too (on ArmorClass); FacetOtherHand is the attack's
+	// own view of the other hand.
+	FacetShield effects.Facet = "shield"
+	// FacetWithin5ft is Yes when the attacker is within 5 feet of the
+	// target; on OtherAttacked, when the target is within 5 feet of the
+	// holder.
+	FacetWithin5ft effects.Facet = "within_5ft"
+	// FacetTarget is the id of the creature attacked, so a when can compare
+	// it with a hole such as "$target" or "$giver".
+	FacetTarget effects.Facet = "target"
+	// FacetAttacker is the id of the creature attacking.
+	FacetAttacker effects.Facet = "attacker"
+	// FacetBy is how damage or an effect was delivered: ByAttackRoll or
+	// BySave.
+	FacetBy effects.Facet = "by"
+	// FacetSeesHolder is Yes when the other creature of the event (the
+	// attacker, on Attacked) can see the holder. FacetSeen is the holder's
+	// own view.
+	FacetSeesHolder effects.Facet = "sees_holder"
+	// FacetAlly is Yes when the other creature of the event (the target, on
+	// OtherAttacked) is the holder's ally.
+	FacetAlly effects.Facet = "ally"
+	// FacetYourTurn is Yes when the event happens on the holder's own turn.
+	FacetYourTurn effects.Facet = "your_turn"
+	// FacetWhat is what is asked on Can: CanMove, CanAct, CanNotice or
+	// CanSpeak.
+	FacetWhat effects.Facet = "what"
+	// FacetCount names the count that ran out, on Lapsed.
+	FacetCount effects.Facet = "count"
+	// FacetTest is which test was rolled, on Rolled: TestAttack, TestSave
+	// or TestCheck.
+	FacetTest effects.Facet = "test"
 )
 
 // Ability is one of the six scores. It is a fact's value.
@@ -224,6 +341,28 @@ const (
 	ModeDisadvantage effects.Value = "disadvantage"
 	// ModeNormal is a FacetMode value: neither, or both cancelled.
 	ModeNormal effects.Value = "normal"
+
+	// ByAttackRoll is a FacetBy value: delivered by an attack roll.
+	ByAttackRoll effects.Value = "attack_roll"
+	// BySave is a FacetBy value: delivered by a saving throw.
+	BySave effects.Value = "save"
+
+	// CanMove is a FacetWhat value: moving.
+	CanMove effects.Value = "move"
+	// CanAct is a FacetWhat value: taking actions, bonus actions and
+	// reactions.
+	CanAct effects.Value = "act"
+	// CanNotice is a FacetWhat value: seeing and hearing.
+	CanNotice effects.Value = "notice"
+	// CanSpeak is a FacetWhat value: speaking.
+	CanSpeak effects.Value = "speak"
+
+	// TestAttack is a FacetTest value: an attack roll.
+	TestAttack effects.Value = "attack"
+	// TestSave is a FacetTest value: a saving throw.
+	TestSave effects.Value = "save"
+	// TestCheck is a FacetTest value: an ability check.
+	TestCheck effects.Value = "check"
 )
 
 // subjects and facets are the words a status may use in an "on" and in a
@@ -234,11 +373,16 @@ var (
 		AbilityScore, Speed, ArmorClass, Sheet,
 		TurnStart, TurnEnd, OtherTurnStart, OtherTurnEnd, ShortRest, LongRest,
 		Cast, CastSeen, Inspire, Doused, StoodUp, LeftReach, Given, LinkEnded,
-		SaveResult, RollResult, Choice, effects.Ends)
+		SaveResult, RollResult, Choice, effects.Ends,
+		FightStart, FightEnd, RunEnd, Relocated, Lapsed, DroppedToZero, Initiative, MaxHitPoints,
+		Can, Appearance, Wield, Rolled, OtherAttacked, LeavingReach)
 	facets = wordSet(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType,
 		FacetWeapon, FacetMode, FacetEnemyBesideTarget, FacetAllyBesideTarget, FacetArmored, FacetSeen,
 		FacetTargetMarked, FacetTargetHurt, FacetSpell, FacetSave, FacetRoll, FacetChoice, FacetFor,
-		FacetStatus, FacetGiver, FacetWhose, FacetLink, FacetLeft, effects.Reason)
+		FacetStatus, FacetGiver, FacetWhose, FacetLink, FacetLeft, effects.Reason,
+		FacetCritical, FacetOpportunity, FacetOffHand, FacetUnarmed, FacetWeaponKind, FacetMonkWeapon,
+		FacetItem, FacetSlot, FacetShield, FacetWithin5ft, FacetTarget, FacetAttacker, FacetBy,
+		FacetSeesHolder, FacetAlly, FacetYourTurn, FacetWhat, FacetCount, FacetTest)
 )
 
 // wordSet is the words given, as a set.

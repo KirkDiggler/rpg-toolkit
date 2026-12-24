@@ -44,13 +44,7 @@ func SayDo(do Do) string {
 	case Mode:
 		return string(do.Toward)
 	case Bonus:
-		switch {
-		case do.Dice != "" && do.Amount != 0:
-			return fmt.Sprintf("%+d and %s", do.Amount, do.Dice)
-		case do.Dice != "":
-			return "+" + do.Dice
-		}
-		return fmt.Sprintf("%+d", do.Amount)
+		return sayBonus(do)
 	case Resistance:
 		return "half damage"
 	case Immunity:
@@ -58,6 +52,9 @@ func SayDo(do Do) string {
 	case Vulnerability:
 		return "double damage"
 	case Reroll:
+		if do.Weapon {
+			return fmt.Sprintf("rerolls weapon damage dice of %d or less", do.Below)
+		}
 		return fmt.Sprintf("rerolls damage dice of %d or less", do.Below)
 	case AutoFail:
 		return "fails"
@@ -82,7 +79,102 @@ func SayDo(do Do) string {
 	case Move:
 		return fmt.Sprintf("moves %s feet away from %s", do.Feet, do.Away)
 	case Show:
-		return do.What
+		return sayShow(do)
+	case Cannot:
+		words := make([]string, len(do.What))
+		for i, w := range do.What {
+			words[i] = string(w)
+		}
+		return "cannot " + strings.Join(words, ", ")
+	case Base:
+		return "armor class " + strings.Join(append([]string{fmt.Sprint(do.Amount)}, do.AmountFrom...), " + ")
+	case Use:
+		var parts []string
+		if len(do.Ability) > 0 {
+			words := make([]string, len(do.Ability))
+			for i, a := range do.Ability {
+				words[i] = string(a)
+			}
+			parts = append(parts, "may use "+strings.Join(words, " or "))
+		}
+		switch {
+		case do.Dice != "":
+			parts = append(parts, "damage die "+do.Dice)
+		case do.DiceBy != nil:
+			parts = append(parts, "damage die by "+do.DiceBy.Number)
+		}
+		if do.Magical {
+			parts = append(parts, "magical")
+		}
+		return strings.Join(parts, ", ")
+	case CritRange:
+		return fmt.Sprintf("critical on %d-20", do.From)
+	case LeaveAt:
+		return fmt.Sprintf("left at %d hit points", do.HP)
+	case Heal:
+		if do.AmountFrom != "" {
+			return "heals " + do.AmountFrom
+		}
+		return fmt.Sprintf("heals %d", do.Amount)
+	case Pass:
+		return fmt.Sprintf("%d rounds pass", do.Rounds)
+	case Relocate:
+		return "moves to " + do.To
 	}
 	return fmt.Sprintf("%T", do)
+}
+
+// sayBonus is a bonus in a player's words: "+2", "+1d4", "-1d4",
+// "+1 and 1d4", "+1d4 radiant", "+1 weapon die".
+func sayBonus(b Bonus) string {
+	sign := "+"
+	if b.Subtract {
+		sign = "-"
+	}
+	var parts []string
+	switch {
+	case b.Amount != 0 && b.Dice != "" && !b.Subtract:
+		parts = append(parts, fmt.Sprintf("%+d and %s", b.Amount, b.Dice))
+	case b.Dice != "":
+		if b.Amount != 0 {
+			parts = append(parts, fmt.Sprintf("%s%d and %s", sign, b.Amount, b.Dice))
+		} else {
+			parts = append(parts, sign+b.Dice)
+		}
+	case b.Amount != 0 || b.WeaponDice == 0:
+		if b.Subtract {
+			parts = append(parts, fmt.Sprintf("-%d", b.Amount))
+		} else {
+			parts = append(parts, fmt.Sprintf("%+d", b.Amount))
+		}
+	}
+	if b.WeaponDice != 0 {
+		die := "weapon die"
+		if b.WeaponDice != 1 {
+			die = "weapon dice"
+		}
+		parts = append(parts, fmt.Sprintf("%s%d %s", sign, b.WeaponDice, die))
+	}
+	out := strings.Join(parts, ", ")
+	if b.Type != "" {
+		out += " " + string(b.Type)
+	}
+	return out
+}
+
+// sayShow is a show in a player's words.
+func sayShow(s Show) string {
+	switch {
+	case s.Does != "":
+		return "its body does " + s.Does
+	case s.Drawn != "":
+		return "drawn on it: " + s.Drawn
+	case s.Screen == ScreenFadeOut:
+		return "the screen fades out"
+	case s.Screen == ScreenFadeIn:
+		return "the screen fades in"
+	case s.Screen == ScreenWords:
+		return "shows: " + s.Words
+	}
+	return s.What
 }

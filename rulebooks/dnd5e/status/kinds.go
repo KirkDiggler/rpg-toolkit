@@ -38,8 +38,9 @@ type Mode struct {
 
 // Bonus is an answer: it pushes a number up or down by Amount and Dice: a
 // roll, damage, or a number of the holder's being worked out. A negative
-// amount pushes down. Dice is a bare string ("1d4"). [Sum] combines
-// several. Its kind is "bonus".
+// amount pushes down. Dice is a bare dice expression ("1d4"). [Tally]
+// combines several for the courier; [Sum] is the short form. Its kind is
+// "bonus".
 type Bonus struct {
 	Amount int    `json:"amount,omitempty"`
 	Dice   string `json:"dice,omitempty"`
@@ -47,9 +48,25 @@ type Bonus struct {
 	// "con_mod", added to Amount. [Fill] reads it each time the effect
 	// fires.
 	AmountFrom string `json:"amount_from,omitempty"`
-	// By picks the amount or the dice by a number, such as a class level.
-	// [Fill] reads it each time the effect fires.
+	// By picks the amount, the dice or the weapon dice by a number, such as
+	// a class level. [Fill] reads it each time the effect fires.
 	By *Steps `json:"by,omitempty"`
+	// Subtract takes the whole bonus away instead of adding it: bane's
+	// "minus 1d4" is Dice "1d4" with Subtract. Dice stays an ordinary dice
+	// expression, so whoever rolls it needs no signed dice.
+	Subtract bool `json:"subtract,omitempty"`
+	// Type, on damage, makes the bonus damage of its own type, dealt beside
+	// the weapon's (divine favor's radiant 1d4). Empty means the damage's
+	// own type.
+	Type DamageType `json:"type,omitempty"`
+	// WeaponDice, on damage, is that many more of the weapon's own damage
+	// die (brutal critical). The courier reads the die off the weapon.
+	WeaponDice int `json:"weapon_dice,omitempty"`
+	// NotDoubled, on damage, keeps the bonus dice from being doubled on a
+	// critical hit. By default a critical doubles bonus dice as it doubles
+	// the weapon's (sneak attack, divine favor); brutal critical's extra
+	// dice are not.
+	NotDoubled bool `json:"not_doubled,omitempty"`
 }
 
 // Steps picks a value by a number: the one written at the highest step
@@ -61,6 +78,8 @@ type Steps struct {
 	Amount map[int]int `json:"amount,omitempty"`
 	// Dice is the dice at each step.
 	Dice map[int]string `json:"dice,omitempty"`
+	// WeaponDice is a [Bonus]'s WeaponDice at each step.
+	WeaponDice map[int]int `json:"weapon_dice,omitempty"`
 }
 
 // String is b as its amount and dice, such as "{2 1d4}".
@@ -92,10 +111,14 @@ type Become struct {
 }
 
 // Reroll is an answer to [Damage]: a damage die that shows Below or less is
-// rolled again, once. The dice are the courier's to roll. Its kind is
-// "reroll".
+// rolled again, once, and the new face kept. The dice are the courier's to
+// roll. Its kind is "reroll".
 type Reroll struct {
 	Below int `json:"below,omitempty"`
+	// Weapon limits it to the weapon's own damage dice (great weapon
+	// fighting): bonus dice from other statuses are not rerolled. False
+	// rerolls every damage die.
+	Weapon bool `json:"weapon,omitempty"`
 }
 
 // Apply is a step: give the status called Status to someone. To is
@@ -193,11 +216,113 @@ type Move struct {
 	Feet string `json:"feet,omitempty"`
 }
 
-// Show is a step: something to be seen or heard while the status works,
-// such as flames. The courier passes it on; no rule reads it. Its kind is
-// "show".
+// Show is something to be seen or heard. Its kind is "show".
+//
+// As a step, it is What (free words, such as "flames", passed on to whoever
+// draws the scene) or a Screen act on the holder's own screen: ScreenFadeOut,
+// ScreenWords (showing Words) or ScreenFadeIn. The courier passes the step
+// to the holder's client in the order the dos came; an author's when_given
+// fades and words are these steps.
+//
+// As a standing answer on [Appearance], it is Does (an activity id, what
+// the holder's body does, such as "dnd5e:activities:drunken-sway") or
+// Drawn (a visual id drawn on the body, such as "dnd5e:visuals:flames").
+// [SeenFrom] combines them. Does and Drawn are answers only on Appearance,
+// and What, Screen and Words are steps never on Appearance; [Game.Check]
+// refuses either written in the other place.
 type Show struct {
-	What string `json:"what,omitempty"`
+	What   string `json:"what,omitempty"`
+	Screen Screen `json:"screen,omitempty"`
+	Words  string `json:"words,omitempty"`
+	Does   string `json:"does,omitempty"`
+	Drawn  string `json:"drawn,omitempty"`
+}
+
+// Screen is an act on the holder's own screen, a [Show] step's Screen.
+type Screen string
+
+// The screen acts.
+const (
+	// ScreenFadeOut fades the holder's screen to black.
+	ScreenFadeOut Screen = "fade_out"
+	// ScreenWords shows the Show's Words on the faded screen.
+	ScreenWords Screen = "words"
+	// ScreenFadeIn fades the holder's screen back in.
+	ScreenFadeIn Screen = "fade_in"
+)
+
+// Cannot is an answer on [Can]: while the status is held the holder cannot
+// do What (CanMove, CanAct, CanNotice, CanSpeak). The courier asks Can with
+// FacetWhat set and takes the thing away when any answer that applies
+// names it; [CannotAny] does the reading. Its kind is "cannot".
+type Cannot struct {
+	What []effects.Value `json:"what,omitempty"`
+}
+
+// Base is an answer on [ArmorClass]: a whole armor class formula, not a
+// bonus: Amount plus each number named in AmountFrom ("dex_mod",
+// "con_mod"). Unarmored defense is Base{10, [dex_mod, con_mod]}. The
+// courier takes the highest of the sheet's own armor class and every Base
+// that applies, then adds the [Bonus] amounts; [ArmorClassOf] does it. Its
+// kind is "base".
+type Base struct {
+	Amount     int      `json:"amount,omitempty"`
+	AmountFrom []string `json:"amount_from,omitempty"`
+}
+
+// Use is an answer on [Wield], given while the holder's weapon attack is
+// assembled, before anything is rolled. Its kind is "use".
+//
+// Ability offers abilities the attack and its damage may use: the courier
+// takes the one with the highest modifier among these and the weapon's own
+// (martial arts' dex, shillelagh's spellcasting ability). Dice, or the dice
+// DiceBy picks at the holder's number (the monk level), replaces the
+// weapon's own damage dice on its primary damage, the pool its ability
+// modifier is added to (martial arts' unarmed die, shillelagh's 1d8): it is
+// a replacement, as the old code's override was, not an "at least". Magical
+// makes that damage magical. When several Uses apply, the courier takes the
+// best ability of all of them and the Dice of the last one that sets any.
+type Use struct {
+	Ability []effects.Value `json:"ability,omitempty"`
+	Dice    string          `json:"dice,omitempty"`
+	DiceBy  *Steps          `json:"dice_by,omitempty"`
+	Magical bool            `json:"magical,omitempty"`
+}
+
+// CritRange is an answer on [Attack]: a natural roll of From or more is a
+// critical hit. [CritFrom] takes the lowest that applies. Its kind is
+// "crit_range".
+type CritRange struct {
+	From int `json:"from,omitempty"`
+}
+
+// LeaveAt is an answer on [DroppedToZero]: the holder is left at HP hit
+// points instead of 0 (undead fortitude's 1). See DroppedToZero for when
+// the courier asks it. Its kind is "leave_at".
+type LeaveAt struct {
+	HP int `json:"hp,omitempty"`
+}
+
+// Heal is a step: the holder regains Amount hit points, or the number
+// AmountFrom names if it is set (see [Fill]), never above its maximum. Its
+// kind is "heal".
+type Heal struct {
+	Amount     int    `json:"amount,omitempty"`
+	AmountFrom string `json:"amount_from,omitempty"`
+}
+
+// Pass is a step: Rounds rounds of the world pass for the holder, as the
+// host keeps world time (an author's when_given "rounds"). Its kind is
+// "pass".
+type Pass struct {
+	Rounds int `json:"rounds,omitempty"`
+}
+
+// Relocate is a step: the holder is moved to the place To names, a region
+// id of the site, which the host checks. [Move] stays a push away from a
+// creature. Its kind is "relocate".
+type Relocate struct {
+	To string `json:"to,omitempty"`
 }
 
 func (Mode) do()          {}
@@ -218,6 +343,14 @@ func (DealDamage) do()    {}
 func (Stop) do()          {}
 func (Move) do()          {}
 func (Show) do()          {}
+func (Cannot) do()        {}
+func (Base) do()          {}
+func (Use) do()           {}
+func (CritRange) do()     {}
+func (LeaveAt) do()       {}
+func (Heal) do()          {}
+func (Pass) do()          {}
+func (Relocate) do()      {}
 
 // kind is one kind's name in data, its reader, and how to tell a do is one.
 type kind struct {
@@ -251,6 +384,14 @@ var kinds = []kind{
 	kindOf[Stop]("cancel"),
 	kindOf[Move]("move"),
 	kindOf[Show]("show"),
+	kindOf[Cannot]("cannot"),
+	kindOf[Base]("base"),
+	kindOf[Use]("use"),
+	kindOf[CritRange]("crit_range"),
+	kindOf[LeaveAt]("leave_at"),
+	kindOf[Heal]("heal"),
+	kindOf[Pass]("pass"),
+	kindOf[Relocate]("relocate"),
 }
 
 // kindNamed is the kind called name.
@@ -314,17 +455,19 @@ func Cancel(pushes []Mode) effects.Value {
 	}
 }
 
-// Sum is how 5e combines bonuses: the flat amounts added up, and the dice
-// still to roll, in order. It never returns nil dice.
+// Sum is the short form of [Tally] for a roll or a number: the flat
+// amounts added up (a Subtract bonus's taken away), and the dice still to
+// roll that add, in order. Dice a Subtract bonus takes away, typed bonus
+// damage and weapon dice are not in it; the courier uses Tally for those.
+// It never returns nil dice.
 func Sum(pushes []Bonus) (int, []string) {
-	amount, dice := 0, []string{}
+	dice := []string{}
 	for _, p := range pushes {
-		amount += p.Amount
-		if p.Dice != "" {
+		if p.Type == "" && !p.Subtract && p.Dice != "" {
 			dice = append(dice, p.Dice)
 		}
 	}
-	return amount, dice
+	return Tally(pushes).Amount, dice
 }
 
 // Taken is damage as the holder takes it, given what its statuses said to
