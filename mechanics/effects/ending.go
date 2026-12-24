@@ -16,6 +16,11 @@ type Ending struct {
 	On     []Subject
 	When   []When
 	Unless []Subject
+	// Grace means the ending starts put off: Take sets its kept mark as the
+	// status is given, so the first time it comes up it is put off without
+	// the holder having heard an Unless event. Rage does not end at the end
+	// of the turn it was entered on. Check refuses Grace without Unless.
+	Grace bool `json:"grace,omitempty"`
 }
 
 // Gone is one status that ended: its name, its link, and why (one of the

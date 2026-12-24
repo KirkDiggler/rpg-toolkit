@@ -125,6 +125,11 @@ type Status[D any] struct {
 	// Name is what the status is called. Give reads it to tell whether one
 	// is already held.
 	Name string
+	// Title is what players call it and Detail is what it says about
+	// itself. The leaf carries both and never reads them; Name stays the
+	// id that Gone and Answer report.
+	Title  string `json:"title,omitempty"`
+	Detail string `json:"detail,omitempty"`
 	// Link ties it to the other statuses given by the same thing, such as
 	// one casting of a spell. The leaf carries it and never reads it.
 	Link string
@@ -160,8 +165,8 @@ type Status[D any] struct {
 // status with resources, endings, EndsWhenEmpty or an effect on any subject
 // but Taken; an Again that is not Replace, Stack, Overlap or Ignore
 // (including the empty value); an effect with OncePer and no Name, or two
-// effects with one Name; an ending with Unless and no Name, or two endings
-// with one Name; or an effect without From that names a resource c does not
+// effects with one Name; an ending with Unless and no Name, two endings
+// with one Name, or one with Grace and no Unless; or an effect without From that names a resource c does not
 // declare. A status read from data is checked once, when it is loaded; the
 // walk assumes a checked status.
 func (c Status[D]) Check() error {
@@ -206,6 +211,8 @@ func (c Status[D]) Check() error {
 			return fmt.Errorf("ending %d has unless and no name to keep its mark under", i)
 		case ending.Name != "" && endings[ending.Name]:
 			return fmt.Errorf("two endings are named %q", ending.Name)
+		case ending.Grace && len(ending.Unless) == 0:
+			return fmt.Errorf("ending %d has grace and no unless; grace puts off an unless ending once", i)
 		}
 		endings[ending.Name] = true
 	}

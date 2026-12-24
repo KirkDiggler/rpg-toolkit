@@ -348,3 +348,89 @@ func (s *TakenSuite) TestFleetingLoadsFromData() {
 	s.True(st.Fleeting)
 	s.Require().NoError(st.Check())
 }
+
+// GraceSuite covers an Unless ending that starts put off, and the words a
+// status carries for players.
+type GraceSuite struct{ suite.Suite }
+
+func TestGraceSuite(t *testing.T) { suite.Run(t, new(GraceSuite)) }
+
+// raging ends at the end of a turn in which the holder neither attacked nor
+// was damaged, but not at the end of the turn it was entered on.
+func raging() effects.Status[string] {
+	return effects.Status[string]{Name: "raging", Title: "Raging", Detail: "You fight with primal ferocity.",
+		Again: effects.Replace, Effects: endsSay(),
+		Ends: []effects.Ending{{Name: "calm", On: on("turn_end"), Unless: on("attack", "damaged"), Grace: true}}}
+}
+
+func (s *GraceSuite) TestTheFirstTurnEndIsPutOff() {
+	st := raging()
+	s.Require().NoError(st.Check())
+	s.Nil(st.Marks, "the definition carries no mark")
+
+	_, h, gone := effects.Held[string]{}.Take(st)
+	s.Empty(gone)
+	s.Equal(map[string]bool{"kept calm": true}, h[0].Marks)
+	s.Nil(st.Marks, "the given status is left alone")
+
+	_, h, gone = h.Hear(effects.Event{Subject: "turn_end"})
+	s.Empty(gone, "the turn it was entered on")
+	s.Require().Len(h, 1)
+
+	_, h, _ = h.Hear(effects.Event{Subject: "attack"})
+	_, h, gone = h.Hear(effects.Event{Subject: "turn_end"})
+	s.Empty(gone, "it attacked")
+
+	do, h, gone := h.Hear(effects.Event{Subject: "turn_end"})
+	s.Equal([]string{"ends rule"}, do)
+	s.Empty(h)
+	s.Equal([]effects.Gone{{Status: "raging", Why: effects.ByRule}}, gone)
+}
+
+// An attack in the first turn does not carry into the second: the grace and
+// the attack are one put-off, as the old condition cleared its flags at the
+// first turn end.
+func (s *GraceSuite) TestAnAttackInTheFirstTurnDoesNotCarryOver() {
+	_, h, _ := effects.Held[string]{}.Take(raging())
+	_, h, _ = h.Hear(effects.Event{Subject: "attack"})
+	_, h, gone := h.Hear(effects.Event{Subject: "turn_end"})
+	s.Empty(gone)
+	_, _, gone = h.Hear(effects.Event{Subject: "turn_end"})
+	s.Equal([]effects.Gone{{Status: "raging", Why: effects.ByRule}}, gone)
+}
+
+func (s *GraceSuite) TestWithoutGraceTheFirstTurnEndEndsIt() {
+	st := raging()
+	st.Ends[0].Grace = false
+	_, h, _ := effects.Held[string]{}.Take(st)
+	_, _, gone := h.Hear(effects.Event{Subject: "turn_end"})
+	s.Equal([]effects.Gone{{Status: "raging", Why: effects.ByRule}}, gone)
+}
+
+func (s *GraceSuite) TestCheckRefusesGraceWithoutUnless() {
+	st := raging()
+	st.Ends = []effects.Ending{{Name: "calm", On: on("turn_end"), Grace: true}}
+	s.EqualError(st.Check(), "ending 0 has grace and no unless; grace puts off an unless ending once")
+}
+
+func (s *GraceSuite) TestGraceAndWordsLoadFromData() {
+	var st effects.Status[string]
+	s.Require().NoError(json.Unmarshal([]byte(`{"Name": "raging", "title": "Raging", "detail": "Primal ferocity.",
+		"Again": "replace", "Ends": [{"name": "calm", "On": ["turn_end"], "Unless": ["attack"], "grace": true}]}`), &st))
+	s.Require().NoError(st.Check())
+	s.True(st.Ends[0].Grace)
+	s.Equal("Raging", st.Title)
+	s.Equal("Primal ferocity.", st.Detail)
+}
+
+func (s *GraceSuite) TestTitleIsCarriedAndNameIsReported() {
+	st := raging()
+	st.Effects = append(st.Effects, effects.Effect[string]{Name: "roar", On: on("attack"), Do: []string{"roar"}})
+	_, h, _ := effects.Held[string]{}.Take(st)
+
+	s.Equal("raging", h.Ask(effects.Event{Subject: "attack"})[0].Status)
+	s.Equal("Raging", h[0].Title)
+	s.Equal("You fight with primal ferocity.", h[0].Detail)
+	_, _, gone := h.Leave(func(effects.Status[string]) bool { return true }, effects.Ended)
+	s.Equal([]effects.Gone{{Status: "raging", Why: effects.Ended}}, gone)
+}

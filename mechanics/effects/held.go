@@ -134,6 +134,24 @@ func (c Status[D]) endsByRule(e Event, marks map[string]bool) bool {
 	return ends
 }
 
+// graced is c with the kept mark of each of its Grace endings set, on a
+// copy of its marks.
+func (c Status[D]) graced() Status[D] {
+	if !slices.ContainsFunc(c.Ends, func(e Ending) bool { return e.Grace }) {
+		return c
+	}
+	marks := maps.Clone(c.Marks)
+	if marks == nil {
+		marks = map[string]bool{}
+	}
+	for _, ending := range c.Ends {
+		if ending.Grace {
+			marks[keptMark(ending.Name)] = true
+		}
+	}
+	return c.with(c.Resources, marks)
+}
+
 // emptied reports whether after leaves empty a resource c ends without that
 // c held some of: the drain that emptied it ends the status. A resource that
 // was already empty, as one that starts empty and is filled later, does
@@ -255,8 +273,9 @@ func (h Held[D]) Give(given Status[D]) ([]D, Held[D]) {
 // instead, and a From effect reaches the other statuses held. What it does
 // is returned after what a replaced status did, and it may end as on any
 // event, with a Gone. A Fleeting status is then gone with the reason Done:
-// it is never held, so every giving of one acts, whatever its Again. h is
-// left alone.
+// it is never held, so every giving of one acts, whatever its Again. An
+// ending with Grace has its kept mark set before Taken, so it is put off
+// the first time it comes up. h is left alone.
 func (h Held[D]) Take(given Status[D]) ([]D, Held[D], []Gone) {
 	held := func(s Status[D]) bool { return s.Name == given.Name }
 	if given.Again == Ignore && slices.ContainsFunc(h, held) {
@@ -267,7 +286,7 @@ func (h Held[D]) Take(given Status[D]) ([]D, Held[D], []Gone) {
 		replace = held
 	}
 	replaced, after, gone := h.Leave(replace, Replaced)
-	after = append(after, given)
+	after = append(after, given.graced())
 	newest := len(after) - 1
 	dos, left, marks, ended, said := after.fire(Event{Subject: Taken}, newest)
 	stayed := ended[newest] == ""
