@@ -303,6 +303,10 @@ type statusLanding struct {
 	application  string
 	keeper       encounter.MemberID
 	holdsNothing bool
+	// onStatuses is a giving the rules gave on the statuses path
+	// ([givesOnStatuses]): its count is the status's own, never the grant's
+	// until.
+	onStatuses bool
 }
 
 // given reports whether the receiver's answer is carried out. An ignored
@@ -331,6 +335,9 @@ func armOrClear(enc *encounter.Encounter, grant encounter.StatusGrant, keeper en
 var errNoStatusAtApplication = errors.New("no site status record at that application address")
 
 // statusIDAtApplication reads the status's site origin from the named sheet.
+// With statuses live, a status held on the statuses path is found first, by
+// its link: the application is the link it was given under, and its id is
+// the label. With statuses off nothing but the stored conditions is read.
 // A giving's own record has the application id as its exact address source;
 // the receiver's separate benefit need not. The application id stays opaque.
 //
@@ -339,6 +346,19 @@ var errNoStatusAtApplication = errors.New("no site status record at that applica
 // whose address source is not its application. Its label is its condition
 // ref; the encounter stores a count's label and reads it for nothing.
 func (m *Manager) statusIDAtApplication(ctx context.Context, scope *writeScope, member, application string) (string, error) {
+	if game, err := scope.game(); err != nil {
+		return "", err
+	} else if game != nil {
+		held, err := m.storedStatusesOf(ctx, scope, member)
+		if err != nil {
+			return "", err
+		}
+		for _, d := range held {
+			if d.Link == application {
+				return d.ID, nil
+			}
+		}
+	}
 	stored, err := m.storedConditionsOf(ctx, scope, member)
 	if err != nil {
 		return "", err
@@ -364,6 +384,21 @@ func (m *Manager) storedConditionsOf(ctx context.Context, scope *writeScope, mem
 		return nil, err
 	}
 	return sheet.Conditions, nil
+}
+
+// storedStatusesOf is the named member's stored statuses, a monster's from
+// the session record and a character's from its sheet. A creature that holds
+// conditions holds none (the statuses path is taken only when no participant
+// holds a condition), so a count's label is read from whichever it holds.
+func (m *Manager) storedStatusesOf(ctx context.Context, scope *writeScope, member string) ([]status.Data, error) {
+	if npc, ok := npcSheet(scope.data, member); ok {
+		return npc.Statuses, nil
+	}
+	sheet, err := m.sheetsFor(scope).load(ctx, "count holder", member)
+	if err != nil {
+		return nil, err
+	}
+	return sheet.Statuses, nil
 }
 
 // ruleRecordAtApplication finds, among stored conditions, a rulebook
@@ -754,7 +789,7 @@ func (m *Manager) giveStatusGroup(
 		return landedAny, err
 	}
 	for len(granted) != 0 {
-		compiled, err := compileGrantedStatus(granted[0].Grant)
+		compiled, err := shapeOfGiving(scope, granted[0].Grant)
 		if err != nil {
 			return asRefusal(err)
 		}
@@ -790,7 +825,18 @@ func (m *Manager) landStatus(ctx context.Context, scope *writeScope, grant encou
 	if len(status.told) != 0 {
 		l.Record = tellGivenRecord(status.told)
 	}
-	if !status.holdsNothing {
+	switch {
+	case status.holdsNothing:
+	case status.onStatuses:
+		// ONE ROAD ARMS A COUNT on the statuses path: the status's own
+		// Count on taken, which the rules report as a round count change
+		// that land arms after this. Here only what an earlier giving under
+		// the same application left running is cleared, as [armOrClear]
+		// clears it, so a stale count cannot end the new holding.
+		l.ArmGiving = func(enc *encounter.Encounter) error {
+			return enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{Application: status.application})
+		}
+	default:
 		l.ArmGiving = func(enc *encounter.Encounter) error {
 			return armOrClear(enc, grant, status.keeper, status.application)
 		}
@@ -858,11 +904,142 @@ func compileGrantedStatus(g encounter.StatusGrant) (*status.CompileOutput, error
 	return compiled, nil
 }
 
+// shapeOfGiving is what a giving of grant is, as askGiving needs it before it
+// asks: its name, whether it is kept by its giver, whether it holds nothing.
+// With statuses live and the status in the session's game, it is read from
+// the game's status, as launch compiled it ([launchStatuses]): its Title, its
+// keeper's record (<id>-kept, [status.KeptSuffix]) and Fleeting. Nothing is
+// compiled at the giving then, and the answer carries no library. Otherwise
+// it is the author's block compiled now ([compileGrantedStatus]).
+//
+// Errors: the game cannot be built, or gives the status with a refusal; and
+// compileGrantedStatus's.
+func shapeOfGiving(scope *writeScope, grant encounter.StatusGrant) (*status.CompileOutput, error) {
+	game, err := scope.game()
+	if err != nil {
+		return nil, err
+	}
+	if game == nil || !game.Has(grant.ID) {
+		return compileGrantedStatus(grant)
+	}
+	kept := game.Has(grant.ID + status.KeptSuffix)
+	// The holes a giving fills are filled with stand-ins: only the status's
+	// own words are read here, never what it was given with.
+	given, err := game.Give(&status.GiveInput{ID: grant.ID, With: map[string]any{
+		status.GiverHole: "giver", status.LinkHole: "giving"}})
+	if err != nil {
+		return nil, fmt.Errorf("%w: status %q: %w", ErrUnknownContent, grant.ID, err)
+	}
+	return &status.CompileOutput{Name: given.Status.Title, KeptByGiver: kept, HoldsNothing: given.Status.Fleeting}, nil
+}
+
+// givesOnStatuses is whether a giving of id takes the statuses path: the
+// session has a game ([Config.StatusesLive]), the game has the status, and
+// no member of the cast holds a condition. It is the rule resolution's
+// GiveStatus applies to its call (a game and no condition held), asked
+// here because the two paths take different inputs: the statuses path
+// names the status by id and nothing else.
+func givesOnStatuses(game *status.Game, id string, cast []resolution.Participant) bool {
+	if game == nil || !game.Has(id) {
+		return false
+	}
+	for _, p := range cast {
+		switch {
+		case p.Character != nil && len(p.Character.Conditions) > 0:
+			return false
+		case p.Monster != nil && len(p.Monster.Conditions) > 0:
+			return false
+		}
+	}
+	return true
+}
+
+// askGivingOnStatuses is [Manager.askGiving] on the statuses path: the
+// status is given by id from the session's game under the giving's
+// application as its link ([resolution.GiveStatusInput]: StatusID,
+// ApplicationID, the giver as SourceID), and what a second giving does is
+// the status's own again, answered by the rules. A kept status's receivers
+// share the application, and the rules give the keeper's record to the giver
+// once a receiver took it. Each receiver's answer carries the address it
+// holds the status at, which is what is told.
+func (m *Manager) askGivingOnStatuses(
+	ctx context.Context, scope *writeScope, source string, granted []encounter.GrantedStatus, shape *status.CompileOutput,
+	road statusRoad, keeper encounter.MemberID, application string, game *status.Game, cast []resolution.Participant,
+) (asked []askedStatus, refusal error, err error) {
+	g := granted[0]
+	in := &resolution.GiveStatusInput{
+		Game: game,
+		Interaction: m.resolutionInput(ctx, scope, resolutionAsk{
+			// Machine is absent: giving a status is its own machine.
+			Live:         scope.enc,
+			Participants: cast,
+		}),
+		Member:        string(g.Member),
+		StatusID:      g.Grant.ID,
+		SourceID:      source,
+		Source:        statusSourceRef(g.Grant.ID),
+		ApplicationID: application,
+	}
+	if shape.KeptByGiver && road != statusFromThing {
+		in.Member = ""
+		in.Members = make([]string, len(granted))
+		for i, receiver := range granted {
+			in.Members[i] = string(receiver.Member)
+		}
+	}
+	out, giveErr := resolution.GiveStatus(ctx, in)
+	if giveErr != nil {
+		return nil, statusGivingRefusal(giveErr, g, len(granted)), nil
+	}
+	answers, err := readStatusAnswersOnStatuses(granted, shape, keeper, application, out)
+	return answers, nil, err
+}
+
+// readStatusAnswersOnStatuses is [readStatusAnswers] for a giving on the
+// statuses path: every answer, ordinary or kept, is one of out.Receivers, and
+// each given receiver is told at the address its answer names.
+func readStatusAnswersOnStatuses(
+	granted []encounter.GrantedStatus, shape *status.CompileOutput, keeper encounter.MemberID, application string,
+	out *resolution.GiveStatusOutput,
+) ([]askedStatus, error) {
+	if len(out.Receivers) != len(granted) {
+		return nil, fmt.Errorf("status %q: rules answered for %d of %d receivers", granted[0].Grant.ID, len(out.Receivers), len(granted))
+	}
+	landing := &statusLanding{resolved: out.Resolved, keeper: keeper, application: application,
+		holdsNothing: shape.HoldsNothing, onStatuses: true}
+	asked := make([]askedStatus, len(granted))
+	first := -1
+	for i, answer := range out.Receivers {
+		g := granted[i]
+		if answer.Member != string(g.Member) {
+			return nil, fmt.Errorf("status %q: rules answered for %q rather than %q", g.Grant.ID, answer.Member, g.Member)
+		}
+		asked[i] = askedStatus{grant: g, answer: answer}
+		if !asked[i].given() {
+			continue
+		}
+		if first == -1 {
+			first = i
+		}
+		if !shape.HoldsNothing {
+			told, err := addressedGivingToTell(shape.Name, g, answer)
+			if err != nil {
+				return nil, err
+			}
+			landing.told = append(landing.told, *told)
+		}
+	}
+	if first >= 0 {
+		asked[first].landing = landing
+	}
+	return asked, nil
+}
+
 // askStatus is the single-receiver preview used by a table or a used thing.
 func (m *Manager) askStatus(
 	ctx context.Context, scope *writeScope, source string, roster []encounter.Member, g encounter.GrantedStatus, road statusRoad,
 ) (asked askedStatus, refusal error, err error) {
-	compiled, refusal := compileGrantedStatus(g.Grant)
+	compiled, refusal := shapeOfGiving(scope, g.Grant)
 	if refusal != nil {
 		return askedStatus{}, refusal, nil
 	}
@@ -896,6 +1073,18 @@ func (m *Manager) askGiving(
 	game, err := scope.game()
 	if err != nil {
 		return nil, nil, err
+	}
+	if givesOnStatuses(game, g.Grant.ID, cast) {
+		return m.askGivingOnStatuses(ctx, scope, source, granted, compiled, road, keeper, application, game, cast)
+	}
+	if game != nil && game.Has(g.Grant.ID) {
+		// The shape came from the game ([shapeOfGiving]), and this call is
+		// on the legacy path (a participant still holds a condition): the
+		// legacy giving names the library, so the author's block is
+		// compiled as it always was.
+		if compiled, err = compileGrantedStatus(g.Grant); err != nil {
+			return nil, err, nil
+		}
 	}
 	in := &resolution.GiveStatusInput{
 		Game: game,

@@ -47,6 +47,26 @@ func keptGivingToTell(name string, g encounter.GrantedStatus, answer resolution.
 	return result, nil
 }
 
+// addressedGivingToTell is a giving on the statuses path, ordinary or kept:
+// the rules answer every given receiver with the address it holds the
+// status at (the status's ref and its link), fresh or started over, and that
+// address is what is told.
+func addressedGivingToTell(name string, g encounter.GrantedStatus, answer resolution.GiveStatusReceiverOutcome) (*encounter.ActivationResult, error) {
+	result, err := givingResult(name, g, answer.StartedOver)
+	if err != nil {
+		return nil, err
+	}
+	a := answer.Address
+	if a.MemberID != string(g.Member) || a.ConditionRef == "" || a.SourceID == "" {
+		return nil, fmt.Errorf("status %q for %q: the rules gave it but name no address of it on them to tell", g.Grant.ID, g.Member)
+	}
+	result.Address = &encounter.ConditionAddress{
+		MemberID:     g.Member,
+		ConditionKey: encounter.ConditionKey{ConditionRef: a.ConditionRef, SourceID: a.SourceID},
+	}
+	return result, nil
+}
+
 // ordinaryGivingToTell retains the existing telling: the delivered record
 // at the application address, or the one already held when it starts over.
 func ordinaryGivingToTell(
