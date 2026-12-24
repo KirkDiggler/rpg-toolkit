@@ -437,6 +437,14 @@ func (c *activationEffectCollector) captureConditionRemoved(
 	return nil
 }
 
+// givenID is the status a giving names, or "a status" for none.
+func givenID(p *combatActions.EffectProfile) string {
+	if p.Status == nil {
+		return "a status"
+	}
+	return p.Status.ID
+}
+
 func activationConditionIdentity(ref *core.Ref) (string, string, error) {
 	if ref == nil {
 		return "", "", errors.New("condition ref is required")
@@ -805,6 +813,14 @@ func (m *activationMachine) step(actor *character.Character, target core.Entity)
 			// looking at the wrong sheet.
 			if !out.Success {
 				return nil, fmt.Errorf("%w: %s", ErrActivationRefused, out.Error)
+			}
+			if out.Gives != nil {
+				// The use landed a status, and this path has no game to give
+				// it from: refused by why the call is here (no game, or a
+				// condition held), never finished having given nothing. The
+				// sheet's spend is discarded with the call.
+				return nil, fmt.Errorf("activate %s for %q gives %s: %w", m.ability.String(), m.member,
+					givenID(out.Gives), requireShape(m.world, shapeStatuses))
 			}
 
 			effects := collector.Effects()
