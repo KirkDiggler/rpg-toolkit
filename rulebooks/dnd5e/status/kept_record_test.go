@@ -14,8 +14,8 @@ import (
 )
 
 // KeptRecordSuite is telling the record a giver keeps for a `kept_by:
-// giver` status from a status a creature is under, from what is held, and
-// finding a kept status's record in a game.
+// giver status, and a group's record, from a status a creature is under,
+// from what is held, and finding a kept status's record in a game.
 type KeptRecordSuite struct {
 	suite.Suite
 }
@@ -72,4 +72,44 @@ func (s *KeptRecordSuite) TestOnlyARecordsIDAnswers() {
 	_, err := status.CompileStatus(&status.CompileInput{ID: "watch-kept", Status: json.RawMessage(drunk)})
 	s.Require().Error(err)
 	s.True(strings.Contains(err.Error(), status.KeptSuffix), "an author cannot name a status as a record")
+}
+
+// musicDoc is a kept status one of the group "music": its giver holds its
+// record and the group's.
+const musicDoc = `{"name":"Kathy's tune","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"one_at_a_time":"music"},{"ends_on":"rest"}],"again":"ignored"}`
+
+func (s *KeptRecordSuite) TestTheKeeperHoldsOnlyBookkeepingAndTheListenerAStatus() {
+	b := newCompileStatusBench(s.Require(), compileStatusAuthored{id: "tune", doc: musicDoc})
+	b.give("Kathy", "Alice", "tune")
+	s.Equal([]string{"tune"}, b.names("Alice"))
+	s.ElementsMatch([]string{"tune-kept", "group-music"}, b.names("Kathy"))
+	for _, id := range b.names("Kathy") {
+		s.True(status.IsBookkeeping(id), "%q is a keeper's record", id)
+	}
+	s.False(status.IsBookkeeping("tune"), "Alice is under the tune")
+	group, ok := status.GroupOf("group-music")
+	s.True(ok)
+	s.Equal("music", group)
+	_, ok = status.KeptStatusOf("group-music")
+	s.False(ok, "a group's record is not a kept record")
+	_, ok = status.GroupOf("tune-kept")
+	s.False(ok, "and a kept record is not a group's")
+}
+
+func (s *KeptRecordSuite) TestOnlyAGroupRecordsIDIsAGroups() {
+	for _, id := range []string{"music", "group", "group-", "", "my-group-music"} {
+		group, ok := status.GroupOf(id)
+		s.False(ok, "%q is not a group's record", id)
+		s.Empty(group)
+		s.False(status.IsBookkeeping(id), "%q is not bookkeeping", id)
+	}
+	for _, st := range status.Rulebook() {
+		s.False(status.IsBookkeeping(st.Name), "the rulebook's %q is a status a creature is under", st.Name)
+	}
+	_, err := status.CompileStatus(&status.CompileInput{ID: "group-tune", Status: json.RawMessage(drunk)})
+	s.Require().Error(err)
+	s.Contains(err.Error(), status.GroupPrefix, "an author cannot name a status as a group's record")
+	_, err = status.CompileStatus(&status.CompileInput{ID: "tune", Status: json.RawMessage(strings.Replace(musicDoc, `"music"`, `"music-kept"`, 1))})
+	s.Require().Error(err)
+	s.Contains(err.Error(), status.KeptSuffix, "a group's name cannot read as a kept record")
 }

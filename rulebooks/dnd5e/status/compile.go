@@ -970,6 +970,9 @@ func (c *compiler) oneAtATime(raw jsontext.Value, path string) error {
 	if name == "concentration" {
 		return refuse(at, "%s: the group %q is joined by the concentration word, not by naming it", at, name)
 	}
+	if strings.HasSuffix(name, KeptSuffix) {
+		return refuse(at, "%s: the group %q ends with %q, which names the record a giver keeps (kept_by: giver); choose a name that does not", at, name, KeptSuffix)
+	}
 	if c.groupAt != "" {
 		return refuse(at, "%s: %s is already written at %s; a status is one of one group", at, wordOneAtATime, c.groupAt)
 	}
