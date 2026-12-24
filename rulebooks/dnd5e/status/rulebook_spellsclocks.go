@@ -1,0 +1,323 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package status
+
+import (
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
+)
+
+// rulebook_spellsclocks.go is the spells with clocks and markers, ported
+// from rulebooks/dnd5e/conditions as statuses written as Go values: blade
+// ward, true strike, vicious mockery, guiding bolt, shillelagh, sanctuary,
+// sanctuary's immunity and commanded. Each Name is the bare id of the old
+// condition's ref ("blade_ward"), the kind of id a site author's words
+// name a status by, since a game's statuses are one namespace. Each does what the old
+// condition does, including where that departs from the 5e text; each
+// status's godoc names its departures.
+//
+// "A rest" in the old code (conditions/rest.go subscribeRemoveOnRest, and
+// the conditions that subscribe RestTopic themselves) is any rest, so each
+// of these ends on ShortRest and on LongRest. The old CombatEndTopic is
+// FightEnd.
+
+// spellsclocksRests is the two endings every one of these has: a short
+// rest and a long rest.
+var spellsclocksRests = []effects.Ending{
+	{On: []effects.Subject{ShortRest}},
+	{On: []effects.Subject{LongRest}},
+}
+
+// spellsclocksEnds is the fight's end and any rest, the endings these share,
+// with extra endings first.
+func spellsclocksEnds(extra ...effects.Ending) []effects.Ending {
+	out := append([]effects.Ending{}, extra...)
+	out = append(out, effects.Ending{On: []effects.Subject{FightEnd}})
+	return append(out, spellsclocksRests...)
+}
+
+// spellsclocksDrain is a change that drains one of resource.
+func spellsclocksDrain(resource string) pools.Change {
+	return pools.Change{Drain: map[string]pools.Amount{resource: {N: 1}}}
+}
+
+// spellsclocksBladeWard is Blade Ward on its caster: resistance to
+// bludgeoning, piercing and slashing damage dealt by a weapon attack, for
+// two of the caster's own turn ends (the casting turn's end is the first,
+// so the ward lasts to the end of the caster's next turn), the fight, or a
+// rest.
+//
+// "A weapon attack" is read from how the damage arrived: by an attack roll
+// with a weapon (the old frame's roll kind and weapon pool), never from the
+// component's stamp. A save's damage and a spell attack are not warded. The
+// old count came from content ({"turn_ends":2}, spells/cast.go
+// BladeWardTurnEnds); a Go value cannot hold a per-giving number in a
+// pool's max, so the two is written here (it would be "turn_ends").
+var spellsclocksBladeWard = Status{
+	Name:   "blade_ward",
+	Title:  "Blade Ward",
+	Detail: "You have resistance to bludgeoning, piercing, and slashing damage from weapon attacks until the end of your next turn.",
+	// The old sheet keeps one condition per address (member, ref, source;
+	// character.onConditionApplied) and Blade Ward names no source, so a
+	// second ward replaces the first.
+	Again:         effects.Replace,
+	Resources:     pools.Pool{"turns": {Max: 2, Have: 2}},
+	EndsWhenEmpty: []string{"turns"},
+	Ends:          spellsclocksEnds(),
+	Effects: []Effect{
+		{
+			Name: "ward", On: []effects.Subject{Damaged},
+			When: []effects.When{{
+				FacetWeapon: {Yes}, FacetBy: {ByAttackRoll},
+				FacetType: {Bludgeoning, Piercing, Slashing},
+			}},
+			Do: []Do{Resistance{}},
+		},
+		{Name: "clock", On: []effects.Subject{TurnEnd}, Change: spellsclocksDrain("turns")},
+	},
+}
+
+// spellsclocksTrueStrike is True Strike on its caster: advantage on the
+// caster's next attack against the creature given as $target, then spent.
+// It holds no clock of its own: the spell is concentration, so it is given
+// under the casting's link and ends when concentrating ends that link; the
+// fight's end and a rest end it too.
+//
+// Departs from 5e on purpose (conditions/true_strike.go): RAW gives the
+// advantage on the caster's next turn; this is the caster's next attack
+// against that target, whenever it comes. It is spent when the attack
+// fires, which in the old code was the attack's assembly, before the roll
+// (a cancelled attack still spent it), unlike guiding bolt.
+var spellsclocksTrueStrike = Status{
+	Name:   "true_strike",
+	Title:  "True Strike",
+	Detail: "Your next attack against the chosen target has advantage.",
+	// One condition per address, and True Strike names no source: a second
+	// casting replaces the first.
+	Again:         effects.Replace,
+	Resources:     pools.Pool{"uses": {Max: 1, Have: 1}},
+	EndsWhenEmpty: []string{"uses"},
+	Ends:          spellsclocksEnds(),
+	Effects: []Effect{{
+		Name: "advantage", On: []effects.Subject{Attack},
+		When:   []effects.When{{FacetTarget: {"$target"}}},
+		Change: spellsclocksDrain("uses"),
+		Do:     []Do{Mode{Toward: ModeAdvantage}},
+	}},
+}
+
+// spellsclocksViciousMockery is Vicious Mockery on the mocked creature:
+// disadvantage on its next attack roll, against anyone, then spent. It ends
+// at the mocked creature's first turn end (the end of its next turn, since
+// it is given on the bard's), the fight's end, or a rest.
+var spellsclocksViciousMockery = Status{
+	Name:   "vicious_mockery",
+	Title:  "Vicious Mockery",
+	Detail: "Your next attack roll has disadvantage.",
+	// One condition per address, and Vicious Mockery names no source in its
+	// address: a second mockery replaces the first.
+	Again:         effects.Replace,
+	Resources:     pools.Pool{"uses": {Max: 1, Have: 1}},
+	EndsWhenEmpty: []string{"uses"},
+	Ends:          spellsclocksEnds(effects.Ending{On: []effects.Subject{TurnEnd}}),
+	Effects: []Effect{{
+		Name: "disadvantage", On: []effects.Subject{Attack},
+		Change: spellsclocksDrain("uses"),
+		Do:     []Do{Mode{Toward: ModeDisadvantage}},
+	}},
+}
+
+// spellsclocksGuidingBolt is Guiding Bolt on the lit creature: advantage on
+// the next attack roll against it, by anyone, then spent. Its clock is the
+// caster's ($giver's) turn ends, two of them (the casting turn's and the
+// caster's next); the fight's end and a rest end it too.
+//
+// The old code gave the advantage at the attack's assembly and spent it
+// only after an actual roll (conditions/guiding_bolt.go onRolled, on
+// PostRollOfferChain), so an attack cancelled between the two did not spend
+// it. Here it is spent when Attacked fires; keeping the old timing needs the
+// courier to fire Attacked only for an attack that is rolled (C4).
+var spellsclocksGuidingBolt = Status{
+	Name:   "guiding_bolt",
+	Title:  "Guiding Bolt",
+	Detail: "The next attack roll against the lit creature has advantage.",
+	// The old address is member, ref and caster (guiding_bolt.go
+	// ConditionAddress): two casters' bolts stand side by side and each
+	// spends itself. Stack keeps both. A same-caster recast replaced the
+	// old one; the leaf has no "replace by giver", so here it stacks.
+	Again:         effects.Stack,
+	Resources:     pools.Pool{"uses": {Max: 1, Have: 1}, "turns": {Max: 2, Have: 2}},
+	EndsWhenEmpty: []string{"uses", "turns"},
+	Ends:          spellsclocksEnds(),
+	Effects: []Effect{
+		{
+			Name: "advantage", On: []effects.Subject{Attacked},
+			Change: spellsclocksDrain("uses"),
+			Do:     []Do{Mode{Toward: ModeAdvantage}},
+		},
+		{
+			Name: "caster clock", On: []effects.Subject{OtherTurnEnd},
+			When:   []effects.When{{FacetWhose: {"$giver"}}},
+			Change: spellsclocksDrain("turns"),
+		},
+	},
+}
+
+// spellsclocksShillelagh is Shillelagh on its caster: the one held weapon
+// given as $slot (the hand) and $item (its item id) attacks with 1d8 for
+// its damage dice, the better of its own ability and $ability (the
+// caster's spellcasting ability), and magical damage; and that hand cannot
+// put it away. It lasts ten of the caster's own turn ends after the casting
+// turn's (eleven in all; the old code skipped the first), the fight, or a
+// rest.
+//
+// Departs from 5e: RAW (2014) uses the spellcasting ability in place of
+// Strength; the old code takes the better of the two (weaponattack.go). The
+// old condition also moved its binding when the club changed hands
+// (MoveEquipmentBinding); a filled hole cannot move, so here the binding
+// stays on the hand it was given for.
+var spellsclocksShillelagh = Status{
+	Name:   "shillelagh",
+	Title:  "Shillelagh",
+	Detail: "Selected held weapon: 1d8 magical bludgeoning; uses the better of Strength or spellcasting ability.",
+	// The old address is member, ref and the member again (shillelagh.go
+	// ConditionAddress): one per caster, so a recast replaces it.
+	Again:         effects.Replace,
+	Resources:     pools.Pool{"turns": {Max: 11, Have: 11}},
+	EndsWhenEmpty: []string{"turns"},
+	Ends:          spellsclocksEnds(),
+	Effects: []Effect{
+		{
+			Name: "weapon", On: []effects.Subject{Wield},
+			When: []effects.When{{FacetSlot: {"$slot"}, FacetItem: {"$item"}}},
+			Do:   []Do{Use{Ability: []effects.Value{"$ability"}, Dice: "1d8", Magical: true}},
+		},
+		{
+			Name: "hand", On: []effects.Subject{Can},
+			When: []effects.When{{FacetWhat: {CanUnequip}, FacetSlot: {"$slot"}}},
+			Do:   []Do{Cannot{What: []effects.Value{CanUnequip}}},
+		},
+		{Name: "clock", On: []effects.Subject{TurnEnd}, Change: spellsclocksDrain("turns")},
+	},
+}
+
+// spellsclocksSanctuary is Sanctuary's ward on the warded creature. When
+// someone chooses it as the target of an attack, or of a spell that harms
+// it, that creature makes a Wisdom save against the ward's DC first; on a
+// failure the attack or spell against the holder is lost. The ward ends
+// when its holder makes an attack or casts a spell that harms another
+// creature, on a rest, and with the casting's link (the cast's maintenance,
+// ten turn ends with the first skipped, spells/cast.go, which this status
+// does not hold, as the old condition did not).
+//
+// The DC is the caster's spell save DC when the ward landed, which the old
+// ward stored and refused to read when it was zero. A Go value cannot hold
+// a per-giving number, so the save reads the number "save_dc", given with
+// the ward: the numbers [Fill] reads are to include the ones filled at the
+// giving. [Fill] refuses the save when it is missing, as the old
+// WardSaveDC refused a ward without one.
+//
+// Departs from 5e as the old code does: there is no retarget (RAW lets the
+// attacker choose a new target; resolution loses the attack); the
+// self-break is any attack, and a cast at a creature the old code's stance
+// called hostile, read here as a spell that harms another creature; the
+// old godoc calls the duration concentration, which RAW Sanctuary is not.
+var spellsclocksSanctuary = Status{
+	Name:   "sanctuary",
+	Title:  "Sanctuary",
+	Detail: "A creature that targets the warded creature must first succeed on a Wisdom saving throw. The ward ends if the warded creature attacks.",
+	// The old address is member, ref and caster, and resolution makes an
+	// attacker clear every ward on the target (sanctuaryWardsOn): two
+	// casters' wards both stand and both ask. Stack.
+	Again: effects.Stack,
+	Ends: append([]effects.Ending{
+		{Name: "attacks", On: []effects.Subject{Attack}},
+		{Name: "casts harm", On: []effects.Subject{Cast}, When: []effects.When{{FacetHarms: {Yes}}}},
+	}, spellsclocksRests...),
+	Effects: []Effect{
+		{
+			Name: "ward", On: []effects.Subject{Targeted},
+			When: []effects.When{{FacetBy: {ByAttackRoll}}, {FacetHarms: {Yes}}},
+			Do:   []Do{AskSave{To: "attacker", Ability: Wis, DCFrom: "save_dc", For: "sanctuary"}},
+		},
+		{
+			Name: "lost", On: []effects.Subject{SaveResult},
+			When: []effects.When{{FacetFor: {"sanctuary"}, FacetSave: {Failed}}},
+			Do:   []Do{Stop{}},
+		},
+	},
+}
+
+// spellsclocksSanctuaryImmune is the cooldown Sanctuary leaves on its
+// recipient: while it is held, another Sanctuary does not take hold. It
+// lasts twenty of the holder's own turn ends, the fight, or a rest.
+//
+// Not RAW: the cooldown is the table's own ruling (conditions/
+// sanctuary_immune.go SanctuaryImmuneTurnEnds). The old block was the
+// cast's RecipientBlockedBy, checked before the ward was given; here it is
+// a Stop on Given, so the courier must give the ward before the immunity
+// that comes with it.
+var spellsclocksSanctuaryImmune = Status{
+	Name:   "sanctuary_immune",
+	Title:  "Sanctuary Immune",
+	Detail: "You cannot receive another Sanctuary until this ends.",
+	// It blocks the only thing that gives it, so a second giving can come
+	// only after it ends; the old address replaces one from the same
+	// caster.
+	Again:         effects.Replace,
+	Resources:     pools.Pool{"turns": {Max: 20, Have: 20}},
+	EndsWhenEmpty: []string{"turns"},
+	Ends:          spellsclocksEnds(),
+	Effects: []Effect{
+		{
+			Name: "blocks", On: []effects.Subject{Given},
+			When: []effects.When{{FacetStatus: {"sanctuary"}}},
+			Do:   []Do{Stop{}},
+		},
+		{Name: "clock", On: []effects.Subject{TurnEnd}, Change: spellsclocksDrain("turns")},
+	},
+}
+
+// spellsclocksCommanded is Command's compulsion on the creature that
+// failed its save: whoever drives its turn reads the word ($word) and the
+// caster it is measured from ($giver). It lasts to its own first turn end
+// (the content's one, spells/cast.go CommandTurnEnds, written here since a
+// Go value cannot hold a per-giving number in a pool's max; it would be
+// "turn_ends"), the fight, or a rest.
+var spellsclocksCommanded = Status{
+	Name:   "commanded",
+	Title:  "Commanded",
+	Detail: "On your next turn you are compelled to obey the word you were commanded, and that turn ends with it. The compulsion ends at the end of that turn.",
+	// The old address is member, ref and caster (commanded.go
+	// ConditionAddress): two casters' commands stand side by side, each on
+	// its own clock, and the first given drives the turn (CompelledBy).
+	Again:         effects.Stack,
+	Resources:     pools.Pool{"turns": {Max: 1, Have: 1}},
+	EndsWhenEmpty: []string{"turns"},
+	Ends:          spellsclocksEnds(),
+	Effects: []Effect{
+		{Name: "word", On: []effects.Subject{Sheet}, Do: []Do{Compelled{Word: "$word", By: "$giver"}}},
+		{Name: "clock", On: []effects.Subject{TurnEnd}, Change: spellsclocksDrain("turns")},
+	},
+}
+
+// spellsclocksStatuses is the spells with clocks and markers, as the
+// rulebook's statuses: blade ward, true strike, vicious mockery, guiding
+// bolt, shillelagh, sanctuary, sanctuary's immunity and commanded. Their
+// holes, filled at the giving: true strike's $target; guiding bolt's and
+// commanded's $giver (which the courier fills itself); shillelagh's $slot,
+// $item and $ability; commanded's $word. Sanctuary's save reads the number
+// "save_dc", given with the ward.
+func spellsclocksStatuses() []Status {
+	return []Status{
+		spellsclocksBladeWard,
+		spellsclocksTrueStrike,
+		spellsclocksViciousMockery,
+		spellsclocksGuidingBolt,
+		spellsclocksShillelagh,
+		spellsclocksSanctuary,
+		spellsclocksSanctuaryImmune,
+		spellsclocksCommanded,
+	}
+}

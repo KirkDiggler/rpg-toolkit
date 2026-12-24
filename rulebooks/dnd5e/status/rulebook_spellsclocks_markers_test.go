@@ -1,0 +1,319 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package status_test
+
+import (
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// The spells that mark their holder: shillelagh, sanctuary, sanctuary's
+// immunity and commanded.
+
+// shillelagh is the caster holding shillelagh on the club in its main hand.
+func (s *SpellsclocksSuite) shillelagh() status.Held {
+	return s.hold(refs.Conditions.Shillelagh().ID, map[string]any{"slot": "main_hand", "item": "club", "ability": "wis"})
+}
+
+// wield is the one Use held answers for a weapon attack with f.
+func (s *SpellsclocksSuite) wield(held status.Held, f facts) status.Use {
+	return status.UseOf(status.Of[status.Use](asked(held, event(status.Wield, f))))
+}
+
+// The bound weapon gets 1d8, the better of its own ability and the
+// spellcasting one, and magical damage; another hand or item gets nothing.
+func (s *SpellsclocksSuite) TestShillelaghEnchantsTheBoundWeaponOnly() {
+	held := s.shillelagh()
+	s.Equal(status.Use{Ability: []effects.Value{status.Wis}, Dice: "1d8", Magical: true},
+		s.wield(held, facts{status.FacetSlot: "main_hand", status.FacetItem: "club"}))
+	s.Equal(status.Use{}, s.wield(held, facts{status.FacetSlot: "off_hand", status.FacetItem: "club"}), "the other hand")
+	s.Equal(status.Use{}, s.wield(held, facts{status.FacetSlot: "main_hand", status.FacetItem: "dagger"}), "another item")
+	s.Equal(effects.Depends, held.Ask(event(status.Wield, facts{status.FacetSlot: "main_hand"}))[0].State, "no item named")
+}
+
+// The bound hand cannot put its weapon away; the other hand can.
+func (s *SpellsclocksSuite) TestShillelaghKeepsItsHandEquipped() {
+	held := s.shillelagh()
+	cannot, by := status.CannotAny(held.Ask(event(status.Can, facts{status.FacetWhat: status.CanUnequip, status.FacetSlot: "main_hand"})), status.CanUnequip)
+	s.True(cannot)
+	s.Equal([]string{refs.Conditions.Shillelagh().ID}, by)
+
+	cannot, by = status.CannotAny(held.Ask(event(status.Can, facts{status.FacetWhat: status.CanUnequip, status.FacetSlot: "off_hand"})), status.CanUnequip)
+	s.False(cannot)
+	s.Empty(by)
+
+	cannot, _ = status.CannotAny(held.Ask(event(status.Can, facts{status.FacetWhat: status.CanMove})), status.CanMove)
+	s.False(cannot, "it takes nothing else away")
+}
+
+// Ports TestShillelaghClockSurvivesReloadAndIgnoresOtherTurns: others'
+// turn ends are ignored, the casting turn's end is the extra one, the count
+// survives a reload, ten more end it, and nothing is enchanted after.
+func (s *SpellsclocksSuite) TestShillelaghClock() {
+	held := s.shillelagh()
+	_, held, _ = s.hear(held, status.OtherTurnEnd, facts{status.FacetWhose: "other"})
+	s.Equal(11, s.left(held, "turns"))
+	_, held, _ = s.hear(held, status.TurnEnd, nil)
+	s.Equal(10, s.left(held, "turns"), "the casting turn's end, which the old code skipped")
+
+	held = s.reload(held)
+	for range 9 {
+		_, held, _ = s.hear(held, status.TurnEnd, nil)
+	}
+	s.Equal(1, s.left(held, "turns"))
+	_, held, gone := s.hear(held, status.TurnEnd, nil)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Shillelagh().ID, Why: effects.Emptied}}, gone)
+	s.Equal(status.Use{}, s.wield(held, facts{status.FacetSlot: "main_hand", status.FacetItem: "club"}))
+}
+
+// A recast replaces the first (one per caster).
+func (s *SpellsclocksSuite) TestShillelaghRecastReplaces() {
+	_, held, gone := s.shillelagh().Take(given(s.T(), s.game, refs.Conditions.Shillelagh().ID,
+		map[string]any{"slot": "off_hand", "item": "quarterstaff", "ability": "wis"}))
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Shillelagh().ID, Why: effects.Replaced}}, gone)
+	s.Equal("off_hand", held[0].Given["slot"])
+}
+
+// warded is a creature holding cleric-a's sanctuary.
+func (s *SpellsclocksSuite) warded() status.Held {
+	return s.hold(refs.Conditions.Sanctuary().ID, map[string]any{"giver": "cleric-a"})
+}
+
+// wardSave is the save sanctuary asks of an attacker, filled with numbers.
+func (s *SpellsclocksSuite) wardSave(held status.Held, f facts, numbers map[string]int) ([]status.Do, error) {
+	return status.Fill(asked(held, event(status.Targeted, f)), numbers)
+}
+
+// Ports Sanctuary TestWardSaveDCIsTheWardsOwn: whoever targets the ward
+// with an attack saves with Wisdom against the ward's DC.
+func (s *SpellsclocksSuite) TestSanctuaryAsksTheAttackerToSave() {
+	dos, err := s.wardSave(s.warded(), facts{status.FacetAttacker: "goblin-1", status.FacetBy: status.ByAttackRoll}, map[string]int{"save_dc": 13})
+	s.Require().NoError(err)
+	s.Equal([]status.Do{status.AskSave{To: "attacker", Ability: status.Wis, DC: 13, For: "sanctuary"}}, dos)
+}
+
+// A harmful spell asks the save too, whether it is rolled or saved; a
+// spell that harms nobody does not.
+func (s *SpellsclocksSuite) TestSanctuaryWardsAgainstHarmfulSpells() {
+	harm := facts{status.FacetAttacker: "goblin-1", status.FacetBy: status.BySave, status.FacetSpell: "sacred-flame", status.FacetHarms: status.Yes}
+	dos, err := s.wardSave(s.warded(), harm, map[string]int{"save_dc": 13})
+	s.Require().NoError(err)
+	s.Equal([]status.Do{status.AskSave{To: "attacker", Ability: status.Wis, DC: 13, For: "sanctuary"}}, dos)
+
+	harm[status.FacetHarms] = status.No
+	s.Empty(asked(s.warded(), event(status.Targeted, harm)), "a spell that harms nobody")
+}
+
+// Ports Sanctuary TestRefusesAWardWithNoSaveDC and
+// TestAWardStoredWithoutADCLoadsButRefusesItsDC: a ward with no DC to read
+// refuses its save rather than ask one nobody can fail; it still loads.
+func (s *SpellsclocksSuite) TestSanctuaryWithoutADCRefusesItsSave() {
+	held := s.reload(s.warded())
+	_, err := s.wardSave(held, facts{status.FacetBy: status.ByAttackRoll}, nil)
+	s.EqualError(err, `no number called "save_dc"`)
+}
+
+// On a failed save the attack or spell is lost; a passed one goes on.
+func (s *SpellsclocksSuite) TestSanctuaryStopsAFailedSaver() {
+	held := s.warded()
+	dos, held, gone := s.hear(held, status.SaveResult, facts{status.FacetFor: "sanctuary", status.FacetSave: status.Failed})
+	s.Equal([]status.Do{status.Stop{}}, dos)
+	s.Empty(gone)
+	dos, held, _ = s.hear(held, status.SaveResult, facts{status.FacetFor: "sanctuary", status.FacetSave: status.Passed})
+	s.Empty(dos)
+	s.Len(held, 1, "the ward stands either way")
+}
+
+// The ward breaks when its holder attacks or casts a spell that harms
+// another creature, and not for a harmless spell.
+func (s *SpellsclocksSuite) TestSanctuaryBreaksWhenItsHolderAttacksOrHarms() {
+	_, held, gone := s.hear(s.warded(), status.Cast, facts{status.FacetSpell: "cure-wounds", status.FacetHarms: status.No})
+	s.Empty(gone, "a harmless spell")
+	_, _, gone = s.hear(held, status.Cast, facts{status.FacetSpell: "sacred-flame", status.FacetHarms: status.Yes})
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().ID, Why: effects.ByRule}}, gone)
+	_, _, gone = s.hear(s.warded(), status.Attack, facts{status.FacetTarget: "goblin-1"})
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().ID, Why: effects.ByRule}}, gone)
+}
+
+// Two casters' wards both stand, and an attacker saves against each.
+func (s *SpellsclocksSuite) TestSanctuaryFromTwoCastersAsksTwoSaves() {
+	_, held := s.warded().Give(given(s.T(), s.game, refs.Conditions.Sanctuary().ID, map[string]any{"giver": "cleric-b"}))
+	dos, err := s.wardSave(held, facts{status.FacetBy: status.ByAttackRoll}, map[string]int{"save_dc": 13})
+	s.Require().NoError(err)
+	save := status.AskSave{To: "attacker", Ability: status.Wis, DC: 13, For: "sanctuary"}
+	s.Equal([]status.Do{save, save}, dos)
+}
+
+// Ports Sanctuary TestRoundTripAndDisplay (its round trip) and
+// TestLongRestRemovesIt.
+func (s *SpellsclocksSuite) TestSanctuaryRoundTripsAndEndsOnALongRest() {
+	held := s.warded()
+	held[0].Link = "sanctuary#1"
+	held = s.reload(held)
+	s.Equal("sanctuary#1", held[0].Link)
+	s.Equal(map[string]any{"giver": "cleric-a"}, held[0].Given)
+	_, held, gone := s.hear(held, status.LongRest, nil)
+	s.Empty(held)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().ID, Link: "sanctuary#1", Why: effects.ByRule}}, gone)
+}
+
+// immune is a creature holding sanctuary's immunity from cleric-a.
+func (s *SpellsclocksSuite) immune() status.Held {
+	return s.hold(refs.Conditions.SanctuaryImmune().ID, map[string]any{"giver": "cleric-a"})
+}
+
+// While immune, another sanctuary does not take hold; anything else does.
+func (s *SpellsclocksSuite) TestSanctuaryImmuneBlocksAnotherSanctuary() {
+	dos, _, _ := s.hear(s.immune(), status.Given, facts{status.FacetStatus: effects.Value(refs.Conditions.Sanctuary().ID), status.FacetGiver: "cleric-b"})
+	s.Equal([]status.Do{status.Stop{}}, dos)
+	dos, _, _ = s.hear(s.immune(), status.Given, facts{status.FacetStatus: effects.Value(refs.Conditions.TrueStrike().ID), status.FacetGiver: "cleric-b"})
+	s.Empty(dos)
+}
+
+// Ports SanctuaryImmune TestRoundTripAndDisplay (its count) and
+// TestEveryTickPublishesPersistedStateChange (the count it would publish).
+func (s *SpellsclocksSuite) TestSanctuaryImmuneSavesItsCount() {
+	held := s.immune()
+	data, err := status.ToData(held[0])
+	s.Require().NoError(err)
+	s.Equal(status.Data{ID: "sanctuary_immune", With: map[string]any{"giver": "cleric-a"}, Have: map[string]int{"turns": 20}}, data)
+
+	_, held, _ = s.hear(held, status.OtherTurnEnd, facts{status.FacetWhose: "someone-else"})
+	s.Equal(20, s.left(held, "turns"))
+	_, held, _ = s.hear(held, status.TurnEnd, nil)
+	s.Equal(19, s.left(s.reload(held), "turns"))
+}
+
+// Ports SanctuaryImmune TestItExpiresAfterItsOwnTurnEndsRunOut and
+// TestSomebodyElsesTurnEndDoesNotSpendIt.
+func (s *SpellsclocksSuite) TestSanctuaryImmuneExpiresAfterTwentyOwnTurnEnds() {
+	held := s.immune()
+	held[0].Link = "sanctuary#1"
+	for range 25 {
+		_, held, _ = s.hear(held, status.OtherTurnEnd, facts{status.FacetWhose: "someone-else"})
+	}
+	s.Equal(20, s.left(held, "turns"), "other members' turns do not own this clock")
+	for range 19 {
+		_, held, _ = s.hear(held, status.TurnEnd, nil)
+	}
+	s.Equal(1, s.left(held, "turns"), "it survives every turn end but its last")
+	_, held, gone := s.hear(held, status.TurnEnd, nil)
+	s.Empty(held)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.SanctuaryImmune().ID, Link: "sanctuary#1", Why: effects.Emptied}}, gone)
+}
+
+// Ports SanctuaryImmune TestItEndsWithTheFight and TestItEndsOnAnyRest
+// (see also TestTheFightAndEveryRestEndThem).
+func (s *SpellsclocksSuite) TestSanctuaryImmuneEndsWithTheFightOrARest() {
+	for _, subject := range []effects.Subject{status.FightEnd, status.ShortRest, status.LongRest} {
+		_, held, gone := s.hear(s.immune(), subject, nil)
+		s.Empty(held, string(subject))
+		s.Equal([]effects.Gone{{Status: refs.Conditions.SanctuaryImmune().ID, Why: effects.ByRule}}, gone, string(subject))
+	}
+}
+
+// commanded is a creature cleric-1 commanded to flee.
+func (s *SpellsclocksSuite) commanded() status.Held {
+	return s.hold(refs.Conditions.Commanded().ID, map[string]any{"giver": "cleric-1", "word": "flee"})
+}
+
+// Ports Commanded TestItCarriesTheAnchorAndTheWord and
+// TestTheFactoryBuildsAFullyBoundCompulsion.
+func (s *SpellsclocksSuite) TestCommandedCarriesTheWordAndTheCaster() {
+	compelled, from, ok := status.CompelledBy(s.commanded().Ask(event(status.Sheet, nil)))
+	s.True(ok)
+	s.Equal(status.Compelled{Word: "flee", By: "cleric-1"}, compelled)
+	s.Equal(refs.Conditions.Commanded().ID, from)
+
+	_, _, ok = status.CompelledBy(status.Held{}.Ask(event(status.Sheet, nil)))
+	s.False(ok, "nothing held, nothing compels")
+}
+
+// Ports Commanded TestTheCommandedCreaturesOwnTurnEndSpendsIt and
+// TestSomebodyElsesTurnEndDoesNotSpendIt.
+func (s *SpellsclocksSuite) TestCommandedEndsAtItsOwnTurnEnd() {
+	_, held, gone := s.hear(s.commanded(), status.OtherTurnEnd, facts{status.FacetWhose: "cleric-1"})
+	s.Empty(gone, "the caster's turn end")
+	held[0].Link = "command#1"
+	_, held, gone = s.hear(held, status.TurnEnd, nil)
+	s.Empty(held)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Commanded().ID, Link: "command#1", Why: effects.Emptied}}, gone)
+}
+
+// Ports Commanded TestCombatEndTakesIt and, for what Gone carries,
+// TestEveryRemovalCarriesTheSameAddressItWasAppliedUnder.
+func (s *SpellsclocksSuite) TestCommandedEndsWithTheFight() {
+	held := s.commanded()
+	held[0].Link = "command#1"
+	_, _, gone := s.hear(held, status.FightEnd, nil)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.Commanded().ID, Link: "command#1", Why: effects.ByRule}}, gone)
+}
+
+// Ports Commanded TestTheCasterIsPartOfItsIdentity, and the old decoder's
+// "the word already in force" through CompelledBy: two casters' commands
+// stand side by side, and the first given drives the turn.
+func (s *SpellsclocksSuite) TestCommandedFromTwoCastersStandsSideBySide() {
+	_, held := s.commanded().Give(given(s.T(), s.game, refs.Conditions.Commanded().ID, map[string]any{"giver": "cleric-2", "word": "grovel"}))
+	var words []string
+	for _, a := range held.Ask(event(status.Sheet, nil)) {
+		for _, c := range status.Of[status.Compelled](a.Do) {
+			words = append(words, c.By+" "+c.Word)
+		}
+	}
+	s.Equal([]string{"cleric-1 flee", "cleric-2 grovel"}, words)
+	compelled, _, ok := status.CompelledBy(held.Ask(event(status.Sheet, nil)))
+	s.True(ok)
+	s.Equal(status.Compelled{Word: "flee", By: "cleric-1"}, compelled)
+}
+
+// Ports Commanded TestItPersistsTheExactWireShape and
+// TestAHandAuthoredBlobKeepsItsAnchorWordAndClock.
+func (s *SpellsclocksSuite) TestCommandedSavesAndLoads() {
+	data, err := status.ToData(s.commanded()[0])
+	s.Require().NoError(err)
+	s.Equal(status.Data{ID: "commanded", With: map[string]any{"giver": "cleric-1", "word": "flee"}, Have: map[string]int{"turns": 1}}, data)
+
+	loaded, err := s.game.Load(&status.LoadInput{Saved: status.Data{
+		ID: "commanded", With: map[string]any{"giver": "cleric-9", "word": "halt"}, Have: map[string]int{"turns": 1},
+	}})
+	s.Require().NoError(err)
+	held := status.Held{loaded.Status}
+	compelled, _, ok := status.CompelledBy(held.Ask(event(status.Sheet, nil)))
+	s.True(ok)
+	s.Equal(status.Compelled{Word: "halt", By: "cleric-9"}, compelled)
+	_, _, gone := s.hear(held, status.TurnEnd, nil)
+	s.Equal([]effects.Gone{{Status: "commanded", Why: effects.Emptied}}, gone)
+}
+
+// Ports Commanded TestTheConstructorRefusesACompulsionNobodyCouldObey,
+// TestTheFactoryRefusesEachMissingFieldRatherThanDefaultingIt and
+// TestTheLoaderRefusesABlobTheConstructorWouldHaveRefused (the caster and
+// the word; see the ledger for the count).
+func (s *SpellsclocksSuite) TestCommandedRefusesAMissingCasterOrWord() {
+	id := refs.Conditions.Commanded().ID
+	_, err := s.game.Give(&status.GiveInput{ID: id, With: map[string]any{"giver": "cleric-1"}})
+	s.EqualError(err, `commanded: nothing given for "$word"`)
+	_, err = s.game.Give(&status.GiveInput{ID: id, With: map[string]any{"word": "flee"}})
+	s.EqualError(err, `commanded: nothing given for "$giver"`)
+	_, err = s.game.Load(&status.LoadInput{Saved: status.Data{ID: id, With: map[string]any{"giver": "cleric-1"}, Have: map[string]int{"turns": 1}}})
+	s.EqualError(err, `commanded: nothing given for "$word"`)
+}
+
+// Ports Commanded TestTheLoaderKeepsASpentClock: a saved count of nothing
+// loads as nothing. Unlike the old code, its next own turn end does not
+// end it: an empty pool cannot be drained, so the status ends only when
+// the fight does or a rest comes (a status whose pool emptied has already
+// ended, so such a save does not arise from ToData).
+func (s *SpellsclocksSuite) TestCommandedLoadsASpentClock() {
+	loaded, err := s.game.Load(&status.LoadInput{Saved: status.Data{
+		ID: "commanded", With: map[string]any{"giver": "cleric-1", "word": "flee"}, Have: map[string]int{"turns": 0},
+	}})
+	s.Require().NoError(err)
+	held := status.Held{loaded.Status}
+	s.Equal(0, s.left(held, "turns"))
+	_, held, gone := s.hear(held, status.TurnEnd, nil)
+	s.Empty(gone)
+	s.Len(held, 1)
+}
