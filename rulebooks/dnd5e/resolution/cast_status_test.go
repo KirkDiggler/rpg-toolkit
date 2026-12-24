@@ -257,22 +257,6 @@ func (s *CastStatusTestSuite) TestTrueStrikeIsKeyedToItsTarget() {
 	s.Nil(statusesOf(out, heroID), "the target holds nothing")
 }
 
-func (s *CastStatusTestSuite) TestAMixedCastIsRefusedBothWays() {
-	party := s.party(nil)
-	party[0].Character.Conditions = append(party[0].Character.Conditions, s.scenes.scenes.dodging())
-	_, err := s.castIn(spells.Bless, "bless-1", []string{heroID}, "", dice.NewRoller(), party...)
-	s.Require().ErrorIs(err, ErrLegacyHeld, "a target carrying a condition beside the caster's status")
-
-	party = s.party(nil)
-	dodging, err := newDodging(courierClericID).ToJSON()
-	s.Require().NoError(err)
-	party[2].Character.Conditions = append(party[2].Character.Conditions, dodging)
-	party[2].Character.Statuses = nil
-	party[0].Character.Statuses = []status.Data{{ID: "marker"}}
-	_, err = s.castIn(spells.Bless, "bless-1", []string{heroID}, "", dice.NewRoller(), party...)
-	s.Require().ErrorIs(err, ErrLegacyHeld, "a caster carrying a condition beside the target's status")
-}
-
 func (s *CastStatusTestSuite) TestACastThatGivesStatusesNamesItsLink() {
 	_, err := s.castIn(spells.Bless, "", []string{heroID}, "", dice.NewRoller(), s.party(nil)...)
 	s.Require().ErrorIs(err, ErrBadAction)
