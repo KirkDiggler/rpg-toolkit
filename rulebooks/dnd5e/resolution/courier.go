@@ -505,6 +505,23 @@ func (c *courier) keepersGone() []string {
 	return out
 }
 
+// renew marks, among the endings from mark on, holder's id that a giving
+// of id replaced ([generic.Replaced]) and that holder holds again in its
+// place, as renewed ([goneRecord.Renewed]): the status started over, and
+// its giving tells it; it stopped being held at no moment, so it is no
+// ending ([courier.endedResults]).
+func (c *courier) renew(holder, id string, mark int) {
+	if !slices.ContainsFunc(c.heldBy(holder), func(st status.Status) bool { return st.Name == id }) {
+		return
+	}
+	for i := mark; i < len(c.gone); i++ {
+		g := &c.gone[i]
+		if g.Holder == holder && g.Gone.Status == id && g.Gone.Why == generic.Replaced {
+			g.Renewed = true
+		}
+	}
+}
+
 // toldAsBreak reports whether g is a hold a concentration break tells
 // ([courier.concentrationRecord]) and its Removed does not: a
 // concentrating, every one of which is a break, or the spell_lasting its
@@ -531,6 +548,7 @@ func (c *courier) toldAsBreak(g goneRecord) bool {
 //     sheet lost it, and its giving and what it did are told ([Output.Acts]);
 //   - a status a giving started over ([goneRecord.Renewed]): the giving
 //     tells it, started over ([GiveStatusOutcome.StartedOver]);
+//   - a group's record ([isGroupRecord]), bookkeeping no sheet shows;
 //   - a hold whose break tells it ([courier.toldAsBreak]); what came off
 //     under it keeps its row, which a host matches to the break's Removed.
 //
@@ -541,7 +559,7 @@ func (c *courier) endedResults() []encounter.ActivationResult {
 	}
 	out := make([]encounter.ActivationResult, 0, len(c.gone))
 	for _, g := range c.gone {
-		if g.Gone.Why == generic.Done || g.Renewed || c.toldAsBreak(g) {
+		if g.Gone.Why == generic.Done || g.Renewed || c.toldAsBreak(g) || isGroupRecord(g.Gone.Status) {
 			continue
 		}
 		out = append(out, encounter.ActivationResult{

@@ -265,18 +265,12 @@ func (m *giveStatusMachine) dropOutside(ctx context.Context, c *courier, receive
 	return nil
 }
 
-// renew marks what the giving's start-over replaced on receiver, among the
-// endings from mark on, as renewed: the giving's own status, ended
-// [generic.Replaced] and held again in its place. The giving tells it
-// started over ([GiveStatusOutcome.StartedOver]), and the legacy path's
-// restart is no ending to report either ([GiveStatusOutcome] renewed).
+// renew marks what the giving's start-over replaced on receiver as
+// renewed ([courier.renew]). The giving tells it started over
+// ([GiveStatusOutcome.StartedOver]), and the legacy path's restart is no
+// ending to report either ([GiveStatusOutcome] renewed).
 func (m *giveStatusMachine) renew(c *courier, receiver string, mark int) {
-	for i := mark; i < len(c.gone); i++ {
-		g := &c.gone[i]
-		if g.Holder == receiver && g.Gone.Status == m.in.StatusID && g.Gone.Why == generic.Replaced {
-			g.Renewed = true
-		}
-	}
+	c.renew(receiver, m.in.StatusID, mark)
 }
 
 // statusStands is whether the giver keeps the giving already: it holds

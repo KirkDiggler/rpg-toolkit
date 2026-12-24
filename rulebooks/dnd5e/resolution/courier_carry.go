@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/events"
@@ -396,6 +397,9 @@ func (c *courier) end(ctx context.Context, s sourced, step status.End, at courie
 //
 // With the reason comes the giving that ended it, when a giving did
 // ([goneRecord.GivenBy]): what it ends is told "given_<status>" as it is.
+// A group's record replaced by a giving of another of its group ends what
+// it kept [status.ReasonRecast], not with the restart word replaced: the
+// old status did not start over, another took its place.
 func (c *courier) endingWhy(s sourced) (generic.Value, string) {
 	for _, h := range c.heldBy(s.Holder) {
 		if h.Name == s.Status && h.Link == s.Link {
@@ -405,10 +409,23 @@ func (c *courier) endingWhy(s sourced) (generic.Value, string) {
 	for i := len(c.gone) - 1; i >= 0; i-- {
 		g := c.gone[i]
 		if g.Holder == s.Holder && g.Gone.Status == s.Status && g.Gone.Link == s.Link {
+			if isGroupRecord(s.Status) && g.Gone.Why == generic.Replaced {
+				return status.ReasonRecast, ""
+			}
 			return g.Gone.Why, g.GivenBy
 		}
 	}
 	return generic.Ended, ""
+}
+
+// isGroupRecord reports whether id is the record a keeper holds for the
+// giving of a one_at_a_time group it keeps ([status.GroupPrefix]). It is
+// bookkeeping: never told as a status's ending ([courier.endedResults]);
+// replaced by a giving of another status of its group, it ends what it
+// kept "recast" ([courier.endingWhy]), the legacy path's word for the
+// status a giving of its group replaced.
+func isGroupRecord(id string) bool {
+	return strings.HasPrefix(id, status.GroupPrefix)
 }
 
 // askSave has each step names make a saving throw: the saver hears Save,

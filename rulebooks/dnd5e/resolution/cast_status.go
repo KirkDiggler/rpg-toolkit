@@ -623,11 +623,20 @@ func (m *castMachine) statusSaveOf(t *pendingTest) *ContestOutcome {
 
 // statusGive gives one status from the cast: the caster is the giver
 // ([courier.give] fills it), the step carried under cast at the caster.
+// A status the cast gives again in place of its own (a second Blade Ward)
+// starts over, as the legacy path's recast of it told no ending: the one
+// it replaced is renewed ([courier.renew]), not ended.
 func (m *castMachine) statusGive(ctx context.Context, targetID string, apply status.Apply) error {
+	c := m.cast.courier
 	from := sourced{Holder: m.casterID, Status: m.spell.ID}
-	_, err := m.cast.courier.give(ctx, from, apply, courierEvent{Holder: m.casterID, Parts: m.statusParts(targetID),
+	mark := len(c.gone)
+	_, err := c.give(ctx, from, apply, courierEvent{Holder: m.casterID, Parts: m.statusParts(targetID),
 		Event: generic.Event{Subject: status.Cast}})
-	return err
+	if err != nil {
+		return err
+	}
+	c.renew(apply.To, apply.Status, mark)
+	return nil
 }
 
 // statusConcentrate gives the caster what keeps the spell up, under the
