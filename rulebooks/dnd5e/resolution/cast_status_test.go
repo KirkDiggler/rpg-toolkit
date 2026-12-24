@@ -239,6 +239,15 @@ func (s *CastStatusTestSuite) TestCommandGivesEachWord() {
 			s.Require().NoError(err)
 			s.Equal(word, s.with(out, heroID, "commanded")[spells.CommandWordParameter])
 			s.Equal("command-1", links(statusesOf(out, heroID))["commanded"])
+			var details []string
+			for _, t := range s.castOf(out).Targets {
+				for _, a := range t.Applied {
+					if a.Ref.ID == "commanded" {
+						details = append(details, a.Detail)
+					}
+				}
+			}
+			s.Equal([]string{word}, details, "the Commanded result says the word, as the legacy instance detail did")
 		})
 	}
 }

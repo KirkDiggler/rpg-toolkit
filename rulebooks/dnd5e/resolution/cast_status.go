@@ -693,6 +693,7 @@ func appliedStatuses(c *courier, mark int) []ImposedEffect {
 		ref := status.RefOf(g.Status)
 		applied = append(applied, ImposedEffect{
 			Kind: ImposedCondition, Ref: ref, Description: status.TitleOf(c.heldBy(g.Holder), g.Status),
+			Detail:      c.instanceDetail(g),
 			RecipientID: g.Holder,
 			Address:     dnd5eEvents.ConditionAddress{MemberID: g.Holder, ConditionRef: ref.String(), SourceID: g.Link},
 		})

@@ -247,7 +247,13 @@ func (c *courier) spellKeptBy(by heldSource) (encounter.SpellIdentity, error) {
 // removedUnder is every status that ended under gone's link, other than
 // the keeper's own (concentrating and spell_lasting) and what no one is
 // told ([goneRecord.untold]: a keeper's or a group's bookkeeping record
-// among them), as the record's removals, each with the break's word.
+// among them), as the record's removals ([goneRecord.removal]). What the
+// hold's ending ended, ending for the hold's reason, is told with the
+// break's word, as the legacy record names what came off with a break. A
+// status that ended for a reason of its own, and so ended the hold (its
+// holder departing, the hold then empty), keeps its own reason, the one
+// [courier.endedResults] tells it by: one ending, one reason, in every
+// list.
 func removedUnder(gone goneRecord, all []goneRecord, word string) []encounter.ActivationResult {
 	removed := make([]encounter.ActivationResult, 0)
 	for _, other := range all {
@@ -255,16 +261,11 @@ func removedUnder(gone goneRecord, all []goneRecord, word string) []encounter.Ac
 			other.Gone.Status == status.ConcentratingID || other.Gone.Status == status.SpellLastingID {
 			continue
 		}
-		removed = append(removed, encounter.ActivationResult{
-			Kind: encounter.ResultConditionRemoved,
-			Address: &encounter.ConditionAddress{
-				MemberID: encounter.MemberID(other.Holder),
-				ConditionKey: encounter.ConditionKey{
-					ConditionRef: status.RefOf(other.Gone.Status).String(), SourceID: other.Gone.Link,
-				},
-			},
-			Name: other.Title, Reason: word,
-		})
+		row := other.removal()
+		if other.Gone.Why == gone.Gone.Why {
+			row.Reason = word
+		}
+		removed = append(removed, row)
 	}
 	return removed
 }

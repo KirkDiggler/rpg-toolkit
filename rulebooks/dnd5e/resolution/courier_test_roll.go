@@ -41,8 +41,8 @@ func (c *courier) rollTest(
 	d20, err := rolls.RollD20(ctx, &rolls.RollD20Input{
 		Roller:  c.roller,
 		Source:  src,
-		Granted: append(c.rollSources(t.Granted), t.GrantedBy...),
-		Imposed: append(c.rollSources(t.Imposed), t.ImposedBy...),
+		Granted: append(labelled(c.rollSources(t.Granted), testModeLabel), t.GrantedBy...),
+		Imposed: append(labelled(c.rollSources(t.Imposed), testModeLabel), t.ImposedBy...),
 	})
 	if err != nil {
 		return fmt.Errorf("%s's %s test: %w", t.Roller, t.Test, err)
@@ -155,6 +155,22 @@ func (c *courier) rollSources(srcs []heldSource) []dnd5eEvents.RollSource {
 		out = append(out, c.rollSource(src))
 	}
 	return out
+}
+
+// testModeLabel is the role a held status plays as a source of a save's or
+// a check's advantage or disadvantage: "condition", the kind word the
+// legacy path gave every condition there ([dnd5eEvents.SaveModifierSource]
+// and [dnd5eEvents.CheckModifierSource] SourceType, which their RollSource
+// carries as Label). A held status is what a condition was, and a log
+// prints the word beside the source's name.
+const testModeLabel = "condition"
+
+// labelled is srcs, each labelled label.
+func labelled(srcs []dnd5eEvents.RollSource, label string) []dnd5eEvents.RollSource {
+	for i := range srcs {
+		srcs[i].Label = label
+	}
+	return srcs
 }
 
 // rollSource is the held status src as a roll's source: its ref, its title

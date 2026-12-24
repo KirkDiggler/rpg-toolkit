@@ -357,3 +357,17 @@ func (s *CheckCourierTestSuite) TestAYesHeardOnAResumeRidesTheNextPause() {
 	s.Require().NotNil(again.Posed, "the second offer pauses again")
 	s.Equal([][2]string{{heroID, first}}, takenOn(again), "the first yes rides the second pause")
 }
+
+// TestAStatusGrantingAdvantageIsLabelledAsTheLegacyConditionWas: Raging's
+// advantage on the hero's Athletics names Raging and the role word
+// "condition", as the legacy check's condition source carried it
+// (CheckModifierSource SourceType, the roll source's Label).
+func (s *CheckCourierTestSuite) TestAStatusGrantingAdvantageIsLabelledAsTheLegacyConditionWas() {
+	out, err := s.check(route(skills.Athletics, 10), &d20Script{d20s: []int{3, 17}}, nil, raging(""))
+	s.Require().NoError(err)
+	die := dieOf(s.T(), out.Calculation)
+	s.Require().NotNil(die.Keep)
+	s.Require().Len(die.Keep.Granted, 1)
+	s.Equal("Raging", die.Keep.Granted[0].Name)
+	s.Equal("condition", die.Keep.Granted[0].Label)
+}

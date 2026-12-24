@@ -91,6 +91,24 @@ type givenRecord struct {
 	Stopped                     bool
 }
 
+// instanceDetail is what the status g gave says of itself as given, the
+// statuses path's [conditions.InstanceDetailOf]: the word it compels its
+// holder to obey ([status.Compelled], Command's approach, grovel or flee),
+// asked of the status as its holder holds it on [status.Sheet]. Empty for
+// a status that says nothing of itself, and for one no longer held.
+func (c *courier) instanceDetail(g givenRecord) string {
+	for _, st := range c.heldBy(g.Holder) {
+		if st.Name != g.Status || st.Link != g.Link {
+			continue
+		}
+		if compelled, _, ok := status.CompelledBy(status.Held{st}.Ask(generic.Event{Subject: status.Sheet})); ok {
+			return compelled.Word
+		}
+		return ""
+	}
+	return ""
+}
+
 // untold is whether g is no giving anyone is told, in any list of givings
 // ([givenEffects], [appliedStatuses]): a giving stopped before it landed
 // ([givenRecord.Stopped]), or a bookkeeping record's ([status.IsBookkeeping]),
@@ -586,19 +604,28 @@ func (c *courier) endedResults() []encounter.ActivationResult {
 		if g.untold() || c.toldAsBreak(g) {
 			continue
 		}
-		out = append(out, encounter.ActivationResult{
-			Kind: encounter.ResultConditionRemoved,
-			Address: &encounter.ConditionAddress{
-				MemberID: encounter.MemberID(g.Holder),
-				ConditionKey: encounter.ConditionKey{
-					ConditionRef: status.RefOf(g.Gone.Status).String(), SourceID: g.Gone.Link,
-				},
-			},
-			Name:   g.Title,
-			Reason: endedReason(g),
-		})
+		out = append(out, g.removal())
 	}
 	return out
+}
+
+// removal is g as the encounter records a removed condition: the member,
+// the status's ref and its link, its title and why it ended
+// ([endedReason]). It is the one row an ending is told by, in every list
+// of one call ([courier.endedResults], a hold's break's Removed
+// [removedUnder]), so one ending is told with one reason.
+func (g goneRecord) removal() encounter.ActivationResult {
+	return encounter.ActivationResult{
+		Kind: encounter.ResultConditionRemoved,
+		Address: &encounter.ConditionAddress{
+			MemberID: encounter.MemberID(g.Holder),
+			ConditionKey: encounter.ConditionKey{
+				ConditionRef: status.RefOf(g.Gone.Status).String(), SourceID: g.Gone.Link,
+			},
+		},
+		Name:   g.Title,
+		Reason: endedReason(g),
+	}
 }
 
 // endedReason is why g ended as the record tells it: the status's own

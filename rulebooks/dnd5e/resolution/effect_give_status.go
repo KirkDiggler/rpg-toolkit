@@ -154,6 +154,7 @@ func givenEffects(c *courier, mark int) []ActivationEffect {
 		out = append(out, ActivationEffect{
 			Kind: EffectConditionApplied, TargetID: g.Holder, Ref: ref,
 			Name:    status.TitleOf(c.heldBy(g.Holder), g.Status),
+			Detail:  c.instanceDetail(g),
 			Address: dnd5eEvents.ConditionAddress{MemberID: g.Holder, ConditionRef: ref, SourceID: g.Link},
 		})
 	}
