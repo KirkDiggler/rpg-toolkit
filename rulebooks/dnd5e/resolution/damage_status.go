@@ -644,5 +644,5 @@ func (c *courier) tellDamage(from heldSource, to string, kind string, received r
 	if received.Applied != nil {
 		row.Amount, row.Before, row.After = received.Applied.TotalDamage, received.Applied.PreviousHP, received.Applied.CurrentHP
 	}
-	c.acts = append(c.acts, StatusAct{Holder: from.Holder, Status: from.Status, Damage: row})
+	c.acts = append(c.acts, StatusAct{Holder: from.Holder, Status: from.Status, Damage: row, Continues: c.continuedTaking()})
 }

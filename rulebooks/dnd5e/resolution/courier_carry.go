@@ -54,6 +54,25 @@ type StatusAct struct {
 	// taking that caused it, when one did and was heard in the same call;
 	// a save the step waited on is told between ([SaveToTell]).
 	Damage *encounter.ActivationResult
+	// Continues is the taking this act carries on, when that taking was
+	// told in an earlier call: the act lands at the resume of a pause
+	// made after the offer was taken (Wrath of the Storm's damage, once
+	// the attacker's die on its save is answered). The act is a result
+	// of that already told taking, not a new use; nil when the taking,
+	// if any, is told in this call.
+	Continues *ContinuedTaking
+}
+
+// ContinuedTaking names a taking told in an earlier call that an act
+// carries on ([StatusAct.Continues]): the status that made the offer,
+// whose it is, and the taking as it was told.
+type ContinuedTaking struct {
+	// Holder is who holds the offering status; Status its name.
+	Holder string
+	Status string
+	// Taken is the taking as it was told: who took it, the choice, whom
+	// it acts on and what it cost.
+	Taken TakenOffer
 }
 
 // TakenOffer is a status's offer its chooser took ([status.Offer] answered

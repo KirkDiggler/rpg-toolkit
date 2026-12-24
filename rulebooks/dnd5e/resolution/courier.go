@@ -198,6 +198,11 @@ func (c *courier) fireAt(ctx context.Context, at courierEvent, only int) (hearin
 	if len(held) == 0 || only >= len(held) {
 		return hearing{}, nil
 	}
+	// The taking just answered, when this is its choice's hearing, is
+	// claimed before anything this hearing ends can carry a hearing of
+	// its own.
+	taking := c.taking
+	c.taking = nil
 	e := c.numbered(at)
 	said, err := c.said(at.Holder, held, only, e)
 	if err != nil {
@@ -226,7 +231,7 @@ func (c *courier) fireAt(ctx context.Context, at courierEvent, only int) (hearin
 	if err := c.linkEnded(ctx, at.Holder, gone, at.Parts); err != nil {
 		return hearing{}, err
 	}
-	joined, err := c.run(ctx, &courierFrame{Event: at, Remaining: steps, Joined: answers})
+	joined, err := c.run(ctx, &courierFrame{Event: at, Remaining: steps, Joined: answers, Taking: taking})
 	if err != nil {
 		return hearing{}, err
 	}

@@ -63,6 +63,9 @@ type courier struct {
 	saves []savedThrow
 	// frames is the stack of hearings being carried, outermost first.
 	frames []*courierFrame
+	// taking is the offer just taken, waiting for the hearing its answer
+	// is heard in to claim it ([courierFrame.Taking]); nil otherwise.
+	taking *ContinuedTaking
 	// sealed counts the hearings in progress that cannot pause: an offer
 	// heard inside one is passed over ([PassedOffer]).
 	sealed int

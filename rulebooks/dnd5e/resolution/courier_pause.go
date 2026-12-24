@@ -73,6 +73,14 @@ type courierFrame struct {
 	Remaining []sourced
 	Joined    []sourced
 	Save      *statusSave
+	// Taking is the taking whose answer this hearing carries out, when it
+	// is the hearing of a taken offer's choice; nil otherwise. It is
+	// frozen with the frame, so a resume can name it on what it does
+	// ([StatusAct.Continues]).
+	Taking *ContinuedTaking
+	// thawed says the frame was read back from a pause in this call, so
+	// its taking was told in an earlier one. Never frozen.
+	thawed bool
 }
 
 // sourcedData is a sourced do as data: its status and the do as the status
@@ -88,6 +96,7 @@ type frozenFrame struct {
 	Remaining []sourcedData     `json:"remaining,omitempty"`
 	Joined    []sourcedData     `json:"joined,omitempty"`
 	Save      *frozenStatusSave `json:"save,omitempty"`
+	Taking    *ContinuedTaking  `json:"taking,omitempty"`
 }
 
 // frozenCourier is the courier stopped at an offer: the steps it has
@@ -546,13 +555,16 @@ func (c *courier) answer(ctx context.Context, by heldSource, offer status.Offer,
 	facts[status.FacetFor] = offer.For
 	facts[status.FacetChoice] = pick(yes, status.Yes, status.No)
 	if yes && !c.selfTold(by, chooser, facts) {
-		c.acts = append(c.acts, StatusAct{Holder: by.Holder, Status: by.Status, Taken: &TakenOffer{
+		taken := &TakenOffer{
 			By: chooser, Ref: status.RefOf(by.Status).String(), Name: c.titleOf(by), For: string(offer.For),
 			Label: offerLabel(offer), Target: c.yesTarget(by, facts, at.Parts),
 			Spent: cloneCost(offer.Costs),
-		}})
+		}
+		c.acts = append(c.acts, StatusAct{Holder: by.Holder, Status: by.Status, Taken: taken})
+		c.taking = &ContinuedTaking{Holder: by.Holder, Status: by.Status, Taken: *cloneTaken(taken)}
 	}
 	out, err := c.fireBack(ctx, by, generic.Event{Subject: status.Choice, Facts: facts, Numbers: maps.Clone(at.Event.Numbers)}, at.Parts)
+	c.taking = nil
 	if err != nil {
 		return nil, err
 	}
@@ -565,6 +577,33 @@ func (c *courier) answer(ctx context.Context, by heldSource, offer status.Offer,
 		out = append(out, more...)
 	}
 	return out, nil
+}
+
+// cloneTaken is a copy of t whose cost is its own.
+func cloneTaken(t *TakenOffer) *TakenOffer {
+	out := *t
+	out.Spent = cloneCost(t.Spent)
+	return &out
+}
+
+// continuedTaking is the taking the act being carried now continues, when
+// it was told in an earlier call ([StatusAct.Continues]): the taking of
+// the innermost hearing that carries one, if that hearing was read back
+// from a pause. Nil when the taking is this call's, or there is none.
+func (c *courier) continuedTaking() *ContinuedTaking {
+	for i := len(c.frames) - 1; i >= 0; i-- {
+		f := c.frames[i]
+		if f.Taking == nil {
+			continue
+		}
+		if !f.thawed {
+			return nil
+		}
+		out := *f.Taking
+		out.Taken = *cloneTaken(&f.Taking.Taken)
+		return &out
+	}
+	return nil
 }
 
 // cloneCost is a deep copy of cost; nil for none.
@@ -639,7 +678,7 @@ func (c *courier) freeze(p *courierPaused) (*frozenCourier, error) {
 		if err != nil {
 			return nil, err
 		}
-		frozen := frozenFrame{Event: f.Event, Remaining: remaining, Joined: joined}
+		frozen := frozenFrame{Event: f.Event, Remaining: remaining, Joined: joined, Taking: f.Taking}
 		if f.Save != nil {
 			if frozen.Save, err = freezeSave(f.Save); err != nil {
 				return nil, err
@@ -695,7 +734,7 @@ func (c *courier) resume(ctx context.Context, f *frozenCourier, a Answer) ([]sou
 		if err != nil {
 			return nil, err
 		}
-		frame := &courierFrame{Event: ff.Event, Remaining: remaining, Joined: joined}
+		frame := &courierFrame{Event: ff.Event, Remaining: remaining, Joined: joined, Taking: ff.Taking, thawed: true}
 		if ff.Save != nil {
 			if frame.Save, err = thawSave(ff.Save); err != nil {
 				return nil, err
