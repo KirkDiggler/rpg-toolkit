@@ -35,8 +35,8 @@ var standardProne = Status{
 	Again:  effects.Replace,
 	Ends: []effects.Ending{
 		{On: []effects.Subject{StoodUp}},
-		{On: []effects.Subject{ShortRest}},
-		{On: []effects.Subject{LongRest}},
+		{On: []effects.Subject{ShortRest}, Why: ReasonRested},
+		{On: []effects.Subject{LongRest}, Why: ReasonRested},
 	},
 	Effects: []Effect{
 		{
@@ -100,9 +100,9 @@ var standardDodging = Status{
 	Detail: "Attack rolls against a dodging creature have disadvantage, and it has advantage on Dexterity saving throws.",
 	Again:  effects.Replace,
 	Ends: []effects.Ending{
-		{On: []effects.Subject{TurnStart}},
-		{On: []effects.Subject{ShortRest}},
-		{On: []effects.Subject{LongRest}},
+		{On: []effects.Subject{TurnStart}, Why: ReasonNextTurn},
+		{On: []effects.Subject{ShortRest}, Why: ReasonRested},
+		{On: []effects.Subject{LongRest}, Why: ReasonRested},
 	},
 	Effects: []Effect{
 		{Name: "harder to hit", On: []effects.Subject{Attacked}, Do: []Do{Mode{Toward: ModeDisadvantage}}},
@@ -126,9 +126,9 @@ var standardDisengaging = Status{
 	Title: "Disengaging",
 	Again: effects.Replace,
 	Ends: []effects.Ending{
-		{On: []effects.Subject{TurnEnd}},
-		{On: []effects.Subject{ShortRest}},
-		{On: []effects.Subject{LongRest}},
+		{On: []effects.Subject{TurnEnd}, Why: ReasonExpired},
+		{On: []effects.Subject{ShortRest}, Why: ReasonRested},
+		{On: []effects.Subject{LongRest}, Why: ReasonRested},
 	},
 	Effects: []Effect{
 		{Name: "slips away", On: []effects.Subject{LeavingReach}, Do: []Do{Stop{}}},
@@ -151,9 +151,9 @@ var standardHidden = Status{
 	Detail: "A hidden creature's attacks have advantage, and attacks against it have disadvantage. Attacking ends it.",
 	Again:  effects.Replace,
 	Ends: []effects.Ending{
-		{On: []effects.Subject{Attack}},
-		{On: []effects.Subject{ShortRest}},
-		{On: []effects.Subject{LongRest}},
+		{On: []effects.Subject{Attack}, Why: ReasonConsumed},
+		{On: []effects.Subject{ShortRest}, Why: ReasonRested},
+		{On: []effects.Subject{LongRest}, Why: ReasonRested},
 	},
 	Effects: []Effect{
 		{Name: "unseen strike", On: []effects.Subject{Attack}, Do: []Do{Mode{Toward: ModeAdvantage}}},
@@ -176,15 +176,21 @@ var standardHelped = Status{
 	Detail: "Your next attack roll has advantage.",
 	Again:  effects.Replace,
 	Ends: []effects.Ending{
-		{On: []effects.Subject{Attack}},
-		{On: []effects.Subject{OtherTurnStart}, When: []effects.When{{FacetWhose: {"$" + GiverHole}}}},
-		{On: []effects.Subject{ShortRest}},
-		{On: []effects.Subject{LongRest}},
+		{On: []effects.Subject{Attack}, Why: ReasonConsumed},
+		{On: []effects.Subject{OtherTurnStart}, Why: ReasonExpired, When: []effects.When{{FacetWhose: {"$" + GiverHole}}}},
+		{On: []effects.Subject{ShortRest}, Why: ReasonRested},
+		{On: []effects.Subject{LongRest}, Why: ReasonRested},
 	},
 	Effects: []Effect{
 		{Name: "a helping hand", On: []effects.Subject{Attack}, Do: []Do{Mode{Toward: ModeAdvantage}}},
 	},
 }
+
+// standardOpportunityAttackDetail is the opportunity attack's detail, which
+// is also what its offer says: the old offer read the detail from the
+// registry's display so the two could never disagree
+// (conditions/opportunity_attack.go).
+const standardOpportunityAttackDetail = "Use your reaction to make one melee attack against a creature that leaves your reach."
 
 // standardOpportunityAttack is the opportunity attack as the old code has
 // it (conditions/opportunity_attack.go): when someone leaves its holder's
@@ -216,13 +222,14 @@ var standardHelped = Status{
 var standardOpportunityAttack = Status{
 	Name:   "opportunity_attack",
 	Title:  "Opportunity Attack",
-	Detail: "Use your reaction to make one melee attack against a creature that leaves your reach.",
+	Detail: standardOpportunityAttackDetail,
 	Again:  effects.Replace,
 	Effects: []Effect{
 		{
 			Name: "swing", On: []effects.Subject{LeftReach},
 			When: []effects.When{{FacetSeen: {Yes}}},
-			Do:   []Do{Offer{To: "holder", For: "opportunity attack", Costs: effects.Cost{TurnCost: {CostReaction: 1}}}},
+			Do: []Do{Offer{To: "holder", For: "opportunity attack", Costs: effects.Cost{TurnCost: {CostReaction: 1}},
+				Says: standardOpportunityAttackDetail}},
 		},
 		{
 			Name: "takes it", On: []effects.Subject{Choice},

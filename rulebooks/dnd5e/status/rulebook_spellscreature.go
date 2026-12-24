@@ -13,7 +13,7 @@ import (
 // removes on any rest, short or long, and none of these asked for long rest
 // only.
 func spellscreatureRests() []effects.Ending {
-	return []effects.Ending{{On: []effects.Subject{ShortRest}}, {On: []effects.Subject{LongRest}}}
+	return []effects.Ending{{On: []effects.Subject{ShortRest}, Why: ReasonRested}, {On: []effects.Subject{LongRest}, Why: ReasonRested}}
 }
 
 // spellscreatureStatuses is the rulebook's spells and inspiration that sit
@@ -158,7 +158,8 @@ func spellscreatureStatuses() []Status {
 					Name: "offer",
 					On:   []effects.Subject{Rolled},
 					When: []effects.When{{FacetRollKind: {RollCheck}}},
-					Do:   []Do{Offer{To: "holder", For: "guidance"}},
+					Do: []Do{Offer{To: "holder", For: "guidance",
+						Says: "Add your Guidance die to this ability check. The die is spent when you take it."}},
 				},
 				{
 					Name:   "taken",
@@ -185,7 +186,8 @@ func spellscreatureStatuses() []Status {
 					Name: "offer",
 					On:   []effects.Subject{Rolled},
 					When: []effects.When{{FacetRollKind: {RollSave}}},
-					Do:   []Do{Offer{To: "holder", For: "resistance"}},
+					Do: []Do{Offer{To: "holder", For: "resistance",
+						Says: "Add your Resistance die to this saving throw. The die is spent when you take it."}},
 				},
 				{
 					Name:   "taken",
@@ -214,13 +216,14 @@ func spellscreatureStatuses() []Status {
 			Again:         effects.Replace,
 			Resources:     pools.Pool{"die": {Max: 1, Have: 1}},
 			EndsWhenEmpty: []string{"die"},
-			Ends:          append([]effects.Ending{{On: []effects.Subject{FightEnd}}}, spellscreatureRests()...),
+			Ends:          append([]effects.Ending{{On: []effects.Subject{FightEnd}, Why: ReasonFightEnded}}, spellscreatureRests()...),
 			Effects: []Effect{
 				{
 					Name: "offer",
 					On:   []effects.Subject{Rolled},
 					When: []effects.When{{FacetRollKind: {RollAttack, RollCheck}}},
-					Do:   []Do{Offer{To: "holder", For: "bardic inspiration"}},
+					Do: []Do{Offer{To: "holder", For: "bardic inspiration",
+						Says: "Add your Bardic Inspiration die to this attack roll. The die is spent when you take it."}},
 				},
 				{
 					Name:   "taken",

@@ -506,8 +506,8 @@ where steps and endings on damage go. `declares_attack` comes before the
 target's `attacked`, and `attack` only when the attack proceeds. A cost may
 name `turn` (`action`, `bonus_action`, `reaction`, `movement`), which no
 status holds; `SplitCost` separates it. `FillFor` adds the numbers a status
-was given with (they win over the event's), and `GameInput.Sized` lets a Go
-value's resource take its size from the giving.
+was given with (they win over the event's). `NewGame` refuses a site id
+`CheckID` refuses too.
 
 A `Bonus` with both `by` and `amount_from` is the stepped amount plus the
 named number. A resource written `{"from": "turns"}` takes its max and
@@ -517,4 +517,12 @@ rest). An ending's `why` is one of the `Reason*` values: the author words'
 reasons as released, plus the old conditions' own. `count` starts a host
 round count for the status, whose running out it hears as `lapsed`: "ten
 rounds from when it was given". An offer's `says` is the sentence its
-chooser reads. A filled hole is held to its fact's values (`Values`).
+chooser reads. A filled hole is held to its fact's values (`Values`); an
+unfilled `"$hole"` is let through, so a Go value with one round-trips.
+
+`Rulebook()` is the rulebook's statuses as Go values. Raging is given
+with `damage_bonus` and lasts a `count` of ten rounds; improved critical
+with `crit_from`; blade ward and commanded with `turn_ends`, which sizes
+their `turns`. Guiding bolt, sanctuary and commanded stack, and end on
+`given` of their own name by the same giver (`recast`), which is the old
+replace-by-caster.

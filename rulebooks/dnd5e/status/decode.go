@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
@@ -94,7 +95,8 @@ func (a amountData) MarshalJSON() ([]byte, error) {
 //
 // It fails on a field no part has, on a value a closed fact or field
 // cannot take (see [Values]; a hole filled with "poisn" for a damage type
-// is refused here, so [Game.Give] refuses it too), on a do with a missing or unknown kind,
+// is refused here, so [Game.Give] refuses it too; a hole not yet filled,
+// "$type", is let through, as a Go value's encoding still holds it), on a do with a missing or unknown kind,
 // on an event or fact name this package does not have (a "when" may also
 // name one of the status's own resources, and anything at all under
 // "from"), and on whatever [effects.Status.Check] refuses. The status it
@@ -284,7 +286,8 @@ var leafReasons = map[effects.Value]bool{
 
 // valueSets are the facts and kind fields whose values are a closed set,
 // by the name of the set. A value outside its set is refused; an empty
-// value (a hole standing in, in the whole-set check) is let through.
+// value (a hole standing in, in the whole-set check) and an unfilled hole
+// ("$type") are let through.
 var (
 	damageTypes = wordSet(Acid, Bludgeoning, Cold, Fire, Force, Lightning, Necrotic, Piercing, Poison, Psychic,
 		Radiant, Slashing, Thunder)
@@ -315,6 +318,9 @@ func Values(fact effects.Facet) ([]effects.Value, bool) {
 	return slices.Sorted(maps.Keys(set)), true
 }
 
+// open is a value no set holds it to: empty, or an unfilled "$" hole.
+func open(v effects.Value) bool { return v == "" || strings.HasPrefix(string(v), "$") }
+
 // checkValues refuses a when value its fact cannot take.
 func checkValues(whens []effects.When) error {
 	for _, when := range whens {
@@ -324,7 +330,7 @@ func checkValues(whens []effects.When) error {
 				continue
 			}
 			for _, v := range when[facet] {
-				if v != "" && !set[v] {
+				if !open(v) && !set[v] {
 					return fmt.Errorf("%q cannot be %q", facet, v)
 				}
 			}
@@ -336,7 +342,7 @@ func checkValues(whens []effects.When) error {
 // checkDoValues refuses a kind field written with a value outside its set.
 func checkDoValues(d Do) error {
 	one := func(field string, v effects.Value, set map[effects.Value]bool) error {
-		if v != "" && !set[v] {
+		if !open(v) && !set[v] {
 			return fmt.Errorf("%s cannot be %q", field, v)
 		}
 		return nil

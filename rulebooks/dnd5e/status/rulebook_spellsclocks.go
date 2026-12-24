@@ -25,16 +25,30 @@ import (
 // spellsclocksRests is the two endings every one of these has: a short
 // rest and a long rest.
 var spellsclocksRests = []effects.Ending{
-	{On: []effects.Subject{ShortRest}},
-	{On: []effects.Subject{LongRest}},
+	{On: []effects.Subject{ShortRest}, Why: ReasonRested},
+	{On: []effects.Subject{LongRest}, Why: ReasonRested},
 }
 
 // spellsclocksEnds is the fight's end and any rest, the endings these share,
 // with extra endings first.
 func spellsclocksEnds(extra ...effects.Ending) []effects.Ending {
 	out := append([]effects.Ending{}, extra...)
-	out = append(out, effects.Ending{On: []effects.Subject{FightEnd}})
+	out = append(out, effects.Ending{On: []effects.Subject{FightEnd}, Why: ReasonFightEnded})
 	return append(out, spellsclocksRests...)
+}
+
+// spellsclocksRecast is the ending that makes a status replace by giver:
+// held under Stack, so two givers' stand side by side, it ends when the
+// same giver gives another of name ([Given] is heard before the new one
+// lands, with FacetStatus and FacetGiver; "$giver" is this one's giver).
+// That is the old address of member, ref and caster: a same-caster recast
+// replaced, another caster's stood beside it.
+func spellsclocksRecast(name string) effects.Ending {
+	return effects.Ending{
+		Name: "recast", On: []effects.Subject{Given},
+		When: []effects.When{{FacetStatus: {effects.Value(name)}, FacetGiver: {"$" + GiverHole}}},
+		Why:  ReasonRecast,
+	}
 }
 
 // spellsclocksDrain is a change that drains one of resource.
@@ -51,9 +65,9 @@ func spellsclocksDrain(resource string) pools.Change {
 // "A weapon attack" is read from how the damage arrived: by an attack roll
 // with a weapon (the old frame's roll kind and weapon pool), never from the
 // component's stamp. A save's damage and a spell attack are not warded. The
-// old count came from content ({"turn_ends":2}, spells/cast.go
-// BladeWardTurnEnds); a Go value cannot hold a per-giving number in a
-// pool's max, so the two is written here (it would be "turn_ends").
+// count is the number "turn_ends" given with it (the content's
+// {"turn_ends":2}, spells/cast.go BladeWardTurnEnds): its "turns" pool is
+// sized by the giving ([Game.Give]), and a giving without it is refused.
 var spellsclocksBladeWard = Status{
 	Name:   "blade_ward",
 	Title:  "Blade Ward",
@@ -62,7 +76,7 @@ var spellsclocksBladeWard = Status{
 	// character.onConditionApplied) and Blade Ward names no source, so a
 	// second ward replaces the first.
 	Again:         effects.Replace,
-	Resources:     pools.Pool{"turns": {Max: 2, Have: 2}},
+	Resources:     pools.Pool{"turns": {From: NumberTurnEnds}},
 	EndsWhenEmpty: []string{"turns"},
 	Ends:          spellsclocksEnds(),
 	Effects: []Effect{
@@ -120,7 +134,7 @@ var spellsclocksViciousMockery = Status{
 	Again:         effects.Replace,
 	Resources:     pools.Pool{"uses": {Max: 1, Have: 1}},
 	EndsWhenEmpty: []string{"uses"},
-	Ends:          spellsclocksEnds(effects.Ending{On: []effects.Subject{TurnEnd}}),
+	Ends:          spellsclocksEnds(effects.Ending{On: []effects.Subject{TurnEnd}, Why: ReasonExpired}),
 	Effects: []Effect{{
 		Name: "disadvantage", On: []effects.Subject{Attack},
 		Change: spellsclocksDrain("uses"),
@@ -144,12 +158,12 @@ var spellsclocksGuidingBolt = Status{
 	Detail: "The next attack roll against the lit creature has advantage.",
 	// The old address is member, ref and caster (guiding_bolt.go
 	// ConditionAddress): two casters' bolts stand side by side and each
-	// spends itself. Stack keeps both. A same-caster recast replaced the
-	// old one; the leaf has no "replace by giver", so here it stacks.
+	// spends itself. Stack keeps both; a same-caster recast replaces the
+	// old one through its recast ending (spellsclocksRecast).
 	Again:         effects.Stack,
 	Resources:     pools.Pool{"uses": {Max: 1, Have: 1}, "turns": {Max: 2, Have: 2}},
 	EndsWhenEmpty: []string{"uses", "turns"},
-	Ends:          spellsclocksEnds(),
+	Ends:          spellsclocksEnds(spellsclocksRecast("guiding_bolt")),
 	Effects: []Effect{
 		{
 			Name: "advantage", On: []effects.Subject{Attacked},
@@ -214,11 +228,9 @@ var spellsclocksShillelagh = Status{
 // does not hold, as the old condition did not).
 //
 // The DC is the caster's spell save DC when the ward landed, which the old
-// ward stored and refused to read when it was zero. A Go value cannot hold
-// a per-giving number, so the save reads the number "save_dc", given with
-// the ward: the numbers [Fill] reads are to include the ones filled at the
-// giving. [Fill] refuses the save when it is missing, as the old
-// WardSaveDC refused a ward without one.
+// ward stored and refused to read when it was zero. The save reads the
+// number "save_dc" given with the ward ([FillFor]), and refuses when it is
+// missing, as the old WardSaveDC refused a ward without one.
 //
 // Departs from 5e as the old code does: there is no retarget (RAW lets the
 // attacker choose a new target; resolution loses the attack); the
@@ -234,6 +246,7 @@ var spellsclocksSanctuary = Status{
 	// casters' wards both stand and both ask. Stack.
 	Again: effects.Stack,
 	Ends: append([]effects.Ending{
+		spellsclocksRecast("sanctuary"),
 		{Name: "attacks", On: []effects.Subject{DeclaresAttack}},
 		{Name: "casts harm", On: []effects.Subject{Cast}, When: []effects.When{{FacetHarms: {Yes}}}},
 	}, spellsclocksRests...),
@@ -288,20 +301,22 @@ var spellsclocksSanctuaryImmune = Status{
 // spellsclocksCommanded is Command's compulsion on the creature that
 // failed its save: whoever drives its turn reads the word ($word) and the
 // caster it is measured from ($giver). It lasts to its own first turn end
-// (the content's one, spells/cast.go CommandTurnEnds, written here since a
-// Go value cannot hold a per-giving number in a pool's max; it would be
-// "turn_ends"), the fight, or a rest.
+// (the number "turn_ends" given with it, the content's one, spells/cast.go
+// CommandTurnEnds: its "turns" pool is sized by the giving, [Game.Give]),
+// the fight, or a rest.
 var spellsclocksCommanded = Status{
 	Name:   "commanded",
 	Title:  "Commanded",
 	Detail: "On your next turn you are compelled to obey the word you were commanded, and that turn ends with it. The compulsion ends at the end of that turn.",
 	// The old address is member, ref and caster (commanded.go
 	// ConditionAddress): two casters' commands stand side by side, each on
-	// its own clock, and the first given drives the turn (CompelledBy).
+	// its own clock, and the first given drives the turn (CompelledBy). A
+	// same-caster command replaced the old one; its recast ending does
+	// that here (spellsclocksRecast).
 	Again:         effects.Stack,
-	Resources:     pools.Pool{"turns": {Max: 1, Have: 1}},
+	Resources:     pools.Pool{"turns": {From: NumberTurnEnds}},
 	EndsWhenEmpty: []string{"turns"},
-	Ends:          spellsclocksEnds(),
+	Ends:          spellsclocksEnds(spellsclocksRecast("commanded")),
 	Effects: []Effect{
 		{Name: "word", On: []effects.Subject{Sheet}, Do: []Do{Compelled{Word: "$word", By: "$giver"}}},
 		{Name: "clock", On: []effects.Subject{TurnEnd}, Change: spellsclocksDrain("turns")},

@@ -500,8 +500,20 @@ const (
 	// die (12 for a greataxe's 1d12; a versatile weapon's die as wielded).
 	// Brutal critical reads it through Bonus.DieFrom. The courier leaves it
 	// out when the attack has no weapon die, so a status that names it
-	// without "?" refuses there.
+	// refuses there.
 	NumberWeaponDie = "weapon_die"
+	// NumberDamageBonus is raging's damage bonus, given with the status:
+	// the rage feature's level table (2, 3 at 9th, 4 at 16th), or an NPC or
+	// item rage's fixed number. Raging's Bonus reads it through AmountFrom.
+	NumberDamageBonus = "damage_bonus"
+	// NumberCritFrom is the lowest d20 that is a critical hit, given with
+	// improved critical (19; 18 for Superior Critical). Its CritRange reads
+	// it through FromNumber.
+	NumberCritFrom = "crit_from"
+	// NumberTurnEnds is how many of its holder's turn ends a status given
+	// for a count of them lasts (blade ward's 2, commanded's 1): its "turns"
+	// resource is sized by it at [Game.Give] (pools.Resource.From).
+	NumberTurnEnds = "turn_ends"
 )
 
 // Why a status ended, beyond the leaf's own reasons: the value an ending's
@@ -538,7 +550,9 @@ const (
 	// ReasonDeparted is the holder leaving the run (resolution's
 	// DepartedReason).
 	ReasonDeparted effects.Value = "departed"
-	// ReasonRecast is concentration displaced by a new casting.
+	// ReasonRecast is a status displaced by a new casting: concentration
+	// by another spell, or a spell's status by the same caster casting it
+	// again on the same creature.
 	ReasonRecast effects.Value = "recast"
 	// ReasonMembersEmpty is concentration whose last linked status is gone.
 	ReasonMembersEmpty effects.Value = "members_empty"

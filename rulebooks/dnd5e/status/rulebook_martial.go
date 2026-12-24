@@ -5,7 +5,6 @@ package status
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
-	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 )
 
 // The barbarian, monk, rogue and champion features, written as data: what
@@ -33,11 +32,18 @@ import (
 // It ends at its holder's turn end when the holder has neither attacked nor
 // been damaged since its last one, but the turn end it was entered on is
 // never checked (Grace; the house rule of 2026-08-27, against RAW 2014). It
-// ends after ten rounds: the "rounds" pool is drained at each of its holder's
-// turn ends, the first included, so it empties at the tenth turn end, which
-// is the turn end of the round the old anchor reached ten rounds in. It ends
-// when its holder drops to 0 hit points, at any rest, and when the fight
-// ends.
+// ends ten world rounds after it is given: on [effects.Taken] it starts a
+// [Count] called "rage" of ten rounds, which the host keeps, in or out of a
+// fight, and fires back as [Lapsed]. It ends when its holder drops to 0 hit
+// points, at any rest, and when the fight ends. Each ending carries the old
+// reason as its Why: no_combat_activity, expired (the old
+// "duration_expired"), dropped_to_zero ("unconscious"), rested ("rest") and
+// fight_ended ("combat_ended").
+//
+// The damage bonus is the number "damage_bonus" given with it
+// ([FillFor]): every giving supplies it, the rage feature from its level
+// table (2, 3 at 9th, 4 at 16th), an NPC or item rage its fixed number. A
+// giving without it is refused when the bonus is read.
 //
 // Departures from 5e kept from the old code: the first turn end is not
 // checked; the activity check reads any attack the holder makes, hit or miss
@@ -47,50 +53,32 @@ import (
 // used in melee with Strength gets it.
 //
 // What the old code does that this status cannot:
-//   - the ten rounds were counted from the round the rage was anchored in,
-//     so a turn end the rage never heard still counted; here only the turn
-//     ends it hears count (resolution's [Lapsed] could carry a round count,
-//     but no word starts one);
 //   - a round going backwards (the clock reset under it) ended the rage
 //     with "clock_reset"; nothing here reads the round, so that ending is
 //     gone. A fight ending still ends it (FightEnd);
-//   - the old reasons ("no_combat_activity", "duration_expired",
-//     "unconscious", "rest", "combat_ended") are two here: Emptied for the
-//     ten rounds, ByRule for every other;
 //   - the activity check counted only positive damage applied to the holder;
-//     here any Hurt the holder hears keeps the rage, whatever it comes to;
-//   - the fixed damage bonus (bindings {"damage_bonus": {"fixed": n}}, used
-//     by the NPC and item rages in session and resolution) is not here: a Go
-//     value cannot hold a hole in Bonus.Amount, and Fill reads no number
-//     from a giving's With. Only the barbarian-level steps are written.
-//     Once Fill reads the numbers filled at the giving, the shape is one
-//     Bonus{AmountFrom: "damage_bonus"} with every giving filling
-//     damage_bonus (the rage feature from its level table, an NPC or item
-//     its fixed number). A Bonus cannot say "this number when given, else
-//     the steps": Fill adds AmountFrom first and By then overwrites Amount,
-//     and a missing number fails the fill.
+//     here any Hurt the holder hears keeps the rage, whatever it comes to.
 var martialRaging = Status{
 	Name:  "raging",
 	Title: "Raging",
 	Detail: "Adds your rage damage bonus to melee weapon attacks that use Strength. Also grants advantage on " +
 		"Strength-based skill checks and Strength saving throws, and resistance to bludgeoning, piercing, and slashing damage.",
-	Again:         effects.Ignore,
-	Resources:     pools.Pool{"rounds": {Max: 10, Have: 10}},
-	EndsWhenEmpty: []string{"rounds"},
+	Again: effects.Ignore,
 	Ends: []effects.Ending{
+		{Name: "ten rounds", On: []effects.Subject{Lapsed}, When: []effects.When{{FacetCount: {"rage"}}}, Why: ReasonExpired},
 		{
-			Name: "no combat activity", On: []effects.Subject{TurnEnd},
+			Name: "no combat activity", On: []effects.Subject{TurnEnd}, Why: ReasonNoCombatActivity,
 			Unless: []effects.Subject{Attack, Hurt}, Grace: true,
 		},
-		{On: []effects.Subject{DroppedToZero}},
-		{On: []effects.Subject{ShortRest}},
-		{On: []effects.Subject{LongRest}},
-		{On: []effects.Subject{FightEnd}},
+		{On: []effects.Subject{DroppedToZero}, Why: ReasonDroppedToZero},
+		{On: []effects.Subject{ShortRest}, Why: ReasonRested},
+		{On: []effects.Subject{LongRest}, Why: ReasonRested},
+		{On: []effects.Subject{FightEnd}, Why: ReasonFightEnded},
 	},
 	Effects: []Effect{
 		{
-			Name: "a round", On: []effects.Subject{TurnEnd},
-			Change: pools.Change{Drain: map[string]pools.Amount{"rounds": {N: 1}}},
+			Name: "rages", On: []effects.Subject{effects.Taken},
+			Do: []Do{Count{Name: "rage", Rounds: 10}},
 		},
 		{
 			Name: "strong", On: []effects.Subject{Check, Save},
@@ -100,7 +88,7 @@ var martialRaging = Status{
 		{
 			Name: "hits harder", On: []effects.Subject{Damage},
 			When: []effects.When{{FacetReach: {Melee}, FacetWeapon: {Yes}, FacetAbility: {Str}}},
-			Do:   []Do{Bonus{By: &Steps{Number: "barbarian_level", Amount: map[int]int{1: 2, 9: 3, 16: 4}}}},
+			Do:   []Do{Bonus{AmountFrom: NumberDamageBonus}},
 		},
 		{
 			Name: "shrugs it off", On: []effects.Subject{Damaged},
@@ -133,7 +121,7 @@ var martialBrutalCritical = Status{
 		Name: "extra dice", On: []effects.Subject{Damage},
 		When: []effects.When{{FacetWeapon: {Yes}, FacetCritical: {Yes}}},
 		Do: []Do{Bonus{
-			DieFrom: "weapon_die",
+			DieFrom: NumberWeaponDie,
 			By:      &Steps{Number: "barbarian_level", Count: map[int]int{9: 1, 13: 2, 17: 3}},
 			NoCrit:  true,
 		}},
@@ -158,9 +146,9 @@ var martialRecklessAttack = Status{
 	Detail: "A reckless creature's melee attacks other than opportunity attacks have advantage until its next turn, and attacks against it have advantage.",
 	Again:  effects.Ignore,
 	Ends: []effects.Ending{
-		{On: []effects.Subject{TurnStart}},
-		{On: []effects.Subject{ShortRest}},
-		{On: []effects.Subject{LongRest}},
+		{On: []effects.Subject{TurnStart}, Why: ReasonNextTurn},
+		{On: []effects.Subject{ShortRest}, Why: ReasonRested},
+		{On: []effects.Subject{LongRest}, Why: ReasonRested},
 	},
 	Effects: []Effect{
 		{
@@ -214,11 +202,9 @@ var martialUnarmoredDefense = Status{
 // roll its holder makes, spell attacks included (attack_roll_rule.go reads
 // only that the roll is an attack); 5e says weapon attacks.
 //
-// The old config's "threshold" (18 for Superior Critical) is not here: a Go
-// value cannot hold a hole in CritRange.From. Nothing in the rulebook gives
-// it with a threshold today, and the old default, 19, is what is written.
-// Giving it as a number ("crit_from") needs a CritRange field naming a
-// number and a Fill case for it; CritRange has neither today.
+// The threshold is the number "crit_from" given with it ([FillFor]): the
+// feature gives 19, Superior Critical 18 (the old config's "threshold").
+// A giving without it is refused when the range is read.
 var martialImprovedCritical = Status{
 	Name:   "improved_critical",
 	Title:  "Improved Critical",
@@ -226,7 +212,7 @@ var martialImprovedCritical = Status{
 	Again:  effects.Ignore,
 	Effects: []Effect{{
 		Name: "keen", On: []effects.Subject{Attack},
-		Do: []Do{CritRange{From: 19}},
+		Do: []Do{CritRange{FromNumber: NumberCritFrom}},
 	}},
 }
 
