@@ -219,6 +219,17 @@ const standardOpportunityAttackDetail = "Use your reaction to make one melee att
 // One departure from the old code: an unknown sight let the old trigger
 // through ("not known unseen"), where here a missing FacetSeen depends and
 // nothing is offered (law 9).
+//
+// The swing is melee only and is an opportunity attack ([MakeAttack] Reach
+// melee, Opportunity), so its Attack carries "opportunity: yes" and
+// reckless attack's advantage, which reads "opportunity: no", stays off it.
+//
+// Every combatant holds it. The old opportunity attack was a free reaction
+// every combatant carried with no giving (conditions/holds.go
+// FreeReactions); here it is a status like any other, so it must be given
+// to each creature as it is created, with nothing (it has no holes). The
+// session's creation of a combatant owns that giving; nothing in this
+// package gives it.
 var standardOpportunityAttack = Status{
 	Name:   "opportunity_attack",
 	Title:  "Opportunity Attack",
@@ -234,7 +245,7 @@ var standardOpportunityAttack = Status{
 		{
 			Name: "takes it", On: []effects.Subject{Choice},
 			When: []effects.When{{FacetFor: {"opportunity attack"}, FacetChoice: {Yes}}},
-			Do:   []Do{MakeAttack{To: "target"}},
+			Do:   []Do{MakeAttack{To: "target", Reach: Melee, Opportunity: true}},
 		},
 	},
 }

@@ -60,9 +60,9 @@ func newCompileStatusBench(r *require.Assertions, authored ...compileStatusAutho
 		b.out[a.id] = out
 		maps.Copy(site, out.Site)
 	}
-	g, err := status.NewGame(&status.GameInput{Site: site})
+	g, err := status.RulebookGame().WithSite(site)
 	r.NoError(err)
-	r.Empty(g.Check())
+	// Each output was checked against the rulebook by CompileStatus.
 	b.game = g
 	return b
 }

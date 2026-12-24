@@ -76,30 +76,41 @@ func (s *SpellsclocksSuite) TestShillelaghRecastReplaces() {
 	s.Equal("off_hand", held[0].Given["slot"])
 }
 
-// warded is a creature holding cleric-a's sanctuary.
+// warded is a creature holding cleric-a's sanctuary, cast at DC 13.
 func (s *SpellsclocksSuite) warded() status.Held {
-	return s.hold(refs.Conditions.Sanctuary().ID, map[string]any{"giver": "cleric-a"})
+	return s.hold(refs.Conditions.Sanctuary().ID, map[string]any{"giver": "cleric-a", status.NumberCasterSaveDC: 13})
 }
 
-// wardSave is the save sanctuary asks of an attacker, filled with numbers.
-// The ward hears an attack as attacked and a spell as targeted.
+// wardSave is the save each ward held asks of an attacker, filled as the
+// courier fills it ([status.FillFor]): from the ward's giving, over the
+// event's numbers. The ward hears an attack as attacked and a spell as
+// targeted.
 func (s *SpellsclocksSuite) wardSave(held status.Held, on effects.Subject, f facts, numbers map[string]int) ([]status.Do, error) {
-	return status.Fill(asked(held, event(on, f)), numbers)
+	var out []status.Do
+	for _, st := range held {
+		dos, err := status.FillFor(st, asked(status.Held{st}, event(on, f)), numbers)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, dos...)
+	}
+	return out, nil
 }
 
 // Ports Sanctuary TestWardSaveDCIsTheWardsOwn: whoever targets the ward
 // with an attack saves with Wisdom against the ward's DC.
 func (s *SpellsclocksSuite) TestSanctuaryAsksTheAttackerToSave() {
-	dos, err := s.wardSave(s.warded(), status.Attacked, facts{status.FacetAttacker: "goblin-1"}, map[string]int{"save_dc": 13})
+	dos, err := s.wardSave(s.warded(), status.Attacked, facts{status.FacetAttacker: "goblin-1"}, map[string]int{status.NumberSaveDC: 11})
 	s.Require().NoError(err)
-	s.Equal([]status.Do{status.AskSave{To: "attacker", Ability: status.Wis, DC: 13, For: "sanctuary"}}, dos)
+	s.Equal([]status.Do{status.AskSave{To: "attacker", Ability: status.Wis, DC: 13, For: "sanctuary"}}, dos,
+		"the caster's 13, never the warded creature's own 11 on the event")
 }
 
 // A harmful spell asks the save too, whether it is rolled or saved; a
 // spell that harms nobody does not.
 func (s *SpellsclocksSuite) TestSanctuaryWardsAgainstHarmfulSpells() {
 	harm := facts{status.FacetAttacker: "goblin-1", status.FacetBy: status.BySave, status.FacetSpell: "sacred-flame", status.FacetHarms: status.Yes}
-	dos, err := s.wardSave(s.warded(), status.Targeted, harm, map[string]int{"save_dc": 13})
+	dos, err := s.wardSave(s.warded(), status.Targeted, harm, nil)
 	s.Require().NoError(err)
 	s.Equal([]status.Do{status.AskSave{To: "attacker", Ability: status.Wis, DC: 13, For: "sanctuary"}}, dos)
 
@@ -108,12 +119,16 @@ func (s *SpellsclocksSuite) TestSanctuaryWardsAgainstHarmfulSpells() {
 }
 
 // Ports Sanctuary TestRefusesAWardWithNoSaveDC and
-// TestAWardStoredWithoutADCLoadsButRefusesItsDC: a ward with no DC to read
-// refuses its save rather than ask one nobody can fail; it still loads.
+// TestAWardStoredWithoutADCLoadsButRefusesItsDC: a ward given without its
+// caster's DC is refused at the giving, never left to read the warded
+// creature's own; a ward given with it keeps it through a save and a load.
 func (s *SpellsclocksSuite) TestSanctuaryWithoutADCRefusesItsSave() {
+	_, err := s.game.Give(&status.GiveInput{ID: refs.Conditions.Sanctuary().ID, With: map[string]any{"giver": "cleric-a"}})
+	s.ErrorContains(err, `reads "caster_save_dc", which only its giving supplies`)
 	held := s.reload(s.warded())
-	_, err := s.wardSave(held, status.Attacked, nil, nil)
-	s.EqualError(err, `no number called "save_dc"`)
+	dos, err := s.wardSave(held, status.Attacked, nil, map[string]int{status.NumberSaveDC: 11})
+	s.Require().NoError(err)
+	s.Equal(13, dos[0].(status.AskSave).DC, "kept through a save and a load")
 }
 
 // On a failed save the attack or spell is lost; a passed one goes on.
@@ -141,11 +156,13 @@ func (s *SpellsclocksSuite) TestSanctuaryBreaksWhenItsHolderAttacksOrHarms() {
 
 // Two casters' wards both stand, and an attacker saves against each.
 func (s *SpellsclocksSuite) TestSanctuaryFromTwoCastersAsksTwoSaves() {
-	_, held, _ := took(s.T(), s.warded(), given(s.T(), s.game, refs.Conditions.Sanctuary().ID, map[string]any{"giver": "cleric-b"}))
-	dos, err := s.wardSave(held, status.Attacked, nil, map[string]int{"save_dc": 13})
+	_, held, _ := took(s.T(), s.warded(), given(s.T(), s.game, refs.Conditions.Sanctuary().ID, map[string]any{"giver": "cleric-b", status.NumberCasterSaveDC: 15}))
+	dos, err := s.wardSave(held, status.Attacked, nil, nil)
 	s.Require().NoError(err)
 	save := status.AskSave{To: "attacker", Ability: status.Wis, DC: 13, For: "sanctuary"}
-	s.Equal([]status.Do{save, save}, dos)
+	other := save
+	other.DC = 15
+	s.Equal([]status.Do{save, other}, dos, "each against its own caster's DC")
 }
 
 // Ports Sanctuary TestRoundTripAndDisplay (its round trip) and
@@ -155,7 +172,7 @@ func (s *SpellsclocksSuite) TestSanctuaryRoundTripsAndEndsOnALongRest() {
 	held[0].Link = "sanctuary#1"
 	held = s.reload(held)
 	s.Equal("sanctuary#1", held[0].Link)
-	s.Equal(map[string]any{"giver": "cleric-a"}, held[0].Given)
+	s.Equal(map[string]any{"giver": "cleric-a", status.NumberCasterSaveDC: 13}, held[0].Given)
 	_, held, gone := s.hear(held, status.LongRest, nil)
 	s.Empty(held)
 	s.Equal([]effects.Gone{{Status: refs.Conditions.Sanctuary().ID, Link: "sanctuary#1", Why: status.ReasonRested}}, gone)

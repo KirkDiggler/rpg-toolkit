@@ -545,5 +545,31 @@ world time); halved to nothing it lapses at once with `halved` yes.
 `one_at_a_time` gives the keeper a `group-<name>` status, again replace:
 a second of the group by the same keeper ends the first and everything on
 its link. A count of turns ends on the turn end that takes the last, with
-the word's reason. `turns_halve_when_given` is still a gap, waiting on a
-halving amount in the leaf's pools.
+the word's reason. `turns_halve_when_given` is deferred: held back and
+unused, it stays a gap until a use case brings a halving amount to the
+leaf's pools. `caster_save_dc` is sanctuary's caster's DC, given only;
+a giving that lacks a given-only number its status reads (`caster_save_dc`,
+`damage_bonus`, `crit_from`) is refused.
+
+`concentrating` is a rulebook status: one at a time, a save on `hurt`
+against 10 or half the damage, ending on a failure, on dropping to zero
+and once its link is empty, and ending its link as it goes. The castings
+of the concentration spells give it, and `CompileStatus` applies the
+rulebook's, never its own. `RulebookGame()` is the rulebook's game built
+once; `WithSite` joins a site's statuses to it. A `strike` may carry
+`reach` and `opportunity`: the opportunity attack swings melee, as an
+opportunity attack.
+
+**Host readers (round 8, C0).** `host.go` is what a host reads of what a
+creature holds, without owning a rule. By id, with no game: `Find(saved, id)`
+(the first held status with that id; its `Link` and `With` carry the rest,
+so it replaces `HoldsRef` and the concentration query), `FreeReactions()`
+(`[{ID: "opportunity_attack"}]`) and `StatusNames()` (the rulebook's titles
+by id). By the rulebook's questions: `Game.LoadHeld(saved)` loads the held
+list, and `ReadSheet(held)` asks `can` (move, act, notice, speak),
+`appearance`, `sheet`, `initiative` and `max_hit_points` and returns
+`Cannot`, `Seen`, `Compelled`, and the initiative and hit-point bonuses as
+`[]Sourced{Status, Title, Amount}`. An answer that depends on a fact is an
+error: a sheet question has none to give. An attack on a holder that goes
+ahead is heard by it as `attack_proceeds`, after the attacker's `attack`;
+guiding bolt spends there, so a warded attack keeps the glow.

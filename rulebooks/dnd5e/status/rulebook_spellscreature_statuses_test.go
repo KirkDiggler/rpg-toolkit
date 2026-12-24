@@ -49,7 +49,7 @@ package status_test
 // | guided_test.go TestALongRestTakesIt, TestSomebodyElsesLongRestLeavesIt | ported: TestRestsEndTheDice; another's rest is the courier's routing |
 // | guided_test.go TestApplyingTwiceIsRefused | ported: TestGivenAgainReplaces (Again Replace, not a refusal) |
 // | guided_test.go TestRequiresRecipientCasterAndCanonicalSource, TestRoundTripsThroughJSON, TestTheFactoryBuildsItFromItsCounterpartKey, TestTheFactoryRefusesAWrongSourceSpell | machinery: constructor, saved shape and factory |
-// | offer_descriptions_test.go TestInspiredGuidedResistanceOffersDescribed (three suites) | not at the status level: an Offer carries no description (a gap, reported); the status's Detail is asserted in TestTitlesAndDetails |
+// | offer_descriptions_test.go TestInspiredGuidedResistanceOffersDescribed (three suites) | ported: each Offer carries its Says (TestGuidedOffersAfterTheHoldersCheck, TestResistanceOffersAfterTheHoldersSave, TestInspiredOffersOnAttacksAndChecksNotSaves, TestOffersComeInTheOrderGiven); inspired's names attack rolls and ability checks, both of which it fires on |
 // | resistance_test.go (every test) | mirrored as guided's, for saves: TestResistanceOffersAfterTheHoldersSave, TestResistanceIsSpentOnlyWhenTaken, TestRestsEndTheDice, TestGivenAgainReplaces; the same tests go to the courier or machinery as guided's |
 // | inspired_test.go TestItOffersOnTheHoldersOwnRoll | ported: TestInspiredOffersOnAttacksAndChecksNotSaves |
 // | inspired_test.go TestItOffersNothingOnSomebodyElsesRoll | courier: routing of Rolled |
@@ -379,7 +379,7 @@ func (s *SpellscreatureSuite) TestResistanceIsSpentOnlyWhenTaken() {
 
 func (s *SpellscreatureSuite) TestInspiredOffersOnAttacksAndChecksNotSaves() {
 	fighter := status.Held{s.inspired()}
-	offer := []status.Do{status.Offer{To: "holder", For: spellscreatureBardicDie, Says: "Add your Bardic Inspiration die to this attack roll. The die is spent when you take it."}}
+	offer := []status.Do{status.Offer{To: "holder", For: spellscreatureBardicDie, Says: "Add your Bardic Inspiration die to this attack roll or ability check. The die is spent when you take it."}}
 	s.Equal(offer, asked(fighter, spellscreatureRolled(status.RollAttack)))
 	s.Equal(offer, asked(fighter, spellscreatureRolled(status.RollCheck)))
 	s.Empty(asked(fighter, spellscreatureRolled(status.RollSave)), "the old code does not yet offer on saves")
@@ -463,10 +463,10 @@ func (s *SpellscreatureSuite) TestOffersComeInTheOrderGiven() {
 	check := spellscreatureRolled(status.RollCheck)
 	s.Equal([]status.Do{
 		status.Offer{To: "holder", For: spellscreatureGuidanceFor, Says: "Add your Guidance die to this ability check. The die is spent when you take it."},
-		status.Offer{To: "holder", For: spellscreatureBardicDie, Says: "Add your Bardic Inspiration die to this attack roll. The die is spent when you take it."},
+		status.Offer{To: "holder", For: spellscreatureBardicDie, Says: "Add your Bardic Inspiration die to this attack roll or ability check. The die is spent when you take it."},
 	}, asked(s.holding(guided, s.inspired()), check))
 	s.Equal([]status.Do{
-		status.Offer{To: "holder", For: spellscreatureBardicDie, Says: "Add your Bardic Inspiration die to this attack roll. The die is spent when you take it."},
+		status.Offer{To: "holder", For: spellscreatureBardicDie, Says: "Add your Bardic Inspiration die to this attack roll or ability check. The die is spent when you take it."},
 		status.Offer{To: "holder", For: spellscreatureGuidanceFor, Says: "Add your Guidance die to this ability check. The die is spent when you take it."},
 	}, asked(s.holding(s.inspired(), guided), check))
 }

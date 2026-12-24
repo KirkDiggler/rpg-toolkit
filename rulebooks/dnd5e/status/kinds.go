@@ -202,10 +202,21 @@ type Offer struct {
 }
 
 // MakeAttack is a step: the holder attacks someone. To is a part the event
-// names. The courier carries it out with the holder's own weapon. Its kind
-// is "strike".
+// names. Its kind is "strike".
+//
+// The courier's contract: it carries the attack out with the holder's own
+// weapon, as one attack outside the turn's attacks. Reach, when set
+// ("melee" or "ranged", the FacetReach values), is how the swing must
+// reach: [Melee] allows only a melee attack (a melee weapon, or unarmed
+// when none is wielded), and a holder that cannot make one makes none.
+// Opportunity marks an opportunity attack. The [Attack] and [Attacked]
+// events of that swing carry FacetReach as the swing reaches and
+// FacetOpportunity Yes when Opportunity is set and No otherwise, so a
+// status that reads "opportunity: no" (reckless attack) leaves it alone.
 type MakeAttack struct {
-	To string `json:"to,omitempty"`
+	To          string        `json:"to,omitempty"`
+	Reach       effects.Value `json:"reach,omitempty"`
+	Opportunity bool          `json:"opportunity,omitempty"`
 }
 
 // DealDamage is a step: deal Amount damage, plus Dice rolled when it is

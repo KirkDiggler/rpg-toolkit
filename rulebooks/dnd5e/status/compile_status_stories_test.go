@@ -366,11 +366,12 @@ func (s *CompileStatusStoriesSuite) TestCurseLiftedByARulebookCondition() {
 }
 
 func (s *CompileStatusStoriesSuite) TestAnAntidoteThatHoldsNothingStillCures() {
-	cure := `{"name":"Cursed","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_when_given":"antidote"}],"again":"ignored"}`
-	b := s.bench(compileStatusAuthored{id: "poisoned", doc: cure}, compileStatusAuthored{id: "antidote", doc: antidote})
+	b := s.bench(compileStatusAuthored{id: "antidote", doc: antidote})
 	b.give("Alice", "Alice", "poisoned")
+	s.Equal([]string{"poisoned"}, b.names("Alice"), "the rulebook's poisoned")
 	b.give("Alice", "Alice", "antidote")
-	s.Equal([]string{"antidote"}, b.names("Alice"), "being given the antidote cures; the antidote is a mark")
+	s.NotContains(b.names("Alice"), "poisoned", "being given the antidote cures")
+	s.Equal(status.ReasonCured, b.whys("Alice")["poisoned"])
 }
 
 func (s *CompileStatusStoriesSuite) TestKathyKeepsABlessingUpForAlice() {

@@ -356,6 +356,8 @@ func checkDoValues(d Do) error {
 		return one("ability", d.Ability, abilitySet)
 	case Mode:
 		return one("toward", d.Toward, wordSet(ModeAdvantage, ModeDisadvantage))
+	case MakeAttack:
+		return one("reach", d.Reach, closedFacts[FacetReach])
 	case Use:
 		for _, a := range d.Ability {
 			if err := one("ability", a, abilitySet); err != nil {

@@ -21,7 +21,7 @@
 //	| ViciousMockery TestTheFactoryRefusesAnUnattributedInsult | courier: the courier fills $giver itself when a status gives another (GiverHole); vicious mockery reads no giver, so a giving without one is not refused here. Gap reported. |
 //	| GuidingBolt TestGuidingBoltCasterClockSurvivesReload, its ConditionStateChanged count | courier: publishing a changed pool count is the courier's; the count itself is asserted. |
 //	| Sanctuary TestRequiresWardAndCanonicalSource | machinery: the holder is whoever the status is given to, and a status stores no source ref. |
-//	| Sanctuary TestTheFactoryTakesTheDCFromConfig | courier: the DC is the number "save_dc" given with the ward, which Fill is to read from the giving; Fill's use of it is asserted. |
+//	| Sanctuary TestTheFactoryTakesTheDCFromConfig | courier: the DC is the number "caster_save_dc" given with the ward (refused at Give without it), which FillFor reads from the giving; asserted. |
 //	| Sanctuary TestApplyAndRemove | machinery: bus subscription and idempotent Remove. |
 //	| SanctuaryImmune TestRequiresRecipientAndOriginatingCaster | machinery: as Sanctuary TestRequiresWardAndCanonicalSource. |
 //	| SanctuaryImmune TestSomebodyElsesFightEndingLeavesIt | courier: FightEnd is fired only at the creatures in the fight that ended. |
@@ -152,7 +152,7 @@ func (s *SpellsclocksSuite) TestTheFightAndEveryRestEndThem() {
 		refs.Conditions.Shillelagh().ID:  {"slot": "main_hand", "item": "club", "ability": "wis"},
 		refs.Conditions.Commanded().ID:   {"giver": "cleric-1", "word": "flee", status.NumberTurnEnds: 1},
 		refs.Conditions.BladeWard().ID:   {status.NumberTurnEnds: 2},
-		refs.Conditions.Sanctuary().ID:   {"giver": "cleric-1"},
+		refs.Conditions.Sanctuary().ID:   {"giver": "cleric-1", status.NumberCasterSaveDC: 13},
 	}
 	for _, st := range rulebookFamily(s.T(), rulebookSpellsclocks) {
 		ends := []effects.Subject{status.FightEnd, status.ShortRest, status.LongRest}
@@ -178,7 +178,7 @@ func (s *SpellsclocksSuite) TestTheFightAndEveryRestEndThem() {
 func (s *SpellsclocksSuite) TestASameCasterRecastReplaces() {
 	for id, with := range map[string]map[string]any{
 		refs.Conditions.GuidingBolt().ID: {},
-		refs.Conditions.Sanctuary().ID:   {},
+		refs.Conditions.Sanctuary().ID:   {status.NumberCasterSaveDC: 13},
 		refs.Conditions.Commanded().ID:   {"word": "flee", status.NumberTurnEnds: 1},
 	} {
 		by := func(giver string) map[string]any {

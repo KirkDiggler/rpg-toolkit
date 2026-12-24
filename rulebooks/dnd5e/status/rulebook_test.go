@@ -4,6 +4,7 @@
 package status_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -113,8 +114,9 @@ var (
 		"opportunity_attack"}
 	rulebookStyles = []string{"fighting_style_archery", "fighting_style_defense", "fighting_style_dueling",
 		"fighting_style_great_weapon_fighting", "fighting_style_protection", "fighting_style_two_weapon_fighting"}
-	rulebookTraits = []string{"immunity", "vulnerability", "pack_tactics", "undead_fortitude", "nimble_escape"}
-	rulebookCleric = []string{"warding_flare", "wrath_of_the_storm"}
+	rulebookTraits        = []string{"immunity", "vulnerability", "pack_tactics", "undead_fortitude", "nimble_escape"}
+	rulebookCleric        = []string{"warding_flare", "wrath_of_the_storm"}
+	rulebookConcentration = []string{status.ConcentratingID}
 )
 
 // rulebookFamily is the rulebook's statuses called ids, in that order. It
@@ -139,7 +141,7 @@ func rulebookFamily(t *testing.T, ids []string) []status.Status {
 func (s *RulebookSuite) TestTheFamiliesAreTheRulebook() {
 	var all []string
 	for _, ids := range [][]string{rulebookStandard, rulebookTraits, rulebookMartial, rulebookStyles,
-		rulebookSpellscreature, rulebookSpellsclocks, rulebookCleric} {
+		rulebookSpellscreature, rulebookSpellsclocks, rulebookCleric, rulebookConcentration} {
 		all = append(all, ids...)
 	}
 	var names []string
@@ -147,4 +149,47 @@ func (s *RulebookSuite) TestTheFamiliesAreTheRulebook() {
 		names = append(names, st.Name)
 	}
 	s.Equal(names, all)
+}
+
+// Every status the rulebook names — an Apply's or an End's, a When on
+// FacetStatus, and the concentrating its spells' castings give under their
+// link (rulebook_spellscreature.go) — is a rulebook status, but for the
+// one a site writes: "antidote", which cures poisoned (an item's status,
+// the old PoisonedCure). A hole ("$giver") names no status.
+func (s *RulebookSuite) TestEveryNamedStatusIsInTheRulebook() {
+	have := map[string]bool{}
+	for _, st := range status.Rulebook() {
+		have[st.Name] = true
+	}
+	named := map[string]string{status.ConcentratingID: "the castings of bless, bane, shield of faith, faerie fire, divine favor, guidance, resistance and true strike"}
+	whens := func(at string, ws []effects.When) {
+		for _, w := range ws {
+			for _, v := range w[status.FacetStatus] {
+				named[string(v)] = at
+			}
+		}
+	}
+	for _, st := range status.Rulebook() {
+		for _, e := range st.Ends {
+			whens(st.Name+" ending "+e.Name, e.When)
+		}
+		for _, e := range st.Effects {
+			whens(st.Name+" effect "+e.Name, e.When)
+			for _, d := range e.Do {
+				switch d := d.(type) {
+				case status.Apply:
+					named[d.Status] = st.Name + " applies"
+				case status.End:
+					named[d.Status] = st.Name + " ends"
+				}
+			}
+		}
+	}
+	for name, at := range named {
+		if name == "" || strings.HasPrefix(name, "$") || name == "antidote" {
+			continue
+		}
+		s.True(have[name], "%s names %q, which the rulebook does not have", at, name)
+	}
+	s.Contains(named, "antidote", "the one site status the rulebook names")
 }

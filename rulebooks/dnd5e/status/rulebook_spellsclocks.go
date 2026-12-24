@@ -150,8 +150,10 @@ var spellsclocksViciousMockery = Status{
 // The old code gave the advantage at the attack's assembly and spent it
 // only after an actual roll (conditions/guiding_bolt.go onRolled, on
 // PostRollOfferChain), so an attack cancelled between the two did not spend
-// it. Here it is spent when Attacked fires; keeping the old timing needs the
-// courier to fire Attacked only for an attack that is rolled (C4).
+// it. Here the advantage is answered on Attacked, which changes nothing,
+// and the use is spent on [AttackProceeds], which the target hears only
+// when nothing stopped the attack: an attack a sanctuary save stops keeps
+// the glow.
 var spellsclocksGuidingBolt = Status{
 	Name:   "guiding_bolt",
 	Title:  "Guiding Bolt",
@@ -167,8 +169,11 @@ var spellsclocksGuidingBolt = Status{
 	Effects: []Effect{
 		{
 			Name: "advantage", On: []effects.Subject{Attacked},
+			Do: []Do{Mode{Toward: ModeAdvantage}},
+		},
+		{
+			Name: "spent", On: []effects.Subject{AttackProceeds},
 			Change: spellsclocksDrain("uses"),
-			Do:     []Do{Mode{Toward: ModeAdvantage}},
 		},
 		{
 			Name: "caster clock", On: []effects.Subject{OtherTurnEnd},
@@ -230,15 +235,16 @@ var spellsclocksShillelagh = Status{
 // The DC is the caster's spell save DC when the ward landed, which the old
 // ward stored and refused to read when it was zero. It is another
 // creature's DC (the caster's), not the holder's, so unlike wrath of the
-// storm it is given with the ward: the save reads [NumberSaveDC], and the
-// giving's number wins over the holder's own that the courier puts on the
-// event ([FillFor]). The caster's giving must supply it: a ward given
-// without it would read the warded creature's DC.
+// storm it is given with the ward as [NumberCasterSaveDC], which the
+// courier never puts on an event: a giving without it is refused at
+// [Game.Give], and the ward can never read the warded creature's DC.
 //
 // Departs from 5e as the old code does: there is no retarget (RAW lets the
 // attacker choose a new target; resolution loses the attack); the
 // self-break is any attack, and a cast at a creature the old code's stance
-// called hostile, read here as a spell that harms another creature; the
+// called hostile, which is what "harms" means ([FacetHarms]: aimed at an
+// enemy, not whether the spell does damage; an unknown stance leaves it out
+// and the cast is refused); the
 // old godoc calls the duration concentration, which RAW Sanctuary is not.
 var spellsclocksSanctuary = Status{
 	Name:   "sanctuary",
@@ -256,12 +262,12 @@ var spellsclocksSanctuary = Status{
 	Effects: []Effect{
 		{
 			Name: "ward", On: []effects.Subject{Attacked},
-			Do: []Do{AskSave{To: "attacker", Ability: Wis, DCFrom: NumberSaveDC, For: "sanctuary"}},
+			Do: []Do{AskSave{To: "attacker", Ability: Wis, DCFrom: NumberCasterSaveDC, For: "sanctuary"}},
 		},
 		{
 			Name: "ward against spells", On: []effects.Subject{Targeted},
 			When: []effects.When{{FacetHarms: {Yes}}},
-			Do:   []Do{AskSave{To: "attacker", Ability: Wis, DCFrom: NumberSaveDC, For: "sanctuary"}},
+			Do:   []Do{AskSave{To: "attacker", Ability: Wis, DCFrom: NumberCasterSaveDC, For: "sanctuary"}},
 		},
 		{
 			Name: "lost", On: []effects.Subject{SaveResult},

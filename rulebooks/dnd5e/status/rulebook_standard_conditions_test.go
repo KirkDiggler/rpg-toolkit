@@ -490,7 +490,8 @@ func (s *StandardConditionsSuite) TestOpportunityAttackSwings() {
 		s.Equal([]status.Do{standardOAOffer}, dos, "offered, at the cost of the turn's reaction")
 		s.Empty(gone)
 		dos, oa, gone = oa.Hear(standardOAYes(status.Yes))
-		s.Equal([]status.Do{status.MakeAttack{To: "target"}}, dos, "the yes swings (the default chooser's answer keeps the old autofire)")
+		s.Equal([]status.Do{status.MakeAttack{To: "target", Reach: status.Melee, Opportunity: true}}, dos,
+			"the yes swings, melee, as an opportunity attack (the default chooser's answer keeps the old autofire)")
 		s.Empty(gone)
 	}
 	s.Empty(asked(oa, standardOAYes(status.No)), "a no swings nothing")
