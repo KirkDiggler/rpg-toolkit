@@ -473,14 +473,15 @@ var standardOAOffer = status.Offer{To: "holder", For: "opportunity attack",
 	Costs: effects.Cost{status.TurnCost: {status.CostReaction: 1}}}
 
 // standardOAYes is the holder's answer to the offer, fired back with the
-// mover's left_reach facts.
+// left_reach facts: the mover as the target.
 func standardOAYes(answer effects.Value) effects.Event {
-	return event(status.Choice, facts{status.FacetSeen: status.Yes, status.FacetFor: "opportunity attack", status.FacetChoice: answer})
+	return event(status.Choice, facts{status.FacetSeen: status.Yes, status.FacetTarget: "goblin-1",
+		status.FacetFor: "opportunity attack", status.FacetChoice: answer})
 }
 
 func (s *StandardConditionsSuite) TestOpportunityAttackSwings() {
 	oa := s.holding(standardOAID)
-	left := event(status.LeftReach, facts{status.FacetSeen: status.Yes})
+	left := event(status.LeftReach, facts{status.FacetSeen: status.Yes, status.FacetTarget: "goblin-1"})
 	for range 2 {
 		var dos []status.Do
 		var gone []effects.Gone
@@ -488,7 +489,7 @@ func (s *StandardConditionsSuite) TestOpportunityAttackSwings() {
 		s.Equal([]status.Do{standardOAOffer}, dos, "offered, at the cost of the turn's reaction")
 		s.Empty(gone)
 		dos, oa, gone = oa.Hear(standardOAYes(status.Yes))
-		s.Equal([]status.Do{status.MakeAttack{To: "mover"}}, dos, "the yes swings (the default chooser's answer keeps the old autofire)")
+		s.Equal([]status.Do{status.MakeAttack{To: "target"}}, dos, "the yes swings (the default chooser's answer keeps the old autofire)")
 		s.Empty(gone)
 	}
 	s.Empty(asked(oa, standardOAYes(status.No)), "a no swings nothing")
@@ -507,11 +508,11 @@ func (s *StandardConditionsSuite) TestOpportunityAttackNeedsSight() {
 func (s *StandardConditionsSuite) TestOpportunityAttackIsNotDisengagingsToStop() {
 	oa := s.holding(standardOAID)
 	s.Empty(asked(oa, event(status.LeavingReach, nil)), "the reactor never hears the mover's leaving_reach")
-	s.Equal([]status.Do{standardOAOffer}, asked(oa, event(status.LeftReach, facts{status.FacetSeen: status.Yes})))
+	s.Equal([]status.Do{standardOAOffer}, asked(oa, event(status.LeftReach, facts{status.FacetSeen: status.Yes, status.FacetTarget: "goblin-1"})))
 }
 
 func (s *StandardConditionsSuite) TestOpportunityAttackRemovedSwingsNoMore() {
 	_, after, _ := s.holding(standardOAID).Leave(func(status.Status) bool { return true }, effects.Ended)
-	s.Empty(asked(after, event(status.LeftReach, facts{status.FacetSeen: status.Yes})))
+	s.Empty(asked(after, event(status.LeftReach, facts{status.FacetSeen: status.Yes, status.FacetTarget: "goblin-1"})))
 	s.Empty(asked(after, standardOAYes(status.Yes)), "nor a yes still in flight")
 }

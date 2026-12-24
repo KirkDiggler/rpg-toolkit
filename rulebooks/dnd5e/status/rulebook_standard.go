@@ -191,8 +191,10 @@ var standardHelped = Status{
 // reach and its holder can see them, its holder is offered one attack on
 // them, at the cost of the turn's reaction ([TurnCost], [CostReaction]), so
 // a holder with no reaction left is not asked (law 10). The yes comes back
-// as a [Choice], with the mover carried through, and carries the
-// [MakeAttack].
+// as a [Choice] and carries the [MakeAttack] on the event's "target": the
+// courier's LeftReach carries the mover as FacetTarget (events name no
+// other parts), and sets FacetSeen from the holder to the mover, leaving it
+// out when unknown.
 //
 // The old code fired without asking (the autofire ruling: nobody is
 // prompted). The door's default chooser answers yes, which keeps that
@@ -225,7 +227,7 @@ var standardOpportunityAttack = Status{
 		{
 			Name: "takes it", On: []effects.Subject{Choice},
 			When: []effects.When{{FacetFor: {"opportunity attack"}, FacetChoice: {Yes}}},
-			Do:   []Do{MakeAttack{To: "mover"}},
+			Do:   []Do{MakeAttack{To: "target"}},
 		},
 	},
 }
