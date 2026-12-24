@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
+	"strings"
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
@@ -96,8 +98,10 @@ type frozenCourier struct {
 // courierPaused is the courier stopping the call for an offer its chooser
 // must answer from outside. It is returned as an error through every
 // hearing in progress; the door that raised the outermost one freezes it.
+// offers is what is put to the chooser: one offer, or a status's sibling
+// offers posed as one ask whose choices they are ([courier.offerStep]).
 type courierPaused struct {
-	offer   status.Offer
+	offers  []status.Offer
 	by      heldSource
 	chooser string
 	ask     Ask
@@ -106,7 +110,7 @@ type courierPaused struct {
 
 // Error says who is asked what.
 func (p *courierPaused) Error() string {
-	return fmt.Sprintf("resolution: %s's %s offers %s to %s", p.by.Holder, p.by.Status, p.offer.For, p.chooser)
+	return fmt.Sprintf("resolution: %s's %s offers %s to %s", p.by.Holder, p.by.Status, forsOf(p.offers), p.chooser)
 }
 
 // offerStep puts the offer s made to each it names. One whose cost cannot be
@@ -114,36 +118,61 @@ func (p *courierPaused) Error() string {
 // once if it will, and the yes is paid there and then; otherwise the call
 // pauses ([courierPaused]), which a hearing that cannot pause refuses.
 //
+// ONE STATUS, ONE QUESTION: the offers the same status makes next to this
+// one in the same hearing, to the same audience at the same turn cost
+// ([courier.siblingOffers]), are put as ONE ask whose [Offer.Choices] are
+// each payable offer's For (wrath of the storm: lightning or thunder). The
+// answer names the choice; only the chosen offer is answered yes, so only
+// its cost is paid and only its effect runs. A no answers each no. An
+// offer its chooser cannot pay is not a choice, and a single payable offer
+// is asked as an offer alone, with no choices.
+//
 // Errors: [ErrStepLimit]; [ErrStepNotHere] inside a hearing that cannot
-// pause; *courierPaused.
+// pause; [ErrNotOffered] for a chooser's answer naming no choice it was
+// offered; *courierPaused.
 func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, at courierEvent) ([]sourced, error) {
-	if err := c.spend(s, at); err != nil {
-		return nil, err
+	group := append([]status.Offer{offer}, c.siblingOffers(s, offer)...)
+	for range group {
+		if err := c.spend(s, at); err != nil {
+			return nil, err
+		}
 	}
 	whom, err := c.resolveTo(s, offer.To, at.Parts)
 	if err != nil {
 		return nil, err
 	}
+	turn, _ := status.SplitCost(offer.Costs)
 	var out []sourced
 	for _, chooser := range whom {
-		turn, pool := status.SplitCost(offer.Costs)
 		cost := turnCost(chooser, turn)
-		payable, err := c.canPay(chooser, cost, pool)
-		if err != nil {
-			return nil, err
+		var payable []status.Offer
+		for _, o := range group {
+			_, pool := status.SplitCost(o.Costs)
+			ok, err := c.canPay(chooser, cost, pool)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				payable = append(payable, o)
+			}
 		}
-		if !payable {
+		if len(payable) == 0 {
 			continue
 		}
 		ask := c.askOf(s.source(), chooser, at.Event)
+		ask.Offer.Choices = choicesOf(payable)
 		if c.chooser != nil {
 			if answer, ok := c.chooser.Choose(ctx, ask); ok {
+				chosen, err := chosenOffer(payable, answer)
+				if err != nil {
+					return nil, fmt.Errorf("%w: %s's %s", err, s.Holder, s.Status)
+				}
 				if answer.Taken() && cost != nil {
 					if err := payAtTheDoor(ctx, cost, c.cast); err != nil {
 						return nil, err
 					}
 				}
-				more, err := c.answer(ctx, s.source(), offer, chooser, answer.Taken(), at)
+				more, err := c.answerOffers(ctx, s.source(), payable, chosen, chooser, answer.Taken(), at)
 				if err != nil {
 					return nil, err
 				}
@@ -153,11 +182,98 @@ func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, 
 		}
 		if c.sealed > 0 {
 			return nil, fmt.Errorf("%w: %s's %s offers %s to %s inside a hearing that cannot pause",
-				ErrStepNotHere, s.Holder, s.Status, offer.For, chooser)
+				ErrStepNotHere, s.Holder, s.Status, forsOf(payable), chooser)
 		}
-		return nil, &courierPaused{offer: offer, by: s.source(), chooser: chooser, ask: ask, cost: cost}
+		return nil, &courierPaused{offers: payable, by: s.source(), chooser: chooser, ask: ask, cost: cost}
 	}
 	return out, nil
+}
+
+// siblingOffers takes off the hearing being carried the offers the status
+// that made offer makes straight after it, to the same audience at the same
+// turn cost, and returns them: they are put with offer as one ask.
+func (c *courier) siblingOffers(s sourced, offer status.Offer) []status.Offer {
+	top := c.top()
+	if top == nil {
+		return nil
+	}
+	turn, _ := status.SplitCost(offer.Costs)
+	var out []status.Offer
+	for len(top.Remaining) > 0 {
+		next := top.Remaining[0]
+		sibling, ok := next.Do.(status.Offer)
+		if !ok || next.source() != s.source() || sibling.To != offer.To {
+			break
+		}
+		if t, _ := status.SplitCost(sibling.Costs); !maps.Equal(t, turn) {
+			break
+		}
+		out = append(out, sibling)
+		top.Remaining = top.Remaining[1:]
+	}
+	return out
+}
+
+// choicesOf is the choices an ask lists for offers: each offer's For, when
+// there is more than one; none for an offer alone.
+func choicesOf(offers []status.Offer) []Choice {
+	if len(offers) < 2 {
+		return nil
+	}
+	out := make([]Choice, 0, len(offers))
+	for _, o := range offers {
+		out = append(out, Choice{ID: string(o.For), Label: string(o.For)})
+	}
+	return out
+}
+
+// chosenOffer is the offer of offers a answers. An offer alone is answered
+// whatever a names. Of several, a yes takes the one its option names; a yes
+// naming none takes the first, as a chooser answering for a creature nobody
+// plays takes every offer in the order its status makes them. A no answers
+// all of them; it chooses none.
+//
+// Errors: an option naming none of offers ([ErrNotOffered]).
+func chosenOffer(offers []status.Offer, a Answer) (status.Offer, error) {
+	if len(offers) == 1 || !a.Taken() || a.Option() == "" {
+		return offers[0], nil
+	}
+	for _, o := range offers {
+		if string(o.For) == a.Option() {
+			return o, nil
+		}
+	}
+	return status.Offer{}, fmt.Errorf("%w: %q is none of %s", ErrNotOffered, a.Option(), forsOf(offers))
+}
+
+// answerOffers is chooser's answer to offers by made at at: a yes answers
+// chosen yes and no other; a no answers each of them no.
+//
+// Errors: [courier.answer]'s.
+func (c *courier) answerOffers(ctx context.Context, by heldSource, offers []status.Offer, chosen status.Offer,
+	chooser string, yes bool, at courierEvent,
+) ([]sourced, error) {
+	if yes {
+		return c.answer(ctx, by, chosen, chooser, true, at)
+	}
+	var out []sourced
+	for _, o := range offers {
+		more, err := c.answer(ctx, by, o, chooser, false, at)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, more...)
+	}
+	return out, nil
+}
+
+// forsOf is what offers are for, as one phrase.
+func forsOf(offers []status.Offer) string {
+	fors := make([]string, 0, len(offers))
+	for _, o := range offers {
+		fors = append(fors, string(o.For))
+	}
+	return strings.Join(fors, " or ")
 }
 
 // turnCost is the turn part of an offer's cost as the sheet's economy
@@ -309,7 +425,11 @@ func (c *courier) payPool(ctx context.Context, payer string, pool generic.Cost, 
 //
 // Errors: a do the status package cannot write.
 func (c *courier) freeze(p *courierPaused) (*frozenCourier, error) {
-	offer, err := status.EncodeDos([]status.Do{p.offer})
+	dos := make([]status.Do, 0, len(p.offers))
+	for _, o := range p.offers {
+		dos = append(dos, o)
+	}
+	offer, err := status.EncodeDos(dos)
 	if err != nil {
 		return nil, fmt.Errorf("%w: freeze the offer: %w", ErrBadFrozen, err)
 	}
@@ -343,13 +463,24 @@ func (c *courier) resume(ctx context.Context, f *frozenCourier, a Answer) ([]sou
 	if len(f.Frames) == 0 {
 		return nil, fmt.Errorf("%w: a frozen courier with no hearing", ErrBadFrozen)
 	}
-	offers, err := status.DecodeDos(f.Offer)
-	if err != nil || len(offers) != 1 {
+	dos, err := status.DecodeDos(f.Offer)
+	if err != nil || len(dos) == 0 {
 		return nil, fmt.Errorf("%w: the frozen offer: %v", ErrBadFrozen, err)
 	}
-	offer, ok := offers[0].(status.Offer)
-	if !ok {
-		return nil, fmt.Errorf("%w: the frozen offer is %s", ErrBadFrozen, status.SayDo(offers[0]))
+	offers := make([]status.Offer, 0, len(dos))
+	for _, d := range dos {
+		o, ok := d.(status.Offer)
+		if !ok {
+			return nil, fmt.Errorf("%w: the frozen offer is %s", ErrBadFrozen, status.SayDo(d))
+		}
+		offers = append(offers, o)
+	}
+	if len(offers) > 1 && a.Taken() && !slices.ContainsFunc(offers, func(o status.Offer) bool { return string(o.For) == a.Option() }) {
+		return nil, fmt.Errorf("%w: the answer %q names none of the frozen choices %s", ErrBadFrozen, a.Option(), forsOf(offers))
+	}
+	chosen, err := chosenOffer(offers, a)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrBadFrozen, err)
 	}
 	c.steps = f.Steps
 	c.frames = c.frames[:0]
@@ -366,7 +497,7 @@ func (c *courier) resume(ctx context.Context, f *frozenCourier, a Answer) ([]sou
 	}
 	top := c.top()
 	if c.holds(f.By) {
-		more, err := c.answer(ctx, f.By, offer, f.Chooser, a.Taken(), top.Event)
+		more, err := c.answerOffers(ctx, f.By, offers, chosen, f.Chooser, a.Taken(), top.Event)
 		if err != nil {
 			return nil, err
 		}
