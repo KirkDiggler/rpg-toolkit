@@ -9,12 +9,10 @@ import (
 	"sort"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/initiative"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -94,7 +92,7 @@ func (s initiativeSeam) initiativeModifiers(id encounter.MemberID) ([]initiative
 	}
 	switch {
 	case held.character != nil:
-		sheet, err := character.Load(s.sheets.ctx, held.character)
+		sheet, err := playCharacter(s.sheets.ctx, held.character, game)
 		if err != nil {
 			return nil, err
 		}
@@ -105,7 +103,7 @@ func (s initiativeSeam) initiativeModifiers(id encounter.MemberID) ([]initiative
 		return withStatusInitiative(modifiersFor(answer.Contributions), game, len(held.character.Conditions) > 0,
 			held.character.Statuses, sheet.SheetFacts)
 	case held.monster != nil:
-		sheet, err := monstertraits.LoadMonster(s.sheets.ctx, held.monster)
+		sheet, err := playMonster(s.sheets.ctx, held.monster, game)
 		if err != nil {
 			return nil, err
 		}

@@ -82,7 +82,7 @@ func (s *ActivationLinkSuite) activate(member, ref string) (*ActivateOutput, err
 	s.Require().NoError(err)
 	clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: encounter.MemberID(member)})
 	s.Require().NoError(err)
-	offers, err := s.mgr.compileOffersFor(s.ctx, enc, data, "sess", member, clock, s.mgr.loadActorSheet(s.ctx, member), VerbActivate)
+	offers, err := s.mgr.compileOffersFor(s.ctx, enc, data, "sess", member, clock, s.mgr.loadActorSheet(s.ctx, member, mustStatusesGame(s.T(), s.mgr, data)), VerbActivate)
 	s.Require().NoError(err)
 	for _, o := range offers {
 		if o.declaration.Ability != nil && o.declaration.Ability.Ref == ref && o.declaration.Available {

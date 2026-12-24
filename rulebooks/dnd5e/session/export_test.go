@@ -526,3 +526,16 @@ func (m *Manager) heldIn(ctx context.Context, data *SessionData, member string) 
 	}
 	return HeldForTest{Statuses: true, Rows: rows, Saved: saved}, nil
 }
+
+// StatusGameForTest is the game the session's verbs hand every sheet they
+// play ([Manager.statusesGame]): nil while statuses are not live. A test
+// that reads a stored sheet the way the host would hands it this game
+// (ReadStatusesIn), as [playCharacter] does. Errors: the session cannot be
+// read; its statuses do not compile.
+func (m *Manager) StatusGameForTest(ctx context.Context, sessionID string) (*status.Game, error) {
+	data, err := m.loadSessionData(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	return m.statusesGame(data)
+}

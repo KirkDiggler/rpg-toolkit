@@ -14,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -73,6 +74,10 @@ func (s moverSeam) Move(
 	// a second copy fetched behind its back (see [writeScope.walker]).
 	cast := s.m.walkCast(ctx, s.scope, roster)
 	kind := moverKind(roster, step.Mover)
+	game, err := s.scope.game()
+	if err != nil {
+		return fmt.Errorf("move: %w", err)
+	}
 
 	machine, err := resolution.NewMovement(&resolution.MovementInput{
 		Mover:     step.Mover,
@@ -84,6 +89,7 @@ func (s moverSeam) Move(
 			enc:        enc,
 			mover:      step.Mover,
 			sheets:     sheetsByID(cast),
+			game:       game,
 			askPlayers: kind == string(KindMonster),
 		},
 		Roller: &diceSeam{roller: s.m.dice},
@@ -332,6 +338,10 @@ type reactionAttacks struct {
 	// sheets is the cast, indexed. See [sheetsByID].
 	sheets map[string]castSheets
 
+	// game is the verb's, which a reactor's sheet reads its statuses over
+	// ([playCharacter]).
+	game *status.Game
+
 	// askPlayers turns a player reactor's swing into a QUESTION: a character
 	// who passes every gate below is answered [resolution.ReactionAsk], and
 	// the machine poses them a pause with the definition frozen inside it.
@@ -405,7 +415,7 @@ func (r *reactionAttacks) meleeAttackFor(
 		return combatActions.Definition{}, false
 	}
 
-	loaded, err := character.Load(r.ctx, sheets.character)
+	loaded, err := playCharacter(r.ctx, sheets.character, r.game)
 	if err != nil {
 		// A sheet that will not reconstitute cannot swing. It is not this
 		// capability's business to fail the walk over it: the same sheet is in

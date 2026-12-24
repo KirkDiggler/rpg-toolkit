@@ -47,8 +47,11 @@ func newSleepSceneWithDriver(t *testing.T, actor *character.Data, fight bool, dr
 }
 
 // launchSleepScene is [newSleepSceneWithDriver] with statuses live or not
-// ([session.Config.StatusesLive]).
-func launchSleepScene(t *testing.T, actor *character.Data, fight bool, driver session.TurnDriver, live bool) *sleepScene {
+// ([session.Config.StatusesLive]), the cook offering extra lines after its
+// own.
+func launchSleepScene(
+	t *testing.T, actor *character.Data, fight bool, driver session.TurnDriver, live bool, extra ...encounter.Option,
+) *sleepScene {
 	t.Helper()
 	ctx := context.Background()
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
@@ -70,6 +73,7 @@ func launchSleepScene(t *testing.T, actor *character.Data, fight bool, driver se
 		{ID: "checked", Say: "May I pass?", Check: []encounter.CheckApproach{{Ability: "cha", DC: 1}},
 			Success: []encounter.Answer{{Weight: 1, Say: "Go ahead."}}},
 	}
+	cook.Options = append(cook.Options, extra...)
 	body := monsterAt("body", refs.Monsters.Goblin().String(), 5, 2)
 	body.Faction = "kitchen"
 	world.Monsters = append(world.Monsters, cook, body)

@@ -482,7 +482,11 @@ func linesOffered(
 func (m *Manager) spendOnSocial(
 	ctx context.Context, scope *writeScope, member string, round int,
 ) error {
-	sheet, err := m.loadAttackSheet(ctx, member)
+	game, err := scope.game()
+	if err != nil {
+		return err
+	}
+	sheet, err := m.loadAttackSheet(ctx, member, game)
 	if err != nil {
 		return err
 	}

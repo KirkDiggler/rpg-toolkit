@@ -7,13 +7,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -308,7 +306,11 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 
 	// Loaded strictly ONCE, so standing and every piece of the regenerated
 	// offer come from the same repository snapshot.
-	actor := m.loadActorSheet(ctx, in.Member)
+	game, err := scope.game()
+	if err != nil {
+		return nil, fmt.Errorf("cast: %w", err)
+	}
+	actor := m.loadActorSheet(ctx, in.Member, game)
 	if actor.downed {
 		return nil, fmt.Errorf("cast: member %q: %w", in.Member, ErrDowned)
 	}
@@ -423,10 +425,6 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 	readied, err := selected.sheet.ToData()
 	if err != nil {
 		return nil, fmt.Errorf("cast: caster %q: %w: %v", in.Member, ErrBadCharacter, err)
-	}
-	game, err := scope.game()
-	if err != nil {
-		return nil, fmt.Errorf("cast: %w", err)
 	}
 	participants, failures := m.compileResolutionCast(ctx, scope.data, game, roster, readied)
 	if len(failures) > 0 {
@@ -859,31 +857,4 @@ func castSaveReport(save *encounter.CastSave) *CastSaveReport {
 		Succeeded:   save.Succeeded,
 		Calculation: sessionRollCalculationFor(save.Calculation),
 	}
-}
-
-// concentratingNow is whether member is holding a spell together, read the
-// way the member's sheet is played: on the statuses path (statuses live and
-// the sheet holding no condition, [Manager.statusesGame]) it holds the
-// rulebook's [status.ConcentratingID]; otherwise the sheet's own
-// conditions answer ([Manager.concentrating]). One system per sheet, never
-// both. A cast's concentration is the courier's: given under the cast's
-// link, ended by a failed save, a drop to zero, a second concentration or
-// the cast's lasting ending. Session reads it and decides none of it.
-//
-// Errors: [Manager.concentrating]'s.
-func (m *Manager) concentratingNow(ctx context.Context, kind encounter.MemberKind, member string) (bool, error) {
-	if !m.statusesLive || kind != encounter.MemberKind(KindPlayer) {
-		return m.concentrating(ctx, kind, member)
-	}
-	data, err := m.sheetsFor(nil).load(ctx, "turn", member)
-	if err != nil {
-		if errors.Is(err, ErrNoCharacter) {
-			return false, nil
-		}
-		return false, err
-	}
-	if len(data.Conditions) > 0 {
-		return m.concentrating(ctx, kind, member)
-	}
-	return slices.ContainsFunc(data.Statuses, func(d status.Data) bool { return d.ID == status.ConcentratingID }), nil
 }

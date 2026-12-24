@@ -14,7 +14,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -236,7 +235,12 @@ func (s sheetSeam) readFacts(id encounter.MemberID) (encounter.SheetFacts, error
 		if err != nil {
 			return encounter.SheetFacts{}, err
 		}
-		abilities, err := abilityFactsOf(held.monster)
+		// THE SAVED SHEET READS ITS STATUSES OVER THE VERB'S GAME
+		// ([playMonsterData]): its slots, its capacity and which of its
+		// abilities it can pay for are its statuses' answer as well as its
+		// conditions', so an asleep creature has no action to plan.
+		played := playMonsterData(held.monster, game)
+		abilities, err := abilityFactsOf(played)
 		if err != nil {
 			return encounter.SheetFacts{}, err
 		}
@@ -261,8 +265,8 @@ func (s sheetSeam) readFacts(id encounter.MemberID) (encounter.SheetFacts, error
 			// written ([writeScope.replaceMonsterSheet]), so a second ask in
 			// the same verb reads the spent sheet.
 			Turn: &encounter.TurnFacts{
-				ActionsLeft:      held.monster.SlotsLeft(coreCombat.ActionStandard),
-				BonusActionsLeft: held.monster.SlotsLeft(coreCombat.ActionBonus),
+				ActionsLeft:      played.SlotsLeft(coreCombat.ActionStandard),
+				BonusActionsLeft: played.SlotsLeft(coreCombat.ActionBonus),
 			},
 			// What its kit lets it use, and whether its sheet can pay for each
 			// now (rpg-project#1131, 2026-11-28, ADR-0051): the rules' own
@@ -341,7 +345,7 @@ type monsterReads struct {
 // Perception as [status.SheetRead.PassivePerception] leaves the sheet's own),
 // and from its conditions otherwise.
 func characterHeldReads(ctx context.Context, id string, record *character.Data, game *status.Game) (int, heldReads, error) {
-	sheet, err := character.Load(ctx, record)
+	sheet, err := playCharacter(ctx, record, game)
 	if err != nil {
 		return 0, heldReads{}, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
 	}
@@ -373,11 +377,6 @@ func characterHeldReads(ctx context.Context, id string, record *character.Data, 
 		cannotNotice: notice.Sources, statuses: heldStatusIDs(held), heldConditions: heldConditionIDs(held)}, nil
 }
 
-// loadMonsterForSheet is the monster load the sheet seam asks, held in a
-// variable so a test can count the loads a verb pays
-// (MonsterSheetLoadsForTest).
-var loadMonsterForSheet = monstertraits.LoadMonster
-
 // monsterCannotMove is what holds a monster so that it cannot move under its
 // own power (rpg-project#990, [monster.Monster.CannotMove]), asked of its
 // stored record.
@@ -406,7 +405,7 @@ func monsterCannotMove(ctx context.Context, id string, record *monster.Data) ([]
 // ([status.SheetRead.PassivePerception]: zero when one takes noticing away).
 func monsterHeldReads(ctx context.Context, id string, record *monster.Data, game *status.Game) (monsterReads, error) {
 	if readsStatuses(game, len(record.Conditions) > 0) {
-		sheet, err := loadMonsterForSheet(ctx, record)
+		sheet, err := playMonster(ctx, record, game)
 		if err != nil {
 			return monsterReads{}, fmt.Errorf("monster %q: %w", id, err)
 		}
@@ -419,7 +418,7 @@ func monsterHeldReads(ctx context.Context, id string, record *monster.Data, game
 	if len(record.Conditions) == 0 {
 		return monsterReads{passive: record.Senses.PassivePerception}, nil
 	}
-	sheet, err := loadMonsterForSheet(ctx, record)
+	sheet, err := playMonster(ctx, record, game)
 	if err != nil {
 		return monsterReads{}, fmt.Errorf("monster %q: %w", id, err)
 	}
@@ -685,7 +684,7 @@ func participantStatuses(ctx context.Context, p resolution.Participant, game *st
 		if !readsStatuses(game, len(p.Character.Conditions) > 0) {
 			return nil, nil //nolint:nilnil // nil is the answer "read the conditions"
 		}
-		sheet, err := character.Load(ctx, p.Character)
+		sheet, err := playCharacter(ctx, p.Character, game)
 		if err != nil {
 			return nil, fmt.Errorf("character %q: %w: %v", p.Character.ID, ErrBadCharacter, err)
 		}
@@ -694,7 +693,7 @@ func participantStatuses(ctx context.Context, p resolution.Participant, game *st
 		if !readsStatuses(game, len(p.Monster.Conditions) > 0) {
 			return nil, nil //nolint:nilnil // nil is the answer "read the conditions"
 		}
-		sheet, err := loadMonsterForSheet(ctx, p.Monster)
+		sheet, err := playMonster(ctx, p.Monster, game)
 		if err != nil {
 			return nil, fmt.Errorf("monster %q: %w", p.Monster.ID, err)
 		}

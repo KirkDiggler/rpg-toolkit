@@ -701,7 +701,11 @@ func (m *Manager) Afford(ctx context.Context, in *AffordInput) (*AffordOutput, e
 	if world {
 		verbs = []Verb{VerbAttack, VerbActivate, VerbCast}
 	}
-	actor := m.loadActorSheet(ctx, in.Member)
+	game, err := m.statusesGame(data)
+	if err != nil {
+		return nil, fmt.Errorf("afford: %w", err)
+	}
+	actor := m.loadActorSheet(ctx, in.Member, game)
 	offers, err := m.compileOffersFor(ctx, enc, data, in.Session, in.Member, clock, actor, verbs...)
 	if err != nil {
 		return nil, fmt.Errorf("afford: %w", err)
@@ -710,10 +714,6 @@ func (m *Manager) Afford(ctx context.Context, in *AffordInput) (*AffordOutput, e
 	// selector above is settled before a row exists, and no execution caller
 	// of compileOffersFor attaches them, so a row can describe an action but
 	// never refuse, alter or select one. The sheet is the one compiled from.
-	game, err := m.statusesGame(data)
-	if err != nil {
-		return nil, fmt.Errorf("afford: %w", err)
-	}
 	if err := attachEffects(&attachEffectsInput{
 		Encounter: enc, Member: in.Member, Actor: actor.sheet, Offers: offers, Game: game,
 	}); err != nil {
@@ -1017,7 +1017,11 @@ func (m *Manager) speakRowOnTheWorldClock(
 	ctx context.Context, enc *encounter.Encounter, data *SessionData, session, member string, sheet *character.Character,
 ) ([]Declaration, error) {
 	// WHAT THE SPEAKER HAS (rpg-project#1448), as the turn clock's menu reads it.
-	has, err := hasKeys(ctx, m.sheetsFor(nil), enc, data.Dungeon, member)
+	game, err := m.statusesGame(data)
+	if err != nil {
+		return nil, err
+	}
+	has, err := hasKeys(ctx, m.sheetsFor(nil), enc, data.Dungeon, member, game)
 	if err != nil {
 		return nil, err
 	}
