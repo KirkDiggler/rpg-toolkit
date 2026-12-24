@@ -14,7 +14,7 @@ package session_test
 import (
 	"context"
 	"encoding/json"
-	"strings"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
@@ -105,14 +105,13 @@ func (s *waitingCheckBase) castRowsOf(member string) []session.Declaration {
 // must agree, so a half-ended cast fails here.
 func (s *waitingCheckBase) keepsTheCast() bool {
 	if held := heldOf(s.T(), s.mgr, s.session(), "cleric"); held.Statuses {
-		// On statuses the cast is a kept giving: the keeper holds the
-		// giving's own record, and keeping it up is concentrating on it.
-		for _, saved := range held.Saved {
-			if strings.HasSuffix(saved.ID, status.KeptSuffix) {
-				return true
-			}
-		}
-		return false
+		// On statuses the cast's record is the caster's spell_lasting
+		// status and her concentration the concentrating status, both under
+		// the cast's link.
+		lasting := slices.ContainsFunc(held.Saved, func(d status.Data) bool { return d.ID == status.SpellLastingID })
+		concentrating := slices.ContainsFunc(held.Saved, func(d status.Data) bool { return d.ID == status.ConcentratingID })
+		s.Equal(lasting, concentrating, "the cast record and the concentration stand or fall together")
+		return lasting
 	}
 	stored, err := s.characters.GetCharacter(context.Background(), "cleric")
 	s.Require().NoError(err)
