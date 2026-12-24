@@ -96,6 +96,7 @@ func answerWrathHit(t *testing.T, daze bool) (*statusScene, map[string]string) {
 	alice.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
 		resources.WrathOfTheStorm: {Current: 1, Maximum: 1, ResetType: coreResources.ResetLongRest},
 	}
+	alice.Statuses = append(alice.Statuses, domainReaction(refs.Features.WrathOfTheStorm(), 1)...)
 	s := newTurnsEndScene(t, session.Pass{}, alice, fighter("bob", 40), fighter("carol", 40))
 	if daze {
 		s.say("bob", "guard-1", "daze-me")

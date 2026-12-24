@@ -22,6 +22,7 @@ func (s *CastSuite) flareSheet() *character.Data {
 	s.Require().NoError(err)
 	sheet.Features = append(sheet.Features, raw)
 	sheet.Resources[resources.WardingFlare] = character.RecoverableResourceData{Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest}
+	sheet.Statuses = append(sheet.Statuses, domainReaction(refs.Features.WardingFlare(), 3)...)
 	return sheet
 }
 

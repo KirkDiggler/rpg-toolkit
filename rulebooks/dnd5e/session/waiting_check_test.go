@@ -43,6 +43,9 @@ type waitingCheckBase struct {
 	// dice is the sequence a scene that counts the rolls made hands the
 	// manager; nil for the scenes that do not.
 	dice *sequenceDice
+
+	// run is the session the scene's manager plays; empty is "sess".
+	run string
 }
 
 // WaitingCheckSuite is the free-roam hold: a waiting check holds only the
@@ -86,6 +89,7 @@ func TestWeighedLineSuite(t *testing.T) {
 
 func (s *waitingCheckBase) SetupTest() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
+	s.run = ""
 }
 
 // guide hands a member a Guidance die on their stored sheet, so their check

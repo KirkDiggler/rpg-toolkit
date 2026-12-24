@@ -35,6 +35,9 @@ func (s *tableScene) drink(member string, faces ...int) (*session.TableMoveOutpu
 // name: the one reader of a held status the status tests use.
 func (s *tableScene) holdsStatus(member, name string) int {
 	s.t.Helper()
+	if held := heldOf(s.t, s.mgr, "sess", member); held.Statuses {
+		return titled(held.Rows, name)
+	}
 	view, err := loadedStatusView(s.t, s.chars, member)
 	require.NoError(s.t, err)
 	n := 0

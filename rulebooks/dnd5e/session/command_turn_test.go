@@ -308,6 +308,9 @@ func (s *CommandTurnSuite) compulsionOn(member string) (*conditions.CommandedCon
 // holdsRef reports whether a member's stored sheet carries one condition ref.
 func (s *CommandTurnSuite) holdsRef(member, ref string) bool {
 	s.T().Helper()
+	if held := heldOf(s.T(), s.mgr, "sess", member); held.Statuses {
+		return rowOf(held.Rows, statusIDOf(ref))
+	}
 	data, err := s.sessions.GetSession(context.Background(), "sess")
 	s.Require().NoError(err)
 	var stored []json.RawMessage
