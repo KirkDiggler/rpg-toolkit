@@ -86,6 +86,13 @@ type ActivationInput struct {
 	// interaction (rpg-toolkit#1427).
 	Roller dice.Roller
 
+	// ApplicationID is the link an activation's givings go under on the
+	// statuses path (activate_status.go). A status that counts rounds needs
+	// one, since a count is lapsed by its link; none of today's activations'
+	// statuses counts, so empty gives them with no link. The legacy path
+	// ignores it.
+	ApplicationID string
+
 	// cast is the CAST DOOR'S ARM, and the reason it is unexported is the
 	// reason [ContestInput.prepared] is: it is conditions already built, by
 	// the one caller in this package that can build them ([NewAction]), rather
@@ -605,6 +612,7 @@ func NewActivation(in *ActivationInput) (Machine, error) {
 		observers: observers,
 		roller:    in.Roller,
 		driven:    in.Driven,
+		link:      in.ApplicationID,
 	}, nil
 }
 
@@ -622,6 +630,9 @@ type activationMachine struct {
 	// cast is set for a gateless cast and nil for every activation. It is the
 	// one branch this machine takes, and it is taken in Start.
 	cast *preparedCast
+
+	// link is [ActivationInput.ApplicationID] (activate_status.go).
+	link string
 
 	// world is the loaded cast, kept at Start so a step can read what its
 	// holders call the statuses they carry.

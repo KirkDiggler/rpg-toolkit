@@ -216,3 +216,13 @@ func appliedRefs(outcome ActivationOutcome) []string {
 	}
 	return got
 }
+
+func (s *ActivateStatusTestSuite) TestAnActivationGivesUnderTheLinkItNames() {
+	machine, err := NewActivation(&ActivationInput{
+		MemberID: heroID, Ability: refs.CombatAbilities.Dodge(), Roller: dice.NewRoller(), ApplicationID: "dodge-1",
+	})
+	s.Require().NoError(err)
+	out, err := s.resolve(machine, dice.NewRoller(), nil, s.scene(s.fixtures.barbarian(2))...)
+	s.Require().NoError(err)
+	s.Equal(map[string]string{"dodging": "dodge-1"}, s.holds(out, heroID))
+}

@@ -36,8 +36,9 @@ import (
 //
 // The status lands where the ability says ([combatActions.EffectProfile]
 // To: the user, or the creature named, for Help and Bardic Inspiration),
-// with the user as its giver and no link: an activation names no
-// application, and none of these statuses counts rounds.
+// with the user as its giver, under the activation's link
+// ([ActivationInput.ApplicationID]) when the caller names one; a status
+// that counts rounds needs a link to be lapsed by.
 //
 // A driven Disengage gives disengaging to the monster; a driven Dash lands
 // nothing, as on the legacy path. An ability that lands a condition and
@@ -219,7 +220,7 @@ func (m *activationMachine) statusGive(ctx context.Context, profile combatAction
 	c := m.world.courier
 	mark := len(c.given)
 	from := sourced{Holder: m.member, Status: m.ability.ID}
-	apply := status.Apply{Status: profile.Status.ID, To: to, With: maps.Clone(profile.Status.With)}
+	apply := status.Apply{Status: profile.Status.ID, To: to, With: maps.Clone(profile.Status.With), Link: m.link}
 	if _, err := c.give(ctx, from, apply, courierEvent{Holder: m.member}); err != nil {
 		return nil, err
 	}
