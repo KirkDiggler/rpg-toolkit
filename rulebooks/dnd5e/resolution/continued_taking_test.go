@@ -30,7 +30,7 @@ func (s *StrikeCourierTestSuite) TestAStormLandingAtAResumeNamesTheTakingItConti
 	resumed := func(paused *Output) {
 		s.Require().NotNil(paused.Posed, "the call pauses on the hero's die")
 		s.Require().Len(stormActs(paused), 1, "the pause told the storm's taking")
-		s.roll(4, 6, 3)
+		s.roll(4, 6)
 		m, err := Resume(&ResumeInput{Pause: *paused.Posed, Answer: Decline(), Roller: s.roller})
 		s.Require().NoError(err)
 		out, err := s.run(m, s.resistedStorm()...)
@@ -44,7 +44,7 @@ func (s *StrikeCourierTestSuite) TestAStormLandingAtAResumeNamesTheTakingItConti
 	s.Run("the ally unseated, answered at once", func() {
 		in := s.strike()
 		in.Chooser = answersOnly{audience: allyID, option: stormLightning}
-		s.roll(15, 9)
+		s.roll(15, 3, 9)
 		out, err := s.run(NewStrike(in), s.resistedStorm()...)
 		s.Require().NoError(err)
 		resumed(out)
@@ -58,13 +58,13 @@ func (s *StrikeCourierTestSuite) TestAStormLandingAtAResumeNamesTheTakingItConti
 func (s *StrikeCourierTestSuite) TestAStormLandingInTheCallItWasTakenContinuesNothing() {
 	s.Run("answered at once", func() {
 		wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1, "save_dc": 13}}
-		s.roll(15, 5, 4, 6, 3)
+		s.roll(15, 3, 5, 4, 6)
 		_, out := s.strikeAt(s.strike(), s.member(heroID), s.reacting(allyID, wrath), s.member(courierClericID))
 		s.Nil(s.stormDamage(out).Continues)
 	})
 	s.Run("taken on the resume of the storm's own pause", func() {
 		paused := s.stormPause()
-		s.roll(5, 4, 6, 3)
+		s.roll(5, 4, 6)
 		m, err := Resume(&ResumeInput{Pause: paused, Answer: Take(stormLightning), Roller: s.roller})
 		s.Require().NoError(err)
 		out, err := s.run(m, s.stormed()...)

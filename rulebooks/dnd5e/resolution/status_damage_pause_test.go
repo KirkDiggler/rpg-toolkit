@@ -22,7 +22,8 @@ func (s *StrikeCourierTestSuite) stormedHero(hp int, held ...status.Data) []Part
 	return cast
 }
 
-// stormDamagePause is the hero's dagger hitting the stormed ally, who takes
+// stormDamagePause is the hero's dagger hitting the stormed ally for 3 on
+// its die, who then takes
 // lightning; the hero's Dexterity save rolls 9 and its Resistance die is
 // declined there; the storm's 2d8 rolls 4 and 6 for 10 lightning on the
 // failed save, and after them the faces. The call pauses on the hero's
@@ -31,7 +32,7 @@ func (s *StrikeCourierTestSuite) stormedHero(hp int, held ...status.Data) []Part
 func (s *StrikeCourierTestSuite) stormDamagePause(cast func() []Participant, faces ...int) *Output {
 	in := s.strike()
 	in.Chooser = nil
-	s.roll(15)
+	s.roll(15, 3)
 	out, err := s.run(NewStrike(in), cast()...)
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed, "the strike paused at the storm")
@@ -75,7 +76,8 @@ func (s *StrikeCourierTestSuite) resumeStorm(paused *Output, answer Answer, cast
 // told.
 // Taken, the die's 3 makes the save and the focus holds; declined, it
 // fails and the focus ends. The storm's damage is told once, after the
-// save, in the resume, and the dagger's blow on the ally follows.
+// save, in the resume; the dagger's blow on the ally landed before the
+// storm was offered.
 func (s *StrikeCourierTestSuite) TestAConcentrationSaveTheStormsDamageMakesPausesAndResumes() {
 	s.game = s.gameOf(strings.Replace(courierSite, `"watchful":`, focusedSite+`"watchful":`, 1))
 	cast := func() []Participant { return s.stormedHero(0, status.Data{ID: "focused"}) }
@@ -85,8 +87,8 @@ func (s *StrikeCourierTestSuite) TestAConcentrationSaveTheStormsDamageMakesPause
 		faces  []int
 		holds  bool
 	}{
-		{"taken, the focus holds", Take(""), []int{3, 3}, true},
-		{"declined, the focus ends", Decline(), []int{3}, false},
+		{"taken, the focus holds", Take(""), []int{3}, true},
+		{"declined, the focus ends", Decline(), nil, false},
 	} {
 		s.Run(tc.name, func() {
 			paused := s.stormDamagePause(cast, 3)
@@ -128,8 +130,8 @@ func (s *StrikeCourierTestSuite) TestAFortitudeSaveTheStormsDamageMakesPausesAnd
 		faces  []int
 		hp     int
 	}{
-		{"taken, left at 1", Take(""), []int{4, 3}, 1},
-		{"declined, dropped", Decline(), []int{3}, 0},
+		{"taken, left at 1", Take(""), []int{4}, 1},
+		{"declined, dropped", Decline(), nil, 0},
 	} {
 		s.Run(tc.name, func() {
 			paused := s.stormDamagePause(cast, 7)

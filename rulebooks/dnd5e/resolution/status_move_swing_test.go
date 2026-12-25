@@ -98,7 +98,7 @@ func (s *MoveStatusTestSuite) TestAStormOfferWithChoicesInsideAnOpportunityAttac
 	cast := func() []Participant {
 		return []Participant{s.fighting(heroID, 1, wrath), s.fighting(allyID, 1), s.fighting(courierClericID, 1)}
 	}
-	out, err := s.run(s.flaredStep(&facesRoller{faces: []int{19}}, silentChooser{}), cast()...)
+	out, err := s.run(s.flaredStep(&facesRoller{faces: []int{19, 3}}, silentChooser{}), cast()...)
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed, "the step paused inside the swing")
 	posed := *out.Posed
@@ -111,7 +111,7 @@ func (s *MoveStatusTestSuite) TestAStormOfferWithChoicesInsideAnOpportunityAttac
 
 	for choice, kind := range map[string]damage.Type{stormLightning: damage.Lightning, stormThunder: damage.Thunder} {
 		s.Run(choice, func() {
-			roller := &facesRoller{faces: []int{1, 1, 1, 1, 1, 1, 5, 4, 6, 3}}
+			roller := &facesRoller{faces: []int{1, 1, 1, 1, 1, 1, 5, 4, 6}}
 			m, err := Resume(&ResumeInput{Pause: posed, Answer: Take(choice), Roller: roller, Chooser: silentChooser{}})
 			s.Require().NoError(err)
 			out, err := s.run(m, cast()...)

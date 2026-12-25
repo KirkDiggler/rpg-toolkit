@@ -66,7 +66,7 @@ func (s *StrikeCourierTestSuite) TestTheStormsDamageIsToldAsARow() {
 			s.Run(choice.label+" at once, "+save.name, func() {
 				in := s.strike()
 				in.Chooser = takesTheChoice{option: choice.id}
-				s.roll(15, save.face, 4, 6, 3)
+				s.roll(15, 3, save.face, 4, 6)
 				out, err := s.run(NewStrike(in), s.stormed()...)
 				s.Require().NoError(err)
 				s.Require().Nil(out.Posed)
@@ -74,7 +74,7 @@ func (s *StrikeCourierTestSuite) TestTheStormsDamageIsToldAsARow() {
 			})
 			s.Run(choice.label+" on a resume, "+save.name, func() {
 				posed := s.stormPause()
-				s.roll(save.face, 4, 6, 3)
+				s.roll(save.face, 4, 6)
 				m, err := Resume(&ResumeInput{Pause: posed, Answer: Take(choice.id), Roller: s.roller})
 				s.Require().NoError(err)
 				out, err := s.run(m, s.stormed()...)

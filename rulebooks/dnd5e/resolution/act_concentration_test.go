@@ -59,7 +59,7 @@ func (s *CastStatusTestSuite) stormDamageAct(out *Output) StatusAct {
 // Made, the check rides the act the same way.
 func (s *CastStatusTestSuite) TestAStormThatBreaksTheAttackersConcentrationCarriesTheBreak() {
 	s.Run("the check fails: the break rides the storm", func() {
-		out := s.clericStrikesTheStorm(18, 3, 2, 4, 1, 2)
+		out := s.clericStrikesTheStorm(18, 2, 3, 2, 4, 1)
 		act := s.stormDamageAct(out)
 		s.Empty(out.ConcentrationBreaks, "not told apart from the storm")
 		s.Empty(out.ConcentrationChecks)
@@ -71,7 +71,7 @@ func (s *CastStatusTestSuite) TestAStormThatBreaksTheAttackersConcentrationCarri
 		s.False(act.ConcentrationBreaks[0].Save.Succeeded)
 	})
 	s.Run("the check is made: the check rides the storm", func() {
-		out := s.clericStrikesTheStorm(18, 3, 2, 4, 6, 2)
+		out := s.clericStrikesTheStorm(18, 2, 3, 2, 4, 6)
 		act := s.stormDamageAct(out)
 		s.Empty(out.ConcentrationChecks, "not told apart from the storm")
 		s.Empty(act.ConcentrationBreaks)

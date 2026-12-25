@@ -347,7 +347,7 @@ func hitPointsOf(out *Output, id string) int {
 func (s *StrikeCourierTestSuite) TestWrathOfTheStormAsksOnlyOneOffer() {
 	wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1, "save_dc": 13}}
 
-	s.roll(15, 5, 4, 6, 3)
+	s.roll(15, 3, 5, 4, 6)
 	o, out := s.strikeAt(s.strike(), s.member(heroID), s.reacting(allyID, wrath), s.member(courierClericID))
 	s.True(o.Hit)
 	s.Empty(s.roller.faces, "one save and one 2d8: the second offer was not asked")
@@ -368,7 +368,7 @@ func (s *StrikeCourierTestSuite) TestWrathOfTheStormAsksOnlyOneOffer() {
 	s.Equal(10, storm.Damage)
 	s.NotEmpty(storm.DamageComponents)
 
-	s.roll(15, 18, 4, 6, 3)
+	s.roll(15, 3, 18, 4, 6)
 	o, out = s.strikeAt(s.strike(), s.member(heroID), s.reacting(allyID, wrath), s.member(courierClericID))
 	s.Equal(9, hitPointsOf(out, heroID), "a made save takes half of 10")
 	s.Require().Len(o.StatusDamage, 1)

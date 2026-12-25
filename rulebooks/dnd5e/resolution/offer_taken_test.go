@@ -39,13 +39,13 @@ func taken(reactor, id, name, choice, label string, target ...string) StatusAct 
 func (s *StrikeCourierTestSuite) TestAWrathTakenOnTheResumeIsToldOnce() {
 	in := s.strike()
 	in.Chooser = nil
-	s.roll(15)
+	s.roll(15, 3)
 	paused, err := s.run(NewStrike(in), s.stormed()...)
 	s.Require().NoError(err)
 	s.Require().NotNil(paused.Posed)
 	s.Empty(takenOffers(paused), "nothing is taken while the ally is asked")
 
-	s.roll(5, 4, 6, 3)
+	s.roll(5, 4, 6)
 	m, err := Resume(&ResumeInput{Pause: *paused.Posed, Answer: Take(stormLightning), Roller: s.roller})
 	s.Require().NoError(err)
 	out, err := s.run(m, s.stormed()...)
@@ -60,7 +60,7 @@ func (s *StrikeCourierTestSuite) TestAWrathTakenOnTheResumeIsToldOnce() {
 func (s *StrikeCourierTestSuite) TestAWrathTakenAtOnceIsToldOnce() {
 	in := s.strike()
 	in.Chooser = takesTheChoice{option: stormThunder}
-	s.roll(15, 5, 4, 6, 3)
+	s.roll(15, 3, 5, 4, 6)
 	out, err := s.run(NewStrike(in), s.stormed()...)
 	s.Require().NoError(err)
 

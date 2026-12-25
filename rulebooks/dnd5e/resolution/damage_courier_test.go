@@ -191,7 +191,7 @@ func (s *DamageCourierTestSuite) TestUndeadFortitudeNotOnACrit() {
 
 func (s *DamageCourierTestSuite) TestWrathsHalfRoundsDown() {
 	wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1, "save_dc": 13}}
-	s.roll(15, 18, 4, 5, 3)
+	s.roll(15, 3, 18, 4, 5)
 	_, out := s.strikeAt(s.strike(), s.member(heroID), s.reacting(allyID, wrath), s.member(courierClericID))
 	s.Equal(10, hitPointsOf(out, heroID), "half of 9 is 4")
 }

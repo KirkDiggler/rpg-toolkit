@@ -33,7 +33,7 @@ func (s *StrikeCourierTestSuite) stormed() []Participant {
 func (s *StrikeCourierTestSuite) stormPause() Pause {
 	in := s.strike()
 	in.Chooser = nil
-	s.roll(15)
+	s.roll(15, 3)
 	out, err := s.run(NewStrike(in), s.stormed()...)
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed, "the strike paused at the storm")
@@ -74,7 +74,7 @@ func (s *StrikeCourierTestSuite) TestEachStormChoiceDealsItsOwnType() {
 	posed := s.stormPause()
 	for choice, kind := range map[string]damage.Type{stormLightning: damage.Lightning, stormThunder: damage.Thunder} {
 		s.Run(choice, func() {
-			s.roll(5, 4, 6, 3)
+			s.roll(5, 4, 6)
 			m, err := Resume(&ResumeInput{Pause: posed, Answer: Take(choice), Roller: s.roller})
 			s.Require().NoError(err)
 			out, err := s.run(m, s.stormed()...)
@@ -92,13 +92,12 @@ func (s *StrikeCourierTestSuite) TestEachStormChoiceDealsItsOwnType() {
 // nothing is dealt, and neither the reaction nor the use is spent.
 func (s *StrikeCourierTestSuite) TestADeclinedStormDealsAndSpendsNothing() {
 	posed := s.stormPause()
-	s.roll(3)
 	m, err := Resume(&ResumeInput{Pause: posed, Answer: Decline(), Roller: s.roller})
 	s.Require().NoError(err)
 	out, err := s.run(m, s.stormed()...)
 	s.Require().NoError(err)
 	o := s.outcomeOf(out)
-	s.Empty(s.roller.faces, "only the dagger rolled")
+	s.True(o.Continued, "the dagger landed before the pause")
 	s.Empty(o.StatusDamage)
 	s.NotEqual(0, reactionsOf(out, allyID))
 	for _, held := range statusesOf(out, allyID) {
@@ -122,7 +121,7 @@ func (s *StrikeCourierTestSuite) TestAStormAnswerNamingNoChoiceIsRefused() {
 	forged.Ask.Offer.Choices = append([]Choice{{ID: "forged", Label: "forged"}}, posed.Ask.Offer.Choices...)
 	m, err := Resume(&ResumeInput{Pause: forged, Answer: Take("forged"), Roller: s.roller})
 	if err == nil {
-		s.roll(5, 4, 6, 3)
+		s.roll(5, 4, 6)
 		_, err = s.run(m, s.stormed()...)
 	}
 	s.ErrorIs(err, ErrBadFrozen)
@@ -134,13 +133,13 @@ func (s *StrikeCourierTestSuite) TestAStormAnswerNamingNoChoiceIsRefused() {
 func (s *StrikeCourierTestSuite) TestAChooserNamingAStormChoiceTakesIt() {
 	in := s.strike()
 	in.Chooser = takesTheChoice{option: stormThunder}
-	s.roll(15, 5, 4, 6, 3)
+	s.roll(15, 3, 5, 4, 6)
 	o, _ := s.strikeAt(in, s.stormed()...)
 	s.Equal([]damage.Type{damage.Thunder}, stormTypes(o))
 
 	in = s.strike()
 	in.Chooser = takesTheChoice{option: "wrath of the storm: fire"}
-	s.roll(15, 5, 4, 6, 3)
+	s.roll(15, 3, 5, 4, 6)
 	_, err := s.run(NewStrike(in), s.stormed()...)
 	s.ErrorIs(err, ErrNotOffered)
 }

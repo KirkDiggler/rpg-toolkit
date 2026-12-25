@@ -39,7 +39,7 @@ func (s *StrikeCourierTestSuite) resistedStorm(held ...status.Data) []Participan
 func (s *StrikeCourierTestSuite) stormResisted(face int, held ...status.Data) *Output {
 	in := s.strike()
 	in.Chooser = nil
-	s.roll(15)
+	s.roll(15, 3)
 	out, err := s.run(NewStrike(in), s.resistedStorm(held...)...)
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed, "the strike paused at the storm")
@@ -70,7 +70,7 @@ func (s *StrikeCourierTestSuite) TestAResistedStormSaveIsAskedNotRefused() {
 		s.Equal(5, out.Posed.Ask.Roll, "the ask shows the save's die, not the attack's")
 		s.Require().NotNil(out.Posed.Ask.Calculation)
 		s.Equal(out.Posed.Ask.Total, out.Posed.Ask.Calculation.Total)
-		s.roll(1, 4, 6, 3)
+		s.roll(1, 4, 6)
 		m, err := Resume(&ResumeInput{Pause: *out.Posed, Answer: Take(""), Roller: s.roller})
 		s.Require().NoError(err)
 		out, err = s.run(m, s.resistedStorm()...)
@@ -86,7 +86,7 @@ func (s *StrikeCourierTestSuite) TestAResistedStormSaveIsAskedNotRefused() {
 	s.Run("the ally unseated, answered at once", func() {
 		in := s.strike()
 		in.Chooser = answersOnly{audience: allyID, option: stormLightning}
-		s.roll(15, 5)
+		s.roll(15, 3, 5)
 		asked(s.run(NewStrike(in), s.resistedStorm()...))
 	})
 }
@@ -106,8 +106,8 @@ func (s *StrikeCourierTestSuite) TestAResistedStormIsToldOnceAcrossTheResume() {
 		made   bool
 		amount int
 	}{
-		{"taken, made for half", Take(""), []int{3, 4, 6, 3}, 14, true, 5},
-		{"declined, failed", Decline(), []int{4, 6, 3}, 11, false, 10},
+		{"taken, made for half", Take(""), []int{3, 4, 6}, 14, true, 5},
+		{"declined, failed", Decline(), []int{4, 6}, 11, false, 10},
 	} {
 		s.Run(tc.name, func() {
 			paused := s.stormResisted(9)
@@ -160,7 +160,7 @@ func (s *StrikeCourierTestSuite) TestAResistedStormSaveStopsAskingPastTheDC() {
 	s.Run("the first die makes it", func() {
 		paused := s.stormResisted(9, lucky)
 		s.Equal(*status.RefOf("resistance"), paused.Posed.Ask.Offer.Ref)
-		s.roll(3, 4, 6, 3)
+		s.roll(3, 4, 6)
 		m, err := Resume(&ResumeInput{Pause: *paused.Posed, Answer: Take(""), Roller: s.roller})
 		s.Require().NoError(err)
 		out, err := s.run(m, s.resistedStorm(lucky)...)
@@ -181,7 +181,7 @@ func (s *StrikeCourierTestSuite) TestAResistedStormSaveStopsAskingPastTheDC() {
 		s.Equal(*status.RefOf("lucky"), out.Posed.Ask.Offer.Ref)
 		s.Equal(12, out.Posed.Ask.Total)
 
-		s.roll(2, 4, 6, 3)
+		s.roll(2, 4, 6)
 		m, err = Resume(&ResumeInput{Pause: *out.Posed, Answer: Take(""), Roller: s.roller})
 		s.Require().NoError(err)
 		out, err = s.run(m, s.resistedStorm(lucky)...)
