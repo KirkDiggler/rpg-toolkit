@@ -342,9 +342,10 @@ func (s *CostTestSuite) TestAnActorWhoCannotPayPreflightsButNeverExecutes() {
 	s.Require().Contains(err.Error(), string(combat.CapacityAttack), "and what they were short of")
 }
 
-// A recurring on-hit gate is structurally valid shared data, but resolution
-// cannot execute it yet. Strike must reject that limitation during its own
-// Start, before the door spends or any attack phase can mutate a participant.
+// A recurring on-hit gate is structurally valid shared data, but an on-hit
+// condition rider is not carried on the statuses path (a hit gives
+// OnHitStatuses). Strike must refuse it during its own Start, before the
+// door spends or any attack phase can mutate a participant.
 func (s *CostTestSuite) TestARecurringOnHitGateFailsBeforePaymentDiceOrMutation() {
 	hero := s.hero(s.economy(1, bankedAttacks))
 	definition, err := character.AssembleAttack(s.load(hero), &character.AssembleAttackInput{
@@ -393,7 +394,7 @@ func (s *CostTestSuite) TestARecurringOnHitGateFailsBeforePaymentDiceOrMutation(
 		},
 	})
 
-	s.Require().ErrorIs(err, ErrRecurrenceUnsupported)
+	s.Require().ErrorIs(err, ErrStatusesUnheard)
 	s.Require().Nil(out)
 	s.Zero(roller.calls, "outer strike preflight refuses before attack or damage dice")
 	s.Zero(applyDamageCalls, "outer strike preflight refuses before target application")
@@ -415,12 +416,9 @@ func (s *CostTestSuite) TestARecurringOnHitGateFailsBeforePaymentDiceOrMutation(
 // An on-hit rider IS a condition: a save that "halves" it would have to produce
 // a smaller prone, which is not a thing. ConditionApplication.Validate refuses
 // that combination, and Strike.Start runs Definition.Validate before it ever
-// reaches its own per-rider gate check — so a Half rider cannot get that far,
-// even when the machine is built directly as this does, skipping the door.
-//
-// That is why this asserts the declaration's reason and not ErrBadGate. The
-// gate check below it is still reached by gates content DOES admit, which
-// TestARecurringOnHitGateFailsBeforePaymentDiceOrMutation pins.
+// reaches its own refusal of a condition rider — so a Half rider cannot get
+// that far, even when the machine is built directly as this does, skipping
+// the door. That is why this asserts the declaration's reason.
 func (s *CostTestSuite) TestAHalfOnHitRiderFailsBeforePaymentDiceOrMutation() {
 	hero := s.hero(s.economy(1, bankedAttacks))
 	definition, err := character.AssembleAttack(s.load(hero), &character.AssembleAttackInput{

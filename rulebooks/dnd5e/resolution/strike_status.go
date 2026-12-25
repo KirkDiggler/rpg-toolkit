@@ -224,7 +224,7 @@ func (m *strikeMachine) statusResume(ctx context.Context, bus events.EventBus) (
 		if _, err := m.cast.courier.resume(ctx, frozen.Courier, st.answer); err != nil {
 			return m.statusPaused(err)
 		}
-		return m.nextCondition(0)
+		return m.givenOnHit()
 	}
 	joined, err := m.cast.courier.resume(ctx, frozen.Courier, st.answer)
 	if err != nil {

@@ -4,10 +4,6 @@
 package resolution
 
 import (
-	"context"
-	"fmt"
-
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 )
@@ -98,45 +94,4 @@ func encounterRollSources(sources []dnd5eEvents.RollSource) []encounter.RollSour
 		}
 	}
 	return mapped
-}
-
-// publishRemoval ends a hold by publishing the OWNER's removal, and only that.
-//
-// The owner does the rest: it receives the fact addressed to itself, strips its
-// children with the reason that arrived, and publishes one concentration-ended
-// fact naming every address that came off. Publishing the children here would
-// take them off the list before the owner received the removal, and the fact would
-// come out naming none of them.
-//
-// A Gather rather than a bare publish, for the reason every other publish in
-// this package is one: the bus belongs to the driver.
-func publishRemoval(cast *Participants, removal *ConditionRemoval, next func(ImposedEffect) (Step, error)) Gather {
-	return Gather{
-		name: fmt.Sprintf("end %s on %s (%s)",
-			removal.Owner.ConditionRef, removal.Owner.MemberID, removal.Reason),
-		run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-			// Named before the fact goes out: an unregistered ref refuses
-			// here, with nothing published.
-			names, err := readEndedNames(cast)
-			if err != nil {
-				return nil, err
-			}
-			effect, err := removalEffect(names, removal.Owner, removal.Reason)
-			if err != nil {
-				return nil, err
-			}
-			if err := dnd5eEvents.ConditionRemovedTopic.On(bus).Publish(
-				ctx, dnd5eEvents.ConditionRemovedEvent{
-					MemberID:     removal.Owner.MemberID,
-					ConditionRef: removal.Owner.ConditionRef,
-					SourceID:     removal.Owner.SourceID,
-					Reason:       removal.Reason,
-				}); err != nil {
-				return nil, fmt.Errorf("end %s on %q: %w",
-					removal.Owner.ConditionRef, removal.Owner.MemberID, err)
-			}
-
-			return next(effect)
-		},
-	}
 }

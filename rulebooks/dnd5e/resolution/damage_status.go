@@ -42,7 +42,7 @@ const (
 // Errors: the roll's; the hearing's (a pause freezes the strike).
 func (m *strikeMachine) statusRollBlow(ctx context.Context, bus events.EventBus) (Step, error) {
 	if len(m.attack.Damage) == 0 {
-		return m.nextCondition(0)
+		return m.givenOnHit()
 	}
 	frame, err := m.statusFrame(ctx)
 	if err != nil {
@@ -155,7 +155,7 @@ func (m *strikeMachine) statusTargetStep(ctx context.Context, components []dnd5e
 		Courier:       m.cast.courier,
 		Attack:        m.attack,
 		Mode:          m.statusMode(),
-		Then:          func(context.Context) (Step, error) { return m.nextCondition(0) },
+		Then:          func(context.Context) (Step, error) { return m.givenOnHit() },
 		HearHurt:      m.statusHearHurt,
 		DroppedPauses: true,
 	}, nil
@@ -192,7 +192,7 @@ func (m *strikeMachine) statusResumeDropped(ctx context.Context, frozen *frozenC
 	if received.Hurt != nil {
 		return m.statusHearHurt(ctx, *received.Hurt)
 	}
-	return m.nextCondition(0)
+	return m.givenOnHit()
 }
 
 // strikeHurt is the target hearing hurt after the blow landed: a
@@ -201,7 +201,7 @@ func (m *strikeMachine) statusResumeDropped(ctx context.Context, frozen *frozenC
 const strikeHurt strikePhase = "hurt"
 
 // statusHearHurt is the target hearing hurt at, in a hearing that can
-// pause; then what the hit gives ([strikeMachine.nextCondition]).
+// pause; then what the hit gives ([strikeMachine.givenOnHit]).
 //
 // Errors: the hearing's (a pause freezes the strike in [strikeHurt]).
 func (m *strikeMachine) statusHearHurt(ctx context.Context, at courierEvent) (Step, error) {
@@ -209,7 +209,7 @@ func (m *strikeMachine) statusHearHurt(ctx context.Context, at courierEvent) (St
 	if _, err := m.cast.courier.hear(ctx, at); err != nil {
 		return m.statusPaused(err)
 	}
-	return m.nextCondition(0)
+	return m.givenOnHit()
 }
 
 // receiveStatusDamage is the target step on the statuses path

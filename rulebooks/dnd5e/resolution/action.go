@@ -284,7 +284,7 @@ func newCast(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		case profile.Attack != nil:
 			inner = newAttackCast(definition, casterID, targetID, in.Roller, in.Chooser)
 		case profile.Save != nil:
-			inner, err = newGatedCast(definition, casterID, targetID, in.Option, cause, in.Roller, nil)
+			inner, err = newGatedCast(definition, casterID, targetID, in.Option, cause, in.Roller)
 		default:
 			// The compiler still validates shape now; maintained condition instances
 			// are prepared against the complete participant universe at Start.
@@ -564,7 +564,7 @@ func checkCastOption(profile *combatActions.CastProfile, ref core.Ref, option st
 // contest rather than being smuggled through this branch.
 func newGatedCast(
 	definition combatActions.Definition, casterID, targetID, option string,
-	cause dnd5eEvents.SaveCause, roller dice.Roller, prebuilt *preparedCondition,
+	cause dnd5eEvents.SaveCause, roller dice.Roller,
 ) (Machine, error) {
 	profile := definition.Cast
 
@@ -600,7 +600,6 @@ func newGatedCast(
 		Gate:            profile.Save,
 		SaverID:         targetID,
 		Application:     application,
-		prepared:        prebuilt,
 		Damage:          profile.Damage,
 		DamageIfInjured: profile.DamageIfInjured,
 		Move:            directiveFor(profile.Move, casterID),

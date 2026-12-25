@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
@@ -16,9 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -328,21 +325,3 @@ func (s *ContestTestSuite) TestRefusesAContestItCannotRun() {
 
 // The imposition step says what it does, so a reader of the step log sees
 // "impose the prone condition" rather than a fold that folds nothing.
-
-// A removal names the condition by what the player reads, and refuses a ref the
-// registry does not know rather than printing it.
-func TestARemovalNamesTheConditionAndRefusesAnUnknownOne(t *testing.T) {
-	known := dnd5eEvents.ConditionAddress{
-		MemberID: heroID, ConditionRef: refs.Conditions.Blessed().String(), SourceID: bardID,
-	}
-	effect, err := removalEffect(nil, known, "expired")
-	require.NoError(t, err)
-	require.Equal(t, "Blessed ended (expired)", effect.Description)
-
-	unknown := dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: "dnd5e:conditions:nonsense", SourceID: bardID}
-	_, err = removalEffect(nil, unknown, "expired")
-	require.ErrorIs(t, err, conditions.ErrUnknownCondition)
-
-	_, err = removalEffect(nil, dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: "not a ref"}, "expired")
-	require.Error(t, err)
-}

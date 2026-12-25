@@ -348,24 +348,6 @@ func removalsOn(t *testing.T, bus events.EventBus) *int {
 	return &count
 }
 
-// A concentration owner that cannot be named ends nothing: the error comes
-// before the fact, and the continuation never runs.
-func TestAnOwnerRemovalByAnUnknownConditionPublishesNothing(t *testing.T) {
-	bus := events.NewEventBus()
-	removals := removalsOn(t, bus)
-	called := false
-	step := publishRemoval(nil, &ConditionRemoval{
-		Owner:  dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: unregisteredRef},
-		Reason: "ended",
-	}, func(ImposedEffect) (Step, error) { called = true; return Done{}, nil })
-
-	_, err := step.run(context.Background(), bus)
-
-	require.ErrorIs(t, err, conditions.ErrUnknownCondition)
-	require.Zero(t, *removals, "no fact went out")
-	require.False(t, called)
-}
-
 // A replacement of a held condition nobody can name refuses before it
 // publishes the removal.
 func TestReplacingAnUnknownConditionPublishesNothing(t *testing.T) {

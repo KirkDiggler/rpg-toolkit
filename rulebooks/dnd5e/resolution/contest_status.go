@@ -40,7 +40,7 @@ import (
 // author's status or one given for rounds ([ErrBadAction]).
 func (m *contestMachine) statusPreflight(cast *Participants) error {
 	in := m.in
-	if in.prepared != nil || in.Application.Ref != (core.Ref{}) {
+	if in.Application.Ref != (core.Ref{}) {
 		return fmt.Errorf("%w: a contest over statuses gives Statuses; the condition %s is not carried",
 			ErrStatusesUnheard, in.Application.Ref.String())
 	}

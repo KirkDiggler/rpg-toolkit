@@ -193,7 +193,6 @@ type strikeMachine struct {
 
 	attack    *combatActions.AttackProfile
 	sourceRef *core.Ref
-	prepared  []preparedCondition
 
 	// target and longRange are what preflight found, kept because the first
 	// step is built after it rather than inside it.
@@ -231,7 +230,7 @@ func (m *strikeMachine) Start(ctx context.Context, cast *Participants) (Step, er
 
 // preflight is everything both a fresh and a resumed strike need before
 // anything is published: the profile read off the definition, both combatants
-// found in the cast, and the on-hit riders prepared.
+// found in the cast.
 func (m *strikeMachine) preflight(ctx context.Context, cast *Participants) error {
 	if m.in == nil {
 		return ErrNilInput
@@ -277,39 +276,6 @@ func (m *strikeMachine) preflight(ctx context.Context, cast *Participants) error
 		return err
 	}
 	m.longRange = longRange
-
-	m.prepared = make([]preparedCondition, len(m.attack.OnHit))
-	for index, application := range m.attack.OnHit {
-		if application.Save != nil {
-			// The zero shape, and every field of it is the statement: an
-			// on-hit rider IS a condition, so it is not damage-only and it
-			// declares no damage pools at all.
-			//
-			// The Half arm it implies is UNREACHABLE from here, and that is
-			// worth saying rather than leaving as a claim: Definition.Validate
-			// above refuses a halving rider first, because half of a condition
-			// is not a smaller condition. What still reaches this call is a
-			// gate content admits and this module cannot execute — a recurring
-			// one. The shape is passed honestly anyway, so the day a rider may
-			// declare damage of its own, this line already answers correctly
-			// instead of being the one that was never updated.
-			if gateErr := validateGate(application.Save, contestShape{}); gateErr != nil {
-				return fmt.Errorf("validate on-hit condition %s: %w", application.Ref.String(), gateErr)
-			}
-		}
-		if application.CounterpartKey != "" {
-			bound, bindErr := writeParameter(application.Ref, application.Parameters, application.CounterpartKey, m.in.AttackerID)
-			if bindErr != nil {
-				return bindErr
-			}
-			application.Parameters = bound
-		}
-		prepared, prepareErr := prepareCondition(application, m.in.TargetID, m.in.Definition.Ref.String())
-		if prepareErr != nil {
-			return prepareErr
-		}
-		m.prepared[index] = prepared
-	}
 
 	return nil
 }
@@ -580,44 +546,15 @@ func (m *strikeMachine) damageCause() dnd5eEvents.SaveCause {
 	return cause
 }
 
-func (m *strikeMachine) nextCondition(index int) (Step, error) {
-	if index >= len(m.prepared) {
-		// No post-hit chain is published: wrath of the storm is a status,
-		// heard on hit. What the hit gives is given last
-		// ([strikeMachine.statusOnHit]).
-		return Gather{name: "on hit, given", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
-			return m.statusOnHit(ctx)
-		}}, nil
-	}
-	prepared := m.prepared[index]
-	application := prepared.declaration
-	if application.Save == nil {
-		return publishPreparedCondition(
-			prepared, m.cast, m.in.TargetID, dnd5eEvents.ConditionSourceDamage,
-			func(replaced []ImposedEffect) (Step, error) {
-				imposed := replaced
-				imposed = append(imposed, prepared.atStake(m.in.TargetID))
-				m.outcome.Conditions = append(m.outcome.Conditions, ConditionOutcome{
-					Ref: application.Ref, Applied: true, Imposed: imposed,
-				})
-				return m.nextCondition(index + 1)
-			},
-		), nil
-	}
-
-	return requestContest(&ContestInput{
-		Gate:        application.Save,
-		SaverID:     m.in.TargetID,
-		Application: application,
-		DamageTaken: m.outcome.Damage,
-		Roller:      m.in.Roller,
-		prepared:    &prepared,
-	}, func(_ context.Context, contest ContestOutcome) (Step, error) {
-		m.outcome.Conditions = append(m.outcome.Conditions, ConditionOutcome{
-			Ref: application.Ref, Contest: &contest, Applied: !contest.Succeeded, Imposed: contest.Imposed,
-		})
-		return m.nextCondition(index + 1)
-	}), nil
+// givenOnHit is the step after the blow: what the hit gives, given
+// ([strikeMachine.statusOnHit]).
+func (m *strikeMachine) givenOnHit() (Step, error) {
+	// No post-hit chain is published: wrath of the storm is a status,
+	// heard on hit. What the hit gives is given last
+	// ([strikeMachine.statusOnHit]).
+	return Gather{name: "on hit, given", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+		return m.statusOnHit(ctx)
+	}}, nil
 }
 
 // combatantFor finds a participant's sheet as something that can be hit.
