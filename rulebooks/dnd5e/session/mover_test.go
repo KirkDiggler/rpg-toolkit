@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -77,12 +77,9 @@ func (s *MoverSeamSuite) inCombat(id string, reactions int) {
 // the sheet so this scene is about the walk rather than about how the condition
 // got there.
 func (s *MoverSeamSuite) disengaging(id string) {
-	blob, err := conditions.NewDisengagingCondition(id).ToJSON()
-	s.Require().NoError(err)
-
 	stored, err := s.characters.GetCharacter(context.Background(), id)
 	s.Require().NoError(err)
-	stored.Conditions = append(stored.Conditions, blob)
+	stored.Statuses = append(stored.Statuses, session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Disengaging().ID, With: map[string]any{status.GiverHole: id}})...)
 	s.Require().NoError(s.characters.SaveCharacter(context.Background(), stored))
 }
 

@@ -13,12 +13,12 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // EntitiesTestSuite covers loading a character through the host's repository:
@@ -384,14 +384,8 @@ func (s *EntitiesTestSuite) TestAMonksUnarmoredDefenseReachesTheJoinedAC() {
 		abilities.WIS: 14, // +2
 		abilities.CHA: 8,
 	}
-	ud := conditions.NewUnarmoredDefenseCondition(conditions.UnarmoredDefenseInput{
-		MemberID: "bob",
-		Type:     conditions.UnarmoredDefenseMonk,
-		Source:   "dnd5e:classes:monk",
-	})
-	raw, err := ud.ToJSON()
-	s.Require().NoError(err)
-	monk.Conditions = []json.RawMessage{raw}
+	// The monk's variant: Wisdom added, lost with a shield.
+	monk.Statuses = append(monk.Statuses, status.Data{ID: "unarmored_defense", With: map[string]any{"mod": "wis_mod", "with_shield": "no"}})
 
 	s.characters.byID["bob"] = monk
 

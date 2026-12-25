@@ -113,10 +113,12 @@ func TestSessionMonsterArrivalSaveFailureRollsBackCorrection(t *testing.T) {
 	mgr, sessions, encounters, stream := task6ArrivalFixture(t)
 	declarationID := currentEndTurnID(t, mgr, "sess", "fighter")
 	errSave := errors.New("encounter store unavailable")
+	characters := newFakeCharacters(armedFighter("fighter"))
+	toStatuses(characters.byID["fighter"])
 	failing, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: sessions, Encounters: &failingEncounters{fakeEncounters: encounters, saveErr: errSave},
-		Characters: newFakeCharacters(armedFighter("fighter")),
+		Characters: characters,
 	})
 	require.NoError(t, err)
 
