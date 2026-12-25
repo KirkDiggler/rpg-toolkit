@@ -81,11 +81,28 @@ type PairFacts struct {
 	Sees          Fact[bool]
 }
 
-// HeldCondition is one condition a member holds: its canonical condition ref
-// and its source qualifier ("" when it has none).
+// HeldCondition is one condition a member holds: its canonical condition ref,
+// its source qualifier ("" when it has none), and Given, what it was given
+// with as one comparable text (a status's status.GivenKey, the encounter's
+// SeenCondition.Given; "" for nothing given). Ref and SourceID are its
+// address, what a rule asking "does the member hold this?" matches on
+// ([HoldsAt]); Given only tells apart two holdings at one address, the
+// animated armor's poison and psychic immunity.
 type HeldCondition struct {
 	Ref      string
 	SourceID string
+	Given    string
+}
+
+// HoldsAt reports whether held lists a holding at at's address: its Ref and
+// SourceID, whatever either was given with.
+func HoldsAt(held []HeldCondition, at HeldCondition) bool {
+	for _, h := range held {
+		if h.Ref == at.Ref && h.SourceID == at.SourceID {
+			return true
+		}
+	}
+	return false
 }
 
 // MemberHeld lists what one member holds, in the order the producer reported.
@@ -122,8 +139,9 @@ type Frame struct {
 // neither a ref nor the declared none (Known("")), a known but empty target,
 // malformed or duplicate pairs, an impossible known distance or an
 // unrecognised known stance, or a malformed held list — an empty or repeated
-// member, a condition that is not a ref, or one condition listed twice for a
-// member — or malformed actor class levels (see [ClassLevels.Validate]).
+// member, a condition that is not a ref, or one holding listed twice for a
+// member (one address given with the same thing; two given differently are
+// two holdings) — or malformed actor class levels (see [ClassLevels.Validate]).
 // Unknown facts are valid; a known value that is
 // not a real value is an error, never a negative answer.
 func (f Frame) Validate() error {
@@ -184,8 +202,11 @@ func (f Frame) Validate() error {
 			if _, err := core.ParseString(condition.Ref); err != nil {
 				return fmt.Errorf("member %q holds %q, which is not a ref: %w", held.Member, condition.Ref, err)
 			}
+			// One address may repeat when each holding was given with
+			// something different; the same holding listed twice is a
+			// producer's error.
 			if listed[condition] {
-				return fmt.Errorf("member %q holds %q@%q twice", held.Member, condition.Ref, condition.SourceID)
+				return fmt.Errorf("member %q holds %q@%q given %q twice", held.Member, condition.Ref, condition.SourceID, condition.Given)
 			}
 			listed[condition] = true
 		}

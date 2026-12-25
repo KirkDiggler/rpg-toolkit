@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/stretchr/testify/suite"
@@ -140,4 +141,23 @@ func (s *configuredHeldEffectsSuite) TestFixedNamedConditionsKeepTheirExistingPa
 	rows := s.info(f)
 	s.Require().Len(rows, 1)
 	s.Equal(contributions.StateApplies, rows[0].State)
+}
+
+// The animated armor's two immunity traits share an address (no source)
+// and differ in what each was given with: projecting what it holds admits
+// both. The same trait given twice is still a duplicate address.
+func (s *configuredHeldEffectsSuite) TestOneAddressHeldTwiceGivenDifferentlyProjects() {
+	load := func(raw json.RawMessage) dndevents.ConditionBehavior {
+		loaded, err := conditions.LoadJSON(raw)
+		s.Require().NoError(err)
+		return loaded
+	}
+	poison, psychic := load(conditions.MustImmunityJSON("armor", damage.Poison)), load(conditions.MustImmunityJSON("armor", damage.Psychic))
+	projected, err := conditions.ProjectHeldEffects(&conditions.ProjectHeldEffectsInput{HolderID: "armor", Conditions: []dndevents.ConditionBehavior{poison, psychic}})
+	s.Require().NoError(err)
+	s.Empty(projected.Details, "traits configure nothing")
+
+	_, err = conditions.ProjectHeldEffects(&conditions.ProjectHeldEffectsInput{HolderID: "armor",
+		Conditions: []dndevents.ConditionBehavior{poison, psychic, load(conditions.MustImmunityJSON("armor", damage.Poison))}})
+	s.ErrorContains(err, "duplicate address")
 }

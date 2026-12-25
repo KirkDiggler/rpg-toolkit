@@ -88,3 +88,25 @@ func (s *heldSuite) TestPairSeesKnownFalseIsNotUnknown() {
 	_, known = frame.Pair("fighter", "goblin").Sees.Get()
 	s.False(known, "no reverse fact is inferred")
 }
+
+// The animated armor holds two immunities at one address (the trait's ref,
+// no source), told apart by what each was given with: its frame validates,
+// lists both, and a rule asking whether it holds an immunity finds one
+// whatever it was given with. The same holding listed twice is still
+// refused.
+func (s *heldSuite) TestOneAddressHeldTwiceGivenDifferently() {
+	const immunity = "dnd5e:monster_traits:immunity"
+	poison := contributions.HeldCondition{Ref: immunity, Given: `{"type":"poison"}`}
+	psychic := contributions.HeldCondition{Ref: immunity, Given: `{"type":"psychic"}`}
+	frame := validFrame()
+	frame.Held = []contributions.MemberHeld{{Member: "armor", Conditions: []contributions.HeldCondition{poison, psychic}}}
+	s.Require().NoError(frame.Validate())
+	held, known := frame.HeldBy("armor")
+	s.True(known)
+	s.Equal([]contributions.HeldCondition{poison, psychic}, held)
+	s.True(contributions.HoldsAt(held, contributions.HeldCondition{Ref: immunity}), "an address matches whatever was given")
+	s.False(contributions.HoldsAt(held, contributions.HeldCondition{Ref: immunity, SourceID: "x"}), "another source is another address")
+
+	frame.Held[0].Conditions = []contributions.HeldCondition{poison, psychic, poison}
+	s.ErrorContains(frame.Validate(), "twice")
+}
