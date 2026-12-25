@@ -54,7 +54,6 @@ type assessment struct {
 	effect contributions.Effect
 	amount int
 	value  *generic.AmountResult
-	roll   []contributions.DiceContribution
 	types  []damage.Type
 }
 

@@ -41,11 +41,8 @@ func (s *sourceSuite) TestUnresolvedDiceAndKindAliases() {
 		Source: contributions.Source{Name: "Bane", SourceID: "caster"},
 		Dice:   "1d4", Subtract: true,
 	}
-	eventOutput := dndevents.DescribeRollContributionsOutput{
-		Contributions: []dndevents.DiceContribution{value},
-	}
-	eventInput := dndevents.DescribeRollContributionsInput{Kind: contributions.RollKindAttack}
-	s.Equal(value, eventOutput.Contributions[0])
-	s.Equal(dndevents.RollKindAttack, eventInput.Kind)
+	described := []dndevents.DiceContribution{value}
+	s.Equal(value, described[0])
+	s.Equal(dndevents.RollKindAttack, contributions.RollKindAttack)
 	s.Equal(dndevents.RollKindSavingThrow, contributions.RollKindSavingThrow)
 }

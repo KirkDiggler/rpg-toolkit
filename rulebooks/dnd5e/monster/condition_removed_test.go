@@ -49,12 +49,7 @@ func TestWrongBaneSourceDoesNotRemoveOrDirtyMonster(t *testing.T) {
 		require.False(t, m.IsDirty(), "mismatched and empty source identities are exact no-ops")
 	}
 
-	output, err := m.DescribeRollContributions(&dnd5eEvents.DescribeRollContributionsInput{
-		Kind: dnd5eEvents.RollKindAttack,
-	})
-	require.NoError(t, err)
-	require.Len(t, output.Contributions, 1)
-	require.Equal(t, "bard-a", output.Contributions[0].Source.SourceID)
+	require.Equal(t, "bard-a", conditions.ConditionAddressOf("skeleton-1", m.GetConditions()[0]).SourceID)
 }
 
 func TestAPrunedConditionIsUnsubscribedFromAMonster(t *testing.T) {

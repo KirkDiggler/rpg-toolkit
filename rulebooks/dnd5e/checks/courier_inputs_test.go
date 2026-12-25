@@ -18,11 +18,9 @@ func heldStatus(id string) dnd5eEvents.RollSource {
 	}
 }
 
-// A flat bonus and a dice bonus arrive only as inputs; no subscriber is on
-// the bus.
+// A flat bonus arrives only as an input; no subscriber is on the bus.
 func (s *AbilityCheckTestSuite) TestTheCallersBonusesReachTheCheckWithNoSubscriber() {
 	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(7, nil)
-	s.mockRoller.EXPECT().RollN(s.ctx, 1, 4).Return([]int{3}, nil)
 	in := s.stealthInput(15, 4)
 	in.Bonuses = []dnd5eEvents.CheckBonusSource{{
 		CheckModifierSource: dnd5eEvents.CheckModifierSource{
@@ -30,18 +28,16 @@ func (s *AbilityCheckTestSuite) TestTheCallersBonusesReachTheCheckWithNoSubscrib
 		},
 		Bonus: 1,
 	}}
-	in.Contributions = []dnd5eEvents.DiceContribution{{Source: heldStatus("guided"), Dice: "1d4"}}
 
 	result, err := MakeAbilityCheck(s.ctx, in)
 	s.Require().NoError(err)
 
-	s.Equal(15, result.Total, "7 + 4 modifier + 1 bonus + 3 from the d4")
-	s.True(result.Success)
+	s.Equal(12, result.Total, "7 + 4 modifier + 1 bonus")
+	s.False(result.Success)
 	s.Require().Len(result.BonusSources, 1)
 	s.Equal("focused", result.BonusSources[0].Name)
 	s.Require().NoError(dnd5eEvents.ValidateRollCalculation(result.Calculation))
-	s.Require().Len(result.Calculation.Components, 4)
-	s.Equal([]int{3}, result.Calculation.Components[3].Dice.FinalRolls)
+	s.Require().Len(result.Calculation.Components, 3)
 }
 
 func (s *AbilityCheckTestSuite) TestAutoFailFailsWithoutChangingTheRecordedRoll() {
@@ -63,11 +59,6 @@ func (s *AbilityCheckTestSuite) TestInvalidCallerSourcesAreRefusedBeforeAnyDie()
 	in := s.stealthInput(15, 4)
 	in.AutoFail = []dnd5eEvents.RollSource{{Name: "no ref", SourceID: "hero"}}
 	_, err := MakeAbilityCheck(s.ctx, in)
-	s.Require().Error(err)
-
-	in = s.stealthInput(15, 4)
-	in.Contributions = []dnd5eEvents.DiceContribution{{Source: heldStatus("guided"), Dice: "+2"}}
-	_, err = MakeAbilityCheck(s.ctx, in)
 	s.Require().Error(err)
 }
 

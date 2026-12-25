@@ -73,9 +73,9 @@ func HoldsRef(stored []json.RawMessage, ref *core.Ref) (bool, error) {
 // driver picks, and it picks the oldest.
 //
 // THE RULE IS THE RULEBOOK'S, NOT THIS FUNCTION'S.
-// [DescribeSelectedRollContributions] already decides it the same way for a
-// roll: it walks the recipient's conditions in persisted order and takes the
-// oldest applicable provider in each stacking group, which is why a second
+// [AssessActionEffects] already decides it the same way for a roll: it
+// walks the recipient's conditions in persisted order and takes the oldest
+// applicable part in each stacking group, which is why a second
 // Bane on one creature contributes nothing while it stands. A turn is the same
 // question asked of a turn instead of a die, and answering it the other way
 // would mean the engine had two rules for "who wins when two spells overlap"

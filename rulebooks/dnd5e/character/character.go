@@ -928,16 +928,6 @@ func (c *Character) GetConditions() []dnd5eEvents.ConditionBehavior {
 	return c.conditions
 }
 
-// DescribeRollContributions returns the oldest applicable contribution in each
-// condition-declared stacking group from a copy of the current persisted order.
-func (c *Character) DescribeRollContributions(
-	input *dnd5eEvents.DescribeRollContributionsInput,
-) (*dnd5eEvents.DescribeRollContributionsOutput, error) {
-	current := append([]dnd5eEvents.ConditionBehavior(nil), c.conditions...)
-	return conditions.DescribeSelectedRollContributions(
-		&conditions.DescribeSelectedRollContributionsInput{Conditions: current, Request: input})
-}
-
 // Initiative is everything the character adds to initiative, with each
 // source: the rules every creature has (Dexterity), read from this sheet's
 // ability scores, then each held effect that adds to initiative. Nothing it

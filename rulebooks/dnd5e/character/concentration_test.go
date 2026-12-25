@@ -119,10 +119,7 @@ func (s *ConcentrationKeeperSuite) twoBaneOwners() (*Character, *Character, *Cha
 func (s *ConcentrationKeeperSuite) assertOtherOwnerPreserved(a, b, target *Character) {
 	s.Empty(authored(a))
 	s.Require().Len(authored(b), 1)
-	out, err := target.DescribeRollContributions(&dndevents.DescribeRollContributionsInput{Kind: dndevents.RollKindSavingThrow})
-	s.Require().NoError(err)
-	s.Require().Len(out.Contributions, 1)
-	s.Equal("bard-b", out.Contributions[0].Source.SourceID)
+	s.Equal([]string{"bard-b"}, heldSources(target))
 	owner := authored(b)[0].(*conditions.LinkedCondition)
 	info, err := owner.MaintenanceInfo()
 	s.Require().NoError(err)
@@ -132,10 +129,7 @@ func (s *ConcentrationKeeperSuite) assertOtherOwnerPreserved(a, b, target *Chara
 
 func (s *ConcentrationKeeperSuite) TestTwoRealBaneOwnersRemoveOnlyTheirQualifiedChildren() {
 	a, b, target := s.twoBaneOwners()
-	before, err := target.DescribeRollContributions(&dndevents.DescribeRollContributionsInput{Kind: dndevents.RollKindAttack})
-	s.Require().NoError(err)
-	s.Require().Len(before.Contributions, 1)
-	s.Equal("bard-a", before.Contributions[0].Source.SourceID)
+	s.Equal([]string{"bard-a", "bard-b"}, heldSources(target))
 	owner := authored(a)[0].(*conditions.LinkedCondition).ConditionAddress()
 	s.Require().NoError(dndevents.ConditionRemovedTopic.On(s.bus).Publish(s.ctx, dndevents.ConditionRemovedEvent{MemberID: owner.MemberID, ConditionRef: owner.ConditionRef, SourceID: owner.SourceID, Reason: conditions.ConcentrationEndedRecast}))
 	s.assertOtherOwnerPreserved(a, b, target)

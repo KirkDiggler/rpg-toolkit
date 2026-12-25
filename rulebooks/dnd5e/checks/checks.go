@@ -89,13 +89,6 @@ type AbilityCheckInput struct {
 	// BonusSources beside the chain's.
 	Bonuses []dnd5eEvents.CheckBonusSource
 
-	// Contributions are dice bonuses and penalties the caller brings (a
-	// Guidance d4), each sourced, rolled once through
-	// rolls.ResolveContributions and recorded as their own components. They
-	// are validated before any die is rolled. The same input saves already
-	// take.
-	Contributions []dnd5eEvents.DiceContribution
-
 	// AutoFail are the sources that make this check fail whatever it rolls.
 	// Non-empty fails the result; the d20 is still rolled and the calculation
 	// recorded unchanged. Each needs a ref, a name and an entity, or the check
@@ -158,7 +151,7 @@ type AbilityCheckResult struct {
 //   - Natural 1 and natural 20 detection
 //   - Chain event modifiers (advantage, disadvantage, bonuses from conditions/features)
 //   - Situational advantage and disadvantage the caller brings (Granted, Imposed), meeting the chain's by the same rule
-//   - Flat bonuses, dice contributions and auto-fail sources the caller brings (Bonuses, Contributions, AutoFail)
+//   - Flat bonuses and auto-fail sources the caller brings (Bonuses, AutoFail)
 //
 // EventBus and CheckerID are required — supplied, never defaulted, refused
 // loudly when absent. An ability check consults the chain, period: the day a
@@ -188,9 +181,6 @@ func MakeAbilityCheck(ctx context.Context, input *AbilityCheckInput) (*AbilityCh
 	}
 	if err := validateCalculationSource("modifier", input.ModifierSource); err != nil {
 		return nil, err
-	}
-	if err := rolls.ValidateContributions(input.Contributions); err != nil {
-		return nil, rpgerr.Wrap(err, "ability check contributions are invalid")
 	}
 	if err := validateNamedSources("auto-fail", input.AutoFail); err != nil {
 		return nil, err
@@ -258,15 +248,8 @@ func MakeAbilityCheck(ctx context.Context, input *AbilityCheckInput) (*AbilityCh
 	}
 	roll := d20.Face
 
-	resolved, err := rolls.ResolveContributions(ctx, &rolls.ResolveContributionsInput{
-		Roller: roller, Contributions: input.Contributions,
-	})
-	if err != nil {
-		return nil, rpgerr.Wrap(err, "failed to resolve ability check contributions")
-	}
-
 	modifier := input.Modifier
-	components := make([]dnd5eEvents.RollComponent, 0, 2+len(bonusSources)+len(resolved.Components))
+	components := make([]dnd5eEvents.RollComponent, 0, 2+len(bonusSources))
 	components = append(components,
 		dnd5eEvents.RollComponent{Source: d20Source, Dice: d20.Trace},
 		dnd5eEvents.RollComponent{
@@ -281,7 +264,6 @@ func MakeAbilityCheck(ctx context.Context, input *AbilityCheckInput) (*AbilityCh
 		bonus := source.Bonus
 		components = append(components, dnd5eEvents.RollComponent{Source: rollSource, Modifier: &bonus})
 	}
-	components = append(components, resolved.Components...)
 
 	calculation := dnd5eEvents.NewRollCalculation(components)
 	if err := dnd5eEvents.ValidateRollCalculation(calculation); err != nil {

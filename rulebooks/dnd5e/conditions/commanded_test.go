@@ -373,7 +373,7 @@ func (s *HoldsRefSuite) TestDecodeCommandedReturnsTheAnchorAndTheWord() {
 //
 // The same answer the rulebook already gives for a roll: a second Bane on one
 // creature contributes nothing while the first stands, because
-// DescribeSelectedRollContributions takes the oldest provider in the group. A
+// AssessActionEffects takes the oldest part in the group. A
 // turn is that question asked of a turn rather than a die.
 func (s *HoldsRefSuite) TestDecodeCommandedKeepsTheWordAlreadyInForce() {
 	stored := []json.RawMessage{

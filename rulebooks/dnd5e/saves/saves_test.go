@@ -403,51 +403,6 @@ func (s *SavingThrowTestSuite) TestAdvantageAndDisadvantageCancelOut() {
 	s.False(result.Success, "13 should fail against DC 15")
 }
 
-func (s *SavingThrowTestSuite) TestBaneContributionProducesCheckedCalculationWithOneD4UnderAdvantage() {
-	s.mockRoller.EXPECT().RollN(s.ctx, 2, 20).Return([]int{12, 16}, nil)
-	s.mockRoller.EXPECT().RollN(s.ctx, 1, 4).Return([]int{4}, nil)
-	s.grantSave("Dodging", refs.Conditions.Dodging(), "hero")
-
-	result, err := MakeSavingThrow(s.ctx, &SavingThrowInput{
-		Roller: s.mockRoller, EventBus: s.bus, SaverID: "hero", Ability: abilities.CHA,
-		DC: 14, Modifier: 2,
-		D20Source:      dnd5eEvents.RollSource{Ref: refs.Spells.SacredFlame(), Name: "Sacred Flame"},
-		ModifierSource: dnd5eEvents.RollSource{Ref: refs.Abilities.Charisma(), Name: "Charisma"},
-		Contributions: []dnd5eEvents.DiceContribution{{
-			Source: dnd5eEvents.RollSource{Ref: refs.Spells.Bane(), Name: "Bane", SourceID: "bard-a"},
-			Dice:   "1d4", Subtract: true,
-		}},
-	})
-	s.Require().NoError(err)
-	s.Equal(16, result.Roll)
-	s.Equal(14, result.Total)
-	s.True(result.Success)
-	s.Require().NotNil(result.Calculation)
-	s.Require().NoError(dnd5eEvents.ValidateRollCalculation(result.Calculation))
-	s.Require().Len(result.Calculation.Components, 3)
-	s.Equal([]int{12, 16}, result.Calculation.Components[0].Dice.OriginalRolls)
-	s.Equal([]int{1}, result.Calculation.Components[0].Dice.KeptIndices)
-	s.True(result.Calculation.Components[2].SubtractDice)
-	s.Equal([]int{4}, result.Calculation.Components[2].Dice.FinalRolls)
-}
-
-func (s *SavingThrowTestSuite) TestContributionDescriptionsAreValidatedBeforeD20RNG() {
-	input := &SavingThrowInput{
-		Roller: s.mockRoller, EventBus: s.bus, SaverID: "hero",
-		Ability: abilities.CON, DC: 10,
-		D20Source:      dnd5eEvents.RollSource{Ref: refs.Spells.SacredFlame(), Name: "Sacred Flame"},
-		ModifierSource: dnd5eEvents.RollSource{Ref: refs.Abilities.Constitution(), Name: "Constitution"},
-		Contributions: []dnd5eEvents.DiceContribution{{
-			Source: dnd5eEvents.RollSource{Ref: refs.Spells.Bane(), Name: "Bane", SourceID: "bard-a"},
-			Dice:   "-1d4", Subtract: true,
-		}},
-	}
-	result, err := MakeSavingThrow(s.ctx, input)
-	s.Require().Error(err)
-	s.Nil(result)
-	s.Contains(err.Error(), "contributions are invalid")
-}
-
 func (s *SavingThrowTestSuite) TestMandatoryCalculationSourcesAreValidatedBeforeRNG() {
 	input := &SavingThrowInput{
 		Roller: s.mockRoller, EventBus: s.bus, SaverID: "hero",

@@ -104,10 +104,7 @@ func (s *linkedDataSuite) TestOwnerAndRecipientRoundTripWithoutDuplicatedState()
 	reloaded, err := s.load(recipientData)
 	s.Require().NoError(err)
 	s.Equal(recipient.ConditionAddress(), reloaded.ConditionAddress())
-	rows, err := reloaded.DescribeRollContributions(&dndevents.DescribeRollContributionsInput{Kind: dndevents.RollKindAttack})
-	s.Require().NoError(err)
-	s.Require().Len(rows.Contributions, 1)
-	s.Equal("1d4", rows.Contributions[0].Dice)
+	s.Equal([]string{"+1d4 to the attack roll"}, s.attackBenefits(reloaded))
 }
 
 func (s *linkedDataSuite) TestMissingForeignDuplicateAndWrongRoleStateIsRefused() {
@@ -179,12 +176,7 @@ func (s *linkedDataSuite) TestEachPartKeepsItsGroupInExecutionAndInformation() {
 	other.Bindings.Owner.SourceID = "application-2"
 	second := s.createOrigin("recipient", other, "caster-b")
 	held := []dndevents.ConditionBehavior{first, second}
-	dice, err := DescribeSelectedRollContributions(&DescribeSelectedRollContributionsInput{Conditions: held,
-		Request: &dndevents.DescribeRollContributionsInput{Kind: dndevents.RollKindAttack}})
-	s.Require().NoError(err)
-	s.Require().Len(dice.Contributions, 2)
-	s.False(dice.Contributions[0].Subtract)
-	s.True(dice.Contributions[1].Subtract)
+	s.Equal([]string{"+1d4 to the attack roll", "−1d4 to the attack roll"}, s.attackBenefits(held...))
 	rows, err := AssessActionEffects(&AssessActionEffectsInput{Conditions: held,
 		Frame: contributions.Frame{Actor: "recipient", Action: contributions.ActionFacts{Roll: contributions.Known(contributions.RollKindAttack)}}})
 	s.Require().NoError(err)
@@ -193,9 +185,25 @@ func (s *linkedDataSuite) TestEachPartKeepsItsGroupInExecutionAndInformation() {
 	s.Equal(contributions.StateApplies, rows.Effects[1].State)
 	s.Equal(contributions.StateDoesNotApply, rows.Effects[2].State)
 	s.Empty(rows.Effects[2].Benefit)
-	dice, err = DescribeSelectedRollContributions(&DescribeSelectedRollContributionsInput{Conditions: []dndevents.ConditionBehavior{second},
-		Request: &dndevents.DescribeRollContributionsInput{Kind: dndevents.RollKindAttack}})
+	rows, err = AssessActionEffects(&AssessActionEffectsInput{Conditions: []dndevents.ConditionBehavior{second},
+		Frame: contributions.Frame{Actor: "recipient", Action: contributions.ActionFacts{Roll: contributions.Known(contributions.RollKindAttack)}}})
 	s.Require().NoError(err)
-	s.Require().Len(dice.Contributions, 1)
-	s.Equal("caster-b", dice.Contributions[0].Source.SourceID)
+	s.Require().Len(rows.Effects, 1)
+	s.Equal(contributions.StateApplies, rows.Effects[0].State)
+	s.Equal("caster-b", rows.Effects[0].Source.SourceID)
+}
+
+// attackBenefits is what each held condition's applying parts add to the
+// recipient's attack roll, in held order.
+func (s *linkedDataSuite) attackBenefits(held ...dndevents.ConditionBehavior) []string {
+	rows, err := AssessActionEffects(&AssessActionEffectsInput{Conditions: held,
+		Frame: contributions.Frame{Actor: "recipient", Action: contributions.ActionFacts{Roll: contributions.Known(contributions.RollKindAttack)}}})
+	s.Require().NoError(err)
+	var out []string
+	for _, effect := range rows.Effects {
+		if effect.State == contributions.StateApplies {
+			out = append(out, effect.Benefit)
+		}
+	}
+	return out
 }

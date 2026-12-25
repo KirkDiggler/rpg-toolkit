@@ -113,7 +113,7 @@ func (s *actionEffectsSuite) TestBaneRowSubtracts() {
 	s.Equal("−1d4 to the attack roll", effects[0].Benefit)
 }
 
-func (s *actionEffectsSuite) TestSelectedRollContributionsMatchAssessedApplies() {
+func (s *actionEffectsSuite) TestAssessedRollGroupsKeepTheOldest() {
 	held := []dnd5eEvents.ConditionBehavior{
 		s.blessed("rogue", "cleric-a"),
 		s.baned("rogue", "cultist-a"),
@@ -124,27 +124,14 @@ func (s *actionEffectsSuite) TestSelectedRollContributionsMatchAssessedApplies()
 	frame := rogueFrame(false)
 	frame.ActorClassLevels = rogueBarbarianLevels()
 
-	selected, err := DescribeSelectedRollContributions(&DescribeSelectedRollContributionsInput{
-		Conditions: held,
-		Request:    &dnd5eEvents.DescribeRollContributionsInput{Kind: dnd5eEvents.RollKindAttack},
-	})
-	s.Require().NoError(err)
-
 	effects := s.assess(frame, held...)
-	var assessedSources, executedSources []string
+	var assessedSources []string
 	for _, effect := range effects {
 		if effect.RollGroup != "" && effect.State == contributions.StateApplies {
 			assessedSources = append(assessedSources, effect.Source.SourceID)
 		}
 	}
-	for _, contribution := range selected.Contributions {
-		executedSources = append(executedSources, contribution.Source.SourceID)
-	}
 	s.Equal([]string{"cleric-a", "cultist-a"}, assessedSources)
-	s.Equal([]string{"cleric-a", "cultist-a"}, executedSources)
-	s.Require().Len(selected.Contributions, 2)
-	s.False(selected.Contributions[0].Subtract)
-	s.True(selected.Contributions[1].Subtract)
 }
 
 func (s *actionEffectsSuite) TestInspiredAnswersLaterChoiceOnHoldersAttack() {

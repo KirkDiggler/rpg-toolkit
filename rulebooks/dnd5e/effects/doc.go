@@ -43,7 +43,7 @@
 // Actual last-member loss reports the source-neutral members_empty cause.
 // Resistance reuses its existing incoming fold.
 // Roll modifiers are query-only, describe signed dice with selection metadata, and
-// never subscribe a second roll handler. DescribeRoll and Assess share the kind's
+// never subscribe a second roll handler. Assess reads the kind's
 // applicability; RollQuery names an actual recipient roll, not a caster's outgoing
 // save-shaped action. InspectPart returns maintenance facts without exposing bag
 // interpretation to callers. Registry/transport integration is owned above this

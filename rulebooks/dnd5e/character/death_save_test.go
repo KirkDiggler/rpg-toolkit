@@ -9,7 +9,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -70,13 +69,10 @@ func TestMakeDeathSaveReportsAuthoritativeOutcomes(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			char := dyingCharacterForTurn(t, &saves.DeathSaveState{})
-			roller := &countingDeathSaveRoller{value: tc.roll}
 			markSaved(char)
 
-			out, err := char.MakeDeathSave(context.Background(), &MakeDeathSaveInput{Roller: roller})
+			out, err := char.MakeDeathSave(context.Background(), &MakeDeathSaveInput{Thrown: bareDeathSave(tc.roll)})
 			require.NoError(t, err)
-			require.Equal(t, 1, roller.calls)
-			require.Equal(t, []int{20}, roller.sides)
 			require.Equal(t, tc.roll, out.Roll)
 			require.Equal(t, tc.outcome, out.Outcome)
 			require.Equal(t, tc.successesAdded, out.SuccessesAdded)
@@ -93,25 +89,6 @@ func TestMakeDeathSaveReportsAuthoritativeOutcomes(t *testing.T) {
 			require.Equal(t, 0, char.CapacityLeft(combat.CapacityDeathSave))
 		})
 	}
-}
-
-func TestMakeDeathSaveUsesRecipientSelectedBaneCalculation(t *testing.T) {
-	char := dyingCharacterForTurn(t, &saves.DeathSaveState{})
-	baned, err := namedFixture(namedFixtureInput{Ref: refs.Conditions.Baned(),
-		MemberID: char.GetID(), SourceID: "bard-a", SourceRef: refs.Spells.Bane(),
-	})
-	require.NoError(t, err)
-	char.conditions = append(char.conditions, baned)
-	roller := &scriptedRoller{results: []int{10, 1}}
-
-	out, err := char.MakeDeathSave(context.Background(), &MakeDeathSaveInput{Roller: roller})
-	require.NoError(t, err)
-	require.Equal(t, DeathSaveOutcomeFailure, out.Outcome)
-	require.Equal(t, 1, out.FailuresAdded)
-	require.NotNil(t, out.Calculation)
-	require.Equal(t, 9, out.Calculation.Total)
-	require.Equal(t, []int{20, 4}, roller.calls)
-	require.Equal(t, "bard-a", out.Calculation.Components[1].Source.SourceID)
 }
 
 func TestMakeDeathSaveTerminalOutcomes(t *testing.T) {
@@ -143,7 +120,7 @@ func TestMakeDeathSaveTerminalOutcomes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			char := dyingCharacterForTurn(t, tc.state)
 			out, err := char.MakeDeathSave(context.Background(), &MakeDeathSaveInput{
-				Roller: &countingDeathSaveRoller{value: tc.roll},
+				Thrown: bareDeathSave(tc.roll),
 			})
 			require.NoError(t, err)
 			require.Equal(t, tc.outcome, out.Outcome)
@@ -172,18 +149,14 @@ func TestDyingTurnBanksExactlyOneDeathSave(t *testing.T) {
 	require.Equal(t, 30, char.GetActionEconomy().MovementRemaining)
 	require.Equal(t, 1, char.GetActionEconomy().Granted[GrantedDeathSaves])
 
-	first := &countingDeathSaveRoller{value: 10}
-	_, err = char.MakeDeathSave(context.Background(), &MakeDeathSaveInput{Roller: first})
+	_, err = char.MakeDeathSave(context.Background(), &MakeDeathSaveInput{Thrown: bareDeathSave(10)})
 	require.NoError(t, err)
-	require.Equal(t, 1, first.calls)
 	require.Zero(t, char.CapacityLeft(combat.CapacityDeathSave))
 
-	second := &countingDeathSaveRoller{value: 10}
-	out, err := char.MakeDeathSave(context.Background(), &MakeDeathSaveInput{Roller: second})
+	out, err := char.MakeDeathSave(context.Background(), &MakeDeathSaveInput{Thrown: bareDeathSave(10)})
 	require.Error(t, err)
 	require.Nil(t, out)
 	require.Equal(t, rpgerr.CodeResourceExhausted, rpgerr.GetCode(err))
-	require.Zero(t, second.calls)
 }
 
 func TestMakeDeathSaveNatural20KeepsTheActiveTurn(t *testing.T) {
@@ -191,7 +164,7 @@ func TestMakeDeathSaveNatural20KeepsTheActiveTurn(t *testing.T) {
 	before := *char.GetActionEconomy()
 
 	out, err := char.MakeDeathSave(context.Background(), &MakeDeathSaveInput{
-		Roller: &countingDeathSaveRoller{value: 20},
+		Thrown: bareDeathSave(20),
 	})
 	require.NoError(t, err)
 	require.Equal(t, DeathSaveOutcomeRecovered, out.Outcome)
@@ -310,7 +283,7 @@ func TestDeathSaveStateDoesNotAliasPersistenceBoundaries(t *testing.T) {
 func TestDeathSaveProgressRoundTripsExactly(t *testing.T) {
 	char := dyingCharacterForTurn(t, &saves.DeathSaveState{Successes: 1, Failures: 1})
 	_, err := char.MakeDeathSave(context.Background(), &MakeDeathSaveInput{
-		Roller: &countingDeathSaveRoller{value: 10},
+		Thrown: bareDeathSave(10),
 	})
 	require.NoError(t, err)
 	require.True(t, char.IsDirty())
@@ -323,30 +296,23 @@ func TestDeathSaveProgressRoundTripsExactly(t *testing.T) {
 	require.Equal(t, &saves.DeathSaveState{Successes: 2, Failures: 1}, loaded.GetDeathSaveState())
 }
 
-func TestMakeDeathSaveRefusalsRollNoDice(t *testing.T) {
+func TestMakeDeathSaveRefusalsChangeNothing(t *testing.T) {
 	tests := []struct {
 		name    string
 		char    func(*testing.T) *Character
-		input   func(dice.Roller) *MakeDeathSaveInput
+		input   *MakeDeathSaveInput
 		code    rpgerr.Code
 		message string
 	}{
 		{
 			name: "nil input", char: func(t *testing.T) *Character { return dyingCharacterForTurn(t, nil) },
-			input: func(dice.Roller) *MakeDeathSaveInput { return nil },
+			input: nil,
 			code:  rpgerr.CodeInvalidArgument, message: "death save input is required",
 		},
 		{
-			name: "nil roller", char: func(t *testing.T) *Character { return dyingCharacterForTurn(t, nil) },
-			input: func(dice.Roller) *MakeDeathSaveInput { return &MakeDeathSaveInput{} },
-			code:  rpgerr.CodeInvalidArgument, message: "a death save is rolled with a roller or thrown, exactly one",
-		},
-		{
-			name: "roller and thrown", char: func(t *testing.T) *Character { return dyingCharacterForTurn(t, nil) },
-			input: func(r dice.Roller) *MakeDeathSaveInput {
-				return &MakeDeathSaveInput{Roller: r, Thrown: &dnd5eEvents.RollCalculation{}}
-			},
-			code: rpgerr.CodeInvalidArgument, message: "a death save is rolled with a roller or thrown, exactly one",
+			name: "not thrown", char: func(t *testing.T) *Character { return dyingCharacterForTurn(t, nil) },
+			input: &MakeDeathSaveInput{},
+			code:  rpgerr.CodeInvalidArgument, message: "a death save comes thrown: nothing here rolls it",
 		},
 		{
 			name: "conscious", char: func(t *testing.T) *Character {
@@ -354,21 +320,21 @@ func TestMakeDeathSaveRefusalsRollNoDice(t *testing.T) {
 				char.hitPoints = 1
 				return char
 			},
-			input: func(r dice.Roller) *MakeDeathSaveInput { return &MakeDeathSaveInput{Roller: r} },
+			input: &MakeDeathSaveInput{Thrown: bareDeathSave(10)},
 			code:  rpgerr.CodeInvalidState, message: "character is conscious and cannot make a death save",
 		},
 		{
 			name: "stabilized", char: func(t *testing.T) *Character {
 				return dyingCharacterForTurn(t, &saves.DeathSaveState{Successes: 3, Stabilized: true})
 			},
-			input: func(r dice.Roller) *MakeDeathSaveInput { return &MakeDeathSaveInput{Roller: r} },
+			input: &MakeDeathSaveInput{Thrown: bareDeathSave(10)},
 			code:  rpgerr.CodeInvalidState, message: "character is stabilized and cannot make a death save",
 		},
 		{
 			name: "dead", char: func(t *testing.T) *Character {
 				return dyingCharacterForTurn(t, &saves.DeathSaveState{Failures: 3, Dead: true})
 			},
-			input: func(r dice.Roller) *MakeDeathSaveInput { return &MakeDeathSaveInput{Roller: r} },
+			input: &MakeDeathSaveInput{Thrown: bareDeathSave(10)},
 			code:  rpgerr.CodeInvalidState, message: "character is dead and cannot make a death save",
 		},
 		{
@@ -378,23 +344,21 @@ func TestMakeDeathSaveRefusalsRollNoDice(t *testing.T) {
 				markSaved(char)
 				return char
 			},
-			input: func(r dice.Roller) *MakeDeathSaveInput { return &MakeDeathSaveInput{Roller: r} },
+			input: &MakeDeathSaveInput{Thrown: bareDeathSave(10)},
 			code:  rpgerr.CodeResourceExhausted, message: "death save capacity is spent",
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			roller := &countingDeathSaveRoller{value: 10}
 			char := tc.char(t)
 			markSaved(char)
 
-			out, err := char.MakeDeathSave(context.Background(), tc.input(roller))
+			out, err := char.MakeDeathSave(context.Background(), tc.input)
 			require.Error(t, err)
 			require.Nil(t, out)
 			require.Equal(t, tc.code, rpgerr.GetCode(err))
 			require.Equal(t, tc.message, err.Error())
-			require.Equal(t, 0, roller.calls)
 			require.False(t, char.IsDirty())
 		})
 	}
@@ -586,20 +550,13 @@ func attachedCharacter(t *testing.T, state *saves.DeathSaveState) (*Character, e
 	return char, bus
 }
 
-type countingDeathSaveRoller struct {
-	value int
-	calls int
-	sides []int
-}
-
-func (r *countingDeathSaveRoller) Roll(_ context.Context, sides int) (int, error) {
-	r.calls++
-	r.sides = append(r.sides, sides)
-	return r.value, nil
-}
-
-func (r *countingDeathSaveRoller) RollN(_ context.Context, count, _ int) ([]int, error) {
-	return make([]int, count), nil
+// bareDeathSave is a death save the courier threw: a d20 showing face and
+// nothing added.
+func bareDeathSave(face int) *dnd5eEvents.RollCalculation {
+	return dnd5eEvents.NewRollCalculation([]dnd5eEvents.RollComponent{
+		{Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save", SourceID: "dying"},
+			Dice: &dnd5eEvents.DiceTrace{Notation: "1d20", DieSize: 20, OriginalRolls: []int{face}, FinalRolls: []int{face}, Subtotal: face}},
+	})
 }
 
 // thrownDeathSave is a death save the courier threw: a d20 showing face,
@@ -637,21 +594,13 @@ func TestMakeDeathSaveReadsAThrownSave(t *testing.T) {
 	}
 }
 
-// A character holding statuses is refused a rolled death save, since nothing
-// here hears a status; a thrown one is read.
-func TestADeathSaveOfAStatusHolderMustBeThrown(t *testing.T) {
+// A character holding statuses has its thrown death save read like any
+// other: the statuses were heard by the host that threw it.
+func TestADeathSaveOfAStatusHolderIsReadThrown(t *testing.T) {
 	char := dyingCharacterForTurn(t, nil)
 	char.statuses = []status.Data{{ID: "blessed"}}
 	markSaved(char)
-	roller := &countingDeathSaveRoller{value: 10}
-	out, err := char.MakeDeathSave(context.Background(), &MakeDeathSaveInput{Roller: roller})
-	require.Error(t, err)
-	require.Nil(t, out)
-	require.Equal(t, rpgerr.CodeInvalidArgument, rpgerr.GetCode(err))
-	require.Zero(t, roller.calls)
-	require.False(t, char.IsDirty())
-
-	out, err = char.MakeDeathSave(context.Background(), &MakeDeathSaveInput{Thrown: thrownDeathSave(10)})
+	out, err := char.MakeDeathSave(context.Background(), &MakeDeathSaveInput{Thrown: thrownDeathSave(10)})
 	require.NoError(t, err)
 	require.Equal(t, DeathSaveOutcomeFailure, out.Outcome)
 }

@@ -14,7 +14,6 @@ import (
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/machine"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
-	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 )
 
 // KindRollModifier describes signed dice for selected roll domains. Selection
@@ -32,23 +31,6 @@ type rollPartParams struct {
 	Group    string                   `json:"group"`
 	Rolls    []contributions.RollKind `json:"rolls"`
 	Subtract bool                     `json:"subtract,omitempty"`
-}
-
-// DescribeRollInput requests one bound contribution through the same meaning
-// used by information. A nil Request describes no applicable roll.
-type DescribeRollInput struct {
-	Output      *generic.Bound
-	Request     *dndevents.DescribeRollContributionsInput
-	Origin      dndevents.ConditionOrigin
-	DisplayName string
-}
-
-// DescribeRollOutput carries selection metadata and unresolved contributions.
-// It contains no die face and causes no roll, attachment or state mutation.
-type DescribeRollOutput struct {
-	Applicable    bool
-	Group         string
-	Contributions []dndevents.DiceContribution
 }
 
 func rollMeaning(raw jsontext.Value) (meaning, error) {
@@ -171,7 +153,6 @@ func assessRollModifier(in *AssessInput, m meaning) (assessment, error) {
 	if err != nil {
 		return result, err
 	}
-	sourceRef := in.Origin.Ref
 	result.effect = contributions.Effect{ID: in.Output.ID(), RollGroup: params.Group, Source: contributions.Source{Ref: in.Output.Host().Ref, Name: in.DisplayName, SourceID: in.Origin.EntityID}, Description: m.description, Participation: contributions.ContributesNow}
 	subject, kind, known := rollContext(in.Query)
 	if !known {
@@ -211,37 +192,5 @@ func assessRollModifier(in *AssessInput, m meaning) (assessment, error) {
 		noun = "saving throw"
 	}
 	result.effect.Benefit = sign + value.Dice + " to the " + noun
-	result.roll = []dndevents.DiceContribution{{Dice: value.Dice, Subtract: params.Subtract,
-		Source: dndevents.RollSource{Ref: &sourceRef, Name: in.DisplayName, SourceID: in.Origin.EntityID}}}
-	return result, nil
-}
-
-// DescribeRoll returns unresolved signed dice with the same applicability used
-// by Assess. It refuses malformed output/source/request data and never rolls.
-func DescribeRoll(in *DescribeRollInput) (*DescribeRollOutput, error) {
-	if in == nil || in.Output == nil || in.Output.Kind() != KindRollModifier {
-		return nil, fmt.Errorf("roll description requires a roll-modifier output")
-	}
-	if err := validateBinding(&BindInput{Origin: in.Origin, DisplayName: in.DisplayName}); err != nil {
-		return nil, err
-	}
-	if _, err := rollMeaning(in.Output.Params()); err != nil {
-		return nil, err
-	}
-	params, err := decodeParams[rollModifierParams](in.Output.Params())
-	if err != nil {
-		return nil, err
-	}
-	result := &DescribeRollOutput{Group: params.Group}
-	if in.Request == nil {
-		return result, nil
-	}
-	answer, err := assess(&AssessInput{Output: in.Output, Origin: in.Origin, DisplayName: in.DisplayName,
-		Query: Query{Roll: &RollQuery{MemberID: in.Output.Host().Holder, Kind: in.Request.Kind}}})
-	if err != nil {
-		return nil, err
-	}
-	result.Applicable = answer.effect.State == contributions.StateApplies
-	result.Contributions = answer.roll
 	return result, nil
 }

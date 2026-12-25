@@ -10,6 +10,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
@@ -80,10 +81,11 @@ func (s *applicationBindingSuite) TestPendingDeliveryIsSaveableAndResumesByExact
 	s.Require().NoError(err)
 	w.prepared = resumed
 	w.owner = w.sheets[0].GetConditions()[0].(*conditions.LinkedCondition)
-	roll, err := w.sheets[1].DescribeRollContributions(&dndevents.DescribeRollContributionsInput{Kind: dndevents.RollKindSavingThrow})
+	roll, err := conditions.AssessActionEffects(&conditions.AssessActionEffectsInput{Conditions: w.sheets[1].GetConditions(),
+		Frame: contributions.Frame{Actor: w.sheets[1].GetID(), Action: contributions.ActionFacts{Roll: contributions.Known(contributions.RollKindAttack)}}})
 	s.Require().NoError(err)
-	s.Require().Len(roll.Contributions, 1)
-	s.Equal("1d4", roll.Contributions[0].Dice)
+	s.Require().Len(roll.Effects, 1)
+	s.Equal("+1d4 to the attack roll", roll.Effects[0].Benefit)
 	s.False(w.sheets[0].IsDirty(), "the restored owner starts clean")
 	s.deliverPending(w, 1)
 	s.True(w.sheets[0].IsDirty(), "finalization after resume must be persisted")

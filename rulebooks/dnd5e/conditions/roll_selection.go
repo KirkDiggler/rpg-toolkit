@@ -4,59 +4,9 @@
 package conditions
 
 import (
-	"fmt"
-
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 )
-
-// DescribeSelectedRollContributionsInput supplies a recipient's ordered current
-// condition snapshot and the actual roll-kind request.
-type DescribeSelectedRollContributionsInput struct {
-	Conditions []dndevents.ConditionBehavior
-	Request    *dndevents.DescribeRollContributionsInput
-}
-
-// DescribeSelectedRollContributions selects the oldest applicable part in each
-// group, then describes only selected parts. Information uses the same claimant.
-func DescribeSelectedRollContributions(in *DescribeSelectedRollContributionsInput) (*dndevents.DescribeRollContributionsOutput, error) {
-	if in == nil || in.Request == nil {
-		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "roll contribution request is required")
-	}
-	out := &dndevents.DescribeRollContributionsOutput{}
-	groups := newRollGroupSelection()
-	for _, condition := range in.Conditions {
-		set, ok := condition.(dndevents.RollContributionSet)
-		if !ok {
-			continue
-		}
-		for _, provider := range set.RollContributors() {
-			if provider == nil {
-				return nil, fmt.Errorf("condition %T exposes a nil roll contributor", condition)
-			}
-			metadata, err := provider.RollContributionMetadata(in.Request)
-			if err != nil {
-				return nil, err
-			}
-			claim, err := groups.claim(&rollClaimInput{Metadata: metadata, Applies: metadata.Applicable})
-			if err != nil {
-				return nil, err
-			}
-			if !claim.Applicable || claim.Shadowed {
-				continue
-			}
-			described, err := provider.DescribeRollContributions(in.Request)
-			if err != nil {
-				return nil, fmt.Errorf("describe roll contributions from %T: %w", condition, err)
-			}
-			if described == nil {
-				return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "roll contribution provider %T returned nil output", provider)
-			}
-			out.Contributions = append(out.Contributions, described.Contributions...)
-		}
-	}
-	return out, nil
-}
 
 type rollGroupSelection struct {
 	holders map[string]string

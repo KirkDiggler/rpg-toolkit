@@ -758,16 +758,6 @@ func (m *Monster) GetConditions() []dnd5eEvents.ConditionBehavior {
 	return m.conditions
 }
 
-// DescribeRollContributions returns the oldest applicable contribution in each
-// condition-declared stacking group from a copy of the current persisted order.
-func (m *Monster) DescribeRollContributions(
-	input *dnd5eEvents.DescribeRollContributionsInput,
-) (*dnd5eEvents.DescribeRollContributionsOutput, error) {
-	current := append([]dnd5eEvents.ConditionBehavior(nil), m.conditions...)
-	return conditions.DescribeSelectedRollContributions(
-		&conditions.DescribeSelectedRollContributionsInput{Conditions: current, Request: input})
-}
-
 // Actions returns deep copies of the monster's shared action definitions.
 func (m *Monster) Actions() []combatActions.Definition {
 	definitions := make([]combatActions.Definition, len(m.actions))

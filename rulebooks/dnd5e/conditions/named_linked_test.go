@@ -6,6 +6,7 @@ package conditions
 import (
 	"encoding/json"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
@@ -23,10 +24,12 @@ func (s *linkedDataSuite) TestNamedBlessAndBaneCreateOnlyCurrentLinkedData() {
 		linked, ok := created.Condition.(*LinkedCondition)
 		s.Require().True(ok)
 		s.Equal(ref, linked.Ref().String())
-		out, err := linked.DescribeRollContributions(&dndevents.DescribeRollContributionsInput{Kind: dndevents.RollKindAttack})
+		rows, err := AssessActionEffects(&AssessActionEffectsInput{Conditions: []dndevents.ConditionBehavior{linked},
+			Frame: contributions.Frame{Actor: "recipient", Action: contributions.ActionFacts{Roll: contributions.Known(contributions.RollKindAttack)}}})
 		s.Require().NoError(err)
-		s.Require().Len(out.Contributions, 1)
-		s.Equal(ref == refs.Conditions.Baned().String(), out.Contributions[0].Subtract)
+		s.Require().Len(rows.Effects, 1)
+		s.Equal(ref == refs.Conditions.Baned().String(), rows.Effects[0].Benefit == "−1d4 to the attack roll")
+		s.Equal(ref == refs.Conditions.Blessed().String(), rows.Effects[0].Benefit == "+1d4 to the attack roll")
 		stored, err := linked.ToJSON()
 		s.Require().NoError(err)
 		loaded, err := LoadJSON(stored)

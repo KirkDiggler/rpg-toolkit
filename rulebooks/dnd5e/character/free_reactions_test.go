@@ -239,3 +239,12 @@ func TestAnAlreadyCarriedReactionIsNotDuplicated(t *testing.T) {
 	require.Equal(t, 1, count, "the persisted one is kept and no second is carried on top")
 	require.True(t, carries(sheet.GetConditions(), refs.Conditions.OpportunityAttack().String()))
 }
+
+// heldSources is the source of each condition c authored, in held order.
+func heldSources(c *Character) []string {
+	var out []string
+	for _, condition := range authored(c) {
+		out = append(out, conditions.ConditionAddressOf(c.GetID(), condition).SourceID)
+	}
+	return out
+}

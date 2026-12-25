@@ -6,7 +6,6 @@ package conditions
 import (
 	"testing"
 
-	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/stretchr/testify/suite"
 )
@@ -48,36 +47,4 @@ func (s *BlessedSuite) TestRequiresRecipientAndValidOrigin() {
 		_, err := namedFixture(input)
 		s.Error(err)
 	}
-}
-
-func (s *BlessedSuite) TestAddsAnUnresolvedDieToAttacksAndSavesOnly() {
-	condition := s.condition("cleric-a")
-	provider := condition.RollContributors()[0]
-	for _, kind := range []dndevents.RollKind{dndevents.RollKindAttack, dndevents.RollKindSavingThrow} {
-		out, err := provider.DescribeRollContributions(&dndevents.DescribeRollContributionsInput{Kind: kind})
-		s.Require().NoError(err)
-		s.Equal([]dndevents.DiceContribution{{Source: dndevents.RollSource{Ref: refs.Spells.Bless(), Name: "Bless", SourceID: "cleric-a"}, Dice: "1d4"}}, out.Contributions)
-	}
-	for _, in := range []*dndevents.DescribeRollContributionsInput{nil, {Kind: "ability_check"}, {Kind: "damage"}} {
-		out, err := provider.DescribeRollContributions(in)
-		s.Require().NoError(err)
-		s.Empty(out.Contributions)
-	}
-}
-
-func (s *BlessedSuite) TestTwoBlessesDoNotStackAndBaneRemainsIndependent() {
-	a, b := s.condition("cleric-a"), s.condition("cleric-b")
-	bane, err := namedFixture(namedFixtureInput{Ref: refs.Conditions.Baned(), MemberID: "target", SourceID: "bard", SourceRef: refs.Spells.Bane()})
-	s.Require().NoError(err)
-	request := &dndevents.DescribeRollContributionsInput{Kind: dndevents.RollKindSavingThrow}
-	out, err := DescribeSelectedRollContributions(&DescribeSelectedRollContributionsInput{Conditions: []dndevents.ConditionBehavior{a, b, bane}, Request: request})
-	s.Require().NoError(err)
-	s.Require().Len(out.Contributions, 2)
-	s.Equal("cleric-a", out.Contributions[0].Source.SourceID)
-	s.False(out.Contributions[0].Subtract)
-	s.True(out.Contributions[1].Subtract)
-	out, err = DescribeSelectedRollContributions(&DescribeSelectedRollContributionsInput{Conditions: []dndevents.ConditionBehavior{b, bane}, Request: request})
-	s.Require().NoError(err)
-	s.Require().Len(out.Contributions, 2)
-	s.Equal("cleric-b", out.Contributions[0].Source.SourceID, "removing one caster exposes the remaining Bless")
 }

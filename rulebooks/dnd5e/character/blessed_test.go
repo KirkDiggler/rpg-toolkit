@@ -4,44 +4,10 @@
 package character
 
 import (
-	"context"
-	"encoding/json"
-	"testing"
-
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
-	"github.com/stretchr/testify/suite"
 )
-
-type BlessedCharacterSuite struct{ suite.Suite }
-
-func TestBlessedCharacterSuite(t *testing.T) { suite.Run(t, new(BlessedCharacterSuite)) }
-
-func (s *BlessedCharacterSuite) TestBlessChangesADeathSaveAfterJSONReload() {
-	char := dyingCharacterForTurn(s.T(), &saves.DeathSaveState{})
-	blessed, err := namedFixture(namedFixtureInput{Ref: refs.Conditions.Blessed(),
-		MemberID: char.GetID(), SourceID: "cleric", SourceRef: refs.Spells.Bless(),
-	})
-	s.Require().NoError(err)
-	char.conditions = append(char.conditions, blessed)
-	raw, err := json.Marshal(mustToData(s.T(), char))
-	s.Require().NoError(err)
-	var data Data
-	s.Require().NoError(json.Unmarshal(raw, &data))
-	loaded, err := Load(context.Background(), &data)
-	s.Require().NoError(err)
-	roller := &scriptedRoller{results: []int{9, 2}}
-	out, err := loaded.MakeDeathSave(context.Background(), &MakeDeathSaveInput{Roller: roller})
-	s.Require().NoError(err)
-	s.Equal(DeathSaveOutcomeSuccess, out.Outcome)
-	s.Equal(1, out.SuccessesAdded)
-	s.Require().NotNil(out.Calculation)
-	s.Equal(11, out.Calculation.Total)
-	s.Equal([]int{20, 4}, roller.calls)
-	s.Equal("cleric", out.Calculation.Components[1].Source.SourceID)
-}
 
 func (s *ConcentrationKeeperSuite) TestBlessOwnersCleanUpOnlyTheirOwnRecipientsAfterReload() {
 	var owners []*Character
@@ -75,9 +41,5 @@ func (s *ConcentrationKeeperSuite) TestBlessOwnersCleanUpOnlyTheirOwnRecipientsA
 	s.Empty(authored(owners[0]))
 	s.Require().Len(authored(owners[1]), 1)
 	s.Require().Len(authored(target), 1)
-	out, err := target.DescribeRollContributions(&dnd5eEvents.DescribeRollContributionsInput{Kind: dnd5eEvents.RollKindAttack})
-	s.Require().NoError(err)
-	s.Require().Len(out.Contributions, 1)
-	s.Equal("cleric-b", out.Contributions[0].Source.SourceID)
-	s.False(out.Contributions[0].Subtract)
+	s.Equal([]string{"cleric-b"}, heldSources(target))
 }

@@ -165,9 +165,9 @@ A known mismatch is not applicable. Missing required facts are `Depends` for
 information and an explicit refusal when execution cannot answer. An absent query
 can describe an effect without claiming its benefit applies.
 
-`DescribeRoll` returns unresolved signed dice and selection facts. It does not
-roll them or subscribe another roll handler. The recipient's roll path selects
-contributions and evaluates them once.
+A roll modifier is read through `Assess` alone: it names signed dice and its
+stacking group, and subscribes no roll handler. Nothing in this rulebook rolls
+those dice any more; a held status's dice are thrown by the courier.
 
 `ProjectHeldEffects` captures configured target facts as detached values.
 `AssessTargetHeldEffects` reads those values, not live target behavior; absent

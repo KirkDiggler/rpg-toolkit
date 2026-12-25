@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	dndfx "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 )
@@ -202,47 +201,4 @@ func (c *LinkedCondition) sayParts(out *DescribeConditionOutput) error {
 	// count it is, so no part key is put before it.
 	out.Left = append(out.Left, lefts...)
 	return nil
-}
-
-type linkedRollProvider struct {
-	output *generic.Bound
-	origin dndevents.ConditionOrigin
-	name   string
-}
-
-func (p linkedRollProvider) RollContributionMetadata(in *dndevents.DescribeRollContributionsInput) (dndevents.RollContributionMetadataOutput, error) {
-	if in == nil || in.Kind == "" {
-		return dndevents.RollContributionMetadataOutput{}, nil
-	}
-	out, err := dndfx.DescribeRoll(&dndfx.DescribeRollInput{Output: p.output, Origin: p.origin, DisplayName: p.name, Request: in})
-	if err != nil {
-		return dndevents.RollContributionMetadataOutput{}, err
-	}
-	return dndevents.RollContributionMetadataOutput{Applicable: out.Applicable, Group: out.Group}, nil
-}
-
-func (p linkedRollProvider) DescribeRollContributions(in *dndevents.DescribeRollContributionsInput) (*dndevents.DescribeRollContributionsOutput, error) {
-	out, err := dndfx.DescribeRoll(&dndfx.DescribeRollInput{Output: p.output, Origin: p.origin, DisplayName: p.name, Request: in})
-	if err != nil {
-		return nil, err
-	}
-	return &dndevents.DescribeRollContributionsOutput{Contributions: out.Contributions}, nil
-}
-
-// RollContributors exposes each local roll part independently to the one holder
-// selector. One condition can contain different groups without flattening them.
-func (c *LinkedCondition) RollContributors() []dndevents.RollContributionProvider {
-	var providers []dndevents.RollContributionProvider
-	for _, part := range c.assembly.CurrentOutputs() {
-		if part.Output.Kind() == dndfx.KindRollModifier {
-			providers = append(providers, linkedRollProvider{output: part.Output, origin: c.origin, name: c.bindings.Name})
-		}
-	}
-	return providers
-}
-
-// DescribeRollContributions uses the same ordered selector as a holder; it does
-// not independently stack all dice merely because they share one condition.
-func (c *LinkedCondition) DescribeRollContributions(in *dndevents.DescribeRollContributionsInput) (*dndevents.DescribeRollContributionsOutput, error) {
-	return DescribeSelectedRollContributions(&DescribeSelectedRollContributionsInput{Conditions: []dndevents.ConditionBehavior{c}, Request: in})
 }
