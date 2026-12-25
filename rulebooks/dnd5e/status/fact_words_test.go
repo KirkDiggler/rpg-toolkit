@@ -97,3 +97,44 @@ func (s *FactWordsSuite) TestAStatusSeenBareDependsOnHowItWasGiven() {
 	s.Equal("Depends on how it was given to you", status.WhyNotGiven(""))
 	s.Equal("Depends on how it was given to Grik", status.WhyNotGiven("Grik"))
 }
+
+// Every other refusal of Give is ErrCannotRead and never ErrNothingGiven,
+// keeping its own words for a host; its row says so in both voices.
+func (s *FactWordsSuite) TestAGivingGiveCannotReadIsToldApart() {
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
+	s.Require().NoError(err)
+	for name, in := range map[string]*status.GiveInput{
+		"an id the game does not have": {ID: "no_such_status"},
+		"a key it has no use for":      {ID: "prone", With: map[string]any{"save_dcc": 13}},
+		"a value Decode refuses":       {ID: "shillelagh", With: map[string]any{"slot": "main_hand", "item": "club", "ability": 5}},
+		"a from that is no origin":     {ID: "prone", With: map[string]any{status.FromHole: "nonsense"}},
+		"a count that is not whole":    {ID: "blade_ward", With: map[string]any{"turn_ends": "two"}},
+		"no input":                     nil,
+	} {
+		_, err := game.Give(in)
+		s.Require().ErrorIs(err, status.ErrCannotRead, name)
+		s.NotErrorIs(err, status.ErrNothingGiven, name)
+		s.NotContains(err.Error(), "cannot be read", "%s: the error keeps its own words", name)
+	}
+	_, err = game.Give(&status.GiveInput{ID: "no_such_status"})
+	s.ErrorIs(err, status.ErrNotInGame, "still the id's own sentinel")
+
+	for name, in := range map[string]*status.GiveInput{
+		"a hole":         {ID: "sanctuary"},
+		"a sizing count": {ID: "blade_ward"},
+	} {
+		_, err := game.Give(in)
+		s.Require().ErrorIs(err, status.ErrNothingGiven, name)
+		s.NotErrorIs(err, status.ErrCannotRead, name)
+	}
+
+	s.Equal("Sanctuary on you cannot be read here", status.WhyCannotRead("Sanctuary", ""))
+	s.Equal("Sanctuary on Grik cannot be read here", status.WhyCannotRead("Sanctuary", "Grik"))
+}
+
+// A held status the game no longer knows has its own sentence, in both
+// voices, titled by its id as an inert status is.
+func (s *FactWordsSuite) TestAStatusNoLongerKnownSaysSo() {
+	s.Equal("coffee on you is no longer known", status.WhyNoLongerKnown("coffee", ""))
+	s.Equal("coffee on Grik is no longer known", status.WhyNoLongerKnown("coffee", "Grik"))
+}

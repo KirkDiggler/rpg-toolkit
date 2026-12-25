@@ -121,7 +121,10 @@ type GiveOutput struct {
 // does not have, on a hole or a resource's From that With leaves empty, on
 // whatever [Decode] refuses once the holes are filled (such as a word given
 // where a number goes), and on a key of With the status has no use for;
-// each error but the first two starts with the id.
+// each error but the first two starts with the id. Every refusal is one of
+// two to errors.Is: [ErrNothingGiven] when the giving left out something
+// only a giving supplies (a status seen on another creature), and
+// [ErrCannotRead] otherwise; each keeps its own words.
 //
 // A key of With is used when it fills a hole, sizes a resource (From), or
 // names a number an effect reads (a Do's AmountFrom, DCFrom and the rest,
@@ -138,6 +141,15 @@ type GiveOutput struct {
 // ([hostReads]): the rulebook concentrating's spell ref and name. Each is required, a
 // non-empty text, and refused by name when missing.
 func (g *Game) Give(in *GiveInput) (*GiveOutput, error) {
+	out, err := g.give(in)
+	if err != nil && !errors.Is(err, ErrNothingGiven) {
+		return nil, also{err, ErrCannotRead}
+	}
+	return out, err
+}
+
+// give is [Game.Give] before its refusals are sorted.
+func (g *Game) give(in *GiveInput) (*GiveOutput, error) {
 	if in == nil {
 		return nil, errors.New("status: a giving needs an input")
 	}
@@ -150,7 +162,7 @@ func (g *Game) Give(in *GiveInput) (*GiveOutput, error) {
 	}
 	for _, key := range g.hostRead[in.ID] {
 		if v, _ := in.With[key].(string); v == "" {
-			return nil, fmt.Errorf("%s: given no %q, a text a host reads from it", in.ID, key)
+			return nil, also{fmt.Errorf("%s: given no %q, a text a host reads from it", in.ID, key), ErrNothingGiven}
 		}
 	}
 	if _, _, err := fromOf(in.With); err != nil {
@@ -194,7 +206,11 @@ func give(text []byte, with map[string]any, read ...string) (Status, error) {
 		}
 		n, ok := numbers[r.From]
 		if !ok {
-			return Status{}, fmt.Errorf("resource %q is sized by %q, and nothing whole was given for it", name, r.From)
+			err := fmt.Errorf("resource %q is sized by %q, and nothing whole was given for it", name, r.From)
+			if _, given := with[r.From]; !given {
+				err = also{err, ErrNothingGiven}
+			}
+			return Status{}, err
 		}
 		st.Resources[name] = pools.Resource{Max: n, Have: n}
 	}
@@ -202,7 +218,11 @@ func give(text []byte, with map[string]any, read ...string) (Status, error) {
 		for _, d := range effect.Do {
 			for _, name := range numbersRead(d) {
 				if _, ok := numbers[name]; givenOnly[name] && !ok {
-					return Status{}, fmt.Errorf("effect %q reads %q, which only its giving supplies, and the giving does not carry it", effect.Name, name)
+					err := fmt.Errorf("effect %q reads %q, which only its giving supplies, and the giving does not carry it", effect.Name, name)
+					if _, given := with[name]; !given {
+						err = also{err, ErrNothingGiven}
+					}
+					return Status{}, err
 				}
 			}
 		}

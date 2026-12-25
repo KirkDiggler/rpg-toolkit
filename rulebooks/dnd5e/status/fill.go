@@ -202,11 +202,33 @@ func SourceOf(st Status, holder string) string {
 	return holder
 }
 
-// ErrNothingGiven is a giving that left one of the status's holes empty
-// ("$giver", "$ward"): what the status does was set when it was given, and
-// this giving does not say it. A status seen on another creature without
-// what it was given with is refused with it; [WhyNotGiven] is its words.
+// ErrNothingGiven is a giving that left out something only a giving
+// supplies: one of the status's holes ("$giver", "$ward"), the count a
+// resource is sized by, a number an effect reads only from its giving, or
+// a text a host reads from it. What the status does was set when it was
+// given, and this giving does not say it. A status seen on another
+// creature without what it was given with is refused with it;
+// [WhyNotGiven] is its words.
 var ErrNothingGiven = errors.New("nothing given")
+
+// ErrCannotRead is every refusal of [Game.Give] that is not
+// [ErrNothingGiven]: an id the game does not have, a key of With the
+// status has no use for, a value [Decode] refuses once the holes are
+// filled, a from that is not an [Origin]'s text, a resource count or a
+// read number given but not whole, an entry that does not read as JSON.
+// None is a player's to fix; [WhyCannotRead] is its words. The error
+// itself keeps the refusal's own text, for a host.
+var ErrCannotRead = errors.New("cannot be read")
+
+// also is err that is also is to errors.Is, reading as err alone: a
+// refusal keeps its own words and is sorted by a sentinel.
+type also struct{ err, is error }
+
+// Error is the refusal's own words.
+func (a also) Error() string { return a.err.Error() }
+
+// Unwrap is the refusal and the sentinel it is sorted by.
+func (a also) Unwrap() []error { return []error{a.err, a.is} }
 
 // fillHoles returns v, a status's JSON tree, with every hole replaced from
 // with. A hole is a string that starts with "$", such as "$ward", anywhere
