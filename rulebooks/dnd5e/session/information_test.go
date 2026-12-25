@@ -388,7 +388,7 @@ func TestTheOpportunityRowReadsTheOffersProse(t *testing.T) {
 	s.endTurn(mgr, "fighter")
 	row := s.reactRow(mgr, "fighter")
 	require.NotNil(t, row.Reaction)
-	require.Equal(t, refs.Conditions.OpportunityAttack().String(), row.Reaction.Ref)
+	require.Equal(t, oaStatusRef(), row.Reaction.Ref, "offered by its status ref")
 	require.Equal(t, session.TargetMember, row.TargetKind, "precondition: this is the opportunity pause")
 
 	display, found := conditions.DisplayFor(*refs.Conditions.OpportunityAttack())

@@ -137,6 +137,10 @@ func (s *MoverSeamSuite) reactionBeats(mgr *session.Manager, member string) []re
 // oaRef is the one reaction a step can provoke today.
 func oaRef() string { return refs.Conditions.OpportunityAttack().String() }
 
+// oaStatusRef is the opportunity attack as statuses name it, by its status
+// ref: how a live run offers and tells it.
+func oaStatusRef() string { return status.RefOf(refs.Conditions.OpportunityAttack().ID).String() }
+
 // duel starts the standard scene: one fighter and one skeleton standing next to
 // each other in an open tomb, in a fight, with the fighter holding a reaction.
 // The cells are the axial cells the verbs speak.

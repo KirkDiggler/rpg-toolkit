@@ -113,7 +113,7 @@ func (s *ReactWindowSuite) TestCatchUpEqualsLive() {
 // walkingSkeleton is a manager whose skeleton walks the path given, its acts
 // captured live.
 func (s *ReactWindowSuite) walkingSkeleton(live *actCapture, path ...spatial.Position) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(live), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(live), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 		TurnDriver: &pathWalker{paths: map[string][]spatial.Position{"skel-1": path}, walked: map[string]bool{}},
 		Sessions:   s.sessions, Encounters: s.encounters, Characters: s.characters,
