@@ -420,15 +420,16 @@ func lone(offer *Offer, offers []status.Offer) {
 	}
 }
 
-// chosenOffer is the offer of offers a answers. An offer alone is answered
-// whatever a names. Of several, a yes takes the one its option names; a yes
-// naming none takes the first, as a chooser answering for a creature nobody
+// chosenOffer is the offer of offers a answers, read against the offers
+// as they were made (frozen, at a resume: never the pause's copy a host
+// holds). A yes naming an option takes the offer whose choice it names,
+// an offer alone included; a yes naming none takes the first, as a chooser answering for a creature nobody
 // plays takes every offer in the order its status makes them. A no answers
 // all of them; it chooses none.
 //
 // Errors: an option naming none of offers ([ErrNotOffered]).
 func chosenOffer(offers []status.Offer, a Answer) (status.Offer, error) {
-	if len(offers) == 1 || !a.Taken() || a.Option() == "" {
+	if !a.Taken() || a.Option() == "" {
 		return offers[0], nil
 	}
 	for _, o := range offers {
@@ -790,9 +791,6 @@ func (c *courier) resume(ctx context.Context, f *frozenCourier, a Answer) ([]sou
 			return nil, fmt.Errorf("%w: the frozen offer is %s", ErrBadFrozen, status.SayDo(d))
 		}
 		offers = append(offers, o)
-	}
-	if len(offers) > 1 && a.Taken() && !slices.ContainsFunc(offers, func(o status.Offer) bool { return string(o.For) == a.Option() }) {
-		return nil, fmt.Errorf("%w: the answer %q names none of the frozen choices %s", ErrBadFrozen, a.Option(), forsOf(offers))
 	}
 	chosen, err := chosenOffer(offers, a)
 	if err != nil {
