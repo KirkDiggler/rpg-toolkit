@@ -112,7 +112,7 @@ func (s *AnimatedArmorTestSuite) TestAnimatedArmorIsMintedBoundAndRead() {
 				said = append(said, a.Do...)
 			}
 		}
-		s.Equal([]status.Do{status.Immunity{Label: "Immunity"}}, said, "immune to %s", kind)
+		s.Equal([]status.Do{status.Immunity{Label: "Immunity", Type: kind}}, said, "immune to %s", kind)
 	}
 
 	read, err := status.ReadSheet(held, status.SheetFacts{})
