@@ -6,6 +6,7 @@ package session
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"log/slog"
 	"testing"
 
@@ -20,16 +21,18 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// TestACheckAnswerSpendingASheetlessMonstersDieIsRefusedNamingIt: the
-// check door names nobody as not handed in. No verb reaches it with a
-// sheetless monster seated (Afford and Speak refuse the monster at sight
-// first; see reach_dropped_test.go), so it is called here on the verb's
-// scope as the answer path calls it. Alice holds a Guidance die the ogre
-// gave, and the ogre's stat block is gone. Her check poses the die; the
-// answer takes it, so her copy ends and its giver must be told; the ogre
-// was not handed in, so the resume is refused as the run's broken
-// invariant, naming the ogre, and no reach is dropped or logged.
-func TestACheckAnswerSpendingASheetlessMonstersDieIsRefusedNamingIt(t *testing.T) {
+// TestACheckAnswerSpendingASheetlessMonstersDieDropsTheReachAndLogsIt: the
+// check door, called on the verb's scope as the answer path calls it, since
+// no verb reaches it with a sheetless monster seated (Afford and Speak
+// refuse the monster at sight first; see reach_dropped_test.go). Alice
+// holds a Guidance die the ogre gave, and the ogre's stat block is gone.
+// Her check poses the die; the answer takes it, so her copy ends, and its
+// giver must be told: the resume names the ogre to the courier as not
+// handed in, the courier lets the reach go, and the host's log is told at
+// seam "check". The landing past the resume then refuses the bare window
+// this test hands it (no story names the check's line), which is the
+// fixture's limit, never the courier's missing holder.
+func TestACheckAnswerSpendingASheetlessMonstersDieDropsTheReachAndLogsIt(t *testing.T) {
 	var logged bytes.Buffer
 	sessions := &strikeSessions{byID: map[string]*SessionData{}}
 	encounters := &strikeEncounters{byID: map[string]*encounter.EncounterData{}}
@@ -67,7 +70,15 @@ func TestACheckAnswerSpendingASheetlessMonstersDieIsRefusedNamingIt(t *testing.T
 		pendingWindow{Kind: outcome.Posed.Kind, Audience: "alice", Pause: *outcome.Posed},
 		resolution.Take(""), encounter.RollWindowTaken, declineRest)
 
-	require.ErrorIs(t, err, ErrInvalidSession, "a holder the check must reach was not handed in")
-	require.Contains(t, err.Error(), "holders not handed in: ogre", "the giver is named")
-	require.Empty(t, logged.String(), "no reach is dropped at the check door")
+	require.ErrorContains(t, err, "a paused check names target", "the landing refuses the bare window, past the resume")
+	require.NotContains(t, err.Error(), "holders not handed in", "the resume was not refused for the ogre")
+	var drop map[string]any
+	require.NoError(t, json.Unmarshal(bytes.TrimSpace(logged.Bytes()), &drop), "one line: %s", logged.String())
+	require.Equal(t, "reach dropped", drop["msg"])
+	require.Equal(t, "check", drop["seam"])
+	require.Equal(t, "alice", drop["holder"])
+	require.Equal(t, "ogre", drop["giver"])
+	require.Equal(t, "guide-1", drop["link"])
+	require.Equal(t, "guided", drop["status"])
+	require.Equal(t, "no_sheet", drop["reason"])
 }

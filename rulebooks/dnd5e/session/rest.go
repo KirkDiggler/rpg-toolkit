@@ -424,8 +424,9 @@ func (m *Manager) othersOf(
 
 // othersPassing is [Manager.othersOf] with who it passed over: a monster
 // seated with no stat block, the one holder a door can pass over
-// ([resolution.NotHandedInNoSheet]). Depart and the short rest name them
-// to the courier through [reachOf]; every other door drops them
+// ([resolution.NotHandedInNoSheet]). Depart, the short rest and a check
+// with its resume name them to the courier through [reachOf]; every other
+// door drops them
 // ([Manager.othersOf]), and the courier refuses an ending that must reach
 // one.
 func (m *Manager) othersPassing(

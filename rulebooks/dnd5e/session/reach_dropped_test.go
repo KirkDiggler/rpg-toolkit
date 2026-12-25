@@ -22,17 +22,16 @@ import (
 
 // A seated monster whose stat block the session no longer holds is the one
 // holder a door passes over (the store refuses an absent player when the
-// write verb opens). Three doors name it to the courier as not handed in,
+// write verb opens). Four doors name it to the courier as not handed in,
 // so a reach through it is let go of and told to the host's log rather
-// than refusing the door; they are the doors a verb reaches with one seated
-// and where an ending can run through it: depart (End,
+// than refusing the door: depart (End,
 // TestAnEndPastASheetlessReachedMonsterDropsTheReachAndLogsIt), a short
-// rest, and the boundary (a death's dissolve runs it). Every other door
-// names nobody: Afford, Speak, Exit and EndTurn refuse the sheetless monster
-// before a check, its resume, a table roll or EndTurn's own boundary runs,
-// and nothing at the death save, equip or Join's rest can end a reach
-// through it (TestACheckAnswerSpendingASheetlessMonstersDieIsRefusedNamingIt
-// pins the check refusing).
+// rest, the boundary (a death's dissolve runs it), and a check with its
+// resume (TestACheckAnswerSpendingASheetlessMonstersDieDropsTheReachAndLogsIt,
+// called on the verb's scope: Afford and Speak refuse the sheetless monster
+// at sight before a check runs). Every other door names nobody: nothing at
+// a table roll, the death save, equip or Join's rest can end a reach
+// through it.
 //
 // FINDING, A SEPARATE BUG (a write before a refusal): Rest and the
 // death-save verb run their door, then fail at their own record step,

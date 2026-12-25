@@ -50,8 +50,9 @@ type Config struct {
 	// fault no player can repair, so no record, act or read carries it. The
 	// seams that can emit one, the doors a verb reaches with such a monster
 	// seated and where an ending can run through it: "depart" (End), "rest"
-	// (a short rest), and "boundary" (time passing, a death's dissolve
-	// included). Optional: nil logs nothing.
+	// (a short rest), "boundary" (time passing, a death's dissolve
+	// included), and "check" (a check and the answer that resumes it).
+	// Optional: nil logs nothing.
 	Logger *slog.Logger
 
 	// Locker coordinates complete session operations, including reads and

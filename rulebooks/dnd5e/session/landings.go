@@ -457,6 +457,11 @@ const (
 // with askRest the next question is posed as a window of its own and nothing
 // lands; with declineRest every remaining offer is declined at once and the
 // plain verdict lands.
+//
+// REACH DROPPED: a seated monster with no stat block is passed over and
+// named to the courier ([reachOf]); a reach the courier lets go of through
+// it is told to the host's log, one Warn line per drop
+// ([Manager.logReachDropped]).
 func (m *Manager) landCheck(
 	ctx context.Context, scope *writeScope, w pendingWindow, answer resolution.Answer,
 	end encounter.RollWindowEnd, rest restOfOffers,
@@ -467,7 +472,7 @@ func (m *Manager) landCheck(
 		if err != nil {
 			return err
 		}
-		others, err := m.checkOthers(ctx, scope, w.Audience)
+		others, passed, err := m.checkOthers(ctx, scope, w.Audience)
 		if err != nil {
 			return err
 		}
@@ -476,18 +481,20 @@ func (m *Manager) landCheck(
 			return err
 		}
 		out, err = resolution.ResumeCheck(ctx, &resolution.CheckResumeInput{
-			Game:      game,
-			Pause:     w.Pause,
-			Answer:    answer,
-			Character: data,
-			Others:    others,
-			Roller:    &diceSeam{roller: m.dice},
-			Chooser:   m.statusChooser(scope),
-			Places:    placesOf(scope.data),
+			Game:        game,
+			Pause:       w.Pause,
+			Answer:      answer,
+			Character:   data,
+			Others:      others,
+			Roller:      &diceSeam{roller: m.dice},
+			Chooser:     m.statusChooser(scope),
+			Places:      placesOf(scope.data),
+			NotHandedIn: notHandedIn(data, others, placesOf(scope.data), passed),
 		})
 		if err != nil {
 			return translateResolution(err)
 		}
+		m.logReachDropped("check", out.ReachDropped)
 		// EVERY SHEET THE ANSWER CHANGED IS STORED, between two questions as
 		// at the verdict: a die the answer spent must be gone from the sheet
 		// the next answer loads, and the cast that kept it up must be told.
