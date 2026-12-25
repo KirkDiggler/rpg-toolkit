@@ -12,6 +12,8 @@ import "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 // The casting gives it to the caster under the casting's link, With
 // {"link": <the link>, "ability": "con"} (an author's status may name
 // another ability), beside the spell's own statuses under the same link.
+// Its marks name every holder the spell reached ([ReachPrefix],
+// [ReachOf]).
 const ConcentratingID = "concentrating"
 
 // ConcentratingSpellRef and ConcentratingSpellName are what concentrating

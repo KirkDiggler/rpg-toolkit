@@ -39,7 +39,8 @@ var ErrStatusGap = errors.New("status: the new status shape cannot yet say this"
 // not take — a second giving its again ignores, one refused — gives no
 // record: a record kept for nothing would hold its keeper's concentration
 // or group, and end only by its own endings. The receiver's status is
-// given first, then the record, under the one link.
+// given first, then the record, under the one link. The record's marks
+// name every holder the status reached ([ReachPrefix], [ReachOf]).
 const KeptSuffix = "-kept"
 
 // KeptStatusOf is whether id names the record a giver keeps for a status

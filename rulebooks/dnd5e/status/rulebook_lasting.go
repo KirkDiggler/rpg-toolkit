@@ -12,7 +12,8 @@ import (
 // spell's duration: one per cast, given to the caster under the cast's
 // link, With {"link": <the link>, "turn_ends": <the duration>} (and the
 // giver, as every giving), beside the spell's own statuses under that link
-// and, when the spell concentrates, beside [ConcentratingID].
+// and, when the spell concentrates, beside [ConcentratingID]. Its marks
+// name every holder the spell reached ([ReachPrefix], [ReachOf]).
 const SpellLastingID = "spell_lasting"
 
 // lastingStatuses is the rulebook's spell durations: the one spell_lasting

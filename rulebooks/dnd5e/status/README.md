@@ -745,3 +745,15 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   `who:status#at:effect` for a copy with no link), the status's `Detail`,
   `To` (what the effect does it to, in words), `Takes` (`now`, or `choice`
   for an offer) and a `Why` on an applying row too: what its when met.
+- **A spell remembers who it reached (rpg-project#1932).** Each hold the
+  giver keeps under a spell's link (`concentrating`, `spell_lasting`, a kept
+  record `<id>-kept`) carries a mark per holder the spell reached:
+  `ReachPrefix` and the holder's origin text, `reach member:goblin-1` for a
+  creature and `reach place:fog-cloud-3` for a place (Fog Cloud's), the
+  place's id verbatim. `AddReach` and `DropReach` are pure functions on a
+  status's marks; `ReachOf(st)` reads them back as origins. The courier
+  writes, drops and reads them; no effect does. `HoldersNamed(holder,
+  saved)` is the address read a host walks a sheet's saved statuses with:
+  a giver's hold names its reach, a linked copy given by someone else names
+  its giver (the place it came from when its origin is that place, else
+  the member), and a status with no link names no one.
