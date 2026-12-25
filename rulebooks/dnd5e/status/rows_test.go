@@ -4,6 +4,7 @@
 package status_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -187,4 +188,59 @@ func (s *RowsSuite) TestANumberNotKnownIsLeftUnsaid() {
 		"orc:darkvision#0:sees not bearing: sees through darkness when it looks",
 		"orc:darkvision#0:harder not bearing: a bonus to the damage it deals",
 	}, rowStates(rowsAt("orc", held, event(status.Attack, nil))))
+}
+
+// Every row names who gave its copy, as the sheet does: an answer row and
+// the row saying it ends (Guiding Bolt), a row not bearing (Prone), and no
+// one for a copy whose giving named nobody.
+func (s *RowsSuite) TestEveryRowNamesItsGiver() {
+	bolt := rowsAt("goblin", s.holding("guiding_bolt", map[string]any{status.GiverHole: "cleric"}),
+		event(status.Attacked, nil), event(status.AttackProceeds, nil))
+	s.Require().Len(bolt, 2)
+	for _, r := range bolt {
+		s.Equal("cleric", r.Giver, r.ID)
+	}
+
+	prone := rowsAt("fighter", s.holding("prone", map[string]any{status.GiverHole: "ogre"}),
+		event(status.Attacked, facts{status.FacetWithin5ft: status.Yes}))
+	s.Require().Len(prone, 2)
+	s.Equal(status.NotBearing, prone[1].State)
+	for _, r := range prone {
+		s.Equal("ogre", r.Giver, r.ID)
+	}
+
+	alone := rowsAt("fighter", s.holding("prone", nil), event(status.Attacked, facts{status.FacetWithin5ft: status.Yes}))
+	s.Require().NotEmpty(alone)
+	s.Empty(alone[0].Giver)
+}
+
+// A status that cannot be read has one row: its copy's ID with "(unread)"
+// for the effect, depending, its words, and Takes not known, never empty.
+func (s *RowsSuite) TestAStatusThatCannotBeReadHasOneRow() {
+	why := status.WhyNoLongerKnown("Hexed", "")
+	r := status.UnreadRow(&status.UnreadInput{Who: "orc", Status: "hexed", Link: "hex#1", Title: "Hexed", Why: why})
+	s.Equal(status.Row{
+		ID: "orc:hexed@hex#1:(unread)", Who: "orc", Status: "hexed", Title: "Hexed",
+		State: effects.Depends, Takes: status.TakesUnknown, Why: why,
+	}, r)
+	s.NotEmpty(string(r.Takes))
+
+	unlinked := status.UnreadRow(&status.UnreadInput{Who: "orc", Status: "hexed", At: 2, Why: status.WhyNotGiven("")})
+	s.Equal("orc:hexed#2:(unread)", unlinked.ID, "a copy with no link is named by its index")
+	s.Equal("hexed", unlinked.Title, "no title is its id")
+	s.Equal(status.WhyNotGiven(""), unlinked.Why)
+
+	s.Equal(status.Row{}, status.UnreadRow(nil))
+}
+
+// An unread row's ID is a row ID like any other: the same copy read and
+// unread differ only in the last part.
+func (s *RowsSuite) TestAnUnreadRowNamesItsCopyAsRowsDo() {
+	rows := rowsAt("goblin", s.holding("guiding_bolt", map[string]any{status.GiverHole: "cleric"}),
+		event(status.Attacked, nil))
+	s.Require().NotEmpty(rows)
+	unread := status.UnreadRow(&status.UnreadInput{Who: "goblin", Status: "guiding_bolt", At: 0,
+		Why: status.WhyCannotRead("Guiding Bolt", "")})
+	s.Equal("goblin:guiding_bolt#0:", strings.TrimSuffix(unread.ID, "(unread)"))
+	s.True(strings.HasPrefix(rows[0].ID, "goblin:guiding_bolt#0:"))
 }

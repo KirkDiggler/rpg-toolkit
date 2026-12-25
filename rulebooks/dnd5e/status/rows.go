@@ -32,7 +32,8 @@ import (
 // takes effect now or is a choice the player makes, and Why why it does or
 // does not apply ([WhyInWords], spoken to the holder). From is what the
 // status came from ([FromHole]; the zero [Origin] when its giving recorded
-// nothing).
+// nothing). Giver is who gave the copy (its [GiverHole], as the sheet's
+// [StatusRow] says it; empty when its giving named nobody).
 type Row struct {
 	ID     string
 	Who    string
@@ -45,6 +46,7 @@ type Row struct {
 	Takes  Takes
 	Why    string
 	From   Origin
+	Giver  string
 }
 
 // NotBearing is a row's State for an effect whose subjects are all outside
@@ -62,11 +64,60 @@ const (
 	// TakesChoice is an effect that offers a choice ([Offer]): it takes
 	// effect only if the player takes it up.
 	TakesChoice Takes = "choice"
+	// TakesUnknown is a row for a status that cannot be read
+	// ([UnreadRow]): what it does, and so when, is not known.
+	TakesUnknown Takes = "unknown"
 )
 
 // rowEnds is the effect part of the ID of a row that says a status would
 // end.
 const rowEnds = "(ends)"
+
+// rowUnread is the effect part of the ID of a row for a status that cannot
+// be read ([UnreadRow]).
+const rowUnread = "(unread)"
+
+// copyID is the part of a row's ID that names one held copy: who holds it,
+// the status, and its link ("who:status@link:"), or its index at for a
+// copy with no link ("who:status#at:").
+func copyID(who, name, link string, at int) string {
+	if link == "" {
+		return fmt.Sprintf("%s:%s#%d:", who, name, at)
+	}
+	return fmt.Sprintf("%s:%s@%s:", who, name, link)
+}
+
+// UnreadInput is a held copy whose status cannot be read: who holds it
+// (Who), the status's id (Status), its link (Link; empty for a copy with
+// none, which is then named by At, its index in what was held or seen),
+// what a player is shown for it (Title; the id when empty), and why it
+// cannot be read, in a player's words (Why: [WhyNoLongerKnown],
+// [WhyNotGiven] or [WhyCannotRead]).
+type UnreadInput struct {
+	Who, Status, Link string
+	At                int
+	Title, Why        string
+}
+
+// UnreadRow is the one row for a held copy whose status cannot be read: a
+// status the game no longer has, one seen without what only a giving
+// supplies, or one whose given does not read. Its ID names the copy as
+// [Rows] does, with "(unread)" in place of the effect; its State is
+// [effects.Depends] and its Takes [TakesUnknown], since what it does is not
+// known. A nil input has the zero row.
+func UnreadRow(in *UnreadInput) Row {
+	if in == nil {
+		return Row{}
+	}
+	title := in.Title
+	if title == "" {
+		title = in.Status
+	}
+	return Row{
+		ID: copyID(in.Who, in.Status, in.Link, in.At) + rowUnread, Who: in.Who, Status: in.Status,
+		Title: title, State: effects.Depends, Takes: TakesUnknown, Why: in.Why,
+	}
+}
 
 // RowsInput is what [Rows] reads: who holds the statuses (Who), what they
 // hold (Held), the subjects the moment asked (Asked), what the statuses
@@ -129,10 +180,8 @@ func Rows(in *RowsInput) []Row {
 		}
 		head := Row{Who: in.Who, Status: st.Name, Title: TitleOf(Held{st}, st.Name), Detail: st.Detail}
 		head.From, _, _ = fromOf(st.Given)
-		copyID := fmt.Sprintf("%s:%s@%s:", in.Who, st.Name, st.Link)
-		if st.Link == "" {
-			copyID = fmt.Sprintf("%s:%s#%d:", in.Who, st.Name, i)
-		}
+		head.Giver, _ = st.Given[GiverHole].(string)
+		copyID := copyID(in.Who, st.Name, st.Link, i)
 		said := byCopy[i]
 		taken := map[int]bool{}
 		for _, a := range said {

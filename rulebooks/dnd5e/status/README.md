@@ -775,3 +775,11 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   Initiative's Dexterity rule is `InitiativeOf`'s own: the Dexterity
   modifier, under `dnd5e:rules:dexterity-initiative`, when the sheet states
   Dexterity.
+- **A row names its giver, and a status that cannot be read has one
+  row.** `Row.Giver` is who gave the copy (its `giver`, as `StatusRow.Giver`
+  says it), on every row `Rows` makes. `UnreadRow(&UnreadInput{Who, Status,
+  Link, At, Title, Why})` is the row for a held copy whose status cannot be
+  read (`WhyNoLongerKnown`, `WhyNotGiven`, `WhyCannotRead`): its ID is the
+  copy's with `(unread)` for the effect, its State `Depends`, its Takes
+  `TakesUnknown` ("unknown"), so no caller composes a row ID or leaves
+  Takes empty.
