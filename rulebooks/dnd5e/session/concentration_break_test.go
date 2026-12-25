@@ -5,13 +5,15 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -61,12 +63,12 @@ func (s *ConcentrationBreakSuite) scene(children []dnd5eEvents.ConditionAddress,
 	s.T().Helper()
 
 	bob := armedFighter("bob")
-	bob.Conditions = []json.RawMessage{s.holdingBlob("bob", children)}
+	bob.Statuses = append(bob.Statuses, s.holding("bob")...)
 
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{},
 		Dice:            &sequenceDice{rolls: rolls},
 		TurnDriver:      session.Pass{},
@@ -82,14 +84,19 @@ func (s *ConcentrationBreakSuite) scene(children []dnd5eEvents.ConditionAddress,
 	// once he cast. The launch's opening beats predate the scene.
 	alice := armedFighter("alice")
 	for _, address := range children {
-		created, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{Ref: address.ConditionRef, MemberID: address.MemberID, SourceRef: heldSpellRef.String(), Config: json.RawMessage(`{"turn_ends":2}`)})
-		s.Require().NoError(err)
-		raw, err := created.Condition.ToJSON()
-		s.Require().NoError(err)
 		s.Require().Equal("alice", address.MemberID, "this scene's recipient is alice")
-		alice.Conditions = append(alice.Conditions, raw)
+		ref, err := core.ParseString(address.ConditionRef)
+		s.Require().NoError(err)
+		child := session.GivenStatusesForTest(classes.StatusRef{ID: ref.ID, With: map[string]any{
+			status.GiverHole: "bob", status.LinkHole: heldLink, "turn_ends": 2,
+		}})
+		for i := range child {
+			child[i].Link = heldLink
+		}
+		alice.Statuses = append(alice.Statuses, child...)
 	}
 	rewound(s.characters, alice, bob)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	// The launch observed bob rested; the table re-looks at him holding the
 	// spell, so the testimony matches the sheet before the swing.
 	_, err = mgr.Recheck(context.Background(), &session.RecheckInput{Session: "sess", Members: []string{"bob"}})
@@ -97,18 +104,20 @@ func (s *ConcentrationBreakSuite) scene(children []dnd5eEvents.ConditionAddress,
 	s.mark = lastSeq(storyBeats(s.T(), mgr, "sess", "alice"))
 }
 
-// holdingBlob is one concentrating condition as the host stores it: an opaque
-// blob the sheet loads back and attaches.
-func (s *ConcentrationBreakSuite) holdingBlob(
-	member string, children []dnd5eEvents.ConditionAddress,
-) json.RawMessage {
-	s.T().Helper()
+// heldLink is the cast application bob's concentration and its effects
+// are linked under.
+const heldLink = "cast:true-strike/application/0"
 
-	holding := fixtureHold(s.T(), holdFixtureInput{Member: member, Source: heldSpellRef.String(), Name: heldSpellName, Turns: 10, Children: children})
-
-	blob, err := holding.ToJSON()
-	s.Require().NoError(err)
-	return blob
+// holding is bob concentrating on the held spell as its casting gives it:
+// the concentrating status beside the cast's lasting, under one link.
+func (s *ConcentrationBreakSuite) holding(member string) []status.Data {
+	return []status.Data{
+		{ID: status.ConcentratingID, Link: heldLink, With: map[string]any{
+			status.GiverHole: member, status.LinkHole: heldLink, "ability": "con",
+			status.ConcentratingSpellRef: heldSpellRef.String(), status.ConcentratingSpellName: heldSpellName,
+		}},
+		{ID: status.SpellLastingID, Link: heldLink, With: map[string]any{status.LinkHole: heldLink, "turn_ends": 10}},
+	}
 }
 
 // swing is alice hitting bob with the selector Afford authored.
@@ -292,7 +301,7 @@ func (s *ConcentrationBreakSuite) TestTheStrippedEffectIsNamedByTheRulebook() {
 
 	s.Equal("alice", removed.Target,
 		"the effect came off the sheet it was sitting on, which is not the caster's")
-	s.Equal(childRef, removed.Ref)
+	s.Equal(status.RefOf(refs.Conditions.BladeWard().ID).String(), removed.Ref)
 	s.NotEmpty(removed.Name,
 		"the rulebook named it, and a nameless removal is a line a client cannot write")
 	s.Equal(conditions.ConcentrationEndedDamage, removed.Reason,
