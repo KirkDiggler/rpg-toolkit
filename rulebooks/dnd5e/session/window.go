@@ -89,6 +89,10 @@ const (
 	storyCast storyKind = "cast"
 	// storyCheck is a check stopped on its d20: Unlock, Speak.
 	storyCheck storyKind = "check"
+	// storyBoundary is a clock advance's hearing stopped on a held status's
+	// offer (a turn-end save a Resistance die is offered on): the encounter
+	// holds an [encounter.PauseBoundary] until it is answered.
+	storyBoundary storyKind = "boundary"
 )
 
 // windowStory is what the session needs to TELL a resume, and nothing
@@ -141,6 +145,11 @@ type windowStory struct {
 	Spell  SpellRef       `json:"spell"`
 	Caught []CaughtMember `json:"caught,omitempty"`
 
+	// Crossed is a boundary story's crossings, as the encounter handed them
+	// to the announcer that paused: its resume tells each crossing's subject
+	// its share of the concentration ([boundaryConcentration]).
+	Crossed []encounter.Boundary `json:"crossed,omitempty"`
+
 	// ActID is the id of the act the window answers, `<verb>:<id>`
 	// (rpg-project#627, Law 2): the walk or swing it interrupted.
 	// [Manager.React] reopens it, so the answer's beats carry the trigger's
@@ -166,6 +175,10 @@ func (s windowStory) validate() error {
 	case storyCast:
 		if s.Caster == "" || s.Spell.Ref == "" {
 			return fmt.Errorf("%w: a cast window names no caster or spell", ErrInvalidSession)
+		}
+	case storyBoundary:
+		if len(s.Crossed) == 0 {
+			return fmt.Errorf("%w: a boundary window names no crossing", ErrInvalidSession)
 		}
 	case storyCheck:
 		// EXACTLY ONE of the three "what to finish" fields: a check names the

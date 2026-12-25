@@ -240,7 +240,16 @@ func (m *Manager) answerWindow(
 	// EVERYONE IS ATTACHED, as the first half was resolved: a resumed half
 	// among fewer subscribers than its first half is a smaller world.
 	var participants []resolution.Participant
-	if w.Story.Kind == storyCast {
+	switch w.Story.Kind {
+	case storyBoundary:
+		// THE BOUNDARY'S OWN CAST, as the announcer gathered it: time
+		// happens to everyone, and a member the repository does not hold
+		// is left out rather than refusing the hearing.
+		participants, err = announcerSeam{m: m, scope: scope}.boundaryCast(ctx, roster)
+		if err != nil {
+			return nil, err
+		}
+	case storyCast:
 		// A cast loads every member fresh: nothing is paid on a resume, so
 		// there is no readied ledger to thread through.
 		game, err := scope.game()
@@ -252,7 +261,7 @@ func (m *Manager) answerWindow(
 		if len(failures) > 0 {
 			return nil, fmt.Errorf("participant %q: %w: %v", failures[0].member, ErrBadCharacter, failures[0].err)
 		}
-	} else {
+	default:
 		participants = m.walkCast(ctx, scope, roster)
 	}
 
@@ -290,6 +299,13 @@ func (m *Manager) answerWindow(
 		return &ReactOutput{Saved: castOut.Persisted, Delivery: castOut.Delivery}, nil
 	case storyAttack:
 		l = m.attackLanding(scope, nil, w.Story, out, nil)
+	case storyBoundary:
+		// THE REST OF THE HEARING, landed as this verb's: a second offer in
+		// it poses its own window and the encounter keeps waiting; only a
+		// hearing that finished lets the last answer resume the encounter
+		// ([Manager.continueAfterLastAnswer]), which hands it every
+		// announcement made after the paused one.
+		l = boundaryLanding(scope, nil, w.Story.Crossed, out)
 	case storyStep:
 		var windows []encounter.PausedWindow
 		l, windows, err = m.stepLanding(scope, nil, w.Story, out)

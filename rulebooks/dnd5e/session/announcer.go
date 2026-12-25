@@ -101,6 +101,9 @@ func (a announcerSeam) Announce(
 		// comes back as the resolution's error, as it does for a strike; the
 		// seam's kept error is not read.
 		Roller: &diceSeam{roller: a.m.dice},
+		// A held status's offer met here is answered for a creature nobody
+		// plays, and pauses the boundary for a seated one ([seatChooser]).
+		Chooser: a.m.statusChooser(a.scope),
 	})
 	if err != nil {
 		return fmt.Errorf("announce: %w", err)
@@ -124,8 +127,29 @@ func (a announcerSeam) Announce(
 	// encounter's own verb (ruling E6), each with the subject of the crossing
 	// it belongs to ([boundaryConcentration]). The landing tells the boundary's
 	// saves and endings after this record step.
-	_, err = a.m.land(ctx, a.scope, out, &landing{
-		Live: enc,
+	if _, err := a.m.land(ctx, a.scope, out, boundaryLanding(a.scope, enc, crossed, out)); err != nil {
+		return err
+	}
+	// A HEARING THAT PAUSED holds its window ([boundaryLanding] posed it) and
+	// the rest of the crossings it was handed, frozen in its pause: the
+	// encounter is told so, and keeps an [encounter.PauseBoundary] until the
+	// window is answered ([Manager.answerBoundary]). Answering nil here would
+	// drop the hearing's own save.
+	if out.Posed != nil {
+		return fmt.Errorf("announce: %w", encounter.ErrAnnouncePaused)
+	}
+	return nil
+}
+
+// boundaryLanding is the one landing of a boundary's output, paused or
+// finished, on live (the encounter that crossed, for the announcer; nil
+// for a resumed hearing, which lands as a verb): Record tells each
+// crossing's subject its share of the concentration, and Window poses the
+// hearing's pause, when there is one, as a boundary window that keeps the
+// crossings.
+func boundaryLanding(scope *writeScope, live *encounter.Encounter, crossed []encounter.Boundary, out *resolution.Output) *landing {
+	l := &landing{
+		Live: live,
 		Record: func(enc *encounter.Encounter, told concentration) error {
 			for _, tell := range boundaryConcentration(crossed, told) {
 				if err := tellConcentration(tell.actor)(enc, tell.told); err != nil {
@@ -134,8 +158,18 @@ func (a announcerSeam) Announce(
 			}
 			return nil
 		},
-	})
-	return err
+	}
+	if out.Posed != nil {
+		pause := *out.Posed
+		story := windowStory{Kind: storyBoundary, Crossed: append([]encounter.Boundary(nil), crossed...)}
+		l.Window = func(enc *encounter.Encounter) error {
+			if _, err := openWindow(enc, scope, pause, story); err != nil && !errors.Is(err, errNoWindow) {
+				return err
+			}
+			return nil
+		}
+	}
+	return l
 }
 
 // tellEnded tells each removal through the encounter's own verb, the same
