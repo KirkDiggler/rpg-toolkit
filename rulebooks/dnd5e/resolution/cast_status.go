@@ -88,6 +88,9 @@ func (m *castMachine) statusStart(ctx context.Context, cast *Participants) (Step
 	if err := m.statusCarried(); err != nil {
 		return nil, err
 	}
+	if err := m.statusRefused(cast.courier); err != nil {
+		return nil, err
+	}
 	m.outcome = CastOutcome{Spell: m.spell, CasterID: m.casterID}
 	cast.courier.chooser = m.chooser
 	cast.courier.useRoller(m.roller)
@@ -135,6 +138,42 @@ func (m *castMachine) statusPreflight(ctx context.Context, cast *Participants, f
 		targets[i].strike = first
 	}
 	return targets, nil
+}
+
+// statusRefused refuses the cast whole, before anything is paid, when
+// every giving it would make to a target is refused
+// ([status.Game.RefusesGiving]): each target already holds what the
+// spell gives ("already guided"), so the cast does nothing and the caster
+// keeps the action (rpg-project#1932). A cast with a target that does not
+// refuse goes on, and each holder is skipped where its giving is made
+// ([castMachine.statusDeliver]), as a chosen giving skips its holders.
+//
+// Errors: [ErrSecondGivingRefused] in the first refusal's words;
+// [courier.refusesGiving]'s.
+func (m *castMachine) statusRefused(c *courier) error {
+	givings, refused, said := 0, 0, ""
+	for _, t := range m.targets {
+		for _, e := range m.profile.Effects {
+			if e.Recipient != combatActions.CastRecipientTarget {
+				continue
+			}
+			givings++
+			words, refuses, err := c.refusesGiving(t.targetID, e.Status.ID)
+			if err != nil {
+				return err
+			}
+			if refuses {
+				refused++
+				if said == "" {
+					said = words
+				}
+			}
+		}
+	}
+	if givings > 0 && refused == givings {
+		return fmt.Errorf("%w: %s", ErrSecondGivingRefused, said)
+	}
+	return nil
 }
 
 // statusCarried refuses, before anything is charged, what the statuses
@@ -620,6 +659,15 @@ func (m *castMachine) statusDeliver(ctx context.Context, targetID, noEffect stri
 		link := m.statusLink
 		if e.IndependentDuration {
 			link = ""
+		}
+		// A holder whose status refuses a second giving is skipped
+		// ([castMachine.statusRefused]): it keeps what it holds.
+		_, refuses, err := c.refusesGiving(recipient, e.Status.ID)
+		if err != nil {
+			return nil, err
+		}
+		if refuses {
+			continue
 		}
 		if err := m.statusGive(ctx, recipient, status.Apply{Status: e.Status.ID, To: recipient, With: with, Link: link}); err != nil {
 			return nil, err
