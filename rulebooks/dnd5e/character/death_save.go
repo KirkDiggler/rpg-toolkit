@@ -84,11 +84,21 @@ const (
 	DeathSaveContinuationAlreadyAdvanced DeathSaveContinuation = "already_advanced"
 )
 
-// MakeDeathSaveInput contains the explicit roller for a death saving throw.
-// Unlike low-level dice rules, the authoritative operation never substitutes a
-// random roller: a selector execution without its dependency is malformed.
+// MakeDeathSaveInput is how the death saving throw is made: rolled here with
+// Roller, or Thrown already by a host that heard what the character holds.
+// Exactly one is set. Unlike low-level dice rules, the authoritative
+// operation never substitutes a random roller: a selector execution without
+// its dependency is malformed.
 type MakeDeathSaveInput struct {
+	// Roller rolls the d20 here, with the contributions the character's
+	// held conditions select.
 	Roller dice.Roller
+	// Thrown is the death save already thrown through the host's save
+	// hearing (the courier: the character's statuses' Bless and Bane on
+	// it). Its d20 component's face is natural 1 or natural 20 off the die,
+	// and its total is checked against DC 10 for faces 2 to 19
+	// ([saves.DeathSaveInput.Thrown]). Nothing is rolled or described here.
+	Thrown *dnd5eEvents.RollCalculation
 }
 
 // MakeDeathSaveOutput is the complete provider-owned result projected to a
@@ -139,8 +149,8 @@ func (c *Character) MakeDeathSave(
 	if input == nil {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "death save input is required")
 	}
-	if input.Roller == nil {
-		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "death save roller is required")
+	if (input.Roller == nil) == (input.Thrown == nil) {
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "a death save is rolled with a roller or thrown, exactly one")
 	}
 
 	switch c.lifeState() {
@@ -173,19 +183,22 @@ func (c *Character) MakeDeathSave(
 	if state == nil {
 		state = &saves.DeathSaveState{}
 	}
-	contributions, err := c.DescribeRollContributions(&dnd5eEvents.DescribeRollContributionsInput{
-		Kind: dnd5eEvents.RollKindSavingThrow,
-	})
-	if err != nil {
-		return nil, err
+	save := &saves.DeathSaveInput{
+		State:     state,
+		SaverID:   c.GetID(),
+		D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
+		Thrown:    input.Thrown,
 	}
-	result, err := saves.MakeDeathSave(ctx, &saves.DeathSaveInput{
-		Roller:        input.Roller,
-		State:         state,
-		SaverID:       c.GetID(),
-		D20Source:     dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
-		Contributions: contributions.Contributions,
-	})
+	if input.Thrown == nil {
+		contributions, err := c.DescribeRollContributions(&dnd5eEvents.DescribeRollContributionsInput{
+			Kind: dnd5eEvents.RollKindSavingThrow,
+		})
+		if err != nil {
+			return nil, err
+		}
+		save.Roller, save.Contributions = input.Roller, contributions.Contributions
+	}
+	result, err := saves.MakeDeathSave(ctx, save)
 	if err != nil {
 		return nil, err
 	}
