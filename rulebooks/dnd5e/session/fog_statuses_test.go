@@ -416,12 +416,14 @@ func (s *CastSuite) TestFogBlocksSightIntoOutOfAndAcrossOnStatuses() {
 	})
 }
 
-// armorSightingGap names why the armor's twin is skipped: no session, live
-// or not, can launch the animated armor yet.
-const armorSightingGap = "the animated armor holds immunity twice (poison and psychic, no source); the " +
-	"encounter now sees both, but the armor is minted holding them as conditions too, and the root's " +
-	"conditions.BindApplications refuses a repeated address, so its launch is refused (resolution: bad " +
-	"participant: bind applications: duplicate condition address {skeleton dnd5e:monster_traits:immunity })"
+// armorSightingGap names why the armor's twin is skipped. Root 10ca9196
+// binds the animated armor's two immunities (one ref held twice, given
+// differently), so it launches; the courier's information frame
+// (resolution frame.go) then lists both rows by ref and source alone, and
+// the root's contributions.Frame.Validate refuses the repeat.
+const armorSightingGap = "the courier's information frame lists the armor's two immunities by ref and source " +
+	"alone, and contributions.Frame.Validate refuses the repeat (information frame: member \"skeleton\" holds " +
+	"\"dnd5e:monster_traits:immunity\"@\"\" twice)"
 
 // TestTheAnimatedArmorSeesThroughTheCloudInsideItsBlindsightOnStatuses:
 // the animated armor holds blindsight that is blind beyond 60 feet (a
