@@ -5,10 +5,11 @@ package resolution
 
 import (
 	"fmt"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 
 	"github.com/stretchr/testify/suite"
 

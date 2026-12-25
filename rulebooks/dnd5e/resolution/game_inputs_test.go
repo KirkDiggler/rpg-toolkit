@@ -56,7 +56,7 @@ func (s *GameInputsTestSuite) unknown() Participant {
 
 // TestParticipation holds Participation to loading what is held, not only
 // to accepting a game: a status that no longer fits is refused by name,
-// which only a load can find, and with no game it is not loaded at all.
+// which only a load can find, and with no game the call is refused.
 func (s *GameInputsTestSuite) TestParticipation() {
 	out, err := Participation(s.ctx, &ParticipationInput{Participants: []Participant{s.blessed()}, Game: s.game})
 	s.Require().NoError(err)
@@ -66,8 +66,8 @@ func (s *GameInputsTestSuite) TestParticipation() {
 	s.Require().ErrorIs(err, ErrBadParticipant)
 	s.ErrorContains(err, "blessed")
 
-	_, err = Participation(s.ctx, &ParticipationInput{Game: rulebookGame(), Participants: []Participant{s.unknown()}})
-	s.Require().NoError(err, "no game runs legacy and ignores statuses")
+	_, err = Participation(s.ctx, &ParticipationInput{Participants: []Participant{s.unknown()}})
+	s.Require().ErrorIs(err, ErrNoGame, "every call is given the game")
 }
 
 func (s *GameInputsTestSuite) TestHealingAndKnownTargetsAndStabilization() {
@@ -88,7 +88,7 @@ func (s *GameInputsTestSuite) TestHealingAndKnownTargetsAndStabilization() {
 			if game != nil {
 				s.ErrorIs(err, ErrBadParticipant, "%s with the game loads the statuses", name)
 			} else {
-				s.NotErrorIs(err, ErrBadParticipant, "%s with no game does not load them", name)
+				s.ErrorIs(err, ErrNoGame, "%s with no game is refused", name)
 			}
 		}
 	}
@@ -99,8 +99,8 @@ func (s *GameInputsTestSuite) TestPay() {
 	s.Require().NoError(err, "a free payment with the game loads the statuses")
 	_, err = Pay(s.ctx, &PayInput{Character: s.unknown().Character, Game: s.game})
 	s.Require().ErrorIs(err, ErrBadParticipant)
-	_, err = Pay(s.ctx, &PayInput{Game: rulebookGame(), Character: s.unknown().Character})
-	s.Require().NoError(err, "no game runs legacy and ignores statuses")
+	_, err = Pay(s.ctx, &PayInput{Character: s.unknown().Character})
+	s.Require().ErrorIs(err, ErrNoGame, "every call is given the game")
 }
 
 func (s *GameInputsTestSuite) TestCheckResume() {
@@ -113,8 +113,8 @@ func (s *GameInputsTestSuite) TestCheckResume() {
 
 	checker := pose.checker(pose.guided())
 	checker.Statuses = []status.Data{{ID: "nobody_wrote_this"}}
-	_, err = ResumeCheck(s.ctx, &CheckResumeInput{Game: rulebookGame(), Pause: *posed.Posed, Answer: Decline(), Character: checker})
-	s.Require().NoError(err, "no game runs legacy and ignores statuses")
+	_, err = ResumeCheck(s.ctx, &CheckResumeInput{Pause: *posed.Posed, Answer: Decline(), Character: checker})
+	s.Require().ErrorIs(err, ErrNoGame, "a resume with no game is refused")
 
 	checker.Statuses = []status.Data{{ID: "blessed"}}
 	_, err = ResumeCheck(s.ctx, &CheckResumeInput{Pause: *posed.Posed, Answer: Decline(), Character: checker, Game: s.game})

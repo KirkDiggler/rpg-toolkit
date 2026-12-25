@@ -15,7 +15,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
@@ -228,38 +227,6 @@ func (s *CourierArmorTestSuite) TestProjectCharacterShowsTheSameArmorClass() {
 	s.Equal(character.ACNote(want), out.Equipment.ACNote)
 }
 
-// One flip: a sheet holding statuses and a condition blob is read by one
-// system, the legacy one ([callOnStatuses]); its statuses are carried
-// untouched until R13.
-func (s *CourierArmorTestSuite) TestTheProjectionOfBothSystemsIsLegacy() {
-	record := s.armorBarbarian(barbarianUnarmored)
-	raw, err := (&conditions.UnarmoredDefenseCondition{
-		MemberID: heroID, Type: conditions.UnarmoredDefenseBarbarian, Source: "dnd5e:classes:barbarian",
-	}).ToJSON()
-	s.Require().NoError(err)
-	record.Conditions = []json.RawMessage{raw}
-
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Character: record, Game: s.game})
-	s.Require().NoError(err, "a mixed sheet is no refusal until R13")
-	s.Equal(15, out.ArmorClass.Total, "the chain's 10 + Dex + Con, the status not read")
-	s.Equal(15, out.Equipment.ACTotal)
-}
-
-// A sheet with no statuses is read on the condition path, as before.
-func (s *CourierArmorTestSuite) TestTheProjectionOfAConditionSheetIsUnchanged() {
-	record := s.armorBarbarian()
-	raw, err := (&conditions.UnarmoredDefenseCondition{
-		MemberID: heroID, Type: conditions.UnarmoredDefenseBarbarian, Source: "dnd5e:classes:barbarian",
-	}).ToJSON()
-	s.Require().NoError(err)
-	record.Conditions = []json.RawMessage{raw}
-
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
-	s.Require().NoError(err)
-	s.Equal(15, out.ArmorClass.Total, "the chain's 10 + Dex + Con")
-	s.Equal(15, out.Equipment.ACTotal)
-}
-
 // A Base that beats the sheet's own number is one component worth the
 // difference; one that does not beat it adds nothing (bench Example_live's
 // unarmored defense written as a formula).
@@ -306,8 +273,7 @@ func (s *CourierArmorTestSuite) TestTheProjectionLoadsHeldStatusesFromItsGame() 
 	s.Contains(err.Error(), heroID)
 	s.Contains(err.Error(), "blessed")
 
-	out, err = ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(),
+	_, err = ProjectCharacter(s.ctx, &ProjectCharacterInput{
 		Character: s.armorBarbarian(status.Data{ID: "shield_of_faith", Link: "sof#1"})})
-	s.Require().NoError(err, "no game is no refusal until R13")
-	s.Equal(12, out.ArmorClass.Total, "the status is not read")
+	s.Require().ErrorIs(err, ErrNoGame, "a projection with no game is refused")
 }

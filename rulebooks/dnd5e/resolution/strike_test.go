@@ -27,6 +27,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -226,25 +227,17 @@ func TestAttackRequiresItsRollerDuringPurePreflight(t *testing.T) {
 }
 
 func TestBaneAttackUsesOneSelectedContributionAndRecordsCalculation(t *testing.T) {
-	baneA := fixtureNamed(t, namedFixtureInput{Ref: refs.Conditions.Baned(), Member: wolfID, Source: "caster-a", Origin: refs.Spells.Bane()})
-	baneB := fixtureNamed(t, namedFixtureInput{Ref: refs.Conditions.Baned(), Member: wolfID, Source: "caster-b", Origin: refs.Spells.Bane()})
-	baneAJSON, err := baneA.ToJSON()
-	require.NoError(t, err)
-	baneBJSON, err := baneB.ToJSON()
-	require.NoError(t, err)
 	attacker := monsters.NewWolf(wolfID).ToData()
-	attacker.Conditions = []json.RawMessage{baneAJSON, baneBJSON}
+	attacker.Statuses = []status.Data{banedBy("caster-a"), banedBy("caster-b")}
 	roller := &actionRoller{singles: []int{15}, damage: [][]int{{3}, {4}}}
 	machine, err := NewAction(&ActionInput{
 		Definition: validMeleeDefinition(), AttackerID: wolfID, TargetID: heroID, Roller: roller,
 	})
 	require.NoError(t, err)
 	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
-		World: actionWorld(t, 2),
-		Participants: []Participant{{Monster: attacker}, {Character: actionHero()},
-			fixtureOwnerParticipant(t, "caster-a", refs.Spells.Bane(), baneA.ConditionAddress()),
-			fixtureOwnerParticipant(t, "caster-b", refs.Spells.Bane(), baneB.ConditionAddress())},
-		Machine: machine,
+		World:        actionWorld(t, 2),
+		Participants: []Participant{{Monster: attacker}, {Character: actionHero()}},
+		Machine:      machine,
 		Capabilities: encounter.Capabilities{
 			Initiative:    orderAsGiven{},
 			Participation: everyoneParticipates{},
@@ -270,13 +263,8 @@ func TestBaneAttackUsesOneSelectedContributionAndRecordsCalculation(t *testing.T
 }
 
 func TestBaneWithAdvantageRollsTwoD20FacesAndOneD4(t *testing.T) {
-	bane := fixtureNamed(t, namedFixtureInput{Ref: refs.Conditions.Baned(), Member: wolfID, Source: "caster-a", Origin: refs.Spells.Bane()})
-	baneJSON, err := bane.ToJSON()
-	require.NoError(t, err)
-	trueStrikeJSON, err := conditions.NewTrueStrikeCondition(wolfID, heroID, "").ToJSON()
-	require.NoError(t, err)
 	attacker := monsters.NewWolf(wolfID).ToData()
-	attacker.Conditions = []json.RawMessage{baneJSON, trueStrikeJSON}
+	attacker.Statuses = []status.Data{banedBy("caster-a"), {ID: "true_strike", With: map[string]any{"target": heroID}}}
 	roller := &actionRoller{pairs: [][]int{{10, 15}}, damage: [][]int{{3}, {4}}}
 	machine, err := NewAction(&ActionInput{
 		Definition: validMeleeDefinition(), AttackerID: wolfID, TargetID: heroID, Roller: roller,
@@ -284,7 +272,7 @@ func TestBaneWithAdvantageRollsTwoD20FacesAndOneD4(t *testing.T) {
 	require.NoError(t, err)
 	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World:        actionWorld(t, 2),
-		Participants: []Participant{{Monster: attacker}, {Character: actionHero()}, fixtureOwnerParticipant(t, "caster-a", refs.Spells.Bane(), bane.ConditionAddress())},
+		Participants: []Participant{{Monster: attacker}, {Character: actionHero()}},
 		Machine:      machine,
 		Capabilities: encounter.Capabilities{
 			Initiative:    orderAsGiven{},

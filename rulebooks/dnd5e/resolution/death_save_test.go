@@ -15,8 +15,8 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 const deathSaveCharacterID = "death-save-hero"
@@ -90,13 +90,10 @@ func TestDeathSaveUsesCurrentBaneAndPreservesNaturalTwentyPolicy(t *testing.T) {
 		{name: "natural twenty recovers", d20: 20, outcome: character.DeathSaveOutcomeRecovered, total: 17},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			bane := fixtureNamed(t, namedFixtureInput{Ref: refs.Conditions.Baned(), Member: deathSaveCharacterID, Source: "bane-caster", Origin: refs.Spells.Bane()})
-			stored, err := bane.ToJSON()
-			require.NoError(t, err)
 			characterData := deathSaveCharacter(0, &saves.DeathSaveState{})
-			characterData.Conditions = []json.RawMessage{stored}
+			characterData.Statuses = []status.Data{banedBy("bane-caster")}
 			roller := &baneDeathSaveRoller{d20: tc.d20, d4: 3}
-			out, err := DeathSave(context.Background(), &DeathSaveInput{Game: rulebookGame(), Character: characterData, Roller: roller, Others: []Participant{fixtureOwnerParticipant(t, "bane-caster", refs.Spells.Bane(), bane.ConditionAddress())}})
+			out, err := DeathSave(context.Background(), &DeathSaveInput{Game: rulebookGame(), Character: characterData, Roller: roller})
 			require.NoError(t, err)
 			require.Equal(t, tc.outcome, out.Result.Outcome)
 			require.Equal(t, tc.total, out.Result.Calculation.Total)

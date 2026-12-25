@@ -188,26 +188,6 @@ func (s *CheckCourierTestSuite) TestBlessDoesNotTouchACheck() {
 	s.Equal(plain.Result.Total, out.Result.Total, "bless is attacks and saves")
 }
 
-func (s *CheckCourierTestSuite) TestACreatureHoldingBothRunsLegacy() {
-	both := s.h.member(heroID, status.Data{ID: "guided", Have: map[string]int{"die": 1}}).Character
-	both.Conditions = []json.RawMessage{s.h.scenes.dodging()}
-	out, err := MakeCheck(s.h.ctx, &CheckInput{
-		Character:  both,
-		Approaches: []encounter.CheckApproach{route(skills.Perception, 10)},
-		Roller:     &d20Script{d20s: []int{8}, other: 2},
-		Game:       s.h.game,
-		Chooser:    silentChooser{},
-	})
-	s.Require().NoError(err, "no status is heard, so nothing is offered to a chooser that would refuse it")
-	s.Require().NotNil(out.Result)
-	s.Equal(8, out.Result.Roll)
-	s.NotContains(refsOf(out.Calculation), status.RefOf("guided").String(), "the guidance die is not offered")
-	if out.DirtyCharacter != nil {
-		s.Equal([]status.Data{{ID: "guided", Have: map[string]int{"die": 1}}}, out.DirtyCharacter.Statuses,
-			"the held status is carried untouched")
-	}
-}
-
 // TestAResumedChecksChooserAnswersTheOffersAfterTheAnswer: the hero holds
 // Guidance and Bardic Inspiration; the check, with no chooser, pauses at
 // the first offer. Resumed with a chooser ([CheckResumeInput.Chooser]), the

@@ -19,3 +19,9 @@ func heldBaneConcentration() []status.Data {
 		status.ConcentratingSpellRef: "dnd5e:spells:bane", status.ConcentratingSpellName: "Bane",
 	}}}
 }
+
+// banedBy is the rulebook's baned as a holder keeps it from caster's Bane:
+// under the cast's link, with the caster as its giver.
+func banedBy(caster string) status.Data {
+	return status.Data{ID: "baned", Link: caster + ":bane", With: map[string]any{status.GiverHole: caster}}
+}

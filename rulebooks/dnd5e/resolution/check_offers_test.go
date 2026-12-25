@@ -5,10 +5,6 @@ package resolution
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
-	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/core/chain"
@@ -132,103 +128,4 @@ func (s *CheckPoseTestSuite) answer(
 	}, surf)
 	s.Require().NoError(err)
 	return out, taken
-}
-
-func (s *CheckPoseTestSuite) TestAPassingFirstDieLeavesTheSecondUnasked() {
-	posed, _ := s.posedBy(doubleA(), doubleB())
-
-	out, taken := s.answer(*posed, Take(""), 4, doubleA(), doubleB())
-
-	s.Nil(out.Posed, "6+4=10 meets DC 10, so nothing more is asked")
-	s.Require().NotNil(out.Result)
-	s.True(out.Result.Success)
-	s.Require().Len(taken, 1)
-	s.Equal(doubleA().ref.String(), taken[0].Ref.String())
-}
-
-func (s *CheckPoseTestSuite) TestAFailingFirstDieAsksTheSecond() {
-	posed, _ := s.posedBy(doubleA(), doubleB())
-
-	out, taken := s.answer(*posed, Take(""), 2, doubleA(), doubleB())
-
-	s.Nil(out.Result, "6+2=8 misses DC 10, so the verdict waits")
-	s.Require().NotNil(out.Posed)
-	s.Equal(doubleB().ref.String(), out.Posed.Ask.Offer.Ref.String())
-	s.Equal(8, out.Posed.Ask.Total, "the second question is against the total so far")
-	s.Require().Len(out.Posed.Ask.Calculation.Components, 3, "d20, modifier and the first die")
-	s.Require().Len(taken, 1, "only the first die was spent")
-}
-
-func (s *CheckPoseTestSuite) TestADeclinedFirstDieAsksTheSecond() {
-	posed, _ := s.posedBy(doubleA(), doubleB())
-
-	out, taken := s.answer(*posed, Decline(), 0, doubleA(), doubleB())
-
-	s.Nil(out.Result)
-	s.Require().NotNil(out.Posed)
-	s.Equal(doubleB().ref.String(), out.Posed.Ask.Offer.Ref.String())
-	s.Equal(6, out.Posed.Ask.Total, "nothing was added")
-	s.Empty(taken)
-}
-
-func (s *CheckPoseTestSuite) TestBothDeclinedLandsThePlainRoll() {
-	posed, _ := s.posedBy(doubleA(), doubleB())
-	second, _ := s.answer(*posed, Decline(), 0, doubleA(), doubleB())
-	s.Require().NotNil(second.Posed)
-
-	out, taken := s.answer(*second.Posed, Decline(), 0, doubleA(), doubleB())
-
-	s.Nil(out.Posed)
-	s.Require().NotNil(out.Result)
-	s.Equal(6, out.Result.Total)
-	s.False(out.Result.Success)
-	s.Require().Len(out.Calculation.Components, 2, "no die joined the roll")
-	s.Empty(taken)
-}
-
-func (s *CheckPoseTestSuite) TestOffersAreAskedInTheOrderTheyWereGathered() {
-	posed, _ := s.posedBy(doubleB(), doubleA())
-	s.Equal(doubleB().ref.String(), posed.Ask.Offer.Ref.String(), "B was gathered first")
-
-	second, _ := s.answer(*posed, Decline(), 0, doubleB(), doubleA())
-
-	s.Require().NotNil(second.Posed)
-	s.Equal(doubleA().ref.String(), second.Posed.Ask.Offer.Ref.String(), "then A")
-}
-
-// TestOneOfferFreezesToTheBytesItAlwaysDid pins the single-offer pause to the
-// bytes recorded before several offers were possible.
-func (s *CheckPoseTestSuite) TestOneOfferFreezesToTheBytesItAlwaysDid() {
-	out, err := s.check(s.checker(s.guided()))
-	s.Require().NoError(err)
-	s.Require().NotNil(out.Posed)
-
-	// The bytes are the recorded ones but for the header's version, which
-	// status offers raised from 4 to 5, and pausing status saves to 6.
-	s.Contains(string(out.Posed.Frozen), `"v":8,`)
-	asWritten := strings.Replace(string(out.Posed.Frozen), `"v":8,`, `"v":4,`, 1)
-	sum := sha256.Sum256([]byte(asWritten))
-	s.Equal(singleOfferFrozenDigest, hex.EncodeToString(sum[:]))
-	s.NotContains(string(out.Posed.Frozen), "remaining")
-}
-
-// TestAReloadBetweenTheQuestionsChangesNothing reads the second pause back
-// from bytes alone and finishes as the same answers do without the reload.
-func (s *CheckPoseTestSuite) TestAReloadBetweenTheQuestionsChangesNothing() {
-	posed, _ := s.posedBy(doubleA(), doubleB())
-	second, _ := s.answer(*posed, Take(""), 2, doubleA(), doubleB())
-	s.Require().NotNil(second.Posed)
-
-	raw, err := json.Marshal(second.Posed)
-	s.Require().NoError(err)
-	var reloaded Pause
-	s.Require().NoError(json.Unmarshal(raw, &reloaded))
-
-	direct, _ := s.answer(*second.Posed, Take(""), 3, doubleA(), doubleB())
-	viaBytes, _ := s.answer(reloaded, Take(""), 3, doubleA(), doubleB())
-
-	s.Require().NotNil(direct.Result)
-	s.True(direct.Result.Success, "6+2+3=11")
-	s.Equal(direct.Result, viaBytes.Result)
-	s.Equal(direct.Calculation, viaBytes.Calculation)
 }

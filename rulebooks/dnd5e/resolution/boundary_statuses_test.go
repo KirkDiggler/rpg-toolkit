@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -296,26 +295,6 @@ func (s *BoundaryStatusesTestSuite) TestARestEndsWhatEndsOnARest() {
 	s.Empty(short.DirtyCharacters, "somebody else's rest leaves their rage")
 }
 
-// TestACastCarryingBothSystemsRestsAndCrossesLegacy: a condition anywhere in
-// the cast puts a rest and a boundary on the legacy path ([callOnStatuses]),
-// and the statuses held are carried untouched until R13.
-func (s *BoundaryStatusesTestSuite) TestACastCarryingBothSystemsRestsAndCrossesLegacy() {
-	legacy := s.scenes.member(heroID)
-	legacy.Character.Conditions = []json.RawMessage{s.scenes.scenes.dodging()}
-	rest, err := ShortRest(s.ctx, &ShortRestInput{
-		Character: s.scenes.member(allyID, raging("rage-1")).Character, Game: s.scenes.game,
-		Others: []Participant{legacy},
-	})
-	s.Require().NoError(err, "a mixed rest is no refusal until R13")
-	s.Equal([]status.Data{raging("rage-1")}, rest.Character.Statuses, "carried untouched")
-	s.Empty(rest.Ended)
-
-	out, err := s.cross(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnEnded, allyID)}},
-		s.scenes.member(allyID, raging("rage-1")), legacy)
-	s.Require().NoError(err, "nor is a mixed boundary")
-	s.Empty(out.Ended, "nothing heard the crossing")
-}
-
 func (s *BoundaryStatusesTestSuite) TestTheRunEndingIsHeardByTheLeaver() {
 	out, err := Depart(s.ctx, &DepartInput{
 		Character: s.scenes.member(heroID, status.Data{ID: "runner"}, status.Data{ID: "arrived"}).Character,
@@ -364,9 +343,8 @@ func (s *BoundaryStatusesTestSuite) TestACreatureHoldingAStatusLoadsAtARest() {
 	s.Require().NoError(err)
 	s.Equal([]status.Data{runner}, long.Character.Statuses)
 
-	short, err = ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: s.scenes.member(heroID, runner).Character})
-	s.Require().NoError(err, "with no game the rest is legacy, no refusal until R13")
-	s.Equal([]status.Data{runner}, short.Character.Statuses, "and the held status is carried, never dropped")
+	_, err = ShortRest(s.ctx, &ShortRestInput{Character: s.scenes.member(heroID, runner).Character})
+	s.Require().ErrorIs(err, ErrNoGame, "a rest with no game is refused")
 }
 
 func (s *BoundaryStatusesTestSuite) TestAFailedTurnEndSaveEndsItsStatus() {

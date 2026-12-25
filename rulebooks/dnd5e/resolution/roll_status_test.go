@@ -52,7 +52,7 @@ func (s *RollStatusTestSuite) SetupTest() {
 // untouched and the 5 stands, as before.
 func (s *RollStatusTestSuite) TestATableSaveHearsWhatTheSaverHolds() {
 	hero := func() SaveRollInput {
-		return SaveRollInput{Game: rulebookGame(), Character: s.h.member(heroID, status.Data{ID: "steady"}).Character, Ability: abilities.WIS,
+		return SaveRollInput{Character: s.h.member(heroID, status.Data{ID: "steady"}).Character, Ability: abilities.WIS,
 			Roller: &d20Script{d20s: []int{5, 17}, other: 1}}
 	}
 	in := hero()
@@ -62,9 +62,8 @@ func (s *RollStatusTestSuite) TestATableSaveHearsWhatTheSaverHolds() {
 	s.Equal(17, out.Roll, "advantage on saves, heard")
 
 	in = hero()
-	out, err = RollSave(s.ctx, &in)
-	s.Require().NoError(err)
-	s.Equal(5, out.Roll, "no game: legacy, nothing heard")
+	_, err = RollSave(s.ctx, &in)
+	s.Require().ErrorIs(err, ErrNoGame, "a roll with no game is refused")
 }
 
 // TestATableSkillHearsWhatTheRollerHolds: holding keen, the Perception

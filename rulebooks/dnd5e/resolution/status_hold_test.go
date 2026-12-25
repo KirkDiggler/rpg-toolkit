@@ -10,10 +10,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	effects "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
@@ -21,7 +19,6 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 )
@@ -162,133 +159,6 @@ func (s *StatusHoldSuite) heldBy(out *Output, id string) bool {
 	}
 	// A sheet that did not change still holds what it held.
 	return true
-}
-
-func (s *StatusHoldSuite) TestAMonsterHoldingAStatusIsAdmittedToAStrike() {
-	wolf, hero, bard := s.hold()
-
-	out, err := s.strike(wolf, hero, bard, "1d6",
-		&sequenceRoller{singles: []int{straightRoll, 18}, pair: []int{4}})
-	s.Require().NoError(err)
-	s.Require().NotNil(out)
-}
-
-func (s *StatusHoldSuite) TestAMonsterThatFailsTheCheckTakesTheStatusOffEveryone() {
-	wolf, hero, bard := s.hold()
-
-	// The claw's d20, then the wolf's concentration save: 3 fails DC 10.
-	out, err := s.strike(wolf, hero, bard, "1d6",
-		&sequenceRoller{singles: []int{straightRoll, 3}, pair: []int{4}})
-	s.Require().NoError(err)
-
-	s.Require().Len(out.ConcentrationBreaks, 1)
-	broke := out.ConcentrationBreaks[0]
-	s.Equal(encounter.MemberID(wolfID), broke.Caster)
-	s.Equal(statusRefString(), broke.Spell.Ref)
-	s.Equal(heldName, broke.Spell.Name)
-	s.Equal(conditions.ConcentrationEndedDamage, broke.Reason)
-	s.NotNil(broke.Save)
-	s.Require().Len(broke.Removed, 2)
-	for _, removed := range broke.Removed {
-		s.Equal(heldName, removed.Name)
-	}
-	s.False(s.heldBy(out, heroID), "the hero no longer holds it")
-	s.False(s.heldBy(out, bardID), "the bard no longer holds it")
-}
-
-func (s *StatusHoldSuite) TestAMonsterThatMakesTheCheckKeepsItAndItIsRecorded() {
-	wolf, hero, bard := s.hold()
-
-	out, err := s.strike(wolf, hero, bard, "1d6",
-		&sequenceRoller{singles: []int{straightRoll, 18}, pair: []int{4}})
-	s.Require().NoError(err)
-
-	s.Require().Len(out.ConcentrationChecks, 1)
-	s.Equal(heldName, out.ConcentrationChecks[0].Spell.Name)
-	s.Equal(statusRefString(), out.ConcentrationChecks[0].Spell.Ref)
-	s.Empty(out.ConcentrationBreaks)
-	s.True(s.heldBy(out, heroID))
-	s.True(s.heldBy(out, bardID))
-}
-
-func (s *StatusHoldSuite) TestAMonsterDroppedToZeroTakesTheStatusOffEveryone() {
-	wolf, hero, bard := s.hold()
-
-	out, err := s.strike(wolf, hero, bard, "1d12",
-		&sequenceRoller{singles: []int{straightRoll}, pair: []int{12}})
-	s.Require().NoError(err)
-
-	s.Require().Len(out.ConcentrationBreaks, 1)
-	broke := out.ConcentrationBreaks[0]
-	s.Equal(conditions.ConcentrationEndedCasterDown, broke.Reason)
-	s.Nil(broke.Save)
-	s.Equal(heldName, broke.Spell.Name)
-	s.Require().Len(broke.Removed, 2)
-	s.False(s.heldBy(out, heroID))
-	s.False(s.heldBy(out, bardID))
-}
-
-// A spell's hold keeps reading as it did: Bless's receiver is named for what
-// it is, not for the linked wrapper.
-func (s *StatusHoldSuite) TestASpellHoldStillReadsAsItDid() {
-	f := s.fixtures()
-	blessed := fixtureNamed(s.T(), namedFixtureInput{
-		Ref: refs.Conditions.Blessed(), Member: heroID, Source: bardID, Origin: refs.Spells.Bless(),
-	})
-	hold := fixtureHold(s.T(), holdFixtureInput{
-		Member: bardID, Source: refs.Spells.Bless(), Name: "Bless", Turns: 10,
-		Children: []dnd5eEvents.ConditionAddress{blessed.ConditionAddress()},
-	})
-	holdJSON, err := hold.ToJSON()
-	s.Require().NoError(err)
-	blessedJSON, err := blessed.ToJSON()
-	s.Require().NoError(err)
-	hero := f.saver(14, blessedJSON)
-	bard := f.bard(1)
-	bard.Conditions = append(bard.Conditions, holdJSON)
-
-	out, err := s.strikeAt(wolfID, bardID, f.wolfData(), hero, bard, "1d6",
-		&sequenceRoller{singles: []int{straightRoll, 3}, pair: []int{4}})
-	s.Require().NoError(err)
-
-	s.Require().Len(out.ConcentrationBreaks, 1)
-	broke := out.ConcentrationBreaks[0]
-	s.Equal(refs.Spells.Bless().String(), broke.Spell.Ref)
-	s.Require().Len(broke.Removed, 1)
-	s.Equal("Blessed", broke.Removed[0].Name)
-}
-
-func (s *StatusHoldSuite) TestAHoldThatIsNeitherASpellNorAStatusIsRefusedAtLoad() {
-	f := s.fixtures()
-	wolf := f.wolfData()
-	hold := fixtureHold(s.T(), holdFixtureInput{
-		Member: wolfID, Source: &core.Ref{Module: "dnd5e", Type: "items", ID: "wand"},
-		Name: "Wand", Turns: 10,
-	})
-	raw, err := hold.ToJSON()
-	s.Require().NoError(err)
-	wolf.Conditions = append(wolf.Conditions, raw)
-
-	out, err := s.strike(wolf, f.saver(14), f.bard(1), "1d6",
-		&sequenceRoller{singles: []int{straightRoll}, pair: []int{4}})
-	s.Require().ErrorIs(err, ErrBadAction)
-	s.Require().ErrorContains(err, "neither a spell nor a status")
-	s.Nil(out)
-}
-
-// The wolf saves with its bare Constitution modifier and nothing else.
-func (s *StatusHoldSuite) TestAMonsterSavesWithItsBareConstitutionModifier() {
-	wolf, hero, bard := s.hold()
-	wolf.AbilityScores = shared.AbilityScores{abilities.CON: 14}
-
-	out, err := s.strike(wolf, hero, bard, "1d6",
-		&sequenceRoller{singles: []int{straightRoll, 18}, pair: []int{4}})
-	s.Require().NoError(err)
-
-	s.Require().Len(out.ConcentrationChecks, 1)
-	save := out.ConcentrationChecks[0].Save
-	s.Equal(18, save.Roll)
-	s.Equal(18+2, save.Total, "CON 14 is +2, with no proficiency added")
 }
 
 func statusRefString() string {

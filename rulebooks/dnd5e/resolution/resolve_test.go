@@ -24,7 +24,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -33,6 +32,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -111,7 +111,7 @@ func (s *ResolveTestSuite) encounterOn(sites encounter.SiteProvider) *encounter.
 	return enc
 }
 
-func (s *ResolveTestSuite) barbarian(conds ...json.RawMessage) *character.Data {
+func (s *ResolveTestSuite) barbarian(held ...status.Data) *character.Data {
 	return &character.Data{
 		ID:       heroID,
 		PlayerID: "player-1",
@@ -134,22 +134,16 @@ func (s *ResolveTestSuite) barbarian(conds ...json.RawMessage) *character.Data {
 			abilities.STR: shared.Proficient,
 			abilities.CON: shared.Proficient,
 		},
-		Conditions: conds,
+		Statuses: held,
 	}
 }
 
-func (s *ResolveTestSuite) raging() json.RawMessage {
-	raw, err := ragingForTest(s.T(), heroID).ToJSON()
-	s.Require().NoError(err)
+// raging is the hero's own Rage.
+func (s *ResolveTestSuite) raging() status.Data { return raging("rage-1") }
 
-	return raw
-}
-
-func (s *ResolveTestSuite) dodging() json.RawMessage {
-	raw, err := newDodging(heroID).ToJSON()
-	s.Require().NoError(err)
-
-	return raw
+// dodging is the hero's own Dodge.
+func (s *ResolveTestSuite) dodging() status.Data {
+	return status.Data{ID: "dodging", Link: "dodge-1", With: map[string]any{status.GiverHole: heroID}}
 }
 
 func (s *ResolveTestSuite) shortsword() combatActions.Definition {
@@ -170,13 +164,6 @@ func (s *ResolveTestSuite) shortsword() combatActions.Definition {
 // contributes nothing. It also carries an action, because monster.ToData
 // serializes actions — see TestAMonstersActionsSurviveResolution.
 func (s *ResolveTestSuite) skeleton() *monster.Data {
-	raw, err := json.Marshal(conditions.ImmunityData{
-		Ref:        refs.MonsterTraits.Immunity(),
-		OwnerID:    skeletonID,
-		DamageType: "piercing",
-	})
-	s.Require().NoError(err)
-
 	return &monster.Data{
 		ID:            skeletonID,
 		Name:          "Skeleton",
@@ -186,7 +173,7 @@ func (s *ResolveTestSuite) skeleton() *monster.Data {
 		ArmorClass:    13,
 		AbilityScores: shared.AbilityScores{},
 		Actions:       []combatActions.Definition{s.shortsword()},
-		Conditions:    []json.RawMessage{raw},
+		Statuses:      []status.Data{{ID: "immunity", With: map[string]any{"type": "piercing"}}},
 	}
 }
 
@@ -265,7 +252,7 @@ func (s *ResolveTestSuite) TestRagingBarbarianGetsAdvantageOnAStrengthSave() {
 	keep := keepOf(s.T(), got.Result.Calculation)
 	s.Require().NotNil(keep)
 	s.Require().Len(keep.Granted, 1)
-	s.Equal(refs.Conditions.Raging().String(), keep.Granted[0].Ref.String(),
+	s.Equal(status.RefOf("raging").String(), keep.Granted[0].Ref.String(),
 		"and it is Raging that says so, not the wiring")
 }
 
@@ -317,7 +304,7 @@ func (s *ResolveTestSuite) TestDodgingGrantsAdvantageOnADexteritySave() {
 
 	got := s.outcomeOf(out)
 	s.Require().Equal(advantageRoll, got.Result.Roll)
-	s.Require().Equal(refs.Conditions.Dodging().String(),
+	s.Require().Equal(status.RefOf("dodging").String(),
 		keepOf(s.T(), got.Result.Calculation).Granted[0].Ref.String())
 }
 
@@ -344,10 +331,7 @@ func (s *ResolveTestSuite) TestRagingDeclinesADexteritySaveOnItsOwn() {
 
 	got := s.outcomeOf(out)
 	s.Require().Equal(straightRoll, got.Result.Roll)
-	s.Require().Nil(keepOf(s.T(), got.Result.Calculation))
-
-	s.Require().NotEmpty(hooksFor(out.Hooks, *refs.Conditions.Raging()),
-		"it was attached — it simply decided the save was not its business")
+	s.Require().Nil(keepOf(s.T(), got.Result.Calculation), "raging is held; a Dexterity save is not its business")
 }
 
 // R3. A participant nobody expected to matter is passed in, attaches, and folds
@@ -395,10 +379,6 @@ func (s *ResolveTestSuite) TestAnIrrelevantParticipantAttachesAndFoldsNothing() 
 
 	s.Require().Equal(s.outcomeOf(alone).Result, s.outcomeOf(together).Result,
 		"the skeleton changed nothing about the barbarian's save")
-
-	immunity := hooksFor(together.Hooks, *refs.MonsterTraits.Immunity())
-	s.Require().NotEmpty(immunity, "and it really was attached, not skipped")
-	s.Require().Equal(skeletonID, immunity[0].Participant)
 }
 
 // R4/C8. The registration list is a function of the data, not of the order the

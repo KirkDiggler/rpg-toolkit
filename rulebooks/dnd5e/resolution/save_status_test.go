@@ -340,18 +340,6 @@ func (s *SaveCourierTestSuite) TestRestrainedImposesDisadvantageOnDexteritySaves
 	s.Equal(17, both.Roll, "dodging and restrained cancel: one die")
 }
 
-func (s *SaveCourierTestSuite) TestACreatureHoldingBothRunsLegacy() {
-	both := s.h.member(heroID, status.Data{ID: "blessed"}, status.Data{ID: "restrained"}).Character
-	both.Conditions = []json.RawMessage{s.h.scenes.dodging()}
-	out, err := s.h.resolve(s.save(abilities.DEX, &d20Script{d20s: []int{3, 17}, other: 3}, nil),
-		Participant{Character: both})
-	s.Require().NoError(err)
-	result := out.Outcome.(SaveOutcome).Result
-	s.Equal(17, result.Roll, "the dodging blob's advantage, read on the legacy chain; restrained is not heard")
-	s.NotContains(refsOf(result.Calculation), status.RefOf("blessed").String(), "held statuses are ignored")
-	s.Empty(statusesOf(out, heroID), "and carried untouched: the sheet is not written")
-}
-
 // contest is the hero's Constitution save against DC 13, raised by the ally,
 // 2d8 slashing on a failure.
 func (s *SaveCourierTestSuite) contest(roller dice.Roller) Machine {

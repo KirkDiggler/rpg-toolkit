@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -65,27 +64,6 @@ func (s *GiveStatusTestSuite) said(out *Output) BoundaryOutcome {
 	s.Require().True(ok, "a boundary hands back a BoundaryOutcome, got %T", out.Outcome)
 
 	return boundary
-}
-
-// A condition of the rules that lasts a turn by its own rule ends at the same
-// boundary and is not told: the hero's dodging ends as their turn starts, the
-// authored status beside it is the one said.
-func (s *GiveStatusTestSuite) TestATurnScopedRulesConditionEndingAtTheSameBoundaryIsNotSaid() {
-	dodging, err := newDodging(heroID).ToJSON()
-	s.Require().NoError(err)
-	fixtures, hero, bard := s.heldByHeroAndBard("next turn", nil, dodging)
-	s.Require().Len(fixtures.sheet(hero, heroID).Conditions, 3, "the hero holds dodging, and the status as its two entries")
-
-	out := s.boundary(s.bothInteraction(fixtures, hero, bard),
-		&BoundaryInput{Crossed: []encounter.Boundary{{Kind: encounter.TurnStarted, Subject: heroID, Round: 2}}})
-
-	ended := s.said(out).Ended
-	s.Require().Len(ended, 1, "positive, from the same reader: the authored status is said")
-	s.Equal("Cursed", ended[0].Name)
-	for _, told := range ended {
-		s.NotEqual(refs.Conditions.Dodging().String(), told.Address.ConditionRef, "dodging is not said")
-	}
-	s.Empty(fixtures.sheet(out, heroID).Conditions, "dodging did end at this boundary, and nothing remains")
 }
 
 // A linked entry whose name cannot be read is never told as the machinery.
