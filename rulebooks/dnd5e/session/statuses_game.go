@@ -48,9 +48,12 @@ func isRulebookStatus(id string) bool {
 // checking at every verb would cost several milliseconds a verb. A world
 // entry is compiled the first time the game is asked for it, not here.
 //
-// Errors: the join refuses ([status.NewGame]), as [ErrInvalidWorld].
+// The rulebook's half is built once and shared ([status.RulebookGame]);
+// only the world's list is joined per verb ([status.Game.WithWorld]).
+//
+// Errors: the join refuses ([status.Game.WithWorld]), as [ErrInvalidWorld].
 func statusGameOf(world map[string]json.RawMessage) (*status.Game, error) {
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), World: world})
+	game, err := status.RulebookGame().WithWorld(world)
 	if err != nil {
 		return nil, fmt.Errorf("the game's statuses: %w: %v", ErrInvalidWorld, err)
 	}
