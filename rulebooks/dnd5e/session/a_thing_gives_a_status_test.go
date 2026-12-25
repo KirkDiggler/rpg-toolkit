@@ -46,12 +46,19 @@ type statusScene struct {
 // as pairs of text and replacement.
 func newStatusScene(t *testing.T, driver session.TurnDriver, changes []string, sheets ...*character.Data) *statusScene {
 	t.Helper()
-	return launchStatusScene(t, false, driver, changes, sheets...)
+	return launchStatusScene(t, driver, changes, sheets...)
 }
 
-// launchStatusScene is [newStatusScene] with statuses live or not
-// ([session.Config.StatusesLive]).
-func launchStatusScene(t *testing.T, live bool, driver session.TurnDriver, changes []string, sheets ...*character.Data) *statusScene {
+// launchStatusScene is [newStatusScene]: statuses live
+// ([session.Config.StatusesLive]) and every sheet on its statuses.
+func launchStatusScene(t *testing.T, driver session.TurnDriver, changes []string, sheets ...*character.Data) *statusScene {
+	t.Helper()
+	return hostStatusScene(t, true, driver, changes, sheets...)
+}
+
+// hostStatusScene launches the site with statuses live or not; not live is
+// only for a test not yet live (a finding awaiting its ruling).
+func hostStatusScene(t *testing.T, live bool, driver session.TurnDriver, changes []string, sheets ...*character.Data) *statusScene {
 	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
@@ -82,6 +89,10 @@ func launchStatusScene(t *testing.T, live bool, driver session.TurnDriver, chang
 		Session: s.run, DungeonKey: "status-site", Dungeon: &s.compiled, Party: party,
 	})
 	require.NoError(t, err)
+	if live && len(party) > 0 {
+		lookAgainOnStatuses(t, s.mgr, s.chars, s.sess, s.run)
+		require.True(t, heldOf(t, s.mgr, s.run, party[0]).Statuses, "precondition: %s is read from their statuses", party[0])
+	}
 	return s
 }
 

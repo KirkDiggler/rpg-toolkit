@@ -93,7 +93,7 @@ func TestTwoGiversOfAOneAppliesStatusCountOnceOnStatuses(t *testing.T) {
 // use is refused in the rules' words before anything is paid, and the
 // second tonic keeps its charge.
 func TestARefusedThingIsRefusedBeforeItsChargeOnStatuses(t *testing.T) {
-	s := launchStatusScene(t, true, session.Pass{}, nil, fighter("alice", 40), fighter("bob", 40))
+	s := launchStatusScene(t, session.Pass{}, nil, fighter("alice", 40), fighter("bob", 40))
 	holdNoConditions(s.chars, s.sess, s.run)
 	s.givenBy("alice", "give-tonic", "give-second-tonic")
 	require.True(t, heldOf(t, s.mgr, s.run, "alice").Statuses, "precondition: alice is read from her statuses")

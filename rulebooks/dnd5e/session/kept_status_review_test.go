@@ -186,7 +186,7 @@ func TestKeptReviewUsedThingKeepsMemberIDAndExpires(t *testing.T) {
 	require.Equal(t, 1, s.holds("alice", bullsName))
 	timers := s.encs.byID["sess"].Lapses
 	require.Len(t, timers, 1)
-	require.Equal(t, "status:sess:bulls-strength:alice", timers[0].Application)
+	require.Equal(t, "status:sess:bulls-strength:alice:alice", timers[0].Application, "the link names its giver (the giver-named link ruling)")
 	require.Equal(t, encounter.MemberID("alice"), timers[0].Member)
 	require.Equal(t, []given{{Holder: "alice", Name: bullsName}}, s.toldGiven("alice"))
 	s.wait("alice")

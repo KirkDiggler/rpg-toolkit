@@ -17,7 +17,7 @@ import (
 // keeper labelled by the status it keeps, never by the record.
 
 func TestALiveKeepersCupArmsTheKeptStatusCountOnTheKeeper(t *testing.T) {
-	s := launchCoffeeRounds(t, true, afterCoffee, 0,
+	s := launchCoffeeRounds(t, afterCoffee, 0,
 		"  drunk:\n    name: Drunk\n", "  drunk:\n    name: Drunk\n    kept_by: giver\n",
 		"      - id: give-tonic\n", keeperCoffeeLine+"      - id: give-tonic\n")
 	holdNoConditions(s.chars, s.sess, s.run)

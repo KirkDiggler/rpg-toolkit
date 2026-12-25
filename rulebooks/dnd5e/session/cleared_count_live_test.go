@@ -17,7 +17,7 @@ import (
 func TestALiveDrunkEndedOnItsRoundsLeavesNoAfterGivenCountArmed(t *testing.T) {
 	// Six rounds halved by the cup to three: Drunk ends on its own rounds,
 	// a round before the cup's four-round after-given count would.
-	s := launchCoffeeRounds(t, true, afterCoffee+halfCoffee, 6)
+	s := launchCoffeeRounds(t, afterCoffee+halfCoffee, 6)
 	holdNoConditions(s.chars, s.sess, s.run)
 	s.givenBy("alice", "drink-ale", "drink-coffee")
 	require.True(t, heldOf(t, s.mgr, s.run, "alice").Statuses, "precondition: alice is read from her statuses")

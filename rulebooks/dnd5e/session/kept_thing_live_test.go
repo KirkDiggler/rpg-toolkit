@@ -18,7 +18,7 @@ import (
 // count ends it two waits later.
 
 func TestALiveThingsKeptStatusIsToldOnceAndEndsOnItsCount(t *testing.T) {
-	s := launchStatusScene(t, true, session.Pass{},
+	s := launchStatusScene(t, session.Pass{},
 		[]string{"    name: Bull's strength\n", "    name: Bull's strength\n    kept_by: giver\n"}, fighter("alice", 40))
 	holdNoConditions(s.chars, s.sess, s.run)
 	s.givenBy("alice", "give-quick-tonic")
