@@ -47,6 +47,15 @@ type DeathSaveInput struct {
 
 	// Contributions are already selected by the dying creature's condition owner.
 	Contributions []dnd5eEvents.DiceContribution
+
+	// Thrown is the death save already thrown, by a host that heard what
+	// the dying creature holds (its statuses' Bless and Bane): its d20
+	// component is the face, natural 1 and natural 20 read off the die
+	// itself, and its Total is checked against DC 10 for faces 2 to 19.
+	// When set, nothing is rolled: Roller and Contributions must be left
+	// out, since the throw already carries everything it heard. Nil rolls
+	// as before.
+	Thrown *dnd5eEvents.RollCalculation
 }
 
 // DeathSaveResult contains the outcome of a death saving throw
@@ -127,6 +136,18 @@ func MakeDeathSave(ctx context.Context, input *DeathSaveInput) (*DeathSaveResult
 		return nil, rpgerr.Wrap(err, "death save contributions are invalid")
 	}
 
+	if input.Thrown != nil {
+		if input.Roller != nil || len(input.Contributions) > 0 {
+			return nil, rpgerr.New(rpgerr.CodeInvalidArgument,
+				"a thrown death save rolls nothing: leave out the roller and the contributions")
+		}
+		roll, err := thrownD20Face(input.Thrown)
+		if err != nil {
+			return nil, err
+		}
+		return deathSaveResult(input.State, roll, dnd5eEvents.CloneRollCalculation(input.Thrown)), nil
+	}
+
 	roller := input.Roller
 	if roller == nil {
 		roller = dice.NewRoller()
@@ -156,13 +177,51 @@ func MakeDeathSave(ctx context.Context, input *DeathSaveInput) (*DeathSaveResult
 	if err := dnd5eEvents.ValidateRollCalculation(calculation); err != nil {
 		return nil, rpgerr.Wrap(err, "death save calculation is invalid")
 	}
+	return deathSaveResult(input.State, roll, calculation), nil
+}
 
+// thrownD20Face is the face that counts on a thrown death save's d20: its
+// one d20 component's kept face (the one KeptIndices names under advantage
+// or disadvantage, else its only face).
+//
+// Errors: a calculation that does not validate, or that holds no d20
+// component, more than one, or one with no single face that counts
+// (CodeInvalidArgument).
+func thrownD20Face(thrown *dnd5eEvents.RollCalculation) (int, error) {
+	if err := dnd5eEvents.ValidateRollCalculation(thrown); err != nil {
+		return 0, rpgerr.Wrap(err, "thrown death save calculation is invalid")
+	}
+	var d20 *dnd5eEvents.DiceTrace
+	for _, component := range thrown.Components {
+		if component.Dice == nil || component.Dice.DieSize != 20 {
+			continue
+		}
+		if d20 != nil {
+			return 0, rpgerr.New(rpgerr.CodeInvalidArgument, "a thrown death save holds more than one d20")
+		}
+		d20 = component.Dice
+	}
+	switch {
+	case d20 == nil:
+		return 0, rpgerr.New(rpgerr.CodeInvalidArgument, "a thrown death save holds no d20")
+	case len(d20.KeptIndices) == 1:
+		return d20.FinalRolls[d20.KeptIndices[0]], nil
+	case len(d20.KeptIndices) == 0 && len(d20.FinalRolls) == 1:
+		return d20.FinalRolls[0], nil
+	}
+	return 0, rpgerr.New(rpgerr.CodeInvalidArgument, "a thrown death save's d20 has no single face that counts")
+}
+
+// deathSaveResult is the death save the d20 face roll and the checked
+// calculation make of state: the rule [MakeDeathSave] states, written once
+// for a rolled and a thrown save.
+func deathSaveResult(state *DeathSaveState, roll int, calculation *dnd5eEvents.RollCalculation) *DeathSaveResult {
 	// Copy state to avoid modifying the original directly
 	newState := &DeathSaveState{
-		Successes:  input.State.Successes,
-		Failures:   input.State.Failures,
-		Stabilized: input.State.Stabilized,
-		Dead:       input.State.Dead,
+		Successes:  state.Successes,
+		Failures:   state.Failures,
+		Stabilized: state.Stabilized,
+		Dead:       state.Dead,
 	}
 
 	result := &DeathSaveResult{
@@ -205,7 +264,7 @@ func MakeDeathSave(ctx context.Context, input *DeathSaveInput) (*DeathSaveResult
 		newState.Stabilized = true
 	}
 
-	return result, nil
+	return result
 }
 
 // TakeDamageWhileUnconscious handles taking damage while at 0 HP.

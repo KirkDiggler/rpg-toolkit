@@ -374,3 +374,60 @@ func (s *DeathSaveTestSuite) TestResultAuthorsExactProgressDeltas() {
 		})
 	}
 }
+
+// thrown is a death save thrown elsewhere: a d20 showing face, then a
+// status's minus 3.
+func thrown(face int) *dnd5eEvents.RollCalculation {
+	minus := -3
+	return dnd5eEvents.NewRollCalculation([]dnd5eEvents.RollComponent{
+		{Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save", SourceID: "dying"},
+			Dice: &dnd5eEvents.DiceTrace{Notation: "1d20", DieSize: 20, OriginalRolls: []int{face}, FinalRolls: []int{face}, Subtotal: face}},
+		{Source: dnd5eEvents.RollSource{Ref: refs.Spells.Bane(), Name: "Bane", SourceID: "cultist"}, Modifier: &minus},
+	})
+}
+
+// A thrown death save rolls nothing: a 10 with a minus 3 is a failure at
+// 7; a natural 20 and a natural 1 keep their own results whatever is added.
+func (s *DeathSaveTestSuite) TestAThrownDeathSaveReadsItsFaceAndTotal() {
+	for _, tc := range []struct {
+		face                int
+		total               int
+		successes, failures int
+		recovered           bool
+	}{
+		{face: 10, total: 7, failures: 1},
+		{face: 20, total: 17, recovered: true},
+		{face: 1, total: -2, failures: 2},
+		{face: 13, total: 10, successes: 1},
+	} {
+		result, err := MakeDeathSave(s.ctx, &DeathSaveInput{
+			State: &DeathSaveState{}, SaverID: "dying",
+			D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
+			Thrown:    thrown(tc.face),
+		})
+		s.Require().NoError(err)
+		s.Equal(tc.face, result.Roll)
+		s.Equal(tc.total, result.Calculation.Total)
+		s.Equal(tc.successes, result.SuccessesAdded, "face %d", tc.face)
+		s.Equal(tc.failures, result.FailuresAdded, "face %d", tc.face)
+		s.Equal(tc.recovered, result.RegainedConsciousness, "face %d", tc.face)
+	}
+}
+
+// A thrown save with a roller or contributions beside it, or with no d20,
+// is refused.
+func (s *DeathSaveTestSuite) TestAThrownDeathSaveRefusesARollerAndNoD20() {
+	in := func() *DeathSaveInput {
+		return &DeathSaveInput{State: &DeathSaveState{}, SaverID: "dying",
+			D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"}, Thrown: thrown(10)}
+	}
+	withRoller := in()
+	withRoller.Roller = s.mockRoller
+	_, err := MakeDeathSave(s.ctx, withRoller)
+	s.ErrorContains(err, "rolls nothing")
+
+	noD20 := in()
+	noD20.Thrown = dnd5eEvents.NewRollCalculation(noD20.Thrown.Components[1:])
+	_, err = MakeDeathSave(s.ctx, noD20)
+	s.ErrorContains(err, "no d20")
+}

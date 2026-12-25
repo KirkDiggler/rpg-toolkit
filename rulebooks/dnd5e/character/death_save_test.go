@@ -338,7 +338,14 @@ func TestMakeDeathSaveRefusalsRollNoDice(t *testing.T) {
 		{
 			name: "nil roller", char: func(t *testing.T) *Character { return dyingCharacterForTurn(t, nil) },
 			input: func(dice.Roller) *MakeDeathSaveInput { return &MakeDeathSaveInput{} },
-			code:  rpgerr.CodeInvalidArgument, message: "death save roller is required",
+			code:  rpgerr.CodeInvalidArgument, message: "a death save is rolled with a roller or thrown, exactly one",
+		},
+		{
+			name: "roller and thrown", char: func(t *testing.T) *Character { return dyingCharacterForTurn(t, nil) },
+			input: func(r dice.Roller) *MakeDeathSaveInput {
+				return &MakeDeathSaveInput{Roller: r, Thrown: &dnd5eEvents.RollCalculation{}}
+			},
+			code: rpgerr.CodeInvalidArgument, message: "a death save is rolled with a roller or thrown, exactly one",
 		},
 		{
 			name: "conscious", char: func(t *testing.T) *Character {
@@ -592,4 +599,39 @@ func (r *countingDeathSaveRoller) Roll(_ context.Context, sides int) (int, error
 
 func (r *countingDeathSaveRoller) RollN(_ context.Context, count, _ int) ([]int, error) {
 	return make([]int, count), nil
+}
+
+// thrownDeathSave is a death save the courier threw: a d20 showing face,
+// then a status's minus 3.
+func thrownDeathSave(face int) *dnd5eEvents.RollCalculation {
+	minus := -3
+	return dnd5eEvents.NewRollCalculation([]dnd5eEvents.RollComponent{
+		{Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save", SourceID: "dying"},
+			Dice: &dnd5eEvents.DiceTrace{Notation: "1d20", DieSize: 20, OriginalRolls: []int{face}, FinalRolls: []int{face}, Subtotal: face}},
+		{Source: dnd5eEvents.RollSource{Ref: refs.Spells.Bane(), Name: "Bane", SourceID: "cultist"}, Modifier: &minus},
+	})
+}
+
+// A thrown death save is classified here and rolls nothing: a 10 with a
+// minus 3 fails at 7, a natural 20 with a minus 3 still brings the
+// character back at 1, and a natural 1 is still two failures. The turn's
+// one death save is spent either way.
+func TestMakeDeathSaveReadsAThrownSave(t *testing.T) {
+	for _, tc := range []struct {
+		face    int
+		outcome DeathSaveOutcome
+		total   int
+	}{
+		{10, DeathSaveOutcomeFailure, 7},
+		{20, DeathSaveOutcomeRecovered, 17},
+		{1, DeathSaveOutcomeCriticalFail, -2},
+	} {
+		char := dyingCharacterForTurn(t, nil)
+		out, err := char.MakeDeathSave(context.Background(), &MakeDeathSaveInput{Thrown: thrownDeathSave(tc.face)})
+		require.NoError(t, err)
+		require.Equal(t, tc.outcome, out.Outcome, "face %d", tc.face)
+		require.Equal(t, tc.face, out.Roll)
+		require.Equal(t, tc.total, out.Calculation.Total)
+		require.False(t, CanMakeDeathSave(char), "the turn's death save is spent")
+	}
 }
