@@ -163,3 +163,55 @@ func (c *courier) placesBack() (dirty []Place, closed []string, err error) {
 	}
 	return dirty, closed, nil
 }
+
+// madeBy is who made the place whose status src is, when src is a place's
+// (its holder a place) or a place gave it (its origin [status.OriginPlace]),
+// and whether it is: the damage that status deals, and the save it asks,
+// name the maker rather than the burned creature or the place
+// (rpg-project#1932). The maker is read off the place's own status under
+// src's link (a place gives under its own link): its origin's member
+// ([status.OriginMember]); for a spell ([status.OriginRef]), its giver,
+// the caster whose cast opened the place. Nothing made a place an author
+// put in the room (its status's origin is the place, or none), and then
+// the place itself is named; so is it when the place's status is not
+// found (the place closed) or names no creature (a prop's, a table's).
+func (c *courier) madeBy(src heldSource) (string, bool) {
+	place := src.Holder
+	if !c.isPlace(place) {
+		st, ok := c.heldStatus(src)
+		if !ok {
+			return "", false
+		}
+		from, _, _ := status.FromOf(status.Data{With: st.Given})
+		if from.Kind != status.OriginPlace {
+			return "", false
+		}
+		place = from.ID
+	}
+	for _, st := range c.heldBy(place) {
+		if st.Link != src.Link {
+			continue
+		}
+		from, _, _ := status.FromOf(status.Data{With: st.Given})
+		switch from.Kind {
+		case status.OriginMember:
+			return from.ID, true
+		case status.OriginRef:
+			if giver, _ := st.Given[status.GiverHole].(string); giver != "" {
+				return giver, true
+			}
+		}
+		break
+	}
+	return place, true
+}
+
+// heldStatus is the status src names, as its holder holds it.
+func (c *courier) heldStatus(src heldSource) (status.Status, bool) {
+	for _, st := range c.heldBy(src.Holder) {
+		if st.Name == src.Status && st.Link == src.Link {
+			return st, true
+		}
+	}
+	return status.Status{}, false
+}

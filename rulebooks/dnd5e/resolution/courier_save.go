@@ -181,7 +181,9 @@ func (c *courier) statusSaveDoor(s sourced, saver string, parts map[string][]str
 }
 
 // statusSaveInput is the saving throw saver makes for the AskSave s
-// carries: its ability and DC, the die named by the status that asked.
+// carries: its ability and DC, the die named by the status that asked,
+// its source whoever made the place when a place asked it or gave the
+// status that did ([courier.madeBy]), otherwise the saver.
 //
 // Errors: a step that asks no save, or an ability the rulebook does not
 // have ([ErrBadStep]).
@@ -195,8 +197,12 @@ func (c *courier) statusSaveInput(s sourced, saver string, parts map[string][]st
 		return nil, fmt.Errorf("%w: %s's %s asks a save of %q: %w", ErrBadStep, s.Holder, s.Status, step.Ability, err)
 	}
 	by := s.source()
+	source := saver
+	if maker, ok := c.madeBy(by); ok {
+		source = maker
+	}
 	return &doorSave{
 		Saver: saver, Ability: ability, DC: step.DC, Parts: parts, By: &by,
-		Source: dnd5eEvents.RollSource{Ref: status.RefOf(s.Status), Name: c.titleOf(by), SourceID: saver},
+		Source: dnd5eEvents.RollSource{Ref: status.RefOf(s.Status), Name: c.titleOf(by), SourceID: source},
 	}, nil
 }

@@ -202,11 +202,12 @@ func (c *courier) statusBlowInput(sb *statusBlow, to string, components []dnd5eE
 	if step.Type == "" {
 		return nil, fmt.Errorf("%w: %s's %s deals damage of no type", ErrBadStep, from.Holder, from.Status)
 	}
-	cause := dnd5eEvents.SaveCause{EffectRef: status.RefOf(from.Status), InstigatorID: from.Holder}
+	dealer := c.dealerOf(from)
+	cause := dnd5eEvents.SaveCause{EffectRef: status.RefOf(from.Status), InstigatorID: dealer}
 	return &targetStepInput{
 		Dealt: dnd5eEvents.NewDamageChainEvent(dnd5eEvents.DamageChainInput{
-			AttackerID: from.Holder, TargetID: to, Components: components,
-			Frame: contestDamageFrame(c.cast, from.Holder, to),
+			AttackerID: dealer, TargetID: to, Components: components,
+			Frame: contestDamageFrame(c.cast, dealer, to),
 		}),
 		Cast: c.cast, Cause: cause, Roller: c.roller, Courier: c, DroppedPauses: true, LeaveHurt: true,
 	}, nil
@@ -223,6 +224,7 @@ func (c *courier) dealStatusDamage(ctx context.Context, sb *statusBlow, to strin
 	step, _ := sb.Step.Do.(status.DealDamage)
 	from := sb.Step.source()
 	src := c.rollSource(from)
+	src.SourceID = c.dealerOf(from)
 	component := dnd5eEvents.DamageComponent{
 		Source: sourceCategory(src), Roll: dnd5eEvents.RollComponent{Source: src}, DamageType: damage.Type(step.Type),
 	}
@@ -284,7 +286,7 @@ func (c *courier) statusBlowTold(sb *statusBlow) error {
 	from := sb.Step.source()
 	received := *sb.Received
 	c.dealt = append(c.dealt, StatusDamage{
-		Status: status.RefOf(from.Status).String(), Name: c.titleOf(from), By: from.Holder, TargetID: sb.To,
+		Status: status.RefOf(from.Status).String(), Name: c.titleOf(from), By: c.dealerOf(from), TargetID: sb.To,
 		Damage: received.Applied.TotalDamage, DamageInstances: received.Instances, DamageComponents: received.Trace,
 	})
 	if err := c.tellDamage(from, sb.To, string(step.Type), received, sb.savesFrom, sb.goneFrom); err != nil {
@@ -292,4 +294,14 @@ func (c *courier) statusBlowTold(sb *statusBlow) error {
 	}
 	sb.To, sb.Phase, sb.Received = "", "", nil
 	return nil
+}
+
+// dealerOf is who deals what src's status deals: whoever made the place,
+// when the status is a place's or a place gave it ([courier.madeBy]);
+// otherwise its holder.
+func (c *courier) dealerOf(src heldSource) string {
+	if maker, ok := c.madeBy(src); ok {
+		return maker
+	}
+	return src.Holder
 }

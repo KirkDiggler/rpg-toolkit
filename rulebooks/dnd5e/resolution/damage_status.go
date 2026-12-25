@@ -697,7 +697,9 @@ func lessen(final []combat.DamageInstanceInput, by int, src dnd5eEvents.RollSour
 // StatusDamage is damage a status's own step dealt ([status.DealDamage]):
 // whose status dealt it, to whom, and what landed, explained.
 type StatusDamage struct {
-	// Status is the status's ref and Name its title; By is its holder.
+	// Status is the status's ref and Name its title; By is who dealt it:
+	// its holder, or, for a place's status or one a place gave, whoever
+	// made the place ([courier.madeBy]).
 	Status string
 	Name   string
 	By     string
