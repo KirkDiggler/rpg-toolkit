@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -110,14 +111,16 @@ func (m *Manager) inspirationCandidates(
 		if !allies[i].available {
 			continue
 		}
-		held, err := m.holdsInspiration(ctx, string(allies[i].member), game)
+		words, held, err := m.holdsInspiration(ctx, string(allies[i].member), game)
 		if err != nil {
 			return nil, fmt.Errorf("inspiration offers: %w", err)
 		}
 		if held {
-			why := Shortfall{Reason: ShortfallUnavailable, Text: "already inspired"}
+			why := Shortfall{Reason: ShortfallUnavailable, Text: words}
 			allies[i].available = false
 			allies[i].why = &why
+			allies[i].refused = &CannotActivateError{Reason: words,
+				cause: fmt.Errorf("%w: %s", resolution.ErrActivationRefused, words)}
 		}
 	}
 	return allies, nil
@@ -139,18 +142,25 @@ func (m *Manager) inspirationCandidates(
 //
 // When [readsStatuses] says so for game, the die is the inspired status among
 // the ones the sheet holds ([status.Find], by id, loading nothing).
-func (m *Manager) holdsInspiration(ctx context.Context, member string, game *status.Game) (bool, error) {
+func (m *Manager) holdsInspiration(ctx context.Context, member string, game *status.Game) (string, bool, error) {
 	data, err := m.sheetsFor(nil).load(ctx, "ally", member)
 	if err != nil {
 		if errors.Is(err, ErrNoCharacter) {
-			return false, nil
+			return "", false, nil
 		}
-		return false, err
+		return "", false, err
 	}
 	inspired := refs.Conditions.Inspired()
 	if readsStatuses(game, len(data.Conditions) > 0) {
-		_, held := status.Find(data.Statuses, inspired.ID)
-		return held, nil
+		// The game says whether a second die is refused, and in what words
+		// ([status.Game.RefusesGiving]): the session reads, it never rules.
+		return game.RefusesGiving(data.Statuses, inspired.ID)
 	}
-	return conditions.HoldsRef(data.Conditions, inspired)
+	held, err := conditions.HoldsRef(data.Conditions, inspired)
+	return legacyAlreadyInspired, held, err
 }
+
+// legacyAlreadyInspired is the legacy path's words for an ally who holds
+// the die: the rulebook's own, as the statuses path reads them from the
+// game.
+const legacyAlreadyInspired = "already inspired"

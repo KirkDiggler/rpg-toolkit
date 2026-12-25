@@ -235,6 +235,13 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		if errors.As(err, &refused) {
 			return nil, refused
 		}
+		// AN ALLY WHO HOLDS WHAT THE ROW WOULD GIVE answers in the rules'
+		// words, as the resolution refuses a giving to them ("already
+		// inspired"), with nothing paid: the row is current, the target is
+		// what refuses.
+		if refused := refusedTargetOf(offers, VerbActivate, in.DeclarationID, in.Target); refused != nil {
+			return nil, refused
+		}
 		return nil, fmt.Errorf("activate: %w", err)
 	}
 	if selected.declaration.Ability == nil || selected.sheet == nil {

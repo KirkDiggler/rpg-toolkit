@@ -97,6 +97,7 @@ func (m *Manager) buildActivationOffers(
 			Candidates: []TargetCandidate{},
 		}
 		var unreadable error
+		var refusedTargets map[string]*CannotActivateError
 		if !ability.CanUse {
 			why := activationWhy(ability, slot, economy)
 			if why.Reason == ShortfallUnavailable {
@@ -140,6 +141,7 @@ func (m *Manager) buildActivationOffers(
 				return nil, err
 			}
 			declaration.Candidates = projectCandidates(allies)
+			refusedTargets = refusedTargetsOf(allies)
 
 			// The same precedence Attack keeps: a budget refusal outranks
 			// "nobody to help", and no-one-in-reach does not erase the rows.
@@ -161,6 +163,7 @@ func (m *Manager) buildActivationOffers(
 			variant:            variant,
 			abilityDescription: ability.Description,
 			unreadable:         unreadable,
+			refusedTargets:     refusedTargets,
 		})
 	}
 
@@ -517,4 +520,20 @@ func heldStatusRefusal(sheet *character.Character, ability character.AvailableAb
 		Reason: refusal.Error(),
 		cause:  fmt.Errorf("%w: %w", resolution.ErrActivationRefused, refusal),
 	}
+}
+
+// refusedTargetsOf is, by member, every candidate the rules refuse a second
+// giving to ([targetPreflight].refused); nil when none is.
+func refusedTargetsOf(candidates []targetPreflight) map[string]*CannotActivateError {
+	var out map[string]*CannotActivateError
+	for _, c := range candidates {
+		if c.refused == nil {
+			continue
+		}
+		if out == nil {
+			out = map[string]*CannotActivateError{}
+		}
+		out[c.member] = c.refused
+	}
+	return out
 }

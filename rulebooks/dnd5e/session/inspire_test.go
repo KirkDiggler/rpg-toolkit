@@ -31,7 +31,14 @@ type InspireSuite struct {
 	sessions   *fakeSessions
 	encounters *fakeEncounters
 	characters *fakeCharacters
+
+	// statusesLive hosts the next scene with statuses live from the launch
+	// on, every sheet holding no conditions ([Config.StatusesLive]).
+	statusesLive bool
 }
+
+// SetupTest hosts each test on the legacy path unless it asks otherwise.
+func (s *InspireSuite) SetupTest() { s.statusesLive = false }
 
 func TestInspireSuite(t *testing.T) {
 	suite.Run(t, new(InspireSuite))
@@ -82,7 +89,8 @@ func (s *InspireSuite) scene(uses, apart int) *session.Manager {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(levelOneBard("bard", uses), armedFighter("fighter"))
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: s.statusesLive,
+		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
@@ -92,6 +100,9 @@ func (s *InspireSuite) scene(uses, apart int) *session.Manager {
 	// Launch long-rests the party, refilling the pool: the bard's sheet with
 	// exactly `uses` is written after it.
 	s.characters.byID["bard"] = levelOneBard("bard", uses)
+	if s.statusesLive {
+		holdNoConditions(s.characters, s.sessions, "sess")
+	}
 	return mgr
 }
 
@@ -227,6 +238,29 @@ func (s *InspireSuite) TestAnInspiredAllyIsAlreadyInspired() {
 	_, err = s.grant(mgr, "fighter")
 	s.Require().Error(err, "and choosing it anyway is refused")
 	s.Equal(1, s.poolLeft(), "with nothing further spent")
+}
+
+// TestAnInspiredAllyIsRefusedOnStatuses is R7 on the statuses path: the
+// fighter holds the die, and a second Bardic Inspiration to him is refused
+// in the status's own words, "already inspired", as a refusal (the rules
+// refuse it before the price, [session.CannotActivateError]), with nothing
+// spent: neither a use nor the bard's bonus action.
+func (s *InspireSuite) TestAnInspiredAllyIsRefusedOnStatuses() {
+	s.statusesLive = true
+	mgr := s.scene(2, 1)
+	_, err := s.grant(mgr, "fighter")
+	s.Require().NoError(err)
+	s.Require().True(s.carriesTheDie(mgr, "fighter"), "control: the fighter holds the die")
+	held := heldOf(s.T(), mgr, "sess", "fighter")
+	s.Require().True(held.Statuses, "control: the fighter is read from his statuses")
+	before := s.characters.byID["bard"].ActionEconomy
+
+	_, err = s.grant(mgr, "fighter")
+	var refused *session.CannotActivateError
+	s.Require().ErrorAs(err, &refused, "choosing him anyway is a refusal, not a fault")
+	s.Equal("already inspired", refused.Reason)
+	s.Equal(1, s.poolLeft(), "with no use spent")
+	s.Equal(before, s.characters.byID["bard"].ActionEconomy, "and no bonus action")
 }
 
 // TestTheBardCannotInspireThemselves — RAW, and refused at the door as well as

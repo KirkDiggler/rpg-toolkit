@@ -91,6 +91,9 @@ type compiledOffer struct {
 	// selector stale — the selector is current; the sheet or the unpicked
 	// offer is what refuses (rpg-project#538).
 	unreadable error
+	// refusedTargets is, by member, each candidate the rules refuse a
+	// second giving to ([targetPreflight].refused); nil when none is.
+	refusedTargets map[string]*CannotActivateError
 }
 
 // targetPreflight is the shared, target-specific gate result for one
@@ -119,6 +122,27 @@ type targetPreflight struct {
 	// reach of an out-of-reach candidate ([approachCandidates]), nil
 	// otherwise.
 	approach *spatial.Position
+	// refused is, for a candidate unavailable because the rules refuse a
+	// second giving to them (a die they already hold), that refusal in the
+	// rules' words: choosing them anyway is answered with it, never as a
+	// stale row ([refusedTargetOf]). Nil otherwise.
+	refused *CannotActivateError
+}
+
+// refusedTargetOf is the refusal the rules gave target as a candidate of
+// the verb's offer selected by id ([targetPreflight].refused), or nil: a
+// row unavailable because its one ally holds what it would give is
+// answered in the rules' words, as the resolution refuses it, not as stale.
+func refusedTargetOf(offers []compiledOffer, verb Verb, id, target string) *CannotActivateError {
+	for i := range offers {
+		if offers[i].verb != verb || offers[i].declaration.ID != id {
+			continue
+		}
+		if refused, ok := offers[i].refusedTargets[target]; ok {
+			return refused
+		}
+	}
+	return nil
 }
 
 // compileOffersFor builds only the requested compiled offers for one member on
