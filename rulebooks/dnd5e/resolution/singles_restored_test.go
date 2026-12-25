@@ -5,12 +5,14 @@ package resolution
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -165,23 +167,68 @@ func TestKnockingDownAnAlreadyProneTargetLeavesOneProne(t *testing.T) {
 	assert.Len(t, twinHeld(after.Statuses, "prone"), 1, "one prone, not two records sharing an address")
 }
 
-// TestCompetingOffersAreNotABadAttack: a monk holding a Shillelagh club has
-// Martial Arts and Shillelagh both offering to be the swing; that is
-// ErrConflictingOffers, never ErrBadAttack.
-func (s *ProjectionTestSuite) TestCompetingOffersAreNotABadAttack() {
-	record := s.barbarian(status.Data{ID: "martial_arts"},
-		status.Data{ID: "shillelagh", With: map[string]any{"slot": string(character.SlotMainHand), "item": weapons.Club, "ability": "wis"}})
+// monkWithAClub is a level-1 monk (STR 16, DEX 14, WIS 12: +3, +2, +1)
+// holding a club in the main hand, holding held.
+func (s *ProjectionTestSuite) monkWithAClub(held ...status.Data) *character.Data {
+	record := s.barbarian(held...)
 	record.ClassID = classes.Monk
 	record.WeaponProficiencies = []proficiencies.Weapon{proficiencies.WeaponSimple}
 	record.Inventory = []character.InventoryItemData{{Type: shared.EquipmentTypeWeapon, ID: weapons.Club, Quantity: 1}}
 	record.EquipmentSlots = character.EquipmentSlots{character.SlotMainHand: weapons.Club}
+	return record
+}
 
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
+// shillelaghOnTheClub is Shillelagh on the main-hand club, swung with
+// Wisdom.
+func shillelaghOnTheClub() status.Data {
+	return status.Data{ID: "shillelagh", With: map[string]any{"slot": string(character.SlotMainHand), "item": weapons.Club, "ability": "wis"}}
+}
 
-	s.Require().Error(err, "two offers for one swing are the player's pick")
-	s.Require().Nil(out)
-	s.Assert().ErrorIs(err, ErrConflictingOffers)
-	s.Assert().NotErrorIs(err, ErrBadAttack, "the player owes a pick; the loadout is not broken")
+// TestCompetingOffersAreNotABadAttack: a monk holding a Shillelagh club has
+// Martial Arts (Dexterity) and Shillelagh (Wisdom, 1d8) both answering the
+// swing. They fold ([status.UseOf]): every ability offered may be swung
+// with and the best is taken, here the club's own Strength (+3, bonus 5,
+// over Dexterity's +2 and Wisdom's +1), and the die is Shillelagh's 1d8.
+// Nothing is refused: the player owes no pick. (The fold is magical too;
+// nothing on the attack carries magic yet.)
+func (s *ProjectionTestSuite) TestCompetingOffersAreNotABadAttack() {
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(),
+		Character: s.monkWithAClub(status.Data{ID: "martial_arts"}, shillelaghOnTheClub())})
+	s.Require().NoError(err, "two answers for one swing fold")
+	s.Require().NotEmpty(out.Actions)
+	attack := out.Actions[0].Attack
+	s.Require().NotNil(attack.Ability)
+	s.Equal(abilities.STR, attack.Ability.Ability, "the best of Strength, Dexterity and Wisdom")
+	s.Equal(3, attack.Ability.Modifier)
+	s.Equal(5, attack.AttackBonus, "+3 and proficiency's 2")
+	s.Require().NotEmpty(attack.Damage)
+	s.Equal("1d8", attack.Damage[0].Dice, "Shillelagh's die")
+}
+
+// heavyHandSite is a world status that sets a held weapon's die to 1d10,
+// to meet Shillelagh's 1d8 on one club.
+const heavyHandSite = `{"heavy_hand": {"again": "replace", "effects": [{"on": ["weapon"], "do": [{"kind": "use", "dice": "1d10"}]}]}}`
+
+// TestTwoStatusesSettingDifferentDiceAreRefusedByName: a monk's club under
+// Shillelagh (1d8) and a status that sets it to 1d10 cannot be both: the
+// swing is refused with a [status.UseConflict] naming both statuses and
+// their dice (the player's words), never [ErrBadAttack].
+func (s *ProjectionTestSuite) TestTwoStatusesSettingDifferentDiceAreRefusedByName() {
+	var shapes map[string]json.RawMessage
+	s.Require().NoError(json.Unmarshal([]byte(heavyHandSite), &shapes))
+	game, err := shapesGame(shapes, nil)
+	s.Require().NoError(err)
+
+	_, err = ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: game,
+		Character: s.monkWithAClub(shillelaghOnTheClub(), status.Data{ID: "heavy_hand"})})
+	s.Require().Error(err)
+	s.ErrorIs(err, status.ErrUseConflict)
+	s.NotErrorIs(err, ErrBadAttack, "the player owes a choice; the loadout is not broken")
+	var conflict *status.UseConflict
+	s.Require().ErrorAs(err, &conflict)
+	s.Contains(conflict.Error(), "Shillelagh")
+	s.Contains(conflict.Error(), "1d8")
+	s.Contains(conflict.Error(), "1d10")
 }
 
 // TestResolveBindsOneRollerToTheMachineAndTheStatus: one caller-authored
