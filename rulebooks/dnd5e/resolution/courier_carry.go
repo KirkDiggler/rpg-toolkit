@@ -425,7 +425,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	}
 	_ = answers // nothing is pending on a giving: an answer to taken has no place to join
 	c.held[to] = unmarkHeld(after)
-	if err := c.landReach(to, st.Name, st.Link, giver); err != nil {
+	if err := c.landReach(to, st, giver); err != nil {
 		return nil, err
 	}
 	c.recordGone(to, append(slices.Clone(before), st), gone)

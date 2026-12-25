@@ -403,3 +403,50 @@ func (s *CastStatusTestSuite) TestADeathSaveThatEndsAHoldWithATargetWithoutAShee
 	s.Equal(heroID, out.DirtyCharacters[0].ID)
 	s.NotContains(links(out.DirtyCharacters[0].Statuses), "baned", "the hero's Bane ends with the hold")
 }
+
+// propGiven is the party after giver, a prop or a table game (from), gave
+// the hero fed under its own link. The giver is no participant and holds
+// no statuses.
+func (s *GiveStatusStatusesTestSuite) propGiven(giver string, from status.Origin) ([]Participant, *GiveStatusOutput) {
+	out, err := s.giveFromNothing(GiveStatusInput{
+		Member: heroID, StatusID: "fed", ApplicationID: "status:" + giver, SourceID: giver, From: from,
+	}, s.party(nil)...)
+	s.Require().NoError(err, "a %s gives with nothing to hand in", from.Kind)
+	return s.party(out.Resolved), out
+}
+
+// TestAPropOrTableGivenStatusLandsAndEndsWithItsGiverAbsent: an altar (a
+// prop) and a mess-hall table (a table game) each give the hero a status
+// under its own link. Neither holds statuses, so there is no reach to
+// write and nothing to refuse: it lands unmarked with nothing dropped,
+// and it later ends with its giver still absent.
+func (s *GiveStatusStatusesTestSuite) TestAPropOrTableGivenStatusLandsAndEndsWithItsGiverAbsent() {
+	for _, from := range []status.Origin{status.OriginOfProp("altar"), status.OriginOfTable("mess-hall-table")} {
+		party, out := s.propGiven(from.ID, from)
+		link := "status:" + from.ID
+		s.Equal(link, links(party[0].Character.Statuses)["fed"], "%s: the hero holds it under its link", from)
+		s.Empty(reachOf(party[0].Character.Statuses, link), "%s: no reach is written", from)
+		s.Empty(out.Resolved.ReachDropped, "%s: nothing was dropped", from)
+
+		left, err := Depart(s.ctx, &DepartInput{Character: party[0].Character, Others: party[1:], Game: s.scenes.game})
+		s.Require().NoError(err, "%s: its ending needs no giver handed in", from)
+		s.NotContains(links(left.Character.Statuses), "fed", "%s: it ends", from)
+		s.Empty(left.ReachDropped, "%s: nothing was dropped", from)
+	}
+}
+
+// TestAMemberGivenStatusWithTheMemberAbsentIsStillRefused: the same giving
+// from a member who is not handed in is refused, naming the member, and
+// so is one a member gave through a prop (the origin names the altar, the
+// giver is the member).
+func (s *GiveStatusStatusesTestSuite) TestAMemberGivenStatusWithTheMemberAbsentIsStillRefused() {
+	for _, from := range []status.Origin{status.OriginOfMember("far-cleric"), status.OriginOfProp("altar")} {
+		_, err := s.giveFromNothing(GiveStatusInput{
+			Member: heroID, StatusID: "fed", ApplicationID: "status:far", SourceID: "far-cleric", From: from,
+		}, s.party(nil)...)
+		s.Require().ErrorIs(err, ErrHolderNotHandedIn, from.String())
+		var missing *HolderNotHandedInError
+		s.Require().ErrorAs(err, &missing)
+		s.Equal([]string{"far-cleric"}, missing.Missing, from.String())
+	}
+}

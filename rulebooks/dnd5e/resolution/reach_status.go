@@ -140,6 +140,22 @@ func giverOf(st status.Status) string {
 	return giver
 }
 
+// givenByNoHolder is whether giver, as the giving's origin records it
+// ([status.FromHole] in given), is a prop or a table game: a giver that
+// holds no statuses, so it has no reach to write and nothing to tell when
+// a copy it gave ends. The kind is the origin's, and the origin must name
+// giver itself: a member giving through a prop is still a member. A
+// giving that records no origin, or another kind (a member, a place, a
+// ref a member cast), is a holder's.
+func givenByNoHolder(giver string, given map[string]any) bool {
+	text, _ := given[status.FromHole].(string)
+	o, err := status.ParseOrigin(text)
+	if err != nil || o.ID != giver {
+		return false
+	}
+	return o.Kind == status.OriginProp || o.Kind == status.OriginTable
+}
+
 // landReach marks, on every status giver holds under link, each other
 // holder that holds a status under link given by giver: the holder a
 // status just landed on, and every one already there, so a giver's own
@@ -151,12 +167,15 @@ func giverOf(st status.Status) string {
 // A giver not handed in cannot be marked, and its hold would later end
 // without knowing to (rpg-project#1932): the giving is refused, unless the
 // giver is named in NotHandedIn, when the status lands and the reach not
-// written is told ([ReachDrop], Status the status given).
+// written is told ([ReachDrop], Status the status given). A giver that is
+// a prop or a table game ([givenByNoHolder]) holds nothing to mark: the
+// status lands, and nothing is dropped.
 //
 // Errors: [HolderNotHandedInError] for a giver neither handed in nor named
 // in NotHandedIn; a holder whose origin will not check ([status.AddReach]).
-func (c *courier) landReach(to, name, link, giver string) error {
-	if link == "" || giver == "" {
+func (c *courier) landReach(to string, st status.Status, giver string) error {
+	name, link := st.Name, st.Link
+	if link == "" || giver == "" || givenByNoHolder(giver, st.Given) {
 		return nil
 	}
 	if !slices.Contains(c.cast.order, giver) && !c.isPlace(giver) {
@@ -217,7 +236,9 @@ func (c *courier) landReach(to, name, link, giver string) error {
 // than holder itself) is told, and no status held under the link names
 // holder as reached any more. A giver not handed in but named in
 // NotHandedIn has no statuses to tell, and the drop is told ([ReachDrop]);
-// a place emptied is one more holder whose last status went.
+// a prop or a table game that gave it ([givenByNoHolder]) has none either,
+// and nothing is dropped; a place emptied is one more holder whose last
+// status went.
 //
 // Errors: [HolderNotHandedInError] naming every such giver neither handed
 // in nor named in NotHandedIn, with g's status and link.
@@ -233,7 +254,7 @@ func (c *courier) releaseReach(holder string, g generic.Gone) error {
 		}
 		giver, _ := r.Saved.With[status.GiverHole].(string)
 		if giver == "" || giver == holder || slices.Contains(missing, giver) ||
-			slices.Contains(c.cast.order, giver) || c.isPlace(giver) {
+			slices.Contains(c.cast.order, giver) || c.isPlace(giver) || givenByNoHolder(giver, r.Saved.With) {
 			continue
 		}
 		reason, named := c.notHandedIn[giver]
