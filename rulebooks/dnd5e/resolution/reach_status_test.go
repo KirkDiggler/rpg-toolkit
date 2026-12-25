@@ -5,14 +5,14 @@ package resolution
 
 import (
 	"encoding/json"
+	"slices"
+
+	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
-	"slices"
-
-	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -375,4 +375,31 @@ func (s *PlacesTestSuite) TestASaveThatLetsTheFogGoWithThePlaceNamedNotHandedInI
 	s.Equal("fog-1", out.ReachDropped[0].Holder)
 	s.Equal(courierClericID, out.ReachDropped[0].Giver)
 	s.Equal(NotHandedInUnreadable, out.ReachDropped[0].Reason)
+}
+
+// TestADeathSaveThatEndsAHoldWithATargetWithoutASheetIsTold: the cleric
+// who baned the hero and the ally is dying, and her death save lets her
+// hold go. The ally has no sheet to hand in (no_sheet): the save resolves,
+// the Bane on the hero ends with the hold, and the reach let go of the
+// ally is told.
+func (s *CastStatusTestSuite) TestADeathSaveThatEndsAHoldWithATargetWithoutASheetIsTold() {
+	party := s.baneOnBoth()
+	dying := party[2].Character
+	dying.Statuses = append(dying.Statuses, status.Data{ID: "letgo"})
+	dying.HitPoints = 0
+	dying.ActionEconomy = &character.ActionEconomyData{
+		TurnNumber: 7, Granted: map[character.GrantedActionKey]int{character.GrantedDeathSaves: 1},
+	}
+
+	out, err := DeathSave(s.ctx, &DeathSaveInput{
+		Character: dying, Others: party[:1], Game: s.scenes.game, Roller: &facesRoller{faces: []int{12}},
+		NotHandedIn: []HolderNotHandedIn{{ID: allyID, Reason: NotHandedInNoSheet}},
+	})
+	s.Require().NoError(err, "the ally is named not handed in, so the save goes on")
+	s.Equal([]ReachDrop{{Holder: allyID, Giver: courierClericID, Link: reachApp,
+		Status: status.ConcentratingID, Reason: NotHandedInNoSheet}}, out.ReachDropped, "told as the hold whose end reached her")
+	s.NotContains(links(out.Character.Statuses), status.ConcentratingID, "her hold is let go")
+	s.Require().Len(out.DirtyCharacters, 1)
+	s.Equal(heroID, out.DirtyCharacters[0].ID)
+	s.NotContains(links(out.DirtyCharacters[0].Statuses), "baned", "the hero's Bane ends with the hold")
 }

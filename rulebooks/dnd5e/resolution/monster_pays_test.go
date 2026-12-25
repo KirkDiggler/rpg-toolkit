@@ -157,7 +157,8 @@ func (s *ActivationTestSuite) TestADrivenDisengageTheMonsterCannotPayForDoesNotL
 
 	s.Require().ErrorIs(err, ErrCannotPay)
 	s.Contains(err.Error(), goblinID)
-	s.Nil(out, "no outcome, so no condition landed")
+	s.Nil(out, "no outcome, so no status landed")
+	s.NotContains(twinHeldNames(spent.Statuses), "disengaging", "the sheet handed in is not given it")
 }
 
 // A driven Disengage with no cost charges nothing, as before: its driver

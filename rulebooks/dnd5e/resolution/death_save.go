@@ -145,9 +145,15 @@ func deathSaveOn(
 		return nil, fmt.Errorf("resolution: death save for %q: %w", one.ID(), err)
 	}
 
+	// The statuses are written back first ([dirtyCharacters]): a hold the
+	// save let go is the dying sheet's change too, and a snapshot taken
+	// before it would save the hold as still standing.
+	dirty, err := dirtyCharacters(cast)
+	if err != nil {
+		return nil, err
+	}
 	// Snapshot before deferred teardown. Cleanup is never called: registration
-	// ownership belongs to the surface, and Cleanup would erase conditions from
-	// the record about to cross the persistence boundary.
+	// ownership belongs to the surface.
 	changed, err := ch.ToData()
 	if err != nil {
 		return nil, fmt.Errorf("resolution: death save for %q: %w", one.ID(), err)
@@ -155,10 +161,6 @@ func deathSaveOn(
 
 	out = &DeathSaveOutput{Character: changed, Result: *result, DirtyMonsters: dirtyMonsters(cast),
 		ReachDropped: cast.courier.reachDrops()}
-	dirty, err := dirtyCharacters(cast)
-	if err != nil {
-		return nil, err
-	}
 	for _, sheet := range dirty {
 		if sheet.ID != one.ID() {
 			out.DirtyCharacters = append(out.DirtyCharacters, sheet)

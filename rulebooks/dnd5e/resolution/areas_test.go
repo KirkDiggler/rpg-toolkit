@@ -14,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -26,8 +27,29 @@ func fogCloudArea(casterID string) encounter.SightAreaData {
 	}
 }
 
+// noSheetHoldsTheFog fails if any sheet the interaction handed back holds a
+// status for the fog: not the place's own fog_cloud, and no in_fog
+// membership. Membership is the encounter's answer and the place holds the
+// status (rpg-project#539 R7). The caster's sheet comes back (it is
+// concentrating), so the sweep is never over nothing.
+func (s *ConcentrationTestSuite) noSheetHoldsTheFog(out *Output) {
+	s.T().Helper()
+	s.Require().NotEmpty(out.DirtyCharacters, "the caster's sheet comes back")
+	fog := []string{status.FogCloudID, refs.Conditions.InFog().ID}
+	for _, data := range out.DirtyCharacters {
+		for _, held := range data.Statuses {
+			s.NotContains(fog, held.ID, "%s records no fog: the place holds it", data.ID)
+		}
+	}
+	for _, data := range out.DirtyMonsters {
+		for _, held := range data.Statuses {
+			s.NotContains(fog, held.ID, "%s records no fog: the place holds it", data.ID)
+		}
+	}
+}
+
 // A Fog Cloud cast reports the one area it opens, for the host to open on the
-// live encounter, and writes no condition on any sheet — though every member
+// live encounter, and no sheet holds the fog — though every member
 // on the board stands inside it. Resolution does not open it itself: the world
 // it hands back carries the area set it was handed.
 func (s *ConcentrationTestSuite) TestAFogCloudReportsOneOpenedAreaAndWritesNoSheet() {
@@ -71,6 +93,7 @@ func (s *ConcentrationTestSuite) TestAFogCloudReportsOneOpenedAreaAndWritesNoShe
 	s.Equal("In Fog", opened.Told, "the words are content's, carried by the area")
 	s.Empty(out.ClosedAreas, "nothing was concentrating before")
 	s.Empty(out.World.SightAreas, "the host opens it through the encounter's verb; resolution does not")
+	s.noSheetHoldsTheFog(out)
 }
 
 // Known-creature targeting decides from the encounter's believed-aim answer

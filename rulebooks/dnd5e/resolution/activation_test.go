@@ -535,6 +535,10 @@ func (s *ActivationTestSuite) TestOffTheBusTheSameCallSucceedsAndAppliesNothing(
 	s.Require().NoError(err)
 	// The ki is gone, so something definitely happened...
 	s.Equal(1, data.Resources[resources.Ki].Current)
+	// ...and the monk holds the statuses it started with: not disengaging.
+	before := s.monk(2).Statuses
+	s.Equal(twinHeldNames(before), twinHeldNames(data.Statuses), "off the bus nothing is given")
+	s.NotContains(twinHeldNames(data.Statuses), "disengaging")
 }
 
 // --- The target contract, which the doc promised before the code kept it ---

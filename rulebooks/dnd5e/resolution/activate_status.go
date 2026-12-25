@@ -61,13 +61,11 @@ func (m *activationMachine) statusStart(cast *Participants) (Step, error) {
 	if err := m.checkTargetContract(actor); err != nil {
 		return nil, err
 	}
-	var target core.Entity
+	// A named target must be in the cast; the sheet is handed its id only.
 	if m.targetID != "" {
-		found, err := memberEntity(cast, m.targetID)
-		if err != nil {
+		if _, err := memberEntity(cast, m.targetID); err != nil {
 			return nil, err
 		}
-		target = found
 	}
 	if giving, gives := abilityStatus(actor, m.ability); gives {
 		if err := m.linkFor(cast, giving); err != nil {
@@ -77,7 +75,7 @@ func (m *activationMachine) statusStart(cast *Participants) (Step, error) {
 			return nil, err
 		}
 	}
-	return m.statusStep(actor, target), nil
+	return m.statusStep(actor), nil
 }
 
 // refusedToOther refuses, before the ability's price, an activation that
@@ -164,7 +162,7 @@ func (m *activationMachine) statusStartDriven(cast *Participants) (Step, error) 
 
 // statusStep runs the ability on the sheet (its price, its check), takes
 // off the condition it landed, and gives its status in its place.
-func (m *activationMachine) statusStep(actor *character.Character, target core.Entity) Step {
+func (m *activationMachine) statusStep(actor *character.Character) Step {
 	return Gather{
 		name: fmt.Sprintf("activate %s for %s", m.ability.String(), m.member),
 		run: func(ctx context.Context, bus events.EventBus) (next Step, err error) {
@@ -180,7 +178,7 @@ func (m *activationMachine) statusStep(actor *character.Character, target core.E
 				}
 			}()
 			out, err := actor.ActivateAbility(ctx, &character.ActivateAbilityInput{
-				AbilityRef: m.ability, TargetID: m.targetID, Target: target,
+				AbilityRef: m.ability, TargetID: m.targetID,
 				ObserverPassivePerceptions: m.observers, Roller: m.roller,
 			})
 			if err != nil {

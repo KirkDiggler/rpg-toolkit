@@ -30,6 +30,12 @@ type PayInput struct {
 	// whoever keeps up a status or spell on the payer (the cleric whose Bless
 	// the payer carries) must stand here, or the status has no live owner and
 	// the payment is refused (ErrBadParticipant). [CanPay] takes the same.
+	//
+	// There is no NotHandedIn beside it, as there is on every door that can
+	// end a link ([Input.NotHandedIn]): a payment spends the sheet's slots
+	// and pools and the Budget ([combat.Pay]), never a status's own counts,
+	// and asks the statuses nothing, so no status ends in it and no reach is
+	// released.
 	Others []Participant
 
 	// Cost is the price, compiled above this package exactly as the door's.

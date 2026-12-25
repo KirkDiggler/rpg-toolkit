@@ -21,9 +21,12 @@ import (
 //
 //	marker   held so a call is on the statuses path; does nothing
 //	breaker  when doused, ends its holder's concentrating
+//	letgo    when its holder makes a save, ends its holder's concentrating
 const castStatusSite = `{
   "marker": {"again": "stack"},
   "breaker": {"again": "replace", "effects": [{"on": ["doused"], "do": [
+    {"kind": "end", "status": "concentrating", "to": "holder"}]}]},
+  "letgo": {"again": "replace", "effects": [{"on": ["save"], "do": [
     {"kind": "end", "status": "concentrating", "to": "holder"}]}]}
 }`
 
