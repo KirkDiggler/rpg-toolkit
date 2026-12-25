@@ -861,6 +861,7 @@ func appliedStatuses(c *courier, mark int) []ImposedEffect {
 			RecipientID: g.Holder,
 			Address:     dnd5eEvents.ConditionAddress{MemberID: g.Holder, ConditionRef: ref.String(), SourceID: g.Link},
 			GiverID:     g.Giver,
+			Given:       g.Given,
 		})
 	}
 	return applied
