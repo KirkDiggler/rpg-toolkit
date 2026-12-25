@@ -424,10 +424,10 @@ func (m *Manager) othersOf(
 
 // othersPassing is [Manager.othersOf] with who it passed over: a monster
 // seated with no stat block, the one holder a door can pass over
-// ([resolution.NotHandedInNoSheet]). A door whose resolution entry takes
-// NotHandedIn names them to the courier through [reachOf]; a door whose
-// entry has no such field drops them, and the courier refuses an ending
-// that must reach one.
+// ([resolution.NotHandedInNoSheet]). Depart and the short rest name them
+// to the courier through [reachOf]; every other door drops them
+// ([Manager.othersOf]), and the courier refuses an ending that must reach
+// one.
 func (m *Manager) othersPassing(
 	ctx context.Context, scope *writeScope, sheets sheetStore, pending *pendingSheets, rester string,
 ) ([]resolution.Participant, map[status.Origin]resolution.NotHandedInReason, error) {

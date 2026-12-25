@@ -48,10 +48,10 @@ type Config struct {
 	// stat block the session no longer holds, so the rules let that link go
 	// without it and the monster's record of it is out of step. It is a data
 	// fault no player can repair, so no record, act or read carries it. The
-	// seams that can emit one: the boundary, depart (Exit and End), the
-	// first-admission rest (Join), a short rest, a death save, equip in a
-	// run, a check and its resume, and the table's skill and save rolls.
-	// Optional: nil logs nothing.
+	// seams that can emit one, the doors a verb reaches with such a monster
+	// seated and where an ending can run through it: "depart" (End), "rest"
+	// (a short rest), and "boundary" (time passing, a death's dissolve
+	// included). Optional: nil logs nothing.
 	Logger *slog.Logger
 
 	// Locker coordinates complete session operations, including reads and

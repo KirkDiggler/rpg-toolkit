@@ -255,7 +255,7 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		// does Launch pass a party member over (it refuses one it cannot
 		// load), so it names nobody not handed in: a reach out of the party
 		// (a copy given in another run) refuses the launch.
-		resolved, err := firstAdmissionRest(ctx, record, others, game, nil, nil)
+		resolved, err := firstAdmissionRest(ctx, record, others, game, nil)
 		if err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}

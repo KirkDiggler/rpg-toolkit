@@ -51,9 +51,14 @@ func holdersOf(own *character.Data, participants []resolution.Participant, place
 // The one holder a door passes over is a seated monster with no stat block
 // ([Manager.othersPassing], [announcerSeam.boundaryCastPassing]): a seated
 // player whose sheet is absent is refused when the write verb opens, so
-// the reason is always [resolution.NotHandedInNoSheet]. A door whose
-// resolution entry has no NotHandedIn (Launch, the table's payment) names
-// nobody, and a reached holder it could not hand in refuses the call.
+// the reason is always [resolution.NotHandedInNoSheet]. Only the doors a
+// verb reaches with one seated and where an ending can run through it name
+// it: depart (End), a short rest, and the boundary. Every other door names
+// nobody (a check, its resume, the table's rolls, a death save, equip,
+// Join's and Launch's rests, the table's payment): Afford, Speak, Exit and
+// EndTurn refuse the sheetless monster before those doors run, or nothing
+// at the door can end a reach. A reached holder such a door could not hand
+// in refuses the call ([holderNotHandedIn]).
 func reachOf(handed []heldBy, skipped map[status.Origin]resolution.NotHandedInReason) []resolution.HolderNotHandedIn {
 	if len(skipped) == 0 {
 		return nil

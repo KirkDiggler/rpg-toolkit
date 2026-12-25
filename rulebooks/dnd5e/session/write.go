@@ -358,11 +358,6 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 // Returns the rested record, ErrBadCharacter when the rest cannot be
 // resolved (resolution's own reason kept as text), ErrInvalidSession for a
 // holder not handed in, or the store's SaveError.
-//
-// REACH DROPPED: a seated monster with no stat block is passed over and
-// named to the courier ([reachOf]); a reach the courier lets go of through
-// it is told to the host's log, one Warn line per drop
-// ([Manager.logReachDropped]).
 func (m *Manager) restOnFirstAdmission(
 	ctx context.Context, scope *writeScope, record *character.Data,
 ) (*character.Data, error) {
@@ -370,7 +365,7 @@ func (m *Manager) restOnFirstAdmission(
 	// what another member's cast keeps up on the rester and breaks the
 	// rester's own concentration, so the run's other members go down beside
 	// them and every sheet the rest changed is saved.
-	others, passed, err := m.othersPassing(ctx, scope, m.sheetsFor(scope), &pendingSheets{}, record.ID)
+	others, err := m.othersOf(ctx, scope, m.sheetsFor(scope), &pendingSheets{}, record.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -378,14 +373,10 @@ func (m *Manager) restOnFirstAdmission(
 	if err != nil {
 		return nil, err
 	}
-	// WHO THE JOIN'S REST PASSED OVER is named to the courier ([reachOf]),
-	// and a reach let go of through one is told to the host's log.
-	places := placesOf(scope.data)
-	resolved, err := firstAdmissionRest(ctx, record, others, game, places, reachOf(holdersOf(record, others, places), passed))
+	resolved, err := firstAdmissionRest(ctx, record, others, game, placesOf(scope.data))
 	if err != nil {
 		return nil, err
 	}
-	m.logReachDropped("join", resolved.ReachDropped)
 	if err := m.sheetsFor(scope).save(ctx, resolved.Character); err != nil {
 		return nil, err
 	}
@@ -408,20 +399,20 @@ func (m *Manager) restOnFirstAdmission(
 // later, still before the party is placed. others are every other holder the
 // rest can touch; the output's DirtyCharacters are the peers it changed.
 // places are the run's standing places ([placesOf]); the output's
-// DirtyPlaces are those it changed, for the caller to land. notHandedIn
-// are the holders the caller passed over ([reachOf]); the output's
-// ReachDropped is every reach let go of through one, for the caller to
-// tell ([Manager.logReachDropped]).
+// DirtyPlaces are those it changed, for the caller to land. It names
+// nobody as not handed in: a joiner was never in this run, so nothing the
+// joiner holds reaches or was given by a holder Join passes over, and
+// Launch passes nobody over.
 //
 // Errors: [ErrInvalidSession] naming them for an ending that must reach a
 // holder not handed in ([holderNotHandedIn]: a copy from outside the run);
 // [ErrBadCharacter] for every other refusal of the rest.
 func firstAdmissionRest(
 	ctx context.Context, record *character.Data, others []resolution.Participant, game *status.Game,
-	places []resolution.Place, notHandedIn []resolution.HolderNotHandedIn,
+	places []resolution.Place,
 ) (*resolution.LongRestOutput, error) {
 	resolved, err := resolution.LongRest(ctx, &resolution.LongRestInput{Character: record, Others: others, Game: game,
-		Places: places, NotHandedIn: notHandedIn})
+		Places: places})
 	if invalid := holderNotHandedIn(err); invalid != nil {
 		return nil, fmt.Errorf("character %q: long rest: %w", record.ID, invalid)
 	}

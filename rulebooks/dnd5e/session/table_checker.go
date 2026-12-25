@@ -15,7 +15,6 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -30,12 +29,7 @@ type tableChecker struct {
 	// others is every other sheet of the run, read now, for a roll whose
 	// roller carries a status or an effect its CASTER keeps up: resolution
 	// refuses the roll unless that caster is in the cast. Nil hands in none.
-	// It returns who it passed over beside them ([Manager.othersPassing]),
-	// for the roll to name to the courier ([reachOf]).
-	others func(ctx context.Context, roller string) ([]resolution.Participant, map[status.Origin]resolution.NotHandedInReason, error)
-	// log is told every reach a roll let go of ([Manager.logReachDropped]).
-	// Nil tells nobody, for a checker built without a manager.
-	log func(seam string, drops []resolution.ReachDrop)
+	others func(ctx context.Context, roller string) ([]resolution.Participant, error)
 }
 
 // newTableChecker is the checker for one verb's scope: the same sheets, the
@@ -43,12 +37,9 @@ type tableChecker struct {
 func (m *Manager) newTableChecker(scope *writeScope, sheets sheetStore, held *pendingSheets, dice *diceSeam) *tableChecker {
 	return &tableChecker{
 		scope: scope, sheets: sheets, held: held, dice: dice,
-		others: func(
-			ctx context.Context, roller string,
-		) ([]resolution.Participant, map[status.Origin]resolution.NotHandedInReason, error) {
-			return m.othersPassing(ctx, scope, sheets, held, roller)
+		others: func(ctx context.Context, roller string) ([]resolution.Participant, error) {
+			return m.othersOf(ctx, scope, sheets, held, roller)
 		},
-		log: m.logReachDropped,
 	}
 }
 
@@ -61,11 +52,6 @@ func (c *tableChecker) source(s tableplay.Situation) dnd5eEvents.CheckModifierSo
 
 // RollSkill rolls a seat's skill for its total: a character through its sheet,
 // a guard through its stat block.
-//
-// REACH DROPPED: a seated monster with no stat block is passed over and
-// named to the courier ([reachOf]); a reach the courier lets go of through
-// it is told to the host's log, one Warn line per drop
-// ([Manager.logReachDropped]).
 func (c *tableChecker) RollSkill(ctx context.Context, in *skillAsk) (*tableplay.Score, error) {
 	imposed := make([]dnd5eEvents.CheckModifierSource, 0, len(in.Imposed))
 	for _, situation := range in.Imposed {
@@ -76,12 +62,11 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *skillAsk) (*tableplay.
 	// whose status or spell is kept up by another member is refused without that
 	// member in the cast (rpg-toolkit#2897).
 	if c.others != nil {
-		others, passed, err := c.others(ctx, in.Member)
+		others, err := c.others(ctx, in.Member)
 		if err != nil {
 			return nil, err
 		}
 		roll.Others = others
-		roll.NotHandedIn = notHandedIn(nil, others, placesOf(c.scope.data), passed)
 	}
 	if sheet, ok := npcSheet(c.scope.data, in.Member); ok {
 		roll.Monster = sheet
@@ -102,7 +87,6 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *skillAsk) (*tableplay.
 	if err != nil {
 		return nil, translateCheck(in.Member, err)
 	}
-	c.tell("skill_roll", out.ReachDropped)
 
 	// What the roll changed on a sheet is kept, never dropped: nothing in a
 	// Perception or Sleight of Hand roll is known to change one (see the PR),
@@ -126,11 +110,6 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *skillAsk) (*tableplay.
 // character through its sheet, a guard through its stat block. THERE IS NO
 // DIFFICULTY HERE: the game holds the bar and judges the total.
 //
-// REACH DROPPED: a seated monster with no stat block is passed over and
-// named to the courier ([reachOf]); a reach the courier lets go of through
-// it is told to the host's log, one Warn line per drop
-// ([Manager.logReachDropped]).
-//
 // The run's other sheets are handed in beside the roller, as a check's are
 // ([Manager.checkOthers]): a status or a spell on the roller whose caster keeps
 // it up is only readable with that caster in the cast, and resolution refuses
@@ -143,12 +122,11 @@ func (c *tableChecker) RollSave(ctx context.Context, in *saveAsk) (*tableplay.Sc
 	}
 	roll := &resolution.SaveRollInput{Ability: ability, Roller: c.dice}
 	if c.others != nil {
-		others, passed, err := c.others(ctx, in.Member)
+		others, err := c.others(ctx, in.Member)
 		if err != nil {
 			return nil, err
 		}
 		roll.Others = others
-		roll.NotHandedIn = notHandedIn(nil, others, placesOf(c.scope.data), passed)
 	}
 	if sheet, ok := npcSheet(c.scope.data, in.Member); ok {
 		roll.Monster = sheet
@@ -169,7 +147,6 @@ func (c *tableChecker) RollSave(ctx context.Context, in *saveAsk) (*tableplay.Sc
 	if err != nil {
 		return nil, translateCheck(in.Member, err)
 	}
-	c.tell("save_roll", out.ReachDropped)
 	for _, dirty := range out.DirtyCharacters {
 		c.held.hold(dirty)
 	}
@@ -187,13 +164,6 @@ func (c *tableChecker) RollSave(ctx context.Context, in *saveAsk) (*tableplay.Sc
 	}
 
 	return &tableplay.Score{Total: out.Total, Roll: raw}, nil
-}
-
-// tell hands the reaches a roll let go of to the checker's log, when it has one.
-func (c *tableChecker) tell(seam string, drops []resolution.ReachDrop) {
-	if c.log != nil {
-		c.log(seam, drops)
-	}
 }
 
 // abilityOfWord is the rulebook ability a game's word names: its full name

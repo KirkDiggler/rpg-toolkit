@@ -22,18 +22,37 @@ import (
 
 // A seated monster whose stat block the session no longer holds is the one
 // holder a door passes over (the store refuses an absent player when the
-// write verb opens). A door names it to the courier as not handed in, so a
-// reach through it is let go of and told to the host's log rather than
-// refusing the door. Which doors a verb can reach with one seated is what
-// these tests pin, beside TestAnEndPastASheetlessReachedMonsterDropsTheReachAndLogsIt:
-// a short rest runs its door, and a death's boundary runs the boundary's
-// (each ends the concentration, and its reach to the monster is dropped and
-// told); each verb then fails at its own record step, whose sight refresh
-// asks the sheetless monster how far it sees (ErrNoSheet, a SaveError
-// naming the sheet already written). Afford, Speak, Exit and EndTurn refuse
-// the sheetless monster before any door runs, so a check, its resume and a
-// table roll never reach theirs with one seated; the death save and equip
-// end nothing a reach runs through.
+// write verb opens). Three doors name it to the courier as not handed in,
+// so a reach through it is let go of and told to the host's log rather
+// than refusing the door; they are the doors a verb reaches with one seated
+// and where an ending can run through it: depart (End,
+// TestAnEndPastASheetlessReachedMonsterDropsTheReachAndLogsIt), a short
+// rest, and the boundary (a death's dissolve runs it). Every other door
+// names nobody: Afford, Speak, Exit and EndTurn refuse the sheetless monster
+// before a check, its resume, a table roll or EndTurn's own boundary runs,
+// and nothing at the death save, equip or Join's rest can end a reach
+// through it (TestACheckAnswerSpendingASheetlessMonstersDieIsRefusedNamingIt
+// pins the check refusing).
+//
+// FINDING, A SEPARATE BUG (a write before a refusal): Rest and the
+// death-save verb run their door, then fail at their own record step,
+// whose sight refresh asks the sheetless monster how far it sees
+// (ErrNoSheet). By then the verb has already saved the character sheet
+// (the rest's or the death's changes, the ended concentration included),
+// and the run's own state is not saved: the SaveError reports Written
+// [character:alice] and Failed [encounter:sess], so the record's beats, the
+// clock and every other change to the run are not written. The tests below
+// pin that split, not endorse it.
+
+// requireSheetWrittenRunNot asserts err is the SaveError of a verb that
+// wrote alice's sheet and failed to write the run.
+func requireSheetWrittenRunNot(t *testing.T, err error) {
+	t.Helper()
+	var saved *session.SaveError
+	require.ErrorAs(t, err, &saved, "the verb reports what it wrote")
+	require.Equal(t, []string{"character:alice"}, saved.Report.Written, "the sheet is already written")
+	require.Equal(t, []string{"encounter:sess"}, saved.Report.Failed, "the run is not")
+}
 
 // concentratingOnBlessReaching gives holder the concentration and the spell
 // record that keep a Bless up under link, its reach naming reached.
@@ -105,6 +124,7 @@ func TestAShortRestPastASheetlessReachedMonsterDropsTheReachAndLogsIt(t *testing
 
 	require.ErrorIs(t, err, session.ErrNoSheet, "the rest's record step asks the sheetless ogre how far it sees")
 	require.NotContains(t, err.Error(), "holders not handed in", "the rest itself was not refused for the ogre")
+	requireSheetWrittenRunNot(t, err)
 	requireNoConcentration(t, chars.byID["alice"], "the hour ended alice's Bless, and the rested sheet was written")
 	requireOneDrop(t, &logged, "rest", "ogre", "alice", "bless-1")
 }
@@ -140,6 +160,7 @@ func TestADeathsBoundaryPastASheetlessReachedMonsterDropsTheReachAndLogsIt(t *te
 
 	require.ErrorIs(t, err, session.ErrNoSheet, "the save's record step asks the sheetless skeleton how far it sees")
 	require.NotContains(t, err.Error(), "holders not handed in", "the boundary was not refused for the skeleton")
+	requireSheetWrittenRunNot(t, err)
 	requireNoConcentration(t, f.characters.byID["alice"], "her death ended alice's Bless, and her sheet was written")
 	requireOneDrop(t, &logged, "boundary", "skeleton", "alice", "bless-1")
 }
