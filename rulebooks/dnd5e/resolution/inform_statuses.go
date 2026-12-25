@@ -178,8 +178,12 @@ func newPreview(in *InformAttackInput) (*preview, error) {
 // seenHolding is what member was seen holding (sighting), each status given
 // again from the game by its id under the link it was seen with, with what
 // the sighting says it was given with when it says ([sightedGiven]). A
-// nil sighting observed nothing: the holdings are unknown. A given that does
-// not read as a JSON object is a depending row, naming why.
+// nil sighting observed nothing: the holdings are unknown. A status that
+// cannot be given again is a depending row in a player's words, never the
+// refusal's own text: one the game no longer has
+// ([status.WhyNoLongerKnown]), one seen without what only a giving
+// supplies ([status.WhyNotGiven]), and one whose given does not read
+// ([status.WhyCannotRead]).
 //
 // It is only reached on the statuses path ([informOnStatuses]), where no
 // sighting names a condition and a game was given.
@@ -191,25 +195,28 @@ func (p *preview) seenHolding(member string, sighting *encounter.ConditionSet) (
 	prefix := status.RefOf("").String()
 	for _, key := range sighting.Conditions {
 		id, _ := strings.CutPrefix(key.ConditionRef, prefix)
+		title, holder := status.TitleOf(status.Rulebook(), id), p.cast.nameOf(member)
+		refused := func(why string) {
+			out.refused = append(out.refused, status.Row{Who: member, Status: id, Title: title, State: generic.Depends, Why: why})
+		}
+		if !p.in.Game.Has(id) {
+			refused(status.WhyNoLongerKnown(title, holder))
+			continue
+		}
 		var with map[string]any
 		if written := sightedGiven(key); written != "" {
 			if err := json.Unmarshal([]byte(written), &with); err != nil {
-				out.refused = append(out.refused, status.Row{
-					Who: member, Status: id, Title: id, State: generic.Depends,
-					Why: fmt.Sprintf("what it was given with does not read: %v", err),
-				})
+				refused(status.WhyCannotRead(title, holder))
 				continue
 			}
 		}
 		given, err := p.in.Game.Give(&status.GiveInput{ID: id, With: with})
+		if errors.Is(err, status.ErrNothingGiven) {
+			refused(status.WhyNotGiven(holder))
+			continue
+		}
 		if err != nil {
-			why := fmt.Sprintf("what it does was set when it was given: %v", err)
-			if errors.Is(err, status.ErrNothingGiven) {
-				why = status.WhyNotGiven(p.cast.nameOf(member))
-			}
-			out.refused = append(out.refused, status.Row{
-				Who: member, Status: id, Title: status.TitleOf(status.Rulebook(), id), State: generic.Depends, Why: why,
-			})
+			refused(status.WhyCannotRead(title, holder))
 			continue
 		}
 		st := given.Status

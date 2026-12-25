@@ -558,7 +558,7 @@ func (s *PreviewTestSuite) TestAProtectorNearLeavesTheModeUnsettled() {
 // with that, under the row's source as its link. A seen vulnerability whose
 // row says nothing depends (its damage type was filled at its giving); one
 // whose row says piercing applies to the dagger, fire does not; a Given that
-// does not read is a depending row naming why.
+// does not read is a depending row saying it cannot be read here.
 func (s *PreviewTestSuite) TestASightingCarryingWhatWasGivenGivesItAgain() {
 	seeing := func(given string) *InformAttackOutput {
 		row := previewSeenStatus("vulnerability", "")
@@ -582,5 +582,17 @@ func (s *PreviewTestSuite) TestASightingCarryingWhatWasGivenGivesItAgain() {
 
 	row = s.rowOf(seeing("not json").StatusRowsHeldByTarget[informGoblin1], "vulnerability")
 	s.Equal(generic.Depends, row.State)
-	s.Contains(row.Why, "what it was given with does not read")
+	s.Equal(status.WhyCannotRead("Damage Vulnerability", informGoblin1), row.Why, "in a player's words, never the refusal's text")
+}
+
+// TestASightingOfAStatusTheGameNoLongerHasIsShownAsNoLongerKnown: the
+// goblin is seen holding a status the game has no entry for (a world
+// status since taken off the list). The preview is not refused: the row
+// depends, titled by its id, and says the status is no longer known.
+func (s *PreviewTestSuite) TestASightingOfAStatusTheGameNoLongerHasIsShownAsNoLongerKnown() {
+	out := s.inform(s.scene(everyoneSeesTheWholeMap{}, false,
+		previewSeen{informGoblin1: {previewSeenStatus("never_authored", "")}}), s.armed(), informGoblin1)
+	row := s.rowOf(out.StatusRowsHeldByTarget[informGoblin1], "never_authored")
+	s.Equal(generic.Depends, row.State)
+	s.Equal(status.WhyNoLongerKnown("never_authored", informGoblin1), row.Why)
 }
