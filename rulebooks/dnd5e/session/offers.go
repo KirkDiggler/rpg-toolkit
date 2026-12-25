@@ -415,17 +415,6 @@ func (m *Manager) compileOffersFor(
 			Reason: ShortfallUnreadable,
 			Text:   fmt.Errorf("member %q: %w: %v", member, ErrBadAttack, err).Error(),
 		})
-		if errors.Is(err, character.ErrConflictingOffers) {
-			// Two conditions each offer this swing a replacement: the pick is
-			// the player's and none was taken. That is a state to resolve, not
-			// an unreadable sheet, and the text names the competing offers.
-			conflict := fmt.Errorf("member %q: %w: %v", member, ErrConflictingOffers, err)
-			attackBlocker = blockedCompiledOffer(VerbAttack, TargetMember, Shortfall{
-				Reason: ShortfallUnavailable,
-				Text:   conflict.Error(),
-			})
-			attackBlocker.unreadable = conflict
-		}
 		standing := append([]compiledOffer{attackBlocker, move, endTurn}, speaks...)
 		return finishRequestedOffers(requested, append(standing, activations...)...)
 	}
@@ -436,7 +425,7 @@ func (m *Manager) compileOffersFor(
 	// unavailable, naming them, and the verb refuses with
 	// ErrConflictingOffers; Move and End Turn go on.
 	if refused := actor.refusedSwing(character.SlotMainHand); refused != nil {
-		conflict := fmt.Errorf("member %q: %w: %v", member, ErrConflictingOffers, refused)
+		conflict := fmt.Errorf("member %q: %w: %w", member, ErrConflictingOffers, refused)
 		attackBlocker := blockedCompiledOffer(VerbAttack, TargetMember, Shortfall{
 			Reason: ShortfallUnavailable,
 			Text:   conflict.Error(),

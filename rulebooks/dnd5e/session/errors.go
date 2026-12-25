@@ -731,10 +731,11 @@ var (
 	// malformed declared action, or a weapon the strike has no semantics for.
 	ErrBadAttack = errors.New("attack cannot be made")
 
-	// ErrConflictingOffers is returned when two of the attacker's conditions
-	// each offer a replacement for the same swing and none was picked. The
-	// offer blocks Attack as unavailable, and naming it as the verb's refusal
-	// lets a caller tell this state from an unreadable sheet.
+	// ErrConflictingOffers is returned when two of the attacker's statuses
+	// each change how the same swing attacks and none was picked (the rules'
+	// [status.ErrUseConflict], wrapped beside it). The offer blocks Attack as
+	// unavailable, and naming it as the verb's refusal lets a caller tell this
+	// state from an unreadable sheet.
 	ErrConflictingOffers = errors.New("competing attack offers for one swing")
 
 	// ErrBadInformation is returned by Afford when an offer's action

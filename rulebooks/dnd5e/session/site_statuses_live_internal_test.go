@@ -198,7 +198,6 @@ func (s *SiteStatusesLiveSuite) ask(id string) askedStatus {
 	asked, refusal, err := s.mgr.askStatus(s.ctx, scope, "cook", roster, g, statusFromLine)
 	s.Require().NoError(err)
 	s.Require().NoError(refusal)
-	s.True(asked.landing == nil || asked.landing.onStatuses, "the giving took the statuses path")
 	return asked
 }
 

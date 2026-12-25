@@ -255,10 +255,6 @@ type statusLanding struct {
 	application  string
 	keeper       encounter.MemberID
 	holdsNothing bool
-	// onStatuses is a giving the rules gave on the statuses path
-	// ([resolution.OnStatuses]): its count is the status's own, never the grant's
-	// until.
-	onStatuses bool
 	// carried is the giving whose when-given acts this verb carries out
 	// ([landing.Carried]).
 	carried whenGivenCarried
@@ -270,24 +266,7 @@ func (a askedStatus) given() bool {
 	return !a.answer.NotGivenGivingStands && (!a.answer.AlreadyHeld || a.answer.StartedOver)
 }
 
-// armOrClear starts the clock of a first giving or one that starts over.
-// Clear every old count first: an application id can be reused, and arming
-// an `until` replaces only the unnamed count, not an old named count.
-// An ignored repeat and a status that holds nothing never get here. The
-// session does this because only the rules know whether a giving counts.
-func armOrClear(enc *encounter.Encounter, grant encounter.StatusGrant, keeper encounter.MemberID, application string) error {
-	if err := enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{Application: application}); err != nil {
-		return err
-	}
-	if grant.Until == nil {
-		return nil
-	}
-	return enc.ArmStatusLapse(&encounter.ArmStatusLapseInput{
-		Member: keeper, Status: grant.ID, Application: application, Rounds: grant.Until.Rounds,
-	})
-}
-
-// armGivingRounds arms a giving's own until on the statuses path, if it has
+// armGivingRounds arms a giving's own until, if it has
 // one, as the [status.CountRounds] count on its keeper, labelled by the
 // status's id ([landing.ArmGivingAfter]).
 func armGivingRounds(enc *encounter.Encounter, grant encounter.StatusGrant, keeper encounter.MemberID, application string) error {
@@ -687,15 +666,13 @@ func (m *Manager) landStatus(ctx context.Context, scope *writeScope, grant encou
 	if len(status.told) != 0 {
 		l.Record = tellGivenRecord(status.told)
 	}
-	switch {
-	case status.holdsNothing:
-	case status.onStatuses:
-		// TWO OWNERS, TWO KINDS OF COUNT, on the statuses path. What an
-		// earlier giving under the same application left running is cleared
-		// first, as [armOrClear] clears it, so a stale count cannot end the
-		// new holding. A count the status's own words start is the rules',
-		// reported as a round count change that land applies next (a giving
-		// that starts over has the replaced holding's counts cleared there).
+	if !status.holdsNothing {
+		// TWO OWNERS, TWO KINDS OF COUNT. What an earlier giving under the
+		// same application left running is cleared first (an application id
+		// can be reused), so a stale count cannot end the new holding. A
+		// count the status's own words start is the rules', reported as a
+		// round count change that land applies next (a giving that starts
+		// over has the replaced holding's counts cleared there).
 		// Then THIS GIVING'S OWN UNTIL, which is the line's and never the
 		// status's (launch compiles the status without it,
 		// [siteStatuses.add]), is armed after them under [status.CountRounds],
@@ -707,10 +684,6 @@ func (m *Manager) landStatus(ctx context.Context, scope *writeScope, grant encou
 		}
 		l.ArmGivingAfter = func(enc *encounter.Encounter) error {
 			return armGivingRounds(enc, grant, status.keeper, status.application)
-		}
-	default:
-		l.ArmGiving = func(enc *encounter.Encounter) error {
-			return armOrClear(enc, grant, status.keeper, status.application)
 		}
 	}
 	if _, err := m.land(ctx, scope, status.resolved, l); err != nil {
@@ -869,7 +842,7 @@ func readStatusAnswersOnStatuses(
 		return nil, fmt.Errorf("status %q: rules answered for %d of %d receivers", granted[0].Grant.ID, len(out.Receivers), len(granted))
 	}
 	landing := &statusLanding{resolved: out.Resolved, keeper: keeper, application: application,
-		holdsNothing: shape.HoldsNothing, onStatuses: true,
+		holdsNothing: shape.HoldsNothing,
 		// Its receivers' when-given acts are this verb's to carry out, over
 		// their answers ([carryOutTogether]).
 		carried: whenGivenCarried{Status: granted[0].Grant.ID}}
