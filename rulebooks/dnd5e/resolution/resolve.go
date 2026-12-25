@@ -16,7 +16,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -413,10 +412,9 @@ type Output struct {
 // A machine reads rules off these. It is what "step machines over data" means
 // in practice — the machine gets the entities, never the bus.
 type Participants struct {
-	applications *conditions.ApplicationBinding
-	characters   map[string]*character.Character
-	monsters     map[string]*monster.Monster
-	order        []string
+	characters map[string]*character.Character
+	monsters   map[string]*monster.Monster
+	order      []string
 
 	// saved holds the follow-ups to tell from this call only, collected as
 	// they are rolled rather than from nested or flattened outcomes.

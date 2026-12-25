@@ -11,7 +11,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -414,12 +413,6 @@ type castMachine struct {
 func (m *castMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
 	m.cast = cast
 	return m.statusStart(ctx, cast)
-}
-
-// concentrationHeldBy asks the rulebook maintenance capability. Invalid or
-// competing claims are errors, never an arbitrary first concrete condition.
-func concentrationHeldBy(cast *Participants, memberID string) (*conditions.ConcentrationQueryOutput, error) {
-	return conditions.ConcentrationHeld(&conditions.ConcentrationQueryInput{Conditions: heldConditions(cast, memberID)})
 }
 
 // startedMachine hands back a step somebody else already preflighted.
