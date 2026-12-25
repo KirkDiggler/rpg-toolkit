@@ -13,10 +13,17 @@ import (
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 )
+
+// BardicInspirationName is what Bardic Inspiration's die is called wherever
+// a player is shown it.
+const BardicInspirationName = "Bardic Inspiration"
+
+// BardicInspirationDie is the die a level-1 bard's inspiration grants, the
+// inspired status's die.
+const BardicInspirationDie = "1d6"
 
 // BardicInspiration is the bard's level-1 feature: a bonus action that hands
 // an ally a die.
@@ -55,7 +62,7 @@ type BardicInspirationData struct {
 func NewBardicInspiration() *BardicInspiration {
 	return &BardicInspiration{
 		id:   refs.Features.BardicInspiration().ID,
-		name: conditions.InspiredName,
+		name: BardicInspirationName,
 	}
 }
 
@@ -96,14 +103,14 @@ func (b *BardicInspiration) Status(in *StatusInput) (*StatusOutput, error) {
 	}
 	name := b.name
 	if name == "" {
-		name = conditions.InspiredName
+		name = BardicInspirationName
 	}
 	return &StatusOutput{Status: &Status{
 		Ref:  *refs.Features.BardicInspiration(),
 		Name: name,
 		Resource: &ResourceStatus{
 			Key:     resources.Inspiration,
-			Name:    conditions.InspiredName,
+			Name:    BardicInspirationName,
 			Current: current,
 			Maximum: maximum,
 		},
@@ -194,7 +201,7 @@ func (b *BardicInspiration) loadJSON(data json.RawMessage) error {
 	}
 	b.name = stored.Name
 	if b.name == "" {
-		b.name = conditions.InspiredName
+		b.name = BardicInspirationName
 	}
 	return nil
 }

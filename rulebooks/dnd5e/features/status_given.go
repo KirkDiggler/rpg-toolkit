@@ -8,7 +8,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 )
 
 // GivingFeature is a feature whose use gives a rulebook status. Its use is
@@ -56,7 +55,7 @@ func (s *StepOfTheWind) StatusGiven() actions.EffectProfile {
 // whoever gives it.
 func (b *BardicInspiration) StatusGiven() actions.EffectProfile {
 	return actions.EffectProfile{To: actions.EffectOther, Status: &actions.StatusGiving{
-		ID: inspiredStatus, With: map[string]any{inspiredDie: conditions.InspiredDie},
+		ID: inspiredStatus, With: map[string]any{inspiredDie: BardicInspirationDie},
 	}}
 }
 

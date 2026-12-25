@@ -11,7 +11,6 @@ import (
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -49,7 +48,7 @@ func (s *BardicInspirationTestSuite) bard(uses int) *StubEntity {
 func (s *BardicInspirationTestSuite) TestItIsABonusActionNamedForThePlayer() {
 	s.Equal(coreCombat.ActionBonus, s.feature.ActionType())
 	s.Equal(refs.Features.BardicInspiration(), s.feature.Ref())
-	s.Equal(conditions.InspiredName, s.feature.Name())
+	s.Equal(BardicInspirationName, s.feature.Name())
 }
 
 // TestGrantSpendsAUseAndPublishesTheDie is #397's first done-when: the grant
@@ -121,7 +120,7 @@ func (s *BardicInspirationTestSuite) TestRoundTripsThroughJSON() {
 	loaded, err := LoadJSON(raw)
 	s.Require().NoError(err)
 	s.Equal(refs.Features.BardicInspiration().String(), loaded.Ref().String())
-	s.Equal(conditions.InspiredName, loaded.Name())
+	s.Equal(BardicInspirationName, loaded.Name())
 	s.Equal(coreCombat.ActionBonus, loaded.ActionType())
 }
 

@@ -13,7 +13,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core/combat"
 	dnd5eCombat "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
@@ -55,10 +54,16 @@ var rageAbility = namedAbility{
 	describe: describeRage,
 }
 
-// decodeRageParameters judges Rage's values strictly and returns the bindings
-// the raging status is built from.
-func decodeRageParameters(raw json.RawMessage) (conditions.RagingBindings, error) {
-	var none conditions.RagingBindings
+// rageBonus is Rage's damage bonus as written: Fixed, or nil for a bonus
+// read from the barbarian's level.
+type rageBonus struct {
+	Fixed *int
+}
+
+// decodeRageParameters judges Rage's values strictly and returns the damage
+// bonus the raging status is built from.
+func decodeRageParameters(raw json.RawMessage) (rageBonus, error) {
+	var none rageBonus
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return none, fmt.Errorf("rage requires parameters, for example {\"damage_bonus\": 2}")
 	}
@@ -77,25 +82,25 @@ func decodeRageParameters(raw json.RawMessage) (conditions.RagingBindings, error
 		if err := jsonv2.Unmarshal(written, &text); err != nil || text != rageByLevel {
 			return none, refuse
 		}
-		return conditions.RagingBindings{DamageBonus: conditions.RagingDamageBonus{BarbarianLevel: true}}, nil
+		return rageBonus{}, nil
 	}
 	var amount int
 	if err := jsonv2.Unmarshal(written, &amount); err != nil || amount < rageMinDamageBonus {
 		return none, refuse
 	}
-	return conditions.RagingBindings{DamageBonus: conditions.RagingDamageBonus{Fixed: &amount}}, nil
+	return rageBonus{Fixed: &amount}, nil
 }
 
 func describeRage(in *describeInput) (*actions.Definition, error) {
-	bindings, err := decodeRageParameters(in.parameters)
+	bonus, err := decodeRageParameters(in.parameters)
 	if err != nil {
 		return nil, err
 	}
 	description := (&Rage{}).Description()
-	if bindings.DamageBonus.Fixed != nil {
+	if bonus.Fixed != nil {
 		description = fmt.Sprintf("Enter a rage. While raging you add %d to the damage of melee weapon hits made with Strength, "+
 			"have advantage on Strength checks and saving throws, and resist bludgeoning, piercing and slashing damage.",
-			*bindings.DamageBonus.Fixed)
+			*bonus.Fixed)
 	}
 	return &actions.Definition{
 		Ref:         *refs.Features.Rage(),
@@ -107,7 +112,7 @@ func describeRage(in *describeInput) (*actions.Definition, error) {
 		},
 		Effect: &actions.EffectProfile{
 			To:     actions.EffectSelf,
-			Status: ragingFixed(bindings),
+			Status: ragingFixed(bonus.Fixed),
 		},
 	}, nil
 }
@@ -124,11 +129,11 @@ const (
 // is read: [Rage.Definition] gives it from [rageDamageBonus], and a by-level
 // description with no owner gives nothing (its Effect is not valid until the
 // level is read).
-func ragingFixed(bindings conditions.RagingBindings) *actions.StatusGiving {
-	if bindings.DamageBonus.Fixed == nil {
+func ragingFixed(fixed *int) *actions.StatusGiving {
+	if fixed == nil {
 		return nil
 	}
-	return ragingGiving(*bindings.DamageBonus.Fixed)
+	return ragingGiving(*fixed)
 }
 
 // ragingGiving is the raging status with its damage bonus.
