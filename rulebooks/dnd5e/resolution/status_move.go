@@ -101,18 +101,31 @@ type pendingSwing struct {
 
 // reactionChooser answers the opportunity attack's offer from the step's
 // [ReactionAttacks]: a swing takes it, no swing declines it, an ask will not
-// answer now. Any other offer made during the step is taken, the default
-// chooser of a creature nobody plays (decision Q5). It keeps the attack
-// each reactor named, for its swing.
+// answer now. Any other offer made during the step is the courier's
+// default ([courier.defaultAnswer]): a creature nobody plays takes it, and
+// a hero is ASKED, never answered for. It keeps the attack each
+// reactor named, for its swing.
 type reactionChooser struct {
 	reactions ReactionAttacks
 	attacks   map[string]combatActions.Definition
+	// fallback is the courier's default answer, set by [reactionChooser.on].
+	fallback func(string) (Answer, bool)
+}
+
+// on is r answering for c: what r does not decide falls back on c's
+// default answer.
+func (r *reactionChooser) on(c *courier) *reactionChooser {
+	r.fallback = c.defaultAnswer
+	return r
 }
 
 // Choose answers ask.
 func (r *reactionChooser) Choose(_ context.Context, ask Ask) (Answer, bool) {
 	if !ask.Offer.Ref.Equals(status.RefOf(opportunityAttackStatus)) {
-		return Take(""), true
+		if r.fallback == nil {
+			return Answer{}, false
+		}
+		return r.fallback(ask.Audience)
 	}
 	definition, answer := r.reactions.AttackFor(ask.Audience)
 	switch answer {
@@ -236,7 +249,7 @@ func (st *statusMove) react(ctx context.Context) (Step, error) {
 		if err != nil {
 			return nil, err
 		}
-		c.chooser = st.chooser
+		c.chooser = st.chooser.on(c)
 		h, err := c.hear(ctx, courierEvent{Holder: mover, Event: leaving, Parts: parts})
 		if err != nil {
 			return nil, err
@@ -255,7 +268,7 @@ func (st *statusMove) react(ctx context.Context) (Step, error) {
 			return nil, err
 		}
 		st.swings = nil
-		c.chooser = st.chooser
+		c.chooser = st.chooser.on(c)
 		c.makeAttack = st.carryAttack
 		_, err = c.hear(ctx, courierEvent{Holder: reactor, Event: left, Parts: parts})
 		c.makeAttack = nil
@@ -324,9 +337,10 @@ func (st *statusMove) carryAttack(_ context.Context, from heldSource, step statu
 
 // swing runs each of swings, in order, as an opportunity attack inside this
 // interaction, then goes on with then. An offer made during a swing is the
-// door's chooser's ([MovementInput.Chooser]); with none it is taken
-// (decision Q5). One it does not answer pauses the step inside the swing
-// ([statusMove.freezeSwing]).
+// door's chooser's ([MovementInput.Chooser]); with none it is the
+// courier's default ([courier.defaultAnswer]): a creature nobody plays
+// takes it and a hero is asked. One not answered pauses the step inside
+// the swing ([statusMove.freezeSwing]).
 func (st *statusMove) swing(swings []pendingSwing, then swingThen) Step {
 	one := swings[0]
 	return st.swingWith(st.strikeOf(one), swings, then)
@@ -334,13 +348,9 @@ func (st *statusMove) swing(swings []pendingSwing, then swingThen) Step {
 
 // strikeOf is one's swing, fresh, as an opportunity attack.
 func (st *statusMove) strikeOf(one pendingSwing) Machine {
-	var chooser StatusChooser = takeEveryOffer{}
-	if st.m.in.Chooser != nil {
-		chooser = st.m.in.Chooser
-	}
 	return NewStrike(&StrikeInput{
 		AttackerID: one.reactor, TargetID: one.target, Definition: st.chooser.attacks[one.reactor],
-		Opportunity: true, Chooser: chooser, Roller: st.m.in.Roller,
+		Opportunity: true, Chooser: st.m.in.Chooser, Roller: st.m.in.Roller,
 	})
 }
 
@@ -491,7 +501,7 @@ func (o *statusOpportunity) Start(_ context.Context, cast *Participants) (Step, 
 				}
 			}
 			c := cast.courier
-			c.chooser = st.chooser
+			c.chooser = st.chooser.on(c)
 			c.makeAttack = st.carryAttack
 			_, err := c.resume(ctx, f.Courier, o.answer)
 			c.makeAttack = nil

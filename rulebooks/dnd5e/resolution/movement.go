@@ -78,8 +78,8 @@ type MovementInput struct {
 	// Chooser answers, on the statuses path, an offer made during an
 	// opportunity attack's swing (a seated bystander's Warding Flare). One
 	// it does not answer pauses the step there, and [Resume] carries the
-	// swing and the step on. Nil takes every such offer, as a creature
-	// nobody plays does.
+	// swing and the step on. Nil leaves it to the default: a creature
+	// nobody plays takes it, and a hero is asked.
 	Chooser StatusChooser
 
 	// ForcedBy names the effect that is moving the mover against their will

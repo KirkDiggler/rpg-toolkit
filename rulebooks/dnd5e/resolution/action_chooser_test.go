@@ -72,7 +72,8 @@ func (s *WalkTestSuite) swingThroughTheDoor(chooser StatusChooser) (*Output, err
 //     lower d20, and its use is spent.
 //   - A chooser that declines: no pause, the first d20 stands, nothing is
 //     spent.
-//   - No chooser: the call pauses at the offer, as before.
+//   - No chooser: the skeleton is a creature nobody plays, so it takes its
+//     offer itself and is never posed (finding 15): the flare is spent.
 func (s *WalkTestSuite) TestTheActionDoorCarriesItsChooser() {
 	s.roller.faces = []int{18, 3, 5}
 	out, err := s.swingThroughTheDoor(takeEveryOffer{})
@@ -92,10 +93,12 @@ func (s *WalkTestSuite) TestTheActionDoorCarriesItsChooser() {
 	s.Equal(18, struck.Roll)
 	s.NotEqual(0, flareUses(out), "nothing is spent")
 
-	s.roller.faces = nil
+	s.roller.faces = []int{18, 3, 5}
 	out, err = s.swingThroughTheDoor(nil)
 	s.Require().NoError(err)
-	s.Require().NotNil(out.Posed, "with no chooser the offer pauses the call")
-	s.Equal(PauseStatusOffer, out.Posed.Kind)
-	s.Equal(walkSkeletonID, out.Posed.Ask.Audience)
+	s.Nil(out.Posed, "a monster is never posed: it takes its own offer")
+	struck, ok = out.Outcome.(StrikeOutcome)
+	s.Require().True(ok)
+	s.Equal(3, struck.Roll, "the flare taken keeps the lower die")
+	s.Equal(0, flareUses(out), "the flare is spent")
 }

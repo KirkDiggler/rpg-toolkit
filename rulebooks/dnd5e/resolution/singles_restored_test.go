@@ -216,18 +216,16 @@ func TestResolveBindsOneRollerToTheMachineAndTheStatus(t *testing.T) {
 }
 
 // TestAMonsterIsNeverPosed: a monster's check never pauses on its own
-// Guidance; it is refused as not offered (the legacy test also asked the
-// bus was torn down — a bus subject, dropped).
+// Guidance: a creature nobody plays answers with the default chooser,
+// which takes it (finding 15; the legacy test also asked the bus was torn
+// down — a bus subject, dropped).
 func (s *MonsterCheckTestSuite) TestAMonsterIsNeverPosed() {
 	guided := status.Data{ID: "guided", With: map[string]any{status.GiverHole: "cleric-1"}}
+	s.roller.pair = []int{2} // the guidance d4, thrown as a group of one
 	out, err := s.check(s.guard(guided), route(skills.Perception, 5))
-	if err != nil {
-		s.Require().ErrorIs(err, ErrNotOffered)
-		s.Contains(err.Error(), guardID)
-		s.Nil(out)
-		return
-	}
+	s.Require().NoError(err)
 	s.Nil(out.Posed, "a monster is never posed")
+	s.Equal(9, out.Result.Total, "3 + WIS 2 + trained 2 + the guidance's 2: the default chooser took it")
 }
 
 // TestACastPauseTellsItsConcentrationAtThePause, restored from adddf575

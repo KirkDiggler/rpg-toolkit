@@ -243,24 +243,29 @@ func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, 
 		ask.Offer.Choices = choicesOf(payable)
 		lone(&ask.Offer, payable)
 		ask.Offer.Die = c.offerDie(s.source(), payable)
+		var answer Answer
+		var ok bool
 		if c.chooser != nil {
-			if answer, ok := c.chooser.Choose(ctx, ask); ok {
-				chosen, err := chosenOffer(payable, answer)
-				if err != nil {
-					return nil, fmt.Errorf("%w: %s's %s", err, s.Holder, s.Status)
-				}
-				if answer.Taken() && cost != nil {
-					if err := payAtTheDoor(ctx, cost, c.cast); err != nil {
-						return nil, err
-					}
-				}
-				more, err := c.answerOffers(ctx, s.source(), payable, chosen, chooser, answer.Taken(), at)
-				if err != nil {
+			answer, ok = c.chooser.Choose(ctx, ask)
+		} else {
+			answer, ok = c.defaultAnswer(chooser)
+		}
+		if ok {
+			chosen, err := chosenOffer(payable, answer)
+			if err != nil {
+				return nil, fmt.Errorf("%w: %s's %s", err, s.Holder, s.Status)
+			}
+			if answer.Taken() && cost != nil {
+				if err := payAtTheDoor(ctx, cost, c.cast); err != nil {
 					return nil, err
 				}
-				out = append(out, more...)
-				continue
 			}
+			more, err := c.answerOffers(ctx, s.source(), payable, chosen, chooser, answer.Taken(), at)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, more...)
+			continue
 		}
 		if c.sealed > 0 {
 			// An offer met where the call cannot pause never refuses the
@@ -418,6 +423,18 @@ func lone(offer *Offer, offers []status.Offer) {
 	if offers[0].Says != "" {
 		offer.Description = offers[0].Says
 	}
+}
+
+// defaultAnswer is the answer of a creature nobody plays (courier plan
+// decision Q5), heard when the door hands in no chooser: a monster takes
+// every offer it can pay, and is never posed. Anyone else has none: their
+// offer pauses the call. A door's chooser stands in for it whole, a
+// [reactionChooser] falling back on it for what it does not decide.
+func (c *courier) defaultAnswer(chooser string) (Answer, bool) {
+	if _, monster := c.cast.monsters[chooser]; monster {
+		return Take(""), true
+	}
+	return Answer{}, false
 }
 
 // chosenOffer is the offer of offers a answers, read against the offers

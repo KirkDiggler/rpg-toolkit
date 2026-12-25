@@ -69,20 +69,20 @@ func (s *MoveStatusTestSuite) TestASeatedPlayersOfferInsideAnOpportunityAttackPa
 	}
 }
 
-// TestWithNoChooserASwingsOfferIsTaken: with no door's chooser the
-// hero's flare is taken for her, as a creature nobody plays, and the step
-// does not pause.
-func (s *MoveStatusTestSuite) TestWithNoChooserASwingsOfferIsTaken() {
+// TestWithNoChooserAHerosSwingOfferIsAsked: with no door's chooser the
+// hero's flare inside the ally's swing is ASKED of her, never taken for
+// her: the step pauses inside the swing (finding 9; a creature nobody
+// plays would take it).
+func (s *MoveStatusTestSuite) TestWithNoChooserAHerosSwingOfferIsAsked() {
 	flare := status.Data{ID: "warding_flare", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1}}
 	s.game = status.RulebookGame()
 	out, err := s.run(s.flaredStep(&facesRoller{faces: []int{16, 4, 1, 1, 1}}, nil),
 		s.fighting(heroID, 1, flare), s.fighting(allyID, 1), s.fighting(courierClericID, 1))
 	s.Require().NoError(err)
-	s.Nil(out.Posed)
-	moved := s.moved(out)
-	s.Require().Len(moved.Reactions, 1)
-	s.Equal(4, moved.Reactions[0].Struck.Roll, "taken: disadvantage")
-	s.Equal(spatial.Position{X: 5, Y: 1}, moved.To)
+	s.Require().NotNil(out.Posed, "the hero is asked")
+	s.Equal(heroID, out.Posed.Ask.Audience)
+	s.Equal(status.RefOf("warding_flare").String(), out.Posed.Ask.Offer.Ref.String())
+	s.Nil(out.Outcome, "nothing is settled for her")
 }
 
 // TestAStormOfferWithChoicesInsideAnOpportunityAttackPauses: the hero, a
@@ -142,11 +142,12 @@ func (s *MoveStatusTestSuite) TestAStormOfferWithChoicesInsideAnOpportunityAttac
 // ally's reach and the ally takes its opportunity attack. What the yes does
 // is a swing by the ally ([status.MakeAttack]), told as the ally's own
 // attack, so no taking is told ahead of it; the hero's Warding Flare, taken
-// inside that swing, imposes disadvantage and is told as taken.
+// inside that swing by the door's chooser, imposes disadvantage and is
+// told as taken.
 func (s *MoveStatusTestSuite) TestAnOpportunityAttackTakenTellsTheSwingAndNoTaking() {
 	flare := status.Data{ID: "warding_flare", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1}}
 	s.game = status.RulebookGame()
-	out, err := s.run(s.flaredStep(&facesRoller{faces: []int{16, 4, 1, 1, 1}}, nil),
+	out, err := s.run(s.flaredStep(&facesRoller{faces: []int{16, 4, 1, 1, 1}}, takeEveryOffer{}),
 		s.fighting(heroID, 1, flare), s.fighting(allyID, 1), s.fighting(courierClericID, 1))
 	s.Require().NoError(err)
 	s.Require().Len(s.moved(out).Reactions, 1, "the ally's swing is told as its own")
