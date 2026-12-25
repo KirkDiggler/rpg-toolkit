@@ -119,10 +119,12 @@ func (s *PlacesSuite) TestAPlaceWrittenWronglyIsRefusedWhereItIsWritten() {
 
 func (s *PlacesSuite) TestAConsequenceNamingNoPlaceIsRefused() {
 	s.Run("a row", func() {
-		requireRefusedAt(s.T(), s.refusals(s.gateSite("open_place: fire }", "open_place: pyre }")), "places", "open_place: pyre")
+		requireRefusedAt(s.T(), s.refusals(s.gateSite("open_place: fire }", "open_place: pyre }")),
+			"room.room.monsterBindings.gate-1.options[1].success[0].open_place", `"pyre" is not a place`)
 	})
 	s.Run("a state", func() {
-		requireRefusedAt(s.T(), s.refusals(s.gateSite("- { close_place: fire }", "- { close_place: pyre }")), "places", "close_place: pyre")
+		requireRefusedAt(s.T(), s.refusals(s.gateSite("- { close_place: fire }", "- { close_place: pyre }")),
+			"behaviorDefinitions.gate-writer.outcomes.admitted[2].close_place", `"pyre" is not a place`)
 	})
 }
 
@@ -170,6 +172,24 @@ func (s *PlacesSuite) TestAV2SitesPlacesCompile() {
 	}
 	s.Len(c.Field.Places[1].Cells, 2)
 	s.Equal("chilled", c.Field.Places[1].Holds)
+}
+
+func (s *PlacesSuite) TestAV2NamedPlaceNothingOpensIsRefused() {
+	src := s.tomb("", "")
+	src = strings.Replace(src, "  - { id: draught, cells: [[[1,1],[2,1]]], holds: chilled, opens: launch }\n",
+		"  - { id: draught, cells: [[[1,1],[2,1]]], holds: chilled, opens: named }\n", 1)
+	requireRefusedAt(s.T(), s.refusals(src), "places[1].opens", "no `open_place:`")
+}
+
+func (s *PlacesSuite) TestAV2RowNamesItsPlaceAtTheRow() {
+	skeleton := `  - { ref: "dnd5e:monsters:skeleton", at: [11,3], targeting: lowest-health }` + "\n"
+	row := func(place string) string {
+		return `  - { id: bones, ref: "dnd5e:monsters:skeleton", at: [11,3], targeting: lowest-health,` +
+			` options: [{ id: rattle, say: Rattle., success: [{ say: Clack., open_place: ` + place + ` }] }] }` + "\n"
+	}
+	c := loadSource(s.T(), s.tomb(skeleton, row("draught")))
+	s.Equal([]encounter.RowGrant{{Consequence: encounter.Consequence{OpenPlace: "draught"}}}, monsterNamed(s.T(), c, "bones").Options[0].Grants)
+	requireRefusedAt(s.T(), s.refusals(s.tomb(skeleton, row("gale"))), "place[8].options[0].success[0].open_place", `"gale" is not a place`)
 }
 
 func (s *PlacesSuite) TestAV2PlaceIsRefusedWhereItIsWritten() {

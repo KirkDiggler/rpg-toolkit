@@ -865,8 +865,8 @@ func stateOutcomesOf(
 				}
 				continue
 			case c.OpenPlace != "" || c.ClosePlace != "":
-				// WHETHER THE PLACE IS LISTED is the compile's last word
-				// ([checkPlaceNames]); here it is lowered as written.
+				// WHETHER THE PLACE IS LISTED is the grammar's question, at
+				// this path ([grammar.statePlaces]); here it is lowered.
 				out[state] = append(out[state], encounter.Consequence{OpenPlace: c.OpenPlace, ClosePlace: c.ClosePlace})
 				continue
 			case c.Give == nil:

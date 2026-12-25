@@ -86,7 +86,7 @@ func (s *PlacesSuite) TestALaunchPlaceStandsFromTheStart() {
 	s.True(enc.PlaceStands(plSmoke), "the smoke stands from the start")
 	s.False(enc.PlaceStands(plFire), "the pit stands only when named")
 	area := enc.sightAreas[plSmoke]
-	s.Equal(SightArea{ID: plSmoke, SourceID: plSmoke, Name: "Chapel smoke", Ref: "dnd5e:conditions:heavily-obscured", Told: "Chapel smoke",
+	s.Equal(SightArea{ID: plSmoke, SourceKind: AreaSourcePlace, SourceID: plSmoke, Name: "Chapel smoke", Ref: "dnd5e:conditions:heavily-obscured", Told: "Chapel smoke",
 		Cells: canonicalCells([]spatial.Position{enc.field.cellAt(spatial.Position{X: 7, Y: 1}), enc.field.cellAt(spatial.Position{X: 8, Y: 2})})}, area)
 	s.True(enc.inSightArea(area, enc.field.cellAt(spatial.Position{X: 7, Y: 1})))
 	s.False(enc.inSightArea(area, enc.field.cellAt(spatial.Position{X: 1, Y: 1})), "alice is not in the smoke")
@@ -255,4 +255,35 @@ func (s *PlacesSuite) TestThePlacesSurviveTheSavedForm() {
 	p, ok := loaded.Place(plFire)
 	s.Require().True(ok)
 	s.Equal(s.places()[1], p)
+}
+
+// A place and a caster of one id are two owners: closing the place never
+// ends the caster's cloud, and the caster's ending never closes the place.
+func (s *PlacesSuite) TestAPlaceAndACasterOfOneIDOwnTheirOwnAreas() {
+	in := s.setup(nil)
+	in.Field.Places[1].ID = string(soGuard)
+	in.Members[1].Options[1].Grants[0].Consequence.OpenPlace = string(soGuard)
+	in.Members[1].Options[2].Grants[0].Consequence.ClosePlace = string(soGuard)
+	in.Field.Props[0].Options[0].Grants[0].Consequence.OpenPlace = string(soGuard)
+	enc, err := NewEncounter(in)
+	s.Require().NoError(err)
+	cloud := &SightAreaInput{ID: string(soGuard) + "/concentration", SourceID: string(soGuard), Cells: []spatial.Position{{X: 9, Y: 4}}}
+
+	s.Require().NoError(enc.AddSightArea(cloud))
+	s.Require().NoError(enc.OpenPlace(&OpenPlaceInput{Place: string(soGuard)}))
+	closed, err := enc.ClosePlace(&ClosePlaceInput{Place: string(soGuard)})
+	s.Require().NoError(err)
+	s.True(closed)
+	s.Contains(enc.sightAreas, cloud.ID, "closing the place left the guard's cloud standing")
+	s.Equal(AreaSourceMember, enc.sightAreas[cloud.ID].SourceKind, "an input of no kind is a member's")
+
+	s.Require().NoError(enc.OpenPlace(&OpenPlaceInput{Place: string(soGuard)}))
+	removed, err := enc.RemoveSightArea(&RemoveSightAreaInput{SourceID: string(soGuard)})
+	s.Require().NoError(err)
+	s.True(removed)
+	s.NotContains(enc.sightAreas, cloud.ID)
+	s.True(enc.PlaceStands(string(soGuard)), "the guard's ending left the place standing")
+
+	_, err = enc.RemoveSightArea(&RemoveSightAreaInput{SourceKind: "weather", SourceID: string(soGuard)})
+	s.ErrorIs(err, ErrInvalidData, "an owner of no kind is refused")
 }

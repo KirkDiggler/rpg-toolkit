@@ -5,7 +5,6 @@ package dungeonspec
 
 import (
 	"fmt"
-	"reflect"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -178,72 +177,57 @@ func placeInputsOf(places []PlaceWords, cellsOf func(i int) []spatial.Position, 
 	return out
 }
 
-// checkPlaceNames is the compile's last word on places: every `open_place:`
-// and `close_place:` anywhere in the compiled site names a listed place, and
-// every place that opens when named is opened by something. Every
-// consequence of the site is found by one walk of the compiled form, so a
-// new place a consequence may sit cannot be missed.
-func checkPlaceNames(c *Compiled) error {
-	listed := make(map[string]int, len(c.Field.Places))
-	for i, p := range c.Field.Places {
-		listed[p.ID] = i
+// placeNamed judges one `open_place:` or `close_place:` at the path that
+// writes it: the place is one of the site's. An opening is remembered for
+// [grammar.placesOpenedCheck]. An empty name is no word written.
+func (g *grammar) placeNamed(at, place string, opens bool) {
+	if place == "" {
+		return
 	}
-	opened := map[string]bool{}
-	var errs []FieldError
-	eachConsequence(reflect.ValueOf(c).Elem(), func(q encounter.Consequence) {
-		for _, named := range []struct{ word, id string }{{"open_place", q.OpenPlace}, {"close_place", q.ClosePlace}} {
-			if named.id == "" {
-				continue
-			}
-			if _, ok := listed[named.id]; !ok {
-				errs = append(errs, FieldError{Path: "places", Message: fmt.Sprintf("`%s: %s` names no place of this site", named.word, named.id)})
-			}
-		}
-		if q.OpenPlace != "" {
-			opened[q.OpenPlace] = true
-		}
-	})
-	for i, p := range c.Field.Places {
-		if p.Opens == encounter.PlaceOpensWhenNamed && !opened[p.ID] {
-			errs = append(errs, FieldError{Path: fmt.Sprintf("places[%d].opens", i),
-				Message: fmt.Sprintf("place %q opens when named, and no `open_place:` names it", p.ID)})
-		}
+	if !g.placeIDs[place] {
+		g.fail(at, "%q is not a place of this site's `places:`", place)
+		return
 	}
-	if len(errs) > 0 {
-		return &ValidationError{Errors: errs}
+	if opens {
+		if g.placesOpened == nil {
+			g.placesOpened = map[string]bool{}
+		}
+		g.placesOpened[place] = true
 	}
-	return nil
 }
 
-// consequenceType is [encounter.Consequence]'s type, for the walk.
-var consequenceType = reflect.TypeOf(encounter.Consequence{})
-
-// eachConsequence visits every [encounter.Consequence] held anywhere in v:
-// struct fields, slices, maps and pointers, walked to the bottom.
-func eachConsequence(v reflect.Value, visit func(encounter.Consequence)) {
-	switch v.Kind() {
-	case reflect.Pointer, reflect.Interface:
-		if !v.IsNil() {
-			eachConsequence(v.Elem(), visit)
-		}
-	case reflect.Struct:
-		if v.Type() == consequenceType {
-			visit(v.Interface().(encounter.Consequence))
-			return
-		}
-		for i := 0; i < v.NumField(); i++ {
-			if v.Type().Field(i).IsExported() {
-				eachConsequence(v.Field(i), visit)
-			}
-		}
-	case reflect.Slice, reflect.Array:
-		for i := 0; i < v.Len(); i++ {
-			eachConsequence(v.Index(i), visit)
-		}
-	case reflect.Map:
-		iter := v.MapRange()
-		for iter.Next() {
-			eachConsequence(iter.Value(), visit)
+// placesOpenedCheck refuses, at places[i].opens, a place that opens when
+// named and that no row or state opens: a place nothing can ever stand.
+// Run after every line and state has been judged.
+func (g *grammar) placesOpenedCheck(places []PlaceWords) {
+	for i, p := range places {
+		if p.ID != "" && p.Opens == string(encounter.PlaceOpensWhenNamed) && !g.placesOpened[p.ID] {
+			g.fail(fmt.Sprintf("places[%d].opens", i), "place %q opens when named, and no `open_place:` names it", p.ID)
 		}
 	}
+}
+
+// statePlaces judges every state outcome's `open_place:` and `close_place:`
+// at its own path, behaviorDefinitions.<id>.outcomes.<state>[i].
+func (g *grammar) statePlaces(defs map[string]BehaviorDefinitionSpec) {
+	for _, id := range sortedKeys(defs) {
+		for _, state := range sortedKeys(defs[id].Outcomes) {
+			for i, c := range defs[id].Outcomes[state] {
+				at := fmt.Sprintf("behaviorDefinitions.%s.outcomes.%s[%d]", id, state, i)
+				g.placeNamed(at+".open_place", c.OpenPlace, true)
+				g.placeNamed(at+".close_place", c.ClosePlace, false)
+			}
+		}
+	}
+}
+
+// placeIDsIn is the ids the places declare.
+func placeIDsIn(places []PlaceWords) map[string]bool {
+	out := make(map[string]bool, len(places))
+	for _, p := range places {
+		if p.ID != "" {
+			out[p.ID] = true
+		}
+	}
+	return out
 }

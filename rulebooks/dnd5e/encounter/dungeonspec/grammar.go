@@ -392,6 +392,12 @@ type grammar struct {
 	// name it does not have.
 	regionIDs map[string]bool
 	intelIDs  map[string]bool
+	// placeIDs is what a row's `open_place:` and `close_place:` may name
+	// (places.go): the site's places, set before the lines are judged.
+	// placesOpened is every place a row or a state opens, gathered as they
+	// are judged, for [grammar.placesOpenedCheck].
+	placeIDs     map[string]bool
+	placesOpened map[string]bool
 	// statusIDs is what a row's `apply_status:` may name (rpg-project#1024):
 	// the site's declared statuses. Nil is none declared, and every
 	// `apply_status:` is refused — a status the site does not carry cannot
@@ -1026,6 +1032,8 @@ func (g *grammar) rowPassage(at string, row AnswerSpec, isProp bool) {
 	if row.ApplyStatus != nil {
 		g.applyStatus(at+".apply_status", *row.ApplyStatus, isProp)
 	}
+	g.placeNamed(at+".open_place", row.OpenPlace, true)
+	g.placeNamed(at+".close_place", row.ClosePlace, false)
 	if row.Tells != "" && g.intelIDs != nil && !g.intelIDs[row.Tells] {
 		g.fail(at+".tells", "%q is not an intel record of this site", row.Tells)
 	}

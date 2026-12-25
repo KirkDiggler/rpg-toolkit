@@ -71,7 +71,7 @@ func (s *FootprintSuite) TestALaneCrossesWhenItsRayTouchesACell() {
 
 // The saved form keeps the cells, and loads them back as they were.
 func (s *FootprintSuite) TestTheCellsSurviveTheSavedForm() {
-	area := SightArea{ID: "a", SourceID: "b", Name: "Smoke", Ref: "smoke", Told: "In smoke",
+	area := SightArea{ID: "a", SourceKind: AreaSourceMember, SourceID: "b", Name: "Smoke", Ref: "smoke", Told: "In smoke",
 		Cells: cellsWithin(s.grid, spatial.Position{X: 4, Y: 4}, 5)}
 	data := sightAreasDataFrom(map[string]SightArea{"a": area})
 	s.Require().NoError(validateSightAreasData(data))

@@ -115,6 +115,8 @@ func Validate(spec *Spec) []FieldError {
 	})
 	// A lock's key names a holdable prop this document places (rpg-project#1492).
 	v.g.propIDs = placedProps(spec)
+	// The places a row may open or close, known before any line is judged.
+	v.g.placeIDs = placeIDsIn(placeWordsOf(spec.Places))
 	if v.geometryUsable() {
 		// SCENERY FIRST inside the geometry block: everything below asks
 		// what is floor, and scenery is half the answer (rpg-project#360).
@@ -149,6 +151,8 @@ func Validate(spec *Spec) []FieldError {
 		v.endings()
 		v.scenarios()
 		v.concealment()
+		// LAST: every line has been judged, so every opening is known.
+		v.g.placesOpenedCheck(placeWordsOf(spec.Places))
 	}
 	return v.errs
 }

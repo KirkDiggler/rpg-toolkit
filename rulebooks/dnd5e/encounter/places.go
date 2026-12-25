@@ -157,7 +157,7 @@ func (f *field) place(id string) (PlaceInput, bool) {
 // placeArea is the runtime area an open place stands as: its id and source
 // the place's id, told by its name under the status it holds.
 func (f *field) placeArea(p PlaceInput) SightArea {
-	return SightArea{ID: p.ID, SourceID: p.ID, Name: p.Name, Ref: p.Ref, Told: p.Name, Cells: slices.Clone(f.placeCells[p.ID])}
+	return SightArea{ID: p.ID, SourceKind: AreaSourcePlace, SourceID: p.ID, Name: p.Name, Ref: p.Ref, Told: p.Name, Cells: slices.Clone(f.placeCells[p.ID])}
 }
 
 // launchAreas is the runtime areas of the places that stand from the start,
@@ -224,8 +224,8 @@ func (e *Encounter) PlaceStands(id string) bool {
 	if _, ok := e.field.place(id); !ok {
 		return false
 	}
-	_, open := e.sightAreas[id]
-	return open
+	a, open := e.sightAreas[id]
+	return open && a.SourceKind == AreaSourcePlace
 }
 
 // OpenPlaceInput names the authored place to open.
@@ -250,7 +250,7 @@ func (e *Encounter) OpenPlace(in *OpenPlaceInput) error {
 		return fmt.Errorf("open place %q: %w", in.Place, ErrNoPlace)
 	}
 	a := e.field.placeArea(p)
-	return e.AddSightArea(&SightAreaInput{ID: a.ID, SourceID: a.SourceID, Name: a.Name, Ref: a.Ref, Told: a.Told, Cells: a.Cells})
+	return e.AddSightArea(&SightAreaInput{ID: a.ID, SourceKind: AreaSourcePlace, SourceID: a.SourceID, Name: a.Name, Ref: a.Ref, Told: a.Told, Cells: a.Cells})
 }
 
 // ClosePlaceInput names the authored place to close and why.
@@ -275,7 +275,7 @@ func (e *Encounter) ClosePlace(in *ClosePlaceInput) (closed bool, err error) {
 	if _, ok := e.field.place(in.Place); !ok {
 		return false, fmt.Errorf("close place %q: %w", in.Place, ErrNoPlace)
 	}
-	return e.RemoveSightArea(&RemoveSightAreaInput{SourceID: in.Place, Reason: in.Reason})
+	return e.RemoveSightArea(&RemoveSightAreaInput{SourceKind: AreaSourcePlace, SourceID: in.Place, Reason: in.Reason})
 }
 
 // TakeDuePlaces hands the host every place a machine's state opened or

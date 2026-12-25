@@ -15,15 +15,21 @@ import (
 // sight and that its occupants are told of. Its footprint is a set of cells:
 // a cast's radius is turned into its cells when it opens, and an author's
 // place names its cells outright, so there is one shape to ask membership
-// and crossing of. SourceID is opaque to encounter and lets its owner remove
-// the area when the effect ends. Whether it veils sight, and how far each
+// and crossing of. SourceKind and SourceID name the area's owner — a member
+// (a caster) or an authored place — and let that owner remove the area when
+// the effect ends; SourceID is opaque to encounter. A place and a member of
+// one id are two owners, so the areas of one are never the other's to
+// remove. The area's own ID is still one namespace: the host's veil answer
+// and the occupant events name an area by it. Whether it veils sight, and how far each
 // observer sees through it, is not stored here: it is asked each refresh
 // ([Veils]).
 type SightArea struct {
-	ID       string
-	SourceID string
-	Name     string
-	Ref      string
+	ID string
+	// SourceKind is what kind of thing owns the area; never empty here.
+	SourceKind AreaSourceKind
+	SourceID   string
+	Name       string
+	Ref        string
 	// Cells is the area's footprint, sorted and without repeats: the cells a
 	// member stands in to be inside it and a sight lane crosses to cross it.
 	Cells []spatial.Position
@@ -34,10 +40,12 @@ type SightArea struct {
 
 // SightAreaData is a [SightArea] as the encounter's blob saves it.
 type SightAreaData struct {
-	ID       string
-	SourceID string
-	Name     string
-	Ref      string
+	ID string
+	// SourceKind is [SightArea.SourceKind]. Empty loads as a member.
+	SourceKind AreaSourceKind `json:",omitempty"`
+	SourceID   string
+	Name       string
+	Ref        string
 	// Cells is the footprint, in the order [SightArea.Cells] keeps it.
 	Cells []PositionData
 	Told  string
@@ -49,10 +57,12 @@ type SightAreaData struct {
 // distance from Center is within RadiusFeet (by [FeetPerCell], the reach
 // sight uses) when the area opens. Only the cells are kept.
 type SightAreaInput struct {
-	ID       string
-	SourceID string
-	Name     string
-	Ref      string
+	ID string
+	// SourceKind is what kind of thing owns the area; empty is a member.
+	SourceKind AreaSourceKind
+	SourceID   string
+	Name       string
+	Ref        string
 	// Cells is the footprint written as cells. Repeats are kept once.
 	Cells []spatial.Position
 	// Center and RadiusFeet are the footprint written as a circle.
@@ -67,7 +77,8 @@ func (in *SightAreaInput) area(grid spatial.Grid) (SightArea, error) {
 	if in == nil {
 		return SightArea{}, fmt.Errorf("sight area: %w", ErrNilInput)
 	}
-	if in.ID == "" || in.SourceID == "" {
+	kind, ok := in.SourceKind.normal()
+	if in.ID == "" || in.SourceID == "" || !ok {
 		return SightArea{}, fmt.Errorf("sight area: invalid identity: %w", ErrInvalidData)
 	}
 	if in.Told != "" && in.Ref == "" {
@@ -92,7 +103,30 @@ func (in *SightAreaInput) area(grid spatial.Grid) (SightArea, error) {
 	if len(cells) == 0 {
 		return SightArea{}, fmt.Errorf("sight area %q: no cells: %w", in.ID, ErrInvalidData)
 	}
-	return SightArea{ID: in.ID, SourceID: in.SourceID, Name: in.Name, Ref: in.Ref, Cells: cells, Told: in.Told}, nil
+	return SightArea{ID: in.ID, SourceKind: kind, SourceID: in.SourceID, Name: in.Name, Ref: in.Ref, Cells: cells, Told: in.Told}, nil
+}
+
+// AreaSourceKind is what kind of thing owns a [SightArea].
+type AreaSourceKind string
+
+const (
+	// AreaSourceMember is an area a member owns: a caster's cloud. The empty
+	// kind on an input is this one.
+	AreaSourceMember AreaSourceKind = "member"
+	// AreaSourcePlace is an area an authored place owns (places.go).
+	AreaSourcePlace AreaSourceKind = "place"
+)
+
+// normal is the kind, the empty one read as a member, and whether it is one
+// of the kinds.
+func (k AreaSourceKind) normal() (AreaSourceKind, bool) {
+	switch k {
+	case "", AreaSourceMember:
+		return AreaSourceMember, true
+	case AreaSourcePlace:
+		return AreaSourcePlace, true
+	}
+	return k, false
 }
 
 // cellsWithin is the cells a circle of radiusFeet around center holds: every
@@ -142,7 +176,7 @@ func (a SightArea) holdsCell(cell spatial.Position) bool {
 // sameSightArea is whether two areas are the same in every field, cells
 // included.
 func sameSightArea(a, b SightArea) bool {
-	return a.ID == b.ID && a.SourceID == b.SourceID && a.Name == b.Name && a.Ref == b.Ref && a.Told == b.Told &&
+	return a.ID == b.ID && a.SourceKind == b.SourceKind && a.SourceID == b.SourceID && a.Name == b.Name && a.Ref == b.Ref && a.Told == b.Told &&
 		slices.Equal(a.Cells, b.Cells)
 }
 
@@ -182,6 +216,10 @@ func (e *Encounter) AddSightArea(in *SightAreaInput) error {
 
 // RemoveSightAreaInput names the source whose areas end and why.
 type RemoveSightAreaInput struct {
+	// SourceKind is what kind of thing the source is; empty is a member. Only
+	// that kind's areas end: a member's removal never ends a place's area of
+	// the same id, nor the reverse.
+	SourceKind AreaSourceKind
 	// SourceID is the source whose every runtime area ends.
 	SourceID string
 	// Reason is the word every member the ended area held is told it ended
@@ -205,10 +243,14 @@ func (e *Encounter) RemoveSightArea(in *RemoveSightAreaInput) (removed bool, err
 	if in == nil {
 		return false, fmt.Errorf("remove sight area: %w", ErrNilInput)
 	}
+	kind, ok := in.SourceKind.normal()
+	if !ok {
+		return false, fmt.Errorf("remove sight area: source kind %q: %w", in.SourceKind, ErrInvalidData)
+	}
 	before := e.copySightAreas()
 	after := e.copySightAreas()
 	for id, a := range after {
-		if a.SourceID == in.SourceID {
+		if a.SourceKind == kind && a.SourceID == in.SourceID {
 			delete(after, id)
 			removed = true
 		}
@@ -284,7 +326,7 @@ func sightAreasDataFrom(in map[string]SightArea) []SightAreaData {
 		for i, c := range a.Cells {
 			cells[i] = PositionData{X: c.X, Y: c.Y}
 		}
-		out = append(out, SightAreaData{ID: a.ID, SourceID: a.SourceID, Name: a.Name, Ref: a.Ref, Told: a.Told, Cells: cells})
+		out = append(out, SightAreaData{ID: a.ID, SourceKind: a.SourceKind, SourceID: a.SourceID, Name: a.Name, Ref: a.Ref, Told: a.Told, Cells: cells})
 	}
 	return out
 }
@@ -295,7 +337,9 @@ func sightAreasFromData(in []SightAreaData) map[string]SightArea {
 		for i, c := range d.Cells {
 			cells[i] = spatial.Position{X: c.X, Y: c.Y}
 		}
-		out[d.ID] = SightArea{ID: d.ID, SourceID: d.SourceID, Name: d.Name, Ref: d.Ref, Told: d.Told, Cells: canonicalCells(cells)}
+		kind, _ := d.SourceKind.normal()
+		a := SightArea{ID: d.ID, SourceKind: kind, SourceID: d.SourceID, Name: d.Name, Ref: d.Ref, Told: d.Told, Cells: canonicalCells(cells)}
+		out[a.ID] = a
 	}
 	return out
 }
@@ -321,7 +365,7 @@ func areaCrosses(a SightArea, from, to spatial.Position, grid spatial.Grid) bool
 func validateSightAreasData(in []SightAreaData) error {
 	seen := make(map[string]bool, len(in))
 	for _, d := range in {
-		if d.ID == "" || d.SourceID == "" || len(d.Cells) == 0 {
+		if _, ok := d.SourceKind.normal(); d.ID == "" || d.SourceID == "" || len(d.Cells) == 0 || !ok {
 			return fmt.Errorf("invalid sight area %q: %w", d.ID, ErrInvalidData)
 		}
 		for _, c := range d.Cells {

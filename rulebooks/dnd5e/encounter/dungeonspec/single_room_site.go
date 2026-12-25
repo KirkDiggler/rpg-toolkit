@@ -364,6 +364,7 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	declared := intelRecords(s.Intel, concealments, add)
 	things := &heldThings{props: roomProps(gp), arrives: propsThatArrive(gp), by: map[string]string{}}
 	g.intelIDs, g.regionIDs = declared, regionIDsOf(s)
+	g.placeIDs = placeIDsIn(roomPlaceWords(s.Places))
 	g.statusIDs = statusesDeclared(s.Statuses, s.conditions, add)
 	items := customItemsDeclared(s.CustomItems, g.statusIDs, add)
 	for i, m := range g.members.all {
@@ -445,6 +446,10 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	// (single_room_doors.go). Last, because a door is about a PLACED thing
 	// rather than about the cast, and nothing above it depends on one.
 	doorBindingValues(gp, g, add)
+	// AND THE PLACES' NAMES: a state's own, then, every line and state judged,
+	// a place nothing opens.
+	g.statePlaces(s.BehaviorDefinitions)
+	g.placesOpenedCheck(roomPlaceWords(s.Places))
 }
 
 // sortedBindingIDs orders the orders blocks' ids, for [sortedKeys]' reason.

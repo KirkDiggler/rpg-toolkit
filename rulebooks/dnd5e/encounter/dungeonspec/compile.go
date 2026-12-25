@@ -572,9 +572,6 @@ func Compile(spec *Spec) (Compiled, error) {
 		Factions:           field.Factions,
 		Dispositions:       field.Dispositions,
 	}
-	if err := checkPlaceNames(&out); err != nil {
-		return Compiled{}, err
-	}
 	return out, nil
 }
 

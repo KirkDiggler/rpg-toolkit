@@ -429,9 +429,6 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 		// AND THE TABLES, each seat read off the minted placement.
 		GameTables: gameTablesOf(spec.Games, spec.GameTables, monsters, statuses),
 	}
-	if err := checkPlaceNames(&out); err != nil {
-		return Compiled{}, err
-	}
 	return out, nil
 }
 
