@@ -42,7 +42,7 @@ type SequenceOutcome struct {
 	From int
 
 	// Unswung is how many declared steps never happened because the target
-	// went down, and zero when the whole script ran.
+	// or the attacker went down, and zero when the whole script ran.
 	//
 	// A FIELD RATHER THAN AN INFERENCE. Without it, a two-step sequence that
 	// stopped after one blow is indistinguishable from a one-step sequence
@@ -50,7 +50,25 @@ type SequenceOutcome struct {
 	// would have to go back to the definition and subtract — a reconstruction,
 	// and reconstructions lie.
 	Unswung int
+
+	// Stopped is why the script stopped short: [SequenceTargetDown] or
+	// [SequenceAttackerDown]; empty when every declared step was swung (or
+	// the sequence paused, which is not stopping).
+	Stopped SequenceStop
 }
+
+// SequenceStop is why a sequence stopped before its last declared step.
+type SequenceStop string
+
+const (
+	// SequenceTargetDown is a sequence whose target went down: there is
+	// nothing left to swing at.
+	SequenceTargetDown SequenceStop = "target_down"
+	// SequenceAttackerDown is a sequence whose attacker went down between
+	// swings (a retaliation felled it): a creature that is down does not
+	// swing.
+	SequenceAttackerDown SequenceStop = "attacker_down"
+)
 
 func (SequenceOutcome) isOutcome() {}
 
@@ -210,6 +228,10 @@ type sequenceMachine struct {
 	// concentration checks and breaks from; nil off the statuses path.
 	courier *courier
 
+	// attacker is the attacker's live sheet, which the stop rule reads
+	// between steps as it reads the target's.
+	attacker combat.Member
+
 	// target is the live sheet the stop rule reads between steps.
 	//
 	// A [combat.Member] because asking whether somebody is still up is a
@@ -252,6 +274,11 @@ func (m *sequenceMachine) Start(ctx context.Context, cast *Participants) (Step, 
 		return nil, err
 	}
 	m.target = target
+	attacker, err := combatantFor(cast, m.attackerID)
+	if err != nil {
+		return nil, err
+	}
+	m.attacker = attacker
 	m.courier = cast.courier
 	// Only what settles in this call: a resumed sequence reports from the
 	// swing it paused on, because the swings before it were already told.
@@ -309,9 +336,22 @@ func (m *sequenceMachine) resolveStep(index int) Step {
 			// Asked HERE rather than at Start because the answer changes with
 			// every blow, and asked of the live sheet because that is where
 			// the damage just landed.
-			if index+1 < len(m.steps) && combat.IsDown(m.target) {
-				m.outcome.Unswung = len(m.steps) - (index + 1)
-				return Done{Outcome: m.outcome}, nil
+			//
+			// And a downed ATTACKER ends it: a creature that is down does not
+			// swing. A retaliation taken against a blow (Wrath of the Storm)
+			// can fell the attacker between its swings, and the swings it has
+			// left are then neither made nor rolled.
+			if index+1 < len(m.steps) {
+				switch {
+				case combat.IsDown(m.target):
+					m.outcome.Stopped = SequenceTargetDown
+				case combat.IsDown(m.attacker):
+					m.outcome.Stopped = SequenceAttackerDown
+				}
+				if m.outcome.Stopped != "" {
+					m.outcome.Unswung = len(m.steps) - (index + 1)
+					return Done{Outcome: m.outcome}, nil
+				}
 			}
 
 			return m.resolveStep(index + 1), nil

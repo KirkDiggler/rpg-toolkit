@@ -122,3 +122,44 @@ func (s *OfferSettlesFirstTestSuite) TestARetaliationOnTheResumeLeadsWhatTheResu
 	s.Require().Len(resumed.DirtyMonsters, 1)
 	s.Zero(resumed.DirtyMonsters[0].HitPoints, "the storm fells the wolf")
 }
+
+// TestARetaliationThatFellsTheAttackerStopsItsSequence: the wolf's first
+// claw hits and the hero takes Wrath; the wolf, on one hit point, fails
+// its save and falls. Its second claw is neither made nor rolled (the
+// script's next d20 is left), and the outcome says why it stopped: the
+// attacker went down, one swing unswung.
+func (s *OfferSettlesFirstTestSuite) TestARetaliationThatFellsTheAttackerStopsItsSequence() {
+	multiattack := func(roller *sequenceRoller) Machine {
+		machine, err := NewAction(&ActionInput{
+			Definition: twoClawSequence, AttackerID: wolfID, TargetID: heroID,
+			Components: []combatActions.Definition{twoClawSequence, claw("1d6")}, Roller: roller,
+		})
+		s.Require().NoError(err)
+		return machine
+	}
+	paused, err := s.frailWolfStrikesHero(s.wrathFirst(), multiattack(&sequenceRoller{singles: []int{15, 15}, pair: []int{6}}))
+	s.Require().NoError(err)
+	s.Require().NotNil(paused.Posed, "Wrath asks on the first claw")
+
+	hero := s.wrathFirst()
+	for _, sheet := range paused.DirtyCharacters {
+		if sheet.ID == heroID {
+			hero = sheet
+		}
+	}
+	roller := &sequenceRoller{singles: []int{4, 15, 15}, pair: []int{4, 5, 6}}
+	m, err := Resume(&ResumeInput{Pause: *paused.Posed, Answer: Take(stormThunder), Roller: roller})
+	s.Require().NoError(err)
+	resumed, err := s.frailWolfStrikesHero(hero, m)
+	s.Require().NoError(err)
+	s.Require().Nil(resumed.Posed)
+	s.Require().Len(resumed.DirtyMonsters, 1)
+	s.Zero(resumed.DirtyMonsters[0].HitPoints, "the storm fells the wolf")
+
+	seq, ok := resumed.Outcome.(SequenceOutcome)
+	s.Require().True(ok, "%T", resumed.Outcome)
+	s.Require().Len(seq.Steps, 1, "only the continued first claw")
+	s.Equal(1, seq.Unswung)
+	s.Equal(SequenceAttackerDown, seq.Stopped)
+	s.Equal([]int{15, 15}, roller.singles, "the second claw's d20 is never rolled")
+}

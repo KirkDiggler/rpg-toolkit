@@ -187,6 +187,7 @@ func TestAMissDoesNotEndASequence(t *testing.T) {
 	require.False(t, sequence.Steps[0].Strike.Hit)
 	require.True(t, sequence.Steps[1].Strike.Hit)
 	require.Zero(t, sequence.Unswung, "nothing was cancelled, so nothing is reported as cancelled")
+	require.Empty(t, sequence.Stopped)
 }
 
 // TestADownedTargetEndsASequence is the other half, and the roller is the
@@ -208,6 +209,7 @@ func TestADownedTargetEndsASequence(t *testing.T) {
 	require.Equal(t, 8, sequence.Steps[0].Strike.Damage, "1d6+2 rolled 6, against four hit points")
 	require.Equal(t, 1, sequence.Unswung,
 		"the swing that never came is reported, not left to be reconstructed")
+	require.Equal(t, SequenceTargetDown, sequence.Stopped, "and why it never came")
 	require.Empty(t, roller.pairs, "no second d20 was ever asked for")
 }
 
