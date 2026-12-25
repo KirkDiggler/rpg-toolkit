@@ -58,39 +58,120 @@ var _ encounter.Announcer = announcerSeam{}
 func (a announcerSeam) Announce(
 	ctx context.Context, enc *encounter.Encounter, crossed []encounter.Boundary,
 ) error {
+	hearings := hearingsOf(crossed)
+	for i, h := range hearings {
+		paused, err := a.hear(ctx, enc, h, restOf(hearings[i+1:]))
+		if err != nil {
+			return err
+		}
+		// A HEARING THAT PAUSED holds its window ([boundaryLanding] posed
+		// it, with the hearings after it as its rest) and the rest of its
+		// own crossings, frozen in its pause: the encounter is told so, and
+		// keeps an [encounter.PauseBoundary] until the window is answered
+		// ([Manager.answerBoundary]). Answering nil here would drop the
+		// hearing's own save.
+		if paused {
+			return fmt.Errorf("announce: %w", encounter.ErrAnnouncePaused)
+		}
+	}
+	return nil
+}
 
+// hearing is one courier boundary an Announce call makes: the crossings and
+// lapses up to and including one world round, which is heard after them
+// ([resolution.BoundaryInput].WorldRound), or the crossings after the last
+// round. A count an authored place held that ran out is not a lapse the
+// courier hears: the place is closed ([Manager.closePlace]) before the
+// hearing of its round.
+type hearing struct {
+	// boundaries are the encounter's own, in order, as a pause's story keeps
+	// them.
+	boundaries []encounter.Boundary
+	crossings  []encounter.Boundary
+	lapses     []resolution.Lapse
+	places     []string
+	worldRound bool
+}
+
+// hearingsOf cuts one Announce call's boundaries after each world round
+// ([encounter.WorldRoundPassed]): the encounter sends each round's lapses
+// just before it, so each hearing is "what crossed and lapsed, then the
+// round". The crossings after the last round are a hearing of their own.
+func hearingsOf(crossed []encounter.Boundary) []hearing {
+	var out []hearing
+	var h hearing
+	for _, b := range crossed {
+		h.boundaries = append(h.boundaries, b)
+		switch {
+		case b.Kind == encounter.WorldRoundPassed:
+			h.worldRound = true
+			out = append(out, h)
+			h = hearing{}
+		case b.Kind == encounter.StatusLapsed && b.Place != "":
+			h.places = append(h.places, b.Place)
+		case b.Kind == encounter.StatusLapsed:
+			// A LAPSE IS NOT A CROSSING: resolution refuses an unknown kind
+			// in Crossed, a refused verb is never saved, and the timer would
+			// fire and fail again on every later raise.
+			h.lapses = append(h.lapses, resolution.Lapse{
+				Member: string(b.Subject), ApplicationID: b.Application, CountName: b.Count, Cause: b.Cause,
+			})
+		default:
+			h.crossings = append(h.crossings, b)
+		}
+	}
+	if len(h.boundaries) > 0 {
+		out = append(out, h)
+	}
+	return out
+}
+
+// restOf is the encounter's boundaries of the hearings left, in order.
+func restOf(hearings []hearing) []encounter.Boundary {
+	var out []encounter.Boundary
+	for _, h := range hearings {
+		out = append(out, h.boundaries...)
+	}
+	return out
+}
+
+// hear is one hearing ([hearing]): the places whose count ran out are
+// closed, and then, unless there is nothing to hear, the crossings, lapses
+// and round are one courier boundary, landed on the encounter that crossed
+// them. A round is heard only when a standing place has an occupant outside
+// a fight ([roundHeard]); a hearing with no crossing, no lapse and no round
+// to hear makes no call. paused is whether the hearing stopped on an offer.
+func (a announcerSeam) hear(ctx context.Context, enc *encounter.Encounter, h hearing, rest []encounter.Boundary) (bool, error) {
+	for _, place := range h.places {
+		if err := a.m.closePlace(ctx, a.scope, place); err != nil {
+			return false, fmt.Errorf("announce: %w", err)
+		}
+	}
+	// A ROUND ALONE, with nothing held at any place, has nobody to hear it:
+	// asked before the roster is read, as most rounds are.
+	if len(h.crossings) == 0 && len(h.lapses) == 0 && len(a.scope.data.Places) == 0 {
+		return false, nil
+	}
 	roster, err := enc.Members()
 	if err != nil {
-		return fmt.Errorf("announce: %w", translate(err))
+		return false, fmt.Errorf("announce: %w", translate(err))
 	}
-
-	cast, passed, err := a.boundaryCastPassing(ctx, roster)
-	if err != nil {
-		return fmt.Errorf("announce: %w", err)
-	}
-
 	// Carry the live clock membership, including combatants whose first turn
 	// has not arrived. Resolution owns granting their normal reaction budget.
 	combatTurns, err := combatTurnsOf(enc, roster)
 	if err != nil {
-		return fmt.Errorf("announce: %w", err)
+		return false, fmt.Errorf("announce: %w", err)
 	}
-	// A LAPSE IS NOT A CROSSING: resolution refuses an unknown kind in
-	// Crossed, a refused verb is never saved, and the timer would fire and
-	// fail again on every later raise. Lapses go in their own list.
-	var crossings []encounter.Boundary
-	var lapses []resolution.Lapse
-	for _, b := range crossed {
-		if b.Kind == encounter.StatusLapsed {
-			lapses = append(lapses, resolution.Lapse{
-				Member: string(b.Subject), ApplicationID: b.Application, CountName: b.Count, Cause: b.Cause,
-			})
-			continue
-		}
-		crossings = append(crossings, b)
+	worldRound := h.worldRound && roundHeard(enc, a.scope.data, roster, combatTurns)
+	if len(h.crossings) == 0 && len(h.lapses) == 0 && !worldRound {
+		return false, nil
+	}
+	cast, passed, err := a.boundaryCastPassing(ctx, roster)
+	if err != nil {
+		return false, fmt.Errorf("announce: %w", err)
 	}
 	machine, err := resolution.NewBoundary(&resolution.BoundaryInput{
-		Crossed: crossings, Lapses: lapses, CombatTurns: combatTurns,
+		Crossed: h.crossings, Lapses: h.lapses, CombatTurns: combatTurns, WorldRound: worldRound,
 		// The session's dice, as a strike hands them: a status that asks its
 		// holder for a save at each turn's end is rolled here. A failed die
 		// comes back as the resolution's error, as it does for a strike; the
@@ -101,23 +182,22 @@ func (a announcerSeam) Announce(
 		Chooser: a.m.statusChooser(a.scope),
 	})
 	if err != nil {
-		return fmt.Errorf("announce: %w", err)
+		return false, fmt.Errorf("announce: %w", err)
 	}
 
 	// THE VERB'S OWN ENCOUNTER, lent: resolution reads it rather than
 	// loading a second one from its data (rpg-project#753, T12).
-	lent := enc
 	// WHO THE BOUNDARY PASSED OVER is named to the courier ([reachOf]): a
 	// reach through one is let go of and told to the host's log, never a
 	// refusal of time passing.
 	out, err := a.m.resolve(ctx, a.scope, resolutionAsk{
-		Live:         lent,
+		Live:         enc,
 		Participants: cast,
 		Machine:      machine,
 		NotHandedIn:  reachOf(holdersOf(nil, cast, placesOf(a.scope.data)), passed),
 	})
 	if err != nil {
-		return fmt.Errorf("announce: %w", translateResolution(err))
+		return false, fmt.Errorf("announce: %w", translateResolution(err))
 	}
 	a.m.logReachDropped("boundary", out.ReachDropped)
 
@@ -127,18 +207,31 @@ func (a announcerSeam) Announce(
 	// encounter's own verb (ruling E6), each with the subject of the crossing
 	// it belongs to ([boundaryConcentration]). The landing tells the boundary's
 	// saves and endings after this record step.
-	if _, err := a.m.land(ctx, a.scope, out, boundaryLanding(a.scope, enc, crossed, out)); err != nil {
-		return err
+	if _, err := a.m.land(ctx, a.scope, out, boundaryLanding(a.scope, enc, h.boundaries, rest, out)); err != nil {
+		return false, err
 	}
-	// A HEARING THAT PAUSED holds its window ([boundaryLanding] posed it) and
-	// the rest of the crossings it was handed, frozen in its pause: the
-	// encounter is told so, and keeps an [encounter.PauseBoundary] until the
-	// window is answered ([Manager.answerBoundary]). Answering nil here would
-	// drop the hearing's own save.
-	if out.Posed != nil {
-		return fmt.Errorf("announce: %w", encounter.ErrAnnouncePaused)
+	return out.Posed != nil, nil
+}
+
+// roundHeard is whether a world round has anyone to hear it: a member
+// outside a fight standing in a place that holds something. Nobody else
+// can, so a round with no such occupant is not sent, and a long rest in an
+// empty room makes no courier call per round.
+func roundHeard(enc *encounter.Encounter, data *SessionData, roster []encounter.Member, combatTurns map[string]int) bool {
+	if len(data.Places) == 0 {
+		return false
 	}
-	return nil
+	for _, member := range roster {
+		if _, fighting := combatTurns[string(member.ID)]; fighting {
+			continue
+		}
+		for _, place := range enc.PlacesAt(member.ID) {
+			if len(data.Places[place]) > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // combatTurnsOf is every member of roster on a fight's clock, with its
@@ -164,7 +257,9 @@ func combatTurnsOf(enc *encounter.Encounter, roster []encounter.Member) (map[str
 // crossing's subject its share of the concentration, and Window poses the
 // hearing's pause, when there is one, as a boundary window that keeps the
 // crossings.
-func boundaryLanding(scope *writeScope, live *encounter.Encounter, crossed []encounter.Boundary, out *resolution.Output) *landing {
+func boundaryLanding(
+	scope *writeScope, live *encounter.Encounter, crossed, rest []encounter.Boundary, out *resolution.Output,
+) *landing {
 	l := &landing{
 		Live: live,
 		Record: func(enc *encounter.Encounter, told concentration) error {
@@ -178,7 +273,8 @@ func boundaryLanding(scope *writeScope, live *encounter.Encounter, crossed []enc
 	}
 	if out.Posed != nil {
 		pause := *out.Posed
-		story := windowStory{Kind: storyBoundary, Crossed: append([]encounter.Boundary(nil), crossed...)}
+		story := windowStory{Kind: storyBoundary, Crossed: append([]encounter.Boundary(nil), crossed...),
+			Rest: append([]encounter.Boundary(nil), rest...)}
 		l.Window = func(enc *encounter.Encounter) error {
 			if _, err := openWindow(enc, scope, pause, story); err != nil && !errors.Is(err, errNoWindow) {
 				return err

@@ -108,7 +108,7 @@ func placeRefusals(dungeon *dungeonspec.Compiled, world map[string]json.RawMessa
 		at := fmt.Sprintf("places[%d].holds", i)
 		if !game.Has(place.Holds) {
 			out = append(out, StatusRefusal{StatusID: place.Holds, Path: at, Message: fmt.Sprintf(
-				"place %q holds %q, and this game has no status by that name", place.ID, place.Holds)})
+				"place %q holds %q, and there is no status named %q in the rulebook or the world list", place.ID, place.Holds, place.Holds)})
 			continue
 		}
 		forPlaces, err := game.ForPlaces(place.Holds)

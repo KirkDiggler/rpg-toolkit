@@ -150,6 +150,12 @@ type windowStory struct {
 	// its share of the concentration ([boundaryConcentration]).
 	Crossed []encounter.Boundary `json:"crossed,omitempty"`
 
+	// Rest is what the same Announce call handed after the paused hearing
+	// ([hearingsOf]): the later world rounds and the crossings after them,
+	// heard once the paused hearing finishes, so no round's lapses are lost
+	// to a pause before them.
+	Rest []encounter.Boundary `json:"rest,omitempty"`
+
 	// ActID is the id of the act the window answers, `<verb>:<id>`
 	// (rpg-project#627, Law 2): the walk or swing it interrupted.
 	// [Manager.React] reopens it, so the answer's beats carry the trigger's

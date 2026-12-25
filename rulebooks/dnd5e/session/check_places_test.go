@@ -63,7 +63,7 @@ func (s *CheckPlacesSuite) TestAPlaceHoldingAStatusTheGameLacksIsRefused() {
 			"  - { id: pit, region: hall, holds: burning, opens: launch }\n")
 	s.Equal([]session.StatusRefusal{{
 		StatusID: "burning", Path: "places[1].holds",
-		Message: `place "pit" holds "burning", and this game has no status by that name`,
+		Message: `place "pit" holds "burning", and there is no status named "burning" in the rulebook or the world list`,
 	}}, s.check(raw))
 }
 

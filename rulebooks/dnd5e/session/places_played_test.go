@@ -5,10 +5,13 @@ package session_test
 
 import (
 	"context"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -122,7 +125,7 @@ func (s *PlacesPlayedSuite) TestALeverOpensTheCloudAndALineClosesItAcrossARestar
 	s.Require().NoError(s.scene.say("alice", "guard-1", "clear-air"))
 	s.NotContains(s.areas(), "Cloud", "the line closed the cloud")
 	s.Empty(s.held("cloud"), "and it holds nothing")
-	s.NotContains(s.scene.sess.byID["sess"].PlaceUntil, "cloud", "its count is gone")
+	s.Empty(s.placeCounts("cloud"), "its count is stopped")
 	s.Contains(s.areas(), "Smoke", "the smoke is untouched")
 
 	s.scene.manager()
@@ -140,13 +143,73 @@ func (s *PlacesPlayedSuite) TestTheCloudClosesWhenItsTwoRoundsRunOut() {
 	s.Contains(s.areas(), "Smoke", "the smoke has no count of its own")
 }
 
-// Catches world rounds outside a fight that the places stop following.
-func (s *PlacesPlayedSuite) TestWorldRoundsOutsideAFightAreHeardAtThePlaces() {
-	before := s.scene.sess.byID["sess"].WorldRoundHeard
-	s.wait()
-	s.wait()
+// placeCounts is every count the saved run holds for the place.
+func (s *PlacesPlayedSuite) placeCounts(place string) []encounter.StatusLapseData {
+	var out []encounter.StatusLapseData
+	for _, l := range s.scene.encs.byID["sess"].Lapses {
+		if l.Place == place {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// Catches a place's count kept anywhere but the encounter, or armed with
+// the wrong length.
+func (s *PlacesPlayedSuite) TestTheCloudsCountIsTheEncountersAndNamesThePlace() {
+	s.pull()
+	counts := s.placeCounts("cloud")
+	s.Require().Len(counts, 1, "the place holds its own count")
 	enc, err := s.scene.mgr.LoadWorldForTest(context.Background(), "sess")
 	s.Require().NoError(err)
-	s.Equal(enc.WorldRound(), s.scene.sess.byID["sess"].WorldRoundHeard, "every round the world reached is heard")
-	s.Greater(s.scene.sess.byID["sess"].WorldRoundHeard, before)
+	s.Equal(uint64(enc.WorldRound()+2), counts[0].At, "due two world rounds on")
+	s.Empty(counts[0].Member, "held by the place, not a member")
+}
+
+// Catches a world round sent to the courier when nobody stands in a place
+// (a long rest in an empty room would be a call per round), and one not
+// sent when somebody does.
+func (s *PlacesPlayedSuite) TestARoundIsHeardOnlyWhenAPlaceHasAnOccupant() {
+	heard, err := s.scene.mgr.RoundHeardForTest(context.Background(), "sess")
+	s.Require().NoError(err)
+	s.False(heard, "the smoke stands, but nobody is in it")
+
+	s.launchWithSmokeOn("{ r: 11, q: [[-5, -4]] }")
+	heard, err = s.scene.mgr.RoundHeardForTest(context.Background(), "sess")
+	s.Require().NoError(err)
+	s.True(heard, "the party stands in the smoke")
+}
+
+// launchWithSmokeOn launches the site afresh with the smoke on cells.
+func (s *PlacesPlayedSuite) launchWithSmokeOn(cells string) {
+	s.T().Helper()
+	s.scene.sess, s.scene.encs = newFakeSessions(), newFakeEncounters()
+	s.scene.manager()
+	compiled, err := dungeonspec.Load([]byte(givenSiteText(s.T(),
+		"\nroom:\n", strings.Replace(placesWritten, "{ r: 12, q: [[-9, -8]] }", cells, 1),
+		"          - id: search\n", leverWritten,
+		"      - id: hand-key\n", clearWritten)))
+	s.Require().NoError(err)
+	_, err = s.scene.mgr.Launch(context.Background(), &session.LaunchInput{
+		Session: "sess", DungeonKey: "gift-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
+	})
+	s.Require().NoError(err)
+}
+
+// Measures a short rest's cost with the party standing in a place against
+// one with nobody in any: every round of the rest is a courier call in the
+// first, none in the second. Logged, not pinned: a time is no assertion.
+func (s *PlacesPlayedSuite) TestAShortRestsCostWithAnOccupiedPlace() {
+	rest := func() time.Duration {
+		start := time.Now()
+		_, err := s.scene.mgr.Rest(context.Background(), &session.RestInput{
+			Session: "sess", Kind: session.RestShort, Resters: []session.Rester{{Member: "alice"}, {Member: "bob"}},
+		})
+		s.Require().NoError(err)
+		return time.Since(start)
+	}
+	empty := rest()
+	s.launchWithSmokeOn("{ r: 11, q: [[-5, -4]] }")
+	occupied := rest()
+	s.T().Logf("short rest: %v with nobody in a place, %v with the party in the smoke", empty, occupied)
 }

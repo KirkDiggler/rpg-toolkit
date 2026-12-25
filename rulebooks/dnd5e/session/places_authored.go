@@ -16,10 +16,10 @@ import (
 // places_authored.go: an author's places (rpg-project#1932, B3). A site's
 // `places:` are the encounter's (where each is, whether it stands) and the
 // courier's (what it holds and what that does); the session carries each
-// change to both, the courier first, and keeps the one thing the host
-// counts: a place's own `until` ([SessionData.PlaceUntil]) and the world
-// rounds the places have heard ([SessionData.WorldRoundHeard]). No rule is
-// here: when a place hurts who stands in it is its status's own words.
+// change to both, the courier first. A place's own `until` is armed on the
+// encounter as a member's count is, and the world's rounds reach the places
+// through the announcer ([announcerSeam.hear]). No rule is here: when a
+// place hurts who stands in it is its status's own words.
 
 // placeLink is the link an authored place holds its status under.
 func placeLink(place string) string { return "place:" + place }
@@ -97,9 +97,6 @@ func (m *Manager) givePlace(ctx context.Context, scope *writeScope, id string) e
 	if !ok {
 		return fmt.Errorf("open place %q: no such place in this site: %w", id, ErrInvalidWorld)
 	}
-	if !placesListen(scope.data) {
-		scope.data.WorldRoundHeard = scope.enc.WorldRound()
-	}
 	in, err := m.placeInteraction(ctx, scope, id)
 	if err != nil {
 		return fmt.Errorf("open place %q: %w", id, err)
@@ -120,11 +117,15 @@ func (m *Manager) givePlace(ctx context.Context, scope *writeScope, id string) e
 	if _, err := m.land(ctx, scope, out.Resolved, &landing{Live: scope.enc}); err != nil {
 		return fmt.Errorf("open place %q: %w", id, err)
 	}
+	// THE PLACE'S OWN COUNT is the encounter's, as a member's is: it ticks
+	// with the world's rounds, in a fight and out, and its lapse names the
+	// place ([announcerSeam.hear] closes it).
 	if place.UntilRounds > 0 {
-		if scope.data.PlaceUntil == nil {
-			scope.data.PlaceUntil = map[string]int{}
+		if err := scope.enc.ArmStatusLapse(&encounter.ArmStatusLapseInput{
+			Place: id, Status: place.Holds, Application: placeLink(id), Count: status.CountRounds, Rounds: place.UntilRounds,
+		}); err != nil {
+			return fmt.Errorf("open place %q: %w", id, translate(err))
 		}
-		scope.data.PlaceUntil[id] = scope.enc.WorldRound() + place.UntilRounds
 	}
 	scope.touched = true
 	return nil
@@ -172,9 +173,11 @@ func (m *Manager) closePlace(ctx context.Context, scope *writeScope, id string) 
 }
 
 // endPlace closes an authored place's standing on the encounter, told with
-// reason, and forgets its count. A place not standing is an answer.
+// reason, and stops its count ([placeLink] is the count's application). A place not standing is an answer.
 func endPlace(scope *writeScope, id, reason string) error {
-	delete(scope.data.PlaceUntil, id)
+	if err := scope.enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{Application: placeLink(id)}); err != nil {
+		return translate(err)
+	}
 	closed, err := scope.enc.ClosePlace(&encounter.ClosePlaceInput{Place: id, Reason: reason})
 	if err != nil {
 		return translate(err)
@@ -217,86 +220,4 @@ func (m *Manager) landDuePlaces(ctx context.Context, scope *writeScope) error {
 		changes[i] = d.Change
 	}
 	return m.landPlaceChanges(ctx, scope, changes)
-}
-
-// passWorldRounds passes every world round the encounter's clock reached
-// since the places last heard ([SessionData.WorldRoundHeard]) to them, one
-// boundary per round ([resolution.BoundaryInput].WorldRound): first a place
-// whose count ran out by that round is closed, then the round is heard at
-// every place still holding something, by whoever stands in it outside a
-// fight. The lapses of the round were already heard when the clock raised
-// them ([announcerSeam.Announce]), so a once-a-round marker that ran out lets
-// the round in. While no place listens ([placesListen]) nothing is asked and
-// nothing written.
-//
-// Errors: a closing's, or the boundary's refusal or landing.
-func (m *Manager) passWorldRounds(ctx context.Context, scope *writeScope) error {
-	now := scope.enc.WorldRound()
-	for scope.data.WorldRoundHeard < now {
-		if !placesListen(scope.data) {
-			return nil
-		}
-		round := scope.data.WorldRoundHeard + 1
-		for _, id := range sortedKeys(scope.data.PlaceUntil) {
-			if scope.data.PlaceUntil[id] <= round {
-				if err := m.closePlace(ctx, scope, id); err != nil {
-					return err
-				}
-			}
-		}
-		if len(scope.data.Places) > 0 {
-			if err := m.hearWorldRound(ctx, scope); err != nil {
-				return fmt.Errorf("world round %d: %w", round, err)
-			}
-		}
-		scope.data.WorldRoundHeard = round
-		scope.touched = true
-	}
-	return nil
-}
-
-// placesListen is whether any place hears the world's rounds: one holds
-// something, or a count runs. While none does the rounds are not followed
-// and nothing is written; a place that starts listening hears from the
-// round it began ([Manager.givePlace]).
-func placesListen(data *SessionData) bool {
-	return len(data.Places) > 0 || len(data.PlaceUntil) > 0
-}
-
-// hearWorldRound is one world round heard at the places: a boundary that
-// crosses nothing and lapses nothing ([resolution.NewBoundary]), with the
-// fight's members named so the courier passes them over. It cannot pause:
-// an offer met there is passed over.
-func (m *Manager) hearWorldRound(ctx context.Context, scope *writeScope) error {
-	roster, err := scope.enc.Members()
-	if err != nil {
-		return translate(err)
-	}
-	combatTurns, err := combatTurnsOf(scope.enc, roster)
-	if err != nil {
-		return err
-	}
-	machine, err := resolution.NewBoundary(&resolution.BoundaryInput{
-		WorldRound: true, CombatTurns: combatTurns,
-		Roller:  &diceSeam{roller: m.dice},
-		Chooser: m.statusChooser(scope),
-	})
-	if err != nil {
-		return err
-	}
-	seam := announcerSeam{m: m, scope: scope}
-	cast, passed, err := seam.boundaryCastPassing(ctx, roster)
-	if err != nil {
-		return err
-	}
-	out, err := m.resolve(ctx, scope, resolutionAsk{
-		Live: scope.enc, Participants: cast, Machine: machine,
-		NotHandedIn: reachOf(holdersOf(nil, cast, placesOf(scope.data)), passed),
-	})
-	if err != nil {
-		return translateResolution(err)
-	}
-	m.logReachDropped("world round", out.ReachDropped)
-	_, err = m.land(ctx, scope, out, boundaryLanding(scope, scope.enc, nil, out))
-	return err
 }

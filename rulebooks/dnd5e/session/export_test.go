@@ -31,6 +31,29 @@ func (m *Manager) LoadWorldForTest(ctx context.Context, sessionID string) (*enco
 	return m.loadWorld(ctx, data)
 }
 
+// RoundHeardForTest is whether a world round raised now would be heard at
+// the session's places ([roundHeard]): a member outside a fight stands in a
+// place that holds something.
+func (m *Manager) RoundHeardForTest(ctx context.Context, sessionID string) (bool, error) {
+	data, err := m.loadSessionData(ctx, sessionID)
+	if err != nil {
+		return false, err
+	}
+	enc, err := m.loadWorld(ctx, data)
+	if err != nil {
+		return false, err
+	}
+	roster, err := enc.Members()
+	if err != nil {
+		return false, err
+	}
+	combatTurns, err := combatTurnsOf(enc, roster)
+	if err != nil {
+		return false, err
+	}
+	return roundHeard(enc, data, roster, combatTurns), nil
+}
+
 // OpenWorldAsAVerbForTest opens a session's world the way a write verb does
 // ([Manager.openForWrite]) and returns its encounter, so the session's own
 // announcer answers what the test does to it. It exists because a relocation

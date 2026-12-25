@@ -305,7 +305,7 @@ func (m *Manager) answerWindow(
 		// hearing that finished lets the last answer resume the encounter
 		// ([Manager.continueAfterLastAnswer]), which hands it every
 		// announcement made after the paused one.
-		l = boundaryLanding(scope, nil, w.Story.Crossed, out)
+		l = boundaryLanding(scope, nil, w.Story.Crossed, w.Story.Rest, out)
 	case storyStep:
 		var windows []encounter.PausedWindow
 		l, windows, err = m.stepLanding(scope, nil, w.Story, out)
@@ -318,6 +318,15 @@ func (m *Manager) answerWindow(
 	if !posed {
 		story := w.Story
 		l.Continue = func(*encounter.Encounter) error {
+			// THE REST OF THE ANNOUNCE CALL the paused hearing stood in
+			// ([windowStory.Rest]) is heard now, before anything resumes;
+			// a hearing in it that pauses again poses its own window.
+			if story.Kind == storyBoundary && len(story.Rest) > 0 {
+				err := announcerSeam{m: m, scope: scope}.Announce(ctx, scope.enc, story.Rest)
+				if err != nil && !errors.Is(err, encounter.ErrAnnouncePaused) {
+					return err
+				}
+			}
 			// THE MOVER IS DOWN AND THERE IS NOTHING LEFT TO REACT TO. The
 			// remaining windows on the step are declined on their audiences'
 			// behalf — the ledger allows By == Audience — because a swing at
