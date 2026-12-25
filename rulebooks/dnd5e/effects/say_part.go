@@ -209,6 +209,8 @@ func sayCannot(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
 			said = append(said, "cannot act")
 		case TakenNotice:
 			said = append(said, "notices nothing")
+		case TakenSee:
+			said = append(said, "cannot see")
 		case TakenSpeak:
 			said = append(said, "cannot speak")
 		default:

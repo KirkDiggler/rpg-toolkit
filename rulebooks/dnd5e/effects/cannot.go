@@ -42,6 +42,12 @@ const (
 	// SightFeet and PassivePerception, while the encounter decides who catches
 	// the words of a spoken line.
 	TakenNotice Taken = "notice"
+	// TakenSee takes away seeing (blinded): its holder still notices, and
+	// perceives without sight as far as its blindsight reaches. The
+	// statuses path reads it (status.CanSee, SheetRead.SightFeet); no
+	// condition reader here does, so on this path it is held and said and
+	// changes nothing.
+	TakenSee Taken = "see"
 	// TakenSpeak takes away speaking: its holder cannot say a line and cannot
 	// answer one.
 	TakenSpeak Taken = "speak"
@@ -53,6 +59,7 @@ var takenWords = map[Taken]string{
 	TakenMove:   "move",
 	TakenAct:    "act",
 	TakenNotice: "notice",
+	TakenSee:    "see",
 	TakenSpeak:  "speak",
 }
 

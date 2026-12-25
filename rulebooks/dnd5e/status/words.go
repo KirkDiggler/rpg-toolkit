@@ -328,6 +328,7 @@ var table = []entry{
 		{word: "move", label: "cannot move by its own will", to: "move"},
 		{word: "act", label: "cannot act", to: "act"},
 		{word: "notice", label: "notices nothing", to: "notice"},
+		{word: "see", label: "cannot see", to: "see"},
 		{word: "speak", label: "cannot speak", to: "speak"},
 	}},
 	// body_does and drawn_on take an id and no when: they are in force while held.

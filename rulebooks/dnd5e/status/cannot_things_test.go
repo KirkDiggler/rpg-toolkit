@@ -50,7 +50,7 @@ func (s *statusSuite) TestCannotIsRefusedByItsSentenceNowListingFourThings() {
 	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "asleep", Status: json.RawMessage(sleeperDoc)})
 	s.Require().NoError(err, "the same word with the four things compiles")
 	for name, tc := range map[string]struct{ what, says string }{
-		"unknown": {`["fly"]`, `status: not a status this engine can run: changes[0].cannot[0]: "fly" is not one of: "move", "act", "notice", "speak"`},
+		"unknown": {`["fly"]`, `status: not a status this engine can run: changes[0].cannot[0]: "fly" is not one of: "move", "act", "notice", "see", "speak"`},
 		"twice":   {`["speak","speak"]`, `status: not a status this engine can run: changes[0].cannot[1]: "speak" is listed twice`},
 	} {
 		s.Run(name, func() {

@@ -150,7 +150,7 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 		check: s.change(status.Effect{On: subjects(status.MaxHitPoints), Do: []status.Do{status.Bonus{Amount: 2}}})}
 	c["change/initiative"] = compileStatusWordCase{doc: compileStatusDoc(`{"initiative":1}`, ""),
 		check: s.change(status.Effect{On: subjects(status.Initiative), Do: []status.Do{status.Bonus{Amount: 1}}})}
-	for _, w := range []string{"move", "act", "notice", "speak"} {
+	for _, w := range []string{"move", "act", "notice", "see", "speak"} {
 		c["change/cannot="+w] = compileStatusWordCase{doc: compileStatusDoc(fmt.Sprintf(`{"cannot":[%q]}`, w), ""),
 			check: s.change(status.Effect{On: subjects(status.Can), Do: []status.Do{status.Cannot{What: []effects.Value{effects.Value(w)}}}})}
 	}
