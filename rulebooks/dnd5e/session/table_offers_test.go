@@ -207,7 +207,7 @@ func TestNoStepCarriesOffers(t *testing.T) {
 func (s *tableScene) captureStreams(acts session.ActStream, record session.RecordStream) {
 	s.t.Helper()
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
 		Record: record, Acts: session.Told(acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: s.turnDriver(), Sessions: s.sess, Encounters: s.encs, Characters: s.chars,

@@ -25,7 +25,7 @@ func speechOfferScene(t *testing.T, actor *character.Data, fight bool, prop *enc
 	t.Helper()
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
 	chars := newFakeCharacters(actor, armedFighter("bob"))
-	mgr, err := session.NewManager(&session.Config{
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters, Characters: chars,
@@ -52,6 +52,7 @@ func speechOfferScene(t *testing.T, actor *character.Data, fight bool, prop *enc
 		world.Field.Props = []encounter.PropInput{*prop}
 	}
 	launchScene(t, mgr, world)
+	lookAgainLive(t, mgr, chars, sessions, "sess")
 	if fight {
 		authorTurnClock(t, encounters, "sess", []string{"alice", "bob"}, 0)
 	}

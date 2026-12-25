@@ -334,8 +334,10 @@ func (s *TradeTestSuite) TestTradingBeatsProduceNoAct() {
 // TestNilActStreamRefused: a manager without an act stream is refused at
 // construction, naming the field.
 func (s *ManagerTestSuite) TestNilActStreamRefused() {
-	_, err := session.NewManager(&session.Config{
-		Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: testCharacters(),
+	characters := testCharacters()
+	sessions := newFakeSessions()
+	_, err := session.NewManager(&session.Config{StatusesLive: true,
+		Sessions: sessions, Encounters: newFakeEncounters(), Characters: characters,
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		Record: session.DiscardRecord{}, Dice: testDice{}, PresentationIDs: testPresentationIDs{}, TurnDriver: session.Pass{},
 	})

@@ -77,10 +77,12 @@ func TestMoveMedian_KeepGarrison10k(t *testing.T) {
 	var assessments, attached, counted int
 	count := session.CountParticipationAttachesForTest(t)
 	for range launches {
-		mgr, err := session.NewManager(&session.Config{
+		characters := newFakeCharacters(talkingFighter("alice"))
+		sessions := newFakeSessions()
+		mgr, err := session.NewManager(&session.Config{StatusesLive: true,
 			Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 			PresentationIDs: testPresentationIDs{}, Dice: &castleDice{d20s: []int{10}}, TurnDriver: session.Driver(),
-			Sessions: newFakeSessions(), Encounters: jsonEncounters{newFakeEncounters()}, Characters: newFakeCharacters(talkingFighter("alice")),
+			Sessions: sessions, Encounters: jsonEncounters{newFakeEncounters()}, Characters: characters,
 		})
 		if err != nil {
 			t.Fatal(err)
