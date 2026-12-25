@@ -6,6 +6,7 @@ package session
 import (
 	"fmt"
 	"maps"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -59,4 +60,24 @@ func freeStatuses() []status.Data {
 		givings = append(givings, classes.StatusRef{ID: free.ID, With: free.With})
 	}
 	return givenStatuses(givings)
+}
+
+// onStatusesInternal strips the stored sheets of run to their statuses, as
+// the flip leaves them (the internal twin of allOnStatuses): each character
+// holds no condition and the free reactions as statuses when it does not hold
+// them yet; each monster holds no condition (a monster is minted holding its
+// statuses). A ported internal suite calls it after its launch with statuses
+// live.
+func onStatusesInternal(chars map[string]*character.Data, sessions *strikeSessions, run string) {
+	for _, sheet := range chars {
+		sheet.Conditions = nil
+		for _, free := range freeStatuses() {
+			if !slices.ContainsFunc(sheet.Statuses, func(held status.Data) bool { return held.ID == free.ID }) {
+				sheet.Statuses = append(sheet.Statuses, free)
+			}
+		}
+	}
+	for i := range sessions.byID[run].NPCs {
+		sessions.byID[run].NPCs[i].Conditions = nil
+	}
 }

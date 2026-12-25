@@ -89,7 +89,7 @@ func (s *LandSuite) SetupTest() {
 		probe: s.probe,
 		saved: map[string]int{},
 	}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
 		Sessions: s.sessions, Encounters: &probedEncounters{strikeEncounters: s.encounters, probe: s.probe},
 		Characters: s.characters,
@@ -107,6 +107,7 @@ func (s *LandSuite) SetupTest() {
 	sc.Party = []sceneSeat{seatAt("fighter", 2, 0)}
 	sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("goblin", refs.Monsters.Goblin().String(), 3, 0)}
 	launchScene(s.T(), mgr, sc)
+	onStatusesInternal(s.characters.byID, s.sessions, "sess")
 
 	s.scope, err = s.mgr.openForChange(ctx, "recheck", "sess")
 	s.Require().NoError(err)
@@ -276,24 +277,34 @@ func (s *LandSuite) TestCountAtANonSiteOriginNamesTheDifferentRefusal() {
 func (s *LandSuite) TestScaleInBatchCannotWriteBackAnEndedBenefit() {
 	ctx := context.Background()
 	const keeper, receiver = "goblin", "fighter"
+	drunk := json.RawMessage(`{"name":"Drunk","kept_by":"giver","changes":[{"disadvantage":"saves"}],` +
+		`"maintenance":[{"ends_on":"rest"},{"rounds_halve_when_given":"coffee"}],"again":"refused"}`)
+	const mark = `{"name":%q,"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
+	coffee, second := json.RawMessage(fmt.Sprintf(mark, "Coffee")), json.RawMessage(fmt.Sprintf(mark, "Second"))
+	// The three statuses are the world's, as a site writing them makes them.
+	s.mgr.worldStatuses = fixedWorldStatuses{"sess": {"drunk": drunk, "coffee": coffee, "second": second}}
+	s.scope.forgetGame()
 	grant := encounter.GrantedStatus{Member: receiver, Grant: encounter.StatusGrant{
-		ID: "drunk", Until: &encounter.StatusUntil{Rounds: 1},
-		Status: json.RawMessage(`{"name":"Drunk","kept_by":"giver","changes":[{"disadvantage":"saves"}],` +
-			`"maintenance":[{"ends_on":"rest"},{"rounds_halve_when_given":"coffee"}],"again":"refused"}`),
+		ID: "drunk", Until: &encounter.StatusUntil{Rounds: 1}, Status: drunk,
 	}}
 	s.Require().NoError(s.mgr.giveStatuses(ctx, s.scope, keeper, []encounter.GrantedStatus{grant}))
 	holdings := func() map[string]string {
 		data, err := s.mgr.sheetsFor(s.scope).load(ctx, "receiver", receiver)
 		s.Require().NoError(err)
-		got, ok := heldFacts(data.Conditions)
+		copies, ok := statusCopies(data.Statuses)
 		s.Require().True(ok)
+		got := map[string]string{}
+		for _, held := range copies {
+			if held.id == "drunk" || held.id == "coffee" || held.id == "second" {
+				got[held.id] = held.giver
+			}
+		}
 		return got
 	}
 	s.Require().Contains(holdings(), "drunk")
-	const mark = `{"name":%q,"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 	batch := []encounter.GrantedStatus{
-		{Member: keeper, Grant: encounter.StatusGrant{ID: "coffee", Status: json.RawMessage(fmt.Sprintf(mark, "Coffee")), Until: &encounter.StatusUntil{Rounds: 1}}},
-		{Member: receiver, Grant: encounter.StatusGrant{ID: "second", Status: json.RawMessage(fmt.Sprintf(mark, "Second"))}},
+		{Member: keeper, Grant: encounter.StatusGrant{ID: "coffee", Status: coffee, Until: &encounter.StatusUntil{Rounds: 1}}},
+		{Member: receiver, Grant: encounter.StatusGrant{ID: "second", Status: second}},
 	}
 	s.Require().NoError(s.mgr.giveStatuses(ctx, s.scope, keeper, batch))
 	s.Equal(map[string]string{"second": keeper}, holdings(), "the next grant cannot resurrect the expired benefit")
@@ -310,8 +321,11 @@ func (s *LandSuite) TestScaleInBatchCannotWriteBackAnEndedBenefit() {
 			reasons[body.Result.Target] = append(reasons[body.Result.Target], body.Result.Reason)
 		}
 	}
-	s.Equal(map[string][]string{receiver: {"given_coffee"}, keeper: {"given_coffee"}}, reasons,
-		"one ending of the benefit and one of the keeper's record, not a duplicate")
+	// On statuses the keeper's record is bookkeeping, no holding, and is not
+	// told; the benefit it kept is let go by it (status.ReasonLetGo), the
+	// courier's word for a kept giving its record ends.
+	s.Equal(map[string][]string{receiver: {"let_go"}}, reasons,
+		"one ending of the benefit, let go by the keeper's record, not a duplicate")
 }
 
 // poseOpen opens one window on the scope's ledger for a landing to answer.
