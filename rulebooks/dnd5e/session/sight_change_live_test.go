@@ -25,7 +25,6 @@ import (
 func newLiveRosterStatusScene(t *testing.T) *statusScene {
 	t.Helper()
 	s := launchRosterStatusScene(t, fighter("alice", 40), fighter("bob", 40))
-	holdNoConditions(s.chars, s.sess, s.run)
 	return s
 }
 
@@ -92,7 +91,6 @@ func TestLiveARageEndingWithTheFightTellsWhoWatchesTheBarbarianASightChange(t *t
 	s.SetT(t)
 	s.SetupTest()
 	s.cave(ragingBarbarian("alice", 2))
-	holdNoConditions(s.characters, s.sessions, erSession)
 
 	from, _ := sightChangesAbout(t, s.mgr, erSession, erAlly, "alice", 0)
 	rage := activationFor(t, s.afford("alice").Declarations, refs.Features.Rage().String())

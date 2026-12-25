@@ -34,7 +34,6 @@ func withALongerLine(rounds int) func(*scene) {
 
 func TestALiveStatusGivenByTwoLinesEndsOnEachGivingsOwnCount(t *testing.T) {
 	s := launchKeptRunWith(t, session.Pass{}, heldStatus, "speaker", 2, withALongerLine(4))
-	holdNoConditions(s.characters, s.sessions, "sess")
 	require.NoError(t, s.speak(), "alice is given Held for two rounds")
 	_, err := s.mgr.Speak(context.Background(), &session.SpeakInput{Session: "sess", Member: "bob", Target: "cook", OptionID: "hold-long"})
 	require.NoError(t, err, "bob is given Held for four")
@@ -59,7 +58,6 @@ func TestALiveGivingThatStartsOverStartsItsCountOver(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := launchKeptRunWith(t, session.Pass{}, tc.definition, tc.receiver, 2)
-			holdNoConditions(s.characters, s.sessions, "sess")
 			require.NoError(t, s.speak())
 			require.NoError(t, s.wait())
 			require.Equal(t, 1, s.held(t, "alice"), "one round of two")

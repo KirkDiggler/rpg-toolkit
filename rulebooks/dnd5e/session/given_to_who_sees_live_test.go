@@ -21,7 +21,6 @@ import (
 
 func TestALiveThingsGivingIsToldToWhoSeesTheHolderAndNotToWhoDoesNot(t *testing.T) {
 	s := launchGivenScene(t, fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
-	holdNoConditions(s.chars, s.sess, s.run)
 	s.givenBy("carol", "give-quick-tonic")
 	_, err := s.mgr.Move(context.Background(), &session.MoveInput{Session: s.run, Member: "carol", Path: []spatial.Position{
 		axial(-6, 11), axial(-6, 10), axial(-6, 9), axial(-6, 8), axial(-7, 8), axial(-7, 7), axial(-6, 7),

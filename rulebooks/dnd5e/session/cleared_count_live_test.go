@@ -18,7 +18,6 @@ func TestALiveDrunkEndedOnItsRoundsLeavesNoAfterGivenCountArmed(t *testing.T) {
 	// Six rounds halved by the cup to three: Drunk ends on its own rounds,
 	// a round before the cup's four-round after-given count would.
 	s := launchCoffeeRounds(t, afterCoffee+halfCoffee, 6)
-	holdNoConditions(s.chars, s.sess, s.run)
 	s.givenBy("alice", "drink-ale", "drink-coffee")
 	drunkCounts := func() int {
 		n := 0

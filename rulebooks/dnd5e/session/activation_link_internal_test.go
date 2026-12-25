@@ -64,14 +64,6 @@ func (s *ActivationLinkSuite) SetupTest() {
 		Endings:  []encounter.EndingInput{{Key: "withdraw", Trigger: encounter.TriggerExternal{}}},
 	})
 	authorTurnClock(s.T(), s.encounters.byID["sess"], []string{"alice", "bob"}, 0)
-	for id, sheet := range s.chars.byID {
-		s.Require().Empty(sheet.Conditions, "precondition: %s holds no condition, so its calls take the statuses path", id)
-	}
-	// The goblin is minted holding conditions until session-plan P8; it is
-	// stripped to its statuses so every call takes the statuses path.
-	goblin, found := npcSheet(s.sessions.byID["sess"], "goblin")
-	s.Require().True(found)
-	goblin.Conditions = nil
 }
 
 // activate activates ref for member through the offer execution compiles.

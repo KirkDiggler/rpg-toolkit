@@ -69,9 +69,6 @@ func (s *PreviewRowsSuite) launch() {
 		Party: []sceneSeat{seatAt("alice", 1, 1), seatAt("bob", 2, 1)},
 	})
 	authorTurnClock(s.T(), s.encounters.byID["sess"], []string{"alice", "bob"}, 0)
-	for id, sheet := range s.characters.byID {
-		s.Require().Empty(sheet.Conditions, "precondition: %s holds no condition, so the preview takes the statuses path", id)
-	}
 }
 
 // afford is alice's Afford.

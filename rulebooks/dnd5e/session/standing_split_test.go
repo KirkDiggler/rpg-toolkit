@@ -5,7 +5,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -189,7 +188,9 @@ func (s *StandingSplitSuite) corruptNPC(id string) {
 	data := s.sessions.byID["sess"]
 	for i := range data.NPCs {
 		if data.NPCs[i].ID == id {
-			data.NPCs[i].Conditions = []json.RawMessage{json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"not-a-real-condition"}}`)}
+			// raging given without the damage bonus its effect reads: a
+			// status the game knows but cannot load.
+			data.NPCs[i].Statuses = append(data.NPCs[i].Statuses, unloadableRage(id))
 			return
 		}
 	}

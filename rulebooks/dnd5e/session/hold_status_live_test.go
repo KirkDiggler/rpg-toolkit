@@ -46,12 +46,6 @@ func (s *HoldStatusLiveSuite) SetupTest() {
 		Between: [2]encounter.FactionID{"kitchen", encounter.FactionParty}, Stance: encounter.StanceNeutral,
 	}}
 	launchScene(s.T(), s.mgr, sc)
-	for _, sheet := range s.characters.byID {
-		sheet.Conditions = nil
-	}
-	for i := range s.sessions.byID["sess"].NPCs {
-		s.sessions.byID["sess"].NPCs[i].Conditions = nil
-	}
 }
 
 // TestAPlayerHeldByAStatusIsRefusedHerWalkNamingIt: the cook's line gives
@@ -60,7 +54,6 @@ func (s *HoldStatusLiveSuite) SetupTest() {
 func (s *HoldStatusLiveSuite) TestAPlayerHeldByAStatusIsRefusedHerWalkNamingIt() {
 	_, err := s.mgr.Speak(context.Background(), &session.SpeakInput{Session: "sess", Member: "alice", Target: "cook", OptionID: "hold"})
 	s.Require().NoError(err)
-	s.Require().Empty(s.characters.byID["alice"].Conditions, "precondition: the hold is not a condition")
 	s.Require().NotEmpty(s.characters.byID["alice"].Statuses, "the hold is held as a status")
 
 	_, err = s.mgr.Move(context.Background(), &session.MoveInput{Session: "sess", Member: "alice", Path: ambushPath()})

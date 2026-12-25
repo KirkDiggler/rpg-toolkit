@@ -73,14 +73,10 @@ func (s *StatusOfferWindowSuite) statusesOnlyFor(characters ...string) {
 	for _, id := range characters {
 		stored, err := s.rw.characters.GetCharacter(ctx, id)
 		s.Require().NoError(err)
-		stored.Conditions = nil
 		s.Require().NoError(s.rw.characters.SaveCharacter(ctx, stored))
 	}
 	data, err := s.rw.sessions.GetSession(ctx, "sess")
 	s.Require().NoError(err)
-	for i := range data.NPCs {
-		data.NPCs[i].Conditions = nil
-	}
 	s.Require().NoError(s.rw.sessions.SaveSession(ctx, data))
 }
 

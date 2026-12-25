@@ -34,9 +34,6 @@ func (s *TurnConcentrationLiveSuite) SetupTest() {
 // stripped to statuses.
 func (s *TurnConcentrationLiveSuite) launch() {
 	s.characters = testCharacters()
-	for _, sheet := range s.characters.byID {
-		sheet.Conditions = nil
-	}
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 		TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(),

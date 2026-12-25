@@ -165,7 +165,7 @@ func TestTheWearerRagesThroughTheDoor(t *testing.T) {
 	saved := f.stored()
 	require.Zero(t, saved.ActionEconomy.BonusActionsRemaining, "her bonus action is spent")
 	require.Equal(t, 1, itemLeft(saved, f.cloak), "one charge is spent")
-	status := ragingStatusOf(t, f.mgr, "alice", saved.Conditions)
+	status := ragingStatusOf(t, f.mgr, "alice")
 	require.NotNil(t, status, "her sheet holds the raging status")
 	// Every held status records where it came from: this one came from the
 	// cloak, while the activation still names the Rage it grants.
@@ -199,7 +199,7 @@ func TestTheWearerIsRefusedARageWhileSheRages(t *testing.T) {
 	before := f.stored()
 	require.Equal(t, 1, before.ActionEconomy.BonusActionsRemaining, "her bonus action is back")
 	require.Equal(t, 1, itemLeft(before, f.cloak), "a charge is left")
-	require.NotNil(t, ragingStatusOf(t, f.mgr, "alice", before.Conditions), "and she is still raging")
+	require.NotNil(t, ragingStatusOf(t, f.mgr, "alice"), "and she is still raging")
 	marks := storyLengths(t, f.mgr, "alice")
 
 	row := f.row()

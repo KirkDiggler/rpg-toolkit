@@ -21,9 +21,6 @@ func (s *PreviewRowsSuite) launchWith(seats ...sceneSeat) {
 		Party: seats,
 	})
 	authorTurnClock(s.T(), s.encounters.byID["sess"], order, 0)
-	for id, sheet := range s.characters.byID {
-		s.Require().Empty(sheet.Conditions, "precondition: %s holds no condition, so the preview takes the statuses path", id)
-	}
 }
 
 // bobAttack is alice's first attack declaration's candidate bob.

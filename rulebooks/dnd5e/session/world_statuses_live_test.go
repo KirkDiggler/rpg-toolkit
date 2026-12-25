@@ -73,7 +73,6 @@ func launchWorldScene(t *testing.T, changes []string, sheets ...*character.Data)
 		Session: s.run, DungeonKey: "status-site", Dungeon: &s.compiled, Party: party, World: s.run,
 	})
 	require.NoError(t, err)
-	holdNoConditions(s.chars, s.sess, s.run)
 	return s
 }
 

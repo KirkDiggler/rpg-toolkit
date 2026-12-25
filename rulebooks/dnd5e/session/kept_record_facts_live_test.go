@@ -20,7 +20,6 @@ import (
 
 func TestALiveKeepersRecordIsNotListedAsHeld(t *testing.T) {
 	s := launchKeptRunWith(t, session.Pass{}, keptDamaged, "speaker", 0)
-	holdNoConditions(s.characters, s.sessions, "sess")
 	require.Empty(t, keptStatusFacts(t, s, "cook"), "positive control: the cook holds nothing yet")
 
 	require.NoError(t, s.speak())

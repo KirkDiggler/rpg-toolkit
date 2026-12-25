@@ -18,7 +18,6 @@ import (
 
 func TestALiveDodgeOutsideAFightStartsItsCountAndOneWaitEndsIt(t *testing.T) {
 	s := launchNextTurnScene(t)
-	holdNoConditions(s.chars, s.sess, s.run)
 	s.dodge("alice")
 	require.True(t, s.dodging("alice"))
 	require.Len(t, s.encs.byID[s.run].Lapses, 1, "outside a fight the count is started")
@@ -28,7 +27,6 @@ func TestALiveDodgeOutsideAFightStartsItsCountAndOneWaitEndsIt(t *testing.T) {
 
 func TestALiveDodgeInAFightStartsNoCount(t *testing.T) {
 	s := launchNextTurnScene(t)
-	holdNoConditions(s.chars, s.sess, s.run)
 	s.fight()
 	s.endTurn("alice")
 	require.Equal(t, "bob", s.turn().Active)

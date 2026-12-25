@@ -94,7 +94,6 @@ func TestTwoGiversOfAOneAppliesStatusCountOnceOnStatuses(t *testing.T) {
 // second tonic keeps its charge.
 func TestARefusedThingIsRefusedBeforeItsChargeOnStatuses(t *testing.T) {
 	s := launchStatusScene(t, session.Pass{}, nil, fighter("alice", 40), fighter("bob", 40))
-	holdNoConditions(s.chars, s.sess, s.run)
 	s.givenBy("alice", "give-tonic", "give-second-tonic")
 	first := s.rowsNamed("alice", tonicRow)
 	require.Len(t, first, 2)

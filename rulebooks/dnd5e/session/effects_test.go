@@ -248,7 +248,6 @@ func (s *EffectRowsSuite) barbarian() *character.Data {
 func (s *EffectRowsSuite) fighter(held ...status.Data) *character.Data {
 	alice := armedFighter("alice")
 	alice.AbilityScores[abilities.DEX] = 16
-	alice.Conditions = nil
 	alice.Statuses = held
 	return alice
 }
@@ -259,7 +258,6 @@ func (s *EffectRowsSuite) blessedCleric() *character.Data {
 	cleric := healingCleric()
 	cleric.AbilityScores[abilities.DEX] = 16
 	cleric.KnownSpells = append(cleric.KnownSpells, refs.Spells.GuidingBolt().String())
-	cleric.Conditions = nil
 	cleric.Statuses = append(blessConcentration(), s.blessedBy(cleric.ID))
 	return cleric
 }

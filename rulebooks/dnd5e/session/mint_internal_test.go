@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -24,7 +25,6 @@ func TestAMintedMonsterStoresItsFreeReactions(t *testing.T) {
 	skeleton, err := instantiate("skel-1", "dnd5e:monsters:skeleton", nil, nil)
 	require.NoError(t, err)
 
-	require.Empty(t, skeleton.Conditions, "the mint writes no condition blob")
 	once := 0
 	for _, held := range skeleton.Statuses {
 		if held.ID == refs.Conditions.OpportunityAttack().ID {
@@ -32,6 +32,28 @@ func TestAMintedMonsterStoresItsFreeReactions(t *testing.T) {
 		}
 	}
 	require.Equal(t, 1, once, "held once, so the encounter never sees it held twice")
+}
+
+// TestAMintedMonsterStrictLoadsWithNoConditionBlob is the real claim the
+// "holds no condition" preconditions stood in for: a minted stat block is
+// stored with no condition blob (its JSON carries no "conditions" key) and
+// passes the rulebook's strict load, which refuses a sheet holding one
+// ([monster.Load], ErrHoldsCondition at the flipped root). A mint that wrote
+// a blob would build a sheet every play load refuses.
+func TestAMintedMonsterStrictLoadsWithNoConditionBlob(t *testing.T) {
+	for _, ref := range []string{"dnd5e:monsters:skeleton", refs.Monsters.Goblin().String()} {
+		block, err := instantiate("mint-1", ref, nil, nil)
+		require.NoError(t, err, ref)
+
+		raw, err := json.Marshal(block)
+		require.NoError(t, err)
+		var stored map[string]json.RawMessage
+		require.NoError(t, json.Unmarshal(raw, &stored))
+		require.NotContains(t, stored, "conditions", "%s is minted with no condition blob", ref)
+
+		_, err = monster.Load(context.Background(), block)
+		require.NoError(t, err, "%s strict-loads", ref)
+	}
 }
 
 // TestAMintedMonsterIsSeenHoldingItsFreeReactions closes the loop through the

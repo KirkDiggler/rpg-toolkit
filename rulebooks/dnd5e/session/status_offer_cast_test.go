@@ -70,14 +70,10 @@ func (s *StatusCastOfferSuite) scene(rolls ...int) {
 	for _, id := range []string{"bard", "fighter"} {
 		sheet, err := s.characters.GetCharacter(ctx, id)
 		s.Require().NoError(err)
-		sheet.Conditions = nil
 		s.Require().NoError(s.characters.SaveCharacter(ctx, sheet))
 	}
 	data, err := s.sessions.GetSession(ctx, "sess")
 	s.Require().NoError(err)
-	for i := range data.NPCs {
-		data.NPCs[i].Conditions = nil
-	}
 	s.Require().NoError(s.sessions.SaveSession(ctx, data))
 }
 

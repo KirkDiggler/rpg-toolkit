@@ -133,9 +133,6 @@ func commandsIn(saved []status.Data) int {
 	return n
 }
 
-// holdNoConditions clears every condition the run's sheets hold, players' and
-// stat blocks' alike, so each is read from its statuses alone: a live test's
-// ground, as launch still seats the free reactions as conditions.
 // allOnStatuses strips every stored sheet of run to its statuses, as the
 // flip leaves it: each character holds no condition and the free reactions as
 // statuses ([toStatuses]); each monster holds no condition (a monster is
@@ -144,9 +141,6 @@ func commandsIn(saved []status.Data) int {
 func allOnStatuses(chars *fakeCharacters, sessions *fakeSessions, run string) {
 	for _, sheet := range chars.byID {
 		toStatuses(sheet)
-	}
-	for i := range sessions.byID[run].NPCs {
-		sessions.byID[run].NPCs[i].Conditions = nil
 	}
 }
 
@@ -184,15 +178,6 @@ func lookAgainLive(t testing.TB, mgr *session.Manager, chars *fakeCharacters, se
 	}
 }
 
-func holdNoConditions(chars *fakeCharacters, sessions *fakeSessions, run string) {
-	for _, sheet := range chars.byID {
-		sheet.Conditions = nil
-	}
-	for i := range sessions.byID[run].NPCs {
-		sessions.byID[run].NPCs[i].Conditions = nil
-	}
-}
-
 // withSaveDC gives each of statuses the number "save_dc" ([status.NumberSaveDC])
 // as dc. A status that asks a save at its holder's spell save DC (Wrath of the
 // Storm) reads it from the holder's sheet only where the sheet casts; a
@@ -216,7 +201,6 @@ func withSaveDC(statuses []status.Data, dc int) []status.Data {
 // the launch, which would save again.
 func onStatusesBeforeLaunch(chars *fakeCharacters) {
 	for id, sheet := range chars.byID {
-		sheet.Conditions = nil
 		chars.byID[id] = withFreeStatuses(sheet)
 	}
 }

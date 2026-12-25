@@ -23,7 +23,6 @@ import (
 
 func TestALiveAbilitysOwnStatusRidesItsBeat(t *testing.T) {
 	scene := launchActivationEventScene(t, ragingBarbarian("alice", 2), armedFighter("bob"))
-	holdNoConditions(scene.characters, scene.sessions, "sess")
 
 	rageID := activationSelector(t, scene.mgr, "alice", refs.Features.Rage().String())
 	_, err := scene.mgr.Activate(context.Background(), &session.ActivateInput{

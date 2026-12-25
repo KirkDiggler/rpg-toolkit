@@ -44,12 +44,6 @@ func (s *CannotActLiveSuite) launch(driver session.TurnDriver) *sleepScene {
 	warmGuard.Grants[0].Consequence.ApplyStatus.To = "spoken_to"
 	scene := launchSleepScene(s.T(), armedFighter("alice"), true, driver,
 		cookLine("warm", "warmed-up", warmedUp), warmGuard)
-	for _, sheet := range scene.chars.byID {
-		sheet.Conditions = nil
-	}
-	for i := range scene.sessions.byID["sess"].NPCs {
-		scene.sessions.byID["sess"].NPCs[i].Conditions = nil
-	}
 	return scene
 }
 
@@ -64,7 +58,6 @@ func (s *CannotActLiveSuite) TestAnAsleepPayerIsRefusedAnAttackNamingWhatHoldsHe
 	s.SetupTest()
 	s.Require().NoError(s.s.speak("sleep"))
 	alice := s.s.chars.byID["alice"]
-	s.Require().Empty(alice.Conditions, "precondition: Asleep is not a condition")
 	s.Require().NotEmpty(alice.Statuses, "Asleep is held as a status")
 	row = s.s.offer(session.VerbAttack, "")
 
@@ -81,7 +74,6 @@ func (s *CannotActLiveSuite) TestAStowHeldBackByAStatusIsRefusedNamingWhatHoldsH
 	s.SetupTest()
 	s.Require().NoError(s.s.speak("still"))
 	alice := s.s.chars.byID["alice"]
-	s.Require().Empty(alice.Conditions, "precondition: the hold is not a condition")
 	s.Require().NotEmpty(alice.Statuses, "the hold is a status")
 
 	s.s.refusesWithoutWriting(func(err error) { assertCannotAct(s.T(), err) },
@@ -94,13 +86,11 @@ func (s *CannotActLiveSuite) TestAStowHeldBackByAStatusIsRefusedNamingWhatHoldsH
 func (s *CannotActLiveSuite) TestAnAsleepCreaturesOffersAreUnavailableNamingAsleep() {
 	dodge := refs.CombatAbilities.Dodge().String()
 	s.Require().NoError(s.s.speak("warm"))
-	s.Require().Empty(s.s.chars.byID["alice"].Conditions, "precondition: Warmed up is not a condition")
 	s.Require().NotEmpty(s.s.chars.byID["alice"].Statuses, "she holds Warmed up, a site status")
 	s.Require().True(s.s.offer(session.VerbAttack, "").Available, "awake and warmed, she may attack")
 	s.Require().True(s.s.offer(session.VerbActivate, dodge).Available, "awake and warmed, she may dodge")
 
 	s.Require().NoError(s.s.speak("sleep"))
-	s.Require().Empty(s.s.chars.byID["alice"].Conditions, "precondition: Asleep is not a condition")
 
 	assertHeldOffer(s.T(), s.s.offer(session.VerbAttack, ""), cannotActSentence)
 	assertHeldOffer(s.T(), s.s.offer(session.VerbActivate, dodge), cannotActSentence)
@@ -135,7 +125,6 @@ func (s *CannotActLiveSuite) TestAnAsleepMonstersTurnEndsWithNoStrike() {
 			s.Require().NoError(scene.speak("sleep-guard"))
 			for _, npc := range scene.sessions.byID["sess"].NPCs {
 				if npc.ID == "cook" {
-					s.Require().Empty(npc.Conditions, "precondition: the guard's sleep is not a condition")
 					s.Require().NotEmpty(npc.Statuses, "the guard holds its sleep as a status")
 				}
 			}

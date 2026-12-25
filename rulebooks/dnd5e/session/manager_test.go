@@ -200,16 +200,11 @@ func (f *fakeCharacters) GetCharacter(ctx context.Context, id string) (*characte
 	return cloneCharacter(data), nil
 }
 
-// cloneCharacter copies without going through JSON.
-//
-// Characters get their own clone because one fixture deliberately holds a
-// MALFORMED json.RawMessage to exercise the upstream drop path, and malformed
-// raw JSON cannot be marshalled. That fixture is reachable in process but not
-// from a real JSON store, so modelling it costs a struct copy rather than a
-// round trip.
+// cloneCharacter copies without going through JSON: a struct copy with its
+// features and inventory cloned, so a caller's change to the slices it got
+// does not reach the store.
 func cloneCharacter(in *character.Data) *character.Data {
 	out := *in
-	out.Conditions = slices.Clone(in.Conditions)
 	out.Features = slices.Clone(in.Features)
 	out.Inventory = slices.Clone(in.Inventory)
 	return &out

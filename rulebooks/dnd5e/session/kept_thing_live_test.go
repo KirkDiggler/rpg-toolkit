@@ -20,7 +20,6 @@ import (
 func TestALiveThingsKeptStatusIsToldOnceAndEndsOnItsCount(t *testing.T) {
 	s := launchStatusScene(t, session.Pass{},
 		[]string{"    name: Bull's strength\n", "    name: Bull's strength\n    kept_by: giver\n"}, fighter("alice", 40))
-	holdNoConditions(s.chars, s.sess, s.run)
 	s.givenBy("alice", "give-quick-tonic")
 
 	s.activate("alice", s.rowsNamed("alice", quickTonicRow)[0].ID)

@@ -39,7 +39,6 @@ func (s *InitiativeWorldStatusSuite) SetupTest() {
 	}}
 	mgr := &Manager{worldStatuses: world}
 	alice := strikeFixtureFighter("alice")
-	alice.Conditions = nil
 	alice.Statuses = []status.Data{{ID: keenID}}
 	skeleton, err := instantiate("skel-1", "dnd5e:monsters:skeleton", nil, nil)
 	s.Require().NoError(err)

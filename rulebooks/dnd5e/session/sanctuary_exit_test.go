@@ -61,11 +61,6 @@ func (s *CastSuite) TestAWardEndsWithTheClericWhoLeft() {
 	s.NotEmpty(offWarded, "the ward came off the fighter, told on the exit beat")
 	stored, err := s.characters.GetCharacter(ctx, "warded")
 	s.Require().NoError(err)
-	for _, raw := range stored.Conditions {
-		for _, ref := range offWarded {
-			s.NotContains(string(raw), `"`+ref+`"`, "the stored sheet no longer carries the ward")
-		}
-	}
 	for _, held := range stored.Statuses {
 		for _, ref := range offWarded {
 			s.NotEqual(status.RefOf(held.ID).String(), ref, "the stored sheet no longer carries the ward")

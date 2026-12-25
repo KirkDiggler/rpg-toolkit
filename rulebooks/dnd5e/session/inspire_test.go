@@ -91,7 +91,6 @@ func (s *InspireSuite) scene(uses, apart int) *session.Manager {
 	// Launch long-rests the party, refilling the pool: the bard's sheet with
 	// exactly `uses` is written after it.
 	s.characters.byID["bard"] = levelOneBard("bard", uses)
-	holdNoConditions(s.characters, s.sessions, "sess")
 	return mgr
 }
 

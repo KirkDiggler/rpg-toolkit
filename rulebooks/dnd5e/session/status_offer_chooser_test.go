@@ -59,7 +59,6 @@ func (s *StatusOfferChooserSuite) SetupTest() {
 	for _, id := range []string{"alice", "bob", "carol"} {
 		sheet, err := s.characters.GetCharacter(ctx, id)
 		s.Require().NoError(err)
-		sheet.Conditions = nil
 		sheet.ActionEconomy = &character.ActionEconomyData{TurnNumber: 1, ActionsRemaining: 1,
 			BonusActionsRemaining: 1, ReactionsRemaining: 1, MovementRemaining: 30}
 		if id == "alice" {

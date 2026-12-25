@@ -105,12 +105,6 @@ func (s *CastLastingSuite) launch(fight bool) {
 	if fight {
 		authorTurnClock(s.T(), s.encounters.byID["sess"], []string{"cleric", "ally", "skeleton"}, 0)
 	}
-	for _, sheet := range s.chars.byID {
-		sheet.Conditions = nil
-	}
-	for i := range s.sessions.byID["sess"].NPCs {
-		s.sessions.byID["sess"].NPCs[i].Conditions = nil
-	}
 }
 
 // declaration is member's available offer for verb, as execution compiles it.

@@ -46,7 +46,6 @@ func (s *StatusGuidedUnlockSuite) SetupTest() {
 	ctx := context.Background()
 	stored, err := s.characters.GetCharacter(ctx, "alice")
 	s.Require().NoError(err)
-	stored.Conditions = nil
 	stored.Statuses = append(stored.Statuses, status.Data{ID: "guided"})
 	s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
 }

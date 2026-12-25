@@ -198,7 +198,6 @@ func (s *SheetSeamSuite) TestAMonsterSeesWhatItsStatBlockAuthors() {
 	game, err := status.RulebookGame().WithShapes(map[string]json.RawMessage{naturalDarkness: json.RawMessage(naturalDarknessShape)})
 	s.Require().NoError(err)
 	s.seam.facts = newSheetFactsMemo(func(context.Context, *SessionData) (*status.Game, error) { return game, nil })
-	s.data.NPCs[0].Conditions = nil
 	s.data.Places = map[string][]status.Data{"cellar": {{ID: naturalDarkness}}}
 	veils, err := s.seam.Veils([]encounter.MemberID{"skel-1", "alice"}, []string{"cellar"})
 	s.Require().NoError(err)
@@ -262,7 +261,10 @@ func (s *SheetSeamSuite) TestAMemberTheVerbHoldsNoSheetForIsRefused() {
 // will not reconstitute is ErrBadCharacter for both questions — corrupt, not
 // absent, and not a default.
 func (s *SheetSeamSuite) TestAnUnreadableSheetIsRefusedAsCorrupt() {
-	s.chars.byID["alice"].Conditions = append(s.chars.byID["alice"].Conditions, []byte(`{"ref":"nonsense","x":`))
+	// raging given without the damage bonus its effect reads: a status the
+	// game knows but cannot load.
+	s.chars.byID["alice"].Statuses = append(s.chars.byID["alice"].Statuses,
+		status.Data{ID: refs.Conditions.Raging().ID, With: map[string]any{status.GiverHole: "alice"}})
 
 	_, err := s.seam.Sight([]encounter.MemberID{"alice"})
 	s.ErrorIs(err, ErrBadCharacter)

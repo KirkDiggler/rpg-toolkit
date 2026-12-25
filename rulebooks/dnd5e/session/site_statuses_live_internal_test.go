@@ -66,16 +66,13 @@ func (s *SiteStatusesLiveSuite) SetupTest() {
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
-	s.launch(true)
+	s.launch()
 }
 
 // launch is alice and bob beside a neutral cook whose lines give each of
 // [siteLiveStatuses] to the speaker ("give-<id>"), with a cells region to
-// the south. Nobody holds a condition, so every call takes the statuses path.
-//
-// With strip false the cook keeps its sheet's conditions, so a call whose
-// cast includes it stays on the legacy path.
-func (s *SiteStatusesLiveSuite) launch(strip bool) {
+// the south.
+func (s *SiteStatusesLiveSuite) launch() {
 	cook := monsterAt("cook", refs.Monsters.Goblin().String(), 4, 0)
 	cook.Faction = "kitchen"
 	for id, doc := range siteLiveStatuses {
@@ -95,19 +92,6 @@ func (s *SiteStatusesLiveSuite) launch(strip bool) {
 		Party:    []sceneSeat{seatAt("alice", 2, 0), seatAt("bob", 3, 1)},
 		Monsters: []dungeonspec.MonsterPlacement{cook},
 	})
-	for id, sheet := range s.chars.byID {
-		s.Require().Empty(sheet.Conditions, "precondition: %s holds no condition", id)
-	}
-	// The cook is stripped to statuses only, as the flip will leave it: its
-	// sheet's conditions (its traits and reactions) are dropped, so a giving
-	// whose cast includes it takes the statuses path.
-	npcs := s.sessions.byID["sess"].NPCs
-	for i := range npcs {
-		if !strip {
-			break
-		}
-		npcs[i].Conditions = nil
-	}
 }
 
 // say is alice saying the cook's line that gives id.
@@ -146,7 +130,6 @@ func (s *SiteStatusesLiveSuite) TestAGivingCarriesItsLink() {
 	held := s.held("warmed-up")
 	s.Require().Len(held, 1, "alice holds the status")
 	s.Equal(statusApplicationID("sess", "warmed-up", "alice", "cook"), held[0].Link, "under the giving's application")
-	s.Empty(s.chars.byID["alice"].Conditions, "and no condition: the legacy giving did not run")
 }
 
 // TestTheRoundCountIsArmedOnce: a line's `quick` lasting two rounds arms one

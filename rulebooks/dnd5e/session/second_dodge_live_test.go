@@ -18,7 +18,6 @@ import (
 
 func TestALiveSecondDodgeWhileHeldRenewsItAndItsCount(t *testing.T) {
 	s := launchNextTurnScene(t)
-	holdNoConditions(s.chars, s.sess, s.run)
 	s.dodge("alice")
 	require.True(t, s.dodging("alice"))
 	require.Len(t, s.encs.byID[s.run].Lapses, 1, "the first Dodge armed one count")

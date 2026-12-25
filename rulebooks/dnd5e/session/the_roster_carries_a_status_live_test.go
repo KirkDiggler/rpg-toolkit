@@ -22,12 +22,6 @@ func TestRosterStatusLiveSuite(t *testing.T) { suite.Run(t, new(RosterStatusLive
 
 func (s *RosterStatusLiveSuite) SetupTest() {
 	s.s = launchRosterStatusScene(s.T(), fighter("alice", 40), fighter("bob", 40))
-	for _, sheet := range s.s.chars.byID {
-		sheet.Conditions = nil
-	}
-	for i := range s.s.sess.byID[s.s.run].NPCs {
-		s.s.sess.byID[s.s.run].NPCs[i].Conditions = nil
-	}
 }
 
 // TestAGuardGivenASwayingStatusIsReadSwayingFromHisStatuses: the guard given
@@ -37,7 +31,6 @@ func (s *RosterStatusLiveSuite) TestAGuardGivenASwayingStatusIsReadSwayingFromHi
 	s.s.say("alice", "guard-1", "sway-guard")
 	for _, npc := range s.s.sess.byID[s.s.run].NPCs {
 		if npc.ID == "guard-1" {
-			s.Require().Empty(npc.Conditions, "precondition: the guard holds no condition")
 			s.Require().NotEmpty(npc.Statuses, "the sway is held as a status")
 		}
 	}

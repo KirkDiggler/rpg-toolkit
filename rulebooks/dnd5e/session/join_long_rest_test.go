@@ -559,7 +559,6 @@ func (s *JoinLongRestTestSuite) assertCompleteRest(got *character.Data) {
 	holds := func(id string) bool {
 		return slices.ContainsFunc(got.Statuses, func(d status.Data) bool { return d.ID == id })
 	}
-	s.Empty(got.Conditions, "the rested sheet is on its statuses")
 	s.True(holds(refs.Conditions.OpportunityAttack().ID),
 		"the reactor is retained across a long rest, still held by its holder")
 	s.False(holds(refs.Conditions.Prone().ID), "temporary statuses are removed")

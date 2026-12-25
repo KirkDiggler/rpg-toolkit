@@ -18,7 +18,6 @@ import (
 
 func TestALiveEndingInsideAnActivationIsToldToTheActivationsAudience(t *testing.T) {
 	s := launchLandingEndedScene(t, fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
-	holdNoConditions(s.chars, s.sess, s.run)
 	s.hideBehindTheCornerWall("carol")
 	s.say("alice", "guard-1", "wary-me")
 	require.Equal(t, 1, s.holds("alice", "Wary"), "alice holds Wary")

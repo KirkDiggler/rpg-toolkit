@@ -17,7 +17,6 @@ import (
 
 func TestALiveThingsStatusShowsItsWordsAndAStartOverShowsThemAgain(t *testing.T) {
 	s := launchOverScene(t, fighter("alice", 40), fighter("bob", 40))
-	holdNoConditions(s.chars, s.sess, s.run)
 	s.givenBy("alice", "give-bulls-tonic", "give-bulls-tonic-again")
 
 	s.activate("alice", s.rowsNamed("alice", overTonicRow)[0].ID)

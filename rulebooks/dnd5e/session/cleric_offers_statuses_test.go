@@ -85,7 +85,6 @@ func (s *CastSuite) flareReactionRows() []session.Declaration {
 // toStatuses strips a stored character to its statuses: no condition, and
 // the free reactions as statuses when the sheet does not hold them yet.
 func toStatuses(sheet *character.Data) {
-	sheet.Conditions = nil
 	for _, free := range status.FreeReactions() {
 		if !slices.ContainsFunc(sheet.Statuses, func(held status.Data) bool { return held.ID == free.ID }) {
 			sheet.Statuses = append(sheet.Statuses, free)
@@ -100,9 +99,6 @@ func npcsToStatuses(sessions *fakeSessions) error {
 	data, err := sessions.GetSession(ctx, "sess")
 	if err != nil {
 		return err
-	}
-	for i := range data.NPCs {
-		data.NPCs[i].Conditions = nil
 	}
 	return sessions.SaveSession(ctx, data)
 }

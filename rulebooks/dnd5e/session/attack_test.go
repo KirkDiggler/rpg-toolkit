@@ -5,7 +5,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 
@@ -878,13 +877,14 @@ func (s *AttackTestSuite) duelAmong(members []string, sheets ...*character.Data)
 
 // unreadableFighter is a stored sheet that EXISTS and cannot be reconstituted.
 //
-// The malformed condition blob is what makes it unreadable: character.Load —
-// what compileAttack uses — is STRICT and fails the whole load, and so is the
-// projection Join uses (TestARejoinPastACorruptConditionIsRefused). So this
-// fixture is corrupt exactly where the sentinel under test is chosen.
+// A status the game knows but cannot load is what makes it unreadable
+// ([unloadableRage]: raging given without the damage bonus its effect
+// reads): every load over the game refuses it, compileAttack's and the
+// projection's alike (TestAJoinPastAnUnloadableStatusRefusesAndWritesNothing).
+// So this fixture is corrupt exactly where the sentinel under test is chosen.
 func unreadableFighter(id string) *character.Data {
-	sheet := armedFighter(id)
-	sheet.Conditions = []json.RawMessage{json.RawMessage(`{"ref":"nonsense","x":`)}
+	sheet := withFreeStatuses(armedFighter(id))
+	sheet.Statuses = append(sheet.Statuses, unloadableRage(id))
 	return sheet
 }
 
@@ -1004,6 +1004,10 @@ func (s *AttackTestSuite) TestAnAbsentAttackerSheetIsAbsentRatherThanCorrupt() {
 	s.NotErrorIs(err, session.ErrBadCharacter)
 }
 
+// TestAnUnreadableAttackerSheetIsCorruptRatherThanAbsent: an attacker whose
+// stored sheet exists and will not load is refused by name as corrupt, before
+// any selector is read — not as a stale offer, which re-reading Afford would
+// answer the same way forever.
 func (s *AttackTestSuite) TestAnUnreadableAttackerSheetIsCorruptRatherThanAbsent() {
 	mgr := s.duelAmong([]string{"alice", "bob"}, unreadableFighter("alice"), armedFighter("bob"))
 

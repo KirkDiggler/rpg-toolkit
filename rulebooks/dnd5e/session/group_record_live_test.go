@@ -22,7 +22,6 @@ import (
 
 func TestALiveGroupsRecordIsNeitherListedAsHeldNorToldAsEnded(t *testing.T) {
 	s := launchTurnsEndScene(t, session.Driver(), "", fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
-	holdNoConditions(s.chars, s.sess, s.run)
 	s.hideBehindTheCornerWall("carol")
 	s.swing("alice", "sparrer")
 	s.say("alice", "guard-1", "tune-me")

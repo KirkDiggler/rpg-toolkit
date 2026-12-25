@@ -5,7 +5,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 
@@ -40,11 +39,11 @@ type ragingStatus struct {
 	} `json:"origin"`
 }
 
-// ragingStatusOf is the raging condition on a stored sheet, or nil. On
-// statuses it is the raging status's row: its ref answers as the condition's,
+// ragingStatusOf is the raging status member holds, or nil, read from its
+// held rows: its ref answers as the condition's,
 // who gave it as the origin's entity, and what it came from (the rules'
 // "ref:<ref>" origin text) as the origin's ref.
-func ragingStatusOf(t *testing.T, mgr *session.Manager, member string, stored []json.RawMessage) *ragingStatus {
+func ragingStatusOf(t *testing.T, mgr *session.Manager, member string) *ragingStatus {
 	t.Helper()
 	held := heldOf(t, mgr, "sess", member)
 	for _, row := range held.Rows {
@@ -76,7 +75,7 @@ func TestABarbarianRagesThroughTheDoor(t *testing.T) {
 	require.Equal(t, 1, stored.Resources[resources.RageCharges].Current, "one charge is spent")
 	require.Equal(t, 2, stored.Resources[resources.RageCharges].Maximum)
 
-	raging := ragingStatusOf(t, scene.mgr, "alice", stored.Conditions)
+	raging := ragingStatusOf(t, scene.mgr, "alice")
 	require.NotNil(t, raging, "her sheet holds the raging status")
 	require.Equal(t, ref, raging.Origin.Ref, "its origin is Rage")
 	require.Equal(t, "alice", raging.Origin.EntityID, "and her")

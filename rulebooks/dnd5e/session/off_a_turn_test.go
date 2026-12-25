@@ -79,7 +79,7 @@ func requireOnlyInAFight(t *testing.T, s *surgeScene, ref string) session.Declar
 	require.ErrorIs(t, err, session.ErrStaleDeclaration)
 	require.Equal(t, before, s.stored(), "nothing is spent and nothing is kept")
 	require.Nil(t, s.stored().ActionEconomy, "no economy is kept")
-	require.Nil(t, ragingStatusOf(t, s.mgr, "alice", s.stored().Conditions), "she does not rage")
+	require.Nil(t, ragingStatusOf(t, s.mgr, "alice"), "she does not rage")
 	return row
 }
 

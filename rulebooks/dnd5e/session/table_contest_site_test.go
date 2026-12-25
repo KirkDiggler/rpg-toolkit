@@ -87,7 +87,6 @@ func contestSceneOf(t *testing.T, pairs []string) *tableScene {
 		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: people,
 	})
 	require.NoError(t, err, "positive first: the site with a written contest launches")
-	holdNoConditions(s.chars, s.sess, "sess")
 	s.script()
 	for _, member := range []string{"alice", "bob"} {
 		_, err := s.rawMove(member, session.TableMoveSit)

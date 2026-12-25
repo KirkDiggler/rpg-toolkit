@@ -35,7 +35,6 @@ func (s *BonusDisengageStatusesSuite) SetupTest() {
 func (s *BonusDisengageStatusesSuite) TestAGoblinHoldingNimbleEscapeIsReadFromItsStatus() {
 	block, err := instantiate("gob-1", refs.Monsters.Goblin().String(), nil, nil)
 	s.Require().NoError(err)
-	block.Conditions = nil
 	trait := refs.MonsterTraits.NimbleEscape().ID
 	_, held := status.Find(block.Statuses, trait)
 	s.Require().True(held, "precondition: the mint gives the trait as a status")
@@ -53,7 +52,6 @@ func (s *BonusDisengageStatusesSuite) TestAGoblinHoldingNimbleEscapeIsReadFromIt
 func (s *BonusDisengageStatusesSuite) TestAWolfHoldingNoTraitStatusIsNotRead() {
 	block, err := instantiate("wolf-1", refs.Monsters.Wolf().String(), nil, nil)
 	s.Require().NoError(err)
-	block.Conditions = nil
 
 	got, err := bonusDisengageOf(block)
 

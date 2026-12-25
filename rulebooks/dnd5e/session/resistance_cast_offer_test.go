@@ -135,8 +135,8 @@ func (s *CastSuite) TestSpendingFinishesTheCastWithTheDieOnIt() {
 
 	stored, err := s.characters.GetCharacter(context.Background(), "fighter")
 	s.Require().NoError(err)
-	for _, raw := range stored.Conditions {
-		s.NotContains(string(raw), refs.Conditions.Resistance().ID, "the die is spent when it is TAKEN")
+	for _, held := range stored.Statuses {
+		s.NotEqual(refs.Conditions.Resistance().ID, held.ID, "the die is spent when it is TAKEN")
 	}
 }
 

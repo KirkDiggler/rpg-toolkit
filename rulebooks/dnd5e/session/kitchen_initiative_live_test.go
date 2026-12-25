@@ -17,7 +17,6 @@ func TestALiveWarmedUpMemberRollsPlusOneOnceWhenAFightForms(t *testing.T) {
 	s := &KitchenStatusSuite{}
 	s.SetT(t)
 	s.SetupTest()
-	holdNoConditions(s.characters, s.sessions, "sess")
 	s.say("warm")
 
 	s.Equal([]string{"alice", "a-goblin"}, s.walk(), "the +1 breaks the tie")

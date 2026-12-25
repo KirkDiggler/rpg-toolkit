@@ -103,7 +103,6 @@ func thingAndLine(t *testing.T) *statusScene {
 func rageGiving(t *testing.T) *activationEventScene {
 	t.Helper()
 	scene := launchActivationEventScene(t, ragingBarbarian("alice", 2), armedFighter("bob"))
-	holdNoConditions(scene.characters, scene.sessions, "sess")
 	rageID := activationSelector(t, scene.mgr, "alice", refs.Features.Rage().String())
 	_, err := scene.mgr.Activate(context.Background(), &session.ActivateInput{Session: "sess", Member: "alice", DeclarationID: rageID})
 	require.NoError(t, err)
@@ -140,7 +139,6 @@ func stateGiving(t *testing.T) *StateOriginLiveSuite {
 	require.NoError(t, err)
 	_, err = mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: []string{"alice", "bob"}})
 	require.NoError(t, err)
-	holdNoConditions(s.characters, s.sessions, "sess")
 	s.walk(mgr, "alice", intoHisSight()...)
 	return s
 }

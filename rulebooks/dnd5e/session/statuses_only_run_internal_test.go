@@ -63,9 +63,6 @@ func (s *StatusesOnlyRunSuite) launch() {
 	}
 	launchScene(s.T(), s.mgr, sc)
 	authorTurnClock(s.T(), s.encounters.byID["sess"], []string{"alice", "bob"}, 0)
-	for id, sheet := range s.chars.byID {
-		s.Require().Empty(sheet.Conditions, "precondition: %s holds no condition, so its calls take the statuses path", id)
-	}
 }
 
 // declaration is member's offer for verb as execution compiles it, the offer
@@ -107,7 +104,6 @@ func (s *StatusesOnlyRunSuite) stepAttack() {
 func (s *StatusesOnlyRunSuite) TestAJoinedSheetShowsItsStatusRows() {
 	s.launch()
 	carol := strikeFixtureFighter("carol")
-	carol.Conditions = nil
 	carol.Statuses = []status.Data{{ID: refs.Conditions.MartialArts().ID}}
 	s.chars.byID["carol"] = carol
 

@@ -321,7 +321,6 @@ func TestBodyArmsGrantsDoNotChangeTheLivingCreature(t *testing.T) {
 	require.Positive(t, got.HitPoints)
 	require.Equal(t, want.ArmorClass, got.ArmorClass)
 	require.Equal(t, want.Actions, got.Actions)
-	require.ElementsMatch(t, want.Conditions, got.Conditions, "neither holds a condition")
 	require.Equal(t, want.Statuses, got.Statuses)
 
 	view, err := s.mgr.View(t.Context(), &session.ViewInput{Session: bodyArmsRun, Member: "alice"})

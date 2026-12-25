@@ -331,11 +331,11 @@ func (s *HoldStatusSuite) TestAFightStillEndsAHoldForRoundsAndItsTimerFiresHarml
 	s.swingAtTheCook()
 	s.Zero(s.heldRows("Held"), "the fight starting freed her")
 	s.endTheFight()
-	before := s.sheetConditions()
+	before := s.sheetStatuses()
 	for range 3 {
 		s.round(s.mgr)
 	}
-	s.Equal(before, s.sheetConditions(), "the timer fired for nothing and changed no sheet")
+	s.Equal(before, s.sheetStatuses(), "the timer fired for nothing and changed no sheet")
 	s.Zero(s.heldRows("Held"))
 }
 
@@ -364,10 +364,10 @@ func (s *HoldStatusSuite) TestALapseForAStatusThatAlreadyEndedChangesNothingAndT
 	s.say("hold-3")
 	s.swingAtTheCook()
 	s.endTheFight()
-	before := s.sheetConditions()
+	before := s.sheetStatuses()
 	for i := range 3 {
 		s.round(s.mgr)
-		s.Equal(before, s.sheetConditions(), "round %d changed a sheet", i+1)
+		s.Equal(before, s.sheetStatuses(), "round %d changed a sheet", i+1)
 	}
 	s.round(s.mgr)
 	s.say("hold")
@@ -379,11 +379,11 @@ func (s *HoldStatusSuite) endTheFight() {
 	s.Require().NoError(err)
 }
 
-// sheetConditions is alice's saved sheet's conditions, as stored.
-func (s *HoldStatusSuite) sheetConditions() string {
+// sheetStatuses is alice's saved sheet's statuses, as stored.
+func (s *HoldStatusSuite) sheetStatuses() string {
 	stored, err := s.characters.GetCharacter(context.Background(), "alice")
 	s.Require().NoError(err)
-	raw, err := json.Marshal(stored.Conditions)
+	raw, err := json.Marshal(stored.Statuses)
 	s.Require().NoError(err)
 	return string(raw)
 }

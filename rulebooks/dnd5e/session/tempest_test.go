@@ -17,6 +17,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -60,10 +61,18 @@ func (s *CastSuite) TestFogCloudPublicCastPersistsWithoutDamageOrDice() {
 	again, err := s.mgr.Areas(context.Background(), &session.ViewInput{Session: "sess", Member: "cleric"})
 	s.Require().NoError(err)
 	s.Equal(areas, again)
-	raw, err := json.Marshal(s.characters.byID["cleric"].Conditions)
-	s.Require().NoError(err)
-	s.NotContains(string(raw), refs.Conditions.InFog().String(),
-		"membership is the encounter's answer; no sheet records it (rpg-project#539 R7)")
+	s.recordsNoFog("cleric", "membership is the encounter's answer; no sheet records it (rpg-project#539 R7)")
+}
+
+// recordsNoFog asserts member's stored sheet holds no status for the fog: not
+// the place's own fog_cloud, and no in_fog membership label. Membership is
+// the encounter's answer (rpg-project#539 R7); the place holds the status.
+func (s *CastSuite) recordsNoFog(member, why string) {
+	s.T().Helper()
+	for _, held := range s.characters.byID[member].Statuses {
+		s.NotEqual(status.FogCloudID, held.ID, why)
+		s.NotEqual(refs.Conditions.InFog().ID, held.ID, why)
+	}
 }
 
 func (s *CastSuite) TestFogMembershipFollowsPublicMovement() {
@@ -75,9 +84,7 @@ func (s *CastSuite) TestFogMembershipFollowsPublicMovement() {
 	// Membership is the encounter's answer, told in the story at the step
 	// that crosses the edge; no sheet ever records it (rpg-project#539 R7).
 	noSheetRow := func() {
-		raw, marshalErr := json.Marshal(s.characters.byID["cleric"].Conditions)
-		s.Require().NoError(marshalErr)
-		s.NotContains(string(raw), refs.Conditions.InFog().String())
+		s.recordsNoFog("cleric", "no sheet records membership")
 	}
 	told := func(applied bool) int {
 		count := 0
@@ -184,9 +191,7 @@ func (s *CastSuite) aStrikeThatBreaksFogInsideAWalkEndsTheArea() {
 	s.Require().NoError(err)
 	s.Empty(areas, "the broken concentration ends the cloud")
 	for _, id := range []string{"cleric", "dana"} {
-		raw, marshalErr := json.Marshal(s.characters.byID[id].Conditions)
-		s.Require().NoError(marshalErr)
-		s.NotContains(string(raw), refs.Conditions.InFog().String(), "no sheet ever records membership")
+		s.recordsNoFog(id, "no sheet ever records membership")
 	}
 
 	// Dana, the one the cloud held, is told it ended — after the strike, the

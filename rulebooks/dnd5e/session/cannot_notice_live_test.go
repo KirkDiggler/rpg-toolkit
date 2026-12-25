@@ -22,7 +22,6 @@ import (
 func TestALiveUnnoticingPlayerHasNoPassiveAndNoSight(t *testing.T) {
 	s := launchNoticeRunWith(t, scene{Field: noticeHall(), Party: []sceneSeat{seatAt("alice", 2, 1), seatAt("bob", 3, 1)},
 		Monsters: []dungeonspec.MonsterPlacement{noticeGuard(2, 2)}}, session.Pass{})
-	holdNoConditions(s.config.Characters.(*fakeCharacters), s.config.Sessions.(*fakeSessions), "sess")
 	ctx := context.Background()
 	before, err := session.SheetFactsForTest(ctx, s.mgr, "sess", "alice")
 	require.NoError(t, err)

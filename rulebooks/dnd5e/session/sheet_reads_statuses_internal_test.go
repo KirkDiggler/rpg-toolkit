@@ -57,7 +57,6 @@ var inspiredStatus = status.Data{ID: refs.Conditions.Inspired().ID, With: map[st
 // fighter is alice, holding saved and no condition.
 func (s *SheetReadsStatusesSuite) fighter(saved ...status.Data) *character.Data {
 	alice := strikeFixtureFighter("alice")
-	alice.Conditions = nil
 	alice.Statuses = saved
 	return alice
 }
