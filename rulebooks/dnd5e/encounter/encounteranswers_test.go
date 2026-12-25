@@ -135,7 +135,7 @@ func (s *EncounterAnswersSuite) TestAddingAndRemovingAnAreaTellsEveryMemberInsid
 	enc := s.loadData(data)
 
 	s.Require().NoError(enc.AddSightArea(fogAt(spatial.Position{X: 4, Y: 1})))
-	removed, err := enc.RemoveSightArea("caster")
+	removed, err := enc.RemoveSightArea(&encounter.RemoveSightAreaInput{SourceID: "caster"})
 	s.Require().NoError(err)
 	s.Require().True(removed)
 
@@ -148,9 +148,32 @@ func (s *EncounterAnswersSuite) TestAddingAndRemovingAnAreaTellsEveryMemberInsid
 	}
 	s.Empty(s.tellingsAbout(enc, "p1"), "a member outside the area is told nothing about itself")
 
-	again, err := enc.RemoveSightArea("caster")
+	again, err := enc.RemoveSightArea(&encounter.RemoveSightAreaInput{SourceID: "caster"})
 	s.Require().NoError(err)
 	s.False(again, "a source with no area open removes nothing")
+}
+
+// An area ended for a reason tells every member inside that reason, and
+// only the ended area's leaving carries it: a nil input is refused.
+func (s *EncounterAnswersSuite) TestAnAreaEndedForAReasonTellsTheReason() {
+	data := validEncounterData()
+	data.Members = append(data.Members,
+		encounter.MemberData{ID: "centre", Kind: encounter.KindPlayer, Cell: &encounter.PositionData{X: 4, Y: 1}})
+	data.EverMembers = append(data.EverMembers, "centre")
+	enc := s.loadData(data)
+
+	s.Require().NoError(enc.AddSightArea(fogAt(spatial.Position{X: 4, Y: 1})))
+	removed, err := enc.RemoveSightArea(&encounter.RemoveSightAreaInput{SourceID: "caster", Reason: "expired"})
+	s.Require().NoError(err)
+	s.Require().True(removed)
+	told := s.tellingsAbout(enc, "centre")
+	s.Require().Len(told, 2)
+	s.Equal(string(encounter.ResultConditionRemoved), told[1].kind)
+	s.Equal("expired", told[1].reason, "the ending's own reason")
+	s.Empty(s.tellingsAbout(enc, "p1"), "told to the same audience: nobody outside about itself")
+
+	_, err = enc.RemoveSightArea(nil)
+	s.ErrorIs(err, encounter.ErrNilInput)
 }
 
 // An aim at a remembered location out of range answers not in range; an aim
@@ -378,7 +401,7 @@ func (s *EncounterAnswersSuite) TestAnAreaEndedBeatOutlivesAnExit() {
 	data.EverMembers = append(data.EverMembers, "inside")
 	enc := s.loadData(data)
 	s.Require().NoError(enc.AddSightArea(fogAt(spatial.Position{X: 4, Y: 1})))
-	_, err := enc.RemoveSightArea("caster")
+	_, err := enc.RemoveSightArea(&encounter.RemoveSightAreaInput{SourceID: "caster"})
 	s.Require().NoError(err)
 	_, err = enc.Exit(&encounter.ExitInput{Member: "inside"})
 	s.Require().NoError(err)

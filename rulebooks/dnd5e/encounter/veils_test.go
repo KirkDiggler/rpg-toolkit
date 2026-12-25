@@ -140,7 +140,7 @@ func (s *VeilsSuite) TestVeilsAreAskedOnlyWhileAPlaceStands() {
 	for _, places := range asked {
 		s.Equal([]string{"fog"}, places)
 	}
-	removed, err := enc.RemoveSightArea("caster")
+	removed, err := enc.RemoveSightArea(&encounter.RemoveSightAreaInput{SourceID: "caster"})
 	s.Require().NoError(err)
 	s.Require().True(removed)
 	asked = nil

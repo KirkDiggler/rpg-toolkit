@@ -87,7 +87,7 @@ func (e *Encounter) AddSightArea(in *SightAreaInput) error {
 	before := e.copySightAreas()
 	after := e.copySightAreas()
 	after[a.ID] = a
-	transitions, err := e.areaChangeTransitions(before, after)
+	transitions, err := e.areaChangeTransitions(before, after, "")
 	if err != nil {
 		return err
 	}
@@ -95,19 +95,35 @@ func (e *Encounter) AddSightArea(in *SightAreaInput) error {
 	return e.appendSightAreaTransitions(transitions)
 }
 
+// RemoveSightAreaInput names the source whose areas end and why.
+type RemoveSightAreaInput struct {
+	// SourceID is the source whose every runtime area ends.
+	SourceID string
+	// Reason is the word every member the ended area held is told it ended
+	// for: the ending's reason ("expired", "rested", "departed",
+	// "concentration_broken"), as the statuses it ended were told. Empty is
+	// told "area ended".
+	Reason string
+}
+
 // RemoveSightArea ends every runtime area the source opened and tells its
-// story at once: every member the ended area held is told "area ended". As
-// with [Encounter.AddSightArea], a host removes the area after it records
-// the outcome that ended it. removed is false when the source opened no area,
-// which is an answer rather than an error.
+// story at once: every member the ended area held is told it ended, with
+// in.Reason ("area ended" when empty), to the audience the area's leaving
+// is told to. As with [Encounter.AddSightArea], a host removes the area
+// after it records the outcome that ended it. removed is false when the
+// source opened no area, which is an answer rather than an error.
 //
-// Errors: any error reading the roster's placement or the sight answer the
-// audience is told by, with the area set and the story untouched.
-func (e *Encounter) RemoveSightArea(sourceID string) (removed bool, err error) {
+// Errors: [ErrNilInput]; any error reading the roster's placement or the
+// sight answer the audience is told by, with the area set and the story
+// untouched.
+func (e *Encounter) RemoveSightArea(in *RemoveSightAreaInput) (removed bool, err error) {
+	if in == nil {
+		return false, fmt.Errorf("remove sight area: %w", ErrNilInput)
+	}
 	before := e.copySightAreas()
 	after := e.copySightAreas()
 	for id, a := range after {
-		if a.SourceID == sourceID {
+		if a.SourceID == in.SourceID {
 			delete(after, id)
 			removed = true
 		}
@@ -115,7 +131,7 @@ func (e *Encounter) RemoveSightArea(sourceID string) (removed bool, err error) {
 	if !removed {
 		return false, nil
 	}
-	transitions, err := e.areaChangeTransitions(before, after)
+	transitions, err := e.areaChangeTransitions(before, after, in.Reason)
 	if err != nil {
 		return false, err
 	}

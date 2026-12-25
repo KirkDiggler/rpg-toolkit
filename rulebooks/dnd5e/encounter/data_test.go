@@ -2019,7 +2019,7 @@ func (s *DataTestSuite) TestSightAreaMembershipStoryAudienceAndRemoval() {
 	entries, err := enc.Story(&encounter.StoryInput{Audience: "hidden"})
 	s.Require().NoError(err)
 	s.Empty(entries, "an obscured observer must not learn membership transitions")
-	removed, err := enc.RemoveSightArea("spell")
+	removed, err := enc.RemoveSightArea(&encounter.RemoveSightAreaInput{SourceID: "spell"})
 	s.Require().NoError(err)
 	s.Require().True(removed)
 	for _, id := range []encounter.MemberID{"p1", "visible"} {

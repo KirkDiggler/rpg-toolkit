@@ -260,7 +260,7 @@ func TestAClearedAreaReSweepsOnTheNextVerb(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, enc.world.knownCells(sweepWatchA)[farEast], "precondition: the fog in the neck hides the east room")
 
-	removed, err := enc.RemoveSightArea("a-spell")
+	removed, err := enc.RemoveSightArea(&RemoveSightAreaInput{SourceID: "a-spell"})
 	require.NoError(t, err)
 	require.True(t, removed)
 	walkAround(t, enc, 1)
