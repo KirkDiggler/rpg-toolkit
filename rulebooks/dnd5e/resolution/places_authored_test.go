@@ -11,6 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
 // places_authored_test.go: an author places fire in a room (the areas
@@ -83,8 +84,8 @@ var touchedLapse = Lapse{Member: heroID, ApplicationID: pitID, CountName: "touch
 // (3 and 4). The marker she is given records the place as its origin
 // and its giver, under the place's id as its link (the floor has none),
 // and asks the host for its one round outside a fight. The damage and
-// its save name the pit, and the attacker her rebuke marks is the pit:
-// no creature is credited.
+// its save name the pit, which is no attacker: her rebuke marks no one,
+// and no creature is credited.
 func (s *PlacesTestSuite) TestAnAuthoredPlaceBurnsAsItselfWhenSteppedIn() {
 	s.game = s.authoredGame(rebukeSite)
 	places, area := s.pit()
@@ -407,24 +408,68 @@ func (s *PlacesTestSuite) TestAReactionAnsweringThePitsFireIsNotOffered() {
 // cleric's cast opened names her as its maker, so on its damage at the
 // hero's turn's start, in a fight, the hero's retort is offered and,
 // taken, burns the cleric (ruled: a made place's damage has its maker as
-// attacker), who saves to keep her concentration.
+// attacker). Her concentration save is told with the retort's damage act,
+// as any status's damage tells the concentration it tested: a check when
+// she makes it; a break when she fails, her fog's scorch on the hero
+// under it as what came off, and the fog's place ended. The scorch's own
+// save is on the boundary's Saved.
 func (s *PlacesTestSuite) TestAReactionAnsweringACastFloorsFireAimsAtTheCaster() {
 	s.game = s.gameOf(retortSite)
 	places, areas, cleric := s.castFloor()
-	party := s.party([]status.Data{{ID: "retort"}}, nil, cleric)
 	before := s.member(courierClericID).Character.HitPoints
-	roller := &facesRoller{faces: []int{2, 3, 4, 5, 6, 20}}
-	m, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, heroID)},
-		CombatTurns: map[string]int{heroID: 1, courierClericID: 2}, Roller: roller, Chooser: takeEveryOffer{}})
-	s.Require().NoError(err)
-	out, err := s.run(m, roller, s.placesWorld(intoTheFog, areas...), places, party...)
-	s.Require().NoError(err)
-	s.Empty(roller.faces, "the save, the fire, the retort's 2d10 and the caster's concentration save are rolled")
-	s.Contains(links(statusesOf(out, courierClericID)), status.ConcentratingID, "her concentration save made, she keeps her fog")
-	s.Empty(passedWhy(out))
-	after, ok := dirtyHP(out, courierClericID)
-	s.Require().True(ok, "the caster is hurt")
-	s.Equal(before-11, after, "the retort's 5+6 fire lands on the caster")
+	for _, concentration := range []int{20, 1} {
+		party := s.party([]status.Data{{ID: "retort"}}, nil, cleric)
+		roller := &facesRoller{faces: []int{2, 3, 4, 5, 6, concentration}}
+		m, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, heroID)},
+			CombatTurns: map[string]int{heroID: 1, courierClericID: 2}, Roller: roller, Chooser: takeEveryOffer{}})
+		s.Require().NoError(err)
+		out, err := s.run(m, roller, s.placesWorld(intoTheFog, areas...), places, party...)
+		s.Require().NoError(err)
+		s.Empty(roller.faces, "the save, the fire, the retort's 2d10 and the caster's concentration save are rolled")
+		s.Empty(passedWhy(out))
+		after, ok := dirtyHP(out, courierClericID)
+		s.Require().True(ok, "the caster is hurt")
+		s.Equal(before-11, after, "the retort's 5+6 fire lands on the caster")
+
+		boundary, ok := out.Outcome.(BoundaryOutcome)
+		s.Require().True(ok)
+		s.Require().Len(boundary.Saved, 1, "the scorch's save is the boundary's")
+		s.Equal(encounter.MemberID(heroID), boundary.Saved[0].Save.Saver)
+		s.Empty(out.ConcentrationChecks, "told with the act, not on the output too")
+		s.Empty(out.ConcentrationBreaks, "told with the act, not on the output too")
+		var retort *StatusAct
+		for i := range out.Acts {
+			if out.Acts[i].Status == "retort" && out.Acts[i].Damage != nil {
+				retort = &out.Acts[i]
+			}
+		}
+		s.Require().NotNil(retort, "the retort's damage is an act")
+		s.Equal(encounter.MemberID(courierClericID), retort.Damage.Target)
+
+		if concentration == 20 {
+			s.Contains(links(statusesOf(out, courierClericID)), status.ConcentratingID, "her save made, she keeps her fog")
+			s.Require().Len(retort.ConcentrationChecks, 1, "the check rides the retort's damage")
+			s.Equal(encounter.MemberID(courierClericID), retort.ConcentrationChecks[0].Save.Saver)
+			s.Empty(retort.ConcentrationBreaks)
+			s.Empty(out.PlacesEnded)
+			continue
+		}
+		s.NotContains(links(statusesOf(out, courierClericID)), status.ConcentratingID, "her save failed, her fog goes")
+		s.Empty(retort.ConcentrationChecks)
+		s.Require().Len(retort.ConcentrationBreaks, 1, "the break rides the retort's damage")
+		broke := retort.ConcentrationBreaks[0]
+		s.Equal(encounter.MemberID(courierClericID), broke.Caster)
+		s.Equal("Fog Cloud", broke.Spell.Name)
+		s.Equal("damage", broke.Reason)
+		s.Require().NotNil(broke.Save)
+		s.False(broke.Save.Succeeded)
+		s.Require().Len(broke.Removed, 1, "the hero's scorch came off under the break")
+		s.Equal(encounter.MemberID(heroID), broke.Removed[0].Address.MemberID)
+		s.Equal("Scorched", broke.Removed[0].Name)
+		s.Empty(out.Ended, "what came off is told under the break only")
+		s.Equal([][3]string{{"fog-1", status.RefOf("burning_floor").String(), string(status.ReasonConcentrationBroken)}},
+			placesEndedOf(out.PlacesEnded), "the fog's place ends with the hold")
+	}
 }
 
 // passedWhy is why each offer out passed over was passed, in order.
@@ -451,4 +496,60 @@ func (s *PlacesTestSuite) turnEnd() Machine {
 	machine, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnEnded, heroID)}})
 	s.Require().NoError(err)
 	return machine
+}
+
+// concentratingHero is the hero holding her own Fog Cloud: the place it
+// opened (its area left out, so nobody stands in it) and what she holds.
+func (s *PlacesTestSuite) concentratingHero() ([]Place, []status.Data) {
+	cast, err := s.run(s.fog(heroID, "fog-h", spatial.Position{X: 8, Y: 2}), dice.NewRoller(), s.placesWorld(outside), nil, s.party(nil, nil, nil)...)
+	s.Require().NoError(err)
+	held := statusesOf(cast, heroID)
+	s.Require().Contains(links(held), status.ConcentratingID)
+	return placesAfter(nil, cast), held
+}
+
+// TestAConcentratingHeroBurnedByThePitIsToldOnTheAct: the hero, holding
+// her own Fog Cloud, is burned by the pit, nobody's, and fails her
+// concentration save (a 1). However the pit's fire reaches her (stepping
+// in, her turn's start, a world round), the break rides the fire's damage
+// act, the fog's place ends, and nothing is on the output's own
+// concentration rows or Ended. The scorch's save is told once (on Saved
+// for the step, on the boundary's Saved at a boundary); her concentration
+// save only on its break.
+func (s *PlacesTestSuite) TestAConcentratingHeroBurnedByThePitIsToldOnTheAct() {
+	s.game = s.authoredGame(placesSite)
+	pit, area := s.pit()
+	fog, held := s.concentratingHero()
+	places := append(pit, fog...)
+	for _, door := range []struct {
+		name string
+		at   spatial.Position
+		run  func(dice.Roller) Machine
+	}{
+		{"stepping in", outside, func(r dice.Roller) Machine { return s.step(outside, onTheEdge, r, nil) }},
+		{"her turn's start", floorCentre, func(r dice.Roller) Machine {
+			m, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, heroID)}, Roller: r})
+			s.Require().NoError(err)
+			return m
+		}},
+		{"a world round", floorCentre, func(r dice.Roller) Machine { return s.worldRound(r, nil) }},
+	} {
+		roller := &facesRoller{faces: []int{2, 3, 4, 1}}
+		out, err := s.run(door.run(roller), roller, s.placesWorld(door.at, area), places, s.party(held, nil, nil)...)
+		s.Require().NoError(err, door.name)
+		s.Empty(roller.faces, "%s: the scorch, its fire and her concentration save are rolled", door.name)
+		s.NotContains(links(statusesOf(out, heroID)), status.ConcentratingID, door.name)
+		s.Require().Len(out.Acts, 1, door.name)
+		s.Require().NotNil(out.Acts[0].Damage, door.name)
+		s.Require().Len(out.Acts[0].ConcentrationBreaks, 1, "%s: the break rides the fire's act", door.name)
+		s.Equal("Fog Cloud", out.Acts[0].ConcentrationBreaks[0].Spell.Name, door.name)
+		s.Empty(out.ConcentrationBreaks, door.name)
+		s.Empty(out.Ended, door.name)
+		s.Len(out.PlacesEnded, 1, "%s: the fog ends with the hold", door.name)
+		told := out.Saved
+		if boundary, ok := out.Outcome.(BoundaryOutcome); ok {
+			told = append(told, boundary.Saved...)
+		}
+		s.Len(told, 1, "%s: the scorch's save is told, her concentration save only on its break", door.name)
+	}
 }
