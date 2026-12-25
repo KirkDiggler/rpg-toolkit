@@ -27,19 +27,6 @@ type HeldBack struct {
 var heldBack = []HeldBack{
 	{Place: PlaceEndsAfterGiven, Word: wordTurns},
 	{Place: PlaceMaintenance, Word: wordTurnsHalve},
-	// A place's words wait for the session's check that refuses a place's
-	// status given to a creature, and are released with it.
-	{Place: PlaceStatus, Word: wordOccupants},
-	{Place: PlaceOccupants, Word: wordOn},
-	{Place: PlaceOccupants, Word: wordDamage},
-	{Place: PlaceOccupants, Word: wordSave},
-	{Place: PlaceOccupantDamage, Word: wordDice},
-	{Place: PlaceOccupantDamage, Word: wordType},
-	{Place: PlaceOccupantSave, Word: wordAbility},
-	{Place: PlaceOccupantSave, Word: wordDC},
-	{Place: PlaceOccupantSave, Word: wordSuccess},
-	{Place: PlaceStatus, Word: wordObscures},
-	{Place: PlaceMaintenance, Word: wordEndsOn, Value: "doused"},
 	// What lightly obscured does is not ruled: light is not in the new
 	// status shape ([ErrStatusGap]) even below the line.
 	{Place: PlaceStatus, Word: wordObscures, Value: "light"},

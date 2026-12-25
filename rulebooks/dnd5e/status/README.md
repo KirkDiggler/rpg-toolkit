@@ -811,3 +811,8 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   a turn. Dice are `ShapeDice`. `obscures: light` is held back and a gap:
   what lightly obscured does is not ruled. Every place word is held back
   until the session refuses a place's status given to a creature.
+- **The place words are released.** `occupants`, `obscures: heavy` and
+  `ends_on: doused` are in `Words` (`obscures: light` stays held back, not
+  ruled). A world's list carries a floor's `-touched` marker as the
+  entry's own: looked up, checked (`CheckWorld`, `CheckAuthored`) and
+  given with it; no world entry may take a marker's name.

@@ -42,7 +42,7 @@ func (s *statusSuite) TestTheRulesOfTheReleasedWordsHoldWithTheFlagUnset() {
 		"the old word hurt": {
 			ok:   doc(`{"ends_on":"damaged"}`),
 			bad:  doc(`{"ends_on":"hurt"}`),
-			says: bad + `maintenance[0].ends_on: "hurt" is not one of: "run", "rest", "fight starts", "fight ends", "relocated", "next turn", "dropped to zero", "damaged"`},
+			says: bad + `maintenance[0].ends_on: "hurt" is not one of: "run", "rest", "fight starts", "fight ends", "relocated", "next turn", "dropped to zero", "damaged", "doused"`},
 	} {
 		s.Run(name, func() {
 			_, err := status.CompileStatus(&status.CompileInput{ID: "focus", Status: json.RawMessage(tc.ok)})

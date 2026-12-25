@@ -18,9 +18,9 @@ import (
 )
 
 // checkWorldID refuses an id no entry on a world's list may have: one
-// [CheckID] refuses, [TurnCost], a kept record's ([KeptSuffix]) or a
-// group's ([GroupPrefix]), which the compiler writes beside an entry (law
-// 16). A world id is otherwise any id: a game's statuses are the
+// [CheckID] refuses, [TurnCost], a kept record's ([KeptSuffix]), a place's
+// marker's ([TouchedSuffix]) or a group's ([GroupPrefix]), which the
+// compiler writes beside an entry (law 16). A world id is otherwise any id: a game's statuses are the
 // rulebook's and the world's, and an id the rulebook does not have is the
 // world's (rpg-project#1932).
 func checkWorldID(id string) error {
@@ -28,9 +28,10 @@ func checkWorldID(id string) error {
 		return fmt.Errorf("status: world %w", err)
 	}
 	_, kept := KeptStatusOf(id)
+	_, touched := TouchedStatusOf(id)
 	_, group := GroupOf(id)
-	if id == TurnCost || kept || group {
-		return fmt.Errorf("status: world status %q has a name the rules reserve: %q, a %q ending or a %q start", id, TurnCost, KeptSuffix, GroupPrefix)
+	if id == TurnCost || kept || touched || group {
+		return fmt.Errorf("status: world status %q has a name the rules reserve: %q, a %q or %q ending or a %q start", id, TurnCost, KeptSuffix, TouchedSuffix, GroupPrefix)
 	}
 	return nil
 }
@@ -48,7 +49,8 @@ type world struct {
 
 	mu sync.Mutex
 	// compiled is every status compiled so far, by id: a world status, its
-	// kept record ([KeptSuffix]) and its group's status ([GroupPrefix]).
+	// kept record ([KeptSuffix]), its marker ([TouchedSuffix]) and its
+	// group's status ([GroupPrefix]).
 	compiled map[string]*template
 	// refused is each world status that did not compile, and why.
 	refused map[string]error
@@ -122,6 +124,8 @@ func (w *world) lookup(g *Game, id string) (*template, bool, error) {
 	base := id
 	if kept, ok := KeptStatusOf(id); ok {
 		base = kept
+	} else if place, ok := TouchedStatusOf(id); ok {
+		base = place
 	}
 	if _, ok := w.words[base]; ok {
 		if err := w.compile(g, base); err != nil {
@@ -196,7 +200,9 @@ func (w *world) ids(id string) []string {
 	defer w.mu.Unlock()
 	out := []string{id}
 	for _, at := range slices.Sorted(maps.Keys(w.compiled)) {
-		if kept, ok := KeptStatusOf(at); ok && kept == id {
+		kept, isKept := KeptStatusOf(at)
+		place, isTouched := TouchedStatusOf(at)
+		if (isKept && kept == id) || (isTouched && place == id) {
 			out = append(out, at)
 		}
 	}

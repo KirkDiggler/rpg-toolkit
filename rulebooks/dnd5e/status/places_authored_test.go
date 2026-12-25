@@ -309,12 +309,32 @@ func (s *PlacesAuthoredSuite) TestLightlyObscuredIsNotInTheShapeAndIsHeldBack() 
 	s.ErrorContains(err, "built in the rules and not yet released to sites")
 }
 
-func (s *PlacesAuthoredSuite) TestAPlacesWordsWaitForTheSessionsCheck() {
+// A site writes a place's words: released, they compile above the line,
+// and a world's list carries the floor and its marker, compiled as the
+// entry's own, and plays them.
+func (s *PlacesAuthoredSuite) TestAWorldsListPlacesTheFloorAndItsMarker() {
 	for _, doc := range []string{authoredFloor, authoredSmoke} {
 		_, err := status.CompileStatus(&status.CompileInput{ID: "x", Status: json.RawMessage(doc)})
-		s.Require().ErrorIs(err, status.ErrBadStatus)
-		s.ErrorContains(err, "not yet released to sites")
+		s.Require().NoError(err, "released to sites")
 	}
+	g, err := status.RulebookGame().WithWorld(map[string]json.RawMessage{
+		floorID: json.RawMessage(authoredFloor), "smoke": json.RawMessage(authoredSmoke)})
+	s.Require().NoError(err)
+	s.True(g.Has(floorID+status.TouchedSuffix), "the marker is the floor's own entry")
+	words := map[string]json.RawMessage{floorID: json.RawMessage(authoredFloor)}
+	s.Empty(status.CheckWorld(words, floorID), "the floor checks whole, its marker with it")
+	s.NotEmpty(status.CheckWorld(map[string]json.RawMessage{"pit-touched": json.RawMessage(authoredFloor)}, "pit-touched"),
+		"a world entry may not take a marker's name")
+	s.Empty(g.Unknown([]status.Data{{ID: floorID}, {ID: floorID + status.TouchedSuffix}, {ID: "smoke"}}))
+	forPlaces, err := g.ForPlaces(floorID)
+	s.Require().NoError(err)
+	s.True(forPlaces)
+
+	s.game = g
+	b := s.bench(true)
+	b.rolls["kara"] = []int{4}
+	b.occupant(status.Entered, "kara")
+	s.Equal([]status.DealDamage{burn}, b.dealt["kara"])
 }
 
 func (s *PlacesAuthoredSuite) TestAPlaceSaysWhatItDoes() {
