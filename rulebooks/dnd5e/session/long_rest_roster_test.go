@@ -24,10 +24,11 @@ import (
 // closed on its own: a run that closes that way clears its seats and departs
 // nobody, so the cast stays on the sheets.
 func (s *waitingCheckBase) relaunch() {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	sessions := newFakeSessions()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{6, 1}}, TurnDriver: session.Pass{},
-		Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: s.characters,
+		Sessions: sessions, Encounters: newFakeEncounters(), Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
@@ -36,6 +37,7 @@ func (s *waitingCheckBase) relaunch() {
 	two.Session = "two"
 	_, err = mgr.Launch(context.Background(), sceneInput(two))
 	s.Require().NoError(err, "the party is launched again over the cast the first run left")
+	lookAgainOnStatuses(s.T(), mgr, s.characters, sessions, s.run)
 }
 
 // 1. A long rest at first admission over another member's cast.

@@ -16,7 +16,7 @@ import (
 type TwoTakingsLiveSuite struct{ waitingCheckBase }
 
 func TestTwoTakingsLiveSuite(t *testing.T) {
-	suite.Run(t, &TwoTakingsLiveSuite{waitingCheckBase{live: true}})
+	suite.Run(t, new(TwoTakingsLiveSuite))
 }
 
 // TestEachTakingIsToldUnderItsOwnName: alice's appeal asks about her

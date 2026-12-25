@@ -57,7 +57,7 @@ func (s *waitingCheckBase) clericHall(rolls []int) {
 // the same cast, with whatever the scene adds (an ending).
 func (s *waitingCheckBase) clericHallOn(rolls []int, hall scene) {
 	s.characters = newFakeCharacters(talkingFighter("alice"), castingCleric())
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: rolls}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
@@ -66,6 +66,7 @@ func (s *waitingCheckBase) clericHallOn(rolls []int, hall scene) {
 	s.mgr = mgr
 
 	launchScene(s.T(), mgr, hall)
+	s.onStatuses()
 
 	s.clericCastsGuidanceOn("alice")
 }
@@ -248,7 +249,7 @@ func (s *CastKeptCheckSuite) TestTheClericLeavingWhileTheQuestionStandsLetsTheFi
 // every answered check, so one is enough.
 func (s *CastKeptCheckSuite) TestAnUnlockSpendingAClericsDieLeavesTheRunSound() {
 	s.characters = newFakeCharacters(deftCharacter("alice", 10), castingCleric())
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{6, 1}}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
@@ -258,6 +259,7 @@ func (s *CastKeptCheckSuite) TestAnUnlockSpendingAClericsDieLeavesTheRunSound() 
 	world := gatedWorld(tombLock())
 	world.Party = append(world.Party, seatAt("cleric", 4, 0))
 	launchScene(s.T(), mgr, world)
+	s.onStatuses()
 	s.clericCastsGuidanceOn("alice")
 	out, err := mgr.Unlock(context.Background(), &session.UnlockInput{Session: "sess", Member: "alice", Door: "gate"})
 	s.Require().NoError(err)

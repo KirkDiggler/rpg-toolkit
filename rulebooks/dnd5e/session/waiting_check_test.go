@@ -10,19 +10,19 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -46,11 +46,6 @@ type waitingCheckBase struct {
 
 	// run is the session the scene's manager plays; empty is "sess".
 	run string
-
-	// live puts the scene's manager on statuses ([session.Config.StatusesLive])
-	// and seats alice and bob holding no stored condition, so each is read
-	// through its statuses.
-	live bool
 }
 
 // WaitingCheckSuite is the free-roam hold: a waiting check holds only the
@@ -103,13 +98,7 @@ func (s *waitingCheckBase) guide(id string) {
 	ctx := context.Background()
 	stored, err := s.characters.GetCharacter(ctx, id)
 	s.Require().NoError(err)
-	condition, err := conditions.NewGuidedCondition(conditions.NewGuidedConditionInput{
-		MemberID: id, SourceID: "cleric-1", SourceRef: refs.Spells.Guidance(),
-	})
-	s.Require().NoError(err)
-	raw, err := condition.ToJSON()
-	s.Require().NoError(err)
-	stored.Conditions = append(stored.Conditions, raw)
+	stored.Statuses = append(stored.Statuses, offeredDie("guided")...)
 	s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
 }
 
@@ -117,7 +106,7 @@ func (s *waitingCheckBase) guide(id string) {
 // roam, over the given dice.
 func (s *waitingCheckBase) hall(rolls []int) {
 	s.characters = newFakeCharacters(talkingFighter("alice"), talkingFighter("bob"))
-	mgr, err := session.NewManager(&session.Config{StatusesLive: s.live, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: rolls}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
@@ -141,15 +130,16 @@ func (s *waitingCheckBase) hall(rolls []int) {
 		Party:    []sceneSeat{seatAt("alice", 2, 1), seatAt("bob", 2, 2)},
 		Monsters: []dungeonspec.MonsterPlacement{goblin},
 	})
-	if s.live {
-		for _, id := range []string{"alice", "bob"} {
-			stored, err := s.characters.GetCharacter(context.Background(), id)
-			s.Require().NoError(err)
-			stored.Conditions = nil
-			s.Require().NoError(s.characters.SaveCharacter(context.Background(), stored))
-		}
-		s.Require().NoError(npcsToStatuses(s.sessions))
-	}
+	s.onStatuses()
+}
+
+// onStatuses strips the run's stored sheets to their statuses and looks
+// again at everyone ([lookAgainOnStatuses]), as the flip leaves a launched
+// run, and asserts the scene's first member is read from them.
+func (s *waitingCheckBase) onStatuses() {
+	s.T().Helper()
+	lookAgainOnStatuses(s.T(), s.mgr, s.characters, s.sessions, s.session())
+	s.Require().True(heldOf(s.T(), s.mgr, s.session(), "alice").Statuses, "precondition: alice is read from her statuses")
 }
 
 func (s *waitingCheckBase) appeal(member string) (*session.SpeakOutput, error) {
@@ -220,19 +210,11 @@ func (s *waitingCheckBase) spokeBeats(member string) []witnessed {
 	return beatsNamed(storyBeats(s.T(), s.mgr, "sess", member), encounter.BeatSpoke)
 }
 
-// holdsTheDie reads whether a member's stored sheet still carries Guidance.
+// holdsTheDie reads whether a member's stored sheet still holds Guidance.
 func (s *waitingCheckBase) holdsTheDie(id string) bool {
 	stored, err := s.characters.GetCharacter(context.Background(), id)
 	s.Require().NoError(err)
-	for _, raw := range stored.Conditions {
-		var peek struct {
-			Ref *core.Ref `json:"ref"`
-		}
-		if json.Unmarshal(raw, &peek) == nil && peek.Ref != nil && peek.Ref.ID == refs.Conditions.Guided().ID {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(stored.Statuses, func(d status.Data) bool { return d.ID == refs.Conditions.Guided().ID })
 }
 
 // 1. Another member plays on.
@@ -337,7 +319,7 @@ func (s *WaitingCheckSuite) TestARestWaitsOnEveryWaitingRoll() {
 // 11. An Unlock check in free roam follows the same rule.
 func (s *WaitingCheckSuite) TestAnUnlockCheckInFreeRoamHoldsOnlyItsMember() {
 	s.characters = newFakeCharacters(deftCharacter("alice", 10), deftCharacter("bob", 10))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
@@ -347,6 +329,7 @@ func (s *WaitingCheckSuite) TestAnUnlockCheckInFreeRoamHoldsOnlyItsMember() {
 	world := gatedWorld(tombLock())
 	world.Party = append(world.Party, seatAt("bob", 3, 2))
 	launchScene(s.T(), mgr, world)
+	s.onStatuses()
 	s.guide("alice")
 
 	out, err := mgr.Unlock(context.Background(), &session.UnlockInput{Session: "sess", Member: "alice", Door: "gate"})
@@ -435,7 +418,7 @@ func (s *WaitingCheckSuite) TestWhatTheCreatureNotedMovingClosesTheWindowWithNoV
 // Guidance, and poses alice's Unlock.
 func (s *waitingCheckBase) unlockScene(extra ...dungeonspec.MonsterPlacement) {
 	s.characters = newFakeCharacters(deftCharacter("alice", 10), deftCharacter("bob", 10))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
@@ -446,6 +429,7 @@ func (s *waitingCheckBase) unlockScene(extra ...dungeonspec.MonsterPlacement) {
 	world.Party = append(world.Party, seatAt("bob", 3, 2))
 	world.Monsters = append(world.Monsters, extra...)
 	launchScene(s.T(), mgr, world)
+	s.onStatuses()
 	s.guide("alice")
 	out, err := mgr.Unlock(context.Background(), &session.UnlockInput{Session: "sess", Member: "alice", Door: "gate"})
 	s.Require().NoError(err)
