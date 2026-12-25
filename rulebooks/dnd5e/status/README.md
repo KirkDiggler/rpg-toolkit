@@ -673,3 +673,10 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   says how much is left ("No dice left"). The leaf's text stays where no
   fact decided (an older overlapping status, a spent once-per, a From
   not held) and for an author's value the words do not name.
+- **Two voices and the causes.** `WhyInWords(a, holder)` speaks to the
+  holder when holder is empty ("You wear no armor") and names it
+  otherwise ("Grik wears no armor"): an entry that says you carries
+  `Theirs`, the same words with "{holder}". A why no fact decided has
+  words by the leaf's `Answer.Because` (overlap, once_per,
+  from_not_held, short), both ways; `short` and a pool's own words both
+  end in "left".

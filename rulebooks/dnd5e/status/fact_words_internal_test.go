@@ -5,6 +5,7 @@ package status
 
 import (
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -39,9 +40,62 @@ func (s *FactWordsTableSuite) TestEveryFacetHasWords() {
 func (s *FactWordsTableSuite) TestEveryClosedValueHasWords() {
 	for f, set := range closedFacts {
 		for v := range set {
-			said := WhyInWords(Answer{State: effects.DoesNotApply, Why: leaf, Facet: f, Got: v})
-			s.NotEqual(leaf, said, "%s %s", f, v)
-			s.NotContains(said, "{got}", "%s %s", f, v)
+			for _, holder := range []string{"", "Grik"} {
+				said := WhyInWords(Answer{State: effects.DoesNotApply, Why: leaf, Facet: f, Got: v}, holder)
+				s.NotEqual(leaf, said, "%s %s", f, v)
+				s.NotContains(said, "{", "%s %s", f, v)
+			}
 		}
 	}
+}
+
+// saysYou is whether words speak to the holder.
+var saysYou = regexp.MustCompile(`(?i)\byou(r)?\b`)
+
+// all is every line of words.
+func all(w FactWords) []string {
+	out := []string{w.Unknown, w.Other}
+	for _, said := range w.Is {
+		out = append(out, said)
+	}
+	return out
+}
+
+// speaksToYou is whether any line of words says you.
+func speaksToYou(w FactWords) bool {
+	return slices.ContainsFunc(all(w), saysYou.MatchString)
+}
+
+// Every entry that says you has the same words naming the holder, line for
+// line, and those words never say you.
+func (s *FactWordsTableSuite) TestEveryYouHasTheHoldersName() {
+	tables := map[string]FactWords{"pool": poolWords("dice")}
+	for f, w := range factWords {
+		tables[string(f)] = w
+	}
+	for c, w := range causeWords {
+		tables["cause "+string(c)] = w
+	}
+	for name, w := range tables {
+		if w.Theirs == nil {
+			s.False(speaksToYou(w), "%s says you with no words for anyone else", name)
+			continue
+		}
+		t := *w.Theirs
+		s.False(speaksToYou(t), "%s: its words for anyone else say you", name)
+		s.Equal(w.Unknown == "", t.Unknown == "", "%s: Unknown", name)
+		s.Equal(w.Other == "", t.Other == "", "%s: Other", name)
+		s.ElementsMatch(slices.Collect(maps.Keys(w.Is)), slices.Collect(maps.Keys(t.Is)), "%s: Is", name)
+		s.True(slices.ContainsFunc(all(t), func(line string) bool { return strings.Contains(line, "{holder}") }), "%s names no holder", name)
+	}
+}
+
+// Every cause the leaf gives has words.
+func (s *FactWordsTableSuite) TestEveryCauseHasWords() {
+	for _, c := range []effects.Cause{effects.CauseOverlap, effects.CauseOncePer, effects.CauseFromNotHeld, effects.CauseShort} {
+		s.NotEmpty(causeWords[c].Other, c)
+		s.Require().NotNil(causeWords[c].Theirs, c)
+		s.NotEmpty(causeWords[c].Theirs.Other, c)
+	}
+	s.Len(causeWords, 4)
 }

@@ -30,7 +30,9 @@ type Row struct {
 
 // Rows is answers as rows, one per answer in order, for who holds the
 // statuses that answered, held. Does is each do in [SayDo]'s words, joined
-// by ", ", and Title is [TitleOf] the status in held. An answer from a
+// by ", ", Title is [TitleOf] the status in held, and Why is
+// [WhyInWords] spoken to the holder (a reader who is not the holder asks
+// WhyInWords with the holder's name). An answer from a
 // keeper's record ([IsBookkeeping]) is left out: it is no status the
 // creature is under.
 func Rows(who string, held Held, answers []Answer) []Row {
@@ -43,7 +45,7 @@ func Rows(who string, held Held, answers []Answer) []Row {
 		for j, do := range a.Do {
 			words[j] = SayDo(do)
 		}
-		rows = append(rows, Row{Who: who, Status: a.Status, Title: TitleOf(held, a.Status), State: a.State, Does: strings.Join(words, ", "), Why: WhyInWords(a), From: heldFrom(held, a.Status)})
+		rows = append(rows, Row{Who: who, Status: a.Status, Title: TitleOf(held, a.Status), State: a.State, Does: strings.Join(words, ", "), Why: WhyInWords(a, ""), From: heldFrom(held, a.Status)})
 	}
 	return rows
 }
