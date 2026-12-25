@@ -75,7 +75,7 @@ func (s *CastActionTestSuite) TestStabilizationDeliveryAndRefusal() {
 			definition := stabilizationDefinition()
 			machine, err := NewAction(&ActionInput{Definition: definition, AttackerID: bardID, TargetIDs: []string{targetID}, Roller: roll})
 			s.Require().NoError(err)
-			out, err := Resolve(s.ctx, &Input{World: world, Participants: participants, Machine: machine, Cost: castCost(), Capabilities: encounter.Capabilities{Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{}, Roller: roll, Actors: Actors}})
+			out, err := Resolve(s.ctx, &Input{Game: rulebookGame(), World: world, Participants: participants, Machine: machine, Cost: castCost(), Capabilities: encounter.Capabilities{Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{}, Roller: roll, Actors: Actors}})
 			after, marshalErr := json.Marshal(participants)
 			s.Require().NoError(marshalErr)
 			s.JSONEq(string(before), string(after), "the caller's persisted inputs remain untouched")
@@ -130,7 +130,7 @@ func (s *CastActionTestSuite) TestStabilizationTargets() {
 	s.Require().NoError(room.PlaceEntity(activationTestEntity{id: heroID}, spatial.Position{X: 3, Y: 1}))
 	target := f.saver(0)
 	target.DeathSaveState = &saves.DeathSaveState{Failures: 2}
-	input := &StabilizationTargetsInput{Room: room, CasterID: bardID, Candidates: []string{heroID, bardID, wolfID, "missing"}, Participants: []Participant{{Character: target}, {Character: baneCaster(1)}, {Monster: f.wolfData()}}}
+	input := &StabilizationTargetsInput{Game: rulebookGame(), Room: room, CasterID: bardID, Candidates: []string{heroID, bardID, wolfID, "missing"}, Participants: []Participant{{Character: target}, {Character: baneCaster(1)}, {Monster: f.wolfData()}}}
 	before, err := json.Marshal(target)
 	s.Require().NoError(err)
 	answers, err := StabilizationTargets(s.ctx, input)

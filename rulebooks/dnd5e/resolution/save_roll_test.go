@@ -20,32 +20,32 @@ func TestRollSaveRefusesBothOrNeitherSheet(t *testing.T) {
 	roller := &skillRoller{single: 11}
 	// Positive first: one sheet rolls, so the refusals below are about the
 	// sheets and not about a roll that cannot be made at all.
-	_, err := RollSave(context.Background(), &SaveRollInput{
+	_, err := RollSave(context.Background(), &SaveRollInput{Game: rulebookGame(),
 		Character: scoreSeeker(t), Ability: abilities.CON, Roller: roller,
 	})
 	require.NoError(t, err, "one sheet rolls")
 	require.Equal(t, 1, roller.calls)
 
-	_, err = RollSave(context.Background(), &SaveRollInput{
+	_, err = RollSave(context.Background(), &SaveRollInput{Game: rulebookGame(),
 		Character: scoreSeeker(t), Monster: scoreGuard(t), Ability: abilities.CON, Roller: roller,
 	})
 	require.ErrorIs(t, err, ErrBadParticipant, "both sheets")
 
-	_, err = RollSave(context.Background(), &SaveRollInput{Ability: abilities.CON, Roller: roller})
+	_, err = RollSave(context.Background(), &SaveRollInput{Game: rulebookGame(), Ability: abilities.CON, Roller: roller})
 	require.ErrorIs(t, err, ErrBadParticipant, "neither sheet")
 	require.Equal(t, 1, roller.calls, "and no refusal threw a die")
 }
 
 func TestRollSaveRefusesAnAbilityItDoesNotKnow(t *testing.T) {
 	roller := &skillRoller{single: 11}
-	_, err := RollSave(context.Background(), &SaveRollInput{
+	_, err := RollSave(context.Background(), &SaveRollInput{Game: rulebookGame(),
 		Character: scoreSeeker(t), Ability: abilities.WIS, Roller: roller,
 	})
 	require.NoError(t, err, "a known ability rolls")
 	require.Equal(t, 1, roller.calls)
 
 	for _, ability := range []abilities.Ability{"luck", ""} {
-		_, err = RollSave(context.Background(), &SaveRollInput{
+		_, err = RollSave(context.Background(), &SaveRollInput{Game: rulebookGame(),
 			Character: scoreSeeker(t), Ability: ability, Roller: roller,
 		})
 		require.ErrorIs(t, err, ErrBadCheck, "%q", ability)
@@ -56,7 +56,7 @@ func TestRollSaveRefusesAnAbilityItDoesNotKnow(t *testing.T) {
 
 func TestAConstitutionSaveIsRolledForItsTotal(t *testing.T) {
 	roller := &skillRoller{single: 9}
-	out, err := RollSave(context.Background(), &SaveRollInput{
+	out, err := RollSave(context.Background(), &SaveRollInput{Game: rulebookGame(),
 		Character: scoreSeeker(t), Ability: abilities.CON, Roller: roller,
 	})
 	require.NoError(t, err)
@@ -69,7 +69,7 @@ func TestAConstitutionSaveIsRolledForItsTotal(t *testing.T) {
 	require.NoError(t, dnd5eEvents.ValidateRollCalculation(out.Calculation))
 
 	// The ability picks the modifier: the same die on Strength adds STR 3.
-	strong, err := RollSave(context.Background(), &SaveRollInput{
+	strong, err := RollSave(context.Background(), &SaveRollInput{Game: rulebookGame(),
 		Character: scoreSeeker(t), Ability: abilities.STR, Roller: &skillRoller{single: 9},
 	})
 	require.NoError(t, err)
@@ -86,14 +86,14 @@ func TestAConstitutionSaveIsRolledForItsTotal(t *testing.T) {
 
 func TestAMonsterRollsAConstitutionSave(t *testing.T) {
 	roller := &skillRoller{single: 5}
-	out, err := RollSave(context.Background(), &SaveRollInput{
+	out, err := RollSave(context.Background(), &SaveRollInput{Game: rulebookGame(),
 		Monster: scoreGuard(t), Ability: abilities.WIS, Roller: roller,
 	})
 	require.NoError(t, err)
 	require.Equal(t, 7, out.Total, "5 + WIS 2: read off the stat block")
 	require.Equal(t, 1, roller.calls)
 
-	con, err := RollSave(context.Background(), &SaveRollInput{
+	con, err := RollSave(context.Background(), &SaveRollInput{Game: rulebookGame(),
 		Monster: scoreGuard(t), Ability: abilities.CON, Roller: &skillRoller{single: 5},
 	})
 	require.NoError(t, err)
@@ -105,7 +105,7 @@ func TestAMonsterRollsAConstitutionSave(t *testing.T) {
 func (s *GiveStatusTestSuite) TestAStatusThatGivesAdvantageOnSavesIsFolded() {
 	fixtures := s.fixtures()
 	roller := &skillRoller{single: 4, pair: []int{4, 17}}
-	control, err := RollSave(s.ctx, &SaveRollInput{Character: fixtures.saver(14), Ability: abilities.CON, Roller: roller})
+	control, err := RollSave(s.ctx, &SaveRollInput{Game: rulebookGame(), Character: fixtures.saver(14), Ability: abilities.CON, Roller: roller})
 	s.Require().NoError(err)
 	s.Equal("1d20", dieOf(s.T(), control.Calculation).Notation, "the control has no status and rolls straight")
 	s.Equal(4, control.Roll)
@@ -115,7 +115,7 @@ func (s *GiveStatusTestSuite) TestAStatusThatGivesAdvantageOnSavesIsFolded() {
 	s.Require().NoError(err)
 	saved := fixtures.sheet(given.Resolved, heroID)
 
-	out, err := RollSave(s.ctx, &SaveRollInput{Character: saved, Ability: abilities.CON, Roller: roller})
+	out, err := RollSave(s.ctx, &SaveRollInput{Game: rulebookGame(), Character: saved, Ability: abilities.CON, Roller: roller})
 	s.Require().NoError(err)
 	die := dieOf(s.T(), out.Calculation)
 	s.Equal("2d20", die.Notation)
@@ -131,14 +131,14 @@ func TestASaveProficiencyIsAddedToTheSave(t *testing.T) {
 		data.SavingThrows = map[abilities.Ability]shared.ProficiencyLevel{abilities.CON: shared.Proficient}
 		return data
 	}
-	trained, err := RollSave(context.Background(), &SaveRollInput{
+	trained, err := RollSave(context.Background(), &SaveRollInput{Game: rulebookGame(),
 		Character: proficient(), Ability: abilities.CON, Roller: &skillRoller{single: 9},
 	})
 	require.NoError(t, err)
 	require.Equal(t, 13, trained.Total, "9 + CON 2 + proficiency 2")
 
 	// The same sheet, an ability it is not proficient in: the bare modifier.
-	untrained, err := RollSave(context.Background(), &SaveRollInput{
+	untrained, err := RollSave(context.Background(), &SaveRollInput{Game: rulebookGame(),
 		Character: proficient(), Ability: abilities.DEX, Roller: &skillRoller{single: 9},
 	})
 	require.NoError(t, err)
@@ -146,12 +146,12 @@ func TestASaveProficiencyIsAddedToTheSave(t *testing.T) {
 }
 
 func TestRollSaveRefusesNoRollerAndNoInput(t *testing.T) {
-	_, err := RollSave(context.Background(), &SaveRollInput{
+	_, err := RollSave(context.Background(), &SaveRollInput{Game: rulebookGame(),
 		Character: scoreSeeker(t), Ability: abilities.CON, Roller: &skillRoller{single: 9},
 	})
 	require.NoError(t, err, "with a roller it rolls")
 
-	_, err = RollSave(context.Background(), &SaveRollInput{Character: scoreSeeker(t), Ability: abilities.CON})
+	_, err = RollSave(context.Background(), &SaveRollInput{Game: rulebookGame(), Character: scoreSeeker(t), Ability: abilities.CON})
 	require.ErrorIs(t, err, ErrNoRoller)
 	require.ErrorContains(t, err, "a saving throw rolls a d20")
 
@@ -160,7 +160,7 @@ func TestRollSaveRefusesNoRollerAndNoInput(t *testing.T) {
 }
 
 func TestRollSaveReportsNatOneAndNatTwentyAndDecidesNothing(t *testing.T) {
-	low, err := RollSave(context.Background(), &SaveRollInput{
+	low, err := RollSave(context.Background(), &SaveRollInput{Game: rulebookGame(),
 		Character: scoreSeeker(t), Ability: abilities.CON, Roller: &skillRoller{single: 1},
 	})
 	require.NoError(t, err)
@@ -169,7 +169,7 @@ func TestRollSaveReportsNatOneAndNatTwentyAndDecidesNothing(t *testing.T) {
 	require.True(t, low.IsNat1)
 	require.False(t, low.IsNat20)
 
-	high, err := RollSave(context.Background(), &SaveRollInput{
+	high, err := RollSave(context.Background(), &SaveRollInput{Game: rulebookGame(),
 		Character: scoreSeeker(t), Ability: abilities.STR, Roller: &skillRoller{single: 20},
 	})
 	require.NoError(t, err)

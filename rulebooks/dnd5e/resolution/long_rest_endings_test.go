@@ -14,7 +14,7 @@ import (
 )
 
 func (s *GiveStatusTestSuite) TestLongRestReportsOneNamedStatusEnding() {
-	out, err := LongRest(s.ctx, &LongRestInput{Character: s.cursedRester()})
+	out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: s.cursedRester()})
 	s.Require().NoError(err)
 
 	ended := out.Ended
@@ -37,7 +37,7 @@ func (s *GiveStatusTestSuite) TestLongRestDoesNotReportAStatusItRetains() {
 	before := fixtures.sheet(given.Resolved, heroID)
 	s.Require().Contains(s.heldRestStatusNames(before), wellFedName)
 
-	out, err := LongRest(s.ctx, &LongRestInput{Character: before})
+	out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: before})
 	s.Require().NoError(err)
 	s.Require().Contains(s.heldRestStatusNames(out.Character), wellFedName)
 
@@ -54,7 +54,7 @@ func (s *GiveStatusTestSuite) TestLongRestReportsAConcentrationRemovalOnlyInItsB
 	data.Conditions = append(data.Conditions,
 		baneOwnerJSON(s.T(), heroID, 10, baned), baneConditionJSON(s.T(), heroID, heroID))
 
-	out, err := LongRest(s.ctx, &LongRestInput{Character: data})
+	out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: data})
 	s.Require().NoError(err)
 	s.Require().Len(out.ConcentrationBreaks, 1)
 	hold := out.ConcentrationBreaks[0]
@@ -73,10 +73,10 @@ func (s *GiveStatusTestSuite) TestLongRestReportsAConcentrationRemovalOnlyInItsB
 
 func (s *GiveStatusTestSuite) TestLongRestReportsTheSameNameAndReasonAsShortRest() {
 	data := s.cursedRester()
-	short, err := ShortRest(s.ctx, &ShortRestInput{Character: data})
+	short, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: data})
 	s.Require().NoError(err)
 	s.Require().Len(short.Ended, 1)
-	long, err := LongRest(s.ctx, &LongRestInput{Character: data})
+	long, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: data})
 	s.Require().NoError(err)
 
 	ended := long.Ended

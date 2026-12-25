@@ -134,7 +134,7 @@ func (s *ConcentrationTestSuite) strike(
 	participants := append(
 		[]Participant{{Character: hero}, {Monster: fixtures.wolfData()}}, extra...)
 
-	return resolveOn(s.ctx, &Input{
+	return resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        fixtures.world(),
 		Participants: participants,
 		Machine: NewStrike(&StrikeInput{
@@ -508,7 +508,7 @@ func (s *ConcentrationTestSuite) resolveCast(
 ) (*Output, error) {
 	fixtures := s.fixtures()
 
-	return resolveOn(s.ctx, &Input{
+	return resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World: fixtures.world(),
 		Participants: []Participant{
 			{Character: fixtures.saver(14)}, {Monster: fixtures.wolfData()}, {Character: bard},
@@ -580,7 +580,7 @@ func (s *ConcentrationTestSuite) resolveBoundary(
 	machine, err := NewBoundary(&BoundaryInput{Crossed: crossed})
 	s.Require().NoError(err)
 
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        fixtures.world(),
 		Participants: []Participant{{Character: hero}, {Monster: fixtures.wolfData()}},
 		Machine:      machine,
@@ -668,7 +668,7 @@ func (s *ConcentrationTestSuite) TestCombatEndingEndsTheHold() {
 func (s *ConcentrationTestSuite) TestTheLastChildEndingEndsTheSpell() {
 	fixtures := s.fixtures()
 
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World: fixtures.world(),
 		Participants: []Participant{
 			{Character: fixtures.saver(40, s.holding(heroID, wolfID)...)},

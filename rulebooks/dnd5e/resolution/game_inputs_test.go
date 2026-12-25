@@ -66,7 +66,7 @@ func (s *GameInputsTestSuite) TestParticipation() {
 	s.Require().ErrorIs(err, ErrBadParticipant)
 	s.ErrorContains(err, "blessed")
 
-	_, err = Participation(s.ctx, &ParticipationInput{Participants: []Participant{s.unknown()}})
+	_, err = Participation(s.ctx, &ParticipationInput{Game: rulebookGame(), Participants: []Participant{s.unknown()}})
 	s.Require().NoError(err, "no game runs legacy and ignores statuses")
 }
 
@@ -99,7 +99,7 @@ func (s *GameInputsTestSuite) TestPay() {
 	s.Require().NoError(err, "a free payment with the game loads the statuses")
 	_, err = Pay(s.ctx, &PayInput{Character: s.unknown().Character, Game: s.game})
 	s.Require().ErrorIs(err, ErrBadParticipant)
-	_, err = Pay(s.ctx, &PayInput{Character: s.unknown().Character})
+	_, err = Pay(s.ctx, &PayInput{Game: rulebookGame(), Character: s.unknown().Character})
 	s.Require().NoError(err, "no game runs legacy and ignores statuses")
 }
 
@@ -113,7 +113,7 @@ func (s *GameInputsTestSuite) TestCheckResume() {
 
 	checker := pose.checker(pose.guided())
 	checker.Statuses = []status.Data{{ID: "nobody_wrote_this"}}
-	_, err = ResumeCheck(s.ctx, &CheckResumeInput{Pause: *posed.Posed, Answer: Decline(), Character: checker})
+	_, err = ResumeCheck(s.ctx, &CheckResumeInput{Game: rulebookGame(), Pause: *posed.Posed, Answer: Decline(), Character: checker})
 	s.Require().NoError(err, "no game runs legacy and ignores statuses")
 
 	checker.Statuses = []status.Data{{ID: "blessed"}}

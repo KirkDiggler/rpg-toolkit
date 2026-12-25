@@ -72,7 +72,7 @@ func (s *CastActionTestSuite) TestRangedHealingProjectionIncludesSelfDyingAndUnt
 	wolf := f.wolfData()
 	wolf.Ref = nil
 	input := &RangedHealingTargetsInput{Encounter: run, RangeFeet: 60,
-		HealingTargetsInput: HealingTargetsInput{Room: room, CasterID: bardID,
+		HealingTargetsInput: HealingTargetsInput{Game: rulebookGame(), Room: room, CasterID: bardID,
 			Candidates:   []string{bardID, heroID, wolfID},
 			Participants: []Participant{{Character: baneCaster(1)}, {Character: f.saver(0)}, {Monster: wolf}}}}
 	answers, err := RangedHealingTargets(s.ctx, input)
@@ -89,7 +89,7 @@ func (s *CastActionTestSuite) spellAttempt(caster *character.Data, definition *c
 	f := s.fixtures()
 	machine, err := NewAction(&ActionInput{Definition: *definition, AttackerID: bardID, TargetIDs: []string{bardID}, Roller: roll})
 	s.Require().NoError(err)
-	return Resolve(s.ctx, &Input{
+	return Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        f.world(),
 		Participants: []Participant{{Character: caster}, {Character: f.saver(14)}, {Monster: f.wolfData()}},
 		Machine:      machine,
@@ -183,7 +183,7 @@ func (s *CastActionTestSuite) TestHealingWordHealsDyingRecipientBeyondTouch() {
 	roll := &countingCastRoller{facedRoller: facedRoller{other: 4}}
 	machine, err := NewAction(&ActionInput{Definition: *definition, AttackerID: bardID, TargetIDs: []string{heroID}, Roller: roll})
 	s.Require().NoError(err)
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        f.world(),
 		Participants: []Participant{{Character: caster}, {Character: target}, {Monster: f.wolfData()}},
 		Machine:      machine,
@@ -252,7 +252,7 @@ func (s *CastActionTestSuite) TestHealingWordRejectsUnseenOrOutOfRangeBeforePaym
 			roll := &countingCastRoller{facedRoller: facedRoller{other: 4}}
 			machine, err := NewAction(&ActionInput{Definition: *definition, AttackerID: bardID, TargetIDs: []string{heroID}, Roller: roll})
 			s.Require().NoError(err)
-			out, err := Resolve(s.ctx, &Input{
+			out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 				World:        world,
 				Participants: []Participant{{Character: caster}, {Character: f.saver(1)}, {Monster: f.wolfData()}},
 				Machine:      machine,

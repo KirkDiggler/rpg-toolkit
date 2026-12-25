@@ -120,7 +120,7 @@ func (s *StrikeTargetHoldsTestSuite) compileAs(id, name, changes string, until *
 // sheets back in the fixture, so every later door reads what a save would.
 func (s *StrikeTargetHoldsTestSuite) give(f *holdsFixture, compiled *status.CompileOutput, member string) {
 	out, err := GiveStatus(s.ctx, &GiveStatusInput{
-		Interaction: &Input{World: f.fixtures.world(), Participants: f.participants(), Capabilities: s.capabilities()},
+		Interaction: &Input{Game: rulebookGame(), World: f.fixtures.world(), Participants: f.participants(), Capabilities: s.capabilities()},
 		Member:      member, Library: compiled.Library, StatusID: compiled.DefinitionID,
 		SourceID: "cook", Source: cookRef(), ApplicationID: compiled.DefinitionID + ":" + member,
 	})
@@ -153,7 +153,7 @@ func (s *StrikeTargetHoldsTestSuite) strike(f *holdsFixture, attacker, target st
 // strikeWith is strike with the swing's own definition.
 func (s *StrikeTargetHoldsTestSuite) strikeWith(f *holdsFixture, attacker, target string, definition combatActions.Definition, roller decidedD20) (StrikeOutcome, error) {
 	machine := NewStrike(&StrikeInput{AttackerID: attacker, TargetID: target, Definition: definition, Roller: roller})
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World: f.fixtures.world(), Participants: f.participants(), Machine: machine, Capabilities: s.capabilities(),
 	})
 	if err != nil {
@@ -302,7 +302,7 @@ func (s *StrikeTargetHoldsTestSuite) TestAfterTheStatusEndsTheStrikeIsOneD20() {
 
 	machine, err := NewBoundary(&BoundaryInput{Lapses: []Lapse{{Member: heroID, ApplicationID: "marked:" + heroID}}})
 	s.Require().NoError(err)
-	lapsed, err := Resolve(s.ctx, &Input{World: f.fixtures.world(), Participants: f.participants(), Machine: machine, Capabilities: s.capabilities()})
+	lapsed, err := Resolve(s.ctx, &Input{Game: rulebookGame(), World: f.fixtures.world(), Participants: f.participants(), Machine: machine, Capabilities: s.capabilities()})
 	s.Require().NoError(err)
 	f.take(s, lapsed)
 	after, err := s.strike(f, wolfID, heroID, decided)

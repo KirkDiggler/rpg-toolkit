@@ -93,7 +93,7 @@ func TestSanctuaryBlocksAnAttackOnAFailedWardSave(t *testing.T) {
 		Definition: validMeleeDefinition(), AttackerID: wolfID, TargetID: heroID, Roller: roller,
 	})
 	require.NoError(t, err)
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, 2),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: target}, {Character: clericWarder()},
@@ -133,7 +133,7 @@ func TestSanctuarySaveSuccessDoesNotGrantAttackerImmunity(t *testing.T) {
 		Definition: validMeleeDefinition(), AttackerID: wolfID, TargetID: heroID, Roller: roller,
 	})
 	require.NoError(t, err)
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, 2),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: target}, {Character: clericWarder()},
@@ -174,7 +174,7 @@ func TestRecipientCooldownDoesNotSkipWardSaves(t *testing.T) {
 		Definition: validMeleeDefinition(), AttackerID: wolfID, TargetID: heroID, Roller: roller,
 	})
 	require.NoError(t, err)
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, 2),
 		Participants: []Participant{
 			{Monster: attacker}, {Character: target}, {Character: clericWarder()},
@@ -209,7 +209,7 @@ func TestAttackingEndsTheAttackersOwnSanctuary(t *testing.T) {
 		Definition: validMeleeDefinition(), AttackerID: wolfID, TargetID: heroID, Roller: roller,
 	})
 	require.NoError(t, err)
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, 2),
 		Participants: []Participant{
 			{Monster: attacker}, {Character: actionHero()}, {Character: clericWarder()},
@@ -333,7 +333,7 @@ func strikeOn(t *testing.T, target *character.Data, roller *actionRoller, extra 
 		Definition: validMeleeDefinition(), AttackerID: wolfID, TargetID: heroID, Roller: roller,
 	})
 	require.NoError(t, err)
-	return Resolve(context.Background(), &Input{
+	return Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, 2),
 		Participants: append([]Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: target},

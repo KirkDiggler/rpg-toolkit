@@ -99,7 +99,7 @@ func (s *CheckTestSuite) raging() json.RawMessage {
 }
 
 func (s *CheckTestSuite) check(data *character.Data, approaches ...encounter.CheckApproach) (*CheckOutput, error) {
-	return MakeCheck(s.ctx, &CheckInput{
+	return MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  data,
 		Approaches: approaches,
 		Roller:     s.roller,
@@ -231,7 +231,7 @@ func (s *CheckTestSuite) TestRefusalsByName() {
 	})
 
 	s.Run("a check without dice is refused", func() {
-		_, err := MakeCheck(s.ctx, &CheckInput{Character: s.seeker(), Approaches: valid})
+		_, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(), Character: s.seeker(), Approaches: valid})
 		s.Require().ErrorIs(err, ErrNoRoller)
 	})
 
@@ -277,7 +277,7 @@ func (s *CheckTestSuite) TestTheCheckRefusesAConditionNobodyCouldLoad() {
 func (s *CheckTestSuite) TestTheCheckLeavesNothingOnTheBus() {
 	inner := events.NewEventBus()
 
-	out, err := makeCheckOn(s.ctx, &CheckInput{
+	out, err := makeCheckOn(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  s.seeker(s.raging()),
 		Approaches: []encounter.CheckApproach{route(skills.Athletics, 12)},
 		Roller:     s.roller,
@@ -314,7 +314,7 @@ func (s *CheckTestSuite) TestRageOverAnUntrainedSkillIsPlainAdvantage() {
 	untrainedSeeker := s.seeker(s.raging())
 	delete(untrainedSeeker.Skills, skills.Athletics)
 
-	out, err := MakeCheck(s.ctx, &CheckInput{
+	out, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  untrainedSeeker,
 		Approaches: []encounter.CheckApproach{route(skills.Athletics, 12)},
 		Roller:     s.roller,
@@ -341,7 +341,7 @@ func (s *CheckTestSuite) TestAPosedCheckAsksWithTheWholeRoll() {
 	untrainedSeeker := s.seeker(s.raging(), s.guided())
 	delete(untrainedSeeker.Skills, skills.Athletics)
 
-	out, err := MakeCheck(s.ctx, &CheckInput{
+	out, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  untrainedSeeker,
 		Approaches: []encounter.CheckApproach{route(skills.Athletics, 12)},
 		Roller:     s.roller,
@@ -370,7 +370,7 @@ func situation(name, entity string) dnd5eEvents.CheckModifierSource {
 }
 
 func (s *CheckTestSuite) TestMakeCheckCarriesTheSituationsDisadvantage() {
-	out, err := MakeCheck(s.ctx, &CheckInput{
+	out, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  s.seeker(),
 		Approaches: []encounter.CheckApproach{route(skills.Perception, 10)},
 		Imposed:    []dnd5eEvents.CheckModifierSource{situation("Watching and cheating at once", seekerID)},
@@ -390,7 +390,7 @@ func (s *CheckTestSuite) TestMakeCheckCarriesTheSituationsDisadvantage() {
 }
 
 func (s *CheckTestSuite) TestMakeCheckCarriesTheSituationsAdvantage() {
-	out, err := MakeCheck(s.ctx, &CheckInput{
+	out, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  s.seeker(),
 		Approaches: []encounter.CheckApproach{route(skills.Perception, 10)},
 		Granted:    []dnd5eEvents.CheckModifierSource{situation("Watched", seekerID)},
@@ -407,7 +407,7 @@ func (s *CheckTestSuite) TestMakeCheckCarriesTheSituationsAdvantage() {
 }
 
 func (s *CheckTestSuite) TestASituationalDisadvantageCancelsRage() {
-	out, err := MakeCheck(s.ctx, &CheckInput{
+	out, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  s.seeker(s.raging()),
 		Approaches: []encounter.CheckApproach{route(skills.Athletics, 12)},
 		Imposed:    []dnd5eEvents.CheckModifierSource{situation("Watching and cheating at once", seekerID)},

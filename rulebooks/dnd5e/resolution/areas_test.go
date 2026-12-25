@@ -57,7 +57,7 @@ func (s *ConcentrationTestSuite) TestAFogCloudReportsOneOpenedAreaAndWritesNoShe
 	s.Require().NoError(err)
 
 	fixtures := s.fixtures()
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:   fixtures.world(),
 		Machine: machine,
 		Cost:    castCost(),
@@ -101,7 +101,7 @@ func (s *ConcentrationTestSuite) TestBreakingConcentrationReportsTheAreaClosed()
 		fixtures := s.fixtures()
 		// The claw's d20, then the concentration save's: CON +2 against DC
 		// 10 fails on a 3.
-		in := &Input{
+		in := &Input{Game: rulebookGame(),
 			World:        world,
 			Participants: []Participant{{Character: fixtures.saver(40, holdJSON)}, {Monster: fixtures.wolfData()}},
 			Machine: NewStrike(&StrikeInput{
@@ -172,7 +172,7 @@ func (s *ConcentrationTestSuite) TestARecastClosesTheOldAreaAndOpensTheNew() {
 	fixtures := s.fixtures()
 	world := fixtures.world()
 	world.SightAreas = []encounter.SightAreaData{fogCloudArea(bardID)}
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:   world,
 		Machine: machine,
 		Cost:    castCost(),

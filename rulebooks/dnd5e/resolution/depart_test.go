@@ -127,7 +127,7 @@ func (s *DepartTestSuite) TestDepart() {
 	s.Run("bless on alice and carol: alice departs, the hold continues for carol", func() {
 		sheets := s.scene(departAlice, departCarol)
 
-		out, err := Depart(s.ctx, &DepartInput{
+		out, err := Depart(s.ctx, &DepartInput{Game: rulebookGame(),
 			Character: sheets[departAlice],
 			Others:    []Participant{{Character: sheets[departBob]}, {Character: sheets[departCarol]}},
 		})
@@ -161,7 +161,7 @@ func (s *DepartTestSuite) TestDepart() {
 			})
 		s.Require().NoError(err)
 
-		out, err := departOn(s.ctx, &DepartInput{
+		out, err := departOn(s.ctx, &DepartInput{Game: rulebookGame(),
 			Character: sheets[departAlice],
 			Others:    []Participant{{Character: sheets[departBob]}, {Character: sheets[departCarol]}},
 		}, newSurface(bus))
@@ -190,7 +190,7 @@ func (s *DepartTestSuite) TestDepart() {
 	s.Run("bob departs: his own hold ends and its effects come off alice and carol", func() {
 		sheets := s.scene(departAlice, departCarol)
 
-		out, err := Depart(s.ctx, &DepartInput{
+		out, err := Depart(s.ctx, &DepartInput{Game: rulebookGame(),
 			Character: sheets[departBob],
 			Others:    []Participant{{Character: sheets[departAlice]}, {Character: sheets[departCarol]}},
 		})
@@ -222,7 +222,7 @@ func (s *DepartTestSuite) TestDepart() {
 		before, err := json.Marshal(sheets)
 		s.Require().NoError(err)
 
-		out, err := Depart(s.ctx, &DepartInput{
+		out, err := Depart(s.ctx, &DepartInput{Game: rulebookGame(),
 			Character: sheets[departBob],
 			Others:    []Participant{{Character: sheets[departAlice]}},
 		})
@@ -240,7 +240,7 @@ func (s *DepartTestSuite) TestDepart() {
 		before, err := json.Marshal(sheets)
 		s.Require().NoError(err)
 
-		out, err := Depart(s.ctx, &DepartInput{
+		out, err := Depart(s.ctx, &DepartInput{Game: rulebookGame(),
 			Character: sheets[departAlice],
 			Others:    []Participant{{Character: sheets[departCarol]}},
 		})
@@ -256,7 +256,7 @@ func (s *DepartTestSuite) TestDepart() {
 	s.Run("a leaver with no held effects: empty output, nothing dirty", func() {
 		sheets := s.scene(departCarol)
 
-		out, err := Depart(s.ctx, &DepartInput{
+		out, err := Depart(s.ctx, &DepartInput{Game: rulebookGame(),
 			Character: sheets[departAlice],
 			Others:    []Participant{{Character: sheets[departBob]}, {Character: sheets[departCarol]}},
 		})
@@ -272,7 +272,7 @@ func (s *DepartTestSuite) TestDepart() {
 		s.Require().NoError(err)
 		alice.Conditions = []json.RawMessage{inspired}
 
-		out, err := Depart(s.ctx, &DepartInput{Character: alice})
+		out, err := Depart(s.ctx, &DepartInput{Game: rulebookGame(), Character: alice})
 		s.Require().NoError(err)
 		s.Empty(out.Ended)
 		s.Contains(departRefs(s, out.Character), refs.Conditions.Inspired().String())
@@ -284,7 +284,7 @@ func (s *DepartTestSuite) TestDepart() {
 		s.Require().NoError(err)
 		alice.Conditions = []json.RawMessage{mocked}
 
-		out, err := Depart(s.ctx, &DepartInput{Character: alice})
+		out, err := Depart(s.ctx, &DepartInput{Game: rulebookGame(), Character: alice})
 		s.Require().NoError(err)
 		s.Empty(out.Ended)
 		s.Contains(departRefs(s, out.Character), refs.Conditions.ViciousMockery().String())

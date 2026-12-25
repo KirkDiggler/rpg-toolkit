@@ -103,7 +103,7 @@ func (s *ContestFoldTestSuite) resolve(machine Machine, participants ...Particip
 }
 
 func (s *ContestFoldTestSuite) resolveErr(machine Machine, participants ...Participant) (*Output, error) {
-	return Resolve(s.ctx, &Input{
+	return Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.fixtures().world(),
 		Participants: participants,
 		Machine:      machine,

@@ -51,7 +51,7 @@ func (s *GiveStatusTestSuite) cursedBoth(ends string) (hero, bard *character.Dat
 func (s *GiveStatusTestSuite) TestAStatusEndingAtARestIsToldOnceByItsOwnName() {
 	hero, _ := s.cursedBoth("rest")
 
-	out, err := ShortRest(s.ctx, &ShortRestInput{Character: hero})
+	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: hero})
 	s.Require().NoError(err)
 
 	s.Require().Len(out.Ended, 1, "one status ending on one holder is told once")
@@ -64,7 +64,7 @@ func (s *GiveStatusTestSuite) TestAStatusEndingAtARestIsToldOnceByItsOwnName() {
 func (s *GiveStatusTestSuite) TestAStatusEndingWithTheRunIsToldOnceByItsOwnNameOnDeparture() {
 	hero, _ := s.cursedBoth("run")
 
-	out, err := Depart(s.ctx, &DepartInput{Character: hero})
+	out, err := Depart(s.ctx, &DepartInput{Game: rulebookGame(), Character: hero})
 	s.Require().NoError(err)
 
 	s.Require().Len(out.Ended, 1, "one status ending on one holder is told once")
@@ -76,9 +76,9 @@ func (s *GiveStatusTestSuite) TestAStatusEndingWithTheRunIsToldOnceByItsOwnNameO
 func (s *GiveStatusTestSuite) TestTwoMembersHoldingTheStatusAreEachToldOnceForTheirOwn() {
 	hero, bard := s.cursedBoth("rest")
 
-	heroRests, err := ShortRest(s.ctx, &ShortRestInput{Character: hero, Others: []Participant{{Character: bard}}})
+	heroRests, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: hero, Others: []Participant{{Character: bard}}})
 	s.Require().NoError(err)
-	bardRests, err := ShortRest(s.ctx, &ShortRestInput{Character: bard, Others: []Participant{{Character: hero}}})
+	bardRests, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: bard, Others: []Participant{{Character: hero}}})
 	s.Require().NoError(err)
 
 	s.Require().Len(heroRests.Ended, 1)
@@ -96,7 +96,7 @@ func (s *GiveStatusTestSuite) TestRageEndingAtARestIsToldAsItWas() {
 	raging, err := ragingForTest(s.T(), heroID).ToJSON()
 	s.Require().NoError(err)
 
-	out, err := ShortRest(s.ctx, &ShortRestInput{Character: fixtures.saver(14, raging)})
+	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: fixtures.saver(14, raging)})
 	s.Require().NoError(err)
 
 	s.Require().Len(out.Ended, 1)

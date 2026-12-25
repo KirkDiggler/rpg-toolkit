@@ -118,8 +118,20 @@ func OnStatuses(game *status.Game, sheets []Participant) bool {
 //
 // Errors: a sheet whose conditions cannot be read.
 func callOnStatuses(cast *Participants, game *status.Game) (bool, error) {
-	if game == nil || cast == nil {
+	if cast == nil {
 		return false, nil
+	}
+	if game == nil {
+		return false, fmt.Errorf("%w: every call is given the game", ErrNoGame)
+	}
+	for _, id := range cast.order {
+		blobs, err := conditionBlobs(cast, id)
+		if err != nil {
+			return false, err
+		}
+		if len(blobs) > 0 {
+			return false, fmt.Errorf("%w: %q holds %s", ErrLegacyHeld, id, blobRef(blobs[0]))
+		}
 	}
 	sheets := make([]Participant, 0, len(cast.order))
 	for _, id := range cast.order {

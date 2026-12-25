@@ -198,7 +198,7 @@ func bite() combatActions.Definition {
 
 // resolve runs one strike on the given world with the whole camp in the cast.
 func (s *HoldOutSuite) resolve(world encounter.EncounterData, strike *StrikeInput) StrikeOutcome {
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: world,
 		Participants: []Participant{
 			{Character: s.rogue()}, {Character: s.ally()},

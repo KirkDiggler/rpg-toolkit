@@ -59,7 +59,7 @@ func (s *FrameTestSuite) holdOut() *HoldOutSuite {
 // resolveCamp runs one strike on the hold-out camp on the given bus.
 func (s *FrameTestSuite) resolveCamp(bus events.EventBus, strike *StrikeInput) (*Output, error) {
 	camp := s.holdOut()
-	return resolveOn(s.ctx, &Input{
+	return resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World: camp.camp().ToData(),
 		Participants: []Participant{
 			{Character: camp.rogue()}, {Character: camp.ally()},
@@ -167,7 +167,7 @@ func (s *FrameTestSuite) TestMonkUnarmedHitRollsItsDamageDieOnce() {
 		{count: 1, sides: 4, faces: []int{3}},
 	}}
 
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        actionWorld(s.T(), 2),
 		Participants: []Participant{{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: monk}},
 		Machine:      NewStrike(&StrikeInput{AttackerID: heroID, TargetID: wolfID, Definition: definition, Roller: roller}),
@@ -319,7 +319,7 @@ func (s *FrameTestSuite) TestStrikeFailsWhenARuleCannotAnswer() {
 	target := monsters.NewWolf(wolfID).ToData()
 	before := target.HitPoints
 
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        actionWorld(s.T(), 2),
 		Participants: []Participant{{Monster: target}, {Character: actionHero()}},
 		Machine: NewStrike(&StrikeInput{AttackerID: heroID, TargetID: wolfID, Definition: validMeleeDefinition(),
@@ -355,7 +355,7 @@ func (s *FrameTestSuite) TestStrikeFailsWhenAHeldRuleCannotAnswer() {
 	target := monsters.NewWolf(wolfID).ToData()
 	before := target.HitPoints
 
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        actionWorld(s.T(), 2),
 		Participants: []Participant{{Monster: target}, {Character: actionHero()}},
 		Machine: NewStrike(&StrikeInput{AttackerID: heroID, TargetID: wolfID, Definition: validMeleeDefinition(),
@@ -503,7 +503,7 @@ func (s *FrameTestSuite) TestStrikeFailsWhenAnOfferRuleCannotAnswer() {
 	target := monsters.NewWolf(wolfID).ToData()
 	before := target.HitPoints
 
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        actionWorld(s.T(), 2),
 		Participants: []Participant{{Monster: target}, {Character: actionHero()}},
 		Machine: NewStrike(&StrikeInput{AttackerID: heroID, TargetID: wolfID, Definition: validMeleeDefinition(),
@@ -561,7 +561,7 @@ func (s *FrameTestSuite) TestAPlacedMemberWithNoFactionIsKnownNoSide() {
 	bus := events.NewEventBus()
 	spy := s.watchFrames(bus)
 
-	_, err = resolveOn(s.ctx, &Input{
+	_, err = resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World: enc.ToData(),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: actionHero()}, {Monster: shopkeeper},

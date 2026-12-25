@@ -128,7 +128,7 @@ func (s *StatusHoldSuite) strikeAt(
 	attackerID, targetID string, wolf *monster.Data, hero, bard *character.Data, dieSize string, roller dice.Roller,
 ) (*Output, error) {
 	f := s.fixtures()
-	return resolveOn(s.ctx, &Input{
+	return resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        f.world(),
 		Participants: []Participant{{Character: hero}, {Character: bard}, {Monster: wolf}},
 		Machine: NewStrike(&StrikeInput{

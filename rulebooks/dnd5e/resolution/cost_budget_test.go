@@ -97,7 +97,7 @@ func resolveRing(a *ActivationTestSuite, data *character.Data, definition *comba
 		Definition: *definition, AttackerID: activationFighterID, Roller: fixedRoller{face: 6},
 	})
 	a.Require().NoError(err)
-	return resolveOn(a.ctx, &Input{
+	return resolveOn(a.ctx, &Input{Game: rulebookGame(),
 		Cost:         cost,
 		Budget:       budget,
 		World:        a.effectWorld(),
@@ -236,7 +236,7 @@ func TestCostBudgetWithNoCostIsRefusedByValidate(t *testing.T) {
 		Definition: *ringDescription(t), AttackerID: activationFighterID, Roller: fixedRoller{face: 6},
 	})
 	a.Require().NoError(err)
-	in := &Input{
+	in := &Input{Game: rulebookGame(),
 		Budget: &ringBudget{charges: 1}, World: a.effectWorld(), Machine: machine,
 		Participants: []Participant{{Character: wizardData(a)}}, Capabilities: budgetCapabilities(),
 	}
@@ -263,7 +263,7 @@ func TestCostBudgetOnASpellIsRefusedBeforePayment(t *testing.T) {
 	s.Require().NoError(err)
 	budget := &ringBudget{charges: 1}
 
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        f.world(),
 		Participants: []Participant{{Character: caster}, {Character: f.saver(14)}, {Monster: f.wolfData()}},
 		Machine:      machine,

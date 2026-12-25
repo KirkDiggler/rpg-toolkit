@@ -36,7 +36,7 @@ func wrathHero(t *testing.T) *character.Data {
 
 func wolfStrikesHero(t *testing.T, hero *character.Data, machine Machine) (*Output, error) {
 	t.Helper()
-	return resolveOn(context.Background(), &Input{
+	return resolveOn(context.Background(), &Input{Game: rulebookGame(),
 		World:        actionWorld(t, 2),
 		Participants: []Participant{{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: hero}},
 		Machine:      machine,

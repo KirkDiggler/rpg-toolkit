@@ -35,7 +35,7 @@ func (s *FrameTestSuite) resolveCampWith(
 	bus events.EventBus, rogue *character.Data, strike *StrikeInput,
 ) (*Output, error) {
 	camp := s.holdOut()
-	return resolveOn(s.ctx, &Input{
+	return resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World: camp.camp().ToData(),
 		Participants: []Participant{
 			{Character: rogue}, {Character: camp.ally()},
@@ -67,7 +67,7 @@ func (s *FrameTestSuite) TestInformAndExecutionAgreeOnSneakAttackAtRogueThree() 
 	observed, err := s.holdOut().camp().ObservedContext(&encounter.ViewInput{Member: holdOutRogue})
 	s.Require().NoError(err)
 
-	informed, err := InformAttack(&InformAttackInput{
+	informed, err := InformAttack(&InformAttackInput{Game: rulebookGame(),
 		Observed: observed, Actor: sheet, Attack: dagger().Attack, Targets: []string{holdOutScout},
 	})
 	s.Require().NoError(err)

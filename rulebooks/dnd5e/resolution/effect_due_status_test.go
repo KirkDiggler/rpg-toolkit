@@ -148,7 +148,7 @@ func (s *ActivationTestSuite) paidStatus(data *character.Data, itemID, applicati
 // the application, and returns the sheet that comes back.
 func (s *ActivationTestSuite) giveBulls(data *character.Data, application string) *character.Data {
 	out, err := GiveStatus(s.ctx, &GiveStatusInput{
-		Interaction: &Input{
+		Interaction: &Input{Game: rulebookGame(),
 			World:        s.fighterOnlyWorld(),
 			Participants: []Participant{{Character: data}},
 			Capabilities: s.statusCapabilities(),
@@ -398,7 +398,7 @@ func (s *ActivationTestSuite) statusResolveInput(data *character.Data) *Input {
 	machine, err := NewAction(action)
 	s.Require().NoError(err)
 
-	return &Input{
+	return &Input{Game: rulebookGame(),
 		World:        s.fighterOnlyWorld(),
 		Participants: []Participant{{Character: data}},
 		Machine:      machine,

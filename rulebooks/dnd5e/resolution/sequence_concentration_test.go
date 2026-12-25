@@ -46,7 +46,7 @@ func (s *ConcentrationTestSuite) multiattack(
 	})
 	s.Require().NoError(err)
 
-	return resolveOn(s.ctx, &Input{
+	return resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        fixtures.world(),
 		Participants: []Participant{{Character: hero}, {Monster: fixtures.wolfData()}},
 		Machine:      machine,

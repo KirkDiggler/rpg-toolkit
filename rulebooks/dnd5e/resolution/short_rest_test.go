@@ -79,7 +79,7 @@ func (s *ShortRestTestSuite) rester() *character.Data {
 func (s *ShortRestTestSuite) TestTheTraceSourcesEveryDieToTheResterAndTheRecordMatches() {
 	roller := &sequenceRoller{pair: []int{6, 3}}
 
-	out, err := ShortRest(s.ctx, &ShortRestInput{Character: s.rester(), HitDice: 2, Roller: roller})
+	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: s.rester(), HitDice: 2, Roller: roller})
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Character)
 
@@ -121,7 +121,7 @@ func (s *ShortRestTestSuite) TestTheRecordNeverHealsPastMaximum() {
 	data := s.rester()
 	data.HitPoints = 18
 
-	out, err := ShortRest(s.ctx, &ShortRestInput{
+	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(),
 		Character: data, HitDice: 1, Roller: &sequenceRoller{pair: []int{10}},
 	})
 	s.Require().NoError(err)
@@ -134,7 +134,7 @@ func (s *ShortRestTestSuite) TestTheRecordNeverHealsPastMaximum() {
 // A zero-dice rest needs no roller and still refills what a short rest
 // refills.
 func (s *ShortRestTestSuite) TestAZeroDiceRestNeedsNoRoller() {
-	out, err := ShortRest(s.ctx, &ShortRestInput{Character: s.rester()})
+	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: s.rester()})
 	s.Require().NoError(err)
 	s.Nil(out.Result.Healing)
 	s.Equal(3, out.Character.HitPoints)
@@ -150,13 +150,13 @@ func (s *ShortRestTestSuite) TestRefusalsSpendNothingAndReturnNoRecord() {
 	})
 
 	s.Run("no character", func() {
-		out, err := ShortRest(s.ctx, &ShortRestInput{})
+		out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame()})
 		s.Require().ErrorIs(err, ErrBadParticipant)
 		s.Require().Nil(out)
 	})
 
 	s.Run("dice with no roller", func() {
-		out, err := ShortRest(s.ctx, &ShortRestInput{Character: s.rester(), HitDice: 1})
+		out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: s.rester(), HitDice: 1})
 		s.Require().ErrorIs(err, ErrNoRoller)
 		s.Require().Nil(out)
 	})
@@ -166,7 +166,7 @@ func (s *ShortRestTestSuite) TestRefusalsSpendNothingAndReturnNoRecord() {
 		before, err := json.Marshal(input)
 		s.Require().NoError(err)
 
-		out, err := ShortRest(s.ctx, &ShortRestInput{
+		out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(),
 			Character: input, HitDice: 3, Roller: &sequenceRoller{pair: []int{1, 1, 1}},
 		})
 		s.Require().Error(err)
@@ -224,7 +224,7 @@ func restConditionRefs(t *testing.T, data *character.Data) []string {
 func (s *ShortRestTestSuite) TestAOneMinuteHoldEndsAndIsNamed() {
 	rester, ally := s.blessHold(10)
 
-	out, err := ShortRest(s.ctx, &ShortRestInput{
+	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(),
 		Character: rester, Others: []Participant{{Character: ally}},
 	})
 	s.Require().NoError(err)
@@ -260,7 +260,7 @@ func (s *ShortRestTestSuite) TestAHoldReachingAMemberNotPassedInRefuses() {
 	before, err := json.Marshal(rester)
 	s.Require().NoError(err)
 
-	out, err := ShortRest(s.ctx, &ShortRestInput{Character: rester})
+	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: rester})
 	s.Require().ErrorIs(err, ErrBadParticipant)
 	s.Require().ErrorContains(err, restAllyID)
 	s.Require().Nil(out)
@@ -281,7 +281,7 @@ func (s *ShortRestTestSuite) TestAHoldStripsItsEffectFromAMonster() {
 		MemberID: goblinID, ConditionRef: refs.Conditions.Baned().String(), SourceID: shortResterID,
 	})}
 
-	out, err := ShortRest(s.ctx, &ShortRestInput{
+	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(),
 		Character: rester, Others: []Participant{{Monster: goblin}},
 	})
 	s.Require().NoError(err)
@@ -307,7 +307,7 @@ func (s *ShortRestTestSuite) TestAHoldStripsItsEffectFromAMonster() {
 func (s *ShortRestTestSuite) TestAHoldLongerThanAnHourEndsToo() {
 	rester, ally := s.blessHold(encounter.RoundsPerHour + 1)
 
-	out, err := ShortRest(s.ctx, &ShortRestInput{
+	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(),
 		Character: rester, Others: []Participant{{Character: ally}},
 	})
 	s.Require().NoError(err)
@@ -323,7 +323,7 @@ func (s *ShortRestTestSuite) TestACombatScopedConditionEndsAndIsNamed() {
 	rester := s.rester()
 	rester.Conditions = []json.RawMessage{prone}
 
-	out, err := ShortRest(s.ctx, &ShortRestInput{Character: rester})
+	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: rester})
 	s.Require().NoError(err)
 
 	s.Require().Len(out.Ended, 1)
@@ -339,7 +339,7 @@ func (s *ShortRestTestSuite) TestAnUntilRestEffectEndsAndIsNamed() {
 	rester := s.rester()
 	rester.Conditions = []json.RawMessage{inspired}
 
-	out, err := ShortRest(s.ctx, &ShortRestInput{Character: rester})
+	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: rester})
 	s.Require().NoError(err)
 
 	s.Require().Len(out.Ended, 1)
@@ -353,7 +353,7 @@ func (s *ShortRestTestSuite) TestAnUntilRestEffectEndsAndIsNamed() {
 func (s *ShortRestTestSuite) TestARefusedRestReturnsNoBrokenHold() {
 	rester, ally := s.blessHold(10)
 
-	out, err := ShortRest(s.ctx, &ShortRestInput{
+	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(),
 		Character: rester, HitDice: 3, Roller: &sequenceRoller{pair: []int{1, 1, 1}},
 		Others: []Participant{{Character: ally}},
 	})
@@ -362,7 +362,7 @@ func (s *ShortRestTestSuite) TestARefusedRestReturnsNoBrokenHold() {
 }
 
 func (s *ShortRestTestSuite) TestTheResterAmongTheOthersIsRefused() {
-	out, err := ShortRest(s.ctx, &ShortRestInput{
+	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(),
 		Character: s.rester(), Others: []Participant{{Character: s.rester()}},
 	})
 	s.Require().ErrorIs(err, ErrBadParticipant)

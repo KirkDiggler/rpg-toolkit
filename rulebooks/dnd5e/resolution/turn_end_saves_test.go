@@ -425,7 +425,7 @@ func (s *BoundaryTestSuite) TestTheChecksComeAfterTheTurnsEndAndBeforeTheNextCro
 		})
 	s.Require().NoError(err)
 
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: probeSheet(heroID)}},
 		Machine:      machine,

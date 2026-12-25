@@ -145,7 +145,7 @@ func (s *MovementTestSuite) runMachine(
 // input is the one interaction these scenes run: the suite's world as data,
 // its four probes, and machine. reactors hold a reaction each.
 func (s *MovementTestSuite) input(machine Machine, reactors ...string) *Input {
-	return &Input{
+	return &Input{Game: rulebookGame(),
 		World: s.world(),
 		Participants: func() []Participant {
 			fighting := map[string]bool{}

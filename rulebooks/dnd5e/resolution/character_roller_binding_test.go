@@ -106,7 +106,7 @@ func TestResolveBindsOneRollerToTheMachineAndPersistedCharacter(t *testing.T) {
 	}}
 	definition := greatswordDefinition()
 
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, 2),
 		Participants: []Participant{
 			{Character: persistedGWFCharacter(t)},
@@ -175,7 +175,7 @@ func TestLenientCharacterAttachBindsTheRollerAndStillDropsUnreadable(t *testing.
 	roller := &interactionRoller{script: []interactionRoll{{count: 1, sides: 6, faces: []int{4}}}}
 	surf := newSurface(events.NewEventBus())
 
-	cast, err := attachAll(context.Background(), surf, &attachAllInput{
+	cast, err := attachAll(context.Background(), surf, &attachAllInput{Game: rulebookGame(),
 		Participants:    []Participant{{Character: data}},
 		Roller:          roller,
 		DropUnreadable:  true,

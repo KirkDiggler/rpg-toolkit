@@ -363,7 +363,7 @@ func (s *CastActionTestSuite) TestAContestWithNoSpellCauseStillSaysDamage() {
 	seen := s.sourcesSeen(bus)
 	fixtures := s.fixtures()
 
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        fixtures.world(),
 		Participants: []Participant{{Character: fixtures.saver(14)}, {Monster: fixtures.wolfData()}},
 		Machine: NewContest(&ContestInput{

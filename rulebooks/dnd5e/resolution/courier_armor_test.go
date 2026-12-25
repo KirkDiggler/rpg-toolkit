@@ -254,7 +254,7 @@ func (s *CourierArmorTestSuite) TestTheProjectionOfAConditionSheetIsUnchanged() 
 	s.Require().NoError(err)
 	record.Conditions = []json.RawMessage{raw}
 
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Character: record})
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
 	s.Require().NoError(err)
 	s.Equal(15, out.ArmorClass.Total, "the chain's 10 + Dex + Con")
 	s.Equal(15, out.Equipment.ACTotal)
@@ -306,7 +306,7 @@ func (s *CourierArmorTestSuite) TestTheProjectionLoadsHeldStatusesFromItsGame() 
 	s.Contains(err.Error(), heroID)
 	s.Contains(err.Error(), "blessed")
 
-	out, err = ProjectCharacter(s.ctx, &ProjectCharacterInput{
+	out, err = ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(),
 		Character: s.armorBarbarian(status.Data{ID: "shield_of_faith", Link: "sof#1"})})
 	s.Require().NoError(err, "no game is no refusal until R13")
 	s.Equal(12, out.ArmorClass.Total, "the status is not read")

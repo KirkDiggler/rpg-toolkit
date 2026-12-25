@@ -51,7 +51,7 @@ func (s *ObeyTestSuite) fixtures() *ContestDamageTestSuite {
 // interaction is the cast, world and seams a verb would build, with no machine
 // — Obey supplies that.
 func (s *ObeyTestSuite) interaction(fixtures *ContestDamageTestSuite, participants ...Participant) *Input {
-	return &Input{
+	return &Input{Game: rulebookGame(),
 		World:        fixtures.world(),
 		Participants: participants,
 		Capabilities: encounter.Capabilities{
@@ -124,7 +124,7 @@ func (s *ObeyTestSuite) TestGrovelPutsTheCreatureProneOnTheBus() {
 	s.Require().NoError(err)
 
 	machine, err := newObey(&ObeyInput{
-		Interaction: &Input{}, Member: heroID, CasterID: bardID,
+		Interaction: &Input{Game: rulebookGame()}, Member: heroID, CasterID: bardID,
 		Word: wordGrovel, Source: commandedRef(),
 	})
 	s.Require().NoError(err)
@@ -193,19 +193,19 @@ func (s *ObeyTestSuite) TestAnOrderNothingKnowsHowToObeyIsRefused() {
 		contains string
 	}{
 		{"a word with no arm", &ObeyInput{
-			Interaction: &Input{}, Member: heroID, CasterID: bardID, Word: "halt",
+			Interaction: &Input{Game: rulebookGame()}, Member: heroID, CasterID: bardID, Word: "halt",
 		}, `"halt" is not a word`},
 		{"no word at all", &ObeyInput{
-			Interaction: &Input{}, Member: heroID, CasterID: bardID,
+			Interaction: &Input{Game: rulebookGame()}, Member: heroID, CasterID: bardID,
 		}, `"" is not a word`},
 		{"nobody compelled", &ObeyInput{
-			Interaction: &Input{}, CasterID: bardID, Word: wordFlee,
+			Interaction: &Input{Game: rulebookGame()}, CasterID: bardID, Word: wordFlee,
 		}, "nobody was compelled"},
 		{"compelled by nobody", &ObeyInput{
-			Interaction: &Input{}, Member: heroID, Word: wordFlee,
+			Interaction: &Input{Game: rulebookGame()}, Member: heroID, Word: wordFlee,
 		}, "compelled by nobody"},
 		{"a machine somebody else chose", &ObeyInput{
-			Interaction: &Input{Machine: NewSave(&SaveInput{})}, Member: heroID,
+			Interaction: &Input{Game: rulebookGame(), Machine: NewSave(&SaveInput{})}, Member: heroID,
 			CasterID: bardID, Word: wordFlee,
 		}, "its own machine"},
 	} {

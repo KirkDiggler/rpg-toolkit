@@ -135,7 +135,7 @@ func runProbe(t *testing.T, world encounter.EncounterData, participants []Partic
 	t.Helper()
 
 	probe := &worldProbe{}
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World:        world,
 		Participants: participants,
 		Machine:      probe,

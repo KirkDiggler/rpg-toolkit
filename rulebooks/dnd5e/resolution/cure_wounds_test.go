@@ -74,7 +74,7 @@ func (s *CastActionTestSuite) TestCureWoundsMonsterTypesAndConcentration() {
 			target.Ref = tc.ref
 			target.CreatureType = tc.creatureType
 			target.HitPoints = 1
-			out, err := Resolve(s.ctx, &Input{
+			out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 				World:        f.world(),
 				Participants: []Participant{{Character: caster}, {Character: f.saver(14)}, {Monster: target}},
 				Machine:      machine,
@@ -128,7 +128,7 @@ func (s *CastActionTestSuite) TestCureWoundsPhysicalBarrierRefusesBeforePayment(
 	s.Require().NoError(err)
 	world := f.world()
 	withWall(s.T(), &world, encounter.BoundaryData{From: encounter.PositionData{X: 2, Y: 1}, To: encounter.PositionData{X: 3, Y: 1}, BlocksMovement: true, BlocksLineOfSight: true})
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        world,
 		Participants: []Participant{{Character: caster}, {Character: f.saver(14)}, {Monster: f.wolfData()}},
 		Machine:      machine,
@@ -173,7 +173,7 @@ func (s *CastActionTestSuite) TestHealingTargetsDoesNotRequireCreatureClassifica
 			room := spatial.NewBasicRoom(spatial.BasicRoomConfig{ID: "healing-targets", Grid: spatial.NewHexGrid(spatial.HexGridConfig{Width: 8, Height: 8})})
 			s.Require().NoError(room.PlaceEntity(activationTestEntity{id: bardID}, spatial.Position{X: 2, Y: 1}))
 			s.Require().NoError(room.PlaceEntity(activationTestEntity{id: wolfID}, spatial.Position{X: 3, Y: 1}))
-			answers, err := HealingTargets(s.ctx, &HealingTargetsInput{Room: room, CasterID: bardID, Candidates: []string{wolfID}, Participants: []Participant{{Character: baneCaster(1)}, {Monster: target}}})
+			answers, err := HealingTargets(s.ctx, &HealingTargetsInput{Game: rulebookGame(), Room: room, CasterID: bardID, Candidates: []string{wolfID}, Participants: []Participant{{Character: baneCaster(1)}, {Monster: target}}})
 			s.Require().NoError(err)
 			if tc.want {
 				s.Equal(map[string]bool{wolfID: true}, answers)

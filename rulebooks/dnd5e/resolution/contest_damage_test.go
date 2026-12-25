@@ -257,7 +257,7 @@ func (s *ContestDamageTestSuite) resolve(
 		participants = append(participants, Participant{Character: payer})
 	}
 
-	return Resolve(s.ctx, &Input{
+	return Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: participants,
 		Machine:      machine,

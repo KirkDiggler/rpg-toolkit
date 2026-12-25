@@ -123,7 +123,7 @@ func (s *GiveStatusTestSuite) TestTheReceiverLeavingEndsTheGiversRecord() {
 	hero, bard := s.keptByTheBard(fixtures)
 	s.Require().Len(s.recordsOn(bard), 1, "the giver holds it before")
 
-	out, err := Depart(s.ctx, &DepartInput{Character: hero, Others: []Participant{{Character: bard}}})
+	out, err := Depart(s.ctx, &DepartInput{Game: rulebookGame(), Character: hero, Others: []Participant{{Character: bard}}})
 	s.Require().NoError(err)
 	var after *character.Data
 	for _, dirty := range out.DirtyCharacters {

@@ -126,7 +126,7 @@ func (s *ContestTestSuite) contest(gate *saves.SaveGate, roller *scriptedRoller)
 }
 
 func (s *ContestTestSuite) resolve(hero *character.Data, machine Machine) *Output {
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: hero}, {Monster: s.wolfData()}},
 		Machine:      machine,
@@ -195,7 +195,7 @@ func (s *ContestTestSuite) TestTheDCComesFromTheGate() {
 		Recurrence: saves.RecurrenceNone,
 	}
 
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.hero()}, {Monster: s.wolfData()}},
 		Machine: NewContest(&ContestInput{
@@ -229,7 +229,7 @@ func (s *ContestTestSuite) TestARecurringGateIsRefused() {
 	gate := saves.NewSaveGate(abilities.STR, 11)
 	gate.Recurrence = saves.RecurrenceEndOfTurn
 
-	_, err := Resolve(s.ctx, &Input{
+	_, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.hero()}, {Monster: s.wolfData()}},
 		Machine:      s.contest(gate, &scriptedRoller{single: straightRoll}),
@@ -253,7 +253,7 @@ func (s *ContestTestSuite) TestARecurringGateIsRefused() {
 
 func (s *ContestTestSuite) TestRefusesAContestItCannotRun() {
 	s.Run("no gate", func() {
-		_, err := Resolve(s.ctx, &Input{
+		_, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 			World:        s.world(),
 			Participants: []Participant{{Character: s.hero()}},
 			Machine: NewContest(&ContestInput{
@@ -276,7 +276,7 @@ func (s *ContestTestSuite) TestRefusesAContestItCannotRun() {
 	})
 
 	s.Run("an invalid gate", func() {
-		_, err := Resolve(s.ctx, &Input{
+		_, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 			World:        s.world(),
 			Participants: []Participant{{Character: s.hero()}},
 			Machine: NewContest(&ContestInput{
@@ -301,7 +301,7 @@ func (s *ContestTestSuite) TestRefusesAContestItCannotRun() {
 
 	s.Run("unknown save ability", func() {
 		gate := saves.NewSaveGate(abilities.Ability("bogus"), 11)
-		_, err := Resolve(s.ctx, &Input{
+		_, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 			World:        s.world(),
 			Participants: []Participant{{Character: s.hero()}},
 			Machine: NewContest(&ContestInput{

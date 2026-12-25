@@ -30,7 +30,7 @@ func resolveTargetAliasAttack(
 	})
 	require.NoError(t, err)
 
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, 2),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()},

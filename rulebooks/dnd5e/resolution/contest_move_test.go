@@ -278,7 +278,7 @@ func (s *ContestMoveTestSuite) monsterSheet(out *Output, id string) *monster.Dat
 func (s *ContestMoveTestSuite) resolveOnBus(
 	fixtures *ContestDamageTestSuite, saver *character.Data, machine Machine, bus events.EventBus,
 ) (*Output, error) {
-	return resolveOn(s.ctx, &Input{
+	return resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World: fixtures.world(),
 		Participants: []Participant{
 			{Character: saver}, {Monster: fixtures.wolfData()}, {Character: fixtures.bard(1)},

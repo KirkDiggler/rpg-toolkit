@@ -41,7 +41,7 @@ func heroStepsPastWolf(
 	for _, l := range listen {
 		l(context.Background(), bus)
 	}
-	return resolveOn(context.Background(), &Input{
+	return resolveOn(context.Background(), &Input{Game: rulebookGame(),
 		World:        actionWorld(t, 2),
 		Participants: []Participant{{Monster: wolf}, {Character: hero}},
 		Machine:      machine,
@@ -209,7 +209,7 @@ func (s *ConcentrationTestSuite) pausedMultiattack() *Output {
 		Roller: &sequenceRoller{singles: []int{straightRoll, straightRoll}, pair: []int{6}},
 	})
 	s.Require().NoError(err)
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        world,
 		Participants: []Participant{{Character: s.fixtures().saver(40, holdJSON)}, {Monster: s.fixtures().wolfData()}},
 		Machine:      machine,
@@ -267,7 +267,7 @@ func (s *ConcentrationTestSuite) TestTheResumeReportsOnlyWhatSettledAfterThePaus
 	}
 	s.Require().NotNil(hero, "the broken hold left the sheet")
 
-	resumed, err := resolveOn(s.ctx, &Input{
+	resumed, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        out.World,
 		Participants: []Participant{{Character: hero}, {Monster: s.fixtures().wolfData()}},
 		Machine:      machine,
@@ -504,7 +504,7 @@ func TestEveryPauseWritesOneHeader(t *testing.T) {
 
 	t.Run("a retaliation holding its save", func(t *testing.T) {
 		strike := func(machine Machine) *Output {
-			out, err := resolveOn(context.Background(), &Input{
+			out, err := resolveOn(context.Background(), &Input{Game: rulebookGame(),
 				World:        actionWorld(t, 2),
 				Participants: []Participant{{Character: resistingAttacker(t)}, {Character: wrathHero(t)}},
 				Machine:      machine,
@@ -548,7 +548,7 @@ func TestEveryPauseWritesOneHeader(t *testing.T) {
 // retaliation's result — the hit is not told again.
 func TestARetaliationsSaveOfferResumesTheRetaliation(t *testing.T) {
 	strike := func(machine Machine) *Output {
-		out, err := resolveOn(context.Background(), &Input{
+		out, err := resolveOn(context.Background(), &Input{Game: rulebookGame(),
 			World:        actionWorld(t, 2),
 			Participants: []Participant{{Character: resistingAttacker(t)}, {Character: wrathHero(t)}},
 			Machine:      machine,
@@ -608,7 +608,7 @@ func (s *ConcentrationTestSuite) resolveCastScene(
 		},
 	})
 	s.Require().NoError(err)
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World: enc.ToData(), Participants: participants, Machine: machine, Cost: cost,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
@@ -699,7 +699,7 @@ func (s *ConcentrationTestSuite) TestACastPauseTellsItsConcentrationAtThePause()
 // runAtHero resolves a machine against the concentration suite's hero and
 // wolf, on a bus the scene may observe.
 func (s *ConcentrationTestSuite) runAtHero(hero *character.Data, machine Machine, bus events.EventBus) *Output {
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.fixtures().world(),
 		Participants: []Participant{{Character: hero}, {Monster: s.fixtures().wolfData()}},
 		Machine:      machine,

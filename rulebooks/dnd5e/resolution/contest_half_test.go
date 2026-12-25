@@ -283,7 +283,7 @@ func (s *ContestHalfTestSuite) TestHalfDamageStillOwesAConcentrationCheck() {
 	})
 	s.Require().NoError(err)
 
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World: fixtures.world(),
 		Participants: []Participant{
 			{Character: fixtures.saver(40, holds.holding(heroID, wolfID)...)},

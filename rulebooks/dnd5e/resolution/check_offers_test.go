@@ -109,7 +109,7 @@ func (s *CheckPoseTestSuite) posedBy(doubles ...offerDouble) (*Pause, *CheckOutp
 	var taken []dnd5eEvents.OfferTakenEvent
 	surf := newSurface(events.NewEventBus())
 	s.attachDoubles(surf, &taken, doubles...)
-	out, err := makeCheckOn(s.ctx, &CheckInput{
+	out, err := makeCheckOn(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  s.checker(),
 		Approaches: []encounter.CheckApproach{route(skills.Perception, 10)},
 		Roller:     s.roller,
@@ -127,7 +127,7 @@ func (s *CheckPoseTestSuite) answer(
 	var taken []dnd5eEvents.OfferTakenEvent
 	surf := newSurface(events.NewEventBus())
 	s.attachDoubles(surf, &taken, doubles...)
-	out, err := resumeCheckOn(s.ctx, &CheckResumeInput{
+	out, err := resumeCheckOn(s.ctx, &CheckResumeInput{Game: rulebookGame(),
 		Pause: pause, Answer: answer, Character: s.checker(), Roller: &faces{next: []int{face}},
 	}, surf)
 	s.Require().NoError(err)

@@ -61,7 +61,7 @@ func (s *MonsterCheckTestSuite) guard(conds ...json.RawMessage) *monster.Data {
 }
 
 func (s *MonsterCheckTestSuite) check(data *monster.Data, approach encounter.CheckApproach) (*CheckOutput, error) {
-	return MakeCheck(s.ctx, &CheckInput{
+	return MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Monster:    data,
 		Approaches: []encounter.CheckApproach{approach},
 		Roller:     s.roller,
@@ -113,7 +113,7 @@ func (s *MonsterCheckTestSuite) TestAMonstersOwnConditionReachesItsCheck() {
 }
 
 func (s *MonsterCheckTestSuite) TestTheSituationReachesAMonstersCheck() {
-	out, err := MakeCheck(s.ctx, &CheckInput{
+	out, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Monster:    s.guard(),
 		Approaches: []encounter.CheckApproach{route(skills.Perception, 5)},
 		Imposed:    []dnd5eEvents.CheckModifierSource{situation("Watching and cheating at once", guardID)},
@@ -143,7 +143,7 @@ func (r failingRoller) RollN(context.Context, int, int) ([]int, error) {
 }
 
 func (s *MonsterCheckTestSuite) TestBothCheckersAtOnceIsRefused() {
-	out, err := MakeCheck(s.ctx, &CheckInput{
+	out, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  (&CheckTestSuite{}).seeker(),
 		Monster:    s.guard(),
 		Approaches: []encounter.CheckApproach{route(skills.Perception, 5)},
@@ -154,7 +154,7 @@ func (s *MonsterCheckTestSuite) TestBothCheckersAtOnceIsRefused() {
 }
 
 func (s *MonsterCheckTestSuite) TestNoCheckerIsRefused() {
-	out, err := MakeCheck(s.ctx, &CheckInput{
+	out, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Approaches: []encounter.CheckApproach{route(skills.Perception, 5)},
 		Roller:     failingRoller{s.T()},
 	})
@@ -171,7 +171,7 @@ func (s *MonsterCheckTestSuite) TestAMonsterIsNeverPosed() {
 	s.Require().NoError(err)
 
 	inner := events.NewEventBus()
-	out, err := makeCheckOn(s.ctx, &CheckInput{
+	out, err := makeCheckOn(s.ctx, &CheckInput{Game: rulebookGame(),
 		Monster:    s.guard(guided),
 		Approaches: []encounter.CheckApproach{route(skills.Perception, 5)},
 		Roller:     s.roller,

@@ -5,7 +5,7 @@ package resolution
 
 func (s *CastActionTestSuite) TestAPayWithNoOthersIsTheSameAsBefore() {
 	paid := func(others []Participant) *PayOutput {
-		out, err := Pay(s.ctx, &PayInput{Character: seekerWithCopper(s.T(), 20), Others: others, Cost: coinCost(seekerID, 12)})
+		out, err := Pay(s.ctx, &PayInput{Game: rulebookGame(), Character: seekerWithCopper(s.T(), 20), Others: others, Cost: coinCost(seekerID, 12)})
 		s.Require().NoError(err)
 
 		return out

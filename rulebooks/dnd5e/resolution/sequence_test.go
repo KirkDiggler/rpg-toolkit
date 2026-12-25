@@ -55,7 +55,7 @@ func resolveSequenceAgainst(
 	})
 	require.NoError(t, err)
 
-	return Resolve(context.Background(), &Input{
+	return Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, 2),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()},
@@ -247,7 +247,7 @@ func TestSequencePreflightsEveryStepBeforeAnythingIsRolled(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, 3),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()},

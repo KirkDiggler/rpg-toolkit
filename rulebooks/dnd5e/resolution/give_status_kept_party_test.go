@@ -216,7 +216,7 @@ func (s *GiveStatusTestSuite) departPartyMember(in *Input, member string) *Depar
 			others = append(others, p)
 		}
 	}
-	out, err := Depart(s.ctx, &DepartInput{Character: s.partySheet(in, member), Others: others})
+	out, err := Depart(s.ctx, &DepartInput{Game: rulebookGame(), Character: s.partySheet(in, member), Others: others})
 	s.Require().NoError(err)
 	in.Participants = others
 	saveParty(in, out.DirtyCharacters)

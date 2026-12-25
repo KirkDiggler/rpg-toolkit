@@ -33,7 +33,7 @@ import (
 // sheet can produce. If this entry ever starts copying the record instead of
 // reading the sheet, this is the assertion that notices.
 func (s *ProjectionTestSuite) TestTheFactsComeOffTheLoadedSheet() {
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Character: s.barbarian()})
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: s.barbarian()})
 	s.Require().NoError(err)
 
 	s.Equal(projectedHeroID, out.Sheet.ID)
@@ -54,7 +54,7 @@ func (s *ProjectionTestSuite) TestTheFactsComeOffTheLoadedSheet() {
 // falls back to the unarmed strike rather than refusing. The projection reports
 // what the rules say rather than what the inventory looks like.
 func (s *ProjectionTestSuite) TestAnEmptyHandProjectsAnUnarmedStrike() {
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Character: s.barbarian()})
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: s.barbarian()})
 	s.Require().NoError(err)
 
 	s.Require().Equal([]string{refs.Weapons.UnarmedStrike().String()}, definitionRefs(out.Actions),
@@ -79,7 +79,7 @@ func (s *ProjectionTestSuite) TestADualWielderProjectsBothHands() {
 		character.SlotOffHand:  weapons.Dagger,
 	}
 
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Character: record})
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
 	s.Require().NoError(err)
 
 	got := definitionRefs(out.Actions)
@@ -102,7 +102,7 @@ func (s *ProjectionTestSuite) TestAShieldInTheOffHandAddsNoAttack() {
 		character.SlotOffHand:  armor.Shield,
 	}
 
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Character: record})
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
 	s.Require().NoError(err)
 
 	s.Equal([]string{refs.Weapons.ByID(weapons.Shortsword).String()}, definitionRefs(out.Actions))
@@ -133,7 +133,7 @@ func (s *ProjectionTestSuite) TestCompetingOffersAreNotABadAttack() {
 	s.Require().NoError(err)
 	record.Conditions = []json.RawMessage{martialArts, shillelaghJSON}
 
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Character: record})
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
 
 	s.Require().Error(err)
 	s.Require().Nil(out)
@@ -169,7 +169,7 @@ func (s *ProjectionTestSuite) TestAnUncompilableMainHandIsABadAttack() {
 	record := s.barbarian()
 	record.EquipmentSlots = character.EquipmentSlots{character.SlotMainHand: armor.ChainMail}
 
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Character: record})
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
 
 	s.Require().Error(err)
 	s.Require().Nil(out)
@@ -186,7 +186,7 @@ func (s *ProjectionTestSuite) TestAnUncompilableMainHandIsABadAttack() {
 func (s *ProjectionTestSuite) TestTheFactsDoNotOutliveAnUnreadableCondition() {
 	record := s.barbarian(json.RawMessage(`{"ref":"nonsense","x":`))
 
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Character: record})
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
 	s.Require().Error(err)
 	s.Require().Nil(out, "no half a projection: no facts without the fold")
 	s.Require().Contains(err.Error(), "nonsense")

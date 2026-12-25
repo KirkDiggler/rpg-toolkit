@@ -96,7 +96,7 @@ func TestDeathSaveUsesCurrentBaneAndPreservesNaturalTwentyPolicy(t *testing.T) {
 			characterData := deathSaveCharacter(0, &saves.DeathSaveState{})
 			characterData.Conditions = []json.RawMessage{stored}
 			roller := &baneDeathSaveRoller{d20: tc.d20, d4: 3}
-			out, err := DeathSave(context.Background(), &DeathSaveInput{Character: characterData, Roller: roller, Others: []Participant{fixtureOwnerParticipant(t, "bane-caster", refs.Spells.Bane(), bane.ConditionAddress())}})
+			out, err := DeathSave(context.Background(), &DeathSaveInput{Game: rulebookGame(), Character: characterData, Roller: roller, Others: []Participant{fixtureOwnerParticipant(t, "bane-caster", refs.Spells.Bane(), bane.ConditionAddress())}})
 			require.NoError(t, err)
 			require.Equal(t, tc.outcome, out.Result.Outcome)
 			require.Equal(t, tc.total, out.Result.Calculation.Total)
@@ -114,7 +114,7 @@ func TestDeathSavePersistsTheProviderResultWithoutReclassification(t *testing.T)
 	require.NoError(t, err)
 	roller := &deathSaveRoller{value: 9}
 
-	out, err := DeathSave(context.Background(), &DeathSaveInput{
+	out, err := DeathSave(context.Background(), &DeathSaveInput{Game: rulebookGame(),
 		Character: input,
 		Roller:    roller,
 	})
@@ -162,7 +162,7 @@ func TestDeathSavePersistsTheProviderResultWithoutReclassification(t *testing.T)
 
 func TestDeathSaveThreadsTerminalOutcomeAndContinuationTypes(t *testing.T) {
 	t.Run("third failure already advanced", func(t *testing.T) {
-		out, err := DeathSave(context.Background(), &DeathSaveInput{
+		out, err := DeathSave(context.Background(), &DeathSaveInput{Game: rulebookGame(),
 			Character: deathSaveCharacter(0, &saves.DeathSaveState{Failures: 2}),
 			Roller:    &deathSaveRoller{value: 9},
 		})
@@ -174,7 +174,7 @@ func TestDeathSaveThreadsTerminalOutcomeAndContinuationTypes(t *testing.T) {
 	})
 
 	t.Run("natural twenty keeps the turn", func(t *testing.T) {
-		out, err := DeathSave(context.Background(), &DeathSaveInput{
+		out, err := DeathSave(context.Background(), &DeathSaveInput{Game: rulebookGame(),
 			Character: deathSaveCharacter(0, &saves.DeathSaveState{Successes: 1, Failures: 2}),
 			Roller:    &deathSaveRoller{value: 20},
 		})
@@ -195,9 +195,9 @@ func TestDeathSaveRefusalsHappenBeforeRolling(t *testing.T) {
 		is    error
 	}{
 		{name: "nil input", is: ErrNilInput},
-		{name: "nil character", input: &DeathSaveInput{Roller: &deathSaveRoller{value: 10}}, is: ErrBadParticipant},
-		{name: "character without ID", input: &DeathSaveInput{Character: &character.Data{}, Roller: &deathSaveRoller{value: 10}}, is: ErrBadParticipant},
-		{name: "nil roller", input: &DeathSaveInput{Character: deathSaveCharacter(0, nil)}, is: ErrNoRoller},
+		{name: "nil character", input: &DeathSaveInput{Game: rulebookGame(), Roller: &deathSaveRoller{value: 10}}, is: ErrBadParticipant},
+		{name: "character without ID", input: &DeathSaveInput{Game: rulebookGame(), Character: &character.Data{}, Roller: &deathSaveRoller{value: 10}}, is: ErrBadParticipant},
+		{name: "nil roller", input: &DeathSaveInput{Game: rulebookGame(), Character: deathSaveCharacter(0, nil)}, is: ErrNoRoller},
 	}
 
 	for _, tc := range tests {
@@ -224,7 +224,7 @@ func TestDeathSaveReadsPersistedEffectsStrictly(t *testing.T) {
 	}
 	roller := &deathSaveRoller{value: 10}
 
-	out, err := DeathSave(context.Background(), &DeathSaveInput{Character: input, Roller: roller})
+	out, err := DeathSave(context.Background(), &DeathSaveInput{Game: rulebookGame(), Character: input, Roller: roller})
 
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "condition")
@@ -235,7 +235,7 @@ func TestDeathSaveReadsPersistedEffectsStrictly(t *testing.T) {
 
 func TestConsciousCharacterRefusesADeathSaveWithoutRolling(t *testing.T) {
 	roller := &deathSaveRoller{value: 20}
-	out, err := DeathSave(context.Background(), &DeathSaveInput{
+	out, err := DeathSave(context.Background(), &DeathSaveInput{Game: rulebookGame(),
 		Character: deathSaveCharacter(1, nil),
 		Roller:    roller,
 	})
@@ -250,7 +250,7 @@ func TestDeathSaveSuccessTearsDownEveryRegistration(t *testing.T) {
 	bus := newLongRestFaultBus()
 	surf := newSurface(bus)
 
-	out, err := deathSaveOn(context.Background(), &DeathSaveInput{
+	out, err := deathSaveOn(context.Background(), &DeathSaveInput{Game: rulebookGame(),
 		Character: deathSaveCharacter(0, nil),
 		Roller:    &deathSaveRoller{value: 10},
 	}, surf)
@@ -266,7 +266,7 @@ func TestDeathSaveRollFailureTearsDownEveryRegistration(t *testing.T) {
 	bus := newLongRestFaultBus()
 	surf := newSurface(bus)
 
-	out, err := deathSaveOn(context.Background(), &DeathSaveInput{
+	out, err := deathSaveOn(context.Background(), &DeathSaveInput{Game: rulebookGame(),
 		Character: deathSaveCharacter(0, nil),
 		Roller:    &deathSaveRoller{err: rollErr},
 	}, surf)
@@ -283,7 +283,7 @@ func TestDeathSaveRuleAndTeardownFailuresRemainReachable(t *testing.T) {
 	bus.unsubscribeErr = teardownErr
 	surf := newSurface(bus)
 
-	out, err := deathSaveOn(context.Background(), &DeathSaveInput{
+	out, err := deathSaveOn(context.Background(), &DeathSaveInput{Game: rulebookGame(),
 		Character: deathSaveCharacter(1, nil),
 		Roller:    &deathSaveRoller{value: 10},
 	}, surf)
@@ -301,7 +301,7 @@ func TestDeathSaveTeardownFailureRefusesAnOtherwiseSuccessfulResult(t *testing.T
 	bus.unsubscribeErr = teardownErr
 	surf := newSurface(bus)
 
-	out, err := deathSaveOn(context.Background(), &DeathSaveInput{
+	out, err := deathSaveOn(context.Background(), &DeathSaveInput{Game: rulebookGame(),
 		Character: deathSaveCharacter(0, nil),
 		Roller:    &deathSaveRoller{value: 10},
 	}, surf)
@@ -320,7 +320,7 @@ func TestDeathSaveAttachFailureRollsBackAndTearsDown(t *testing.T) {
 	surf := newSurface(bus)
 	roller := &deathSaveRoller{value: 10}
 
-	out, err := deathSaveOn(context.Background(), &DeathSaveInput{
+	out, err := deathSaveOn(context.Background(), &DeathSaveInput{Game: rulebookGame(),
 		Character: deathSaveCharacter(0, nil),
 		Roller:    roller,
 	}, surf)

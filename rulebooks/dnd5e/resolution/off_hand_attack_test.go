@@ -51,7 +51,7 @@ func resolveHeroAttack(
 	})
 	require.NoError(t, err)
 
-	return Resolve(context.Background(), &Input{
+	return Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, 2),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()},

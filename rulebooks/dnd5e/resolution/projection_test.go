@@ -112,7 +112,7 @@ func (s *ProjectionTestSuite) unarmoredDefense() json.RawMessage {
 // refuses with gamectx.ErrNotInCast. Measured, not assumed — TestTheDoorIsWhatMakesTheNumberRight pins
 // exactly that, and it is the pin this comment promised would become possible.
 func (s *ProjectionTestSuite) TestTheProjectionFoldsTheConditionIn() {
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(),
 		Character: s.barbarian(s.unarmoredDefense()),
 	})
 	s.Require().NoError(err)
@@ -156,7 +156,7 @@ func (s *ProjectionTestSuite) TestTheProjectionBeatsAnAttachedFold() {
 		"a fold with no cast is refused: Unarmored Defense cannot read its holder")
 	s.Require().Nil(outside, "and a refusal carries no number to misread")
 
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(),
 		Character: s.barbarian(s.unarmoredDefense()),
 	})
 	s.Require().NoError(err)
@@ -180,7 +180,7 @@ func (s *ProjectionTestSuite) TestTheProjectionBeatsAnAttachedFold() {
 func (s *ProjectionTestSuite) TestTheDoorIsWhatMakesTheNumberRight() {
 	record := s.barbarian(s.unarmoredDefense())
 
-	withDoor, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Character: record})
+	withDoor, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
 	s.Require().NoError(err)
 	s.Require().Equal(15, withDoor.ArmorClass.Total,
 		"with the truth installed, Unarmored Defense's +3 CON reaches the fold")
@@ -219,7 +219,7 @@ func (s *ProjectionTestSuite) monk() *character.Data {
 // Through the door it comes back with the WIS-inclusive total, the same number
 // ArmorClass carries, because it is folded on the same installed truth.
 func (s *ProjectionTestSuite) TestAMonksEquipmentViewCarriesTheFoldedAC() {
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Character: s.monk()})
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: s.monk()})
 	s.Require().NoError(err)
 	s.Require().NotNil(out.ArmorClass)
 	s.Require().Equal(15, out.ArmorClass.Total, "10 base + 3 DEX + 2 WIS")
@@ -279,7 +279,7 @@ func (s *ProjectionTestSuite) TestTheProjectionInstallsNoWorld() {
 func (s *ProjectionTestSuite) TestTheProjectionLeavesNothingOnTheBus() {
 	inner := events.NewEventBus()
 
-	out, err := projectCharacterOn(s.ctx, &ProjectCharacterInput{
+	out, err := projectCharacterOn(s.ctx, &ProjectCharacterInput{Game: rulebookGame(),
 		Character: s.barbarian(s.unarmoredDefense()),
 	}, newSurface(inner))
 	s.Require().NoError(err)
@@ -311,7 +311,7 @@ func (s *ProjectionTestSuite) TestTheProjectionRefusesARecordItCannotName() {
 	})
 
 	s.Run("no character", func() {
-		_, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{})
+		_, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame()})
 		s.Require().ErrorIs(err, ErrBadParticipant)
 	})
 
@@ -319,7 +319,7 @@ func (s *ProjectionTestSuite) TestTheProjectionRefusesARecordItCannotName() {
 		nameless := s.barbarian()
 		nameless.ID = ""
 
-		_, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Character: nameless})
+		_, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: nameless})
 		s.Require().ErrorIs(err, ErrBadParticipant)
 	})
 }
@@ -369,14 +369,14 @@ func (s *ProjectionTestSuite) world() encounter.EncounterData {
 func (s *ProjectionTestSuite) TestTheProjectionRefusesWhatResolveRefuses() {
 	unreadable := json.RawMessage(`{"ref":"nonsense","x":`)
 
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(),
 		Character: s.barbarian(s.unarmoredDefense(), unreadable),
 	})
 	s.Require().Error(err, "a projection whose answer is written back refuses what it cannot read")
 	s.Require().Nil(out)
 	s.Require().Contains(err.Error(), "nonsense", "and names the blob it could not read")
 
-	_, err = Resolve(s.ctx, &Input{
+	_, err = Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.barbarian(s.unarmoredDefense(), unreadable)}},
 		Machine:      &captureMachine{},
@@ -410,7 +410,7 @@ func (s *ProjectionTestSuite) TestAConditionThatFailsToApplyRefusesTheProjection
 	_, err = character.Load(s.ctx, s.barbarian(s.unarmoredDefense(), inspired))
 	s.Require().NoError(err, "the condition parses: this is an Apply refusal, not a parse one")
 
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Character: record})
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
 	s.Require().Error(err, "a condition that will not apply is not folded around")
 	s.Require().Nil(out)
 	s.Require().Contains(err.Error(), refs.Conditions.Inspired().String(),
@@ -430,7 +430,7 @@ func (s *ProjectionTestSuite) TestAConditionThatFailsToApplyRefusesTheProjection
 func (s *ProjectionTestSuite) TestTheDefaultAttachRefuses() {
 	surf := newSurface(events.NewEventBus())
 
-	cast, err := attachAll(s.ctx, surf, &attachAllInput{
+	cast, err := attachAll(s.ctx, surf, &attachAllInput{Game: rulebookGame(),
 		Participants: []Participant{{
 			Character: s.barbarian(s.unarmoredDefense(), json.RawMessage(`{"ref":"nonsense","x":`)),
 		}},

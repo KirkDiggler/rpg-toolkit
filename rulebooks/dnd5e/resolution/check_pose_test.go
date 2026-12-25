@@ -70,7 +70,7 @@ func (s *CheckPoseTestSuite) guided() json.RawMessage {
 }
 
 func (s *CheckPoseTestSuite) check(data *character.Data) (*CheckOutput, error) {
-	return MakeCheck(s.ctx, &CheckInput{
+	return MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  data,
 		Approaches: []encounter.CheckApproach{route(skills.Perception, 10)},
 		Roller:     s.roller,
@@ -115,7 +115,7 @@ func (s *CheckPoseTestSuite) TestSpendingAppendsTheDieAndEndsTheCondition() {
 	s.Require().NotNil(posed.Posed)
 
 	dieRoller := &scriptedRoller{single: 2}
-	out, err := ResumeCheck(s.ctx, &CheckResumeInput{
+	out, err := ResumeCheck(s.ctx, &CheckResumeInput{Game: rulebookGame(),
 		Pause:     *posed.Posed,
 		Answer:    Take(""),
 		Character: s.checker(s.guided()),
@@ -142,7 +142,7 @@ func (s *CheckPoseTestSuite) TestKeepingLeavesTheDieUnspent() {
 	s.Require().NoError(err)
 	s.Require().NotNil(posed.Posed)
 
-	out, err := ResumeCheck(s.ctx, &CheckResumeInput{
+	out, err := ResumeCheck(s.ctx, &CheckResumeInput{Game: rulebookGame(),
 		Pause:     *posed.Posed,
 		Answer:    Decline(),
 		Character: s.checker(s.guided()),
@@ -162,7 +162,7 @@ func (s *CheckPoseTestSuite) TestResumeRefusesABadAnswer() {
 	s.Require().NoError(err)
 
 	for _, answer := range []Answer{{}, Take("maybe")} {
-		_, err = ResumeCheck(s.ctx, &CheckResumeInput{
+		_, err = ResumeCheck(s.ctx, &CheckResumeInput{Game: rulebookGame(),
 			Pause: *posed.Posed, Answer: answer, Character: s.checker(s.guided()),
 		})
 		s.Require().ErrorIs(err, ErrNotOffered)
@@ -170,7 +170,7 @@ func (s *CheckPoseTestSuite) TestResumeRefusesABadAnswer() {
 }
 
 func (s *CheckPoseTestSuite) TestResumeRefusesGarbageFrozenBytes() {
-	_, err := ResumeCheck(s.ctx, &CheckResumeInput{
+	_, err := ResumeCheck(s.ctx, &CheckResumeInput{Game: rulebookGame(),
 		Pause: Pause{Kind: PauseCheckRoll, Frozen: []byte("not json")}, Answer: Decline(), Character: s.checker(s.guided()),
 	})
 	s.Require().ErrorIs(err, ErrBadFrozen)
@@ -189,7 +189,7 @@ func (s *CheckPoseTestSuite) TestResumeCheckRefusesAnyOtherMachine() {
 	pause := *posed.Posed
 	pause.Frozen = foreign
 
-	_, err = ResumeCheck(s.ctx, &CheckResumeInput{Pause: pause, Answer: Decline(), Character: s.checker(s.guided())})
+	_, err = ResumeCheck(s.ctx, &CheckResumeInput{Game: rulebookGame(), Pause: pause, Answer: Decline(), Character: s.checker(s.guided())})
 	s.Require().ErrorIs(err, ErrBadFrozen)
 }
 
@@ -199,7 +199,7 @@ func (s *CheckPoseTestSuite) TestResumeRefusesTheWrongCheckersSheet() {
 
 	other := s.checker()
 	other.ID = "somebody-else"
-	_, err = ResumeCheck(s.ctx, &CheckResumeInput{
+	_, err = ResumeCheck(s.ctx, &CheckResumeInput{Game: rulebookGame(),
 		Pause: *posed.Posed, Answer: Decline(), Character: other,
 	})
 	s.Require().ErrorIs(err, ErrBadParticipant)
@@ -213,7 +213,7 @@ func TestCheckPoseSuite(t *testing.T) {
 // frozen d20 stays recorded through a pause and the d20 is never rolled twice.
 func (s *CheckPoseTestSuite) TestASituationSurvivesAPause() {
 	roller := &scriptedRoller{single: straightRoll, pair: []int{18, 5}}
-	posed, err := MakeCheck(s.ctx, &CheckInput{
+	posed, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  s.checker(s.guided()),
 		Approaches: []encounter.CheckApproach{route(skills.Perception, 10)},
 		Imposed:    []dnd5eEvents.CheckModifierSource{situation("Watching and cheating at once", guidedCheckerID)},
@@ -223,7 +223,7 @@ func (s *CheckPoseTestSuite) TestASituationSurvivesAPause() {
 	s.Require().NotNil(posed.Posed)
 	s.Equal(5, posed.Posed.Ask.Roll, "the d20 was rolled at disadvantage")
 
-	out, err := ResumeCheck(s.ctx, &CheckResumeInput{
+	out, err := ResumeCheck(s.ctx, &CheckResumeInput{Game: rulebookGame(),
 		Pause:     *posed.Posed,
 		Answer:    Take(""),
 		Character: s.checker(s.guided()),

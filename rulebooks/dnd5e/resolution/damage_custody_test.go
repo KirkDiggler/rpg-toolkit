@@ -66,7 +66,7 @@ func (s *DamageCustodyTestSuite) TestANegativeDealtTotalLandsAsZero() {
 	definition.Attack.Ability = &combatActions.AbilityContribution{Ability: abilities.STR, Modifier: -3}
 
 	target := monsters.NewWolf(secondWolfID).ToData()
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.roomWith(encounter.MemberID(target.ID)),
 		Participants: []Participant{{Monster: monsters.NewWolf(wolfID).ToData()}, {Monster: target}},
 		Machine: NewStrike(&StrikeInput{
@@ -128,7 +128,7 @@ func (s *DamageCustodyTestSuite) TestTheStrikeOutcomeOwnsThePublisherTraceAfterT
 	definition.Attack.Ability = &combatActions.AbilityContribution{Ability: abilities.STR, Modifier: 3}
 
 	target := monsters.NewWolf(secondWolfID).ToData()
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.roomWith(encounter.MemberID(target.ID)),
 		Participants: []Participant{{Monster: monsters.NewWolf(wolfID).ToData()}, {Monster: target}},
 		Machine: NewStrike(&StrikeInput{
@@ -256,7 +256,7 @@ func TestGreatWeaponFightingTraceSurvivesTheStrike(t *testing.T) {
 		Definition: definition,
 		Roller:     &sequenceRoller{singles: []int{hitRoll}, pair: []int{1, 5}},
 	}
-	out, err := resolveOn(context.Background(), &Input{
+	out, err := resolveOn(context.Background(), &Input{Game: rulebookGame(),
 		World:        actionWorld(t, 2),
 		Participants: []Participant{{Character: actionHero()}, {Monster: monsters.NewWolf(wolfID).ToData()}},
 		Machine:      NewStrike(in),
@@ -373,7 +373,7 @@ func TestUppercaseDamageNotationRollsAndTraces(t *testing.T) {
 	}
 	require.NoError(t, definition.Validate(), "the compiled definition itself is valid")
 
-	out, err := resolveOn(context.Background(), &Input{
+	out, err := resolveOn(context.Background(), &Input{Game: rulebookGame(),
 		World:        actionWorld(t, 2),
 		Participants: []Participant{{Character: actionHero()}, {Monster: monsters.NewWolf(wolfID).ToData()}},
 		Machine: NewStrike(&StrikeInput{
@@ -454,7 +454,7 @@ func TestProvenanceKeepsTheTraceSourcePairedToTheDefinition(t *testing.T) {
 		Definition: definition,
 		Roller:     &sequenceRoller{singles: []int{hitRoll}, pair: []int{3}},
 	}
-	out, err := resolveOn(context.Background(), &Input{
+	out, err := resolveOn(context.Background(), &Input{Game: rulebookGame(),
 		World:        actionWorld(t, 2),
 		Participants: []Participant{{Character: actionHero()}, {Monster: monsters.NewWolf(wolfID).ToData()}},
 		Machine:      NewStrike(in),
@@ -528,7 +528,7 @@ func TestCriticalStrikeTracesTheDoubledPool(t *testing.T) {
 		},
 	}
 
-	out, err := resolveOn(context.Background(), &Input{
+	out, err := resolveOn(context.Background(), &Input{Game: rulebookGame(),
 		World:        actionWorld(t, 2),
 		Participants: []Participant{{Character: actionHero()}, {Monster: monsters.NewWolf(wolfID).ToData()}},
 		Machine: NewStrike(&StrikeInput{
@@ -605,7 +605,7 @@ func TestZeroAbilityModifierIsAPresentZero(t *testing.T) {
 		},
 	}
 
-	out, err := resolveOn(context.Background(), &Input{
+	out, err := resolveOn(context.Background(), &Input{Game: rulebookGame(),
 		World:        actionWorld(t, 2),
 		Participants: []Participant{{Character: actionHero()}, {Monster: monsters.NewWolf(wolfID).ToData()}},
 		Machine: NewStrike(&StrikeInput{
@@ -653,7 +653,7 @@ func TestNegativeFlatBonusIsAPresentNegativeModifier(t *testing.T) {
 	}
 	require.NoError(t, definition.Validate(), "a negative flat bonus is a legal compiled pool")
 
-	out, err := resolveOn(context.Background(), &Input{
+	out, err := resolveOn(context.Background(), &Input{Game: rulebookGame(),
 		World:        actionWorld(t, 2),
 		Participants: []Participant{{Character: actionHero()}, {Monster: monsters.NewWolf(wolfID).ToData()}},
 		Machine: NewStrike(&StrikeInput{
@@ -708,7 +708,7 @@ func TestLongRangeModifierSourceSurvivesCallerMutation(t *testing.T) {
 		Roller: &sequenceRoller{singles: []int{hitRoll}, pair: []int{17, 4, 3}},
 	}
 
-	out, err := resolveOn(context.Background(), &Input{
+	out, err := resolveOn(context.Background(), &Input{Game: rulebookGame(),
 		World:        actionWorld(t, 7),
 		Participants: []Participant{{Character: actionHero()}, {Monster: monsters.NewWolf(wolfID).ToData()}},
 		Machine:      NewStrike(in),
@@ -782,7 +782,7 @@ func (s *DamageCustodyTestSuite) TestTwoPoolsUseOneFoldAndOneApplication() {
 		return combatant.ApplyDamage(ctx, input)
 	}
 
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World: s.roomWith(encounter.MemberID(target.ID)),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()},
@@ -825,7 +825,7 @@ func (s *DamageCustodyTestSuite) TestTypedOutcomePreservesMixedVulnerabilityAndI
 		damage.Damage{Dice: "1d6", Type: damage.Acid},
 	)
 	target := monsters.NewWolf(secondWolfID).ToData()
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.roomWith(encounter.MemberID(target.ID)),
 		Participants: []Participant{{Monster: monsters.NewWolf(wolfID).ToData()}, {Monster: target}},
 		Machine: NewStrike(&StrikeInput{

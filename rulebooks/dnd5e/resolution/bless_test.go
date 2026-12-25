@@ -18,7 +18,7 @@ func (s *CastActionTestSuite) blessAttempt(world encounter.EncounterData, caster
 	if err != nil {
 		return nil, err
 	}
-	return Resolve(s.ctx, &Input{
+	return Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        world,
 		Participants: []Participant{{Character: caster}, {Character: target}, {Monster: s.fixtures().wolfData()}},
 		Machine:      machine,
@@ -108,7 +108,7 @@ func (s *CastActionTestSuite) TestBlessTargetProjectionHonorsPolicyWithoutReveal
 		},
 	})
 	s.Require().NoError(err)
-	input := &KnownCreatureTargetsInput{Encounter: run, CasterID: bardID, RangeFeet: 30,
+	input := &KnownCreatureTargetsInput{Game: rulebookGame(), Encounter: run, CasterID: bardID, RangeFeet: 30,
 		Candidates: []string{bardID, heroID, wolfID}, Participants: []Participant{{Character: baneCaster(1)}, {Character: f.saver(0)}, {Monster: f.wolfData()}}}
 	for _, policy := range []StaleTargetPolicy{StaleTargetRefuse, StaleTargetAttempt} {
 		input.StaleTargetPolicy = policy

@@ -115,7 +115,7 @@ func (s *ActivationTestSuite) TestADrivenDashWithNoPaymentIsRefusedBeforeAnythin
 		s.Run(name, func() {
 			machine, err := NewActivation(drivenDash())
 			s.Require().NoError(err)
-			in := &Input{Machine: machine, Cost: cost, Roller: dice.NewRoller()}
+			in := &Input{Game: rulebookGame(), Machine: machine, Cost: cost, Roller: dice.NewRoller()}
 
 			err = in.Validate()
 
@@ -131,7 +131,7 @@ func (s *ActivationTestSuite) TestADrivenDashIsPaidByTheOneWhoRuns() {
 	sheet := monsters.NewGoblin(goblinID).ToData()
 	machine, err := NewActivation(drivenDash())
 	s.Require().NoError(err)
-	in := &Input{Machine: machine, Cost: s.dashCost(heroID, sheet), Roller: dice.NewRoller()}
+	in := &Input{Game: rulebookGame(), Machine: machine, Cost: s.dashCost(heroID, sheet), Roller: dice.NewRoller()}
 
 	err = in.Validate()
 

@@ -61,13 +61,13 @@ func (s *LongRestTestSuite) TestNilInputAndDataAreRefused() {
 	})
 
 	s.Run("nil character data", func() {
-		out, err := LongRest(s.ctx, &LongRestInput{})
+		out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame()})
 		s.Require().ErrorIs(err, ErrBadParticipant)
 		s.Require().Nil(out)
 	})
 
 	s.Run("character data with no id", func() {
-		out, err := LongRest(s.ctx, &LongRestInput{Character: &character.Data{}})
+		out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: &character.Data{}})
 		s.Require().ErrorIs(err, ErrBadParticipant)
 		s.Require().Nil(out)
 	})
@@ -80,7 +80,7 @@ func (s *LongRestTestSuite) TestMalformedPersistedEffectIsRefusedStrictly() {
 	data.Conditions = append(data.Conditions,
 		json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"raging"},"x":`))
 
-	out, err := LongRest(s.ctx, &LongRestInput{Character: data})
+	out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: data})
 
 	s.Require().Error(err)
 	s.Require().Contains(err.Error(), "condition")
@@ -95,7 +95,7 @@ func (s *LongRestTestSuite) TestFighterRecoveryIsCompleteAndIndependent() {
 	before, err := json.Marshal(input)
 	s.Require().NoError(err)
 
-	out, err := LongRest(s.ctx, &LongRestInput{Character: input})
+	out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: input})
 	s.Require().NoError(err)
 	s.Require().NotNil(out)
 	s.Require().NotNil(out.Character)
@@ -171,7 +171,7 @@ func (s *LongRestTestSuite) TestPersistedMetadataSurvivesAndUpdatedAtRefreshes()
 	data.UpdatedAt = persistedUpdatedAt
 
 	startedAt := time.Now()
-	out, err := LongRest(s.ctx, &LongRestInput{Character: data})
+	out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: data})
 	finishedAt := time.Now()
 
 	s.Require().NoError(err)
@@ -191,7 +191,7 @@ func (s *LongRestTestSuite) TestPersistedMetadataSurvivesAndUpdatedAtRefreshes()
 // The Barbarian pins the other class-owned pool and both retained/removed
 // condition outcomes, including odd-level hit-die rounding.
 func (s *LongRestTestSuite) TestBarbarianRecoveryIsComplete() {
-	out, err := LongRest(s.ctx, &LongRestInput{Character: s.barbarian()})
+	out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: s.barbarian()})
 	s.Require().NoError(err)
 	s.Require().NotNil(out)
 	got := out.Character
@@ -226,7 +226,7 @@ func (s *LongRestTestSuite) TestHeldSurfaceSuccessLeavesNoRegistrations() {
 	bus := newLongRestFaultBus()
 	surf := newSurface(bus)
 
-	out, err := longRestOn(s.ctx, &LongRestInput{Character: s.retainedSheet()}, surf)
+	out, err := longRestOn(s.ctx, &LongRestInput{Game: rulebookGame(), Character: s.retainedSheet()}, surf)
 
 	s.Require().NoError(err)
 	s.Require().NotNil(out)
@@ -245,7 +245,7 @@ func (s *LongRestTestSuite) TestHeldSurfaceRuleErrorJoinsTeardownAndLeavesNoRegi
 	bus.unsubscribeErr = teardownErr
 	surf := newSurface(bus)
 
-	out, err := longRestOn(s.ctx, &LongRestInput{Character: s.retainedSheet()}, surf)
+	out, err := longRestOn(s.ctx, &LongRestInput{Game: rulebookGame(), Character: s.retainedSheet()}, surf)
 
 	s.Require().ErrorIs(err, ruleErr)
 	s.Require().ErrorIs(err, teardownErr)
@@ -262,7 +262,7 @@ func (s *LongRestTestSuite) TestHeldSurfaceTeardownErrorRefusesAnOtherwiseSucces
 	bus.unsubscribeErr = teardownErr
 	surf := newSurface(bus)
 
-	out, err := longRestOn(s.ctx, &LongRestInput{Character: s.retainedSheet()}, surf)
+	out, err := longRestOn(s.ctx, &LongRestInput{Game: rulebookGame(), Character: s.retainedSheet()}, surf)
 
 	s.Require().ErrorIs(err, teardownErr)
 	s.Require().Contains(err.Error(), "resolution: teardown")
@@ -282,7 +282,7 @@ func (s *LongRestTestSuite) TestHeldSurfaceAttachErrorLeavesNoRegistrations() {
 	bus.subscribeErr = attachErr
 	surf := newSurface(bus)
 
-	out, err := longRestOn(s.ctx, &LongRestInput{Character: s.retainedSheet()}, surf)
+	out, err := longRestOn(s.ctx, &LongRestInput{Game: rulebookGame(), Character: s.retainedSheet()}, surf)
 
 	s.Require().ErrorIs(err, attachErr)
 	s.Require().Nil(out)

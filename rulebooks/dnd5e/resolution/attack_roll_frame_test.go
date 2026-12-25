@@ -313,7 +313,7 @@ func (s *FrameTestSuite) refusesAsAnEarlierBuild(pause Pause) {
 func (s *FrameTestSuite) TestEveryFreezeCarriesOpportunity() {
 	s.Run("before the roll", func() {
 		roller := &actionRoller{singles: []int{15}, pairs: [][]int{{15, 2}}, damage: [][]int{{3}}}
-		out, err := resolveOn(s.ctx, &Input{
+		out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 			World:        actionWorld(s.T(), 2),
 			Participants: []Participant{{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: flareHero(s.T())}},
 			Machine:      NewStrike(&StrikeInput{AttackerID: wolfID, TargetID: heroID, Definition: validMeleeDefinition(), Opportunity: true, Roller: roller}),

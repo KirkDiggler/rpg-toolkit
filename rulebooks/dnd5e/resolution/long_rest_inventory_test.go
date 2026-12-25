@@ -62,7 +62,7 @@ func authoredRow(data *character.Data, id string) *magicitems.Data {
 }
 
 func (s *LongRestTestSuite) rested(data *character.Data) *character.Data {
-	out, err := LongRest(s.ctx, &LongRestInput{Character: data})
+	out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: data})
 	s.Require().NoError(err)
 
 	return out.Character
@@ -121,7 +121,7 @@ func (s *LongRestTestSuite) TestARefusedRestLeavesTheSheetHandedInUnchanged() {
 	before, err := json.Marshal(original)
 	s.Require().NoError(err)
 
-	_, err = LongRest(s.ctx, &LongRestInput{Character: original})
+	_, err = LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: original})
 	s.Require().Error(err, "a condition nobody could load refuses the rest")
 
 	after, err := json.Marshal(original)

@@ -52,7 +52,7 @@ func (s *RollStatusTestSuite) SetupTest() {
 // untouched and the 5 stands, as before.
 func (s *RollStatusTestSuite) TestATableSaveHearsWhatTheSaverHolds() {
 	hero := func() SaveRollInput {
-		return SaveRollInput{Character: s.h.member(heroID, status.Data{ID: "steady"}).Character, Ability: abilities.WIS,
+		return SaveRollInput{Game: rulebookGame(), Character: s.h.member(heroID, status.Data{ID: "steady"}).Character, Ability: abilities.WIS,
 			Roller: &d20Script{d20s: []int{5, 17}, other: 1}}
 	}
 	in := hero()

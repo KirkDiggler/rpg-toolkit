@@ -60,7 +60,7 @@ func resolveHeroStrikeOn(
 	t *testing.T, hero *character.Data, machine Machine, surf *surface, others ...Participant,
 ) (*Output, error) {
 	t.Helper()
-	return resolveOn(context.Background(), &Input{
+	return resolveOn(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, 2),
 		Participants: append([]Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()},

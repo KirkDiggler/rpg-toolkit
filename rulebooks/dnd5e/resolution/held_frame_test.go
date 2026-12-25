@@ -164,7 +164,7 @@ func (s *FrameTestSuite) informHeld(
 	s.Require().NoError(err)
 	actor, err := character.Load(s.ctx, s.heldRogue())
 	s.Require().NoError(err)
-	out, err := InformAttack(&InformAttackInput{Observed: observed, Actor: actor, Attack: attack.Attack, Targets: targets})
+	out, err := InformAttack(&InformAttackInput{Game: rulebookGame(), Observed: observed, Actor: actor, Attack: attack.Attack, Targets: targets})
 	s.Require().NoError(err)
 	return out
 }
@@ -180,7 +180,7 @@ func (s *FrameTestSuite) strikeHeld(
 	seated.sight = everyoneSeesTheWholeMap{}
 	seated.unobserved = map[encounter.MemberID]bool{informGoblin1: true, informGoblin2: true}
 	world := s.heldEncounter(&seated).ToData()
-	return resolveOn(s.ctx, &Input{
+	return resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World: world,
 		Participants: []Participant{
 			{Character: s.heldRogue()}, {Monster: h.goblin}, {Monster: h.other},
@@ -696,7 +696,7 @@ func resolveHeroStrikeAs(
 	s *FrameTestSuite, attackerID, targetID string, hero *character.Data, roller facedRoller,
 ) (*Output, error) {
 	definition := validMeleeDefinition()
-	return resolveOn(s.ctx, &Input{
+	return resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World: actionWorld(s.T(), 2),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: hero}, {Character: clericWarder()},

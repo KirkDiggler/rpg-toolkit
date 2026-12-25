@@ -65,7 +65,7 @@ func (s *GiveStatusTestSuite) fixtures() *ContestDamageTestSuite {
 }
 
 func (s *GiveStatusTestSuite) interaction(fixtures *ContestDamageTestSuite, participants ...Participant) *Input {
-	return &Input{
+	return &Input{Game: rulebookGame(),
 		World:        fixtures.world(),
 		Participants: participants,
 		Capabilities: encounter.Capabilities{
@@ -139,7 +139,7 @@ func (s *GiveStatusTestSuite) TestACharacterHoldsItAfterAReloadAndItGrantsTheRol
 	saved := fixtures.sheet(out.Resolved, heroID)
 	s.NotEmpty(saved.Conditions)
 
-	checked, err := MakeCheck(s.ctx, &CheckInput{
+	checked, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character: saved, Approaches: []encounter.CheckApproach{route(skills.Persuasion, 10)},
 		Roller: dice.NewRoller(),
 	})
@@ -174,21 +174,21 @@ func (s *GiveStatusTestSuite) TestABareAbilityLockCheckCarriesTheAdvantage() {
 	s.Require().NoError(err)
 	saved := fixtures.sheet(out.Resolved, heroID)
 
-	strength, err := MakeCheck(s.ctx, &CheckInput{
+	strength, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character: saved, Approaches: []encounter.CheckApproach{route(string(abilities.STR), 10)},
 		Roller: dice.NewRoller(),
 	})
 	s.Require().NoError(err)
 	s.True(grantedBy(keepOf(s.T(), strength.Calculation), wellFedName), "a bare Strength route carries the status's advantage")
 
-	longName, err := MakeCheck(s.ctx, &CheckInput{
+	longName, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character: saved, Approaches: []encounter.CheckApproach{route("strength", 10)},
 		Roller: dice.NewRoller(),
 	})
 	s.Require().NoError(err)
 	s.True(grantedBy(keepOf(s.T(), longName.Calculation), wellFedName), "a route spelling the ability long carries it too")
 
-	dexterity, err := MakeCheck(s.ctx, &CheckInput{
+	dexterity, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character: saved, Approaches: []encounter.CheckApproach{route(string(abilities.DEX), 10)},
 		Roller: dice.NewRoller(),
 	})
@@ -258,7 +258,7 @@ func (s *GiveStatusTestSuite) TestDepartRemovesItForTheLeaverAndNotForAnother() 
 	bardHeld := fixtures.sheet(bard.Resolved, bardID)
 	s.NotEmpty(bardHeld.Conditions)
 
-	out, err := Depart(s.ctx, &DepartInput{Character: heroHeld, Others: []Participant{{Character: bardHeld}}})
+	out, err := Depart(s.ctx, &DepartInput{Game: rulebookGame(), Character: heroHeld, Others: []Participant{{Character: bardHeld}}})
 	s.Require().NoError(err)
 	s.Empty(out.Character.Conditions, "the leaver's status ended with their run")
 	s.NotEmpty(out.Ended)

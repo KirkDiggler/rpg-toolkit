@@ -156,7 +156,7 @@ func (s *ActivationTestSuite) TestTheStatusPutOnAtTheDoorIsLive() {
 	out, err := s.ragesAtTheDoor(events.NewEventBus(), s.barbarian(2), s.rageAtTheDoorDescription(), 1)
 	s.Require().NoError(err)
 
-	checked, err := MakeCheck(s.ctx, &CheckInput{
+	checked, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  dirty(out, heroID),
 		Approaches: []encounter.CheckApproach{route(skills.Athletics, 12)},
 		Roller:     &scriptedRoller{single: straightRoll, pair: []int{straightRoll, advantageRoll}},

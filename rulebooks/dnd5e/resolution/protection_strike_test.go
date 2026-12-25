@@ -92,7 +92,7 @@ func protectionWorld(t *testing.T, placeProtector bool) encounter.EncounterData 
 // protector in the cast, placed or not.
 func wolfBitesTheHeroBesideProtector(t *testing.T, placeProtector bool) (StrikeOutcome, *Output) {
 	t.Helper()
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: protectionWorld(t, placeProtector),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: actionHero()}, {Character: protector(t)},

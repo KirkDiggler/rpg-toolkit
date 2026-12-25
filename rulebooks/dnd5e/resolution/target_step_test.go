@@ -63,7 +63,7 @@ func (s *TargetStepTestSuite) strike(
 	if bus == nil {
 		bus = events.NewEventBus()
 	}
-	return resolveOn(s.ctx, &Input{
+	return resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.fold().fixtures().world(),
 		Participants: participants,
 		Machine: NewStrike(&StrikeInput{
@@ -231,7 +231,7 @@ func (s *TargetStepTestSuite) TestAnAnswerThatAltersADealtComponentIsRefused() {
 func (s *TargetStepTestSuite) stepDirect(bus events.EventBus) (receivedDamage, error) {
 	fixtures := s.fold().fixtures()
 	surf := newSurface(bus)
-	cast, err := attachAll(s.ctx, surf, &attachAllInput{
+	cast, err := attachAll(s.ctx, surf, &attachAllInput{Game: rulebookGame(),
 		Participants: []Participant{{Character: fixtures.saver(14)}, {Monster: fixtures.wolfData()}},
 		Roller:       dice.NewRoller(),
 	})

@@ -111,7 +111,7 @@ func resolveActionDefinition(
 		Definition: definition, AttackerID: wolfID, TargetID: heroID, Roller: roller,
 	})
 	require.NoError(t, err)
-	return Resolve(context.Background(), &Input{
+	return Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, targetX),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()},
@@ -165,7 +165,7 @@ func resolveActionDefinitionAgainstMonster(
 		Definition: definition, AttackerID: wolfID, TargetID: secondWolfID, Roller: roller,
 	})
 	require.NoError(t, err)
-	return Resolve(context.Background(), &Input{
+	return Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: enc.ToData(),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()},
@@ -202,7 +202,7 @@ func TestAttackRequiresItsRollerDuringPurePreflight(t *testing.T) {
 			return c, nil
 		})
 	require.NoError(t, err)
-	out, err := resolveOn(context.Background(), &Input{
+	out, err := resolveOn(context.Background(), &Input{Game: rulebookGame(),
 		World:        actionWorld(t, 2),
 		Participants: []Participant{{Character: hero}, {Monster: monsters.NewWolf(wolfID).ToData()}},
 		Machine:      machine,
@@ -239,7 +239,7 @@ func TestBaneAttackUsesOneSelectedContributionAndRecordsCalculation(t *testing.T
 		Definition: validMeleeDefinition(), AttackerID: wolfID, TargetID: heroID, Roller: roller,
 	})
 	require.NoError(t, err)
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, 2),
 		Participants: []Participant{{Monster: attacker}, {Character: actionHero()},
 			fixtureOwnerParticipant(t, "caster-a", refs.Spells.Bane(), baneA.ConditionAddress()),
@@ -282,7 +282,7 @@ func TestBaneWithAdvantageRollsTwoD20FacesAndOneD4(t *testing.T) {
 		Definition: validMeleeDefinition(), AttackerID: wolfID, TargetID: heroID, Roller: roller,
 	})
 	require.NoError(t, err)
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World:        actionWorld(t, 2),
 		Participants: []Participant{{Monster: attacker}, {Character: actionHero()}, fixtureOwnerParticipant(t, "caster-a", refs.Spells.Bane(), bane.ConditionAddress())},
 		Machine:      machine,
@@ -486,7 +486,7 @@ func TestCancelledAttackStopsBeforeDiceAndDamage(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	out, err := resolveOn(context.Background(), &Input{
+	out, err := resolveOn(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, 2),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()},
@@ -683,7 +683,7 @@ func resolveStrikeAgainstDeathSaveTarget(
 	bus events.EventBus,
 ) (*Output, error) {
 	t.Helper()
-	in := &Input{
+	in := &Input{Game: rulebookGame(),
 		World: actionWorld(t, 2),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()},
@@ -749,7 +749,7 @@ func TestKnockingDownAnAlreadyProneTargetLeavesOneProne(t *testing.T) {
 		Roller: &actionRoller{pairs: [][]int{{20, 20}}},
 	})
 	require.NoError(t, err)
-	out, err := resolveOn(context.Background(), &Input{
+	out, err := resolveOn(context.Background(), &Input{Game: rulebookGame(),
 		World:        actionWorld(t, 2),
 		Participants: []Participant{{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: hero}},
 		Machine:      machine,

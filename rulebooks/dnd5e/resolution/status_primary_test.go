@@ -40,7 +40,7 @@ func (s *DamageCustodyTestSuite) TestTheDealersBlowIsTheWeaponsOwnDamage() {
 	definition.Attack.Ability = &combatActions.AbilityContribution{Ability: abilities.STR, Modifier: 3}
 
 	target := monsters.NewWolf(secondWolfID).ToData()
-	_, err = resolveOn(s.ctx, &Input{
+	_, err = resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.roomWith(encounter.MemberID(target.ID)),
 		Participants: []Participant{{Monster: monsters.NewWolf(wolfID).ToData()}, {Monster: target}},
 		Machine: NewStrike(&StrikeInput{

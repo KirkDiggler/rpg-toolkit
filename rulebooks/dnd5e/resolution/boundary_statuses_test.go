@@ -364,7 +364,7 @@ func (s *BoundaryStatusesTestSuite) TestACreatureHoldingAStatusLoadsAtARest() {
 	s.Require().NoError(err)
 	s.Equal([]status.Data{runner}, long.Character.Statuses)
 
-	short, err = ShortRest(s.ctx, &ShortRestInput{Character: s.scenes.member(heroID, runner).Character})
+	short, err = ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: s.scenes.member(heroID, runner).Character})
 	s.Require().NoError(err, "with no game the rest is legacy, no refusal until R13")
 	s.Equal([]status.Data{runner}, short.Character.Statuses, "and the held status is carried, never dropped")
 }

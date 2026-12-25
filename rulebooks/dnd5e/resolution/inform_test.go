@@ -129,7 +129,7 @@ func (s *InformAttackTestSuite) rogue() *character.Character {
 func (s *InformAttackTestSuite) inform(enc *encounter.Encounter, targets ...string) *InformAttackOutput {
 	observed, err := enc.ObservedContext(&encounter.ViewInput{Member: informRogue})
 	s.Require().NoError(err)
-	out, err := InformAttack(&InformAttackInput{
+	out, err := InformAttack(&InformAttackInput{Game: rulebookGame(),
 		Observed: observed, Actor: s.rogue(), Attack: dagger().Attack, Targets: targets,
 	})
 	s.Require().NoError(err)
@@ -185,7 +185,7 @@ func (s *InformAttackTestSuite) TestInformAttackHandaxeDoesNotSneakAttack() {
 	observed, err := enc.ObservedContext(&encounter.ViewInput{Member: informRogue})
 	s.Require().NoError(err)
 
-	out, err := InformAttack(&InformAttackInput{
+	out, err := InformAttack(&InformAttackInput{Game: rulebookGame(),
 		Observed: observed, Actor: s.rogue(), Attack: handaxe().Attack, Targets: []string{informGoblin1},
 	})
 	s.Require().NoError(err)
@@ -214,7 +214,7 @@ func (s *InformAttackTestSuite) TestUnseenAllyLeavesRowsUnchanged() {
 // has exactly the fields information may draw from, and none through which a
 // target sheet or the cast could arrive.
 func (s *InformAttackTestSuite) TestInformAttackInputCarriesNoTargetSheets() {
-	kind := reflect.TypeOf(InformAttackInput{})
+	kind := reflect.TypeOf(InformAttackInput{Game: rulebookGame()})
 	fields := make([]string, 0, kind.NumField())
 	for i := range kind.NumField() {
 		fields = append(fields, kind.Field(i).Name)
@@ -237,11 +237,11 @@ func (s *InformAttackTestSuite) TestInformAttackRefusesWhatItCannotAnswerFrom() 
 
 	_, err = InformAttack(nil)
 	s.ErrorIs(err, ErrNilInput)
-	_, err = InformAttack(&InformAttackInput{Actor: s.rogue(), Attack: dagger().Attack})
+	_, err = InformAttack(&InformAttackInput{Game: rulebookGame(), Actor: s.rogue(), Attack: dagger().Attack})
 	s.ErrorIs(err, ErrNilInput)
-	_, err = InformAttack(&InformAttackInput{Observed: theirs, Actor: s.rogue(), Attack: dagger().Attack})
+	_, err = InformAttack(&InformAttackInput{Game: rulebookGame(), Observed: theirs, Actor: s.rogue(), Attack: dagger().Attack})
 	s.Error(err)
-	_, err = InformAttack(&InformAttackInput{
+	_, err = InformAttack(&InformAttackInput{Game: rulebookGame(),
 		Observed: mine, Actor: s.rogue(), Attack: dagger().Attack, Targets: []string{informGoblin1, informGoblin1},
 	})
 	s.Error(err)

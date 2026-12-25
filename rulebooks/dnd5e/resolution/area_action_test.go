@@ -46,7 +46,7 @@ func (s *AreaActionTestSuite) resolveArea(
 	if payer != nil {
 		participants = append(participants, Participant{Character: payer})
 	}
-	return Resolve(s.ctx, &Input{
+	return Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        world,
 		Participants: participants,
 		Machine:      machine,

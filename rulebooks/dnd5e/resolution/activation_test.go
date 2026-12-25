@@ -246,7 +246,7 @@ func (s *ActivationTestSuite) resolveMachine(
 func (s *ActivationTestSuite) resolveOnBus(
 	bus events.EventBus, machine Machine, world encounter.EncounterData, participants []Participant, cost *Cost,
 ) (*Output, error) {
-	return resolveOn(s.ctx, &Input{
+	return resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		Cost:         cost,
 		World:        world,
 		Participants: participants,
@@ -952,7 +952,7 @@ func (s *ActivationTestSuite) TestActivationSuccessPreservesCollectorCleanupErro
 	machine, err := NewActivation(stepOfTheWind())
 	s.Require().NoError(err)
 
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.monk(2)}},
 		Machine:      machine,
@@ -981,7 +981,7 @@ func (s *ActivationTestSuite) TestActivationErrorJoinsCollectorCleanupError() {
 	machine, err := NewActivation(stepOfTheWind())
 	s.Require().NoError(err)
 
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.monk(0)}},
 		Machine:      machine,
