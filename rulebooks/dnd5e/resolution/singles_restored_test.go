@@ -209,26 +209,99 @@ func (s *ProjectionTestSuite) TestCompetingOffersAreNotABadAttack() {
 // to meet Shillelagh's 1d8 on one club.
 const heavyHandSite = `{"heavy_hand": {"again": "replace", "effects": [{"on": ["weapon"], "do": [{"kind": "use", "dice": "1d10"}]}]}}`
 
-// TestTwoStatusesSettingDifferentDiceAreRefusedByName: a monk's club under
-// Shillelagh (1d8) and a status that sets it to 1d10 cannot be both: the
-// swing is refused with a [status.UseConflict] naming both statuses and
-// their dice (the player's words), never [ErrBadAttack].
-func (s *ProjectionTestSuite) TestTwoStatusesSettingDifferentDiceAreRefusedByName() {
+// heavyHandGame is the rulebook's game with [heavyHandSite] in it.
+func (s *ProjectionTestSuite) heavyHandGame() *status.Game {
 	var shapes map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(heavyHandSite), &shapes))
 	game, err := shapesGame(shapes, nil)
 	s.Require().NoError(err)
+	return game
+}
 
-	_, err = ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: game,
+// TestTwoStatusesSettingDifferentDiceAreRefusedByName: a monk's club under
+// Shillelagh (1d8) and a status that sets it to 1d10 cannot be both. The
+// sheet still projects (one hand's conflict is not the sheet's): the club
+// is left out of Actions and listed Unavailable, from the main hand, with
+// a [status.UseConflict] naming both statuses and their dice (the
+// player's words), never [ErrBadAttack].
+func (s *ProjectionTestSuite) TestTwoStatusesSettingDifferentDiceAreRefusedByName() {
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: s.heavyHandGame(),
 		Character: s.monkWithAClub(shillelaghOnTheClub(), status.Data{ID: "heavy_hand"})})
-	s.Require().Error(err)
-	s.ErrorIs(err, status.ErrUseConflict)
-	s.NotErrorIs(err, ErrBadAttack, "the player owes a choice; the loadout is not broken")
+	s.Require().NoError(err, "one hand's conflict does not refuse the sheet")
+	s.Empty(out.Actions, "the club is not offered")
+	s.Require().Len(out.Unavailable, 1)
+	refused := out.Unavailable[0]
+	s.Equal(character.SlotMainHand, refused.Slot)
+	s.Equal(weapons.Club, refused.Action.ID)
+	s.ErrorIs(refused.Reason, status.ErrUseConflict)
+	s.NotErrorIs(refused.Reason, ErrBadAttack, "the player owes a choice; the loadout is not broken")
 	var conflict *status.UseConflict
-	s.Require().ErrorAs(err, &conflict)
+	s.Require().ErrorAs(refused.Reason, &conflict)
 	s.Contains(conflict.Error(), "Shillelagh")
 	s.Contains(conflict.Error(), "1d8")
 	s.Contains(conflict.Error(), "1d10")
+}
+
+// TestTheOtherHandStillProjectsBesideAConflictedOne: the same monk holds a
+// dagger in the off hand, which only the 1d10 status sets: the dagger
+// projects (at 1d10) while the club is listed Unavailable, and the sheet's
+// armor class and facts project as they would.
+func (s *ProjectionTestSuite) TestTheOtherHandStillProjectsBesideAConflictedOne() {
+	record := s.monkWithAClub(shillelaghOnTheClub(), status.Data{ID: "heavy_hand"})
+	record.Inventory = append(record.Inventory, character.InventoryItemData{Type: shared.EquipmentTypeWeapon, ID: weapons.Dagger, Quantity: 1})
+	record.EquipmentSlots[character.SlotOffHand] = weapons.Dagger
+
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: s.heavyHandGame(), Character: record})
+	s.Require().NoError(err)
+	s.Require().Len(out.Unavailable, 1)
+	s.Equal(character.SlotMainHand, out.Unavailable[0].Slot)
+	s.Require().Len(out.Actions, 1, "the off hand's dagger projects")
+	s.Equal(weapons.Dagger, out.Actions[0].Ref.ID)
+	s.Require().NotEmpty(out.Actions[0].Attack.Damage)
+	s.Equal("1d10", out.Actions[0].Attack.Damage[0].Dice, "set by the one status that answers it")
+	s.NotNil(out.ArmorClass)
+	s.Equal(projectedHeroID, out.Sheet.ID)
+}
+
+// TestTheListedReasonIsTheStrikesRefusal: the reason the projection lists
+// for the club is the error a strike with that club is refused with.
+func (s *ProjectionTestSuite) TestTheListedReasonIsTheStrikesRefusal() {
+	record := s.monkWithAClub(shillelaghOnTheClub(), status.Data{ID: "heavy_hand"})
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: s.heavyHandGame(), Character: record})
+	s.Require().NoError(err)
+	s.Require().Len(out.Unavailable, 1)
+
+	record.ID = heroID
+	loaded, err := character.Load(s.ctx, record)
+	s.Require().NoError(err)
+	club, err := character.AssembleAttack(loaded, &character.AssembleAttackInput{Slot: character.SlotMainHand})
+	s.Require().NoError(err)
+	roller := &facesRoller{faces: []int{15, 3}}
+	_, strikeErr := Resolve(s.ctx, &Input{Game: s.heavyHandGame(),
+		World:        actionWorld(s.T(), 2),
+		Participants: []Participant{{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: record}},
+		Machine:      NewStrike(&StrikeInput{AttackerID: heroID, TargetID: wolfID, Definition: club, Roller: roller}),
+		Capabilities: encounter.Capabilities{
+			Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{},
+			Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{},
+			Driver: passDriver{}, Roller: roller, Actors: Actors,
+		},
+	})
+	s.Require().ErrorIs(strikeErr, status.ErrUseConflict, "the strike is refused")
+	var listed, struck *status.UseConflict
+	s.Require().ErrorAs(out.Unavailable[0].Reason, &listed)
+	s.Require().ErrorAs(strikeErr, &struck)
+	s.Equal(listed.Error(), struck.Error(), "the same refusal, in the same words")
+}
+
+// TestNoConflictListsNothingUnavailable: the monk's club under Shillelagh
+// alone projects, and nothing is listed Unavailable.
+func (s *ProjectionTestSuite) TestNoConflictListsNothingUnavailable() {
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: s.heavyHandGame(),
+		Character: s.monkWithAClub(shillelaghOnTheClub())})
+	s.Require().NoError(err)
+	s.Empty(out.Unavailable)
+	s.NotEmpty(out.Actions)
 }
 
 // TestResolveBindsOneRollerToTheMachineAndTheStatus: one caller-authored

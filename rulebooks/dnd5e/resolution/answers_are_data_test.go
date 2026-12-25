@@ -91,6 +91,11 @@ var allowedRuntimeFields = map[string]string{
 // Every entry is a promise a human made and the compiler cannot keep, so each
 // one says what it is resting on.
 var allowedInterfaceFields = map[string]string{
+	// A projection's refused attack carries the error a strike with it is
+	// refused with: today only a *status.UseConflict (wrapped), whose fields
+	// are the conflicting statuses' titles and dice, strings the player
+	// reads. An error, never a sheet.
+	"Unavailable.Reason": "a refused attack's error: a status.UseConflict's titles and dice; words, not a sheet",
 	// A creature's machine (mind/machine) rides the world it stands in: its
 	// recipe's bag, a guard's compared value and a set act's value are the
 	// machine's SCALARS — bool, int or string, refused otherwise when the

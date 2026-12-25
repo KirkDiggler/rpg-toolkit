@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
@@ -65,6 +66,23 @@ type ProjectCharacterOutput struct {
 	// context it refuses for an unarmoured monk or barbarian
 	// ([gamectx.ErrNotInCast]), so a host reads it from here instead.
 	Equipment *character.EquipmentView
+
+	// Unavailable is every attack the sheet compiled but cannot swing as
+	// its statuses stand, left out of Actions with the reason, so one
+	// weapon's refusal does not refuse the sheet. Today only a conflict
+	// between statuses setting the swing ([status.ErrUseConflict]: two
+	// dice for one club) lands here; any other refusal still refuses the
+	// projection whole. Empty when every attack projects.
+	Unavailable []ActionRefusal
+}
+
+// ActionRefusal is one attack a projection could not offer: the hand it is
+// swung from, the attack's ref, and why — the same error a strike with it
+// is refused with ([wieldedAttack]), its Error the player's words.
+type ActionRefusal struct {
+	Slot   character.InventorySlot
+	Action core.Ref
+	Reason error
 }
 
 // CharacterFacts is the static half of a character, read off the reconstituted
@@ -219,9 +237,10 @@ func projectCharacterOn(
 	// the two can disagree the moment anything about loading stops being pure.
 	// Each attack is shown as the sheet's statuses wield it, the way a strike
 	// swings it ([wieldedAttack]).
-	facts, actions, factsErr := factsOf(ch)
+	facts, actions, slots, factsErr := factsOf(ch)
+	var unavailable []ActionRefusal
 	if foldErr == nil && factsErr == nil {
-		factsErr = wieldAll(cast, ch.GetID(), actions)
+		actions, unavailable, factsErr = wieldAll(cast, ch.GetID(), actions, slots)
 	}
 
 	// Revoked on every exit whether or not the fold worked, because a
@@ -244,7 +263,7 @@ func projectCharacterOn(
 	}
 
 	return &ProjectCharacterOutput{
-		ArmorClass: breakdown, Sheet: facts, Actions: actions, Equipment: equipment,
+		ArmorClass: breakdown, Sheet: facts, Actions: actions, Equipment: equipment, Unavailable: unavailable,
 	}, nil
 }
 
@@ -298,7 +317,7 @@ func projectArmorClass(
 // assembly refuses is [ErrBadAttack], the finer word for a weapon that will not
 // compile, where the coarser ErrBadParticipant would report the whole
 // character as corrupt.
-func factsOf(ch *character.Character) (CharacterFacts, []combatActions.Definition, error) {
+func factsOf(ch *character.Character) (CharacterFacts, []combatActions.Definition, []character.InventorySlot, error) {
 	facts := CharacterFacts{
 		ID:               ch.GetID(),
 		Name:             ch.GetName(),
@@ -319,33 +338,45 @@ func factsOf(ch *character.Character) (CharacterFacts, []combatActions.Definitio
 		definition, err := character.AssembleAttack(ch, &character.AssembleAttackInput{Slot: slot})
 		if err != nil {
 			if errors.Is(err, character.ErrConflictingOffers) {
-				return facts, nil, fmt.Errorf("%w: %s: %w", ErrConflictingOffers, slot, err)
+				return facts, nil, nil, fmt.Errorf("%w: %s: %w", ErrConflictingOffers, slot, err)
 			}
 
-			return facts, nil, fmt.Errorf("%w: %s: %v", ErrBadAttack, slot, err)
+			return facts, nil, nil, fmt.Errorf("%w: %s: %v", ErrBadAttack, slot, err)
 		}
 		actions = append(actions, definition)
 	}
 
-	return facts, actions, nil
+	return facts, actions, slots, nil
 }
 
-// wieldAll replaces each of actions' attacks with the attack as wielder's
-// statuses wield it ([wieldedAttack]).
+// wieldAll is each of actions (swung from the slot at its index) as the
+// sheet's statuses wield it ([wieldedAttack]), the way a strike swings it.
+// An attack whose statuses conflict over the swing ([status.ErrUseConflict])
+// is left out and returned refused, with that error; the rest are kept.
 //
-// Errors: [wieldedAttack]'s.
-func wieldAll(cast *Participants, wielder string, actions []combatActions.Definition) error {
-	for i := range actions {
-		if actions[i].Attack == nil {
+// Errors: any other refusal [wieldedAttack] makes.
+func wieldAll(
+	cast *Participants, wielder string, actions []combatActions.Definition, slots []character.InventorySlot,
+) ([]combatActions.Definition, []ActionRefusal, error) {
+	kept := make([]combatActions.Definition, 0, len(actions))
+	var refused []ActionRefusal
+	for i, action := range actions {
+		if action.Attack == nil {
+			kept = append(kept, action)
 			continue
 		}
-		attack, err := wieldedAttack(cast, wielder, actions[i])
-		if err != nil {
-			return err
+		attack, err := wieldedAttack(cast, wielder, action)
+		if errors.Is(err, status.ErrUseConflict) {
+			refused = append(refused, ActionRefusal{Slot: slots[i], Action: action.Ref, Reason: err})
+			continue
 		}
-		actions[i].Attack = attack
+		if err != nil {
+			return nil, nil, err
+		}
+		action.Attack = attack
+		kept = append(kept, action)
 	}
-	return nil
+	return kept, refused, nil
 }
 
 // refusingRoller is the roller handed to attachAll on a path where nothing may
