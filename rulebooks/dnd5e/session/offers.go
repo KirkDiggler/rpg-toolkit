@@ -429,6 +429,22 @@ func (m *Manager) compileOffersFor(
 		standing := append([]compiledOffer{attackBlocker, move, endTurn}, speaks...)
 		return finishRequestedOffers(requested, append(standing, activations...)...)
 	}
+	// COMPETING STATUSES OVER THE SWING (design ruling R22): two statuses
+	// each change how this weapon attacks and the pick is the player's, so
+	// the actor's projection lists the hand refused with the rulebook's own
+	// words. The same state as two competing offers: Attack alone is
+	// unavailable, naming them, and the verb refuses with
+	// ErrConflictingOffers; Move and End Turn go on.
+	if refused := actor.refusedSwing(character.SlotMainHand); refused != nil {
+		conflict := fmt.Errorf("member %q: %w: %v", member, ErrConflictingOffers, refused)
+		attackBlocker := blockedCompiledOffer(VerbAttack, TargetMember, Shortfall{
+			Reason: ShortfallUnavailable,
+			Text:   conflict.Error(),
+		})
+		attackBlocker.unreadable = conflict
+		standing := append([]compiledOffer{attackBlocker, move, endTurn}, speaks...)
+		return finishRequestedOffers(requested, append(standing, activations...)...)
+	}
 	price.cost.Profile = combatActions.CloneSpendProfile(definition.Cost)
 
 	// The raw resolution cast, compiled once above and shared with Cast. Every
@@ -689,18 +705,51 @@ type actorSheet struct {
 	sheet  *character.Character
 	downed bool
 	err    error
+	// unavailable is each attack the actor's statuses refuse as they stand,
+	// by hand, as the actor's projection lists it
+	// ([resolution.ProjectCharacterOutput.Unavailable]): two statuses
+	// competing over how a weapon attacks, the pick the player's.
+	unavailable []resolution.ActionRefusal
 }
 
 // loadActorSheet performs the one strict actor load shared by the downed gate,
 // offer compilation, pricing, and execution. combat.IsDown is evaluated once
 // on that sheet so callers and compileOffersFor reuse one verdict as well as one
 // repository snapshot. The sheet reads its statuses over game ([playCharacter]).
+//
+// The actor's projection is asked alongside, over the same record, for the
+// attacks its statuses refuse ([actorSheet.unavailable]); a projection that
+// refuses is the sheet that cannot be read, but for a weapon that will not
+// compile, which blocks Attack alone.
 func (m *Manager) loadActorSheet(ctx context.Context, member string, game *status.Game) actorSheet {
-	sheet, err := m.loadAttackSheet(ctx, member, game)
+	record, sheet, err := m.loadAttackRecord(ctx, member, game)
 	if err != nil || sheet == nil {
 		return actorSheet{sheet: sheet, err: err}
 	}
-	return actorSheet{sheet: sheet, downed: combat.IsDown(sheet)}
+	loaded := actorSheet{sheet: sheet, downed: combat.IsDown(sheet)}
+	projected, err := projectCharacter(ctx, member, record, game)
+	switch {
+	case errors.Is(err, ErrBadAttack):
+		// A weapon this build cannot compile blocks Attack alone, which the
+		// offer compiler finds for itself (ErrBadAttack); the rest of the
+		// sheet stands.
+		return loaded
+	case err != nil:
+		return actorSheet{err: err}
+	}
+	loaded.unavailable = projected.Unavailable
+	return loaded
+}
+
+// refusedSwing is the actor's refusal of the attack swung from slot
+// ([actorSheet.unavailable]), or nil when it is not refused.
+func (a actorSheet) refusedSwing(slot character.InventorySlot) error {
+	for _, refused := range a.unavailable {
+		if refused.Slot == slot {
+			return refused.Reason
+		}
+	}
+	return nil
 }
 
 // buildEndTurnOffer builds the compiled EndTurn declaration from the clock

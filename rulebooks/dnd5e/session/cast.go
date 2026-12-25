@@ -544,8 +544,17 @@ func (m *Manager) finishCast(
 	shoves, flees := landingPushes(pushes)
 
 	var paused bool
+	toldAtThePause := continuedOnly(out.Outcome)
 	result, err := m.land(ctx, scope, out, &landing{
 		Record: func(enc *encounter.Encounter, told concentration) error {
+			if toldAtThePause {
+				// Every target is the Continued half of a hit told when the
+				// cast paused ([Manager.poseCastWindow]), landing nothing
+				// more: the cast's beat is already on the story, and what
+				// a held status did on the resume is told by the acts. The
+				// concentration the resume settled is told on its own.
+				return tellConcentration(member)(enc, told)
+			}
 			_, err := enc.RecordCast(&encounter.RecordCastInput{
 				Actor: encounter.MemberID(member),
 				Spell: encounter.SpellIdentity{
@@ -614,16 +623,38 @@ func (m *Manager) finishCast(
 	}, nil
 }
 
+// continuedOnly is whether outcome is a cast whose every target is the
+// Continued half of a spell attack's hit told at its pause
+// ([resolution.StrikeOutcome.Continued]) and lands nothing more on it: a
+// resume with no beat of its own to tell.
+func continuedOnly(outcome resolution.Outcome) bool {
+	cast, ok := outcome.(resolution.CastOutcome)
+	if !ok || len(cast.Targets) == 0 {
+		return false
+	}
+	for _, target := range cast.Targets {
+		if target.Attack == nil || !target.Attack.Continued || len(target.Applied) != 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // poseCastWindow lands a cast that stopped on one target's save and asks the
 // question resolution stopped on — reached by a fresh cast and by a resumed
 // one that stops on a later target's save.
 //
 // WHAT SETTLED LANDS AT THE PAUSE: the price already paid, the sheets the
 // earlier targets' saves changed, the concentration the cast tested or ended
-// (told through [tellConcentration] with the caster as actor, because a cast
-// tells its one beat only when it ends), and the areas that concentration
-// closed. The cast beat itself waits for the resume (one pause envelope: a
-// cast is one told unit).
+// (told through [tellConcentration] with the caster as actor), and the areas
+// that concentration closed. A cast paused on a save tells its beat only when
+// it ends.
+//
+// A SPELL ATTACK PAUSED AFTER ITS HIT tells its cast at the pause: resolution
+// hands the outcome so far (the targets reached before and this one's roll,
+// hit and damage), and the cast beat names them with the concentration
+// beside it, so a status's take on the resume is told after the blow that
+// caused it. The resume tells only what came after ([continuedOnly]).
 //
 // The encounter is not paused: the window lives entirely in the interrupt
 // ledger, and every other member's turn proceeds around it.
@@ -633,13 +664,40 @@ func (m *Manager) poseCastWindow(
 ) (*CastOutput, error) {
 	pause := *out.Posed
 	story := windowStory{Kind: storyCast, Caster: member, Spell: spell, Caught: caught}
+	var settledTargets []encounter.CastTargetResult
+	if out.Outcome != nil {
+		var pushes []castPush
+		var err error
+		if settledTargets, pushes, err = castOutcome(out.Outcome, member, spell); err != nil {
+			return nil, fmt.Errorf("cast: %w", err)
+		}
+		if len(pushes) != 0 {
+			return nil, fmt.Errorf("cast: %w: a paused cast told a push before it ended", ErrInvalidWorld)
+		}
+		for i := range settledTargets {
+			if settledTargets[i].Attack != nil {
+				token := m.presentationIDs.Generate()
+				if err := validatePresentationID(token); err != nil {
+					return nil, fmt.Errorf("cast: %w", err)
+				}
+				settledTargets[i].Attack.PresentationID = token
+			}
+		}
+	}
 	var beat *encounter.RollWindowOutput
 	result, err := m.land(ctx, scope, out, &landing{
 		Record: func(enc *encounter.Encounter, told concentration) error {
-			if out.Outcome != nil {
-				return fmt.Errorf("%w: a paused cast told %T before it ended", ErrInvalidWorld, out.Outcome)
+			if out.Outcome == nil {
+				return tellConcentration(member)(enc, told)
 			}
-			return tellConcentration(member)(enc, told)
+			_, err := enc.RecordCast(&encounter.RecordCastInput{
+				Actor:               encounter.MemberID(member),
+				Spell:               encounter.SpellIdentity{Ref: spell.Ref, Name: spell.Name},
+				Targets:             settledTargets,
+				ConcentrationChecks: told.Checks,
+				ConcentrationBreaks: told.Breaks,
+			})
+			return err
 		},
 		Window: func(enc *encounter.Encounter) error {
 			var err error

@@ -1,0 +1,309 @@
+{
+  "id": "cleric",
+  "player_id": "player-cleric",
+  "name": "Mercy",
+  "level": 1,
+  "proficiency_bonus": 2,
+  "levels": [
+    {
+      "level": 1,
+      "class_id": "cleric",
+      "hit_point_gain": 10,
+      "hit_point_method": "max",
+      "choices": [
+        {
+          "category": "name",
+          "source": "player",
+          "name": "Mercy"
+        },
+        {
+          "category": "languages",
+          "source": "race",
+          "choice_id": "human-language",
+          "languages": [
+            "dwarvish"
+          ]
+        },
+        {
+          "category": "skills",
+          "source": "class",
+          "choice_id": "cleric-skills",
+          "skills": [
+            "medicine",
+            "religion"
+          ]
+        },
+        {
+          "category": "cantrips",
+          "source": "class",
+          "choice_id": "cleric-cantrips-1",
+          "spells": [
+            "sacred-flame",
+            "guidance",
+            "light"
+          ]
+        },
+        {
+          "category": "spells",
+          "source": "class",
+          "choice_id": "cleric-spells-1",
+          "spells": [
+            "bane",
+            "command",
+            "healing-word",
+            "sanctuary"
+          ]
+        },
+        {
+          "category": "equipment",
+          "source": "class",
+          "choice_id": "cleric-weapons",
+          "option_id": "cleric-weapon-a",
+          "equipment": [
+            "mace"
+          ]
+        },
+        {
+          "category": "equipment",
+          "source": "class",
+          "choice_id": "cleric-armor",
+          "option_id": "cleric-armor-c",
+          "equipment": [
+            "chain-mail"
+          ]
+        },
+        {
+          "category": "equipment",
+          "source": "class",
+          "choice_id": "cleric-secondary-weapon",
+          "option_id": "cleric-secondary-a",
+          "equipment": [
+            "light-crossbow",
+            "bolts-20"
+          ]
+        },
+        {
+          "category": "equipment",
+          "source": "class",
+          "choice_id": "cleric-pack",
+          "option_id": "cleric-pack-b",
+          "equipment": [
+            "explorer-pack"
+          ]
+        },
+        {
+          "category": "equipment",
+          "source": "class",
+          "choice_id": "cleric-holy-symbol",
+          "option_id": "cleric-holy-a",
+          "equipment": [
+            "holy-symbol"
+          ]
+        },
+        {
+          "category": "ability_scores",
+          "source": "player",
+          "ability_scores": {
+            "cha": 12,
+            "con": 13,
+            "dex": 10,
+            "int": 12,
+            "str": 14,
+            "wis": 16
+          },
+          "method": "point-buy"
+        }
+      ]
+    }
+  ],
+  "experience": 0,
+  "race_id": "human",
+  "class_id": "cleric",
+  "subclass_id": "tempest-domain",
+  "background_id": "hermit",
+  "ability_scores": {
+    "cha": 13,
+    "con": 14,
+    "dex": 11,
+    "int": 13,
+    "str": 15,
+    "wis": 17
+  },
+  "hit_points": 10,
+  "max_hit_points": 10,
+  "skills": {
+    "medicine": 1,
+    "religion": 1
+  },
+  "saving_throws": {
+    "cha": 1,
+    "wis": 1
+  },
+  "languages": [
+    "common",
+    "dwarvish"
+  ],
+  "armor_proficiencies": [
+    "light",
+    "medium",
+    "shields",
+    "heavy"
+  ],
+  "weapon_proficiencies": [
+    "simple",
+    "martial"
+  ],
+  "tool_proficiencies": [
+    "herbalism-kit"
+  ],
+  "inventory": [
+    {
+      "type": "armor",
+      "id": "shield",
+      "quantity": 1
+    },
+    {
+      "type": "item",
+      "id": "case-map",
+      "quantity": 1
+    },
+    {
+      "type": "item",
+      "id": "blanket",
+      "quantity": 1
+    },
+    {
+      "type": "item",
+      "id": "clothes-common",
+      "quantity": 1
+    },
+    {
+      "type": "tool",
+      "id": "herbalism-kit",
+      "quantity": 1
+    },
+    {
+      "type": "weapon",
+      "id": "mace",
+      "quantity": 1
+    },
+    {
+      "type": "armor",
+      "id": "chain-mail",
+      "quantity": 1
+    },
+    {
+      "type": "weapon",
+      "id": "light-crossbow",
+      "quantity": 1
+    },
+    {
+      "type": "ammunition",
+      "id": "bolts-20",
+      "quantity": 1
+    },
+    {
+      "type": "item",
+      "id": "backpack",
+      "quantity": 1
+    },
+    {
+      "type": "item",
+      "id": "bedroll",
+      "quantity": 1
+    },
+    {
+      "type": "item",
+      "id": "mess-kit",
+      "quantity": 1
+    },
+    {
+      "type": "item",
+      "id": "tinderbox",
+      "quantity": 1
+    },
+    {
+      "type": "item",
+      "id": "torch",
+      "quantity": 10
+    },
+    {
+      "type": "item",
+      "id": "rations",
+      "quantity": 10
+    },
+    {
+      "type": "item",
+      "id": "waterskin",
+      "quantity": 1
+    },
+    {
+      "type": "item",
+      "id": "hempen-rope",
+      "quantity": 1
+    },
+    {
+      "type": "item",
+      "id": "holy-symbol",
+      "quantity": 1
+    }
+  ],
+  "wallet": {
+    "copper": 500
+  },
+  "known_cantrips": [
+    "dnd5e:spells:sacred-flame",
+    "dnd5e:spells:guidance",
+    "dnd5e:spells:light"
+  ],
+  "known_spells": [
+    "dnd5e:spells:bane",
+    "dnd5e:spells:command",
+    "dnd5e:spells:healing-word",
+    "dnd5e:spells:sanctuary",
+    "dnd5e:spells:fog-cloud",
+    "dnd5e:spells:thunderwave"
+  ],
+  "resources": {
+    "hit_dice": {
+      "current": 1,
+      "maximum": 1,
+      "reset_type": "long_rest"
+    },
+    "spell_slot_level_1": {
+      "current": 2,
+      "maximum": 2,
+      "reset_type": "long_rest"
+    },
+    "wrath_of_the_storm": {
+      "current": 3,
+      "maximum": 3,
+      "reset_type": "long_rest"
+    }
+  },
+  "features": [
+    {
+      "ref": "dnd5e:features:wrath_of_the_storm",
+      "id": "wrath_of_the_storm",
+      "name": "Wrath of the Storm",
+      "character_id": "cleric"
+    }
+  ],
+  "statuses": [
+    {
+      "id": "wrath_of_the_storm",
+      "with": {
+        "from": "ref:dnd5e:features:wrath_of_the_storm",
+        "uses": 3
+      },
+      "have": {
+        "uses": 3
+      }
+    },
+    {
+      "id": "opportunity_attack"
+    }
+  ],
+  "created_at": "2026-12-25T06:59:20.170312951-08:00",
+  "updated_at": "2026-12-25T06:59:20.172910477-08:00"
+}

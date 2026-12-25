@@ -254,7 +254,11 @@ func (s *RestSuite) TestTheRestBeatTellsWhatItRefilledAndWhatItEnded() {
 	s.Equal(beat.ResourcesRefilled, out.Rested[0].ResourcesRefilled)
 	s.Require().Len(beat.ConcentrationEnded, 1)
 	s.Equal(refs.Spells.FogCloud().String(), beat.ConcentrationEnded[0].Spell.Ref)
-	s.Equal("rest", beat.ConcentrationEnded[0].Reason)
+	// The statuses' word for a concentration a rest ended. This fixture
+	// stands the concentration with no place stored for it; the cloud cast
+	// for real, its place handed to the rest and gone after it, is
+	// TestARestEndsTheCloudsConcentrationOnStatuses.
+	s.Equal(string(status.ReasonRested), beat.ConcentrationEnded[0].Reason)
 	endedRefs := make([]string, 0, len(beat.Ended))
 	for _, removed := range beat.Ended {
 		endedRefs = append(endedRefs, removed.Ref)

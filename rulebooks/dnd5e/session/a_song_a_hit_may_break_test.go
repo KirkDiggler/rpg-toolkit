@@ -227,9 +227,11 @@ func TestATranceHitWithAFailingDieEndsOnceButReachesEveryMemberAsTwoBeats(t *tes
 	require.Equal(t, map[string][]string{"alice": told, "bob": told, "carol": told}, s.toldAll(marks))
 }
 
-// Case 5, a hit with a passing die: the check is told as made and passed, and
-// Trance still ends by the damage, told twice as above.
-func TestATranceHitWithAPassingDieIsToldTheCheckAndTheEndingTwice(t *testing.T) {
+// Case 5, a hit with a passing die: no check is told, by the lead's ruling
+// on the flip: a status that ends on any damage has nothing for a check to
+// decide, so the die is never asked. Trance ends by the damage, told twice
+// as above, the same as the hit with a failing die.
+func TestATranceHitWithAPassingDieIsToldNoCheckAndTheEndingTwice(t *testing.T) {
 	s := givenInAFight(t, 40, "trance-me")
 	require.Equal(t, 1, s.holds("alice", tranceName), "alice holds Trance")
 	s.d20.next(20, 20)
@@ -240,7 +242,6 @@ func TestATranceHitWithAPassingDieIsToldTheCheckAndTheEndingTwice(t *testing.T) 
 	require.Zero(t, s.holds("alice", tranceName), "the hit ended Trance")
 	told := []string{
 		struckLine,
-		"saved alice con roll=20 total=22 dc=10 succeeded=true Trance",
 		"concentration_ended alice Trance damaged",
 		"removed alice Trance damaged",
 	}

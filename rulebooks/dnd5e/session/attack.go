@@ -894,22 +894,31 @@ func recordDamageComponents(in []dnd5eEvents.DamageComponent) []encounter.Damage
 // with that reason, rather than failing the panel at the first read that
 // meets it (a target's participation, an effect row).
 func (m *Manager) loadAttackSheet(ctx context.Context, attacker string, game *status.Game) (*character.Character, error) {
+	_, sheet, err := m.loadAttackRecord(ctx, attacker, game)
+	return sheet, err
+}
+
+// loadAttackRecord is [Manager.loadAttackSheet] with the stored record the
+// sheet was played from, for a caller that projects the same record.
+func (m *Manager) loadAttackRecord(
+	ctx context.Context, attacker string, game *status.Game,
+) (*character.Data, *character.Character, error) {
 	data, err := m.sheetsFor(nil).load(ctx, "attacker", attacker)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if game == nil {
-		return nil, fmt.Errorf("attacker %q: %w: no game to read their statuses by", attacker, ErrInvalidSession)
+		return nil, nil, fmt.Errorf("attacker %q: %w: no game to read their statuses by", attacker, ErrInvalidSession)
 	}
 	if _, err := game.LoadHeld(data.Statuses); err != nil {
-		return nil, fmt.Errorf("attacker %q: %w: %v", attacker, ErrBadCharacter, err)
+		return nil, nil, fmt.Errorf("attacker %q: %w: %v", attacker, ErrBadCharacter, err)
 	}
 
 	loaded, err := playCharacter(ctx, data, game)
 	if err != nil {
-		return nil, fmt.Errorf("attacker %q: %w: %v", attacker, ErrBadCharacter, err)
+		return nil, nil, fmt.Errorf("attacker %q: %w: %v", attacker, ErrBadCharacter, err)
 	}
-	return loaded, nil
+	return data, loaded, nil
 }
 
 type resolutionDependencyFailure struct {
