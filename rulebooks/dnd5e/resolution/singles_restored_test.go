@@ -148,7 +148,7 @@ func TestAPlacedProtectorBesideTheTargetImposesDisadvantage(t *testing.T) {
 func TestKnockingDownAnAlreadyProneTargetLeavesOneProne(t *testing.T) {
 	definition := validMeleeDefinition()
 	definition.Attack.Damage = nil
-	definition.Attack.OnHit = []combatActions.ConditionApplication{{Ref: *status.RefOf("prone")}}
+	definition.Attack.OnHitStatuses = []combatActions.StatusGiving{{ID: "prone"}}
 	hero := actionHero()
 	hero.Statuses = []status.Data{{ID: "prone"}}
 
