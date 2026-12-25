@@ -21,6 +21,20 @@ func event(subject effects.Subject, f facts) effects.Event {
 	return effects.Event{Subject: subject, Facts: f}
 }
 
+// rowsAt is who's rows for held at the moment of es: each event
+// previewed, its subject asked, and the answers and gones given to
+// [status.Rows].
+func rowsAt(who string, held status.Held, es ...effects.Event) []status.Row {
+	in := &status.RowsInput{Who: who, Held: held}
+	for _, e := range es {
+		said, _, gone := held.Preview(e)
+		in.Asked = append(in.Asked, e.Subject)
+		in.Answers = append(in.Answers, said...)
+		in.Gone = append(in.Gone, gone...)
+	}
+	return status.Rows(in)
+}
+
 // asked is what held does on e, with what it would spend thrown away.
 func asked(held status.Held, e effects.Event) []status.Do {
 	dos, _ := held.Fire(e)

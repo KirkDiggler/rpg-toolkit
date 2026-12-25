@@ -155,16 +155,3 @@ func fromOf(with map[string]any) (Origin, bool, error) {
 	}
 	return o, true, nil
 }
-
-// heldFrom is what the first status called name in held came from; the
-// zero Origin when none is held, or it recorded nothing or nothing
-// readable.
-func heldFrom(held Held, name string) Origin {
-	for _, st := range held {
-		if st.Name == name {
-			o, _, _ := fromOf(st.Given)
-			return o
-		}
-	}
-	return Origin{}
-}

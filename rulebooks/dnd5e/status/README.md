@@ -719,3 +719,19 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   made", `ErrUseConflict`). Identical offers fold, and one status's own
   answers still combine. Which offer the swing takes is the player's pick,
   not the rulebook's.
+- **A moment's rows (`Rows(*RowsInput)`).** The courier hands one holder's
+  `Held`, the subjects the moment asked (`Asked`: Attack and Damage for the
+  actor, Attacked and Damaged for a target, OtherAttacked for a bystander),
+  and each event's `Preview` answers and Gones. Rows come back grouped by
+  held status: a row per answer; a `NotBearing` row for each effect that
+  answers a question none of the asked subjects reach (Rage's advantage on
+  Strength saves on a swing), with no when weighed; and an "ends" row when a
+  Gone names the status (Sanctuary on its holder's declared attack, Guiding
+  Bolt when the attack goes ahead and spends its use). An applying answer
+  that does nothing a player sees (a drain) has no row, and a refused
+  alternative has none when a sibling of the same copy applies (Prone's
+  beyond-5-feet disadvantage beside its within-5-feet advantage). Each row
+  carries an `ID` for its copy's answer (`who:status@link:effect`, or
+  `who:status#at:effect` for a copy with no link), the status's `Detail`,
+  `To` (what the effect does it to, in words), `Takes` (`now`, or `choice`
+  for an offer) and a `Why` on an applying row too: what its when met.

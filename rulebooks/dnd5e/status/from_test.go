@@ -74,7 +74,8 @@ func (s *FromSuite) TestTheRowsCarryIt() {
 	member := status.OriginOfMember("goblin-1")
 	held, err := status.RulebookGame().LoadHeld([]status.Data{s.given(member)})
 	s.Require().NoError(err)
-	rows := status.Rows("alice", held, []status.Answer{{Status: "blessed", State: effects.Applies}})
+	rows := status.Rows(&status.RowsInput{Who: "alice", Held: held, Asked: []effects.Subject{status.Attack},
+		Answers: []status.Answer{{Status: "blessed", Effect: "bless", State: effects.Applies, Do: []status.Do{status.Bonus{Dice: "1d4"}}}}})
 	s.Require().Len(rows, 1)
 	s.Equal(member, rows[0].From)
 }

@@ -50,7 +50,7 @@ func (s *SharedPoolSuite) TestPaladin() {
 
 	withoutSlots := paladin[1:]
 	s.Equal([]status.Answer{{Status: "shield-of-faith", State: effects.DoesNotApply, Why: `"spell-slots" is not held`, Because: effects.CauseFromNotHeld,
-		Do: []status.Do{status.Apply{Status: "shielded", To: "holder"}}}}, withoutSlots.Ask(event(status.Cast, nil)))
+		At: 1, Alternative: -1, Do: []status.Do{status.Apply{Status: "shielded", To: "holder"}}}}, withoutSlots.Ask(event(status.Cast, nil)))
 	dos, _ = withoutSlots.Fire(event(status.Cast, nil))
 	s.Empty(dos, "with the slots taken away")
 }

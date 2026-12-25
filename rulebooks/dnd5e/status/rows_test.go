@@ -1,0 +1,142 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package status_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// RowsSuite holds what a moment's rows say about the rulebook's statuses:
+// what answered, what the moment did not ask, and what would end.
+type RowsSuite struct {
+	suite.Suite
+	game *status.Game
+}
+
+func TestRowsSuite(t *testing.T) { suite.Run(t, new(RowsSuite)) }
+
+func (s *RowsSuite) SetupTest() {
+	g, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
+	s.Require().NoError(err)
+	s.game = g
+}
+
+// holding is one creature holding the status called id, given with with.
+func (s *RowsSuite) holding(id string, with map[string]any) status.Held {
+	_, held, _ := took(s.T(), nil, given(s.T(), s.game, id, with))
+	return held
+}
+
+// rowStates is each row as "id state: does to" for the rows' shape at a
+// glance.
+func rowStates(rows []status.Row) []string {
+	out := make([]string, len(rows))
+	for i, r := range rows {
+		out[i] = r.ID + " " + string(r.State) + ": " + r.Does
+		if r.To != "" {
+			out[i] += " " + r.To
+		}
+	}
+	return out
+}
+
+// Guiding Bolt on a target an attack goes ahead against: its advantage
+// answers the attack, the use it spends does nothing a player sees and has
+// no row, and the spending empties it, so it says it ends.
+func (s *RowsSuite) TestGuidingBoltSaysItEndsWhenTheAttackGoesAhead() {
+	held := s.holding("guiding_bolt", map[string]any{status.GiverHole: "cleric"})
+	rows := rowsAt("goblin", held, event(status.Attacked, nil), event(status.AttackProceeds, nil))
+	s.Equal([]string{
+		"goblin:guiding_bolt#0:advantage applies: advantage to attack rolls against it",
+		"goblin:guiding_bolt#0:(ends) applies: ends",
+	}, rowStates(rows))
+}
+
+// Prone stood over: the advantage applies, and its alternative for an
+// attacker beyond 5 feet, refused, has no row; its own attacks'
+// disadvantage is not asked by an attack against it.
+func (s *RowsSuite) TestProneShowsOnlyTheAlternativeThatApplied() {
+	held := s.holding("prone", nil)
+	rows := rowsAt("fighter", held, event(status.Attacked, facts{status.FacetWithin5ft: status.Yes}))
+	s.Equal([]string{
+		"fighter:prone#0:stood over applies: advantage to attack rolls against it",
+		"fighter:prone#0:on the floor not bearing: disadvantage to the attack roll",
+	}, rowStates(rows))
+	s.Equal("The attacker is within 5 feet of the target", rows[0].Why, "an applying row says what it met")
+	s.Empty(rows[1].Why, "a row not bearing weighed no when")
+}
+
+// Raging on a swing: the damage answers; the advantage on Strength saves
+// and checks and the resistance are carried, not asked.
+func (s *RowsSuite) TestRagingOnASwingListsWhatItCarries() {
+	held := s.holding("raging", map[string]any{status.NumberDamageBonus: 2})
+	swing := facts{status.FacetReach: status.Melee, status.FacetWeapon: status.Yes, status.FacetAbility: status.Str}
+	rows := rowsAt("barbarian", held, event(status.Attack, swing), event(status.Damage, swing))
+	s.Equal([]string{
+		"barbarian:raging#0:hits harder applies: +damage_bonus to the damage it deals",
+		"barbarian:raging#0:strong not bearing: advantage to its ability checks or to its saving throws",
+		"barbarian:raging#0:shrugs it off not bearing: half damage to the damage it takes",
+	}, rowStates(rows))
+}
+
+// Sanctuary on its holder: declaring an attack ends it.
+func (s *RowsSuite) TestSanctuarySaysItEndsWhenItsHolderAttacks() {
+	held := s.holding("sanctuary", map[string]any{status.GiverHole: "cleric", status.NumberCasterSaveDC: 13})
+	rows := rowsAt("cleric", held, event(status.DeclaresAttack, nil))
+	s.Require().NotEmpty(rows)
+	last := rows[len(rows)-1]
+	s.Equal("cleric:sanctuary#0:(ends)", last.ID)
+	s.Equal(effects.Applies, last.State)
+	s.Equal("ends", last.Does)
+	s.Equal(status.TakesNow, last.Takes)
+}
+
+// An offer is a choice the player makes; anything else takes effect now.
+func (s *RowsSuite) TestAnOfferIsAChoice() {
+	held := status.Held{{Name: "inspired", Effects: []status.Effect{
+		{Name: "die", On: []effects.Subject{status.Rolled}, Do: []status.Do{status.Offer{To: "holder", For: "bardic-inspiration"}}},
+	}}}
+	rows := rowsAt("rogue", held, event(status.Rolled, nil))
+	s.Require().Len(rows, 1)
+	s.Equal(status.TakesChoice, rows[0].Takes)
+	s.Equal("once its d20 is rolled", rows[0].To)
+}
+
+// A row names one copy's one answer: by the copy's link, or by where it is
+// held when it has none; its detail is the status's own.
+func (s *RowsSuite) TestARowNamesItsCopy() {
+	held := status.Held{
+		{Name: "blessed", Link: "bless#a", Detail: "Adds 1d4.", Effects: []status.Effect{{Name: "bless", On: []effects.Subject{status.Attack}, Do: []status.Do{status.Bonus{Dice: "1d4"}}}}},
+		{Name: "blessed", Detail: "Adds 1d4.", Effects: []status.Effect{{Name: "bless", On: []effects.Subject{status.Attack}, Do: []status.Do{status.Bonus{Dice: "1d4"}}}}},
+	}
+	held[0].Again, held[1].Again = effects.Stack, effects.Stack
+	rows := rowsAt("rogue", held, event(status.Attack, nil))
+	s.Require().Len(rows, 2)
+	s.Equal("rogue:blessed@bless#a:bless", rows[0].ID)
+	s.Equal("rogue:blessed#1:bless", rows[1].ID)
+	s.Equal("Adds 1d4.", rows[1].Detail)
+}
+
+// What names no held status, and a keeper's record, have no rows; nor has
+// no input.
+func (s *RowsSuite) TestWhatIsNotUnderTheCreatureHasNoRows() {
+	s.Nil(status.Rows(nil))
+	s.Empty(status.Rows(&status.RowsInput{Who: "rogue", Answers: []status.Answer{{Status: "blessed", State: effects.Applies, Do: []status.Do{status.Bonus{Dice: "1d4"}}}},
+		Gone: []effects.Gone{{Status: "blessed"}}}))
+}
+
+// An applying row says what its when met, to the holder or about it; a
+// resource of the status's own says how much is left.
+func (s *RowsSuite) TestAnApplyingWhySaysWhatItMet() {
+	met := status.Answer{State: effects.Applies, Met: effects.Facts{status.FacetReach: status.Melee, "dice": "2", status.FacetWhose: "cleric"}}
+	s.Equal("You have 2 dice left; It is a melee attack", status.WhyInWords(met, ""))
+	s.Equal("Grik has 2 dice left; It is a melee attack", status.WhyInWords(met, "Grik"))
+	s.Empty(status.WhyInWords(status.Answer{State: effects.Applies}, ""), "an effect with no when met nothing")
+	s.Equal("It is fire damage", status.WhyInWords(status.Answer{State: effects.Applies, Met: effects.Facts{status.FacetType: status.Fire}}, ""))
+}

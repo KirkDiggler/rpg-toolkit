@@ -384,8 +384,13 @@ func (s *StandardConditionsSuite) TestDodgingEnds() {
 
 func (s *StandardConditionsSuite) TestDodgingIsToldByItsTitle() {
 	dodging := s.holding(standardDodgingID)
-	s.Equal([]status.Row{{Who: "fighter", Status: standardDodgingID, Title: "Dodging", State: effects.Applies, Does: "disadvantage"}},
-		status.Rows("fighter", dodging, dodging.Ask(event(status.Attacked, nil))))
+	detail := "Attack rolls against a dodging creature have disadvantage, and it has advantage on Dexterity saving throws."
+	s.Equal([]status.Row{
+		{ID: "fighter:dodging#0:harder to hit", Who: "fighter", Status: standardDodgingID, Title: "Dodging", Detail: detail,
+			State: effects.Applies, Does: "disadvantage", To: "to attack rolls against it", Takes: status.TakesNow},
+		{ID: "fighter:dodging#0:dex saves", Who: "fighter", Status: standardDodgingID, Title: "Dodging", Detail: detail,
+			State: status.NotBearing, Does: "advantage", To: "to its saving throws", Takes: status.TakesNow},
+	}, rowsAt("fighter", dodging, event(status.Attacked, nil)), "its save advantage is carried, not asked")
 }
 
 // --- disengaging

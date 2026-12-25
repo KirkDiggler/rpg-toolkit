@@ -10,7 +10,7 @@ require (
 	github.com/KirkDiggler/rpg-toolkit/core v0.12.2
 	github.com/KirkDiggler/rpg-toolkit/dice v0.3.2
 	github.com/KirkDiggler/rpg-toolkit/events v0.6.3
-	github.com/KirkDiggler/rpg-toolkit/mechanics/effects v0.9.2-0.20261225080245-34be94959ef3
+	github.com/KirkDiggler/rpg-toolkit/mechanics/effects v0.9.2-0.20261225153821-75a20fc74770
 	github.com/KirkDiggler/rpg-toolkit/mechanics/resources v0.3.1
 	github.com/KirkDiggler/rpg-toolkit/npc v0.2.0
 	github.com/KirkDiggler/rpg-toolkit/play/clock v0.2.0

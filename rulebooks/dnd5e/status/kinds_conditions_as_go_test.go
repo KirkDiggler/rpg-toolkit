@@ -170,10 +170,11 @@ func (s *ConditionsAsGoSuite) TestBane() {
 	s.Equal([]string{"1d4"}, t.Dice, "bless still adds")
 	s.Empty(status.Tally(status.Of[status.Bonus](asked(fighter, event(status.Check, nil)))).Minus, "not on checks")
 	s.Equal([]status.Row{
-		{Who: "fighter", Status: "baned", Title: "baned", State: effects.Applies, Does: "-1d4"},
-		{Who: "fighter", Status: "baned", Title: "baned", State: effects.DoesNotApply, Does: "-1d4", Why: "Another one already applies to you"},
-		{Who: "fighter", Status: "blessed", Title: "blessed", State: effects.Applies, Does: "+1d4"},
-	}, status.Rows("fighter", fighter, fighter.Ask(event(status.Save, nil))))
+		{ID: "fighter:baned@bane#1:", Who: "fighter", Status: "baned", Title: "baned", State: effects.Applies, Does: "-1d4", To: "to its saving throws", Takes: status.TakesNow},
+		{ID: "fighter:baned@bane#2:", Who: "fighter", Status: "baned", Title: "baned", State: effects.DoesNotApply, Does: "-1d4", To: "to its saving throws", Takes: status.TakesNow,
+			Why: "Another one already applies to you"},
+		{ID: "fighter:blessed#2:", Who: "fighter", Status: "blessed", Title: "blessed", State: effects.Applies, Does: "+1d4", To: "to its saving throws", Takes: status.TakesNow},
+	}, rowsAt("fighter", fighter, event(status.Save, nil)))
 }
 
 func (s *ConditionsAsGoSuite) TestAsleep() {

@@ -218,8 +218,10 @@ func (s *StylesPortSuite) TestEachDependsOnAnEmptyEvent() {
 func (s *StylesPortSuite) TestArcheryAddsToRangedWeaponAttacks() {
 	held := s.holding(stylesArchery)
 	bow := event(status.Attack, facts{status.FacetWeapon: status.Yes, status.FacetWeaponKind: status.Ranged, status.FacetReach: status.Ranged})
-	s.Equal([]status.Row{{Who: "fighter", Status: stylesArchery, Title: "Archery", State: effects.Applies, Does: "+2"}},
-		status.Rows("fighter", held, held.Ask(bow)))
+	s.Equal([]status.Row{{ID: "fighter:fighting_style_archery#0:steady aim", Who: "fighter", Status: stylesArchery, Title: "Archery",
+		Detail: "Adds 2 to attack rolls you make with ranged weapons.", State: effects.Applies, Does: "+2", To: "to the attack roll",
+		Takes: status.TakesNow, Why: "It is made with a weapon; It is a ranged weapon"}},
+		rowsAt("fighter", held, bow))
 	s.Equal(2, bonusAmount(asked(held, bow)), "what is shown is what fires")
 }
 

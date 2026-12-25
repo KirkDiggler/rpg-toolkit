@@ -6,49 +6,279 @@ package status
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 )
 
-// Row is one line a player can be shown about one effect: whose status it
-// is, which status (Status is its id, Title what a player is shown: the
-// status's Title, or its id when it has none), whether it applies, what it
-// does in words, why not if it does not, and what the status came from
-// ([FromHole]; the zero [Origin] when its giving recorded nothing). An answer names its
-// status by id alone, so where a creature holds two of one id (stacked, or
-// one applying) From is the first held's.
+// Row is one line a player can be shown about one effect of one held
+// status, or about the status ending.
+//
+// ID names the row for one copy's one answer: "who:status@link:effect", or
+// "who:status#at:effect" for a copy with no link (at its index in the held
+// asked, valid for that held only), with "(ends)" in place of the effect on
+// the row that says the status would end. Two unnamed effects of one copy
+// share an ID. Status is the status's id, Title what a player is shown (the
+// status's Title, or its id when it has none) and Detail the status's own
+// description. State is whether it applies ([effects.Applies],
+// [effects.DoesNotApply], [effects.Depends]), or [NotBearing] for an effect
+// the moment asked nothing of. Does is what it does in words, To what it
+// does that to (the words for the effect's subjects), Takes whether it
+// takes effect now or is a choice the player makes, and Why why it does or
+// does not apply ([WhyInWords], spoken to the holder). From is what the
+// status came from ([FromHole]; the zero [Origin] when its giving recorded
+// nothing).
 type Row struct {
+	ID     string
 	Who    string
 	Status string
 	Title  string
+	Detail string
 	State  effects.State
 	Does   string
+	To     string
+	Takes  Takes
 	Why    string
 	From   Origin
 }
 
-// Rows is answers as rows, one per answer in order, for who holds the
-// statuses that answered, held. Does is each do in [SayDo]'s words, joined
-// by ", ", Title is [TitleOf] the status in held, and Why is
-// [WhyInWords] spoken to the holder (a reader who is not the holder asks
-// WhyInWords with the holder's name). An answer from a
-// keeper's record ([IsBookkeeping]) is left out: it is no status the
-// creature is under.
-func Rows(who string, held Held, answers []Answer) []Row {
-	rows := make([]Row, 0, len(answers))
-	for _, a := range answers {
-		if IsBookkeeping(a.Status) {
+// NotBearing is a row's State for an effect whose subjects are all outside
+// the moment asked: it was never asked, so no when was weighed. It is not
+// [effects.DoesNotApply], which is an effect asked and refused: Rage's
+// advantage on Strength saves is NotBearing on a swing.
+const NotBearing effects.State = "not bearing"
+
+// Takes is when a row's effect takes effect.
+type Takes string
+
+const (
+	// TakesNow is an effect that takes effect with the moment it answers.
+	TakesNow Takes = "now"
+	// TakesChoice is an effect that offers a choice ([Offer]): it takes
+	// effect only if the player takes it up.
+	TakesChoice Takes = "choice"
+)
+
+// rowEnds is the effect part of the ID of a row that says a status would
+// end.
+const rowEnds = "(ends)"
+
+// RowsInput is what [Rows] reads: who holds the statuses (Who), what they
+// hold (Held), the subjects the moment asked (Asked), what the statuses
+// answered to it (Answers, each [effects.Held.Preview]'s first value, in
+// order, for the events of the moment) and what would end (Gone,
+// Preview's Gones for the same events).
+type RowsInput struct {
+	Who     string
+	Held    Held
+	Asked   []effects.Subject
+	Answers []Answer
+	Gone    []effects.Gone
+}
+
+// Rows is the rows for one holder's statuses at one moment, grouped by held
+// status in held order. For each status it lists, in this order:
+//
+//   - a row per answer it gave, in order, left out when it applies and does
+//     nothing a player sees (no Do, as a drain), and when it is refused
+//     while a sibling applies: another effect of the same copy, on a
+//     subject they share, doing the same kinds, so that of two alternatives
+//     only the one that applied is shown;
+//   - a [NotBearing] row for each effect that answers a question (one of
+//     its dos is an answer kind, such as [Mode], [Bonus] or [Resistance],
+//     not a step) whose subjects are all outside Asked, with its To and no
+//     when weighed: what the status carries that this moment did not ask
+//     about. A step on another event (a count started on taken, a save
+//     asked at the turn's end) is how the status runs, not what it
+//     carries, and has no row;
+//   - a row saying it ends when Gone names it, whatever ended it.
+//
+// A status kept for a keeper's record ([IsBookkeeping]) has no rows: it is
+// no status the creature is under. An answer or Gone that names no status
+// in Held is left out. A nil input has no rows.
+func Rows(in *RowsInput) []Row {
+	if in == nil {
+		return nil
+	}
+	byCopy := make([][]Answer, len(in.Held))
+	for _, a := range in.Answers {
+		if i := copyOf(in.Held, a.Status, a.Link, a.At); i >= 0 {
+			byCopy[i] = append(byCopy[i], a)
+		}
+	}
+	ending := make([]bool, len(in.Held))
+	for _, g := range in.Gone {
+		if i := goneCopy(in.Held, g, ending); i >= 0 {
+			ending[i] = true
+		}
+	}
+	var rows []Row
+	for i, st := range in.Held {
+		if IsBookkeeping(st.Name) {
 			continue
 		}
-		words := make([]string, len(a.Do))
-		for j, do := range a.Do {
-			words[j] = SayDo(do)
+		head := Row{Who: in.Who, Status: st.Name, Title: TitleOf(Held{st}, st.Name), Detail: st.Detail}
+		head.From, _, _ = fromOf(st.Given)
+		copyID := fmt.Sprintf("%s:%s@%s:", in.Who, st.Name, st.Link)
+		if st.Link == "" {
+			copyID = fmt.Sprintf("%s:%s#%d:", in.Who, st.Name, i)
 		}
-		rows = append(rows, Row{Who: who, Status: a.Status, Title: answerTitle(held, a), State: a.State, Does: strings.Join(words, ", "), Why: WhyInWords(a, ""), From: heldFrom(held, a.Status)})
+		said := byCopy[i]
+		for _, a := range said {
+			if a.State == effects.Applies && len(a.Do) == 0 {
+				continue
+			}
+			if a.State == effects.DoesNotApply && siblingApplies(st, a, said) {
+				continue
+			}
+			row := head
+			row.ID, row.State, row.Does, row.Takes, row.Why = copyID+a.Effect, a.State, sayDos(a.Do), takes(a.Do), WhyInWords(a, "")
+			if e, ok := answerEffect(st, a, in.Asked); ok {
+				row.To = subjectsWords(slices.DeleteFunc(slices.Clone(e.On), func(on effects.Subject) bool { return !slices.Contains(in.Asked, on) }))
+			}
+			rows = append(rows, row)
+		}
+		for _, e := range st.Effects {
+			if !slices.ContainsFunc(e.Do, isAnswer) || slices.ContainsFunc(e.On, func(on effects.Subject) bool { return slices.Contains(in.Asked, on) }) {
+				continue
+			}
+			row := head
+			row.ID, row.State, row.Does, row.To, row.Takes = copyID+e.Name, NotBearing, sayDos(e.Do), subjectsWords(e.On), takes(e.Do)
+			rows = append(rows, row)
+		}
+		if ending[i] {
+			row := head
+			row.ID, row.State, row.Does, row.Takes = copyID+rowEnds, effects.Applies, "ends", TakesNow
+			rows = append(rows, row)
+		}
 	}
 	return rows
+}
+
+// copyOf is the index in held of the copy that gave an answer naming name
+// with link at at: at itself when the copy there is called name with that
+// link, as an answer of this held says; otherwise the first copy called
+// name with that link; -1 when none is.
+func copyOf(held Held, name, link string, at int) int {
+	if at >= 0 && at < len(held) && held[at].Name == name && held[at].Link == link {
+		return at
+	}
+	return slices.IndexFunc(held, func(st Status) bool { return st.Name == name && st.Link == link })
+}
+
+// goneCopy is the index in held of the copy g names that is not yet
+// marked in taken: Gones come in held order, so two unlinked copies of one
+// name that both end are told apart by order. -1 when none is left.
+func goneCopy(held Held, g effects.Gone, taken []bool) int {
+	for i, st := range held {
+		if st.Name == g.Status && st.Link == g.Link && !taken[i] {
+			return i
+		}
+	}
+	return -1
+}
+
+// effectNamed is st's effect called name, and whether it has one. An
+// unnamed effect is never found: two of them cannot be told apart.
+func effectNamed(st Status, name string) (Effect, bool) {
+	if name == "" {
+		return Effect{}, false
+	}
+	i := slices.IndexFunc(st.Effects, func(e Effect) bool { return e.Name == name })
+	if i < 0 {
+		return Effect{}, false
+	}
+	return st.Effects[i], true
+}
+
+// answerEffect is the effect of st that gave a: the one named a.Effect,
+// or, for an unnamed one, the only unnamed effect of st on a subject in
+// asked; and whether there is one.
+func answerEffect(st Status, a Answer, asked []effects.Subject) (Effect, bool) {
+	if a.Effect != "" {
+		return effectNamed(st, a.Effect)
+	}
+	var found []Effect
+	for _, e := range st.Effects {
+		if e.Name == "" && slices.ContainsFunc(e.On, func(on effects.Subject) bool { return slices.Contains(asked, on) }) {
+			found = append(found, e)
+		}
+	}
+	if len(found) != 1 {
+		return Effect{}, false
+	}
+	return found[0], true
+}
+
+// siblingApplies reports whether a refused answer a of st has a sibling in
+// said (the answers of the same copy) that applies: another effect of st
+// that shares a subject with a's and does the same kinds of thing.
+func siblingApplies(st Status, a Answer, said []Answer) bool {
+	mine, ok := effectNamed(st, a.Effect)
+	if !ok {
+		return false
+	}
+	for _, other := range said {
+		if other.State != effects.Applies || other.Effect == a.Effect {
+			continue
+		}
+		theirs, ok := effectNamed(st, other.Effect)
+		if !ok || !slices.ContainsFunc(mine.On, func(on effects.Subject) bool { return slices.Contains(theirs.On, on) }) {
+			continue
+		}
+		if slices.Equal(doKinds(mine.Do), doKinds(theirs.Do)) {
+			return true
+		}
+	}
+	return false
+}
+
+// doKinds is the kind of each do, in order, as written in data.
+func doKinds(dos []Do) []string {
+	names := make([]string, len(dos))
+	for i, d := range dos {
+		names[i] = kindName(d)
+	}
+	return names
+}
+
+// kindName is d's kind as written in data, or "" when d is no kind.
+func kindName(d Do) string {
+	for _, k := range kinds {
+		if k.is(d) {
+			return k.name
+		}
+	}
+	return ""
+}
+
+// isAnswer reports whether d answers a question ([answerKinds]; a [Show]
+// when it has Does or Drawn) rather than asks the courier to do something.
+func isAnswer(d Do) bool {
+	if show, ok := d.(Show); ok {
+		return show.Does != "" || show.Drawn != ""
+	}
+	return answerKinds[kindName(d)]
+}
+
+// sayDos is each do in [SayDo]'s words, joined by ", ".
+func sayDos(dos []Do) string {
+	words := make([]string, len(dos))
+	for i, d := range dos {
+		words[i] = SayDo(d)
+	}
+	return strings.Join(words, ", ")
+}
+
+// takes is [TakesChoice] when one of dos is an [Offer], and [TakesNow]
+// otherwise.
+func takes(dos []Do) Takes {
+	if slices.ContainsFunc(dos, func(d Do) bool { _, ok := d.(Offer); return ok }) {
+		return TakesChoice
+	}
+	return TakesNow
 }
 
 // TitleOf is what a player is shown for the status called name in held:
@@ -272,7 +502,8 @@ func SayDo(do Do) string {
 }
 
 // sayBonus is a bonus in a player's words: "+2", "+1d4", "-1d4",
-// "+1 and 1d4", "+1d4 radiant", "+2dweapon_die".
+// "+1 and 1d4", "+1d4 radiant", "+2dweapon_die", or "+damage_bonus" for an
+// amount not yet filled from its number.
 func sayBonus(b Bonus) string {
 	sign := "+"
 	if b.Subtract {
@@ -288,6 +519,8 @@ func sayBonus(b Bonus) string {
 		} else {
 			parts = append(parts, sign+b.Dice)
 		}
+	case b.Amount == 0 && b.AmountFrom != "":
+		parts = append(parts, sign+b.AmountFrom)
 	case b.Amount != 0 || b.DieFrom == "":
 		if b.Subtract {
 			parts = append(parts, fmt.Sprintf("-%d", b.Amount))
