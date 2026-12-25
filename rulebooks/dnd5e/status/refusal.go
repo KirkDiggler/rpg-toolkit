@@ -15,14 +15,16 @@ import (
 // as an author's when_refused is compiled),
 // where a status has words of its own: the old features' ("already
 // raging", features/rage.go; "already attacking recklessly",
-// features/reckless_attack.go), and inspired's: a creature holds one
-// Bardic Inspiration die at a time. Every other refused status is refused as
+// features/reckless_attack.go), and the dice a creature holds one of at a
+// time: inspired's, guided's and resistance's. Every other refused status is refused as
 // "already holding " and its title as written ("already holding Pack
 // Tactics"), which reads for any title, a noun's as well as a state's.
 var refusedWords = map[string]string{
 	"raging":          "already raging",
 	"reckless_attack": "already attacking recklessly",
 	"inspired":        "already inspired",
+	"guided":          "already guided",
+	"resistance":      "already holding a Resistance die",
 }
 
 // againRead is what [Game.AgainOf] and [Game.RefusesGiving] read of a

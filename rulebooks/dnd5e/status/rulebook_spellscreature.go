@@ -141,15 +141,16 @@ func spellscreatureStatuses() []Status {
 		// check d20 is seen, and spent only when taken; the yes adds 1d4 to
 		// that check and ends the status, emptied. The offer costs nothing:
 		// the die is drained on the choice, so the yes is heard before the
-		// status ends. Again is Replace: the old take matched the offer by
-		// ref and audience, not by caster (guided.go onOfferTaken), so one
-		// take ended every guided the holder had and only one die was ever
-		// usable.
+		// status ends. Again is Ignore, refused in its own words ("already
+		// guided"): a creature holds one Guidance die at a time, and a cast
+		// asking [Game.RefusesGiving] of its target refuses before anything
+		// is paid, so the first die and its caster's concentration stay
+		// (rpg-project#1932).
 		{
 			Name:          "guided",
 			Title:         "Guidance",
 			Detail:        "Holds a Guidance die. After seeing your ability check roll you may add it; the die is spent only when you take it.",
-			Again:         effects.Replace,
+			Again:         effects.Ignore,
 			Resources:     pools.Pool{"die": {Max: 1, Have: 1}},
 			EndsWhenEmpty: []string{"die"},
 			Ends:          spellscreatureRests(),
@@ -171,13 +172,13 @@ func spellscreatureStatuses() []Status {
 			},
 		},
 		// resistance is the resistance cantrip's die: guided's shape on the
-		// holder's own saving throw. Again is Replace, on the same evidence
-		// (resistance.go onOfferTaken).
+		// holder's own saving throw. Again is Ignore, refused as "already
+		// holding a Resistance die", as guided's is.
 		{
 			Name:          "resistance",
 			Title:         "Resistance",
 			Detail:        "Holds a Resistance die. After seeing your saving throw roll you may add it; the die is spent only when you take it.",
-			Again:         effects.Replace,
+			Again:         effects.Ignore,
 			Resources:     pools.Pool{"die": {Max: 1, Have: 1}},
 			EndsWhenEmpty: []string{"die"},
 			Ends:          spellscreatureRests(),

@@ -47,10 +47,10 @@ package status_test
 // | guided_test.go TestAnotherMembersSpendLeavesThisDieAlone | courier: a Choice is fired back only at the offering status |
 // | guided_test.go TestAnotherOffersSpendLeavesThisDieAlone | ported: TestGuidedIsSpentOnlyWhenTaken |
 // | guided_test.go TestALongRestTakesIt, TestSomebodyElsesLongRestLeavesIt | ported: TestRestsEndTheDice; another's rest is the courier's routing |
-// | guided_test.go TestApplyingTwiceIsRefused | ported: TestGivenAgainReplaces (Again Replace, not a refusal) |
+// | guided_test.go TestApplyingTwiceIsRefused | ported: TestADieIsRefusedASecond (refused, rpg-project#1932) |
 // | guided_test.go TestRequiresRecipientCasterAndCanonicalSource, TestRoundTripsThroughJSON, TestTheFactoryBuildsItFromItsCounterpartKey, TestTheFactoryRefusesAWrongSourceSpell | machinery: constructor, saved shape and factory |
 // | offer_descriptions_test.go TestInspiredGuidedResistanceOffersDescribed (three suites) | ported: each Offer carries its Says (TestGuidedOffersAfterTheHoldersCheck, TestResistanceOffersAfterTheHoldersSave, TestInspiredOffersOnAttacksAndChecksNotSaves, TestOffersComeInTheOrderGiven); inspired's names attack rolls and ability checks, both of which it fires on |
-// | resistance_test.go (every test) | mirrored as guided's, for saves: TestResistanceOffersAfterTheHoldersSave, TestResistanceIsSpentOnlyWhenTaken, TestRestsEndTheDice, TestGivenAgainReplaces; the same tests go to the courier or machinery as guided's |
+// | resistance_test.go (every test) | mirrored as guided's, for saves: TestResistanceOffersAfterTheHoldersSave, TestResistanceIsSpentOnlyWhenTaken, TestRestsEndTheDice, TestADieIsRefusedASecond; the same tests go to the courier or machinery as guided's |
 // | inspired_test.go TestItOffersOnTheHoldersOwnRoll | ported: TestInspiredOffersOnAttacksAndChecksNotSaves |
 // | inspired_test.go TestItOffersNothingOnSomebodyElsesRoll | courier: routing of Rolled |
 // | inspired_test.go TestItNeverTouchesTheAttackChain | ported: TestInspiredOffersOnAttacksAndChecksNotSaves (nothing on Attack) |
@@ -437,13 +437,31 @@ func (s *SpellscreatureSuite) TestRestsEndTheDice() {
 }
 
 func (s *SpellscreatureSuite) TestGivenAgainReplaces() {
-	for _, again := range []status.Status{s.give(spellscreatureGuided, nil, "g#2"), s.give(spellscreatureResistance, nil, "r#2"),
-		s.give(spellscreatureDivineFavor, nil, "df#2")} {
+	for _, again := range []status.Status{s.give(spellscreatureDivineFavor, nil, "df#2")} {
 		first := again
 		first.Link = "first"
 		_, held, gone := took(s.T(), status.Held{first}, again)
 		s.Equal([]effects.Gone{{Status: again.Name, Link: "first", Why: effects.Replaced}}, gone, again.Name)
 		s.Equal([]string{again.Link}, []string{held[0].Link}, again.Name)
+	}
+}
+
+// A creature holds one Guidance die and one Resistance die at a time: a
+// second is refused before it is paid for, in its own words, and given
+// anyway the leaf keeps the first, under its own link.
+func (s *SpellscreatureSuite) TestADieIsRefusedASecond() {
+	for id, words := range map[string]string{spellscreatureGuided: "already guided", spellscreatureResistance: "already holding a Resistance die"} {
+		first := s.give(id, nil, "first")
+		saved, err := status.ToData(first)
+		s.Require().NoError(err)
+		said, refused, err := s.game.RefusesGiving([]status.Data{saved}, id)
+		s.Require().NoError(err)
+		s.True(refused, id)
+		s.Equal(words, said)
+		_, held, gone := took(s.T(), status.Held{first}, s.give(id, nil, "second"))
+		s.Empty(gone, id)
+		s.Equal([]string{"first"}, []string{held[0].Link}, "%s: the first die stays", id)
+		s.Len(held, 1, id)
 	}
 }
 

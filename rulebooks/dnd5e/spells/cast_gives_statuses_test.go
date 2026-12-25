@@ -259,3 +259,35 @@ func (s *CastGivesStatusesSuite) TestMaintainedSpellsGiveTheirCasterOneLasting()
 	s.Nil(s.cast(spells.BladeWard).Lasting, "blade ward counts its own turn ends")
 	s.Nil(s.cast(spells.ViciousMockery).Lasting)
 }
+
+// A cast refuses where one of its effects' statuses is refused a second
+// giving: the courier asks RefusesGiving of each effect's status against
+// that effect's recipient, before anything is paid, so no effect needs
+// marking as the main one. Over the catalogue, the statuses that can
+// refuse are Guidance's and Resistance's dice and Sanctuary's immunity
+// (which RecipientBlockedBy already refuses); every other effect's status
+// is given again.
+func (s *CastGivesStatusesSuite) TestTheStatusesACastCanBeRefusedOn() {
+	game := status.RulebookGame()
+	refusing := map[string]bool{}
+	for id := range spells.SpellData {
+		definition := spells.CastDefinition(spells.CastDefinitionInput{
+			Spell: id, SpellSaveDC: 13, SpellAttackBonus: 5, SpellcastingAbility: abilities.WIS,
+			HeldWeapons: []spells.HeldWeapon{{Slot: "main_hand", ItemID: "club-1", WeaponID: weapons.Club, Name: "Club"}},
+		})
+		if definition == nil {
+			continue
+		}
+		for _, effect := range definition.Cast.Effects {
+			if effect.Status == nil {
+				continue
+			}
+			_, refused, err := game.RefusesGiving([]status.Data{{ID: effect.Status.ID}}, effect.Status.ID)
+			s.Require().NoError(err, "%s: %s", id, effect.Status.ID)
+			if refused {
+				refusing[effect.Status.ID] = true
+			}
+		}
+	}
+	s.Equal(map[string]bool{"guided": true, "resistance": true, "sanctuary_immune": true}, refusing)
+}
