@@ -293,7 +293,7 @@ func (s *PlacesTestSuite) TestClosingAnAuthoredPlaceEndsItsStatusAndLeavesTheMar
 
 	world := s.placesWorld(onTheEdge, area)
 	at := status.Address{Holder: pitID, Status: authoredFloorID, Link: pitLink}
-	closed, err := ClosePlace(s.ctx, &ClosePlaceInput{Interaction: s.input(world, places, s.party(hero, nil, nil)...), Address: at})
+	closed, err := ClosePlace(s.ctx, &ClosePlaceInput{Interaction: s.input(world, places, s.party(hero, nil, nil)...), Address: at, Why: PlaceClosedByRow})
 	s.Require().NoError(err)
 	s.True(closed.Closed)
 	s.Equal([]Place{{ID: pitID}}, closed.Resolved.DirtyPlaces, "handed back empty")
@@ -307,13 +307,13 @@ func (s *PlacesTestSuite) TestClosingAnAuthoredPlaceEndsItsStatusAndLeavesTheMar
 	s.False(still, "her turn's end ends the marker")
 	s.Empty(ended.ReachDropped)
 
-	again, err := ClosePlace(s.ctx, &ClosePlaceInput{Interaction: s.input(world, []Place{{ID: pitID}}, s.party(hero, nil, nil)...), Address: at})
+	again, err := ClosePlace(s.ctx, &ClosePlaceInput{Interaction: s.input(world, []Place{{ID: pitID}}, s.party(hero, nil, nil)...), Address: at, Why: PlaceClosedByRow})
 	s.Require().NoError(err)
 	s.False(again.Closed, "a closed place closes nothing")
 	s.Empty(again.Resolved.PlacesEnded)
 
 	_, err = ClosePlace(s.ctx, &ClosePlaceInput{Interaction: s.input(world, places, s.party(hero, nil, nil)...),
-		Address: status.Address{Holder: heroID, Status: touchedID, Link: pitLink}})
+		Address: status.Address{Holder: heroID, Status: touchedID, Link: pitLink}, Why: PlaceClosedByRow})
 	s.Require().ErrorIs(err, ErrBadParticipant)
 	s.ErrorContains(err, heroID)
 }
@@ -618,7 +618,7 @@ func (s *PlacesTestSuite) TestAnAuthoredPlacesClosingLeavesOnlyItsMarker() {
 	at := status.Address{Holder: pitID, Status: authoredFloorID, Link: pitLink}
 	party := s.party(hero, nil, nil)
 	for _, cast := range [][]Participant{party[1:], party} {
-		closed, err := ClosePlace(s.ctx, &ClosePlaceInput{Interaction: s.input(world, places, cast...), Address: at})
+		closed, err := ClosePlace(s.ctx, &ClosePlaceInput{Interaction: s.input(world, places, cast...), Address: at, Why: PlaceClosedByRow})
 		s.Require().NoError(err, "the marker outlives the pit: nobody need be handed in to close it")
 		s.True(closed.Closed)
 		s.Equal([]Place{{ID: pitID}}, closed.Resolved.DirtyPlaces, "handed back empty")
@@ -659,4 +659,32 @@ func (s *PlacesTestSuite) TestACopyEndingWithItsCastPlaceAbsentLeavesThePlacesMa
 			s.NotEqual("fog-1", link, "%s's %s outlived the link", id, name)
 		}
 	}
+}
+
+// TestAPlaceWhoseCountRanOutIsToldExpired: the host closes the opened pit
+// because its own count ran out (the encounter lapsed it), and the pit's
+// floor is told expired, not closed. A closing that names no reason, or a
+// reason outside the set, is refused before anything ends.
+func (s *PlacesTestSuite) TestAPlaceWhoseCountRanOutIsToldExpired() {
+	s.game = s.authoredGame(placesSite)
+	_, area := s.pit()
+	opened, err := s.opening(s.placesWorld(outside, area), []Place{{ID: pitID}})
+	s.Require().NoError(err)
+	places := placesAfter([]Place{{ID: pitID}}, opened.Resolved)
+	world := s.placesWorld(outside, area)
+	at := status.Address{Holder: pitID, Status: authoredFloorID, Link: pitLink}
+
+	for _, why := range []PlaceClosure{"", "doused"} {
+		out, err := ClosePlace(s.ctx, &ClosePlaceInput{Interaction: s.input(world, places, s.party(nil, nil, nil)...), Address: at, Why: why})
+		s.Require().ErrorIs(err, ErrBadAction, "%q is no reason a place closes", why)
+		s.ErrorContains(err, pitID)
+		s.Nil(out)
+	}
+
+	closed, err := ClosePlace(s.ctx, &ClosePlaceInput{Interaction: s.input(world, places, s.party(nil, nil, nil)...), Address: at, Why: PlaceCountRanOut})
+	s.Require().NoError(err)
+	s.True(closed.Closed)
+	s.Equal([]PlaceEnded{{Place: pitID, Status: status.RefOf(authoredFloorID).String(), Link: pitLink, Name: "Burning floor",
+		Reason: string(status.ReasonExpired)}}, closed.Resolved.PlacesEnded, "its count ran out: expired")
+	s.Equal([]Place{{ID: pitID}}, closed.Resolved.DirtyPlaces)
 }
