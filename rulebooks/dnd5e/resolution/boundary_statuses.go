@@ -5,6 +5,7 @@ package resolution
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -17,7 +18,8 @@ import (
 // lapse, a rest and a run's end raised at the statuses the participants hold,
 // through the courier ([courier.hear]). The table is the plan's E:
 //
-//	TurnStarted   TurnStart at the subject, OtherTurnStart (whose) at every other
+//	TurnStarted   TurnStart at the subject, OtherTurnStart (whose) at every other,
+//	              then OccupantTurnStart at each place the subject stands in
 //	TurnEnded     TurnEnd at the subject, OtherTurnEnd (whose) at every other
 //	combatStarted FightStart at the subject
 //	CombatEnded   FightEnd at the subject
@@ -26,67 +28,182 @@ import (
 //	a rest        ShortRest / LongRest at the rester ([hearAtEntry])
 //	a departure   RunEnd at the leaver ([hearAtEntry], from [endRunThenRead])
 //
-// None of these hearings can pause: no boundary, rest or departure has a
-// resumer, so an offer heard at one is refused by name ([ErrStepNotHere])
-// rather than stranded. What ends is recorded by the courier and told on
-// [BoundaryOutcome.Ended] (or the rest's and departure's Ended).
+// A boundary's hearings pause as a strike's do: an offer heard at a
+// crossing or a lapse that the boundary's chooser does not answer stops the
+// boundary there ([PauseStatusOffer], [machineBoundaryStatus]), the
+// crossings before it published and heard, and the resume hears the rest.
+// A rest and a departure are entries, no machine, with no resumer: an offer
+// heard there is passed over and told on [Output.Passed] ([PassedOffer]),
+// never refused and never stranded. What ends is recorded by the courier
+// and told on [BoundaryOutcome.Ended] (or the rest's and departure's Ended).
 
 // perCallShape marks the boundary as running on the call's path
 // ([callOnStatuses]) until the legacy path is deleted at R13.
 func (m *boundaryMachine) perCallShape() {}
 
-// hearCrossing raises crossing b at the statuses the participants hold, per
-// the table above. A call with no courier hears nothing.
+// boundaryPart is one round of hearings a crossing or a lapse raises, in
+// the table's order: a turn's own and other hearings, the occupant turn
+// start at the places its subject stands in, a plain subject, or a lapse.
+type boundaryPart string
+
+const (
+	// partTurn is TurnStart or TurnEnd at the subject and its other at
+	// every other holder, in cast order; its hearers are member ids.
+	partTurn boundaryPart = "turn"
+	// partOccupant is OccupantTurnStart at each place the subject starts
+	// its turn in; its hearers are place ids.
+	partOccupant boundaryPart = "occupant"
+	// partPlain is a crossing's one subject at the subject alone.
+	partPlain boundaryPart = "plain"
+	// partLapse is Lapsed at each status of the lapse's link its member
+	// holds; its hearers are status names.
+	partLapse boundaryPart = "lapse"
+)
+
+// boundaryAt is where a boundary's hearings stopped: the crossing (or
+// len(crossed)+i for lapse i), the part of it, and the hearers of that
+// part still to hear, the one that paused heard already.
+type boundaryAt struct {
+	Crossing int          `json:"crossing"`
+	Part     boundaryPart `json:"part"`
+	Rest     []string     `json:"rest,omitempty"`
+}
+
+// boundaryPaused is a boundary's hearing stopped at an offer: the
+// courier's pause and where the hearings stand.
+type boundaryPaused struct {
+	stop *courierPaused
+	at   boundaryAt
+}
+
+// Error is the courier's pause's.
+func (p *boundaryPaused) Error() string { return p.stop.Error() }
+
+// Unwrap is the courier's pause.
+func (p *boundaryPaused) Unwrap() error { return p.stop }
+
+// partsOf is the parts crossing kind raises, in order.
+func partsOf(kind encounter.BoundaryKind) []boundaryPart {
+	switch kind {
+	case encounter.TurnStarted:
+		return []boundaryPart{partTurn, partOccupant}
+	case encounter.TurnEnded:
+		return []boundaryPart{partTurn}
+	case combatStarted, encounter.CombatEnded, relocated:
+		return []boundaryPart{partPlain}
+	}
+	return nil
+}
+
+// plainSubject is the one subject a crossing of kind raises at its
+// subject ([partPlain]).
+func plainSubject(kind encounter.BoundaryKind) generic.Subject {
+	switch kind {
+	case combatStarted:
+		return status.FightStart
+	case encounter.CombatEnded:
+		return status.FightEnd
+	}
+	return status.Relocated
+}
+
+// hearCrossing raises crossing i at the statuses the participants hold,
+// per the table above, from part from on; rest, when resumed, is the
+// hearers of part from still to hear. A call with no courier hears
+// nothing. An offer nobody answers stops it ([boundaryPaused]).
 //
-// Errors: whatever hearing returns, naming the crossing.
-func (m *boundaryMachine) hearCrossing(ctx context.Context, b encounter.Boundary) error {
+// Errors: the pause; whatever hearing returns, naming the crossing.
+func (m *boundaryMachine) hearCrossing(ctx context.Context, i, from int, rest []string, resumed bool) error {
 	c := m.cast.courier
 	if c == nil {
 		return nil
 	}
+	b := m.crossed[i]
 	subject := string(b.Subject)
-	var err error
-	switch b.Kind {
-	case encounter.TurnStarted:
-		err = hearTurn(ctx, c, status.TurnStart, status.OtherTurnStart, subject)
-	case encounter.TurnEnded:
-		err = hearTurn(ctx, c, status.TurnEnd, status.OtherTurnEnd, subject)
-	case combatStarted:
-		err = hearPlain(ctx, c, subject, status.FightStart)
-	case encounter.CombatEnded:
-		err = hearPlain(ctx, c, subject, status.FightEnd)
-	case relocated:
-		err = hearPlain(ctx, c, subject, status.Relocated)
-	}
-	if err != nil {
-		return fmt.Errorf("%s for %q: %w", b.Kind, subject, err)
+	parts := partsOf(b.Kind)
+	for p := from; p < len(parts); p++ {
+		part := parts[p]
+		hearers := rest
+		if p != from || !resumed {
+			hearers = m.hearersOf(ctx, part, subject)
+		}
+		for k, who := range hearers {
+			err := m.hearOne(ctx, part, b, who)
+			var stop *courierPaused
+			if errors.As(err, &stop) {
+				return &boundaryPaused{stop: stop, at: boundaryAt{Crossing: i, Part: part, Rest: hearers[k+1:]}}
+			}
+			if err != nil {
+				return fmt.Errorf("%s for %q: %w", b.Kind, subject, err)
+			}
+		}
 	}
 	return nil
 }
 
-// hearTurn raises own at whose, then other (with whose) at every other
-// participant, in cast order. Only holders hear anything.
-func hearTurn(ctx context.Context, c *courier, own, other generic.Subject, whose string) error {
-	for _, id := range c.cast.order {
-		if len(c.heldBy(id)) == 0 {
-			continue
+// hearersOf is who hears part of subject's crossing, read as the part
+// begins: every participant for a turn (only holders hear, checked as
+// each hears), the places subject stands in for its turn start, subject
+// alone for a plain subject.
+func (m *boundaryMachine) hearersOf(ctx context.Context, part boundaryPart, subject string) []string {
+	c := m.cast.courier
+	switch part {
+	case partTurn:
+		return slices.Clone(c.cast.order)
+	case partOccupant:
+		live := liveOf(ctx)
+		if live == nil || len(c.places.order) == 0 {
+			return nil
 		}
-		subject := other
-		if id == whose {
-			subject = own
+		return c.heldPlaces(live.PlacesAt(encounter.MemberID(subject)))
+	}
+	return []string{subject}
+}
+
+// hearOne raises part of crossing b at who: own or other turn at a
+// member, OccupantTurnStart at a place (the subject its occupant, an
+// offer answered by [occupantChooser] as a step's is), or the plain
+// subject. Only holders hear anything.
+//
+// Errors: the hearing's (a pause as [courierPaused]).
+func (m *boundaryMachine) hearOne(ctx context.Context, part boundaryPart, b encounter.Boundary, who string) error {
+	c := m.cast.courier
+	if len(c.heldBy(who)) == 0 {
+		return nil
+	}
+	subject := string(b.Subject)
+	switch part {
+	case partTurn:
+		own, other := status.TurnStart, status.OtherTurnStart
+		if b.Kind == encounter.TurnEnded {
+			own, other = status.TurnEnd, status.OtherTurnEnd
 		}
-		e, err := statusTurnEvent(c.cast, subject, whose, id)
+		said := other
+		if who == subject {
+			said = own
+		}
+		e, err := statusTurnEvent(c.cast, said, subject, who)
 		if err != nil {
 			return err
 		}
-		if _, err := c.sealedHear(ctx, courierEvent{Holder: id, Event: e}); err != nil {
-			return err
+		_, err = c.hear(ctx, courierEvent{Holder: who, Event: e})
+		return err
+	case partOccupant:
+		prev := c.chooser
+		c.chooser = occupantChooser{door: m.chooser}
+		_, err := c.hear(ctx, c.occupantEvent(who, status.OccupantTurnStart, subject, nil))
+		c.chooser = prev
+		if err != nil && !errors.As(err, new(*courierPaused)) {
+			return fmt.Errorf("place %q: %w", who, err)
 		}
+		return err
 	}
-	return nil
+	_, err := c.hear(ctx, courierEvent{Holder: who, Event: generic.Event{Subject: plainSubject(b.Kind), Facts: generic.Facts{}}})
+	return err
 }
 
-// hearPlain raises subject, with no facts, at holder alone.
+// hearPlain raises subject, with no facts, at holder alone, sealed: an
+// entry that is no machine cannot pause ([hearAtEntry]).
 func hearPlain(ctx context.Context, c *courier, holder string, subject generic.Subject) error {
 	if len(c.heldBy(holder)) == 0 {
 		return nil
@@ -102,28 +219,36 @@ func hearPlain(ctx context.Context, c *courier, holder string, subject generic.S
 // nothing). Nobody else hears it, and a link nobody holds hears nothing: the
 // count's status is gone. halved is yes when l.Cause is set, the host's echo
 // of a halving that took the count to nothing ([courier.count]), and no
-// otherwise.
+// otherwise. rest, when resumed, is the names still to hear. An offer
+// nobody answers stops it ([boundaryPaused]).
 //
-// Errors: whatever hearing returns, naming the lapse.
-func (m *boundaryMachine) hearLapse(ctx context.Context, l Lapse) error {
+// Errors: the pause; whatever hearing returns, naming the lapse.
+func (m *boundaryMachine) hearLapse(ctx context.Context, i int, rest []string, resumed bool) error {
 	c := m.cast.courier
 	if c == nil {
 		return nil
 	}
-	var names []string
-	for _, st := range c.heldBy(l.Member) {
-		if st.Link == l.ApplicationID && !slices.Contains(names, st.Name) {
-			names = append(names, st.Name)
+	l := m.lapses[i]
+	names := rest
+	if !resumed {
+		names = nil
+		for _, st := range c.heldBy(l.Member) {
+			if st.Link == l.ApplicationID && !slices.Contains(names, st.Name) {
+				names = append(names, st.Name)
+			}
 		}
 	}
 	e := generic.Event{Subject: status.Lapsed, Facts: generic.Facts{
 		status.FacetCount:  generic.Value(l.CountName),
 		status.FacetHalved: pick(l.Cause != "", status.Yes, status.No),
 	}}
-	c.sealed++
-	defer func() { c.sealed-- }()
-	for _, name := range names {
-		if _, err := c.fireBack(ctx, heldSource{Holder: l.Member, Status: name, Link: l.ApplicationID}, e, nil); err != nil {
+	for k, name := range names {
+		_, err := c.fireBack(ctx, heldSource{Holder: l.Member, Status: name, Link: l.ApplicationID}, e, nil)
+		var stop *courierPaused
+		if errors.As(err, &stop) {
+			return &boundaryPaused{stop: stop, at: boundaryAt{Crossing: len(m.crossed) + i, Part: partLapse, Rest: names[k+1:]}}
+		}
+		if err != nil {
 			return fmt.Errorf("lapse %q of %q for %q: %w", l.CountName, l.ApplicationID, l.Member, err)
 		}
 	}

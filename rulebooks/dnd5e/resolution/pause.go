@@ -15,9 +15,10 @@ import (
 
 // PauseVersion is written into every frozen header and checked on every
 // resume. It sits above every version an earlier build wrote (the strike wrote
-// 3, and 4 before statuses could offer), so no old blob can pass for a new
-// one.
-const PauseVersion = 5
+// 3, 4 before statuses could offer, and 5 before a status's save could
+// pause, 7 before a frozen step carried its origin), so no old blob can pass
+// for a new one.
+const PauseVersion = 8
 
 // PauseKind names the question a pause asks. It is the innermost question;
 // the containers that hold it (sequence, movement, cast, contest) are machine
@@ -378,8 +379,11 @@ func resumeInner(inner []byte, in *ResumeInput, allowed ...string) (Machine, err
 	return resume(h, &nested)
 }
 
-// strikeMachines are the three kinds a sequence or a walk can hold.
-var strikeMachines = []string{machineBeforeRoll, machinePostRoll, machinePostHit}
+// strikeMachines are the kinds a sequence or a walk can hold: the three
+// the legacy strike freezes, and the one the statuses strike does (its
+// own Start refuses it on the legacy path, as the legacy kinds are refused
+// on the statuses path).
+var strikeMachines = []string{machineBeforeRoll, machinePostRoll, machinePostHit, machineStrikeStatus}
 
 // samePrice refuses a frozen price that is not the price the pause states.
 // The host never hands a price back; an edited one is a blob nobody should act

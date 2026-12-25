@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	poisonWords = `{"name":"Poisoned","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_when_given":"antidote"}],"again":"ignored"}`
+	poisonWords = `{"name":"Poisoned","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_when_given":"antidote"}],"again":"refused"}`
 	justADose   = `{"name":"Antidote","when_given":[{"heal":2}]}`
 )
 
@@ -53,13 +53,13 @@ func (s *GiveStatusTestSuite) TestTheHeldAntidoteNameMatchesOnFirstGivingAndRest
 		heardAs string
 	}{
 		{"site restart", status.AgainStartsOver, StatusSourceRef("antidote"), "antidote"},
-		{"site ignored", status.AgainIgnored, StatusSourceRef("antidote"), "antidote"},
+		{"site ignored", status.AgainRefused, StatusSourceRef("antidote"), "antidote"},
 		{"non-site restart", status.AgainStartsOver, *refs.Conditions.Prone(), refs.Conditions.LinkedEffects().ID},
 	} {
 		s.Run(tc.name, func() {
 			in := s.keptParty()
 			poison := s.compiledAs("poisoned", `{"name":"Poisoned","changes":[{"disadvantage":"saves"}],`+
-				`"maintenance":[{"ends_when_given":"`+tc.heardAs+`"}],"again":"ignored"}`)
+				`"maintenance":[{"ends_when_given":"`+tc.heardAs+`"}],"again":"refused"}`)
 			// Definition and application IDs differ from the name the part matches.
 			antidote := s.compiledAs("dose-definition", antidoteWords(tc.again))
 			s.giveToPartyMember(in, poison, heroID)
@@ -71,7 +71,7 @@ func (s *GiveStatusTestSuite) TestTheHeldAntidoteNameMatchesOnFirstGivingAndRest
 			again := s.giveAntidote(in, antidote, tc.source, heroID)
 			s.True(again.AlreadyHeld)
 			s.Empty(again.Effects)
-			if tc.again == status.AgainIgnored {
+			if tc.again == status.AgainRefused {
 				s.False(again.StartedOver)
 				s.Empty(again.Resolved.Ended)
 				s.Contains(s.namesOn(s.partySheet(in, heroID)), "Poisoned")
@@ -87,7 +87,7 @@ func (s *GiveStatusTestSuite) TestTheHeldAntidoteNameMatchesOnFirstGivingAndRest
 func (s *GiveStatusTestSuite) TestGivingWithoutAnAttachmentCountsAfterTheHeal() {
 	in := s.keptParty()
 	vigor := s.compiledAs("vigor", `{"name":"Borrowed vigor","changes":[{"max_hit_points":2}],`+
-		`"maintenance":[{"ends_when_given":"antidote"}],"again":"ignored"}`)
+		`"maintenance":[{"ends_when_given":"antidote"}],"again":"refused"}`)
 	s.giveToPartyMember(in, vigor, heroID)
 	out := s.giveAntidote(in, s.compiledAs("antidote", justADose), StatusSourceRef("antidote"), heroID)
 	s.Require().Len(out.WhenGiven, 1)
@@ -120,7 +120,7 @@ func (s *GiveStatusTestSuite) partyWaitingForCoffee() *Input {
 	in := s.keptParty()
 	drunk, err := status.Compile(&status.CompileInput{
 		ID: "drunk", AllowUnreleased: true, Until: &status.Until{Rounds: 8},
-		Status: json.RawMessage(`{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},` + halvedByCoffee + `],"again":"ignored"}`),
+		Status: json.RawMessage(`{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},` + halvedByCoffee + `],"again":"refused"}`),
 	})
 	s.Require().NoError(err)
 	for _, member := range []string{heroID, companionID, bardID} {
@@ -165,7 +165,7 @@ func (s *GiveStatusTestSuite) TestKeptCoffeeChangedSetCountsOncePerRetainedAndAd
 
 func (s *GiveStatusTestSuite) TestKeptCoffeeThatStandsDoesNotCountAsGiven() {
 	in := s.partyWaitingForCoffee()
-	coffee := s.compiledAs("coffee", keptCoffeeWords(status.AgainIgnored))
+	coffee := s.compiledAs("coffee", keptCoffeeWords(status.AgainRefused))
 	s.giveToParty(in, coffee, firstCup, heroID, companionID)
 	second := s.giveToParty(in, coffee, firstCup, heroID, bardID)
 	s.Require().Len(second.Receivers, 2)

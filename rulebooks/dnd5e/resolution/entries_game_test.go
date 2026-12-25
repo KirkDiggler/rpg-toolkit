@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
@@ -101,6 +103,14 @@ var entries = map[string]entryCall{
 		_, err := MakeCheck(s.ctx, &CheckInput{Character: s.held(), Approaches: []encounter.CheckApproach{route("perception", 10)}, Roller: dice.NewRoller(), Game: game})
 		return err
 	},
+	"SaveRollInput": func(s *EntriesGameTestSuite, game *status.Game) error {
+		_, err := RollSave(s.ctx, &SaveRollInput{Character: s.held(), Ability: abilities.WIS, Roller: dice.NewRoller(), Game: game})
+		return err
+	},
+	"SkillRollInput": func(s *EntriesGameTestSuite, game *status.Game) error {
+		_, err := RollSkill(s.ctx, &SkillRollInput{Character: s.held(), Skill: "perception", Roller: dice.NewRoller(), Game: game})
+		return err
+	},
 	"Input": func(s *EntriesGameTestSuite, game *status.Game) error {
 		saved := s.game
 		defer func() { s.game = saved }()
@@ -109,6 +119,13 @@ var entries = map[string]entryCall{
 		return err
 	},
 }
+
+// readsHitPointsUnloaded are the rows whose legacy run (no game) reads the
+// sheet's maximum hit points, which the root reads from its statuses over
+// the rulebook alone when no game is set, failing closed on a status the
+// rulebook does not have ([status.ErrNotInGame]): a long rest refills hit
+// points to that maximum.
+var readsHitPointsUnloaded = map[string]bool{"LongRestInput": true}
 
 // coveredElsewhere are inputs with a Game whose loading is proved by their
 // own tests, by name.
@@ -135,11 +152,18 @@ func (s *EntriesGameTestSuite) TestEveryEntryTakingAGameLoadsTheStatusesHeld() {
 			s.saved = status.Data{ID: "bystander"}
 			s.Require().NoError(call(s, s.game), "with the game the held status loads")
 			s.saved = status.Data{ID: "nobody_wrote_this"}
-			s.Require().NoError(call(s, nil), "no game runs legacy and ignores statuses: not even loaded")
+			if legacy := call(s, nil); readsHitPointsUnloaded[name] {
+				s.Require().ErrorIs(legacy, status.ErrNotInGame,
+					"no game: the sheet reads its maximum hit points over the rulebook alone, which fails closed on a site's status")
+			} else {
+				s.Require().NoError(legacy, "no game runs legacy and ignores statuses: not even loaded")
+			}
+			s.Require().NoError(call(s, s.game), "with the game an id nobody has loads inert, never refusing its holder")
+			s.saved = misfitBlessed
 			err := call(s, s.game)
 			s.Require().ErrorIs(err, ErrBadParticipant,
-				"with the game a statuses-only cast loads them, and an unknown status is refused by name")
-			s.ErrorContains(err, "nobody_wrote_this")
+				"with the game a statuses-only cast loads them, and a rulebook status that no longer fits is refused by name")
+			s.ErrorContains(err, "blessed")
 		})
 	}
 }

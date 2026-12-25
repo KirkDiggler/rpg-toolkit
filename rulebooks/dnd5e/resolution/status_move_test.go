@@ -21,7 +21,7 @@ import (
 
 // heldSiteStatus is the castle's held, as a site author writes it: the
 // holder cannot move.
-const heldSiteStatus = `{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+const heldSiteStatus = `{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 
 // blindReactor is a Sight that gives the ally no sight at all and everyone
 // else the whole map: the ally sees nobody, and says so.
@@ -129,6 +129,7 @@ func (s *MoveStatusTestSuite) step(reactions ReactionAttacks) Machine {
 
 // run resolves machine over cast in the step's room.
 func (s *MoveStatusTestSuite) run(machine Machine, cast ...Participant) (*Output, error) {
+	s.Empty(unknownHeld(s.game, cast, nil), "a scene holds an id the game does not have")
 	out, err := Resolve(s.ctx, &Input{
 		World: s.stepWorld(), Participants: cast, Machine: machine, Game: s.game, Capabilities: s.capabilities(),
 	})
@@ -267,7 +268,7 @@ func (s *MoveStatusTestSuite) TestNimbleEscapeIsAMarkOnly() {
 func (s *MoveStatusTestSuite) heldGame() *status.Game {
 	compiled, err := status.CompileStatus(&status.CompileInput{ID: "held", Status: json.RawMessage(heldSiteStatus)})
 	s.Require().NoError(err)
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: compiled.Site})
+	game, err := shapesGame(compiled.Statuses, nil)
 	s.Require().NoError(err)
 	return game
 }

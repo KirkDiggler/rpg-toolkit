@@ -219,6 +219,12 @@ type ActivationEffect struct {
 	Name     string
 	Address  dnd5eEvents.ConditionAddress
 
+	// GiverID is who gave the status an [EffectConditionApplied] names,
+	// beside its Address, as [ImposedEffect.GiverID] says: the giver the
+	// status was given with, empty when nothing gave it and on the legacy
+	// condition path.
+	GiverID string
+
 	// Detail is the instance's own detail for EffectConditionApplied.
 	Detail string
 
@@ -262,6 +268,22 @@ type ActivationOutcome struct {
 	// Effects are the typed facts emitted on this activation's interaction bus,
 	// in publication order, followed by GrantedCapacity when one was produced.
 	Effects []ActivationEffect
+
+	// StartedOver is true on the statuses path when the status the
+	// activation gave was held already and its giving started it over
+	// (its again is replace): the holding was renewed, not ended, so no
+	// ending of it is told ([Output.Ended]); the caller starts its count
+	// over and shows its words again, as a regiving's
+	// ([GiveStatusOutcome.StartedOver]). Always false on the legacy path.
+	StartedOver bool
+
+	// WhenGiven is what the given status did when it was given, in the
+	// author's order, as a giving's ([GiveStatusOutcome.WhenGiven]): the
+	// heals done, the words and the other pieces marked
+	// [WhenGivenDone.ForCaller]. The words are the status's own, as the
+	// root compiled them. Empty when the status has none, when nothing
+	// was given, and on the legacy path.
+	WhenGiven []WhenGivenDone
 }
 
 func (ActivationOutcome) isOutcome() {}

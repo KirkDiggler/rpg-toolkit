@@ -159,6 +159,10 @@ type CheckResumeInput struct {
 	// answer (a second status's die offered on the same check). Nil pauses
 	// again at the next one ([CheckOutput.Posed]).
 	Chooser StatusChooser
+
+	// Places are handed in again at the resume, fresh, as Others are
+	// ([CheckInput.Places]).
+	Places []Place
 }
 
 // ResumeCheck finishes a check somebody answered.
@@ -280,6 +284,7 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 		Participants: participants,
 		Roller:       refusingRoller{},
 		Game:         in.Game,
+		Places:       in.Places,
 	})
 	if err != nil {
 		_ = surf.teardown(ctx)

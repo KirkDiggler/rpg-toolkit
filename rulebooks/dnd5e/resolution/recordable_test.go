@@ -5,6 +5,7 @@ package resolution
 
 import (
 	"fmt"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"reflect"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 )
 
 // recordable_test.go is the guard that every roll a call hands back can be
@@ -35,6 +37,7 @@ var (
 	encounterSaveType   = reflect.TypeOf(encounter.CastSave{})
 	strikeType          = reflect.TypeOf(StrikeOutcome{})
 	askType             = reflect.TypeOf(Ask{})
+	savingThrowType     = reflect.TypeOf(saves.SavingThrowResult{})
 )
 
 // unrecordable is every reason encounter would refuse a roll the call
@@ -50,6 +53,9 @@ var (
 //   - Every save encounter is told ([encounter.CastSave]) and every strike
 //     agrees with its calculation: the roll is the d20's subtotal and the
 //     total its total.
+//   - Every saving throw an outcome carries ([saves.SavingThrowResult]: a
+//     ward's save, a target's) carries its calculation and agrees with it,
+//     as encounter's warded record requires of the ward's.
 //   - A posed pause that asks about a roll shows its arithmetic: an
 //     [Ask] with a roll or a total carries a calculation that agrees
 //     with them (a host refuses to open a posed roll's window without one).
@@ -151,6 +157,13 @@ func walkRecordable(v reflect.Value, path string, seen map[uintptr]bool, problem
 		} else {
 			checkAgreement(save.Calculation, save.Roll, save.Total, path, problems)
 		}
+	case savingThrowType:
+		thrown := v.Interface().(saves.SavingThrowResult)
+		if thrown.Calculation == nil {
+			*problems = append(*problems, path+": a saving throw with no calculation")
+		} else {
+			checkAgreement(encounterRollCalculation(thrown.Calculation), thrown.Roll, thrown.Total, path, problems)
+		}
 	case strikeType:
 		if struck := v.Interface().(StrikeOutcome); struck.Calculation != nil {
 			checkAgreement(encounterRollCalculation(struck.Calculation), struck.Roll, struck.Total, path, problems)
@@ -250,4 +263,46 @@ func (s *RecordableTestSuite) TestAPosedRollWithNoArithmeticIsRefused() {
 
 	out.Posed.Ask.Roll, out.Posed.Ask.Total = 0, 0
 	s.Empty(unrecordable(out), "an ask before any die shows nothing to add up")
+}
+
+// meantUnknown are the ids a test holds knowing no game has them, each
+// with why: an inert load proved on purpose. Any other held id the game
+// does not have is a typo the root's inert load would hide
+// ([status.Game.Unknown]): a scene that holds one fails [unknownHeld].
+var meantUnknown = map[string]string{
+	"nope":              "an id nobody has loads inert (courier_held_test.go)",
+	"nobody_wrote_this": "every entry loads an id nobody has inert (entries_game_test.go)",
+	"no_such_status":    "the projection loads an id nobody has inert (courier_armor_test.go)",
+	worldDazed:          "a world status gone from the list (inert_status_test.go)",
+	worldMoved:          "a world status gone from the list (inert_status_test.go)",
+	worldToughened:      "a world status gone from the list (inert_status_test.go, origin_test.go)",
+}
+
+// unknownHeld is every status a scene's participants and places hold that
+// game does not have and no test said it means ([meantUnknown]), named by
+// holder. A nil game reads nothing.
+func unknownHeld(game *status.Game, cast []Participant, places []Place) []string {
+	if game == nil {
+		return nil
+	}
+	var problems []string
+	check := func(holder string, saved []status.Data) {
+		for _, id := range game.Unknown(saved) {
+			if _, meant := meantUnknown[id]; !meant {
+				problems = append(problems, fmt.Sprintf("%s holds %q, which the game does not have", holder, id))
+			}
+		}
+	}
+	for _, p := range cast {
+		switch {
+		case p.Character != nil:
+			check(p.Character.ID, p.Character.Statuses)
+		case p.Monster != nil:
+			check(p.Monster.ID, p.Monster.Statuses)
+		}
+	}
+	for _, p := range places {
+		check(p.ID, p.Statuses)
+	}
+	return problems
 }

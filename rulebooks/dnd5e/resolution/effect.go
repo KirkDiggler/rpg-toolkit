@@ -15,6 +15,7 @@ import (
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // effectMachine runs an action whose body is an effect on its user: the heal
@@ -46,10 +47,11 @@ import (
 //
 // An effect whose body is a status ([combatActions.EffectProfile.Status]) is
 // refused while its user already holds the application the session handed in
-// ([ActionInput.StatusApplicationID]) and its status says a second giving is
-// ignored; when it says a second giving starts over
-// ([combatActions.StatusAgainStartsOver]) holding is no reason to refuse. Either
-// way it is otherwise paid at the door like any ability, and gives NOTHING: no condition is applied and no status is given by
+// ([ActionInput.StatusApplicationID]) and the status's own again says a second
+// giving is refused: the rulebook's reader answers, in its words
+// ([features.RefuseHeldStatuses], [status.Game.RefusesGiving]), with a thing's
+// own block compiled beside the rulebook's statuses. Any other again is no
+// reason to refuse. Either way it is otherwise paid at the door like any ability, and gives NOTHING: no condition is applied and no status is given by
 // this machine. Giving a status is the session's, down the one road a line's
 // status takes. What this machine does is SAY, once its step has run to its end
 // after the charge, that the status is due: [dueStatuses], which the runner
@@ -57,10 +59,10 @@ import (
 // end, says nothing is due.
 //
 // The question "does she hold it" is [holdsApplication], the reader
-// [GiveStatus] uses, and not [features.RefuseHeldStatus]: that one keys on a
-// condition of the rules by ref, and a site's status is held as a linked
-// condition under an application. The application's name is never built or
-// parsed here.
+// [GiveStatus] uses, and not [features.RefuseHeldStatus]'s own: that one keys
+// on a condition of the rules by ref, and a site's status is held as a linked
+// condition under an application. Its answer is handed to the reader as the
+// one status she holds. The application's name is never built or parsed here.
 type effectMachine struct {
 	delivery   Machine
 	definition *combatActions.Definition
@@ -78,6 +80,10 @@ type effectMachine struct {
 	chooser StatusChooser
 	// roller is [ActionInput.Roller], the courier's dice for the effect.
 	roller dice.Roller
+
+	// from is what the effect came from ([ActionInput.From]), else its
+	// description's ref: the origin the status it gives records.
+	from status.Origin
 }
 
 // newEffect builds the machine for a definition whose body is an effect on its
@@ -152,7 +158,7 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	}
 
 	return &effectMachine{delivery: delivery, definition: &definition, actorID: actorID, due: due,
-		statusLink: in.StatusApplicationID, chooser: in.Chooser, roller: in.Roller}, nil
+		statusLink: in.StatusApplicationID, chooser: in.Chooser, roller: in.Roller, from: effectFrom(in.From, definition.Ref)}, nil
 }
 
 // Start is pure preflight: a user who already holds the status this
@@ -190,14 +196,13 @@ func (m *effectMachine) Start(ctx context.Context, cast *Participants) (Step, er
 
 // startOwing is the preflight of an effect that gives a status: the user must
 // be in the run (a status is owed to somebody), must not already hold the
-// application unless the status says a second giving starts over, and the step
-// that lands nothing is wrapped so the machine knows when its use ran to its
-// end.
+// application when the status refuses a second giving, and the step that
+// lands nothing is wrapped so the machine knows when its use ran to its end.
 //
-// Holding a status that ignores a second giving is refused as the held status
-// of a rule is, with a sentence that names the status by the definition's name,
-// and nothing is charged. Holding one that starts over is not refused: the use
-// is paid like any use and the status is due, as at a first use.
+// Holding a status that refuses a second giving is refused in the reader's
+// words ([features.RefuseHeldStatuses]) and nothing is charged. Holding one
+// whose second giving is a giving is not refused: the use is paid like any
+// use and the status is due, as at a first use.
 func (m *effectMachine) startOwing(ctx context.Context, cast *Participants) (Step, error) {
 	_, isCharacter := cast.Character(m.actorID)
 	_, isMonster := cast.Monster(m.actorID)
@@ -205,9 +210,11 @@ func (m *effectMachine) startOwing(ctx context.Context, cast *Participants) (Ste
 		return nil, fmt.Errorf("%w: %s was used by %q, who is not in the run",
 			ErrBadAction, m.definition.Ref.String(), m.actorID)
 	}
-	startsOver := m.definition.Effect.Status.Again == combatActions.StatusAgainStartsOver
-	if !startsOver && holdsApplication(cast, m.actorID, m.due.ApplicationID) {
-		return nil, fmt.Errorf("%w: already holding %s", ErrActivationRefused, m.due.Name)
+	if holdsApplication(cast, m.actorID, m.due.ApplicationID) {
+		held := []status.Data{{ID: m.due.ID}}
+		if err := features.RefuseHeldStatuses(&features.RefuseHeldStatusesInput{Definition: m.definition, Statuses: held}); err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrActivationRefused, err)
+		}
 	}
 
 	step, err := m.delivery.Start(ctx, cast)
@@ -246,4 +253,13 @@ func (m *effectMachine) dueStatuses() []DueStatus {
 	owed.Defined = bytes.Clone(owed.Defined)
 
 	return []DueStatus{owed}
+}
+
+// effectFrom is the effect's origin: from when the caller named one, else
+// the description's own ref.
+func effectFrom(from *core.Ref, own core.Ref) status.Origin {
+	if from != nil {
+		return status.OriginOfRef(from)
+	}
+	return status.OriginOfRef(&own)
 }

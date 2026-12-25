@@ -122,7 +122,7 @@ func (s *courierScenes) SetupTest() {
 func (s *courierScenes) gameOf(site string) *status.Game {
 	var written map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(site), &written))
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: written})
+	game, err := shapesGame(written, nil)
 	s.Require().NoError(err)
 	return game
 }
@@ -130,12 +130,15 @@ func (s *courierScenes) gameOf(site string) *status.Game {
 // scene is the test barbarian's sheet.
 func (s *courierScenes) scene() *character.Data { return s.scenes.barbarian() }
 
-// member is the test barbarian as id, holding saved.
+// member is the test barbarian as id, holding saved, each an id the
+// scene's game has unless a test means it not to ([unknownHeld]).
 func (s *courierScenes) member(id string, saved ...status.Data) Participant {
 	data := s.scenes.barbarian()
 	data.ID = id
 	data.Statuses = saved
-	return Participant{Character: data}
+	p := Participant{Character: data}
+	s.Empty(unknownHeld(s.game, []Participant{p}, nil), "a scene holds an id the game does not have")
+	return p
 }
 
 // world is a room holding the hero, the ally and the cleric.
@@ -175,7 +178,8 @@ func (s *courierScenes) resolve(machine Machine, cast ...Participant) (*Output, 
 }
 
 func (s *courierScenes) resolveWith(machine Machine, roller dice.Roller, cast ...Participant) (*Output, error) {
-	return s.recordable(Resolve(s.ctx, &Input{
+	s.Empty(unknownHeld(s.game, cast, nil), "a scene holds an id the game does not have")
+	return s.addressed(cast)(Resolve(s.ctx, &Input{
 		World:        s.world(),
 		Participants: cast,
 		Machine:      machine,
@@ -192,6 +196,18 @@ func (s *courierScenes) resolveWith(machine Machine, roller dice.Roller, cast ..
 			Actors:        Actors,
 		},
 	}))
+}
+
+// addressed is [courierScenes.recordable] that also holds out to the
+// guard that every member-addressed ending or removal names one of cast
+// ([strangersAddressed]).
+func (s *courierScenes) addressed(cast []Participant) func(*Output, error) (*Output, error) {
+	return func(out *Output, err error) (*Output, error) {
+		if err == nil {
+			s.Empty(strangersAddressed(out, cast), "an ending addressed to someone who is no participant")
+		}
+		return s.recordable(out, err)
+	}
 }
 
 // recordable hands out and err back, holding out to the guard that
@@ -250,14 +266,14 @@ func (s *CourierTestSuite) TestAskChangesNothing() {
 	out, err := s.resolve(probe, s.member(heroID, helped))
 	s.Require().NoError(err)
 	s.Require().Len(asked, 1)
-	s.Equal(sourced{Holder: heroID, Status: "helped", Do: status.Mode{Toward: status.ModeAdvantage}}, asked[0])
+	s.Equal(sourced{Holder: heroID, Status: "helped", Do: status.Mode{Toward: status.ModeAdvantage}, From: status.OriginOfRef(status.RefOf("helped"))}, asked[0])
 	s.Empty(out.DirtyCharacters, "asking spent nothing")
 	s.Equal([]string{"helped"}, heldNames(probe.courier.heldBy(heroID)))
 
 	heard := &courierProbe{at: courierEvent{Holder: heroID, Event: generic.Event{Subject: status.Attack}}}
 	out, err = s.resolve(heard, s.member(heroID, helped))
 	s.Require().NoError(err)
-	s.Equal([]sourced{{Holder: heroID, Status: "helped", Do: status.Mode{Toward: status.ModeAdvantage}}}, heard.heard.Answers)
+	s.Equal([]sourced{{Holder: heroID, Status: "helped", Do: status.Mode{Toward: status.ModeAdvantage}, From: status.OriginOfRef(status.RefOf("helped"))}}, heard.heard.Answers)
 	s.Empty(statusesOf(out, heroID), "the attack spends helped")
 	s.Equal([][3]string{{heroID, status.RefOf("helped").String(), string(status.ReasonConsumed)}}, endedReasons(out))
 }
@@ -414,7 +430,7 @@ func (s *CourierTestSuite) TestAFleetingStatusActsAndIsGone() {
 	s.True(out.Acts[0].Done.ForCaller)
 	s.Equal("flash", out.Acts[0].Status)
 	s.Empty(out.DirtyCharacters, "flash was never held")
-	s.Equal([][3]string{{heroID, status.RefOf("flash").String(), "done"}}, endedReasons(out))
+	s.Empty(endedReasons(out), "a status never held is no removal")
 }
 
 func (s *CourierTestSuite) TestAnUnpayableOfferAsksNobody() {
@@ -452,3 +468,21 @@ func heldNames(held status.Held) []string {
 	}
 	return names
 }
+
+// shapesGame is the rulebook's game with shapes beside it, written in the
+// rules' own shape ([status.Game.WithShapes]: a test's statuses no
+// author's words say), and world as the world's list when it is not nil.
+func shapesGame(shapes, world map[string]json.RawMessage) (*status.Game, error) {
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), World: world})
+	if err != nil {
+		return nil, err
+	}
+	return game.WithShapes(shapes)
+}
+
+// misfitBlessed is the rulebook's blessed saved with a pool it does not
+// declare: a rulebook status that no longer fits what it was saved with,
+// which still fails its holder's load by name. An id nobody has loads
+// inert instead ([status.Game.Load]), so a test proving the load ran
+// holds this.
+var misfitBlessed = status.Data{ID: "blessed", Have: map[string]int{"stale": 1}}

@@ -25,6 +25,13 @@ var (
 
 	// ErrUnknownStatus indicates a status id the library does not define.
 	ErrUnknownStatus = errors.New("resolution: status is not in its library")
+
+	// ErrSecondGivingRefused is a chosen giving ([GiveStatusInput.Chosen]) of
+	// a status whose own again refuses a second giving, to receivers who
+	// every one already hold it. Nothing is given; the error carries the
+	// rulebook reader's words ([status.Game.RefusesGiving]), "already
+	// rested", say.
+	ErrSecondGivingRefused = errors.New("resolution: a second giving of the status is refused")
 )
 
 // GiveStatusInput gives one authored status to one or more members.
@@ -51,8 +58,10 @@ type GiveStatusInput struct {
 	// [ErrBadStatusLibrary].
 	Library json.RawMessage
 
-	// StatusID is the definition in Library to give. An id the library does not
-	// define is [ErrUnknownStatus].
+	// StatusID is the status given: on the statuses path the game's id, on the
+	// legacy path the definition in Library. An id neither has is
+	// [ErrUnknownStatus]. It is the one field that names the status; Source
+	// and From name only what gave it.
 	StatusID string
 
 	// SourceID is who gave it — the member whose line, item or hand the status
@@ -60,8 +69,12 @@ type GiveStatusInput struct {
 	// the giver's sheet; other statuses do not.
 	SourceID string
 
-	// Source is what gave it, as content names it (a site's status, say). It is
-	// the origin's ref and must be a valid ref.
+	// Source is what gave it, as content names it (a thing, a spell). On the
+	// statuses path it is recorded as the status's origin ([status.FromHole],
+	// read by [status.FromOf]) unless From names a site's own; it may be left
+	// zero, and a giving that names neither records nothing. A Source that is
+	// written must be a valid ref. The legacy path requires it: it names the
+	// site's status there ([StatusSourceRef]).
 	Source core.Ref
 
 	// ApplicationID is the status's identity, chosen by the caller. THE SAME ID
@@ -74,7 +87,7 @@ type GiveStatusInput struct {
 
 	// Again is what giving the status to a member who already holds this
 	// application does: [status.CompileOutput.Again], passed through unchanged.
-	// The zero value and [status.AgainIgnored] do nothing, publish no giving,
+	// The zero value and [status.AgainRefused] do nothing, publish no giving,
 	// and answer [GiveStatusOutput.AlreadyHeld] alone. [status.AgainStartsOver]
 	// does every WhenGiven act again and answers [GiveStatusOutput.AlreadyHeld]
 	// and [GiveStatusOutput.StartedOver] with the list. A standing giver-kept
@@ -116,6 +129,45 @@ type GiveStatusInput struct {
 	// no condition held, the call is on the statuses path ([callOnStatuses]);
 	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
+
+	// From is what gave the status when it is a site's own and no content
+	// ref names it: a line's owner, the prop or the creature it was said to
+	// ([status.OriginOfProp], [status.OriginOfMember]), or the game table
+	// whose play gave it ([status.OriginOfTable]). On the statuses path it
+	// is recorded as the status's origin ([status.FromHole]) in place of
+	// Source; zero records Source, or nothing when Source is zero too. A
+	// From the rules cannot read
+	// ([status.Origin.Check]) is [ErrBadAction] before anything is given.
+	// The legacy path does not read it.
+	From status.Origin
+
+	// Chosen is true when a player chose this giving: a thing used, an
+	// ability or a cast, never a line.
+	// On the statuses path a chosen giving asks the rules, before anything
+	// is given, whether a second giving is refused to each receiver
+	// ([status.Game.RefusesGiving]): when every receiver would refuse it,
+	// the giving is [ErrSecondGivingRefused] in the reader's words; when
+	// only some would, those are answered AlreadyHeld and given nothing,
+	// and the rest are given it. A giving nobody chose (a line, a state's
+	// status, a grant) leaves it false: it is never refused, and a
+	// receiver who holds a refused status, whoever gave it, is answered
+	// AlreadyHeld and given nothing, silently. The legacy path does not
+	// read it.
+	Chosen bool
+}
+
+// origin is what the giving records the status came from: From when the
+// caller named a site's own origin, else Source, the content that gave it,
+// else nothing (the zero Origin, which records none).
+func (in *GiveStatusInput) origin() status.Origin {
+	if !in.From.IsZero() {
+		return in.From
+	}
+	if in.Source == (core.Ref{}) {
+		return status.Origin{}
+	}
+	source := in.Source
+	return status.OriginOfRef(&source)
 }
 
 // refusalName names the status in a refusal: its StatusID, or, for a status
@@ -344,6 +396,9 @@ type giveStatusMachine struct {
 	in          *GiveStatusInput
 	definitions *conditions.CompiledDefinitions
 	receiptRole conditions.LinkedRole
+	// linked is whether the statuses path fills the giving's link into
+	// the status it gives ([giveStatusMachine.readsLink]).
+	linked bool
 }
 
 // newGiveStatus validates the give and compiles the library before any
@@ -371,9 +426,16 @@ func newGiveStatus(in *GiveStatusInput) (Machine, error) {
 	if strings.TrimSpace(in.SourceID) == "" {
 		return nil, fmt.Errorf("%w: status %q was given by nobody", ErrBadAction, in.refusalName())
 	}
-	source := in.Source
-	if err := source.IsValid(); err != nil {
-		return nil, fmt.Errorf("%w: status %q source: %w", ErrBadAction, in.refusalName(), err)
+	legacy := in.HoldsNothing || len(in.Library) > 0
+	if source := in.Source; legacy || source != (core.Ref{}) {
+		if err := source.IsValid(); err != nil {
+			return nil, fmt.Errorf("%w: status %q source: %w", ErrBadAction, in.refusalName(), err)
+		}
+	}
+	if !in.From.IsZero() {
+		if err := in.From.Check(); err != nil {
+			return nil, fmt.Errorf("%w: status %q from: %w", ErrBadAction, in.refusalName(), err)
+		}
 	}
 	if in.HoldsNothing {
 		if len(in.Library) != 0 || in.StatusID != "" {

@@ -21,7 +21,7 @@ const (
 	afterCoffee    = `{"ends_after_given":{"status":"coffee","rounds":4}}`
 	halvedByCoffee = `{"rounds_halve_when_given":"coffee"}`
 	coffeeWords    = `{"name":"Coffee","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],` +
-		`"when_given":[{"heal":1}],"again":"ignored"}`
+		`"when_given":[{"heal":1}],"again":"refused"}`
 )
 
 func coffeeRef() core.Ref { return core.Ref{Module: "site", Type: "statuses", ID: "coffee"} }
@@ -49,7 +49,7 @@ func (s *GiveStatusTestSuite) holdRoundDrunk(fixtures *ContestDamageTestSuite, m
 	if kept {
 		keeping = `"kept_by":"giver",`
 	}
-	words := `{"name":"Drunk",` + keeping + `"changes":[{"disadvantage":"saves"}],"again":"ignored",` +
+	words := `{"name":"Drunk",` + keeping + `"changes":[{"disadvantage":"saves"}],"again":"refused",` +
 		`"maintenance":[{"ends_on":"rest"},` + maintenance + `]}`
 	compile := &status.CompileInput{ID: "drunk", Status: json.RawMessage(words), AllowUnreleased: true}
 	if rounds > 0 {
@@ -177,8 +177,8 @@ func (s *GiveStatusTestSuite) TestWhichCupsCountAsGiven() {
 		holdsCoffee, alreadyHeld, startedOver bool
 		secondHeard                           bool
 	}{
-		{name: "again ignored", words: coffeeWords, holdsCoffee: true, alreadyHeld: true},
-		{name: "again starts over", words: strings.ReplaceAll(coffeeWords, `"ignored"`, `"starts over"`), holdsCoffee: true, alreadyHeld: true, startedOver: true, secondHeard: true},
+		{name: "again refused", words: coffeeWords, holdsCoffee: true, alreadyHeld: true},
+		{name: "again starts over", words: strings.ReplaceAll(coffeeWords, `"refused"`, `"starts over"`), holdsCoffee: true, alreadyHeld: true, startedOver: true, secondHeard: true},
 		{name: "holds nothing", words: `{"name":"Coffee","when_given":[{"heal":1}]}`, secondHeard: true},
 	} {
 		s.Run(tc.name, func() {

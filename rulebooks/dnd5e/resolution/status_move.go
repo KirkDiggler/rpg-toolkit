@@ -49,6 +49,9 @@ import (
 // A creature whose sight of the mover is unknown hears nothing: its
 // opportunity attack depends on that fact (law 9), and an unknown sight is
 // not guessed. A forced step provokes nothing and raises neither event.
+//
+//  4. Once the step lands, the places it leaves and enters hear Left and
+//     Entered (status_move_occupants.go), a forced step's with FacetForced Yes.
 
 // machineMovementStatus is a player asked for an opportunity attack on the
 // statuses path.
@@ -89,6 +92,15 @@ type statusMove struct {
 	swings []pendingSwing
 	// chooser is the door's chooser over [MovementInput.Reactions].
 	chooser *reactionChooser
+	// stepAsked records that the step asked a player before a swing of it
+	// paused: the resumed step still reports no step (E8).
+	stepAsked bool
+	// forced is whether the step is forced ([MovementInput.ForcedBy]).
+	forced bool
+	// crossings are the occupant events the step raises once it lands, and
+	// crossed how many have been heard (status_move_occupants.go).
+	crossings []crossing
+	crossed   int
 }
 
 // pendingSwing is one MakeAttack carried: the reactor, the creature it
@@ -136,7 +148,8 @@ func (m *movementMachine) statusStart(_ context.Context, cast *Participants) (St
 			return nil, err
 		}
 	}
-	st := &statusMove{m: m, chooser: &reactionChooser{reactions: m.in.Reactions, attacks: map[string]combatActions.Definition{}}}
+	st := &statusMove{m: m, forced: m.in.ForcedBy != nil,
+		chooser: &reactionChooser{reactions: m.in.Reactions, attacks: map[string]combatActions.Definition{}}}
 	m.cast.courier.useRoller(m.in.Roller)
 	return Gather{
 		name: fmt.Sprintf("move %s from (%v,%v) to (%v,%v), heard",
@@ -144,7 +157,7 @@ func (m *movementMachine) statusStart(_ context.Context, cast *Participants) (St
 		run: func(ctx context.Context, _ events.EventBus) (Step, error) {
 			if m.in.ForcedBy != nil {
 				st.prevented = true
-				return Done{Outcome: st.outcome()}, nil
+				return st.land(ctx)
 			}
 			reactors, err := leftReachOf(ctx, cast, string(m.in.Mover), m.in.From, m.in.To)
 			if err != nil {
@@ -275,10 +288,10 @@ func (st *statusMove) react(ctx context.Context) (Step, error) {
 			return nil, err
 		}
 		if len(st.swings) > 0 {
-			return st.swing(st.swings, st.react), nil
+			return st.swing(st.swings, thenReact), nil
 		}
 	}
-	return Done{Outcome: st.outcome()}, nil
+	return st.land(ctx)
 }
 
 // answersStop says whether answers hold a Stop.
@@ -321,20 +334,37 @@ func (st *statusMove) carryAttack(_ context.Context, from heldSource, step statu
 }
 
 // swing runs each of swings, in order, as an opportunity attack inside this
-// interaction, then goes on with then. The swing takes every offer made
-// during it (decision Q5; the old swing's offers fired without asking).
-func (st *statusMove) swing(swings []pendingSwing, then func(context.Context) (Step, error)) Step {
+// interaction, then goes on with then. An offer made during a swing is the
+// door's chooser's ([MovementInput.Chooser]); with none it is taken
+// (decision Q5). One it does not answer pauses the step inside the swing
+// ([statusMove.freezeSwing]).
+func (st *statusMove) swing(swings []pendingSwing, then swingThen) Step {
+	one := swings[0]
+	return st.swingWith(st.strikeOf(one), swings, then)
+}
+
+// strikeOf is one's swing, fresh, as an opportunity attack.
+func (st *statusMove) strikeOf(one pendingSwing) Machine {
+	var chooser StatusChooser = takeEveryOffer{}
+	if st.m.in.Chooser != nil {
+		chooser = st.m.in.Chooser
+	}
+	return NewStrike(&StrikeInput{
+		AttackerID: one.reactor, TargetID: one.target, Definition: st.chooser.attacks[one.reactor],
+		Opportunity: true, Chooser: chooser, Roller: st.m.in.Roller,
+	})
+}
+
+// swingWith runs machine as swings[0]'s swing, then the rest of swings,
+// then then.
+func (st *statusMove) swingWith(machine Machine, swings []pendingSwing, then swingThen) Step {
 	one := swings[0]
 	definition := st.chooser.attacks[one.reactor]
 	return Request{
-		name: fmt.Sprintf("%s reacts to %s", one.reactor, one.target),
-		machine: NewStrike(&StrikeInput{
-			AttackerID: one.reactor, TargetID: one.target, Definition: definition,
-			Opportunity: true, Chooser: takeEveryOffer{}, Roller: st.m.in.Roller,
-		}),
-		onPause: func(context.Context, Pause) (Step, error) {
-			return nil, fmt.Errorf("%w: %s's opportunity attack paused, and a step on the statuses path does not freeze one",
-				ErrBadMovement, one.reactor)
+		name:    fmt.Sprintf("%s reacts to %s", one.reactor, one.target),
+		machine: machine,
+		onPause: func(_ context.Context, pause Pause) (Step, error) {
+			return st.freezeSwing(swings, then, pause)
 		},
 		next: func(ctx context.Context, out Outcome) (Step, error) {
 			struck, ok := out.(StrikeOutcome)
@@ -345,7 +375,7 @@ func (st *statusMove) swing(swings []pendingSwing, then func(context.Context) (S
 			if len(swings) > 1 {
 				return st.swing(swings[1:], then), nil
 			}
-			return then(ctx)
+			return st.then(ctx, then)
 		},
 	}
 }
@@ -370,7 +400,7 @@ func (st *statusMove) outcome() MovementOutcome {
 		Mover: string(m.in.Mover), From: m.in.From, To: m.in.To,
 		OAPrevented: st.prevented, Reactions: st.reactions, Asked: st.asked,
 	}
-	if len(st.asked) > 0 {
+	if len(st.asked) > 0 || st.stepAsked {
 		out.From, out.To = spatial.Position{}, spatial.Position{}
 	}
 	return out
@@ -430,16 +460,17 @@ func resumeMovementStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 	if f.Mover == "" || f.Reactor == "" || f.Courier == nil {
 		return nil, fmt.Errorf("%w: invalid opportunity on the statuses path", ErrBadFrozen)
 	}
-	return &statusOpportunity{frozen: f, answer: in.Answer, roller: in.Roller}, nil
+	return &statusOpportunity{frozen: f, answer: in.Answer, roller: in.Roller, chooser: in.Chooser}, nil
 }
 
 // statusOpportunity finishes an asked opportunity attack on the statuses
 // path: a yes pays the turn's price at the door, the answer is fired back
 // at the offering status, and the swing it makes runs; then the step.
 type statusOpportunity struct {
-	frozen frozenMovementStatus
-	answer Answer
-	roller dice.Roller
+	frozen  frozenMovementStatus
+	answer  Answer
+	roller  dice.Roller
+	chooser StatusChooser
 }
 
 // doorShape is the statuses path: the pause was made there.
@@ -461,6 +492,7 @@ func (o *statusOpportunity) Start(_ context.Context, cast *Participants) (Step, 
 		},
 		cast: cast,
 	}
+	m.in.Chooser = o.chooser
 	st := &statusMove{m: m, chooser: &reactionChooser{
 		reactions: m.in.Reactions, attacks: map[string]combatActions.Definition{f.Reactor: f.Definition},
 	}}
@@ -480,11 +512,10 @@ func (o *statusOpportunity) Start(_ context.Context, cast *Participants) (Step, 
 			if err != nil {
 				return nil, err
 			}
-			done := func(context.Context) (Step, error) { return Done{Outcome: st.outcome()}, nil }
 			if len(st.swings) > 0 {
-				return st.swing(st.swings, done), nil
+				return st.swing(st.swings, thenDone), nil
 			}
-			return done(ctx)
+			return st.land(ctx)
 		},
 	}, nil
 }

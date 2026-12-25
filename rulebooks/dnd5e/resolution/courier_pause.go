@@ -6,8 +6,11 @@ package resolution
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
+	"slices"
+	"strings"
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
@@ -41,9 +44,11 @@ type StatusChooser interface {
 // askAt is ask with the roll t stands at, when its die is thrown: the
 // face, the total the offer would join, and the arithmetic so far, as the
 // legacy posed window shows it ([Ask.Calculation]). Before the die it is
-// ask as it is.
+// ask as it is, and so is an ask that already shows its roll: the courier
+// put it on the test it was made on ([courier.offerStep]), a status's save
+// inside the door's own test.
 func askAt(ask Ask, t *pendingTest) Ask {
-	if t == nil || t.Die == nil {
+	if t == nil || t.Die == nil || ask.Calculation != nil {
 		return ask
 	}
 	ask.Roll, ask.Total = t.Die.Face, t.Die.Total
@@ -61,11 +66,24 @@ type takeEveryOffer struct{}
 func (takeEveryOffer) Choose(context.Context, Ask) (Answer, bool) { return Take(""), true }
 
 // courierFrame is one hearing being carried: its event, the steps it has
-// still to carry, and the answers it has gathered so far.
+// still to carry, the answers it has gathered so far, and the save a step
+// of it is throwing ([statusSave]), or nil.
 type courierFrame struct {
 	Event     courierEvent
 	Remaining []sourced
 	Joined    []sourced
+	Save      *statusSave
+	// Damage is the DealDamage step being carried in this hearing, the
+	// blow where it stands ([statusBlow]), or nil.
+	Damage *statusBlow
+	// Taking is the taking whose answer this hearing carries out, when it
+	// is the hearing of a taken offer's choice; nil otherwise. It is
+	// frozen with the frame, so a resume can name it on what it does
+	// ([StatusAct.Continues]).
+	Taking *ContinuedTaking
+	// thawed says the frame was read back from a pause in this call, so
+	// its taking was told in an earlier one. Never frozen.
+	thawed bool
 }
 
 // sourcedData is a sourced do as data: its status and the do as the status
@@ -73,13 +91,19 @@ type courierFrame struct {
 type sourcedData struct {
 	Source heldSource      `json:"source"`
 	Do     json.RawMessage `json:"do"`
+	// From is the step's origin ([sourced.From]) as its text
+	// ([status.Origin.String]); empty when it has none.
+	From string `json:"from,omitempty"`
 }
 
 // frozenFrame is a [courierFrame] as data.
 type frozenFrame struct {
-	Event     courierEvent  `json:"event"`
-	Remaining []sourcedData `json:"remaining,omitempty"`
-	Joined    []sourcedData `json:"joined,omitempty"`
+	Event     courierEvent      `json:"event"`
+	Remaining []sourcedData     `json:"remaining,omitempty"`
+	Joined    []sourcedData     `json:"joined,omitempty"`
+	Save      *frozenStatusSave `json:"save,omitempty"`
+	Damage    *frozenStatusBlow `json:"damage,omitempty"`
+	Taking    *ContinuedTaking  `json:"taking,omitempty"`
 }
 
 // frozenCourier is the courier stopped at an offer: the steps it has
@@ -93,11 +117,52 @@ type frozenCourier struct {
 	Chooser string          `json:"chooser"`
 }
 
+// PassedReason says why an offer was passed over.
+type PassedReason string
+
+// PassedCannotPause is an offer met inside a hearing that cannot pause (a
+// giving's given, a link's ending, standing up, a rest, a departure) that
+// no chooser answered at once: it could not be asked there. No rulebook
+// status offers at any of those today; an author's may. A blow's
+// dropped_to_zero (Undead Fortitude's save) and the hearings inside a
+// status's own damage pause like any other where the door can freeze the
+// blow (a strike, a cast, a status's DealDamage), and are sealed only
+// inside a hearing that is itself sealed.
+const PassedCannotPause PassedReason = "could not be asked here"
+
+// PassedOffer is a status's offer that was never put, so the call is not
+// refused for it: who holds the offering status, the status, the ask as it
+// would have been put (its Audience is who would have been asked; its
+// Offer the offer's ref, words and choices; its Roll the roll it was made
+// on), and why it was passed over. A host tells it or counts it; it is
+// never silent.
+type PassedOffer struct {
+	// Holder is who holds the offering status.
+	Holder string
+	// Status is the offering status's name.
+	Status string
+	// Ask is the offer as it would have been asked.
+	Ask Ask
+	// Why is why it was not.
+	Why PassedReason
+}
+
+// passedOffers is every offer passed over in this call; a nil courier
+// passed none.
+func (c *courier) passedOffers() []PassedOffer {
+	if c == nil {
+		return nil
+	}
+	return c.passed
+}
+
 // courierPaused is the courier stopping the call for an offer its chooser
 // must answer from outside. It is returned as an error through every
 // hearing in progress; the door that raised the outermost one freezes it.
+// offers is what is put to the chooser: one offer, or a status's sibling
+// offers posed as one ask whose choices they are ([courier.offerStep]).
 type courierPaused struct {
-	offer   status.Offer
+	offers  []status.Offer
 	by      heldSource
 	chooser string
 	ask     Ask
@@ -106,7 +171,7 @@ type courierPaused struct {
 
 // Error says who is asked what.
 func (p *courierPaused) Error() string {
-	return fmt.Sprintf("resolution: %s's %s offers %s to %s", p.by.Holder, p.by.Status, p.offer.For, p.chooser)
+	return fmt.Sprintf("resolution: %s's %s offers %s to %s", p.by.Holder, p.by.Status, forsOf(p.offers), p.chooser)
 }
 
 // offerStep puts the offer s made to each it names. One whose cost cannot be
@@ -114,36 +179,75 @@ func (p *courierPaused) Error() string {
 // once if it will, and the yes is paid there and then; otherwise the call
 // pauses ([courierPaused]), which a hearing that cannot pause refuses.
 //
-// Errors: [ErrStepLimit]; [ErrStepNotHere] inside a hearing that cannot
-// pause; *courierPaused.
+// ONE STATUS, ONE QUESTION: the offers the same status makes next to this
+// one in the same hearing, to the same audience at the same turn cost
+// ([courier.siblingOffers]), are put as ONE ask whose [Offer.Choices] are
+// each payable offer's For (wrath of the storm: lightning or thunder). The
+// answer names the choice; only the chosen offer is answered yes, so only
+// its cost is paid and only its effect runs. A no answers each no. An
+// offer its chooser cannot pay is not a choice, and a single payable offer
+// is asked as an offer alone, with no choices.
+//
+// An offer no chooser answers inside a hearing that cannot pause is passed
+// over: nothing is asked, nothing fires, and it is recorded as a
+// [PassedOffer] for the door to tell.
+//
+// Errors: [ErrStepLimit]; [ErrNotOffered] for a chooser's answer naming no choice it was
+// offered; *courierPaused.
 func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, at courierEvent) ([]sourced, error) {
-	if err := c.spend(s, at); err != nil {
-		return nil, err
+	group := append([]status.Offer{offer}, c.siblingOffers(s, offer)...)
+	for range group {
+		if err := c.spend(s, at); err != nil {
+			return nil, err
+		}
 	}
 	whom, err := c.resolveTo(s, offer.To, at.Parts)
 	if err != nil {
 		return nil, err
 	}
+	turn, _ := status.SplitCost(offer.Costs)
 	var out []sourced
 	for _, chooser := range whom {
-		turn, pool := status.SplitCost(offer.Costs)
 		cost := turnCost(chooser, turn)
-		payable, err := c.canPay(chooser, cost, pool)
-		if err != nil {
-			return nil, err
+		var payable []status.Offer
+		for _, o := range group {
+			_, pool := status.SplitCost(o.Costs)
+			ok, err := c.canPay(chooser, cost, pool)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				payable = append(payable, o)
+			}
 		}
-		if !payable {
+		if len(payable) == 0 {
+			continue
+		}
+		if past, err := c.pastTheDC(ctx); err != nil {
+			return nil, err
+		} else if past {
 			continue
 		}
 		ask := c.askOf(s.source(), chooser, at.Event)
+		if c.rolled != nil {
+			// Made on a roll: the ask shows that roll, a status's save
+			// inside a door's test included.
+			ask = askAt(ask, c.rolled.open.Test)
+		}
+		ask.Offer.Choices = choicesOf(payable)
+		lone(&ask.Offer, payable)
 		if c.chooser != nil {
 			if answer, ok := c.chooser.Choose(ctx, ask); ok {
+				chosen, err := chosenOffer(payable, answer)
+				if err != nil {
+					return nil, fmt.Errorf("%w: %s's %s", err, s.Holder, s.Status)
+				}
 				if answer.Taken() && cost != nil {
 					if err := payAtTheDoor(ctx, cost, c.cast); err != nil {
 						return nil, err
 					}
 				}
-				more, err := c.answer(ctx, s.source(), offer, chooser, answer.Taken(), at)
+				more, err := c.answerOffers(ctx, s.source(), payable, chosen, chooser, answer.Taken(), at)
 				if err != nil {
 					return nil, err
 				}
@@ -152,12 +256,210 @@ func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, 
 			}
 		}
 		if c.sealed > 0 {
-			return nil, fmt.Errorf("%w: %s's %s offers %s to %s inside a hearing that cannot pause",
-				ErrStepNotHere, s.Holder, s.Status, offer.For, chooser)
+			// An offer met where the call cannot pause never refuses the
+			// call: it is passed over, and the passing is told as data.
+			c.passed = append(c.passed, PassedOffer{Holder: s.Holder, Status: s.Status, Ask: ask, Why: PassedCannotPause})
+			continue
 		}
-		return nil, &courierPaused{offer: offer, by: s.source(), chooser: chooser, ask: ask, cost: cost}
+		return nil, &courierPaused{offers: payable, by: s.source(), chooser: chooser, ask: ask, cost: cost}
 	}
 	return out, nil
+}
+
+// siblingOffers takes off the hearing being carried the offers the status
+// that made offer makes straight after it, to the same audience at the same
+// turn cost, and returns them: they are put with offer as one ask.
+func (c *courier) siblingOffers(s sourced, offer status.Offer) []status.Offer {
+	top := c.top()
+	if top == nil {
+		return nil
+	}
+	turn, _ := status.SplitCost(offer.Costs)
+	var out []status.Offer
+	for len(top.Remaining) > 0 {
+		next := top.Remaining[0]
+		sibling, ok := next.Do.(status.Offer)
+		if !ok || next.source() != s.source() || sibling.To != offer.To {
+			break
+		}
+		if t, _ := status.SplitCost(sibling.Costs); !maps.Equal(t, turn) {
+			break
+		}
+		out = append(out, sibling)
+		top.Remaining = top.Remaining[1:]
+	}
+	return out
+}
+
+// choicesOf is the choices an ask lists for offers, when there is more
+// than one; none for an offer alone. Each is the offer's For (the key an
+// answer names), its Label to pick it by ([offerLabel]) and its Says as
+// its description: the words the root gives the offer, never compiled
+// here.
+func choicesOf(offers []status.Offer) []Choice {
+	if len(offers) < 2 {
+		return nil
+	}
+	out := make([]Choice, 0, len(offers))
+	for _, o := range offers {
+		out = append(out, Choice{ID: string(o.For), Label: offerLabel(o), Description: o.Says})
+	}
+	return out
+}
+
+// selfTold is whether a yes to the offer by made is told by what it does,
+// as chooser's own beat, so that no taking is told ahead of it: the
+// offering status, held by chooser, answers the yes ([status.Choice] with
+// facts, the answer's For and choice among them) with a
+// [status.MakeAttack], which the chooser makes and which is told as its
+// own attack (the opportunity attack's swing). It reads the status's
+// effects, never its name, and is decided before the yes is fired, so a
+// taking that is told rides a pause inside what the yes does.
+func (c *courier) selfTold(by heldSource, chooser string, facts generic.Facts) bool {
+	if by.Holder != chooser {
+		return false
+	}
+	for _, st := range c.heldBy(by.Holder) {
+		if st.Name != by.Status || st.Link != by.Link {
+			continue
+		}
+		for _, e := range st.Effects {
+			if !slices.Contains(e.On, status.Choice) || !answersFacts(e.When, facts) {
+				continue
+			}
+			if slices.ContainsFunc(e.Do, func(do status.Do) bool { _, swing := do.(status.MakeAttack); return swing }) {
+				return true
+			}
+		}
+		return false
+	}
+	return false
+}
+
+// yesTarget is whom a yes to by's offer acts on: the first creature a step
+// of by's answer to the yes ([status.Choice] with facts) names, resolved by
+// the event's parts. Empty when no step names one, or the name resolves to
+// nobody here.
+func (c *courier) yesTarget(by heldSource, facts generic.Facts, parts map[string][]string) string {
+	for _, st := range c.heldBy(by.Holder) {
+		if st.Name != by.Status || st.Link != by.Link {
+			continue
+		}
+		for _, e := range st.Effects {
+			if !slices.Contains(e.On, status.Choice) || !answersFacts(e.When, facts) {
+				continue
+			}
+			for _, do := range e.Do {
+				to := stepTo(do)
+				if to == "" {
+					continue
+				}
+				whom, err := c.resolveTo(sourced{Holder: by.Holder, Status: by.Status, Link: by.Link, Do: do}, to, parts)
+				if err == nil && len(whom) > 0 {
+					return whom[0]
+				}
+			}
+		}
+		return ""
+	}
+	return ""
+}
+
+// stepTo is the creature a step acting on one names: a save asked, damage
+// dealt or an attack made; "" for a step that names none.
+func stepTo(do status.Do) string {
+	switch d := do.(type) {
+	case status.AskSave:
+		return d.To
+	case status.DealDamage:
+		return d.To
+	case status.MakeAttack:
+		return d.To
+	}
+	return ""
+}
+
+// answersFacts is whether an effect with whens answers facts: it has no
+// When, or one of them covers facts.
+func answersFacts(whens []generic.When, facts generic.Facts) bool {
+	return len(whens) == 0 || slices.ContainsFunc(whens, func(w generic.When) bool { return w.Covers(facts) })
+}
+
+// offerLabel is what o is called as a player picks it: its Label, or its
+// For when it has none.
+func offerLabel(o status.Offer) string {
+	if o.Label != "" {
+		return o.Label
+	}
+	return string(o.For)
+}
+
+// lone puts an offer alone in its own words: offer, asked by the offering
+// status's title and detail ([courier.askOf]), takes the offer's Label and
+// Says where it has them. The offer's words are written for the moment it
+// is asked; the status's describe what is held, which for a status that
+// offers something other than itself is not the question. Several offers
+// keep the status's title and detail as the ask's, each choice in its own
+// words ([choicesOf]).
+func lone(offer *Offer, offers []status.Offer) {
+	if len(offers) != 1 {
+		return
+	}
+	if offers[0].Label != "" {
+		offer.Name = offers[0].Label
+	}
+	if offers[0].Says != "" {
+		offer.Description = offers[0].Says
+	}
+}
+
+// chosenOffer is the offer of offers a answers. An offer alone is answered
+// whatever a names. Of several, a yes takes the one its option names; a yes
+// naming none takes the first, as a chooser answering for a creature nobody
+// plays takes every offer in the order its status makes them. A no answers
+// all of them; it chooses none.
+//
+// Errors: an option naming none of offers ([ErrNotOffered]).
+func chosenOffer(offers []status.Offer, a Answer) (status.Offer, error) {
+	if len(offers) == 1 || !a.Taken() || a.Option() == "" {
+		return offers[0], nil
+	}
+	for _, o := range offers {
+		if string(o.For) == a.Option() {
+			return o, nil
+		}
+	}
+	return status.Offer{}, fmt.Errorf("%w: %q is none of %s", ErrNotOffered, a.Option(), forsOf(offers))
+}
+
+// answerOffers is chooser's answer to offers by made at at: a yes answers
+// chosen yes and no other; a no answers each of them no.
+//
+// Errors: [courier.answer]'s.
+func (c *courier) answerOffers(ctx context.Context, by heldSource, offers []status.Offer, chosen status.Offer,
+	chooser string, yes bool, at courierEvent,
+) ([]sourced, error) {
+	if yes {
+		return c.answer(ctx, by, chosen, chooser, true, at)
+	}
+	var out []sourced
+	for _, o := range offers {
+		more, err := c.answer(ctx, by, o, chooser, false, at)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, more...)
+	}
+	return out, nil
+}
+
+// forsOf is what offers are for, as one phrase.
+func forsOf(offers []status.Offer) string {
+	fors := make([]string, 0, len(offers))
+	for _, o := range offers {
+		fors = append(fors, string(o.For))
+	}
+	return strings.Join(fors, " or ")
 }
 
 // turnCost is the turn part of an offer's cost as the sheet's economy
@@ -196,9 +498,13 @@ func addSlot(slots map[coreCombat.ActionType]int, slot coreCombat.ActionType, n 
 
 // canPay says whether chooser can pay an offer: the turn part from its
 // sheet's economy, without spending it, and the rest from its held
-// statuses, without paying it.
+// statuses, without paying it. A chooser holding a status that says it
+// cannot act cannot pay a turn part that acts ([cannotAct]): its offer is
+// passed over, driven or played, as the legacy path passed over a driven
+// reactor who could not pay, rather than taken and refused at the door.
 //
-// Errors: a turn cost the economy cannot price ([ErrBadCost]).
+// Errors: a turn cost the economy cannot price ([ErrBadCost]); the
+// question cannotAct asks.
 func (c *courier) canPay(chooser string, cost *Cost, pool generic.Cost) (bool, error) {
 	if len(pool) > 0 {
 		if _, _, _, err := c.heldBy(chooser).Pay(pool); err != nil {
@@ -213,6 +519,11 @@ func (c *courier) canPay(chooser string, cost *Cost, pool generic.Cost) (bool, e
 	}
 	ch, mon, err := payerFor(c.cast, chooser)
 	if err != nil {
+		return false, err
+	}
+	if err := cannotAct(c.cast, cost); errors.Is(err, ErrCannotAct) {
+		return false, nil
+	} else if err != nil {
 		return false, err
 	}
 	if mon != nil {
@@ -243,6 +554,9 @@ func (c *courier) askOf(by heldSource, chooser string, e generic.Event) Ask {
 // choice is heard before the payment so a status that pays from its own
 // pool, and is emptied by it, still hears the answer it was given. What
 // both bring back is returned.
+// A yes is recorded as the reactor's act ([TakenOffer]), ahead of what the
+// answer does, unless what it does is itself told as the chooser's own beat
+// ([selfTold]); a no is no act.
 func (c *courier) answer(ctx context.Context, by heldSource, offer status.Offer, chooser string, yes bool,
 	at courierEvent,
 ) ([]sourced, error) {
@@ -252,7 +566,17 @@ func (c *courier) answer(ctx context.Context, by heldSource, offer status.Offer,
 	}
 	facts[status.FacetFor] = offer.For
 	facts[status.FacetChoice] = pick(yes, status.Yes, status.No)
+	if yes && !c.selfTold(by, chooser, facts) {
+		taken := &TakenOffer{
+			By: chooser, Ref: status.RefOf(by.Status).String(), Name: c.titleOf(by), For: string(offer.For),
+			Label: offerLabel(offer), Target: c.yesTarget(by, facts, at.Parts),
+			Spent: cloneCost(offer.Costs),
+		}
+		c.acts = append(c.acts, StatusAct{Holder: by.Holder, Status: by.Status, Taken: taken})
+		c.taking = &ContinuedTaking{Holder: by.Holder, Status: by.Status, Taken: *cloneTaken(taken)}
+	}
 	out, err := c.fireBack(ctx, by, generic.Event{Subject: status.Choice, Facts: facts, Numbers: maps.Clone(at.Event.Numbers)}, at.Parts)
+	c.taking = nil
 	if err != nil {
 		return nil, err
 	}
@@ -265,6 +589,45 @@ func (c *courier) answer(ctx context.Context, by heldSource, offer status.Offer,
 		out = append(out, more...)
 	}
 	return out, nil
+}
+
+// cloneTaken is a copy of t whose cost is its own.
+func cloneTaken(t *TakenOffer) *TakenOffer {
+	out := *t
+	out.Spent = cloneCost(t.Spent)
+	return &out
+}
+
+// continuedTaking is the taking the act being carried now continues, when
+// it was told in an earlier call ([StatusAct.Continues]): the taking of
+// the innermost hearing that carries one, if that hearing was read back
+// from a pause. Nil when the taking is this call's, or there is none.
+func (c *courier) continuedTaking() *ContinuedTaking {
+	for i := len(c.frames) - 1; i >= 0; i-- {
+		f := c.frames[i]
+		if f.Taking == nil {
+			continue
+		}
+		if !f.thawed {
+			return nil
+		}
+		out := *f.Taking
+		out.Taken = *cloneTaken(&f.Taking.Taken)
+		return &out
+	}
+	return nil
+}
+
+// cloneCost is a deep copy of cost; nil for none.
+func cloneCost(cost generic.Cost) generic.Cost {
+	if len(cost) == 0 {
+		return nil
+	}
+	out := make(generic.Cost, len(cost))
+	for name, amounts := range cost {
+		out[name] = maps.Clone(amounts)
+	}
+	return out
 }
 
 // payPool pays pool from what payer holds ([status.Held.Pay]). A status the
@@ -292,7 +655,7 @@ func (c *courier) payPool(ctx context.Context, payer string, pool generic.Cost, 
 		}
 	}
 	ends := generic.Event{Subject: generic.Ends, Facts: generic.Facts{generic.Reason: generic.Emptied}, Numbers: statusHolderNumbers(c.cast, payer)}
-	_, steps, err := fillSpoken(payer, ends, spoke)
+	_, steps, err := c.fillSpoken(payer, ends, spoke)
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +672,11 @@ func (c *courier) payPool(ctx context.Context, payer string, pool generic.Cost, 
 //
 // Errors: a do the status package cannot write.
 func (c *courier) freeze(p *courierPaused) (*frozenCourier, error) {
-	offer, err := status.EncodeDos([]status.Do{p.offer})
+	dos := make([]status.Do, 0, len(p.offers))
+	for _, o := range p.offers {
+		dos = append(dos, o)
+	}
+	offer, err := status.EncodeDos(dos)
 	if err != nil {
 		return nil, fmt.Errorf("%w: freeze the offer: %w", ErrBadFrozen, err)
 	}
@@ -323,7 +690,18 @@ func (c *courier) freeze(p *courierPaused) (*frozenCourier, error) {
 		if err != nil {
 			return nil, err
 		}
-		out.Frames = append(out.Frames, frozenFrame{Event: f.Event, Remaining: remaining, Joined: joined})
+		frozen := frozenFrame{Event: f.Event, Remaining: remaining, Joined: joined, Taking: f.Taking}
+		if f.Save != nil {
+			if frozen.Save, err = freezeSave(f.Save); err != nil {
+				return nil, err
+			}
+		}
+		if f.Damage != nil {
+			if frozen.Damage, err = freezeBlow(f.Damage); err != nil {
+				return nil, err
+			}
+		}
+		out.Frames = append(out.Frames, frozen)
 	}
 	return out, nil
 }
@@ -343,13 +721,24 @@ func (c *courier) resume(ctx context.Context, f *frozenCourier, a Answer) ([]sou
 	if len(f.Frames) == 0 {
 		return nil, fmt.Errorf("%w: a frozen courier with no hearing", ErrBadFrozen)
 	}
-	offers, err := status.DecodeDos(f.Offer)
-	if err != nil || len(offers) != 1 {
+	dos, err := status.DecodeDos(f.Offer)
+	if err != nil || len(dos) == 0 {
 		return nil, fmt.Errorf("%w: the frozen offer: %v", ErrBadFrozen, err)
 	}
-	offer, ok := offers[0].(status.Offer)
-	if !ok {
-		return nil, fmt.Errorf("%w: the frozen offer is %s", ErrBadFrozen, status.SayDo(offers[0]))
+	offers := make([]status.Offer, 0, len(dos))
+	for _, d := range dos {
+		o, ok := d.(status.Offer)
+		if !ok {
+			return nil, fmt.Errorf("%w: the frozen offer is %s", ErrBadFrozen, status.SayDo(d))
+		}
+		offers = append(offers, o)
+	}
+	if len(offers) > 1 && a.Taken() && !slices.ContainsFunc(offers, func(o status.Offer) bool { return string(o.For) == a.Option() }) {
+		return nil, fmt.Errorf("%w: the answer %q names none of the frozen choices %s", ErrBadFrozen, a.Option(), forsOf(offers))
+	}
+	chosen, err := chosenOffer(offers, a)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrBadFrozen, err)
 	}
 	c.steps = f.Steps
 	c.frames = c.frames[:0]
@@ -362,11 +751,41 @@ func (c *courier) resume(ctx context.Context, f *frozenCourier, a Answer) ([]sou
 		if err != nil {
 			return nil, err
 		}
-		c.frames = append(c.frames, &courierFrame{Event: ff.Event, Remaining: remaining, Joined: joined})
+		frame := &courierFrame{Event: ff.Event, Remaining: remaining, Joined: joined, Taking: ff.Taking, thawed: true}
+		if ff.Save != nil {
+			if frame.Save, err = thawSave(ff.Save); err != nil {
+				return nil, err
+			}
+		}
+		if ff.Damage != nil {
+			if ff.Save != nil {
+				return nil, fmt.Errorf("%w: a frozen hearing carrying a save and a blow", ErrBadFrozen)
+			}
+			if frame.Damage, err = thawBlow(ff.Damage); err != nil {
+				return nil, err
+			}
+		}
+		c.frames = append(c.frames, frame)
 	}
+	// A status's save frozen at its rolled hearing is watched again while
+	// that hearing is carried on ([courier.pastTheDC]), innermost last; each
+	// watch ends as its frame is reached.
+	watches := map[*courierFrame]func(){}
+	for _, f := range c.frames {
+		if f.Save != nil && f.Save.Open != nil && f.Save.Open.Stage == stageRolled {
+			watches[f] = c.watchRolled(f.Save.Open, f.Save.Open.Base)
+		}
+	}
+	defer func() {
+		for i := len(c.frames) - 1; i >= 0; i-- {
+			if stop, ok := watches[c.frames[i]]; ok {
+				stop()
+			}
+		}
+	}()
 	top := c.top()
 	if c.holds(f.By) {
-		more, err := c.answer(ctx, f.By, offer, f.Chooser, a.Taken(), top.Event)
+		more, err := c.answerOffers(ctx, f.By, offers, chosen, f.Chooser, a.Taken(), top.Event)
 		if err != nil {
 			return nil, err
 		}
@@ -381,6 +800,22 @@ func (c *courier) resume(ctx context.Context, f *frozenCourier, a Answer) ([]sou
 		outer := c.top()
 		if outer == nil {
 			return frame.Joined, nil
+		}
+		if stop, ok := watches[outer]; ok {
+			stop()
+			delete(watches, outer)
+		}
+		if outer.Save != nil {
+			if err := c.resumeSave(ctx, outer, frame.Joined); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if outer.Damage != nil {
+			if err := c.resumeStatusBlow(ctx, outer, frame.Joined); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		outer.Joined = append(outer.Joined, frame.Joined...)
 	}
@@ -404,7 +839,11 @@ func encodeSourced(dos []sourced) ([]sourcedData, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%w: freeze %s's %s: %w", ErrBadFrozen, d.Holder, d.Status, err)
 		}
-		out = append(out, sourcedData{Source: d.source(), Do: raw})
+		one := sourcedData{Source: d.source(), Do: raw}
+		if !d.From.IsZero() {
+			one.From = d.From.String()
+		}
+		out = append(out, one)
 	}
 	return out, nil
 }
@@ -417,7 +856,15 @@ func decodeSourced(data []sourcedData) ([]sourced, error) {
 		if err != nil || len(dos) != 1 {
 			return nil, fmt.Errorf("%w: thaw %s's %s: %v", ErrBadFrozen, d.Source.Holder, d.Source.Status, err)
 		}
-		out = append(out, sourced{Holder: d.Source.Holder, Status: d.Source.Status, Link: d.Source.Link, Do: dos[0]})
+		one := sourced{Holder: d.Source.Holder, Status: d.Source.Status, Link: d.Source.Link, Do: dos[0]}
+		if d.From != "" {
+			from, err := status.ParseOrigin(d.From)
+			if err != nil {
+				return nil, fmt.Errorf("%w: thaw %s's %s: its origin %q: %w", ErrBadFrozen, d.Source.Holder, d.Source.Status, d.From, err)
+			}
+			one.From = from
+		}
+		out = append(out, one)
 	}
 	return out, nil
 }

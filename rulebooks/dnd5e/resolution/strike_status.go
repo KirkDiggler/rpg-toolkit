@@ -102,6 +102,8 @@ type frozenStrikeStatus struct {
 	Test        *pendingTest                       `json:"test"`
 	Blow        *pendingBlow                       `json:"blow,omitempty"`
 	Save        *openTest                          `json:"save,omitempty"`
+	Landing     *pendingBlow                       `json:"landing,omitempty"`
+	HP          int                                `json:"hp,omitempty"`
 	Primary     int                                `json:"primary"`
 	Outcome     StrikeOutcome                      `json:"outcome"`
 	Cost        *Cost                              `json:"cost,omitempty"`
@@ -119,11 +121,20 @@ type statusStrike struct {
 	// save is the target's save against what the hit gives, once asked
 	// ([strikeOnHitSave]).
 	save *openTest
+	// landing and hp are the blow pending at the target's dropped_to_zero
+	// and its hit points before it ([strikeDropped]).
+	landing *pendingBlow
+	hp      int
 
 	// frozen and answer are a resumed strike's frozen half and the answer
 	// it came back with.
 	frozen *frozenStrikeStatus
 	answer Answer
+	// gateFrom is how many saves this call had told when the strike's
+	// hearings before its die began, or last joined: a save told since
+	// then gated the swing ([Participants.gateSaves]). It is this call's
+	// alone and is never frozen.
+	gateFrom int
 }
 
 // perCallShape marks the strike as running on the call's path
@@ -145,6 +156,10 @@ func resumeStrikeStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 	}
 	if frozen.Test == nil || frozen.Courier == nil {
 		return nil, fmt.Errorf("%w: a strike frozen with no test or no courier", ErrBadFrozen)
+	}
+	if (frozen.Phase == strikeDropped) != (frozen.Landing != nil) {
+		return nil, fmt.Errorf("%w: a strike frozen at %q with a pending blow, or at its target's dropped_to_zero without one",
+			ErrBadFrozen, frozen.Phase)
 	}
 	m := newStrikeMachine(&StrikeInput{
 		AttackerID:  frozen.AttackerID,
@@ -183,7 +198,7 @@ func (m *strikeMachine) statusStart(ctx context.Context, cast *Participants) (St
 	c.chooser = m.in.Chooser
 	c.useRoller(m.in.Roller)
 	if m.status == nil {
-		m.status = &statusStrike{phase: strikeDeclares, primary: -1}
+		m.status = &statusStrike{phase: strikeDeclares, primary: -1, gateFrom: len(cast.saved)}
 		return Gather{name: "attack, heard", run: m.statusRun}, nil
 	}
 	return Gather{name: "attack, resumed", run: m.statusResume}, nil
@@ -196,8 +211,9 @@ func (m *strikeMachine) statusResume(ctx context.Context, bus events.EventBus) (
 	frozen := m.status.frozen
 	st := m.status
 	st.phase, st.other, st.pending, st.blow, st.primary = frozen.Phase, frozen.Other, frozen.Test, frozen.Blow, frozen.Primary
-	st.save = frozen.Save
+	st.save, st.landing, st.hp = frozen.Save, frozen.Landing, frozen.HP
 	st.frozen = nil
+	st.gateFrom = len(m.cast.saved)
 	m.outcome = frozen.Outcome
 	if st.answer.Taken() {
 		if err := payAtTheDoor(ctx, frozen.Cost, m.cast); err != nil {
@@ -206,6 +222,17 @@ func (m *strikeMachine) statusResume(ctx context.Context, bus events.EventBus) (
 	}
 	if st.phase == strikeOnHitSave {
 		return m.statusResumeOnHit(ctx, frozen.Courier)
+	}
+	if st.phase == strikeDropped {
+		return m.statusResumeDropped(ctx, frozen.Courier)
+	}
+	if st.phase == strikeHurt {
+		// The blow landed before the pause and is on the outcome; the
+		// hurt hearing is carried on, then what the hit gives.
+		if _, err := m.cast.courier.resume(ctx, frozen.Courier, st.answer); err != nil {
+			return m.statusPaused(err)
+		}
+		return m.nextCondition(0)
 	}
 	joined, err := m.cast.courier.resume(ctx, frozen.Courier, st.answer)
 	if err != nil {
@@ -371,6 +398,9 @@ func (m *strikeMachine) statusAbsorb(ctx context.Context, bus events.EventBus, a
 		if err := st.pending.join(answers, phaseBeforeDie); err != nil {
 			return nil, err
 		}
+		// A save told in a hearing before the die decided whether the
+		// swing was made.
+		st.gateFrom = m.cast.gateSaves(st.gateFrom)
 		if st.pending.Stopped != nil {
 			return m.statusStopped(*st.pending.Stopped), nil
 		}
@@ -523,6 +553,7 @@ func (m *strikeMachine) statusStopped(by heldSource) Step {
 	if saved := c.lastSave(by, m.in.AttackerID); saved != nil {
 		ward.Ability = saved.Ability
 		ward.Save = savingThrowOf(saved.Test)
+		m.cast.wardSaveTold(m.in.AttackerID, status.RefOf(by.Status).String())
 	}
 	m.outcome = StrikeOutcome{AttackerID: m.in.AttackerID, TargetID: m.in.TargetID, Warded: ward}
 	return Done{Outcome: m.reported()}
@@ -536,6 +567,7 @@ func savingThrowOf(t *pendingTest) *saves.SavingThrowResult {
 	return &saves.SavingThrowResult{
 		Roll: t.Die.Face, Total: t.Die.Total, DC: t.Against, Success: t.passed(),
 		IsNat1: t.Die.Face == 1, IsNat20: t.Die.Face == 20,
+		Calculation: dnd5eEvents.CloneRollCalculation(t.Die.Calc),
 	}
 }
 
@@ -614,6 +646,7 @@ func (m *strikeMachine) statusPaused(err error) (Step, error) {
 		AttackerID: m.in.AttackerID, TargetID: m.in.TargetID, Definition: m.in.Definition.Clone(),
 		Opportunity: m.in.Opportunity, Imposed: m.in.Imposed,
 		Phase: st.phase, Other: st.other, Test: st.pending, Blow: st.blow, Primary: st.primary, Save: st.save,
+		Landing: st.landing, HP: st.hp,
 		Outcome: m.outcome, Cost: stop.cost, Courier: f,
 	})
 	if err != nil {

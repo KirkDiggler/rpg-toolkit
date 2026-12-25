@@ -43,7 +43,9 @@ func (s *CastStatusTestSuite) strikeTheCleric(party []Participant, faces ...int)
 // TestAFailedConcentrationSaveIsABreakInTheRecord: the blow's concentration
 // save fails; the break names the cleric, Bless, "damage", the failed save,
 // and the hero's blessing that came off. The save is told on the break, not
-// on Saved as well; the generic ended rows keep the statuses' own reason.
+// on Saved as well; the generic ended row of the blessing says
+// concentration_broken (concentrating's lets-go), and the hold is told as
+// its break alone.
 func (s *CastStatusTestSuite) TestAFailedConcentrationSaveIsABreakInTheRecord() {
 	out := s.strikeTheCleric(s.blessed(), 18, 1, 3, 1)
 
@@ -62,8 +64,10 @@ func (s *CastStatusTestSuite) TestAFailedConcentrationSaveIsABreakInTheRecord() 
 	s.Equal(ref("blessed"), broke.Removed[0].Address.ConditionRef)
 	s.Equal("damage", broke.Removed[0].Reason)
 	s.Empty(out.Saved, "the concentration save is told once, on its break")
-	s.Contains(endedReasons(out), [3]string{courierClericID, ref(status.ConcentratingID), string(status.ReasonDamaged)},
-		"the generic ended row keeps the statuses' reason")
+	s.Contains(endedReasons(out), [3]string{heroID, ref("blessed"), string(status.ReasonConcentrationBroken)},
+		"the generic ended row of what came off says the concentration broke")
+	s.NotContains(endedReasons(out), [3]string{courierClericID, ref(status.ConcentratingID), string(status.ReasonDamaged)},
+		"the hold is told once, as its break")
 }
 
 // TestAMadeConcentrationSaveIsACheckInTheRecord: the save is made; the
@@ -83,7 +87,7 @@ func (s *CastStatusTestSuite) TestAMadeConcentrationSaveIsACheckInTheRecord() {
 
 // TestARestEndsTheHoldWithTheRestsWord: a long rest ends the spell's
 // lasting (rested), which ends the hold through its link; the break says
-// "rest", the word the legacy rest's breaks carry, with no save.
+// "rested", the word the statuses the rest ended are told, with no save.
 func (s *CastStatusTestSuite) TestARestEndsTheHoldWithTheRestsWord() {
 	party := s.blessed()
 	out, err := LongRest(s.ctx, &LongRestInput{Character: party[2].Character, Others: party[:2], Game: s.scenes.game})
@@ -91,7 +95,7 @@ func (s *CastStatusTestSuite) TestARestEndsTheHoldWithTheRestsWord() {
 	s.Require().Len(out.ConcentrationBreaks, 1)
 	broke := out.ConcentrationBreaks[0]
 	s.Equal(blessIdentity(), broke.Spell)
-	s.Equal("rest", broke.Reason)
+	s.Equal("rested", broke.Reason, "the word the statuses it ended are told")
 	s.Nil(broke.Save)
 	s.Require().Len(broke.Removed, 1)
 	s.Equal(encounter.MemberID(heroID), broke.Removed[0].Address.MemberID)

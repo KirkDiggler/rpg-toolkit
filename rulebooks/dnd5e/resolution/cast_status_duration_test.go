@@ -5,6 +5,7 @@ package resolution
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/dice"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -74,7 +75,8 @@ func (s *CastStatusTestSuite) TestABlessLastsItsCastersTurnEndsAndThenEndsEveryt
 
 	gone := s.casterTurnEnds(held, 1)
 	s.blessHeld(gone, false, "after the last turn end")
-	s.Contains(boundaryEnded(gone), [3]string{courierClericID, status.RefOf(status.SpellLastingID).String(), string(status.ReasonExpired)})
+	s.heldToldAsItsBreak(gone, string(status.ReasonExpired))
+	s.blessingsEnded(gone, status.ReasonExpired, "the spell's lasting passes its own reason to its targets")
 }
 
 func (s *CastStatusTestSuite) TestTheFightsEndEndsABless() {
@@ -84,5 +86,28 @@ func (s *CastStatusTestSuite) TestTheFightsEndEndsABless() {
 	ended, err := s.scenes.resolve(machine, s.party(out)...)
 	s.Require().NoError(err)
 	s.blessHeld(mergeWritten(out, ended), false, "after the fight's end")
-	s.Contains(boundaryEnded(ended), [3]string{courierClericID, status.RefOf(status.SpellLastingID).String(), string(status.ReasonFightEnded)})
+	s.heldToldAsItsBreak(ended, string(status.ReasonFightEnded))
+	s.blessingsEnded(ended, status.ReasonFightEnded, "the spell's lasting passes its own reason to its targets")
+}
+
+// blessingsEnded asserts the hero's and the ally's blessings ended in out,
+// each told why.
+func (s *CastStatusTestSuite) blessingsEnded(out *Output, why generic.Value, msg string) {
+	s.T().Helper()
+	for _, member := range []string{heroID, allyID} {
+		s.Contains(boundaryEnded(out), [3]string{member, ref("blessed"), string(why)}, msg)
+	}
+}
+
+// heldToldAsItsBreak asserts the cleric's hold on Bless ended in out and is
+// told once, as its break: neither the spell's lasting nor the cleric's
+// concentrating is a row of the boundary's Ended as well.
+func (s *CastStatusTestSuite) heldToldAsItsBreak(out *Output, why string) {
+	s.T().Helper()
+	s.Require().Len(out.ConcentrationBreaks, 1)
+	s.Equal(encounter.MemberID(courierClericID), out.ConcentrationBreaks[0].Caster)
+	for _, id := range []string{status.SpellLastingID, status.ConcentratingID} {
+		s.NotContains(boundaryEnded(out), [3]string{courierClericID, status.RefOf(id).String(), why},
+			"the hold is told by its break, not as an ending as well")
+	}
 }

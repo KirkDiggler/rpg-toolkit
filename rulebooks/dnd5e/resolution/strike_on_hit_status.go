@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"strings"
 
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -130,7 +131,7 @@ func (m *strikeMachine) statusGiveOnHit(ctx context.Context, t *pendingTest) (St
 		contest = c.gateOutcome(m.attack.OnHitSave, t)
 		by = status.BySave
 	}
-	from := sourced{Holder: m.in.AttackerID, Status: m.in.Definition.Ref.ID}
+	from := sourced{Holder: m.in.AttackerID, Status: m.in.Definition.Ref.ID, From: status.OriginOfRef(m.sourceRef)}
 	at := courierEvent{Holder: m.in.AttackerID, Parts: m.statusParts(), Event: generic.Event{
 		Subject: status.Hit, Facts: generic.Facts{status.FacetBy: by, status.FacetAttacker: generic.Value(m.in.AttackerID)},
 	}}
@@ -140,7 +141,7 @@ func (m *strikeMachine) statusGiveOnHit(ctx context.Context, t *pendingTest) (St
 		if contest == nil || !contest.Succeeded {
 			mark := len(c.given)
 			apply := status.Apply{Status: g.ID, To: m.in.TargetID, With: maps.Clone(g.With)}
-			if _, err := c.give(ctx, from, apply, at); err != nil {
+			if _, err := c.giveOne(ctx, from, apply, at); err != nil {
 				return nil, err
 			}
 			told.Imposed = appliedStatuses(c, mark)
@@ -155,4 +156,25 @@ func (m *strikeMachine) statusGiveOnHit(ctx context.Context, t *pendingTest) (St
 		m.outcome.Conditions[first].Contest = contest
 	}
 	return Done{Outcome: m.reported()}, nil
+}
+
+// legacyOnHitCarried refuses, on the legacy path, an attack whose hit
+// gives statuses and declares nothing the legacy path gives in their
+// place (OnHit): the legacy strike cannot give a status, and a hit that
+// silently gave nothing would be a lie. It is refused by why the call is
+// on the legacy path ([ErrNoGame], or [ErrLegacyHeld] when a condition is
+// held), naming the statuses, before any die. An attack that declares
+// both (Guiding Bolt at the stable root: its glow as a condition and as a
+// status) gives its condition here, as it always has.
+func (m *strikeMachine) legacyOnHitCarried(cast *Participants) error {
+	attack := m.in.Definition.Attack
+	if attack == nil || len(attack.OnHitStatuses) == 0 || len(attack.OnHit) > 0 {
+		return nil
+	}
+	ids := make([]string, len(attack.OnHitStatuses))
+	for i, g := range attack.OnHitStatuses {
+		ids[i] = g.ID
+	}
+	return fmt.Errorf("%s's hit gives %s: %w", m.in.Definition.Name, strings.Join(ids, ", "),
+		requireShape(cast, shapeStatuses))
 }

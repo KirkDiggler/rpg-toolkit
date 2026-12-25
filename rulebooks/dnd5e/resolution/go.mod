@@ -8,8 +8,8 @@ require (
 	github.com/KirkDiggler/rpg-toolkit/events v0.6.3
 	github.com/KirkDiggler/rpg-toolkit/mechanics/effects v0.9.2-0.20261224081010-939b2e834af9
 	github.com/KirkDiggler/rpg-toolkit/mind/perception v0.4.0
-	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261224114655-7b831acfe91d
-	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.348.4-0.20261224101445-fae711cdf87e
+	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.325.2-0.20261225051619-8bd8355cc65a
+	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.348.4-0.20261225044817-822432dde840
 	github.com/KirkDiggler/rpg-toolkit/tools/spatial v0.17.0
 	github.com/stretchr/testify v1.11.1
 )

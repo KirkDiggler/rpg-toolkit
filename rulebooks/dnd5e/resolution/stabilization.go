@@ -73,7 +73,7 @@ func StabilizationTargets(ctx context.Context, input *StabilizationTargetsInput)
 		if !ok {
 			continue
 		}
-		sheet, err := character.Load(ctx, data)
+		sheet, err := loadCharacterIn(ctx, data, input.Game)
 		if err != nil {
 			return nil, err
 		}

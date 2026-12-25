@@ -15,6 +15,7 @@ import (
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -28,17 +29,89 @@ import (
 // StatusAct is one act a held status's step asked for, for the host to carry
 // out or, for a heal, done already: who holds the status that did it, the
 // status, and the act — [WhenGivenDone] as a giving reports its own acts
-// (ForCaller for every act but a heal), or a move described.
+// (ForCaller for every act but a heal), a move described, or an offer taken.
 type StatusAct struct {
 	// Holder is who holds the status that acted.
 	Holder string
 	// Status is the status's name.
 	Status string
 	// Done is the act, as a giving's acts are reported. Its Kind is empty
-	// for a move.
+	// for a move, an offer taken and damage dealt.
 	Done WhenGivenDone
 	// Move is the move described, for a move step; nil otherwise.
 	Move *MoveDirective
+	// Taken is the status's offer its chooser took, for an offer answered
+	// yes; nil otherwise. A declined offer, and one passed over (unpayable,
+	// or past the DC), is no act.
+	Taken *TakenOffer
+	// Damage is the damage the status's own step dealt
+	// ([status.DealDamage]), for a damage step; nil otherwise. It is the
+	// row the encounter records for damage taken: Kind
+	// [encounter.ResultDamageApplied], Target who took it, Ref and Name
+	// the status's ref and title (Holder is whose), DamageType, Amount
+	// applied and Requested, hit points Before and After, and the
+	// Calculation that explains it. It follows, in [Output.Acts], the
+	// taking that caused it, when one did and was heard in the same call;
+	// a save the step waited on is told between ([SaveToTell]).
+	Damage *encounter.ActivationResult
+	// Continues is the taking this act carries on, when that taking was
+	// told in an earlier call: the act lands at the resume of a pause
+	// made after the offer was taken (Wrath of the Storm's damage, once
+	// the attacker's die on its save is answered). The act is a result
+	// of that already told taking, not a new use; nil when the taking,
+	// if any, is told in this call.
+	Continues *ContinuedTaking
+	// ConcentrationChecks and ConcentrationBreaks are the concentration
+	// this act's damage tested and ended: the checks made and the holds
+	// broken when its target heard the hurt (the attacker's concentration
+	// broken by Wrath of the Storm's lightning). They are told with the
+	// act, after its damage, as an activation tells its own
+	// ([encounter.RecordActivationInput]), and never on
+	// [Output.ConcentrationChecks] or [Output.ConcentrationBreaks] too.
+	// Empty for every other act, and when the damage tested nobody.
+	ConcentrationChecks []encounter.ConcentrationCheck
+	ConcentrationBreaks []encounter.ConcentrationBreak
+}
+
+// ContinuedTaking names a taking told in an earlier call that an act
+// carries on ([StatusAct.Continues]): the status that made the offer,
+// whose it is, and the taking as it was told.
+type ContinuedTaking struct {
+	// Holder is who holds the offering status; Status its name.
+	Holder string
+	Status string
+	// Taken is the taking as it was told: who took it, the choice, whom
+	// it acts on and what it cost.
+	Taken TakenOffer
+}
+
+// TakenOffer is a status's offer its chooser took ([status.Offer] answered
+// yes): the reactor's use, told as its own beat, as the legacy path told a
+// reaction's activation. It is recorded once, where the answer is heard:
+// on the immediate take (a chooser answering inside the call) and on the
+// resume of a pause alike, never both. It is told to the audience of the
+// moment it answers, with the beat it rides.
+type TakenOffer struct {
+	// By is who took it: the chooser the offer was put to.
+	By string
+	// Ref is the offering status's ref; Name its title.
+	Ref  string
+	Name string
+	// For is the choice taken: the offer's For ("wrath of the storm:
+	// lightning"), the option a chooser names among several.
+	For string
+	// Target is whom the yes acts on: the first step the offering status
+	// answers the yes with that names a creature (Wrath of the Storm's save
+	// asked of the attacker), as the event that made the offer names it.
+	// Empty when the yes names nobody (Warding Flare's disadvantage).
+	Target string
+	// Label is what the choice is called ("Lightning"): the offer's Label
+	// as the root gives it, or For when it has none.
+	Label string
+	// Spent is what taking it cost, as the offer states it: the turn's
+	// economy under [status.TurnCost] (a reaction) and what the held
+	// statuses paid (a use of the offering status's pool).
+	Spent generic.Cost
 }
 
 // carry carries steps, done by the held status from, as one hearing under
@@ -53,7 +126,7 @@ func (c *courier) carry(ctx context.Context, from heldSource, steps []status.Do,
 	}
 	remaining := make([]sourced, 0, len(steps))
 	for _, d := range steps {
-		remaining = append(remaining, sourced{Holder: from.Holder, Status: from.Status, Link: from.Link, Do: d})
+		remaining = append(remaining, sourced{Holder: from.Holder, Status: from.Status, Link: from.Link, Do: d, From: c.originOf(from.Holder, from.Status)})
 	}
 	return c.run(ctx, &courierFrame{Event: at, Remaining: remaining})
 }
@@ -98,7 +171,7 @@ func (c *courier) top() *courierFrame {
 func (c *courier) step(ctx context.Context, s sourced, at courierEvent) ([]sourced, error) {
 	switch d := s.Do.(type) {
 	case status.Apply:
-		return c.give(ctx, s, d, at)
+		return c.giveOne(ctx, s, d, at)
 	case status.End:
 		return c.end(ctx, s, d, at)
 	case status.AskSave:
@@ -115,12 +188,7 @@ func (c *courier) step(ctx context.Context, s sourced, at courierEvent) ([]sourc
 			return c.makeAttack(ctx, s.source(), d, to)
 		}, c.makeAttack == nil)
 	case status.DealDamage:
-		return c.hooked(ctx, s, at, d.To, "deal_damage", func(to string) ([]sourced, error) {
-			if c.dealDamage == nil {
-				return nil, nil
-			}
-			return c.dealDamage(ctx, s.source(), d, to)
-		}, c.dealDamage == nil)
+		return c.dealDamageStep(ctx, s, d, at)
 	case status.Count:
 		return nil, c.count(s, d, at)
 	case status.Show, status.Pass, status.Relocate, status.Heal, status.Move:
@@ -174,7 +242,8 @@ func (c *courier) spend(s sourced, at courierEvent) error {
 
 // resolveTo is who a step's To names: "holder" (or nothing) the holder;
 // "everyone" every participant; a part of the happening its members; a
-// participant's id that participant (a "$giver" hole filled).
+// participant's id that participant (a "$giver" hole filled), or a place's
+// id that place (a cast giving its place its status).
 //
 // Errors: a name that is none of these ([ErrBadStep]).
 func (c *courier) resolveTo(s sourced, to string, parts map[string][]string) ([]string, error) {
@@ -187,7 +256,7 @@ func (c *courier) resolveTo(s sourced, to string, parts map[string][]string) ([]
 	if who, ok := parts[to]; ok {
 		return slices.Clone(who), nil
 	}
-	if slices.Contains(c.cast.order, to) {
+	if slices.Contains(c.cast.order, to) || c.isPlace(to) {
 		return []string{to}, nil
 	}
 	return nil, fmt.Errorf("%w: %s's %s names %q, who is not here", ErrBadStep, s.Holder, s.Status, to)
@@ -198,7 +267,8 @@ func (c *courier) resolveTo(s sourced, to string, parts map[string][]string) ([]
 // answers records the giving as stopped and Given is never heard, so a
 // recast ending (a first ward) does not fire for a giving that does not
 // land. Otherwise the recipient hears Given, then the game
-// gives the status ("giver" filled with s's holder unless With says), with
+// gives the status ("giver" filled with s's holder and "from" with s's
+// origin, [sourced.From], unless With says), with
 // step's link, and the recipient takes it. What the statuses it replaced
 // did as they ended and what it does on taken are carried with the
 // recipient as holder; every status that ended is recorded and its link
@@ -233,10 +303,12 @@ func (c *courier) give(ctx context.Context, s sourced, step status.Apply, at cou
 		if _, err := c.sealedHear(ctx, given); err != nil {
 			return nil, err
 		}
+		gone := len(c.gone)
 		more, err := c.take(ctx, s, step, to, at.Parts)
 		if err != nil {
 			return nil, err
 		}
+		c.renew(to, step.Status, gone)
 		out = append(out, more...)
 	}
 	return out, nil
@@ -261,6 +333,10 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	if _, said := with[status.GiverHole]; !said {
 		with[status.GiverHole] = s.Holder
 	}
+	giver, _ := with[status.GiverHole].(string)
+	if _, said := with[status.FromHole]; !said && !s.From.IsZero() {
+		with[status.FromHole] = s.From.String()
+	}
 	given, err := c.game.Give(&status.GiveInput{ID: step.Status, With: with})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s's %s gives %s to %s: %w", ErrGivingRefused, s.Holder, s.Status, step.Status, to, err)
@@ -269,7 +345,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	st.Link = step.Link
 	before := c.heldBy(to)
 	if st.Again == generic.Ignore && slices.ContainsFunc(before, func(h status.Status) bool { return h.Name == st.Name }) {
-		c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: s.Holder, Link: step.Link})
+		c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: giver, Link: step.Link})
 		return nil, nil
 	}
 	// Mark what is held by its place among what stays (a replaced status
@@ -314,14 +390,14 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	}
 	spoke = append(spoke, rest...)
 	numbers := statusHolderNumbers(c.cast, to)
-	answers, steps, err := fillSpoken(to, generic.Event{Subject: generic.Taken, Numbers: numbers}, spoke)
+	answers, steps, err := c.fillSpoken(to, generic.Event{Subject: generic.Taken, Numbers: numbers}, spoke)
 	if err != nil {
 		return nil, err
 	}
 	_ = answers // nothing is pending on a giving: an answer to taken has no place to join
 	c.held[to] = unmarkHeld(after)
 	c.recordGone(to, append(slices.Clone(before), st), gone)
-	c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: s.Holder, Link: step.Link})
+	c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: giver, Link: step.Link})
 	if err := c.linkEnded(ctx, to, gone, parts); err != nil {
 		return nil, err
 	}
@@ -329,9 +405,16 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 }
 
 // end ends what step names (a status, a link, or both) on each it names,
-// with the reason Ended. What they do as they end is carried with each
-// holder as holder; every one is recorded and its link told. It returns
-// what those steps' results brought back.
+// with the reason the step says ([status.End.Reason]): its own Why
+// (concentrating's concentration_broken, a kept record's let_go), or,
+// for [status.WhyAsEnded], the reason the status that carries it ended
+// with ([courier.endingWhy]): a lasting spell that ran out ends its
+// targets expired, one a rest ended ends them rested. A step naming none
+// ends them Ended. Every holder the step reaches is ended before any of
+// them is heard: then, holder by holder, its link is told and what its
+// statuses do as they end is carried with it as holder. Every one is
+// recorded. It returns what
+// those steps' results brought back.
 //
 // Errors: an End naming neither a status nor a link ([ErrBadStep]);
 // [ErrStepLimit].
@@ -343,37 +426,62 @@ func (c *courier) end(ctx context.Context, s sourced, step status.End, at courie
 	if err != nil {
 		return nil, err
 	}
+	if step.To == "everyone" {
+		// An ending aimed at everyone reaches the places too: a keeper
+		// letting go of its link ends a cast's place under it.
+		whom = c.holders()
+	}
 	if err := c.spend(s, at); err != nil {
 		return nil, err
 	}
 	match := func(h status.Status) bool {
 		return (step.Status == "" || h.Name == step.Status) && (step.Link == "" || h.Link == step.Link)
 	}
-	var out []sourced
+	ended, givenBy := c.endingWhy(s)
+	why := step.Reason(ended)
+	// Everything the step names ends first, on every holder it reaches;
+	// only then does what each does as it ends run. A keeper ending
+	// under the step (a lasting spell's concentrating) cannot reach the
+	// step's other targets with its own reason before the step does.
+	type ending struct {
+		to    string
+		gone  []generic.Gone
+		ends  generic.Event
+		steps []sourced
+	}
+	var endings []ending
 	for _, to := range whom {
 		before := c.heldBy(to)
 		var spoke []spoken
 		for _, h := range before {
 			if match(h) {
-				last, _, _ := status.Held{h}.Leave(func(status.Status) bool { return true }, generic.Ended)
-				spoke = append(spoke, spoken{status: h, dos: last, why: generic.Ended})
+				last, _, _ := status.Held{h}.Leave(func(status.Status) bool { return true }, why)
+				spoke = append(spoke, spoken{status: h, dos: last, why: why})
 			}
 		}
 		if len(spoke) == 0 {
 			continue
 		}
-		_, after, gone := before.Leave(match, generic.Ended)
-		ends := generic.Event{Subject: generic.Ends, Facts: generic.Facts{generic.Reason: generic.Ended}, Numbers: statusHolderNumbers(c.cast, to)}
-		_, steps, err := fillSpoken(to, ends, spoke)
+		_, after, gone := before.Leave(match, why)
+		ends := generic.Event{Subject: generic.Ends, Facts: generic.Facts{generic.Reason: why}, Numbers: statusHolderNumbers(c.cast, to)}
+		_, steps, err := c.fillSpoken(to, ends, spoke)
 		if err != nil {
 			return nil, err
 		}
 		c.held[to] = after
+		mark := len(c.gone)
 		c.recordGone(to, before, gone)
-		if err := c.linkEnded(ctx, to, gone, at.Parts); err != nil {
+		for i := mark; i < len(c.gone); i++ {
+			c.gone[i].GivenBy = givenBy
+		}
+		endings = append(endings, ending{to: to, gone: gone, ends: ends, steps: steps})
+	}
+	var out []sourced
+	for _, e := range endings {
+		if err := c.linkEnded(ctx, e.to, e.gone, at.Parts); err != nil {
 			return nil, err
 		}
-		more, err := c.run(ctx, &courierFrame{Event: courierEvent{Holder: to, Event: ends, Parts: at.Parts}, Remaining: steps})
+		more, err := c.run(ctx, &courierFrame{Event: courierEvent{Holder: e.to, Event: e.ends, Parts: at.Parts}, Remaining: e.steps})
 		if err != nil {
 			return nil, err
 		}
@@ -382,66 +490,64 @@ func (c *courier) end(ctx context.Context, s sourced, step status.End, at courie
 	return out, nil
 }
 
+// endingWhy is why s's status is ending, when the End s carries runs
+// because it is: it has ended in this call (it is recorded gone) and is
+// no longer held. Otherwise, an End an effect carries, it is empty: no
+// ending to pass on ([status.End.Reason]).
+//
+// With the reason comes the giving that ended it, when a giving did
+// ([goneRecord.GivenBy]): what it ends is told "given_<status>" as it is.
+// A group's record ([status.GroupOf]) replaced by a giving of another of
+// its group ends what it kept [status.ReasonRecast], not with the restart word replaced: the
+// old status did not start over, another took its place.
+func (c *courier) endingWhy(s sourced) (generic.Value, string) {
+	for _, h := range c.heldBy(s.Holder) {
+		if h.Name == s.Status && h.Link == s.Link {
+			return "", ""
+		}
+	}
+	for i := len(c.gone) - 1; i >= 0; i-- {
+		g := c.gone[i]
+		if g.Holder == s.Holder && g.Gone.Status == s.Status && g.Gone.Link == s.Link {
+			if _, group := status.GroupOf(s.Status); group && g.Gone.Why == generic.Replaced {
+				return status.ReasonRecast, ""
+			}
+			return g.Gone.Why, g.GivenBy
+		}
+	}
+	return "", ""
+}
+
 // askSave has each step names make a saving throw: the saver hears Save,
 // its d20 is thrown with its sheet's save modifier ([courier.rollTest]),
 // it hears Rolled, and the total is held against the DC (any AutoFail
 // fails it). The result is fired back at the status that asked, with the
-// saver as the part "saver", and what it answers is returned. The saver's
-// hearings cannot pause.
+// saver as the part "saver". What it answers joins the hearing carrying
+// the step, and nothing is returned.
+//
+// The save is held on that hearing's frame while it is thrown
+// ([statusSave]), so it pauses like a door's: an offer on it that no
+// chooser answers stops the call, the frame is frozen with the save where
+// it stands, and the resume carries it on ([courier.resumeSave]). Inside a
+// hearing that cannot pause, the offer is passed over ([PassedOffer]).
 //
 // Errors: [ErrStepLimit]; an ability the rulebook does not have
 // ([ErrBadStep]); an answer out of place ([ErrAnswerOutOfPlace]); the
-// roller's.
+// roller's; [courierPaused].
 func (c *courier) askSave(ctx context.Context, s sourced, step status.AskSave, at courierEvent) ([]sourced, error) {
-	ability, err := abilities.GetByID(string(step.Ability))
-	if err != nil {
+	if _, err := abilities.GetByID(string(step.Ability)); err != nil {
 		return nil, fmt.Errorf("%w: %s's %s asks a save of %q: %w", ErrBadStep, s.Holder, s.Status, step.Ability, err)
 	}
 	whom, err := c.resolveTo(s, step.To, at.Parts)
 	if err != nil {
 		return nil, err
 	}
-	var out []sourced
-	for _, saver := range whom {
-		if err := c.spend(s, at); err != nil {
-			return nil, err
-		}
-		passed, err := c.save(ctx, s, saver, ability, step.DC, at.Parts)
-		if err != nil {
-			return nil, err
-		}
-		parts := maps.Clone(at.Parts)
-		if parts == nil {
-			parts = map[string][]string{}
-		}
-		parts["saver"] = []string{saver}
-		back, err := c.fireBack(ctx, s.source(), generic.Event{Subject: status.SaveResult, Facts: generic.Facts{
-			status.FacetSave: pick(passed, status.Passed, status.Failed), status.FacetFor: step.For,
-		}}, parts)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, back...)
+	frame := c.top()
+	if frame == nil {
+		return nil, fmt.Errorf("%w: %s's %s asks a save outside a hearing", ErrBadStep, s.Holder, s.Status)
 	}
-	return out, nil
-}
-
-// save is one saving throw saver makes against dc for the status s, thrown
-// as a door's is ([courier.throwTest]) with the die named by s. The throw is
-// recorded there: kept for the strike's ward ([courier.lastSave]) and told
-// on the interaction's Saved (or a boundary's), once and in roll order.
-func (c *courier) save(ctx context.Context, s sourced, saver string, ability abilities.Ability, dc int,
-	parts map[string][]string,
-) (bool, error) {
-	by := s.source()
-	t, err := c.throwSave(ctx, &doorSave{
-		Saver: saver, Ability: ability, DC: dc, Parts: parts, By: &by,
-		Source: dnd5eEvents.RollSource{Ref: status.RefOf(s.Status), Name: c.titleOf(by), SourceID: saver},
-	})
-	if err != nil {
-		return false, err
-	}
-	return t.passed(), nil
+	frame.Save = &statusSave{Step: s, Savers: whom}
+	return nil, c.carrySave(ctx, frame)
 }
 
 // savedThrow is one saving throw a step asked for: the status that asked,
@@ -451,6 +557,10 @@ type savedThrow struct {
 	Saver   string
 	Ability abilities.Ability
 	Test    *pendingTest
+	// act is one past the index in the call's acts of the status damage
+	// whose hurt asked this save, told with that act
+	// ([StatusAct.ConcentrationChecks]); 0 when no act caused it.
+	act int
 }
 
 // lastSave is the last saving throw by's status asked of saver in this
@@ -518,6 +628,12 @@ func (c *courier) act(ctx context.Context, s sourced) error {
 	case status.Relocate:
 		act.Done = WhenGivenDone{Kind: status.WhenGivenRelocate, Text: d.To, ForCaller: true}
 	case status.Heal:
+		// The sheet caps the heal at its maximum over the statuses it holds,
+		// so it holds the one just taken first (Feasted's raise is room to
+		// heal into).
+		if err := c.writeHeld(c.cast, s.Holder); err != nil {
+			return err
+		}
 		healed, err := healMember(ctx, c.bus, *status.RefOf(s.Status), c.titleOf(s.source()), s.Holder, s.Holder, d.Amount)
 		if err != nil {
 			return fmt.Errorf("%s's %s heals: %w", s.Holder, s.Status, err)

@@ -16,6 +16,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // SaveRollInput is one character or monster rolling a saving throw for its
@@ -38,6 +39,17 @@ type SaveRollInput struct {
 
 	// Roller rolls the d20. REQUIRED, never defaulted (ErrNoRoller).
 	Roller dice.Roller
+
+	// Game is the game's statuses, as [CheckInput.Game]: with it and no
+	// condition held the roll is on the statuses path, where what the
+	// roller holds (a Bless another member keeps up) is heard; otherwise it
+	// runs legacy and held statuses are carried untouched.
+	Game *status.Game
+
+	// Places are the standing places' held statuses, as the host saves them
+	// ([Input.Places]): a place's status hears and ends here as a
+	// participant's does (a link that ends takes the place's status with it).
+	Places []Place
 }
 
 // SaveRollOutput is the roll and its total. There is no DC and no success:
@@ -61,6 +73,14 @@ type SaveRollOutput struct {
 
 	// DirtyMonsters is every monster sheet the roll changed.
 	DirtyMonsters []*monster.Data
+
+	// DirtyPlaces are the places whose held statuses changed
+	// ([Output.DirtyPlaces]); one now holding nothing is here with no
+	// statuses, and its area ends.
+	DirtyPlaces []Place
+	// PlacesEnded is every status a place held that ended in this call,
+	// told as the place's ([PlaceEnded]) and never as a member's ending.
+	PlacesEnded []PlaceEnded
 }
 
 // RollSave rolls a saving throw for its total, with no difficulty. It is made
@@ -85,7 +105,7 @@ func RollSave(ctx context.Context, in *SaveRollInput) (*SaveRollOutput, error) {
 	}
 
 	surf := newSurface(events.NewEventBus())
-	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, nil)
+	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game, in.Places)
 	if err != nil {
 		return nil, err
 	}
@@ -93,6 +113,9 @@ func RollSave(ctx context.Context, in *SaveRollInput) (*SaveRollOutput, error) {
 
 	// The door, once and unconditionally, as [RollSkill] calls it.
 	ctx = installTruth(ctx, nil, cast, nil)
+	if callShape(cast) == shapeStatuses {
+		return rollSaveOnStatuses(ctx, in, checker, surf)
+	}
 
 	contributions, err := describeRollContributions(cast, one.ID(), dnd5eEvents.RollKindSavingThrow)
 	if err != nil {

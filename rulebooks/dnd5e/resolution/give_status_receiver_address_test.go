@@ -137,7 +137,7 @@ func (s *GiveStatusTestSuite) TestReceiverAddressStandsOnIgnoredRepeatOrSameSetR
 		{"Members of two", []string{heroID, companionID}, true},
 	} {
 		s.Run(tc.name, func() {
-			for _, again := range []status.Again{status.AgainIgnored, status.AgainStartsOver} {
+			for _, again := range []status.Again{status.AgainRefused, status.AgainStartsOver} {
 				s.Run(string(again), func() {
 					in := s.keptParty()
 					compiled := s.partyHeals(again)
@@ -182,7 +182,7 @@ func (s *GiveStatusTestSuite) TestReceiverAddressChangedSetNamesRetainedAndNewBu
 
 func (s *GiveStatusTestSuite) TestReceiverAddressAbsentForIgnoredNewcomer() {
 	in := s.keptParty()
-	compiled := s.partyHeals(status.AgainIgnored)
+	compiled := s.partyHeals(status.AgainRefused)
 	const id = "ignored-address"
 	s.giveToParty(in, compiled, id, heroID, companionID)
 	out := s.giveToParty(in, compiled, id, wolfID)

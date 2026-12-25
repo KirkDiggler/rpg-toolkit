@@ -74,6 +74,16 @@ func TestEntriesReturnAnswersNotSheets(t *testing.T) {
 	}
 }
 
+// allowedRuntimeFields are the fields this walk does not go into, and the
+// reason each is safe anyway, keyed by the field path the walk reports.
+var allowedRuntimeFields = map[string]string{
+	// monster.Data's game to read its statuses in (monster.Data.ReadStatusesIn):
+	// unexported, so a caller can neither read it nor encode it (JSON skips
+	// it), runtime only and never set on a sheet this package hands back —
+	// a dirty monster is its sheet's ToData, which does not carry it.
+	"DirtyMonsters.statusGame": "runtime only, unexported, never serialized",
+}
+
 // allowedInterfaceFields are the interface-typed fields this walk may not see
 // through, and the reason each is safe anyway. Keyed by the field path the walk
 // reports.
@@ -111,6 +121,7 @@ var allowedInterfaceFields = map[string]string{
 	"Actions.Attack.OnHitStatuses.With":                      "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"Actions.Cast.Attack.OnHitStatuses.With":                 "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"Actions.Cast.Effects.Status.With":                       "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"Actions.Cast.Area.Place.Status.With":                    "a cast place's status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"Actions.Cast.Effects.WithByOption":                      "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"Actions.Cast.Concentrating.With":                        "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"Actions.Cast.Lasting.With":                              "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
@@ -118,6 +129,7 @@ var allowedInterfaceFields = map[string]string{
 	"DirtyMonsters.Actions.Attack.OnHitStatuses.With":        "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"DirtyMonsters.Actions.Cast.Attack.OnHitStatuses.With":   "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"DirtyMonsters.Actions.Cast.Effects.Status.With":         "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyMonsters.Actions.Cast.Area.Place.Status.With":      "a cast place's status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"DirtyMonsters.Actions.Cast.Effects.WithByOption":        "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"DirtyMonsters.Actions.Cast.Concentrating.With":          "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
 	"DirtyMonsters.Actions.Cast.Lasting.With":                "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
@@ -142,6 +154,7 @@ var allowedInterfaceFields = map[string]string{
 	// Reached through a dirty RECORD going back to be persisted.
 	"DirtyCharacters.Statuses.With": "status hole values as JSON decodes them; a record, not an answer",
 	"DirtyMonsters.Statuses.With":   "status hole values as JSON decodes them; a record, not an answer",
+	"DirtyPlaces.Statuses.With":     "status hole values as JSON decodes them; a place's record, not an answer",
 
 	"Unreadable.Reason": "refusal causes are prose, built only from attachAll's error",
 
@@ -343,7 +356,11 @@ func serializableTypesIn(t reflect.Type, onPath map[reflect.Type]bool, path []st
 		var found []string
 		for i := 0; i < t.NumField(); i++ {
 			field := t.Field(i)
-			found = append(found, serializableTypesIn(field.Type, onPath, append(path, field.Name))...)
+			at := append(path, field.Name)
+			if _, ok := allowedRuntimeFields[pathOf(at)]; ok {
+				continue
+			}
+			found = append(found, serializableTypesIn(field.Type, onPath, at)...)
 		}
 
 		return found

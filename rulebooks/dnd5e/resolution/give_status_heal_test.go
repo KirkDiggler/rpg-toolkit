@@ -19,11 +19,11 @@ import (
 // A status in an author's words that heals 2 once, when given, and otherwise
 // grants advantage on Charisma checks until the run ends.
 const fedWords = `{"name":"Fed","changes":[{"advantage":"checks","when":{"ability":"charisma"}}],` +
-	`"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+	`"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 
 // The same, and it also raises the holder's maximum hit points by 2.
 const feastedWords = `{"name":"Feasted","changes":[{"max_hit_points":2}],` +
-	`"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+	`"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 
 // compileStatus compiles a status the way the session does before giving it.
 func (s *GiveStatusTestSuite) compileStatus(id, words string) *status.CompileOutput {

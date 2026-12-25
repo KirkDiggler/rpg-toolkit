@@ -266,12 +266,12 @@ func (s *GiveStatusTestSuite) TestPartyStatusNotKeptByGiverIsRefused() {
 }
 
 func (s *GiveStatusTestSuite) partyHeals(again status.Again) *status.CompileOutput {
-	words := strings.Replace(keptWords, `"again":"ignored"`, `"when_given":[{"heal":2},"fade_out",{"words":"Take heart."},"fade_in"],"again":"`+string(again)+`"`, 1)
+	words := strings.Replace(keptWords, `"again":"refused"`, `"when_given":[{"heal":2},"fade_out",{"words":"Take heart."},"fade_in"],"again":"`+string(again)+`"`, 1)
 	return s.keptStatus(words)
 }
 
 func (s *GiveStatusTestSuite) TestPartyAgainAnswersAndActsPerReceiverInRequestOrder() {
-	for _, mode := range []status.Again{status.AgainIgnored, status.AgainStartsOver} {
+	for _, mode := range []status.Again{status.AgainRefused, status.AgainStartsOver} {
 		s.Run(string(mode), func() {
 			in := s.keptParty()
 			s.partySheet(in, heroID).HitPoints = 8
@@ -370,7 +370,7 @@ func (s *GiveStatusTestSuite) TestPartyRefusesWholeForMissingKeeperOrIneligibleR
 }
 
 func (s *GiveStatusTestSuite) TestPartyIgnoresSameIDWhileTheGivingStands() {
-	compiled := s.partyHeals(status.AgainIgnored)
+	compiled := s.partyHeals(status.AgainRefused)
 	const id = "party-ignored"
 	s.Run("newcomer stays out after a fresh group give", func() {
 		in := s.keptParty()

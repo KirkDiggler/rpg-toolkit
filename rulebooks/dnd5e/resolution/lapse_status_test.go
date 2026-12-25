@@ -15,7 +15,7 @@ import (
 func (s *GiveStatusTestSuite) lapseHeld() json.RawMessage {
 	out, err := status.Compile(&status.CompileInput{
 		ID:     "held",
-		Status: json.RawMessage(`{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`),
+		Status: json.RawMessage(`{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`),
 		Until:  &status.Until{Rounds: 3},
 	})
 	s.Require().NoError(err)

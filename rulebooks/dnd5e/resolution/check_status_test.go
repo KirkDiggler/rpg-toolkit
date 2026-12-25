@@ -298,3 +298,76 @@ func (s *CheckCourierTestSuite) TestAGuidancePauseShowsItsArithmeticAndTheTakeAd
 	s.Equal(4, got[2].Dice.DieSize)
 	s.Equal(ask.Total+2, taken.Calculation.Total)
 }
+
+// takenOn is every offer a check tells as taken, as who took which status.
+func takenOn(out *CheckOutput) [][2]string {
+	var taken [][2]string
+	for _, act := range out.Acts {
+		if act.Taken != nil {
+			taken = append(taken, [2]string{act.Taken.By, act.Taken.Ref})
+		}
+	}
+	return taken
+}
+
+// TestAGuidanceTakenAtOnceIsToldOnTheCheck: a chooser inside the check
+// takes Guidance; the check's acts tell it once, with its label, and a
+// declined one tells nothing.
+func (s *CheckCourierTestSuite) TestAGuidanceTakenAtOnceIsToldOnTheCheck() {
+	out := s.perception(8, 2, status.Data{ID: "guided"})
+	s.Equal([][2]string{{heroID, status.RefOf("guided").String()}}, takenOn(out))
+	s.Equal("Guidance", out.Acts[0].Taken.Label)
+
+	declined, err := s.check(route(skills.Perception, 10), &d20Script{d20s: []int{8}, other: 2}, decliningChooser{},
+		status.Data{ID: "guided"})
+	s.Require().NoError(err)
+	s.Empty(takenOn(declined), "a declined offer is no act")
+}
+
+// TestAGuidanceTakenOnTheResumeIsToldOnceByTheResume: the paused check
+// tells no taking; the resume that hears the yes tells it, once.
+func (s *CheckCourierTestSuite) TestAGuidanceTakenOnTheResumeIsToldOnceByTheResume() {
+	paused := s.guidedPause(nil)
+	s.Empty(takenOn(paused), "nothing is taken while the offer is open")
+
+	taken, err := s.answerCheck(paused, Take(""))
+	s.Require().NoError(err)
+	s.Equal([][2]string{{heroID, status.RefOf("guided").String()}}, takenOn(taken))
+}
+
+// TestAYesHeardOnAResumeRidesTheNextPause: the hero holds Guidance and
+// Bardic Inspiration; the check pauses at the first, the resume takes it
+// and pauses again at the second (a DC of 25 the first die does not
+// reach, so the second is still asked). The taking is told on that second pause,
+// by the call that heard it, and nowhere else.
+func (s *CheckCourierTestSuite) TestAYesHeardOnAResumeRidesTheNextPause() {
+	held := func() []status.Data {
+		return []status.Data{{ID: "guided"}, {ID: "inspired", With: map[string]any{"die": "1d6"}}}
+	}
+	paused, err := s.check(route(skills.Perception, 25), &d20Script{d20s: []int{8}, other: 2}, nil, held()...)
+	s.Require().NoError(err)
+	s.Require().NotNil(paused.Posed)
+	first := paused.Posed.Ask.Offer.Ref.String()
+
+	again, err := ResumeCheck(s.h.ctx, &CheckResumeInput{
+		Pause: *paused.Posed, Answer: Take(""), Roller: &d20Script{other: 2}, Game: s.h.game,
+		Character: s.h.member(heroID, held()...).Character,
+	})
+	s.Require().NoError(err)
+	s.Require().NotNil(again.Posed, "the second offer pauses again")
+	s.Equal([][2]string{{heroID, first}}, takenOn(again), "the first yes rides the second pause")
+}
+
+// TestAStatusGrantingAdvantageIsLabelledAsTheLegacyConditionWas: Raging's
+// advantage on the hero's Athletics names Raging and the role word
+// "condition", as the legacy check's condition source carried it
+// (CheckModifierSource SourceType, the roll source's Label).
+func (s *CheckCourierTestSuite) TestAStatusGrantingAdvantageIsLabelledAsTheLegacyConditionWas() {
+	out, err := s.check(route(skills.Athletics, 10), &d20Script{d20s: []int{3, 17}}, nil, raging(""))
+	s.Require().NoError(err)
+	die := dieOf(s.T(), out.Calculation)
+	s.Require().NotNil(die.Keep)
+	s.Require().Len(die.Keep.Granted, 1)
+	s.Equal("Raging", die.Keep.Granted[0].Name)
+	s.Equal("condition", die.Keep.Granted[0].Label)
+}

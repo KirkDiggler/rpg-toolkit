@@ -80,6 +80,13 @@ type MovementInput struct {
 	// Roller rolls the reaction's attack. Required.
 	Roller dice.Roller
 
+	// Chooser answers, on the statuses path, an offer made during an
+	// opportunity attack's swing (a seated bystander's Warding Flare). One
+	// it does not answer pauses the step there, and [Resume] carries the
+	// swing and the step on. Nil takes every such offer, as a creature
+	// nobody plays does.
+	Chooser StatusChooser
+
 	// ForcedBy names the effect that is moving the mover against their will
 	// and, by doing so, suppresses the opportunity attacks this step would
 	// otherwise provoke. Nil is an ordinary walk.

@@ -43,11 +43,24 @@ type DepartInput struct {
 	// no condition held, the call is on the statuses path ([callOnStatuses]);
 	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
+
+	// Places are the standing places' held statuses, as the host saves them
+	// ([Input.Places]): a place's status hears and ends here as a
+	// participant's does (a link that ends takes the place's status with it).
+	Places []Place
 }
 
 // DepartOutput is the leaver's record and every other sheet the departure
 // changed.
 type DepartOutput struct {
+	// DirtyPlaces are the places whose held statuses changed
+	// ([Output.DirtyPlaces]); one now holding nothing is here with no
+	// statuses, and its area ends.
+	DirtyPlaces []Place
+	// PlacesEnded is every status a place held that ended in this call,
+	// told as the place's ([PlaceEnded]) and never as a member's ending.
+	PlacesEnded []PlaceEnded
+
 	// Character is the leaver's record after every held effect came off it.
 	Character *character.Data
 
@@ -123,7 +136,9 @@ func departOn(
 		return nil, err
 	}
 
-	cast, err := attachAll(ctx, surf, &attachAllInput{Participants: participants, Roller: refusingRoller{}, Game: in.Game})
+	cast, err := attachAll(ctx, surf, &attachAllInput{
+		Participants: participants, Roller: refusingRoller{}, Game: in.Game, Places: in.Places,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -190,6 +205,10 @@ func departOn(
 		}
 	}
 	out.DirtyMonsters = dirtyMonsters(cast)
+	if out.DirtyPlaces, err = dirtyPlaces(cast); err != nil {
+		return nil, err
+	}
+	out.PlacesEnded = cast.courier.placesEnded()
 
 	return out, nil
 }

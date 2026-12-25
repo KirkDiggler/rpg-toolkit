@@ -109,7 +109,7 @@ func (s *StrikeTargetHoldsTestSuite) compile(changes string, until *status.Until
 
 // compileAs is compile for a status of its own id and name.
 func (s *StrikeTargetHoldsTestSuite) compileAs(id, name, changes string, until *status.Until) *status.CompileOutput {
-	words := `{"name":"` + name + `","changes":[` + changes + `],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	words := `{"name":"` + name + `","changes":[` + changes + `],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 	compiled, err := status.Compile(&status.CompileInput{ID: id, Status: json.RawMessage(words), Until: until})
 	s.Require().NoError(err)
 

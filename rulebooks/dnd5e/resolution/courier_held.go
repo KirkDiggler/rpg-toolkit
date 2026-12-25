@@ -33,8 +33,13 @@ import (
 // (only participants that hold statuses have an entry), and carries what
 // they do ([courier.hear]).
 type courier struct {
-	game *status.Game
-	held map[string]status.Held
+	// rolled is the door's d20 test whose rolled hearing is being carried,
+	// and the frame that hearing is: an offer posed in it after another
+	// was answered is not posed once the test passes
+	// ([courier.pastTheDC]). Nil outside such a hearing.
+	rolled *rolledHearing
+	game   *status.Game
+	held   map[string]status.Held
 
 	// cast is the call's participants: their sheets and ids.
 	cast *Participants
@@ -58,22 +63,30 @@ type courier struct {
 	saves []savedThrow
 	// frames is the stack of hearings being carried, outermost first.
 	frames []*courierFrame
+	// taking is the offer just taken, waiting for the hearing its answer
+	// is heard in to claim it ([courierFrame.Taking]); nil otherwise.
+	taking *ContinuedTaking
 	// sealed counts the hearings in progress that cannot pause: an offer
-	// heard inside one is refused ([ErrStepNotHere]).
+	// heard inside one is passed over ([PassedOffer]).
 	sealed int
+	// passed is every offer passed over in this call, in order.
+	passed []PassedOffer
 	// chooser answers an offer without pausing, when a door gives one.
 	chooser StatusChooser
 
-	// dealDamage carries a DealDamage step ([courier.dealStatusDamage],
-	// set when the call's participants are attached); nil, a DealDamage
-	// step is [ErrStepNotHere].
-	dealDamage func(ctx context.Context, from heldSource, step status.DealDamage, to string) ([]sourced, error)
+	// carriesDamage says the courier carries a DealDamage step
+	// ([courier.dealDamageStep]), set when the call's participants are
+	// attached; unset, a DealDamage step is [ErrStepNotHere].
+	carriesDamage bool
 	// makeAttack carries a MakeAttack step; nil until the strike door sets
 	// it, and a MakeAttack step is [ErrStepNotHere] until then.
 	makeAttack func(ctx context.Context, from heldSource, step status.MakeAttack, to string) ([]sourced, error)
 	// dealt is the damage the statuses' own steps dealt in this call, in
 	// order ([courier.dealStatusDamage]); a door reports it.
 	dealt []StatusDamage
+	// places is the places the courier holds for, beside the participants
+	// (courier_places.go).
+	places placeHolders
 }
 
 // OnStatuses is the interim rule that picks a call's path, as a host can
@@ -224,23 +237,35 @@ func (c *courier) writeBack(cast *Participants) error {
 		return nil
 	}
 	for _, id := range cast.order {
-		held := c.held[id]
-		var data []status.Data
-		for _, st := range held {
-			d, err := status.ToData(st)
-			if err != nil {
-				return fmt.Errorf("resolution: write %q's status %q: %w", id, st.Name, err)
-			}
-			data = append(data, d)
+		if err := c.writeHeld(cast, id); err != nil {
+			return err
 		}
-		if reflect.DeepEqual(data, savedStatuses(cast, id)) {
-			continue
+	}
+	return nil
+}
+
+// writeHeld is [courier.writeBack] for participant id alone: what it holds
+// now, written to its sheet when it changed. A step that has the sheet read
+// what its statuses change (a heal, capped at the maximum a status raises)
+// writes its holder first, so the sheet reads the status just taken.
+//
+// Errors: a status [status.ToData] cannot save, naming the participant.
+func (c *courier) writeHeld(cast *Participants, id string) error {
+	var data []status.Data
+	for _, st := range c.held[id] {
+		d, err := status.ToData(st)
+		if err != nil {
+			return fmt.Errorf("resolution: write %q's status %q: %w", id, st.Name, err)
 		}
-		if ch, ok := cast.characters[id]; ok {
-			ch.SetStatuses(data)
-		} else if m, ok := cast.monsters[id]; ok {
-			m.SetStatuses(data)
-		}
+		data = append(data, d)
+	}
+	if reflect.DeepEqual(data, savedStatuses(cast, id)) {
+		return nil
+	}
+	if ch, ok := cast.characters[id]; ok {
+		ch.SetStatuses(data)
+	} else if m, ok := cast.monsters[id]; ok {
+		m.SetStatuses(data)
 	}
 	return nil
 }

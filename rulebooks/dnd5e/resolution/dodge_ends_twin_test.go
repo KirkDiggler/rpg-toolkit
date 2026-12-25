@@ -28,11 +28,11 @@ func (s *CastStatusTestSuite) twinWaryGame() {
 	for id, words := range map[string]string{"wary": wary, "wary-both": waryBoth} {
 		compiled, err := status.CompileStatus(&status.CompileInput{ID: id, Status: json.RawMessage(words)})
 		s.Require().NoError(err, id)
-		for name, body := range compiled.Site {
+		for name, body := range compiled.Statuses {
 			site[name] = body
 		}
 	}
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	game, err := shapesGame(site, nil)
 	s.Require().NoError(err)
 	s.scenes.game = game
 }
@@ -50,7 +50,8 @@ func (s *CastStatusTestSuite) twinClericHolds(id string) []Participant {
 
 // twinDodge is the cleric's Dodge over party.
 func (s *CastStatusTestSuite) twinDodge(party []Participant) (*Output, []ActivationEffect) {
-	machine, err := NewActivation(&ActivationInput{MemberID: courierClericID, Ability: refs.CombatAbilities.Dodge(), Roller: dice.NewRoller()})
+	machine, err := NewActivation(&ActivationInput{MemberID: courierClericID, Ability: refs.CombatAbilities.Dodge(), Roller: dice.NewRoller(),
+		ApplicationID: "dodge-1"})
 	s.Require().NoError(err)
 	out, err := s.scenes.resolve(machine, party...)
 	s.Require().NoError(err)

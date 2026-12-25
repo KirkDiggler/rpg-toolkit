@@ -95,6 +95,11 @@ type CheckInput struct {
 	// statuses path (Guidance's die). An offer it does not answer, or any when
 	// it is nil, pauses the check ([CheckOutput.Posed], [PauseStatusOffer]).
 	Chooser StatusChooser
+
+	// Places are the standing places' held statuses, as the host saves them
+	// ([Input.Places]): a place's status hears and ends here as a
+	// participant's does (a link that ends takes the place's status with it).
+	Places []Place
 }
 
 // CheckOutput is the check's verdict. All of it is data.
@@ -135,6 +140,14 @@ type CheckOutput struct {
 	// a monster.
 	DirtyMonsters []*monster.Data
 
+	// DirtyPlaces are the places whose held statuses changed
+	// ([Output.DirtyPlaces]); one now holding nothing is here with no
+	// statuses, and its area ends.
+	DirtyPlaces []Place
+	// PlacesEnded is every status a place held that ended in this call,
+	// told as the place's ([PlaceEnded]) and never as a member's ending.
+	PlacesEnded []PlaceEnded
+
 	// Calculation is the check's sourced arithmetic — the d20 pool, the
 	// modifier and any chain-granted bonuses. It is [checks.AbilityCheckResult]'s
 	// own Calculation, carried here unchanged.
@@ -152,8 +165,19 @@ type CheckOutput struct {
 	// presence law: every other field on this struct is the zero value when
 	// this is set, and this is nil when the check ran to a finished result.
 	// Set only when the checker holds an offer (Guidance is the first) —
-	// every check without one finishes exactly as it does today.
+	// every check without one finishes exactly as it does today. The
+	// statuses path's pause also carries the route, the sheets written back
+	// before it and [CheckOutput.Acts].
 	Posed *Pause
+
+	// Acts is every act a held status's step asked for in this call, in
+	// order, as [Output.Acts]: an offer taken ([TakenOffer]: a Guidance,
+	// Resistance or Bardic Inspiration a chooser took, told once, by the call
+	// that heard the answer, the immediate one or the resume), and any other
+	// act a step asked for. Set on a finished check and on a pause alike: a
+	// resume that hears a yes and then stops on the next offer tells the yes
+	// on that pause. Empty on the legacy path, and the ordinary case.
+	Acts []StatusAct
 }
 
 // MakeCheck is the lawful way to make an ability check for a stored character:
@@ -223,7 +247,7 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 		return nil, fmt.Errorf("%w: check lists no approaches", ErrBadCheck)
 	}
 
-	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game)
+	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game, in.Places)
 	if err != nil {
 		return nil, err
 	}
@@ -358,7 +382,8 @@ type checker struct {
 }
 
 // attachChecker is the step every roll of a skill or an ability shares:
-// validate the one checker, attach it beside Others with a refusing roller,
+// validate the one checker, attach it beside Others and the places with a
+// refusing roller,
 // and pick the sheet a check reads. It does NOT install the truth: the door is
 // called by each entry itself, once and unconditionally, because the truth pin
 // holds every entry that runs attached behaviour to that (truth_test.go). On
@@ -366,6 +391,7 @@ type checker struct {
 // as it is. [makeCheckOn] and [RollSkill] both call it, then the door.
 func attachChecker(
 	ctx context.Context, surf *surface, char *character.Data, mon *monster.Data, others []Participant, game *status.Game,
+	places []Place,
 ) (*checker, error) {
 	// The same validation every participant gets, from the same function, for
 	// the same reason: a sheet with no ID cannot be read back out of the cast
@@ -392,7 +418,8 @@ func attachChecker(
 		Roller: refusingRoller{},
 		// DropUnreadable stays at its zero value: this entry refuses what it
 		// cannot read. See the strictness section of [MakeCheck]'s doc.
-		Game: game,
+		Game:   game,
+		Places: places,
 	})
 	if err != nil {
 		// Tear down whatever did attach before giving up, exactly as every

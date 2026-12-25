@@ -41,8 +41,8 @@ func (c *courier) rollTest(
 	d20, err := rolls.RollD20(ctx, &rolls.RollD20Input{
 		Roller:  c.roller,
 		Source:  src,
-		Granted: append(c.rollSources(t.Granted), t.GrantedBy...),
-		Imposed: append(c.rollSources(t.Imposed), t.ImposedBy...),
+		Granted: append(labelled(c.rollSources(t.Granted), testModeLabel), t.GrantedBy...),
+		Imposed: append(labelled(c.rollSources(t.Imposed), testModeLabel), t.ImposedBy...),
 	})
 	if err != nil {
 		return fmt.Errorf("%s's %s test: %w", t.Roller, t.Test, err)
@@ -157,16 +157,42 @@ func (c *courier) rollSources(srcs []heldSource) []dnd5eEvents.RollSource {
 	return out
 }
 
+// testModeLabel is the role a held status plays as a source of a save's or
+// a check's advantage or disadvantage: "condition", the kind word the
+// legacy path gave every condition there ([dnd5eEvents.SaveModifierSource]
+// and [dnd5eEvents.CheckModifierSource] SourceType, which their RollSource
+// carries as Label). A held status is what a condition was, and a log
+// prints the word beside the source's name.
+const testModeLabel = "condition"
+
+// labelled is srcs, each labelled label.
+func labelled(srcs []dnd5eEvents.RollSource, label string) []dnd5eEvents.RollSource {
+	for i := range srcs {
+		srcs[i].Label = label
+	}
+	return srcs
+}
+
 // rollSource is the held status src as a roll's source: its ref, its title
 // and its holder.
 func (c *courier) rollSource(src heldSource) dnd5eEvents.RollSource {
-	return dnd5eEvents.RollSource{Ref: status.RefOf(src.Status), Name: c.titleOf(src), SourceID: src.Holder}
+	return dnd5eEvents.RollSource{Ref: status.RefOf(src.Status), Name: c.nameOf(src), SourceID: src.Holder}
+}
+
+// nameOf is what a player is shown for src as the source of an answer:
+// the answer's own words when it names its case ([heldSource.Label]),
+// otherwise the status's title.
+func (c *courier) nameOf(src heldSource) string {
+	if src.Label != "" {
+		return src.Label
+	}
+	return c.titleOf(src)
 }
 
 // contributionSource is the held status src as a dice contribution's
 // source.
 func (c *courier) contributionSource(src heldSource) contributions.Source {
-	return contributions.Source{Ref: status.RefOf(src.Status), Name: c.titleOf(src), SourceID: src.Holder}
+	return contributions.Source{Ref: status.RefOf(src.Status), Name: c.nameOf(src), SourceID: src.Holder}
 }
 
 // titleOf is src's title: as its holder holds it, or, when it ended in this

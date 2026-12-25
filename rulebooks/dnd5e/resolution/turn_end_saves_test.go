@@ -37,13 +37,13 @@ const (
 // constitution save of 13 at the end of each of its turns, and also on the
 // extras the test names (a count of turns, ...).
 func (s *GiveStatusTestSuite) saveStatus(until *status.Until) json.RawMessage {
-	return s.compiled(heldFastID, `{"name":"Held Fast","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`, until)
+	return s.compiled(heldFastID, `{"name":"Held Fast","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`, until)
 }
 
 // edgeStatus is a status that gives its holder an edge on saving throws
 // ("advantage" or "disadvantage") and asks nothing.
 func (s *GiveStatusTestSuite) edgeStatus(id, word string) json.RawMessage {
-	return s.compiled(id, `{"name":"`+id+`","changes":[{"`+word+`":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`, nil)
+	return s.compiled(id, `{"name":"`+id+`","changes":[{"`+word+`":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`, nil)
 }
 
 func (s *GiveStatusTestSuite) compiled(id, doc string, until *status.Until) json.RawMessage {

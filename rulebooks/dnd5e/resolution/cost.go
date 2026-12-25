@@ -190,6 +190,9 @@ func payAtTheDoorFrom(ctx context.Context, cost *Cost, budget combat.PoolSource,
 	if err != nil {
 		return err
 	}
+	if err := cannotAct(cast, cost); err != nil {
+		return err
+	}
 
 	if mon != nil {
 		// A monster is charged through the same gate a character is: its own
@@ -228,6 +231,9 @@ func payAtTheDoorFrom(ctx context.Context, cost *Cost, budget combat.PoolSource,
 }
 
 // payForMachine enforces casting rules at the runner's payment boundary.
+// Both arms ask whether the payer can act ([cannotAct]) before anything is
+// spent: any machine's through [payAtTheDoorFrom], a cast's on its own,
+// ahead of its refresh and [character.Character.PaySpell].
 // Classification comes from the machine's cloned definition, never from a
 // second caller-authored copy in the price. Nil Cost retains the explicitly
 // ungated mechanical-resolution API; a free combat spell supplies a Cost with
@@ -259,6 +265,10 @@ func payForMachine(
 	if mon != nil {
 		return fmt.Errorf("%w: %q is a monster, and a monster's casts are not priced at this door",
 			ErrNoPayer, cost.PayerID)
+	}
+	// The cast's own door asks what every door asks of a price that acts.
+	if err := cannotAct(cast, cost); err != nil {
+		return err
 	}
 	if cost.Turn != nil {
 		if _, err := payer.RefreshForTurn(ctx, &character.RefreshForTurnInput{

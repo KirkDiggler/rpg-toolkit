@@ -39,7 +39,7 @@ func (s *GiveStatusStatusesTestSuite) SetupTest() {
 	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
 	maps.Copy(site, s.compiled("fed", fedWords))
 	maps.Copy(site, s.compiled("kept-blessing", keptWords))
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: site})
+	game, err := shapesGame(site, nil)
 	s.Require().NoError(err)
 	s.scenes.game = game
 }
@@ -48,7 +48,7 @@ func (s *GiveStatusStatusesTestSuite) SetupTest() {
 func (s *GiveStatusStatusesTestSuite) compiled(id, words string) map[string]json.RawMessage {
 	out, err := status.CompileStatus(&status.CompileInput{ID: id, Status: json.RawMessage(words), AllowUnreleased: true})
 	s.Require().NoError(err)
-	return out.Site
+	return out.Statuses
 }
 
 // party is the hero, the ally and the cleric holding marker, each holding
@@ -82,6 +82,23 @@ func (s *GiveStatusStatusesTestSuite) give(in GiveStatusInput, cast ...Participa
 		in.SourceID = courierClericID
 	}
 	in.Source = cookRef()
+	return GiveStatus(s.ctx, &in)
+}
+
+// giveFromNothing is give with no Source: the giving names nothing that
+// gave it, unless in.From does.
+func (s *GiveStatusStatusesTestSuite) giveFromNothing(in GiveStatusInput, cast ...Participant) (*GiveStatusOutput, error) {
+	in.Interaction = &Input{
+		World: s.scenes.world(), Participants: cast, Game: s.scenes.game,
+		Capabilities: encounter.Capabilities{
+			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
+		},
+	}
+	if in.SourceID == "" {
+		in.SourceID = courierClericID
+	}
 	return GiveStatus(s.ctx, &in)
 }
 

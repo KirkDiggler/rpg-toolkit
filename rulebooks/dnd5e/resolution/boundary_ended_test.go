@@ -22,7 +22,7 @@ import (
 func (s *GiveStatusTestSuite) heldStatus(ends string, until *status.Until) json.RawMessage {
 	out, err := status.Compile(&status.CompileInput{
 		ID:     "cursed",
-		Status: json.RawMessage(`{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"` + ends + `"}],"again":"ignored"}`),
+		Status: json.RawMessage(`{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"` + ends + `"}],"again":"refused"}`),
 		Until:  until,
 	})
 	s.Require().NoError(err)

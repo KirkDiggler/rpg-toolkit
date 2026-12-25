@@ -63,6 +63,21 @@ type targetStepInput struct {
 	// Read on the statuses path only, for the facts of the blow's events.
 	Attack *combatActions.AttackProfile
 	Mode   generic.Value
+
+	// HearHurt, when set, is how the door hears the target's hurt itself,
+	// in a hearing that can pause, after the blow is received and before
+	// Then: a concentration save asked there can stop for an offer. Nil,
+	// hurt is heard inside the target step, which cannot pause.
+	HearHurt func(ctx context.Context, at courierEvent) (Step, error)
+	// LeaveHurt, set, leaves the target's hurt to the door that called the
+	// target step directly ([courier.takeBlow]), on [receivedDamage.Hurt],
+	// to hear in a hearing that can pause: a cast's damage.
+	LeaveHurt bool
+	// DroppedPauses, set, hears dropped_to_zero in a hearing that can
+	// pause: the door freezes the blow when it stops there ([blowPaused])
+	// and lands it at the resume ([courier.resumeBlow]). Unset, it is heard
+	// sealed.
+	DroppedPauses bool
 }
 
 // damageHalving is a made save's halving: the cause whose save was made and
@@ -91,6 +106,11 @@ type receivedDamage struct {
 
 	// Applied is the sheet's own report of the application.
 	Applied *combat.ApplyDamageResult
+
+	// Hurt is the hurt hearing the blow left to its door
+	// ([targetStepInput.HearHurt]), or nil: heard already, or nothing was
+	// taken.
+	Hurt *courierEvent
 }
 
 // foldDamage is a strike's damage phase: one step that runs the target step

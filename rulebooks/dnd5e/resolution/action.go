@@ -2,8 +2,6 @@ package resolution
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -42,10 +40,18 @@ type ActionInput struct {
 	//
 	// The id is the session's to make. This package never builds or parses it:
 	// it asks whether the user already holds that application (a use is refused
-	// while she does, unless the status says a second giving starts over), and it hands the same id back in
+	// while she does, when the status's own again refuses a second giving), and it hands the same id back in
 	// [DueStatus.ApplicationID] so the session gives the status under it.
 	// It is not [ActionInput.ApplicationID], which keys a maintained cast.
 	StatusApplicationID string
+
+	// From is what an effect's description came from when it is not the
+	// description itself: the thing whose grant it is (a thing's grant is
+	// described as the rulebook's status ability, whose ref names no thing).
+	// On the statuses path the status the effect gives records it as its
+	// origin ([status.FromHole]); nil records the description's own ref.
+	// Read by the effect arm only.
+	From *core.Ref
 
 	// AreaCenter is the encounter-validated selected point of a persistent area.
 	AreaCenter *spatial.Position
@@ -262,7 +268,7 @@ func newCast(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	derived := profile.Target == combatActions.CastTargetArea
 	if derived {
 		targetIDs = append([]string(nil), in.AreaMembers...)
-		if profile.Area.ObscuresSight {
+		if profile.Area.Place != nil {
 			if in.AreaCenter == nil {
 				return nil, fmt.Errorf("%w: persistent area requires its selected centre", ErrBadAction)
 			}
@@ -440,18 +446,16 @@ func (m *castMachine) Start(ctx context.Context, cast *Participants) (Step, erro
 		return nil, fmt.Errorf("%w: %w", ErrBadAction, err)
 	}
 	m.outcome = CastOutcome{Spell: m.spell, CasterID: m.casterID}
-	if m.profile.Area != nil && m.profile.Area.ObscuresSight {
-		// The membership label is content's: the spell declares it and the
-		// area carries it, and the encounter tells entry and exit by it.
+	if m.profile.Area != nil && m.profile.Area.Place != nil {
+		// LEGACY READS A PLACE AS THE AREA IT ALWAYS OPENED: a sight area
+		// under the caster's concentration, told by the place's words. Its
+		// status is the statuses path's to give; here the area veils
+		// everyone, as the encounter's host with no say answers.
 		m.outcome.openedArea = &encounter.SightAreaInput{
 			ID: m.casterID + "/concentration", SourceID: m.casterID,
 			Ref: m.spell.String(), Name: m.spellName, Center: *m.areaCenter,
-			RadiusFeet:     m.profile.Area.Footprint.SizeFeet,
-			MembershipRef:  m.profile.Area.MembershipRef,
-			MembershipName: m.profile.Area.MembershipName,
-		}
-		if m.profile.Area.MembershipRef != "" {
-			m.outcome.openedArea.MembershipSourceID = areaMembershipSourceID(m.outcome.openedArea.ID)
+			RadiusFeet: m.profile.Area.Footprint.SizeFeet,
+			Told:       m.profile.Area.Place.Told,
 		}
 	}
 	if m.profile.Attack != nil && len(m.profile.Attack.Damage) > 0 {
@@ -1172,12 +1176,4 @@ func newAttackCast(
 	return NewStrike(&StrikeInput{AttackerID: casterID, TargetID: targetID,
 		Definition: combatActions.Definition{Ref: definition.Ref, Name: definition.Name, Attack: &attack},
 		Roller:     roller, Chooser: chooser})
-}
-
-// areaMembershipSourceID is the opaque source id an area's membership label
-// carries: a digest of the area id, so a member told it entered learns which
-// area without learning the caster behind its id.
-func areaMembershipSourceID(areaID string) string {
-	sum := sha256.Sum256([]byte(areaID))
-	return hex.EncodeToString(sum[:16])
 }

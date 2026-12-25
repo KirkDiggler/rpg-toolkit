@@ -75,37 +75,53 @@ func (m *castMachine) statusPools(targetID string) ([]damage.Damage, error) {
 }
 
 // statusDamage rolls pools and has targetID take them through the courier,
-// halved when a made save met a Half gate, and answers what landed.
+// halved when a made save met a Half gate, and answers what landed and the
+// target's hurt, left for the cast to hear ([castMachine.statusSaved]), or
+// nil when it took nothing. Its dropped_to_zero can pause: the blow is
+// then pending ([blowPaused]), and described is what its line will say.
 //
-// Errors: the roll's; the target step's.
-func (m *castMachine) statusDamage(ctx context.Context, targetID string, pools []damage.Damage, halved bool) (ImposedEffect, error) {
+// Errors: the roll's; the target step's, [blowPaused] included.
+func (m *castMachine) statusDamage(ctx context.Context, targetID string, pools []damage.Damage, halved bool) (ImposedEffect, *courierEvent, string, error) {
 	cause := m.statusCause()
 	rolled, err := rollContestDamage(ctx, pools, m.roller, cause, m.spellName)
 	if err != nil {
-		return ImposedEffect{}, err
+		return ImposedEffect{}, nil, "", err
 	}
 	described := describeDamage(pools)
-	in := targetStepInput{
-		Dealt: dnd5eEvents.NewDamageChainEvent(dnd5eEvents.DamageChainInput{
-			AttackerID: m.casterID, TargetID: targetID, Components: rolled,
-			Frame: contestDamageFrame(m.cast, m.casterID, targetID),
-		}),
-		Cast: m.cast, Cause: cause, Roller: m.roller, Courier: m.cast.courier,
-	}
+	in := m.statusTargetStep(targetID, rolled)
 	if halved {
 		described += " (halved)"
 		in.Halving = &damageHalving{Cause: cause, SourceName: m.spellName}
 	}
 	received, err := m.cast.courier.takeBlow(ctx, &in)
 	if err != nil {
-		return ImposedEffect{}, err
+		return ImposedEffect{}, nil, described, err
 	}
+	return m.statusImposed(targetID, described, received), received.Hurt, described, nil
+}
+
+// statusTargetStep is the target step the cast's blow of components is
+// taken through on targetID: its dropped_to_zero can pause, and its hurt
+// is left to the cast.
+func (m *castMachine) statusTargetStep(targetID string, components []dnd5eEvents.DamageComponent) targetStepInput {
+	return targetStepInput{
+		Dealt: dnd5eEvents.NewDamageChainEvent(dnd5eEvents.DamageChainInput{
+			AttackerID: m.casterID, TargetID: targetID, Components: components,
+			Frame: contestDamageFrame(m.cast, m.casterID, targetID),
+		}),
+		Cast: m.cast, Cause: m.statusCause(), Roller: m.roller, Courier: m.cast.courier, LeaveHurt: true, DroppedPauses: true,
+	}
+}
+
+// statusImposed is the cast's damage line on targetID, described, from
+// what it received.
+func (m *castMachine) statusImposed(targetID, described string, received receivedDamage) ImposedEffect {
 	return ImposedEffect{
-		Kind: ImposedDamage, Ref: cloneCoreRef(cause.EffectRef), Description: described, RecipientID: targetID,
+		Kind: ImposedDamage, Ref: cloneCoreRef(m.statusCause().EffectRef), Description: described, RecipientID: targetID,
 		Amount: received.Applied.TotalDamage, Requested: received.Requested,
 		Before: received.Applied.PreviousHP, After: received.Applied.CurrentHP,
 		Components: received.Trace, Calculation: received.Calculation,
-	}, nil
+	}
 }
 
 // statusHealing is the cast's heal of targetID.

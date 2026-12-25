@@ -188,3 +188,22 @@ func (s *StrikeCourierTestSuite) TestAnOnHitGivingThePathDoesNotCarryIsRefusedBe
 	s.ErrorIs(err, ErrBadAction)
 	s.Equal([]int{15, 3}, s.roller.faces, "nothing was rolled")
 }
+
+// TestAnOnHitGivingWithNoGameIsRefusedBeforeItsDie: with no game the
+// strike is on the legacy path, which cannot give prone; it is refused by
+// name, with ErrNoGame, before its die is thrown, never struck giving
+// nothing. A dagger whose hit gives nothing strikes as ever.
+func (s *StrikeCourierTestSuite) TestAnOnHitGivingWithNoGameIsRefusedBeforeItsDie() {
+	s.game = nil
+	in := s.strike()
+	in.Definition = gives("prone", nil)
+	in.Roller = failingRoller{t: s.T()}
+	out, err := s.run(NewStrike(in), s.member(heroID), s.member(allyID), s.member(courierClericID))
+	s.Require().ErrorIs(err, ErrNoGame)
+	s.ErrorContains(err, "gives prone")
+	s.Nil(out)
+
+	s.roll(15, 3)
+	_, err = s.run(NewStrike(s.strike()), s.member(heroID), s.member(allyID), s.member(courierClericID))
+	s.Require().NoError(err, "a hit that gives nothing strikes on the legacy path")
+}

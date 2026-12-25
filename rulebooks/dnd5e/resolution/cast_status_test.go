@@ -159,6 +159,8 @@ func (s *CastStatusTestSuite) TestASecondConcentrationSpellEndsTheFirst() {
 	s.Equal(map[string]string{"marker": "", status.ConcentratingID: "faith-1", status.SpellLastingID: "faith-1"}, links(statusesOf(out, courierClericID)),
 		"one concentration at a time: the new one replaced the first")
 	s.Contains(endedWho(out), [2]string{allyID, ref("blessed")}, "and the ending is told")
+	s.Contains(endedReasons(out), [3]string{allyID, ref("blessed"), string(status.ReasonConcentrationBroken)},
+		"told concentration_broken: the new giving replaces the cleric's concentrating first, and it lets its link go")
 }
 
 func (s *CastStatusTestSuite) TestShieldOfFaithLandsOnTheTarget() {
@@ -239,6 +241,15 @@ func (s *CastStatusTestSuite) TestCommandGivesEachWord() {
 			s.Require().NoError(err)
 			s.Equal(word, s.with(out, heroID, "commanded")[spells.CommandWordParameter])
 			s.Equal("command-1", links(statusesOf(out, heroID))["commanded"])
+			var details []string
+			for _, t := range s.castOf(out).Targets {
+				for _, a := range t.Applied {
+					if a.Ref.ID == "commanded" {
+						details = append(details, a.Detail)
+					}
+				}
+			}
+			s.Equal([]string{word}, details, "the Commanded result says the word, as the legacy instance detail did")
 		})
 	}
 }
@@ -447,4 +458,32 @@ func (s *CastStatusTestSuite) TestAResumedCastsChooserAnswersTheOffersAfterTheAn
 	s.Require().NotNil(again.Posed, "with no chooser the ally's offer pauses again")
 	s.Equal(PauseStatusOffer, again.Posed.Kind)
 	s.Equal(allyID, again.Posed.Ask.Audience)
+}
+
+// TestAResistanceTakenOnASaveIsTold: Bane's target holds Resistance and the
+// cast's chooser takes it on her save; the call's acts tell it once, and a
+// declined one tells nothing.
+func (s *CastStatusTestSuite) TestAResistanceTakenOnASaveIsTold() {
+	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.Bane, SpellSaveDC: castStatusDC})
+	cast := func(chooser StatusChooser) *Output {
+		machine, err := NewAction(&ActionInput{ApplicationID: "bane-1", Definition: *d, AttackerID: courierClericID,
+			TargetIDs: []string{heroID}, Roller: facedRoller{d20: 2, other: 1}, Chooser: chooser})
+		s.Require().NoError(err)
+		party := s.party(nil)
+		party[0] = s.scenes.member(heroID, status.Data{ID: "resistance"})
+		out, err := s.scenes.resolveWith(machine, facedRoller{d20: 2, other: 1}, party...)
+		s.Require().NoError(err)
+		return out
+	}
+
+	var taken []string
+	for _, act := range cast(takeEveryOffer{}).Acts {
+		if act.Taken != nil {
+			taken = append(taken, act.Taken.By+" "+act.Taken.Ref+" "+act.Taken.Label)
+		}
+	}
+	s.Equal([]string{heroID + " " + status.RefOf("resistance").String() + " Resistance"}, taken)
+	for _, act := range cast(decliningChooser{}).Acts {
+		s.Nil(act.Taken, "a declined offer is no act")
+	}
 }

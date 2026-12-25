@@ -15,6 +15,7 @@ import (
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
@@ -51,8 +52,8 @@ import (
 // Damage on a save, a heal, stabilizing and a move are delivered beside the
 // statuses, in the legacy contest's order ([castMachine.statusReach],
 // cast_status_deliver.go). What this path does not carry is refused by name
-// before the door charges anybody: damage with no save, an area that
-// obscures sight, an effect that gives no status, an author's own status, a
+// before the door charges anybody: damage with no save, an effect that
+// gives no status, an author's own status, a
 // status given for a count of rounds, and a save gate with more than one
 // ability. An offer nobody answers pauses the cast, which freezes and
 // resumes as the strike does (pose_cast_status.go).
@@ -85,6 +86,9 @@ func (m *castMachine) statusStart(ctx context.Context, cast *Participants) (Step
 		return nil, fmt.Errorf("%w: caster %q is absent: %w", ErrBadAction, m.casterID, err)
 	}
 	if err := m.statusCarried(); err != nil {
+		return nil, err
+	}
+	if err := m.statusRefused(cast.courier); err != nil {
 		return nil, err
 	}
 	m.outcome = CastOutcome{Spell: m.spell, CasterID: m.casterID}
@@ -136,6 +140,42 @@ func (m *castMachine) statusPreflight(ctx context.Context, cast *Participants, f
 	return targets, nil
 }
 
+// statusRefused refuses the cast whole, before anything is paid, when
+// every giving it would make to a target is refused
+// ([status.Game.RefusesGiving]): each target already holds what the
+// spell gives ("already guided"), so the cast does nothing and the caster
+// keeps the action (rpg-project#1932). A cast with a target that does not
+// refuse goes on, and each holder is skipped where its giving is made
+// ([castMachine.statusDeliver]), as a chosen giving skips its holders.
+//
+// Errors: [ErrSecondGivingRefused] in the first refusal's words;
+// [courier.refusesGiving]'s.
+func (m *castMachine) statusRefused(c *courier) error {
+	givings, refused, said := 0, 0, ""
+	for _, t := range m.targets {
+		for _, e := range m.profile.Effects {
+			if e.Recipient != combatActions.CastRecipientTarget {
+				continue
+			}
+			givings++
+			words, refuses, err := c.refusesGiving(t.targetID, e.Status.ID)
+			if err != nil {
+				return err
+			}
+			if refuses {
+				refused++
+				if said == "" {
+					said = words
+				}
+			}
+		}
+	}
+	if givings > 0 && refused == givings {
+		return fmt.Errorf("%w: %s", ErrSecondGivingRefused, said)
+	}
+	return nil
+}
+
 // statusCarried refuses, before anything is charged, what the statuses
 // path does not carry (the file's godoc), and a cast that gives a status
 // with no link to give it under.
@@ -149,8 +189,6 @@ func (m *castMachine) statusCarried() error {
 		return fmt.Errorf("%w: %s deals damage with no save, which this module cannot yet deliver", ErrBadAction, m.spell.String())
 	case p.Healing != nil && m.roller == nil:
 		return fmt.Errorf("%w: healing requires a roller", ErrBadAction)
-	case p.Area != nil && p.Area.ObscuresSight:
-		return refuse("an area that obscures sight")
 	case p.Save != nil && len(p.Save.Abilities) != 1:
 		return refuse("a save of more than one ability")
 	}
@@ -182,6 +220,15 @@ func (m *castMachine) statusCarried() error {
 			}
 			givings++
 		}
+	}
+	if p.Area != nil && p.Area.Place != nil {
+		if err := statusGivingCarried(p.Area.Place.Status, refuse); err != nil {
+			return err
+		}
+		if m.areaCenter == nil {
+			return fmt.Errorf("%w: %s opens a place and names no centre for it", ErrBadAction, m.spell.String())
+		}
+		givings++
 	}
 	if givings > 0 && m.statusLink == "" {
 		return fmt.Errorf("%w: %s gives statuses and names no application to give them under: "+
@@ -323,6 +370,9 @@ func (m *castMachine) statusHearCast(ctx context.Context, targets []statusCastTa
 func (m *castMachine) statusTarget(targets []statusCastTarget, index int) Step {
 	if index >= len(m.targets) {
 		return Gather{name: "cast " + m.spell.String() + ", concentration", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+			if err := m.statusOpenPlace(ctx); err != nil {
+				return nil, err
+			}
 			if err := m.statusConcentrate(ctx); err != nil {
 				return nil, err
 			}
@@ -340,12 +390,15 @@ func (m *castMachine) statusTarget(targets []statusCastTarget, index int) Step {
 	}
 	return Gather{name: "cast " + m.spell.String() + " on " + targetID, run: func(ctx context.Context, _ events.EventBus) (Step, error) {
 		c := m.cast.courier
-		savesBefore := len(c.saves)
+		savesBefore, told := len(c.saves), len(m.cast.saved)
 		h, err := c.hear(ctx, courierEvent{Holder: targetID, Parts: m.statusParts(targetID),
 			Event: generic.Event{Subject: status.Targeted, Facts: m.statusTargetedFacts(ctx, targetID)}})
 		if err != nil {
 			return m.statusPose(err, castPhaseTargeted, "", index)
 		}
+		// A save told while the target heard targeted decided whether the
+		// spell reached it.
+		m.cast.gateSaves(told)
 		if err := m.statusReach(ctx, targetID, targets[index].noEffect, h.Answers, savesBefore); err != nil {
 			return m.statusPose(err, castPhaseTargeted, "", index)
 		}
@@ -461,43 +514,112 @@ func (m *castMachine) statusReach(ctx context.Context, targetID, noEffect string
 // statusSaved is what the cast costs targetID once its save, if it has one,
 // is settled (t, nil for none), in the legacy contest's order: a made save
 // against a Half gate deals half of pools and nothing else; a failed save,
-// or no save, deals pools, then delivers ([castMachine.statusDeliver]).
+// or no save, deals pools, then delivers ([castMachine.statusDelivered]).
+// The target hears hurt from the damage where the cast can pause: an offer
+// nobody answers stops it ([castHurtPaused]), the damage landed.
+//
+// Errors: the damage's; the hearing's; the delivery's.
 func (m *castMachine) statusSaved(ctx context.Context, targetID, noEffect string, pools []damage.Damage, t *pendingTest) error {
 	result := CastTargetOutcome{TargetID: targetID}
+	deliver := true
 	if t != nil {
 		contest := m.statusSaveOf(t)
 		result.Save = contest
-		if contest.Succeeded {
-			if m.profile.Save.OnSuccess == saves.Half && len(pools) > 0 {
-				dealt, err := m.statusDamage(ctx, targetID, pools, true)
-				if err != nil {
-					return err
-				}
-				result.Applied = append(result.Applied, dealt)
-				contest.Imposed = result.Applied
+		deliver = !contest.Succeeded
+		if len(pools) > 0 && (deliver || m.profile.Save.OnSuccess == saves.Half) {
+			dealt, hurt, described, err := m.statusDamage(ctx, targetID, pools, !deliver)
+			var stop *blowPaused
+			if errors.As(err, &stop) {
+				return &castDroppedPaused{stop: stop.stop, landing: stop.landing, hp: stop.hp, described: described,
+					result: result, deliver: deliver, noEffect: noEffect}
 			}
-			m.outcome.Targets = append(m.outcome.Targets, result)
-			return nil
-		}
-		if len(pools) > 0 {
-			dealt, err := m.statusDamage(ctx, targetID, pools, false)
 			if err != nil {
 				return err
 			}
-			result.Applied = append(result.Applied, dealt)
+			return m.statusLanded(ctx, result, dealt, hurt, deliver, noEffect)
 		}
 	}
-	delivered, err := m.statusDeliver(ctx, targetID, noEffect)
-	if err != nil {
-		return err
+	return m.statusDelivered(ctx, result, deliver, noEffect)
+}
+
+// statusLanded adds dealt, the damage landed, to result, the target's
+// outcome so far; the target hears hurt where the cast can pause (an offer
+// nobody answers stops it, [castHurtPaused]); then the cast delivers
+// ([castMachine.statusDelivered]).
+//
+// Errors: the hearing's; the delivery's.
+func (m *castMachine) statusLanded(ctx context.Context, result CastTargetOutcome, dealt ImposedEffect, hurt *courierEvent, deliver bool, noEffect string) error {
+	result.Applied = append(result.Applied, dealt)
+	if hurt != nil {
+		if _, err := m.cast.courier.hear(ctx, *hurt); err != nil {
+			if errors.As(err, new(*courierPaused)) {
+				return &castHurtPaused{stop: err, result: result, deliver: deliver, noEffect: noEffect}
+			}
+			return err
+		}
 	}
-	result.Applied = append(result.Applied, delivered...)
+	return m.statusDelivered(ctx, result, deliver, noEffect)
+}
+
+// castDroppedPaused is a cast's target stopped at an offer in the
+// dropped_to_zero its damage brought (Undead Fortitude's save): the
+// courier's pause, the blow pending and the target's hit points before it
+// ([blowPaused]), the damage line's description, the target's outcome so
+// far (its save), whether the cast still delivers to it, and a heal's
+// exclusion.
+type castDroppedPaused struct {
+	stop      error
+	landing   *pendingBlow
+	hp        int
+	described string
+	result    CastTargetOutcome
+	deliver   bool
+	noEffect  string
+}
+
+// Error is the courier's pause's.
+func (p *castDroppedPaused) Error() string { return p.stop.Error() }
+
+// Unwrap is the courier's pause.
+func (p *castDroppedPaused) Unwrap() error { return p.stop }
+
+// statusDelivered finishes result, the target's outcome so far: when
+// deliver (no save, or a failed one) what the cast lands
+// ([castMachine.statusDeliver]); then the save's imposed, and the target
+// on the cast's outcome.
+//
+// Errors: the delivery's.
+func (m *castMachine) statusDelivered(ctx context.Context, result CastTargetOutcome, deliver bool, noEffect string) error {
+	if deliver {
+		delivered, err := m.statusDeliver(ctx, result.TargetID, noEffect)
+		if err != nil {
+			return err
+		}
+		result.Applied = append(result.Applied, delivered...)
+	}
 	if result.Save != nil {
 		result.Save.Imposed = result.Applied
 	}
 	m.outcome.Targets = append(m.outcome.Targets, result)
 	return nil
 }
+
+// castHurtPaused is a cast's target stopped at an offer on the hurt its
+// damage dealt: the courier's pause, the target's outcome so far (the
+// save and the damage landed), whether the cast still delivers to it,
+// and a heal's exclusion.
+type castHurtPaused struct {
+	stop     error
+	result   CastTargetOutcome
+	deliver  bool
+	noEffect string
+}
+
+// Error is the courier's pause's.
+func (p *castHurtPaused) Error() string { return p.stop.Error() }
+
+// Unwrap is the courier's pause.
+func (p *castHurtPaused) Unwrap() error { return p.stop }
 
 // statusDeliver is what a cast lands on targetID once nothing stands in
 // its way (no save, or a failed one): the heal, the stabilizing, each
@@ -538,6 +660,15 @@ func (m *castMachine) statusDeliver(ctx context.Context, targetID, noEffect stri
 		if e.IndependentDuration {
 			link = ""
 		}
+		// A holder whose status refuses a second giving is skipped
+		// ([castMachine.statusRefused]): it keeps what it holds.
+		_, refuses, err := c.refusesGiving(recipient, e.Status.ID)
+		if err != nil {
+			return nil, err
+		}
+		if refuses {
+			continue
+		}
 		if err := m.statusGive(ctx, recipient, status.Apply{Status: e.Status.ID, To: recipient, With: with, Link: link}); err != nil {
 			return nil, err
 		}
@@ -564,10 +695,8 @@ func (m *castMachine) statusWard(mark int) *WardOutcome {
 		if thrown.Saver != m.casterID || thrown.Test == nil || thrown.Test.Die == nil {
 			continue
 		}
-		return &WardOutcome{SourceID: m.statusGiverOf(thrown.By), Ability: thrown.Ability, Save: &saves.SavingThrowResult{
-			Roll: thrown.Test.Die.Face, Total: thrown.Test.Die.Total, DC: thrown.Test.Against,
-			Success: thrown.Test.passed(), IsNat1: thrown.Test.Die.Face == 1, IsNat20: thrown.Test.Die.Face == 20,
-		}}
+		m.cast.wardSaveTold(m.casterID, status.RefOf(thrown.By.Status).String())
+		return &WardOutcome{SourceID: m.statusGiverOf(thrown.By), Ability: thrown.Ability, Save: savingThrowOf(thrown.Test)}
 	}
 	return &WardOutcome{Ability: abilities.WIS}
 }
@@ -624,10 +753,52 @@ func (m *castMachine) statusSaveOf(t *pendingTest) *ContestOutcome {
 // statusGive gives one status from the cast: the caster is the giver
 // ([courier.give] fills it), the step carried under cast at the caster.
 func (m *castMachine) statusGive(ctx context.Context, targetID string, apply status.Apply) error {
-	from := sourced{Holder: m.casterID, Status: m.spell.ID}
-	_, err := m.cast.courier.give(ctx, from, apply, courierEvent{Holder: m.casterID, Parts: m.statusParts(targetID),
+	from := sourced{Holder: m.casterID, Status: m.spell.ID, From: status.OriginOfRef(&m.spell)}
+	_, err := m.cast.courier.giveOne(ctx, from, apply, courierEvent{Holder: m.casterID, Parts: m.statusParts(targetID),
 		Event: generic.Event{Subject: status.Cast}})
 	return err
+}
+
+// statusOpenPlace opens the cast's place, when the spell opens one
+// ([combatActions.CastArea.Place]): a new holder whose id is the cast's
+// link, given the place's status under that link with the spell as its
+// origin, as every cast giving is. That is a giving under the link, so the
+// caster's concentrating and spell_lasting follow it
+// ([castMachine.statusConcentrate]); when either ends, its letting go ends
+// the place's status, and the place, holding nothing, closes. The area the
+// encounter opens for it is the cast's outcome, under the same id.
+//
+// Errors: a place id already standing ([ErrBadAction]); the giving's.
+func (m *castMachine) statusOpenPlace(ctx context.Context) error {
+	if m.profile.Area == nil || m.profile.Area.Place == nil {
+		return nil
+	}
+	place := m.profile.Area.Place
+	id := m.statusLink
+	if err := m.cast.courier.openPlace(id); err != nil {
+		return err
+	}
+	with := maps.Clone(place.Status.With)
+	if with == nil {
+		with = map[string]any{}
+	}
+	// The link fills the status's hole only when it has one (a burning
+	// floor's marker given under it); the game refuses a key the status has
+	// no use for, and Fog Cloud's reads none.
+	linked := maps.Clone(with)
+	linked[status.LinkHole] = m.statusLink
+	linked[status.GiverHole] = m.casterID
+	if _, err := m.cast.courier.game.Give(&status.GiveInput{ID: place.Status.ID, With: linked}); err == nil {
+		with[status.LinkHole] = m.statusLink
+	}
+	if err := m.statusGive(ctx, id, status.Apply{Status: place.Status.ID, To: id, With: with, Link: m.statusLink}); err != nil {
+		return err
+	}
+	m.outcome.openedArea = &encounter.SightAreaInput{
+		ID: id, SourceID: id, Ref: m.spell.String(), Name: m.spellName, Center: *m.areaCenter,
+		RadiusFeet: m.profile.Area.Footprint.SizeFeet, Told: place.Told,
+	}
+	return nil
 }
 
 // statusConcentrate gives the caster what keeps the spell up, under the
@@ -682,19 +853,21 @@ func (m *castMachine) statusApplied(mark int) []ImposedEffect {
 }
 
 // appliedStatuses is every giving that landed on c since mark, as applied
-// effects: the status's ref and title, the recipient, and its address
-// (member, ref, link).
+// effects: the status's ref and title, the recipient, its address
+// (member, ref, link) and its giver beside the address.
 func appliedStatuses(c *courier, mark int) []ImposedEffect {
 	var applied []ImposedEffect
 	for _, g := range c.given[mark:] {
-		if g.Stopped {
+		if g.untold() {
 			continue
 		}
 		ref := status.RefOf(g.Status)
 		applied = append(applied, ImposedEffect{
 			Kind: ImposedCondition, Ref: ref, Description: status.TitleOf(c.heldBy(g.Holder), g.Status),
+			Detail:      c.instanceDetail(g),
 			RecipientID: g.Holder,
 			Address:     dnd5eEvents.ConditionAddress{MemberID: g.Holder, ConditionRef: ref.String(), SourceID: g.Link},
+			GiverID:     g.Giver,
 		})
 	}
 	return applied

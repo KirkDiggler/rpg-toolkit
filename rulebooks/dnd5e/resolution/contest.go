@@ -197,6 +197,15 @@ type ImposedEffect struct {
 	// Address is the exact source-qualified identity for condition consequences.
 	Address dnd5eEvents.ConditionAddress
 
+	// GiverID is who gave the status an [ImposedCondition] names, beside
+	// its Address: on the statuses path the address's source is the
+	// giving's link ("cast:<act>/application/0"), so the giver travels on
+	// its own and a reader tells who did it without parsing a link. It is
+	// the giver the status was given with ([status.GiverHole]); empty when
+	// nothing gave it, and on the legacy condition path, whose address
+	// source already names the giver.
+	GiverID string
+
 	// Name is the display name of the condition that came off, and Reason is
 	// the raw reason the removal carried, for an [ImposedConditionRemoved]. They
 	// are what [ImposedEffect.Description] is written from, as a field of their

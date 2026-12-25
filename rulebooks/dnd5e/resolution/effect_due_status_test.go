@@ -31,7 +31,7 @@ import (
 
 // bullsBlock is the tonic's `defined`, as the author wrote it.
 const bullsBlock = `{"name":"Bull's strength","changes":[{"advantage":"checks","when":{"ability":"strength"}}],` +
-	`"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	`"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 
 // bullsLibrary is what the session makes of bullsBlock: the status compiled
 // into the conditions library GiveStatus takes.
@@ -55,7 +55,7 @@ const (
 	tonicItem       = "tonic-1"
 	bullsRounds     = 10
 	tonicWords      = "Bull's tonic"
-	heldRefusal     = "already holding Bull's strength"
+	heldRefusal     = "already holding Bull's strength" // the reader's words (status.Game.RefusesGiving)
 	missingAppWords = "names no application to give it under"
 )
 

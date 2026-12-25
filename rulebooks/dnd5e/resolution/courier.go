@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -32,21 +33,59 @@ const courierStepLimit = 100
 const courierMark = "courier "
 
 // heldSource names one held status: who holds it, its name and its link.
+// Label, on the source of an answer, is the words the answer names its
+// case by ([status.LabelOf]): shown in place of the status's title when
+// set ([courier.rollSource]).
 type heldSource struct {
 	Holder string `json:"holder"`
 	Status string `json:"status"`
 	Link   string `json:"link,omitempty"`
+	Label  string `json:"label,omitempty"`
 }
 
-// sourced is one do and the held status that did it.
+// sourced is one do and the held status that did it, or the door that
+// did it: a door names its holder (the actor) and its own id as Status.
+// From is what the do came from, written by the courier's give as the
+// status given's origin ([status.FromHole]) when the giving names none:
+// the door's whole ref (the ability, the spell, the thing, the attack, the
+// compelling word, a line's content source) or a site's own origin (a
+// line's prop or creature), or the applying status's ref for a held
+// status's own step. The zero Origin gives none: a giving nothing gave
+// records nothing.
 type sourced struct {
 	Holder, Status, Link string
 	Do                   status.Do
+	From                 status.Origin
+}
+
+// heldSourced is the do d of the held status st, held by holder: its
+// origin is st itself, or, for a status a place holds, the place
+// ([courier.originOf]).
+func (c *courier) heldSourced(holder string, st status.Status, d status.Do) sourced {
+	return sourced{Holder: holder, Status: st.Name, Link: st.Link, Do: d, From: c.originOf(holder, st.Name)}
+}
+
+// originOf is what a step of holder's status id records as the origin of
+// what it gives: the status itself, or the place when holder is a place
+// (what a place gives an occupant records the place, [status.OriginPlace]).
+func (c *courier) originOf(holder, id string) status.Origin {
+	if c.isPlace(holder) {
+		return status.OriginOfPlace(holder)
+	}
+	return status.OriginOfRef(status.RefOf(id))
 }
 
 // source is the held status that did s.
 func (s sourced) source() heldSource {
 	return heldSource{Holder: s.Holder, Status: s.Status, Link: s.Link}
+}
+
+// answerSource is the held status that did s as the source of its answer,
+// named by the answer's own case when it names one ([status.LabelOf]).
+func (s sourced) answerSource() heldSource {
+	src := s.source()
+	src.Label = status.LabelOf(s.Do)
+	return src
 }
 
 // courierEvent is one event raised at one participant: the holder, the
@@ -70,16 +109,60 @@ type goneRecord struct {
 	Holder string
 	Title  string
 	Gone   generic.Gone
+	// GivenBy is the status whose giving the holder heard when this one
+	// ended, when it ended on that giving ([status.Given]); empty
+	// otherwise.
+	GivenBy string
 	// Saved is the status as it was held when it ended, saved; nil when it
 	// could not be saved. A concentration break reads its spell from it.
 	Saved *status.Data
+	// Renewed is whether a giving that starts over replaced this status
+	// with its own remade one ([giveStatusMachine.renew]): the giving
+	// tells it, so it is no ending of its own ([courier.endedResults]).
+	Renewed bool
+	// act is one past the index in the call's acts of the status damage
+	// whose hurt ended this one, told with that act
+	// ([StatusAct.ConcentrationBreaks]); 0 when no act caused it.
+	act int
+	// place says Holder is a place, not a participant: its ending is told
+	// as a place's ([PlaceEnded]), never in a member-addressed list.
+	place bool
 }
 
 // givenRecord is one giving a step made: who was given what by whom, and
-// whether a status of the recipient's stopped it.
+// whether a status of the recipient's stopped it. Giver is the giver the
+// status was given with ([status.GiverHole]): what the With names, else the
+// holder of the status that gave it.
 type givenRecord struct {
 	Holder, Status, Giver, Link string
 	Stopped                     bool
+}
+
+// instanceDetail is what the status g gave says of itself as given, the
+// statuses path's [conditions.InstanceDetailOf]: the word it compels its
+// holder to obey ([status.Compelled], Command's approach, grovel or flee),
+// asked of the status as its holder holds it on [status.Sheet]. Empty for
+// a status that says nothing of itself, and for one no longer held.
+func (c *courier) instanceDetail(g givenRecord) string {
+	for _, st := range c.heldBy(g.Holder) {
+		if st.Name != g.Status || st.Link != g.Link {
+			continue
+		}
+		if compelled, _, ok := status.CompelledBy(status.Held{st}.Ask(generic.Event{Subject: status.Sheet})); ok {
+			return compelled.Word
+		}
+		return ""
+	}
+	return ""
+}
+
+// untold is whether g is no giving anyone is told, in any list of givings
+// ([givenEffects], [appliedStatuses]): a giving stopped before it landed
+// ([givenRecord.Stopped]), or a bookkeeping record's ([status.IsBookkeeping]),
+// a keeper's record or a group's, which is the giving's own keeping and
+// never a status given. Its endings' twin is [goneRecord.untold].
+func (g givenRecord) untold() bool {
+	return g.Stopped || status.IsBookkeeping(g.Status)
 }
 
 // spoken is what one held status said and did at one firing: its answers
@@ -137,7 +220,7 @@ func (c *courier) ask(at courierEvent) ([]sourced, error) {
 			return nil, fmt.Errorf("%w: %s's %s on %q: %w", ErrBadStep, at.Holder, sp.status.Name, e.Subject, err)
 		}
 		for _, d := range filled {
-			out = append(out, sourced{Holder: at.Holder, Status: sp.status.Name, Link: sp.status.Link, Do: d})
+			out = append(out, c.heldSourced(at.Holder, sp.status, d))
 		}
 	}
 	return out, nil
@@ -150,6 +233,11 @@ func (c *courier) fireAt(ctx context.Context, at courierEvent, only int) (hearin
 	if len(held) == 0 || only >= len(held) {
 		return hearing{}, nil
 	}
+	// The taking just answered, when this is its choice's hearing, is
+	// claimed before anything this hearing ends can carry a hearing of
+	// its own.
+	taking := c.taking
+	c.taking = nil
 	e := c.numbered(at)
 	said, err := c.said(at.Holder, held, only, e)
 	if err != nil {
@@ -168,16 +256,17 @@ func (c *courier) fireAt(ctx context.Context, at courierEvent, only int) (hearin
 	if err != nil {
 		return hearing{}, fmt.Errorf("%w: %s on %q: %w", ErrAskHearDisagree, at.Holder, e.Subject, err)
 	}
-	answers, steps, err := fillSpoken(at.Holder, e, spoke)
+	answers, steps, err := c.fillSpoken(at.Holder, e, spoke)
 	if err != nil {
 		return hearing{}, err
 	}
 	c.held[at.Holder] = unmarkHeld(after)
 	c.recordGone(at.Holder, held, gone)
+	c.goneOnGiving(len(gone), e)
 	if err := c.linkEnded(ctx, at.Holder, gone, at.Parts); err != nil {
 		return hearing{}, err
 	}
-	joined, err := c.run(ctx, &courierFrame{Event: at, Remaining: steps, Joined: answers})
+	joined, err := c.run(ctx, &courierFrame{Event: at, Remaining: steps, Joined: answers, Taking: taking})
 	if err != nil {
 		return hearing{}, err
 	}
@@ -213,14 +302,14 @@ func (c *courier) said(holder string, held status.Held, only int, e generic.Even
 // fillSpoken fills each status's dos with e's numbers and the numbers it
 // was given with, and splits them into answers and steps, each named by its
 // status.
-func fillSpoken(holder string, e generic.Event, spoke []spoken) (answers, steps []sourced, err error) {
+func (c *courier) fillSpoken(holder string, e generic.Event, spoke []spoken) (answers, steps []sourced, err error) {
 	for _, sp := range spoke {
 		filled, err := status.FillFor(sp.status, sp.dos, e.Numbers)
 		if err != nil {
 			return nil, nil, fmt.Errorf("%w: %s's %s on %q: %w", ErrBadStep, holder, sp.status.Name, e.Subject, err)
 		}
 		for _, d := range filled {
-			one := sourced{Holder: holder, Status: sp.status.Name, Link: sp.status.Link, Do: d}
+			one := c.heldSourced(holder, sp.status, d)
 			if isStep(d) {
 				steps = append(steps, one)
 			} else {
@@ -388,7 +477,7 @@ func attribute(before status.Held, only int, subject generic.Subject, said []sta
 // from what holder held before.
 func (c *courier) recordGone(holder string, before status.Held, gone []generic.Gone) {
 	for _, g := range gone {
-		record := goneRecord{Holder: holder, Title: status.TitleOf(before, g.Status), Gone: g}
+		record := goneRecord{Holder: holder, Title: status.TitleOf(before, g.Status), Gone: g, place: c.isPlace(holder)}
 		for _, st := range before {
 			if st.Name != g.Status || st.Link != g.Link {
 				continue
@@ -399,6 +488,21 @@ func (c *courier) recordGone(holder string, before status.Held, gone []generic.G
 			break
 		}
 		c.gone = append(c.gone, record)
+	}
+	c.clearCounts(holder, before, gone)
+}
+
+// goneOnGiving names, on the last n statuses recorded gone, the status
+// whose giving e is, when e is a giving ([status.Given]) and it says
+// which. An ending's reason "given" then tells which giving ended it
+// ([courier.endedResults]), as the legacy path's "given_<status>" did.
+func (c *courier) goneOnGiving(n int, e generic.Event) {
+	if e.Subject != status.Given || n == 0 {
+		return
+	}
+	by := string(e.Facts[status.FacetStatus])
+	for i := len(c.gone) - n; i < len(c.gone); i++ {
+		c.gone[i].GivenBy = by
 	}
 }
 
@@ -413,7 +517,8 @@ func (c *courier) linkEnded(ctx context.Context, holder string, gone []generic.G
 			continue
 		}
 		count, total := map[string]int{}, 0
-		for _, id := range c.cast.order {
+		holders := c.holders()
+		for _, id := range holders {
 			for _, st := range c.held[id] {
 				if st.Link == g.Link {
 					count[id]++
@@ -421,7 +526,7 @@ func (c *courier) linkEnded(ctx context.Context, holder string, gone []generic.G
 				}
 			}
 		}
-		for _, id := range c.cast.order {
+		for _, id := range holders {
 			if count[id] == 0 {
 				continue
 			}
@@ -480,28 +585,145 @@ func (c *courier) keepersGone() []string {
 	return out
 }
 
-// endedResults is every status that ended in this call as the encounter
-// records a removed condition: the member, the status's ref and its link,
-// its title (or its name) and why it ended. A nil courier ended nothing.
+// renew marks, among the endings from mark on, holder's id that a giving
+// of id replaced ([generic.Replaced]) and that holder holds again in its
+// place, as renewed ([goneRecord.Renewed]): the status started over, at
+// the same address when the giving names the same link, so it stopped
+// being held at no moment and is no ending ([courier.endedResults]). Told
+// as one, a host landing its removal would take off the new holding with
+// the old. Every giving runs it ([courier.give]): a regiving's, a cast's
+// own (a second Blade Ward), an activation's (a second Dodge), a thing's.
+func (c *courier) renew(holder, id string, mark int) {
+	if !slices.ContainsFunc(c.heldBy(holder), func(st status.Status) bool { return st.Name == id }) {
+		return
+	}
+	for i := mark; i < len(c.gone); i++ {
+		g := &c.gone[i]
+		if g.Holder == holder && g.Gone.Status == id && g.Gone.Why == generic.Replaced {
+			g.Renewed = true
+		}
+	}
+}
+
+// toldAsBreak reports whether g is a hold a concentration break tells
+// ([courier.concentrationRecord]) and its Removed does not: a
+// concentrating, every one of which is a break, or the spell_lasting its
+// keeper kept under the same link. What came off under the hold keeps its
+// own row here, with its own reason, and its Removed entry on the break.
+func (c *courier) toldAsBreak(g goneRecord) bool {
+	switch g.Gone.Status {
+	case status.ConcentratingID:
+		return true
+	case status.SpellLastingID:
+		return slices.ContainsFunc(c.gone, func(o goneRecord) bool {
+			return o.Holder == g.Holder && o.Gone.Status == status.ConcentratingID && o.Gone.Link == g.Gone.Link
+		})
+	}
+	return false
+}
+
+// untold is whether g is no removal anyone is told, in any list of
+// removals ([courier.endedResults], a hold's break's Removed
+// [removedUnder]): a fleeting status, gone [generic.Done] without ever
+// being held; a status a giving started over ([goneRecord.Renewed]); a
+// bookkeeping record ([status.IsBookkeeping]), a keeper's record or a
+// group's, whose ending is the keeper's.
+func (g goneRecord) untold() bool {
+	return g.Gone.Why == generic.Done || g.Renewed || status.IsBookkeeping(g.Gone.Status)
+}
+
+// endedResults is every status a participant held that ended in this call
+// as the encounter records a removed condition: the member, the status's
+// ref and its link, its title (or its name) and why it ended. A place's
+// endings are told apart ([courier.placesEnded]). Left out, so no ending is
+// told in two lists of one call (as the legacy path's [endingsHeard.told]
+// leaves out a break's own hold and a restart's renewed records):
+//   - a fleeting status, gone [generic.Done] without ever being held: no
+//     sheet lost it, and its giving and what it did are told ([Output.Acts]);
+//   - a status a giving started over ([goneRecord.Renewed]): the giving
+//     tells it, started over ([GiveStatusOutcome.StartedOver]);
+//   - a bookkeeping record ([status.IsBookkeeping]): a keeper's record of
+//     a kept giving or a group's record, which a keeper holds to keep a
+//     giving and no creature is under; its ending is the keeper's;
+//   - a hold whose break tells it ([courier.toldAsBreak]); what came off
+//     under it keeps its row, which a host matches to the break's Removed.
+//
+// A nil courier ended nothing.
 func (c *courier) endedResults() []encounter.ActivationResult {
 	if c == nil {
 		return nil
 	}
 	out := make([]encounter.ActivationResult, 0, len(c.gone))
 	for _, g := range c.gone {
-		out = append(out, encounter.ActivationResult{
-			Kind: encounter.ResultConditionRemoved,
-			Address: &encounter.ConditionAddress{
-				MemberID: encounter.MemberID(g.Holder),
-				ConditionKey: encounter.ConditionKey{
-					ConditionRef: status.RefOf(g.Gone.Status).String(), SourceID: g.Gone.Link,
-				},
-			},
-			Name:   g.Title,
-			Reason: string(g.Gone.Why),
-		})
+		if g.untold() || g.place || c.toldAsBreak(g) {
+			continue
+		}
+		out = append(out, g.removal())
 	}
 	return out
+}
+
+// PlaceEnded is a status a place held that ended in the call: the place
+// ([Place.ID]), the status's ref, its link and its title, and why it ended
+// ([endedReason]: a lasting spell's lapse passed on as expired, a rest's
+// rested, a broken concentration's concentration_broken). A place is no
+// participant, so its endings are never in a member-addressed list (an
+// output's Ended, a concentration break's Removed); a host reads them here
+// and tells the place's area ending with the reason.
+type PlaceEnded struct {
+	Place  string
+	Status string
+	Link   string
+	Name   string
+	Reason string
+}
+
+// placesEnded is every status a place held that ended in this call, in
+// the order they ended, less what no one is told ([goneRecord.untold]). A
+// nil courier ended none.
+func (c *courier) placesEnded() []PlaceEnded {
+	if c == nil {
+		return nil
+	}
+	var out []PlaceEnded
+	for _, g := range c.gone {
+		if !g.place || g.untold() {
+			continue
+		}
+		out = append(out, PlaceEnded{Place: g.Holder, Status: status.RefOf(g.Gone.Status).String(), Link: g.Gone.Link,
+			Name: g.Title, Reason: endedReason(g)})
+	}
+	return out
+}
+
+// removal is g as the encounter records a removed condition: the member,
+// the status's ref and its link, its title and why it ended
+// ([endedReason]). It is the one row an ending is told by, in every list
+// of one call ([courier.endedResults], a hold's break's Removed
+// [removedUnder]), so one ending is told with one reason.
+func (g goneRecord) removal() encounter.ActivationResult {
+	return encounter.ActivationResult{
+		Kind: encounter.ResultConditionRemoved,
+		Address: &encounter.ConditionAddress{
+			MemberID: encounter.MemberID(g.Holder),
+			ConditionKey: encounter.ConditionKey{
+				ConditionRef: status.RefOf(g.Gone.Status).String(), SourceID: g.Gone.Link,
+			},
+		},
+		Name:   g.Title,
+		Reason: endedReason(g),
+	}
+}
+
+// endedReason is why g ended as the record tells it: the status's own
+// reason, and for one a giving ended ([status.ReasonGiven] heard on
+// [status.Given]) the status given after it, "given_<status>", as the
+// legacy path named it.
+func endedReason(g goneRecord) string {
+	if g.Gone.Why == status.ReasonGiven && g.GivenBy != "" {
+		return string(status.ReasonGiven) + "_" + g.GivenBy
+	}
+	return string(g.Gone.Why)
 }
 
 // statusActs is every act a step asked for in this call; a nil courier

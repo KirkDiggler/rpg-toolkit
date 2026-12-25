@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
@@ -193,8 +194,10 @@ func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 	s.Require().NoError(err)
 	skeleton := monsters.NewSkeleton(walkSkeletonID).ToData()
 	s.holdNoCondition(fighterData, skeleton)
-	s.Require().Equal([]status.Data{{ID: "fighting_style_dueling"}, {ID: "opportunity_attack"}}, fighterData.Statuses,
-		"creation gives the style and the reaction as statuses")
+	s.Require().Equal([]status.Data{
+		{ID: "fighting_style_dueling", With: map[string]any{status.FromHole: "ref:dnd5e:classes:fighter"}},
+		{ID: "opportunity_attack"},
+	}, fighterData.Statuses, "creation gives the style (from the class) and the reaction as statuses")
 	stripped, err := character.Load(s.ctx, fighterData)
 	s.Require().NoError(err)
 	swing, err := character.AssembleAttack(stripped, &character.AssembleAttackInput{Slot: character.SlotMainHand})
@@ -211,14 +214,21 @@ func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 		Observed: observed, Actor: stripped, Attack: swing.Attack, Targets: []string{walkSkeletonID}, Game: s.game,
 	})
 	s.Require().NoError(err)
-	dueling := status.Row{Who: walkFighterID, Status: "fighting_style_dueling", Title: "Dueling", State: generic.Applies, Does: "+2"}
+	dueling := status.Row{
+		Who: walkFighterID, Status: "fighting_style_dueling", Title: "Dueling", State: generic.Applies, Does: "+2",
+		From: status.OriginOfRef(&core.Ref{Module: "dnd5e", Type: "classes", ID: "fighter"}),
+	}
 	s.Equal([]status.Row{dueling}, preview.StatusRows, "Dueling applies; opportunity_attack says nothing of a swing")
 	s.Equal([]status.Row{dueling}, preview.StatusRowsByTarget[walkSkeletonID])
+	skeletonRef := status.OriginOfRef(&core.Ref{Module: "dnd5e", Type: "monsters", ID: "skeleton"})
 	s.Equal([]status.Row{
-		{Who: walkSkeletonID, Status: "vulnerability", Title: "Damage Vulnerability", State: generic.Applies, Does: "double damage"},
+		{
+			Who: walkSkeletonID, Status: "vulnerability", Title: "Damage Vulnerability", State: generic.Applies, Does: "double damage",
+			From: skeletonRef,
+		},
 		{
 			Who: walkSkeletonID, Status: "immunity", Title: "Damage Immunity", State: generic.DoesNotApply, Does: "no damage",
-			Why: `type is "bludgeoning", not poison`,
+			Why: `type is "bludgeoning", not poison`, From: skeletonRef,
 		},
 	}, preview.StatusRowsHeldByTarget[walkSkeletonID], "the sighting carries what was given: the swing doubles")
 

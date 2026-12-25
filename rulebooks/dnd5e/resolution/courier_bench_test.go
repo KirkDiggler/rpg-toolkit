@@ -132,7 +132,7 @@ const leftoverSite = `{
       {"on": ["link_ended"], "when": [{"left": ["0"]}]}],
     "effects": [
       {"on": ["hurt"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "dc_from": "damage", "dc_half": true, "for": "concentration"}]},
-      {"on": ["ends"], "when": [{"reason": ["rule"]}], "do": [{"kind": "end", "link": "L", "to": "everyone"}]}]}
+      {"on": ["ends"], "when": [{"reason": ["rule"]}], "do": [{"kind": "end", "link": "L", "to": "everyone", "why": "as_ended"}]}]}
 }`
 
 // TestLeftover is Example_leftover up to its damage lines (those wait for
@@ -180,7 +180,7 @@ func (s *CourierBenchTestSuite) TestLeftover() {
 	s.Require().NoError(err)
 	s.Equal([][3]string{
 		{bard, status.RefOf("keeping_up").String(), "rule"},
-		{heroID, status.RefOf("heroic").String(), "ended"},
+		{heroID, status.RefOf("heroic").String(), "rule"},
 	}, endedReasons(out), "14 against 15 fails, and the giving ends everywhere")
 	s.Empty(probe.courier.heldBy(heroID))
 }

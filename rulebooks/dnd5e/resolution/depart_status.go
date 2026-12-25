@@ -63,7 +63,7 @@ func (c *courier) leave(ctx context.Context, holder string, match func(status.St
 	}
 	_, after, gone := before.Leave(match, why)
 	ends := generic.Event{Subject: generic.Ends, Facts: generic.Facts{generic.Reason: why}, Numbers: statusHolderNumbers(c.cast, holder)}
-	_, steps, err := fillSpoken(holder, ends, spoke)
+	_, steps, err := c.fillSpoken(holder, ends, spoke)
 	if err != nil {
 		return err
 	}

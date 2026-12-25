@@ -11,7 +11,7 @@ import (
 
 const (
 	nextTurnEnding = `{"ends_on":"next turn"}`
-	waitingWords   = `{"name":"Shaken","maintenance":[` + nextTurnEnding + `],"again":"ignored"}`
+	waitingWords   = `{"name":"Shaken","maintenance":[` + nextTurnEnding + `],"again":"refused"}`
 )
 
 func (s *GiveStatusTestSuite) TestGivingReportsTheHoldersNextTurnWait() {
@@ -24,7 +24,7 @@ func (s *GiveStatusTestSuite) TestGivingReportsTheHoldersNextTurnWait() {
 func (s *GiveStatusTestSuite) TestGivingReportsOneNextTurnWaitForTheKeeperOfTwoReceivers() {
 	in := s.keptParty()
 	kept := `{"name":"Kept Shaken","kept_by":"giver","changes":[{"disadvantage":"saves"}],` +
-		`"maintenance":[` + nextTurnEnding + `],"again":"ignored"}`
+		`"maintenance":[` + nextTurnEnding + `],"again":"refused"}`
 	out := s.giveToParty(in, s.compiledAs("shaken", kept), "kept-shaken", heroID, companionID)
 	s.Require().Len(out.Receivers, 2)
 	s.Equal([]NextTurnAwaited{{Member: bardID, ApplicationID: "kept-shaken", CountName: "ends-0"}}, out.Resolved.NextTurnsAwaited,
@@ -92,7 +92,7 @@ func (s *GiveStatusTestSuite) TestRoundCountAndNextTurnWaitStayOnSeparateLists()
 		s.Run(name, func() {
 			in := s.keptParty()
 			drunk := s.compiledAs("drunk", `{"name":"Drunk","changes":[{"disadvantage":"saves"}],`+
-				`"maintenance":[`+maintenance+`],"again":"ignored"}`)
+				`"maintenance":[`+maintenance+`],"again":"refused"}`)
 			first := s.giveToPartyMember(in, drunk, heroID)
 			s.Empty(first.StatusRoundCountChanges)
 			if both {

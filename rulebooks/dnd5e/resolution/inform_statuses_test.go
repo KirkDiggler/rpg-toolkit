@@ -54,7 +54,7 @@ func (s *PreviewTestSuite) SetupTest() {
 	s.ctx = context.Background()
 	var written map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(previewSite), &written))
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), Site: written})
+	game, err := shapesGame(written, nil)
 	s.Require().NoError(err)
 	s.game = game
 }
@@ -447,8 +447,8 @@ func (s *PreviewTestSuite) TestUnseenAllyLeavesRowsUnchanged() {
 
 // TestACreatureHoldingAStatusLoadsThere: the entry hands its Game to the
 // load, so a status the actor's sheet holds is loaded and answers, and a
-// saved status the game does not have fails the call naming it — proof the
-// load ran rather than skipped.
+// rulebook status that no longer fits what it was saved with fails the
+// call naming it — proof the load ran rather than skipped.
 func (s *PreviewTestSuite) TestACreatureHoldingAStatusLoadsThere() {
 	enc := s.scene(everyoneSeesTheWholeMap{}, false, nil)
 	out := s.inform(enc, s.rogue(s.given("blessed", "bless-1", nil)))
@@ -457,10 +457,10 @@ func (s *PreviewTestSuite) TestACreatureHoldingAStatusLoadsThere() {
 	observed, err := enc.ObservedContext(&encounter.ViewInput{Member: informRogue})
 	s.Require().NoError(err)
 	_, err = InformAttack(&InformAttackInput{
-		Observed: observed, Actor: s.rogue(status.Data{ID: "nope"}), Attack: dagger().Attack, Game: s.game,
+		Observed: observed, Actor: s.rogue(misfitBlessed), Attack: dagger().Attack, Game: s.game,
 	})
 	s.Require().Error(err)
-	s.Contains(err.Error(), "nope")
+	s.Contains(err.Error(), "blessed")
 }
 
 // TestTheShapeIsChosenPerCall is the interim rule ([informOnStatuses]): with

@@ -5,6 +5,7 @@ package resolution
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -13,6 +14,7 @@ import (
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -120,23 +122,95 @@ func (m *strikeMachine) statusDealBlow(ctx context.Context, bus events.EventBus,
 	if err != nil {
 		return nil, err
 	}
-	dealt, err := m.statusDealt(ctx, components)
+	in, err := m.statusTargetStep(ctx, components)
 	if err != nil {
 		return nil, err
 	}
-	return receiveDamage(ctx, bus, targetStepInput{
-		Dealt:      dealt,
-		Cast:       m.cast,
-		IsCritical: m.outcome.Critical,
-		Apply:      m.applyDamage,
-		Cause:      m.damageCause(),
-		Roller:     m.in.Roller,
-		Received:   m.receivedBlow,
-		Courier:    c,
-		Attack:     m.attack,
-		Mode:       m.statusMode(),
-		Then:       func(context.Context) (Step, error) { return m.nextCondition(0) },
-	})
+	next, err := receiveDamage(ctx, bus, in)
+	var stop *blowPaused
+	if errors.As(err, &stop) {
+		st.phase, st.landing, st.hp = strikeDropped, stop.landing, stop.hp
+		return m.statusPaused(stop.stop)
+	}
+	return next, err
+}
+
+// statusTargetStep is the target step the strike's blow of components is
+// taken through on the statuses path; its dropped_to_zero and its hurt
+// can pause.
+//
+// Errors: the dealt event's.
+func (m *strikeMachine) statusTargetStep(ctx context.Context, components []dnd5eEvents.DamageComponent) (targetStepInput, error) {
+	dealt, err := m.statusDealt(ctx, components)
+	if err != nil {
+		return targetStepInput{}, err
+	}
+	return targetStepInput{
+		Dealt:         dealt,
+		Cast:          m.cast,
+		IsCritical:    m.outcome.Critical,
+		Apply:         m.applyDamage,
+		Cause:         m.damageCause(),
+		Roller:        m.in.Roller,
+		Received:      m.receivedBlow,
+		Courier:       m.cast.courier,
+		Attack:        m.attack,
+		Mode:          m.statusMode(),
+		Then:          func(context.Context) (Step, error) { return m.nextCondition(0) },
+		HearHurt:      m.statusHearHurt,
+		DroppedPauses: true,
+	}, nil
+}
+
+// strikeDropped is the target hearing dropped_to_zero with the blow
+// pending: a save asked there (Undead Fortitude's) pauses the strike
+// before the blow lands, the blow frozen where it stands ([blowPaused]).
+const strikeDropped strikePhase = "dropped_to_zero"
+
+// statusResumeDropped takes a strike frozen at its target's
+// dropped_to_zero up again: the hearing is carried on with the answer,
+// what it gathered joins the blow, and the blow lands; then the target
+// hears hurt, or what the hit gives follows.
+//
+// Errors: the courier's, a new pause included; the landing's.
+func (m *strikeMachine) statusResumeDropped(ctx context.Context, frozen *frozenCourier) (Step, error) {
+	st := m.status
+	c := m.cast.courier
+	joined, err := c.resume(ctx, frozen, st.answer)
+	if err != nil {
+		return m.statusPaused(err)
+	}
+	in, err := m.statusTargetStep(ctx, st.landing.Components)
+	if err != nil {
+		return nil, err
+	}
+	received, err := c.resumeBlow(ctx, &in, st.landing, st.hp, joined)
+	if err != nil {
+		return nil, err
+	}
+	st.landing, st.hp = nil, 0
+	m.receivedBlow(received)
+	if received.Hurt != nil {
+		return m.statusHearHurt(ctx, *received.Hurt)
+	}
+	return m.nextCondition(0)
+}
+
+// strikeHurt is the target hearing hurt after the blow landed: a
+// concentration save asked there pauses the strike, its blow received and
+// on the outcome.
+const strikeHurt strikePhase = "hurt"
+
+// statusHearHurt is the target hearing hurt at, in a hearing that can
+// pause; then what the hit gives ([strikeMachine.nextCondition]).
+//
+// Errors: the hearing's (a pause freezes the strike in [strikeHurt]).
+func (m *strikeMachine) statusHearHurt(ctx context.Context, at courierEvent) (Step, error) {
+	m.status.phase = strikeHurt
+	if _, err := m.cast.courier.hear(ctx, at); err != nil {
+		return m.statusPaused(err)
+	}
+	return m.nextCondition(0)
 }
 
 // receiveStatusDamage is the target step on the statuses path
@@ -150,6 +224,9 @@ func receiveStatusDamage(ctx context.Context, in targetStepInput) (Step, error) 
 	}
 	if in.Received != nil {
 		in.Received(received)
+	}
+	if received.Hurt != nil {
+		return in.HearHurt(ctx, *received.Hurt)
 	}
 	if in.Then == nil {
 		return nil, fmt.Errorf("%w: a target step with nothing after it", ErrBadStep)
@@ -259,10 +336,21 @@ func (c *courier) reroll(ctx context.Context, b *pendingBlow, out []dnd5eEvents.
 	return nil
 }
 
+// sourceCategory is the damage source category of a line a held status is
+// the source of: a monster trait's is [dnd5eEvents.DamageSourceMonsterTrait]
+// ([status.IsMonsterTrait]), as the old trait conditions said; every other
+// status's is [dnd5eEvents.DamageSourceCondition].
+func sourceCategory(src dnd5eEvents.RollSource) dnd5eEvents.DamageSourceType {
+	if src.Ref != nil && status.IsMonsterTrait(src.Ref.ID) {
+		return dnd5eEvents.DamageSourceMonsterTrait
+	}
+	return dnd5eEvents.DamageSourceCondition
+}
+
 // amountLine is a flat amount a status adds to a blow, of type kind.
 func amountLine(src dnd5eEvents.RollSource, amount int, kind damage.Type) dnd5eEvents.DamageComponent {
 	return dnd5eEvents.DamageComponent{
-		Source: dnd5eEvents.DamageSourceCondition, Roll: dnd5eEvents.RollComponent{Source: src, Modifier: &amount}, DamageType: kind,
+		Source: sourceCategory(src), Roll: dnd5eEvents.RollComponent{Source: src, Modifier: &amount}, DamageType: kind,
 	}
 }
 
@@ -278,7 +366,7 @@ func (c *courier) diceLine(
 		return dnd5eEvents.DamageComponent{}, fmt.Errorf("%s: %w", src.Name, err)
 	}
 	return dnd5eEvents.DamageComponent{
-		Source: dnd5eEvents.DamageSourceCondition, Roll: dnd5eEvents.RollComponent{Source: src, Dice: trace},
+		Source: sourceCategory(src), Roll: dnd5eEvents.RollComponent{Source: src, Dice: trace},
 		DamageType: kind, IsCritical: critical,
 	}, nil
 }
@@ -335,19 +423,26 @@ func (c *courier) rollDice(ctx context.Context, notation string, doubled bool) (
 //     the target at that many hit points; the trace explains either.
 //  4. The trace must explain the number ([ErrBadAction] otherwise); the
 //     sheet applies it.
-//  5. The target hears hurt once, when it took any.
+//  5. The target hears hurt once, when it took any: here, or by its door
+//     when the door hears it ([targetStepInput.HearHurt],
+//     [targetStepInput.LeaveHurt]).
 //
-// The hearings cannot pause: an offer made on dropped_to_zero or hurt is
-// [ErrStepNotHere].
+// dropped_to_zero is heard in a hearing that can pause when the door can
+// freeze the blow there ([targetStepInput.DroppedPauses]): an offer on a
+// save asked in it (Undead Fortitude's, where a held Resistance offers)
+// that no chooser answers stops the blow before it lands ([blowPaused]),
+// and the door takes it up again with [courier.resumeBlow]. Otherwise,
+// and for hurt heard here, the hearing cannot pause: such an offer is
+// passed over ([PassedOffer]).
 //
 // Errors: the halving's; the askings' and hearings'; a settlement combat
-// refuses; a trace that does not explain the number.
+// refuses; a trace that does not explain the number; [blowPaused].
 func (c *courier) takeBlow(ctx context.Context, in *targetStepInput) (receivedDamage, error) {
 	targetID := in.Dealt.TargetID
-	target, err := combatantFor(in.Cast, targetID)
-	if err != nil {
+	if _, err := combatantFor(in.Cast, targetID); err != nil {
 		return receivedDamage{}, err
 	}
+	var err error
 	dealt := dnd5eEvents.CloneDamageComponents(in.Dealt.Components)
 	if in.Halving != nil {
 		if dealt, err = halveDamage(dealt, in.Halving.Cause, in.Halving.SourceName); err != nil {
@@ -365,15 +460,24 @@ func (c *courier) takeBlow(ctx context.Context, in *targetStepInput) (receivedDa
 	if err != nil {
 		return receivedDamage{}, err
 	}
-	trace := receivedTrace(dealt, nil, settlement)
-	final, total := settlement.FinalDamage()
+	_, total := settlement.FinalDamage()
 
 	if hp > 0 && total > 0 && hp-total <= 0 {
 		e, err := statusDroppedToZeroEvent(facts, total)
 		if err != nil {
 			return receivedDamage{}, err
 		}
-		h, err := c.sealedHear(ctx, courierEvent{Holder: targetID, Event: e, Parts: parts})
+		at := courierEvent{Holder: targetID, Event: e, Parts: parts}
+		var h hearing
+		if in.DroppedPauses {
+			h, err = c.hear(ctx, at)
+			var stop *courierPaused
+			if errors.As(err, &stop) {
+				return receivedDamage{}, &blowPaused{stop: err, landing: blow, hp: hp}
+			}
+		} else {
+			h, err = c.sealedHear(ctx, at)
+		}
 		if err != nil {
 			return receivedDamage{}, err
 		}
@@ -381,6 +485,64 @@ func (c *courier) takeBlow(ctx context.Context, in *targetStepInput) (receivedDa
 			return receivedDamage{}, err
 		}
 	}
+	return c.landBlow(ctx, in, blow, hp)
+}
+
+// blowPaused is a blow stopped at an offer in its dropped_to_zero hearing
+// ([targetStepInput.DroppedPauses]): the pause, the blow as it stands
+// (its components dealt, halved, and answered on damaged) and the
+// target's hit points before it. Nothing of it has landed. The door
+// freezes landing and hp and gives them back to [courier.resumeBlow].
+type blowPaused struct {
+	stop    error
+	landing *pendingBlow
+	hp      int
+}
+
+// Error is the pause's.
+func (p *blowPaused) Error() string { return p.stop.Error() }
+
+// Unwrap is the pause.
+func (p *blowPaused) Unwrap() error { return p.stop }
+
+// resumeBlow takes up a blow frozen in its dropped_to_zero hearing
+// ([blowPaused]) with joined, what the hearing gathered on its resume, and
+// lands it as [courier.takeBlow] would have. in is the door's target step
+// as it first called it; its components are landing's (dealt and halved
+// already), so in's halving is not applied again.
+//
+// Errors: an answer out of place; [courier.landBlow]'s.
+func (c *courier) resumeBlow(ctx context.Context, in *targetStepInput, landing *pendingBlow, hp int, joined []sourced) (receivedDamage, error) {
+	if err := landing.join(joined, phaseDroppedToZero); err != nil {
+		return receivedDamage{}, err
+	}
+	return c.landBlow(ctx, in, landing, hp)
+}
+
+// landBlow lands blow on in's target (steps 3 to 5 of [courier.takeBlow]
+// after dropped_to_zero): its settlement from its components and takings,
+// lessened by a Stop or a LeaveAt, explained, applied, and hurt heard or
+// left to the door. hp is the target's hit points before it.
+//
+// Errors: a settlement combat refuses; a trace that does not explain the
+// number; the hurt hearing's.
+func (c *courier) landBlow(ctx context.Context, in *targetStepInput, blow *pendingBlow, hp int) (receivedDamage, error) {
+	targetID := in.Dealt.TargetID
+	target, err := combatantFor(in.Cast, targetID)
+	if err != nil {
+		return receivedDamage{}, err
+	}
+	dealt := blow.Components
+	event := *in.Dealt
+	event.Components = dealt
+	facts := &statusDamageInput{Dealt: &event, Attack: in.Attack, Mode: in.Mode, Cast: in.Cast}
+	parts := map[string][]string{"attacker": {in.Dealt.AttackerID}, "target": {targetID}}
+	settlement, err := combat.SettleDamage(&combat.SettleDamageInput{Dealt: dealt, Multipliers: c.multipliers(blow)})
+	if err != nil {
+		return receivedDamage{}, targetAnswerError(fmt.Errorf("settle damage on %q: %w", targetID, err))
+	}
+	trace := receivedTrace(dealt, nil, settlement)
+	final, total := settlement.FinalDamage()
 	keep, by, label := total, heldSource{}, ""
 	switch {
 	case blow.Stopped != nil:
@@ -420,7 +582,12 @@ func (c *courier) takeBlow(ctx context.Context, in *targetStepInput) (receivedDa
 		if err != nil {
 			return receivedDamage{}, err
 		}
-		if _, err := c.sealedHear(ctx, courierEvent{Holder: targetID, Event: e, Parts: parts}); err != nil {
+		hurt := courierEvent{Holder: targetID, Event: e, Parts: parts}
+		if in.HearHurt != nil || in.LeaveHurt {
+			received.Hurt = &hurt
+			return received, nil
+		}
+		if _, err := c.sealedHear(ctx, hurt); err != nil {
 			return receivedDamage{}, err
 		}
 	}
@@ -497,8 +664,9 @@ func (c *courier) multipliers(b *pendingBlow) []dnd5eEvents.DamageMultiplier {
 		case "vulnerability":
 			factor = dnd5eEvents.DamageFactorVulnerability
 		}
+		src := c.rollSource(t.Source)
 		out = append(out, dnd5eEvents.DamageMultiplier{
-			Category: dnd5eEvents.DamageSourceCondition, Source: c.rollSource(t.Source), DamageType: kind, Factor: factor,
+			Category: sourceCategory(src), Source: src, DamageType: kind, Factor: factor,
 		})
 	}
 	return out
@@ -515,7 +683,7 @@ func lessen(final []combat.DamageInstanceInput, by int, src dnd5eEvents.RollSour
 		cut := min(by, out[i].Amount)
 		out[i].Amount -= cut
 		by -= cut
-		lines = append(lines, answerLine(dnd5eEvents.DamageSourceCondition, src, label, out[i].Type, -cut))
+		lines = append(lines, answerLine(sourceCategory(src), src, label, out[i].Type, -cut))
 	}
 	kept := out[:0]
 	for _, instance := range out {
@@ -529,7 +697,9 @@ func lessen(final []combat.DamageInstanceInput, by int, src dnd5eEvents.RollSour
 // StatusDamage is damage a status's own step dealt ([status.DealDamage]):
 // whose status dealt it, to whom, and what landed, explained.
 type StatusDamage struct {
-	// Status is the status's ref and Name its title; By is its holder.
+	// Status is the status's ref and Name its title; By is who dealt it:
+	// its holder, or, for a place's status or one a place gave, whoever
+	// made the place ([courier.madeBy]).
 	Status string
 	Name   string
 	By     string
@@ -543,50 +713,39 @@ type StatusDamage struct {
 	DamageComponents []dnd5eEvents.DamageComponent
 }
 
-// dealStatusDamage carries a [status.DealDamage] step: from's status deals
-// Amount plus Dice, rolled, of Type to to, halved (rounded down) when Half,
-// through the target step on the statuses path, with the status as its
-// cause.
+// tellDamage is THE ONE PLACE a status's damage is told: from's status
+// dealt received, of kind, to to, recorded as an act ([StatusAct.Damage])
+// in the call that dealt it, whatever door the step fired from. The
+// concentration its hurt tested and ended (the saves and endings since
+// savesFrom and goneFrom no earlier act claimed) is the act's own, told
+// with it ([StatusAct.ConcentrationChecks]).
 //
-// Errors: a step that names no type, or dice that are not NdM
-// ([ErrBadStep]); the target step's.
-func (c *courier) dealStatusDamage(ctx context.Context, from heldSource, step status.DealDamage, to string) ([]sourced, error) {
-	if step.Type == "" {
-		return nil, fmt.Errorf("%w: %s's %s deals damage of no type", ErrBadStep, from.Holder, from.Status)
+// Errors: [courier.concentrationFor]'s.
+func (c *courier) tellDamage(from heldSource, to string, kind string, received receivedDamage, savesFrom, goneFrom int) error {
+	row := &encounter.ActivationResult{
+		Kind: encounter.ResultDamageApplied, Target: encounter.MemberID(to),
+		Ref: status.RefOf(from.Status).String(), Name: c.titleOf(from), DamageType: kind,
+		Requested: received.Requested, Calculation: encounterRollCalculation(received.Calculation),
 	}
-	src := c.rollSource(from)
-	component := dnd5eEvents.DamageComponent{
-		Source: dnd5eEvents.DamageSourceCondition, Roll: dnd5eEvents.RollComponent{Source: src}, DamageType: damage.Type(step.Type),
+	if received.Applied != nil {
+		row.Amount, row.Before, row.After = received.Applied.TotalDamage, received.Applied.PreviousHP, received.Applied.CurrentHP
 	}
-	if step.Dice != "" {
-		trace, err := c.rollDice(ctx, step.Dice, false)
-		if err != nil {
-			return nil, fmt.Errorf("%s's %s: %w", from.Holder, from.Status, err)
+	act := len(c.acts) + 1
+	for i := savesFrom; i < len(c.saves); i++ {
+		if c.saves[i].act == 0 && isConcentrationSave(c.saves[i]) {
+			c.saves[i].act = act
 		}
-		component.Roll.Dice = trace
 	}
-	if step.Amount != 0 || step.Dice == "" {
-		amount := step.Amount
-		component.Roll.Modifier = &amount
+	for i := goneFrom; i < len(c.gone); i++ {
+		if c.gone[i].act == 0 && c.gone[i].Gone.Status == status.ConcentratingID {
+			c.gone[i].act = act
+		}
 	}
-	cause := dnd5eEvents.SaveCause{EffectRef: status.RefOf(from.Status), InstigatorID: from.Holder}
-	in := targetStepInput{
-		Dealt: dnd5eEvents.NewDamageChainEvent(dnd5eEvents.DamageChainInput{
-			AttackerID: from.Holder, TargetID: to, Components: []dnd5eEvents.DamageComponent{component},
-			Frame: contestDamageFrame(c.cast, from.Holder, to),
-		}),
-		Cast: c.cast, Cause: cause, Roller: c.roller, Courier: c,
-	}
-	if step.Half {
-		in.Halving = &damageHalving{Cause: cause, SourceName: c.titleOf(from)}
-	}
-	received, err := c.takeBlow(ctx, &in)
+	checks, breaks, err := c.concentrationFor(act)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	c.dealt = append(c.dealt, StatusDamage{
-		Status: status.RefOf(from.Status).String(), Name: c.titleOf(from), By: from.Holder, TargetID: to,
-		Damage: received.Applied.TotalDamage, DamageInstances: received.Instances, DamageComponents: received.Trace,
-	})
-	return nil, nil
+	c.acts = append(c.acts, StatusAct{Holder: from.Holder, Status: from.Status, Damage: row, Continues: c.continuedTaking(),
+		ConcentrationChecks: checks, ConcentrationBreaks: breaks})
+	return nil
 }

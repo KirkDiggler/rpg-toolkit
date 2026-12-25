@@ -43,6 +43,12 @@ type BoundaryInput struct {
 	// ask for a save, given no roller, is refused with [ErrNoRoller] naming the
 	// saver, never rolled with hidden randomness.
 	Roller dice.Roller
+	// Chooser answers a held status's offer met at a crossing or a lapse
+	// without pausing, as a strike's does ([StrikeInput.Chooser]). Nil
+	// pauses the boundary at the first offer ([PauseStatusOffer]), except
+	// an offer an occupant event gave, which a creature nobody plays takes
+	// ([occupantChooser]). Read only on the statuses path.
+	Chooser StatusChooser
 }
 
 // Lapse is one count whose rounds are up, as the session names it by holder,
@@ -180,6 +186,7 @@ func NewBoundary(in *BoundaryInput) (Machine, error) {
 	copy(crossed, in.Crossed)
 	return &boundaryMachine{
 		crossed: crossed, lapses: slices.Clone(in.Lapses), combatTurns: maps.Clone(in.CombatTurns), roller: in.Roller,
+		chooser: in.Chooser,
 	}, nil
 }
 
@@ -256,7 +263,15 @@ type boundaryMachine struct {
 	lapses      []Lapse
 	combatTurns map[string]int
 	roller      dice.Roller
+	chooser     StatusChooser
 	cast        *Participants
+
+	// resumed is the boundary's pause taken up again, or nil for a fresh
+	// boundary ([resumeBoundaryStatus]).
+	resumed *boundaryResumed
+	// announced is how many crossings a call before this one published:
+	// the crossings up to the pause a resumed boundary goes on from.
+	announced int
 
 	// rolled are the turn-end saves rolled so far, in the order asked. Reset by
 	// Start, handed to the outcome by lapse.
@@ -412,6 +427,10 @@ func (m *boundaryMachine) Start(_ context.Context, cast *Participants) (Step, er
 		if m.roller == nil {
 			cast.courier.roller = boundaryNoRoller{}
 		}
+		cast.courier.chooser = m.chooser
+	}
+	if m.resumed != nil {
+		return m.resume(cast)
 	}
 	return Gather{
 		name: "initialize combat economies",
@@ -457,15 +476,25 @@ func (m *boundaryMachine) at(i int) Step {
 			if err := publish(ctx, bus, b); err != nil {
 				return nil, fmt.Errorf("announce %s for %q: %w", b.Kind, b.Subject, err)
 			}
-			if err := m.hearCrossing(ctx, b); err != nil {
-				return nil, err
-			}
-			if b.Kind == encounter.TurnEnded {
-				return m.turnEndChecks(ctx, bus, b, func() Step { return m.at(i + 1) })
-			}
-			return m.at(i + 1), nil
+			return m.heard(ctx, bus, i, 0, nil, false)
 		},
 	}
+}
+
+// heard is crossing i, published, heard from part from on (rest the
+// hearers of that part still to hear when resumed), then what the
+// crossing owes after its hearings: a turn's end's checks, then the next
+// crossing.
+//
+// Errors: a hearing's; a pause that cannot be written.
+func (m *boundaryMachine) heard(ctx context.Context, bus events.EventBus, i, from int, rest []string, resumed bool) (Step, error) {
+	if err := m.hearCrossing(ctx, i, from, rest, resumed); err != nil {
+		return m.pose(err)
+	}
+	if b := m.crossed[i]; b.Kind == encounter.TurnEnded {
+		return m.turnEndChecks(ctx, bus, b, func() Step { return m.at(i + 1) })
+	}
+	return m.at(i + 1), nil
 }
 
 // lapse yields the step that publishes lapse i, or Done when they are
@@ -473,7 +502,7 @@ func (m *boundaryMachine) at(i int) Step {
 // boundaries that came with them first.
 func (m *boundaryMachine) lapse(i int) Step {
 	if i >= len(m.lapses) {
-		return Done{Outcome: BoundaryOutcome{Announced: len(m.crossed), FollowUps: slices.Clone(m.rolled)}}
+		return Done{Outcome: BoundaryOutcome{Announced: len(m.crossed) - m.announced, FollowUps: slices.Clone(m.rolled)}}
 	}
 	l := m.lapses[i]
 	return Gather{
@@ -485,10 +514,18 @@ func (m *boundaryMachine) lapse(i int) Step {
 			if err != nil {
 				return nil, fmt.Errorf("lapse %q for %q: %w", l.ApplicationID, l.Member, err)
 			}
-			if err := m.hearLapse(ctx, l); err != nil {
-				return nil, err
-			}
-			return m.lapse(i + 1), nil
+			return m.lapseHeard(ctx, i, nil, false)
 		},
 	}
+}
+
+// lapseHeard is lapse i, published, heard (rest the names still to hear
+// when resumed), then the next lapse.
+//
+// Errors: a hearing's; a pause that cannot be written.
+func (m *boundaryMachine) lapseHeard(ctx context.Context, i int, rest []string, resumed bool) (Step, error) {
+	if err := m.hearLapse(ctx, i, rest, resumed); err != nil {
+		return m.pose(err)
+	}
+	return m.lapse(i + 1), nil
 }

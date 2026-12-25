@@ -71,10 +71,14 @@ func (s *ActivateStatusTestSuite) resolve(machine Machine, roller dice.Roller, c
 // activate is one activation of ability by the hero, at target.
 func (s *ActivateStatusTestSuite) activate(ability *core.Ref, target string, roller dice.Roller, cast ...Participant) (*Output, error) {
 	ref := *ability
-	machine, err := NewActivation(&ActivationInput{MemberID: heroID, Ability: &ref, TargetID: target, Roller: roller})
+	machine, err := NewActivation(&ActivationInput{MemberID: heroID, Ability: &ref, TargetID: target, Roller: roller,
+		ApplicationID: useLink})
 	s.Require().NoError(err)
 	return s.resolve(machine, roller, nil, cast...)
 }
+
+// useLink is the link the caller names for an activation's giving.
+const useLink = "use-1"
 
 // holds is what out wrote back for id, by status id → link.
 func (s *ActivateStatusTestSuite) holds(out *Output, id string) map[string]string {
@@ -93,7 +97,7 @@ func (s *ActivateStatusTestSuite) TestDodgeDisengageAndHideGiveTheirStatusAndNoC
 		s.Run(want, func() {
 			out, err := s.activate(ability, "", facedRoller{d20: 20, other: 1}, s.scene(s.fixtures.barbarian(2))...)
 			s.Require().NoError(err)
-			s.Equal(map[string]string{want: ""}, s.holds(out, heroID))
+			s.Equal(map[string]string{want: useLink}, s.holds(out, heroID))
 			sheet := dirty(out, heroID)
 			s.Require().NotNil(sheet)
 			s.Empty(sheet.Conditions, "the condition its Activate landed is taken off again")
@@ -122,7 +126,7 @@ func (s *ActivateStatusTestSuite) TestAFailedHideGivesNothing() {
 func (s *ActivateStatusTestSuite) TestHelpLandsOnTheAllyTheHeroHelps() {
 	out, err := s.activate(refs.CombatAbilities.Help(), allyID, dice.NewRoller(), s.scene(s.fixtures.barbarian(2))...)
 	s.Require().NoError(err)
-	s.Equal(map[string]string{"helped": ""}, s.holds(out, allyID))
+	s.Equal(map[string]string{"helped": useLink}, s.holds(out, allyID))
 	found, ok := status.Find(statusesOf(out, allyID), "helped")
 	s.Require().True(ok)
 	s.Equal(heroID, found.With[status.GiverHole], "the helper is its giver")
@@ -138,21 +142,22 @@ func (s *ActivateStatusTestSuite) TestRecklessAttackIsItsUsersOwn() {
 	hero.Features = append(hero.Features, reckless)
 	out, err := s.activate(refs.Features.RecklessAttack(), "", dice.NewRoller(), s.scene(hero)...)
 	s.Require().NoError(err)
-	s.Equal(map[string]string{"reckless_attack": ""}, s.holds(out, heroID))
+	s.Equal(map[string]string{"reckless_attack": useLink}, s.holds(out, heroID))
 	s.Empty(dirty(out, heroID).Conditions)
 }
 
 func (s *ActivateStatusTestSuite) TestStepOfTheWindSpendsKiAndGivesDisengaging() {
 	out, err := s.activate(refs.Features.StepOfTheWind(), "", dice.NewRoller(), s.scene(s.fixtures.monk(2))...)
 	s.Require().NoError(err)
-	s.Equal(map[string]string{"disengaging": ""}, s.holds(out, heroID))
+	s.Equal(map[string]string{"disengaging": useLink}, s.holds(out, heroID))
 	sheet := dirty(out, heroID)
 	s.Equal(1, sheet.Resources[resources.Ki].Current, "the ki point is spent")
 	s.Equal(0, sheet.ActionEconomy.BonusActionsRemaining, "and the bonus action")
 	s.Empty(sheet.Conditions)
 }
 
-func (s *ActivateStatusTestSuite) TestBardicInspirationLandsOnAnotherCreatureWithItsDie() {
+// bard is the hero as a bard with Bardic Inspiration and two uses of it.
+func (s *ActivateStatusTestSuite) bard() *character.Data {
 	bard := s.fixtures.barbarian(0)
 	bard.ClassID = classes.Bard
 	inspiration, err := json.Marshal(features.BardicInspirationData{
@@ -163,9 +168,38 @@ func (s *ActivateStatusTestSuite) TestBardicInspirationLandsOnAnotherCreatureWit
 	bard.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
 		resources.Inspiration: {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
 	}
+	return bard
+}
+
+// TestASecondBardicInspirationToAnInspiredCreatureIsRefusedBeforeItIsPaid:
+// the ally still holds the bard's first inspiration; a second giving to
+// her is refused in the rulebook's words, "already inspired", before the
+// bard pays: nothing is written back, so no use and no bonus action is
+// spent. Another inspired by someone else is refused alike: whoever gave
+// it.
+func (s *ActivateStatusTestSuite) TestASecondBardicInspirationToAnInspiredCreatureIsRefusedBeforeItIsPaid() {
+	first, err := s.activate(refs.Features.BardicInspiration(), allyID, dice.NewRoller(), s.scene(s.bard())...)
+	s.Require().NoError(err)
+	inspired, ok := status.Find(statusesOf(first, allyID), "inspired")
+	s.Require().True(ok)
+
+	for _, held := range []status.Data{inspired, {ID: "inspired", Link: "other-1", With: map[string]any{
+		status.GiverHole: courierClericID, "die": inspired.With["die"],
+	}}} {
+		cast := s.scene(s.bard())
+		cast[1] = s.scenes.member(allyID, held)
+		out, err := s.activate(refs.Features.BardicInspiration(), allyID, dice.NewRoller(), cast...)
+		s.Require().ErrorIs(err, ErrActivationRefused)
+		s.ErrorContains(err, "already inspired")
+		s.Nil(out, "refused before the bard pays: nothing is written back")
+	}
+}
+
+func (s *ActivateStatusTestSuite) TestBardicInspirationLandsOnAnotherCreatureWithItsDie() {
+	bard := s.bard()
 	out, err := s.activate(refs.Features.BardicInspiration(), allyID, dice.NewRoller(), s.scene(bard)...)
 	s.Require().NoError(err)
-	s.Equal(map[string]string{"inspired": ""}, s.holds(out, allyID), "the creature inspired holds it, never the bard")
+	s.Equal(map[string]string{"inspired": useLink}, s.holds(out, allyID), "the creature inspired holds it, never the bard")
 	s.NotContains(s.holds(out, heroID), "inspired")
 	found, ok := status.Find(statusesOf(out, allyID), "inspired")
 	s.Require().True(ok)
@@ -199,6 +233,7 @@ func (s *ActivateStatusTestSuite) TestRageGivesRagingUnderItsLinkAndIsRefusedWhi
 
 	_, err = s.rage(s.fixtures.barbarian(2), "rage-2", statusesOf(out, heroID)...)
 	s.Require().ErrorIs(err, ErrActivationRefused, "refused while raging")
+	s.Contains(err.Error(), "already raging", "the rulebook's own words (features.RefuseHeldStatuses)")
 }
 
 func (s *ActivateStatusTestSuite) TestRageNamesItsLink() {

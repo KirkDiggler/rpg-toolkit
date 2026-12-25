@@ -28,9 +28,9 @@ import (
 // A door's own test can pause: an offer its chooser does not answer stops
 // the call, the door freezes the test where it stands ([openTest]) beside
 // the frozen courier, and the resume carries it on ([courier.resumeTest]).
-// A status's save asked inside another hearing cannot
-// ([courier.throwTest]). Every save thrown, a door's or a status's
-// ([courier.save]), is recorded in one place ([courier.recordSave]).
+// A status's save pauses the same way, held on the frame of the hearing
+// that asked it ([statusSave]). Every save thrown, a door's or a status's
+// ([courier.firedSave]), is recorded in one place ([courier.recordSave]).
 
 // doorTest is one d20 test a door throws on the statuses path.
 //
@@ -77,6 +77,65 @@ const (
 type openTest struct {
 	Test  *pendingTest `json:"test"`
 	Stage testStage    `json:"stage"`
+	// Joined is how many of the rolled hearing's answers have joined Test
+	// while the hearing is carried ([courier.pastTheDC]); the rest join
+	// when it ends.
+	Joined int `json:"joined,omitempty"`
+	// Asked is how many offers the rolled hearing has put so far.
+	Asked int `json:"asked,omitempty"`
+	// Base is the rolled hearing's place on the courier's stack of
+	// hearings, kept for the resume.
+	Base int `json:"base,omitempty"`
+}
+
+// rolledHearing is a door's test whose rolled hearing is being carried,
+// and the index of that hearing's frame on the courier's stack.
+type rolledHearing struct {
+	open *openTest
+	base int
+}
+
+// watchRolled has the courier watch open's rolled hearing, the frame at
+// base, until the returned func is called.
+func (c *courier) watchRolled(open *openTest, base int) func() {
+	before := c.rolled
+	open.Base = base
+	c.rolled = &rolledHearing{open: open, base: base}
+	return func() { c.rolled = before }
+}
+
+// pastTheDC is the stop rule the legacy check kept at its door
+// (check_pose.go, resumeCheckOn: "a die that makes the check pass lands the
+// verdict and the offers still left are never asked and never spent"): in
+// a door's rolled hearing, once one offer has been put, another is put
+// only while the test still fails. What the hearing has joined so far
+// joins the test now, its dice rolled as they join (the legacy die was
+// rolled as it was taken), and the test is settled to read whether it
+// passes; settling again when the hearing ends changes nothing already
+// rolled. The first offer is always put, as legacy posed it whatever the
+// roll. Outside a door's rolled hearing it says nothing.
+//
+// Errors: an answer out of place ([ErrAnswerOutOfPlace]); the roller's.
+func (c *courier) pastTheDC(ctx context.Context) (bool, error) {
+	w := c.rolled
+	if w == nil || w.base >= len(c.frames) {
+		return false, nil
+	}
+	open, joined := w.open, c.frames[w.base].Joined
+	if open.Joined < len(joined) {
+		if err := open.Test.join(joined[open.Joined:], phaseAfterDie); err != nil {
+			return false, err
+		}
+		open.Joined = len(joined)
+		if err := c.settleTest(ctx, open.Test); err != nil {
+			return false, err
+		}
+	}
+	if open.Asked > 0 && open.Test.Die != nil && open.Test.Die.Calc != nil && open.Test.passed() {
+		return true, nil
+	}
+	open.Asked++
+	return false, nil
 }
 
 // newOpenTest is in's test, not yet heard: the door's own advantage and
@@ -89,8 +148,8 @@ func newOpenTest(in *doorTest) *openTest {
 }
 
 // throwTest throws in on c in hearings that cannot pause and hands back the
-// settled test: a status's save asked inside another hearing, which no
-// door can freeze. An offer no chooser answers there is [ErrStepNotHere].
+// settled test: a roll door's test that no door freezes. An offer no
+// chooser answers there is passed over ([PassedOffer]).
 //
 // Errors: [courier.carryTest]'s.
 func (c *courier) throwTest(ctx context.Context, in *doorTest) (*pendingTest, error) {
@@ -125,8 +184,7 @@ func (c *courier) useDoor(in *doorTest) func() {
 // hearing it again. A pause ([courierPaused]) leaves open at the hearing
 // that paused, for its door to freeze.
 //
-// Errors: the hearings' ([courierPaused], [ErrStepNotHere] for an offer
-// inside a hearing that cannot pause, [ErrStatusCannotAnswer],
+// Errors: the hearings' ([courierPaused], [ErrStatusCannotAnswer],
 // [ErrStepLimit]); [ErrAnswerOutOfPlace]; the roller's.
 func (c *courier) carryTest(ctx context.Context, in *doorTest, open *openTest, resumed []sourced) error {
 	defer c.useDoor(in)()
@@ -143,7 +201,14 @@ func (c *courier) carryTest(ctx context.Context, in *doorTest, open *openTest, r
 				}
 				e = rolled
 			}
+			var stop func()
+			if open.Stage == stageRolled {
+				stop = c.watchRolled(open, len(c.frames))
+			}
 			h, err := c.hear(ctx, courierEvent{Holder: in.Roller, Event: e, Parts: in.Parts})
+			if stop != nil {
+				stop()
+			}
 			if err != nil {
 				return err
 			}
@@ -160,9 +225,13 @@ func (c *courier) carryTest(ctx context.Context, in *doorTest, open *openTest, r
 			}
 			open.Stage = stageRolled
 		case stageRolled:
-			if err := t.join(answers, phaseAfterDie); err != nil {
+			if open.Joined > len(answers) {
+				return fmt.Errorf("%w: a rolled hearing joined %d answers and gathered %d", ErrBadFrozen, open.Joined, len(answers))
+			}
+			if err := t.join(answers[open.Joined:], phaseAfterDie); err != nil {
 				return err
 			}
+			open.Joined = 0
 			if err := c.settleTest(ctx, t); err != nil {
 				return err
 			}
@@ -185,7 +254,12 @@ func (c *courier) resumeTest(ctx context.Context, in *doorTest, open *openTest, 
 		return fmt.Errorf("%w: a test frozen with no die at its rolled hearing, or one at its event", ErrBadFrozen)
 	}
 	restore := c.useDoor(in)
+	stop := func() {}
+	if open.Stage == stageRolled {
+		stop = c.watchRolled(open, open.Base)
+	}
 	joined, err := c.resume(ctx, f, a)
+	stop()
 	restore()
 	if err != nil {
 		return err
@@ -209,23 +283,6 @@ type doorSave struct {
 	By      *heldSource
 	Dice    dice.Roller
 	Chooser StatusChooser
-}
-
-// throwSave throws a saving throw in hearings that cannot pause
-// ([courier.throwTest]) and records it ([courier.recordSave]).
-//
-// Errors: [courier.saveTest]'s; throwTest's.
-func (c *courier) throwSave(ctx context.Context, in *doorSave) (*pendingTest, error) {
-	door, err := c.saveTest(in)
-	if err != nil {
-		return nil, err
-	}
-	t, err := c.throwTest(ctx, door)
-	if err != nil {
-		return nil, err
-	}
-	c.recordSave(in, t)
-	return t, nil
 }
 
 // saveTest is in as the d20 test its saver throws: the save event at the
@@ -311,6 +368,31 @@ func (c *courier) recordSave(in *doorSave, t *pendingTest) {
 			DC: in.DC, Calculation: encounterRollCalculation(t.Die.Calc), Succeeded: t.passed(),
 		},
 	})
+}
+
+// gateSaves marks every save told in this call from index from on as one
+// that gated the act after it ([SaveToTell.Gates]), and returns how many
+// are told, the mark the next gate starts from.
+func (cast *Participants) gateSaves(from int) int {
+	for i := from; i < len(cast.saved); i++ {
+		cast.saved[i].Gates = true
+	}
+	return len(cast.saved)
+}
+
+// wardSaveTold takes off the saves this call tells the last gating save
+// saver made against the status named ref: a ward's save that stopped its
+// act is told on the ward outcome ([WardOutcome.Save]) and not on
+// [Output.Saved] too. A ward save that is made, so that the act goes
+// ahead, stays on Saved, marked as gating.
+func (cast *Participants) wardSaveTold(saver, ref string) {
+	for i := len(cast.saved) - 1; i >= 0; i-- {
+		told := cast.saved[i]
+		if told.Gates && string(told.Save.Saver) == saver && told.Source.Ref == ref {
+			cast.saved = append(cast.saved[:i], cast.saved[i+1:]...)
+			return
+		}
+	}
 }
 
 // autoFailed is the statuses that failed t whatever it rolled, as roll

@@ -6,6 +6,7 @@ package resolution
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
@@ -47,7 +48,10 @@ func (m *giveStatusMachine) perCallShape() {}
 // Errors: [ErrBadStatusLibrary] for no library on the legacy path;
 // [ErrBadAction] for a legacy word on this path, more than one receiver
 // of a status not kept by its giver, or a giving the Game refuses;
-// [ErrUnknownStatus] for an id the Game does not have; [ErrBadParticipant]
+// [ErrUnknownStatus] for an id the Game does not have (for a world id gone
+// from the world's list, with [status.ErrNotInGame] and its words; a world
+// entry there that does not compile is [ErrBadAction] with the compiler's
+// words); [ErrBadParticipant]
 // for a receiver not in the run; [ErrNoStatusKeeperSheet] (with
 // [ErrBadAction]) for a kept status whose giver has no sheet.
 func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
@@ -56,7 +60,7 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 		return nil, fmt.Errorf("%w: status %q names no library to give it from", ErrBadStatusLibrary, in.refusalName())
 	}
 	refuse := func(word string) error {
-		return fmt.Errorf("%w: status %q: %s is the legacy path's; on the statuses path a site's statuses come from the Game",
+		return fmt.Errorf("%w: status %q: %s is the legacy path's; on the statuses path an author's statuses come from the world's list in the Game",
 			ErrBadAction, in.refusalName(), word)
 	}
 	switch {
@@ -74,9 +78,12 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 	game := cast.courier.game
 	keeperID := in.StatusID + status.KeptSuffix
 	kept := game.Has(keeperID)
-	if _, err := game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(kept)}); err != nil {
+	m.linked = kept || m.readsLink(game)
+	given, err := game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(m.linked)})
+	if err != nil {
 		if !game.Has(in.StatusID) {
-			return nil, fmt.Errorf("%w: %q", ErrUnknownStatus, in.StatusID)
+			// not on the world's list: the root's words say so
+			return nil, fmt.Errorf("%w: %w", ErrUnknownStatus, err)
 		}
 		return nil, fmt.Errorf("%w: %w", ErrBadAction, err)
 	}
@@ -93,6 +100,24 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 			return nil, err
 		}
 	}
+	refused, err := m.refusedReceivers(cast.courier, receivers)
+	if err != nil {
+		return nil, err
+	}
+	startsOver := given.Status.Again == generic.Replace
+	if kept && !startsOver && m.kept().stands(cast.courier) {
+		return Done{Outcome: m.standingAnswer(cast.courier, receivers)}, nil
+	}
+	if heals(given.Status) {
+		for _, r := range receivers {
+			if m.statusHeld(cast.courier, r) && !startsOver {
+				continue
+			}
+			if _, err := healable(cast, r); err != nil {
+				return nil, fmt.Errorf("give status %q to %q: %w", in.StatusID, r, err)
+			}
+		}
+	}
 	if kept {
 		if _, err := game.Give(&status.GiveInput{ID: keeperID, With: m.statusWith(true)}); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrBadAction, err)
@@ -103,37 +128,115 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 		}
 	}
 	return Gather{name: "give " + in.StatusID, run: func(ctx context.Context, _ events.EventBus) (Step, error) {
-		return m.statusGive(ctx, cast, receivers, kept)
+		return m.statusGive(ctx, cast, receivers, kept, refused)
 	}}, nil
 }
 
+// refusedReceivers is the receivers a second giving is refused to
+// ([status.Game.RefusesGiving]: the status's again is "refused" and they
+// hold it, whoever gave it), asked before anything is given. The leaf
+// would give them nothing; the giving answers each AlreadyHeld and gives
+// them nothing, so no answer reads as a fresh giving. A chosen giving
+// ([GiveStatusInput.Chosen]) refused to every receiver is refused whole;
+// one nobody chose is never refused.
+//
+// Errors: [ErrSecondGivingRefused] in the reader's words when a chosen
+// giving is refused to every receiver; [ErrBadAction] for a held status
+// that does not save, or a status the game cannot read.
+func (m *giveStatusMachine) refusedReceivers(c *courier, receivers []string) (map[string]bool, error) {
+	refused := map[string]bool{}
+	var words string
+	for _, r := range receivers {
+		said, refuses, err := c.refusesGiving(r, m.in.StatusID)
+		if err != nil {
+			return nil, err
+		}
+		if refuses {
+			refused[r] = true
+			if words == "" {
+				words = said
+			}
+		}
+	}
+	if m.in.Chosen && len(refused) == len(receivers) {
+		return nil, fmt.Errorf("%w: %s", ErrSecondGivingRefused, words)
+	}
+	return refused, nil
+}
+
+// refusesGiving is [status.Game.RefusesGiving] of a giving of id to
+// holder, as the courier holds them: whether it is refused, and in what
+// words. A door a player chose asks it before anything is paid.
+//
+// Errors: [ErrBadAction] for a held status that does not save, or a status
+// the game cannot read.
+func (c *courier) refusesGiving(holder, id string) (string, bool, error) {
+	held, err := heldData(c.heldBy(holder))
+	if err != nil {
+		return "", false, fmt.Errorf("%w: %q: %w", ErrBadAction, holder, err)
+	}
+	said, refuses, err := c.game.RefusesGiving(held, id)
+	if err != nil {
+		return "", false, fmt.Errorf("%w: %w", ErrBadAction, err)
+	}
+	return said, refuses, nil
+}
+
+// readsLink is whether the status given leaves a hole for the giving's
+// link: one kept by concentration (its concentrating is given under the
+// link) or one at a time, which a site writes on a status its holder
+// keeps up. The game refuses a key the status has no use for, so a giving
+// with the link that the game takes is one that reads it. A giving with no
+// link has none to fill, and the status's own refusal names the hole.
+func (m *giveStatusMachine) readsLink(game *status.Game) bool {
+	if m.in.ApplicationID == "" {
+		return false
+	}
+	_, err := game.Give(&status.GiveInput{ID: m.in.StatusID, With: m.statusWith(true)})
+	return err == nil
+}
+
+// kept is the giving as one its giver keeps ([keptRecord]): the giver
+// keeps the record under the giving's link.
+func (m *giveStatusMachine) kept() keptRecord {
+	return keptRecord{keeper: m.in.SourceID, id: m.in.StatusID, link: m.in.ApplicationID}
+}
+
 // statusWith is what each giving fills: the giver, and the link when the
-// status is kept by its giver (its record and its receivers' statuses
-// leave a hole for it).
-func (m *giveStatusMachine) statusWith(kept bool) map[string]any {
+// status reads it: one kept by its giver (its record and its receivers'
+// statuses leave a hole for it) or one that keeps itself up.
+func (m *giveStatusMachine) statusWith(linked bool) map[string]any {
 	with := map[string]any{status.GiverHole: m.in.SourceID}
-	if kept {
+	if linked {
 		with[status.LinkHole] = m.in.ApplicationID
 	}
 	return with
 }
 
 // statusGive gives the status to each receiver in order, then the
-// keeper's record, and answers each receiver.
+// keeper's record, and answers each receiver. A receiver in refused (one
+// who holds a status whose second giving is refused,
+// [giveStatusMachine.refusedReceivers]) is answered AlreadyHeld and given
+// nothing; a giving that lands on nobody keeps no record.
 //
 // Errors: whatever the courier's giving returns.
-func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, receivers []string, kept bool) (Step, error) {
+func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, receivers []string, kept bool, refused map[string]bool) (Step, error) {
 	c := cast.courier
 	in := m.in
 	mark := len(c.given)
-	from := sourced{Holder: in.SourceID, Status: in.Source.ID}
+	from := sourced{Holder: in.SourceID, Status: in.StatusID, From: in.origin()}
 	var out GiveStatusOutcome
 	landed := false
 	for _, r := range receivers {
 		answer := GiveStatusReceiverOutcome{Member: r}
+		if refused[r] {
+			answer.AlreadyHeld = true
+			out.Receivers = append(out.Receivers, answer)
+			continue
+		}
 		if m.statusHeld(c, r) {
 			answer.AlreadyHeld = true
-			given, err := c.game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(kept)})
+			given, err := c.game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(m.linked)})
 			if err != nil {
 				return nil, err
 			}
@@ -146,7 +249,7 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 		before := len(c.acts)
 		at := courierEvent{Holder: in.SourceID, Event: generic.Event{Subject: generic.Taken},
 			Parts: map[string][]string{"giver": {in.SourceID}, "receiver": {r}}}
-		if _, err := c.give(ctx, from, status.Apply{Status: in.StatusID, To: r, With: m.statusWith(kept), Link: in.ApplicationID}, at); err != nil {
+		if _, err := c.give(ctx, from, status.Apply{Status: in.StatusID, To: r, With: m.statusWith(m.linked), Link: in.ApplicationID}, at); err != nil {
 			return nil, err
 		}
 		answer.WhenGiven = statusWhenGiven(c.acts[before:], r, in.StatusID)
@@ -157,10 +260,11 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 		out.Receivers = append(out.Receivers, answer)
 	}
 	if kept && landed {
-		at := courierEvent{Holder: in.SourceID, Event: generic.Event{Subject: generic.Taken},
-			Parts: map[string][]string{"giver": {in.SourceID}}}
-		apply := status.Apply{Status: in.StatusID + status.KeptSuffix, To: in.SourceID, With: m.statusWith(true), Link: in.ApplicationID}
-		if _, err := c.give(ctx, from, apply, at); err != nil {
+		again, err := c.game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(m.linked)})
+		if err != nil {
+			return nil, err
+		}
+		if err := m.kept().keep(ctx, c, from, again.Status.Again == generic.Replace, receivers); err != nil {
 			return nil, err
 		}
 	}
@@ -170,6 +274,37 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 		out.AlreadyHeld, out.StartedOver, out.WhenGiven = answer.AlreadyHeld, answer.StartedOver, answer.WhenGiven
 	}
 	return Done{Outcome: out}, nil
+}
+
+// standingAnswer is a giving its keeper already keeps, whose again is not
+// to start over, answered as the legacy path answers it: nothing is given
+// to anyone; a receiver who holds the status already holds it, and one who
+// does not is told the standing giving is not given again.
+func (m *giveStatusMachine) standingAnswer(c *courier, receivers []string) GiveStatusOutcome {
+	var out GiveStatusOutcome
+	for _, r := range receivers {
+		held := m.statusHeld(c, r)
+		out.Receivers = append(out.Receivers, GiveStatusReceiverOutcome{Member: r, AlreadyHeld: held, NotGivenGivingStands: !held})
+	}
+	if len(receivers) == 1 {
+		out.AlreadyHeld = out.Receivers[0].AlreadyHeld
+	}
+	return out
+}
+
+// heals is whether st heals its receiver as it is taken.
+func heals(st status.Status) bool {
+	for _, e := range st.Effects {
+		if !slices.Contains(e.On, generic.Taken) {
+			continue
+		}
+		for _, do := range e.Do {
+			if _, ok := do.(status.Heal); ok {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // statusHeld is whether member holds the giving's status under its link.
