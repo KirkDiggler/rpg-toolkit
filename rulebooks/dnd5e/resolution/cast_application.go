@@ -114,27 +114,6 @@ func (m *castMachine) maintainedTarget(index int) (Machine, error) {
 	return newGatelessCast(definition, m.casterID, target, m.option, m.roller, deliveries)
 }
 
-func (m *castMachine) beginApplication(next Step) (Step, error) {
-	owner, err := conditions.CreateApplication(&conditions.CreateApplicationInput{Prepared: m.application})
-	if err != nil {
-		return nil, err
-	}
-	created := Gather{name: "establish application " + m.applicationID, run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-		caster, err := m.cast.entity(m.casterID)
-		if err != nil {
-			return nil, err
-		}
-		if err := dndevents.ConditionAppliedTopic.On(bus).Publish(ctx, dndevents.ConditionAppliedEvent{Target: caster, Source: dndevents.ConditionSourceSpell, Condition: owner.Condition, ApplicationID: m.applicationID}); err != nil {
-			return nil, err
-		}
-		return next, nil
-	}}
-	if old, exists := m.application.Replacement(); exists {
-		return publishRemoval(m.cast, &ConditionRemoval{Owner: old, Reason: conditions.ConcentrationEndedRecast}, func(ImposedEffect) (Step, error) { return created, nil }), nil
-	}
-	return created, nil
-}
-
 // A delivered entry was finalized by publishCondition. Any entry still pending
 // when its target resolves is a no-effect result, finalized in a bus-owned step.
 func (m *castMachine) finishTarget(index int, next Step) Step {

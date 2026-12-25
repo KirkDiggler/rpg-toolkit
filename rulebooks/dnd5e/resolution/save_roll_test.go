@@ -100,31 +100,6 @@ func TestAMonsterRollsAConstitutionSave(t *testing.T) {
 	require.Equal(t, 5+0, con.Total)
 }
 
-// A site-like status that gives advantage on Constitution saves is folded, and
-// the keep record names it. The control rolls the same save with no status.
-func (s *GiveStatusTestSuite) TestAStatusThatGivesAdvantageOnSavesIsFolded() {
-	fixtures := s.fixtures()
-	roller := &skillRoller{single: 4, pair: []int{4, 17}}
-	control, err := RollSave(s.ctx, &SaveRollInput{Game: rulebookGame(), Character: fixtures.saver(14), Ability: abilities.CON, Roller: roller})
-	s.Require().NoError(err)
-	s.Equal("1d20", dieOf(s.T(), control.Calculation).Notation, "the control has no status and rolls straight")
-	s.Equal(4, control.Roll)
-
-	given, err := s.give(s.interaction(fixtures,
-		Participant{Character: fixtures.saver(14)}, Participant{Character: fixtures.bard(1)}), heroID, "well-fed:hero")
-	s.Require().NoError(err)
-	saved := fixtures.sheet(given.Resolved, heroID)
-
-	out, err := RollSave(s.ctx, &SaveRollInput{Game: rulebookGame(), Character: saved, Ability: abilities.CON, Roller: roller})
-	s.Require().NoError(err)
-	die := dieOf(s.T(), out.Calculation)
-	s.Equal("2d20", die.Notation)
-	s.Equal(17, out.Roll, "the higher face is kept")
-	s.Equal(dnd5eEvents.KeepAdvantage, die.Keep.Rule)
-	s.True(grantedBy(die.Keep, wellFedName), "the status names itself as the advantage's source: %+v", die.Keep.Granted)
-	s.Equal(control.Total-4+17, out.Total)
-}
-
 func TestASaveProficiencyIsAddedToTheSave(t *testing.T) {
 	proficient := func() *character.Data {
 		data := scoreSeeker(t)

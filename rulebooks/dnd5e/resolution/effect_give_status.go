@@ -38,10 +38,6 @@ import (
 // lands no condition). An effect whose body is only a condition is refused:
 // a statuses door puts no condition on a sheet.
 
-// perCallShape marks the effect as running on the call's path
-// ([callOnStatuses]) until the legacy path is deleted at R13.
-func (m *effectMachine) perCallShape() {}
-
 // statusStart is Start on the statuses path: the preflight, and the step
 // that gives the status once the door has charged.
 //

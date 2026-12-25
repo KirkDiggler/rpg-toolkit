@@ -10,7 +10,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -150,10 +149,6 @@ type obeyMachine struct {
 	in *ObeyInput
 }
 
-// perCallShape marks the word as running on the call's path: Grovel gives
-// prone as a status on the statuses path ([obeyMachine.statusGrovel]).
-func (m *obeyMachine) perCallShape() {}
-
 // statusGrovel is Grovel on the statuses path: the rulebook's prone is
 // GIVEN to the creature through the courier, the compulsion as its source
 // and the caster as its giver, under no link, as a hit's prone is
@@ -278,28 +273,5 @@ func (m *obeyMachine) walk(policy combatActions.MovePolicy) ImposedEffect {
 // statement is what the next word to apply a condition that DOES keep one will
 // inherit, rather than a guarantee this one can make.
 func (m *obeyMachine) grovel(cast *Participants) (Step, error) {
-	if callShape(cast) == shapeStatuses {
-		return m.statusGrovel(cast)
-	}
-	prepared, err := prepareCondition(
-		combatActions.ConditionApplication{Ref: *refs.Conditions.Prone()},
-		m.in.Member, m.in.Source.String(),
-	)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := cast.entity(m.in.Member); err != nil {
-		return nil, err
-	}
-
-	return publishPreparedCondition(
-		prepared, cast, m.in.Member, dnd5eEvents.ConditionSourceSpell,
-		func(replaced []ImposedEffect) (Step, error) {
-			effects := append([]ImposedEffect(nil), replaced...)
-
-			return Done{Outcome: ObeyOutcome{
-				Effects: append(effects, prepared.atStake(m.in.Member)),
-			}}, nil
-		},
-	), nil
+	return m.statusGrovel(cast)
 }

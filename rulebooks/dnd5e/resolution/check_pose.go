@@ -51,48 +51,6 @@ type frozenCheck struct {
 	Remaining []dnd5eEvents.Offer `json:"remaining,omitempty"`
 }
 
-// poseCheckInput is what [poseCheck] needs to freeze one posed check.
-type poseCheckInput struct {
-	checkerID   string
-	applied     encounter.CheckApproach
-	result      *checks.AbilityCheckResult
-	calculation *dnd5eEvents.RollCalculation
-	offers      []dnd5eEvents.Offer
-}
-
-// poseCheck stops the check and hands its state out as bytes — the check
-// sibling of [strikeMachine.pose]. It asks about the FIRST offer, in the order
-// they were gathered, and freezes the rest to be asked after it.
-//
-// Every offer is checked before any is asked: one whose audience is not the
-// checker is a window this slice has not designed a freeze for, and a ref-less
-// or die-less offer is nothing to ask about.
-func poseCheck(in poseCheckInput) (*Pause, error) {
-	for _, offer := range in.offers {
-		if err := validateCheckOffer(in.checkerID, offer); err != nil {
-			return nil, err
-		}
-	}
-
-	frozen := frozenCheck{
-		CheckerID:    in.checkerID,
-		Applied:      in.applied,
-		DC:           in.result.DC,
-		Roll:         in.result.Roll,
-		Total:        in.calculation.Total,
-		IsNat1:       in.result.IsNat1,
-		IsNat20:      in.result.IsNat20,
-		BonusSources: in.result.BonusSources,
-		Calculation:  dnd5eEvents.CloneRollCalculation(in.calculation),
-		Offer:        in.offers[0],
-		Remaining:    in.offers[1:],
-	}
-	if len(frozen.Remaining) == 0 {
-		frozen.Remaining = nil
-	}
-	return pauseCheck(&frozen)
-}
-
 // validateCheckOffer refuses an offer the check cannot ask the checker about.
 func validateCheckOffer(checkerID string, offer dnd5eEvents.Offer) error {
 	if offer.Audience != checkerID {

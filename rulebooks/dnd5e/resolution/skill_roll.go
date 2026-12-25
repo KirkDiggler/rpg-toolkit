@@ -5,13 +5,11 @@ package resolution
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/checks"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
@@ -118,52 +116,11 @@ func RollSkill(ctx context.Context, in *SkillRollInput) (*SkillRollOutput, error
 	if err != nil {
 		return nil, err
 	}
-	one, cast, sheet := checker.one, checker.cast, checker.sheet
+	cast := checker.cast
 
 	// The door, once and unconditionally, as [makeCheckOn] calls it.
 	ctx = installTruth(ctx, nil, cast, nil)
-	if callShape(cast) == shapeStatuses {
-		return rollSkillOnStatuses(ctx, in, skill, ref, checker, surf)
-	}
-
-	route := dnd5eEvents.RollSource{Ref: ref, Name: skills.Display(skill)}
-	result, rollErr := checks.MakeAbilityCheck(ctx, &checks.AbilityCheckInput{
-		Roller:         in.Roller,
-		EventBus:       surf,
-		CheckerID:      one.ID(),
-		Skill:          skill,
-		DC:             0,
-		Modifier:       sheet.GetSkillModifier(skill),
-		D20Source:      route,
-		ModifierSource: route,
-		Granted:        in.Granted,
-		Imposed:        in.Imposed,
-	})
-	if rollErr != nil {
-		return nil, errors.Join(
-			fmt.Errorf("resolution: skill roll for %q: %w", one.ID(), rollErr),
-			surf.teardown(ctx),
-		)
-	}
-
-	if tearErr := surf.teardown(ctx); tearErr != nil {
-		return nil, fmt.Errorf("resolution: teardown: %w", tearErr)
-	}
-
-	out := &SkillRollOutput{
-		Roll:        result.Roll,
-		Total:       result.Total,
-		IsNat1:      result.IsNat1,
-		IsNat20:     result.IsNat20,
-		Calculation: result.Calculation,
-	}
-	_, out.DirtyCharacters, err = checkDirty(cast, one.ID())
-	if err != nil {
-		return nil, err
-	}
-	out.DirtyMonsters = dirtyMonsters(cast)
-
-	return out, nil
+	return rollSkillOnStatuses(ctx, in, skill, ref, checker, surf)
 }
 
 // SkillRollWorsenInput re-makes a roll already made, at disadvantage.

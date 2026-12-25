@@ -11,7 +11,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -47,7 +46,7 @@ func (s *CastActionTestSuite) TestStabilizationDeliveryAndRefusal() {
 		s.Run(tc.name, func() {
 			f := s.fixtures()
 			caster := baneCaster(tc.actions)
-			caster.Conditions = []json.RawMessage{baneOwnerJSON(s.T(), bardID, 5)}
+			caster.Statuses = heldBaneConcentration()
 			target := f.saver(tc.hp)
 			target.DeathSaveState = &tc.state
 			world := f.world()
@@ -108,8 +107,7 @@ func (s *CastActionTestSuite) TestStabilizationDeliveryAndRefusal() {
 			paid := f.sheet(out, bardID)
 			s.Zero(paid.ActionEconomy.ActionsRemaining)
 			s.Equal(2, paid.Resources[resources.SpellSlotLevel1].Current)
-			s.Require().ElementsMatch([]string{concentrating}, storedRefs(s.T(), paid.Conditions))
-			s.JSONEq(string(caster.Conditions[0]), string(conditionWithRefOrNil(paid.Conditions, refs.Conditions.LinkedEffects())))
+			s.Equal(caster.Statuses, paid.Statuses, "stabilizing preserves concentration")
 			encoded, err := json.Marshal(f.sheet(out, heroID))
 			s.Require().NoError(err)
 			var stored character.Data

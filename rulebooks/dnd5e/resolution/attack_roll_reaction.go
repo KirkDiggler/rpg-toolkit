@@ -4,11 +4,9 @@
 package resolution
 
 import (
-	"context"
 	"fmt"
 
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	dndEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 )
@@ -73,26 +71,4 @@ func resumeBeforeRoll(h frozenHeader, in *ResumeInput) (Machine, error) {
 	}
 	return resumedStrike(frozen.AttackerID, frozen.TargetID, frozen.Definition, frozen.Opportunity, in.Roller,
 		&strikeResume{answer: in.Answer, beforeRoll: &frozen}), nil
-}
-
-// answerBeforeRoll applies the answer to a before-roll reaction. Taken, the
-// reactor pays the frozen price at the one door and the disadvantage joins
-// the fold; declined, nothing is charged. Then the strike rolls.
-func (m *strikeMachine) answerBeforeRoll() Step {
-	return Gather{name: "answer pre-roll reaction", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
-		frozen := m.resume.beforeRoll
-		m.outcome = frozen.Outcome
-		// Prior follow-ups were persisted with the initial interaction.
-		m.outcome.FollowUps = nil
-		folded := frozen.Folded
-		if m.resume.answer.Taken() {
-			if err := payAtTheDoor(ctx, frozen.Cost, m.cast); err != nil {
-				return nil, err
-			}
-			folded.DisadvantageSources = append(folded.DisadvantageSources, frozen.Offer.Disadvantage)
-		}
-		// The fold is never replayed. Only this answered offer is removed.
-		folded.BeforeRollOffers = folded.BeforeRollOffers[1:]
-		return m.afterAttackChain(ctx, folded)
-	}}
 }

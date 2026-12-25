@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
@@ -63,7 +62,7 @@ func (s *CastActionTestSuite) TestCureWoundsMonsterTypesAndConcentration() {
 		s.Run(tc.name, func() {
 			f := s.fixtures()
 			caster := baneCaster(1)
-			caster.Conditions = []json.RawMessage{baneOwnerJSON(s.T(), bardID, 5)}
+			caster.Statuses = heldBaneConcentration()
 			ch, err := character.Load(s.ctx, caster)
 			s.Require().NoError(err)
 			definition := ch.CastDefinition(spells.CureWounds)
@@ -111,8 +110,7 @@ func (s *CastActionTestSuite) TestCureWoundsMonsterTypesAndConcentration() {
 			}
 			paid := f.sheet(out, bardID)
 			s.Equal(1, paid.Resources[resources.SpellSlotLevel1].Current)
-			s.Require().ElementsMatch([]string{concentrating}, storedRefs(s.T(), paid.Conditions))
-			s.JSONEq(string(caster.Conditions[0]), string(conditionWithRefOrNil(paid.Conditions, refs.Conditions.LinkedEffects())), "healing preserves concentration")
+			s.Equal(caster.Statuses, paid.Statuses, "healing preserves concentration")
 		})
 	}
 }

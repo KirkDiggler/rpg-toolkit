@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 
@@ -15,7 +14,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -109,54 +107,9 @@ func RollSave(ctx context.Context, in *SaveRollInput) (*SaveRollOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	one, cast, sheet := checker.one, checker.cast, checker.sheet
+	cast := checker.cast
 
 	// The door, once and unconditionally, as [RollSkill] calls it.
 	ctx = installTruth(ctx, nil, cast, nil)
-	if callShape(cast) == shapeStatuses {
-		return rollSaveOnStatuses(ctx, in, checker, surf)
-	}
-
-	contributions, err := describeRollContributions(cast, one.ID(), dnd5eEvents.RollKindSavingThrow)
-	if err != nil {
-		return nil, errors.Join(fmt.Errorf("describe saving throw contributions: %w", err), surf.teardown(ctx))
-	}
-
-	route := dnd5eEvents.RollSource{Ref: attackAbilityRef(in.Ability), Name: in.Ability.Display()}
-	result, rollErr := saves.MakeSavingThrow(ctx, &saves.SavingThrowInput{
-		Roller:         in.Roller,
-		EventBus:       surf,
-		SaverID:        one.ID(),
-		Ability:        in.Ability,
-		DC:             0,
-		Modifier:       sheet.GetSavingThrowModifier(in.Ability),
-		D20Source:      route,
-		ModifierSource: route,
-		Contributions:  contributions,
-	})
-	if rollErr != nil {
-		return nil, errors.Join(
-			fmt.Errorf("resolution: saving throw roll for %q: %w", one.ID(), rollErr),
-			surf.teardown(ctx),
-		)
-	}
-
-	if tearErr := surf.teardown(ctx); tearErr != nil {
-		return nil, fmt.Errorf("resolution: teardown: %w", tearErr)
-	}
-
-	out := &SaveRollOutput{
-		Roll:        result.Roll,
-		Total:       result.Total,
-		IsNat1:      result.IsNat1,
-		IsNat20:     result.IsNat20,
-		Calculation: result.Calculation,
-	}
-	_, out.DirtyCharacters, err = checkDirty(cast, one.ID())
-	if err != nil {
-		return nil, err
-	}
-	out.DirtyMonsters = dirtyMonsters(cast)
-
-	return out, nil
+	return rollSaveOnStatuses(ctx, in, checker, surf)
 }

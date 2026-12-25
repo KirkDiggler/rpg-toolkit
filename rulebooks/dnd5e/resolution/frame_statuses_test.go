@@ -19,8 +19,6 @@ type castHeldProbe struct {
 	on   bool
 }
 
-func (p *castHeldProbe) doorShape() doorShape { return shapeStatuses }
-
 func (p *castHeldProbe) Start(_ context.Context, cast *Participants) (Step, error) {
 	p.on = cast.courier != nil
 	held, err := castHeld(cast, cast.IDs())

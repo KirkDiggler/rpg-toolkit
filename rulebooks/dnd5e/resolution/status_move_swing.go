@@ -149,9 +149,6 @@ type statusSwingResumed struct {
 	chooser StatusChooser
 }
 
-// doorShape is the statuses path: the pause was made there.
-func (r *statusSwingResumed) doorShape() doorShape { return shapeStatuses }
-
 // Start carries the paused swing on, then the step.
 //
 // Errors: a cast holding no statuses ([ErrBadFrozen]).

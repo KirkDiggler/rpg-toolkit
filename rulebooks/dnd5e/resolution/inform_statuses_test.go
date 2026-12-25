@@ -181,13 +181,21 @@ func (s *PreviewTestSuite) armed() *character.Character {
 func (s *PreviewTestSuite) inform(
 	enc *encounter.Encounter, actor *character.Character, targets ...string,
 ) *InformAttackOutput {
-	observed, err := enc.ObservedContext(&encounter.ViewInput{Member: informRogue})
-	s.Require().NoError(err)
-	out, err := InformAttack(&InformAttackInput{
-		Observed: observed, Actor: actor, Attack: dagger().Attack, Targets: targets, Game: s.game,
-	})
+	out, err := s.tryInform(enc, actor, targets...)
 	s.Require().NoError(err)
 	return out
+}
+
+// tryInform is [PreviewTestSuite.inform] handing back what InformAttack
+// refused.
+func (s *PreviewTestSuite) tryInform(
+	enc *encounter.Encounter, actor *character.Character, targets ...string,
+) (*InformAttackOutput, error) {
+	observed, err := enc.ObservedContext(&encounter.ViewInput{Member: informRogue})
+	s.Require().NoError(err)
+	return InformAttack(&InformAttackInput{
+		Observed: observed, Actor: actor, Attack: dagger().Attack, Targets: targets, Game: s.game,
+	})
 }
 
 // rowOf finds the first row of name in rows, failing the test without one.
@@ -463,12 +471,11 @@ func (s *PreviewTestSuite) TestACreatureHoldingAStatusLoadsThere() {
 	s.Contains(err.Error(), "blessed")
 }
 
-// TestTheShapeIsChosenPerCall is the interim rule ([informOnStatuses]): with
-// a game and no condition on the actor or in any sighting, the call is on the
-// statuses path (the statuses' rows, none of the legacy lists), whoever holds
-// a status; with no game it is on the legacy path, exactly as before, and the
-// actor's statuses are carried untouched.
-func (s *PreviewTestSuite) TestTheShapeIsChosenPerCall() {
+// TestEveryInformIsOnStatuses ([informOnStatuses]): with a game and no
+// condition on the actor or in any sighting, the call reads statuses (the
+// statuses' rows, none of the condition lists), whoever holds a status;
+// with no game it is refused ([ErrNoGame]).
+func (s *PreviewTestSuite) TestEveryInformIsOnStatuses() {
 	plain := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, nil), s.rogue(), informGoblin1)
 	s.Nil(plain.ByTarget, "a game and no condition is the statuses path")
 	s.NotNil(plain.StatusRowsByTarget)
@@ -485,17 +492,13 @@ func (s *PreviewTestSuite) TestTheShapeIsChosenPerCall() {
 
 	armed := s.armed()
 	s.game = nil
-	legacy := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, nil), armed, informGoblin1)
-	s.NotNil(legacy.ByTarget, "no game is the legacy path, with no refusal until R13")
-	s.Nil(legacy.StatusRows)
-	s.Nil(legacy.StatusRowsByTarget, "and the actor's statuses are not read")
+	_, err := s.tryInform(s.scene(everyoneSeesTheWholeMap{}, false, nil), armed, informGoblin1)
+	s.Require().ErrorIs(err, ErrNoGame)
 }
 
-// TestAConditionPutsTheCallOnTheLegacyPath: with the game, a condition blob
-// on the actor, or a sighting naming a condition, puts the call on the
-// legacy path, and the statuses held or seen beside it are carried
-// untouched. Nothing is refused for being mixed until R13.
-func (s *PreviewTestSuite) TestAConditionPutsTheCallOnTheLegacyPath() {
+// TestAConditionIsRefused: with the game, a condition blob on the actor, or
+// a sighting naming a condition, is refused ([ErrLegacyHeld]), naming it.
+func (s *PreviewTestSuite) TestAConditionIsRefused() {
 	sneak, err := conditions.NewSneakAttackCondition(conditions.SneakAttackInput{MemberID: informRogue}).ToJSON()
 	s.Require().NoError(err)
 	legacy := s.rogueData()
@@ -504,14 +507,14 @@ func (s *PreviewTestSuite) TestAConditionPutsTheCallOnTheLegacyPath() {
 	s.Require().NoError(err)
 
 	seen := previewSeen{informGoblin1: {previewSeenStatus("prone", "")}}
-	byActor := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, seen), blobbed, informGoblin1)
-	s.NotNil(byActor.ByTarget, "a condition-holding actor beside a seen status runs legacy")
-	s.Nil(byActor.StatusRowsHeldByTarget)
+	_, err = s.tryInform(s.scene(everyoneSeesTheWholeMap{}, false, seen), blobbed, informGoblin1)
+	s.Require().ErrorIs(err, ErrLegacyHeld, "a condition-holding actor is refused")
+	s.ErrorContains(err, "sneak_attack")
 
 	oldSighting := previewSeen{informGoblin1: {{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:prone"}}}}
-	bySighting := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, oldSighting), s.armed(), informGoblin1)
-	s.NotNil(bySighting.ByTarget, "a status-holding actor beside a seen condition runs legacy")
-	s.Nil(bySighting.StatusRowsByTarget)
+	_, err = s.tryInform(s.scene(everyoneSeesTheWholeMap{}, false, oldSighting), s.armed(), informGoblin1)
+	s.Require().ErrorIs(err, ErrLegacyHeld, "a sighting naming a condition is refused")
+	s.ErrorContains(err, "dnd5e:conditions:prone")
 }
 
 // TestAProtectorNearLeavesTheModeUnsettled: helped gives the rogue advantage,

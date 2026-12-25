@@ -14,7 +14,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/checks"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -251,126 +250,13 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 	if err != nil {
 		return nil, err
 	}
-	one, cast, sheet := checker.one, checker.cast, checker.sheet
+	cast := checker.cast
 
 	// THE SAME DOOR, with a cast of one and no world. Not a second installer
 	// and not a lighter one — there is exactly one function that may do this,
 	// and this is a caller of it.
 	ctx = installTruth(ctx, nil, cast, nil)
-	if callShape(cast) == shapeStatuses {
-		return makeStatusCheck(ctx, in, checker, surf)
-	}
-
-	applied, modifier, skill, selErr := bestApproach(sheet, in.Approaches)
-	if selErr != nil {
-		return nil, errors.Join(
-			fmt.Errorf("resolution: check for %q: %w", one.ID(), selErr),
-			surf.teardown(ctx),
-		)
-	}
-
-	// The chain folds exactly once, inside the rules entry that owns the
-	// arithmetic, on THIS interaction's bus — the surface delegates every
-	// publish to the one bus this entry created. Same custody shape as the
-	// save machine's Gather (see save.go): the rules package requires the bus
-	// and this package is the only lawful supplier.
-	ref, name := checkApproachSource(applied, skill)
-	route := dnd5eEvents.RollSource{Ref: ref, Name: name}
-	// A bare-ability route (a lock's Strength check) names its ability, so an
-	// effect guarded on an ability answers for it; a skill route's ability is
-	// the skill's, which the rules package fills in. The route may spell the
-	// ability long ("strength"); the check carries the canonical id ("str")
-	// that an ability guard compares against.
-	var ability abilities.Ability
-	if skill == "" {
-		canonical, err := abilities.GetByID(applied.Ability)
-		if err != nil {
-			return nil, errors.Join(
-				fmt.Errorf("resolution: check for %q: %w: %w", one.ID(), ErrBadCheck, err),
-				surf.teardown(ctx),
-			)
-		}
-		ability = canonical
-	}
-	result, checkErr := checks.MakeAbilityCheck(ctx, &checks.AbilityCheckInput{
-		Roller:    in.Roller,
-		EventBus:  surf,
-		CheckerID: one.ID(),
-		Skill:     skill,
-		Ability:   ability,
-		DC:        applied.DC,
-		Modifier:  modifier,
-		// The route names both the die and the modifier; the rules package
-		// writes the CHECKER's id onto the die itself (rpg-project#462 R7).
-		D20Source:      route,
-		ModifierSource: route,
-		// The situation's own sources; checks clones them, so none is made here.
-		Granted: in.Granted,
-		Imposed: in.Imposed,
-	})
-	if checkErr != nil {
-		return nil, errors.Join(
-			fmt.Errorf("resolution: check for %q: %w", one.ID(), checkErr),
-			surf.teardown(ctx),
-		)
-	}
-
-	calculation := result.Calculation
-
-	// Folded on THIS interaction's bus, same custody as the ability-check
-	// chain above — anyone holding an offer against the checker's own roll
-	// (Guidance is the first) puts it on the table here, before the bus is
-	// torn down. Nothing is spent yet: an offer nobody answers costs nothing.
-	offers, offerErr := gatherCheckOffers(ctx, surf, one.ID(), result.Roll, calculation.Total)
-	if offerErr != nil {
-		return nil, errors.Join(
-			fmt.Errorf("resolution: check for %q: %w", one.ID(), offerErr),
-			surf.teardown(ctx),
-		)
-	}
-
-	if len(offers) > 0 && in.Monster != nil {
-		// A pause asks a player a question, and a monster has no player.
-		return nil, errors.Join(
-			fmt.Errorf("resolution: check for %q: %w: monster %q is offered a die, and a monster has no player to ask",
-				one.ID(), ErrNotOffered, one.ID()),
-			surf.teardown(ctx),
-		)
-	}
-
-	var posed *Pause
-	if len(offers) > 0 {
-		posed, err = poseCheck(poseCheckInput{
-			checkerID: one.ID(), applied: applied, result: result, calculation: calculation, offers: offers,
-		})
-		if err != nil {
-			return nil, errors.Join(
-				fmt.Errorf("resolution: check for %q: %w", one.ID(), err),
-				surf.teardown(ctx),
-			)
-		}
-	}
-
-	// Revoked on every exit whether or not the roll worked, and whether or
-	// not it posed — R5's rule made mechanical for checks, the same as
-	// [resolveOn]'s teardown around driveStep.
-	tearErr := surf.teardown(ctx)
-	if tearErr != nil {
-		return nil, fmt.Errorf("resolution: teardown: %w", tearErr)
-	}
-
-	if posed != nil {
-		return &CheckOutput{Posed: posed}, nil
-	}
-
-	out := &CheckOutput{Result: result, Applied: applied, Calculation: calculation}
-	out.DirtyCharacter, out.DirtyCharacters, err = checkDirty(cast, one.ID())
-	if err != nil {
-		return nil, err
-	}
-	out.DirtyMonsters = dirtyMonsters(cast)
-
-	return out, nil
+	return makeStatusCheck(ctx, in, checker, surf)
 }
 
 // checker is one attached checker: the participant, the cast it sits in and
@@ -551,25 +437,6 @@ func skillRef(skill skills.Skill) *core.Ref {
 	default:
 		return nil
 	}
-}
-
-// gatherCheckOffers folds [dnd5eEvents.PostCheckRollOfferChain] on the
-// interaction's own bus and hands back what was put on the table — the check
-// sibling of [gatherPostRollOffers].
-func gatherCheckOffers(
-	ctx context.Context, bus events.EventBus, checkerID string, roll, total int,
-) ([]dnd5eEvents.Offer, error) {
-	event := &dnd5eEvents.PostCheckRollOfferEvent{CheckerID: checkerID, Roll: roll, Total: total}
-	chain := events.NewStagedChain[*dnd5eEvents.PostCheckRollOfferEvent](combat.ModifierStages)
-	modified, err := dnd5eEvents.PostCheckRollOfferChain.On(bus).PublishWithChain(ctx, event, chain)
-	if err != nil {
-		return nil, fmt.Errorf("publish post check roll offers: %w", err)
-	}
-	folded, err := modified.Execute(ctx, event)
-	if err != nil {
-		return nil, fmt.Errorf("execute post check roll offers: %w", err)
-	}
-	return folded.Offers, nil
 }
 
 // bestApproach selects the character's best listed route and reads their

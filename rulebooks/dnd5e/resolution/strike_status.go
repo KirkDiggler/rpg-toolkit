@@ -137,10 +137,6 @@ type statusStrike struct {
 	gateFrom int
 }
 
-// perCallShape marks the strike as running on the call's path
-// ([callOnStatuses]) until the legacy path is deleted at R13.
-func (m *strikeMachine) perCallShape() {}
-
 // resumeStrikeStatus finishes a strike frozen at a status's offer. The
 // frozen price must be the pause's.
 //

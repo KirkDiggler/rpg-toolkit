@@ -222,20 +222,6 @@ func (s *ActivationTestSuite) TestAUsedTonicIsPaidAndSaysItsStatusIsDue() {
 	s.Equal([]DueStatus{s.dueBulls(firstRun)}, out.DueStatuses)
 }
 
-// TEST 2. The use gives nothing itself: after a status given through the door
-// shows the sheet's conditions hold something, the use adds none.
-func (s *ActivationTestSuite) TestAUsedTonicPutsNoConditionOnItsUser() {
-	data := s.holder(s.tonic(tonicItem, 2))
-	given := s.giveBulls(data, firstRun)
-	before := savedConditions(given)
-	s.Require().NotEmpty(before, "the status given through the door is on the sheet")
-
-	out := s.paidStatus(given, tonicItem, secondRun, 1)
-
-	s.Require().Len(out.DueStatuses, 1, "the use ran and says its status is due")
-	s.Equal(before, savedConditions(dirty(out, activationFighterID)), "the use added no condition")
-}
-
 // TEST 2b. The outcome carries the ability and no effect that claims the status
 // was given: a heal's outcome carries its effect, and the due status's carries
 // none.
@@ -274,17 +260,6 @@ func (s *ActivationTestSuite) TestAHeldStatusRefusesTheUseAndChargesNothing() {
 	s.Require().True(listed)
 	s.Equal(1, left, "no charge was taken")
 	s.Empty(dueOf(out), "nothing is due")
-}
-
-// TEST 4. A status held under another run's application does not refuse the use.
-func (s *ActivationTestSuite) TestAStatusHeldUnderAnotherApplicationDoesNotRefuseTheUse() {
-	data := s.holder(s.tonic(tonicItem, 2))
-	holding := s.giveBulls(data, firstRun)
-
-	out, err := s.useStatus(holding, tonicItem, secondRun, 1)
-
-	s.Require().NoError(err)
-	s.Equal([]DueStatus{s.dueBulls(secondRun)}, out.DueStatuses)
 }
 
 // TEST 5. A status effect with no application handed in is refused when it is

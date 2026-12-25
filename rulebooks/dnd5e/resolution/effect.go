@@ -11,10 +11,8 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -170,75 +168,7 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 // refuses in its own words.
 func (m *effectMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
 	m.ended = false
-	if callShape(cast) == shapeStatuses {
-		return m.statusStart(ctx, cast)
-	}
-	if m.due != nil {
-		return m.startOwing(ctx, cast)
-	}
-	if _, puts := m.definition.StatusOnUser(); puts {
-		var holder core.Entity
-		if character, ok := cast.Character(m.actorID); ok {
-			holder = character
-		} else if monster, ok := cast.Monster(m.actorID); ok {
-			holder = monster
-		}
-		if holder != nil {
-			err := features.RefuseHeldStatus(&features.RefuseHeldStatusInput{Definition: m.definition, Holder: holder})
-			if err != nil {
-				return nil, fmt.Errorf("%w: %w", ErrActivationRefused, err)
-			}
-		}
-	}
-
-	return m.delivery.Start(ctx, cast)
-}
-
-// startOwing is the preflight of an effect that gives a status: the user must
-// be in the run (a status is owed to somebody), must not already hold the
-// application when the status refuses a second giving, and the step that
-// lands nothing is wrapped so the machine knows when its use ran to its end.
-//
-// Holding a status that refuses a second giving is refused in the reader's
-// words ([features.RefuseHeldStatuses]) and nothing is charged. Holding one
-// whose second giving is a giving is not refused: the use is paid like any
-// use and the status is due, as at a first use.
-func (m *effectMachine) startOwing(ctx context.Context, cast *Participants) (Step, error) {
-	_, isCharacter := cast.Character(m.actorID)
-	_, isMonster := cast.Monster(m.actorID)
-	if !isCharacter && !isMonster {
-		return nil, fmt.Errorf("%w: %s was used by %q, who is not in the run",
-			ErrBadAction, m.definition.Ref.String(), m.actorID)
-	}
-	if holdsApplication(cast, m.actorID, m.due.ApplicationID) {
-		held := []status.Data{{ID: m.due.ID}}
-		if err := features.RefuseHeldStatuses(&features.RefuseHeldStatusesInput{Definition: m.definition, Statuses: held}); err != nil {
-			return nil, fmt.Errorf("%w: %w", ErrActivationRefused, err)
-		}
-	}
-
-	step, err := m.delivery.Start(ctx, cast)
-	if err != nil {
-		return nil, err
-	}
-	delivering, ok := step.(Gather)
-	if !ok {
-		return nil, fmt.Errorf("%w: %s delivered %T, not a step that runs to its end",
-			ErrBadStep, m.definition.Ref.String(), step)
-	}
-	run := delivering.run
-
-	return Gather{
-		name: delivering.name,
-		run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-			next, runErr := run(ctx, bus)
-			if runErr == nil {
-				m.ended = true
-			}
-
-			return next, runErr
-		},
-	}, nil
+	return m.statusStart(ctx, cast)
 }
 
 // dueStatuses is what this use owes, asked by the runner after the charge and

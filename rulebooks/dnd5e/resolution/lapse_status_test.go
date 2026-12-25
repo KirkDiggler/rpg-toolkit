@@ -6,7 +6,6 @@ package resolution
 import (
 	"encoding/json"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -58,27 +57,6 @@ func (s *GiveStatusTestSuite) boundary(interaction *Input, in *BoundaryInput) *O
 	return out
 }
 
-// A LAPSE ENDS THAT APPLICATION ONLY: the hero's rounds are up, the bard's are not.
-func (s *GiveStatusTestSuite) TestARoundsLapseEndsThatApplicationOnly() {
-	fixtures, interaction := s.heldBoth()
-	out := s.boundary(interaction, &BoundaryInput{Lapses: []Lapse{{Member: heroID, ApplicationID: "held:hero"}}})
-
-	s.Empty(fixtures.sheet(out, heroID).Conditions, "the hero's rounds were up")
-	for _, dirty := range out.DirtyCharacters {
-		if dirty.ID == bardID {
-			s.NotEmpty(dirty.Conditions, "the bard's rounds are not up")
-		}
-	}
-}
-
-// A timer whose status already ended fires harmlessly.
-func (s *GiveStatusTestSuite) TestALapseForAnApplicationNobodyHoldsChangesNothing() {
-	_, interaction := s.heldBoth()
-	out := s.boundary(interaction, &BoundaryInput{Lapses: []Lapse{{Member: heroID, ApplicationID: "held:nobody"}}})
-
-	s.Empty(out.DirtyCharacters, "no part matches that application, so no sheet changed")
-}
-
 func (s *GiveStatusTestSuite) TestNewBoundaryRefusesNothingToAnnounceAndABlankLapse() {
 	_, err := NewBoundary(&BoundaryInput{})
 	s.ErrorIs(err, ErrBadBoundary)
@@ -88,20 +66,4 @@ func (s *GiveStatusTestSuite) TestNewBoundaryRefusesNothingToAnnounceAndABlankLa
 	s.ErrorIs(err, ErrBadBoundary, "a lapse needs its holder")
 	_, err = NewBoundary(&BoundaryInput{Lapses: []Lapse{{Member: heroID, ApplicationID: " "}}})
 	s.ErrorIs(err, ErrBadBoundary, "a lapse needs its application")
-}
-
-// A fight starting for the hero (which ends neither hold) and the bard's rounds running out, in one boundary.
-func (s *GiveStatusTestSuite) TestCrossingsAndLapsesInOneBoundary() {
-	_, interaction := s.heldBoth()
-	out := s.boundary(interaction, &BoundaryInput{
-		Crossed: []encounter.Boundary{{Kind: combatStarted, Subject: heroID, Round: 1}},
-		Lapses:  []Lapse{{Member: bardID, ApplicationID: "held:bard"}},
-	})
-	bardEnded := false
-	for _, dirty := range out.DirtyCharacters {
-		if dirty.ID == bardID {
-			bardEnded = len(dirty.Conditions) == 0
-		}
-	}
-	s.True(bardEnded, "the bard's rounds were up, beside the crossing")
 }

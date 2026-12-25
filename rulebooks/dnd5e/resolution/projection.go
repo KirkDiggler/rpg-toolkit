@@ -255,16 +255,6 @@ func projectCharacterOn(
 func projectArmorClass(
 	ctx context.Context, cast *Participants, ch *character.Character,
 ) (*combat.ACBreakdown, *character.EquipmentView, error) {
-	if callShape(cast) == shapeLegacy {
-		breakdown, err := ch.EffectiveAC(ctx)
-		if err != nil {
-			return nil, nil, err
-		}
-		// Under the same installed truth, before teardown, for the reason
-		// ArmorClass is: the view's AC is a fold, and a fold needs the door.
-		equipment, err := ch.EquipmentView(ctx)
-		return breakdown, equipment, err
-	}
 	breakdown, err := cast.armorClass(ch.GetID())
 	if err != nil {
 		return nil, nil, err

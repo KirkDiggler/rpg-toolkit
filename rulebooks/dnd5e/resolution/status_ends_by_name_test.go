@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -48,47 +47,6 @@ func (s *GiveStatusTestSuite) cursedBoth(ends string) (hero, bard *character.Dat
 	return hero, bard
 }
 
-func (s *GiveStatusTestSuite) TestAStatusEndingAtARestIsToldOnceByItsOwnName() {
-	hero, _ := s.cursedBoth("rest")
-
-	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: hero})
-	s.Require().NoError(err)
-
-	s.Require().Len(out.Ended, 1, "one status ending on one holder is told once")
-	s.Equal(encounter.ResultConditionRemoved, out.Ended[0].Kind)
-	s.Equal("Cursed", out.Ended[0].Name)
-	s.Equal("rested", out.Ended[0].Reason)
-	s.Equal(encounter.MemberID(heroID), out.Ended[0].Address.MemberID)
-}
-
-func (s *GiveStatusTestSuite) TestAStatusEndingWithTheRunIsToldOnceByItsOwnNameOnDeparture() {
-	hero, _ := s.cursedBoth("run")
-
-	out, err := Depart(s.ctx, &DepartInput{Game: rulebookGame(), Character: hero})
-	s.Require().NoError(err)
-
-	s.Require().Len(out.Ended, 1, "one status ending on one holder is told once")
-	s.Equal("Cursed", out.Ended[0].Name)
-	s.Equal("run_ended", out.Ended[0].Reason)
-	s.Equal(encounter.MemberID(heroID), out.Ended[0].Address.MemberID)
-}
-
-func (s *GiveStatusTestSuite) TestTwoMembersHoldingTheStatusAreEachToldOnceForTheirOwn() {
-	hero, bard := s.cursedBoth("rest")
-
-	heroRests, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: hero, Others: []Participant{{Character: bard}}})
-	s.Require().NoError(err)
-	bardRests, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: bard, Others: []Participant{{Character: hero}}})
-	s.Require().NoError(err)
-
-	s.Require().Len(heroRests.Ended, 1)
-	s.Equal("Cursed", heroRests.Ended[0].Name)
-	s.Equal(encounter.MemberID(heroID), heroRests.Ended[0].Address.MemberID)
-	s.Require().Len(bardRests.Ended, 1)
-	s.Equal("Cursed", bardRests.Ended[0].Name)
-	s.Equal(encounter.MemberID(bardID), bardRests.Ended[0].Address.MemberID)
-}
-
 // A condition of the rules is told exactly as before: Rage by its catalogue
 // name, once.
 func (s *GiveStatusTestSuite) TestRageEndingAtARestIsToldAsItWas() {
@@ -123,57 +81,4 @@ func (s *GiveStatusTestSuite) coordinatorOf(hero *character.Data) dnd5eEvents.Co
 	s.Require().NotEmpty(owner.SourceID, "the hero holds the status's coordinator")
 
 	return owner
-}
-
-// A contest that takes a held status off its holder names the status.
-func (s *GiveStatusTestSuite) TestAContestRemovalOfAStatusNamesTheStatus() {
-	hero, _ := s.cursedBoth("rest")
-	owner := s.coordinatorOf(hero)
-
-	fixtures := s.fixtures()
-	machine := NewContest(&ContestInput{
-		Gate: mockeryGate(), SaverID: heroID, Cause: mockedCause(), Roller: facedRoller{d20: straightRoll, other: psychicFace},
-		Removal: &ConditionRemoval{Owner: owner, Reason: "broken"},
-	})
-	out, err := fixtures.resolve(hero, machine, nil, nil)
-	s.Require().NoError(err)
-
-	imposed := fixtures.outcome(out).Imposed
-	s.Require().Len(imposed, 1, "one removal told")
-	for _, effect := range imposed {
-		s.Equal(ImposedConditionRemoved, effect.Kind)
-		s.Equal("Cursed ended (broken)", effect.Description)
-	}
-}
-
-// A linked entry whose name cannot be read is never named by the catalogue: the
-// telling is refused with a sentence, and nothing is told as "Linked effects".
-// The removal here names a status's coordinator that the holder does not hold,
-// so no entry can give its name.
-func (s *GiveStatusTestSuite) TestAStatusWhoseNameCannotBeReadIsNeverToldAsTheMachinery() {
-	hero, _ := s.cursedBoth("rest")
-	fixtures := s.fixtures()
-	removing := func(owner dnd5eEvents.ConditionAddress) Machine {
-		return NewContest(&ContestInput{
-			Gate: mockeryGate(), SaverID: heroID, Cause: mockedCause(),
-			Roller:  facedRoller{d20: straightRoll, other: psychicFace},
-			Removal: &ConditionRemoval{Owner: owner, Reason: "broken"},
-		})
-	}
-
-	// The positive, from the same door: a status the holder does hold is told.
-	told, err := fixtures.resolve(hero, removing(s.coordinatorOf(hero)), nil, nil)
-	s.Require().NoError(err)
-	s.Require().NotNil(told, "a held status's removal hands an output back")
-	s.Require().Len(fixtures.outcome(told).Imposed, 1)
-
-	// Then the refused one: a coordinator the holder does not hold has no name.
-	unheld := dnd5eEvents.ConditionAddress{
-		MemberID: heroID, ConditionRef: refs.Conditions.LinkedEffects().String(), SourceID: "cursed:nobody",
-	}
-	out, err := fixtures.resolve(hero, removing(unheld), nil, nil)
-
-	s.Require().Error(err, "a status with no readable name is not told")
-	s.Contains(err.Error(), "has no name that can be read")
-	s.Nil(out)
 }

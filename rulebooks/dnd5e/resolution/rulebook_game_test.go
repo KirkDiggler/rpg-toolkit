@@ -9,3 +9,13 @@ import "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 // a test hands a call that needs no statuses of its own: every call is
 // given a game, and a catalog giving names this one.
 func rulebookGame() *status.Game { return status.RulebookGame() }
+
+// heldBaneConcentration is a caster keeping Bane up as the statuses path
+// saves it: concentrating under the casting's link, given what the
+// rulebook requires of it.
+func heldBaneConcentration() []status.Data {
+	return []status.Data{{ID: status.ConcentratingID, Link: "bane-1", With: map[string]any{
+		"link": "bane-1", "ability": "con",
+		status.ConcentratingSpellRef: "dnd5e:spells:bane", status.ConcentratingSpellName: "Bane",
+	}}}
+}

@@ -429,83 +429,7 @@ type castMachine struct {
 
 func (m *castMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
 	m.cast = cast
-	if callShape(cast) == shapeStatuses {
-		return m.statusStart(ctx, cast)
-	}
-	if m.statusOnly() {
-		// A status-only effect has no condition for this path to deliver:
-		// refused by why the call is here, never run delivering nothing.
-		return nil, requireShape(cast, shapeStatuses)
-	}
-	if len(m.profile.Maintenance) > 0 {
-		if _, err := cast.entity(m.casterID); err != nil {
-			return nil, fmt.Errorf("%w: maintainer %q is absent: %w", ErrBadActivation, m.casterID, err)
-		}
-	}
-	if err := m.bindApplication(cast, false); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrBadAction, err)
-	}
-	m.outcome = CastOutcome{Spell: m.spell, CasterID: m.casterID}
-	if m.profile.Area != nil && m.profile.Area.Place != nil {
-		// LEGACY READS A PLACE AS THE AREA IT ALWAYS OPENED: a sight area
-		// under the caster's concentration, told by the place's words. Its
-		// status is the statuses path's to give; here the area veils
-		// everyone, as the encounter's host with no say answers.
-		m.outcome.openedArea = &encounter.SightAreaInput{
-			ID: m.casterID + "/concentration", SourceID: m.casterID,
-			Ref: m.spell.String(), Name: m.spellName, Center: *m.areaCenter,
-			RadiusFeet: m.profile.Area.Footprint.SizeFeet,
-			Told:       m.profile.Area.Place.Told,
-		}
-	}
-	if m.profile.Attack != nil && len(m.profile.Attack.Damage) > 0 {
-		m.outcome.AttackDamageType = m.profile.Attack.Damage[0].Type
-	}
-
-	// Preflight the complete list before returning any executable step. This is
-	// intentionally construction-only: no rolls, publishes, spends, or removals.
-	for i := range m.targets {
-		target := &m.targets[i]
-		if m.application != nil {
-			inner, err := m.maintainedTarget(i)
-			if err != nil {
-				return nil, err
-			}
-			target.inner = inner
-		}
-		if err := validateRecipientCooldown(&m.profile, cast, target.targetID); err != nil {
-			return nil, err
-		}
-		first, err := target.inner.Start(ctx, cast)
-		if err != nil {
-			return nil, fmt.Errorf("target %d %q: %w", i, target.targetID, err)
-		}
-		if target.targetID != "" {
-			var err error
-			switch {
-			case m.profile.Target == combatActions.CastTargetKnownCreature:
-				target.missed, err = validateKnownCreatureTarget(ctx, cast, m.casterID, target.targetID, m.profile.RangeFeet, m.staleTargetPolicy)
-			case m.profile.Target == combatActions.CastTargetTouch:
-				err = validateTouchTarget(ctx, m.casterID, target.targetID)
-			case m.profile.Healing != nil:
-				err = validateRangedHealingTarget(ctx, m.casterID, target.targetID, m.profile.RangeFeet)
-			case m.derivedTargets:
-				err = castRecipientIsEligible(cast, target.targetID)
-			default:
-				err = validateCastTarget(ctx, cast, m.casterID, target.targetID, m.profile.RangeFeet)
-			}
-			if err != nil {
-				return nil, fmt.Errorf("target %d %q: %w", i, target.targetID, err)
-			}
-		}
-		target.first = first
-	}
-
-	resolve := m.resolveTarget(0)
-	if m.application != nil {
-		return m.beginApplication(resolve)
-	}
-	return resolve, nil
+	return m.statusStart(ctx, cast)
 }
 
 func (m *castMachine) resolveTarget(index int) Step {
@@ -986,17 +910,6 @@ func directiveFor(declared *combatActions.CastMove, casterID string) *MoveDirect
 		Pays:     declared.Pays,
 		Provokes: declared.Provokes,
 	}
-}
-
-// statusOnly reports whether the cast carries an effect that gives a
-// status and names no condition, which only the statuses path can give.
-func (m *castMachine) statusOnly() bool {
-	for _, e := range m.profile.Effects {
-		if e.Status != nil && e.Ref == (core.Ref{}) {
-			return true
-		}
-	}
-	return false
 }
 
 // newGatelessCast is a delivery, not a resolution. Nobody resists it, so there

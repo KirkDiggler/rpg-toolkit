@@ -4,15 +4,12 @@
 package resolution
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 )
 
 // frozenSave is a saving throw stopped after its d20, in enough detail to
@@ -101,118 +98,4 @@ func newSaveResumedFromJSON(
 		in:     &SaveInput{SaverID: frozen.SaverID, Ability: frozen.Ability, DC: frozen.DC, Roller: roller},
 		resume: &saveResume{frozen: frozen, answer: answer},
 	}, nil
-}
-
-// pose stops the machine on a die offer and hands its state out as bytes — the save sibling
-// of [strikeMachine.pose] and [poseCheck]. Same two refusals, for the same
-// reasons.
-func (m *saveMachine) pose(result *saves.SavingThrowResult, offers []dnd5eEvents.Offer) (Step, error) {
-	if len(offers) > 1 {
-		return nil, fmt.Errorf("%w: %d offers on one save, and this build poses one question",
-			ErrNotOffered, len(offers))
-	}
-	offer := offers[0]
-	if offer.Audience != m.in.SaverID {
-		return nil, fmt.Errorf("%w: %q offered on %q's save, and only the saver is asked here",
-			ErrNotOffered, offer.Audience, m.in.SaverID)
-	}
-	if offer.Ref == nil || offer.Die == "" {
-		return nil, fmt.Errorf("%w: an offer with no ref or no die is nothing to ask about", ErrNotOffered)
-	}
-
-	frozen, err := writeFrozen(machineSave, PauseSaveRoll, frozenSave{
-		SaverID: m.in.SaverID, Ability: m.in.Ability, DC: m.in.DC,
-		Roll: result.Roll, Total: result.Total,
-		IsNat1: result.IsNat1, IsNat20: result.IsNat20,
-		BonusSources: result.BonusSources,
-		Calculation:  dnd5eEvents.CloneRollCalculation(result.Calculation),
-		Offer:        offer,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return Pause{
-		Kind: PauseSaveRoll,
-		Ask: Ask{
-			Audience:    offer.Audience,
-			Offer:       offerFromRoll(offer),
-			Roll:        result.Roll,
-			Total:       result.Total,
-			Calculation: dnd5eEvents.CloneRollCalculation(result.Calculation),
-		},
-		Frozen: frozen,
-	}, nil
-}
-
-// resumeStep is the first step of a resumed save: apply the answer, then
-// finish with exactly the outcome a fresh save would have produced.
-func (m *saveMachine) resumeStep() Step {
-	frozen := m.resume.frozen
-
-	return Gather{
-		name: fmt.Sprintf("answer %s for %s", frozen.Offer.Ref.String(), frozen.Offer.Audience),
-		run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-			total := frozen.Total
-			calculation := dnd5eEvents.CloneRollCalculation(frozen.Calculation)
-
-			if m.resume.answer.Taken() {
-				if err := m.spendOffer(ctx, bus, frozen.Offer, calculation); err != nil {
-					return nil, err
-				}
-				total = calculation.Total
-			}
-
-			return Done{Outcome: SaveOutcome{Result: &saves.SavingThrowResult{
-				Roll:         frozen.Roll,
-				Total:        total,
-				DC:           frozen.DC,
-				Success:      total >= frozen.DC,
-				IsNat1:       frozen.IsNat1,
-				IsNat20:      frozen.IsNat20,
-				BonusSources: frozen.BonusSources,
-				Calculation:  calculation,
-			}}}, nil
-		},
-	}
-}
-
-// spendOffer rolls the offered die, adds its face, and tells whoever offered
-// it — the save sibling of [strikeMachine.spendOffer].
-func (m *saveMachine) spendOffer(
-	ctx context.Context, bus events.EventBus, offer dnd5eEvents.Offer, calculation *dnd5eEvents.RollCalculation,
-) error {
-	if m.in.Roller == nil {
-		return fmt.Errorf("%w: a resumed save rolls with no roller", ErrNoRoller)
-	}
-	size, err := parseDieSize(offer.Die)
-	if err != nil {
-		return fmt.Errorf("%w: offered die: %v", ErrBadFrozen, err)
-	}
-	face, err := m.in.Roller.Roll(ctx, size)
-	if err != nil {
-		return fmt.Errorf("roll offered die: %w", err)
-	}
-
-	component := dnd5eEvents.RollComponent{
-		Source: dnd5eEvents.RollSource{
-			Ref: cloneCoreRef(offer.Ref), Name: offer.Name, SourceID: offer.SourceID,
-		},
-		Dice: &dnd5eEvents.DiceTrace{
-			Notation: dice.SimplePool(1, size, 0).Notation(), DieSize: size,
-			OriginalRolls: []int{face}, FinalRolls: []int{face}, Subtotal: face,
-		},
-	}
-	calculation.Components = append(calculation.Components, component)
-	calculation.Total += face
-	if err := dnd5eEvents.ValidateRollCalculation(calculation); err != nil {
-		return fmt.Errorf("append offered die: %w", err)
-	}
-
-	if err := dnd5eEvents.OfferTakenTopic.On(bus).Publish(ctx, dnd5eEvents.OfferTakenEvent{
-		Audience: offer.Audience, Ref: offer.Ref, Face: face,
-	}); err != nil {
-		return fmt.Errorf("publish offer taken: %w", err)
-	}
-	return nil
 }

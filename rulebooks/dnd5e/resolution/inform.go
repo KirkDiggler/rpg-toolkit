@@ -8,7 +8,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -115,73 +114,8 @@ func InformAttack(in *InformAttackInput) (*InformAttackOutput, error) {
 		return nil, fmt.Errorf("inform attack: observed context is %q's, not the actor %q's",
 			in.Observed.Observer, in.Actor.GetID())
 	}
-	if informOnStatuses(in) {
-		return informStatuses(in)
-	}
-	in = withoutSightedStatuses(in)
-	loaded := in.Actor.GetConditions()
-	actorData, err := in.Actor.ToData()
-	if err != nil {
+	if err := informOnStatuses(in); err != nil {
 		return nil, fmt.Errorf("inform attack: %w", err)
 	}
-	actorHeld, err := sheetHeld(in.Actor.GetID(), actorData.Conditions, nil)
-	if err != nil {
-		return nil, fmt.Errorf("inform attack: %w", err)
-	}
-
-	assess := func(target string) ([]contributions.Effect, contributions.Frame, error) {
-		framed, err := informationFrame(&informationFrameInput{
-			Observed: in.Observed, Attack: in.Attack, Target: target, ActorHeld: actorHeld,
-			ActorClassLevels: in.Actor.ClassLevels(),
-		})
-		if err != nil {
-			return nil, contributions.Frame{}, err
-		}
-		assessed, err := conditions.AssessActionEffects(&conditions.AssessActionEffectsInput{
-			Conditions: loaded, Frame: framed.Frame,
-		})
-		if err != nil {
-			return nil, contributions.Frame{}, fmt.Errorf("assess attack effects: %w", err)
-		}
-		return assessed.Effects, framed.Frame, nil
-	}
-
-	effects, _, err := assess("")
-	if err != nil {
-		return nil, err
-	}
-	out := &InformAttackOutput{
-		Effects:      effects,
-		ByTarget:     make(map[string][]contributions.Effect, len(in.Targets)),
-		HeldByTarget: make(map[string][]contributions.Effect, len(in.Targets)),
-	}
-	for _, target := range in.Targets {
-		if target == "" {
-			return nil, fmt.Errorf("inform attack: an empty target")
-		}
-		if _, repeated := out.ByTarget[target]; repeated {
-			return nil, fmt.Errorf("inform attack: target %q appears twice", target)
-		}
-		answers, frame, err := assess(target)
-		if err != nil {
-			return nil, err
-		}
-		if len(answers) != len(effects) {
-			return nil, fmt.Errorf("inform attack: target %q answered %d effects, not %d", target, len(answers), len(effects))
-		}
-		for i := range answers {
-			if answers[i].ID != effects[i].ID {
-				return nil, fmt.Errorf("inform attack: target %q row %d is %q, not %q", target, i, answers[i].ID, effects[i].ID)
-			}
-		}
-		out.ByTarget[target] = answers
-
-		held, err := conditions.AssessTargetHeldEffects(&conditions.AssessTargetHeldEffectsInput{Frame: frame})
-		if err != nil {
-			return nil, fmt.Errorf("assess effects %q holds: %w", target, err)
-		}
-		out.HeldByTarget[target] = held.Effects
-	}
-
-	return out, nil
+	return informStatuses(in)
 }

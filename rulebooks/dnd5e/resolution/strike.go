@@ -15,7 +15,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -248,96 +247,7 @@ type strikeMachine struct {
 // records an attempt would record two — and re-rolling would throw away the
 // number the player was asked about.
 func (m *strikeMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
-	if callShape(cast) == shapeStatuses {
-		return m.statusStart(ctx, cast)
-	}
-	if err := m.legacyOnHitCarried(cast); err != nil {
-		return nil, err
-	}
-	if m.resume != nil && m.resume.postHit != nil {
-		m.cast = cast
-		m.outcome = m.resume.postHit.Outcome
-		m.outcome.FollowUps = nil
-		return m.answerPostHit(ctx)
-	}
-	if err := m.preflight(ctx, cast); err != nil {
-		return nil, err
-	}
-	if m.resume != nil {
-		if m.resume.beforeRoll != nil {
-			return m.answerBeforeRoll(), nil
-		}
-		return m.resumeStep(), nil
-	}
-	return m.sanctuaryStep(cast), nil
-}
-
-// sanctuaryStep runs before the effective-AC/roll steps: it ends the
-// attacker's OWN Sanctuary first if they hold one — RAW's self-break,
-// unconditional for a Strike, which is always an attack — then works
-// through every Sanctuary ward the target holds that the attacker is not
-// already immune to. See docs/ideas/cleric/plan.md's Sanctuary section for
-// why this lives here rather than as a subscription on the condition
-// itself, and why the self-break fires on the attempt regardless of
-// whether THIS attack is itself warded off.
-//
-// The strike's attack-roll frame is built here, after the self-break and
-// before ward selection, so the wards are chosen by the held rule from the
-// same frame the attack chain and the damage fold read (rpg-project#520).
-// A held rule that cannot answer fails the strike (R13).
-func (m *strikeMachine) sanctuaryStep(cast *Participants) Step {
-	next := m.effectiveACStep(m.target, m.longRange)
-	return Gather{
-		name: "sanctuary self-break",
-		run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-			if err := endSanctuaryIfHeld(ctx, bus, cast, m.in.AttackerID); err != nil {
-				return nil, err
-			}
-			frame, err := m.attackRollFrame(ctx)
-			if err != nil {
-				return nil, err
-			}
-			pending, err := strikeWards(frame, cast, m.in.TargetID)
-			if err != nil {
-				return nil, err
-			}
-			return m.wardCheckStep(cast, pending, 0, next)
-		},
-	}
-}
-
-// wardCheckStep works through pending Sanctuary wards one at a time as
-// nested saving throws, [requestSave]'s own shape. A save can itself be
-// posed (an attacker holding a Resistance die, say); this step sets no
-// onPause, so a colliding offer surfaces as [Request]'s existing "a
-// requester cannot be suspended" refusal — a named error, not silent
-// corruption — rather than a freeze/resume shape for this new interruption
-// point. Documented as a known gap, not assumed absent.
-//
-// Errors: [ErrWardUnreadable] from [wardSaveDC] — the strike fails rather than
-// skipping the ward.
-func (m *strikeMachine) wardCheckStep(
-	cast *Participants, pending []*conditions.SanctuaryCondition, index int, next Step,
-) (Step, error) {
-	if index >= len(pending) {
-		return next, nil
-	}
-	ward := pending[index]
-	dc, err := wardSaveDC(m.in.TargetID, ward)
-	if err != nil {
-		return nil, err
-	}
-	return requestSave(wardSaveInput(m.in.AttackerID, ward, dc, m.in.Roller),
-		func(_ context.Context, out SaveOutcome) (Step, error) {
-			if !out.Result.Success {
-				m.outcome = StrikeOutcome{
-					AttackerID: m.in.AttackerID, TargetID: m.in.TargetID,
-					Warded: &WardOutcome{SourceID: ward.SourceID, Ability: abilities.WIS, Save: out.Result},
-				}
-				return Done{Outcome: m.reported()}, nil
-			}
-			return m.wardCheckStep(cast, pending, index+1, next)
-		}), nil
+	return m.statusStart(ctx, cast)
 }
 
 // preflight is everything both a fresh and a resumed strike need before

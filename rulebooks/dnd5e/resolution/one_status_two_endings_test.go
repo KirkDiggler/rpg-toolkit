@@ -8,7 +8,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
@@ -45,41 +44,6 @@ func (s *GiveStatusTestSuite) castsWhisperAt(fixtures *ContestDamageTestSuite, h
 	s.Require().NoError(err)
 
 	return out
-}
-
-// (c) A cast with a save for half on the receiver of the two-word status, the
-// spell's save failed or passed and the status's save failed or passed: the
-// damage lands either way (full, or half after a made save), the status's roll
-// stands, and the ending is told once.
-func (s *GiveStatusTestSuite) TestAHalfDamageCastOnATwoWordStatusIsToldOnce() {
-	for _, tc := range []struct {
-		name             string
-		spellD20, askD20 int
-		spellMade        bool
-		damage           int
-	}{
-		{"spell save failed, status save failed", failsEverySave, failsEverySave, false, 13},
-		{"spell save failed, status save made", failsEverySave, passesEverySave, false, 13},
-		{"spell save made, status save failed", passesEverySave, failsEverySave, true, 6},
-		{"spell save made, status save made", passesEverySave, passesEverySave, true, 6},
-	} {
-		fixtures := s.fixtures()
-		held := s.holdsOnTheHero(fixtures, "trance", tranceOnTheReceiver)
-		s.Require().Contains(s.namesOn(held.hero), "Trance", tc.name)
-
-		out := s.castsWhisperAt(fixtures, held, tc.spellD20, tc.askD20)
-
-		outcome, ok := out.Outcome.(CastOutcome)
-		s.Require().True(ok, "a cast produces a CastOutcome")
-		s.Require().NotNil(outcome.Targets[0].Save, tc.name)
-		s.Equal(tc.spellMade, outcome.Targets[0].Save.Succeeded, tc.name)
-		s.Require().Equal(ImposedDamage, outcome.Targets[0].Applied[0].Kind, tc.name)
-		s.Equal(tc.damage, outcome.Targets[0].Applied[0].Amount, "the damage that landed: "+tc.name)
-		s.Less(s.sheetOr(fixtures, out, heroID, held.hero).HitPoints, held.hero.HitPoints, tc.name)
-		s.Require().Len(outcome.FollowUps, 1, "the status's question is still rolled: "+tc.name)
-		s.rolled(outcome.FollowUps[0], heroID, abilities.WIS, tc.askD20+1, songDCForTrance)
-		s.told(out.Ended, heroID, "Trance", "damaged")
-	}
 }
 
 // The evidence that a status ended here is the removal the interaction recorded,

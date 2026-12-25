@@ -37,10 +37,6 @@ import (
 // never refused and never stranded. What ends is recorded by the courier
 // and told on [BoundaryOutcome.Ended] (or the rest's and departure's Ended).
 
-// perCallShape marks the boundary as running on the call's path
-// ([callOnStatuses]) until the legacy path is deleted at R13.
-func (m *boundaryMachine) perCallShape() {}
-
 // boundaryPart is one round of hearings a crossing or a lapse raises, in
 // the table's order: a turn's own and other hearings, the occupant turn
 // start at the places its subject stands in, a plain subject, or a lapse.

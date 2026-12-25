@@ -19,18 +19,23 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// informOnStatuses is [InformAttack]'s path, the interim rule
-// ([callOnStatuses]) read from what the preview has: the statuses path if and
-// only if a game was given and no participant holds a condition, neither the
-// actor nor anyone as the actor saw them. Otherwise the legacy path, and the
-// statuses held or seen are carried untouched. An actor whose sheet does not
-// write is left to the legacy path, which reports it.
-func informOnStatuses(in *InformAttackInput) bool {
+// informOnStatuses refuses what [InformAttack] cannot read: a call with no
+// game, an actor whose sheet holds a condition blob, or a member the actor
+// saw holding a condition rather than a status. Every call is on the
+// statuses path.
+//
+// Errors: [ErrNoGame]; [ErrLegacyHeld], naming the holder and the ref; an
+// actor whose sheet does not write.
+func informOnStatuses(in *InformAttackInput) error {
 	if in.Game == nil {
-		return false
+		return fmt.Errorf("%w: every call is given the game", ErrNoGame)
 	}
-	if data, err := in.Actor.ToData(); err != nil || len(data.Conditions) > 0 {
-		return false
+	data, err := in.Actor.ToData()
+	if err != nil {
+		return err
+	}
+	if len(data.Conditions) > 0 {
+		return fmt.Errorf("%w: %q holds %s", ErrLegacyHeld, data.ID, blobRef(data.Conditions[0]))
 	}
 	prefix := status.RefOf("").String()
 	for _, member := range in.Observed.Members {
@@ -39,55 +44,11 @@ func informOnStatuses(in *InformAttackInput) bool {
 		}
 		for _, key := range member.Conditions.Conditions {
 			if !strings.HasPrefix(key.ConditionRef, prefix) {
-				return false
+				return fmt.Errorf("%w: %q was seen holding %s", ErrLegacyHeld, member.ID, key.ConditionRef)
 			}
 		}
 	}
-	return true
-}
-
-// withoutSightedStatuses is in for the legacy path: the same call with every
-// status a member was seen holding left out of its sighting, so the legacy
-// assessment, which knows only conditions, carries the statuses untouched
-// rather than reading them. in itself is not changed; a call with no sighted
-// status is returned as it is.
-func withoutSightedStatuses(in *InformAttackInput) *InformAttackInput {
-	prefix := status.RefOf("").String()
-	sawStatus := func(set *encounter.ConditionSet) bool {
-		if set == nil {
-			return false
-		}
-		for _, key := range set.Conditions {
-			if strings.HasPrefix(key.ConditionRef, prefix) {
-				return true
-			}
-		}
-		return false
-	}
-	any := false
-	for _, member := range in.Observed.Members {
-		any = any || sawStatus(member.Conditions)
-	}
-	if !any {
-		return in
-	}
-	observed := *in.Observed
-	observed.Members = append([]encounter.ObservedContextMember(nil), in.Observed.Members...)
-	for i, member := range observed.Members {
-		if !sawStatus(member.Conditions) {
-			continue
-		}
-		kept := &encounter.ConditionSet{Conditions: []encounter.SeenCondition{}}
-		for _, key := range member.Conditions.Conditions {
-			if !strings.HasPrefix(key.ConditionRef, prefix) {
-				kept.Conditions = append(kept.Conditions, key)
-			}
-		}
-		observed.Members[i].Conditions = kept
-	}
-	call := *in
-	call.Observed = &observed
-	return &call
+	return nil
 }
 
 // informStatuses is [InformAttack] on the statuses path: the preview (design

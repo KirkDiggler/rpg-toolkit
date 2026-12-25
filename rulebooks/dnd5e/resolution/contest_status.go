@@ -18,10 +18,6 @@ import (
 // statuses cast does not hold, so a contest declaring one is refused before
 // anything is rolled.
 
-// perCallShape marks the contest as running on the call's path
-// ([callOnStatuses]) until the legacy path is deleted at R13.
-func (m *contestMachine) perCallShape() {}
-
 // statusPreflight refuses, on the statuses path, a contest whose failure
 // costs what that path cannot deliver. On the legacy path it refuses
 // nothing.
@@ -29,9 +25,6 @@ func (m *contestMachine) perCallShape() {}
 // Errors: a condition or a removal declared over a cast holding
 // statuses ([ErrStatusesUnheard]).
 func (m *contestMachine) statusPreflight(cast *Participants) error {
-	if callShape(cast) != shapeStatuses {
-		return nil
-	}
 	in := m.in
 	if in.prepared != nil || in.Application.Ref != (core.Ref{}) || in.Removal != nil {
 		return fmt.Errorf("%w: a contest over statuses delivers damage and a move; its condition or removal is not built",

@@ -31,24 +31,6 @@ func aRemovalOf(t *testing.T, effects []ImposedEffect) ImposedEffect {
 	return found[0]
 }
 
-// A contest's own removal of a held status: the status's own name, the reason
-// the contest was asked with.
-func (s *GiveStatusTestSuite) TestAContestsRemovalSaysTheStatusNameAndReason() {
-	hero, _ := s.cursedBoth("rest")
-	owner := s.coordinatorOf(hero)
-	machine := NewContest(&ContestInput{
-		Gate: mockeryGate(), SaverID: heroID, Cause: mockedCause(), Roller: facedRoller{d20: straightRoll, other: psychicFace},
-		Removal: &ConditionRemoval{Owner: owner, Reason: "broken"},
-	})
-	out, err := s.fixtures().resolve(hero, machine, nil, nil)
-	s.Require().NoError(err)
-
-	removal := aRemovalOf(s.T(), s.fixtures().outcome(out).Imposed)
-	s.Equal("Cursed", removal.Name)
-	s.Equal("broken", removal.Reason)
-	s.Equal("Cursed ended (broken)", removal.Description, "the sentence is as it was")
-}
-
 // A replacement an obeyed word makes: the condition's display name and the
 // reason replaced.
 func (s *ObeyTestSuite) TestAReplacementSaysTheConditionNameAndReason() {

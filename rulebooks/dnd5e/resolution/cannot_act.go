@@ -34,7 +34,7 @@ var ErrCannotAct = errors.New("resolution: the actor cannot act")
 //
 // Errors: [ErrCannotPay] with [ErrCannotAct]; the question's.
 func cannotAct(cast *Participants, cost *Cost) error {
-	if cost == nil || !acts(cost.Profile) || cast == nil || callShape(cast) != shapeStatuses {
+	if cost == nil || !acts(cost.Profile) || cast == nil || cast.courier == nil {
 		return nil
 	}
 	said, err := cast.courier.ask(courierEvent{Holder: cost.PayerID, Event: generic.Event{

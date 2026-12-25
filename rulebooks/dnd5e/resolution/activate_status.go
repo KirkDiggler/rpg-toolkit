@@ -41,10 +41,6 @@ import (
 // nothing, as on the legacy path. An ability that still lands a condition
 // is refused rather than leaving the condition on a statuses door.
 
-// perCallShape marks the activation as running on the call's path
-// ([callOnStatuses]) until the legacy path is deleted at R13.
-func (m *activationMachine) perCallShape() {}
-
 // statusStart is Start on the statuses path for an ability activation:
 // the same preflight as the legacy path, then the step that runs the
 // ability and gives its status.

@@ -37,25 +37,3 @@ func (s *ActivationTestSuite) startsOverTonic(itemID string, charges int) magici
 		},
 	})
 }
-
-// TEST 5. A thing whose status starts over, used while the status is held, is
-// not refused: its charge is spent and the status is due.
-func (s *ActivationTestSuite) TestAStartsOverStatusDoesNotRefuseTheUseWhileHeld() {
-	data := s.holder(s.startsOverTonic(tonicItem, 2))
-	holding := s.giveBulls(data, firstRun)
-	s.Require().NotEmpty(savedConditions(holding), "the status is held, given through the door")
-	left, listed := chargesLeft(holding, tonicItem)
-	s.Require().True(listed)
-	s.Require().Equal(2, left, "two charges before the use")
-
-	out, err := s.useStatus(holding, tonicItem, firstRun, 1)
-
-	s.Require().NoError(err)
-	left, listed = chargesLeft(dirty(out, activationFighterID), tonicItem)
-	s.Require().True(listed)
-	s.Equal(1, left, "the charge was spent")
-	s.Equal([]DueStatus{{
-		CharacterID: activationFighterID, ID: bullsID, Defined: json.RawMessage(bullsStartsOverBlock),
-		Rounds: bullsRounds, ApplicationID: firstRun, Name: bullsName,
-	}}, out.DueStatuses)
-}

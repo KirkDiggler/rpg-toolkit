@@ -258,9 +258,6 @@ type statusOccupant struct {
 	chooser StatusChooser
 }
 
-// doorShape is the statuses path: the pause was made there.
-func (o *statusOccupant) doorShape() doorShape { return shapeStatuses }
-
 // Start takes the frozen offer up again.
 //
 // Errors: a cast holding no statuses ([ErrBadFrozen]).

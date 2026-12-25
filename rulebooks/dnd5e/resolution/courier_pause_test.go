@@ -55,8 +55,6 @@ type pendingProbe struct {
 	courier *courier
 }
 
-func (p *pendingProbe) doorShape() doorShape { return shapeStatuses }
-
 func (p *pendingProbe) Start(ctx context.Context, cast *Participants) (Step, error) {
 	c := cast.courier
 	p.courier = c

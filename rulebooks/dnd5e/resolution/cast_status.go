@@ -58,10 +58,6 @@ import (
 // ability. An offer nobody answers pauses the cast, which freezes and
 // resumes as the strike does (pose_cast_status.go).
 
-// perCallShape marks the cast as running on the call's path
-// ([callOnStatuses]) until the legacy path is deleted at R13.
-func (m *castMachine) perCallShape() {}
-
 // statusCastTarget is one target's preflighted state on the statuses path:
 // a known target remembered somewhere it no longer is, and an attack cast's
 // strike, already started.
@@ -871,8 +867,6 @@ func appliedStatuses(c *courier, mark int) []ImposedEffect {
 // cast's strike, preflighted at the cast's Start, handed to the driver as a
 // statuses door so the one-flip guard reads the call the way the cast did.
 type startedStatusMachine struct{ first Step }
-
-func (startedStatusMachine) doorShape() doorShape { return shapeStatuses }
 
 // Start hands back the step the cast's preflight already started.
 func (m startedStatusMachine) Start(context.Context, *Participants) (Step, error) {

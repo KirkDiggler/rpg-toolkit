@@ -113,7 +113,9 @@ func (s *CastStatusTestSuite) TestAnOfferInsideAnAttackCastsStrikePausesTheCast(
 	s.Equal("bolt-1", links(statusesOf(done, heroID))["guiding_bolt"], "the hit gives the bolt's mark under the link")
 }
 
-func (s *CastStatusTestSuite) TestAStatusesCastsPauseDoesNotResumeOnTheLegacyPath() {
+// TestAStatusesCastsPauseDoesNotResumeWithNoGame: a cast's pause resumed
+// with no game is refused ([ErrNoGame]); every call is given the game.
+func (s *CastStatusTestSuite) TestAStatusesCastsPauseDoesNotResumeWithNoGame() {
 	out, err := s.castIn(spells.Bless, "bless-1", []string{heroID}, "", dice.NewRoller(), s.posers(nil, status.Data{ID: "watcher"})...)
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed)
@@ -121,5 +123,5 @@ func (s *CastStatusTestSuite) TestAStatusesCastsPauseDoesNotResumeOnTheLegacyPat
 	s.Require().NoError(err)
 	s.scenes.game = nil
 	_, err = s.scenes.resolveWith(machine, dice.NewRoller(), s.party(nil)...)
-	s.Require().ErrorIs(err, ErrBadFrozen)
+	s.Require().ErrorIs(err, ErrNoGame)
 }

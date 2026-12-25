@@ -38,10 +38,6 @@ import (
 // itself when the last status sharing its link has left, which is how a
 // departing receiver releases it ([releaseStatuses]).
 
-// perCallShape marks the giving as running on the call's path
-// ([callShape]).
-func (m *giveStatusMachine) perCallShape() {}
-
 // statusStart is Start on the statuses path, and the legacy path's refusal
 // of a giving with no library: the preflight, then one step that gives.
 //
@@ -56,9 +52,6 @@ func (m *giveStatusMachine) perCallShape() {}
 // [ErrBadAction]) for a kept status whose giver has no sheet.
 func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 	in := m.in
-	if callShape(cast) != shapeStatuses {
-		return nil, fmt.Errorf("%w: status %q names no library to give it from", ErrBadStatusLibrary, in.refusalName())
-	}
 	refuse := func(word string) error {
 		return fmt.Errorf("%w: status %q: %s is the legacy path's; on the statuses path an author's statuses come from the world's list in the Game",
 			ErrBadAction, in.refusalName(), word)

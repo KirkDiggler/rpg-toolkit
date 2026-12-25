@@ -49,10 +49,6 @@ func NewStandUp(in *StandUpInput) (Machine, error) {
 // standUpMachine stands one member up.
 type standUpMachine struct{ member string }
 
-// perCallShape marks standing up as running on the call's path
-// ([callOnStatuses]); on the legacy path nothing hears it.
-func (m *standUpMachine) perCallShape() {}
-
 // Start raises StoodUp at the member.
 //
 // Errors: a member who is not a participant ([ErrBadParticipant]); the
@@ -67,9 +63,6 @@ func (m *standUpMachine) Start(_ context.Context, cast *Participants) (Step, err
 			e, err := statusStoodUpEvent(cast, m.member)
 			if err != nil {
 				return nil, err
-			}
-			if callShape(cast) == shapeLegacy {
-				return Done{Outcome: StandUpOutcome{Member: m.member}}, nil
 			}
 			if _, err := cast.courier.sealedHear(ctx, courierEvent{Holder: m.member, Event: e}); err != nil {
 				return nil, err

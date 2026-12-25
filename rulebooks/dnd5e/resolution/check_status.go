@@ -208,9 +208,6 @@ func resumeStatusCheck(
 	ctx context.Context, in *CheckResumeInput, f *frozenCheckStatus, cast *Participants, surf *surface,
 ) (*CheckOutput, error) {
 	out, err := func() (*CheckOutput, error) {
-		if callShape(cast) != shapeStatuses {
-			return nil, fmt.Errorf("%w: a pause the statuses path made does not resume on the legacy path", ErrBadFrozen)
-		}
 		if in.Answer.Taken() {
 			if err := payAtTheDoor(ctx, f.Cost, cast); err != nil {
 				return nil, err

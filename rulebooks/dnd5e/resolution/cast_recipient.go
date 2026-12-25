@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"encoding/json"
-	"fmt"
 
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 )
@@ -34,30 +33,4 @@ func CastRecipientEligibility(profile *combatActions.CastProfile, participants [
 		out[participant.ID()] = allowed
 	}
 	return out, nil
-}
-
-func validateRecipientCooldown(profile *combatActions.CastProfile, cast *Participants, targetID string) error {
-	if len(profile.RecipientBlockedBy) == 0 {
-		return nil
-	}
-	if _, err := cast.entity(targetID); err != nil {
-		return err
-	}
-	held := heldConditions(cast, targetID)
-	stored := make([]json.RawMessage, 0, len(held))
-	for _, condition := range held {
-		blob, err := condition.ToJSON()
-		if err != nil {
-			return err
-		}
-		stored = append(stored, blob)
-	}
-	allowed, err := profile.AllowsRecipient(stored)
-	if err != nil {
-		return err
-	}
-	if !allowed {
-		return fmt.Errorf("%w: target %q cannot receive this spell while its cooldown is active", ErrBadAction, targetID)
-	}
-	return nil
 }

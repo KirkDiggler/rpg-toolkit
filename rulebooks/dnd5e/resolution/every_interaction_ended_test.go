@@ -33,26 +33,6 @@ func (s *GiveStatusTestSuite) told(ended []encounter.ActivationResult, holder, n
 	s.Equal(reason, ended[0].Reason)
 }
 
-// EXAMPLE 1. A cure inside a giving: the status that lifts Poisoned is given,
-// and the giving hands back that Poisoned ended, with the reason the piece gives.
-func (s *GiveStatusTestSuite) TestACureInsideAGivingTellsWhatItEnded() {
-	fixtures := s.fixtures()
-	held := s.holdsOnTheHero(fixtures, "poisoned", poisoned)
-	s.Require().Contains(s.namesOn(held.hero), "Poisoned", "she holds it before the cure")
-
-	cured, err := GiveStatus(s.ctx, &GiveStatusInput{
-		Interaction: s.interaction(fixtures, Participant{Character: held.hero}, Participant{Character: held.bard}),
-		Member:      heroID, Library: s.compiledAs("lifted", lifted).Library, StatusID: "lifted",
-		SourceID: bardID, Source: StatusSourceRef("lifted"), ApplicationID: "lifted:" + heroID,
-	})
-	s.Require().NoError(err)
-
-	s.told(cured.Resolved.Ended, heroID, "Poisoned", "given_lifted")
-	after := s.namesOn(s.sheetOr(fixtures, cured.Resolved, heroID, held.hero))
-	s.Contains(after, "Lifted")
-	s.NotContains(after, "Poisoned", "Poisoned is gone from her sheet")
-}
-
 // wary is a status that Dodge lifts: it ends when the rulebook's dodging is
 // given.
 const wary = `{"name":"Wary","changes":[{"advantage":"saves"}],` +

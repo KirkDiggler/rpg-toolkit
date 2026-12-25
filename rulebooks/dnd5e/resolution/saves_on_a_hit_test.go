@@ -112,34 +112,3 @@ func (s *GiveStatusTestSuite) rolled(roll FollowUpOutcome, saver string, ability
 	s.Equal(total, roll.Save.Result.Total)
 	s.Equal(dc, roll.Save.Result.DC)
 }
-
-// TEST 2a. One keeper concentrating twice: the second replaces the first.
-func (s *GiveStatusTestSuite) TestASecondConcentrationReplacesTheFirst() {
-	fixtures := s.fixtures()
-	first := s.bardKeeps(fixtures, [2]string{"blessing", concentratesOn("Blessing", "constitution")})
-	s.Require().Equal([]string{"Blessing"}, s.namesOn(first.bard))
-	s.Require().Equal([]string{"Blessing"}, s.namesOn(first.hero))
-
-	second := s.gives(fixtures, s.compiledAs("prayer", concentratesOn("Prayer", "wisdom")), bardID, first.hero, first.bard)
-	s.Equal([]string{"Prayer"}, s.namesOn(second.bard), "only the second is kept")
-	s.Equal([]string{"Prayer"}, s.namesOn(second.hero), "and only the second is held")
-	s.Require().Len(second.out.ConcentrationBreaks, 1)
-	s.Equal(conditions.ConcentrationEndedRecast, second.out.ConcentrationBreaks[0].Reason)
-	s.Equal("Blessing", second.out.ConcentrationBreaks[0].Spell.Name)
-}
-
-// TEST 2b. A song is replaced by a second song, not by a concentration giving.
-func (s *GiveStatusTestSuite) TestASongIsReplacedOnlyByASong() {
-	fixtures := s.fixtures()
-	first := s.bardKeeps(fixtures, [2]string{"song-a", aSongOnly("Song A")})
-	s.Require().Equal([]string{"Song A"}, s.namesOn(first.hero))
-	s.Require().Equal([]string{"Song A"}, s.namesOn(first.bard), "the keeper keeps the song")
-
-	prayed := s.gives(fixtures, s.compiledAs("prayer", concentratesOn("Prayer", "wisdom")), bardID, first.hero, first.bard)
-	s.ElementsMatch([]string{"Song A", "Prayer"}, s.namesOn(prayed.hero), "a concentration giving does not replace a song")
-	s.ElementsMatch([]string{"Song A", "Prayer"}, s.namesOn(prayed.bard), "nor on the keeper")
-
-	second := s.gives(fixtures, s.compiledAs("song-b", aSongOnly("Song B")), bardID, prayed.hero, prayed.bard)
-	s.ElementsMatch([]string{"Prayer", "Song B"}, s.namesOn(second.hero), "a second song replaced the first")
-	s.ElementsMatch([]string{"Prayer", "Song B"}, s.namesOn(second.bard), "on the keeper too")
-}

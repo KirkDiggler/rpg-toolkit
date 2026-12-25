@@ -81,8 +81,6 @@ type carryProbe struct {
 	got   []sourced
 }
 
-func (p *carryProbe) doorShape() doorShape { return shapeStatuses }
-
 func (p *carryProbe) Start(ctx context.Context, cast *Participants) (Step, error) {
 	got, err := cast.courier.carry(ctx, heldSource{Holder: heroID, Status: "asker"}, p.steps, nil)
 	if err != nil {

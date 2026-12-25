@@ -73,8 +73,6 @@ type courierProbe struct {
 	heard   hearing
 }
 
-func (p *courierProbe) doorShape() doorShape { return shapeStatuses }
-
 func (p *courierProbe) Start(ctx context.Context, cast *Participants) (Step, error) {
 	p.courier = cast.courier
 	cast.courier.chooser = p.chooser
@@ -447,8 +445,6 @@ type askProbe struct {
 	got     *[]sourced
 	courier *courier
 }
-
-func (p *askProbe) doorShape() doorShape { return shapeStatuses }
 
 func (p *askProbe) Start(_ context.Context, cast *Participants) (Step, error) {
 	p.courier = cast.courier

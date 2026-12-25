@@ -26,16 +26,8 @@ var errProbe = errors.New("probe failed")
 // hero hears it, and the courier keeps what is left. When fail is set it
 // then fails, after the change.
 type heldProbe struct {
-	hear   generic.Subject
-	fail   bool
-	legacy bool
-}
-
-func (p *heldProbe) doorShape() doorShape {
-	if p.legacy {
-		return shapeLegacy
-	}
-	return shapeStatuses
+	hear generic.Subject
+	fail bool
 }
 
 func (p *heldProbe) Start(_ context.Context, cast *Participants) (Step, error) {
@@ -142,24 +134,18 @@ func (s *CourierHeldTestSuite) TestNoGameIsRefusedWhenStatusesAreHeld() {
 	_, err := s.resolve(&heldProbe{}, nil, Participant{Character: s.hero(status.Data{ID: "blessed"})})
 	s.Require().ErrorIs(err, ErrNoGame)
 
-	out, err := s.resolve(&heldProbe{legacy: true}, nil, Participant{Character: s.hero()})
-	s.Require().NoError(err, "holding nothing needs no game")
-	s.Empty(out.DirtyCharacters)
+	_, err = s.resolve(&heldProbe{}, nil, Participant{Character: s.hero()})
+	s.Require().ErrorIs(err, ErrNoGame, "holding nothing is no excuse: every call is given the game")
 }
 
-// TestTheGuardRefusesOnlyAStatusesDoorWithNoCourier is the interim guard: a
-// door that reads only statuses is refused on a legacy call, naming the
-// condition that put it there; a legacy door over held statuses runs, and
-// the statuses are carried untouched. The rest returns at R13.
-func (s *CourierHeldTestSuite) TestTheGuardRefusesOnlyAStatusesDoorWithNoCourier() {
+// TestACallWithAConditionBlobIsRefused: a sheet that still holds a
+// condition blob is refused ([ErrLegacyHeld]), naming the holder and the
+// blob's ref.
+func (s *CourierHeldTestSuite) TestACallWithAConditionBlobIsRefused() {
 	legacy := s.hero()
 	legacy.Conditions = []json.RawMessage{s.scenes.dodging()}
 	_, err := s.resolve(&heldProbe{}, s.game, Participant{Character: legacy})
 	s.Require().ErrorIs(err, ErrLegacyHeld)
 	s.ErrorContains(err, heroID)
 	s.ErrorContains(err, refs.Conditions.Dodging().String())
-
-	out, err := s.resolve(&heldProbe{legacy: true}, s.game, Participant{Character: s.hero(status.Data{ID: "blessed"})})
-	s.Require().NoError(err, "a legacy door over held statuses is no refusal until R13")
-	s.Empty(out.DirtyCharacters, "and nothing it carried was written")
 }

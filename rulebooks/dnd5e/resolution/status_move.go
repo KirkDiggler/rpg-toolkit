@@ -69,15 +69,11 @@ var ErrCannotMove = errors.New("resolution: the mover cannot move")
 // combatant holds ([status.FreeReactions]).
 var opportunityAttackStatus = status.FreeReactions()[0].ID
 
-// perCallShape marks the step as running on the call's path
-// ([callOnStatuses]).
-func (m *movementMachine) perCallShape() {}
-
 // onStatuses says whether this step runs on the statuses path: a call on
 // that path, and a step not resumed from a legacy pause, which finishes on
 // the legacy path it froze on.
 func (m *movementMachine) onStatuses(cast *Participants) bool {
-	return callShape(cast) == shapeStatuses && m.resumed == nil && !m.answered && !m.stepAsked
+	return cast != nil && cast.courier != nil && m.resumed == nil && !m.answered && !m.stepAsked
 }
 
 // statusMove is one step's state on the statuses path.
@@ -472,9 +468,6 @@ type statusOpportunity struct {
 	roller  dice.Roller
 	chooser StatusChooser
 }
-
-// doorShape is the statuses path: the pause was made there.
-func (o *statusOpportunity) doorShape() doorShape { return shapeStatuses }
 
 // Start takes the frozen offer up again.
 //

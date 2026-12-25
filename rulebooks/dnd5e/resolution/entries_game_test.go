@@ -24,11 +24,11 @@ import (
 )
 
 // EntriesGameTestSuite holds every exported entry that takes a Game to
-// the interim rule ([callOnStatuses]): given the game, a statuses-only cast
-// goes through; given the game and a status it does not know, the call is
-// refused naming it ([ErrBadParticipant]), which only an entry that loads
-// what is held can say; and given no game, that same unknown status is not
-// even loaded: the call runs legacy and ignores it.
+// the rule ([callOnStatuses]): given the game, a statuses-only cast goes
+// through; given the game and a status it does not know, the status loads
+// inert; given the game and a rulebook status that no longer fits, the call
+// is refused naming it ([ErrBadParticipant]); and given no game, the call is
+// refused ([ErrNoGame]).
 type EntriesGameTestSuite struct {
 	courierScenes
 	// saved is the status the hero holds.
@@ -120,13 +120,6 @@ var entries = map[string]entryCall{
 	},
 }
 
-// readsHitPointsUnloaded are the rows whose legacy run (no game) reads the
-// sheet's maximum hit points, which the root reads from its statuses over
-// the rulebook alone when no game is set, failing closed on a status the
-// rulebook does not have ([status.ErrNotInGame]): a long rest refills hit
-// points to that maximum.
-var readsHitPointsUnloaded = map[string]bool{"LongRestInput": true}
-
 // coveredElsewhere are inputs with a Game whose loading is proved by their
 // own tests, by name.
 var coveredElsewhere = map[string]string{
@@ -152,12 +145,7 @@ func (s *EntriesGameTestSuite) TestEveryEntryTakingAGameLoadsTheStatusesHeld() {
 			s.saved = status.Data{ID: "bystander"}
 			s.Require().NoError(call(s, s.game), "with the game the held status loads")
 			s.saved = status.Data{ID: "nobody_wrote_this"}
-			if legacy := call(s, nil); readsHitPointsUnloaded[name] {
-				s.Require().ErrorIs(legacy, status.ErrNotInGame,
-					"no game: the sheet reads its maximum hit points over the rulebook alone, which fails closed on a site's status")
-			} else {
-				s.Require().NoError(legacy, "no game runs legacy and ignores statuses: not even loaded")
-			}
+			s.Require().ErrorIs(call(s, nil), ErrNoGame, "every call is given the game; one with none is refused")
 			s.Require().NoError(call(s, s.game), "with the game an id nobody has loads inert, never refusing its holder")
 			s.saved = misfitBlessed
 			err := call(s, s.game)

@@ -463,14 +463,6 @@ func (c *activationEffectCollector) captureConditionRemoved(
 	return nil
 }
 
-// givenID is the status a giving names, or "a status" for none.
-func givenID(p *combatActions.EffectProfile) string {
-	if p.Status == nil {
-		return "a status"
-	}
-	return p.Status.ID
-}
-
 func activationConditionIdentity(ref *core.Ref) (string, string, error) {
 	if ref == nil {
 		return "", "", errors.New("condition ref is required")
@@ -694,49 +686,12 @@ type activationMachine struct {
 // for a combatant it was never handed.
 func (m *activationMachine) Start(_ context.Context, cast *Participants) (Step, error) {
 	m.world = cast
-	if m.cast == nil && callShape(cast) == shapeStatuses {
-		cast.courier.chooser = m.chooser
-		cast.courier.useRoller(m.roller)
-		return m.statusStart(cast)
-	}
 	if m.cast != nil {
 		return m.startCast(cast)
 	}
-	if m.driven {
-		return m.startDriven(cast)
-	}
-
-	actor, ok := cast.Character(m.member)
-	if !ok {
-		// Named separately from "not in the cast at all" because a monster IS
-		// in the cast and still cannot be here: its abilities are driven, not
-		// declared. Its driver reaches what the driver itself decides (Disengage,
-		// Dash) through [ActivationInput.Driven] and
-		// [activationMachine.startDriven]. A described ability its stat block
-		// lets it use is not an activation at all: it takes the action door, an
-		// action definition run by [NewAction], and reaches the cast branch
-		// above (rpg-project#1231).
-		if _, isMonster := cast.Monster(m.member); isMonster {
-			return nil, fmt.Errorf("%w: %q is a monster; its abilities are driven, not declared",
-				ErrBadActivation, m.member)
-		}
-		return nil, fmt.Errorf("%w: %q is not a participant", ErrBadActivation, m.member)
-	}
-
-	if err := m.checkTargetContract(actor); err != nil {
-		return nil, err
-	}
-
-	var target core.Entity
-	if m.targetID != "" {
-		found, err := memberEntity(cast, m.targetID)
-		if err != nil {
-			return nil, err
-		}
-		target = found
-	}
-
-	return m.step(actor, target), nil
+	cast.courier.chooser = m.chooser
+	cast.courier.useRoller(m.roller)
+	return m.statusStart(cast)
 }
 
 // checkTargetContract enforces what ActivationInput.TargetID promises: required
@@ -784,88 +739,6 @@ func (m *activationMachine) checkTargetContract(actor *character.Character) erro
 			ErrBadActivation, m.ability.String(), m.targetID)
 	}
 	return nil
-}
-
-// step is the one thing this machine does.
-//
-// A Gather rather than a new Step kind: "do this on the bus and hand me the
-// next step" is what Gather already means, and adding a case against one
-// example is the mistake this package's own step vocabulary keeps refusing to
-// make.
-func (m *activationMachine) step(actor *character.Character, target core.Entity) Step {
-	return Gather{
-		name: fmt.Sprintf("activate %s for %s", m.ability.String(), m.member),
-		run: func(ctx context.Context, bus events.EventBus) (next Step, err error) {
-			// Subscribe after every participant is attached but before the
-			// ability publishes. This bus exists for this Resolve call alone,
-			// so the collector cannot observe another interaction's facts.
-			collector, err := newNamedActivationEffectCollector(ctx, bus, m.world)
-			if err != nil {
-				return nil, fmt.Errorf("activate %s for %q: collect effects: %w",
-					m.ability.String(), m.member, err)
-			}
-			defer func() {
-				if closeErr := collector.Close(ctx); closeErr != nil {
-					next = nil
-					err = errors.Join(err,
-						fmt.Errorf("activate %s for %q: close effect collector: %w",
-							m.ability.String(), m.member, closeErr))
-				}
-			}()
-
-			out, err := actor.ActivateAbility(ctx, &character.ActivateAbilityInput{
-				AbilityRef:                 m.ability,
-				TargetID:                   m.targetID,
-				Target:                     target,
-				ObserverPassivePerceptions: m.observers,
-				Roller:                     m.roller,
-			})
-			if err != nil {
-				return nil, fmt.Errorf("activate %s for %q: %w", m.ability.String(), m.member, err)
-			}
-
-			// THE TRANSLATION, and it happens here rather than three layers
-			// up. The sheet answers a refusal as (output{Success:false}, nil):
-			// "not in combat", "unknown ability", "no rage charges left", and
-			// every feature's own precondition come back as a SUCCESSFUL call
-			// carrying a false. A machine that returned Done on that would
-			// hand its caller a finished interaction that did nothing, and the
-			// dirty sheets would be saved to prove it.
-			//
-			// Distinct sentinel from ErrBadActivation for ErrCannotPay's
-			// reason: one is an actor who cannot do this right now and wants a
-			// different verb, the other is content or wiring being wrong and
-			// wants a developer. A single sentinel would send the first one
-			// looking at the wrong sheet.
-			if !out.Success {
-				return nil, fmt.Errorf("%w: %s", ErrActivationRefused, out.Error)
-			}
-			if out.Gives != nil {
-				// The use landed a status, and this path has no game to give
-				// it from: refused by why the call is here (no game, or a
-				// condition held), never finished having given nothing. The
-				// sheet's spend is discarded with the call.
-				return nil, fmt.Errorf("activate %s for %q gives %s: %w", m.ability.String(), m.member,
-					givenID(out.Gives), requireShape(m.world, shapeStatuses))
-			}
-
-			effects := collector.Effects()
-			if out.GrantedCapacity != "" {
-				// Capacity is returned as a value rather than published. It follows
-				// every bus fact because those facts happened during activation.
-				effects = append(effects, ActivationEffect{
-					Kind: EffectCapacityGranted, TargetID: m.member,
-					Description: out.GrantedCapacity,
-				})
-			}
-
-			return Done{Outcome: ActivationOutcome{
-				Ability:         m.ability.String(),
-				GrantedCapacity: out.GrantedCapacity,
-				Effects:         effects,
-			}}, nil
-		},
-	}
 }
 
 // startDriven is the driven arm's preflight: the activator must be a monster in

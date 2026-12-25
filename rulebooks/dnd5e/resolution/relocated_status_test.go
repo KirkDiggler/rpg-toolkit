@@ -59,20 +59,3 @@ func sheetAfter(out *Output, id string, given *character.Data) *character.Data {
 	}
 	return given
 }
-
-// A RELOCATION ENDS A HOLD FOR ITS HOLDER ONLY, through resolution's own
-// boundary entry: the hero set down somewhere else loses the hold for its
-// authored reason, and the bard, who was not moved, keeps theirs.
-func (s *GiveStatusTestSuite) TestARelocationEndsAHoldForItsHolderOnly() {
-	s.Require().Contains(relocatedLibrary, `"beat":"relocated"`, "precondition: the hold ends on a relocation")
-	hero, bard := s.relocateTheHero(relocatedLibrary)
-	s.Empty(hero.Conditions, "the hero was relocated, so their hold ended")
-	s.NotEmpty(bard.Conditions, "the bard was not relocated")
-}
-
-// A HOLD THAT DOES NOT END ON A RELOCATION IS KEPT.
-func (s *GiveStatusTestSuite) TestARelocationKeepsAHoldThatEndsOnAFightStarting() {
-	s.Require().Contains(heldLibrary, `"beat":"combat_start"`, "precondition: the hold ends on a fight starting")
-	hero, _ := s.relocateTheHero(heldLibrary)
-	s.NotEmpty(hero.Conditions, "a relocation does not end a hold that ends on a fight starting")
-}

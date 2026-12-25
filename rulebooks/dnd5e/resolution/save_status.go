@@ -93,11 +93,6 @@ func saveStatusResumed(h frozenHeader, cost *Cost, answer Answer, roller dice.Ro
 	}, nil
 }
 
-// perCallShape marks the save as running on the call's path
-// ([callOnStatuses]) until the legacy path is deleted at R13. A contest's
-// save is this door too ([requestSave]).
-func (m *saveMachine) perCallShape() {}
-
 // statusStart is Start on the statuses path: the save's preflight, then the
 // step that throws it.
 //
