@@ -156,7 +156,8 @@ func (s *ActivateStatusTestSuite) TestStepOfTheWindSpendsKiAndGivesDisengaging()
 	s.Empty(sheet.Conditions)
 }
 
-func (s *ActivateStatusTestSuite) TestBardicInspirationLandsOnAnotherCreatureWithItsDie() {
+// bard is the hero as a bard with Bardic Inspiration and two uses of it.
+func (s *ActivateStatusTestSuite) bard() *character.Data {
 	bard := s.fixtures.barbarian(0)
 	bard.ClassID = classes.Bard
 	inspiration, err := json.Marshal(features.BardicInspirationData{
@@ -167,6 +168,35 @@ func (s *ActivateStatusTestSuite) TestBardicInspirationLandsOnAnotherCreatureWit
 	bard.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
 		resources.Inspiration: {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
 	}
+	return bard
+}
+
+// TestASecondBardicInspirationToAnInspiredCreatureIsRefusedBeforeItIsPaid:
+// the ally still holds the bard's first inspiration; a second giving to
+// her is refused in the rulebook's words, "already inspired", before the
+// bard pays: nothing is written back, so no use and no bonus action is
+// spent. Another inspired by someone else is refused alike: whoever gave
+// it.
+func (s *ActivateStatusTestSuite) TestASecondBardicInspirationToAnInspiredCreatureIsRefusedBeforeItIsPaid() {
+	first, err := s.activate(refs.Features.BardicInspiration(), allyID, dice.NewRoller(), s.scene(s.bard())...)
+	s.Require().NoError(err)
+	inspired, ok := status.Find(statusesOf(first, allyID), "inspired")
+	s.Require().True(ok)
+
+	for _, held := range []status.Data{inspired, {ID: "inspired", Link: "other-1", With: map[string]any{
+		status.GiverHole: courierClericID, "die": inspired.With["die"],
+	}}} {
+		cast := s.scene(s.bard())
+		cast[1] = s.scenes.member(allyID, held)
+		out, err := s.activate(refs.Features.BardicInspiration(), allyID, dice.NewRoller(), cast...)
+		s.Require().ErrorIs(err, ErrActivationRefused)
+		s.ErrorContains(err, "already inspired")
+		s.Nil(out, "refused before the bard pays: nothing is written back")
+	}
+}
+
+func (s *ActivateStatusTestSuite) TestBardicInspirationLandsOnAnotherCreatureWithItsDie() {
+	bard := s.bard()
 	out, err := s.activate(refs.Features.BardicInspiration(), allyID, dice.NewRoller(), s.scene(bard)...)
 	s.Require().NoError(err)
 	s.Equal(map[string]string{"inspired": useLink}, s.holds(out, allyID), "the creature inspired holds it, never the bard")

@@ -409,12 +409,16 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 }
 
 // end ends what step names (a status, a link, or both) on each it names,
-// with the reason Ended, or, when the status that ends them is itself
-// ending ([courier.endingWhy]), with its reason: a kept record ending at
-// its keeper's next turn ends its receivers with the next-turn word, as
-// the legacy path told them. What they do as they end is carried with each
-// holder as holder; every one is recorded and its link told. It returns
-// what those steps' results brought back.
+// with the reason the step says ([status.End.Reason]): its own Why
+// (concentrating's concentration_broken, a kept record's let_go), or,
+// for [status.WhyAsEnded], the reason the status that carries it ended
+// with ([courier.endingWhy]): a lasting spell that ran out ends its
+// targets expired, one a rest ended ends them rested. A step naming none
+// ends them Ended. Every holder the step reaches is ended before any of
+// them is heard: then, holder by holder, its link is told and what its
+// statuses do as they end is carried with it as holder. Every one is
+// recorded. It returns what
+// those steps' results brought back.
 //
 // Errors: an End naming neither a status nor a link ([ErrBadStep]);
 // [ErrStepLimit].
@@ -437,8 +441,19 @@ func (c *courier) end(ctx context.Context, s sourced, step status.End, at courie
 	match := func(h status.Status) bool {
 		return (step.Status == "" || h.Name == step.Status) && (step.Link == "" || h.Link == step.Link)
 	}
-	why, givenBy := c.endingWhy(s)
-	var out []sourced
+	ended, givenBy := c.endingWhy(s)
+	why := step.Reason(ended)
+	// Everything the step names ends first, on every holder it reaches;
+	// only then does what each does as it ends run. A keeper ending
+	// under the step (a lasting spell's concentrating) cannot reach the
+	// step's other targets with its own reason before the step does.
+	type ending struct {
+		to    string
+		gone  []generic.Gone
+		ends  generic.Event
+		steps []sourced
+	}
+	var endings []ending
 	for _, to := range whom {
 		before := c.heldBy(to)
 		var spoke []spoken
@@ -463,10 +478,14 @@ func (c *courier) end(ctx context.Context, s sourced, step status.End, at courie
 		for i := mark; i < len(c.gone); i++ {
 			c.gone[i].GivenBy = givenBy
 		}
-		if err := c.linkEnded(ctx, to, gone, at.Parts); err != nil {
+		endings = append(endings, ending{to: to, gone: gone, ends: ends, steps: steps})
+	}
+	var out []sourced
+	for _, e := range endings {
+		if err := c.linkEnded(ctx, e.to, e.gone, at.Parts); err != nil {
 			return nil, err
 		}
-		more, err := c.run(ctx, &courierFrame{Event: courierEvent{Holder: to, Event: ends, Parts: at.Parts}, Remaining: steps})
+		more, err := c.run(ctx, &courierFrame{Event: courierEvent{Holder: e.to, Event: e.ends, Parts: at.Parts}, Remaining: e.steps})
 		if err != nil {
 			return nil, err
 		}
@@ -477,7 +496,8 @@ func (c *courier) end(ctx context.Context, s sourced, step status.End, at courie
 
 // endingWhy is why s's status is ending, when the End s carries runs
 // because it is: it has ended in this call (it is recorded gone) and is
-// no longer held. Otherwise, an End an effect carries, it is Ended.
+// no longer held. Otherwise, an End an effect carries, it is empty: no
+// ending to pass on ([status.End.Reason]).
 //
 // With the reason comes the giving that ended it, when a giving did
 // ([goneRecord.GivenBy]): what it ends is told "given_<status>" as it is.
@@ -487,7 +507,7 @@ func (c *courier) end(ctx context.Context, s sourced, step status.End, at courie
 func (c *courier) endingWhy(s sourced) (generic.Value, string) {
 	for _, h := range c.heldBy(s.Holder) {
 		if h.Name == s.Status && h.Link == s.Link {
-			return generic.Ended, ""
+			return "", ""
 		}
 	}
 	for i := len(c.gone) - 1; i >= 0; i-- {
@@ -499,7 +519,7 @@ func (c *courier) endingWhy(s sourced) (generic.Value, string) {
 			return g.Gone.Why, g.GivenBy
 		}
 	}
-	return generic.Ended, ""
+	return "", ""
 }
 
 // askSave has each step names make a saving throw: the saver hears Save,

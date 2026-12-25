@@ -48,9 +48,10 @@ var concentrationWords = map[generic.Value]string{
 }
 
 // concentrationBreakWord is the legacy word for why the hold gone ended. A
-// hold ended through its link ([generic.Ended]: the spell's lasting ran out,
-// the fight ended, a rest) takes the word of what ended first under that
-// link; any other reason is its own. A hold another status ended outright
+// hold ended through its link with a reason that only passes it down
+// ([passedDown]: the spell's lasting ran out and let it go, a kept record
+// let it go) takes the word of what ended first under that link for a
+// reason of its own; any other reason is its own. A hold another status ended outright
 // (an End step naming it), with nothing under its link ending first, has
 // no legacy word and is told as the statuses tell it, "ended".
 //
@@ -62,12 +63,15 @@ func concentrationBreakWord(gone goneRecord, all []goneRecord) (string, error) {
 			return endedReason(own), nil
 		}
 	}
-	if why == generic.Ended {
+	if passedDown(why) {
 		cause, ok := linkCause(gone, all)
 		if !ok {
 			return string(generic.Ended), nil
 		}
-		why = cause
+		if word, ok := concentrationWords[cause.Gone.Why]; ok {
+			return word, nil
+		}
+		return endedReason(cause), nil
 	}
 	word, ok := concentrationWords[why]
 	if ok {
@@ -119,15 +123,22 @@ func ownSpellGone(gone goneRecord, all []goneRecord) (goneRecord, bool) {
 	return goneRecord{}, false
 }
 
-// linkCause is why the first status that ended under gone's link for a
-// reason of its own ended: what ended the link.
-func linkCause(gone goneRecord, all []goneRecord) (generic.Value, bool) {
+// passedDown reports whether why says only that a keeper let a status go
+// (an End naming no reason, concentrating's concentration_broken, a kept
+// record's let_go), not what ended the keeper.
+func passedDown(why generic.Value) bool {
+	return why == generic.Ended || why == status.ReasonConcentrationBroken || why == status.ReasonLetGo
+}
+
+// linkCause is the first status that ended under gone's link for a reason
+// of its own ([passedDown] is none): what ended the link.
+func linkCause(gone goneRecord, all []goneRecord) (goneRecord, bool) {
 	for _, other := range all {
-		if other.Gone.Link == gone.Gone.Link && other.Gone.Why != generic.Ended && other.Gone.Status != gone.Gone.Status {
-			return other.Gone.Why, true
+		if other.Gone.Link == gone.Gone.Link && !passedDown(other.Gone.Why) && other.Gone.Status != gone.Gone.Status {
+			return other, true
 		}
 	}
-	return "", false
+	return goneRecord{}, false
 }
 
 // keptSpell is the spell saved keeps up, as the record names it.
@@ -258,8 +269,8 @@ func (c *courier) spellKeptBy(by heldSource) (encounter.SpellIdentity, error) {
 // the keeper's own (concentrating and spell_lasting) and what no one is
 // told ([goneRecord.untold]: a keeper's or a group's bookkeeping record
 // among them), as the record's removals ([goneRecord.removal]). What the
-// hold's ending ended, ending for the hold's reason, is told with the
-// break's word, as the legacy record names what came off with a break. A
+// hold's ending ended, ending for the hold's reason or for
+// concentration_broken, is told with the break's word, as the legacy record names what came off with a break. A
 // status that ended for a reason of its own, and so ended the hold (its
 // holder departing, the hold then empty), keeps its own reason, the one
 // [courier.endedResults] tells it by: one ending, one reason, in every
@@ -272,7 +283,7 @@ func removedUnder(gone goneRecord, all []goneRecord, word string) []encounter.Ac
 			continue
 		}
 		row := other.removal()
-		if other.Gone.Why == gone.Gone.Why {
+		if other.Gone.Why == gone.Gone.Why || other.Gone.Why == status.ReasonConcentrationBroken {
 			row.Reason = word
 		}
 		removed = append(removed, row)

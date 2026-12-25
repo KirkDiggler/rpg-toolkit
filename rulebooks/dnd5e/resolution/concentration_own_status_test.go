@@ -40,8 +40,9 @@ func (s *GiveStatusStatusesTestSuite) ownHoldGame() {
 // member; the break is told with the reason Bracing ended, given_dodging,
 // and so is Bracing's removal under it. A kept giving the keeper's record
 // ends (the cleric keeping Guarded on the hero, her record ended by a
-// giving of hush to her) passes its reason down its link: the hero's
-// Guarded and the cleric's hold are told given_hush, as the record is.
+// giving of hush to her) ends its link: the cleric's hold is told
+// given_hush, as the record is, and the hero's Guarded let_go, the
+// record's lets-go.
 func (s *GiveStatusStatusesTestSuite) TestAStatusKeepingItselfUpTellsItsBreakWithItsOwnReason() {
 	s.ownHoldGame()
 	braced, err := s.give(GiveStatusInput{Member: heroID, SourceID: heroID, StatusID: "bracing", ApplicationID: "b-1"}, s.party(nil)...)
@@ -69,8 +70,8 @@ func (s *GiveStatusStatusesTestSuite) TestAStatusKeepingItselfUpTellsItsBreakWit
 	s.Equal(courierClericID, string(hushed.Resolved.ConcentrationBreaks[0].Caster))
 	s.Equal("given_hush", hushed.Resolved.ConcentrationBreaks[0].Reason,
 		"the hold was ended by its keeper's record, which hush ended, and is told why")
-	s.Contains(endedReasons(hushed.Resolved), [3]string{heroID, status.RefOf("guarded").String(), "given_hush"},
-		"the receiver's Guarded is told as the record that ended it")
+	s.Contains(endedReasons(hushed.Resolved), [3]string{heroID, status.RefOf("guarded").String(), string(status.ReasonLetGo)},
+		"the receiver's Guarded is let go by the record, ended before the hold it ends speaks")
 }
 
 // TestAKeptHoldsBreakRemovesNoBookkeepingRecord: the cleric keeps Guarded

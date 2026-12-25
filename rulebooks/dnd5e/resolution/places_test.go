@@ -268,8 +268,8 @@ func (s *PlacesTestSuite) TestTheLinkEndingClosesThePlace() {
 	s.Equal([]Place{{ID: "fog-1"}}, out.DirtyPlaces, "fog-1 holds nothing now; fog-2 did not change")
 	s.Equal([]string{"fog-1"}, out.ClosedAreas)
 	s.NotContains(links(statusesOf(out, courierClericID)), status.ConcentratingID)
-	s.Contains(endedReasons(out), [3]string{"fog-1", status.RefOf(status.FogCloudID).String(), "ended"},
-		"the place's fog ends with its link, its keeper letting go")
+	s.Contains(endedReasons(out), [3]string{"fog-1", status.RefOf(status.FogCloudID).String(), string(status.ReasonConcentrationBroken)},
+		"the place's fog ends with its link, its concentration broken")
 }
 
 // TestARecastClosesTheFirstAndOpensTheSecond: the cleric casts Fog again

@@ -132,7 +132,7 @@ const leftoverSite = `{
       {"on": ["link_ended"], "when": [{"left": ["0"]}]}],
     "effects": [
       {"on": ["hurt"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "dc_from": "damage", "dc_half": true, "for": "concentration"}]},
-      {"on": ["ends"], "when": [{"reason": ["rule"]}], "do": [{"kind": "end", "link": "L", "to": "everyone"}]}]}
+      {"on": ["ends"], "when": [{"reason": ["rule"]}], "do": [{"kind": "end", "link": "L", "to": "everyone", "why": "as_ended"}]}]}
 }`
 
 // TestLeftover is Example_leftover up to its damage lines (those wait for

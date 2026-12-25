@@ -5,6 +5,7 @@ package resolution
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/dice"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -75,6 +76,7 @@ func (s *CastStatusTestSuite) TestABlessLastsItsCastersTurnEndsAndThenEndsEveryt
 	gone := s.casterTurnEnds(held, 1)
 	s.blessHeld(gone, false, "after the last turn end")
 	s.heldToldAsItsBreak(gone, string(status.ReasonExpired))
+	s.blessingsEnded(gone, status.ReasonExpired, "the spell's lasting passes its own reason to its targets")
 }
 
 func (s *CastStatusTestSuite) TestTheFightsEndEndsABless() {
@@ -85,6 +87,16 @@ func (s *CastStatusTestSuite) TestTheFightsEndEndsABless() {
 	s.Require().NoError(err)
 	s.blessHeld(mergeWritten(out, ended), false, "after the fight's end")
 	s.heldToldAsItsBreak(ended, string(status.ReasonFightEnded))
+	s.blessingsEnded(ended, status.ReasonFightEnded, "the spell's lasting passes its own reason to its targets")
+}
+
+// blessingsEnded asserts the hero's and the ally's blessings ended in out,
+// each told why.
+func (s *CastStatusTestSuite) blessingsEnded(out *Output, why generic.Value, msg string) {
+	s.T().Helper()
+	for _, member := range []string{heroID, allyID} {
+		s.Contains(boundaryEnded(out), [3]string{member, ref("blessed"), string(why)}, msg)
+	}
 }
 
 // heldToldAsItsBreak asserts the cleric's hold on Bless ended in out and is

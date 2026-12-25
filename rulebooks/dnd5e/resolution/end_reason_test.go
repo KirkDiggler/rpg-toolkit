@@ -10,14 +10,14 @@ import (
 
 // keptNextTurnSite is a watch its keeper keeps until the keeper's next
 // turn: the record ends on its holder's turn start, next_turn, and as it
-// ends it ends everything under its link; a breaker ends the record
-// outright when doused.
+// ends it ends everything under its link, passing its reason on
+// ([status.WhyAsEnded]); a breaker ends the record outright when doused.
 const keptNextTurnSite = `{
   "marker": {"again": "stack"},
   "watch": {"again": "ignore"},
   "watch-kept": {"again": "ignore",
     "ends": [{"on": ["turn_start"], "why": "next_turn"}],
-    "effects": [{"on": ["ends"], "do": [{"kind": "end", "link": "w-1", "to": "everyone"}]}]},
+    "effects": [{"on": ["ends"], "do": [{"kind": "end", "link": "w-1", "to": "everyone", "why": "as_ended"}]}]},
   "breaker": {"again": "replace", "effects": [{"on": ["doused"], "do": [{"kind": "end", "link": "w-1", "to": "everyone"}]}]}
 }`
 

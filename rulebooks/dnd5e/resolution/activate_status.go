@@ -81,8 +81,34 @@ func (m *activationMachine) statusStart(cast *Participants) (Step, error) {
 		if err := m.linkFor(cast, giving); err != nil {
 			return nil, err
 		}
+		if err := m.refusedToOther(cast, giving); err != nil {
+			return nil, err
+		}
 	}
 	return m.statusStep(actor, target), nil
+}
+
+// refusedToOther refuses, before the ability's price, an activation that
+// gives its status to another creature ([combatActions.EffectOther]) who
+// already holds one whose second giving is refused
+// ([status.Game.RefusesGiving]): a bard's second Bardic Inspiration to a
+// creature still inspired, "already inspired". A giving to the user is
+// the ability's own to refuse ([features.RefuseHeldStatuses]).
+//
+// Errors: [ErrActivationRefused] in the status's words; the reader's
+// ([courier.refusesGiving]).
+func (m *activationMachine) refusedToOther(cast *Participants, giving combatActions.EffectProfile) error {
+	if giving.To != combatActions.EffectOther || giving.Status == nil || m.targetID == "" || cast.courier == nil {
+		return nil
+	}
+	words, refused, err := cast.courier.refusesGiving(m.targetID, giving.Status.ID)
+	if err != nil {
+		return err
+	}
+	if refused {
+		return fmt.Errorf("%w: %s", ErrActivationRefused, words)
+	}
+	return nil
 }
 
 // linkFor refuses, before the ability's price, an activation whose status

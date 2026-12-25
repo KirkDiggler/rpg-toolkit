@@ -147,13 +147,9 @@ func (m *giveStatusMachine) refusedReceivers(c *courier, receivers []string) (ma
 	refused := map[string]bool{}
 	var words string
 	for _, r := range receivers {
-		held, err := heldData(c.heldBy(r))
+		said, refuses, err := c.refusesGiving(r, m.in.StatusID)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %q: %w", ErrBadAction, r, err)
-		}
-		said, refuses, err := c.game.RefusesGiving(held, m.in.StatusID)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %w", ErrBadAction, err)
+			return nil, err
 		}
 		if refuses {
 			refused[r] = true
@@ -166,6 +162,24 @@ func (m *giveStatusMachine) refusedReceivers(c *courier, receivers []string) (ma
 		return nil, fmt.Errorf("%w: %s", ErrSecondGivingRefused, words)
 	}
 	return refused, nil
+}
+
+// refusesGiving is [status.Game.RefusesGiving] of a giving of id to
+// holder, as the courier holds them: whether it is refused, and in what
+// words. A door a player chose asks it before anything is paid.
+//
+// Errors: [ErrBadAction] for a held status that does not save, or a status
+// the game cannot read.
+func (c *courier) refusesGiving(holder, id string) (string, bool, error) {
+	held, err := heldData(c.heldBy(holder))
+	if err != nil {
+		return "", false, fmt.Errorf("%w: %q: %w", ErrBadAction, holder, err)
+	}
+	said, refuses, err := c.game.RefusesGiving(held, id)
+	if err != nil {
+		return "", false, fmt.Errorf("%w: %w", ErrBadAction, err)
+	}
+	return said, refuses, nil
 }
 
 // readsLink is whether the status given leaves a hole for the giving's

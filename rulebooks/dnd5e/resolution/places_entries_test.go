@@ -45,7 +45,8 @@ func endedOf(ended []encounter.ActivationResult) [][3]string {
 // TestARestEndsTheFog: the cleric keeps Fog Cloud up and rests, short or
 // long; spell_lasting ends on the rest and its link takes the place's fog
 // with it. The place comes back empty, its area to close, and its fog's
-// ending is told with the rest's reason. Another's rest keeps it.
+// ending is told with the rest's reason, passed on by the spell's
+// lasting. Another's rest keeps it.
 func (s *PlacesTestSuite) TestARestEndsTheFog() {
 	places, _, cleric := s.clericsFog()
 
@@ -54,14 +55,15 @@ func (s *PlacesTestSuite) TestARestEndsTheFog() {
 	})
 	s.Require().NoError(err)
 	s.Equal([]Place{{ID: "fog-1"}}, long.DirtyPlaces, "a long rest ends the fog")
-	s.Contains(endedOf(long.Ended), fogEnded("rested"), "told with the rest's reason")
+	s.Contains(endedOf(long.Ended), fogEnded(string(status.ReasonRested)),
+		"the spell's lasting passes the rest's reason on to the place")
 
 	short, err := ShortRest(s.ctx, &ShortRestInput{
 		Character: s.member(courierClericID, cleric...).Character, Others: s.others(), Game: s.game, Places: places,
 	})
 	s.Require().NoError(err)
 	s.Equal([]Place{{ID: "fog-1"}}, short.DirtyPlaces, "so does a short rest")
-	s.Contains(endedOf(short.Ended), fogEnded("rested"))
+	s.Contains(endedOf(short.Ended), fogEnded(string(status.ReasonRested)))
 
 	rested, err := LongRest(s.ctx, &LongRestInput{Character: s.member(heroID).Character,
 		Others: []Participant{s.member(allyID), s.member(courierClericID, cleric...)}, Game: s.game, Places: places})
@@ -79,6 +81,7 @@ func (s *PlacesTestSuite) TestAFightsEndClosesTheFog() {
 	s.Require().NoError(err)
 	s.Equal([]Place{{ID: "fog-1"}}, out.DirtyPlaces)
 	s.Equal([]string{"fog-1"}, out.ClosedAreas)
+	s.Contains(boundaryEnded(out), fogEnded(string(status.ReasonFightEnded)), "the spell's lasting passes the fight's end on")
 }
 
 // TestACastersDepartureClosesTheFog: the cleric leaves the run; what she
