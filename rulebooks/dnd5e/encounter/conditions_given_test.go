@@ -106,13 +106,68 @@ func (s *givenKeySuite) TestTheAddressNeverCarriesGiven() {
 	s.Equal(`{"member_id":"`+string(goblin)+`","condition_ref":"`+faerieFire+`","source_id":"cleric"}`, string(address))
 }
 
-// TestOneKeyTwiceIsRefusedWhateverItsGiven: within one set the key alone
-// must not repeat, so one condition reported twice with different Givens is
-// refused, as a repeated key always was.
-func (s *givenKeySuite) TestOneKeyTwiceIsRefusedWhateverItsGiven() {
-	s.sightings.table.held[goblin] = givenRows(givenRow(givenCold), givenRow(givenFire))
-	_, err := s.sightings.enc.Recheck(&encounter.RecheckInput{Members: []encounter.MemberID{goblin}})
-	s.Require().ErrorIs(err, encounter.ErrInvalidData)
+// immunity is the monster trait a creature can hold more than once, told
+// apart by its Given; bladeWard is a status two casters can each give.
+const (
+	immunity  = "dnd5e:monster_traits:immunity"
+	bladeWard = "dnd5e:statuses:blade_ward"
+)
+
+// TestTheSameStatusHeldTwiceIsSeenTwice: the animated armor's two
+// immunities (one trait, no source, poison and psychic given) launch and
+// are both seen, in the order held; reported twice with nothing to tell
+// them apart (a sheet that carries no Given), both rows are still seen.
+func (s *givenKeySuite) TestTheSameStatusHeldTwiceIsSeenTwice() {
+	poison := encounter.SeenCondition{ConditionKey: encounter.ConditionKey{ConditionRef: immunity}, Given: `{"type":"poison"}`}
+	psychic := encounter.SeenCondition{ConditionKey: encounter.ConditionKey{ConditionRef: immunity}, Given: `{"type":"psychic"}`}
+	bare := encounter.SeenCondition{ConditionKey: encounter.ConditionKey{ConditionRef: immunity}}
+	for name, held := range map[string]*encounter.ConditionSet{
+		"told apart by Given": givenRows(poison, psychic),
+		"alike":               givenRows(bare, bare),
+	} {
+		table := &conditionTable{held: map[encounter.MemberID]*encounter.ConditionSet{goblin: held, bob: heldSet()}}
+		enc, err := encounter.NewEncounter(s.sightings.setup(table))
+		s.Require().NoError(err, "%s: the creature launches", name)
+		g, ok := s.sightings.observed(enc, goblin)
+		s.Require().True(ok, name)
+		s.Equal(held, g.Conditions, "%s: both holdings are seen", name)
+
+		payload, err := encounter.EncodeSightTestimony(encounter.SightTestimony{State: encounter.LocationKnown, Conditions: held})
+		s.Require().NoError(err, name)
+		back, ok := encounter.DecodeSightTestimony(payload)
+		s.Require().True(ok, "%s: testimony holding both decodes", name)
+		s.Equal(held, back.Conditions, name)
+	}
+}
+
+// TestTwoCastersBladeWardsAreSeenAndEachEndsOnItsOwn: the goblin holds a
+// Blade Ward from the cleric and one from the druid, each under its own
+// link and given by its own caster: both are seen. The druid's ends; the
+// next refresh sees the cleric's alone, and a save and load keeps it.
+func (s *givenKeySuite) TestTwoCastersBladeWardsAreSeenAndEachEndsOnItsOwn() {
+	cleric := encounter.SeenCondition{ConditionKey: encounter.ConditionKey{ConditionRef: bladeWard, SourceID: "ward-cleric"}, Given: `{"giver":"cleric"}`}
+	druid := encounter.SeenCondition{ConditionKey: encounter.ConditionKey{ConditionRef: bladeWard, SourceID: "ward-druid"}, Given: `{"giver":"druid"}`}
+	s.sightings.table.held[goblin] = givenRows(cleric, druid)
+	s.sightings.recheck(goblin)
+	g, ok := s.sightings.observed(s.sightings.enc, goblin)
+	s.Require().True(ok)
+	s.Equal(givenRows(cleric, druid), g.Conditions, "both wards are seen")
+
+	s.sightings.table.held[goblin] = givenRows(cleric)
+	s.sightings.recheck(goblin)
+	g, ok = s.sightings.observed(s.sightings.enc, goblin)
+	s.Require().True(ok)
+	s.Equal(givenRows(cleric), g.Conditions, "the druid's ended; the cleric's stands")
+
+	raw, err := json.Marshal(s.sightings.enc.ToData())
+	s.Require().NoError(err)
+	var data encounter.EncounterData
+	s.Require().NoError(json.Unmarshal(raw, &data))
+	loaded, err := encounter.LoadEncounter(s.sightings.loadInput(data, s.sightings.table))
+	s.Require().NoError(err)
+	g, ok = s.sightings.observed(loaded, goblin)
+	s.Require().True(ok)
+	s.Equal(givenRows(cleric), g.Conditions)
 }
 
 // TestASightingCarriesGivenInTheOrderReported: rows keep the order the

@@ -17,10 +17,18 @@ import (
 // read as a member observed to be clean.
 type ConditionSet struct {
 	// Conditions are the held conditions, each a [SeenCondition], in the
-	// order the rulebook reported them. No key repeats, and none has an empty
-	// ConditionRef. A row carries no condition state: what was held, by whose
-	// hand and what it was given with is enough for a rule that answers by
-	// reference.
+	// order the rulebook reported them. None has an empty ConditionRef. A row
+	// carries no condition state: what was held, by whose hand and what it was
+	// given with is enough for a rule that answers by reference.
+	//
+	// A ROW MAY REPEAT. One creature can hold the same status more than
+	// once — a stack, an overlap, two immunities of one trait — and each
+	// holding is its own row, kept in the order reported: never collapsed,
+	// and never refused for sharing a key. Two holdings are told apart by what
+	// tells them apart in the rulebook — the source (the link two casters'
+	// Blade Wards are given under) or the Given (poison and psychic
+	// immunity) — and holdings nothing tells apart are rows alike, as many
+	// as are held.
 	Conditions []SeenCondition
 }
 
@@ -37,8 +45,10 @@ type ConditionSet struct {
 // Given is beside the key, not in it, because the key is also the identity
 // of a condition on a member ([ConditionAddress]): what a condition was
 // given with is a fact a sighting saw, not part of which condition it is.
-// Within one set the key alone must not repeat. Across refreshes a changed
-// Given is a changed sighting, because testimony is compared as encoded.
+// Within one set a key may repeat ([ConditionSet]): the same condition held
+// twice, told apart by its Given when anything tells it apart. Across
+// refreshes a changed Given is a changed sighting, because testimony is
+// compared as encoded.
 type SeenCondition struct {
 	ConditionKey
 	Given string `json:"given,omitempty"`
@@ -79,9 +89,9 @@ type Conditions interface {
 // It is [Encounter.equipmentNow] for conditions, with the same sorted roster,
 // the same once-per-refresh question and the same two refusals: a stranger in
 // the answer (ErrNotMember) and a member the answer skipped (ErrNoConditions).
-// It also refuses an entry with no ConditionRef, and a key repeated
-// within one member, as ErrInvalidData — a list a rule reads by reference must
-// not hold an address it cannot name or one it holds twice.
+// It also refuses an entry with no ConditionRef as ErrInvalidData — a list a
+// rule reads by reference must not hold a row it cannot name. A row repeated
+// is the same condition held twice, and is kept ([ConditionSet]).
 //
 // Each member's list keeps the order reported. Sheet order is persisted and
 // deterministic, so sorting here would only discard it.
@@ -122,21 +132,17 @@ func (e *Encounter) conditionsNow() (map[MemberID]*ConditionSet, error) {
 	return reported, nil
 }
 
-// validateConditionSet refuses an entry with no ConditionRef and a repeated
-// key (whatever its Given). A nil set is valid: nothing to observe.
+// validateConditionSet refuses an entry with no ConditionRef. A repeated
+// row is a condition held twice and is valid ([ConditionSet]); a nil set is
+// valid: nothing to observe.
 func validateConditionSet(set *ConditionSet) error {
 	if set == nil {
 		return nil
 	}
-	seen := make(map[ConditionKey]struct{}, len(set.Conditions))
 	for _, held := range set.Conditions {
 		if held.ConditionRef == "" {
 			return fmt.Errorf("condition with no ref")
 		}
-		if _, repeated := seen[held.ConditionKey]; repeated {
-			return fmt.Errorf("condition %q from %q held twice", held.ConditionRef, held.SourceID)
-		}
-		seen[held.ConditionKey] = struct{}{}
 	}
 	return nil
 }

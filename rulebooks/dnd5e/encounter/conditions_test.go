@@ -325,10 +325,6 @@ func (s *sightingConditionsSuite) TestConditionsNowRefusesStrangerAndSkippedMemb
 func (s *sightingConditionsSuite) TestConditionsNowRefusesMalformedEntries() {
 	cases := map[string]*encounter.ConditionSet{
 		"empty ref": heldSet(encounter.ConditionKey{SourceID: clericSource}),
-		"repeated": heldSet(
-			encounter.ConditionKey{ConditionRef: faerieFire, SourceID: clericSource},
-			encounter.ConditionKey{ConditionRef: faerieFire, SourceID: clericSource},
-		),
 	}
 	for name, set := range cases {
 		s.Run(name, func() {
@@ -402,7 +398,6 @@ func TestDecodeRefusesMalformedConditions(t *testing.T) {
 	for name, conditions := range map[string]string{
 		"empty ref":     `[{"condition_ref":"","source_id":"cleric"}]`,
 		"missing ref":   `[{"source_id":"cleric"}]`,
-		"repeated":      `[{"condition_ref":"a","source_id":"x"},{"condition_ref":"a","source_id":"x"}]`,
 		"null":          `null`,
 		"unknown field": `[{"condition_ref":"a","state":{}}]`,
 		"not a list":    `{"condition_ref":"a"}`,
@@ -417,6 +412,12 @@ func TestDecodeRefusesMalformedConditions(t *testing.T) {
 		State: encounter.LocationKnown, Conditions: heldSet(encounter.ConditionKey{SourceID: "x"}),
 	})
 	require.Error(t, err, "encode validates the same way")
+
+	// A repeated row is the same condition held twice, not malformed.
+	held, ok := encounter.DecodeSightTestimony([]byte(`{"state":"known","x":1,"y":2,"conditions":` +
+		`[{"condition_ref":"a","source_id":"x"},{"condition_ref":"a","source_id":"x"}]}`))
+	require.True(t, ok, "a row held twice decodes")
+	require.Len(t, held.Conditions.Conditions, 2)
 }
 
 // storedSightOf decodes the testimony observer holds about subject as it is
