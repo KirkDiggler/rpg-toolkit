@@ -575,7 +575,7 @@ func (s *PreviewTestSuite) TestASightingCarryingWhatWasGivenGivesItAgain() {
 
 	row := s.rowOf(seeing(keyOf(map[string]any{"type": "piercing"})).StatusRowsHeldByTarget[informGoblin1], "vulnerability")
 	s.Equal(generic.Applies, row.State, "the dagger pierces")
-	s.Equal("double damage", row.Does)
+	s.Equal("double piercing damage", row.Does, "the row says the type it doubles")
 
 	s.Equal(generic.DoesNotApply,
 		s.rowOf(seeing(keyOf(map[string]any{"type": "fire"})).StatusRowsHeldByTarget[informGoblin1], "vulnerability").State)

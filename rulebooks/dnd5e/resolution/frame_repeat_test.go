@@ -25,7 +25,9 @@ func (s *PreviewTestSuite) armorImmunity(kind string) string {
 // TestAnAffordAgainstTheArmorAnswersBothImmunities: the goblin is seen
 // holding immunity twice, to poison and to psychic, under no link. The
 // preview frames both and answers both: each immunity does not apply to
-// the dagger's piercing.
+// the dagger's piercing, for that reason. Neither row says what it would
+// do: a row that does not apply shows no Does ([previewRows]), so the two
+// read alike and are told apart by being two.
 func (s *PreviewTestSuite) TestAnAffordAgainstTheArmorAnswersBothImmunities() {
 	poison, psychic := previewSeenStatus("immunity", ""), previewSeenStatus("immunity", "")
 	poison.Given, psychic.Given = s.armorImmunity("poison"), s.armorImmunity("psychic")
@@ -35,9 +37,9 @@ func (s *PreviewTestSuite) TestAnAffordAgainstTheArmorAnswersBothImmunities() {
 	s.Require().Len(rows, 2, "both immunities answer")
 	for _, row := range rows {
 		s.Equal(generic.DoesNotApply, row.State)
+		s.Equal("It is piercing damage", row.Why)
+		s.Empty(row.Does)
 	}
-	s.Contains(rows[0].Why+rows[1].Why, "poison")
-	s.Contains(rows[0].Why+rows[1].Why, "psychic")
 }
 
 // TestTheArmorsStoredImmunitiesFrameBoth: the catalog armor's two

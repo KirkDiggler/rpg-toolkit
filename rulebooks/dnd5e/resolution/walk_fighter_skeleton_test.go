@@ -223,7 +223,7 @@ func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 	skeletonRef := status.OriginOfRef(&core.Ref{Module: "dnd5e", Type: "monsters", ID: "skeleton"})
 	s.Equal([]status.Row{
 		{
-			Who: walkSkeletonID, Status: "vulnerability", Title: "Damage Vulnerability", State: generic.Applies, Does: "double damage",
+			Who: walkSkeletonID, Status: "vulnerability", Title: "Damage Vulnerability", State: generic.Applies, Does: "double bludgeoning damage",
 			From: skeletonRef,
 		},
 		{
