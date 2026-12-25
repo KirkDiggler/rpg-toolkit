@@ -138,8 +138,9 @@ func (s *WordsSuite) TestCritFromAndUseOf() {
 	}), "every ability once, the one die, magical if any; the same die twice folds")
 }
 
-// Two sources that set different dice for one weapon are refused by name:
-// which die is dealt is a rules call, not the order they answered in.
+// Two statuses that offer different dice for one weapon are refused by
+// name: which die is dealt is the player's pick (R22), not the order they
+// answered in.
 func (s *WordsSuite) TestUseOfRefusesTwoDifferentDice() {
 	_, err := status.UseOf([]status.SourcedUse{
 		{Status: "martial_arts", Title: "Martial Arts", Use: status.Use{Ability: []effects.Value{status.Dex}, Dice: "1d6"}},
@@ -147,7 +148,7 @@ func (s *WordsSuite) TestUseOfRefusesTwoDifferentDice() {
 		{Status: "giant_grip", Use: status.Use{Dice: "1d10"}},
 	})
 	s.Require().ErrorIs(err, status.ErrUseConflict)
-	s.EqualError(err, "Martial Arts (1d6) and giant_grip (1d10) set different dice for the same weapon")
+	s.EqualError(err, "Martial Arts and giant_grip both change how this weapon attacks; the choice is yours and none was made")
 	var conflict *status.UseConflict
 	s.Require().ErrorAs(err, &conflict)
 	s.Equal("martial_arts", conflict.First.Status)
@@ -158,6 +159,31 @@ func (s *WordsSuite) TestUseOfRefusesTwoDifferentDice() {
 		{Status: "giant_grip", Title: "Giant Grip", Use: status.Use{Dice: "1d12"}},
 	})
 	s.EqualError(err, "Giant Grip sets different dice for the same weapon (1d10 and 1d12)")
+}
+
+// Two statuses that offer different abilities for one weapon are refused
+// by name: Martial Arts' Dexterity against Shillelagh's Wisdom is the
+// player's pick (R22), never the best ability taken for them.
+func (s *WordsSuite) TestUseOfRefusesTwoDifferentAbilities() {
+	_, err := status.UseOf([]status.SourcedUse{
+		{Status: "martial_arts", Title: "Martial Arts", Use: status.Use{Ability: []effects.Value{status.Dex}}},
+		{Status: "shillelagh", Title: "Shillelagh", Use: status.Use{Ability: []effects.Value{status.Wis}, Dice: "1d8", Magical: true}},
+	})
+	s.Require().ErrorIs(err, status.ErrUseConflict)
+	s.EqualError(err, "Martial Arts and Shillelagh both change how this weapon attacks; the choice is yours and none was made")
+}
+
+// Two statuses that offer the same fold: the same abilities in any order
+// and the same die; one that offers no ability or no die competes on
+// neither, and only Magical adds.
+func (s *WordsSuite) TestUseOfFoldsTheSameOffer() {
+	use, err := status.UseOf([]status.SourcedUse{
+		{Status: "a", Use: status.Use{Ability: []effects.Value{status.Dex, status.Str}, Dice: "1d8"}},
+		{Status: "b", Use: status.Use{Ability: []effects.Value{status.Str, status.Dex}, Dice: "1d8", Magical: true}},
+		{Status: "c", Use: status.Use{Magical: true}},
+	})
+	s.Require().NoError(err)
+	s.Equal(status.Use{Ability: []effects.Value{status.Dex, status.Str}, Dice: "1d8", Magical: true}, use)
 }
 
 func (s *WordsSuite) TestFillTheNewNumbers() {

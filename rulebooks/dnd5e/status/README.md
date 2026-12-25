@@ -712,3 +712,10 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   Immunity"); no type, more than one, or an author's own title stands.
   `Rows`, `ReadWield`, the sheet's sourced numbers and `View` title each
   row by the copy that answered, so two copies of one id read apart.
+- **Competing weapon offers fail closed (R22).** Supersedes the dice-only
+  conflict above: `UseOf` refuses when two statuses offer different
+  abilities or different dice for one weapon ("Martial Arts and Shillelagh
+  both change how this weapon attacks; the choice is yours and none was
+  made", `ErrUseConflict`). Identical offers fold, and one status's own
+  answers still combine. Which offer the swing takes is the player's pick,
+  not the rulebook's.
