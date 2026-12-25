@@ -109,7 +109,7 @@ func (m *castMachine) statusTargetStep(targetID string, components []dnd5eEvents
 			AttackerID: m.casterID, TargetID: targetID, Components: components,
 			Frame: contestDamageFrame(m.cast, m.casterID, targetID),
 		}),
-		Cast: m.cast, Cause: m.statusCause(), Roller: m.roller, Courier: m.cast.courier, LeaveHurt: true, DroppedPauses: true,
+		Cast: m.cast, Cause: m.statusCause(), Courier: m.cast.courier, LeaveHurt: true, DroppedPauses: true,
 	}
 }
 

@@ -221,7 +221,6 @@ func (s *TargetStepTestSuite) stepDirect(bus events.EventBus) (receivedDamage, e
 		}),
 		Cast:     cast,
 		Cause:    mockedCause(),
-		Roller:   dice.NewRoller(),
 		Received: func(r receivedDamage) { received = r },
 		Then:     func(context.Context) (Step, error) { return Done{}, nil },
 	})

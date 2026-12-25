@@ -209,7 +209,7 @@ func (c *courier) statusBlowInput(sb *statusBlow, to string, components []dnd5eE
 			AttackerID: dealer, TargetID: to, Components: components,
 			Frame: contestDamageFrame(c.cast, dealer, to),
 		}),
-		Cast: c.cast, Cause: cause, Roller: c.roller, Courier: c, DroppedPauses: true, LeaveHurt: true,
+		Cast: c.cast, Cause: cause, Courier: c, DroppedPauses: true, LeaveHurt: true,
 	}, nil
 }
 

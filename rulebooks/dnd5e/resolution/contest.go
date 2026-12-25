@@ -664,16 +664,15 @@ func describeDamage(pools []damage.Damage) string {
 // components go through the target step ([receiveDamage]) a strike's blow
 // goes through: the dealt fold, the halving when the save was made against a
 // Half gate, the target's incoming fold, combat's settlement, the sheet, and
-// the damage taken report. The instigator — whoever raised the save — is the
+// then. The instigator — whoever raised the save — is the
 // source, and the frame says what this damage IS: a saving throw's, with no
 // weapon pool ([contestDamageFrame]).
 //
-// landed receives the delivered effect before the report runs; followUp
-// records each check the report came back with; then runs after the last.
+// landed receives the delivered effect; then runs once it has landed.
 func applyPreparedDamage(
 	pools []damage.Damage, roller dice.Roller, cause dnd5eEvents.SaveCause, sourceName string,
 	cast *Participants, targetID string, halved bool,
-	landed func(ImposedEffect), followUp func(FollowUpOutcome), then func(context.Context) (Step, error),
+	landed func(ImposedEffect), then func(context.Context) (Step, error),
 ) Gather {
 	described := describeDamage(pools)
 	var halving *damageHalving
@@ -703,7 +702,6 @@ func applyPreparedDamage(
 				Halving: halving,
 				Cast:    cast,
 				Cause:   cause,
-				Roller:  roller,
 				Courier: cast.courier,
 				Received: func(received receivedDamage) {
 					landed(ImposedEffect{
@@ -719,7 +717,6 @@ func applyPreparedDamage(
 						Calculation: received.Calculation,
 					})
 				},
-				FollowUp: followUp,
 				Then:     then,
 			})
 		},
@@ -1367,17 +1364,12 @@ func (m *contestMachine) resolve(ability abilities.Ability, dc int, save SaveOut
 	done := func() Step { return Done{Outcome: outcome} }
 
 	// deliverDamage is the damage phase both branches share: roll it, apply it,
-	// say what landed, answer what came back, then tail-call `then`. Named once
-	// for the reason reportDamage and runFollowUps are named once — two copies
-	// of it would be two places a follow-up could go missing from.
+	// say what landed, then tail-call `then`.
 	deliverDamage := func(halved bool, then func(context.Context) (Step, error)) (Step, error) {
 		return applyPreparedDamage(
 			m.in.Damage, m.in.Roller, m.in.Cause, m.in.SourceName, m.cast, m.in.SaverID, halved,
 			func(applied ImposedEffect) {
 				outcome.Imposed = append(outcome.Imposed, applied)
-			},
-			func(followUp FollowUpOutcome) {
-				outcome.FollowUps = append(outcome.FollowUps, followUp)
 			},
 			then,
 		), nil

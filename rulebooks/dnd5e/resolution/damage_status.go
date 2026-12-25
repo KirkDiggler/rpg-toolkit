@@ -151,7 +151,6 @@ func (m *strikeMachine) statusTargetStep(ctx context.Context, components []dnd5e
 		IsCritical:    m.outcome.Critical,
 		Apply:         m.applyDamage,
 		Cause:         m.damageCause(),
-		Roller:        m.in.Roller,
 		Received:      m.receivedBlow,
 		Courier:       m.cast.courier,
 		Attack:        m.attack,

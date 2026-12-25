@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -43,15 +42,13 @@ type targetStepInput struct {
 	// sheet ([applyToSheet]).
 	Apply applyDamageFunc
 
-	// Cause is what the damage taken report says dealt the damage.
-	Cause  dnd5eEvents.SaveCause
-	Roller dice.Roller
+	// Cause is what dealt the damage: the halving line of a blow halved
+	// by a save names it.
+	Cause dnd5eEvents.SaveCause
 
-	// Received records what the target received, before the report runs.
+	// Received records what the target received.
 	Received func(receivedDamage)
-	// FollowUp records each check the report came back with.
-	FollowUp func(FollowUpOutcome)
-	// Then runs after the last follow-up.
+	// Then runs once the target has taken the damage.
 	Then func(context.Context) (Step, error)
 
 	// Courier, when set, takes the blow on the statuses path
@@ -127,7 +124,7 @@ type receivedDamage struct {
 //  5. The trace ([receivedTrace]), and the refusal to apply a number it does
 //     not explain.
 //  6. The sheet applies the landing instances.
-//  7. The damage taken report, and its follow-ups.
+//  7. Then.
 //
 // The step is a fold and poses no question: a reaction that changes the damage
 // answers in a window that closes before it opens. A delivery with a Courier
@@ -240,19 +237,7 @@ func receiveDamage(ctx context.Context, bus events.EventBus, in targetStepInput)
 		in.Received(received)
 	}
 
-	return reportDamage(reportDamageInput{
-		MemberID:      in.Dealt.TargetID,
-		Amount:        received.Applied.TotalDamage,
-		DamageType:    primaryDamageType(received.Instances),
-		DroppedToZero: received.Applied.PreviousHP > 0 && received.Applied.CurrentHP == 0,
-		Cause:         in.Cause,
-	}, func(reported context.Context, ups []dnd5eEvents.FollowUp) (Step, error) {
-		record := in.FollowUp
-		if record == nil {
-			record = func(FollowUpOutcome) {}
-		}
-		return runFollowUps(reported, in.Cast, ups, 0, in.Roller, record, in.Then)
-	}), nil
+	return in.Then(ctx)
 }
 
 // targetAnswerError classifies a refusal caused by a target rule's malformed

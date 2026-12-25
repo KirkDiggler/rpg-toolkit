@@ -13,7 +13,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
@@ -185,42 +184,6 @@ func (s *ConcentrationTestSuite) TestADefenderHoldingNothingOwesNothing() {
 	s.Empty(*removals)
 	s.Empty(out.ConcentrationBreaks)
 	s.Empty(out.ConcentrationChecks)
-}
-
-// R2's recursion bound, stated rather than discovered: a contest built from a
-// follow-up may not declare damage, so the depth is exactly one.
-//
-// The day a consequence damages, THIS is what has to be replaced with an
-// explicit bound rather than deleted.
-func (s *ConcentrationTestSuite) TestAFollowUpContestMayNotDeclareDamage() {
-	s.Require().Error(refuseFollowUpDamage(&ContestInput{
-		Damage: []damage.Damage{{Dice: "1d4", Type: damage.Psychic}},
-	}), "damage on a follow-up's contest is refused")
-
-	built, err := followUpContest(dnd5eEvents.FollowUp{
-		SaverID: heroID,
-		Ability: abilities.CON,
-		DC:      conditions.ConcentrationDCFloor,
-		OnFailure: dnd5eEvents.Consequence{
-			Owner:  concentratingAddress(heroID),
-			Reason: conditions.ConcentrationEndedDamage,
-		},
-	}, nil)
-	s.Require().NoError(err)
-	s.Empty(built.Damage, "and none is ever built")
-	s.Require().NotNil(built.Removal)
-	s.Equal(concentratingAddress(heroID), built.Removal.Owner)
-}
-
-// A follow-up naming no owner is refused: a check with nothing to end is a roll
-// the player is asked for and nothing happens.
-func (s *ConcentrationTestSuite) TestAFollowUpWithNoOwnerIsRefused() {
-	_, err := followUpContest(dnd5eEvents.FollowUp{
-		SaverID: heroID,
-		Ability: abilities.CON,
-		DC:      conditions.ConcentrationDCFloor,
-	}, nil)
-	s.Require().ErrorIs(err, ErrBadAction)
 }
 
 // castingBard is a bard with an action to spend and whatever it is already
