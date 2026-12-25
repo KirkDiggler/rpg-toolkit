@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
@@ -243,11 +244,11 @@ func (s *CastActionTestSuite) TestHealingWordRejectsUnseenOrOutOfRangeBeforePaym
 			case "wall":
 				withWall(s.T(), &world, encounter.BoundaryData{From: encounter.PositionData{X: 2, Y: 1}, To: encounter.PositionData{X: 3, Y: 1}, BlocksMovement: true, BlocksLineOfSight: true})
 			case "fog-hidden target":
-				world.SightAreas = []encounter.SightAreaData{{
+				world.SightAreas = []encounter.SightAreaData{circleArea(encounter.SightAreaInput{
 					ID: "fog-1", SourceID: "fog-1", Name: "Fog Cloud",
 					Ref:    refs.Spells.FogCloud().String(),
-					Center: encounter.PositionData{X: 1, Y: 1}, RadiusFeet: 20,
-				}}
+					Center: spatial.Position{X: 1, Y: 1}, RadiusFeet: 20,
+				})}
 			}
 			roll := &countingCastRoller{facedRoller: facedRoller{other: 4}}
 			machine, err := NewAction(&ActionInput{Definition: *definition, AttackerID: bardID, TargetIDs: []string{heroID}, Roller: roll})

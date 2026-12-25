@@ -187,11 +187,11 @@ func (s *GiveStatusStatusesTestSuite) TestAChosenGivingToSeveralWhoAllHoldItIsRe
 	s.Empty(line.Resolved.DirtyCharacters, "nothing is given, and nothing is kept")
 }
 
-// toughTonic is a one-charge thing whose grant gives Toughened (the block)
-// to its user.
-func (s *EffectGiveRoundsTestSuite) toughTonic(itemID, block string) magicitems.Data {
+// toughTonic is a one-charge thing whose grant gives Toughened, by id in
+// the scene's game, to its user.
+func (s *EffectGiveRoundsTestSuite) toughTonic(itemID string) magicitems.Data {
 	given, err := features.GiveStatus(&features.GiveStatusInput{
-		ID: bullsID, Defined: json.RawMessage(block), Action: features.HealActionBonus,
+		ID: bullsID, Statuses: s.scenes.game, Action: features.HealActionBonus,
 	})
 	s.Require().NoError(err)
 	return s.fixtures.ownedThing(itemID, magicitems.Description{
@@ -203,28 +203,25 @@ func (s *EffectGiveRoundsTestSuite) toughTonic(itemID, block string) magicitems.
 	})
 }
 
-// toughHolder is the fighter holding two tough tonics, written with
-// written, and the game block compiles to. The root's thing door compiles
-// a thing's block with the conditions library's compiler, which refuses
-// "stacks" and "one applies"; a test of those writes the tonics with
-// another again and puts block in the description it uses ([toughUse]).
-func (s *EffectGiveRoundsTestSuite) toughHolder(written, block string) (*character.Data, *status.Game) {
+// toughHolder is the fighter holding two tough tonics, each giving
+// Toughened by id, in the game block compiles to.
+func (s *EffectGiveRoundsTestSuite) toughHolder(block string) (*character.Data, *status.Game) {
 	compiled, err := status.CompileStatus(&status.CompileInput{ID: bullsID, Status: json.RawMessage(block), AllowUnreleased: true})
 	s.Require().NoError(err)
 	site, err := json.Marshal(compiled.Statuses)
 	s.Require().NoError(err)
 	s.scenes.game = s.scenes.gameOf(string(site))
-	data := s.fixtures.holder(s.toughTonic("tonic-a", written), s.toughTonic("tonic-b", written))
+	s.fixtures.game = s.scenes.game
+	data := s.fixtures.holder(s.toughTonic("tonic-a"), s.toughTonic("tonic-b"))
 	return data, s.scenes.game
 }
 
 // toughUse is the description of using itemID's grant as data describes
-// it, its status's block put as block.
-func (s *EffectGiveRoundsTestSuite) toughUse(data *character.Data, itemID, block string) *combatActions.Definition {
+// it.
+func (s *EffectGiveRoundsTestSuite) toughUse(data *character.Data, itemID string) *combatActions.Definition {
 	definition := s.fixtures.statusDefinition(data, itemID)
 	s.Require().NotNil(definition.Effect)
 	s.Require().NotNil(definition.Effect.Status)
-	definition.Effect.Status.Defined = json.RawMessage(block)
 	return definition
 }
 
@@ -248,19 +245,23 @@ func (s *EffectGiveRoundsTestSuite) useOn(data *character.Data, definition *comb
 // TestAThingGivesAStackingOrOneAppliesStatusTwice: the fighter drinks two
 // tonics, each giving her Toughened under its own giving. Neither again
 // refuses, so the door asks and lets both through: "stacks" counts both
-// (+4), "one applies" counts one (+2).
+// (+4), "one applies" counts one (+2). The second tonic is described
+// before she holds Toughened: the root's describing of a thing asks
+// whether a held status refuses a second giving over the rulebook's game
+// alone, not the sheet's, so it cannot tell for a world status she holds.
 func (s *EffectGiveRoundsTestSuite) TestAThingGivesAStackingOrOneAppliesStatusTwice() {
 	for again, raise := range map[string]int{"stacks": 4, "one applies": 2} {
 		s.Run(again, func() {
 			block := toughenedBlock(again)
-			data, game := s.toughHolder(toughenedBlock("starts over"), block)
+			data, game := s.toughHolder(block)
 			base := data.MaxHitPoints
 
-			first, err := s.useOn(data, s.toughUse(data, "tonic-a", block), "tough-a", 1)
+			next := s.toughUse(data, "tonic-b")
+			first, err := s.useOn(data, s.toughUse(data, "tonic-a"), "tough-a", 1)
 			s.Require().NoError(err)
 			sheet := dirty(first, activationFighterID)
 			s.Require().NotNil(sheet)
-			second, err := s.useOn(sheet, s.toughUse(sheet, "tonic-b", block), "tough-b", 2)
+			second, err := s.useOn(sheet, next, "tough-b", 2)
 			s.Require().NoError(err, "a second giving that is a giving is not refused")
 
 			after := dirty(second, activationFighterID)
@@ -281,9 +282,9 @@ func (s *EffectGiveRoundsTestSuite) TestAThingGivesAStackingOrOneAppliesStatusTw
 // second tonic keeps its charge.
 func (s *EffectGiveRoundsTestSuite) TestAThingRefusesARefusedStatusBeforePaying() {
 	block := toughenedBlock("refused")
-	data, _ := s.toughHolder(block, block)
-	second := s.toughUse(data, "tonic-b", block)
-	first, err := s.useOn(data, s.toughUse(data, "tonic-a", block), "tough-a", 1)
+	data, _ := s.toughHolder(block)
+	second := s.toughUse(data, "tonic-b")
+	first, err := s.useOn(data, s.toughUse(data, "tonic-a"), "tough-a", 1)
 	s.Require().NoError(err)
 	sheet := dirty(first, activationFighterID)
 	s.Require().NotNil(sheet)

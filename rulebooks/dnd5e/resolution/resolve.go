@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -318,7 +317,7 @@ type Output struct {
 	UsedUp []UsedUpItem
 
 	// DueStatuses is every status a use ran to its end owing: an ability whose
-	// effect is a status an author defined is paid like any ability and gives
+	// effect gives a status, named by id, is paid like any ability and gives
 	// NOTHING here. This list says the status is now due, so the session gives
 	// it later down the one road a line's status takes; there is no second way
 	// to give a status. Filled only when the use was paid and ran to its end: a
@@ -684,19 +683,16 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 
 // DueStatus is one status a use owes its user: everything the session needs to
 // give it, as the definition carried it. Nothing here has been given; the
-// session compiles Defined, gives it under ApplicationID and lands it. All of
-// it is data (R2).
+// session gives the status its game holds under ID, under ApplicationID, and
+// lands it. All of it is data (R2).
 //
 // What the session adds itself: the source it gives it as is the definition it
 // handed in, and the one who gave it is CharacterID, the user.
 type DueStatus struct {
 	// CharacterID is the user, the participant the status is due to.
 	CharacterID string
-	// ID is the status's id, the one its block is held under.
+	// ID is the status's id, the one its game holds it under.
 	ID string
-	// Defined is the status's whole block, byte for byte as the definition
-	// carried it.
-	Defined json.RawMessage
 	// Rounds is how many rounds the giving lasts; 0 when the giving has no
 	// count.
 	Rounds int

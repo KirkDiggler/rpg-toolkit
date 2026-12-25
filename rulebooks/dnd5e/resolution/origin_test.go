@@ -111,8 +111,8 @@ func (s *StrikeCourierTestSuite) TestAnOnHitStatusGivenOnAResumeComesFromTheWeap
 // and the status records it, not the status ability.
 func (s *EffectGiveRoundsTestSuite) TestAThingsStatusComesFromTheThing() {
 	block := toughenedBlock("refused")
-	data, _ := s.toughHolder(block, block)
-	definition := s.toughUse(data, "tonic-a", block)
+	data, _ := s.toughHolder(block)
+	definition := s.toughUse(data, "tonic-a")
 	thing := core.Ref{Module: "site", Type: "items", ID: "tonic-a"}
 	machine, err := NewAction(&ActionInput{Definition: *definition, AttackerID: activationFighterID, StatusApplicationID: "tough-a", From: &thing})
 	s.Require().NoError(err)
@@ -236,13 +236,13 @@ func (s *GiveStatusStatusesTestSuite) TestAWorldStatusGivesLoadsAndRefusesThroug
 // world status by id gives it, and a second use is refused before paying.
 func (s *EffectGiveRoundsTestSuite) TestAWorldStatusGivesAndRefusesThroughAThing() {
 	block := toughenedBlock("refused")
-	data, _ := s.toughHolder(block, block)
+	data, _ := s.toughHolder(block)
 	game, err := status.RulebookGame().WithWorld(map[string]json.RawMessage{worldToughened: json.RawMessage(block)})
 	s.Require().NoError(err)
 	s.scenes.game = game
 	use := func(sheet *character.Data, item string) *combatActions.Definition {
-		d := s.toughUse(sheet, item, block)
-		d.Effect.Status.ID, d.Effect.Status.Defined = worldToughened, nil
+		d := s.toughUse(sheet, item)
+		d.Effect.Status.ID = worldToughened
 		return d
 	}
 	second := use(data, "tonic-b")

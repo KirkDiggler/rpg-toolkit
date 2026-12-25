@@ -35,8 +35,8 @@ import (
 // a condition Application, a removal naming anything but a status, and a
 // giving the statuses path does not carry ([statusGivingCarried]).
 //
-// Errors: a condition or a condition removal ([ErrStatusesUnheard]); an
-// author's status or one given for rounds ([ErrBadAction]).
+// Errors: a condition or a condition removal ([ErrStatusesUnheard]); a
+// giving for rounds ([ErrBadAction]).
 func (m *contestMachine) statusPreflight(cast *Participants) error {
 	in := m.in
 	if in.Application.Ref != (core.Ref{}) {

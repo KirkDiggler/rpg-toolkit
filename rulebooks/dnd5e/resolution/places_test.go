@@ -162,10 +162,7 @@ func areasOf(standing []encounter.SightAreaData, out *Output) []encounter.SightA
 		}
 	}
 	for _, in := range out.OpenedAreas {
-		kept = append(kept, encounter.SightAreaData{
-			ID: in.ID, SourceID: in.SourceID, Ref: in.Ref, Name: in.Name, Told: in.Told,
-			Center: encounter.PositionData{X: in.Center.X, Y: in.Center.Y}, RadiusFeet: in.RadiusFeet,
-		})
+		kept = append(kept, circleArea(in))
 	}
 	return kept
 }
@@ -333,10 +330,9 @@ func (s *PlacesTestSuite) floor() ([]Place, encounter.SightAreaData) {
 			ID: "burning_floor", Link: floorLink,
 			With: map[string]any{"dice": "2d6", "dc": 13, "rounds": 3, status.LinkHole: floorLink},
 		}}}},
-		encounter.SightAreaData{
-			ID: floorID, SourceID: floorID, Name: "Burning floor",
-			Center: encounter.PositionData{X: floorCentre.X, Y: floorCentre.Y}, RadiusFeet: 5,
-		}
+		circleArea(encounter.SightAreaInput{
+			ID: floorID, SourceID: floorID, Name: "Burning floor", Center: floorCentre, RadiusFeet: 5,
+		})
 }
 
 // step is the hero's step from→to, its offers put to chooser.
@@ -611,8 +607,8 @@ func (s *MoveStatusTestSuite) TestAnAskedStepRaisesNoOccupantEventUntilItLands()
 	s.Require().NoError(err)
 	s.game = game
 	world := s.stepWorld()
-	world.SightAreas = []encounter.SightAreaData{{ID: "snare-1", SourceID: "snare-1", Name: "Snare",
-		Center: encounter.PositionData{X: 5, Y: 1}, RadiusFeet: 5}}
+	world.SightAreas = []encounter.SightAreaData{circleArea(encounter.SightAreaInput{ID: "snare-1", SourceID: "snare-1", Name: "Snare",
+		Center: spatial.Position{X: 5, Y: 1}, RadiusFeet: 5})}
 	places := []Place{{ID: "snare-1", Statuses: []status.Data{{ID: "snare"}}}}
 	run := func(machine Machine) *Output {
 		out, err := Resolve(s.ctx, &Input{

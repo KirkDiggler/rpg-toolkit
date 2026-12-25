@@ -38,9 +38,8 @@ import (
 const strikeOnHitSave strikePhase = "on_hit_save"
 
 // statusOnHitCarried refuses, before anything is heard, an on-hit giving
-// this path does not carry ([statusGivingCarried]): an author's own
-// status, or one given for a count of rounds, which would need a link to
-// lapse by and a strike names none. A condition rider (OnHit) is refused
+// this path does not carry ([statusGivingCarried]): one given for a count
+// of rounds, which would need a link to lapse by and a strike names none. A condition rider (OnHit) is refused
 // too: it would put a condition blob on a cast that holds statuses, and a
 // hit gives OnHitStatuses instead.
 //

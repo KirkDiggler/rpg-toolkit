@@ -3,34 +3,18 @@
 
 package resolution
 
-import (
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
-)
-
-// TestAnEffectThatOnlyPutsAConditionIsRefusedBeforeAnythingIsCharged: on
-// the statuses path an effect that puts a condition on its user and gives
-// no status beside it has nothing to give, so it is refused by its own
-// ref before the door charges — the bonus action and the charge stay, and
-// the user's record gains no status. Catches: a condition-only effect
-// slipping through as a silent no-op that still spends its cost.
-func (s *EffectGiveRoundsTestSuite) TestAnEffectThatOnlyPutsAConditionIsRefusedBeforeAnythingIsCharged() {
+// TestAnEffectThatGivesNothingIsRefusedBeforeAnythingIsCharged: an effect
+// on its user with neither healing nor a status has nothing to deliver (a
+// description can no longer put a condition), so it is refused as the door
+// is built, in the description's own words, before anything is charged. Catches: a bodiless
+// effect slipping through as a silent no-op that still spends its cost.
+func (s *EffectGiveRoundsTestSuite) TestAnEffectThatGivesNothingIsRefusedBeforeAnythingIsCharged() {
 	data := s.fixtures.barbarian(2)
-	definition := rageDescription(*refs.Conditions.Raging(), ragingBindings())
+	definition := rageDescription()
+	definition.Effect.Status = nil
 	machine, err := NewAction(&ActionInput{Definition: *definition, AttackerID: data.ID, StatusApplicationID: "rage-1"})
-	s.Require().NoError(err)
-
-	out, err := Resolve(s.ctx, &Input{
-		World: s.fixtures.world(), Participants: []Participant{{Character: data}}, Machine: machine,
-		Game:         s.scenes.game,
-		Cost:         &Cost{PayerID: data.ID, Profile: definition.Cost, Turn: &Turn{Number: 1, Speed: 30}},
-		Capabilities: s.fixtures.statusCapabilities(),
-	})
 
 	s.Require().ErrorIs(err, ErrBadAction)
-	s.Contains(err.Error(), refs.Features.Rage().String()+" on the statuses path puts a condition on its user and gives no status")
-	s.Nil(out)
-	s.Equal(1, data.ActionEconomy.BonusActionsRemaining, "the bonus action is untouched")
-	s.Equal(2, data.Resources[resources.RageCharges].Current, "the charges are untouched")
-	s.Empty(data.Statuses)
+	s.Contains(err.Error(), "a heal or a status, and it has neither")
+	s.Nil(machine)
 }

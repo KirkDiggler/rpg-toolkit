@@ -21,10 +21,10 @@ import (
 // fogCloudArea is the area a bard's Fog Cloud stands as, centred on the hero.
 func fogCloudArea(casterID string) encounter.SightAreaData {
 	id := casterID + "/concentration"
-	return encounter.SightAreaData{
+	return circleArea(encounter.SightAreaInput{
 		ID: id, SourceID: casterID, Name: "Fog Cloud", Ref: refs.Spells.FogCloud().String(),
-		Center: encounter.PositionData{X: 1, Y: 1}, RadiusFeet: 20, Told: "In Fog",
-	}
+		Center: spatial.Position{X: 1, Y: 1}, RadiusFeet: 20, Told: "In Fog",
+	})
 }
 
 // noSheetHoldsTheFog fails if any sheet the interaction handed back holds a

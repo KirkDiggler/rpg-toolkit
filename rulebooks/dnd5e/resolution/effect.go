@@ -4,7 +4,6 @@
 package resolution
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 
@@ -40,14 +39,14 @@ import (
 // has no pause kind), so it holds the description itself and asks again from
 // nothing but what it holds.
 //
-// # A status an author defined is DUE, never given here
+// # A status an effect gives is DUE, never given here
 //
 // An effect whose body is a status ([combatActions.EffectProfile.Status]) is
 // refused while its user already holds the application the session handed in
 // ([ActionInput.StatusApplicationID]) and the status's own again says a second
 // giving is refused: the rulebook's reader answers, in its words
-// ([features.RefuseHeldStatuses], [status.Game.RefusesGiving]), with a thing's
-// own block compiled beside the rulebook's statuses. Any other again is no
+// ([features.RefuseHeldStatuses], [status.Game.RefusesGiving]), over the
+// game the status is named in. Any other again is no
 // reason to refuse. Either way it is otherwise paid at the door like any ability, and gives NOTHING: no condition is applied and no status is given by
 // this machine. Giving a status is the session's, down the one road a line's
 // status takes. What this machine does is SAY, once its step has run to its end
@@ -92,7 +91,7 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	definition := in.Definition.Clone()
 	profile := definition.Effect
 	if profile.To != combatActions.EffectSelf ||
-		(profile.Healing == nil && profile.Condition == nil && profile.Status == nil) {
+		(profile.Healing == nil && profile.Status == nil) {
 		return nil, fmt.Errorf("%w: %s effect has no supported body", ErrBadAction, definition.Ref.String())
 	}
 	actorID := in.AttackerID
@@ -108,7 +107,7 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	prepared := &preparedCast{source: ref}
 	var due *DueStatus
 	switch {
-	case profile.Status != nil && profile.Condition == nil:
+	case profile.Status != nil:
 		// Nothing is built and nothing is given: the status is owed, and the
 		// application it is owed under is the caller's to name.
 		if in.StatusApplicationID == "" {
@@ -118,7 +117,6 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		due = &DueStatus{
 			CharacterID:   actorID,
 			ID:            profile.Status.ID,
-			Defined:       bytes.Clone(profile.Status.Defined),
 			Rounds:        profile.Status.Rounds,
 			ApplicationID: in.StatusApplicationID,
 			Name:          definition.Name,
@@ -163,10 +161,7 @@ func (m *effectMachine) dueStatuses() []DueStatus {
 	if m.due == nil || !m.ended {
 		return nil
 	}
-	owed := *m.due
-	owed.Defined = bytes.Clone(owed.Defined)
-
-	return []DueStatus{owed}
+	return []DueStatus{*m.due}
 }
 
 // effectFrom is the effect's origin: from when the caller named one, else

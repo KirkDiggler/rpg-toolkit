@@ -53,8 +53,7 @@ import (
 // statuses, in the legacy contest's order ([castMachine.statusReach],
 // cast_status_deliver.go). What this path does not carry is refused by name
 // before the door charges anybody: damage with no save, an effect that
-// gives no status, an author's own status, a
-// status given for a count of rounds, and a save gate with more than one
+// gives no status, a status given for a count of rounds, and a save gate with more than one
 // ability. An offer nobody answers pauses the cast, which freezes and
 // resumes as the strike does (pose_cast_status.go).
 
@@ -280,12 +279,10 @@ func (m *castMachine) statusCarried() error {
 	return nil
 }
 
-// statusGivingCarried refuses a giving this path does not carry: an
-// author's own status, or one given for a count of rounds.
+// statusGivingCarried refuses a giving this path does not carry: one given
+// for a count of rounds. A giving names its status by id, which the Game
+// holds or refuses where it is given.
 func statusGivingCarried(g combatActions.StatusGiving, refuse func(string) error) error {
-	if !g.Rulebook() {
-		return refuse(fmt.Sprintf("the author's status %q", g.ID))
-	}
 	if g.Rounds > 0 {
 		return refuse(fmt.Sprintf("%q given for %d rounds", g.ID, g.Rounds))
 	}

@@ -18,17 +18,18 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
-// An ability whose effect is a status an author defined is paid like any
+// An ability whose effect gives a status, named by id, is paid like any
 // ability, refused while its user holds that status, and gives NOTHING itself:
 // the output says the status is due, and the session gives it later
 // (rpg-project#1448, #1555).
 //
 // The tonic is the one of rpg-project#1552: carried with no slot, `give:
-// {status, until: 10 rounds, defined}` costing a charge and a bonus action.
+// {status, until: 10 rounds}` costing a charge and a bonus action, its status
+// named by id on the world's list.
 // Every sheet below is the activation fighter owning it, built before the first
 // door; after a door the sheet is the one the door handed back.
 
-// bullsBlock is the tonic's `defined`, as the author wrote it.
+// bullsBlock is the tonic's status on the world's list, as the author wrote it.
 const bullsBlock = `{"name":"Bull's strength","changes":[{"advantage":"checks","when":{"ability":"strength"}}],` +
 	`"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 
@@ -54,7 +55,7 @@ func (s *ActivationTestSuite) tonicDescription(
 ) magicitems.Description {
 	s.game = s.bullsGame()
 	given, err := features.GiveStatus(&features.GiveStatusInput{
-		ID: bullsID, Defined: json.RawMessage(bullsBlock), Rounds: bullsRounds, Action: features.HealActionBonus,
+		ID: bullsID, Statuses: s.game, Rounds: bullsRounds, Action: features.HealActionBonus,
 	})
 	s.Require().NoError(err)
 
@@ -86,6 +87,7 @@ func (s *ActivationTestSuite) tonic(itemID string, charges int, refillOn ...core
 func (s *ActivationTestSuite) statusDefinition(data *character.Data, itemID string) *combatActions.Definition {
 	sheet, err := character.Load(s.ctx, data)
 	s.Require().NoError(err)
+	sheet.ReadStatusesIn(s.game)
 	granted, err := sheet.GrantedAbility(&character.GrantedAbilityInput{ItemID: itemID, Grant: bullsGrant})
 	s.Require().NoError(err)
 

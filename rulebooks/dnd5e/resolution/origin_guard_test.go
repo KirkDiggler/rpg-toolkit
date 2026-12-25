@@ -117,8 +117,8 @@ func TestEveryDoorsGivingRecordsAnOrigin(t *testing.T) {
 		{"a thing's effect", func(t *testing.T) (*Output, string, string, []string) {
 			s := setUp(t, new(EffectGiveRoundsTestSuite))
 			block := toughenedBlock("refused")
-			data, _ := s.toughHolder(block, block)
-			out, err := s.useOn(data, s.toughUse(data, "tonic-a", block), "tough-a", 1)
+			data, _ := s.toughHolder(block)
+			out, err := s.useOn(data, s.toughUse(data, "tonic-a"), "tough-a", 1)
 			require.NoError(t, err)
 			return out, activationFighterID, bullsID, nil
 		}},

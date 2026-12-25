@@ -29,8 +29,9 @@ func (s *EffectGiveRoundsTestSuite) keptTonic(block string) *character.Data {
 	site, err := json.Marshal(compiled.Statuses)
 	s.Require().NoError(err)
 	s.scenes.game = s.scenes.gameOf(string(site))
+	s.fixtures.game = s.scenes.game
 	given, err := features.GiveStatus(&features.GiveStatusInput{
-		ID: bullsID, Defined: json.RawMessage(block), Rounds: bullsRounds, Action: features.HealActionBonus,
+		ID: bullsID, Statuses: s.scenes.game, Rounds: bullsRounds, Action: features.HealActionBonus,
 	})
 	s.Require().NoError(err)
 	data := s.fixtures.holder(s.fixtures.ownedThing(tonicItem, magicitems.Description{

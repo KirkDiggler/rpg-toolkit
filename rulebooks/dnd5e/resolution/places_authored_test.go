@@ -63,10 +63,9 @@ func (s *PlacesTestSuite) pit() ([]Place, encounter.SightAreaData) {
 	return []Place{{ID: pitID, Statuses: []status.Data{{ID: authoredFloorID, With: map[string]any{
 			status.FromHole: status.OriginOfPlace(pitID).String(), status.GiverHole: pitID,
 		}}}}},
-		encounter.SightAreaData{
-			ID: pitID, SourceID: pitID, Name: "Burning floor",
-			Center: encounter.PositionData{X: floorCentre.X, Y: floorCentre.Y}, RadiusFeet: 5,
-		}
+		circleArea(encounter.SightAreaInput{
+			ID: pitID, SourceID: pitID, Name: "Burning floor", Center: floorCentre, RadiusFeet: 5,
+		})
 }
 
 // worldRound is a round of the world passing outside a fight, the

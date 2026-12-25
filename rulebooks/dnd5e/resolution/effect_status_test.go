@@ -4,9 +4,6 @@
 package resolution
 
 import (
-	"encoding/json"
-
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombatType "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -20,16 +17,9 @@ import (
 // description, and her own sheet's description (barbarian_rage_test.go) tells
 // the same story, since her feature's own code is retired (slice 7d).
 
-// ragingBindings are the bindings Rage's retired condition read (its damage
-// bonus by barbarian level), as the description carries them: data the
-// statuses path never reads.
-func ragingBindings() json.RawMessage {
-	return json.RawMessage(`{"damage_bonus":{"barbarian_level":true}}`)
-}
-
-// rageDescription is Rage as a description: a bonus action and a charge, and a
-// status on its user.
-func rageDescription(ref core.Ref, parameters json.RawMessage) *combatActions.Definition {
+// rageDescription is Rage as a description: a bonus action and a charge, and
+// raging on its user, named by id.
+func rageDescription() *combatActions.Definition {
 	return &combatActions.Definition{
 		Ref:  *refs.Features.Rage(),
 		Name: "Rage",
@@ -38,19 +28,19 @@ func rageDescription(ref core.Ref, parameters json.RawMessage) *combatActions.De
 			Pools: map[coreResources.ResourceKey]int{resources.RageCharges: 1},
 		},
 		Effect: &combatActions.EffectProfile{
-			To:        combatActions.EffectSelf,
-			Condition: &combatActions.ConditionApplication{Ref: ref, Parameters: parameters},
+			To:     combatActions.EffectSelf,
+			Status: &combatActions.StatusGiving{ID: "raging"},
 		},
 	}
 }
 
 func (s *ActivationTestSuite) rageAtTheDoorDescription() *combatActions.Definition {
-	return rageDescription(*refs.Conditions.Raging(), ragingBindings())
+	return rageDescription()
 }
 
 // TEST 6. A status rolls nothing, so it needs no roller; a heal still does.
 func (s *ActivationTestSuite) TestAStatusNeedsNoRollerAndAHealStillDoes() {
-	_, err := NewAction(&ActionInput{Definition: *s.rageAtTheDoorDescription(), AttackerID: heroID})
+	_, err := NewAction(&ActionInput{Definition: *s.rageAtTheDoorDescription(), AttackerID: heroID, StatusApplicationID: "rage-1"})
 	s.Require().NoError(err, "no roller was given")
 
 	heal := s.secondWindDescription(s.fighterAt(1, 4, 12))
@@ -71,8 +61,8 @@ func (s *ActivationTestSuite) TestAStatusOnItsUserNamesNobodyElse() {
 	s.Require().ErrorIs(err, ErrBadAction, "nobody uses it")
 
 	for _, in := range []*ActionInput{
-		{Definition: *definition, AttackerID: heroID, TargetID: heroID},
-		{Definition: *definition, AttackerID: heroID, TargetIDs: []string{heroID}},
+		{Definition: *definition, AttackerID: heroID, TargetID: heroID, StatusApplicationID: "rage-1"},
+		{Definition: *definition, AttackerID: heroID, TargetIDs: []string{heroID}, StatusApplicationID: "rage-1"},
 	} {
 		_, err := NewAction(in)
 		s.Require().NoError(err, "the actor named as the one target is accepted")

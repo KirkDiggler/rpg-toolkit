@@ -310,7 +310,9 @@ func (s *PlacesTestSuite) TestAnOccupantsCopyIsGivenByThePlace() {
 
 	areas := areasOf(nil, cast)
 	s.Require().Len(areas, 1)
-	areas[0].RadiusFeet = 5 // the floor's own size, so the step from outside enters it
+	// The floor's own size, so the step from outside enters it.
+	areas[0] = circleArea(encounter.SightAreaInput{ID: areas[0].ID, SourceID: areas[0].SourceID, Name: areas[0].Name,
+		Ref: areas[0].Ref, Told: areas[0].Told, Center: floorCentre, RadiusFeet: 5})
 	roller := &facesRoller{faces: []int{2, 3, 4}}
 	out, err := s.run(s.step(outside, onTheEdge, roller, nil), roller, s.placesWorld(outside, areas...),
 		placesAfter(nil, cast), s.party(nil, nil, nil)[:2]...)

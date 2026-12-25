@@ -52,6 +52,7 @@ func (s *EffectGiveRoundsTestSuite) SetupTest() {
 	s.fixtures = &ActivationTestSuite{}
 	s.fixtures.SetT(s.T())
 	s.fixtures.SetupTest()
+	s.fixtures.game = s.scenes.game
 }
 
 // use is the fighter using the tonic (ten rounds) once, under tonicLink.
@@ -121,6 +122,7 @@ func (s *EffectGiveRoundsTestSuite) TestAThingsRoundsEndAStatusWithNoRoundsOfIts
 	site, err := json.Marshal(compiled.Statuses)
 	s.Require().NoError(err)
 	s.scenes.game = s.scenes.gameOf(string(site))
+	s.fixtures.game = s.scenes.game
 	data := s.fixtures.holder(s.fixtures.tonic(tonicItem, 1))
 
 	out := s.use(data)

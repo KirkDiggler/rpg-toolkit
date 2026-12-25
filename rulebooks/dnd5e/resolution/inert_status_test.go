@@ -204,12 +204,12 @@ func (s *EffectGiveRoundsTestSuite) TestAThingNamingAGoneOrBrokenWorldStatusIsRe
 		"broken": {world: map[string]json.RawMessage{worldToughened: json.RawMessage(brokenBlock)}, want: "fly: not a change"},
 	} {
 		s.Run(name, func() {
-			data, _ := s.toughHolder(block, block)
+			data, _ := s.toughHolder(block)
 			game, err := status.RulebookGame().WithWorld(c.world)
 			s.Require().NoError(err)
 			s.scenes.game = game
-			use := s.toughUse(data, "tonic-a", block)
-			use.Effect.Status.ID, use.Effect.Status.Defined = worldToughened, nil
+			use := s.toughUse(data, "tonic-a")
+			use.Effect.Status.ID = worldToughened
 
 			out, err := s.useOn(data, use, "tough-a", 1)
 			s.Require().Error(err)

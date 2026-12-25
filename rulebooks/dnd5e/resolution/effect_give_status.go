@@ -34,14 +34,13 @@ import (
 //   - Nothing is due: [Output.DueStatuses] is empty on this path.
 //
 // An effect whose body is healing is delivered as on the legacy path (a heal
-// lands no condition). An effect whose body is only a condition is refused:
-// a statuses door puts no condition on a sheet.
+// lands no condition).
 
 // statusStart is Start on the statuses path: the preflight, and the step
 // that gives the status once the door has charged.
 //
-// Errors: [ErrBadAction] for a condition with no status beside it, a user
-// not in the run, or no application to give under; [ErrActivationRefused]
+// Errors: [ErrBadAction] for a user not in the run, or no application to
+// give under; [ErrActivationRefused]
 // for a user already holding a status whose second giving is refused.
 func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (Step, error) {
 	m.due = nil
@@ -49,11 +48,7 @@ func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (St
 	cast.courier.useRoller(m.roller)
 	profile := m.definition.Effect
 	if profile.Status == nil {
-		if profile.Healing != nil {
-			return m.delivery.Start(ctx, cast)
-		}
-		return nil, fmt.Errorf("%w: %s on the statuses path puts a condition on its user and gives no status",
-			ErrBadAction, m.definition.Ref.String())
+		return m.delivery.Start(ctx, cast)
 	}
 	if _, err := cast.entity(m.actorID); err != nil {
 		return nil, fmt.Errorf("%w: %s was used by %q, who is not in the run", ErrBadAction, m.definition.Ref.String(), m.actorID)
