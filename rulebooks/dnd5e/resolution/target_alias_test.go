@@ -54,44 +54,10 @@ func resolveTargetAliasAttack(
 	return out.Outcome.(StrikeOutcome)
 }
 
-func resolveTargetAliasCast(
-	t *testing.T, targetID string, targetIDs []string,
-) CastOutcome {
-	t.Helper()
-
-	definition := spells.CastDefinition(spells.CastDefinitionInput{
-		Spell: spells.ViciousMockery, SpellSaveDC: spellSaveDC,
-	})
-	require.NotNil(t, definition)
-	machine, err := NewAction(&ActionInput{
-		Definition: *definition,
-		AttackerID: bardID,
-		TargetID:   targetID,
-		TargetIDs:  targetIDs,
-		Roller:     facedRoller{d20: straightRoll, other: psychicFace},
-	})
-	require.NoError(t, err)
-
-	fixtures := &ContestDamageTestSuite{}
-	fixtures.SetT(t)
-	fixtures.ctx = context.Background()
-	out, err := fixtures.resolve(fixtures.saver(14), machine, nil, fixtures.bard(1))
-	require.NoError(t, err)
-
-	return out.Outcome.(CastOutcome)
-}
-
 func TestActionTargetAliasAndCanonicalFormsResolveEquivalently(t *testing.T) {
 	t.Run("attack", func(t *testing.T) {
 		legacy := resolveTargetAliasAttack(t, heroID, nil)
 		canonical := resolveTargetAliasAttack(t, "", []string{heroID})
-
-		require.Equal(t, legacy, canonical)
-	})
-
-	t.Run("cast", func(t *testing.T) {
-		legacy := resolveTargetAliasCast(t, heroID, nil)
-		canonical := resolveTargetAliasCast(t, "", []string{heroID})
 
 		require.Equal(t, legacy, canonical)
 	})

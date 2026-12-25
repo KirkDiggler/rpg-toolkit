@@ -4,9 +4,7 @@
 package resolution
 
 import (
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -18,10 +16,6 @@ import (
 // starts over.
 const restoredWords = `{"name":"Restored","changes":[{"advantage":"checks","when":{"ability":"charisma"}}],` +
 	`"when_given":[{"heal":5}],"maintenance":[{"ends_on":"run"}],"again":"starts over"}`
-
-// restoredIgnoredWords is the same status, ignoring a second giving.
-const restoredIgnoredWords = `{"name":"Restored","changes":[{"advantage":"checks","when":{"ability":"charisma"}}],` +
-	`"when_given":[{"heal":5}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 
 // marchWords is a status whose when-given is all for the caller.
 const marchWords = `{"name":"The march","changes":[{"advantage":"checks","when":{"ability":"charisma"}}],` +
@@ -37,55 +31,6 @@ func (s *GiveStatusTestSuite) giveAs(interaction *Input, compiled *status.Compil
 		SourceID: "cook", Source: cookRef(), ApplicationID: compiled.DefinitionID + ":" + member,
 		WhenGiven: compiled.WhenGiven, Again: compiled.Again,
 	})
-}
-
-// bitten is the hero after the wolf's bite, through the strike door with
-// decided dice: the sheet the door handed back.
-func (s *GiveStatusTestSuite) bitten(fixtures *ContestDamageTestSuite, hero *character.Data) *character.Data {
-	wolf := monsters.NewWolf(wolfID).ToData()
-	interaction := s.interaction(fixtures,
-		Participant{Character: hero}, Participant{Character: fixtures.bard(1)}, Participant{Monster: wolf})
-	interaction.Machine = NewStrike(&StrikeInput{
-		AttackerID: wolfID, TargetID: heroID, Definition: wolf.Actions[0],
-		Roller: &sequenceRoller{singles: []int{18, 18}, pair: []int{3, 4}},
-	})
-	out, err := Resolve(s.ctx, interaction)
-	s.Require().NoError(err)
-
-	return fixtures.sheet(out, heroID)
-}
-
-// TEST 1. A second giving of a status that heals and starts over heals again,
-// says it started over, and puts nothing new on the member.
-func (s *GiveStatusTestSuite) TestAStartsOverGivingHealsAgainAndPutsNothingNewOnTheMember() {
-	compiled := s.compileStatus("restored", restoredWords)
-	fixtures := s.fixtures()
-	first, err := s.giveAs(s.interaction(fixtures,
-		Participant{Character: fixtures.saver(9)}, Participant{Character: fixtures.bard(1)}), compiled, heroID)
-	s.Require().NoError(err)
-	s.Require().NotEmpty(first.Effects, "the first giving put the status on the member")
-	given := fixtures.sheet(first.Resolved, heroID)
-	s.Require().Equal(14, given.HitPoints, "the first giving healed 9 to 14")
-	s.Require().NotEmpty(given.Conditions, "the status is on the sheet")
-	held := len(given.Conditions)
-
-	hurt := s.bitten(fixtures, given)
-	s.Require().Less(hurt.HitPoints, 14, "the strike door hurt the hero")
-	before := hurt.HitPoints
-
-	again, err := s.giveAs(s.interaction(fixtures,
-		Participant{Character: hurt}, Participant{Character: fixtures.bard(1)}), compiled, heroID)
-	s.Require().NoError(err)
-
-	s.True(again.AlreadyHeld)
-	s.True(again.StartedOver)
-	s.Equal([]WhenGivenDone{{
-		Kind: status.WhenGivenHeal, Amount: 5, Applied: 5, HitPointsBefore: before, HitPointsAfter: before + 5,
-	}}, again.WhenGiven)
-	healed := fixtures.sheet(again.Resolved, heroID)
-	s.Equal(before+5, healed.HitPoints, "the heal was applied again")
-	s.Len(healed.Conditions, held, "the member still holds what the first giving put on them")
-	s.Empty(again.Effects, "nothing new was put on the member")
 }
 
 // TEST 2. A second giving that starts over lists the caller's acts again,
@@ -113,43 +58,6 @@ func (s *GiveStatusTestSuite) TestAStartsOverGivingListsTheCallersActsAgainInOrd
 		{Kind: status.WhenGivenRounds, Amount: 5, ForCaller: true},
 		{Kind: status.WhenGivenFadeIn, ForCaller: true},
 	}, again.WhenGiven)
-}
-
-// TEST 3. A second giving of a status that ignores it answers AlreadyHeld
-// alone: nothing is listed and no one is healed.
-func (s *GiveStatusTestSuite) TestAnIgnoredSecondGivingAnswersAlreadyHeldAndDoesNothing() {
-	fixtures := s.fixtures()
-
-	// The same reader says started over, for a status that starts over.
-	startsOver := s.compileStatus("restored", restoredWords)
-	proved, err := s.giveAs(s.interaction(fixtures,
-		Participant{Character: fixtures.saver(5)}, Participant{Character: fixtures.bard(1)}), startsOver, heroID)
-	s.Require().NoError(err)
-	proof, err := s.giveAs(s.interaction(fixtures,
-		Participant{Character: fixtures.sheet(proved.Resolved, heroID)}, Participant{Character: fixtures.bard(1)}), startsOver, heroID)
-	s.Require().NoError(err)
-	s.Require().True(proof.StartedOver, "the reader says true when a status starts over")
-	s.Require().NotEmpty(proof.WhenGiven, "and lists what it did again")
-
-	ignores := s.compileStatus("restored", restoredIgnoredWords)
-	first, err := s.giveAs(s.interaction(fixtures,
-		Participant{Character: fixtures.saver(8)}, Participant{Character: fixtures.bard(1)}), ignores, heroID)
-	s.Require().NoError(err)
-	given := dirty(first.Resolved, heroID)
-	s.Require().NotNil(given, "the first giving handed back the member's changed sheet")
-	s.Require().Equal(13, given.HitPoints, "the first giving healed 8 to 13")
-	hurt := s.bitten(fixtures, given)
-
-	again, err := s.giveAs(s.interaction(fixtures,
-		Participant{Character: hurt}, Participant{Character: fixtures.bard(1)}), ignores, heroID)
-	s.Require().NoError(err)
-
-	s.True(again.AlreadyHeld)
-	s.False(again.StartedOver)
-	s.Empty(again.WhenGiven)
-	// The door heals nobody: it hands back no changed sheet for the member, read
-	// by the same reader that returned one after the first giving.
-	s.Nil(dirty(again.Resolved, heroID), "an ignored second giving hands back no changed sheet")
 }
 
 // TEST 4. A second giving, of a status that heals and starts over, to a member

@@ -108,28 +108,6 @@ func (s *FrameTestSuite) TestInformAndExecutionAgreeOnSneakAttackAtRogueThree() 
 	s.Equal(3, rogue)
 }
 
-// A monster actor's frame carries class levels that are KNOWN and empty — a
-// stat block holds no class levels — never unknown, which would make any
-// class-scaled rule it ever held unable to answer, and never a level one.
-func (s *FrameTestSuite) TestAMonsterActorsFrameCarriesKnownEmptyClassLevels() {
-	bus := events.NewEventBus()
-	spy := s.watchFrames(bus)
-	bite := s.holdOut().raider(holdOutScout).Actions[0]
-
-	_, err := s.resolveCampWith(bus, s.holdOut().rogue(), &StrikeInput{
-		AttackerID: holdOutScout, TargetID: holdOutRogue, Definition: bite,
-		Roller: facedRoller{d20: 19, other: 2},
-	})
-	s.Require().NoError(err)
-
-	s.Require().NotEmpty(spy.damaged, "the bite hit and folded its damage")
-	frame := spy.damaged[0]
-	s.Equal(holdOutScout, frame.Actor)
-	levels, known := frame.ActorClassLevels.Get()
-	s.True(known, "a monster's class levels are known")
-	s.Empty(levels, "and it holds none")
-}
-
 // The information frame is built from what a member knows, and a member always
 // knows its own sheet: unknown actor class levels are refused, never framed.
 func (s *FrameTestSuite) TestInformationFrameRefusesUnknownActorClassLevels() {

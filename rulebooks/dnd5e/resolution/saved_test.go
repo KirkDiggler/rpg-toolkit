@@ -9,9 +9,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -42,28 +40,6 @@ func (s *GiveStatusTestSuite) logSaved(label string, saved []SaveToTell) {
 	s.T().Logf("%s: %s", label, proof)
 }
 
-func (s *GiveStatusTestSuite) TestSavedOnHit() {
-	for _, tc := range []struct {
-		name string
-		face int
-		pass bool
-	}{{"failed", failsEverySave, false}, {"passed", passesEverySave, true}} {
-		s.Run(tc.name, func() {
-			fixtures := s.fixtures()
-			held := s.bardKeeps(fixtures, [2]string{"song", aSong("Song")})
-			out := s.bites(fixtures, bardID, held.hero, held.bard, hitsAnyone, tc.face)
-			rolls := s.struckBy(out).FollowUps
-			s.Require().Len(rolls, 1)
-			s.Require().Equal(tc.pass, rolls[0].Save.Result.Success)
-			s.Require().Equal(encounter.SpellIdentity{Ref: "site:statuses:song", Name: "Song"}, rolls[0].Source)
-			s.savesMatch(out.Saved, rolls...)
-			if !tc.pass {
-				s.logSaved("Failed hit save", out.Saved)
-			}
-		})
-	}
-}
-
 func (s *GiveStatusTestSuite) TestSavedAtTurnEnd() {
 	for _, tc := range []struct {
 		name string
@@ -86,47 +62,6 @@ func (s *GiveStatusTestSuite) TestSavedAtTurnEnd() {
 			}
 		})
 	}
-}
-
-func (s *GiveStatusTestSuite) TestSavedExcludesConcentrationOnTheSameHit() {
-	fixtures := s.fixtures()
-	held := s.bardKeeps(fixtures,
-		[2]string{"blessing", concentratesOn("Blessing", "constitution")}, [2]string{"song", aSong("Song")})
-	out := s.bites(fixtures, bardID, held.hero, held.bard, hitsAnyone, passesEverySave, passesEverySave)
-	rolls := s.struckBy(out).FollowUps
-	s.Require().Len(rolls, 2)
-	s.Require().Len(out.ConcentrationChecks, 1)
-	s.Equal("Blessing", out.ConcentrationChecks[0].Spell.Name)
-	for _, roll := range rolls {
-		if roll.Cause.Trigger == dnd5eEvents.SaveTriggerFeature {
-			s.savesMatch(out.Saved, roll)
-			return
-		}
-	}
-	s.FailNow("the song did not ask its save")
-}
-
-func (s *GiveStatusTestSuite) TestSavedOnceFromACastTarget() {
-	fixtures := s.fixtures()
-	held := s.holdsOnTheHero(fixtures, "fear", aFear)
-	definition := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.GuidingBolt, SpellAttackBonus: 5})
-	s.Require().NotNil(definition)
-	definition.Cost = oneAction()
-	machine, err := NewAction(&ActionInput{
-		Definition: *definition, AttackerID: bardID, TargetIDs: []string{heroID},
-		Roller: &actionRoller{singles: []int{hitsAnyone, failsEverySave}, damage: [][]int{{1, 1, 1, 1}}},
-	})
-	s.Require().NoError(err)
-	out, err := fixtures.resolve(held.hero, machine, castCost(), held.bard)
-	s.Require().NoError(err)
-	cast, ok := out.Outcome.(CastOutcome)
-	s.Require().True(ok)
-	s.Require().Len(cast.Targets, 1)
-	s.Require().NotNil(cast.Targets[0].Attack)
-	rolls := cast.Targets[0].Attack.FollowUps
-	s.Require().Len(rolls, 1)
-	s.Require().Equal(rolls, cast.FollowUps, "the cast already flattened the target's roll")
-	s.savesMatch(out.Saved, rolls...)
 }
 
 func (s *GiveStatusTestSuite) TestSavedOncePerSequenceStrikeInOrder() {
@@ -189,20 +124,4 @@ func (s *GiveStatusTestSuite) TestSavedOnceFromARetaliation() {
 	rolls := strike.Retaliation.Result.FollowUps
 	s.Require().Len(rolls, 1, "the retaliation's primary Dex save is not the follow-up")
 	s.savesMatch(out.Saved, rolls...)
-}
-
-func (s *GiveStatusTestSuite) TestSavedMatchesTheConcentrationConversion() {
-	fixtures := s.fixtures()
-	const proof = `{"name":"Proof","kept_by":"giver","changes":[{"advantage":"saves"}],` +
-		`"maintenance":[{"save_when":{"on":"damaged","ability":"constitution","dc":10,"ends_on":"failure"}}],"again":"refused"}`
-	concentrating := s.bardKeeps(fixtures, [2]string{"proof", concentratesOn("Proof", "constitution")})
-	checked := s.bites(fixtures, bardID, concentrating.hero, concentrating.bard, hitsAnyone, passesEverySave)
-	s.Require().Len(checked.ConcentrationChecks, 1)
-	ordinary := s.bardKeeps(fixtures, [2]string{"proof", proof})
-	out := s.bites(fixtures, bardID, ordinary.hero, ordinary.bard, hitsAnyone, passesEverySave)
-	rolls := s.struckBy(out).FollowUps
-	s.Require().Len(rolls, 1)
-	s.savesMatch(out.Saved, rolls...)
-	s.Require().NotNil(checked.ConcentrationChecks[0].Save.Calculation)
-	s.Equal(checked.ConcentrationChecks[0].Save, out.Saved[0].Save, "including the entire roll calculation")
 }

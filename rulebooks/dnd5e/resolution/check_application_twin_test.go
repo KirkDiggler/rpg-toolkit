@@ -223,3 +223,13 @@ func (s *CastStatusTestSuite) TestTwinEquippingChangesNothingOfTheOthers() {
 	s.Equal(twinGuidanceLink, links(out.DirtyCharacters[0].Statuses)[status.ConcentratingID],
 		"the equipper's cast is still on her sheet")
 }
+
+// participantsOf is each sheet as a participant, in order.
+func participantsOf(sheets []*character.Data) []Participant {
+	var out []Participant
+	for _, sheet := range sheets {
+		out = append(out, Participant{Character: sheet})
+	}
+
+	return out
+}

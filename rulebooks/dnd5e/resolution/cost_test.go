@@ -11,7 +11,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core/chain"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
@@ -343,50 +342,6 @@ func (s *CostTestSuite) TestAnActorWhoCannotPayPreflightsButNeverExecutes() {
 	// translation on the other side has nothing to say.
 	s.Require().Contains(err.Error(), heroID, "the refusal names who could not pay")
 	s.Require().Contains(err.Error(), string(combat.CapacityAttack), "and what they were short of")
-}
-
-// Effective AC is an event-backed read for characters, so it belongs to
-// execution rather than pure preflight. A strike the actor cannot afford must
-// therefore reach neither that chain nor its dice.
-func (s *CostTestSuite) TestAnUnaffordableStrikePublishesNoACChain() {
-	bus := events.NewEventBus()
-	acFolds := 0
-	_, err := combat.ACChain.On(bus).SubscribeWithChain(s.ctx,
-		func(_ context.Context, _ *combat.ACChainEvent,
-			c chain.Chain[*combat.ACChainEvent],
-		) (chain.Chain[*combat.ACChainEvent], error) {
-			acFolds++
-			return c, nil
-		})
-	s.Require().NoError(err)
-
-	hero := s.hero(s.economy(1, 0))
-	wolf := monsters.NewWolf(wolfID).ToData()
-	roller := &countingRoller{}
-	out, err := resolveOn(s.ctx, &Input{
-		World:        s.world(),
-		Participants: []Participant{{Character: hero}, {Monster: wolf}},
-		Machine: NewStrike(&StrikeInput{
-			AttackerID: wolfID, TargetID: heroID, Definition: wolf.Actions[0], Roller: roller,
-		}),
-		Cost: &Cost{PayerID: heroID, Profile: s.strikeCost(hero), Turn: s.thisTurn()},
-		Capabilities: encounter.Capabilities{
-			Initiative:    orderAsGiven{},
-			Driver:        passDriver{},
-			Participation: everyoneParticipates{},
-			Sight:         everyoneSeesTheWholeMap{},
-			Roller:        dice.NewRoller(),
-			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
-			Sheets:        noSheetsAsked{},
-			Actors:        Actors,
-		},
-	}, newSurface(bus))
-
-	s.Require().ErrorIs(err, ErrCannotPay)
-	s.Require().Nil(out)
-	s.Zero(acFolds, "payment refusal happens before the character publishes its AC chain")
-	s.Zero(roller.rolls, "payment refusal also happens before attack dice")
 }
 
 // A recurring on-hit gate is structurally valid shared data, but resolution

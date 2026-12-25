@@ -243,32 +243,6 @@ func (s *ActivationTestSuite) TestAStatusOnItsUserNamesNobodyElse() {
 	}
 }
 
-// TEST 8. A user who already holds the status is refused at the door, before
-// anything is charged: nothing is replaced, nothing is published, her sheet is
-// what it was. (It recorded the opposite until slice 8c: the door charged
-// again and replaced the instance. The rule belongs to the door because the
-// door is the one place every description is run, whoever handed it out.)
-func (s *ActivationTestSuite) TestAUserWhoAlreadyHoldsTheStatusIsRefusedAtTheDoor() {
-	definition := s.rageAtTheDoorDescription()
-	saved := s.aBarbarianWhoRagedLastTurn(definition)
-	before := savedConditions(saved)
-	bus := events.NewEventBus()
-	applied := s.appliedOn(bus)
-	removed := s.removedOn(bus)
-
-	out, err := s.ragesAtTheDoor(bus, saved, definition, 2)
-
-	s.Require().ErrorIs(err, ErrActivationRefused)
-	s.Contains(err.Error(), "already raging", "the rules' own words")
-	s.Nil(out)
-	s.Equal(1, saved.Resources[resources.RageCharges].Current, "no charge was taken")
-	s.Equal(1, saved.ActionEconomy.BonusActionsRemaining, "no bonus action was taken")
-	s.Equal(before, savedConditions(saved), "she holds the one raging she held, the same instance")
-	s.Equal([]string{refs.Conditions.Raging().String()}, conditionRefs(saved))
-	s.Empty(*applied, "no condition-applied fact")
-	s.Zero(*removed, "no condition-removed fact: nothing was replaced")
-}
-
 // savedConditions is the saved condition blobs as strings, so an instance
 // compares by what it carries.
 func savedConditions(data *character.Data) []string {

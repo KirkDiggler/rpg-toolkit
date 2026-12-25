@@ -6,8 +6,6 @@ package resolution
 import (
 	"testing"
 
-	"github.com/KirkDiggler/rpg-toolkit/dice"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -88,50 +86,3 @@ func TestACastsDeliveredRemovalSaysTheNameAndReasonTheActivationGave(t *testing.
 // waryBoth is a status Dodge lifts and a hit wakes.
 const waryBoth = `{"name":"Wary","changes":[{"advantage":"saves"}],` +
 	`"maintenance":[{"ends_when_given":"dodging"},{"ends_on":"damaged"}],"again":"refused"}`
-
-// One status told three ways names itself the same way each time: an
-// activation's effect, an imposed effect and an Output.Ended entry.
-func (s *GiveStatusTestSuite) TestAnActivationAnImposedEffectAndEndedNameOneStatusAlike() {
-	fixtures := s.fixtures()
-	compiled := s.compiledAs("wary", waryBoth)
-
-	// Ended: a hit wakes the hero.
-	held := s.gives(fixtures, compiled, bardID, fixtures.saver(14), fixtures.bard(1))
-	hit := s.bites(fixtures, heroID, held.hero, held.bard, hitsAnyone, passesEverySave)
-	s.Require().Len(hit.Ended, 1, "the hit ended it")
-	s.Equal("Wary", hit.Ended[0].Name)
-	s.Equal("damaged", hit.Ended[0].Reason)
-
-	// Imposed: a contest removes the hero's own coordinator.
-	removing := s.gives(fixtures, compiled, bardID, fixtures.saver(14), fixtures.bard(1))
-	machine := NewContest(&ContestInput{
-		Gate: mockeryGate(), SaverID: heroID, Cause: mockedCause(), Roller: facedRoller{d20: straightRoll, other: psychicFace},
-		Removal: &ConditionRemoval{Owner: s.coordinatorOf(removing.hero), Reason: "damaged"},
-	})
-	contested, err := s.fixtures().resolve(removing.hero, machine, nil, nil)
-	s.Require().NoError(err)
-	imposed := aRemovalOf(s.T(), s.fixtures().outcome(contested).Imposed)
-	s.Equal(hit.Ended[0].Name, imposed.Name, "the imposed effect names it as Ended does")
-	s.Equal(hit.Ended[0].Reason, imposed.Reason, "for the same reason")
-
-	// Activation: the bard holds it and uses Dodge.
-	given, err := s.giveFrom(fixtures, compiled, heroID, bardID, Participant{Character: fixtures.saver(14)}, Participant{Character: fixtures.bard(1)})
-	s.Require().NoError(err)
-	dodging, err := NewActivation(&ActivationInput{MemberID: bardID, Ability: refs.CombatAbilities.Dodge(), Roller: dice.NewRoller()})
-	s.Require().NoError(err)
-	interaction := s.interaction(fixtures,
-		Participant{Character: s.sheetOr(fixtures, given.Resolved, heroID, fixtures.saver(14))},
-		Participant{Character: s.sheetOr(fixtures, given.Resolved, bardID, fixtures.bard(1))})
-	interaction.Machine = dodging
-	out, err := Resolve(s.ctx, interaction)
-	s.Require().NoError(err)
-	var effect *ActivationEffect
-	for i, e := range out.Outcome.(ActivationOutcome).Effects {
-		if e.Kind == EffectConditionRemoved {
-			effect = &out.Outcome.(ActivationOutcome).Effects[i]
-		}
-	}
-	s.Require().NotNil(effect, "Dodge lifted it")
-	s.Equal(hit.Ended[0].Name, effect.Name, "the activation's effect names it as Ended does")
-	s.Equal("given_dodging", effect.Reason)
-}

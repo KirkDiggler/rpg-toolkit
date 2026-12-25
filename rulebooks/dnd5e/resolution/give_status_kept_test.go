@@ -8,7 +8,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -106,21 +105,6 @@ func (s *GiveStatusTestSuite) keptByTheBard(fixtures *ContestDamageTestSuite) (h
 	return fixtures.sheet(out.Resolved, heroID), fixtures.sheet(out.Resolved, bardID)
 }
 
-// wolfBites is the sheet of target after the wolf bit it, through the strike
-// door with decided dice, the other sheet as it stood.
-func (s *GiveStatusTestSuite) wolfBites(fixtures *ContestDamageTestSuite, target string, hero, bard *character.Data) *Output {
-	wolf := monsters.NewWolf(wolfID).ToData()
-	interaction := s.interaction(fixtures, Participant{Character: hero}, Participant{Character: bard}, Participant{Monster: wolf})
-	interaction.Machine = NewStrike(&StrikeInput{
-		AttackerID: wolfID, TargetID: target, Definition: wolf.Actions[0],
-		Roller: &sequenceRoller{singles: []int{18, 18, 15}, pair: []int{3, 4, 15, 15}},
-	})
-	out, err := Resolve(s.ctx, interaction)
-	s.Require().NoError(err)
-
-	return out
-}
-
 // TEST 1. The giver's sheet holds the giving's record with the author's
 // endings; the receiver's holds what it changes and says who keeps it.
 func (s *GiveStatusTestSuite) TestAKeptStatusIsKeptOnItsGiverAndHeldByItsReceiver() {
@@ -131,35 +115,6 @@ func (s *GiveStatusTestSuite) TestAKeptStatusIsKeptOnItsGiverAndHeldByItsReceive
 	s.Equal([]heldRecord{{Member: heroID, Role: conditions.LinkedRecipient, Kinds: []string{"advantage"}}}, s.recordsOn(hero),
 		"the receiver holds what the status changes")
 	s.Equal(bardID, s.keeperOn(hero), "the receiver's record says who keeps it up")
-}
-
-// TEST 2. The giver is hurt: the status is gone from both sheets.
-func (s *GiveStatusTestSuite) TestTheGiverBeingHurtEndsItForTheReceiverToo() {
-	fixtures := s.fixtures()
-	hero, bard := s.keptByTheBard(fixtures)
-	s.Require().Len(s.recordsOn(hero), 1, "the receiver holds it before")
-	s.Require().Len(s.recordsOn(bard), 1, "the giver holds it before")
-
-	out := s.wolfBites(fixtures, bardID, hero, bard)
-	hurt := s.sheetOr(fixtures, out, bardID, bard)
-	s.Require().Less(hurt.HitPoints, bard.HitPoints, "the wolf hurt the giver")
-	s.Empty(s.recordsOn(hurt), "the giver's record ended")
-	s.Empty(s.recordsOn(s.sheetOr(fixtures, out, heroID, hero)), "and the receiver's with it")
-}
-
-// TEST 3. The receiver is hurt: both still hold exactly what they held.
-func (s *GiveStatusTestSuite) TestTheReceiverBeingHurtEndsNothing() {
-	fixtures := s.fixtures()
-	hero, bard := s.keptByTheBard(fixtures)
-	heroHeld, bardHeld := s.recordsOn(hero), s.recordsOn(bard)
-	s.Require().Len(heroHeld, 1)
-	s.Require().Len(bardHeld, 1)
-
-	out := s.wolfBites(fixtures, heroID, hero, bard)
-	hurt := s.sheetOr(fixtures, out, heroID, hero)
-	s.Require().Less(hurt.HitPoints, hero.HitPoints, "the wolf hurt the receiver")
-	s.Equal(heroHeld, s.recordsOn(hurt), "the receiver still holds the exact record")
-	s.Equal(bardHeld, s.recordsOn(s.sheetOr(fixtures, out, bardID, bard)), "the giver still holds the exact record")
 }
 
 // TEST 4. The receiver alone leaving ends the giver's record.

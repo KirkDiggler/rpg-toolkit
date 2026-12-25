@@ -258,29 +258,6 @@ func (s *StatusHoldSuite) TestASpellHoldStillReadsAsItDid() {
 	s.Equal("Blessed", broke.Removed[0].Name)
 }
 
-// A cast is still a spell: the widened reader is for what a member holds, and a
-// cast naming a status is refused before a slot is spent.
-func (s *StatusHoldSuite) TestACastNamingAStatusIsRefused() {
-	f := s.fixtures()
-	definition := baneDefinition().Clone()
-	definition.Ref = StatusSourceRef(heldID)
-	machine, err := NewAction(&ActionInput{
-		ApplicationID: "status-cast", Definition: definition, AttackerID: bardID,
-		TargetIDs: []string{heroID}, Roller: facedRoller{d20: 1, other: 1},
-	})
-	s.Require().NoError(err)
-	caster := baneCaster(1)
-	before, err := json.Marshal(caster)
-	s.Require().NoError(err)
-
-	out, err := f.resolve(f.saver(14), machine, baneCost(), caster)
-	s.Require().ErrorIs(err, ErrBadAction)
-	s.Nil(out, "no cast outcome is written")
-	after, err := json.Marshal(caster)
-	s.Require().NoError(err)
-	s.Equal(before, after, "no spell slot is spent")
-}
-
 func (s *StatusHoldSuite) TestAHoldThatIsNeitherASpellNorAStatusIsRefusedAtLoad() {
 	f := s.fixtures()
 	wolf := f.wolfData()

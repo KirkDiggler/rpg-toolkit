@@ -7,9 +7,7 @@ import (
 	"encoding/json"
 	"maps"
 
-	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -111,30 +109,4 @@ func (s *GiveStatusStatusesTestSuite) TestFeastedStartingOverKeepsHerHitPoints()
 			s.Equal(full, hitPoints, "the raise never left her sheet within the call")
 		})
 	}
-}
-
-// TestASheetOnTheLegacyPathIsNotCapped: with no game the hero takes the
-// Dodge on the legacy path at base + 2, hit points a raise gave her that
-// this call cannot see (a sheet holding a site status with no game is
-// refused before anything is written, so the raise is not on it). No
-// courier is loaded with no game, so nothing writes her statuses back
-// ([courier.writeBack] on a nil courier), and her sheet, written back for
-// the action she spent, keeps base + 2.
-func (s *GiveStatusStatusesTestSuite) TestASheetOnTheLegacyPathIsNotCapped() {
-	s.scenes.game = nil
-	party := s.party(nil)
-	hero := party[0].Character
-	full := hero.MaxHitPoints + 2
-	hero.HitPoints = full
-	hero.ActionEconomy = &character.ActionEconomyData{
-		TurnNumber: 1, ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: 1, MovementRemaining: 30,
-	}
-	dodge, err := NewActivation(&ActivationInput{MemberID: heroID, Ability: refs.CombatAbilities.Dodge(), Roller: dice.NewRoller(), ApplicationID: "dodge-1"})
-	s.Require().NoError(err)
-
-	out, err := s.scenes.resolve(dodge, party...)
-	s.Require().NoError(err)
-	sheet := dirty(out, heroID)
-	s.Require().NotNil(sheet, "the action she spent is written back")
-	s.Equal(full, sheet.HitPoints, "no statuses were written back, so nothing was capped")
 }

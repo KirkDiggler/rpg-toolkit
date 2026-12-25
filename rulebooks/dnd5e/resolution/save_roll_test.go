@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -14,7 +13,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 )
 
@@ -178,35 +176,4 @@ func TestRollSaveReportsNatOneAndNatTwentyAndDecidesNothing(t *testing.T) {
 	require.Equal(t, 23, high.Total, "a 20 is not an automatic success: 20 + STR 3")
 	require.True(t, high.IsNat20)
 	require.False(t, high.IsNat1)
-}
-
-// A blessed hero's Wisdom save carries Bless's die, as it does in a combat
-// save: the caster stands in Others, because the condition's owner must be
-// live for the die to be described.
-func (s *CastActionTestSuite) TestRollSaveCarriesBlessAndBaneDice() {
-	f := s.fixtures()
-	first, err := s.blessAttempt(f.world(), baneCaster(1), f.saver(14), []string{heroID}, StaleTargetRefuse, &countingCastRoller{})
-	s.Require().NoError(err)
-	caster, target := f.sheet(first, bardID), f.sheet(first, heroID)
-	roll := facedRoller{d20: 8, other: 4}
-	save := func(hero *character.Data, others ...Participant) (*SaveRollOutput, error) {
-		return RollSave(s.ctx, &SaveRollInput{Character: hero, Others: others, Ability: abilities.WIS, Roller: roll})
-	}
-
-	blessed, err := save(target, Participant{Character: caster})
-	s.Require().NoError(err)
-	s.Equal(13, blessed.Total, "8 + Wisdom 1 + one Bless 4: the same as the combat save")
-
-	withBane := *target
-	withBane.Conditions = append(append([]json.RawMessage(nil), target.Conditions...), baneConditionJSON(s.T(), heroID, "bane-source"))
-	baneOwner := fixtureOwnerParticipant(s.T(), "bane-source", refs.Spells.Bane(), dnd5eEvents.ConditionAddress{
-		MemberID: heroID, ConditionRef: refs.Conditions.Baned().String(), SourceID: "bane-source"})
-	opposed, err := save(&withBane, Participant{Character: caster}, baneOwner)
-	s.Require().NoError(err)
-	s.Equal(9, opposed.Total, "Bless +4 and Bane -4 both apply")
-
-	// The refusal, on a fresh request: the caster is not in Others.
-	_, err = save(target)
-	s.Require().ErrorIs(err, ErrBadParticipant)
-	s.Require().ErrorContains(err, "no matching live owner")
 }

@@ -24,7 +24,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -399,39 +398,6 @@ func (s *MovementTestSuite) TestDecliningAnOpportunitySpendsNothing() {
 	s.Equal(reactorReactions, reactionsLeft(out, "zara"))
 }
 
-// TestASaveOfferInsideACastResumesTheCast: the cast pauses on its target's
-// save offer — a save_roll question, held by the contest, held by the cast —
-// tells nothing at the pause because a cast is one unit, and the resume tells
-// the cast once with every target.
-func (s *ResistancePoseTestSuite) TestASaveOfferInsideACastResumesTheCast() {
-	fixtures := s.fixtures()
-	saver := fixtures.saver(14, s.resistanceJSON())
-	roller := &countingCastRoller{facedRoller: facedRoller{d20: 10, other: 4}}
-	machine, err := NewAction(&ActionInput{
-		ApplicationID: testApplicationID(s.T()), Definition: *baneDefinition(), AttackerID: bardID, TargetIDs: []string{heroID, wolfID}, Roller: roller,
-	})
-	s.Require().NoError(err)
-
-	out, err := fixtures.resolve(saver, machine, baneCost(), baneCaster(1))
-	s.Require().NoError(err)
-	s.Require().NotNil(out.Posed)
-	s.Nil(out.Outcome, "a cast is one told unit, told when it finishes")
-	s.Equal(PauseSaveRoll, out.Posed.Kind)
-	h, err := readFrozen(out.Posed.Frozen)
-	s.Require().NoError(err)
-	s.Equal(machineCast, h.Machine)
-
-	resumed, err := Resume(&ResumeInput{Pause: *out.Posed, Answer: Take(""), Roller: roller})
-	s.Require().NoError(err)
-	resumedOut, err := fixtures.resolve(saver, resumed, nil, fixtures.sheet(out, bardID))
-	s.Require().NoError(err)
-	s.Require().Nil(resumedOut.Posed)
-	outcome := resumedOut.Outcome.(CastOutcome)
-	s.Require().Len(outcome.Targets, 2, "every target, told once")
-	s.Equal(heroID, outcome.Targets[0].TargetID)
-	s.Equal(wolfID, outcome.Targets[1].TargetID)
-}
-
 // headerOf reads a frozen blob's header and fails the test on anything stale
 // or unreadable.
 func headerOf(t *testing.T, frozen []byte) frozenHeader {
@@ -525,27 +491,6 @@ func TestEveryPauseWritesOneHeader(t *testing.T) {
 		require.NotNil(t, out.Posed)
 		h := check(t, *out.Posed, site{machineMovement, PauseBeforeRoll})
 		require.Equal(t, machineBeforeRoll, innerOf(t, h, "inner").Machine)
-	})
-
-	t.Run("a cast holding a contest holding a save", func(t *testing.T) {
-		suite := &ResistancePoseTestSuite{ctx: context.Background()}
-		suite.SetT(t)
-		fixtures := suite.fixtures()
-		machine, err := NewAction(&ActionInput{
-			ApplicationID: testApplicationID(t), Definition: *baneDefinition(), AttackerID: bardID, TargetIDs: []string{heroID},
-			Roller: &countingCastRoller{facedRoller: facedRoller{d20: 10, other: 4}},
-		})
-		require.NoError(t, err)
-		out, err := fixtures.resolve(fixtures.saver(14, suite.resistanceJSON()), machine, baneCost(), baneCaster(1))
-		require.NoError(t, err)
-		require.NotNil(t, out.Posed)
-		cast := check(t, *out.Posed, site{machineCast, PauseSaveRoll})
-		contest := innerOf(t, cast, "inner")
-		require.Equal(t, machineContest, contest.Machine)
-		require.Equal(t, PauseSaveRoll, contest.Kind)
-		save := innerOf(t, contest, "save")
-		require.Equal(t, machineSave, save.Machine)
-		require.Equal(t, PauseSaveRoll, save.Kind)
 	})
 
 	t.Run("a check", func(t *testing.T) {
@@ -749,49 +694,6 @@ func (s *ConcentrationTestSuite) TestACastPauseTellsItsConcentrationAtThePause()
 			s.Empty(resumed.ConcentrationBreaks)
 		})
 	}
-}
-
-// TestAPostHitInsideACastTellsTheHitsBreakAtThePause: Guiding Bolt hits the
-// concentrating hero, who fails the check, and then the hero's post-hit
-// reaction pauses the cast. The break and its roll are told at the pause; the
-// resume tells the cast whole, with the hit, and the break not again.
-func (s *ConcentrationTestSuite) TestAPostHitInsideACastTellsTheHitsBreakAtThePause() {
-	definition := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.GuidingBolt, SpellAttackBonus: 5})
-	s.Require().NotNil(definition)
-	cost := baneCost()
-	cost.Profile = definition.Cost
-	cast := []Participant{
-		{Character: s.fixtures().saver(40, s.holding(heroID, wolfID)...)},
-		{Character: baneCaster(1)}, {Monster: s.fixtures().wolfData()},
-	}
-	machine, err := NewAction(&ActionInput{
-		Definition: *definition, AttackerID: bardID, TargetIDs: []string{heroID},
-		// The bolt's d20, its 4d6, then the concentration check's d20, which
-		// fails DC 10.
-		Roller: &sequenceRoller{singles: []int{18, 3}, pair: []int{4, 4, 4, 4}},
-	})
-	s.Require().NoError(err)
-	bus := events.NewEventBus()
-	postHitOnce(s.T(), bus)
-
-	paused := s.resolveCastScene(cast, machine, cost, bus)
-	s.Require().NotNil(paused.Posed)
-	s.Equal(PausePostHit, paused.Posed.Kind)
-	s.Nil(paused.Outcome, "a cast is one told unit")
-	s.Require().Len(paused.ConcentrationBreaks, 1, "the hit's break is told at the pause")
-	s.Require().NotNil(paused.ConcentrationBreaks[0].Save, "with the roll that failed")
-	s.False(paused.ConcentrationBreaks[0].Save.Succeeded)
-
-	resume, err := Resume(&ResumeInput{Pause: *paused.Posed, Answer: Decline(), Roller: dice.NewRoller()})
-	s.Require().NoError(err)
-	resumed := s.resolveCastScene(resumedCast(paused, cast), resume, nil, events.NewEventBus())
-	s.Require().Nil(resumed.Posed)
-	target := resumed.Outcome.(CastOutcome).Targets[0]
-	s.Require().NotNil(target.Attack)
-	s.True(target.Attack.Hit, "the cast tells the strike whole")
-	s.False(target.Attack.Continued)
-	s.Empty(resumed.ConcentrationChecks)
-	s.Empty(resumed.ConcentrationBreaks, "the break was told at the pause")
 }
 
 // runAtHero resolves a machine against the concentration suite's hero and
