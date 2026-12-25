@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
@@ -205,12 +206,12 @@ func (s *applicationBindingSuite) holderOf(id string, held ...json.RawMessage) *
 // is admitted: both are held. The same giving held twice is still a
 // duplicate condition address.
 func (s *applicationBindingSuite) TestOneRefHeldTwiceIsAdmittedWhenGivenDifferently() {
-	armor := s.holderOf("armor", conditions.MustImmunityJSON("armor", damage.Poison), conditions.MustImmunityJSON("armor", damage.Psychic))
+	armor := s.holderOf("armor", immunityBlob(s.T(), "armor", damage.Poison), immunityBlob(s.T(), "armor", damage.Psychic))
 	_, err := conditions.BindApplications(&conditions.BindApplicationsInput{Participants: bindingParticipants([]*character.Character{armor}), Bus: events.NewEventBus()})
 	s.Require().NoError(err, "two immunities of different types bind")
 
-	twice := s.holderOf("twice", conditions.MustImmunityJSON("twice", damage.Poison), conditions.MustImmunityJSON("twice", damage.Psychic),
-		conditions.MustImmunityJSON("twice", damage.Poison))
+	twice := s.holderOf("twice", immunityBlob(s.T(), "twice", damage.Poison), immunityBlob(s.T(), "twice", damage.Psychic),
+		immunityBlob(s.T(), "twice", damage.Poison))
 	_, err = conditions.BindApplications(&conditions.BindApplicationsInput{Participants: bindingParticipants([]*character.Character{twice}), Bus: events.NewEventBus()})
 	s.Require().Error(err)
 	s.Contains(err.Error(), "duplicate condition address")
@@ -226,8 +227,16 @@ func (s *applicationBindingSuite) TestARepeatedAddressIsNoApplicationsMember() {
 		Bindings: &conditions.LinkedBindings{Name: "Hold", Members: members, Parts: []dndfx.PartDeclaration{
 			{Key: "empty", Kind: dndfx.KindUntilEmpty, OnTerminal: fx.EndApplication},
 		}}}))
-	one := s.holderOf("one", conditions.MustImmunityJSON("one", damage.Poison), conditions.MustImmunityJSON("one", damage.Psychic))
+	one := s.holderOf("one", immunityBlob(s.T(), "one", damage.Poison), immunityBlob(s.T(), "one", damage.Psychic))
 	_, err := conditions.BindApplications(&conditions.BindApplicationsInput{Participants: bindingParticipants([]*character.Character{owner, one}), Bus: events.NewEventBus()})
 	s.Require().Error(err)
 	s.Contains(err.Error(), "holds more than once")
+}
+
+// immunityBlob is the saved blob of a monster's immunity trait condition.
+func immunityBlob(t *testing.T, ownerID string, damageType damage.Type) json.RawMessage {
+	t.Helper()
+	blob, err := conditions.ImmunityJSON(ownerID, damageType)
+	require.NoError(t, err)
+	return blob
 }

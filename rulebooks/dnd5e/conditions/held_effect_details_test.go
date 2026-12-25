@@ -152,12 +152,12 @@ func (s *configuredHeldEffectsSuite) TestOneAddressHeldTwiceGivenDifferentlyProj
 		s.Require().NoError(err)
 		return loaded
 	}
-	poison, psychic := load(conditions.MustImmunityJSON("armor", damage.Poison)), load(conditions.MustImmunityJSON("armor", damage.Psychic))
+	poison, psychic := load(immunityBlob(s.T(), "armor", damage.Poison)), load(immunityBlob(s.T(), "armor", damage.Psychic))
 	projected, err := conditions.ProjectHeldEffects(&conditions.ProjectHeldEffectsInput{HolderID: "armor", Conditions: []dndevents.ConditionBehavior{poison, psychic}})
 	s.Require().NoError(err)
 	s.Empty(projected.Details, "traits configure nothing")
 
 	_, err = conditions.ProjectHeldEffects(&conditions.ProjectHeldEffectsInput{HolderID: "armor",
-		Conditions: []dndevents.ConditionBehavior{poison, psychic, load(conditions.MustImmunityJSON("armor", damage.Poison))}})
+		Conditions: []dndevents.ConditionBehavior{poison, psychic, load(immunityBlob(s.T(), "armor", damage.Poison))}})
 	s.ErrorContains(err, "duplicate address")
 }
