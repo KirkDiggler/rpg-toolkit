@@ -95,8 +95,13 @@ var clericWardingFlare = Status{
 // cleric: when a creature the cleric can see within 5 feet hits it, the
 // cleric is offered its reaction and a use to strike back with lightning or
 // thunder; the attacker makes a Dexterity save against the cleric's DC
-// (features/wrath_of_the_storm.go onHit). It hears [Hit], after the hit and
-// before damage, as the old PostHitChain did.
+// (features/wrath_of_the_storm.go onHit). It hears [Hurt] from a blow
+// delivered by an attack roll (FacetBy ByAttackRoll): after the blow has
+// landed, so the cleric is asked knowing the hit, its damage and what it
+// set off (a concentration save), as the old reaction asked after the blow.
+// It does not hear [Hit]: the hit can still be changed or stopped there
+// and its damage is not yet rolled, so nothing past the roll could be told
+// at the pause.
 //
 // The DC is the holder's current spell save DC (8 + proficiency bonus +
 // Wisdom modifier, as the old code worked it out at each hit), read from
@@ -122,8 +127,8 @@ var clericWrathOfTheStorm = Status{
 	Resources: clericUses(),
 	Effects: []Effect{
 		{
-			Name: "storm", On: []effects.Subject{Hit},
-			When: []effects.When{{FacetSeen: {Yes}, FacetWithin5ft: {Yes}}},
+			Name: "storm", On: []effects.Subject{Hurt},
+			When: []effects.When{{FacetBy: {ByAttackRoll}, FacetSeen: {Yes}, FacetWithin5ft: {Yes}}},
 			Do: []Do{
 				Offer{To: "holder", For: "wrath of the storm: lightning", Costs: clericCost("wrath_of_the_storm"),
 					Label: "Lightning",

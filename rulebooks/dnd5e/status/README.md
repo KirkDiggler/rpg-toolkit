@@ -691,3 +691,7 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   the `Type` they answer when they answer one (the trait's `$type`, filled
   at the giving; an authored resistance of one type), and `SayDo` names it:
   "no poison damage", "no psychic damage".
+- **Wrath of the Storm is asked after the blow.** It hears `Hurt` from a
+  blow delivered by an attack roll (`FacetBy` `ByAttackRoll`), not `Hit`:
+  at the pause the hit, its damage and the concentration save it set off
+  are already told. No rulebook status hears `Hit` now.
