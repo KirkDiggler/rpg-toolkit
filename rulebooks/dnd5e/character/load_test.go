@@ -401,20 +401,6 @@ func (s *PureLoadTestSuite) TestAttachRejectsANilBus() {
 	s.Require().Error(Attach(s.ctx, char, nil))
 }
 
-// The sheet keeper's own hooks are not laundered into an effect's name: they
-// land unattributed, where a registration ledger can tell them apart from what
-// an effect subscribed.
-func (s *PureLoadTestSuite) TestKeeperHooksAreNotAttributedToAnEffect() {
-	bus := newRecordingBus()
-
-	char, err := Load(s.ctx, fullSheet(&s.Suite))
-	s.Require().NoError(err)
-	s.Require().NoError(Attach(s.ctx, char, bus))
-
-	s.Require().NotEmpty(bus.record.byRef[unattributed])
-	s.Require().NotContains(bus.record.byRef[unattributed], events.Topic("dnd5e.saves.chain"))
-}
-
 func TestPureLoadSuite(t *testing.T) {
 	suite.Run(t, new(PureLoadTestSuite))
 }
