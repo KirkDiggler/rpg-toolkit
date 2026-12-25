@@ -9,6 +9,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dndEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 )
 
@@ -42,10 +43,11 @@ func (m *sequenceMachine) freezeSequence(index int, from recordMark, inner Pause
 	for i, step := range m.steps {
 		steps[i] = frozenSequenceStep{Definition: step.definition, Imposed: step.imposed}
 	}
-	settled, err := m.settledWith(index, from, inner.settled)
+	checks, breaks, err := m.courier.concentrationIn(0, from, m.courier.mark())
 	if err != nil {
 		return nil, err
 	}
+	settled := m.settledWith(index, inner.settled, checks, breaks)
 	frozen, err := writeFrozen(machineSequence, inner.Kind, frozenSequence{
 		Action: m.action, Name: m.name, AttackerID: m.attackerID, TargetID: m.targetID,
 		Steps: steps, Index: index, Inner: inner.Frozen,
@@ -58,27 +60,22 @@ func (m *sequenceMachine) freezeSequence(index int, from recordMark, inner Pause
 }
 
 // settledWith is the sequence as it settled in this call, with the paused
-// swing's own settled half appended when it has one, carrying the
-// concentration checks and breaks its blow made before the pause (the
-// courier's record since from): each swing's are told behind its own blow.
-// Nil when nothing settled.
-//
-// Errors: [courier.concentrationIn]'s.
-func (m *sequenceMachine) settledWith(index int, from recordMark, inner Outcome) (Outcome, error) {
+// swing's own settled half appended when it has one, carrying checks and
+// breaks, the concentration its blow made before the pause: each swing's
+// are told behind its own blow. Nil when nothing settled.
+func (m *sequenceMachine) settledWith(
+	index int, inner Outcome, checks []encounter.ConcentrationCheck, breaks []encounter.ConcentrationBreak,
+) Outcome {
 	out := m.outcome
 	out.Steps = append([]SequenceStepOutcome(nil), m.outcome.Steps...)
 	if struck, ok := inner.(StrikeOutcome); ok {
-		checks, breaks, err := m.courier.concentrationIn(0, from, m.courier.mark())
-		if err != nil {
-			return nil, err
-		}
 		out.Steps = append(out.Steps, SequenceStepOutcome{Action: m.steps[index].action, Strike: struck,
 			ConcentrationChecks: checks, ConcentrationBreaks: breaks})
 	}
 	if len(out.Steps) == 0 {
-		return nil, nil
+		return nil
 	}
-	return out, nil
+	return out
 }
 
 // resumeSequence resumes a multiattack paused on one of its swings. The
