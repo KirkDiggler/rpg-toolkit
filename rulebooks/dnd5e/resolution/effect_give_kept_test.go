@@ -49,8 +49,9 @@ func (s *EffectGiveRoundsTestSuite) keptTonic(block string) *character.Data {
 // receiver: she holds the status and the keeper's record under the
 // giving's link, as a line's giving of it gives her. The record carries
 // the giving's rounds, so when the count the host keeps lapses the record
-// ends and the status with it; the status is told let_go (a kept record's
-// lets-go), and the record, bookkeeping, is not told.
+// ends and the status with it; the status is told expired, the reason the
+// record ran out with ([status.WhyAsKeptEnded]), and the record,
+// bookkeeping, is not told.
 func (s *EffectGiveRoundsTestSuite) TestAThingsKeptStatusIsKeptByItsUserAndEndsWhenItsCountLapses() {
 	out := s.use(s.keptTonic(keptBullsBlock))
 
@@ -62,8 +63,8 @@ func (s *EffectGiveRoundsTestSuite) TestAThingsKeptStatusIsKeptByItsUserAndEndsW
 
 	ended := s.lapse(status.CountRounds, statusesOf(out, activationFighterID))
 
-	s.Equal([][3]string{{activationFighterID, ref(bullsID), string(status.ReasonLetGo)}}, boundaryEnded(ended),
-		"the count lapses: the record lets the status go, told once; the record is not told")
+	s.Equal([][3]string{{activationFighterID, ref(bullsID), string(status.ReasonExpired)}}, boundaryEnded(ended),
+		"the count lapses: the record passes its own reason on, told once; the record is not told")
 	s.Empty(statusesOf(ended, activationFighterID), "nothing is held after")
 }
 
