@@ -128,7 +128,7 @@ func (s *strikeScenes) placedWorld() encounter.EncounterData {
 // run resolves machine over the cast in the placed room with the scripted
 // faces.
 func (s *strikeScenes) run(machine Machine, cast ...Participant) (*Output, error) {
-	return s.recordable(Resolve(s.ctx, &Input{
+	return s.addressed(cast)(Resolve(s.ctx, &Input{
 		World: s.placedWorld(), Participants: cast, Machine: machine, Game: s.game,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},

@@ -116,7 +116,7 @@ func (s *PlacesTestSuite) placesWorld(hero spatial.Position, areas ...encounter.
 // run resolves machine over cast in world, with places standing.
 func (s *PlacesTestSuite) run(machine Machine, roller dice.Roller, world encounter.EncounterData, places []Place, cast ...Participant) (*Output, error) {
 	s.Empty(unknownHeld(s.game, cast, places), "a scene holds an id the game does not have")
-	return s.recordable(Resolve(s.ctx, &Input{
+	return s.addressed(cast)(Resolve(s.ctx, &Input{
 		World: world, Participants: cast, Places: places, Machine: machine, Game: s.game,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
@@ -268,8 +268,12 @@ func (s *PlacesTestSuite) TestTheLinkEndingClosesThePlace() {
 	s.Equal([]Place{{ID: "fog-1"}}, out.DirtyPlaces, "fog-1 holds nothing now; fog-2 did not change")
 	s.Equal([]string{"fog-1"}, out.ClosedAreas)
 	s.NotContains(links(statusesOf(out, courierClericID)), status.ConcentratingID)
-	s.Contains(endedReasons(out), [3]string{"fog-1", status.RefOf(status.FogCloudID).String(), string(status.ReasonConcentrationBroken)},
-		"the place's fog ends with its link, its concentration broken")
+	s.Equal([][3]string{{"fog-1", status.RefOf(status.FogCloudID).String(), string(status.ReasonConcentrationBroken)}},
+		placesEndedOf(out.PlacesEnded), "the place's fog ends with its link, its concentration broken")
+	s.Require().Len(out.ConcentrationBreaks, 1)
+	for _, removed := range out.ConcentrationBreaks[0].Removed {
+		s.NotEqual(encounter.MemberID("fog-1"), removed.Address.MemberID, "the break's Removed names members only")
+	}
 }
 
 // TestARecastClosesTheFirstAndOpensTheSecond: the cleric casts Fog again

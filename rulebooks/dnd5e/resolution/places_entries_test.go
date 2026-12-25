@@ -33,6 +33,24 @@ func fogEnded(why string) [3]string {
 	return [3]string{"fog-1", status.RefOf(status.FogCloudID).String(), why}
 }
 
+// placesEndedOf is ended as place, ref and reason.
+func placesEndedOf(ended []PlaceEnded) [][3]string {
+	var got [][3]string
+	for _, e := range ended {
+		got = append(got, [3]string{e.Place, e.Status, e.Reason})
+	}
+	return got
+}
+
+// alone is the guard that out's member-addressed endings and removals name
+// only the participants (the character and others), never a place
+// ([strangersAddressed]).
+func (s *PlacesTestSuite) alone(out any, character Participant, others []Participant) {
+	s.T().Helper()
+	s.Empty(strangersAddressed(out, append([]Participant{character}, others...)),
+		"an ending addressed to someone who is no participant")
+}
+
 // endedOf is ended as holder, ref and reason.
 func endedOf(ended []encounter.ActivationResult) [][3]string {
 	var got [][3]string
@@ -55,20 +73,24 @@ func (s *PlacesTestSuite) TestARestEndsTheFog() {
 	})
 	s.Require().NoError(err)
 	s.Equal([]Place{{ID: "fog-1"}}, long.DirtyPlaces, "a long rest ends the fog")
-	s.Contains(endedOf(long.Ended), fogEnded(string(status.ReasonRested)),
+	s.Equal([][3]string{fogEnded(string(status.ReasonRested))}, placesEndedOf(long.PlacesEnded),
 		"the spell's lasting passes the rest's reason on to the place")
+	s.NotContains(endedOf(long.Ended), fogEnded(string(status.ReasonRested)), "a place's ending is no member's")
+	s.alone(long, s.member(courierClericID, cleric...), s.others())
 
 	short, err := ShortRest(s.ctx, &ShortRestInput{
 		Character: s.member(courierClericID, cleric...).Character, Others: s.others(), Game: s.game, Places: places,
 	})
 	s.Require().NoError(err)
 	s.Equal([]Place{{ID: "fog-1"}}, short.DirtyPlaces, "so does a short rest")
-	s.Contains(endedOf(short.Ended), fogEnded(string(status.ReasonRested)))
+	s.Equal([][3]string{fogEnded(string(status.ReasonRested))}, placesEndedOf(short.PlacesEnded))
+	s.alone(short, s.member(courierClericID, cleric...), s.others())
 
 	rested, err := LongRest(s.ctx, &LongRestInput{Character: s.member(heroID).Character,
 		Others: []Participant{s.member(allyID), s.member(courierClericID, cleric...)}, Game: s.game, Places: places})
 	s.Require().NoError(err)
 	s.Empty(rested.DirtyPlaces, "another's rest keeps it")
+	s.Empty(rested.PlacesEnded)
 }
 
 // TestAFightsEndClosesTheFog: the cleric's fight ends; spell_lasting ends
@@ -81,7 +103,8 @@ func (s *PlacesTestSuite) TestAFightsEndClosesTheFog() {
 	s.Require().NoError(err)
 	s.Equal([]Place{{ID: "fog-1"}}, out.DirtyPlaces)
 	s.Equal([]string{"fog-1"}, out.ClosedAreas)
-	s.Contains(boundaryEnded(out), fogEnded(string(status.ReasonFightEnded)), "the spell's lasting passes the fight's end on")
+	s.Equal([][3]string{fogEnded(string(status.ReasonFightEnded))}, placesEndedOf(out.PlacesEnded),
+		"the spell's lasting passes the fight's end on")
 }
 
 // TestACastersDepartureClosesTheFog: the cleric leaves the run; what she
@@ -93,7 +116,8 @@ func (s *PlacesTestSuite) TestACastersDepartureClosesTheFog() {
 	})
 	s.Require().NoError(err)
 	s.Equal([]Place{{ID: "fog-1"}}, out.DirtyPlaces)
-	s.Contains(endedOf(out.Ended), fogEnded(DepartedReason), "told with the departure's reason")
+	s.Equal([][3]string{fogEnded(DepartedReason)}, placesEndedOf(out.PlacesEnded), "told with the departure's reason")
+	s.alone(out, s.member(courierClericID, cleric...), s.others())
 
 	stays, err := Depart(s.ctx, &DepartInput{Character: s.member(heroID).Character,
 		Others: []Participant{s.member(allyID), s.member(courierClericID, cleric...)}, Game: s.game, Places: places})
@@ -118,6 +142,8 @@ func (s *PlacesTestSuite) TestACheckOrASaveThatEndsTheHoldClosesTheFog() {
 	s.Require().NoError(err)
 	s.Require().Nil(check.Posed)
 	s.Equal([]Place{{ID: "fog-1"}}, check.DirtyPlaces, "a check")
+	s.Equal([][3]string{fogEnded(string(status.ReasonConcentrationBroken))}, placesEndedOf(check.PlacesEnded))
+	s.alone(check, holding(), s.others())
 
 	posed, err := MakeCheck(s.ctx, &CheckInput{
 		Character: s.member(courierClericID, append(cleric, status.Data{ID: "letgo"}, status.Data{ID: "guided"})...).Character,
@@ -127,6 +153,7 @@ func (s *PlacesTestSuite) TestACheckOrASaveThatEndsTheHoldClosesTheFog() {
 	s.Require().NoError(err)
 	s.Require().NotNil(posed.Posed, "Guidance's die is offered after the hold let go")
 	s.Equal([]Place{{ID: "fog-1"}}, posed.DirtyPlaces, "a paused check tells the place it emptied")
+	s.Equal([][3]string{fogEnded(string(status.ReasonConcentrationBroken))}, placesEndedOf(posed.PlacesEnded))
 
 	skill, err := RollSkill(s.ctx, &SkillRollInput{
 		Character: holding().Character, Others: s.others(), Game: s.game, Places: places,
@@ -134,6 +161,7 @@ func (s *PlacesTestSuite) TestACheckOrASaveThatEndsTheHoldClosesTheFog() {
 	})
 	s.Require().NoError(err)
 	s.Equal([]Place{{ID: "fog-1"}}, skill.DirtyPlaces, "a skill roll")
+	s.Equal([][3]string{fogEnded(string(status.ReasonConcentrationBroken))}, placesEndedOf(skill.PlacesEnded))
 
 	save, err := RollSave(s.ctx, &SaveRollInput{
 		Character: holding().Character, Others: s.others(), Game: s.game, Places: places,
@@ -141,6 +169,7 @@ func (s *PlacesTestSuite) TestACheckOrASaveThatEndsTheHoldClosesTheFog() {
 	})
 	s.Require().NoError(err)
 	s.Equal([]Place{{ID: "fog-1"}}, save.DirtyPlaces, "a saving throw")
+	s.Equal([][3]string{fogEnded(string(status.ReasonConcentrationBroken))}, placesEndedOf(save.PlacesEnded))
 
 	none, err := RollSave(s.ctx, &SaveRollInput{
 		Character: holding().Character, Others: s.others(), Game: s.game,
@@ -242,5 +271,5 @@ func (s *PlacesTestSuite) TestAPlacesCountedStatusLapsesThroughTheBoundary() {
 	s.Require().NoError(err)
 	s.Equal([]Place{{ID: "fog-1"}}, out.DirtyPlaces)
 	s.Equal([]string{"fog-1"}, out.ClosedAreas)
-	s.Contains(boundaryEnded(out), [3]string{"fog-1", ref("burning_floor"), "expired"})
+	s.Equal([][3]string{{"fog-1", ref("burning_floor"), "expired"}}, placesEndedOf(out.PlacesEnded))
 }

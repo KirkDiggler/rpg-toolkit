@@ -132,6 +132,7 @@ func statusCheckDone(cast *Participants, f *frozenCheckStatus) (*CheckOutput, er
 	if out.DirtyPlaces, err = dirtyPlaces(cast); err != nil {
 		return nil, err
 	}
+	out.PlacesEnded = cast.courier.placesEnded()
 	return out, nil
 }
 
@@ -172,6 +173,7 @@ func statusCheckPose(cast *Participants, f *frozenCheckStatus, err error) (*Chec
 	if out.DirtyPlaces, err = dirtyPlaces(cast); err != nil {
 		return nil, err
 	}
+	out.PlacesEnded = cast.courier.placesEnded()
 	return out, nil
 }
 

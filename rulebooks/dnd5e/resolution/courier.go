@@ -124,6 +124,9 @@ type goneRecord struct {
 	// whose hurt ended this one, told with that act
 	// ([StatusAct.ConcentrationBreaks]); 0 when no act caused it.
 	act int
+	// place says Holder is a place, not a participant: its ending is told
+	// as a place's ([PlaceEnded]), never in a member-addressed list.
+	place bool
 }
 
 // givenRecord is one giving a step made: who was given what by whom, and
@@ -472,7 +475,7 @@ func attribute(before status.Held, only int, subject generic.Subject, said []sta
 // from what holder held before.
 func (c *courier) recordGone(holder string, before status.Held, gone []generic.Gone) {
 	for _, g := range gone {
-		record := goneRecord{Holder: holder, Title: status.TitleOf(before, g.Status), Gone: g}
+		record := goneRecord{Holder: holder, Title: status.TitleOf(before, g.Status), Gone: g, place: c.isPlace(holder)}
 		for _, st := range before {
 			if st.Name != g.Status || st.Link != g.Link {
 				continue
@@ -627,10 +630,11 @@ func (g goneRecord) untold() bool {
 	return g.Gone.Why == generic.Done || g.Renewed || status.IsBookkeeping(g.Gone.Status)
 }
 
-// endedResults is every status that ended in this call as the encounter
-// records a removed condition: the member, the status's ref and its link,
-// its title (or its name) and why it ended. Left out, so no ending is told
-// in two lists of one call (as the legacy path's [endingsHeard.told]
+// endedResults is every status a participant held that ended in this call
+// as the encounter records a removed condition: the member, the status's
+// ref and its link, its title (or its name) and why it ended. A place's
+// endings are told apart ([courier.placesEnded]). Left out, so no ending is
+// told in two lists of one call (as the legacy path's [endingsHeard.told]
 // leaves out a break's own hold and a restart's renewed records):
 //   - a fleeting status, gone [generic.Done] without ever being held: no
 //     sheet lost it, and its giving and what it did are told ([Output.Acts]);
@@ -649,10 +653,43 @@ func (c *courier) endedResults() []encounter.ActivationResult {
 	}
 	out := make([]encounter.ActivationResult, 0, len(c.gone))
 	for _, g := range c.gone {
-		if g.untold() || c.toldAsBreak(g) {
+		if g.untold() || g.place || c.toldAsBreak(g) {
 			continue
 		}
 		out = append(out, g.removal())
+	}
+	return out
+}
+
+// PlaceEnded is a status a place held that ended in the call: the place
+// ([Place.ID]), the status's ref, its link and its title, and why it ended
+// ([endedReason]: a lasting spell's lapse passed on as expired, a rest's
+// rested, a broken concentration's concentration_broken). A place is no
+// participant, so its endings are never in a member-addressed list (an
+// output's Ended, a concentration break's Removed); a host reads them here
+// and tells the place's area ending with the reason.
+type PlaceEnded struct {
+	Place  string
+	Status string
+	Link   string
+	Name   string
+	Reason string
+}
+
+// placesEnded is every status a place held that ended in this call, in
+// the order they ended, less what no one is told ([goneRecord.untold]). A
+// nil courier ended none.
+func (c *courier) placesEnded() []PlaceEnded {
+	if c == nil {
+		return nil
+	}
+	var out []PlaceEnded
+	for _, g := range c.gone {
+		if !g.place || g.untold() {
+			continue
+		}
+		out = append(out, PlaceEnded{Place: g.Holder, Status: status.RefOf(g.Gone.Status).String(), Link: g.Gone.Link,
+			Name: g.Title, Reason: endedReason(g)})
 	}
 	return out
 }

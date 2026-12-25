@@ -266,8 +266,9 @@ func (c *courier) spellKeptBy(by heldSource) (encounter.SpellIdentity, error) {
 }
 
 // removedUnder is every status that ended under gone's link, other than
-// the keeper's own (concentrating and spell_lasting) and what no one is
-// told ([goneRecord.untold]: a keeper's or a group's bookkeeping record
+// the keeper's own (concentrating and spell_lasting), a place's (told as
+// [PlaceEnded], never as a member's removal) and what no one is told
+// ([goneRecord.untold]: a keeper's or a group's bookkeeping record
 // among them), as the record's removals ([goneRecord.removal]). What the
 // hold's ending ended, ending for the hold's reason or for
 // concentration_broken, is told with the break's word, as the legacy record names what came off with a break. A
@@ -278,7 +279,7 @@ func (c *courier) spellKeptBy(by heldSource) (encounter.SpellIdentity, error) {
 func removedUnder(gone goneRecord, all []goneRecord, word string) []encounter.ActivationResult {
 	removed := make([]encounter.ActivationResult, 0)
 	for _, other := range all {
-		if other.Gone.Link != gone.Gone.Link || other.untold() ||
+		if other.Gone.Link != gone.Gone.Link || other.untold() || other.place ||
 			other.Gone.Status == status.ConcentratingID || other.Gone.Status == status.SpellLastingID {
 			continue
 		}

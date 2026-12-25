@@ -289,6 +289,9 @@ type Output struct {
 	// holding nothing is gone: its area is also in [Output.ClosedAreas],
 	// and the host drops what it stored for it.
 	DirtyPlaces []Place
+	// PlacesEnded is every status a place held that ended in this call,
+	// told as the place's ([PlaceEnded]) and never as a member's ending.
+	PlacesEnded []PlaceEnded
 
 	// UsedUp is every thing a character's own spend used up during this call:
 	// no slot, nothing left in any pool, and no pool that refills, so it left the
@@ -713,6 +716,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		DirtyCharacters:         dirty,
 		DirtyMonsters:           dirtyMonsters(cast),
 		DirtyPlaces:             places,
+		PlacesEnded:             cast.courier.placesEnded(),
 		UsedUp:                  usedUp,
 		DueStatuses:             dueStatuses(in.Machine),
 		Outcome:                 outcome,

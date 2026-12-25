@@ -61,6 +61,9 @@ type ShortRestOutput struct {
 	// ([Output.DirtyPlaces]); one now holding nothing is here with no
 	// statuses, and its area ends.
 	DirtyPlaces []Place
+	// PlacesEnded is every status a place held that ended in this call,
+	// told as the place's ([PlaceEnded]) and never as a member's ending.
+	PlacesEnded []PlaceEnded
 
 	// Character is an independently owned persistence snapshot taken after the
 	// rest and before registration teardown.
@@ -202,6 +205,7 @@ func shortRestOn(
 	if out.DirtyPlaces, err = dirtyPlaces(cast); err != nil {
 		return nil, err
 	}
+	out.PlacesEnded = cast.courier.placesEnded()
 
 	return out, nil
 }

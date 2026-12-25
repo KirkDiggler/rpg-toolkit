@@ -144,6 +144,9 @@ type CheckOutput struct {
 	// ([Output.DirtyPlaces]); one now holding nothing is here with no
 	// statuses, and its area ends.
 	DirtyPlaces []Place
+	// PlacesEnded is every status a place held that ended in this call,
+	// told as the place's ([PlaceEnded]) and never as a member's ending.
+	PlacesEnded []PlaceEnded
 
 	// Calculation is the check's sourced arithmetic — the d20 pool, the
 	// modifier and any chain-granted bonuses. It is [checks.AbilityCheckResult]'s

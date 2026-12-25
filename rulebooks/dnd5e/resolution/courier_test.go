@@ -179,7 +179,7 @@ func (s *courierScenes) resolve(machine Machine, cast ...Participant) (*Output, 
 
 func (s *courierScenes) resolveWith(machine Machine, roller dice.Roller, cast ...Participant) (*Output, error) {
 	s.Empty(unknownHeld(s.game, cast, nil), "a scene holds an id the game does not have")
-	return s.recordable(Resolve(s.ctx, &Input{
+	return s.addressed(cast)(Resolve(s.ctx, &Input{
 		World:        s.world(),
 		Participants: cast,
 		Machine:      machine,
@@ -196,6 +196,18 @@ func (s *courierScenes) resolveWith(machine Machine, roller dice.Roller, cast ..
 			Actors:        Actors,
 		},
 	}))
+}
+
+// addressed is [courierScenes.recordable] that also holds out to the
+// guard that every member-addressed ending or removal names one of cast
+// ([strangersAddressed]).
+func (s *courierScenes) addressed(cast []Participant) func(*Output, error) (*Output, error) {
+	return func(out *Output, err error) (*Output, error) {
+		if err == nil {
+			s.Empty(strangersAddressed(out, cast), "an ending addressed to someone who is no participant")
+		}
+		return s.recordable(out, err)
+	}
 }
 
 // recordable hands out and err back, holding out to the guard that

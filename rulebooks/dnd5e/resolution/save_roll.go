@@ -78,6 +78,9 @@ type SaveRollOutput struct {
 	// ([Output.DirtyPlaces]); one now holding nothing is here with no
 	// statuses, and its area ends.
 	DirtyPlaces []Place
+	// PlacesEnded is every status a place held that ended in this call,
+	// told as the place's ([PlaceEnded]) and never as a member's ending.
+	PlacesEnded []PlaceEnded
 }
 
 // RollSave rolls a saving throw for its total, with no difficulty. It is made
