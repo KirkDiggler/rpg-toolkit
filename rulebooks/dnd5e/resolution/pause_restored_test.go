@@ -18,7 +18,6 @@ import (
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -158,6 +157,12 @@ func TestAStaleHeaderIsRefusedBeforeAnythingLoads(t *testing.T) {
 	}
 }
 
+// usesPrice is the price a pause on held's offer states for payer: one
+// reaction, and n of held's uses.
+func usesPrice(payer, held string, n int) *Cost {
+	return withUses(reactionCost(payer, ""), payer, []StatusUse{{Holder: payer, Status: held, Resource: "uses", N: n}})
+}
+
 // TestTakingAPostHitReactionChargesTheFrozenPrice: the pause states one
 // reaction and one Wrath point; taking it spends exactly that, once, at the
 // resume. A price edited on the pause before resuming is a blob nobody should
@@ -170,7 +175,7 @@ func TestTakingAPostHitReactionChargesTheFrozenPrice(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, out.Posed)
 	assert.Equal(t, PausePostHit, out.Posed.Kind)
-	assert.Equal(t, reactionCost(heroID, resources.WrathOfTheStorm), out.Posed.Cost)
+	assert.Equal(t, usesPrice(heroID, "wrath_of_the_storm", 1), out.Posed.Cost, "one reaction, and one use of the storm stated beside it")
 	for _, sheet := range out.DirtyCharacters {
 		if sheet.ID == heroID && sheet.ActionEconomy != nil {
 			require.Equal(t, 1, sheet.ActionEconomy.ReactionsRemaining, "nothing is charged at the pause")
@@ -179,9 +184,11 @@ func TestTakingAPostHitReactionChargesTheFrozenPrice(t *testing.T) {
 
 	t.Run("an edited price is refused", func(t *testing.T) {
 		for name, cost := range map[string]*Cost{
-			"free":         nil,
-			"cheaper":      reactionCost(heroID, "x"),
-			"someone else": reactionCost(wolfID, resources.WrathOfTheStorm),
+			"free":           nil,
+			"cheaper":        usesPrice(heroID, "wrath_of_the_storm", 0),
+			"no use stated":  reactionCost(heroID, ""),
+			"someone else":   usesPrice(wolfID, "wrath_of_the_storm", 1),
+			"another status": usesPrice(heroID, "warding_flare", 1),
 		} {
 			t.Run(name, func(t *testing.T) {
 				edited := *out.Posed
@@ -338,7 +345,7 @@ func TestWardingFlarePausesBeforeDiceAndResumesOnlyOnce(t *testing.T) {
 			require.Nil(t, out.Outcome)
 			require.Zero(t, roller.calls)
 			require.Equal(t, heroID, out.Posed.Ask.Audience)
-			assert.Equal(t, reactionCost(heroID, resources.WardingFlare), out.Posed.Cost,
+			assert.Equal(t, usesPrice(heroID, "warding_flare", 1), out.Posed.Cost,
 				"the price is stated on the pause: one reaction and one flare")
 			resumed, err := Resume(&ResumeInput{Pause: *out.Posed, Answer: answer, Roller: roller})
 			require.NoError(t, err)

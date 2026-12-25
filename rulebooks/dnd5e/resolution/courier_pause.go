@@ -289,7 +289,9 @@ func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, 
 			c.passed = append(c.passed, PassedOffer{Holder: s.Holder, Status: s.Status, Ask: ask, Why: PassedCannotPause})
 			continue
 		}
-		return nil, &courierPaused{kind: pauseKindOf(at.Event), offers: payable, by: s.source(), chooser: chooser, ask: ask, cost: cost}
+		_, pool := status.SplitCost(offer.Costs)
+		stated := withUses(cost, chooser, statusUses(chooser, pool))
+		return nil, &courierPaused{kind: pauseKindOf(at.Event), offers: payable, by: s.source(), chooser: chooser, ask: ask, cost: stated}
 	}
 	return out, nil
 }

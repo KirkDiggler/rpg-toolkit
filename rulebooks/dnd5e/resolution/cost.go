@@ -6,9 +6,12 @@ package resolution
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -76,6 +79,56 @@ type Cost struct {
 	//
 	// Never marshalled: a pause's price never refreshes a turn.
 	Turn *Turn `json:"-"`
+
+	// Uses is what a status's offer spends from the statuses its payer
+	// holds, stated so a host can show the whole price: Wrath of the
+	// Storm's one use beside the reaction. It is stated only. The pause
+	// fills it from the offer's pool half and the resume compares it with
+	// the frozen price ([samePrice]), so a use edited on the pause is
+	// refused; the use itself is paid by the status's own taking, never by
+	// [payAtTheDoor].
+	Uses []StatusUse `json:"uses,omitempty"`
+}
+
+// StatusUse is N of one resource of one status Holder holds, as a
+// [Cost] states it.
+type StatusUse struct {
+	// Holder is the member who holds the status and pays the use.
+	Holder string `json:"holder"`
+	// Status is the status's id.
+	Status string `json:"status"`
+	// Resource is the status's resource spent ("uses").
+	Resource string `json:"resource"`
+	// N is how much of it.
+	N int `json:"n"`
+}
+
+// statusUses is pool, an offer's pool half paid from holder's statuses,
+// as uses in a stable order (status, then resource); nil for none.
+func statusUses(holder string, pool generic.Cost) []StatusUse {
+	var out []StatusUse
+	for _, name := range slices.Sorted(maps.Keys(pool)) {
+		for _, resource := range slices.Sorted(maps.Keys(pool[name])) {
+			out = append(out, StatusUse{Holder: holder, Status: name, Resource: resource, N: pool[name][resource]})
+		}
+	}
+	return out
+}
+
+// withUses is cost stated with uses: a copy of cost carrying them, or,
+// for an offer with no turn part, a price payer pays nothing at the door
+// but the uses it states. A nil cost with no uses stays nil.
+func withUses(cost *Cost, payer string, uses []StatusUse) *Cost {
+	if len(uses) == 0 {
+		return cost
+	}
+	stated := &Cost{PayerID: payer}
+	if cost != nil {
+		copied := *cost
+		stated = &copied
+	}
+	stated.Uses = uses
+	return stated
 }
 
 // reactionCost is the one reaction price table: one reaction, plus one point
