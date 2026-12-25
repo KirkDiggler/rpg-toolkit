@@ -64,6 +64,11 @@ type CastSuite struct {
 	// from, still under the member id "skeleton"; empty is the skeleton's.
 	// Each test starts with it empty.
 	foeRef string
+	// areaEnd, when set, is the reason the scene's area end is told
+	// ([CastSuite.areaEndedFor]): a statuses twin's place ending's reason
+	// ("concentration_broken"). Empty is the legacy path's "area ended".
+	// Each test starts with it empty.
+	areaEnd string
 }
 
 func TestCastSuite(t *testing.T) {
@@ -71,7 +76,7 @@ func TestCastSuite(t *testing.T) {
 }
 
 // SetupTest starts each test with statuses not live.
-func (s *CastSuite) SetupTest() { s.statusesLive, s.foeRef = false, "" }
+func (s *CastSuite) SetupTest() { s.statusesLive, s.foeRef, s.areaEnd = false, "", "" }
 
 // castingBard is levelOneBard with cantrips written onto the sheet — the sheet
 // a finalized draft produces, written directly so this suite does not depend on

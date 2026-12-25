@@ -38,7 +38,7 @@ type departure struct {
 	changed     *pendingSheets
 	// emptied is every place the leaving left holding nothing: its area
 	// ends once the exit is accepted ([departure.closePlaces]).
-	emptied []string
+	emptied []areaEnd
 }
 
 // closePlaces ends the sight areas the departure leaves standing, as
@@ -47,9 +47,9 @@ type departure struct {
 // emptied it, under the place's id ([closePlaceAreas]). Called after the
 // encounter accepted the exit, which tells who stood in each.
 func (d *departure) closePlaces(scope *writeScope) error {
-	sources := make([]string, 0, len(d.breaks)+len(d.emptied))
+	sources := make([]areaEnd, 0, len(d.breaks)+len(d.emptied))
 	for _, broken := range d.breaks {
-		sources = append(sources, string(broken.Caster))
+		sources = append(sources, areaEnd{source: string(broken.Caster)})
 	}
 	return closePlaceAreas(scope, append(sources, d.emptied...))
 }

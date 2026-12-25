@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -49,37 +50,57 @@ func (s *writeScope) landPlaces(dirty []resolution.Place) {
 	}
 }
 
-// endedPlaces is the id of every place whose ending the courier told
+// areaEnd is one source whose sight areas end and the reason its members
+// are told: a place's ending's reason ([resolution.PlaceEnded]), or empty
+// for an area the legacy path opened under a caster, told "area ended".
+type areaEnd struct {
+	source, reason string
+}
+
+// endedPlaces is every place whose ending the courier told
 // ([resolution.PlaceEnded]) and that came back holding nothing in dirty
-// ([resolution.Output.DirtyPlaces]): its area ends. A place's ending is its
-// own fact, never in a member-addressed list, so this is the only place it
-// is read. Each place is named once, in the order its first ending was
-// told.
-func endedPlaces(ended []resolution.PlaceEnded, dirty []resolution.Place) []string {
+// ([resolution.Output.DirtyPlaces]): its area ends, told with that
+// ending's reason. A place's ending is its own fact, never in a
+// member-addressed list, so this is the only place it is read. Each place
+// is named once, with the reason of its first told ending.
+func endedPlaces(ended []resolution.PlaceEnded, dirty []resolution.Place) []areaEnd {
 	empty := map[string]bool{}
 	for _, place := range dirty {
 		if len(place.Statuses) == 0 {
 			empty[place.ID] = true
 		}
 	}
-	var out []string
+	var out []areaEnd
 	for _, e := range ended {
-		if empty[e.Place] && !slices.Contains(out, e.Place) {
-			out = append(out, e.Place)
+		if empty[e.Place] {
+			empty[e.Place] = false
+			out = append(out, areaEnd{source: e.Place, reason: e.Reason})
 		}
 	}
 	return out
 }
 
-// closePlaceAreas ends the area of each place in ids, through the
-// encounter's own verb, which tells who stood in it, and refreshes
+// placeEndReason is the reason the first told ending of place gives
+// ([resolution.PlaceEnded]), or empty when none of ended is the place's.
+func placeEndReason(ended []resolution.PlaceEnded, place string) string {
+	for _, e := range ended {
+		if e.Place == place {
+			return e.Reason
+		}
+	}
+	return ""
+}
+
+// closePlaceAreas ends the areas of each source in ends, through the
+// encounter's own verb, which tells who stood in it with the end's reason,
+// and refreshes
 // perception over what is left. A place whose area is already closed (a
 // cast's [resolution.Output.ClosedAreas] closed it) is an answer, not an
 // error. Called once the outcome that emptied the place is recorded.
-func closePlaceAreas(scope *writeScope, ids []string) error {
+func closePlaceAreas(scope *writeScope, ends []areaEnd) error {
 	closed := false
-	for _, id := range ids {
-		removed, err := scope.enc.RemoveSightArea(id)
+	for _, end := range ends {
+		removed, err := scope.enc.RemoveSightArea(&encounter.RemoveSightAreaInput{SourceID: end.source, Reason: end.reason})
 		if err != nil {
 			return translate(err)
 		}

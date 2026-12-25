@@ -437,11 +437,16 @@ func (s *CastSuite) fogOverTheSkeleton(wrath bool, rolls ...int) uint64 {
 func anyBeat(witnessed) bool { return true }
 
 // areaEndedFor matches an activation-result beat that took target out of an
-// area because the area ended.
+// area because the area ended, told with the scene's reason
+// ([CastSuite.areaEnd]; "area ended" on the legacy path).
 func (s *CastSuite) areaEndedFor(target string) func(witnessed) bool {
+	reason := s.areaEnd
+	if reason == "" {
+		reason = "area ended"
+	}
 	return func(beat witnessed) bool {
 		removed := resultOf(s.T(), beat)
-		return removed.Kind == encounter.ResultConditionRemoved && removed.Target == target && removed.Reason == "area ended"
+		return removed.Kind == encounter.ResultConditionRemoved && removed.Target == target && removed.Reason == reason
 	}
 }
 

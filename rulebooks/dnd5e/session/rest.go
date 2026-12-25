@@ -122,8 +122,9 @@ type restResult struct {
 	out       *resolution.ShortRestOutput
 	recording encounter.RestingMember
 	// emptied is every place the rest left holding nothing, whose area
-	// ends once the rest is recorded ([closeBrokenAreas]).
-	emptied []string
+	// ends once the rest is recorded ([closeBrokenAreas]), told with its
+	// ending's reason.
+	emptied []areaEnd
 }
 
 // Rest rests the members resting together, outside any fight, for one hour.
@@ -442,10 +443,10 @@ func (m *Manager) othersOf(
 // over what is left ([closePlaceAreas]). The encounter tells who was inside
 // an area that ended, so this runs after the rest is recorded.
 func closeBrokenAreas(scope *writeScope, results []restResult) error {
-	var sources []string
+	var sources []areaEnd
 	for _, result := range results {
 		for _, broken := range result.out.ConcentrationBreaks {
-			sources = append(sources, string(broken.Caster))
+			sources = append(sources, areaEnd{source: string(broken.Caster)})
 		}
 		sources = append(sources, result.emptied...)
 	}

@@ -30,7 +30,13 @@ const fogCloudID = "fog_cloud"
 
 // liveFromLaunch hosts the next scene, and every manager the test builds
 // over it, with statuses live from the launch on ([CastSuite.statusesLive]).
-func (s *CastSuite) liveFromLaunch() { s.statusesLive = true }
+// The cloud's area end is then told its place ending's reason
+// ([CastSuite.areaEnd]): a broken concentration, as most twins end it; a
+// twin that ends the cloud otherwise asserts its own.
+func (s *CastSuite) liveFromLaunch() {
+	s.statusesLive = true
+	s.areaEnd = string(status.ReasonConcentrationBroken)
+}
 
 // fogPlaces is the run's places that hold Fog Cloud's status, by place id.
 func (s *CastSuite) fogPlaces() map[string]status.Data {
@@ -131,11 +137,11 @@ func (s *CastSuite) TestFogCloudExpiresAndRestoresSightAfterReloadOnStatuses() {
 	var ended []witnessed
 	for _, beat := range s.beats(encounter.BeatActivationResult) {
 		removed := resultOf(s.T(), beat)
-		if removed.Ref == refs.Spells.FogCloud().String() && removed.Reason == "area ended" && removed.Target == "cleric" {
+		if removed.Ref == refs.Spells.FogCloud().String() && removed.Reason == string(status.ReasonExpired) && removed.Target == "cleric" {
 			ended = append(ended, beat)
 		}
 	}
-	s.Require().Len(ended, 1, "the cloud's end is told to the cleric it held, once")
+	s.Require().Len(ended, 1, "the cloud's end is told to the cleric it held, once, as expired")
 	broken := s.beats(encounter.BeatConcentrationEnded)
 	s.Require().Len(broken, 1, "her concentration's end is told")
 	s.Less(broken[0].Seq, ended[0].Seq, "the cause is told before the area's end")
@@ -482,7 +488,7 @@ func (s *RestSuite) TestARestEndsTheCloudsConcentrationOnStatuses() {
 		}
 	}
 	s.Require().NotEmpty(fog.ID, "alice is offered Fog Cloud out of a fight")
-	_, err = s.mgr.Cast(ctx, &session.CastInput{Session: testSession, Member: "alice", DeclarationID: fog.ID, Cell: &spatial.Position{X: 5, Y: 5}})
+	_, err = s.mgr.Cast(ctx, &session.CastInput{Session: testSession, Member: "alice", DeclarationID: fog.ID, Cell: &spatial.Position{X: 2, Y: 1}})
 	s.Require().NoError(err)
 	s.Require().Len(s.sessions.byID[testSession].Places, 1, "control: the cloud's place stands")
 	areas, err := s.mgr.Areas(ctx, &session.ViewInput{Session: testSession, Member: "alice"})
@@ -507,6 +513,23 @@ func (s *RestSuite) TestARestEndsTheCloudsConcentrationOnStatuses() {
 	areas, err = s.mgr.Areas(ctx, &session.ViewInput{Session: testSession, Member: "alice"})
 	s.Require().NoError(err)
 	s.Empty(areas, "and its area closed")
+	s.Equal([]string{string(status.ReasonRested)}, s.cloudEndsTold("bob"), "bob, in the cloud, is told it ended at the rest")
+}
+
+// cloudEndsTold is the reason of every end of a Fog Cloud area holding
+// recipient that recipient was told since the scene was handed over, in
+// story order.
+func (s *RestSuite) cloudEndsTold(recipient string) []string {
+	s.T().Helper()
+	var out []string
+	for _, beat := range beatsNamed(s.toldSince(recipient), encounter.BeatActivationResult) {
+		removed := resultOf(s.T(), beat)
+		if removed.Kind == encounter.ResultConditionRemoved && removed.Ref == refs.Spells.FogCloud().String() &&
+			removed.Target == recipient {
+			out = append(out, removed.Reason)
+		}
+	}
+	return out
 }
 
 // TestAnExitEndsTheCloudAndClosesItsAreaOnStatuses is the departure twin
@@ -528,7 +551,7 @@ func (s *RestSuite) TestAnExitEndsTheCloudAndClosesItsAreaOnStatuses() {
 		}
 	}
 	s.Require().NotEmpty(fog.ID, "alice is offered Fog Cloud out of a fight")
-	_, err = s.mgr.Cast(ctx, &session.CastInput{Session: testSession, Member: "alice", DeclarationID: fog.ID, Cell: &spatial.Position{X: 5, Y: 5}})
+	_, err = s.mgr.Cast(ctx, &session.CastInput{Session: testSession, Member: "alice", DeclarationID: fog.ID, Cell: &spatial.Position{X: 2, Y: 1}})
 	s.Require().NoError(err)
 	s.Require().Len(s.sessions.byID[testSession].Places, 1, "control: the cloud's place stands")
 	areas, err := s.mgr.Areas(ctx, &session.ViewInput{Session: testSession, Member: "bob"})
@@ -545,4 +568,20 @@ func (s *RestSuite) TestAnExitEndsTheCloudAndClosesItsAreaOnStatuses() {
 	areas, err = s.mgr.Areas(ctx, &session.ViewInput{Session: testSession, Member: "bob"})
 	s.Require().NoError(err)
 	s.Empty(areas, "and its area closed for bob")
+	s.Equal([]string{string(status.ReasonDeparted)}, s.cloudEndsTold("bob"), "bob, in the cloud, is told it ended as she left")
+}
+
+// TestAFightsEndEndsTheCloudAndToldItOnStatuses: the cloud lasts only the
+// fight it was cast in. The cleric casts it over herself, the fight is
+// dissolved, and the cloud's place closes; its area ends, told to her as
+// the fight's end.
+func (s *CastSuite) TestAFightsEndEndsTheCloudAndToldItOnStatuses() {
+	s.liveFromLaunch()
+	s.scene(s.tempestSheet(), 20)
+	s.fogAt(spatial.Position{X: 2, Y: 1})
+	_, err := s.mgr.Dissolve(context.Background(), &session.DissolveInput{Session: "sess", Member: "cleric", Cause: session.ByDecision()})
+	s.Require().NoError(err)
+	s.assertNoFogPlace()
+	s.areaEnd = string(status.ReasonFightEnded)
+	s.firstSeqOf("cleric", s.from, encounter.BeatActivationResult, s.areaEndedFor("cleric"))
 }
