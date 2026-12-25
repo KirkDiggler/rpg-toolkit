@@ -9,7 +9,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -30,12 +29,8 @@ func (s *nextTurnScene) dodge(member string) {
 // dodging reports whether member's saved sheet holds Dodging.
 func (s *nextTurnScene) dodging(member string) bool {
 	s.t.Helper()
-	if held := heldOf(s.t, s.mgr, s.run, member); held.Statuses {
-		return rowOf(held.Rows, refs.Conditions.Dodging().ID)
-	}
-	held, err := conditions.HoldsRef(storedSheet(s.t, s.chars, member).Conditions, refs.Conditions.Dodging())
-	require.NoError(s.t, err)
-	return held
+	held := heldOf(s.t, s.mgr, s.run, member)
+	return rowOf(held.Rows, refs.Conditions.Dodging().ID)
 }
 
 // D1, beside R1: taken outside a fight, Dodging ends at the next world

@@ -22,7 +22,6 @@ func TestALiveThingsKeptStatusIsToldOnceAndEndsOnItsCount(t *testing.T) {
 		[]string{"    name: Bull's strength\n", "    name: Bull's strength\n    kept_by: giver\n"}, fighter("alice", 40))
 	holdNoConditions(s.chars, s.sess, s.run)
 	s.givenBy("alice", "give-quick-tonic")
-	require.True(t, heldOf(t, s.mgr, s.run, "alice").Statuses, "precondition: alice is read from her statuses")
 
 	s.activate("alice", s.rowsNamed("alice", quickTonicRow)[0].ID)
 

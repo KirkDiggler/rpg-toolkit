@@ -28,7 +28,6 @@ func TestALiveThingsGivingIsToldToWhoSeesTheHolderAndNotToWhoDoesNot(t *testing.
 	}})
 	require.NoError(t, err, "carol walks behind the corner wall")
 	s.activate("carol", s.rowsNamed("carol", quickTonicRow)[0].ID)
-	require.True(t, heldOf(t, s.mgr, s.run, "carol").Statuses, "precondition: carol is read from her statuses")
 	require.Equal(t, []given{{Holder: "carol", Name: bullsName}}, s.toldGiven("carol"), "carol is told her own")
 
 	s.say("alice", "guard-1", "drink-me")

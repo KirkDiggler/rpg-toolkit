@@ -11,7 +11,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -155,28 +154,7 @@ func (c *freeRoamCastle) heldRows(member string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if held.Statuses {
-		return titled(held.Rows, heldName), nil
-	}
-	stored, err := c.characters.GetCharacter(context.Background(), member)
-	if err != nil {
-		return 0, err
-	}
-	loaded, err := character.Load(context.Background(), stored)
-	if err != nil {
-		return 0, err
-	}
-	view, err := loaded.StatusView(&character.StatusViewInput{})
-	if err != nil {
-		return 0, err
-	}
-	n := 0
-	for _, condition := range view.View.Conditions {
-		if condition.Name == heldName {
-			n++
-		}
-	}
-	return n, nil
+	return titled(held.Rows, heldName), nil
 }
 
 // attackRowFor is member's Attack row id with target among its candidates.

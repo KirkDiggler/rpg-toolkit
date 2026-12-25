@@ -69,20 +69,16 @@ func givenEnding(id string) ending {
 // holder is read through its conditions, the root's while through its statuses.
 func (e ending) reason(t testing.TB, mgr *session.Manager, run, holder string) string {
 	t.Helper()
-	if heldOf(t, mgr, run, holder).Statuses {
-		return e.word
-	}
-	return e.legacy
+	return e.word
 }
 
 // requireCount pins, on the statuses path, that the status ended by the count
 // e names: it is among the counts that lapsed when the status ended
 // ([endedCounts]). Two counts of one status lapsing at one boundary is the
 // map's known loss: the row cannot say which ended it, so either may be named.
-// On the legacy path the word itself names the count, and nothing more is read.
 func (e ending) requireCount(t testing.TB, mgr *session.Manager, encs *fakeEncounters, run, holder, statusID string) {
 	t.Helper()
-	if e.count == "" || !heldOf(t, mgr, run, holder).Statuses {
+	if e.count == "" {
 		return
 	}
 	require.Contains(t, endedCounts(t, encs, statusID), e.count,

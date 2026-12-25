@@ -109,7 +109,6 @@ func (s *CastPauseSuite) scene(sheets []*character.Data, at map[string]spatial.P
 	launched := launchScene(s.T(), mgr, sc)
 	s.Require().NotEmpty(launched.Formed, "standing in plain sight must start a fight")
 	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
-	s.Require().True(heldOf(s.T(), mgr, "sess", sheets[0].ID).Statuses, "precondition: %s is read from their statuses", sheets[0].ID)
 
 	for _, sheet := range sheets {
 		// AFTER the launch, never before: Launch writes each seated member's

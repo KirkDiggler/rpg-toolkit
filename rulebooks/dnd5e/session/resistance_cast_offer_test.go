@@ -16,7 +16,6 @@ import (
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -77,7 +76,7 @@ func (s *CastSuite) TestBaneOnAResistantTargetStopsAndAsks() {
 	s.Require().NotEmpty(row.ID)
 	s.True(row.Available)
 	s.Require().NotNil(row.Reaction)
-	s.Equal(conditions.ResistanceName, row.Reaction.Name)
+	s.Equal("Resistance", row.Reaction.Name)
 	s.Equal(status.RefOf(refs.Conditions.Resistance().ID).String(), row.Reaction.Ref, "offered by its status ref")
 	s.Equal(session.TargetNone, row.TargetKind)
 	s.Equal(session.SlotNone, row.Slot, "answering costs no reaction")

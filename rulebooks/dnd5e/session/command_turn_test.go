@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -189,22 +188,6 @@ func (s *CommandTurnSuite) commandFrom(caster, target, word string) (*session.Ca
 	return nil, nil
 }
 
-// storedConditions is one member's raw condition blobs, from wherever their
-// sheet lives.
-func (s *CommandTurnSuite) storedConditions(member string) []json.RawMessage {
-	s.T().Helper()
-	data, err := s.sessions.GetSession(context.Background(), "sess")
-	s.Require().NoError(err)
-	for _, npc := range data.NPCs {
-		if npc.ID == member {
-			return npc.Conditions
-		}
-	}
-	sheet, err := s.characters.GetCharacter(context.Background(), member)
-	s.Require().NoError(err)
-	return sheet.Conditions
-}
-
 // endTurn ends one member's turn, which is what lets the clock reach the
 // creature under the order.
 func (s *CommandTurnSuite) endTurn(member string) error {
@@ -289,55 +272,16 @@ func (s *CommandTurnSuite) viewsOf(member string) []session.MonsterView {
 }
 
 // compulsionOn decodes the compulsion a member's stored sheet is holding.
-func (s *CommandTurnSuite) compulsionOn(member string) (*conditions.CommandedConditionData, bool) {
+func (s *CommandTurnSuite) compulsionOn(member string) (*compulsion, bool) {
 	s.T().Helper()
-	if held := heldOf(s.T(), s.mgr, "sess", member); held.Statuses {
-		return commandedIn(held.Saved, member)
-	}
-	data, err := s.sessions.GetSession(context.Background(), "sess")
-	s.Require().NoError(err)
-	for _, npc := range data.NPCs {
-		if npc.ID == member {
-			found, held, decodeErr := conditions.DecodeCommanded(npc.Conditions)
-			s.Require().NoError(decodeErr)
-			return found, held
-		}
-	}
-	stored, err := s.characters.GetCharacter(context.Background(), member)
-	s.Require().NoError(err)
-	found, held, decodeErr := conditions.DecodeCommanded(stored.Conditions)
-	s.Require().NoError(decodeErr)
-	return found, held
+	return commandedIn(heldOf(s.T(), s.mgr, "sess", member).Saved, member)
 }
 
 // holdsRef reports whether a member's stored sheet carries one condition ref.
 func (s *CommandTurnSuite) holdsRef(member, ref string) bool {
 	s.T().Helper()
-	if held := heldOf(s.T(), s.mgr, "sess", member); held.Statuses {
-		return rowOf(held.Rows, statusIDOf(ref))
-	}
-	data, err := s.sessions.GetSession(context.Background(), "sess")
-	s.Require().NoError(err)
-	var stored []json.RawMessage
-	for _, npc := range data.NPCs {
-		if npc.ID == member {
-			stored = npc.Conditions
-		}
-	}
-	if stored == nil {
-		sheet, charErr := s.characters.GetCharacter(context.Background(), member)
-		s.Require().NoError(charErr)
-		stored = sheet.Conditions
-	}
-	for _, raw := range stored {
-		var peek struct {
-			Ref string `json:"ref"`
-		}
-		if json.Unmarshal(raw, &peek) == nil && peek.Ref == ref {
-			return true
-		}
-	}
-	return false
+	held := heldOf(s.T(), s.mgr, "sess", member)
+	return rowOf(held.Rows, statusIDOf(ref))
 }
 
 // TestTheWordLandsAndNothingMovesYet is acceptance 2: the cast writes the
@@ -906,18 +850,6 @@ func (s *CommandTurnSuite) TestTwoCastersCommandsBothStandAndTheFirstIsObeyed() 
 // the member: commanded statuses, else commanded conditions.
 func (s *CommandTurnSuite) commandsOn(member string) int {
 	s.T().Helper()
-	if held := heldOf(s.T(), s.mgr, "sess", member); held.Statuses {
-		return commandsIn(held.Saved)
-	}
-	commanded := 0
-	for _, raw := range s.storedConditions(member) {
-		var peek struct {
-			Ref string `json:"ref"`
-		}
-		s.Require().NoError(json.Unmarshal(raw, &peek))
-		if peek.Ref == refs.Conditions.Commanded().String() {
-			commanded++
-		}
-	}
-	return commanded
+	held := heldOf(s.T(), s.mgr, "sess", member)
+	return commandsIn(held.Saved)
 }

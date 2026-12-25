@@ -12,7 +12,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -114,28 +113,8 @@ func (s *PartyStatusSuite) held(who string) int {
 // heldRowsOf counts the Held rows a saved sheet shows: one status is one row.
 func heldRowsOf(t *testing.T, mgr *session.Manager, run string, characters *fakeCharacters, who string) int {
 	t.Helper()
-	if held := heldOf(t, mgr, run, who); held.Statuses {
-		return titled(held.Rows, "Held")
-	}
-	stored, err := characters.GetCharacter(context.Background(), who)
-	if err != nil {
-		t.Fatalf("reading %s: %v", who, err)
-	}
-	loaded, err := character.Load(context.Background(), stored)
-	if err != nil {
-		t.Fatalf("loading %s: %v", who, err)
-	}
-	view, err := loaded.StatusView(&character.StatusViewInput{})
-	if err != nil {
-		t.Fatalf("viewing %s: %v", who, err)
-	}
-	n := 0
-	for _, condition := range view.View.Conditions {
-		if condition.Name == "Held" {
-			n++
-		}
-	}
-	return n
+	held := heldOf(t, mgr, run, who)
+	return titled(held.Rows, "Held")
 }
 
 // Catches a receiver dropped, given twice, or given out of sight.

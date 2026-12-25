@@ -13,11 +13,8 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -105,32 +102,14 @@ func (s *waitingCheckBase) castRowsOf(member string) []session.Declaration {
 // cast's coordinating record, and whether she is concentrating on it. Both
 // must agree, so a half-ended cast fails here.
 func (s *waitingCheckBase) keepsTheCast() bool {
-	if held := heldOf(s.T(), s.mgr, s.session(), "cleric"); held.Statuses {
-		// On statuses the cast's record is the caster's spell_lasting
-		// status and her concentration the concentrating status, both under
-		// the cast's link.
-		lasting := slices.ContainsFunc(held.Saved, func(d status.Data) bool { return d.ID == status.SpellLastingID })
-		concentrating := slices.ContainsFunc(held.Saved, func(d status.Data) bool { return d.ID == status.ConcentratingID })
-		s.Equal(lasting, concentrating, "the cast record and the concentration stand or fall together")
-		return lasting
-	}
-	stored, err := s.characters.GetCharacter(context.Background(), "cleric")
-	s.Require().NoError(err)
-	holds := false
-	for _, raw := range stored.Conditions {
-		var peek struct {
-			Ref *core.Ref `json:"ref"`
-		}
-		if json.Unmarshal(raw, &peek) == nil && peek.Ref != nil && peek.Ref.ID == "linked-effects" {
-			holds = true
-		}
-	}
-	loaded, err := character.Load(context.Background(), stored)
-	s.Require().NoError(err)
-	view, err := loaded.Concentration()
-	s.Require().NoError(err)
-	s.Equal(holds, view.Held, "the cast record and the concentration stand or fall together")
-	return holds
+	held := heldOf(s.T(), s.mgr, s.session(), "cleric")
+	// On statuses the cast's record is the caster's spell_lasting
+	// status and her concentration the concentrating status, both under
+	// the cast's link.
+	lasting := slices.ContainsFunc(held.Saved, func(d status.Data) bool { return d.ID == status.SpellLastingID })
+	concentrating := slices.ContainsFunc(held.Saved, func(d status.Data) bool { return d.ID == status.ConcentratingID })
+	s.Equal(lasting, concentrating, "the cast record and the concentration stand or fall together")
+	return lasting
 }
 
 // theClericActs is a command that binds the cleric's own sheet.

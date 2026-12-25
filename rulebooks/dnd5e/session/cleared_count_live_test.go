@@ -20,7 +20,6 @@ func TestALiveDrunkEndedOnItsRoundsLeavesNoAfterGivenCountArmed(t *testing.T) {
 	s := launchCoffeeRounds(t, afterCoffee+halfCoffee, 6)
 	holdNoConditions(s.chars, s.sess, s.run)
 	s.givenBy("alice", "drink-ale", "drink-coffee")
-	require.True(t, heldOf(t, s.mgr, s.run, "alice").Statuses, "precondition: alice is read from her statuses")
 	drunkCounts := func() int {
 		n := 0
 		for _, lapse := range s.encs.byID[s.run].Lapses {

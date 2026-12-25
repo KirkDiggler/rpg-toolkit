@@ -68,7 +68,6 @@ func (s *ConditionsTestSuite) launch() {
 	// alice is put back mid-rage after it, as the suite's subject needs.
 	s.characters.byID["alice"] = withFreeStatuses(ragingDwarfOnStatuses("alice"))
 	lookAgainOnStatuses(s.T(), s.mgr, s.characters, s.sessions, "sess")
-	s.Require().True(heldOf(s.T(), s.mgr, "sess", "alice").Statuses, "precondition: alice is read from her statuses")
 }
 
 func (s *ConditionsTestSuite) SetupSubTest() { s.SetupTest() }

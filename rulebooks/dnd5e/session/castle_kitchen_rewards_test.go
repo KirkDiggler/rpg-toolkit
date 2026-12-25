@@ -203,27 +203,12 @@ func (c *freeRoamCastle) kitchenSheet(member string) (kitchenSheet, error) {
 		return kitchenSheet{}, err
 	}
 	loaded.ReadStatusesIn(game)
-	view, err := loaded.StatusView(&character.StatusViewInput{})
-	if err != nil {
-		return kitchenSheet{}, err
-	}
 	out := kitchenSheet{hitPoints: loaded.GetHitPoints(), maximum: loaded.GetMaxHitPoints(), storedMaximum: stored.MaxHitPoints}
 	held, err := c.mgr.HeldForTest(context.Background(), "sess", member)
 	if err != nil {
 		return kitchenSheet{}, err
 	}
-	if held.Statuses {
-		out.warmed, out.feasted = titled(held.Rows, warmedUpName), titled(held.Rows, feastedName)
-	} else {
-		for _, condition := range view.View.Conditions {
-			switch condition.Name {
-			case warmedUpName:
-				out.warmed++
-			case feastedName:
-				out.feasted++
-			}
-		}
-	}
+	out.warmed, out.feasted = titled(held.Rows, warmedUpName), titled(held.Rows, feastedName)
 	initiative, err := loaded.Initiative()
 	if err != nil {
 		return kitchenSheet{}, err

@@ -11,11 +11,9 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
@@ -29,27 +27,10 @@ import (
 // reads her statuses ([heldOf]), else as conditions.
 func (s *waitingCheckBase) holdOffers(id string, which ...string) {
 	ctx := context.Background()
-	statuses := heldOf(s.T(), s.mgr, s.session(), id).Statuses
 	stored, err := s.characters.GetCharacter(ctx, id)
 	s.Require().NoError(err)
 	for _, w := range which {
-		if statuses {
-			stored.Statuses = append(stored.Statuses, offeredDie(w)...)
-			continue
-		}
-		var raw json.RawMessage
-		switch w {
-		case "guided":
-			c, cerr := conditions.NewGuidedCondition(conditions.NewGuidedConditionInput{
-				MemberID: id, SourceID: "cleric-1", SourceRef: refs.Spells.Guidance(),
-			})
-			s.Require().NoError(cerr)
-			raw, err = c.ToJSON()
-		case "inspired":
-			raw, err = conditions.NewInspiredCondition(id, "bard-1", conditions.InspiredDie).ToJSON()
-		}
-		s.Require().NoError(err)
-		stored.Conditions = append(stored.Conditions, raw)
+		stored.Statuses = append(stored.Statuses, offeredDie(w)...)
 	}
 	s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
 }
@@ -64,20 +45,8 @@ func (s *waitingCheckBase) session() string {
 
 // holds reads whether a member's stored sheet still carries one condition.
 func (s *waitingCheckBase) holds(id string, ref *core.Ref) bool {
-	if held := heldOf(s.T(), s.mgr, s.session(), id); held.Statuses {
-		return rowOf(held.Rows, ref.ID)
-	}
-	stored, err := s.characters.GetCharacter(context.Background(), id)
-	s.Require().NoError(err)
-	for _, raw := range stored.Conditions {
-		var peek struct {
-			Ref *core.Ref `json:"ref"`
-		}
-		if json.Unmarshal(raw, &peek) == nil && peek.Ref != nil && peek.Ref.ID == ref.ID {
-			return true
-		}
-	}
-	return false
+	held := heldOf(s.T(), s.mgr, s.session(), id)
+	return rowOf(held.Rows, ref.ID)
 }
 
 // asked is the offer the member's open question is about, by name; empty when
@@ -298,7 +267,7 @@ func offeredDie(which string) []status.Data {
 	case "guided":
 		return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Guided().ID, With: map[string]any{status.GiverHole: "cleric-1"}})
 	case "inspired":
-		return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Inspired().ID, With: map[string]any{status.GiverHole: "bard-1", "die": conditions.InspiredDie}})
+		return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Inspired().ID, With: map[string]any{status.GiverHole: "bard-1", "die": "1d6"}})
 	}
 	panic("no offered die " + which)
 }

@@ -79,7 +79,6 @@ func (s *RestSuite) launch(sc scene, clock []string, alice, bob *character.Data,
 	s.characters.byID[alice.ID] = alice
 	s.characters.byID[bob.ID] = bob
 	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, testSession)
-	s.Require().True(heldOf(s.T(), mgr, testSession, alice.ID).Statuses, "precondition: %s is read from their statuses", alice.ID)
 	s.encounters.byID[testSession].SightAreas = append(s.encounters.byID[testSession].SightAreas, areas...)
 	s.stream.published = nil
 	s.marks = map[string]uint64{}

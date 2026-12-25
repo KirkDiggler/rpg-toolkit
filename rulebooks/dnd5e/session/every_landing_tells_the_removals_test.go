@@ -52,20 +52,12 @@ func removalsInStory(t *testing.T, s *runWalkScene, member string, afterSeq uint
 // sheet holds.
 func (s *runWalkScene) linkedHeld(id string) int {
 	s.t.Helper()
-	if held := heldOf(s.t, s.mgr, "sess", id); held.Statuses {
-		// On statuses a linked giving's piece is the status saved under
-		// its link.
-		n := 0
-		for _, saved := range held.Saved {
-			if saved.Link != "" {
-				n++
-			}
-		}
-		return n
-	}
+	held := heldOf(s.t, s.mgr, "sess", id)
+	// On statuses a linked giving's piece is the status saved under
+	// its link.
 	n := 0
-	for _, c := range s.sheet(id).Conditions {
-		if strings.Contains(string(c), "linked-effects") {
+	for _, saved := range held.Saved {
+		if saved.Link != "" {
 			n++
 		}
 	}
@@ -84,14 +76,13 @@ func withTheLines(text, statuses, line string) string {
 // Elusive is told as ending, in the one system the holder is read in: Elusive,
 // ended by the giving of disengaging; and over statuses, ruled kept, the
 // Disengaging the creature gave itself expiring at its turn's end, told with
-// the word "expired" (the legacy path tells no such ending).
+// the word "expired".
 func drivenDisengageEndings(t *testing.T, mgr *session.Manager, run, holder string) []removalTold {
 	t.Helper()
-	told := []removalTold{{Holder: holder, Name: "Elusive", Reason: givenEnding("disengaging").reason(t, mgr, run, holder)}}
-	if heldOf(t, mgr, run, holder).Statuses {
-		told = append(told, removalTold{Holder: holder, Name: "Disengaging", Reason: string(status.ReasonExpired)})
+	return []removalTold{
+		{Holder: holder, Name: "Elusive", Reason: givenEnding("disengaging").reason(t, mgr, run, holder)},
+		{Holder: holder, Name: "Disengaging", Reason: string(status.ReasonExpired)},
 	}
-	return told
 }
 
 // A driven Disengage ends a status its creature holds: the removal its

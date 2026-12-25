@@ -15,7 +15,6 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
@@ -217,7 +216,7 @@ func (s *ConcentrationBreakSuite) TestTheBreakBeatSaysWhoWhatAndWhy() {
 		Spell:  session.SpellRef{Ref: heldSpellRef.String(), Name: heldSpellName},
 		// The rulebook's own word for a failed check after damage, crossing
 		// unchanged.
-		Reason: conditions.ConcentrationEndedDamage,
+		Reason: "damage",
 	}, body)
 }
 

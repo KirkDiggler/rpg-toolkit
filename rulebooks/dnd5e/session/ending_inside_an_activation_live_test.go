@@ -22,7 +22,6 @@ func TestALiveEndingInsideAnActivationIsToldToTheActivationsAudience(t *testing.
 	s.hideBehindTheCornerWall("carol")
 	s.say("alice", "guard-1", "wary-me")
 	require.Equal(t, 1, s.holds("alice", "Wary"), "alice holds Wary")
-	require.True(t, heldOf(t, s.mgr, s.run, "alice").Statuses, "precondition: alice is read from her statuses")
 	marks := map[string]uint64{}
 	for _, who := range []string{"alice", "bob", "carol"} {
 		marks[who] = s.storyMark(who)

@@ -81,7 +81,6 @@ func launchActivationEventScene(
 	launchScene(t, mgr, sc)
 	lookAgainLive(t, mgr, es.characters, es.sessions, "sess")
 	lookAgainOnStatuses(t, mgr, es.characters, es.sessions, "sess")
-	require.True(t, heldOf(t, mgr, "sess", alice.ID).Statuses, "precondition: %s is read from their statuses", alice.ID)
 
 	turn, err := mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)

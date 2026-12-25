@@ -21,7 +21,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/play/intel"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
@@ -36,7 +35,7 @@ import (
 func inspiredStatus() []status.Data {
 	return session.GivenStatusesForTest(classes.StatusRef{
 		ID:   refs.Conditions.Inspired().ID,
-		With: map[string]any{status.GiverHole: "bard-1", "die": conditions.InspiredDie},
+		With: map[string]any{status.GiverHole: "bard-1", "die": "1d6"},
 	})
 }
 

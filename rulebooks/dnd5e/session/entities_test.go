@@ -44,7 +44,6 @@ func (s *EntitiesTestSuite) SetupTest() {
 
 	launchScene(s.T(), mgr, hexWorld())
 	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
-	s.Require().True(heldOf(s.T(), mgr, "sess", "alice").Statuses, "precondition: alice is read from her statuses")
 }
 
 func (s *EntitiesTestSuite) SetupSubTest() { s.SetupTest() }

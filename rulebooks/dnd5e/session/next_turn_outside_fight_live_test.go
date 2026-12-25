@@ -20,7 +20,6 @@ func TestALiveDodgeOutsideAFightStartsItsCountAndOneWaitEndsIt(t *testing.T) {
 	s := launchNextTurnScene(t)
 	holdNoConditions(s.chars, s.sess, s.run)
 	s.dodge("alice")
-	require.True(t, heldOf(t, s.mgr, s.run, "alice").Statuses, "precondition: alice is read from her statuses")
 	require.True(t, s.dodging("alice"))
 	require.Len(t, s.encs.byID[s.run].Lapses, 1, "outside a fight the count is started")
 	s.wait("alice")
@@ -34,7 +33,6 @@ func TestALiveDodgeInAFightStartsNoCount(t *testing.T) {
 	s.endTurn("alice")
 	require.Equal(t, "bob", s.turn().Active)
 	s.dodge("bob")
-	require.True(t, heldOf(t, s.mgr, s.run, "bob").Statuses, "precondition: bob is read from his statuses")
 	require.True(t, s.dodging("bob"))
 	require.Empty(t, s.encs.byID[s.run].Lapses, "in a fight's turn order the count starts nothing")
 }

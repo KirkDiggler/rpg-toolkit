@@ -14,7 +14,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -237,51 +236,24 @@ func (s keptRun) keeperLinks(t *testing.T, keeper string) []keptLinks {
 	// status ([status.KeptSuffix]), and the giving's pieces are every other
 	// member's status of the same id saved under the same link (the
 	// keeper's own concentration shares the link and is not a piece).
-	if held := heldOf(t, s.mgr, "sess", keeper); held.Statuses {
-		var apps []keptLinks
-		for _, record := range held.Saved {
-			if !strings.HasSuffix(record.ID, status.KeptSuffix) {
-				continue
-			}
-			app := keptLinks{id: record.Link}
-			given := strings.TrimSuffix(record.ID, status.KeptSuffix)
-			for _, member := range s.membersForTest() {
-				for _, piece := range heldOf(t, s.mgr, "sess", member).Saved {
-					if piece.Link == record.Link && piece.ID == given {
-						app.children = append(app.children, member)
-					}
-				}
-			}
-			apps = append(apps, app)
-		}
-		return apps
-	}
+	held := heldOf(t, s.mgr, "sess", keeper)
 	var apps []keptLinks
-	for _, npc := range s.sessions.byID["sess"].NPCs {
-		if npc.ID != keeper {
+	for _, record := range held.Saved {
+		if !strings.HasSuffix(record.ID, status.KeptSuffix) {
 			continue
 		}
-		for _, blob := range npc.Conditions {
-			held, err := conditions.LoadJSON(blob)
-			require.NoError(t, err)
-			linked, ok := held.(*conditions.LinkedCondition)
-			if !ok {
-				continue
+		app := keptLinks{id: record.Link}
+		given := strings.TrimSuffix(record.ID, status.KeptSuffix)
+		for _, member := range s.membersForTest() {
+			for _, piece := range heldOf(t, s.mgr, "sess", member).Saved {
+				if piece.Link == record.Link && piece.ID == given {
+					app.children = append(app.children, member)
+				}
 			}
-			info := linked.LinkedApplicationInfo()
-			if info.Role != conditions.LinkedCoordinator {
-				continue
-			}
-			app := keptLinks{id: info.ID}
-			for _, child := range info.Members {
-				app.children = append(app.children, child.Address.MemberID)
-			}
-			apps = append(apps, app)
 		}
-		return apps
+		apps = append(apps, app)
 	}
-	t.Fatalf("missing saved keeper %s", keeper)
-	return nil
+	return apps
 }
 
 // repeatHall has the three readers in two rooms. Through the open door the

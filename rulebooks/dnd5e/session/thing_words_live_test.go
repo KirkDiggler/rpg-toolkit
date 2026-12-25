@@ -19,7 +19,6 @@ func TestALiveThingsStatusShowsItsWordsAndAStartOverShowsThemAgain(t *testing.T)
 	s := launchOverScene(t, true, fighter("alice", 40), fighter("bob", 40))
 	holdNoConditions(s.chars, s.sess, s.run)
 	s.givenBy("alice", "give-bulls-tonic", "give-bulls-tonic-again")
-	require.True(t, heldOf(t, s.mgr, s.run, "alice").Statuses, "precondition: alice is read from her statuses")
 
 	s.activate("alice", s.rowsNamed("alice", overTonicRow)[0].ID)
 	require.Equal(t, 1, s.holds("alice", bullsName), "the first tonic gave it")

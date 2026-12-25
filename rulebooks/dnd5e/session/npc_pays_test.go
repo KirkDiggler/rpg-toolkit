@@ -17,7 +17,6 @@ import (
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -141,18 +140,7 @@ func (f *npcPaysFixture) disengaging(t *testing.T, id string) int {
 	t.Helper()
 	reads, err := f.mgr.heldIn(context.Background(), f.scope.data, id)
 	require.NoError(t, err)
-	if reads.Statuses {
-		return disengagingStatuses(reads.Saved)
-	}
-	held, err := conditions.HeldAddresses(id, f.sheet(t, id).Conditions)
-	require.NoError(t, err)
-	count := 0
-	for _, address := range held {
-		if address.ConditionRef == refs.Conditions.Disengaging().String() {
-			count++
-		}
-	}
-	return count
+	return disengagingStatuses(reads.Saved)
 }
 
 // Test 3: a Disengage spends the bonus action on the stored sheet, seats the

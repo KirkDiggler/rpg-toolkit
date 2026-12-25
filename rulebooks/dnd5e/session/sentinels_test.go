@@ -513,7 +513,7 @@ func (s *SentinelSuite) armedDuel(chars *fakeCharacters) *session.Manager {
 	lookAgainLive(s.T(), mgr, chars, sessions, "sess")
 	for _, id := range []string{"alice", "bob"} {
 		if sheet, ok := stored[id]; ok {
-			chars.byID[id] = withoutFreeReactions(sheet)
+			chars.byID[id] = sheet
 		} else {
 			delete(chars.byID, id)
 		}

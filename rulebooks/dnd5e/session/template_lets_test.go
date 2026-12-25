@@ -14,7 +14,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec/readback"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
 
@@ -115,7 +114,7 @@ func TestALieutenantIsLaunchedHoldingSecondWindAndItsCount(t *testing.T) {
 func TestTheRulesDescribeTheLieutenantsAbilityFromHisStoredSheet(t *testing.T) {
 	sheet := launchedLieutenant(t).sheet("lieutenant")
 
-	loaded, err := monstertraits.LoadMonster(context.Background(), sheet)
+	loaded, err := monster.Load(context.Background(), sheet)
 	require.NoError(t, err)
 	require.Equal(t, []string{"second-wind"}, loaded.Grants())
 	out, err := loaded.GrantedAbility(&monster.GrantedAbilityInput{Grant: "second-wind"})

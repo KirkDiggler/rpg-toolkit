@@ -43,7 +43,6 @@ func originOf(t *testing.T, saved []status.Data, id string) status.Origin {
 func rowFrom(t *testing.T, mgr *session.Manager, run, member, title string) string {
 	t.Helper()
 	read := heldOf(t, mgr, run, member)
-	require.True(t, read.Statuses, "%s is read from her statuses", member)
 	for _, row := range read.Rows {
 		if row.Title == title {
 			return row.From
@@ -116,7 +115,6 @@ func rageGiving(t *testing.T) *activationEventScene {
 func tableGiving(t *testing.T) *tableScene {
 	t.Helper()
 	s := contestSceneOf(t, contestSite("tipsy", tipsyChanges))
-	require.True(t, heldOf(t, s.mgr, "sess", "alice").Statuses, "precondition: alice is read from her statuses")
 	_, err := s.play("alice", contestMove, 1)
 	require.NoError(t, err)
 	return s

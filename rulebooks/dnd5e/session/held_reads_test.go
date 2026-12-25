@@ -15,7 +15,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -77,10 +76,7 @@ func statusIDOf(ref string) string {
 // named and a status's own rounds are the count called "rounds".
 func ownCountName(t testing.TB, mgr *session.Manager, run, member string) string {
 	t.Helper()
-	if heldOf(t, mgr, run, member).Statuses {
-		return status.CountRounds
-	}
-	return ""
+	return status.CountRounds
 }
 
 // domainReaction is what a cleric's domain gives at creation beyond what
@@ -100,21 +96,27 @@ func domainReaction(t testing.TB, domain classes.Subclass, wisdom int) []status.
 	})
 }
 
-// commandedIn is Command's compulsion among the statuses member holds, as
-// [conditions.DecodeCommanded] reads it from conditions: the first commanded
-// status given, its word and its giver as the status was given them
-// (spells.CommandWordParameter and [status.GiverHole]), its turns left.
-func commandedIn(saved []status.Data, member string) (*conditions.CommandedConditionData, bool) {
+// compulsion is Command's order as a member holds it: whom it holds, who
+// spoke the word, the word, and its turns left.
+type compulsion struct {
+	MemberID     string
+	CasterID     string
+	Word         string
+	TurnEndsLeft int
+}
+
+// commandedIn is Command's compulsion among the statuses member holds: the
+// first commanded status given, its word and its giver as the status was
+// given them (spells.CommandWordParameter and [status.GiverHole]), its turns
+// left.
+func commandedIn(saved []status.Data, member string) (*compulsion, bool) {
 	for _, d := range saved {
 		if d.ID != refs.Conditions.Commanded().ID {
 			continue
 		}
 		word, _ := d.With[spells.CommandWordParameter].(string)
 		giver, _ := d.With[status.GiverHole].(string)
-		return &conditions.CommandedConditionData{
-			Ref: refs.Conditions.Commanded(), MemberID: member, CasterID: giver, Word: word,
-			TurnEndsLeft: d.Have["turns"],
-		}, true
+		return &compulsion{MemberID: member, CasterID: giver, Word: word, TurnEndsLeft: d.Have["turns"]}, true
 	}
 	return nil, false
 }
@@ -177,7 +179,7 @@ func lookAgainLive(t testing.TB, mgr *session.Manager, chars *fakeCharacters, se
 	require.NoError(t, err, "the run's world loads")
 	for _, member := range world.ToData().Members {
 		if _, sheet := chars.byID[string(member.ID)]; sheet {
-			require.True(t, heldOf(t, mgr, run, string(member.ID)).Statuses, "precondition: %s is read from their statuses", member.ID)
+			heldOf(t, mgr, run, string(member.ID)) // fails unless read from statuses
 		}
 	}
 }
@@ -227,7 +229,20 @@ func requireReadOnStatuses(t testing.TB, mgr *session.Manager, chars *fakeCharac
 	require.NoError(t, err, "the run's world loads")
 	for _, member := range world.ToData().Members {
 		if _, sheet := chars.byID[string(member.ID)]; sheet {
-			require.True(t, heldOf(t, mgr, run, string(member.ID)).Statuses, "precondition: %s is read from their statuses", member.ID)
+			heldOf(t, mgr, run, string(member.ID)) // fails unless read from statuses
 		}
 	}
+}
+
+// rulebookStatus is the rulebook's status of id ([status.Rulebook]): the
+// title and detail a row or a description names it by.
+func rulebookStatus(t testing.TB, id string) status.Status {
+	t.Helper()
+	for _, st := range status.Rulebook() {
+		if st.Name == id {
+			return st
+		}
+	}
+	t.Fatalf("the rulebook has no status %q", id)
+	return status.Status{}
 }

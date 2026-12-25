@@ -19,7 +19,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
@@ -180,27 +179,6 @@ func withFreeStatuses(c *character.Data) *character.Data {
 		if !slices.ContainsFunc(c.Statuses, func(d status.Data) bool { return d.ID == free.ID }) {
 			c.Statuses = append(c.Statuses, free)
 		}
-	}
-	return c
-}
-
-// withoutFreeReactions takes the free reactions' condition blobs off a sheet, so a
-// sheet put back after a re-look on statuses holds no condition but what its
-// test wrote on purpose.
-func withoutFreeReactions(c *character.Data) *character.Data {
-	free := map[string]bool{}
-	for _, reaction := range conditions.FreeReactions(c.ID) {
-		blob, err := reaction.ToJSON()
-		if err != nil {
-			panic(err)
-		}
-		free[string(blob)] = true
-	}
-	c.Conditions = slices.DeleteFunc(slices.Clone(c.Conditions), func(held json.RawMessage) bool {
-		return free[string(held)]
-	})
-	if len(c.Conditions) == 0 {
-		c.Conditions = nil
 	}
 	return c
 }

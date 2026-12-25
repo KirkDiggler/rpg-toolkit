@@ -93,7 +93,6 @@ func launchSleepScene(
 	_, err = mgr.PlaceNPC(ctx, &session.PlaceNPCInput{Session: "sess", Member: "vendor", NPC: merchantData(), Position: hexCell(4, 2)})
 	require.NoError(t, err)
 	lookAgainOnStatuses(t, mgr, chars, sessions, "sess")
-	require.True(t, heldOf(t, mgr, "sess", actor.ID).Statuses, "precondition: %s is read from their statuses", actor.ID)
 	if fight {
 		authorTurnClock(t, encounters, "sess", []string{"alice", "cleric"}, 0)
 	}

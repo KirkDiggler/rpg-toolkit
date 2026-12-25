@@ -18,7 +18,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -148,7 +147,7 @@ func (s *GuidedUnlockSuite) TestTheDockOffersTheGuidanceRow() {
 	s.Require().NotEmpty(row.ID)
 	s.True(row.Available)
 	s.Require().NotNil(row.Reaction)
-	s.Equal(conditions.GuidedName, row.Reaction.Name, "the server authors the label")
+	s.Equal("Guidance", row.Reaction.Name, "the server authors the label")
 	s.Equal(status.RefOf(refs.Conditions.Guided().ID).String(), row.Reaction.Ref)
 	s.Equal(session.TargetNone, row.TargetKind, "there is no step and nobody to aim at")
 	s.Empty(row.Candidates)
@@ -223,7 +222,7 @@ func (s *GuidedUnlockSuite) TestTheWindowSurvivesAReload() {
 
 	row := s.reactRow(restarted, "alice")
 	s.Require().NotEmpty(row.ID, "the question is still being asked")
-	s.Equal(conditions.GuidedName, row.Reaction.Name)
+	s.Equal("Guidance", row.Reaction.Name)
 
 	_, err = restarted.React(context.Background(), &session.ReactInput{
 		Session: "sess", Member: "alice", DeclarationID: row.ID, Answer: session.Take(""),

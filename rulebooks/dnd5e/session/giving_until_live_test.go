@@ -38,7 +38,6 @@ func TestALiveStatusGivenByTwoLinesEndsOnEachGivingsOwnCount(t *testing.T) {
 	require.NoError(t, s.speak(), "alice is given Held for two rounds")
 	_, err := s.mgr.Speak(context.Background(), &session.SpeakInput{Session: "sess", Member: "bob", Target: "cook", OptionID: "hold-long"})
 	require.NoError(t, err, "bob is given Held for four")
-	require.True(t, heldOf(t, s.mgr, "sess", "alice").Statuses, "precondition: alice is read from her statuses")
 	require.Equal(t, 1, s.held(t, "alice"))
 	require.Equal(t, 1, s.held(t, "bob"))
 
@@ -62,7 +61,6 @@ func TestALiveGivingThatStartsOverStartsItsCountOver(t *testing.T) {
 			s := launchKeptRunWith(t, true, session.Pass{}, tc.definition, tc.receiver, 2)
 			holdNoConditions(s.characters, s.sessions, "sess")
 			require.NoError(t, s.speak())
-			require.True(t, heldOf(t, s.mgr, "sess", "alice").Statuses, "precondition: alice is read from her statuses")
 			require.NoError(t, s.wait())
 			require.Equal(t, 1, s.held(t, "alice"), "one round of two")
 

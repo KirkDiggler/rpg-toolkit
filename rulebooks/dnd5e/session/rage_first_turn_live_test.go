@@ -54,7 +54,6 @@ func TestALiveRagesFirstTurnProgressSurvivesTheSaveAndReload(t *testing.T) {
 	barbarian.WeaponProficiencies = []proficiencies.Weapon{proficiencies.WeaponSimple, proficiencies.WeaponMartial}
 	s.cave(barbarian)
 	holdNoConditions(s.characters, s.sessions, erSession)
-	s.Require().True(heldOf(t, s.mgr, erSession, "alice").Statuses, "precondition: alice is read from her statuses")
 
 	rage := activationFor(t, s.afford("alice").Declarations, refs.Features.Rage().String())
 	_, err := s.mgr.Activate(s.ctx, &session.ActivateInput{Session: erSession, Member: "alice", DeclarationID: rage.ID})

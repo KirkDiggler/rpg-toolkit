@@ -5,7 +5,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"testing"
@@ -16,7 +15,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
@@ -234,7 +232,6 @@ func (s *CastSuite) build(
 	})
 	s.Require().NotEmpty(launched.Formed, "standing in plain sight must start a fight")
 	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
-	s.Require().True(heldOf(s.T(), mgr, "sess", bard.ID).Statuses, "precondition: %s is read from their statuses", bard.ID)
 
 	turn, err := mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: bard.ID})
 	s.Require().NoError(err)
@@ -1350,28 +1347,11 @@ func (s *CastSuite) TestTheShoveReachesTheClientAsATypedResult() {
 }
 
 // skeletonCompulsion is Command's compulsion on the skeleton as the session
-// reads the skeleton: its commanded status, else its commanded condition.
-func (s *CastSuite) skeletonCompulsion() (*conditions.CommandedConditionData, bool, error) {
+// reads the skeleton: its commanded status.
+func (s *CastSuite) skeletonCompulsion() (*compulsion, bool, error) {
 	s.T().Helper()
-	if held := heldOf(s.T(), s.mgr, "sess", "skeleton"); held.Statuses {
-		found, ok := commandedIn(held.Saved, "skeleton")
-		return found, ok, nil
-	}
-	return conditions.DecodeCommanded(s.storedSkeletonConditions())
-}
-
-// storedSkeletonConditions reads the NPC's condition blobs back out of the
-// session record — what the repository actually holds after the verb returned,
-// rather than what a beat said had happened.
-func (s *CastSuite) storedSkeletonConditions() []json.RawMessage {
-	s.T().Helper()
-	for _, npc := range s.sessions.byID["sess"].NPCs {
-		if npc.ID == "skeleton" {
-			return npc.Conditions
-		}
-	}
-	s.FailNow("no skeleton in the record")
-	return nil
+	found, ok := commandedIn(heldOf(s.T(), s.mgr, "sess", "skeleton").Saved, "skeleton")
+	return found, ok, nil
 }
 
 // TestCommandIsOneRowCarryingItsThreeWords is the shape §3 of the design chose

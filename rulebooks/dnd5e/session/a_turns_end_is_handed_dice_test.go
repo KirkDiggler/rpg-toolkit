@@ -73,7 +73,6 @@ func launchTurnsEndScene(t *testing.T, driver session.TurnDriver, sharing encoun
 	})
 	require.NoError(t, err)
 	lookAgainOnStatuses(t, s.mgr, s.chars, s.sess, s.run)
-	require.True(t, heldOf(t, s.mgr, s.run, party[0]).Statuses, "precondition: %s is read from their statuses", party[0])
 	return s
 }
 

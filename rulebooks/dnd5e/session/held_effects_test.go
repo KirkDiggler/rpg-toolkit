@@ -92,7 +92,7 @@ func (s *EffectRowsSuite) TestCandidateCarriesFaerieFireHeldRow() {
 	s.Equal([]session.EffectRow{{
 		ID:            "target:" + refs.Conditions.FaerieFire().String() + "@" + erAlly,
 		Ref:           refs.Conditions.FaerieFire().String(),
-		Name:          conditions.FaerieFireName,
+		Name:          "Faerie Fire",
 		SourceID:      erAlly,
 		Description:   display.Detail,
 		State:         session.EffectApplies,

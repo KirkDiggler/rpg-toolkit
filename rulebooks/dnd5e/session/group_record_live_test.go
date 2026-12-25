@@ -28,7 +28,6 @@ func TestALiveGroupsRecordIsNeitherListedAsHeldNorToldAsEnded(t *testing.T) {
 	s.say("alice", "guard-1", "tune-me")
 
 	held := heldOf(t, s.mgr, s.run, "alice")
-	require.True(t, held.Statuses, "precondition: alice is read from her statuses")
 	group := ""
 	for _, d := range held.Saved {
 		if _, ok := status.GroupOf(d.ID); ok {

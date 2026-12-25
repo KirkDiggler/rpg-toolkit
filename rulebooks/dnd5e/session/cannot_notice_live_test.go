@@ -32,7 +32,6 @@ func TestALiveUnnoticingPlayerHasNoPassiveAndNoSight(t *testing.T) {
 	require.Positive(t, sight, "positive control: she sees before the line")
 
 	require.NoError(t, s.say("alice", "guard", "dull-me"))
-	require.True(t, heldOf(t, s.mgr, "sess", "alice").Statuses, "precondition: alice is read from her statuses")
 
 	after, err := session.SheetFactsForTest(ctx, s.mgr, "sess", "alice")
 	require.NoError(t, err)

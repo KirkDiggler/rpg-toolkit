@@ -5,7 +5,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -46,22 +45,12 @@ func storedSheet(t *testing.T, chars *fakeCharacters, id string) *character.Data
 
 func storedConditionRefs(t *testing.T, mgr *session.Manager, run string, chars *fakeCharacters, id string) []string {
 	t.Helper()
-	if held := heldOf(t, mgr, run, id); held.Statuses {
-		// On statuses a rulebook condition is the status of its own id
-		// (statusIDOf), so each held status answers as that condition's ref.
-		out := make([]string, 0, len(held.Saved))
-		for _, saved := range held.Saved {
-			out = append(out, (&core.Ref{Module: refs.Module, Type: refs.TypeConditions, ID: saved.ID}).String())
-		}
-		return out
-	}
-	out := make([]string, 0)
-	for _, raw := range storedSheet(t, chars, id).Conditions {
-		var envelope struct {
-			Ref core.Ref `json:"ref"`
-		}
-		require.NoError(t, json.Unmarshal(raw, &envelope))
-		out = append(out, envelope.Ref.String())
+	held := heldOf(t, mgr, run, id)
+	// On statuses a rulebook condition is the status of its own id
+	// (statusIDOf), so each held status answers as that condition's ref.
+	out := make([]string, 0, len(held.Saved))
+	for _, saved := range held.Saved {
+		out = append(out, (&core.Ref{Module: refs.Module, Type: refs.TypeConditions, ID: saved.ID}).String())
 	}
 	return out
 }
@@ -239,7 +228,6 @@ func aTwoPlayerFightAt(
 	}
 	launchScene(t, mgr, sc)
 	lookAgainOnStatuses(t, mgr, chars, sessions, "sess")
-	require.True(t, heldOf(t, mgr, "sess", alice.ID).Statuses, "precondition: %s is read from their statuses", alice.ID)
 
 	return mgr, chars
 }

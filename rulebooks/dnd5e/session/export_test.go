@@ -468,9 +468,6 @@ func FreeStatusesForTest() []status.Data { return freeStatuses() }
 // HeldForTest is what one member holds as the session reads it: from its
 // statuses, over the session's game and the member's stored sheet.
 type HeldForTest struct {
-	// Statuses says the member is read from its statuses: always, since the
-	// flip; kept for the helpers that assert it as a precondition.
-	Statuses bool
 	// Rows are the rows its sheet shows for them (CharacterState.Statuses).
 	Rows []StatusRow
 	// Saved are the statuses as stored, for what a row does not show (a
@@ -518,7 +515,7 @@ func (m *Manager) heldIn(ctx context.Context, data *SessionData, member string) 
 	if err != nil {
 		return HeldForTest{}, err
 	}
-	return HeldForTest{Statuses: true, Rows: rows, Saved: saved}, nil
+	return HeldForTest{Rows: rows, Saved: saved}, nil
 }
 
 // StatusGameForTest is the game the session's verbs hand every sheet they

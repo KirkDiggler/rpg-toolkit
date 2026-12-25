@@ -78,7 +78,6 @@ func newSurgeScene(t *testing.T, alice *character.Data, inFight bool) *surgeScen
 	// rejoin's sheet does in rest_test.go.
 	s.characters.byID["alice"] = alice
 	lookAgainOnStatuses(t, mgr, s.characters, s.sessions, testSession)
-	require.True(t, heldOf(t, mgr, testSession, "alice").Statuses, "precondition: alice is read from her statuses")
 	if inFight {
 		authorTurnClock(t, s.encounters, testSession, duelClock, 0)
 	}

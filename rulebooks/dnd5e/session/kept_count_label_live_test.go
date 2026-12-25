@@ -22,7 +22,6 @@ func TestALiveKeepersCupArmsTheKeptStatusCountOnTheKeeper(t *testing.T) {
 		"      - id: give-tonic\n", keeperCoffeeLine+"      - id: give-tonic\n")
 	holdNoConditions(s.chars, s.sess, s.run)
 	s.givenBy("alice", "drink-ale", "drink-coffee")
-	require.True(t, heldOf(t, s.mgr, s.run, "guard-1").Statuses, "precondition: the keeper is read from its statuses")
 	require.Equal(t, 1, s.holds("alice", drunkName), "precondition: alice holds the kept Drunk")
 
 	s.givenBy("alice", "coffee-for-keeper")

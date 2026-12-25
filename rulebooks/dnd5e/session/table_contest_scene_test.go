@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
@@ -208,30 +207,6 @@ func (s *tableScene) useTheContest(seats contestSeats) {
 	for i := range stored.NPCs {
 		stored.NPCs[i].Wallet = purse
 	}
-}
-
-// loadedStatusView is the names of the conditions a stored sheet's status view
-// shows, as the host reads it.
-func loadedStatusView(t *testing.T, chars *fakeCharacters, member string) ([]string, error) {
-	t.Helper()
-	stored, err := chars.GetCharacter(context.Background(), member)
-	if err != nil {
-		return nil, err
-	}
-	loaded, err := character.Load(context.Background(), stored)
-	if err != nil {
-		return nil, err
-	}
-	view, err := loaded.StatusView(&character.StatusViewInput{})
-	if err != nil {
-		return nil, err
-	}
-	names := make([]string, 0, len(view.View.Conditions))
-	for _, c := range view.View.Conditions {
-		names = append(names, c.Name)
-	}
-
-	return names, nil
 }
 
 // drunkStartsOver is the same site whose status says a second giving starts the

@@ -129,7 +129,6 @@ func (s *ReactWindowSuite) start(mgr *session.Manager, players []sceneSeat, mons
 	sc.Monsters = monsters
 	launchScene(s.T(), mgr, sc)
 	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
-	s.Require().True(heldOf(s.T(), mgr, "sess", players[0].ID).Statuses, "precondition: %s is read from their statuses", players[0].ID)
 	for _, seat := range players {
 		s.inCombat(seat.ID, 1)
 	}

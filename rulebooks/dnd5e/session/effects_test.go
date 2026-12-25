@@ -372,7 +372,7 @@ func (s *EffectRowsSuite) TestSneakAttackAnswersPerTarget() {
 func (s *EffectRowsSuite) TestBlessAndInspirationRows() {
 	s.cave(s.fighter(
 		s.blessedBy("alice", erAlly),
-		s.raw(conditions.NewInspiredCondition("alice", erAlly, conditions.InspiredDie)),
+		s.raw(conditions.NewInspiredCondition("alice", erAlly, "1d6")),
 	))
 
 	attack := s.mainAttack(s.afford("alice"))
@@ -385,7 +385,7 @@ func (s *EffectRowsSuite) TestBlessAndInspirationRows() {
 	inspired := s.row(attack, refs.Conditions.Inspired().String())
 	s.Equal(session.EffectApplies, inspired.State)
 	s.Equal(session.LaterChoice, inspired.Participation, "available after the roll, never already added")
-	s.Equal("May add "+conditions.InspiredDie+" after seeing the roll", inspired.Benefit)
+	s.Equal("May add "+"1d6"+" after seeing the roll", inspired.Benefit)
 }
 
 func (s *EffectRowsSuite) TestUnavailableAttackStillCarriesRows() {
@@ -403,7 +403,7 @@ func (s *EffectRowsSuite) TestUnavailableAttackStillCarriesRows() {
 }
 
 func (s *EffectRowsSuite) TestNoRowsOffTurnOrWhileFrozen() {
-	s.cave(s.fighter(s.raw(conditions.NewInspiredCondition("alice", erAlly, conditions.InspiredDie))))
+	s.cave(s.fighter(s.raw(conditions.NewInspiredCondition("alice", erAlly, "1d6"))))
 	s.Require().NotEmpty(s.mainAttack(s.afford("alice")).Effects, "precondition: on turn the swing has rows")
 
 	for _, declaration := range s.afford(erAlly).Declarations {

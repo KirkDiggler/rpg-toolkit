@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -70,7 +69,6 @@ func (s *HoldStatusSuite) SetupTest() {
 	}}
 	launchScene(s.T(), s.mgr, sc)
 	lookAgainOnStatuses(s.T(), s.mgr, s.characters, s.sessions, "sess")
-	s.Require().True(heldOf(s.T(), s.mgr, "sess", "alice").Statuses, "precondition: alice is read from her statuses")
 }
 
 func (s *HoldStatusSuite) say(option string) {
@@ -98,22 +96,8 @@ func (s *HoldStatusSuite) requireHeld(err error, sentence string) {
 // heldRows counts name among the conditions alice's saved sheet shows, as the
 // host reads it: one status is one row, whatever halves it is stored as.
 func (s *HoldStatusSuite) heldRows(name string) int {
-	if held := heldOf(s.T(), s.mgr, "sess", "alice"); held.Statuses {
-		return titled(held.Rows, name)
-	}
-	stored, err := s.characters.GetCharacter(context.Background(), "alice")
-	s.Require().NoError(err)
-	loaded, err := character.Load(context.Background(), stored)
-	s.Require().NoError(err)
-	view, err := loaded.StatusView(&character.StatusViewInput{})
-	s.Require().NoError(err)
-	n := 0
-	for _, condition := range view.View.Conditions {
-		if condition.Name == name {
-			n++
-		}
-	}
-	return n
+	held := heldOf(s.T(), s.mgr, "sess", "alice")
+	return titled(held.Rows, name)
 }
 
 // Catches the sheet fact left unfilled, or the refusal leaking the

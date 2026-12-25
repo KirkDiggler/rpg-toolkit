@@ -75,7 +75,6 @@ func (s *StatusPiecesSuite) host(party ...string) *session.Manager {
 	_, err = mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: party})
 	s.Require().NoError(err, "the site launches")
 	allOnStatuses(s.characters, s.sessions, "sess")
-	s.Require().True(heldOf(s.T(), mgr, "sess", party[0]).Statuses, "precondition: %s is read from their statuses", party[0])
 	s.mgr = mgr
 	return mgr
 }
@@ -162,13 +161,11 @@ func (s *StatusPiecesSuite) sheet(who string) string {
 	s.Require().NoError(err)
 	raw, err := json.Marshal(stored)
 	s.Require().NoError(err)
-	if held := heldOf(s.T(), s.mgr, "sess", who); held.Statuses {
-		// On statuses what the sheet shows of a held status is its row.
-		rows, err := json.Marshal(held.Rows)
-		s.Require().NoError(err)
-		return string(raw) + string(rows)
-	}
-	return string(raw)
+	held := heldOf(s.T(), s.mgr, "sess", who)
+	// On statuses what the sheet shows of a held status is its row.
+	rows, err := json.Marshal(held.Rows)
+	s.Require().NoError(err)
+	return string(raw) + string(rows)
 }
 
 // the four pieces of the march, as alice is told them when five rounds pass

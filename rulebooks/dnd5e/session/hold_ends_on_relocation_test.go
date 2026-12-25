@@ -100,22 +100,8 @@ func (s *HeldThenMarchedSuite) where(mgr *session.Manager, member string) spatia
 // rows counts name among the conditions a member's saved sheet shows, as the
 // host reads it.
 func (s *HeldThenMarchedSuite) rows(member, name string) int {
-	if held := heldOf(s.T(), s.mgr, "sess", member); held.Statuses {
-		return titled(held.Rows, name)
-	}
-	stored, err := s.characters.GetCharacter(context.Background(), member)
-	s.Require().NoError(err)
-	loaded, err := character.Load(context.Background(), stored)
-	s.Require().NoError(err)
-	view, err := loaded.StatusView(&character.StatusViewInput{})
-	s.Require().NoError(err)
-	n := 0
-	for _, condition := range view.View.Conditions {
-		if condition.Name == name {
-			n++
-		}
-	}
-	return n
+	held := heldOf(s.T(), s.mgr, "sess", member)
+	return titled(held.Rows, name)
 }
 
 // requireHeld is a refused own move: the session's CannotMoveError naming

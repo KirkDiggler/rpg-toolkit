@@ -164,7 +164,6 @@ func TestTheSitesThingsAreGatheredIntoTheWorld(t *testing.T) {
 func TestADrunkPotionsStatusIsTheWorldsAndOutlivesIt(t *testing.T) {
 	s := launchWorldScene(t, nil, fighter("alice", 40), fighter("bob", 40))
 	s.givenBy("alice", "give-tonic")
-	require.True(t, heldOf(t, s.mgr, s.run, "alice").Statuses, "precondition: alice is read from her statuses")
 
 	s.activate("alice", s.rowsNamed("alice", tonicRow)[0].ID)
 
@@ -220,7 +219,6 @@ func TestAGoblinHoldingAThingsStatusLoads(t *testing.T) {
 	}
 
 	read := heldOf(t, s.mgr, s.run, "guard-1")
-	require.True(t, read.Statuses)
 	require.Equal(t, 1, titled(read.Rows, bullsName), "the goblin's status is read from the world's list")
 	s.givenBy("alice", "give-cloak")
 	require.Len(t, held(s.stored("alice"), "bulls-cloak"), 1, "the goblin answers")

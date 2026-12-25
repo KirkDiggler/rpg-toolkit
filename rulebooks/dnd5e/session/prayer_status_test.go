@@ -98,7 +98,6 @@ func (s *PrayerStatusSuite) SetupTest() {
 	launched := launchScene(s.T(), s.mgr, sc)
 	s.Require().Empty(launched.Formed, "nobody hostile is in sight at the start")
 	lookAgainOnStatuses(s.T(), s.mgr, s.characters, s.sessions, "sess")
-	s.Require().True(heldOf(s.T(), s.mgr, "sess", "alice").Statuses, "precondition: alice is read from her statuses")
 }
 
 func (s *PrayerStatusSuite) say(mgr *session.Manager, option string) *session.SpeakOutput {

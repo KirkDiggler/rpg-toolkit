@@ -22,7 +22,6 @@ func TestALiveKeepersRecordEndingIsNotToldAsTheStatusEndingOnTheKeeper(t *testin
 	s := launchKeptRunWith(t, true, session.Pass{}, keptConcentration, "party_in_sight", 0)
 	holdNoConditions(s.characters, s.sessions, "sess")
 	require.NoError(t, s.speak())
-	require.True(t, heldOf(t, s.mgr, "sess", "cook").Statuses, "precondition: the cook is read from his statuses")
 	require.Equal(t, 1, s.held(t, "alice"))
 	require.Equal(t, 1, s.held(t, "bob"))
 

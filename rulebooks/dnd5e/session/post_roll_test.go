@@ -10,9 +10,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -56,7 +54,7 @@ func (s *PostRollWindowSuite) inspire(member string) {
 	s.Require().NoError(err)
 	stored.Statuses = append(stored.Statuses, session.GivenStatusesForTest(classes.StatusRef{
 		ID:   refs.Conditions.Inspired().ID,
-		With: map[string]any{status.GiverHole: "bob", "die": conditions.InspiredDie},
+		With: map[string]any{status.GiverHole: "bob", "die": "1d6"},
 	})...)
 	s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
 }
@@ -68,16 +66,6 @@ func (s *PostRollWindowSuite) holdsTheDie(member string) bool {
 	return slices.ContainsFunc(stored.Statuses, func(held status.Data) bool {
 		return held.ID == refs.Conditions.Inspired().ID
 	})
-}
-
-// carriesInspiration reads a stored sheet for a Bardic Inspiration die, by the
-// whole ref through the conditions reader.
-func carriesInspiration(t fataler, stored *character.Data) bool {
-	held, err := conditions.HoldsRef(stored.Conditions, refs.Conditions.Inspired())
-	if err != nil {
-		t.Fatalf("the sheet's conditions could not be read: %v", err)
-	}
-	return held
 }
 
 // duel is attack_test.go's authored scene: alice and bob adjacent on a turn
@@ -224,7 +212,7 @@ func (s *PostRollWindowSuite) TestTheBeatCarriesTheNumbersAndNotTheAC() {
 	offer, ok := window["offer"].(map[string]any)
 	s.Require().True(ok)
 	s.Equal(status.RefOf(refs.Conditions.Inspired().ID).String(), offer["ref"])
-	s.Equal(conditions.InspiredName, offer["name"])
+	s.Equal("Bardic Inspiration", offer["name"])
 	_, leaked := window["against"]
 	s.False(leaked)
 }
@@ -263,7 +251,7 @@ func (s *PostRollWindowSuite) TestTheDockIsToldWhatItMayDo() {
 	s.Require().NotEmpty(row.ID)
 	s.True(row.Available)
 	s.Require().NotNil(row.Reaction)
-	s.Equal(conditions.InspiredName, row.Reaction.Name, "the server authors the label")
+	s.Equal("Bardic Inspiration", row.Reaction.Name, "the server authors the label")
 	s.Equal(status.RefOf(refs.Conditions.Inspired().ID).String(), row.Reaction.Ref)
 	s.Equal(session.TargetNone, row.TargetKind, "there is no step and nobody to aim at")
 	s.Empty(row.Candidates)
@@ -417,7 +405,7 @@ func (s *PostRollWindowSuite) TestTheWindowSurvivesAReload() {
 
 	row := s.reactRow(restarted, "alice")
 	s.Require().NotEmpty(row.ID, "the question is still being asked")
-	s.Equal(conditions.InspiredName, row.Reaction.Name)
+	s.Equal("Bardic Inspiration", row.Reaction.Name)
 
 	_, err = restarted.React(context.Background(), &session.ReactInput{
 		Session: "sess", Member: "alice", DeclarationID: row.ID, Answer: session.Take(""),

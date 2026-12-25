@@ -46,22 +46,13 @@ type ragingStatus struct {
 // "ref:<ref>" origin text) as the origin's ref.
 func ragingStatusOf(t *testing.T, mgr *session.Manager, member string, stored []json.RawMessage) *ragingStatus {
 	t.Helper()
-	if held := heldOf(t, mgr, "sess", member); held.Statuses {
-		for _, row := range held.Rows {
-			if row.Ref == status.RefOf(refs.Conditions.Raging().ID).String() {
-				found := &ragingStatus{Ref: refs.Conditions.Raging().String()}
-				found.Origin.EntityID = row.Giver
-				found.Origin.Ref = strings.TrimPrefix(row.From, "ref:")
-				return found
-			}
-		}
-		return nil
-	}
-	for _, raw := range stored {
-		var status ragingStatus
-		require.NoError(t, json.Unmarshal(raw, &status))
-		if status.Ref == refs.Conditions.Raging().String() {
-			return &status
+	held := heldOf(t, mgr, "sess", member)
+	for _, row := range held.Rows {
+		if row.Ref == status.RefOf(refs.Conditions.Raging().ID).String() {
+			found := &ragingStatus{Ref: refs.Conditions.Raging().String()}
+			found.Origin.EntityID = row.Giver
+			found.Origin.Ref = strings.TrimPrefix(row.From, "ref:")
+			return found
 		}
 	}
 	return nil

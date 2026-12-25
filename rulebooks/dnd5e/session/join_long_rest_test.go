@@ -168,7 +168,6 @@ func (s *JoinLongRestTestSuite) TestFirstAdmissionRestsPersistsAndProjectsTheCom
 		Session: "sess", Member: "bob", Position: hexCell(2, 2),
 	})
 	s.Require().NoError(err)
-	s.Require().True(heldOf(s.T(), s.mgr, "sess", "bob").Statuses, "precondition: bob is read from his statuses")
 	s.Require().NotNil(out)
 	s.Require().NotNil(out.Character)
 	s.Equal(36, out.Character.HitPoints, "JoinOutput is projected from the rested record")

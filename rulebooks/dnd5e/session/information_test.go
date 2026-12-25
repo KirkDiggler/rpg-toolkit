@@ -15,7 +15,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
@@ -176,18 +175,17 @@ func TestAffordBaneDescribedWithZeroEffects(t *testing.T) {
 	require.NotNil(t, row.Information)
 	require.Equal(t, spellDescription(t, spells.Bane), row.Information.Description)
 
-	baned, known := conditions.DisplayFor(*refs.Conditions.Baned())
-	require.True(t, known)
-	require.NotEmpty(t, baned.Detail, "precondition: the catalogue explains Baned")
+	baned := rulebookStatus(t, refs.Conditions.Baned().ID)
+	require.NotEmpty(t, baned.Detail, "precondition: the rulebook explains Baned")
 	require.Equal(t, []session.ActionInformationDetail{
 		detail("Save", "CHA save · DC 13 · success: negated"),
-		detail("On a failed save", baned.Name),
-		detail(baned.Name, baned.Detail),
+		detail("On a failed save", baned.Title),
+		detail(baned.Title, baned.Detail),
 		detail("Range", "30 ft"),
 		detail("Targets", "1 to 3 creatures"),
 		detail("Concentration", "Required"),
 	}, row.Information.Details)
-	require.Equal(t, "Baned", baned.Name)
+	require.Equal(t, "Baned", baned.Title)
 }
 
 // TestAffordThunderwaveFacts: an area cast whose save halves the damage.
@@ -354,7 +352,6 @@ func TestReactWindowKeepsOfferAndOptionProseAcrossReload(t *testing.T) {
 	s.scene(s.tempestSheet(), 1, 15, 2, 1, 4, 5)
 	ctx := context.Background()
 	s.onStatusesDriven(reachlessAttacker{})
-	require.True(t, heldOf(t, s.mgr, "sess", "cleric").Statuses, "precondition: the cleric is read from her statuses")
 	_, err := s.mgr.EndTurn(ctx, &session.EndTurnInput{Session: "sess", Member: "cleric", DeclarationID: currentEndTurnID(t, s.mgr, "sess", "cleric")})
 	require.NoError(t, err)
 
@@ -391,9 +388,8 @@ func TestTheOpportunityRowReadsTheOffersProse(t *testing.T) {
 	require.Equal(t, oaStatusRef(), row.Reaction.Ref, "offered by its status ref")
 	require.Equal(t, session.TargetMember, row.TargetKind, "precondition: this is the opportunity pause")
 
-	display, found := conditions.DisplayFor(*refs.Conditions.OpportunityAttack())
-	require.True(t, found)
-	require.NotEmpty(t, display.Detail, "precondition: the condition authored its detail")
+	display := rulebookStatus(t, refs.Conditions.OpportunityAttack().ID)
+	require.NotEmpty(t, display.Detail, "precondition: the status authored its detail")
 	require.NotNil(t, row.Information)
 	require.Equal(t, display.Detail, row.Information.Description)
 }

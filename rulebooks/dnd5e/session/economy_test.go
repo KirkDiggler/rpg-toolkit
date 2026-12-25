@@ -128,7 +128,7 @@ func aFight(
 	if _, err := mgr.Recheck(ctx, &session.RecheckInput{Session: "sess", Members: []string{alice.ID, "skeleton"}}); err != nil {
 		t.Fatalf("looking again after the sheets are stripped: %v", err)
 	}
-	if held, err := mgr.HeldForTest(ctx, "sess", alice.ID); err != nil || !held.Statuses {
+	if _, err := mgr.HeldForTest(ctx, "sess", alice.ID); err != nil {
 		t.Fatalf("precondition: %s is read from her statuses (err %v)", alice.ID, err)
 	}
 

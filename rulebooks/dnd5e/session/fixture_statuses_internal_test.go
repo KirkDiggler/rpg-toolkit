@@ -107,9 +107,8 @@ func lookAgainLiveInternal(t testing.TB, mgr *Manager, chars *strikeCharacters, 
 		if _, sheet := chars.byID[member]; !sheet {
 			continue
 		}
-		held, err := mgr.HeldForTest(ctx, run, member)
-		require.NoError(t, err)
-		require.True(t, held.Statuses, "precondition: %s is read from their statuses", member)
+		_, err := mgr.HeldForTest(ctx, run, member)
+		require.NoError(t, err, "precondition: %s is read from their statuses", member)
 	}
 }
 

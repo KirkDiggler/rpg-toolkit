@@ -139,7 +139,6 @@ func (s *waitingCheckBase) hall(rolls []int) {
 func (s *waitingCheckBase) onStatuses() {
 	s.T().Helper()
 	lookAgainOnStatuses(s.T(), s.mgr, s.characters, s.sessions, s.session())
-	s.Require().True(heldOf(s.T(), s.mgr, s.session(), "alice").Statuses, "precondition: alice is read from her statuses")
 }
 
 func (s *waitingCheckBase) appeal(member string) (*session.SpeakOutput, error) {

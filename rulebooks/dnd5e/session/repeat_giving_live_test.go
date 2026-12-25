@@ -96,7 +96,6 @@ func TestARefusedThingIsRefusedBeforeItsChargeOnStatuses(t *testing.T) {
 	s := launchStatusScene(t, session.Pass{}, nil, fighter("alice", 40), fighter("bob", 40))
 	holdNoConditions(s.chars, s.sess, s.run)
 	s.givenBy("alice", "give-tonic", "give-second-tonic")
-	require.True(t, heldOf(t, s.mgr, s.run, "alice").Statuses, "precondition: alice is read from her statuses")
 	first := s.rowsNamed("alice", tonicRow)
 	require.Len(t, first, 2)
 	s.activate("alice", first[0].ID)

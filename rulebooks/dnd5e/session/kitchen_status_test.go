@@ -142,23 +142,15 @@ func (s *KitchenStatusSuite) TestAnEndedInitiativeStatusAddsNothing() {
 	s.Require().NoError(err)
 	stored, err := s.characters.GetCharacter(context.Background(), "alice")
 	s.Require().NoError(err)
-	if held := heldOf(s.T(), s.mgr, "sess", "alice"); held.Statuses {
-		s.NotContains(s.heldWords("alice", stored), "Warmed up", "the rest ended Warmed up")
-	} else {
-		for _, held := range stored.Conditions {
-			s.NotContains(string(held), "Warmed up", "the rest ended Warmed up")
-		}
-	}
+	s.NotContains(s.heldWords("alice", stored), "Warmed up", "the rest ended Warmed up")
 	s.Equal([]string{"a-goblin", "alice"}, s.walk())
 }
 
 // heldWords is what member holds, as words to search: the rows the sheet
 // shows when the session reads her statuses, else her stored conditions.
 func (s *KitchenStatusSuite) heldWords(member string, stored *character.Data) string {
-	if held := heldOf(s.T(), s.mgr, "sess", member); held.Statuses {
-		return string(mustJSON(s.T(), held.Rows))
-	}
-	return string(mustJSON(s.T(), stored.Conditions))
+	held := heldOf(s.T(), s.mgr, "sess", member)
+	return string(mustJSON(s.T(), held.Rows))
 }
 
 // wound sets alice's saved hit points, after the launch's first-admission

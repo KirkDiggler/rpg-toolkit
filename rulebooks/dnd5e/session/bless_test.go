@@ -58,29 +58,15 @@ func (s *CastSuite) TestBlessKnownDyingAndStabilizedRecipientsPersistWithConcent
 			s.Positive(applied, "the cast must have applied Blessed at least once for this to prove anything")
 			for _, member := range []string{"patient", "cleric"} {
 				held := heldOf(s.T(), s.mgr, "sess", member)
-				if held.Statuses {
-					raw, err := json.Marshal(held.Saved)
-					s.Require().NoError(err)
-					s.Contains(string(raw), "blessed")
-					if member == "cleric" {
-						// On statuses her concentration is the
-						// concentrating status, naming the spell it keeps.
-						s.True(slices.ContainsFunc(held.Saved, func(d status.Data) bool {
-							return d.ID == status.ConcentratingID && d.With[status.ConcentratingSpellRef] == refs.Spells.Bless().String()
-						}))
-					}
-					continue
-				}
-				raw, err := json.Marshal(s.characters.byID[member].Conditions)
+				raw, err := json.Marshal(held.Saved)
 				s.Require().NoError(err)
 				s.Contains(string(raw), "blessed")
 				if member == "cleric" {
-					loaded, err := character.Load(context.Background(), s.characters.byID[member])
-					s.Require().NoError(err)
-					view, err := loaded.Concentration()
-					s.Require().NoError(err)
-					s.True(view.Held)
-					s.Equal(refs.Spells.Bless().String(), view.SourceRef)
+					// Her concentration is the concentrating status, naming
+					// the spell it keeps.
+					s.True(slices.ContainsFunc(held.Saved, func(d status.Data) bool {
+						return d.ID == status.ConcentratingID && d.With[status.ConcentratingSpellRef] == refs.Spells.Bless().String()
+					}))
 				}
 			}
 			s.Equal(0, s.characters.byID["patient"].HitPoints)

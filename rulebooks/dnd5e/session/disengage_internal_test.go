@@ -10,7 +10,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -72,20 +71,7 @@ func (s *DisengageSeamSuite) disengage(member encounter.MemberID) error {
 func (s *DisengageSeamSuite) disengagingBlobs() int {
 	reads, err := s.mgr.heldIn(context.Background(), s.scope.data, "goblin")
 	s.Require().NoError(err)
-	if reads.Statuses {
-		return disengagingStatuses(reads.Saved)
-	}
-	sheet, found := npcSheet(s.scope.data, "goblin")
-	s.Require().True(found)
-	held, err := conditions.HeldAddresses("goblin", sheet.Conditions)
-	s.Require().NoError(err)
-	count := 0
-	for _, address := range held {
-		if address.ConditionRef == refs.Conditions.Disengaging().String() {
-			count++
-		}
-	}
-	return count
+	return disengagingStatuses(reads.Saved)
 }
 
 // TestDisengageSeatsTheConditionOnTheMonstersSheet: the same Disengaging

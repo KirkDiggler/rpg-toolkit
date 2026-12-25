@@ -14,7 +14,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -44,7 +43,7 @@ func levelOneBard(id string, uses int) *character.Data {
 	feature, err := json.Marshal(map[string]any{
 		"ref":  refs.Features.BardicInspiration(),
 		"id":   refs.Features.BardicInspiration().ID,
-		"name": conditions.InspiredName,
+		"name": "Bardic Inspiration",
 	})
 	if err != nil {
 		panic(err)
@@ -145,7 +144,7 @@ func (s *InspireSuite) TestTheOfferIsABonusActionAimedAtAnAlly() {
 	s.Equal(session.VerbActivate, row.Verb)
 	s.Equal(session.SlotBonus, row.Slot, "a bonus action, read off the feature's own shape")
 	s.Equal(session.TargetMember, row.TargetKind)
-	s.Equal(conditions.InspiredName, row.Ability.Name)
+	s.Equal("Bardic Inspiration", row.Ability.Name)
 
 	candidate, found := s.candidateFor(row, "fighter")
 	s.Require().True(found, "the ally is offered")
@@ -240,8 +239,6 @@ func (s *InspireSuite) TestAnInspiredAllyIsRefusedOnStatuses() {
 	_, err := s.grant(mgr, "fighter")
 	s.Require().NoError(err)
 	s.Require().True(s.carriesTheDie(mgr, "fighter"), "control: the fighter holds the die")
-	held := heldOf(s.T(), mgr, "sess", "fighter")
-	s.Require().True(held.Statuses, "control: the fighter is read from his statuses")
 	before := s.characters.byID["bard"].ActionEconomy
 
 	_, err = s.grant(mgr, "fighter")
@@ -272,10 +269,6 @@ func (s *InspireSuite) countBeat(mgr *session.Manager, kind string) int {
 // session reads the member: the inspired status on statuses, else the stored
 // sheet's condition.
 func (s *InspireSuite) carriesTheDie(mgr *session.Manager, member string) bool {
-	if held := heldOf(s.T(), mgr, "sess", member); held.Statuses {
-		return rowOf(held.Rows, refs.Conditions.Inspired().ID)
-	}
-	stored, err := s.characters.GetCharacter(context.Background(), member)
-	s.Require().NoError(err)
-	return carriesInspiration(s.T(), stored)
+	held := heldOf(s.T(), mgr, "sess", member)
+	return rowOf(held.Rows, refs.Conditions.Inspired().ID)
 }

@@ -26,7 +26,6 @@ func TestALiveKeepersRecordIsNotListedAsHeld(t *testing.T) {
 	require.NoError(t, s.speak())
 
 	cook := heldOf(t, s.mgr, "sess", "cook")
-	require.True(t, cook.Statuses, "precondition: the cook is read from his statuses")
 	require.True(t, slices.ContainsFunc(cook.Saved, func(d status.Data) bool {
 		kept, record := status.KeptStatusOf(d.ID)
 		return record && kept == "held"

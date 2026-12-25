@@ -30,7 +30,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
@@ -128,7 +127,6 @@ func newDisSceneConfigured(t *testing.T, driver session.TurnDriver, hook func(*s
 	})
 	require.NoError(t, err)
 	allOnStatuses(s.chars, sessions, s.run)
-	require.True(t, heldOf(t, s.mgr, s.run, "alice").Statuses, "precondition: alice is read from her statuses")
 	return s
 }
 
@@ -145,22 +143,8 @@ func (s *disScene) say(member, line string) {
 // host reads it: the sheet's status view.
 func (s *disScene) holds(member, name string) int {
 	s.t.Helper()
-	if held := heldOf(s.t, s.mgr, s.run, member); held.Statuses {
-		return titled(held.Rows, name)
-	}
-	stored, err := s.chars.GetCharacter(context.Background(), member)
-	require.NoError(s.t, err)
-	loaded, err := character.Load(context.Background(), stored)
-	require.NoError(s.t, err)
-	view, err := loaded.StatusView(&character.StatusViewInput{})
-	require.NoError(s.t, err)
-	n := 0
-	for _, c := range view.View.Conditions {
-		if c.Name == name {
-			n++
-		}
-	}
-	return n
+	held := heldOf(s.t, s.mgr, s.run, member)
+	return titled(held.Rows, name)
 }
 
 // unlock is the member's try at the locked door, with the d20s decided.

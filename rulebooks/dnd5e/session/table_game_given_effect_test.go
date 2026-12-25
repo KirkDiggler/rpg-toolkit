@@ -9,8 +9,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
 
@@ -23,26 +21,16 @@ import (
 // tipsyChanges is the status of the issue: disadvantage on saves.
 const tipsyChanges = "statuses:\n  tipsy:\n    name: Tipsy\n    changes:\n      - disadvantage: saves\n    again: refused\n    maintenance: [ { ends_on: rest } ]\n"
 
+// markDetail is the words a status that changes nothing was shown with: a
+// status with changes is never shown so.
+const markDetail = "A mark: it changes nothing, and stays until it ends."
+
 // heldDetail is the detail the sheet shows for the status of that name.
 func heldDetail(t *testing.T, s *tableScene, member, name string) string {
 	t.Helper()
-	if held := heldOf(t, s.mgr, "sess", member); held.Statuses {
-		for _, row := range held.Rows {
-			if row.Title == name {
-				return row.Detail
-			}
-		}
-		t.Fatalf("%s does not hold %q", member, name)
-	}
-	stored, err := s.chars.GetCharacter(context.Background(), member)
-	require.NoError(t, err)
-	loaded, err := character.Load(context.Background(), stored)
-	require.NoError(t, err)
-	view, err := loaded.StatusView(&character.StatusViewInput{})
-	require.NoError(t, err)
-	for _, c := range view.View.Conditions {
-		if c.Name == name {
-			return c.Detail
+	for _, row := range heldOf(t, s.mgr, "sess", member).Rows {
+		if row.Title == name {
+			return row.Detail
 		}
 	}
 	t.Fatalf("%s does not hold %q", member, name)
@@ -66,7 +54,7 @@ func TestAStatusAGameGivesWithChangesIsHeldWithItsChangesNotAsAMark(t *testing.T
 	_, err := s.play("alice", contestMove, 1)
 	require.NoError(t, err)
 	require.Equal(t, 1, s.holdsStatus("alice", "Tipsy"), "positive first: a failed drink gave the status")
-	require.NotEqual(t, conditions.MarkDetail, heldDetail(t, s, "alice", "Tipsy"), "a status with changes is not a mark")
+	require.NotEqual(t, markDetail, heldDetail(t, s, "alice", "Tipsy"), "a status with changes is not a mark")
 }
 
 func TestAStatusAGameGivesRollsTheNextTableSaveAtDisadvantage(t *testing.T) {
@@ -95,7 +83,7 @@ func TestTheSameStatusAGivenLineGivesRollsATableSaveAtDisadvantage(t *testing.T)
 	})
 	require.NoError(t, err)
 	require.Equal(t, 1, s.holdsStatus("alice", "Tipsy"), "positive first: the line gave it")
-	require.NotEqual(t, conditions.MarkDetail, heldDetail(t, s, "alice", "Tipsy"))
+	require.NotEqual(t, markDetail, heldDetail(t, s, "alice", "Tipsy"))
 	require.Equal(t, 2, nextSaveRolls(t, s), "the same status given by a line bites on a table save")
 }
 

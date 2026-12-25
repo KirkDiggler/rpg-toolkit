@@ -19,7 +19,6 @@ func TestALiveWarmedUpMemberRollsPlusOneOnceWhenAFightForms(t *testing.T) {
 	s.SetupTest()
 	holdNoConditions(s.characters, s.sessions, "sess")
 	s.say("warm")
-	s.Require().True(heldOf(t, s.mgr, "sess", "alice").Statuses, "precondition: alice is read from her statuses")
 
 	s.Equal([]string{"alice", "a-goblin"}, s.walk(), "the +1 breaks the tie")
 	entry, ok := fightFormedFor(s.stream, "alice")

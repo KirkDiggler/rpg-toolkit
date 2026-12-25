@@ -72,7 +72,6 @@ func hostNextTurnScene(t *testing.T, live bool, otherMembers ...string) *nextTur
 	require.NoError(t, err)
 	if live {
 		lookAgainOnStatuses(t, s.mgr, s.chars, s.sess, s.run)
-		require.True(t, heldOf(t, s.mgr, s.run, "alice").Statuses, "precondition: alice is read from her statuses")
 	}
 	return &nextTurnScene{s}
 }
@@ -278,35 +277,24 @@ func TestNextTurnR7SameKeptGivingStartsOverAsBuilt(t *testing.T) {
 	// count: on statuses it is ruled to start the count over and announce the
 	// wait, as the first giving did (R6); legacy's quirk, clearing the count
 	// and announcing none, stays pinned for legacy.
-	if heldOf(t, s.mgr, s.run, "alice").Statuses {
-		lapses, start := s.encs.byID[s.run].Lapses, s.highWater()
-		require.Len(t, lapses, 1, "the repeat starts the count over: one application and one timer")
-		require.Equal(t, encounter.MemberID("guard-1"), lapses[0].Member, "on the giver's clock, not the receivers'")
-		require.EqualValues(t, start+1, lapses[0].At, "due at the next rise, counted from the repeat")
-		s.wait("alice")
-		require.Equal(t, start+1, s.highWater())
-		for _, receiver := range []string{"alice", "bob"} {
-			require.Zero(t, s.holds(receiver, chorusName), receiver+" is ended by the restarted count")
-		}
-		// Each receiver's ending is told to both readers. Whether the keeper's
-		// own record is told after a restart is not pinned here (the first
-		// count tells it, R6; after a restart it is not told today).
-		for _, reader := range []string{"alice", "bob"} {
-			got := s.endingRows(reader)
-			for _, receiver := range []string{"alice", "bob"} {
-				require.Contains(t, got, nextTurnEnding{receiver, chorusName, "next_turn"}, "%s reads %s's ending", reader, receiver)
-			}
-		}
-		return
-	}
-	require.Empty(t, s.encs.byID[s.run].Lapses, "the repeat clears the count and announces no new wait")
-	start := s.highWater()
+	lapses, start := s.encs.byID[s.run].Lapses, s.highWater()
+	require.Len(t, lapses, 1, "the repeat starts the count over: one application and one timer")
+	require.Equal(t, encounter.MemberID("guard-1"), lapses[0].Member, "on the giver's clock, not the receivers'")
+	require.EqualValues(t, start+1, lapses[0].At, "due at the next rise, counted from the repeat")
 	s.wait("alice")
 	require.Equal(t, start+1, s.highWater())
 	for _, receiver := range []string{"alice", "bob"} {
-		require.Equal(t, 1, s.holds(receiver, chorusName), receiver+" remains held across the rise")
+		require.Zero(t, s.holds(receiver, chorusName), receiver+" is ended by the restarted count")
 	}
-	s.endings()
+	// Each receiver's ending is told to both readers. Whether the keeper's
+	// own record is told after a restart is not pinned here (the first
+	// count tells it, R6; after a restart it is not told today).
+	for _, reader := range []string{"alice", "bob"} {
+		got := s.endingRows(reader)
+		for _, receiver := range []string{"alice", "bob"} {
+			require.Contains(t, got, nextTurnEnding{receiver, chorusName, "next_turn"}, "%s reads %s's ending", reader, receiver)
+		}
+	}
 }
 
 func TestNextTurnR8LateJoinerEndsAtRoundWrapAsBuilt(t *testing.T) {

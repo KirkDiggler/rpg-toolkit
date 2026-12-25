@@ -20,7 +20,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -306,18 +305,8 @@ func TestAWaitingVerdictCannotLandOnceTheGuardLosesTheKey(t *testing.T) {
 // holdsDie is whether the member's stored sheet still carries Guidance.
 func (s *handScene) holdsDie(member string) bool {
 	s.t.Helper()
-	if held := heldOf(s.t, s.mgr, "sess", member); held.Statuses {
-		return rowOf(held.Rows, refs.Conditions.Guided().ID)
-	}
-	for _, raw := range storedSheet(s.t, s.chars, member).Conditions {
-		var peek struct {
-			Ref *core.Ref `json:"ref"`
-		}
-		if json.Unmarshal(raw, &peek) == nil && peek.Ref != nil && peek.Ref.ID == refs.Conditions.Guided().ID {
-			return true
-		}
-	}
-	return false
+	held := heldOf(s.t, s.mgr, "sess", member)
+	return rowOf(held.Rows, refs.Conditions.Guided().ID)
 }
 
 // worldRound is the world's own clock.

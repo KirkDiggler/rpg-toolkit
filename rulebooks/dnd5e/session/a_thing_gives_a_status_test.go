@@ -91,7 +91,6 @@ func hostStatusScene(t *testing.T, live bool, driver session.TurnDriver, changes
 	require.NoError(t, err)
 	if live && len(party) > 0 {
 		lookAgainOnStatuses(t, s.mgr, s.chars, s.sess, s.run)
-		require.True(t, heldOf(t, s.mgr, s.run, party[0]).Statuses, "precondition: %s is read from their statuses", party[0])
 	}
 	return s
 }
@@ -101,22 +100,8 @@ func hostStatusScene(t *testing.T, live bool, driver session.TurnDriver, changes
 // a status a line gave and for one a thing gave.
 func (s *statusScene) holds(member, name string) int {
 	s.t.Helper()
-	if held := heldOf(s.t, s.mgr, s.run, member); held.Statuses {
-		return titled(held.Rows, name)
-	}
-	stored, err := s.chars.GetCharacter(context.Background(), member)
-	require.NoError(s.t, err)
-	loaded, err := character.Load(context.Background(), stored)
-	require.NoError(s.t, err)
-	view, err := loaded.StatusView(&character.StatusViewInput{})
-	require.NoError(s.t, err)
-	n := 0
-	for _, c := range view.View.Conditions {
-		if c.Name == name {
-			n++
-		}
-	}
-	return n
+	held := heldOf(s.t, s.mgr, s.run, member)
+	return titled(held.Rows, name)
 }
 
 // tryActivate is the Activate door, answering what it answers.
