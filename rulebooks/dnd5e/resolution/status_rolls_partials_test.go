@@ -176,3 +176,26 @@ func (s *StatusRollsTestSuite) TestEachHitOfASequenceTellsItsSaveInOrder() {
 		s.Equal(encounter.MemberID(heroID), told.Save.Saver)
 	}
 }
+
+// Gap 32, the movement reaction: the wolf's opportunity attack hitting the
+// holder of a status asking a save each time she is hurt tells that save
+// once, on the movement's output.
+func (s *StatusRollsTestSuite) TestAnOpportunityAttacksHitTellsItsSaveOnce() {
+	hero := actionHero()
+	hero.HitPoints, hero.MaxHitPoints = 40, 40
+	hero.Statuses = []status.Data{{ID: "jolted"}}
+	wolf := monsters.NewWolf(wolfID).ToData()
+	wolf.Statuses = append(wolf.Statuses, status.FreeReactions()...)
+	out := s.fight(heroStep(s.T(), &everyoneSwings{}, &facesRoller{faces: []int{15, 3, 3, 13, 14, 15, 16}}), wolf, hero)
+	moved, ok := out.Outcome.(MovementOutcome)
+	s.Require().True(ok, "a movement's outcome: %T", out.Outcome)
+	s.Require().Len(moved.Reactions, 1, "the wolf swings once")
+	var jolts []SaveToTell
+	for _, told := range out.Saved {
+		if told.Source.Ref == status.RefOf("jolted").String() {
+			jolts = append(jolts, told)
+		}
+	}
+	s.Require().Len(jolts, 1, "one save for the one hit, told once: %+v", out.Saved)
+	s.Equal(encounter.MemberID(heroID), jolts[0].Save.Saver)
+}
