@@ -410,10 +410,42 @@ func (s *CastSuite) TestFogBlocksSightIntoOutOfAndAcrossOnStatuses() {
 	})
 }
 
-// AN OBSERVER WHO SEES THROUGH THE CLOUD is asked of the session's sight
-// seam directly (TestAnObserverWhoSeesThroughSeesAcrossTheCloudsPlace): a
-// status that sees through a veil has no author's words, and with no site
-// statuses (rpg-project#1932) no host can hold one yet.
+// armorSightingGap names why the armor's twin is skipped: no session, live
+// or not, can launch the animated armor yet.
+const armorSightingGap = "the animated armor holds immunity twice (poison and psychic, no source), " +
+	"as a status (Stack) and as a condition, and the encounter keys what a member is seen holding by " +
+	"ref and source alone, so its launch is refused on both paths (encounter validateConditionSet: " +
+	"condition \"dnd5e:monster_traits:immunity\" from \"\" held twice)"
+
+// TestTheAnimatedArmorSeesThroughTheCloudInsideItsBlindsightOnStatuses:
+// the animated armor holds blindsight that is blind beyond 60 feet (a
+// sense is a held status), which perceives through every veil within its
+// feet. Inside 60 feet, a cloud over the armor hides it from the cleric,
+// yet the armor still sees her; beyond 60 feet, with the cloud between
+// them, it sees nothing of her.
+func (s *CastSuite) TestTheAnimatedArmorSeesThroughTheCloudInsideItsBlindsightOnStatuses() {
+	s.T().Skip(armorSightingGap)
+	s.Run("inside 60 feet", func() {
+		s.liveFromLaunch()
+		s.foeRef = refs.Monsters.AnimatedArmor().String()
+		s.scene(s.tempestSheet(), 6)
+		s.Require().True(s.sees("skeleton", "cleric"), "control: the armor perceives her 30 feet off")
+		s.fogAt(spatial.Position{X: 7, Y: 1})
+		s.False(s.sees("cleric", "skeleton"), "the cloud hides the armor from her")
+		s.True(s.sees("skeleton", "cleric"), "the armor perceives her through the cloud")
+	})
+	s.Run("beyond 60 feet", func() {
+		s.liveFromLaunch()
+		s.foeRef = refs.Monsters.AnimatedArmor().String()
+		s.scene(s.tempestSheet(), 14)
+		s.fogAt(spatial.Position{X: 8, Y: 1})
+		s.False(s.sees("skeleton", "cleric"), "70 feet off, through the cloud, the armor perceives nothing of her")
+	})
+}
+
+// AN OBSERVER WHO SEES THROUGH THE CLOUD by a status no author can write
+// is asked of the session's sight seam directly
+// (TestAnObserverWhoSeesThroughSeesAcrossTheCloudsPlace).
 
 // TestAPlaceSurvivesSaveAndReloadOnStatuses: the cloud's place is kept on
 // the session, so a fresh host over the same stores still holds it, the

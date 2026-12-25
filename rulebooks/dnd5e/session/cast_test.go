@@ -60,6 +60,10 @@ type CastSuite struct {
 	// launch; a test sets it before its scene, and each test starts with it
 	// off.
 	statusesLive bool
+	// foeRef, when set, is the stat block the scene's one foe is minted
+	// from, still under the member id "skeleton"; empty is the skeleton's.
+	// Each test starts with it empty.
+	foeRef string
 }
 
 func TestCastSuite(t *testing.T) {
@@ -67,7 +71,7 @@ func TestCastSuite(t *testing.T) {
 }
 
 // SetupTest starts each test with statuses not live.
-func (s *CastSuite) SetupTest() { s.statusesLive = false }
+func (s *CastSuite) SetupTest() { s.statusesLive, s.foeRef = false, "" }
 
 // castingBard is levelOneBard with cantrips written onto the sheet — the sheet
 // a finalized draft produces, written directly so this suite does not depend on
@@ -198,6 +202,10 @@ func (s *CastSuite) build(
 		party = append(party, seatAt(ally.ID, 2+i, 1))
 	}
 
+	foe := refs.Monsters.Skeleton().String()
+	if s.foeRef != "" {
+		foe = s.foeRef
+	}
 	ctx := context.Background()
 	launched := launchScene(s.T(), mgr, scene{
 		Field: encounter.FieldInput{
@@ -207,7 +215,7 @@ func (s *CastSuite) build(
 		},
 		Party: party,
 		Monsters: []dungeonspec.MonsterPlacement{
-			monsterAt("skeleton", refs.Monsters.Skeleton().String(), 1+cells, 1),
+			monsterAt("skeleton", foe, 1+cells, 1),
 		},
 	})
 	s.Require().NotEmpty(launched.Formed, "standing in plain sight must start a fight")
