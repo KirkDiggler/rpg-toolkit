@@ -25,7 +25,7 @@ import (
 )
 
 // PreviewRowsSuite is session-plan P5: with statuses live
-// ([Config.StatusesLive]) and nobody holding a condition, Afford's attack
+// and nobody holding a condition, Afford's attack
 // preview comes back on the statuses path and session carries its status rows
 // onto the wire. Its first tests are the statuses-path twins of the five
 // legacy tests an Afford on that path used to fail with "resolution gave no

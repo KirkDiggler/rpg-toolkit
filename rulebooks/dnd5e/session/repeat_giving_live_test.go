@@ -35,7 +35,7 @@ func twoGiversRun(t *testing.T, again string) keptRun {
 // alice the status definition, every sheet on statuses.
 func twoGiversRunOf(t *testing.T, definition string) keptRun {
 	t.Helper()
-	s := launchKeptRunWith(t, true, session.Pass{}, definition, "speaker", 0, func(sc *scene) {
+	s := launchKeptRunWith(t, session.Pass{}, definition, "speaker", 0, func(sc *scene) {
 		other := sc.Monsters[0]
 		other.ID, other.MemberID, other.At = "other-cook", "other-cook", spatial.Position{X: 2}
 		sc.Monsters = append(sc.Monsters, other)

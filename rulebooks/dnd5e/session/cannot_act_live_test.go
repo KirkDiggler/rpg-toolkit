@@ -17,7 +17,7 @@ import (
 )
 
 // CannotActLiveSuite is the sleep scene ([newSleepScene]) with statuses live
-// ([session.Config.StatusesLive]) and every creature holding statuses and no
+// and every creature holding statuses and no
 // condition: Asleep is held as a status, and a paid verb it refuses is
 // refused in the session's word, naming what holds the payer.
 type CannotActLiveSuite struct {

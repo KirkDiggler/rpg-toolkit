@@ -47,12 +47,12 @@ func launchKeptRun(t *testing.T, definition, receiver string, rounds int, edits 
 
 func launchKeptRunWithDriver(t *testing.T, driver session.TurnDriver, definition, receiver string, rounds int, edits ...func(*scene)) keptRun {
 	t.Helper()
-	return launchKeptRunWith(t, false, driver, definition, receiver, rounds, edits...)
+	return launchKeptRunWith(t, driver, definition, receiver, rounds, edits...)
 }
 
-// launchKeptRunWith is [launchKeptRunWithDriver] with statuses live or not
-// ([session.Config.StatusesLive]).
-func launchKeptRunWith(t *testing.T, live bool, driver session.TurnDriver, definition, receiver string, rounds int, edits ...func(*scene)) keptRun {
+// launchKeptRunWith is [launchKeptRunWithDriver], every sheet read from its
+// statuses (the only path since the flip).
+func launchKeptRunWith(t *testing.T, driver session.TurnDriver, definition, receiver string, rounds int, edits ...func(*scene)) keptRun {
 	t.Helper()
 	sc := partyKitchen()
 	sc.Field.Sharing = encounter.SharingOwn

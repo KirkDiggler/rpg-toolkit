@@ -50,7 +50,7 @@ func newStatusScene(t *testing.T, driver session.TurnDriver, changes []string, s
 }
 
 // launchStatusScene is [newStatusScene]: statuses live
-// ([session.Config.StatusesLive]) and every sheet on its statuses.
+// and every sheet on its statuses.
 func launchStatusScene(t *testing.T, driver session.TurnDriver, changes []string, sheets ...*character.Data) *statusScene {
 	t.Helper()
 	return hostStatusScene(t, true, driver, changes, sheets...)

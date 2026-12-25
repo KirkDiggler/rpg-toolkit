@@ -42,7 +42,7 @@ func newTurnsEndSceneSharing(t *testing.T, driver session.TurnDriver, sharing en
 }
 
 // launchTurnsEndScene is [newTurnsEndSceneSharing]: statuses live
-// ([session.Config.StatusesLive]) and every sheet on its statuses.
+// and every sheet on its statuses.
 func launchTurnsEndScene(t *testing.T, driver session.TurnDriver, sharing encounter.Sharing, sheets ...*character.Data) *statusScene {
 	t.Helper()
 	s := &statusScene{

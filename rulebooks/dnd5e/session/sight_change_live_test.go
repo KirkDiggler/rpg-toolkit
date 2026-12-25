@@ -15,7 +15,7 @@ import (
 
 // sight_change_live_test.go is the sight-change amendment
 // (the_roster_carries_a_status_test.go) with statuses live
-// ([session.Config.StatusesLive]) and every creature holding no stored
+// and every creature holding no stored
 // condition, so each holding is read from its statuses: a status given to a
 // seen creature, and one lapsing with the fight, still tell who sees the
 // holder a sight change naming them.
@@ -88,7 +88,7 @@ func sightChangesAbout(t *testing.T, mgr *session.Manager, run, viewer, subject 
 // ends and so does the rage, and her ally is told his sight of her changed,
 // so his view of her is not left raging.
 func TestLiveARageEndingWithTheFightTellsWhoWatchesTheBarbarianASightChange(t *testing.T) {
-	s := &EffectRowsSuite{live: true}
+	s := &EffectRowsSuite{}
 	s.SetT(t)
 	s.SetupTest()
 	s.cave(ragingBarbarian("alice", 2))

@@ -15,7 +15,7 @@ import (
 )
 
 // HoldStatusLiveSuite is the Keep's hold ([HoldStatusSuite]) with statuses
-// live ([session.Config.StatusesLive]) and every creature holding statuses
+// live and every creature holding statuses
 // and no condition: the hold is held as a status, and the walk it refuses is
 // refused in the session's word, naming what holds her.
 type HoldStatusLiveSuite struct {

@@ -15,7 +15,7 @@ import (
 )
 
 // StatusOfferWindowSuite is session-plan P6 on the statuses path: with
-// statuses live ([session.Config.StatusesLive]) and no creature holding a
+// statuses live and no creature holding a
 // condition, a skeleton walking out of a seated fighter's reach stops at the
 // opportunity attack the fighter's status offers, the window is stored whole
 // and answered through React. It borrows ReactWindowSuite's scenes and

@@ -31,7 +31,7 @@ func newCoffeeRounds(t *testing.T, maintenance string, rounds int, edits ...stri
 }
 
 // launchCoffeeRounds is [newCoffeeRounds], with statuses live
-// ([session.Config.StatusesLive]) as every status scene is.
+// as every status scene is.
 func launchCoffeeRounds(t *testing.T, maintenance string, rounds int, edits ...string) *statusScene {
 	t.Helper()
 	return hostCoffeeRounds(t, true, maintenance, rounds, edits...)

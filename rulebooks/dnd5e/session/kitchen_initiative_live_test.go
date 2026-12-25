@@ -14,7 +14,7 @@ import (
 // so it is never counted twice.
 
 func TestALiveWarmedUpMemberRollsPlusOneOnceWhenAFightForms(t *testing.T) {
-	s := &KitchenStatusSuite{live: true}
+	s := &KitchenStatusSuite{}
 	s.SetT(t)
 	s.SetupTest()
 	holdNoConditions(s.characters, s.sessions, "sess")

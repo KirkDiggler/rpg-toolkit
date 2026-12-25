@@ -28,7 +28,7 @@ func newNextTurnScene(t *testing.T, otherMembers ...string) *nextTurnScene {
 }
 
 // launchNextTurnScene is [newNextTurnScene]: statuses live
-// ([session.Config.StatusesLive]) and every sheet on its statuses.
+// and every sheet on its statuses.
 func launchNextTurnScene(t *testing.T, otherMembers ...string) *nextTurnScene {
 	t.Helper()
 	return hostNextTurnScene(t, true, otherMembers...)

@@ -31,12 +31,12 @@ const (
 // newGivenScene launches the site for the sheets given, in free roam.
 func newGivenScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	t.Helper()
-	return launchGivenScene(t, false, sheets...)
+	return launchGivenScene(t, sheets...)
 }
 
-// launchGivenScene is [newGivenScene] with statuses live or not
-// ([session.Config.StatusesLive]).
-func launchGivenScene(t *testing.T, live bool, sheets ...*character.Data) *statusScene {
+// launchGivenScene is [newGivenScene], every sheet read from its
+// statuses (the only path since the flip).
+func launchGivenScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},

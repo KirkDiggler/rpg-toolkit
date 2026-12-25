@@ -65,7 +65,7 @@ func (s *StatusesGameSuite) SetupTest() {
 }
 
 // manager is a Manager over the suite's stores, so a second one reads what
-// the first saved (its sessions and encounters), with statuses live ([Config.StatusesLive]): the suite is
+// the first saved (its sessions and encounters), with statuses live: the suite is
 // about the game a verb hands resolution.
 func (s *StatusesGameSuite) manager() *Manager {
 	return s.managerLive(true)

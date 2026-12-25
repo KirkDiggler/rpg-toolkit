@@ -38,12 +38,12 @@ const (
 // acts kept for each member.
 func newOverScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	t.Helper()
-	return launchOverScene(t, false, sheets...)
+	return launchOverScene(t, sheets...)
 }
 
-// launchOverScene is [newOverScene] with statuses live or not
-// ([session.Config.StatusesLive]).
-func launchOverScene(t *testing.T, live bool, sheets ...*character.Data) *statusScene {
+// launchOverScene is [newOverScene], every sheet read from its
+// statuses (the only path since the flip).
+func launchOverScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	t.Helper()
 	us := &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &secondWindDice{}, run: "sess"}
 	us.chars = newFakeCharacters(sheets...)

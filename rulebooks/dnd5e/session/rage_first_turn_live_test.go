@@ -46,7 +46,7 @@ func (s *EffectRowsSuite) endTurns(members ...string) {
 }
 
 func TestALiveRagesFirstTurnProgressSurvivesTheSaveAndReload(t *testing.T) {
-	s := &EffectRowsSuite{live: true}
+	s := &EffectRowsSuite{}
 	s.SetT(t)
 	s.SetupTest()
 	barbarian := ragingBarbarian("alice", 2)

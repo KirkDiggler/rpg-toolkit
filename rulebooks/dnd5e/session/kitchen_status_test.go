@@ -40,8 +40,6 @@ type KitchenStatusSuite struct {
 	sessions   *fakeSessions
 	mgr        *session.Manager
 	stream     *fakeStream
-	// live sets [session.Config.StatusesLive] for the scene.
-	live bool
 }
 
 func TestKitchenStatusSuite(t *testing.T) { suite.Run(t, new(KitchenStatusSuite)) }

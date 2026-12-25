@@ -39,12 +39,12 @@ const (
 // newLandingEndedScene launches the site in free roam for the sheets given.
 func newLandingEndedScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	t.Helper()
-	return launchLandingEndedScene(t, false, sheets...)
+	return launchLandingEndedScene(t, sheets...)
 }
 
-// launchLandingEndedScene is [newLandingEndedScene] with statuses live or not
-// ([session.Config.StatusesLive]).
-func launchLandingEndedScene(t *testing.T, live bool, sheets ...*character.Data) *statusScene {
+// launchLandingEndedScene is [newLandingEndedScene], every sheet read from its
+// statuses (the only path since the flip).
+func launchLandingEndedScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},

@@ -10,7 +10,7 @@ import (
 )
 
 // RosterStatusLiveSuite is the roster's status activity and visuals with
-// statuses live ([session.Config.StatusesLive]) and every creature holding
+// statuses live and every creature holding
 // statuses and no condition, so the roster reads what a body shows from the
 // held statuses ([status.SheetRead.Seen]), never from conditions.
 type RosterStatusLiveSuite struct {

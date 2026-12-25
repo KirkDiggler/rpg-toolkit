@@ -16,7 +16,7 @@ import (
 // that detail; the status is still held once, and bob is shown nothing of it.
 
 func TestALiveThingsStatusShowsItsWordsAndAStartOverShowsThemAgain(t *testing.T) {
-	s := launchOverScene(t, true, fighter("alice", 40), fighter("bob", 40))
+	s := launchOverScene(t, fighter("alice", 40), fighter("bob", 40))
 	holdNoConditions(s.chars, s.sess, s.run)
 	s.givenBy("alice", "give-bulls-tonic", "give-bulls-tonic-again")
 

@@ -14,7 +14,7 @@ import (
 )
 
 // TurnConcentrationLiveSuite is R11's flag with statuses live
-// ([session.Config.StatusesLive]) and every character holding no condition:
+// and every character holding no condition:
 // a member holding the rulebook's concentrating status is read as
 // concentrating from that status, through the same reader the conditions
 // path asks.

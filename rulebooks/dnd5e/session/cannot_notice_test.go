@@ -32,12 +32,12 @@ type noticeRun struct {
 
 func launchNoticeRun(t *testing.T, sc scene, driver session.TurnDriver) *noticeRun {
 	t.Helper()
-	return launchNoticeRunWith(t, sc, driver, false)
+	return launchNoticeRunWith(t, sc, driver)
 }
 
-// launchNoticeRunWith is [launchNoticeRun] with statuses live or not
-// ([session.Config.StatusesLive]).
-func launchNoticeRunWith(t *testing.T, sc scene, driver session.TurnDriver, live bool) *noticeRun {
+// launchNoticeRunWith is [launchNoticeRun], every sheet read from its
+// statuses (the only path since the flip).
+func launchNoticeRunWith(t *testing.T, sc scene, driver session.TurnDriver) *noticeRun {
 	t.Helper()
 	encounters := newFakeEncounters()
 	cfg := session.Config{

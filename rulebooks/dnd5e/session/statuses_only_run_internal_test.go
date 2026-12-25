@@ -17,7 +17,7 @@ import (
 )
 
 // StatusesOnlyRunSuite is a launched run with statuses live
-// ([Config.StatusesLive]) whose creatures hold statuses and no condition, so
+// whose creatures hold statuses and no condition, so
 // every call takes the statuses path. Each piece of session's statuses work
 // adds its verb to TestALaunchedRunPlaysOnStatusesOnly as a step.
 type StatusesOnlyRunSuite struct {

@@ -56,8 +56,6 @@ type EffectRowsSuite struct {
 	characters *fakeCharacters
 	mgr        *session.Manager
 	actor      string
-	// live sets [session.Config.StatusesLive] for the cave.
-	live bool
 }
 
 func TestEffectRowsSuite(t *testing.T) { suite.Run(t, new(EffectRowsSuite)) }

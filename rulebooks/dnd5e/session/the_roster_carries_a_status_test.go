@@ -37,7 +37,7 @@ func newRosterStatusScene(t *testing.T, sheets ...*character.Data) *statusScene 
 }
 
 // launchRosterStatusScene is [newRosterStatusScene]: statuses live
-// ([session.Config.StatusesLive]) and every sheet on its statuses.
+// and every sheet on its statuses.
 func launchRosterStatusScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	t.Helper()
 	s := &statusScene{

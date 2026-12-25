@@ -47,7 +47,7 @@ func newSleepSceneWithDriver(t *testing.T, actor *character.Data, fight bool, dr
 }
 
 // launchSleepScene is [newSleepSceneWithDriver], statuses live
-// ([session.Config.StatusesLive]) and every sheet on its statuses, the cook
+// and every sheet on its statuses, the cook
 // offering extra lines after its own.
 func launchSleepScene(
 	t *testing.T, actor *character.Data, fight bool, driver session.TurnDriver, extra ...encounter.Option,

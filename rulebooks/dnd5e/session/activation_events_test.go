@@ -45,7 +45,7 @@ func newActivationEventScene(
 }
 
 // launchActivationEventScene is [newActivationEventScene]: statuses live
-// ([session.Config.StatusesLive]) and every sheet on its statuses.
+// and every sheet on its statuses.
 func launchActivationEventScene(
 	t *testing.T, alice, bob *character.Data,
 ) *activationEventScene {

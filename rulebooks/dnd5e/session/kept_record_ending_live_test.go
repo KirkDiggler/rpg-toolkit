@@ -19,7 +19,7 @@ import (
 // "Held ended" on him.
 
 func TestALiveKeepersRecordEndingIsNotToldAsTheStatusEndingOnTheKeeper(t *testing.T) {
-	s := launchKeptRunWith(t, true, session.Pass{}, keptConcentration, "party_in_sight", 0)
+	s := launchKeptRunWith(t, session.Pass{}, keptConcentration, "party_in_sight", 0)
 	holdNoConditions(s.characters, s.sessions, "sess")
 	require.NoError(t, s.speak())
 	require.Equal(t, 1, s.held(t, "alice"))
