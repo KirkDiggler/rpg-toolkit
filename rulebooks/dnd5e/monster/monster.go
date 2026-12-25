@@ -192,22 +192,30 @@ func (m *Monster) Ref() *core.Ref {
 // ability scores, then each held effect that adds to initiative. When it
 // holds no condition its held statuses are read instead, over the game
 // [Monster.ReadStatusesIn] gave it: each status's flat bonus follows the
-// rules, by the status's ref and title.
+// rules, by the status's ref and title ([status.InitiativeOf]).
 //
-// Errors: whatever [conditions.Initiative] refuses; a held status the
+// Errors: whatever [status.InitiativeOf] or [conditions.Initiative] refuses; a held status the
 // reading game does not have ([status.ErrNotInGame]).
-func (m *Monster) Initiative() (*conditions.InitiativeOutput, error) {
+func (m *Monster) Initiative() (*status.InitiativeOutput, error) {
 	if limits, reads, err := m.statusLimits(); reads {
 		if err != nil {
 			return nil, err
 		}
-		own, err := conditions.Initiative(&conditions.InitiativeInput{MemberID: m.id, Scores: m.abilityScores})
-		if err != nil {
-			return nil, err
-		}
-		return withStatusInitiative(own, limits), nil
+		return status.InitiativeOf(&status.InitiativeInput{MemberID: m.id, Scores: m.abilityScores, Limits: limits})
 	}
-	return conditions.Initiative(&conditions.InitiativeInput{MemberID: m.id, Scores: m.abilityScores, Conditions: m.conditions})
+	out, err := status.InitiativeOf(&status.InitiativeInput{MemberID: m.id, Scores: m.abilityScores})
+	if err != nil {
+		return nil, err
+	}
+	held, err := conditions.Initiative(&conditions.InitiativeInput{MemberID: m.id, Scores: m.abilityScores, Conditions: m.conditions})
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range held.Contributions {
+		out.Contributions = append(out.Contributions, status.InitiativeContribution{Ref: c.Ref, Source: c.Source, Amount: c.Amount})
+	}
+	out.Total += held.Total
+	return out, nil
 }
 
 // CannotMove says whether the monster may not move by its own will, and the
@@ -218,14 +226,18 @@ func (m *Monster) Initiative() (*conditions.InitiativeOutput, error) {
 //
 // Errors: whatever [conditions.CannotMove] refuses; a held status the
 // reading game does not have ([status.ErrNotInGame]).
-func (m *Monster) CannotMove() (*conditions.CannotMoveOutput, error) {
+func (m *Monster) CannotMove() (*status.CannotMoveOutput, error) {
 	if limits, reads, err := m.statusLimits(); reads {
 		if err != nil {
 			return nil, err
 		}
-		return cannotMoveOf(limits), nil
+		return status.CannotMoveOf(limits), nil
 	}
-	return conditions.CannotMove(&conditions.CannotMoveInput{Conditions: m.conditions})
+	out, err := conditions.CannotMove(&conditions.CannotMoveInput{Conditions: m.conditions})
+	if err != nil {
+		return nil, err
+	}
+	return &status.CannotMoveOutput{CannotMove: out.CannotMove, Sources: out.Sources}, nil
 }
 
 // CannotAct says whether the monster may not act (no action, bonus action or
@@ -237,23 +249,27 @@ func (m *Monster) CannotMove() (*conditions.CannotMoveOutput, error) {
 // refuses; a held status the reading game does not have, wrapping
 // [status.ErrNotInGame]: "cannot read" rather than "cannot act", which
 // [Monster.SlotsLeft] takes as cannot.
-func (m *Monster) CannotAct() (*conditions.CannotActOutput, error) {
+func (m *Monster) CannotAct() (*status.CannotActOutput, error) {
 	if limits, reads, err := m.statusLimits(); reads {
 		if err != nil {
 			return nil, err
 		}
-		return cannotActOf(limits), nil
+		return status.CannotActOf(limits), nil
 	}
 	return cannotActFromConditions(m.conditions, m.traitData)
 }
 
 // cannotActFromConditions gives live and saved sheets the same condition read.
-func cannotActFromConditions(held []dnd5eEvents.ConditionBehavior, stored []json.RawMessage) (*conditions.CannotActOutput, error) {
+func cannotActFromConditions(held []dnd5eEvents.ConditionBehavior, stored []json.RawMessage) (*status.CannotActOutput, error) {
 	current, err := readHeldConditions(held, stored)
 	if err != nil {
 		return nil, err
 	}
-	return conditions.CannotAct(&conditions.CannotActInput{Conditions: current})
+	out, err := conditions.CannotAct(&conditions.CannotActInput{Conditions: current})
+	if err != nil {
+		return nil, err
+	}
+	return &status.CannotActOutput{CannotAct: out.CannotAct, Sources: out.Sources}, nil
 }
 
 // CannotNotice says whether the monster perceives nothing of what happens
@@ -264,18 +280,22 @@ func cannotActFromConditions(held []dnd5eEvents.ConditionBehavior, stored []json
 // Errors: unreadable carried conditions or whatever [conditions.CannotNotice]
 // refuses; a held status the reading game does not have
 // ([status.ErrNotInGame]).
-func (m *Monster) CannotNotice() (*conditions.CannotNoticeOutput, error) {
+func (m *Monster) CannotNotice() (*status.CannotNoticeOutput, error) {
 	if limits, reads, err := m.statusLimits(); reads {
 		if err != nil {
 			return nil, err
 		}
-		return cannotNoticeOf(limits), nil
+		return status.CannotNoticeOf(limits), nil
 	}
 	held, err := readHeldConditions(m.conditions, m.traitData)
 	if err != nil {
 		return nil, err
 	}
-	return conditions.CannotNotice(&conditions.CannotNoticeInput{Conditions: held})
+	out, err := conditions.CannotNotice(&conditions.CannotNoticeInput{Conditions: held})
+	if err != nil {
+		return nil, err
+	}
+	return &status.CannotNoticeOutput{CannotNotice: out.CannotNotice, Sources: out.Sources}, nil
 }
 
 // canNotice fails closed for the two sense reads, without changing the sheet.
@@ -291,18 +311,22 @@ func (m *Monster) canNotice() bool {
 // Errors: unreadable carried conditions or whatever [conditions.CannotSpeak]
 // refuses; a held status the reading game does not have
 // ([status.ErrNotInGame]).
-func (m *Monster) CannotSpeak() (*conditions.CannotSpeakOutput, error) {
+func (m *Monster) CannotSpeak() (*status.CannotSpeakOutput, error) {
 	if limits, reads, err := m.statusLimits(); reads {
 		if err != nil {
 			return nil, err
 		}
-		return cannotSpeakOf(limits), nil
+		return status.CannotSpeakOf(limits), nil
 	}
 	held, err := readHeldConditions(m.conditions, m.traitData)
 	if err != nil {
 		return nil, err
 	}
-	return conditions.CannotSpeak(&conditions.CannotSpeakInput{Conditions: held})
+	out, err := conditions.CannotSpeak(&conditions.CannotSpeakInput{Conditions: held})
+	if err != nil {
+		return nil, err
+	}
+	return &status.CannotSpeakOutput{CannotSpeak: out.CannotSpeak, Sources: out.Sources}, nil
 }
 
 // readHeldConditions includes any condition blobs that have not been prepared

@@ -944,22 +944,30 @@ func (c *Character) DescribeRollContributions(
 // reads from the rules is on the sheet or in ToData. When it holds no
 // condition its held statuses are read instead, over the game
 // [Character.ReadStatusesIn] gave it: each status's flat bonus follows the
-// rules, by the status's ref and title.
+// rules, by the status's ref and title ([status.InitiativeOf]).
 //
-// Errors: whatever [conditions.Initiative] refuses; a held status the
+// Errors: whatever [status.InitiativeOf] or [conditions.Initiative] refuses; a held status the
 // reading game does not have ([status.ErrNotInGame]).
-func (c *Character) Initiative() (*conditions.InitiativeOutput, error) {
+func (c *Character) Initiative() (*status.InitiativeOutput, error) {
 	if limits, reads, err := c.statusLimits(); reads {
 		if err != nil {
 			return nil, err
 		}
-		own, err := conditions.Initiative(&conditions.InitiativeInput{MemberID: c.id, Scores: c.abilityScores})
-		if err != nil {
-			return nil, err
-		}
-		return withStatusInitiative(own, limits), nil
+		return status.InitiativeOf(&status.InitiativeInput{MemberID: c.id, Scores: c.abilityScores, Limits: limits})
 	}
-	return conditions.Initiative(&conditions.InitiativeInput{MemberID: c.id, Scores: c.abilityScores, Conditions: c.conditions})
+	out, err := status.InitiativeOf(&status.InitiativeInput{MemberID: c.id, Scores: c.abilityScores})
+	if err != nil {
+		return nil, err
+	}
+	held, err := conditions.Initiative(&conditions.InitiativeInput{MemberID: c.id, Scores: c.abilityScores, Conditions: c.conditions})
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range held.Contributions {
+		out.Contributions = append(out.Contributions, status.InitiativeContribution{Ref: c.Ref, Source: c.Source, Amount: c.Amount})
+	}
+	out.Total += held.Total
+	return out, nil
 }
 
 // CannotMove says whether the character may not move by its own will, and
@@ -971,14 +979,18 @@ func (c *Character) Initiative() (*conditions.InitiativeOutput, error) {
 // Errors: whatever [conditions.CannotMove] refuses; a held status the
 // reading game does not have ([status.ErrNotInGame]), so a caller that
 // treats an error as "cannot" fails closed.
-func (c *Character) CannotMove() (*conditions.CannotMoveOutput, error) {
+func (c *Character) CannotMove() (*status.CannotMoveOutput, error) {
 	if limits, reads, err := c.statusLimits(); reads {
 		if err != nil {
 			return nil, err
 		}
-		return cannotMoveOf(limits), nil
+		return status.CannotMoveOf(limits), nil
 	}
-	return conditions.CannotMove(&conditions.CannotMoveInput{Conditions: c.conditions})
+	out, err := conditions.CannotMove(&conditions.CannotMoveInput{Conditions: c.conditions})
+	if err != nil {
+		return nil, err
+	}
+	return &status.CannotMoveOutput{CannotMove: out.CannotMove, Sources: out.Sources}, nil
 }
 
 // SeenAs says how the character is seen, from everything it holds: the one thing
@@ -1000,14 +1012,18 @@ func (c *Character) SeenAs() (*conditions.SeenAsOutput, error) {
 // Errors: whatever [conditions.CannotAct] refuses; a held status the
 // reading game does not have, wrapping [status.ErrNotInGame]: "cannot read"
 // rather than "cannot act", which [Character.SlotsLeft] takes as cannot.
-func (c *Character) CannotAct() (*conditions.CannotActOutput, error) {
+func (c *Character) CannotAct() (*status.CannotActOutput, error) {
 	if limits, reads, err := c.statusLimits(); reads {
 		if err != nil {
 			return nil, err
 		}
-		return cannotActOf(limits), nil
+		return status.CannotActOf(limits), nil
 	}
-	return conditions.CannotAct(&conditions.CannotActInput{Conditions: c.conditions})
+	out, err := conditions.CannotAct(&conditions.CannotActInput{Conditions: c.conditions})
+	if err != nil {
+		return nil, err
+	}
+	return &status.CannotActOutput{CannotAct: out.CannotAct, Sources: out.Sources}, nil
 }
 
 // CannotNotice says whether the character perceives nothing of what happens
@@ -1017,14 +1033,18 @@ func (c *Character) CannotAct() (*conditions.CannotActOutput, error) {
 //
 // Errors: whatever [conditions.CannotNotice] refuses; a held status the
 // reading game does not have ([status.ErrNotInGame]).
-func (c *Character) CannotNotice() (*conditions.CannotNoticeOutput, error) {
+func (c *Character) CannotNotice() (*status.CannotNoticeOutput, error) {
 	if limits, reads, err := c.statusLimits(); reads {
 		if err != nil {
 			return nil, err
 		}
-		return cannotNoticeOf(limits), nil
+		return status.CannotNoticeOf(limits), nil
 	}
-	return conditions.CannotNotice(&conditions.CannotNoticeInput{Conditions: c.conditions})
+	out, err := conditions.CannotNotice(&conditions.CannotNoticeInput{Conditions: c.conditions})
+	if err != nil {
+		return nil, err
+	}
+	return &status.CannotNoticeOutput{CannotNotice: out.CannotNotice, Sources: out.Sources}, nil
 }
 
 // canNotice fails closed for the two sense reads, without changing the sheet.
@@ -1040,14 +1060,18 @@ func (c *Character) canNotice() bool {
 //
 // Errors: whatever [conditions.CannotSpeak] refuses; a held status the
 // reading game does not have ([status.ErrNotInGame]).
-func (c *Character) CannotSpeak() (*conditions.CannotSpeakOutput, error) {
+func (c *Character) CannotSpeak() (*status.CannotSpeakOutput, error) {
 	if limits, reads, err := c.statusLimits(); reads {
 		if err != nil {
 			return nil, err
 		}
-		return cannotSpeakOf(limits), nil
+		return status.CannotSpeakOf(limits), nil
 	}
-	return conditions.CannotSpeak(&conditions.CannotSpeakInput{Conditions: c.conditions})
+	out, err := conditions.CannotSpeak(&conditions.CannotSpeakInput{Conditions: c.conditions})
+	if err != nil {
+		return nil, err
+	}
+	return &status.CannotSpeakOutput{CannotSpeak: out.CannotSpeak, Sources: out.Sources}, nil
 }
 
 // GetHitPoints returns the character's current hit points

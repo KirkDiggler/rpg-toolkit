@@ -20,6 +20,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 type monsterHeldRaiseSuite struct {
@@ -133,7 +134,7 @@ func (s *monsterHeldRaiseSuite) TestInitiativeAddsDexterityByRule() {
 	s.Require().NoError(err)
 	out, err := quick.Initiative()
 	s.Require().NoError(err)
-	s.Equal([]conditions.InitiativeContribution{{Ref: &core.Ref{Module: "dnd5e", Type: "rules", ID: "dexterity-initiative"}, Source: "Dexterity", Amount: 2}}, out.Contributions)
+	s.Equal([]status.InitiativeContribution{{Ref: &core.Ref{Module: "dnd5e", Type: "rules", ID: "dexterity-initiative"}, Source: "Dexterity", Amount: 2}}, out.Contributions)
 
 	blank, err := s.m.Initiative()
 	s.Require().NoError(err)

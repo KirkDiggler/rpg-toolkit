@@ -9,6 +9,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // hold gives the monster a recipient half holding one cannot-move part.
@@ -23,7 +24,7 @@ func (s *monsterHeldRaiseSuite) hold(application, name string) {
 		dnd5eEvents.ConditionAppliedEvent{Target: s.m, Condition: made.Condition}))
 }
 
-func (s *monsterHeldRaiseSuite) cannotMove() *conditions.CannotMoveOutput {
+func (s *monsterHeldRaiseSuite) cannotMove() *status.CannotMoveOutput {
 	out, err := s.m.CannotMove()
 	s.Require().NoError(err)
 	return out

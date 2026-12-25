@@ -248,7 +248,7 @@ func (s *statusSuite) initiative(w *world, who string) int {
 }
 
 // cannotMove asks the sheet at index i whether it may move by its own will.
-func (s *statusSuite) cannotMove(w *world, i int) *conditions.CannotMoveOutput {
+func (s *statusSuite) cannotMove(w *world, i int) *status.CannotMoveOutput {
 	out, err := w.sheets[i].CannotMove()
 	s.Require().NoError(err)
 	return out

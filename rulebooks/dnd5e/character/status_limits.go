@@ -4,8 +4,6 @@
 package character
 
 import (
-	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -47,48 +45,4 @@ func (c *Character) statusLimits() (limits status.Limits, reads bool, err error)
 	}
 	limits, err = c.statusGame.ReadLimits(c.statuses, c.Numbers())
 	return limits, true, err
-}
-
-// statusCannot is what the held statuses take away of what, by title, in
-// the order held: the statuses' half of a Cannot… answer.
-func statusCannot(limits status.Limits, what effects.Value) []string {
-	var titles []string
-	for _, id := range limits.Cannot[what] {
-		titles = append(titles, limits.Titles[id])
-	}
-	return titles
-}
-
-// cannotMoveOf, cannotActOf, cannotNoticeOf and cannotSpeakOf build each answer
-// from the statuses' limits, in the conditions' shape.
-func cannotMoveOf(limits status.Limits) *conditions.CannotMoveOutput {
-	by := statusCannot(limits, status.CanMove)
-	return &conditions.CannotMoveOutput{CannotMove: len(by) > 0, Sources: by}
-}
-
-func cannotActOf(limits status.Limits) *conditions.CannotActOutput {
-	by := statusCannot(limits, status.CanAct)
-	return &conditions.CannotActOutput{CannotAct: len(by) > 0, Sources: by}
-}
-
-func cannotNoticeOf(limits status.Limits) *conditions.CannotNoticeOutput {
-	by := statusCannot(limits, status.CanNotice)
-	return &conditions.CannotNoticeOutput{CannotNotice: len(by) > 0, Sources: by}
-}
-
-func cannotSpeakOf(limits status.Limits) *conditions.CannotSpeakOutput {
-	by := statusCannot(limits, status.CanSpeak)
-	return &conditions.CannotSpeakOutput{CannotSpeak: len(by) > 0, Sources: by}
-}
-
-// withStatusInitiative is own, the rules' initiative, with each held
-// status's flat bonus ([status.Limits].Initiative) after the rules, by the
-// status's ref and title, and the total with them.
-func withStatusInitiative(own *conditions.InitiativeOutput, limits status.Limits) *conditions.InitiativeOutput {
-	for _, bonus := range limits.Initiative {
-		own.Contributions = append(own.Contributions, conditions.InitiativeContribution{
-			Ref: status.RefOf(bonus.Status), Source: bonus.Title, Amount: bonus.Amount})
-		own.Total += bonus.Amount
-	}
-	return own
 }

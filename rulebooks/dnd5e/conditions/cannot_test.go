@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	dndfx "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // cannotFixture is the Keep's hold in author's terms: the guard's hold takes
@@ -51,7 +52,7 @@ func (s *cannotSuite) give(w *definitionWorld, defs *conditions.CompiledDefiniti
 	s.Require().NoError(w.apply(prepared))
 }
 
-func (s *cannotSuite) cannotMove(w *definitionWorld, who string) *conditions.CannotMoveOutput {
+func (s *cannotSuite) cannotMove(w *definitionWorld, who string) *status.CannotMoveOutput {
 	out, err := w.holder(who).CannotMove()
 	s.Require().NoError(err)
 	return out

@@ -333,7 +333,7 @@ func TestCannotThingsAreAnsweredByMonster(t *testing.T) {
 	t.Run("act", func(t *testing.T) {
 		testCreatureCannot(t, "act", func(t *testing.T, m slotHolder) (bool, []string) {
 			reader, ok := m.(interface {
-				CannotAct() (*conditions.CannotActOutput, error)
+				CannotAct() (*status.CannotActOutput, error)
 			})
 			require.True(t, ok, "monster must answer CannotAct")
 			answer, err := reader.CannotAct()
@@ -344,7 +344,7 @@ func TestCannotThingsAreAnsweredByMonster(t *testing.T) {
 	t.Run("notice", func(t *testing.T) {
 		testCreatureCannot(t, "notice", func(t *testing.T, m slotHolder) (bool, []string) {
 			reader, ok := m.(interface {
-				CannotNotice() (*conditions.CannotNoticeOutput, error)
+				CannotNotice() (*status.CannotNoticeOutput, error)
 			})
 			require.True(t, ok, "monster must answer CannotNotice")
 			answer, err := reader.CannotNotice()
@@ -355,7 +355,7 @@ func TestCannotThingsAreAnsweredByMonster(t *testing.T) {
 	t.Run("speak", func(t *testing.T) {
 		testCreatureCannot(t, "speak", func(t *testing.T, m slotHolder) (bool, []string) {
 			reader, ok := m.(interface {
-				CannotSpeak() (*conditions.CannotSpeakOutput, error)
+				CannotSpeak() (*status.CannotSpeakOutput, error)
 			})
 			require.True(t, ok, "monster must answer CannotSpeak")
 			answer, err := reader.CannotSpeak()
