@@ -333,6 +333,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	if _, said := with[status.GiverHole]; !said {
 		with[status.GiverHole] = s.Holder
 	}
+	giver, _ := with[status.GiverHole].(string)
 	if _, said := with[status.FromHole]; !said && !s.From.IsZero() {
 		with[status.FromHole] = s.From.String()
 	}
@@ -344,7 +345,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	st.Link = step.Link
 	before := c.heldBy(to)
 	if st.Again == generic.Ignore && slices.ContainsFunc(before, func(h status.Status) bool { return h.Name == st.Name }) {
-		c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: s.Holder, Link: step.Link})
+		c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: giver, Link: step.Link})
 		return nil, nil
 	}
 	// Mark what is held by its place among what stays (a replaced status
@@ -396,7 +397,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	_ = answers // nothing is pending on a giving: an answer to taken has no place to join
 	c.held[to] = unmarkHeld(after)
 	c.recordGone(to, append(slices.Clone(before), st), gone)
-	c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: s.Holder, Link: step.Link})
+	c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: giver, Link: step.Link})
 	if err := c.linkEnded(ctx, to, gone, parts); err != nil {
 		return nil, err
 	}

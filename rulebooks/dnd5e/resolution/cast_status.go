@@ -853,8 +853,8 @@ func (m *castMachine) statusApplied(mark int) []ImposedEffect {
 }
 
 // appliedStatuses is every giving that landed on c since mark, as applied
-// effects: the status's ref and title, the recipient, and its address
-// (member, ref, link).
+// effects: the status's ref and title, the recipient, its address
+// (member, ref, link) and its giver beside the address.
 func appliedStatuses(c *courier, mark int) []ImposedEffect {
 	var applied []ImposedEffect
 	for _, g := range c.given[mark:] {
@@ -867,6 +867,7 @@ func appliedStatuses(c *courier, mark int) []ImposedEffect {
 			Detail:      c.instanceDetail(g),
 			RecipientID: g.Holder,
 			Address:     dnd5eEvents.ConditionAddress{MemberID: g.Holder, ConditionRef: ref.String(), SourceID: g.Link},
+			GiverID:     g.Giver,
 		})
 	}
 	return applied

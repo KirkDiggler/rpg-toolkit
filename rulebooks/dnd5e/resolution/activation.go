@@ -219,6 +219,12 @@ type ActivationEffect struct {
 	Name     string
 	Address  dnd5eEvents.ConditionAddress
 
+	// GiverID is who gave the status an [EffectConditionApplied] names,
+	// beside its Address, as [ImposedEffect.GiverID] says: the giver the
+	// status was given with, empty when nothing gave it and on the legacy
+	// condition path.
+	GiverID string
+
 	// Detail is the instance's own detail for EffectConditionApplied.
 	Detail string
 

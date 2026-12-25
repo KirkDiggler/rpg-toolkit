@@ -130,7 +130,9 @@ type goneRecord struct {
 }
 
 // givenRecord is one giving a step made: who was given what by whom, and
-// whether a status of the recipient's stopped it.
+// whether a status of the recipient's stopped it. Giver is the giver the
+// status was given with ([status.GiverHole]): what the With names, else the
+// holder of the status that gave it.
 type givenRecord struct {
 	Holder, Status, Giver, Link string
 	Stopped                     bool

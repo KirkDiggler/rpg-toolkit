@@ -145,8 +145,8 @@ func (c *courier) activationGiven(mark givingMark, holder, id string) activation
 }
 
 // givenEffects is every giving that landed since mark as an activation's
-// condition-applied effects: the status's ref and title, the recipient, and
-// its address (member, ref, link).
+// condition-applied effects: the status's ref and title, the recipient, its
+// address (member, ref, link) and its giver beside the address.
 func givenEffects(c *courier, mark int) []ActivationEffect {
 	var out []ActivationEffect
 	for _, g := range c.given[mark:] {
@@ -159,6 +159,7 @@ func givenEffects(c *courier, mark int) []ActivationEffect {
 			Name:    status.TitleOf(c.heldBy(g.Holder), g.Status),
 			Detail:  c.instanceDetail(g),
 			Address: dnd5eEvents.ConditionAddress{MemberID: g.Holder, ConditionRef: ref, SourceID: g.Link},
+			GiverID: g.Giver,
 		})
 	}
 	return out
