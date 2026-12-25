@@ -26,6 +26,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -50,11 +51,11 @@ func (n *nobodySwings) AttackFor(reactorID string) (combatActions.Definition, Re
 // once, and every billing assertion says how much was spent.
 const reactorReactions = 2
 
-// reactorSheet is a probe in a fight, with reactions on its meter for the door
-// to bill.
-func reactorSheet(t testing.TB, id string) *character.Data {
+// reactorSheet is a probe in a fight, holding the free reactions as statuses
+// and with reactions on its meter for the door to bill.
+func reactorSheet(_ testing.TB, id string) *character.Data {
 	sheet := probeSheet(id)
-	sheet.Conditions = append(sheet.Conditions, freeReactions(t, id)...)
+	sheet.Statuses = append(sheet.Statuses, status.FreeReactions()...)
 	sheet.ActionEconomy = &character.ActionEconomyData{
 		TurnNumber: 1, ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: reactorReactions,
 	}

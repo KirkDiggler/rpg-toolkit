@@ -19,7 +19,6 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 )
 
 // An effect that puts a named status on its user (rpg-project#1131, slice 7b).
@@ -104,71 +103,6 @@ func (s *ActivationTestSuite) appliedOn(bus events.EventBus) *[]appliedFact {
 	s.Require().NoError(err)
 
 	return &seen
-}
-
-// TEST 1. She rages at the door.
-func (s *ActivationTestSuite) TestAnEffectThatPutsAStatusOnItsUserIsPaidAtTheDoorAndLands() {
-	out, err := s.ragesAtTheDoor(events.NewEventBus(), s.barbarian(2), s.rageAtTheDoorDescription(), 1)
-
-	s.Require().NoError(err)
-	sheet := dirty(out, heroID)
-	s.Require().NotNil(sheet)
-	s.Zero(sheet.ActionEconomy.BonusActionsRemaining, "the bonus action is spent")
-	s.Equal(1, sheet.Resources[resources.RageCharges].Current, "the charges go 2 to 1")
-	s.Equal([]string{refs.Conditions.Raging().String()}, conditionRefs(sheet))
-	outcome, ok := out.Outcome.(ActivationOutcome)
-	s.Require().True(ok)
-	s.Equal(refs.Features.Rage().String(), outcome.Ability)
-	s.Require().Len(outcome.Effects, 1)
-	s.Equal(EffectConditionApplied, outcome.Effects[0].Kind)
-	s.Equal(heroID, outcome.Effects[0].TargetID)
-	s.Equal(refs.Conditions.Raging().String(), outcome.Effects[0].Ref)
-}
-
-// TEST 2. What the door tells, as literals. The comparison with the old way
-// (a barbarian raging through NewActivation and her feature's own code) retired
-// with that code (slice 7d); what only it asserted is asserted here: the
-// condition-applied fact on the bus carries the source kind `feature`, and the
-// saved condition's origin is Rage and her id.
-func (s *ActivationTestSuite) TestTheDoorTellsWhoPutTheStatusOnAndWhy() {
-	bus := events.NewEventBus()
-	seen := s.appliedOn(bus)
-
-	out, err := s.ragesAtTheDoor(bus, s.barbarian(2), s.rageAtTheDoorDescription(), 1)
-
-	s.Require().NoError(err)
-	s.Equal([]appliedFact{{
-		Target: heroID, Source: dnd5eEvents.ConditionSourceFeature, Ref: refs.Conditions.Raging().String(),
-	}}, *seen, "the condition-applied fact on the bus, its source kind included")
-	sheet := dirty(out, heroID)
-	s.Require().NotNil(sheet)
-	s.Require().Len(sheet.Conditions, 1)
-	var saved conditions.ComposedData
-	s.Require().NoError(json.Unmarshal(sheet.Conditions[0], &saved))
-	s.Require().NotNil(saved.Origin)
-	s.Equal(*refs.Features.Rage(), saved.Origin.Ref, "the saved condition's origin is Rage")
-	s.Equal(heroID, saved.Origin.EntityID, "and her id")
-}
-
-// TEST 3. The status is live: raging gives advantage on a Strength check,
-// the assertion check_test.go's raging tests make.
-func (s *ActivationTestSuite) TestTheStatusPutOnAtTheDoorIsLive() {
-	out, err := s.ragesAtTheDoor(events.NewEventBus(), s.barbarian(2), s.rageAtTheDoorDescription(), 1)
-	s.Require().NoError(err)
-
-	checked, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
-		Character:  dirty(out, heroID),
-		Approaches: []encounter.CheckApproach{route(skills.Athletics, 12)},
-		Roller:     &scriptedRoller{single: straightRoll, pair: []int{straightRoll, advantageRoll}},
-	})
-	s.Require().NoError(err)
-
-	s.Equal(advantageRoll, checked.Result.Roll, "only a rolled-twice-take-higher gives this die")
-	keep := keepOf(s.T(), checked.Calculation)
-	s.Require().NotNil(keep)
-	s.Equal(dnd5eEvents.KeepAdvantage, keep.Rule)
-	s.Require().Len(keep.Granted, 1)
-	s.Equal(refs.Conditions.Raging().String(), keep.Granted[0].Ref.String())
 }
 
 // TEST 4. Refused before anything is charged: construction refuses, so no

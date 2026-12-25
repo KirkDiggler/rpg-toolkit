@@ -27,6 +27,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -101,6 +102,9 @@ func secondWindCalculation() *dnd5eEvents.RollCalculation {
 type ActivationTestSuite struct {
 	suite.Suite
 	ctx context.Context
+	// game is the game every call is given: the rulebook's unless a test
+	// plays in a world whose list it names ([ActivationTestSuite.theGame]).
+	game *status.Game
 }
 
 // TestActivationCalculationSuite is the activation machine's whole suite —
@@ -110,7 +114,19 @@ type ActivationTestSuite struct {
 // reaches every test here, not only the ones whose own names happen to say it.
 func TestActivationCalculationSuite(t *testing.T) { suite.Run(t, new(ActivationTestSuite)) }
 
-func (s *ActivationTestSuite) SetupTest() { s.ctx = context.Background() }
+func (s *ActivationTestSuite) SetupTest() {
+	s.ctx = context.Background()
+	s.game = nil
+}
+
+// theGame is the game this test's calls are given: the world's when the test
+// set one, else the rulebook's.
+func (s *ActivationTestSuite) theGame() *status.Game {
+	if s.game != nil {
+		return s.game
+	}
+	return rulebookGame()
+}
 
 // barbarian is a level-1 barbarian with rage charges, in combat.
 //
@@ -246,7 +262,7 @@ func (s *ActivationTestSuite) resolveMachine(
 func (s *ActivationTestSuite) resolveOnBus(
 	bus events.EventBus, machine Machine, world encounter.EncounterData, participants []Participant, cost *Cost,
 ) (*Output, error) {
-	return resolveOn(s.ctx, &Input{Game: rulebookGame(),
+	return resolveOn(s.ctx, &Input{Game: s.theGame(),
 		Cost:         cost,
 		World:        world,
 		Participants: participants,
@@ -952,7 +968,7 @@ func (s *ActivationTestSuite) TestActivationSuccessPreservesCollectorCleanupErro
 	machine, err := NewActivation(stepOfTheWind())
 	s.Require().NoError(err)
 
-	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
+	out, err := resolveOn(s.ctx, &Input{Game: s.theGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.monk(2)}},
 		Machine:      machine,
@@ -981,7 +997,7 @@ func (s *ActivationTestSuite) TestActivationErrorJoinsCollectorCleanupError() {
 	machine, err := NewActivation(stepOfTheWind())
 	s.Require().NoError(err)
 
-	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
+	out, err := resolveOn(s.ctx, &Input{Game: s.theGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.monk(0)}},
 		Machine:      machine,
