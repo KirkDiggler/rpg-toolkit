@@ -8,7 +8,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -27,20 +26,38 @@ import (
 // A concentration save is told on its check or its break, not on
 // [Output.Saved] as well ([courier.recordSave]).
 
+// The legacy words a concentration break's Reason is told in
+// ([encounter.ConcentrationBreak.Reason]): the condition path's, kept as
+// that field's vocabulary so a host reading it reads what it always read.
+const (
+	// breakDamage is a hold broken by a failed concentration save.
+	breakDamage = "damage"
+	// breakCasterDown is a hold broken by its keeper dropping to zero.
+	breakCasterDown = "caster_down"
+	// breakRecast is a hold replaced by a new concentration.
+	breakRecast = "recast"
+	// breakDuration is a hold whose spell ran out.
+	breakDuration = "duration"
+	// breakCombatEnd is a hold ended with the fight.
+	breakCombatEnd = "combat_end"
+	// breakMembersEmpty is a hold whose spell has nobody left to hold it.
+	breakMembersEmpty = "members_empty"
+)
+
 // concentrationWords are the legacy words for why a hold ended, by the
 // statuses' reason: what `concentrating` ends with, and, when it is ended
 // through its link, what ended the link ([concentrationBreakWord]).
 var concentrationWords = map[generic.Value]string{
-	status.ReasonDamaged:       conditions.ConcentrationEndedDamage,
-	status.ReasonDroppedToZero: conditions.ConcentrationEndedCasterDown,
-	generic.Replaced:           conditions.ConcentrationEndedRecast,
-	status.ReasonRecast:        conditions.ConcentrationEndedRecast,
-	status.ReasonExpired:       conditions.ConcentrationEndedDuration,
-	status.ReasonFightEnded:    conditions.ConcentrationEndedCombatEnd,
+	status.ReasonDamaged:       breakDamage,
+	status.ReasonDroppedToZero: breakCasterDown,
+	generic.Replaced:           breakRecast,
+	status.ReasonRecast:        breakRecast,
+	status.ReasonExpired:       breakDuration,
+	status.ReasonFightEnded:    breakCombatEnd,
 	// A rest's break is told "rested", the word the statuses it ends are
 	// told: one word for one thing (the legacy maintenance said "rest").
 	status.ReasonRested:       string(status.ReasonRested),
-	status.ReasonMembersEmpty: conditions.ConcentrationEndedSpellEnded,
+	status.ReasonMembersEmpty: breakMembersEmpty,
 	status.ReasonDeparted:     DepartedReason,
 }
 
