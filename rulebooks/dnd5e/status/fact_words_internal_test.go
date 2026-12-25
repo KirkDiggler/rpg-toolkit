@@ -69,7 +69,7 @@ func speaksToYou(w FactWords) bool {
 // Every entry that says you has the same words naming the holder, line for
 // line, and those words never say you.
 func (s *FactWordsTableSuite) TestEveryYouHasTheHoldersName() {
-	tables := map[string]FactWords{"pool": poolWords("dice")}
+	tables := map[string]FactWords{"pool": poolWords("dice"), "not given": notGivenWords}
 	for f, w := range factWords {
 		tables[string(f)] = w
 	}

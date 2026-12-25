@@ -103,6 +103,9 @@ func SayDo(do Do) string {
 		if do.Label != "" {
 			called = do.Label
 		}
+		if do.Adds != "" {
+			called += " (+" + do.Adds + ")"
+		}
 		if do.Says != "" {
 			return fmt.Sprintf("offers %s: %s", called, do.Says)
 		}

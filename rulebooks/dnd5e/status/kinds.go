@@ -287,6 +287,11 @@ type Offer struct {
 	// status with more than one offer must (each option is told apart by
 	// its words, not its For).
 	Says string `json:"says,omitempty"`
+	// Adds is what taking the offer adds to the roll, as a player needs to
+	// see it before choosing: dice ("1d4") or a number, or a hole ("$die")
+	// the giving fills. [SayDo] shows it beside the Label. Empty when the
+	// offer adds nothing to a roll.
+	Adds string `json:"adds,omitempty"`
 }
 
 // MakeAttack is a step: the holder attacks someone. To is a part the event
