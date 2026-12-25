@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 func (s *CastSuite) TestGuidingBoltPublicCastAndStoryReplay() {
@@ -78,7 +79,7 @@ func (s *CastSuite) TestGuidingBoltPublicCastAndStoryReplay() {
 				events[2].decode(s.T(), &result)
 				s.Equal(encounter.ResultConditionApplied, result.Result.Kind)
 				s.Equal("skeleton", result.Result.Target)
-				s.Equal(refs.Conditions.GuidingBolt().String(), result.Result.Ref)
+				s.Equal(status.RefOf(refs.Conditions.GuidingBolt().ID).String(), result.Result.Ref, "told by its status ref")
 				s.Equal(beforeHP-4, s.storedSkeleton())
 			} else {
 				s.Empty(sighted, "a miss lights nothing, so nobody looks again")

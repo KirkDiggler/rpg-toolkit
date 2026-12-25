@@ -96,6 +96,9 @@ func (s *CastSuite) TestFlareMonsterTurnReloadResumesWithoutRepeatingAttack() {
 	}
 }
 func (s *CastSuite) TestFlareBeforeSpellAttackUsesSharedCastContinuation() {
+	// LEGACY TWIN, on conditions until it is retired: TestFlareBeforeSpellAttackResumesAcrossAReloadOnStatuses runs
+	// these claims live; this one stands until that is confirmed claim by claim.
+	s.statusesLive = false
 	s.sceneWithAllies(castingBardWithSpells("aaron", spells.InflictWounds), []*character.Data{s.flareSheet()}, 6, 15, 1, 1, 1, 1)
 	rolls := s.dice.next
 	row := s.castRow(spells.InflictWounds)
@@ -113,6 +116,9 @@ func (s *CastSuite) TestFlareBeforeSpellAttackUsesSharedCastContinuation() {
 }
 
 func (s *CastSuite) TestFlareDuringOpportunityAttackResumesWithoutRepeatingStep() {
+	// LEGACY TWIN, on conditions until it is retired: TestFlareDuringOpportunityAttackResumesWithoutRepeatingStepOnStatuses runs
+	// these claims live; this one stands until that is confirmed claim by claim.
+	s.statusesLive = false
 	s.scene(s.flareSheet(), 1, 15, 2, 1)
 	ctx := context.Background()
 	before := s.dice.next

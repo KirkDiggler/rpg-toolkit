@@ -171,7 +171,7 @@ func (s *CastSuite) TestLethalHitBreakingFogKeepsItsStoryOnStatuses() {
 // twin on statuses.
 func (s *CastSuite) TestAStrikeThatBreaksFogInsideAWalkEndsTheAreaOnStatuses() {
 	s.liveFromLaunch()
-	s.TestAStrikeThatBreaksFogInsideAWalkEndsTheArea()
+	s.aStrikeThatBreaksFogInsideAWalkEndsTheArea()
 	s.assertNoFogPlace()
 }
 
@@ -179,7 +179,7 @@ func (s *CastSuite) TestAStrikeThatBreaksFogInsideAWalkEndsTheAreaOnStatuses() {
 // statuses.
 func (s *CastSuite) TestAnAttackThatBreaksFogEndsTheAreaOnStatuses() {
 	s.liveFromLaunch()
-	s.TestAnAttackThatBreaksFogEndsTheArea()
+	s.anAttackThatBreaksFogEndsTheArea()
 	s.assertNoFogPlace()
 }
 
@@ -187,7 +187,7 @@ func (s *CastSuite) TestAnAttackThatBreaksFogEndsTheAreaOnStatuses() {
 // on statuses.
 func (s *CastSuite) TestAResumedStrikeThatBreaksFogEndsTheAreaOnStatuses() {
 	s.liveFromLaunch()
-	s.TestAResumedStrikeThatBreaksFogEndsTheArea()
+	s.aResumedStrikeThatBreaksFogEndsTheArea()
 	s.assertNoFogPlace()
 }
 

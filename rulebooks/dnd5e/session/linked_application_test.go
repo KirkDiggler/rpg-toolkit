@@ -29,6 +29,9 @@ func (s *CastSuite) linkedAttachment(member string, role conditions.LinkedRole) 
 // This uses Manager.Cast/React and a fresh manager over JSON-round-tripped stores,
 // not an injected active Bless/Bane. Resistance is only the existing offer fixture.
 func (s *CastSuite) TestLinkedApplicationPersistsEarlierDeliveryAcrossWindowReload() {
+	// LEGACY SUBJECT: it reads the linked conditions' roles, the legacy
+	// shape itself; it stands until the flip.
+	s.statusesLive = false
 	s.sceneWithAllies(castingBardWithSpells("bard", spells.Bane), []*character.Data{armedFighter("fighter-a"), armedFighter("fighter-b")}, 4, 3, 10)
 	s.holdResistance("fighter-b", "cleric-1")
 	ctx := context.Background()

@@ -25,6 +25,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -82,7 +83,7 @@ func TestCastSuite(t *testing.T) {
 
 // SetupTest starts each test with statuses not live.
 func (s *CastSuite) SetupTest() {
-	s.statusesLive, s.foeRef, s.areaEnd, s.watcherCells = false, "", "", 0
+	s.statusesLive, s.foeRef, s.areaEnd, s.watcherCells = true, "", "", 0
 }
 
 // castingBard is levelOneBard with cantrips written onto the sheet — the sheet
@@ -237,7 +238,8 @@ func (s *CastSuite) build(
 	})
 	s.Require().NotEmpty(launched.Formed, "standing in plain sight must start a fight")
 	if s.statusesLive {
-		holdNoConditions(s.characters, s.sessions, "sess")
+		lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
+		s.Require().True(heldOf(s.T(), mgr, "sess", bard.ID).Statuses, "precondition: %s is read from their statuses", bard.ID)
 	}
 
 	turn, err := mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: bard.ID})
@@ -398,7 +400,7 @@ func (s *CastSuite) TestCanonicalTargetsCastBaneAndLegacyConflictIsRejectedBefor
 	s.Require().Len(results, 1)
 	applied := resultOf(s.T(), results[0])
 	s.Equal(encounter.ResultConditionApplied, applied.Kind)
-	s.Equal("bard", applied.SourceID)
+	s.Equal("bard", applied.Giver, "the giving names its giver")
 
 	before := s.dice.next
 	_, err = s.mgr.Cast(context.Background(), &session.CastInput{
@@ -507,7 +509,7 @@ func (s *CastSuite) TestBaneAffectsTheTargetsNextAttackWithSourceQualifiedSubtra
 	var bane *session.RollComponent
 	for i := range attack.Calculation.Components {
 		component := &attack.Calculation.Components[i]
-		if component.Source.Ref == refs.Spells.Bane().String() {
+		if component.Source.Ref == status.RefOf(refs.Conditions.Baned().ID).String() {
 			bane = component
 			break
 		}
@@ -815,6 +817,7 @@ type activationResult struct {
 	Ref         string                         `json:"ref"`
 	Name        string                         `json:"name"`
 	SourceID    string                         `json:"source_id"`
+	Giver       string                         `json:"giver"`
 	Detail      *string                        `json:"detail"`
 	DamageType  session.DamageType             `json:"damage_type"`
 	Amount      *int                           `json:"amount"`
@@ -865,7 +868,7 @@ func (s *CastSuite) TestTrueStrikeIsACastBeatAndAConditionOnTheCaster() {
 	s.Equal(encounter.ResultConditionApplied, result.Kind)
 	s.Equal("bard", result.Target,
 		"True Strike's advantage is the CASTER's, keyed to the creature named")
-	s.Equal(refs.Conditions.TrueStrike().String(), result.Ref)
+	s.Equal(status.RefOf(refs.Conditions.TrueStrike().ID).String(), result.Ref, "told by its status ref")
 }
 
 // TestAFailedSaveAgainstViciousMockeryDeliversBothHalves is the gated half: the
@@ -910,7 +913,7 @@ func (s *CastSuite) TestAFailedSaveAgainstViciousMockeryDeliversBothHalves() {
 	s.Equal(encounter.ResultConditionApplied, rider.Kind)
 	s.Equal("skeleton", rider.Target,
 		"Vicious Mockery's disadvantage is the TARGET's")
-	s.Equal(refs.Conditions.ViciousMockery().String(), rider.Ref)
+	s.Equal(status.RefOf(refs.Conditions.ViciousMockery().ID).String(), rider.Ref, "told by its status ref")
 
 	s.Less(s.storedSkeleton(), before, "the psychic damage reached the stored sheet")
 }
@@ -1662,10 +1665,10 @@ func (s *CastSuite) TestFaerieFirePreviewSavePaymentAndPersistedCondition() {
 			for _, beat := range s.beats(encounter.BeatActivationResult) {
 				body := resultOf(s.T(), beat)
 				s.NotEqual(encounter.ResultDamageApplied, body.Kind)
-				if body.Kind == encounter.ResultConditionApplied && body.Ref == refs.Conditions.FaerieFire().String() {
+				if body.Kind == encounter.ResultConditionApplied && body.Ref == status.RefOf(refs.Conditions.FaerieFire().ID).String() {
 					found = true
 					s.Equal("skeleton", body.Target)
-					s.Equal("bard", body.SourceID)
+					s.Equal("bard", body.Giver, "the giving names its giver")
 				}
 			}
 			s.Equal(save == 1, found)

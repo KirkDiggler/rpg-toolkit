@@ -69,6 +69,9 @@ func (s *CastSuite) TestFogCloudPublicCastPersistsWithoutDamageOrDice() {
 }
 
 func (s *CastSuite) TestWrathPublicAttackReactPersistsWithoutRepeatingHit() {
+	// LEGACY TWIN, on conditions until it is retired: TestWrathPublicAttackReactPersistsWithoutRepeatingHitOnStatuses runs
+	// these claims live; this one stands until that is confirmed claim by claim.
+	s.statusesLive = false
 	for _, choice := range []string{"thunder", "lightning", "thunder-save", "hold"} {
 		s.Run(choice, func() {
 			// A real character weapon attack supplies the triggering hit. The cleric
@@ -146,6 +149,9 @@ func (s *CastSuite) TestWrathPublicAttackReactPersistsWithoutRepeatingHit() {
 }
 
 func (s *CastSuite) TestWrathMonsterTurnReloadResumesWithoutSecondStrike() {
+	// LEGACY TWIN, on conditions until it is retired: TestWrathMonsterTurnReloadResumesWithoutSecondStrikeOnStatuses runs
+	// these claims live; this one stands until that is confirmed claim by claim.
+	s.statusesLive = false
 	s.scene(s.tempestSheet(), 1, 15, 2, 1, 4, 5)
 	ctx := context.Background()
 	newManager := func() {
@@ -184,6 +190,9 @@ func (s *CastSuite) TestWrathMonsterTurnReloadResumesWithoutSecondStrike() {
 }
 
 func (s *CastSuite) TestWrathAfterSpellAttackRecordsOneCastAndReaction() {
+	// LEGACY TWIN, on conditions until it is retired: TestWrathAfterSpellAttackRecordsOneCastAndReactionOnStatuses runs
+	// these claims live; this one stands until that is confirmed claim by claim.
+	s.statusesLive = false
 	s.sceneWithAllies(castingBardWithSpells("aaron", spells.InflictWounds), []*character.Data{s.tempestSheet()}, 6, 15, 1, 1, 1, 1, 4, 5)
 	row := s.castRow(spells.InflictWounds)
 	out, err := s.mgr.Cast(context.Background(), &session.CastInput{Session: "sess", Member: "aaron", DeclarationID: row.ID, Targets: []string{"cleric"}})
@@ -211,6 +220,9 @@ func (s *CastSuite) TestWrathAfterSpellAttackRecordsOneCastAndReaction() {
 }
 
 func (s *CastSuite) TestFogCloudExpiresAndRestoresSightAfterReload() {
+	// LEGACY TWIN, on conditions until it is retired: TestFogCloudExpiresAndRestoresSightAfterReloadOnStatuses runs
+	// these claims live; this one stands until that is confirmed claim by claim.
+	s.statusesLive = false
 	s.scene(s.tempestSheet(), 6)
 	ctx := context.Background()
 	row := s.castRow(spells.FogCloud)
@@ -341,12 +353,12 @@ func (s *CastSuite) TestLethalHitBreakingFogKeepsItsStory() {
 	s.Equal(live, s.beats(struck, down), "the damaging hit and resulting fall must survive reload unchanged")
 }
 
-// TestAStrikeThatBreaksFogInsideAWalkEndsTheArea is rpg-project#539's session
+// aStrikeThatBreaksFogInsideAWalkEndsTheArea is rpg-project#539's session
 // done-when: the cleric walks out of the skeleton's reach, the opportunity
 // attack breaks the concentration holding Fog Cloud, and the area ends on the
 // live encounter — told to everyone the cloud held, after the strike that
 // ended it.
-func (s *CastSuite) TestAStrikeThatBreaksFogInsideAWalkEndsTheArea() {
+func (s *CastSuite) aStrikeThatBreaksFogInsideAWalkEndsTheArea() {
 	// No Wrath of the Storm to spend, so the opportunity attack lands without
 	// posing the cleric a reaction.
 	cleric := s.tempestSheet()
@@ -480,21 +492,21 @@ func (s *CastSuite) assertTheCloudEndedAfterItsCause(since uint64) {
 	s.Less(broken, ended, "the cause is told before the membership change")
 }
 
-// TestAnAttackThatBreaksFogEndsTheArea is the player's Attack verb landing the
+// anAttackThatBreaksFogEndsTheArea is the player's Attack verb landing the
 // area its blow closed: aaron strikes the concentrating cleric, her save
 // fails, and the cloud ends for the skeleton inside it, after its cause.
-func (s *CastSuite) TestAnAttackThatBreaksFogEndsTheArea() {
+func (s *CastSuite) anAttackThatBreaksFogEndsTheArea() {
 	since := s.fogOverTheSkeleton(false, 15, 4, 1)
 	_, err := s.mgr.Attack(context.Background(), &session.AttackInput{Session: "sess", Attacker: "aaron", Target: "cleric", DeclarationID: currentAttackID(s.T(), s.mgr, "sess", "aaron")})
 	s.Require().NoError(err)
 	s.assertTheCloudEndedAfterItsCause(since)
 }
 
-// TestAResumedStrikeThatBreaksFogEndsTheArea is the same blow finished through
+// aResumedStrikeThatBreaksFogEndsTheArea is the same blow finished through
 // a window: aaron holds a Bardic Inspiration die, so the swing stops after the
 // d20 to ask, and the strike that breaks the cleric's concentration lands only
 // when he answers. The resume lands the area its strike closed.
-func (s *CastSuite) TestAResumedStrikeThatBreaksFogEndsTheArea() {
+func (s *CastSuite) aResumedStrikeThatBreaksFogEndsTheArea() {
 	since := s.fogOverTheSkeleton(false, 15, 4, 1)
 	s.holdInspiration("aaron")
 	ctx := context.Background()
@@ -516,6 +528,9 @@ func (s *CastSuite) TestAResumedStrikeThatBreaksFogEndsTheArea() {
 // the blow closed lands before that window opens, so the table waits over a
 // world where the cloud is already gone.
 func (s *CastSuite) TestAHitThatBreaksFogEndsTheAreaBeforeItsWindow() {
+	// LEGACY TWIN, on conditions until it is retired: TestAHitThatBreaksFogEndsTheAreaBeforeItsWindowOnStatuses runs
+	// these claims live; this one stands until that is confirmed claim by claim.
+	s.statusesLive = false
 	since := s.fogOverTheSkeleton(true, 15, 4, 1)
 	out, err := s.mgr.Attack(context.Background(), &session.AttackInput{Session: "sess", Attacker: "aaron", Target: "cleric", DeclarationID: currentAttackID(s.T(), s.mgr, "sess", "aaron")})
 	s.Require().NoError(err)
@@ -528,6 +543,9 @@ func (s *CastSuite) TestAHitThatBreaksFogEndsTheAreaBeforeItsWindow() {
 // strike, which breaks the cleric's concentration and poses her window; the
 // area lands before that window opens.
 func (s *CastSuite) TestAResumedHitThatBreaksFogEndsTheAreaBeforeItsNextWindow() {
+	// LEGACY TWIN, on conditions until it is retired: TestAResumedHitThatBreaksFogEndsTheAreaBeforeItsNextWindowOnStatuses runs
+	// these claims live; this one stands until that is confirmed claim by claim.
+	s.statusesLive = false
 	since := s.fogOverTheSkeleton(true, 15, 4, 1)
 	s.holdInspiration("aaron")
 	ctx := context.Background()
@@ -552,6 +570,9 @@ func (s *CastSuite) TestAResumedHitThatBreaksFogEndsTheAreaBeforeItsNextWindow()
 // tempest cleric; she answers with Wrath of the Storm, its thunder breaks his
 // concentration, and the area lands when her answer resolves.
 func (s *CastSuite) TestARetaliationThatBreaksFogEndsTheArea() {
+	// LEGACY TWIN, on conditions until it is retired: TestARetaliationThatBreaksFogEndsTheAreaOnStatuses runs
+	// these claims live; this one stands until that is confirmed claim by claim.
+	s.statusesLive = false
 	aaron := s.finalizedSpareTheDyingCleric()
 	aaron.ID, aaron.PlayerID, aaron.Name = "aaron", "player-aaron", "Aaron"
 	aaron.ActionEconomy = &character.ActionEconomyData{ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: 1}
@@ -609,6 +630,9 @@ func (s *CastSuite) TestARetaliationThatBreaksFogEndsTheArea() {
 // whether she strikes back. The driven strike lands the area its hit closed
 // before that window opens.
 func (s *CastSuite) TestADrivenHitThatBreaksFogEndsTheAreaBeforeItsWindow() {
+	// LEGACY TWIN, on conditions until it is retired: TestADrivenHitThatBreaksFogEndsTheAreaBeforeItsWindowOnStatuses runs
+	// these claims live; this one stands until that is confirmed claim by claim.
+	s.statusesLive = false
 	s.scene(s.tempestSheet(), 1, 15, 2, 1)
 	ctx := context.Background()
 	row := s.castRow(spells.FogCloud)
@@ -673,6 +697,9 @@ func (s *CastSuite) TestAResumedDrivenHitThatBreaksFogEndsTheArea() {
 // resumed swing, against a cleric who also holds Wrath of the Storm. The hit
 // poses her next window, and the area lands before it opens.
 func (s *CastSuite) TestAResumedDrivenHitThatBreaksFogEndsTheAreaBeforeItsWindow() {
+	// LEGACY TWIN, on conditions until it is retired: TestAResumedDrivenHitThatBreaksFogEndsTheAreaBeforeItsWindowOnStatuses runs
+	// these claims live; this one stands until that is confirmed claim by claim.
+	s.statusesLive = false
 	s.flareFogScene(true)
 	ctx := context.Background()
 	offered, err := s.mgr.Afford(ctx, &session.AffordInput{Session: "sess", Member: "cleric"})
