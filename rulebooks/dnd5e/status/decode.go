@@ -392,6 +392,9 @@ func checkDoValues(d Do) error {
 		if d.Feet < 0 {
 			return fmt.Errorf("feet cannot be %d", d.Feet)
 		}
+		if d.Feet != 0 && d.FeetFrom != "" {
+			return fmt.Errorf("feet %d and feet_from %q cannot both be set", d.Feet, d.FeetFrom)
+		}
 		return one("veil", d.Veil, wordSet(VeilHeavy, VeilDarkness, VeilMagicalDarkness, VeilAny))
 	}
 	return nil

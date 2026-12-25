@@ -29,9 +29,6 @@ import (
 //     NimbleEscape — damage immunity only. There is no condition-immunity trait to attach, and inventing one
 //     for a monster nothing currently charms would be a mechanism without a
 //     use case.
-//   - Blindsight 60 ft. monster.SensesData has a Blindsight field, but
-//     nothing reads it (only Darkvision and PassivePerception have readers).
-//     Writing an inert number would claim a sense the engine does not honor.
 //   - Antimagic Susceptibility and False Appearance. No antimagic field and
 //     no "indistinguishable while motionless" concept exist to hang them on.
 func NewAnimatedArmor(id string) *monster.Monster {
@@ -86,6 +83,9 @@ func NewAnimatedArmor(id string) *monster.Monster {
 	// has nothing to poison and no mind to assail.
 	m.AddStatus(immunity(damage.Poison))
 	m.AddStatus(immunity(damage.Psychic))
+
+	// SRD 5.1: blindsight 60 ft. (blind beyond this radius).
+	m.AddStatus(blindsightOnly(60))
 
 	return m
 }

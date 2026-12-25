@@ -5,12 +5,14 @@ package character
 
 import (
 	"maps"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -53,6 +55,27 @@ func givenFrom(giving classes.StatusRef, from *core.Ref) classes.StatusRef {
 	}
 	with[status.FromHole] = status.OriginOfRef(from).String()
 	return classes.StatusRef{ID: giving.ID, With: with}
+}
+
+// raceSenses is the givings of the senses race's and subrace's traits list,
+// each with its feet ([races.Trait.Feet]), recording the race it came from.
+func raceSenses(race races.Race, subrace races.Subrace) []classes.StatusRef {
+	data := races.GetData(race)
+	if data == nil {
+		return nil
+	}
+	traits := data.Traits
+	if sub := races.GetSubraceData(race, subrace); sub != nil {
+		traits = append(slices.Clone(traits), sub.Traits...)
+	}
+	from := &core.Ref{Module: refs.Module, Type: refs.TypeRaces, ID: core.ID(race)}
+	var out []classes.StatusRef
+	for _, trait := range traits {
+		if trait.Feet > 0 {
+			out = append(out, givenFrom(classes.StatusRef{ID: trait.ID, With: map[string]any{status.NumberFeet: trait.Feet}}, from))
+		}
+	}
+	return out
 }
 
 // classRef is class's ref, what its grants' statuses came from.
@@ -104,6 +127,11 @@ type StatusesAtLevelInput struct {
 	FightingStyle *fightingstyles.FightingStyle
 	// Scores are its final ability scores.
 	Scores shared.AbilityScores
+	// Race and Subrace are its race and subrace, or empty: the senses
+	// their traits list ([races.Trait.Feet]) are statuses it is born
+	// holding (a dwarf's darkvision).
+	Race    races.Race
+	Subrace races.Subrace
 }
 
 // StatusesAtLevelOutput is what such a character holds, as it is saved.
@@ -148,7 +176,8 @@ func StatusesAtLevel(in *StatusesAtLevelInput) (*StatusesAtLevelOutput, error) {
 
 // bornHolding is what a new character holds at level 1: its class's level-1
 // grant statuses, the status of its chosen fighting style, its domain's
-// reaction with its uses, and what every combatant holds. Each records what
+// reaction with its uses, the senses its race lists, and what every
+// combatant holds. Each records what
 // it came from ([status.FromHole]): a grant's and a fighting style's, the
 // class (a style has no ref of its own; the class is what offers it); a
 // domain's reaction, its feature. The free reactions record nothing: no
@@ -183,6 +212,8 @@ func bornHolding(in *StatusesAtLevelInput) ([]status.Data, error) {
 			}, refs.Features.WrathOfTheStorm()))
 		}
 	}
+
+	givings = append(givings, raceSenses(in.Race, in.Subrace)...)
 
 	for _, free := range status.FreeReactions() {
 		givings = append(givings, classes.StatusRef{ID: free.ID, With: free.With})
@@ -220,6 +251,7 @@ func (d *Draft) compileStatuses(scores shared.AbilityScores) ([]status.Data, err
 	out, err := StatusesAtLevel(&StatusesAtLevelInput{
 		Class: d.class, Level: 1, Subclass: d.subclass,
 		FightingStyle: d.GetFightingStyleSelection(), Scores: scores,
+		Race: d.race, Subrace: d.subrace,
 	})
 	if err != nil {
 		return nil, err

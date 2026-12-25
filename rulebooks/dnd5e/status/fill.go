@@ -18,7 +18,8 @@ import (
 // AtLeast floors its amount, and its DieFrom with its Count becomes its Dice ("2d12"; no dice
 // when the count is 0; an error when it already has Dice); a [Use]'s DiceBy
 // picks its Dice; an [AskSave]'s DCFrom works out its DC; a [CritRange]'s
-// FromNumber replaces its From; a [Count]'s RoundsFrom replaces its Rounds;
+// FromNumber replaces its From; a [SeesThrough]'s FeetFrom replaces its
+// Feet; a [Count]'s RoundsFrom replaces its Rounds;
 // a [DealDamage]'s or a [Heal]'s AmountFrom
 // replaces its Amount. A step below the lowest written leaves the value as
 // written. ([Base]'s AmountFrom is read by [ArmorClassOf].)
@@ -115,6 +116,18 @@ func Fill(dos []Do, numbers map[string]int) ([]Do, error) {
 					do.From = n
 				}
 				do.FromNumber = ""
+			}
+			out[i] = do
+		case SeesThrough:
+			if do.FeetFrom != "" {
+				n, ok, err := number(do.FeetFrom)
+				if err != nil {
+					return nil, err
+				}
+				if ok {
+					do.Feet = n
+				}
+				do.FeetFrom = ""
 			}
 			out[i] = do
 		case Count:

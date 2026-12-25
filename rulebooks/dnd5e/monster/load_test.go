@@ -66,7 +66,7 @@ func (s *PureLoadTestSuite) sheet() *Data {
 		ArmorClass:       13,
 		ProficiencyBonus: 2,
 		Speed:            SpeedData{Walk: 30},
-		Senses:           SensesData{Darkvision: 60, PassivePerception: 9},
+		Senses:           SensesData{PassivePerception: 9},
 		Actions: []combatActions.Definition{{
 			Ref:  *refs.Weapons.Shortsword(),
 			Name: "shortsword",

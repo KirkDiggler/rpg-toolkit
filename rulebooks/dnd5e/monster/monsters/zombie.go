@@ -55,5 +55,8 @@ func NewZombie(id string) *monster.Monster {
 	// requires a dice roller and is applied when the monster is loaded into combat
 	// via LoadFromData with LoadMonsterConditions. The zombie has CON modifier +3.
 
+	// SRD 5.1: darkvision 60 ft.
+	m.AddStatus(darkvision(60))
+
 	return m
 }

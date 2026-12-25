@@ -49,5 +49,8 @@ func NewSkeleton(id string) *monster.Monster {
 	// Add immunity to poison damage (D&D 5e SRD)
 	m.AddStatus(immunity(damage.Poison))
 
+	// SRD 5.1: darkvision 60 ft.
+	m.AddStatus(darkvision(60))
+
 	return m
 }

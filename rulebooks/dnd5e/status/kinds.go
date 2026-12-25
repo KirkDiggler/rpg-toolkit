@@ -566,10 +566,12 @@ type Obscures struct {
 // [VeilAny] (blindsight, which perceives without sight). Darkvision is
 // {VeilDarkness, 60}, and so sees nothing through a Darkness spell's
 // [VeilMagicalDarkness]; that is data alone ([ReadVeils]). Its kind is
-// "sees_through".
+// "sees_through". FeetFrom names a number to take Feet from instead
+// ([NumberFeet], given with a sense: [DarkvisionID]); [Fill] reads it.
 type SeesThrough struct {
-	Veil Veil `json:"veil,omitempty"`
-	Feet int  `json:"feet,omitempty"`
+	Veil     Veil   `json:"veil,omitempty"`
+	Feet     int    `json:"feet,omitempty"`
+	FeetFrom string `json:"feet_from,omitempty"`
 }
 
 // Veil is what a place's [Obscures] takes away from sight and what a

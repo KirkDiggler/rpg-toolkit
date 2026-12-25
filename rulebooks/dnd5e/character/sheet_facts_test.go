@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -20,6 +21,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // SheetFactsTestSuite pins that class-scaled numbers are asked of the sheet
@@ -147,8 +149,8 @@ func (s *SheetFactsTestSuite) TestClassLevelsAnswersFromTheLevelRecord() {
 
 // TestACharacterWithNoStatedRangeSeesTheStatedDefault: no race table states a
 // sight range, so a character answers the rulebook's stated 120 feet — even a
-// dwarf, whose darkvision is a dim-light rule awaiting the light model, not a
-// range.
+// dwarf, whose darkvision is a status it holds that sees through darkness
+// (TestADwarfIsBornHoldingItsDarkvision), not a range.
 func (s *SheetFactsTestSuite) TestACharacterWithNoStatedRangeSeesTheStatedDefault() {
 	draft := newRogueDraft(s.T())
 	s.Require().NoError(draft.SetRace(&SetRaceInput{
@@ -159,7 +161,45 @@ func (s *SheetFactsTestSuite) TestACharacterWithNoStatedRangeSeesTheStatedDefaul
 	char := s.finalize(draft, "sighted-dwarf")
 	s.Require().Equal(races.HillDwarf, mustToData(s.T(), char).SubraceID, "the fixture is a dwarf with darkvision")
 
-	s.Equal(120, char.SightFeet(), "darkvision does not change the range before a light model (R10)")
+	s.Equal(120, char.SightFeet(), "darkvision does not change the range")
+}
+
+// TestADwarfIsBornHoldingItsDarkvision: the race's darkvision 60 ft. is a
+// status the created character holds, recording the race, and it sees 60
+// feet through natural darkness and none through magical darkness, as the
+// host reads it (status.ReadVeils). A human lists no sense and holds none.
+func (s *SheetFactsTestSuite) TestADwarfIsBornHoldingItsDarkvision() {
+	draft := newRogueDraft(s.T())
+	s.Require().NoError(draft.SetRace(&SetRaceInput{
+		RaceID:    races.Dwarf,
+		SubraceID: races.HillDwarf,
+		Choices:   RaceChoices{Tools: []shared.SelectionID{"smith-tools"}},
+	}))
+	dwarf := s.finalize(draft, "dark-dwarf")
+	var senses []status.Data
+	for _, d := range dwarf.Statuses() {
+		if d.ID == status.DarkvisionID {
+			senses = append(senses, d)
+		}
+	}
+	s.Equal([]status.Data{{ID: status.DarkvisionID, With: map[string]any{status.NumberFeet: 60, status.FromHole: "ref:dnd5e:races:dwarf"}}}, senses)
+
+	game := status.RulebookGame()
+	held, err := game.LoadHeld(dwarf.Statuses())
+	s.Require().NoError(err)
+	dark := func(veil status.Veil) status.Held {
+		return status.Held{{Name: "dark", Again: effects.Replace, Effects: []status.Effect{{Name: "dark",
+			On: []effects.Subject{status.Sight}, Do: []status.Do{status.Obscures{Veil: veil}}}}}}
+	}
+	veils, err := status.ReadVeils(map[string]status.Held{"dwarf": held},
+		map[string]status.Held{"dark": dark(status.VeilDarkness), "magical": dark(status.VeilMagicalDarkness)})
+	s.Require().NoError(err)
+	s.Equal(map[string]int{"dark": 60, "magical": 0}, veils.Feet["dwarf"])
+
+	human := s.finalize(newRogueDraft(s.T()), "plain-human")
+	for _, d := range human.Statuses() {
+		s.NotEqual(status.DarkvisionID, d.ID, "a human lists no sense")
+	}
 }
 
 func (s *SheetFactsTestSuite) TestSensesFailClosedWhenHeldConditionsCannotBeRead() {

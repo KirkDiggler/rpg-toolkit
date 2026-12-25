@@ -30,5 +30,6 @@ func Rulebook() []Status {
 		concentrationStatuses(),
 		lastingStatuses(),
 		placesStatuses(),
+		sensesStatuses(),
 	)
 }

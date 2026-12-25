@@ -27,8 +27,7 @@ type noticeCase struct {
 
 var noticeCases = []noticeCase{
 	{name: "character", kind: "character", sight: 120, passive: 11}, // the fixture has WIS 12 and no Perception proficiency
-	{name: "monster with darkvision", kind: "monster", stored: monster.SensesData{Darkvision: 60, PassivePerception: 15}, sight: 60, passive: 15},
-	{name: "monster without darkvision", kind: "monster", stored: monster.SensesData{PassivePerception: 12}, sight: 120, passive: 12},
+	{name: "monster", kind: "monster", stored: monster.SensesData{PassivePerception: 12}, sight: 120, passive: 12},
 }
 
 func (tc noticeCase) world(t *testing.T) (slotWorld, noticingSheet) {
@@ -96,10 +95,10 @@ func TestOtherCannotValuesLeaveSensesAlone(t *testing.T) {
 
 func TestMonsterSensesFailClosedWhenCarriedConditionsCannotBeRead(t *testing.T) {
 	data := &monster.Data{ID: "watcher", Name: "Watcher", HitPoints: 10, MaxHitPoints: 10,
-		Senses: monster.SensesData{Darkvision: 60, PassivePerception: 15}}
+		Senses: monster.SensesData{PassivePerception: 15}}
 	unheld, err := monster.Load(t.Context(), data)
 	require.NoError(t, err)
-	assertSenses(t, unheld, 60, 15, "control before unreadable conditions")
+	assertSenses(t, unheld, 120, 15, "control before unreadable conditions")
 
 	data.Conditions = []json.RawMessage{json.RawMessage(`{"ref":"dnd5e:conditions:unknown"}`)}
 	held, err := monster.Load(t.Context(), data)

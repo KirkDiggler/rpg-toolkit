@@ -24,25 +24,39 @@ func (s *CatalogStatusesSuite) statuses(m *monster.Monster) []status.Data {
 	return m.ToData().Statuses
 }
 
+// darkvisionFrom is the darkvision 60 ft. a stat block lists, as the
+// monster the block from makes holds it.
+func darkvisionFrom(from string) status.Data {
+	return status.Data{ID: status.DarkvisionID, With: map[string]any{status.NumberFeet: 60, status.FromHole: "ref:" + from}}
+}
+
 func (s *CatalogStatusesSuite) TestASkeletonHoldsItsVulnerabilityAndImmunity() {
 	for from, m := range map[string]*monster.Monster{
 		"dnd5e:monsters:skeleton": NewSkeleton("s-1"), "dnd5e:monsters:skeleton-captain": NewSkeletonCaptain("c-1"),
 	} {
-		s.Equal([]status.Data{
+		want := []status.Data{
 			{ID: "vulnerability", With: map[string]any{"type": "bludgeoning", status.FromHole: "ref:" + from}},
 			{ID: "immunity", With: map[string]any{"type": "poison", status.FromHole: "ref:" + from}},
-		}, s.statuses(m), from)
+		}
+		if from == "dnd5e:monsters:skeleton" {
+			want = append(want, darkvisionFrom(from))
+		}
+		s.Equal(want, s.statuses(m), from)
 	}
 }
 
 func (s *CatalogStatusesSuite) TestAZombieHoldsItsPoisonImmunity() {
-	s.Equal([]status.Data{{ID: "immunity", With: map[string]any{"type": "poison", status.FromHole: "ref:dnd5e:monsters:zombie"}}}, s.statuses(NewZombie("z-1")))
+	s.Equal([]status.Data{
+		{ID: "immunity", With: map[string]any{"type": "poison", status.FromHole: "ref:dnd5e:monsters:zombie"}},
+		darkvisionFrom("dnd5e:monsters:zombie"),
+	}, s.statuses(NewZombie("z-1")))
 }
 
 func (s *CatalogStatusesSuite) TestAnAnimatedArmorHoldsTwoImmunities() {
 	s.Equal([]status.Data{
 		{ID: "immunity", With: map[string]any{"type": "poison", status.FromHole: "ref:dnd5e:monsters:animated-armor"}},
 		{ID: "immunity", With: map[string]any{"type": "psychic", status.FromHole: "ref:dnd5e:monsters:animated-armor"}},
+		{ID: status.BlindsightOnlyID, With: map[string]any{status.NumberFeet: 60, status.FromHole: "ref:dnd5e:monsters:animated-armor"}},
 	}, s.statuses(NewAnimatedArmor("a-1")), "one id held twice, with different fillings")
 }
 
@@ -50,7 +64,7 @@ func (s *CatalogStatusesSuite) TestAGoblinHoldsNimbleEscape() {
 	for from, m := range map[string]*monster.Monster{
 		"dnd5e:monsters:goblin": NewGoblin("g-1"), "dnd5e:monsters:goblin-boss": NewGoblinBoss("b-1"),
 	} {
-		s.Equal([]status.Data{{ID: "nimble_escape", With: map[string]any{status.FromHole: "ref:" + from}}}, s.statuses(m), from)
+		s.Equal([]status.Data{{ID: "nimble_escape", With: map[string]any{status.FromHole: "ref:" + from}}, darkvisionFrom(from)}, s.statuses(m), from)
 	}
 }
 
