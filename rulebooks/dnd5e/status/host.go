@@ -458,9 +458,10 @@ type SourcedUse struct {
 // status that applies, in the order held: each status's own Uses taken as
 // one ([UseOf]), filled from numbers with the numbers the status was given
 // over them ([FillFor]). It is ReadSheet's twin for the attack assembly,
-// which needs to see who offered what: [UseOf] over every answer merges
-// two statuses' offers (Martial Arts and Shillelagh on one club), and the
-// caller decides what two sources on one attack mean. It fails on an
+// which needs to see who offered what: [UseOf] over every answer folds
+// two statuses' offers only when they are the same, and refuses competing
+// ones (Martial Arts and Shillelagh on one club), which are the player's
+// pick. It fails on an
 // answer that depends on a fact, naming the status, on an answer that
 // does not fill, and on one status whose own Uses set different dice
 // ([*UseConflict]).

@@ -93,18 +93,21 @@ func CritFrom(said []Do) int {
 	return from
 }
 
-// ErrUseConflict is two [Use] answers for one weapon that set different
-// dice: which die the attack deals is a rules call nothing here makes, so
-// [UseOf] refuses rather than letting the order pick. A [*UseConflict]
+// ErrUseConflict is two statuses whose [Use] answers for one weapon offer
+// different abilities or different dice. Competing offers on one attack
+// are the player's choice (design ruling R22, 2026-10-06): shown as
+// available, never resolved by the order they answered in or by the best
+// ability, and failing closed without a pick, so [UseOf] refuses. It is
+// also one status's own answers setting different dice. A [*UseConflict]
 // carries who offered what.
-var ErrUseConflict = errors.New("set different dice for the same weapon")
+var ErrUseConflict = errors.New("both change how this weapon attacks; the choice is yours and none was made")
 
-// UseConflict is [ErrUseConflict] with the two sources that disagree, in
+// UseConflict is [ErrUseConflict] with the two sources that compete, in
 // the order they offered. Its Error is the words a player reads on the
-// action panel: "Martial Arts (1d6) and Shillelagh (1d8) set different
-// dice for the same weapon", each named by its Title (its Status when it
-// has none), or "Martial Arts sets different dice for the same weapon
-// (1d4 and 1d6)" when both are one status's own.
+// action panel: "Martial Arts and Shillelagh both change how this weapon
+// attacks; the choice is yours and none was made", each named by its
+// Title (its Status when it has none), or "Giant Grip sets different dice
+// for the same weapon (1d10 and 1d12)" when both are one status's own.
 type UseConflict struct {
 	First, Second SourcedUse
 }
@@ -115,7 +118,7 @@ func (c *UseConflict) Error() string {
 	if c.First.Status == c.Second.Status {
 		return fmt.Sprintf("%s sets different dice for the same weapon (%s and %s)", first, c.First.Use.Dice, c.Second.Use.Dice)
 	}
-	return fmt.Sprintf("%s (%s) and %s (%s) %s", first, c.First.Use.Dice, second, c.Second.Use.Dice, ErrUseConflict)
+	return fmt.Sprintf("%s and %s %s", first, second, ErrUseConflict)
 }
 
 // Is makes errors.Is(err, ErrUseConflict) true for a *UseConflict.
@@ -131,18 +134,30 @@ func (u SourcedUse) name() string {
 }
 
 // UseOf is several sources' [Use] answers for one weapon as one: every
-// Ability offered, each once in the order first offered, so the best can be
-// taken; the Dice that any sets; and Magical if any is (Martial Arts and
-// Shillelagh on one club: Shillelagh's 1d8, Dexterity or Wisdom, magical).
-// Two that set the same Dice fold. DiceBy is left for [Fill] to have read
-// first: a Use whose DiceBy is still set is taken as setting no Dice.
+// Ability offered, each once in the order first offered; the Dice that any
+// sets; and Magical if any is. One status's own answers always combine
+// their abilities. Two statuses fold only when they offer the same: the
+// same abilities (in any order) and the same Dice; one that offers no
+// ability, or no Dice, does not compete on it. DiceBy is left for [Fill]
+// to have read first: a Use whose DiceBy is still set is taken as setting
+// no Dice.
 //
-// Errors: two that set different Dice, a [*UseConflict] naming both
-// ([ErrUseConflict]).
+// Errors: two statuses offering different abilities or different Dice, or
+// one status's own answers setting different Dice — a [*UseConflict]
+// naming both ([ErrUseConflict]). Martial Arts' Dexterity and
+// Shillelagh's Wisdom on one club is such a conflict: which ability the
+// attack uses is the player's pick, never the rulebook's.
 func UseOf(uses []SourcedUse) (Use, error) {
 	var out Use
-	var dice *SourcedUse
+	var dice, ability *SourcedUse
 	for i, u := range uses {
+		if len(u.Use.Ability) > 0 {
+			if ability == nil {
+				ability = &uses[i]
+			} else if ability.Status != u.Status && !sameAbilities(ability.Use.Ability, u.Use.Ability) {
+				return Use{}, &UseConflict{First: *ability, Second: u}
+			}
+		}
 		for _, a := range u.Use.Ability {
 			if !slices.Contains(out.Ability, a) {
 				out.Ability = append(out.Ability, a)
@@ -158,6 +173,21 @@ func UseOf(uses []SourcedUse) (Use, error) {
 		out.Magical = out.Magical || u.Use.Magical
 	}
 	return out, nil
+}
+
+// sameAbilities is whether a and b offer the same abilities, in any order.
+func sameAbilities(a, b []effects.Value) bool {
+	for _, v := range a {
+		if !slices.Contains(b, v) {
+			return false
+		}
+	}
+	for _, v := range b {
+		if !slices.Contains(a, v) {
+			return false
+		}
+	}
+	return true
 }
 
 // CannotAny reads the answers to [Can] asked with FacetWhat what: whether
