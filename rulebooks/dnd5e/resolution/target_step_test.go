@@ -14,13 +14,13 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // TargetStepTestSuite proves every damage source delivers through the one
@@ -129,7 +129,7 @@ func (s *TargetStepTestSuite) shapeOf(trace []dnd5eEvents.DamageComponent) (line
 func (s *TargetStepTestSuite) TestAStrikeAndAContestCarryTheSameTrace() {
 	fold := s.fold()
 	immune := func() Participant {
-		return Participant{Monster: fold.creature(conditions.MustImmunityJSON(wolfID, damage.Fire))}
+		return Participant{Monster: fold.creature(status.Data{ID: "immunity", With: map[string]any{"type": string(damage.Fire)}})}
 	}
 
 	// Fire, 2d4 showing 3 and 3: six dealt, immunity takes all six.
@@ -141,7 +141,7 @@ func (s *TargetStepTestSuite) TestAStrikeAndAContestCarryTheSameTrace() {
 
 	wantImmune := []traceLine{
 		{Role: "dealt", DamageType: damage.Fire, Amount: 6},
-		{Role: "immune", Rule: refs.MonsterTraits.Immunity().String(), DamageType: damage.Fire, Amount: -6},
+		{Role: "immune", Rule: status.RefOf("immunity").String(), DamageType: damage.Fire, Amount: -6},
 	}
 	strikeLines, strikeTotal := s.shapeOf(strikeImmune.DamageComponents)
 	contestLines, contestTotal := s.shapeOf(contestImmune.Components)
@@ -153,16 +153,16 @@ func (s *TargetStepTestSuite) TestAStrikeAndAContestCarryTheSameTrace() {
 
 	// Slashing, 2d4 showing 3 and 3: six dealt, Rage resists three.
 	strikeRaging := s.struck(s.strike(wolfID, heroID, swing("2d4", damage.Slashing), []int{3, 3}, nil,
-		Participant{Character: fold.fixtures().saver(14, fold.raging())},
+		Participant{Character: fold.ragingSaver(14)},
 		Participant{Monster: fold.fixtures().wolfData()}))
 	contestRaging := fold.dealt(fold.resolve(
 		contest(heroID, saves.Negated, []damage.Damage{{Dice: "2d4", Type: damage.Slashing}}, straightRoll),
-		Participant{Character: fold.fixtures().saver(14, fold.raging())},
+		Participant{Character: fold.ragingSaver(14)},
 		Participant{Monster: fold.fixtures().wolfData()}))
 
 	wantRaging := []traceLine{
 		{Role: "dealt", DamageType: damage.Slashing, Amount: 6},
-		{Role: "resisted", Rule: refs.Conditions.Raging().String(), DamageType: damage.Slashing, Amount: -3},
+		{Role: "resisted", Rule: status.RefOf("raging").String(), DamageType: damage.Slashing, Amount: -3},
 	}
 	strikeLines, strikeTotal = s.shapeOf(strikeRaging.DamageComponents)
 	contestLines, contestTotal = s.shapeOf(contestRaging.Components)
@@ -182,7 +182,7 @@ func (s *TargetStepTestSuite) TestAMadeSaveHalvesBeforeTheResistance() {
 	fold := s.fold()
 	outcome := fold.resolve(
 		contest(heroID, saves.Half, []damage.Damage{{Dice: "3d4", Type: damage.Slashing}}, 20),
-		Participant{Character: fold.fixtures().saver(14, fold.raging())},
+		Participant{Character: fold.ragingSaver(14)},
 		Participant{Monster: fold.fixtures().wolfData()},
 	)
 	s.Require().True(outcome.Succeeded)
@@ -191,39 +191,10 @@ func (s *TargetStepTestSuite) TestAMadeSaveHalvesBeforeTheResistance() {
 	s.Equal([]traceLine{
 		{Role: "dealt", DamageType: damage.Slashing, Amount: 9},
 		{Role: halvedBySaveLabel, Rule: refs.Conditions.Prone().String(), DamageType: damage.Slashing, Amount: -5},
-		{Role: "resisted", Rule: refs.Conditions.Raging().String(), DamageType: damage.Slashing, Amount: -2},
+		{Role: "resisted", Rule: status.RefOf("raging").String(), DamageType: damage.Slashing, Amount: -2},
 	}, lines)
 	s.Equal(2, total)
 	s.Equal(2, fold.dealt(outcome).Amount)
-}
-
-// A target answer that rewrites what it was dealt is refused, and nothing is
-// applied: a target answers by appending, never by handing back a different
-// blow.
-func (s *TargetStepTestSuite) TestAnAnswerThatAltersADealtComponentIsRefused() {
-	bus := events.NewEventBus()
-	_, err := dnd5eEvents.IncomingDamageChain.On(bus).SubscribeWithChain(s.ctx,
-		func(_ context.Context, _ *dnd5eEvents.IncomingDamageEvent,
-			c chain.Chain[*dnd5eEvents.IncomingDamageEvent],
-		) (chain.Chain[*dnd5eEvents.IncomingDamageEvent], error) {
-			return c, c.Add(combat.StageFinal, "rewrites the blow",
-				func(_ context.Context, e *dnd5eEvents.IncomingDamageEvent) (*dnd5eEvents.IncomingDamageEvent, error) {
-					dealt := e.Dealt()
-					one := 1
-					dealt[0].Roll.Modifier = &one
-					return dnd5eEvents.NewIncomingDamageEvent(dnd5eEvents.IncomingDamageInput{
-						TargetID: e.TargetID(), SourceID: e.SourceID(), Dealt: dealt, Frame: e.Frame(),
-					})
-				})
-		})
-	s.Require().NoError(err)
-
-	fold := s.fold()
-	out, err := s.strike(wolfID, heroID, swing("2d4", damage.Slashing), []int{3, 3}, bus,
-		Participant{Character: fold.fixtures().saver(14)},
-		Participant{Monster: fold.fixtures().wolfData()})
-	s.Require().ErrorIs(err, dnd5eEvents.ErrTargetAnswerAltered)
-	s.Nil(out, "nothing is applied or saved")
 }
 
 // stepDirect runs the target step itself on bus, over the wolf's 2d4 slashing

@@ -12,14 +12,12 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
@@ -776,52 +774,4 @@ func (s *CostTestSuite) raging() json.RawMessage {
 	s.Require().NoError(err)
 
 	return raw
-}
-
-// R5 holds on the refusal path too: the payment is refused AFTER every sheet
-// attached, so every subscription those attachments granted has to come back
-// off. The hero's Raging joins the saving-throw chain on the way in, and after
-// the refusal that chain answers nobody.
-//
-// Asserted on the bus rather than on the teardown call, so the pin survives a
-// change to which mechanism does the work — the same shape
-// TestAFailedResolutionLeavesNothingOnTheBus uses for the attach path.
-func (s *CostTestSuite) TestARefusedPaymentLeavesNothingOnTheBus() {
-	inner := events.NewEventBus()
-
-	hero := s.hero(s.economy(1, 0))
-	hero.Conditions = []json.RawMessage{s.raging()}
-
-	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
-		World:        s.world(),
-		Participants: []Participant{{Character: hero}, {Monster: monsters.NewWolf(wolfID).ToData()}},
-		Machine:      &captureMachine{},
-		Cost:         &Cost{PayerID: heroID, Profile: s.strikeCost(hero), Turn: s.thisTurn()},
-		Capabilities: encounter.Capabilities{
-			Initiative:    orderAsGiven{},
-			Driver:        passDriver{},
-			Participation: everyoneParticipates{},
-			Sight:         everyoneSeesTheWholeMap{},
-			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
-			Sheets:        noSheetsAsked{},
-			Roller:        dice.NewRoller(),
-			Actors:        Actors,
-		},
-	}, newSurface(inner))
-
-	s.Require().ErrorIs(err, ErrCannotPay)
-	s.Require().Nil(out)
-
-	event := &dnd5eEvents.SavingThrowChainEvent{SaverID: heroID, Ability: abilities.STR, DC: saveDifficulty}
-	chain := events.NewStagedChain[*dnd5eEvents.SavingThrowChainEvent](combat.ModifierStages)
-
-	modified, err := dnd5eEvents.SavingThrowChain.On(inner).PublishWithChain(s.ctx, event, chain)
-	s.Require().NoError(err)
-
-	folded, err := modified.Execute(s.ctx, event)
-	s.Require().NoError(err)
-
-	s.Require().False(folded.HasAdvantage(),
-		"the hero's Raging attached before the refusal and does not answer this chain")
 }

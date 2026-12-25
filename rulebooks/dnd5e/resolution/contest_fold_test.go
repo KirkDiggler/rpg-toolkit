@@ -5,17 +5,16 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -23,6 +22,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ContestFoldTestSuite proves a contest's damage folds on the damage chain the
@@ -58,22 +58,23 @@ func (s *ContestFoldTestSuite) fixtures() *ContestDamageTestSuite {
 
 // creature is the monster in the wolf's place on the board, carrying the given
 // traits, with WIS 10 so its save is the d20 alone.
-func (s *ContestFoldTestSuite) creature(traits ...json.RawMessage) *monster.Data {
+func (s *ContestFoldTestSuite) creature(traits ...status.Data) *monster.Data {
 	data := s.fixtures().wolfData()
 	data.AbilityScores = shared.AbilityScores{
 		abilities.STR: 10, abilities.DEX: 10, abilities.CON: 10,
 		abilities.INT: 10, abilities.WIS: 10, abilities.CHA: 10,
 	}
-	data.Conditions = traits
+	data.Statuses = traits
 
 	return data
 }
 
-func (s *ContestFoldTestSuite) raging() json.RawMessage {
-	raw, err := ragingForTest(s.T(), heroID).ToJSON()
-	s.Require().NoError(err)
+// ragingSaver is the fixtures' saver at hp, raging under rage-1.
+func (s *ContestFoldTestSuite) ragingSaver(hp int) *character.Data {
+	saver := s.fixtures().saver(hp)
+	saver.Statuses = []status.Data{raging("rage-1")}
 
-	return raw
+	return saver
 }
 
 // contest builds a damage-only contest from the bard against the saver, gated
@@ -138,7 +139,7 @@ func (s *ContestFoldTestSuite) dealt(outcome ContestOutcome) ImposedEffect {
 func (s *ContestFoldTestSuite) TestAPoisonImmuneSaverTakesNothingFromASpell() {
 	outcome := s.resolve(
 		contest(wolfID, saves.Negated, []damage.Damage{{Dice: "2d4", Type: damage.Poison}}, straightRoll),
-		Participant{Monster: s.creature(conditions.MustImmunityJSON(wolfID, damage.Poison))},
+		Participant{Monster: s.creature(status.Data{ID: "immunity", With: map[string]any{"type": string(damage.Poison)}})},
 		Participant{Character: s.fixtures().saver(14)},
 	)
 	s.Require().False(outcome.Succeeded, "+0 on a 3 is 3 against DC 13")
@@ -154,14 +155,14 @@ func (s *ContestFoldTestSuite) TestAPoisonImmuneSaverTakesNothingFromASpell() {
 	s.Require().NotNil(immune, "the immunity is a line on the trace a record can show")
 	s.Require().NotNil(immune.Modifier)
 	s.Equal(-6, *immune.Modifier, "cancelling the six the dice rolled")
-	s.Equal(refs.MonsterTraits.Immunity().String(), immune.Source.Ref.String())
+	s.Equal(status.RefOf("immunity").String(), immune.Source.Ref.String())
 }
 
 // Rage resists bludgeoning whatever dealt it, a spell included.
 func (s *ContestFoldTestSuite) TestARagingSaverTakesHalfASpellsBludgeoning() {
 	outcome := s.resolve(
 		contest(heroID, saves.Negated, []damage.Damage{{Dice: "2d4", Type: damage.Bludgeoning}}, straightRoll),
-		Participant{Character: s.fixtures().saver(14, s.raging())},
+		Participant{Character: s.ragingSaver(14)},
 		Participant{Monster: s.fixtures().wolfData()},
 	)
 	s.Require().False(outcome.Succeeded)
@@ -175,7 +176,7 @@ func (s *ContestFoldTestSuite) TestARagingSaverTakesHalfASpellsBludgeoning() {
 	s.Require().NotNil(resisted, "the resistance is on the trace, named for the rule that resisted")
 	s.Require().NotNil(resisted.Modifier)
 	s.Equal(-3, *resisted.Modifier)
-	s.Equal(refs.Conditions.Raging().String(), resisted.Source.Ref.String())
+	s.Equal(status.RefOf("raging").String(), resisted.Source.Ref.String())
 }
 
 // THE ORDER. A made save against a Half gate halves the damage roll, and the
@@ -187,7 +188,7 @@ func (s *ContestFoldTestSuite) TestARagingSaverTakesHalfASpellsBludgeoning() {
 func (s *ContestFoldTestSuite) TestAHalfGateHalvesBeforeTheMultipliersApply() {
 	outcome := s.resolve(
 		contest(wolfID, saves.Half, []damage.Damage{{Dice: "3d4", Type: damage.Bludgeoning}}, 20),
-		Participant{Monster: s.creature(conditions.MustVulnerabilityJSON(wolfID, damage.Bludgeoning))},
+		Participant{Monster: s.creature(status.Data{ID: "vulnerability", With: map[string]any{"type": string(damage.Bludgeoning)}})},
 		Participant{Character: s.fixtures().saver(14)},
 	)
 	s.Require().True(outcome.Succeeded, "+0 on a 20 is 20 against DC 13")
@@ -215,11 +216,9 @@ func (s *ContestFoldTestSuite) TestAHalfGateHalvesBeforeTheMultipliersApply() {
 // what lets the rule reach the pool question at all. (A bard/rogue multiclass
 // would read better; the level record refuses multiclassing today, R2.4.)
 func (s *ContestFoldTestSuite) TestTheCastersSneakAttackDoesNotRideASave() {
-	sneak, err := conditions.NewSneakAttackCondition(conditions.SneakAttackInput{MemberID: bardID}).ToJSON()
-	s.Require().NoError(err)
 	bard := s.fixtures().bard(1)
 	bard.ClassID = classes.Rogue
-	bard.Conditions = []json.RawMessage{sneak}
+	bard.Statuses = []status.Data{{ID: "sneak_attack"}}
 
 	outcome := s.resolve(
 		contest(heroID, saves.Negated, psychic(), straightRoll),
@@ -232,7 +231,7 @@ func (s *ContestFoldTestSuite) TestTheCastersSneakAttackDoesNotRideASave() {
 	s.Equal(psychicFace, dealt.Amount, "the d4 and nothing else")
 	for _, component := range dealt.Components {
 		if component.Roll.Source.Ref != nil {
-			s.NotEqual(refs.Conditions.SneakAttack().String(), component.Roll.Source.Ref.String(),
+			s.NotEqual(status.RefOf("sneak_attack").String(), component.Roll.Source.Ref.String(),
 				"Sneak Attack adds to weapon attacks, not to a save's damage")
 		}
 	}

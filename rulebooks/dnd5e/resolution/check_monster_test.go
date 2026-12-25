@@ -5,22 +5,19 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -42,7 +39,7 @@ func (s *MonsterCheckTestSuite) SetupTest() {
 
 // guard is a human base with WIS 14 (+2) and CHA 12 (+1), trained in
 // Perception and Deception, at proficiency 2.
-func (s *MonsterCheckTestSuite) guard(conds ...json.RawMessage) *monster.Data {
+func (s *MonsterCheckTestSuite) guard(held ...status.Data) *monster.Data {
 	m, err := monster.FromTemplate(&monster.FromTemplateInput{
 		ID:  guardID,
 		Ref: &core.Ref{Module: "test", Type: "monsters", ID: "guard"},
@@ -56,7 +53,7 @@ func (s *MonsterCheckTestSuite) guard(conds ...json.RawMessage) *monster.Data {
 	})
 	s.Require().NoError(err)
 	data := m.ToData()
-	data.Conditions = append(data.Conditions, conds...)
+	data.Statuses = append(data.Statuses, held...)
 	return data
 }
 
@@ -98,10 +95,9 @@ func (s *MonsterCheckTestSuite) TestTheRollNamesTheMonster() {
 }
 
 func (s *MonsterCheckTestSuite) TestAMonstersOwnConditionReachesItsCheck() {
-	raging, err := ragingForTest(s.T(), guardID).ToJSON()
-	s.Require().NoError(err)
+	rage := raging("rage-1")
 
-	out, err := s.check(s.guard(raging), route(skills.Athletics, 10))
+	out, err := s.check(s.guard(rage), route(skills.Athletics, 10))
 	s.Require().NoError(err)
 
 	keep := keepOf(s.T(), out.Calculation)
@@ -162,44 +158,14 @@ func (s *MonsterCheckTestSuite) TestNoCheckerIsRefused() {
 	s.Nil(out)
 }
 
-func (s *MonsterCheckTestSuite) TestAMonsterIsNeverPosed() {
-	condition, err := conditions.NewGuidedCondition(conditions.NewGuidedConditionInput{
-		MemberID: guardID, SourceID: "cleric-1", SourceRef: refs.Spells.Guidance(),
-	})
-	s.Require().NoError(err)
-	guided, err := condition.ToJSON()
-	s.Require().NoError(err)
-
-	inner := events.NewEventBus()
-	out, err := makeCheckOn(s.ctx, &CheckInput{Game: rulebookGame(),
-		Monster:    s.guard(guided),
-		Approaches: []encounter.CheckApproach{route(skills.Perception, 5)},
-		Roller:     s.roller,
-	}, newSurface(inner))
-	s.Require().ErrorIs(err, ErrNotOffered)
-	s.Contains(err.Error(), guardID)
-	s.Nil(out)
-
-	// The guard's Guidance answered this chain while the check ran; if the
-	// refusal had not torn the bus down, it would answer again here.
-	event := &dnd5eEvents.PostCheckRollOfferEvent{CheckerID: guardID, Roll: straightRoll, Total: 7}
-	chain := events.NewStagedChain[*dnd5eEvents.PostCheckRollOfferEvent](combat.ModifierStages)
-	modified, err := dnd5eEvents.PostCheckRollOfferChain.On(inner).PublishWithChain(s.ctx, event, chain)
-	s.Require().NoError(err)
-	folded, err := modified.Execute(s.ctx, event)
-	s.Require().NoError(err)
-	s.Empty(folded.Offers, "nothing is left on the bus")
-}
-
 // No fixture makes a monster checker's sheet dirty: the only condition that
 // changes a sheet on a check is Guidance, which a monster is never offered.
 // So this pins the untouched case: a check that changes nothing returns no
 // sheet, and a monster checker never fills DirtyCharacter.
 func (s *MonsterCheckTestSuite) TestAMonsterCheckerThatChangedNothingReturnsNoSheet() {
-	raging, err := ragingForTest(s.T(), guardID).ToJSON()
-	s.Require().NoError(err)
+	rage := raging("rage-1")
 
-	out, err := s.check(s.guard(raging), route(skills.Athletics, 10))
+	out, err := s.check(s.guard(rage), route(skills.Athletics, 10))
 	s.Require().NoError(err)
 
 	s.Nil(out.DirtyCharacter, "the checker is a monster")

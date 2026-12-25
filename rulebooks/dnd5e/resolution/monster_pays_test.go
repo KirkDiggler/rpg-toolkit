@@ -17,6 +17,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // One slot, as a monster's price: the door charges a monster through the same
@@ -137,7 +138,7 @@ func (s *ActivationTestSuite) TestADrivenDisengageWithACostIsChargedThenLands() 
 	got, ok := out.Outcome.(ActivationOutcome)
 	s.Require().True(ok)
 	s.Require().Len(got.Effects, 1)
-	s.Equal(refs.Conditions.Disengaging().String(), got.Effects[0].Ref)
+	s.Equal(status.RefOf("disengaging").String(), got.Effects[0].Ref)
 	goblin := s.dirtyMonster(out)
 	s.Equal(0, goblin.SlotsLeft(coreCombat.ActionBonus), "the bonus action was paid at the door")
 	s.Equal(1, goblin.SlotsLeft(coreCombat.ActionStandard))

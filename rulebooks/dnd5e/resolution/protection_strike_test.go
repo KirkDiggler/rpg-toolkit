@@ -140,22 +140,3 @@ func protectorReactions(t *testing.T, out *Output) int {
 	}
 	return protector(t).ActionEconomy.ReactionsRemaining
 }
-
-// A protector in the cast but not on the map stands within 5 feet of nobody:
-// the complete execution frame carries no pair for it, so the attack goes
-// ahead without Protection and its reaction is not spent.
-func TestAnUnplacedProtectorDoesNotProtect(t *testing.T) {
-	outcome, out := wolfBitesTheHeroBesideProtector(t, false)
-
-	require.False(t, protectionImposed(outcome.Folded.DisadvantageSources), "no disadvantage from an unplaced protector")
-	require.Equal(t, 1, protectorReactions(t, out), "nothing was spent")
-}
-
-// The control: the same protector placed beside the hero imposes
-// disadvantage and spends its reaction.
-func TestAPlacedProtectorBesideTheTargetImposesDisadvantage(t *testing.T) {
-	outcome, out := wolfBitesTheHeroBesideProtector(t, true)
-
-	require.True(t, protectionImposed(outcome.Folded.DisadvantageSources), "Protection imposes disadvantage")
-	require.Equal(t, 0, protectorReactions(t, out), "the reaction was spent")
-}

@@ -2,7 +2,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -12,12 +11,12 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 func abilityWeaponDefinition(modifier int, offHand bool) combatActions.Definition {
@@ -124,10 +123,7 @@ func TestOffHandAttackAbilityModifierDamage(t *testing.T) {
 
 func TestTwoWeaponFightingStyleRestoresPositiveOffHandDamage(t *testing.T) {
 	hero := actionHero()
-	condition := conditions.NewFightingStyleTwoWeaponFightingCondition(heroID)
-	blob, err := condition.ToJSON()
-	require.NoError(t, err)
-	hero.Conditions = []json.RawMessage{blob}
+	hero.Statuses = []status.Data{{ID: "fighting_style_two_weapon_fighting"}}
 
 	out, err := resolveHeroAttack(t, abilityWeaponDefinition(3, true), hero, &actionRoller{
 		singles: []int{15},
@@ -138,9 +134,9 @@ func TestTwoWeaponFightingStyleRestoresPositiveOffHandDamage(t *testing.T) {
 	outcome := out.Outcome.(StrikeOutcome)
 	require.Equal(t, 7, outcome.Damage)
 	require.Len(t, outcome.DamageComponents, 2)
-	require.Equal(t, dnd5eEvents.DamageSourceFeature, outcome.DamageComponents[1].Source)
-	require.Equal(t, refs.Conditions.FightingStyleTwoWeaponFighting(),
-		outcome.DamageComponents[1].Roll.Source.Ref)
+	require.Equal(t, dnd5eEvents.DamageSourceCondition, outcome.DamageComponents[1].Source, "a status names its bonus a condition's")
+	require.Equal(t, status.RefOf("fighting_style_two_weapon_fighting").String(),
+		outcome.DamageComponents[1].Roll.Source.Ref.String())
 	require.Equal(t, "Two-Weapon Fighting", outcome.DamageComponents[1].Roll.Source.Name)
 	require.NotNil(t, outcome.DamageComponents[1].Roll.Modifier)
 	require.Equal(t, 3, *outcome.DamageComponents[1].Roll.Modifier)

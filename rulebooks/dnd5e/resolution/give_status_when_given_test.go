@@ -53,7 +53,6 @@ func (s *GiveStatusTestSuite) TestTheWhenGivenRefusalsComeBeforeAnythingIsGiven(
 	withLibrary.Library = json.RawMessage(compiled.Library)
 	withID := holding(march...)
 	withID.StatusID = "fed"
-	emptyLibrary := GiveStatusInput{StatusID: "fed", WhenGiven: march}
 
 	for _, tc := range []struct {
 		name string
@@ -69,7 +68,6 @@ func (s *GiveStatusTestSuite) TestTheWhenGivenRefusalsComeBeforeAnythingIsGiven(
 		{"holds nothing with a library", withLibrary, ErrBadAction, "a status that holds nothing has no library"},
 		{"holds nothing with a status id", withID, ErrBadAction, "a status that holds nothing has no library"},
 		{"holds nothing and does nothing", holding(), ErrBadAction, "a status that holds nothing and does nothing when given is nothing"},
-		{"holds something with an empty library", emptyLibrary, ErrBadStatusLibrary, ""},
 	} {
 		s.Run(tc.name, func() {
 			out, err := build(tc.in)

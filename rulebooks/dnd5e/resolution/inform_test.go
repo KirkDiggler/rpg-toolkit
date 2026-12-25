@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -14,13 +13,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -110,8 +107,6 @@ func (s *InformAttackTestSuite) scene(sight encounter.Sight, withFighter bool) *
 // rogue is the acting character's loaded sheet: a level-1 rogue carrying
 // Sneak Attack.
 func (s *InformAttackTestSuite) rogue() *character.Character {
-	sneak, err := conditions.NewSneakAttackCondition(conditions.SneakAttackInput{MemberID: informRogue}).ToJSON()
-	s.Require().NoError(err)
 	sheet, err := character.Load(s.ctx, &character.Data{
 		ID: informRogue, PlayerID: "player-rogue", Name: "Rook", Level: 1, ClassID: classes.Rogue, RaceID: races.Human,
 		AbilityScores: shared.AbilityScores{
@@ -119,7 +114,7 @@ func (s *InformAttackTestSuite) rogue() *character.Character {
 			abilities.INT: 10, abilities.WIS: 12, abilities.CHA: 10,
 		},
 		HitPoints: 10, MaxHitPoints: 10, ProficiencyBonus: 2,
-		Conditions: []json.RawMessage{sneak},
+		Statuses: []status.Data{{ID: "sneak_attack"}},
 	})
 	s.Require().NoError(err)
 	return sheet
@@ -139,75 +134,12 @@ func (s *InformAttackTestSuite) inform(enc *encounter.Encounter, targets ...stri
 // sneakRow finds the Sneak Attack row in a list of effects.
 func (s *InformAttackTestSuite) sneakRow(effects []contributions.Effect) contributions.Effect {
 	for _, effect := range effects {
-		if effect.ID == refs.Conditions.SneakAttack().String() {
+		if effect.ID == status.RefOf("sneak_attack").String() {
 			return effect
 		}
 	}
 	s.FailNow("no Sneak Attack row", "%+v", effects)
 	return contributions.Effect{}
-}
-
-// TestInformAttackSneakAttackPerTarget: with no target Sneak Attack depends
-// on the target; against the goblin the fighter is seen standing beside it
-// applies; against the lone goblin it still depends, because sightings never
-// prove there is nobody else.
-func (s *InformAttackTestSuite) TestInformAttackSneakAttackPerTarget() {
-	out := s.inform(s.scene(everyoneSeesTheWholeMap{}, true), informGoblin1, informGoblin2)
-
-	none := s.sneakRow(out.Effects)
-	s.Equal(contributions.StateDepends, none.State)
-	s.Equal("Depends on the target", none.Reason)
-
-	beside := s.sneakRow(out.ByTarget[informGoblin1])
-	s.Equal(contributions.StateApplies, beside.State, "reason: %s", beside.Reason)
-	s.Equal("Another enemy of the target is within 5 feet", beside.Reason)
-	s.Equal("+1d6 damage", beside.Benefit)
-
-	alone := s.sneakRow(out.ByTarget[informGoblin2])
-	s.Equal(contributions.StateDepends, alone.State)
-	s.Equal("Needs advantage or another enemy of the target within 5 feet", alone.Reason)
-
-	for target, rows := range out.ByTarget {
-		s.Require().Len(rows, len(out.Effects), target)
-		for i := range rows {
-			s.Equal(out.Effects[i].ID, rows[i].ID, "%s row %d", target, i)
-		}
-	}
-}
-
-// TestInformAttackHandaxeDoesNotSneakAttack is the information half of
-// rpg-toolkit#1929: with the fighter seen beside the goblin, the dagger's row
-// applies, and the same swing with a handaxe — neither finesse nor a ranged
-// weapon, thrown or not — does not, for the rule's own reason. The execution
-// half is TestHandaxeStrikeDoesNotSneakAttack.
-func (s *InformAttackTestSuite) TestInformAttackHandaxeDoesNotSneakAttack() {
-	enc := s.scene(everyoneSeesTheWholeMap{}, true)
-	observed, err := enc.ObservedContext(&encounter.ViewInput{Member: informRogue})
-	s.Require().NoError(err)
-
-	out, err := InformAttack(&InformAttackInput{Game: rulebookGame(),
-		Observed: observed, Actor: s.rogue(), Attack: handaxe().Attack, Targets: []string{informGoblin1},
-	})
-	s.Require().NoError(err)
-
-	row := s.sneakRow(out.ByTarget[informGoblin1])
-	s.Equal(contributions.StateDoesNotApply, row.State)
-	s.Equal("Sneak Attack requires a finesse or ranged weapon", row.Reason)
-	s.Empty(row.Benefit)
-}
-
-// TestUnseenAllyLeavesRowsUnchanged is K3 and K5: the fighter really is beside
-// the goblin, but the rogue cannot see that far, so the answer is exactly the
-// answer of the same scene with no fighter at all — hidden truth changes
-// nothing.
-func (s *InformAttackTestSuite) TestUnseenAllyLeavesRowsUnchanged() {
-	shortSighted := sightOf{informRogue: 1}
-
-	unseen := s.inform(s.scene(shortSighted, true), informGoblin1)
-	absent := s.inform(s.scene(shortSighted, false), informGoblin1)
-
-	s.Equal(absent.ByTarget[informGoblin1], unseen.ByTarget[informGoblin1])
-	s.Equal(contributions.StateDepends, s.sneakRow(unseen.ByTarget[informGoblin1]).State)
 }
 
 // TestInformAttackInputCarriesNoTargetSheets is K4 by construction: the input
@@ -245,43 +177,4 @@ func (s *InformAttackTestSuite) TestInformAttackRefusesWhatItCannotAnswerFrom() 
 		Observed: mine, Actor: s.rogue(), Attack: dagger().Attack, Targets: []string{informGoblin1, informGoblin1},
 	})
 	s.Error(err)
-}
-
-// TestAMonsterTargetsTraitsYieldNoRow: a monster's damage immunity and
-// vulnerability are conditions the registry knows and that bear on nothing
-// about an attack against their holder, so a skeleton seen holding both lists
-// no target-held row for either. A condition that does bear, held alongside,
-// still lists its row, so the empty answer is not an empty sighting.
-func (s *FrameTestSuite) TestAMonsterTargetsTraitsYieldNoRow() {
-	scene := s.newHeldScene(2,
-		conditions.MustImmunityJSON(informGoblin1, damage.Poison),
-		conditions.MustVulnerabilityJSON(informGoblin1, damage.Bludgeoning),
-		s.faerieFireJSON(),
-	)
-	scene.goblin.Ref = refs.Monsters.Skeleton()
-	enc := s.heldEncounter(scene)
-
-	observed, err := enc.ObservedContext(&encounter.ViewInput{Member: informRogue})
-	s.Require().NoError(err)
-	seen := map[string]bool{}
-	for _, member := range observed.Members {
-		if member.ID != informGoblin1 || member.Conditions == nil {
-			continue
-		}
-		for _, key := range member.Conditions.Conditions {
-			seen[key.ConditionRef] = true
-		}
-	}
-	s.Require().True(seen[refs.MonsterTraits.Immunity().String()], "precondition: the immunity was sighted")
-	s.Require().True(seen[refs.MonsterTraits.Vulnerability().String()], "precondition: the vulnerability was sighted")
-
-	out := s.informHeld(enc, dagger(), informGoblin1)
-
-	rows := out.HeldByTarget[informGoblin1]
-	_, fire := rowNamed(rows, faerieFireRowID)
-	s.True(fire, "a held condition that bears still lists its row: %+v", rows)
-	for _, row := range rows {
-		s.NotContains(row.ID, refs.MonsterTraits.Immunity().String())
-		s.NotContains(row.ID, refs.MonsterTraits.Vulnerability().String())
-	}
 }

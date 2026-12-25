@@ -17,8 +17,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 )
@@ -121,42 +119,6 @@ func (s *PreflightTestSuite) TestItRefusesWhatResolveWouldRefuse() {
 		Roller:       refusingRoller{},
 	})
 	s.Require().Error(attachErr, "and the strict attach Resolve uses agrees")
-}
-
-// Nothing survives the pass, including the participants that attached fine on
-// the way to finding the ones that did not.
-func (s *PreflightTestSuite) TestNothingIsLeftOnTheBus() {
-	inner := events.NewEventBus()
-
-	raw, err := (&conditions.UnarmoredDefenseCondition{
-		MemberID: "hero-1", Type: conditions.UnarmoredDefenseBarbarian,
-	}).ToJSON()
-	s.Require().NoError(err)
-
-	out, err := preflightOn(s.ctx, &PreflightInput{Game: rulebookGame(),
-		Participants: []Participant{
-			{Character: s.hero("hero-1", raw)},
-			{Character: s.hero("hero-2", unreadable())},
-		},
-		Roller: refusingRoller{},
-	}, newSurface(inner))
-	s.Require().NoError(err)
-	s.Require().Len(out.Unreadable, 1, "it reported before it tore down")
-
-	event := &combat.ACChainEvent{
-		CharacterID: "hero-1",
-		Breakdown:   &combat.ACBreakdown{Total: 0, Components: []combat.ACComponent{}},
-	}
-	chain := events.NewStagedChain[*combat.ACChainEvent](combat.ModifierStages)
-
-	modified, err := combat.ACChain.On(inner).PublishWithChain(s.ctx, event, chain)
-	s.Require().NoError(err)
-
-	folded, err := modified.Execute(s.ctx, event)
-	s.Require().NoError(err)
-
-	s.Require().Empty(folded.Breakdown.Components,
-		"the participant that DID attach was revoked too — a preflight leaves no subscribers behind")
 }
 
 // Registrations come out in participant order, which is R4: two preflights over

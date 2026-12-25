@@ -51,15 +51,15 @@ func (s *GiveStatusTestSuite) cursedBoth(ends string) (hero, bard *character.Dat
 // name, once.
 func (s *GiveStatusTestSuite) TestRageEndingAtARestIsToldAsItWas() {
 	fixtures := s.fixtures()
-	raging, err := ragingForTest(s.T(), heroID).ToJSON()
-	s.Require().NoError(err)
+	saver := fixtures.saver(14)
+	saver.Statuses = []status.Data{raging("rage-1")}
 
-	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: fixtures.saver(14, raging)})
+	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: saver})
 	s.Require().NoError(err)
 
 	s.Require().Len(out.Ended, 1)
 	s.Equal("Raging", out.Ended[0].Name)
-	s.Equal(refs.Conditions.Raging().String(), out.Ended[0].Address.ConditionRef)
+	s.Equal(status.RefOf("raging").String(), out.Ended[0].Address.ConditionRef)
 }
 
 // coordinatorOf is the address of the coordinator entry the hero's sheet holds.

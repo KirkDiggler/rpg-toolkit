@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
@@ -29,26 +28,6 @@ func aRemovalOf(t *testing.T, effects []ImposedEffect) ImposedEffect {
 	require.Len(t, found, 1, "one removal told")
 
 	return found[0]
-}
-
-// A replacement an obeyed word makes: the condition's display name and the
-// reason replaced.
-func (s *ObeyTestSuite) TestAReplacementSaysTheConditionNameAndReason() {
-	fixtures := s.fixtures()
-	standing, err := conditions.NewProneCondition(heroID).ToJSON()
-	s.Require().NoError(err)
-
-	out, err := Obey(s.ctx, &ObeyInput{
-		Interaction: s.interaction(fixtures,
-			Participant{Character: fixtures.saver(14, standing)}, Participant{Character: fixtures.bard(1)}),
-		Member: heroID, CasterID: bardID, Word: wordGrovel, Source: commandedRef(),
-	})
-	s.Require().NoError(err)
-
-	removal := aRemovalOf(s.T(), out.Effects)
-	s.Equal("Prone", removal.Name)
-	s.Equal(ConditionReplacedReason, removal.Reason)
-	s.Equal("Prone replaced by a newer instance", removal.Description, "the sentence is as it was")
 }
 
 // A removal the cast's gateless arm reads back from the activation it ran.

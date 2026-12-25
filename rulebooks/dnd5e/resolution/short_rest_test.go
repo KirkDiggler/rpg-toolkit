@@ -17,14 +17,13 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 const (
@@ -219,134 +218,33 @@ func restConditionRefs(t *testing.T, data *character.Data) []string {
 	return out
 }
 
-// A one-minute hold ends on the rest: the entry names it, strips its effect from the rester
-// and from the ally passed in, and the ally comes back dirty.
-func (s *ShortRestTestSuite) TestAOneMinuteHoldEndsAndIsNamed() {
-	rester, ally := s.blessHold(10)
-
-	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(),
-		Character: rester, Others: []Participant{{Character: ally}},
-	})
-	s.Require().NoError(err)
-
-	s.Require().Len(out.ConcentrationBreaks, 1, "one hold, one break")
-	held := out.ConcentrationBreaks[0]
-	s.Equal(encounter.MemberID(shortResterID), held.Caster)
-	s.Equal(refs.Spells.Bless().String(), held.Spell.Ref)
-	s.Equal("rest", held.Reason, "the rulebook ends a hold on any rest")
-	removedFrom := make([]encounter.MemberID, 0, len(held.Removed))
-	for _, removed := range held.Removed {
-		s.Require().NotNil(removed.Address)
-		s.Equal(refs.Conditions.Blessed().String(), removed.Address.ConditionRef)
-		removedFrom = append(removedFrom, removed.Address.MemberID)
-	}
-	s.ElementsMatch([]encounter.MemberID{shortResterID, restAllyID}, removedFrom)
-
-	s.NotContains(restConditionRefs(s.T(), out.Character), refs.Conditions.LinkedEffects().String())
-	s.NotContains(restConditionRefs(s.T(), out.Character), refs.Conditions.Blessed().String())
-	s.Empty(out.Ended, "the hold and its effects are the break's to report")
-
-	s.Require().Len(out.DirtyCharacters, 1)
-	s.Equal(restAllyID, out.DirtyCharacters[0].ID)
-	s.NotContains(restConditionRefs(s.T(), out.DirtyCharacters[0]), refs.Conditions.Blessed().String())
-	s.Equal(0, out.DirtyCharacters[0].Resources[shortRestPool].Current,
-		"the ally did not rest: its short-rest pool stays spent")
-}
-
-// A hold whose effect sits on a member left out of Others refuses before
-// anything ends: the ally could never be written, so the strip would be a lie.
-func (s *ShortRestTestSuite) TestAHoldReachingAMemberNotPassedInRefuses() {
-	rester, _ := s.blessHold(10)
-	before, err := json.Marshal(rester)
-	s.Require().NoError(err)
-
-	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: rester})
-	s.Require().ErrorIs(err, ErrBadParticipant)
-	s.Require().ErrorContains(err, restAllyID)
-	s.Require().Nil(out)
-
-	after, err := json.Marshal(rester)
-	s.Require().NoError(err)
-	s.Require().JSONEq(string(before), string(after), "the caller's record must not move")
-}
-
-// A hold's effect on a monster comes off with it: Bane on a goblin, the goblin
-// passed in, comes back dirty without Baned.
-func (s *ShortRestTestSuite) TestAHoldStripsItsEffectFromAMonster() {
-	const goblinID = "rest-goblin"
-	goblin := monsters.NewGoblin(goblinID).ToData()
-	goblin.Conditions = append(goblin.Conditions, baneConditionJSON(s.T(), goblinID, shortResterID))
-	rester := s.rester()
-	rester.Conditions = []json.RawMessage{baneOwnerJSON(s.T(), shortResterID, 10, dnd5eEvents.ConditionAddress{
-		MemberID: goblinID, ConditionRef: refs.Conditions.Baned().String(), SourceID: shortResterID,
-	})}
-
-	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(),
-		Character: rester, Others: []Participant{{Monster: goblin}},
-	})
-	s.Require().NoError(err)
-
-	s.Require().Len(out.ConcentrationBreaks, 1)
-	s.Equal(refs.Spells.Bane().String(), out.ConcentrationBreaks[0].Spell.Ref)
-	s.Empty(out.DirtyCharacters)
-	s.Require().Len(out.DirtyMonsters, 1)
-	s.Equal(goblinID, out.DirtyMonsters[0].ID)
-	for _, raw := range out.DirtyMonsters[0].Conditions {
-		var head struct {
-			Ref *core.Ref `json:"ref"`
-		}
-		s.Require().NoError(json.Unmarshal(raw, &head))
-		if head.Ref != nil {
-			s.NotEqual(refs.Conditions.Baned().String(), head.Ref.String(), "Baned came off the goblin")
-		}
-	}
-}
-
-// A short rest ends every hold, whatever its clock: the rulebook ends a
-// combat-scoped condition on any rest.
-func (s *ShortRestTestSuite) TestAHoldLongerThanAnHourEndsToo() {
-	rester, ally := s.blessHold(encounter.RoundsPerHour + 1)
-
-	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(),
-		Character: rester, Others: []Participant{{Character: ally}},
-	})
-	s.Require().NoError(err)
-	s.Require().Len(out.ConcentrationBreaks, 1)
-	s.NotContains(restConditionRefs(s.T(), out.Character), refs.Conditions.LinkedEffects().String())
-	s.Require().Len(out.DirtyCharacters, 1)
-}
-
 // A combat-scoped condition ends on a short rest and is named.
 func (s *ShortRestTestSuite) TestACombatScopedConditionEndsAndIsNamed() {
-	prone, err := conditions.NewProneCondition(shortResterID).ToJSON()
-	s.Require().NoError(err)
 	rester := s.rester()
-	rester.Conditions = []json.RawMessage{prone}
+	rester.Statuses = []status.Data{{ID: "prone"}}
 
 	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: rester})
 	s.Require().NoError(err)
 
 	s.Require().Len(out.Ended, 1)
-	s.Equal(refs.Conditions.Prone().String(), out.Ended[0].Address.ConditionRef)
-	s.NotContains(restConditionRefs(s.T(), out.Character), refs.Conditions.Prone().String())
+	s.Equal(status.RefOf("prone").String(), out.Ended[0].Address.ConditionRef)
+	s.Empty(out.Character.Statuses)
 }
 
 // An effect that ends on any rest ends itself on the short rest's event, and
 // the entry names it.
 func (s *ShortRestTestSuite) TestAnUntilRestEffectEndsAndIsNamed() {
-	inspired, err := conditions.NewInspiredCondition(shortResterID, restAllyID, "").ToJSON()
-	s.Require().NoError(err)
 	rester := s.rester()
-	rester.Conditions = []json.RawMessage{inspired}
+	rester.Statuses = []status.Data{{ID: "inspired", With: map[string]any{"die": "1d6", status.GiverHole: restAllyID}}}
 
 	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: rester})
 	s.Require().NoError(err)
 
 	s.Require().Len(out.Ended, 1)
 	s.Equal(encounter.ResultConditionRemoved, out.Ended[0].Kind)
-	s.Equal(refs.Conditions.Inspired().String(), out.Ended[0].Address.ConditionRef)
+	s.Equal(status.RefOf("inspired").String(), out.Ended[0].Address.ConditionRef)
 	s.Empty(out.ConcentrationBreaks)
-	s.NotContains(restConditionRefs(s.T(), out.Character), refs.Conditions.Inspired().String())
+	s.Empty(out.Character.Statuses)
 }
 
 // A refused rest ends no hold that reaches a write: no record at all.

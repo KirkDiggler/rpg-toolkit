@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -22,6 +21,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -45,7 +45,7 @@ func (r *skillRoller) RollN(_ context.Context, _, _ int) ([]int, error) {
 
 // scoreSeeker is STR 16 (+3), WIS 14 (+2), proficiency +2, proficient in
 // Athletics (+5) and Perception (+4).
-func scoreSeeker(t *testing.T, conds ...json.RawMessage) *character.Data {
+func scoreSeeker(t *testing.T, held ...status.Data) *character.Data {
 	t.Helper()
 	return &character.Data{
 		ID: seekerID, PlayerID: "player-1", Name: "Vex", Level: 1,
@@ -59,7 +59,7 @@ func scoreSeeker(t *testing.T, conds ...json.RawMessage) *character.Data {
 			skills.Athletics:  shared.Proficient,
 			skills.Perception: shared.Proficient,
 		},
-		Conditions: conds,
+		Statuses: held,
 	}
 }
 
@@ -135,11 +135,9 @@ func TestRollSkillTakesTheSituation(t *testing.T) {
 
 func TestRollSkillFiresTheChain(t *testing.T) {
 	roller := &skillRoller{single: 3, pair: []int{3, 18}}
-	raging, err := ragingForTest(t, seekerID).ToJSON()
-	require.NoError(t, err)
 
 	out, err := RollSkill(context.Background(), &SkillRollInput{Game: rulebookGame(),
-		Character: scoreSeeker(t, raging), Skill: skills.Athletics, Roller: roller,
+		Character: scoreSeeker(t, raging("rage-1")), Skill: skills.Athletics, Roller: roller,
 	})
 	require.NoError(t, err)
 

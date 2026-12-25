@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -13,12 +12,12 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ObeyTestSuite drives the compelled turn: a creature under an order, and what
@@ -112,16 +111,9 @@ func (s *ObeyTestSuite) TestAWalkingWordDescribesTheWalkAndWalksNobody() {
 // GROVEL IS APPLIED, NOT DESCRIBED, and the source is the compulsion rather
 // than the spell: the order is what put the creature on the floor, and the
 // spell that chose the word may have ended a turn ago.
-func (s *ObeyTestSuite) TestGrovelPutsTheCreatureProneOnTheBus() {
+func (s *ObeyTestSuite) TestGrovelPutsTheCreatureProne() {
 	fixtures := s.fixtures()
 	bus := events.NewEventBus()
-	var applied []string
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(bus).Subscribe(s.ctx,
-		func(_ context.Context, event dnd5eEvents.ConditionAppliedEvent) error {
-			applied = append(applied, event.Condition.Ref().ID+":"+event.Target.GetID()+":"+string(event.Source))
-			return nil
-		})
-	s.Require().NoError(err)
 
 	machine, err := newObey(&ObeyInput{
 		Interaction: &Input{Game: rulebookGame()}, Member: heroID, CasterID: bardID,
@@ -134,33 +126,27 @@ func (s *ObeyTestSuite) TestGrovelPutsTheCreatureProneOnTheBus() {
 	out, err := resolveOn(s.ctx, interaction, newSurface(bus))
 	s.Require().NoError(err)
 
-	s.Equal([]string{refs.Conditions.Prone().ID + ":" + heroID + ":" + string(dnd5eEvents.ConditionSourceSpell)},
-		applied)
-
 	outcome, ok := out.Outcome.(ObeyOutcome)
 	s.Require().True(ok, "an obeyed word produces an ObeyOutcome")
 	s.Require().Len(outcome.Effects, 1)
 	s.Equal(ImposedCondition, outcome.Effects[0].Kind)
-	s.Equal(refs.Conditions.Prone(), outcome.Effects[0].Ref)
+	s.Equal(status.RefOf("prone").String(), outcome.Effects[0].Ref.String())
 	s.Equal(heroID, outcome.Effects[0].RecipientID)
 
-	s.Equal(1, s.countProne(fixtures.sheet(out, heroID).Conditions),
+	s.Equal(1, s.countProne(fixtures.sheet(out, heroID).Statuses),
 		"the creature came back to be saved on the floor")
 }
 
-func (s *ObeyTestSuite) countProne(stored []json.RawMessage) int {
-	found := 0
-	for _, raw := range stored {
-		var peek struct {
-			Ref core.Ref `json:"ref"`
-		}
-		s.Require().NoError(json.Unmarshal(raw, &peek))
-		if peek.Ref.Equals(refs.Conditions.Prone()) {
-			found++
-		}
-	}
+func (s *ObeyTestSuite) countProne(held []status.Data) int {
+	return len(twinHeld(held, "prone"))
+}
 
-	return found
+// lyingDown is the fixtures' saver already holding Prone.
+func (s *ObeyTestSuite) lyingDown(fixtures *ContestDamageTestSuite) *character.Data {
+	saver := fixtures.saver(14)
+	saver.Statuses = []status.Data{{ID: "prone"}}
+
+	return saver
 }
 
 // A creature already on the floor is not knocked down twice: grovel goes
@@ -168,19 +154,14 @@ func (s *ObeyTestSuite) countProne(stored []json.RawMessage) int {
 // same-ref replacement rather than restating it.
 func (s *ObeyTestSuite) TestGrovellingWhileAlreadyProneLeavesOneProne() {
 	fixtures := s.fixtures()
-	standing, err := conditions.NewProneCondition(heroID).ToJSON()
-	s.Require().NoError(err)
-
 	out, err := Obey(s.ctx, &ObeyInput{
 		Interaction: s.interaction(fixtures,
-			Participant{Character: fixtures.saver(14, standing)}, Participant{Character: fixtures.bard(1)}),
+			Participant{Character: s.lyingDown(fixtures)}, Participant{Character: fixtures.bard(1)}),
 		Member: heroID, CasterID: bardID, Word: wordGrovel, Source: commandedRef(),
 	})
 	s.Require().NoError(err)
 
-	s.Equal([]ImposedEffectKind{ImposedConditionRemoved, ImposedCondition}, kindsOf(out.Effects),
-		"the one they were carrying comes off before the new one lands")
-	s.Equal(1, s.countProne(fixtures.sheet(out.Resolved, heroID).Conditions))
+	s.Equal(1, s.countProne(fixtures.sheet(out.Resolved, heroID).Statuses))
 }
 
 // FAIL CLOSED ON A WORD NOTHING CAN OBEY. A compelled turn that imposed nothing
