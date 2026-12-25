@@ -81,9 +81,10 @@ func clericAttacked(seen effects.Value) effects.Event {
 	return event(status.AttackProceeds, facts{status.FacetSeen: seen, status.FacetWithin30ft: status.Yes, status.FacetReach: status.Melee})
 }
 
-// clericHit is the cleric hit by a creature it sees, within 5 feet or not.
+// clericHit is the cleric hurt by the blow of an attack from a creature it
+// sees, within 5 feet or not: the blow has landed.
 func clericHit(seen, within effects.Value) effects.Event {
-	return event(status.Hit, facts{status.FacetSeen: seen, status.FacetWithin5ft: within})
+	return event(status.Hurt, facts{status.FacetBy: status.ByAttackRoll, status.FacetSeen: seen, status.FacetWithin5ft: within})
 }
 
 var (
@@ -233,10 +234,12 @@ func (s *ClericPortSuite) TestWrathNeedsToSeeTheAttackerWithin5Feet() {
 		"visible: offered, one offer per damage type")
 	s.Empty(asked(cleric, clericHit(status.No, status.Yes)), "hidden by fog")
 	s.Empty(asked(cleric, clericHit(status.Yes, status.No)), "beyond 5 feet")
-	s.Equal(effects.Depends, cleric.Ask(event(status.Hit, facts{status.FacetWithin5ft: status.Yes}))[0].State, "unknown sight")
-	s.Empty(asked(cleric, event(status.Attacked, facts{status.FacetSeen: status.Yes, status.FacetWithin5ft: status.Yes})),
-		"after the hit, not before the roll")
-	s.Empty(asked(cleric, event(status.Hurt, facts{status.FacetAttacker: "goblin"})), "not after the damage")
+	s.Equal(effects.Depends, cleric.Ask(event(status.Hurt, facts{status.FacetBy: status.ByAttackRoll, status.FacetWithin5ft: status.Yes}))[0].State, "unknown sight")
+	seenClose := facts{status.FacetSeen: status.Yes, status.FacetWithin5ft: status.Yes}
+	s.Empty(asked(cleric, event(status.Attacked, seenClose)), "not before the roll")
+	s.Empty(asked(cleric, event(status.Hit, seenClose)), "not on the hit, before its damage is rolled")
+	s.Empty(asked(cleric, event(status.Hurt, facts{status.FacetBy: status.BySave, status.FacetSeen: status.Yes, status.FacetWithin5ft: status.Yes})),
+		"a blow from a failed save is no hit")
 }
 
 func (s *ClericPortSuite) TestWrathSpendsAUseAndTheReaction() {
