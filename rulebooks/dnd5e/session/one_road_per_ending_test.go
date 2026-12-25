@@ -34,7 +34,7 @@ func newConcentratingWardedScene(t *testing.T, sheets ...*character.Data) *statu
 	s.chars = newFakeCharacters(sheets...)
 	var err error
 	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
+		StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
@@ -59,6 +59,8 @@ func newConcentratingWardedScene(t *testing.T, sheets ...*character.Data) *statu
 		Session: s.run, DungeonKey: "warded-site", Dungeon: &s.compiled, Party: party,
 	})
 	require.NoError(t, err)
+	lookAgainOnStatuses(t, s.mgr, s.chars, s.sess, s.run)
+	require.True(t, heldOf(t, s.mgr, s.run, party[0]).Statuses, "precondition: %s is read from their statuses", party[0])
 	return s
 }
 

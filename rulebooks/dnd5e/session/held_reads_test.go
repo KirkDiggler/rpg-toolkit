@@ -177,3 +177,19 @@ func holdNoConditions(chars *fakeCharacters, sessions *fakeSessions, run string)
 		sessions.byID[run].NPCs[i].Conditions = nil
 	}
 }
+
+// withSaveDC gives each of statuses the number "save_dc" ([status.NumberSaveDC])
+// as dc. A status that asks a save at its holder's spell save DC (Wrath of the
+// Storm) reads it from the holder's sheet only where the sheet casts; a
+// fixture that hands a cleric's status to a sheet that does not cast gives the
+// DC the legacy path worked out for that sheet, as the given number wins
+// ([status.FillFor]).
+func withSaveDC(statuses []status.Data, dc int) []status.Data {
+	for i := range statuses {
+		if statuses[i].With == nil {
+			statuses[i].With = map[string]any{}
+		}
+		statuses[i].With[status.NumberSaveDC] = dc
+	}
+	return statuses
+}

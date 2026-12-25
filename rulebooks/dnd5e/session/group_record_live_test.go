@@ -21,7 +21,7 @@ import (
 // no one. Only Song's own ending is.
 
 func TestALiveGroupsRecordIsNeitherListedAsHeldNorToldAsEnded(t *testing.T) {
-	s := launchTurnsEndScene(t, true, session.Driver(), "", fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
+	s := launchTurnsEndScene(t, session.Driver(), "", fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
 	holdNoConditions(s.chars, s.sess, s.run)
 	s.hideBehindTheCornerWall("carol")
 	s.swing("alice", "sparrer")

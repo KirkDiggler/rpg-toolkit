@@ -38,12 +38,12 @@ func newTurnsEndScene(t *testing.T, driver session.TurnDriver, sheets ...*charac
 // when a test needs to separate direct delivery from sharing.
 func newTurnsEndSceneSharing(t *testing.T, driver session.TurnDriver, sharing encounter.Sharing, sheets ...*character.Data) *statusScene {
 	t.Helper()
-	return launchTurnsEndScene(t, false, driver, sharing, sheets...)
+	return launchTurnsEndScene(t, driver, sharing, sheets...)
 }
 
-// launchTurnsEndScene is [newTurnsEndSceneSharing] with statuses live or not
-// ([session.Config.StatusesLive]).
-func launchTurnsEndScene(t *testing.T, live bool, driver session.TurnDriver, sharing encounter.Sharing, sheets ...*character.Data) *statusScene {
+// launchTurnsEndScene is [newTurnsEndSceneSharing]: statuses live
+// ([session.Config.StatusesLive]) and every sheet on its statuses.
+func launchTurnsEndScene(t *testing.T, driver session.TurnDriver, sharing encounter.Sharing, sheets ...*character.Data) *statusScene {
 	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
@@ -52,7 +52,7 @@ func launchTurnsEndScene(t *testing.T, live bool, driver session.TurnDriver, sha
 	s.chars = newFakeCharacters(sheets...)
 	var err error
 	s.mgr, err = session.NewManager(&session.Config{
-		StatusesLive: live, Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
+		StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: driver, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
@@ -72,6 +72,8 @@ func launchTurnsEndScene(t *testing.T, live bool, driver session.TurnDriver, sha
 		Session: s.run, DungeonKey: "turns-end-site", Dungeon: &s.compiled, Party: party,
 	})
 	require.NoError(t, err)
+	lookAgainOnStatuses(t, s.mgr, s.chars, s.sess, s.run)
+	require.True(t, heldOf(t, s.mgr, s.run, party[0]).Statuses, "precondition: %s is read from their statuses", party[0])
 	return s
 }
 

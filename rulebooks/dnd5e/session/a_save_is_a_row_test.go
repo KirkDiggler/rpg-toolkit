@@ -19,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 var saveReaders = [...]string{"alice", "bob", "carol"}
@@ -258,7 +259,7 @@ func TestAbilitySaveStaysInItsRow(t *testing.T) {
 	alice.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
 		resources.WrathOfTheStorm: {Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest},
 	}
-	alice.Statuses = append(alice.Statuses, domainReaction(t, classes.TempestDomain, 16)...)
+	alice.Statuses = append(alice.Statuses, withSaveDC(domainReaction(t, classes.TempestDomain, 16), 11)...)
 	s := newTurnsEndScene(t, session.Driver(), alice, fighter("bob", 40), fighter("carol", 40))
 	s.hideBehindTheCornerWall("carol")
 	s.swing("alice", "sparrer")
@@ -267,7 +268,7 @@ func TestAbilitySaveStaysInItsRow(t *testing.T) {
 	reactID := wrathAfterSparrersHit(s)
 
 	_, err = s.mgr.React(context.Background(), &session.ReactInput{
-		Session: s.run, Member: "alice", DeclarationID: reactID, Answer: session.Take("thunder"),
+		Session: s.run, Member: "alice", DeclarationID: reactID, Answer: session.Take(wrathThunder),
 	})
 	require.NoError(t, err)
 
@@ -285,7 +286,7 @@ func wrathAfterSparrersHit(s *statusScene) string {
 		require.NoError(s.t, err)
 		s.endTurn(turn.Active)
 		for _, row := range s.offered("alice") {
-			if row.Reaction != nil && row.Reaction.Ref == refs.Features.WrathOfTheStorm().String() {
+			if row.Reaction != nil && row.Reaction.Ref == status.RefOf(refs.Features.WrathOfTheStorm().ID).String() {
 				return row.ID
 			}
 		}
