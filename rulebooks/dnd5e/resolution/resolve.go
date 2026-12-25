@@ -567,13 +567,6 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		outcome = posed.settled
 	}
 
-	if giving, ok := outcome.(GiveStatusOutcome); ok {
-		if machine, ok := in.Machine.(*giveStatusMachine); ok {
-			machine.finishReceivers(cast, &giving)
-			outcome = giving
-		}
-	}
-
 	// The areas this interaction opens and closes, reported for the host to
 	// apply through the encounter's own verbs. A concentration that ended
 	// closes the areas its caster opened; the encounter's current area set

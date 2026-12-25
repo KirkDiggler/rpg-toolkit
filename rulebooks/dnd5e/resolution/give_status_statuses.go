@@ -41,8 +41,7 @@ import (
 // statusStart is Start on the statuses path, and the legacy path's refusal
 // of a giving with no library: the preflight, then one step that gives.
 //
-// Errors: [ErrBadStatusLibrary] for no library on the legacy path;
-// [ErrBadAction] for a legacy word on this path, more than one receiver
+// Errors: [ErrBadAction] for a legacy word on this path, more than one receiver
 // of a status not kept by its giver, or a giving the Game refuses;
 // [ErrUnknownStatus] for an id the Game does not have (for a world id gone
 // from the world's list, with [status.ErrNotInGame] and its words; a world

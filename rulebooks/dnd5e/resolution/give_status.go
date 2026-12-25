@@ -11,17 +11,12 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 var (
-	// ErrBadStatusLibrary indicates a status library that does not compile:
-	// the content an author wrote is wrong, so nothing is given.
-	ErrBadStatusLibrary = errors.New("resolution: status library does not compile")
-
-	// ErrUnknownStatus indicates a status id the library does not define.
+	// ErrUnknownStatus indicates a status id the Game does not have.
 	ErrUnknownStatus = errors.New("resolution: status is not in its library")
 
 	// ErrSecondGivingRefused is a chosen giving ([GiveStatusInput.Chosen]) of
@@ -50,15 +45,13 @@ type GiveStatusInput struct {
 	// receiver requires a status kept by its giver. All share one application.
 	Members []string
 
-	// Library is the authored status library, in the conditions definition
-	// library's JSON shape ({parts, benefit_sets, definitions}). It is compiled
-	// strictly on every call; a library that does not compile is
-	// [ErrBadStatusLibrary].
+	// Library is the legacy path's authored status library. Every giving is
+	// on the statuses path, which refuses it ([ErrBadAction]): an author's
+	// statuses come from the world's list in the Game.
 	Library json.RawMessage
 
-	// StatusID is the status given: on the statuses path the game's id, on the
-	// legacy path the definition in Library. An id neither has is
-	// [ErrUnknownStatus]. It is the one field that names the status; Source
+	// StatusID is the status given, by the game's id. An id the Game does
+	// not have is [ErrUnknownStatus]. It is the one field that names the status; Source
 	// and From name only what gave it.
 	StatusID string
 
@@ -323,7 +316,7 @@ type GiveStatusOutput struct {
 // Refusals, each before anything is published: [ErrNilInput] for a missing
 // input or interaction, [ErrBadAction] for a missing member, application id,
 // source, a machine already supplied, or an unknown or out-of-range when-given
-// act, [ErrBadStatusLibrary], [ErrUnknownStatus], and [ErrBadParticipant] for
+// act, [ErrUnknownStatus], and [ErrBadParticipant] for
 // a member not in the run. A giver-kept status whose giver has no sheet wraps
 // both [ErrNoStatusKeeperSheet] and [ErrBadAction].
 //
@@ -372,24 +365,9 @@ func GiveStatus(ctx context.Context, in *GiveStatusInput) (*GiveStatusOutput, er
 	}, nil
 }
 
-// projectSingleReceiver preserves legacy fields without flattening away a
-// giver-kept answer. The ordinary path still produces the legacy fields first.
-func (out *GiveStatusOutcome) projectSingleReceiver(member string) {
-	if len(out.Receivers) == 0 {
-		out.Receivers = []GiveStatusReceiverOutcome{{
-			Member: member, AlreadyHeld: out.AlreadyHeld, StartedOver: out.StartedOver, WhenGiven: out.WhenGiven,
-		}}
-		return
-	}
-	answer := out.Receivers[0]
-	out.AlreadyHeld, out.StartedOver, out.WhenGiven = answer.AlreadyHeld, answer.StartedOver, answer.WhenGiven
-}
-
 // giveStatusMachine is one give, as steps over data.
 type giveStatusMachine struct {
-	in          *GiveStatusInput
-	definitions *conditions.CompiledDefinitions
-	receiptRole conditions.LinkedRole
+	in *GiveStatusInput
 	// linked is whether the statuses path fills the giving's link into
 	// the status it gives ([giveStatusMachine.readsLink]).
 	linked bool
@@ -457,29 +435,7 @@ func newGiveStatus(in *GiveStatusInput) (Machine, error) {
 			return nil, fmt.Errorf("%w: status %q when_given[%d]: %q is not something done when given", ErrBadAction, in.refusalName(), i, act.Kind)
 		}
 	}
-	if in.HoldsNothing || len(in.Library) == 0 {
-		return &giveStatusMachine{in: in}, nil // no library: the statuses path's ([giveStatusMachine.statusStart])
-	}
-	compiled, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: in.Library})
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrBadStatusLibrary, err)
-	}
-	if err := conditions.ValidateDefinitionReference(&conditions.ValidateDefinitionReferenceInput{Definitions: compiled.Definitions, DefinitionID: in.StatusID}); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrUnknownStatus, err)
-	}
-
-	// A bound coordinator ID cannot distinguish the two authored roles on a
-	// self-give. Read the role once from the already validated library, not
-	// from the shape of a stored address or the receiver's relation to the giver.
-	var library conditions.DefinitionLibrary
-	if err := json.Unmarshal(in.Library, &library); err != nil {
-		return nil, fmt.Errorf("%w: read status coordinator role: %w", ErrBadStatusLibrary, err)
-	}
-	role := conditions.LinkedCoordinator
-	if library.Definitions[in.StatusID].Coordinator == conditions.DefinitionUser {
-		role = conditions.LinkedRecipient
-	}
-	return &giveStatusMachine{in: in, definitions: compiled.Definitions, receiptRole: role}, nil
+	return &giveStatusMachine{in: in}, nil // the statuses path's ([giveStatusMachine.statusStart]), which refuses a legacy word
 }
 
 // Start checks the member, answers a repeated give, and otherwise prepares
