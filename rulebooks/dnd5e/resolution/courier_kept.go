@@ -57,6 +57,11 @@ func (k keptRecord) stands(c *courier) bool {
 //
 // Errors: whatever the courier's giving or ending returns.
 func (k keptRecord) keep(ctx context.Context, c *courier, from sourced, remade bool, receivers []string) error {
+	if remade {
+		if err := k.liftTaken(c); err != nil {
+			return err
+		}
+	}
 	if remade || !k.stands(c) {
 		at := courierEvent{Holder: k.keeper, Event: generic.Event{Subject: generic.Taken},
 			Parts: map[string][]string{"giver": {k.keeper}}}
@@ -68,6 +73,37 @@ func (k keptRecord) keep(ctx context.Context, c *courier, from sourced, remade b
 	if remade {
 		return k.dropOutside(ctx, c, receivers)
 	}
+	return nil
+}
+
+// liftTaken takes off the keeper, without ending them, what the record
+// gave its keeper under the giving's link as it was taken — the
+// concentrating a status kept by concentrating is kept up with — so the
+// remade record gives them anew and they start over with it. Given anew
+// over the old, they would replace it, and a replaced concentrating lets
+// go of everything under the link: the giving that starts over would
+// break its own concentration and end what it just gave.
+//
+// Errors: a record the game cannot give.
+func (k keptRecord) liftTaken(c *courier) error {
+	record, err := c.game.Give(&status.GiveInput{ID: k.id + status.KeptSuffix, With: k.with()})
+	if err != nil {
+		return fmt.Errorf("%w: the record of %q: %w", ErrBadAction, k.id, err)
+	}
+	taken := map[string]bool{}
+	for _, e := range record.Status.Effects {
+		if !slices.Contains(e.On, generic.Taken) {
+			continue
+		}
+		for _, apply := range status.Of[status.Apply](e.Do) {
+			if apply.To == "holder" {
+				taken[apply.Status] = true
+			}
+		}
+	}
+	c.held[k.keeper] = slices.DeleteFunc(slices.Clone(c.heldBy(k.keeper)), func(st status.Status) bool {
+		return taken[st.Name] && st.Link == k.link
+	})
 	return nil
 }
 
