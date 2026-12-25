@@ -256,7 +256,7 @@ func (s *TraitsSuite) TestPackTacticsDependsWhenTheFactIsMissing() {
 	wolf := s.traitsHeld(traitsGiving{"pack_tactics", nil})
 	said := wolf.Ask(event(status.Attack, nil))
 	s.Equal([]status.Answer{{Status: "pack_tactics", Effect: "packmate beside", State: effects.Depends,
-		Why: "ally_beside_target is missing", Do: []status.Do{status.Mode{Toward: status.ModeAdvantage, Label: "Pack Tactics - ally adjacent to target"}}}}, said)
+		Why: "ally_beside_target is missing", Facet: status.FacetAllyBesideTarget, Do: []status.Do{status.Mode{Toward: status.ModeAdvantage, Label: "Pack Tactics - ally adjacent to target"}}}}, said)
 	s.Empty(asked(wolf, event(status.Attack, nil)), "never fired on a depends")
 }
 
