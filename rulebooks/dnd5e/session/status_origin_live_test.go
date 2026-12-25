@@ -104,7 +104,7 @@ func thingAndLine(t *testing.T) *statusScene {
 // rageGiving is alice, live, raging: Raging given by an ability.
 func rageGiving(t *testing.T) *activationEventScene {
 	t.Helper()
-	scene := launchActivationEventScene(t, true, ragingBarbarian("alice", 2), armedFighter("bob"))
+	scene := launchActivationEventScene(t, ragingBarbarian("alice", 2), armedFighter("bob"))
 	holdNoConditions(scene.characters, scene.sessions, "sess")
 	rageID := activationSelector(t, scene.mgr, "alice", refs.Features.Rage().String())
 	_, err := scene.mgr.Activate(context.Background(), &session.ActivateInput{Session: "sess", Member: "alice", DeclarationID: rageID})
@@ -117,6 +117,7 @@ func rageGiving(t *testing.T) *activationEventScene {
 func tableGiving(t *testing.T) *tableScene {
 	t.Helper()
 	s := contestSceneOf(t, contestSite("tipsy", tipsyChanges), true)
+	require.True(t, heldOf(t, s.mgr, "sess", "alice").Statuses, "precondition: alice is read from her statuses")
 	_, err := s.play("alice", contestMove, 1)
 	require.NoError(t, err)
 	return s

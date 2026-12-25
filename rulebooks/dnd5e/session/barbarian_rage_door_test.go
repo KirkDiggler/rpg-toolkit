@@ -6,6 +6,7 @@ package session_test
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -41,7 +42,8 @@ type ragingStatus struct {
 
 // ragingStatusOf is the raging condition on a stored sheet, or nil. On
 // statuses it is the raging status's row: its ref answers as the condition's,
-// and who gave it as the origin's entity. The status names no origin feature.
+// who gave it as the origin's entity, and what it came from (the rules'
+// "ref:<ref>" origin text) as the origin's ref.
 func ragingStatusOf(t *testing.T, mgr *session.Manager, member string, stored []json.RawMessage) *ragingStatus {
 	t.Helper()
 	if held := heldOf(t, mgr, "sess", member); held.Statuses {
@@ -49,6 +51,7 @@ func ragingStatusOf(t *testing.T, mgr *session.Manager, member string, stored []
 			if row.Ref == status.RefOf(refs.Conditions.Raging().ID).String() {
 				found := &ragingStatus{Ref: refs.Conditions.Raging().String()}
 				found.Origin.EntityID = row.Giver
+				found.Origin.Ref = strings.TrimPrefix(row.From, "ref:")
 				return found
 			}
 		}
@@ -82,10 +85,10 @@ func TestABarbarianRagesThroughTheDoor(t *testing.T) {
 	require.Equal(t, 1, stored.Resources[resources.RageCharges].Current, "one charge is spent")
 	require.Equal(t, 2, stored.Resources[resources.RageCharges].Maximum)
 
-	status := ragingStatusOf(t, scene.mgr, "alice", stored.Conditions)
-	require.NotNil(t, status, "her sheet holds the raging status")
-	require.Equal(t, ref, status.Origin.Ref, "its origin is Rage")
-	require.Equal(t, "alice", status.Origin.EntityID, "and her")
+	raging := ragingStatusOf(t, scene.mgr, "alice", stored.Conditions)
+	require.NotNil(t, raging, "her sheet holds the raging status")
+	require.Equal(t, ref, raging.Origin.Ref, "its origin is Rage")
+	require.Equal(t, "alice", raging.Origin.EntityID, "and her")
 
 	// The beats are the ones TestRageAndDashActivationResultVariants expects:
 	// one activation and its result, adjacent, the result a condition applied.
@@ -96,7 +99,7 @@ func TestABarbarianRagesThroughTheDoor(t *testing.T) {
 	require.Equal(t, "alice", result.Actor)
 	require.Equal(t, encounter.ResultConditionApplied, result.Kind)
 	require.Equal(t, "alice", result.Target)
-	require.Equal(t, refs.Conditions.Raging().String(), result.Ref)
+	require.Equal(t, status.RefOf(refs.Conditions.Raging().ID).String(), result.Ref, "told by its status ref")
 	require.Equal(t, "Raging", result.Name)
 }
 

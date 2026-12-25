@@ -19,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -40,13 +41,13 @@ func newActivationEventScene(
 	t *testing.T, alice, bob *character.Data,
 ) *activationEventScene {
 	t.Helper()
-	return launchActivationEventScene(t, false, alice, bob)
+	return launchActivationEventScene(t, alice, bob)
 }
 
-// launchActivationEventScene is [newActivationEventScene] with statuses live
-// or not ([session.Config.StatusesLive]).
+// launchActivationEventScene is [newActivationEventScene]: statuses live
+// ([session.Config.StatusesLive]) and every sheet on its statuses.
 func launchActivationEventScene(
-	t *testing.T, live bool, alice, bob *character.Data,
+	t *testing.T, alice, bob *character.Data,
 ) *activationEventScene {
 	t.Helper()
 
@@ -54,7 +55,7 @@ func launchActivationEventScene(
 		sessions: newFakeSessions(), encounters: newFakeEncounters(),
 		characters: newFakeCharacters(alice, bob), stream: &actCapture{},
 	}
-	mgr, err := session.NewManager(&session.Config{StatusesLive: live, Record: session.DiscardRecord{}, Acts: session.Told(es.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(es.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: es.sessions, Encounters: es.encounters,
 		Characters: es.characters,
@@ -78,6 +79,8 @@ func launchActivationEventScene(
 
 	ctx := context.Background()
 	launchScene(t, mgr, sc)
+	lookAgainOnStatuses(t, mgr, es.characters, es.sessions, "sess")
+	require.True(t, heldOf(t, mgr, "sess", alice.ID).Statuses, "precondition: %s is read from their statuses", alice.ID)
 
 	turn, err := mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
@@ -238,9 +241,9 @@ func TestRageAndDashActivationResultVariants(t *testing.T) {
 	require.Equal(t, "alice", rageResult.Actor)
 	require.Equal(t, encounter.ResultConditionApplied, rageResult.Kind)
 	require.Equal(t, "alice", rageResult.Target)
-	require.Equal(t, refs.Conditions.Raging().String(), rageResult.Ref)
+	require.Equal(t, status.RefOf(refs.Conditions.Raging().ID).String(), rageResult.Ref, "told by its status ref")
 	require.Equal(t, "Raging", rageResult.Name)
-	require.Empty(t, rageResult.SourceID)
+	require.Equal(t, "status:sess:raging:alice:alice", rageResult.SourceID, "the address names the giving's link, giver-named")
 	require.Nil(t, rageResult.Detail)
 
 	scene.marks["bob"] = lastSeq(storyBeats(t, scene.mgr, "sess", "bob"))

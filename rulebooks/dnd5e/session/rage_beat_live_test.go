@@ -22,7 +22,7 @@ import (
 // Rage and the Raging it gave, adjacent, as on the legacy path.
 
 func TestALiveAbilitysOwnStatusRidesItsBeat(t *testing.T) {
-	scene := launchActivationEventScene(t, true, ragingBarbarian("alice", 2), armedFighter("bob"))
+	scene := launchActivationEventScene(t, ragingBarbarian("alice", 2), armedFighter("bob"))
 	holdNoConditions(scene.characters, scene.sessions, "sess")
 	require.True(t, heldOf(t, scene.mgr, "sess", "alice").Statuses, "precondition: alice is read from her statuses")
 
