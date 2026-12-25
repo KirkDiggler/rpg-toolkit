@@ -6,15 +6,18 @@ package session_test
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -44,13 +47,22 @@ type ConditionsTestSuite struct {
 	encounters *fakeEncounters
 	characters *fakeCharacters
 	mgr        *session.Manager
+	// live is whether the suite's manager has statuses live.
+	live bool
 }
 
 func TestConditionsSuite(t *testing.T) {
 	suite.Run(t, new(ConditionsTestSuite))
 }
 
-func (s *ConditionsTestSuite) SetupTest() {
+func (s *ConditionsTestSuite) SetupTest() { s.launch(true) }
+
+// launch hosts the ambush, with statuses live or not
+// ([session.Config.StatusesLive]). Live, every sheet holds its statuses and
+// alice rages as a raging status; not live (a test of the legacy shape
+// itself), alice rages as the raging condition.
+func (s *ConditionsTestSuite) launch(live bool) {
+	s.live = live
 	s.sessions = newFakeSessions()
 	s.encounters = newFakeEncounters()
 	s.characters = newFakeCharacters(ragingDwarf("alice"), dwarfCharacter("bob"))
@@ -59,7 +71,13 @@ func (s *ConditionsTestSuite) SetupTest() {
 	launchScene(s.T(), s.mgr, ambushWorld())
 	// The launch long-rests every party sheet, and a long rest ends a rage:
 	// alice is put back mid-rage after it, as the suite's subject needs.
-	s.characters.byID["alice"] = withFreeStatuses(withFreeReactions(ragingDwarf("alice")))
+	if !live {
+		s.characters.byID["alice"] = withFreeStatuses(withFreeReactions(ragingDwarf("alice")))
+		return
+	}
+	s.characters.byID["alice"] = withFreeStatuses(ragingDwarfOnStatuses("alice"))
+	lookAgainOnStatuses(s.T(), s.mgr, s.characters, s.sessions, "sess")
+	s.Require().True(heldOf(s.T(), s.mgr, "sess", "alice").Statuses, "precondition: alice is read from her statuses")
 }
 
 func (s *ConditionsTestSuite) SetupSubTest() { s.SetupTest() }
@@ -67,7 +85,7 @@ func (s *ConditionsTestSuite) SetupSubTest() { s.SetupTest() }
 func (s *ConditionsTestSuite) managerOverStores(
 	sessions *fakeSessions, encounters *fakeEncounters, characters *fakeCharacters,
 ) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: s.live, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: encounters,
 		Characters: characters,
 	})
@@ -102,6 +120,18 @@ func ragingDwarf(id string) *character.Data {
 		panic(err)
 	}
 	data.Conditions = []json.RawMessage{blob}
+	return data
+}
+
+// ragingDwarfOnStatuses is Alice mid-rage on statuses: the raging status as
+// the rage gives it (its giver, its damage bonus) with a mark of what it has
+// seen, so a rage rebuilt from scratch, holding none of that, is told apart.
+func ragingDwarfOnStatuses(id string) *character.Data {
+	data := dwarfCharacter(id)
+	raging := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Raging().ID,
+		With: map[string]any{status.GiverHole: id, "damage_bonus": 2}})
+	raging[0].Marks = []string{rageGrace}
+	data.Statuses = append(data.Statuses, raging...)
 	return data
 }
 
@@ -169,8 +199,8 @@ func (s *ConditionsTestSuite) TestAVerbLeavesTheCharacterStoreUntouched() {
 		// change. The sheet names its opportunity attack from creation, so
 		// attach records nothing new: everything else the sheet held must
 		// come back byte for byte.
-		s.NotNil(conditionByRef(s.T(), before.Conditions, refs.Conditions.OpportunityAttack().String()),
-			"the seeded sheet names the opportunity attack itself")
+		s.True(slices.ContainsFunc(before.Statuses, func(d status.Data) bool { return d.ID == refs.Conditions.OpportunityAttack().ID }),
+			"the seeded sheet holds the opportunity attack itself")
 		after.ActionEconomy = before.ActionEconomy
 		after.UpdatedAt = before.UpdatedAt
 		if len(before.Inventory) == 0 {
@@ -210,19 +240,12 @@ func (s *ConditionsTestSuite) TestTheRageSurvivesTheFightAndARestart() {
 
 	stored, ok := characters.byID["alice"]
 	s.Require().True(ok)
-	rage := conditionByRef(s.T(), stored.Conditions, refs.Conditions.Raging().String())
-	s.Require().NotNil(rage, "she is still raging on the far side")
-
-	var got conditions.ComposedData
-	s.Require().NoError(json.Unmarshal(rage, &got))
-	s.Equal(refs.Conditions.Raging().String(), got.Ref.String())
-	s.Require().NotNil(got.Runtime)
-	s.Equal(float64(2), got.Runtime.Bag["turns_active"], "the rage remembers how long it has run")
-	s.Equal(true, got.Runtime.Bag["was_hit_this_turn"], "and what happened to her during it")
-	s.Equal(true, got.Runtime.Bag["did_attack_this_turn"])
-	s.Require().NotNil(got.Origin)
-	s.Equal(refs.Features.Rage().String(), got.Origin.Ref.String())
-	s.Equal(got.MemberID, got.Origin.EntityID)
+	at := slices.IndexFunc(stored.Statuses, func(d status.Data) bool { return d.ID == refs.Conditions.Raging().ID })
+	s.Require().GreaterOrEqual(at, 0, "she is still raging on the far side")
+	got := stored.Statuses[at]
+	s.Equal([]string{rageGrace}, got.Marks, "the rage remembers what it has seen")
+	s.Equal("alice", got.With[status.GiverHole], "and who gave it")
+	s.EqualValues(2, got.With["damage_bonus"], "and what it adds")
 }
 
 // roundTripAllStores marshals all three repositories through JSON into fresh
@@ -273,7 +296,11 @@ func (s *ConditionsTestSuite) requeueJSON(from any, into any) {
 // admission while the record is clean, exits, then replaces the repository
 // record with an unreadable condition. The rejoin is refused by name, and the
 // unknown blob remains whole in the store.
+//
+// LEGACY SUBJECT: a condition blob this build cannot read is the legacy
+// shape itself, so this runs with statuses off until the flip.
 func (s *ConditionsTestSuite) TestARejoinPastAnUnreadableConditionRefusesAndLeavesTheStoreWhole() {
+	s.launch(false)
 	s.characters.byID["dave"] = dwarfCharacter("dave")
 	_, err := s.mgr.Join(context.Background(), &session.JoinInput{
 		Session: "sess", Member: "dave", Position: spatial.Position{X: 0, Y: 0},

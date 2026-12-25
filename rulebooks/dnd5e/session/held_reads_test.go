@@ -158,15 +158,14 @@ func allOnStatuses(chars *fakeCharacters, sessions *fakeSessions, run string) {
 func lookAgainOnStatuses(t testing.TB, mgr *session.Manager, chars *fakeCharacters, sessions *fakeSessions, run string) {
 	t.Helper()
 	allOnStatuses(chars, sessions, run)
-	members := make([]string, 0, len(chars.byID))
-	for id := range chars.byID {
-		members = append(members, id)
-	}
-	for _, npc := range sessions.byID[run].NPCs {
-		members = append(members, npc.ID)
+	world, err := mgr.LoadWorldForTest(context.Background(), run)
+	require.NoError(t, err, "the run's world loads")
+	members := make([]string, 0)
+	for _, member := range world.ToData().Members {
+		members = append(members, string(member.ID))
 	}
 	slices.Sort(members)
-	_, err := mgr.Recheck(context.Background(), &session.RecheckInput{Session: run, Members: members})
+	_, err = mgr.Recheck(context.Background(), &session.RecheckInput{Session: run, Members: members})
 	require.NoError(t, err, "a re-look at everyone after the sheets are stripped")
 }
 

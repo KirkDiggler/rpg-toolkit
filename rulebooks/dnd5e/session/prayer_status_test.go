@@ -65,7 +65,7 @@ func TestPrayerStatusSuite(t *testing.T) { suite.Run(t, new(PrayerStatusSuite)) 
 // manager builds a Manager over the suite's own stores, so a second one is a
 // reload of everything saved.
 func (s *PrayerStatusSuite) manager(rolls ...int) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &d20Script{faces: rolls},
 		TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -97,6 +97,8 @@ func (s *PrayerStatusSuite) SetupTest() {
 	}}
 	launched := launchScene(s.T(), s.mgr, sc)
 	s.Require().Empty(launched.Formed, "nobody hostile is in sight at the start")
+	lookAgainOnStatuses(s.T(), s.mgr, s.characters, s.sessions, "sess")
+	s.Require().True(heldOf(s.T(), s.mgr, "sess", "alice").Statuses, "precondition: alice is read from her statuses")
 }
 
 func (s *PrayerStatusSuite) say(mgr *session.Manager, option string) *session.SpeakOutput {
