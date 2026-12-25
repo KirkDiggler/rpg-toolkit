@@ -203,7 +203,7 @@ func (p *preview) seenHolding(member string, sighting *encounter.ConditionSet) (
 		given, err := p.in.Game.Give(&status.GiveInput{ID: id, With: with})
 		if err != nil {
 			out.refused = append(out.refused, status.Row{
-				Who: member, Status: id, Title: id, State: generic.Depends,
+				Who: member, Status: id, Title: status.TitleOf(status.Rulebook(), id), State: generic.Depends,
 				Why: fmt.Sprintf("what it does was set when it was given: %v", err),
 			})
 			continue
@@ -237,7 +237,22 @@ func (p *preview) actorRows(target string, mode generic.Value) ([]status.Row, er
 	attack := previewAsk(p.held, p.attackerEvent(status.Attack, frame, ""))
 	damaged := previewAsk(p.held, p.attackerEvent(status.Damage, frame, mode))
 	actor := p.in.Actor.GetID()
-	return append(status.Rows(actor, p.held, attack), status.Rows(actor, p.held, damaged)...), nil
+	rows := status.Rows(actor, p.held, attack)
+	rows = append(rows, p.rolledRows(frame)...)
+	return append(rows, status.Rows(actor, p.held, damaged)...), nil
+}
+
+// rolledRows is the actor's answers to its own attack's d20 seen before its
+// outcome ([status.Rolled], roll_kind attack): an offer a held status makes
+// after the roll — a Bardic Inspiration die — is a later choice the attack
+// carries, so it is a row before the dice fall. The face is not known, so
+// the number roll is left out and a when that reads it depends.
+func (p *preview) rolledRows(frame contributions.Frame) []status.Row {
+	base := p.attackerEvent(status.Attack, frame, "")
+	facts := maps.Clone(base.Facts)
+	facts[status.FacetRollKind] = status.RollAttack
+	e := generic.Event{Subject: status.Rolled, Facts: facts, Numbers: base.Numbers}
+	return status.Rows(p.in.Actor.GetID(), p.held, previewAsk(p.held, e))
 }
 
 // previewed is one candidate's rows: the actor's own, the candidate's seen
@@ -293,6 +308,7 @@ func (p *preview) against(target string) (previewed, error) {
 	}
 
 	actor := p.in.Actor.GetID()
+	out.mine = append(out.mine, p.rolledRows(frame)...)
 	out.mine = append(out.mine,
 		status.Rows(actor, p.held, previewAsk(p.held, p.attackerEvent(status.Damage, frame, mode)))...)
 	out.theirs = append(out.theirs, seen.refused...)
