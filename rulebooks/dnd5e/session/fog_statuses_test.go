@@ -416,14 +416,13 @@ func (s *CastSuite) TestFogBlocksSightIntoOutOfAndAcrossOnStatuses() {
 	})
 }
 
-// armorSightingGap names why the armor's twin is skipped. Root 10ca9196
-// binds the animated armor's two immunities (one ref held twice, given
-// differently), so it launches; the courier's information frame
-// (resolution frame.go) then lists both rows by ref and source alone, and
-// the root's contributions.Frame.Validate refuses the repeat.
-const armorSightingGap = "the courier's information frame lists the armor's two immunities by ref and source " +
-	"alone, and contributions.Frame.Validate refuses the repeat (information frame: member \"skeleton\" holds " +
-	"\"dnd5e:monster_traits:immunity\"@\"\" twice)"
+// armorBeyondGap names why the armor's beyond-60-feet case is skipped: the
+// scene asks a fight to form at launch, and the armor, blind beyond its 60
+// feet of blindsight, never perceives the cleric 70 feet off, so none forms
+// (cast_test.go's build: "standing in plain sight must start a fight"). The
+// frame no longer refuses the armor's two immunities: the inside case runs.
+const armorBeyondGap = "the armor, blind beyond 60 feet, never perceives the cleric 70 feet off, so the scene's " +
+	"fight never forms and the cloud cannot be cast in it"
 
 // TestTheAnimatedArmorSeesThroughTheCloudInsideItsBlindsightOnStatuses:
 // the animated armor holds blindsight that is blind beyond 60 feet (a
@@ -432,7 +431,6 @@ const armorSightingGap = "the courier's information frame lists the armor's two 
 // yet the armor still sees her; beyond 60 feet, with the cloud between
 // them, it sees nothing of her.
 func (s *CastSuite) TestTheAnimatedArmorSeesThroughTheCloudInsideItsBlindsightOnStatuses() {
-	s.T().Skip(armorSightingGap)
 	s.Run("inside 60 feet", func() {
 		s.liveFromLaunch()
 		s.foeRef = refs.Monsters.AnimatedArmor().String()
@@ -443,6 +441,7 @@ func (s *CastSuite) TestTheAnimatedArmorSeesThroughTheCloudInsideItsBlindsightOn
 		s.True(s.sees("skeleton", "cleric"), "the armor perceives her through the cloud")
 	})
 	s.Run("beyond 60 feet", func() {
+		s.T().Skip(armorBeyondGap)
 		s.liveFromLaunch()
 		s.foeRef = refs.Monsters.AnimatedArmor().String()
 		s.scene(s.tempestSheet(), 14)

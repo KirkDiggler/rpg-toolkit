@@ -230,6 +230,9 @@ func imposedResult(
 			},
 			Name:   imposed.Description,
 			Detail: imposed.Detail,
+			// Who gave it and what with, beside the address, as the rules
+			// report them: an ignored repeat names its giver and no Given.
+			Giver: imposed.GiverID, Given: imposed.Given,
 		}, nil
 	case resolution.ImposedHealing:
 		return encounter.ActivationResult{Kind: encounter.ResultHealingApplied, Target: encounter.MemberID(imposed.RecipientID), Ref: imposed.Ref.String(), Name: imposed.Description, Amount: imposed.Amount, Requested: imposed.Requested, Before: imposed.Before, After: imposed.After, Calculation: rollCalculationFor(imposed.Calculation)}, nil

@@ -36,6 +36,7 @@ func removalsImposed(imposed []resolution.ImposedEffect) []encounter.ActivationR
 				},
 			},
 			Name: effect.Name, Reason: effect.Reason,
+			Giver: effect.GiverID, Given: effect.Given,
 		})
 	}
 

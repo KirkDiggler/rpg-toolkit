@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/cyberphone/json-canonicalization/go/src/webpki.org/jsoncanonicalizer"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -279,6 +281,12 @@ func statusShownFromStatuses(seen status.Seen) encounter.StatusShown {
 // through the conditions package's own reader, so this seam names no condition
 // type and holds none. The set is non-nil even when empty: a sheet was read.
 //
+// AN ADDRESS HELD TWICE IS TOLD APART: two stored conditions at one address
+// (the animated armor's poison and psychic immunity, no source) each carry
+// their stored record, canonical ([jsoncanonicalizer.Transform]), as their
+// Given, so no two rows are identical; a row whose address is held once
+// carries none, as it always has.
+//
 // A sheet holding a condition that cannot be read is reported as nil —
 // nothing observed — rather than failing the verb or listing the rest: the
 // strict loaders refuse that sheet wherever it is played, and a list that
@@ -289,11 +297,23 @@ func seenConditions(member string, raw []json.RawMessage) *encounter.ConditionSe
 	if err != nil {
 		return nil
 	}
-	set := &encounter.ConditionSet{Conditions: make([]encounter.SeenCondition, 0, len(held))}
+	count := make(map[encounter.ConditionKey]int, len(held))
 	for _, address := range held {
-		set.Conditions = append(set.Conditions, encounter.SeenCondition{ConditionKey: encounter.ConditionKey{
+		count[encounter.ConditionKey{ConditionRef: address.ConditionRef, SourceID: address.SourceID}]++
+	}
+	set := &encounter.ConditionSet{Conditions: make([]encounter.SeenCondition, 0, len(held))}
+	for i, address := range held {
+		row := encounter.SeenCondition{ConditionKey: encounter.ConditionKey{
 			ConditionRef: address.ConditionRef, SourceID: address.SourceID,
-		}})
+		}}
+		if count[row.ConditionKey] > 1 {
+			canonical, err := jsoncanonicalizer.Transform(raw[i])
+			if err != nil {
+				return nil
+			}
+			row.Given = string(canonical)
+		}
+		set.Conditions = append(set.Conditions, row)
 	}
 	return set
 }

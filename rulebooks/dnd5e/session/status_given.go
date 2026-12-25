@@ -97,6 +97,23 @@ func ordinaryGivingToTell(
 	return nil, fmt.Errorf("status %q for %q: the rules gave it but say nothing landed on them to tell", g.Grant.ID, g.Member)
 }
 
+// givingTold is the giver and what it was given with that a giving on the
+// statuses path tells beside the address it holds the status at: the
+// delivery the rules report at that address names both
+// ([resolution.ImposedEffect.GiverID], [resolution.ImposedEffect.Given]).
+// With no delivery there (a giving started over in place), the giver is the
+// giving's own source and nothing is said of what it was given with: Given
+// is never invented.
+func givingTold(source string, address encounter.ConditionAddress, effects []resolution.ImposedEffect) (giver, given string) {
+	for _, effect := range effects {
+		if effect.Kind == resolution.ImposedCondition && encounter.MemberID(effect.Address.MemberID) == address.MemberID &&
+			effect.Address.ConditionRef == address.ConditionRef && effect.Address.SourceID == address.SourceID {
+			return effect.GiverID, effect.Given
+		}
+	}
+	return source, ""
+}
+
 // givingResult names a held status as authored, never by its internal ID.
 func givingResult(name string, g encounter.GrantedStatus, startedOver bool) (*encounter.ActivationResult, error) {
 	if name == "" {

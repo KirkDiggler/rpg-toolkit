@@ -666,8 +666,10 @@ func (s *EffectRowsSuite) TestAffordFailsClosedWhenRowsCannotBeRead() {
 	out, err := s.mgr.Afford(s.ctx, &session.AffordInput{Session: erSession, Member: "alice"})
 	s.Require().Error(err, "a row the rulebook cannot list fails the read")
 	s.Nil(out, "and no partial panel is returned beside it")
-	// The frame refuses the repeated holding before any row is listed.
-	s.Contains(err.Error(), `"dnd5e:conditions:raging"@"" twice`)
+	// The frame refuses the repeated holding before any row is listed: two
+	// identical records carry one Given, so nothing tells them apart.
+	s.Contains(err.Error(), `"dnd5e:conditions:raging"@"" given `)
+	s.True(strings.HasSuffix(err.Error(), " twice"), "refused as held twice: %v", err)
 }
 
 // TestRagingAgainIsRefusedAndThePanelSurvives drives the play path that once

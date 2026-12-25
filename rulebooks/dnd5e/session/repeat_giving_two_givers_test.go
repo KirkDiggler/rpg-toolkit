@@ -10,6 +10,9 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -110,4 +113,95 @@ func (s *TwoGiversSuite) TestTheSameGiverAgainIsTheSameHolding() {
 
 	s.Equal(1, r.held(s.T(), "alice"), "one giver's second giving is the holding it gave")
 	s.Equal(initial+5, r.playedMaxHP(s.T()))
+}
+
+// toldHeld is one condition result about the status alice was told: its
+// kind, who gave the copy, and what it was given with.
+type toldHeld struct {
+	Kind, Giver, Given string
+}
+
+// toldOf is alice's told condition results of kind about the status, in
+// order.
+func (s *TwoGiversSuite) toldOf(r keptRun, kind encounter.ActivationResultKind) []toldHeld {
+	var out []toldHeld
+	for _, beat := range beatsNamed(storyBeats(s.T(), r.mgr, "sess", "alice"), encounter.BeatActivationResult) {
+		var payload struct {
+			Result struct{ Name, Kind, Giver, Given string }
+		}
+		beat.decode(s.T(), &payload)
+		if payload.Result.Name == "Held" && payload.Result.Kind == string(kind) {
+			out = append(out, toldHeld{Kind: payload.Result.Kind, Giver: payload.Result.Giver, Given: payload.Result.Given})
+		}
+	}
+	return out
+}
+
+// restedEnded is the endings of the status alice's rest told her, in order.
+func (s *TwoGiversSuite) restedEnded(r keptRun) []toldHeld {
+	var out []toldHeld
+	for _, beat := range beatsNamed(storyBeats(s.T(), r.mgr, "sess", "alice"), "rested") {
+		var payload struct {
+			Ended []struct{ Name, Kind, Giver, Given string }
+		}
+		beat.decode(s.T(), &payload)
+		for _, ended := range payload.Ended {
+			if ended.Name == "Held" {
+				out = append(out, toldHeld{Kind: ended.Kind, Giver: ended.Giver, Given: ended.Given})
+			}
+		}
+	}
+	return out
+}
+
+// TestEachCopyIsToldWithItsGiverGivenAndEnded: two cooks' copies of a
+// stacking status are each told applied naming their own giver and what
+// they were given with, and a rest that ends both tells two endings, each
+// naming its copy's giver and given, so the two are told apart.
+func (s *TwoGiversSuite) TestEachCopyIsToldWithItsGiverGivenAndEnded() {
+	r, _ := s.run("stacks")
+	s.Require().NoError(r.speak())
+	s.Require().NoError(r.speakTo("other-cook"))
+
+	applied := s.toldOf(r, encounter.ResultConditionApplied)
+	s.Require().Len(applied, 2, "each giving is told")
+	s.Equal([]string{"cook", "other-cook"}, []string{applied[0].Giver, applied[1].Giver}, "each names its giver, not a link")
+	s.NotEmpty(applied[0].Given)
+	s.NotEqual(applied[0].Given, applied[1].Given, "and what each was given with tells them apart")
+
+	_, err := r.mgr.Rest(context.Background(), &session.RestInput{
+		Session: "sess", Kind: session.RestShort, Resters: []session.Rester{{Member: "alice"}},
+	})
+	s.Require().NoError(err)
+	s.Require().Equal(0, r.held(s.T(), "alice"), "positive: the rest ended both copies")
+
+	ended := s.restedEnded(r)
+	s.Require().Len(ended, 2, "each copy's end is told")
+	s.ElementsMatch(applied, []toldHeld{
+		{Kind: string(encounter.ResultConditionApplied), Giver: ended[0].Giver, Given: ended[0].Given},
+		{Kind: string(encounter.ResultConditionApplied), Giver: ended[1].Giver, Given: ended[1].Given},
+	}, "each ending names the giver and given of the copy it ended")
+}
+
+// TestEachCopyEndedByAHitIsToldApart: a stacking status that ends when its
+// holder is damaged, given by both cooks; bob's hit ends both copies, and
+// each ending's removed result names the giver and given of the copy it
+// ended, as each giving's applied result did.
+func (s *TwoGiversSuite) TestEachCopyEndedByAHitIsToldApart() {
+	definition := strings.Replace(strings.Replace(memberEndedMaxHP, "AGAIN", "stacks", 1), `"rest"`, `"damaged"`, 1)
+	r := twoGiversRunOf(s.T(), definition)
+	s.Require().NoError(r.speak())
+	s.Require().NoError(r.speakTo("other-cook"))
+	applied := s.toldOf(r, encounter.ResultConditionApplied)
+	s.Require().Len(applied, 2)
+
+	r.characters.byID["bob"].AbilityScores[abilities.STR] = 18
+	r.strike(s.T(), "bob", "alice")
+	s.Require().Equal(0, r.held(s.T(), "alice"), "positive: the hit ended both copies")
+
+	ended := s.toldOf(r, encounter.ResultConditionRemoved)
+	s.Require().Len(ended, 2, "each copy's end is told")
+	s.Equal([]string{"cook", "other-cook"}, []string{ended[0].Giver, ended[1].Giver}, "each ending names its copy's giver")
+	s.Equal([]string{applied[0].Given, applied[1].Given}, []string{ended[0].Given, ended[1].Given},
+		"and its given, so the two endings are told apart")
 }

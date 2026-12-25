@@ -1070,15 +1070,16 @@ func (m *Manager) askGivingOnStatuses(
 	if giveErr != nil {
 		return nil, statusGivingRefusal(giveErr, g, len(granted)), nil
 	}
-	answers, err := readStatusAnswersOnStatuses(granted, shape, keeper, application, out)
+	answers, err := readStatusAnswersOnStatuses(source, granted, shape, keeper, application, out)
 	return answers, nil, err
 }
 
 // readStatusAnswersOnStatuses is [readStatusAnswers] for a giving on the
 // statuses path: every answer, ordinary or kept, is one of out.Receivers, and
-// each given receiver is told at the address its answer names.
+// each given receiver is told at the address its answer names, naming its
+// giver (source) and what it was given with ([givingTold]).
 func readStatusAnswersOnStatuses(
-	granted []encounter.GrantedStatus, shape *status.CompileOutput, keeper encounter.MemberID, application string,
+	source string, granted []encounter.GrantedStatus, shape *status.CompileOutput, keeper encounter.MemberID, application string,
 	out *resolution.GiveStatusOutput,
 ) ([]askedStatus, error) {
 	if len(out.Receivers) != len(granted) {
@@ -1111,6 +1112,7 @@ func readStatusAnswersOnStatuses(
 			if err != nil {
 				return nil, err
 			}
+			told.Giver, told.Given = givingTold(source, *told.Address, out.Effects)
 			landing.told = append(landing.told, *told)
 		}
 	}
