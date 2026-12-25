@@ -121,6 +121,11 @@ type frozenCourier struct {
 	Offer   json.RawMessage `json:"offer"`
 	By      heldSource      `json:"by"`
 	Chooser string          `json:"chooser"`
+	// Description is the offer's words as the pause put them
+	// ([Offer.Description], the offering status's detail), kept with the
+	// offer so the frozen payload says what was asked. Never read back: a
+	// resume acts on the frozen mechanics, not on prose.
+	Description string `json:"description,omitempty"`
 }
 
 // PassedReason says why an offer was passed over.
@@ -758,7 +763,7 @@ func (c *courier) freeze(p *courierPaused) (*frozenCourier, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: freeze the offer: %w", ErrBadFrozen, err)
 	}
-	out := &frozenCourier{Steps: c.steps, Offer: offer, By: p.by, Chooser: p.chooser}
+	out := &frozenCourier{Steps: c.steps, Offer: offer, By: p.by, Chooser: p.chooser, Description: p.ask.Offer.Description}
 	for _, f := range c.frames {
 		remaining, err := encodeSourced(f.Remaining)
 		if err != nil {

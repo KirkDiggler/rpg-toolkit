@@ -279,7 +279,7 @@ func TestPostHitChoicesKeepDescriptionAcrossFreeze(t *testing.T) {
 		resumed, rerr := wolfStrikesHero(t, wrathHero(t), machine)
 		require.NoError(t, rerr)
 		outcome := resumed.Outcome.(StrikeOutcome)
-		assert.NotNil(t, outcome.Retaliation, "the reaction resolved")
+		assert.NotEmpty(t, outcome.StatusDamage, "the reaction resolved: the storm's damage is on the strike")
 		encoded, rerr := json.Marshal(outcome)
 		require.NoError(t, rerr)
 		return string(encoded)
