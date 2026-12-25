@@ -146,7 +146,7 @@ func (s *TraitsSuite) TestImmunityNeedsItsType() {
 
 func (s *TraitsSuite) TestImmunityTakesNoneOfItsType() {
 	monster := s.traitsHeld(traitsImmune(status.Poison))
-	s.Equal([]status.Do{status.Immunity{Label: "Immunity"}}, asked(monster, event(status.Damaged, facts{status.FacetType: status.Poison})))
+	s.Equal([]status.Do{status.Immunity{Label: "Immunity", Type: status.Poison}}, asked(monster, event(status.Damaged, facts{status.FacetType: status.Poison})))
 	s.Equal(0, traitsTaken(monster, status.Poison, 9))
 }
 
@@ -184,7 +184,7 @@ func (s *TraitsSuite) TestTwoImmunitiesAnswerOneHitOfBothTypes() {
 // old fold refused the duplicate and failed the damage).
 func (s *TraitsSuite) TestTheSameImmunityTwiceIsStillNothing() {
 	monster := s.traitsHeld(traitsImmune(status.Poison), traitsImmune(status.Poison))
-	s.Equal([]status.Do{status.Immunity{Label: "Immunity"}, status.Immunity{Label: "Immunity"}}, asked(monster, event(status.Damaged, facts{status.FacetType: status.Poison})))
+	s.Equal([]status.Do{status.Immunity{Label: "Immunity", Type: status.Poison}, status.Immunity{Label: "Immunity", Type: status.Poison}}, asked(monster, event(status.Damaged, facts{status.FacetType: status.Poison})))
 	s.Equal(0, traitsTaken(monster, status.Poison, 9))
 }
 
@@ -203,7 +203,7 @@ func (s *TraitsSuite) TestImmunityDependsOnAnUntypedComponent() {
 
 func (s *TraitsSuite) TestVulnerabilityDoublesItsType() {
 	monster := s.traitsHeld(traitsVulnerable(status.Bludgeoning))
-	s.Equal([]status.Do{status.Vulnerability{Label: "Vulnerability"}}, asked(monster, event(status.Damaged, facts{status.FacetType: status.Bludgeoning})))
+	s.Equal([]status.Do{status.Vulnerability{Label: "Vulnerability", Type: status.Bludgeoning}}, asked(monster, event(status.Damaged, facts{status.FacetType: status.Bludgeoning})))
 	s.Equal(18, traitsTaken(monster, status.Bludgeoning, 9))
 }
 
@@ -425,4 +425,16 @@ func (s *TraitsSuite) TestTitles() {
 	}
 	s.Equal("Damage Immunity", given(s.T(), s.game, "immunity", map[string]any{"type": "poison"}).Title)
 	s.Equal("Damage Vulnerability", given(s.T(), s.game, "vulnerability", map[string]any{"type": "fire"}).Title)
+}
+
+// The animated armor's two immunities, asked about a piercing hit, read
+// apart: each row names the type it answers.
+func (s *TraitsSuite) TestTwoImmunitiesReadApart() {
+	armor := s.traitsHeld(traitsImmune(status.Poison), traitsImmune(status.Psychic))
+	rows := status.Rows("armor-1", armor, armor.Ask(event(status.Damaged, facts{status.FacetType: status.Piercing})))
+	s.Require().Len(rows, 2)
+	s.Equal("no poison damage", rows[0].Does)
+	s.Equal("no psychic damage", rows[1].Does)
+	s.Equal("It is piercing damage", rows[0].Why)
+	s.NotEqual(rows[0].Title+rows[0].Does+rows[0].Why, rows[1].Title+rows[1].Does+rows[1].Why)
 }

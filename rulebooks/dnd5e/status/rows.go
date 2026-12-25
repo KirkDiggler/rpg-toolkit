@@ -71,11 +71,11 @@ func SayDo(do Do) string {
 	case Bonus:
 		return sayBonus(do)
 	case Resistance:
-		return "half damage"
+		return typed("half", do.Type)
 	case Immunity:
-		return "no damage"
+		return typed("no", do.Type)
 	case Vulnerability:
-		return "double damage"
+		return typed("double", do.Type)
 	case Reroll:
 		if do.Weapon {
 			return fmt.Sprintf("rerolls weapon damage dice of %d or less", do.Below)
@@ -257,4 +257,13 @@ func sayShow(s Show) string {
 		return "shows: " + s.Words
 	}
 	return s.What
+}
+
+// typed is how much damage, of the type when one is named: "no poison
+// damage", or "no damage".
+func typed(how string, t DamageType) string {
+	if t == "" {
+		return how + " damage"
+	}
+	return fmt.Sprintf("%s %s damage", how, t)
 }

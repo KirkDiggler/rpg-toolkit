@@ -441,8 +441,13 @@ func changeEffect(key string, part map[string]any) (Effect, error) {
 		}
 		effect.On, effect.Do = []effects.Subject{on}, []Do{Mode{Toward: toward}}
 	case "resistance":
-		effect.On, effect.Do = []effects.Subject{Damaged}, []Do{Resistance{}}
-		effect.When = []effects.When{{FacetType: values(params["types"])}}
+		types := values(params["types"])
+		resistance := Resistance{}
+		if len(types) == 1 {
+			resistance.Type = types[0]
+		}
+		effect.On, effect.Do = []effects.Subject{Damaged}, []Do{resistance}
+		effect.When = []effects.When{{FacetType: types}}
 	case "cannot":
 		effect.On, effect.Do = []effects.Subject{Can}, []Do{Cannot{What: values(params["what"])}}
 	case "seen_as":
