@@ -451,7 +451,7 @@ func (c *courier) takeBlow(ctx context.Context, in *targetStepInput) (receivedDa
 	event := *in.Dealt
 	event.Components = dealt
 	facts := &statusDamageInput{Dealt: &event, Attack: in.Attack, Mode: in.Mode, Cast: in.Cast}
-	parts := map[string][]string{"attacker": {in.Dealt.AttackerID}, "target": {targetID}}
+	parts := c.blowParts(in.Dealt.AttackerID, targetID)
 	hp, _, _ := sheetHitPoints(in.Cast, targetID)
 
 	blow := &pendingBlow{Components: dealt, Critical: in.IsCritical}
@@ -535,7 +535,7 @@ func (c *courier) landBlow(ctx context.Context, in *targetStepInput, blow *pendi
 	event := *in.Dealt
 	event.Components = dealt
 	facts := &statusDamageInput{Dealt: &event, Attack: in.Attack, Mode: in.Mode, Cast: in.Cast}
-	parts := map[string][]string{"attacker": {in.Dealt.AttackerID}, "target": {targetID}}
+	parts := c.blowParts(in.Dealt.AttackerID, targetID)
 	settlement, err := combat.SettleDamage(&combat.SettleDamageInput{Dealt: dealt, Multipliers: c.multipliers(blow)})
 	if err != nil {
 		return receivedDamage{}, targetAnswerError(fmt.Errorf("settle damage on %q: %w", targetID, err))
@@ -747,4 +747,17 @@ func (c *courier) tellDamage(from heldSource, to string, kind string, received r
 	c.acts = append(c.acts, StatusAct{Holder: from.Holder, Status: from.Status, Damage: row, Continues: c.continuedTaking(),
 		ConcentrationChecks: checks, ConcentrationBreaks: breaks})
 	return nil
+}
+
+// blowParts are the parts of a blow a step may name: its attacker and its
+// target. A place as the attacker is a place dealing as itself, nobody
+// having made it ([courier.dealerOf]): the hurt names the place as its
+// dealer, but it has no attacker, so "attacker" names no one, an answer
+// aimed there is not offered ([PassedNoOneToAnswer]) and a giving to it
+// lands on nobody.
+func (c *courier) blowParts(attacker, target string) map[string][]string {
+	if c.isPlace(attacker) {
+		return map[string][]string{"attacker": {}, "target": {target}}
+	}
+	return map[string][]string{"attacker": {attacker}, "target": {target}}
 }

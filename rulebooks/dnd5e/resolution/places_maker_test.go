@@ -79,8 +79,9 @@ func (s *PlacesTestSuite) TestACastFloorsDamageNamesTheCaster() {
 
 // TestAnAuthoredFloorsDamageNamesThePlace: the same step onto a burning
 // floor an author put in the room (its status records no origin, and no
-// giver) names the place itself, on the damage, on its save, and as the
-// attacker the hero's rebuke marks.
+// giver) names the place itself, on the damage and on its save. Nobody
+// made it, so the hurt has no attacker: the hero's rebuke marks no one,
+// the place included.
 func (s *PlacesTestSuite) TestAnAuthoredFloorsDamageNamesThePlace() {
 	s.game = s.gameOf(rebukeSite)
 	places, area := s.floor()
@@ -92,7 +93,10 @@ func (s *PlacesTestSuite) TestAnAuthoredFloorsDamageNamesThePlace() {
 	damage, save := s.dealtBy(out)
 	s.Equal(floorID, damage, "nothing made the floor: it names itself")
 	s.Equal(floorID, save)
-	s.Equal(map[string]string{"burning_floor": floorLink, "rebuked": ""}, placeHolds(out, floorID), "the place is the attacker")
+	s.NotContains(placeHolds(out, floorID), "rebuked", "the place is no attacker: it holds no mark")
+	for _, id := range []string{heroID, allyID, courierClericID} {
+		s.NotContains(links(statusesOf(out, id)), "rebuked", "%s is marked by nothing", id)
+	}
 }
 
 // TestAFloorWhoseOriginIsThePlaceNamesThePlace: an authored floor whose

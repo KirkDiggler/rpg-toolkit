@@ -147,6 +147,13 @@ const PassedCannotFill PassedReason = "what it does cannot be worked out here"
 // inside a hearing that is itself sealed.
 const PassedCannotPause PassedReason = "could not be asked here"
 
+// PassedNoOneToAnswer is an offer whose yes acts on a part of the
+// happening that names no one here: a retort at the attacker of damage a
+// place dealt as itself, where nobody made the place and so the hurt has
+// no attacker. Taking it could not land, so it is not offered, and
+// nothing is paid.
+const PassedNoOneToAnswer PassedReason = "what it answers is no one here"
+
 // PassedOffer is a status's offer that was never put, so the call is not
 // refused for it: who holds the offering status, the status, the ask as it
 // would have been put (its Audience is who would have been asked; its
@@ -460,7 +467,10 @@ func (c *courier) defaultAnswer(chooser string) (Answer, bool) {
 // at's numbers, with the holder's beneath and the giving's over them
 // ([status.FillFor]). One that does not fill is passed over
 // ([PassedCannotFill]), never asked: a yes to it would be paid for and
-// then refused. A status the holder no longer holds keeps group as it is.
+// then refused. One whose yes acts on a part of the happening that names
+// no one (the attacker of a hurt a place dealt as itself) is passed over
+// too ([PassedNoOneToAnswer]): a yes to it would be paid for and land on
+// nobody. A status the holder no longer holds keeps group as it is.
 func (c *courier) fillable(s sourced, group []status.Offer, at courierEvent) []status.Offer {
 	var held *status.Status
 	for _, st := range c.heldBy(s.Holder) {
@@ -475,14 +485,36 @@ func (c *courier) fillable(s sourced, group []status.Offer, at courierEvent) []s
 	numbers := c.numbered(at).Numbers
 	kept := group[:0:0]
 	for _, o := range group {
-		if _, err := status.FillFor(*held, yesDos(*held, o.For), numbers); err != nil {
+		dos := yesDos(*held, o.For)
+		why := PassedReason("")
+		if _, err := status.FillFor(*held, dos, numbers); err != nil {
+			why = PassedCannotFill
+		} else if aimsAtNoOne(dos, at.Parts) {
+			why = PassedNoOneToAnswer
+		}
+		if why != "" {
 			c.passed = append(c.passed, PassedOffer{Holder: s.Holder, Status: s.Status,
-				Ask: c.askOf(s.source(), s.Holder, at.Event), Why: PassedCannotFill})
+				Ask: c.askOf(s.source(), s.Holder, at.Event), Why: why})
 			continue
 		}
 		kept = append(kept, o)
 	}
 	return kept
+}
+
+// aimsAtNoOne is whether a step of dos acting on a creature ([stepTo])
+// names a part of the happening parts holds with no one in it.
+func aimsAtNoOne(dos []status.Do, parts map[string][]string) bool {
+	for _, do := range dos {
+		to := stepTo(do)
+		if to == "" {
+			continue
+		}
+		if who, ok := parts[to]; ok && len(who) == 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // yesDos is what st does on a yes to its offer for: the dos of each effect

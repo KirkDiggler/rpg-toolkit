@@ -138,19 +138,22 @@ func giverOf(st status.Status) string {
 }
 
 // givenByNoHolder is whether giver, as the giving's origin records it
-// ([status.FromHole] in given), is a prop or a table game: a giver that
-// holds no statuses, so it has no reach to write and nothing to tell when
-// a copy it gave ends. The kind is the origin's, and the origin must name
-// giver itself: a member giving through a prop is still a member. A
-// giving that records no origin, or another kind (a member, a place, a
-// ref a member cast), is a holder's.
+// ([status.FromHole] in given), is a prop, a table game or a place: a
+// giver that is no one to tell, so it has no reach to write and need not
+// be handed in when a copy it gave ends. A prop and a table hold no
+// statuses; a place holds its own, but is no one to tell, and a call that
+// ends what it gave (a marker an author's floor gave, held after the place
+// closed) must not need the place handed in. The kind is the origin's, and
+// the origin must name giver itself: a member giving through a prop or a
+// place is still a member. A giving that records no origin, or another
+// kind (a member, a ref a member cast), is a holder's.
 func givenByNoHolder(giver string, given map[string]any) bool {
 	text, _ := given[status.FromHole].(string)
 	o, err := status.ParseOrigin(text)
 	if err != nil || o.ID != giver {
 		return false
 	}
-	return o.Kind == status.OriginProp || o.Kind == status.OriginTable
+	return o.Kind == status.OriginProp || o.Kind == status.OriginTable || o.Kind == status.OriginPlace
 }
 
 // landReach marks, on every status giver holds under link, each other

@@ -108,7 +108,7 @@ func (s *PlacesTestSuite) TestAnAuthoredPlaceBurnsAsItselfWhenSteppedIn() {
 	damage, save := s.dealtBy(out)
 	s.Equal(pitID, damage, "nothing made the pit: it deals as itself")
 	s.Equal(pitID, save)
-	s.Contains(placeHolds(out, pitID), "rebuked", "the attacker is the place")
+	s.NotContains(placeHolds(out, pitID), "rebuked", "the pit deals as itself, but is no attacker")
 	for _, id := range []string{heroID, allyID, courierClericID} {
 		s.NotContains(links(statusesOf(out, id)), "rebuked", "%s is credited with nothing", id)
 	}
@@ -273,9 +273,9 @@ func (s *PlacesTestSuite) TestAnAuthoredPlaceIsOpenedThroughAGiving() {
 // pit. The floor ends with ReasonClosed, told on PlacesEnded, and the pit
 // is handed back empty. The hero's marker is untouched (it does not end
 // on its link's end): she keeps it until her turn ends, and it hurts only
-// as it is taken, so she takes nothing more. Its giver is the pit, so the
-// call that ends it must hand the pit in, closed and empty or not. Closing
-// the closed pit ends nothing, and a member is never closed.
+// as it is taken, so she takes nothing more. Its giver is the pit, which
+// is no one to tell: the call that ends it needs no pit handed in.
+// Closing the closed pit ends nothing, and a member is never closed.
 func (s *PlacesTestSuite) TestClosingAnAuthoredPlaceEndsItsStatusAndLeavesTheMarker() {
 	s.game = s.authoredGame(placesSite)
 	_, area := s.pit()
@@ -300,12 +300,11 @@ func (s *PlacesTestSuite) TestClosingAnAuthoredPlaceEndsItsStatusAndLeavesTheMar
 		Reason: string(ReasonClosed)}}, closed.Resolved.PlacesEnded)
 	s.Nil(statusesOf(closed.Resolved, heroID), "the hero's marker is untouched by the closing")
 
-	_, err = s.run(s.turnEnd(), dice.NewRoller(), world, nil, s.party(hero, nil, nil)...)
-	s.Require().ErrorIs(err, ErrHolderNotHandedIn, "the marker's giver is the pit: a call that ends it hands the pit in, closed or not")
-	ended, err := s.run(s.turnEnd(), dice.NewRoller(), world, []Place{{ID: pitID}}, s.party(hero, nil, nil)...)
-	s.Require().NoError(err)
+	ended, err := s.run(s.turnEnd(), dice.NewRoller(), world, nil, s.party(hero, nil, nil)...)
+	s.Require().NoError(err, "the pit is no one to tell: its marker ends with the pit not handed in")
 	_, still := status.Find(statusesOf(ended, heroID), touchedID)
 	s.False(still, "her turn's end ends the marker")
+	s.Empty(ended.ReachDropped)
 
 	again, err := ClosePlace(s.ctx, &ClosePlaceInput{Interaction: s.input(world, []Place{{ID: pitID}}, s.party(hero, nil, nil)...), Address: at})
 	s.Require().NoError(err)
@@ -358,20 +357,20 @@ var retortSite = strings.TrimSuffix(strings.TrimSpace(placesSite), "}") + `,
       "do": [{"kind": "damage", "dice": "2d10", "type": "fire", "to": "attacker"}]}]}
 }`
 
-// TestAReactionAnsweringTheFireIsAFinding pins what the shape gives a
-// hero burned by the pit who holds a reaction that answers whoever hurt
-// her (a FINDING for the operator, unchanged here):
+// TestAReactionAnsweringThePitsFireIsNotOffered: a hero burned by the
+// pit, who holds a reaction that answers whoever hurt her, is never
+// offered one that cannot land:
 //
 //   - Wrath of the Storm, the rulebook's one such reaction, answers a hit
 //     by an attack roll: the fire offers nothing and spends no use.
 //   - An author's retort, outside a fight, is not offered: there is no
 //     reaction to price it with.
-//   - The same retort in a fight IS offered on the pit's damage at her
-//     turn's start ("Burn whoever hurt you."), the boundary pausing for
-//     it; taken, it aims its damage at the pit, who is no combatant, and
-//     the whole call fails ([ErrNoCombatant]): the player is offered a
-//     reaction that cannot land.
-func (s *PlacesTestSuite) TestAReactionAnsweringTheFireIsAFinding() {
+//   - In a fight, on the pit's damage at her turn's start, the retort is
+//     not offered either: nobody made the pit, so the hurt has no
+//     attacker for it to burn. It is passed over ([PassedNoOneToAnswer]),
+//     nothing is paid, and a chooser who takes every offer takes nothing:
+//     the call does not fail.
+func (s *PlacesTestSuite) TestAReactionAnsweringThePitsFireIsNotOffered() {
 	s.game = s.authoredGame(retortSite)
 	places, area := s.pit()
 
@@ -390,21 +389,61 @@ func (s *PlacesTestSuite) TestAReactionAnsweringTheFireIsAFinding() {
 	s.Require().NoError(err)
 	s.Nil(out.Posed, "outside a fight the retort is not offered")
 
-	inFight := func(chooser StatusChooser) (*Output, error) {
-		roller := &facesRoller{faces: []int{2, 3, 4, 5, 6}}
+	for _, chooser := range []StatusChooser{nil, takeEveryOffer{}} {
+		roller := &facesRoller{faces: []int{2, 3, 4}}
 		m, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, heroID)},
 			CombatTurns: map[string]int{heroID: 1}, Roller: roller, Chooser: chooser})
 		s.Require().NoError(err)
-		return s.run(m, roller, s.placesWorld(floorCentre, area), places, s.party(retort, nil, nil)...)
+		out, err := s.run(m, roller, s.placesWorld(floorCentre, area), places, s.party(retort, nil, nil)...)
+		s.Require().NoError(err, "taking every offer takes nothing that cannot land")
+		s.Empty(roller.faces, "the save and the fire are rolled, and no retort")
+		s.Nil(out.Posed, "in a fight the retort is not offered on the pit's damage")
+		s.Equal([]PassedReason{PassedNoOneToAnswer}, passedWhy(out), "it is passed over: the hurt has no attacker")
+		s.NotContains(placeHolds(out, pitID), "rebuked")
 	}
-	out, err = inFight(nil)
-	s.Require().NoError(err)
-	s.Require().NotNil(out.Posed, "in a fight the retort is offered on the pit's damage")
-	s.Equal("Retort", out.Posed.Ask.Offer.Name)
+}
 
-	_, err = inFight(takeEveryOffer{})
-	s.Require().ErrorIs(err, ErrNoCombatant, "taken, it aims at the pit and the call fails")
-	s.ErrorContains(err, pitID)
+// TestAReactionAnsweringACastFloorsFireAimsAtTheCaster: a floor the
+// cleric's cast opened names her as its maker, so on its damage at the
+// hero's turn's start, in a fight, the hero's retort is offered and,
+// taken, burns the cleric (ruled: a made place's damage has its maker as
+// attacker), who saves to keep her concentration.
+func (s *PlacesTestSuite) TestAReactionAnsweringACastFloorsFireAimsAtTheCaster() {
+	s.game = s.gameOf(retortSite)
+	places, areas, cleric := s.castFloor()
+	party := s.party([]status.Data{{ID: "retort"}}, nil, cleric)
+	before := s.member(courierClericID).Character.HitPoints
+	roller := &facesRoller{faces: []int{2, 3, 4, 5, 6, 20}}
+	m, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, heroID)},
+		CombatTurns: map[string]int{heroID: 1, courierClericID: 2}, Roller: roller, Chooser: takeEveryOffer{}})
+	s.Require().NoError(err)
+	out, err := s.run(m, roller, s.placesWorld(intoTheFog, areas...), places, party...)
+	s.Require().NoError(err)
+	s.Empty(roller.faces, "the save, the fire, the retort's 2d10 and the caster's concentration save are rolled")
+	s.Contains(links(statusesOf(out, courierClericID)), status.ConcentratingID, "her concentration save made, she keeps her fog")
+	s.Empty(passedWhy(out))
+	after, ok := dirtyHP(out, courierClericID)
+	s.Require().True(ok, "the caster is hurt")
+	s.Equal(before-11, after, "the retort's 5+6 fire lands on the caster")
+}
+
+// passedWhy is why each offer out passed over was passed, in order.
+func passedWhy(out *Output) []PassedReason {
+	var why []PassedReason
+	for _, p := range out.Passed {
+		why = append(why, p.Why)
+	}
+	return why
+}
+
+// dirtyHP is id's hit points after out, and whether out touched them.
+func dirtyHP(out *Output, id string) (int, bool) {
+	for _, ch := range out.DirtyCharacters {
+		if ch.ID == id {
+			return ch.HitPoints, true
+		}
+	}
+	return 0, false
 }
 
 // turnEnd is the hero's turn ending.
