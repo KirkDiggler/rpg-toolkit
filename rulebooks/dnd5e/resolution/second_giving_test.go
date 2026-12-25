@@ -245,10 +245,7 @@ func (s *EffectGiveRoundsTestSuite) useOn(data *character.Data, definition *comb
 // TestAThingGivesAStackingOrOneAppliesStatusTwice: the fighter drinks two
 // tonics, each giving her Toughened under its own giving. Neither again
 // refuses, so the door asks and lets both through: "stacks" counts both
-// (+4), "one applies" counts one (+2). The second tonic is described
-// before she holds Toughened: the root's describing of a thing asks
-// whether a held status refuses a second giving over the rulebook's game
-// alone, not the sheet's, so it cannot tell for a world status she holds.
+// (+4), "one applies" counts one (+2).
 func (s *EffectGiveRoundsTestSuite) TestAThingGivesAStackingOrOneAppliesStatusTwice() {
 	for again, raise := range map[string]int{"stacks": 4, "one applies": 2} {
 		s.Run(again, func() {
@@ -256,12 +253,11 @@ func (s *EffectGiveRoundsTestSuite) TestAThingGivesAStackingOrOneAppliesStatusTw
 			data, game := s.toughHolder(block)
 			base := data.MaxHitPoints
 
-			next := s.toughUse(data, "tonic-b")
 			first, err := s.useOn(data, s.toughUse(data, "tonic-a"), "tough-a", 1)
 			s.Require().NoError(err)
 			sheet := dirty(first, activationFighterID)
 			s.Require().NotNil(sheet)
-			second, err := s.useOn(sheet, next, "tough-b", 2)
+			second, err := s.useOn(sheet, s.toughUse(sheet, "tonic-b"), "tough-b", 2)
 			s.Require().NoError(err, "a second giving that is a giving is not refused")
 
 			after := dirty(second, activationFighterID)
@@ -297,4 +293,62 @@ func (s *EffectGiveRoundsTestSuite) TestAThingRefusesARefusedStatusBeforePaying(
 	left, listed := chargesLeft(sheet, "tonic-b")
 	s.Require().True(listed)
 	s.Equal(1, left, "nothing was paid")
+}
+
+// TestAThingGivingAWorldStatusItsUserHoldsAsksInTheWorld: two tonics whose
+// grants name Toughened on the world's list, by id; the fighter drinks
+// one. A second tonic described before she held it is asked by the door
+// in the call's game, the world's: "refused" refuses before paying, in
+// the status's words, and "stacks" gives it again. Described after, the
+// sheet asks in its own game: "stacks" describes and gives, and "refused"
+// is refused at the describing.
+func (s *EffectGiveRoundsTestSuite) TestAThingGivingAWorldStatusItsUserHoldsAsksInTheWorld() {
+	for _, again := range []string{"refused", "stacks"} {
+		s.Run(again, func() {
+			game, err := status.RulebookGame().WithWorld(map[string]json.RawMessage{worldToughened: json.RawMessage(toughenedBlock(again))})
+			s.Require().NoError(err)
+			s.scenes.game, s.fixtures.game = game, game
+			tonic := func(itemID string) magicitems.Data {
+				given, err := features.GiveStatus(&features.GiveStatusInput{ID: worldToughened, Statuses: game, Action: features.HealActionBonus})
+				s.Require().NoError(err)
+				return s.fixtures.ownedThing(itemID, magicitems.Description{
+					Ref: core.Ref{Module: "site", Type: "items", ID: core.ID(itemID)}, Name: "World tonic",
+					Pools:  map[string]magicitems.Pool{"charges": {Maximum: 1}},
+					Grants: map[string]magicitems.Grant{bullsGrant: {Ability: given.Ability, Parameters: given.Parameters, Pool: "charges", Uses: 1}},
+				})
+			}
+			data := s.fixtures.holder(tonic("tonic-a"), tonic("tonic-b"), tonic("tonic-c"))
+			before := s.toughUse(data, "tonic-b")
+			first, err := s.useOn(data, s.toughUse(data, "tonic-a"), "tough-a", 1)
+			s.Require().NoError(err)
+			sheet := dirty(first, activationFighterID)
+			s.Require().NotNil(sheet)
+			s.Contains(links(statusesOf(first, activationFighterID)), worldToughened)
+
+			second, err := s.useOn(sheet, before, "tough-b", 2)
+			if again == "refused" {
+				s.Require().ErrorIs(err, ErrActivationRefused, "the door asks in the world's game")
+				s.ErrorContains(err, "already holding Toughened")
+				s.Nil(second)
+				left, listed := chargesLeft(sheet, "tonic-b")
+				s.Require().True(listed)
+				s.Equal(1, left, "nothing was paid")
+
+				loaded, err := character.Load(s.ctx, sheet)
+				s.Require().NoError(err)
+				loaded.ReadStatusesIn(game)
+				_, err = loaded.GrantedAbility(&character.GrantedAbilityInput{ItemID: "tonic-c", Grant: bullsGrant})
+				s.Require().Error(err, "the sheet asks in its own game")
+				s.ErrorContains(err, "already holding Toughened")
+				return
+			}
+			s.Require().NoError(err, "a second giving that is a giving is not refused")
+			after := dirty(second, activationFighterID)
+			s.Require().NotNil(after)
+			s.Len(statusesOf(second, activationFighterID), 2)
+			third, err := s.useOn(after, s.toughUse(after, "tonic-c"), "tough-c", 3)
+			s.Require().NoError(err, "described after she holds it, in the sheet's game")
+			s.Len(statusesOf(third, activationFighterID), 3)
+		})
+	}
 }
