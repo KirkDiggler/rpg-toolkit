@@ -17,7 +17,7 @@ import (
 // statuses path: the wolf hits the holder of Wrath of the Storm (given
 // save_dc 13), whose chooser takes lightning; the wolf's Dexterity save
 // against the storm is told once on the strike's output, the wolf saving
-// against 13. The storm lands at the hit, before the wolf's own damage.
+// against 13. The storm lands once the blow has hurt, after the wolf's own damage.
 func TestARetaliationsSaveIsToldOnce(t *testing.T) {
 	hero := actionHero()
 	hero.Statuses = []status.Data{{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 2},
@@ -26,7 +26,7 @@ func TestARetaliationsSaveIsToldOnce(t *testing.T) {
 	out, err := wolfStrikesHero(t, hero, NewStrike(&StrikeInput{
 		AttackerID: wolfID, TargetID: heroID, Definition: validMeleeDefinition(),
 		Chooser: takesTheChoice{option: "wrath of the storm: lightning"},
-		Roller:  &actionRoller{singles: []int{15, 4}, damage: [][]int{{5, 5}, {3}}},
+		Roller:  &actionRoller{singles: []int{15, 4}, damage: [][]int{{3}, {5, 5}}},
 	}))
 	require.NoError(t, err)
 	require.Nil(t, out.Posed, "the chooser answered; nothing pauses")

@@ -594,8 +594,9 @@ func (m *strikeMachine) statusWield(cast *Participants) error {
 // character's projection shows it ([projectCharacterOn]), so the two
 // cannot disagree.
 //
-// Errors: the Wield question's; a Use naming an ability the wielder has no
-// modifier for ([ErrBadStep]).
+// Errors: the Wield question's; two Uses setting different dice
+// ([status.ErrUseConflict], its Error the player's words); a Use naming an
+// ability the wielder has no modifier for ([ErrBadStep]).
 func wieldedAttack(cast *Participants, wielder string, definition combatActions.Definition) (*combatActions.AttackProfile, error) {
 	e, err := statusWieldEvent(cast, wielder, definition.Attack)
 	if err != nil {
@@ -605,16 +606,20 @@ func wieldedAttack(cast *Participants, wielder string, definition combatActions.
 	if err != nil {
 		return nil, err
 	}
-	var uses []status.Use
+	held := cast.courier.heldBy(wielder)
+	var uses []status.SourcedUse
 	for _, s := range said {
 		if u, ok := s.Do.(status.Use); ok {
-			uses = append(uses, u)
+			uses = append(uses, status.SourcedUse{Status: s.Status, Title: status.TitleOf(held, s.Status), Use: u})
 		}
 	}
 	if len(uses) == 0 {
 		return definition.Attack, nil
 	}
-	use := status.UseOf(uses)
+	use, err := status.UseOf(uses)
+	if err != nil {
+		return nil, err
+	}
 	attack := definition.Clone().Attack
 	if attack.Ability != nil && len(use.Ability) > 0 {
 		numbers := statusHolderNumbers(cast, wielder)
