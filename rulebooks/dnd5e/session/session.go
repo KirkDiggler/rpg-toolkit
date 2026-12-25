@@ -28,16 +28,6 @@ type Config struct {
 	// offers explicitly unavailable; other spells remain usable. API/SDK
 	// setup should choose StaleTargetRefuse unless the host wants paid attempts.
 	StaleTargetPolicy StaleTargetPolicy
-	// StatusesLive puts the session's game of statuses into play: when true,
-	// every verb hands resolution the game ([Manager.statusesGame]), and a
-	// call whose participants hold no condition runs on the statuses path.
-	// False, the default, hands no verb a game, so every call stays on the
-	// legacy path and statuses held are carried untouched. Launch and
-	// [Manager.CheckContent] compile and check a site's statuses either way.
-	//
-	// It is the interim switch of the statuses wave and goes away at the
-	// flip, when the game is always in play.
-	StatusesLive bool
 	// WorldStatuses is the host's world list of statuses (rpg-project#1932):
 	// the statuses an author made for things, by world id, asked once per
 	// verb by the world id saved on the session ([LaunchInput.World]) and
@@ -223,7 +213,6 @@ type Manager struct {
 	// logger is the host's Logger, or nil.
 	logger            *slog.Logger
 	staleTargetPolicy StaleTargetPolicy
-	statusesLive      bool
 	// worldStatuses is the host's world list ([Config.WorldStatuses]), or nil.
 	worldStatuses   WorldStatusRepository
 	sessions        SessionRepository
@@ -387,7 +376,6 @@ func NewManager(cfg *Config) (*Manager, error) {
 	return &Manager{
 		logger:            cfg.Logger,
 		staleTargetPolicy: cfg.StaleTargetPolicy,
-		statusesLive:      cfg.StatusesLive,
 		worldStatuses:     worldStatusesOrRun(cfg),
 		sessions:          cfg.Sessions,
 		locker:            cfg.Locker,

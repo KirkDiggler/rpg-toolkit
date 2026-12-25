@@ -61,8 +61,7 @@ func keepMoves(t *testing.T, stream session.ActStream, n int, watch *session.Act
 	ctx := context.Background()
 	characters := newFakeCharacters(talkingFighter("alice"))
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &castleDice{d20s: []int{10}}, TurnDriver: session.Driver(),
 		Sessions: sessions, Encounters: jsonEncounters{newFakeEncounters()}, Characters: characters,
 	})

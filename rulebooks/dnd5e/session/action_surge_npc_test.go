@@ -59,7 +59,7 @@ func newSurgeSceneOn(t *testing.T, raw []byte, dice session.Roller) *usesScene {
 	l := &lieutenantScene{t: t, sessions: newFakeSessions(), enc: newFakeEncounters()}
 	var err error
 	characters := newFakeCharacters(fighter)
-	l.mgr, err = session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(acts), Seats: newFakeSeats(),
+	l.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: dice,
 		TurnDriver: session.Driver(), Sessions: l.sessions, Encounters: l.enc, Characters: characters,
 	})

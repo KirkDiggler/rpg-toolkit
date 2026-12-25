@@ -30,7 +30,7 @@ func (s *InitiativeRollsSuite) formed(party []*character.Data, monster dungeonsp
 	rec, stream := &fakeRecord{}, &fakeStream{}
 	characters := newFakeCharacters(party...)
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: rec, Acts: session.Told(stream), Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{Record: rec, Acts: session.Told(stream), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: faces}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: newFakeEncounters(),

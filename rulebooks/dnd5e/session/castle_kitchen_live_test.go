@@ -29,8 +29,7 @@ func TestCastleFeastedComingOffAtTheRunsEndLeavesHerAtHerBaseMaximumOnStatuses(t
 		encounters: newFakeEncounters(), sessions: newFakeSessions(), seats: newFakeSeats(),
 	}
 	liveManager := func() *session.Manager {
-		mgr, err := session.NewManager(&session.Config{StatusesLive: true,
-			Record: session.DiscardRecord{}, Acts: session.Told(c.live), Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
+		mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(c.live), Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
 			PresentationIDs: testPresentationIDs{}, Dice: c.dice, TurnDriver: session.Driver(),
 			Sessions: c.sessions, Encounters: c.encounters, Characters: c.characters,
 		})

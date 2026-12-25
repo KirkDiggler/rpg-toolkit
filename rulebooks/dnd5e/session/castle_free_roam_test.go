@@ -50,7 +50,7 @@ type freeRoamCastle struct {
 // the host reloading the session from what was saved.
 func (c *freeRoamCastle) manager(t *testing.T) *session.Manager {
 	t.Helper()
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(c.live), Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(c.live), Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: c.dice, TurnDriver: session.Driver(),
 		Sessions: c.sessions, Encounters: c.encounters, Characters: c.characters,
 	})

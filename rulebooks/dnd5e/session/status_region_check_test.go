@@ -115,7 +115,7 @@ func TestStatusRegionLaunch(t *testing.T) {
 		require.NoError(t, err)
 		characters := newFakeCharacters(armedFighter("alice"))
 		sessions := newFakeSessions()
-		mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+		mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 			CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 			Sessions: sessions, Encounters: newFakeEncounters(), Characters: characters,
 		})

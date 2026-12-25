@@ -63,8 +63,7 @@ func newLootSiteRun(t *testing.T, withTools bool) lootSiteRun {
 	}
 	run := lootSiteRun{chars: newFakeCharacters(alice), dice: &drawDice{}, live: &actCapture{}}
 	sessions := newFakeSessions()
-	run.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.Told(run.live), Seats: newFakeSeats(),
+	run.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(run.live), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: run.dice, TurnDriver: session.Pass{}, Sessions: sessions,
 		Encounters: newFakeEncounters(), Characters: run.chars,

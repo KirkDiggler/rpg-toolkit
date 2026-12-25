@@ -25,7 +25,7 @@ import (
 // nobody, so the cast stays on the sheets.
 func (s *waitingCheckBase) relaunch() {
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{6, 1}}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: newFakeEncounters(), Characters: s.characters,

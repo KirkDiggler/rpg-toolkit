@@ -31,7 +31,7 @@ func TestASeenRefusalNamesNobodyThePlayerCannotSee(t *testing.T) {
 		"alice": strikeFixtureFighter("alice"), "bob": strikeFixtureFighter("bob"),
 	}}
 	sessions := &strikeSessions{byID: map[string]*SessionData{}}
-	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{}, TurnDriver: Pass{},
 		Sessions:   sessions,
 		Encounters: &strikeEncounters{byID: map[string]*encounter.EncounterData{}},

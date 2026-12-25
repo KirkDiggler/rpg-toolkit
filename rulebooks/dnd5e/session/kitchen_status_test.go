@@ -61,7 +61,7 @@ func (s *KitchenStatusSuite) SetupTest() {
 	s.characters = newFakeCharacters(armedFighter("alice"))
 	s.stream = &fakeStream{}
 	s.sessions = newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{StatusesLive: s.live, Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: newFakeEncounters(), Characters: s.characters,
 	})

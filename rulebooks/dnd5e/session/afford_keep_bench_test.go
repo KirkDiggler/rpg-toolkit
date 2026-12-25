@@ -39,8 +39,7 @@ func openTheKeep(b *testing.B, hexes int) (*session.Manager, *session.SessionDat
 	}
 	sessions := newFakeSessions()
 	characters := newFakeCharacters(talkingFighter("alice"))
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &castleDice{d20s: []int{10}}, TurnDriver: session.Driver(),
 		Sessions: sessions, Encounters: newFakeEncounters(), Characters: characters,
 	})

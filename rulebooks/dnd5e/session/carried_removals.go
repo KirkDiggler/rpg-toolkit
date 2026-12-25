@@ -57,45 +57,17 @@ func removalsOf(effects []resolution.ActivationEffect) []encounter.ActivationRes
 	return ended
 }
 
-// removalsRetaliated is the endings a taken post-hit reaction imposed.
-func removalsRetaliated(r *resolution.RetaliationOutcome) []encounter.ActivationResult {
-	if r == nil {
-		return nil
-	}
-
-	return removalsImposed(r.Result.Imposed)
-}
-
-// removalsStruck is the endings a strike's retaliation imposed.
-func removalsStruck(s resolution.StrikeOutcome) []encounter.ActivationResult {
-	return removalsRetaliated(s.Retaliation)
-}
-
 // removalsCarriedBy is the endings an outcome carries that no converter of the
-// outcome tells in its own beats: a cast's applied removals, and the removals
-// of a retaliation (a strike's, a sequence's, a movement's reactions' and a
-// cast's). [Manager.land] tells them after the landing's record step, as it
-// tells [resolution.Output.Ended]. An activation's removals are told by the
-// activation's own record, so they are not read here.
+// outcome tells in its own beats: a cast's applied removals. [Manager.land]
+// tells them after the landing's record step, as it tells
+// [resolution.Output.Ended], which carries what a held status's act ended. An
+// activation's removals are told by the activation's own record, so they are
+// not read here.
 func removalsCarriedBy(outcome resolution.Outcome) []encounter.ActivationResult {
 	var ended []encounter.ActivationResult
-	switch o := outcome.(type) {
-	case resolution.CastOutcome:
+	if o, ok := outcome.(resolution.CastOutcome); ok {
 		for _, target := range o.Targets {
 			ended = append(ended, removalsImposed(target.Applied)...)
-			if target.Attack != nil {
-				ended = append(ended, removalsStruck(*target.Attack)...)
-			}
-		}
-	case resolution.StrikeOutcome:
-		ended = removalsStruck(o)
-	case resolution.SequenceOutcome:
-		for _, step := range o.Steps {
-			ended = append(ended, removalsStruck(step.Strike)...)
-		}
-	case resolution.MovementOutcome:
-		for _, reaction := range o.Reactions {
-			ended = append(ended, removalsStruck(reaction.Struck)...)
 		}
 	}
 

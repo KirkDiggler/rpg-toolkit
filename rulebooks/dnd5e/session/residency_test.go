@@ -99,8 +99,7 @@ func residentManager(
 	tune ...func(*session.Config),
 ) *session.Manager {
 	t.Helper()
-	cfg := &session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: store.seats,
+	cfg := &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: storeSessions{store: store.fencedStore}, Encounters: encounters, Characters: store.chars,

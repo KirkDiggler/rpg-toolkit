@@ -208,7 +208,7 @@ func (s *MonsterTurnTestSuite) TestASequenceStopsWhenTheTargetGoesDown() {
 	frail.HitPoints, frail.MaxHitPoints = 6, 6
 
 	characters := newFakeCharacters(frail)
-	mgr, err := session.NewManager(&session.Config{StatusesLive: !s.onConditions, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: firstInReach{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: characters,
@@ -311,7 +311,7 @@ func (s *MonsterTurnTestSuite) TestEachSwingsConcentrationCheckLandsBehindItsOwn
 	ctx := context.Background()
 
 	chars := newFakeCharacters(armedFighter("fighter"))
-	mgr, err := session.NewManager(&session.Config{StatusesLive: !s.onConditions, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: firstInReach{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: chars,
@@ -472,7 +472,7 @@ func (s *MonsterTurnTestSuite) bossBreaksTheFightersAreaWith(wrath bool, roller 
 		fighter.Statuses = append(fighter.Statuses, withSaveDC(domainReaction(s.T(), classes.TempestDomain, 16), 11)...)
 	}
 	chars := newFakeCharacters(fighter)
-	mgr, err := session.NewManager(&session.Config{StatusesLive: !s.onConditions, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: roller, TurnDriver: firstInReach{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: chars,
@@ -569,7 +569,7 @@ func (s *MonsterTurnTestSuite) TestACompletedSequenceTellsOnlyWhatSettledAfterIt
 func (s *MonsterTurnTestSuite) TestATurnBoundaryTellsConcentrationItEnded() {
 	ctx := context.Background()
 	chars := newFakeCharacters(armedFighter("fighter"))
-	mgr, err := session.NewManager(&session.Config{StatusesLive: !s.onConditions, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: firstInReach{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: chars,

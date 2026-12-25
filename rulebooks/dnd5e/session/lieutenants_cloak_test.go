@@ -103,8 +103,7 @@ func newCloakSceneOn(t *testing.T, siteText, sessionID string, chars *fakeCharac
 		dice: &secondWindDice{}, seats: newFakeSeats(), member: "alice", id: sessionID}
 	s.repo = &failingSaves{fakeCharacters: s.chars}
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: s.seats,
+	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Driver(), Sessions: s.sess, Encounters: newFakeEncounters(), Characters: s.repo,
 	})
@@ -346,7 +345,7 @@ func TestCheckContentJudgesEveryCustomItem(t *testing.T) {
 	compiled := compileCloakSite(t, cloakSite(t, "slot: cloak", "slot: cape"))
 	characters := newFakeCharacters(secondWindFighter(t, "alice", 10, 40))
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
 		TurnDriver: session.Driver(), Sessions: sessions, Encounters: newFakeEncounters(),
 		Characters: characters})
@@ -364,7 +363,7 @@ func TestALaunchedCreatureCarriesItsEquipment(t *testing.T) {
 	compiled := compileCloakSite(t, cloakSite(t))
 	characters := newFakeCharacters(secondWindFighter(t, "alice", 10, 40))
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
 		TurnDriver: session.Driver(), Sessions: sessions, Encounters: newFakeEncounters(),
 		Characters: characters})

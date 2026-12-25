@@ -41,7 +41,7 @@ func launchNoticeRunWith(t *testing.T, sc scene, driver session.TurnDriver, live
 	t.Helper()
 	encounters := newFakeEncounters()
 	cfg := session.Config{
-		StatusesLive: live, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: driver, Sessions: newFakeSessions(), Encounters: encounters,
 		Characters: newFakeCharacters(armedFighter("alice"), armedFighter("bob")),

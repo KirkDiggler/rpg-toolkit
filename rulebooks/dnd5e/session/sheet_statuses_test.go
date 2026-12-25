@@ -94,8 +94,7 @@ func newSheetStatusScene(t *testing.T, hook func(*dungeonspec.Compiled)) *disSce
 	s.chars = newFakeCharacters(talkingFighter("alice"), talkingFighter("bob"))
 	var err error
 	sessions := newFakeSessions()
-	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
+	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Driver(), Sessions: sessions, Encounters: newFakeEncounters(), Characters: s.chars,
 	})

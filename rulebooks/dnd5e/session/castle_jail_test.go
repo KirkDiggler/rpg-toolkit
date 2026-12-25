@@ -38,7 +38,7 @@ func newJailHost(stores castleStores, sharing encounter.Sharing, d20 int) (*free
 		c.encounters.byID["sess"].Sharing = sharing
 	}
 	var err error
-	c.mgr, err = session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(c.live), Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
+	c.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(c.live), Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: c.dice, TurnDriver: session.Driver(),
 		Sessions: c.sessions, Encounters: c.encounters, Characters: c.characters,
 	})

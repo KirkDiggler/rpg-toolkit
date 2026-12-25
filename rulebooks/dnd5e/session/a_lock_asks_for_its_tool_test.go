@@ -56,8 +56,7 @@ func newToolScene(t *testing.T, atTheGate bool, lock string) *toolScene {
 	chars := newFakeCharacters(alice, talkingFighter("bob"), castingCleric())
 	var err error
 	sessions := newFakeSessions()
-	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d,
 		TurnDriver: session.Pass{}, Sessions: sessions, Encounters: newFakeEncounters(), Characters: chars,
 	})

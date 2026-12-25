@@ -56,7 +56,6 @@ func launchLandingEndedScene(t *testing.T, live bool, sheets ...*character.Data)
 		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
-		StatusesLive: live,
 	})
 	require.NoError(t, err)
 	raw, err := os.ReadFile(landingEndedSitePath)

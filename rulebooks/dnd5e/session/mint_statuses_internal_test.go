@@ -120,7 +120,7 @@ func (s *MintStatusesSuite) TestAStatusTheGameCannotLoadIsRefusedByName() {
 func (s *MintStatusesSuite) TestALaunchSavesTheMonstersStatuses() {
 	sessions := &strikeSessions{byID: map[string]*SessionData{}}
 	encounters := &strikeEncounters{byID: map[string]*encounter.EncounterData{}}
-	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}),
+	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: []int{10, 10, 10, 10}}, TurnDriver: Pass{},
 		Sessions: sessions, Encounters: encounters,

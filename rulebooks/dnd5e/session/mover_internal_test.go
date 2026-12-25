@@ -64,7 +64,7 @@ func (s *ForcedStepSuite) SetupTest() {
 		"fighter": strikeFixtureFighter("fighter"),
 	}}
 
-	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{},
 		// Faces for the one swing this scene can produce, and no more: a roll
 		// nobody expected exhausts the roller and says so out loud.

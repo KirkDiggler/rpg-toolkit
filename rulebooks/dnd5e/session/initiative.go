@@ -9,10 +9,10 @@ import (
 	"sort"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/initiative"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Roller is the host's source of randomness. Required.
@@ -117,7 +117,7 @@ func (s initiativeSeam) initiativeModifiers(id encounter.MemberID) ([]initiative
 
 // modifiersFor turns a sheet's initiative contributions into the modifiers the
 // rulebook's roll takes, one each, in order.
-func modifiersFor(contributions []conditions.InitiativeContribution) []initiative.Modifier {
+func modifiersFor(contributions []status.InitiativeContribution) []initiative.Modifier {
 	modifiers := make([]initiative.Modifier, 0, len(contributions))
 	for _, c := range contributions {
 		modifiers = append(modifiers, initiative.Modifier{

@@ -32,7 +32,7 @@ func (s *AutomaticDiscoverySDKSuite) TestJoinDiscoveryUsesTheRestedRecordRatherT
 			characters := newFakeCharacters(dwarfCharacter("alice"), ragingDwarfOnStatuses("bob"))
 			dice := &discoveryReviewDice{}
 			sessions := newFakeSessions()
-			mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+			mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 				Sessions: sessions, Encounters: newFakeEncounters(), Characters: characters,
 				CharacterConfig: newFakeCharacterConfig(),
 				Dice:            dice,

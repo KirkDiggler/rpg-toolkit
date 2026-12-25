@@ -74,8 +74,7 @@ func newSurgeFight(t *testing.T) *surgeFight {
 	s := &cloakScene{t: t, chars: first.chars, sess: newFakeSessions(), acts: &actCapture{},
 		dice: &secondWindDice{}, seats: newFakeSeats(), member: "alice", id: "sess"}
 	s.repo = &failingSaves{fakeCharacters: s.chars}
-	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: s.seats,
+	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Driver(), Sessions: s.sess, Encounters: newFakeEncounters(), Characters: s.repo,
 	})

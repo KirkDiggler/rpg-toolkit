@@ -105,7 +105,7 @@ func openTheGatehouseAs(alice *character.Data, d20s ...int) *gatehouse {
 	}
 	g := &gatehouse{sessions: newFakeSessions(), live: &actCapture{}}
 	characters := newFakeCharacters(alice)
-	g.mgr, err = session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(g.live), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	g.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(g.live), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &castleDice{d20s: d20s}, TurnDriver: session.Driver(),
 		Sessions: g.sessions, Encounters: newFakeEncounters(), Characters: characters,
 	})

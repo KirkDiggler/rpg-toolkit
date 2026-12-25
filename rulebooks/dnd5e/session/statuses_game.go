@@ -30,8 +30,7 @@ import (
 // A verb builds its game once, at the first ask ([writeScope.game]), and
 // keeps it for that verb alone; no game outlives the verb that built it (S4).
 // A read that holds a session but no scope asks [Manager.statusesGame] for
-// the same game. While statuses are not live ([Config.StatusesLive]) no verb
-// has a game; launch and [Manager.CheckContent] check the site anyway.
+// the same game.
 
 // isRulebookStatus is whether id is one of the rulebook's statuses
 // ([status.RulebookGame], [status.Game.Has]). A world's status may not take
@@ -59,16 +58,11 @@ func statusGameOf(world map[string]json.RawMessage) (*status.Game, error) {
 	return game, nil
 }
 
-// statusesGame is the game a verb hands resolution: nil while statuses are
-// not live ([Config.StatusesLive]), so no call leaves the legacy path, and
-// the session's game ([statusGameOf]) once they are, with the world's list
-// asked of the host once ([Manager.worldStatusesOf]). It is the one place
-// the setting is read; every verb's game comes through it.
+// statusesGame is the game a verb hands resolution: the session's game
+// ([statusGameOf]), with the world's list asked of the host once
+// ([Manager.worldStatusesOf]). Every verb's game comes through it.
 // Errors: those of statusGameOf and of the world's list.
 func (m *Manager) statusesGame(ctx context.Context, data *SessionData) (*status.Game, error) {
-	if !m.statusesLive {
-		return nil, nil //nolint:nilnil // no game is the answer while statuses are not live
-	}
 	world, err := m.worldStatusesOf(ctx, data)
 	if err != nil {
 		return nil, err

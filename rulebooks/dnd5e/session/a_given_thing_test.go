@@ -133,8 +133,7 @@ func newGiveScene(t *testing.T, rolls []int) *giveScene {
 // restart over the same saved world.
 func (s *giveScene) manager() {
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.repo,
 	})
@@ -298,8 +297,7 @@ func TestASiteGivingAnUnknownCoinUnitDoesNotLaunch(t *testing.T) {
 	require.NoError(t, err, "the encounter checks the shape only")
 	characters := newFakeCharacters(talkingFighter("alice"))
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 		TurnDriver: session.Pass{}, Sessions: sessions, Encounters: newFakeEncounters(),
 		Characters: characters,

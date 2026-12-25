@@ -117,7 +117,7 @@ func (s *SessionLockSuite) SetupTest() {
 	s.stream = &guardedStream{probe: probe}
 	characters := testCharacters()
 	sessions := guardedSessions{SessionRepository: s.store, probe: probe}
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		Sessions:   sessions,
 		Encounters: guardedEncounters{EncounterRepository: newFakeEncounters(), probe: probe},
 		Characters: characters, Dice: testDice{},

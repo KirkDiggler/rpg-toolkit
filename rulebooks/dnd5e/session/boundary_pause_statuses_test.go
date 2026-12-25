@@ -49,7 +49,7 @@ type boundaryScene struct {
 // manager is a host over the scene's stores, as a restarted host is.
 func (s *MonsterTurnTestSuite) boundaryManager(b *boundaryScene) *session.Manager {
 	s.T().Helper()
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true, WorldStatuses: b.world,
+	mgr, err := session.NewManager(&session.Config{WorldStatuses: b.world,
 		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: b.dice,
 		TurnDriver: firstInReach{}, Sessions: s.sessions, Encounters: s.encounters, Characters: b.chars,

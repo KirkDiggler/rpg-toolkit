@@ -565,27 +565,6 @@ func (m *Manager) finishCast(
 			return err
 		},
 		Continue: func(enc *encounter.Encounter) error {
-			if completed, ok := out.Outcome.(resolution.CastOutcome); ok {
-				// Every target's retaliation is one train: the cast is one
-				// landing.
-				var units []encounter.TrainUnit
-				for _, target := range completed.Targets {
-					if target.Attack == nil {
-						continue
-					}
-					retaliation, err := retaliationUnit(target.Attack.Retaliation, concentration{})
-					if err != nil && !errors.Is(err, errNoRetaliation) {
-						return err
-					}
-					if retaliation != nil {
-						units = append(units, *retaliation)
-					}
-				}
-				if err := recordTrain(enc, units); err != nil {
-					return err
-				}
-			}
-
 			// The pushes the record left ([landingPushes]: a flee), now that
 			// the cast beat naming them is on the story.
 			// A failure here leaves the cast recorded and the shove untaken,

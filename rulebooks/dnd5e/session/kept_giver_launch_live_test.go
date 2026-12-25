@@ -28,7 +28,7 @@ func liveLaunch(t *testing.T, compiled *dungeonspec.Compiled) error {
 	t.Helper()
 	sheets := []*character.Data{talkingFighter("alice"), talkingFighter("bob")}
 	mgr, err := session.NewManager(&session.Config{
-		StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &tableDice{},
 		TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: newFakeCharacters(sheets...),
 	})

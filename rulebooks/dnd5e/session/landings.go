@@ -127,25 +127,13 @@ func (m *Manager) recordAttack(
 	switch o := outcome.(type) {
 	case resolution.StrikeOutcome:
 		if o.Continued {
-			retaliation, err := retaliationUnit(o.Retaliation, told)
-			if err != nil && !errors.Is(err, errNoRetaliation) {
-				return nil, err
-			}
-			if retaliation != nil {
-				units = append(units, *retaliation)
-			}
+			// Its hit was told at the pause; what a held status did on the
+			// resume is told by the acts ([recordTakes]).
 			break
 		}
 		lone = true
 		units = append(units, encounter.TrainUnit{Outcome: recordStrike(story.Attacker, story.Target, o,
 			attackRefFor(story.Definition), story.PresentationID, told.Checks, told.Breaks)})
-		retaliation, err := retaliationUnit(o.Retaliation, concentration{})
-		if err != nil && !errors.Is(err, errNoRetaliation) {
-			return nil, err
-		}
-		if retaliation != nil {
-			units = append(units, *retaliation)
-		}
 	case resolution.SequenceOutcome:
 		var err error
 		if units, err = sequenceUnits(story, o); err != nil {
@@ -204,12 +192,8 @@ func sequenceUnits(story windowStory, sequence resolution.SequenceOutcome) ([]en
 	for _, step := range sequence.Steps {
 		told := toldConcentration(step.ConcentrationChecks, step.ConcentrationBreaks)
 		if step.Strike.Continued {
-			retaliation, err := continuedUnit(step.Strike.Retaliation, told)
-			if err != nil {
+			if err := continuedUnit(told); err != nil {
 				return nil, err
-			}
-			if retaliation != nil {
-				units = append(units, *retaliation)
 			}
 			continue
 		}
@@ -225,13 +209,6 @@ func sequenceUnits(story windowStory, sequence resolution.SequenceOutcome) ([]en
 			attackRefFor(component), "", told.Checks, told.Breaks)
 		swing.Sequence = identity
 		units = append(units, encounter.TrainUnit{Outcome: swing})
-		retaliation, err := retaliationUnit(step.Strike.Retaliation, concentration{})
-		if err != nil && !errors.Is(err, errNoRetaliation) {
-			return nil, err
-		}
-		if retaliation != nil {
-			units = append(units, *retaliation)
-		}
 	}
 	return units, nil
 }
@@ -308,12 +285,8 @@ func stepRecord(moved resolution.MovementOutcome) (func(*encounter.Encounter, co
 	for _, reaction := range moved.Reactions {
 		own := toldConcentration(reaction.ConcentrationChecks, reaction.ConcentrationBreaks)
 		if reaction.Struck.Continued {
-			retaliation, err := continuedUnit(reaction.Struck.Retaliation, own)
-			if err != nil {
+			if err := continuedUnit(own); err != nil {
 				return nil, err
-			}
-			if retaliation != nil {
-				units = append(units, *retaliation)
 			}
 			continue
 		}
@@ -334,13 +307,6 @@ func stepRecord(moved resolution.MovementOutcome) (func(*encounter.Encounter, co
 		// fighter dealt damage on a skeleton's turn.
 		beat.Reaction = &encounter.ReactionIdentity{Ref: reaction.ConditionRef, Name: reaction.ConditionName}
 		units = append(units, encounter.TrainUnit{Outcome: beat})
-		retaliation, err := retaliationUnit(reaction.Struck.Retaliation, concentration{})
-		if err != nil && !errors.Is(err, errNoRetaliation) {
-			return nil, err
-		}
-		if retaliation != nil {
-			units = append(units, *retaliation)
-		}
 	}
 	return func(enc *encounter.Encounter, _ concentration) error {
 		return recordTrain(enc, units)
@@ -356,55 +322,15 @@ func recordTrain(enc *encounter.Encounter, units []encounter.TrainUnit) error {
 	return translate(err)
 }
 
-// continuedUnit is a continued strike's half of the train: its retaliation, as
-// a unit carrying the concentration its damage tested. The hit was told at the
-// pause, so the retaliation is the only beat concentration can ride behind;
-// without one the checks and breaks would be dropped, so it refuses.
-func continuedUnit(r *resolution.RetaliationOutcome, told concentration) (*encounter.TrainUnit, error) {
-	unit, err := retaliationUnit(r, told)
-	if err != nil && !errors.Is(err, errNoRetaliation) {
-		return nil, err
+// continuedUnit checks a continued strike's half of the train. Its hit was
+// told at the pause and what a held status did on the resume is told by the
+// acts ([recordTakes]), so it adds no unit; concentration it carries would
+// have no beat to follow, so it refuses.
+func continuedUnit(told concentration) error {
+	if !told.empty() {
+		return fmt.Errorf("strike: %w: concentration with no beat to follow", ErrInvalidWorld)
 	}
-	if unit == nil && !told.empty() {
-		return nil, fmt.Errorf("strike: %w: concentration with no beat to follow", ErrInvalidWorld)
-	}
-	return unit, nil
-}
-
-// errNoRetaliation is retaliationUnit's news that nothing struck back: the
-// strike carried no taken reaction, so there is no unit to record (#2220:
-// an error may carry the news, not the blame).
-var errNoRetaliation = errors.New("nothing struck back")
-
-// retaliationUnit is the save and effects a taken post-hit reaction imposed,
-// as an activation unit carrying the concentration its damage tested. Nil
-// builds nothing.
-func retaliationUnit(r *resolution.RetaliationOutcome, told concentration) (*encounter.TrainUnit, error) {
-	if r == nil {
-		return nil, errNoRetaliation
-	}
-	ref := SpellRef{Ref: r.Offer.Ref.String(), Name: r.Offer.Name}
-	save, err := castSave(resolution.CastTargetOutcome{TargetID: r.TargetID, Save: &r.Result}, r.Offer.Ref)
-	if err != nil {
-		return nil, err
-	}
-	results := make([]encounter.ActivationResult, 0, len(r.Result.Imposed))
-	for _, applied := range r.Result.Imposed {
-		if applied.Kind == resolution.ImposedConditionRemoved {
-			// Told after the landing's record step ([removalsCarriedBy]).
-			continue
-		}
-		result, e := imposedResult(applied, ref)
-		if e != nil {
-			return nil, e
-		}
-		results = append(results, result)
-	}
-	return &encounter.TrainUnit{Activation: &encounter.RecordActivationInput{
-		Actor: encounter.MemberID(r.Offer.ReactorID), Target: encounter.MemberID(r.TargetID),
-		Ability: encounter.ActivationIdentity{Ref: ref.Ref, Name: ref.Name}, Save: save, Results: results,
-		ConcentrationChecks: told.Checks, ConcentrationBreaks: told.Breaks,
-	}}, nil
+	return nil
 }
 
 // openWindow poses a pause through [poseWindow] and tells the roll-window

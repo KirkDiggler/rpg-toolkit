@@ -166,8 +166,7 @@ func (s *ContinuationSuite) launchWith(runner session.ContinuationRunner) *conti
 		encounters: newFakeEncounters(), stream: &fakeStream{}, locker: newSlotLocker(),
 	}
 	characters, sessions := testCharacters(), newFakeSessions()
-	cfg := &session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.Told(run.stream), Seats: newFakeSeats(),
+	cfg := &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(run.stream), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(), Sessions: sessions,
 		Encounters: run.encounters, Characters: contextCharacters{characters, &run.reads},
@@ -576,8 +575,7 @@ func (s *ContinuationSuite) TestARunnerContinuingUnderItsRunContextCompletes() {
 	var seen []any
 	characters := valueCharacters{testCharacters(), &seen}
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(), Sessions: sessions,
 		Encounters: newFakeEncounters(), Characters: characters,

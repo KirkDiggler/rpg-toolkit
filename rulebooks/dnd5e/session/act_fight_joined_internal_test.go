@@ -101,7 +101,7 @@ func TestAWalkerJoiningARunningFightShowsItsInitiativeRoll(t *testing.T) {
 	stream := &stabilizationStream{}
 	// bob and the goblin roll at launch (sorted: bob, ogre); alice's die is the third.
 	dice := &scriptedDice{rolls: []int{10, 12, 4}}
-	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(stream), Seats: newFakeSeats(),
+	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(stream), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: dice, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters, Characters: characters,
 	})

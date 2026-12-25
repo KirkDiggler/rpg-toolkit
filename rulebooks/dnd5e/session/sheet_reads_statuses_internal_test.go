@@ -193,19 +193,13 @@ func (s *SheetReadsStatusesSuite) TestAViewerSeesTheirOwnStatusShown() {
 	sheet, err := character.Load(s.ctx, alice)
 	s.Require().NoError(err)
 	world := fixedWorldStatuses{"castle": s.site}
-	mgr := &Manager{statusesLive: true, worldStatuses: world}
+	mgr := &Manager{worldStatuses: world}
 
 	game, err := mgr.statusesGame(s.ctx, &SessionData{World: "castle"})
 	s.Require().NoError(err)
 	shown, err := ownShown(game, sheet)
 	s.Require().NoError(err)
 	s.Equal(encounter.StatusShown{Activity: "dnd5e:activities:kneel", Visuals: []string{"dnd5e:visuals:halo"}}, shown)
-
-	offGame, err := (&Manager{worldStatuses: world}).statusesGame(s.ctx, &SessionData{World: "castle"})
-	s.Require().NoError(err)
-	off, err := ownShown(offGame, sheet)
-	s.Require().NoError(err)
-	s.Zero(off, "statuses off reads the conditions, which show nothing")
 }
 
 // TestAStatusThatTakesActingAwayExplainsTheRefusal: a slot refusal is

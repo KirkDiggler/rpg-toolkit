@@ -53,7 +53,6 @@ func TestStatusCopiesLandSuite(t *testing.T) { suite.Run(t, new(StatusCopiesLand
 func (s *StatusCopiesLandSuite) SetupTest() {
 	var sessions *fakeSessions
 	s.scene = newLandingSceneConfigured(s.T(), func(c *session.Config) {
-		c.StatusesLive = true
 		sessions = c.Sessions.(*fakeSessions)
 	}, append(machineGivesChanges(), steadyRefused, steadyStacks, guardGivesForever, guardGivesARound, rowdyWas, rowdyEases)...)
 	ctx := context.Background()

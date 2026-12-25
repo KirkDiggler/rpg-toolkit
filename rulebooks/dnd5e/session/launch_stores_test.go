@@ -33,7 +33,7 @@ func (s *LaunchStoresSuite) SetupTest() {
 func (s *LaunchStoresSuite) manager(sessions session.SessionRepository, encounters session.EncounterRepository) *session.Manager {
 	characters := newFakeCharacters(armedFighter("alice"))
 	s.characters = characters
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: s.characters,
 	})

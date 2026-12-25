@@ -67,7 +67,7 @@ func hostStatusScene(t *testing.T, live bool, driver session.TurnDriver, changes
 	s.chars = newFakeCharacters(sheets...)
 	var err error
 	s.mgr, err = session.NewManager(&session.Config{
-		StatusesLive: live, Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: driver, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})

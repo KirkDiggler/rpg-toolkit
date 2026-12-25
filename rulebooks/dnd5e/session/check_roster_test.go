@@ -57,7 +57,7 @@ func (s *waitingCheckBase) clericHall(rolls []int) {
 // the same cast, with whatever the scene adds (an ending).
 func (s *waitingCheckBase) clericHallOn(rolls []int, hall scene) {
 	s.characters = newFakeCharacters(talkingFighter("alice"), castingCleric())
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: rolls}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
@@ -249,7 +249,7 @@ func (s *CastKeptCheckSuite) TestTheClericLeavingWhileTheQuestionStandsLetsTheFi
 // every answered check, so one is enough.
 func (s *CastKeptCheckSuite) TestAnUnlockSpendingAClericsDieLeavesTheRunSound() {
 	s.characters = newFakeCharacters(deftCharacter("alice", 10), castingCleric())
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{6, 1}}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,

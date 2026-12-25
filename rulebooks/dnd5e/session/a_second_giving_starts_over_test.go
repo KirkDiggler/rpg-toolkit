@@ -50,7 +50,7 @@ func launchOverScene(t *testing.T, live bool, sheets ...*character.Data) *status
 	s := &statusScene{usedUpScene: us, acts: &actCapture{}, d20: &queueDice{}}
 	var err error
 	us.mgr, err = session.NewManager(&session.Config{
-		StatusesLive: live, Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: us.dice,
 		TurnDriver: session.Pass{}, Sessions: us.sess, Encounters: us.encs, Characters: us.chars,
 	})

@@ -315,8 +315,7 @@ func TestAStatusWithOnlyOneAtATimeIsRefusedAtLaunch(t *testing.T) {
 	require.NoError(t, err, "the site loads")
 	characters := newFakeCharacters(fighter("alice", 40))
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &queueDice{},
 		TurnDriver: session.Driver(), Sessions: sessions, Encounters: newFakeEncounters(),
 		Characters: characters,

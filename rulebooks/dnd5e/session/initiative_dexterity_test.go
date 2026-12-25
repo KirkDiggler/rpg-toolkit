@@ -40,7 +40,7 @@ func fighterWithDex(id string, dex int) *character.Data {
 func (s *InitiativeDexteritySuite) formed(party []*character.Data, monster dungeonspec.MonsterPlacement, faces ...int) []string {
 	characters := newFakeCharacters(party...)
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: faces}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: newFakeEncounters(),

@@ -43,7 +43,7 @@ func newNPCPaysFixture(t *testing.T, id, ref string) *npcPaysFixture {
 		roller:     &scriptedDice{rolls: []int{17, 4, 17, 4, 17, 4, 17, 4}},
 	}
 	encounters := &strikeEncounters{byID: map[string]*encounter.EncounterData{}}
-	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: f.roller, TurnDriver: Pass{},
 		Sessions: f.sessions, Encounters: encounters, Characters: f.characters,
 	})
@@ -238,7 +238,7 @@ func TestAnNPCsTurnComesBackAndTheFightPlaysAsItDid(t *testing.T) {
 		{hex(3), hex(4)}, // round one: out of the fighter's reach
 		{hex(5), hex(6)}, // round two: out of it again, once she has closed in
 	}}
-	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: []int{20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 1, 1, 1, 1}}, TurnDriver: driver,
 		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
@@ -326,7 +326,7 @@ func TestAnNPCSwingsAgainInRoundTwo(t *testing.T) {
 	for range 40 {
 		rolls = append(rolls, 1)
 	}
-	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: rolls}, TurnDriver: &swingerEachTurn{},
 		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})

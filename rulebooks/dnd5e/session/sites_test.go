@@ -114,8 +114,7 @@ func (s *SiteSuite) SetupTest() {
 
 // manager is one process over the suite's shared stores, with its own sites.
 func (s *SiteSuite) manager(encounters session.EncounterRepository, sites encounter.SiteProvider) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.seats,
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: encounters, Characters: s.characters,

@@ -65,8 +65,7 @@ func launchBodyArmsAt(t *testing.T, party []string, edit func(*dungeonspec.Compi
 		chars: newFakeCharacters(sheets...), sessions: newFakeSessions(), encounters: newFakeEncounters(),
 		acts: &actCapture{}, dice: &faceDice{face: 10},
 	}
-	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
+	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: s.dice, TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: s.encounters, Characters: s.chars,
 	})

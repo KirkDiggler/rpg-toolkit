@@ -78,8 +78,7 @@ func TestPaceCommitSuite(t *testing.T) { suite.Run(t, new(PaceCommitSuite)) }
 // when continued is true. The launch's own acts are dropped from the stream.
 func (s *PaceCommitSuite) launch(shape host, continued bool) *pacedRun {
 	run := &pacedRun{stream: &batchStream{}, plain: newFakeEncounters(), store: newPiecesStore()}
-	cfg := &session.Config{StatusesLive: true,
-		Record: session.DiscardRecord{}, Acts: session.Told(run.stream),
+	cfg := &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(run.stream),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 	}

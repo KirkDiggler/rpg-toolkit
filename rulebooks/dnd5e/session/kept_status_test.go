@@ -73,7 +73,7 @@ func launchKeptRunWith(t *testing.T, live bool, driver session.TurnDriver, defin
 	characters := newFakeCharacters(armedFighter("alice"), armedFighter("bob"), armedFighter("carol"))
 	encounters, sessions := newFakeEncounters(), newFakeSessions()
 	mgr, err := session.NewManager(&session.Config{
-		StatusesLive: live, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: keptDice{}, TurnDriver: driver, Sessions: sessions, Encounters: encounters, Characters: characters,
 	})

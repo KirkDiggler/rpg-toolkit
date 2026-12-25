@@ -117,7 +117,7 @@ func driverScene(t *testing.T, source session.TurnDriverSource) (*session.Manage
 
 	characters := newFakeCharacters(armedFighter("fighter-a"), armedFighter("fighter-b"))
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDrivers: source,
 		Sessions: sessions, Encounters: newFakeEncounters(),
 		Characters: characters,
@@ -289,7 +289,7 @@ func TestASourceThatHandsOverNoDriverIsRefused(t *testing.T) {
 // the driver it did not mean to wire take every turn in the process.
 func TestExactlyOneTurnDriverIsWired(t *testing.T) {
 	base := func() *session.Config {
-		return &session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+		return &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 			PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 			Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
 			Characters: newFakeCharacters(armedFighter("fighter-a")),

@@ -113,7 +113,7 @@ func (s *ReactWindowSuite) TestCatchUpEqualsLive() {
 // walkingSkeleton is a manager whose skeleton walks the path given, its acts
 // captured live.
 func (s *ReactWindowSuite) walkingSkeleton(live *actCapture, path ...spatial.Position) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(live), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(live), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 		TurnDriver: &pathWalker{paths: map[string][]spatial.Position{"skel-1": path}, walked: map[string]bool{}},
 		Sessions:   s.sessions, Encounters: s.encounters, Characters: s.characters,
@@ -336,8 +336,7 @@ func (s *TradeTestSuite) TestTradingBeatsProduceNoAct() {
 func (s *ManagerTestSuite) TestNilActStreamRefused() {
 	characters := testCharacters()
 	sessions := newFakeSessions()
-	_, err := session.NewManager(&session.Config{StatusesLive: true,
-		Sessions: sessions, Encounters: newFakeEncounters(), Characters: characters,
+	_, err := session.NewManager(&session.Config{Sessions: sessions, Encounters: newFakeEncounters(), Characters: characters,
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		Record: session.DiscardRecord{}, Dice: testDice{}, PresentationIDs: testPresentationIDs{}, TurnDriver: session.Pass{},
 	})

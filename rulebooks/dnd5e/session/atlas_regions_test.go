@@ -35,7 +35,7 @@ func (s *AtlasRegionsSuite) SetupTest() {
 	sessions := newFakeSessions()
 	s.characters = characters
 	s.sessions = sessions
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: newFakeEncounters(),
 		Characters: s.characters,
 	})
@@ -299,7 +299,7 @@ func (u untouchableStores) PublishActs(context.Context, []session.Act) error {
 // is the test that keeps it so from this side of the seam.
 func (s *AtlasRegionsSuite) TestAtlasOfTouchesNoStore() {
 	stores := untouchableStores{t: s.T()}
-	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(stores), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(stores), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: stores, Encounters: stores, Characters: stores,
 	})

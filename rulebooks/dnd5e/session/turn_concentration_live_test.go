@@ -37,8 +37,7 @@ func (s *TurnConcentrationLiveSuite) launch(live bool) {
 	for _, sheet := range s.characters.byID {
 		sheet.Conditions = nil
 	}
-	mgr, err := session.NewManager(&session.Config{StatusesLive: live,
-		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 		TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
 		Characters: s.characters,

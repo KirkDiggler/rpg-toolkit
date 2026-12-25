@@ -74,7 +74,7 @@ func (s *StatusesGameSuite) manager() *Manager {
 
 // managerLive is [StatusesGameSuite.manager] with statuses live or not.
 func (s *StatusesGameSuite) managerLive(live bool) *Manager {
-	mgr, err := NewManager(&Config{StatusesLive: live, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(),
+	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
 		Sessions: s.sessions, Encounters: s.encs,

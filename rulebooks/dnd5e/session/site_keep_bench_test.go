@@ -33,8 +33,7 @@ func TestSiteLoadMedian_KeepGarrison10k(t *testing.T) {
 	sessions, seats := newFakeSessions(), newFakeSeats()
 	characters := newFakeCharacters(talkingFighter("alice"))
 	manager := func(sites encounter.SiteProvider) *session.Manager {
-		mgr, err := session.NewManager(&session.Config{StatusesLive: true,
-			Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: seats, CharacterConfig: newFakeCharacterConfig(),
+		mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: seats, CharacterConfig: newFakeCharacterConfig(),
 			PresentationIDs: testPresentationIDs{}, Dice: &castleDice{d20s: []int{10}}, TurnDriver: session.Driver(),
 			Sessions: sessions, Encounters: store, Characters: characters, Sites: sites,
 		})
