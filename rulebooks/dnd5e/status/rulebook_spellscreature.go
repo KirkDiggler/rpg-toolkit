@@ -200,9 +200,11 @@ func spellscreatureStatuses() []Status {
 		},
 		// inspired is a bardic inspiration die, its size given as $die:
 		// offered after the holder's own attack roll or ability check d20 is
-		// seen, spent only when taken. Again is Replace: one take ended
-		// every inspired the holder had (inspired.go onOfferTaken matches
-		// by ref and audience).
+		// seen, spent only when taken. Again is Ignore, refused in its own
+		// words ("already inspired"): a creature holds one inspiration die
+		// at a time, and a door asking [Game.RefusesGiving] of the creature
+		// to be inspired refuses before the bard pays, so a second bard
+		// keeps their use (rpg-project#1932).
 		//
 		// Departures, kept from the old code: it is not offered on saving
 		// throws, which RAW allows (inspired.go: "It does not yet fold on
@@ -213,7 +215,7 @@ func spellscreatureStatuses() []Status {
 			Name:          "inspired",
 			Title:         "Bardic Inspiration",
 			Detail:        "Holds a Bardic Inspiration die. After seeing your attack roll or ability check you may add it; the die is spent only when you take it.",
-			Again:         effects.Replace,
+			Again:         effects.Ignore,
 			Resources:     pools.Pool{"die": {Max: 1, Have: 1}},
 			EndsWhenEmpty: []string{"die"},
 			Ends:          append([]effects.Ending{{On: []effects.Subject{FightEnd}, Why: ReasonFightEnded}}, spellscreatureRests()...),
