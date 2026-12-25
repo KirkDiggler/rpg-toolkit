@@ -13,9 +13,9 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -23,6 +23,9 @@ import (
 // stored ref IS Inspired, all of it. A blob whose id is "inspired" under the
 // features type is a different noun. HoldsRef reads refs and loads nothing, so
 // the unregistered ref is not an error here, only a no.
+//
+// LEGACY SUBJECT: a stored ref's type is the conditions blob's shape; a
+// status is named by its id alone. It stands until the flip.
 func TestABlobNamedInspiredUnderAnotherTypeIsNotADie(t *testing.T) {
 	repo := &equipmentCharacters{byID: map[string]*character.Data{
 		"ally": {ID: "ally", Conditions: []json.RawMessage{
@@ -36,19 +39,21 @@ func TestABlobNamedInspiredUnderAnotherTypeIsNotADie(t *testing.T) {
 	require.False(t, held, "dnd5e:features:inspired is not dnd5e:conditions:inspired")
 }
 
-// TestAnInspiredBlobIsADie is the other half of the full-ref comparison: the
-// real condition's blob is found.
+// TestAnInspiredBlobIsADie is the other half: the real die is found. On
+// statuses it is the inspired status the ally's sheet holds, and the game
+// refuses a second in its own words.
 func TestAnInspiredBlobIsADie(t *testing.T) {
-	blob, err := conditions.NewInspiredCondition("ally", "bard", "").ToJSON()
-	require.NoError(t, err)
 	repo := &equipmentCharacters{byID: map[string]*character.Data{
-		"ally": {ID: "ally", Conditions: []json.RawMessage{blob}},
+		"ally": {ID: "ally", Statuses: []status.Data{inspiredStatus}},
 	}}
 	m := &Manager{characters: repo}
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
+	require.NoError(t, err)
 
-	_, held, err := m.holdsInspiration(context.Background(), "ally", nil)
+	why, held, err := m.holdsInspiration(context.Background(), "ally", game)
 	require.NoError(t, err)
 	require.True(t, held, refs.Conditions.Inspired().String())
+	require.Equal(t, legacyAlreadyInspired, why, "in the status's own words")
 }
 
 // inspirationAllies builds the candidate universe for a bard beside one ally,
@@ -103,6 +108,8 @@ func inspirationAllies(t *testing.T, repo CharacterRepository) ([]targetPrefligh
 // "they hold none", and an available row over it would let a second die land
 // on the first. Only ErrNoCharacter means "no sheet".
 func TestAnUnreadableAllySheetRefusesInspirationCandidates(t *testing.T) {
+	// LEGACY SUBJECT: an unparsable conditions blob is the legacy shape
+	// itself; it stands until the flip.
 	t.Run("stored conditions that do not parse", func(t *testing.T) {
 		// The blob must not parse: `{}` or `{"ref":null}` parses, compares
 		// unequal and answers no.

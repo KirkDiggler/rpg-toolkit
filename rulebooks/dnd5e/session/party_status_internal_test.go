@@ -6,6 +6,7 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -14,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // party_status_internal_test.go is SEVERAL RECEIVERS, ALL OR NOTHING
@@ -23,11 +25,14 @@ import (
 // earlier, by the verb's own sight (party_status_test.go); this pins the
 // give itself, so a later route that reaches it cannot keep half a line.
 
+// heldEntry is the hold as a site writes it.
+var heldEntry = json.RawMessage(`{"name":"Held","changes":[{"cannot":["move"]}],` +
+	`"maintenance":[{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"refused"}`)
+
 // heldGrant is the hold, given to who.
 func heldGrant(who encounter.MemberID) encounter.GrantedStatus {
 	return encounter.GrantedStatus{Member: who, Grant: encounter.StatusGrant{ID: "held", To: "party_in_sight",
-		Status: json.RawMessage(`{"name":"Held","changes":[{"cannot":["move"]}],` +
-			`"maintenance":[{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"refused"}`)}}
+		Status: heldEntry}}
 }
 
 // givingParty launches two fighters beside a cook on a plain store and opens
@@ -35,12 +40,13 @@ func heldGrant(who encounter.MemberID) encounter.GrantedStatus {
 func givingParty(t *testing.T) (*Manager, *strikeCharacters, *writeScope) {
 	t.Helper()
 	ctx := context.Background()
+	sessions := &strikeSessions{byID: map[string]*SessionData{}}
 	chars := &strikeCharacters{byID: map[string]*character.Data{
 		"alice": strikeFixtureFighter("alice"), "bob": strikeFixtureFighter("bob"),
 	}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
-		Sessions:   &strikeSessions{byID: map[string]*SessionData{}},
+		Sessions:   sessions,
 		Encounters: &strikeEncounters{byID: map[string]*encounter.EncounterData{}},
 		Characters: chars,
 	})
@@ -57,6 +63,10 @@ func givingParty(t *testing.T) (*Manager, *strikeCharacters, *writeScope) {
 		Party:    []sceneSeat{seatAt("alice", 2, 0), seatAt("bob", 3, 1)},
 		Monsters: []dungeonspec.MonsterPlacement{cook},
 	})
+	// Held is the world's, as a site writing it makes it, and every sheet is
+	// on its statuses.
+	mgr.worldStatuses = fixedWorldStatuses{"sess": {"held": heldEntry}}
+	onStatusesInternal(chars.byID, sessions, "sess")
 	scope, err := mgr.openForChange(ctx, "speak", "sess")
 	require.NoError(t, err)
 	return mgr, chars, scope
@@ -81,14 +91,6 @@ func TestEveryReceiverIsGivenItOnce(t *testing.T) {
 		[]encounter.GrantedStatus{heldGrant("alice"), heldGrant("bob")}))
 	require.Equal(t, saves+2, chars.saves, "alice's and bob's sheets, each saved once")
 	for _, who := range []string{"alice", "bob"} {
-		require.Contains(t, string(mustRaw(t, chars.byID[who].Conditions)), "Held", "%s holds it", who)
+		require.True(t, slices.ContainsFunc(chars.byID[who].Statuses, func(d status.Data) bool { return d.ID == "held" }), "%s holds it", who)
 	}
-}
-
-// mustRaw is a value's JSON.
-func mustRaw(t *testing.T, v any) []byte {
-	t.Helper()
-	raw, err := json.Marshal(v)
-	require.NoError(t, err)
-	return raw
 }

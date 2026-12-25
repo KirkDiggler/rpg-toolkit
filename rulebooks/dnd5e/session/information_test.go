@@ -353,12 +353,8 @@ func TestReactWindowKeepsOfferAndOptionProseAcrossReload(t *testing.T) {
 	s.SetT(t)
 	s.scene(s.tempestSheet(), 1, 15, 2, 1, 4, 5)
 	ctx := context.Background()
-	monsterTurn := func() {
-		var err error
-		s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
-		require.NoError(t, err)
-	}
-	monsterTurn()
+	s.onStatusesDriven(reachlessAttacker{})
+	require.True(t, heldOf(t, s.mgr, "sess", "cleric").Statuses, "precondition: the cleric is read from her statuses")
 	_, err := s.mgr.EndTurn(ctx, &session.EndTurnInput{Session: "sess", Member: "cleric", DeclarationID: currentEndTurnID(t, s.mgr, "sess", "cleric")})
 	require.NoError(t, err)
 
@@ -374,7 +370,7 @@ func TestReactWindowKeepsOfferAndOptionProseAcrossReload(t *testing.T) {
 		require.NotEmpty(t, option.Description, "the offering feature describes %s", option.ID)
 	}
 
-	s.reloadHealingScene()
+	s.reloadOnStatuses(session.Pass{})
 	after := reactRow()
 	require.Equal(t, before.ID, after.ID)
 	require.Equal(t, before.Information, after.Information)

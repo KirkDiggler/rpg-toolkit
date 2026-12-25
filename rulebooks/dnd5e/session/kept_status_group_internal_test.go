@@ -38,6 +38,9 @@ func TestKeptReviewSheetlessGiverPreservesFirstRulesRefusal(t *testing.T) {
 			g := heldGrant("alice")
 			g.Grant.Status = json.RawMessage(`{"name":"Held","kept_by":"giver","changes":[{"advantage":"saves"}],` +
 				`"maintenance":[{"ends_on":"run"}],"when_given":[{"heal":2}],"again":"refused"}`)
+			// This Held is the world's, as a site writing it makes it.
+			mgr.worldStatuses = fixedWorldStatuses{"sess": {"held": g.Grant.Status}}
+			scope.forgetGame()
 			roster, err := scope.enc.Members()
 			require.NoError(t, err)
 			before := chars.saves
@@ -48,7 +51,7 @@ func TestKeptReviewSheetlessGiverPreservesFirstRulesRefusal(t *testing.T) {
 				require.NotErrorIs(t, refusal, ErrNoSheet, "the resolver checks healing before keeper binding on the single-member road")
 			} else {
 				require.ErrorIs(t, refusal, ErrNoSheet)
-				require.ErrorContains(t, refusal, `giver "hall", who has no sheet to keep it on`)
+				require.ErrorContains(t, refusal, `kept by "hall", who has no sheet here`, "the rules' own words")
 			}
 			require.Equal(t, before, chars.saves)
 		})
