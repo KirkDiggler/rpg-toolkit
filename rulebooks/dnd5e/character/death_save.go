@@ -91,7 +91,9 @@ const (
 // its dependency is malformed.
 type MakeDeathSaveInput struct {
 	// Roller rolls the d20 here, with the contributions the character's
-	// held conditions select.
+	// held conditions select. A character holding statuses (and no
+	// condition) is refused a Roller: nothing here hears a status, so its
+	// save must come Thrown.
 	Roller dice.Roller
 	// Thrown is the death save already thrown through the host's save
 	// hearing (the courier: the character's statuses' Bless and Bane on
@@ -190,6 +192,10 @@ func (c *Character) MakeDeathSave(
 		Thrown:    input.Thrown,
 	}
 	if input.Thrown == nil {
+		if _, reads, _ := c.statusLimits(); reads {
+			return nil, rpgerr.New(rpgerr.CodeInvalidArgument,
+				"a character holding statuses makes its death save thrown: its statuses are heard by the host that throws it")
+		}
 		contributions, err := c.DescribeRollContributions(&dnd5eEvents.DescribeRollContributionsInput{
 			Kind: dnd5eEvents.RollKindSavingThrow,
 		})

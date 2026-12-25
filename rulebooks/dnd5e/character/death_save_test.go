@@ -18,6 +18,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 func TestMakeDeathSaveReportsAuthoritativeOutcomes(t *testing.T) {
@@ -634,4 +635,23 @@ func TestMakeDeathSaveReadsAThrownSave(t *testing.T) {
 		require.Equal(t, tc.total, out.Calculation.Total)
 		require.False(t, CanMakeDeathSave(char), "the turn's death save is spent")
 	}
+}
+
+// A character holding statuses is refused a rolled death save, since nothing
+// here hears a status; a thrown one is read.
+func TestADeathSaveOfAStatusHolderMustBeThrown(t *testing.T) {
+	char := dyingCharacterForTurn(t, nil)
+	char.statuses = []status.Data{{ID: "blessed"}}
+	markSaved(char)
+	roller := &countingDeathSaveRoller{value: 10}
+	out, err := char.MakeDeathSave(context.Background(), &MakeDeathSaveInput{Roller: roller})
+	require.Error(t, err)
+	require.Nil(t, out)
+	require.Equal(t, rpgerr.CodeInvalidArgument, rpgerr.GetCode(err))
+	require.Zero(t, roller.calls)
+	require.False(t, char.IsDirty())
+
+	out, err = char.MakeDeathSave(context.Background(), &MakeDeathSaveInput{Thrown: thrownDeathSave(10)})
+	require.NoError(t, err)
+	require.Equal(t, DeathSaveOutcomeFailure, out.Outcome)
 }
