@@ -313,11 +313,11 @@ func projectArmorClass(
 // nobody can act with, and it is returned rather than flattened into "no
 // attack".
 //
-// Two offers for one swing are [ErrConflictingOffers]: the player owes a pick,
-// which is a different repair from a broken loadout. Anything else the
-// assembly refuses is [ErrBadAttack], the finer word for a weapon that will not
-// compile, where the coarser ErrBadParticipant would report the whole
-// character as corrupt.
+// Anything the assembly refuses is [ErrBadAttack], the finer word for a
+// weapon that will not compile, where the coarser ErrBadParticipant would
+// report the whole character as corrupt. Competing offers for one swing are
+// not the assembly's: the statuses answer them ([status.ErrUseConflict],
+// [wieldAll]).
 func factsOf(ch *character.Character) (CharacterFacts, []combatActions.Definition, []character.InventorySlot, error) {
 	facts := CharacterFacts{
 		ID:               ch.GetID(),
@@ -338,10 +338,6 @@ func factsOf(ch *character.Character) (CharacterFacts, []combatActions.Definitio
 	for _, slot := range slots {
 		definition, err := character.AssembleAttack(ch, &character.AssembleAttackInput{Slot: slot})
 		if err != nil {
-			if errors.Is(err, character.ErrConflictingOffers) {
-				return facts, nil, nil, fmt.Errorf("%w: %s: %w", ErrConflictingOffers, slot, err)
-			}
-
 			return facts, nil, nil, fmt.Errorf("%w: %s: %v", ErrBadAttack, slot, err)
 		}
 		actions = append(actions, definition)

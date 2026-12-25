@@ -270,14 +270,14 @@ func payForEquip(
 }
 
 // applyEquip applies the change through the rulebook's own equip verbs.
+//
+// An unequip refuses nothing; only an equip is refused ([ErrBadEquip]).
 func applyEquip(ch *character.Character, in *EquipInput) error {
-	var err error
 	if in.ItemID == "" {
-		err = ch.UnequipItem(in.Slot)
-	} else {
-		err = ch.EquipItem(in.Slot, in.ItemID)
+		ch.UnequipItem(in.Slot) //nolint:errcheck // refuses nothing; its error return is going
+		return nil
 	}
-	if err != nil {
+	if err := ch.EquipItem(in.Slot, in.ItemID); err != nil {
 		return fmt.Errorf("%w: %q: %w", ErrBadEquip, ch.GetID(), err)
 	}
 	return nil

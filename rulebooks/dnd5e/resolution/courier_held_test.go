@@ -139,13 +139,14 @@ func (s *CourierHeldTestSuite) TestNoGameIsRefusedWhenStatusesAreHeld() {
 }
 
 // TestACallWithAConditionBlobIsRefused: a sheet that still holds a
-// condition blob is refused ([ErrLegacyHeld]), naming the holder and the
+// condition blob is refused by the root's strict load
+// ([character.ErrHoldsCondition]), naming the holder and the
 // blob's ref.
 func (s *CourierHeldTestSuite) TestACallWithAConditionBlobIsRefused() {
 	legacy := s.hero()
 	legacy.Conditions = []json.RawMessage{legacyBlob(refs.Conditions.SneakAttack())}
 	_, err := s.resolve(&heldProbe{}, s.game, Participant{Character: legacy})
-	s.Require().ErrorIs(err, ErrLegacyHeld)
+	s.Require().ErrorIs(err, character.ErrHoldsCondition, "the root's strict load refuses it first")
 	s.ErrorContains(err, heroID)
 	s.ErrorContains(err, refs.Conditions.SneakAttack().String())
 }

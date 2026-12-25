@@ -81,9 +81,7 @@ func (s *LongRestTestSuite) TestMalformedPersistedEffectIsRefusedStrictly() {
 
 	out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: data})
 
-	s.Require().Error(err)
-	s.Require().Contains(err.Error(), "condition")
-	s.Require().Contains(err.Error(), "raging")
+	s.Require().ErrorIs(err, character.ErrHoldsCondition, "a sheet holds statuses, not conditions")
 	s.Require().Nil(out)
 }
 
@@ -267,7 +265,7 @@ func (s *LongRestTestSuite) TestHeldSurfaceTeardownErrorRefusesAnOtherwiseSucces
 func (s *LongRestTestSuite) TestHeldSurfaceAttachErrorLeavesNoRegistrations() {
 	attachErr := errors.New("subscription refused")
 	bus := newLongRestFaultBus()
-	bus.failSubscribeAt = 5 // two transport subscriptions, then a partial keeper
+	bus.failSubscribeAt = 2 // the keeper's first subscription lands, its second is refused
 	bus.subscribeErr = attachErr
 	surf := newSurface(bus)
 
@@ -275,7 +273,7 @@ func (s *LongRestTestSuite) TestHeldSurfaceAttachErrorLeavesNoRegistrations() {
 
 	s.Require().ErrorIs(err, attachErr)
 	s.Require().Nil(out)
-	s.Require().NotEmpty(surf.registrations(), "two keeper registrations landed before refusal")
+	s.Require().NotEmpty(surf.registrations(), "the keeper's first registration landed before refusal")
 	s.Require().Empty(bus.active, "attach rollback and surface teardown leave nothing registered")
 	s.assertNoUnarmoredDefense(bus)
 }

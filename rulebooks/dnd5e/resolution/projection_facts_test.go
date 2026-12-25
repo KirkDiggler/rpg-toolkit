@@ -153,5 +153,5 @@ func (s *ProjectionTestSuite) TestTheFactsDoNotOutliveAnUnreadableCondition() {
 	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
 	s.Require().Error(err)
 	s.Require().Nil(out, "no half a projection: no facts without the fold")
-	s.Require().Contains(err.Error(), "nonsense")
+	s.Require().ErrorIs(err, character.ErrHoldsCondition)
 }

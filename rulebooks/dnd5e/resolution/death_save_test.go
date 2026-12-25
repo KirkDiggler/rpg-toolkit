@@ -223,9 +223,7 @@ func TestDeathSaveReadsPersistedEffectsStrictly(t *testing.T) {
 
 	out, err := DeathSave(context.Background(), &DeathSaveInput{Game: rulebookGame(), Character: input, Roller: roller})
 
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "condition")
-	require.Contains(t, err.Error(), "prone")
+	require.ErrorIs(t, err, character.ErrHoldsCondition, "a sheet holds statuses, not conditions")
 	require.Nil(t, out)
 	require.Zero(t, roller.calls)
 }
@@ -312,7 +310,7 @@ func TestDeathSaveTeardownFailureRefusesAnOtherwiseSuccessfulResult(t *testing.T
 func TestDeathSaveAttachFailureRollsBackAndTearsDown(t *testing.T) {
 	attachErr := errors.New("death save subscription refused")
 	bus := newLongRestFaultBus()
-	bus.failSubscribeAt = 5 // two transport subscriptions, then a partial keeper
+	bus.failSubscribeAt = 2 // the keeper's first subscription lands, its second is refused
 	bus.subscribeErr = attachErr
 	surf := newSurface(bus)
 	roller := &deathSaveRoller{value: 10}

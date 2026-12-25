@@ -243,7 +243,8 @@ func (s *ProjectionTestSuite) world() encounter.EncounterData {
 // answer — rpg-api fills every armour class it returns from it and stores none
 // (rpg-project#538) — so a dropped condition there is a wrong number reported
 // as the whole one (rpg-api#1078 review).
-// Both entries now refuse the same record, and both name the blob.
+// Both entries now refuse the same record, as the root's strict load does
+// ([character.ErrHoldsCondition]).
 func (s *ProjectionTestSuite) TestTheProjectionRefusesWhatResolveRefuses() {
 	unreadable := func() *character.Data {
 		record := s.barbarian(s.unarmoredDefense())
@@ -256,7 +257,7 @@ func (s *ProjectionTestSuite) TestTheProjectionRefusesWhatResolveRefuses() {
 	})
 	s.Require().Error(err, "a projection whose answer is written back refuses what it cannot read")
 	s.Require().Nil(out)
-	s.Require().Contains(err.Error(), "nonsense", "and names the blob it could not read")
+	s.Require().ErrorIs(err, character.ErrHoldsCondition, "a sheet holds statuses, not conditions")
 
 	_, err = Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
@@ -276,8 +277,7 @@ func (s *ProjectionTestSuite) TestTheProjectionRefusesWhatResolveRefuses() {
 	})
 	s.Require().Error(err,
 		"a write entry refuses rather than handing back a sheet with a condition deleted")
-	s.Require().Contains(err.Error(), "nonsense",
-		"and names the blob it could not read")
+	s.Require().ErrorIs(err, character.ErrHoldsCondition, "the same refusal")
 }
 
 // TestTheDefaultAttachRefuses pins the shape Kirk asked for on #1289: the
@@ -304,7 +304,7 @@ func (s *ProjectionTestSuite) TestTheDefaultAttachRefuses() {
 	s.Require().Error(err,
 		"an attach that was asked for nothing gets the policy that cannot delete a condition")
 	s.Require().Nil(cast)
-	s.Require().Contains(err.Error(), "nonsense", "and names the blob it refused")
+	s.Require().ErrorIs(err, character.ErrHoldsCondition, "a sheet holds statuses, not conditions")
 
 	s.Require().NoError(surf.teardown(s.ctx))
 }
