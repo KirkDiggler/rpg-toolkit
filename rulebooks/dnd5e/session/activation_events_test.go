@@ -79,6 +79,7 @@ func launchActivationEventScene(
 
 	ctx := context.Background()
 	launchScene(t, mgr, sc)
+	lookAgainLive(t, mgr, es.characters, es.sessions, "sess")
 	lookAgainOnStatuses(t, mgr, es.characters, es.sessions, "sess")
 	require.True(t, heldOf(t, mgr, "sess", alice.ID).Statuses, "precondition: %s is read from their statuses", alice.ID)
 
@@ -346,7 +347,7 @@ func TestActivationRecordFailureReportsTheDurableSheetAndDropsTheEncounterScope(
 	innerCharacters := newFakeCharacters(alice)
 	standingErr := errors.New("standing unavailable after character save")
 	characters := &failAfterCharacterSave{inner: innerCharacters, err: standingErr}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions,
 		Encounters: encounters, Characters: characters,
 	})
@@ -363,6 +364,7 @@ func TestActivationRecordFailureReportsTheDurableSheetAndDropsTheEncounterScope(
 	}
 	ctx := context.Background()
 	launchScene(t, mgr, sc)
+	lookAgainLive(t, mgr, characters.inner, sessions, "sess")
 
 	id := activationSelector(t, mgr, "alice", refs.Features.Rage().String())
 	characters.armed = true
@@ -391,7 +393,7 @@ func TestActivationRecordFailureReportsTheDurableSheetAndDropsTheEncounterScope(
 		"the activated/result beats existed only in the discarded write scope")
 	// The durable sheet is read through a manager over the store as saved:
 	// the configured one refuses reads after the write by design.
-	reader, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	reader, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions,
 		Encounters: encounters, Characters: innerCharacters,
 	})
@@ -423,7 +425,7 @@ func TestActivationDissolveReportsNestedBoundarySaveFailure(t *testing.T) {
 		err:            errors.Join(boundaryStoreUnavailable, boundaryWriteRefused),
 	}
 	stream := &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions,
 		Encounters: encounters, Characters: characters,
 	})
@@ -432,6 +434,7 @@ func TestActivationDissolveReportsNestedBoundarySaveFailure(t *testing.T) {
 	sc := cryptWorld()
 	sc.Monsters = append(sc.Monsters, monsterAt("skeleton", refs.Monsters.Skeleton().String(), 2, 1))
 	launchScene(t, mgr, sc)
+	lookAgainLive(t, mgr, characters.fakeCharacters, sessions, "sess")
 	for i := range sessions.byID["sess"].NPCs {
 		if sessions.byID["sess"].NPCs[i].ID == "skeleton" {
 			sessions.byID["sess"].NPCs[i].HitPoints = 0
