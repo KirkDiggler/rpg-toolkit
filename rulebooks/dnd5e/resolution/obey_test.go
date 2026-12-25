@@ -150,8 +150,9 @@ func (s *ObeyTestSuite) lyingDown(fixtures *ContestDamageTestSuite) *character.D
 }
 
 // A creature already on the floor is not knocked down twice: grovel goes
-// through the same publish every condition goes through, so it inherits the
-// same-ref replacement rather than restating it.
+// through the same giving every status goes through, so it inherits the
+// replacement rather than restating it — the old Prone told removed by its
+// name, for "replaced", before the new one lands.
 func (s *ObeyTestSuite) TestGrovellingWhileAlreadyProneLeavesOneProne() {
 	fixtures := s.fixtures()
 	out, err := Obey(s.ctx, &ObeyInput{
@@ -161,6 +162,14 @@ func (s *ObeyTestSuite) TestGrovellingWhileAlreadyProneLeavesOneProne() {
 	})
 	s.Require().NoError(err)
 
+	s.Equal([]ImposedEffectKind{ImposedConditionRemoved, ImposedCondition}, kindsOf(out.Effects),
+		"the one they were carrying comes off before the new one lands")
+	removed := out.Effects[0]
+	s.Require().NotNil(removed.Ref)
+	s.Equal(status.RefOf("prone").String(), removed.Ref.String())
+	s.Equal("Prone", removed.Name, "the removal names the status by its title")
+	s.Equal(ConditionReplacedReason, removed.Reason, "and says it was replaced")
+	s.Equal(heroID, removed.RecipientID)
 	s.Equal(1, s.countProne(fixtures.sheet(out.Resolved, heroID).Statuses))
 }
 
