@@ -5,9 +5,6 @@
 package events
 
 import (
-	"context"
-	"encoding/json"
-
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/core/resources"
@@ -17,77 +14,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 )
-
-// ConditionSource identifies where a condition originated
-type ConditionSource string
-
-const (
-	// ConditionSourceClass indicates condition from class choice (e.g., fighting style)
-	ConditionSourceClass ConditionSource = "class"
-	// ConditionSourceFeature indicates condition from feature activation (e.g., rage)
-	ConditionSourceFeature ConditionSource = "feature"
-	// ConditionSourceCombatAbility indicates condition from a universal combat
-	// ability activation (e.g., Dodge, Hide, Help)
-	ConditionSourceCombatAbility ConditionSource = "combat_ability"
-	// ConditionSourceDamage indicates a condition applied as a direct
-	// consequence of taking damage (e.g., Unconscious at 0 HP) rather than
-	// an actor's own ability activation.
-	ConditionSourceDamage ConditionSource = "damage"
-	// ConditionSourceSpell indicates a condition delivered by a cast: True
-	// Strike's advantage on the caster, Vicious Mockery's rider on whoever
-	// failed the save.
-	//
-	// A KIND, and the condition still names WHICH spell. Every arm here says
-	// what sort of thing applied the condition, and the spell that did it is
-	// carried by the condition's own source ref — the same split raging makes
-	// between "a feature applied this" and "the feature was Rage". Without
-	// this arm a cast either left the field unset or borrowed
-	// [ConditionSourceFeature], and a cantrip is not a feature activation.
-	ConditionSourceSpell ConditionSource = "spell"
-	// ConditionSourceSite indicates a status the site's content gave: an
-	// author wrote it, and a line's answer or another authored consequence
-	// delivered it (well fed after helping the cook). A KIND, like the others:
-	// the content that wrote it is the condition's origin ref, and who gave it
-	// is the origin's entity.
-	ConditionSourceSite ConditionSource = "site"
-)
-
-// ConditionBehavior represents the behavior of an active condition.
-// Conditions subscribe to events to modify game mechanics.
-type ConditionBehavior interface {
-	// Ref returns the canonical ref this condition names itself by — the same
-	// ref its ToJSON embeds and its loader routes on (rpg-toolkit#971). A live
-	// condition can now name itself honestly, so a composition never has to
-	// serialize it back to JSON to recover the pairing. Must never return nil.
-	Ref() *core.Ref
-
-	// IsApplied returns true if this condition is currently applied.
-	// Note: Some conditions may allow stacking (multiple applies), others may not.
-	IsApplied() bool
-
-	// Apply subscribes this condition to relevant events on the bus
-	Apply(ctx context.Context, bus events.EventBus) error
-
-	// Remove unsubscribes this condition from events
-	Remove(ctx context.Context, bus events.EventBus) error
-
-	// ToJSON converts the condition to JSON for persistence
-	ToJSON() (json.RawMessage, error)
-}
-
-// ConditionOrigin identifies the granting content and the entity that supplied
-// it. EntityID may be a character or item instance; it is provenance, not the
-// recipient or a source-qualified stacking address.
-type ConditionOrigin struct {
-	Ref      core.Ref `json:"ref"`
-	EntityID string   `json:"entity_id"`
-}
-
-// ConditionOriginProvider exposes a condition's immutable granting origin,
-// independently of its stacking identity.
-type ConditionOriginProvider interface {
-	ConditionOrigin() ConditionOrigin
-}
 
 // =============================================================================
 // Damage Source Types
@@ -604,26 +530,6 @@ type HealingAppliedEvent struct {
 	Calculation *RollCalculation // Deep clone of the received calculation, when the request carried one
 }
 
-// ConditionAppliedEvent is published when a condition is applied to an entity
-type ConditionAppliedEvent struct {
-	// ApplicationID tags actual shared delivery, including an adopted payload
-	// whose current codec has no backlink. Unlinked independent delivery leaves it empty.
-	ApplicationID string
-	Target        core.Entity       // Entity receiving the condition
-	Source        ConditionSource   // What caused this condition
-	Condition     ConditionBehavior // The condition behavior to apply
-}
-
-// ConditionGivenEvent says a giving was carried out but nothing new was put on
-// the sheet, unlike [ConditionAppliedEvent], which says a condition was put on
-// a sheet. Whoever carries out the giving publishes this event if it applies
-// no condition, or publishes ConditionAppliedEvent for an attachment, never
-// both for the same giving. An ignored giving publishes neither.
-type ConditionGivenEvent struct {
-	MemberID    string // the recipient of the giving
-	ConditionID string // the bare authored status id or rulebook condition ref id
-}
-
 // AttackEvent is published when a character makes an attack (before rolls)
 type AttackEvent struct {
 	AttackerID string // ID of the attacking character
@@ -987,12 +893,6 @@ var (
 
 	// HealingAppliedTopic provides typed pub/sub for actual post-clamp healing facts
 	HealingAppliedTopic = events.DefineTypedTopic[HealingAppliedEvent]("dnd5e.combat.healing.applied")
-
-	// ConditionAppliedTopic provides typed pub/sub for condition applied events
-	ConditionAppliedTopic = events.DefineTypedTopic[ConditionAppliedEvent]("dnd5e.condition.applied")
-
-	// ConditionGivenTopic carries givings that apply no condition.
-	ConditionGivenTopic = events.DefineTypedTopic[ConditionGivenEvent]("dnd5e.condition.given")
 
 	// AttackTopic provides typed pub/sub for attack events
 	AttackTopic = events.DefineTypedTopic[AttackEvent]("dnd5e.combat.attack")

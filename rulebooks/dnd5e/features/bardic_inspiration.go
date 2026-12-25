@@ -30,11 +30,10 @@ const BardicInspirationDie = "1d6"
 //
 // # It grants across entities, and it is the second thing that does
 //
-// Help is the first (combatabilities/help.go): the ability publishes a
-// ConditionAppliedEvent naming a target OTHER than the activator, and the
-// recipient's own SheetKeeper is what applies it. This takes the same path,
-// which is why it needs no new machinery to put a condition on somebody else's
-// sheet.
+// Help is the first (combatabilities/help.go): the use returns a status given
+// to a target OTHER than the activator, and whoever holds the game's statuses
+// puts it on that creature. This takes the same path, which is why it needs
+// no new machinery to give somebody else a status.
 //
 // # What it does not do is decide whether the ally is reachable
 //

@@ -11,7 +11,6 @@ import (
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 )
@@ -21,21 +20,12 @@ type BardicInspirationTestSuite struct {
 	ctx     context.Context
 	bus     events.EventBus
 	feature *BardicInspiration
-	applied []dnd5eEvents.ConditionAppliedEvent
 }
 
 func (s *BardicInspirationTestSuite) SetupTest() {
 	s.ctx = context.Background()
 	s.bus = events.NewEventBus()
 	s.feature = NewBardicInspiration()
-	s.applied = nil
-
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-		func(_ context.Context, event dnd5eEvents.ConditionAppliedEvent) error {
-			s.applied = append(s.applied, event)
-			return nil
-		})
-	s.Require().NoError(err)
 }
 
 func (s *BardicInspirationTestSuite) bard(uses int) *StubEntity {
@@ -69,7 +59,6 @@ func (s *BardicInspirationTestSuite) TestGrantSpendsAUseAndPublishesTheDie() {
 	s.Nil(gives.Condition, "it gives no condition")
 	s.Require().NotNil(gives.Status)
 	s.Equal("inspired", gives.Status.ID)
-	s.Empty(s.applied, "no condition is published")
 }
 
 // TestRefuseSelf is RAW's "a creature other than yourself", and it must refuse
@@ -83,7 +72,6 @@ func (s *BardicInspirationTestSuite) TestRefuseSelf() {
 	s.Require().Error(err)
 	s.Nil(gives, "a refused grant gives nothing")
 	s.Equal(2, owner.resources[resources.Inspiration], "nothing spent on a refused grant")
-	s.Empty(s.applied)
 }
 
 // TestRefuseEmptyPool: an empty pool is refused before anything moves, and the
@@ -96,7 +84,6 @@ func (s *BardicInspirationTestSuite) TestRefuseEmptyPool() {
 
 	err := s.feature.Activate(s.ctx, owner, FeatureInput{Bus: s.bus, Target: ally})
 	s.Require().Error(err)
-	s.Empty(s.applied)
 }
 
 // TestCanActivateSaysNothingAboutTheTarget pins the reason CanActivate does not

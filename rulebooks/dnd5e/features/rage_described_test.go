@@ -17,7 +17,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -140,11 +139,6 @@ func (s *RageDescribedSuite) TestNoChargeLeftStillGetsADescriptionAndTheGateRefu
 
 func (s *RageDescribedSuite) TestUsedFromItsDescriptionCostsACharge() {
 	owner := newStubEntityWithRage("barbarian-1", 3)
-	published := 0
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-		func(context.Context, dnd5eEvents.ConditionAppliedEvent) error { published++; return nil })
-	s.Require().NoError(err)
-
 	given, err := useRageFromItsDescription(s.ctx, s.T(), s.rage, owner, s.bus)
 
 	s.Require().NoError(err)
@@ -152,7 +146,6 @@ func (s *RageDescribedSuite) TestUsedFromItsDescriptionCostsACharge() {
 	s.Equal("raging", given.ID)
 	s.Equal(map[string]any{"damage_bonus": 2}, given.With,
 		"the bonus is the table's at her level; no class level is saved")
-	s.Zero(published, "Rage gives no condition")
 }
 
 func (s *RageDescribedSuite) TestAtLevel20SheRagesAndNoChargeExistsOrIsSpent() {
@@ -167,15 +160,9 @@ func (s *RageDescribedSuite) TestAtLevel20SheRagesAndNoChargeExistsOrIsSpent() {
 
 func (s *RageDescribedSuite) TestTheFeaturesOwnCodeRefusesAndTouchesNothing() {
 	owner := newStubEntityWithRage("barbarian-1", 3)
-	published := 0
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-		func(context.Context, dnd5eEvents.ConditionAppliedEvent) error { published++; return nil })
-	s.Require().NoError(err)
-
-	err = s.rage.Activate(s.ctx, owner, FeatureInput{Bus: s.bus})
+	err := s.rage.Activate(s.ctx, owner, FeatureInput{Bus: s.bus})
 
 	s.Require().Error(err)
 	s.True(errors.Is(err, ErrUsedFromItsDescription), "got %v", err)
 	s.Equal(3, owner.resources[resources.RageCharges], "the refusal spends nothing")
-	s.Zero(published, "the refusal applies no status")
 }

@@ -21,7 +21,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -61,7 +60,6 @@ type mockFighterCharacter struct {
 	hitPoints        int
 	maxHitPoints     int
 	armorClass       int
-	conditions       []dnd5eEvents.ConditionBehavior
 
 	// hasShield and reactions are what Protection reads off this sheet,
 	// through the cast, in place of the owner handle it used to be given.
@@ -100,16 +98,15 @@ func (m *mockFighterCharacter) ClassLevel(class classes.Class) int {
 	}
 	return 0
 }
-func (m *mockFighterCharacter) AbilityScores() shared.AbilityScores            { return m.abilityScores }
-func (m *mockFighterCharacter) ProficiencyBonus() int                          { return m.proficiencyBonus }
-func (m *mockFighterCharacter) GetHitPoints() int                              { return m.hitPoints }
-func (m *mockFighterCharacter) GetMaxHitPoints() int                           { return m.maxHitPoints }
-func (m *mockFighterCharacter) AC() int                                        { return m.armorClass }
-func (m *mockFighterCharacter) IsDirty() bool                                  { return false }
-func (m *mockFighterCharacter) PassivePerception() int                         { return 10 }
-func (m *mockFighterCharacter) GetConditions() []dnd5eEvents.ConditionBehavior { return m.conditions }
-func (m *mockFighterCharacter) HasShieldEquipped() bool                        { return m.hasShield }
-func (m *mockFighterCharacter) CanReact() bool                                 { return m.reactions > 0 }
+func (m *mockFighterCharacter) AbilityScores() shared.AbilityScores { return m.abilityScores }
+func (m *mockFighterCharacter) ProficiencyBonus() int               { return m.proficiencyBonus }
+func (m *mockFighterCharacter) GetHitPoints() int                   { return m.hitPoints }
+func (m *mockFighterCharacter) GetMaxHitPoints() int                { return m.maxHitPoints }
+func (m *mockFighterCharacter) AC() int                             { return m.armorClass }
+func (m *mockFighterCharacter) IsDirty() bool                       { return false }
+func (m *mockFighterCharacter) PassivePerception() int              { return 10 }
+func (m *mockFighterCharacter) HasShieldEquipped() bool             { return m.hasShield }
+func (m *mockFighterCharacter) CanReact() bool                      { return m.reactions > 0 }
 
 func (m *mockFighterCharacter) ApplyDamage(_ context.Context, input *combat.ApplyDamageInput) *combat.ApplyDamageResult {
 	if input == nil {
@@ -184,8 +181,7 @@ func (s *FighterEncounterSuite) createLevel1Fighter() *mockFighterCharacter {
 			abilities.STR: 16, abilities.DEX: 14, abilities.CON: 14,
 			abilities.INT: 10, abilities.WIS: 12, abilities.CHA: 10,
 		},
-		conditions: []dnd5eEvents.ConditionBehavior{},
-		pool:       map[coreResources.ResourceKey]int{resources.SecondWind: 1},
+		pool: map[coreResources.ResourceKey]int{resources.SecondWind: 1},
 	}
 }
 

@@ -132,8 +132,6 @@ func (s *DodgeAbilityTestSuite) TestActivate_PublishesDodgeActivatedEvent() {
 // condition. What dodging does is the status's (status
 // StandardConditionsSuite TestDodging*).
 func (s *DodgeAbilityTestSuite) TestActivate_PublishesDodgingCondition() {
-	captured := captureConditionApplied(s.T(), s.ctx, s.bus)
-
 	gives, err := s.dodge.ActivateGiving(s.ctx, s.owner, combatabilities.CombatAbilityInput{
 		ActionEconomy: s.actionEconomy,
 		Bus:           s.bus,
@@ -145,7 +143,6 @@ func (s *DodgeAbilityTestSuite) TestActivate_PublishesDodgingCondition() {
 	s.Nil(gives.Condition, "it gives no condition")
 	s.Require().NotNil(gives.Status)
 	s.Equal("dodging", gives.Status.ID)
-	s.Empty(*captured, "no condition is published")
 }
 
 // A Dodge refused for want of an action gives nothing.

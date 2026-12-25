@@ -11,7 +11,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -25,10 +24,9 @@ type RageTestSuite struct {
 
 // StubEntity implements core.Entity and coreResources.ResourceAccessor for testing
 type StubEntity struct {
-	id         string
-	resources  map[coreResources.ResourceKey]int
-	conditions []dnd5eEvents.ConditionBehavior
-	statuses   []status.Data
+	id        string
+	resources map[coreResources.ResourceKey]int
+	statuses  []status.Data
 	// levels answers the named class-level question; a class it does not
 	// name holds zero levels.
 	levels map[classes.Class]int
@@ -36,9 +34,6 @@ type StubEntity struct {
 
 // ClassLevel answers from the stub's level record.
 func (m *StubEntity) ClassLevel(class classes.Class) int { return m.levels[class] }
-
-// GetConditions reports the stub's own held conditions.
-func (m *StubEntity) GetConditions() []dnd5eEvents.ConditionBehavior { return m.conditions }
 
 // Statuses reports the stub's own held statuses.
 func (m *StubEntity) Statuses() []status.Data { return m.statuses }
@@ -190,15 +185,10 @@ func (s *RageTestSuite) TestRageRefusedWhileAlreadyRaging() {
 		s.Equal(rpgerr.CodeConflictingState, rpgerr.GetCode(err), "level %d", level)
 		s.Contains(err.Error(), "already raging")
 
-		published := 0
-		_, subErr := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-			func(context.Context, dnd5eEvents.ConditionAppliedEvent) error { published++; return nil })
-		s.Require().NoError(subErr)
 		_, useErr := useRageFromItsDescription(s.ctx, s.T(), rage, owner, s.bus)
 		s.Require().Error(useErr)
 		s.Contains(useErr.Error(), "already raging")
 		s.Equal(chargesBefore, owner.resources[resources.RageCharges], "a refused rage spends no charge")
-		s.Zero(published, "a refused rage applies no condition")
 	}
 }
 

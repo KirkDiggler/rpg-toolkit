@@ -9,7 +9,6 @@ import (
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -71,9 +70,6 @@ func (m *mockCharacter) ClassLevel(class classes.Class) int {
 
 func (m *mockCharacter) GetID() string            { return m.id }
 func (m *mockCharacter) GetType() core.EntityType { return "character" }
-
-// GetConditions reports what the character holds: nothing, so Rage may start.
-func (m *mockCharacter) GetConditions() []dnd5eEvents.ConditionBehavior { return nil }
 
 // Statuses reports what the character holds: nothing, so Rage may start.
 func (m *mockCharacter) Statuses() []status.Data { return nil }

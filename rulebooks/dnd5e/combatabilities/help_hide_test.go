@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -35,29 +34,9 @@ func (f *fakeStealthOwner) GetSkillModifier(skill skills.Skill) int {
 	return f.skillModifiers[skill]
 }
 
-// captureConditionApplied subscribes to ConditionAppliedTopic and returns a
-// pointer to the growing slice of captured events — the caller reads
-// (*captured) after the action under test runs. A bare returned pointer
-// would snapshot the pre-publish nil value; the slice-pointer indirection
-// mirrors the encounter package's subscribeConditions helper.
-func captureConditionApplied(
-	t *testing.T, ctx context.Context, bus events.EventBus,
-) *[]dnd5eEvents.ConditionAppliedEvent {
-	t.Helper()
-	captured := &[]dnd5eEvents.ConditionAppliedEvent{}
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(bus).Subscribe(ctx,
-		func(_ context.Context, e dnd5eEvents.ConditionAppliedEvent) error {
-			*captured = append(*captured, e)
-			return nil
-		})
-	require.NoError(t, err, "subscribe to ConditionAppliedTopic should not fail")
-	return captured
-}
-
 // HelpAbilityTestSuite covers the Help combat ability: it consumes the
 // standard action, publishes HelpActivatedEvent with the target ally's id,
-// and applies HelpedCondition to the ally via a cross-entity
-// ConditionAppliedEvent (target-threading, rpg-toolkit#716).
+// and gives the ally helped (target-threading, rpg-toolkit#716).
 type HelpAbilityTestSuite struct {
 	suite.Suite
 	ctx           context.Context
@@ -146,8 +125,6 @@ func (s *HelpAbilityTestSuite) TestActivate_ConsumesActionAndPublishes() {
 // creature, the helper its giver (filled by whoever gives it). It publishes
 // no condition.
 func (s *HelpAbilityTestSuite) TestActivate_AppliesHelpedConditionToAlly() {
-	captured := captureConditionApplied(s.T(), s.ctx, s.bus)
-
 	gives, err := s.help.ActivateGiving(s.ctx, s.owner, combatabilities.CombatAbilityInput{
 		ActionEconomy: s.actionEconomy, Bus: s.bus, Target: s.ally,
 	})
@@ -158,7 +135,6 @@ func (s *HelpAbilityTestSuite) TestActivate_AppliesHelpedConditionToAlly() {
 	s.Nil(gives.Condition, "it gives no condition")
 	s.Require().NotNil(gives.Status)
 	s.Equal("helped", gives.Status.ID)
-	s.Empty(*captured, "no condition is published")
 }
 
 // A Help refused for want of an ally gives nothing.
@@ -274,8 +250,6 @@ func (s *HideAbilityTestSuite) TestActivate_Success() {
 		},
 	)
 	s.Require().NoError(err)
-	captured := captureConditionApplied(s.T(), s.ctx, s.bus)
-
 	gives, err := s.hide.ActivateGiving(s.ctx, s.owner, combatabilities.CombatAbilityInput{
 		ActionEconomy:              s.actionEconomy,
 		Bus:                        s.bus,
@@ -292,7 +266,6 @@ func (s *HideAbilityTestSuite) TestActivate_Success() {
 	s.Nil(gives.Condition, "it gives no condition")
 	s.Require().NotNil(gives.Status)
 	s.Equal("hidden", gives.Status.ID)
-	s.Empty(*captured, "no condition is published")
 }
 
 // TestActivate_Failure covers the R6-deferred failure branch as a unit test
@@ -311,8 +284,6 @@ func (s *HideAbilityTestSuite) TestActivate_Failure_NoConditionApplied() {
 		},
 	)
 	s.Require().NoError(err)
-	captured := captureConditionApplied(s.T(), s.ctx, s.bus)
-
 	gives, err := s.hide.ActivateGiving(s.ctx, s.owner, combatabilities.CombatAbilityInput{
 		ActionEconomy:              s.actionEconomy,
 		Bus:                        s.bus,
@@ -323,7 +294,6 @@ func (s *HideAbilityTestSuite) TestActivate_Failure_NoConditionApplied() {
 	s.Equal(0, s.actionEconomy.ActionsRemaining, "the action is consumed even on a failed check")
 	s.True(received, "HideActivatedEvent still fires on failure")
 	s.Nil(gives, "no hidden on a failed check")
-	s.Empty(*captured)
 }
 
 // TestActivate_NoObservers covers the empty-observer-set case: DC defaults

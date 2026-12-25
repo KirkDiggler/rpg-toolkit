@@ -32,8 +32,7 @@ type CombatAbilityInput struct {
 
 	// Target is the resolved target entity for abilities that target someone
 	// other than the owner (e.g. Help). Required for Help.Activate, which
-	// publishes a cross-entity ConditionAppliedEvent{Target: ...} — the
-	// ability needs the entity, not just an id. The caller (encounter SDK)
+	// gives the ally helped — the ability needs the entity, not just an id. The caller (encounter SDK)
 	// resolves this via its own combatant registry; Character has no entity
 	// lookup of its own.
 	Target core.Entity `json:"-"`

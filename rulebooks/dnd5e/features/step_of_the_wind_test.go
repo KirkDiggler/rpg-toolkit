@@ -217,11 +217,6 @@ func (s *StepOfTheWindTestSuite) TestActivate_FailsWhenNoKi() {
 // reach is the status's (status StandardConditionsSuite
 // TestDisengagingCancelsLeavingReach).
 func (s *StepOfTheWindTestSuite) TestActivate_DisengageBranch_AppliesDisengagingCondition() {
-	published := 0
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-		func(context.Context, dnd5eEvents.ConditionAppliedEvent) error { published++; return nil })
-	s.Require().NoError(err)
-
 	gives, err := s.feature.(features.GivingFeature).ActivateGiving(s.ctx, s.accessor, features.FeatureInput{
 		Bus:    s.bus,
 		Action: "disengage",
@@ -233,7 +228,6 @@ func (s *StepOfTheWindTestSuite) TestActivate_DisengageBranch_AppliesDisengaging
 	s.Nil(gives.Condition, "it gives no condition")
 	s.Require().NotNil(gives.Status)
 	s.Equal("disengaging", gives.Status.ID)
-	s.Zero(published, "no condition is published")
 }
 
 // TestActivate_DashBranch_DoesNotApplyDisengagingCondition: the "dash" branch

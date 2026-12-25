@@ -142,8 +142,8 @@ type ActivateAbilityInput struct {
 	TargetID string
 
 	// Target is the resolved target entity, required alongside TargetID when
-	// the ability needs to construct a cross-entity effect (e.g. Help's
-	// ConditionAppliedEvent{Target: ally}). The caller (encounter SDK)
+	// the ability gives something to another creature (e.g. Help's helped,
+	// given to the ally). The caller (encounter SDK)
 	// resolves this via its own combatant registry — Character has no entity
 	// lookup of its own, so it cannot derive Target from TargetID alone.
 	Target core.Entity

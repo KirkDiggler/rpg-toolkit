@@ -139,8 +139,6 @@ func (s *DisengageAbilityTestSuite) TestActivate_PublishesDisengageActivatedEven
 // status's (status StandardConditionsSuite
 // TestDisengagingCancelsLeavingReach).
 func (s *DisengageAbilityTestSuite) TestActivate_AppliesDisengagingCondition_OASuppressed() {
-	captured := captureConditionApplied(s.T(), s.ctx, s.bus)
-
 	gives, err := s.disengage.ActivateGiving(s.ctx, s.owner, combatabilities.CombatAbilityInput{
 		ActionEconomy: s.actionEconomy,
 		Bus:           s.bus,
@@ -152,7 +150,6 @@ func (s *DisengageAbilityTestSuite) TestActivate_AppliesDisengagingCondition_OAS
 	s.Nil(gives.Condition, "it gives no condition")
 	s.Require().NotNil(gives.Status)
 	s.Equal("disengaging", gives.Status.ID)
-	s.Empty(*captured, "no condition is published")
 }
 
 // A Disengage refused for want of an action gives nothing.

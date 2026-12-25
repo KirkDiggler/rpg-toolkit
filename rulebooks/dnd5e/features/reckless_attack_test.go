@@ -9,7 +9,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -60,25 +59,15 @@ func (s *RecklessAttackTestSuite) TestRecklessAttackRefusedWhileAlreadyReckless(
 	s.Equal(rpgerr.CodeConflictingState, rpgerr.GetCode(err))
 	s.Contains(err.Error(), "already attacking recklessly")
 
-	published := 0
-	_, subErr := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-		func(context.Context, dnd5eEvents.ConditionAppliedEvent) error { published++; return nil })
-	s.Require().NoError(subErr)
 	gives, useErr := s.feature.(features.GivingFeature).ActivateGiving(s.ctx, s.character, features.FeatureInput{Bus: s.bus})
 	s.Require().Error(useErr)
 	s.Nil(gives, "a refused Reckless Attack gives nothing")
-	s.Zero(published)
 }
 
 // The use gives its user reckless_attack, as the value it returns; it
 // publishes no condition. The advantage it grants is the status's (status
 // MartialFeaturesSuite TestReckless*).
 func (s *RecklessAttackTestSuite) TestActivate_PublishesConditionAppliedEvent() {
-	published := 0
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-		func(context.Context, dnd5eEvents.ConditionAppliedEvent) error { published++; return nil })
-	s.Require().NoError(err)
-
 	gives, err := s.feature.(features.GivingFeature).ActivateGiving(s.ctx, s.character, features.FeatureInput{
 		Bus: s.bus,
 	})
@@ -89,7 +78,6 @@ func (s *RecklessAttackTestSuite) TestActivate_PublishesConditionAppliedEvent() 
 	s.Nil(gives.Condition, "it gives no condition")
 	s.Require().NotNil(gives.Status)
 	s.Equal("reckless_attack", gives.Status.ID)
-	s.Zero(published, "no condition is published")
 }
 
 func (s *RecklessAttackTestSuite) TestActivate_FailsWithoutBus() {

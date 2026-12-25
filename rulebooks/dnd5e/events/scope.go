@@ -13,8 +13,7 @@ import (
 //
 // It exists because attribution is only knowable at one moment. An effect is
 // self-contained: it names its own topics inside Apply, and nothing holds a
-// registry of what any effect does (ADR-0038 §4). A ConditionBehavior cannot
-// name itself either — it is IsApplied/Apply/Remove/ToJSON and nothing more.
+// registry of what any effect does (ADR-0038 §4).
 // So the only party that knows "the subscriptions about to be made belong to
 // this effect" is the loader that just routed a ref to build the behaviour,
 // in the instant before it calls Apply. A loader that consults this interface

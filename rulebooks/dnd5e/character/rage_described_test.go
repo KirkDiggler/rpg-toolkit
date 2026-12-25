@@ -17,7 +17,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -163,10 +162,6 @@ func (s *RageDescribedSuite) TestUsedFromItsDescription() {
 }
 
 func (s *RageDescribedSuite) TestTheFeaturesOwnCodeRefusesAndTouchesNothing() {
-	published := 0
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-		func(context.Context, dnd5eEvents.ConditionAppliedEvent) error { published++; return nil })
-	s.Require().NoError(err)
 	rage := s.char.GetFeature("rage")
 	s.Require().NotNil(rage)
 
@@ -181,7 +176,6 @@ func (s *RageDescribedSuite) TestTheFeaturesOwnCodeRefusesAndTouchesNothing() {
 	s.Equal(2, s.char.GetResource(resources.RageCharges).Current(), "no charge moved")
 	s.Equal(1, s.char.actionEconomy.BonusActionsRemaining, "no bonus action moved")
 	s.Zero(s.ragingCount(), "no status was put on her")
-	s.Zero(published, "nothing was published")
 }
 
 func (s *RageDescribedSuite) TestHerRowIsAsItWas() {
