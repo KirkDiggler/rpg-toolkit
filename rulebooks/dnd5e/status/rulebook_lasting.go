@@ -54,6 +54,6 @@ func spellLasting() Status {
 		},
 		Effects: []Effect{
 			{Name: "clock", On: []effects.Subject{TurnEnd}, Change: pools.Change{Drain: map[string]pools.Amount{"turns": {N: 1}}}},
-			letsGo(),
+			letsGo(WhyAsEnded),
 		}}
 }

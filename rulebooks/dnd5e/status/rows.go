@@ -88,6 +88,9 @@ func SayDo(do Do) string {
 	case Apply:
 		return fmt.Sprintf("gives %s to %s", do.Status, do.To)
 	case End:
+		if do.Why != "" {
+			return fmt.Sprintf("ends %s%s on %s (%s)", do.Status, do.Link, do.To, do.Why)
+		}
 		return fmt.Sprintf("ends %s%s on %s", do.Status, do.Link, do.To)
 	case AskSave:
 		return fmt.Sprintf("%s saves with %s against %d", do.To, do.Ability, do.DC)

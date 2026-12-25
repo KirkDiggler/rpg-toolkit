@@ -369,6 +369,11 @@ func checkDoValues(d Do) error {
 		return one("toward", d.Toward, wordSet(ModeAdvantage, ModeDisadvantage))
 	case MakeAttack:
 		return one("reach", d.Reach, closedFacts[FacetReach])
+	case End:
+		if d.Why == "" || d.Why == WhyAsEnded || d.Why == effects.Ended || reasons[d.Why] {
+			return nil
+		}
+		return fmt.Errorf("why cannot be %q: an ending's reason, %q or %q", d.Why, WhyAsEnded, effects.Ended)
 	case Use:
 		for _, a := range d.Ability {
 			if err := one("ability", a, abilitySet); err != nil {

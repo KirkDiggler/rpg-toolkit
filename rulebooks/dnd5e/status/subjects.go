@@ -669,6 +669,14 @@ const (
 	// ReasonSaveFailed is a status ended by its holder failing a saving
 	// throw: an author's save_when that ends on failure.
 	ReasonSaveFailed effects.Value = "save_failed"
+	// ReasonConcentrationBroken is a spell's status ended because its
+	// caster's concentration ended: the reason concentrating's [End] gives
+	// what carries its link, whatever ended the concentration.
+	ReasonConcentrationBroken effects.Value = "concentration_broken"
+	// ReasonLetGo is a status ended because the one who kept it up let go:
+	// the reason an author's kept record (kept_by) gives what carries its
+	// link as it ends.
+	ReasonLetGo effects.Value = "let_go"
 )
 
 // reasons are the Why values an ending may write.
@@ -678,4 +686,5 @@ var reasons = map[effects.Value]bool{
 	ReasonExpired: true, ReasonConsumed: true, ReasonDeparted: true, ReasonRecast: true,
 	ReasonMembersEmpty: true, ReasonNoCombatActivity: true, ReasonStoodUp: true, ReasonCured: true,
 	ReasonBroken: true, ReasonGiven: true, ReasonSaved: true, ReasonSaveFailed: true,
+	ReasonConcentrationBroken: true, ReasonLetGo: true,
 }

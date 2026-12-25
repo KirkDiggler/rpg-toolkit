@@ -171,11 +171,37 @@ type Apply struct {
 
 // End is a step: end statuses that someone holds: those called Status, or
 // those that carry Link, or both. To is "holder", a part the event names,
-// or "everyone". Its kind is "end".
+// or "everyone". Why is the reason the statuses it ends report, as their
+// Gone.Why and the [effects.Reason] fact on their Ends: one of the reasons
+// an ending may write ([ReasonConcentrationBroken], [ReasonLetGo]),
+// [WhyAsEnded] for the reason the status whose step it is ended with, or
+// empty for [effects.Ended]. The courier reads it with [End.Reason]. Its
+// kind is "end".
 type End struct {
-	Status string `json:"status,omitempty"`
-	Link   string `json:"link,omitempty"`
-	To     string `json:"to,omitempty"`
+	Status string        `json:"status,omitempty"`
+	Link   string        `json:"link,omitempty"`
+	To     string        `json:"to,omitempty"`
+	Why    effects.Value `json:"why,omitempty"`
+}
+
+// WhyAsEnded is an [End]'s Why that passes on the reason the status whose
+// step it is ended with: a lasting spell whose duration ran out ends its
+// targets' statuses as expired, and one ended by a rest as rested.
+const WhyAsEnded effects.Value = "as_ended"
+
+// Reason is the reason the statuses d ends report, given ended, the reason
+// the status whose step d is ended with (its Gone.Why; empty when d is not
+// a step of an ending): d's Why, ended for [WhyAsEnded], and [effects.Ended]
+// when d names none or passes on none.
+func (d End) Reason(ended effects.Value) effects.Value {
+	why := d.Why
+	if why == WhyAsEnded {
+		why = ended
+	}
+	if why == "" {
+		return effects.Ended
+	}
+	return why
 }
 
 // AskSave is a step: someone rolls a saving throw. To is "holder" or a part

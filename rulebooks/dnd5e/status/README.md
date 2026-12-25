@@ -620,3 +620,13 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   words (`already raging`, `already inspired`) are written too, and
   `Game.RefusesGiving` reads it before its `already holding <title>`
   fallback. A `Status` value does not carry it; `Decode` reads past it.
+- **Why a status ended.** A status's own endings already carry their
+  reason (`expired` for a count of turns or rounds run out, `consumed`,
+  `departed`, `recast`, `members_empty`, the leaf's `emptied` for a pool
+  used up, …). What carried none was a status ended through its link: the
+  courier ended it as the leaf's `ended`. An `End` step now has a `Why`:
+  concentrating's says `concentration_broken`, an author's kept record's
+  `let_go`, and a lasting spell's and a group keeper's `as_ended` (the
+  reason the keeper itself ended with: `expired`, `rested`,
+  `fight_ended`, `replaced`). `End.Reason(ended)` is the value the
+  courier passes to `Leave`.
