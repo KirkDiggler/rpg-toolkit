@@ -640,3 +640,9 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   giver's, through the link; again is overlap.
 - **`cannot: ["see"]`** is a released author word: an author writes
   blindness, read as blinded's `CanSee` is.
+- **A kept record's receivers** end with `as_kept_ended`: as the record
+  did when a time or an occasion ended it (`expired`, `rested`,
+  `fight_ended`, `fight_started`, `run_ended`, `departed`), and as
+  `let_go` when anything else did (a giving that ends it, a replacement,
+  an `End`, its keeper damaged or downed). This supersedes the plain
+  `let_go` above.

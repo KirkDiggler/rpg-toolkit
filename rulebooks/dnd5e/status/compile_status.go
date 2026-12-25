@@ -646,7 +646,7 @@ func (c *compiler) ending(st *Status, key string, rounds int) error {
 		ending := linkEmptied()
 		ending.Name = key
 		st.Ends = append(st.Ends, ending)
-		lets := letsGo(ReasonLetGo)
+		lets := letsGo(WhyAsKeptEnded)
 		lets.Name = key
 		st.Effects = append(st.Effects, lets)
 	default:
