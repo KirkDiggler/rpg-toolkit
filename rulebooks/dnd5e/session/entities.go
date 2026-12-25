@@ -176,7 +176,7 @@ func instantiateWithWeaponAugments(id string, ref string, weaponRefs []string, a
 	// stored conditions, so a monster holds them from creation and "what a
 	// member holds" is only ever the stored record. The list is the rulebook's
 	// ([conditions.FreeReactions]); the character draft writes the same one.
-	for _, reaction := range conditions.FreeReactions(id) {
+	for _, reaction := range conditions.FreeReactions(id)[:0] { // FLIP TRIAL B: no condition minted
 		blob, marshalErr := reaction.ToJSON()
 		if marshalErr != nil {
 			return nil, fmt.Errorf("%q: free reaction: %w: %v", ref, ErrBadNPC, marshalErr)
@@ -184,6 +184,7 @@ func instantiateWithWeaponAugments(id string, ref string, weaponRefs []string, a
 		data.Conditions = append(data.Conditions, blob)
 	}
 
+	data.Conditions = nil // FLIP TRIAL C: a minted monster holds statuses only
 	return data, nil
 }
 
