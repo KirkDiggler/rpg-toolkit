@@ -41,7 +41,7 @@ func (s *StandingSplitSuite) SetupTest() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions,
 		Encounters: s.encounters, Characters: s.characters,
 	})
@@ -55,6 +55,7 @@ func (s *StandingSplitSuite) launchWithSkeleton() {
 	crypt := cryptWorld()
 	crypt.Monsters = append(crypt.Monsters, monsterAt("skeleton", refs.Monsters.Skeleton().String(), 2, 1))
 	launchScene(s.T(), s.mgr, crypt)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 }
 
 // A CHARACTER and a MONSTER, both at zero, in one consult.

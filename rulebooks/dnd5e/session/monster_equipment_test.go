@@ -48,10 +48,11 @@ func (s *MonsterWeaponObservationSuite) launchWith(monsters ...dungeonspec.Monst
 func (s *MonsterWeaponObservationSuite) SetupSubTest() { s.SetupTest() }
 
 func (s *MonsterWeaponObservationSuite) manager() *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	characters := newFakeCharacters(armedFighter("fighter"))
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
-		Characters: newFakeCharacters(armedFighter("fighter")),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 	return mgr

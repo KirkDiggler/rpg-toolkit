@@ -34,7 +34,7 @@ func (s *AcceptanceWorldNPCSuite) TestVendorSurvivesAFightItNeverJoins() {
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
 	characters := newFakeCharacters(alice)
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice:       &sequenceDice{rolls: []int{1, 1}}, // two initiative rolls (legal d20 faces), order unasserted here
 		TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: characters,
@@ -63,6 +63,7 @@ func (s *AcceptanceWorldNPCSuite) TestVendorSurvivesAFightItNeverJoins() {
 
 	ctx := context.Background()
 	launched := launchScene(s.T(), mgr, sc)
+	lookAgainLive(s.T(), mgr, characters, sessions, "sess")
 	s.Require().Empty(launched.Formed, "the curtain keeps the skeleton out of sight at launch")
 
 	// The vendor arrives first, in plain free-roam — nothing to fight yet.

@@ -367,9 +367,10 @@ func newHurtSceneOn(t *testing.T, dice *faceDice) *usesScene {
 	acts := &actCapture{}
 	l := &lieutenantScene{t: t, sessions: newFakeSessions(), enc: newFakeEncounters()}
 	var err error
-	l.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(acts), Seats: newFakeSeats(),
+	characters := newFakeCharacters(fighter)
+	l.mgr, err = session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: dice,
-		TurnDriver: session.Driver(), Sessions: l.sessions, Encounters: l.enc, Characters: newFakeCharacters(fighter),
+		TurnDriver: session.Driver(), Sessions: l.sessions, Encounters: l.enc, Characters: characters,
 	})
 	require.NoError(t, err)
 	_, err = l.mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})

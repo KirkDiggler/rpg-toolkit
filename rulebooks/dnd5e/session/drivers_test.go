@@ -112,10 +112,12 @@ func driven(d *mindedPerSession) []string {
 func driverScene(t *testing.T, source session.TurnDriverSource) *session.Manager {
 	t.Helper()
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	characters := newFakeCharacters(armedFighter("fighter-a"), armedFighter("fighter-b"))
+	sessions := newFakeSessions()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDrivers: source,
-		Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
-		Characters: newFakeCharacters(armedFighter("fighter-a"), armedFighter("fighter-b")),
+		Sessions: sessions, Encounters: newFakeEncounters(),
+		Characters: characters,
 	})
 	require.NoError(t, err)
 	return mgr

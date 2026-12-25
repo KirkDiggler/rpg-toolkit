@@ -35,6 +35,9 @@ const (
 type OpposedMonstersSuite struct {
 	suite.Suite
 
+	characters *fakeCharacters
+	sessions   *fakeSessions
+
 	mgr *session.Manager
 }
 
@@ -53,11 +56,15 @@ func (d strikesBySelf) Act(view session.MonsterView) (session.TurnIntent, error)
 }
 
 func (s *OpposedMonstersSuite) SetupTest() {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	characters := testCharacters()
+	sessions := newFakeSessions()
+	s.characters = characters
+	s.sessions = sessions
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 		TurnDriver: strikesBySelf{omZombie: omSkeleton},
-		Sessions:   newFakeSessions(), Encounters: newFakeEncounters(),
-		Characters: testCharacters(),
+		Sessions:   s.sessions, Encounters: newFakeEncounters(),
+		Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
@@ -82,6 +89,7 @@ func (s *OpposedMonstersSuite) TestAMonsterStrikesAnOpposedMonsterThroughTheReal
 		Party:    []sceneSeat{seatAt("alice", 1, 2)},
 		Monsters: []dungeonspec.MonsterPlacement{zombie, skeleton},
 	})
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	s.Require().Len(formed.Formed, 1, "precondition: one fight, anchored by alice")
 	s.Require().ElementsMatch([]string{"alice", omZombie, omSkeleton}, formed.Formed[0].Order,
 		"precondition: both factions are in the player's fight")
