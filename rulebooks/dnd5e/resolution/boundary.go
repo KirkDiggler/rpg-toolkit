@@ -49,6 +49,16 @@ type BoundaryInput struct {
 	// it and a hero's pauses the boundary ([PauseStatusOffer]), an offer an
 	// occupant event gave included. Read only on the statuses path.
 	Chooser StatusChooser
+	// WorldRound marks this boundary as one round of the world passing
+	// outside a fight. After every crossing and every Lapse (the round's
+	// counts lapse FIRST, so a once-a-round marker whose count ran out lets
+	// the round in), [status.OccupantRound] is raised at every place the
+	// courier holds, for every participant standing in it who is not in
+	// CombatTurns, places in the order held and occupants in cast order. It
+	// cannot pause: an offer met there is passed over and told on
+	// [Output.Passed] ([PassedCannotPause]), as at a rest. May be the only
+	// content of the boundary — see [NewBoundary].
+	WorldRound bool
 }
 
 // Lapse is one count whose rounds are up, as the session names it by holder,
@@ -149,8 +159,8 @@ func NewBoundary(in *BoundaryInput) (Machine, error) {
 	if in == nil {
 		return nil, ErrNilInput
 	}
-	if len(in.Crossed) == 0 && len(in.Lapses) == 0 {
-		return nil, fmt.Errorf("%w: no boundaries or lapses to announce", ErrBadBoundary)
+	if len(in.Crossed) == 0 && len(in.Lapses) == 0 && !in.WorldRound {
+		return nil, fmt.Errorf("%w: no boundaries, lapses or world round to announce", ErrBadBoundary)
 	}
 	for i, l := range in.Lapses {
 		if strings.TrimSpace(l.Member) == "" || strings.TrimSpace(l.ApplicationID) == "" {
@@ -169,7 +179,7 @@ func NewBoundary(in *BoundaryInput) (Machine, error) {
 	copy(crossed, in.Crossed)
 	return &boundaryMachine{
 		crossed: crossed, lapses: slices.Clone(in.Lapses), combatTurns: maps.Clone(in.CombatTurns), roller: in.Roller,
-		chooser: in.Chooser,
+		chooser: in.Chooser, worldRound: in.WorldRound,
 	}, nil
 }
 
@@ -247,6 +257,7 @@ type boundaryMachine struct {
 	combatTurns map[string]int
 	roller      dice.Roller
 	chooser     StatusChooser
+	worldRound  bool
 	cast        *Participants
 
 	// resumed is the boundary's pause taken up again, or nil for a fresh
@@ -345,7 +356,7 @@ func (m *boundaryMachine) heard(ctx context.Context, i, from int, rest []string,
 // boundaries that came with them first.
 func (m *boundaryMachine) lapse(i int) Step {
 	if i >= len(m.lapses) {
-		return Done{Outcome: BoundaryOutcome{Announced: len(m.crossed) - m.announced}}
+		return m.round()
 	}
 	l := m.lapses[i]
 	return Gather{
@@ -358,6 +369,24 @@ func (m *boundaryMachine) lapse(i int) Step {
 				return nil, fmt.Errorf("lapse %q for %q: %w", l.ApplicationID, l.Member, err)
 			}
 			return m.lapseHeard(ctx, i, nil, false)
+		},
+	}
+}
+
+// round yields the step that raises the world round at the places when the
+// boundary is one ([BoundaryInput.WorldRound]), after every lapse, or Done.
+func (m *boundaryMachine) round() Step {
+	done := Done{Outcome: BoundaryOutcome{Announced: len(m.crossed) - m.announced}}
+	if !m.worldRound {
+		return done
+	}
+	return Gather{
+		name: "a world round at the places",
+		run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+			if err := m.hearWorldRound(ctx); err != nil {
+				return nil, err
+			}
+			return done, nil
 		},
 	}
 }

@@ -1,0 +1,212 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package resolution
+
+import (
+	"encoding/json"
+	"maps"
+
+	"github.com/KirkDiggler/rpg-toolkit/dice"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// places_authored_test.go: an author places fire in a room (the areas
+// proposal's addendum 2). The burning floor is compiled from the root's
+// author words (held back until session's check lands, so compiled with
+// AllowUnreleased as the root's own tests do), set in a place no cast
+// opened, under no link, and played through the occupant doors: stepping
+// in, a turn's start, and a round of the world outside a fight.
+
+// authoredFloor is a burning floor in an author's words: whoever steps
+// in or starts a turn in it (or, outside a fight, stands in it at a world
+// round) makes a Dexterity save against 13 and takes 2d6 fire, half on a
+// success.
+const authoredFloor = `{"name":"Burning floor",
+ "occupants":{"on":["entered","turn starts"],"damage":{"dice":"2d6","type":"fire"},
+   "save":{"ability":"dexterity","dc":13,"success":"half"}},
+ "maintenance":[{"ends_on":"doused"}]}`
+
+// The authored floor's status, the marker it gives whoever is in it, and
+// the place an author put it in.
+const (
+	authoredFloorID = "burning-floor"
+	pitID           = "pit"
+)
+
+// touchedID is the marker the authored floor gives its occupant.
+var touchedID = authoredFloorID + status.TouchedSuffix
+
+// authoredGame is site's game with the authored floor compiled beside it.
+func (s *PlacesTestSuite) authoredGame(site string) *status.Game {
+	var shapes map[string]json.RawMessage
+	s.Require().NoError(json.Unmarshal([]byte(site), &shapes))
+	out, err := status.CompileStatus(&status.CompileInput{ID: authoredFloorID, Status: json.RawMessage(authoredFloor), AllowUnreleased: true})
+	s.Require().NoError(err)
+	s.Require().Contains(out.Statuses, touchedID, "occupants writes the marker beside the floor")
+	maps.Copy(shapes, out.Statuses)
+	game, err := shapesGame(shapes, nil)
+	s.Require().NoError(err)
+	s.Require().Empty(game.Check())
+	return game
+}
+
+// pit is the place an author put the burning floor in, centred on the
+// floor's centre and five feet across each way, holding the floor under
+// no link as the courier gives a place its status (the place its giver
+// and its origin), and its area.
+func (s *PlacesTestSuite) pit() ([]Place, encounter.SightAreaData) {
+	return []Place{{ID: pitID, Statuses: []status.Data{{ID: authoredFloorID, With: map[string]any{
+			status.FromHole: status.OriginOfPlace(pitID).String(), status.GiverHole: pitID,
+		}}}}},
+		encounter.SightAreaData{
+			ID: pitID, SourceID: pitID, Name: "Burning floor",
+			Center: encounter.PositionData{X: floorCentre.X, Y: floorCentre.Y}, RadiusFeet: 5,
+		}
+}
+
+// worldRound is a round of the world passing outside a fight, the
+// round's lapses heard first, the fighters in turns.
+func (s *PlacesTestSuite) worldRound(roller dice.Roller, turns map[string]int, lapses ...Lapse) Machine {
+	machine, err := NewBoundary(&BoundaryInput{WorldRound: true, Lapses: lapses, CombatTurns: turns, Roller: roller})
+	s.Require().NoError(err)
+	return machine
+}
+
+// touchedLapse is the hero's marker's one-round count running out.
+var touchedLapse = Lapse{Member: heroID, ApplicationID: pitID, CountName: "touched"}
+
+// TestAnAuthoredPlaceBurnsAsItselfWhenSteppedIn: the hero, holding
+// rebuke, steps into the pit and fails the save (a 2): she takes the 2d6
+// (3 and 4). The marker she is given records the place as its origin
+// and its giver, under the place's id as its link (the floor has none),
+// and asks the host for its one round outside a fight. The damage and
+// its save name the pit, and the attacker her rebuke marks is the pit:
+// no creature is credited.
+func (s *PlacesTestSuite) TestAnAuthoredPlaceBurnsAsItselfWhenSteppedIn() {
+	s.game = s.authoredGame(rebukeSite)
+	places, area := s.pit()
+	before := s.member(heroID).Character.HitPoints
+	roller := &facesRoller{faces: []int{2, 3, 4}}
+	out, err := s.run(s.step(outside, onTheEdge, roller, nil), roller, s.placesWorld(outside, area), places,
+		s.party([]status.Data{{ID: "rebuke"}}, nil, nil)...)
+	s.Require().NoError(err)
+	s.Empty(roller.faces, "the save and the dice are rolled")
+	s.Equal(before-7, s.hp(out, before))
+
+	marker, held := status.Find(statusesOf(out, heroID), touchedID)
+	s.Require().True(held, "she holds the marker")
+	s.Equal(pitID, marker.Link, "under the place's id: the floor has no link")
+	s.Equal(pitID, marker.With[status.GiverHole], "the place gave it")
+	s.Equal(status.OriginOfPlace(pitID), recordedOrigin(s, statusesOf(out, heroID), touchedID))
+	s.Contains(out.StatusRoundCountChanges, StatusRoundCountChange{
+		Member: heroID, ApplicationID: pitID, CountName: "touched", Rounds: 1, OutsideFight: true,
+	}, "its one round outside a fight is countable by holder, link and name")
+
+	damage, save := s.dealtBy(out)
+	s.Equal(pitID, damage, "nothing made the pit: it deals as itself")
+	s.Equal(pitID, save)
+	s.Contains(placeHolds(out, pitID), "rebuked", "the attacker is the place")
+	for _, id := range []string{heroID, allyID, courierClericID} {
+		s.NotContains(links(statusesOf(out, id)), "rebuked", "%s is credited with nothing", id)
+	}
+}
+
+// TestAnAuthoredPlaceBurnsAtATurnStart: the hero starts her turn in the
+// pit, passes (a 20) and takes half the 2d6 (7, so 3), dealt by the pit.
+func (s *PlacesTestSuite) TestAnAuthoredPlaceBurnsAtATurnStart() {
+	s.game = s.authoredGame(placesSite)
+	places, area := s.pit()
+	before := s.member(heroID).Character.HitPoints
+	roller := &facesRoller{faces: []int{20, 3, 4}}
+	out, err := s.run(s.turnStart(roller), roller, s.placesWorld(floorCentre, area), places, s.party(nil, nil, nil)...)
+	s.Require().NoError(err)
+	s.Empty(roller.faces)
+	s.Equal(before-3, s.hp(out, before))
+	s.Require().Len(out.Acts, 1, "the floor's scorch deals once")
+	s.Require().NotNil(out.Acts[0].Damage)
+	s.Require().NotEmpty(out.Acts[0].Damage.Calculation.Components)
+	s.Equal(pitID, out.Acts[0].Damage.Calculation.Components[0].Source.SourceID, "dealt by the pit")
+}
+
+// TestAWorldRoundBurnsWhoeverIsInsideOnceARound: outside a fight, a round
+// of the world burns the hero standing in the pit (a 2: 3 and 4) and not
+// the ally across the room. A second round while her marker's count still
+// runs burns nothing; the round whose lapse ends it burns her again,
+// because the lapse is heard before the place hears the round.
+func (s *PlacesTestSuite) TestAWorldRoundBurnsWhoeverIsInsideOnceARound() {
+	s.game = s.authoredGame(placesSite)
+	places, area := s.pit()
+	world := s.placesWorld(floorCentre, area)
+	before := s.member(heroID).Character.HitPoints
+	allyBefore := s.member(allyID).Character.HitPoints
+
+	roller := &facesRoller{faces: []int{2, 3, 4}}
+	first, err := s.run(s.worldRound(roller, nil), roller, world, places, s.party(nil, nil, nil)...)
+	s.Require().NoError(err)
+	s.Empty(roller.faces, "the round asks her save and rolls the dice")
+	s.Equal(before-7, s.hp(first, before))
+	s.Nil(statusesOf(first, allyID), "the ally across the room is not touched")
+	s.Equal(allyBefore, s.member(allyID).Character.HitPoints)
+	s.Contains(first.StatusRoundCountChanges, StatusRoundCountChange{
+		Member: heroID, ApplicationID: pitID, CountName: "touched", Rounds: 1, OutsideFight: true,
+	})
+
+	held := statusesOf(first, heroID)
+	none := &facesRoller{}
+	second, err := s.run(s.worldRound(none, nil), none, world, places, s.party(held, nil, nil)...)
+	s.Require().NoError(err)
+	s.Equal(before, s.hp(second, before), "her marker still held, the round burns nothing")
+
+	again := &facesRoller{faces: []int{2, 3, 4}}
+	third, err := s.run(s.worldRound(again, nil, touchedLapse), again, world, places, s.party(held, nil, nil)...)
+	s.Require().NoError(err)
+	s.Empty(again.faces, "the lapse ends the marker first, so the round burns again")
+	s.Equal(before-7, s.hp(third, before), "each scene starts her whole: the third round's 7")
+	_, stillHeld := status.Find(statusesOf(third, heroID), touchedID)
+	s.True(stillHeld, "and she holds a fresh one")
+}
+
+// TestAWorldRoundTouchesNoFighter: a creature on a fight's clock is not
+// touched by a world round; its turn's start is what burns it.
+func (s *PlacesTestSuite) TestAWorldRoundTouchesNoFighter() {
+	s.game = s.authoredGame(placesSite)
+	places, area := s.pit()
+	none := &facesRoller{}
+	out, err := s.run(s.worldRound(none, map[string]int{heroID: 1}), none, s.placesWorld(floorCentre, area), places,
+		s.party(nil, nil, nil)...)
+	s.Require().NoError(err)
+	s.Nil(statusesOf(out, heroID), "a fighter in the pit is not touched by the world's round")
+}
+
+// TestAWorldRoundsOfferIsPassedOver: the hero in the pit holds
+// Resistance, whose die is offered on the floor's save. A world round
+// cannot pause: the offer is passed over and told, the save stands as
+// rolled (a 2, failed) and she takes the dice.
+func (s *PlacesTestSuite) TestAWorldRoundsOfferIsPassedOver() {
+	s.game = s.authoredGame(placesSite)
+	places, area := s.pit()
+	before := s.member(heroID).Character.HitPoints
+	roller := &facesRoller{faces: []int{2, 3, 4}}
+	out, err := s.run(s.worldRound(roller, nil), roller, s.placesWorld(floorCentre, area), places,
+		s.party([]status.Data{{ID: "resistance"}}, nil, nil)...)
+	s.Require().NoError(err)
+	s.Nil(out.Posed, "a world round never pauses")
+	s.Require().Len(out.Passed, 1)
+	s.Equal(heroID, out.Passed[0].Holder)
+	s.Equal("resistance", out.Passed[0].Status)
+	s.Equal(PassedCannotPause, out.Passed[0].Why)
+	s.Equal(before-7, s.hp(out, before), "the save failed as rolled")
+	s.Contains(links(statusesOf(out, heroID)), "resistance", "the die is not spent")
+}
+
+// TestAWorldRoundAloneIsABoundary: a world round with nothing crossed and
+// nothing lapsed is a boundary; one with none of the three is still
+// refused.
+func (s *PlacesTestSuite) TestAWorldRoundAloneIsABoundary() {
+	_, err := NewBoundary(&BoundaryInput{WorldRound: true})
+	s.Require().NoError(err)
+	_, err = NewBoundary(&BoundaryInput{})
+	s.Require().ErrorIs(err, ErrBadBoundary)
+}

@@ -36,13 +36,14 @@ func init() {
 	resumers[machineBoundaryStatus] = resumeBoundaryStatus
 }
 
-// frozenBoundary is a boundary stopped at an offer: its crossings, lapses
-// and fight turns, where its hearings stand, the turn's price of a yes,
+// frozenBoundary is a boundary stopped at an offer: its crossings, lapses,
+// whether it is a world round, and fight turns, where its hearings stand, the turn's price of a yes,
 // and the courier stopped at the offer.
 type frozenBoundary struct {
 	Crossed     []encounter.Boundary `json:"crossed,omitempty"`
 	Lapses      []Lapse              `json:"lapses,omitempty"`
 	CombatTurns map[string]int       `json:"combat_turns,omitempty"`
+	WorldRound  bool                 `json:"world_round,omitempty"`
 	At          boundaryAt           `json:"at"`
 	Cost        *Cost                `json:"cost,omitempty"`
 	Courier     *frozenCourier       `json:"courier"`
@@ -69,7 +70,7 @@ func (m *boundaryMachine) pose(err error) (Step, error) {
 		return nil, err
 	}
 	raw, err := writeFrozen(machineBoundaryStatus, p.stop.kind, frozenBoundary{
-		Crossed: m.crossed, Lapses: m.lapses, CombatTurns: m.combatTurns, At: p.at, Cost: p.stop.cost, Courier: f,
+		Crossed: m.crossed, Lapses: m.lapses, CombatTurns: m.combatTurns, WorldRound: m.worldRound, At: p.at, Cost: p.stop.cost, Courier: f,
 	})
 	if err != nil {
 		return nil, err
@@ -112,7 +113,7 @@ func resumeBoundaryStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 			ErrBadFrozen, at, len(f.Crossed), len(f.Lapses))
 	}
 	return &boundaryMachine{
-		crossed: f.Crossed, lapses: f.Lapses, combatTurns: f.CombatTurns, roller: in.Roller, chooser: in.Chooser,
+		crossed: f.Crossed, lapses: f.Lapses, combatTurns: f.CombatTurns, worldRound: f.WorldRound, roller: in.Roller, chooser: in.Chooser,
 		resumed: &boundaryResumed{frozen: f, answer: in.Answer}, announced: min(at+1, len(f.Crossed)),
 	}, nil
 }

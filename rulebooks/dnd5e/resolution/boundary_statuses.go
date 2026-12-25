@@ -25,6 +25,8 @@ import (
 //	CombatEnded   FightEnd at the subject
 //	relocated     Relocated at the subject
 //	a Lapse       Lapsed (count) at the statuses of its link, held by its member
+//	a world round OccupantRound at each place, for each occupant outside a fight,
+//	              after every lapse, sealed ([boundaryMachine.hearWorldRound])
 //	a rest        ShortRest / LongRest at the rester ([hearAtEntry])
 //	a departure   RunEnd at the leaver ([hearAtEntry], from [endRunThenRead])
 //
@@ -247,6 +249,47 @@ func (m *boundaryMachine) hearLapse(ctx context.Context, i int, rest []string, r
 		}
 		if err != nil {
 			return fmt.Errorf("lapse %q of %q for %q: %w", l.CountName, l.ApplicationID, l.Member, err)
+		}
+	}
+	return nil
+}
+
+// hearWorldRound raises [status.OccupantRound] at every place the courier
+// holds, in the order held, for each participant standing in it who is not
+// on a fight's clock (CombatTurns), in cast order: a round of the world
+// passing outside a fight ([BoundaryInput.WorldRound]). It runs after the
+// round's lapses, so a place's once-a-round marker whose count ran out is
+// gone and the place gives it again. The hearings are sealed: an offer met
+// in them is passed over ([PassedCannotPause]), never a pause. A call with
+// no courier, no live world or no place hears nothing.
+//
+// Errors: whatever hearing returns, naming the place and occupant.
+func (m *boundaryMachine) hearWorldRound(ctx context.Context) error {
+	c := m.cast.courier
+	if c == nil || len(c.places.order) == 0 {
+		return nil
+	}
+	live := liveOf(ctx)
+	if live == nil {
+		return nil
+	}
+	inside := map[string][]string{}
+	for _, who := range c.cast.order {
+		if _, fighting := m.combatTurns[who]; fighting {
+			continue
+		}
+		for _, place := range c.heldPlaces(live.PlacesAt(encounter.MemberID(who))) {
+			inside[place] = append(inside[place], who)
+		}
+	}
+	for _, place := range slices.Clone(c.places.order) {
+		for _, who := range inside[place] {
+			if len(c.heldBy(place)) == 0 {
+				break
+			}
+			if _, err := c.sealedHear(ctx, c.occupantEvent(place, status.OccupantRound, who, nil)); err != nil {
+				return fmt.Errorf("a world round at place %q for %q: %w", place, who, err)
+			}
 		}
 	}
 	return nil

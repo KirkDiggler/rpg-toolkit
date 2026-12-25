@@ -174,11 +174,29 @@ func (c *courier) top() *courierFrame {
 	return c.frames[len(c.frames)-1]
 }
 
+// placeLinked is apply as a place gives it: a place's step that names no
+// link gives under the giving status's link, or under the place's own id
+// when that status has none (an author's place, opened by no cast). What a
+// place gives its occupant is then always linked, so a count it starts
+// (an authored floor's once-a-round marker, [status.TouchedSuffix]) can be
+// lapsed by its holder, link and name, and two places' markers never share
+// a count. Any other holder's apply is as written.
+func (c *courier) placeLinked(s sourced, apply status.Apply) status.Apply {
+	if apply.Link != "" || !c.isPlace(s.Holder) {
+		return apply
+	}
+	apply.Link = s.Link
+	if apply.Link == "" {
+		apply.Link = s.Holder
+	}
+	return apply
+}
+
 // step carries one step s did under at.
 func (c *courier) step(ctx context.Context, s sourced, at courierEvent) ([]sourced, error) {
 	switch d := s.Do.(type) {
 	case status.Apply:
-		return c.giveOne(ctx, s, d, at)
+		return c.giveOne(ctx, s, c.placeLinked(s, d), at)
 	case status.End:
 		return c.end(ctx, s, d, at)
 	case status.AskSave:

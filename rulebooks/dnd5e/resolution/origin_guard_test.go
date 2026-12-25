@@ -144,6 +144,24 @@ func TestEveryDoorsGivingRecordsAnOrigin(t *testing.T) {
 			require.NoError(t, err)
 			return out, heroID, "scorched", []string{courierClericID + ":marker@", floorID + ":burning_floor@" + floorLink}
 		}},
+		{"an authored place's marker, stepped into", func(t *testing.T) (*Output, string, string, []string) {
+			s := setUp(t, new(PlacesTestSuite))
+			s.game = s.authoredGame(placesSite)
+			places, area := s.pit()
+			roller := &facesRoller{faces: []int{2, 3, 4}}
+			out, err := s.run(s.step(outside, onTheEdge, roller, nil), roller, s.placesWorld(outside, area), places, s.party(nil, nil, nil)...)
+			require.NoError(t, err)
+			return out, heroID, touchedID, []string{courierClericID + ":marker@"}
+		}},
+		{"an authored place's marker, at a world round", func(t *testing.T) (*Output, string, string, []string) {
+			s := setUp(t, new(PlacesTestSuite))
+			s.game = s.authoredGame(placesSite)
+			places, area := s.pit()
+			roller := &facesRoller{faces: []int{2, 3, 4}}
+			out, err := s.run(s.worldRound(roller, nil), roller, s.placesWorld(floorCentre, area), places, s.party(nil, nil, nil)...)
+			require.NoError(t, err)
+			return out, heroID, touchedID, []string{courierClericID + ":marker@"}
+		}},
 		{"an on-hit giving", func(t *testing.T) (*Output, string, string, []string) {
 			s := setUp(t, new(StrikeCourierTestSuite))
 			in := s.strike()
