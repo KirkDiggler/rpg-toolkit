@@ -107,11 +107,11 @@
 // where it ends up.
 //
 // That inversion has landed. [Resolve] loads each participant purely —
-// character.Load, monstertraits.LoadMonster: data → sheet, no bus in the call —
-// and then attaches it to the bus this package made, through
-// character.AttachWithRoller and monstertraits.AttachMonster. Each of those
-// runs the loop this package used to delegate: the sheet's own keeper first, then every
-// persisted effect through a view stamped with the ref its loader routed on.
+// character.Load, monster.Load: data → sheet, no bus in the call — and then
+// attaches only the sheet's own keeper to the bus this package made. What a
+// creature does is its statuses, carried by the courier: no persisted
+// condition or monster trait is put on the bus (the lenient character
+// inspection alone still loads through character.LoadFromDataWithRoller).
 // The entity's own machinery — the handlers a character keeps for itself, the
 // two a monster does, the recoverable resources — is a sheet-keeper attachable,
 // so it appears in the registration list under the participant that made it

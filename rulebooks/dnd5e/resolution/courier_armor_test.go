@@ -17,7 +17,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -84,7 +83,7 @@ func (s *CourierArmorTestSuite) armorCast(characters []*character.Data, monsterD
 		cast.order = append(cast.order, d.ID)
 	}
 	for _, d := range monsterData {
-		m, err := monstertraits.LoadMonster(s.ctx, d)
+		m, err := monster.Load(s.ctx, d)
 		s.Require().NoError(err)
 		cast.monsters[d.ID] = m
 		cast.order = append(cast.order, d.ID)

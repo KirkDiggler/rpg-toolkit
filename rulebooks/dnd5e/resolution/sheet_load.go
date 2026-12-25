@@ -10,7 +10,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -55,12 +54,13 @@ func loadCharacterLenientIn(
 	return ch, nil
 }
 
-// loadMonsterIn is [monstertraits.LoadMonster] of data, reading its
-// statuses in game.
+// loadMonsterIn is [monster.Load] of data, reading its statuses in game.
+// What a monster does is its statuses: no trait behavior is prepared, and
+// any legacy trait blob it carries rides through untouched.
 //
-// Errors: monstertraits.LoadMonster's.
+// Errors: monster.Load's.
 func loadMonsterIn(ctx context.Context, data *monster.Data, game *status.Game) (*monster.Monster, error) {
-	m, err := monstertraits.LoadMonster(ctx, data)
+	m, err := monster.Load(ctx, data)
 	if err != nil {
 		return nil, err
 	}

@@ -19,7 +19,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -822,23 +821,10 @@ func attachAllLocal(ctx context.Context, surf *surface, in *attachAllInput) (*Pa
 			cast.characters[id] = ch
 
 		case p.Monster != nil:
-			// No policy here, and none is available: the monster branch loads
-			// every blob through conditions.LoadJSON, which refuses a ref
-			// nothing registers and what it cannot read.
-			//
-			// This used to add that a lenient monster was unreachable BECAUSE
-			// the only lenient entry built character participants and never
-			// monster ones. That premise is gone — Participation sets
-			// DropUnreadable and takes monsters — while the conclusion holds
-			// for a different and more durable reason: the flag is read on the
-			// character branch above and never reaches this one. A caller that
-			// asks to read leniently still gets a refusal from a monster whose
-			// trait blob will not parse.
-			//
-			// So DropUnreadable is honestly a CHARACTER policy, and the day a
-			// lenient monster loader exists this branch is where it is wired,
-			// not another entry.
-			m, err := attachMonster(ctx, view, p.Monster, in.Roller, in.Game)
+			// No policy here: a monster's legacy trait blobs ride through
+			// untouched ([loadMonsterIn]), so there is nothing to be lenient
+			// about. DropUnreadable is a CHARACTER policy.
+			m, err := attachMonster(ctx, view, p.Monster, in.Game)
 			if err != nil {
 				if in.Refusals == nil {
 					return nil, fmt.Errorf("resolution: attach monster %q: %w", id, err)
@@ -869,12 +855,10 @@ func attachAllLocal(ctx context.Context, surf *surface, in *attachAllInput) (*Pa
 // accepts one; resolution neither chooses those conditions nor switches on refs.
 //
 // character.Load is data → sheet: no bus, no subscriptions, nothing applied.
-// character.AttachWithRoller is the loop this package used to delegate: the
-// sheet's own keeper first, then each condition through a bus scoped to the ref
-// its loader routed on. The view implements dnd5eEvents.EffectScoper, so that
-// scoping is what fills the registration list — attribution by construction,
-// and now by construction *here*, rather than inside a constructor two modules
-// away (rpg-toolkit#985).
+// Only the sheet's own keeper is attached: what a creature does is its
+// statuses, carried by the courier, so no persisted condition is put on the
+// bus. The view implements dnd5eEvents.EffectScoper, so the keeper's
+// subscriptions are attributed to the participant (rpg-toolkit#985).
 //
 // Loading strictly is the behaviour change that comes with it: a condition blob
 // that will not parse fails the resolution, naming the blob, where the legacy
@@ -899,34 +883,29 @@ func attachCharacter(
 		return nil, err
 	}
 
-	if err := character.AttachWithRoller(ctx, ch, view, roller); err != nil {
+	if err := ch.SheetKeeper().Apply(ctx, view); err != nil {
 		return nil, err
 	}
 
 	return ch, nil
 }
 
-// attachMonster is the same two calls, over the composition that knows what a
-// whole monster is.
+// attachMonster is the same two calls for a monster.
 //
-// monstertraits.LoadMonster is the pure composition entry point for the sheet,
-// its directly loaded action definitions, and persisted trait blobs. Calling it
-// here keeps the load/attach path uniform for every monster participant.
+// monster.Load is the pure entry point for the sheet and its directly loaded
+// action definitions; only its keeper is attached, as a character's is. A
+// persisted trait blob rides through untouched: what a monster does is its
+// statuses.
 //
-// The trait blobs ride on the loaded monster rather than being passed alongside
-// it, so the assembly's other old failure — writing a monster back without the
-// conditions a skipped call would have restored — is unreachable too. And a
-// failed attach is a no-op: the blobs go back, whatever was applied comes off,
-// and nothing half-attached survives the error this returns.
-func attachMonster(
-	ctx context.Context, view *surface, data *monster.Data, roller dice.Roller, game *status.Game,
-) (*monster.Monster, error) {
+// A failed keeper Apply leaves nothing behind (its own contract), so nothing
+// half-attached survives the error this returns.
+func attachMonster(ctx context.Context, view *surface, data *monster.Data, game *status.Game) (*monster.Monster, error) {
 	m, err := loadMonsterIn(ctx, data, game)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := monstertraits.AttachMonster(ctx, m, view, roller); err != nil {
+	if err := m.SheetKeeper().Apply(ctx, view); err != nil {
 		return nil, err
 	}
 

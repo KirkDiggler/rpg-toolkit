@@ -10,7 +10,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 )
 
 // Mutable interactions load the whole supplied universe before binding any
@@ -59,10 +58,10 @@ func attachAll(ctx context.Context, surf *surface, in *attachAllInput) (*Partici
 	for _, id := range cast.order {
 		view := surf.forParticipant(id)
 		if ch, ok := cast.characters[id]; ok {
-			if err := character.AttachWithRoller(ctx, ch, view, in.Roller); err != nil {
+			if err := ch.SheetKeeper().Apply(ctx, view); err != nil {
 				return nil, fmt.Errorf("resolution: attach character %q: %w", id, err)
 			}
-		} else if err := monstertraits.AttachMonster(ctx, cast.monsters[id], view, in.Roller); err != nil {
+		} else if err := cast.monsters[id].SheetKeeper().Apply(ctx, view); err != nil {
 			return nil, fmt.Errorf("resolution: attach monster %q: %w", id, err)
 		}
 	}
