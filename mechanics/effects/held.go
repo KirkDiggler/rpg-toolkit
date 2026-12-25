@@ -1,0 +1,398 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package effects
+
+import (
+	"cmp"
+	"fmt"
+	"maps"
+	"slices"
+
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
+)
+
+// Held is the statuses one creature holds, oldest first. Every method
+// returns a new Held and leaves its receiver alone.
+type Held[D any] []Status[D]
+
+// onceMark and keptMark are the keys of a status's marks, by the name of
+// the effect or ending that stores them.
+func onceMark(effect string) string { return "once " + effect }
+func keptMark(ending string) string { return "kept " + ending }
+
+// everyone is the only of fire for an event every status hears.
+const everyone = -1
+
+// fire fires e at the status at only, or at everything held when only is
+// everyone. For each status, in order, it returns what the status does, its
+// pool and marks afterwards, and why it ended (empty if it did not), and
+// what every effect on e's subject said. An effect with a From works on that
+// status's pool; if no status of that name is held, the effect does nothing.
+// A status that does not hear e can still end Emptied, when a From effect
+// drains its resource empty.
+func (h Held[D]) fire(e Event, only int) (dos [][]D, left []pools.Pool, marks []map[string]bool, ended []Value, said []Answer[D]) {
+	dos, left, ended = make([][]D, len(h)), make([]pools.Pool, len(h)), make([]Value, len(h))
+	marks = make([]map[string]bool, len(h))
+	for i, c := range h {
+		left[i] = c.Resources
+		marks[i] = maps.Clone(c.Marks)
+		if marks[i] == nil {
+			marks[i] = map[string]bool{}
+		}
+	}
+	hears := func(i int) bool { return only == everyone || i == only }
+	for i, c := range h {
+		if !hears(i) {
+			continue
+		}
+		for _, effect := range c.Effects {
+			once := onceMark(effect.Name)
+			if slices.Contains(effect.OncePer, e.Subject) {
+				delete(marks[i], once)
+			}
+			if !slices.Contains(effect.On, e.Subject) {
+				continue
+			}
+			say := func(state State, r reason) {
+				said = append(said, Answer[D]{Status: c.Name, Effect: effect.Name, State: state, Why: r.why, Facet: r.facet, Got: r.got, Because: r.because,
+					Link: c.Link, At: i, Met: r.met, Alternative: r.alternative - 1, Do: effect.Do})
+			}
+			if c.Again == Overlap && slices.ContainsFunc(h[:i], func(o Status[D]) bool { return o.Name == c.Name }) {
+				say(DoesNotApply, reason{why: fmt.Sprintf("an earlier %s already counts", c.Name), because: CauseOverlap})
+				continue
+			}
+			if len(effect.OncePer) > 0 && marks[i][once] {
+				say(DoesNotApply, reason{why: fmt.Sprintf("already done since the last %s", effect.OncePer.words()), because: CauseOncePer})
+				continue
+			}
+			at := i
+			if effect.From != "" {
+				at = slices.IndexFunc(h, func(other Status[D]) bool { return other.Name == effect.From })
+				if at < 0 {
+					say(DoesNotApply, reason{why: fmt.Sprintf("%q is not held", effect.From), because: CauseFromNotHeld})
+					continue
+				}
+			}
+			arrived := withLevels(e, c.Resources)
+			if at != i {
+				arrived = withLevels(arrived, h[at].Resources)
+			}
+			state, met := judge(effect.When, arrived)
+			if state != Applies {
+				say(state, met)
+				continue
+			}
+			next, err := left[at].Apply(effect.Change, e.Numbers)
+			if err != nil {
+				say(DoesNotApply, reason{why: err.Error(), because: CauseShort}) // short, or the other status lacks the resource
+				continue
+			}
+			left[at] = next
+			say(Applies, reason{met: met.met, alternative: met.alternative})
+			dos[i] = append(dos[i], effect.Do...)
+			if len(effect.OncePer) > 0 {
+				marks[i][once] = true
+			}
+		}
+	}
+	for i, c := range h {
+		if emptied(c, left[i]) {
+			ended[i] = Emptied
+		}
+		if hears(i) {
+			if why := c.endsByRule(e, marks[i]); why != "" {
+				ended[i] = why
+			}
+		}
+		if ended[i] != "" {
+			dos[i] = append(dos[i], c.last(ended[i])...)
+		}
+		if len(marks[i]) == 0 {
+			marks[i] = nil
+		}
+	}
+	return dos, left, marks, ended, said
+}
+
+// endsByRule is why c ends on e by one of its own Ends, or empty if none
+// comes up: the first ending that comes up gives its Why, or ByRule when it
+// has none. It keeps marks for every Unless ending: an Unless event heard
+// puts the ending off once, and the mark is cleared when the ending is put
+// off.
+func (c Status[D]) endsByRule(e Event, marks map[string]bool) Value {
+	var ends Value
+	arrived := withLevels(e, c.Resources)
+	for _, ending := range c.Ends {
+		kept := keptMark(ending.Name)
+		if slices.Contains(ending.Unless, e.Subject) {
+			marks[kept] = true
+		}
+		if !slices.Contains(ending.On, e.Subject) ||
+			(len(ending.When) > 0 && !slices.ContainsFunc(ending.When, func(w When) bool { return w.covers(arrived) })) {
+			continue
+		}
+		if len(ending.Unless) > 0 && marks[kept] {
+			delete(marks, kept) // put off this once; next time it is asked again
+			continue
+		}
+		if ends == "" {
+			ends = cmp.Or(ending.Why, ByRule)
+		}
+	}
+	return ends
+}
+
+// graced is c with the kept mark of each of its Grace endings set, on a
+// copy of its marks.
+func (c Status[D]) graced() Status[D] {
+	if !slices.ContainsFunc(c.Ends, func(e Ending) bool { return e.Grace }) {
+		return c
+	}
+	marks := maps.Clone(c.Marks)
+	if marks == nil {
+		marks = map[string]bool{}
+	}
+	for _, ending := range c.Ends {
+		if ending.Grace {
+			marks[keptMark(ending.Name)] = true
+		}
+	}
+	return c.with(c.Resources, marks)
+}
+
+// emptied reports whether after leaves empty a resource c ends without that
+// c held some of: the drain that emptied it ends the status. A resource that
+// was already empty, as one that starts empty and is filled later, does
+// not end it by staying empty.
+func emptied[D any](c Status[D], after pools.Pool) bool {
+	for _, name := range c.EndsWhenEmpty {
+		if c.Resources[name].Have > 0 && after[name].Have == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// Ask is what every effect of h on e's subject would say to e, in order,
+// and changes nothing: h, its pools and its marks are left as they were.
+// It is the same walk Hear makes, so asking and doing cannot disagree. A
+// fact the caller does not know is left out of e's facts, and an effect
+// whose When needs it answers Depends, naming the fact.
+func (h Held[D]) Ask(e Event) []Answer[D] {
+	said, _, _ := h.Preview(e)
+	return said
+}
+
+// Preview is what hearing e would do, and changes nothing: h, its pools,
+// its marks and the kept marks of its Unless endings are left as they were.
+// It returns what every effect on e's subject would say (Ask), everything
+// that would be done, including what an ending status would do on Ends,
+// and a Gone for each status that would end, with why. It is the same walk
+// Hear makes, so "Sanctuary ends if you attack" is a Preview of the attack
+// with a Gone for Sanctuary. An Unless ending already put off previews as
+// not ending.
+func (h Held[D]) Preview(e Event) ([]Answer[D], []D, []Gone) {
+	return h.preview(e, everyone)
+}
+
+// PreviewAt is Preview with only the status at index i hearing e, as for
+// HearAt. An i out of range returns nothing.
+func (h Held[D]) PreviewAt(i int, e Event) ([]Answer[D], []D, []Gone) {
+	if i < 0 || i >= len(h) {
+		return nil, nil, nil
+	}
+	return h.preview(e, i)
+}
+
+// preview walks e at only and keeps the answers, the dos and the Gones,
+// dropping what would be held.
+func (h Held[D]) preview(e Event, only int) ([]Answer[D], []D, []Gone) {
+	dos, left, marks, ended, said := h.fire(e, only)
+	do, _, gone := h.settle(dos, left, marks, ended, said)
+	return said, do, gone
+}
+
+// Fire fires e at every status held. It returns everything they do, and
+// what is held afterwards: each status with its resources and marks as
+// they are now, without the ones that ended. Hear also says which ended.
+func (h Held[D]) Fire(e Event) ([]D, Held[D]) {
+	do, after, _ := h.Hear(e)
+	return do, after
+}
+
+// Hear fires e at every status held, in order. It returns everything they
+// do (including what an ending status does on Ends), what is held
+// afterwards without the ones that ended, and a Gone for each that ended,
+// with why: a status ends Emptied when an effect's drain in this event
+// leaves a resource it ends without empty, and ByRule when one of its Ends
+// comes up. An effect that Depends on a missing fact is skipped, never
+// fired; Ask reports it. h is left alone.
+func (h Held[D]) Hear(e Event) ([]D, Held[D], []Gone) {
+	return h.settle(h.fire(e, everyone))
+}
+
+// HearAt is Hear with only the status at index i hearing e: its effects,
+// once-per resets, endings, pools and marks. A From effect of that status
+// may still reach another held status's pool, and that status ends Emptied
+// if the drain empties a resource it ends without; no other status hears e.
+// i is the position in h as passed. Hear, HearAt, Take, Pay, End and Leave
+// can remove statuses, so a caller that kept an index across such a call
+// must find the status again, matching its Name and Link (the first match).
+// An i out of range returns nothing done, h unchanged and nothing gone. h
+// is left alone.
+func (h Held[D]) HearAt(i int, e Event) ([]D, Held[D], []Gone) {
+	if i < 0 || i >= len(h) {
+		return nil, h, nil
+	}
+	return h.settle(h.fire(e, i))
+}
+
+// AskAt is Ask with only the status at index i answering: what each of its
+// effects on e's subject would say, in order. It changes nothing. i is the
+// position in h as passed, as for HearAt; an i out of range returns
+// nothing.
+func (h Held[D]) AskAt(i int, e Event) []Answer[D] {
+	said, _, _ := h.PreviewAt(i, e)
+	return said
+}
+
+// settle is the result of a walk as Hear returns it: everything done, in
+// status order, what is still held, and a Gone for each status that ended.
+func (h Held[D]) settle(dos [][]D, left []pools.Pool, marks []map[string]bool, ended []Value, _ []Answer[D]) ([]D, Held[D], []Gone) {
+	var do []D
+	var gone []Gone
+	after := make(Held[D], 0, len(h))
+	for i, c := range h {
+		do = append(do, dos[i]...)
+		if ended[i] == "" {
+			after = append(after, c.with(left[i], marks[i]))
+			continue
+		}
+		gone = append(gone, Gone{Status: c.Name, Link: c.Link, Why: ended[i]})
+	}
+	return do, after, gone
+}
+
+// Cost is what something costs its payer: for each status the payer holds,
+// by name, how much of each of its resources.
+type Cost map[string]map[string]int
+
+// Pay takes cost out of what is held, all of it or none of it. A status
+// whose payment leaves a resource it ends without empty ends there, Emptied,
+// the same as when an effect's drain empties it: Pay, not a later Hear,
+// returns what it did on Ends and its Gone. Pay returns those, and what is
+// held afterwards without the ones that ended. It fails, returning h
+// unchanged and nothing done, when a status named is not held, and with a
+// wrapped *pools.Short when a resource has too little. When several
+// statuses share a name, the first held pays. Because Pay ends the status
+// at the payment, a caller offering a choice paid from a resource the
+// status ends on should drain it in the choice's own effect, not pay it
+// here as a cost.
+func (h Held[D]) Pay(cost Cost) ([]D, Held[D], []Gone, error) {
+	after := slices.Clone(h)
+	for _, name := range slices.Sorted(maps.Keys(cost)) {
+		at := slices.IndexFunc(after, func(c Status[D]) bool { return c.Name == name })
+		if at < 0 {
+			return nil, h, nil, fmt.Errorf("%q is not held", name)
+		}
+		drain := map[string]pools.Amount{}
+		for resource, n := range cost[name] {
+			drain[resource] = pools.Amount{N: n}
+		}
+		pool, err := after[at].Resources.Apply(pools.Change{Drain: drain}, nil)
+		if err != nil {
+			return nil, h, nil, fmt.Errorf("%s: %w", name, err)
+		}
+		after[at] = after[at].with(pool, after[at].Marks)
+	}
+	var do []D
+	var gone []Gone
+	kept := make(Held[D], 0, len(after))
+	for i, paid := range after {
+		if emptied(h[i], paid.Resources) {
+			do = append(do, paid.last(Emptied)...)
+			gone = append(gone, Gone{Status: paid.Name, Link: paid.Link, Why: Emptied})
+			continue
+		}
+		kept = append(kept, paid)
+	}
+	return do, kept, gone, nil
+}
+
+// Give returns h with given added, and what the statuses it replaced did as
+// they ended and what given did on Taken. Take also says which ended. It
+// fails as Take does. h is left alone.
+func (h Held[D]) Give(given Status[D]) ([]D, Held[D], error) {
+	last, after, _, err := h.Take(given)
+	return last, after, err
+}
+
+// Take returns h with given added, by given's Again. With Replace, any
+// status of its name already held ends with the reason Replaced first: Take
+// returns what those did on Ends and a Gone for each. With Ignore, if one of
+// its name is held, nothing changes and nothing fires: Take returns h
+// itself. With Stack or Overlap, given is added after what is held. A
+// status that has not passed Check, with no Again, is added as with Stack.
+//
+// Once added, given alone hears Taken, an event with no facts, as the
+// newest status held: under Overlap an older one of its name answers
+// instead, and a From effect reaches the other statuses held. What it does
+// is returned after what a replaced status did, and it may end as on any
+// event, with a Gone. A Fleeting status is then gone with the reason Done:
+// it is never held, so every giving of one acts, whatever its Again. An
+// ending with Grace has its kept mark set before Taken, so it is put off
+// the first time it comes up.
+//
+// Take fails, returning nothing done, h unchanged and nothing gone, when
+// given has a resource whose From is still set (pools.Pool.Unresolved): the
+// giver must fill its size first. h is left alone.
+func (h Held[D]) Take(given Status[D]) ([]D, Held[D], []Gone, error) {
+	if err := given.Resources.Unresolved(); err != nil {
+		return nil, h, nil, fmt.Errorf("%s: %w", given.Name, err)
+	}
+	held := func(s Status[D]) bool { return s.Name == given.Name }
+	if given.Again == Ignore && slices.ContainsFunc(h, held) {
+		return nil, h, nil, nil
+	}
+	replace := func(Status[D]) bool { return false }
+	if given.Again == Replace {
+		replace = held
+	}
+	replaced, after, gone := h.Leave(replace, Replaced)
+	after = append(after, given.graced())
+	newest := len(after) - 1
+	dos, left, marks, ended, said := after.fire(Event{Subject: Taken}, newest)
+	stayed := ended[newest] == ""
+	do, after, over := after.settle(dos, left, marks, ended, said)
+	gone = append(gone, over...)
+	if given.Fleeting && stayed {
+		after = after[:len(after)-1] // still the newest: it did not end
+		gone = append(gone, Gone{Status: given.Name, Link: given.Link, Why: Done})
+	}
+	return append(replaced, do...), after, gone, nil
+}
+
+// End returns h without the statuses that match, and what they did as they
+// ended, with the reason Ended. h is left alone.
+func (h Held[D]) End(match func(Status[D]) bool) ([]D, Held[D]) {
+	do, after, _ := h.Leave(match, Ended)
+	return do, after
+}
+
+// Leave returns h without the statuses that match, what they did on Ends
+// with why as the Reason, and a Gone for each, in order. h is left alone.
+func (h Held[D]) Leave(match func(Status[D]) bool, why Value) ([]D, Held[D], []Gone) {
+	var do []D
+	var gone []Gone
+	after := make(Held[D], 0, len(h))
+	for _, held := range h {
+		if match(held) {
+			do = append(do, held.last(why)...)
+			gone = append(gone, Gone{Status: held.Name, Link: held.Link, Why: why})
+			continue
+		}
+		after = append(after, held)
+	}
+	return do, after, gone
+}

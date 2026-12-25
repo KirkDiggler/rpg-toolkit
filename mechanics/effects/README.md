@@ -1,7 +1,8 @@
 # mechanics/effects
 
-Generic composition of configured effects. This module contains the composer
-and its `machine` package; neither imports a rulebook. Consumers supply the
+Generic effects. This module contains the statuses-are-data leaf and its
+`pools` package, and the legacy composer and its `machine` package, which are
+leaving (see below); none imports a rulebook. Consumers supply the
 vocabulary and rules. The item examples are the first extraction consumers;
 production condition migration is separate work.
 
@@ -9,6 +10,25 @@ The current API replaces the retired implementation formerly published under
 this module path. Existing v0.2.1-and-earlier pins retain their own code; this is
 not a compatibility wrapper or a fresh v0.1.0. CI determines the next release
 after merge. No release tag is implied merely by this source tree.
+
+## Two APIs while statuses become data
+
+For the length of the "statuses are data" wave this package holds two APIs.
+
+- **The leaf (staying):** `Status`, `Effect`, `When`, `Ending`, `Held` and
+  their walk (`Ask`, `Hear`, `Take`, `Leave`, `Pay`), with the status's own
+  counts in `mechanics/effects/pools`. A status is pools, effects and endings
+  written as data; firing an event returns values and changes nothing; asking
+  and hearing walk the same path. No context, no bus, no state machine.
+  `Preview` (and `PreviewAt`) says what an event would do without doing it:
+  the answers, what would be done, and which statuses would end and why. An
+  `Answer` names the copy that answered (`Link`, `At`), why it applies (`Met`,
+  `Alternative`) or why not (`Why` with `Facet`/`Got` or `Because`).
+- **The composer (leaving):** `Assemble`, `Compose`, `Lifetime` and the
+  `machine` package, described below. It is deleted by the last task of the
+  wave, once `rulebooks/dnd5e` no longer imports it.
+
+Design and plan: [`docs/ideas/statuses-are-data/`](../../docs/ideas/statuses-are-data/).
 
 - Design: [`docs/ideas/composable-conditions/design.md`](https://github.com/KirkDiggler/rpg-toolkit/blob/docs/idea-composable-conditions/docs/ideas/composable-conditions/design.md) on the idea branch
 - Story: [rpg-project#703](https://github.com/KirkDiggler/rpg-project/issues/703)
