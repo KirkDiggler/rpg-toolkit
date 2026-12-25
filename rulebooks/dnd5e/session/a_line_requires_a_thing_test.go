@@ -86,6 +86,9 @@ func newNeedScene(t *testing.T, text string, rolls []int) (*needScene, error) {
 	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "need-site", Dungeon: &compiled, Party: []string{"alice", "bob", "cleric"},
 	})
+	if err == nil {
+		lookAgainLive(t, s.mgr, s.chars, sessions, "sess")
+	}
 	return s, err
 }
 

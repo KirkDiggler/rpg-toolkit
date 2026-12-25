@@ -123,7 +123,7 @@ func TestKeptStatusFactsReopenStoredHolderAndKeeperSheets(t *testing.T) {
 	// landing and has only the persisted sheets when it answers facts.
 	require.Equal(t, []conditions.LinkedRole{conditions.LinkedRecipient}, storedHeldRecords(t, s, "alice"))
 	require.Equal(t, []conditions.LinkedRole{conditions.LinkedCoordinator}, storedHeldRecords(t, s, "cook"))
-	reopened, err := session.NewManager(&session.Config{StatusesLive: true,
+	reopened, err := session.NewManager(&session.Config{
 		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: keptDice{},
 		TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,

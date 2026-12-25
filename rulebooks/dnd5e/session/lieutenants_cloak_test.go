@@ -112,6 +112,7 @@ func newCloakSceneOn(t *testing.T, siteText, sessionID string, chars *fakeCharac
 	compiled := compileCloakSite(t, siteText)
 	_, err = s.mgr.Launch(ctx, &session.LaunchInput{Session: sessionID, DungeonKey: "cloak-site", Dungeon: &compiled, Party: party})
 	require.NoError(t, err)
+	lookAgainLive(t, s.mgr, s.chars, s.sess, sessionID)
 	turn, err := s.mgr.Turn(ctx, &session.TurnInput{Session: sessionID, Member: "alice"})
 	require.NoError(t, err)
 	require.Equal(t, "alice", turn.Active)
@@ -370,6 +371,7 @@ func TestALaunchedCreatureCarriesItsEquipment(t *testing.T) {
 	require.NoError(t, err)
 	_, err = mgr.Launch(ctx, &session.LaunchInput{Session: "sess", DungeonKey: "cloak-site", Dungeon: &compiled, Party: []string{"alice"}})
 	require.NoError(t, err)
+	lookAgainLive(t, mgr, characters, sessions, "sess")
 
 	enc, err := mgr.LoadWorldForTest(ctx, "sess")
 	require.NoError(t, err)

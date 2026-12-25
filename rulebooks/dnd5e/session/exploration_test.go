@@ -151,6 +151,7 @@ func (s *AutomaticDiscoverySDKSuite) TestDiscoveryBelongsToTheEncounterNotTheCha
 				in.DungeonKey = "same-dungeon"
 				_, startErr := mgr.Launch(ctx, in)
 				s.Require().NoError(startErr)
+				lookAgainLive(s.T(), mgr, cfg.Characters.(*fakeCharacters), sessions, run)
 			}
 			approach := func(run string) {
 				_, moveErr := mgr.Move(ctx, &session.MoveInput{Session: run, Member: "alice", Path: []spatial.Position{{X: 1, Y: 1}, {X: 2, Y: 1}}})

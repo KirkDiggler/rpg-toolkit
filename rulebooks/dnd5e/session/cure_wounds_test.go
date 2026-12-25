@@ -312,7 +312,7 @@ func (s *CastSuite) TestCureWoundsFailureBoundaries() {
 			// Wounded after the launch: its first-admission rest would heal her.
 			s.characters.byID["cleric"].HitPoints = 2
 			id := s.castRow(spells.CureWounds).ID
-			config := &session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters}
+			config := &session.Config{StatusesLive: s.statusesLive, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters}
 			fault := errors.New("injected failure")
 			switch failure {
 			case "roller":

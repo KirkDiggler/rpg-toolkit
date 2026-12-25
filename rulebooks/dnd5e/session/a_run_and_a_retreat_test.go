@@ -84,6 +84,7 @@ func newRunWalkScene(t *testing.T, text string) *runWalkScene {
 	require.NoError(t, err)
 	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
 	require.NoError(t, err)
+	lookAgainLive(t, s.mgr, characters, s.sessions, "sess")
 	turn, err := s.mgr.Turn(context.Background(), &session.TurnInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
 	require.Equal(t, "alice", turn.Active, "the fight formed at launch and the fighter is first")

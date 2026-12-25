@@ -95,7 +95,7 @@ func (d *firstDice) asked(size int) int {
 func (s *tableScene) withDice(d *firstDice) {
 	s.t.Helper()
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: s.statusesLive,
 		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: d,
 		TurnDriver: s.turnDriver(), Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
