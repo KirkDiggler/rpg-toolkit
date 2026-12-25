@@ -42,7 +42,7 @@ func (s *CannotActLiveSuite) SetupTest() {
 func (s *CannotActLiveSuite) launch(driver session.TurnDriver) *sleepScene {
 	warmGuard := cookLine("warm-guard", "warmed-up", warmedUp)
 	warmGuard.Grants[0].Consequence.ApplyStatus.To = "spoken_to"
-	scene := launchSleepScene(s.T(), armedFighter("alice"), true, driver, true,
+	scene := launchSleepScene(s.T(), armedFighter("alice"), true, driver,
 		cookLine("warm", "warmed-up", warmedUp), warmGuard)
 	for _, sheet := range scene.chars.byID {
 		sheet.Conditions = nil

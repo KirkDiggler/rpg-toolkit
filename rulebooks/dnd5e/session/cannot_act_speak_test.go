@@ -43,21 +43,21 @@ func newSleepScene(t *testing.T, actor *character.Data, fight bool) *sleepScene 
 
 func newSleepSceneWithDriver(t *testing.T, actor *character.Data, fight bool, driver session.TurnDriver) *sleepScene {
 	t.Helper()
-	return launchSleepScene(t, actor, fight, driver, false)
+	return launchSleepScene(t, actor, fight, driver)
 }
 
-// launchSleepScene is [newSleepSceneWithDriver] with statuses live or not
-// ([session.Config.StatusesLive]), the cook offering extra lines after its
-// own.
+// launchSleepScene is [newSleepSceneWithDriver], statuses live
+// ([session.Config.StatusesLive]) and every sheet on its statuses, the cook
+// offering extra lines after its own.
 func launchSleepScene(
-	t *testing.T, actor *character.Data, fight bool, driver session.TurnDriver, live bool, extra ...encounter.Option,
+	t *testing.T, actor *character.Data, fight bool, driver session.TurnDriver, extra ...encounter.Option,
 ) *sleepScene {
 	t.Helper()
 	ctx := context.Background()
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
 	chars := newFakeCharacters(actor, castingCleric())
 	mgr, err := session.NewManager(&session.Config{
-		StatusesLive: live, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+		StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: driver, Sessions: sessions, Encounters: encounters, Characters: chars,
 	})
@@ -92,6 +92,8 @@ func launchSleepScene(
 	require.NoError(t, err)
 	_, err = mgr.PlaceNPC(ctx, &session.PlaceNPCInput{Session: "sess", Member: "vendor", NPC: merchantData(), Position: hexCell(4, 2)})
 	require.NoError(t, err)
+	lookAgainOnStatuses(t, mgr, chars, sessions, "sess")
+	require.True(t, heldOf(t, mgr, "sess", actor.ID).Statuses, "precondition: %s is read from their statuses", actor.ID)
 	if fight {
 		authorTurnClock(t, encounters, "sess", []string{"alice", "cleric"}, 0)
 	}
