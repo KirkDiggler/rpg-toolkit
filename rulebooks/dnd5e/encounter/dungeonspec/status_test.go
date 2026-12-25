@@ -41,8 +41,8 @@ func TestDungeonspec_AStatusCompilesInTheAuthorsWords(t *testing.T) {
 				require.False(t, g.Failure, "the failure row gives nothing")
 				require.NotNil(t, g.Consequence.ApplyStatus)
 				require.Equal(t, tc.status, g.Consequence.ApplyStatus.ID)
-				require.JSONEq(t, tc.block, string(g.Consequence.ApplyStatus.Status), "carried in the author's words, when_given and all")
-				require.Contains(t, string(g.Consequence.ApplyStatus.Status), `{"again":"refused","changes":`,
+				require.JSONEq(t, tc.block, string(c.Statuses[g.Consequence.ApplyStatus.ID]), "listed in the author's words, when_given and all")
+				require.Contains(t, string(c.Statuses[g.Consequence.ApplyStatus.ID]), `{"again":"refused","changes":`,
 					"canonical JSON: keys in order")
 			}
 		})
@@ -89,7 +89,7 @@ func TestDungeonspec_AStatusCarriesKeptByInTheAuthorsWords(t *testing.T) {
 			require.Len(t, options[0].Grants, 1)
 			grant := options[0].Grants[0].Consequence.ApplyStatus
 			require.NotNil(t, grant)
-			require.Equal(t, tc.block, string(grant.Status), "the author's words in canonical JSON")
+			require.Equal(t, tc.block, string(c.Statuses[grant.ID]), "the author's words in canonical JSON")
 		})
 	}
 }
@@ -98,32 +98,45 @@ func TestDungeonspec_TheRulesJudgeTheValueOfKeptBy(t *testing.T) {
 	_ = loadSource(t, vaultWithAStatus(t, vaultStatus, vaultStatus+"    kept_by: somebody-else\n"))
 }
 
-func TestDungeonspec_KeptByNeedsChanges(t *testing.T) {
-	const head = "statuses:\n  rested:\n    name: Rested\n    kept_by: giver\n"
-	for _, tc := range []struct{ name, tail string }{
-		{"only what it does when given", "    when_given: [ { heal: 2 } ]\n"},
-		{"only a name and an end", "    maintenance: [ { ends_on: rest } ]\n"},
+// THE ROOT JUDGES A STATUS'S WORDS; THE LOADER CARRIES THEM (statuses.go): the
+// rules' table says what a status may be written with, and which words go
+// together, and this module may not import it (C1). So every shape below loads,
+// listed whole in the author's words, and the session's content check
+// (status.Compile) is the one place that refuses it, at `statuses.<id>`.
+func TestDungeonspec_TheLoaderCarriesEveryStatusShapeTheRootJudges(t *testing.T) {
+	const head = "statuses:\n  rested:\n"
+	for name, tc := range map[string]struct{ status, want string }{
+		"a place's word the rules know": {head + "    name: Smoke (placeholder)\n    obscures: heavily\n",
+			`{"name":"Smoke (placeholder)","obscures":"heavily"}`},
+		"a mark with no end":  {head + "    name: Drunk (placeholder)\n", `{"name":"Drunk (placeholder)"}`},
+		"no name":             {head + "    maintenance:\n      - ends_on: rest\n", `{"maintenance":[{"ends_on":"rest"}]}`},
+		"a word no table has": {head + "    name: Rested\n    lasts: forever\n", `{"lasts":"forever","name":"Rested"}`},
+		"changes with no maintenance or again": {head + "    name: Rested\n    changes:\n      - advantage: saves\n",
+			`{"changes":[{"advantage":"saves"}],"name":"Rested"}`},
+		"empty changes": {head + "    name: Rested\n    changes: []\n    maintenance:\n      - ends_on: rest\n    again: refused\n",
+			`{"again":"refused","changes":[],"maintenance":[{"ends_on":"rest"}],"name":"Rested"}`},
+		"when_given a mapping": {head + "    name: Rested\n    when_given: { heal: 2 }\n", `{"name":"Rested","when_given":{"heal":2}}`},
+		"when_given with maintenance and again": {head + "    name: Rested\n    when_given:\n      - fade_out\n" +
+			"    maintenance:\n      - ends_on: rest\n    again: refused\n",
+			`{"again":"refused","maintenance":[{"ends_on":"rest"}],"name":"Rested","when_given":["fade_out"]}`},
+		"kept_by with no changes": {head + "    name: Rested\n    kept_by: giver\n    maintenance:\n      - ends_on: rest\n",
+			`{"kept_by":"giver","maintenance":[{"ends_on":"rest"}],"name":"Rested"}`},
+		"kept_by two words": {vaultStatus + "    kept_by: the giver\n",
+			`{"again":"refused","changes":[{"advantage":"saves"}],"kept_by":"the giver","maintenance":[{"ends_on":"rest"}],"name":"Rested"}`},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			errs := refusals(t, vaultWithAStatus(t, vaultStatus, head+tc.tail))
-			requireExactDefect(t, errs, "statuses.rested.kept_by",
-				"a status with no changes holds nothing, so there is nothing to keep up: remove kept_by")
+		t.Run(name, func(t *testing.T) {
+			c := loadSource(t, vaultWithAStatus(t, vaultStatus, tc.status))
+			require.Equal(t, tc.want, string(c.Statuses["rested"]), "listed whole, in canonical JSON, for the rules to judge")
 		})
 	}
 }
 
-func TestDungeonspec_KeptByIsOneWord(t *testing.T) {
-	for _, tc := range []struct{ name, value string }{
-		{"list", "[giver]"},
-		{"number", "1"},
-		{"empty string", `""`},
-		{"two words", `"the giver"`},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			err := refusals(t, vaultWithAStatus(t, vaultStatus, vaultStatus+"    kept_by: "+tc.value+"\n"))
-			requireExactDefect(t, err, "statuses.rested.kept_by", "kept_by, when written, is one word")
-		})
-	}
+// A STATUS NO ROW GIVES IS STILL LISTED (rpg-project#1024): a place may hold it,
+// or the world may, and the host needs its words to put it in the world's list.
+func TestDungeonspec_AStatusNoRowGivesIsListed(t *testing.T) {
+	c := loadSource(t, vaultWithAStatus(t, vaultStatus, vaultStatus+"  smoke:\n    name: Smoke (placeholder)\n    obscures: heavily\n"))
+	require.JSONEq(t, `{"name":"Smoke (placeholder)","obscures":"heavily"}`, string(c.Statuses["smoke"]))
+	require.Contains(t, c.Statuses, "rested", "beside the one a row gives")
 }
 
 // untilRoundsSentence is the engine's own sentence for a rounds out of range.
@@ -170,26 +183,6 @@ func TestDungeonspec_AStatusIsRefusedWhereItIsWrong(t *testing.T) {
 			asked + ".apply_status.to", "apply_status's `to` is one word, not a list or a mapping"},
 		"a null receiver": {vaultApply, "                apply_status: { status: rested, to: ~ }\n",
 			asked + ".apply_status.to", "apply_status names who receives it: write `to:` as " + receiverWords},
-		"a status with no name": {"    name: Rested\n", "",
-			"statuses.rested.name", "a status needs a name: the words a player sees"},
-		"a status with an empty name": {"    name: Rested\n", "    name: \"\"\n",
-			"statuses.rested.name", "a status needs a name: the words a player sees"},
-		"a status with empty changes": {"    changes:\n      - advantage: saves\n", "    changes: []\n",
-			"statuses.rested.changes", "a status needs changes as a non-empty list: what the status changes"},
-		"a status whose changes are not a list": {"    changes:\n      - advantage: saves\n", "    changes: { advantage: saves }\n",
-			"statuses.rested.changes", "a status needs changes as a non-empty list: what the status changes"},
-		"a status with no maintenance": {"    maintenance:\n      - ends_on: rest\n", "",
-			"statuses.rested.maintenance", "a status needs maintenance as a non-empty list: what ends the status"},
-		"a status with empty maintenance": {"    maintenance:\n      - ends_on: rest\n", "    maintenance: []\n",
-			"statuses.rested.maintenance", "a status needs maintenance as a non-empty list: what ends the status"},
-		"a status with no again": {"    again: refused\n", "",
-			"statuses.rested.again", "a status says what a second giving does: write again"},
-		"a status whose when_given is not a list": {"    again: refused\n", "    again: refused\n    when_given: { heal: 2 }\n",
-			"statuses.rested.when_given", "when_given, when written, is a non-empty list: what the status does once, when it is first given"},
-		"a status with empty when_given": {"    again: refused\n", "    again: refused\n    when_given: []\n",
-			"statuses.rested.when_given", "when_given, when written, is a non-empty list: what the status does once, when it is first given"},
-		"a status with an unknown word": {"    again: refused\n", "    again: refused\n    lasts: forever\n",
-			"statuses.rested.lasts", `"lasts" is not a word of a status: a status is written with name, changes, maintenance, again, when_given, kept_by`},
 		"a status holding NaN": {"      - advantage: saves\n", "      - advantage: saves\n        weight: .nan\n",
 			"statuses.rested", "the value NaN at changes[0].weight cannot be written: a status holds only text, whole numbers, yes/no, and lists and maps of those"},
 		"a status holding infinity": {"      - ends_on: rest\n", "      - ends_on: rest\n        after: .inf\n",
@@ -251,10 +244,12 @@ func TestDungeonspec_ARowNamingAStatusAlwaysCarriesIt(t *testing.T) {
 	require.NotEmpty(t, grants, "the row that names the status carries a grant")
 	for _, g := range grants {
 		require.NotNil(t, g.Consequence.ApplyStatus)
-		require.Equal(t, "rested", g.Consequence.ApplyStatus.ID)
-		require.JSONEq(t, `{"name":"Rested","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`,
-			string(g.Consequence.ApplyStatus.Status))
+		require.Equal(t, encounter.StatusGrant{ID: "rested", To: "speaker"}, *g.Consequence.ApplyStatus,
+			"the grant names the status by id and carries nothing of it")
 	}
+	require.Equal(t, map[string]json.RawMessage{
+		"rested": json.RawMessage(`{"again":"refused","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"name":"Rested"}`),
+	}, c.Statuses, "the site lists the status once, in canonical JSON")
 }
 
 // ON A THING'S LINE ONLY THE SPEAKER RECEIVES (rpg-project#990): a thing has
@@ -321,7 +316,8 @@ func TestDungeonspec_UntilCompilesToTheGrant(t *testing.T) {
 	timed := grantOf(t, "                apply_status: { status: rested, to: speaker, until: { rounds: 3 } }\n")
 	require.NotNil(t, timed.Until)
 	require.Equal(t, 3, timed.Until.Rounds)
-	require.NotContains(t, string(timed.Status), "until", "the status block stays opaque to the number")
+	listed := loadSource(t, vaultWithAStatus(t, vaultApply, "                apply_status: { status: rested, to: speaker, until: { rounds: 3 } }\n")).Statuses
+	require.NotContains(t, string(listed["rested"]), "until", "the listed status stays opaque to the number")
 	require.Nil(t, grantOf(t, vaultApply).Until)
 }
 
@@ -385,67 +381,15 @@ func TestDungeonspec_AStatusThatIsOnlyWhatItDoesWhenGivenIsAcceptedAndCarried(t 
 		carried++
 		require.Equal(t, "marched-to-the-cells", g.Consequence.ApplyStatus.ID)
 		require.JSONEq(t, `{"name":"Marched to the cells","when_given":["fade_out",{"words":"The guards march you to the cells."},`+
-			`{"rounds":5},{"relocate":"region-cells"},"fade_in"]}`, string(g.Consequence.ApplyStatus.Status), "the author's words")
+			`{"rounds":5},{"relocate":"region-cells"},"fade_in"]}`, string(c.Statuses[g.Consequence.ApplyStatus.ID]), "the author's words")
 		var block struct {
 			WhenGiven []any `json:"when_given"`
 		}
-		require.NoError(t, json.Unmarshal(g.Consequence.ApplyStatus.Status, &block))
+		require.NoError(t, json.Unmarshal(c.Statuses[g.Consequence.ApplyStatus.ID], &block))
 		require.Equal(t, "fade_out", block.WhenGiven[0], "a bare word is carried as the string it is")
 		require.Equal(t, "fade_in", block.WhenGiven[len(block.WhenGiven)-1])
 	}
 	require.Equal(t, 1, carried, "the march is carried by the row that gives it")
-}
-
-func TestDungeonspec_AStatusWithNoChangesIsRefusedWhereItIsWrong(t *testing.T) {
-	const (
-		noEnd       = "a status that changes nothing needs an end: write maintenance, what ends it"
-		noMaint     = "a status with no changes holds nothing, so nothing ends it: remove maintenance"
-		noAgain     = "a status with no changes holds nothing, so every giving does its when_given: remove again"
-		whenGivenIs = "when_given, when written, is a non-empty list: what the status does once, when it is first given"
-	)
-	head := "statuses:\n  marched-to-the-cells:\n    name: Marched to the cells\n"
-	march := "    when_given:\n      - fade_out\n"
-	maint := "    maintenance:\n      - ends_on: rest\n"
-	again := "    again: refused\n"
-	at := "statuses.marched-to-the-cells."
-	for name, tc := range map[string]struct {
-		status string
-		want   []dungeonspec.FieldError
-		never  []string
-	}{
-		"neither, and nothing else written: the mark needs an end": {
-			head,
-			[]dungeonspec.FieldError{{Path: at + "maintenance", Message: noEnd}}, []string{at + "changes"}},
-		"when_given with maintenance": {
-			head + march + maint,
-			[]dungeonspec.FieldError{{Path: at + "maintenance", Message: noMaint}}, []string{at + "changes"}},
-		"when_given with again": {
-			head + march + again,
-			[]dungeonspec.FieldError{{Path: at + "again", Message: noAgain}}, []string{at + "changes"}},
-		"when_given with both": {
-			head + march + maint + again,
-			[]dungeonspec.FieldError{{Path: at + "maintenance", Message: noMaint}, {Path: at + "again", Message: noAgain}},
-			[]string{at + "changes"}},
-		"an empty when_given": {
-			head + "    when_given: []\n",
-			[]dungeonspec.FieldError{{Path: at + "when_given", Message: whenGivenIs}}, nil},
-		"when_given a mapping": {
-			head + "    when_given: { heal: 2 }\n",
-			[]dungeonspec.FieldError{{Path: at + "when_given", Message: whenGivenIs}}, nil},
-	} {
-		t.Run(name, func(t *testing.T) {
-			errs := refusals(t, vaultWithAMarch(t, tc.status))
-			for _, w := range tc.want {
-				require.Contains(t, errs, w, "the author is told this, here")
-			}
-			for _, e := range errs {
-				if strings.HasPrefix(e.Path, "statuses.") {
-					require.Contains(t, tc.want, e, "nothing else is said of the status")
-				}
-				require.NotContains(t, tc.never, e.Path)
-			}
-		})
-	}
 }
 
 func TestTheContentHashNamesWhatAStatusThatHoldsNothingDoes(t *testing.T) {

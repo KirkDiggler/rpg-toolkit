@@ -4,23 +4,23 @@
 package encounter
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
-// A STATUS GRANT IS A LINE ROW'S, CARRIED UNREAD (status_grant.go): its shape
-// is refused only for having no id or no object; inside it nothing is read;
-// one grant is one kind.
+// A STATUS GRANT NAMES A STATUS BY ID (status_grant.go): it carries nothing
+// of the status, so its shape is refused only for having no id, no receiver
+// or a receiver no word names; whether the game has the status is the host's
+// to check; one grant is one kind.
 func TestAStatusGrantIsRefusedWhereNobodyCouldMeanIt(t *testing.T) {
-	ok := &StatusGrant{ID: "warmed-up", Status: json.RawMessage(`{"name":"Warmed up","changes":["anything"]}`), To: "speaker"}
-	require.NoError(t, validateConsequence("row", Consequence{ApplyStatus: ok}, false), "the inside is the rules' to judge")
+	ok := &StatusGrant{ID: "warmed-up", To: "speaker"}
+	require.NoError(t, validateConsequence("row", Consequence{ApplyStatus: ok}, false), "an id and a receiver are the whole grant")
 	for name, g := range map[string]*StatusGrant{
-		"no id":         {Status: json.RawMessage(`{}`)},
-		"no status":     {ID: "warmed-up"},
-		"not an object": {ID: "warmed-up", Status: json.RawMessage(`["name"]`)},
-		"not JSON":      {ID: "warmed-up", Status: json.RawMessage(`{name`)},
+		"no id":           {To: "speaker"},
+		"no receiver":     {ID: "warmed-up"},
+		"an unknown word": {ID: "warmed-up", To: "everyone"},
+		"nothing at all":  {},
 	} {
 		t.Run(name, func(t *testing.T) {
 			require.Error(t, validateConsequence("row", Consequence{ApplyStatus: g}, false))

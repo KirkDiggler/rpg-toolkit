@@ -46,8 +46,9 @@ func TestWrittenGame_TheTablesOwnCountOfAFaceTurningMoveIsRefusedByName(t *testi
 	require.NoError(t, err, "a move that turns no face has no count of the table's")
 }
 
-// A STATUS THE WRITTEN GAME GIVES IS CARRIED WHOLE, in the author's words and
-// nothing added (what the built-in's `gives:` was proven to do).
+// A STATUS THE WRITTEN GAME GIVES IS LISTED WHOLE, in the author's words and
+// nothing added (what the built-in's `gives:` was proven to do); the game names
+// it by id.
 func TestWrittenGame_AGivenStatusWithAnEffectIsCarriedWhole(t *testing.T) {
 	source := strings.Replace(writtenGameSource(t, "drinking-contest"),
 		"    maintenance:\n      - ends_on: rest\n",
@@ -56,6 +57,7 @@ func TestWrittenGame_AGivenStatusWithAnEffectIsCarriedWhole(t *testing.T) {
 	require.NoError(t, err)
 	give := compiled.GameTables[0].Game.Written.On[0].Give
 	require.NotNil(t, give)
+	require.Equal(t, "tipsy", give.Status)
 	require.JSONEq(t, `{"name":"Tipsy (placeholder)","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"rest"}],"again":"starts over"}`,
-		string(give.Block), "every word the author wrote, and nothing added")
+		string(compiled.Statuses[give.Status]), "every word the author wrote, and nothing added")
 }

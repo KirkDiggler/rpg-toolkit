@@ -87,14 +87,15 @@ func tonicBlocks(t *testing.T, c dungeonspec.Compiled) map[string]json.RawMessag
 	return out
 }
 
-// statusBlockOfTheLine is the block the site's line carries for bulls-strength.
+// statusBlockOfTheLine is the site's listed block for the status its line
+// gives, bulls-strength: the one copy, found by the id the grant names.
 func statusBlockOfTheLine(t *testing.T, c dungeonspec.Compiled) json.RawMessage {
 	t.Helper()
 	for _, m := range c.Monsters {
 		for _, o := range m.Options {
 			for _, g := range o.Grants {
 				if a := g.Consequence.ApplyStatus; a != nil && a.ID == "bulls-strength" {
-					return a.Status
+					return c.Statuses[a.ID]
 				}
 			}
 		}

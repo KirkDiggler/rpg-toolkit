@@ -261,6 +261,6 @@ func TestWrittenGame_AStatusAGameGivesIsCountedAsUsedNoLineIsNeeded(t *testing.T
 	require.NoError(t, err, "the site declares tipsy and only the game gives it")
 	effect := compiled.GameTables[0].Game.Written.On[0]
 	require.Equal(t, "tipsy", effect.Give.Status)
-	require.JSONEq(t, `{"name":"Tipsy (placeholder)","maintenance":[{"ends_on":"rest"}]}`, string(effect.Give.Block),
-		"carried in the author's words and nothing added, so the host finds it with the effect")
+	require.JSONEq(t, `{"name":"Tipsy (placeholder)","maintenance":[{"ends_on":"rest"}]}`, string(compiled.Statuses["tipsy"]),
+		"listed in the author's words and nothing added, though only the game gives it")
 }

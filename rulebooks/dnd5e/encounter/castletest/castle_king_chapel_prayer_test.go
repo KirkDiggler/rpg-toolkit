@@ -66,7 +66,7 @@ func TestMadKingThePrayerLeavesTheSpeakerPrayed(t *testing.T) {
 	for _, given := range out.Statuses {
 		require.Equal(t, hero, given.Member, "the one who prays is given it, and nobody else")
 		require.Equal(t, "prayed", given.Grant.ID)
-		require.JSONEq(t, prayedStatus, string(given.Grant.Status))
+		require.JSONEq(t, prayedStatus, string(s.compiled.Statuses[given.Grant.ID]), "the site lists the status the grant names")
 	}
 }
 
@@ -92,6 +92,6 @@ func TestMadKingThePrayerIsGivenOnceToEachWhoPrays(t *testing.T) {
 	for _, given := range again.Statuses {
 		require.Equal(t, hero, given.Member)
 		require.Equal(t, "prayed", given.Grant.ID)
-		require.JSONEq(t, prayedStatus, string(given.Grant.Status))
+		require.JSONEq(t, prayedStatus, string(s.compiled.Statuses[given.Grant.ID]), "the site lists the status the grant names")
 	}
 }

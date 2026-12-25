@@ -9,7 +9,6 @@ import (
 	"math"
 	"sort"
 	"strings"
-	"unicode"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
@@ -32,45 +31,20 @@ import (
 //	    again: refused
 //	    kept_by: giver
 //
-// A status writes `name`, and `changes`, `when_given`, both, or neither with
-// an end (a mark: rpg-project#1653).
-//
-//   - With `changes` written, it holds something: `changes` and `maintenance`
-//     are non-empty lists, `again` is written, and `when_given`, when written,
-//     is a non-empty list (what it does once, when first given: a heal, say).
-//     `kept_by` may be left out; when written, it is one word.
-//   - Without `changes`, it holds nothing and is only what it does when given:
-//     `when_given` is a non-empty list; `maintenance`, `again` and `kept_by`
-//     are refused, since nothing ends it, every giving does its `when_given`,
-//     and there is nothing to keep up. An entry of `when_given` may be a bare
-//     word (`- fade_out`), carried as the string it is.
-//   - Without `changes` or `when_given`, it is only a name and an end — a mark
-//     a guard (`status:<name>`) or a row's condition reads, held until its
-//     `maintenance` ends it: `maintenance` is a non-empty list, `again` may
-//     be written, and `kept_by` is refused.
-//
-// THIS FILE JUDGES THE SHAPE, NOT THE WORDS INSIDE IT. The top-level words
-// are settled; what may stand inside `changes`, `maintenance` and `when_given`,
-// and which word `kept_by` accepts, is the rules' own table, which this module
-// may not import (C1). A status is carried as canonical JSON in the author's
-// words; the session compiles it with the rules when it launches and when a
-// row gives it.
+// THIS FILE JUDGES ONLY THE SITE'S OWN BUSINESS, NOT A WORD INSIDE A STATUS.
+// Every word of a status, its top level included, and which words go together
+// are the rules' own table, which this module may not import (C1); a second
+// list of those words here would be a second judge that drifts from the first.
+// The loader judges that a status has an id, is a map, holds only values JSON
+// can write, and (with the rulebook's names given) does not take a
+// condition's id. The status is carried once, as canonical JSON in the
+// author's words, on [Compiled].Statuses; the session compiles it with the
+// rules when it checks a site's content and when it launches, and reports a
+// refused one at `statuses.<id>`.
 
 // StatusSpec is one authored status, kept in the author's words. The loader
-// judges the top-level keys and their shape, not the values the rules accept.
+// judges only that it is a map of writable values; the rules judge its words.
 type StatusSpec map[string]any
-
-// The words a status is written with, in the order a refusal lists them.
-const (
-	statusName        = "name"
-	statusChanges     = "changes"
-	statusMaintenance = "maintenance"
-	statusAgain       = "again"
-	statusWhenGiven   = "when_given"
-	statusKeptBy      = "kept_by"
-)
-
-var statusWords = []string{statusName, statusChanges, statusMaintenance, statusAgain, statusWhenGiven, statusKeptBy}
 
 // sortedStatusIDs is every declared status id, in order.
 func sortedStatusIDs(statuses map[string]StatusSpec) []string {
@@ -85,7 +59,9 @@ func sortedStatusIDs(statuses map[string]StatusSpec) []string {
 // statusesDeclared judges every status under `statuses:` at its path and
 // returns the ids a row's `apply_status:` may name: every declared one, a
 // refused one included, so a misshapen status is reported once, at itself,
-// and not again at every row that names it.
+// and not again at every row that names it. It judges the site's own
+// business only: an empty id, a status that is no map, a value JSON cannot
+// write, and a condition's id taken by a site's own status.
 func statusesDeclared(statuses map[string]StatusSpec, names ConditionNames, add errSink) map[string]bool {
 	declared := make(map[string]bool, len(statuses))
 	for _, id := range sortedStatusIDs(statuses) {
@@ -102,68 +78,8 @@ func statusesDeclared(statuses map[string]StatusSpec, names ConditionNames, add 
 		}
 		st := statuses[id]
 		if st == nil {
-			add(at, "a status is written with "+strings.Join(statusWords, ", "))
+			add(at, "a status is written as a map of its words, which the rules judge")
 			continue
-		}
-		for _, key := range sortedKeys(st) {
-			if !containsWord(statusWords, key) {
-				add(at+"."+key, fmt.Sprintf("%q is not a word of a status: a status is written with %s",
-					key, strings.Join(statusWords, ", ")))
-			}
-		}
-		if name, ok := st[statusName].(string); !ok || strings.TrimSpace(name) == "" {
-			add(at+"."+statusName, "a status needs a name: the words a player sees")
-		}
-		_, changesWritten := st[statusChanges]
-		_, whenGivenWritten := st[statusWhenGiven]
-		_, maintenanceWritten := st[statusMaintenance]
-		_, againWritten := st[statusAgain]
-		switch {
-		case changesWritten:
-			for _, list := range []string{statusChanges, statusMaintenance} {
-				items, ok := st[list].([]any)
-				if !ok || len(items) == 0 {
-					what := "what the status changes"
-					if list == statusMaintenance {
-						what = "what ends the status"
-					}
-					add(at+"."+list, fmt.Sprintf("a status needs %s as a non-empty list: %s", list, what))
-				}
-			}
-			if !againWritten {
-				add(at+"."+statusAgain, "a status says what a second giving does: write again")
-			}
-		case !whenGivenWritten:
-			// Only a name and an end (rpg-project#1653, rulings 34-36): a mark
-			// held until its end, read by a guard or a row's condition.
-			if !maintenanceWritten {
-				add(at+"."+statusMaintenance, "a status that changes nothing needs an end: write maintenance, what ends it")
-			} else if items, ok := st[statusMaintenance].([]any); !ok || len(items) == 0 {
-				add(at+"."+statusMaintenance, "a status needs maintenance as a non-empty list: what ends the status")
-			}
-		default:
-			// It holds nothing: nothing ends it, and every giving does its
-			// when_given.
-			if maintenanceWritten {
-				add(at+"."+statusMaintenance, "a status with no changes holds nothing, so nothing ends it: remove maintenance")
-			}
-			if againWritten {
-				add(at+"."+statusAgain, "a status with no changes holds nothing, so every giving does its when_given: remove again")
-			}
-		}
-		if whenGivenWritten {
-			if items, ok := st[statusWhenGiven].([]any); !ok || len(items) == 0 {
-				add(at+"."+statusWhenGiven, "when_given, when written, is a non-empty list: what the status does once, when it is first given")
-			}
-		}
-		if keptBy, written := st[statusKeptBy]; written {
-			word, ok := keptBy.(string)
-			switch {
-			case !changesWritten:
-				add(at+"."+statusKeptBy, "a status with no changes holds nothing, so there is nothing to keep up: remove kept_by")
-			case !ok || word == "" || strings.IndexFunc(word, unicode.IsSpace) >= 0:
-				add(at+"."+statusKeptBy, "kept_by, when written, is one word")
-			}
 		}
 		if where, value, bad := unwritable(map[string]any(st), ""); bad {
 			add(at, unwritableMessage(where, value))
@@ -258,19 +174,28 @@ type statusError struct{ id, message string }
 func (e *statusError) Error() string { return "statuses." + e.id + ": " + e.message }
 
 // statusGrantOf is a row's `apply_status:` as the encounter carries it: the
-// id, the status's canonical JSON and who receives it.
-//
-// NEVER NIL FOR A NAMED STATUS: a status the site does not carry (refused by
-// the grammar first) still compiles to a grant, with no block, and the
-// encounter refuses that grant when it is built ("whose authored block is
-// not a JSON object") — so a row that names a status can never compile
-// quietly without its grant.
-func statusGrantOf(a ApplyStatusSpec, statuses map[string]json.RawMessage) *encounter.StatusGrant {
-	grant := &encounter.StatusGrant{ID: a.Status, Status: append(json.RawMessage(nil), statuses[a.Status]...), To: a.To}
+// id, who receives it and for how long. It carries nothing of the status: the
+// one copy is [Compiled.Statuses], and the grammar has refused a row naming
+// an id the site does not list, at the row's path.
+func statusGrantOf(a ApplyStatusSpec) *encounter.StatusGrant {
+	grant := &encounter.StatusGrant{ID: a.Status, To: a.To}
 	if a.Until != nil {
 		grant.Until = &encounter.StatusUntil{Rounds: a.Until.Rounds}
 	}
 	return grant
+}
+
+// listedStatuses is the compiled statuses as [Compiled.Statuses] carries them:
+// a copy that shares no bytes with the compile's own, nil for none.
+func listedStatuses(statuses map[string]json.RawMessage) map[string]json.RawMessage {
+	if len(statuses) == 0 {
+		return nil
+	}
+	out := make(map[string]json.RawMessage, len(statuses))
+	for id, block := range statuses {
+		out[id] = append(json.RawMessage(nil), block...)
+	}
+	return out
 }
 
 // ConditionNames is the rulebook's conditions an author may READ by the

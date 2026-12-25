@@ -156,6 +156,20 @@ type Compiled struct {
 	// (design law C1). NOT ON THE FIELD, because the composition never sees a
 	// table: it records the steps a rulebook reports ([encounter.OutcomeTableStep]).
 	GameTables []CompiledGameTable `json:"GameTables,omitempty"`
+
+	// Statuses are the statuses this site LISTS under `statuses:`, keyed by
+	// id, each its author's block as canonical JSON (keys sorted at every
+	// depth), carried unread (rpg-project#1024). Nil when the site lists none.
+	//
+	// THE ONE COPY. A row, a machine's state or a written game that gives a
+	// status names it by id ([encounter.StatusGrant], [CompiledGive]) and
+	// carries nothing of it; a place that holds one names it the same way
+	// ([encounter.PlaceInput].Holds). The site lists a status; the world owns
+	// it: a host puts these in the world's list at launch, where the rules
+	// find each by its id, and checks every one with the rules, a status only
+	// a place holds included. What a status's words may be is the rules'
+	// alone to judge (statuses.go).
+	Statuses map[string]json.RawMessage `json:"Statuses,omitempty"`
 }
 
 // Seat is one cell somebody can be placed in, named the way
@@ -1365,7 +1379,7 @@ func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses
 						To: encounter.RegionID(row.Relocate.To), Words: row.Relocate.Words, Rounds: row.Relocate.Rounds,
 					}
 				case row.ApplyStatus != nil:
-					c.ApplyStatus = statusGrantOf(*row.ApplyStatus, statuses)
+					c.ApplyStatus = statusGrantOf(*row.ApplyStatus)
 				case row.OpenPlace != "":
 					c.OpenPlace = row.OpenPlace
 				case row.ClosePlace != "":

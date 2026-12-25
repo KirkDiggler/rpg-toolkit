@@ -4,8 +4,6 @@
 package encounter
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"slices"
 )
@@ -16,16 +14,18 @@ import (
 // (rpg-project#990).
 //
 // THE ENCOUNTER DOES NOT APPLY IT, AND CANNOT (C1): a status is a rules
-// object, and this module may not import the rules. The grant carries the
-// status in the AUTHOR's words as opaque JSON that nothing here reads inside,
-// and when its row lands the encounter returns it — "this member was given
+// object, and this module may not import the rules. The grant names the
+// status by its id and carries nothing of it: the status itself, in the
+// author's words, is listed once by its site, and the host puts it in the
+// world's list, where the rules find it by that id. When its row lands the encounter returns it — "this member was given
 // this status" — on the verb's output ([SpeakOutput.Statuses],
 // [InteractOutput.Statuses]). The session hands it to the rules to compile and
 // give, and saves what that changed. Returned, not acted on: there is nothing
 // in the encounter's own state for a status to change.
 
 // StatusGrant is a status a line's row gives: the status's id in its site,
-// its authored block, carried unread, and who receives it.
+// who receives it, and for how long. It carries no copy of the status: the
+// one copy is the site's listed status of that id, which the world owns.
 //
 // WHO RECEIVES IT is a who-word written at [WhoInApplyStatusTo], resolved when
 // the row lands by the same resolver `give` uses ([Encounter.whoNow]):
@@ -56,10 +56,6 @@ type StatusGrant struct {
 	// same status.
 	ID string `json:"id"`
 
-	// Status is the authored block — {name, changes, maintenance, again[, when_given]} —
-	// as canonical JSON. The encounter never reads inside it.
-	Status json.RawMessage `json:"status"`
-
 	// To is who receives it: a word of [WhoInApplyStatusTo]. REQUIRED, and
 	// never defaulted (rpg-project#990): a grant with none — a run saved by
 	// an engine from before this field — is refused when it is set up or
@@ -69,7 +65,7 @@ type StatusGrant struct {
 	// Until is how long the status lasts when it is given for a time
 	// (rpg-project#1080): a number of rounds of world time, written where
 	// the status is given. Nil is a status with no time of its own. Read here
-	// and never inside [StatusGrant.Status]: the number is on the giving,
+	// and never inside the status: the number is on the giving,
 	// which is this module's content, so the encounter can read it without
 	// reading inside a status.
 	Until *StatusUntil `json:"until,omitzero"`
@@ -128,8 +124,8 @@ func (o StatusOrigin) String() string {
 }
 
 // validateStatusGrant refuses a status grant nobody could author on purpose:
-// no id, or a status that is not a JSON object. What the object holds is the
-// rules' to judge, not this module's.
+// no id, no receiver, a receiver no word names, or a time out of range.
+// Whether the game has a status of that id is the host's to check.
 func validateStatusGrant(what string, g StatusGrant) error {
 	return validateStatusGrantAt(what, g, WhoInApplyStatusTo)
 }
@@ -140,10 +136,6 @@ func validateStatusGrant(what string, g StatusGrant) error {
 func validateStatusGrantAt(what string, g StatusGrant, place string) error {
 	if g.ID == "" {
 		return fmt.Errorf("%s gives a status with no id", what)
-	}
-	trimmed := bytes.TrimSpace(g.Status)
-	if len(trimmed) == 0 || trimmed[0] != '{' || !json.Valid(trimmed) {
-		return fmt.Errorf("%s gives status %q, whose authored block is not a JSON object", what, g.ID)
 	}
 	if g.To == "" {
 		// A PLAYER'S REFUSAL, BY NAME: the one way to get here is a game
@@ -209,10 +201,8 @@ func (e *Encounter) dueStatusFrom(m *memberRecord, state string, g StatusGrant, 
 		}) {
 			continue
 		}
-		grant := g
-		grant.Status = append(json.RawMessage(nil), g.Status...)
 		*batch = append(*batch, DueStatus{By: m.ID, State: state, Status: GrantedStatus{
-			Member: member, Grant: grant, From: StatusOrigin{Kind: StatusOriginMember, ID: string(m.ID)},
+			Member: member, Grant: cloneStatusGrant(g), From: StatusOrigin{Kind: StatusOriginMember, ID: string(m.ID)},
 		}})
 	}
 
@@ -220,18 +210,14 @@ func (e *Encounter) dueStatusFrom(m *memberRecord, state string, g StatusGrant, 
 }
 
 // validateGameStatuses refuses a status only a game gives that nobody could
-// author on purpose: no id, a block that is not a JSON object, a receiver or a
-// time (a game's status has the member and the end the game gives it), or the
-// same id twice. What the block holds is the rules' to judge.
+// author on purpose: no id, a receiver or a time (a game's status has the
+// member and the end the game gives it), or the same id twice. Whether the
+// game has a status of that id is the host's to check.
 func validateGameStatuses(statuses []StatusGrant) error {
 	seen := make(map[string]bool, len(statuses))
 	for _, g := range statuses {
 		if g.ID == "" {
 			return fmt.Errorf("a game's status has no id")
-		}
-		trimmed := bytes.TrimSpace(g.Status)
-		if len(trimmed) == 0 || trimmed[0] != '{' || !json.Valid(trimmed) {
-			return fmt.Errorf("a game's status %q: its authored block is not a JSON object", g.ID)
 		}
 		if g.To != "" {
 			return fmt.Errorf("a game's status %q has a receiver %q: a game's status has no receiver of its own, the member is the game's", g.ID, g.To)
@@ -255,12 +241,18 @@ func cloneGameStatuses(statuses []StatusGrant) []StatusGrant {
 	}
 	out := make([]StatusGrant, len(statuses))
 	for i, g := range statuses {
-		out[i] = StatusGrant{ID: g.ID, Status: bytes.Clone(g.Status), To: g.To}
-		if g.Until != nil {
-			until := *g.Until
-			out[i].Until = &until
-		}
+		out[i] = cloneStatusGrant(g)
 	}
 
 	return out
+}
+
+// cloneStatusGrant is a copy of g that shares no [StatusUntil] with it.
+func cloneStatusGrant(g StatusGrant) StatusGrant {
+	if g.Until != nil {
+		until := *g.Until
+		g.Until = &until
+	}
+
+	return g
 }

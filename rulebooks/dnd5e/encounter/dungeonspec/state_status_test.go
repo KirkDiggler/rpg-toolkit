@@ -52,7 +52,7 @@ func TestDungeonspec_AStatesStatusCompilesOntoTheCreatureWhoseBodyRunsIt(t *test
 		require.NotNil(t, got[0].ApplyStatus)
 		require.Equal(t, stateStatusID, got[0].ApplyStatus.ID)
 		require.Equal(t, encounter.WhoTheOneNamed, got[0].ApplyStatus.To)
-		require.JSONEq(t, stateStatusBlock, string(got[0].ApplyStatus.Status), "carried in the author's words")
+		require.JSONEq(t, stateStatusBlock, string(compiled.Statuses[got[0].ApplyStatus.ID]), "listed once, in the author's words")
 		require.Nil(t, got[0].ApplyStatus.Until)
 	}
 }

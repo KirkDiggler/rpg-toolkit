@@ -267,6 +267,4 @@ func (s *ConversationsSuite) TestTwoCarriersOfAStatusLineEachHaveTheirOwnGrant()
 	s.Equal(*one, *two, "the same grant, receiver and all")
 	s.Equal("speaker", one.To)
 	s.NotSame(one, two, "each carrier's own")
-	one.Status[0] = 'x'
-	s.NotEqual(one.Status, two.Status, "nor one status block between them")
 }

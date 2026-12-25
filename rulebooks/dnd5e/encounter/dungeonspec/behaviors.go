@@ -828,9 +828,6 @@ func stateOutcomesOf(
 	}
 	out := make(map[string][]encounter.Consequence, len(definition.Outcomes))
 	const gives = "a state's consequence is `give: { topic, to: itself, about: the_one_named }`, `apply_status: { status, to, until }`, `open_place: <place>` or `close_place: <place>`"
-	// A status that cannot be written is the compile's refusal, at its own
-	// path (statuses.go); here its grant is built from what can be.
-	statusBlocks, _ := statusesOf(statuses)
 	for _, state := range sortedKeys(definition.Outcomes) {
 		at := "behaviorDefinitions." + key + ".outcomes." + state
 		if _, declared := recipe.States[state]; !declared {
@@ -861,7 +858,7 @@ func stateOutcomesOf(
 				continue
 			case c.ApplyStatus != nil:
 				if grant, ok := stateStatusOf(itemAt+".apply_status", *c.ApplyStatus, state, entering, statuses, naming, add); ok {
-					out[state] = append(out[state], encounter.Consequence{ApplyStatus: statusGrantOf(grant, statusBlocks)})
+					out[state] = append(out[state], encounter.Consequence{ApplyStatus: statusGrantOf(grant)})
 				}
 				continue
 			case c.OpenPlace != "" || c.ClosePlace != "":

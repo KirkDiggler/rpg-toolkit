@@ -4,7 +4,6 @@
 package encounter
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -41,7 +40,7 @@ func TestADeedsStatusComesFromThePropItWasDoneTo(t *testing.T) {
 		Options: []Option{{
 			ID: "ring", Do: "You ring the bell.", Success: []Answer{{Weight: 1}},
 			Grants: []RowGrant{{Row: 0, Consequence: Consequence{ApplyStatus: &StatusGrant{
-				ID: "blessed", Status: json.RawMessage(`{"name":"Blessed"}`), To: "speaker",
+				ID: "blessed", To: "speaker",
 			}}}},
 		}},
 	}}

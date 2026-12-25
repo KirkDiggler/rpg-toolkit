@@ -330,12 +330,7 @@ func cloneOutcomes(outcomes map[string][]Consequence) map[string][]Consequence {
 				c.Recognize = &r
 			}
 			if c.ApplyStatus != nil {
-				g := *c.ApplyStatus
-				g.Status = append(json.RawMessage(nil), g.Status...)
-				if g.Until != nil {
-					u := *g.Until
-					g.Until = &u
-				}
+				g := cloneStatusGrant(*c.ApplyStatus)
 				c.ApplyStatus = &g
 			}
 			if c.Relocate != nil {
@@ -513,9 +508,7 @@ func (e *Encounter) grantStatus(g StatusGrant, owner StatusOrigin, line recognit
 		if slices.ContainsFunc(given, func(s GrantedStatus) bool { return s.Member == member && s.Grant.ID == g.ID }) {
 			continue
 		}
-		grant := g
-		grant.Status = append(json.RawMessage(nil), g.Status...)
-		given = append(given, GrantedStatus{Member: member, Grant: grant, From: owner})
+		given = append(given, GrantedStatus{Member: member, Grant: cloneStatusGrant(g), From: owner})
 	}
 	return given, nil
 }

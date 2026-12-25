@@ -51,8 +51,8 @@ func TestMadKingShoulderingPastTheHallGuardAndFailingHoldsThePartyHeSees(t *test
 		held = append(held, given.Member)
 		require.Equal(t, "held", given.Grant.ID)
 		require.JSONEq(t, `{"name":"Held","changes":[{"cannot":["move"]}],`+
-			`"maintenance":[{"ends_on":"relocated"},{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"refused"}`, string(given.Grant.Status),
-			"the hold is carried in the author's words, unread")
+			`"maintenance":[{"ends_on":"relocated"},{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"refused"}`, string(stopped.compiled.Statuses[given.Grant.ID]),
+			"the site lists the hold the grant names, in the author's words")
 	}
 	require.ElementsMatch(t, []encounter.MemberID{hero, kingFighter}, held,
 		"the speaker and the companion he sees are held; the rogue in the kitchen is not")

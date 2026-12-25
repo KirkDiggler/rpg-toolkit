@@ -22,7 +22,7 @@ const ssStatus = "marched-to-the-cells"
 
 // ssGrant is the status the guard's state gives, to the word given.
 func ssGrant(to string) StatusGrant {
-	return StatusGrant{ID: ssStatus, Status: json.RawMessage(`{"name":"Marched to the cells"}`), To: to}
+	return StatusGrant{ID: ssStatus, To: to}
 }
 
 // ssGives is one consequence that gives the status to the word given.

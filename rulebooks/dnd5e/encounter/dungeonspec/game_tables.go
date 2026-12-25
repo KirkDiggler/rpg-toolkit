@@ -4,7 +4,6 @@
 package dungeonspec
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"gopkg.in/yaml.v3"
@@ -236,7 +235,7 @@ func gameValues(id string, game GameSpec, statusIDs map[string]bool, add errSink
 //
 // The slices are copied, [templatesOf]'s reason: a caller holding the compile
 // cannot reach back into the spec.
-func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []MonsterPlacement, statuses map[string]json.RawMessage) []CompiledGameTable {
+func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []MonsterPlacement) []CompiledGameTable {
 	if len(tables) == 0 {
 		return nil
 	}
@@ -257,7 +256,7 @@ func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []
 			ID:   t.ID,
 			Name: t.Name,
 			Game: CompiledGame{
-				ID: t.Game, Name: spec.Name, Written: writtenGameOf(spec, statuses),
+				ID: t.Game, Name: spec.Name, Written: writtenGameOf(spec),
 			},
 			Payout:  written(t.Payout),
 			Stake:   written(t.Stake),

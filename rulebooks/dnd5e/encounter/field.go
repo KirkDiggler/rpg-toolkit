@@ -1575,12 +1575,12 @@ type SetupInput struct {
 	// the policy it was built with.
 	Retention int
 
-	// GameStatuses are the statuses only a game gives, a table's failed drink:
-	// no row or state of the site gives them, so nothing else carries their
-	// block. Each is the SAME StatusGrant a row's apply_status carries, without
-	// a receiver or a time (the member and the end are the game's), and the host
-	// finds it through the one walk that finds a row's. Saved with the run as
-	// [EncounterData.GameStatuses], omitted when empty (rpg-project#1658).
+	// GameStatuses are the statuses only a game gives, a table's failed drink,
+	// by id. Each is the SAME StatusGrant a row's apply_status carries, without
+	// a receiver or a time (the member and the end are the game's); like every
+	// grant it carries nothing of the status, which the site lists once and the
+	// world owns. Saved with the run as [EncounterData.GameStatuses], omitted
+	// when empty (rpg-project#1658).
 	GameStatuses []StatusGrant
 
 	// IDs is where the story's wire ids and the acts' v2 ids draw their

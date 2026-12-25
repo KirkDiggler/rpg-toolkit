@@ -348,12 +348,12 @@ func TestAGrantCarriesItsUntilToTheLandedRow(t *testing.T) {
 
 func TestAGrantWithBadRoundsIsRefusedWhenBuilt(t *testing.T) {
 	for _, rounds := range []int{0, -2, 1001} {
-		g := StatusGrant{ID: "held", Status: json.RawMessage(`{"name":"Held"}`), To: string(RecognitionSpeaker), Until: &StatusUntil{Rounds: rounds}}
+		g := StatusGrant{ID: "held", To: string(RecognitionSpeaker), Until: &StatusUntil{Rounds: rounds}}
 		err := validateStatusGrant("a row", g)
 		require.ErrorIs(t, err, ErrInvalidData, "rounds %d", rounds)
 		require.Contains(t, err.Error(), StatusUntilRefusal(rounds))
 	}
-	g := StatusGrant{ID: "held", Status: json.RawMessage(`{"name":"Held"}`), To: string(RecognitionSpeaker), Until: &StatusUntil{Rounds: 1000}}
+	g := StatusGrant{ID: "held", To: string(RecognitionSpeaker), Until: &StatusUntil{Rounds: 1000}}
 	require.NoError(t, validateStatusGrant("a row", g))
 	require.Empty(t, StatusUntilRefusal(3))
 	require.Equal(t, "rounds must be a whole number of one or more, at most 1000, such as 3", StatusUntilRefusal(0))
