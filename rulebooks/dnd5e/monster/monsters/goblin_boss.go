@@ -113,5 +113,8 @@ func NewGoblinBoss(id string) *monster.Monster {
 	m.AddTraitData(conditions.MustNimbleEscapeJSON(id))
 	m.AddStatus(nimbleEscape())
 
+	// SRD 5.1: darkvision 60 ft.
+	m.AddStatus(darkvision(60))
+
 	return m
 }

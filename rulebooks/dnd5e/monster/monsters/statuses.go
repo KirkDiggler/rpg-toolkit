@@ -41,3 +41,15 @@ func vulnerability(t damage.Type) status.Data {
 
 // nimbleEscape is the nimble escape status.
 func nimbleEscape() status.Data { return mustGive(refs.MonsterTraits.NimbleEscape().ID, nil) }
+
+// darkvision is the darkvision sense, seeing through natural darkness for
+// feet feet.
+func darkvision(feet int) status.Data {
+	return mustGive(status.DarkvisionID, map[string]any{status.NumberFeet: feet})
+}
+
+// blindsightOnly is blindsight that is blind beyond its feet: the holder
+// perceives only that far, through every veil.
+func blindsightOnly(feet int) status.Data {
+	return mustGive(status.BlindsightOnlyID, map[string]any{status.NumberFeet: feet})
+}

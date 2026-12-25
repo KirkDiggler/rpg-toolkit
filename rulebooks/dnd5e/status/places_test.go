@@ -17,9 +17,10 @@ import (
 // PlacesSuite is a place holding statuses (rpg-project#1932, option A):
 // the veils a place's statuses take from sight and how far each observer
 // sees through them, and the occupant events a place hears, proved with
-// test-only statuses. Darkness, darkvision, devil's sight, blindsight and
-// the burning floor are NOT rulebook content: they are written here, in
-// the test, to prove the shape holds them.
+// test-only statuses. Darkness, devil's sight and the burning floor are
+// NOT rulebook content: they are written here, in the test, to prove the
+// shape holds them. Darkvision and blindsight are the rulebook's senses,
+// given here with 60 feet.
 type PlacesSuite struct{ suite.Suite }
 
 func TestPlacesSuite(t *testing.T) { suite.Run(t, new(PlacesSuite)) }
@@ -31,15 +32,13 @@ func sightStatus(name string, dos ...status.Do) status.Status {
 }
 
 // sightGame is the rulebook with the test-only sight statuses beside it:
-// a Darkness's place, darkvision, devil's sight and blindsight, as the
-// design's addendum writes them, and a status that takes noticing away.
+// a Darkness's place and devil's sight, as the design's addendum writes
+// them, and a status that takes noticing away.
 func (s *PlacesSuite) sightGame() *status.Game {
 	extra := []status.Status{
 		sightStatus("darkness", status.Obscures{Veil: status.VeilMagicalDarkness}),
-		sightStatus("darkvision", status.SeesThrough{Veil: status.VeilDarkness, Feet: 60}),
 		sightStatus("devils_sight", status.SeesThrough{Veil: status.VeilMagicalDarkness, Feet: 120},
 			status.SeesThrough{Veil: status.VeilDarkness, Feet: 120}),
-		sightStatus("blindsight", status.SeesThrough{Veil: status.VeilAny, Feet: 60}),
 		{Name: "unseeing", Again: effects.Replace, Effects: []status.Effect{{Name: "unseeing",
 			On: []effects.Subject{status.Can}, Do: []status.Do{status.Cannot{What: []effects.Value{status.CanNotice}}}}}},
 		sightStatus("dim_and_foggy", status.Obscures{Veil: status.VeilDarkness}, status.Obscures{Veil: status.VeilHeavy}),
@@ -51,11 +50,15 @@ func (s *PlacesSuite) sightGame() *status.Game {
 }
 
 // holding is what one holder holds: the named statuses of g, each given
-// with nothing.
+// with nothing but a sense, given with 60 feet.
 func (s *PlacesSuite) holding(g *status.Game, ids ...string) status.Held {
 	var held status.Held
 	for _, id := range ids {
-		held = append(held, given(s.T(), g, id, nil))
+		var with map[string]any
+		if id == status.DarkvisionID || id == status.BlindsightID {
+			with = map[string]any{status.NumberFeet: 60}
+		}
+		held = append(held, given(s.T(), g, id, with))
 	}
 	return held
 }

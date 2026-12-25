@@ -118,12 +118,12 @@ type SpeedData struct {
 	Burrow int `json:"burrow,omitempty"`
 }
 
-// SensesData represents monster sensory capabilities
+// SensesData is the stat block's passive Perception. The senses a block
+// lists (darkvision, blindsight, truesight) are statuses the monster holds
+// (status.DarkvisionID and its kin, given with their feet), so the host
+// reads them with every other status: status.ReadVeils, and
+// status.SheetRead.SightFeet over [Monster.SightFeet].
 type SensesData struct {
-	Darkvision        int `json:"darkvision,omitempty"` // feet
-	Blindsight        int `json:"blindsight,omitempty"`
-	Tremorsense       int `json:"tremorsense,omitempty"`
-	Truesight         int `json:"truesight,omitempty"`
 	PassivePerception int `json:"passive_perception"`
 }
 

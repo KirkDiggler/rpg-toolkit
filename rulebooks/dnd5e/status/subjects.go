@@ -606,13 +606,17 @@ const (
 	// when the giving does not carry it, so a ward can never fall back on
 	// its holder's own DC.
 	NumberCasterSaveDC = "caster_save_dc"
+	// NumberFeet is a sense's range in feet, given with it (darkvision's
+	// 60 off a stat block or a race): its SeesThrough reads it through
+	// FeetFrom. Only the giving supplies it.
+	NumberFeet = "feet"
 )
 
 // givenOnly are the numbers only a giving supplies: the courier puts none
 // of them on an event, and [Game.Give] refuses a status that reads one its
 // giving does not carry. (turn_ends and uses size resources, which Give
 // refuses the same way.)
-var givenOnly = map[string]bool{NumberCasterSaveDC: true, NumberDamageBonus: true, NumberCritFrom: true}
+var givenOnly = map[string]bool{NumberCasterSaveDC: true, NumberDamageBonus: true, NumberCritFrom: true, NumberFeet: true}
 
 // Why a status ended, beyond the leaf's own reasons: the value an ending's
 // Why reports as Gone.Why and as the [effects.Reason] fact on Ends. The

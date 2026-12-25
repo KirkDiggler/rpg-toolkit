@@ -52,5 +52,8 @@ func NewSkeleton(id string) *monster.Monster {
 	m.AddTraitData(conditions.MustImmunityJSON(id, damage.Poison))
 	m.AddStatus(immunity(damage.Poison))
 
+	// SRD 5.1: darkvision 60 ft.
+	m.AddStatus(darkvision(60))
+
 	return m
 }

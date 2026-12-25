@@ -656,3 +656,11 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   its effects' statuses against that effect's recipient; the statuses
   in the catalogue that can refuse are guided, resistance and
   sanctuary_immune.
+- **Senses** are statuses: `darkvision`, `blindsight`, `blindsight_only`
+  (blind beyond its radius: it cannot see, so `SightFeet` answers its
+  feet) and `truesight`, each given with its range as `feet`
+  (`NumberFeet`, read through `SeesThrough.FeetFrom`). A catalogue
+  monster holds the senses its SRD block lists; a character is born
+  holding the senses its race's traits list (`races.Trait.Feet`).
+  Tremorsense is not a status: it perceives what touches the ground, a
+  fact about each creature perceived, which no `SeesThrough` can say.

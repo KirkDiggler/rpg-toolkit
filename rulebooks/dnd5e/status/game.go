@@ -735,6 +735,8 @@ func numbersRead(d Do) []string {
 		names = []string{d.AmountFrom}
 	case CritRange:
 		names = []string{d.FromNumber}
+	case SeesThrough:
+		names = []string{d.FeetFrom}
 	case Use:
 		names = []string{steps(d.DiceBy)}
 	}
@@ -853,7 +855,7 @@ func unused(text []byte, with map[string]any, read ...string) error {
 
 // numberKeys are the fields of a step, as written, that name a number the
 // step reads.
-var numberKeys = []string{"amount_from", "die_from", "dc_from", "rounds_from", "from_number"}
+var numberKeys = []string{"amount_from", "die_from", "dc_from", "rounds_from", "from_number", "feet_from"}
 
 // withKeys is every key a giving of the status written as text may carry:
 // a hole's name, a resource's From, a number an effect's step reads (its

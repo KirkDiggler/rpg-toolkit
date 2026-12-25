@@ -191,6 +191,9 @@ func SayDo(do Do) string {
 	case Obscures:
 		return fmt.Sprintf("obscures sight: %s", do.Veil)
 	case SeesThrough:
+		if do.FeetFrom != "" {
+			return fmt.Sprintf("sees through %s for %s feet", do.Veil, do.FeetFrom)
+		}
 		return fmt.Sprintf("sees through %s for %d feet", do.Veil, do.Feet)
 	}
 	return fmt.Sprintf("%T", do)

@@ -119,9 +119,10 @@ type Config struct {
 	// bonus it adds. Absent means none.
 	Proficiencies []ProficiencyData
 
-	// Senses are the block's senses and its passive Perception. Absent means
-	// no special senses and a passive Perception of 0 — a hand-built
-	// constructor states it; [FromTemplate] derives it.
+	// Senses are the block's passive Perception. Absent means a passive
+	// Perception of 0 — a hand-built constructor states it; [FromTemplate]
+	// derives it. The senses the block lists are statuses it holds
+	// ([SensesData]).
 	Senses SensesData
 }
 
@@ -443,21 +444,17 @@ func (m *Monster) AC() int {
 var _ combat.SightHolder = (*Monster)(nil)
 
 // SightFeet answers the named sight question ([combat.SightHolder]). It returns
-// zero when the monster cannot notice or its held conditions cannot be read.
-// Otherwise it answers the stat block's authored darkvision range when one is
-// stated, else [combat.DefaultSightFeet] — the same default a character whose
-// race table states no range answers, because silence means the same for both kinds.
-// Before a light model exists, an authored darkvision IS the monster's range,
-// so authoring senses narrows sight relative to a silent stat block — today's
-// behaviour, kept under R12; the light model (R10) revisits it.
-// A host that reads the creature's statuses asks [status.SheetRead.SightFeet]
-// with this number: a status that takes noticing away is read there.
+// zero when the monster cannot notice or its held conditions cannot be read,
+// and otherwise [combat.DefaultSightFeet], the same range a character
+// answers. A sense the block lists is a status it holds, never a range:
+// darkvision sees through darkness ([status.ReadVeils]) rather than
+// narrowing sight, and blindsight that is blind beyond its radius
+// (status.BlindsightOnlyID) takes seeing away, so a host that reads the
+// creature's statuses asks [status.SheetRead.SightFeet] with this number and
+// is answered the blindsight's feet.
 func (m *Monster) SightFeet() int {
 	if !m.canNotice() {
 		return 0
-	}
-	if m.senses.Darkvision > 0 {
-		return m.senses.Darkvision
 	}
 	return combat.DefaultSightFeet
 }

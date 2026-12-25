@@ -45,6 +45,10 @@ type Trait struct {
 	ID          string
 	Name        string
 	Description string
+	// Feet is the range of a trait that is a sense (darkvision's 60), 0 for
+	// a trait that is not. A sense's ID is the rulebook status a character
+	// of the race is born holding, given with Feet (status.DarkvisionID).
+	Feet int
 }
 
 // Choice represents a choice the player must make
@@ -92,6 +96,7 @@ var RaceData = map[Race]*Data{
 				ID:          "darkvision",
 				Name:        "Darkvision",
 				Description: "You can see in dim light within 60 feet as if it were bright light",
+				Feet:        60,
 			},
 			{
 				ID:          "dwarven-resilience",
@@ -158,6 +163,7 @@ var RaceData = map[Race]*Data{
 				ID:          "darkvision",
 				Name:        "Darkvision",
 				Description: "You can see in dim light within 60 feet as if it were bright light",
+				Feet:        60,
 			},
 			{
 				ID:          "keen-senses",
@@ -320,6 +326,7 @@ var RaceData = map[Race]*Data{
 				ID:          "darkvision",
 				Name:        "Darkvision",
 				Description: "You can see in dim light within 60 feet as if it were bright light",
+				Feet:        60,
 			},
 			{
 				ID:          "gnome-cunning",
@@ -387,6 +394,7 @@ var RaceData = map[Race]*Data{
 				ID:          "darkvision",
 				Name:        "Darkvision",
 				Description: "You can see in dim light within 60 feet as if it were bright light",
+				Feet:        60,
 			},
 			{
 				ID:          "fey-ancestry",
@@ -425,6 +433,7 @@ var RaceData = map[Race]*Data{
 				ID:          "darkvision",
 				Name:        "Darkvision",
 				Description: "You can see in dim light within 60 feet as if it were bright light",
+				Feet:        60,
 			},
 			{
 				ID:          "menacing",
@@ -464,6 +473,7 @@ var RaceData = map[Race]*Data{
 				ID:          "darkvision",
 				Name:        "Darkvision",
 				Description: "You can see in dim light within 60 feet as if it were bright light",
+				Feet:        60,
 			},
 			{
 				ID:          "hellish-resistance",
