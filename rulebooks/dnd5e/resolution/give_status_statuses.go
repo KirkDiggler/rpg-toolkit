@@ -87,7 +87,7 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 			ErrBadAction, in.StatusID, len(receivers))
 	}
 	for _, r := range receivers {
-		if err := admitStatusReceiver(cast, r); err != nil {
+		if err := admitGivingReceiver(cast, r, in.StatusID); err != nil {
 			return nil, err
 		}
 	}

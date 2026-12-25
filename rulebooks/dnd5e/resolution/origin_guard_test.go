@@ -144,6 +144,14 @@ func TestEveryDoorsGivingRecordsAnOrigin(t *testing.T) {
 			require.NoError(t, err)
 			return out, heroID, "scorched", []string{courierClericID + ":marker@", floorID + ":burning_floor@" + floorLink}
 		}},
+		{"an authored place opened through a giving", func(t *testing.T) (*Output, string, string, []string) {
+			s := setUp(t, new(PlacesTestSuite))
+			s.game = s.authoredGame(placesSite)
+			_, area := s.pit()
+			out, err := s.opening(s.placesWorld(outside, area), []Place{{ID: pitID}})
+			require.NoError(t, err)
+			return out.Resolved, pitID, authoredFloorID, nil
+		}},
 		{"an authored place's marker, stepped into", func(t *testing.T) (*Output, string, string, []string) {
 			s := setUp(t, new(PlacesTestSuite))
 			s.game = s.authoredGame(placesSite)

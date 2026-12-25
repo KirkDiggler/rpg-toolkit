@@ -247,6 +247,7 @@ var outcomeTypes = []reflect.Type{
 	reflect.TypeOf(ActivationOutcome{}),
 	reflect.TypeOf(BoundaryOutcome{}),
 	reflect.TypeOf(CastOutcome{}),
+	reflect.TypeOf(ClosePlaceOutcome{}),
 	reflect.TypeOf(ContestOutcome{}),
 	reflect.TypeOf(ObeyOutcome{}),
 	reflect.TypeOf(GiveStatusOutcome{}),

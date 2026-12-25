@@ -39,6 +39,30 @@ func statusReceivers(in *GiveStatusInput) (*GiveStatusInput, error) {
 	return &copyIn, nil
 }
 
+// admitGivingReceiver admits who as a receiver of a giving of the status id:
+// a member in the run ([admitStatusReceiver]), or a place the call holds
+// for ([Input.Places]) given a place's status ([status.Game.ForPlaces]),
+// as an author's place is opened: the status lands on the place through
+// the courier, its origin the giving's ([GiveStatusInput.From]).
+//
+// Errors: [ErrBadParticipant] for a receiver neither in the run nor a
+// place; [ErrBadAction] for a status that is not a place's given to a
+// place, or one the game cannot read.
+func admitGivingReceiver(cast *Participants, who, id string) error {
+	c := cast.courier
+	if c == nil || !c.isPlace(who) {
+		return admitStatusReceiver(cast, who)
+	}
+	forPlaces, err := c.game.ForPlaces(id)
+	if err != nil {
+		return fmt.Errorf("%w: status %q given to place %q: %w", ErrBadAction, id, who, err)
+	}
+	if !forPlaces {
+		return fmt.Errorf("%w: status %q is not a place's, and place %q holds only a place's status", ErrBadAction, id, who)
+	}
+	return nil
+}
+
 func admitStatusReceiver(cast *Participants, member string) error {
 	if _, ok := cast.Character(member); ok {
 		return nil

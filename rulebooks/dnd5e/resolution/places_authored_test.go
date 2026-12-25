@@ -6,6 +6,7 @@ package resolution
 import (
 	"encoding/json"
 	"maps"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -209,4 +210,206 @@ func (s *PlacesTestSuite) TestAWorldRoundAloneIsABoundary() {
 	s.Require().NoError(err)
 	_, err = NewBoundary(&BoundaryInput{})
 	s.Require().ErrorIs(err, ErrBadBoundary)
+}
+
+// input is the places' call over cast in world, places standing, with no
+// machine: a door that makes its own (a giving, a closing) is handed it.
+func (s *PlacesTestSuite) input(world encounter.EncounterData, places []Place, cast ...Participant) *Input {
+	return &Input{World: world, Participants: cast, Places: places, Game: s.game,
+		Capabilities: encounter.Capabilities{
+			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
+		}}
+}
+
+// pitLink is the link the host opens the pit's floor under.
+const pitLink = "place:" + pitID
+
+// opening is the pit's floor given to the pit standing in places, as the
+// host opens an author's place: the pit its giver and its origin.
+func (s *PlacesTestSuite) opening(world encounter.EncounterData, places []Place) (*GiveStatusOutput, error) {
+	return GiveStatus(s.ctx, &GiveStatusInput{Interaction: s.input(world, places, s.party(nil, nil, nil)...),
+		Member: pitID, StatusID: authoredFloorID, ApplicationID: pitLink, SourceID: pitID, From: status.OriginOfPlace(pitID)})
+}
+
+// TestAnAuthoredPlaceIsOpenedThroughAGiving: the host opens the pit by
+// giving it the floor: the place holds it under the opening's link, its
+// origin and giver the pit, with nothing to hand in. Opened again (a row
+// that opens an open place), the place already holds it: the giving is
+// answered AlreadyHeld, nothing is given or told, and the place is not
+// handed back. A status that is not a place's is refused to a place.
+func (s *PlacesTestSuite) TestAnAuthoredPlaceIsOpenedThroughAGiving() {
+	s.game = s.authoredGame(placesSite)
+	_, area := s.pit()
+	world := s.placesWorld(outside, area)
+	empty := []Place{{ID: pitID}}
+	out, err := s.opening(world, empty)
+	s.Require().NoError(err)
+	s.False(out.AlreadyHeld)
+	s.Empty(out.Resolved.ReachDropped)
+	held := placeHolds(out.Resolved, pitID)
+	s.Equal(map[string]string{authoredFloorID: pitLink}, held, "the pit holds the floor under the opening's link")
+	floor, ok := status.Find(out.Resolved.DirtyPlaces[0].Statuses, authoredFloorID)
+	s.Require().True(ok)
+	s.Equal(pitID, floor.With[status.GiverHole])
+	s.Equal(status.OriginOfPlace(pitID), recordedOrigin(s, out.Resolved.DirtyPlaces[0].Statuses, authoredFloorID))
+
+	again, err := s.opening(world, placesAfter(empty, out.Resolved))
+	s.Require().NoError(err)
+	s.True(again.AlreadyHeld, "an open place is answered as holding it")
+	s.False(again.StartedOver)
+	s.Empty(again.Effects, "nothing is given or told")
+	s.Empty(again.Resolved.DirtyPlaces, "the place is not handed back")
+
+	_, err = GiveStatus(s.ctx, &GiveStatusInput{Interaction: s.input(world, empty, s.party(nil, nil, nil)...),
+		Member: pitID, StatusID: "marker", ApplicationID: "m-1", SourceID: pitID, From: status.OriginOfPlace(pitID)})
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.ErrorContains(err, "is not a place's")
+}
+
+// TestClosingAnAuthoredPlaceEndsItsStatusAndLeavesTheMarker: the hero
+// stepped into the open pit and holds its marker; the host closes the
+// pit. The floor ends with ReasonClosed, told on PlacesEnded, and the pit
+// is handed back empty. The hero's marker is untouched (it does not end
+// on its link's end): she keeps it until her turn ends, and it hurts only
+// as it is taken, so she takes nothing more. Its giver is the pit, so the
+// call that ends it must hand the pit in, closed and empty or not. Closing
+// the closed pit ends nothing, and a member is never closed.
+func (s *PlacesTestSuite) TestClosingAnAuthoredPlaceEndsItsStatusAndLeavesTheMarker() {
+	s.game = s.authoredGame(placesSite)
+	_, area := s.pit()
+	opened, err := s.opening(s.placesWorld(outside, area), []Place{{ID: pitID}})
+	s.Require().NoError(err)
+	places := placesAfter([]Place{{ID: pitID}}, opened.Resolved)
+	roller := &facesRoller{faces: []int{2, 3, 4}}
+	stepped, err := s.run(s.step(outside, onTheEdge, roller, nil), roller, s.placesWorld(outside, area), places, s.party(nil, nil, nil)...)
+	s.Require().NoError(err)
+	hero := statusesOf(stepped, heroID)
+	marker, ok := status.Find(hero, touchedID)
+	s.Require().True(ok)
+	s.Equal(pitLink, marker.Link, "the marker is under the floor's link")
+
+	world := s.placesWorld(onTheEdge, area)
+	at := status.Address{Holder: pitID, Status: authoredFloorID, Link: pitLink}
+	closed, err := ClosePlace(s.ctx, &ClosePlaceInput{Interaction: s.input(world, places, s.party(hero, nil, nil)...), Address: at})
+	s.Require().NoError(err)
+	s.True(closed.Closed)
+	s.Equal([]Place{{ID: pitID}}, closed.Resolved.DirtyPlaces, "handed back empty")
+	s.Equal([]PlaceEnded{{Place: pitID, Status: status.RefOf(authoredFloorID).String(), Link: pitLink, Name: "Burning floor",
+		Reason: string(ReasonClosed)}}, closed.Resolved.PlacesEnded)
+	s.Nil(statusesOf(closed.Resolved, heroID), "the hero's marker is untouched by the closing")
+
+	_, err = s.run(s.turnEnd(), dice.NewRoller(), world, nil, s.party(hero, nil, nil)...)
+	s.Require().ErrorIs(err, ErrHolderNotHandedIn, "the marker's giver is the pit: a call that ends it hands the pit in, closed or not")
+	ended, err := s.run(s.turnEnd(), dice.NewRoller(), world, []Place{{ID: pitID}}, s.party(hero, nil, nil)...)
+	s.Require().NoError(err)
+	_, still := status.Find(statusesOf(ended, heroID), touchedID)
+	s.False(still, "her turn's end ends the marker")
+
+	again, err := ClosePlace(s.ctx, &ClosePlaceInput{Interaction: s.input(world, []Place{{ID: pitID}}, s.party(hero, nil, nil)...), Address: at})
+	s.Require().NoError(err)
+	s.False(again.Closed, "a closed place closes nothing")
+	s.Empty(again.Resolved.PlacesEnded)
+
+	_, err = ClosePlace(s.ctx, &ClosePlaceInput{Interaction: s.input(world, places, s.party(hero, nil, nil)...),
+		Address: status.Address{Holder: heroID, Status: touchedID, Link: pitLink}})
+	s.Require().ErrorIs(err, ErrBadParticipant)
+	s.ErrorContains(err, heroID)
+}
+
+// TestTwoPitsOfOneStatusBurnOnceATurn answers what the shape gives, not
+// what it should: two authored pits holding the same floor overlap where
+// the hero stands. Stepping into both burns her once, and so does a turn
+// started in both: the first pit's marker is held, and the second's
+// giving of the same marker (again ignore, held whatever its link) gives
+// nothing.
+func (s *PlacesTestSuite) TestTwoPitsOfOneStatusBurnOnceATurn() {
+	s.game = s.authoredGame(placesSite)
+	places, area := s.pit()
+	second := Place{ID: "pit-2", Statuses: []status.Data{{ID: authoredFloorID, With: map[string]any{
+		status.FromHole: status.OriginOfPlace("pit-2").String(), status.GiverHole: "pit-2"}}}}
+	secondArea := area
+	secondArea.ID, secondArea.SourceID = "pit-2", "pit-2"
+	both := append(places, second)
+	before := s.member(heroID).Character.HitPoints
+
+	roller := &facesRoller{faces: []int{2, 3, 4, 2, 3, 4}}
+	out, err := s.run(s.step(outside, onTheEdge, roller, nil), roller, s.placesWorld(outside, area, secondArea), both, s.party(nil, nil, nil)...)
+	s.Require().NoError(err)
+	s.Equal([]int{2, 3, 4}, roller.faces, "one save and one 2d6")
+	s.Equal(before-7, s.hp(out, before), "stepping into both burns once")
+	s.Equal(map[string]string{touchedID: pitID}, links(statusesOf(out, heroID)), "the first pit's marker alone")
+
+	roller = &facesRoller{faces: []int{2, 3, 4, 2, 3, 4}}
+	out, err = s.run(s.turnStart(roller), roller, s.placesWorld(floorCentre, area, secondArea), both, s.party(nil, nil, nil)...)
+	s.Require().NoError(err)
+	s.Equal(before-7, s.hp(out, before), "a turn started in both burns once")
+}
+
+// retortSite is the places' site beside retort, an author's reaction that
+// answers whoever hurt its holder: offered on hurt for the holder's
+// reaction, taken it deals 2d10 fire to the attacker.
+var retortSite = strings.TrimSuffix(strings.TrimSpace(placesSite), "}") + `,
+  "retort": {"again": "ignore", "effects": [
+    {"name": "offered", "on": ["hurt"], "do": [{"kind": "offer", "to": "holder", "for": "retort", "label": "Retort",
+      "says": "Burn whoever hurt you.", "costs": {"turn": {"reaction": 1}}}]},
+    {"name": "answered", "on": ["choice"], "when": [{"for": ["retort"], "choice": ["yes"]}],
+      "do": [{"kind": "damage", "dice": "2d10", "type": "fire", "to": "attacker"}]}]}
+}`
+
+// TestAReactionAnsweringTheFireIsAFinding pins what the shape gives a
+// hero burned by the pit who holds a reaction that answers whoever hurt
+// her (a FINDING for the operator, unchanged here):
+//
+//   - Wrath of the Storm, the rulebook's one such reaction, answers a hit
+//     by an attack roll: the fire offers nothing and spends no use.
+//   - An author's retort, outside a fight, is not offered: there is no
+//     reaction to price it with.
+//   - The same retort in a fight IS offered on the pit's damage at her
+//     turn's start ("Burn whoever hurt you."), the boundary pausing for
+//     it; taken, it aims its damage at the pit, who is no combatant, and
+//     the whole call fails ([ErrNoCombatant]): the player is offered a
+//     reaction that cannot land.
+func (s *PlacesTestSuite) TestAReactionAnsweringTheFireIsAFinding() {
+	s.game = s.authoredGame(retortSite)
+	places, area := s.pit()
+
+	wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1, "save_dc": 13}}
+	roller := &facesRoller{faces: []int{2, 3, 4}}
+	out, err := s.run(s.step(outside, onTheEdge, roller, nil), roller, s.placesWorld(outside, area), places, s.party([]status.Data{wrath}, nil, nil)...)
+	s.Require().NoError(err)
+	s.Nil(out.Posed, "Wrath is not offered by the fire")
+	held, ok := status.Find(statusesOf(out, heroID), "wrath_of_the_storm")
+	s.Require().True(ok)
+	s.Equal(1, held.Have["uses"], "no use is spent")
+
+	retort := []status.Data{{ID: "retort"}}
+	roller = &facesRoller{faces: []int{2, 3, 4}}
+	out, err = s.run(s.step(outside, onTheEdge, roller, nil), roller, s.placesWorld(outside, area), places, s.party(retort, nil, nil)...)
+	s.Require().NoError(err)
+	s.Nil(out.Posed, "outside a fight the retort is not offered")
+
+	inFight := func(chooser StatusChooser) (*Output, error) {
+		roller := &facesRoller{faces: []int{2, 3, 4, 5, 6}}
+		m, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, heroID)},
+			CombatTurns: map[string]int{heroID: 1}, Roller: roller, Chooser: chooser})
+		s.Require().NoError(err)
+		return s.run(m, roller, s.placesWorld(floorCentre, area), places, s.party(retort, nil, nil)...)
+	}
+	out, err = inFight(nil)
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Posed, "in a fight the retort is offered on the pit's damage")
+	s.Equal("Retort", out.Posed.Ask.Offer.Name)
+
+	_, err = inFight(takeEveryOffer{})
+	s.Require().ErrorIs(err, ErrNoCombatant, "taken, it aims at the pit and the call fails")
+	s.ErrorContains(err, pitID)
+}
+
+// turnEnd is the hero's turn ending.
+func (s *PlacesTestSuite) turnEnd() Machine {
+	machine, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnEnded, heroID)}})
+	s.Require().NoError(err)
+	return machine
 }
