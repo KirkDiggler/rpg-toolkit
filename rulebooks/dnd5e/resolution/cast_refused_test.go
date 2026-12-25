@@ -51,12 +51,14 @@ func (s *CastStatusTestSuite) castWide(spell spells.Spell, app string, targets [
 	return s.scenes.resolveWith(machine, dice.NewRoller(), cast...)
 }
 
-// TestASecondCastOnSeveralSkipsTheHolders: cast on the hero, who holds it,
-// and the ally, who does not, the cast goes on: the ally takes it under the
-// second link, and the hero is not given it (the cleric's first cast ends
-// as its concentration moves to the second). On both holders it is
-// refused.
-func (s *CastStatusTestSuite) TestASecondCastOnSeveralSkipsTheHolders() {
+// TestASecondCastOnSeveralReachesTheFirstsHolderAgain: cast on the hero, who holds it,
+// and the ally, who does not, the cast goes on. Casting it ends the
+// cleric's first concentration at once (recast,
+// [castMachine.statusLetGo]), and the hero's first with it, before the
+// cast reaches anyone: so the hero no longer holds it and takes it again
+// under the second link, as the ally does. On both holders it is refused
+// before anything is charged or ended.
+func (s *CastStatusTestSuite) TestASecondCastOnSeveralReachesTheFirstsHolderAgain() {
 	for _, tc := range []struct {
 		spell spells.Spell
 		held  string
@@ -66,16 +68,11 @@ func (s *CastStatusTestSuite) TestASecondCastOnSeveralSkipsTheHolders() {
 
 		second, err := s.castWide(tc.spell, "second", []string{heroID, allyID}, s.party(first)...)
 		s.Require().NoError(err, tc.spell)
-		s.NotEqual("second", links(s.keep(second, heroID, statusesOf(first, heroID)))[tc.held],
-			"%s: the holder is skipped (her first ends with the cleric's concentration on it, not by this giving)", tc.spell)
+		s.Equal("second", links(s.keep(second, heroID, statusesOf(first, heroID)))[tc.held],
+			"%s: her first ended with the cleric's first concentration, so she takes the second", tc.spell)
 		s.Equal("second", links(statusesOf(second, allyID))[tc.held], "%s: the other takes it", tc.spell)
-		outcome, ok := second.Outcome.(CastOutcome)
-		s.Require().True(ok, "%T", second.Outcome)
-		for _, t := range outcome.Targets {
-			if t.TargetID == heroID {
-				s.Empty(t.Applied, "%s: nothing is applied to the holder", tc.spell)
-			}
-		}
+		s.Require().Len(second.ConcentrationBreaks, 1, "%s: the first concentration ends", tc.spell)
+		s.Equal("recast", second.ConcentrationBreaks[0].Reason)
 
 		both, err := s.castWide(tc.spell, "both", []string{heroID, allyID}, s.party(nil)...)
 		s.Require().NoError(err, tc.spell)

@@ -98,8 +98,42 @@ func (m *castMachine) statusStart(ctx context.Context, cast *Participants) (Step
 		return nil, err
 	}
 	return Gather{name: "cast " + m.spell.String() + ", heard", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+		if err := m.statusLetGo(ctx); err != nil {
+			return nil, err
+		}
 		return m.statusHearCast(ctx, targets, "")
 	}}, nil
+}
+
+// statusLetGo ends the caster's concentration, recast, as a spell that
+// keeps concentration is cast: casting it ends the old at once, before
+// anyone hears the cast, so a cast that stops to ask has already ended
+// the old spell and its pause tells that (the break and everything under
+// the old link). A caster concentrating on nothing, or a spell that keeps
+// no concentration, ends nothing. The new concentration is given once
+// the cast lands ([castMachine.statusConcentrate]).
+//
+// Errors: the ending's.
+func (m *castMachine) statusLetGo(ctx context.Context) error {
+	if m.profile.Concentrating == nil {
+		return nil
+	}
+	id := status.ConcentratingID
+	if m.profile.Concentrating.ID != "" {
+		id = m.profile.Concentrating.ID
+	}
+	c := m.cast.courier
+	held := false
+	for _, st := range c.heldBy(m.casterID) {
+		held = held || st.Name == id
+	}
+	if !held {
+		return nil
+	}
+	_, err := c.end(ctx, sourced{Holder: m.casterID, Status: id},
+		status.End{Status: id, To: "holder", Why: status.ReasonRecast},
+		courierEvent{Holder: m.casterID, Parts: m.statusParts("")})
+	return err
 }
 
 // statusPreflight checks each target from index from on, as the legacy
