@@ -266,9 +266,9 @@ func (m *Manager) saveCheckDirty(ctx context.Context, scope *writeScope, out *re
 			scope.walker = data
 		}
 	}
-	// A PLACE THE CHECK CHANGED is stored, and one it emptied closes its
+	// A PLACE THE CHECK CHANGED is stored, and one whose ending emptied it closes its
 	// area (rpg-project#1932).
-	return scope.landPlacesClosing(out.DirtyPlaces)
+	return scope.landPlacesClosing(out.DirtyPlaces, out.PlacesEnded)
 }
 
 // requireCalculation is the PRODUCER HALF of rpg-project#462's carrier rule.

@@ -309,18 +309,15 @@ func (m *Manager) restOne(
 	if err != nil {
 		return restResult{}, translateRest(rester.Member, err)
 	}
-	// A PLACE THE REST CHANGED is stored now, so the next rester rests over
-	// it; what ended on it is no creature's to tell, and one it emptied
-	// closes its area once the rest is recorded (rpg-project#1932).
-	places := placeIDs(scope.data, out.DirtyPlaces)
-	out.Ended = withoutPlaceEndings(out.Ended, places)
-	out.ConcentrationBreaks = breaksWithoutPlaces(out.ConcentrationBreaks, places)
-	scope.landPlaces(out.DirtyPlaces)
 	if out == nil || out.Character == nil {
 		return restResult{}, fmt.Errorf("rester %q: short rest returned no character data: %w",
 			rester.Member, ErrBadCharacter)
 	}
 
+	// A PLACE THE REST CHANGED is stored now, so the next rester rests over
+	// it, and one whose ending emptied it closes its area once the rest is
+	// recorded (rpg-project#1932).
+	scope.landPlaces(out.DirtyPlaces)
 	pending.hold(out.Character)
 	for _, dirty := range out.DirtyCharacters {
 		if dirty != nil {
@@ -355,7 +352,7 @@ func (m *Manager) restOne(
 			ConcentrationBreaks: breaksWithoutBookkeeping(out.ConcentrationBreaks),
 			Ended:               withoutBookkeeping(out.Ended),
 		},
-		emptied: emptiedPlaces(out.DirtyPlaces),
+		emptied: endedPlaces(out.PlacesEnded, out.DirtyPlaces),
 	}, nil
 }
 

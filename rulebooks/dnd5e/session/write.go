@@ -386,9 +386,9 @@ func (m *Manager) restOnFirstAdmission(
 			return nil, err
 		}
 	}
-	// A place the rest changed is stored, and one it emptied closes its
+	// A place the rest changed is stored, and one whose ending emptied it closes its
 	// area (rpg-project#1932).
-	if err := scope.landPlacesClosing(resolved.DirtyPlaces); err != nil {
+	if err := scope.landPlacesClosing(resolved.DirtyPlaces, resolved.PlacesEnded); err != nil {
 		return nil, err
 	}
 	return resolved.Character, nil

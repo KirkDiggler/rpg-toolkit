@@ -5,6 +5,7 @@ package session_test
 
 import (
 	"context"
+	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -474,4 +475,42 @@ func (s *RestSuite) TestARestEndsTheCloudsConcentrationOnStatuses() {
 	areas, err = s.mgr.Areas(ctx, &session.ViewInput{Session: testSession, Member: "alice"})
 	s.Require().NoError(err)
 	s.Empty(areas, "and its area closed")
+}
+
+// TestAnExitEndsTheCloudAndClosesItsAreaOnStatuses is the departure twin
+// (TestAConcentratedAreaClosesAtADeparture): alice casts Fog Cloud out of a
+// fight and exits. Her leaving ends her concentration, the courier tells
+// the cloud's place's ending as the place's own (departed), the place
+// comes back holding nothing, so it is gone, and its area closes for the
+// one who stays.
+func (s *RestSuite) TestAnExitEndsTheCloudAndClosesItsAreaOnStatuses() {
+	s.statusesLive = true
+	s.start(freeRoamDuelWorld(), castingBardWithSpells("alice", spells.FogCloud), withHitDice(armedFighter("bob"), 1))
+	ctx := context.Background()
+	offered, err := s.mgr.Afford(ctx, &session.AffordInput{Session: testSession, Member: "alice"})
+	s.Require().NoError(err)
+	var fog session.Declaration
+	for _, row := range offered.Declarations {
+		if row.Spell != nil && row.Spell.Ref == refs.Spells.FogCloud().String() && row.Available {
+			fog = row
+		}
+	}
+	s.Require().NotEmpty(fog.ID, "alice is offered Fog Cloud out of a fight")
+	_, err = s.mgr.Cast(ctx, &session.CastInput{Session: testSession, Member: "alice", DeclarationID: fog.ID, Cell: &spatial.Position{X: 5, Y: 5}})
+	s.Require().NoError(err)
+	s.Require().Len(s.sessions.byID[testSession].Places, 1, "control: the cloud's place stands")
+	areas, err := s.mgr.Areas(ctx, &session.ViewInput{Session: testSession, Member: "bob"})
+	s.Require().NoError(err)
+	s.Require().Len(areas, 1, "control: bob is shown the cloud's area")
+
+	_, err = s.mgr.Exit(ctx, &session.ExitInput{At: time.Unix(1_800_000_000, 0), Session: testSession, Member: "alice"})
+	s.Require().NoError(err)
+	for _, d := range s.stored("alice").Statuses {
+		s.NotEqual("concentrating", d.ID, "her leaving ended her concentration")
+		s.NotEqual("spell_lasting", d.ID, "and its lasting")
+	}
+	s.Empty(s.sessions.byID[testSession].Places, "the cloud's place ended as she left")
+	areas, err = s.mgr.Areas(ctx, &session.ViewInput{Session: testSession, Member: "bob"})
+	s.Require().NoError(err)
+	s.Empty(areas, "and its area closed for bob")
 }

@@ -41,11 +41,17 @@ type departure struct {
 	emptied []string
 }
 
-// closePlaces ends the area of every place the departure emptied
-// ([closePlaceAreas]). Called after the encounter accepted the exit, which
-// tells who stood in each.
+// closePlaces ends the sight areas the departure leaves standing, as
+// [closeBrokenAreas] does for a rest: those a leaver's broken concentration
+// opened under the caster's id, and those of every place whose ending
+// emptied it, under the place's id ([closePlaceAreas]). Called after the
+// encounter accepted the exit, which tells who stood in each.
 func (d *departure) closePlaces(scope *writeScope) error {
-	return closePlaceAreas(scope, d.emptied)
+	sources := make([]string, 0, len(d.breaks)+len(d.emptied))
+	for _, broken := range d.breaks {
+		sources = append(sources, string(broken.Caster))
+	}
+	return closePlaceAreas(scope, append(sources, d.emptied...))
 }
 
 // save writes every sheet the departure changed, in the order each was first
@@ -111,17 +117,14 @@ func (m *Manager) depart(ctx context.Context, scope *writeScope, leavers []strin
 		if err != nil {
 			return nil, translateDepart(leaver, err)
 		}
-		// A PLACE THE LEAVING CHANGED is stored on the session (saved only if
-		// the verb commits); what ended on it is no creature's to tell
-		// (rpg-project#1932).
-		places := placeIDs(scope.data, left.DirtyPlaces)
-		left.Ended = withoutPlaceEndings(left.Ended, places)
-		left.ConcentrationBreaks = breaksWithoutPlaces(left.ConcentrationBreaks, places)
-		scope.landPlaces(left.DirtyPlaces)
-		out.emptied = append(out.emptied, emptiedPlaces(left.DirtyPlaces)...)
 		if left == nil || left.Character == nil {
 			return nil, fmt.Errorf("leaver %q: depart returned no character data: %w", leaver, ErrBadCharacter)
 		}
+		// A PLACE THE LEAVING CHANGED is stored on the session (saved only if
+		// the verb commits), and one whose ending emptied it closes its area
+		// once the exit is accepted (rpg-project#1932).
+		scope.landPlaces(left.DirtyPlaces)
+		out.emptied = append(out.emptied, endedPlaces(left.PlacesEnded, left.DirtyPlaces)...)
 
 		if leaverChanged(leaver, left) {
 			pending.hold(left.Character)

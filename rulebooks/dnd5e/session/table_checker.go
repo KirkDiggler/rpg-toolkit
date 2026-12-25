@@ -97,7 +97,7 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *skillAsk) (*tableplay.
 	for _, dirty := range out.DirtyMonsters {
 		c.scope.replaceMonsterSheet(dirty)
 	}
-	if err := c.scope.landPlacesClosing(out.DirtyPlaces); err != nil {
+	if err := c.scope.landPlacesClosing(out.DirtyPlaces, out.PlacesEnded); err != nil {
 		return nil, err
 	}
 
@@ -151,7 +151,7 @@ func (c *tableChecker) RollSave(ctx context.Context, in *saveAsk) (*tableplay.Sc
 	for _, dirty := range out.DirtyMonsters {
 		c.scope.replaceMonsterSheet(dirty)
 	}
-	if err := c.scope.landPlacesClosing(out.DirtyPlaces); err != nil {
+	if err := c.scope.landPlacesClosing(out.DirtyPlaces, out.PlacesEnded); err != nil {
 		return nil, err
 	}
 	raw, err := json.Marshal(rollCalculationFor(out.Calculation))

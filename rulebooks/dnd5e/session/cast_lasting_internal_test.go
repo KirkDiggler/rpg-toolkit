@@ -294,14 +294,6 @@ func (s *CastLastingSuite) TestTheTurnRowReadsConcentrationFromTheStatuses() {
 	s.True(s.concentratingRow(), "concentrating is held on the statuses path; no condition says so")
 }
 
-// departureGap names why the departure test is skipped: resolution.Depart
-// ends the leaver's concentration and returns the break, but session never
-// closes an area from a departure's breaks (depart.go collects
-// departure.breaks and nothing reads them; only Rest has closeBrokenAreas),
-// on either path. Filed as KirkDiggler/rpg-toolkit#3140.
-const departureGap = "rpg-toolkit#3140: session closes no sight area at a departure: Exit's departure.breaks is collected and " +
-	"never read (rest.go's closeBrokenAreas has no departure twin), on both paths"
-
 // fogHeld gives the cleric a Fog Cloud it holds together: its lasting and
 // concentration under one link, and the area standing in the encounter
 // under the cleric as its source (the source a break closes).
@@ -397,7 +389,6 @@ func (s *CastLastingSuite) TestAConcentratedAreaClosesAtARest() {
 }
 
 func (s *CastLastingSuite) TestAConcentratedAreaClosesAtADeparture() {
-	s.T().Skip(departureGap)
 	s.launch(false)
 	s.fogHeld()
 	_, err := s.mgr.Exit(s.ctx, &ExitInput{At: time.Unix(1_800_000_000, 0), Session: "sess", Member: "cleric"})

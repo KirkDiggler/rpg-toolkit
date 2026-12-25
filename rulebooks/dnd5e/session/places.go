@@ -7,7 +7,6 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -15,9 +14,9 @@ import (
 // places.go: a place holds statuses (rpg-project#1932). The session keeps
 // them beside the sheets ([SessionData.Places]), hands them to the courier
 // ([placesOf]) and lands what it hands back ([writeScope.landPlaces]). A
-// place is no creature: what ends on it is never told as a creature's
-// status removed ([withoutPlaceEndingsIn]); its closing is told as its
-// area's end, when the area closes ([writeScope.landAreas]).
+// place is no creature: what ends on it comes back as its own fact
+// ([resolution.PlaceEnded]), never in a member-addressed list, and its
+// closing is told as its area's end ([endedPlaces], [closePlaceAreas]).
 
 // placesOf is the session's stored places, as the courier takes them
 // ([resolution.Input.Places]), in id order; nil when there are none.
@@ -50,98 +49,23 @@ func (s *writeScope) landPlaces(dirty []resolution.Place) {
 	}
 }
 
-// placeIDs is every place an output can name: those stored before it lands
-// and those it dirtied ([resolution.Output.DirtyPlaces]), a closing one
-// included.
-func placeIDs(data *SessionData, dirty []resolution.Place) map[string]bool {
-	out := map[string]bool{}
-	if data != nil {
-		for id := range data.Places {
-			out[id] = true
-		}
-	}
-	for _, place := range dirty {
-		out[place.ID] = true
-	}
-	return out
-}
-
-// placeEnding reports whether r is the ending of a status a place held: a
-// removal whose holder is one of places.
-func placeEnding(r encounter.ActivationResult, places map[string]bool) bool {
-	return r.Kind == encounter.ResultConditionRemoved && r.Address != nil && places[string(r.Address.MemberID)]
-}
-
-// withoutPlaceEndings is ended less every place's ending ([placeEnding]);
-// ended itself when it holds none.
-func withoutPlaceEndings(ended []encounter.ActivationResult, places map[string]bool) []encounter.ActivationResult {
-	ends := func(r encounter.ActivationResult) bool { return placeEnding(r, places) }
-	if !slices.ContainsFunc(ended, ends) {
-		return ended
-	}
-	return slices.DeleteFunc(slices.Clone(ended), ends)
-}
-
-// breaksWithoutPlaces is breaks with each break's removals less every
-// place's ending ([placeEnding]); the breaks themselves are kept, as the
-// caster's.
-func breaksWithoutPlaces(breaks []encounter.ConcentrationBreak, places map[string]bool) []encounter.ConcentrationBreak {
-	if len(breaks) == 0 {
-		return breaks
-	}
-	out := slices.Clone(breaks)
-	for i := range out {
-		out[i].Removed = withoutPlaceEndings(out[i].Removed, places)
-	}
-	return out
-}
-
-// withoutPlaceEndingsIn takes every place's ending ([placeEnding]) out of
-// everything out tells an ending on: its endings, its breaks, and those its
-// outcome carries (a boundary's endings, a sequence's steps', a walk's
-// reactions', each act's). It is applied once, where every interaction
-// comes back ([Manager.resolve]), so no landing built over the output
-// tells a place's status as a creature's (rpg-project#1932): the encounter
-// knows no member by a place's id. What the place's closing tells is its
-// area's end ([resolution.Output.ClosedAreas]).
-func withoutPlaceEndingsIn(out *resolution.Output, places map[string]bool) {
-	if out == nil || len(places) == 0 {
-		return
-	}
-	out.Ended = withoutPlaceEndings(out.Ended, places)
-	out.ConcentrationBreaks = breaksWithoutPlaces(out.ConcentrationBreaks, places)
-	if len(out.Acts) > 0 {
-		out.Acts = slices.Clone(out.Acts)
-		for i := range out.Acts {
-			out.Acts[i].ConcentrationBreaks = breaksWithoutPlaces(out.Acts[i].ConcentrationBreaks, places)
-		}
-	}
-	switch o := out.Outcome.(type) {
-	case resolution.BoundaryOutcome:
-		o.Ended = withoutPlaceEndings(o.Ended, places)
-		out.Outcome = o
-	case resolution.SequenceOutcome:
-		o.Steps = slices.Clone(o.Steps)
-		for i := range o.Steps {
-			o.Steps[i].ConcentrationBreaks = breaksWithoutPlaces(o.Steps[i].ConcentrationBreaks, places)
-		}
-		out.Outcome = o
-	case resolution.MovementOutcome:
-		o.Reactions = slices.Clone(o.Reactions)
-		for i := range o.Reactions {
-			o.Reactions[i].ConcentrationBreaks = breaksWithoutPlaces(o.Reactions[i].ConcentrationBreaks, places)
-		}
-		out.Outcome = o
-	}
-}
-
-// emptiedPlaces is the id of every place in dirty that came back holding
-// nothing: its area ends ([resolution.Output.DirtyPlaces]).
-func emptiedPlaces(dirty []resolution.Place) []string {
-	var out []string
+// endedPlaces is the id of every place whose ending the courier told
+// ([resolution.PlaceEnded]) and that came back holding nothing in dirty
+// ([resolution.Output.DirtyPlaces]): its area ends. A place's ending is its
+// own fact, never in a member-addressed list, so this is the only place it
+// is read. Each place is named once, in the order its first ending was
+// told.
+func endedPlaces(ended []resolution.PlaceEnded, dirty []resolution.Place) []string {
+	empty := map[string]bool{}
 	for _, place := range dirty {
 		if len(place.Statuses) == 0 {
-			out = append(out, place.ID)
+			empty[place.ID] = true
+		}
+	}
+	var out []string
+	for _, e := range ended {
+		if empty[e.Place] && !slices.Contains(out, e.Place) {
+			out = append(out, e.Place)
 		}
 	}
 	return out
@@ -172,10 +96,10 @@ func closePlaceAreas(scope *writeScope, ids []string) error {
 }
 
 // landPlacesClosing lands dirty ([writeScope.landPlaces]) and ends the
-// area of every place it emptied ([closePlaceAreas]): a call with no
-// outcome of its own to record first (a check, a roll) lands its places
-// at once.
-func (s *writeScope) landPlacesClosing(dirty []resolution.Place) error {
+// area of every place whose ending emptied it ([endedPlaces],
+// [closePlaceAreas]): a call with no outcome of its own to record first (a
+// check, a roll) lands its places at once.
+func (s *writeScope) landPlacesClosing(dirty []resolution.Place, ended []resolution.PlaceEnded) error {
 	s.landPlaces(dirty)
-	return closePlaceAreas(s, emptiedPlaces(dirty))
+	return closePlaceAreas(s, endedPlaces(ended, dirty))
 }
