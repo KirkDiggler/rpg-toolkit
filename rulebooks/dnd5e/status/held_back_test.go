@@ -66,8 +66,16 @@ func (s *statusSuite) TestAllWordsHoldsTheReleasedTableAndExactlyTheHeldBackMore
 	}
 	s.ElementsMatch([]string{
 		"ends after given turns", "maintenance rule turns_halve_when_given",
+		"status occupants", "occupants on", "occupants damage", "occupants save", "occupant damage dice", "occupant damage type",
+		"occupant save ability", "occupant save dc", "occupant save success", "status obscures",
 	}, moreRows)
-	s.Empty(moreValues)
+	var valuesOfReleased []string
+	for _, v := range moreValues {
+		if row, _, _ := strings.Cut(v, "="); !contains(moreRows, row) {
+			valuesOfReleased = append(valuesOfReleased, v)
+		}
+	}
+	s.ElementsMatch([]string{"maintenance rule ends_on=doused"}, valuesOfReleased, "a held word's values are held with it")
 }
 
 func contains(list []string, s string) bool {
@@ -85,6 +93,18 @@ func (s *statusSuite) TestTheHeldBackListIsPinnedExactly() {
 	s.Equal([]status.HeldBack{
 		{Place: status.PlaceEndsAfterGiven, Word: "turns"},
 		{Place: status.PlaceMaintenance, Word: "turns_halve_when_given"},
+		{Place: status.PlaceStatus, Word: "occupants"},
+		{Place: status.PlaceOccupants, Word: "on"},
+		{Place: status.PlaceOccupants, Word: "damage"},
+		{Place: status.PlaceOccupants, Word: "save"},
+		{Place: status.PlaceOccupantDamage, Word: "dice"},
+		{Place: status.PlaceOccupantDamage, Word: "type"},
+		{Place: status.PlaceOccupantSave, Word: "ability"},
+		{Place: status.PlaceOccupantSave, Word: "dc"},
+		{Place: status.PlaceOccupantSave, Word: "success"},
+		{Place: status.PlaceStatus, Word: "obscures"},
+		{Place: status.PlaceMaintenance, Word: "ends_on", Value: "doused"},
+		{Place: status.PlaceStatus, Word: "obscures", Value: "light"},
 	}, status.HeldBackWords())
 }
 

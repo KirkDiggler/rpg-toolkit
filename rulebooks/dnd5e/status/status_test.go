@@ -50,6 +50,14 @@ func documents(words []status.Word) map[string]string {
 			case status.PlaceAgain:
 				out[name] = base(change, rule, string(quoted))
 			case status.PlaceStatus:
+				if w.Word == "obscures" {
+					// A place's word: no changes beside it; light is not in
+					// the shape yet (a gap), so only heavy compiles.
+					if v.Word == "heavy" {
+						out[name] = `{"name":"Smoke","obscures":"heavy","maintenance":[{"ends_on":"run"}]}`
+					}
+					continue
+				}
 				// A word written on the status itself beside the others (kept_by).
 				out[name] = strings.Replace(base(change, rule, again), `"again":"refused"}`, `"again":"refused","`+w.Word+`":`+string(quoted)+`}`, 1)
 			}
@@ -61,6 +69,10 @@ func documents(words []status.Word) map[string]string {
 				rules = rule + "," + rules
 			}
 			out[string(w.Place)+" "+w.Word] = base(change, rules, again)
+		}
+		if w.Place == status.PlaceStatus && w.Word == "occupants" {
+			out[string(w.Place)+" "+w.Word] = `{"name":"Burning floor","occupants":{"on":["entered","turn starts"],` +
+				`"damage":{"dice":"2d6","type":"fire"},"save":{"ability":"dexterity","dc":13,"success":"half"}},"maintenance":[{"ends_on":"doused"}]}`
 		}
 		if w.Place == status.PlaceStatus && w.Word == "when_refused" {
 			out[string(w.Place)+" "+w.Word] = base(change, rule, again+`,"when_refused":"already feasted"`)
@@ -176,6 +188,7 @@ func (s *statusSuite) TestWordsTellAFormWhatEachTakes() {
 	holds := map[string]status.Place{
 		"changes": status.PlaceChange, "maintenance": status.PlaceMaintenance,
 		"when_given": status.PlaceWhenGiven, "when": status.PlaceWhen, "ends_after_given": status.PlaceEndsAfterGiven, "save_when": status.PlaceSaveWhen,
+		"occupants": status.PlaceOccupants, "damage": status.PlaceOccupantDamage, "save": status.PlaceOccupantSave,
 	}
 	var required, requiredWith, narrows []string
 	for _, w := range words {

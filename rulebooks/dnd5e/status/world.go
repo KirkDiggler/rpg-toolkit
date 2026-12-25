@@ -149,7 +149,7 @@ func (w *world) lookup(g *Game, id string) (*template, bool, error) {
 }
 
 // compile compiles the world status id and keeps what it writes: itself,
-// its kept record, its group's status. A group's status the game already
+// its kept record, its group's status, its marker ([TouchedSuffix]). A group's status the game already
 // has (the rulebook's, another world status's) must be the same text; anything
 // else it writes must be its own. Called with w.mu held.
 func (w *world) compile(g *Game, id string) error {
@@ -166,7 +166,7 @@ func (w *world) compile(g *Game, id string) error {
 		_, isGroup := GroupOf(at)
 		kept, isKept := KeptStatusOf(at)
 		switch {
-		case at == id, isKept && kept == id:
+		case at == id, isKept && kept == id, at == id+TouchedSuffix:
 		case isGroup:
 			if have, ok := g.written[at]; ok && !bytes.Equal(have.text, text) {
 				w.refused[id] = fmt.Errorf("world status %q writes group status %q, which the game has written otherwise", id, at)

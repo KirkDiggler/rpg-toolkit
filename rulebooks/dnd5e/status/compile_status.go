@@ -98,13 +98,43 @@ func GroupOf(id string) (string, bool) {
 	return group, true
 }
 
+// TouchedSuffix is added to a place's status's id to name the marker it
+// gives whoever is in it when it writes occupants: the marker deals the
+// place's damage as it is taken, and is held only to make that once a turn
+// (in a fight, until any turn ends) or once a round of the world (outside
+// one, until the round's count lapses, [OccupantRound]). Its again is
+// refused, so a second giving while it is held gives nothing.
+// [CompileStatus] writes it beside the status, as it writes a kept record
+// ([KeptSuffix]).
+const TouchedSuffix = "-touched"
+
+// TouchedStatusOf is whether id names the marker a place's status gives
+// whoever is in it ([TouchedSuffix]) rather than a status a creature is
+// under, and if so the id of the place's status ("burning-floor" for
+// "burning-floor-touched"). Like a kept record it needs no game: no
+// author's id may end with TouchedSuffix ([CompileStatus] refuses one) and
+// no rulebook status's does. An id that is the suffix alone is not a
+// marker.
+func TouchedStatusOf(id string) (string, bool) {
+	place, ok := strings.CutSuffix(id, TouchedSuffix)
+	if !ok || place == "" {
+		return "", false
+	}
+	return place, true
+}
+
 // IsBookkeeping is the one question a host asks of a held id before it
 // lists or tells it as a status a creature is under: true for a kept
-// status's record ([KeptStatusOf]) and a group's record ([GroupOf]), which
-// a keeper holds to keep a giving, false for every status a creature is
-// under. Like both, it needs no game.
+// status's record ([KeptStatusOf]), a group's record ([GroupOf]), which a
+// keeper holds to keep a giving, and a place's marker
+// ([TouchedStatusOf]), which a creature holds only to be hurt once a turn
+// (its damage is told on its own beat, its ending never); false for every
+// status a creature is under. Like all three, it needs no game.
 func IsBookkeeping(id string) bool {
 	if _, ok := KeptStatusOf(id); ok {
+		return true
+	}
+	if _, ok := TouchedStatusOf(id); ok {
 		return true
 	}
 	_, ok := GroupOf(id)
@@ -154,7 +184,9 @@ type CompileStatusOutput struct {
 	KeeperID string
 	Keeper   json.RawMessage
 	// Statuses is every entry above by id, with the group's status
-	// ([GroupPrefix]) when it writes one_at_a_time: what a world entry
+	// ([GroupPrefix]) when it writes one_at_a_time and the marker a place
+	// gives whoever is in it ([TouchedSuffix]) when it writes occupants:
+	// what a world entry
 	// compiles to ([Game.WithWorld]). The concentrating status a status
 	// that writes concentration applies is the rulebook's
 	// ([ConcentratingID]): these read against [Rulebook].
@@ -201,6 +233,20 @@ type CompileStatusOutput struct {
 // that count itself. The input's Until adds the start of that count of
 // rounds ([Count] on Taken), a count of turns (a resource the holder's
 // turn ends drain), and a save to throw it off at each turn end (saved).
+//
+// A place's words make a status a place's ([Game.ForPlaces]); such a
+// status writes no changes, when_given or kept_by, and is otherwise a
+// mark: maintenance ends it, ends_on doused on [Doused] ([ReasonDoused]).
+// obscures heavy is an [Obscures] of [VeilHeavy] on [Sight]; light is
+// refused with [ErrStatusGap] (what lightly obscured does is not ruled).
+// occupants is one [Apply] of the marker <id>[TouchedSuffix] to
+// [PartOccupant] per event in on (entered on [Entered], turn starts on
+// [OccupantTurnStart] and [OccupantRound]), and the marker beside it:
+// again refused; on Taken a [DealDamage] of the dice and type, or with a
+// save an [AskSave] (For the status's id) and the damage on a failure and
+// half of it on a success that takes half; and held until any turn ends
+// ([TurnEnd], [OtherTurnEnd]), its one-round count for a holder outside a
+// fight lapses, or the fight or the run ends.
 func CompileStatus(in *CompileInput) (*CompileStatusOutput, error) {
 	c, rounds, err := readAuthored(in)
 	if err != nil {
@@ -241,6 +287,8 @@ func reserved(id string) error {
 		return refuse("", "the id %q starts with %q, which names the status a keeper holds for a group (one_at_a_time); choose an id that does not", id, GroupPrefix)
 	case strings.HasSuffix(id, KeptSuffix):
 		return refuse("", "the id %q ends with %q, which names the record a giver keeps (kept_by: giver); choose an id that does not", id, KeptSuffix)
+	case strings.HasSuffix(id, TouchedSuffix):
+		return refuse("", "the id %q ends with %q, which names the marker a place gives whoever is in it (occupants); choose an id that does not", id, TouchedSuffix)
 	case RulebookGame().written[id] != nil:
 		return refuse("", "the id %q is a rulebook status's id; choose another id", id)
 	}
@@ -275,6 +323,12 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 			return nil, err
 		}
 		held.Effects = append(held.Effects, effect)
+	}
+	if c.obscures != "" {
+		held.Effects = append(held.Effects, Effect{Name: wordObscures, On: []effects.Subject{Sight}, Do: []Do{Obscures{Veil: c.obscures}}})
+	}
+	if c.occupants != nil {
+		held.Effects = append(held.Effects, c.occupants.touches(c.id+TouchedSuffix)...)
 	}
 	// The status whose endings these are: the keeper's record for a kept
 	// status, which keeps its own giving, and the status itself otherwise.
@@ -319,6 +373,11 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 			return nil, err
 		}
 	}
+	if c.occupants != nil {
+		if _, err := add(c.id+TouchedSuffix, c.occupants.marker(c.id, c.name)); err != nil {
+			return nil, err
+		}
+	}
 	// The rules' own check of what was written, holes and all.
 	g, err := RulebookGame().withShapes(out.Statuses)
 	if err == nil {
@@ -330,6 +389,62 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 		return nil, refusal
 	}
 	return out, nil
+}
+
+// countTouched is the name of the one-round count a place's marker
+// ([TouchedSuffix]) starts for a holder outside a fight.
+const countTouched = "touched"
+
+// touches is a place's effects that give its marker to whoever is in it:
+// one per occupant event the author wrote, turn starts heard at a turn's
+// start in a fight and at each round of the world outside one
+// ([OccupantRound]).
+func (o *occupantsRead) touches(marker string) []Effect {
+	out := make([]Effect, 0, len(o.on))
+	for _, on := range o.on {
+		subjects := []effects.Subject{effects.Subject(on)}
+		if effects.Subject(on) == OccupantTurnStart {
+			subjects = append(subjects, OccupantRound)
+		}
+		out = append(out, Effect{Name: "touches on " + on, On: subjects, Do: []Do{Apply{Status: marker, To: PartOccupant}}})
+	}
+	return out
+}
+
+// marker is the status a place's status id, called title, gives whoever is
+// in it ([TouchedSuffix]): as it is taken it deals the damage, or asks the
+// save and deals it on a failure and half of it on a success that takes
+// half; it is held until any turn ends in a fight, until its one-round
+// count lapses outside one, or until the fight or the run ends; and a
+// second giving while it is held gives nothing.
+func (o *occupantsRead) marker(id, title string) Status {
+	hurt := DealDamage{Dice: o.dice, Type: effects.Value(o.damageType), To: "holder"}
+	st := Status{Title: title, Again: effects.Ignore}
+	if o.save == nil {
+		st.Effects = append(st.Effects, Effect{Name: "hurts", On: []effects.Subject{effects.Taken}, Do: []Do{hurt}})
+	} else {
+		against := effects.Value(id)
+		st.Effects = append(st.Effects,
+			Effect{Name: "asks", On: []effects.Subject{effects.Taken},
+				Do: []Do{AskSave{To: "holder", Ability: effects.Value(o.save.ability), DC: o.save.dc, For: against}}},
+			Effect{Name: "hurts", On: []effects.Subject{SaveResult},
+				When: []effects.When{{FacetFor: {against}, FacetSave: {Failed}}}, Do: []Do{hurt}})
+		if o.save.half {
+			half := hurt
+			half.Half = true
+			st.Effects = append(st.Effects, Effect{Name: "hurts half", On: []effects.Subject{SaveResult},
+				When: []effects.When{{FacetFor: {against}, FacetSave: {Passed}}}, Do: []Do{half}})
+		}
+	}
+	st.Effects = append(st.Effects, Effect{Name: countTouched + " starts", On: []effects.Subject{effects.Taken},
+		Do: []Do{Count{Name: countTouched, Rounds: 1, OutsideFight: true}}})
+	st.Ends = []effects.Ending{
+		{Name: "a turn ends", On: []effects.Subject{TurnEnd, OtherTurnEnd}, Why: ReasonExpired},
+		{Name: countTouched + " lapses", On: []effects.Subject{Lapsed}, When: []effects.When{{FacetCount: {countTouched}}}, Why: ReasonExpired},
+		{Name: "the fight ends", On: []effects.Subject{FightEnd}, Why: ReasonFightEnded},
+		{Name: "the run ends", On: []effects.Subject{RunEnd}, Why: ReasonRunEnded},
+	}
+	return st
 }
 
 // roundsEnd adds to st, the status that holds the endings, the ending of
@@ -503,6 +618,7 @@ var endsOn = map[string]struct {
 	"turn_start":      {[]effects.Subject{TurnStart}, ReasonNextTurn},
 	"dropped_to_zero": {[]effects.Subject{DroppedToZero}, ReasonDroppedToZero},
 	"damage_received": {[]effects.Subject{Hurt}, ReasonDamaged},
+	"doused":          {[]effects.Subject{Doused}, ReasonDoused},
 }
 
 // ending adds the maintenance part key to st, the status that holds the

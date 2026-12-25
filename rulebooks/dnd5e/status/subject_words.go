@@ -66,6 +66,7 @@ var subjectWords = map[effects.Subject]string{
 	Entered:           "when a creature enters it",
 	Left:              "when a creature leaves it",
 	OccupantTurnStart: "when a creature in it starts its turn",
+	OccupantRound:     "at each round of the world, for each creature in it",
 }
 
 // subjectsWords is each subject's words, joined by " or ": "to the attack

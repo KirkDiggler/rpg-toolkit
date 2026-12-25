@@ -4,6 +4,8 @@
 package status
 
 import (
+	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 
@@ -111,4 +113,48 @@ func sightSays(held Held) ([]Do, error) {
 		}
 	}
 	return said, nil
+}
+
+// placeSubjects are the events only a place hears: a creature entering,
+// leaving, or starting a turn or a world round inside it.
+var placeSubjects = []effects.Subject{Entered, Left, OccupantTurnStart, OccupantRound}
+
+// ForPlaces is whether the status id is a place's: one that does what only
+// a place does, taking sight away ([Obscures] on [Sight]) or hearing an
+// occupant event ([Entered], [Left], [OccupantTurnStart], [OccupantRound]).
+// A creature never holds a place's status, and a place holds nothing else:
+// what a creature is under (changes, a mark) does nothing to a place.
+// fog_cloud is a place's, and so is every status an author writes with
+// occupants or obscures ([CompileStatus]); one an author writes with
+// changes never is. A host checking content asks it of what a place holds
+// and of what a row, a state or a thing gives a creature, and refuses the
+// wrong holder at the content's own path.
+//
+// It fails on an id the game does not have ([ErrNotInGame]) and on a world
+// entry that does not compile, naming why.
+func (g *Game) ForPlaces(id string) (bool, error) {
+	t, ok, err := g.lookup(id)
+	switch {
+	case err != nil:
+		return false, err
+	case !ok:
+		return false, errNotOnTheList{id: id}
+	}
+	var w written
+	if err := json.Unmarshal(t.text, &w); err != nil {
+		return false, fmt.Errorf("status %q: %w", id, err)
+	}
+	for _, effect := range w.Effects {
+		for _, on := range effect.On {
+			if slices.Contains(placeSubjects, effects.Subject(on)) {
+				return true, nil
+			}
+		}
+		for _, do := range effect.Do {
+			if do["kind"] == "obscures" {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }

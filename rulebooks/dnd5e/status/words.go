@@ -39,6 +39,15 @@ const (
 	// PlaceSaveWhen is the object a save_when rule holds: when its keeper is
 	// asked for a saving throw, which one, how hard, and which answer ends it.
 	PlaceSaveWhen Place = "save when"
+	// PlaceOccupants is the object occupants holds: what a place does to
+	// whoever is in it, when, and the save that softens it.
+	PlaceOccupants Place = "occupants"
+	// PlaceOccupantDamage is the object an occupants' damage holds: the dice
+	// rolled and the type of damage.
+	PlaceOccupantDamage Place = "occupant damage"
+	// PlaceOccupantSave is the object an occupants' save holds: the ability,
+	// how hard, and what a success takes.
+	PlaceOccupantSave Place = "occupant save"
 )
 
 // Shape is what an authored word takes as its value.
@@ -68,6 +77,9 @@ const (
 	// ShapeAlone takes no value: the word is written alone, as the entry
 	// itself (`- fade_out`).
 	ShapeAlone Shape = "alone"
+	// ShapeDice takes dice written NdM: N from 1 to 20 dice, each of M sides,
+	// M one of 4, 6, 8, 10, 12 or 20 (2d6).
+	ShapeDice Shape = "dice"
 )
 
 // Word is one word an author may write.
@@ -131,8 +143,8 @@ type Bounds struct {
 type WordsInput struct{}
 
 // WordsOutput is the table of words, in the table's order: the places in the
-// order status, again, change, when, maintenance rule, when given, and each
-// place's words in the order the table lists them.
+// order status, again, change, when, maintenance rule, when given,
+// occupants, and each place's words in the order the table lists them.
 //
 // What a status must write: name always; then changes, when_given, or both. A
 // status that writes changes also writes maintenance and again (their
@@ -249,6 +261,17 @@ const (
 	wordDC           = "dc"
 	wordEndsOnAnswer = "ends_on"
 	wordTurns        = "turns"
+
+	// wordOccupants is written on a status a place holds: what the place does
+	// to whoever is in it. It holds on, damage and save.
+	wordOccupants = "occupants"
+	// wordObscures is written on a status a place holds: what it takes away
+	// from sight.
+	wordObscures = "obscures"
+	wordSave     = "save"
+	wordDice     = "dice"
+	wordType     = "type"
+	wordSuccess  = "success"
 )
 
 // entry is one row of the table: a word, where it goes, what it takes, and
@@ -316,6 +339,14 @@ var table = []entry{
 		{word: "giver", label: "kept up by the one who gave it"},
 	}},
 
+	// occupants and obscures are written on a status a place holds; either
+	// makes it a place's, which no creature holds ([Game.ForPlaces]).
+	{place: PlaceStatus, word: wordOccupants, shape: ShapeEntries, holds: PlaceOccupants, label: "what the place does to whoever is in it"},
+	{place: PlaceStatus, word: wordObscures, shape: ShapeOneOf, label: "the place {value}", values: []value{
+		{word: string(VeilHeavy), label: "heavily obscures sight: nothing is seen through it", to: string(VeilHeavy)},
+		{word: "light", label: "lightly obscures sight", to: "light"},
+	}},
+
 	{place: PlaceChange, word: wordAdvantage, shape: ShapeOneOf, label: "advantage on {value}", values: rollEdgeValues([4]string{
 		"advantage on checks", "advantage on saving throws", "advantage on attacks", "attacks against the holder have advantage"})},
 	{place: PlaceChange, word: wordDisadvantage, shape: ShapeOneOf, label: "disadvantage on {value}", values: rollEdgeValues([4]string{
@@ -350,6 +381,7 @@ var table = []entry{
 		{word: "next turn", label: "ends when the holder's next turn starts or, outside a fight, after one world round", to: "turn_start", reason: "next_turn"},
 		{word: "dropped to zero", label: "ends when the holder drops to zero hit points", to: "dropped_to_zero", reason: "dropped_to_zero"},
 		{word: "damaged", label: "ends when its holder takes damage", to: "damage_received", reason: "damaged"},
+		{word: "doused", label: "ends when it is put out with water", to: "doused", reason: "doused"},
 	}},
 
 	// ends_when_given's value is the id an author writes in `status: <id>`. This
@@ -400,6 +432,21 @@ var table = []entry{
 	// takes any non-empty text, and the host checks that it names one.
 	{place: PlaceWhenGiven, word: wordRelocate, shape: ShapeText, label: "sets the holder down in {value} when given"},
 	{place: PlaceWhenGiven, word: wordFadeIn, shape: ShapeAlone, label: "fades the holder's screen back in when given"},
+
+	{place: PlaceOccupants, word: wordOn, shape: ShapeListOf, label: "when {value}", values: []value{
+		{word: "entered", label: "a creature enters it", to: string(Entered)},
+		{word: "turn starts", label: "a creature in it starts its turn and, outside a fight, at each round of the world", to: string(OccupantTurnStart)},
+	}},
+	{place: PlaceOccupants, word: wordDamage, shape: ShapeEntries, holds: PlaceOccupantDamage, label: "deals {dice} {type} damage to whoever is in it, once a turn"},
+	{place: PlaceOccupants, word: wordSave, shape: ShapeEntries, holds: PlaceOccupantSave, label: "whoever is in it makes a {ability} saving throw against {dc}, and a success takes {success}"},
+	{place: PlaceOccupantDamage, word: wordDice, shape: ShapeDice, label: "the dice rolled"},
+	{place: PlaceOccupantDamage, word: wordType, shape: ShapeOneOf, label: "{value} damage", values: damageTypeValues()},
+	{place: PlaceOccupantSave, word: wordAbility, shape: ShapeOneOf, label: "the saving throw it asks for", values: saveAbilityValues()},
+	{place: PlaceOccupantSave, word: wordDC, shape: ShapeNumberOrWords, label: "how hard the saving throw is: a number from 1 to 30"},
+	{place: PlaceOccupantSave, word: wordSuccess, shape: ShapeOneOf, label: "what a success takes", values: []value{
+		{word: "half", label: "half the damage", to: "half"},
+		{word: "nothing", label: "no damage", to: "nothing"},
+	}},
 }
 
 // numberBound is the range a number shape accepts. Every authored whole
@@ -489,6 +536,16 @@ func abilityValues() []value {
 	out := make([]value, 0, len(names))
 	for _, n := range names {
 		out = append(out, value{word: n.word, label: "only when the ability is " + n.word, to: string(n.id)})
+	}
+	return out
+}
+
+// damageTypeValues is each type of damage an author may name a place's
+// damage by, saying itself.
+func damageTypeValues() []value {
+	out := damageValues()
+	for i := range out {
+		out[i].label = out[i].word
 	}
 	return out
 }

@@ -797,3 +797,17 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   before. `Character.StatusLimits` / `Monster.StatusLimits` read every
   limit in one load, for a caller asking several (`CannotMoveOf` and the
   rest read each from it).
+- **An author places fog or fire.** A status an author writes with
+  `occupants{on, damage{dice, type}, save{ability, dc, success}}` or
+  `obscures: heavy` is a place's (`Game.ForPlaces`): it writes no changes,
+  when_given or kept_by, and its maintenance ends it (`ends_on: doused`
+  on `Doused`, `ReasonDoused`). `occupants` compiles to the place's
+  `Apply` of a marker, `<id>-touched` (`TouchedSuffix`, reserved,
+  bookkeeping), to the occupant on `Entered` and on `OccupantTurnStart`
+  plus `OccupantRound` (a world round outside a fight; the host lapses
+  counts first); the marker deals the dice, or asks the save and deals
+  them on a failure and half on a success that takes half, and is held
+  until any turn ends or, outside a fight, a world round, so it hurts once
+  a turn. Dice are `ShapeDice`. `obscures: light` is held back and a gap:
+  what lightly obscured does is not ruled. Every place word is held back
+  until the session refuses a place's status given to a creature.

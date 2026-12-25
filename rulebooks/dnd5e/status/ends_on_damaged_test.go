@@ -23,7 +23,7 @@ func (s *statusSuite) TestAnUnknownEndsOnWordIsRefusedAndTheSentenceListsDamaged
 	s.Require().NoError(err, "the same status with a word the table has compiles")
 	_, err = status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "dazed", Status: json.RawMessage(`{"name":"Dazed","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"dawn"}],"again":"refused"}`)})
 	s.Require().ErrorIs(err, status.ErrBadStatus)
-	s.Equal(`status: not a status this engine can run: maintenance[0].ends_on: "dawn" is not one of: "run", "rest", "fight starts", "fight ends", "relocated", "next turn", "dropped to zero", "damaged"`, err.Error())
+	s.Equal(`status: not a status this engine can run: maintenance[0].ends_on: "dawn" is not one of: "run", "rest", "fight starts", "fight ends", "relocated", "next turn", "dropped to zero", "damaged", "doused"`, err.Error())
 }
 
 func (s *statusSuite) TestEndsOnDamagedSaysItself() {
@@ -41,7 +41,7 @@ func (s *statusSuite) TestTheOldWordHurtIsRefusedLikeAnyUnknownValue() {
 	s.Require().NoError(err, "the new word compiles with the flag set")
 	_, err = status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "dazed", Status: json.RawMessage(fmt.Sprintf(withWord, "hurt"))})
 	s.Require().ErrorIs(err, status.ErrBadStatus)
-	s.Equal(`status: not a status this engine can run: maintenance[1].ends_on: "hurt" is not one of: "run", "rest", "fight starts", "fight ends", "relocated", "next turn", "dropped to zero", "damaged"`, err.Error())
+	s.Equal(`status: not a status this engine can run: maintenance[1].ends_on: "hurt" is not one of: "run", "rest", "fight starts", "fight ends", "relocated", "next turn", "dropped to zero", "damaged", "doused"`, err.Error())
 
 	const saveWhen = `{"name":"Dazed","changes":[{"disadvantage":"attacks"}],"maintenance":[{"save_when":{"on":%q,"ability":"wisdom","dc":13,"ends_on":"success"}}],"again":"refused"}`
 	_, err = status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "dazed", Status: json.RawMessage(fmt.Sprintf(saveWhen, "damaged"))})

@@ -108,6 +108,25 @@ func Say(in *SayInput) (*SayOutput, error) {
 			". It holds nothing, so this happens every time it is given."
 		return out, nil
 	}
+	// A place's words stand where a creature's changes do.
+	if raw, ok := top[wordObscures]; ok {
+		obscures, _ := lookup(PlaceStatus, wordObscures)
+		v, err := allWords.oneOf(obscures, raw, wordObscures)
+		if err != nil {
+			return nil, err
+		}
+		text := strings.ReplaceAll(obscures.label, "{value}", v.label)
+		out.Parts = append(out.Parts, SaidPart{Path: wordObscures, Text: text})
+		changes = append(changes, text)
+	}
+	if raw, ok := top[wordOccupants]; ok {
+		text, err := sayOccupants(raw)
+		if err != nil {
+			return nil, err
+		}
+		out.Parts = append(out.Parts, SaidPart{Path: wordOccupants, Text: text})
+		changes = append(changes, text)
+	}
 	if raw, ok := top[wordKeptBy]; ok {
 		kept, _ := lookup(PlaceStatus, wordKeptBy)
 		v, err := allWords.oneOf(kept, raw, wordKeptBy)
@@ -139,7 +158,7 @@ func Say(in *SayInput) (*SayOutput, error) {
 	}
 	// The parts follow the table's order of lists; the author's order of rows
 	// is changes, when_given, maintenance, again.
-	order := map[string]int{wordChanges: 0, wordWhenGiven: 1, wordMaintenance: 2, wordKeptBy: 3, wordAgain: 4, wordWhenRefused: 5}
+	order := map[string]int{wordObscures: 0, wordOccupants: 0, wordChanges: 0, wordWhenGiven: 1, wordMaintenance: 2, wordKeptBy: 3, wordAgain: 4, wordWhenRefused: 5}
 	slices.SortStableFunc(out.Parts, func(a, b SaidPart) int {
 		return order[partWord(a.Path)] - order[partWord(b.Path)]
 	})
@@ -169,6 +188,70 @@ func Say(in *SayInput) (*SayOutput, error) {
 	}
 	out.Sentence = sentence.String()
 	return out, nil
+}
+
+// sayOccupants says an occupants object from the table's labels: when,
+// the damage dealt, and the save that softens it, when written.
+func sayOccupants(raw jsontext.Value) (string, error) {
+	fields, err := allWords.object(raw, wordOccupants, PlaceOccupants)
+	if err != nil {
+		return "", err
+	}
+	onEntry, _ := lookup(PlaceOccupants, wordOn)
+	var on []string
+	if err := jsonv2.Unmarshal(fields[wordOn], &on); err != nil {
+		return "", refuse(wordOccupants+"."+wordOn, "%s.%s: must be a list", wordOccupants, wordOn)
+	}
+	whens := make([]string, 0, len(on))
+	for _, word := range on {
+		v, ok := onEntry.valueOf(word)
+		if !ok {
+			return "", refuse(wordOccupants+"."+wordOn, "%s.%s: %q is not one of: %s", wordOccupants, wordOn, word, allWords.valueWords(onEntry))
+		}
+		whens = append(whens, v.label)
+	}
+	said := strings.ReplaceAll(onEntry.label, "{value}", strings.Join(whens, ", or "))
+	damageEntry, _ := lookup(PlaceOccupants, wordDamage)
+	damage, err := sayHeld(damageEntry, fields[wordDamage])
+	if err != nil {
+		return "", err
+	}
+	said += ", it " + damage
+	if raw, ok := fields[wordSave]; ok {
+		saveEntry, _ := lookup(PlaceOccupants, wordSave)
+		save, err := sayHeld(saveEntry, raw)
+		if err != nil {
+			return "", err
+		}
+		said += "; " + save
+	}
+	return said, nil
+}
+
+// sayHeld says an object of the words of e's place into e's label, each
+// word's value (its value's label, for a closed word) filling its own
+// {word}.
+func sayHeld(e entry, raw jsontext.Value) (string, error) {
+	fields, err := allWords.object(raw, e.word, e.holds)
+	if err != nil {
+		return "", err
+	}
+	said := e.label
+	for _, inner := range table {
+		if inner.place != e.holds {
+			continue
+		}
+		value, ok := fields[inner.word]
+		if !ok {
+			return "", refuse(e.word, "%s.%s: is missing", e.word, inner.word)
+		}
+		text, err := sayWord(entry{word: inner.word, shape: inner.shape, label: "{value}", values: inner.values}, value)
+		if err != nil {
+			return "", err
+		}
+		said = strings.ReplaceAll(said, "{"+inner.word+"}", text)
+	}
+	return said, nil
 }
 
 // partWord is the word a part's path starts with.
@@ -262,6 +345,12 @@ func sayWord(e entry, raw jsontext.Value) (string, error) {
 			return "", refuse(e.word, "%s: %q is not one of: %s", e.word, phrase, allWords.valueWords(e))
 		}
 		return v.label, nil
+	case ShapeDice:
+		var dice string
+		if err := jsonv2.Unmarshal(raw, &dice); err != nil {
+			return "", refuse(e.word, "%s: must be dice such as 2d6", e.word)
+		}
+		return strings.ReplaceAll(e.label, "{value}", dice), nil
 	case ShapeText:
 		var text string
 		if err := jsonv2.Unmarshal(raw, &text); err != nil {

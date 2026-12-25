@@ -192,11 +192,12 @@ func (s *CompileStatusWordsSuite) TestTheRefusalIsTheSameEveryRun() {
 func (s *CompileStatusWordsSuite) TestReservedIDsAreRefused() {
 	doc := json.RawMessage(compileStatusDoc("", ""))
 	for id, says := range map[string]string{
-		status.ConcentratingID:      `the id "concentrating" is a rulebook status's id; choose another id`,
-		"prone":                     `the id "prone" is a rulebook status's id; choose another id`,
-		status.GroupPrefix + "song": `the id "group-song" starts with "group-", which names the status a keeper holds for a group (one_at_a_time); choose an id that does not`,
-		"song" + status.KeptSuffix:  `the id "song-kept" ends with "-kept", which names the record a giver keeps (kept_by: giver); choose an id that does not`,
-		status.TurnCost:             `the id "turn" is the turn's economy ("turn"); choose another id`,
+		status.ConcentratingID:       `the id "concentrating" is a rulebook status's id; choose another id`,
+		"prone":                      `the id "prone" is a rulebook status's id; choose another id`,
+		status.GroupPrefix + "song":  `the id "group-song" starts with "group-", which names the status a keeper holds for a group (one_at_a_time); choose an id that does not`,
+		"song" + status.KeptSuffix:   `the id "song-kept" ends with "-kept", which names the record a giver keeps (kept_by: giver); choose an id that does not`,
+		"pit" + status.TouchedSuffix: `the id "pit-touched" ends with "-touched", which names the marker a place gives whoever is in it (occupants); choose an id that does not`,
+		status.TurnCost:              `the id "turn" is the turn's economy ("turn"); choose another id`,
 	} {
 		_, err := status.CompileStatus(&status.CompileInput{ID: id, Status: doc})
 		var refusal *status.Refusal
@@ -306,6 +307,7 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 		"next turn":       {On: subjects(status.TurnStart), Why: status.ReasonNextTurn},
 		"dropped to zero": {On: subjects(status.DroppedToZero), Why: status.ReasonDroppedToZero},
 		"damaged":         {On: subjects(status.Hurt), Why: status.ReasonDamaged},
+		"doused":          {On: subjects(status.Doused), Why: status.ReasonDoused},
 	} {
 		want.Name = "ends-0"
 		c["maintenance rule/ends_on="+word] = compileStatusWordCase{doc: compileStatusDoc("", fmt.Sprintf(`{"ends_on":%q}`, word)),
@@ -400,7 +402,98 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 	c["when given/relocate"] = given(`{"relocate":"region-cells"}`, status.Relocate{To: "region-cells"})
 	c["when given/fade_in"] = given(`"fade_out","fade_in"`, status.Show{Screen: status.ScreenFadeOut}, status.Show{Screen: status.ScreenFadeIn})
 	c["when given/fade_out"] = c["when given/fade_in"]
+	s.placeCases(c)
 	return c
+}
+
+// placeDoc is a place's status with these occupants (none when empty)
+// and obscures (none when empty).
+func placeDoc(occupants, obscures string) string {
+	doc := `{"name":"Worded","maintenance":[{"ends_on":"doused"}]`
+	if occupants != "" {
+		doc += `,"occupants":` + occupants
+	}
+	if obscures != "" {
+		doc += `,"obscures":` + obscures
+	}
+	return doc + "}"
+}
+
+// placeCases is a case for every word of a place's status: obscures and
+// occupants with what it holds, compiled to the place's effects and its
+// marker (authored-touched).
+func (s *CompileStatusWordsSuite) placeCases(c map[string]compileStatusWordCase) {
+	c["status/obscures=heavy"] = compileStatusWordCase{doc: placeDoc("", `"heavy"`),
+		check: func(st, _ status.Status, out *status.CompileStatusOutput) {
+			s.Equal(status.Effect{Name: "obscures", On: subjects(status.Sight), Do: []status.Do{status.Obscures{Veil: status.VeilHeavy}}},
+				s.effectNamed(st, "obscures"))
+			s.Equal(effects.Ignore, st.Again, "a place's status that does not say is refused a second giving")
+			s.Len(out.Statuses, 1, "obscures writes no marker")
+		}}
+	c["status/obscures=light"] = compileStatusWordCase{doc: placeDoc("", `"light"`)}
+	marker := func(want ...status.Effect) func(st, _ status.Status, out *status.CompileStatusOutput) {
+		return func(st, _ status.Status, out *status.CompileStatusOutput) {
+			s.Contains(out.Statuses, "authored"+status.TouchedSuffix)
+			touched := decoded(s.T(), string(out.Statuses["authored"+status.TouchedSuffix]))
+			s.Equal(effects.Ignore, touched.Again)
+			s.Equal("Worded", touched.Title)
+			for _, w := range want {
+				s.Equal(w, s.effectNamed(touched, w.Name))
+			}
+		}
+	}
+	burn := status.DealDamage{Dice: "2d6", Type: status.Fire, To: "holder"}
+	plain := `{"on":["entered"],"damage":{"dice":"2d6","type":"fire"}}`
+	saved := `{"on":["entered"],"damage":{"dice":"2d6","type":"fire"},"save":{"ability":"dexterity","dc":13,"success":%q}}`
+	apply := []status.Do{status.Apply{Status: "authored" + status.TouchedSuffix, To: status.PartOccupant}}
+	c["status/occupants"] = compileStatusWordCase{doc: placeDoc(plain, ""),
+		check: marker(status.Effect{Name: "hurts", On: subjects(effects.Taken), Do: []status.Do{burn}})}
+	c["occupants/on=entered"] = compileStatusWordCase{doc: placeDoc(plain, ""),
+		check: func(st, _ status.Status, _ *status.CompileStatusOutput) {
+			s.Equal(status.Effect{Name: "touches on entered", On: subjects(status.Entered), Do: apply}, s.effectNamed(st, "touches on entered"))
+		}}
+	c["occupants/on=turn starts"] = compileStatusWordCase{doc: placeDoc(`{"on":["turn starts"],"damage":{"dice":"2d6","type":"fire"}}`, ""),
+		check: func(st, _ status.Status, _ *status.CompileStatusOutput) {
+			s.Equal(status.Effect{Name: "touches on occupant_turn_start", On: subjects(status.OccupantTurnStart, status.OccupantRound), Do: apply},
+				s.effectNamed(st, "touches on occupant_turn_start"), "a turn's start in a fight, each world round outside one")
+		}}
+	c["occupants/damage"] = c["status/occupants"]
+	c["occupant damage/dice"] = c["status/occupants"]
+	for _, w := range status.AllWords(nil).Words {
+		if w.Place != status.PlaceOccupantDamage || w.Word != "type" {
+			continue
+		}
+		for _, v := range w.Values {
+			c["occupant damage/type="+v.Word] = compileStatusWordCase{doc: placeDoc(fmt.Sprintf(`{"on":["entered"],"damage":{"dice":"1d4","type":%q}}`, v.Word), ""),
+				check: marker(status.Effect{Name: "hurts", On: subjects(effects.Taken),
+					Do: []status.Do{status.DealDamage{Dice: "1d4", Type: effects.Value(v.Word), To: "holder"}}})}
+		}
+	}
+	half := burn
+	half.Half = true
+	asks := func(ability effects.Value) status.Effect {
+		return status.Effect{Name: "asks", On: subjects(effects.Taken), Do: []status.Do{status.AskSave{To: "holder", Ability: ability, DC: 13, For: "authored"}}}
+	}
+	hurts := status.Effect{Name: "hurts", On: subjects(status.SaveResult), When: []effects.When{{status.FacetFor: {"authored"}, status.FacetSave: {status.Failed}}},
+		Do: []status.Do{burn}}
+	c["occupants/save"] = compileStatusWordCase{doc: placeDoc(fmt.Sprintf(saved, "half"), ""),
+		check: marker(asks("dex"), hurts, status.Effect{Name: "hurts half", On: subjects(status.SaveResult),
+			When: []effects.When{{status.FacetFor: {"authored"}, status.FacetSave: {status.Passed}}}, Do: []status.Do{half}})}
+	c["occupant save/success=half"] = c["occupants/save"]
+	c["occupant save/dc"] = c["occupants/save"]
+	c["occupant save/success=nothing"] = compileStatusWordCase{doc: placeDoc(fmt.Sprintf(saved, "nothing"), ""),
+		check: func(st, keeper status.Status, out *status.CompileStatusOutput) {
+			marker(asks("dex"), hurts)(st, keeper, out)
+			touched := decoded(s.T(), string(out.Statuses["authored"+status.TouchedSuffix]))
+			for _, e := range touched.Effects {
+				s.NotEqual("hurts half", e.Name, "a success takes nothing")
+			}
+		}}
+	for word, ability := range compileStatusAbilities {
+		c["occupant save/ability="+word] = compileStatusWordCase{
+			doc:   placeDoc(fmt.Sprintf(`{"on":["entered"],"damage":{"dice":"2d6","type":"fire"},"save":{"ability":%q,"dc":13,"success":"half"}}`, word), ""),
+			check: marker(asks(ability))}
+	}
 }
 
 // concentrates is the check that a status kept by concentration gives the

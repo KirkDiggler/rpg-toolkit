@@ -89,9 +89,15 @@ func (s *statusSuite) TestSayJoinsWhensAndLists() {
 func (s *statusSuite) TestSayUsesOnlyTheTablesLabels() {
 	words := status.AllWords(&status.WordsInput{}).Words
 	allowed := map[string]bool{}
+	label := map[string]string{}
+	valueLabel := map[string]string{}
 	for _, w := range words {
+		label[string(w.Place)+" "+w.Word] = w.Label
 		for _, v := range w.Values {
 			allowed[v.Label] = true
+			// A closed word on the status itself fills its label with the value's (obscures).
+			allowed[strings.ReplaceAll(w.Label, "{value}", v.Label)] = true
+			valueLabel[string(w.Place)+" "+w.Word+"="+v.Word] = v.Label
 		}
 		for _, n := range []string{"1", "2", "-1", textExamples["words"], textExamples["relocate"], "kathys-blessing", "drunken-sway", "flames", "already feasted"} {
 			allowed[strings.ReplaceAll(w.Label, "{value}", n)] = true
@@ -100,6 +106,14 @@ func (s *statusSuite) TestSayUsesOnlyTheTablesLabels() {
 		allowed[strings.NewReplacer("{status}", "coffee", "{turns}", "4").Replace(w.Label)] = true
 		allowed[strings.NewReplacer("{ability}", "charisma", "{dc}", "10 or half the damage, the higher", "{on}", "its holder takes damage", "{ends_on}", "a failure").Replace(w.Label)] = true
 	}
+	// occupants is said whole from its words' labels: when, then the
+	// damage, then the save, each filled with its values' labels.
+	occupants := strings.ReplaceAll(label["occupants on"], "{value}",
+		valueLabel["occupants on=entered"]+", or "+valueLabel["occupants on=turn starts"]) +
+		", it " + strings.NewReplacer("{dice}", "2d6", "{type}", valueLabel["occupant damage type=fire"]).Replace(label["occupants damage"]) +
+		"; " + strings.NewReplacer("{ability}", valueLabel["occupant save ability=dexterity"], "{dc}", "13",
+		"{success}", valueLabel["occupant save success=half"]).Replace(label["occupants save"])
+	allowed[occupants] = true
 	for name, doc := range documents(words) {
 		s.Run(name, func() {
 			out, err := s.say("t", doc)

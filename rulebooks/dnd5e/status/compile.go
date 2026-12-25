@@ -287,6 +287,29 @@ type compiler struct {
 	turns      int // given for this many of its holder's turns (zero: not given): carries a duration part
 	// refused is the when_refused words: what a refused second giving is told.
 	refused string
+	// obscures is the veil a place's status takes from sight (obscures),
+	// and occupants what it does to whoever is in it; both empty for a
+	// status a creature holds.
+	obscures  Veil
+	occupants *occupantsRead
+}
+
+// occupantsRead is an occupants object as the compiler read it.
+type occupantsRead struct {
+	// on is the occupant events it is heard on, in the author's order
+	// ([Entered], [OccupantTurnStart]).
+	on []string
+	// dice and damageType are the damage dealt.
+	dice, damageType string
+	// save is the save that softens it; nil for none.
+	save *occupantSave
+}
+
+// occupantSave is an occupants' save as the compiler read it.
+type occupantSave struct {
+	ability string
+	dc      int
+	half    bool
 }
 
 func (c *compiler) status(top map[string]jsontext.Value) error {
@@ -314,6 +337,9 @@ func (c *compiler) status(top map[string]jsontext.Value) error {
 	}
 	_, hasChanges := top[wordChanges]
 	_, hasWhenGiven := top[wordWhenGiven]
+	if err := placeOnly(top, hasChanges, hasWhenGiven); err != nil {
+		return err
+	}
 	switch {
 	case hasChanges:
 		if err := c.holds(top); err != nil {
@@ -335,6 +361,9 @@ func (c *compiler) status(top map[string]jsontext.Value) error {
 		}
 		c.holdsNothing = true
 	}
+	if err := c.placeWords(top); err != nil {
+		return err
+	}
 	if raw, ok := top[wordWhenGiven]; ok {
 		givenWord, _ := lookup(PlaceStatus, wordWhenGiven)
 		acts, err := list(raw, wordWhenGiven)
@@ -352,6 +381,143 @@ func (c *compiler) status(top map[string]jsontext.Value) error {
 		return c.fades()
 	}
 	return nil
+}
+
+// placeOnly refuses what a status a place holds may not write beside its
+// place's words (occupants, obscures): changes, which are what a creature
+// is under; when_given, which heals, moves or shows a creature; and
+// kept_by, since a place's status has no giver to keep it up. Such a
+// status is otherwise a mark ([compiler.status]): its maintenance ends it,
+// and again, unwritten, is refused.
+func placeOnly(top map[string]jsontext.Value, hasChanges, hasWhenGiven bool) error {
+	word := ""
+	for _, w := range []string{wordOccupants, wordObscures} {
+		if _, ok := top[w]; ok {
+			word = w
+			break
+		}
+	}
+	_, hasKeptBy := top[wordKeptBy]
+	switch {
+	case word == "":
+		return nil
+	case hasChanges:
+		return refuse(wordChanges, "changes: a status that writes %s is held by a place, and changes are what a creature is under: write one or the other", word)
+	case hasWhenGiven:
+		return refuse(wordWhenGiven, "when_given: a status that writes %s is held by a place, which is not healed, moved or shown anything: remove when_given", word)
+	case hasKeptBy:
+		return refuse(wordKeptBy, "kept_by: a status that writes %s is held by a place, and has no giver to keep it up: remove kept_by", word)
+	}
+	return nil
+}
+
+// placeWords reads a place's words: obscures and occupants.
+func (c *compiler) placeWords(top map[string]jsontext.Value) error {
+	if raw, ok := top[wordObscures]; ok {
+		e, _ := lookup(PlaceStatus, wordObscures)
+		v, err := c.lx.oneOf(e, raw, wordObscures)
+		if err != nil {
+			return err
+		}
+		if v.to != string(VeilHeavy) {
+			return gap(wordObscures, wordObscures+": "+v.word,
+				"what a lightly obscured place does to sight is not ruled; only heavy is a veil")
+		}
+		c.obscures = Veil(v.to)
+	}
+	if raw, ok := top[wordOccupants]; ok {
+		return c.readOccupants(raw)
+	}
+	return nil
+}
+
+// readOccupants reads an occupants object: on and damage, each written,
+// and an optional save.
+func (c *compiler) readOccupants(raw jsontext.Value) error {
+	at := wordOccupants
+	fields, err := c.lx.fields(raw, at, PlaceOccupants, wordOccupants)
+	if err != nil {
+		return err
+	}
+	hints := map[string]string{wordOn: "entered, turn starts, or both", wordDamage: "{dice, type}"}
+	for _, word := range []string{wordOn, wordDamage} {
+		if _, ok := fields[word]; !ok {
+			return refuse(at+"."+word, "%s.%s: is missing; write %s: <%s>", at, word, word, hints[word])
+		}
+	}
+	o := &occupantsRead{}
+	onEntry, _ := lookup(PlaceOccupants, wordOn)
+	if o.on, err = c.lx.listOf(onEntry, fields[wordOn], at+"."+wordOn); err != nil {
+		return err
+	}
+	damageAt := at + "." + wordDamage
+	hurt, err := c.lx.fields(fields[wordDamage], damageAt, PlaceOccupantDamage, wordDamage)
+	if err != nil {
+		return err
+	}
+	for _, word := range []string{wordDice, wordType} {
+		if _, ok := hurt[word]; !ok {
+			return refuse(damageAt+"."+word, "%s.%s: is missing; write %s: <%s>", damageAt, word, word, map[string]string{wordDice: "dice such as 2d6", wordType: "a type of damage"}[word])
+		}
+	}
+	if o.dice, err = dice(hurt[wordDice], damageAt+"."+wordDice); err != nil {
+		return err
+	}
+	typeEntry, _ := lookup(PlaceOccupantDamage, wordType)
+	kind, err := c.lx.oneOf(typeEntry, hurt[wordType], damageAt+"."+wordType)
+	if err != nil {
+		return err
+	}
+	o.damageType = kind.to
+	if raw, ok := fields[wordSave]; ok {
+		if o.save, err = c.readOccupantSave(raw, at+"."+wordSave); err != nil {
+			return err
+		}
+	}
+	c.occupants = o
+	return nil
+}
+
+// readOccupantSave reads an occupants' save: ability, dc and success, each
+// written: an author never gets a silent default in what the status is.
+func (c *compiler) readOccupantSave(raw jsontext.Value, at string) (*occupantSave, error) {
+	fields, err := c.lx.fields(raw, at, PlaceOccupantSave, wordSave)
+	if err != nil {
+		return nil, err
+	}
+	hints := map[string]string{wordAbility: "an ability", wordDC: "a number from 1 to 30", wordSuccess: "half or nothing"}
+	for _, word := range []string{wordAbility, wordDC, wordSuccess} {
+		if _, ok := fields[word]; !ok {
+			return nil, refuse(at+"."+word, "%s.%s: is missing; write %s: <%s>", at, word, word, hints[word])
+		}
+	}
+	abilityEntry, _ := lookup(PlaceOccupantSave, wordAbility)
+	ability, err := c.lx.oneOf(abilityEntry, fields[wordAbility], at+"."+wordAbility)
+	if err != nil {
+		return nil, err
+	}
+	var dc int
+	if err := jsonv2.Unmarshal(fields[wordDC], &dc); err != nil || dc < UntilSaveDCMin || dc > UntilSaveDCMax {
+		return nil, refuse(at+"."+wordDC, "%s.%s: must be a whole number from %d to %d", at, wordDC, UntilSaveDCMin, UntilSaveDCMax)
+	}
+	successEntry, _ := lookup(PlaceOccupantSave, wordSuccess)
+	success, err := c.lx.oneOf(successEntry, fields[wordSuccess], at+"."+wordSuccess)
+	if err != nil {
+		return nil, err
+	}
+	return &occupantSave{ability: ability.to, dc: dc, half: success.to == "half"}, nil
+}
+
+// diceWritten is dice as [ShapeDice] takes them.
+var diceWritten = regexp.MustCompile(`^([1-9]|1[0-9]|20)d(4|6|8|10|12|20)$`)
+
+// dice reads dice written NdM ([ShapeDice]).
+func dice(raw jsontext.Value, path string) (string, error) {
+	var written string
+	if err := jsonv2.Unmarshal(raw, &written); err != nil || !diceWritten.MatchString(written) {
+		return "", refuse(path, "%s: must be dice written NdM: 1 to 20 dice of 4, 6, 8, 10, 12 or 20 sides, such as 2d6", path)
+	}
+	return written, nil
 }
 
 // holdsNothingRefusals refuses what a status with no changes may not write.
@@ -912,6 +1078,9 @@ func (c *compiler) oneAtATime(raw jsontext.Value, path string) error {
 	if strings.HasSuffix(name, KeptSuffix) {
 		return refuse(at, "%s: the group %q ends with %q, which names the record a giver keeps (kept_by: giver); choose a name that does not", at, name, KeptSuffix)
 	}
+	if strings.HasSuffix(name, TouchedSuffix) {
+		return refuse(at, "%s: the group %q ends with %q, which names the marker a place gives whoever is in it (occupants); choose a name that does not", at, name, TouchedSuffix)
+	}
 	if c.groupAt != "" {
 		return refuse(at, "%s: %s is already written at %s; a status is one of one group", at, wordOneAtATime, c.groupAt)
 	}
@@ -1113,6 +1282,22 @@ func (l lex) object(raw json.RawMessage, path string, place Place) (map[string]j
 			at = ""
 		}
 		return nil, refuse(at, "%s: must be an object of: %s", path, words)
+	}
+	return fields, nil
+}
+
+// fields decodes an author's object of the words of place, refusing a
+// word that is not one of them; word is the word that holds it, for the
+// refusal.
+func (l lex) fields(raw jsontext.Value, path string, place Place, word string) (map[string]jsontext.Value, error) {
+	fields, err := l.object(raw, path, place)
+	if err != nil {
+		return nil, err
+	}
+	for _, w := range slices.Sorted(maps.Keys(fields)) {
+		if _, ok := lookup(place, w); !ok {
+			return nil, refuse(path+"."+w, "%s.%s: not a word of %s; one of: %s", path, w, word, l.wordsAt(place))
+		}
 	}
 	return fields, nil
 }

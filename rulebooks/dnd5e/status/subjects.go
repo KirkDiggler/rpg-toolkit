@@ -228,12 +228,37 @@ const (
 	// [PartOccupant] naming it. It is heard at a turn's boundary, which
 	// cannot pause: an offer on what it gives is passed over.
 	OccupantTurnStart effects.Subject = "occupant_turn_start"
+	// OccupantRound is heard by a place outside a fight, at each round of
+	// the world the host passes, once for every creature inside it, with
+	// the part [PartOccupant] naming the creature: the world clock's
+	// [OccupantTurnStart], so a creature standing in fire outside a fight
+	// burns each round, not only as it steps in. The host lapses the
+	// round's counts ([Lapsed]) BEFORE it raises OccupantRound: a once-a-
+	// round marker given the round before (a place's -touched,
+	// [TouchedSuffix]) has then gone, and the round gives it afresh;
+	// raised first, the marker still held refuses the giving, and the
+	// place burns every other round. It is heard at the world clock's
+	// boundary, which cannot pause: an offer on what it gives (a reroll
+	// of its save) is passed over and recorded, as at a turn's start.
+	OccupantRound effects.Subject = "occupant_round"
 )
 
 // PartOccupant is the part an occupant event ([Entered], [Left],
-// [OccupantTurnStart]) names: the creature that entered, left, or starts
-// its turn in the place. A place's step reaches it with To "occupant"
-// (a burning floor's [Apply] of its marker).
+// [OccupantTurnStart], [OccupantRound]) names: the creature that entered,
+// left, or starts its turn or a world round in the place. A place's step
+// reaches it with To "occupant" (a burning floor's [Apply] of its
+// marker).
+//
+// The courier's contract for what a place gives: the giving records the
+// place as what it came from ([FromHole], [OriginOfPlace] of the place's
+// id) and as its giver ([GiverHole]), through the courier's one writer,
+// as any status's giving records its source. Damage a status deals
+// ([DealDamage]) whose giving came from a place, with no creature behind
+// it, names the place itself as the one who dealt it: an author's
+// burning pit is credited with no kill and draws no one's anger, and a
+// concentration save it asks is "damage from the burning pit". A place a
+// cast opened gives under the cast's link, and the courier names the
+// caster as it does for the cast.
 const PartOccupant = "occupant"
 
 // The facts 5e names about an event. An event carries every one that
@@ -516,7 +541,7 @@ var (
 		SaveResult, RollResult, Choice, effects.Ends,
 		FightStart, FightEnd, RunEnd, Relocated, Lapsed, DroppedToZero, Initiative, MaxHitPoints,
 		Can, Appearance, Wield, Rolled, OtherAttacked, LeavingReach, Targeted, effects.Taken,
-		Hurt, DeclaresAttack, Sight, Entered, Left, OccupantTurnStart)
+		Hurt, DeclaresAttack, Sight, Entered, Left, OccupantTurnStart, OccupantRound)
 	facets = wordSet(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType,
 		FacetWeapon, FacetMode, FacetEnemyBesideTarget, FacetAllyBesideTarget, FacetArmored, FacetSeen,
 		FacetTargetMarked, FacetTargetHurt, FacetSpell, FacetSave, FacetRoll, FacetChoice, FacetFor,
@@ -688,6 +713,9 @@ const (
 	// link when it was ended by anything but a time or an occasion
 	// ([WhyAsKeptEnded]).
 	ReasonLetGo effects.Value = "let_go"
+	// ReasonDoused is a status ended by being put out with water ([Doused]):
+	// an author's `ends_on: doused`.
+	ReasonDoused effects.Value = "doused"
 )
 
 // reasons are the Why values an ending may write.
@@ -697,5 +725,5 @@ var reasons = map[effects.Value]bool{
 	ReasonExpired: true, ReasonConsumed: true, ReasonDeparted: true, ReasonRecast: true,
 	ReasonMembersEmpty: true, ReasonNoCombatActivity: true, ReasonStoodUp: true, ReasonCured: true,
 	ReasonBroken: true, ReasonGiven: true, ReasonSaved: true, ReasonSaveFailed: true,
-	ReasonConcentrationBroken: true, ReasonLetGo: true,
+	ReasonConcentrationBroken: true, ReasonLetGo: true, ReasonDoused: true,
 }
