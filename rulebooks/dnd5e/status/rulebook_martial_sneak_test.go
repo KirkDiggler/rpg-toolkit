@@ -129,7 +129,7 @@ func (s *MartialSneakAttackSuite) TestOncePerHoldersTurnEnd() {
 	s.NotEmpty(s.hear(status.Damage, martialSneaky()), "the first attack")
 	answers := s.held.Ask(event(status.Damage, martialSneaky()))
 	s.Equal([]status.Answer{{Status: martialSneakAttackID, Effect: "sneak attack", State: effects.DoesNotApply,
-		Why: "already done since the last turn_end or long_rest", Do: answers[0].Do}}, answers)
+		Why: "already done since the last turn_end or long_rest", Because: effects.CauseOncePer, Do: answers[0].Do}}, answers)
 	s.Empty(s.hear(status.Damage, martialSneaky()), "not the second")
 
 	for _, other := range []effects.Subject{status.OtherTurnStart, status.OtherTurnEnd, status.TurnStart, status.ShortRest} {

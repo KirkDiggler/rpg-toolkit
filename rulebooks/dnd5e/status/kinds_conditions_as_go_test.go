@@ -171,7 +171,7 @@ func (s *ConditionsAsGoSuite) TestBane() {
 	s.Empty(status.Tally(status.Of[status.Bonus](asked(fighter, event(status.Check, nil)))).Minus, "not on checks")
 	s.Equal([]status.Row{
 		{Who: "fighter", Status: "baned", Title: "baned", State: effects.Applies, Does: "-1d4"},
-		{Who: "fighter", Status: "baned", Title: "baned", State: effects.DoesNotApply, Does: "-1d4", Why: "an earlier baned already counts"},
+		{Who: "fighter", Status: "baned", Title: "baned", State: effects.DoesNotApply, Does: "-1d4", Why: "Another one already applies to you"},
 		{Who: "fighter", Status: "blessed", Title: "blessed", State: effects.Applies, Does: "+1d4"},
 	}, status.Rows("fighter", fighter, fighter.Ask(event(status.Save, nil))))
 }

@@ -33,7 +33,7 @@ func (s *OverlapSuite) TestTheOldestCounts() {
 
 	s.Equal([]status.Row{
 		{Who: "fighter", Status: "blessed", Title: "blessed", State: effects.Applies, Does: "+1d4"},
-		{Who: "fighter", Status: "blessed", Title: "blessed", State: effects.DoesNotApply, Does: "+1d4", Why: "an earlier blessed already counts"},
+		{Who: "fighter", Status: "blessed", Title: "blessed", State: effects.DoesNotApply, Does: "+1d4", Why: "Another one already applies to you"},
 	}, status.Rows("fighter", fighter, fighter.Ask(attack)), "blessed by two clerics")
 	s.Equal([]string{"1d4"}, bonusDice(asked(fighter, attack)))
 

@@ -13,17 +13,26 @@ import (
 // it: Unknown when the event did not carry the fact (the effect Depends),
 // and, when the fact refused the effect, Is the words for the value the
 // event had, or Other for any value Is does not name ("{got}" in it stands
-// for that value).
+// for that value). The words speak to the holder ("you"); Theirs is the
+// same words for anyone else reading the holder's row, "{holder}" naming
+// it, and is nil when the words never say you.
 type FactWords struct {
 	Unknown string
 	Is      map[effects.Value]string
 	Other   string
+	Theirs  *FactWords
 }
 
 // yesNoWords is words for a Yes/No fact: what is so when it is yes, and
 // when it is no.
 func yesNoWords(unknown, yes, no string) FactWords {
 	return FactWords{Unknown: unknown, Is: map[effects.Value]string{Yes: yes, No: no}}
+}
+
+// twoVoices is a Yes/No fact's words to the holder, then to anyone else.
+func twoVoices(yours, theirs FactWords) FactWords {
+	yours.Theirs = &theirs
+	return yours
 }
 
 // factWords is every fact's words, one entry per facet (the test holds
@@ -43,15 +52,18 @@ var factWords = map[effects.Facet]FactWords{
 		Empty: "The other hand is empty", Shield: "The other hand holds a shield", Weapon: "The other hand holds a weapon"}},
 	FacetType:   {Unknown: "Depends on the type of damage", Other: "It is {got} damage"},
 	FacetWeapon: yesNoWords("Depends on whether it is made with a weapon", "It is made with a weapon", "It is not made with a weapon"),
-	FacetMode: {Unknown: "Depends on whether you have advantage", Is: map[effects.Value]string{
-		ModeAdvantage: "You have advantage", ModeDisadvantage: "You have disadvantage", ModeNormal: "You have neither advantage nor disadvantage"}},
+	FacetMode: {Unknown: "Depends on whether the attack has advantage", Is: map[effects.Value]string{
+		ModeAdvantage: "The attack has advantage", ModeDisadvantage: "The attack has disadvantage", ModeNormal: "The attack has neither advantage nor disadvantage"}},
 	FacetEnemyBesideTarget: yesNoWords("Depends on whether another enemy of the target is within 5 feet of it",
 		"Another enemy of the target is within 5 feet of it", "No other enemy of the target is within 5 feet of it"),
 	FacetAllyBesideTarget: yesNoWords("Depends on whether an ally of the attacker is within 5 feet of the target",
 		"An ally of the attacker is within 5 feet of the target", "No ally of the attacker is within 5 feet of the target"),
-	FacetArmored:      yesNoWords("Depends on whether you wear armor", "You wear armor", "You wear no armor"),
-	FacetSeen:         yesNoWords("Depends on whether you can see it", "You can see it", "You cannot see it"),
-	FacetTargetMarked: yesNoWords("Depends on whether the target bears your mark", "The target bears your mark", "The target does not bear your mark"),
+	FacetArmored: twoVoices(yesNoWords("Depends on whether you wear armor", "You wear armor", "You wear no armor"),
+		yesNoWords("Depends on whether {holder} wears armor", "{holder} wears armor", "{holder} wears no armor")),
+	FacetSeen: twoVoices(yesNoWords("Depends on whether you can see it", "You can see it", "You cannot see it"),
+		yesNoWords("Depends on whether {holder} can see it", "{holder} can see it", "{holder} cannot see it")),
+	FacetTargetMarked: twoVoices(yesNoWords("Depends on whether the target bears your mark", "The target bears your mark", "The target does not bear your mark"),
+		yesNoWords("Depends on whether the target bears {holder}'s mark", "The target bears {holder}'s mark", "The target does not bear {holder}'s mark")),
 	FacetTargetHurt: yesNoWords("Depends on whether the target is hurt",
 		"The target is below its hit point maximum", "The target is at its hit point maximum"),
 	FacetSpell: {Unknown: "Depends on which spell is cast", Other: "It is not a spell this works on"},
@@ -77,24 +89,33 @@ var factWords = map[effects.Facet]FactWords{
 	FacetMonkWeapon: yesNoWords("Depends on whether it is a monk weapon", "It is a monk weapon", "It is not a monk weapon"),
 	FacetItem:       {Unknown: "Depends on which weapon is used", Other: "It is made with another weapon"},
 	FacetSlot:       {Unknown: "Depends on which hand holds the weapon", Other: "The weapon is held in another hand"},
-	FacetShield:     yesNoWords("Depends on whether you have a shield in hand", "You have a shield in hand", "You have no shield in hand"),
+	FacetShield: twoVoices(yesNoWords("Depends on whether you have a shield in hand", "You have a shield in hand", "You have no shield in hand"),
+		yesNoWords("Depends on whether {holder} has a shield in hand", "{holder} has a shield in hand", "{holder} has no shield in hand")),
 	FacetWithin5ft: yesNoWords("Depends on how far the attacker is from the target",
 		"The attacker is within 5 feet of the target", "The attacker is not within 5 feet of the target"),
-	FacetWithin30ft: yesNoWords("Depends on whether the attacker is within 30 feet of you",
+	FacetWithin30ft: twoVoices(yesNoWords("Depends on whether the attacker is within 30 feet of you",
 		"The attacker is within 30 feet of you", "The attacker is not within 30 feet of you"),
+		yesNoWords("Depends on whether the attacker is within 30 feet of {holder}",
+			"The attacker is within 30 feet of {holder}", "The attacker is not within 30 feet of {holder}")),
 	FacetHalved: yesNoWords("Depends on whether halving ran the count out",
 		"Halving took the count to nothing", "The count ran out without halving"),
 	FacetTarget:   {Unknown: "Depends on who is attacked", Other: "Someone else is attacked"},
 	FacetAttacker: {Unknown: "Depends on who is attacking", Other: "Someone else is attacking"},
 	FacetBy: {Unknown: "Depends on whether it comes by an attack roll or a saving throw", Is: map[effects.Value]string{
 		ByAttackRoll: "It comes by an attack roll", BySave: "It comes by a saving throw"}},
-	FacetHolderSeen:   yesNoWords("Depends on whether they can see you", "They can see you", "They cannot see you"),
-	FacetTargetAlly:   yesNoWords("Depends on whether the target is your ally", "The target is your ally", "The target is not your ally"),
-	FacetBesideHolder: yesNoWords("Depends on whether the target is within 5 feet of you", "The target is within 5 feet of you", "The target is not within 5 feet of you"),
-	FacetHarms:        yesNoWords("Depends on whether it is aimed at an enemy", "It is aimed at an enemy", "It is not aimed at an enemy"),
-	FacetToZero: yesNoWords("Depends on whether the damage would drop you to 0 hit points",
+	FacetHolderSeen: twoVoices(yesNoWords("Depends on whether you are seen", "You are seen", "You are unseen"),
+		yesNoWords("Depends on whether {holder} is seen", "{holder} is seen", "{holder} is unseen")),
+	FacetTargetAlly: twoVoices(yesNoWords("Depends on whether the target is your ally", "The target is your ally", "The target is not your ally"),
+		yesNoWords("Depends on whether the target is {holder}'s ally", "The target is {holder}'s ally", "The target is not {holder}'s ally")),
+	FacetBesideHolder: twoVoices(yesNoWords("Depends on whether the target is within 5 feet of you", "The target is within 5 feet of you", "The target is not within 5 feet of you"),
+		yesNoWords("Depends on whether the target is within 5 feet of {holder}", "The target is within 5 feet of {holder}", "The target is not within 5 feet of {holder}")),
+	FacetHarms: yesNoWords("Depends on whether it is aimed at an enemy", "It is aimed at an enemy", "It is not aimed at an enemy"),
+	FacetToZero: twoVoices(yesNoWords("Depends on whether the damage would drop you to 0 hit points",
 		"The damage would drop you to 0 hit points", "The damage would not drop you to 0 hit points"),
-	FacetYourTurn: yesNoWords("Depends on whether it is your turn", "It is your turn", "It is not your turn"),
+		yesNoWords("Depends on whether the damage would drop {holder} to 0 hit points",
+			"The damage would drop {holder} to 0 hit points", "The damage would not drop {holder} to 0 hit points")),
+	FacetYourTurn: twoVoices(yesNoWords("Depends on whether it is your turn", "It is your turn", "It is not your turn"),
+		yesNoWords("Depends on whether it is {holder}'s turn", "It is {holder}'s turn", "It is not {holder}'s turn")),
 	FacetWhat: {Unknown: "Depends on what is asked", Is: map[effects.Value]string{
 		CanMove: "It is about moving", CanAct: "It is about acting", CanNotice: "It is about noticing",
 		CanSee: "It is about seeing", CanSpeak: "It is about speaking", CanUnequip: "It is about putting gear away"}},
@@ -105,24 +126,45 @@ var factWords = map[effects.Facet]FactWords{
 	FacetForced:  yesNoWords("Depends on whether it was moved or walked", "It was moved, not walked", "It walked"),
 }
 
-// WhyInWords is why a did not apply, in a player's words: the fact it
-// turned on ([effects.Answer] Facet and Got) through its [FactWords], or,
-// for one of the status's own resources, how much of it is left. It is
-// empty when a applies, and a.Why (the leaf's own text) when no fact
-// decided it (an older overlapping status, a spent once-per, a From not
-// held) or when the event had a value of an author's that the fact's words
-// do not name.
-func WhyInWords(a Answer) string {
+// causeWords is the words for each [effects.Cause]: why an effect did not
+// apply when no fact decided it, to the holder and then to anyone else. A
+// cause's words are its Other; it has no Unknown, since a cause is never a
+// Depends. CauseShort says what a short pool's own words say ("... left").
+var causeWords = map[effects.Cause]FactWords{
+	effects.CauseOverlap: {Other: "Another one already applies to you",
+		Theirs: &FactWords{Other: "Another one already applies to {holder}"}},
+	effects.CauseOncePer: {Other: "Already used; it comes back later",
+		Theirs: &FactWords{Other: "{holder} already used it; it comes back later"}},
+	effects.CauseFromNotHeld: {Other: "You do not have what it draws on",
+		Theirs: &FactWords{Other: "{holder} does not have what it draws on"}},
+	effects.CauseShort: {Other: "Not enough left",
+		Theirs: &FactWords{Other: "{holder} does not have enough left"}},
+}
+
+// WhyInWords is why a did not apply, in a player's words, spoken to the
+// holder when holder is empty and naming the holder (its name, as a
+// player is shown it) otherwise: the fact it turned on ([effects.Answer]
+// Facet and Got) through its [FactWords], or, for one of the status's own
+// resources, how much of it is left, or the cause no fact decided
+// ([effects.Answer] Because). It is empty when a applies, and a.Why (the
+// leaf's own text) when neither a fact nor a cause decided it, or when the
+// event had a value of an author's that the fact's words do not name.
+func WhyInWords(a Answer, holder string) string {
 	if a.State == effects.Applies {
 		return ""
 	}
 	if a.Facet == "" {
-		return a.Why
+		words, known := causeWords[a.Because]
+		if !known {
+			return a.Why
+		}
+		return voiced(words, holder).Other
 	}
 	words, known := factWords[a.Facet]
 	if !known {
 		words = poolWords(a.Facet)
 	}
+	words = voiced(words, holder)
 	if a.State == effects.Depends {
 		return words.Unknown
 	}
@@ -135,13 +177,36 @@ func WhyInWords(a Answer) string {
 	return a.Why
 }
 
+// voiced is words as told to the holder (holder empty), or as told to
+// anyone else about the holder named holder.
+func voiced(words FactWords, holder string) FactWords {
+	if holder == "" || words.Theirs == nil {
+		return words
+	}
+	theirs := *words.Theirs
+	name := func(s string) string { return strings.ReplaceAll(s, "{holder}", holder) }
+	out := FactWords{Unknown: name(theirs.Unknown), Other: name(theirs.Other)}
+	if theirs.Is != nil {
+		out.Is = make(map[effects.Value]string, len(theirs.Is))
+		for v, said := range theirs.Is {
+			out.Is[v] = name(said)
+		}
+	}
+	return out
+}
+
 // poolWords is the words for one of a status's own resources, counted: a
-// pool with none left, and one with some.
+// pool with none left, and one with some, to the holder and to anyone else.
 func poolWords(pool effects.Facet) FactWords {
 	name := strings.ReplaceAll(string(pool), "_", " ")
 	return FactWords{
-		Unknown: "Depends on how many " + name + " are left",
+		Unknown: "Depends on how many " + name + " you have left",
 		Is:      map[effects.Value]string{"0": "No " + name + " left"},
-		Other:   "{got} " + name + " left",
+		Other:   "Only {got} " + name + " left",
+		Theirs: &FactWords{
+			Unknown: "Depends on how many " + name + " {holder} has left",
+			Is:      map[effects.Value]string{"0": "{holder} has no " + name + " left"},
+			Other:   "{holder} has only {got} " + name + " left",
+		},
 	}
 }

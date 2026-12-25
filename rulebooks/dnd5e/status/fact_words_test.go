@@ -17,12 +17,20 @@ type FactWordsSuite struct{ suite.Suite }
 func TestFactWordsSuite(t *testing.T) { suite.Run(t, new(FactWordsSuite)) }
 
 func (s *FactWordsSuite) why(state effects.State, facet effects.Facet, got effects.Value) string {
-	return status.WhyInWords(status.Answer{State: state, Why: "leaf words", Facet: facet, Got: got})
+	return status.WhyInWords(status.Answer{State: state, Why: "leaf words", Facet: facet, Got: got}, "")
+}
+
+func (s *FactWordsSuite) theirs(state effects.State, facet effects.Facet, got effects.Value) string {
+	return status.WhyInWords(status.Answer{State: state, Why: "leaf words", Facet: facet, Got: got}, "Grik")
+}
+
+func (s *FactWordsSuite) because(cause effects.Cause, holder string) string {
+	return status.WhyInWords(status.Answer{State: effects.DoesNotApply, Why: "leaf words", Because: cause}, holder)
 }
 
 // A missing fact says what it depends on; a refusing one says what is so.
 func (s *FactWordsSuite) TestAFactIsSaidPlainly() {
-	s.Equal("Depends on whether you have advantage", s.why(effects.Depends, status.FacetMode, ""))
+	s.Equal("Depends on whether the attack has advantage", s.why(effects.Depends, status.FacetMode, ""))
 	s.Equal("No other enemy of the target is within 5 feet of it", s.why(effects.DoesNotApply, status.FacetEnemyBesideTarget, status.No))
 	s.Equal("The attacker is not within 5 feet of the target", s.why(effects.DoesNotApply, status.FacetWithin5ft, status.No))
 	s.Equal("It is fire damage", s.why(effects.DoesNotApply, status.FacetType, status.Fire))
@@ -32,13 +40,36 @@ func (s *FactWordsSuite) TestAFactIsSaidPlainly() {
 // A status's own pool says how much of it is left.
 func (s *FactWordsSuite) TestAShortPoolSaysWhatIsLeft() {
 	s.Equal("No superiority dice left", s.why(effects.DoesNotApply, "superiority_dice", "0"))
-	s.Equal("2 charges left", s.why(effects.DoesNotApply, "charges", "2"))
+	s.Equal("Only 2 charges left", s.why(effects.DoesNotApply, "charges", "2"))
+	s.Equal("Grik has no superiority dice left", s.theirs(effects.DoesNotApply, "superiority_dice", "0"))
+	s.Equal("Grik has only 2 charges left", s.theirs(effects.DoesNotApply, "charges", "2"))
+}
+
+// A row read by someone other than its holder names the holder; words that
+// never say you read the same to anyone.
+func (s *FactWordsSuite) TestAnotherReaderIsToldTheHoldersName() {
+	s.Equal("You wear no armor", s.why(effects.DoesNotApply, status.FacetArmored, status.No))
+	s.Equal("Grik wears no armor", s.theirs(effects.DoesNotApply, status.FacetArmored, status.No))
+	s.Equal("Depends on whether Grik is seen", s.theirs(effects.Depends, status.FacetHolderSeen, ""))
+	s.Equal("The damage would not drop Grik to 0 hit points", s.theirs(effects.DoesNotApply, status.FacetToZero, status.No))
+	s.Equal("It is not Grik's turn", s.theirs(effects.DoesNotApply, status.FacetYourTurn, status.No))
+	s.Equal("The attack has disadvantage", s.theirs(effects.DoesNotApply, status.FacetMode, status.ModeDisadvantage))
+}
+
+// A cause no fact decided has words for the holder and for anyone else.
+func (s *FactWordsSuite) TestACauseIsSaidBothWays() {
+	s.Equal("Already used; it comes back later", s.because(effects.CauseOncePer, ""))
+	s.Equal("Grik already used it; it comes back later", s.because(effects.CauseOncePer, "Grik"))
+	s.Equal("Another one already applies to you", s.because(effects.CauseOverlap, ""))
+	s.Equal("Grik does not have what it draws on", s.because(effects.CauseFromNotHeld, "Grik"))
+	s.Equal("Not enough left", s.because(effects.CauseShort, ""))
 }
 
 // The leaf's own text stays where no fact decided it, and for an author's
 // value the fact's words do not name; an applying answer has no why.
 func (s *FactWordsSuite) TestTheLeafsTextStaysWhereNoFactDecided() {
 	s.Equal("leaf words", s.why(effects.DoesNotApply, "", ""))
+	s.Equal("leaf words", s.because("", "Grik"))
 	s.Equal("leaf words", s.why(effects.DoesNotApply, status.FacetHands, "three"))
 	s.Empty(s.why(effects.Applies, "", ""))
 }

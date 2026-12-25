@@ -196,7 +196,7 @@ func (s *SpellscreatureSuite) TestTwoBlessesOverlapAndBaneStandsApart() {
 	s.Equal([]status.Row{
 		{Who: "rogue", Status: spellscreatureBlessed, Title: "Blessed", State: effects.Applies, Does: "+1d4"},
 		{Who: "rogue", Status: spellscreatureBlessed, Title: "Blessed", State: effects.DoesNotApply, Does: "+1d4",
-			Why: "an earlier " + spellscreatureBlessed + " already counts"},
+			Why: "Another one already applies to you"},
 		{Who: "rogue", Status: spellscreatureBaned, Title: "Baned", State: effects.Applies, Does: "-1d4"},
 	}, status.Rows("rogue", target, target.Ask(event(status.Attack, nil))))
 
