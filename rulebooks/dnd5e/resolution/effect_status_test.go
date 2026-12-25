@@ -77,47 +77,6 @@ func (s *ActivationTestSuite) appliedOn(bus events.EventBus) *[]appliedFact {
 	return &seen
 }
 
-// TEST 4. Refused before anything is charged: construction refuses, so no
-// door was reached and the sheet handed over is untouched.
-func (s *ActivationTestSuite) TestAStatusThatCannotBeBuiltIsRefusedBeforeAnythingIsCharged() {
-	for _, tc := range []struct {
-		name       string
-		definition *combatActions.Definition
-		sentence   string
-	}{
-		{"values the definition refuses",
-			rageDescription(*refs.Conditions.Raging(), json.RawMessage(`{"damage_bonus":{}}`)),
-			"raging damage_bonus requires exactly one fixed or barbarian_level strategy"},
-		{"a ref that names no condition",
-			rageDescription(core.Ref{Module: "dnd5e", Type: "conditions", ID: "no-such-status"}, nil),
-			"condition ref is not registered"},
-	} {
-		s.Run(tc.name, func() {
-			data := s.barbarian(2)
-
-			_, err := NewAction(&ActionInput{Definition: *tc.definition, AttackerID: heroID})
-
-			s.Require().ErrorIs(err, ErrBadAction)
-			s.Contains(err.Error(), tc.sentence, "the catalog's own sentence")
-			s.Equal(1, data.ActionEconomy.BonusActionsRemaining, "the bonus action is untouched")
-			s.Equal(2, data.Resources[resources.RageCharges].Current, "the charges are untouched")
-			s.Empty(data.Conditions)
-		})
-	}
-}
-
-// TEST 5. A definition that takes no origin is refused with the catalog's
-// sentence. Brutal Critical is an older condition whose entry does not accept
-// an origin (conditions/factory.go: "condition does not support Origin").
-func (s *ActivationTestSuite) TestAStatusWhoseDefinitionTakesNoOriginIsRefused() {
-	definition := rageDescription(*refs.Conditions.BrutalCritical(), nil)
-
-	_, err := NewAction(&ActionInput{Definition: *definition, AttackerID: heroID})
-
-	s.Require().ErrorIs(err, ErrBadAction)
-	s.Contains(err.Error(), "condition does not support Origin: "+refs.Conditions.BrutalCritical().String())
-}
-
 // TEST 6. A status rolls nothing, so it needs no roller; a heal still does.
 func (s *ActivationTestSuite) TestAStatusNeedsNoRollerAndAHealStillDoes() {
 	_, err := NewAction(&ActionInput{Definition: *s.rageAtTheDoorDescription(), AttackerID: heroID})

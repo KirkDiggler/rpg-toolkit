@@ -286,13 +286,7 @@ func newCast(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		case profile.Save != nil:
 			inner, err = newGatedCast(definition, casterID, targetID, in.Option, cause, in.Roller)
 		default:
-			// The compiler still validates shape now; maintained condition instances
-			// are prepared against the complete participant universe at Start.
-			var bound []preparedDelivery
-			if len(profile.Maintenance) > 0 {
-				bound = []preparedDelivery{}
-			}
-			inner, err = newGatelessCast(definition, casterID, targetID, in.Option, in.Roller, bound)
+			inner, err = newGatelessCast(definition, casterID, targetID, in.Roller)
 		}
 		if err != nil {
 			return nil, err
@@ -639,64 +633,23 @@ func directiveFor(declared *combatActions.CastMove, casterID string) *MoveDirect
 }
 
 // newGatelessCast is a delivery, not a resolution. Nobody resists it, so there
-// is nothing to roll and no policy to apply: the conditions are built here —
-// pure, before the door charges anybody — and published on the interaction's
-// bus by the activation machine's cast arm.
+// is nothing to roll and no policy to apply: its healing or stabilization is
+// delivered by the activation machine's cast arm; a status it gives is the
+// statuses path's ([castMachine.statusStart]).
 //
 // Damage with no gate is refused. Undefended damage is a real shape (a magic
 // missile has one) and it is not this one: every consequence in this slice is
 // either contested or a condition, and a branch that silently dropped a
 // declared damage pool would be the affordance-with-nothing-behind-it this
 // stack keeps finding.
-func newGatelessCast(definition combatActions.Definition, casterID, targetID, option string, roller dice.Roller, bound []preparedDelivery) (Machine, error) {
+func newGatelessCast(definition combatActions.Definition, casterID, targetID string, roller dice.Roller) (Machine, error) {
 	profile := definition.Cast
 	if len(profile.Damage) > 0 {
 		return nil, fmt.Errorf("%w: %s deals damage with no save, which this module cannot yet deliver",
 			ErrBadAction, definition.Ref.String())
 	}
 
-	deliveries := bound
-	if bound == nil {
-		deliveries = make([]preparedDelivery, 0, len(profile.Effects))
-		for _, effect := range profile.Effects {
-			if effect.Ref == (core.Ref{}) {
-				// A status-only effect names no condition: there is nothing to
-				// prepare, and only the statuses path gives it. A legacy Start
-				// refuses a cast that carries one ([castMachine.Start]).
-				continue
-			}
-			recipientID, counterpartID := casterID, targetID
-			if effect.Recipient == combatActions.CastRecipientTarget {
-				recipientID, counterpartID = targetID, casterID
-			}
-			parameters, err := bindCast(effect, counterpartID, option)
-			if err != nil {
-				return nil, fmt.Errorf("%w: %s: %w", ErrBadAction, definition.Ref.String(), err)
-			}
-			if effect.SaveDCKey != "" {
-				// The caster's DC is on a sheet this constructor cannot see; the
-				// condition is built when the cast starts ([pendingDelivery]).
-				deliveries = append(deliveries, preparedDelivery{
-					recipientID: recipientID,
-					pending: &pendingDelivery{
-						ref: effect.Ref, parameters: parameters, saveDCKey: effect.SaveDCKey,
-						casterID: casterID, sourceRef: definition.Ref.String(),
-					},
-				})
-				continue
-			}
-			prepared, err := prepareCondition(
-				combatActions.ConditionApplication{Ref: effect.Ref, Parameters: parameters},
-				recipientID, definition.Ref.String(),
-			)
-			if err != nil {
-				return nil, err
-			}
-			deliveries = append(deliveries, preparedDelivery{condition: prepared, recipientID: recipientID})
-		}
-
-	}
-	prepared := &preparedCast{source: definition.Ref, conditions: deliveries}
+	prepared := &preparedCast{source: definition.Ref}
 	if profile.Stabilize {
 		prepared.stabilization = &preparedStabilization{targetID: targetID, source: definition.Ref, name: definition.Name}
 	}

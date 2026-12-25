@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -16,7 +15,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -112,82 +110,13 @@ type ActivationInput struct {
 }
 
 // preparedCast is one gateless cast's whole delivery: what ran, and the
-// conditions, healing or stabilization it delivers to its recipients.
+// healing or stabilization it delivers to its recipient.
 type preparedCast struct {
 	healing       *preparedHealing
 	stabilization *preparedStabilization
 	// source is the spell, echoed into the outcome so a caller learns what ran
 	// without parsing a declaration id.
 	source core.Ref
-
-	// conditions are built and bound before the door charges anybody.
-	conditions []preparedDelivery
-
-	// conditionSource is the kind the conditions are published as. The zero
-	// value is a spell's, which every cast says; an ability's status is a
-	// feature's ([dnd5eEvents.ConditionSourceFeature]), as Rage publishes it.
-	conditionSource dnd5eEvents.ConditionSource
-}
-
-// publishedAs is the source kind this delivery's conditions carry.
-func (p *preparedCast) publishedAs() dnd5eEvents.ConditionSource {
-	if p.conditionSource == "" {
-		return dnd5eEvents.ConditionSourceSpell
-	}
-
-	return p.conditionSource
-}
-
-// preparedDelivery is one built condition and the member it lands on.
-//
-// The recipient travels beside the condition rather than being derived from it
-// because a cast has two parties and either may receive: True Strike names a
-// creature and puts its condition on the CASTER.
-type preparedDelivery struct {
-	condition   preparedCondition
-	recipientID string
-
-	// pending is set for an effect that keeps the caster's save DC
-	// ([combatActions.CastEffect.SaveDCKey]); condition is built from it when
-	// the cast starts, because the DC is on the caster's sheet.
-	pending *pendingDelivery
-}
-
-// pendingDelivery is a condition whose configuration still needs the caster's
-// spell save DC: everything else is already bound.
-type pendingDelivery struct {
-	ref        core.Ref
-	parameters json.RawMessage
-	saveDCKey  string
-	casterID   string
-	sourceRef  string
-}
-
-// build writes the caster's spell save DC under the effect's key and builds
-// the condition, so the effect owns the number it was cast with — a ward
-// rolled against long after the cast, by whoever targets its holder, does not
-// go back to a caster who may have left (rpg-toolkit#1965).
-//
-// Errors: [ErrBadAction] when the caster is not a character in the cast or
-// its sheet has no spell save DC — a creature that cannot cast this is refused
-// at the door rather than imposing an effect with DC 0, which every save beats.
-func (p *pendingDelivery) build(cast *Participants, recipientID string) (preparedCondition, error) {
-	caster, ok := cast.Character(p.casterID)
-	if !ok {
-		return preparedCondition{}, fmt.Errorf("%w: %s keeps its caster's save DC, and %q is not a character in the cast",
-			ErrBadAction, p.sourceRef, p.casterID)
-	}
-	dc := caster.SpellSaveDC()
-	if dc <= 0 {
-		return preparedCondition{}, fmt.Errorf("%w: %s keeps its caster's save DC, and %q has none to keep",
-			ErrBadAction, p.sourceRef, p.casterID)
-	}
-	bound, err := writeParameter(p.ref, p.parameters, p.saveDCKey, dc)
-	if err != nil {
-		return preparedCondition{}, fmt.Errorf("%w: %s: %w", ErrBadAction, p.sourceRef, err)
-	}
-
-	return prepareCondition(combatActions.ConditionApplication{Ref: p.ref, Parameters: bound}, recipientID, p.sourceRef)
 }
 
 // ActivationEffectKind identifies one closed kind of fact produced while an
@@ -806,23 +735,6 @@ func memberEntity(cast *Participants, id string) (core.Entity, error) {
 // cast before anything is published or paid for, which is the same reason the
 // activation path looks its actor up here.
 func (m *activationMachine) startCast(cast *Participants) (Step, error) {
-	recipients := make([]core.Entity, len(m.cast.conditions))
-	for index, delivery := range m.cast.conditions {
-		if delivery.pending != nil {
-			built, err := delivery.pending.build(cast, delivery.recipientID)
-			if err != nil {
-				return nil, err
-			}
-			m.cast.conditions[index].condition = built
-		}
-		recipient, err := cast.entity(delivery.recipientID)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %s delivers to %q: %w",
-				ErrBadActivation, m.cast.source.String(), delivery.recipientID, err)
-		}
-		recipients[index] = recipient
-	}
-
 	noEffect := ""
 	if m.cast.stabilization != nil {
 		if err := m.cast.stabilization.prepare(cast); err != nil {
@@ -836,7 +748,7 @@ func (m *activationMachine) startCast(cast *Participants) (Step, error) {
 			return nil, err
 		}
 	}
-	return m.deliverCast(cast, recipients, noEffect), nil
+	return m.deliverCast(cast, noEffect), nil
 }
 
 // deliverCast applies what the cast delivers, inside the collector every
@@ -844,18 +756,9 @@ func (m *activationMachine) startCast(cast *Participants) (Step, error) {
 // Instantaneous stabilization contributes its authoritative returned fact
 // directly; it does not manufacture a healing or death-save event.
 //
-// ONE Gather for the whole delivery, not one per condition, and the collector
-// is the reason: it is opened and closed around the publishes, so the effects
-// it captures are this cast's in publication order. A Gather per condition
-// would give each its own collector and split one cast's record across several.
-//
-// # The source says a spell did it, and the condition says which one
-//
-// [dnd5eEvents.ConditionSourceSpell] is the KIND, and it is all the event
-// carries: WHICH spell travels with the condition itself, as the source ref it
-// was built with. That is the split raging already makes between "a feature
-// applied this" and "the feature was Rage".
-func (m *activationMachine) deliverCast(cast *Participants, recipients []core.Entity, noEffect string) Step {
+// The collector is opened and closed around the delivery, so the effects it
+// captures are this cast's in publication order.
+func (m *activationMachine) deliverCast(cast *Participants, noEffect string) Step {
 	return Gather{
 		name: fmt.Sprintf("cast %s for %s", m.cast.source.String(), m.member),
 		run: func(ctx context.Context, bus events.EventBus) (next Step, err error) {
@@ -884,15 +787,6 @@ func (m *activationMachine) deliverCast(cast *Participants, recipients []core.En
 					return nil, err
 				}
 				collector.append(fact)
-			}
-
-			for index, delivery := range m.cast.conditions {
-				if _, publishErr := publishCondition(
-					ctx, bus, cast, delivery.condition, recipients[index], m.cast.publishedAs(),
-				); publishErr != nil {
-					return nil, fmt.Errorf("cast %s for %q: %w",
-						m.cast.source.String(), m.member, publishErr)
-				}
 			}
 
 			return Done{Outcome: ActivationOutcome{

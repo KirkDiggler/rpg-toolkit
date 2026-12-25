@@ -6,7 +6,6 @@ package resolution
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -134,21 +133,6 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 			source:      dnd5eEvents.RollSource{Ref: &ref, Name: definition.Name, SourceID: actorID},
 			roller:      in.Roller,
 		}
-	default:
-		// The status is built HERE, before anything is charged: its ref and
-		// values as written, on its user, with the ability and its user as its
-		// origin. A status that cannot be built is refused with the catalog's
-		// own sentence.
-		built, err := prepareConditionFrom(*profile.Condition, actorID, "",
-			&dnd5eEvents.ConditionOrigin{Ref: ref, EntityID: actorID})
-		if err != nil {
-			if !errors.Is(err, ErrBadAction) {
-				err = fmt.Errorf("%w: %w", ErrBadAction, err)
-			}
-			return nil, err
-		}
-		prepared.conditions = []preparedDelivery{{condition: built, recipientID: actorID}}
-		prepared.conditionSource = dnd5eEvents.ConditionSourceFeature
 	}
 	delivery, err := NewActivation(&ActivationInput{MemberID: actorID, TargetID: actorID, cast: prepared})
 	if err != nil {

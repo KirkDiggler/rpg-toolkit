@@ -5,13 +5,10 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
-	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/core/chain"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
@@ -20,8 +17,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -317,50 +312,4 @@ func (s *MovementTestSuite) TestTheStepIsCopiedNotBorrowed() {
 	s.Require().True(ok)
 	s.Equal(spatial.Position{X: 5, Y: 1}, moved.To,
 		"changing the caller's struct must not change what this machine announces")
-}
-
-// unregisteredRef is a condition ref the registry does not recognize.
-const unregisteredRef = "dnd5e:conditions:nonsense"
-
-// strangerCondition is a held condition whose ref the registry does not know.
-type strangerCondition struct{}
-
-func (strangerCondition) Ref() *core.Ref {
-	ref, _ := core.ParseString(unregisteredRef)
-	return ref
-}
-func (strangerCondition) IsApplied() bool                               { return true }
-func (strangerCondition) Apply(context.Context, events.EventBus) error  { return nil }
-func (strangerCondition) Remove(context.Context, events.EventBus) error { return nil }
-func (strangerCondition) ToJSON() (json.RawMessage, error)              { return json.RawMessage(`{}`), nil }
-
-// removalsOn counts the removal facts published on a bus.
-func removalsOn(t *testing.T, bus events.EventBus) *int {
-	t.Helper()
-	count := 0
-	_, err := dnd5eEvents.ConditionRemovedTopic.On(bus).Subscribe(context.Background(),
-		func(context.Context, dnd5eEvents.ConditionRemovedEvent) error {
-			count++
-			return nil
-		})
-	require.NoError(t, err)
-
-	return &count
-}
-
-// A replacement of a held condition nobody can name refuses before it
-// publishes the removal.
-func TestReplacingAnUnknownConditionPublishesNothing(t *testing.T) {
-	bus := events.NewEventBus()
-	wolf, err := monster.LoadFromData(context.Background(), monsters.NewWolf(wolfID).ToData(), bus)
-	require.NoError(t, err)
-	require.NoError(t, wolf.AddCondition(strangerCondition{}))
-	cast := &Participants{monsters: map[string]*monster.Monster{wolfID: wolf}, order: []string{wolfID}}
-	removals := removalsOn(t, bus)
-
-	_, err = replaceSameAddress(context.Background(), bus, cast, wolfID,
-		dnd5eEvents.ConditionAddress{MemberID: wolfID, ConditionRef: unregisteredRef})
-
-	require.ErrorIs(t, err, conditions.ErrUnknownCondition)
-	require.Zero(t, *removals, "no fact went out")
 }

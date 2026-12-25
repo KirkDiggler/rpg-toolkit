@@ -9,7 +9,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
@@ -128,35 +127,6 @@ func (n *endedNames) statusName(address dnd5eEvents.ConditionAddress) (string, e
 
 	return "", fmt.Errorf("resolution: the status ending on %q (%s) has no name that can be read, and the machinery's name is never told",
 		address.MemberID, address.SourceID)
-}
-
-// followUpIdentity names a save's asker the same way an ending is named.
-// The question carries the content ref, not the linked condition's machinery
-// ref. The holder's entry supplies the name, using the names captured by the interaction
-// before removal if that entry has already ended.
-func followUpIdentity(
-	cast *Participants, owner dnd5eEvents.ConditionAddress, source *core.Ref,
-) (encounter.SpellIdentity, error) {
-	linked := owner.ConditionRef == refs.Conditions.LinkedEffects().String()
-	var names *endedNames
-	if linked {
-		var err error
-		names, err = readEndedNames(cast)
-		if err != nil {
-			return encounter.SpellIdentity{}, err
-		}
-	}
-	ref, name, err := names.identity(owner)
-	if err != nil {
-		return encounter.SpellIdentity{}, err
-	}
-	if source != nil {
-		ref = source.String()
-	} else if linked {
-		ref = ""
-	}
-
-	return encounter.SpellIdentity{Ref: ref, Name: name}, nil
 }
 
 // describe is the name the record prints for the condition at an address: the
