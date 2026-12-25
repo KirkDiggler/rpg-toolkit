@@ -154,6 +154,34 @@ func WhyNotGiven(holder string) string {
 	return voiced(notGivenWords, holder).Unknown
 }
 
+// cannotReadWords is what a player is told about a status [Game.Give]
+// refuses for a reason not theirs to fix ([ErrCannotRead]), {title} its
+// title as a player is shown it.
+var cannotReadWords = FactWords{Unknown: "{title} on you cannot be read here",
+	Theirs: &FactWords{Unknown: "{title} on {holder} cannot be read here"}}
+
+// noLongerKnownWords is what a player is told about a held status the game
+// no longer knows ([InertGone]), {title} its title or, when it has none,
+// its id.
+var noLongerKnownWords = FactWords{Unknown: "{title} on you is no longer known",
+	Theirs: &FactWords{Unknown: "{title} on {holder} is no longer known"}}
+
+// WhyCannotRead is the row's sentence for a status [Game.Give] refuses
+// with [ErrCannotRead], titled title (its id when it has none): spoken to
+// the holder when holder is empty, naming it otherwise, as [WhyNotGiven].
+// The refusal's own words stay on the error, for a host.
+func WhyCannotRead(title, holder string) string {
+	return strings.ReplaceAll(voiced(cannotReadWords, holder).Unknown, "{title}", title)
+}
+
+// WhyNoLongerKnown is the row's sentence for a held status the game no
+// longer knows ([InertGone]), titled title (its id when it has none, as an
+// inert status is titled): spoken to the holder when holder is empty,
+// naming it otherwise, as [WhyNotGiven].
+func WhyNoLongerKnown(title, holder string) string {
+	return strings.ReplaceAll(voiced(noLongerKnownWords, holder).Unknown, "{title}", title)
+}
+
 // WhyInWords is why a did not apply, in a player's words, spoken to the
 // holder when holder is empty and naming the holder (its name, as a
 // player is shown it) otherwise: the fact it turned on ([effects.Answer]

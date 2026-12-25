@@ -700,3 +700,9 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   `*UseConflict` (`ErrUseConflict`) whose words name both ("Martial Arts
   (1d6) and Shillelagh (1d8) set different dice for the same weapon");
   the same die twice folds. Picking a die is a rules call, not the order.
+- **A refused giving is told apart.** Every `Game.Give` refusal is
+  `ErrNothingGiven` (a hole, a sizing count, a giving-only number or a
+  host-read text left out) or `ErrCannotRead` (anything else); each keeps
+  its own words. `WhyCannotRead(title, holder)` ("Sanctuary on you cannot
+  be read here") and `WhyNoLongerKnown(title, holder)` (an `InertGone`
+  status: "coffee on Grik is no longer known") are the rows' sentences.
