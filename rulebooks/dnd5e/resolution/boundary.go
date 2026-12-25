@@ -133,12 +133,9 @@ func (BoundaryOutcome) isOutcome() {}
 // # It says which authored statuses ended
 //
 // What a sheet cannot say is what came off it, so [BoundaryOutcome.Ended] does,
-// for the statuses an author declared (linked conditions): rounds up, a fight
-// starting or ending, a holder's next turn, a relocation. [Resolve] opens the
-// removal subscription on the interaction's bus before the machine runs, because the
-// machine only publishes; the names are read before anything ends and the
-// telling goes through [endedNames], the naming a short rest uses. The
-// conditions of the rules that end every turn are not told.
+// for the statuses that lapsed: rounds up, a fight starting or ending, a
+// holder's next turn, a relocation. The courier records each ending as it
+// happens and tells it ([courier.endedResults]).
 //
 // # Refuses an empty set
 //

@@ -233,33 +233,14 @@ type activationEffectCollector struct {
 	mu      sync.Mutex
 	effects []ActivationEffect
 
-	// names is what the cast's holders call the linked statuses they carry,
-	// read before anything ended. Nil names every removal by the catalogue.
-	names *endedNames
-
 	subscriptionIDs []string
 	closeOnce       sync.Once
 	closeErr        error
 }
 
-// newNamedActivationEffectCollector is the collector with the cast's linked
-// statuses already read, so a removal is named by what its holder calls it.
-func newNamedActivationEffectCollector(
-	ctx context.Context, bus events.EventBus, cast *Participants,
-) (*activationEffectCollector, error) {
-	names, err := readEndedNames(cast)
-	if err != nil {
-		return nil, err
-	}
-	collector, err := newActivationEffectCollector(ctx, bus)
-	if err != nil {
-		return nil, err
-	}
-	collector.names = names
-
-	return collector, nil
-}
-
+// newActivationEffectCollector subscribes a collector to the healing and
+// condition facts on the bus. Errors: a nil bus, or a subscription the bus
+// refuses (every one already taken is revoked).
 func newActivationEffectCollector(
 	ctx context.Context, bus events.EventBus,
 ) (*activationEffectCollector, error) {
@@ -296,6 +277,7 @@ func newActivationEffectCollector(
 	return collector, nil
 }
 
+// captureHealingApplied records one healing fact with its calculation.
 func (c *activationEffectCollector) captureHealingApplied(
 	_ context.Context, event dnd5eEvents.HealingAppliedEvent,
 ) error {
@@ -345,6 +327,8 @@ func (c *activationEffectCollector) captureHealingApplied(
 	return nil
 }
 
+// captureConditionApplied records one condition landing, named by the
+// catalogue.
 func (c *activationEffectCollector) captureConditionApplied(
 	_ context.Context, event dnd5eEvents.ConditionAppliedEvent,
 ) error {
@@ -368,16 +352,22 @@ func (c *activationEffectCollector) captureConditionApplied(
 	return nil
 }
 
+// captureConditionRemoved records one condition ending, named by the
+// catalogue; a linked entry is refused.
 func (c *activationEffectCollector) captureConditionRemoved(
 	_ context.Context, event dnd5eEvents.ConditionRemovedEvent,
 ) error {
-	address := dnd5eEvents.ConditionAddress{
-		MemberID: event.MemberID, ConditionRef: event.ConditionRef, SourceID: event.SourceID,
-	}
-	if _, err := core.ParseString(event.ConditionRef); err != nil {
+	ref, err := core.ParseString(event.ConditionRef)
+	if err != nil {
 		return fmt.Errorf("activation effect collector: removed condition ref is invalid: %w", err)
 	}
-	canonical, name, err := c.names.identity(address)
+	// A removal is named by the catalogue. A linked entry is never held on
+	// the statuses path (a held condition blob is refused, ErrLegacyHeld),
+	// and "Linked effects" names the machinery, not a status: refused.
+	if event.ConditionRef == refs.Conditions.LinkedEffects().String() {
+		return fmt.Errorf("activation effect collector: removed condition: a linked entry on %q has no name to tell", event.MemberID)
+	}
+	canonical, name, err := activationConditionIdentity(ref)
 	if err != nil {
 		return fmt.Errorf("activation effect collector: removed condition: %w", err)
 	}
@@ -392,6 +382,9 @@ func (c *activationEffectCollector) captureConditionRemoved(
 	return nil
 }
 
+// activationConditionIdentity is a condition ref's canonical string and its
+// catalogue display name. Errors: a nil or invalid ref, or one the display
+// catalogue does not hold.
 func activationConditionIdentity(ref *core.Ref) (string, string, error) {
 	if ref == nil {
 		return "", "", errors.New("condition ref is required")
@@ -409,6 +402,7 @@ func activationConditionIdentity(ref *core.Ref) (string, string, error) {
 	return clone.String(), display.Name, nil
 }
 
+// append records one effect, in publication order.
 func (c *activationEffectCollector) append(effect ActivationEffect) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -423,35 +417,11 @@ func (c *activationEffectCollector) append(effect ActivationEffect) {
 func (c *activationEffectCollector) Effects() []ActivationEffect {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	effects := c.toldOnce(slices.Clone(c.effects))
+	effects := slices.Clone(c.effects)
 	for i := range effects {
 		effects[i].Calculation = dnd5eEvents.CloneRollCalculation(effects[i].Calculation)
 	}
 	return effects
-}
-
-// toldOnce drops the removals that tell a status a second time: one status
-// ending on one holder is one effect.
-func (c *activationEffectCollector) toldOnce(effects []ActivationEffect) []ActivationEffect {
-	var addresses []dnd5eEvents.ConditionAddress
-	for _, effect := range effects {
-		if effect.Kind == EffectConditionRemoved {
-			addresses = append(addresses, effect.Address)
-		}
-	}
-	told := map[dnd5eEvents.ConditionAddress]bool{}
-	for _, address := range c.names.once(addresses) {
-		told[address] = true
-	}
-	kept := effects[:0:0]
-	for _, effect := range effects {
-		if effect.Kind == EffectConditionRemoved && !told[effect.Address] {
-			continue
-		}
-		kept = append(kept, effect)
-	}
-
-	return kept
 }
 
 // Close revokes every subscription the collector recorded. It is idempotent,
@@ -762,7 +732,7 @@ func (m *activationMachine) deliverCast(cast *Participants, noEffect string) Ste
 	return Gather{
 		name: fmt.Sprintf("cast %s for %s", m.cast.source.String(), m.member),
 		run: func(ctx context.Context, bus events.EventBus) (next Step, err error) {
-			collector, collectErr := newNamedActivationEffectCollector(ctx, bus, cast)
+			collector, collectErr := newActivationEffectCollector(ctx, bus)
 			if collectErr != nil {
 				return nil, fmt.Errorf("cast %s for %q: collect effects: %w",
 					m.cast.source.String(), m.member, collectErr)

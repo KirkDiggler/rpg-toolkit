@@ -366,15 +366,9 @@ type Output struct {
 	// holder, named by the status's own name with the reason it ended for, in
 	// the order they ended.
 	//
-	// An ending the outcome itself carries is not in this list: an
-	// activation's removal effects, and what a cast, a contest, a strike's
-	// on-hit conditions and retaliation, a sequence's strikes, a movement's
-	// reactions, a giving and an obeyed word impose or replace
-	// ([carriedRemovals]). They are matched by the removed condition's address,
-	// and a linked status by its holder and application, because an owner's
-	// removal takes the holder's own binding off under another address. One
-	// status on one holder that ends twice in one interaction is therefore told
-	// once, by the machine's own list with its reason.
+	// An ending the outcome itself tells is not in this list
+	// ([courier.endedResults] names what it leaves out). One status on one
+	// holder that ends twice in one interaction is told once.
 	//
 	// A concentration that ended is told on [Output.ConcentrationBreaks] (a
 	// sequence carries its breaks on its steps and a movement on its reactions),

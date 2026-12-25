@@ -15,7 +15,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -1185,21 +1184,6 @@ func removedEffect(address dnd5eEvents.ConditionAddress, name, reason, descripti
 	}
 
 	return effect
-}
-
-// conditionName is the display name of the condition an address points at.
-func conditionName(address dnd5eEvents.ConditionAddress) (string, error) {
-	ref, err := core.ParseString(address.ConditionRef)
-	if err != nil {
-		return "", fmt.Errorf("condition address %q: %w", address.ConditionRef, err)
-	}
-	display, ok := conditions.DisplayFor(*ref)
-	if !ok {
-		return "", fmt.Errorf("name %s on %q: %w", address.ConditionRef, address.MemberID,
-			conditions.ErrUnknownCondition)
-	}
-
-	return display.Name, nil
 }
 
 func savingThrowModifier(cast *Participants, saverID string, ability abilities.Ability) (int, error) {

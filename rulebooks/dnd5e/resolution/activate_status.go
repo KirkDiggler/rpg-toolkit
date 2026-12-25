@@ -168,7 +168,7 @@ func (m *activationMachine) statusStep(actor *character.Character, target core.E
 	return Gather{
 		name: fmt.Sprintf("activate %s for %s", m.ability.String(), m.member),
 		run: func(ctx context.Context, bus events.EventBus) (next Step, err error) {
-			collector, err := newNamedActivationEffectCollector(ctx, bus, m.world)
+			collector, err := newActivationEffectCollector(ctx, bus)
 			if err != nil {
 				return nil, fmt.Errorf("activate %s for %q: collect effects: %w", m.ability.String(), m.member, err)
 			}
