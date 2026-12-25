@@ -7,17 +7,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
@@ -27,6 +26,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 var joinRestPool = coreResources.ResourceKey("join-rest-pool")
@@ -155,7 +155,7 @@ func (s *JoinLongRestTestSuite) SetupTest() {
 func (s *JoinLongRestTestSuite) manager(
 	encounters session.EncounterRepository, characters session.CharacterRepository,
 ) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: encounters, Characters: characters,
 	})
@@ -168,6 +168,7 @@ func (s *JoinLongRestTestSuite) TestFirstAdmissionRestsPersistsAndProjectsTheCom
 		Session: "sess", Member: "bob", Position: hexCell(2, 2),
 	})
 	s.Require().NoError(err)
+	s.Require().True(heldOf(s.T(), s.mgr, "sess", "bob").Statuses, "precondition: bob is read from his statuses")
 	s.Require().NotNil(out)
 	s.Require().NotNil(out.Character)
 	s.Equal(36, out.Character.HitPoints, "JoinOutput is projected from the rested record")
@@ -237,6 +238,9 @@ func (s *JoinLongRestTestSuite) TestExitThenRejoinUsesPersistedEverMembersAndDoe
 // projection is strict (rpg-toolkit#1968), so a current member joining again
 // with a condition this build cannot load is refused by name before the
 // composition is asked — and nothing is rested, saved or attempted.
+//
+// LEGACY SUBJECT: an unreadable condition blob is the legacy shape itself;
+// it stands until the flip.
 func (s *JoinLongRestTestSuite) TestADuplicateJoinPastAnUnreadableConditionRefusesAndWritesNothing() {
 	_, err := s.mgr.Join(s.ctx, &session.JoinInput{
 		Session: "sess", Member: "bob", Position: hexCell(2, 2),
@@ -253,6 +257,9 @@ func (s *JoinLongRestTestSuite) TestADuplicateJoinPastAnUnreadableConditionRefus
 // refusal after Exit. A rejoin used to project leniently because nothing wrote
 // back; Join now writes the projected AC and facts onto the member, so it is
 // as strict as a first admission, and the stored record keeps every byte.
+//
+// LEGACY SUBJECT: an unreadable condition blob is the legacy shape itself;
+// it stands until the flip.
 func (s *JoinLongRestTestSuite) TestARejoinPastAnUnreadableConditionRefusesAndDoesNotRestOrSave() {
 	_, err := s.mgr.Join(s.ctx, &session.JoinInput{
 		Session: "sess", Member: "bob", Position: hexCell(2, 2),
@@ -311,6 +318,11 @@ func (s *JoinLongRestTestSuite) TestGenuinelyNewLateMemberRests() {
 	s.assertCompleteRest(s.characters.stored(s.T(), "carol"))
 }
 
+// TestMalformedFirstAdmissionWritesNothing: a first admission whose sheet
+// holds a condition this build cannot read writes nothing.
+//
+// LEGACY SUBJECT: an unreadable condition blob is the legacy shape itself;
+// it stands until the flip.
 func (s *JoinLongRestTestSuite) TestMalformedFirstAdmissionWritesNothing() {
 	malformed := spentJoinFighter(s.T(), "bob")
 	malformed.Conditions = append(malformed.Conditions, malformedRage("bob"))
@@ -463,7 +475,7 @@ func (s *JoinLongRestTestSuite) TestZeroHPFirstAdmissionIsStandingAndCannotFireM
 	zero := spentJoinFighter(s.T(), "bob")
 	zero.HitPoints = 0
 	characters := newCopyingCharacters(s.T(), zero, armedFighter("alice"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
@@ -496,7 +508,7 @@ func (s *JoinLongRestTestSuite) TestPlacementDrivenStrikeReadsRestedTruthAndIsNo
 	// creature with an enemy in sight (rpg-project#465) — hits on 15, and the
 	// remaining fixed rolls drive its damage and its later picks.
 	dice := &sequenceDice{rolls: []int{1, 20, 15, 15, 4, 4, 4, 4, 4, 4}}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: dice, TurnDriver: session.Driver(),
 		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
@@ -559,13 +571,13 @@ func (s *JoinLongRestTestSuite) assertCompleteRest(got *character.Data) {
 	s.Equal(character.RecoverableResourceData{Current: 1, Maximum: 1, ResetType: coreResources.ResetShortRest},
 		got.Resources[resources.SecondWind], "Second Wind's shared pool refills on the normal rest event")
 
-	var opportunity conditions.OpportunityAttackConditionData
-	s.Require().NoError(json.Unmarshal(
-		effectWithRef(s.T(), got.Conditions, refs.Conditions.OpportunityAttack()), &opportunity))
-	s.Equal(got.ID, opportunity.MemberID,
-		"the reactor is retained across a long rest, still seated on its holder")
-	s.Nil(effectWithRefOrNil(got.Conditions, refs.Conditions.Prone()),
-		"temporary conditions are removed")
+	holds := func(id string) bool {
+		return slices.ContainsFunc(got.Statuses, func(d status.Data) bool { return d.ID == id })
+	}
+	s.Empty(got.Conditions, "the rested sheet is on its statuses")
+	s.True(holds(refs.Conditions.OpportunityAttack().ID),
+		"the reactor is retained across a long rest, still held by its holder")
+	s.False(holds(refs.Conditions.Prone().ID), "temporary statuses are removed")
 }
 
 func spentJoinFighter(t *testing.T, id string) *character.Data {
@@ -577,16 +589,10 @@ func spentJoinFighter(t *testing.T, id string) *character.Data {
 	if err != nil {
 		t.Fatalf("build Second Wind: %v", err)
 	}
-	opportunity, err := (&conditions.OpportunityAttackCondition{
-		MemberID: id,
-	}).ToJSON()
-	if err != nil {
-		t.Fatalf("build Opportunity Attack: %v", err)
-	}
-	prone, err := conditions.NewProneCondition(id).ToJSON()
-	if err != nil {
-		t.Fatalf("build Prone: %v", err)
-	}
+	// The sheet holds the opportunity attack (a reaction a rest keeps) and
+	// Prone (a status a rest ends), as statuses.
+	held := withFreeStatuses(&character.Data{ID: id}).Statuses
+	held = append(held, session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Prone().ID})...)
 
 	return &character.Data{
 		ID: id, PlayerID: "player-" + id, Name: "Spent Fighter",
@@ -605,8 +611,8 @@ func spentJoinFighter(t *testing.T, id string) *character.Data {
 			joinRestPool:         {Current: 0, Maximum: 2, ResetType: coreResources.ResetShortRest},
 			resources.SecondWind: {Current: 0, Maximum: 1, ResetType: coreResources.ResetShortRest},
 		},
-		Features:   []json.RawMessage{secondWind},
-		Conditions: []json.RawMessage{opportunity, prone},
+		Features: []json.RawMessage{secondWind},
+		Statuses: held,
 	}
 }
 
@@ -623,27 +629,6 @@ func memberDownJoinWorld() scene {
 func malformedRage(id string) json.RawMessage {
 	return json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"raging"},` +
 		`"character_id":"` + id + `","turns_active":"not-a-number"}`)
-}
-
-func effectWithRef(t *testing.T, blobs []json.RawMessage, want *core.Ref) json.RawMessage {
-	t.Helper()
-	if got := effectWithRefOrNil(blobs, want); got != nil {
-		return got
-	}
-	t.Fatalf("effect %s not found", want.String())
-	return nil
-}
-
-func effectWithRefOrNil(blobs []json.RawMessage, want *core.Ref) json.RawMessage {
-	for _, raw := range blobs {
-		var envelope struct {
-			Ref core.Ref `json:"ref"`
-		}
-		if json.Unmarshal(raw, &envelope) == nil && envelope.Ref.Equals(want) {
-			return raw
-		}
-	}
-	return nil
 }
 
 func TestJoinLongRestSuite(t *testing.T) {
