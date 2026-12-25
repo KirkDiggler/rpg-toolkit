@@ -738,12 +738,22 @@ func (m *Manager) Afford(ctx context.Context, in *AffordInput) (*AffordOutput, e
 	}
 	kind := ClockTurn
 	if world {
-		speak, err := m.speakRowOnTheWorldClock(ctx, enc, data, in.Session, in.Member, actor.sheet)
-		if err != nil {
-			return nil, fmt.Errorf("afford: %w", err)
-		}
-		declarations = append(declarations, speak...)
 		kind = ClockWorld
+		if actor.err != nil {
+			// The sheet that cannot be read blocks Speak as it blocks every
+			// other verb: the menu reads the speaker's own sight, which
+			// would fail the panel at the very read the blocker answers.
+			declarations = append(declarations, describedBlocker(VerbSpeak, TargetMember, Shortfall{
+				Reason: ShortfallUnreadable,
+				Text:   fmt.Errorf("member %q: %w: %v", in.Member, ErrBadCharacter, actor.err).Error(),
+			}))
+		} else {
+			speak, err := m.speakRowOnTheWorldClock(ctx, enc, data, in.Session, in.Member, actor.sheet)
+			if err != nil {
+				return nil, fmt.Errorf("afford: %w", err)
+			}
+			declarations = append(declarations, speak...)
+		}
 	}
 	sortDeclarations(declarations)
 	preview, err := previewCastAim(enc, in.Member, in.CastAim, offers)

@@ -306,9 +306,10 @@ func (s *StatusesGameSuite) TestEveryResolutionEntryIsGivenTheGame() {
 	launchScene(s.T(), s.mgr, party)
 	s.chars.byID["alice"].Statuses = []status.Data{statusesGameUnloadable}
 
-	// Afford: the sheet facts and projection, the participation reads.
-	_, err := s.mgr.Afford(s.ctx, &AffordInput{Session: "sess", Member: "alice"})
-	byName("afford", err)
+	// Afford: the actor's one strict load reads her statuses from the game,
+	// and every action is blocked naming the status (the panel answers).
+	s.blockedByName(s.afford("alice"))
+	var err error
 
 	// Move: a step (Resolve, the same door every swing, cast and activation
 	// goes through: [Manager.resolve]).
@@ -343,16 +344,36 @@ func (s *StatusesGameSuite) statusesOnlyParty() scene {
 	return party
 }
 
-// TestTheGameIsPassedWhenStatusesAreLive: live, the same verb is handed the
-// game, and alice's call takes the statuses path, refused by the status's
-// name.
+// TestTheGameIsPassedWhenStatusesAreLive: the verb is handed the game, and
+// alice's own statuses are read from it: every action is blocked by the
+// status's name.
 func (s *StatusesGameSuite) TestTheGameIsPassedWhenStatusesAreLive() {
 	launchScene(s.T(), s.mgr, s.statusesOnlyParty())
 	s.chars.byID["alice"].Statuses = []status.Data{statusesGameUnloadable}
 
-	_, err := s.mgr.Afford(s.ctx, &AffordInput{Session: "sess", Member: "alice"})
-	s.Require().Error(err)
-	s.Contains(err.Error(), statusesGameUnknown, "refused by the status's name")
+	s.blockedByName(s.afford("alice"))
+}
+
+// afford is member's panel; the panel always answers.
+func (s *StatusesGameSuite) afford(member string) []Declaration {
+	out, err := s.mgr.Afford(s.ctx, &AffordInput{Session: "sess", Member: member})
+	s.Require().NoError(err, "the panel answers past a status that will not load")
+	return out.Declarations
+}
+
+// blockedByName requires every declaration but End Turn to be unavailable as
+// unreadable, naming the status the game will not load.
+func (s *StatusesGameSuite) blockedByName(rows []Declaration) {
+	s.Require().NotEmpty(rows)
+	for _, row := range rows {
+		if row.Verb == VerbEndTurn {
+			continue
+		}
+		s.False(row.Available, "%s is not offered", row.Verb)
+		s.Require().NotNil(row.Why, row.Verb)
+		s.Equal(ShortfallUnreadable, row.Why.Reason, row.Verb)
+		s.Contains(row.Why.Text, statusesGameUnknown, "%s is blocked by the status's name", row.Verb)
+	}
 }
 
 // TestTheVerbsGameIsBuiltOnce: a scope builds its game at the first ask and

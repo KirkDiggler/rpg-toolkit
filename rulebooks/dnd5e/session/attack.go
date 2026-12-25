@@ -887,10 +887,22 @@ func recordDamageComponents(in []dnd5eEvents.DamageComponent) []encounter.Damage
 //
 // Load errors keep their inner reason as text so the host sees only this seam's
 // sentinel vocabulary. The sheet reads its statuses over game ([playCharacter]).
+//
+// ITS OWN STATUSES ARE LOADED HERE TOO, strictly, as part of the one strict
+// load: a status the game will not load is the actor's sheet that cannot be
+// read ([ErrBadCharacter]), so Afford blocks every action but ending the turn
+// with that reason, rather than failing the panel at the first read that
+// meets it (a target's participation, an effect row).
 func (m *Manager) loadAttackSheet(ctx context.Context, attacker string, game *status.Game) (*character.Character, error) {
 	data, err := m.sheetsFor(nil).load(ctx, "attacker", attacker)
 	if err != nil {
 		return nil, err
+	}
+	if game == nil {
+		return nil, fmt.Errorf("attacker %q: %w: no game to read their statuses by", attacker, ErrInvalidSession)
+	}
+	if _, err := game.LoadHeld(data.Statuses); err != nil {
+		return nil, fmt.Errorf("attacker %q: %w: %v", attacker, ErrBadCharacter, err)
 	}
 
 	loaded, err := playCharacter(ctx, data, game)
