@@ -91,13 +91,6 @@ var (
 	// that does not return a requested pair.
 	ErrBadAttack = errors.New("resolution: unreadable attack")
 
-	// ErrConflictingOffers was two attack offers for one swing.
-	//
-	// Deprecated: nothing returns it. Competing offers are
-	// the status package's ErrUseConflict (a strike refused, a projection's Unavailable
-	// reason); match that. It goes once no caller names it.
-	ErrConflictingOffers = errors.New("resolution: competing attack offers for one swing")
-
 	// ErrNoCombatant indicates a strike naming somebody who was not passed in.
 	ErrNoCombatant = errors.New("resolution: combatant is not a participant")
 
