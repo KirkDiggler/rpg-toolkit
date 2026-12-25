@@ -19,7 +19,7 @@ func (s *SpellsclocksSuite) shillelagh() status.Held {
 
 // wield is the one Use held answers for a weapon attack with f.
 func (s *SpellsclocksSuite) wield(held status.Held, f facts) status.Use {
-	return status.UseOf(status.Of[status.Use](asked(held, event(status.Wield, f))))
+	return useOf(s.T(), status.Of[status.Use](asked(held, event(status.Wield, f))))
 }
 
 // The bound weapon gets 1d8, the better of its own ability and the

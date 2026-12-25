@@ -4,6 +4,7 @@
 package status
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 
@@ -92,24 +93,71 @@ func CritFrom(said []Do) int {
 	return from
 }
 
-// UseOf is several [Use] answers as one: every Ability offered, each once
-// in the order first offered; the Dice of the last that sets any; and
-// Magical if any is. DiceBy is left for [Fill] to have read first: a Use
-// whose DiceBy is still set is taken as setting no Dice.
-func UseOf(uses []Use) Use {
+// ErrUseConflict is two [Use] answers for one weapon that set different
+// dice: which die the attack deals is a rules call nothing here makes, so
+// [UseOf] refuses rather than letting the order pick. A [*UseConflict]
+// carries who offered what.
+var ErrUseConflict = errors.New("set different dice for the same weapon")
+
+// UseConflict is [ErrUseConflict] with the two sources that disagree, in
+// the order they offered. Its Error is the words a player reads on the
+// action panel: "Martial Arts (1d6) and Shillelagh (1d8) set different
+// dice for the same weapon", each named by its Title (its Status when it
+// has none), or "Martial Arts sets different dice for the same weapon
+// (1d4 and 1d6)" when both are one status's own.
+type UseConflict struct {
+	First, Second SourcedUse
+}
+
+// Error is the conflict in a player's words.
+func (c *UseConflict) Error() string {
+	first, second := c.First.name(), c.Second.name()
+	if c.First.Status == c.Second.Status {
+		return fmt.Sprintf("%s sets different dice for the same weapon (%s and %s)", first, c.First.Use.Dice, c.Second.Use.Dice)
+	}
+	return fmt.Sprintf("%s (%s) and %s (%s) %s", first, c.First.Use.Dice, second, c.Second.Use.Dice, ErrUseConflict)
+}
+
+// Is makes errors.Is(err, ErrUseConflict) true for a *UseConflict.
+func (c *UseConflict) Is(target error) bool { return target == ErrUseConflict }
+
+// name is what a player is shown for the source: its Title, or its Status
+// when it has none.
+func (u SourcedUse) name() string {
+	if u.Title != "" {
+		return u.Title
+	}
+	return u.Status
+}
+
+// UseOf is several sources' [Use] answers for one weapon as one: every
+// Ability offered, each once in the order first offered, so the best can be
+// taken; the Dice that any sets; and Magical if any is (Martial Arts and
+// Shillelagh on one club: Shillelagh's 1d8, Dexterity or Wisdom, magical).
+// Two that set the same Dice fold. DiceBy is left for [Fill] to have read
+// first: a Use whose DiceBy is still set is taken as setting no Dice.
+//
+// Errors: two that set different Dice, a [*UseConflict] naming both
+// ([ErrUseConflict]).
+func UseOf(uses []SourcedUse) (Use, error) {
 	var out Use
-	for _, u := range uses {
-		for _, a := range u.Ability {
+	var dice *SourcedUse
+	for i, u := range uses {
+		for _, a := range u.Use.Ability {
 			if !slices.Contains(out.Ability, a) {
 				out.Ability = append(out.Ability, a)
 			}
 		}
-		if u.Dice != "" {
-			out.Dice = u.Dice
+		if u.Use.Dice != "" {
+			if dice == nil {
+				dice, out.Dice = &uses[i], u.Use.Dice
+			} else if dice.Use.Dice != u.Use.Dice {
+				return Use{}, &UseConflict{First: *dice, Second: u}
+			}
 		}
-		out.Magical = out.Magical || u.Magical
+		out.Magical = out.Magical || u.Use.Magical
 	}
-	return out
+	return out, nil
 }
 
 // CannotAny reads the answers to [Can] asked with FacetWhat what: whether

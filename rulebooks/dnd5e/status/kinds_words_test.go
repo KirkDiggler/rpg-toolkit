@@ -130,11 +130,34 @@ func (s *WordsSuite) TestCritFromAndUseOf() {
 	s.Equal(19, status.CritFrom([]status.Do{status.CritRange{From: 19}, status.Bonus{Amount: 1}}))
 	s.Equal(18, status.CritFrom([]status.Do{status.CritRange{From: 19}, status.CritRange{From: 18}}), "the lowest")
 
-	s.Equal(status.Use{Ability: []effects.Value{status.Dex, status.Wis}, Dice: "1d8", Magical: true}, status.UseOf([]status.Use{
-		{Ability: []effects.Value{status.Dex}, Dice: "1d6"},
+	s.Equal(status.Use{Ability: []effects.Value{status.Dex, status.Wis}, Dice: "1d8", Magical: true}, useOf(s.T(), []status.Use{
+		{Ability: []effects.Value{status.Dex}},
 		{Ability: []effects.Value{status.Wis, status.Dex}, Dice: "1d8", Magical: true},
+		{Dice: "1d8"},
 		{},
-	}))
+	}), "every ability once, the one die, magical if any; the same die twice folds")
+}
+
+// Two sources that set different dice for one weapon are refused by name:
+// which die is dealt is a rules call, not the order they answered in.
+func (s *WordsSuite) TestUseOfRefusesTwoDifferentDice() {
+	_, err := status.UseOf([]status.SourcedUse{
+		{Status: "martial_arts", Title: "Martial Arts", Use: status.Use{Ability: []effects.Value{status.Dex}, Dice: "1d6"}},
+		{Status: "shillelagh", Title: "Shillelagh", Use: status.Use{Dice: "1d6", Magical: true}},
+		{Status: "giant_grip", Use: status.Use{Dice: "1d10"}},
+	})
+	s.Require().ErrorIs(err, status.ErrUseConflict)
+	s.EqualError(err, "Martial Arts (1d6) and giant_grip (1d10) set different dice for the same weapon")
+	var conflict *status.UseConflict
+	s.Require().ErrorAs(err, &conflict)
+	s.Equal("martial_arts", conflict.First.Status)
+	s.Equal("giant_grip", conflict.Second.Status)
+
+	_, err = status.UseOf([]status.SourcedUse{
+		{Status: "giant_grip", Title: "Giant Grip", Use: status.Use{Dice: "1d10"}},
+		{Status: "giant_grip", Title: "Giant Grip", Use: status.Use{Dice: "1d12"}},
+	})
+	s.EqualError(err, "Giant Grip sets different dice for the same weapon (1d10 and 1d12)")
 }
 
 func (s *WordsSuite) TestFillTheNewNumbers() {

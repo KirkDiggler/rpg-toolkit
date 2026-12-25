@@ -123,3 +123,16 @@ func gameOfShapes(shapes map[string]json.RawMessage) (*status.Game, error) {
 	}
 	return g.WithShapes(shapes)
 }
+
+// useOf is uses, each from no named status, as one ([status.UseOf]); it
+// fails the test on a conflict.
+func useOf(t *testing.T, uses []status.Use) status.Use {
+	t.Helper()
+	sourced := make([]status.SourcedUse, len(uses))
+	for i, u := range uses {
+		sourced[i] = status.SourcedUse{Use: u}
+	}
+	use, err := status.UseOf(sourced)
+	require.NoError(t, err)
+	return use
+}

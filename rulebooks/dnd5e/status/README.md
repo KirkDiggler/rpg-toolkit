@@ -695,3 +695,8 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   blow delivered by an attack roll (`FacetBy` `ByAttackRoll`), not `Hit`:
   at the pause the hit, its damage and the concentration save it set off
   are already told. No rulebook status hears `Hit` now.
+- **Two dice for one weapon is a conflict.** `UseOf` takes `[]SourcedUse`
+  and returns `(Use, error)`: two sources that set different dice are a
+  `*UseConflict` (`ErrUseConflict`) whose words name both ("Martial Arts
+  (1d6) and Shillelagh (1d8) set different dice for the same weapon");
+  the same die twice folds. Picking a die is a rules call, not the order.

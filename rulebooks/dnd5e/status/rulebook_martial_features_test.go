@@ -345,7 +345,7 @@ func (s *MartialFeaturesSuite) TestImprovedCriticalSaves() {
 // monk level level.
 func (s *MartialFeaturesSuite) wield(f facts, level int) status.Use {
 	monk := martialTake(s.T(), martialMartialArtsID, nil)
-	return status.UseOf(status.Of[status.Use](martialFilled(s.T(), monk, status.Wield, f, map[string]int{"monk_level": level})))
+	return useOf(s.T(), status.Of[status.Use](martialFilled(s.T(), monk, status.Wield, f, map[string]int{"monk_level": level})))
 }
 
 var (

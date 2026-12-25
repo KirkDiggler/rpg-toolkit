@@ -141,7 +141,7 @@ func (s *ConditionsAsGoSuite) TestMartialArts() {
 	wield := func(f facts, level int) status.Use {
 		filled, err := status.Fill(asked(monk, event(status.Wield, f)), map[string]int{"monk_level": level})
 		s.Require().NoError(err)
-		return status.UseOf(status.Of[status.Use](filled))
+		return useOf(s.T(), status.Of[status.Use](filled))
 	}
 	s.Equal(status.Use{Ability: []effects.Value{status.Dex}, Dice: "1d4"}, wield(facts{status.FacetUnarmed: status.Yes, status.FacetMonkWeapon: status.No}, 1))
 	s.Equal(status.Use{Ability: []effects.Value{status.Dex}, Dice: "1d6"}, wield(facts{status.FacetUnarmed: status.Yes, status.FacetMonkWeapon: status.No}, 5))
