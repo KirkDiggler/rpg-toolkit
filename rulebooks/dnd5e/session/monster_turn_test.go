@@ -63,14 +63,16 @@ func task6ArrivalFixture(t *testing.T) (*session.Manager, *fakeSessions, *fakeEn
 	t.Helper()
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
 	stream := &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := newFakeCharacters(armedFighter("fighter"))
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: sessions, Encounters: encounters,
-		Characters: newFakeCharacters(armedFighter("fighter")),
+		Characters: characters,
 	})
 	require.NoError(t, err)
 	ctx := context.Background()
 	spawned := launchScene(t, mgr, tombWith(40, 6, skeletonAt("skel-1", 1, 0)))
+	lookAgainLive(t, mgr, characters, sessions, "sess")
 	require.NotEmpty(t, spawned.Formed)
 
 	data, err := encounters.GetEncounter(ctx, "sess")
@@ -111,7 +113,7 @@ func TestSessionMonsterArrivalSaveFailureRollsBackCorrection(t *testing.T) {
 	mgr, sessions, encounters, stream := task6ArrivalFixture(t)
 	declarationID := currentEndTurnID(t, mgr, "sess", "fighter")
 	errSave := errors.New("encounter store unavailable")
-	failing, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	failing, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: sessions, Encounters: &failingEncounters{fakeEncounters: encounters, saveErr: errSave},
 		Characters: newFakeCharacters(armedFighter("fighter")),
@@ -172,7 +174,7 @@ func TestMalformedSightTestimonyFailsSessionLoadBeforeProjection(t *testing.T) {
 
 	// Use a fresh manager to make this a load-path assertion, not an in-memory
 	// object assertion.
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: sessions, Encounters: encounters,
 		Characters: newFakeCharacters(armedFighter("fighter")),
@@ -194,6 +196,7 @@ type MonsterTurnTestSuite struct {
 
 	sessions   *fakeSessions
 	encounters *fakeEncounters
+	characters *fakeCharacters
 }
 
 func TestMonsterTurnSuite(t *testing.T) {
@@ -235,10 +238,11 @@ func skeletonAt(id string, col, row int) dungeonspec.MonsterPlacement {
 // session's own Launch, never authored straight into MemberInput, so
 // every gate test exercises the real member-record-filling this wave built.
 func (s *MonsterTurnTestSuite) tombManager(driver session.TurnDriver, dice session.Roller) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	s.characters = newFakeCharacters(armedFighter("fighter"))
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: dice, TurnDriver: driver,
 		Sessions: s.sessions, Encounters: s.encounters,
-		Characters: newFakeCharacters(armedFighter("fighter")),
+		Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	return mgr
@@ -279,6 +283,7 @@ func (s *MonsterTurnTestSuite) TestSkeletonAttacksFromRange() {
 
 	// Four cells off, well within the shared 24-cell default range.
 	spawned := launchScene(s.T(), mgr, tombWith(12, 6, skeletonAt("skel-1", 4, 0)))
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	s.Require().NotEmpty(spawned.Formed, "spawning in sight and in range must start the fight on the spot")
 	s.Equal([]string{"fighter", "skel-1"}, spawned.Formed[0].Order, "fighter's ID sorts first, so the tied roll breaks to her")
 
@@ -389,6 +394,7 @@ func (s *MonsterTurnTestSuite) TestPlacedWorldNPCDoesNotBreakTheMonstersTurn() {
 	mgr := s.tombManager(session.Driver(), testDice{})
 
 	spawned := launchScene(s.T(), mgr, tombWith(12, 6, skeletonAt("skel-1", 4, 0)))
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	s.Require().NotEmpty(spawned.Formed, "a skeleton in sight and in range must start the fight at launch")
 
 	merchant, err := npc.New(npc.Config{
@@ -429,6 +435,7 @@ func (s *MonsterTurnTestSuite) TestBlindSkeletonBehindAWallNeverJoinsTheFight() 
 	}
 
 	spawned := launchScene(s.T(), mgr, sc)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	s.Empty(spawned.Formed, "a wall in the way must keep this a placement, not an ambush")
 
 	turn, err := mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "skel-2"})
@@ -444,6 +451,7 @@ func (s *MonsterTurnTestSuite) TestBadIntentEndsOnlyTheMonstersTurn() {
 	mgr := s.tombManager(reachlessAttacker{}, testDice{})
 
 	spawned := launchScene(s.T(), mgr, tombWith(12, 6, skeletonAt("skel-1", 4, 0)))
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	s.Require().NotEmpty(spawned.Formed)
 
 	before := len(s.storyBeats(mgr, "fighter"))
@@ -488,6 +496,7 @@ func (s *MonsterTurnTestSuite) TestSightRangeGatesContact() {
 		s.SetupTest()
 		mgr := s.tombManager(session.Pass{}, testDice{})
 		spawned := launchScene(s.T(), mgr, tombWith(30, 6, skeletonAt("skel-1", 25, 0)))
+		lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 		s.Empty(spawned.Formed, "twenty-five cells is one past the shared 24-cell default")
 	})
 
@@ -495,6 +504,7 @@ func (s *MonsterTurnTestSuite) TestSightRangeGatesContact() {
 		s.SetupTest()
 		mgr := s.tombManager(session.Pass{}, testDice{})
 		spawned := launchScene(s.T(), mgr, tombWith(30, 6, skeletonAt("skel-1", 24, 0)))
+		lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 		s.Require().NotEmpty(spawned.Formed, "twenty-four cells is exactly the shared default's own boundary")
 	})
 }
@@ -507,6 +517,7 @@ func (s *MonsterTurnTestSuite) TestPassDriverStillPasses() {
 	mgr := s.tombManager(session.Pass{}, testDice{})
 
 	spawned := launchScene(s.T(), mgr, tombWith(12, 6, skeletonAt("skel-1", 4, 0)))
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	s.Require().NotEmpty(spawned.Formed)
 
 	before := len(s.storyBeats(mgr, "fighter"))
@@ -552,16 +563,18 @@ func (s *MonsterTurnTestSuite) TestRoundTwoStruckReachesTheLiveSubscriber() {
 	// wandering into a defeat-ends-the-fight scene by accident.
 	fighter := armedFighter("fighter")
 	fighter.HitPoints, fighter.MaxHitPoints = 100, 100
+	s.characters = newFakeCharacters(fighter)
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: s.sessions, Encounters: s.encounters,
-		Characters: newFakeCharacters(fighter),
+		Characters: s.characters,
 	})
 	s.Require().NoError(err)
 
 	// Adjacent: no run-up, every round is a swing.
 	spawned := launchScene(s.T(), mgr, tombWith(12, 6, skeletonAt("skel-1", 1, 0)))
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	s.Require().NotEmpty(spawned.Formed)
 
 	// joinMember is the exact string handed to Join — the same string a
@@ -925,10 +938,11 @@ func doubleDoorFixture(t *testing.T, withDavid bool) (*session.Manager, *fakeSes
 	if withDavid {
 		characters = append(characters, armedFighter("david"))
 	}
+	chars := newFakeCharacters(characters...)
 	recorder := &recordingBehavior{next: pursuingDriver{}}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: recorder, Sessions: sessions, Encounters: encounters,
-		Characters: newFakeCharacters(characters...),
+		Characters: chars,
 	})
 	require.NoError(t, err)
 	ctx := context.Background()
@@ -939,6 +953,7 @@ func doubleDoorFixture(t *testing.T, withDavid bool) (*session.Manager, *fakeSes
 	}
 	sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("goblin", refs.Monsters.Goblin().String(), 0, 1)}
 	spawned := launchScene(t, mgr, sc)
+	lookAgainLive(t, mgr, chars, sessions, "sess")
 	require.NotEmpty(t, spawned.Formed, "the open first door must make Billy's carpet sight start a fight")
 	// Doors answers as one member now (rpg-toolkit#1375), so the fixture's
 	// sanity read happens through Billy once he is seated — nothing here is
