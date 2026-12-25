@@ -39,7 +39,7 @@ func (s *DisengageSeamSuite) SetupTest() {
 	characters := &strikeCharacters{byID: map[string]*character.Data{
 		"fighter": strikeFixtureFighter("fighter"),
 	}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10}},
 		TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: characters,
@@ -56,6 +56,7 @@ func (s *DisengageSeamSuite) SetupTest() {
 		Monsters: []dungeonspec.MonsterPlacement{monsterAt("goblin", refs.Monsters.Goblin().String(), 3, 0)},
 		Endings:  []encounter.EndingInput{{Key: "withdraw", Trigger: encounter.TriggerExternal{}}},
 	})
+	lookAgainLiveInternal(s.T(), mgr, characters, sessions, "sess")
 
 	s.scope, err = mgr.openForWrite(ctx, "sess")
 	s.Require().NoError(err)

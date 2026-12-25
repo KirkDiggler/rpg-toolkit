@@ -4,13 +4,16 @@
 package session
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
+	"testing"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+	"github.com/stretchr/testify/require"
 )
 
 // createdStatuses is what a character of class created at level 1 and
@@ -79,5 +82,33 @@ func onStatusesInternal(chars map[string]*character.Data, sessions *strikeSessio
 	}
 	for i := range sessions.byID[run].NPCs {
 		sessions.byID[run].NPCs[i].Conditions = nil
+	}
+}
+
+// lookAgainLiveInternal is the internal twin of lookAgainLive: run's sheets
+// are stripped to their statuses ([onStatusesInternal]), everyone in the
+// world is looked at again, and every seated member with a sheet is then
+// asserted read from their statuses, so a test made live cannot pass on the
+// conditions path by accident.
+func lookAgainLiveInternal(t testing.TB, mgr *Manager, chars *strikeCharacters, sessions *strikeSessions, run string) {
+	t.Helper()
+	ctx := context.Background()
+	onStatusesInternal(chars.byID, sessions, run)
+	world, err := mgr.LoadWorldForTest(ctx, run)
+	require.NoError(t, err, "the run's world loads")
+	members := make([]string, 0)
+	for _, member := range world.ToData().Members {
+		members = append(members, string(member.ID))
+	}
+	slices.Sort(members)
+	_, err = mgr.Recheck(ctx, &RecheckInput{Session: run, Members: members})
+	require.NoError(t, err, "a re-look at everyone after the sheets are stripped")
+	for _, member := range members {
+		if _, sheet := chars.byID[member]; !sheet {
+			continue
+		}
+		held, err := mgr.HeldForTest(ctx, run, member)
+		require.NoError(t, err)
+		require.True(t, held.Statuses, "precondition: %s is read from their statuses", member)
 	}
 }

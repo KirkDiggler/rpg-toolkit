@@ -518,7 +518,7 @@ func TestMoveRegenerationSkipsAttackTargetPreflight(t *testing.T) {
 		"alice": strikeFixtureFighter("alice"),
 		"bob":   strikeFixtureFighter("bob"),
 	}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{}, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: characters,
 	})
@@ -529,6 +529,7 @@ func TestMoveRegenerationSkipsAttackTargetPreflight(t *testing.T) {
 		Party: []sceneSeat{seatAt("alice", 1, 1), seatAt("bob", 2, 1)},
 	}
 	launchScene(t, mgr, sc)
+	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 	authorTurnClock(t, encounters.byID["sess"], []string{"alice", "bob"}, 0)
 
 	afford, err := mgr.Afford(ctx, &AffordInput{Session: "sess", Member: "alice"})
@@ -573,7 +574,7 @@ func TestInjectedTargetPreflightRefusalChangesAffordAndAttack(t *testing.T) {
 		"bob":   strikeFixtureFighter("bob"),
 	}}
 	roller := &scriptedDice{rolls: []int{17, 4}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: roller, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: characters,
 	})
@@ -584,6 +585,7 @@ func TestInjectedTargetPreflightRefusalChangesAffordAndAttack(t *testing.T) {
 		Party: []sceneSeat{seatAt("alice", 1, 1), seatAt("bob", 2, 1)},
 	}
 	launchScene(t, mgr, sc)
+	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 	authorTurnClock(t, encounters.byID["sess"], []string{"alice", "bob"}, 0)
 
 	injected := Shortfall{Reason: ShortfallTargetOutOfReach, Text: "injected target refusal"}
@@ -664,7 +666,7 @@ func TestAttackVariantsShareOneTargetPreflight(t *testing.T) {
 		"alice": alice,
 		"bob":   strikeFixtureFighter("bob"),
 	}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{}, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: characters,
 	})
@@ -675,6 +677,7 @@ func TestAttackVariantsShareOneTargetPreflight(t *testing.T) {
 		Party: []sceneSeat{seatAt("alice", 1, 1), seatAt("bob", 2, 1)},
 	}
 	launchScene(t, mgr, sc)
+	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 	authorTurnClock(t, encounters.byID["sess"], []string{"alice", "bob"}, 0)
 	// Launch long-rests alice, which restores the action this fixture spent;
 	// the spent economy is written back after it.
@@ -748,7 +751,7 @@ func TestAPersistedMonsterPriceIsPaidFromItsSheetOrRefusedBeforeRolling(t *testi
 	characters := &strikeCharacters{byID: map[string]*character.Data{"fighter": strikeFixtureFighter("fighter")}}
 	roller := &scriptedDice{rolls: []int{17, 4, 17, 4}}
 
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: roller, TurnDriver: Pass{},
 		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
@@ -760,6 +763,7 @@ func TestAPersistedMonsterPriceIsPaidFromItsSheetOrRefusedBeforeRolling(t *testi
 		Monsters: []dungeonspec.MonsterPlacement{monsterAt("skel-1", refs.Monsters.Skeleton().String(), 1, 0)},
 		Endings:  []encounter.EndingInput{{Key: "withdraw", Trigger: encounter.TriggerExternal{}}},
 	})
+	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 
 	stored, err := sessions.GetSession(ctx, "sess")
 	require.NoError(t, err)

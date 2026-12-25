@@ -15,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -63,7 +64,7 @@ func (s *ForcedStepSuite) SetupTest() {
 		"fighter": strikeFixtureFighter("fighter"),
 	}}
 
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{},
 		// Faces for the one swing this scene can produce, and no more: a roll
 		// nobody expected exhausts the roller and says so out loud.
@@ -102,6 +103,7 @@ func (s *ForcedStepSuite) SetupTest() {
 	sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("skel-1", refs.Monsters.Skeleton().String(), 3, 0)}
 	launched := launchScene(s.T(), mgr, sc)
 	s.Require().NotEmpty(launched.Formed, "adjacent and in sight starts the fight")
+	lookAgainLiveInternal(s.T(), mgr, s.characters, s.sessions, "sess")
 }
 
 // takeStep announces one step of the fighter's out of the skeleton's reach
@@ -145,7 +147,7 @@ func (s *ForcedStepSuite) takeStep(step encounter.MoveStep) []string {
 func (s *ForcedStepSuite) TestAStepSomebodyChoseStillProvokes() {
 	s.Contains(
 		s.takeStep(encounter.MoveStep{Mover: "fighter", From: s.fighterAt, To: s.awayAt}),
-		refs.Conditions.OpportunityAttack().String(),
+		status.RefOf(refs.Conditions.OpportunityAttack().ID).String(),
 		"a walk out of reach is what an opportunity attack is for",
 	)
 }
@@ -172,7 +174,7 @@ func (s *ForcedStepSuite) TestACompelledStepStillProvokes() {
 			Mover: "fighter", From: s.fighterAt, To: s.awayAt,
 			Cause: thunderwaveCause(), Kind: encounter.MoveCompelled,
 		}),
-		refs.Conditions.OpportunityAttack().String(),
+		status.RefOf(refs.Conditions.OpportunityAttack().ID).String(),
 		"a compelled walk out of reach provokes",
 	)
 }

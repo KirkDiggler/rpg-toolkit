@@ -51,7 +51,7 @@ func TestExecutionPathsNeverAttachInformation(t *testing.T) {
 				"alice": strikeFixtureFighter("alice"),
 				"bob":   strikeFixtureFighter("bob"),
 			}}
-			mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+			mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 				Dice: &scriptedDice{}, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters,
 				Characters: characters,
 			})
@@ -60,6 +60,7 @@ func TestExecutionPathsNeverAttachInformation(t *testing.T) {
 				Field: encounter.FieldInput{Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 4, 4)}},
 				Party: []sceneSeat{seatAt("alice", 1, 1), seatAt("bob", 2, 1)},
 			})
+			lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 			authorTurnClock(t, encounters.byID["sess"], []string{"alice", "bob"}, 0)
 			tc.prepare(characters)
 
@@ -367,7 +368,7 @@ func TestAffordFailsClosedOnInformation(t *testing.T) {
 				"alice": strikeFixtureFighter("alice"),
 				"bob":   strikeFixtureFighter("bob"),
 			}}
-			mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+			mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 				Dice: &scriptedDice{}, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters,
 				Characters: characters,
 			})
@@ -376,6 +377,7 @@ func TestAffordFailsClosedOnInformation(t *testing.T) {
 				Field: encounter.FieldInput{Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 4, 4)}},
 				Party: []sceneSeat{seatAt("alice", 1, 1), seatAt("bob", 2, 1)},
 			})
+			lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 			authorTurnClock(t, encounters.byID["sess"], []string{"alice", "bob"}, 0)
 
 			_, err = mgr.Afford(ctx, &AffordInput{Session: "sess", Member: "alice"})
