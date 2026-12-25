@@ -15,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -59,7 +60,7 @@ func reloadStores(t *testing.T, sessions *fakeSessions, encounters *fakeEncounte
 		characters.byID[id], err = copyOf(data)
 		require.NoError(t, err)
 	}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
@@ -99,7 +100,7 @@ func wrathDescription(t *testing.T, sheet *character.Data) string {
 // TestPendingAttackWindowCarriesProseAcrossReload: a skeleton's swing during
 // the cleric's walk asks about Wrath of the Storm on a pending-attack window.
 func TestPendingAttackWindowCarriesProseAcrossReload(t *testing.T) {
-	s := &CastSuite{}
+	s := &CastSuite{statusesLive: true}
 	s.SetT(t)
 	cleric := s.tempestSheet()
 	s.sceneWithSecondSkeleton(cleric, 1, 1, 15, 3, 3, 3, 3, 3, 3, 3, 3)
@@ -122,7 +123,7 @@ func TestPendingAttackWindowCarriesProseAcrossReload(t *testing.T) {
 // TestPostRollWindowCarriesProseAcrossReload: a swing by an inspired bard
 // pauses on the attack roll and offers the Bardic Inspiration die.
 func TestPostRollWindowCarriesProseAcrossReload(t *testing.T) {
-	s := &CastSuite{}
+	s := &CastSuite{statusesLive: true}
 	s.SetT(t)
 	bard := castingBard("bard", spells.TrueStrike, spells.ViciousMockery)
 	armForSwinging(bard)
@@ -134,9 +135,11 @@ func TestPostRollWindowCarriesProseAcrossReload(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	ref := refs.Conditions.Inspired().String()
+	ref := status.RefOf(refs.Conditions.Inspired().ID).String()
 	before := windowRow(t, s.mgr, "bard", ref)
-	requireWindowProse(t, before, conditions.InspiredOfferDescription, 0)
+	// The inspired status's own offer words: its die serves an ability
+	// check as well as an attack roll.
+	requireWindowProse(t, before, "Add your Bardic Inspiration die to this attack roll or ability check. The die is spent when you take it.", 0)
 
 	s.reloadHealingScene()
 	after := windowRow(t, s.mgr, "bard", ref)
@@ -154,7 +157,7 @@ func TestDoorCheckOfferWindowCarriesProseAcrossReload(t *testing.T) {
 	s.guide()
 	require.True(t, s.tryLock(mgr).Paused, "precondition: the unlock stopped to ask")
 
-	ref := refs.Conditions.Guided().String()
+	ref := status.RefOf(refs.Conditions.Guided().ID).String()
 	before := windowRow(t, mgr, "alice", ref)
 	requireWindowProse(t, before, conditions.GuidedOfferDescription, 0)
 
@@ -168,7 +171,7 @@ func TestDoorCheckOfferWindowCarriesProseAcrossReload(t *testing.T) {
 // tempest cleric asks about Wrath of the Storm on a cast-offer window, with
 // both damage choices described.
 func TestCastOfferWindowCarriesProseAcrossReload(t *testing.T) {
-	s := &CastSuite{}
+	s := &CastSuite{statusesLive: true}
 	s.SetT(t)
 	cleric := s.tempestSheet()
 	s.sceneWithAllies(castingBardWithSpells("aaron", spells.InflictWounds), []*character.Data{cleric}, 6, 15, 1, 1, 1, 1, 4, 5)
@@ -177,7 +180,7 @@ func TestCastOfferWindowCarriesProseAcrossReload(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, out.Posed, "precondition: the cast stopped to ask")
 
-	ref := refs.Features.WrathOfTheStorm().String()
+	ref := status.RefOf(refs.Features.WrathOfTheStorm().ID).String()
 	before := windowRow(t, s.mgr, "cleric", ref)
 	requireWindowProse(t, before, wrathDescription(t, cleric), 2)
 
@@ -200,7 +203,7 @@ func TestSocialCheckOfferWindowCarriesProseAcrossReload(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, out.Paused, "precondition: the line stopped to ask")
 
-	ref := refs.Conditions.Guided().String()
+	ref := status.RefOf(refs.Conditions.Guided().ID).String()
 	before := windowRow(t, mgr, "alice", ref)
 	requireWindowProse(t, before, conditions.GuidedOfferDescription, 0)
 
