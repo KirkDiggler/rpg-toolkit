@@ -8,10 +8,13 @@ import (
 	"testing"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -76,4 +79,42 @@ func (s *AnimatedArmorTestSuite) TestAnimatedArmorImmunitiesLoadedFromData() {
 	defer func() { _ = loaded.Cleanup(ctx) }()
 
 	s.Equal(data.Statuses, loaded.ToData().Statuses)
+}
+
+// TestAnimatedArmorIsMintedBoundAndRead is the armor as a game brings it in:
+// minted, loaded on a bus, its conditions bound by the application binder
+// (it carries none: both immunities are statuses, one id held twice, so no
+// repeated condition address can refuse it), and its statuses read: each
+// immunity answers a hit of its type, and blindsight that is blind beyond
+// its radius reads 60 feet of sight.
+func (s *AnimatedArmorTestSuite) TestAnimatedArmorIsMintedBoundAndRead() {
+	ctx := context.Background()
+	bus := events.NewEventBus()
+	loaded, err := monster.LoadFromData(ctx, NewAnimatedArmor("armor-1").ToData(), bus)
+	s.Require().NoError(err)
+	defer func() { _ = loaded.Cleanup(ctx) }()
+
+	s.Empty(loaded.GetConditions(), "its traits are statuses, not conditions")
+	binding, err := conditions.BindApplications(&conditions.BindApplicationsInput{
+		Participants: []conditions.ParticipantConditions{{MemberID: "armor-1", Conditions: loaded.GetConditions()}},
+		Bus:          bus,
+	})
+	s.Require().NoError(err, "the binder admits the armor")
+	s.Require().NotNil(binding)
+
+	held, err := status.RulebookGame().LoadHeld(loaded.Statuses())
+	s.Require().NoError(err)
+	for _, kind := range []effects.Value{status.Poison, status.Psychic} {
+		var said []status.Do
+		for _, a := range held.Ask(effects.Event{Subject: status.Damaged, Facts: effects.Facts{status.FacetType: kind}}) {
+			if a.State == effects.Applies {
+				said = append(said, a.Do...)
+			}
+		}
+		s.Equal([]status.Do{status.Immunity{Label: "Immunity"}}, said, "immune to %s", kind)
+	}
+
+	read, err := status.ReadSheet(held, status.SheetFacts{})
+	s.Require().NoError(err)
+	s.Equal(60, read.SightFeet(loaded.SightFeet()), "blind beyond its blindsight's 60 feet")
 }
