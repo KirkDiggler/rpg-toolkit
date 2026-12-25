@@ -54,22 +54,22 @@ func (h Held[D]) fire(e Event, only int) (dos [][]D, left []pools.Pool, marks []
 			if !slices.Contains(effect.On, e.Subject) {
 				continue
 			}
-			say := func(state State, why string) {
-				said = append(said, Answer[D]{Status: c.Name, Effect: effect.Name, State: state, Why: why, Do: effect.Do})
+			say := func(state State, r reason) {
+				said = append(said, Answer[D]{Status: c.Name, Effect: effect.Name, State: state, Why: r.why, Facet: r.facet, Got: r.got, Do: effect.Do})
 			}
 			if c.Again == Overlap && slices.ContainsFunc(h[:i], func(o Status[D]) bool { return o.Name == c.Name }) {
-				say(DoesNotApply, fmt.Sprintf("an earlier %s already counts", c.Name))
+				say(DoesNotApply, reason{why: fmt.Sprintf("an earlier %s already counts", c.Name)})
 				continue
 			}
 			if len(effect.OncePer) > 0 && marks[i][once] {
-				say(DoesNotApply, fmt.Sprintf("already done since the last %s", effect.OncePer.words()))
+				say(DoesNotApply, reason{why: fmt.Sprintf("already done since the last %s", effect.OncePer.words())})
 				continue
 			}
 			at := i
 			if effect.From != "" {
 				at = slices.IndexFunc(h, func(other Status[D]) bool { return other.Name == effect.From })
 				if at < 0 {
-					say(DoesNotApply, fmt.Sprintf("%q is not held", effect.From))
+					say(DoesNotApply, reason{why: fmt.Sprintf("%q is not held", effect.From)})
 					continue
 				}
 			}
@@ -83,11 +83,11 @@ func (h Held[D]) fire(e Event, only int) (dos [][]D, left []pools.Pool, marks []
 			}
 			next, err := left[at].Apply(effect.Change, e.Numbers)
 			if err != nil {
-				say(DoesNotApply, err.Error()) // short, or the other status lacks the resource
+				say(DoesNotApply, reason{why: err.Error()}) // short, or the other status lacks the resource
 				continue
 			}
 			left[at] = next
-			say(Applies, "")
+			say(Applies, reason{})
 			dos[i] = append(dos[i], effect.Do...)
 			if len(effect.OncePer) > 0 {
 				marks[i][once] = true

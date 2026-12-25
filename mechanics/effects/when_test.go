@@ -6,6 +6,7 @@ package effects_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
@@ -18,17 +19,22 @@ type WhenSuite struct{ suite.Suite }
 
 func TestWhenSuite(t *testing.T) { suite.Run(t, new(WhenSuite)) }
 
-// ask is the one answer an effect named "e", on "go" with whens, gives to
+// askOne is the one answer an effect named "e", on "go" with whens, gives to
 // facts, held by a status with charges at have.
-func (s *WhenSuite) ask(have int, facts effects.Facts, whens ...effects.When) effects.Answer[string] {
+func askOne(r *require.Assertions, have int, facts effects.Facts, whens ...effects.When) effects.Answer[string] {
 	h := effects.Held[string]{{
 		Name: "s", Again: effects.Stack,
 		Resources: pools.Pool{"charges": {Max: 5, Have: have}},
 		Effects:   []effects.Effect[string]{{Name: "e", On: []effects.Subject{"go"}, When: whens, Do: []string{"done"}}},
 	}}
 	answers := h.Ask(effects.Event{Subject: "go", Facts: facts})
-	s.Require().Len(answers, 1)
+	r.Len(answers, 1)
 	return answers[0]
+}
+
+// ask is askOne for this suite.
+func (s *WhenSuite) ask(have int, facts effects.Facts, whens ...effects.When) effects.Answer[string] {
+	return askOne(s.Require(), have, facts, whens...)
 }
 
 func (s *WhenSuite) TestCounts() {
@@ -128,4 +134,64 @@ func (s *WhenSuite) TestCoversReadsOnlyFacts() {
 	s.False(w.Covers(effects.Facts{"ability": "str"}), "a missing fact is not covered")
 	s.True(effects.When{}.Covers(nil))
 	s.False(effects.When{"reach": {}}.Covers(effects.Facts{"reach": "melee"}), "a facet with no values accepts none")
+}
+
+// AnswerFacetSuite covers the facet and value an Answer's Why is about, so a
+// rulebook can say it in a player's words without reading Why.
+type AnswerFacetSuite struct{ suite.Suite }
+
+func TestAnswerFacetSuite(t *testing.T) { suite.Run(t, new(AnswerFacetSuite)) }
+
+func (s *AnswerFacetSuite) TestAMissingFacetHasNoValue() {
+	got := askOne(s.Require(), 0, nil, effects.When{"reach": {"melee"}})
+	s.Equal("reach is missing", got.Why)
+	s.Equal(effects.Facet("reach"), got.Facet)
+	s.Empty(got.Got)
+}
+
+func (s *AnswerFacetSuite) TestAWrongValueGivesBoth() {
+	got := askOne(s.Require(), 0, effects.Facts{"ability": "con"}, effects.When{"ability": {"str"}})
+	s.Equal(`ability is "con", not str`, got.Why)
+	s.Equal(effects.Facet("ability"), got.Facet)
+	s.Equal(effects.Value("con"), got.Got)
+}
+
+func (s *AnswerFacetSuite) TestACountGivesTheResourceAndItsCount() {
+	got := askOne(s.Require(), 0, nil, effects.When{"charges": {effects.Some}})
+	s.Equal("charges is 0, not some", got.Why)
+	s.Equal(effects.Facet("charges"), got.Facet)
+	s.Equal(effects.Value("0"), got.Got)
+}
+
+func (s *AnswerFacetSuite) TestAnApplyingAnswerHasNeither() {
+	got := askOne(s.Require(), 0, effects.Facts{"ability": "str"}, effects.When{"ability": {"str"}})
+	s.Equal(effects.Applies, got.State)
+	s.Empty(got.Why)
+	s.Empty(got.Facet)
+	s.Empty(got.Got)
+}
+
+func (s *AnswerFacetSuite) TestMultipleWhensReportTheSameAlternative() {
+	str := effects.When{"ability": {"str"}}
+	melee := effects.When{"reach": {"melee"}}
+
+	refused := askOne(s.Require(), 0, effects.Facts{"ability": "con", "reach": "ranged"}, str, melee)
+	s.Equal(`ability is "con", not str`, refused.Why, "the first alternative, as before")
+	s.Equal(effects.Facet("ability"), refused.Facet)
+	s.Equal(effects.Value("con"), refused.Got)
+
+	depends := askOne(s.Require(), 0, effects.Facts{"ability": "con"}, str, melee)
+	s.Equal(effects.Depends, depends.State)
+	s.Equal("reach is missing", depends.Why, "the alternative that depends, as before")
+	s.Equal(effects.Facet("reach"), depends.Facet)
+	s.Empty(depends.Got)
+}
+
+func (s *AnswerFacetSuite) TestAWhyNotFromAWhenHasNoFacet() {
+	h := effects.Held[string]{sneakAttack()}
+	_, h = h.Fire(effects.Event{Subject: "hit"})
+	got := h.Ask(effects.Event{Subject: "hit"})[0]
+	s.Equal("already done since the last turn_start", got.Why)
+	s.Empty(got.Facet)
+	s.Empty(got.Got)
 }

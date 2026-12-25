@@ -88,13 +88,24 @@ func (r Effect[D]) applies(e Event) bool {
 
 // Answer is what one effect says to an event: the status and effect (by
 // name; empty for an unnamed effect), whether it applies, why not if it
-// does not, and what it does or would do.
+// does not (with the facet and value it is about), and what it does or
+// would do.
 type Answer[D any] struct {
 	Status string
 	Effect string
 	State  State
 	Why    string
-	Do     []D
+	// Facet is the fact, or the status's own resource, that Why is about,
+	// when a When decided it: the facet that is missing or refused. It is
+	// empty when the effect applies, and when Why is about something else
+	// (an older overlapping status, a spent once-per, a From not held, a
+	// short pool). A rulebook reads Facet and Got, never Why's words.
+	Facet Facet
+	// Got is the value the event had for Facet, or for a resource the count
+	// written as a number ("0"). It is empty when the event did not say, and
+	// whenever Facet is empty.
+	Got Value
+	Do  []D
 }
 
 // Again is what happens when a status is given to someone who already

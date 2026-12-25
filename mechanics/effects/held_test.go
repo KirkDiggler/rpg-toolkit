@@ -255,7 +255,7 @@ func (s *AskSuite) TestAskAndHearAgree() {
 func (s *AskSuite) TestAskSaysWhatEachEffectWould() {
 	got := rage().Ask(effects.Event{Subject: "attack", Facts: effects.Facts{"ability": "str"}})
 	s.Equal([]effects.Answer[string]{
-		{Status: "rage", Effect: "damage", State: effects.Depends, Why: "reach is missing", Do: []string{"+2"}},
+		{Status: "rage", Effect: "damage", State: effects.Depends, Why: "reach is missing", Facet: "reach", Do: []string{"+2"}},
 		{Status: "rage", Effect: "reckless", State: effects.DoesNotApply, Why: "already done since the last turn_start", Do: []string{"advantage"}},
 	}, got)
 }

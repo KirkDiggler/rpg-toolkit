@@ -99,8 +99,8 @@ const (
 // it is nothing, by the count itself written as a number ("3"), and by "3+"
 // when the count is at least that. One facet that is refused makes it
 // DoesNotApply whatever is unknown.
-func (w When) judge(e Event) (State, string) {
-	state, why := Applies, ""
+func (w When) judge(e Event) (State, reason) {
+	state, why := Applies, reason{}
 	for _, f := range slices.Sorted(maps.Keys(w)) {
 		vs := w[f]
 		if n, counted := e.counts[f]; counted {
@@ -112,18 +112,26 @@ func (w When) judge(e Event) (State, string) {
 				return v == Value(strconv.Itoa(n)) || (v == Some && n > 0) || (v == Empty && n == 0)
 			})
 			if !met {
-				return DoesNotApply, fmt.Sprintf("%s is %d, not %s", f, n, wanted(vs))
+				return DoesNotApply, reason{fmt.Sprintf("%s is %d, not %s", f, n, wanted(vs)), f, Value(strconv.Itoa(n))}
 			}
 			continue
 		}
 		switch got, has := e.Facts[f]; {
 		case !has:
-			state, why = Depends, fmt.Sprintf("%s is missing", f)
+			state, why = Depends, reason{fmt.Sprintf("%s is missing", f), f, ""}
 		case !slices.Contains(vs, got):
-			return DoesNotApply, fmt.Sprintf("%s is %q, not %s", f, got, wanted(vs))
+			return DoesNotApply, reason{fmt.Sprintf("%s is %q, not %s", f, got, wanted(vs)), f, got}
 		}
 	}
 	return state, why
+}
+
+// reason is why an effect does not apply: the words, and the facet they are
+// about with the value the event had, when a fact or count decided it.
+type reason struct {
+	why   string
+	facet Facet
+	got   Value
 }
 
 // wanted is vs as words: "melee", or "str or dex".
@@ -144,16 +152,16 @@ func (w When) covers(e Event) bool {
 // judge is whether any of whens accepts e: Applies if one does, Depends if
 // none does but one might, and otherwise the first one's reason. None at
 // all always applies.
-func judge(whens []When, e Event) (State, string) {
+func judge(whens []When, e Event) (State, reason) {
 	if len(whens) == 0 {
-		return Applies, ""
+		return Applies, reason{}
 	}
-	state, why := DoesNotApply, ""
+	state, why := DoesNotApply, reason{}
 	for n, w := range whens {
 		s, y := w.judge(e)
 		switch {
 		case s == Applies:
-			return Applies, ""
+			return Applies, reason{}
 		case s == Depends && state != Depends, n == 0:
 			state, why = s, y
 		}
