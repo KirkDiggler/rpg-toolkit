@@ -49,14 +49,14 @@ func (k keptRecord) stands(c *courier) bool {
 
 // keep gives the keeper the record once the status landed, as the
 // legacy path judged the giving and not the requested set. One record per
-// link: a giving whose status starts over (startsOver) remakes the record
-// the keeper keeps ([keptRecord.remake]) and drops the status from every
-// holder outside receivers ([keptRecord.dropOutside]); one that does not,
-// and finds it kept, is not kept twice.
+// link: a giving whose status starts over has already lifted the record
+// the keeper kept ([keptRecord.lift]) before anything was given (remade),
+// so the record is given anew and the status is dropped from every holder
+// outside receivers ([keptRecord.dropOutside]); one that does not, and
+// finds it kept, is not kept twice.
 //
 // Errors: whatever the courier's giving or ending returns.
-func (k keptRecord) keep(ctx context.Context, c *courier, from sourced, startsOver bool, receivers []string) error {
-	remade := startsOver && k.remake(c)
+func (k keptRecord) keep(ctx context.Context, c *courier, from sourced, remade bool, receivers []string) error {
 	if remade || !k.stands(c) {
 		at := courierEvent{Holder: k.keeper, Event: generic.Event{Subject: generic.Taken},
 			Parts: map[string][]string{"giver": {k.keeper}}}
@@ -71,20 +71,29 @@ func (k keptRecord) keep(ctx context.Context, c *courier, from sourced, startsOv
 	return nil
 }
 
-// remake takes the keeper's standing record of the giving off its keeper
-// without ending it, so the giving that starts over gives it anew and it
-// starts over too: what it counts is counted again from its taking
-// ([status.Count] on Taken), as the legacy path's restart remade its
-// coordinator. Nothing under the link ends, and nothing is told: the
-// giving is remade, not lost. It reports whether a record stood.
-func (k keptRecord) remake(c *courier) bool {
+// lift takes the keeper's standing record of the giving off its keeper
+// without ending it, before a giving that starts over gives anything: the
+// giving gives the record anew ([keptRecord.keep]) and it starts over too
+// — what it counts is counted again from its taking ([status.Count] on
+// Taken), as the legacy path's restart remade its coordinator. Nothing
+// under the link ends, and nothing is told: the giving is remade, not
+// lost. Lifted first, the record is not there to hear the giving's own
+// replacing of the status it keeps — on the keeper itself, a replaced
+// status that empties the link would otherwise let the record go and take
+// the new status with it. restore puts the record back where it stood,
+// for a giving that then lands on nobody; ok reports whether one stood.
+func (k keptRecord) lift(c *courier) (restore func(), ok bool) {
 	held := c.heldBy(k.keeper)
 	at := slices.IndexFunc(held, func(st status.Status) bool { return st.Name == k.id+status.KeptSuffix && st.Link == k.link })
 	if at < 0 {
-		return false
+		return func() {}, false
 	}
+	record := held[at]
 	c.held[k.keeper] = slices.Delete(slices.Clone(held), at, at+1)
-	return true
+	return func() {
+		now := c.heldBy(k.keeper)
+		c.held[k.keeper] = slices.Insert(slices.Clone(now), min(at, len(now)), record)
+	}, true
 }
 
 // dropOutside ends the giving's status on every holder of it under the
@@ -128,18 +137,28 @@ func (c *courier) giveOne(ctx context.Context, from sourced, apply status.Apply,
 		return nil, fmt.Errorf("%w: status %q is kept by its giver and is given under no link, so nothing could end it",
 			ErrBadAction, apply.Status)
 	}
+	restore, remade := func() {}, false
+	if isKept {
+		given, err := c.game.Give(&status.GiveInput{ID: apply.Status, With: apply.With})
+		if err != nil {
+			return nil, err
+		}
+		if given.Status.Again == generic.Replace {
+			restore, remade = kept.lift(c)
+		}
+	}
 	out, err := c.give(ctx, from, apply, at)
 	if err != nil {
 		return nil, err
 	}
-	if !isKept || !slices.ContainsFunc(c.heldBy(apply.To), func(st status.Status) bool {
-		return st.Name == apply.Status && st.Link == apply.Link
-	}) {
+	if !isKept {
 		return out, nil
 	}
-	given, err := c.game.Give(&status.GiveInput{ID: apply.Status, With: apply.With})
-	if err != nil {
-		return nil, err
+	if !slices.ContainsFunc(c.heldBy(apply.To), func(st status.Status) bool {
+		return st.Name == apply.Status && st.Link == apply.Link
+	}) {
+		restore()
+		return out, nil
 	}
-	return out, kept.keep(ctx, c, from, given.Status.Again == generic.Replace, []string{apply.To})
+	return out, kept.keep(ctx, c, from, remade, []string{apply.To})
 }

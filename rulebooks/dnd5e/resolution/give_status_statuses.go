@@ -220,10 +220,21 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 	from := sourced{Holder: in.SourceID, Status: in.StatusID, From: in.origin()}
 	var out GiveStatusOutcome
 	landed := false
+	restore, remade := func() {}, false
+	if kept {
+		again, err := c.game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(m.linked)})
+		if err != nil {
+			return nil, err
+		}
+		if again.Status.Again == generic.Replace {
+			restore, remade = m.kept().lift(c)
+		}
+	}
 	for _, r := range receivers {
 		answer := GiveStatusReceiverOutcome{Member: r}
 		if refused[r] {
 			answer.AlreadyHeld = true
+			answer.Address = m.heldAddress(c, r)
 			out.Receivers = append(out.Receivers, answer)
 			continue
 		}
@@ -234,6 +245,7 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 				return nil, err
 			}
 			if given.Status.Again != generic.Replace {
+				answer.Address = m.heldAddress(c, r)
 				out.Receivers = append(out.Receivers, answer)
 				continue
 			}
@@ -252,14 +264,13 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 		}
 		out.Receivers = append(out.Receivers, answer)
 	}
-	if kept && landed {
-		again, err := c.game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(m.linked)})
-		if err != nil {
+	switch {
+	case kept && landed:
+		if err := m.kept().keep(ctx, c, from, remade, receivers); err != nil {
 			return nil, err
 		}
-		if err := m.kept().keep(ctx, c, from, again.Status.Again == generic.Replace, receivers); err != nil {
-			return nil, err
-		}
+	case kept:
+		restore()
 	}
 	out.Effects = appliedStatuses(c, mark)
 	if len(receivers) == 1 {
@@ -277,7 +288,11 @@ func (m *giveStatusMachine) standingAnswer(c *courier, receivers []string) GiveS
 	var out GiveStatusOutcome
 	for _, r := range receivers {
 		held := m.statusHeld(c, r)
-		out.Receivers = append(out.Receivers, GiveStatusReceiverOutcome{Member: r, AlreadyHeld: held, NotGivenGivingStands: !held})
+		answer := GiveStatusReceiverOutcome{Member: r, AlreadyHeld: held, NotGivenGivingStands: !held}
+		if held {
+			answer.Address = m.heldAddress(c, r)
+		}
+		out.Receivers = append(out.Receivers, answer)
 	}
 	if len(receivers) == 1 {
 		out.AlreadyHeld = out.Receivers[0].AlreadyHeld
@@ -308,6 +323,32 @@ func (m *giveStatusMachine) statusHeld(c *courier, member string) bool {
 		}
 	}
 	return false
+}
+
+// heldAddress is the record member holds of the giving's status, as a
+// receiver's [GiveStatusReceiverOutcome.Address] names it: the status held
+// under this giving's application when member holds that one, else the
+// first held under another (the copy that refused this giving by name).
+// It is zero when member holds none.
+func (m *giveStatusMachine) heldAddress(c *courier, member string) dnd5eEvents.ConditionAddress {
+	ref := status.RefOf(m.in.StatusID).String()
+	var other *dnd5eEvents.ConditionAddress
+	for _, st := range c.heldBy(member) {
+		if st.Name != m.in.StatusID {
+			continue
+		}
+		address := dnd5eEvents.ConditionAddress{MemberID: member, ConditionRef: ref, SourceID: st.Link}
+		if st.Link == m.in.ApplicationID {
+			return address
+		}
+		if other == nil {
+			other = &address
+		}
+	}
+	if other != nil {
+		return *other
+	}
+	return dnd5eEvents.ConditionAddress{}
 }
 
 // statusWhenGiven is what id did on taken for member among acts, as a

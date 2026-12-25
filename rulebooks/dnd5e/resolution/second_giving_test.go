@@ -85,8 +85,10 @@ func (s *GiveStatusStatusesTestSuite) TestASecondGiverGivesAStackingOrOneApplies
 // refused Toughened (kept by its giver, or not) from the cleric; the
 // ally's line, which nobody chose, gives it again. It is not refused, and
 // the hero is answered already holding it, not given it: no fresh
-// giving's answer with no address, nothing new on her sheet, and no
-// keeper's record for the ally, whose giving did not land.
+// giving's answer: its address names the cleric's copy she holds (the
+// record a telling names for her, as held after the give), nothing new is
+// on her sheet, and no keeper's record for the ally, whose giving did not
+// land.
 func (s *GiveStatusStatusesTestSuite) TestALineFromASecondGiverOfARefusedStatusIsNotGiven() {
 	for name, block := range map[string]string{"kept": toughenedKeptBlock("refused"), "not kept": toughenedBlock("refused")} {
 		s.Run(name, func() {
@@ -105,7 +107,7 @@ func (s *GiveStatusStatusesTestSuite) TestALineFromASecondGiverOfARefusedStatusI
 			s.True(out.AlreadyHeld)
 			s.False(answer.NotGivenGivingStands)
 			s.False(answer.StartedOver)
-			s.Empty(answer.Address.SourceID, "no address, and none expected")
+			s.Equal("tough-cleric", answer.Address.SourceID, "the address names the copy she holds, not the ally's giving")
 			s.Nil(dirty(out.Resolved, heroID), "nothing of the hero's changed")
 			s.Nil(dirty(out.Resolved, allyID), "the ally keeps no record of a giving that did not land")
 		})
@@ -133,8 +135,9 @@ func (s *GiveStatusStatusesTestSuite) TestAChosenGivingRefusesARefusedStatusInTh
 // TestAGivingToSeveralSkipsTheHolders: the hero holds a refused, kept
 // Toughened from the cleric's first giving; a second giving goes to the
 // hero and the ally. Chosen or not, it is not refused (not every receiver
-// holds it): the hero is answered already holding it and given nothing,
-// the ally is given it.
+// holds it): the hero is answered already holding it and given nothing —
+// her address names the first giving's record she holds — and the ally is
+// given it.
 func (s *GiveStatusStatusesTestSuite) TestAGivingToSeveralSkipsTheHolders() {
 	for _, chosen := range []bool{true, false} {
 		s.Run(map[bool]string{true: "chosen", false: "a line"}[chosen], func() {
@@ -150,7 +153,7 @@ func (s *GiveStatusStatusesTestSuite) TestAGivingToSeveralSkipsTheHolders() {
 			s.Require().Len(out.Receivers, 2)
 			s.Equal(heroID, out.Receivers[0].Member)
 			s.True(out.Receivers[0].AlreadyHeld, "the holder is skipped")
-			s.Empty(out.Receivers[0].Address.SourceID, "and given nothing")
+			s.Equal("tough-1", out.Receivers[0].Address.SourceID, "given nothing: her address is the record she holds")
 			s.Equal(allyID, out.Receivers[1].Member)
 			s.False(out.Receivers[1].AlreadyHeld)
 			s.Equal("tough-2", out.Receivers[1].Address.SourceID, "the ally is given it")
