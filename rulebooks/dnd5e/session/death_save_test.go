@@ -105,7 +105,7 @@ func newDeathSaveFixture(t *testing.T, face int) *deathSaveFixture {
 		characters: newFakeCharacters(armedFighter("alice"), armedFighter("bob")),
 		stream:     &fakeStream{}, token: "opaque-save-token",
 	}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(f.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(f.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		Dice: literalDeathSaveDice{face: face, calls: &f.rolls}, TurnDriver: session.Pass{},
 		PresentationIDs: testPresentationIDs{value: f.token, calls: &f.ids},
 		Sessions:        f.sessions, Encounters: f.encounters, Characters: f.characters,
@@ -116,6 +116,7 @@ func newDeathSaveFixture(t *testing.T, face int) *deathSaveFixture {
 	crypt := cryptWorld()
 	crypt.Monsters = []dungeonspec.MonsterPlacement{monsterAt("skeleton", refs.Monsters.Skeleton().String(), 2, 1)}
 	launchScene(t, mgr, crypt)
+	lookAgainLive(t, mgr, f.characters, f.sessions, "sess")
 	f.rolls = 0
 	f.ids = 0
 	f.stream.published = nil
@@ -177,7 +178,7 @@ func (f *deathSaveFixture) execute(id string) (*session.DeathSaveOutput, error) 
 func TestDeathSaveRejectsEmptyDeclarationBeforeAnyIO(t *testing.T) {
 	stores := &deathSaveForbiddenIO{}
 	rolls, ids := 0, 0
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(stores), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(stores), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		Sessions: stores, Encounters: stores, Characters: stores,
 		Dice:            literalDeathSaveDice{face: 10, calls: &rolls},
 		PresentationIDs: literalPresentationIDs{value: "must-not-generate", calls: &ids},
@@ -265,12 +266,13 @@ func TestDeathSaveAffordIsExplicitAndExclusive(t *testing.T) {
 func TestDeathSaveIsNotOfferedToNonActiveDyingCharacter(t *testing.T) {
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
 	characters := newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		Dice: testDice{}, TurnDriver: session.Pass{}, PresentationIDs: testPresentationIDs{},
 		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
 	require.NoError(t, err)
 	launchOnClock(t, mgr, encounters, freeRoamDuelWorld(), []string{"alice", "bob"}, 0)
+	lookAgainLive(t, mgr, characters, sessions, "sess")
 	characters.byID["bob"].HitPoints = 0
 
 	out, err := mgr.Afford(context.Background(), &session.AffordInput{Session: "sess", Member: "bob"})
@@ -396,6 +398,10 @@ func TestDeathSaveOutcomesAndContinuations(t *testing.T) {
 }
 
 func TestDeathSaveProjectsSourceQualifiedBaneCalculation(t *testing.T) {
+	// NOT YET LIVE (a finding stopped at the lead): with alice holding Baned
+	// as a status bob gave, the death save carries no Bane component, only
+	// the d20. Its sheets hold the conditions below, which the session reads
+	// in place of statuses, so it stays on conditions until that is ruled.
 	f := newDeathSaveFixture(t, 4)
 	f.makeDying(0, 0)
 	baned := fixtureNamed(t, namedFixtureInput{Ref: refs.Conditions.Baned(), Member: "alice", Source: "bob", Origin: refs.Spells.Bane()})
@@ -488,7 +494,7 @@ func TestDeathSaveRejectsInvalidGeneratedPresentationIDBeforeRoll(t *testing.T) 
 			f := newDeathSaveFixture(t, 10)
 			f.makeDying(0, 0)
 			declaration := f.declaration()
-			mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+			mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 				Dice: literalDeathSaveDice{face: 10, calls: &f.rolls}, TurnDriver: session.Pass{},
 				PresentationIDs: literalPresentationIDs{value: token, calls: &f.ids},
 				Sessions:        f.sessions, Encounters: f.encounters,
@@ -515,7 +521,7 @@ func TestDeathSavePartialWritePreventsRetry(t *testing.T) {
 	f.makeDying(0, 0)
 	declaration := f.declaration()
 	failing := &failingEncounters{fakeEncounters: f.encounters, saveErr: errors.New("world unavailable")}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		Dice: literalDeathSaveDice{face: 10, calls: &f.rolls}, TurnDriver: session.Pass{},
 		PresentationIDs: testPresentationIDs{value: f.token, calls: &f.ids},
 		Sessions:        f.sessions, Encounters: failing, Characters: f.characters,
