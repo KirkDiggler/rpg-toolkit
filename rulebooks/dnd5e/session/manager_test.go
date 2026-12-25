@@ -462,7 +462,7 @@ func (s *ManagerTestSuite) TestEachRequirementIsCheckedByName() {
 // between "fix these in order" and "guess again."
 func (s *ManagerTestSuite) TestMissingReportIsDeterministic() {
 	for i := 0; i < 20; i++ {
-		_, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}})
+		_, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}})
 		s.Require().Error(err)
 		s.Contains(err.Error(), "Sessions", "the first missing name must be stable across runs")
 	}
@@ -479,10 +479,12 @@ func (s *ManagerTestSuite) TestMissingReportIsDeterministic() {
 // being a stated decision. A nil reads as an oversight; this reads as a choice,
 // and it greps.
 func (s *ManagerTestSuite) TestDiscardActsIsAcceptedAsAStream() {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions:   newFakeSessions(),
+	characters := testCharacters()
+	sessions := newFakeSessions()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+		Sessions:   sessions,
 		Encounters: newFakeEncounters(),
-		Characters: testCharacters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err, "an explicit no-op stream is a legitimate configuration")
 	s.NotNil(mgr)
@@ -491,10 +493,12 @@ func (s *ManagerTestSuite) TestDiscardActsIsAcceptedAsAStream() {
 // TestFullyWiredConstructs is the other positive control: a real stream,
 // which is what any actual game supplies.
 func (s *ManagerTestSuite) TestFullyWiredConstructs() {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions:   newFakeSessions(),
+	characters := testCharacters()
+	sessions := newFakeSessions()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+		Sessions:   sessions,
 		Encounters: newFakeEncounters(),
-		Characters: testCharacters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 	s.NotNil(mgr)

@@ -28,7 +28,7 @@ func (s *LaunchSuite) TestASecondRolesStepIsRecordOnly() {
 	compiled, err := dungeonspec.Load(raw)
 	s.Require().NoError(err)
 	record := &fakeRecord{}
-	s.mgr, err = session.NewManager(&session.Config{Record: record, Acts: session.Told(s.stream), Seats: s.seats,
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true, Record: record, Acts: session.Told(s.stream), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &behaviorLaunchDice{}, TurnDriver: session.Driver(),
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
 	s.Require().NoError(err)

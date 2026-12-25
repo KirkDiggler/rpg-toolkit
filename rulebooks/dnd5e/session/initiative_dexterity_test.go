@@ -38,11 +38,13 @@ func fighterWithDex(id string, dex int) *character.Data {
 // plain sight, the given initiative faces in sorted-ID order, and returns the
 // order of the fight that forms.
 func (s *InitiativeDexteritySuite) formed(party []*character.Data, monster dungeonspec.MonsterPlacement, faces ...int) []string {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(),
+	characters := newFakeCharacters(party...)
+	sessions := newFakeSessions()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: faces}, TurnDriver: session.Pass{},
-		Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
-		Characters: newFakeCharacters(party...),
+		Sessions: sessions, Encounters: newFakeEncounters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 	seats := make([]sceneSeat, 0, len(party))
@@ -55,6 +57,7 @@ func (s *InitiativeDexteritySuite) formed(party []*character.Data, monster dunge
 		Party:    seats,
 		Monsters: []dungeonspec.MonsterPlacement{monster},
 	})
+	lookAgainLive(s.T(), mgr, characters, sessions, "sess")
 	s.Require().Len(launched.Formed, 1, "standing in plain sight starts one fight")
 	return launched.Formed[0].Order
 }

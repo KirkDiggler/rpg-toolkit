@@ -81,13 +81,14 @@ func TestPartyStatusSuite(t *testing.T) { suite.Run(t, new(PartyStatusSuite)) }
 func (s *PartyStatusSuite) SetupTest() {
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"), armedFighter("carol"))
 	s.encounters, s.sessions = newFakeEncounters(), newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
 	launched := launchScene(s.T(), s.mgr, partyKitchen())
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	s.Require().Empty(launched.Formed, "nobody hostile is in sight at the start")
 }
 
@@ -230,15 +231,17 @@ func (s *PartyStatusSuite) TestAnOldSavedGameIsRefusedPlainly() {
 func TestAPartyHoldOnAFencedStoreIsAllOrNothing(t *testing.T) {
 	store := newFencedStore()
 	store.chars = newFakeCharacters(armedFighter("alice"), armedFighter("bob"), armedFighter("carol"))
-	mgr, err := session.NewManager(&session.Config{
+	liveSessions := storeSessions{store: store}
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{},
-		TurnDriver: session.Pass{}, Sessions: storeSessions{store: store}, Encounters: store, Characters: store.chars,
+		TurnDriver: session.Pass{}, Sessions: liveSessions, Encounters: store, Characters: store.chars,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	launchScene(t, mgr, partyKitchen())
+	lookAgainLive(t, mgr, store.chars, store.sessions, "sess")
 	stored, err := store.sessions.GetSession(context.Background(), "sess")
 	if err != nil {
 		t.Fatal(err)

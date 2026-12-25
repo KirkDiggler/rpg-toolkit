@@ -37,7 +37,7 @@ func (s *SeatSuite) SetupTest() {
 	s.characters = testCharacters()
 	s.seats = newFakeSeats()
 	s.locker = &observingLocker{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), Locker: s.locker,
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), Locker: s.locker,
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -51,6 +51,7 @@ func (s *SeatSuite) SetupTest() {
 		run.Session = id
 		run.Party = []sceneSeat{{ID: seated, At: run.Party[0].At}}
 		launchScene(s.T(), mgr, run)
+		lookAgainLive(s.T(), mgr, s.characters, s.sessions, run.Session)
 	}
 }
 
@@ -257,7 +258,7 @@ func (s *SeatSuite) TestALoadAndAnEquipIssuedTogetherBothLand() {
 	locker := newKeyedLocker()
 	seats := newFakeSeats()
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: seats, CharacterConfig: newFakeCharacterConfig(), Locker: locker,
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: seats, CharacterConfig: newFakeCharacterConfig(), Locker: locker,
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: encounters, Characters: chars,
 	})
