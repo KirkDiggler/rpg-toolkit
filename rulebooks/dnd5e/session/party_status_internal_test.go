@@ -32,8 +32,8 @@ var heldEntry = json.RawMessage(`{"name":"Held","changes":[{"cannot":["move"]}],
 // heldGrant is the hold, given to who by the cook's line, the origin the
 // encounter names for it.
 func heldGrant(who encounter.MemberID) encounter.GrantedStatus {
-	return encounter.GrantedStatus{Member: who, Grant: encounter.StatusGrant{ID: "held", To: "party_in_sight",
-		Status: heldEntry}, From: encounter.StatusOrigin{Kind: encounter.StatusOriginMember, ID: "cook"}}
+	return encounter.GrantedStatus{Member: who, Grant: encounter.StatusGrant{ID: "held", To: "party_in_sight"},
+		From: encounter.StatusOrigin{Kind: encounter.StatusOriginMember, ID: "cook"}}
 }
 
 // givingParty launches two fighters beside a cook on a plain store and opens

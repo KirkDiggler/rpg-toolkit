@@ -88,10 +88,13 @@ func (s *StatusesGameSuite) managerLive(live bool) *Manager {
 func (s *StatusesGameSuite) kitchen(statuses map[string]string) scene {
 	cook := monsterAt("cook", refs.Monsters.Goblin().String(), 4, 0)
 	cook.Faction = "kitchen"
+	listed := map[string]json.RawMessage{}
 	for id, doc := range statuses {
-		cook.Options = append(cook.Options, statusesGameLine("give-"+id, id, doc))
+		cook.Options = append(cook.Options, statusesGameLine("give-"+id, id))
+		listed[id] = json.RawMessage(doc)
 	}
 	return scene{
+		Statuses: listed,
 		Field: encounter.FieldInput{
 			Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("kitchen", 0, 0, 8, 4), rectRegion("region-cells", 0, 6, 4, 4)},
 			Factions:     []encounter.FactionInput{{ID: "kitchen"}},
@@ -103,14 +106,14 @@ func (s *StatusesGameSuite) kitchen(statuses map[string]string) scene {
 	}
 }
 
-// statusesGameLine is a plain line of the cook's that gives statusID, as
-// the author wrote it in doc, to the speaker.
-func statusesGameLine(id, statusID, doc string) encounter.Option {
+// statusesGameLine is a plain line of the cook's that gives statusID, by id
+// (the site lists its words once), to the speaker.
+func statusesGameLine(id, statusID string) encounter.Option {
 	return encounter.Option{
 		ID: id, Say: "Can I help?",
 		Success: []encounter.Answer{{Weight: 1, Say: "Here, have some."}},
 		Grants: []encounter.RowGrant{{Row: 0, Consequence: encounter.Consequence{
-			ApplyStatus: &encounter.StatusGrant{ID: statusID, Status: json.RawMessage(doc), To: "speaker"},
+			ApplyStatus: &encounter.StatusGrant{ID: statusID, To: "speaker"},
 		}}},
 	}
 }
@@ -122,7 +125,7 @@ func (s *StatusesGameSuite) compiled(sc scene) *dungeonspec.Compiled {
 	for _, seat := range sc.Party {
 		seats = append(seats, dungeonspec.Seat{At: seat.At})
 	}
-	return &dungeonspec.Compiled{Field: sc.Field, PartyStart: seats, Monsters: sc.Monsters, Endings: sc.Endings}
+	return &dungeonspec.Compiled{Field: sc.Field, PartyStart: seats, Monsters: sc.Monsters, Endings: sc.Endings, Statuses: sc.Statuses}
 }
 
 // saved is the run's session record as the store holds it.

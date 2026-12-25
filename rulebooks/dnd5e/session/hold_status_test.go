@@ -59,8 +59,8 @@ func (s *HoldStatusSuite) SetupTest() {
 	// A bear's hit points, so the swing that starts the fight does not end it.
 	cook := monsterAt("cook", refs.Monsters.BrownBear().String(), 0, 0)
 	cook.Faction = "kitchen"
-	cook.Options = []encounter.Option{cookLine("hold", "held", heldStatus), cookLine("snare", "snared", snaredStatus),
-		cookLineUntil("hold-3", "held", heldStatus, 3), cookChat()}
+	cook.Options = []encounter.Option{cookLine("hold", "held"), cookLine("snare", "snared"),
+		cookLineUntil("hold-3", "held", 3), cookChat()}
 	sc := ambushWorld(cook)
 	sc.Monsters[0].ID, sc.Monsters[0].MemberID = "a-goblin", "a-goblin"
 	sc.Field.Factions = []encounter.FactionInput{{ID: "kitchen", Mind: "cook"}}
@@ -250,8 +250,8 @@ func (s *HoldStatusSuite) TestLeavingTheRunEndsTheHold() {
 }
 
 // cookLineUntil is [cookLine] whose giving is for a number of rounds.
-func cookLineUntil(id, statusID, status string, rounds int) encounter.Option {
-	o := cookLine(id, statusID, status)
+func cookLineUntil(id, statusID string, rounds int) encounter.Option {
+	o := cookLine(id, statusID)
 	o.Grants[0].Consequence.ApplyStatus.Until = &encounter.StatusUntil{Rounds: rounds}
 	return o
 }

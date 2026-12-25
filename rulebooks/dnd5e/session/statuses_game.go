@@ -4,10 +4,10 @@
 package session
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -109,28 +109,18 @@ func (s *writeScope) forgetGame() {
 }
 
 // siteAuthored is every status block the site writes, each where it is
-// written: a line's or a state's grant at `statuses.<id>`, a table game's
-// giving at `games.<game>.<id>`, a custom item's grant at `items.<item>`.
-// These are the world's ([status.CheckAuthored] checks them together;
-// [RunWorldStatuses] gathers them), each under its own id. A rulebook
-// giving (no block) is not authored and is left out.
+// written: a status the site lists, once, at `statuses.<id>`
+// ([dungeonspec.Compiled].Statuses: what a line, a state, a table game or a
+// place names by id), and a custom item's at `items.<item>`. These are the
+// world's ([status.CheckAuthored] checks them together; [RunWorldStatuses]
+// gathers them), each under its own id; the run saves none of them.
 func siteAuthored(dungeon *dungeonspec.Compiled) []status.Authored {
 	if dungeon == nil {
 		return nil
 	}
 	var out []status.Authored
-	grants := siteStatusGrants(dungeon)
-	for _, id := range sortedGrantIDs(grants) {
-		if len(bytes.TrimSpace(grants[id].Status)) == 0 {
-			continue
-		}
-		out = append(out, status.Authored{ID: id, Status: grants[id].Status, At: "statuses." + id})
-	}
-	for game, given := range gameStatusGivings(dungeon.GameTables) {
-		if len(bytes.TrimSpace(given.Block)) == 0 {
-			continue
-		}
-		out = append(out, status.Authored{ID: given.Status, Status: given.Block, At: "games." + game + "." + given.Status})
+	for _, id := range slices.Sorted(maps.Keys(dungeon.Statuses)) {
+		out = append(out, status.Authored{ID: id, Status: dungeon.Statuses[id], At: "statuses." + id})
 	}
 	out = append(out, siteItemsAuthored(dungeon)...)
 	return out

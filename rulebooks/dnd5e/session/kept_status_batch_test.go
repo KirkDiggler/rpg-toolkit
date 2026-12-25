@@ -31,9 +31,9 @@ func keptReviewBatch(t *testing.T, remake bool) keptRun {
 		first := *cook.Options[0].Grants[0].Consequence.ApplyStatus
 		second := first
 		second.ID, second.To = "second", "the_gone"
-		second.Status = json.RawMessage(strings.Replace(definition, "Held", "Second", 1))
+		sc.Statuses["second"] = json.RawMessage(strings.Replace(definition, "Held", "Second", 1))
 		if remake {
-			second.Status = json.RawMessage(strings.Replace(heldStatus, "Held", "Second", 1))
+			sc.Statuses["second"] = json.RawMessage(strings.Replace(heldStatus, "Held", "Second", 1))
 		}
 		wake := encounter.Option{ID: "batch", Say: "It is time.", Success: []encounter.Answer{{Weight: 1, Say: "Take what I give you."}},
 			Grants: []encounter.RowGrant{{Row: 0, Consequence: encounter.Consequence{Recognize: &encounter.Recognition{

@@ -59,7 +59,7 @@ func launchKeptRunWith(t *testing.T, driver session.TurnDriver, definition, rece
 	sc.Monsters = sc.Monsters[:1]
 	line := receiverLine("hold", receiver)
 	grant := line.Grants[0].Consequence.ApplyStatus
-	grant.Status = json.RawMessage(definition)
+	sc.Statuses = map[string]json.RawMessage{"held": json.RawMessage(definition)}
 	if rounds > 0 {
 		grant.Until = &encounter.StatusUntil{Rounds: rounds}
 	}
@@ -422,8 +422,9 @@ func TestKeptGivingStateDoesNotSplitAPartyAcrossAnEarlierGrant(t *testing.T) {
 	s := launchKeptRun(t, keptDamaged, "party_in_sight", 0, func(sc *scene) {
 		cook := &sc.Monsters[0]
 		partyGrant := *cook.Options[0].Grants[0].Consequence.ApplyStatus
-		otherGrant := encounter.StatusGrant{ID: "ordinary", To: "the_one_named", Status: json.RawMessage(
-			`{"name":"Ordinary","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`)}
+		otherGrant := encounter.StatusGrant{ID: "ordinary", To: "the_one_named"}
+		sc.Statuses["ordinary"] = json.RawMessage(
+			`{"name":"Ordinary","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`)
 		cook.Options[0].Grants[0].Consequence = encounter.Consequence{Recognize: &encounter.Recognition{
 			Topic: "ready", Holder: encounter.RecognitionSpokenTo, About: encounter.RecognitionSpeaker,
 		}}

@@ -34,7 +34,7 @@ func speechOfferScene(t *testing.T, actor *character.Data, fight bool, prop *enc
 	cook.Faction = "kitchen"
 	cook.Options = []encounter.Option{
 		{ID: "chat", Say: "Lovely weather."},
-		cookLine("silence", "silence", silenceStatus), cookLine("sleep", "asleep", asleepStatus),
+		cookLine("silence", "silence"), cookLine("sleep", "asleep"),
 	}
 	world := scene{
 		Field: encounter.FieldInput{

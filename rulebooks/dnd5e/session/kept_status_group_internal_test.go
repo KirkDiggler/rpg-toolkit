@@ -16,13 +16,14 @@ import (
 )
 
 func TestKeptReviewRepeatingDueReceiverStartsANewGiving(t *testing.T) {
-	grant := encounter.StatusGrant{ID: "held", To: "party_in_sight", Status: json.RawMessage(
-		`{"name":"Held","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`)}
+	// Held is kept by its giver, as the game's words for it say.
+	grant := encounter.StatusGrant{ID: "held", To: "party_in_sight"}
+	kept := func(id string) bool { return id == "held" }
 	var due []encounter.DueStatus
 	for _, member := range []encounter.MemberID{"alice", "bob", "bob", "carol"} {
 		due = append(due, encounter.DueStatus{By: "cook", State: "giving", Status: encounter.GrantedStatus{Member: member, Grant: grant}})
 	}
-	require.Equal(t, [][]encounter.DueStatus{due[:2], due[2:]}, dueGroups(due))
+	require.Equal(t, [][]encounter.DueStatus{due[:2], due[2:]}, dueGroups(due, kept))
 }
 
 func TestKeptReviewSheetlessGiverPreservesFirstRulesRefusal(t *testing.T) {
@@ -37,10 +38,10 @@ func TestKeptReviewSheetlessGiverPreservesFirstRulesRefusal(t *testing.T) {
 				chars.byID["alice"].DeathSaveState = &saves.DeathSaveState{Dead: true, Failures: 3}
 			}
 			g := heldGrant("alice")
-			g.Grant.Status = json.RawMessage(`{"name":"Held","kept_by":"giver","changes":[{"advantage":"saves"}],` +
+			held := json.RawMessage(`{"name":"Held","kept_by":"giver","changes":[{"advantage":"saves"}],` +
 				`"maintenance":[{"ends_on":"run"}],"when_given":[{"heal":2}],"again":"refused"}`)
 			// This Held is the world's, as a site writing it makes it.
-			mgr.worldStatuses = fixedWorldStatuses{"sess": {"held": g.Grant.Status}}
+			mgr.worldStatuses = fixedWorldStatuses{"sess": {"held": held}}
 			scope.forgetGame()
 			roster, err := scope.enc.Members()
 			require.NoError(t, err)

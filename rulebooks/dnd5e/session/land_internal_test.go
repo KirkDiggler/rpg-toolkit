@@ -209,7 +209,7 @@ func (s *LandSuite) TestScaleInBatchCannotWriteBackAnEndedBenefit() {
 	s.scope.forgetGame()
 	byKeeper := encounter.StatusOrigin{Kind: encounter.StatusOriginMember, ID: keeper}
 	grant := encounter.GrantedStatus{Member: receiver, Grant: encounter.StatusGrant{
-		ID: "drunk", Until: &encounter.StatusUntil{Rounds: 1}, Status: drunk,
+		ID: "drunk", Until: &encounter.StatusUntil{Rounds: 1},
 	}, From: byKeeper}
 	s.Require().NoError(s.mgr.giveStatuses(ctx, s.scope, keeper, []encounter.GrantedStatus{grant}))
 	holdings := func() map[string]string {
@@ -227,8 +227,8 @@ func (s *LandSuite) TestScaleInBatchCannotWriteBackAnEndedBenefit() {
 	}
 	s.Require().Contains(holdings(), "drunk")
 	batch := []encounter.GrantedStatus{
-		{Member: keeper, Grant: encounter.StatusGrant{ID: "coffee", Status: coffee, Until: &encounter.StatusUntil{Rounds: 1}}, From: byKeeper},
-		{Member: receiver, Grant: encounter.StatusGrant{ID: "second", Status: second}, From: byKeeper},
+		{Member: keeper, Grant: encounter.StatusGrant{ID: "coffee", Until: &encounter.StatusUntil{Rounds: 1}}, From: byKeeper},
+		{Member: receiver, Grant: encounter.StatusGrant{ID: "second"}, From: byKeeper},
 	}
 	s.Require().NoError(s.mgr.giveStatuses(ctx, s.scope, keeper, batch))
 	s.Equal(map[string]string{"second": keeper}, holdings(), "the next grant cannot resurrect the expired benefit")

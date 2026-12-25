@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
@@ -143,23 +142,18 @@ func (s *tableStatuses) failure() error {
 	return s.fault
 }
 
-// declared is the status a site declares under that name: the grant of the one
-// any line, thing or creature state of the run's world gives, read from the
-// encounter the verb works on, with no time of its own (a status given by a
-// game lasts until its own end) and no receiver (the member is the game's).
+// declared is the status a table may give under that name: one the verb's
+// game has (the rulebook's or the world list's, where a site's listed
+// statuses are registered at launch), with no time of its own (a status
+// given by a game lasts until its own end) and no receiver (the member is
+// the game's). A grant carries the id alone; the game owns the words. A game
+// that cannot be built declares nothing.
 func (s *tableStatuses) declared(name string) (encounter.StatusGrant, bool) {
-	var found encounter.StatusGrant
-	var ok bool
-	walkValue(reflect.ValueOf(s.scope.enc.ToData()), reflect.TypeOf(encounter.StatusGrant{}), func(v reflect.Value) {
-		if grant := v.Interface().(encounter.StatusGrant); !ok && grant.ID == name {
-			found, ok = grant, true
-		}
-	})
-	if ok {
-		found.Until, found.To = nil, ""
+	game, err := s.scope.game()
+	if err != nil || game == nil || !game.Has(name) {
+		return encounter.StatusGrant{}, false
 	}
-
-	return found, ok
+	return encounter.StatusGrant{ID: name}, true
 }
 
 // apply gives what the verb asked, once it has returned nil, each as a line's

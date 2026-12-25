@@ -56,11 +56,11 @@ func noticeGuard(col, row int) dungeonspec.MonsterPlacement {
 	g := monsterAt("guard", refs.Monsters.Goblin().String(), col, row)
 	g.Faction = string(noticeFaction)
 	g.Behaviors = nil
-	dullGuard := cookLineUntil("dull-guard", "unnoticing", unnoticingStatus, 2)
+	dullGuard := cookLineUntil("dull-guard", "unnoticing", 2)
 	dullGuard.Grants[0].Consequence.ApplyStatus.To = "spoken_to"
 	g.Options = []encounter.Option{
 		dullGuard,
-		cookLineUntil("dull-me", "unnoticing", unnoticingStatus, 2),
+		cookLineUntil("dull-me", "unnoticing", 2),
 		{ID: "chat", Say: "News from the road."},
 	}
 	return g

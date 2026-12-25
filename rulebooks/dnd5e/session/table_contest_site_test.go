@@ -127,11 +127,11 @@ func TestAFailedDrinkGivesTheStatusTheSiteGivesWithNoDialogueLine(t *testing.T) 
 func TestTheGivenStatusIsStillGivenAfterAReload(t *testing.T) {
 	s := contestScene(t, contestSite("tipsy", tipsyBlock))
 	s.reload()
-	enc, err := s.mgr.LoadWorldForTest(context.Background(), "sess")
+	// The run carries no status: the world list holds the one its two
+	// tables' game names, the run being its own world.
+	list, err := session.RunWorldStatuses(s.sess).GetWorldStatuses(context.Background(), "sess")
 	require.NoError(t, err)
-	statuses := enc.ToData().GameStatuses
-	require.Len(t, statuses, 1, "the run carries the one status its two tables' game gives, once")
-	require.Equal(t, "tipsy", statuses[0].ID)
+	require.Contains(t, list, "tipsy", "the world list holds the status the game gives")
 
 	_, err = s.play("alice", contestMove, 1)
 	require.NoError(t, err)

@@ -28,6 +28,9 @@ type scene struct {
 	Party    []sceneSeat
 	Monsters []dungeonspec.MonsterPlacement
 	Endings  []encounter.EndingInput
+	// Statuses are the statuses the site lists, by id, as the author wrote
+	// each ([dungeonspec.Compiled].Statuses): what a line names by id.
+	Statuses map[string]json.RawMessage
 }
 
 // sceneSeat is one party member and the authored cell they start on.
@@ -65,7 +68,7 @@ func launchScene(t *testing.T, m *Manager, sc scene) *LaunchOutput {
 	out, err := m.Launch(context.Background(), &LaunchInput{
 		Session: "sess",
 		Dungeon: &dungeonspec.Compiled{
-			Field: sc.Field, PartyStart: seats, Monsters: sc.Monsters, Endings: endings,
+			Field: sc.Field, PartyStart: seats, Monsters: sc.Monsters, Endings: endings, Statuses: sc.Statuses,
 		},
 		Party: party,
 	})

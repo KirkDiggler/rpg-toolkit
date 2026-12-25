@@ -75,8 +75,10 @@ func (s *SiteStatusesLiveSuite) SetupTest() {
 func (s *SiteStatusesLiveSuite) launch() {
 	cook := monsterAt("cook", refs.Monsters.Goblin().String(), 4, 0)
 	cook.Faction = "kitchen"
+	listed := map[string]json.RawMessage{}
 	for id, doc := range siteLiveStatuses {
-		line := statusesGameLine("give-"+id, id, doc)
+		listed[id] = json.RawMessage(doc)
+		line := statusesGameLine("give-"+id, id)
 		if id == "quick" {
 			line.Grants[0].Consequence.ApplyStatus.Until = &encounter.StatusUntil{Rounds: siteLiveRounds}
 		}
@@ -91,6 +93,7 @@ func (s *SiteStatusesLiveSuite) launch() {
 		Endings:  []encounter.EndingInput{{Key: "withdraw", Trigger: encounter.TriggerExternal{}}},
 		Party:    []sceneSeat{seatAt("alice", 2, 0), seatAt("bob", 3, 1)},
 		Monsters: []dungeonspec.MonsterPlacement{cook},
+		Statuses: listed,
 	})
 }
 
@@ -192,7 +195,7 @@ func (s *SiteStatusesLiveSuite) TestASiteStatusGivenTwiceFollowsItsAgain() {
 func (s *SiteStatusesLiveSuite) ask(id string) askedStatus {
 	scope, err := s.mgr.openForChange(s.ctx, "speak", "sess")
 	s.Require().NoError(err)
-	g := encounter.GrantedStatus{Member: "alice", Grant: encounter.StatusGrant{ID: id, Status: json.RawMessage(siteLiveStatuses[id])},
+	g := encounter.GrantedStatus{Member: "alice", Grant: encounter.StatusGrant{ID: id},
 		From: encounter.StatusOrigin{Kind: encounter.StatusOriginMember, ID: "cook"}}
 	roster, err := scope.enc.Members()
 	s.Require().NoError(err)

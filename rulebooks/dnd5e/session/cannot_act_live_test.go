@@ -40,10 +40,10 @@ func (s *CannotActLiveSuite) SetupTest() {
 // warmed creature that still acts is the proof its sheet was handed the
 // session's game, by session's loader and by the courier's alike.
 func (s *CannotActLiveSuite) launch(driver session.TurnDriver) *sleepScene {
-	warmGuard := cookLine("warm-guard", "warmed-up", warmedUp)
+	warmGuard := cookLine("warm-guard", "warmed-up")
 	warmGuard.Grants[0].Consequence.ApplyStatus.To = "spoken_to"
 	scene := launchSleepScene(s.T(), armedFighter("alice"), true, driver,
-		cookLine("warm", "warmed-up", warmedUp), warmGuard)
+		cookLine("warm", "warmed-up"), warmGuard)
 	return scene
 }
 

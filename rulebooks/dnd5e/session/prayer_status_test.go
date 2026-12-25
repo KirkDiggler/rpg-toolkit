@@ -81,7 +81,7 @@ func (s *PrayerStatusSuite) SetupTest() {
 	priest := monsterAt("priest", refs.Monsters.Goblin().String(), 0, 0)
 	priest.Faction = "chapel"
 	priest.Options = []encounter.Option{
-		cookLine("pray", "prayed", prayed),
+		cookLine("pray", "prayed"),
 		{
 			ID: "ask", Say: "Will you vouch for us?",
 			Check:   []encounter.CheckApproach{{Ability: "persuasion", DC: 12}},

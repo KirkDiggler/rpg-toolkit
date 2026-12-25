@@ -4,7 +4,6 @@
 package session
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -734,7 +733,7 @@ func keptReceivers(granted []encounter.GrantedStatus) []encounter.GrantedStatus 
 }
 
 func sameStatusGrant(a, b encounter.StatusGrant) bool {
-	if a.ID != b.ID || a.To != b.To || !bytes.Equal(a.Status, b.Status) {
+	if a.ID != b.ID || a.To != b.To {
 		return false
 	}
 	if a.Until == nil || b.Until == nil {
@@ -977,11 +976,12 @@ func statusGivingOf(definition *combatActions.Definition) *combatActions.StatusG
 }
 
 // thingStatusGrant is what a thing's status giving says to give, in the words a
-// line's giving is made of: the status's id and block, and the rounds it lasts
-// (none: no count of its own), to the member who used the thing. The same
-// [encounter.GrantedStatus] a line's row lands as.
-func thingStatusGrant(member encounter.MemberID, id string, defined json.RawMessage, rounds int) encounter.GrantedStatus {
-	grant := encounter.StatusGrant{ID: id, Status: defined}
+// line's giving is made of: the status's id, which the game's world list owns
+// the words of, and the rounds it lasts (none: no count of its own), to the
+// member who used the thing. The same [encounter.GrantedStatus] a line's row
+// lands as.
+func thingStatusGrant(member encounter.MemberID, id string, rounds int) encounter.GrantedStatus {
+	grant := encounter.StatusGrant{ID: id}
 	if rounds > 0 {
 		grant.Until = &encounter.StatusUntil{Rounds: rounds}
 	}
@@ -1023,7 +1023,7 @@ func (m *Manager) refuseThingStatusAhead(
 			return nil
 		}
 	}
-	g := thingStatusGrant(member, giving.ID, giving.Defined, giving.Rounds)
+	g := thingStatusGrant(member, giving.ID, giving.Rounds)
 	asked, refusal, err := m.askStatus(ctx, scope, string(member), roster, g, statusFromThing, from)
 	if err != nil {
 		return err
@@ -1137,7 +1137,12 @@ func (m *Manager) giveDueStatuses(ctx context.Context, scope *writeScope) (bool,
 		if len(due) == 0 {
 			return gave, nil
 		}
-		for _, group := range dueGroups(due) {
+		game, err := scope.game()
+		if err != nil {
+			return gave, err
+		}
+		kept := func(id string) bool { _, kept := game.KeptRecordOf(id); return kept }
+		for _, group := range dueGroups(due, kept) {
 			granted := make([]encounter.GrantedStatus, len(group))
 			for i, d := range group {
 				granted[i] = d.Status
@@ -1158,10 +1163,14 @@ func (m *Manager) giveDueStatuses(ctx context.Context, scope *writeScope) (bool,
 // against the sheets preceding groups landed. For a kept grant, first take
 // the whole adjacent party so an overlap with a different earlier grant
 // cuts between givings, never inside a kept party.
-func dueGroups(due []encounter.DueStatus) [][]encounter.DueStatus {
+//
+// kept says whether the game's status of an id is kept by its giver
+// ([status.Game.KeptRecordOf]): a grant carries only the id, and the game
+// owns the words.
+func dueGroups(due []encounter.DueStatus, kept func(id string) bool) [][]encounter.DueStatus {
 	var groups [][]encounter.DueStatus
 	for len(due) != 0 {
-		unit := dueUnit(due)
+		unit := dueUnit(due, kept)
 		due = due[len(unit):]
 		last := len(groups) - 1
 		if last >= 0 && groups[last][0].By == unit[0].By && groups[last][0].State == unit[0].State &&
@@ -1174,14 +1183,13 @@ func dueGroups(due []encounter.DueStatus) [][]encounter.DueStatus {
 	return groups
 }
 
-func dueUnit(due []encounter.DueStatus) []encounter.DueStatus {
+func dueUnit(due []encounter.DueStatus, kept func(id string) bool) []encounter.DueStatus {
 	first := due[0]
 	if len(due) == 1 || due[1].By != first.By || due[1].State != first.State ||
 		!sameStatusGrant(first.Status.Grant, due[1].Status.Grant) {
 		return due[:1]
 	}
-	shape, err := status.CompileStatus(&status.CompileInput{ID: first.Status.Grant.ID, Status: first.Status.Grant.Status})
-	if err != nil || shape.KeeperID == "" {
+	if !kept(first.Status.Grant.ID) {
 		return due[:1]
 	}
 	seen := map[encounter.MemberID]bool{first.Status.Member: true}
@@ -1335,10 +1343,11 @@ type CoinsRefusal struct {
 // and what the whole game's rules refuse are each one [StatusRefusal]. A
 // site's places are asked of the same game ([placeRefusals]): a place
 // holding a status the game lacks or a creature's status, and a place's
-// status given to a creature, are each one [StatusRefusal] at its path. A
-// line's or a table game's status is also compiled with the rules
-// ([status.Compile]); one the rules refuse is one [StatusRefusal], in
-// status id order. A status that compiles is then asked about the place
+// status given to a creature, are each one [StatusRefusal] at its path.
+// Every status the site lists ([dungeonspec.Compiled].Statuses, what a line,
+// a state, a table game or a place names by id) is also compiled with the
+// rules ([status.Compile]) at `statuses.<id>`; one the rules refuse is one
+// [StatusRefusal], in status id order. A status that compiles is then asked about the place
 // each of its `relocate` pieces names: one that is no region of the site
 // (the compiled field's regions) is one more [StatusRefusal] for that
 // status, `when_given[N].relocate: "<text>" is not a region of this site`,
@@ -1380,8 +1389,8 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 	}
 	asked, refused := map[string]bool{}, map[string]bool{}
 	for _, a := range authored {
-		// A line's and a table game's status, once per id: a custom item's
-		// is the item's to check ([magicitems.Compile]).
+		// A status the site lists, once per id: a custom item's is the
+		// item's to check ([magicitems.Compile]).
 		if strings.HasPrefix(a.At, "items.") || asked[a.ID] {
 			continue
 		}

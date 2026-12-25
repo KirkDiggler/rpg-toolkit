@@ -580,7 +580,6 @@ func launchWorld(
 		return nil, nil, err
 	}
 	enc, err := encounter.NewEncounter(&encounter.SetupInput{
-		GameStatuses: gameStatusesOf(dungeon.GameTables),
 		Senders:      senders,
 		Key:          key,
 		Content:      content,
@@ -730,25 +729,8 @@ func gameOf(table dungeonspec.CompiledGameTable) (tableplay.Game, error) {
 	return built, nil
 }
 
-// gameStatusesOf is the statuses the site's games give, each once in the order
-// first met: the run carries them so the one walk that finds a row's status finds
-// them ([encounter.SetupInput.GameStatuses]). Two tables playing one game give one.
-func gameStatusesOf(tables []dungeonspec.CompiledGameTable) []encounter.StatusGrant {
-	var out []encounter.StatusGrant
-	seen := map[string]bool{}
-	for _, given := range gameStatusGivings(tables) {
-		if seen[given.Status] {
-			continue
-		}
-		seen[given.Status] = true
-		out = append(out, encounter.StatusGrant{ID: given.Status, Status: slices.Clone(given.Block)})
-	}
-
-	return out
-}
-
 // gameStatusGivings walks each written game's effects once, even when several
-// tables play the same game. Unlike gameStatusesOf, it preserves the giver.
+// tables play the same game, naming the giver of each.
 func gameStatusGivings(tables []dungeonspec.CompiledGameTable) iter.Seq2[string, *dungeonspec.CompiledGive] {
 	return func(yield func(string, *dungeonspec.CompiledGive) bool) {
 		seen := map[string]bool{}

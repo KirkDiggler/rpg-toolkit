@@ -66,10 +66,10 @@ func launchSleepScene(
 	world.Party = append(world.Party, seatAt("cleric", 4, 1))
 	cook := monsterAt("cook", refs.Monsters.BrownBear().String(), 4, 0)
 	cook.Faction = "kitchen"
-	sleepGuard := cookLineUntil("sleep-guard", "guard-asleep", asleepStatus, 2)
+	sleepGuard := cookLineUntil("sleep-guard", "guard-asleep", 2)
 	sleepGuard.Grants[0].Consequence.ApplyStatus.To = "spoken_to"
-	cook.Options = []encounter.Option{{ID: "chat", Say: "Lovely weather."}, cookLineUntil("sleep", "asleep", asleepStatus, 2),
-		cookLine("still", "act-only", actOnlyStatus), sleepGuard,
+	cook.Options = []encounter.Option{{ID: "chat", Say: "Lovely weather."}, cookLineUntil("sleep", "asleep", 2),
+		cookLine("still", "act-only"), sleepGuard,
 		{ID: "checked", Say: "May I pass?", Check: []encounter.CheckApproach{{Ability: "cha", DC: 1}},
 			Success: []encounter.Answer{{Weight: 1, Say: "Go ahead."}}},
 	}

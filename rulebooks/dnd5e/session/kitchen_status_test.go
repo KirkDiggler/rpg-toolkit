@@ -44,13 +44,14 @@ type KitchenStatusSuite struct {
 
 func TestKitchenStatusSuite(t *testing.T) { suite.Run(t, new(KitchenStatusSuite)) }
 
-// cookLine is a plain line (no check) whose one answer gives a status.
-func cookLine(id, statusID, status string) encounter.Option {
+// cookLine is a plain line (no check) whose one answer gives a status, by
+// id: the site lists its words ([fixtureStatusWords]).
+func cookLine(id, statusID string) encounter.Option {
 	return encounter.Option{
 		ID: id, Say: "Can I help?",
 		Success: []encounter.Answer{{Weight: 1, Say: "Here, have some."}},
 		Grants: []encounter.RowGrant{{Row: 0, Consequence: encounter.Consequence{
-			ApplyStatus: &encounter.StatusGrant{ID: statusID, Status: json.RawMessage(status), To: "speaker"},
+			ApplyStatus: &encounter.StatusGrant{ID: statusID, To: "speaker"},
 		}}},
 	}
 }
@@ -68,7 +69,7 @@ func (s *KitchenStatusSuite) SetupTest() {
 
 	cook := monsterAt("cook", refs.Monsters.Goblin().String(), 0, 0)
 	cook.Faction = "kitchen"
-	cook.Options = []encounter.Option{cookLine("warm", "warmed-up", warmedUp), cookLine("feast", "feasted", feasted)}
+	cook.Options = []encounter.Option{cookLine("warm", "warmed-up"), cookLine("feast", "feasted")}
 	sc := ambushWorld(cook)
 	sc.Monsters[0].ID, sc.Monsters[0].MemberID = "a-goblin", "a-goblin"
 	sc.Field.Factions = []encounter.FactionInput{{ID: "kitchen"}}

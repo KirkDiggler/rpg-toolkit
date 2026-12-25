@@ -35,7 +35,7 @@ func receiverLine(id, to string) encounter.Option {
 		ID: id, Say: "Let us through.",
 		Success: []encounter.Answer{{Weight: 1, Say: "Stay right there, all of you."}},
 		Grants: []encounter.RowGrant{{Row: 0, Consequence: encounter.Consequence{
-			ApplyStatus: &encounter.StatusGrant{ID: "held", Status: json.RawMessage(heldStatus), To: to},
+			ApplyStatus: &encounter.StatusGrant{ID: "held", To: to},
 		}}},
 	}
 }

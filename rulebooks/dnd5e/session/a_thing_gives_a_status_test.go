@@ -432,8 +432,9 @@ func TestAWornCloakGivesTheStatusForABonusActionAndASecondUseIsRefusedForTheBonu
 }
 
 // Test 10. A site whose thing names a status the status compiler refuses does
-// not load, and the sentence names the thing. The status is one only the quick
-// tonic gives, so no line's status is refused first.
+// not load, and the sentence names where the site lists that status: the
+// thing names it by id, and its words are the list's. The status is one only
+// the quick tonic gives, so no line's status is refused first.
 func TestASiteWhoseThingNamesAStatusTheCompilerRefusesDoesNotLoad(t *testing.T) {
 	raw, err := os.ReadFile(statusSitePath)
 	require.NoError(t, err)
@@ -454,6 +455,6 @@ func TestASiteWhoseThingNamesAStatusTheCompilerRefusesDoesNotLoad(t *testing.T) 
 	require.Error(t, err, "the site does not launch")
 	t.Logf("refused with: %v", err)
 	require.ErrorIs(t, err, session.ErrUnknownContent)
-	require.Contains(t, err.Error(), "quick-tonic", "the sentence names the thing")
+	require.Contains(t, err.Error(), "statuses.ox-strength", "the sentence names where the site lists the status the thing gives")
 	require.Contains(t, err.Error(), "brawn", "and the rules' word for what is wrong")
 }

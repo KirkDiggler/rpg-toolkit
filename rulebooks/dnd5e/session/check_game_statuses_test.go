@@ -102,13 +102,13 @@ func TestAWrittenGamesStatusIsCheckedAtSaveAndLaunch(t *testing.T) {
 	require.Empty(t, checked.Refusals, "positive first: a good status the game gives is refused by nothing")
 	require.NoError(t, launchRefusal(t, good), "and launches")
 
-	refusedAtSaveAndLaunch(t, writtenContestPairs(misspelledTipsy), "games.ladys-favor.tipsy", "ends_onn")
+	refusedAtSaveAndLaunch(t, writtenContestPairs(misspelledTipsy), "statuses.tipsy", "ends_onn")
 }
 
 // turns_halve_when_given is an example of a held-back word; when it is released the example
 // moves to another word on status.HeldBackWords().
 func TestAWrittenGamesHeldBackWordIsRefusedAsEveryOtherStatusIs(t *testing.T) {
-	refusedAtSaveAndLaunch(t, writtenContestPairs(heldBackTipsy), "games.ladys-favor.tipsy",
+	refusedAtSaveAndLaunch(t, writtenContestPairs(heldBackTipsy), "statuses.tipsy",
 		`"turns_halve_when_given" is built in the rules and not yet released to sites`)
 }
 

@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
 
 // writtenContestBody is the contest as the spelling page writes it (section 5),
@@ -40,8 +42,8 @@ const writtenContestBody = `    name: The site's own contest (placeholder)
 
 // A STATUS ONLY A WRITTEN GAME GIVES is found by the run and given on a failed
 // drink: nothing but the game's own effect names it (no line, no `gives:`). The
-// mutant that skips `on[].give.block` in gameStatusesOf leaves the run with no
-// status to find, and the failed drink gives nothing.
+// site lists it once; a launch that left it off the world list leaves the run
+// with no status to find, and the failed drink gives nothing.
 func TestAFailedDrinkOfAWrittenContestGivesTheStatusOnlyTheGameGives(t *testing.T) {
 	pairs := []string{
 		"games:\n  ladys-favor:", tipsyBlock + "games:\n  ladys-favor:",
@@ -55,11 +57,11 @@ func TestAFailedDrinkOfAWrittenContestGivesTheStatusOnlyTheGameGives(t *testing.
 	s := contestScene(t, pairs)
 	require.Equal(t, 0, s.holdsStatus("alice", tipsyName), "alice holds nothing before the drink")
 
-	enc, err := s.mgr.LoadWorldForTest(context.Background(), "sess")
+	// The site lists it once; the world list holds it, the run being its
+	// own world.
+	list, err := session.RunWorldStatuses(s.sess).GetWorldStatuses(context.Background(), "sess")
 	require.NoError(t, err)
-	statuses := enc.ToData().GameStatuses
-	require.Len(t, statuses, 1, "the run carries the one status the written game gives")
-	require.Equal(t, "tipsy", statuses[0].ID)
+	require.Contains(t, list, "tipsy", "the world list holds the status only the written game gives")
 
 	_, err = s.play("alice", contestMove, 1)
 	require.NoError(t, err)

@@ -49,6 +49,57 @@ type scene struct {
 	// (and [session.EndingBossDown]) itself, so a scene that lists it is read
 	// as having listed it once.
 	Endings []encounter.EndingInput
+	// Statuses are the statuses the site lists, by id, as the author wrote
+	// each ([dungeonspec.Compiled].Statuses). A status a line or a state
+	// gives that the scene does not list is listed in the fixtures' words
+	// ([fixtureStatusWords]), as a site writing that line lists it.
+	Statuses map[string]json.RawMessage
+}
+
+// fixtureStatusWords are the statuses the fixtures' lines give, by id, in
+// the words the site lists each: one id, one block, whatever line names it.
+var fixtureStatusWords = map[string]string{
+	"held": heldStatus, "snared": snaredStatus, "warmed-up": warmedUp, "feasted": feasted,
+	"asleep": asleepStatus, "guard-asleep": asleepStatus, "act-only": actOnlyStatus,
+	"silence": silenceStatus, "unnoticing": unnoticingStatus, "prayed": prayed,
+}
+
+// sceneStatuses is what the site lists: the scene's own, and each status a
+// monster's line or state gives that the scene leaves to the fixtures'
+// words. Nil when nothing is listed.
+func sceneStatuses(sc scene) map[string]json.RawMessage {
+	listed := map[string]json.RawMessage{}
+	for id, doc := range sc.Statuses {
+		listed[id] = doc
+	}
+	give := func(c encounter.Consequence) {
+		if c.ApplyStatus == nil {
+			return
+		}
+		id := c.ApplyStatus.ID
+		if _, ok := listed[id]; ok {
+			return
+		}
+		if doc, ok := fixtureStatusWords[id]; ok {
+			listed[id] = json.RawMessage(doc)
+		}
+	}
+	for _, monster := range sc.Monsters {
+		for _, option := range monster.Options {
+			for _, grant := range option.Grants {
+				give(grant.Consequence)
+			}
+		}
+		for _, consequences := range monster.Outcomes {
+			for _, c := range consequences {
+				give(c)
+			}
+		}
+	}
+	if len(listed) == 0 {
+		return nil
+	}
+	return listed
 }
 
 // launchScene compiles nothing: it builds the dungeonspec.Compiled literal
@@ -88,6 +139,7 @@ func sceneInput(sc scene) *session.LaunchInput {
 			PartyStart: seats,
 			Monsters:   sc.Monsters,
 			Endings:    endings,
+			Statuses:   sceneStatuses(sc),
 		},
 		Party: party,
 	}

@@ -38,7 +38,7 @@ func (s *HoldStatusLiveSuite) SetupTest() {
 	s.mgr = mgr
 	cook := monsterAt("cook", refs.Monsters.BrownBear().String(), 0, 0)
 	cook.Faction = "kitchen"
-	cook.Options = []encounter.Option{cookLine("hold", "held", heldStatus)}
+	cook.Options = []encounter.Option{cookLine("hold", "held")}
 	sc := ambushWorld(cook)
 	sc.Monsters[0].ID, sc.Monsters[0].MemberID = "a-goblin", "a-goblin"
 	sc.Field.Factions = []encounter.FactionInput{{ID: "kitchen", Mind: "cook"}}

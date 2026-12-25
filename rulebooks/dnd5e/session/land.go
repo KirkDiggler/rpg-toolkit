@@ -541,7 +541,7 @@ func tellSaved(enc *encounter.Encounter, saved []resolution.SaveToTell) error {
 func (m *Manager) giveDueOf(ctx context.Context, scope *writeScope, out *resolution.Output, from status.Origin) error {
 	for _, due := range out.DueStatuses {
 		member := encounter.MemberID(due.CharacterID)
-		granted := []encounter.GrantedStatus{thingStatusGrant(member, due.ID, due.Defined, due.Rounds)}
+		granted := []encounter.GrantedStatus{thingStatusGrant(member, due.ID, due.Rounds)}
 		if _, err := m.giveStatusGroup(ctx, scope, due.CharacterID, granted, statusFromThing, from); err != nil {
 			return err
 		}
