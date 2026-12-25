@@ -1216,7 +1216,7 @@ func (m *contestMachine) Start(_ context.Context, cast *Participants) (Step, err
 	if m.in.Roller == nil {
 		return nil, fmt.Errorf("%w: a contest rolls with no roller", ErrNoRoller)
 	}
-	req := requestSave(&SaveInput{
+	return requestSave(&SaveInput{
 		SaverID:   m.in.SaverID,
 		Ability:   ability,
 		DC:        dc,
@@ -1225,11 +1225,7 @@ func (m *contestMachine) Start(_ context.Context, cast *Participants) (Step, err
 		Roller:    m.in.Roller,
 	}, func(_ context.Context, save SaveOutcome) (Step, error) {
 		return m.resolve(ability, dc, save)
-	})
-	req.onPause = func(_ context.Context, save Pause) (Step, error) {
-		return poseContest(m, ability, dc, save)
-	}
-	return req, nil
+	}), nil
 }
 
 func (m *contestMachine) saveSource() (dnd5eEvents.RollSource, error) {

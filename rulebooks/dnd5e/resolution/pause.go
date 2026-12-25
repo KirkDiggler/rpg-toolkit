@@ -214,7 +214,6 @@ type frozenHeader struct {
 // site and read back by exactly one resumer.
 const (
 	machineSequence = "sequence"
-	machineContest  = "contest"
 	machineSave     = "save"
 )
 
@@ -348,9 +347,6 @@ func resumeInner(inner []byte, in *ResumeInput, allowed ...string) (Machine, err
 	}
 	nested := *in
 	nested.Pause.Frozen = inner
-	if h.Machine == machineContest {
-		return resumeContest(h, &nested)
-	}
 	resume, ok := resumers[h.Machine]
 	if !ok {
 		return nil, fmt.Errorf("%w: no resumer for inner machine %q", ErrBadFrozen, h.Machine)
