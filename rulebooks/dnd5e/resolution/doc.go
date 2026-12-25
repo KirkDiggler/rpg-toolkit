@@ -263,15 +263,14 @@
 //   - [gamectx.WithCast] — who the participants are to each other. This
 //     package is the only one that can answer it: R3 passes everyone in, so
 //     this is the only place that holds them all. See [castView].
-//   - [gamectx.WithReactionReadiness] — which reactions each member is holding
-//     ready. Derived from the cast, which is why it is installed after it.
-//     Free reactions are readied for everybody and costed ones for nobody;
-//     [defaultReadiness] carries the ruling that says so.
 //
-// TestNoCodePathProducesARoomlessInteraction,
-// TestNoCodePathProducesACastlessInteraction and
-// TestNoCodePathProducesAReadinesslessInteraction hold all three structurally
-// rather than by example, by reading the door's source; a fourth,
+// Reaction readiness is no longer installed: its one reader was the legacy
+// opportunity-attack condition, and a reaction on the statuses path is a
+// status whose courier prices it (who can react is the status's own When).
+//
+// TestNoCodePathProducesARoomlessInteraction and
+// TestNoCodePathProducesACastlessInteraction hold both structurally rather
+// than by example, by reading the door's source; a third,
 // TestOnlyTheDoorInstallsGameContext, holds that the door is the only installer
 // and that every truth-bearing attached-behavior path reaches it.
 //
@@ -305,9 +304,7 @@
 // CharacterRegistry (character-shaped, so it could not describe a monster at
 // all), CombatantRegistry, CombatState, and combat.CombatantLookup, a sixth
 // mechanism answering the same question from another package with its own
-// context key. gamectx.ReactionReadiness stays — it has two live readers and
-// its absent value is correct on purpose, which is a different thing from an
-// installer nobody wired.
+// context key.
 //
 // The machine for a saving throw lives here rather than in the rules package
 // that owns saves, because `rulebooks/dnd5e` cannot import this module — this

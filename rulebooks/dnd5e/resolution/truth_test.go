@@ -14,8 +14,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 )
 
 // gamectxPath is the package the door is the only caller of. Matched by import
@@ -30,12 +28,11 @@ const doorFile = "truth.go"
 // TestOnlyTheDoorInstallsGameContext is the R5 pin: exactly one function
 // installs game context, and it is [installTruth].
 //
-// The three pins it sits with — TestNoCodePathProducesARoomlessInteraction,
-// TestNoCodePathProducesACastlessInteraction and
-// TestNoCodePathProducesAReadinesslessInteraction — each say that ONE fact is
+// The two pins it sits with — TestNoCodePathProducesARoomlessInteraction and
+// TestNoCodePathProducesACastlessInteraction — each say that ONE fact is
 // installed once and unconditionally. None of them can say what this one says:
 // that no SECOND installer exists, and that every path which runs attached
-// behavior reaches the door at all. Drop the call to installTruth and all three
+// behavior reaches the door at all. Drop the call to installTruth and both
 // still pass, because each of them is reading the door's own body.
 //
 // Those paths are a list now, not a single function — see [truthEntries]. The
@@ -143,8 +140,8 @@ func TestOnlyTheDoorInstallsGameContext(t *testing.T) {
 
 		requireUnconditional(t, fset, fn, calls[0],
 			"calls the door inside a condition — an attached operation that skips it "+
-				"runs with a world, a cast and a readiness map that nobody installed, "+
-				"which is every failure the three pins beside this one were written for at once")
+				"runs with a world and a cast that nobody installed, "+
+				"which is every failure the two pins beside this one were written for at once")
 	}
 
 	// And nothing ELSE reaches the door, which is what makes the list above a
@@ -346,20 +343,4 @@ func requireUnconditional(t *testing.T, fset *token.FileSet, fn *ast.FuncDecl, p
 
 		return true
 	})
-}
-
-// TestEveryFreeReactionIsReadied: every ref in conditions.FreeReactionRefs is
-// ready for every participant.
-func TestEveryFreeReactionIsReadied(t *testing.T) {
-	free := conditions.FreeReactionRefs()
-	require.NotEmpty(t, free, "precondition: the registry lists at least one free reaction")
-
-	cast := &Participants{order: []string{"hero", "wolf", "alice"}}
-	ready := defaultReadiness(cast)
-
-	for _, id := range cast.order {
-		for _, ref := range free {
-			require.True(t, ready[id][ref], "%s is ready for the free reaction %s", id, ref)
-		}
-	}
 }

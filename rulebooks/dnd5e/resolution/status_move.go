@@ -19,7 +19,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -196,7 +195,8 @@ func cannotMove(cast *Participants, holder string) error {
 
 // leftReachOf is every participant but mover, in id order, whose reach the
 // step from→to leaves (mover within one cell of it before, beyond after),
-// who is on the map, not down, and readied for the free reactions.
+// who is on the map and not down. Whether it can and will swing is its
+// opportunity_attack status's to answer when the step is heard.
 //
 // Errors: no installed room ([ErrBadWorld]); a participant whose sheet
 // cannot be read.
@@ -206,7 +206,6 @@ func leftReachOf(ctx context.Context, cast *Participants, mover string, from, to
 		return nil, fmt.Errorf("%w: movement: %w", ErrBadWorld, err)
 	}
 	grid := room.GetGrid()
-	ready := refs.Conditions.OpportunityAttack().String()
 	var out []string
 	for _, id := range cast.order {
 		if id == mover {
@@ -221,9 +220,6 @@ func leftReachOf(ctx context.Context, cast *Participants, mover string, from, to
 			return nil, err
 		}
 		if member, ok := entity.(combat.Member); ok && combat.IsDown(member) {
-			continue
-		}
-		if !gamectx.IsReactionReady(ctx, id, ready) {
 			continue
 		}
 		out = append(out, id)

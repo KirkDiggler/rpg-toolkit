@@ -542,8 +542,8 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	}
 	// INSTALL THE TRUTH, through the one door. Every ambient fact this
 	// interaction can be asked about goes in here, in one call, on the only path
-	// there is: the room the encounter compiled, the cast attachAll just loaded,
-	// and the readiness derived from that cast. What goes in, why each of them is
+	// there is: the room the encounter compiled and the cast attachAll just
+	// loaded. What goes in, why each of them is
 	// unconditional, and why the order reads the way it does are all in
 	// installTruth — this line's job is to be the only place it is called from.
 	ctx = installTruth(ctx, room, cast, enc)
