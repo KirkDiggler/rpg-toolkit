@@ -215,22 +215,32 @@ func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 	})
 	s.Require().NoError(err)
 	dueling := status.Row{
-		Who: walkFighterID, Status: "fighting_style_dueling", Title: "Dueling", State: generic.Applies, Does: "+2",
+		ID: walkFighterID + ":fighting_style_dueling#0:one blade", Who: walkFighterID,
+		Status: "fighting_style_dueling", Title: "Dueling",
+		Detail: "Adds 2 damage when you wield a melee weapon in one hand and no other weapon.",
+		State:  generic.Applies, Does: "+2", To: "to the damage it deals", Takes: status.TakesNow,
+		Why:  "The weapon is held in one hand; The other hand holds a shield; It is not an unarmed strike; It is made with a weapon; It is a melee weapon",
 		From: status.OriginOfRef(&core.Ref{Module: "dnd5e", Type: "classes", ID: "fighter"}),
 	}
 	s.Equal([]status.Row{dueling}, preview.StatusRows, "Dueling applies; opportunity_attack says nothing of a swing")
 	s.Equal([]status.Row{dueling}, preview.StatusRowsByTarget[walkSkeletonID])
 	skeletonRef := status.OriginOfRef(&core.Ref{Module: "dnd5e", Type: "monsters", ID: "skeleton"})
+	held := preview.StatusRowsHeldByTarget[walkSkeletonID]
+	s.Require().Len(held, 3, "vulnerability, immunity, and darkvision not bearing")
 	s.Equal([]status.Row{
 		{
-			Who: walkSkeletonID, Status: "vulnerability", Title: "Bludgeoning Vulnerability", State: generic.Applies, Does: "double bludgeoning damage",
-			From: skeletonRef,
+			ID: walkSkeletonID + ":vulnerability#0:vulnerable", Who: walkSkeletonID, Status: "vulnerability",
+			Title: "Bludgeoning Vulnerability", State: generic.Applies, Does: "double bludgeoning damage",
+			To: "to the damage it takes", Takes: status.TakesNow, Why: "It is bludgeoning damage", From: skeletonRef,
 		},
 		{
-			Who: walkSkeletonID, Status: "immunity", Title: "Poison Immunity", State: generic.DoesNotApply,
+			ID: walkSkeletonID + ":immunity#1:immune", Who: walkSkeletonID, Status: "immunity", Title: "Poison Immunity",
+			State: generic.DoesNotApply, To: "to the damage it takes", Takes: status.TakesNow,
 			Why: "It is bludgeoning damage", From: skeletonRef,
 		},
-	}, preview.StatusRowsHeldByTarget[walkSkeletonID], "the sighting carries what was given: the swing doubles")
+	}, held[:2], "the sighting carries what was given: the swing doubles")
+	s.Equal(walkSkeletonID+":darkvision#2:sees", held[2].ID)
+	s.Equal(status.NotBearing, held[2].State, "darkvision carries sight; a swing asks nothing of it")
 
 	s.roller.faces = []int{10, 5}
 	out, err := Resolve(s.ctx, &Input{

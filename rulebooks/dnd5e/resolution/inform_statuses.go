@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
@@ -39,7 +40,9 @@ func informOnStatuses(in *InformAttackInput) error {
 //
 // What is asked, all from what the actor knows (K1, K4):
 //   - the actor's own statuses, loaded from its sheet through Game, hear the
-//     attack ([status.Attack]) and its damage ([status.Damage]): once with no
+//     declared attack ([status.DeclaresAttack], which says what the attempt
+//     ends: Sanctuary's ward), the attack ([status.Attack]), its own d20
+//     ([status.Rolled]) and its damage ([status.Damage]): once with no
 //     target (StatusRows) and once per candidate (StatusRowsByTarget);
 //   - the candidate's statuses as the actor SAW them, each given again from
 //     Game by its id under the link it was seen with, hear being attacked
@@ -48,6 +51,12 @@ func informOnStatuses(in *InformAttackInput) error {
 //   - every other sighted creature's seen statuses hear the candidate
 //     attacked ([status.OtherAttacked]), a protector's moment
 //     (StatusRowsOthersByTarget).
+//
+// Each holder's events are one moment, read by one [status.Rows] call: a
+// row carries its ID, Detail, To, Takes and State as the root wrote them.
+// A row for an effect the moment did not ask ([status.NotBearing]: Dodging's
+// harder-to-hit on its holder's own swing) is in StatusRows alone, never in
+// StatusRowsByTarget; the seen holders' lists keep theirs.
 //
 // The facts are the facts maker's over an information frame built from
 // Observed alone; a fact the actor does not know is left out and its "when"
@@ -72,7 +81,7 @@ func informStatuses(in *InformAttackInput) (*InformAttackOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := p.actorRows("", "")
+	rows, err := p.untargetedRows()
 	if err != nil {
 		return nil, err
 	}
@@ -218,36 +227,69 @@ func (p *preview) frame(target string) (contributions.Frame, error) {
 	return framed.Frame, nil
 }
 
-// actorRows is the actor's rows against target ("" for none): its answers to
-// the attack, then to the damage with mode ("" when unknown).
-func (p *preview) actorRows(target string, mode generic.Value) ([]status.Row, error) {
-	frame, err := p.frame(target)
+// untargetedRows is the actor's rows with no target: one moment
+// ([moment]) of its answers to declares_attack, the attack, its own d20
+// ([preview.rolledEvent]) and the damage with its mode unknown. Rows for
+// what the moment did not ask ([status.NotBearing]) stay: this is the one
+// list that shows what the actor's statuses carry beyond the swing.
+//
+// Errors: an information frame that fails validation.
+func (p *preview) untargetedRows() ([]status.Row, error) {
+	frame, err := p.frame("")
 	if err != nil {
 		return nil, err
 	}
-	attack := previewAsk(p.held, p.attackerEvent(status.Attack, frame, ""))
-	damaged := previewAsk(p.held, p.attackerEvent(status.Damage, frame, mode))
-	actor := p.in.Actor.GetID()
-	rows := previewRows(actor, p.held, attack)
-	rows = append(rows, p.rolledRows(frame)...)
-	return append(rows, previewRows(actor, p.held, damaged)...), nil
+	m := newMoment(p.in.Actor.GetID(), p.held)
+	m.ask(p.attackerEvent(status.DeclaresAttack, frame, ""))
+	m.ask(p.attackerEvent(status.Attack, frame, ""))
+	m.ask(p.rolledEvent(frame))
+	m.ask(p.attackerEvent(status.Damage, frame, ""))
+	return m.rows(), nil
 }
 
-// rolledRows is the actor's answers to its own attack's d20 seen before its
+// rolledEvent is the actor's own attack's d20 as it is heard before its
 // outcome ([status.Rolled], roll_kind attack): an offer a held status makes
 // after the roll — a Bardic Inspiration die — is a later choice the attack
 // carries, so it is a row before the dice fall. The face is not known, so
 // the number roll is left out and a when that reads it depends.
-func (p *preview) rolledRows(frame contributions.Frame) []status.Row {
+func (p *preview) rolledEvent(frame contributions.Frame) generic.Event {
 	base := p.attackerEvent(status.Attack, frame, "")
 	facts := maps.Clone(base.Facts)
 	facts[status.FacetRollKind] = status.RollAttack
-	e := generic.Event{Subject: status.Rolled, Facts: facts, Numbers: base.Numbers}
-	return previewRows(p.in.Actor.GetID(), p.held, previewAsk(p.held, e))
+	return generic.Event{Subject: status.Rolled, Facts: facts, Numbers: base.Numbers}
 }
 
-// previewed is one candidate's rows: the actor's own, the candidate's seen
-// statuses', and every other sighted creature's.
+// moment is one holder's events at one preview, gathered for one
+// [status.Rows] call: each event previewed ([previewAsk]), its subject
+// asked, its answers and what it would end kept in order. Rows are read
+// once per holder, never once per event, so a status's rows are grouped
+// under it and an effect a later event asks is not shown as not bearing.
+type moment struct {
+	in status.RowsInput
+}
+
+// newMoment is an empty moment for who holding held.
+func newMoment(who string, held status.Held) *moment {
+	return &moment{in: status.RowsInput{Who: who, Held: held}}
+}
+
+// ask previews e against the moment's held statuses and keeps what it
+// said; it returns the answers, for a caller that weighs them (the mode).
+func (m *moment) ask(e generic.Event) []status.Answer {
+	said, gone := previewAsk(m.in.Held, e)
+	m.in.Asked = append(m.in.Asked, e.Subject)
+	m.in.Answers = append(m.in.Answers, said...)
+	m.in.Gone = append(m.in.Gone, gone...)
+	return said
+}
+
+// rows is the moment's rows as a preview shows them ([previewRows]).
+func (m *moment) rows() []status.Row { return previewRows(&m.in) }
+
+// previewed is one candidate's rows: the actor's own (without the rows for
+// what the moment did not ask, which the untargeted list carries), the
+// candidate's seen statuses', and every other sighted creature's, each
+// holder's read as one moment ([moment]).
 type previewed struct {
 	mine, theirs, others []status.Row
 }
@@ -278,19 +320,20 @@ func (p *preview) against(target string) (previewed, error) {
 		}
 	}
 
-	var out previewed
+	actor := p.in.Actor.GetID()
+	mine, theirs := newMoment(actor, p.held), newMoment(target, seen.held)
+	var bystanders []*moment
 	pushes := make([][]status.Answer, 0, len(asked))
 	for _, q := range asked {
-		said := previewAsk(q.held, q.event)
-		pushes = append(pushes, said)
-		rows := previewRows(q.holder, q.held, said)
 		switch q.holder {
 		case frame.Actor:
-			out.mine = append(out.mine, rows...)
+			pushes = append(pushes, mine.ask(q.event))
 		case target:
-			out.theirs = append(out.theirs, rows...)
+			pushes = append(pushes, theirs.ask(q.event))
 		default:
-			out.others = append(out.others, rows...)
+			m := newMoment(q.holder, q.held)
+			pushes = append(pushes, m.ask(q.event))
+			bystanders = append(bystanders, m)
 		}
 	}
 	mode := generic.Value("")
@@ -298,13 +341,17 @@ func (p *preview) against(target string) (previewed, error) {
 		mode = settledMode(pushes...)
 	}
 
-	actor := p.in.Actor.GetID()
-	out.mine = append(out.mine, p.rolledRows(frame)...)
-	out.mine = append(out.mine,
-		previewRows(actor, p.held, previewAsk(p.held, p.attackerEvent(status.Damage, frame, mode)))...)
-	out.theirs = append(out.theirs, seen.refused...)
+	mine.ask(p.rolledEvent(frame))
+	mine.ask(p.attackerEvent(status.Damage, frame, mode))
 	for _, e := range p.damagedEvents(frame, mode) {
-		out.theirs = append(out.theirs, previewRows(target, seen.held, previewAsk(seen.held, e))...)
+		theirs.ask(e)
+	}
+	out := previewed{
+		mine:   slices.DeleteFunc(mine.rows(), func(r status.Row) bool { return r.State == status.NotBearing }),
+		theirs: append(theirs.rows(), seen.refused...),
+	}
+	for _, m := range bystanders {
+		out.others = append(out.others, m.rows()...)
 	}
 	return out, nil
 }
@@ -495,16 +542,17 @@ func primaryDamage(attack *combatActions.AttackProfile) (damage.Damage, bool) {
 	return attack.Damage[0], true
 }
 
-// previewAsk is what held answers to e, asked and never heard: each answer's
+// previewAsk is what held answers to e, asked and never heard, and what
+// it would end ([status.Held.Preview]'s Gones): each answer's
 // dos filled with e's numbers beneath the numbers its status was given with
 // ([status.FillFor]). An applying answer whose number is missing is shown as
 // depending, with the reason; another answer whose dos do not fill keeps them
 // as written.
-func previewAsk(held status.Held, e generic.Event) []status.Answer {
+func previewAsk(held status.Held, e generic.Event) ([]status.Answer, []generic.Gone) {
 	if len(held) == 0 {
-		return nil
+		return nil, nil
 	}
-	said := held.Ask(e)
+	said, _, gone := held.Preview(e)
 	for i, a := range said {
 		st, ok := heldNamed(held, a.Status)
 		if !ok {
@@ -518,7 +566,7 @@ func previewAsk(held status.Held, e generic.Event) []status.Answer {
 			said[i].State, said[i].Why = generic.Depends, err.Error()
 		}
 	}
-	return said
+	return said, gone
 }
 
 // heldNamed is the first status in held called name: the one whose answer
@@ -559,11 +607,12 @@ func settledMode(said ...[]status.Answer) generic.Value {
 	return status.Cancel(pushes)
 }
 
-// previewRows is [status.Rows] as a preview shows them: a row that does not
+// previewRows is [status.Rows] for one holder's moment as a preview shows
+// them: a row that does not
 // apply carries no benefit text (its Does is ""), since nothing it would do
 // happens; its Why says why not.
-func previewRows(who string, held status.Held, answers []status.Answer) []status.Row {
-	rows := status.Rows(who, held, answers)
+func previewRows(in *status.RowsInput) []status.Row {
+	rows := status.Rows(in)
 	for i := range rows {
 		if rows[i].State == generic.DoesNotApply {
 			rows[i].Does = ""

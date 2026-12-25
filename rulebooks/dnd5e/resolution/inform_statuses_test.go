@@ -288,7 +288,9 @@ func (s *PreviewTestSuite) TestThePreviewEqualsTheFiring() {
 		fired[a.Status] = append(fired[a.Status], status.SayDo(a.Do))
 	}
 	previewed := map[string][]string{}
-	for _, row := range status.Rows(informRogue, p.held, previewAsk(p.held, attack)) {
+	m := newMoment(informRogue, p.held)
+	m.ask(attack)
+	for _, row := range m.rows() {
 		if row.State == generic.Applies {
 			previewed[row.Status] = append(previewed[row.Status], row.Does)
 		}
@@ -357,15 +359,18 @@ func (s *PreviewTestSuite) TestOnlySeenHoldingsAreAsked() {
 	s.NotEmpty(previewRowsOf(after.StatusRowsHeldByTarget[informGoblin1], "watchful"), "once seen, it is asked")
 }
 
-// TestRowsNameTheStatusAndItsTitle: a row says who holds the status, its id,
-// the title a player is shown and what it does; with no target the rogue's
+// TestRowsNameTheStatusAndItsTitle: a row says its own id, who holds the
+// status, its id, the title and description a player is shown, what it
+// does, to what, and that it takes effect now; with no target the rogue's
 // own statuses answer the attack and its damage, and sneak attack, which
 // reads the mode, depends.
 func (s *PreviewTestSuite) TestRowsNameTheStatusAndItsTitle() {
 	out := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, nil), s.armed())
 
 	s.Equal(status.Row{
-		Who: informRogue, Status: "blessed", Title: "Blessed", State: generic.Applies, Does: "+1d4",
+		ID: informRogue + ":blessed@bless-1:bless", Who: informRogue, Status: "blessed", Title: "Blessed",
+		Detail: "Adds 1d4 to attack rolls and saving throws. Multiple Bless effects do not add extra dice to the same roll.",
+		State:  generic.Applies, Does: "+1d4", To: "to the attack roll", Takes: status.TakesNow,
 	}, s.rowOf(out.StatusRows, "blessed"))
 	sneak := s.rowOf(out.StatusRows, "sneak_attack")
 	s.Equal("Sneak Attack", sneak.Title)
