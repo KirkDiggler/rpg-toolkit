@@ -271,8 +271,8 @@ func (c *courier) spellKeptBy(by heldSource) (encounter.SpellIdentity, error) {
 // concentration_broken, is told with the break's word, as the legacy record names what came off with a break. A
 // status that ended for a reason of its own, and so ended the hold (its
 // holder departing, the hold then empty), keeps its own reason, the one
-// [courier.endedResults] tells it by: one ending, one reason, in every
-// list.
+// it ended by. Each is told here and left out of the call's Ended
+// ([courier.underBreak]): one removal, told once.
 func removedUnder(gone goneRecord, all []goneRecord, word string) []encounter.ActivationResult {
 	removed := make([]encounter.ActivationResult, 0)
 	for _, other := range all {

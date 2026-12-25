@@ -70,8 +70,9 @@ func (s *GiveStatusStatusesTestSuite) TestAStatusKeepingItselfUpTellsItsBreakWit
 	s.Equal(courierClericID, string(hushed.Resolved.ConcentrationBreaks[0].Caster))
 	s.Equal("given_hush", hushed.Resolved.ConcentrationBreaks[0].Reason,
 		"the hold was ended by its keeper's record, which hush ended, and is told why")
-	s.Contains(endedReasons(hushed.Resolved), [3]string{heroID, status.RefOf("guarded").String(), string(status.ReasonLetGo)},
-		"the receiver's Guarded is let go by the record, ended before the hold it ends speaks")
+	s.Contains(breakRemoved(hushed.Resolved), [3]string{heroID, status.RefOf("guarded").String(), "given_hush"},
+		"the receiver's Guarded, let go by the record, is told under the break with its word")
+	s.False(endedHas(hushed.Resolved, heroID, status.RefOf("guarded").String()), "and nowhere else")
 }
 
 // TestAKeptHoldsBreakRemovesNoBookkeepingRecord: the cleric keeps Guarded

@@ -158,9 +158,10 @@ func (s *CastStatusTestSuite) TestASecondConcentrationSpellEndsTheFirst() {
 	s.Empty(links(statusesOf(out, allyID)), "the ally's blessing is gone")
 	s.Equal(map[string]string{"marker": "", status.ConcentratingID: "faith-1", status.SpellLastingID: "faith-1"}, links(statusesOf(out, courierClericID)),
 		"one concentration at a time: the new one replaced the first")
-	s.Contains(endedWho(out), [2]string{allyID, ref("blessed")}, "and the ending is told")
-	s.Contains(endedReasons(out), [3]string{allyID, ref("blessed"), string(status.ReasonConcentrationBroken)},
-		"told concentration_broken: the new giving replaces the cleric's concentrating first, and it lets its link go")
+	s.Require().Len(out.ConcentrationBreaks, 1, "the first hold's break is told")
+	s.Contains(breakRemoved(out), [3]string{allyID, ref("blessed"), out.ConcentrationBreaks[0].Reason},
+		"the ally's blessing is told under the break: the new giving replaces the cleric's concentrating first, and it lets its link go")
+	s.False(endedHas(out, allyID, ref("blessed")), "told once, under the break, not on Ended as well")
 }
 
 func (s *CastStatusTestSuite) TestShieldOfFaithLandsOnTheTarget() {

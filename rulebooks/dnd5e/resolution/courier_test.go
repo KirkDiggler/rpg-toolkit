@@ -239,6 +239,29 @@ func words(out *Output) []string {
 }
 
 // endedReasons is each ended result's member, status ref and reason.
+// breakRemoved is every removal out's concentration breaks tell, as
+// member, ref and reason.
+func breakRemoved(out *Output) [][3]string {
+	var got [][3]string
+	for _, b := range out.ConcentrationBreaks {
+		for _, e := range b.Removed {
+			got = append(got, [3]string{string(e.Address.MemberID), e.Address.ConditionRef, e.Reason})
+		}
+	}
+	return got
+}
+
+// endedHas says whether out's Ended tells member's status ref, for any
+// reason.
+func endedHas(out *Output, member, ref string) bool {
+	for _, e := range out.Ended {
+		if string(e.Address.MemberID) == member && e.Address.ConditionRef == ref {
+			return true
+		}
+	}
+	return false
+}
+
 func endedReasons(out *Output) [][3]string {
 	var got [][3]string
 	for _, e := range out.Ended {

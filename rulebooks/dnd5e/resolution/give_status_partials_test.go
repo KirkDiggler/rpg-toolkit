@@ -212,7 +212,13 @@ func (s *GiveStatusStatusesTestSuite) TestABrokenKeepersConcentrationEndsEachRec
 			told[string(e.Address.MemberID)]++
 		}
 	}
-	s.Equal(map[string]int{heroID: 1, allyID: 1}, told)
+	for _, e := range out.ConcentrationBreaks[0].Removed {
+		s.NotEqual(status.RefOf("vigil"+status.KeptSuffix).String(), e.Address.ConditionRef, "the record is bookkeeping")
+		if e.Address.ConditionRef == vigil {
+			told[string(e.Address.MemberID)]++
+		}
+	}
+	s.Equal(map[string]int{heroID: 1, allyID: 1}, told, "each receiver told once, across the break and Ended")
 	s.NotContains(links(statusesOf(out, heroID)), "vigil")
 	s.NotContains(links(statusesOf(out, allyID)), "vigil")
 }

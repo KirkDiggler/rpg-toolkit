@@ -669,6 +669,19 @@ func (c *courier) toldAsBreak(g goneRecord) bool {
 	return false
 }
 
+// underBreak is whether g is told under a concentration break's Removed
+// ([removedUnder]): a status, not the keeper's own (concentrating,
+// spell_lasting), under the link of a concentration that ended in this
+// call. It is told there and nowhere else: one removal, told once.
+func (c *courier) underBreak(g goneRecord) bool {
+	if g.Gone.Status == status.ConcentratingID || g.Gone.Status == status.SpellLastingID {
+		return false
+	}
+	return slices.ContainsFunc(c.gone, func(o goneRecord) bool {
+		return o.Gone.Status == status.ConcentratingID && o.Gone.Link == g.Gone.Link
+	})
+}
+
 // untold is whether g is no removal anyone is told, in any list of
 // removals ([courier.endedResults], a hold's break's Removed
 // [removedUnder]): a fleeting status, gone [generic.Done] without ever
@@ -692,8 +705,9 @@ func (g goneRecord) untold() bool {
 //   - a bookkeeping record ([status.IsBookkeeping]): a keeper's record of
 //     a kept giving or a group's record, which a keeper holds to keep a
 //     giving and no creature is under; its ending is the keeper's;
-//   - a hold whose break tells it ([courier.toldAsBreak]); what came off
-//     under it keeps its row, which a host matches to the break's Removed.
+//   - a hold whose break tells it ([courier.toldAsBreak]), and every
+//     status its break's Removed tells ([courier.underBreak]): a removal
+//     is told once, under the break and nowhere else.
 //
 // A nil courier ended nothing.
 func (c *courier) endedResults() []encounter.ActivationResult {
@@ -702,7 +716,7 @@ func (c *courier) endedResults() []encounter.ActivationResult {
 	}
 	out := make([]encounter.ActivationResult, 0, len(c.gone))
 	for _, g := range c.gone {
-		if g.untold() || g.place || c.toldAsBreak(g) {
+		if g.untold() || g.place || c.toldAsBreak(g) || c.underBreak(g) {
 			continue
 		}
 		out = append(out, g.removal())
