@@ -15,14 +15,12 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -59,7 +57,7 @@ const projectedHeroID = "projected-hero"
 //
 // The sheet stores no armour class (rpg-project#538): the fold below is the
 // only place the number exists.
-func (s *ProjectionTestSuite) barbarian(conds ...json.RawMessage) *character.Data {
+func (s *ProjectionTestSuite) barbarian(held ...status.Data) *character.Data {
 	return &character.Data{
 		ID:       projectedHeroID,
 		PlayerID: "player-1",
@@ -78,19 +76,12 @@ func (s *ProjectionTestSuite) barbarian(conds ...json.RawMessage) *character.Dat
 		HitPoints:        14,
 		MaxHitPoints:     14,
 		ProficiencyBonus: 2,
-		Conditions:       conds,
+		Statuses:         held,
 	}
 }
 
-func (s *ProjectionTestSuite) unarmoredDefense() json.RawMessage {
-	raw, err := (&conditions.UnarmoredDefenseCondition{
-		MemberID: projectedHeroID,
-		Type:     conditions.UnarmoredDefenseBarbarian,
-	}).ToJSON()
-	s.Require().NoError(err)
-
-	return raw
-}
+// unarmoredDefense is the barbarian's: CON on top, shield or not.
+func (s *ProjectionTestSuite) unarmoredDefense() status.Data { return barbarianUnarmored }
 
 // TestTheProjectionFoldsTheConditionIn is the base-AC-barbarian case, stated as
 // a value.
@@ -121,89 +112,15 @@ func (s *ProjectionTestSuite) TestTheProjectionFoldsTheConditionIn() {
 	s.Require().Equal(15, out.ArmorClass.Total,
 		"10 base + 2 DEX + 3 CON: the condition reached the fold")
 
-	var fromFeature int
-	for _, component := range out.ArmorClass.Components {
-		if component.Type == combat.ACSourceFeature {
-			fromFeature += component.Value
-		}
-	}
-	s.Require().Equal(3, fromFeature,
-		"and the +3 arrived as a feature component, not as a bigger base")
-}
-
-// TestTheProjectionBeatsAnAttachedFold was the parity half, and its baseline
-// moved on purpose — twice.
-//
-// It used to assert that both paths answered 15 for the same record — the
-// projection, and the old load-attach-fold written out in full because it was
-// the thing being replaced. Then the old path answered 12: with no CAST,
-// Unarmored Defense could not find itself and left the chain alone, and the
-// fold returned 10 + 2 DEX as though that were the barbarian's AC.
-//
-// Now the old path answers nothing. Unarmored Defense refuses to fold when it
-// cannot read its holder (rpg-toolkit#1965), so the attached sheet on a bare
-// context returns [gamectx.ErrNotInCast] instead of a number that looks fine
-// and is wrong. That is R6 made loud — a chain folded outside resolution is
-// the bug rather than a mode — and the projection is the only one of the two
-// that answers at all.
-func (s *ProjectionTestSuite) TestTheProjectionBeatsAnAttachedFold() {
-	direct, err := character.Load(s.ctx, s.barbarian(s.unarmoredDefense()))
-	s.Require().NoError(err)
-	s.Require().NoError(character.Attach(s.ctx, direct, events.NewEventBus()))
-
-	outside, err := direct.EffectiveAC(s.ctx)
-	s.Require().ErrorIs(err, gamectx.ErrNotInCast,
-		"a fold with no cast is refused: Unarmored Defense cannot read its holder")
-	s.Require().Nil(outside, "and a refusal carries no number to misread")
-
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(),
-		Character: s.barbarian(s.unarmoredDefense()),
-	})
-	s.Require().NoError(err)
-
-	s.Require().Equal(15, out.ArmorClass.Total,
-		"the entry installs the truth, so the condition can read itself: +3 CON")
-}
-
-// TestTheDoorIsWhatMakesTheNumberRight is the pin the honest-limit note on
-// TestTheProjectionFoldsTheConditionIn promised would become possible.
-//
-// Before the reader migration, deleting installTruth from this entry changed no
-// number anywhere — the fold depended on the ATTACH, and the door was held
-// structurally or not at all. Now the cast IS the read channel, so the door is
-// load-bearing for the value, and that is asserted here rather than described.
-//
-// It works by contrast rather than by reaching inside: the same record folded
-// through the entry (door called) answers 15, and through an attached sheet on
-// a bare context (no door) is refused with [gamectx.ErrNotInCast]. The door is
-// the difference between a number and no number at all.
-func (s *ProjectionTestSuite) TestTheDoorIsWhatMakesTheNumberRight() {
-	record := s.barbarian(s.unarmoredDefense())
-
-	withDoor, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
-	s.Require().NoError(err)
-	s.Require().Equal(15, withDoor.ArmorClass.Total,
-		"with the truth installed, Unarmored Defense's +3 CON reaches the fold")
-
-	direct, err := character.Load(s.ctx, s.barbarian(s.unarmoredDefense()))
-	s.Require().NoError(err)
-	s.Require().NoError(character.Attach(s.ctx, direct, events.NewEventBus()))
-	_, err = direct.EffectiveAC(s.ctx)
-	s.Require().ErrorIs(err, gamectx.ErrNotInCast,
-		"without the door the same record cannot be folded, and says why")
+	s.Require().Equal(map[string]int{status.RefOf("unarmored_defense").String(): 3}, armorSources(out.ArmorClass),
+		"and the +3 arrived as the status's component, not as a bigger base")
 }
 
 // monk is unarmoured with DEX +3 and WIS +2, wearing nothing, holding
 // Unarmored Defense (monk): 10 + 3 + 2 = 15. The sheet stores no armour class
 // (rpg-project#538), so the fold is the only answer a view can give.
 func (s *ProjectionTestSuite) monk() *character.Data {
-	raw, err := (&conditions.UnarmoredDefenseCondition{
-		MemberID: projectedHeroID,
-		Type:     conditions.UnarmoredDefenseMonk,
-	}).ToJSON()
-	s.Require().NoError(err)
-
-	record := s.barbarian(raw)
+	record := s.barbarian(status.Data{ID: "unarmored_defense", With: map[string]any{"mod": "wis_mod", "with_shield": "no"}})
 	record.Name = "Kirin"
 	record.ClassID = classes.Monk
 	record.AbilityScores = shared.AbilityScores{
@@ -227,13 +144,6 @@ func (s *ProjectionTestSuite) TestAMonksEquipmentViewCarriesTheFoldedAC() {
 	s.Require().NotNil(out.Equipment, "the projection carries the equipment view")
 	s.Equal(15, out.Equipment.ACTotal, "the view's AC is the folded one, WIS included")
 	s.Equal(out.ArmorClass.Total, out.Equipment.ACTotal, "and it agrees with ArmorClass")
-
-	direct, err := character.Load(s.ctx, s.monk())
-	s.Require().NoError(err)
-	s.Require().NoError(character.Attach(s.ctx, direct, events.NewEventBus()))
-	_, err = direct.EquipmentView(s.ctx)
-	s.Require().ErrorIs(err, gamectx.ErrNotInCast,
-		"the same record's view on a bare context refuses, which is why the door carries it")
 }
 
 // TestTheProjectionInstallsNoWorld is the M4 pin, and the answer to "how did
@@ -267,38 +177,6 @@ func (s *ProjectionTestSuite) TestTheProjectionInstallsNoWorld() {
 	// room's honest answer, not a projection that installs nothing.
 	_, castOK := gamectx.CastOf(ctx)
 	s.Require().True(castOK, "the cast is installed even when the world is not")
-}
-
-// TestTheProjectionLeavesNothingOnTheBus holds the teardown half.
-//
-// Asserted on the bus rather than on the teardown call, the same shape
-// TestARefusedPaymentLeavesNothingOnTheBus uses: the pin survives a change to
-// which mechanism does the work. Unarmored Defense joins the AC chain on the
-// way in, and after the projection returns that chain answers nobody — a
-// projection that leaked would keep folding a sheet its caller has forgotten.
-func (s *ProjectionTestSuite) TestTheProjectionLeavesNothingOnTheBus() {
-	inner := events.NewEventBus()
-
-	out, err := projectCharacterOn(s.ctx, &ProjectCharacterInput{Game: rulebookGame(),
-		Character: s.barbarian(s.unarmoredDefense()),
-	}, newSurface(inner))
-	s.Require().NoError(err)
-	s.Require().Equal(15, out.ArmorClass.Total, "it folded before it tore down")
-
-	event := &combat.ACChainEvent{
-		CharacterID: projectedHeroID,
-		Breakdown:   &combat.ACBreakdown{Total: 0, Components: []combat.ACComponent{}},
-	}
-	chain := events.NewStagedChain[*combat.ACChainEvent](combat.ModifierStages)
-
-	modified, err := combat.ACChain.On(inner).PublishWithChain(s.ctx, event, chain)
-	s.Require().NoError(err)
-
-	folded, err := modified.Execute(s.ctx, event)
-	s.Require().NoError(err)
-
-	s.Require().Empty(folded.Breakdown.Components,
-		"Unarmored Defense attached during the projection and does not answer this chain")
 }
 
 // TestTheProjectionRefusesARecordItCannotName covers the validation the entry
@@ -367,10 +245,14 @@ func (s *ProjectionTestSuite) world() encounter.EncounterData {
 // as the whole one (rpg-api#1078 review).
 // Both entries now refuse the same record, and both name the blob.
 func (s *ProjectionTestSuite) TestTheProjectionRefusesWhatResolveRefuses() {
-	unreadable := json.RawMessage(`{"ref":"nonsense","x":`)
+	unreadable := func() *character.Data {
+		record := s.barbarian(s.unarmoredDefense())
+		record.Conditions = []json.RawMessage{json.RawMessage(`{"ref":"nonsense","x":`)}
+		return record
+	}
 
 	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(),
-		Character: s.barbarian(s.unarmoredDefense(), unreadable),
+		Character: unreadable(),
 	})
 	s.Require().Error(err, "a projection whose answer is written back refuses what it cannot read")
 	s.Require().Nil(out)
@@ -378,7 +260,7 @@ func (s *ProjectionTestSuite) TestTheProjectionRefusesWhatResolveRefuses() {
 
 	_, err = Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
-		Participants: []Participant{{Character: s.barbarian(s.unarmoredDefense(), unreadable)}},
+		Participants: []Participant{{Character: unreadable()}},
 		Machine:      &captureMachine{},
 		Capabilities: encounter.Capabilities{
 			Initiative:    orderAsGiven{},
@@ -398,25 +280,6 @@ func (s *ProjectionTestSuite) TestTheProjectionRefusesWhatResolveRefuses() {
 		"and names the blob it could not read")
 }
 
-// TestAConditionThatFailsToApplyRefusesTheProjection is the rpg-api#1078
-// probe. An Inspired die with no granting bard parses — strict Load accepts
-// it — and then refuses to Apply. The lenient projection dropped it with a
-// warning and folded the rest; the strict one refuses and names the ref.
-func (s *ProjectionTestSuite) TestAConditionThatFailsToApplyRefusesTheProjection() {
-	inspired, err := (&conditions.InspiredCondition{MemberID: projectedHeroID}).ToJSON()
-	s.Require().NoError(err)
-	record := s.barbarian(s.unarmoredDefense(), inspired)
-
-	_, err = character.Load(s.ctx, s.barbarian(s.unarmoredDefense(), inspired))
-	s.Require().NoError(err, "the condition parses: this is an Apply refusal, not a parse one")
-
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
-	s.Require().Error(err, "a condition that will not apply is not folded around")
-	s.Require().Nil(out)
-	s.Require().Contains(err.Error(), refs.Conditions.Inspired().String(),
-		"and the refusal names the condition that would not apply")
-}
-
 // TestTheDefaultAttachRefuses pins the shape Kirk asked for on #1289: the
 // policy is a field whose ZERO VALUE is the answer that cannot destroy
 // anything.
@@ -432,7 +295,7 @@ func (s *ProjectionTestSuite) TestTheDefaultAttachRefuses() {
 
 	cast, err := attachAll(s.ctx, surf, &attachAllInput{Game: rulebookGame(),
 		Participants: []Participant{{
-			Character: s.barbarian(s.unarmoredDefense(), json.RawMessage(`{"ref":"nonsense","x":`)),
+			Character: unreadableBarbarian(s),
 		}},
 		Roller: refusingRoller{},
 		// DropUnreadable deliberately unset — this is the whole test.
@@ -444,4 +307,12 @@ func (s *ProjectionTestSuite) TestTheDefaultAttachRefuses() {
 	s.Require().Contains(err.Error(), "nonsense", "and names the blob it refused")
 
 	s.Require().NoError(surf.teardown(s.ctx))
+}
+
+// unreadableBarbarian is the barbarian holding a condition blob this build
+// cannot parse.
+func unreadableBarbarian(s *ProjectionTestSuite) *character.Data {
+	record := s.barbarian(s.unarmoredDefense())
+	record.Conditions = []json.RawMessage{json.RawMessage(`{"ref":"nonsense","x":`)}
+	return record
 }

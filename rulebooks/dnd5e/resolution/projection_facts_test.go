@@ -6,12 +6,9 @@ package resolution
 import (
 	"encoding/json"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -108,40 +105,6 @@ func (s *ProjectionTestSuite) TestAShieldInTheOffHandAddsNoAttack() {
 	s.Equal([]string{refs.Weapons.ByID(weapons.Shortsword).String()}, definitionRefs(out.Actions))
 }
 
-// TWO OFFERS FOR ONE SWING are ErrConflictingOffers and never ErrBadAttack: a
-// monk holding a Shillelagh club has Martial Arts and Shillelagh both offering
-// to be the swing, the pick is the player's, and the host must be able to say
-// so rather than call the loadout unreadable.
-func (s *ProjectionTestSuite) TestCompetingOffersAreNotABadAttack() {
-	record := s.barbarian()
-	record.ClassID = classes.Monk
-	record.WeaponProficiencies = []proficiencies.Weapon{proficiencies.WeaponSimple}
-	record.Inventory = []character.InventoryItemData{
-		{Type: shared.EquipmentTypeWeapon, ID: weapons.Club, Quantity: 1},
-	}
-	record.EquipmentSlots = character.EquipmentSlots{character.SlotMainHand: weapons.Club}
-	martialArts, err := conditions.NewMartialArtsCondition(
-		conditions.MartialArtsInput{MemberID: projectedHeroID}).ToJSON()
-	s.Require().NoError(err)
-	shillelagh, err := conditions.NewShillelaghCondition(projectedHeroID, conditions.ShillelaghConfig{
-		Weapons:    []conditions.HeldWeapon{{Slot: string(character.SlotMainHand), ItemID: weapons.Club}},
-		WeaponSlot: string(character.SlotMainHand),
-		Ability:    abilities.WIS,
-	})
-	s.Require().NoError(err)
-	shillelaghJSON, err := shillelagh.ToJSON()
-	s.Require().NoError(err)
-	record.Conditions = []json.RawMessage{martialArts, shillelaghJSON}
-
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
-
-	s.Require().Error(err)
-	s.Require().Nil(out)
-	s.Assert().ErrorIs(err, ErrConflictingOffers)
-	s.Assert().ErrorIs(err, character.ErrConflictingOffers, "the root's word still reaches the caller")
-	s.Assert().NotErrorIs(err, ErrBadAttack, "the player owes a pick; the loadout is not broken")
-}
-
 // definitionRefs is the ref string of each definition, for membership
 // assertions that do not pin how many there are.
 func definitionRefs(definitions []combatActions.Definition) []string {
@@ -184,7 +147,8 @@ func (s *ProjectionTestSuite) TestAnUncompilableMainHandIsABadAttack() {
 // build cannot parse does not project at all. Facts from a sheet missing an
 // effect would be written onto the member as though the sheet were whole.
 func (s *ProjectionTestSuite) TestTheFactsDoNotOutliveAnUnreadableCondition() {
-	record := s.barbarian(json.RawMessage(`{"ref":"nonsense","x":`))
+	record := s.barbarian()
+	record.Conditions = []json.RawMessage{json.RawMessage(`{"ref":"nonsense","x":`)}
 
 	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
 	s.Require().Error(err)

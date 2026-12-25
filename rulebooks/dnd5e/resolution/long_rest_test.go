@@ -20,7 +20,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
@@ -29,6 +28,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 const (
@@ -131,14 +131,8 @@ func (s *LongRestTestSuite) TestFighterRecoveryIsCompleteAndIndependent() {
 	s.Require().Equal(1, got.Resources[resources.ActionSurge].Current, "action surge's uses are the shared pool's")
 	s.Require().Equal(1, got.Resources[resources.ActionSurge].Maximum)
 
-	s.Require().Len(got.Conditions, 1)
-	var opportunity conditions.OpportunityAttackConditionData
-	s.Require().NoError(json.Unmarshal(
-		conditionWithRef(s.T(), got.Conditions, refs.Conditions.OpportunityAttack()), &opportunity))
-	s.Require().Equal(longRestFighterID, opportunity.MemberID,
-		"the reactor is retained across a long rest, still seated on its holder")
-	s.Require().Nil(conditionWithRefOrNil(got.Conditions, refs.Conditions.Prone()),
-		"the temporary prone condition ends on a long rest")
+	s.Require().Equal(status.FreeReactions(), got.Statuses,
+		"the reactor is retained across a long rest; the temporary prone ends")
 
 	after, err := json.Marshal(input)
 	s.Require().NoError(err)
@@ -212,12 +206,8 @@ func (s *LongRestTestSuite) TestBarbarianRecoveryIsComplete() {
 	s.Require().Equal(3, got.Resources[resources.RageCharges].Maximum)
 	s.Require().Equal(2, got.Resources[barbarianRestPool].Current)
 
-	s.Require().ElementsMatch([]string{refs.Conditions.UnarmoredDefense().String()},
-		storedRefs(s.T(), got.Conditions))
-	s.Require().NotNil(conditionWithRefOrNil(got.Conditions, refs.Conditions.UnarmoredDefense()),
-		"the passive condition is retained")
-	s.Require().Nil(conditionWithRefOrNil(got.Conditions, refs.Conditions.Raging()),
-		"the temporary raging condition ends")
+	s.Require().Equal([]string{"unarmored_defense"}, twinHeldNames(got.Statuses),
+		"the passive status is retained; the temporary raging ends")
 }
 
 // R5 at the new entry: a retained condition is live during the rest and no
@@ -302,12 +292,6 @@ func (s *LongRestTestSuite) fighter() *character.Data {
 		CharacterID: longRestFighterID,
 	})
 	s.Require().NoError(err)
-	opportunity, err := (&conditions.OpportunityAttackCondition{
-		MemberID: longRestFighterID,
-	}).ToJSON()
-	s.Require().NoError(err)
-	prone, err := conditions.NewProneCondition(longRestFighterID).ToJSON()
-	s.Require().NoError(err)
 
 	return &character.Data{
 		ID: longRestFighterID, PlayerID: "rest-player", Name: "Spent Fighter",
@@ -331,21 +315,12 @@ func (s *LongRestTestSuite) fighter() *character.Data {
 			resources.SecondWind:  {Current: 0, Maximum: 1, ResetType: coreResources.ResetShortRest},
 			resources.ActionSurge: {Current: 0, Maximum: 1, ResetType: coreResources.ResetShortRest},
 		},
-		Features:   []json.RawMessage{secondWind, actionSurge},
-		Conditions: []json.RawMessage{opportunity, prone},
+		Features: []json.RawMessage{secondWind, actionSurge},
+		Statuses: append(status.FreeReactions(), status.Data{ID: "prone"}),
 	}
 }
 
 func (s *LongRestTestSuite) barbarian() *character.Data {
-	unarmored, err := (&conditions.UnarmoredDefenseCondition{
-		MemberID: longRestBarbarianID,
-		Type:     conditions.UnarmoredDefenseBarbarian,
-		Source:   "dnd5e:classes:barbarian",
-	}).ToJSON()
-	s.Require().NoError(err)
-	raging, err := ragingForTest(s.T(), longRestBarbarianID).ToJSON()
-	s.Require().NoError(err)
-
 	return &character.Data{
 		ID: longRestBarbarianID, PlayerID: "rest-player", Name: "Spent Barbarian",
 		Level: 5, ProficiencyBonus: 3, RaceID: races.Human, ClassID: classes.Barbarian,
@@ -361,14 +336,17 @@ func (s *LongRestTestSuite) barbarian() *character.Data {
 			resources.RageCharges: {Current: 0, Maximum: 3, ResetType: coreResources.ResetLongRest},
 			barbarianRestPool:     {Current: 0, Maximum: 2, ResetType: coreResources.ResetShortRest},
 		},
-		Conditions: []json.RawMessage{unarmored, raging},
+		Statuses: []status.Data{
+			{ID: "unarmored_defense", With: map[string]any{"mod": "con_mod", "with_shield": "yes"}},
+			raging("rage-1"),
+		},
 	}
 }
 
 func (s *LongRestTestSuite) retainedSheet() *character.Data {
 	data := s.barbarian()
 	data.HitPoints = 11
-	data.Conditions = data.Conditions[:1]
+	data.Statuses = data.Statuses[:1]
 	return data
 }
 

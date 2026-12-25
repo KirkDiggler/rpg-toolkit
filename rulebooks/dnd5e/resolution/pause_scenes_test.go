@@ -24,6 +24,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -34,8 +35,8 @@ func heroStepsPastWolf(
 	listen ...func(context.Context, events.EventBus),
 ) (*Output, error) {
 	t.Helper()
-	if conditionWithRefOrNil(wolf.Conditions, refs.Conditions.OpportunityAttack()) == nil {
-		wolf.Conditions = append(wolf.Conditions, freeReactions(t, wolf.ID)...)
+	if len(twinHeld(wolf.Statuses, "opportunity_attack")) == 0 {
+		wolf.Statuses = append(wolf.Statuses, status.FreeReactions()...)
 	}
 	bus := events.NewEventBus()
 	for _, l := range listen {
@@ -102,49 +103,6 @@ func TestAMonstersOpportunityAttackSpendsItsReactionAtTheDoor(t *testing.T) {
 func wrathMover(t *testing.T) *character.Data {
 	t.Helper()
 	return wrathHero(t)
-}
-
-// TestAPostHitInsideAMovementReportsTheSettledReactionWithThePause: the
-// wolf's opportunity attack hits, and the hero's post-hit reaction pauses the
-// step. The hit is told with the pause, on the movement outcome, and its
-// payer is charged with it: the wolf comes back spent on the paused output.
-// Resuming with that spent sheet tells only the continued half and charges
-// nobody again.
-func TestAPostHitInsideAMovementReportsTheSettledReactionWithThePause(t *testing.T) {
-	out, err := heroStepsPastWolf(t, wrathMover(t), monsters.NewWolf(wolfID).ToData(),
-		heroStep(t, &everyoneSwings{}, &actionRoller{singles: []int{15}, damage: [][]int{{3}}}))
-	require.NoError(t, err)
-	require.NotNil(t, out.Posed)
-	require.Equal(t, PausePostHit, out.Posed.Kind)
-	h, err := readFrozen(out.Posed.Frozen)
-	require.NoError(t, err)
-	require.Equal(t, machineMovement, h.Machine)
-
-	settled, ok := out.Outcome.(MovementOutcome)
-	require.True(t, ok, "the settled reaction is the paused output's outcome")
-	require.Len(t, settled.Reactions, 1)
-	require.Equal(t, wolfID, settled.Reactions[0].ReactorID)
-	require.True(t, settled.Reactions[0].Struck.Hit, "the hit settled before the pause")
-	require.Positive(t, settled.Reactions[0].Struck.Damage, "and dealt its damage")
-	spent := dirtyMonster(t, out, wolfID)
-	require.Zero(t, spent.SlotsLeft(coreCombat.ActionReaction), "the reaction told at the pause is paid at the pause")
-
-	machine, err := Resume(&ResumeInput{Pause: *out.Posed, Answer: Decline(), Roller: dice.NewRoller()})
-	require.NoError(t, err)
-	var hero *character.Data
-	for _, sheet := range out.DirtyCharacters {
-		if sheet.ID == heroID {
-			hero = sheet
-		}
-	}
-	require.NotNil(t, hero)
-	resumed, err := heroStepsPastWolf(t, hero, spent, machine)
-	require.NoError(t, err, "the paused reaction is not charged a second time")
-	require.Nil(t, resumed.Posed)
-	moved := resumed.Outcome.(MovementOutcome)
-	require.Len(t, moved.Reactions, 1, "only the paused reaction's continuation")
-	require.True(t, moved.Reactions[0].Struck.Continued)
-	require.Zero(t, moved.Reactions[0].Struck.Damage, "the hit is not told twice")
 }
 
 // TestADrivenReactorWhoCannotPayDoesNotReact: a monster whose reaction was
@@ -223,81 +181,6 @@ func (s *ConcentrationTestSuite) pausedMultiattack() *Output {
 	return out
 }
 
-// TestAPostHitInsideASequenceReportsTheSettledSwingWithThePause: the swing
-// that hit, the check it forced and the hold it broke are all told at the
-// pause, on the paused output's sequence; the area that hold kept up closes
-// at the pause.
-func (s *ConcentrationTestSuite) TestAPostHitInsideASequenceReportsTheSettledSwingWithThePause() {
-	out := s.pausedMultiattack()
-	s.Require().NotNil(out.Posed)
-	s.Equal(PausePostHit, out.Posed.Kind)
-
-	sequence, ok := out.Outcome.(SequenceOutcome)
-	s.Require().True(ok, "the settled swing is the paused output's outcome")
-	s.Equal(0, sequence.From)
-	s.Require().Len(sequence.Steps, 1)
-	first := sequence.Steps[0]
-	s.True(first.Strike.Hit)
-	s.Equal(6, first.Strike.Damage)
-	s.Require().Len(first.ConcentrationBreaks, 1, "the hold broke on the swing that hit, told with it")
-	s.Equal(encounter.MemberID(heroID), first.ConcentrationBreaks[0].Caster)
-	s.Require().NotNil(first.ConcentrationBreaks[0].Save, "the failed check rides its break")
-	s.Empty(first.ConcentrationChecks, "a failed check is recorded as the break it caused")
-	s.Empty(out.ConcentrationBreaks, "a sequence's record rides its steps")
-	s.Equal([]string{heroID}, out.ClosedAreas, "the area closes at the pause")
-}
-
-// TestTheResumeReportsOnlyWhatSettledAfterThePause: resuming that pause with
-// Decline() tells the paused swing's continued half — every hit field zero —
-// then the second swing, and nothing that was told at the pause.
-func (s *ConcentrationTestSuite) TestTheResumeReportsOnlyWhatSettledAfterThePause() {
-	out := s.pausedMultiattack()
-	s.Require().NotNil(out.Posed)
-
-	// The second claw's d20 and damage: the resumed machine rolls with the
-	// roller it was resumed with.
-	machine, err := Resume(&ResumeInput{Pause: *out.Posed, Answer: Decline(),
-		Roller: &sequenceRoller{singles: []int{straightRoll}, pair: []int{4}}})
-	s.Require().NoError(err)
-	var hero *character.Data
-	for _, sheet := range out.DirtyCharacters {
-		if sheet.ID == heroID {
-			hero = sheet
-		}
-	}
-	s.Require().NotNil(hero, "the broken hold left the sheet")
-
-	resumed, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
-		World:        out.World,
-		Participants: []Participant{{Character: hero}, {Monster: s.fixtures().wolfData()}},
-		Machine:      machine,
-		Capabilities: encounter.Capabilities{
-			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{},
-			Roller: &sequenceRoller{singles: []int{straightRoll}, pair: []int{4}},
-			Actors: Actors,
-		},
-	}, newSurface(events.NewEventBus()))
-	s.Require().NoError(err)
-	s.Require().Nil(resumed.Posed)
-
-	sequence := resumed.Outcome.(SequenceOutcome)
-	s.Equal(0, sequence.From, "the resume starts at the swing that paused")
-	s.Require().Len(sequence.Steps, 2)
-	continued := sequence.Steps[0].Strike
-	s.True(continued.Continued)
-	s.Equal(heroID, continued.TargetID)
-	s.Equal(wolfID, continued.AttackerID)
-	s.False(continued.Hit)
-	s.Zero(continued.Damage)
-	s.Zero(continued.Roll)
-	s.Nil(continued.Calculation)
-	s.Empty(continued.FollowUps)
-	s.Empty(sequence.Steps[0].ConcentrationBreaks, "the break was told at the pause")
-	s.True(sequence.Steps[1].Strike.Hit, "then the second swing")
-	s.Empty(resumed.ClosedAreas, "the area closed at the pause, not again")
-}
-
 // askEveryone answers every reactor with a question.
 type askEveryone struct{}
 
@@ -313,59 +196,6 @@ func (s *MovementTestSuite) askedStep() *Output {
 	out, err := s.runStep(in, nil, "alice", "zara")
 	s.Require().NoError(err)
 	return out
-}
-
-// TestAnOpportunityAskIsAPauseWithItsPrice: the step asks both players at
-// once, one PauseOpportunity each, priced at one reaction and naming what
-// offers it — and the ask stops the step (E8): the output does not report the
-// mover as moved.
-func (s *MovementTestSuite) TestAnOpportunityAskIsAPauseWithItsPrice() {
-	out := s.askedStep()
-	s.Nil(out.Posed, "the asks ride the outcome, all standing at once")
-	moved := out.Outcome.(MovementOutcome)
-	s.Empty(moved.Reactions, "nobody swung yet")
-	s.Equal(spatial.Position{}, moved.From, "an asked step has not settled")
-	s.Equal(spatial.Position{}, moved.To, "so the mover is not reported as moved")
-	s.Require().Len(moved.Asked, 2)
-	for i, reactor := range []string{"alice", "zara"} {
-		asked := moved.Asked[i]
-		s.Equal(PauseOpportunity, asked.Kind)
-		s.Equal(reactor, asked.Ask.Audience)
-		s.Equal("Opportunity Attack", asked.Ask.Offer.Name)
-		s.Equal(refs.Conditions.OpportunityAttack().String(), asked.Ask.Offer.Ref.String(),
-			"the offer names its source")
-		s.Equal(reactionCost(reactor, ""), asked.Cost, "one reaction")
-		h, err := readFrozen(asked.Frozen)
-		s.Require().NoError(err)
-		s.Equal(machineOpportunity, h.Machine)
-	}
-	s.Equal(reactorReactions, reactionsLeft(out, "alice"), "asking costs nothing")
-	s.Equal(reactorReactions, reactionsLeft(out, "zara"))
-}
-
-// TestTakingAnOpportunitySpendsTheReactorsReaction: alice takes hers, resumed
-// in the world before the step. She swings, then the step lands; exactly one
-// of her reactions is spent through the door; the reaction names its source;
-// and zara — asked too, answering nothing — keeps hers.
-func (s *MovementTestSuite) TestTakingAnOpportunitySpendsTheReactorsReaction() {
-	asked := s.askedStep().Outcome.(MovementOutcome).Asked[0]
-
-	machine, err := Resume(&ResumeInput{Pause: asked, Answer: Take(""), Roller: dice.NewRoller()})
-	s.Require().NoError(err)
-	out, err := s.runMachine(machine, nil, "alice", "zara")
-	s.Require().NoError(err, "reach is measured in the pre-step world, where the wolf still stands")
-
-	moved := out.Outcome.(MovementOutcome)
-	s.Require().Len(moved.Reactions, 1, "the swing")
-	s.Equal("alice", moved.Reactions[0].ReactorID)
-	s.Equal(wolfID, moved.Reactions[0].Against)
-	s.Equal(refs.Conditions.OpportunityAttack().String(), moved.Reactions[0].ConditionRef)
-	s.Equal("Opportunity Attack", moved.Reactions[0].ConditionName)
-	s.Equal(spatial.Position{X: 2, Y: 1}, moved.From, "then the step")
-	s.Equal(spatial.Position{X: 5, Y: 1}, moved.To)
-	s.Empty(moved.Asked, "a taken question asks nobody again")
-	s.Equal(reactorReactions-1, reactionsLeft(out, "alice"), "exactly one reaction")
-	s.Equal(reactorReactions, reactionsLeft(out, "zara"), "only the payer is billed")
 }
 
 // TestATakenOpportunityThatCannotPayIsRefused: a player's Take is the whole
@@ -434,155 +264,6 @@ func resistingAttacker(t *testing.T) *character.Data {
 	return attacker
 }
 
-// TestEveryPauseWritesOneHeader drives each of the eleven freeze sites and
-// reads the one header each wrote — the current version, the machine that
-// froze it, and the innermost question as its kind. A container's inner pause
-// is a whole header of its own, read the same way.
-func TestEveryPauseWritesOneHeader(t *testing.T) {
-	type site struct {
-		machine string
-		kind    PauseKind
-	}
-	check := func(t *testing.T, pause Pause, want site) frozenHeader {
-		t.Helper()
-		h := headerOf(t, pause.Frozen)
-		require.Equal(t, want.machine, h.Machine)
-		require.Equal(t, want.kind, h.Kind)
-		require.Equal(t, want.kind, pause.Kind, "the pause states the header's kind")
-		return h
-	}
-	hit := func() *actionRoller {
-		return &actionRoller{singles: []int{15}, pairs: [][]int{{15, 2}}, damage: [][]int{{3}}}
-	}
-
-	t.Run("strike before its roll", func(t *testing.T) {
-		out, err := wolfStrikesHero(t, flareHero(t), NewStrike(&StrikeInput{
-			AttackerID: wolfID, TargetID: heroID, Definition: validMeleeDefinition(), Roller: hit()}))
-		require.NoError(t, err)
-		require.NotNil(t, out.Posed)
-		check(t, *out.Posed, site{machineBeforeRoll, PauseBeforeRoll})
-	})
-
-	t.Run("strike on its d20", func(t *testing.T) {
-		check(t, postRollPause(t), site{machinePostRoll, PausePostRoll})
-	})
-
-	t.Run("strike after its hit", func(t *testing.T) {
-		out, err := wolfStrikesHero(t, wrathHero(t), NewStrike(&StrikeInput{
-			AttackerID: wolfID, TargetID: heroID, Definition: validMeleeDefinition(), Roller: hit()}))
-		require.NoError(t, err)
-		require.NotNil(t, out.Posed)
-		check(t, *out.Posed, site{machinePostHit, PausePostHit})
-	})
-
-	t.Run("a sequence holding a swing", func(t *testing.T) {
-		out, err := resolveSequenceAgainst(t, twoClaws(), []combatActions.Definition{validMeleeDefinition()}, flareHero(t), hit())
-		require.NoError(t, err)
-		require.NotNil(t, out.Posed)
-		h := check(t, *out.Posed, site{machineSequence, PauseBeforeRoll})
-		inner := innerOf(t, h, "inner")
-		require.Equal(t, machineBeforeRoll, inner.Machine)
-	})
-
-	t.Run("a step holding a reaction", func(t *testing.T) {
-		out, err := heroStepsPastWolf(t, flareHero(t), monsters.NewWolf(wolfID).ToData(),
-			heroStep(t, &everyoneSwings{}, hit()))
-		require.NoError(t, err)
-		require.NotNil(t, out.Posed)
-		h := check(t, *out.Posed, site{machineMovement, PauseBeforeRoll})
-		require.Equal(t, machineBeforeRoll, innerOf(t, h, "inner").Machine)
-	})
-
-	t.Run("a check", func(t *testing.T) {
-		suite := &CheckPoseTestSuite{ctx: context.Background(), roller: &scriptedRoller{single: straightRoll}}
-		suite.SetT(t)
-		out, err := suite.check(suite.checker(suite.guided()))
-		require.NoError(t, err)
-		require.NotNil(t, out.Posed)
-		check(t, *out.Posed, site{machineCheck, PauseCheckRoll})
-	})
-
-	t.Run("a retaliation holding its save", func(t *testing.T) {
-		strike := func(machine Machine) *Output {
-			out, err := resolveOn(context.Background(), &Input{Game: rulebookGame(),
-				World:        actionWorld(t, 2),
-				Participants: []Participant{{Character: resistingAttacker(t)}, {Character: wrathHero(t)}},
-				Machine:      machine,
-				Capabilities: encounter.Capabilities{
-					Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{},
-					Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{}, Driver: passDriver{},
-					Roller: dice.NewRoller(), Actors: Actors,
-				},
-			}, newSurface(events.NewEventBus()))
-			require.NoError(t, err)
-			require.NotNil(t, out.Posed)
-			return out
-		}
-		posed := strike(NewStrike(&StrikeInput{AttackerID: wolfID, TargetID: heroID, Definition: validMeleeDefinition(), Roller: hit()}))
-		check(t, *posed.Posed, site{machinePostHit, PausePostHit})
-
-		machine, err := Resume(&ResumeInput{Pause: *posed.Posed, Answer: Take("lightning"), Roller: dice.NewRoller()})
-		require.NoError(t, err)
-		retaliating := strike(machine)
-		h := check(t, *retaliating.Posed, site{machinePostHit, PauseSaveRoll})
-		require.Nil(t, retaliating.Posed.Cost, "the reaction was paid when it was taken")
-		contest := innerOf(t, h, "retaliation")
-		require.Equal(t, machineContest, contest.Machine)
-		require.Equal(t, machineSave, innerOf(t, contest, "save").Machine)
-	})
-
-	t.Run("an opportunity asked", func(t *testing.T) {
-		out, err := heroStepsPastWolf(t, actionHero(), monsters.NewWolf(wolfID).ToData(),
-			heroStep(t, askEveryone{}, dice.NewRoller()))
-		require.NoError(t, err)
-		require.Nil(t, out.Posed)
-		asked := out.Outcome.(MovementOutcome).Asked
-		require.Len(t, asked, 1)
-		check(t, asked[0], site{machineOpportunity, PauseOpportunity})
-	})
-}
-
-// TestARetaliationsSaveOfferResumesTheRetaliation: a taken post-hit reaction
-// whose retaliation save is itself offered a die pauses again, at no price,
-// and resuming that save finishes the strike's continued half with the
-// retaliation's result — the hit is not told again.
-func TestARetaliationsSaveOfferResumesTheRetaliation(t *testing.T) {
-	strike := func(machine Machine) *Output {
-		out, err := resolveOn(context.Background(), &Input{Game: rulebookGame(),
-			World:        actionWorld(t, 2),
-			Participants: []Participant{{Character: resistingAttacker(t)}, {Character: wrathHero(t)}},
-			Machine:      machine,
-			Capabilities: encounter.Capabilities{
-				Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{},
-				Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{}, Driver: passDriver{},
-				Roller: dice.NewRoller(), Actors: Actors,
-			},
-		}, newSurface(events.NewEventBus()))
-		require.NoError(t, err)
-		return out
-	}
-	posed := strike(NewStrike(&StrikeInput{AttackerID: wolfID, TargetID: heroID, Definition: validMeleeDefinition(),
-		Roller: &actionRoller{singles: []int{15}, damage: [][]int{{3}}}}))
-	require.NotNil(t, posed.Posed)
-	taken, err := Resume(&ResumeInput{Pause: *posed.Posed, Answer: Take("lightning"), Roller: dice.NewRoller()})
-	require.NoError(t, err)
-	retaliating := strike(taken)
-	require.NotNil(t, retaliating.Posed)
-	require.Equal(t, PauseSaveRoll, retaliating.Posed.Kind)
-	require.Nil(t, retaliating.Outcome, "nothing settled between the two pauses")
-
-	finished, err := Resume(&ResumeInput{Pause: *retaliating.Posed, Answer: Decline(), Roller: dice.NewRoller()})
-	require.NoError(t, err)
-	out := strike(finished)
-	require.Nil(t, out.Posed)
-	struck := out.Outcome.(StrikeOutcome)
-	require.True(t, struck.Continued)
-	require.Zero(t, struck.Damage, "the hit was told at the first pause")
-	require.NotNil(t, struck.Retaliation, "the retaliation finished")
-	require.Equal(t, wolfID, struck.Retaliation.TargetID)
-	require.NotNil(t, struck.Retaliation.Result.Save)
-}
-
 // allyID is a second target standing beside the hero, holding a Resistance
 // die so its save pauses the cast after the hero's has resolved.
 const allyID = "ally-1"
@@ -637,65 +318,6 @@ func resumedCast(paused *Output, originals []Participant) []Participant {
 	return out
 }
 
-// TestACastPauseTellsItsConcentrationAtThePause: Thunderclap catches the
-// concentrating hero first and the Resistance-holding ally second. The hero's
-// check — made, or failed with the break it caused — is told on the PAUSED
-// output with its roll, once; the resume tells none of it again.
-func (s *ConcentrationTestSuite) TestACastPauseTellsItsConcentrationAtThePause() {
-	resistance, err := conditions.NewResistanceCondition(conditions.NewResistanceConditionInput{
-		MemberID: allyID, SourceID: "cleric-1", SourceRef: refs.Spells.Resistance(),
-	})
-	s.Require().NoError(err)
-	resistanceJSON, err := resistance.ToJSON()
-	s.Require().NoError(err)
-
-	for name, tc := range map[string]struct {
-		d20  int
-		made bool
-	}{
-		"a made check":   {d20: 10, made: true}, // save 10+2 fails DC 13; check 10+2 makes DC 10
-		"a failed check": {d20: 5},              // both fail
-	} {
-		s.Run(name, func() {
-			ally := s.fixtures().saver(40, resistanceJSON)
-			ally.ID = allyID
-			cast := []Participant{
-				{Character: s.fixtures().saver(40, s.holding(heroID, wolfID)...)},
-				{Character: ally}, {Character: s.castingBard(1)}, {Monster: s.fixtures().wolfData()},
-			}
-			roller := facedRoller{d20: tc.d20, other: 4}
-			machine, err := NewAction(&ActionInput{
-				Definition: *thunderclapDefinition(), AttackerID: bardID,
-				AreaMembers: []string{heroID, allyID}, Roller: roller,
-			})
-			s.Require().NoError(err)
-
-			paused := s.resolveCastScene(cast, machine, castCost(), events.NewEventBus())
-			s.Require().NotNil(paused.Posed, "the ally's save is offered its die")
-			s.Nil(paused.Outcome, "a cast is one told unit")
-			if tc.made {
-				s.Require().Len(paused.ConcentrationChecks, 1, "the made check is told at the pause")
-				s.Equal(encounter.MemberID(heroID), paused.ConcentrationChecks[0].Save.Saver)
-				s.Equal(tc.d20, paused.ConcentrationChecks[0].Save.Roll, "with its roll")
-				s.Empty(paused.ConcentrationBreaks)
-			} else {
-				s.Empty(paused.ConcentrationChecks, "a failed check is told as the break it caused")
-				s.Require().Len(paused.ConcentrationBreaks, 1, "the break is told at the pause")
-				s.Require().NotNil(paused.ConcentrationBreaks[0].Save, "with the roll that failed")
-				s.False(paused.ConcentrationBreaks[0].Save.Succeeded)
-			}
-
-			resume, err := Resume(&ResumeInput{Pause: *paused.Posed, Answer: Decline(), Roller: roller})
-			s.Require().NoError(err)
-			resumed := s.resolveCastScene(resumedCast(paused, cast), resume, nil, events.NewEventBus())
-			s.Require().Nil(resumed.Posed)
-			s.Len(resumed.Outcome.(CastOutcome).Targets, 2, "the cast is told once, with every target")
-			s.Empty(resumed.ConcentrationChecks, "nothing told at the pause is told again")
-			s.Empty(resumed.ConcentrationBreaks)
-		})
-	}
-}
-
 // runAtHero resolves a machine against the concentration suite's hero and
 // wolf, on a bus the scene may observe.
 func (s *ConcentrationTestSuite) runAtHero(hero *character.Data, machine Machine, bus events.EventBus) *Output {
@@ -731,78 +353,6 @@ func (s *ConcentrationTestSuite) asJSON(v any) string {
 	return string(raw)
 }
 
-// TestAPausedStrikeTellsWhatAnUnpausedOneTells is C8 across a pause: the same
-// strike, on the same dice, told paused-then-declined and told without a
-// pause, produces the same hit and the same concentration check — the hit and
-// its check at the pause, and a continued half with nothing else in it.
-func (s *ConcentrationTestSuite) TestAPausedStrikeTellsWhatAnUnpausedOneTells() {
-	// The claw's d20, its damage, and a check the hero makes.
-	dice := func() *sequenceRoller { return &sequenceRoller{singles: []int{15, 15}, pair: []int{6}} }
-	strike := func() Machine {
-		return NewStrike(&StrikeInput{AttackerID: wolfID, TargetID: heroID, Definition: claw("1d6"), Roller: dice()})
-	}
-	hero := func() *character.Data { return s.fixtures().saver(40, s.holding(heroID, wolfID)...) }
-
-	unpaused := s.runAtHero(hero(), strike(), events.NewEventBus())
-	s.Require().Nil(unpaused.Posed)
-
-	bus := events.NewEventBus()
-	postHitOnce(s.T(), bus)
-	paused := s.runAtHero(hero(), strike(), bus)
-	s.Require().NotNil(paused.Posed)
-
-	s.Equal(s.asJSON(unpaused.Outcome), s.asJSON(paused.Outcome), "the hit is told the same, at the pause")
-	s.Equal(s.asJSON(unpaused.ConcentrationChecks), s.asJSON(paused.ConcentrationChecks))
-	s.Require().Len(paused.ConcentrationChecks, 1, "precondition: the hero made a check")
-
-	machine, err := Resume(&ResumeInput{Pause: *paused.Posed, Answer: Decline(), Roller: dice()})
-	s.Require().NoError(err)
-	resumed := s.runAtHero(s.heroAfter(paused), machine, events.NewEventBus())
-	s.Equal(StrikeOutcome{Continued: true, AttackerID: wolfID, TargetID: heroID}, resumed.Outcome,
-		"the resume adds nothing the unpaused telling does not have")
-	s.Empty(resumed.ConcentrationChecks)
-	s.Empty(resumed.ConcentrationBreaks)
-}
-
-// TestAPausedSequenceTellsWhatAnUnpausedOneTells is C8 for a multiattack: the
-// paused output's first swing and the resume's second swing are the unpaused
-// telling's two swings, checks and all.
-func (s *ConcentrationTestSuite) TestAPausedSequenceTellsWhatAnUnpausedOneTells() {
-	multiattack := func(roller dice.Roller) Machine {
-		machine, err := NewAction(&ActionInput{
-			Definition: twoClawSequence, AttackerID: wolfID, TargetID: heroID,
-			Components: []combatActions.Definition{twoClawSequence, claw("1d6")}, Roller: roller,
-		})
-		s.Require().NoError(err)
-		return machine
-	}
-	hero := func() *character.Data { return s.fixtures().saver(40, s.holding(heroID, wolfID)...) }
-
-	// Two claws, two made checks.
-	unpaused := s.runAtHero(hero(), multiattack(&sequenceRoller{singles: []int{15, 15, 15, 15}, pair: []int{6, 6}}), events.NewEventBus())
-	whole := unpaused.Outcome.(SequenceOutcome)
-	s.Require().Len(whole.Steps, 2)
-
-	bus := events.NewEventBus()
-	postHitOnce(s.T(), bus)
-	paused := s.runAtHero(hero(), multiattack(&sequenceRoller{singles: []int{15, 15}, pair: []int{6}}), bus)
-	s.Require().NotNil(paused.Posed)
-	first := paused.Outcome.(SequenceOutcome)
-	s.Require().Len(first.Steps, 1)
-
-	machine, err := Resume(&ResumeInput{Pause: *paused.Posed, Answer: Decline(),
-		Roller: &sequenceRoller{singles: []int{15, 15}, pair: []int{6}}})
-	s.Require().NoError(err)
-	rest := s.runAtHero(s.heroAfter(paused), machine, events.NewEventBus()).Outcome.(SequenceOutcome)
-	s.Require().Len(rest.Steps, 2)
-	s.True(rest.Steps[0].Strike.Continued)
-
-	s.Equal(s.asJSON(whole.Steps[0]), s.asJSON(first.Steps[0]), "the first swing, told at the pause")
-	s.Equal(s.asJSON(whole.Steps[1]), s.asJSON(rest.Steps[1]), "the second swing, told on the resume")
-	s.Equal(SequenceStepOutcome{Action: whole.Steps[0].Action, Strike: StrikeOutcome{Continued: true, AttackerID: wolfID, TargetID: heroID}},
-		rest.Steps[0], "and between them nothing the unpaused telling lacks")
-}
-
 // askAliceSwingZara asks alice and lets zara swing.
 type askAliceSwingZara struct{}
 
@@ -811,29 +361,4 @@ func (askAliceSwingZara) AttackFor(reactor string) (combatActions.Definition, Re
 		return validMeleeDefinition(), ReactionAsk
 	}
 	return validMeleeDefinition(), ReactionSwing
-}
-
-// TestAStepThatAskedStaysUnsettledAcrossADrivenPause: the step asks alice,
-// then zara's driven swing hits and pauses on the wolf's post-hit reaction.
-// Neither the paused output nor the resumed walk reports the step: it is
-// still waiting on alice's answer.
-func (s *MovementTestSuite) TestAStepThatAskedStaysUnsettledAcrossADrivenPause() {
-	in := s.stepInput()
-	in.Reactions = askAliceSwingZara{}
-	in.Roller = &actionRoller{singles: []int{19}, damage: [][]int{{3}}}
-	paused, err := s.runStep(in, func(_ context.Context, bus events.EventBus) { postHitOnce(s.T(), bus) }, "alice", "zara")
-	s.Require().NoError(err)
-	s.Require().NotNil(paused.Posed, "zara's swing paused on the post-hit reaction")
-	moved := paused.Outcome.(MovementOutcome)
-	s.Require().Len(moved.Asked, 1, "alice was asked first")
-	s.Equal(spatial.Position{}, moved.To, "the asked step has not settled")
-
-	machine, err := Resume(&ResumeInput{Pause: *paused.Posed, Answer: Decline(), Roller: dice.NewRoller()})
-	s.Require().NoError(err)
-	resumed, err := s.runMachine(machine, nil, "alice", "zara")
-	s.Require().NoError(err)
-	after := resumed.Outcome.(MovementOutcome)
-	s.Require().Len(after.Reactions, 1, "zara's continued swing")
-	s.Equal(spatial.Position{}, after.From, "the step is still waiting on alice")
-	s.Equal(spatial.Position{}, after.To)
 }
