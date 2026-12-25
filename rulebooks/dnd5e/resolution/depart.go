@@ -29,7 +29,10 @@ type DepartInput struct {
 
 	// Others are the other sheets of the run, every one of them (R3): whoever
 	// holds a concentration whose effect sits on the leaver must be here, so
-	// the hold can be told. They are cloned before they are loaded.
+	// the hold can be told, and everyone the leaver's own holds reach
+	// ([status.ReachOf]). One left out and not named in NotHandedIn refuses
+	// the departure with [ErrHolderNotHandedIn]. They are cloned before they
+	// are loaded.
 	Others []Participant
 
 	// Game is the game's statuses, built by the host's session: what every
@@ -41,6 +44,16 @@ type DepartInput struct {
 	// ([Input.Places]): a place's status hears and ends here as a
 	// participant's does (a link that ends takes the place's status with it).
 	Places []Place
+
+	// NotHandedIn are holders the host affirms it cannot hand in, each with
+	// why ([HolderNotHandedIn]): a member with no sheet, or one whose sheet
+	// will not read. Each counts as holding nothing: a hold reaching it ends
+	// over the rest, and a receiver whose giver it is ends without telling
+	// the giver; every reach let go of because of one is told in
+	// ReachDropped ([Input.NotHandedIn]). A reached holder (or a giver to tell) neither handed in
+	// nor named here refuses the call with [ErrHolderNotHandedIn]. An id
+	// also handed in is [ErrBadParticipant].
+	NotHandedIn []HolderNotHandedIn
 }
 
 // DepartOutput is the leaver's record and every other sheet the departure
@@ -53,6 +66,11 @@ type DepartOutput struct {
 	// PlacesEnded is every status a place held that ended in this call,
 	// told as the place's ([PlaceEnded]) and never as a member's ending.
 	PlacesEnded []PlaceEnded
+
+	// ReachDropped is every reach this call let go of because a holder (or a
+	// giver) was named in NotHandedIn ([ReachDrop]), in order; empty when
+	// none was.
+	ReachDropped []ReachDrop
 
 	// Character is the leaver's record after every held effect came off it.
 	Character *character.Data
@@ -92,10 +110,12 @@ type DepartOutput struct {
 // authored reason and is reported in Ended. Apart from that, an effect on the
 // leaver that no hold names is not touched.
 //
-// Returns [ErrNilInput], or [ErrBadParticipant] for a record that is not one
-// sheet, a leaver also among the others, an effect of a concentration spell
-// on the leaver whose caster was not passed in, or a hold of the leaver's
-// reaching a member not passed in — refused before anything changes. No runtime character or event bus crosses this data
+// Returns [ErrNilInput]; [ErrBadParticipant] for a record that is not one
+// sheet, a leaver also among the others, or a holder both handed in and
+// named in NotHandedIn; or [ErrHolderNotHandedIn] (a
+// [HolderNotHandedInError]) for a linked status on the leaver whose giver
+// was not passed in, or a hold of the leaver's reaching a member or place
+// not passed in — refused before anything changes. No runtime character or event bus crosses this data
 // boundary.
 func Depart(ctx context.Context, in *DepartInput) (*DepartOutput, error) {
 	return departOn(ctx, in, newSurface(events.NewEventBus()))
@@ -131,6 +151,7 @@ func departOn(
 
 	cast, err := attachAll(ctx, surf, &attachAllInput{
 		Participants: participants, Roller: refusingRoller{}, Game: in.Game, Places: in.Places,
+		NotHandedIn: in.NotHandedIn,
 	})
 	if err != nil {
 		return nil, err
@@ -179,6 +200,7 @@ func departOn(
 		return nil, err
 	}
 	out.PlacesEnded = cast.courier.placesEnded()
+	out.ReachDropped = cast.courier.reachDrops()
 
 	return out, nil
 }

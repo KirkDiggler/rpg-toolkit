@@ -22,7 +22,11 @@ import (
 // LongRestInput is the persisted character to recover through the root D&D
 // long-rest rules.
 type LongRestInput struct {
-	// Others supplies every other holder affected by current linked applications.
+	// Others supplies every other holder affected by current linked
+	// applications: everyone the resting character's holds reach
+	// ([status.ReachOf]) and the giver of every linked status it holds. One
+	// left out, and not named in NotHandedIn, refuses the rest with
+	// [ErrHolderNotHandedIn] when the rest would end a status it must reach.
 	Others []Participant
 	// Character is a record, not a live sheet. The entry strictly loads and
 	// attaches it on its own transient interaction surface.
@@ -37,6 +41,16 @@ type LongRestInput struct {
 	// ([Input.Places]): a place's status hears and ends here as a
 	// participant's does (a link that ends takes the place's status with it).
 	Places []Place
+
+	// NotHandedIn are holders the host affirms it cannot hand in, each with
+	// why ([HolderNotHandedIn]): a member with no sheet, or one whose sheet
+	// will not read. Each counts as holding nothing: a hold reaching it ends
+	// over the rest, and a receiver whose giver it is ends without telling
+	// the giver; every reach let go of because of one is told in
+	// ReachDropped ([Input.NotHandedIn]). A reached holder (or a giver to tell) neither handed in
+	// nor named here refuses the call with [ErrHolderNotHandedIn]. An id
+	// also handed in is [ErrBadParticipant].
+	NotHandedIn []HolderNotHandedIn
 }
 
 // LongRestOutput is the recovered character record ready for persistence and
@@ -52,6 +66,11 @@ type LongRestOutput struct {
 	// PlacesEnded is every status a place held that ended in this call,
 	// told as the place's ([PlaceEnded]) and never as a member's ending.
 	PlacesEnded []PlaceEnded
+
+	// ReachDropped is every reach this call let go of because a holder (or a
+	// giver) was named in NotHandedIn ([ReachDrop]), in order; empty when
+	// none was.
+	ReachDropped []ReachDrop
 	// ConcentrationBreaks carries exact ended-source and recipient facts.
 	ConcentrationBreaks []encounter.ConcentrationBreak
 
@@ -121,6 +140,7 @@ func longRestOn(
 		DropUnreadable: false,
 		Game:           in.Game,
 		Places:         in.Places,
+		NotHandedIn:    in.NotHandedIn,
 	})
 	if err != nil {
 		return nil, err
@@ -175,6 +195,7 @@ func longRestOn(
 		return nil, err
 	}
 	out.PlacesEnded = cast.courier.placesEnded()
+	out.ReachDropped = cast.courier.reachDrops()
 	return out, nil
 }
 

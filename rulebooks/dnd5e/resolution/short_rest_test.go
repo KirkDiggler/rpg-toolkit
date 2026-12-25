@@ -217,7 +217,8 @@ func (s *ShortRestTestSuite) TestARefusedRestReturnsNoBrokenHold() {
 	s.Contains(err.Error(), "short rest "+`"`+shortResterID+`"`)
 	s.Contains(err.Error(), "not enough hit dice: have 2, asked to spend 3", "refused for the hit dice it asked")
 	s.Require().Nil(out)
-	s.Equal(append(heldBaneConcentration(), baneLasting(), ally.Statuses[0]), rester.Statuses, "the rester still concentrates")
+	untouched, _ := s.baneHold()
+	s.Equal(untouched.Statuses, rester.Statuses, "the rester still concentrates")
 	s.Require().Len(ally.Statuses, 1)
 	s.Equal("baned", ally.Statuses[0].ID, "the ally still holds the bane")
 }

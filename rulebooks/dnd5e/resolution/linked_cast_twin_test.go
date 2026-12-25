@@ -137,7 +137,8 @@ func (s *CastStatusTestSuite) TestTwinSelfBlessConcentrationUsesDieBeforeCleanup
 
 // TestTwinLongRestPersistsEveryAffectedHolder twins
 // TestLongRestPersistsEveryAffectedHolder: the cleric's Bane holds the hero
-// and the ally; her long rest alone is refused, and with both handed in it
+// and the ally; her long rest alone is refused naming both (her hold's
+// reach, marked as the cast landed), and with both handed in it
 // ends the cast and hands both back to be saved, emptied, while the sheet
 // handed in is unchanged.
 func (s *CastStatusTestSuite) TestTwinLongRestPersistsEveryAffectedHolder() {
@@ -162,12 +163,12 @@ func (s *CastStatusTestSuite) TestTwinLongRestPersistsEveryAffectedHolder() {
 	s.Equal("rest-application", links(cleric.Statuses)[status.ConcentratingID], "input custody is unchanged")
 
 	refused, err := LongRest(s.ctx, &LongRestInput{Character: cleric, Game: s.scenes.game})
-	if err == nil {
-		s.T().Skip("FINDING: a statuses-path long rest of a caster whose cast holds others, handed none of " +
-			"them, is not refused (LongRest returned no error); the legacy rest refuses it with ErrBadParticipant " +
-			"because the other holders' shares could not be ended and saved")
-	}
-	s.Require().ErrorIs(err, ErrBadParticipant)
+	s.Require().ErrorIs(err, ErrHolderNotHandedIn, "the cast remembers whom it reached")
+	var missing *HolderNotHandedInError
+	s.Require().ErrorAs(err, &missing)
+	s.ElementsMatch([]string{heroID, allyID}, missing.Missing)
+	s.Equal(courierClericID, missing.Giver)
+	s.Equal("rest-application", missing.Link)
 	s.Nil(refused)
 }
 

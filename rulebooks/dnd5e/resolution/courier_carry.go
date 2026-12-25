@@ -425,6 +425,9 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	}
 	_ = answers // nothing is pending on a giving: an answer to taken has no place to join
 	c.held[to] = unmarkHeld(after)
+	if err := c.landReach(st.Link, giver); err != nil {
+		return nil, err
+	}
 	c.recordGone(to, append(slices.Clone(before), st), gone)
 	c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: giver, Link: step.Link, Given: givenKey, Title: copyTitle(st)})
 	if err := c.linkEnded(ctx, to, gone, parts); err != nil {
@@ -459,6 +462,11 @@ func (c *courier) end(ctx context.Context, s sourced, step status.End, at courie
 		// An ending aimed at everyone reaches the places too: a keeper
 		// letting go of its link ends a cast's place under it.
 		whom = c.holders()
+	}
+	if step.To == "everyone" && step.Link != "" {
+		if err := c.reachAll(s, step.Link); err != nil {
+			return nil, err
+		}
 	}
 	if err := c.spend(s, at); err != nil {
 		return nil, err

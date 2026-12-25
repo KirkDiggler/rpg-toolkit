@@ -35,6 +35,12 @@ func (s *ShortRestTestSuite) baneHold() (rester, ally *character.Data) {
 	baned := status.Data{ID: "baned", Link: "bane-1", With: map[string]any{status.GiverHole: shortResterID}}
 	rester = s.rester()
 	rester.Statuses = append(heldBaneConcentration(), baneLasting(), baned)
+	for i := range rester.Statuses {
+		if rester.Statuses[i].ID != "baned" {
+			// The hold remembers whom its Bane reached (rpg-project#1932).
+			rester.Statuses[i].Marks = append(rester.Statuses[i].Marks, status.ReachPrefix+"member:"+restAllyID)
+		}
+	}
 	ally = s.rester()
 	ally.ID, ally.Name = restAllyID, "Rest Ally"
 	ally.Statuses = []status.Data{baned}
@@ -78,8 +84,13 @@ func (s *ShortRestTestSuite) TestAHoldReachingAMemberNotPassedInRefuses() {
 	s.Require().NoError(err)
 
 	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(), Character: rester})
-	s.Require().ErrorIs(err, ErrBadParticipant)
-	s.Require().ErrorContains(err, restAllyID)
+	s.Require().ErrorIs(err, ErrHolderNotHandedIn)
+	s.Require().NotErrorIs(err, ErrBadParticipant, "every sheet handed in loaded")
+	var missing *HolderNotHandedInError
+	s.Require().ErrorAs(err, &missing)
+	s.Equal([]string{restAllyID}, missing.Missing)
+	s.Equal(shortResterID, missing.Giver)
+	s.Equal("bane-1", missing.Link)
 	s.Require().Nil(out)
 
 	after, err := json.Marshal(rester)

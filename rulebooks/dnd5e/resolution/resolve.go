@@ -125,6 +125,16 @@ type Input struct {
 	// carried untouched. Pass every standing place, as every sheet.
 	Places []Place
 
+	// NotHandedIn are holders the host affirms it cannot hand in, each with
+	// why ([HolderNotHandedIn]): a member with no sheet, or one whose sheet
+	// will not read. Each counts as holding nothing: a hold reaching it ends
+	// over the rest, and a receiver whose giver it is ends without telling
+	// the giver; every reach let go of because of one is told in
+	// ReachDropped. A reached holder (or a giver to tell) neither handed in
+	// nor named here refuses the call with [ErrHolderNotHandedIn]. An id
+	// also handed in is [ErrBadParticipant].
+	NotHandedIn []HolderNotHandedIn
+
 	// Machine is the interaction to run.
 	Machine Machine
 
@@ -289,6 +299,11 @@ type Output struct {
 	// PlacesEnded is every status a place held that ended in this call,
 	// told as the place's ([PlaceEnded]) and never as a member's ending.
 	PlacesEnded []PlaceEnded
+
+	// ReachDropped is every reach this call let go of because a holder (or a
+	// giver) was named in NotHandedIn ([ReachDrop]), in order; empty when
+	// none was.
+	ReachDropped []ReachDrop
 
 	// UsedUp is every thing a character's own spend used up during this call:
 	// no slot, nothing left in any pool, and no pool that refills, so it left the
@@ -526,6 +541,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		Roller:       roller,
 		Game:         in.Game,
 		Places:       in.Places,
+		NotHandedIn:  in.NotHandedIn,
 		// DropUnreadable is not set, and its absence is the statement: this
 		// entry hands back sheets to be persisted, so it refuses a blob it
 		// cannot read rather than writing one back without it.
@@ -650,6 +666,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		DirtyMonsters:           dirtyMonsters(cast),
 		DirtyPlaces:             places,
 		PlacesEnded:             cast.courier.placesEnded(),
+		ReachDropped:            cast.courier.reachDrops(),
 		UsedUp:                  usedUp,
 		DueStatuses:             dueStatuses(in.Machine),
 		Outcome:                 outcome,
@@ -1045,6 +1062,11 @@ type attachAllInput struct {
 	// beside the participants ([courier.loadPlaces]); with no courier they
 	// are carried untouched.
 	Places []Place
+
+	// NotHandedIn are the holders the host affirms it cannot hand in
+	// ([Input.NotHandedIn]), set on the courier once the participants and
+	// places are loaded ([courier.takeNotHandedIn]).
+	NotHandedIn []HolderNotHandedIn
 
 	// Roller reconstitutes effects that roll when they are triggered rather
 	// than when they are loaded. The same value reaches Character conditions

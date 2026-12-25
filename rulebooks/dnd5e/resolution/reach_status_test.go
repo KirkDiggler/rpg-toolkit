@@ -1,0 +1,256 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package resolution
+
+import (
+	"encoding/json"
+	"slices"
+
+	"github.com/KirkDiggler/rpg-toolkit/dice"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// reachApp is the link of the reach scenes' casts.
+const reachApp = "reach-1"
+
+// reachOf is every holder the statuses saved under link name as reached,
+// as their text forms, each once.
+func reachOf(saved []status.Data, link string) []string {
+	var out []string
+	for _, d := range saved {
+		if d.Link != link {
+			continue
+		}
+		for _, m := range d.Marks {
+			if !slices.Contains(out, m) {
+				out = append(out, m)
+			}
+		}
+	}
+	return out
+}
+
+// reached is the reach mark naming member.
+func reached(member string) string { return status.ReachPrefix + "member:" + member }
+
+// statusesOn is what p holds as saved.
+func statusesOn(p Participant) []status.Data { return p.Character.Statuses }
+
+// baneOnBoth is the party after the cleric's Bane under reachApp landed on
+// the hero and the ally (both fail the save): hero, ally, cleric.
+func (s *CastStatusTestSuite) baneOnBoth() []Participant {
+	cast, err := s.castIn(spells.Bane, reachApp, []string{heroID, allyID}, "", facedRoller{d20: 1, other: 1}, s.party(nil)...)
+	s.Require().NoError(err)
+	party := s.party(cast)
+	s.Require().ElementsMatch([]string{heroID, allyID, courierClericID}, twinHeldUnder(party, reachApp))
+	return party
+}
+
+// blessOnHero is the party after the cleric's Bless under reachApp landed
+// on the hero alone: hero, ally, cleric.
+func (s *CastStatusTestSuite) blessOnHero() []Participant {
+	cast, err := s.castIn(spells.Bless, reachApp, []string{heroID}, "", dice.NewRoller(), s.party(nil)...)
+	s.Require().NoError(err)
+	party := s.party(cast)
+	s.Require().Equal(reachApp, links(statusesOn(party[0]))["blessed"])
+	return party
+}
+
+// recordOf is p's record as JSON, to show a refused call moved nothing.
+func (s *CastStatusTestSuite) recordOf(p Participant) string {
+	written, err := json.Marshal(p.Character)
+	s.Require().NoError(err)
+	return string(written)
+}
+
+// TestACastMarksItsHoldWithWhomItReached: the cleric's Bane lands on the
+// hero and the ally; every status she holds under its link names both,
+// and neither target's copy names anyone.
+func (s *CastStatusTestSuite) TestACastMarksItsHoldWithWhomItReached() {
+	party := s.baneOnBoth()
+	cleric := statusesOn(party[2])
+	held := 0
+	for _, d := range cleric {
+		if d.Link != reachApp {
+			continue
+		}
+		held++
+		s.ElementsMatch([]string{reached(heroID), reached(allyID)}, d.Marks, "%s names both targets", d.ID)
+	}
+	s.GreaterOrEqual(held, 2, "concentrating and the spell's lasting: %+v", cleric)
+	s.Empty(reachOf(statusesOn(party[0]), reachApp), "a target's copy reaches no one")
+	s.Empty(reachOf(statusesOn(party[1]), reachApp))
+}
+
+// TestARestWithATargetAbsentIsRefusedNamingIt: the cleric rests with the
+// hero handed in and the ally not; her rest would end the Bane on the
+// ally, so it is refused, naming the ally, and nothing moves.
+func (s *CastStatusTestSuite) TestARestWithATargetAbsentIsRefusedNamingIt() {
+	party := s.baneOnBoth()
+	before := s.recordOf(party[2])
+
+	out, err := LongRest(s.ctx, &LongRestInput{Character: party[2].Character, Others: party[:1], Game: s.scenes.game})
+	s.Require().ErrorIs(err, ErrHolderNotHandedIn)
+	var missing *HolderNotHandedInError
+	s.Require().ErrorAs(err, &missing)
+	s.Equal([]string{allyID}, missing.Missing)
+	s.Equal(courierClericID, missing.Giver)
+	s.Equal(reachApp, missing.Link)
+	s.Nil(out)
+	s.JSONEq(before, s.recordOf(party[2]), "the caller's record must not move")
+}
+
+// TestARestWithBothTargetsEndsBaneOnBothAndTheHold: handed both targets,
+// the cleric's rest ends her hold and the Bane on each.
+func (s *CastStatusTestSuite) TestARestWithBothTargetsEndsBaneOnBothAndTheHold() {
+	party := s.baneOnBoth()
+
+	out, err := LongRest(s.ctx, &LongRestInput{Character: party[2].Character, Others: party[:2], Game: s.scenes.game})
+	s.Require().NoError(err)
+	s.Require().Len(out.ConcentrationBreaks, 1)
+	s.Empty(reachOf(out.Character.Statuses, reachApp))
+	s.NotContains(links(out.Character.Statuses), status.ConcentratingID)
+	saved := map[string][]status.Data{}
+	for _, sheet := range out.DirtyCharacters {
+		saved[sheet.ID] = sheet.Statuses
+	}
+	s.NotContains(links(saved[heroID]), "baned")
+	s.NotContains(links(saved[allyID]), "baned")
+	s.Empty(out.ReachDropped)
+}
+
+// TestATargetsBaneEndingWithTheOtherAbsentKeepsTheHold: the hero leaves
+// with the cleric handed in and the ally not. The hero's Bane ends and the
+// cleric's hold stops naming the hero; the ally, absent, still counts as
+// holding the link, so her concentration stands and still names the ally.
+func (s *CastStatusTestSuite) TestATargetsBaneEndingWithTheOtherAbsentKeepsTheHold() {
+	party := s.baneOnBoth()
+
+	out, err := Depart(s.ctx, &DepartInput{Character: party[0].Character, Others: party[2:], Game: s.scenes.game})
+	s.Require().NoError(err)
+	s.Empty(out.ConcentrationBreaks, "the hold continues for the ally")
+	s.NotContains(links(out.Character.Statuses), "baned")
+	s.Require().Len(out.DirtyCharacters, 1)
+	cleric := out.DirtyCharacters[0]
+	s.Equal(courierClericID, cleric.ID)
+	s.Equal(reachApp, links(cleric.Statuses)[status.ConcentratingID], "she still concentrates")
+	s.Equal([]string{reached(allyID)}, reachOf(cleric.Statuses, reachApp), "the hero is let go of; the ally is not")
+}
+
+// TestAnUnrelatedCallWithAReachedHolderAbsentGoesOn: the refusal is lazy.
+// A call that ends and counts nothing under the link is not refused for
+// the absent ally the cleric's hold reaches.
+func (s *CastStatusTestSuite) TestAnUnrelatedCallWithAReachedHolderAbsentGoesOn() {
+	party := s.baneOnBoth()
+
+	out, err := s.scenes.resolve(&courierProbe{at: doused(heroID)}, party[0], party[2])
+	s.Require().NoError(err)
+	s.Empty(out.ConcentrationBreaks)
+	s.Empty(out.ReachDropped)
+}
+
+// TestALongRestEndingABlessCopyWithoutItsGiverIsRefused: the hero holds
+// the cleric's Bless and rests alone. The rest would end the copy without
+// its giver, leaving her concentrating on nothing, told to nobody; it is
+// refused, naming the cleric, and nothing moves.
+func (s *CastStatusTestSuite) TestALongRestEndingABlessCopyWithoutItsGiverIsRefused() {
+	party := s.blessOnHero()
+	before := s.recordOf(party[0])
+
+	out, err := LongRest(s.ctx, &LongRestInput{Character: party[0].Character, Game: s.scenes.game})
+	s.Require().ErrorIs(err, ErrHolderNotHandedIn)
+	var missing *HolderNotHandedInError
+	s.Require().ErrorAs(err, &missing)
+	s.Equal([]string{courierClericID}, missing.Missing)
+	s.Equal(courierClericID, missing.Giver)
+	s.Equal(reachApp, missing.Link)
+	s.Equal("blessed", missing.Status)
+	s.Nil(out)
+	s.JSONEq(before, s.recordOf(party[0]), "the caller's record must not move")
+}
+
+// TestATargetNamedNotHandedInLetsTheHoldEndAndIsTold: the ally has no
+// sheet and the host says so. The cleric's rest ends her hold over the
+// hero and lets the ally go, telling it.
+func (s *CastStatusTestSuite) TestATargetNamedNotHandedInLetsTheHoldEndAndIsTold() {
+	party := s.baneOnBoth()
+
+	out, err := LongRest(s.ctx, &LongRestInput{
+		Character: party[2].Character, Others: party[:1], Game: s.scenes.game,
+		NotHandedIn: []HolderNotHandedIn{{ID: allyID, Reason: NotHandedInNoSheet}},
+	})
+	s.Require().NoError(err)
+	s.Require().Len(out.ConcentrationBreaks, 1, "the hold ends over the rest")
+	s.Empty(reachOf(out.Character.Statuses, reachApp))
+	s.Require().Len(out.DirtyCharacters, 1)
+	s.NotContains(links(out.DirtyCharacters[0].Statuses), "baned")
+	s.Require().Len(out.ReachDropped, 1, "told once, not once per status of hers that let go")
+	drop := out.ReachDropped[0]
+	s.Equal(allyID, drop.Holder)
+	s.Equal(courierClericID, drop.Giver)
+	s.Equal(reachApp, drop.Link)
+	s.NotEmpty(drop.Status)
+	s.Equal(NotHandedInNoSheet, drop.Reason)
+}
+
+// TestASheetlessGiverLetsItsReceiversCopyEnd: the cleric has no sheet and
+// the host says so. The hero's rest ends her Bless copy with no giver to
+// tell, and says so.
+func (s *CastStatusTestSuite) TestASheetlessGiverLetsItsReceiversCopyEnd() {
+	party := s.blessOnHero()
+
+	out, err := LongRest(s.ctx, &LongRestInput{
+		Character: party[0].Character, Game: s.scenes.game,
+		NotHandedIn: []HolderNotHandedIn{{ID: courierClericID, Reason: NotHandedInNoSheet}},
+	})
+	s.Require().NoError(err)
+	s.NotContains(links(out.Character.Statuses), "blessed")
+	s.Equal([]ReachDrop{{
+		Holder: heroID, Giver: courierClericID, Link: reachApp, Status: "blessed", Reason: NotHandedInNoSheet,
+	}}, out.ReachDropped)
+}
+
+// TestAHolderHandedInAndNamedNotHandedInIsRefused: a sheet handed in and
+// named as not handed in contradict each other: a bad input, not a
+// missing holder.
+func (s *CastStatusTestSuite) TestAHolderHandedInAndNamedNotHandedInIsRefused() {
+	party := s.baneOnBoth()
+
+	out, err := LongRest(s.ctx, &LongRestInput{
+		Character: party[2].Character, Others: party[:2], Game: s.scenes.game,
+		NotHandedIn: []HolderNotHandedIn{{ID: allyID, Reason: NotHandedInUnreadable}},
+	})
+	s.Require().ErrorIs(err, ErrBadParticipant)
+	s.NotErrorIs(err, ErrHolderNotHandedIn)
+	s.ErrorContains(err, allyID)
+	s.Nil(out)
+
+	_, err = LongRest(s.ctx, &LongRestInput{
+		Character: party[2].Character, Others: party[:2], Game: s.scenes.game,
+		NotHandedIn: []HolderNotHandedIn{{ID: "nobody", Reason: "lost"}},
+	})
+	s.Require().ErrorIs(err, ErrBadParticipant, "a reason that is neither")
+}
+
+// TestALapseWhoseGiverIsUnreadableEndsAndIsTold: at a boundary the hero's
+// counted status lapses while its giver's sheet will not read. Named
+// unreadable, the status ends and the drop is told; not named, the
+// boundary is refused naming the giver.
+func (s *BoundaryStatusesTestSuite) TestALapseWhoseGiverIsUnreadableEndsAndIsTold() {
+	const giver = "unreadable-cleric"
+	hero := s.scenes.member(heroID, status.Data{ID: "lapsing", Link: "a", With: map[string]any{status.GiverHole: giver}})
+	lapse := &BoundaryInput{Lapses: []Lapse{{Member: heroID, ApplicationID: "a", CountName: "spell"}}}
+
+	_, err := s.cross(lapse, hero)
+	s.Require().ErrorIs(err, ErrHolderNotHandedIn)
+	s.ErrorContains(err, giver)
+
+	s.scenes.notHandedIn = []HolderNotHandedIn{{ID: giver, Reason: NotHandedInUnreadable}}
+	out, err := s.cross(lapse, hero)
+	s.Require().NoError(err)
+	s.Equal([][3]string{{heroID, ref("lapsing"), "expired"}}, boundaryEnded(out))
+	s.Equal([]ReachDrop{{Holder: heroID, Giver: giver, Link: "a", Status: "lapsing", Reason: NotHandedInUnreadable}},
+		out.ReachDropped)
+}

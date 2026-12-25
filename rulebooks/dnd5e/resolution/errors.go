@@ -24,6 +24,15 @@ var (
 	// a character nor a monster, both at once, or sharing an ID with another.
 	ErrBadParticipant = errors.New("resolution: bad participant")
 
+	// ErrHolderNotHandedIn indicates an ending the call would carry that
+	// must reach a holder that was neither handed in nor named as not
+	// handed in: a hold letting go while a holder its spell reached is
+	// absent, or a receiver's status ending while its giver is absent
+	// (rpg-project#1932). It is always returned inside a
+	// [HolderNotHandedInError] naming who is missing; nothing is written.
+	// It is not [ErrBadParticipant]: every sheet handed in loaded.
+	ErrHolderNotHandedIn = errors.New("resolution: a holder the call must reach was not handed in")
+
 	// ErrBadStep indicates a step this package did not construct, or one it has
 	// no case for. Sealed vocabularies are only sealed if the driver says so.
 	ErrBadStep = errors.New("resolution: unrecognized step")

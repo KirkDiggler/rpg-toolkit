@@ -36,9 +36,11 @@ type ShortRestInput struct {
 
 	// Others are the other sheets of the run the character rests in, every
 	// one of them (R3). A concentration the rest ends takes its effects off
-	// whoever carries them, and only a sheet passed in can receive that removal. A hold that
-	// reaches a member left out refuses the rest with [ErrBadParticipant]
-	// before anything ends.
+	// whoever carries them, and only a sheet passed in can receive that
+	// removal. A hold that reaches a member or place left out (its reach,
+	// [status.ReachOf]), or a status the rest ends whose giver is left out,
+	// refuses the rest with [ErrHolderNotHandedIn] before anything is
+	// written, unless the holder is named in NotHandedIn.
 	Others []Participant
 
 	// Game is the game's statuses, built by the host's session: what every
@@ -50,6 +52,16 @@ type ShortRestInput struct {
 	// ([Input.Places]): a place's status hears and ends here as a
 	// participant's does (a link that ends takes the place's status with it).
 	Places []Place
+
+	// NotHandedIn are holders the host affirms it cannot hand in, each with
+	// why ([HolderNotHandedIn]): a member with no sheet, or one whose sheet
+	// will not read. Each counts as holding nothing: a hold reaching it ends
+	// over the rest, and a receiver whose giver it is ends without telling
+	// the giver; every reach let go of because of one is told in
+	// ReachDropped ([Input.NotHandedIn]). A reached holder (or a giver to tell) neither handed in
+	// nor named here refuses the call with [ErrHolderNotHandedIn]. An id
+	// also handed in is [ErrBadParticipant].
+	NotHandedIn []HolderNotHandedIn
 }
 
 // ShortRestOutput contains the rested record and the root rulebook's complete
@@ -62,6 +74,11 @@ type ShortRestOutput struct {
 	// PlacesEnded is every status a place held that ended in this call,
 	// told as the place's ([PlaceEnded]) and never as a member's ending.
 	PlacesEnded []PlaceEnded
+
+	// ReachDropped is every reach this call let go of because a holder (or a
+	// giver) was named in NotHandedIn ([ReachDrop]), in order; empty when
+	// none was.
+	ReachDropped []ReachDrop
 
 	// Character is an independently owned persistence snapshot taken after the
 	// rest and before registration teardown.
@@ -109,8 +126,10 @@ type ShortRestOutput struct {
 // boundary.
 //
 // Returns [ErrNilInput], [ErrNoRoller] when dice are asked with no roller,
-// [ErrBadParticipant] for a record that is not one sheet or a hold that
-// reaches a member not passed in, or the rulebook's
+// [ErrBadParticipant] for a record that is not one sheet (or a holder both
+// handed in and named in NotHandedIn), [ErrHolderNotHandedIn] (a
+// [HolderNotHandedInError]) for a hold that reaches a holder not passed in
+// or a status ending whose giver was not passed in, or the rulebook's
 // own refusal wrapped (a negative count, more dice than remain, a dead
 // character), with nothing spent.
 func ShortRest(ctx context.Context, in *ShortRestInput) (*ShortRestOutput, error) {
@@ -158,8 +177,9 @@ func shortRestOn(
 		Roller: refusingRoller{},
 		// Strict: this entry writes the sheet back, so a dropped effect would
 		// be persisted as a deletion.
-		Game:   in.Game,
-		Places: in.Places,
+		Game:        in.Game,
+		Places:      in.Places,
+		NotHandedIn: in.NotHandedIn,
 	})
 	if err != nil {
 		return nil, err
@@ -193,6 +213,7 @@ func shortRestOn(
 		return nil, err
 	}
 	out.PlacesEnded = cast.courier.placesEnded()
+	out.ReachDropped = cast.courier.reachDrops()
 
 	return out, nil
 }

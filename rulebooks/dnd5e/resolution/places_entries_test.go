@@ -4,11 +4,13 @@
 package resolution
 
 import (
+	"encoding/json"
+	"slices"
+
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -129,8 +131,8 @@ func (s *PlacesTestSuite) TestACastersDepartureClosesTheFog() {
 // TestACheckOrASaveThatEndsTheHoldClosesTheFog: the cleric holds letgo,
 // which lets her concentration go on her check or her save: a check (also
 // one that then pauses at Guidance's die), a skill roll and a saving throw
-// each end her hold and empty the place; handed no places, nothing comes
-// back.
+// each end her hold and empty the place; handed no places, the save is
+// refused, naming the place her hold reaches.
 func (s *PlacesTestSuite) TestACheckOrASaveThatEndsTheHoldClosesTheFog() {
 	places, _, cleric := s.clericsFog()
 	holding := func() Participant { return s.member(courierClericID, append(cleric, status.Data{ID: "letgo"})...) }
@@ -176,8 +178,9 @@ func (s *PlacesTestSuite) TestACheckOrASaveThatEndsTheHoldClosesTheFog() {
 		Character: holding().Character, Others: s.others(), Game: s.game,
 		Ability: abilities.CON, Roller: &facesRoller{faces: []int{10}},
 	})
-	s.Require().NoError(err)
-	s.Empty(none.DirtyPlaces)
+	s.Require().ErrorIs(err, ErrHolderNotHandedIn, "her hold reaches the place, which must be handed in")
+	s.Require().ErrorContains(err, "fog-1")
+	s.Nil(none)
 }
 
 // TestEveryEntryLoadsItsPlaces: a place named with a participant's id is
@@ -275,18 +278,80 @@ func (s *PlacesTestSuite) TestAPlacesCountedStatusLapsesThroughTheBoundary() {
 	s.Equal([][3]string{{"fog-1", ref("burning_floor"), "expired"}}, placesEndedOf(out.PlacesEnded))
 }
 
-// TestARestWithoutTheFogEndsTheHoldRested: the cleric keeps Fog Cloud up
-// and rests with the place not passed in. The rest ends her spell's
-// lasting first; with the place absent nothing else carries fog-1, so
-// the emptied link ends her hold (members_empty) before the rest reaches
-// it. The break still says "rested": the rest ended the spell.
-func (s *PlacesTestSuite) TestARestWithoutTheFogEndsTheHoldRested() {
+// TestARestWithoutTheFogIsRefused: the cleric keeps Fog Cloud up and
+// rests with the place not passed in. Her hold names the place it reached
+// ([status.ReachOf]), so the rest, which ends her spell, is refused naming
+// the place, and her record does not move.
+func (s *PlacesTestSuite) TestARestWithoutTheFogIsRefused() {
 	_, _, cleric := s.clericsFog()
-	out, err := ShortRest(s.ctx, &ShortRestInput{
-		Character: s.member(courierClericID, cleric...).Character, Others: s.others(), Game: s.game,
-	})
+	held := s.member(courierClericID, cleric...).Character
+	s.Require().True(slices.ContainsFunc(cleric, func(d status.Data) bool {
+		return d.ID == status.ConcentratingID && slices.Contains(d.Marks, status.ReachPrefix+"place:fog-1")
+	}), "the cast marked its hold with the place: %+v", cleric)
+	before, err := json.Marshal(held)
 	s.Require().NoError(err)
-	s.Require().Len(out.ConcentrationBreaks, 1)
-	s.Equal(refs.Spells.FogCloud().String(), out.ConcentrationBreaks[0].Spell.Ref)
-	s.Equal(string(status.ReasonRested), out.ConcentrationBreaks[0].Reason, "the rest ended the spell")
+
+	out, err := ShortRest(s.ctx, &ShortRestInput{Character: held, Others: s.others(), Game: s.game})
+	s.Require().ErrorIs(err, ErrHolderNotHandedIn)
+	var missing *HolderNotHandedInError
+	s.Require().ErrorAs(err, &missing)
+	s.Equal([]string{"fog-1"}, missing.Missing)
+	s.Equal(courierClericID, missing.Giver)
+	s.Equal("fog-1", missing.Link)
+	s.Nil(out)
+	after, err := json.Marshal(held)
+	s.Require().NoError(err)
+	s.JSONEq(string(before), string(after), "the caller's record must not move")
+}
+
+// TestAnEmptiedPlaceLeavesTheReach: the burning floor in the fog's stead
+// lapses by its own rule at the boundary and the place empties, while the
+// ally still holds a status under the cast's link, so the cleric's hold
+// stands. In that same call her statuses stop naming the place and still
+// name the ally, so a later rest handed the ally and no places is not
+// refused, and ends the ally's share.
+func (s *PlacesTestSuite) TestAnEmptiedPlaceLeavesTheReach() {
+	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.FogCloud, SpellSaveDC: castStatusDC})
+	s.Require().NotNil(d)
+	d.Cast.Area.Place.Status = combatActions.StatusGiving{ID: "burning_floor", With: map[string]any{"dice": "2d6", "dc": 13, "rounds": 3}}
+	machine, err := NewAction(&ActionInput{ApplicationID: "fog-1", Definition: *d, AttackerID: courierClericID,
+		AreaCenter: &floorCentre, Roller: dice.NewRoller(), StaleTargetPolicy: StaleTargetRefuse})
+	s.Require().NoError(err)
+	cast, err := s.run(machine, dice.NewRoller(), s.placesWorld(outside), nil, s.party(nil, nil, nil)...)
+	s.Require().NoError(err)
+	reaches := func(held []status.Data, who string) bool {
+		return slices.ContainsFunc(held, func(d status.Data) bool { return slices.Contains(d.Marks, status.ReachPrefix+who) })
+	}
+	s.Require().True(reaches(statusesOf(cast, courierClericID), "place:fog-1"), "the cast marked the place")
+
+	// The ally's share under the same link, and the hold's mark for it.
+	share := status.Data{ID: "baned", Link: "fog-1", With: map[string]any{status.GiverHole: courierClericID}}
+	var cleric []status.Data
+	for _, held := range statusesOf(cast, courierClericID)[1:] {
+		if held.Link == "fog-1" {
+			held.Marks = append(slices.Clone(held.Marks), status.ReachPrefix+"member:"+allyID)
+		}
+		cleric = append(cleric, held)
+	}
+
+	lapse, err := NewBoundary(&BoundaryInput{Lapses: []Lapse{{Member: "fog-1", ApplicationID: "fog-1", CountName: "burns"}}})
+	s.Require().NoError(err)
+	out, err := s.run(lapse, dice.NewRoller(), s.placesWorld(outside, areasOf(nil, cast)...), placesAfter(nil, cast),
+		s.party(nil, []status.Data{share}, cleric)...)
+	s.Require().NoError(err)
+	s.Equal([]string{"fog-1"}, out.ClosedAreas)
+	after := statusesOf(out, courierClericID)
+	s.Require().True(slices.ContainsFunc(after, func(d status.Data) bool { return d.ID == status.ConcentratingID }),
+		"the ally's share keeps the hold: %+v", after)
+	s.False(reaches(after, "place:fog-1"), "no status of hers names the emptied place: %+v", after)
+	s.True(reaches(after, "member:"+allyID), "the ally is still reached")
+
+	rest, err := ShortRest(s.ctx, &ShortRestInput{
+		Character: s.member(courierClericID, append([]status.Data{{ID: "marker"}}, after...)...).Character,
+		Others:    []Participant{s.member(heroID), s.member(allyID, share)}, Game: s.game,
+	})
+	s.Require().NoError(err, "a rest without the place it emptied is not refused")
+	s.Require().Len(rest.DirtyCharacters, 1)
+	s.Equal(allyID, rest.DirtyCharacters[0].ID)
+	s.Empty(rest.DirtyCharacters[0].Statuses, "the rest ended the ally's share with the hold")
 }

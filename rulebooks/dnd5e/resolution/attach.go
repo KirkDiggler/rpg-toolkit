@@ -54,6 +54,9 @@ func attachAll(ctx context.Context, surf *surface, in *attachAllInput) (*Partici
 		if err := cast.courier.loadPlaces(in.Places); err != nil {
 			return nil, err
 		}
+		if err := cast.courier.takeNotHandedIn(in.NotHandedIn); err != nil {
+			return nil, err
+		}
 	}
 	for _, id := range cast.order {
 		view := surf.forParticipant(id)

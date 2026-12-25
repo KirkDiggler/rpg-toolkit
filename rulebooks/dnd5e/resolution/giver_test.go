@@ -81,13 +81,15 @@ func (s *ActivateStatusTestSuite) TestHelpIsToldWithTheHelperAsItsGiver() {
 }
 
 // TestTwoCopiesEndingTogetherAreToldApart: the hero holds bound twice under
-// link L, given by the cleric and by the ally; the ender ends link L. Both
+// link L, given by the cleric and by the ally (both handed in, so each
+// giver can be told); the ender ends link L. Both
 // endings are told, one per copy, each naming its giver and what it was
 // given with, so a reader can tell which copy each is.
 func (s *CourierTestSuite) TestTwoCopiesEndingTogetherAreToldApart() {
 	mine := status.Data{ID: "bound", Link: "L", With: map[string]any{status.GiverHole: courierClericID}}
 	theirs := status.Data{ID: "bound", Link: "L", With: map[string]any{status.GiverHole: allyID}}
-	out, err := s.resolve(&courierProbe{at: doused(heroID)}, s.member(heroID, status.Data{ID: "ender"}, mine, theirs))
+	out, err := s.resolve(&courierProbe{at: doused(heroID)},
+		s.member(heroID, status.Data{ID: "ender"}, mine, theirs), s.member(allyID), s.member(courierClericID))
 	s.Require().NoError(err)
 	s.Require().Len(out.Ended, 2, "both copies are told")
 	key := func(with map[string]any) string {

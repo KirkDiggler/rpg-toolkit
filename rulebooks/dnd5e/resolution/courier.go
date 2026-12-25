@@ -614,14 +614,22 @@ func (c *courier) goneOnGiving(n int, e generic.Event) {
 
 // linkEnded tells everyone who still holds a status with the link of one of
 // gone: each hears [status.LinkEnded] with the link and how many statuses
-// with it the others hold. The hearings cannot pause.
+// with it the others hold, a holder the link's statuses reach that was not
+// handed in counting as one ([courier.absentReach]). First, a holder left
+// holding nothing under the link is let go of by its giver's reach
+// ([courier.releaseReach]). The hearings cannot pause.
 //
-// Errors: whatever hearing returns.
+// Errors: [HolderNotHandedInError] for a giver to tell that was not handed
+// in; whatever hearing returns.
 func (c *courier) linkEnded(ctx context.Context, holder string, gone []generic.Gone, parts map[string][]string) error {
 	for _, g := range gone {
 		if g.Link == "" {
 			continue
 		}
+		if err := c.releaseReach(holder, g); err != nil {
+			return err
+		}
+		absent := c.absentReach(g.Link)
 		count, total := map[string]int{}, 0
 		holders := c.holders()
 		for _, id := range holders {
@@ -638,7 +646,7 @@ func (c *courier) linkEnded(ctx context.Context, holder string, gone []generic.G
 			}
 			e := generic.Event{Subject: status.LinkEnded, Facts: generic.Facts{
 				status.FacetLink: generic.Value(g.Link),
-				status.FacetLeft: generic.Value(strconv.Itoa(total - count[id])),
+				status.FacetLeft: generic.Value(strconv.Itoa(total - count[id] + absent)),
 			}}
 			if _, err := c.sealedHear(ctx, courierEvent{Holder: id, Event: e, Parts: parts}); err != nil {
 				return fmt.Errorf("telling %s that %s's %s ended: %w", id, holder, g.Status, err)

@@ -97,6 +97,9 @@ type courierScenes struct {
 	ctx    context.Context
 	scenes *ResolveTestSuite
 	game   *status.Game
+	// notHandedIn is what a scene's Resolve names as not handed in
+	// ([Input.NotHandedIn]); nil names none.
+	notHandedIn []HolderNotHandedIn
 }
 
 // CourierTestSuite is the courier's own tests over its scenes.
@@ -182,6 +185,7 @@ func (s *courierScenes) resolveWith(machine Machine, roller dice.Roller, cast ..
 		Participants: cast,
 		Machine:      machine,
 		Game:         s.game,
+		NotHandedIn:  s.notHandedIn,
 		Capabilities: encounter.Capabilities{
 			Initiative:    orderAsGiven{},
 			Driver:        passDriver{},

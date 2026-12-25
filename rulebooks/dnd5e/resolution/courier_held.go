@@ -86,6 +86,12 @@ type courier struct {
 	// places is the places the courier holds for, beside the participants
 	// (courier_places.go).
 	places placeHolders
+
+	// notHandedIn is the call's holders the host affirms it cannot hand
+	// in, by id, with why ([HolderNotHandedIn]); reachDropped is every
+	// reach let go of because of one, in order ([ReachDrop]).
+	notHandedIn  map[string]NotHandedInReason
+	reachDropped []ReachDrop
 }
 
 // OnStatuses says whether a call over sheets and game is on the statuses
