@@ -237,9 +237,9 @@ func (p *preview) actorRows(target string, mode generic.Value) ([]status.Row, er
 	attack := previewAsk(p.held, p.attackerEvent(status.Attack, frame, ""))
 	damaged := previewAsk(p.held, p.attackerEvent(status.Damage, frame, mode))
 	actor := p.in.Actor.GetID()
-	rows := status.Rows(actor, p.held, attack)
+	rows := previewRows(actor, p.held, attack)
 	rows = append(rows, p.rolledRows(frame)...)
-	return append(rows, status.Rows(actor, p.held, damaged)...), nil
+	return append(rows, previewRows(actor, p.held, damaged)...), nil
 }
 
 // rolledRows is the actor's answers to its own attack's d20 seen before its
@@ -252,7 +252,7 @@ func (p *preview) rolledRows(frame contributions.Frame) []status.Row {
 	facts := maps.Clone(base.Facts)
 	facts[status.FacetRollKind] = status.RollAttack
 	e := generic.Event{Subject: status.Rolled, Facts: facts, Numbers: base.Numbers}
-	return status.Rows(p.in.Actor.GetID(), p.held, previewAsk(p.held, e))
+	return previewRows(p.in.Actor.GetID(), p.held, previewAsk(p.held, e))
 }
 
 // previewed is one candidate's rows: the actor's own, the candidate's seen
@@ -292,7 +292,7 @@ func (p *preview) against(target string) (previewed, error) {
 	for _, q := range asked {
 		said := previewAsk(q.held, q.event)
 		pushes = append(pushes, said)
-		rows := status.Rows(q.holder, q.held, said)
+		rows := previewRows(q.holder, q.held, said)
 		switch q.holder {
 		case frame.Actor:
 			out.mine = append(out.mine, rows...)
@@ -310,10 +310,10 @@ func (p *preview) against(target string) (previewed, error) {
 	actor := p.in.Actor.GetID()
 	out.mine = append(out.mine, p.rolledRows(frame)...)
 	out.mine = append(out.mine,
-		status.Rows(actor, p.held, previewAsk(p.held, p.attackerEvent(status.Damage, frame, mode)))...)
+		previewRows(actor, p.held, previewAsk(p.held, p.attackerEvent(status.Damage, frame, mode)))...)
 	out.theirs = append(out.theirs, seen.refused...)
 	for _, e := range p.damagedEvents(frame, mode) {
-		out.theirs = append(out.theirs, status.Rows(target, seen.held, previewAsk(seen.held, e))...)
+		out.theirs = append(out.theirs, previewRows(target, seen.held, previewAsk(seen.held, e))...)
 	}
 	return out, nil
 }
@@ -566,4 +566,17 @@ func settledMode(said ...[]status.Answer) generic.Value {
 		}
 	}
 	return status.Cancel(pushes)
+}
+
+// previewRows is [status.Rows] as a preview shows them: a row that does not
+// apply carries no benefit text (its Does is ""), since nothing it would do
+// happens; its Why says why not.
+func previewRows(who string, held status.Held, answers []status.Answer) []status.Row {
+	rows := status.Rows(who, held, answers)
+	for i := range rows {
+		if rows[i].State == generic.DoesNotApply {
+			rows[i].Does = ""
+		}
+	}
+	return rows
 }
