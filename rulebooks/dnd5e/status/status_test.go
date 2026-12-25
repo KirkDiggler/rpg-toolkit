@@ -231,6 +231,9 @@ func documents(words []status.Word) map[string]string {
 			}
 			out[string(w.Place)+" "+w.Word] = base(change, rules, again)
 		}
+		if w.Place == status.PlaceStatus && w.Word == "when_refused" {
+			out[string(w.Place)+" "+w.Word] = base(change, rule, again+`,"when_refused":"already feasted"`)
+		}
 		if w.Place == status.PlaceChange && w.Shape == status.ShapeText {
 			// body_does and drawn_on: an id of the word's type.
 			id := `"dnd5e:activities:drunken-sway"`

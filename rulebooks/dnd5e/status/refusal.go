@@ -10,7 +10,9 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 )
 
-// refusedWords are the rulebook's own words for a second giving refused,
+// refusedWords are the rulebook's own words for a second giving refused
+// (written beside each status's text as "refused" when a game is built,
+// as an author's when_refused is compiled),
 // where a status has words of its own: the old features' ("already
 // raging", features/rage.go; "already attacking recklessly",
 // features/reckless_attack.go), and inspired's: a creature holds one
@@ -29,6 +31,7 @@ type againRead struct {
 	Title    string        `json:"title"`
 	Again    effects.Again `json:"again"`
 	Fleeting bool          `json:"fleeting"`
+	Refused  string        `json:"refused"`
 }
 
 // againOf reads id's title, again and fleeting from the game.
@@ -64,8 +67,8 @@ func (g *Game) AgainOf(id string) (effects.Again, error) {
 // the status id to a creature that holds held (its saved statuses) is
 // refused when the status's again is "refused" ([effects.Ignore]) and the
 // creature already holds one of that id, whoever gave it. It returns the
-// words the refusal is told in: the rulebook's own where the status has
-// them ("already raging"), else "already holding " and its title as
+// words the refusal is told in: the status's own where it has them (the
+// rulebook's, "already raging", or an author's when_refused), else "already holding " and its title as
 // written ("already holding Bull's Strength"), else "already holding " and
 // its id.
 //
@@ -89,8 +92,8 @@ func (g *Game) RefusesGiving(held []Data, id string) (string, bool, error) {
 	if _, holds := Find(held, id); !holds {
 		return "", false, nil
 	}
-	if words, ok := refusedWords[id]; ok {
-		return words, true, nil
+	if read.Refused != "" {
+		return read.Refused, true, nil
 	}
 	if read.Title != "" {
 		return "already holding " + read.Title, true, nil

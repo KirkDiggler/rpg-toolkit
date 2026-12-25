@@ -298,7 +298,11 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 		c.roundsEnd(keeper)
 	}
 	add := func(id string, st Status) (json.RawMessage, error) {
-		text, err := Encode(st)
+		refused := ""
+		if id == c.id {
+			refused = c.refused
+		}
+		text, err := encode(st, refused)
 		if err != nil {
 			return nil, refuse("", "%q compiles to a status that cannot be written: %v", id, err)
 		}

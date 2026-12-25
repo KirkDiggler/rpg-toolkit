@@ -613,3 +613,10 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   `RulebookLimits` and `RulebookSheet` still fail closed on a status the
   rulebook does not have. `WithShapes` lists the world again as it was
   handed, so a clash survives it either way round.
+- **`when_refused`** is an author word beside `again`: the words a refused
+  second giving is told in (`"when_refused": "already full"`). Only a
+  status whose `again` is `refused` may write it. It compiles to a
+  `"refused"` field beside the status's text, where the rulebook's own
+  words (`already raging`, `already inspired`) are written too, and
+  `Game.RefusesGiving` reads it before its `already holding <title>`
+  fallback. A `Status` value does not carry it; `Decode` reads past it.

@@ -129,9 +129,19 @@ func Say(in *SayInput) (*SayOutput, error) {
 		return nil, err
 	}
 	out.Parts = append(out.Parts, SaidPart{Path: wordAgain, Text: v.label})
+	var refusedPart string
+	if raw, ok := top[wordWhenRefused]; ok {
+		var refusedSays string
+		if err := jsonv2.Unmarshal(raw, &refusedSays); err != nil {
+			return nil, refuse(wordWhenRefused, "when_refused: must be non-empty text")
+		}
+		refusedWord, _ := lookup(PlaceStatus, wordWhenRefused)
+		refusedPart = strings.ReplaceAll(refusedWord.label, "{value}", refusedSays)
+		out.Parts = append(out.Parts, SaidPart{Path: wordWhenRefused, Text: refusedPart})
+	}
 	// The parts follow the table's order of lists; the author's order of rows
 	// is changes, when_given, maintenance, again.
-	order := map[string]int{wordChanges: 0, wordWhenGiven: 1, wordMaintenance: 2, wordKeptBy: 3, wordAgain: 4}
+	order := map[string]int{wordChanges: 0, wordWhenGiven: 1, wordMaintenance: 2, wordKeptBy: 3, wordAgain: 4, wordWhenRefused: 5}
 	slices.SortStableFunc(out.Parts, func(a, b SaidPart) int {
 		return order[partWord(a.Path)] - order[partWord(b.Path)]
 	})
@@ -156,6 +166,9 @@ func Say(in *SayInput) (*SayOutput, error) {
 		sentence.WriteString("It is kept up by the one who gave it: what ends it is its keeper's. ")
 	}
 	sentence.WriteString(upperFirst(v.label) + ".")
+	if refusedPart != "" {
+		sentence.WriteString(" " + upperFirst(refusedPart) + ".")
+	}
 	out.Sentence = sentence.String()
 	return out, nil
 }

@@ -192,6 +192,9 @@ const (
 	wordAgain       = "again"
 	wordWhenGiven   = "when_given"
 	wordKeptBy      = "kept_by"
+	// wordWhenRefused is the words a refused second giving is told in,
+	// written beside again.
+	wordWhenRefused = "when_refused"
 
 	wordAdvantage    = "advantage"
 	wordDisadvantage = "disadvantage"
@@ -300,6 +303,12 @@ var table = []entry{
 		{word: string(AgainStacks), label: "a second giving is held beside the first, and both count"},
 		{word: string(AgainOneApplies), label: "a second giving is held beside the first, and only the first given counts while it lasts"},
 	}},
+
+	// when_refused is written on the status beside again: the words a door
+	// tells a second giving it refuses in ("already feasted"), read by
+	// Game.RefusesGiving before its "already holding" fallback. Only a
+	// status whose second giving is refused writes it.
+	{place: PlaceStatus, word: wordWhenRefused, shape: ShapeText, label: "a refused second giving is told: {value}"},
 
 	// kept_by is written on the status: who holds the giving's own record, with
 	// every ending the author wrote. Its one value is the one who gave it.

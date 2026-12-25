@@ -92,6 +92,20 @@
    "Label": "what a second giving does"
   },
   {
+   "Word": "when_refused",
+   "Place": "status",
+   "WrittenIn": "status",
+   "Shape": "text",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "a refused second giving is told: {value}"
+  },
+  {
    "Word": "kept_by",
    "Place": "status",
    "WrittenIn": "status",

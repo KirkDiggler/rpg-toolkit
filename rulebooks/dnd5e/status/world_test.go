@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -472,6 +473,50 @@ func (s *WorldSuite) TestWithShapesKeepsTheClash() {
 			held, err := g.LoadHeld([]status.Data{saved})
 			s.Require().NoError(err)
 			s.Equal([]status.InertStatus{{ID: "drunk", Why: status.InertClash}}, status.Inert(held))
+		})
+	}
+}
+
+// An author's own words for a refused second giving (when_refused) are
+// what RefusesGiving says, before its "already holding" fallback.
+func (s *WorldSuite) TestAnAuthorsRefusalWordsAreTold() {
+	feasted := `{"name":"Feasted","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"refused","when_refused":"already full"}`
+	g, err := status.RulebookGame().WithWorld(map[string]json.RawMessage{"feasted": json.RawMessage(feasted)})
+	s.Require().NoError(err)
+	words, refused, err := g.RefusesGiving([]status.Data{{ID: "feasted"}}, "feasted")
+	s.Require().NoError(err)
+	s.True(refused)
+	s.Equal("already full", words)
+
+	plain := s.game()
+	words, _, err = plain.RefusesGiving([]status.Data{{ID: "song"}}, "song")
+	s.Require().NoError(err)
+	s.Equal("already holding Song", words, "with none, the fallback")
+	words, _, err = status.RulebookGame().RefusesGiving([]status.Data{{ID: "raging"}}, "raging")
+	s.Require().NoError(err)
+	s.Equal("already raging", words, "the rulebook's own words, read the same way")
+
+	said, err := status.Say(&status.SayInput{ID: "feasted", Status: json.RawMessage(feasted)})
+	s.Require().NoError(err)
+	s.Contains(said.Parts, status.SaidPart{Path: "when_refused", Text: "a refused second giving is told: already full"})
+	s.True(strings.HasSuffix(said.Sentence, "A refused second giving is told: already full."), said.Sentence)
+}
+
+// when_refused is refused on a status whose second giving is not refused,
+// when it is not text, and on a status that holds nothing.
+func (s *WorldSuite) TestWhenRefusedIsRefusedWhereNothingIsRefused() {
+	for name, tc := range map[string]struct{ doc, says string }{
+		"again starts over": {`{"name":"F","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"starts over","when_refused":"already full"}`,
+			`when_refused: only a status whose again is "refused" is refused a second giving; this one's is "starts over": remove when_refused`},
+		"empty": {`{"name":"F","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"refused","when_refused":" "}`,
+			"when_refused: must be non-empty text, the words a refused second giving is told in"},
+		"holds nothing": {`{"name":"F","when_given":[{"heal":2}],"when_refused":"already full"}`,
+			"when_refused: a status with no changes holds nothing, so no giving of it is refused: remove when_refused"},
+	} {
+		s.Run(name, func() {
+			_, err := status.CompileStatus(&status.CompileInput{ID: "f", Status: json.RawMessage(tc.doc)})
+			s.Require().Error(err)
+			s.Contains(err.Error(), tc.says)
 		})
 	}
 }
