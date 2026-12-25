@@ -141,6 +141,19 @@ var causeWords = map[effects.Cause]FactWords{
 		Theirs: &FactWords{Other: "{holder} does not have enough left"}},
 }
 
+// notGivenWords is what a player is told about a status seen without what
+// it was given with ([ErrNothingGiven]): what it does depends on that.
+var notGivenWords = FactWords{Unknown: "Depends on how it was given to you",
+	Theirs: &FactWords{Unknown: "Depends on how it was given to {holder}"}}
+
+// WhyNotGiven is the Why of a depending row for a status seen without what
+// it was given with (a sighting carries no giver or DC, so [Game.Give]
+// refuses with [ErrNothingGiven]): spoken to the holder when holder is
+// empty, naming it otherwise, as [WhyInWords].
+func WhyNotGiven(holder string) string {
+	return voiced(notGivenWords, holder).Unknown
+}
+
 // WhyInWords is why a did not apply, in a player's words, spoken to the
 // holder when holder is empty and naming the holder (its name, as a
 // player is shown it) otherwise: the fact it turned on ([effects.Answer]

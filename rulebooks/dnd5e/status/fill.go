@@ -4,6 +4,7 @@
 package status
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -201,6 +202,12 @@ func SourceOf(st Status, holder string) string {
 	return holder
 }
 
+// ErrNothingGiven is a giving that left one of the status's holes empty
+// ("$giver", "$ward"): what the status does was set when it was given, and
+// this giving does not say it. A status seen on another creature without
+// what it was given with is refused with it; [WhyNotGiven] is its words.
+var ErrNothingGiven = errors.New("nothing given")
+
 // fillHoles returns v, a status's JSON tree, with every hole replaced from
 // with. A hole is a string that starts with "$", such as "$ward", anywhere
 // a value goes; it is replaced by the value of that name, whatever its
@@ -224,7 +231,7 @@ func walkHoles(v any, fill func(name string) (any, bool)) (any, error) {
 		}
 		value, ok := fill(name)
 		if !ok {
-			return nil, fmt.Errorf("nothing given for %q", v)
+			return nil, fmt.Errorf("%w for %q", ErrNothingGiven, v)
 		}
 		return value, nil
 	case []any:

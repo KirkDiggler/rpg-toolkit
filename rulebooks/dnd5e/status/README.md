@@ -680,3 +680,10 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   words by the leaf's `Answer.Because` (overlap, once_per,
   from_not_held, short), both ways; `short` and a pool's own words both
   end in "left".
+- **Offers say their die; a bare sighting has words.** An `Offer`'s `Adds`
+  is what taking it adds to the roll (dice, a number, or a hole such as
+  `$die` the giving fills); `SayDo` shows it beside the label ("offers
+  Bardic Inspiration (+1d8): After seeing the roll, ..."). A status seen
+  without what it was given with is refused by `Game.Give` wrapping
+  `ErrNothingGiven`; its row's Why is `WhyNotGiven(holder)` ("Depends on
+  how it was given to you" / "... to Grik").

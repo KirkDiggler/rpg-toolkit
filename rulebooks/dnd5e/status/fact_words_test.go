@@ -86,3 +86,14 @@ func (s *FactWordsSuite) TestRowsCarryTheWords() {
 	s.Equal("Depends on whether an ally of the attacker is within 5 feet of the target", rows[0].Why)
 	s.Equal("No dice left", rows[1].Why)
 }
+
+// A status seen without what it was given with is refused by Give with
+// ErrNothingGiven, and its row says so in both voices.
+func (s *FactWordsSuite) TestAStatusSeenBareDependsOnHowItWasGiven() {
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
+	s.Require().NoError(err)
+	_, err = game.Give(&status.GiveInput{ID: "sanctuary"})
+	s.Require().ErrorIs(err, status.ErrNothingGiven)
+	s.Equal("Depends on how it was given to you", status.WhyNotGiven(""))
+	s.Equal("Depends on how it was given to Grik", status.WhyNotGiven("Grik"))
+}
