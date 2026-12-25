@@ -735,3 +735,6 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   `who:status#at:effect` for a copy with no link), the status's `Detail`,
   `To` (what the effect does it to, in words), `Takes` (`now`, or `choice`
   for an offer) and a `Why` on an applying row too: what its when met.
+- **An unnamed effect's row ID names its index.** `who:status#0:#2` is the
+  third effect of an unlinked copy when that effect has no name, so two
+  unnamed effects of one copy never share an ID.

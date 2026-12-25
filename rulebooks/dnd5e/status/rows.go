@@ -19,8 +19,11 @@ import (
 // ID names the row for one copy's one answer: "who:status@link:effect", or
 // "who:status#at:effect" for a copy with no link (at its index in the held
 // asked, valid for that held only), with "(ends)" in place of the effect on
-// the row that says the status would end. Two unnamed effects of one copy
-// share an ID. Status is the status's id, Title what a player is shown (the
+// the row that says the status would end. An unnamed effect is named by
+// "#" and its index in the status's effects, in definition order: an
+// unnamed answer is matched to the first unnamed effect on an asked
+// subject that does the same kinds and no earlier answer of the copy took
+// (the first such effect when all are taken). Status is the status's id, Title what a player is shown (the
 // status's Title, or its id when it has none) and Detail the status's own
 // description. State is whether it applies ([effects.Applies],
 // [effects.DoesNotApply], [effects.Depends]), or [NotBearing] for an effect
@@ -126,7 +129,9 @@ func Rows(in *RowsInput) []Row {
 			copyID = fmt.Sprintf("%s:%s#%d:", in.Who, st.Name, i)
 		}
 		said := byCopy[i]
+		taken := map[int]bool{}
 		for _, a := range said {
+			at := answerEffect(st, a, in.Asked, taken)
 			if a.State == effects.Applies && len(a.Do) == 0 {
 				continue
 			}
@@ -135,17 +140,19 @@ func Rows(in *RowsInput) []Row {
 			}
 			row := head
 			row.ID, row.State, row.Does, row.Takes, row.Why = copyID+a.Effect, a.State, sayDos(a.Do), takes(a.Do), WhyInWords(a, "")
-			if e, ok := answerEffect(st, a, in.Asked); ok {
+			if at >= 0 {
+				e := st.Effects[at]
+				row.ID = copyID + effectKey(at, e)
 				row.To = subjectsWords(slices.DeleteFunc(slices.Clone(e.On), func(on effects.Subject) bool { return !slices.Contains(in.Asked, on) }))
 			}
 			rows = append(rows, row)
 		}
-		for _, e := range st.Effects {
+		for j, e := range st.Effects {
 			if !slices.ContainsFunc(e.Do, isAnswer) || slices.ContainsFunc(e.On, func(on effects.Subject) bool { return slices.Contains(in.Asked, on) }) {
 				continue
 			}
 			row := head
-			row.ID, row.State, row.Does, row.To, row.Takes = copyID+e.Name, NotBearing, sayDos(e.Do), subjectsWords(e.On), takes(e.Do)
+			row.ID, row.State, row.Does, row.To, row.Takes = copyID+effectKey(j, e), NotBearing, sayDos(e.Do), subjectsWords(e.On), takes(e.Do)
 			rows = append(rows, row)
 		}
 		if ending[i] {
@@ -193,23 +200,39 @@ func effectNamed(st Status, name string) (Effect, bool) {
 	return st.Effects[i], true
 }
 
-// answerEffect is the effect of st that gave a: the one named a.Effect,
-// or, for an unnamed one, the only unnamed effect of st on a subject in
-// asked; and whether there is one.
-func answerEffect(st Status, a Answer, asked []effects.Subject) (Effect, bool) {
-	if a.Effect != "" {
-		return effectNamed(st, a.Effect)
+// effectKey is how a row's ID names the effect at index i of its status:
+// its name, or "#" and i for an unnamed one.
+func effectKey(i int, e Effect) string {
+	if e.Name != "" {
+		return e.Name
 	}
-	var found []Effect
-	for _, e := range st.Effects {
-		if e.Name == "" && slices.ContainsFunc(e.On, func(on effects.Subject) bool { return slices.Contains(asked, on) }) {
-			found = append(found, e)
+	return "#" + strconv.Itoa(i)
+}
+
+// answerEffect is the index in st's effects of the effect that gave a, or
+// -1 when it cannot be told: the one named a.Effect; for an unnamed answer,
+// the first unnamed effect on a subject in asked doing the same kinds that
+// taken does not hold, or the first such effect when taken holds them all.
+// It marks the index it gives in taken.
+func answerEffect(st Status, a Answer, asked []effects.Subject, taken map[int]bool) int {
+	if a.Effect != "" {
+		return slices.IndexFunc(st.Effects, func(e Effect) bool { return e.Name == a.Effect })
+	}
+	first := -1
+	for i, e := range st.Effects {
+		if e.Name != "" || !slices.ContainsFunc(e.On, func(on effects.Subject) bool { return slices.Contains(asked, on) }) ||
+			!slices.Equal(doKinds(e.Do), doKinds(a.Do)) {
+			continue
+		}
+		if !taken[i] {
+			taken[i] = true
+			return i
+		}
+		if first < 0 {
+			first = i
 		}
 	}
-	if len(found) != 1 {
-		return Effect{}, false
-	}
-	return found[0], true
+	return first
 }
 
 // siblingApplies reports whether a refused answer a of st has a sibling in
