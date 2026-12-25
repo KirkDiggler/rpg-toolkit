@@ -310,7 +310,7 @@ var (
 		FacetSave: wordSet(Passed, Failed), FacetChoice: yesNo,
 		FacetMode:     wordSet(ModeAdvantage, ModeDisadvantage, ModeNormal),
 		FacetRollKind: wordSet(RollAttack, RollSave, RollCheck),
-		FacetWhat:     wordSet(CanMove, CanAct, CanNotice, CanSpeak, CanUnequip),
+		FacetWhat:     wordSet(CanMove, CanAct, CanNotice, CanSee, CanSpeak, CanUnequip),
 		FacetBy:       wordSet(ByAttackRoll, BySave),
 		FacetCritical: yesNo, FacetOpportunity: yesNo, FacetOffHand: yesNo, FacetUnarmed: yesNo,
 		FacetMonkWeapon: yesNo, FacetShield: yesNo, FacetWithin5ft: yesNo, FacetWithin30ft: yesNo, FacetHalved: yesNo, FacetHolderSeen: yesNo,

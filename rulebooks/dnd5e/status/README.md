@@ -630,3 +630,11 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   reason the keeper itself ended with: `expired`, `rested`,
   `fight_ended`, `replaced`). `End.Reason(ended)` is the value the
   courier passes to `Leave`.
+- **Blinded** is a rulebook status (the old conditions named it and built
+  nothing). It takes away seeing (`CanSee`, `Cannot{What: [see]}`), a
+  thing apart from noticing: `SheetRead.SightFeet` gives a holder that
+  cannot see only its blindsight (`WithoutSight`), and one that cannot
+  notice at all (asleep, unconscious) zero, blindsight or not.
+  `PassivePerception` is zeroed only by not noticing. Blinded's attacks
+  have disadvantage and attacks against it advantage; its length is its
+  giver's, through the link; again is overlap.

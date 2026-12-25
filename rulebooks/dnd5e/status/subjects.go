@@ -483,8 +483,14 @@ const (
 	// CanAct is a FacetWhat value: taking actions, bonus actions and
 	// reactions.
 	CanAct effects.Value = "act"
-	// CanNotice is a FacetWhat value: seeing and hearing.
+	// CanNotice is a FacetWhat value: perceiving at all, seeing and
+	// hearing (asleep, unconscious). A creature that cannot notice
+	// perceives nothing, by sight or without it.
 	CanNotice effects.Value = "notice"
+	// CanSee is a FacetWhat value: seeing (blinded). A creature that
+	// cannot see still notices, and still perceives without sight as far
+	// as its blindsight reaches ([SheetRead.SightFeet]).
+	CanSee effects.Value = "see"
 	// CanSpeak is a FacetWhat value: speaking.
 	CanSpeak effects.Value = "speak"
 	// CanUnequip is a FacetWhat value: putting away or dropping what is in

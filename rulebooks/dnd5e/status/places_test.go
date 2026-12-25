@@ -135,8 +135,9 @@ func (s *PlacesSuite) TestWhatIsNotVeiledAndWhatIsNotAsked() {
 	s.Equal(0, feet, "an observer never asked sees nothing through it")
 }
 
-// A creature that cannot notice sees only as far as it perceives without
-// sight: blindsight's feet, or nothing.
+// A blinded creature (it cannot see) perceives only as far as it does
+// without sight: blindsight's feet, or nothing. One that cannot notice at
+// all (asleep, unconscious) perceives nothing, blindsight or not.
 func (s *PlacesSuite) TestABlindedHolderOfBlindsightPerceivesWithinItsRange() {
 	g := s.sightGame()
 	for name, tc := range map[string]struct {
@@ -145,9 +146,12 @@ func (s *PlacesSuite) TestABlindedHolderOfBlindsightPerceivesWithinItsRange() {
 	}{
 		"sighted":                  {nil, 120},
 		"sighted with blindsight":  {[]string{"blindsight"}, 120},
+		"blinded":                  {[]string{"blinded"}, 0},
+		"blinded with blindsight":  {[]string{"blinded", "blindsight"}, 60},
+		"blinded with darkvision":  {[]string{"blinded", "darkvision"}, 0},
 		"unseeing":                 {[]string{"unseeing"}, 0},
-		"unseeing with blindsight": {[]string{"unseeing", "blindsight"}, 60},
-		"unseeing with darkvision": {[]string{"unseeing", "darkvision"}, 0},
+		"unseeing with blindsight": {[]string{"unseeing", "blindsight"}, 0},
+		"unseeing and blinded":     {[]string{"unseeing", "blinded", "blindsight"}, 0},
 	} {
 		read, err := status.ReadSheet(s.holding(g, tc.held...), status.SheetFacts{})
 		s.Require().NoError(err, name)
