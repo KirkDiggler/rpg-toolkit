@@ -52,7 +52,7 @@ func (s *LaunchSuite) SetupTest() {
 	s.characters = newFakeCharacters(tired("alice"), tired("bob"), tired("carol"))
 	s.seats = newFakeSeats()
 	s.stream = &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
 	})
@@ -376,10 +376,11 @@ func (s *LaunchSuite) TestALaunchCannotPlaceAMonsterHoldingARecordThatIsNotThere
 func launchHoldingLatecomer(t *testing.T, holds []string) (*session.Manager, map[string]uint64) {
 	t.Helper()
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := newFakeCharacters(sharpEyed("alice"), dullEyed("bob"))
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: newFakeEncounters(),
-		Characters: newFakeCharacters(sharpEyed("alice"), dullEyed("bob")),
+		Characters: characters,
 	})
 	require.NoError(t, err)
 
@@ -388,6 +389,7 @@ func launchHoldingLatecomer(t *testing.T, holds []string) (*session.Manager, map
 	latecomer.Holds = holds
 	sc.Monsters = append(sc.Monsters, latecomer)
 	launchScene(t, mgr, sc)
+	lookAgainLive(t, mgr, characters, sessions, "sess")
 
 	stored := sessions.byID[testSession]
 	downed := false
@@ -491,9 +493,10 @@ func TestLaunchWeaponsSuite(t *testing.T) { suite.Run(t, new(LaunchWeaponsSuite)
 
 func (s *LaunchWeaponsSuite) SetupTest() {
 	s.sessions = newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	characters := testCharacters()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: s.sessions, Encounters: newFakeEncounters(), Characters: testCharacters(),
+		Sessions: s.sessions, Encounters: newFakeEncounters(), Characters: characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
