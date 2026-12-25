@@ -153,6 +153,17 @@ func resumeStrikeStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 	if frozen.Test == nil || frozen.Courier == nil {
 		return nil, fmt.Errorf("%w: a strike frozen with no test or no courier", ErrBadFrozen)
 	}
+	if err := frozen.Test.checkFrozen(); err != nil {
+		return nil, err
+	}
+	if frozen.Save != nil {
+		if err := frozen.Save.Test.checkFrozen(); err != nil {
+			return nil, err
+		}
+	}
+	if err := frozen.Courier.checkChooser(); err != nil {
+		return nil, err
+	}
 	if (frozen.Phase == strikeDropped) != (frozen.Landing != nil) {
 		return nil, fmt.Errorf("%w: a strike frozen at %q with a pending blow, or at its target's dropped_to_zero without one",
 			ErrBadFrozen, frozen.Phase)

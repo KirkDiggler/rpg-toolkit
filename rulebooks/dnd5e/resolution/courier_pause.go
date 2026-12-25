@@ -776,8 +776,8 @@ func (c *courier) freeze(p *courierPaused) (*frozenCourier, error) {
 // Errors: a frozen courier this build cannot read ([ErrBadFrozen]);
 // whatever carrying returns, a new pause included.
 func (c *courier) resume(ctx context.Context, f *frozenCourier, a Answer) ([]sourced, error) {
-	if len(f.Frames) == 0 {
-		return nil, fmt.Errorf("%w: a frozen courier with no hearing", ErrBadFrozen)
+	if err := f.checkChooser(); err != nil {
+		return nil, err
 	}
 	dos, err := status.DecodeDos(f.Offer)
 	if err != nil || len(dos) == 0 {
@@ -925,4 +925,43 @@ func decodeSourced(data []sourcedData) ([]sourced, error) {
 		out = append(out, one)
 	}
 	return out, nil
+}
+
+// checkChooser refuses a frozen courier whose chooser is not who its offer
+// is put to: the offering status's holder, for an offer to its holder; one
+// of the paused hearing's part, for an offer to a part; the member named,
+// for an offer to one. An offer to everyone is checked when it is answered.
+// Read before anything is loaded or charged.
+//
+// Errors: [ErrBadFrozen] for an offer that cannot be read;
+// [ErrNotOffered] for a chooser the offer was not put to.
+func (f *frozenCourier) checkChooser() error {
+	if f == nil || len(f.Frames) == 0 {
+		return fmt.Errorf("%w: a frozen courier with no hearing", ErrBadFrozen)
+	}
+	dos, err := status.DecodeDos(f.Offer)
+	if err != nil || len(dos) == 0 {
+		return fmt.Errorf("%w: the frozen offer: %v", ErrBadFrozen, err)
+	}
+	o, ok := dos[0].(status.Offer)
+	if !ok {
+		return fmt.Errorf("%w: the frozen offer is %s", ErrBadFrozen, status.SayDo(dos[0]))
+	}
+	var whom []string
+	switch to := o.To; to {
+	case "", "holder":
+		whom = []string{f.By.Holder}
+	case "everyone":
+		return nil
+	default:
+		if parts, ok := f.Frames[len(f.Frames)-1].Event.Parts[to]; ok {
+			whom = parts
+		} else {
+			whom = []string{to}
+		}
+	}
+	if !slices.Contains(whom, f.Chooser) {
+		return fmt.Errorf("%w: %s's %s was put to %v, not %q", ErrNotOffered, f.By.Holder, f.By.Status, whom, f.Chooser)
+	}
+	return nil
 }

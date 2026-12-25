@@ -5,6 +5,7 @@ package resolution
 
 import (
 	"fmt"
+	"slices"
 
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -326,4 +327,38 @@ func (b *pendingBlow) joinTaken(component int, answers []sourced) error {
 // outOfPlace is [ErrAnswerOutOfPlace] for a at phase.
 func outOfPlace(a sourced, phase joinPhase) error {
 	return fmt.Errorf("%w: %s's %s answered %s %s", ErrAnswerOutOfPlace, a.Holder, a.Status, status.SayDo(a.Do), phase)
+}
+
+// checkFrozen refuses a frozen test a host could have edited into
+// something no throw makes: a kept face, or any face thrown, outside 1 to
+// 20; a kept face that is not among those thrown; a calculation that does
+// not validate or whose total is not the test's. A test not yet thrown
+// passes. Read before anything is loaded or charged.
+//
+// Errors: [ErrBadFrozen], naming what disagrees.
+func (t *pendingTest) checkFrozen() error {
+	if t == nil || t.Die == nil {
+		return nil
+	}
+	d := t.Die
+	if d.Face < 1 || d.Face > 20 {
+		return fmt.Errorf("%w: a d20 does not read %d", ErrBadFrozen, d.Face)
+	}
+	for _, f := range d.Faces {
+		if f < 1 || f > 20 {
+			return fmt.Errorf("%w: a d20 does not read %d", ErrBadFrozen, f)
+		}
+	}
+	if len(d.Faces) > 0 && !slices.Contains(d.Faces, d.Face) {
+		return fmt.Errorf("%w: the kept face %d is not among the faces thrown %v", ErrBadFrozen, d.Face, d.Faces)
+	}
+	if d.Calc != nil {
+		if err := dnd5eEvents.ValidateRollCalculation(d.Calc); err != nil {
+			return fmt.Errorf("%w: calculation: %v", ErrBadFrozen, err)
+		}
+		if d.Calc.Total != d.Total {
+			return fmt.Errorf("%w: total %d does not match the frozen calculation's %d", ErrBadFrozen, d.Total, d.Calc.Total)
+		}
+	}
+	return nil
 }

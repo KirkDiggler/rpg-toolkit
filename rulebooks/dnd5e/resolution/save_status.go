@@ -81,6 +81,12 @@ func saveStatusResumed(h frozenHeader, cost *Cost, answer Answer, roller dice.Ro
 	if f.SaverID == "" || f.Open == nil || f.Open.Test == nil || f.Courier == nil {
 		return nil, fmt.Errorf("%w: invalid save continuation", ErrBadFrozen)
 	}
+	if err := f.Open.Test.checkFrozen(); err != nil {
+		return nil, err
+	}
+	if err := f.Courier.checkChooser(); err != nil {
+		return nil, err
+	}
 	if err := samePrice(f.Cost, cost); err != nil {
 		return nil, err
 	}
