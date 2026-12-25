@@ -33,7 +33,7 @@ func TestAnUnloadableOwnStatusBlocksTheTurnVisibly(t *testing.T) {
 	rows := affordRows(t, s.mgr, "bard")
 	sawEndTurn := false
 	for _, row := range rows {
-		require.Empty(t, row.Effects, "%s carries no row", row.Verb)
+		require.Empty(t, row.StatusRows, "%s carries no row", row.Verb)
 		if row.Verb == session.VerbEndTurn {
 			sawEndTurn = true
 			require.True(t, row.Available, "ending the turn is still possible")

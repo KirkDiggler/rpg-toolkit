@@ -274,7 +274,6 @@ func (s *PreviewRowsSuite) TestThePreviewShowsTheActorsStatusRows() {
 	attacks := previewDeclarationsOf(s.afford(), VerbAttack)
 	s.Require().NotEmpty(attacks)
 	attack := attacks[0]
-	s.Empty(attack.Effects, "the legacy rows stay empty on the statuses path")
 
 	blessed := previewRowOf(s.T(), attack.StatusRows, "dnd5e:statuses:blessed")
 	s.Equal("alice", blessed.Holder)
@@ -288,9 +287,7 @@ func (s *PreviewRowsSuite) TestThePreviewShowsTheActorsStatusRows() {
 	s.Require().NotEmpty(attack.Candidates)
 	bob := attack.Candidates[0]
 	s.Equal("bob", bob.Member)
-	s.Equal(EffectApplies, previewRowOf(s.T(), bob.StatusRows, "dnd5e:statuses:blessed").State)
-	s.Empty(bob.Effects)
-	s.Empty(bob.HeldEffects)
+	s.Empty(bob.StatusRows, "against bob every row reads as declared, so none is repeated")
 }
 
 // TestThePreviewShowsWhatATargetHolds: what the actor saw a candidate holding
@@ -304,17 +301,26 @@ func (s *PreviewRowsSuite) TestThePreviewShowsWhatATargetHolds() {
 	s.Require().NoError(attachStatusRows(&declaration, &resolution.InformAttackOutput{
 		StatusRowsByTarget: map[string][]status.Row{"bob": nil},
 		StatusRowsHeldByTarget: map[string][]status.Row{"bob": {{
-			Who: "bob", Status: "fireproof", Title: "Fireproof", State: generic.Depends, Does: "immunity",
+			ID: "bob:fireproof#0:ward", Who: "bob", Status: "fireproof", Title: "Fireproof", Detail: "Fire does not burn you.",
+			State: generic.Depends, Does: "immunity", To: "damage", Takes: status.TakesNow,
 			Why: "type is missing", From: status.Origin{Kind: status.OriginRef, ID: "dnd5e:spells:protection-from-fire"},
+		}, {
+			ID: "bob:fireproof#0:calm", Who: "bob", Status: "fireproof", Title: "Fireproof", Detail: "Fire does not burn you.",
+			State: status.NotBearing, Does: "advantage", To: "saving throws", Takes: status.TakesNow,
 		}}},
 	}))
 	s.Empty(declaration.StatusRows)
 	s.Require().Len(declaration.Candidates, 1)
 	s.Equal([]StatusPreviewRow{{
-		Holder: "bob", Ref: "dnd5e:statuses:fireproof", Title: "Fireproof", State: EffectDepends,
-		Does: "immunity", Why: "type is missing",
+		ID: "bob:fireproof#0:ward", Holder: "bob", Ref: "dnd5e:statuses:fireproof", Title: "Fireproof",
+		Detail: "Fire does not burn you.", State: EffectDepends, Does: "immunity", To: "damage",
+		Participation: ContributesNow, Why: "type is missing",
 		FromKind: "ref", FromID: "dnd5e:spells:protection-from-fire",
-	}}, declaration.Candidates[0].HeldStatusRows, "what the status came from rides the row")
+	}, {
+		ID: "bob:fireproof#0:calm", Holder: "bob", Ref: "dnd5e:statuses:fireproof", Title: "Fireproof",
+		Detail: "Fire does not burn you.", State: EffectNotBearing, Does: "advantage", To: "saving throws",
+		Participation: ContributesNow,
+	}}, declaration.Candidates[0].HeldStatusRows, "each row field for field, what the status came from and a not-bearing row included")
 	s.Empty(declaration.Candidates[0].StatusRows)
 	s.Empty(declaration.Candidates[0].OthersStatusRows)
 }
@@ -327,25 +333,49 @@ func (s *PreviewRowsSuite) TestThePreviewShowsABystandersProtection() {
 	s.Require().NoError(attachStatusRows(&declaration, &resolution.InformAttackOutput{
 		StatusRowsByTarget: map[string][]status.Row{"bob": nil},
 		StatusRowsOthersByTarget: map[string][]status.Row{"bob": {{
-			Who: "carol", Status: "fighting_style_protection", Title: "Protection", State: generic.Applies,
-			Does: "offer protection",
+			ID: "carol:fighting_style_protection#0:protect", Who: "carol", Status: "fighting_style_protection",
+			Title: "Protection", State: generic.Applies, Does: "offer protection", Takes: status.TakesChoice,
 		}}},
 	}))
 	s.Equal([]StatusPreviewRow{{
-		Holder: "carol", Ref: "dnd5e:statuses:fighting_style_protection", Title: "Protection",
-		State: EffectApplies, Does: "offer protection",
+		ID: "carol:fighting_style_protection#0:protect", Holder: "carol", Ref: "dnd5e:statuses:fighting_style_protection",
+		Title: "Protection", State: EffectApplies, Does: "offer protection", Participation: LaterChoice,
 	}}, declaration.Candidates[0].OthersStatusRows)
 }
 
 // TestAStatusAnswerMissingATargetOrStateFailsClosed: a candidate the courier
-// did not answer, or a state this seam has no word for, refuses the read.
+// did not answer, or a state or a when this seam has no word for, refuses
+// the read.
 func (s *PreviewRowsSuite) TestAStatusAnswerMissingATargetOrStateFailsClosed() {
 	declaration := Declaration{Candidates: []TargetCandidate{{Member: "bob"}}}
 	err := attachStatusRows(&declaration, &resolution.InformAttackOutput{StatusRowsByTarget: map[string][]status.Row{}})
 	s.Require().ErrorIs(err, ErrBadAttack)
 
-	_, err = statusPreviewRowsOf([]status.Row{{Who: "alice", Status: "blessed", State: "maybe"}})
+	_, err = statusPreviewRowsOf([]status.Row{{Who: "alice", Status: "blessed", State: "maybe", Takes: status.TakesNow}})
 	s.Require().ErrorIs(err, ErrInvalidWorld)
+
+	_, err = statusPreviewRowsOf([]status.Row{{Who: "alice", Status: "blessed", State: generic.Applies, Takes: "later"}})
+	s.Require().ErrorIs(err, ErrInvalidWorld, "a when this seam has no word for")
+}
+
+// TestACandidateCarriesOnlyTheRowsThatReadDifferently: the actor's rows
+// against a candidate that read as the declaration's are not repeated on it;
+// one that reads differently rides the candidate under the row's own ID.
+func (s *PreviewRowsSuite) TestACandidateCarriesOnlyTheRowsThatReadDifferently() {
+	bless := status.Row{ID: "alice:blessed@b:bless", Who: "alice", Status: "blessed", State: generic.Applies, Does: "+1d4", Takes: status.TakesNow}
+	sneak := status.Row{ID: "alice:sneak_attack#1:sneak", Who: "alice", Status: "sneak_attack", State: generic.Depends, Does: "+1d6", Why: "needs a flank", Takes: status.TakesNow}
+	flanked := sneak
+	flanked.State, flanked.Why = generic.Applies, ""
+	declaration := Declaration{Candidates: []TargetCandidate{{Member: "gob-1"}, {Member: "gob-2"}}}
+	s.Require().NoError(attachStatusRows(&declaration, &resolution.InformAttackOutput{
+		StatusRows:         []status.Row{bless, sneak},
+		StatusRowsByTarget: map[string][]status.Row{"gob-1": {bless, flanked}, "gob-2": {bless, sneak}},
+	}))
+	s.Len(declaration.StatusRows, 2, "the declaration keeps every row")
+	s.Require().Len(declaration.Candidates[0].StatusRows, 1, "gob-1 carries only the row that changed")
+	s.Equal(sneak.ID, declaration.Candidates[0].StatusRows[0].ID, "under the declaration row's own ID")
+	s.Equal(EffectApplies, declaration.Candidates[0].StatusRows[0].State)
+	s.Nil(declaration.Candidates[1].StatusRows, "gob-2 reads as declared and carries nothing")
 }
 
 // previewRowOf is the row of ref in rows, failing the test without one.

@@ -262,45 +262,16 @@ func (s *EffectRowsSuite) blessedCleric() *character.Data {
 	return cleric
 }
 
-// Courier findings: what the old effect rows said that a status row
-// ([session.StatusPreviewRow]) has no field for. A ported test asserts every
-// claim the status rows can make and then fails on the claim they cannot,
-// naming it, until the courier's row carries it (the lead's ruling on the
-// EffectRows port: claim by claim, a missing field is a finding, the test
-// left failing).
-const (
-	// findingRowID: a status row has no id of its own, so two rows can be
-	// told apart only by holder and ref, and a target's row and the actor's
-	// for one status share both but the holder.
-	findingRowID = "courier finding: a status row carries no row id"
-	// findingGiver: a status row names its holder and what the status came
-	// from (from_kind, from_id: the spell), but not the member who gave it
-	// (the Bless from the ally, the light from the cleric), which a sheet's
-	// row carries as its Giver.
-	findingGiver = "courier finding: a status row carries no giver (the member who gave it)"
-	// findingDescription: a status row carries no description of the
-	// status (the rulebook's Detail).
-	findingDescription = "courier finding: a status row carries no description"
-	// findingParticipation: a status row does not say whether it adds now or
-	// is a choice after the roll (Bardic Inspiration's later choice).
-	findingParticipation = "courier finding: a status row carries no participation"
-	// findingAppliesTo: a status row's Does says the amount but not what it
-	// applies to ("+2", not "+2 damage"; "+1d4", not "+1d4 to the attack
-	// roll"), and an applying answer carries no reason.
-	findingAppliesTo = "courier finding: a status row's words do not say what its benefit applies to"
-	// findingEveryCandidate: the actor's rows ride every candidate whether or
-	// not the answer changes by target, where the old rows rode a candidate
-	// only where its answer differed from the declaration's.
-	findingEveryCandidate = "courier finding: the actor's rows repeat on every candidate, changed or not"
-	// findingOnlyAnswers: a status lists only the answers that bear on the
-	// attack, never its other effects as not applying (Rage's save, check and
-	// resistance benefits).
-	findingOnlyAnswers = "courier finding: a status row lists only what bears, never a status's other benefits"
-	// findingEndedByTheAttack: a status the attack would end (Sanctuary ends
-	// if its holder attacks) shows no row at all, where the old row showed it
-	// unavailable, never dropped.
-	findingEndedByTheAttack = "courier finding: a status the attack would end shows no row"
-)
+// findingGiver: a status row names its holder and what the status came
+// from (from_kind, from_id: the spell), but not the member who gave it (the
+// Bless from the ally, the light from the cleric). A sheet's row carries it
+// as its Giver, from the root's view of a held status; the root's
+// [status.Row] has no such field, so the preview cannot carry it. A ported
+// test asserts every claim the row can make and then fails on this one,
+// naming it, until the row carries it (the lead's ruling on the EffectRows
+// port: claim by claim, a missing field is a finding, the test left
+// failing).
+const findingGiver = "root finding: a status row carries no giver (the member who gave it); status.Row has no Giver"
 
 // ragingRow is the actor's one Raging row on declaration, applying.
 func (s *EffectRowsSuite) ragingRow(declaration session.Declaration) session.StatusPreviewRow {
@@ -308,9 +279,18 @@ func (s *EffectRowsSuite) ragingRow(declaration session.Declaration) session.Sta
 	return s.statusRow(declaration.StatusRows, "alice", "raging")
 }
 
-// statusRow is the one row in rows of the status id held by holder.
+// statusRow is the one row in rows of the status id held by holder that
+// bears on the action: its answer, not a [session.EffectNotBearing] row of
+// what else the status carries.
 func (s *EffectRowsSuite) statusRow(rows []session.StatusPreviewRow, holder, id string) session.StatusPreviewRow {
 	s.T().Helper()
+	found := rowsOf(bearing(rows), holder, id)
+	s.Require().Len(found, 1, "one bearing %s row held by %s in %+v", id, holder, rows)
+	return found[0]
+}
+
+// rowsOf is every row in rows of the status id held by holder.
+func rowsOf(rows []session.StatusPreviewRow, holder, id string) []session.StatusPreviewRow {
 	ref := status.RefOf(id).String()
 	var found []session.StatusPreviewRow
 	for _, row := range rows {
@@ -318,19 +298,35 @@ func (s *EffectRowsSuite) statusRow(rows []session.StatusPreviewRow, holder, id 
 			found = append(found, row)
 		}
 	}
-	s.Require().Len(found, 1, "one %s row held by %s in %+v", ref, holder, rows)
-	return found[0]
+	return found
+}
+
+// bearing is the rows that bear on the action: every row but a
+// [session.EffectNotBearing] one.
+func bearing(rows []session.StatusPreviewRow) []session.StatusPreviewRow {
+	var out []session.StatusPreviewRow
+	for _, row := range rows {
+		if row.State != session.EffectNotBearing {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
+// rulebookStatus is the rulebook's status called name.
+func (s *EffectRowsSuite) rulebookStatus(name string) status.Status {
+	s.T().Helper()
+	at := slices.IndexFunc(status.Rulebook(), func(entry status.Status) bool { return entry.Name == name })
+	s.Require().GreaterOrEqual(at, 0, "the rulebook holds %s", name)
+	return status.Rulebook()[at]
 }
 
 // requireNoRows requires a declaration and its candidates to carry no row of
 // either kind.
 func (s *EffectRowsSuite) requireNoRows(declaration session.Declaration, why string) {
 	s.T().Helper()
-	s.Empty(declaration.Effects, "%s: %s", why, declaration.Verb)
 	s.Empty(declaration.StatusRows, "%s: %s", why, declaration.Verb)
 	for _, candidate := range declaration.Candidates {
-		s.Empty(candidate.Effects, "%s: %s -> %s", why, declaration.Verb, candidate.Member)
-		s.Empty(candidate.HeldEffects, "%s: %s -> %s", why, declaration.Verb, candidate.Member)
 		s.Empty(candidate.StatusRows, "%s: %s -> %s", why, declaration.Verb, candidate.Member)
 		s.Empty(candidate.HeldStatusRows, "%s: %s -> %s", why, declaration.Verb, candidate.Member)
 		s.Empty(candidate.OthersStatusRows, "%s: %s -> %s", why, declaration.Verb, candidate.Member)
@@ -346,21 +342,42 @@ func (s *EffectRowsSuite) findings(found ...string) {
 }
 
 // TestAttackDeclarationCarriesRageRow: a raging barbarian's attack carries
-// Raging as a row the rulebook titles and answers: it applies, +2.
+// Raging as a row the rulebook titles, describes and answers: it applies,
+// +2 to the damage it deals, now. Rage's other benefits (its checks and
+// saves, its resistance) are rows too, not bearing on a swing. The answer
+// reads the same against every goblin, so no candidate repeats it.
 func (s *EffectRowsSuite) TestAttackDeclarationCarriesRageRow() {
 	s.cave(s.barbarian())
 
 	attack := s.mainAttack(s.afford("alice"))
-	s.Empty(attack.Effects, "the legacy rows stay empty")
 	rage := s.ragingRow(attack)
+	entry := s.rulebookStatus("raging")
 	s.Equal("Raging", rage.Title)
-	at := slices.IndexFunc(status.Rulebook(), func(entry status.Status) bool { return entry.Name == "raging" })
-	s.Require().GreaterOrEqual(at, 0)
-	s.Equal(status.Rulebook()[at].Title, rage.Title, "the rulebook's own title")
+	s.Equal(entry.Title, rage.Title, "the rulebook's own title")
+	s.Equal(entry.Detail, rage.Detail, "and its own description")
+	s.NotEmpty(rage.ID)
 	s.Equal(session.EffectApplies, rage.State)
 	s.Equal("+2", rage.Does)
+	s.Contains(rage.To, "damage", "what the +2 applies to")
+	s.Equal(session.ContributesNow, rage.Participation)
 
-	s.findings(findingOnlyAnswers, findingAppliesTo, findingParticipation, findingDescription, findingEveryCandidate)
+	others := rowsOf(attack.StatusRows, "alice", "raging")
+	var notBearing []session.StatusPreviewRow
+	for _, row := range others {
+		s.NotEmpty(row.ID)
+		if row.State == session.EffectNotBearing {
+			notBearing = append(notBearing, row)
+			s.NotEqual(rage.ID, row.ID, "each effect is its own row")
+		}
+	}
+	s.Require().NotEmpty(notBearing, "Rage's other benefits are shown, not bearing on a swing: %+v", others)
+	saves := slices.ContainsFunc(notBearing, func(row session.StatusPreviewRow) bool { return strings.Contains(row.To, "saving throws") })
+	s.True(saves, "its advantage on Strength saves is among them: %+v", notBearing)
+
+	for _, candidate := range attack.Candidates {
+		s.Empty(rowsOf(candidate.StatusRows, "alice", "raging"),
+			"against %s Rage reads as declared and is not repeated", candidate.Member)
+	}
 }
 
 // TestSneakAttackAnswersPerTarget: Sneak Attack depends with no target in
@@ -382,7 +399,9 @@ func (s *EffectRowsSuite) TestSneakAttackAnswersPerTarget() {
 	s.Equal(session.EffectDepends, alone.State)
 	s.Equal("Depends on whether another enemy of the target is within 5 feet of it", alone.Why)
 
-	s.findings(findingEveryCandidate, findingAppliesTo)
+	s.Contains(sneak.To, "damage", "what the die applies to")
+	s.Equal(sneak.ID, beside.ID, "a candidate's answer rides under the declaration row's own ID")
+	s.Equal(sneak.ID, alone.ID)
 }
 
 // TestBlessAndInspirationRows: Bless adds its die now and Bardic Inspiration
@@ -395,13 +414,16 @@ func (s *EffectRowsSuite) TestBlessAndInspirationRows() {
 	bless := s.statusRow(attack.StatusRows, "alice", "blessed")
 	s.Equal(session.EffectApplies, bless.State)
 	s.Equal("+1d4", bless.Does)
+	s.Contains(bless.To, "attack roll", "what the die applies to")
+	s.Equal(session.ContributesNow, bless.Participation, "Bless adds its die now")
 
 	inspired := s.statusRow(attack.StatusRows, "alice", "inspired")
 	s.Equal(session.EffectApplies, inspired.State)
 	s.Contains(inspired.Does, "After seeing the roll", "the offer's own words say when it is taken")
 	s.Contains(inspired.Does, "1d6")
+	s.Equal(session.LaterChoice, inspired.Participation, "Bardic Inspiration is a choice after the roll")
 
-	s.findings(findingGiver, findingAppliesTo, findingParticipation)
+	s.findings(findingGiver)
 }
 
 // TestUnavailableAttackStillCarriesRows: availability and applicability are
@@ -476,13 +498,14 @@ func (s *EffectRowsSuite) TestSpellAttackCastCarriesBlessRow() {
 	bless := s.statusRow(guidingBolt.StatusRows, "cleric", "blessed")
 	s.Equal(session.EffectApplies, bless.State)
 	s.Equal("+1d4", bless.Does)
+	s.Contains(bless.To, "attack roll", "what the die applies to")
 
-	s.findings(findingGiver, findingAppliesTo)
+	s.findings(findingGiver)
 }
 
 // TestUnansweringEffectShownUnavailable: Sanctuary ends if its holder
-// attacks. The old row showed it unavailable, never dropped; a status row is
-// not shown at all, so the swing still compiles and the finding stands.
+// attacks. The swing is still offered, and its row says so: Sanctuary would
+// end, with the rulebook's description, never dropped.
 func (s *EffectRowsSuite) TestUnansweringEffectShownUnavailable() {
 	ward := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Sanctuary().ID,
 		With: map[string]any{status.GiverHole: erAlly, status.NumberCasterSaveDC: 13}})
@@ -490,11 +513,11 @@ func (s *EffectRowsSuite) TestUnansweringEffectShownUnavailable() {
 
 	attack := s.mainAttack(s.afford("alice"))
 	s.True(attack.Available, "the warded fighter's swing is offered")
-	for _, row := range attack.StatusRows {
-		s.NotEqual(status.RefOf("sanctuary").String(), row.Ref, "today: no Sanctuary row")
-	}
-
-	s.findings(findingEndedByTheAttack, findingDescription)
+	ends := s.statusRow(attack.StatusRows, "alice", "sanctuary")
+	s.Equal(session.EffectApplies, ends.State)
+	s.Equal("ends", ends.Does, "the swing would end the ward")
+	s.Equal(s.rulebookStatus("sanctuary").Detail, ends.Detail)
+	s.NotEmpty(ends.ID)
 }
 
 // TestReadingRowsChangesNothing: reading the rows saves and spends nothing,
@@ -571,7 +594,7 @@ func (s *EffectRowsSuite) TestEffectRowWireKeys() {
 	}
 	s.Require().NoError(json.Unmarshal(raw, &wire))
 	s.Require().NotEmpty(wire.StatusRows, "%s", raw)
-	for _, key := range []string{"holder", "ref", "title", "state", "does", "why"} {
+	for _, key := range []string{"id", "holder", "ref", "title", "detail", "state", "does", "to", "participation", "why"} {
 		s.Contains(wire.StatusRows[0], key, "%s", raw)
 	}
 	s.JSONEq(`"depends"`, string(wire.StatusRows[0]["state"]))
@@ -581,16 +604,15 @@ func (s *EffectRowsSuite) TestEffectRowWireKeys() {
 		if candidate.Member != erGoblin1 {
 			continue
 		}
-		s.Require().Len(candidate.StatusRows, 1, "%s", raw)
-		for _, key := range []string{"holder", "ref", "title", "state", "does"} {
+		s.Require().Len(candidate.StatusRows, 1, "only the row that reads differently: %s", raw)
+		for _, key := range []string{"id", "holder", "ref", "title", "detail", "state", "does", "to", "participation"} {
 			s.Contains(candidate.StatusRows[0], key, "%s", raw)
 		}
 		s.JSONEq(`"applies"`, string(candidate.StatusRows[0]["state"]))
+		s.JSONEq(string(wire.StatusRows[0]["id"]), string(candidate.StatusRows[0]["id"]), "under the declaration row's id")
 		answered = true
 	}
 	s.True(answered, "goblin one answered: %s", raw)
-
-	s.findings(findingRowID, findingDescription, findingParticipation, findingEveryCandidate)
 }
 
 // TestAttachRunsOnlyInAfford is the structural half of "rows can never refuse

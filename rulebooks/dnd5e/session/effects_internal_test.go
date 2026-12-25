@@ -119,15 +119,18 @@ func TestAbsentCandidateKeepsItsRowAndThePanel(t *testing.T) {
 	}), "an unobserved candidate is not an error")
 
 	declaration := offers[0].declaration
-	sneak := StatusPreviewRow{
-		Holder: "alice", Ref: status.RefOf(refs.Conditions.SneakAttack().ID).String(), Title: "Sneak Attack",
-		State: EffectDepends, Does: "+1d6", Why: "Depends on whether the attack has advantage",
-	}
-	require.Equal(t, []StatusPreviewRow{sneak}, declaration.StatusRows)
+	require.Len(t, declaration.StatusRows, 1)
+	sneak := declaration.StatusRows[0]
+	require.Equal(t, "alice", sneak.Holder)
+	require.Equal(t, status.RefOf(refs.Conditions.SneakAttack().ID).String(), sneak.Ref)
+	require.Equal(t, "Sneak Attack", sneak.Title)
+	require.Equal(t, EffectDepends, sneak.State)
+	require.Equal(t, "+1d6", sneak.Does)
+	require.Equal(t, "Depends on whether the attack has advantage", sneak.Why)
 
 	require.Len(t, declaration.Candidates, 2, "the unobserved candidate is never dropped")
 	absent := declaration.Candidates[1]
 	require.Equal(t, "goblin-2", absent.Member)
-	require.Equal(t, []StatusPreviewRow{sneak}, absent.StatusRows,
-		"what the actor cannot see stays unresolved, never negative")
+	require.Empty(t, absent.StatusRows,
+		"what the actor cannot see stays unresolved, never negative: it reads as the declaration's depending row")
 }

@@ -1803,10 +1803,15 @@ type StatusRow struct {
 // as the actor knows it: what the status would do to the action, and whether
 // it applies. Every string is the rulebook's own (S2).
 //
-// ROWS NEVER GRANT OR REFUSE, as [EffectRow]s do not: a declaration's
-// Available and Why are decided without them, execution never reads them,
-// and they are not selector material.
+// ROWS NEVER GRANT OR REFUSE: a declaration's Available and Why are decided
+// without them, execution never reads them, and they are not selector
+// material.
 type StatusPreviewRow struct {
+	// ID names the row: one copy of a status's one effect, or its ending,
+	// as the rulebook names it. Opaque; unique within one list, and the
+	// same row reads under the same ID on the declaration and a candidate.
+	ID string `json:"id"`
+
 	// Holder is the member who holds the status.
 	Holder string `json:"holder"`
 
@@ -1816,13 +1821,24 @@ type StatusPreviewRow struct {
 	// Title is what a player is shown for the status.
 	Title string `json:"title"`
 
-	// State is the status's answer: applies, does not apply, or depends on a
-	// fact the actor does not know.
+	// Detail is the status's own description, in the rulebook's words.
+	Detail string `json:"detail,omitempty"`
+
+	// State is the status's answer: applies, does not apply, depends on a
+	// fact the actor does not know, or does not bear on this action.
 	State EffectState `json:"state"`
 
 	// Does is what the status would do, in the rulebook's words, joined by
 	// ", ".
 	Does string `json:"does,omitempty"`
+
+	// To is what Does is done to, in the rulebook's words ("the attack
+	// roll", "damage"); empty when the rulebook names nothing.
+	To string `json:"to,omitempty"`
+
+	// Participation says whether the effect joins the action as it is taken
+	// or is a choice the player makes after (Bardic Inspiration).
+	Participation EffectParticipation `json:"participation"`
 
 	// Why is the rulebook's reason for State.
 	Why string `json:"why,omitempty"`
@@ -2367,25 +2383,11 @@ type TargetCandidate struct {
 	// declaration's Why.
 	Why *Shortfall `json:"why,omitempty"`
 
-	// Effects are this target's answers that differ from the declaration's
-	// rows, each replacing the row with the same ID (rpg-project#520). Empty
-	// when every row reads as declared for this target. They never change
-	// Available.
-	Effects []TargetEffect `json:"effects,omitempty"`
-
-	// HeldEffects are the effects THIS TARGET holds that bear on the
-	// declaration's action, as full rows (rpg-project#520, R18): Faerie Fire
-	// on a goblin, Dodging on a duelist. They are never joined with the
-	// declaration's rows or with Effects, and each ID ("target:" + ref, plus
-	// "@" + source) never equals a declaration row's. Empty when the target
-	// holds nothing that bears, or when what it holds is not known — the
-	// actor has not sighted it holding anything. They never change
-	// Available.
-	HeldEffects []EffectRow `json:"held_effects,omitempty"`
-
 	// StatusRows are the actor's own statuses' answers with this candidate
-	// as the target (session-plan P5). Empty until session reads the
-	// preview's status rows, and on every declaration but an attack's.
+	// as the target that read differently from the declaration's rows
+	// (session-plan P5), each under the same ID as the row it differs
+	// from. Empty when every row reads as declared for this target, and on
+	// every declaration but an attack's. They never change Available.
 	StatusRows []StatusPreviewRow `json:"status_rows,omitempty"`
 
 	// HeldStatusRows are the answers of the statuses the actor SAW this

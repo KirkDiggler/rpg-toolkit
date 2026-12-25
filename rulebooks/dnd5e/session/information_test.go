@@ -133,14 +133,15 @@ func TestAffordWarhammerFactsAboveUnchangedEffects(t *testing.T) {
 
 		damage := s.ragingRow(attack)
 		require.Equal(t, "+2", damage.Does)
+		require.Contains(t, damage.To, "damage", "the old row's \"+2 damage\": the amount and what it applies to")
 		require.Equal(t, "alice", damage.Holder)
 		again := s.mainAttack(s.afford("alice"))
 		require.Equal(t, attack.ID, again.ID, "information rows are not selector material")
 		require.Equal(t, attack.StatusRows, again.StatusRows, "reading base information neither mutates nor drops the status rows")
 		require.Equal(t, attack.Candidates, again.Candidates, "nor the candidates' rows")
-		// "+2 damage" and the giver were the old row's: a status row says
-		// "+2" and names its holder (findingAppliesTo, findingGiver).
-		s.findings(findingAppliesTo, findingGiver)
+		// The old row named who gave the effect (its SourceID, alice); a
+		// status row names its holder, which is not the claim (findingGiver).
+		s.findings(findingGiver)
 	})
 
 	t.Run("off hand", func(t *testing.T) {
@@ -174,7 +175,7 @@ func TestAffordBaneDescribedWithZeroEffects(t *testing.T) {
 	s := castScene(t, castingBardWithSpells("bard", spells.Bane), 2)
 	row := s.castRow(spells.Bane)
 
-	require.Empty(t, row.Effects, "precondition: Bane makes no spell attack, so it carries no effect rows")
+	require.Empty(t, row.StatusRows, "precondition: Bane makes no spell attack, so it carries no status rows")
 	require.NotNil(t, row.Information)
 	require.Equal(t, spellDescription(t, spells.Bane), row.Information.Description)
 

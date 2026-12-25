@@ -87,25 +87,33 @@ func (s *EffectRowsSuite) faerieFire() status.Data {
 
 // TestCandidateCarriesFaerieFireHeldRow: the outlined goblin's candidate
 // carries Faerie Fire as a held row, the goblin its holder, applying
-// (advantage); the other goblin carries none, and the declaration never
-// carries a target's status.
+// (advantage on attack rolls against it, now), described in the rulebook's
+// words; it is the one held row there that bears. The other goblin holds
+// nothing that bears, and the declaration never carries a target's status.
 func (s *EffectRowsSuite) TestCandidateCarriesFaerieFireHeldRow() {
 	s.cave(s.rogue())
 	s.seatOnGoblin(erGoblin1, s.faerieFire())
 
 	attack := s.mainAttack(s.afford("alice"))
 
-	s.Equal([]session.StatusPreviewRow{{
-		Holder: erGoblin1, Ref: status.RefOf("faerie_fire").String(), Title: "Faerie Fire",
-		State: session.EffectApplies, Does: "advantage",
-	}}, s.candidate(attack, erGoblin1).HeldStatusRows)
-	s.Empty(s.candidate(attack, erGoblin1).HeldEffects, "the legacy held rows stay empty")
-	s.Empty(s.candidate(attack, erGoblin2).HeldStatusRows, "goblin two holds nothing that bears")
+	held := bearing(s.candidate(attack, erGoblin1).HeldStatusRows)
+	s.Require().Len(held, 1, "only the outline bears: %+v", held)
+	outline := held[0]
+	s.Equal(erGoblin1, outline.Holder)
+	s.Equal(status.RefOf("faerie_fire").String(), outline.Ref)
+	s.Equal("Faerie Fire", outline.Title)
+	s.Equal(s.rulebookStatus("faerie_fire").Detail, outline.Detail)
+	s.Equal(session.EffectApplies, outline.State)
+	s.Equal("advantage", outline.Does)
+	s.Contains(outline.To, "attack rolls against it")
+	s.Equal(session.ContributesNow, outline.Participation)
+	s.NotEmpty(outline.ID)
+	s.Empty(bearing(s.candidate(attack, erGoblin2).HeldStatusRows), "goblin two holds nothing that bears")
 	for _, row := range attack.StatusRows {
 		s.NotEqual(status.RefOf("faerie_fire").String(), row.Ref, "a target's status is never a declaration row")
 	}
 
-	s.findings(findingRowID, findingGiver, findingDescription, findingParticipation, findingAppliesTo)
+	s.findings(findingGiver)
 }
 
 // TestHeldRowIDsDistinctFromDeclarationRows: a prone rogue swings at a prone
@@ -138,8 +146,11 @@ func (s *EffectRowsSuite) TestHeldRowIDsDistinctFromDeclarationRows() {
 		}
 	}
 	s.True(applying, "the goblin's Prone gives the swing beside it advantage: %+v", held)
-
-	s.findings(findingRowID)
+	for _, row := range held {
+		for _, own := range rowsOf(attack.StatusRows, "alice", "prone") {
+			s.NotEqual(own.ID, row.ID, "the goblin's Prone and alice's are told apart by their ids")
+		}
+	}
 }
 
 // TestUnseenHoldingsYieldNoHeldRows: the goblin holds Faerie Fire, but the
@@ -152,7 +163,8 @@ func (s *EffectRowsSuite) TestUnseenHoldingsYieldNoHeldRows() {
 
 	attack := s.mainAttack(s.afford("alice"))
 
-	s.Empty(s.candidate(attack, erGoblin1).HeldStatusRows, "rows are testimony, never a live read of the sheet")
+	s.Empty(rowsOf(s.candidate(attack, erGoblin1).HeldStatusRows, erGoblin1, "faerie_fire"),
+		"rows are testimony, never a live read of the sheet")
 }
 
 // TestHeldEffectsWireKey: a candidate's held rows go out under
@@ -175,15 +187,16 @@ func (s *EffectRowsSuite) TestHeldEffectsWireKey() {
 		if candidate.Member != erGoblin1 {
 			continue
 		}
-		s.Require().Len(candidate.HeldStatusRows, 1, "%s", raw)
-		for _, key := range []string{"holder", "ref", "title", "state", "does"} {
-			s.Contains(candidate.HeldStatusRows[0], key, "a held row is a whole row: %s", raw)
+		outline := slices.IndexFunc(candidate.HeldStatusRows, func(row map[string]json.RawMessage) bool {
+			return string(row["ref"]) == `"`+status.RefOf("faerie_fire").String()+`"`
+		})
+		s.Require().GreaterOrEqual(outline, 0, "%s", raw)
+		for _, key := range []string{"id", "holder", "ref", "title", "detail", "state", "does", "to", "participation"} {
+			s.Contains(candidate.HeldStatusRows[outline], key, "a held row is a whole row: %s", raw)
 		}
 		carried = true
 	}
 	s.True(carried, "goblin one carries its held row: %s", raw)
-
-	s.findings(findingRowID, findingDescription, findingParticipation)
 }
 
 // TestAStaleSightingOfAnUntouchedMemberDrawsNoRecheck: R19 is an EVENT — a
@@ -227,18 +240,18 @@ func (s *EffectRowsSuite) TestConditionChangeRechecksWatchers() {
 		}
 	}
 	bolt := s.castOf(s.afford("cleric"), spells.GuidingBolt)
-	s.Require().Empty(s.candidate(bolt, erGoblin1).HeldStatusRows, "precondition: nothing lit yet")
+	s.Require().Empty(rowsOf(s.candidate(bolt, erGoblin1).HeldStatusRows, erGoblin1, "guiding_bolt"), "precondition: nothing lit yet")
 
 	_, err := s.mgr.Cast(s.ctx, &session.CastInput{
 		Session: erSession, Member: "cleric", DeclarationID: bolt.ID, Targets: []string{erGoblin1},
 	})
 	s.Require().NoError(err)
 
-	held := s.candidate(s.castOf(s.afford("cleric"), spells.GuidingBolt), erGoblin1).HeldStatusRows
+	held := bearing(s.candidate(s.castOf(s.afford("cleric"), spells.GuidingBolt), erGoblin1).HeldStatusRows)
 	s.Require().NotEmpty(held, "the goblin's sighting carries the light with nobody moving")
 	lit := false
 	for _, row := range held {
-		s.Equal(status.RefOf("guiding_bolt").String(), row.Ref, "only the light: %+v", held)
+		s.Equal(status.RefOf("guiding_bolt").String(), row.Ref, "only the light bears: %+v", held)
 		s.Equal(erGoblin1, row.Holder)
 		s.Equal("ref", row.FromKind, "the light records the spell it came from")
 		s.Equal(refs.Spells.GuidingBolt().String(), row.FromID)
@@ -248,7 +261,7 @@ func (s *EffectRowsSuite) TestConditionChangeRechecksWatchers() {
 	}
 	s.True(lit, "the light gives the next attack advantage: %+v", held)
 
-	s.findings(findingRowID, findingGiver)
+	s.findings(findingGiver)
 }
 
 // TestDeliveredPayloadsCarryNoConditions: what a sighting snapshots of a

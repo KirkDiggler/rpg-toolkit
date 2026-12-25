@@ -438,21 +438,14 @@ type Declaration struct {
 	// legality.
 	Footprint *Footprint `json:"footprint,omitempty"`
 
-	// Effects lists every effect bearing on this declaration's action, each
-	// with the rulebook's answer when no target is chosen (rpg-project#520).
-	// Answers that change by target ride [TargetCandidate.Effects].
-	//
-	// Present only on a compiled Attack and on a compiled Cast that makes a
-	// spell attack — an unavailable one included, because availability and
-	// applicability are independent. Empty on every other declaration, on a
-	// blocker, off turn and while a window is frozen. Rows never grant or
-	// refuse the action and are not selector material.
-	Effects []EffectRow `json:"effects,omitempty"`
-
 	// StatusRows are the actor's own statuses' answers to the action with no
-	// target chosen (session-plan P5); a candidate's differ on
-	// [TargetCandidate.StatusRows]. Empty until session reads them. Rows never
-	// grant or refuse the action and are not selector material.
+	// target chosen (rpg-project#520, session-plan P5); a candidate's that
+	// differ ride [TargetCandidate.StatusRows]. Present only on a compiled
+	// Attack and on a compiled Cast that makes a spell attack — an
+	// unavailable one included, because availability and applicability are
+	// independent. Empty on every other declaration, on a blocker, off turn
+	// and while a window is frozen. Rows never grant or refuse the action
+	// and are not selector material.
 	StatusRows []StatusPreviewRow `json:"status_rows,omitempty"`
 
 	// Information is what the action IS, for the card a player reads before
