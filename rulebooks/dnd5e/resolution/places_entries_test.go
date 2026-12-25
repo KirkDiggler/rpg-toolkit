@@ -8,6 +8,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -272,4 +273,20 @@ func (s *PlacesTestSuite) TestAPlacesCountedStatusLapsesThroughTheBoundary() {
 	s.Equal([]Place{{ID: "fog-1"}}, out.DirtyPlaces)
 	s.Equal([]string{"fog-1"}, out.ClosedAreas)
 	s.Equal([][3]string{{"fog-1", ref("burning_floor"), "expired"}}, placesEndedOf(out.PlacesEnded))
+}
+
+// TestARestWithoutTheFogEndsTheHoldRested: the cleric keeps Fog Cloud up
+// and rests with the place not passed in. The rest ends her spell's
+// lasting first; with the place absent nothing else carries fog-1, so
+// the emptied link ends her hold (members_empty) before the rest reaches
+// it. The break still says "rested": the rest ended the spell.
+func (s *PlacesTestSuite) TestARestWithoutTheFogEndsTheHoldRested() {
+	_, _, cleric := s.clericsFog()
+	out, err := ShortRest(s.ctx, &ShortRestInput{
+		Character: s.member(courierClericID, cleric...).Character, Others: s.others(), Game: s.game,
+	})
+	s.Require().NoError(err)
+	s.Require().Len(out.ConcentrationBreaks, 1)
+	s.Equal(refs.Spells.FogCloud().String(), out.ConcentrationBreaks[0].Spell.Ref)
+	s.Equal(string(status.ReasonRested), out.ConcentrationBreaks[0].Reason, "the rest ended the spell")
 }

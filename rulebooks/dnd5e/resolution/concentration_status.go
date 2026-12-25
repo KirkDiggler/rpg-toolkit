@@ -76,6 +76,9 @@ func concentrationBreakWord(gone goneRecord, all []goneRecord) (string, error) {
 		if own, ok := ownSpellGone(gone, all); ok {
 			return endedReason(own), nil
 		}
+		if word, ok := keeperEnded(gone, all); ok {
+			return word, nil
+		}
 	}
 	if passedDown(why) {
 		cause, ok := linkCause(gone, all)
@@ -135,6 +138,25 @@ func ownSpellGone(gone goneRecord, all []goneRecord) (goneRecord, bool) {
 		}
 	}
 	return goneRecord{}, false
+}
+
+// keeperEnded is the word of what ended the hold gone through its keeper's
+// own status under its link: the spell's lasting, ended in this call for a
+// reason that ends a hold of itself (a rest, the fight's end, its turns run
+// out). The rest may reach the lasting before the hold, and the link it
+// empties ends the hold members_empty; the hold is still ended by the rest,
+// whatever else held its link. A target's status ending (a save made, a
+// departure) is not its keeper's, and the hold keeps members_empty.
+func keeperEnded(gone goneRecord, all []goneRecord) (string, bool) {
+	for _, other := range all {
+		if other.Holder != gone.Holder || other.Gone.Link != gone.Gone.Link || other.Gone.Status == gone.Gone.Status {
+			continue
+		}
+		if word, ok := concentrationWords[other.Gone.Why]; ok && other.Gone.Why != status.ReasonMembersEmpty {
+			return word, true
+		}
+	}
+	return "", false
 }
 
 // passedDown reports whether why says only that a keeper let a status go
