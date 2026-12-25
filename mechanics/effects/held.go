@@ -55,7 +55,8 @@ func (h Held[D]) fire(e Event, only int) (dos [][]D, left []pools.Pool, marks []
 				continue
 			}
 			say := func(state State, r reason) {
-				said = append(said, Answer[D]{Status: c.Name, Effect: effect.Name, State: state, Why: r.why, Facet: r.facet, Got: r.got, Because: r.because, Do: effect.Do})
+				said = append(said, Answer[D]{Status: c.Name, Effect: effect.Name, State: state, Why: r.why, Facet: r.facet, Got: r.got, Because: r.because,
+					Link: c.Link, At: i, Met: r.met, Alternative: r.alternative - 1, Do: effect.Do})
 			}
 			if c.Again == Overlap && slices.ContainsFunc(h[:i], func(o Status[D]) bool { return o.Name == c.Name }) {
 				say(DoesNotApply, reason{why: fmt.Sprintf("an earlier %s already counts", c.Name), because: CauseOverlap})
@@ -77,8 +78,9 @@ func (h Held[D]) fire(e Event, only int) (dos [][]D, left []pools.Pool, marks []
 			if at != i {
 				arrived = withLevels(arrived, h[at].Resources)
 			}
-			if state, why := judge(effect.When, arrived); state != Applies {
-				say(state, why)
+			state, met := judge(effect.When, arrived)
+			if state != Applies {
+				say(state, met)
 				continue
 			}
 			next, err := left[at].Apply(effect.Change, e.Numbers)
@@ -87,7 +89,7 @@ func (h Held[D]) fire(e Event, only int) (dos [][]D, left []pools.Pool, marks []
 				continue
 			}
 			left[at] = next
-			say(Applies, reason{})
+			say(Applies, reason{met: met.met, alternative: met.alternative})
 			dos[i] = append(dos[i], effect.Do...)
 			if len(effect.OncePer) > 0 {
 				marks[i][once] = true
@@ -178,8 +180,37 @@ func emptied[D any](c Status[D], after pools.Pool) bool {
 // fact the caller does not know is left out of e's facts, and an effect
 // whose When needs it answers Depends, naming the fact.
 func (h Held[D]) Ask(e Event) []Answer[D] {
-	_, _, _, _, said := h.fire(e, everyone)
+	said, _, _ := h.Preview(e)
 	return said
+}
+
+// Preview is what hearing e would do, and changes nothing: h, its pools,
+// its marks and the kept marks of its Unless endings are left as they were.
+// It returns what every effect on e's subject would say (Ask), everything
+// that would be done, including what an ending status would do on Ends,
+// and a Gone for each status that would end, with why. It is the same walk
+// Hear makes, so "Sanctuary ends if you attack" is a Preview of the attack
+// with a Gone for Sanctuary. An Unless ending already put off previews as
+// not ending.
+func (h Held[D]) Preview(e Event) ([]Answer[D], []D, []Gone) {
+	return h.preview(e, everyone)
+}
+
+// PreviewAt is Preview with only the status at index i hearing e, as for
+// HearAt. An i out of range returns nothing.
+func (h Held[D]) PreviewAt(i int, e Event) ([]Answer[D], []D, []Gone) {
+	if i < 0 || i >= len(h) {
+		return nil, nil, nil
+	}
+	return h.preview(e, i)
+}
+
+// preview walks e at only and keeps the answers, the dos and the Gones,
+// dropping what would be held.
+func (h Held[D]) preview(e Event, only int) ([]Answer[D], []D, []Gone) {
+	dos, left, marks, ended, said := h.fire(e, only)
+	do, _, gone := h.settle(dos, left, marks, ended, said)
+	return said, do, gone
 }
 
 // Fire fires e at every status held. It returns everything they do, and
@@ -222,10 +253,7 @@ func (h Held[D]) HearAt(i int, e Event) ([]D, Held[D], []Gone) {
 // position in h as passed, as for HearAt; an i out of range returns
 // nothing.
 func (h Held[D]) AskAt(i int, e Event) []Answer[D] {
-	if i < 0 || i >= len(h) {
-		return nil
-	}
-	_, _, _, _, said := h.fire(e, i)
+	said, _, _ := h.PreviewAt(i, e)
 	return said
 }
 

@@ -110,7 +110,24 @@ type Answer[D any] struct {
 	// when the effect applies and when a When decided; Facet and Because are
 	// never both set.
 	Because Cause
-	Do      []D
+	// Link is the Link of the status copy that answered, as held; empty
+	// when that copy has none. Two copies of one name are told apart by
+	// Link when the giver set one, and by At within one call.
+	Link string
+	// At is the index in the Held asked of the status that answered. It is
+	// valid only for the Held as passed; after a call that removes
+	// statuses, find the copy again by Name and Link.
+	At int
+	// Met is what the matching alternative of the effect's When met when
+	// the effect applies: each facet it names with the value the event had
+	// (a count written as a number). The first alternative that applies is
+	// the one reported, so the order an author writes them in decides it.
+	// It is empty when the effect does not apply or has no When.
+	Met Facts
+	// Alternative is the index in the effect's When of the alternative Met
+	// reports, or -1 when the effect does not apply or has no When.
+	Alternative int
+	Do          []D
 }
 
 // Again is what happens when a status is given to someone who already

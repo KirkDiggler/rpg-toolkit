@@ -9,7 +9,8 @@
 // these events, when these facts hold, drain and fill these resources and do
 // these things; D is whatever the rulebook's effects do, and the leaf never
 // looks inside one. Held is what one creature holds: Ask says what every
-// effect would do and changes nothing, Hear fires an event and returns what
+// effect would do and changes nothing, Preview adds what would be done and
+// what would end, Hear fires an event and returns what
 // was done, what is held afterwards and what ended, Take gives a status by
 // its Again (replace, stack, overlap or ignore), Leave ends statuses with a
 // reason, and Pay takes a Cost all or nothing. A status given hears Taken; a

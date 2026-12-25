@@ -98,22 +98,32 @@ const (
 // count is met by "some" when the count is above nothing, by "empty" when
 // it is nothing, by the count itself written as a number ("3"), and by "3+"
 // when the count is at least that. One facet that is refused makes it
-// DoesNotApply whatever is unknown.
+// DoesNotApply whatever is unknown. When w applies, the reason carries what
+// it met: each facet it names with the value the event had, a count
+// written as a number.
 func (w When) judge(e Event) (State, reason) {
 	state, why := Applies, reason{}
+	var met Facts // made on the first facet met, so a refusal allocates none
+	meet := func(f Facet, v Value) {
+		if met == nil {
+			met = make(Facts, len(w))
+		}
+		met[f] = v
+	}
 	for _, f := range slices.Sorted(maps.Keys(w)) {
 		vs := w[f]
 		if n, counted := e.counts[f]; counted {
-			met := slices.ContainsFunc(vs, func(v Value) bool {
+			ok := slices.ContainsFunc(vs, func(v Value) bool {
 				if least, ok := strings.CutSuffix(string(v), "+"); ok {
 					at, err := strconv.Atoi(least)
 					return err == nil && n >= at
 				}
 				return v == Value(strconv.Itoa(n)) || (v == Some && n > 0) || (v == Empty && n == 0)
 			})
-			if !met {
+			if !ok {
 				return DoesNotApply, reason{why: fmt.Sprintf("%s is %d, not %s", f, n, wanted(vs)), facet: f, got: Value(strconv.Itoa(n))}
 			}
+			meet(f, Value(strconv.Itoa(n)))
 			continue
 		}
 		switch got, has := e.Facts[f]; {
@@ -121,7 +131,12 @@ func (w When) judge(e Event) (State, reason) {
 			state, why = Depends, reason{why: fmt.Sprintf("%s is missing", f), facet: f}
 		case !slices.Contains(vs, got):
 			return DoesNotApply, reason{why: fmt.Sprintf("%s is %q, not %s", f, got, wanted(vs)), facet: f, got: got}
+		default:
+			meet(f, got)
 		}
+	}
+	if state == Applies {
+		why.met = met
 	}
 	return state, why
 }
@@ -133,6 +148,10 @@ type reason struct {
 	facet   Facet
 	got     Value
 	because Cause
+	// met is what the matching alternative met, and alternative is its
+	// index plus one; zero when no alternative matched or there are none.
+	met         Facts
+	alternative int
 }
 
 // Cause tags a Why that no When decided, so a rulebook can give it words
@@ -174,7 +193,8 @@ func (w When) covers(e Event) bool {
 
 // judge is whether any of whens accepts e: Applies if one does, Depends if
 // none does but one might, and otherwise the first one's reason. None at
-// all always applies.
+// all always applies. When one applies, the first that does is the one
+// reported: its index and what it met.
 func judge(whens []When, e Event) (State, reason) {
 	if len(whens) == 0 {
 		return Applies, reason{}
@@ -184,7 +204,7 @@ func judge(whens []When, e Event) (State, reason) {
 		s, y := w.judge(e)
 		switch {
 		case s == Applies:
-			return Applies, reason{}
+			return Applies, reason{met: y.met, alternative: n + 1}
 		case s == Depends && state != Depends, n == 0:
 			state, why = s, y
 		}

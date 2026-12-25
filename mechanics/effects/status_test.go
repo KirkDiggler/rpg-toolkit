@@ -59,8 +59,8 @@ func (s *AgainSuite) TestOverlapTheOldestAnswers() {
 	do, _ := h.Fire(attack)
 	s.Equal([]string{"+d4 a"}, do)
 	s.Equal([]effects.Answer[string]{
-		{Status: "bless", State: effects.Applies, Do: []string{"+d4 a"}},
-		{Status: "bless", State: effects.DoesNotApply, Why: "an earlier bless already counts", Because: effects.CauseOverlap, Do: []string{"+d4 b"}},
+		{Status: "bless", State: effects.Applies, Link: "a", Alternative: -1, Do: []string{"+d4 a"}},
+		{Status: "bless", State: effects.DoesNotApply, Why: "an earlier bless already counts", Because: effects.CauseOverlap, Link: "b", At: 1, Alternative: -1, Do: []string{"+d4 b"}},
 	}, h.Ask(attack))
 
 	last, h := h.End(func(st effects.Status[string]) bool { return st.Link == "a" })
@@ -123,8 +123,8 @@ func (s *NamesSuite) TestAnswerNamesTheEffect() {
 		{On: on("go"), Do: []string{"b"}},
 	}}}
 	s.Equal([]effects.Answer[string]{
-		{Status: "s", Effect: "named", State: effects.Applies, Do: []string{"a"}},
-		{Status: "s", Effect: "", State: effects.Applies, Do: []string{"b"}},
+		{Status: "s", Effect: "named", State: effects.Applies, Alternative: -1, Do: []string{"a"}},
+		{Status: "s", Effect: "", State: effects.Applies, Alternative: -1, Do: []string{"b"}},
 	}, h.Ask(effects.Event{Subject: "go"}))
 }
 

@@ -20,6 +20,10 @@ For the length of the "statuses are data" wave this package holds two APIs.
   counts in `mechanics/effects/pools`. A status is pools, effects and endings
   written as data; firing an event returns values and changes nothing; asking
   and hearing walk the same path. No context, no bus, no state machine.
+  `Preview` (and `PreviewAt`) says what an event would do without doing it:
+  the answers, what would be done, and which statuses would end and why. An
+  `Answer` names the copy that answered (`Link`, `At`), why it applies (`Met`,
+  `Alternative`) or why not (`Why` with `Facet`/`Got` or `Because`).
 - **The composer (leaving):** `Assemble`, `Compose`, `Lifetime` and the
   `machine` package, described below. It is deleted by the last task of the
   wave, once `rulebooks/dnd5e` no longer imports it.
