@@ -26,6 +26,8 @@ import (
 type WhereSuite struct {
 	suite.Suite
 
+	characters *fakeCharacters
+
 	sessions   *fakeSessions
 	encounters *fakeEncounters
 	mgr        *session.Manager
@@ -37,13 +39,16 @@ func TestWhereSuite(t *testing.T) {
 
 func (s *WhereSuite) SetupTest() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := testCharacters()
+	s.characters = characters
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
-		Characters: testCharacters(),
+		Characters: s.characters,
 	})
 	s.Require().NoError(err)
 
 	launchScene(s.T(), mgr, offsetWorld())
+	lookAgainLive(s.T(), mgr, characters, s.sessions, "sess")
 	s.mgr = mgr
 }
 
@@ -77,10 +82,12 @@ func (s *WhereSuite) TestCurrentPositionAfterMove() {
 	s.Require().NoError(err)
 	want := s.where("alice")
 	repo := &currentReadRepo{fakeEncounters: s.encounters}
-	s.mgr, err = session.NewManager(&session.Config{
+	characters := testCharacters()
+	s.characters = characters
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: repo, Characters: testCharacters(),
+		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: repo, Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	s.Equal(hexCell(42, 22), want)
@@ -106,10 +113,12 @@ func (s *WhereSuite) TestCurrentPositionAfterMove() {
 
 func (s *WhereSuite) TestCurrentViewDoesNotRetryFailures() {
 	repo := &currentReadRepo{fakeEncounters: s.encounters}
-	reader, err := session.NewManager(&session.Config{
+	characters := testCharacters()
+	s.characters = characters
+	reader, err := session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: repo, Characters: testCharacters(),
+		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: repo, Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	in := &session.ViewInput{Session: "sess", Member: "absent"}
@@ -132,7 +141,7 @@ func (s *WhereSuite) TestCurrentViewDoesNotRetryFailures() {
 func (s *WhereSuite) TestCurrentTablesFailWithoutRetry() {
 	// Even an empty list needs a current world and a member in that world.
 	repo := &currentReadRepo{fakeEncounters: s.encounters}
-	reader := managerOverRepos(s.T(), s.sessions, repo)
+	reader := managerOverStores(s.T(), s.sessions, repo, s.characters)
 	in := &session.TablesInput{Session: "sess", Member: "absent"}
 	_, err := reader.Tables(context.Background(), in)
 	s.ErrorIs(err, session.ErrNoMember)
@@ -215,9 +224,11 @@ func (s *WhereSuite) TestItSurvivesAReconnect() {
 	})
 	s.Require().NoError(err)
 
-	reconnected, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := testCharacters()
+	s.characters = characters
+	reconnected, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
-		Characters: testCharacters(),
+		Characters: s.characters,
 	})
 	s.Require().NoError(err)
 

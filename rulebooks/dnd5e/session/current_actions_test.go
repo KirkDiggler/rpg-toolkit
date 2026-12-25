@@ -46,7 +46,7 @@ func compareActions(t *testing.T, full, current *session.Manager, member string)
 }
 
 func (s *TurnTestSuite) TestCurrentActionsAcrossClockChange() {
-	reader := actionReader(s.T(), s.sessions, s.encounters, testCharacters())
+	reader := actionReader(s.T(), s.sessions, s.encounters, s.characters)
 	compareActions(s.T(), s.mgr, reader, "alice")
 	s.fight()
 	compareActions(s.T(), s.mgr, reader, "alice")
@@ -98,7 +98,7 @@ func (s *CastSuite) TestCurrentCastPreviewAndStaleSelector() {
 
 func (s *TurnTestSuite) TestCurrentActionsFailWithoutRetry() {
 	repo := &currentReadRepo{fakeEncounters: s.encounters}
-	reader := managerOverRepos(s.T(), s.sessions, repo)
+	reader := managerOverStores(s.T(), s.sessions, repo, s.characters)
 	for _, tc := range []struct{ failure, want error }{
 		{session.ErrNotFound, session.ErrNoEncounter}, {context.Canceled, context.Canceled}, {nil, session.ErrBadRepository},
 	} {

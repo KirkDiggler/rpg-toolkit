@@ -17,6 +17,8 @@ import (
 type TurnTestSuite struct {
 	suite.Suite
 
+	characters *fakeCharacters
+
 	sessions   *fakeSessions
 	encounters *fakeEncounters
 	mgr        *session.Manager
@@ -29,8 +31,10 @@ func TestTurnSuite(t *testing.T) {
 func (s *TurnTestSuite) SetupTest() {
 	s.sessions = newFakeSessions()
 	s.encounters = newFakeEncounters()
-	s.mgr = managerOverRepos(s.T(), s.sessions, s.encounters)
+	s.characters = testCharacters()
+	s.mgr = managerOverStores(s.T(), s.sessions, s.encounters, s.characters)
 	launchScene(s.T(), s.mgr, ambushWorld())
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 }
 
 // fight walks alice into the ogre so there is a bubble to ask about, and

@@ -39,7 +39,7 @@ func (s *FightStartsTestSuite) SetupTest() {
 	s.sessions = newFakeSessions()
 	s.encounters = newFakeEncounters()
 	s.characters = testCharacters()
-	s.mgr = managerOver(s.T(), s.sessions, s.encounters)
+	s.mgr = managerOverStores(s.T(), s.sessions, s.encounters, s.characters)
 }
 
 // SetupSubTest gives every s.Run() its own stores. Without it a table would
@@ -49,17 +49,15 @@ func (s *FightStartsTestSuite) SetupSubTest() {
 	s.SetupTest()
 }
 
-func managerOver(t fataler, sessions *fakeSessions, encounters *fakeEncounters) *session.Manager {
-	return managerOverRepos(t, sessions, encounters)
-}
-
-// managerOverRepos builds a manager over any repositories, so a test can swap
-// in one that fails on demand without rebuilding the world it already set up.
-func managerOverRepos(
-	t fataler, sessions session.SessionRepository, encounters session.EncounterRepository,
+// managerOverStores builds a manager over any repositories, so a test can
+// swap in one that fails on demand without rebuilding the world it already
+// set up, and over a character store the test keeps, so a reload reads the
+// sheets the run's launch wrote and the test re-looked at.
+func managerOverStores(
+	t fataler, sessions session.SessionRepository, encounters session.EncounterRepository, characters *fakeCharacters,
 ) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: sessions, Encounters: encounters, Characters: testCharacters(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
 	if err != nil {
 		t.Fatalf("building manager: %v", err)
@@ -136,6 +134,7 @@ func aardvark() dungeonspec.MonsterPlacement {
 
 func (s *FightStartsTestSuite) startAmbush(extra ...dungeonspec.MonsterPlacement) {
 	launchScene(s.T(), s.mgr, ambushWorld(extra...))
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 }
 
 // walkIntoTheAmbush walks the four-cell path that meets the ogre on cell two,
@@ -209,12 +208,14 @@ func (s *FightStartsTestSuite) TestTheDiceDecideTheOrder() {
 	for i := 0; i < runs; i++ {
 		sessions, encounters := newFakeSessions(), newFakeEncounters()
 		dice := &sequenceDice{rolls: []int{5, 18, 11}}
-		mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+		characters := testCharacters()
+		mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 			Dice: dice, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters,
-			Characters: testCharacters(),
+			Characters: characters,
 		})
 		s.Require().NoError(err)
 		launchScene(s.T(), mgr, ambushWorld(aardvark()))
+		lookAgainLive(s.T(), mgr, characters, sessions, "sess")
 		s.Require().Zero(dice.next, "run %d: nothing has met anything yet", i)
 
 		out, err := mgr.Move(context.Background(), &session.MoveInput{
@@ -242,12 +243,13 @@ func (s *FightStartsTestSuite) TestTheDiceDecideTheOrder() {
 // strand it.
 func (s *FightStartsTestSuite) TestAnUnplayedMemberFirstInInitiativeIsAlreadyDrivenPastFightStart() {
 	dice := &sequenceDice{rolls: []int{1, 20}} // alice, then ogre — alphabetical asking order
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: dice, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	launchScene(s.T(), mgr, ambushWorld())
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	out, err := mgr.Move(context.Background(), &session.MoveInput{
 		Session: "sess", Member: "alice",
@@ -273,12 +275,14 @@ func (s *FightStartsTestSuite) TestAnUnplayedMemberFirstInInitiativeIsAlreadyDri
 // returns the roller's error itself, the seam returns it, and a fight that
 // cannot be ordered does not half-start.
 func (s *FightStartsTestSuite) TestADiceFailureAbortsTheFight() {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := testCharacters()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: brokenDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
-		Characters: testCharacters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 	launchScene(s.T(), mgr, ambushWorld())
+	lookAgainLive(s.T(), mgr, characters, s.sessions, "sess")
 
 	_, err = mgr.Move(context.Background(), &session.MoveInput{
 		Session: "sess", Member: "alice",
@@ -383,9 +387,10 @@ func (s *FightStartsTestSuite) TestSightIsSymmetric() {
 	for _, at := range []spatial.Position{
 		{X: 1, Y: 1}, {X: 1, Y: 2}, {X: 2, Y: 1}, {X: 2, Y: 2}, {X: 2, Y: 3},
 	} {
-		sessions, encounters := newFakeSessions(), newFakeEncounters()
-		mgr := managerOverRepos(s.T(), sessions, encounters)
+		sessions, encounters, characters := newFakeSessions(), newFakeEncounters(), testCharacters()
+		mgr := managerOverStores(s.T(), sessions, encounters, characters)
 		launchScene(s.T(), mgr, ambushWorldWithAliceAt(at))
+		lookAgainLive(s.T(), mgr, characters, sessions, "sess")
 
 		aliceSees, err := mgr.View(ctx, &session.ViewInput{Session: "sess", Member: "alice"})
 		s.Require().NoError(err)
@@ -496,7 +501,7 @@ func (s *FightStartsTestSuite) TestAPartialSaveTellsTheCallerWhichHalfLanded() {
 
 	// Arm the session store to fail only now, after the world is in place.
 	sessions := &failingSessions{fakeSessions: s.sessions, saveErr: errBroken}
-	mgr := managerOverRepos(s.T(), sessions, s.encounters)
+	mgr := managerOverStores(s.T(), sessions, s.encounters, s.characters)
 
 	vendor, err := npcs.NewMerchant(nil)
 	s.Require().NoError(err)
@@ -523,7 +528,7 @@ func (s *FightStartsTestSuite) TestATotalSaveFailureNamesOnlyWhatWasAttempted() 
 	s.startAmbush()
 
 	encounters := &failingEncounters{fakeEncounters: s.encounters, saveErr: errBroken}
-	mgr := managerOverRepos(s.T(), s.sessions, encounters)
+	mgr := managerOverStores(s.T(), s.sessions, encounters, s.characters)
 
 	_, err := mgr.Move(context.Background(), &session.MoveInput{
 		Session: "sess", Member: "alice", Path: ambushPath()[:1],
