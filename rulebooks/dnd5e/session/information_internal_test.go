@@ -138,7 +138,7 @@ func TestRenderFactsBranchesTheAffordScenesDoNotReach(t *testing.T) {
 				Ability: &combatActions.AbilityFact{Ability: abilities.DEX, Modifier: 3, Participates: true}}},
 			Grip:   combatActions.GripTwoHanded,
 			Ranged: &combatActions.RangedDelivery{NormalFeet: 150, LongFeet: 600},
-		})
+		}, nil)
 		require.NoError(t, err)
 		require.Equal(t, []ActionInformationDetail{
 			{Label: "Base damage", Value: "1d8 + 2 + DEX modifier (+3) · Piercing"},
@@ -155,7 +155,7 @@ func TestRenderFactsBranchesTheAffordScenesDoNotReach(t *testing.T) {
 			Effects: []combatActions.EffectFact{{Ref: *refs.Conditions.Baned(), Recipient: combatActions.CastRecipientCaster}},
 			Area: &combatActions.CastArea{Catches: combatActions.AreaCatchesEveryone, Footprint: combatActions.Footprint{
 				Shape: combatActions.AreaRadius, SizeFeet: 20, Origin: combatActions.AreaOriginPoint}},
-		}})
+		}}, nil)
 		require.NoError(t, err)
 		baned, _ := conditionsDisplayForTest(t)
 		require.Equal(t, []ActionInformationDetail{
@@ -177,11 +177,33 @@ func TestRenderFactsBranchesTheAffordScenesDoNotReach(t *testing.T) {
 	})
 	t.Run("fails closed", func(t *testing.T) {
 		_, err := renderFacts(combatActions.BaseFacts{Cast: &combatActions.CastFacts{
-			Save: &combatActions.SaveFact{OnSuccess: "quartered"}}})
+			Save: &combatActions.SaveFact{OnSuccess: "quartered"}}}, nil)
 		require.ErrorIs(t, err, ErrBadInformation, "an outcome with no word is refused, not guessed")
 		_, err = renderFacts(combatActions.BaseFacts{Cast: &combatActions.CastFacts{
-			Effects: []combatActions.EffectFact{{Ref: core.Ref{Module: "dnd5e", Type: "conditions", ID: "nowhere"}}}}})
+			Effects: []combatActions.EffectFact{{Ref: core.Ref{Module: "dnd5e", Type: "conditions", ID: "nowhere"}}}}}, nil)
 		require.ErrorIs(t, err, ErrUnknownContent, "a condition with no catalogue entry is the catalogue's gap")
+		_, err = renderFacts(combatActions.BaseFacts{Cast: &combatActions.CastFacts{
+			Effects: []combatActions.EffectFact{{Recipient: combatActions.CastRecipientTarget}}}}, []string{"nowhere"})
+		require.ErrorIs(t, err, ErrUnknownContent, "a given status the rulebook lacks is refused, not named")
+	})
+	t.Run("a status giving is named by its title", func(t *testing.T) {
+		rows, err := renderFacts(combatActions.BaseFacts{Cast: &combatActions.CastFacts{
+			Targets: combatActions.TargetsFact{Rule: combatActions.CastTargetSelf},
+			Effects: []combatActions.EffectFact{
+				{Recipient: combatActions.CastRecipientCaster},
+				{Ref: *refs.Conditions.Baned(), Recipient: combatActions.CastRecipientCaster},
+			}}}, []string{"blade_ward", ""})
+		require.NoError(t, err)
+		ward := rulebookStatuses()["blade_ward"]
+		require.NotEmpty(t, ward.Detail, "control: the rulebook details the ward")
+		baned, _ := conditionsDisplayForTest(t)
+		require.Equal(t, []ActionInformationDetail{
+			{Label: "On you", Value: "Blade Ward"},
+			{Label: "Blade Ward", Value: ward.Detail},
+			{Label: "On you", Value: baned.name},
+			{Label: baned.name, Value: baned.detail},
+			{Label: "Range", Value: "Self"},
+		}, rows, "the status by its title, with no condition ref; the condition from the catalogue")
 	})
 }
 
