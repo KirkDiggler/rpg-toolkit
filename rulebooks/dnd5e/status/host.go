@@ -377,7 +377,7 @@ func sourced(held Held, subject effects.Subject, ask func(effects.Event) ([]Answ
 			out[n-1].Amount += t.Amount
 			continue
 		}
-		out = append(out, Sourced{Status: a.Status, Title: TitleOf(held, a.Status), Amount: t.Amount})
+		out = append(out, Sourced{Status: a.Status, Title: answerTitle(held, a), Amount: t.Amount})
 	}
 	return out, nil
 }
@@ -499,7 +499,7 @@ func ReadWield(held Held, facts WieldFacts, numbers map[string]int) ([]SourcedUs
 			if err := flush(); err != nil {
 				return nil, err
 			}
-			out = append(out, SourcedUse{Status: a.Status, Title: TitleOf(held, a.Status)})
+			out = append(out, SourcedUse{Status: a.Status, Title: answerTitle(held, a)})
 		}
 		for _, u := range said {
 			uses = append(uses, SourcedUse{Status: a.Status, Title: out[len(out)-1].Title, Use: u})
@@ -541,7 +541,11 @@ type StatusRow struct {
 func View(held Held) []StatusRow {
 	rows := make([]StatusRow, 0, len(held))
 	for _, st := range shown(held) {
-		row := StatusRow{Ref: RefOf(st.Name), Title: TitleOf(held, st.Name), Detail: st.Detail}
+		title := st.Title
+		if title == "" {
+			title = st.Name
+		}
+		row := StatusRow{Ref: RefOf(st.Name), Title: title, Detail: st.Detail}
 		row.Giver, _ = st.Given[GiverHole].(string)
 		row.From, _, _ = fromOf(st.Given)
 		row.Inert, _ = InertOf(st)

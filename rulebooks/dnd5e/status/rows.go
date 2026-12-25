@@ -5,6 +5,7 @@ package status
 
 import (
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -45,7 +46,7 @@ func Rows(who string, held Held, answers []Answer) []Row {
 		for j, do := range a.Do {
 			words[j] = SayDo(do)
 		}
-		rows = append(rows, Row{Who: who, Status: a.Status, Title: TitleOf(held, a.Status), State: a.State, Does: strings.Join(words, ", "), Why: WhyInWords(a, ""), From: heldFrom(held, a.Status)})
+		rows = append(rows, Row{Who: who, Status: a.Status, Title: answerTitle(held, a), State: a.State, Does: strings.Join(words, ", "), Why: WhyInWords(a, ""), From: heldFrom(held, a.Status)})
 	}
 	return rows
 }
@@ -59,6 +60,72 @@ func TitleOf(held Held, name string) string {
 		}
 	}
 	return name
+}
+
+// answerTitle is what a player is shown for the status that gave a: the
+// Title of the held copy whose effect a.Effect does what a does, so two
+// copies of one id titled apart ("Poison Immunity", "Psychic Immunity")
+// keep their own titles; [TitleOf] when no copy matches.
+func answerTitle(held Held, a Answer) string {
+	for _, st := range held {
+		if st.Name != a.Status || st.Title == "" {
+			continue
+		}
+		for _, e := range st.Effects {
+			if e.Name == a.Effect && reflect.DeepEqual(e.Do, a.Do) {
+				return st.Title
+			}
+		}
+	}
+	return TitleOf(held, a.Status)
+}
+
+// typedTitles is each damage answer's kind by the title a status keeps
+// when it is not typed: a status titled one of these whose damage answers
+// all name one type is titled by that type instead ([typedTitle]).
+var typedTitles = map[string]string{
+	"Damage Immunity":      "Immunity",
+	"Damage Resistance":    "Resistance",
+	"Damage Vulnerability": "Vulnerability",
+}
+
+// typedTitle is st's title once given: a status titled "Damage Immunity",
+// "Damage Resistance" or "Damage Vulnerability" whose damage answers
+// ([Immunity], [Resistance], [Vulnerability]) are all of that kind and all
+// name one Type is titled by it ("Poison Immunity"), since what the copy
+// is lives only in what it was given with; every other title, and one
+// with no type or more than one, stands. An author's own title always
+// stands.
+func typedTitle(st Status) string {
+	kind, ok := typedTitles[st.Title]
+	if !ok {
+		return st.Title
+	}
+	var typ DamageType
+	for _, e := range st.Effects {
+		for _, d := range e.Do {
+			var k string
+			var t DamageType
+			switch d := d.(type) {
+			case Immunity:
+				k, t = "Immunity", d.Type
+			case Resistance:
+				k, t = "Resistance", d.Type
+			case Vulnerability:
+				k, t = "Vulnerability", d.Type
+			default:
+				continue
+			}
+			if k != kind || t == "" || (typ != "" && t != typ) {
+				return st.Title
+			}
+			typ = t
+		}
+	}
+	if typ == "" {
+		return st.Title
+	}
+	return strings.ToUpper(string(typ[:1])) + string(typ[1:]) + " " + kind
 }
 
 // SayDo is do in a player's words, such as "+1d4", "half damage" or

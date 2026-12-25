@@ -173,6 +173,7 @@ func (g *Game) give(in *GiveInput) (*GiveOutput, error) {
 		return nil, fmt.Errorf("%s: %w", in.ID, err)
 	}
 	st.Name, st.Given = in.ID, in.With
+	st.Title = typedTitle(st)
 	return &GiveOutput{Status: st}, nil
 }
 

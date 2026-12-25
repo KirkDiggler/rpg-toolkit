@@ -706,3 +706,9 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   its own words. `WhyCannotRead(title, holder)` ("Sanctuary on you cannot
   be read here") and `WhyNoLongerKnown(title, holder)` (an `InertGone`
   status: "coffee on Grik is no longer known") are the rows' sentences.
+- **A typed damage answer is titled by its type.** A status titled "Damage
+  Immunity", "Damage Resistance" or "Damage Vulnerability" whose damage
+  answers all name one type is titled by it at the giving ("Poison
+  Immunity"); no type, more than one, or an author's own title stands.
+  `Rows`, `ReadWield`, the sheet's sourced numbers and `View` title each
+  row by the copy that answered, so two copies of one id read apart.
