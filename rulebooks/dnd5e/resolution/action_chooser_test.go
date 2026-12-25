@@ -44,7 +44,6 @@ func (s *WalkTestSuite) swingThroughTheDoor(chooser StatusChooser) (*Output, err
 	fighter := s.duelingFighter()
 	fighterData, err := fighter.ToData()
 	s.Require().NoError(err)
-	s.holdNoCondition(fighterData, flaringSkeleton())
 	stripped, err := character.Load(s.ctx, fighterData)
 	s.Require().NoError(err)
 	swing, err := character.AssembleAttack(stripped, &character.AssembleAttackInput{Slot: character.SlotMainHand})

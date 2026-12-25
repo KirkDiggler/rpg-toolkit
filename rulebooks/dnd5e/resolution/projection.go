@@ -117,7 +117,8 @@ type CharacterFacts struct {
 // ever installed by the one door, and the door is in here — so when a
 // computation needs truth, the computation comes to resolution rather than the
 // truth being carried out to it. The caller this was written for is session's
-// Join, which held an attached sheet and called Character.EffectiveAC where it
+// Join, which held an attached sheet and called Character.EffectiveAC (since
+// retired) where it
 // stood: a fold outside resolution, reading whatever ambient context its caller
 // happened to have, which was none at all. This is the entry that lets such a
 // caller obey the law without being handed anything it should not hold.
@@ -154,8 +155,8 @@ type CharacterFacts struct {
 // is the tenant-admission rule about absent values doing what the author meant,
 // and it is why this does not install some empty room to keep a shape tidy — an
 // empty room would answer "you are nowhere, and there is nothing here", which
-// is a different and false statement. Nothing on the AC chain asks in any case:
-// Unarmored Defense and Fighting Style (Defense) both take their context as `_`.
+// is a different and false statement. Nothing answering the armor class asks
+// for the room in any case.
 //
 // This is NOT the defect rpg-toolkit#1090 named, and the difference is worth
 // stating precisely because that pin is still green over this code. #1090 was
@@ -230,7 +231,7 @@ func projectCharacterOn(
 		)
 	}
 
-	breakdown, equipment, foldErr := projectArmorClass(ctx, cast, ch)
+	breakdown, equipment, foldErr := projectArmorClass(cast, ch)
 
 	// Read off the SAME sheet the fold ran against, before it goes out of
 	// scope. A second load would be a second answer to the same question, and
@@ -267,31 +268,21 @@ func projectCharacterOn(
 	}, nil
 }
 
-// projectArmorClass is ch's armor class and equipment view, read by one
-// system, never both (the one flip). On the statuses path ([callShape]) the
-// armor class is the courier's ([Participants.armorClass]): the sheet's own
-// with the statuses' answers to the armor class question on top, and the
-// equipment view's total and note are that same breakdown's, so the two
-// cannot disagree. On the legacy path it is read as before:
-// [character.Character.EffectiveAC], the folded chain, and held statuses are
-// carried untouched.
+// projectArmorClass is ch's armor class and equipment view: the one
+// effective armor class. It is the courier's ([Participants.armorClass]):
+// the sheet's own ([character.Character.SheetAC]) with the statuses'
+// answers to the armor class question on top, and the equipment view's
+// total and note are that same breakdown's, so the two cannot disagree.
 //
-// Errors: what [Participants.armorClass] or the fold refuses; the equipment
-// view's own refusal.
-func projectArmorClass(
-	ctx context.Context, cast *Participants, ch *character.Character,
-) (*combat.ACBreakdown, *character.EquipmentView, error) {
+// Errors: what [Participants.armorClass] refuses.
+func projectArmorClass(cast *Participants, ch *character.Character) (*combat.ACBreakdown, *character.EquipmentView, error) {
 	breakdown, err := cast.armorClass(ch.GetID())
 	if err != nil {
 		return nil, nil, err
 	}
-	equipment, err := ch.EquipmentView(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	// The view folds the chain, which nothing subscribes on this path (the
-	// sheet carries no condition): its total is the sheet's own. The armor
-	// class shown is the courier's.
+	equipment := ch.EquipmentView()
+	// The view carries the sheet's own armor class; the one shown is the
+	// courier's.
 	equipment.ACTotal, equipment.ACNote = breakdown.Total, character.ACNote(breakdown)
 	return breakdown, equipment, nil
 }

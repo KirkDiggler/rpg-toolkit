@@ -66,14 +66,12 @@ func (s *ActivationTwinTestSuite) resolve(
 
 // twinStatusesOnly is a character sheet holding held and no condition.
 func twinStatusesOnly(data *character.Data, held ...status.Data) *character.Data {
-	data.Conditions = nil
 	data.Statuses = held
 	return data
 }
 
 // twinMonsterStatusesOnly is a monster sheet holding held and no condition.
 func twinMonsterStatusesOnly(data *monster.Data, held ...status.Data) *monster.Data {
-	data.Conditions = nil
 	data.Statuses = held
 	return data
 }
@@ -113,7 +111,6 @@ func (s *ActivationTwinTestSuite) TestABarbarianWithNoChargeIsRefusedAtTheDoor()
 	s.Equal(0, data.Resources[resources.RageCharges].Current)
 	s.Equal(1, data.ActionEconomy.BonusActionsRemaining, "the bonus action is untouched")
 	s.Empty(data.Statuses, "no raging")
-	s.Empty(data.Conditions)
 }
 
 // TestALevelTwentyBarbarianRagesWithNoChargeSpent twins
@@ -132,7 +129,6 @@ func (s *ActivationTwinTestSuite) TestALevelTwentyBarbarianRagesWithNoChargeSpen
 	s.Require().NotNil(sheet)
 	s.Equal(0, sheet.Resources[resources.RageCharges].Current, "no charge was there to spend")
 	s.Equal(map[string]string{"raging": "rage-1"}, links(statusesOf(out, heroID)), "she rages")
-	s.Empty(sheet.Conditions)
 	s.Zero(sheet.ActionEconomy.BonusActionsRemaining, "the bonus action is still spent")
 }
 
@@ -233,7 +229,6 @@ func (s *ActivationTwinTestSuite) TestADrivenMonsterDisengageLandsDisengagingOnI
 
 	goblin := s.fixtures.dirtyMonster(out)
 	s.Equal([]string{"nimble_escape", "disengaging"}, twinHeldNames(goblin.Statuses))
-	s.Empty(goblin.Conditions, "no condition")
 	s.Equal(0, goblin.SlotsLeft(coreCombat.ActionBonus), "the bonus action was paid at the door")
 	s.Equal(1, goblin.SlotsLeft(coreCombat.ActionStandard), "and nothing else")
 

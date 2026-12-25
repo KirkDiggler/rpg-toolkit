@@ -96,7 +96,6 @@ func (s *ContestTestSuite) hero(conds ...json.RawMessage) *character.Data {
 		SavingThrows: map[abilities.Ability]shared.ProficiencyLevel{
 			abilities.STR: shared.Proficient,
 		},
-		Conditions: conds,
 	}
 }
 

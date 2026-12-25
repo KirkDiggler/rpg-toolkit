@@ -237,7 +237,7 @@
 // MartialArts twice, and a fourth since retired all read
 // gamectx.RequireCharacters — a registry with zero non-test call sites in the
 // whole toolkit — and returned its "no game context" error into a chain fold.
-// [character.Character.EffectiveAC] swallows fold errors, so a barbarian with
+// Character.EffectiveAC (since retired) swallowed fold errors, so a barbarian with
 // Unarmored Defense attached was struck at 10+DEX in every real fight, every
 // other contributor to that AC was discarded along with the one that failed,
 // and nothing was logged. Every test of those rules passed throughout, because

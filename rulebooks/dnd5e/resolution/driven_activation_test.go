@@ -4,8 +4,6 @@
 package resolution
 
 import (
-	"encoding/json"
-
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -42,23 +40,6 @@ func drivenDisengage() *ActivationInput {
 		MemberID: goblinID, Ability: refs.CombatAbilities.Disengage(),
 		Driven: true, Roller: dice.NewRoller(),
 	}
-}
-
-// monsterConditionRefs reads the condition refs off a monster sheet as it
-// would be WRITTEN — the blob a reload rebuilds from — for conditionRefs'
-// reason.
-func monsterConditionRefs(data *monster.Data) []string {
-	out := make([]string, 0, len(data.Conditions))
-	for _, raw := range data.Conditions {
-		var envelope struct {
-			Ref string `json:"ref"`
-		}
-		if err := json.Unmarshal(raw, &envelope); err != nil {
-			continue
-		}
-		out = append(out, envelope.Ref)
-	}
-	return out
 }
 
 // dirtyMonster finds one monster's sheet among the sheets an output handed

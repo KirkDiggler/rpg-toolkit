@@ -432,7 +432,6 @@ func TestAutomaticConditionPersistsOnAMonsterTarget(t *testing.T) {
 	// What was written back is the status this strike gave, last, and no
 	// condition blob beside it (rpg-toolkit#1965).
 	persisted := out.DirtyMonsters[0]
-	require.Empty(t, persisted.Conditions, "a hit gives a status, never a condition blob")
 	require.NotEmpty(t, persisted.Statuses)
 	require.Equal(t, "prone", persisted.Statuses[len(persisted.Statuses)-1].ID)
 }

@@ -280,27 +280,6 @@ func (s *ActivationTestSuite) resolveOnBus(
 	}, newSurface(bus))
 }
 
-// conditionRefs reads the condition refs off a sheet as it would be WRITTEN,
-// not as it sits in memory.
-//
-// This is the whole point of the test below. Character.Load rebuilds conditions
-// from these blobs, so a condition that never reached Data is a condition that
-// does not survive the next load — and the in-memory object would have told us
-// nothing about that.
-func conditionRefs(data *character.Data) []string {
-	out := make([]string, 0, len(data.Conditions))
-	for _, raw := range data.Conditions {
-		var envelope struct {
-			Ref core.Ref `json:"ref"`
-		}
-		if err := json.Unmarshal(raw, &envelope); err != nil {
-			continue
-		}
-		out = append(out, envelope.Ref.String())
-	}
-	return out
-}
-
 func dirty(out *Output, id string) *character.Data {
 	for _, d := range out.DirtyCharacters {
 		if d != nil && d.ID == id {
@@ -556,8 +535,6 @@ func (s *ActivationTestSuite) TestOffTheBusTheSameCallSucceedsAndAppliesNothing(
 	s.Require().NoError(err)
 	// The ki is gone, so something definitely happened...
 	s.Equal(1, data.Resources[resources.Ki].Current)
-	// ...and the monk is not disengaging.
-	s.NotContains(conditionRefs(data), "dnd5e:conditions:disengaging")
 }
 
 // --- The target contract, which the doc promised before the code kept it ---

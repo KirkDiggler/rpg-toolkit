@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -113,8 +112,8 @@ func participationCharacter(id string, hp int, state *saves.DeathSaveState) *cha
 func TestParticipationIgnoresAnUnreadableCondition(t *testing.T) {
 	ctx := context.Background()
 	clean := deathSaveCharacter(0, &saves.DeathSaveState{Successes: 1, Failures: 1})
-	blobbed := deathSaveCharacter(0, &saves.DeathSaveState{Successes: 1, Failures: 1})
-	blobbed.Conditions = append(blobbed.Conditions, json.RawMessage(`{"ref":"nonsense","x":`))
+	blobbed := savedWithConditions(t, deathSaveCharacter(0, &saves.DeathSaveState{Successes: 1, Failures: 1}),
+		unreadableCondition())
 
 	want, err := Participation(ctx, &ParticipationInput{Game: rulebookGame(), Participants: []Participant{{Character: clean}}})
 	require.NoError(t, err)

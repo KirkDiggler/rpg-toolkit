@@ -30,7 +30,6 @@ func (s *EffectGiveRoundsTestSuite) useRaw(data *character.Data, itemID string) 
 // named used up; a worn cloak gives it and is named nothing.
 func (s *EffectGiveRoundsTestSuite) TestAStatusGivingThingIsPaidForOrRefused() {
 	spent := s.fixtures.holder(s.fixtures.tonic(tonicItem, 1))
-	spent.Conditions = nil
 	spent.ActionEconomy.BonusActionsRemaining = 0
 	out, err := s.useRaw(spent, tonicItem)
 	s.Require().ErrorIs(err, ErrCannotPay, "the bonus action is spent")
@@ -40,14 +39,12 @@ func (s *EffectGiveRoundsTestSuite) TestAStatusGivingThingIsPaidForOrRefused() {
 	tonic := s.fixtures.tonic(tonicItem, 1)
 	tonic.Left["charges"] = 0
 	empty := s.fixtures.holder(tonic)
-	empty.Conditions = nil
 	out, err = s.useRaw(empty, tonicItem)
 	s.Require().ErrorIs(err, ErrCannotPay, "no charge is left")
 	s.Nil(out)
 	s.Empty(empty.Statuses)
 
 	once := s.fixtures.holder(s.fixtures.tonic(tonicItem, 1))
-	once.Conditions = nil
 	out, err = s.useRaw(once, tonicItem)
 	s.Require().NoError(err)
 	s.Equal(map[string]string{bullsID: tonicLink}, links(statusesOf(out, activationFighterID)))
@@ -57,7 +54,6 @@ func (s *EffectGiveRoundsTestSuite) TestAStatusGivingThingIsPaidForOrRefused() {
 	description := s.fixtures.tonicDescription("bulls-cloak", "Bull's cloak", 1)
 	description.Slots = []string{"cloak"}
 	worn := s.fixtures.holderWearingTheCloak(s.fixtures.ownedThing("cloak-1", description))
-	worn.Conditions = nil
 	out, err = s.useRaw(worn, "cloak-1")
 	s.Require().NoError(err)
 	s.Equal(map[string]string{bullsID: tonicLink}, links(statusesOf(out, activationFighterID)))
@@ -90,7 +86,6 @@ func (s *ActivationTwinTestSuite) TestARageEndedRagesAgain() {
 // draught; the heal lands and the held status does not refuse it.
 func (s *ActivationTestSuite) TestAHealWhileHoldingAStatusIsNotRefused() {
 	data := s.holder(s.draught("draught-1"))
-	data.Conditions = nil
 	data.Statuses = []status.Data{raging("rage-1")}
 	out := s.resolveGrant(data, "draught-1", 1)
 	sheet := dirty(out, activationFighterID)

@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -255,8 +254,7 @@ func (s *CheckTestSuite) TestRefusalsByName() {
 // refuses the same record (TestTheProjectionRefusesWhatResolveRefuses), so
 // only the check's half is left to pin here.
 func (s *CheckTestSuite) TestTheCheckRefusesAConditionNobodyCouldLoad() {
-	unreadable := s.seeker()
-	unreadable.Conditions = []json.RawMessage{json.RawMessage(`{"ref":"nonsense","x":`)}
+	unreadable := savedWithConditions(s.T(), s.seeker(), unreadableCondition())
 
 	_, err := s.check(unreadable, route(skills.Perception, 10))
 	s.Require().Error(err,

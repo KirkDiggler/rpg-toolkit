@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
@@ -143,8 +142,7 @@ func (s *CourierHeldTestSuite) TestNoGameIsRefusedWhenStatusesAreHeld() {
 // ([character.ErrHoldsCondition]), naming the holder and the
 // blob's ref.
 func (s *CourierHeldTestSuite) TestACallWithAConditionBlobIsRefused() {
-	legacy := s.hero()
-	legacy.Conditions = []json.RawMessage{legacyBlob(refs.Conditions.SneakAttack())}
+	legacy := savedWithConditions(s.T(), s.hero(), legacyBlob(refs.Conditions.SneakAttack()))
 	_, err := s.resolve(&heldProbe{}, s.game, Participant{Character: legacy})
 	s.Require().ErrorIs(err, character.ErrHoldsCondition, "the root's strict load refuses it first")
 	s.ErrorContains(err, heroID)

@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -247,9 +246,7 @@ func (s *ProjectionTestSuite) world() encounter.EncounterData {
 // ([character.ErrHoldsCondition]).
 func (s *ProjectionTestSuite) TestTheProjectionRefusesWhatResolveRefuses() {
 	unreadable := func() *character.Data {
-		record := s.barbarian(s.unarmoredDefense())
-		record.Conditions = []json.RawMessage{json.RawMessage(`{"ref":"nonsense","x":`)}
-		return record
+		return savedWithConditions(s.T(), s.barbarian(s.unarmoredDefense()), unreadableCondition())
 	}
 
 	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(),
@@ -312,9 +309,7 @@ func (s *ProjectionTestSuite) TestTheDefaultAttachRefuses() {
 // unreadableBarbarian is the barbarian holding a condition blob this build
 // cannot parse.
 func unreadableBarbarian(s *ProjectionTestSuite) *character.Data {
-	record := s.barbarian(s.unarmoredDefense())
-	record.Conditions = []json.RawMessage{json.RawMessage(`{"ref":"nonsense","x":`)}
-	return record
+	return savedWithConditions(s.T(), s.barbarian(s.unarmoredDefense()), unreadableCondition())
 }
 
 // TestAProjectedAttackIsAsTheStatusesWieldIt: a monk's unarmed strike is

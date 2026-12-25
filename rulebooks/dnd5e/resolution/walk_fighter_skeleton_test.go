@@ -23,7 +23,6 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -41,7 +40,7 @@ const (
 
 // WalkTestSuite is W0, the smallest walk (statuses-are-data session plan,
 // "The root module's own flip"): creatures made through the real creation
-// path, holding statuses and no condition ([WalkTestSuite.holdNoCondition]),
+// path, holding statuses (a sheet holds no condition),
 // struck through [Resolve] with the game, and the same swing previewed.
 type WalkTestSuite struct {
 	suite.Suite
@@ -60,18 +59,6 @@ func (s *WalkTestSuite) SetupTest() {
 	s.Require().NoError(err)
 	s.game = game
 	s.roller = &facesRoller{}
-}
-
-// holdNoCondition is the flip's claim on a really-created character and a
-// catalog monster: creation and the catalog give no condition, so a call
-// with a game takes the statuses path with nothing stripped.
-func (s *WalkTestSuite) holdNoCondition(ch *character.Data, m *monster.Data) {
-	if ch != nil {
-		s.Require().Empty(ch.Conditions, "creation gives %s no condition", ch.ID)
-	}
-	if m != nil {
-		s.Require().Empty(m.Conditions, "the catalog gives %s no condition", m.ID)
-	}
 }
 
 // duelingFighter is a level-1 human fighter finalized through the draft
@@ -192,7 +179,6 @@ func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 	fighterData, err := fighter.ToData()
 	s.Require().NoError(err)
 	skeleton := monsters.NewSkeleton(walkSkeletonID).ToData()
-	s.holdNoCondition(fighterData, skeleton)
 	s.Require().Equal([]status.Data{
 		{ID: "fighting_style_dueling", With: map[string]any{status.FromHole: "ref:dnd5e:classes:fighter"}},
 		{ID: "opportunity_attack"},

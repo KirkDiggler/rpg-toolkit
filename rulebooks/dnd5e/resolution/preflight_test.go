@@ -31,7 +31,7 @@ func (s *PreflightTestSuite) SetupTest() { s.ctx = context.Background() }
 func TestPreflightSuite(t *testing.T) { suite.Run(t, new(PreflightTestSuite)) }
 
 func (s *PreflightTestSuite) hero(id string, conds ...json.RawMessage) *character.Data {
-	return &character.Data{
+	return savedWithConditions(s.T(), &character.Data{
 		ID: id, PlayerID: "player-1", Name: "Standre", Level: 1,
 		ClassID: classes.Barbarian, RaceID: races.Human,
 		AbilityScores: shared.AbilityScores{
@@ -39,11 +39,11 @@ func (s *PreflightTestSuite) hero(id string, conds ...json.RawMessage) *characte
 			abilities.INT: 10, abilities.WIS: 12, abilities.CHA: 8,
 		},
 		HitPoints: 14, MaxHitPoints: 14,
-		ProficiencyBonus: 2, Conditions: conds,
-	}
+		ProficiencyBonus: 2,
+	}, conds...)
 }
 
-func unreadable() json.RawMessage { return json.RawMessage(`{"ref":"nonsense","x":`) }
+func unreadable() json.RawMessage { return unreadableCondition() }
 
 // A clean cast reports nothing, which is the answer that lets a caller proceed.
 func (s *PreflightTestSuite) TestACleanCastRefusesNobody() {

@@ -44,7 +44,6 @@ func (s *ContestDamageTestSuite) TestAContestGivesItsStatusesFromItsEffect() {
 	sheet := s.sheet(out, heroID)
 	s.Require().Len(sheet.Statuses, 1)
 	s.Equal("prone", sheet.Statuses[0].ID)
-	s.Empty(sheet.Conditions, "a contest gives a status, never a condition blob")
 }
 
 // TestAMadeSaveGivesNothing: a made save gives none of the Statuses.

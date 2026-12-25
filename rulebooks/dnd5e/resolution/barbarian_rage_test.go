@@ -48,6 +48,5 @@ func (s *ActivationTestSuite) TestTheFeaturePathRefusesRage() {
 	s.Nil(out, "nothing comes back to save: nothing was spent")
 	s.Equal(2, data.Resources[resources.RageCharges].Current, "the charges are untouched")
 	s.Equal(1, data.ActionEconomy.BonusActionsRemaining, "the bonus action is untouched")
-	s.Empty(data.Conditions)
 	s.Empty(data.Statuses, "no status was given")
 }

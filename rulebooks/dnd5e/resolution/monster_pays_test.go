@@ -16,7 +16,6 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -159,7 +158,6 @@ func (s *ActivationTestSuite) TestADrivenDisengageTheMonsterCannotPayForDoesNotL
 	s.Require().ErrorIs(err, ErrCannotPay)
 	s.Contains(err.Error(), goblinID)
 	s.Nil(out, "no outcome, so no condition landed")
-	s.NotContains(monsterConditionRefs(spent), refs.Conditions.Disengaging().String())
 }
 
 // A driven Disengage with no cost charges nothing, as before: its driver

@@ -116,8 +116,8 @@ func (s *LongRestTestSuite) TestARestKeepsTheStampTheFormatAndTheWorth() {
 // TestARefusedRestLeavesTheSheetHandedInUnchanged: a rest that errors changes
 // nothing of the record it was given, authored rows included.
 func (s *LongRestTestSuite) TestARefusedRestLeavesTheSheetHandedInUnchanged() {
-	original := s.sheetWithTheCloakWorn()
-	original.Conditions = append(original.Conditions, json.RawMessage(`{"ref":"dnd5e:conditions:nonexistent"}`))
+	original := savedWithConditions(s.T(), s.sheetWithTheCloakWorn(),
+		json.RawMessage(`{"ref":"dnd5e:conditions:nonexistent"}`))
 	before, err := json.Marshal(original)
 	s.Require().NoError(err)
 

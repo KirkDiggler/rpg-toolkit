@@ -35,7 +35,6 @@ func (p *castHeldProbe) Start(_ context.Context, cast *Participants) (Step, erro
 // immunities are framed and the frame validates.
 func (s *WalkTestSuite) TestAFrameOnStatusesListsWhatTheCourierHolds() {
 	armor := monsters.NewAnimatedArmor(walkSkeletonID).ToData()
-	s.holdNoCondition(nil, armor)
 	probe := &castHeldProbe{}
 	_, err := Resolve(s.ctx, &Input{
 		World: s.walkScene(previewSeen{}).ToData(), Game: s.game,

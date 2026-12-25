@@ -24,7 +24,6 @@ func (s *WalkTestSuite) TestTheCatalogWolfsBiteKnocksAFailedSaverProne() {
 			fighterData, err := s.duelingFighter().ToData()
 			s.Require().NoError(err)
 			wolf := monsters.NewWolf(walkSkeletonID).ToData()
-			s.holdNoCondition(fighterData, wolf)
 			s.Require().Len(wolf.Actions, 1)
 			bite := wolf.Actions[0]
 			s.Require().NotNil(bite.Attack.OnHitSave, "the catalog wolf's bite is gated")

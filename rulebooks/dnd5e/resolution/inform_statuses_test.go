@@ -512,8 +512,7 @@ func (s *PreviewTestSuite) TestEveryInformIsOnStatuses() {
 // one depending row naming why, as any status the game no longer knows;
 // the preview is not refused for it.
 func (s *PreviewTestSuite) TestAConditionHeldOrSeenIsNoStatus() {
-	legacy := s.rogueData()
-	legacy.Conditions = []json.RawMessage{legacyBlob(refs.Conditions.SneakAttack())}
+	legacy := savedWithConditions(s.T(), s.rogueData(), legacyBlob(refs.Conditions.SneakAttack()))
 	_, err := character.Load(s.ctx, legacy)
 	s.Require().ErrorIs(err, character.ErrHoldsCondition, "a condition-holding actor never reaches the preview")
 	s.ErrorContains(err, "sneak_attack")

@@ -4,8 +4,6 @@
 package resolution
 
 import (
-	"encoding/json"
-
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
@@ -147,8 +145,7 @@ func (s *ProjectionTestSuite) TestAnUncompilableMainHandIsABadAttack() {
 // build cannot parse does not project at all. Facts from a sheet missing an
 // effect would be written onto the member as though the sheet were whole.
 func (s *ProjectionTestSuite) TestTheFactsDoNotOutliveAnUnreadableCondition() {
-	record := s.barbarian()
-	record.Conditions = []json.RawMessage{json.RawMessage(`{"ref":"nonsense","x":`)}
+	record := savedWithConditions(s.T(), s.barbarian(), unreadableCondition())
 
 	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
 	s.Require().Error(err)

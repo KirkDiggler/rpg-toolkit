@@ -34,7 +34,6 @@ func (s *WalkTestSuite) TestAFinalizedFightersOpportunityAttackIsOfferedAndResol
 	fighterData, err := fighter.ToData()
 	s.Require().NoError(err)
 	skeleton := monsters.NewSkeleton(walkSkeletonID).ToData()
-	s.holdNoCondition(fighterData, skeleton)
 	_, held := status.Find(fighterData.Statuses, "opportunity_attack")
 	s.Require().True(held, "creation gives the reaction as a status")
 	fighterData.ActionEconomy = &character.ActionEconomyData{

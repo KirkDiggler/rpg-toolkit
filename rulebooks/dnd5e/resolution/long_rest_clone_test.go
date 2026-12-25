@@ -73,7 +73,6 @@ func TestCloneCharacterDataOwnsEveryMutableField(t *testing.T) {
 		KnownCantrips: []string{"dnd5e:spell:vicious-mockery"},
 		KnownSpells:   []string{"dnd5e:spell:healing-word"},
 		Features:      []json.RawMessage{json.RawMessage(`{"feature":true}`)},
-		Conditions:    []json.RawMessage{json.RawMessage(`{"condition":true}`)},
 		Statuses: []status.Data{{
 			ID: "helped", Link: "l1", With: map[string]any{"giver": "ally", "list": []any{"a"}},
 			Have: map[string]int{"uses": 1}, Marks: []string{"once help"},
@@ -94,7 +93,10 @@ func TestCloneCharacterDataOwnsEveryMutableField(t *testing.T) {
 	mutableFields := 0
 	for i := 0; i < dataType.NumField(); i++ {
 		field := dataType.Field(i)
-		if !isMutableCharacterDataKind(field.Type.Kind()) {
+		// An unexported field is the root's runtime state (a decoded sheet's
+		// old conditions): the struct copy carries it, nothing here can
+		// write it, and no fixture can set it.
+		if !field.IsExported() || !isMutableCharacterDataKind(field.Type.Kind()) {
 			continue
 		}
 		mutableFields++

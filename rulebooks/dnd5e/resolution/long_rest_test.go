@@ -18,7 +18,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
@@ -75,9 +74,8 @@ func (s *LongRestTestSuite) TestNilInputAndDataAreRefused() {
 // A rest writes the sheet back, so its load must be strict. Dropping this blob
 // would turn an unrelated rest into a persisted condition deletion.
 func (s *LongRestTestSuite) TestMalformedPersistedEffectIsRefusedStrictly() {
-	data := s.barbarian()
-	data.Conditions = append(data.Conditions,
-		json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"raging"},"x":`))
+	data := savedWithConditions(s.T(), s.barbarian(),
+		json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"raging"}}`))
 
 	out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: data})
 
@@ -219,7 +217,6 @@ func (s *LongRestTestSuite) TestHeldSurfaceSuccessLeavesNoRegistrations() {
 	s.Require().NotNil(out)
 	s.Require().NotEmpty(surf.registrations(), "the held surface observed real attachment")
 	s.Require().Empty(bus.active, "every granted registration was revoked")
-	s.assertNoUnarmoredDefense(bus)
 }
 
 // A root rule error and a teardown error stay jointly reachable. The fault bus
@@ -240,7 +237,6 @@ func (s *LongRestTestSuite) TestHeldSurfaceRuleErrorJoinsTeardownAndLeavesNoRegi
 	s.Require().NotEmpty(surf.registrations(), "the rule failed only after attachment")
 	s.Require().Empty(bus.active,
 		"the injected teardown error is reported after the real registration was removed")
-	s.assertNoUnarmoredDefense(bus)
 }
 
 func (s *LongRestTestSuite) TestHeldSurfaceTeardownErrorRefusesAnOtherwiseSuccessfulResult() {
@@ -256,7 +252,6 @@ func (s *LongRestTestSuite) TestHeldSurfaceTeardownErrorRefusesAnOtherwiseSucces
 	s.Require().Nil(out, "a call that failed to tear down is not reported as successful")
 	s.Require().Empty(bus.active,
 		"the injected error is returned after each real registration was removed")
-	s.assertNoUnarmoredDefense(bus)
 }
 
 // Refusing a Subscribe after the keeper has partially attached exercises the
@@ -275,7 +270,6 @@ func (s *LongRestTestSuite) TestHeldSurfaceAttachErrorLeavesNoRegistrations() {
 	s.Require().Nil(out)
 	s.Require().NotEmpty(surf.registrations(), "the keeper's first registration landed before refusal")
 	s.Require().Empty(bus.active, "attach rollback and surface teardown leave nothing registered")
-	s.assertNoUnarmoredDefense(bus)
 }
 
 func (s *LongRestTestSuite) fighter() *character.Data {
@@ -345,22 +339,6 @@ func (s *LongRestTestSuite) retainedSheet() *character.Data {
 	data.HitPoints = 11
 	data.Statuses = data.Statuses[:1]
 	return data
-}
-
-func (s *LongRestTestSuite) assertNoUnarmoredDefense(bus events.EventBus) {
-	s.T().Helper()
-
-	event := &combat.ACChainEvent{
-		CharacterID: longRestBarbarianID,
-		Breakdown:   &combat.ACBreakdown{Components: []combat.ACComponent{}},
-	}
-	chain := events.NewStagedChain[*combat.ACChainEvent](combat.ModifierStages)
-	modified, err := combat.ACChain.On(bus).PublishWithChain(s.ctx, event, chain)
-	s.Require().NoError(err)
-	folded, err := modified.Execute(s.ctx, event)
-	s.Require().NoError(err)
-	s.Require().Empty(folded.Breakdown.Components,
-		"the retained condition no longer answers after the entry returns")
 }
 
 func TestLongRestSuite(t *testing.T) {

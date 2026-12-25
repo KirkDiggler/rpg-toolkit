@@ -100,7 +100,6 @@ func (s *ActivateStatusTestSuite) TestDodgeDisengageAndHideGiveTheirStatusAndNoC
 			s.Equal(map[string]string{want: useLink}, s.holds(out, heroID))
 			sheet := dirty(out, heroID)
 			s.Require().NotNil(sheet)
-			s.Empty(sheet.Conditions, "the condition its Activate landed is taken off again")
 			s.Equal(0, sheet.ActionEconomy.ActionsRemaining, "the action is paid from the sheet's economy")
 			outcome, ok := out.Outcome.(ActivationOutcome)
 			s.Require().True(ok)
@@ -130,7 +129,6 @@ func (s *ActivateStatusTestSuite) TestHelpLandsOnTheAllyTheHeroHelps() {
 	found, ok := status.Find(statusesOf(out, allyID), "helped")
 	s.Require().True(ok)
 	s.Equal(heroID, found.With[status.GiverHole], "the helper is its giver")
-	s.Empty(dirty(out, allyID).Conditions)
 }
 
 func (s *ActivateStatusTestSuite) TestRecklessAttackIsItsUsersOwn() {
@@ -143,7 +141,6 @@ func (s *ActivateStatusTestSuite) TestRecklessAttackIsItsUsersOwn() {
 	out, err := s.activate(refs.Features.RecklessAttack(), "", dice.NewRoller(), s.scene(hero)...)
 	s.Require().NoError(err)
 	s.Equal(map[string]string{"reckless_attack": useLink}, s.holds(out, heroID))
-	s.Empty(dirty(out, heroID).Conditions)
 }
 
 func (s *ActivateStatusTestSuite) TestStepOfTheWindSpendsKiAndGivesDisengaging() {
@@ -153,7 +150,6 @@ func (s *ActivateStatusTestSuite) TestStepOfTheWindSpendsKiAndGivesDisengaging()
 	sheet := dirty(out, heroID)
 	s.Equal(1, sheet.Resources[resources.Ki].Current, "the ki point is spent")
 	s.Equal(0, sheet.ActionEconomy.BonusActionsRemaining, "and the bonus action")
-	s.Empty(sheet.Conditions)
 }
 
 // bard is the hero as a bard with Bardic Inspiration and two uses of it.
@@ -226,7 +222,6 @@ func (s *ActivateStatusTestSuite) TestRageGivesRagingUnderItsLinkAndIsRefusedWhi
 	sheet := dirty(out, heroID)
 	s.Equal(1, sheet.Resources[resources.RageCharges].Current, "a charge is spent at the door")
 	s.Equal(0, sheet.ActionEconomy.BonusActionsRemaining, "and the bonus action")
-	s.Empty(sheet.Conditions, "no raging condition")
 	s.Empty(out.DueStatuses, "the courier gave it; nothing is owed")
 	found, _ := status.Find(statusesOf(out, heroID), "raging")
 	s.EqualValues(2, found.With["damage_bonus"])

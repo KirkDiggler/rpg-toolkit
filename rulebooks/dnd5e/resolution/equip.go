@@ -282,7 +282,7 @@ func payForEquip(
 // An unequip refuses nothing; only an equip is refused ([ErrBadEquip]).
 func applyEquip(ch *character.Character, in *EquipInput) error {
 	if in.ItemID == "" {
-		ch.UnequipItem(in.Slot) //nolint:errcheck // refuses nothing; its error return is going
+		ch.UnequipItem(in.Slot)
 		return nil
 	}
 	if err := ch.EquipItem(in.Slot, in.ItemID); err != nil {

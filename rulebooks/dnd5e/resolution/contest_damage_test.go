@@ -153,7 +153,6 @@ func (s *ContestDamageTestSuite) saver(hp int, conds ...json.RawMessage) *charac
 		SavingThrows: map[abilities.Ability]shared.ProficiencyLevel{
 			abilities.STR: shared.Proficient,
 		},
-		Conditions: conds,
 	}
 }
 

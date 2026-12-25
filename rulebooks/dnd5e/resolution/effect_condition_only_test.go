@@ -33,5 +33,4 @@ func (s *EffectGiveRoundsTestSuite) TestAnEffectThatOnlyPutsAConditionIsRefusedB
 	s.Equal(1, data.ActionEconomy.BonusActionsRemaining, "the bonus action is untouched")
 	s.Equal(2, data.Resources[resources.RageCharges].Current, "the charges are untouched")
 	s.Empty(data.Statuses)
-	s.Empty(data.Conditions)
 }

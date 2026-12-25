@@ -215,7 +215,6 @@ func (s *EffectGiveRoundsTestSuite) toughHolder(written, block string) (*charact
 	s.Require().NoError(err)
 	s.scenes.game = s.scenes.gameOf(string(site))
 	data := s.fixtures.holder(s.toughTonic("tonic-a", written), s.toughTonic("tonic-b", written))
-	data.Conditions = nil
 	return data, s.scenes.game
 }
 

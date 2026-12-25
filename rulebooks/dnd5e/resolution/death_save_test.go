@@ -215,10 +215,8 @@ func TestDeathSaveRefusalsHappenBeforeRolling(t *testing.T) {
 }
 
 func TestDeathSaveReadsPersistedEffectsStrictly(t *testing.T) {
-	input := deathSaveCharacter(0, nil)
-	input.Conditions = []json.RawMessage{
-		json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"prone"},"x":`),
-	}
+	input := savedWithConditions(t, deathSaveCharacter(0, nil),
+		json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"prone"}}`))
 	roller := &deathSaveRoller{value: 10}
 
 	out, err := DeathSave(context.Background(), &DeathSaveInput{Game: rulebookGame(), Character: input, Roller: roller})

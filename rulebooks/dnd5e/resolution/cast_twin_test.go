@@ -59,14 +59,6 @@ func (s *CastTwinTestSuite) SetupTest() {
 func (s *CastTwinTestSuite) resolveIn(
 	world encounter.EncounterData, machine Machine, roller dice.Roller, cost *Cost, cast ...Participant,
 ) (*Output, error) {
-	for _, p := range cast {
-		switch {
-		case p.Character != nil:
-			s.Require().Empty(p.Character.Conditions, "precondition: %s holds no condition", p.Character.ID)
-		case p.Monster != nil:
-			s.Require().Empty(p.Monster.Conditions, "precondition: %s holds no condition", p.Monster.ID)
-		}
-	}
 	return s.scenes.recordable(Resolve(s.ctx, &Input{
 		World: world, Participants: cast, Machine: machine, Cost: cost, Game: s.scenes.game,
 		Capabilities: encounter.Capabilities{
@@ -184,11 +176,6 @@ func (s *CastTwinTestSuite) strikeOnHero(hero *character.Data, roller *actionRol
 	})
 	s.Require().NoError(err)
 	cast := append([]Participant{{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: hero}}, extra...)
-	for _, p := range cast {
-		if p.Monster != nil {
-			p.Monster.Conditions = nil // the wolf is minted holding its traits as conditions
-		}
-	}
 	return s.resolveIn(actionWorld(s.T(), 2), machine, roller, nil, cast...)
 }
 

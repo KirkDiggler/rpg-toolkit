@@ -40,7 +40,6 @@ func (s *EffectGiveRoundsTestSuite) keptTonic(block string) *character.Data {
 			bullsGrant: {Ability: given.Ability, Parameters: given.Parameters, Pool: "charges", Uses: 1},
 		},
 	}))
-	data.Conditions = nil
 	return data
 }
 

@@ -77,7 +77,7 @@ func (s *EffectGiveRoundsTestSuite) lapse(name string, saved []status.Data) *Out
 	}}})
 	s.Require().NoError(err)
 	data := s.fixtures.fighterAt(1, 4, 12)
-	data.Conditions, data.Statuses = nil, saved
+	data.Statuses = saved
 	out, err := s.scenes.recordable(Resolve(s.ctx, &Input{
 		World: s.fixtures.fighterOnlyWorld(), Participants: []Participant{{Character: data}}, Machine: machine,
 		Game: s.scenes.game, Capabilities: s.fixtures.statusCapabilities(),
@@ -93,7 +93,6 @@ func (s *EffectGiveRoundsTestSuite) lapse(name string, saved []status.Data) *Out
 // the status ends as its rounds being up.
 func (s *EffectGiveRoundsTestSuite) TestAThingsRoundsAreTheGivingsCountAndItsLapseEndsTheStatus() {
 	data := s.fixtures.holder(s.fixtures.tonic(tonicItem, 1))
-	data.Conditions = nil
 
 	out := s.use(data)
 
@@ -123,7 +122,6 @@ func (s *EffectGiveRoundsTestSuite) TestAThingsRoundsEndAStatusWithNoRoundsOfIts
 	s.Require().NoError(err)
 	s.scenes.game = s.scenes.gameOf(string(site))
 	data := s.fixtures.holder(s.fixtures.tonic(tonicItem, 1))
-	data.Conditions = nil
 
 	out := s.use(data)
 

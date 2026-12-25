@@ -17,27 +17,12 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
-// inFog is the membership label Fog Cloud's area carries. No sheet may ever
-// hold it: membership is the encounter's answer, asked at use.
-var inFog = refs.Conditions.InFog().String()
-
 // fogCloudArea is the area a bard's Fog Cloud stands as, centred on the hero.
 func fogCloudArea(casterID string) encounter.SightAreaData {
 	id := casterID + "/concentration"
 	return encounter.SightAreaData{
 		ID: id, SourceID: casterID, Name: "Fog Cloud", Ref: refs.Spells.FogCloud().String(),
 		Center: encounter.PositionData{X: 1, Y: 1}, RadiusFeet: 20, Told: "In Fog",
-	}
-}
-
-// noSheetHoldsAMembership fails if any sheet the interaction handed back
-// carries the area's membership label as a condition.
-func (s *ConcentrationTestSuite) noSheetHoldsAMembership(out *Output) {
-	for _, data := range out.DirtyCharacters {
-		s.NotContains(storedRefs(s.T(), data.Conditions), inFog, "%s holds no membership", data.ID)
-	}
-	for _, data := range out.DirtyMonsters {
-		s.NotContains(storedRefs(s.T(), data.Conditions), inFog, "%s holds no membership", data.ID)
 	}
 }
 
@@ -86,7 +71,6 @@ func (s *ConcentrationTestSuite) TestAFogCloudReportsOneOpenedAreaAndWritesNoShe
 	s.Equal("In Fog", opened.Told, "the words are content's, carried by the area")
 	s.Empty(out.ClosedAreas, "nothing was concentrating before")
 	s.Empty(out.World.SightAreas, "the host opens it through the encounter's verb; resolution does not")
-	s.noSheetHoldsAMembership(out)
 }
 
 // Known-creature targeting decides from the encounter's believed-aim answer
