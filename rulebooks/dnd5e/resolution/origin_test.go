@@ -260,18 +260,15 @@ func (s *EffectGiveRoundsTestSuite) TestAWorldStatusGivesAndRefusesThroughAThing
 	s.Nil(out)
 }
 
-// TestAGivingThatNamesNothingThatGaveItRecordsNothing: a giving with no
-// Source and no From (a table game's, until its origin is named) gives the
-// status, named by StatusID alone, and records no origin: never the status
-// as its own. A Source written wrong is still refused.
-func (s *GiveStatusStatusesTestSuite) TestAGivingThatNamesNothingThatGaveItRecordsNothing() {
+// TestAGivingThatNamesNothingThatGaveItIsRefused: a giving with no Source
+// and no From has no origin to record (rpg-project#1932), so it is
+// refused and nothing is given, never the status recorded as its own
+// origin or with none. A Source written wrong is refused too.
+func (s *GiveStatusStatusesTestSuite) TestAGivingThatNamesNothingThatGaveItIsRefused() {
 	out, err := s.giveFromNothing(GiveStatusInput{Member: heroID, StatusID: "fed", ApplicationID: "fed-1"}, s.party(nil)...)
-	s.Require().NoError(err)
-	found, held := status.Find(statusesOf(out.Resolved, heroID), "fed")
-	s.Require().True(held, "the status is given")
-	_, recorded, err := status.FromOf(found)
-	s.Require().NoError(err)
-	s.False(recorded, "nothing gave it, so nothing is recorded")
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.ErrorContains(err, "names nothing that gave it")
+	s.Nil(out, "nothing is given")
 
 	_, err = s.giveFromNothing(GiveStatusInput{Member: heroID, StatusID: "fed", ApplicationID: "fed-2",
 		Source: core.Ref{Module: "site", Type: "statuses"}}, s.party(nil)...)

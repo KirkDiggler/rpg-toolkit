@@ -69,8 +69,33 @@ func heldWithoutOrigin(t *testing.T, out *Output, before ...string) []string {
 // TestEveryDoorsGivingRecordsAnOrigin walks one scene per door that gives a
 // status and fails on any status held after it that records no origin. Each
 // scene also requires the status it is there for, so a door that gives
-// nothing cannot pass by holding nothing.
+// nothing cannot pass by holding nothing. A giving that has no origin to
+// state (a line naming neither Source nor From, a contest naming no
+// effect) is walked too, and must be refused with nothing given.
 func TestEveryDoorsGivingRecordsAnOrigin(t *testing.T) {
+	refused := []struct {
+		name  string
+		scene func(t *testing.T) (any, error)
+	}{
+		{"a line's giving that names nothing that gave it", func(t *testing.T) (any, error) {
+			s := setUp(t, new(GiveStatusStatusesTestSuite))
+			return s.giveFromNothing(GiveStatusInput{Member: heroID, StatusID: "fed", ApplicationID: "fed-1"}, s.party(nil)...)
+		}},
+		{"a contest that names no effect", func(t *testing.T) (any, error) {
+			s := setUp(t, new(ContestDamageTestSuite))
+			causeless := NewContest(&ContestInput{Gate: mockeryGate(), SaverID: heroID, Statuses: prone(),
+				Roller: facedRoller{d20: straightRoll, other: psychicFace}})
+			return s.resolve(s.saver(14), causeless, nil, nil)
+		}},
+	}
+	for _, door := range refused {
+		t.Run(door.name, func(t *testing.T) {
+			out, err := door.scene(t)
+			require.ErrorIs(t, err, ErrBadAction, "a giving with no origin to state is refused")
+			require.Nil(t, out, "and gives nothing")
+		})
+	}
+
 	doors := []struct {
 		name string
 		// scene plays the door, returning what it resolved, the holder and

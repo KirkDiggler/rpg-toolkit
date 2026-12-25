@@ -61,9 +61,11 @@ type GiveStatusInput struct {
 
 	// Source is what gave it, as content names it (a thing, a spell). On the
 	// statuses path it is recorded as the status's origin ([status.FromHole],
-	// read by [status.FromOf]) unless From names a site's own; it may be left
-	// zero, and a giving that names neither records nothing. A Source that is
-	// written must be a valid ref. The legacy path requires it: it names the
+	// read by [status.FromOf]) unless From names a site's own. It may be left
+	// zero when From is named; a giving on the statuses path that names
+	// neither is refused ([ErrBadAction]), because every held status records
+	// its origin (rpg-project#1932). A Source that is written must be a
+	// valid ref. The legacy path requires it: it names the
 	// site's status there ([StatusSourceRef]).
 	Source core.Ref
 
@@ -147,14 +149,11 @@ type GiveStatusInput struct {
 }
 
 // origin is what the giving records the status came from: From when the
-// caller named a site's own origin, else Source, the content that gave it,
-// else nothing (the zero Origin, which records none).
+// caller named a site's own origin, else Source, the content that gave it.
+// A giving naming neither is refused before this is read ([newGiveStatus]).
 func (in *GiveStatusInput) origin() status.Origin {
 	if !in.From.IsZero() {
 		return in.From
-	}
-	if in.Source == (core.Ref{}) {
-		return status.Origin{}
 	}
 	source := in.Source
 	return status.OriginOfRef(&source)
@@ -402,6 +401,13 @@ func newGiveStatus(in *GiveStatusInput) (Machine, error) {
 		if err := in.From.Check(); err != nil {
 			return nil, fmt.Errorf("%w: status %q from: %w", ErrBadAction, in.refusalName(), err)
 		}
+	}
+	// Every held status records its origin (rpg-project#1932): a giving
+	// that names neither Source nor From has none to record, and gives
+	// nothing rather than a status with no origin.
+	if in.Source == (core.Ref{}) && in.From.IsZero() {
+		return nil, fmt.Errorf("%w: status %q names nothing that gave it: a giving names its Source or From, its origin",
+			ErrBadAction, in.refusalName())
 	}
 	if in.HoldsNothing {
 		if len(in.Library) != 0 || in.StatusID != "" {
