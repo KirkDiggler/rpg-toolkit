@@ -923,7 +923,7 @@ func (c *Character) GetCombatAbility(id string) combatabilities.CombatAbility {
 // Errors: whatever [status.InitiativeOf] refuses; a held status the
 // reading game does not have ([status.ErrNotInGame]).
 func (c *Character) Initiative() (*status.InitiativeOutput, error) {
-	limits, err := c.statusLimits()
+	limits, err := c.StatusLimits()
 	if err != nil {
 		return nil, err
 	}
@@ -940,7 +940,7 @@ func (c *Character) Initiative() (*status.InitiativeOutput, error) {
 // reading game does not have ([status.ErrNotInGame]), so a caller that
 // treats an error as "cannot" fails closed.
 func (c *Character) CannotMove() (*status.CannotMoveOutput, error) {
-	limits, err := c.statusLimits()
+	limits, err := c.StatusLimits()
 	if err != nil {
 		return nil, err
 	}
@@ -956,7 +956,7 @@ func (c *Character) CannotMove() (*status.CannotMoveOutput, error) {
 // reading game does not have, wrapping [status.ErrNotInGame]: "cannot read"
 // rather than "cannot act", which [Character.SlotsLeft] takes as cannot.
 func (c *Character) CannotAct() (*status.CannotActOutput, error) {
-	limits, err := c.statusLimits()
+	limits, err := c.StatusLimits()
 	if err != nil {
 		return nil, err
 	}
@@ -971,7 +971,7 @@ func (c *Character) CannotAct() (*status.CannotActOutput, error) {
 // Errors: a held status the
 // reading game does not have ([status.ErrNotInGame]).
 func (c *Character) CannotNotice() (*status.CannotNoticeOutput, error) {
-	limits, err := c.statusLimits()
+	limits, err := c.StatusLimits()
 	if err != nil {
 		return nil, err
 	}
@@ -991,7 +991,7 @@ func (c *Character) canNotice() bool {
 // Errors: a held status the
 // reading game does not have ([status.ErrNotInGame]).
 func (c *Character) CannotSpeak() (*status.CannotSpeakOutput, error) {
-	limits, err := c.statusLimits()
+	limits, err := c.StatusLimits()
 	if err != nil {
 		return nil, err
 	}
@@ -1025,7 +1025,7 @@ func (c *Character) GetMaxHitPoints() int {
 // levelling, load, save) touches only the base field.
 func (c *Character) effectiveMaxHitPoints() (int, error) {
 	maximum := c.maxHitPoints
-	limits, err := c.statusLimits()
+	limits, err := c.StatusLimits()
 	if err != nil {
 		return 0, err
 	}

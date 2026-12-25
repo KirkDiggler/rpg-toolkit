@@ -196,3 +196,25 @@ func (s *StatusLimitsSuite) TestAStatusGoneFromTheListReadsAsNothingInItsGame() 
 	_, err = char.LongRest(s.ctx)
 	s.Require().NoError(err)
 }
+
+func (s *StatusLimitsSuite) TestOneReadOfTheLimitsAnswersEveryAsk() {
+	char := s.holding("asleep", "feasted")
+	char.ReadStatusesIn(s.game)
+	limits, err := char.StatusLimits()
+	s.Require().NoError(err)
+
+	move, err := char.CannotMove()
+	s.Require().NoError(err)
+	s.Equal(move, status.CannotMoveOf(limits))
+	act, err := char.CannotAct()
+	s.Require().NoError(err)
+	s.Equal(act, status.CannotActOf(limits))
+	notice, err := char.CannotNotice()
+	s.Require().NoError(err)
+	s.Equal(notice, status.CannotNoticeOf(limits))
+	speak, err := char.CannotSpeak()
+	s.Require().NoError(err)
+	s.Equal(speak, status.CannotSpeakOf(limits))
+	s.True(act.CannotAct)
+	s.NotEmpty(limits.MaxHitPoints)
+}

@@ -4,6 +4,7 @@
 package status
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -36,7 +37,7 @@ import (
 // name is one status, and an entry whose name the rulebook has is left
 // out ([InertClash]).
 type Game struct {
-	written map[string]json.RawMessage
+	written map[string]*template
 	// read is statuses of written already read for [Game.Check], by id:
 	// the rulebook's, read once ([rulebookGame]). Never changed once built.
 	read map[string]written
@@ -68,11 +69,21 @@ type GameInput struct {
 // [Game.WithWorld] refuses of the world's list. A world entry whose id is
 // the rulebook's is left out, not refused ([Game.WithWorld]). It does not
 // check the statuses: see [Game.Check].
+//
+// A status that is the rulebook's as [RulebookGame] has it, written the
+// same, shares what that game read of it rather than reading it again, so
+// a game built per verb costs what joining the list costs.
 func NewGame(in *GameInput) (*Game, error) {
+	return newGame(in, rulebookGame().written)
+}
+
+// newGame is [NewGame], sharing what shared has read of a status written
+// the same; [rulebookGame] builds with none.
+func newGame(in *GameInput, shared map[string]*template) (*Game, error) {
 	if in == nil {
 		return nil, errors.New("status: a game needs an input")
 	}
-	g := &Game{written: make(map[string]json.RawMessage, len(in.Rulebook))}
+	g := &Game{written: make(map[string]*template, len(in.Rulebook))}
 	for i, st := range in.Rulebook {
 		switch {
 		case st.Name == "":
@@ -89,7 +100,11 @@ func NewGame(in *GameInput) (*Game, error) {
 		if err != nil {
 			return nil, fmt.Errorf("status: rulebook status %q: %w", st.Name, err)
 		}
-		g.written[st.Name] = text
+		if t, ok := shared[st.Name]; ok && bytes.Equal(t.text, text) {
+			g.written[st.Name] = t
+		} else {
+			g.written[st.Name] = templateOf(text)
+		}
 		if keys, ok := hostReads[st.Name]; ok {
 			if g.hostRead == nil {
 				g.hostRead = map[string][]string{}
@@ -153,7 +168,7 @@ func (g *Game) give(in *GiveInput) (*GiveOutput, error) {
 	if in == nil {
 		return nil, errors.New("status: a giving needs an input")
 	}
-	text, ok, err := g.lookup(in.ID)
+	t, ok, err := g.lookup(in.ID)
 	switch {
 	case err != nil:
 		return nil, err
@@ -168,7 +183,7 @@ func (g *Game) give(in *GiveInput) (*GiveOutput, error) {
 	if _, _, err := fromOf(in.With); err != nil {
 		return nil, fmt.Errorf("%s: %w", in.ID, err)
 	}
-	st, err := give(text, in.With, g.hostRead[in.ID]...)
+	st, err := give(t, in.With, g.hostRead[in.ID]...)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", in.ID, err)
 	}
@@ -177,26 +192,46 @@ func (g *Game) give(in *GiveInput) (*GiveOutput, error) {
 	return &GiveOutput{Status: st}, nil
 }
 
-// give fills text's holes from with and decodes it. read are the keys of
-// with a host reads ([hostReads]), which no hole names.
-func give(text []byte, with map[string]any, read ...string) (Status, error) {
-	var tree any
-	if err := json.Unmarshal(text, &tree); err != nil {
-		return Status{}, fmt.Errorf("decode status: %w", err)
+// give fills t's holes from with and decodes it. read are the keys of
+// with a host reads ([hostReads]), which no hole names. A status with no
+// holes is decoded once, when the game gets it ([templateOf]): its giving
+// shares what it says and copies only what is the copy's own. One with
+// holes has with's values written over them in place ([cutsFill]) and is
+// decoded; filling the text read as a tree is left for what that cannot
+// do, and for every refusal, so each is worded as it always was.
+func give(t *template, with map[string]any, read ...string) (Status, error) {
+	var st Status
+	decoded := false
+	switch {
+	case t.plain != nil:
+		st, decoded = copyStatus(*t.plain), true
+	case t.cuts != nil:
+		// A refusal is left to the tree below, which words it as it
+		// always has.
+		if out, ok := cutsFill(t.text, t.cuts, with); ok {
+			var err error
+			st, err = Decode(out)
+			decoded = err == nil
+		}
 	}
-	filled, err := fillHoles(tree, with)
-	if err != nil {
-		return Status{}, err
+	if !decoded {
+		var tree any
+		if err := json.Unmarshal(t.text, &tree); err != nil {
+			return Status{}, fmt.Errorf("decode status: %w", err)
+		}
+		filled, err := fillHoles(tree, with)
+		if err != nil {
+			return Status{}, err
+		}
+		out, err := json.Marshal(filled)
+		if err != nil {
+			return Status{}, err
+		}
+		if st, err = Decode(out); err != nil {
+			return Status{}, err
+		}
 	}
-	out, err := json.Marshal(filled)
-	if err != nil {
-		return Status{}, err
-	}
-	st, err := Decode(out)
-	if err != nil {
-		return Status{}, err
-	}
-	if err := unused(text, with, read...); err != nil {
+	if err := t.unused(with, read...); err != nil {
 		return Status{}, err
 	}
 	numbers := GivenNumbers(Status{Given: with})
@@ -426,30 +461,30 @@ func (g *Game) Check() []error {
 func (g *Game) check(ids []string) []error {
 	all := map[string]written{}
 	var problems []error
-	// textOf is a status's text as the game has it, a world entry compiled
-	// and read into all the first time it is named.
-	textOf := func(id string) (json.RawMessage, bool) {
-		text, ok, err := g.lookup(id)
+	// textOf is a status as the game has it written, a world entry
+	// compiled and read into all the first time it is named.
+	textOf := func(id string) (*template, bool) {
+		t, ok, err := g.lookup(id)
 		if !ok || err != nil {
 			return nil, false
 		}
 		if _, read := all[id]; !read {
 			var w written
-			_ = json.Unmarshal(text, &w)
+			_ = json.Unmarshal(t.text, &w)
 			all[id] = w
 		}
-		return text, true
+		return t, true
 	}
 	for _, id := range ids {
 		textOf(id)
 	}
-	for id, text := range g.written {
+	for id, t := range g.written {
 		if w, ok := g.read[id]; ok {
 			all[id] = w
 			continue
 		}
 		var w written
-		if err := json.Unmarshal(text, &w); err != nil && slices.Contains(ids, id) {
+		if err := json.Unmarshal(t.text, &w); err != nil && slices.Contains(ids, id) {
 			problems = append(problems, fmt.Errorf("%s: %w", id, err))
 		}
 		all[id] = w
@@ -458,7 +493,10 @@ func (g *Game) check(ids []string) []error {
 		bad := func(format string, args ...any) {
 			problems = append(problems, fmt.Errorf("%s: "+format, append([]any{id}, args...)...))
 		}
-		text, _ := textOf(id)
+		var text json.RawMessage
+		if t, ok := textOf(id); ok {
+			text = t.text
+		}
 		if err := checkShape(text); err != nil {
 			bad("%w", err)
 		}
@@ -499,14 +537,14 @@ func (g *Game) check(ids []string) []error {
 				target, _ := do["status"].(string)
 				switch do["kind"] {
 				case "apply":
-					text, ok := textOf(target)
+					t, ok := textOf(target)
 					if !ok {
 						bad("effect %d applies %q, which the game does not have", i, target)
 						continue
 					}
 					with, _ := do["with"].(map[string]any)
 					wants := map[string]bool{}
-					for _, m := range hole.FindAllSubmatch(text, -1) {
+					for _, m := range hole.FindAllSubmatch(t.text, -1) {
 						wants[string(m[1])] = true
 					}
 					for _, r := range all[target].Resources {
@@ -525,7 +563,7 @@ func (g *Game) check(ids []string) []error {
 							bad("effect %d applies %q and leaves its $%s empty", i, target, h)
 						}
 					}
-					if err := unused(text, with, g.hostRead[target]...); err != nil {
+					if err := t.unused(with, g.hostRead[target]...); err != nil {
 						bad("effect %d applies %q: %v", i, target, err)
 					}
 				case "end":
@@ -772,14 +810,14 @@ func numbersRead(d Do) []string {
 func RulebookGame() *Game { return rulebookGame() }
 
 var rulebookGame = sync.OnceValue(func() *Game {
-	g, err := NewGame(&GameInput{Rulebook: Rulebook()})
+	g, err := newGame(&GameInput{Rulebook: Rulebook()}, nil)
 	if err != nil {
 		panic(fmt.Sprintf("status: the rulebook does not build: %v", err)) // a test of Rulebook() fails first
 	}
 	g.read = map[string]written{}
-	for id, text := range g.written {
+	for id, t := range g.written {
 		var w written
-		if err := json.Unmarshal(text, &w); err != nil {
+		if err := json.Unmarshal(t.text, &w); err != nil {
 			panic(fmt.Sprintf("status: rulebook status %q does not read: %v", id, err))
 		}
 		g.read[id] = w
@@ -846,7 +884,7 @@ func (g *Game) withShapes(shapes map[string]json.RawMessage) (*Game, error) {
 		if err := CheckID(id); err != nil {
 			return nil, fmt.Errorf("status: %w", err)
 		}
-		out.written[id] = slices.Clone(shapes[id])
+		out.written[id] = templateOf(slices.Clone(shapes[id]))
 	}
 	if g.world != nil {
 		return out.WithWorld(g.world.handed)
@@ -854,20 +892,16 @@ func (g *Game) withShapes(shapes map[string]json.RawMessage) (*Game, error) {
 	return out, nil
 }
 
-// unused refuses a key of with that the status written as text has no use
+// unused refuses a key of with that the status written as t has no use
 // for: one not in [withKeys] and not one of read, the keys a host reads
 // ([hostReads]). [Game.Give] and [Game.Check]'s rule for an [Apply]'s With
 // both use it, so the two cannot differ.
-func unused(text []byte, with map[string]any, read ...string) error {
-	used, err := withKeys(text)
-	if err != nil {
-		return err
-	}
-	for _, key := range read {
-		used[key] = true
+func (t *template) unused(with map[string]any, read ...string) error {
+	if t.keysErr != nil {
+		return t.keysErr
 	}
 	for _, key := range slices.Sorted(maps.Keys(with)) {
-		if !used[key] {
+		if !t.keys[key] && !slices.Contains(read, key) {
 			return fmt.Errorf("given %q, which the status has no hole, resource or number for", key)
 		}
 	}

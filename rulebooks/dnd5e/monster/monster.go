@@ -186,7 +186,7 @@ func (m *Monster) Ref() *core.Ref {
 // Errors: whatever [status.InitiativeOf] refuses; a held status the reading
 // game does not have ([status.ErrNotInGame]).
 func (m *Monster) Initiative() (*status.InitiativeOutput, error) {
-	limits, err := m.statusLimits()
+	limits, err := m.StatusLimits()
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +201,7 @@ func (m *Monster) Initiative() (*status.InitiativeOutput, error) {
 // Errors: a held status the reading game does not have
 // ([status.ErrNotInGame]).
 func (m *Monster) CannotMove() (*status.CannotMoveOutput, error) {
-	limits, err := m.statusLimits()
+	limits, err := m.StatusLimits()
 	if err != nil {
 		return nil, err
 	}
@@ -216,7 +216,7 @@ func (m *Monster) CannotMove() (*status.CannotMoveOutput, error) {
 // [status.ErrNotInGame]: "cannot read" rather than "cannot act", which
 // [Monster.SlotsLeft] takes as cannot.
 func (m *Monster) CannotAct() (*status.CannotActOutput, error) {
-	limits, err := m.statusLimits()
+	limits, err := m.StatusLimits()
 	if err != nil {
 		return nil, err
 	}
@@ -230,7 +230,7 @@ func (m *Monster) CannotAct() (*status.CannotActOutput, error) {
 // Errors: a held status the reading game does not have
 // ([status.ErrNotInGame]).
 func (m *Monster) CannotNotice() (*status.CannotNoticeOutput, error) {
-	limits, err := m.statusLimits()
+	limits, err := m.StatusLimits()
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +249,7 @@ func (m *Monster) canNotice() bool {
 // Errors: a held status the reading game does not have
 // ([status.ErrNotInGame]).
 func (m *Monster) CannotSpeak() (*status.CannotSpeakOutput, error) {
-	limits, err := m.statusLimits()
+	limits, err := m.StatusLimits()
 	if err != nil {
 		return nil, err
 	}
@@ -295,7 +295,7 @@ func (m *Monster) GetMaxHitPoints() int {
 // maximum goes through here; every WRITE touches only the base.
 func (m *Monster) effectiveMaxHP() (int, error) {
 	maximum := m.maxHP
-	limits, err := m.statusLimits()
+	limits, err := m.StatusLimits()
 	if err != nil {
 		return 0, err
 	}

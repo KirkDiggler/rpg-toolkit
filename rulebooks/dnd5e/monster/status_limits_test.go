@@ -173,3 +173,24 @@ func (s *MonsterStatusLimitsSuite) TestWithNoGameASiteStatusIsNeverCappedAgainst
 	m.SetStatuses([]status.Data{{ID: "feasted", Link: "giving-feasted"}})
 	s.Equal(13, m.GetHitPoints())
 }
+
+func (s *MonsterStatusLimitsSuite) TestOneReadOfTheLimitsAnswersEveryAsk() {
+	m := s.wolf("asleep")
+	m.ReadStatusesIn(s.game)
+	limits, err := m.StatusLimits()
+	s.Require().NoError(err)
+
+	move, err := m.CannotMove()
+	s.Require().NoError(err)
+	s.Equal(move, status.CannotMoveOf(limits))
+	act, err := m.CannotAct()
+	s.Require().NoError(err)
+	s.Equal(act, status.CannotActOf(limits))
+	notice, err := m.CannotNotice()
+	s.Require().NoError(err)
+	s.Equal(notice, status.CannotNoticeOf(limits))
+	speak, err := m.CannotSpeak()
+	s.Require().NoError(err)
+	s.Equal(speak, status.CannotSpeakOf(limits))
+	s.True(act.CannotAct)
+}

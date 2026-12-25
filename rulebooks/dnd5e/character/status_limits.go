@@ -28,12 +28,19 @@ func (c *Character) ReadStatusesIn(g *status.Game) {
 	c.statusGame = g
 }
 
-// statusLimits is every limit this sheet's statuses put on it, read over
+// StatusLimits is every limit this sheet's statuses put on it, read over
 // the game the host gave it ([Character.ReadStatusesIn]) or the rulebook's.
+// Each read loads every held status, so a caller asking several limits at
+// once (moving, speaking, acting and noticing for one view) asks this once
+// and reads each from it ([status.CannotMoveOf], [status.CannotActOf],
+// [status.CannotNoticeOf], [status.CannotSpeakOf], [status.InitiativeOf])
+// rather than asking [Character.CannotMove] and the rest, each of which
+// reads them all again. Nothing is kept between asks: the sheet's statuses
+// change as play goes on.
 // In its game a held status that cannot play there is inert and adds
 // nothing; with no game err wraps [status.ErrNotInGame] when a held status
 // is not the rulebook's ([status.RulebookLimits]).
-func (c *Character) statusLimits() (status.Limits, error) {
+func (c *Character) StatusLimits() (status.Limits, error) {
 	if c.statusGame == nil {
 		return status.RulebookLimits(c.statuses, c.Numbers())
 	}

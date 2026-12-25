@@ -788,3 +788,12 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   given under none, never a wildcard). `AddressOf(holder, data)` reads it
   off a saved copy. It replaces `events.ConditionAddress`;
   `events.Consequence` names its `Remove` and `Owner` by it.
+- **A status is read once, not at every giving.** A game reads each status
+  it has written when it gets it: one with no holes is decoded then, and a
+  giving or load copies only its own resources and marks and shares what
+  the status says; one with holes has the giving's values written over
+  them in place and is decoded, without reading the text into a tree and
+  writing it out again. Refusals still come from the tree, worded as
+  before. `Character.StatusLimits` / `Monster.StatusLimits` read every
+  limit in one load, for a caller asking several (`CannotMoveOf` and the
+  rest read each from it).

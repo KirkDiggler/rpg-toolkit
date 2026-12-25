@@ -28,9 +28,13 @@ func (m *Monster) ReadStatusesIn(g *status.Game) {
 	m.statusGame = g
 }
 
-// statusLimits is every limit this sheet's statuses put on it ([limitsOf]),
-// over the game the host gave it ([Monster.ReadStatusesIn]).
-func (m *Monster) statusLimits() (status.Limits, error) {
+// StatusLimits is every limit this sheet's statuses put on it ([limitsOf]),
+// over the game the host gave it ([Monster.ReadStatusesIn]). Each read
+// loads every held status, so a caller asking several limits at once asks
+// this once and reads each from it ([status.CannotMoveOf] and the rest)
+// rather than asking [Monster.CannotMove] and the rest, each of which reads
+// them all again. Nothing is kept between asks.
+func (m *Monster) StatusLimits() (status.Limits, error) {
 	return limitsOf(m.statuses, m.statusGame, m.Numbers())
 }
 

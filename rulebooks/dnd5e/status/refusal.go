@@ -38,7 +38,7 @@ type againRead struct {
 
 // againOf reads id's title, again and fleeting from the game.
 func (g *Game) againOf(id string) (againRead, error) {
-	text, ok, err := g.lookup(id)
+	t, ok, err := g.lookup(id)
 	switch {
 	case err != nil:
 		return againRead{}, err
@@ -46,7 +46,7 @@ func (g *Game) againOf(id string) (againRead, error) {
 		return againRead{}, fmt.Errorf("status: the game has no status %q", id)
 	}
 	var read againRead
-	if err := json.Unmarshal(text, &read); err != nil {
+	if err := json.Unmarshal(t.text, &read); err != nil {
 		return againRead{}, fmt.Errorf("status %q: %w", id, err)
 	}
 	return read, nil

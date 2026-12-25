@@ -49,7 +49,7 @@ type world struct {
 	mu sync.Mutex
 	// compiled is every status compiled so far, by id: a world status, its
 	// kept record ([KeptSuffix]) and its group's status ([GroupPrefix]).
-	compiled map[string]json.RawMessage
+	compiled map[string]*template
 	// refused is each world status that did not compile, and why.
 	refused map[string]error
 	// clashed is each entry left out because the rulebook has a status of
@@ -79,7 +79,7 @@ func (g *Game) WithWorld(words map[string]json.RawMessage) (*Game, error) {
 	if len(words) == 0 {
 		return out, nil
 	}
-	w := &world{handed: maps.Clone(words), words: make(map[string]json.RawMessage, len(words)), compiled: map[string]json.RawMessage{},
+	w := &world{handed: maps.Clone(words), words: make(map[string]json.RawMessage, len(words)), compiled: map[string]*template{},
 		refused: map[string]error{}, clashed: map[string]bool{}}
 	for _, id := range slices.Sorted(maps.Keys(words)) {
 		if err := checkWorldID(id); err != nil {
@@ -103,9 +103,9 @@ func (g *Game) WithWorld(words map[string]json.RawMessage) (*Game, error) {
 // ok is whether the game has it at all; err is a world status that does
 // not compile (or compiles to something the game cannot hold), which a
 // giving of it reports.
-func (g *Game) lookup(id string) (json.RawMessage, bool, error) {
-	if text, ok := g.written[id]; ok {
-		return text, true, nil
+func (g *Game) lookup(id string) (*template, bool, error) {
+	if t, ok := g.written[id]; ok {
+		return t, true, nil
 	}
 	if g.world == nil {
 		return nil, false, nil
@@ -113,11 +113,11 @@ func (g *Game) lookup(id string) (json.RawMessage, bool, error) {
 	return g.world.lookup(g, id)
 }
 
-func (w *world) lookup(g *Game, id string) (json.RawMessage, bool, error) {
+func (w *world) lookup(g *Game, id string) (*template, bool, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if text, ok := w.compiled[id]; ok {
-		return text, true, nil
+	if t, ok := w.compiled[id]; ok {
+		return t, true, nil
 	}
 	base := id
 	if kept, ok := KeptStatusOf(id); ok {
@@ -127,8 +127,8 @@ func (w *world) lookup(g *Game, id string) (json.RawMessage, bool, error) {
 		if err := w.compile(g, base); err != nil {
 			return nil, true, err
 		}
-		text, ok := w.compiled[id]
-		return text, ok, nil
+		t, ok := w.compiled[id]
+		return t, ok, nil
 	}
 	if _, ok := GroupOf(id); ok {
 		// A group's status is named by its group, not by the world status
@@ -140,8 +140,8 @@ func (w *world) lookup(g *Game, id string) (json.RawMessage, bool, error) {
 			if err := w.compile(g, other); err != nil {
 				continue
 			}
-			if text, ok := w.compiled[id]; ok {
-				return text, true, nil
+			if t, ok := w.compiled[id]; ok {
+				return t, true, nil
 			}
 		}
 	}
@@ -168,11 +168,11 @@ func (w *world) compile(g *Game, id string) error {
 		switch {
 		case at == id, isKept && kept == id:
 		case isGroup:
-			if have, ok := g.written[at]; ok && !bytes.Equal(have, text) {
+			if have, ok := g.written[at]; ok && !bytes.Equal(have.text, text) {
 				w.refused[id] = fmt.Errorf("world status %q writes group status %q, which the game has written otherwise", id, at)
 				return w.refused[id]
 			}
-			if have, ok := w.compiled[at]; ok && !bytes.Equal(have, text) {
+			if have, ok := w.compiled[at]; ok && !bytes.Equal(have.text, text) {
 				w.refused[id] = fmt.Errorf("world status %q writes group status %q, which another world status has written otherwise", id, at)
 				return w.refused[id]
 			}
@@ -183,7 +183,7 @@ func (w *world) compile(g *Game, id string) error {
 	}
 	for at, text := range out.Statuses {
 		if _, ok := g.written[at]; !ok {
-			w.compiled[at] = text
+			w.compiled[at] = templateOf(text)
 		}
 	}
 	return nil
