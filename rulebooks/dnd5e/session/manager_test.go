@@ -192,6 +192,27 @@ func withFreeStatuses(c *character.Data) *character.Data {
 	return c
 }
 
+// withoutFreeReactions takes withFreeReactions' blobs back off a fixture, so a
+// sheet put back after a re-look on statuses holds no condition but what its
+// test wrote on purpose.
+func withoutFreeReactions(c *character.Data) *character.Data {
+	free := map[string]bool{}
+	for _, reaction := range conditions.FreeReactions(c.ID) {
+		blob, err := reaction.ToJSON()
+		if err != nil {
+			panic(err)
+		}
+		free[string(blob)] = true
+	}
+	c.Conditions = slices.DeleteFunc(slices.Clone(c.Conditions), func(held json.RawMessage) bool {
+		return free[string(held)]
+	})
+	if len(c.Conditions) == 0 {
+		c.Conditions = nil
+	}
+	return c
+}
+
 func withFreeReactions(c *character.Data) *character.Data {
 	for _, reaction := range conditions.FreeReactions(c.ID) {
 		blob, err := reaction.ToJSON()

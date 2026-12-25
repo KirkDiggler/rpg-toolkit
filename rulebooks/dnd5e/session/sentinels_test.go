@@ -439,9 +439,10 @@ func TestDeclarationSentinelVocabulary(t *testing.T) {
 
 func (s *SentinelSuite) SetupTest() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := testCharacters()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
-		Characters: testCharacters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
@@ -452,6 +453,7 @@ func (s *SentinelSuite) SetupTest() {
 	// a real coordinate rather than a negative number, which is the mistake
 	// a client actually makes.
 	launchScene(s.T(), mgr, offsetWorld())
+	lookAgainLive(s.T(), mgr, characters, s.sessions, "sess")
 }
 
 // refusedInOurVocabulary is the whole assertion of this file, in both
@@ -489,8 +491,9 @@ func (s *SentinelSuite) refusedInOurVocabulary(err error, want error) {
 // the only part of a duel these refusals differ in.
 func (s *SentinelSuite) armedDuel(chars *fakeCharacters) *session.Manager {
 	encounters := newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: encounters,
+	sessions := newFakeSessions()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: chars,
 	})
 	s.Require().NoError(err)
@@ -507,9 +510,10 @@ func (s *SentinelSuite) armedDuel(chars *fakeCharacters) *session.Manager {
 		chars.byID[id] = armedFighter(id)
 	}
 	launchDuel(s.T(), mgr, encounters)
+	lookAgainLive(s.T(), mgr, chars, sessions, "sess")
 	for _, id := range []string{"alice", "bob"} {
 		if sheet, ok := stored[id]; ok {
-			chars.byID[id] = sheet
+			chars.byID[id] = withoutFreeReactions(sheet)
 		} else {
 			delete(chars.byID, id)
 		}
