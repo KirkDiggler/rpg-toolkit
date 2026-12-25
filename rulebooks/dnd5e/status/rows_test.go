@@ -79,7 +79,7 @@ func (s *RowsSuite) TestRagingOnASwingListsWhatItCarries() {
 	swing := facts{status.FacetReach: status.Melee, status.FacetWeapon: status.Yes, status.FacetAbility: status.Str}
 	rows := rowsAt("barbarian", held, event(status.Attack, swing), event(status.Damage, swing))
 	s.Equal([]string{
-		"barbarian:raging#0:hits harder applies: +damage_bonus to the damage it deals",
+		"barbarian:raging#0:hits harder applies: +2 to the damage it deals",
 		"barbarian:raging#0:strong not bearing: advantage to its ability checks or to its saving throws",
 		"barbarian:raging#0:shrugs it off not bearing: half damage to the damage it takes",
 	}, rowStates(rows))
@@ -154,4 +154,37 @@ func (s *RowsSuite) TestUnnamedEffectsAreNamedByIndex() {
 		"rogue:blessed#0:#1 applies: advantage to the attack roll",
 		"rogue:blessed#0:#2 not bearing: +1d4 to its saving throws",
 	}, rowStates(rowsAt("rogue", held, event(status.Attack, nil))))
+}
+
+// A row not bearing is said with its numbers filled as an answer's are:
+// darkvision's 60 feet and raging's damage bonus, given with them; and the
+// holder's own numbers, which Rows is handed.
+func (s *RowsSuite) TestANotBearingRowFillsItsNumbers() {
+	dark := s.holding(status.DarkvisionID, map[string]any{status.NumberFeet: 60})
+	s.Equal([]string{"orc:darkvision#0:sees not bearing: sees through darkness for 60 feet when it looks"},
+		rowStates(rowsAt("orc", dark, event(status.Attack, nil))))
+
+	raging := s.holding("raging", map[string]any{status.NumberDamageBonus: 2})
+	rows := rowsAt("barbarian", raging, event(status.Attack, nil))
+	s.Require().NotEmpty(rows)
+	s.Contains(rowStates(rows), "barbarian:raging#0:hits harder not bearing: +2 to the damage it deals")
+
+	wise := status.Held{{Name: "wise", Effects: []status.Effect{
+		{Name: "insight", On: []effects.Subject{status.Save}, Do: []status.Do{status.Bonus{AmountFrom: "wis_mod"}}},
+	}}}
+	in := &status.RowsInput{Who: "monk", Held: wise, Asked: []effects.Subject{status.Attack}, Numbers: map[string]int{"wis_mod": 3}}
+	s.Equal([]string{"monk:wise#0:insight not bearing: +3 to its saving throws"}, rowStates(status.Rows(in)))
+}
+
+// A number neither the giving nor the holder has is left unsaid, never
+// spoken by its name.
+func (s *RowsSuite) TestANumberNotKnownIsLeftUnsaid() {
+	held := status.Held{{Name: status.DarkvisionID, Effects: []status.Effect{
+		{Name: "sees", On: []effects.Subject{status.Sight}, Do: []status.Do{status.SeesThrough{Veil: status.VeilDarkness, FeetFrom: status.NumberFeet}}},
+		{Name: "harder", On: []effects.Subject{status.Damage}, Do: []status.Do{status.Bonus{AmountFrom: status.NumberDamageBonus}}},
+	}}}
+	s.Equal([]string{
+		"orc:darkvision#0:sees not bearing: sees through darkness when it looks",
+		"orc:darkvision#0:harder not bearing: a bonus to the damage it deals",
+	}, rowStates(rowsAt("orc", held, event(status.Attack, nil))))
 }

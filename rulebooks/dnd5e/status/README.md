@@ -738,3 +738,10 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
 - **An unnamed effect's row ID names its index.** `who:status#0:#2` is the
   third effect of an unlinked copy when that effect has no name, so two
   unnamed effects of one copy never share an ID.
+- **A row never speaks a number's name.** `RowsInput.Numbers` carries the
+  holder's own numbers (ability modifiers, levels); every row's dos are
+  filled from them and the status's given numbers (`FillFor`) before they
+  are said, so a darkvision row not bearing reads "sees through darkness for
+  60 feet" and Rage's "+2". `SayDo` says a do still naming a number it was
+  not filled from without that number ("sees through darkness", "a bonus",
+  "+2 dice", "holder saves with con"), never "for feet feet".
