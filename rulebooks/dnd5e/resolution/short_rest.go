@@ -78,7 +78,7 @@ type ShortRestOutput struct {
 	// ConcentrationBreaks are the holds the rest ended on the character, each
 	// naming the effects that came off with it — the same record a Resolve
 	// returns. A short rest is an hour, and the rulebook ends every
-	// combat-scoped condition on any rest, a hold among them (reason "rest").
+	// combat-scoped condition on any rest, a hold among them (reason "rested").
 	// The host closes any runtime area the caster opened, as it does for a
 	// Resolve's breaks.
 	ConcentrationBreaks []encounter.ConcentrationBreak

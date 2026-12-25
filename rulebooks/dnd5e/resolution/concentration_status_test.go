@@ -87,7 +87,7 @@ func (s *CastStatusTestSuite) TestAMadeConcentrationSaveIsACheckInTheRecord() {
 
 // TestARestEndsTheHoldWithTheRestsWord: a long rest ends the spell's
 // lasting (rested), which ends the hold through its link; the break says
-// "rest", the word the legacy rest's breaks carry, with no save.
+// "rested", the word the statuses the rest ended are told, with no save.
 func (s *CastStatusTestSuite) TestARestEndsTheHoldWithTheRestsWord() {
 	party := s.blessed()
 	out, err := LongRest(s.ctx, &LongRestInput{Character: party[2].Character, Others: party[:2], Game: s.scenes.game})
@@ -95,7 +95,7 @@ func (s *CastStatusTestSuite) TestARestEndsTheHoldWithTheRestsWord() {
 	s.Require().Len(out.ConcentrationBreaks, 1)
 	broke := out.ConcentrationBreaks[0]
 	s.Equal(blessIdentity(), broke.Spell)
-	s.Equal("rest", broke.Reason)
+	s.Equal("rested", broke.Reason, "the word the statuses it ended are told")
 	s.Nil(broke.Save)
 	s.Require().Len(broke.Removed, 1)
 	s.Equal(encounter.MemberID(heroID), broke.Removed[0].Address.MemberID)

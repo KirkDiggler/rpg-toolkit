@@ -27,11 +27,6 @@ import (
 // A concentration save is told on its check or its break, not on
 // [Output.Saved] as well ([courier.recordSave]).
 
-// concentrationEndedRest is the legacy word for a hold a rest ended: the
-// reason the old cast maintenance's rest ending carries (spells/maintenance.go,
-// "rest").
-const concentrationEndedRest = "rest"
-
 // concentrationWords are the legacy words for why a hold ended, by the
 // statuses' reason: what `concentrating` ends with, and, when it is ended
 // through its link, what ended the link ([concentrationBreakWord]).
@@ -42,9 +37,11 @@ var concentrationWords = map[generic.Value]string{
 	status.ReasonRecast:        conditions.ConcentrationEndedRecast,
 	status.ReasonExpired:       conditions.ConcentrationEndedDuration,
 	status.ReasonFightEnded:    conditions.ConcentrationEndedCombatEnd,
-	status.ReasonRested:        concentrationEndedRest,
-	status.ReasonMembersEmpty:  conditions.ConcentrationEndedSpellEnded,
-	status.ReasonDeparted:      DepartedReason,
+	// A rest's break is told "rested", the word the statuses it ends are
+	// told: one word for one thing (the legacy maintenance said "rest").
+	status.ReasonRested:       string(status.ReasonRested),
+	status.ReasonMembersEmpty: conditions.ConcentrationEndedSpellEnded,
+	status.ReasonDeparted:     DepartedReason,
 }
 
 // concentrationBreakWord is the legacy word for why the hold gone ended. A
