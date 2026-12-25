@@ -9,20 +9,18 @@ package session_test
 // plain, and the option's own answer rows arriving as a typed beat.
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -71,7 +69,7 @@ func (s *SpeakWorldSuite) front(rolls []int) *session.Manager {
 	if driver == nil {
 		driver = session.Pass{}
 	}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: roller, TurnDriver: driver,
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
@@ -98,16 +96,17 @@ func (s *SpeakWorldSuite) front(rolls []int) *session.Manager {
 		s.authored(&goblin)
 	}
 	sc.Monsters = []dungeonspec.MonsterPlacement{goblin}
-	// The scene's own conditions (a Guidance die already held) are written
+	// The scene's own statuses (a Guidance die already held) are written
 	// AFTER the launch: the launch's first-admission long rest ends them.
-	conditionsBefore := append([]json.RawMessage(nil), s.sheet.Conditions...)
+	statusesBefore := slices.Clone(s.sheet.Statuses)
 	launchScene(s.T(), mgr, sc)
-	if len(conditionsBefore) > 0 {
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
+	if len(statusesBefore) > 0 {
 		stored, err := s.characters.GetCharacter(context.Background(), s.sheet.ID)
 		s.Require().NoError(err)
-		for _, scene := range conditionsBefore {
-			if !slices.ContainsFunc(stored.Conditions, func(held json.RawMessage) bool { return bytes.Equal(held, scene) }) {
-				stored.Conditions = append(stored.Conditions, scene)
+		for _, scene := range statusesBefore {
+			if !slices.ContainsFunc(stored.Statuses, func(held status.Data) bool { return held.ID == scene.ID }) {
+				stored.Statuses = append(stored.Statuses, scene)
 			}
 		}
 		s.Require().NoError(s.characters.SaveCharacter(context.Background(), stored))
@@ -494,17 +493,7 @@ func (s *SpeakWorldSuite) TestAFrozenFreeRoamPanelBlocksTheSpeakRowRatherThanDro
 // check machine poses instead of settling.
 func guidedTalker(id string) *character.Data {
 	sheet := talkingFighter(id)
-	condition, err := conditions.NewGuidedCondition(conditions.NewGuidedConditionInput{
-		MemberID: id, SourceID: "cleric-1", SourceRef: refs.Spells.Guidance(),
-	})
-	if err != nil {
-		panic(err)
-	}
-	raw, err := condition.ToJSON()
-	if err != nil {
-		panic(err)
-	}
-	sheet.Conditions = append(sheet.Conditions, raw)
+	sheet.Statuses = append(sheet.Statuses, offeredDie("guided")...)
 
 	return sheet
 }
@@ -664,7 +653,7 @@ func (s *SpeakWorldSuite) TestASubjectInNoFactionHasNoStance() {
 // whom the party declared itself hostile to and the goblins said nothing about.
 func (s *SpeakWorldSuite) frontWithBandit() *session.Manager {
 	s.characters = newFakeCharacters(s.sheet)
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &sequenceDice{rolls: []int{10, 10, 10, 10}},
 		TurnDriver: session.Pass{},
 		Sessions:   s.sessions, Encounters: s.encounters,
@@ -696,6 +685,7 @@ func (s *SpeakWorldSuite) frontWithBandit() *session.Manager {
 		Monsters: []dungeonspec.MonsterPlacement{goblin, bandit},
 	}
 	launchScene(s.T(), mgr, sc)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	return mgr
 }
