@@ -225,26 +225,28 @@ func (s *CastStatusTestSuite) TestAHolderHandedInAndNamedNotHandedInIsRefused() 
 
 	out, err := LongRest(s.ctx, &LongRestInput{
 		Character: party[2].Character, Others: party[:2], Game: s.scenes.game,
-		NotHandedIn: []HolderNotHandedIn{{ID: allyID, Reason: NotHandedInUnreadable}},
+		NotHandedIn: []HolderNotHandedIn{{ID: allyID, Reason: NotHandedInNoSheet}},
 	})
 	s.Require().ErrorIs(err, ErrBadParticipant)
 	s.NotErrorIs(err, ErrHolderNotHandedIn)
 	s.ErrorContains(err, allyID)
 	s.Nil(out)
 
-	_, err = LongRest(s.ctx, &LongRestInput{
-		Character: party[2].Character, Others: party[:2], Game: s.scenes.game,
-		NotHandedIn: []HolderNotHandedIn{{ID: "nobody", Reason: "lost"}},
-	})
-	s.Require().ErrorIs(err, ErrBadParticipant, "a reason that is neither")
+	for _, reason := range []NotHandedInReason{"lost", "unreadable"} {
+		_, err = LongRest(s.ctx, &LongRestInput{
+			Character: party[2].Character, Others: party[:2], Game: s.scenes.game,
+			NotHandedIn: []HolderNotHandedIn{{ID: "nobody", Reason: reason}},
+		})
+		s.Require().ErrorIs(err, ErrBadParticipant, "%q is no reason a host has", reason)
+	}
 }
 
-// TestALapseWhoseGiverIsUnreadableEndsAndIsTold: at a boundary the hero's
-// counted status lapses while its giver's sheet will not read. Named
-// unreadable, the status ends and the drop is told; not named, the
-// boundary is refused naming the giver.
-func (s *BoundaryStatusesTestSuite) TestALapseWhoseGiverIsUnreadableEndsAndIsTold() {
-	const giver = "unreadable-cleric"
+// TestALapseWhoseGiverHasNoSheetEndsAndIsTold: at a boundary the hero's
+// counted status lapses while its giver has no sheet. Named no_sheet, the
+// status ends and the drop is told; not named, the boundary is refused
+// naming the giver.
+func (s *BoundaryStatusesTestSuite) TestALapseWhoseGiverHasNoSheetEndsAndIsTold() {
+	const giver = "sheetless-cleric"
 	hero := s.scenes.member(heroID, status.Data{ID: "lapsing", Link: "a", With: map[string]any{status.GiverHole: giver}})
 	lapse := &BoundaryInput{Lapses: []Lapse{{Member: heroID, ApplicationID: "a", CountName: "spell"}}}
 
@@ -252,11 +254,11 @@ func (s *BoundaryStatusesTestSuite) TestALapseWhoseGiverIsUnreadableEndsAndIsTol
 	s.Require().ErrorIs(err, ErrHolderNotHandedIn)
 	s.ErrorContains(err, giver)
 
-	s.scenes.notHandedIn = []HolderNotHandedIn{{ID: giver, Reason: NotHandedInUnreadable}}
+	s.scenes.notHandedIn = []HolderNotHandedIn{{ID: giver, Reason: NotHandedInNoSheet}}
 	out, err := s.cross(lapse, hero)
 	s.Require().NoError(err)
 	s.Equal([][3]string{{heroID, ref("lapsing"), "expired"}}, boundaryEnded(out))
-	s.Equal([]ReachDrop{{Holder: heroID, Giver: giver, Link: "a", Status: "lapsing", Reason: NotHandedInUnreadable}},
+	s.Equal([]ReachDrop{{Holder: heroID, Giver: giver, Link: "a", Status: "lapsing", Reason: NotHandedInNoSheet}},
 		out.ReachDropped)
 }
 
@@ -284,11 +286,11 @@ func (s *CourierTestSuite) TestAGivingWhoseGiverIsAbsentIsRefused() {
 	s.Equal("L", missing.Link)
 	s.Equal("bound", missing.Status)
 
-	s.notHandedIn = []HolderNotHandedIn{{ID: "far-cleric", Reason: NotHandedInUnreadable}}
+	s.notHandedIn = []HolderNotHandedIn{{ID: "far-cleric", Reason: NotHandedInNoSheet}}
 	out, err := s.resolve(&courierProbe{at: doused(heroID)}, hero())
 	s.Require().NoError(err)
 	s.Equal("L", links(statusesOf(out, heroID))["bound"], "it lands")
-	s.Equal([]ReachDrop{{Holder: heroID, Giver: "far-cleric", Link: "L", Status: "bound", Reason: NotHandedInUnreadable}},
+	s.Equal([]ReachDrop{{Holder: heroID, Giver: "far-cleric", Link: "L", Status: "bound", Reason: NotHandedInNoSheet}},
 		out.ReachDropped)
 }
 
@@ -368,13 +370,13 @@ func (s *PlacesTestSuite) TestASaveThatLetsTheFogGoWithThePlaceNamedNotHandedInI
 	out, err := RollSave(s.ctx, &SaveRollInput{
 		Character: s.member(courierClericID, append(cleric, status.Data{ID: "letgo"})...).Character,
 		Others:    s.others(), Game: s.game, Ability: abilities.CON, Roller: &facesRoller{faces: []int{10}},
-		NotHandedIn: []HolderNotHandedIn{{ID: "fog-1", Reason: NotHandedInUnreadable}},
+		NotHandedIn: []HolderNotHandedIn{{ID: "fog-1", Reason: NotHandedInNoSheet}},
 	})
 	s.Require().NoError(err)
 	s.Require().Len(out.ReachDropped, 1)
 	s.Equal("fog-1", out.ReachDropped[0].Holder)
 	s.Equal(courierClericID, out.ReachDropped[0].Giver)
-	s.Equal(NotHandedInUnreadable, out.ReachDropped[0].Reason)
+	s.Equal(NotHandedInNoSheet, out.ReachDropped[0].Reason)
 }
 
 // TestADeathSaveThatEndsAHoldWithATargetWithoutASheetIsTold: the cleric

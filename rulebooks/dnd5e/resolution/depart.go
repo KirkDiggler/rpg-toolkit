@@ -46,8 +46,8 @@ type DepartInput struct {
 	Places []Place
 
 	// NotHandedIn are holders the host affirms it cannot hand in, each with
-	// why ([HolderNotHandedIn]): a member with no sheet, or one whose sheet
-	// will not read. Each counts as holding nothing: a hold reaching it ends
+	// why ([HolderNotHandedIn]): a member with no sheet. Each counts as
+	// holding nothing: a hold reaching it ends
 	// over the rest, and a receiver whose giver it is ends without telling
 	// the giver; every reach let go of because of one is told in
 	// ReachDropped ([Input.NotHandedIn]). A reached holder (or a giver to tell) neither handed in

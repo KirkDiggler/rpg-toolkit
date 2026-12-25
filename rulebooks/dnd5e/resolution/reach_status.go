@@ -54,16 +54,13 @@ func (e *HolderNotHandedInError) Error() string {
 // Is matches [ErrHolderNotHandedIn].
 func (e *HolderNotHandedInError) Is(target error) bool { return target == ErrHolderNotHandedIn }
 
-// NotHandedInReason is why the host cannot hand a holder in.
+// NotHandedInReason is why the host cannot hand a holder in. The one
+// reason is [NotHandedInNoSheet]; a second is added when a host has one.
 type NotHandedInReason string
 
-const (
-	// NotHandedInNoSheet is a member with no sheet: it holds nothing.
-	NotHandedInNoSheet NotHandedInReason = "no_sheet"
-	// NotHandedInUnreadable is a member whose sheet will not read: what it
-	// holds cannot be told, and the call goes on without it.
-	NotHandedInUnreadable NotHandedInReason = "unreadable"
-)
+// NotHandedInNoSheet is a member with no sheet (a seated monster the host
+// keeps no sheet for): it holds nothing.
+const NotHandedInNoSheet NotHandedInReason = "no_sheet"
 
 // HolderNotHandedIn is a holder the host affirms it cannot hand in, and
 // why. The courier counts it as holding nothing: a hold reaching it ends
@@ -92,14 +89,14 @@ type ReachDrop struct {
 // takeNotHandedIn sets the call's holders that were not handed in.
 //
 // Errors: [ErrBadParticipant] for an empty id, an id named twice, a reason
-// that is neither [NotHandedInNoSheet] nor [NotHandedInUnreadable], and an
+// that is not [NotHandedInNoSheet], and an
 // id that was also handed in (a participant or a place): it cannot be both.
 func (c *courier) takeNotHandedIn(missing []HolderNotHandedIn) error {
 	for _, m := range missing {
 		switch {
 		case m.ID == "":
 			return fmt.Errorf("%w: a holder not handed in has no id", ErrBadParticipant)
-		case m.Reason != NotHandedInNoSheet && m.Reason != NotHandedInUnreadable:
+		case m.Reason != NotHandedInNoSheet:
 			return fmt.Errorf("%w: %q is not handed in for no known reason (%q)", ErrBadParticipant, m.ID, m.Reason)
 		case slices.Contains(c.cast.order, m.ID) || c.isPlace(m.ID):
 			return fmt.Errorf("%w: %q is handed in and named as not handed in", ErrBadParticipant, m.ID)
