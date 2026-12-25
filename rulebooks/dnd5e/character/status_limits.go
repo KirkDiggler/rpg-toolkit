@@ -28,6 +28,16 @@ func (c *Character) ReadStatusesIn(g *status.Game) {
 	c.statusGame = g
 }
 
+// gameOfStatuses is the game the host gave the sheet
+// ([Character.ReadStatusesIn]), or the rulebook's when it gave none: where
+// a thing's given status is found by id.
+func (c *Character) gameOfStatuses() *status.Game {
+	if c.statusGame == nil {
+		return status.RulebookGame()
+	}
+	return c.statusGame
+}
+
 // StatusLimits is every limit this sheet's statuses put on it, read over
 // the game the host gave it ([Character.ReadStatusesIn]) or the rulebook's.
 // Each read loads every held status, so a caller asking several limits at

@@ -56,11 +56,11 @@ func describeFor(t *testing.T, ref core.Ref, params string, pools map[coreResour
 	return d
 }
 
-// Test 1: which status. A description that gives its user a rulebook status
-// names it; one that gives none, or gives it to another, does not.
+// Test 1: which status. A description that gives its user a status names
+// it; one that gives none, or gives it to another, does not.
 func TestStatusOnUserNamesTheStatusADescriptionPutsOnItsUser(t *testing.T) {
 	rage := rageDescription(t)
-	id, ok := rage.RulebookStatusOnUser()
+	id, ok := rage.StatusOnUser()
 	assert.True(t, ok)
 	assert.Equal(t, "raging", id)
 
@@ -72,7 +72,7 @@ func TestStatusOnUserNamesTheStatusADescriptionPutsOnItsUser(t *testing.T) {
 		"a status put on another": {Effect: &actions.EffectProfile{To: actions.EffectTarget("another"),
 			Status: &actions.StatusGiving{ID: "raging"}}},
 	} {
-		_, ok := d.RulebookStatusOnUser()
+		_, ok := d.StatusOnUser()
 		assert.False(t, ok, name)
 	}
 }

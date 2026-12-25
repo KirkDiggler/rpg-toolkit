@@ -4,7 +4,6 @@
 package features
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -82,16 +81,15 @@ type RefuseHeldStatusesInput struct {
 // gives its user a status (its Effect, to itself) while the user already
 // holds that status: refused when the status's own again says a second
 // giving is refused ([status.Game.RefusesGiving]), in the status's words. A
-// thing's own status (its giving carries Defined) says its again in its own
-// block: when the game does not have it, the block is read as the one
-// entry on a world's list beside the rulebook. A
+// thing's status is a world status, so the game must be the one the user
+// plays, with the world's list. A
 // description that gives its user no status, a user who does not hold it,
 // and a status whose second giving is a giving, are not refused. The
 // refusal is CodeConflictingState and its whole text is the reason
 // ("already raging").
 //
-// Errors: a nil input or Definition (CodeNil); a thing's block that does
-// not compile, or a status neither the game nor the thing defines
+// Errors: a nil input or Definition (CodeNil); a world status that does
+// not compile, or a status the game does not have
 // (CodeInvalidArgument: not knowing is not "not refused"); the refusal
 // above.
 func RefuseHeldStatuses(in *RefuseHeldStatusesInput) error {
@@ -108,15 +106,6 @@ func RefuseHeldStatuses(in *RefuseHeldStatusesInput) error {
 	game := in.Game
 	if game == nil {
 		game = status.RulebookGame()
-	}
-	if !effect.Status.Rulebook() && !game.Has(effect.Status.ID) {
-		// The thing's block is a world entry the game was not handed: read
-		// it as the rulebook's game with that one entry on its list.
-		var err error
-		game, err = status.RulebookGame().WithWorld(map[string]json.RawMessage{effect.Status.ID: effect.Status.Defined})
-		if err != nil {
-			return rpgerr.WrapWithCode(err, rpgerr.CodeInvalidArgument, fmt.Sprintf("cannot tell whether a second giving of %q is refused", effect.Status.ID))
-		}
 	}
 	return refusedGiving(game, in.Statuses, effect.Status.ID)
 }

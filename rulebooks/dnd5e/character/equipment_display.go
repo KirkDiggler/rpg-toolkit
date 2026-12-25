@@ -14,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/equipment"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -328,7 +329,7 @@ func (c *Character) ownedItemRows() []EquippedItemView {
 			Name:     item.Description.Name,
 			Kind:     itemKindOf(item),
 			SlotKeys: slices.Clone(item.Description.Slots),
-			StatLine: ownedItemStatLine(item),
+			StatLine: ownedItemStatLine(item, c.gameOfStatuses()),
 			Quantity: 1,
 			Custom:   true,
 		})
@@ -339,10 +340,10 @@ func (c *Character) ownedItemRows() []EquippedItemView {
 // ownedItemStatLine is what an item lets its holder use, then its counts:
 // "Second Wind · 1 of 1 charges". An ability the rulebook cannot describe is
 // named by the item instead.
-func ownedItemStatLine(item magicitems.Data) string {
+func ownedItemStatLine(item magicitems.Data, statuses *status.Game) string {
 	var parts []string
 	for _, name := range slices.Sorted(maps.Keys(item.Description.Grants)) {
-		definition, err := itemDefinition(item, name)
+		definition, err := itemDefinition(item, name, statuses)
 		if err != nil {
 			parts = append(parts, item.Description.Name)
 			continue

@@ -14,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/kits"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // CompileInput is one item as an author wrote it.
@@ -22,6 +23,10 @@ type CompileInput struct {
 	ID string
 	// Authored is the item's block as JSON, exactly the author's words.
 	Authored json.RawMessage
+	// Statuses is the game the item is used in: a `give` in its `lets`
+	// names a status of it by id ([kits.CompileInput].Statuses). Required
+	// when the item gives a status; unused otherwise.
+	Statuses *status.Game
 }
 
 // CompileOutput is the description the engine runs.
@@ -96,9 +101,10 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 		return &CompileOutput{Description: d}, nil
 	}
 	compiled, err := kits.Compile(&kits.CompileInput{
-		Holder:  itemHolder(in.ID),
-		Charges: top[wordCharges],
-		Lets:    top[wordLets],
+		Holder:   itemHolder(in.ID),
+		Charges:  top[wordCharges],
+		Lets:     top[wordLets],
+		Statuses: in.Statuses,
 	})
 	if err != nil {
 		return nil, err

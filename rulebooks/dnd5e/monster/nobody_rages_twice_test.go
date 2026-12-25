@@ -35,7 +35,6 @@ func ragingCreature(t *testing.T) *monster.Monster {
 
 	granted, err := creature.GrantedAbility(&monster.GrantedAbilityInput{Grant: "rage"})
 	require.NoError(t, err, "not raging: the description")
-	require.Nil(t, granted.Definition.Effect.Condition, "Rage gives no condition")
 	giving := granted.Definition.Effect.Status
 	require.NotNil(t, giving)
 	out, err := status.RulebookGame().Give(&status.GiveInput{ID: giving.ID, With: giving.With})

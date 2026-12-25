@@ -132,7 +132,6 @@ func (s *HelpAbilityTestSuite) TestActivate_AppliesHelpedConditionToAlly() {
 
 	s.Require().NotNil(gives)
 	s.Equal(actions.EffectOther, gives.To, "the status lands on the ally, not the helper")
-	s.Nil(gives.Condition, "it gives no condition")
 	s.Require().NotNil(gives.Status)
 	s.Equal("helped", gives.Status.ID)
 }
@@ -263,7 +262,6 @@ func (s *HideAbilityTestSuite) TestActivate_Success() {
 
 	s.Require().NotNil(gives, "a successful Hide gives hidden")
 	s.Equal(actions.EffectSelf, gives.To)
-	s.Nil(gives.Condition, "it gives no condition")
 	s.Require().NotNil(gives.Status)
 	s.Equal("hidden", gives.Status.ID)
 }

@@ -147,7 +147,6 @@ func (s *DisengageAbilityTestSuite) TestActivate_AppliesDisengagingCondition_OAS
 	s.Require().NoError(err)
 	s.Require().NotNil(gives)
 	s.Equal(actions.EffectSelf, gives.To)
-	s.Nil(gives.Condition, "it gives no condition")
 	s.Require().NotNil(gives.Status)
 	s.Equal("disengaging", gives.Status.ID)
 }

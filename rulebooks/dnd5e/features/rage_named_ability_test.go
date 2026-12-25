@@ -69,7 +69,6 @@ func TestRageDescribedWithANumber(t *testing.T) {
 	assert.Equal(t, pools, d.Cost.Pools)
 	assert.Empty(t, d.Cost.GrantSlots)
 	assert.Equal(t, actions.EffectSelf, d.Effect.To)
-	assert.Nil(t, d.Effect.Condition, "Rage gives no condition")
 	require.NotNil(t, d.Effect.Status)
 	assert.Equal(t, "raging", d.Effect.Status.ID)
 	assert.Equal(t, map[string]any{"damage_bonus": 2}, d.Effect.Status.With)
@@ -93,9 +92,8 @@ func TestRageDescribedByBarbarianLevel(t *testing.T) {
 	d, err := describeRageFor(t, `{"damage_bonus": "barbarian level"}`, nil)
 	require.NoError(t, err)
 	assert.Nil(t, d.Effect.Status)
-	assert.Nil(t, d.Effect.Condition)
 	assert.Equal(t, newRageForTest("rage-feature").Description(), d.Description)
-	assert.ErrorContains(t, d.Validate(), "it has none of them")
+	assert.ErrorContains(t, d.Validate(), "it has neither")
 }
 
 // Test 4: the check refuses.

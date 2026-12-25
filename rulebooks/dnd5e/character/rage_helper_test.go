@@ -35,7 +35,6 @@ func useRageFromItsDescription(_ context.Context, t *testing.T, c *Character, _ 
 	}
 	require.True(t, ok, "the sheet carries Rage's description")
 	require.NotNil(t, definition.Effect, "the description says what Rage puts on its user")
-	require.Nil(t, definition.Effect.Condition, "Rage gives no condition")
 	given := giveStatus(t, definition.Effect.Status)
 	var ledger combat.Ledger = c
 	if !c.InCombat() {

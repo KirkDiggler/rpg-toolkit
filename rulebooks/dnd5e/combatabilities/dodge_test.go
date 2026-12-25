@@ -140,7 +140,6 @@ func (s *DodgeAbilityTestSuite) TestActivate_PublishesDodgingCondition() {
 	s.Require().NoError(err)
 	s.Require().NotNil(gives, "a landed Dodge gives its status")
 	s.Equal(actions.EffectSelf, gives.To)
-	s.Nil(gives.Condition, "it gives no condition")
 	s.Require().NotNil(gives.Status)
 	s.Equal("dodging", gives.Status.ID)
 }

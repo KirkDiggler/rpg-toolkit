@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -17,9 +16,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
 )
-
-// startsOverTonicBlock is the tonic whose status says a second giving starts over.
-var startsOverTonicBlock = strings.Replace(tonicBlock, `"again":"refused"`, `"again":"starts over"`, 1)
 
 // statusKeys is the reader every again below is read with: the keys of the
 // status as the definition's effect is written, not of the block inside it.
@@ -35,28 +31,29 @@ func statusKeys(t *testing.T, def *actions.Definition) map[string]json.RawMessag
 }
 
 // Test 5: a tonic's effect carries no again of its own: its status says it in
-// its own block (rpg-project#1932), whichever of the words it is.
-func TestATonicsStatusSaysItsAgainInItsOwnBlock(t *testing.T) {
-	startsOver := statusDefinition(t, packOwner(t, events.NewEventBus(), effectItem(t, "tonic-1", startsOverTonicBlock)), "tonic-1")
+// the game (rpg-project#1932), whichever of the words it is, and the giving
+// is the same either way.
+func TestATonicsStatusSaysItsAgainInTheGame(t *testing.T) {
+	startsOver := statusDefinition(t, bullsOwner(t, tonicBlock, "starts over"), "tonic-1")
 	keys := statusKeys(t, startsOver)
 	assert.Contains(t, keys, "rounds", "the reader shows the status's keys")
 	assert.NotContains(t, keys, "again", "the giving does not say it")
-	assert.Contains(t, string(startsOver.Effect.Status.Defined), `"again":"starts over"`)
 
-	refused := statusDefinition(t, packOwner(t, events.NewEventBus(), effectItem(t, "tonic-1", tonicBlock)), "tonic-1")
+	refused := statusDefinition(t, bullsOwner(t, tonicBlock, "refused"), "tonic-1")
 	assert.NotContains(t, statusKeys(t, refused), "again")
-	assert.Contains(t, string(refused.Effect.Status.Defined), `"again":"refused"`)
+	assert.Equal(t, startsOver.Effect, refused.Effect, "what a second giving does is the game's, not the giving's")
 }
 
 // Test 6: saved and loaded, the definition after equals the one before.
 func TestTheStartsOverTonicIsOfferedTheSameAfterTheLoad(t *testing.T) {
-	c := packOwner(t, events.NewEventBus(), effectItem(t, "tonic-1", startsOverTonicBlock))
+	c := bullsOwner(t, tonicBlock, "starts over")
 	before := statusDefinition(t, c, "tonic-1")
 
 	saved, err := c.ToData()
 	require.NoError(t, err)
 	loaded, err := LoadFromData(context.Background(), saved, events.NewEventBus())
 	require.NoError(t, err)
+	loaded.ReadStatusesIn(bullsGame(t, "starts over"))
 	_, err = loaded.StartTurn(context.Background(), &StartTurnInput{TurnNumber: 1, Speed: 30})
 	require.NoError(t, err)
 	assert.Equal(t, before, statusDefinition(t, loaded, "tonic-1"))

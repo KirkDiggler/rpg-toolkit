@@ -4,7 +4,6 @@
 package features
 
 import (
-	"bytes"
 	"encoding/json"
 	jsonv2 "encoding/json/v2"
 	"fmt"
@@ -27,15 +26,13 @@ type StatusUntil struct {
 
 // StatusParameters are the values a given status takes: what an author writes
 // in place beside `status` and the action the giving costs. The status is
-// carried whole, so a sheet that keeps the thing keeps the status inside it.
+// named by its id in the game, never carried: the game's statuses hold it.
 // Each of Until and Action is left out when empty.
 type StatusParameters struct {
-	// ID is the status's id.
+	// ID is the status's id in the game.
 	ID string `json:"id"`
 	// Until is how long the giving lasts; nil is until the status ends itself.
 	Until *StatusUntil `json:"until,omitempty"`
-	// Defined is the status's whole block in the words of the status table.
-	Defined json.RawMessage `json:"defined"`
 	// Action is "bonus" or "main"; empty is no action.
 	Action string `json:"action,omitempty"`
 }
@@ -53,7 +50,7 @@ var statusAbility = namedAbility{
 	// be free without end.
 	counted: true,
 	check: func(raw json.RawMessage) error {
-		_, _, err := decodeStatusParameters(raw)
+		_, err := decodeStatusParameters(raw)
 		return err
 	},
 	describe: describeStatus,
@@ -61,10 +58,11 @@ var statusAbility = namedAbility{
 
 // GiveStatusInput is a status as an author wrote it beside `give`.
 type GiveStatusInput struct {
-	// ID is the value of `status`, the status's id.
+	// ID is the value of `status`, the status's id in the game.
 	ID string
-	// Defined is the value of `defined`: the status's block.
-	Defined json.RawMessage
+	// Statuses is the game the thing is given in, whose statuses must have
+	// ID. Required.
+	Statuses *status.Game
 	// Rounds is the value of `until.rounds`; 0 when the author wrote no `until`.
 	Rounds int
 	// Action is "bonus", "main" or empty.
@@ -80,20 +78,43 @@ type GiveStatusOutput struct {
 }
 
 // GiveStatus turns the words an author wrote beside `status` into the values
-// of the status ability. The block is compiled by the status compiler, the same
-// one a line's status goes through; its own sentence is passed on. A refusal
-// starts with the word it is about, "`give.defined` ..." or "`give.until` ...",
-// so a caller puts the entry in front.
+// of the status ability. The status is the game's, named by id: the game
+// must have it, and a thing's giving must be able to give it, so a status
+// with a hole a thing's giving cannot fill (anything beyond who gives it,
+// what it came from and its link: raging's "damage_bonus", inspired's
+// "die") is refused, in the game's own sentence naming the hole. A rulebook
+// status counts its own rounds, and a status that holds nothing has no time
+// to last, so `until` beside either is refused. A refusal
+// starts with the word it is about, "`give.status` ..." or "`give.until`
+// ...", so a caller puts the entry in front.
 func GiveStatus(in *GiveStatusInput) (*GiveStatusOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("giving a status requires input")
 	}
-	params := StatusParameters{ID: in.ID, Defined: bytes.TrimSpace(in.Defined), Action: in.Action}
+	if in.Statuses == nil {
+		return nil, fmt.Errorf("`give.status` is %q and no game was given to find it in", in.ID)
+	}
+	params := StatusParameters{ID: in.ID, Action: in.Action}
 	if in.Rounds != 0 {
 		params.Until = &StatusUntil{Rounds: in.Rounds}
 	}
-	if _, err := compileGiven(params); err != nil {
+	if err := checkGiven(params); err != nil {
 		return nil, err
+	}
+	if !in.Statuses.Has(in.ID) {
+		return nil, fmt.Errorf("`give.status` is %q, which is not a status of the game: it names the rulebook's or one of the site's `statuses:`", in.ID)
+	}
+	if params.Until != nil && status.RulebookGame().Has(in.ID) {
+		return nil, fmt.Errorf("`give.until` is written beside %q, a rulebook status, which counts its own rounds: remove `until`", in.ID)
+	}
+	given, err := in.Statuses.Give(&status.GiveInput{ID: in.ID, With: map[string]any{
+		status.GiverHole: "thing", status.LinkHole: "thing",
+	}})
+	if err != nil {
+		return nil, fmt.Errorf("`give.status` is %q, which a thing cannot give: a thing's giving fills only who gives it and its link (%v)", in.ID, err)
+	}
+	if params.Until != nil && given.Status.Fleeting {
+		return nil, fmt.Errorf("`give.until` is written beside %q, which holds nothing, so it has no time to last: remove `until`", in.ID)
 	}
 	raw, err := json.Marshal(params)
 	if err != nil {
@@ -102,61 +123,52 @@ func GiveStatus(in *GiveStatusInput) (*GiveStatusOutput, error) {
 	return &GiveStatusOutput{Ability: *refs.Actions.Status(), Parameters: raw}, nil
 }
 
-// compileGiven judges what a given status carries: the rounds, the block and
-// then the block with its rounds, each refusal naming the word it is about.
-func compileGiven(p StatusParameters) (*status.CompileStatusOutput, error) {
+// checkGiven judges what a given status carries without a game: an id the
+// rules can name and rounds within bounds, each refusal naming its word.
+func checkGiven(p StatusParameters) error {
+	if err := status.CheckID(p.ID); err != nil {
+		return fmt.Errorf("`give.status` is %q: %w", p.ID, err)
+	}
 	if p.Until != nil && (p.Until.Rounds < status.UntilRoundsMin || p.Until.Rounds > status.UntilRoundsMax) {
-		return nil, fmt.Errorf("`give.until.rounds` is %d; it is a whole number from %d to %d",
+		return fmt.Errorf("`give.until.rounds` is %d; it is a whole number from %d to %d",
 			p.Until.Rounds, status.UntilRoundsMin, status.UntilRoundsMax)
 	}
-	compiled, err := status.CompileStatus(&status.CompileInput{ID: p.ID, Status: p.Defined})
-	if err != nil {
-		return nil, fmt.Errorf("`give.defined` for %q: %w", p.ID, err)
-	}
-	if p.Until == nil {
-		return compiled, nil
-	}
-	timed, err := status.CompileStatus(&status.CompileInput{ID: p.ID, Status: p.Defined, Until: &status.Until{Rounds: p.Until.Rounds}})
-	if err != nil {
-		return nil, fmt.Errorf("`give.until` for %q: %w", p.ID, err)
-	}
-	return timed, nil
+	return nil
 }
 
-func decodeStatusParameters(raw json.RawMessage) (StatusParameters, *status.CompileStatusOutput, error) {
+func decodeStatusParameters(raw json.RawMessage) (StatusParameters, error) {
 	var params StatusParameters
 	if len(raw) == 0 {
-		return params, nil, fmt.Errorf("status requires parameters, for example {\"id\": \"bulls-strength\", \"defined\": {...}}")
+		return params, fmt.Errorf("status requires parameters, for example {\"id\": \"bulls-strength\"}")
 	}
 	if err := jsonv2.Unmarshal(raw, &params, jsonv2.RejectUnknownMembers(true)); err != nil {
-		return params, nil, fmt.Errorf("status parameters: %w", err)
+		return params, fmt.Errorf("status parameters: %w", err)
 	}
 	switch params.Action {
 	case "", HealActionBonus, HealActionMain:
 	default:
-		return params, nil, fmt.Errorf("status action %q is one of %s, %s", params.Action, HealActionBonus, HealActionMain)
+		return params, fmt.Errorf("status action %q is one of %s, %s", params.Action, HealActionBonus, HealActionMain)
 	}
-	compiled, err := compileGiven(params)
-	if err != nil {
-		return params, nil, fmt.Errorf("status parameters: %w", err)
+	if err := checkGiven(params); err != nil {
+		return params, fmt.Errorf("status parameters: %w", err)
 	}
-	return params, compiled, nil
+	return params, nil
 }
 
-// statusWords says what a status changes the way the status table says it: the
-// said rows of its changes, or, for a status that changes nothing (it holds
-// nothing), of what it does when given; and for how long, when it is given
-// for rounds.
-func statusWords(p StatusParameters) (string, error) {
-	said, err := status.Say(&status.SayInput{ID: p.ID, Status: p.Defined})
-	if err != nil {
-		return "", err
-	}
+// statusWords says what a status changes the way the status table says it:
+// the said rows of its changes, or, for a status that changes nothing (it
+// holds nothing), of what it does when given; a rulebook status, which has no
+// author's rows, by its detail; and for how long, when it is given for
+// rounds.
+func statusWords(said *status.SayOutput, p StatusParameters) string {
 	rows := saidRows(said, "changes[")
 	if len(rows) == 0 {
 		rows = saidRows(said, "when_given[")
 	}
 	text := strings.Join(rows, "; ")
+	if len(said.Parts) == 0 {
+		text = said.Sentence
+	}
 	switch {
 	case p.Until == nil:
 	case p.Until.Rounds == 1:
@@ -164,7 +176,7 @@ func statusWords(p StatusParameters) (string, error) {
 	default:
 		text += fmt.Sprintf(", for %d rounds", p.Until.Rounds)
 	}
-	return text, nil
+	return text
 }
 
 // saidRows is the text of each said part under prefix, in order.
@@ -179,13 +191,16 @@ func saidRows(said *status.SayOutput, prefix string) []string {
 }
 
 func describeStatus(in *describeInput) (*actions.Definition, error) {
-	params, compiled, err := decodeStatusParameters(in.parameters)
+	params, err := decodeStatusParameters(in.parameters)
 	if err != nil {
 		return nil, err
 	}
-	words, err := statusWords(params)
+	if in.statuses == nil {
+		return nil, fmt.Errorf("status %q: describing a status a thing gives needs the game it is given in", params.ID)
+	}
+	said, err := in.statuses.SayGiven(params.ID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("status parameters: %w", err)
 	}
 	var rounds int
 	if params.Until != nil {
@@ -193,11 +208,11 @@ func describeStatus(in *describeInput) (*actions.Definition, error) {
 	}
 	return &actions.Definition{
 		Ref:         *refs.Actions.Status(),
-		Name:        compiled.Name,
-		Description: words,
+		Name:        said.Name,
+		Description: statusWords(said, params),
 		Cost:        giveSpend(params.Action, in),
 		Effect: &actions.EffectProfile{To: actions.EffectSelf, Status: &actions.StatusGiving{
-			ID: params.ID, Defined: bytes.Clone(params.Defined), Rounds: rounds,
+			ID: params.ID, Rounds: rounds,
 		}},
 	}, nil
 }

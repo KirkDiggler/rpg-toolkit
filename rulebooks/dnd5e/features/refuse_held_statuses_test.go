@@ -57,22 +57,33 @@ func (s *RefuseHeldStatusesSuite) TestARulebookStatusThatIsNotRefusedIsNotRefuse
 	s.NoError(RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: d, Statuses: []status.Data{{ID: "dodging"}}}))
 }
 
-// thingGiving is a thing's own status, its again written as again.
-func thingGiving(again string) actions.StatusGiving {
-	return actions.StatusGiving{ID: "bulls-strength", Defined: json.RawMessage(
-		`{"name":"Bull's strength","changes":[{"advantage":"checks","when":{"ability":"strength"}}],"maintenance":[{"ends_on":"rest"}],"again":"` + again + `"}`)}
+// bullsGame is the rulebook with a thing's status on the world's list, its
+// again written as again.
+func bullsGame(s *RefuseHeldStatusesSuite, again string) *status.Game {
+	game, err := status.RulebookGame().WithWorld(map[string]json.RawMessage{"bulls-strength": json.RawMessage(
+		`{"name":"Bull's strength","changes":[{"advantage":"checks","when":{"ability":"strength"}}],"maintenance":[{"ends_on":"rest"}],"again":"` + again + `"}`)})
+	s.Require().NoError(err)
+	return game
 }
 
-func (s *RefuseHeldStatusesSuite) TestAThingsStatusSaysItsOwnAgain() {
+func (s *RefuseHeldStatusesSuite) TestAThingsStatusSaysItsOwnAgainInTheGame() {
 	held := []status.Data{{ID: "bulls-strength"}}
-	err := RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: givingTo(actions.EffectSelf, thingGiving("refused")), Statuses: held})
+	d := givingTo(actions.EffectSelf, actions.StatusGiving{ID: "bulls-strength"})
+	err := RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: d, Statuses: held, Game: bullsGame(s, "refused")})
 	s.Require().Error(err)
 	s.Equal(rpgerr.CodeConflictingState, rpgerr.GetCode(err))
 	s.Equal("already holding Bull's strength", err.Error())
 
 	for _, again := range []string{"starts over", "stacks", "one applies"} {
-		s.NoError(RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: givingTo(actions.EffectSelf, thingGiving(again)), Statuses: held}), again)
+		s.NoError(RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: d, Statuses: held, Game: bullsGame(s, again)}), again)
 	}
+}
+
+func (s *RefuseHeldStatusesSuite) TestAThingsStatusTheGameDoesNotHaveCannotBeAnswered() {
+	d := givingTo(actions.EffectSelf, actions.StatusGiving{ID: "bulls-strength"})
+	err := RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: d, Statuses: []status.Data{{ID: "bulls-strength"}}})
+	s.Require().Error(err, "not knowing is not \"not refused\"")
+	s.Equal(rpgerr.CodeInvalidArgument, rpgerr.GetCode(err))
 }
 
 func (s *RefuseHeldStatusesSuite) TestAWorldStatusInTheGameSaysItsOwnAgain() {

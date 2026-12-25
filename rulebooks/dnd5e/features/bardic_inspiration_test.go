@@ -56,7 +56,6 @@ func (s *BardicInspirationTestSuite) TestGrantSpendsAUseAndPublishesTheDie() {
 	s.Equal(2, owner.resources[resources.Inspiration], "one use spent")
 	s.Require().NotNil(gives)
 	s.Equal(actions.EffectOther, gives.To, "the die lands on the ally")
-	s.Nil(gives.Condition, "it gives no condition")
 	s.Require().NotNil(gives.Status)
 	s.Equal("inspired", gives.Status.ID)
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ownUsesCloak is an item written the way a creature's stat block will be: no
@@ -108,8 +109,8 @@ func TestTheSheetNamesAnEntrysOwnPoolByItsAbilityAndItem(t *testing.T) {
 	c := wornOwnUses(t, `["short rest"]`)
 	item := cloakOf(c, "wind-cloak")
 
-	assert.Equal(t, "Second Wind · Wind cloak", itemPoolName(item, "second-wind"))
-	assert.Equal(t, "Second Wind · 1 of 1 second-wind", ownedItemStatLine(item))
+	assert.Equal(t, "Second Wind · Wind cloak", itemPoolName(item, "second-wind", status.RulebookGame()))
+	assert.Equal(t, "Second Wind · 1 of 1 second-wind", ownedItemStatLine(item, status.RulebookGame()))
 	rows := c.wornItemResources()
 	require.Len(t, rows, 1)
 	assert.Equal(t, ResourceView{Key: ItemPoolKey("wind-cloak", "second-wind"), Name: "Second Wind · Wind cloak", Current: 1, Maximum: 1}, rows[0])

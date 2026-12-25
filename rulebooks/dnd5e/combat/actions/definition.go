@@ -50,24 +50,12 @@ func (d Definition) OnlyItsPrice() bool {
 		d.Cost != nil && len(d.Cost.GrantSlots) > 0
 }
 
-// StatusOnUser returns the status this description puts on its user, and
-// whether it puts one: its effect lands on its user and is a status. Whoever
-// asks "does she already hold it" asks here for which status, so that is
-// stated once.
-func (d Definition) StatusOnUser() (core.Ref, bool) {
-	if d.Effect == nil || d.Effect.To != EffectSelf || d.Effect.Condition == nil {
-		return core.Ref{}, false
-	}
-	return d.Effect.Condition.Ref, true
-}
-
-// RulebookStatusOnUser returns the id of the rulebook status this description
-// gives its user, and whether it gives one: its effect lands on its user and
-// is a status named by id alone ([StatusGiving.Rulebook]). An author's status
-// is not one: what its second giving does is its own Again. Whoever asks "does
-// she already hold it" asks here for which status, so that is stated once.
-func (d Definition) RulebookStatusOnUser() (string, bool) {
-	if d.Effect == nil || d.Effect.To != EffectSelf || d.Effect.Status == nil || !d.Effect.Status.Rulebook() {
+// StatusOnUser returns the id of the status this description gives its user,
+// and whether it gives one: its effect lands on its user and is a status.
+// Whoever asks "does she already hold it" asks here for which status, so that
+// is stated once.
+func (d Definition) StatusOnUser() (string, bool) {
+	if d.Effect == nil || d.Effect.To != EffectSelf || d.Effect.Status == nil {
 		return "", false
 	}
 	return d.Effect.Status.ID, true

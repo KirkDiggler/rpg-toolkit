@@ -75,7 +75,6 @@ func (s *RecklessAttackTestSuite) TestActivate_PublishesConditionAppliedEvent() 
 
 	s.Require().NotNil(gives)
 	s.Equal(actions.EffectSelf, gives.To)
-	s.Nil(gives.Condition, "it gives no condition")
 	s.Require().NotNil(gives.Status)
 	s.Equal("reckless_attack", gives.Status.ID)
 }

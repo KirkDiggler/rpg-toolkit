@@ -760,6 +760,9 @@ func (p CastProfile) validateOptions() error {
 		if err := p.Concentrating.validate(); err != nil {
 			return fmt.Errorf("cast concentrating is invalid: %w", err)
 		}
+		if p.Concentrating.Rounds != 0 {
+			return fmt.Errorf("cast concentrating is invalid: it lasts as long as the spell is kept up, so rounds is left out")
+		}
 	}
 	if p.Lasting != nil {
 		if err := p.Lasting.validate(); err != nil {

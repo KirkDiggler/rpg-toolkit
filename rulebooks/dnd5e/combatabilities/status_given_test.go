@@ -29,7 +29,6 @@ func (s *AbilitiesGiveStatusesSuite) give(ability actions.GivesStatus, to action
 	s.Require().NoError(effect.Validate())
 	s.Equal(to, effect.To)
 	s.Require().NotNil(effect.Status)
-	s.Require().True(effect.Status.Rulebook())
 	out, err := status.RulebookGame().Give(&status.GiveInput{
 		ID: effect.Status.ID, With: map[string]any{status.GiverHole: "hero-1"},
 	})

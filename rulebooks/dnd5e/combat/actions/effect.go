@@ -16,20 +16,19 @@ type EffectTarget string
 
 const (
 	// EffectSelf is the one who uses the action. What lands on that user is a
-	// heal, a condition or a status.
+	// heal or a status.
 	EffectSelf EffectTarget = "self"
 	// EffectOther is one creature other than the user, named when the action
 	// is used: Bardic Inspiration's ally. Only a status lands on another; a
-	// heal and a condition land on the user alone.
+	// heal lands on the user alone.
 	EffectOther EffectTarget = "other"
 )
 
 // EffectProfile is the body of an action that does something to its user
 // without a weapon and without a spell: what a description of an ability that
 // is neither an attack nor a cast says it does. It does exactly one thing: a
-// heal (Healing), a condition of the rules by ref (Condition), or a status an
-// author defined that stays on its user (Status). Nothing here runs any of
-// them.
+// heal (Healing) or a status the game has, by its id (Status). Nothing here
+// runs either.
 type EffectProfile struct {
 	// To is whom it lands on: EffectSelf, the one who uses it, or, for a
 	// status only, EffectOther, a creature other than the user named at use.
@@ -37,55 +36,34 @@ type EffectProfile struct {
 	// Healing is an immediate hit point consequence, the declaration a
 	// healing spell carries. One of the two things an effect can do.
 	Healing *healing.Declaration `json:"healing,omitempty"`
-	// Condition is a named status put on the user: built from its ref and
-	// values where it is run, never here. Rage is the first: the raging
-	// condition, with its bonus read from the barbarian's level.
-	Condition *ConditionApplication `json:"condition,omitempty"`
-	// Status is a status given to whom To names and held until it ends: one
-	// of the rulebook's own by its id (status.Rulebook), or one an author
-	// defined, which carries its own block. It describes the giving and does
-	// not make it: the one who runs the effect gives it from the game's
-	// statuses. A rulebook status may stand beside Condition, the old
-	// condition it replaces, on the user: both are given until the
-	// condition goes (the root flip).
+	// Status is a status given to whom To names and held until it ends, by
+	// its id in the game: the rulebook's own (status.Rulebook) or a world
+	// status on the game's list. It describes the giving and does not make
+	// it: the one who runs the effect gives it from the game's statuses.
 	Status *StatusGiving `json:"status,omitempty"`
 }
 
-// StatusGiving is the third thing an effect can do: give a status, for a time
-// or until the status ends itself. It is one of two:
-//
-//   - a rulebook status, by its id alone (Defined left out), with the numbers
-//     and words its holes need in With: raging's "damage_bonus", inspired's
-//     "die". The game's statuses hold its definition, its rounds and what a
-//     second giving does, so Rounds is left out; a giving the
-//     game cannot fill is refused when it is given (status.Game.Give);
-//   - a status an author defined, which carries its whole block in Defined
-//     (its again among its words), with Rounds from the author's until.
+// StatusGiving is the other thing an effect can do: give a status, for a
+// time or until the status ends itself. It names the status by its id alone,
+// with the numbers and words its holes need in With (raging's
+// "damage_bonus", inspired's "die"): the game's statuses hold its
+// definition and what a second giving does, and a giving the game cannot
+// fill is refused when it is given (status.Game.Give).
 type StatusGiving struct {
-	// ID is the status's id: a rulebook status's bare id ("raging"), or the
-	// id an author's definition is held under.
+	// ID is the status's id in the game: a rulebook status's ("raging") or
+	// a world status's ("bulls-strength").
 	ID string `json:"id"`
-	// Defined is the status's whole block as the author wrote it, in the words
-	// of the status table; whoever gives the status compiles it. Left out for
-	// a rulebook status.
-	Defined json.RawMessage `json:"defined,omitempty"`
 	// With fills the status's holes by name, without the "$": the numbers and
 	// words known when the action is described. What only the giving knows
 	// (the giver, the link) is filled by whoever gives it. Left out when the
 	// status has no hole the description can fill.
 	With map[string]any `json:"with,omitempty"`
-	// Rounds is how many rounds this giving lasts; left out when the status
-	// ends only as it states itself, and always for a rulebook status. What
-	// a second giving does is the status's own again: a rulebook status's
-	// in the game, an author's in Defined (status.Game.AgainOf,
-	// status.Game.RefusesGiving); the giving does not say it.
+	// Rounds is how many rounds this giving lasts, the author's `until`
+	// on a thing's giving; left out when the status ends only as it states
+	// itself. What a second giving does is the status's own again in the
+	// game (status.Game.AgainOf, status.Game.RefusesGiving); the giving
+	// does not say it.
 	Rounds int `json:"rounds,omitempty"`
-}
-
-// Rulebook reports whether this giving names a rulebook status by id: it
-// carries no definition of its own.
-func (g StatusGiving) Rulebook() bool {
-	return len(bytes.TrimSpace(g.Defined)) == 0
 }
 
 // UnmarshalJSON reads a giving and keeps its With's whole numbers whole: a
@@ -157,7 +135,6 @@ type GivesStatus interface {
 
 // Clone returns a copy that shares no byte, map or list with the original.
 func (g StatusGiving) Clone() StatusGiving {
-	g.Defined = bytes.Clone(g.Defined)
 	g.With = cloneWith(g.With)
 	return g
 }
@@ -192,55 +169,27 @@ func cloneWithValue(v any) any {
 }
 
 // Validate reports whether the effect lands on someone this version knows and
-// does exactly one valid thing: a heal or a condition on its user, or a status
-// on its user or on another. A status names an id; a rulebook status (no
-// Defined) carries no rounds and no again of its own, and a With names no
-// empty hole. Whether the game has the id and can fill it is asked when the
-// status is given, not here.
+// does exactly one valid thing: a heal on its user, or a status on its user
+// or on another. A status names an id, its rounds are left out or at least
+// 1, and its With names no empty hole. Whether the game has the id and can
+// fill it is asked when the status is given, not here.
 func (p EffectProfile) Validate() error {
 	if p.To != EffectSelf && p.To != EffectOther {
 		return fmt.Errorf("effect target %q is unknown; the targets are %q and %q", p.To, EffectSelf, EffectOther)
 	}
-	kinds := 0
-	for _, present := range []bool{p.Healing != nil, p.Condition != nil, p.Status != nil} {
-		if present {
-			kinds++
-		}
-	}
-	// A rulebook status given beside the condition it replaces is one thing
-	// said both ways, until the condition goes (the root flip, M5). An
-	// author's status beside a condition is two things.
-	beside := p.Condition != nil && p.Status != nil && p.Healing == nil && p.Status.Rulebook()
 	switch {
-	case kinds == 0:
-		return fmt.Errorf("effect must do exactly one thing: a heal, a condition or a status, and it has none of them")
-	case kinds > 1 && !beside:
-		return fmt.Errorf("effect must do exactly one thing: a heal, a condition or a status, and it has more than one of them")
-	}
-	if p.Status != nil {
-		if err := p.Status.validate(); err != nil || !beside {
-			return err
-		}
+	case p.Healing == nil && p.Status == nil:
+		return fmt.Errorf("effect must do exactly one thing: a heal or a status, and it has neither")
+	case p.Healing != nil && p.Status != nil:
+		return fmt.Errorf("effect must do exactly one thing: a heal or a status, and it has both")
+	case p.Status != nil:
+		return p.Status.validate()
 	}
 	if p.To != EffectSelf {
-		return fmt.Errorf("effect target %q is for a status only; a heal or a condition lands on %q", p.To, EffectSelf)
+		return fmt.Errorf("effect target %q is for a status only; a heal lands on %q", p.To, EffectSelf)
 	}
-	if p.Healing != nil {
-		if err := p.Healing.Validate(); err != nil {
-			return fmt.Errorf("effect healing is invalid: %w", err)
-		}
-		return nil
-	}
-	// The status lands on the user, so there is no one to save and no one
-	// else to bind into it.
-	if p.Condition.Save != nil {
-		return fmt.Errorf("effect status is invalid: an effect on its user is not saved against")
-	}
-	if p.Condition.CounterpartKey != "" {
-		return fmt.Errorf("effect status is invalid: an effect on its user names no counterpart")
-	}
-	if err := p.Condition.Validate(); err != nil {
-		return fmt.Errorf("effect status is invalid: %w", err)
+	if err := p.Healing.Validate(); err != nil {
+		return fmt.Errorf("effect healing is invalid: %w", err)
 	}
 	return nil
 }
@@ -252,11 +201,6 @@ func (g StatusGiving) validate() error {
 	}
 	if g.Rounds < 0 {
 		return fmt.Errorf("effect status %q is invalid: rounds is %d; it is left out or at least 1", g.ID, g.Rounds)
-	}
-	if g.Rulebook() {
-		if g.Rounds != 0 {
-			return fmt.Errorf("effect status %q is invalid: it carries no definition, so it names a rulebook status, which counts its own rounds: rounds is left out", g.ID)
-		}
 	}
 	for name := range g.With {
 		if name == "" {
@@ -273,10 +217,6 @@ func (p EffectProfile) Clone() EffectProfile {
 	if p.Healing != nil {
 		declaration := p.Healing.Clone()
 		clone.Healing = &declaration
-	}
-	if p.Condition != nil {
-		condition := p.Condition.Clone()
-		clone.Condition = &condition
 	}
 	if p.Status != nil {
 		status := p.Status.Clone()

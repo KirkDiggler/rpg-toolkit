@@ -33,7 +33,6 @@ func TestAStatBlockLetsItsCreatureRage(t *testing.T) {
 	assert.True(t, ability.Payable)
 	assert.Equal(t, 1, ability.Definition.Cost.Pools[monster.PoolKey("rage")])
 	assert.Equal(t, map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1}, ability.Definition.Cost.Slots)
-	assert.Nil(t, ability.Definition.Effect.Condition, "Rage gives no condition")
 	require.NotNil(t, ability.Definition.Effect.Status)
 	assert.Equal(t, "raging", ability.Definition.Effect.Status.ID)
 	assert.Equal(t, map[string]any{"damage_bonus": 2}, ability.Definition.Effect.Status.With)

@@ -850,7 +850,6 @@ func (s *CastContentSuite) TestFogCloudDeclaresPersistentSightWithoutRecipientsO
 	s.Equal(20, d.Cast.Area.Footprint.SizeFeet)
 	s.Require().NotNil(d.Cast.Area.Place, "the cloud is a place")
 	s.Equal(status.FogCloudID, d.Cast.Area.Place.Status.ID)
-	s.True(d.Cast.Area.Place.Status.Rulebook())
 	s.Equal(actions.PlaceAnchorPoint, d.Cast.Area.Place.Anchor)
 	s.Equal("In Fog", d.Cast.Area.Place.Told)
 	s.Require().NotNil(d.Cast.Concentrating, "the caster concentrates under the cast's link")

@@ -32,7 +32,6 @@ func useRageFromItsDescription(
 		return status.Data{}, err
 	}
 	require.NotNil(t, definition.Effect, "the description says what Rage puts on its user")
-	require.Nil(t, definition.Effect.Condition, "Rage gives no condition")
 	require.NotNil(t, definition.Effect.Status)
 	out, err := status.RulebookGame().Give(&status.GiveInput{ID: definition.Effect.Status.ID, With: definition.Effect.Status.With})
 	require.NoError(t, err)

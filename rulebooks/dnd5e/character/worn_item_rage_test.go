@@ -47,7 +47,6 @@ func TestAWornItemLetsItsWearerRage(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Rage", granted.Definition.Name)
 	assert.Equal(t, 1, granted.Definition.Cost.Pools[ItemPoolKey("rage-cloak", "charges")])
-	assert.Nil(t, granted.Definition.Effect.Condition, "Rage gives no condition")
 	require.NotNil(t, granted.Definition.Effect.Status)
 	assert.Equal(t, "raging", granted.Definition.Effect.Status.ID)
 	assert.Equal(t, map[string]any{"damage_bonus": 2}, granted.Definition.Effect.Status.With)

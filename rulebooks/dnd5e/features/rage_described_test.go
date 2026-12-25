@@ -61,7 +61,6 @@ func (s *RageDescribedSuite) TestABarbariansDescription() {
 	s.Require().NotNil(definition.Effect)
 	s.Equal(actions.EffectSelf, definition.Effect.To)
 	s.Nil(definition.Effect.Healing, "rage heals nobody")
-	s.Nil(definition.Effect.Condition, "Rage gives no condition")
 	s.Require().NotNil(definition.Effect.Status)
 	s.Equal("raging", definition.Effect.Status.ID)
 	s.Equal(map[string]any{"damage_bonus": 2}, definition.Effect.Status.With,

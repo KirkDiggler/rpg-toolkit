@@ -17,6 +17,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // HitPointView is the immutable projection of the character's hit points.
@@ -458,7 +459,7 @@ func (c *Character) wornItemResources() []ResourceView {
 		for _, pool := range slices.Sorted(maps.Keys(item.Description.Pools)) {
 			out = append(out, ResourceView{
 				Key:     ItemPoolKey(item.ID, pool),
-				Name:    itemPoolName(item, pool),
+				Name:    itemPoolName(item, pool, c.gameOfStatuses()),
 				Current: item.Left[pool],
 				Maximum: item.Description.Pools[pool].Maximum,
 			})
@@ -468,7 +469,7 @@ func (c *Character) wornItemResources() []ResourceView {
 }
 
 // itemPoolName names a pool by what it pays for when that is one grant.
-func itemPoolName(item magicitems.Data, pool string) string {
+func itemPoolName(item magicitems.Data, pool string, statuses *status.Game) string {
 	var paid []string
 	for name, grant := range item.Description.Grants {
 		if grant.Pool == pool {
@@ -478,7 +479,7 @@ func itemPoolName(item magicitems.Data, pool string) string {
 	if len(paid) != 1 {
 		return item.Description.Name
 	}
-	definition, err := itemDefinition(item, paid[0])
+	definition, err := itemDefinition(item, paid[0], statuses)
 	if err != nil {
 		return item.Description.Name
 	}

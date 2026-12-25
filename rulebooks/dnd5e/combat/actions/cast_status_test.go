@@ -213,23 +213,3 @@ func (s *CastStatusSuite) TestAStatusEffectRoundTripsWithNoRef() {
 	s.Equal("commanded", restored.Effects[0].Status.ID)
 	s.Equal("flee", restored.Effects[0].WithByOption["flee"]["word"])
 }
-
-func (s *CastStatusSuite) TestARulebookStatusStandsBesideItsConditionOnTheUser() {
-	effect := actions.EffectProfile{
-		To:        actions.EffectSelf,
-		Condition: &actions.ConditionApplication{Ref: core.Ref{Module: "dnd5e", Type: "conditions", ID: "raging"}},
-		Status:    &actions.StatusGiving{ID: "raging", With: map[string]any{"damage_bonus": 2}},
-	}
-	s.Require().NoError(effect.Validate())
-
-	effect.Status.Rounds = 10
-	err := effect.Validate()
-	s.Require().Error(err, "the status beside is still judged")
-	s.Contains(err.Error(), "which counts its own rounds")
-
-	effect.Status.Rounds = 0
-	effect.To = actions.EffectOther
-	err = effect.Validate()
-	s.Require().Error(err, "the condition beside still lands only on its user")
-	s.Contains(err.Error(), "is for a status only")
-}

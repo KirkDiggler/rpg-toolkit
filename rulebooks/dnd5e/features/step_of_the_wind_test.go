@@ -225,7 +225,6 @@ func (s *StepOfTheWindTestSuite) TestActivate_DisengageBranch_AppliesDisengaging
 
 	s.Require().NotNil(gives)
 	s.Equal(actions.EffectSelf, gives.To)
-	s.Nil(gives.Condition, "it gives no condition")
 	s.Require().NotNil(gives.Status)
 	s.Equal("disengaging", gives.Status.ID)
 }

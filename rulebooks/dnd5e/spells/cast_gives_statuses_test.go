@@ -44,7 +44,6 @@ func (s *CastGivesStatusesSuite) cast(spell spells.Spell) *actions.CastProfile {
 // set on what it holds, so it is not asked of Give.
 func (s *CastGivesStatusesSuite) give(effect actions.CastEffect, option string) status.Data {
 	s.Require().NotNil(effect.Status, "the effect gives no status")
-	s.Require().True(effect.Status.Rulebook())
 	with := map[string]any{status.GiverHole: "cleric-1"}
 	for name, value := range effect.Status.With {
 		with[name] = value
