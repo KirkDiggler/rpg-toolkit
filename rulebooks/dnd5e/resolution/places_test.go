@@ -428,21 +428,50 @@ func (s *PlacesTestSuite) TestATurnStartInsideDealsHalfOnAPass() {
 	s.Equal(before, s.hp(out, before), "a turn started off the floor is not scorched")
 }
 
-// TestAnOfferOnTheTurnStartSaveIsPassedOver: the hero holds Resistance,
-// which offers its die on her save; at a turn's start nothing can pause,
-// so the offer is passed over and told, and the save rolls as it stands.
-func (s *PlacesTestSuite) TestAnOfferOnTheTurnStartSaveIsPassedOver() {
+// TestAnOfferOnTheTurnStartSaveIsTakenOrPauses: the hero holds
+// Resistance, which offers its die on her save at the floor's turn start.
+// With no chooser the offer an occupant event gave is taken, as for a
+// creature nobody plays: her d4 joins (2 and 1, still a failure) and the
+// die is spent. With a chooser that does not answer, the turn start pauses
+// at the offer; resumed over the paused output's sheets and declined, the
+// save fails as it stands and she takes the dice once.
+func (s *PlacesTestSuite) TestAnOfferOnTheTurnStartSaveIsTakenOrPauses() {
 	places, area := s.floor()
 	before := s.member(heroID).Character.HitPoints
-	roller := &facesRoller{faces: []int{2, 3, 4}}
-	out, err := s.run(s.turnStart(roller), roller, s.placesWorld(floorCentre, area), places,
-		s.party([]status.Data{{ID: "resistance"}}, nil, nil)...)
+	world := s.placesWorld(floorCentre, area)
+	party := func(hero []status.Data) []Participant { return s.party(hero, nil, nil) }
+	resistance := []status.Data{{ID: "resistance"}}
+
+	roller := &facesRoller{faces: []int{2, 1, 3, 4}}
+	out, err := s.run(s.turnStart(roller), roller, world, places, party(resistance)...)
 	s.Require().NoError(err)
-	s.Empty(roller.faces, "no die for the offer")
-	s.Require().Len(out.Passed, 1)
-	s.Equal(heroID, out.Passed[0].Holder)
-	s.Equal("resistance", out.Passed[0].Status)
-	s.Equal(PassedCannotPause, out.Passed[0].Why)
+	s.Nil(out.Posed)
+	s.Empty(roller.faces, "the d4 joined")
+	s.Empty(out.Passed, "nothing is passed over")
+	s.NotContains(links(statusesOf(out, heroID)), "resistance", "the die is spent")
+	s.Equal(before-7, s.hp(out, before))
+
+	roller = &facesRoller{faces: []int{2}}
+	machine, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, heroID)},
+		Roller: roller, Chooser: silentChooser{}})
+	s.Require().NoError(err)
+	out, err = s.run(machine, roller, world, places, party(resistance)...)
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Posed, "the turn start paused at the offer")
+	s.Equal(PauseStatusOffer, out.Posed.Kind)
+	s.Equal(heroID, out.Posed.Ask.Audience)
+	s.Equal(2, out.Posed.Ask.Roll, "the ask shows the save's die")
+	s.Empty(out.Passed)
+	s.Equal(before, s.hp(out, before), "nothing dealt before the answer")
+
+	roller = &facesRoller{faces: []int{3, 4}}
+	resumed, err := Resume(&ResumeInput{Pause: *out.Posed, Answer: Decline(), Roller: roller})
+	s.Require().NoError(err)
+	out, err = s.run(resumed, roller, world, places, party(statusesOf(out, heroID))...)
+	s.Require().NoError(err)
+	s.Require().Nil(out.Posed)
+	s.Empty(roller.faces)
+	s.Contains(links(statusesOf(out, heroID)), "resistance", "declined, the die is kept")
 	s.Equal(before-7, s.hp(out, before))
 }
 

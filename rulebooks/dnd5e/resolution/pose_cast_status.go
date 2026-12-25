@@ -34,9 +34,15 @@ import (
 //   - a target's saving throw: the save is frozen where it stands
 //     ([openTest]) beside the courier, with the damage pools read before
 //     it; the resume carries the save on and goes on from what it settled.
+//   - a target's hurt from the spell's damage (an offer on hurt, a
+//     concentration save asked there): the damage has landed; the target's
+//     outcome so far is frozen beside the courier; the resume carries it
+//     on and lands the rest of the cast on the target, when a failed save
+//     or none leaves any ([castPhaseHurt]).
 //
-// The givings and the damage are heard in hearings that cannot pause
-// ([courier.sealedHear]): an offer made there is passed over ([PassedOffer]). The
+// The givings, and the target step's own dropped_to_zero, are heard in
+// hearings that cannot pause ([courier.sealedHear]): an offer made there is
+// passed over ([PassedOffer]). The
 // targets the cast already reached are in the frozen outcome and are never
 // reached again; the targets after the pause are checked again at the
 // resume. A cast is one told unit, so nothing settles with the pause; a
@@ -66,6 +72,9 @@ const (
 	castPhaseStrike castPhase = "strike"
 	// castPhaseSave is a target's saving throw against the spell.
 	castPhaseSave castPhase = "save"
+	// castPhaseHurt is a target's hearing of hurt from the spell's damage,
+	// the damage landed.
+	castPhaseHurt castPhase = "hurt"
 )
 
 // frozenCastStatus is a cast on the statuses path stopped at an offer: what
@@ -95,6 +104,11 @@ type frozenCastStatus struct {
 	// heal's exclusion, for [castPhaseSave].
 	Pools    []damage.Damage `json:"pools,omitempty"`
 	NoEffect string          `json:"no_effect,omitempty"`
+	// Hurt is the target's outcome so far (its save and the damage
+	// landed), and Deliver whether the cast still lands the rest on it,
+	// for [castPhaseHurt]; NoEffect is read too.
+	Hurt    *CastTargetOutcome `json:"hurt,omitempty"`
+	Deliver bool               `json:"deliver,omitempty"`
 }
 
 // statusFrozen is m as a frozen cast at phase, hearer and index, with the
@@ -130,6 +144,11 @@ func (m *castMachine) statusPose(err error, phase castPhase, hearer string, inde
 	if saving {
 		phase = castPhaseSave
 	}
+	var hurt *castHurtPaused
+	hurting := errors.As(err, &hurt)
+	if hurting {
+		phase = castPhaseHurt
+	}
 	f, err := m.cast.courier.freeze(stop)
 	if err != nil {
 		return nil, err
@@ -140,6 +159,10 @@ func (m *castMachine) statusPose(err error, phase castPhase, hearer string, inde
 	if saving {
 		state.Save, state.Pools, state.NoEffect = save.open, save.pools, save.noEffect
 		ask = askAt(ask, save.open.Test)
+	}
+	if hurting {
+		result := hurt.result
+		state.Hurt, state.Deliver, state.NoEffect = &result, hurt.deliver, hurt.noEffect
 	}
 	frozen, err := writeFrozen(machineCastStatus, PauseStatusOffer, state)
 	if err != nil {
@@ -234,7 +257,7 @@ func resumeCastStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 			return nil, err
 		}
 		resumed.strike = strike
-	case castPhaseSeen, castPhaseTargeted, castPhaseSave:
+	case castPhaseSeen, castPhaseTargeted, castPhaseSave, castPhaseHurt:
 		if err := samePrice(f.Cost, in.Pause.Cost); err != nil {
 			return nil, err
 		}
@@ -246,6 +269,9 @@ func resumeCastStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 		}
 		if f.Phase != castPhaseSeen && f.Index >= len(f.Targets) {
 			return nil, fmt.Errorf("%w: a cast paused at target %d of %d", ErrBadFrozen, f.Index, len(f.Targets))
+		}
+		if f.Phase == castPhaseHurt && (f.Hurt == nil || f.Hurt.TargetID != f.Targets[f.Index]) {
+			return nil, fmt.Errorf("%w: a cast frozen at a target's hurt with no target's outcome", ErrBadFrozen)
 		}
 	default:
 		return nil, fmt.Errorf("%w: a cast paused at %q", ErrBadFrozen, f.Phase)
@@ -294,6 +320,18 @@ func (r *castStatusResumed) Start(ctx context.Context, cast *Participants) (Step
 			}
 		}
 		c := cast.courier
+		if f.Phase == castPhaseHurt {
+			if _, err := c.resume(ctx, f.Courier, r.answer); err != nil {
+				if errors.As(err, new(*courierPaused)) {
+					err = &castHurtPaused{stop: err, result: *f.Hurt, deliver: f.Deliver, noEffect: f.NoEffect}
+				}
+				return m.statusPose(err, f.Phase, f.Hearer, f.Index)
+			}
+			if err := m.statusDelivered(ctx, *f.Hurt, f.Deliver, f.NoEffect); err != nil {
+				return m.statusPose(err, castPhaseTargeted, "", f.Index)
+			}
+			return m.statusTarget(targets, f.Index+1), nil
+		}
 		if f.Phase == castPhaseSave {
 			targetID := m.targets[f.Index].targetID
 			door, err := m.statusSaveDoor(targetID)

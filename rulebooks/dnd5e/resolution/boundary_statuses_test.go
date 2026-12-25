@@ -24,6 +24,9 @@ import (
 //	turnsaver  asks its holder a Con save at the holder's turn end
 //	failsaver  asks its holder a Con save at the holder's turn end; ends on a failure
 //	turnoffer  offers its holder something at the holder's turn end
+//	lapseoffer offers its holder something when a count of its link lapses
+//	reactoffer offers its holder something for a reaction at its turn end
+//	otherwatch says "watched" when another's turn ends
 //	arrived    says "arrived" when relocated, "fight" when a fight starts
 //	runner     ends when the run ends
 //	halvable   its "spell" count is halved by a giving of dispel; halved away
@@ -41,6 +44,10 @@ const boundarySite = `{
     "ends": [{"on": ["save_result"], "when": [{"for": ["hold"], "save": ["failed"]}]}],
     "effects": [{"on": ["turn_end"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "hold"}]}]},
   "turnoffer": {"again": "replace", "effects": [{"on": ["turn_end"], "do": [{"kind": "offer", "to": "holder", "for": "go"}]}]},
+  "reactoffer": {"again": "replace", "effects": [{"on": ["turn_end"], "do": [
+    {"kind": "offer", "to": "holder", "for": "go", "costs": {"turn": {"reaction": 1}}}]}]},
+  "otherwatch": {"again": "replace", "effects": [{"on": ["other_turn_end"], "do": [{"kind": "show", "words": "watched"}]}]},
+  "lapseoffer": {"again": "stack", "effects": [{"on": ["lapsed"], "do": [{"kind": "offer", "to": "holder", "for": "go"}]}]},
   "arrived": {"again": "replace", "effects": [
     {"on": ["relocated"], "do": [{"kind": "show", "words": "arrived"}]},
     {"on": ["fight_start"], "do": [{"kind": "show", "words": "fight"}]}]},

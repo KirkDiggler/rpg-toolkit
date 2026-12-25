@@ -75,14 +75,16 @@ func (m *castMachine) statusPools(targetID string) ([]damage.Damage, error) {
 }
 
 // statusDamage rolls pools and has targetID take them through the courier,
-// halved when a made save met a Half gate, and answers what landed.
+// halved when a made save met a Half gate, and answers what landed and the
+// target's hurt, left for the cast to hear ([castMachine.statusSaved]), or
+// nil when it took nothing.
 //
 // Errors: the roll's; the target step's.
-func (m *castMachine) statusDamage(ctx context.Context, targetID string, pools []damage.Damage, halved bool) (ImposedEffect, error) {
+func (m *castMachine) statusDamage(ctx context.Context, targetID string, pools []damage.Damage, halved bool) (ImposedEffect, *courierEvent, error) {
 	cause := m.statusCause()
 	rolled, err := rollContestDamage(ctx, pools, m.roller, cause, m.spellName)
 	if err != nil {
-		return ImposedEffect{}, err
+		return ImposedEffect{}, nil, err
 	}
 	described := describeDamage(pools)
 	in := targetStepInput{
@@ -90,7 +92,7 @@ func (m *castMachine) statusDamage(ctx context.Context, targetID string, pools [
 			AttackerID: m.casterID, TargetID: targetID, Components: rolled,
 			Frame: contestDamageFrame(m.cast, m.casterID, targetID),
 		}),
-		Cast: m.cast, Cause: cause, Roller: m.roller, Courier: m.cast.courier,
+		Cast: m.cast, Cause: cause, Roller: m.roller, Courier: m.cast.courier, LeaveHurt: true,
 	}
 	if halved {
 		described += " (halved)"
@@ -98,14 +100,14 @@ func (m *castMachine) statusDamage(ctx context.Context, targetID string, pools [
 	}
 	received, err := m.cast.courier.takeBlow(ctx, &in)
 	if err != nil {
-		return ImposedEffect{}, err
+		return ImposedEffect{}, nil, err
 	}
 	return ImposedEffect{
 		Kind: ImposedDamage, Ref: cloneCoreRef(cause.EffectRef), Description: described, RecipientID: targetID,
 		Amount: received.Applied.TotalDamage, Requested: received.Requested,
 		Before: received.Applied.PreviousHP, After: received.Applied.CurrentHP,
 		Components: received.Trace, Calculation: received.Calculation,
-	}, nil
+	}, received.Hurt, nil
 }
 
 // statusHealing is the cast's heal of targetID.

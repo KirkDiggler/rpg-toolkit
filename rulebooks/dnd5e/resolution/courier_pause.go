@@ -117,8 +117,9 @@ type frozenCourier struct {
 type PassedReason string
 
 // PassedCannotPause is an offer met inside a hearing that cannot pause
-// (a turn boundary, a damage hearing, a departure …) that no chooser
-// answered at once: it could not be asked there.
+// (a giving's given, a link's ending, dropped_to_zero, a status's own
+// damage, standing up, a rest, a departure) that no chooser answered at
+// once: it could not be asked there.
 const PassedCannotPause PassedReason = "could not be asked here"
 
 // PassedOffer is a status's offer that was never put, so the call is not

@@ -369,7 +369,8 @@ func (c *courier) rollDice(ctx context.Context, notation string, doubled bool) (
 //  4. The trace must explain the number ([ErrBadAction] otherwise); the
 //     sheet applies it.
 //  5. The target hears hurt once, when it took any: here, or by its door
-//     when the door hears it ([targetStepInput.HearHurt]).
+//     when the door hears it ([targetStepInput.HearHurt],
+//     [targetStepInput.LeaveHurt]).
 //
 // The hearings here cannot pause: an offer made on dropped_to_zero, or on
 // hurt heard here, that no chooser answers is passed over ([PassedOffer]).
@@ -455,7 +456,7 @@ func (c *courier) takeBlow(ctx context.Context, in *targetStepInput) (receivedDa
 			return receivedDamage{}, err
 		}
 		hurt := courierEvent{Holder: targetID, Event: e, Parts: parts}
-		if in.HearHurt != nil {
+		if in.HearHurt != nil || in.LeaveHurt {
 			received.Hurt = &hurt
 			return received, nil
 		}

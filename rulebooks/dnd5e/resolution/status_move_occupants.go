@@ -111,26 +111,6 @@ func (c *courier) occupantEvent(place string, subject generic.Subject, occupant 
 		Event: generic.Event{Subject: subject, Facts: facts, Numbers: statusHolderNumbers(c.cast, place)}}
 }
 
-// hearOccupantTurnStart raises OccupantTurnStart at each place whose
-// subject starts its turn in, sealed: an offer is passed over.
-//
-// Errors: whatever hearing returns.
-func hearOccupantTurnStart(ctx context.Context, c *courier, subject string) error {
-	live := liveOf(ctx)
-	if live == nil || len(c.places.order) == 0 {
-		return nil
-	}
-	for _, place := range c.heldPlaces(live.PlacesAt(encounter.MemberID(subject))) {
-		if len(c.heldBy(place)) == 0 {
-			continue
-		}
-		if _, err := c.sealedHear(ctx, c.occupantEvent(place, status.OccupantTurnStart, subject, nil)); err != nil {
-			return fmt.Errorf("place %q: %w", place, err)
-		}
-	}
-	return nil
-}
-
 // occupantChooser answers an offer an occupant event gave: the door's
 // chooser when it has one, and with none the offer is taken, as for a
 // creature nobody plays (decision Q5).

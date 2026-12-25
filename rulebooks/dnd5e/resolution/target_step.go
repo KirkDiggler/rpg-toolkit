@@ -69,6 +69,10 @@ type targetStepInput struct {
 	// Then: a concentration save asked there can stop for an offer. Nil,
 	// hurt is heard inside the target step, which cannot pause.
 	HearHurt func(ctx context.Context, at courierEvent) (Step, error)
+	// LeaveHurt, set, leaves the target's hurt to the door that called the
+	// target step directly ([courier.takeBlow]), on [receivedDamage.Hurt],
+	// to hear in a hearing that can pause: a cast's damage.
+	LeaveHurt bool
 }
 
 // damageHalving is a made save's halving: the cause whose save was made and

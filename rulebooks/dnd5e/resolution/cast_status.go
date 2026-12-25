@@ -475,43 +475,74 @@ func (m *castMachine) statusReach(ctx context.Context, targetID, noEffect string
 // statusSaved is what the cast costs targetID once its save, if it has one,
 // is settled (t, nil for none), in the legacy contest's order: a made save
 // against a Half gate deals half of pools and nothing else; a failed save,
-// or no save, deals pools, then delivers ([castMachine.statusDeliver]).
+// or no save, deals pools, then delivers ([castMachine.statusDelivered]).
+// The target hears hurt from the damage where the cast can pause: an offer
+// nobody answers stops it ([castHurtPaused]), the damage landed.
+//
+// Errors: the damage's; the hearing's; the delivery's.
 func (m *castMachine) statusSaved(ctx context.Context, targetID, noEffect string, pools []damage.Damage, t *pendingTest) error {
 	result := CastTargetOutcome{TargetID: targetID}
+	deliver := true
 	if t != nil {
 		contest := m.statusSaveOf(t)
 		result.Save = contest
-		if contest.Succeeded {
-			if m.profile.Save.OnSuccess == saves.Half && len(pools) > 0 {
-				dealt, err := m.statusDamage(ctx, targetID, pools, true)
-				if err != nil {
-					return err
-				}
-				result.Applied = append(result.Applied, dealt)
-				contest.Imposed = result.Applied
-			}
-			m.outcome.Targets = append(m.outcome.Targets, result)
-			return nil
-		}
-		if len(pools) > 0 {
-			dealt, err := m.statusDamage(ctx, targetID, pools, false)
+		deliver = !contest.Succeeded
+		if len(pools) > 0 && (deliver || m.profile.Save.OnSuccess == saves.Half) {
+			dealt, hurt, err := m.statusDamage(ctx, targetID, pools, !deliver)
 			if err != nil {
 				return err
 			}
 			result.Applied = append(result.Applied, dealt)
+			if hurt != nil {
+				if _, err := m.cast.courier.hear(ctx, *hurt); err != nil {
+					if errors.As(err, new(*courierPaused)) {
+						return &castHurtPaused{stop: err, result: result, deliver: deliver, noEffect: noEffect}
+					}
+					return err
+				}
+			}
 		}
 	}
-	delivered, err := m.statusDeliver(ctx, targetID, noEffect)
-	if err != nil {
-		return err
+	return m.statusDelivered(ctx, result, deliver, noEffect)
+}
+
+// statusDelivered finishes result, the target's outcome so far: when
+// deliver (no save, or a failed one) what the cast lands
+// ([castMachine.statusDeliver]); then the save's imposed, and the target
+// on the cast's outcome.
+//
+// Errors: the delivery's.
+func (m *castMachine) statusDelivered(ctx context.Context, result CastTargetOutcome, deliver bool, noEffect string) error {
+	if deliver {
+		delivered, err := m.statusDeliver(ctx, result.TargetID, noEffect)
+		if err != nil {
+			return err
+		}
+		result.Applied = append(result.Applied, delivered...)
 	}
-	result.Applied = append(result.Applied, delivered...)
 	if result.Save != nil {
 		result.Save.Imposed = result.Applied
 	}
 	m.outcome.Targets = append(m.outcome.Targets, result)
 	return nil
 }
+
+// castHurtPaused is a cast's target stopped at an offer on the hurt its
+// damage dealt: the courier's pause, the target's outcome so far (the
+// save and the damage landed), whether the cast still delivers to it,
+// and a heal's exclusion.
+type castHurtPaused struct {
+	stop     error
+	result   CastTargetOutcome
+	deliver  bool
+	noEffect string
+}
+
+// Error is the courier's pause's.
+func (p *castHurtPaused) Error() string { return p.stop.Error() }
+
+// Unwrap is the courier's pause.
+func (p *castHurtPaused) Unwrap() error { return p.stop }
 
 // statusDeliver is what a cast lands on targetID once nothing stands in
 // its way (no save, or a failed one): the heal, the stabilizing, each
