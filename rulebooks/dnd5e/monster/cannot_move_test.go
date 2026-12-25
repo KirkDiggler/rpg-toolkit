@@ -30,8 +30,8 @@ func (s *monsterHeldRaiseSuite) cannotMove() *status.CannotMoveOutput {
 	return out
 }
 
-// Catches a monster's CannotMove that ignores its held conditions, keeps
-// answering after the hold ends, or loses it on a save and load.
+// Catches a monster's CannotMove that ignores its held conditions, or keeps
+// answering after the hold ends.
 func (s *monsterHeldRaiseSuite) TestAHoldTakesMovingFromTheMonster() {
 	s.False(s.cannotMove().CannotMove, "a monster holding nothing may move")
 	s.hold("application:hold", "Held")
@@ -39,9 +39,6 @@ func (s *monsterHeldRaiseSuite) TestAHoldTakesMovingFromTheMonster() {
 	held := s.cannotMove()
 	s.True(held.CannotMove)
 	s.Equal([]string{"Held"}, held.Sources, "a raise is not a hold")
-
-	s.reload()
-	s.Equal([]string{"Held"}, s.cannotMove().Sources, "the hold is read again from the held condition")
 
 	s.end("application:hold")
 	s.False(s.cannotMove().CannotMove)

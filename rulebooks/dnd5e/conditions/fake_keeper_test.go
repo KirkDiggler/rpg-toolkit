@@ -37,8 +37,7 @@ import (
 // It is not the real keeper and does not pretend to be. `conditions` cannot
 // import `character` (character imports conditions to load them), so the proof
 // that the REAL keepers hold these rows lives in their own packages, and the
-// proof that a real fold drives them end to end lives in monstertraits and in
-// session.
+// proof that a real fold drives them end to end lives in session.
 type fakeSheetKeeper struct {
 	sheet *fakeConditionOwner
 

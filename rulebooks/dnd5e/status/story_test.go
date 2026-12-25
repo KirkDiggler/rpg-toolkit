@@ -908,11 +908,11 @@ func asks(who string) step {
 // seenAs asks a member's sheet how it is seen and says its answer: what its body
 // does (the one that plays, and any waiting behind it) and what is drawn on it,
 // each with the statuses that say so; or that it is seen as nothing. The bench
-// reads the sheet's own answer (Character.SeenAs).
+// reads conditions.SeenAs over the sheet's held conditions.
 func seenAs(who string) step {
 	return func(b *bench) {
 		b.askedSeen = true
-		seen, err := b.sheets[who].SeenAs()
+		seen, err := conditions.SeenAs(&conditions.SeenAsInput{Conditions: b.sheets[who].GetConditions()})
 		require.NoError(b.t, err)
 		last := dndfx.SeenWords
 		b.say(0, "The bench asks %s's sheet how %s is seen.", who, who)

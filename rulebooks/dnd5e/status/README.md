@@ -719,3 +719,6 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   made", `ErrUseConflict`). Identical offers fold, and one status's own
   answers still combine. Which offer the swing takes is the player's pick,
   not the rulebook's.
+- `Character.SeenAs` and `Monster.SeenAs` are gone: nothing above the rules
+  asked a sheet any more. How a status says its holder is seen is
+  `conditions.SeenAs` over held conditions, and a status's own answer.

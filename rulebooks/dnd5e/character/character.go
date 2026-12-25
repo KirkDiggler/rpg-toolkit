@@ -983,16 +983,6 @@ func (c *Character) CannotMove() (*status.CannotMoveOutput, error) {
 	return &status.CannotMoveOutput{CannotMove: out.CannotMove, Sources: out.Sources}, nil
 }
 
-// SeenAs says how the character is seen, from everything it holds: the one thing
-// its body does (the status given last plays; when it ends the earlier one plays
-// again) and everything drawn on it, each once, naming the statuses. It is worked
-// out from the held conditions each time it is asked, and is not recorded.
-//
-// Errors: whatever [conditions.SeenAs] refuses.
-func (c *Character) SeenAs() (*conditions.SeenAsOutput, error) {
-	return conditions.SeenAs(&conditions.SeenAsInput{Conditions: c.conditions})
-}
-
 // CannotAct says whether the character may not act (no action, bonus action or
 // reaction of its own), and the names of the held effects that take acting
 // away. Worked out from this sheet's held conditions each time it is asked,
@@ -1874,30 +1864,6 @@ func (c *Character) onConditionRemoved(
 	}
 
 	return capErr
-}
-
-// ConcentrationView is a detached view of the composed maintenance claim.
-// Held is explicit; malformed or multiple claims are errors, not absence.
-type ConcentrationView struct {
-	Held       bool
-	SourceRef  string
-	SourceName string
-	Owner      dnd5eEvents.ConditionAddress
-	ChildCount int
-}
-
-// Concentration asks the maintenance protocol without asserting a concrete
-// condition type or reconstructing state from persisted JSON.
-func (c *Character) Concentration() (ConcentrationView, error) {
-	out, err := conditions.ConcentrationHeld(&conditions.ConcentrationQueryInput{Conditions: c.conditions})
-	if err != nil {
-		return ConcentrationView{}, err
-	}
-	if !out.Held {
-		return ConcentrationView{}, nil
-	}
-	return ConcentrationView{Held: true, SourceRef: out.Info.SourceRef.String(), SourceName: out.Info.SourceName,
-		Owner: out.Info.Owner, ChildCount: out.Info.ChildCount}, nil
 }
 
 // onConditionStateChanged records that a condition hanging on this sheet

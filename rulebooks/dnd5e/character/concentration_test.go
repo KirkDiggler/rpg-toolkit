@@ -177,29 +177,6 @@ func (s *ConcentrationKeeperSuite) TestStatusViewUsesProviderMaintenanceDescript
 	s.Contains(view.View.Conditions[0].Detail, "2 maintainer turn ends remaining")
 }
 
-func (s *ConcentrationKeeperSuite) TestACharacterHoldingNothingSaysSo() {
-	loaded, err := Load(s.ctx, s.bardData())
-	s.Require().NoError(err)
-	view, err := loaded.Concentration()
-	s.Require().NoError(err)
-	s.False(view.Held)
-}
-
-func (s *ConcentrationKeeperSuite) TestACasterAnswersWhichSpellItIsHolding() {
-	child := dndevents.ConditionAddress{MemberID: "bard-1", ConditionRef: refs.Conditions.TrueStrike().String()}
-	hold, err := currentHoldFixture(holdFixtureInput{Member: "bard-1", Source: refs.Spells.TrueStrike(), Name: conditions.TrueStrikeName, Turns: 2,
-		Members: []conditions.LinkedMemberBinding{{Key: "strike", Address: child, Mode: conditions.LinkAdopted}}})
-	s.Require().NoError(err)
-	loaded, err := Load(s.ctx, s.bardData(hold))
-	s.Require().NoError(err)
-	view, err := loaded.Concentration()
-	s.Require().NoError(err)
-	s.True(view.Held)
-	s.Equal(refs.Spells.TrueStrike().String(), view.SourceRef)
-	s.Equal(conditions.TrueStrikeName, view.SourceName)
-	s.Equal(1, view.ChildCount)
-}
-
 func (s *ConcentrationKeeperSuite) TestAHoldEndedByAFactStripsItsChildren() {
 	for _, reason := range []string{conditions.ConcentrationEndedRecast, conditions.ConcentrationEndedDamage} {
 		s.Run(reason, func() {

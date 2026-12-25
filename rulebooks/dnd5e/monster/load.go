@@ -26,9 +26,7 @@ const (
 	carryConditions conditionPolicy = iota
 
 	// dropConditions ignores them, which is what [LoadFromData] has always
-	// done — its callers pass the same blobs to
-	// monstertraits.LoadMonsterConditions themselves, and carrying them here
-	// too would write every condition back twice.
+	// done.
 	dropConditions
 )
 
@@ -36,16 +34,13 @@ const (
 //
 // Nothing subscribes, nothing is applied; the monster is inert until a
 // [SheetKeeper] puts it on a bus. Unlike [LoadFromData], Load does not throw
-// away the condition blobs it was handed: this package cannot route them to
-// their loaders (monstertraits imports monster, so monster cannot import
-// monstertraits), but it can carry them, and carrying them is what makes
-// Load(d).ToData() the data it was given. monstertraits.AttachMonster is what
-// turns them into behaviour.
+// away the condition blobs it was handed: it carries them, unapplied, and
+// carrying them is what makes Load(d).ToData() the data it was given. Nothing
+// turns them into behaviour; a monster's traits are statuses.
 //
 // Load is strict about those blobs to the extent it can be without a loader:
 // one that is not JSON, or that names no ref for a loader to route on, fails
-// the load and the error names it. Whether the ref resolves to a trait this
-// build knows is monstertraits' answer to give, at attach time.
+// the load and the error names it.
 //
 // Actions are already inert shared definitions. Load validates and clones them
 // directly; no behavior loader or second representation is involved.
@@ -63,20 +58,6 @@ func Load(_ context.Context, d *Data) (*Monster, error) {
 	}
 
 	return loadMonster(d, carryConditions)
-}
-
-// TakeUnappliedConditions returns the condition blobs this monster is carrying
-// that no bus has seen, and clears them from the monster.
-//
-// Draining rather than reading, because ToData serializes both the applied
-// conditions and the unapplied blobs: an attach helper that loaded the blobs
-// into behaviours without clearing them would write the monster back carrying
-// every condition twice.
-func (m *Monster) TakeUnappliedConditions() []json.RawMessage {
-	pending := m.traitData
-	m.traitData = nil
-
-	return pending
 }
 
 // loadMonster builds the sheet both loaders hand back. Everything that reads

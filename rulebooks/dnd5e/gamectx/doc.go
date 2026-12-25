@@ -77,7 +77,7 @@
 // The handle it replaced was events.OwnerAware, and it is gone
 // (rpg-project#319, Phase 6). A condition reaches a bus three ways, and the
 // handle was wired on ONE of them: the load-and-attach path, by
-// character.Attach and monstertraits.AttachMonster. Draft.Finalize reaches
+// character.Attach and the monster attach since deleted. Draft.Finalize reaches
 // the bus through SheetKeeper.subscribeSelf and never enters that loop, and
 // each keeper's own runtime handler — the ordinary "a condition was applied
 // mid-fight" path — calls Apply with no handoff at all. So the handle was

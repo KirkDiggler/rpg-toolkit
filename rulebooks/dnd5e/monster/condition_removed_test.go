@@ -36,9 +36,10 @@ func TestWrongBaneSourceDoesNotRemoveOrDirtyMonster(t *testing.T) {
 	bane, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{Ref: refs.Conditions.Baned().String(), MemberID: "skeleton-1",
 		Origin: &dnd5eEvents.ConditionOrigin{Ref: *refs.Spells.Bane(), EntityID: "bard-a"}, Config: config})
 	require.NoError(t, err)
-	require.NoError(t, m.AddLoadedCondition(bane.Condition))
 	require.NoError(t, m.SheetKeeper().Apply(ctx, bus))
-	require.False(t, m.IsDirty())
+	require.NoError(t, dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(ctx,
+		dnd5eEvents.ConditionAppliedEvent{Target: m, Condition: bane.Condition}))
+	saved := m.ToData()
 
 	for _, sourceID := range []string{"bard-b", ""} {
 		require.NoError(t, dnd5eEvents.ConditionRemovedTopic.On(bus).Publish(ctx,
@@ -46,7 +47,7 @@ func TestWrongBaneSourceDoesNotRemoveOrDirtyMonster(t *testing.T) {
 				MemberID: "skeleton-1", ConditionRef: refs.Conditions.Baned().String(), SourceID: sourceID,
 			}))
 		require.Len(t, m.GetConditions(), 1)
-		require.False(t, m.IsDirty(), "mismatched and empty source identities are exact no-ops")
+		require.Equal(t, saved, m.ToData(), "mismatched and empty source identities are exact no-ops")
 	}
 
 	require.Equal(t, "bard-a", conditions.ConditionAddressOf("skeleton-1", m.GetConditions()[0]).SourceID)

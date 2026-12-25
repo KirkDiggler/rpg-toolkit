@@ -26,7 +26,7 @@ import (
 // 22 types it routes, so no persisted blob can produce a nameless condition to
 // feed it. The check is kept anyway — a load path that trusts another
 // package's test to hold its invariant is exactly the arrangement that let
-// monstertraits' four self-built trait types sit outside that same argument
+// the monster trait loader's four self-built trait types sit outside that same argument
 // until review caught them — and this is the honest test for it: the function,
 // directly, rather than a fixture that cannot exist.
 func TestRequireNameableRefusesAConditionThatCannotNameItself(t *testing.T) {

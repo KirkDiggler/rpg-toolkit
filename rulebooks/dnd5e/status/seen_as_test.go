@@ -97,7 +97,7 @@ func (s *statusSuite) seenGiven(docs ...string) (*world, *conditions.SeenAsOutpu
 		s.Require().NoError(err)
 		s.giveAs(w, compiled, "app-"+string(rune('a'+i)))
 	}
-	seen, err := w.sheets[1].SeenAs()
+	seen, err := conditions.SeenAs(&conditions.SeenAsInput{Conditions: w.sheets[1].GetConditions()})
 	s.Require().NoError(err)
 	return w, seen
 }
@@ -129,7 +129,7 @@ func (s *statusSuite) TestWhenTheLastGivenEndsTheEarlierPlaysAgain() {
 	// Slumped's application ends: its coordinator is removed.
 	s.endApplication(w, "app-b")
 
-	after, err := w.sheets[1].SeenAs()
+	after, err := conditions.SeenAs(&conditions.SeenAsInput{Conditions: w.sheets[1].GetConditions()})
 	s.Require().NoError(err)
 	s.Equal([]conditions.SeenDoing{{Activity: "dnd5e:activities:drunken-sway", Source: "Tipsy"}}, after.Body)
 }
@@ -155,7 +155,7 @@ func (s *statusSuite) TestTheSeenAnswersSurviveASaveAndALoad() {
 	loaded, err := character.Load(s.T().Context(), data)
 	s.Require().NoError(err)
 
-	after, err := loaded.SeenAs()
+	after, err := conditions.SeenAs(&conditions.SeenAsInput{Conditions: loaded.GetConditions()})
 	s.Require().NoError(err)
 	s.Equal(before, after)
 }

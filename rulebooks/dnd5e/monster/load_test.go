@@ -34,9 +34,9 @@ func (s *PureLoadTestSuite) SetupTest() {
 	s.ctx = context.Background()
 }
 
-// immunityBlob is a persisted trait. This package cannot route it to a loader
-// — monstertraits imports this one — so it is carried as the bytes it is,
-// which is exactly what the round trip below is about.
+// immunityBlob is a persisted trait. Nothing routes it to a loader, so it is
+// carried as the bytes it is, which is exactly what the round trip below is
+// about.
 func (s *PureLoadTestSuite) immunityBlob() json.RawMessage {
 	raw, err := json.Marshal(map[string]any{
 		"ref":         refs.MonsterTraits.Immunity(),
@@ -100,10 +100,6 @@ func (s *PureLoadTestSuite) TestRoundTripsByteIdenticalWithNoBus() {
 	s.Require().Equal(s.marshal(data), s.marshal(m.ToData()))
 }
 
-// The legacy path throws the conditions away. Its callers are expected to pass
-// the same blobs to monstertraits.LoadMonsterConditions themselves, and a
-// caller who forgets writes the monster back without them — the trap the
-// carried blobs close.
 func (s *PureLoadTestSuite) TestActionsReturnsDeepClones() {
 	m, err := Load(s.ctx, s.sheet())
 	s.Require().NoError(err)
@@ -165,18 +161,7 @@ func (s *PureLoadTestSuite) TestLoadAppliesNothing() {
 
 	s.Require().Nil(m.bus, "a pure load holds no bus")
 	s.Require().Empty(m.subscriptionIDs, "a pure load subscribes to nothing")
-	s.Require().Empty(m.GetConditions(), "nothing is applied until a trait loader runs")
-}
-
-// The blobs are taken, not read: whoever loads them into behaviour clears them,
-// so ToData cannot write the same condition twice.
-func (s *PureLoadTestSuite) TestTakeUnappliedConditionsDrains() {
-	m, err := Load(s.ctx, s.sheet())
-	s.Require().NoError(err)
-
-	s.Require().Equal([]json.RawMessage{s.immunityBlob()}, m.TakeUnappliedConditions())
-	s.Require().Empty(m.TakeUnappliedConditions())
-	s.Require().Empty(m.ToData().Conditions)
+	s.Require().Empty(m.GetConditions(), "nothing is applied")
 }
 
 // Strict as far as it can be without a loader: a blob that is not JSON fails
@@ -779,12 +764,6 @@ func (c *namelessMonsterCondition) ToJSON() (json.RawMessage, error) {
 // nameless condition reaching the removal path took the whole bus publish down
 // rather than returning an error.
 //
-// The bus is NOT the only way onto this sheet, which review of that phase
-// caught after a first attempt guarded only here: see
-// TestALoadedRefLessConditionIsRefusedAtTheDoor for the load path, which
-// monstertraits drives directly through Monster.AddLoadedCondition and which
-// never touches a bus handler at all.
-//
 // namelessMonsterCondition's ToJSON returns a valid ref, which no longer
 // matters to either keeper — both stopped reading it in Phase 6 — and is kept
 // only so the fake is well-formed in every respect except the one under test.
@@ -797,29 +776,6 @@ func (s *MonsterKeeperTestSuite) TestARefLessConditionIsRefusedAtTheDoor() {
 	s.Require().Error(err, "a condition that cannot name itself must not reach the sheet")
 	s.Require().Empty(s.mon.GetConditions(), "and nothing was admitted")
 	s.Require().False(s.mon.IsDirty(), "a refused application changes nothing to save")
-}
-
-// TestALoadedRefLessConditionIsRefusedAtTheDoor covers the LOAD path, which is
-// the one a first attempt at this door missed.
-//
-// monstertraits calls Monster.AddLoadedCondition directly — from
-// LoadMonsterConditions and from AttachMonster — so a persisted trait reaches
-// the sheet without ever passing a bus handler. Guarding only the handler left
-// this path open while the removal side had already given up its own nil
-// check, which is a worse state than either half alone: a nameless trait would
-// have loaded onto the sheet and then PANICKED the first removal that swept
-// past it.
-//
-// So the door is the sheet's own Add methods, where every path converges,
-// rather than the handler in front of one of them.
-func (s *MonsterKeeperTestSuite) TestALoadedRefLessConditionIsRefusedAtTheDoor() {
-	err := s.mon.AddLoadedCondition(&namelessMonsterCondition{})
-
-	s.Require().Error(err, "a trait that cannot name itself must not reach the sheet")
-	s.Require().Empty(s.mon.GetConditions(), "and nothing was admitted")
-	s.Require().Contains(err.Error(), "namelessMonsterCondition",
-		"the type is the only identification available for something that cannot name itself")
-	s.Require().Contains(err.Error(), s.mon.GetID(), "and the error says whose sheet refused it")
 }
 
 // TestALiveRefLessConditionIsRefusedAtTheDoor is the same door, entered by the

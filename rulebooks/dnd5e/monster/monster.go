@@ -348,16 +348,6 @@ func readHeldConditions(held []dnd5eEvents.ConditionBehavior, stored []json.RawM
 	return read, nil
 }
 
-// SeenAs says how the monster is seen, from everything it holds: the one thing
-// its body does (the status given last plays; when it ends the earlier one plays
-// again) and everything drawn on it, each once, naming the statuses. Worked out
-// from its held conditions each time it is asked; nothing about it is stored.
-//
-// Errors: whatever [conditions.SeenAs] refuses.
-func (m *Monster) SeenAs() (*conditions.SeenAsOutput, error) {
-	return conditions.SeenAs(&conditions.SeenAsInput{Conditions: m.conditions})
-}
-
 // HP returns current hit points
 func (m *Monster) HP() int {
 	return m.hp
@@ -790,23 +780,8 @@ func (m *Monster) AddCondition(condition dnd5eEvents.ConditionBehavior) error {
 	return nil
 }
 
-// AddLoadedCondition records a condition reconstructed from persisted data
-// without marking the unchanged sheet dirty.
-//
-// Refuses a condition that cannot name itself; see [requireNameable].
-func (m *Monster) AddLoadedCondition(condition dnd5eEvents.ConditionBehavior) error {
-	if err := requireNameable(condition, m.id); err != nil {
-		return err
-	}
-
-	m.conditions = append(m.conditions, condition)
-
-	return nil
-}
-
 // requireNameable is THE DOOR: every path that puts a condition on this sheet
-// comes through [Monster.AddCondition] or [Monster.AddLoadedCondition], and
-// both ask this first.
+// comes through [Monster.AddCondition], and it asks this first.
 //
 // [dnd5eEvents.ConditionBehavior.Ref]'s contract is that it returns the same
 // ref its ToJSON embeds, and "must never return nil". A nil one breaks that in
@@ -853,27 +828,11 @@ func (m *Monster) AddStatus(held status.Data) {
 	m.statuses = append(m.statuses, added...)
 }
 
-// AddTraitData adds a raw condition blob to the monster, carried until it is
-// attached. No catalog monster is made with one (a trait is a status, see
-// [Monster.AddStatus]); monstertraits puts back the blobs a failed attach
-// took, and the blobs are serialized to Data.Conditions.
-//
-// [Load] carries persisted condition blobs the same way, and
-// monstertraits.AttachMonster is what turns either into behaviour — see
-// [Monster.TakeUnappliedConditions].
-func (m *Monster) AddTraitData(data json.RawMessage) {
-	m.traitData = append(m.traitData, data)
-}
-
 // LoadFromData creates a Monster from persistent data and wires it to the bus.
 //
 // It is [Load] followed by the monster's own [SheetKeeper], with one
-// difference that is the whole reason both exist: LoadFromData throws away the
-// condition blobs in d, because its callers hand the same blobs to
-// monstertraits.LoadMonsterConditions themselves and carrying them here too
-// would write every condition back twice. Load carries them instead, and
-// monstertraits.AttachMonster is what applies them — so the composed path cannot
-// lose a monster's conditions by forgetting the trait-attachment call.
+// difference: LoadFromData throws away the condition blobs in d, and Load
+// carries them so that its ToData writes back what it read.
 func LoadFromData(ctx context.Context, d *Data, bus events.EventBus) (*Monster, error) {
 	if bus == nil {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "event bus is required")
@@ -1019,18 +978,14 @@ func (m *Monster) onConditionApplied(
 // and now asks the same question this one does, including the refusal below.
 //
 // It asks WITHOUT CHECKING for nil, because nothing nameless is on the sheet:
-// [requireNameable] refuses one at [Monster.AddCondition] and
-// [Monster.AddLoadedCondition], which are the only two ways a condition gets
-// here — the bus handler and both monstertraits load paths all go through
-// them. That matters more than it looks: [core.Ref.String] has a pointer
+// [requireNameable] refuses one at [Monster.AddCondition], the only way a
+// condition gets here — the bus handler goes through it. That matters more than it looks: [core.Ref.String] has a pointer
 // receiver that dereferences its fields unguarded, so a nameless condition
 // reaching this line would PANIC out of a bus publish rather than return an
 // error. The door is what makes the bare call safe.
 //
-// The unapplied trait blobs are deliberately untouched. They are conditions
-// that have not been attached yet — monstertraits.AttachMonster drains them
-// into m.conditions — so a live removal has nothing to say about them, and a
-// removal that arrived before attachment is a shelf that predates this row.
+// The carried condition blobs are deliberately untouched. They were never
+// applied, so a live removal has nothing to say about them.
 //
 // Dirty only when the list actually shrank, for the reason the character's
 // does: a removal event reaches every sheet on the bus, and flagging the ones

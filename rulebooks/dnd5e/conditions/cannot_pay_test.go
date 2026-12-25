@@ -22,7 +22,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -71,11 +70,10 @@ func newSlotWorldWithSenses(t *testing.T, kind string, senses monster.SensesData
 		require.NoError(t, err)
 		w.holder, w.pc = c, c
 	} else {
-		m, err := monstertraits.LoadMonster(ctx, &monster.Data{
+		m, err := monster.LoadFromData(ctx, &monster.Data{
 			ID: kind, Name: "Payer", HitPoints: 10, MaxHitPoints: 10, Wallet: currency.FromCopper(5), Senses: senses,
-		})
+		}, w.bus)
 		require.NoError(t, err)
-		require.NoError(t, monstertraits.AttachMonster(ctx, m, w.bus, nil))
 		w.holder, w.creature = m, m
 	}
 	return w
@@ -170,7 +168,7 @@ func TestCannotActRefusesPaymentWithoutChangingTheSheet(t *testing.T) {
 			held = c
 			snapshot = func() any { return c.GetActionEconomy() }
 		} else {
-			m, err := monstertraits.LoadMonster(ctx, w.creature.ToData())
+			m, err := monster.Load(ctx, w.creature.ToData())
 			require.NoError(t, err)
 			held = m
 			snapshot = func() any { return m.ToData().Economy }

@@ -17,7 +17,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -58,15 +57,6 @@ func (s *monsterHeldRaiseSuite) end(application string) {
 		MemberID: "ogre-1", ConditionRef: refs.Conditions.LinkedEffects().String(), SourceID: application, ApplicationID: application, Reason: "run_ended"}))
 }
 
-// reload saves the monster and loads it onto a fresh bus the way a host does.
-func (s *monsterHeldRaiseSuite) reload() {
-	m, err := monstertraits.LoadMonster(s.ctx, s.m.ToData())
-	s.Require().NoError(err)
-	s.bus = events.NewEventBus()
-	s.Require().NoError(monstertraits.AttachMonster(s.ctx, m, s.bus, nil))
-	s.m = m
-}
-
 func (s *monsterHeldRaiseSuite) heal(amount int) {
 	s.Require().NoError(dnd5eEvents.HealingReceivedTopic.On(s.bus).Publish(s.ctx,
 		dnd5eEvents.HealingReceivedEvent{TargetID: "ogre-1", Amount: amount, Source: "fixture"}))
@@ -101,9 +91,6 @@ func (s *monsterHeldRaiseSuite) TestEndingARaiseCapsCurrentAndKeepsTheBase() {
 	s.raise("application:stew", "3")
 	s.heal(5)
 	s.Require().Equal(25, s.m.HP())
-	s.reload()
-	s.Require().False(s.m.IsDirty(), "a freshly loaded sheet is clean, so the mark below is the removal's")
-
 	s.end("application:stew")
 	s.Equal(22, s.m.GetMaxHitPoints(), "the other raise is still held")
 	s.Equal(22, s.m.HP(), "current is capped at the new maximum")
@@ -111,19 +98,13 @@ func (s *monsterHeldRaiseSuite) TestEndingARaiseCapsCurrentAndKeepsTheBase() {
 	s.Equal(20, s.m.ToData().MaxHitPoints, "the base is unchanged")
 }
 
-// Catches a save that writes the effective maximum as the base, or a load
-// that drops the raise.
-func (s *monsterHeldRaiseSuite) TestSaveAndReloadKeepTheBaseAndTheRaise() {
+// Catches a save that writes the effective maximum as the base.
+func (s *monsterHeldRaiseSuite) TestSaveKeepsTheBase() {
 	s.raise("application:feast", "2")
 	s.heal(2)
 	data := s.m.ToData()
 	s.Equal(20, data.MaxHitPoints, "the stored number is the base")
 	s.Equal(22, data.HitPoints)
-
-	s.reload()
-	s.Equal(22, s.m.GetMaxHitPoints(), "the raise is read again from the held condition")
-	s.Equal(22, s.m.HP())
-	s.Equal(20, s.m.ToData().MaxHitPoints)
 }
 
 // Catches a monster's Initiative that skips the rule, reads the wrong ability,
