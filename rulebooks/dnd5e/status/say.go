@@ -47,10 +47,9 @@ type SayOutput struct {
 
 // Say gives the engine's sentence for one status, built from the words
 // table's labels and nothing else but the joining words. A status whose words
-// [Compile] refuses is refused the same way, unchanged: the [*Refusal]
-// carries the place inside the status. Again is not the library's, so a
-// status whose again Compile leaves to [CompileStatus] ("stacks", "one
-// applies") is said.
+// refuse is refused the same way, unchanged: the [*Refusal] carries the place
+// inside the status. No engine is asked: a word the new shape holds back
+// ([CompileStatus] refuses it) is still said.
 func Say(in *SayInput) (*SayOutput, error) {
 	var compile *CompileInput
 	if in != nil {
@@ -61,7 +60,8 @@ func Say(in *SayInput) (*SayOutput, error) {
 		return nil, err
 	}
 	if !compiled.holdsNothing {
-		if _, err := compiled.checkedLibrary(); err != nil {
+		// The words' own refusals (no change, no ending); no engine is asked.
+		if _, err := compiled.library(); err != nil {
 			return nil, err
 		}
 	}

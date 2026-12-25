@@ -104,26 +104,26 @@ func GiveStatus(in *GiveStatusInput) (*GiveStatusOutput, error) {
 
 // compileGiven judges what a given status carries: the rounds, the block and
 // then the block with its rounds, each refusal naming the word it is about.
-func compileGiven(p StatusParameters) (*status.CompileOutput, error) {
+func compileGiven(p StatusParameters) (*status.CompileStatusOutput, error) {
 	if p.Until != nil && (p.Until.Rounds < status.UntilRoundsMin || p.Until.Rounds > status.UntilRoundsMax) {
 		return nil, fmt.Errorf("`give.until.rounds` is %d; it is a whole number from %d to %d",
 			p.Until.Rounds, status.UntilRoundsMin, status.UntilRoundsMax)
 	}
-	compiled, err := status.Compile(&status.CompileInput{ID: p.ID, Status: p.Defined})
+	compiled, err := status.CompileStatus(&status.CompileInput{ID: p.ID, Status: p.Defined})
 	if err != nil {
 		return nil, fmt.Errorf("`give.defined` for %q: %w", p.ID, err)
 	}
 	if p.Until == nil {
 		return compiled, nil
 	}
-	timed, err := status.Compile(&status.CompileInput{ID: p.ID, Status: p.Defined, Until: &status.Until{Rounds: p.Until.Rounds}})
+	timed, err := status.CompileStatus(&status.CompileInput{ID: p.ID, Status: p.Defined, Until: &status.Until{Rounds: p.Until.Rounds}})
 	if err != nil {
 		return nil, fmt.Errorf("`give.until` for %q: %w", p.ID, err)
 	}
 	return timed, nil
 }
 
-func decodeStatusParameters(raw json.RawMessage) (StatusParameters, *status.CompileOutput, error) {
+func decodeStatusParameters(raw json.RawMessage) (StatusParameters, *status.CompileStatusOutput, error) {
 	var params StatusParameters
 	if len(raw) == 0 {
 		return params, nil, fmt.Errorf("status requires parameters, for example {\"id\": \"bulls-strength\", \"defined\": {...}}")
@@ -144,22 +144,17 @@ func decodeStatusParameters(raw json.RawMessage) (StatusParameters, *status.Comp
 }
 
 // statusWords says what a status changes the way the status table says it: the
-// said rows of its changes, or, for a status that holds nothing, of what it
-// does when given; and for how long, when it is given for rounds.
-func statusWords(p StatusParameters, compiled *status.CompileOutput) (string, error) {
+// said rows of its changes, or, for a status that changes nothing (it holds
+// nothing), of what it does when given; and for how long, when it is given
+// for rounds.
+func statusWords(p StatusParameters) (string, error) {
 	said, err := status.Say(&status.SayInput{ID: p.ID, Status: p.Defined})
 	if err != nil {
 		return "", err
 	}
-	prefix := "changes["
-	if compiled.HoldsNothing {
-		prefix = "when_given["
-	}
-	var rows []string
-	for _, part := range said.Parts {
-		if strings.HasPrefix(part.Path, prefix) {
-			rows = append(rows, part.Text)
-		}
+	rows := saidRows(said, "changes[")
+	if len(rows) == 0 {
+		rows = saidRows(said, "when_given[")
 	}
 	text := strings.Join(rows, "; ")
 	switch {
@@ -172,12 +167,23 @@ func statusWords(p StatusParameters, compiled *status.CompileOutput) (string, er
 	return text, nil
 }
 
+// saidRows is the text of each said part under prefix, in order.
+func saidRows(said *status.SayOutput, prefix string) []string {
+	var rows []string
+	for _, part := range said.Parts {
+		if strings.HasPrefix(part.Path, prefix) {
+			rows = append(rows, part.Text)
+		}
+	}
+	return rows
+}
+
 func describeStatus(in *describeInput) (*actions.Definition, error) {
 	params, compiled, err := decodeStatusParameters(in.parameters)
 	if err != nil {
 		return nil, err
 	}
-	words, err := statusWords(params, compiled)
+	words, err := statusWords(params)
 	if err != nil {
 		return nil, err
 	}
