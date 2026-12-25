@@ -20,7 +20,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
@@ -72,7 +71,7 @@ func TestOnlyTheMembersOwnStatusesAreTold(t *testing.T) {
 	require.Empty(t, s.statusesOf("bob"), "bob, beside her, holds none")
 }
 
-// TestAnOrdinaryConditionIsNotAStatus: a character holds conditions the
+// TestAnOrdinaryConditionIsNotAStatus: a character holds statuses the
 // rulebook gives it (a free reaction), none of them a site status.
 func TestAnOrdinaryConditionIsNotAStatus(t *testing.T) {
 	s := newDisScene(t, session.Pass{})
@@ -80,9 +79,7 @@ func TestAnOrdinaryConditionIsNotAStatus(t *testing.T) {
 
 	stored, err := s.chars.GetCharacter(context.Background(), "alice")
 	require.NoError(t, err)
-	loaded, err := character.Load(context.Background(), stored)
-	require.NoError(t, err)
-	require.Greater(t, len(loaded.GetConditions()), 1, "precondition: her sheet holds the status and another condition")
+	require.Greater(t, len(stored.Statuses), 1, "precondition: her sheet holds the site status and a rulebook one")
 
 	require.Equal(t, []string{"cursed"}, s.statusesOf("alice"), "only the site status is listed")
 }

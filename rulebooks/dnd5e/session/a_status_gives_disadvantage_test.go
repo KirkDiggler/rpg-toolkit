@@ -104,10 +104,11 @@ func newDisSceneConfigured(t *testing.T, driver session.TurnDriver, hook func(*s
 	s := &disScene{t: t, acts: &actCapture{}, dice: &queueDice{}, run: "sess"}
 	s.chars = newFakeCharacters(talkingFighter("alice"), talkingFighter("bob"))
 	var err error
-	cfg := &session.Config{
+	sessions := newFakeSessions()
+	cfg := &session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
-		TurnDriver: driver, Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: s.chars,
+		TurnDriver: driver, Sessions: sessions, Encounters: newFakeEncounters(), Characters: s.chars,
 	}
 	if hook != nil {
 		hook(cfg)
@@ -127,6 +128,7 @@ func newDisSceneConfigured(t *testing.T, driver session.TurnDriver, hook func(*s
 		Session: s.run, DungeonKey: "disadvantage-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
 	})
 	require.NoError(t, err)
+	allOnStatuses(s.chars, sessions, s.run)
 	return s
 }
 
