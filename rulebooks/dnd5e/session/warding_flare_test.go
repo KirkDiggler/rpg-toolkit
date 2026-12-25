@@ -68,11 +68,11 @@ func (s *CastSuite) TestFlareMonsterTurnReloadResumesWithoutRepeatingAttack() {
 			s.Empty(s.flareBeats(swung...))
 			newManager()
 			row := s.flareReaction()
-			s.Require().Len(row.Options, 1)
+			s.Empty(row.Options, "Warding Flare offers no choices: it is taken with a bare take")
 			s.Equal("Warding Flare", row.Reaction.Name)
 			in := &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Decline()}
 			if spend {
-				in.Answer = session.Take("use")
+				in.Answer = session.Take("")
 			}
 			_, err = s.mgr.React(ctx, in)
 			s.Require().NoError(err)
@@ -80,7 +80,7 @@ func (s *CastSuite) TestFlareMonsterTurnReloadResumesWithoutRepeatingAttack() {
 			if spend {
 				expected = 2
 			}
-			s.Equal(expected, s.characters.byID["cleric"].Resources[resources.WardingFlare].Current)
+			s.Equal(expected, s.usesLeft("cleric", "warding_flare"), "a take spends one of the status's uses")
 			s.Equal(2, s.characters.byID["cleric"].Resources[resources.SpellSlotLevel1].Current)
 			live := s.flareBeats(swung...)
 			s.Require().Len(live, 1)
@@ -113,7 +113,7 @@ func (s *CastSuite) TestFlareLethalResumeCommitsDefeatAndClosesWindow() {
 			row := s.flareReaction()
 			in := &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Decline()}
 			if spend {
-				in.Answer = session.Take("use")
+				in.Answer = session.Take("")
 			}
 			_, err = s.mgr.React(ctx, in)
 			s.Require().NoError(err, "a finishing attack must commit rather than resume a closed encounter")
@@ -125,7 +125,7 @@ func (s *CastSuite) TestFlareLethalResumeCommitsDefeatAndClosesWindow() {
 			if spend {
 				expected = 2
 			}
-			s.Equal(expected, s.characters.byID["cleric"].Resources[resources.WardingFlare].Current)
+			s.Equal(expected, s.usesLeft("cleric", "warding_flare"), "a take spends one of the status's uses")
 			s.reloadHealingScene()
 			_, err = s.mgr.LoadWorldForTest(ctx, "sess")
 			s.Require().NoError(err, "closed world reloads")

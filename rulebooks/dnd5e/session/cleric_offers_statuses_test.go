@@ -4,10 +4,7 @@ import (
 	"context"
 	"slices"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -121,70 +118,4 @@ func fogConcentration() []status.Data {
 		}},
 		{ID: status.SpellLastingID, Link: "fog-1", With: map[string]any{status.LinkHole: "fog-1", "turn_ends": 600}},
 	}
-}
-
-// TestAPostHitInsideAMultiattackPausesAndResumesOnStatuses is
-// TestAPostHitInsideAMultiattackTellsTheSettledSwingAtThePause on statuses:
-// the fighter is concentrating on Fog Cloud as a status, not a condition, so
-// the boss's sequence pauses AND resumes on the statuses path. The courier
-// asks Wrath of the Storm when the first swing's roll hits, before its damage
-// (the legacy chain asked after it), so the window stands on that hit with
-// nothing of the swing told yet. Declining lands the first swing, her failed
-// save and the break, the cloud closing behind it; the second swing's hit
-// asks again, and declining that lands it.
-func (s *MonsterTurnTestSuite) TestAPostHitInsideAMultiattackPausesAndResumesOnStatuses() {
-	ctx := context.Background()
-	fighter := armedFighter("fighter")
-	if fighter.Resources == nil {
-		fighter.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{}
-	}
-	fighter.Resources[resources.WrathOfTheStorm] = character.RecoverableResourceData{
-		Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest}
-	fighter.Statuses = append(fighter.Statuses, domainReaction(s.T(), classes.TempestDomain, 16)...)
-	chars := newFakeCharacters(fighter)
-	// Initiative twice; swing one attacks 15, damage 3, and the fighter's
-	// concentration save is a 1; on the resume swing two rolls at
-	// disadvantage, 15 and 15, damage 3.
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
-		PresentationIDs: testPresentationIDs{}, Dice: &sequenceDice{rolls: []int{10, 10, 15, 3, 1, 15, 15, 3, 20, 20}},
-		TurnDriver: firstInReach{}, Sessions: s.sessions, Encounters: s.encounters, Characters: chars,
-	})
-	s.Require().NoError(err)
-	launchScene(s.T(), mgr, bossBesideFighter())
-	seated, err := chars.GetCharacter(ctx, "fighter")
-	s.Require().NoError(err)
-	toStatuses(seated)
-	seated.Statuses = append(seated.Statuses, fogConcentration()...)
-	seated.AbilityScores[abilities.CON] = 6
-	s.Require().NoError(chars.SaveCharacter(ctx, seated))
-	s.Require().NoError(npcsToStatuses(s.sessions))
-	s.encounters.byID["sess"].SightAreas = append(s.encounters.byID["sess"].SightAreas, encounter.SightAreaData{
-		ID: "cloud", SourceID: "fighter", Name: "Fog Cloud",
-		Center: encounter.PositionData{X: 9, Y: 4}, RadiusFeet: 10,
-	})
-
-	_, err = mgr.EndTurn(ctx, &session.EndTurnInput{
-		Session: "sess", Member: "fighter", DeclarationID: currentEndTurnID(s.T(), mgr, "sess", "fighter"),
-	})
-	s.Require().NoError(err)
-	persisted, err := s.encounters.GetEncounter(ctx, "sess")
-	s.Require().NoError(err)
-	s.Require().NotNil(persisted.Pause, "control: the sequence paused on the fighter's window")
-
-	react := currentDeclaration(s.T(), mgr, "sess", "fighter", session.VerbReact)
-	s.Equal("dnd5e:statuses:wrath_of_the_storm", react.Reaction.Ref, "the offer is the status's")
-	_, err = mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "fighter", DeclarationID: react.ID, Answer: session.Decline()})
-	s.Require().NoError(err)
-	s.Equal([]string{"struck", "saved", "concentration_ended"}, swingTrain(s.storyBeats(mgr, "fighter")),
-		"the declined hit lands, and its failed save breaks the concentration")
-	areas, err := mgr.Areas(ctx, &session.ViewInput{Session: "sess", Member: "fighter"})
-	s.Require().NoError(err)
-	s.Empty(areas, "the cloud closes behind the swing that broke the concentration")
-
-	again := currentDeclaration(s.T(), mgr, "sess", "fighter", session.VerbReact)
-	s.Require().NotEqual(react.ID, again.ID, "the second swing's hit asks again")
-	_, err = mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "fighter", DeclarationID: again.ID, Answer: session.Decline()})
-	s.Require().NoError(err)
-	s.Equal([]string{"struck", "saved", "concentration_ended", "struck"}, swingTrain(s.storyBeats(mgr, "fighter")),
-		"the second swing lands, and nothing from the first is told again")
 }

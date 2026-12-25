@@ -196,30 +196,27 @@ func (s *CastSuite) TestAResumedDrivenHitThatBreaksFogEndsTheAreaOnStatuses() {
 	s.assertNoFogPlace()
 }
 
-// WRATH ON STATUSES ASKS AT THE HIT. The legacy chain asked Wrath of the
-// Storm after the hit's damage, so its twins assert the cloud gone before
-// the window opens; on statuses the courier asks at the hit, before its
-// damage (TestAPostHitInsideAMultiattackPausesAndResumesOnStatuses), so
-// nothing has broken while the window stands. Their twins hold what does:
-// the cloud stands while she is asked, and ends after its cause once the
-// answer lands the hit.
+// WRATH ASKS AFTER THE DAMAGE. The storm hears the hurt, so the hit's
+// damage has landed, and the concentration save it forced is thrown and its
+// break told, before she is asked: the cloud is gone while the window
+// stands, ended after its cause.
 
 // declineWrath answers the cleric's standing Wrath of the Storm window
-// with a decline, after asserting the window stands with the cloud.
+// with a decline, after asserting the cloud ended before the window opened.
 func (s *CastSuite) declineWrath() {
 	s.T().Helper()
 	ctx := context.Background()
 	areas, err := s.mgr.Areas(ctx, &session.ViewInput{Session: "sess", Member: "cleric"})
 	s.Require().NoError(err)
-	s.Require().NotEmpty(areas, "asked at the hit, before its damage: nothing has broken yet")
+	s.Require().Empty(areas, "asked after the hit's damage: the broken concentration ended the cloud before the window")
 	row := s.statusReactRow("cleric", "wrath_of_the_storm")
 	_, err = s.mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Decline()})
 	s.Require().NoError(err)
 }
 
 // TestAHitThatBreaksFogEndsTheAreaBeforeItsWindowOnStatuses: aaron's hit
-// asks the cleric about Wrath before its damage; declined, the hit lands,
-// breaks her concentration, and the cloud and its place end after it.
+// lands, breaks her concentration, and the cloud and its place end after it,
+// all before the hit asks the cleric about Wrath; she declines.
 func (s *CastSuite) TestAHitThatBreaksFogEndsTheAreaBeforeItsWindowOnStatuses() {
 	s.liveFromLaunch()
 	since := s.fogOverTheSkeleton(true, 15, 4, 1)
@@ -232,8 +229,8 @@ func (s *CastSuite) TestAHitThatBreaksFogEndsTheAreaBeforeItsWindowOnStatuses() 
 }
 
 // TestAResumedHitThatBreaksFogEndsTheAreaBeforeItsNextWindowOnStatuses:
-// aaron's own die is asked first; declined, the hit asks the cleric; her
-// decline lands the hit and the cloud ends after it.
+// aaron's own die is asked first; declined, the hit lands and the cloud ends
+// after it, before the hit asks the cleric, who declines.
 func (s *CastSuite) TestAResumedHitThatBreaksFogEndsTheAreaBeforeItsNextWindowOnStatuses() {
 	s.liveFromLaunch()
 	since := s.fogOverTheSkeleton(true, 15, 4, 1)
@@ -261,10 +258,9 @@ func (s *CastSuite) TestARetaliationThatBreaksFogEndsTheAreaOnStatuses() {
 	aaron.ActionEconomy = &character.ActionEconomyData{ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: 1}
 	aaron.KnownSpells = append(aaron.KnownSpells, refs.Spells.FogCloud().String())
 	armForSwinging(aaron)
-	// Aaron's swing hits (15); asked at the hit, the thunder rolls first:
-	// aaron's save 1, damage 4 and 5, his concentration save 1; then the
-	// hit's damage 3.
-	s.sceneWithAllies(aaron, []*character.Data{s.tempestSheet()}, 6, 15, 1, 4, 5, 1, 3)
+	// Aaron's swing hits (15) for 3; asked after the damage, the thunder
+	// rolls aaron's save 1, damage 4 and 5, then his concentration save 1.
+	s.sceneWithAllies(aaron, []*character.Data{s.tempestSheet()}, 6, 15, 3, 1, 4, 5, 1)
 	ctx := context.Background()
 	_, err := s.mgr.Cast(ctx, &session.CastInput{Session: "sess", Member: "aaron", DeclarationID: s.castRow(spells.FogCloud).ID, Cell: &spatial.Position{X: 7, Y: 1}})
 	s.Require().NoError(err)
@@ -290,8 +286,8 @@ func (s *CastSuite) TestARetaliationThatBreaksFogEndsTheAreaOnStatuses() {
 }
 
 // TestADrivenHitThatBreaksFogEndsTheAreaBeforeItsWindowOnStatuses: the
-// skeleton's own turn hits the cleric and asks her about Wrath before its
-// damage; declined, the driven hit lands and the cloud and its place end.
+// skeleton's own turn hits the cleric, and the hit's damage ends the cloud
+// and its place before it asks her about Wrath; she declines.
 func (s *CastSuite) TestADrivenHitThatBreaksFogEndsTheAreaBeforeItsWindowOnStatuses() {
 	s.liveFromLaunch()
 	s.scene(s.tempestSheet(), 1, 15, 2, 1)
@@ -313,9 +309,8 @@ func (s *CastSuite) TestADrivenHitThatBreaksFogEndsTheAreaBeforeItsWindowOnStatu
 }
 
 // TestAResumedDrivenHitThatBreaksFogEndsTheAreaBeforeItsWindowOnStatuses:
-// the cleric declines to flare, the resumed swing hits and asks her about
-// Wrath before its damage; declined, it lands and the cloud and its place
-// end.
+// the cleric declines to flare, the resumed swing hits, and its damage ends
+// the cloud and its place before it asks her about Wrath; she declines.
 func (s *CastSuite) TestAResumedDrivenHitThatBreaksFogEndsTheAreaBeforeItsWindowOnStatuses() {
 	s.liveFromLaunch()
 	s.flareFogScene(true)

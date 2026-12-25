@@ -262,29 +262,22 @@ func indexOf(beats []string, kind string) int {
 // before it is simply gone by the time anybody swings (the rest also refreshes
 // hit points to maximum, which is the same trap one floor down).
 //
-// Only the hold, no child — a passed check strips nothing, so a child would
-// be scenery.
-func (s *MonsterTurnTestSuite) holdSpellAfterJoin(chars *fakeCharacters, id string, live bool) {
+// Only the concentration and its lasting — a passed check strips nothing, so
+// a status under the link would be scenery.
+func (s *MonsterTurnTestSuite) holdSpellAfterJoin(chars *fakeCharacters, id string) {
 	s.T().Helper()
 
 	seated, err := chars.GetCharacter(context.Background(), id)
 	s.Require().NoError(err)
 
-	if live {
-		// Concentrating on True Strike as its casting gives it, under the
-		// cast's link, beside the cast's lasting.
-		seated.Statuses = append(seated.Statuses,
-			status.Data{ID: status.ConcentratingID, Link: "ts-1", With: map[string]any{
-				status.LinkHole: "ts-1", "ability": "con",
-				status.ConcentratingSpellRef: refs.Spells.TrueStrike().String(), status.ConcentratingSpellName: "True Strike",
-			}},
-			status.Data{ID: status.SpellLastingID, Link: "ts-1", With: map[string]any{status.LinkHole: "ts-1", "turn_ends": spells.TrueStrikeTurnEnds}})
-	} else {
-		hold := fixtureHold(s.T(), holdFixtureInput{Member: id, Source: refs.Spells.TrueStrike().String(), Name: "True Strike", Turns: spells.TrueStrikeTurnEnds})
-		blob, err := hold.ToJSON()
-		s.Require().NoError(err)
-		seated.Conditions = append(seated.Conditions, json.RawMessage(blob))
-	}
+	// Concentrating on True Strike as its casting gives it, under the
+	// cast's link, beside the cast's lasting.
+	seated.Statuses = append(seated.Statuses,
+		status.Data{ID: status.ConcentratingID, Link: "ts-1", With: map[string]any{
+			status.LinkHole: "ts-1", "ability": "con",
+			status.ConcentratingSpellRef: refs.Spells.TrueStrike().String(), status.ConcentratingSpellName: "True Strike",
+		}},
+		status.Data{ID: status.SpellLastingID, Link: "ts-1", With: map[string]any{status.LinkHole: "ts-1", "turn_ends": spells.TrueStrikeTurnEnds}})
 	s.Require().NoError(chars.SaveCharacter(context.Background(), seated))
 }
 
@@ -310,7 +303,7 @@ func (s *MonsterTurnTestSuite) TestEachSwingsConcentrationCheckLandsBehindItsOwn
 
 	launchScene(s.T(), mgr, bossBesideFighter())
 	lookAgainLive(s.T(), mgr, chars, s.sessions, "sess")
-	s.holdSpellAfterJoin(chars, "fighter", true)
+	s.holdSpellAfterJoin(chars, "fighter")
 
 	before := len(s.storyBeats(mgr, "fighter"))
 	_, err = mgr.EndTurn(ctx, &session.EndTurnInput{
@@ -460,7 +453,7 @@ func (s *MonsterTurnTestSuite) bossBreaksTheFightersAreaWith(wrath bool, roller 
 	s.Require().NoError(err)
 	launchScene(s.T(), mgr, bossBesideFighter())
 	lookAgainLive(s.T(), mgr, chars, s.sessions, "sess")
-	s.holdSpellAfterJoin(chars, "fighter", true)
+	s.holdSpellAfterJoin(chars, "fighter")
 	// A frail constitution, so testDice's flat 10 fails the check: CON 6 is -2.
 	seated, err := chars.GetCharacter(ctx, "fighter")
 	s.Require().NoError(err)

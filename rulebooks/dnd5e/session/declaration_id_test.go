@@ -111,14 +111,16 @@ func goldenCastDefinition(t *testing.T) *combatActions.Definition {
 // the projection left every held cast declaration ID byte-identical. It moved
 // once since, at root d4a94b34, because Command's content changed: its effect
 // now carries the commanded status giving (Status, WithByOption) beside its
-// condition, and those fields are mechanical.
+// condition, and those fields are mechanical. It moved again at root
+// 52c2ea70, the statuses flip: Command's effect carries no condition (its
+// ref, parameters, counterpart and option keys are gone), only the status.
 func TestCastDeclarationIDGolden(t *testing.T) {
 	got, err := declarationID(declarationIDInput{
 		Session: "session-1", Member: "bard-1",
 		Verb: VerbCast, Slot: SlotAction, Cast: goldenCastDefinition(t),
 	})
 	require.NoError(t, err)
-	require.Equal(t, "v2.X9gGqcgfvk-OwsiSHjavKJCoCZrdNwGbcKD67JUTGo8", got)
+	require.Equal(t, "v2.XfUNGglOzdTYOxEGQky-AnCkkD3lXykIuig_Kdyi6Gg", got)
 }
 
 func TestDeclarationIDMapInsertionOrderIsCanonical(t *testing.T) {

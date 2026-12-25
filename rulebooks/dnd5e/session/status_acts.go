@@ -26,7 +26,7 @@ func (c whenGivenCarried) carries(holder, status string) bool {
 
 // statusTelling is one activation a held status's acts are told as: the
 // reactor's own activated beat, then the save and the results it caused,
-// the shape the legacy path told a reaction in ([retaliationUnit]).
+// the shape the legacy path told a reaction's retaliation in.
 type statusTelling struct {
 	// Actor is whose status it is: who took the offer, or who holds the
 	// status that dealt the damage.
@@ -134,7 +134,7 @@ func lastTellingOf(told []statusTelling, holder, ref string) int {
 
 // recordTakes is THE ONE PLACE WHAT A HELD STATUS DID IS TOLD: each telling,
 // in order, as the reactor's own activation, the way the legacy path told a
-// reaction's ([retaliationUnit]): activated (the reactor, the status by its
+// reaction's retaliation: activated (the reactor, the status by its
 // ref and title, on whom it acts), then the save it asked, then what it did.
 // Session compiles nothing: who, on whom and what are the rules'. Where in
 // the story it lands is the caller's: after the beat it answers, before

@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -267,33 +266,6 @@ func (s *SiteStatusesLiveSuite) TestActsArriveInTheOrderWritten() {
 			s.Equal(encounter.RegionID("region-cells"), region, "the relocation was carried out: alice is in the cells")
 		}
 	}
-}
-
-// TestAConditionHolderIsGivenOnTheLegacyPath: live, but the cook still holds
-// its conditions, so the giving stays on the legacy path: alice is given the
-// status as a condition and holds no status, and never both.
-func (s *SiteStatusesLiveSuite) TestAConditionHolderIsGivenOnTheLegacyPath() {
-	// SetupTest launched a stripped run; this one is launched anew, unstripped.
-	delete(s.sessions.byID, "sess")
-	delete(s.encs.byID, "sess")
-	s.chars.byID["alice"] = strikeFixtureFighter("alice")
-	s.launch(false)
-	// LEGACY SUBJECT: the legacy giving for a condition holder. The mint
-	// writes no condition blob, so the cook is given one, as a sheet from
-	// before the flip held it; the test goes with that path.
-	reaction, err := conditions.NewOpportunityAttackCondition("cook").ToJSON()
-	s.Require().NoError(err)
-	for i := range s.sessions.byID["sess"].NPCs {
-		if s.sessions.byID["sess"].NPCs[i].ID == "cook" {
-			s.sessions.byID["sess"].NPCs[i].Conditions = append(s.sessions.byID["sess"].NPCs[i].Conditions, reaction)
-		}
-	}
-
-	s.say("quick")
-
-	s.Empty(s.held("quick"), "no status: the legacy giving ran")
-	s.NotEmpty(s.chars.byID["alice"].Conditions, "the status was given as a condition")
-	s.Len(s.lapses(legacyStatusApplicationID("sess", "quick", "alice")), 1, "armed once, by the legacy arm-or-clear")
 }
 
 // TestACountIsLabelledByTheOneDecision: a sheet read by its statuses has its

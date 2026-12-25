@@ -95,7 +95,10 @@ func castOutcome(
 			results = append(results, result)
 		}
 		var attack *encounter.RecordInput
-		if target.Attack != nil {
+		// A spell attack resumed after a post-hit pause carries only its
+		// Continued half ([resolution.StrikeOutcome.Continued]): its roll and
+		// hit were told at the pause, so it records no second attack.
+		if target.Attack != nil && !target.Attack.Continued {
 			attack = recordStrike(actor, target.TargetID, *target.Attack,
 				AttackRef{Ref: spell.Ref, Name: spell.Name, DamageType: DamageType(cast.AttackDamageType)}, "", nil, nil)
 		}

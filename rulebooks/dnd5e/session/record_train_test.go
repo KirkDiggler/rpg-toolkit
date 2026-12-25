@@ -49,7 +49,7 @@ func (s *MonsterTurnTestSuite) bossSwingsAt(target trainTarget, roller interface
 	})
 	s.Require().NoError(err)
 	launchScene(s.T(), mgr, sc)
-	s.holdSpellAfterJoin(chars, "fighter", false)
+	s.holdSpellAfterJoin(chars, "fighter")
 	seated, err := chars.GetCharacter(ctx, "fighter")
 	s.Require().NoError(err)
 	seated.AbilityScores[abilities.CON] = 6
@@ -204,7 +204,7 @@ func (s *MonsterTurnTestSuite) TestARetaliationThatFellsTheAttackerIsToldBeforeT
 	before := len(s.storyBeats(mgr, "fighter"))
 
 	react := currentDeclaration(s.T(), mgr, "sess", "fighter", session.VerbReact)
-	_, err := mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "fighter", DeclarationID: react.ID, Answer: session.Take("thunder")})
+	_, err := mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "fighter", DeclarationID: react.ID, Answer: session.Take("wrath of the storm: thunder")})
 	s.Require().NoError(err)
 
 	var resumed []string

@@ -10,6 +10,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // This file holds the four story record functions — attack, step, cast and
@@ -106,8 +107,8 @@ func (m *Manager) attackLanding(
 // the output settled and tells them as ONE train.
 //
 // A lone strike is its hit, unless it is the [resolution.StrikeOutcome]
-// Continued half of a post-hit pause whose hit was told when it paused, then
-// its retaliation. A sequence is every settled step the same way, each with
+// Continued half of a post-hit pause whose hit was told when it paused: then
+// only the concentration the resume settled is told. A sequence is every settled step the same way, each with
 // its own concentration. One call, because a landing writes every sheet before
 // it records: asking who is standing between two swings would answer from the
 // end state of the whole output and tell the fall ahead of the blow that
@@ -128,8 +129,14 @@ func (m *Manager) recordAttack(
 	case resolution.StrikeOutcome:
 		if o.Continued {
 			// Its hit was told at the pause; what a held status did on the
-			// resume is told by the acts ([recordTakes]).
-			break
+			// resume is told by the acts ([recordTakes]). The concentration
+			// its blow forced and the resume settled (a save that paused for
+			// a die) is told on its own, the attacker's blow its cause
+			// ([tellConcentration]): it has no beat of the strike's to follow.
+			if err := tellConcentration(story.Attacker)(enc, told); err != nil {
+				return nil, translate(err)
+			}
+			return nil, errNoUnit
 		}
 		lone = true
 		units = append(units, encounter.TrainUnit{Outcome: recordStrike(story.Attacker, story.Target, o,
@@ -173,7 +180,8 @@ func (m *Manager) recordAttack(
 // Each step carries its OWN concentration (Kirk's ruling, 2026-09-20), and the
 // output-level lists are empty for a sequence, so reading both places cannot
 // record one save twice. A Continued step's hit was told at its pause; it
-// contributes only its retaliation.
+// contributes no unit, and what a held status did on the resume is told by
+// the acts ([recordTakes]).
 func sequenceUnits(story windowStory, sequence resolution.SequenceOutcome) ([]encounter.TrainUnit, error) {
 	if len(sequence.Steps) == 0 {
 		// A finished sequence that swung nothing is a machine defect, and a
@@ -270,16 +278,16 @@ func (m *Manager) stepLanding(
 }
 
 // stepRecord is the step story's record function: one strike beat per
-// reaction the step provoked, named AS the reaction it was, then its
-// retaliation; a Continued reaction's hit was told at its pause, so it
-// records only its retaliation. Every reaction of the step is ONE train: the
-// step is one landing, and a mover felled by the second reaction is told
-// after both.
+// reaction the step provoked, named AS the reaction it was; a Continued
+// reaction's hit was told at its pause, so it records nothing (what a held
+// status did on the resume is told by the acts, [recordTakes]). Every
+// reaction of the step is ONE train: the step is one landing, and a mover
+// felled by the second reaction is told after both.
 //
 // EVERY UNIT IS BUILT BEFORE ANYTHING IS WRITTEN. The only ways building one
-// can fail are a reaction with no display name and a retaliation whose save
-// cannot be told, and those refusals cost nothing durable when they come
-// first.
+// can fail are a reaction with no display name and a Continued reaction
+// carrying concentration with no beat to follow, and those refusals cost
+// nothing durable when they come first.
 func stepRecord(moved resolution.MovementOutcome) (func(*encounter.Encounter, concentration) error, error) {
 	var units []encounter.TrainUnit
 	for _, reaction := range moved.Reactions {
@@ -333,11 +341,21 @@ func continuedUnit(told concentration) error {
 	return nil
 }
 
+// statusOffer says whether a pause asks a held status's offer: its Offer
+// names a status ref ([status.RefOf]). A pause's Kind is the moment it was
+// asked at (before_roll, post_roll, check_roll, save_roll, post_hit, or
+// status_offer for any other moment), never that a status asked, so this is
+// how a status's offer is told apart.
+func statusOffer(pause resolution.Pause) bool {
+	ref := pause.Ask.Offer.Ref
+	return ref.Module == status.RefModule && ref.Type == status.RefType
+}
+
 // openWindow poses a pause through [poseWindow] and tells the roll-window
 // beat that asks, where the story has one: a player's own attack paused on
-// its d20, a status's offer on a roll ([resolution.PauseStatusOffer] with
-// Ask.Roll set), and a cast's save offered a die with no choices. Every other
-// window is told by the composition's own beats.
+// its d20, a status's offer on a roll ([statusOffer] with Ask.Roll set), and
+// a cast's save offered a die with no choices. Every other window is told by
+// the composition's own beats.
 // errNoWindow is openWindow's news that this story kind poses no roll
 // window — the caller resumes without a beat (#2220: an error may carry the
 // news, not the blame).
@@ -352,7 +370,7 @@ func openWindow(
 	ask := pause.Ask
 	offer := encounter.ReactionIdentity{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name}
 	switch {
-	case story.Kind == storyAttack && pause.Kind == resolution.PausePostRoll:
+	case story.Kind == storyAttack && pause.Kind == resolution.PausePostRoll && !statusOffer(pause):
 		// The presentation id the declaring client has been correlating its
 		// throw against since before the dice fell.
 		return enc.RecordRollWindow(&encounter.RollWindowInput{
@@ -362,7 +380,7 @@ func openWindow(
 			Roll:           ask.Roll,
 			Total:          ask.Total,
 		})
-	case pause.Kind == resolution.PauseStatusOffer && ask.Roll != 0:
+	case statusOffer(pause) && ask.Roll != 0:
 		// A STATUS'S OFFER ON A ROLL (Guidance, Resistance, Bardic
 		// Inspiration on `rolled`) is a roll window, asked of whoever the
 		// status names. The presentation id is the attacker's own throw, so
@@ -377,7 +395,7 @@ func openWindow(
 			in.PresentationID = story.PresentationID
 		}
 		return enc.RecordRollWindow(in)
-	case story.Kind == storyCast && len(ask.Offer.Choices) == 0 && pause.Kind != resolution.PauseStatusOffer:
+	case story.Kind == storyCast && len(ask.Offer.Choices) == 0 && !statusOffer(pause):
 		// A status's offer is the case above or none: one posed before the
 		// cast's roll (Warding Flare against a spell attack) has no roll to
 		// show, and opens no window, as the strike's pre-roll offer does.

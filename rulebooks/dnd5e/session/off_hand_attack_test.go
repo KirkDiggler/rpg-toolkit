@@ -223,10 +223,11 @@ func TestQualifyingMissAddsBonusAttackDeclaration(t *testing.T) {
 	require.Equal(t, "dnd5e:weapons:scimitar", bonus.Attack.Ref)
 	require.NotEqual(t, main.ID, bonus.ID)
 	// The same targets, each as available; what the skeleton holds answers
-	// each weapon's own damage, so its held rows name piercing and slashing.
+	// each weapon's own damage, so its held rows (titled by their type,
+	// "Bludgeoning Vulnerability") name piercing and slashing.
 	require.Equal(t, candidateTargets(main.Candidates), candidateTargets(bonus.Candidates))
-	require.Contains(t, heldWhys(main.Candidates), `type is "piercing", not bludgeoning`)
-	require.Contains(t, heldWhys(bonus.Candidates), `type is "slashing", not bludgeoning`)
+	require.Contains(t, heldWhys(main.Candidates), "It is piercing damage")
+	require.Contains(t, heldWhys(bonus.Candidates), "It is slashing damage")
 }
 
 // candidateTargets is each candidate with what its target rows answer left

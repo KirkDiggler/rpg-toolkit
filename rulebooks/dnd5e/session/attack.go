@@ -374,9 +374,10 @@ func (m *Manager) Attack(ctx context.Context, in *AttackInput) (*AttackOutput, e
 		Kind: storyAttack, Attacker: in.Attacker, Target: in.Target,
 		Definition: definition, PresentationID: presentationID,
 	}
-	if out.Posed != nil && out.Posed.Kind == resolution.PausePostRoll && out.Posed.Ask.Audience != in.Attacker {
+	if out.Posed != nil && out.Posed.Kind == resolution.PausePostRoll && !statusOffer(*out.Posed) && out.Posed.Ask.Audience != in.Attacker {
 		// R5, checked on this side of the seam too: an offer on a d20 is
-		// posed to its roller and to nobody else.
+		// posed to its roller and to nobody else. A held status's offer on
+		// the roll is asked of whoever the status names.
 		return nil, fmt.Errorf("attack: %w: the machine asked %q on %q's roll",
 			ErrInvalidWorld, out.Posed.Ask.Audience, in.Attacker)
 	}

@@ -304,8 +304,8 @@ func (s *ConcentrationBreakSuite) TestTheStrippedEffectIsNamedByTheRulebook() {
 	s.Equal(status.RefOf(refs.Conditions.BladeWard().ID).String(), removed.Ref)
 	s.NotEmpty(removed.Name,
 		"the rulebook named it, and a nameless removal is a line a client cannot write")
-	s.Equal(conditions.ConcentrationEndedDamage, removed.Reason,
-		"one cause for the whole event, so a reader never holds two")
+	s.Equal(string(status.ReasonConcentrationBroken), removed.Reason,
+		"a status ending under a broken concentration says so; the break itself names its cause")
 }
 
 // TestAMadeCheckIsARollTheTableSees is the other half of the answer.

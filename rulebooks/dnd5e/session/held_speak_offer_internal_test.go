@@ -5,7 +5,6 @@ package session
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"testing"
 
@@ -13,14 +12,13 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // This isolates the real Speak menu from the unrelated Attack and Cast rows
-// of Afford, which separately require the participants' conditions to load.
+// of Afford, which separately require the participants' sheets to load.
 func TestSpeakMenuKeepsListenerWhenOnlyTheHoldHintFails(t *testing.T) {
 	ctx := context.Background()
 	sessions := &strikeSessions{byID: map[string]*SessionData{}}
@@ -41,12 +39,6 @@ func TestSpeakMenuKeepsListenerWhenOnlyTheHoldHintFails(t *testing.T) {
 			}}},
 		Party: []sceneSeat{seatAt("alice", 1, 1)}, Monsters: []dungeonspec.MonsterPlacement{cook},
 	})
-	// LEGACY SUBJECT: the hint's conditions loader. The mint writes no
-	// condition blob, so the cook is given one here, as a sheet from before
-	// the flip held it; the test goes with that loader.
-	reaction, err := conditions.NewOpportunityAttackCondition("cook").ToJSON()
-	require.NoError(t, err)
-	sessions.byID["sess"].NPCs[0].Conditions = append(sessions.byID["sess"].NPCs[0].Conditions, reaction)
 	line := &SpeakInput{Session: "sess", Member: "alice", Target: "cook", OptionID: "chat"}
 	_, err = mgr.Speak(ctx, line)
 	require.NoError(t, err)
@@ -66,22 +58,14 @@ func TestSpeakMenuKeepsListenerWhenOnlyTheHoldHintFails(t *testing.T) {
 	require.Equal(t, []targetPreflight{{member: "cook", available: true}}, menuTargets())
 	stored := sessions.byID["sess"]
 	require.Len(t, stored.NPCs, 1)
-	require.NotEmpty(t, stored.NPCs[0].Conditions, "the hint really reads a stored condition")
-	// Fail only the session's held-facts loader. A missing sheet or a blob
-	// that cannot attach would fail an independent, required read earlier.
-	originalLoad := loadMonsterForSheet
-	t.Cleanup(func() { loadMonsterForSheet = originalLoad })
-	unreadable := errors.New("test: held conditions cannot be read")
-	loadMonsterForSheet = func(ctx context.Context, record *monster.Data) (*monster.Monster, error) {
-		if record.ID == "cook" {
-			return nil, unreadable
-		}
-		return originalLoad(ctx, record)
-	}
+	require.NotEmpty(t, stored.NPCs[0].Statuses, "the hint really reads what the cook holds")
+	// Make only the cook's hold unreadable: a status the world's list does
+	// not hold. Its sheet still loads, so sight and reach answer as before.
+	stored.NPCs[0].Statuses = append(stored.NPCs[0].Statuses, status.Data{ID: "no-such-status"})
 	require.Equal(t, []targetPreflight{{member: "cook", available: true}}, menuTargets())
 	_, err = mgr.Speak(ctx, line)
 	require.ErrorContains(t, err, `monster "cook"`)
-	require.ErrorIs(t, err, unreadable, "the real door still reads the condition")
+	require.ErrorIs(t, err, ErrBadNPC, "the real door still reads the hold, and refuses it")
 }
 
 func TestHeldBareEncounterSentinelsTranslate(t *testing.T) {

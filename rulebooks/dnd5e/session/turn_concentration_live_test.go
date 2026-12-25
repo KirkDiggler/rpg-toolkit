@@ -27,12 +27,12 @@ func TestTurnConcentrationLiveSuite(t *testing.T) {
 }
 
 func (s *TurnConcentrationLiveSuite) SetupTest() {
-	s.launch(true)
+	s.launch()
 }
 
-// launch is the ambush scene with statuses live or not, every character
+// launch is the ambush scene, every character
 // stripped to statuses.
-func (s *TurnConcentrationLiveSuite) launch(live bool) {
+func (s *TurnConcentrationLiveSuite) launch() {
 	s.characters = testCharacters()
 	for _, sheet := range s.characters.byID {
 		sheet.Conditions = nil
@@ -59,17 +59,12 @@ func (s *TurnConcentrationLiveSuite) holdTogether(member string) {
 			"spell_ref": refs.Spells.TrueStrike().String(), "spell_name": "True Strike"}})
 }
 
-// TestTheTurnLaneReadsAHeldConcentratingStatus: switched on, the held status
-// answers; switched off, the same sheet is read from its conditions, which
-// hold nothing, so the status is not read and the flag is false.
+// TestTheTurnLaneReadsAHeldConcentratingStatus: the held status answers, and
+// a monster is false by construction. (The switched-off half went with the
+// switch: there is no conditions read left to answer instead.)
 func (s *TurnConcentrationLiveSuite) TestTheTurnLaneReadsAHeldConcentratingStatus() {
 	s.holdTogether("alice")
 	s.fight()
 	s.True(s.rows("ogre")["alice"].Concentrating, "on statuses the held concentrating status answers")
 	s.False(s.rows("alice")["ogre"].Concentrating, "a monster is false by construction")
-
-	s.launch(false)
-	s.holdTogether("alice")
-	s.fight()
-	s.False(s.rows("alice")["alice"].Concentrating, "switched off, the sheet's conditions answer, never the status")
 }

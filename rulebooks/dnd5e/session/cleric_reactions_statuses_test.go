@@ -19,10 +19,10 @@ import (
 
 // The cleric's reactions on statuses: twins of the Warding Flare and Wrath of
 // the Storm tests in warding_flare_test.go and tempest_test.go, whose legacy
-// versions stay as they are. On statuses the reaction is the status's offer:
+// versions are retired. On statuses the reaction is the status's offer:
 // Warding Flare is a lone offer with no choices (its row has no options and a
 // bare take takes it); Wrath of the Storm is one ask whose choices are its
-// offers' full For strings; Wrath is asked at the hit, before its damage; and
+// offers' full For strings; Wrath is asked after the hit's damage; and
 // a reaction's uses are counted in its status's own pool, not the sheet's
 // resources.
 
@@ -268,7 +268,7 @@ func (s *CastSuite) TestFlareLethalResumeCommitsDefeatAndClosesWindowOnStatuses(
 
 // TestWrathPublicAttackReactPersistsWithoutRepeatingHitOnStatuses is
 // TestWrathPublicAttackReactPersistsWithoutRepeatingHit on statuses: the
-// fighter's hit on the cleric is asked about before its damage, as one ask
+// fighter's hit on the cleric is asked about after its damage, as one ask
 // whose choices are the two offers' For strings. A choice not offered and a
 // bare take (the ask has choices) are refused and change nothing; an answer
 // after a reload lands the hit once and the chosen damage on the fighter
@@ -280,10 +280,9 @@ func (s *CastSuite) TestWrathPublicAttackReactPersistsWithoutRepeatingHitOnStatu
 			if choice == "thunder-save" {
 				saveRoll = 20
 			}
-			// The attack's 15 hits; on statuses Wrath answers before the hit's
-			// damage, so its save and 2d8 (4, 5) are rolled ahead of the
-			// hit's damage die (3).
-			s.sceneWithAllies(armedFighter("aaron"), []*character.Data{s.tempestSheet()}, 6, 15, saveRoll, 4, 5, 3)
+			// The attack's 15 hits and its damage die (3) is rolled; the storm
+			// hears the hurt, so its save and 2d8 (4, 5) come after it.
+			s.sceneWithAllies(armedFighter("aaron"), []*character.Data{s.tempestSheet()}, 6, 15, 3, saveRoll, 4, 5)
 			s.onStatuses()
 			ctx := context.Background()
 			hp := s.characters.byID["cleric"].HitPoints
@@ -301,7 +300,8 @@ func (s *CastSuite) TestWrathPublicAttackReactPersistsWithoutRepeatingHitOnStatu
 			out, err := s.mgr.Attack(ctx, &session.AttackInput{Session: "sess", Attacker: "aaron", Target: "cleric", DeclarationID: attack.ID})
 			s.Require().NoError(err)
 			s.Require().True(out.Paused)
-			s.Equal(hp, s.characters.byID["cleric"].HitPoints, "asked at the hit, before its damage")
+			struck := hp - s.characters.byID["cleric"].HitPoints
+			s.Positive(struck, "asked after the hit's damage: the blow has landed at the pause")
 
 			s.reloadOnStatuses(session.Pass{})
 			row := s.statusReactRow("cleric", "wrath_of_the_storm")
@@ -332,8 +332,7 @@ func (s *CastSuite) TestWrathPublicAttackReactPersistsWithoutRepeatingHitOnStatu
 				damage, uses = 0, 3
 			}
 			s.Equal(attackerHP-damage, s.characters.byID["aaron"].HitPoints)
-			struck := hp - s.characters.byID["cleric"].HitPoints
-			s.Positive(struck, "the hit lands after the answer")
+			s.Equal(hp-struck, s.characters.byID["cleric"].HitPoints, "the answer lands no second blow")
 			s.Equal(uses, s.usesLeft("cleric", "wrath_of_the_storm"))
 			if choice == "hold" {
 				s.Empty(s.takenBeats("wrath_of_the_storm"), "a decline is silent")
@@ -353,10 +352,12 @@ func (s *CastSuite) TestWrathPublicAttackReactPersistsWithoutRepeatingHitOnStatu
 
 // TestWrathMonsterTurnReloadResumesWithoutSecondStrikeOnStatuses is
 // TestWrathMonsterTurnReloadResumesWithoutSecondStrike on statuses: the
-// skeleton's hit is asked about before its damage; thunder taken after a
-// reload lands the one strike, closes the pause and gives the turn back.
+// skeleton's hit is asked about after its damage; thunder taken after a
+// reload strikes nothing again, closes the pause and gives the turn back.
 func (s *CastSuite) TestWrathMonsterTurnReloadResumesWithoutSecondStrikeOnStatuses() {
-	s.scene(s.tempestSheet(), 1, 15, 2, 1, 4, 5)
+	// The swing's 15 hits and its damage die (5) is rolled before the
+	// storm's save (2) and 2d8 (1, 4).
+	s.scene(s.tempestSheet(), 1, 15, 5, 2, 1, 4)
 	s.onStatusesDriven(reachlessAttacker{})
 	ctx := context.Background()
 	hp := s.characters.byID["cleric"].HitPoints
@@ -364,15 +365,15 @@ func (s *CastSuite) TestWrathMonsterTurnReloadResumesWithoutSecondStrikeOnStatus
 		DeclarationID: currentEndTurnID(s.T(), s.mgr, "sess", "cleric")})
 	s.Require().NoError(err)
 	s.Require().NotNil(s.encounters.byID["sess"].Pause)
-	s.Equal(hp, s.characters.byID["cleric"].HitPoints, "asked at the hit, before its damage")
+	struck := hp - s.characters.byID["cleric"].HitPoints
+	s.Positive(struck, "asked after the hit's damage: the strike has landed at the pause")
 
 	s.reloadOnStatuses(reachlessAttacker{})
 	row := s.statusReactRow("cleric", "wrath_of_the_storm")
 	s.Equal([]string{wrathLightning, wrathThunder}, reactOptionIDs(row))
 	_, err = s.mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Take(wrathThunder)})
 	s.Require().NoError(err)
-	struck := hp - s.characters.byID["cleric"].HitPoints
-	s.Positive(struck, "the strike lands after the answer")
+	s.Equal(hp-struck, s.characters.byID["cleric"].HitPoints, "the answer lands no second strike")
 	s.Len(s.flareBeats(string(encounter.OutcomeStruck)), 1, "once")
 	s.Equal(2, s.usesLeft("cleric", "wrath_of_the_storm"))
 	taken := s.requireTakenBy("wrath_of_the_storm", "Wrath of the Storm")
@@ -387,26 +388,29 @@ func (s *CastSuite) TestWrathMonsterTurnReloadResumesWithoutSecondStrikeOnStatus
 
 // TestWrathAfterSpellAttackRecordsOneCastAndReactionOnStatuses is
 // TestWrathAfterSpellAttackRecordsOneCastAndReaction on statuses: Inflict
-// Wounds' hit on the cleric is asked about before its damage; lightning taken
+// Wounds' hit on the cleric is asked about after its damage; lightning taken
 // after a reload records one cast, the reactor's one take of it and the
 // save it caused, the slot paid once and
 // one use spent from the status's pool.
 func (s *CastSuite) TestWrathAfterSpellAttackRecordsOneCastAndReactionOnStatuses() {
-	s.sceneWithAllies(castingBardWithSpells("aaron", spells.InflictWounds), []*character.Data{s.tempestSheet()}, 6, 15, 1, 1, 1, 1, 4, 5)
+	// The spell's 15 hits and its 3d10 (1, 1, 1) is rolled before the
+	// storm's save (1) and 2d8 (1, 1).
+	s.sceneWithAllies(castingBardWithSpells("aaron", spells.InflictWounds), []*character.Data{s.tempestSheet()}, 6, 15, 1, 1, 1, 1, 1, 1)
 	s.onStatuses()
 	hp := s.characters.byID["cleric"].HitPoints
 	out, err := s.mgr.Cast(context.Background(), &session.CastInput{Session: "sess", Member: "aaron",
 		DeclarationID: s.castRow(spells.InflictWounds).ID, Targets: []string{"cleric"}})
 	s.Require().NoError(err)
 	s.True(out.Posed)
-	s.Equal(hp, s.characters.byID["cleric"].HitPoints, "asked at the hit, before its damage")
+	struck := hp - s.characters.byID["cleric"].HitPoints
+	s.Positive(struck, "asked after the hit's damage: the spell's damage has landed at the pause")
 
 	s.reloadOnStatuses(session.Pass{})
 	row := s.statusReactRow("cleric", "wrath_of_the_storm")
 	s.Equal([]string{wrathLightning, wrathThunder}, reactOptionIDs(row))
 	_, err = s.mgr.React(context.Background(), &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Take(wrathLightning)})
 	s.Require().NoError(err)
-	s.Less(s.characters.byID["cleric"].HitPoints, hp, "the spell's damage lands after the answer")
+	s.Equal(hp-struck, s.characters.byID["cleric"].HitPoints, "the answer lands no second blow")
 	s.Equal(1, s.characters.byID["aaron"].Resources[resources.SpellSlotLevel1].Current)
 	s.Equal(2, s.usesLeft("cleric", "wrath_of_the_storm"))
 	s.Len(s.beats(encounter.BeatCast), 1)
@@ -421,9 +425,9 @@ func (s *CastSuite) TestWrathAfterSpellAttackRecordsOneCastAndReactionOnStatuses
 // TestAWalkThatPausesOnItsSecondReactionTellsBothOnStatuses is
 // TestAWalkThatPausesOnItsSecondReactionTellsBoth on statuses: the first
 // skeleton's swing misses and the second's hits, which asks the walker about
-// Wrath of the Storm before its damage. At the pause only the miss is told,
-// settled where it settled; the struck beat follows the answer, and nothing
-// is told twice.
+// Wrath of the Storm after its damage. Both swings settled before the pause
+// and both are told at it, each where it settled; the answer tells neither
+// again.
 func (s *CastSuite) TestAWalkThatPausesOnItsSecondReactionTellsBothOnStatuses() {
 	s.sceneWithSecondSkeleton(s.tempestSheet(), 1, 1, 15, 3, 3, 3, 3, 3, 3, 3, 3)
 	s.onStatuses()
@@ -434,14 +438,15 @@ func (s *CastSuite) TestAWalkThatPausesOnItsSecondReactionTellsBothOnStatuses() 
 	s.Require().Equal(session.MovementPaused, out.Status, "the second reaction asks the walker")
 	struck, missed := string(encounter.OutcomeStruck), string(encounter.OutcomeMissed)
 	told := s.beats(struck, missed)
-	s.Require().Len(told, 1, "only the settled miss is told at the pause")
+	s.Require().Len(told, 2, "the miss and the hit, both settled, are told at the pause")
 	s.Equal(missed, told[0].Beat)
+	s.Equal(struck, told[1].Beat)
 
 	row := s.statusReactRow("cleric", "wrath_of_the_storm")
 	_, err = s.mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Decline()})
 	s.Require().NoError(err)
 	told = s.beats(struck, missed)
-	s.Require().Len(told, 2, "the struck beat follows the answer, and the miss is not told again")
+	s.Require().Len(told, 2, "the answer tells neither swing again")
 	s.Equal(missed, told[0].Beat)
 	s.Equal(struck, told[1].Beat)
 	s.Empty(s.takenBeats("wrath_of_the_storm"), "a decline is silent")
@@ -793,7 +798,9 @@ func (s *CastSuite) TestAnUnseatedClericsWrathIsToldInFullOnStatuses() {
 			if made {
 				saveRoll, damage = 20, 4
 			}
-			s.sceneWithAllies(armedFighter("aaron"), []*character.Data{s.tempestSheet()}, 6, 15, saveRoll, 4, 5, 3)
+			// The hit's damage die (3) is rolled before the storm's save and
+			// 2d8 (4, 5).
+			s.sceneWithAllies(armedFighter("aaron"), []*character.Data{s.tempestSheet()}, 6, 15, 3, saveRoll, 4, 5)
 			s.seats = newFakeSeats()
 			s.onStatuses()
 			attackerHP := s.characters.byID["aaron"].HitPoints
@@ -827,7 +834,9 @@ func (s *CastSuite) attackRow(member string) session.Declaration {
 // is spent from the status's pool, and the take is told once as her own
 // beat, ahead of the save it caused.
 func (s *CastSuite) TestAnUnseatedClericsWrathIsTakenAtOnceAndToldOnStatuses() {
-	s.scene(s.tempestSheet(), 1, 15, 2, 1, 4, 5)
+	// The swing's damage die (5) is rolled before the storm's save (2) and
+	// 2d8 (1, 4).
+	s.scene(s.tempestSheet(), 1, 15, 5, 2, 1, 4)
 	s.seats = newFakeSeats()
 	s.onStatusesDriven(reachlessAttacker{})
 	_, err := s.mgr.EndTurn(context.Background(), &session.EndTurnInput{Session: "sess", Member: "cleric",

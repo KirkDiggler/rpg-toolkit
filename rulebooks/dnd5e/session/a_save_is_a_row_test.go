@@ -205,7 +205,7 @@ func TestSongSaveRows(t *testing.T) {
 			}},
 			{"failed check precedes both ending rows", 1, []string{
 				"hit sparrer->alice", "save alice con dice=[1] total=3 dc=10 beaten=false Song",
-				"concentration_ended alice Song damage", "removed alice Song damage",
+				"concentration_ended alice Song damage", "removed alice Song concentration_broken",
 			}},
 		} {
 			t.Run(view+"/"+tc.name, func(t *testing.T) {
