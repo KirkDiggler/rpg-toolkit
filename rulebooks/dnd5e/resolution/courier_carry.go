@@ -343,6 +343,10 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	}
 	st := given.Status
 	st.Link = step.Link
+	givenKey, err := givenKeyOf(st)
+	if err != nil {
+		return nil, fmt.Errorf("%s takes %s: %w", to, step.Status, err)
+	}
 	before := c.heldBy(to)
 	if st.Again == generic.Ignore && slices.ContainsFunc(before, func(h status.Status) bool { return h.Name == st.Name }) {
 		c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: giver, Link: step.Link})
@@ -397,7 +401,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	_ = answers // nothing is pending on a giving: an answer to taken has no place to join
 	c.held[to] = unmarkHeld(after)
 	c.recordGone(to, append(slices.Clone(before), st), gone)
-	c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: giver, Link: step.Link})
+	c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: giver, Link: step.Link, Given: givenKey})
 	if err := c.linkEnded(ctx, to, gone, parts); err != nil {
 		return nil, err
 	}

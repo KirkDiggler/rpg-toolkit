@@ -225,6 +225,10 @@ type ActivationEffect struct {
 	// condition path.
 	GiverID string
 
+	// Given is what the status an [EffectConditionApplied] names was given
+	// with, beside its Address, as [ImposedEffect.Given] says.
+	Given string
+
 	// Detail is the instance's own detail for EffectConditionApplied.
 	Detail string
 

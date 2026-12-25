@@ -270,6 +270,27 @@ func (c *courier) writeHeld(cast *Participants, id string) error {
 	return nil
 }
 
+// heldData is what the courier holds for id now, each status as saved
+// ([status.ToData]), in held order. A nil courier (the legacy path) holds
+// nothing.
+//
+// Errors: a held status [status.ToData] cannot save.
+func (c *courier) heldData(id string) ([]status.Data, error) {
+	if c == nil {
+		return nil, nil
+	}
+	held := c.heldBy(id)
+	out := make([]status.Data, 0, len(held))
+	for _, st := range held {
+		d, err := status.ToData(st)
+		if err != nil {
+			return nil, fmt.Errorf("%s holds %s: %w", id, st.Name, err)
+		}
+		out = append(out, d)
+	}
+	return out, nil
+}
+
 // savedStatuses is what participant id's sheet holds as saved.
 func savedStatuses(cast *Participants, id string) []status.Data {
 	if ch, ok := cast.characters[id]; ok {

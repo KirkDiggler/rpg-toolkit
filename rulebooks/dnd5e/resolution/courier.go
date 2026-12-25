@@ -135,7 +135,13 @@ type goneRecord struct {
 // holder of the status that gave it.
 type givenRecord struct {
 	Holder, Status, Giver, Link string
-	Stopped                     bool
+	// Given is what the status was given with, as its saved With is keyed
+	// ([status.GivenKey]): the text a sighting row carries, which tells two
+	// copies one holder holds under one link apart. Empty for a giving
+	// stopped before it landed, and for one the holder ignored because it
+	// already held the status (no copy of this giving is held).
+	Given   string
+	Stopped bool
 }
 
 // instanceDetail is what the status g gave says of itself as given, the
@@ -474,18 +480,53 @@ func attribute(before status.Held, only int, subject generic.Subject, said []sta
 }
 
 // recordGone records each of gone, ended on holder, with its title read
-// from what holder held before.
+// from what holder held before and the status as it was saved.
+//
+// A Gone names a status and its link only, and one holder can hold two
+// copies of one status under one link (the animated armor's two
+// immunities, one giving's status twice), so each is matched to the copy
+// that left: of what holder held before, what it still holds now
+// (c.held, set before this is called) is set aside by name, link and what
+// it was given with ([givenKeyOf]), and each Gone takes the first copy
+// of its name and link that is not still held.
 func (c *courier) recordGone(holder string, before status.Held, gone []generic.Gone) {
+	type copyKey struct{ name, link, given string }
+	keyOf := func(st status.Status) copyKey {
+		given, _ := givenKeyOf(st)
+		return copyKey{st.Name, st.Link, given}
+	}
+	stays := map[copyKey]int{}
+	for _, st := range c.held[holder] {
+		stays[keyOf(st)]++
+	}
+	left := make([]bool, len(before))
+	for i, st := range before {
+		if k := keyOf(st); stays[k] > 0 {
+			stays[k]--
+			continue
+		}
+		left[i] = true
+	}
 	for _, g := range gone {
 		record := goneRecord{Holder: holder, Title: status.TitleOf(before, g.Status), Gone: g, place: c.isPlace(holder)}
-		for _, st := range before {
+		match := -1
+		for i, st := range before {
 			if st.Name != g.Status || st.Link != g.Link {
 				continue
 			}
-			if d, err := status.ToData(st); err == nil {
+			if left[i] {
+				match = i
+				break
+			}
+			if match < 0 {
+				match = i
+			}
+		}
+		if match >= 0 {
+			left[match] = false
+			if d, err := status.ToData(before[match]); err == nil {
 				record.Saved = &d
 			}
-			break
 		}
 		c.gone = append(c.gone, record)
 	}
@@ -698,10 +739,14 @@ func (c *courier) placesEnded() []PlaceEnded {
 
 // removal is g as the encounter records a removed condition: the member,
 // the status's ref and its link, its title and why it ended
-// ([endedReason]). It is the one row an ending is told by, in every list
+// ([endedReason]), and beside the address who gave it and what it was
+// given with, read from the status as it was saved when it ended
+// ([goneRecord.removedGiving]), so of two copies at one address the
+// removal says which ended. It is the one row an ending is told by, in every list
 // of one call ([courier.endedResults], a hold's break's Removed
 // [removedUnder]), so one ending is told with one reason.
 func (g goneRecord) removal() encounter.ActivationResult {
+	giver, given := g.removedGiving()
 	return encounter.ActivationResult{
 		Kind: encounter.ResultConditionRemoved,
 		Address: &encounter.ConditionAddress{
@@ -712,7 +757,37 @@ func (g goneRecord) removal() encounter.ActivationResult {
 		},
 		Name:   g.Title,
 		Reason: endedReason(g),
+		Giver:  giver,
+		Given:  given,
 	}
+}
+
+// removedGiving is who gave the status g ended and what it was given
+// with ([status.GivenKey]), from the status as saved when it ended; both
+// empty when it could not be saved.
+func (g goneRecord) removedGiving() (giver, given string) {
+	if g.Saved == nil {
+		return "", ""
+	}
+	giver, _ = g.Saved.With[status.GiverHole].(string)
+	given, err := status.GivenKey(g.Saved.With)
+	if err != nil {
+		return giver, ""
+	}
+	return giver, given
+}
+
+// givenKeyOf is what st was given with as its saved With is keyed
+// ([status.GivenKey]), the text a sighting row carries.
+//
+// Errors: a status [status.ToData] cannot save, or a With GivenKey cannot
+// write.
+func givenKeyOf(st status.Status) (string, error) {
+	d, err := status.ToData(st)
+	if err != nil {
+		return "", err
+	}
+	return status.GivenKey(d.With)
 }
 
 // endedReason is why g ended as the record tells it: the status's own

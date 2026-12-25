@@ -160,6 +160,7 @@ func givenEffects(c *courier, mark int) []ActivationEffect {
 			Detail:  c.instanceDetail(g),
 			Address: dnd5eEvents.ConditionAddress{MemberID: g.Holder, ConditionRef: ref, SourceID: g.Link},
 			GiverID: g.Giver,
+			Given:   g.Given,
 		})
 	}
 	return out

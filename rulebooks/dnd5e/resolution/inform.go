@@ -124,7 +124,7 @@ func InformAttack(in *InformAttackInput) (*InformAttackOutput, error) {
 	if err != nil {
 		return nil, fmt.Errorf("inform attack: %w", err)
 	}
-	actorHeld, err := sheetHeld(in.Actor.GetID(), actorData.Conditions)
+	actorHeld, err := sheetHeld(in.Actor.GetID(), actorData.Conditions, nil)
 	if err != nil {
 		return nil, fmt.Errorf("inform attack: %w", err)
 	}

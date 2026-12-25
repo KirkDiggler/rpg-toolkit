@@ -79,3 +79,41 @@ func (s *ActivateStatusTestSuite) TestHelpIsToldWithTheHelperAsItsGiver() {
 	s.Equal(allyID, applied[0].TargetID)
 	s.Equal(useLink, applied[0].Address.SourceID)
 }
+
+// TestTwoCopiesEndingTogetherAreToldApart: the hero holds bound twice under
+// link L, given by the cleric and by the ally; the ender ends link L. Both
+// endings are told, one per copy, each naming its giver and what it was
+// given with, so a reader can tell which copy each is.
+func (s *CourierTestSuite) TestTwoCopiesEndingTogetherAreToldApart() {
+	mine := status.Data{ID: "bound", Link: "L", With: map[string]any{status.GiverHole: courierClericID}}
+	theirs := status.Data{ID: "bound", Link: "L", With: map[string]any{status.GiverHole: allyID}}
+	out, err := s.resolve(&courierProbe{at: doused(heroID)}, s.member(heroID, status.Data{ID: "ender"}, mine, theirs))
+	s.Require().NoError(err)
+	s.Require().Len(out.Ended, 2, "both copies are told")
+	key := func(with map[string]any) string {
+		k, err := status.GivenKey(with)
+		s.Require().NoError(err)
+		return k
+	}
+	s.Equal(out.Ended[0].Address, out.Ended[1].Address, "one address")
+	s.ElementsMatch([]string{courierClericID, allyID}, []string{out.Ended[0].Giver, out.Ended[1].Giver})
+	s.ElementsMatch([]string{key(mine.With), key(theirs.With)}, []string{out.Ended[0].Given, out.Ended[1].Given})
+}
+
+// TestAnAppliedStatusCarriesWhatItWasGivenWith: the proxy's giving is told
+// with what bound was given with, as a sighting of it would carry it.
+func (s *CourierTestSuite) TestAnAppliedStatusCarriesWhatItWasGivenWith() {
+	s.game = s.gameOf(proxySite)
+	proxy := status.Data{ID: "proxy", With: map[string]any{"patron": allyID}}
+	probe := &courierProbe{at: courierEvent{Holder: courierClericID, Event: generic.Event{Subject: status.Doused},
+		Parts: map[string][]string{"targets": {heroID}}}}
+	out, err := s.resolve(probe, s.member(heroID), s.member(courierClericID, proxy), s.member(allyID))
+	s.Require().NoError(err)
+	held := statusesOf(out, heroID)
+	s.Require().Len(held, 1)
+	want, err := status.GivenKey(held[0].With)
+	s.Require().NoError(err)
+	s.NotEmpty(want)
+	s.Equal(want, appliedStatuses(probe.courier, 0)[0].Given)
+	s.Equal(want, givenEffects(probe.courier, 0)[0].Given)
+}

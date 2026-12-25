@@ -542,14 +542,7 @@ func (m *strikeMachine) statusDoorModes(ctx context.Context) error {
 // when the status asked the attacker a save that stopped it, the save.
 func (m *strikeMachine) statusStopped(by heldSource) Step {
 	c := m.cast.courier
-	ward := &WardOutcome{SourceID: by.Holder}
-	for _, st := range c.heldBy(by.Holder) {
-		if st.Name == by.Status && st.Link == by.Link {
-			if giver, ok := st.Given[status.GiverHole].(string); ok && giver != "" {
-				ward.SourceID = giver
-			}
-		}
-	}
+	ward := &WardOutcome{SourceID: c.sourceOf(by)}
 	if saved := c.lastSave(by, m.in.AttackerID); saved != nil {
 		ward.Ability = saved.Ability
 		ward.Save = savingThrowOf(saved.Test)

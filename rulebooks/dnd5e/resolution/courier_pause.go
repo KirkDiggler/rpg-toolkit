@@ -537,7 +537,7 @@ func (c *courier) canPay(chooser string, cost *Cost, pool generic.Cost) (bool, e
 // was made on.
 func (c *courier) askOf(by heldSource, chooser string, e generic.Event) Ask {
 	ask := Ask{Audience: chooser, Offer: Offer{
-		Ref: *status.RefOf(by.Status), Name: c.titleOf(by), SourceID: by.Holder,
+		Ref: *status.RefOf(by.Status), Name: c.titleOf(by), SourceID: c.sourceOf(by),
 	}, Roll: e.Numbers[statusNumberRoll]}
 	for _, st := range c.heldBy(by.Holder) {
 		if st.Name == by.Status && st.Link == by.Link {

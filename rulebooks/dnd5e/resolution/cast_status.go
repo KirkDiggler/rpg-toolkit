@@ -702,16 +702,9 @@ func (m *castMachine) statusWard(mark int) *WardOutcome {
 }
 
 // statusGiverOf is the giver of the status src names, when its holder still
-// holds it, and src's holder otherwise.
+// holds it, and src's holder otherwise ([courier.sourceOf]).
 func (m *castMachine) statusGiverOf(src heldSource) string {
-	for _, d := range m.cast.courier.heldBy(src.Holder) {
-		if d.Name == src.Status && d.Link == src.Link {
-			if giver, ok := d.Given[status.GiverHole].(string); ok && giver != "" {
-				return giver
-			}
-		}
-	}
-	return src.Holder
+	return m.cast.courier.sourceOf(src)
 }
 
 // statusSaveDoor is the spell's saving throw made by saverID as the
@@ -868,6 +861,7 @@ func appliedStatuses(c *courier, mark int) []ImposedEffect {
 			RecipientID: g.Holder,
 			Address:     dnd5eEvents.ConditionAddress{MemberID: g.Holder, ConditionRef: ref.String(), SourceID: g.Link},
 			GiverID:     g.Giver,
+			Given:       g.Given,
 		})
 	}
 	return applied

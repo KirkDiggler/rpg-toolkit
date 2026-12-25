@@ -206,6 +206,12 @@ type ImposedEffect struct {
 	// source already names the giver.
 	GiverID string
 
+	// Given is what the status an [ImposedCondition] names was given with
+	// ([status.GivenKey]), beside its Address: the text a sighting row
+	// carries, which tells two copies one holder holds at one address apart.
+	// Empty when nothing was given, and on the legacy condition path.
+	Given string
+
 	// Name is the display name of the condition that came off, and Reason is
 	// the raw reason the removal carried, for an [ImposedConditionRemoved]. They
 	// are what [ImposedEffect.Description] is written from, as a field of their

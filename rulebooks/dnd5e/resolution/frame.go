@@ -4,6 +4,7 @@
 package resolution
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -200,7 +202,7 @@ func informationFrame(in *informationFrameInput) (*informationFrameOutput, error
 		}
 		held := make([]contributions.HeldCondition, 0, len(member.Conditions.Conditions))
 		for _, seen := range member.Conditions.Conditions {
-			held = append(held, contributions.HeldCondition{Ref: seen.ConditionRef, SourceID: seen.SourceID})
+			held = append(held, contributions.HeldCondition{Ref: seen.ConditionRef, SourceID: seen.SourceID, Given: seen.Given})
 		}
 		frame.Held = append(frame.Held, contributions.MemberHeld{Member: string(member.ID), Conditions: held})
 	}
@@ -424,7 +426,9 @@ func sheetClassLevels(cast *Participants, id string) (contributions.ClassLevels,
 // Each sheet is read through [sheetHeld], the one derivation every frame
 // uses, over the sheet's CURRENT record: a ward the strike has just ended is
 // gone, and the free reactions every combatant carries are there although
-// they are never stored.
+// they are never stored. On the statuses path the statuses are what the
+// courier holds for the member now ([courier.heldData]); on the legacy path
+// there are none, since the condition path's rules read no status.
 //
 // Errors: a sheet whose record does not read ([sheetHeld]) — authoritative
 // state that cannot be read fails the strike rather than framing the member
@@ -444,7 +448,11 @@ func castHeld(cast *Participants, members []string) ([]contributions.MemberHeld,
 		} else {
 			continue
 		}
-		conditions, err := sheetHeld(id, stored)
+		statuses, err := cast.courier.heldData(id)
+		if err != nil {
+			return nil, fmt.Errorf("frame: %q: %w", id, err)
+		}
+		conditions, err := sheetHeld(id, stored, statuses)
 		if err != nil {
 			return nil, err
 		}
@@ -497,19 +505,59 @@ func targetHeldEffects(cast *Participants, target string) ([]contributions.HeldE
 // sheetHeld is what a member's record says it holds, as a frame carries it:
 // [conditions.HeldAddresses] — the stored conditions at their own addresses,
 // in stored order, plus the free reactions every combatant carries from
-// attach. It is the rulebook's own reader, so the information frame's actor
-// entry, the execution frames and a seam answering sightings agree on what a
-// member holds.
+// attach — then its saved statuses, in saved order. A condition address held
+// more than once carries what each was given with ([storedGiven]), so both
+// are framed. A status is a row at its address (its ref, its link as the
+// source) with what it was given with ([status.GivenKey]) as its Given, the
+// row a sighting of it carries, so two copies of one status (the animated
+// armor's poison and psychic immunity) are two holdings. It is the
+// rulebook's own reader, so the information frame's actor entry, the
+// execution frames and a seam answering sightings agree on what a member
+// holds.
 //
-// Errors: a stored condition that does not load.
-func sheetHeld(member string, stored []json.RawMessage) ([]contributions.HeldCondition, error) {
+// Errors: a stored condition that does not load; a status whose With
+// [status.GivenKey] cannot write.
+func sheetHeld(member string, stored []json.RawMessage, statuses []status.Data) ([]contributions.HeldCondition, error) {
 	addresses, err := conditions.HeldAddresses(member, stored)
 	if err != nil {
 		return nil, fmt.Errorf("what %q holds: %w", member, err)
 	}
-	held := make([]contributions.HeldCondition, 0, len(addresses))
+	repeats := make(map[dnd5eEvents.ConditionAddress]int, len(addresses))
 	for _, address := range addresses {
-		held = append(held, contributions.HeldCondition{Ref: address.ConditionRef, SourceID: address.SourceID})
+		repeats[address]++
+	}
+	held := make([]contributions.HeldCondition, 0, len(addresses))
+	for i, address := range addresses {
+		row := contributions.HeldCondition{Ref: address.ConditionRef, SourceID: address.SourceID}
+		if repeats[address] > 1 {
+			given, err := storedGiven(stored[i])
+			if err != nil {
+				return nil, fmt.Errorf("what %q holds: stored condition %d: %w", member, i, err)
+			}
+			row.Given = given
+		}
+		held = append(held, row)
+	}
+	for i, d := range statuses {
+		given, err := status.GivenKey(d.With)
+		if err != nil {
+			return nil, fmt.Errorf("what %q holds: status %d (%s): %w", member, i, d.ID, err)
+		}
+		held = append(held, contributions.HeldCondition{Ref: status.RefOf(d.ID).String(), SourceID: d.Link, Given: given})
 	}
 	return held, nil
+}
+
+// storedGiven is what a stored condition was given with, as a frame row
+// tells it apart from another at its address: the stored blob itself,
+// compacted. It is carried only for an address held more than once (the
+// animated armor's poison and psychic immunities, one ref with no source),
+// so a frame admits both ([contributions.Frame.Validate]); a blob stored
+// twice exactly is the same holding twice, and the frame refuses it.
+func storedGiven(blob json.RawMessage) (string, error) {
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, blob); err != nil {
+		return "", err
+	}
+	return compact.String(), nil
 }
