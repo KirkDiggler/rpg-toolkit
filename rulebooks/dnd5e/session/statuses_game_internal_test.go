@@ -133,10 +133,21 @@ func (s *StatusesGameSuite) saved() *SessionData {
 	return data
 }
 
-// TestLaunchSavesTheSitesStatusesCompiled: every testdata site that gives a
-// status compiles at launch, its saved statuses hold each status it gives,
-// and the game over them checks clean.
-func (s *StatusesGameSuite) TestLaunchSavesTheSitesStatusesCompiled() {
+// world is the run's world list as the interim one keeps it: the run is its
+// own world when it is launched with none ([LaunchInput.World]).
+func (s *StatusesGameSuite) world(run string) map[string]json.RawMessage {
+	list, err := RunWorldStatuses(s.sessions).GetWorldStatuses(s.ctx, run)
+	s.Require().NoError(err)
+	return list
+}
+
+// TestLaunchGathersTheSitesStatusesIntoTheWorld: there are no site statuses
+// (rpg-project#1932). Every testdata site that gives a status passes the
+// world's check ([status.CheckAuthored]) and the game over it checks clean;
+// a launch saves no statuses on the session, only its world's id (its own,
+// when none is passed), and gathers every status the site writes into that
+// world's list.
+func (s *StatusesGameSuite) TestLaunchGathersTheSitesStatusesIntoTheWorld() {
 	paths, err := filepath.Glob("testdata/*.yaml")
 	s.Require().NoError(err)
 	sites := 0
@@ -147,52 +158,58 @@ func (s *StatusesGameSuite) TestLaunchSavesTheSitesStatusesCompiled() {
 		if err != nil {
 			continue // a fixture of a refusal, or one that needs its loader's input
 		}
-		grants, _ := siteStatusesOf(&dungeon)
-		if len(grants) == 0 {
+		authored := siteAuthored(&dungeon)
+		if len(authored) == 0 {
 			continue
 		}
 		sites++
-		saved, err := launchStatuses(&dungeon, nil)
-		s.Require().NoError(err, path)
-		for id := range grants {
-			s.Contains(saved, id, "%s: status %q is saved", path, id)
+		s.Empty(status.CheckAuthored(nil, authored), path)
+		world := map[string]json.RawMessage{}
+		for _, a := range authored {
+			world[a.ID] = a.Status
 		}
-		game, err := statusGameOf(&SessionData{Statuses: saved}, nil)
+		game, err := statusGameOf(world)
 		s.Require().NoError(err, path)
 		s.Empty(game.Check(), path)
 	}
 	s.GreaterOrEqual(sites, 6, "the testdata sites that give statuses are read")
 
-	// And through Launch itself: what is saved with the run.
+	// And through Launch itself: the world's id is saved, the list gathered.
 	launchScene(s.T(), s.mgr, s.kitchen(map[string]string{"prayed": statusesGamePrayed}))
-	s.Contains(s.saved().Statuses, "prayed")
-	_, err = statusGameOf(s.saved(), nil)
+	s.Empty(s.saved().Statuses, "a session saves no statuses")
+	s.Equal("sess", s.saved().World, "a run launched with no world is its own")
+	s.Contains(s.world("sess"), "prayed")
+	game, err := s.mgr.statusesGame(s.ctx, s.saved())
 	s.Require().NoError(err)
+	s.True(game.Has("prayed"))
 }
 
 // TestARunningGameKeepsItsStatusesAfterTheSiteChanges: a run launched before
 // the author edited `prayed` keeps the `prayed` it started with, through a
-// verb; a run launched after takes the edit (law 19).
+// verb, in its own world's list; a run launched after takes the edit
+// (law 19).
 func (s *StatusesGameSuite) TestARunningGameKeepsItsStatusesAfterTheSiteChanges() {
 	launchScene(s.T(), s.mgr, s.kitchen(map[string]string{"prayed": statusesGamePrayed}))
-	before := append(json.RawMessage(nil), s.saved().Statuses["prayed"]...)
+	before := append(json.RawMessage(nil), s.world("sess")["prayed"]...)
+
+	_, err := s.mgr.Speak(s.ctx, &SpeakInput{Session: "sess", Member: "alice", Target: "cook", OptionID: "give-prayed"})
+	s.Require().NoError(err)
+	s.JSONEq(string(before), string(s.world("sess")["prayed"]), "a verb never writes the world's list")
 
 	edited := strings.Replace(statusesGamePrayed, `"name":"Prayed"`, `"name":"Prayed twice"`, 1)
-	later, err := launchStatuses(s.compiled(s.kitchen(map[string]string{"prayed": edited})), nil)
+	later := s.kitchen(map[string]string{"prayed": edited})
+	s.chars.byID["carol"] = strikeFixtureFighter("carol")
+	later.Party = []sceneSeat{seatAt("carol", 2, 0)}
+	_, err = s.mgr.Launch(s.ctx, &LaunchInput{Session: "sess-later", Dungeon: s.compiled(later), Party: []string{"carol"}})
 	s.Require().NoError(err)
-	s.NotEqual(string(before), string(later["prayed"]), "the edit compiles to another status")
 
-	_, err = s.mgr.Speak(s.ctx, &SpeakInput{Session: "sess", Member: "alice", Target: "cook", OptionID: "give-prayed"})
-	s.Require().NoError(err)
-	s.JSONEq(string(before), string(s.saved().Statuses["prayed"]), "a verb never writes the saved statuses")
-
-	game, err := statusGameOf(s.saved(), nil)
+	game, err := s.mgr.statusesGame(s.ctx, s.saved())
 	s.Require().NoError(err)
 	given, err := game.Give(&status.GiveInput{ID: "prayed"})
 	s.Require().NoError(err)
 	s.Equal("Prayed", given.Status.Title, "the running game gives the prayer it started with")
 
-	game, err = statusGameOf(&SessionData{Statuses: later}, nil)
+	game, err = s.mgr.statusesGame(s.ctx, s.sessions.byID["sess-later"])
 	s.Require().NoError(err)
 	given, err = game.Give(&status.GiveInput{ID: "prayed"})
 	s.Require().NoError(err)
@@ -204,10 +221,10 @@ func (s *StatusesGameSuite) TestARunningGameKeepsItsStatusesAfterTheSiteChanges(
 // now.
 func (s *StatusesGameSuite) TestARulebookFixReachesARunningGame() {
 	launchScene(s.T(), s.mgr, s.kitchen(map[string]string{"prayed": statusesGamePrayed}))
-	for id := range s.saved().Statuses {
-		s.False(isRulebookStatus(id), "rulebook status %q is not saved with the run", id)
+	for id := range s.world("sess") {
+		s.False(isRulebookStatus(id), "rulebook status %q is not on the world's list", id)
 	}
-	game, err := statusGameOf(s.saved(), nil)
+	game, err := s.mgr.statusesGame(s.ctx, s.saved())
 	s.Require().NoError(err)
 	given, err := game.Give(&status.GiveInput{ID: "prone"})
 	s.Require().NoError(err, "the rulebook's prone is in the running game")
@@ -218,9 +235,10 @@ func (s *StatusesGameSuite) TestARulebookFixReachesARunningGame() {
 	}
 }
 
-// TestCheckContentAndLaunchRefuseAlike: a site status that takes a rulebook
-// status's id, and one the game refuses to join, are refused by the content
-// check and by a launch in the same words, naming the status and its path.
+// TestCheckContentAndLaunchRefuseAlike: a status a site writes under a
+// rulebook status's id, and one the game refuses to join, are refused by the
+// content check and by a launch in the same words ([status.CheckAuthored]),
+// naming the status and its path.
 func (s *StatusesGameSuite) TestCheckContentAndLaunchRefuseAlike() {
 	for _, id := range []string{"prone", status.TurnCost} {
 		s.Run(id, func() {
@@ -236,37 +254,42 @@ func (s *StatusesGameSuite) TestCheckContentAndLaunchRefuseAlike() {
 			s.Require().ErrorIs(err, ErrUnknownContent)
 			s.Contains(err.Error(), r.Message)
 			s.Contains(err.Error(), r.Path)
-
-			_, err = launchStatuses(dungeon, nil)
-			s.Require().ErrorIs(err, ErrUnknownContent)
-			s.Contains(err.Error(), r.Message)
 		})
 	}
-	s.Contains(rulebookIDRefusal("prone", "statuses.prone").Message, "is a condition of the rules",
-		"the refusal keeps the words of the condition-id refusal it replaces")
 }
 
-// TestTheCastleCompilesAtLaunch: the castle's five statuses compile as one
-// site, are all saved, and the game over them checks clean.
+// TestTheCastleCompilesAtLaunch: the castle's five statuses pass the
+// world's check as one site, and the game over them checks clean.
 func (s *StatusesGameSuite) TestTheCastleCompilesAtLaunch() {
 	dungeon := s.compiled(s.kitchen(statusesGameCastle))
 	checked, err := CheckContent(&CheckContentInput{Dungeon: dungeon})
 	s.Require().NoError(err)
 	s.Empty(checked.Refusals)
-	saved, err := launchStatuses(dungeon, nil)
-	s.Require().NoError(err)
-	for id := range statusesGameCastle {
-		s.Contains(saved, id)
+	authored := siteAuthored(dungeon)
+	s.Empty(status.CheckAuthored(nil, authored))
+	world := map[string]json.RawMessage{}
+	for _, a := range authored {
+		world[a.ID] = a.Status
 	}
-	game, err := statusGameOf(&SessionData{Statuses: saved}, nil)
+	for id := range statusesGameCastle {
+		s.Contains(world, id)
+	}
+	game, err := statusGameOf(world)
 	s.Require().NoError(err)
 	s.Empty(game.Check())
 }
 
-// statusesGameUnknown is a status id no game has: a sheet holding it is
-// refused by name when a call loads its statuses from a game, and nowhere
-// else, since a call given no game reads conditions and ignores statuses.
+// statusesGameUnknown is a name no game has. A held status of an id no game
+// has now loads inert (rpg-project#1932), so the probe a call is refused by
+// is statusesGameUnloadable: the rulebook's prone, saved with a resource of
+// this name prone does not declare. A call that loads its statuses from a
+// game is refused naming it; a call given no game reads conditions and
+// ignores statuses.
 const statusesGameUnknown = "no-such-status"
+
+// statusesGameUnloadable is a held status the game refuses to load, naming
+// statusesGameUnknown ([status.Game.Load]).
+var statusesGameUnloadable = status.Data{ID: "prone", Have: map[string]int{statusesGameUnknown: 1}}
 
 // TestEveryResolutionEntryIsGivenTheGame: a call takes the statuses path only
 // when it is handed a game and no participant holds a condition. alice and
@@ -282,7 +305,7 @@ func (s *StatusesGameSuite) TestEveryResolutionEntryIsGivenTheGame() {
 	party := s.kitchen(nil)
 	party.Monsters = nil
 	launchScene(s.T(), s.mgr, party)
-	s.chars.byID["alice"].Statuses = []status.Data{{ID: statusesGameUnknown}}
+	s.chars.byID["alice"].Statuses = []status.Data{statusesGameUnloadable}
 
 	// Afford: the sheet facts and projection, the participation reads.
 	_, err := s.mgr.Afford(s.ctx, &AffordInput{Session: "sess", Member: "alice"})
@@ -304,7 +327,7 @@ func (s *StatusesGameSuite) TestEveryResolutionEntryIsGivenTheGame() {
 	// Launch: the first admission's long rest and the sheet projection, for
 	// a fighter who holds the status before the run starts.
 	s.chars.byID["carol"] = strikeFixtureFighter("carol")
-	s.chars.byID["carol"].Statuses = []status.Data{{ID: statusesGameUnknown}}
+	s.chars.byID["carol"].Statuses = []status.Data{statusesGameUnloadable}
 	again := s.kitchen(nil)
 	again.Monsters = nil
 	again.Party = []sceneSeat{seatAt("carol", 2, 0)}
@@ -328,7 +351,7 @@ func (s *StatusesGameSuite) statusesOnlyParty() scene {
 func (s *StatusesGameSuite) TestNoGameIsPassedWhileStatusesAreOff() {
 	off := s.managerLive(false)
 	launchScene(s.T(), off, s.statusesOnlyParty())
-	s.chars.byID["alice"].Statuses = []status.Data{{ID: statusesGameUnknown}}
+	s.chars.byID["alice"].Statuses = []status.Data{statusesGameUnloadable}
 
 	scope, err := off.openForChange(s.ctx, "afford", "sess")
 	s.Require().NoError(err)
@@ -349,7 +372,7 @@ func (s *StatusesGameSuite) TestNoGameIsPassedWhileStatusesAreOff() {
 // name.
 func (s *StatusesGameSuite) TestTheGameIsPassedWhenStatusesAreLive() {
 	launchScene(s.T(), s.mgr, s.statusesOnlyParty())
-	s.chars.byID["alice"].Statuses = []status.Data{{ID: statusesGameUnknown}}
+	s.chars.byID["alice"].Statuses = []status.Data{statusesGameUnloadable}
 
 	_, err := s.mgr.Afford(s.ctx, &AffordInput{Session: "sess", Member: "alice"})
 	s.Require().Error(err)
@@ -363,7 +386,7 @@ func (s *StatusesGameSuite) TestTheGameIsPassedWhenStatusesAreLive() {
 func (s *StatusesGameSuite) TestAGameWithAConditionHolderTakesTheLegacyPath() {
 	launchScene(s.T(), s.mgr, s.statusesOnlyParty())
 	alice := s.chars.byID["alice"]
-	alice.Statuses = []status.Data{{ID: statusesGameUnknown}}
+	alice.Statuses = []status.Data{statusesGameUnloadable}
 	held, err := conditions.NewMartialArtsCondition(conditions.MartialArtsInput{MemberID: "alice"}).ToJSON()
 	s.Require().NoError(err)
 	alice.Conditions = append(alice.Conditions, held)
@@ -394,33 +417,33 @@ func (s *StatusesGameSuite) TestTheVerbsGameIsBuiltOnce() {
 }
 
 // BenchmarkStatusGameOf is the cost of a verb's game over the castle's
-// statuses (session-plan Q6).
+// statuses, a world's list (session-plan Q6).
 func BenchmarkStatusGameOf(b *testing.B) {
-	site := map[string]json.RawMessage{}
+	world := map[string]json.RawMessage{}
 	for id, doc := range statusesGameCastle {
-		out, err := status.CompileStatus(&status.CompileInput{ID: id, Status: json.RawMessage(doc)})
-		if err != nil {
-			b.Fatal(err)
-		}
-		for k, v := range out.Site {
-			site[k] = v
-		}
+		world[id] = json.RawMessage(doc)
 	}
-	data := &SessionData{Statuses: site}
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if _, err := statusGameOf(data, nil); err != nil {
+		if _, err := statusGameOf(world); err != nil {
 			b.Fatal(err)
 		}
 	}
 }
 
-// TestAGivingByIDNamesARulebookStatus: a use whose status giving carries no
-// definition (rage's `raging`) is accepted when the rulebook's statuses have
-// that id, and refused by name when they do not.
-func (s *StatusesGameSuite) TestAGivingByIDNamesARulebookStatus() {
-	s.Require().NoError(refuseRulebookGiving("raging"))
-	err := refuseRulebookGiving(statusesGameUnknown)
+// TestAGivingByIDNamesAStatusTheGameHas: a use whose status giving carries
+// no definition is accepted when the game has that id, the rulebook's
+// (rage's `raging`) or the world's (the form a site takes once the world's
+// list owns the block), and refused by name when it does not.
+func (s *StatusesGameSuite) TestAGivingByIDNamesAStatusTheGameHas() {
+	s.Require().NoError(refuseUnknownGiving(nil, "raging"))
+	err := refuseUnknownGiving(nil, statusesGameUnknown)
 	s.Require().ErrorIs(err, ErrUnknownContent)
 	s.Contains(err.Error(), statusesGameUnknown)
+
+	game, err := statusGameOf(map[string]json.RawMessage{"prayed": json.RawMessage(statusesGamePrayed)})
+	s.Require().NoError(err)
+	s.Require().NoError(refuseUnknownGiving(game, "raging"))
+	s.Require().NoError(refuseUnknownGiving(game, "prayed"), "a world's status by id alone is the game's")
+	s.Require().ErrorIs(refuseUnknownGiving(game, statusesGameUnknown), ErrUnknownContent)
 }

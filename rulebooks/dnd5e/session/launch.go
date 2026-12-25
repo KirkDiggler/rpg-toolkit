@@ -89,8 +89,10 @@ type LaunchInput struct {
 
 	// World is the id of the world the run is played in: the key of the
 	// host's world list of statuses ([Config.WorldStatuses]), saved on the
-	// session as an id only ([SessionData.World]). Until a host has world
-	// ids it may pass the session's own id. Empty is no world's list.
+	// session as an id only ([SessionData.World]). Empty is a world of the
+	// run's own, keyed by the session's id: what the site writes is gathered
+	// into it ([RunWorldStatuses]), so an author's edit reaches only runs
+	// launched afterwards.
 	World string
 }
 
@@ -162,32 +164,29 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 	if err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
 	}
-	// EVERY STATUS A LINE CAN GIVE COMPILES (rpg-project#1024): the content
-	// check, asked before anything is written, so a status the rules refuse
-	// is a launch refused rather than a line that fails when it lands.
-	if err := refuseLaunchContent(in.Dungeon); err != nil {
+	// THE SITE'S STATUSES ARE ITS WORLD'S (rpg-project#1932): the world is
+	// the host's by id, or the run's own when none is passed. Every status
+	// block the site writes is checked against the world's list with the
+	// one check a studio's save shares ([CheckContent], before anything is
+	// written, so a status the rules refuse is a launch refused rather than
+	// a line that fails when it lands), then gathered into the list. Only
+	// the world's id is saved with the session.
+	worldID := in.World
+	if worldID == "" {
+		worldID = in.Session
+	}
+	worldStatuses, err := m.worldStatusesOf(ctx, &SessionData{World: worldID})
+	if err != nil {
+		return nil, fmt.Errorf("launch: %w", err)
+	}
+	if err := refuseLaunchContent(in.Dungeon, worldStatuses); err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
 	}
 	tables, err := launchTables(ctx, in.Dungeon)
 	if err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
 	}
-	// THE SITE'S THINGS ARE THE WORLD'S (rpg-project#1932): the statuses
-	// its custom items give are gathered into the world's list when the
-	// host's list gathers ([RunWorldStatuses]), and the site's own statuses
-	// are checked beside that list.
-	if err := m.gatherWorld(ctx, in.World, worldEntriesOfSite(in.Dungeon)); err != nil {
-		return nil, fmt.Errorf("launch: %w", err)
-	}
-	worldStatuses, err := m.worldStatusesOf(ctx, &SessionData{World: in.World})
-	if err != nil {
-		return nil, fmt.Errorf("launch: %w", err)
-	}
-	// THE SITE'S STATUSES ARE COMPILED ONCE AND SAVED WITH THE GAME: the
-	// game keeps the statuses it started with; the rulebook's are read at
-	// every verb ([gameOf]).
-	siteStatuses, err := launchStatuses(in.Dungeon, worldStatuses)
-	if err != nil {
+	if err := m.gatherWorld(ctx, worldID, worldEntriesOfAuthored(siteAuthored(in.Dungeon))); err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
 	}
 	world, site, err := launchWorld(in.Dungeon, in.DungeonKey, m.sites)
@@ -195,8 +194,7 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		return nil, fmt.Errorf("launch: %w", err)
 	}
 
-	data := &SessionData{ID: in.Session, Encounter: in.Session, Dungeon: in.DungeonKey, Tables: tables, Statuses: siteStatuses,
-		World: in.World}
+	data := &SessionData{ID: in.Session, Encounter: in.Session, Dungeon: in.DungeonKey, Tables: tables, World: worldID}
 	scope, err := m.openScope(ctx, data, world, in.Party...)
 	if err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
@@ -229,7 +227,7 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		}
 		// A THING CARRIED IN BRINGS ITS STATUS to the world's list, before
 		// the verb's game is first built.
-		if err := m.gatherWorld(ctx, in.World, worldEntriesOfSheet(record)); err != nil {
+		if err := m.gatherWorld(ctx, worldID, worldEntriesOfSheet(record)); err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
 	}

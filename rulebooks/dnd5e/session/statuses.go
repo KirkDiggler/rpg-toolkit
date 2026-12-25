@@ -1136,8 +1136,14 @@ func (m *Manager) askGiving(
 		return nil, nil, err
 	}
 	// THE PATH IS THE COURIER'S ([resolution.OnStatuses]): a game and no
-	// condition held by the cast. A status the game does not have (none was
-	// saved at launch for it) is given the legacy way.
+	// condition held by the cast. Launch gathers every status a site writes
+	// into the world's list, so on the statuses path a status the game does
+	// not have is one an author took off the list while the run goes on:
+	// one name is one status (rpg-project#1932), so the line's block is not
+	// given in its place; the giving is refused, naming it.
+	if game != nil && !game.Has(g.Grant.ID) && resolution.OnStatuses(game, cast) {
+		return nil, fmt.Errorf("%w: status %q is not on this world's list", ErrUnknownContent, g.Grant.ID), nil
+	}
 	if game != nil && game.Has(g.Grant.ID) && resolution.OnStatuses(game, cast) {
 		return m.askGivingOnStatuses(ctx, scope, source, granted, compiled, road, keeper, application, game, cast)
 	}
@@ -1306,12 +1312,13 @@ func thingStatusGrant(member encounter.MemberID, id string, defined json.RawMess
 // here: the resolution refuses a held status in its own sentence, and nothing
 // is charged. One whose status starts over is asked room as at a first giving.
 //
-// A GIVING BY ID WITH NO DEFINITION NAMES A RULEBOOK STATUS (rage's
-// `raging`): there is no author's block to compile or ask about, so it is
-// accepted when the rulebook's statuses have that id ([status.RulebookGame])
-// and refused by name when they do not ([refuseRulebookGiving]). A giving
-// under a world id ([worldGivingOf]) is the world's entry, asked of the
-// game like a line's.
+// A GIVING BY ID WITH NO DEFINITION names a status the GAME has: a
+// rulebook status (rage's `raging`), which has no author's block to ask
+// about and is accepted as it is, or a world's entry, the form a site takes
+// once the world's list owns the block, asked of the game like a line's. A
+// status the game does not have is refused by name ([refuseUnknownGiving]).
+// It asks the game, not the rulebook alone, or a world-by-id giving would
+// be refused (rpg-project#1932).
 func (m *Manager) refuseThingStatusAhead(
 	ctx context.Context, scope *writeScope, roster []encounter.Member, member encounter.MemberID, giving *combatActions.StatusGiving,
 	held []status.Data,
@@ -1319,8 +1326,17 @@ func (m *Manager) refuseThingStatusAhead(
 	if err := refuseSecondGivingAhead(scope, held, giving.ID); err != nil {
 		return err
 	}
-	if len(giving.Defined) == 0 && !status.IsWorldID(giving.ID) {
-		return refuseRulebookGiving(giving.ID)
+	if len(giving.Defined) == 0 {
+		game, err := scope.game()
+		if err != nil {
+			return err
+		}
+		if err := refuseUnknownGiving(game, giving.ID); err != nil {
+			return err
+		}
+		if isRulebookStatus(giving.ID) {
+			return nil
+		}
 	}
 	g := thingStatusGrant(member, giving.ID, giving.Defined, giving.Rounds)
 	asked, refusal, err := m.askStatus(ctx, scope, string(member), roster, g, statusFromThing)
@@ -1362,15 +1378,19 @@ func refuseSecondGivingAhead(scope *writeScope, held []status.Data, id string) e
 	return &CannotActivateError{Reason: words, cause: fmt.Errorf("%w: %s", resolution.ErrActivationRefused, words)}
 }
 
-// refuseRulebookGiving is the ahead-check of a giving that names a status by
-// id alone: nil when the rulebook's statuses have that id
-// ([status.RulebookGame], [status.Game.Has]), and
-// [ErrUnknownContent] naming it when they do not. The giving itself is the
-// courier's (resolution gives a rulebook status on the statuses path); the
-// session only refuses a use that names a status nobody wrote.
-func refuseRulebookGiving(id string) error {
-	if !isRulebookStatus(id) {
-		return fmt.Errorf("%w: the status %q is no status of the rules and the use defines none", ErrUnknownContent, id)
+// refuseUnknownGiving is the ahead-check of a giving that names a status by
+// id alone: nil when the game has that id, the rulebook's or the world's
+// ([status.Game.Has]; the rulebook's alone with no game), and
+// [ErrUnknownContent] naming it when it does not. The giving itself is the
+// courier's; the session only refuses a use that names a status nobody
+// wrote.
+func refuseUnknownGiving(game *status.Game, id string) error {
+	has := isRulebookStatus(id)
+	if game != nil {
+		has = game.Has(id)
+	}
+	if !has {
+		return fmt.Errorf("%w: the status %q is no status of this game and the use defines none", ErrUnknownContent, id)
 	}
 	return nil
 }
@@ -1500,9 +1520,10 @@ func dueReceiversOverlap(before, next []encounter.DueStatus) bool {
 
 // StatusRefusal is a refusal of a status or of a giving of that status.
 type StatusRefusal struct {
-	// StatusID is the status's id under the site's `statuses:`.
+	// StatusID is the status's id, as the site writes it.
 	StatusID string
-	// Path is `statuses.<id>` or, for a game's giving, `games.<game>.<id>`.
+	// Path is where the site writes it: `statuses.<id>`, for a game's giving
+	// `games.<game>.<id>`, for a custom item's `items.<item>`.
 	Path string
 	// Message says what the rules or the site check refuse and why.
 	Message string
@@ -1511,6 +1532,10 @@ type StatusRefusal struct {
 // CheckContentInput is a compiled site to check, as dungeonspec returns it.
 type CheckContentInput struct {
 	Dungeon *dungeonspec.Compiled
+	// World is the world's list the site is checked against, by id in the
+	// author's words; nil checks the site against the rulebook alone, as a
+	// studio's save with no world does.
+	World map[string]json.RawMessage
 }
 
 // CheckContentOutput is every refusal the content check found; empty when
@@ -1583,31 +1608,31 @@ type CoinsRefusal struct {
 
 // CheckContent is the content check: what [Manager.Launch] refuses in a
 // site's content, asked without launching anything, so a studio's save can
-// refuse what a launch would. Today it is every status a line of the site
-// can give, compiled with the rules ([status.Compile]); a status the rules
-// refuse is one [StatusRefusal], in status id order. A status that takes a
-// rulebook status's id is refused. Each status is also compiled as a launch
-// saves it ([launchStatuses], [status.CompileStatus]) and the site's statuses
-// are joined with the rulebook's and checked whole ([status.NewGame],
-// [status.Game.Check]); each refusal there is one more [StatusRefusal], the
-// whole-game ones after the rest. A status only a game gives
-// (a written game's `on[].give`) is read too, its
-// path `games.<game>.<status>`. A status that
-// compiles is then asked about the place each of its `relocate` pieces names:
-// one that is no region of the site (the compiled field's regions) is one more
-// [StatusRefusal] for that status, `when_given[N].relocate: "<text>" is not a
-// region of this site`, in the order written. If the compiled status is kept
-// by its giver, each prop option or table game that gives it is refused, even
-// when a creature also gives it. A used thing's giver is its user. This check
-// cannot know whether a creature has a stored sheet in a run; play still
-// refuses a kept giving when its giver has no sheet. It also checks the
-// site's item grants once per id or ref: it compiles custom blocks with
-// [magicitems.Compile] and checks rulebook refs against the equipment
-// catalogue. Each refused grant yields one [ItemRefusal]. It also asks the rules ([monster.CheckLets])
-// about every stat block that writes `lets`; one the rules refuse is one
-// [TemplateRefusal], in template id order. Last it reads every table row of the
-// site, a group's rows too, for the words it activates, once per distinct word,
-// and asks the rules ([features.NamedAbility]); a word that is no ability is one
+// refuse what a launch would. Every status block the site writes (a line's,
+// a state's, a table game's at `games.<game>.<status>`, a custom item's) is
+// the world's (rpg-project#1932) and is checked with the world's list
+// ([CheckContentInput].World) by [status.CheckAuthored]: a name the
+// rulebook has, one name written two ways, a block that does not compile,
+// and what the whole game's rules refuse are each one [StatusRefusal]. A
+// line's or a table game's status is also compiled with the rules
+// ([status.Compile]); one the rules refuse is one [StatusRefusal], in
+// status id order. A status that compiles is then asked about the place
+// each of its `relocate` pieces names: one that is no region of the site
+// (the compiled field's regions) is one more [StatusRefusal] for that
+// status, `when_given[N].relocate: "<text>" is not a region of this site`,
+// in the order written. If the compiled status is kept by its giver, each
+// prop option or table game that gives it is refused, even when a creature
+// also gives it. A used thing's giver is its user. This check cannot know
+// whether a creature has a stored sheet in a run; play still refuses a kept
+// giving when its giver has no sheet. It also checks the site's item grants
+// once per id or ref: it compiles custom blocks with [magicitems.Compile]
+// and checks rulebook refs against the equipment catalogue. Each refused
+// grant yields one [ItemRefusal]. It also asks the rules
+// ([monster.CheckLets]) about every stat block that writes `lets`; one the
+// rules refuse is one [TemplateRefusal], in template id order. Last it
+// reads every table row of the site, a group's rows too, for the words it
+// activates, once per distinct word, and asks the rules
+// ([features.NamedAbility]); a word that is no ability is one
 // [ActivationRefusal], in word order.
 //
 // Errors: a nil input or dungeon.
@@ -1616,9 +1641,8 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 		return nil, fmt.Errorf("check content: %w", ErrNilInput)
 	}
 	out := &CheckContentOutput{}
-	// One id has one body, but may have several givers. Keep the first path
-	// for refusals about the body and each giving for refusals about its giver.
-	grants, pathOf := siteStatusesOf(in.Dungeon)
+	authored := siteAuthored(in.Dungeon)
+	grants := siteStatusGrants(in.Dungeon)
 	sheetless := propStatusGivings(&in.Dungeon.Field)
 	for game, given := range gameStatusGivings(in.Dungeon.GameTables) {
 		id := given.Status
@@ -1626,57 +1650,60 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 			Message: fmt.Sprintf("Status %q is kept up by its giver, but the table game %q has no sheet to keep it on. %s",
 				id, game, keptStatusAuthorRemedy)})
 	}
-	joined := newSiteStatuses()
 	// The regions of the site are the ids the compiled field lists
 	// ([dungeonspec.Compiled].Field.Regions, each an [encounter.RegionInput]).
 	regions := map[string]bool{}
 	for _, r := range in.Dungeon.Field.Regions {
 		regions[r.ID] = true
 	}
-	for _, id := range sortedGrantIDs(grants) {
-		// A SITE STATUS MAY NOT TAKE A RULEBOOK STATUS'S ID (rpg-project#1654):
-		// the `status:` word reads a held rulebook status by its id too, so a
-		// status of the site's own with that id would read true for either, and
-		// the game joins the two by id ([status.NewGame]). Refused here, the
-		// one place every launch and every studio save asks, whether or not
-		// the loader was handed the rulebook's names.
-		if isRulebookStatus(id) {
-			out.Refusals = append(out.Refusals, rulebookIDRefusal(id, pathOf(id)))
+	asked, refused := map[string]bool{}, map[string]bool{}
+	for _, a := range authored {
+		// A line's and a table game's status, once per id: a custom item's
+		// is the item's to check ([magicitems.Compile]).
+		if strings.HasPrefix(a.At, "items.") || asked[a.ID] {
 			continue
 		}
-		compiled, err := status.Compile(&status.CompileInput{ID: id, Status: grants[id].Status, Until: untilOf(grants[id].Until)})
+		asked[a.ID] = true
+		// A STATUS MAY NOT TAKE A RULEBOOK STATUS'S ID (rpg-project#1654):
+		// the `status:` word reads a held rulebook status by its id too, so
+		// the world's of that id would read true for either.
+		if isRulebookStatus(a.ID) {
+			out.Refusals = append(out.Refusals, rulebookIDRefusal(a.ID, a.At))
+			refused[a.ID] = true
+			continue
+		}
+		compiled, err := status.Compile(&status.CompileInput{ID: a.ID, Status: a.Status, Until: untilOf(grants[a.ID].Until)})
 		if errors.Is(err, status.ErrStatusGap) {
 			// A WORD ONLY THE STATUSES PATH SAYS ("stacks", "one applies") is
 			// not refused for the conditions library's gap: the status is
-			// asked of the new shape alone, as a launch saves it. On the
-			// conditions path its giving is refused when given
+			// asked of the new shape alone ([status.CheckAuthored] below). On
+			// the conditions path its giving is refused when given
 			// ([compileGrantedStatus]), never run as something else.
-			if shape, shapeErr := status.CompileStatus(&status.CompileInput{ID: id, Status: grants[id].Status}); shapeErr == nil && shape.KeeperID != "" {
-				out.Refusals = append(out.Refusals, sheetless[id]...)
+			if shape, shapeErr := status.CompileStatus(&status.CompileInput{ID: a.ID, Status: a.Status}); shapeErr == nil && shape.KeeperID != "" {
+				out.Refusals = append(out.Refusals, sheetless[a.ID]...)
 			}
-			out.Refusals = append(out.Refusals, joined.add(id, pathOf(id), grants[id])...)
 			continue
 		}
 		if err != nil {
-			out.Refusals = append(out.Refusals, StatusRefusal{StatusID: id, Path: pathOf(id), Message: err.Error()})
+			out.Refusals = append(out.Refusals, StatusRefusal{StatusID: a.ID, Path: a.At, Message: err.Error()})
+			refused[a.ID] = true
 			continue
 		}
 		// Only a status that compiles is asked about its places: the rules
 		// know none, so the site is the one that says which exist.
 		for i, act := range compiled.WhenGiven {
 			if act.Kind == status.WhenGivenRelocate && !regions[act.Text] {
-				out.Refusals = append(out.Refusals, StatusRefusal{StatusID: id, Path: pathOf(id),
+				out.Refusals = append(out.Refusals, StatusRefusal{StatusID: a.ID, Path: a.At,
 					Message: fmt.Sprintf("when_given[%d].relocate: %q is not a region of this site", i, act.Text)})
 			}
 		}
 		if compiled.KeptByGiver {
-			out.Refusals = append(out.Refusals, sheetless[id]...)
+			out.Refusals = append(out.Refusals, sheetless[a.ID]...)
 		}
-		// The status as a launch saves it ([launchStatuses]): compiled to the
-		// new status shape and joined with the others.
-		out.Refusals = append(out.Refusals, joined.add(id, pathOf(id), grants[id])...)
 	}
-	out.Refusals = append(out.Refusals, joined.check(pathOf, nil)...)
+	// THE WORLD'S CHECK, the one a launch shares: every block the site
+	// writes, with the world's list, in one game.
+	out.Refusals = append(out.Refusals, authoredRefusals(in.World, authored, refused)...)
 	out.Coins = siteCoinRefusals(in.Dungeon)
 	items := siteItemGrants(in.Dungeon)
 	ids := make([]string, 0, len(items))
@@ -1729,8 +1756,8 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 // [ErrUnknownContent] naming the status, item or word and the rules' words.
 // A stat block the rules cannot run is refused later, when its creature is
 // assembled, as [ErrInvalidWorld]: that refusal is not this function's.
-func refuseLaunchContent(dungeon *dungeonspec.Compiled) error {
-	checked, err := CheckContent(&CheckContentInput{Dungeon: dungeon})
+func refuseLaunchContent(dungeon *dungeonspec.Compiled, world map[string]json.RawMessage) error {
+	checked, err := CheckContent(&CheckContentInput{Dungeon: dungeon, World: world})
 	if err != nil {
 		return err
 	}

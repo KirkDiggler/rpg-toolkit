@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
@@ -229,9 +230,14 @@ func mintStatuses(ref string, built *monster.Monster) error {
 }
 
 // refuseUnloadableStatuses refuses a minted sheet holding a status game
-// cannot load ([status.Game.LoadHeld]), naming ref and, through LoadHeld's
-// own error, the status's id and place. Errors: [ErrUnknownContent].
+// does not have ([status.Game.Unknown]) or cannot load
+// ([status.Game.LoadHeld]), naming ref and the status. A held status the
+// game lost loads inert in play; a sheet minted now holding one is the
+// author's mistake, and stays loud. Errors: [ErrUnknownContent].
 func refuseUnloadableStatuses(ref string, game *status.Game, held []status.Data) error {
+	if unknown := game.Unknown(held); len(unknown) > 0 {
+		return fmt.Errorf("%q: %w: no status of this game: %s", ref, ErrUnknownContent, strings.Join(unknown, ", "))
+	}
 	if _, err := game.LoadHeld(held); err != nil {
 		return fmt.Errorf("%q: %w: %v", ref, ErrUnknownContent, err)
 	}

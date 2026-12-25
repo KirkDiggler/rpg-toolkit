@@ -5,7 +5,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -369,13 +368,6 @@ func (s *CastSuite) TestARecastThatEndsTheCloudOnStatuses() {
 	}
 }
 
-// fogSight is a test-only status that perceives through every veil for 60
-// feet. No rulebook status sees through yet (blindsight and its kin are not
-// written), and the author's words have no word for it, so the run's own
-// statuses carry it ([session.SessionData.Statuses], the site's statuses
-// today): when site statuses go to the world list, this moves with them.
-const fogSight = "fog-sight"
-
 // sees asks the session's world whether observer sees target.
 func (s *CastSuite) sees(observer, target string) bool {
 	s.T().Helper()
@@ -417,27 +409,10 @@ func (s *CastSuite) TestFogBlocksSightIntoOutOfAndAcrossOnStatuses() {
 	})
 }
 
-// TestAnObserverWhoSeesThroughSeesAcrossTheCloudOnStatuses: the cleric
-// holds a status that sees through every veil for 60 feet; the session's
-// Veils answer lets her through the cloud between her and the skeleton,
-// while the skeleton, holding nothing of the kind, still sees nothing
-// across it. The control: without the status she does not see him.
-func (s *CastSuite) TestAnObserverWhoSeesThroughSeesAcrossTheCloudOnStatuses() {
-	s.liveFromLaunch()
-	// Ten cells apart (50 feet): within the 60 feet she perceives through a
-	// veil, with the cloud (8 cells across) wholly between them.
-	s.scene(s.tempestSheet(), 10)
-	run := s.sessions.byID["sess"]
-	if run.Statuses == nil {
-		run.Statuses = map[string]json.RawMessage{}
-	}
-	run.Statuses[fogSight] = json.RawMessage(`{"again":"replace","effects":[{"name":"see","on":["sight"],"do":[{"kind":"sees_through","veil":"any","feet":60}]}]}`)
-	s.fogAt(spatial.Position{X: 6, Y: 1})
-	s.Require().False(s.sees("cleric", "skeleton"), "control: without it the cloud hides him")
-	s.characters.byID["cleric"].Statuses = append(s.characters.byID["cleric"].Statuses, status.Data{ID: fogSight})
-	s.Require().True(s.sees("cleric", "skeleton"), "she sees through the cloud")
-	s.False(s.sees("skeleton", "cleric"), "the skeleton does not")
-}
+// AN OBSERVER WHO SEES THROUGH THE CLOUD is asked of the session's sight
+// seam directly (TestAnObserverWhoSeesThroughSeesAcrossTheCloudsPlace): a
+// status that sees through a veil has no author's words, and with no site
+// statuses (rpg-project#1932) no host can hold one yet.
 
 // TestAPlaceSurvivesSaveAndReloadOnStatuses: the cloud's place is kept on
 // the session, so a fresh host over the same stores still holds it, the

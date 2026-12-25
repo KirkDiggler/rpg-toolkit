@@ -152,13 +152,12 @@ type SessionData struct {
 	// nil, which reads as "no tables" — so older sessions load unchanged.
 	Tables []tableplay.SittingData `json:"tables,omitempty"`
 
-	// Statuses are the site's statuses, compiled at Launch, by id: the JSON
-	// [status.GameInput].Site reads, the keeper's records and the group's
-	// statuses beside them ([launchStatuses]). Written once, at Launch, and
-	// never again, so a game keeps the site statuses it started with: an
-	// author's later edit reaches only games launched afterwards. The
-	// rulebook's statuses are never saved here; every verb reads them from
-	// [status.Rulebook], so a rules fix reaches a running game.
+	// Statuses is NOT a session's: a session saves no statuses, only its
+	// world's id ([SessionData.World], rpg-project#1932). It is the field the
+	// interim world list ([RunWorldStatuses]) keeps its entries in, by id in
+	// the author's words, on the record it saves under its own key
+	// ([runWorldStatusesKey]), because the host's session repository is the
+	// one store it has. A session record leaves it empty.
 	Statuses map[string]json.RawMessage `json:"statuses,omitempty"`
 
 	// Places are the standing places' held statuses, by place id (the

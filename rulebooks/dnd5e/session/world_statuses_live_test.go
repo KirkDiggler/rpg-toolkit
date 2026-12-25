@@ -34,7 +34,7 @@ import (
 // session casts each dropping her.
 
 // worldBulls is the world id the site's things give Bull's strength under.
-const worldBulls = status.WorldPrefix + "bulls-strength"
+const worldBulls = "bulls-strength"
 
 // takeCloakLine is a line by which guard-1 takes the cloak from its speaker:
 // the cloak is handed away.
@@ -94,13 +94,13 @@ func worldSite(t *testing.T, changes []string) dungeonspec.Compiled {
 }
 
 // heldIDs is the ids of the world statuses the member's stored sheet holds
-// ([status.IsWorldID]); the rulebook's a sheet keeps beside them
+// (every id that is not the rulebook's); the rulebook's a sheet keeps beside them
 // (opportunity_attack) are left out.
 func (s *statusScene) heldIDs(member string) []string {
 	s.t.Helper()
 	var ids []string
 	for _, d := range s.stored(member).Statuses {
-		if status.IsWorldID(d.ID) {
+		if !status.RulebookGame().Has(d.ID) {
 			ids = append(ids, d.ID)
 		}
 	}
@@ -112,7 +112,7 @@ func (s *statusScene) heldWorld(member string) status.Data {
 	s.t.Helper()
 	var found []status.Data
 	for _, d := range s.stored(member).Statuses {
-		if status.IsWorldID(d.ID) {
+		if !status.RulebookGame().Has(d.ID) {
 			found = append(found, d)
 		}
 	}
@@ -143,20 +143,19 @@ func (s *statusScene) editWorld(id string, words json.RawMessage) {
 }
 
 // TestTheSitesThingsAreGatheredIntoTheWorld: at Launch the interim list
-// holds every status the site's things give, under the world id, and the
-// site's own statuses keep their own ids.
+// holds every status the site writes (its lines' and its things'), each
+// under its own id, one entry for one name; the session saves only the
+// world's id.
 func TestTheSitesThingsAreGatheredIntoTheWorld(t *testing.T) {
 	s := launchWorldScene(t, nil, fighter("alice", 40))
 
 	list, err := session.RunWorldStatuses(s.sess).GetWorldStatuses(context.Background(), s.run)
 	require.NoError(t, err)
-	require.Len(t, list, 1, "the tonic, the quick tonic and the cloak give one status")
-	require.Contains(t, list, worldBulls)
+	require.Contains(t, list, worldBulls, "the line, the tonic, the quick tonic and the cloak give one status")
 	saved, err := s.sess.GetSession(context.Background(), s.run)
 	require.NoError(t, err)
 	require.Equal(t, s.run, saved.World, "the world id is saved on the session")
-	require.Contains(t, saved.Statuses, "bulls-strength", "the site's own status, a line's, keeps its id")
-	require.NotContains(t, saved.Statuses, worldBulls, "the world's list is never saved with the game")
+	require.Empty(t, saved.Statuses, "a session saves no statuses")
 }
 
 // TestADrunkPotionsStatusIsTheWorldsAndOutlivesIt: alice drinks the tonic
@@ -335,8 +334,12 @@ func TestAnInertWorldStatusDoesNothingAndItsHolderActs(t *testing.T) {
 }
 
 // TestAnInertWorldStatusInTheCastBlocksNobodyElse: for each way, bob's
-// verbs that load alice's sheet into their cast (an Afford, an Unlock, a
-// line said) answer as ever.
+// verbs that load alice's sheet into their cast (an Afford, an Unlock)
+// answer as ever. bob's line gives the same Bull's strength: one name is
+// one status (rpg-project#1932), the line's block the world's entry, so
+// where the entry is changed under alice's save the line gives it, and
+// where it is gone or broken the line is refused, naming it, as unknown
+// content, rather than giving the block the list no longer has.
 func TestAnInertWorldStatusInTheCastBlocksNobodyElse(t *testing.T) {
 	for _, c := range inertCases {
 		t.Run(c.name, func(t *testing.T) {
@@ -346,8 +349,14 @@ func TestAnInertWorldStatusInTheCastBlocksNobodyElse(t *testing.T) {
 			s.unlock(statusDoor, "bob", 12)
 			rolled, _ := rolledD20(t, s.doorRoll("bob"))
 			require.Equal(t, []int{12}, rolled, "bob's Unlock rolls")
-			s.givenBy("bob", "bull-me")
-			require.Equal(t, 1, s.holds("bob", bullsName), "bob's line gives him its status")
+			if c.why == status.InertChanged {
+				s.givenBy("bob", "bull-me")
+				require.Equal(t, 1, s.holds("bob", bullsName), "bob's line gives him the world's status")
+				return
+			}
+			_, err := s.mgr.Speak(context.Background(), &session.SpeakInput{Session: s.run, Member: "bob", Target: "guard-1", OptionID: "bull-me"})
+			require.ErrorIs(t, err, session.ErrUnknownContent, "the line's status is the world's, and the world's is %s", c.why)
+			require.Contains(t, err.Error(), worldBulls)
 		})
 	}
 }

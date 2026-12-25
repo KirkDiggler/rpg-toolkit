@@ -29,7 +29,7 @@ import (
 // and a halo is drawn on it.
 const sheetReadsKneeling = `{"name":"Kneeling","changes":[{"body_does":"dnd5e:activities:kneel"},{"drawn_on":"dnd5e:visuals:halo"}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 
-// SheetReadsStatusesSuite reads sheets against the castle's site statuses.
+// SheetReadsStatusesSuite reads sheets against the castle's statuses, a world's list.
 type SheetReadsStatusesSuite struct {
 	suite.Suite
 	ctx  context.Context
@@ -41,18 +41,17 @@ func TestSheetReadsStatusesSuite(t *testing.T) { suite.Run(t, new(SheetReadsStat
 
 func (s *SheetReadsStatusesSuite) SetupTest() {
 	s.ctx = context.Background()
-	site := newSiteStatuses()
 	docs := map[string]string{"warmed-up": statusesGameCastle["warmed-up"], "held": statusesGameCastle["held"], "kneeling": sheetReadsKneeling,
 		"dazed": `{"name":"Dazed","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`,
 		"hale":  `{"name":"Hale","changes":[{"max_hit_points":5}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`}
+	s.site = map[string]json.RawMessage{}
 	for id, doc := range docs {
-		refusals := site.add(id, "statuses."+id, encounter.StatusGrant{ID: id, Status: json.RawMessage(doc)})
-		s.Require().Empty(refusals, id)
+		s.site[id] = json.RawMessage(doc)
 	}
-	game, err := statusGameOf(&SessionData{Statuses: site.site}, nil)
+	s.Require().Empty(status.CheckAuthored(s.site, nil), "the castle's statuses are a world the rules take")
+	game, err := statusGameOf(s.site)
 	s.Require().NoError(err)
 	s.game = game
-	s.site = site.site
 }
 
 // inspiredStatus is a held Bardic Inspiration d6, the rulebook's status.
@@ -193,15 +192,16 @@ func (s *SheetReadsStatusesSuite) TestAViewerSeesTheirOwnStatusShown() {
 	alice := s.fighter(status.Data{ID: "kneeling"})
 	sheet, err := character.Load(s.ctx, alice)
 	s.Require().NoError(err)
-	mgr := &Manager{statusesLive: true}
+	world := fixedWorldStatuses{"castle": s.site}
+	mgr := &Manager{statusesLive: true, worldStatuses: world}
 
-	game, err := mgr.statusesGame(s.ctx, &SessionData{Statuses: s.site})
+	game, err := mgr.statusesGame(s.ctx, &SessionData{World: "castle"})
 	s.Require().NoError(err)
 	shown, err := ownShown(game, sheet)
 	s.Require().NoError(err)
 	s.Equal(encounter.StatusShown{Activity: "dnd5e:activities:kneel", Visuals: []string{"dnd5e:visuals:halo"}}, shown)
 
-	offGame, err := (&Manager{}).statusesGame(s.ctx, &SessionData{Statuses: s.site})
+	offGame, err := (&Manager{worldStatuses: world}).statusesGame(s.ctx, &SessionData{World: "castle"})
 	s.Require().NoError(err)
 	off, err := ownShown(offGame, sheet)
 	s.Require().NoError(err)

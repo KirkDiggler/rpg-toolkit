@@ -88,7 +88,7 @@ func (s *MintStatusesSuite) TestATemplateMonsterHoldsTheOpportunityAttack() {
 func (s *MintStatusesSuite) TestTheMintedStatusesLoadOnTheSessionsGame() {
 	skeleton, err := instantiate("skel-1", refs.Monsters.Skeleton().String(), nil, nil)
 	s.Require().NoError(err)
-	game, err := statusGameOf(&SessionData{}, nil)
+	game, err := statusGameOf(nil)
 	s.Require().NoError(err)
 
 	held, err := game.LoadHeld(skeleton.Statuses)

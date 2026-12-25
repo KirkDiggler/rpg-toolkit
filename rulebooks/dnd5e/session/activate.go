@@ -305,13 +305,6 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		statusApplication, givingID string
 	)
 	if described {
-		// A THING'S STATUS IS THE WORLD'S on the statuses path: its giving
-		// names the world's entry ([worldDefinitionOf]), so its holder holds
-		// the world's id and reads it from the world's list whoever holds
-		// the thing later. On the legacy path the block rides as written.
-		if resolution.OnStatuses(game, cast) {
-			definition = worldDefinitionOf(game, definition)
-		}
 		var targets []string
 		if in.Target != "" {
 			targets = []string{in.Target}

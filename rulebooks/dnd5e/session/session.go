@@ -42,8 +42,10 @@ type Config struct {
 	// the statuses an author made for things, by world id, asked once per
 	// verb by the world id saved on the session ([LaunchInput.World]) and
 	// handed to the game, never saved with it, so an edit reaches running
-	// games. Optional: nil is an empty list. [RunWorldStatuses] is the
-	// toolkit's interim one, which gathers the blocks of the things in play.
+	// games. Optional: nil is the toolkit's interim one over Sessions
+	// ([RunWorldStatuses]), which gathers the blocks a site and the things
+	// in play write, since a site's statuses are its world's
+	// (rpg-project#1932).
 	WorldStatuses WorldStatusRepository
 	// Sessions persists session state. Required.
 	Sessions SessionRepository
@@ -386,7 +388,7 @@ func NewManager(cfg *Config) (*Manager, error) {
 		logger:            cfg.Logger,
 		staleTargetPolicy: cfg.StaleTargetPolicy,
 		statusesLive:      cfg.StatusesLive,
-		worldStatuses:     cfg.WorldStatuses,
+		worldStatuses:     worldStatusesOrRun(cfg),
 		sessions:          cfg.Sessions,
 		locker:            cfg.Locker,
 		continuations:     cfg.Continuations,

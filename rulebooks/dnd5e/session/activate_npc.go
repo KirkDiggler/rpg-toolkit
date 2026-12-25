@@ -84,11 +84,6 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 	// A status a creature's ability owes is named as a line's giving of it to
 	// this member would be, and given where the output lands.
 	var statusApplication string
-	// A thing's status is the world's on the statuses path, as a player's
-	// use of one is ([worldDefinitionOf]).
-	if resolution.OnStatuses(game, cast) {
-		definition = worldDefinitionOf(game, definition)
-	}
 	if giving := statusGivingOf(definition); giving != nil {
 		statusApplication = statusApplicationID(s.scope.session, giving.ID, member)
 	}
