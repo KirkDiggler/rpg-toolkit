@@ -189,12 +189,20 @@ func newMachineGivesScene(t *testing.T) *disScene {
 func newMachineGivesSceneConfigured(t *testing.T, hook func(*session.Config)) *disScene {
 	t.Helper()
 
-	return newLandingSceneConfigured(t, hook,
-		"behaviorDefinitions:\n  sparring-policy:", guardGivesWhatItSees+"  sparring-policy:",
+	return newLandingSceneConfigured(t, hook, machineGivesChanges()...)
+}
+
+// machineGivesChanges are the walk site's text changes that give guard-1 a
+// machine giving `steady` to the creature it sees, garrison allied with the
+// party and neutral to the sparrers.
+func machineGivesChanges() []string {
+	return []string{
+		"behaviorDefinitions:\n  sparring-policy:", guardGivesWhatItSees + "  sparring-policy:",
 		"  - between: [garrison, party]\n    stance: neutral\n",
 		"  - between: [garrison, party]\n    stance: allied\n  - between: [garrison, sparrers]\n    stance: neutral\n",
 		"      guard-1:\n        faction: garrison\n        options:\n          - use: the-curses\n",
-		"      guard-1:\n        faction: garrison\n        options:\n          - use: the-curses\n        behaviors:\n          - id: policy\n            use: giving-policy\n        behaviorState: policy\n")
+		"      guard-1:\n        faction: garrison\n        options:\n          - use: the-curses\n        behaviors:\n          - id: policy\n            use: giving-policy\n        behaviorState: policy\n",
+	}
 }
 
 func TestAStatusAnotherCreaturesMachineGivesLandsOnTheReceiversMachine(t *testing.T) {

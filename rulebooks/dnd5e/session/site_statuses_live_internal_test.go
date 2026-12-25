@@ -340,12 +340,20 @@ func (s *SiteStatusesLiveSuite) TestACreatureHearsAStatusItIsGivenOnTheStatusesP
 		{ID: "chorus" + status.KeptSuffix, Link: "kept"},
 	}
 	scope.replaceMonsterSheet(&dirty)
-	s.Equal(map[string]bool{"prayed": true}, scope.statusSeen["cook"], "what it held before is taken as seen")
+	s.Equal([]heldCopy{{id: "prayed"}}, copiesOf(scope.statusSeen["cook"]), "what it held before is taken as seen")
 
 	s.mgr.landStatusChanges(s.ctx, scope)
 
 	s.Empty(scope.faults)
-	s.Equal(map[string]bool{"prayed": true, "warmed-up": true}, scope.statusSeen["cook"],
-		"the giving is heard, and the keeper's record is no holding")
-	s.Equal(map[string]string{"prayed": "", "warmed-up": "alice"}, heldStatusFacts(dirty.Statuses))
+	s.Equal([]heldCopy{{id: "prayed"}, {id: "warmed-up", giver: "alice"}}, copiesOf(scope.statusSeen["cook"]),
+		"the giving is heard with its giver, and the keeper's record is no holding")
+}
+
+// copiesOf is held's holdings in key order.
+func copiesOf(held map[string]heldCopy) []heldCopy {
+	out := make([]heldCopy, 0, len(held))
+	for _, key := range heldKeys(held) {
+		out = append(out, held[key])
+	}
+	return out
 }

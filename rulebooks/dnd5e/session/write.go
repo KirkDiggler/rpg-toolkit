@@ -1239,10 +1239,10 @@ type writeScope struct {
 	// rpg-project#1656). Only for the monsters this verb wrote.
 	npcConditionsStored map[encounter.MemberID][]json.RawMessage
 
-	// statusSeen is, per monster, the held list (what the status word reads)
-	// the creature has been told of in this verb: one pass per verb, across
-	// commits ([writeScope.noteStatusSeen]).
-	statusSeen map[encounter.MemberID]map[string]bool
+	// statusSeen is, per monster, the holdings (what the status word reads,
+	// copy by copy: [statusCopies]) the creature has been told of in this
+	// verb: one pass per verb, across commits ([writeScope.noteStatusSeen]).
+	statusSeen map[encounter.MemberID]map[string]heldCopy
 
 	// driver is THIS VERB's turn driver, resolved once by
 	// [Manager.resolveTurnDriver] before the world was loaded and read by
