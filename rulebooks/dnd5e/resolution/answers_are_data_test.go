@@ -95,7 +95,7 @@ var allowedInterfaceFields = map[string]string{
 	// refused with: today only a *status.UseConflict (wrapped), whose fields
 	// are the conflicting statuses' titles and dice, strings the player
 	// reads. An error, never a sheet.
-	"Unavailable.Reason": "a refused attack's error: a status.UseConflict's titles and dice; words, not a sheet",
+	"Unavailable.Reason": "a refused attack's error: a status.UseConflict's titles; words, not a sheet",
 	// A creature's machine (mind/machine) rides the world it stands in: its
 	// recipe's bag, a guard's compared value and a set act's value are the
 	// machine's SCALARS — bool, int or string, refused otherwise when the

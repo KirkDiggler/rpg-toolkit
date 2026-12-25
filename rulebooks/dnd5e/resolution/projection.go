@@ -71,7 +71,8 @@ type ProjectCharacterOutput struct {
 	// its statuses stand, left out of Actions with the reason, so one
 	// weapon's refusal does not refuse the sheet. Today only a conflict
 	// between statuses setting the swing ([status.ErrUseConflict]: two
-	// dice for one club) lands here; any other refusal still refuses the
+	// statuses offering different abilities or dice for one club, the
+	// player's choice with none made) lands here; any other refusal still refuses the
 	// projection whole. Empty when every attack projects.
 	Unavailable []ActionRefusal
 }

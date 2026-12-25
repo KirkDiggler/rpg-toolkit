@@ -594,14 +594,16 @@ func (m *strikeMachine) statusWield(cast *Participants) error {
 // wieldedAttack is definition's attack as wielder's statuses wield it:
 // the wielder is asked Wield ([statusWieldEvent]) and what its statuses
 // answer with Use ([status.UseOf]) changes the attack: the best of the
-// abilities it may swing with, the bonus following the modifier, and the
+// attack's own ability and the abilities the one offering status lets it
+// swing with (two statuses offering differently are refused, never
+// chosen between here), the bonus following the modifier, and the
 // primary damage's dice. With no Use answered it is definition's attack
 // as it is. A strike swings it ([strikeMachine.statusWield]) and a
 // character's projection shows it ([projectCharacterOn]), so the two
 // cannot disagree.
 //
-// Errors: the Wield question's; two Uses setting different dice
-// ([status.ErrUseConflict], its Error the player's words); a Use naming an
+// Errors: the Wield question's; two statuses offering different abilities
+// or dice ([status.ErrUseConflict], its Error the player's words); a Use naming an
 // ability the wielder has no modifier for ([ErrBadStep]).
 func wieldedAttack(cast *Participants, wielder string, definition combatActions.Definition) (*combatActions.AttackProfile, error) {
 	e, err := statusWieldEvent(cast, wielder, definition.Attack)

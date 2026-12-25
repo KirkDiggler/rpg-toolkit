@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -184,25 +183,58 @@ func shillelaghOnTheClub() status.Data {
 	return status.Data{ID: "shillelagh", With: map[string]any{"slot": string(character.SlotMainHand), "item": weapons.Club, "ability": "wis"}}
 }
 
-// TestCompetingOffersAreNotABadAttack: a monk holding a Shillelagh club has
-// Martial Arts (Dexterity) and Shillelagh (Wisdom, 1d8) both answering the
-// swing. They fold ([status.UseOf]): every ability offered may be swung
-// with and the best is taken, here the club's own Strength (+3, bonus 5,
-// over Dexterity's +2 and Wisdom's +1), and the die is Shillelagh's 1d8.
-// Nothing is refused: the player owes no pick. (The fold is magical too;
-// nothing on the attack carries magic yet.)
-func (s *ProjectionTestSuite) TestCompetingOffersAreNotABadAttack() {
-	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(),
-		Character: s.monkWithAClub(status.Data{ID: "martial_arts"}, shillelaghOnTheClub())})
-	s.Require().NoError(err, "two answers for one swing fold")
-	s.Require().NotEmpty(out.Actions)
-	attack := out.Actions[0].Attack
-	s.Require().NotNil(attack.Ability)
-	s.Equal(abilities.STR, attack.Ability.Ability, "the best of Strength, Dexterity and Wisdom")
-	s.Equal(3, attack.Ability.Modifier)
-	s.Equal(5, attack.AttackBonus, "+3 and proficiency's 2")
-	s.Require().NotEmpty(attack.Damage)
-	s.Equal("1d8", attack.Damage[0].Dice, "Shillelagh's die")
+// TestCompetingAbilityOffersAreThePlayersChoice: a monk holding a
+// Shillelagh club has Martial Arts (Dexterity) and Shillelagh (Wisdom,
+// 1d8) both changing how the club attacks. Competing offers on one attack
+// are the player's choice and are never resolved by the sheet (design
+// ruling R22): with no pick made, the swing is refused with the conflict
+// ([status.UseConflict], naming both), never [ErrBadAttack]. The sheet
+// still projects: the club is listed Unavailable from the main hand in the
+// strike's own words, the off hand's dagger (which only Martial Arts
+// answers) projects, and so do armor class and the sheet.
+func (s *ProjectionTestSuite) TestCompetingAbilityOffersAreThePlayersChoice() {
+	record := s.monkWithAClub(status.Data{ID: "martial_arts"}, shillelaghOnTheClub())
+	record.Inventory = append(record.Inventory, character.InventoryItemData{Type: shared.EquipmentTypeWeapon, ID: weapons.Dagger, Quantity: 1})
+	record.EquipmentSlots[character.SlotOffHand] = weapons.Dagger
+
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
+	s.Require().NoError(err, "one hand's conflict does not refuse the sheet")
+	s.Require().Len(out.Unavailable, 1)
+	refused := out.Unavailable[0]
+	s.Equal(character.SlotMainHand, refused.Slot)
+	s.Equal(weapons.Club, refused.Action.ID)
+	s.ErrorIs(refused.Reason, status.ErrUseConflict)
+	s.NotErrorIs(refused.Reason, ErrBadAttack, "the player owes a choice; the loadout is not broken")
+	var listed *status.UseConflict
+	s.Require().ErrorAs(refused.Reason, &listed)
+	s.Contains(listed.Error(), "Martial Arts")
+	s.Contains(listed.Error(), "Shillelagh")
+	s.Require().Len(out.Actions, 1, "the off hand's dagger projects")
+	s.Equal(weapons.Dagger, out.Actions[0].Ref.ID)
+	s.NotNil(out.ArmorClass)
+	s.Equal(projectedHeroID, out.Sheet.ID)
+
+	record.ID = heroID
+	loaded, err := character.Load(s.ctx, record)
+	s.Require().NoError(err)
+	club, err := character.AssembleAttack(loaded, &character.AssembleAttackInput{Slot: character.SlotMainHand})
+	s.Require().NoError(err)
+	roller := &facesRoller{faces: []int{15, 3}}
+	_, strikeErr := Resolve(s.ctx, &Input{Game: rulebookGame(),
+		World:        actionWorld(s.T(), 2),
+		Participants: []Participant{{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: record}},
+		Machine:      NewStrike(&StrikeInput{AttackerID: heroID, TargetID: wolfID, Definition: club, Roller: roller}),
+		Capabilities: encounter.Capabilities{
+			Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{},
+			Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{},
+			Driver: passDriver{}, Roller: roller, Actors: Actors,
+		},
+	})
+	s.Require().ErrorIs(strikeErr, status.ErrUseConflict, "the swing is refused: no pick was made")
+	s.NotErrorIs(strikeErr, ErrBadAttack)
+	var struck *status.UseConflict
+	s.Require().ErrorAs(strikeErr, &struck)
+	s.Equal(listed.Error(), struck.Error(), "the same refusal, in the same words")
 }
 
 // heavyHandSite is a world status that sets a held weapon's die to 1d10,
@@ -222,8 +254,8 @@ func (s *ProjectionTestSuite) heavyHandGame() *status.Game {
 // Shillelagh (1d8) and a status that sets it to 1d10 cannot be both. The
 // sheet still projects (one hand's conflict is not the sheet's): the club
 // is left out of Actions and listed Unavailable, from the main hand, with
-// a [status.UseConflict] naming both statuses and their dice (the
-// player's words), never [ErrBadAttack].
+// a [status.UseConflict] naming both statuses and that the choice is the
+// player's (the player's words), never [ErrBadAttack].
 func (s *ProjectionTestSuite) TestTwoStatusesSettingDifferentDiceAreRefusedByName() {
 	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: s.heavyHandGame(),
 		Character: s.monkWithAClub(shillelaghOnTheClub(), status.Data{ID: "heavy_hand"})})
@@ -237,9 +269,8 @@ func (s *ProjectionTestSuite) TestTwoStatusesSettingDifferentDiceAreRefusedByNam
 	s.NotErrorIs(refused.Reason, ErrBadAttack, "the player owes a choice; the loadout is not broken")
 	var conflict *status.UseConflict
 	s.Require().ErrorAs(refused.Reason, &conflict)
-	s.Contains(conflict.Error(), "Shillelagh")
-	s.Contains(conflict.Error(), "1d8")
-	s.Contains(conflict.Error(), "1d10")
+	s.Equal("Shillelagh and heavy_hand both change how this weapon attacks; the choice is yours and none was made",
+		conflict.Error())
 }
 
 // TestTheOtherHandStillProjectsBesideAConflictedOne: the same monk holds a
