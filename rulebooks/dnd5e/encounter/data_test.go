@@ -1965,7 +1965,7 @@ func (s *DataTestSuite) TestSightAreasSurviveLoadAndReload() {
 	data := validEncounterData()
 	data.SightAreas = []encounter.SightAreaData{{
 		ID: "fog-1", SourceID: "spell-1", Name: "Fog", Ref: "fog-cloud",
-		Center: encounter.PositionData{X: 2, Y: 2}, RadiusFeet: 20,
+		Cells: []encounter.PositionData{{X: 2, Y: 1}, {X: 1, Y: 2}, {X: 2, Y: 2}, {X: 3, Y: 2}, {X: 2, Y: 3}},
 	}}
 	load := func(d encounter.EncounterData) *encounter.Encounter {
 		loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{

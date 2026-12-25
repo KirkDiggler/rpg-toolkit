@@ -31,8 +31,8 @@ type sightAreaTransition struct {
 	audience []MemberID
 }
 
-// inSightArea is THE membership answer: whether a point lies inside a runtime
-// area, by the same hex distance and feet-to-cell conversion sight reach uses.
+// inSightArea is THE membership answer: whether a point is one of a runtime
+// area's cells.
 func (e *Encounter) inSightArea(area SightArea, point spatial.Position) bool {
 	return areaHolds(area, point, e.canvas.GetGrid())
 }
@@ -40,11 +40,8 @@ func (e *Encounter) inSightArea(area SightArea, point spatial.Position) bool {
 // areaHolds is the one point-in-area test: membership, the footprint a member
 // sees from inside ([Encounter.SightAreasFor]) and a sight lane's crossing
 // ([areaCrosses]) all answer through it.
-func areaHolds(area SightArea, point spatial.Position, grid spatial.Grid) bool {
-	if area.RadiusFeet <= 0 {
-		return false
-	}
-	return grid.Distance(area.Center, point) <= float64(area.RadiusFeet)/float64(FeetPerCell)
+func areaHolds(area SightArea, point spatial.Position, _ spatial.Grid) bool {
+	return area.holdsCell(point)
 }
 
 // sightAreaTransitions diffs one member's membership of every labelled area
