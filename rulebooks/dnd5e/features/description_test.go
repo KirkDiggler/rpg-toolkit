@@ -1,7 +1,6 @@
 package features
 
 import (
-	"context"
 	"encoding/json"
 	"reflect"
 	"testing"
@@ -9,10 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	dndEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
@@ -72,41 +67,4 @@ func TestUndescribedFeaturesStayAbsent(t *testing.T) {
 		require.NoError(t, err, issue)
 		require.Empty(t, out.Feature.Description(), issue)
 	}
-}
-
-func TestWardingFlareOfferDescribed(t *testing.T) {
-	feature := &WardingFlare{id: "flare", name: "Warding Flare", characterID: "owner"}
-	bus := events.NewEventBus()
-	require.NoError(t, feature.Apply(context.Background(), bus))
-	ctx := gamectx.WithCast(context.Background(), &flareCast{
-		wrathTestCast: wrathTestCast{visible: true}, remaining: 1, distance: 5, known: true,
-	})
-	e := dndEvents.AttackChainEvent{AttackerID: "attacker", TargetID: "owner"}
-	c, err := dndEvents.AttackChain.On(bus).PublishWithChain(ctx, e, events.NewStagedChain[dndEvents.AttackChainEvent](combat.ModifierStages))
-	require.NoError(t, err)
-	folded, err := c.Execute(ctx, e)
-	require.NoError(t, err)
-	require.Len(t, folded.BeforeRollOffers, 1)
-	require.NotEmpty(t, folded.BeforeRollOffers[0].Description)
-	require.Equal(t, feature.Description(), folded.BeforeRollOffers[0].Description)
-}
-
-func TestWrathOfTheStormOptionsDescribed(t *testing.T) {
-	feature := &WrathOfTheStorm{id: "wrath", name: "Wrath of the Storm", characterID: "owner"}
-	ctx := gamectx.WithCast(context.Background(), &wrathTestCast{visible: true})
-	event := &dndEvents.PostHitEvent{AttackerID: "attacker", TargetID: "owner"}
-	c := events.NewStagedChain[*dndEvents.PostHitEvent](combat.ModifierStages)
-	_, err := feature.onHit(ctx, event, c)
-	require.NoError(t, err)
-	out, err := c.Execute(ctx, event)
-	require.NoError(t, err)
-	require.Len(t, out.Offers, 1)
-	require.Equal(t, feature.Description(), out.Offers[0].Description)
-	require.Len(t, out.Offers[0].Options, 2)
-	descriptions := map[string]bool{}
-	for _, option := range out.Offers[0].Options {
-		require.NotEmpty(t, option.Description, option.ID)
-		descriptions[option.Description] = true
-	}
-	require.Len(t, descriptions, 2, "each option explains its own damage type")
 }

@@ -12,7 +12,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
@@ -389,28 +388,6 @@ func (s *PureLoadTestSuite) TestAttachRejectsANilBus() {
 	s.Require().NoError(err)
 
 	s.Require().Error(Attach(s.ctx, char, nil))
-}
-
-// Attachable features use the same attribution seam as conditions. The feature
-// names itself directly, so Attach scopes its lifecycle with Feature.Ref and
-// does not infer identity from its persistence bytes.
-func (s *PureLoadTestSuite) TestAttachScopesAttachableFeatureToItsRef() {
-	wardingFlare, err := json.Marshal(features.WardingFlareData{
-		Ref: refs.Features.WardingFlare(), ID: "scoped-warding-flare", Name: "Warding Flare",
-		CharacterID: "scoped-cleric",
-	})
-	s.Require().NoError(err)
-	bus := newRecordingBus()
-
-	char, err := Load(s.ctx, &Data{RaceID: "human", Level: 1,
-		ID: "scoped-cleric", ClassID: classes.Cleric, Features: []json.RawMessage{wardingFlare},
-	})
-	s.Require().NoError(err)
-	s.Require().NoError(Attach(s.ctx, char, bus))
-
-	s.Require().Equal([]core.Ref{*refs.Features.WardingFlare()}, bus.record.asked,
-		"the feature attaches, and no reaction the sheet does not store")
-	s.Require().Contains(bus.record.byRef[*refs.Features.WardingFlare()], events.Topic("dnd5e.combat.attack.chain"))
 }
 
 // The sheet keeper's own hooks are not laundered into an effect's name: they

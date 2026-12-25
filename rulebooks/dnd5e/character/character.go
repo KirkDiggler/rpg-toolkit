@@ -1578,9 +1578,6 @@ func refString(ref *core.Ref) string {
 // The subscriptions are the [SheetKeeper]'s two sheet handlers, reached the
 // way a character that was built rather than loaded reaches them:
 // Draft.Finalize wires the bus into the sheet and then asks it to listen.
-// Persisted feature lifecycles are attached by the full [SheetKeeper.Apply]
-// path used from [Attach]; this helper preserves Finalize's existing self-only
-// construction path.
 func (c *Character) subscribeToEvents(ctx context.Context) error {
 	if c.bus == nil {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, "character has no event bus")

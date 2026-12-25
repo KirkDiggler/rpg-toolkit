@@ -12,10 +12,8 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
-	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -552,85 +550,7 @@ func refIDs(list []core.Ref) []string {
 	return out
 }
 
-// --- Design R4.2: what a failed attach leaves on the bus ---
-
-// attachingFeature is a feature with a bus lifecycle whose Apply can be made
-// to fail, so that the rollback in attachGranted has something to roll back.
-type attachingFeature struct {
-	ref       *core.Ref
-	failApply bool
-	applied   int
-	removed   int
-}
-
-func (f *attachingFeature) GetID() string            { return f.ref.ID }
-func (f *attachingFeature) GetType() core.EntityType { return features.EntityTypeFeature }
-func (f *attachingFeature) Ref() *core.Ref           { return f.ref }
-func (f *attachingFeature) Name() string             { return f.ref.ID }
-func (f *attachingFeature) Description() string      { return "" }
-
-func (f *attachingFeature) ActionType() coreCombat.ActionType { return coreCombat.ActionFree }
-
-func (f *attachingFeature) Status(*features.StatusInput) (*features.StatusOutput, error) {
-	return &features.StatusOutput{Status: &features.Status{Ref: *f.ref, Name: f.ref.ID}}, nil
-}
-
-func (f *attachingFeature) ToJSON() (json.RawMessage, error) {
-	return json.RawMessage(`{"ref":"` + f.ref.String() + `"}`), nil
-}
-
-func (f *attachingFeature) CanActivate(context.Context, core.Entity, features.FeatureInput) error {
-	return nil
-}
-
-func (f *attachingFeature) Activate(context.Context, core.Entity, features.FeatureInput) error {
-	return nil
-}
-
-func (f *attachingFeature) Apply(context.Context, events.EventBus) error {
-	f.applied++
-	if f.failApply {
-		return rpgerr.New(rpgerr.CodeInternal, "this feature refuses to attach")
-	}
-	return nil
-}
-
-func (f *attachingFeature) Remove(context.Context, events.EventBus) error {
-	f.removed++
-	return nil
-}
-
-func (s *AdvanceTestSuite) TestAFailedAttachTakesBackTheFeaturesThatWentOn() {
-	char := s.fighter()
-	first := &attachingFeature{ref: &core.Ref{Module: "dnd5e", Type: "features", ID: "first"}}
-	second := &attachingFeature{
-		ref:       &core.Ref{Module: "dnd5e", Type: "features", ID: "second"},
-		failApply: true,
-	}
-
-	attached, err := char.attachGranted(s.ctx, []features.Feature{first, second})
-
-	s.Require().Error(err)
-	s.Nil(attached)
-	s.Equal(1, first.applied)
-	s.Equal(1, first.removed, "the feature that did go on came back off")
-	s.Equal(1, second.removed, "and so did the one whose Apply failed part-way")
-	s.Len(char.SheetKeeper().attachedFeatures, 0,
-		"nothing this call attached is recorded on the keeper")
-}
-
-func (s *AdvanceTestSuite) TestASheetWithNoBusAttachesNothing() {
-	char := s.fighter()
-	char.bus = nil
-	feature := &attachingFeature{ref: &core.Ref{Module: "dnd5e", Type: "features", ID: "inert"}}
-
-	attached, err := char.attachGranted(s.ctx, []features.Feature{feature})
-
-	s.Require().NoError(err)
-	s.Nil(attached)
-	s.Equal(0, feature.applied,
-		"effects are inert until something puts them on a bus")
-}
+// --- Design R4.2: a sheet on no bus still advances ---
 
 func (s *AdvanceTestSuite) TestALoadedSheetWithNoBusCanStillAdvance() {
 	char := s.fighter()

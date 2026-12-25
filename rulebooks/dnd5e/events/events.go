@@ -208,9 +208,6 @@ type AttackChainEvent struct {
 	AttackerID string // ID of the attacking character
 	TargetID   string // ID of the target
 
-	// BeforeRollOffers are optional reactions; collecting them never spends or rolls.
-	BeforeRollOffers []AttackRollOffer
-
 	// Advantage/Disadvantage (inputs to the roll)
 	AdvantageSources    []AttackModifierSource // Sources granting advantage
 	DisadvantageSources []AttackModifierSource // Sources imposing disadvantage

@@ -5,29 +5,24 @@ package character
 
 import (
 	"context"
-	"log/slog"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 )
 
 // SheetKeeper is a character's own reaction to the world, made attachable.
 //
-// A sheet does not merely sit there while an encounter happens around it: a
-// condition applied to this character has to land on its list, a condition
-// removed has to leave it, healing has to move its hit points, a condition
-// that changed its OWN persisted state has to leave this sheet needing a save,
-// and an effect that cannot reach the ledger has to be able to ask this sheet
-// to pay. That is five subscriptions, and until this type existed they were
-// wired invisibly inside LoadFromData — real behaviour that no caller could
-// see, name, or take back.
+// A sheet does not merely sit there while an encounter happens around it:
+// healing has to move its hit points, and an effect that cannot reach the
+// ledger has to be able to ask this sheet to pay. That is two subscriptions,
+// and until this type existed they were wired invisibly inside LoadFromData —
+// real behaviour that no caller could see, name, or take back.
 //
 // Character-owned recoverable resources deliberately do not subscribe here.
 // Character.LongRest and Character.ShortRest own those pools directly; putting
-// them on RestTopic as well would recover attached hit dice twice. Feature- and
-// condition-owned state listens through those effects' own lifecycle instead.
+// them on RestTopic as well would recover attached hit dice twice. Features
+// put nothing on a bus: they are values on the sheet.
 //
 // Here it is an attachable like any other: [SheetKeeper.Apply] takes a bus,
 // [SheetKeeper.Remove] gives it back. Whoever owns the bus decides when the
@@ -45,25 +40,10 @@ type SheetKeeper struct {
 	// subscriptionIDs are the hooks this keeper granted, so Remove can revoke
 	// exactly those and nothing else.
 	subscriptionIDs []string
-
-	// attachedFeatures are the optional feature lifecycles this keeper put on a
-	// bus, paired with the exact scoped bus each Apply received so Remove uses
-	// the same attribution view.
-	attachedFeatures []attachedFeature
 }
 
-type featureLifecycle interface {
-	Apply(context.Context, events.EventBus) error
-	Remove(context.Context, events.EventBus) error
-}
-
-type attachedFeature struct {
-	lifecycle featureLifecycle
-	bus       events.EventBus
-}
-
-// SheetKeeper returns the attachable that carries this character's five
-// self-subscriptions and optional feature lifecycles.
+// SheetKeeper returns the attachable that carries this character's two
+// self-subscriptions.
 //
 // The keeper is created once and kept, so that two callers asking a character
 // for its keeper get the same one and cannot accidentally subscribe the sheet
@@ -76,14 +56,12 @@ func (c *Character) SheetKeeper() *SheetKeeper {
 	return c.keeper
 }
 
-// Apply subscribes the sheet's two handlers and every feature that exposes an
-// Apply/Remove bus lifecycle.
+// Apply subscribes the sheet's two handlers. No feature puts anything on the
+// bus: a feature is a value on the sheet.
 //
 // The handlers close over this bus rather than reading one off the character:
 // a sheet that was loaded purely has no bus of its own, and a sheet that does
-// must still react on the bus it was attached to and no other. Each attachable
-// feature receives a bus scoped to its own Ref so registration attribution is
-// preserved without widening the Feature interface or switching on refs.
+// must still react on the bus it was attached to and no other.
 //
 // **A failed Apply is a no-op.** Whatever it managed to subscribe before the
 // failure is revoked, the sheet is left holding the bus it held before, and the
@@ -92,25 +70,10 @@ func (c *Character) SheetKeeper() *SheetKeeper {
 // sheet that still reports itself attached is worse than one that never
 // attached: the second is a failure, the first is a leak with an alibi.
 func (k *SheetKeeper) Apply(ctx context.Context, bus events.EventBus) error {
-	var previousBus events.EventBus
-	if k.character != nil {
-		previousBus = k.character.bus
-	}
-
-	if err := k.subscribeSelf(ctx, bus); err != nil {
-		return err
-	}
-
-	if err := k.applyFeatures(ctx, bus); err != nil {
-		k.unsubscribeSelf(ctx, bus)
-		k.character.bus = previousBus
-		return err
-	}
-
-	return nil
+	return k.subscribeSelf(ctx, bus)
 }
 
-// subscribeSelf makes the five self-subscriptions, and nothing else.
+// subscribeSelf makes the two self-subscriptions, and nothing else.
 // Character-owned resources are restored by the Character rest verbs, not by
 // subscribing the same pools to the RestTopic those verbs publish.
 func (k *SheetKeeper) subscribeSelf(ctx context.Context, bus events.EventBus) error {
@@ -190,8 +153,7 @@ func (k *SheetKeeper) unsubscribeSelf(ctx context.Context, bus events.EventBus) 
 // Remove revokes every subscription this keeper granted.
 //
 // It revokes what it granted and nothing else: character-owned resources are
-// inert and belong to the Character rest verbs. Features come off newest
-// first, reversing their persisted-order Apply calls.
+// inert and belong to the Character rest verbs.
 func (k *SheetKeeper) Remove(ctx context.Context, bus events.EventBus) error {
 	if k.character == nil {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, "sheet keeper has no character")
@@ -201,14 +163,6 @@ func (k *SheetKeeper) Remove(ctx context.Context, bus events.EventBus) error {
 	}
 
 	var firstErr error
-
-	for i := len(k.attachedFeatures) - 1; i >= 0; i-- {
-		attached := k.attachedFeatures[i]
-		if err := attached.lifecycle.Remove(ctx, attached.bus); err != nil && firstErr == nil {
-			firstErr = rpgerr.Wrapf(err, "failed to remove feature")
-		}
-	}
-	k.attachedFeatures = nil
 
 	for _, subID := range k.subscriptionIDs {
 		if err := bus.Unsubscribe(ctx, subID); err != nil && firstErr == nil {
@@ -220,51 +174,6 @@ func (k *SheetKeeper) Remove(ctx context.Context, bus events.EventBus) error {
 	k.subscriptionIDs = nil
 
 	return firstErr
-}
-
-// applyFeatures attaches only features that opt into the existing Apply/Remove
-// bus lifecycle. Non-reactive features remain ordinary values. A strict
-// failure removes earlier features and leaves the sheet unchanged for retry;
-// the lenient path drops only the feature that could not attach and continues.
-func (k *SheetKeeper) applyFeatures(ctx context.Context, bus events.EventBus) error {
-	c := k.character
-	kept := make([]features.Feature, 0, len(c.features))
-
-	for _, feature := range c.features {
-		lifecycle, ok := feature.(featureLifecycle)
-		if !ok {
-			kept = append(kept, feature)
-			continue
-		}
-
-		featureBus := dnd5eEvents.BusForEffect(bus, *feature.Ref())
-		if err := lifecycle.Apply(ctx, featureBus); err != nil {
-			_ = lifecycle.Remove(ctx, featureBus)
-
-			if c.policy == strictEffects {
-				for i := len(k.attachedFeatures) - 1; i >= 0; i-- {
-					attached := k.attachedFeatures[i]
-					_ = attached.lifecycle.Remove(ctx, attached.bus)
-				}
-				k.attachedFeatures = nil
-				return rpgerr.Wrapf(err, "failed to apply feature %s", feature.Ref().String())
-			}
-
-			warnDropped(c.id, "feature", *feature.Ref(), err, slog.String("phase", "apply"))
-			continue
-		}
-
-		k.attachedFeatures = append(k.attachedFeatures, attachedFeature{
-			lifecycle: lifecycle,
-			bus:       featureBus,
-		})
-		kept = append(kept, feature)
-	}
-
-	if c.policy == lenientEffects {
-		c.features = kept
-	}
-	return nil
 }
 
 // track records a subscription on the keeper and on the character.

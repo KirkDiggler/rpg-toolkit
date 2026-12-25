@@ -16,7 +16,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
@@ -128,16 +127,15 @@ type ResourceChange struct {
 // mutating anything; count the character level and the class level separately;
 // take the grants gained AT that class level, never the cumulative set, which
 // would grant every level-1 feature a second time (R3.2); build the features
-// those grants name; attach them; resize the class pools; add
-// the hit points; append the entry.
+// those grants name; resize the class pools; add the hit points; append the
+// entry. A built feature is a value on the sheet; nothing goes on a bus.
 //
 // **It is atomic.** Everything that can fail happens before anything is
-// mutated, except the bus attachments — and those are undone, newest first, if
-// a later one fails. A failed Advance leaves the character exactly as it was,
-// record included (R4.2). See the note on attachment ordering inside.
+// mutated. A failed Advance leaves the character exactly as it was, record
+// included (R4.2).
 //
 // It refuses a character that is in combat (R4.1): advancement is a
-// between-run act, and attaching a feature to a character mid-turn is a
+// between-run act, and granting a feature to a character mid-turn is a
 // different problem this design does not solve.
 //
 // Returns a populated output or an error, never (nil, nil) (R4.4).
@@ -204,14 +202,6 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 		return nil, err
 	}
 
-	// The last thing that can fail, and the only mutation with an undo. After
-	// this line nothing below returns an error, so the sheet either takes
-	// every change this level makes or none of them.
-	attached, err := c.attachGranted(ctx, newFeatures)
-	if err != nil {
-		return nil, err
-	}
-
 	entry := LevelEntry{
 		Level:          characterLevel,
 		ClassID:        input.ClassID,
@@ -224,7 +214,6 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 		entry:          entry,
 		newFeatures:    newFeatures,
 		newStatuses:    newStatuses,
-		attached:       attached,
 		knownCantrips:  chosenCantrips,
 		knownSpells:    chosenSpells,
 		classLevel:     classLevel,
@@ -642,11 +631,8 @@ func checkNothingUnasked(input *AdvanceInput, required []choices.ChoiceID, class
 	return nil
 }
 
-// buildGranted constructs — and does not attach — everything the grants name.
-//
-// Construction is separated from attachment because construction is the half
-// that fails on bad content and the half with nothing to undo: an unattached
-// feature is a value nobody has seen.
+// buildGranted constructs everything the grants name. It fails on bad content
+// and has nothing to undo: a built feature is a value nobody has seen.
 func (c *Character) buildGranted(grants []classes.Grant) ([]features.Feature, error) {
 	newFeatures := make([]features.Feature, 0)
 
@@ -687,49 +673,6 @@ func grantedStatusIDs(given []status.Data) []string {
 	return ids
 }
 
-// attachGranted puts this level's features on the bus the sheet is holding,
-// and reports what went on so a later teardown can take it off. A level
-// gives statuses, never conditions: its statuses are values on the sheet
-// and nothing here puts them on a bus.
-//
-// A sheet with no bus attaches nothing: effects are inert until something
-// puts them on a bus (rpg-toolkit#842).
-//
-// A failure here takes back everything this call put on, newest first, so the
-// caller sees a character that never advanced rather than one carrying half a
-// level's subscriptions.
-func (c *Character) attachGranted(
-	ctx context.Context, newFeatures []features.Feature,
-) ([]attachedFeature, error) {
-	if c.bus == nil {
-		return nil, nil
-	}
-
-	attached := make([]attachedFeature, 0, len(newFeatures))
-	rollback := func() {
-		for i := len(attached) - 1; i >= 0; i-- {
-			_ = attached[i].lifecycle.Remove(ctx, attached[i].bus)
-		}
-	}
-
-	for _, feature := range newFeatures {
-		lifecycle, ok := feature.(featureLifecycle)
-		if !ok {
-			continue
-		}
-
-		featureBus := dnd5eEvents.BusForEffect(c.bus, *feature.Ref())
-		if err := lifecycle.Apply(ctx, featureBus); err != nil {
-			_ = lifecycle.Remove(ctx, featureBus)
-			rollback()
-			return nil, rpgerr.Wrapf(err, "failed to apply feature %s", feature.Ref().String())
-		}
-		attached = append(attached, attachedFeature{lifecycle: lifecycle, bus: featureBus})
-	}
-
-	return attached, nil
-}
-
 // commitLevelInput is everything a committed level writes to the sheet, named
 // rather than positional because eight parameters of which three are ints is a
 // signature two of them can be swapped in silently.
@@ -737,7 +680,6 @@ type commitLevelInput struct {
 	entry       LevelEntry
 	newFeatures []features.Feature
 	newStatuses []status.Data
-	attached    []attachedFeature
 
 	// knownCantrips and knownSpells are what this level's choices compiled to.
 	knownCantrips []*core.Ref
@@ -749,8 +691,8 @@ type commitLevelInput struct {
 }
 
 // commitLevel performs every mutation this level makes. Nothing here can fail,
-// which is what makes [Character.Advance] atomic: by the time it is called the
-// only step with an undo has already succeeded.
+// which is what makes [Character.Advance] atomic: by the time it is called
+// every step that can fail has already succeeded.
 //
 // It returns the pools whose maximum moved, because that is knowable only here
 // — the sizing happens against the pools as they were a statement earlier.
@@ -758,10 +700,6 @@ func (c *Character) commitLevel(input commitLevelInput) []ResourceChange {
 	c.levels = append(c.levels, input.entry)
 
 	c.features = append(c.features, input.newFeatures...)
-	if len(input.attached) > 0 {
-		keeper := c.SheetKeeper()
-		keeper.attachedFeatures = append(keeper.attachedFeatures, input.attached...)
-	}
 
 	c.statuses = append(c.statuses, input.newStatuses...)
 
