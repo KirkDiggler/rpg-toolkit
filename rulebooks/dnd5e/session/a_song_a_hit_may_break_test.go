@@ -313,11 +313,13 @@ func TestAStatusWithOnlyOneAtATimeIsRefusedAtLaunch(t *testing.T) {
 		"        success:\n          - say: Done.\n            apply_status: { status: lonely, to: speaker }\n", 1)
 	compiled, err := dungeonspec.Load([]byte(text))
 	require.NoError(t, err, "the site loads")
-	mgr, err := session.NewManager(&session.Config{
+	characters := newFakeCharacters(fighter("alice", 40))
+	sessions := newFakeSessions()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &queueDice{},
-		TurnDriver: session.Driver(), Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
-		Characters: newFakeCharacters(fighter("alice", 40)),
+		TurnDriver: session.Driver(), Sessions: sessions, Encounters: newFakeEncounters(),
+		Characters: characters,
 	})
 	require.NoError(t, err)
 

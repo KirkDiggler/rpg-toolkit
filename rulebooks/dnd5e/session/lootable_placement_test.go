@@ -26,17 +26,20 @@ func launchLootableSite(t *testing.T) (*session.Manager, *session.AtlasOfInput) 
 	require.NoError(t, err)
 	dungeon, err := loadLootSite(string(raw), session.ItemNames())
 	require.NoError(t, err)
-	mgr, err := session.NewManager(&session.Config{
+	characters := newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
+	sessions := newFakeSessions()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: newFakeSessions(),
-		Encounters: newFakeEncounters(), Characters: newFakeCharacters(armedFighter("alice"), armedFighter("bob")),
+		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions,
+		Encounters: newFakeEncounters(), Characters: characters,
 	})
 	require.NoError(t, err)
 	_, err = mgr.Launch(context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: lootableSite, Dungeon: &dungeon, Party: []string{"alice"},
 	})
 	require.NoError(t, err)
+	lookAgainLive(t, mgr, characters, sessions, "sess")
 	return mgr, &session.AtlasOfInput{Dungeon: &dungeon}
 }
 

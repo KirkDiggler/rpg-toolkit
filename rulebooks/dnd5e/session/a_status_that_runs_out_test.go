@@ -38,7 +38,7 @@ func newRunsOutScene(t *testing.T, driver session.TurnDriver, sheets ...*charact
 	}
 	s.chars = newFakeCharacters(sheets...)
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: driver, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
@@ -56,6 +56,7 @@ func newRunsOutScene(t *testing.T, driver session.TurnDriver, sheets ...*charact
 		Session: s.run, DungeonKey: "runs-out-site", Dungeon: &s.compiled, Party: party,
 	})
 	require.NoError(t, err)
+	lookAgainLive(t, s.mgr, s.chars, s.sess, s.run)
 	return s
 }
 

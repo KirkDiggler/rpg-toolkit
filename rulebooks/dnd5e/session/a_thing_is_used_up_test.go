@@ -91,12 +91,13 @@ func newUsedUpSceneWith(
 		Session: s.run, DungeonKey: "used-up-site", Dungeon: &s.compiled, Party: party,
 	})
 	require.NoError(t, err)
+	lookAgainLive(t, s.mgr, s.chars, s.sess, s.run)
 	return s
 }
 
 func (s *usedUpScene) manager(driver session.TurnDriver) {
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: driver, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
@@ -115,6 +116,7 @@ func (s *usedUpScene) secondRun(party ...string) {
 		Session: s.run, DungeonKey: "used-up-site", Dungeon: &s.compiled, Party: party,
 	})
 	require.NoError(s.t, err)
+	lookAgainLive(s.t, s.mgr, s.chars, s.sess, s.run)
 }
 
 func (s *usedUpScene) say(member, guard, line string) {

@@ -159,6 +159,7 @@ func newKeySceneWith(
 		Session: "sess", DungeonKey: "key-site", Dungeon: &compiled, Party: []string{"alice", "bob", "cleric"},
 	})
 	require.NoError(t, err)
+	lookAgainLive(t, s.mgr, s.repo.fakeCharacters, s.sess, "sess")
 	return s
 }
 
@@ -166,7 +167,7 @@ func newKeySceneWith(
 // restart over the same saved world.
 func (s *keyScene) manager() {
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.repo,
@@ -456,6 +457,7 @@ func TestARestartedRunStartsWithNobodyHoldingTheKey(t *testing.T) {
 		Session: "sess2", DungeonKey: "key-site", Dungeon: &s.compiled, Party: []string{"alice", "bob", "cleric"},
 	})
 	require.NoError(t, err, "the same site, the same characters")
+	lookAgainLive(t, s.mgr, s.repo.fakeCharacters, s.sess, "sess2")
 
 	require.Empty(t, held("sess2"), "she holds nothing in the new run")
 	// It lies where the site put it: another member can pick it up now, as

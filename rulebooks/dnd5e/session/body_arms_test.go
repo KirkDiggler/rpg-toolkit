@@ -47,6 +47,13 @@ func launchBodyArms(t *testing.T, party ...string) bodyArmsScene {
 
 func launchBodyArmsAt(t *testing.T, party []string, edit func(*dungeonspec.Compiled)) bodyArmsScene {
 	t.Helper()
+	return launchBodyArmsOn(t, true, party, edit)
+}
+
+// launchBodyArmsOn is launchBodyArmsAt with statuses live or not: off is
+// kept only for a test whose subject is the legacy shape itself.
+func launchBodyArmsOn(t *testing.T, live bool, party []string, edit func(*dungeonspec.Compiled)) bodyArmsScene {
+	t.Helper()
 	raw, err := os.ReadFile("testdata/a-body-gives-up-its-arms.yaml")
 	require.NoError(t, err)
 	dungeon, err := dungeonspec.Load(raw)
@@ -65,7 +72,7 @@ func launchBodyArmsAt(t *testing.T, party []string, edit func(*dungeonspec.Compi
 		chars: newFakeCharacters(sheets...), sessions: newFakeSessions(), encounters: newFakeEncounters(),
 		acts: &actCapture{}, dice: &faceDice{face: 10},
 	}
-	s.mgr, err = session.NewManager(&session.Config{
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: live,
 		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: s.dice, TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: s.encounters, Characters: s.chars,
@@ -75,6 +82,9 @@ func launchBodyArmsAt(t *testing.T, party []string, edit func(*dungeonspec.Compi
 		Session: bodyArmsRun, DungeonKey: dungeon.Key, Dungeon: &dungeon, Party: party,
 	})
 	require.NoError(t, err)
+	if live {
+		lookAgainLive(t, s.mgr, s.chars, s.sessions, bodyArmsRun)
+	}
 	return s
 }
 
@@ -295,7 +305,10 @@ func TestBodyArmsCreatureLooterTakesNothing(t *testing.T) {
 }
 
 func TestBodyArmsGrantsDoNotChangeTheLivingCreature(t *testing.T) {
-	s := launchBodyArms(t, "alice")
+	// LEGACY SUBJECT: the creature's record is compared blob for blob with
+	// a rulebook creature holding the free reactions as conditions, the
+	// legacy shape itself. On statuses the creature holds no condition.
+	s := launchBodyArmsOn(t, false, []string{"alice"}, nil)
 	require.ElementsMatch(t, []encounter.ItemGrant{
 		{ID: "dnd5e:armor:chain-shirt", Name: "Chain Shirt"},
 		{ID: "dnd5e:weapons:longsword", Name: "Longsword"},

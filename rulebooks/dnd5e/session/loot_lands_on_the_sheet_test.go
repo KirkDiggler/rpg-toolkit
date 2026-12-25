@@ -62,10 +62,11 @@ func newLootSiteRun(t *testing.T, withTools bool) lootSiteRun {
 		alice.Inventory = []character.InventoryItemData{{Type: shared.EquipmentTypeTool, ID: "thieves-tools", Quantity: 1}}
 	}
 	run := lootSiteRun{chars: newFakeCharacters(alice), dice: &drawDice{}, live: &actCapture{}}
-	run.mgr, err = session.NewManager(&session.Config{
+	sessions := newFakeSessions()
+	run.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(run.live), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: run.dice, TurnDriver: session.Pass{}, Sessions: newFakeSessions(),
+		Dice: run.dice, TurnDriver: session.Pass{}, Sessions: sessions,
 		Encounters: newFakeEncounters(), Characters: run.chars,
 	})
 	require.NoError(t, err)
@@ -73,6 +74,7 @@ func newLootSiteRun(t *testing.T, withTools bool) lootSiteRun {
 		Session: "sess", DungeonKey: lootSiteKey, Dungeon: &dungeon, Party: []string{"alice"},
 	})
 	require.NoError(t, err)
+	lookAgainLive(t, run.mgr, run.chars, sessions, "sess")
 	return run
 }
 

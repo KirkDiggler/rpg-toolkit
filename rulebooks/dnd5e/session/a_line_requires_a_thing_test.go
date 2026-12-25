@@ -74,10 +74,11 @@ func newNeedScene(t *testing.T, text string, rolls []int) (*needScene, error) {
 	s.chars = newFakeCharacters(talkingFighter("alice"), talkingFighter("bob"), castingCleric())
 	s.repo = &readCounts{fakeCharacters: s.chars}
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
+	sessions := newFakeSessions()
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
-		TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: s.encs, Characters: s.repo,
+		TurnDriver: session.Pass{}, Sessions: sessions, Encounters: s.encs, Characters: s.repo,
 	})
 	require.NoError(t, err)
 	compiled, err := dungeonspec.Load([]byte(text))
