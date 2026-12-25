@@ -125,6 +125,10 @@ type statusStrike struct {
 	// and its hit points before it ([strikeDropped]).
 	landing *pendingBlow
 	hp      int
+	// continued is a strike resumed at its target's hurt: the blow was
+	// told by the output that paused, so this call reports only what
+	// came after ([strikeMachine.reported]).
+	continued bool
 
 	// frozen and answer are a resumed strike's frozen half and the answer
 	// it came back with.
@@ -230,8 +234,10 @@ func (m *strikeMachine) statusResume(ctx context.Context, bus events.EventBus) (
 		return m.statusResumeDropped(ctx, frozen.Courier)
 	}
 	if st.phase == strikeHurt {
-		// The blow landed before the pause and is on the outcome; the
-		// hurt hearing is carried on, then what the hit gives.
+		// The blow landed before the pause and was told by the output
+		// that paused; the hurt hearing is carried on, then what the hit
+		// gives, and only that is told here.
+		st.continued = true
 		if _, err := m.cast.courier.resume(ctx, frozen.Courier, st.answer); err != nil {
 			return m.statusPaused(err)
 		}
@@ -676,7 +682,13 @@ func (m *strikeMachine) statusPaused(err error) (Step, error) {
 		asked = st.save.Test
 	}
 	ask := askAt(stop.ask, asked)
-	return Pause{Kind: stop.kind, Ask: ask, Cost: stop.cost, Frozen: frozen}, nil
+	pause := Pause{Kind: stop.kind, Ask: ask, Cost: stop.cost, Frozen: frozen}
+	if st.phase == strikeHurt {
+		// The blow has landed: the hit, its damage and what it made the
+		// target do so far are told at the pause, not again on the resume.
+		pause.settled = m.reported()
+	}
+	return pause, nil
 }
 
 // statusFrame is the frame the blow is dealt under: the attack-roll frame

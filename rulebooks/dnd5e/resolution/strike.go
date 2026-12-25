@@ -285,8 +285,16 @@ func (m *strikeMachine) preflight(ctx context.Context, cast *Participants) error
 // — every member's conditions and sight — built for the rules this strike
 // asked; nothing above resolution reads it, and handing it out would hand the
 // host every member's hidden state (rpg-toolkit#1958 item 11).
+//
+// A strike resumed at its target's hurt ([statusStrike.continued]) reports
+// the Continued half: who struck whom, what the hit gave and the status
+// damage dealt in this call, the hit itself having been told at the pause.
 func (m *strikeMachine) reported() StrikeOutcome {
 	out := m.outcome
+	if m.status != nil && m.status.continued {
+		out = StrikeOutcome{Continued: true, AttackerID: m.outcome.AttackerID, TargetID: m.outcome.TargetID,
+			Conditions: m.outcome.Conditions}
+	}
 	out.Folded.Frame = contributions.Frame{}
 	if m.cast != nil && m.cast.courier != nil {
 		out.StatusDamage = append([]StatusDamage(nil), m.cast.courier.dealt...)

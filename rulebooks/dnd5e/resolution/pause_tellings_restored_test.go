@@ -14,6 +14,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -80,7 +81,7 @@ func TestAPausedStrikeTellsWhatAnUnpausedOneTells(t *testing.T) {
 
 // TestAPausedSequenceTellsWhatAnUnpausedOneTells is C8 for a multiattack: the
 // paused output's first swing and the resume's second swing are the unpaused
-// telling's two swings, checks and all.
+// telling's two swings, and its two checks are told once across the pair.
 func TestAPausedSequenceTellsWhatAnUnpausedOneTells(t *testing.T) {
 	multiattack := func(roller *sequenceRoller) Machine {
 		machine, err := NewAction(&ActionInput{
@@ -121,10 +122,18 @@ func TestAPausedSequenceTellsWhatAnUnpausedOneTells(t *testing.T) {
 	rest := resumed.Outcome.(SequenceOutcome)
 	require.Len(t, rest.Steps, 2)
 	assert.True(t, rest.Steps[0].Strike.Continued)
-	if len(first.Steps) == 1 {
-		assert.Equal(t, asJSON(t, whole.Steps[0]), asJSON(t, first.Steps[0]), "the first swing, told at the pause")
-	}
-	assert.Equal(t, asJSON(t, whole.Steps[1]), asJSON(t, rest.Steps[1]), "the second swing, told on the resume")
+	require.Len(t, first.Steps, 1)
+	assert.Equal(t, asJSON(t, whole.Steps[0].Strike), asJSON(t, first.Steps[0].Strike), "the first swing, told at the pause")
+	assert.Equal(t, asJSON(t, whole.Steps[1].Strike), asJSON(t, rest.Steps[1].Strike), "the second swing, told on the resume")
+	// The checks ride the last swing of the output that made them
+	// ([SequenceOutcome.withStatusConcentration]): the unpaused call's two on
+	// its second swing, the paused call's first on its only swing and the
+	// resume's second on its last. One per swing, told once across the pair.
+	var told []encounter.ConcentrationCheck
+	told = append(told, first.Steps[0].ConcentrationChecks...)
+	told = append(told, rest.Steps[1].ConcentrationChecks...)
+	assert.Len(t, told, 2)
+	assert.Equal(t, asJSON(t, whole.Steps[1].ConcentrationChecks), asJSON(t, told), "the two checks, told once across the pair")
 }
 
 // twoClawSequence is a multiattack over [claw]: two plain swings, neither

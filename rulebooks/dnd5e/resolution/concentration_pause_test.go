@@ -115,16 +115,21 @@ func (s *CastStatusTestSuite) TestAnUnseatedResistedConcentrationSaveTakesTheDie
 	s.True(out.ConcentrationChecks[0].Save.Succeeded)
 }
 
-// TestAResistedConcentrationSaveIsToldOnceAcrossTheResume: the pause tells
-// no strike outcome, no concentration check and no save; the blow has
-// landed and the cleric's sheet is written back with it. The resume tells
-// the strike, the blow it landed and the check once, and lands the blow
-// on nobody again.
+// TestAResistedConcentrationSaveIsToldOnceAcrossTheResume: the blow has
+// landed when the cleric's concentration save stops for her die, so the
+// pause tells the strike and its damage and writes her sheet back with it;
+// the save is still open, so no check is told yet. The resume tells the
+// strike's Continued half, the check once and the die taken, and lands the
+// blow on nobody again.
 func (s *CastStatusTestSuite) TestAResistedConcentrationSaveIsToldOnceAcrossTheResume() {
 	party := resisting(s.blessed())
 	paused := s.strikeTheResistingCleric(party, 18, 1, 3, 5)
-	s.Nil(paused.Outcome, "a paused strike tells no outcome")
-	s.Empty(paused.ConcentrationChecks)
+	hit, ok := paused.Outcome.(StrikeOutcome)
+	s.Require().True(ok, "the settled hit is told at the pause")
+	s.True(hit.Hit)
+	s.Equal(6, hit.Damage, "the blow is told once, at the pause")
+	s.False(hit.Continued)
+	s.Empty(paused.ConcentrationChecks, "the save is still open")
 	s.Empty(paused.ConcentrationBreaks)
 	s.Empty(paused.Saved)
 	landed := hitPointsOf(paused, courierClericID)
@@ -132,8 +137,8 @@ func (s *CastStatusTestSuite) TestAResistedConcentrationSaveIsToldOnceAcrossTheR
 	out := s.resumeTheCleric(paused, party, Take(""), 2)
 	struck, ok := out.Outcome.(StrikeOutcome)
 	s.Require().True(ok)
-	s.True(struck.Hit)
-	s.Equal(6, struck.Damage, "the blow is told once, on the resume")
+	s.Equal(StrikeOutcome{Continued: true, AttackerID: heroID, TargetID: courierClericID}, struck,
+		"the resume tells only what came after the hit")
 	s.Equal(landed, hitPointsOf(out, courierClericID), "and lands once, at the pause")
 	s.Require().Len(out.ConcentrationChecks, 1, "the check is told once")
 	s.Require().Len(out.Acts, 1, "the cleric's die, taken")
