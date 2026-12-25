@@ -174,8 +174,9 @@ type Apply struct {
 // or "everyone". Why is the reason the statuses it ends report, as their
 // Gone.Why and the [effects.Reason] fact on their Ends: one of the reasons
 // an ending may write ([ReasonConcentrationBroken], [ReasonLetGo]),
-// [WhyAsEnded] for the reason the status whose step it is ended with, or
-// empty for [effects.Ended]. The courier reads it with [End.Reason]. Its
+// [WhyAsEnded] for the reason the status whose step it is ended with,
+// [WhyAsKeptEnded] for that reason when it is a time or an occasion and
+// [ReasonLetGo] otherwise, or empty for [effects.Ended]. The courier reads it with [End.Reason]. Its
 // kind is "end".
 type End struct {
 	Status string        `json:"status,omitempty"`
@@ -189,14 +190,37 @@ type End struct {
 // targets' statuses as expired, and one ended by a rest as rested.
 const WhyAsEnded effects.Value = "as_ended"
 
+// WhyAsKeptEnded is the Why of an author's kept record's [End]: its
+// receivers end as the record did when it ended by a time or an occasion
+// that ends the giving for all of them alike ([keptPassesOn]: a count run
+// out, a rest, a fight's start or end, the run's end, the keeper
+// departing), and as [ReasonLetGo] when it was ended by anything else (a
+// giving that ends it, a replacement, an End, its keeper damaged or
+// downed): then the one who kept it up let go.
+const WhyAsKeptEnded effects.Value = "as_kept_ended"
+
+// keptPassesOn are the reasons a kept record's receivers end with as it
+// did ([WhyAsKeptEnded]).
+var keptPassesOn = map[effects.Value]bool{
+	ReasonExpired: true, ReasonRested: true, ReasonFightEnded: true, ReasonFightStarted: true,
+	ReasonRunEnded: true, ReasonDeparted: true,
+}
+
 // Reason is the reason the statuses d ends report, given ended, the reason
 // the status whose step d is ended with (its Gone.Why; empty when d is not
-// a step of an ending): d's Why, ended for [WhyAsEnded], and [effects.Ended]
-// when d names none or passes on none.
+// a step of an ending): d's Why, ended for [WhyAsEnded], ended or
+// [ReasonLetGo] for [WhyAsKeptEnded], and [effects.Ended] when d names none
+// or passes on none.
 func (d End) Reason(ended effects.Value) effects.Value {
 	why := d.Why
-	if why == WhyAsEnded {
+	switch why {
+	case WhyAsEnded:
 		why = ended
+	case WhyAsKeptEnded:
+		why = ReasonLetGo
+		if keptPassesOn[ended] {
+			why = ended
+		}
 	}
 	if why == "" {
 		return effects.Ended

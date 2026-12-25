@@ -183,6 +183,18 @@ func (s *SpellLastingSuite) TestAnEndTellsWhy() {
 	s.Equal(effects.Ended, status.End{Why: status.WhyAsEnded}.Reason(""), "passing on nothing")
 	s.Equal(effects.Ended, status.End{}.Reason(status.ReasonExpired), "naming none")
 
+	// A kept record: its receivers end as it did when a time or an
+	// occasion ended it, and as let go when anything else did.
+	kept := status.End{Why: status.WhyAsKeptEnded}
+	for _, why := range []effects.Value{status.ReasonExpired, status.ReasonRested, status.ReasonFightEnded,
+		status.ReasonFightStarted, status.ReasonRunEnded, status.ReasonDeparted} {
+		s.Equal(why, kept.Reason(why), "the duration or the occasion: %s", why)
+	}
+	for _, why := range []effects.Value{effects.Ended, effects.Replaced, status.ReasonGiven, status.ReasonDamaged,
+		status.ReasonDroppedToZero, status.ReasonMembersEmpty, ""} {
+		s.Equal(status.ReasonLetGo, kept.Reason(why), "let go: %s", why)
+	}
+
 	_, err := status.Decode([]byte(`{"again":"replace","effects":[{"on":["ends"],"do":[{"kind":"end","link":"x","to":"everyone","why":"bored"}]}]}`))
 	s.ErrorContains(err, `why cannot be "bored"`)
 	_, err = status.Decode([]byte(`{"again":"replace","effects":[{"on":["ends"],"do":[{"kind":"end","link":"x","to":"everyone","why":"as_ended"}]}]}`))

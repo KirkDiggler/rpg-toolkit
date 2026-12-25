@@ -128,7 +128,7 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 			s.Equal(effects.Ending{Name: "ends-0", On: subjects(status.ShortRest, status.LongRest), Why: status.ReasonRested}, s.endingNamed(keeper, "ends-0"))
 			s.Equal(effects.Ending{Name: "empty", On: subjects(status.LinkEnded), When: []effects.When{{status.FacetLink: {"giving#1"}, status.FacetLeft: {"0"}}},
 				Why: status.ReasonMembersEmpty}, s.endingNamed(keeper, "empty"), "its own link, emptied")
-			s.Equal(status.Effect{Name: "empty", On: subjects(effects.Ends), Do: []status.Do{status.End{Link: "giving#1", To: "everyone", Why: status.ReasonLetGo}}},
+			s.Equal(status.Effect{Name: "empty", On: subjects(effects.Ends), Do: []status.Do{status.End{Link: "giving#1", To: "everyone", Why: status.WhyAsKeptEnded}}},
 				s.effectNamed(keeper, "empty"))
 		}}
 	rolls := map[string]effects.Subject{"checks": status.Check, "saves": status.Save, "attacks": status.Attack, "attacks against you": status.Attacked}

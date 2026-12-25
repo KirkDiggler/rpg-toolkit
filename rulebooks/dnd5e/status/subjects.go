@@ -681,7 +681,8 @@ const (
 	ReasonConcentrationBroken effects.Value = "concentration_broken"
 	// ReasonLetGo is a status ended because the one who kept it up let go:
 	// the reason an author's kept record (kept_by) gives what carries its
-	// link as it ends.
+	// link when it was ended by anything but a time or an occasion
+	// ([WhyAsKeptEnded]).
 	ReasonLetGo effects.Value = "let_go"
 )
 
