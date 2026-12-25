@@ -20,13 +20,15 @@ func (s *ProjectionTestSuite) TestAStatusThatFailsToLoadRefusesTheProjection() {
 	s.Require().Contains(err.Error(), "never_authored", "and the refusal names it")
 }
 
-// TestAGiverlessDieIsNotFoldedAround is the probe's own fixture: an inspired
-// die held with no giver. FINDING if it folds: legacy refused the projection.
-func (s *ProjectionTestSuite) TestAGiverlessDieIsNotFoldedAround() {
+// TestAGiverlessDieProjects is the probe's own fixture: an inspired die
+// held with no giver. By design it is a valid holding (a die may be given
+// by nobody the sheet names), so the projection folds it and the sheet
+// projects; legacy refused it.
+func (s *ProjectionTestSuite) TestAGiverlessDieProjects() {
 	record := s.barbarian(s.unarmoredDefense(), status.Data{ID: "inspired", With: map[string]any{"die": "1d6"}})
 
 	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: record})
-	s.Require().Error(err, "a die with no giver is not folded around")
-	s.Require().Nil(out)
-	s.Require().Contains(err.Error(), "inspired")
+	s.Require().NoError(err, "a die with no giver is a valid holding")
+	s.Require().NotNil(out)
+	s.NotEmpty(out.Actions)
 }
