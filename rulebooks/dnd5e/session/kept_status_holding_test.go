@@ -5,7 +5,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -13,7 +12,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -32,48 +30,16 @@ func storedHeldRecords(t *testing.T, s keptRun, member string) []conditions.Link
 	// Read from statuses, a kept giving's records are the statuses saved
 	// under its link: the receiver's status, and the giver's record of it
 	// (<id>-kept, [status.KeptSuffix]).
-	if held := heldOf(t, s.mgr, "sess", member); held.Statuses {
-		var roles []conditions.LinkedRole
-		for _, saved := range held.Saved {
-			switch saved.ID {
-			case "held" + status.KeptSuffix:
-				roles = append(roles, conditions.LinkedCoordinator)
-			case "held":
-				roles = append(roles, conditions.LinkedRecipient)
-			}
-		}
-		return roles
-	}
-	var blobs []json.RawMessage
-	if member == "cook" {
-		for _, npc := range s.sessions.byID["sess"].NPCs {
-			if npc.ID == member {
-				blobs = npc.Conditions
-				break
-			}
-		}
-	} else {
-		sheet, err := s.characters.GetCharacter(context.Background(), member)
-		require.NoError(t, err)
-		blobs = sheet.Conditions
-	}
+	held := heldOf(t, s.mgr, "sess", member)
+	require.True(t, held.Statuses, "%s is read from their statuses", member)
 	var roles []conditions.LinkedRole
-	for _, blob := range blobs {
-		record, err := conditions.LoadJSON(blob)
-		require.NoError(t, err)
-		provider, ok := record.(dndevents.ConditionOriginProvider)
-		if !ok {
-			continue
+	for _, saved := range held.Saved {
+		switch saved.ID {
+		case "held" + status.KeptSuffix:
+			roles = append(roles, conditions.LinkedCoordinator)
+		case "held":
+			roles = append(roles, conditions.LinkedRecipient)
 		}
-		origin := provider.ConditionOrigin()
-		if origin.Ref.String() != "site:statuses:held" {
-			continue
-		}
-		linked, ok := record.(*conditions.LinkedCondition)
-		require.True(t, ok, "the provider stored a linked record")
-		info := linked.LinkedApplicationInfo()
-		t.Logf("%s: ref=%s origin=%+v role=%s carriesParts=%t", member, record.Ref(), origin, info.Role, linked.CarriesParts())
-		roles = append(roles, info.Role)
 	}
 	return roles
 }
@@ -87,10 +53,10 @@ func TestKeptStatusHolderFactsDoNotCountKeeping(t *testing.T) {
 		members    []string
 		roles      []conditions.LinkedRole
 	}{
-		// The two ordinary controls claim the legacy shape: an ordinary
-		// giving seats a coordinator record, which statuses do not have.
-		{"ordinary receiver control", heldStatus, "speaker", []string{"alice"}, []conditions.LinkedRole{conditions.LinkedCoordinator, conditions.LinkedRecipient}},
-		{"mark holder control", mark, "speaker", []string{"alice"}, []conditions.LinkedRole{conditions.LinkedCoordinator, conditions.LinkedRecipient}},
+		// The two ordinary controls: an ordinary giving seats the receiver's
+		// status alone (statuses have no coordinator record of their own).
+		{"ordinary receiver control", heldStatus, "speaker", []string{"alice"}, []conditions.LinkedRole{conditions.LinkedRecipient}},
+		{"mark holder control", mark, "speaker", []string{"alice"}, []conditions.LinkedRole{conditions.LinkedRecipient}},
 		{"kept receivers control", keptDamaged, "party_in_sight", []string{"alice", "bob"}, []conditions.LinkedRole{conditions.LinkedRecipient}},
 		{"keeper also receives control", keptDamaged, "spoken_to", []string{"cook"}, []conditions.LinkedRole{conditions.LinkedCoordinator, conditions.LinkedRecipient}},
 	} {

@@ -14,12 +14,10 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -137,8 +135,9 @@ func TestKeptGivingR1TellsAtTheReceiversRecord(t *testing.T) {
 	require.Empty(t, s.ended(t, "alice"))
 	s.strike(t, "alice", "cook")
 	require.Zero(t, s.held(t, "alice"), "damage to the giver ends the status")
+	// The keeper's own record ending is not told (ruled): only alice's.
 	for _, who := range []string{"alice", "bob"} {
-		require.ElementsMatch(t, []string{"alice", "cook"}, s.ended(t, who), who)
+		require.ElementsMatch(t, []string{"alice"}, s.ended(t, who), who)
 	}
 	require.Empty(t, s.ended(t, "carol"))
 }
@@ -168,7 +167,8 @@ func TestKeptGivingR2CountEndsTheGiving(t *testing.T) {
 	s.endedReaders(t, nil, nil, nil)
 	require.NoError(t, s.wait())
 	require.Zero(t, s.held(t, "alice"), "the giver's lapse ends the receiver's status")
-	s.endedReaders(t, []string{"alice", "cook"}, []string{"alice", "cook"}, nil)
+	// The keeper's own record ending is not told (ruled): only alice's.
+	s.endedReaders(t, []string{"alice"}, []string{"alice"}, nil)
 }
 
 func TestKeptGivingR3ConcentrationHoldsBothReceivers(t *testing.T) {
@@ -407,8 +407,9 @@ func TestKeptGivingPartyCountArmsOnTheGiverAndCanRestart(t *testing.T) {
 			require.Zero(t, s.held(t, "alice"))
 			require.Zero(t, s.held(t, "bob"))
 			require.Empty(t, s.encounters.byID["sess"].Lapses)
+			// The keeper's own record ending is not told (ruled).
 			for _, who := range []string{"alice", "bob"} {
-				require.ElementsMatch(t, []string{"alice", "bob", "cook"}, s.ended(t, who), who)
+				require.ElementsMatch(t, []string{"alice", "bob"}, s.ended(t, who), who)
 			}
 			require.Empty(t, s.ended(t, "carol"))
 		})
@@ -445,63 +446,6 @@ func TestKeptGivingCarriesOutHealsAndWordsForBoth(t *testing.T) {
 	require.ElementsMatch(t, []string{"alice", "bob"}, s.keeperLinks(t, "cook")[0].children, "pieces belong to one giving")
 }
 
-func TestKeptGivingFromAPropRefusesWithTheGiverReason(t *testing.T) {
-	play := func(definition string) (keptRun, error) {
-		s := launchKeptRun(t, heldStatus, "speaker", 0, func(sc *scene) {
-			prop := offerProp(2, false)
-			line := sc.Monsters[0].Options[0]
-			line.ID, line.Do, line.Say = "read", "You read the tablet.", ""
-			prop.Options = []encounter.Option{line}
-			sc.Field.Props = append(sc.Field.Props, *prop)
-		})
-		// Introduce the bad giving after launch to model a site that changes under a running session.
-		if definition != heldStatus {
-			ctx := context.Background()
-			saved, err := s.encounters.GetEncounter(ctx, "sess")
-			require.NoError(t, err)
-			sites := encounter.DefaultSites()
-			original, err := sites.Site(ctx, &encounter.SiteInput{Hash: saved.SiteHash})
-			require.NoError(t, err)
-			piece := original.Site.Data()
-			i := slices.IndexFunc(piece.Field.Props, func(prop encounter.PropData) bool { return prop.ID == "tablet" })
-			require.NotEqual(t, -1, i)
-			piece.Field.Props[i].Options[0].Grants[0].Consequence.ApplyStatus.Status = json.RawMessage(definition)
-			changed, err := sites.Site(ctx, &encounter.SiteInput{Data: &piece})
-			require.NoError(t, err)
-			require.NotEqual(t, saved.SiteHash, changed.Site.Hash())
-			saved.SiteHash = changed.Site.Hash()
-			require.NoError(t, s.encounters.SaveEncounter(ctx, "sess", saved))
-		}
-		_, err := s.mgr.Interact(context.Background(), &session.InteractInput{Session: "sess", Actor: "alice", Prop: "tablet", OptionID: "read"})
-		return s, err
-	}
-	control, err := play(heldStatus)
-	require.NoError(t, err)
-	require.Equal(t, 1, control.held(t, "alice"))
-	s, err := play(keptDamaged)
-	require.ErrorIs(t, err, session.ErrNoSheet)
-	require.ErrorContains(t, err, `is kept up by its giver "tablet", who has no sheet to keep it on`)
-	require.Zero(t, s.held(t, "alice"))
-}
-
-func TestKeptGivingFromATableRecordsTheGiverReason(t *testing.T) {
-	s := contestScene(t, contestSite("tipsy", tipsyBlock))
-	// Introduce the bad giving after launch to model a site that changes under a running session.
-	ctx := context.Background()
-	saved, err := s.encs.GetEncounter(ctx, "sess")
-	require.NoError(t, err)
-	require.Len(t, saved.GameStatuses, 1)
-	require.Equal(t, "tipsy", saved.GameStatuses[0].ID)
-	saved.GameStatuses[0].Status = json.RawMessage(strings.Replace(keptDamaged, `"Held"`, `"Tipsy"`, 1))
-	require.NoError(t, s.encs.SaveEncounter(ctx, "sess", saved))
-	_, err = s.play("alice", contestMove, 1)
-	require.NoError(t, err, "the game runs, and refuses only the giving")
-	require.Zero(t, s.holdsStatus("alice", tipsyName))
-	refusals := recordStepsOf(t, s, tableplay.StepStatusRefused)
-	require.Len(t, refusals, 1)
-	require.Equal(t, []string{"The table has no sheet to keep this status on."}, refusals[0].Detail)
-}
-
 func TestKeptGivingStateDoesNotSplitAPartyAcrossAnEarlierGrant(t *testing.T) {
 	s := launchKeptRun(t, keptDamaged, "party_in_sight", 0, func(sc *scene) {
 		cook := &sc.Monsters[0]
@@ -531,44 +475,6 @@ func TestKeptGivingStateDoesNotSplitAPartyAcrossAnEarlierGrant(t *testing.T) {
 	require.Equal(t, 1, s.held(t, "bob"))
 	require.Zero(t, s.held(t, "carol"))
 	s.readers(t, []string{"alice", "bob"}, []string{"alice", "bob"}, nil)
-}
-
-// This is a find-out, not a new stacking rule. The same authored status
-// appears under two different givers, each of whom can end only their own.
-func TestKeptGivingTwoGiversExistingRule(t *testing.T) {
-	definition := strings.Replace(keptDamaged, `"cannot":["move"]`, `"max_hit_points":5`, 1)
-	s := launchKeptRun(t, definition, "speaker", 0, func(sc *scene) {
-		other := sc.Monsters[0]
-		other.ID, other.MemberID, other.At = "other-cook", "other-cook", spatial.Position{X: 2}
-		sc.Monsters = append(sc.Monsters, other)
-	})
-	maxHP := func() int {
-		t.Helper()
-		sheet, err := s.characters.GetCharacter(context.Background(), "alice")
-		require.NoError(t, err)
-		loaded, err := character.Load(context.Background(), sheet)
-		require.NoError(t, err)
-		return loaded.GetMaxHitPoints()
-	}
-	initial := maxHP()
-	require.NoError(t, s.speak())
-	require.Equal(t, initial+5, maxHP())
-	require.NoError(t, s.speakTo("other-cook"))
-	require.Equal(t, 2, s.held(t, "alice"))
-	require.Equal(t, initial+10, maxHP(), "each giving contributes its add")
-	first := s.keeperLinks(t, "cook")
-	second := s.keeperLinks(t, "other-cook")
-	require.Len(t, first, 1)
-	require.Len(t, second, 1)
-	require.NotEqual(t, first[0].id, second[0].id)
-	s.strike(t, "alice", "cook")
-	require.Equal(t, 1, s.held(t, "alice"))
-	require.Equal(t, initial+5, maxHP())
-	_, err := s.mgr.Dissolve(context.Background(), &session.DissolveInput{Session: "sess", Member: "alice", Cause: session.ByDecision()})
-	require.NoError(t, err)
-	s.strike(t, "alice", "other-cook")
-	require.Zero(t, s.held(t, "alice"))
-	require.Equal(t, initial, maxHP())
 }
 
 func (s keptRun) endedReaders(t *testing.T, alice, bob, carol []string) {

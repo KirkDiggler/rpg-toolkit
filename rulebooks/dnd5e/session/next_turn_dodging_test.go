@@ -229,31 +229,6 @@ func TestNextTurnDodgingD8TwoMembersDoNotClearEachOthersCount(t *testing.T) {
 	require.False(t, s.dodging("bob"), "and Bob's ends his")
 }
 
-// D9, as built: a member who takes Dodge again while still Dodging outside a
-// fight is refused at delivery, because the new record would land at the
-// address the first one holds; nothing changes, and the first Dodging and
-// its count stand.
-//
-// LEGACY SUBJECT (the legacy delivery's address refusal), kept on
-// conditions until the flip; live, a second Dodge renews Dodging and its
-// count (TestALiveSecondDodgeWhileHeldRenewsItAndItsCount).
-func TestNextTurnDodgingD9ASecondDodgeWhileHeldIsRefusedAsBuilt(t *testing.T) {
-	s := newNextTurnSceneOnConditions(t)
-	s.dodge("alice")
-	start := s.highWater()
-	before := s.encs.byID[s.run].Lapses
-	require.Len(t, before, 1)
-	id := activationSelector(t, s.mgr, "alice", refs.CombatAbilities.Dodge().String())
-	_, err := s.mgr.Activate(context.Background(), &session.ActivateInput{Session: s.run, Member: "alice", DeclarationID: id})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "delivery must remove the exact existing address before replacement")
-	require.Equal(t, start, s.highWater(), "the refused Dodge spends no round")
-	require.Equal(t, before, s.encs.byID[s.run].Lapses, "the first count stands")
-	require.True(t, s.dodging("alice"))
-	s.wait("alice")
-	require.False(t, s.dodging("alice"), "the first Dodging ends on its own round")
-}
-
 // D10: a Dodge taken in a fight arms no count; the holder's turn start ends it.
 func TestNextTurnDodgingD10InAFightNoCountIsArmed(t *testing.T) {
 	s := newNextTurnScene(t)

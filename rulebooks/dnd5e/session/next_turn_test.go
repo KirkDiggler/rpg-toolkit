@@ -239,8 +239,6 @@ func TestNextTurnR5FightBeforeWorldRiseAsBuilt(t *testing.T) {
 	s.endings(nextTurnEnding{"alice", gustName, "next_turn"})
 }
 
-// NOT YET LIVE (a finding awaiting the keeper ruling): live, the keeper's
-// own record (guard-1's) ending is not told, as its bookkeeping.
 func TestNextTurnR6GiversClockEndsEveryKeptReceiver(t *testing.T) {
 	s := newNextTurnSceneOnConditions(t)
 	s.givenBy("alice", "chorus-us")
@@ -254,9 +252,8 @@ func TestNextTurnR6GiversClockEndsEveryKeptReceiver(t *testing.T) {
 	for _, receiver := range []string{"alice", "bob"} {
 		require.Zero(t, s.holds(receiver, chorusName), receiver)
 	}
-	// The unchanged linked-ending projection tells the keeper's removal too.
-	s.endings(nextTurnEnding{"alice", chorusName, "next_turn"}, nextTurnEnding{"bob", chorusName, "next_turn"},
-		nextTurnEnding{"guard-1", chorusName, "next_turn"})
+	// The keeper's own record (guard-1's) ending is not told (ruled).
+	s.endings(nextTurnEnding{"alice", chorusName, "next_turn"}, nextTurnEnding{"bob", chorusName, "next_turn"})
 	require.Len(t, lapses, 1, "one application and one timer, not one per receiver")
 	require.Equal(t, encounter.MemberID("guard-1"), lapses[0].Member, "the giver's clock, not the receivers'")
 	require.EqualValues(t, start+1, lapses[0].At)
@@ -380,9 +377,10 @@ func TestNextTurnR8LateJoinerEndsAtRoundWrapAsBuilt(t *testing.T) {
 	s.endingsFor("carol")
 }
 
-// NOT YET LIVE (a finding stopped at the lead): live, the restart arms the
-// renewed holding's wait again rather than clearing it.
-func TestNextTurnR9OrdinaryRestartClearsTheWaitAsBuilt(t *testing.T) {
+// TestNextTurnR9OrdinaryRestartRearmsTheWait: a giving that starts over
+// starts its count over (ruled): the renewed holding's wait is armed again,
+// and one wait ends it.
+func TestNextTurnR9OrdinaryRestartRearmsTheWait(t *testing.T) {
 	s := newNextTurnSceneOnConditions(t)
 	const name = "Renewed gust"
 	s.givenBy("alice", "renew-me")
@@ -400,15 +398,11 @@ func TestNextTurnR9OrdinaryRestartClearsTheWaitAsBuilt(t *testing.T) {
 		}
 		require.Equal(t, []string{"alice"}, restarted, "%s's own restart rows", reader)
 	}
-	require.Empty(t, s.encs.byID[s.run].Lapses, "the restart clears the count but announces no wait")
+	require.Len(t, s.encs.byID[s.run].Lapses, 1, "the restart arms the count again")
 	start := s.highWater()
 	s.wait("alice")
 	require.Equal(t, start+1, s.highWater())
-	require.Equal(t, 1, s.holds("alice", name))
-	s.endings()
-
-	s.fight()
-	require.Zero(t, s.holds("alice", name), "Alice's opening turn still ends the renewed gust")
+	require.Zero(t, s.holds("alice", name), "the re-armed count ends the renewed gust")
 	s.endings(nextTurnEnding{"alice", name, "next_turn"})
 }
 

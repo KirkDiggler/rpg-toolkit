@@ -553,13 +553,12 @@ func TestCoffeeRoundsKeptGivingUsesTheGiversCupNotTheReceivers(t *testing.T) {
 			s.wait("alice")
 			checkDrunkEnding(t, s, tc.reason)
 			// As with an ordinary until on a kept giving, each reader sees
-			// one removal on Alice and one of the keeper's own record.
+			// the removal on Alice; the keeper's own record ending is not
+			// told (ruled).
 			for _, reader := range []string{"alice", "bob"} {
-				keeper := s.lifted(reader, "guard-1", drunkName)
-				require.Len(t, keeper, 1, reader)
-				require.Equal(t, tc.reason.reason(t, s.mgr, s.run, "guard-1"), keeper[0].Reason, reader)
+				require.Empty(t, s.lifted(reader, "guard-1", drunkName), reader)
 			}
-			coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, drunkName, tc.reason), endedRow(t, s, drunkName, tc.reason))
+			coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, drunkName, tc.reason))
 		})
 	}
 }
