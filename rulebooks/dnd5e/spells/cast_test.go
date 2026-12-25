@@ -52,7 +52,7 @@ func (s *CastContentSuite) TestBlessDeclaresKnownTargetsAndOwnedConcentration() 
 	s.assertMaintenance(d.Cast, 10, true)
 	clone := d.Clone()
 	clone.Cast.Effects[0].Status.ID = "wrong"
-	clone.Cast.Maintenance[1].Params[0] = '!'
+	clone.Cast.Lasting.With[status.NumberTurnEnds] = -1
 	s.Equal("blessed", d.Cast.Effects[0].Status.ID)
 	s.assertMaintenance(d.Cast, 10, true)
 	for _, bounds := range [][2]int{{0, 3}, {2, 1}} {
@@ -83,7 +83,7 @@ func (s *CastContentSuite) TestGuidanceDeclaresTouchAndOwnedConcentration() {
 	s.assertMaintenance(d.Cast, 10, true)
 	clone := d.Clone()
 	clone.Cast.Effects[0].Status.ID = "wrong"
-	clone.Cast.Maintenance[1].Params[0] = '!'
+	clone.Cast.Lasting.With[status.NumberTurnEnds] = -1
 	s.NotEqual("wrong", d.Cast.Effects[0].Status.ID)
 	s.assertMaintenance(d.Cast, 10, true)
 	raw, err := json.Marshal(d)
@@ -115,7 +115,7 @@ func (s *CastContentSuite) TestResistanceDeclaresTouchAndOwnedConcentration() {
 	s.assertMaintenance(d.Cast, 10, true)
 	clone := d.Clone()
 	clone.Cast.Effects[0].Status.ID = "wrong"
-	clone.Cast.Maintenance[1].Params[0] = '!'
+	clone.Cast.Lasting.With[status.NumberTurnEnds] = -1
 	s.NotEqual("wrong", d.Cast.Effects[0].Status.ID)
 	s.assertMaintenance(d.Cast, 10, true)
 	raw, err := json.Marshal(d)
@@ -154,7 +154,7 @@ func (s *CastContentSuite) TestSanctuaryDeclaresTouchBonusActionAndOwnedConcentr
 	s.assertMaintenance(d.Cast, 10, true)
 	clone := d.Clone()
 	clone.Cast.Effects[0].Status.ID = "wrong"
-	clone.Cast.Maintenance[1].Params[0] = '!'
+	clone.Cast.Lasting.With[status.NumberTurnEnds] = -1
 	s.NotEqual("wrong", d.Cast.Effects[0].Status.ID)
 	s.assertMaintenance(d.Cast, 10, true)
 	raw, err := json.Marshal(d)
@@ -182,7 +182,7 @@ func (s *CastContentSuite) TestHealingWordDeclaresRangedBonusActionHealing() {
 	s.Equal("1d4", d.Cast.Healing.Dice)
 	s.Equal([]string{"undead", "construct"}, d.Cast.HealingExcludes)
 	s.Nil(d.Cast.Save)
-	s.False(s.maintenance(d.Cast).Concentration)
+	s.Nil(d.Cast.Concentrating)
 	s.Empty(d.Cast.Damage)
 	s.Empty(d.Cast.Effects)
 	// Neither callers nor a cloned definition can alter future compilations.
@@ -280,7 +280,7 @@ func (s *CastContentSuite) TestSacredFlameCarriesOnlyItsSaveAndRadiantDamage() {
 	s.Equal("1d8", profile.Damage[0].Dice)
 	s.Equal(damage.Radiant, profile.Damage[0].Type)
 	s.Empty(profile.Effects, "Sacred Flame leaves no condition behind")
-	s.False(s.maintenance(profile).Concentration)
+	s.Nil(profile.Concentrating)
 }
 
 func (s *CastContentSuite) TestTollTheDeadCarriesBothDamagePoolsWISAndNecrotic() {
@@ -311,7 +311,7 @@ func (s *CastContentSuite) TestTollTheDeadCarriesBothDamagePoolsWISAndNecrotic()
 	s.Equal("1d12", profile.DamageIfInjured[0].Dice, "the larger pool, RAW's own wording")
 	s.Equal(damage.Necrotic, profile.DamageIfInjured[0].Type)
 	s.Empty(profile.Effects, "Toll the Dead leaves no condition behind")
-	s.False(s.maintenance(profile).Concentration)
+	s.Nil(profile.Concentrating)
 }
 
 func (s *CastContentSuite) TestWordOfRadianceCarriesItsBurstConstitutionSaveAndRadiantDamage() {
@@ -341,7 +341,7 @@ func (s *CastContentSuite) TestWordOfRadianceCarriesItsBurstConstitutionSaveAndR
 	s.Equal(damage.Radiant, profile.Damage[0].Type)
 	s.Empty(profile.DamageIfInjured)
 	s.Empty(profile.Effects)
-	s.False(s.maintenance(profile).Concentration)
+	s.Nil(profile.Concentrating)
 }
 
 func (s *CastContentSuite) TestClericCastableSubsetDoesNotEnableOtherKnownCantrips() {
@@ -454,7 +454,7 @@ func (s *CastContentSuite) TestViciousMockeryDeclaresNone() {
 	definition := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.ViciousMockery, SpellSaveDC: 13})
 
 	s.Require().NotNil(definition)
-	s.False(s.maintenance(definition.Cast).Concentration, "an insult that landed needs nobody to hold it")
+	s.Nil(definition.Cast.Concentrating, "an insult that landed needs nobody to hold it")
 }
 
 func (s *CastContentSuite) TestACantripWithNoContentMintsNothing() {
@@ -757,7 +757,7 @@ func (s *CastContentSuite) TestGuidingBoltDeclaresSpellAttackAndOnHitLight() {
 	s.Equal(1, d.Cost.Slots[coreCombat.ActionStandard])
 	s.Equal(1, d.Cost.Pools[resources.SpellSlotLevel1])
 	s.Equal(120, d.Cast.RangeFeet)
-	s.False(s.maintenance(d.Cast).Concentration)
+	s.Nil(d.Cast.Concentrating)
 	s.Nil(d.Cast.Save)
 	a := d.Cast.Attack
 	s.Require().NotNil(a)
@@ -781,7 +781,7 @@ func (s *CastContentSuite) TestInflictWoundsDeclaresTouchSpellAttack() {
 	s.Equal(actions.CastTargetTouch, d.Cast.Target)
 	s.Nil(d.Cast.Attack.Delivery.Ranged)
 	s.Equal(5, d.Cast.Attack.Delivery.Melee.ReachFeet)
-	s.False(s.maintenance(d.Cast).Concentration)
+	s.Nil(d.Cast.Concentrating)
 	s.Nil(d.Cast.Save)
 	a := d.Cast.Attack
 	s.Require().NotNil(a)
@@ -884,7 +884,7 @@ func (s *CastContentSuite) TestBurningHandsDeclaresTriangleAndDexterityHalfFire(
 	s.Equal(saves.Half, d.Cast.Save.OnSuccess)
 	s.Equal([]damage.Damage{{Dice: "3d6", Type: damage.Fire}}, d.Cast.Damage)
 	s.Nil(d.Cast.Move)
-	s.False(s.maintenance(d.Cast).Concentration)
+	s.Nil(d.Cast.Concentrating)
 	s.Contains(spells.Selectable([]spells.Spell{spells.BurningHands}), spells.BurningHands)
 }
 
@@ -932,7 +932,7 @@ func (s *CastContentSuite) TestPoisonSprayCarriesOnlyItsSaveAndPoisonDamage() {
 	s.Equal("1d12", profile.Damage[0].Dice)
 	s.Equal(damage.Poison, profile.Damage[0].Type)
 	s.Empty(profile.Effects, "Poison Spray leaves no condition behind")
-	s.False(s.maintenance(profile).Concentration)
+	s.Nil(profile.Concentrating)
 }
 
 func (s *CastContentSuite) TestShillelaghRequiresHeldEligibleWeaponAndBindsOneOrOffersBoth() {
@@ -948,7 +948,7 @@ func (s *CastContentSuite) TestShillelaghRequiresHeldEligibleWeaponAndBindsOneOr
 	s.Empty(d.Cost.Pools)
 	s.Equal(0, d.Cast.Casting.Level)
 	s.Equal(combat.SpellCastingBonusAction, d.Cast.Casting.Time)
-	s.False(s.maintenance(d.Cast).Concentration)
+	s.Nil(d.Cast.Concentrating)
 	s.Empty(d.Cast.Options)
 	s.Empty(d.Cast.Damage)
 	s.Nil(d.Cast.Attack)
@@ -970,7 +970,7 @@ func (s *CastContentSuite) TestThornWhipDeclaresOptionalOnHitPull() {
 	s.Equal(1, d.Cost.Slots[coreCombat.ActionStandard])
 	s.Empty(d.Cost.Pools)
 	s.Nil(d.Cast.Save)
-	s.False(s.maintenance(d.Cast).Concentration)
+	s.Nil(d.Cast.Concentrating)
 	s.Require().NotNil(d.Cast.Attack.Delivery.Melee)
 	s.Equal(30, d.Cast.Attack.Delivery.Melee.ReachFeet)
 	s.Equal(actions.MovePull, d.Cast.Move.Policy)

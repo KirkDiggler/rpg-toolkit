@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"strings"
 
-	dndfx "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -31,21 +30,6 @@ func (s *statusSuite) TestCoffeeRoundFormsAreRefusedAtTheirPaths() {
 			s.Require().ErrorAs(err, &refusal)
 			s.Equal(tc.path, refusal.Path)
 			s.Equal(prefix+tc.path+tc.words, err.Error())
-		})
-	}
-}
-
-func (s *statusSuite) TestRoundsAfterGivingSaysItsOwnEndingAndKeepsTheTurnReason() {
-	for _, tc := range []struct{ reason, words string }{
-		{"rounds_after_given_coffee", "its rounds after coffee ran out"},
-		{"after_given_coffee", "its turns after coffee ran out"},
-		{"given_coffee", "its holder was given coffee"},
-	} {
-		s.Run(tc.reason, func() {
-			out, err := dndfx.SayEndReason(&dndfx.SayEndReasonInput{Reason: tc.reason})
-			s.Require().NoError(err)
-			s.True(out.Declared)
-			s.Equal(tc.words, out.Words)
 		})
 	}
 }

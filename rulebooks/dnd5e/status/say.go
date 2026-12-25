@@ -11,8 +11,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	dndfx "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 )
 
 // SayInput is one status in the author's words, as Compile takes it.
@@ -271,7 +269,7 @@ func sayWord(e entry, raw jsontext.Value) (string, error) {
 		}
 		if e.place == PlaceChange && (e.word == wordBodyDoes || e.word == wordDrawnOn) {
 			// An id is said by its last segment: drunken-sway, not dnd5e:activities:drunken-sway.
-			text = dndfx.SeenWords(text)
+			text = lastSegment(text)
 		}
 		return strings.ReplaceAll(e.label, "{value}", text), nil
 	case ShapeEntries:
@@ -371,4 +369,14 @@ func isSaveWhen(place Place, raw jsontext.Value) bool {
 	}
 	_, ok := fields[wordSaveWhen]
 	return ok
+}
+
+// lastSegment is the last part of an id, which a sentence says it by:
+// "drunken-sway" for dnd5e:activities:drunken-sway, and "fast" for an id of
+// four parts such as dnd5e:activities:sway:fast.
+func lastSegment(id string) string {
+	if i := strings.LastIndexByte(id, ':'); i >= 0 {
+		return id[i+1:]
+	}
+	return id
 }

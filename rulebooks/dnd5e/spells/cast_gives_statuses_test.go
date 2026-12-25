@@ -10,7 +10,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -234,11 +233,6 @@ func (s *CastGivesStatusesSuite) TestNothingACastGivesIsACondition() {
 		if profile.Attack != nil {
 			s.Empty(profile.Attack.OnHit, "%s: a hit gives no condition", id)
 		}
-		held, err := effects.DescribeMaintenance(&effects.DescribeMaintenanceInput{Parts: profile.Maintenance})
-		s.Require().NoError(err)
-		opensPlace := profile.Area != nil && profile.Area.Place != nil
-		wantsConcentrating := held.Concentration && (len(profile.Effects) > 0 || opensPlace)
-		s.Equal(wantsConcentrating, profile.Concentrating != nil, "%s: concentrating given exactly when held by it", id)
 	}
 }
 

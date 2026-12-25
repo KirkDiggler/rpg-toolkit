@@ -16,7 +16,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/healing"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
@@ -46,7 +45,7 @@ func (s *CastProfileSuite) TestStabilizationIsAnInstantaneousTouchDelivery() {
 	}{
 		{"no consequence", func(p *actions.CastProfile) { p.Stabilize = false }},
 		{"ranged", func(p *actions.CastProfile) { p.Target = actions.CastTargetOneCreature }},
-		{"maintenance", func(p *actions.CastProfile) { p.Maintenance = maintenanceFixture() }},
+		{"concentration", func(p *actions.CastProfile) { p.Concentrating = &actions.StatusGiving{ID: "concentrating"} }},
 		{"save", func(p *actions.CastProfile) { p.Save = &saves.SaveGate{} }},
 		{"healing", func(p *actions.CastProfile) { p.Healing = &healing.Declaration{} }},
 		{"condition", func(p *actions.CastProfile) { p.Effects = []actions.CastEffect{{}} }},
@@ -216,52 +215,6 @@ func (s *CastProfileSuite) TestCloningACastProfileCopiesItsDamageIfInjured() {
 
 	s.Equal("1d12", profile.DamageIfInjured[0].Dice, "a clone that aliased the pool would rewrite the original")
 	s.Empty(profile.DamageIfInjured[0].Properties)
-}
-
-func (s *CastProfileSuite) TestAConcentrationCastValidates() {
-	profile := gatelessProfile()
-	profile.Maintenance = maintenanceFixture()
-	s.Require().NoError(profile.Validate())
-	s.Empty(gatelessProfile().Maintenance)
-}
-
-func (s *CastProfileSuite) TestItRefusesADurationThatEndsBeforeItBegins() {
-	profile := gatelessProfile()
-	profile.Maintenance = maintenanceFixture()
-	profile.Maintenance[1].Params = json.RawMessage(`{"turn_ends":0}`)
-	s.Require().ErrorContains(profile.Validate(), "positive turn_ends")
-}
-
-func (s *CastProfileSuite) TestCloningACastProfileCopiesItsMaintenance() {
-	profile := gatelessProfile()
-	profile.Maintenance = maintenanceFixture()
-	clone := profile.Clone()
-	clone.Maintenance[1].Params[0] = '!'
-	clone.Maintenance[0].Key = "changed"
-	s.Require().NoError(profile.Validate())
-	out, err := effects.DescribeMaintenance(&effects.DescribeMaintenanceInput{Parts: profile.Maintenance})
-	s.Require().NoError(err)
-	s.True(out.Concentration)
-	s.Require().NotNil(out.Duration)
-	s.Equal(10, out.Duration.TurnEnds)
-	s.True(out.Duration.SkipFirstTurnEnd)
-	s.Equal("hold", profile.Maintenance[0].Key)
-}
-
-func (s *CastProfileSuite) TestConcentrationSkipFirstTurnEndRoundTrips() {
-	profile := gatelessProfile()
-	profile.Maintenance = maintenanceFixture()
-	raw, err := json.Marshal(profile)
-	s.Require().NoError(err)
-	var back actions.CastProfile
-	s.Require().NoError(json.Unmarshal(raw, &back))
-	s.Require().NoError(back.Validate())
-	out, err := effects.DescribeMaintenance(&effects.DescribeMaintenanceInput{Parts: back.Maintenance})
-	s.Require().NoError(err)
-	s.True(out.Concentration)
-	s.Require().NotNil(out.Duration)
-	s.True(out.Duration.SkipFirstTurnEnd)
-	s.Equal(10, out.Duration.TurnEnds)
 }
 
 // TestHalfIsPermittedForADamageOnlyGate — half arrived with Dissonant

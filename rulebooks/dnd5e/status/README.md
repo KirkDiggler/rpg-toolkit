@@ -767,3 +767,11 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   60 feet" and Rage's "+2". `SayDo` says a do still naming a number it was
   not filled from without that number ("sees through darkness", "a bonus",
   "+2 dice", "holder saves with con"), never "for feet feet".
+- **The part vocabulary is gone.** `rulebooks/dnd5e/effects` (parts, their
+  kinds, `DescribeMaintenance`, `SeenWords`, `SayEndReason`) is deleted; the
+  links into `../effects/` above are history. A cast's maintenance is the
+  statuses it gives its caster (`CastProfile.Concentrating`, `Lasting`), and
+  `CastFacts.Concentration` says whether it is held by concentration.
+  Initiative's Dexterity rule is `InitiativeOf`'s own: the Dexterity
+  modifier, under `dnd5e:rules:dexterity-initiative`, when the sheet states
+  Dexterity.

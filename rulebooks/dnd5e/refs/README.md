@@ -58,8 +58,7 @@ Other packages spell a type of their own
 ([rpg-toolkit#3072](%s3072)); this
 README says what the code does:
 
-- `effects/seen_as.go` keeps `activities` and `visuals` as private constants,
-  and `status/compile.go` spells the same types as literals.
+- `status/compile.go` spells `activities` and `visuals` as literals.
 - `encounter/dungeonspec/validate.go` keeps a private copy of the types it
   checks (`props`, `items`, `weapons`, `armor`, `tools`, `equipment`, `env`,
   `monsters`), because the encounter module does not import the rulebook root.

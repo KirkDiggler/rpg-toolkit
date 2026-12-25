@@ -365,8 +365,7 @@ var castContent = map[Spell]castProfileBuilder{
 					Status:    rulebookStatus(statusBlessed, nil),
 				}},
 				Concentrating: concentrating(),
-				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
-				Lasting:       lasting(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
+				Lasting:       lasting(lastingInput{turnEnds: 10, skipFirst: true}),
 			}
 		},
 	},
@@ -384,8 +383,7 @@ var castContent = map[Spell]castProfileBuilder{
 				Effects: []actions.CastEffect{{Recipient: actions.CastRecipientTarget,
 					Status: rulebookStatus(statusFaerieFire, nil)}},
 				Concentrating: concentrating(),
-				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
-				Lasting:       lasting(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
+				Lasting:       lasting(lastingInput{turnEnds: 10, skipFirst: true}),
 			}
 		},
 	},
@@ -405,8 +403,7 @@ var castContent = map[Spell]castProfileBuilder{
 				},
 				// One hour in the current turn-count model. Wind dispersal is deferred.
 				Concentrating: concentrating(),
-				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: 600, skipFirst: true}),
-				Lasting:       lasting(spellMaintenanceInput{turnEnds: 600, skipFirst: true}),
+				Lasting:       lasting(lastingInput{turnEnds: 600, skipFirst: true}),
 			}
 		},
 	},
@@ -422,8 +419,7 @@ var castContent = map[Spell]castProfileBuilder{
 				Effects: []actions.CastEffect{{Recipient: actions.CastRecipientCaster,
 					Status: rulebookStatus(statusDivineFavor, nil)}},
 				Concentrating: concentrating(),
-				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
-				Lasting:       lasting(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
+				Lasting:       lasting(lastingInput{turnEnds: 10, skipFirst: true}),
 			}
 		},
 	},
@@ -439,8 +435,7 @@ var castContent = map[Spell]castProfileBuilder{
 				Effects: []actions.CastEffect{{Recipient: actions.CastRecipientTarget,
 					Status: rulebookStatus(statusShieldOfFaith, nil)}},
 				Concentrating: concentrating(),
-				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: 100, skipFirst: true}),
-				Lasting:       lasting(spellMaintenanceInput{turnEnds: 100, skipFirst: true}),
+				Lasting:       lasting(lastingInput{turnEnds: 100, skipFirst: true}),
 			}
 		},
 	},
@@ -487,8 +482,7 @@ var castContent = map[Spell]castProfileBuilder{
 					Status:              rulebookStatus(statusSanctuaryImmune, nil),
 				}},
 				Concentrating: concentrating(),
-				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: SanctuaryTurnEnds, skipFirst: true}),
-				Lasting:       lasting(spellMaintenanceInput{turnEnds: SanctuaryTurnEnds, skipFirst: true}),
+				Lasting:       lasting(lastingInput{turnEnds: SanctuaryTurnEnds, skipFirst: true}),
 			}
 		},
 	},
@@ -520,8 +514,7 @@ var castContent = map[Spell]castProfileBuilder{
 					Status:    rulebookStatus(statusBaned, nil),
 				}},
 				Concentrating: concentrating(),
-				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: BaneTurnEnds, skipFirst: true}),
-				Lasting:       lasting(spellMaintenanceInput{turnEnds: BaneTurnEnds, skipFirst: true}),
+				Lasting:       lasting(lastingInput{turnEnds: BaneTurnEnds, skipFirst: true}),
 			}
 		},
 	},
@@ -756,8 +749,7 @@ var castContent = map[Spell]castProfileBuilder{
 					Status:    rulebookStatus(statusGuided, nil),
 				}},
 				Concentrating: concentrating(),
-				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: GuidanceTurnEnds, skipFirst: true}),
-				Lasting:       lasting(spellMaintenanceInput{turnEnds: GuidanceTurnEnds, skipFirst: true}),
+				Lasting:       lasting(lastingInput{turnEnds: GuidanceTurnEnds, skipFirst: true}),
 			}
 		},
 	},
@@ -777,8 +769,7 @@ var castContent = map[Spell]castProfileBuilder{
 					Status:    rulebookStatus(statusResistance, nil),
 				}},
 				Concentrating: concentrating(),
-				Maintenance:   spellMaintenance(spellMaintenanceInput{turnEnds: ResistanceTurnEnds, skipFirst: true}),
-				Lasting:       lasting(spellMaintenanceInput{turnEnds: ResistanceTurnEnds, skipFirst: true}),
+				Lasting:       lasting(lastingInput{turnEnds: ResistanceTurnEnds, skipFirst: true}),
 			}
 		},
 	},
@@ -904,8 +895,7 @@ var castContent = map[Spell]castProfileBuilder{
 				// RAW's True Strike is a concentration cantrip, and here it is
 				// one: the caster holds it for two turn ends and the advantage
 				// ends with the hold.
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: TrueStrikeTurnEnds}),
-				Lasting:     lasting(spellMaintenanceInput{turnEnds: TrueStrikeTurnEnds}),
+				Lasting: lasting(lastingInput{turnEnds: TrueStrikeTurnEnds}),
 				Effects: []actions.CastEffect{{
 					Recipient: actions.CastRecipientCaster,
 					// Beside it, the status, whose target is the creature

@@ -13,7 +13,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/healing"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 )
@@ -184,11 +183,6 @@ type CastProfile struct {
 	// route: see [CastMove].
 	Move *CastMove `json:"move,omitempty"`
 
-	// Maintenance declares independent coordinator parts. Concentration, clocks
-	// and end policies are composed here, not inferred by the resolver from a
-	// spell ref. Empty means no shared maintenance.
-	Maintenance []effects.PartDeclaration `json:"maintenance,omitempty"`
-
 	// Options is the menu a cast offers when the spell has one: Command's
 	// words. The choice is a cast-time input, the way an aimed cell is: the
 	// declaration lists the menu, the request carries one id, and the engine
@@ -317,6 +311,12 @@ type CastEffect struct {
 	WithByOption map[string]map[string]any `json:"with_by_option,omitempty"`
 }
 
+// maintained is whether the cast is held after it lands: it gives its caster
+// concentrating or spell_lasting under its link.
+func (p CastProfile) maintained() bool {
+	return p.Concentrating != nil || p.Lasting != nil
+}
+
 // Validate reports whether the profile declares a reachable range, a known
 // target rule, a contestable gate, and at least one consequence.
 //
@@ -324,9 +324,6 @@ type CastEffect struct {
 // no-op: it would mint a row at the door that delivered nothing, which is the
 // affordance-with-nothing-behind-it this stack keeps finding.
 func (p CastProfile) Validate() error {
-	if _, err := effects.DescribeMaintenance(&effects.DescribeMaintenanceInput{Parts: p.Maintenance}); err != nil {
-		return fmt.Errorf("cast maintenance: %w", err)
-	}
 	if p.Casting != nil {
 		if err := p.Casting.Validate(); err != nil {
 			return fmt.Errorf("cast classification: %w", err)
@@ -390,7 +387,7 @@ func (p CastProfile) Validate() error {
 	}
 
 	if p.Attack != nil {
-		if p.Attack.Category != AttackCategorySpell || p.Save != nil || p.Healing != nil || p.Stabilize || len(p.Damage) > 0 || len(p.DamageIfInjured) > 0 || len(p.Effects) > 0 || len(p.Maintenance) > 0 || p.Area != nil || len(p.HealingExcludes) > 0 {
+		if p.Attack.Category != AttackCategorySpell || p.Save != nil || p.Healing != nil || p.Stabilize || len(p.Damage) > 0 || len(p.DamageIfInjured) > 0 || len(p.Effects) > 0 || p.maintained() || p.Area != nil || len(p.HealingExcludes) > 0 {
 			return fmt.Errorf("spell attack cast must carry only its attack and optional on-hit movement")
 		}
 		if p.MinTargets != 1 || p.MaxTargets != 1 || (p.Target != CastTargetOneCreature && p.Target != CastTargetTouch) {
@@ -453,7 +450,7 @@ func (p CastProfile) Validate() error {
 	}
 	if p.Stabilize {
 		if p.Target != CastTargetTouch || p.Save != nil || p.Healing != nil ||
-			len(p.Damage) > 0 || len(p.Effects) > 0 || len(p.Maintenance) > 0 || p.Move != nil {
+			len(p.Damage) > 0 || len(p.Effects) > 0 || p.maintained() || p.Move != nil {
 			return fmt.Errorf("stabilization requires an unopposed touch cast without other effects or concentration")
 		}
 	}
@@ -557,13 +554,6 @@ func (p CastProfile) Clone() CastProfile {
 	if p.Move != nil {
 		move := p.Move.Clone()
 		clone.Move = &move
-	}
-	if p.Maintenance != nil {
-		clone.Maintenance = make([]effects.PartDeclaration, len(p.Maintenance))
-		for i, part := range p.Maintenance {
-			clone.Maintenance[i] = part
-			clone.Maintenance[i].Params = append(json.RawMessage(nil), part.Params...)
-		}
 	}
 	if p.Options != nil {
 		clone.Options = append([]CastOption(nil), p.Options...)
