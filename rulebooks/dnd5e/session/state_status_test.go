@@ -149,13 +149,14 @@ func (s *stateStatusBase) hostWith(party []string, edits []edit) *session.Manage
 	}
 	s.characters = newFakeCharacters(sheets...)
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	_, err = mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: party})
 	s.Require().NoError(err, "the site launches")
+	allOnStatuses(s.characters, s.sessions, "sess")
 	return mgr
 }
 
@@ -571,7 +572,7 @@ func (s *StateStatusSuite) TestAStatusThatHoldsSomething() {
 	s.Equal(theMarchOf("marched-and-held", "alice"), shown(s.told(mgr, "alice"), "alice"), "given once")
 	s.NotEqual(sheetBefore, s.sheet("alice"), "her sheet holds it")
 	s.Require().Len(s.world().Lapses, 1, "its timer is armed")
-	s.Equal("status:sess:marched-and-held:alice", s.world().Lapses[0].Application)
+	s.Equal("status:sess:marched-and-held:alice:guard", s.world().Lapses[0].Application, "the link names its giver (the giver-named link ruling)")
 
 	// The guard is back on watch after the rounds that passed; she is seen again.
 	s.comesInto(mgr, "alice", stateYardBeside, stateSeenCell)

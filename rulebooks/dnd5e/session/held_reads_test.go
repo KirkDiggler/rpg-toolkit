@@ -136,6 +136,20 @@ func commandsIn(saved []status.Data) int {
 // holdNoConditions clears every condition the run's sheets hold, players' and
 // stat blocks' alike, so each is read from its statuses alone: a live test's
 // ground, as launch still seats the free reactions as conditions.
+// allOnStatuses strips every stored sheet of run to its statuses, as the
+// flip leaves it: each character holds no condition and the free reactions as
+// statuses ([toStatuses]); each monster holds no condition (a monster is
+// minted holding its statuses). A ported suite calls it after its launch
+// with statuses live.
+func allOnStatuses(chars *fakeCharacters, sessions *fakeSessions, run string) {
+	for _, sheet := range chars.byID {
+		toStatuses(sheet)
+	}
+	for i := range sessions.byID[run].NPCs {
+		sessions.byID[run].NPCs[i].Conditions = nil
+	}
+}
+
 func holdNoConditions(chars *fakeCharacters, sessions *fakeSessions, run string) {
 	for _, sheet := range chars.byID {
 		sheet.Conditions = nil
