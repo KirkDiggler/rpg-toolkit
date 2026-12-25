@@ -189,6 +189,18 @@ func stepped[V any](at map[int]V, n int, was V) V {
 // The whole-set check does not ask a giving to fill it.
 const GiverHole = "giver"
 
+// SourceOf is who a held status's contribution to a roll or a number
+// names as its source: who gave st (its Given[[GiverHole]], the caster of
+// the Bless whose d4 lands on another's save), or holder, the creature
+// holding st, when nothing named a giver (its own rage, a monster's
+// trait). The host sets a roll term's source id with it.
+func SourceOf(st Status, holder string) string {
+	if giver, ok := st.Given[GiverHole].(string); ok && giver != "" {
+		return giver
+	}
+	return holder
+}
+
 // fillHoles returns v, a status's JSON tree, with every hole replaced from
 // with. A hole is a string that starts with "$", such as "$ward", anywhere
 // a value goes; it is replaced by the value of that name, whatever its

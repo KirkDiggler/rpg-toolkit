@@ -506,3 +506,19 @@ func (s *SpellscreatureSuite) TestOffersComeInTheOrderGiven() {
 		status.Offer{To: "holder", For: spellscreatureGuidanceFor, Label: "Guidance", Says: "Add your Guidance die to this ability check. The die is spent when you take it."},
 	}, asked(s.holding(s.inspired(), guided), check))
 }
+
+// A status's contribution names who gave it: the Bless d4 on bob's save is
+// carol's, the caster's, and stays hers through a save and a load; a status
+// nothing named a giver for is its holder's own.
+func (s *SpellscreatureSuite) TestAContributionNamesItsGiver() {
+	blessed := s.give(spellscreatureBlessed, map[string]any{status.GiverHole: "carol"}, "bless#1")
+	s.Equal("carol", status.SourceOf(blessed, "bob"))
+
+	saved, err := status.ToData(blessed)
+	s.Require().NoError(err)
+	held, err := s.game.LoadHeld([]status.Data{saved})
+	s.Require().NoError(err)
+	s.Equal("carol", status.SourceOf(held[0], "bob"), "the giver survives the save")
+
+	s.Equal("bob", status.SourceOf(s.give(spellscreatureBlessed, nil, "bless#2"), "bob"), "nothing named a giver")
+}
