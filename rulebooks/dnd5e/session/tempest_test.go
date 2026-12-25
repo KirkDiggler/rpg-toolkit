@@ -54,7 +54,9 @@ func (s *CastSuite) TestFogCloudPublicCastPersistsWithoutDamageOrDice() {
 	s.Require().NotEmpty(results)
 	result := resultOf(s.T(), results[0])
 	s.Equal(encounter.ResultConditionApplied, result.Kind)
-	s.Equal(refs.Conditions.InFog().String(), result.Ref)
+	// The membership beat is told under the area's ref, the spell's
+	// (rpg-project#1932: a place holds a status; no membership condition).
+	s.Equal(refs.Spells.FogCloud().String(), result.Ref)
 	s.Less(s.beats(encounter.BeatCast)[0].Seq, results[0].Seq, "cast precedes membership narration")
 	s.reloadHealingScene()
 	again, err := s.mgr.Areas(context.Background(), &session.ViewInput{Session: "sess", Member: "cleric"})
@@ -148,7 +150,7 @@ func (s *CastSuite) TestWrathMonsterTurnReloadResumesWithoutSecondStrike() {
 	ctx := context.Background()
 	newManager := func() {
 		var err error
-		s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
+		s.mgr, err = session.NewManager(&session.Config{StatusesLive: s.statusesLive, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
 		s.Require().NoError(err)
 	}
 	newManager()
@@ -242,7 +244,7 @@ func (s *CastSuite) TestFogCloudExpiresAndRestoresSightAfterReload() {
 	var ended []witnessed
 	for _, beat := range results {
 		removed := resultOf(s.T(), beat)
-		if removed.Kind == encounter.ResultConditionRemoved && removed.Ref == refs.Conditions.InFog().String() {
+		if removed.Kind == encounter.ResultConditionRemoved && removed.Ref == refs.Spells.FogCloud().String() {
 			s.Equal("area ended", removed.Reason)
 			ended = append(ended, beat)
 		}
@@ -320,7 +322,7 @@ func (s *CastSuite) TestLethalHitBreakingFogKeepsItsStory() {
 	row := s.castRow(spells.FogCloud)
 	_, err := s.mgr.Cast(ctx, &session.CastInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Cell: &spatial.Position{X: 20, Y: 1}})
 	s.Require().NoError(err)
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: s.statusesLive, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
 	s.Require().NoError(err)
 	_, err = s.mgr.EndTurn(ctx, &session.EndTurnInput{Session: "sess", Member: "cleric", DeclarationID: currentEndTurnID(s.T(), s.mgr, "sess", "cleric")})
 	s.Require().NoError(err, "a lethal hit that removes fog must still record and save its outcome")
@@ -607,7 +609,7 @@ func (s *CastSuite) TestADrivenHitThatBreaksFogEndsTheAreaBeforeItsWindow() {
 	row := s.castRow(spells.FogCloud)
 	_, err := s.mgr.Cast(ctx, &session.CastInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Cell: &spatial.Position{X: 20, Y: 1}})
 	s.Require().NoError(err)
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: s.statusesLive, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
 	s.Require().NoError(err)
 	_, err = s.mgr.EndTurn(ctx, &session.EndTurnInput{Session: "sess", Member: "cleric", DeclarationID: currentEndTurnID(s.T(), s.mgr, "sess", "cleric")})
 	s.Require().NoError(err)
@@ -640,7 +642,7 @@ func (s *CastSuite) flareFogScene(wrath bool) {
 	row := s.castRow(spells.FogCloud)
 	_, err := s.mgr.Cast(ctx, &session.CastInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Cell: &spatial.Position{X: 20, Y: 1}})
 	s.Require().NoError(err)
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: s.statusesLive, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
 	s.Require().NoError(err)
 	_, err = s.mgr.EndTurn(ctx, &session.EndTurnInput{Session: "sess", Member: "cleric", DeclarationID: currentEndTurnID(s.T(), s.mgr, "sess", "cleric")})
 	s.Require().NoError(err)
@@ -731,7 +733,7 @@ func (s *CastSuite) sceneWithSecondSkeleton(sheet *character.Data, cells int, ro
 	// 1s, legal d20 faces: every member up by the same 1, order unchanged.
 	s.dice = &sequenceDice{rolls: append([]int{1, 1, 1}, rolls...)}
 	s.seats = newFakeSeats()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: s.statusesLive, Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Pass{},
 		Sessions:   s.sessions, Encounters: s.encounters,
@@ -757,11 +759,18 @@ func (s *CastSuite) sceneWithSecondSkeleton(sheet *character.Data, cells int, ro
 	s.from = lastSeq(storyBeats(s.T(), mgr, "sess", sheet.ID))
 }
 
-// spendWrath empties a sheet's Wrath of the Storm pool.
+// spendWrath empties a sheet's Wrath of the Storm pool, both as the legacy
+// path reads it (the resource) and as statuses read it (the status's uses);
+// each path reads only its own.
 func spendWrath(sheet *character.Data) {
 	pool := sheet.Resources[resources.WrathOfTheStorm]
 	pool.Current = 0
 	sheet.Resources[resources.WrathOfTheStorm] = pool
+	for i := range sheet.Statuses {
+		if sheet.Statuses[i].ID == "wrath_of_the_storm" && sheet.Statuses[i].Have != nil {
+			sheet.Statuses[i].Have["uses"] = 0
+		}
+	}
 }
 
 // editStored rewrites a character's stored sheet in place of the one the

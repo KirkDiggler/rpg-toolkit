@@ -22,6 +22,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -32,6 +33,13 @@ func (s *CastSuite) holdResistance(member, casterID string) {
 	ctx := context.Background()
 	stored, err := s.characters.GetCharacter(ctx, member)
 	s.Require().NoError(err)
+	if s.statusesLive {
+		// On statuses the die is the rulebook's resistance status, so the
+		// scene stays on statuses ([CastSuite.statusesLive]).
+		stored.Statuses = append(stored.Statuses, status.Data{ID: "resistance"})
+		s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
+		return
+	}
 	condition, err := conditions.NewResistanceCondition(conditions.NewResistanceConditionInput{
 		MemberID: member, SourceID: casterID, SourceRef: refs.Spells.Resistance(),
 	})

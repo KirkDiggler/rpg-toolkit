@@ -706,6 +706,7 @@ func (m *Manager) saveDirty(ctx context.Context, scope *writeScope, out *resolut
 		}
 		scope.replaceMonsterSheet(dirty)
 	}
+	scope.landPlaces(out.DirtyPlaces)
 	return nil
 }
 

@@ -366,7 +366,7 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 	// declared and the roster the composition placed — never from what the
 	// caller sent, which castTargets has just confirmed was nobody.
 	var caught *areaCaught
-	if definition.Cast != nil && definition.Cast.Target == combatActions.CastTargetArea && !definition.Cast.Area.ObscuresSight {
+	if definition.Cast != nil && definition.Cast.Target == combatActions.CastTargetArea && definition.Cast.Area.Place == nil {
 		caught, err = deriveAreaMembers(scope.enc, definition.Cast, in.Member, roster, in.Cell)
 		if err != nil {
 			return nil, fmt.Errorf("cast: %w", err)

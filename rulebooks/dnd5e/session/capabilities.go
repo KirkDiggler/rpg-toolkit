@@ -136,6 +136,9 @@ func (m *Manager) resolve(ctx context.Context, scope *writeScope, ask resolution
 	// ErrCannotPay) is told as the legacy path tells it: the payer and what
 	// holds it, by the names the rulebook answers for its statuses.
 	out, err := resolution.Resolve(ctx, in)
+	if err == nil {
+		withoutPlaceEndingsIn(out, placeIDs(scope.data, out.DirtyPlaces))
+	}
 	if err != nil && ask.Cost != nil && errors.Is(err, resolution.ErrCannotAct) {
 		if reads, ok := castHeldReads(ctx, scope, ask.Participants, ask.Cost.PayerID); ok {
 			return nil, &CannotActError{Member: ask.Cost.PayerID, HeldBy: reads.cannotAct}
@@ -167,5 +170,7 @@ func (m *Manager) resolutionInput(ctx context.Context, scope *writeScope, ask re
 		// provider rides anyway, so a load there would never fall back to
 		// the process default behind an injected one (rpg-project#879 S5).
 		Sites: m.sites,
+		// Every standing place, as every sheet (rpg-project#1932).
+		Places: placesOf(scope.data),
 	}
 }

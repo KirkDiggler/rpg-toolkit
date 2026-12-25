@@ -9,6 +9,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/npc"
 	"github.com/KirkDiggler/rpg-toolkit/play/interrupt"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -159,6 +160,16 @@ type SessionData struct {
 	// rulebook's statuses are never saved here; every verb reads them from
 	// [status.Rulebook], so a rules fix reaches a running game.
 	Statuses map[string]json.RawMessage `json:"statuses,omitempty"`
+
+	// Places are the standing places' held statuses, by place id (the
+	// encounter's area id; a cast place's is the cast's link), saved as a
+	// creature's are (rpg-project#1932). Where a place is and who stands in
+	// it is the encounter's ([encounter.SightArea]); what it holds is here,
+	// beside the sheets. Every verb hands them to resolution
+	// ([resolution.Input].Places) and lands what changed
+	// ([resolution.Output].DirtyPlaces); a place left holding nothing is
+	// dropped, as its area closes.
+	Places map[string][]status.Data `json:"places,omitempty"`
 
 	// World is the id of the world the run is played in, as the host gave
 	// it at Launch ([LaunchInput.World]): what every verb asks the host's

@@ -38,7 +38,8 @@ import (
 // three more that ride types the projection reuses whole, named here because
 // a ruling carries its scope and does not self-extend (recorded on
 // rpg-project#550):
-//   - actions.CastArea.MembershipName
+//   - actions.PlaceGiving.Told (was actions.CastArea.MembershipName, the
+//     same words: what an occupant of a cast place is told)
 //   - contributions.Source.Name
 //   - contributions.Source.Label
 //
@@ -61,9 +62,10 @@ var selectorMechanicalFields = []string{
 	"actions.AttackProfile.Weapon",
 	"actions.CastArea.Catches",
 	"actions.CastArea.Footprint",
-	"actions.CastArea.MembershipName",
-	"actions.CastArea.MembershipRef",
-	"actions.CastArea.ObscuresSight",
+	"actions.CastArea.Place",
+	"actions.PlaceGiving.Anchor",
+	"actions.PlaceGiving.Status",
+	"actions.PlaceGiving.Told",
 	"effects.PartDeclaration.Key",
 	"effects.PartDeclaration.Kind",
 	"effects.PartDeclaration.Params",

@@ -33,7 +33,14 @@ type RestSuite struct {
 	mgr        *session.Manager
 	// marks is each member's last story seq when the scene was handed over.
 	marks map[string]uint64
+	// statusesLive hosts the next launch with statuses live
+	// ([session.Config.StatusesLive]) and its sheets on statuses; each test
+	// starts with it off.
+	statusesLive bool
 }
+
+// SetupTest starts each test with statuses not live.
+func (s *RestSuite) SetupTest() { s.statusesLive = false }
 
 func TestRestSuite(t *testing.T) { suite.Run(t, new(RestSuite)) }
 
@@ -61,7 +68,7 @@ func (s *RestSuite) launch(sc scene, clock []string, alice, bob *character.Data,
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(armedFighter(alice.ID), armedFighter(bob.ID))
 	s.stream = &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: s.statusesLive, Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
 	})
@@ -73,6 +80,9 @@ func (s *RestSuite) launch(sc scene, clock []string, alice, bob *character.Data,
 	}
 	s.characters.byID[alice.ID] = alice
 	s.characters.byID[bob.ID] = bob
+	if s.statusesLive {
+		holdNoConditions(s.characters, s.sessions, testSession)
+	}
 	s.encounters.byID[testSession].SightAreas = append(s.encounters.byID[testSession].SightAreas, areas...)
 	s.stream.published = nil
 	s.marks = map[string]uint64{}
@@ -378,7 +388,7 @@ func (s *RestSuite) TestAnAreaClosesAfterTheRestIsTold() {
 	fog := []encounter.SightAreaData{{
 		ID: "fog-bob", SourceID: "bob", Name: "Fog Cloud",
 		Center: encounter.PositionData{X: 1, Y: 1}, RadiusFeet: 10,
-		MembershipRef: "dnd5e:conditions:in_fog", MembershipName: "In the fog", MembershipSourceID: "bob",
+		Ref: refs.Spells.FogCloud().String(), Told: "In the fog",
 	}}
 	s.start(freeRoamDuelWorld(), armedFighter("alice"), bob, fog...)
 

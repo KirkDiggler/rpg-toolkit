@@ -8,6 +8,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // COMPILE-TIME PROOF that the one sheet seam answers the composition's sight
@@ -98,4 +99,113 @@ func (s sheetSeam) sightFeetOf(id encounter.MemberID) (int, error) {
 		// its record, so this is a sheet that states none, not a missing one).
 		return combat.DefaultSightFeet, nil
 	}
+}
+
+// COMPILE-TIME PROOF that the sheet seam also answers the second half of the
+// sight question: how each standing place bears on it.
+var _ encounter.Veils = sheetSeam{}
+
+// Veils reports how each standing place bears on sight and how many feet of
+// it each member sees through, read by the rules over what the place holds
+// and what each member holds ([status.ReadVeils], rpg-project#1932).
+//
+// THE SESSION READS NOTHING ITSELF. A place's statuses are the session's
+// ([SessionData.Places]); whether they veil sight, and what in a member's
+// statuses counters which veil and how far, is the rules' answer.
+//
+// A PLACE THE SESSION HOLDS NO STATUSES FOR VEILS EVERYONE ENTIRELY: an area
+// the legacy path opened (it gives its place no status), or any verb run
+// while statuses are not live. That is the encounter's own answer for a host
+// with no say, kept so the legacy path sees exactly as before. A member read
+// from its conditions holds no status that counters a veil, and sees nothing
+// through one.
+//
+// Errors: the game cannot be built; a member's sheet cannot be read
+// ([sheetSeam.sheetOf]'s refusals); a status the rules cannot load or read
+// with no facts, naming the holder.
+func (s sheetSeam) Veils(members []encounter.MemberID, places []string) (map[string]encounter.PlaceVeil, error) {
+	game, err := standingSeam(s).statusGame()
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]encounter.PlaceVeil, len(places))
+	held := map[string]status.Held{}
+	for _, id := range places {
+		saved, ok := s.placeStatuses(id)
+		if game == nil || !ok {
+			out[id] = encounter.PlaceVeil{Veiled: true}
+			continue
+		}
+		loaded, loadErr := game.LoadHeld(saved)
+		if loadErr != nil {
+			return nil, fmt.Errorf("place %q: %w: %v", id, ErrInvalidSession, loadErr)
+		}
+		held[id] = loaded
+	}
+	if len(held) == 0 {
+		return out, nil
+	}
+	observers := make(map[string]status.Held, len(members))
+	for _, id := range members {
+		observer, heldErr := s.sightStatusesOf(game, id)
+		if heldErr != nil {
+			return nil, heldErr
+		}
+		observers[string(id)] = observer
+	}
+	veils, err := status.ReadVeils(observers, held)
+	if err != nil {
+		return nil, fmt.Errorf("veils: %w: %v", ErrInvalidSession, err)
+	}
+	for id := range held {
+		_, veiled := veils.Through("", id)
+		answer := encounter.PlaceVeil{Veiled: veiled, Feet: map[encounter.MemberID]int{}}
+		for _, m := range members {
+			if feet, _ := veils.Through(string(m), id); feet > 0 {
+				answer.Feet[m] = feet
+			}
+		}
+		out[id] = answer
+	}
+	return out, nil
+}
+
+// placeStatuses is what place id holds as the session saved it, and whether
+// the session holds statuses for it at all.
+func (s sheetSeam) placeStatuses(id string) ([]status.Data, bool) {
+	if s.data == nil {
+		return nil, false
+	}
+	saved, ok := s.data.Places[id]
+	return saved, ok
+}
+
+// sightStatusesOf is what member holds, loaded, for the rules to read what
+// counters a veil: nil for a member read from its conditions, and for a
+// world NPC, whose content holds no statuses.
+func (s sheetSeam) sightStatusesOf(game *status.Game, id encounter.MemberID) (status.Held, error) {
+	sheet, err := s.sheetOf(id)
+	if err != nil {
+		return nil, err
+	}
+	var saved []status.Data
+	switch {
+	case sheet.character != nil:
+		if !readsStatuses(game, len(sheet.character.Conditions) > 0) {
+			return nil, nil
+		}
+		saved = sheet.character.Statuses
+	case sheet.monster != nil:
+		if !readsStatuses(game, len(sheet.monster.Conditions) > 0) {
+			return nil, nil
+		}
+		saved = sheet.monster.Statuses
+	default:
+		return nil, nil
+	}
+	loaded, err := game.LoadHeld(saved)
+	if err != nil {
+		return nil, fmt.Errorf("member %q: %w: %v", id, ErrInvalidSession, err)
+	}
+	return loaded, nil
 }
