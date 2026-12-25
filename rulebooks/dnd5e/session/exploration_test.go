@@ -102,8 +102,10 @@ func (s *AutomaticDiscoverySDKSuite) TestAPrivateChoiceSeedsANewEncounterWithout
 	profiles := newFakeCharacterConfig()
 	profiles.choose("alice", false)
 	encounters := newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
-		Sessions: newFakeSessions(), Encounters: encounters, Characters: testCharacters(),
+	characters := testCharacters()
+	sessions := newFakeSessions()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+		Sessions: sessions, Encounters: encounters, Characters: characters,
 		CharacterConfig: profiles, Dice: testDice{},
 		PresentationIDs: testPresentationIDs{}, TurnDriver: session.Pass{},
 	})
@@ -112,6 +114,7 @@ func (s *AutomaticDiscoverySDKSuite) TestAPrivateChoiceSeedsANewEncounterWithout
 	sc.Session = "fresh"
 	sc.Party = []sceneSeat{seatAt("alice", 0, 1)}
 	launchScene(s.T(), mgr, sc)
+	lookAgainLive(s.T(), mgr, characters, sessions, sc.Session)
 	stored, err := encounters.GetEncounter(ctx, "fresh")
 	s.Require().NoError(err)
 	s.Empty(stored.Discovery["alice"].Attempts)
