@@ -97,3 +97,12 @@ func (s *PreviewTestSuite) TestANotBearingRowSaysItsHoldersNumber() {
 	s.Equal(informRogue+":steady#0:braced", row.ID)
 	s.Equal("+3", row.Does, "the holder's dex_mod fills the row")
 }
+
+// TestARowCarriesItsGiver: a row names who gave the status
+// ([status.Row.Giver]), as the root fills it; the preview carries it as
+// it is.
+func (s *PreviewTestSuite) TestARowCarriesItsGiver() {
+	out := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, nil),
+		s.rogue(s.given("blessed", "bless-1", map[string]any{status.GiverHole: "cleric-x"})))
+	s.Equal("cleric-x", s.rowOf(out.StatusRows, "blessed").Giver)
+}

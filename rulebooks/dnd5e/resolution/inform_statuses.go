@@ -182,11 +182,13 @@ func (p *preview) seenHolding(member string, sighting *encounter.ConditionSet) (
 	}
 	out := seenHeld{known: true}
 	prefix := status.RefOf("").String()
-	for _, key := range sighting.Conditions {
+	for at, key := range sighting.Conditions {
 		id, _ := strings.CutPrefix(key.ConditionRef, prefix)
 		title, holder := status.TitleOf(status.Rulebook(), id), p.cast.nameOf(member)
 		refused := func(why string) {
-			out.refused = append(out.refused, status.Row{Who: member, Status: id, Title: title, State: generic.Depends, Why: why})
+			out.refused = append(out.refused, status.UnreadRow(&status.UnreadInput{
+				Who: member, Status: id, Link: key.SourceID, At: at, Title: title, Why: why,
+			}))
 		}
 		if !p.in.Game.Has(id) {
 			refused(status.WhyNoLongerKnown(title, holder))

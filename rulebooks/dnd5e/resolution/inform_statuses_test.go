@@ -603,3 +603,29 @@ func (s *PreviewTestSuite) TestASightingOfAStatusTheGameNoLongerHasIsShownAsNoLo
 	s.Equal(generic.Depends, row.State)
 	s.Equal(status.WhyNoLongerKnown("never_authored", informGoblin1), row.Why)
 }
+
+// TestEachUnreadSightingIsItsOwnRow: what cannot be read is the root's
+// unread row ([status.UnreadRow]), its Takes not known. Two copies of one
+// id seen under two links are two rows, and two seen with no link (given
+// differently, neither readable) are told apart by where each was seen.
+func (s *PreviewTestSuite) TestEachUnreadSightingIsItsOwnRow() {
+	unreadable := func(given string) encounter.SeenCondition {
+		row := previewSeenStatus("immunity", "")
+		row.Given = given
+		return row
+	}
+	seen := previewSeen{informGoblin1: {
+		previewSeenStatus("never_authored", "cast-a"), previewSeenStatus("never_authored", "cast-b"),
+		unreadable("not json"), unreadable("not json either"),
+	}}
+	out := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, seen), s.armed(), informGoblin1)
+	held := out.StatusRowsHeldByTarget[informGoblin1]
+	s.ElementsMatch([]string{
+		informGoblin1 + ":never_authored@cast-a:(unread)", informGoblin1 + ":never_authored@cast-b:(unread)",
+		informGoblin1 + ":immunity#2:(unread)", informGoblin1 + ":immunity#3:(unread)",
+	}, rowIDs(held))
+	for _, row := range held {
+		s.Equal(status.TakesUnknown, row.Takes, row.ID)
+		s.Equal(generic.Depends, row.State, row.ID)
+	}
+}

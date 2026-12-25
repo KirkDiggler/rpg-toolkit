@@ -293,9 +293,7 @@ func newCast(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		entries = append(entries, castTargetMachine{targetID: targetID, inner: inner})
 	}
 
-	// maintained is the cast kept by concentration or lasting past it; the
-	// root exports it as CastProfile.Maintained next.
-	maintained := profile.Concentrating != nil || profile.Lasting != nil
+	maintained := profile.Maintained()
 	if maintained && strings.TrimSpace(in.ApplicationID) == "" {
 		return nil, fmt.Errorf("%w: maintained cast requires application identity", ErrBadAction)
 	}
