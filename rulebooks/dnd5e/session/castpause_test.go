@@ -43,7 +43,14 @@ type CastPauseSuite struct {
 	sessions   *fakeSessions
 	encounters *fakeEncounters
 	characters *fakeCharacters
+
+	// statusesLive hosts the scene on statuses, every sheet looked at again.
+	// SetupTest turns it on; a test still on conditions turns it off first.
+	statusesLive bool
 }
+
+// SetupTest starts every test with statuses live.
+func (s *CastPauseSuite) SetupTest() { s.statusesLive = true }
 
 func TestCastPauseSuite(t *testing.T) {
 	suite.Run(t, new(CastPauseSuite))
@@ -90,7 +97,7 @@ func (s *CastPauseSuite) scene(sheets []*character.Data, at map[string]spatial.P
 	s.encounters = newFakeEncounters()
 	s.characters = newFakeCharacters(sheets...)
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: s.statusesLive, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: whisperDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -109,6 +116,10 @@ func (s *CastPauseSuite) scene(sheets []*character.Data, at map[string]spatial.P
 		monsterAt("skeleton", refs.Monsters.Skeleton().String(), int(skeleton.X), int(skeleton.Y)))
 	launched := launchScene(s.T(), mgr, sc)
 	s.Require().NotEmpty(launched.Formed, "standing in plain sight must start a fight")
+	if s.statusesLive {
+		lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
+		s.Require().True(heldOf(s.T(), mgr, "sess", sheets[0].ID).Statuses, "precondition: %s is read from their statuses", sheets[0].ID)
+	}
 
 	for _, sheet := range sheets {
 		// AFTER the launch, never before: Launch writes each seated member's
@@ -295,7 +306,7 @@ func (s *CastPauseSuite) TestAFleeThatProvokesAPlayerPausesTheCastAndResumesOnTh
 	row := s.reactRow("fighter")
 	s.Require().NotEmpty(row.ID, "and the dock has a row to click")
 	s.Require().NotNil(row.Reaction)
-	s.Equal(oaRef(), row.Reaction.Ref)
+	s.Equal(oaStatusRef(), row.Reaction.Ref)
 	s.Equal(announced, s.where("skeleton"), "the announced step is NOT taken while the question stands")
 	s.Zero(s.fledCells(), "no cell is walked until somebody answers")
 
@@ -309,7 +320,7 @@ func (s *CastPauseSuite) TestAFleeThatProvokesAPlayerPausesTheCastAndResumesOnTh
 	s.Require().Len(swings, 1, "one swing, at the creature running past her")
 	s.Equal("fighter", swings[0].Actor)
 	s.Equal([]string{"skeleton"}, swings[0].Targets)
-	s.Equal(oaRef(), swings[0].Reaction.Ref)
+	s.Equal(oaStatusRef(), swings[0].Reaction.Ref)
 	s.Equal("Opportunity Attack", swings[0].Reaction.Name)
 
 	s.Equal(6, s.fledCells(), "the held walk finished its thirty feet")
@@ -350,6 +361,10 @@ func (s *CastPauseSuite) TestAHeldSwingStillLetsTheWalkFinish() {
 // record shape is one React accepts, and the continuation it chooses is the
 // claim.
 func (s *CastPauseSuite) TestAPostHitAnswerDuringAHeldDirectiveResumesTheDirective() {
+	// LEGACY SUBJECT: it swaps in a window the old strike posed, which the
+	// statuses path refuses by design; TestAPostHitAnswerDuringAHeldDirective-
+	// ResumesTheDirectiveOnStatuses asserts the claim live. Stands until the flip.
+	s.statusesLive = false
 	s.oneFighterScene()
 
 	out, err := s.whisper()

@@ -134,9 +134,6 @@ func (s *MoverSeamSuite) reactionBeats(mgr *session.Manager, member string) []re
 	return out
 }
 
-// oaRef is the one reaction a step can provoke today.
-func oaRef() string { return refs.Conditions.OpportunityAttack().String() }
-
 // oaStatusRef is the opportunity attack as statuses name it, by its status
 // ref: how a live run offers and tells it.
 func oaStatusRef() string { return status.RefOf(refs.Conditions.OpportunityAttack().ID).String() }
