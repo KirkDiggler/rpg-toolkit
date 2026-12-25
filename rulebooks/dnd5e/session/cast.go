@@ -635,7 +635,13 @@ func (m *Manager) finishCast(
 // Errors: a resume holding both a Continued half and a target reached after
 // the pause ([ErrInvalidWorld]). That target's strike or save would need a
 // unit of its own under the cast told at the pause, and encounter has none
-// (one cast, one told unit): refused, never told as a second cast.
+// (one cast, one told unit): refused, never told as a second cast. What is
+// missing is an encounter verb that tells a cast's further targets (their
+// strike, save and results) with no cast beat, as
+// [encounter.Encounter.TellActivationResults] tells an activation's results
+// with no activated beat. No spell reaches it today: every spell attack this
+// build casts (Thorn Whip, Inflict Wounds, Guiding Bolt) takes one target,
+// pinned by TestNoSpellAttackReachesASecondTarget.
 func continuedHalf(outcome resolution.Outcome) (bool, error) {
 	cast, ok := outcome.(resolution.CastOutcome)
 	if !ok {
