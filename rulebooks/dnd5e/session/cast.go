@@ -339,6 +339,12 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 				}
 			}
 		}
+		// A cast whose every named target holds what it gives answers in
+		// the rules' words ("already guided"), with nothing spent: the row
+		// is current, the targets are what refuse.
+		if refused := castRefusedTargets(offers, in.DeclarationID, targets); refused != nil {
+			return nil, refused
+		}
 		return nil, fmt.Errorf("cast: %w", err)
 	}
 	if selected.declaration.Spell == nil || selected.spell == nil || selected.sheet == nil {
@@ -451,6 +457,11 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 		},
 	})
 	if err != nil {
+		if errors.Is(err, resolution.ErrSecondGivingRefused) {
+			// The backstop of the refusal offered ahead: resolution refused
+			// the cast whole, before anything was paid.
+			return nil, secondGivingRefusal(err)
+		}
 		return nil, fmt.Errorf("cast: %w", translateResolution(err))
 	}
 
@@ -779,6 +790,12 @@ func castTargets(
 		if !offered {
 			return nil, fmt.Errorf("%w", ErrStaleDeclaration)
 		}
+		if candidate.refused != nil {
+			// A holder of what the spell gives goes on to resolution, which
+			// skips it beside a target that does not hold it; named alone
+			// with other holders, it is refused below in the rules' words.
+			continue
+		}
 		if !candidate.available {
 			reason := "target is unavailable"
 			if candidate.why != nil {
@@ -787,7 +804,39 @@ func castTargets(
 			return nil, fmt.Errorf("%w: target %q: %s", ErrStaleDeclaration, target, reason)
 		}
 	}
+	if refused := everyRefused(selected.targets, requested); refused != nil {
+		return nil, refused
+	}
 	return append([]string(nil), requested...), nil
+}
+
+// everyRefused is the first named target's refusal when every named target
+// is a candidate the rules refuse the giving ([targetPreflight].refused),
+// or nil when any is not or none is named.
+func everyRefused(targets map[string]targetPreflight, named []string) *CannotActivateError {
+	var first *CannotActivateError
+	for _, target := range named {
+		refused := targets[target].refused
+		if refused == nil {
+			return nil
+		}
+		if first == nil {
+			first = refused
+		}
+	}
+	return first
+}
+
+// castRefusedTargets is the refusal of the cast offer selected by id when
+// every target named is a candidate the rules refuse the giving
+// ([everyRefused]), or nil.
+func castRefusedTargets(offers []compiledOffer, id string, named []string) *CannotActivateError {
+	for i := range offers {
+		if offers[i].verb == VerbCast && offers[i].declaration.ID == id {
+			return everyRefused(offers[i].targets, named)
+		}
+	}
+	return nil
 }
 
 // castOption enforces the profile's own menu against the id the caller sent,

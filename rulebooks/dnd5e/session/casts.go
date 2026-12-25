@@ -298,6 +298,9 @@ func (m *Manager) compileCastOffer(
 			}
 		}
 	}
+	if err := refuseHeldGivings(candidates, profile, input.Participants, input.Game); err != nil {
+		return compiledOffer{}, err
+	}
 	var dependencyWhy *Shortfall
 	var unreadable error
 	for _, failure := range input.DependencyFailures {
@@ -350,10 +353,90 @@ func (m *Manager) compileCastOffer(
 			MinTargets: profile.MinTargets, MaxTargets: profile.MaxTargets,
 			Options: castOptions(profile), Cost: cost,
 		},
-		spell: &definition, targets: targets, sheet: input.Sheet,
+		spell: &definition, targets: targets, refusedTargets: refusedTargetsOf(candidates), sheet: input.Sheet,
 		cast: input.Participants, verb: VerbCast, slot: slot, variant: variant,
 		unreadable: unreadable,
 	}, nil
+}
+
+// refuseHeldGivings marks, ahead of the cast, each available candidate the
+// rules refuse every giving the spell would make to it, because the
+// candidate already holds what it gives ([status.Game.RefusesGiving]):
+// "already guided". The candidate is unavailable in the rules' words and
+// keeps the refusal ([targetPreflight].refused), so a cast naming only
+// such holders is refused in those words with nothing spent. The session
+// asks and repeats; the rule, and the cast that names a holder beside one
+// who is not (the holder is skipped), are resolution's.
+//
+// Only a sheet read from its statuses ([readsStatuses]) is asked: a sheet
+// read from its conditions, or a game that is not live, refuses nothing
+// here. Errors: [status.Game.RefusesGiving]'s.
+func refuseHeldGivings(
+	candidates []targetPreflight, profile *combatActions.CastProfile, cast []resolution.Participant, game *status.Game,
+) error {
+	if game == nil {
+		return nil
+	}
+	var gives []string
+	for _, effect := range profile.Effects {
+		if effect.Recipient == combatActions.CastRecipientTarget && effect.Status.ID != "" {
+			gives = append(gives, effect.Status.ID)
+		}
+	}
+	if len(gives) == 0 {
+		return nil
+	}
+	for i := range candidates {
+		if !candidates[i].available {
+			continue
+		}
+		held, ok := heldStatusesOf(cast, candidates[i].member, game)
+		if !ok {
+			continue
+		}
+		said := ""
+		refusedAll := true
+		for _, id := range gives {
+			words, refuses, err := game.RefusesGiving(held, id)
+			if err != nil {
+				return fmt.Errorf("cast offer: target %q: %w", candidates[i].member, err)
+			}
+			if !refuses {
+				refusedAll = false
+				break
+			}
+			if said == "" {
+				said = words
+			}
+		}
+		if !refusedAll {
+			continue
+		}
+		why := Shortfall{Reason: ShortfallUnavailable, Text: said}
+		candidates[i].available = false
+		candidates[i].why = &why
+		candidates[i].refused = &CannotActivateError{Reason: said,
+			cause: fmt.Errorf("%w: %s", resolution.ErrSecondGivingRefused, said)}
+	}
+	return nil
+}
+
+// heldStatusesOf is the statuses a member of cast holds, and whether its
+// sheet is read from them ([readsStatuses]); false for a member the cast
+// does not carry or one read from its conditions.
+func heldStatusesOf(cast []resolution.Participant, member string, game *status.Game) ([]status.Data, bool) {
+	for _, p := range cast {
+		if p.ID() != member {
+			continue
+		}
+		switch {
+		case p.Character != nil:
+			return p.Character.Statuses, readsStatuses(game, len(p.Character.Conditions) > 0)
+		case p.Monster != nil:
+			return p.Monster.Statuses, readsStatuses(game, len(p.Monster.Conditions) > 0)
+		}
+	}
+	return nil, false
 }
 
 // castFootprint projects provider-authored area presentation onto the seam's

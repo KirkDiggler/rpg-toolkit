@@ -505,10 +505,9 @@ func (s *RestSuite) TestARestEndsTheCloudsConcentrationOnStatuses() {
 	s.Require().Len(told, 1)
 	s.Require().Len(told[0].ConcentrationEnded, 1, "her rested beat tells the concentration it ended")
 	s.Equal(refs.Spells.FogCloud().String(), told[0].ConcentrationEnded[0].Spell.Ref)
-	// The break is told with the courier's word for a rest's break, "rest"
-	// (resolution's concentrationEndedRest), not the statuses' "rested": its
+	// The break is told with the statuses' word for a rest, "rested": its
 	// removals are bookkeeping and the place's, none told as a creature's.
-	s.Equal("rest", told[0].ConcentrationEnded[0].Reason, "the break is told at the rest")
+	s.Equal(string(status.ReasonRested), told[0].ConcentrationEnded[0].Reason, "the break is told at the rest")
 	s.Empty(s.sessions.byID[testSession].Places, "the cloud's place ended with the concentration")
 	areas, err = s.mgr.Areas(ctx, &session.ViewInput{Session: testSession, Member: "alice"})
 	s.Require().NoError(err)
