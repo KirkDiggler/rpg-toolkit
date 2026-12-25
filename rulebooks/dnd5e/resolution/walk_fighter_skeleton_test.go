@@ -55,9 +55,7 @@ func TestWalkSuite(t *testing.T) {
 
 func (s *WalkTestSuite) SetupTest() {
 	s.ctx = context.Background()
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
-	s.Require().NoError(err)
-	s.game = game
+	s.game = status.RulebookGame()
 	s.roller = &facesRoller{}
 }
 

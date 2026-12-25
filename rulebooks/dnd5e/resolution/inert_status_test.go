@@ -205,7 +205,7 @@ func (s *EffectGiveRoundsTestSuite) TestAThingNamingAGoneOrBrokenWorldStatusIsRe
 	} {
 		s.Run(name, func() {
 			data, _ := s.toughHolder(block, block)
-			game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), World: c.world})
+			game, err := status.RulebookGame().WithWorld(c.world)
 			s.Require().NoError(err)
 			s.scenes.game = game
 			use := s.toughUse(data, "tonic-a", block)

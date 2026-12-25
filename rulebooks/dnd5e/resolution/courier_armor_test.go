@@ -45,9 +45,7 @@ func TestCourierArmorSuite(t *testing.T) {
 
 func (s *CourierArmorTestSuite) SetupTest() {
 	s.ctx = context.Background()
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
-	s.Require().NoError(err)
-	s.game = game
+	s.game = status.RulebookGame()
 }
 
 // armorBarbarian is a level-1 barbarian, Dex 14 (+2), Con 16 (+3),

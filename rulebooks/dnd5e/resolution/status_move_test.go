@@ -56,9 +56,7 @@ func (s *MoveStatusTestSuite) SetupTest() {
 	s.scenes = &ResolveTestSuite{}
 	s.scenes.SetT(s.T())
 	s.scenes.SetupTest()
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
-	s.Require().NoError(err)
-	s.game = game
+	s.game = status.RulebookGame()
 	s.sight = everyoneSeesTheWholeMap{}
 }
 

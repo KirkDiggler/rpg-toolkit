@@ -237,8 +237,7 @@ func (s *GiveStatusStatusesTestSuite) TestAWorldStatusGivesLoadsAndRefusesThroug
 func (s *EffectGiveRoundsTestSuite) TestAWorldStatusGivesAndRefusesThroughAThing() {
 	block := toughenedBlock("refused")
 	data, _ := s.toughHolder(block, block)
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(),
-		World: map[string]json.RawMessage{worldToughened: json.RawMessage(block)}})
+	game, err := status.RulebookGame().WithWorld(map[string]json.RawMessage{worldToughened: json.RawMessage(block)})
 	s.Require().NoError(err)
 	s.scenes.game = game
 	use := func(sheet *character.Data, item string) *combatActions.Definition {

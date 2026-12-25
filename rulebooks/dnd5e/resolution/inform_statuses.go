@@ -182,9 +182,10 @@ func (p *preview) seenHolding(member string, sighting *encounter.ConditionSet) (
 	}
 	out := seenHeld{known: true}
 	prefix := status.RefOf("").String()
+	rulebook := status.Rulebook() // built once per sighting, not once per key
 	for at, key := range sighting.Conditions {
 		id, _ := strings.CutPrefix(key.ConditionRef, prefix)
-		title, holder := status.TitleOf(status.Rulebook(), id), p.cast.nameOf(member)
+		title, holder := status.TitleOf(rulebook, id), p.cast.nameOf(member)
 		refused := func(why string) {
 			out.refused = append(out.refused, status.UnreadRow(&status.UnreadInput{
 				Who: member, Status: id, Link: key.SourceID, At: at, Title: title, Why: why,

@@ -73,9 +73,7 @@ func (s *ActivationTestSuite) tonicDescription(
 // bullsGame is the rulebook's game beside a world's list naming Bull's
 // strength in the author's words.
 func (s *ActivationTestSuite) bullsGame() *status.Game {
-	game, err := status.NewGame(&status.GameInput{
-		Rulebook: status.Rulebook(), World: map[string]json.RawMessage{bullsID: json.RawMessage(bullsBlock)},
-	})
+	game, err := status.RulebookGame().WithWorld(map[string]json.RawMessage{bullsID: json.RawMessage(bullsBlock)})
 	s.Require().NoError(err)
 	return game
 }

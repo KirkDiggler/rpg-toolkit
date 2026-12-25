@@ -59,9 +59,7 @@ func (s *CourierHeldTestSuite) SetupTest() {
 	s.scenes.SetupTest()
 	// The rulebook's blessed hears every attack and save and lasts to a
 	// rest; its helped is spent by the next attack.
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
-	s.Require().NoError(err)
-	s.game = game
+	s.game = status.RulebookGame()
 }
 
 // hero is the test barbarian holding saved.

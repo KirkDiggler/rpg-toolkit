@@ -496,7 +496,7 @@ func heldNames(held status.Held) []string {
 // rules' own shape ([status.Game.WithShapes]: a test's statuses no
 // author's words say), and world as the world's list when it is not nil.
 func shapesGame(shapes, world map[string]json.RawMessage) (*status.Game, error) {
-	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook(), World: world})
+	game, err := status.RulebookGame().WithWorld(world)
 	if err != nil {
 		return nil, err
 	}
