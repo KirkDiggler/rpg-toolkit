@@ -59,7 +59,7 @@ func (h *Help) CanActivate(ctx context.Context, owner core.Entity, input CombatA
 	if input.Bus == nil {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, "event bus required for Help")
 	}
-	if input.Target == nil {
+	if input.TargetID == "" {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, "target ally required for Help")
 	}
 	return nil
@@ -78,14 +78,14 @@ func (h *Help) ActivateGiving(ctx context.Context, owner core.Entity, input Comb
 	if input.Bus == nil {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "event bus required for Help")
 	}
-	if input.Target == nil {
+	if input.TargetID == "" {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "target ally required for Help")
 	}
 	if err := h.BaseCombatAbility.Activate(ctx, owner, input); err != nil {
 		return nil, err
 	}
 
-	allyID := input.Target.GetID()
+	allyID := input.TargetID
 
 	if err := dnd5eEvents.HelpActivatedTopic.On(input.Bus).Publish(ctx, dnd5eEvents.HelpActivatedEvent{
 		CharacterID: owner.GetID(),

@@ -50,7 +50,7 @@ func (s *BardicInspirationTestSuite) TestGrantSpendsAUseAndPublishesTheDie() {
 	owner := s.bard(3)
 	ally := &StubEntity{id: "fighter-1"}
 
-	gives, err := s.feature.ActivateGiving(s.ctx, owner, FeatureInput{Bus: s.bus, Target: ally})
+	gives, err := s.feature.ActivateGiving(s.ctx, owner, FeatureInput{Bus: s.bus, TargetID: ally.GetID()})
 	s.Require().NoError(err)
 
 	s.Equal(2, owner.resources[resources.Inspiration], "one use spent")
@@ -67,7 +67,7 @@ func (s *BardicInspirationTestSuite) TestGrantSpendsAUseAndPublishesTheDie() {
 func (s *BardicInspirationTestSuite) TestRefuseSelf() {
 	owner := s.bard(2)
 
-	gives, err := s.feature.ActivateGiving(s.ctx, owner, FeatureInput{Bus: s.bus, Target: owner})
+	gives, err := s.feature.ActivateGiving(s.ctx, owner, FeatureInput{Bus: s.bus, TargetID: owner.GetID()})
 
 	s.Require().Error(err)
 	s.Nil(gives, "a refused grant gives nothing")
@@ -82,7 +82,7 @@ func (s *BardicInspirationTestSuite) TestRefuseEmptyPool() {
 
 	s.Require().Error(s.feature.CanActivate(s.ctx, owner, FeatureInput{}))
 
-	err := s.feature.Activate(s.ctx, owner, FeatureInput{Bus: s.bus, Target: ally})
+	err := s.feature.Activate(s.ctx, owner, FeatureInput{Bus: s.bus, TargetID: ally.GetID()})
 	s.Require().Error(err)
 }
 
@@ -95,7 +95,7 @@ func (s *BardicInspirationTestSuite) TestCanActivateSaysNothingAboutTheTarget() 
 
 func (s *BardicInspirationTestSuite) TestRefuseWithoutBusOrTarget() {
 	owner := s.bard(1)
-	s.Require().Error(s.feature.Activate(s.ctx, owner, FeatureInput{Target: &StubEntity{id: "x"}}))
+	s.Require().Error(s.feature.Activate(s.ctx, owner, FeatureInput{TargetID: "x"}))
 	s.Require().Error(s.feature.Activate(s.ctx, owner, FeatureInput{Bus: s.bus}))
 	s.Equal(1, owner.resources[resources.Inspiration])
 }

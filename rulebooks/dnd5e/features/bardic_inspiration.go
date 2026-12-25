@@ -156,10 +156,10 @@ func (b *BardicInspiration) ActivateGiving(ctx context.Context, owner core.Entit
 	if input.Bus == nil {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "event bus required for bardic inspiration")
 	}
-	if input.Target == nil {
+	if input.TargetID == "" {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "target ally required for bardic inspiration")
 	}
-	if input.Target.GetID() == owner.GetID() {
+	if input.TargetID == owner.GetID() {
 		// RAW: "a creature other than yourself". Refused here as well as in
 		// the candidate universe above, because this is the one place that
 		// holds both identities at once and a self-grant that got this far

@@ -137,16 +137,9 @@ type RefreshForTurnOutput struct {
 type ActivateAbilityInput struct {
 	AbilityRef *core.Ref // which ability to activate
 
-	// TargetID is the target entity ID (for abilities like Help that target
-	// an ally).
+	// TargetID is the target entity ID (for abilities like Help and Bardic
+	// Inspiration that give something to another creature).
 	TargetID string
-
-	// Target is the resolved target entity, required alongside TargetID when
-	// the ability gives something to another creature (e.g. Help's helped,
-	// given to the ally). The caller (encounter SDK)
-	// resolves this via its own combatant registry — Character has no entity
-	// lookup of its own, so it cannot derive Target from TargetID alone.
-	Target core.Entity
 
 	// ObserverPassivePerceptions is the passive Perception of every opposing
 	// combatant that could observe this activation (e.g. Hide's Stealth

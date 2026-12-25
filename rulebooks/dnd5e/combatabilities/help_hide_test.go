@@ -70,7 +70,7 @@ func (s *HelpAbilityTestSuite) TestNewHelp_Properties() {
 
 func (s *HelpAbilityTestSuite) TestCanActivate_Success() {
 	err := s.help.CanActivate(s.ctx, s.owner, combatabilities.CombatAbilityInput{
-		ActionEconomy: s.actionEconomy, Bus: s.bus, Target: s.ally,
+		ActionEconomy: s.actionEconomy, Bus: s.bus, TargetID: s.ally.GetID(),
 	})
 	s.Require().NoError(err)
 }
@@ -78,14 +78,14 @@ func (s *HelpAbilityTestSuite) TestCanActivate_Success() {
 func (s *HelpAbilityTestSuite) TestCanActivate_NoActionsRemaining() {
 	s.Require().NoError(s.actionEconomy.UseAction())
 	err := s.help.CanActivate(s.ctx, s.owner, combatabilities.CombatAbilityInput{
-		ActionEconomy: s.actionEconomy, Bus: s.bus, Target: s.ally,
+		ActionEconomy: s.actionEconomy, Bus: s.bus, TargetID: s.ally.GetID(),
 	})
 	s.Require().Error(err)
 }
 
 func (s *HelpAbilityTestSuite) TestCanActivate_RequiresEventBus() {
 	err := s.help.CanActivate(s.ctx, s.owner, combatabilities.CombatAbilityInput{
-		ActionEconomy: s.actionEconomy, Bus: nil, Target: s.ally,
+		ActionEconomy: s.actionEconomy, Bus: nil, TargetID: s.ally.GetID(),
 	})
 	s.Require().Error(err)
 }
@@ -112,7 +112,7 @@ func (s *HelpAbilityTestSuite) TestActivate_ConsumesActionAndPublishes() {
 	s.Require().NoError(err)
 
 	err = s.help.Activate(s.ctx, s.owner, combatabilities.CombatAbilityInput{
-		ActionEconomy: s.actionEconomy, Bus: s.bus, Target: s.ally,
+		ActionEconomy: s.actionEconomy, Bus: s.bus, TargetID: s.ally.GetID(),
 	})
 	s.Require().NoError(err)
 	s.Equal(0, s.actionEconomy.ActionsRemaining, "Help consumes the standard action")
@@ -126,7 +126,7 @@ func (s *HelpAbilityTestSuite) TestActivate_ConsumesActionAndPublishes() {
 // no condition.
 func (s *HelpAbilityTestSuite) TestActivate_AppliesHelpedConditionToAlly() {
 	gives, err := s.help.ActivateGiving(s.ctx, s.owner, combatabilities.CombatAbilityInput{
-		ActionEconomy: s.actionEconomy, Bus: s.bus, Target: s.ally,
+		ActionEconomy: s.actionEconomy, Bus: s.bus, TargetID: s.ally.GetID(),
 	})
 	s.Require().NoError(err)
 
@@ -148,7 +148,7 @@ func (s *HelpAbilityTestSuite) TestARefusedHelpGivesNothing() {
 
 func (s *HelpAbilityTestSuite) TestActivate_NoEventBus() {
 	err := s.help.Activate(s.ctx, s.owner, combatabilities.CombatAbilityInput{
-		ActionEconomy: s.actionEconomy, Target: s.ally,
+		ActionEconomy: s.actionEconomy, TargetID: s.ally.GetID(),
 	})
 	s.Require().Error(err)
 }

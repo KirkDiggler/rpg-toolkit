@@ -406,7 +406,7 @@ func (c *Character) activateCombatAbility(
 		ActionEconomy:              ae,
 		Speed:                      c.GetSpeed(),
 		ExtraAttacks:               c.GetExtraAttacksCount(),
-		Target:                     activateInput.Target,
+		TargetID:                   activateInput.TargetID,
 		ObserverPassivePerceptions: activateInput.ObserverPassivePerceptions,
 	}
 
@@ -468,7 +468,7 @@ func (c *Character) activateFeature(f features.Feature, input *ActivateAbilityIn
 	// entities. Every other feature leaves it nil and never reads it, exactly
 	// as activateCombatAbility has carried Help's target since that path
 	// shipped.
-	featureInput := features.FeatureInput{Bus: c.bus, Roller: input.Roller, Target: input.Target}
+	featureInput := features.FeatureInput{Bus: c.bus, Roller: input.Roller, TargetID: input.TargetID}
 
 	ctx := context.Background()
 	if err := f.CanActivate(ctx, c, featureInput); err != nil {
