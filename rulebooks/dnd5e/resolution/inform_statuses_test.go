@@ -14,9 +14,9 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -501,10 +501,8 @@ func (s *PreviewTestSuite) TestEveryInformIsOnStatuses() {
 // TestAConditionIsRefused: with the game, a condition blob on the actor, or
 // a sighting naming a condition, is refused ([ErrLegacyHeld]), naming it.
 func (s *PreviewTestSuite) TestAConditionIsRefused() {
-	sneak, err := conditions.NewSneakAttackCondition(conditions.SneakAttackInput{MemberID: informRogue}).ToJSON()
-	s.Require().NoError(err)
 	legacy := s.rogueData()
-	legacy.Conditions = []json.RawMessage{sneak}
+	legacy.Conditions = []json.RawMessage{legacyBlob(refs.Conditions.SneakAttack())}
 	blobbed, err := character.Load(s.ctx, legacy)
 	s.Require().NoError(err)
 

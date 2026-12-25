@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -15,12 +14,12 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ConcentrationTestSuite drives the check that runs INSIDE the interaction
@@ -68,38 +67,6 @@ func claw(dice string) combatActions.Definition {
 			Damage:      []damage.Damage{{Dice: dice, Type: damage.Slashing}},
 		},
 	}
-}
-
-// trueStrikeAddress is where True Strike's child sits: on the CASTER, keyed to
-// the creature it was aimed at.
-func trueStrikeAddress(casterID string) dnd5eEvents.ConditionAddress {
-	return dnd5eEvents.ConditionAddress{
-		MemberID:     casterID,
-		ConditionRef: refs.Conditions.TrueStrike().String(),
-	}
-}
-
-// holding builds the two blobs a caster mid-True-Strike carries: the hold, and
-// the child it owns.
-func (s *ConcentrationTestSuite) holding(casterID, targetID string) []json.RawMessage {
-	return s.holdingFor(casterID, targetID, spells.TrueStrikeTurnEnds)
-}
-
-// holdingFor is [ConcentrationTestSuite.holding] with the spell's clock named,
-// so a scene can put the hold one turn end from running out.
-func (s *ConcentrationTestSuite) holdingFor(
-	casterID, targetID string, turnEnds int,
-) []json.RawMessage {
-	hold := fixtureHold(s.T(), holdFixtureInput{Member: casterID, Source: refs.Spells.TrueStrike(), Name: "True Strike", Turns: turnEnds, Children: []dnd5eEvents.ConditionAddress{trueStrikeAddress(casterID)}})
-
-	holdJSON, err := hold.ToJSON()
-	s.Require().NoError(err)
-
-	child := conditions.NewTrueStrikeCondition(casterID, targetID, refs.Spells.TrueStrike().String())
-	childJSON, err := child.ToJSON()
-	s.Require().NoError(err)
-
-	return []json.RawMessage{holdJSON, childJSON}
 }
 
 // removalLog records every removal fact in publication order, which is the
@@ -170,11 +137,11 @@ func (s *ConcentrationTestSuite) TestADefenderHoldingNothingOwesNothing() {
 	s.Empty(out.ConcentrationChecks)
 }
 
-// castingBard is a bard with an action to spend and whatever it is already
-// holding.
-func (s *ConcentrationTestSuite) castingBard(actions int, conds ...json.RawMessage) *character.Data {
+// castingBard is a bard with actions to spend and whatever statuses it is
+// already holding.
+func (s *ConcentrationTestSuite) castingBard(actions int, held ...status.Data) *character.Data {
 	data := s.fixtures().bard(actions)
-	data.Conditions = conds
+	data.Statuses = held
 
 	return data
 }
@@ -219,23 +186,18 @@ func (s *ConcentrationTestSuite) trueStrike() Machine {
 	return machine
 }
 
-func baneOwnerJSON(t *testing.T, casterID string, turns int, children ...dnd5eEvents.ConditionAddress) json.RawMessage {
-	t.Helper()
-	owner := fixtureHold(t, holdFixtureInput{Member: casterID, Source: refs.Spells.Bane(), Name: "Bane", Turns: turns, Skip: true, Children: children})
-	stored, err := owner.ToJSON()
-	require.NoError(t, err)
-	return stored
-}
-
 // A cast refused at the door drops nothing, which is what RAW means by "when
-// you cast another spell that requires concentration".
+// you cast another spell that requires concentration": the bard keeps Bane up
+// with no action to spend, so True Strike is refused at its price, nothing
+// is cast, and the old concentration is never displaced (the refused call
+// hands nothing back to be written).
 func (s *ConcentrationTestSuite) TestACastRefusedAtTheDoorDropsNothing() {
 	bus := events.NewEventBus()
 	removals := s.removalLog(bus)
 
-	_, err := s.resolveCast(
-		s.castingBard(0, s.holding(bardID, heroID)...), s.trueStrike(), bus)
-	s.Require().Error(err)
+	out, err := s.resolveCast(s.castingBard(0, heldBaneConcentration()...), s.trueStrike(), bus)
+	s.Require().ErrorIs(err, ErrCannotPay, "refused at the door, for its price")
+	s.Nil(out, "nothing to write back: the hold stands")
 	s.Empty(*removals, "nothing was cast, so nothing was displaced")
 }
 

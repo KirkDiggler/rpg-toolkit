@@ -13,7 +13,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -24,14 +23,11 @@ import (
 // description, and her own sheet's description (barbarian_rage_test.go) tells
 // the same story, since her feature's own code is retired (slice 7d).
 
-// ragingBindings are the bindings Rage's own code writes (features/rage.go).
+// ragingBindings are the bindings Rage's retired condition read (its damage
+// bonus by barbarian level), as the description carries them: data the
+// statuses path never reads.
 func ragingBindings() json.RawMessage {
-	raw, err := json.Marshal(conditions.RagingBindings{DamageBonus: conditions.RagingDamageBonus{BarbarianLevel: true}})
-	if err != nil {
-		panic(err)
-	}
-
-	return raw
+	return json.RawMessage(`{"damage_bonus":{"barbarian_level":true}}`)
 }
 
 // rageDescription is Rage as a description: a bonus action and a charge, and a

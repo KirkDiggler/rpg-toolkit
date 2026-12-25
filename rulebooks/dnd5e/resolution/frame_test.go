@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -15,12 +14,12 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // FrameTestSuite holds the frame contract: the action facts both frames share,
@@ -73,13 +72,8 @@ func (s *FrameTestSuite) resolveCamp(bus events.EventBus, strike *StrikeInput) (
 }
 
 // monkSheet is a level-1 monk with Dexterity above Strength, empty-handed,
-// carrying its persisted Martial Arts.
+// holding Martial Arts.
 func (s *FrameTestSuite) monkSheet() *character.Data {
-	martialArts, err := conditions.NewMartialArtsCondition(conditions.MartialArtsInput{
-		MemberID: heroID,
-	}).ToJSON()
-	s.Require().NoError(err)
-
 	return &character.Data{
 		ID: heroID, PlayerID: "player-monk", Name: "Mira", Level: 1, ClassID: classes.Monk, RaceID: races.Human,
 		AbilityScores: shared.AbilityScores{
@@ -87,7 +81,7 @@ func (s *FrameTestSuite) monkSheet() *character.Data {
 			abilities.INT: 10, abilities.WIS: 14, abilities.CHA: 8,
 		},
 		HitPoints: 9, MaxHitPoints: 9, ProficiencyBonus: 2,
-		Conditions: []json.RawMessage{martialArts},
+		Statuses: []status.Data{{ID: "martial_arts"}},
 	}
 }
 
@@ -137,12 +131,15 @@ func (s *FrameTestSuite) TestAttackActionFactsNoAbilityIsKnownNone() {
 }
 
 // TestAttackActionFactsForMonkUnarmedIsDexterity is R10 seen from the frame:
-// Martial Arts settled the swing's ability at assembly, so the facts every
-// rule reads already say Dexterity.
+// Martial Arts settles the swing's ability as the monk's statuses wield it
+// (the projection's attack, [wieldedAttack]), so the facts every rule reads
+// say Dexterity.
 func (s *FrameTestSuite) TestAttackActionFactsForMonkUnarmedIsDexterity() {
-	definition := s.unarmedStrike(s.monkSheet())
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: s.monkSheet()})
+	s.Require().NoError(err)
+	s.Require().NotEmpty(out.Actions)
 
-	facts := attackActionFacts(definition.Attack, false)
+	facts := attackActionFacts(out.Actions[0].Attack, false)
 
 	s.Equal(contributions.Known(abilities.DEX), facts.Ability)
 	s.Equal(contributions.Known(true), facts.Melee)

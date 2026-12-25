@@ -39,8 +39,6 @@ func (s *FrameTestSuite) resolveHelpedCamp(strike *StrikeInput) (*Output, error)
 
 func (s *FrameTestSuite) TestMonkUnarmedHitRollsItsDamageDieOnce() {
 	monk := s.monkSheet()
-	monk.Conditions = nil
-	monk.Statuses = []status.Data{{ID: "martial_arts"}}
 	definition := s.unarmedStrike(monk)
 	roller := &interactionRoller{script: []interactionRoll{
 		{count: 1, sides: 20, faces: []int{15}},

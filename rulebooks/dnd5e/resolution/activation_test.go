@@ -18,7 +18,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
@@ -688,8 +687,11 @@ func (s *ActivationTestSuite) TestTheCollectorReadsTheInstanceDetail() {
 	s.Require().NoError(err)
 	defer func() { s.Require().NoError(collector.Close(s.ctx)) }()
 
-	commanded, err := conditions.NewCommandedCondition(heroID, refs.Spells.Command().String(), bardID, "grovel", 1)
-	s.Require().NoError(err)
+	commanded := &publishedCondition{
+		ref:     refs.Conditions.Commanded(),
+		address: dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: refs.Conditions.Commanded().String(), SourceID: bardID},
+		detail:  "grovel",
+	}
 	s.Require().NoError(dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(s.ctx,
 		dnd5eEvents.ConditionAppliedEvent{Target: activationTestEntity{id: heroID}, Condition: commanded}))
 	s.Require().NoError(dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(s.ctx,

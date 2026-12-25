@@ -4,10 +4,7 @@
 package resolution
 
 import (
-	"context"
-
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/core/chain"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
@@ -15,7 +12,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
@@ -36,20 +32,6 @@ func handaxe() combatActions.Definition {
 		Dice: "1d6", Type: damage.Slashing, Properties: []damage.Property{damage.AddsAttackAbilityModifier},
 	}}
 	return definition
-}
-
-// watchAttackFrames records the frames the strike hands the attack chain.
-func (s *FrameTestSuite) watchAttackFrames(bus events.EventBus) *[]contributions.Frame {
-	var frames []contributions.Frame
-	_, err := dnd5eEvents.AttackChain.On(bus).SubscribeWithChain(s.ctx,
-		func(_ context.Context, e dnd5eEvents.AttackChainEvent,
-			c chain.Chain[dnd5eEvents.AttackChainEvent],
-		) (chain.Chain[dnd5eEvents.AttackChainEvent], error) {
-			frames = append(frames, e.Frame.Clone())
-			return c, nil
-		})
-	s.Require().NoError(err)
-	return &frames
 }
 
 func (s *FrameTestSuite) TestAttackActionFactsReadTheWeapon() {

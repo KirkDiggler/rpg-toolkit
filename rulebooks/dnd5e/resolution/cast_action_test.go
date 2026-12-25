@@ -132,7 +132,7 @@ func (s *CastActionTestSuite) TestBaneRefusesMalformedWholeTargetListsBeforeRNG(
 		s.Run(tc.name, func() {
 			roller := &countingCastRoller{facedRoller: facedRoller{d20: 1, other: 4}}
 			caster := baneCaster(1)
-			caster.Conditions = []json.RawMessage{baneOwnerJSON(s.T(), bardID, 5)}
+			caster.Statuses = heldBaneConcentration()
 			before, err := json.Marshal(caster)
 			s.Require().NoError(err)
 			machine, err := NewAction(&ActionInput{
@@ -158,7 +158,7 @@ func (s *CastActionTestSuite) TestBaneRejectsAnInvalidLaterTargetBeforeRNGOrMuta
 	})
 	s.Require().NoError(err)
 	caster := baneCaster(1)
-	caster.Conditions = []json.RawMessage{baneOwnerJSON(s.T(), bardID, 5)}
+	caster.Statuses = heldBaneConcentration()
 	before, err := json.Marshal(caster)
 	s.Require().NoError(err)
 

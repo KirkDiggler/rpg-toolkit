@@ -143,11 +143,9 @@ func (s *CourierHeldTestSuite) TestNoGameIsRefusedWhenStatusesAreHeld() {
 // blob's ref.
 func (s *CourierHeldTestSuite) TestACallWithAConditionBlobIsRefused() {
 	legacy := s.hero()
-	blob, err := newDodging(heroID).ToJSON()
-	s.Require().NoError(err)
-	legacy.Conditions = []json.RawMessage{blob}
-	_, err = s.resolve(&heldProbe{}, s.game, Participant{Character: legacy})
+	legacy.Conditions = []json.RawMessage{legacyBlob(refs.Conditions.SneakAttack())}
+	_, err := s.resolve(&heldProbe{}, s.game, Participant{Character: legacy})
 	s.Require().ErrorIs(err, ErrLegacyHeld)
 	s.ErrorContains(err, heroID)
-	s.ErrorContains(err, refs.Conditions.Dodging().String())
+	s.ErrorContains(err, refs.Conditions.SneakAttack().String())
 }

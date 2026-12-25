@@ -4,18 +4,9 @@
 package resolution
 
 import (
-	"encoding/json"
 	"fmt"
 	"sync/atomic"
 	"testing"
-
-	"github.com/KirkDiggler/rpg-toolkit/core"
-	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	effects "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
-	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
-	"github.com/stretchr/testify/require"
 )
 
 var testApplicationSequence atomic.Uint64
@@ -25,58 +16,4 @@ var testApplicationSequence atomic.Uint64
 func testApplicationID(t *testing.T) string {
 	t.Helper()
 	return fmt.Sprintf("test:%s:%d", t.Name(), testApplicationSequence.Add(1))
-}
-
-func fixtureApplicationID(member string) string { return "fixture:" + member }
-func fixtureMemberKey(address dndevents.ConditionAddress) string {
-	return fmt.Sprintf("%q/%q/%q", address.MemberID, address.ConditionRef, address.SourceID)
-}
-
-type holdFixtureInput struct {
-	Member   string
-	Source   *core.Ref
-	Name     string
-	Turns    int
-	Skip     bool
-	Children []dndevents.ConditionAddress
-}
-
-// This constructs an already-delivered saved fixture, not a historical reader.
-// Real paid casting and per-entry admission are exercised by LinkedApplicationSuite.
-func fixtureHold(t *testing.T, in holdFixtureInput) *conditions.LinkedCondition {
-	t.Helper()
-	var members []conditions.LinkedMemberBinding
-	for _, address := range in.Children {
-		mode := conditions.LinkAdopted
-		if address.ConditionRef == refs.Conditions.Blessed().String() || address.ConditionRef == refs.Conditions.Baned().String() {
-			mode = conditions.LinkComposed
-		}
-		members = append(members, conditions.LinkedMemberBinding{Key: fixtureMemberKey(address), Address: address, Mode: mode})
-	}
-	clock, err := json.Marshal(struct {
-		Turns int  `json:"turn_ends"`
-		Skip  bool `json:"skip_first"`
-	}{in.Turns, in.Skip})
-	require.NoError(t, err)
-	config, err := json.Marshal(conditions.LinkedConditionConfig{ApplicationID: fixtureApplicationID(in.Member), Role: conditions.LinkedCoordinator, AddressSourceID: fixtureApplicationID(in.Member), Bindings: &conditions.LinkedBindings{Name: in.Name, Members: members, Parts: []effects.PartDeclaration{
-		{Key: "hold", Kind: effects.KindConcentration, OnTerminal: generic.EndApplication},
-		{Key: "clock", Kind: effects.KindDuration, Params: clock, OnTerminal: generic.EndApplication},
-		{Key: "empty", Kind: effects.KindUntilEmpty, OnTerminal: generic.EndApplication},
-		{Key: "rest", Kind: effects.KindEndOn, Params: json.RawMessage(`{"beat":"rest","reason":"rest"}`), OnTerminal: generic.EndApplication},
-		{Key: "combat", Kind: effects.KindEndOn, Params: json.RawMessage(`{"beat":"combat_end","reason":"combat_end"}`), OnTerminal: generic.EndApplication},
-	}}})
-	require.NoError(t, err)
-	created, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{Ref: refs.Conditions.LinkedEffects().String(), MemberID: in.Member, Origin: &dndevents.ConditionOrigin{Ref: *in.Source, EntityID: in.Member}, Config: config})
-	require.NoError(t, err)
-	raw, err := created.Condition.ToJSON()
-	require.NoError(t, err)
-	var data conditions.LinkedConditionData
-	require.NoError(t, json.Unmarshal(raw, &data))
-	data.Runtime.Lifetime.LiveMembers = append([]string{}, data.Runtime.Lifetime.PendingMembers...)
-	data.Runtime.Lifetime.PendingMembers = []string{}
-	raw, err = json.Marshal(data)
-	require.NoError(t, err)
-	loaded, err := conditions.LoadJSON(raw)
-	require.NoError(t, err)
-	return loaded.(*conditions.LinkedCondition)
 }
