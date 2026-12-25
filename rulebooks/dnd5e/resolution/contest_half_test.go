@@ -299,13 +299,13 @@ func (s *ContestHalfTestSuite) TestAHalfGateWithAConditionIsRefusedAtTheContest(
 	gate.OnSuccess = saves.Half
 
 	_, err := fixtures.resolve(fixtures.saver(14), NewContest(&ContestInput{
-		Gate:        gate,
-		SaverID:     heroID,
-		Application: prone(),
-		Damage:      psychic(),
-		SourceName:  mockeryName,
-		Cause:       mockedCause(),
-		Roller:      facedRoller{d20: advantageRoll, other: psychicFace},
+		Gate:       gate,
+		SaverID:    heroID,
+		Statuses:   prone(),
+		Damage:     psychic(),
+		SourceName: mockeryName,
+		Cause:      mockedCause(),
+		Roller:     facedRoller{d20: advantageRoll, other: psychicFace},
 	}), nil, nil)
 
 	s.Require().ErrorIs(err, ErrBadGate)

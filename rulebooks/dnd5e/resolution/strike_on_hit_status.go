@@ -40,10 +40,17 @@ const strikeOnHitSave strikePhase = "on_hit_save"
 // statusOnHitCarried refuses, before anything is heard, an on-hit giving
 // this path does not carry ([statusGivingCarried]): an author's own
 // status, or one given for a count of rounds, which would need a link to
-// lapse by and a strike names none.
+// lapse by and a strike names none. A condition rider (OnHit) is refused
+// too: it would put a condition blob on a cast that holds statuses, and a
+// hit gives OnHitStatuses instead.
 //
-// Errors: [ErrBadAction] naming the attack and the giving.
+// Errors: a condition rider ([ErrStatusesUnheard]); [ErrBadAction] naming
+// the attack and the giving.
 func (m *strikeMachine) statusOnHitCarried() error {
+	if len(m.attack.OnHit) > 0 {
+		return fmt.Errorf("%w: %s on the statuses path gives OnHitStatuses; the condition rider %s is not carried",
+			ErrStatusesUnheard, m.in.Definition.Ref.String(), m.attack.OnHit[0].Ref.String())
+	}
 	refuse := func(what string) error {
 		return fmt.Errorf("%w: %s on the statuses path: %s is not carried yet", ErrBadAction, m.in.Definition.Ref.String(), what)
 	}

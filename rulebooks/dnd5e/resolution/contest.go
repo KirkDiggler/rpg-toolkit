@@ -20,6 +20,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ContestInput describes what somebody may save against: a condition, damage,
@@ -28,6 +29,14 @@ type ContestInput struct {
 	Gate        *saves.SaveGate
 	SaverID     string
 	Application combatActions.ConditionApplication
+
+	// Statuses are what a failed save gives the saver, in order, as a
+	// strike's hit gives its OnHitStatuses ([contestMachine.statusGive]):
+	// the rulebook's by id with their With. The instigator is the giver and
+	// the contest's effect the origin. A condition Application is refused
+	// beside a game's statuses ([ErrStatusesUnheard]); these are what a
+	// contest gives instead.
+	Statuses []combatActions.StatusGiving
 
 	// Damage is what a failed save costs the saver, declared the same way an
 	// attack declares its pools. It is the contest's SECOND consequence rather
@@ -1124,7 +1133,7 @@ func (m *contestMachine) Start(_ context.Context, cast *Participants) (Step, err
 	// this contest DELIVERS: a Half gate is legal here only when damage is the
 	// whole of it. Nothing below this line depends on the order, and every
 	// other refusal still fires in the order it always did.
-	m.hasCondition = m.in.prepared != nil || m.in.Application.Ref != (core.Ref{})
+	m.hasCondition = m.in.prepared != nil || m.in.Application.Ref != (core.Ref{}) || len(m.in.Statuses) > 0
 	if err := validateGate(m.in.Gate, m.shape()); err != nil {
 		return nil, err
 	}
@@ -1153,7 +1162,7 @@ func (m *contestMachine) Start(_ context.Context, cast *Participants) (Step, err
 
 	if m.in.prepared != nil {
 		m.prepared = *m.in.prepared
-	} else if m.hasCondition {
+	} else if m.hasCondition && len(m.in.Statuses) == 0 {
 		source := m.in.Application.Ref.String()
 		if m.in.Cause.EffectRef != nil {
 			source = m.in.Cause.EffectRef.String()
@@ -1234,6 +1243,9 @@ func (m *contestMachine) Start(_ context.Context, cast *Participants) (Step, err
 func (m *contestMachine) saveSource() (dnd5eEvents.RollSource, error) {
 	ref := cloneCoreRef(m.in.Cause.EffectRef)
 	name := strings.TrimSpace(m.in.SourceName)
+	if ref == nil && len(m.in.Statuses) > 0 {
+		ref = status.RefOf(m.in.Statuses[0].ID)
+	}
 	if ref == nil && m.hasCondition {
 		conditionRef := m.prepared.declaration.Ref
 		ref = cloneCoreRef(&conditionRef)
@@ -1294,6 +1306,9 @@ func (m *contestMachine) shape() contestShape {
 // atStake names what this save is against, which is the condition whenever one
 // was declared and the damage otherwise.
 func (m *contestMachine) atStake() (ImposedEffect, error) {
+	if len(m.in.Statuses) > 0 || (m.in.Removal != nil && len(m.in.Damage) == 0 && !m.hasCondition) {
+		return m.statusAtStake(), nil
+	}
 	if m.hasCondition {
 		return m.prepared.atStake(m.in.SaverID), nil
 	}
@@ -1410,8 +1425,8 @@ func (m *contestMachine) resolve(ability abilities.Ability, dc int, save SaveOut
 			return payTheMove()
 		}
 
-		return publishRemoval(m.cast, m.in.Removal, func(stripped ImposedEffect) (Step, error) {
-			outcome.Imposed = append(outcome.Imposed, stripped)
+		return m.statusRemove(func(stripped []ImposedEffect) (Step, error) {
+			outcome.Imposed = append(outcome.Imposed, stripped...)
 			return payTheMove()
 		}), nil
 	}
@@ -1419,6 +1434,12 @@ func (m *contestMachine) resolve(ability abilities.Ability, dc int, save SaveOut
 	deliverCondition := func() (Step, error) {
 		if !m.hasCondition {
 			return deliverRemoval()
+		}
+		if len(m.in.Statuses) > 0 {
+			return m.statusGive(func(given []ImposedEffect) (Step, error) {
+				outcome.Imposed = append(outcome.Imposed, given...)
+				return deliverRemoval()
+			}), nil
 		}
 
 		return publishPreparedCondition(

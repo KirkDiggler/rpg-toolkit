@@ -373,29 +373,38 @@ func TestDeliveryRangeAndLongRangeDisadvantage(t *testing.T) {
 
 func TestConditionDeclarationsApplyInOrder(t *testing.T) {
 	definition := validMeleeDefinition()
-	definition.Attack.OnHit = []combatActions.ConditionApplication{
-		{Ref: *refs.Conditions.Prone()},
-		{Ref: *refs.Conditions.Disengaging(), Save: saves.NewSaveGate(abilities.STR, 30)},
-	}
-	roller := &actionRoller{singles: []int{20, 2}, damage: [][]int{{3}, {2}}}
+	definition.Attack.OnHitStatuses = []combatActions.StatusGiving{{ID: "prone"}, {ID: "disengaging"}}
+	roller := &actionRoller{singles: []int{20}, damage: [][]int{{3}, {2}}}
 
 	out, err := resolveActionDefinition(t, definition, 2, roller)
 
 	require.NoError(t, err)
 	outcome := out.Outcome.(StrikeOutcome)
 	require.Len(t, outcome.Conditions, 2)
-	require.Equal(t, refs.Conditions.Prone(), &outcome.Conditions[0].Ref)
+	require.Equal(t, status.RefOf("prone"), &outcome.Conditions[0].Ref)
 	require.True(t, outcome.Conditions[0].Applied)
 	require.Nil(t, outcome.Conditions[0].Contest)
-	require.Equal(t, refs.Conditions.Disengaging(), &outcome.Conditions[1].Ref)
+	require.Equal(t, status.RefOf("disengaging"), &outcome.Conditions[1].Ref)
 	require.True(t, outcome.Conditions[1].Applied)
-	require.NotNil(t, outcome.Conditions[1].Contest)
+	require.Nil(t, outcome.Conditions[1].Contest)
+}
+
+func TestAConditionRiderIsRefusedOnStatuses(t *testing.T) {
+	definition := validMeleeDefinition()
+	definition.Attack.OnHit = []combatActions.ConditionApplication{{Ref: *refs.Conditions.Prone()}}
+	roller := &actionRoller{singles: []int{20}, damage: [][]int{{3}}}
+
+	out, err := resolveActionDefinition(t, definition, 2, roller)
+
+	require.ErrorIs(t, err, ErrStatusesUnheard, "a condition rider would put a condition blob on a cast holding statuses")
+	require.Nil(t, out)
+	require.Zero(t, roller.calls, "refused before a die is rolled")
 }
 
 func TestConditionOnlyAttackSkipsDamageAndStillApplies(t *testing.T) {
 	definition := validMeleeDefinition()
 	definition.Attack.Damage = nil
-	definition.Attack.OnHit = []combatActions.ConditionApplication{{Ref: *refs.Conditions.Prone()}}
+	definition.Attack.OnHitStatuses = []combatActions.StatusGiving{{ID: "prone"}}
 	roller := &actionRoller{singles: []int{20}}
 
 	out, err := resolveActionDefinition(t, definition, 2, roller)
@@ -410,7 +419,7 @@ func TestConditionOnlyAttackSkipsDamageAndStillApplies(t *testing.T) {
 func TestAutomaticConditionPersistsOnAMonsterTarget(t *testing.T) {
 	definition := validMeleeDefinition()
 	definition.Attack.Damage = nil
-	definition.Attack.OnHit = []combatActions.ConditionApplication{{Ref: *refs.Conditions.Prone()}}
+	definition.Attack.OnHitStatuses = []combatActions.StatusGiving{{ID: "prone"}}
 
 	out, err := resolveActionDefinitionAgainstMonster(t, definition, &actionRoller{singles: []int{20}})
 
@@ -420,14 +429,12 @@ func TestAutomaticConditionPersistsOnAMonsterTarget(t *testing.T) {
 	require.True(t, outcome.Conditions[0].Applied)
 	require.Len(t, out.DirtyMonsters, 1)
 	require.Equal(t, secondWolfID, out.DirtyMonsters[0].ID)
-	// What was written back is what the catalog holds plus the one condition
-	// this strike applied, last. Attach grants nothing, so nothing else joins
-	// the stored sheet on the way past (rpg-toolkit#1965).
-	persisted := out.DirtyMonsters[0].Conditions
-	require.Equal(t,
-		append(storedRefs(t, monsters.NewSkeleton(secondWolfID).ToData().Conditions), refs.Conditions.Prone().String()),
-		storedRefs(t, persisted))
-	require.Contains(t, string(persisted[len(persisted)-1]), refs.Conditions.Prone().ID)
+	// What was written back is the status this strike gave, last, and no
+	// condition blob beside it (rpg-toolkit#1965).
+	persisted := out.DirtyMonsters[0]
+	require.Empty(t, persisted.Conditions, "a hit gives a status, never a condition blob")
+	require.NotEmpty(t, persisted.Statuses)
+	require.Equal(t, "prone", persisted.Statuses[len(persisted.Statuses)-1].ID)
 }
 
 func TestSpellAttackDamageKeepsItsSpellSource(t *testing.T) {

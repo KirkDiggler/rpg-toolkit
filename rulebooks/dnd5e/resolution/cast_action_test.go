@@ -14,14 +14,11 @@ import (
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
@@ -335,59 +332,6 @@ func (s *CastActionTestSuite) TestTheCounterpartKeyIsWrittenWhereContentSaid() {
 		s.Require().Error(err)
 		s.Require().Contains(err.Error(), "the cast's other party")
 	})
-}
-
-// sourcesSeen records the ConditionSource of every condition published on an
-// interaction's bus, keyed by the condition's type.
-//
-// The event is what a keeper and a record both read, so the assertion is made
-// against the published fact rather than against the argument that produced it.
-func (s *CastActionTestSuite) sourcesSeen(
-	bus events.EventBus,
-) map[string]dnd5eEvents.ConditionSource {
-	seen := map[string]dnd5eEvents.ConditionSource{}
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(bus).Subscribe(s.ctx,
-		func(_ context.Context, event dnd5eEvents.ConditionAppliedEvent) error {
-			seen[event.Condition.Ref().String()] = event.Source
-			return nil
-		})
-	s.Require().NoError(err)
-
-	return seen
-}
-
-// The control. A contest raised by something other than a cast keeps the answer
-// this package has always given, so the wolf's knockdown is unchanged.
-func (s *CastActionTestSuite) TestAContestWithNoSpellCauseStillSaysDamage() {
-	bus := events.NewEventBus()
-	seen := s.sourcesSeen(bus)
-	fixtures := s.fixtures()
-
-	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
-		World:        fixtures.world(),
-		Participants: []Participant{{Character: fixtures.saver(14)}, {Monster: fixtures.wolfData()}},
-		Machine: NewContest(&ContestInput{
-			Gate:        mockeryGate(),
-			SaverID:     heroID,
-			Application: prone(),
-			Roller:      facedRoller{d20: straightRoll, other: psychicFace},
-		}),
-		Capabilities: encounter.Capabilities{
-			Initiative:    orderAsGiven{},
-			Driver:        passDriver{},
-			Participation: everyoneParticipates{},
-			Sight:         everyoneSeesTheWholeMap{},
-			Roller:        dice.NewRoller(),
-			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
-			Sheets:        noSheetsAsked{},
-			Actors:        Actors,
-		},
-	}, newSurface(bus))
-	s.Require().NoError(err)
-	s.Require().Len(out.Outcome.(ContestOutcome).Imposed, 1)
-
-	s.Require().Equal(dnd5eEvents.ConditionSourceDamage, seen[refs.Conditions.Prone().String()])
 }
 
 // commandDefinition is Command as content compiles it: a WIS gate, a menu of

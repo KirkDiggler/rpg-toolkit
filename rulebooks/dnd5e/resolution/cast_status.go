@@ -196,6 +196,19 @@ func (m *castMachine) statusCarried() error {
 			return fmt.Errorf("%w: %w", ErrBadAction, err)
 		}
 	}
+	if p.Save != nil {
+		// The gate is judged against what the cast delivers before anything
+		// is charged or rolled, as a contest's is ([validateGate]): half is
+		// for one damage type, and for damage alone.
+		types := map[damage.Type]struct{}{}
+		for _, pool := range p.Damage {
+			types[pool.Type] = struct{}{}
+		}
+		shape := contestShape{damageOnly: len(p.Damage) > 0 && len(p.Effects) == 0, damageTypes: len(types)}
+		if err := validateGate(p.Save, shape); err != nil {
+			return err
+		}
+	}
 	givings := 0
 	for i, e := range p.Effects {
 		if e.Status == nil {

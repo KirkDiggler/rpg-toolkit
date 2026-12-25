@@ -118,10 +118,10 @@ func (s *ContestTestSuite) wolfData() *monster.Data {
 // contest builds the interaction the wolf's bite would raise on a hit.
 func (s *ContestTestSuite) contest(gate *saves.SaveGate, roller *scriptedRoller) Machine {
 	return NewContest(&ContestInput{
-		Gate:        gate,
-		SaverID:     heroID,
-		Application: combatActions.ConditionApplication{Ref: *refs.Conditions.Prone()},
-		Roller:      roller,
+		Gate:     gate,
+		SaverID:  heroID,
+		Statuses: []combatActions.StatusGiving{{ID: "prone"}},
+		Roller:   roller,
 	})
 }
 
@@ -201,7 +201,7 @@ func (s *ContestTestSuite) TestTheDCComesFromTheGate() {
 		Machine: NewContest(&ContestInput{
 			Gate:        gate,
 			SaverID:     heroID,
-			Application: combatActions.ConditionApplication{Ref: *refs.Conditions.Prone()},
+			Statuses:    []combatActions.StatusGiving{{ID: "prone"}},
 			DamageTaken: 9,
 			Roller:      &scriptedRoller{single: advantageRoll},
 		}),
@@ -257,8 +257,8 @@ func (s *ContestTestSuite) TestRefusesAContestItCannotRun() {
 			World:        s.world(),
 			Participants: []Participant{{Character: s.hero()}},
 			Machine: NewContest(&ContestInput{
-				SaverID:     heroID,
-				Application: combatActions.ConditionApplication{Ref: *refs.Conditions.Prone()},
+				SaverID:  heroID,
+				Statuses: []combatActions.StatusGiving{{ID: "prone"}},
 			}),
 			Capabilities: encounter.Capabilities{
 				Initiative:    orderAsGiven{},
@@ -280,9 +280,9 @@ func (s *ContestTestSuite) TestRefusesAContestItCannotRun() {
 			World:        s.world(),
 			Participants: []Participant{{Character: s.hero()}},
 			Machine: NewContest(&ContestInput{
-				Gate:        &saves.SaveGate{DC: saves.DCStatic(11)}, // no ability to roll
-				SaverID:     heroID,
-				Application: combatActions.ConditionApplication{Ref: *refs.Conditions.Prone()},
+				Gate:     &saves.SaveGate{DC: saves.DCStatic(11)}, // no ability to roll
+				SaverID:  heroID,
+				Statuses: []combatActions.StatusGiving{{ID: "prone"}},
 			}),
 			Capabilities: encounter.Capabilities{
 				Initiative:    orderAsGiven{},
@@ -305,9 +305,9 @@ func (s *ContestTestSuite) TestRefusesAContestItCannotRun() {
 			World:        s.world(),
 			Participants: []Participant{{Character: s.hero()}},
 			Machine: NewContest(&ContestInput{
-				Gate:        gate,
-				SaverID:     heroID,
-				Application: combatActions.ConditionApplication{Ref: *refs.Conditions.Prone()},
+				Gate:     gate,
+				SaverID:  heroID,
+				Statuses: []combatActions.StatusGiving{{ID: "prone"}},
 			}),
 			Capabilities: encounter.Capabilities{
 				Initiative:    orderAsGiven{},
