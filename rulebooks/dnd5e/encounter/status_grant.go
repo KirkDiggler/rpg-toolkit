@@ -209,44 +209,6 @@ func (e *Encounter) dueStatusFrom(m *memberRecord, state string, g StatusGrant, 
 	return nil
 }
 
-// validateGameStatuses refuses a status only a game gives that nobody could
-// author on purpose: no id, a receiver or a time (a game's status has the
-// member and the end the game gives it), or the same id twice. Whether the
-// game has a status of that id is the host's to check.
-func validateGameStatuses(statuses []StatusGrant) error {
-	seen := make(map[string]bool, len(statuses))
-	for _, g := range statuses {
-		if g.ID == "" {
-			return fmt.Errorf("a game's status has no id")
-		}
-		if g.To != "" {
-			return fmt.Errorf("a game's status %q has a receiver %q: a game's status has no receiver of its own, the member is the game's", g.ID, g.To)
-		}
-		if g.Until != nil {
-			return fmt.Errorf("a game's status %q has a time: a game's status has no time of its own, it lasts until its own end", g.ID)
-		}
-		if seen[g.ID] {
-			return fmt.Errorf("a game's status %q is given twice", g.ID)
-		}
-		seen[g.ID] = true
-	}
-
-	return nil
-}
-
-// cloneGameStatuses is a deep copy that keeps a nil list nil.
-func cloneGameStatuses(statuses []StatusGrant) []StatusGrant {
-	if len(statuses) == 0 {
-		return nil
-	}
-	out := make([]StatusGrant, len(statuses))
-	for i, g := range statuses {
-		out[i] = cloneStatusGrant(g)
-	}
-
-	return out
-}
-
 // cloneStatusGrant is a copy of g that shares no [StatusUntil] with it.
 func cloneStatusGrant(g StatusGrant) StatusGrant {
 	if g.Until != nil {

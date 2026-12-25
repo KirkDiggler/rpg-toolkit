@@ -1575,14 +1575,6 @@ type SetupInput struct {
 	// the policy it was built with.
 	Retention int
 
-	// GameStatuses are the statuses only a game gives, a table's failed drink,
-	// by id. Each is the SAME StatusGrant a row's apply_status carries, without
-	// a receiver or a time (the member and the end are the game's); like every
-	// grant it carries nothing of the status, which the site lists once and the
-	// world owns. Saved with the run as [EncounterData.GameStatuses], omitted
-	// when empty (rpg-project#1658).
-	GameStatuses []StatusGrant
-
 	// IDs is where the story's wire ids and the acts' v2 ids draw their
 	// time and entropy ([record.IDSource], act.go). Optional: nil is the
 	// record's default, the wall clock and crypto/rand. The composition

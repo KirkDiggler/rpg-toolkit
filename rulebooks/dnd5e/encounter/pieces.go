@@ -161,7 +161,6 @@ type headPiece struct {
 	SiteHash           SiteHash               `json:"site_hash"`
 	Endings            []EndingData           `json:"endings"`
 	Retention          int                    `json:"retention,omitempty"`
-	GameStatuses       []StatusGrant          `json:"game_statuses,omitempty"`
 }
 
 // rosterPiece is [PieceRoster]'s shape.
@@ -226,7 +225,7 @@ func SplitPieces(in *SplitPiecesInput) (*SplitPiecesOutput, error) {
 	}
 	if err := add(PieceHead, headPiece{
 		Clock: d.Clock, Bubbles: d.Bubbles, Initiative: d.Initiative, Lapses: d.Lapses, Landed: d.Landed, PerceptionSubjects: d.PerceptionSubjects,
-		Log: d.Log, SiteHash: d.SiteHash, Endings: d.Endings, Retention: d.Retention, GameStatuses: d.GameStatuses,
+		Log: d.Log, SiteHash: d.SiteHash, Endings: d.Endings, Retention: d.Retention,
 	}); err != nil {
 		return nil, err
 	}
@@ -321,7 +320,7 @@ func JoinPieces(in *JoinPiecesInput) (*EncounterData, error) {
 	}
 	out := &EncounterData{
 		Clock: head.Clock, Bubbles: head.Bubbles, Initiative: head.Initiative, Lapses: head.Lapses, Landed: head.Landed, PerceptionSubjects: head.PerceptionSubjects,
-		Log: head.Log, SiteHash: head.SiteHash, Endings: head.Endings, Retention: head.Retention, GameStatuses: head.GameStatuses,
+		Log: head.Log, SiteHash: head.SiteHash, Endings: head.Endings, Retention: head.Retention,
 		Outcome: roster.Outcome, Doors: roster.Doors, SightAreas: roster.SightAreas,
 		Sharing: roster.Sharing, Reserve: roster.Reserve, EverMembers: roster.EverMembers, Pause: roster.Pause, RollWindows: roster.RollWindows,
 		Discovery: know.Discovery, SneakVerdicts: know.SneakVerdicts, Given: know.Given,
