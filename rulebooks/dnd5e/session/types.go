@@ -1826,6 +1826,16 @@ type StatusPreviewRow struct {
 
 	// Why is the rulebook's reason for State.
 	Why string `json:"why,omitempty"`
+
+	// FromKind is what kind of thing the status came from, as the status
+	// records it ([status.OriginKind]: "ref", "prop", "member", "table" or
+	// "place"); empty when it records none.
+	FromKind string `json:"from_kind,omitempty"`
+
+	// FromID is what the status came from, of FromKind ([status.Origin]):
+	// a ref's text ("dnd5e:spells:bless"), a prop's, member's, table's or
+	// place's id, verbatim; empty when it records none.
+	FromID string `json:"from_id,omitempty"`
 }
 
 // MonsterState is what a spawned NPC reports about itself.

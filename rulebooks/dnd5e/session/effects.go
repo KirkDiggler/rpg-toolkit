@@ -270,7 +270,8 @@ func attachStatusRows(declaration *Declaration, informed *resolution.InformAttac
 
 // statusPreviewRowsOf projects the rulebook's status rows onto the wire, field
 // for field: the holder, the status's ref ([status.RefOf]), its title, its
-// state, what it does and why. Nil for no rows.
+// state, what it does and why, and what it came from (its kind and id). Nil
+// for no rows.
 //
 // Errors: a state this seam has no word for ([ErrInvalidWorld]).
 func statusPreviewRowsOf(rows []status.Row) ([]StatusPreviewRow, error) {
@@ -286,6 +287,7 @@ func statusPreviewRowsOf(rows []status.Row) ([]StatusPreviewRow, error) {
 		out = append(out, StatusPreviewRow{
 			Holder: row.Who, Ref: status.RefOf(row.Status).String(), Title: row.Title,
 			State: state, Does: row.Does, Why: row.Why,
+			FromKind: string(row.From.Kind), FromID: row.From.ID,
 		})
 	}
 	return out, nil

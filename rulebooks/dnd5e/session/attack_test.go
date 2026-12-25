@@ -927,13 +927,16 @@ func (s *AttackTestSuite) TestCompetingAttackOffersBlockAttackAsUnavailable() {
 	s.NotErrorIs(err, session.ErrBadAttack, "it is not an unreadable sheet")
 }
 
-// TestCompetingOffersAreNamedWhenAnotherMemberReadsThem: the world asks every
-// seated sheet how it moves, so one member's unpicked offers reach other
-// players' verbs. They must be told what it is, ErrConflictingOffers, never
-// that a character failed to load.
-func (s *AttackTestSuite) TestCompetingOffersAreNamedWhenAnotherMemberReadsThem() {
-	// NOT YET LIVE (the same finding): live, another member's move is not
-	// refused for alice's competing offers.
+// TestAnotherMembersReadChoosesNothingForTheMemberWithCompetingOffers: the
+// world asks every seated sheet how it moves, so one member's unpicked
+// offers reach other players' verbs. Design ruling R22 fails the ATTACK
+// closed without a pick, not the whole sheet (the lead's re-pin): the root
+// projects alice's sheet with that hand unavailable, so bob's walk goes on.
+// What stays true is that nothing of alice's is chosen for her: her attack
+// stays unavailable with both statuses named, her stored sheet takes no
+// pick, and neither offer's ability or die appears in anything bob's walk
+// told.
+func (s *AttackTestSuite) TestAnotherMembersReadChoosesNothingForTheMemberWithCompetingOffers() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
@@ -943,12 +946,40 @@ func (s *AttackTestSuite) TestCompetingOffersAreNamedWhenAnotherMemberReadsThem(
 	s.Require().NoError(err)
 	launchScene(s.T(), mgr, freeRoamDuelWorld())
 	rewound(s.characters, competingOffersMonk(s, "alice"), armedFighter("bob"))
+	withs := func() map[string]map[string]any {
+		out := map[string]map[string]any{}
+		for _, d := range s.characters.byID["alice"].Statuses {
+			out[d.ID] = d.With
+		}
+		return out
+	}
+	before := withs()
+	mark := lastSeq(storyBeats(s.T(), mgr, "sess", "bob"))
 
 	_, err = mgr.Move(context.Background(), &session.MoveInput{
 		Session: "sess", Member: "bob", Path: []spatial.Position{{X: 2, Y: 2}},
 	})
-	s.Require().ErrorIs(err, session.ErrConflictingOffers)
-	s.NotErrorIs(err, session.ErrBadCharacter, "alice owes a pick; nobody's sheet failed to load")
+	s.Require().NoError(err, "alice's unpicked offers refuse her attack, not bob's walk")
+
+	for _, beat := range storyBeatsAfter(s.T(), mgr, "sess", "bob", mark) {
+		payload := string(beat.Payload)
+		s.NotContains(payload, "shillelagh", "bob's walk told nothing of Shillelagh: %s", payload)
+		s.NotContains(payload, "martial_arts", "nor of Martial Arts: %s", payload)
+	}
+	// A status's own counters may tick with the world (Shillelagh's turns);
+	// what each was given with, its ability and its weapon, is untouched,
+	// and both still stand: no pick is written onto alice's sheet.
+	s.Equal(before, withs(), "no pick is written onto alice's sheet")
+	s.Contains(before, "martial_arts")
+	s.Contains(before, "shillelagh")
+
+	attack := currentDeclaration(s.T(), mgr, "sess", "alice", session.VerbAttack)
+	s.False(attack.Available, "her attack is still unavailable")
+	s.Require().NotNil(attack.Why)
+	s.Equal(session.ShortfallUnavailable, attack.Why.Reason)
+	s.Contains(attack.Why.Text, session.ErrConflictingOffers.Error())
+	s.Contains(attack.Why.Text, "Martial Arts", "both competing statuses are named")
+	s.Contains(attack.Why.Text, "Shillelagh")
 }
 
 // The three tests below pin one contract: ABSENT and CORRUPT are different

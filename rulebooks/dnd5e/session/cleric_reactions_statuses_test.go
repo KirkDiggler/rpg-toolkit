@@ -422,6 +422,46 @@ func (s *CastSuite) TestWrathAfterSpellAttackRecordsOneCastAndReactionOnStatuses
 	s.requireWrathRow(wrathRow{attacker: "aaron", damageType: "lightning", damage: 2})
 }
 
+// TestAGuidingBoltWhoseHitPausesForWrathTellsOneCast: aaron's Guiding Bolt
+// hits the Tempest cleric and is asked about Wrath of the Storm after its
+// damage. The cast beat is told at the pause, once; on the answer the bolt's
+// mark lands on the Continued half and is told as what it is, a status
+// given to the cleric, after the cast beat it follows, and no second cast
+// beat is told (one cast, one told unit: the lead's ruling).
+func (s *CastSuite) TestAGuidingBoltWhoseHitPausesForWrathTellsOneCast() {
+	// The bolt's 15 hits and its 4d6 (1, 1, 1, 1) is rolled before the
+	// storm's save (1) and 2d8 (1, 1).
+	s.sceneWithAllies(castingBardWithSpells("aaron", spells.GuidingBolt), []*character.Data{s.tempestSheet()}, 6, 15, 1, 1, 1, 1, 1, 1, 1)
+	s.onStatuses()
+	out, err := s.mgr.Cast(context.Background(), &session.CastInput{Session: "sess", Member: "aaron",
+		DeclarationID: s.castRow(spells.GuidingBolt).ID, Targets: []string{"cleric"}})
+	s.Require().NoError(err)
+	s.Require().True(out.Posed, "the hit asks the cleric about Wrath")
+	casts := s.beats(encounter.BeatCast)
+	s.Require().Len(casts, 1, "the cast is told at the pause")
+	s.False(s.holdsStatus("cleric", "guiding_bolt"), "the mark lands on the answer, not before")
+
+	row := s.statusReactRow("cleric", "wrath_of_the_storm")
+	_, err = s.mgr.React(context.Background(), &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Decline()})
+	s.Require().NoError(err)
+
+	s.Len(s.beats(encounter.BeatCast), 1, "the answer tells no second cast")
+	s.True(s.holdsStatus("cleric", "guiding_bolt"), "the bolt's mark landed on the Continued half")
+	given := 0
+	for _, beat := range s.beats(encounter.BeatActivationResult) {
+		result := resultOf(s.T(), beat)
+		if result.Ref != status.RefOf("guiding_bolt").String() {
+			continue
+		}
+		given++
+		s.Equal(encounter.ResultConditionApplied, result.Kind, "told as a status given")
+		s.Equal("cleric", result.Target)
+		s.Equal("aaron", result.Actor)
+		s.Greater(beat.Seq, casts[0].Seq, "after the cast beat it follows")
+	}
+	s.Equal(1, given, "the mark is told once")
+}
+
 // TestAWalkThatPausesOnItsSecondReactionTellsBothOnStatuses is
 // TestAWalkThatPausesOnItsSecondReactionTellsBoth on statuses: the first
 // skeleton's swing misses and the second's hits, which asks the walker about

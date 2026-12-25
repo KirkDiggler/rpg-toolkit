@@ -297,8 +297,10 @@ func (s *PreviewRowsSuite) TestThePreviewShowsTheActorsStatusRows() {
 }
 
 // TestThePreviewShowsWhatATargetHolds: what the actor saw a candidate holding
-// goes onto that candidate's HeldStatusRows, its holder and ref intact, and
-// nowhere else. Session does not yet sight statuses (session-plan P4), so the
+// goes onto that candidate's HeldStatusRows, its holder, ref and origin
+// intact (from_kind and from_id, by the operator's ruling that every held
+// status records where it came from), and nowhere else. Session does not yet
+// sight statuses (session-plan P4), so the
 // courier's answer is built here.
 func (s *PreviewRowsSuite) TestThePreviewShowsWhatATargetHolds() {
 	declaration := Declaration{Candidates: []TargetCandidate{{Member: "bob"}}}
@@ -306,7 +308,7 @@ func (s *PreviewRowsSuite) TestThePreviewShowsWhatATargetHolds() {
 		StatusRowsByTarget: map[string][]status.Row{"bob": nil},
 		StatusRowsHeldByTarget: map[string][]status.Row{"bob": {{
 			Who: "bob", Status: "fireproof", Title: "Fireproof", State: generic.Depends, Does: "immunity",
-			Why: "type is missing",
+			Why: "type is missing", From: status.Origin{Kind: status.OriginRef, ID: "dnd5e:spells:protection-from-fire"},
 		}}},
 	}))
 	s.Empty(declaration.StatusRows)
@@ -314,7 +316,8 @@ func (s *PreviewRowsSuite) TestThePreviewShowsWhatATargetHolds() {
 	s.Equal([]StatusPreviewRow{{
 		Holder: "bob", Ref: "dnd5e:statuses:fireproof", Title: "Fireproof", State: EffectDepends,
 		Does: "immunity", Why: "type is missing",
-	}}, declaration.Candidates[0].HeldStatusRows)
+		FromKind: "ref", FromID: "dnd5e:spells:protection-from-fire",
+	}}, declaration.Candidates[0].HeldStatusRows, "what the status came from rides the row")
 	s.Empty(declaration.Candidates[0].StatusRows)
 	s.Empty(declaration.Candidates[0].OthersStatusRows)
 }

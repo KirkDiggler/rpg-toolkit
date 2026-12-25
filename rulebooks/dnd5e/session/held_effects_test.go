@@ -240,6 +240,8 @@ func (s *EffectRowsSuite) TestConditionChangeRechecksWatchers() {
 	for _, row := range held {
 		s.Equal(status.RefOf("guiding_bolt").String(), row.Ref, "only the light: %+v", held)
 		s.Equal(erGoblin1, row.Holder)
+		s.Equal("ref", row.FromKind, "the light records the spell it came from")
+		s.Equal(refs.Spells.GuidingBolt().String(), row.FromID)
 		if row.State == session.EffectApplies && row.Does == "advantage" {
 			lit = true
 		}

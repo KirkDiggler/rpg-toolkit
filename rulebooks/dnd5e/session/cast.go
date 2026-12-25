@@ -543,17 +543,21 @@ func (m *Manager) finishCast(
 	// other rewrote. See [landingPushes].
 	shoves, flees := landingPushes(pushes)
 
+	toldAtThePause, err := continuedHalf(out.Outcome)
+	if err != nil {
+		return nil, fmt.Errorf("cast: %w", err)
+	}
+	if toldAtThePause {
+		// Every push is walked after the record: the cast's beat, which a
+		// shove walks inside, was told at the pause.
+		shoves, flees = nil, routedPushes(pushes)
+	}
+
 	var paused bool
-	toldAtThePause := continuedOnly(out.Outcome)
 	result, err := m.land(ctx, scope, out, &landing{
 		Record: func(enc *encounter.Encounter, told concentration) error {
 			if toldAtThePause {
-				// Every target is the Continued half of a hit told when the
-				// cast paused ([Manager.poseCastWindow]), landing nothing
-				// more: the cast's beat is already on the story, and what
-				// a held status did on the resume is told by the acts. The
-				// concentration the resume settled is told on its own.
-				return tellConcentration(member)(enc, told)
+				return tellContinuedCast(enc, member, spell, targetResults, told)
 			}
 			_, err := enc.RecordCast(&encounter.RecordCastInput{
 				Actor: encounter.MemberID(member),
@@ -623,21 +627,72 @@ func (m *Manager) finishCast(
 	}, nil
 }
 
-// continuedOnly is whether outcome is a cast whose every target is the
-// Continued half of a spell attack's hit told at its pause
-// ([resolution.StrikeOutcome.Continued]) and lands nothing more on it: a
-// resume with no beat of its own to tell.
-func continuedOnly(outcome resolution.Outcome) bool {
+// continuedHalf is whether outcome is the Continued half of a spell attack
+// whose hit was told at its pause ([resolution.StrikeOutcome.Continued]):
+// the cast's one beat is already on the story ([Manager.poseCastWindow]), so
+// the resume tells no second one ([tellContinuedCast]).
+//
+// Errors: a resume holding both a Continued half and a target reached after
+// the pause ([ErrInvalidWorld]). That target's strike or save would need a
+// unit of its own under the cast told at the pause, and encounter has none
+// (one cast, one told unit): refused, never told as a second cast.
+func continuedHalf(outcome resolution.Outcome) (bool, error) {
 	cast, ok := outcome.(resolution.CastOutcome)
-	if !ok || len(cast.Targets) == 0 {
-		return false
+	if !ok {
+		return false, nil
 	}
+	continued, after := 0, 0
 	for _, target := range cast.Targets {
-		if target.Attack == nil || !target.Attack.Continued || len(target.Applied) != 0 {
-			return false
+		if target.Attack != nil && target.Attack.Continued {
+			continued++
+		} else {
+			after++
 		}
 	}
-	return true
+	if continued > 0 && after > 0 {
+		return false, fmt.Errorf("%w: a cast resumed after a hit told at its pause reached %d target(s) after it, "+
+			"which have no unit under the cast already told", ErrInvalidWorld, after)
+	}
+	return continued > 0, nil
+}
+
+// tellContinuedCast tells what the Continued half of a spell attack lands
+// on its target as what each thing IS, following the cast beat told at the
+// pause, the way a continued strike adds no strike unit: each result (a
+// status given, a creature moved) as the cast's result beat, with the
+// concentration the resume settled, through the encounter's verb for
+// results landing after the call that told their action. A half landing
+// nothing tells only that concentration.
+func tellContinuedCast(
+	enc *encounter.Encounter, member string, spell SpellRef, targets []encounter.CastTargetResult, told concentration,
+) error {
+	var results []encounter.ActivationResult
+	for _, target := range targets {
+		results = append(results, target.Results...)
+	}
+	if len(results) == 0 {
+		return tellConcentration(member)(enc, told)
+	}
+	_, err := enc.TellActivationResults(&encounter.TellActivationResultsInput{
+		Actor:               encounter.MemberID(member),
+		Ability:             encounter.ActivationIdentity{Ref: spell.Ref, Name: spell.Name},
+		Results:             results,
+		ConcentrationChecks: told.Checks,
+		ConcentrationBreaks: told.Breaks,
+	})
+	return err
+}
+
+// routedPushes is every push with a route, shove or flee, to walk after the
+// record ([walkCastPushes]).
+func routedPushes(pushes []castPush) []castPush {
+	var out []castPush
+	for _, push := range pushes {
+		if len(push.route) != 0 {
+			out = append(out, push)
+		}
+	}
+	return out
 }
 
 // poseCastWindow lands a cast that stopped on one target's save and asks the
@@ -654,7 +709,7 @@ func continuedOnly(outcome resolution.Outcome) bool {
 // hands the outcome so far (the targets reached before and this one's roll,
 // hit and damage), and the cast beat names them with the concentration
 // beside it, so a status's take on the resume is told after the blow that
-// caused it. The resume tells only what came after ([continuedOnly]).
+// caused it. The resume tells only what came after ([continuedHalf]).
 //
 // The encounter is not paused: the window lives entirely in the interrupt
 // ledger, and every other member's turn proceeds around it.

@@ -43,6 +43,7 @@ func (s *WireStatusRowsSuite) TestTheWireDeclaresTheStatusRows() {
 	s.Equal(map[string]string{
 		"Holder": "holder", "Ref": "ref", "Title": "title", "State": "state",
 		"Does": "does,omitempty", "Why": "why,omitempty",
+		"FromKind": "from_kind,omitempty", "FromID": "from_id,omitempty",
 	}, jsonFields(session.StatusPreviewRow{}), "a preview's status row")
 
 	rows := reflect.TypeOf([]session.StatusRow{})

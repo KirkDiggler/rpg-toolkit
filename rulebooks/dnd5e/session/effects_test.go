@@ -277,9 +277,11 @@ const (
 	// told apart only by holder and ref, and a target's row and the actor's
 	// for one status share both but the holder.
 	findingRowID = "courier finding: a status row carries no row id"
-	// findingGiver: a status row names its holder but not who gave it
-	// (status.Row.From is dropped at the seam: the Bless from the ally).
-	findingGiver = "courier finding: a status row carries no giver (status.Row.From)"
+	// findingGiver: a status row names its holder and what the status came
+	// from (from_kind, from_id: the spell), but not the member who gave it
+	// (the Bless from the ally, the light from the cleric), which a sheet's
+	// row carries as its Giver.
+	findingGiver = "courier finding: a status row carries no giver (the member who gave it)"
 	// findingDescription: a status row carries no description of the
 	// status (the rulebook's Detail).
 	findingDescription = "courier finding: a status row carries no description"
