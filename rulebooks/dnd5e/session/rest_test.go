@@ -6,6 +6,7 @@ package session_test
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -13,11 +14,14 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
 // RestSuite covers slice 4's rest done-when: a short rest inside a run spends
@@ -35,12 +39,12 @@ type RestSuite struct {
 	marks map[string]uint64
 	// statusesLive hosts the next launch with statuses live
 	// ([session.Config.StatusesLive]) and its sheets on statuses; each test
-	// starts with it off.
+	// starts with it on, and one not yet ported turns it off.
 	statusesLive bool
 }
 
-// SetupTest starts each test with statuses not live.
-func (s *RestSuite) SetupTest() { s.statusesLive = false }
+// SetupTest starts each test with statuses live.
+func (s *RestSuite) SetupTest() { s.statusesLive = true }
 
 func TestRestSuite(t *testing.T) { suite.Run(t, new(RestSuite)) }
 
@@ -81,7 +85,8 @@ func (s *RestSuite) launch(sc scene, clock []string, alice, bob *character.Data,
 	s.characters.byID[alice.ID] = alice
 	s.characters.byID[bob.ID] = bob
 	if s.statusesLive {
-		holdNoConditions(s.characters, s.sessions, testSession)
+		lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, testSession)
+		s.Require().True(heldOf(s.T(), mgr, testSession, alice.ID).Statuses, "precondition: %s is read from their statuses", alice.ID)
 	}
 	s.encounters.byID[testSession].SightAreas = append(s.encounters.byID[testSession].SightAreas, areas...)
 	s.stream.published = nil
@@ -226,44 +231,17 @@ func (s *RestSuite) TestAStrangerCannotRest() {
 	s.Require().ErrorIs(err, session.ErrNoMember)
 }
 
-// TestARestEndsConcentrationAndClosesItsArea is the rest's area law: a
-// concentration an hour outlasts ends on the rest, and the sight area the
-// caster opened is closed through the encounter's own verb after the rest is
-// told.
-func (s *RestSuite) TestARestEndsConcentrationAndClosesItsArea() {
-	bob := withHitDice(armedFighter("bob"), 1)
-	holding := fixtureHold(s.T(), holdFixtureInput{Member: "bob", Source: refs.Spells.FogCloud().String(), Name: "Fog Cloud", Turns: 10})
-	blob, err := holding.ToJSON()
-	s.Require().NoError(err)
-	bob.Conditions = []json.RawMessage{blob}
-
-	fog := []encounter.SightAreaData{{
-		ID: "fog-bob", SourceID: "bob", Name: "Fog Cloud",
-		Center: encounter.PositionData{X: 5, Y: 5}, RadiusFeet: 10,
-	}}
-	s.start(freeRoamDuelWorld(), armedFighter("alice"), bob, fog...)
-	areas, err := s.mgr.Areas(context.Background(), &session.ViewInput{Session: "sess", Member: "alice"})
-	s.Require().NoError(err)
-	s.Require().Len(areas, 1, "the fog stands before the rest")
-
-	_, err = s.mgr.Rest(context.Background(), &session.RestInput{
-		Session: "sess", Kind: session.RestShort, Resters: []session.Rester{{Member: "bob"}},
-	})
-	s.Require().NoError(err)
-
-	areas, err = s.mgr.Areas(context.Background(), &session.ViewInput{Session: "sess", Member: "alice"})
-	s.Require().NoError(err)
-	s.Empty(areas, "the caster's area closed with the concentration")
-	for _, raw := range s.stored("bob").Conditions {
-		s.NotContains(string(raw), "concentrat", "the concentration ended")
-	}
-}
-
 // TestTheRestBeatTellsWhatItRefilledAndWhatItEnded is the rest beat's whole
 // account (rpg-project#542): the resources the rest refilled by full ref, the
 // concentration it ended with its reason, and the condition it took off the
 // rester — all on the rester's own beat, carried as the rulebook answered.
+//
+// NOT YET LIVE (a finding, stopped at the lead): on statuses, with a valid
+// concentration (Bless on alice), the rester's ended list also carries
+// alice's Blessed, which concentration_ended already tells; legacy tells it
+// only under the concentration. It stays on conditions until that is ruled.
 func (s *RestSuite) TestTheRestBeatTellsWhatItRefilledAndWhatItEnded() {
+	s.statusesLive = false
 	bob := withHitDice(secondWindFighter(s.T(), "bob", 10, 28), 1)
 	// Spent: the uses are the shared pool (rulebook v0.227.0), not a feature key.
 	bob.Resources[resources.SecondWind] = character.RecoverableResourceData{
@@ -320,16 +298,15 @@ func (s *RestSuite) TestARefusedSecondResterLeavesTheFirstUnwritten() {
 	s.Empty(s.stream.published, "no beat")
 }
 
-// blessing stands bob concentrating on Bless with its effect on alice.
+// blessing stands bob concentrating on Bless with its effect on alice, as
+// the casting gives them: bob's concentration and lasting under the cast's
+// link, alice's blessed under the same link, given by bob.
 func (s *RestSuite) blessing(bob, alice *character.Data) {
-	holding := fixtureHold(s.T(), holdFixtureInput{Member: "bob", Source: refs.Spells.Bless().String(), Name: "Bless", Turns: 10, Children: []dnd5eEvents.ConditionAddress{{MemberID: "alice", ConditionRef: refs.Conditions.Blessed().String(), SourceID: "bob"}}})
-	held, err := holding.ToJSON()
-	s.Require().NoError(err)
-	bob.Conditions = []json.RawMessage{held}
-	bless := fixtureNamed(s.T(), namedFixtureInput{Ref: refs.Conditions.Blessed(), Member: "alice", Source: "bob", Origin: refs.Spells.Bless()})
-	blessed, err := bless.ToJSON()
-	s.Require().NoError(err)
-	alice.Conditions = append(alice.Conditions, blessed)
+	bob.Statuses = append(bob.Statuses, blessConcentration()...)
+	blessed := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Blessed().ID, With: map[string]any{status.GiverHole: "bob"}})
+	blessed[0].Link = "bless-1"
+	blessed[0].With[status.LinkHole] = "bless-1"
+	alice.Statuses = append(alice.Statuses, blessed...)
 }
 
 // TestARestEndsAHoldOnAnotherMemberAndSavesTheirSheet is the Others path: bob
@@ -355,20 +332,35 @@ func (s *RestSuite) TestARestEndsAHoldOnAnotherMemberAndSavesTheirSheet() {
 	for _, r := range beat[0].ConcentrationEnded[0].Removed {
 		removed = append(removed, r.Target+":"+r.Ref)
 	}
-	s.Contains(removed, "alice:"+refs.Conditions.Blessed().String(), "the removal is told on bob's rest beat")
+	s.Contains(removed, "alice:"+status.RefOf(refs.Conditions.Blessed().ID).String(), "the removal is told on bob's rest beat, by its status ref")
 }
 
-// holds reports whether a member's stored sheet carries a condition ref.
+// holds reports whether a member's stored sheet holds the status a
+// condition ref names (on statuses a rulebook condition is the status of
+// its own id).
 func (s *RestSuite) holds(member, ref string) bool {
-	for _, raw := range s.stored(member).Conditions {
-		var peek struct {
-			Ref *core.Ref `json:"ref"`
-		}
-		if json.Unmarshal(raw, &peek) == nil && peek.Ref != nil && peek.Ref.String() == ref {
-			return true
+	return slices.ContainsFunc(s.stored(member).Statuses, func(d status.Data) bool {
+		return (&core.Ref{Module: refs.Module, Type: refs.TypeConditions, ID: d.ID}).String() == ref
+	})
+}
+
+// castFogAs is member's Fog Cloud cast through the Cast door on cell, out of
+// a fight, with the cloud's place and area standing after it.
+func (s *RestSuite) castFogAs(member string, cell spatial.Position) {
+	s.T().Helper()
+	ctx := context.Background()
+	offered, err := s.mgr.Afford(ctx, &session.AffordInput{Session: testSession, Member: member})
+	s.Require().NoError(err)
+	var fog session.Declaration
+	for _, row := range offered.Declarations {
+		if row.Spell != nil && row.Spell.Ref == refs.Spells.FogCloud().String() && row.Available {
+			fog = row
 		}
 	}
-	return false
+	s.Require().NotEmpty(fog.ID, "%s is offered Fog Cloud out of a fight", member)
+	_, err = s.mgr.Cast(ctx, &session.CastInput{Session: testSession, Member: member, DeclarationID: fog.ID, Cell: &cell})
+	s.Require().NoError(err)
+	s.Require().Len(s.sessions.byID[testSession].Places, 1, "control: the cloud's place stands")
 }
 
 // TestAnAreaClosesAfterTheRestIsTold: the rest beat comes before the
@@ -380,19 +372,12 @@ func (s *RestSuite) holds(member, ref string) bool {
 // alice, in the fog, does not witness bob's rest. The rester always witnesses
 // his own act, so the order is asserted where both beats arrive.
 func (s *RestSuite) TestAnAreaClosesAfterTheRestIsTold() {
-	bob := withHitDice(armedFighter("bob"), 1)
-	holding := fixtureHold(s.T(), holdFixtureInput{Member: "bob", Source: refs.Spells.FogCloud().String(), Name: "Fog Cloud", Turns: 10})
-	held, err := holding.ToJSON()
-	s.Require().NoError(err)
-	bob.Conditions = []json.RawMessage{held}
-	fog := []encounter.SightAreaData{{
-		ID: "fog-bob", SourceID: "bob", Name: "Fog Cloud",
-		Center: encounter.PositionData{X: 1, Y: 1}, RadiusFeet: 10,
-		Ref: refs.Spells.FogCloud().String(), Told: "In the fog",
-	}}
-	s.start(freeRoamDuelWorld(), armedFighter("alice"), bob, fog...)
+	// Bob casts the cloud over them both, as play makes it: on statuses an
+	// area is the place a cast's lasting holds, not one laid on the world.
+	s.start(freeRoamDuelWorld(), armedFighter("alice"), withHitDice(castingBardWithSpells("bob", spells.FogCloud), 1))
+	s.castFogAs("bob", spatial.Position{X: 2, Y: 1})
 
-	_, err = s.mgr.Rest(context.Background(), &session.RestInput{
+	_, err := s.mgr.Rest(context.Background(), &session.RestInput{
 		Session: "sess", Kind: session.RestShort, Resters: []session.Rester{{Member: "bob"}},
 	})
 	s.Require().NoError(err)

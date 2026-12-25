@@ -475,7 +475,6 @@ func (s *CastSuite) TestAPlaceSurvivesSaveAndReloadOnStatuses() {
 // place to the rules beside the sheets, and the place comes back holding
 // nothing, so it is gone and its area closes.
 func (s *RestSuite) TestARestEndsTheCloudsConcentrationOnStatuses() {
-	s.statusesLive = true
 	s.start(freeRoamDuelWorld(), castingBardWithSpells("alice", spells.FogCloud), withHitDice(armedFighter("bob"), 1))
 	ctx := context.Background()
 	offered, err := s.mgr.Afford(ctx, &session.AffordInput{Session: testSession, Member: "alice"})
@@ -537,7 +536,6 @@ func (s *RestSuite) cloudEndsTold(recipient string) []string {
 // comes back holding nothing, so it is gone, and its area closes for the
 // one who stays.
 func (s *RestSuite) TestAnExitEndsTheCloudAndClosesItsAreaOnStatuses() {
-	s.statusesLive = true
 	s.start(freeRoamDuelWorld(), castingBardWithSpells("alice", spells.FogCloud), withHitDice(armedFighter("bob"), 1))
 	ctx := context.Background()
 	offered, err := s.mgr.Afford(ctx, &session.AffordInput{Session: testSession, Member: "alice"})
