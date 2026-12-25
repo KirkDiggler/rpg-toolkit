@@ -136,6 +136,9 @@ func (c *courier) carry(ctx context.Context, from heldSource, steps []status.Do,
 // The frame stays on the stack while a step pauses, so the pause can be
 // frozen with it ([courier.freeze]).
 func (c *courier) run(ctx context.Context, frame *courierFrame) ([]sourced, error) {
+	if !frame.goneSet {
+		frame.goneFrom, frame.goneSet = len(c.gone), true
+	}
 	c.frames = append(c.frames, frame)
 	if err := c.drain(ctx, frame); err != nil {
 		return nil, err
@@ -145,11 +148,15 @@ func (c *courier) run(ctx context.Context, frame *courierFrame) ([]sourced, erro
 }
 
 // drain carries frame's remaining steps in order, adding what each brings
-// back to the frame's joined answers.
+// back to the frame's joined answers. A question of a status that is not
+// to be asked is passed over ([courier.unasked]).
 func (c *courier) drain(ctx context.Context, frame *courierFrame) error {
 	for len(frame.Remaining) > 0 {
 		next := frame.Remaining[0]
 		frame.Remaining = frame.Remaining[1:]
+		if c.unasked(frame, next) {
+			continue
+		}
 		more, err := c.step(ctx, next, frame.Event)
 		if err != nil {
 			return err
@@ -741,4 +748,44 @@ func takeStatus(held status.Held, st status.Status) ([]status.Do, status.Held, [
 		return nil, held, nil, fmt.Errorf("%w: %s cannot be taken: %w", ErrBadStep, st.Name, err)
 	}
 	return dos, after, gone, nil
+}
+
+// heldLink is one holder's application: who holds it and its link.
+type heldLink struct{ Holder, Link string }
+
+// unasked says whether s is a question (a save, a roll, an offer) of a
+// status that is not to be asked it. THE RULE: an ended status is not
+// asked again in the hearing that ended it. A status that ended in
+// frame's hearing, by the event itself (ends_on damaged on a blow that
+// also asks its save_when) or by an earlier step of the same hearing, and
+// is not held again, asks nothing more there: no die, nothing on Saved.
+// Likewise a status whose count runs out at the boundary being carried
+// ([courier.lapsing]) asks nothing at that boundary: it ends expired.
+// What a status does as it ends (its leaving) is no question and is
+// carried.
+func (c *courier) unasked(frame *courierFrame, s sourced) bool {
+	switch s.Do.(type) {
+	case status.AskSave, status.AskRoll, status.Offer:
+	default:
+		return false
+	}
+	if s.Link != "" && c.lapsing[heldLink{s.Holder, s.Link}] {
+		return true
+	}
+	ended := false
+	for _, g := range c.gone[frame.goneFrom:] {
+		if g.Holder == s.Holder && g.Gone.Status == s.Status && g.Gone.Link == s.Link && !g.Renewed {
+			ended = true
+			break
+		}
+	}
+	if !ended {
+		return false
+	}
+	for _, st := range c.heldBy(s.Holder) {
+		if st.Name == s.Status && st.Link == s.Link {
+			return false
+		}
+	}
+	return true
 }

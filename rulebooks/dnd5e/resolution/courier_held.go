@@ -51,6 +51,11 @@ type courier struct {
 	steps int
 	// gone is every status that ended in this call, in order.
 	gone []goneRecord
+	// lapsing is the applications whose count runs out at the boundary
+	// being carried, by holder and link: what they would ask at its
+	// crossings is not asked ([courier.unasked]). Nil outside a boundary's
+	// crossings; its lapses are heard in full.
+	lapsing map[heldLink]bool
 	// acts is every act a step asked for, in order ([Output.Acts]).
 	acts []StatusAct
 	// given is every giving a step made, landed or stopped.

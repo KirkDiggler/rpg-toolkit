@@ -272,12 +272,13 @@ func (c *courier) fireAt(ctx context.Context, at courierEvent, only int) (hearin
 		return hearing{}, err
 	}
 	c.held[at.Holder] = unmarkHeld(after)
+	goneFrom := len(c.gone)
 	c.recordGone(at.Holder, held, gone)
 	c.goneOnGiving(len(gone), e)
 	if err := c.linkEnded(ctx, at.Holder, gone, at.Parts); err != nil {
 		return hearing{}, err
 	}
-	joined, err := c.run(ctx, &courierFrame{Event: at, Remaining: steps, Joined: answers, Taking: taking})
+	joined, err := c.run(ctx, &courierFrame{Event: at, Remaining: steps, Joined: answers, Taking: taking, goneFrom: goneFrom, goneSet: true})
 	if err != nil {
 		return hearing{}, err
 	}

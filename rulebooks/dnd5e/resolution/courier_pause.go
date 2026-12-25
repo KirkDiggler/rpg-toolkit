@@ -84,6 +84,12 @@ type courierFrame struct {
 	// thawed says the frame was read back from a pause in this call, so
 	// its taking was told in an earlier one. Never frozen.
 	thawed bool
+	// goneFrom is how many endings the call had recorded when this
+	// hearing began: an ending at or after it ended in this hearing
+	// ([courier.unasked]). Set by [courier.run] when goneSet is false.
+	// Never frozen: a thawed hearing counts from the start of the call.
+	goneFrom int
+	goneSet  bool
 }
 
 // sourcedData is a sourced do as data: its status and the do as the status
@@ -803,7 +809,7 @@ func (c *courier) resume(ctx context.Context, f *frozenCourier, a Answer) ([]sou
 		if err != nil {
 			return nil, err
 		}
-		frame := &courierFrame{Event: ff.Event, Remaining: remaining, Joined: joined, Taking: ff.Taking, thawed: true}
+		frame := &courierFrame{Event: ff.Event, Remaining: remaining, Joined: joined, Taking: ff.Taking, thawed: true, goneSet: true}
 		if ff.Save != nil {
 			if frame.Save, err = thawSave(ff.Save); err != nil {
 				return nil, err

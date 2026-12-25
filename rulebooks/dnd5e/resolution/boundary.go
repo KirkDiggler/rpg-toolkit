@@ -264,6 +264,12 @@ func (m *boundaryMachine) Start(_ context.Context, cast *Participants) (Step, er
 	// A save a held status asks at a crossing is the boundary's to roll, with
 	// the boundary's own roller, as the legacy turn-end check rolls it.
 	if cast.courier != nil {
+		// A status whose count runs out at this boundary is asked nothing
+		// at its crossings ([courier.unasked]): it ends expired, no die.
+		cast.courier.lapsing = map[heldLink]bool{}
+		for _, l := range m.lapses {
+			cast.courier.lapsing[heldLink{l.Member, l.ApplicationID}] = true
+		}
 		cast.courier.roller = m.roller
 		if m.roller == nil {
 			cast.courier.roller = boundaryNoRoller{}
@@ -361,6 +367,11 @@ func (m *boundaryMachine) lapse(i int) Step {
 //
 // Errors: a hearing's; a pause that cannot be written.
 func (m *boundaryMachine) lapseHeard(ctx context.Context, i int, rest []string, resumed bool) (Step, error) {
+	// The lapses themselves are heard in full: what was passed over at the
+	// crossings was the lapsing statuses' questions there, not here.
+	if m.cast.courier != nil {
+		m.cast.courier.lapsing = nil
+	}
 	if err := m.hearLapse(ctx, i, rest, resumed); err != nil {
 		return m.pose(err)
 	}

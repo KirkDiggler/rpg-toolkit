@@ -166,8 +166,6 @@ func (s *BoundaryStatusesTestSuite) TestATurnEndSaveUnderDisadvantage() {
 
 // Gap 36, last claim: when the holder's count lapses at the same turn end
 // that asks her save, the status ends expired and no save is asked.
-// FINDING while red: the turn end is heard before the lapse, so the save
-// of a status about to lapse is still asked (and rolled).
 func (s *BoundaryStatusesTestSuite) TestALapseAtTheTurnEndAsksNoSave() {
 	s.withAuthored()
 	end := []encounter.Boundary{turn(encounter.TurnEnded, heroID)}
