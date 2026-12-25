@@ -20,6 +20,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 func healingCleric() *character.Data {
@@ -241,7 +242,7 @@ func (s *CastSuite) TestCureWoundsHealsSelfAndPaysOnce() {
 	s.ErrorIs(err, session.ErrStaleDeclaration)
 	s.Equal(before, s.dice.next)
 	s.Equal(1, s.characters.byID["cleric"].Resources[resources.SpellSlotLevel1].Current)
-	rested, err := resolution.LongRest(context.Background(), &resolution.LongRestInput{Character: s.characters.byID["cleric"]})
+	rested, err := resolution.LongRest(context.Background(), &resolution.LongRestInput{Character: s.characters.byID["cleric"], Game: status.RulebookGame()})
 	s.Require().NoError(err)
 	s.Equal(2, rested.Character.Resources[resources.SpellSlotLevel1].Current)
 }

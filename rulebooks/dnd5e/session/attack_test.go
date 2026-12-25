@@ -37,10 +37,6 @@ type AttackTestSuite struct {
 	encounters *fakeEncounters
 	characters *fakeCharacters
 	record     *fakeRecord
-
-	// onConditions hosts the suite's shared duels on conditions, for a test
-	// that is not yet live. Off by default: every duel is live.
-	onConditions bool
 }
 
 func TestAttackSuite(t *testing.T) {
@@ -872,9 +868,7 @@ func (s *AttackTestSuite) duelAmong(members []string, sheets ...*character.Data)
 		Field: encounter.FieldInput{Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 8, 8)}},
 		Party: seats,
 	}, members, 0)
-	if !s.onConditions {
-		lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
-	}
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	s.characters.byID = map[string]*character.Data{}
 	for _, sheet := range sheets {
@@ -927,11 +921,6 @@ func competingOffersMonk(s *AttackTestSuite, id string) *character.Data {
 // UNAVAILABLE with text naming the competing offers, and the verb refuses with
 // ErrConflictingOffers instead of ErrBadAttack.
 func (s *AttackTestSuite) TestCompetingAttackOffersBlockAttackAsUnavailable() {
-	// NOT YET LIVE (a finding stopped at the lead): live, Martial Arts and
-	// Shillelagh held as statuses leave the attack row available and the swing
-	// unrefused; no competing offers are named.
-	s.onConditions = true
-	defer func() { s.onConditions = false }()
 	mgr := s.duelAmong([]string{"alice", "bob"}, competingOffersMonk(s, "alice"), armedFighter("bob"))
 
 	attack := currentDeclaration(s.T(), mgr, "sess", "alice", session.VerbAttack)

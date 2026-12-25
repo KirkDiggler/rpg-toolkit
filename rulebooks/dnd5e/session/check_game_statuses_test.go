@@ -60,7 +60,7 @@ func compiledSite(t *testing.T, pairs []string) *dungeonspec.Compiled {
 // refusal, nil when it launched.
 func launchRefusal(t *testing.T, compiled *dungeonspec.Compiled) error {
 	t.Helper()
-	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{}, now: time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC), statusesLive: true}
+	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{}, now: time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)}
 	people := []string{"alice", "bob"}
 	sheets := make([]*character.Data, 0, len(people))
 	for _, id := range people {

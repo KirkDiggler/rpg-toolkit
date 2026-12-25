@@ -56,11 +56,6 @@ type CastSuite struct {
 	// from is the last record seq the member held when the scene was set:
 	// [CastSuite.beats] reads what came after it.
 	from uint64
-	// statusesLive hosts the scene with statuses live
-	// ([session.Config.StatusesLive]) and every sheet on statuses after the
-	// launch; a test sets it before its scene, and each test starts with it
-	// off.
-	statusesLive bool
 	// foeRef, when set, is the stat block the scene's one foe is minted
 	// from, still under the member id "skeleton"; empty is the skeleton's.
 	// Each test starts with it empty.
@@ -81,9 +76,10 @@ func TestCastSuite(t *testing.T) {
 	suite.Run(t, new(CastSuite))
 }
 
-// SetupTest starts each test with statuses not live.
+// SetupTest starts each test with the skeleton for a foe, no area-end
+// reason and no watcher.
 func (s *CastSuite) SetupTest() {
-	s.statusesLive, s.foeRef, s.areaEnd, s.watcherCells = true, "", "", 0
+	s.foeRef, s.areaEnd, s.watcherCells = "", "", 0
 }
 
 // castingBard is levelOneBard with cantrips written onto the sheet — the sheet
@@ -237,10 +233,8 @@ func (s *CastSuite) build(
 		Monsters: monsters,
 	})
 	s.Require().NotEmpty(launched.Formed, "standing in plain sight must start a fight")
-	if s.statusesLive {
-		lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
-		s.Require().True(heldOf(s.T(), mgr, "sess", bard.ID).Statuses, "precondition: %s is read from their statuses", bard.ID)
-	}
+	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
+	s.Require().True(heldOf(s.T(), mgr, "sess", bard.ID).Statuses, "precondition: %s is read from their statuses", bard.ID)
 
 	turn, err := mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: bard.ID})
 	s.Require().NoError(err)
@@ -267,22 +261,14 @@ func (s *CastSuite) spendFirstLevelSlots(member string) {
 // holdInspiration puts a Bardic Inspiration die on the member's stored sheet.
 // The grant itself is exercised elsewhere; the freeze scene starts from a
 // member who already holds one, so a change to the grant cannot quietly
-// rewrite what this scene is testing. With statuses live
-// ([CastSuite.statusesLive]) the die is the status the rulebook gives, so
-// the scene stays on statuses.
+// rewrite what this scene is testing. The die is the status the rulebook
+// gives.
 func (s *CastSuite) holdInspiration(member string) {
 	s.T().Helper()
 	ctx := context.Background()
 	stored, err := s.characters.GetCharacter(ctx, member)
 	s.Require().NoError(err)
-	if s.statusesLive {
-		stored.Statuses = append(stored.Statuses, offeredDie("inspired")...)
-		s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
-		return
-	}
-	raw, err := conditions.NewInspiredCondition(member, member, conditions.InspiredDie).ToJSON()
-	s.Require().NoError(err)
-	stored.Conditions = append(stored.Conditions, raw)
+	stored.Statuses = append(stored.Statuses, offeredDie("inspired")...)
 	s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
 }
 

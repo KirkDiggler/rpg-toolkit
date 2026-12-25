@@ -100,15 +100,11 @@ func wrathDescription(t *testing.T, sheet *character.Data) string {
 // TestPendingAttackWindowCarriesProseAcrossReload: a skeleton's swing during
 // the cleric's walk asks about Wrath of the Storm on a pending-attack window.
 func TestPendingAttackWindowCarriesProseAcrossReload(t *testing.T) {
-	// NOT YET LIVE (expected at the root pin that hears Wrath on the hit):
-	// the pending-attack window is the legacy path's, asked before the roll,
-	// and the script has the swing miss; on statuses Wrath is heard on the
-	// hit. Held on conditions, the skeletons given their old blobs.
-	s := &CastSuite{statusesLive: false}
+	s := &CastSuite{}
 	s.SetT(t)
 	cleric := s.tempestSheet()
 	s.sceneWithSecondSkeleton(cleric, 1, 1, 15, 3, 3, 3, 3, 3, 3, 3, 3)
-	s.monstersOnConditions()
+	s.onStatuses()
 	out, err := s.mgr.Move(context.Background(), &session.MoveInput{Session: "sess", Member: "cleric",
 		DeclarationID: currentMoveID(t, s.mgr, "sess", "cleric"), Path: []spatial.Position{{X: 0, Y: 1}}})
 	require.NoError(t, err)
@@ -128,7 +124,7 @@ func TestPendingAttackWindowCarriesProseAcrossReload(t *testing.T) {
 // TestPostRollWindowCarriesProseAcrossReload: a swing by an inspired bard
 // pauses on the attack roll and offers the Bardic Inspiration die.
 func TestPostRollWindowCarriesProseAcrossReload(t *testing.T) {
-	s := &CastSuite{statusesLive: true}
+	s := &CastSuite{}
 	s.SetT(t)
 	bard := castingBard("bard", spells.TrueStrike, spells.ViciousMockery)
 	armForSwinging(bard)
@@ -176,7 +172,7 @@ func TestDoorCheckOfferWindowCarriesProseAcrossReload(t *testing.T) {
 // tempest cleric asks about Wrath of the Storm on a cast-offer window, with
 // both damage choices described.
 func TestCastOfferWindowCarriesProseAcrossReload(t *testing.T) {
-	s := &CastSuite{statusesLive: true}
+	s := &CastSuite{}
 	s.SetT(t)
 	cleric := s.tempestSheet()
 	s.sceneWithAllies(castingBardWithSpells("aaron", spells.InflictWounds), []*character.Data{cleric}, 6, 15, 1, 1, 1, 1, 4, 5)

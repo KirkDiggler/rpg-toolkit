@@ -51,7 +51,7 @@ func TestTheEquipmentSeamCarriesEveryStandingField(t *testing.T) {
 		data:   &SessionData{},
 		live:   &liveEncounter{},
 		memo:   newParticipationMemo(),
-		facts:  newSheetFactsMemo(nil),
+		facts:  rulebookFacts(),
 	}
 	copied := reflect.ValueOf(equipmentBeside(source))
 	for i := 0; i < copied.NumField(); i++ {

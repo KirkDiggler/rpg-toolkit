@@ -28,13 +28,10 @@ import (
 // fogCloudID is the rulebook's status a cast Fog Cloud's place holds.
 const fogCloudID = "fog_cloud"
 
-// liveFromLaunch hosts the next scene, and every manager the test builds
-// over it, with statuses live from the launch on ([CastSuite.statusesLive]).
-// The cloud's area end is then told its place ending's reason
+// liveFromLaunch has the cloud's area end told its place ending's reason
 // ([CastSuite.areaEnd]): a broken concentration, as most twins end it; a
 // twin that ends the cloud otherwise asserts its own.
 func (s *CastSuite) liveFromLaunch() {
-	s.statusesLive = true
 	s.areaEnd = string(status.ReasonConcentrationBroken)
 }
 

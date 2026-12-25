@@ -42,14 +42,7 @@ type CastPauseSuite struct {
 	sessions   *fakeSessions
 	encounters *fakeEncounters
 	characters *fakeCharacters
-
-	// statusesLive hosts the scene on statuses, every sheet looked at again.
-	// SetupTest turns it on; a test still on conditions turns it off first.
-	statusesLive bool
 }
-
-// SetupTest starts every test with statuses live.
-func (s *CastPauseSuite) SetupTest() { s.statusesLive = true }
 
 func TestCastPauseSuite(t *testing.T) {
 	suite.Run(t, new(CastPauseSuite))
@@ -115,10 +108,8 @@ func (s *CastPauseSuite) scene(sheets []*character.Data, at map[string]spatial.P
 		monsterAt("skeleton", refs.Monsters.Skeleton().String(), int(skeleton.X), int(skeleton.Y)))
 	launched := launchScene(s.T(), mgr, sc)
 	s.Require().NotEmpty(launched.Formed, "standing in plain sight must start a fight")
-	if s.statusesLive {
-		lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
-		s.Require().True(heldOf(s.T(), mgr, "sess", sheets[0].ID).Statuses, "precondition: %s is read from their statuses", sheets[0].ID)
-	}
+	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
+	s.Require().True(heldOf(s.T(), mgr, "sess", sheets[0].ID).Statuses, "precondition: %s is read from their statuses", sheets[0].ID)
 
 	for _, sheet := range sheets {
 		// AFTER the launch, never before: Launch writes each seated member's

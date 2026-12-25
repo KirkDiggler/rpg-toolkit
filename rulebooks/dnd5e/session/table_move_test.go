@@ -120,9 +120,6 @@ type tableScene struct {
 	live *actCapture
 	// logger, when set, is the host's logger.
 	logger *slog.Logger
-	// statusesLive, when set, hosts with statuses live
-	// ([session.Config.StatusesLive]).
-	statusesLive bool
 }
 
 func tableSiteText(t *testing.T, pairs ...string) string {

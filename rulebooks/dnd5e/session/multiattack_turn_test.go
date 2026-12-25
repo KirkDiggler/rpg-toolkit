@@ -111,9 +111,7 @@ func (s *MonsterTurnTestSuite) TestAGoblinBossMultiattackIsTwoBeatsInOneTurn() {
 
 	launched := launchScene(s.T(), mgr, bossBesideFighter())
 	s.Require().NotEmpty(launched.Formed)
-	if !s.onConditions {
-		lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
-	}
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	before := len(s.storyBeats(mgr, "fighter"))
 	out, err := mgr.EndTurn(ctx, &session.EndTurnInput{
@@ -172,9 +170,7 @@ func (s *MonsterTurnTestSuite) TestAMultiattackSpendsTheTurnsOneAttack() {
 	mgr := s.tombManager(firstInReach{}, testDice{})
 
 	launchScene(s.T(), mgr, bossBesideFighter())
-	if !s.onConditions {
-		lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
-	}
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	// firstInReach asks to attack on every view it is given, so a turn loop
 	// that granted a sequence a fresh attack each time would swing forever.
@@ -216,9 +212,7 @@ func (s *MonsterTurnTestSuite) TestASequenceStopsWhenTheTargetGoesDown() {
 	s.Require().NoError(err)
 
 	launchScene(s.T(), mgr, bossBesideFighter())
-	if !s.onConditions {
-		lookAgainLive(s.T(), mgr, characters, s.sessions, "sess")
-	}
+	lookAgainLive(s.T(), mgr, characters, s.sessions, "sess")
 
 	before := len(s.storyBeats(mgr, "fighter"))
 	_, err = mgr.EndTurn(ctx, &session.EndTurnInput{
@@ -304,10 +298,6 @@ func (s *MonsterTurnTestSuite) holdSpellAfterJoin(chars *fakeCharacters, id stri
 // player the defender rolled twice at the end of the action and hides which
 // blow each roll answered.
 func (s *MonsterTurnTestSuite) TestEachSwingsConcentrationCheckLandsBehindItsOwnBeat() {
-	// NOT YET LIVE (a finding stopped at the lead): live, the two swings' concentration checks are told after both blows (struck,
-	// struck, saved, saved), not each behind its own (Kirk's per-hit ruling).
-	s.onConditions = true
-	defer func() { s.onConditions = false }()
 	ctx := context.Background()
 
 	chars := newFakeCharacters(armedFighter("fighter"))
@@ -319,10 +309,8 @@ func (s *MonsterTurnTestSuite) TestEachSwingsConcentrationCheckLandsBehindItsOwn
 	s.Require().NoError(err)
 
 	launchScene(s.T(), mgr, bossBesideFighter())
-	if !s.onConditions {
-		lookAgainLive(s.T(), mgr, chars, s.sessions, "sess")
-	}
-	s.holdSpellAfterJoin(chars, "fighter", !s.onConditions)
+	lookAgainLive(s.T(), mgr, chars, s.sessions, "sess")
+	s.holdSpellAfterJoin(chars, "fighter", true)
 
 	before := len(s.storyBeats(mgr, "fighter"))
 	_, err = mgr.EndTurn(ctx, &session.EndTurnInput{
@@ -366,11 +354,6 @@ func (s *MonsterTurnTestSuite) TestASwingThatBreaksConcentrationEndsItsAreaInThe
 // nothing about what was told. Declining tells the second swing and nothing
 // from the first again.
 func (s *MonsterTurnTestSuite) TestAPostHitInsideAMultiattackTellsTheSettledSwingAtThePause() {
-	// NOT YET LIVE (a finding stopped at the lead): live, Wrath is asked before the swing's damage, so nothing is told at the
-	// pause; TestAPostHitInsideAMultiattackPausesAndResumesOnStatuses is its
-	// live twin.
-	s.onConditions = true
-	defer func() { s.onConditions = false }()
 	ctx := context.Background()
 	// Initiative twice; swing one attacks 15, damage 3, and the fighter's
 	// concentration save is a 1; on the resume swing two rolls at
@@ -423,9 +406,6 @@ func swingTrain(beats []string) []string {
 // and its break — is told at it, and the area closes then: the area and the
 // story agree at every pause.
 func (s *MonsterTurnTestSuite) TestARepausedSequenceLandsWhatItHasTold() {
-	// NOT YET LIVE (a finding stopped at the lead): live, the resume does not tell the concentration break.
-	s.onConditions = true
-	defer func() { s.onConditions = false }()
 	ctx := context.Background()
 	// Initiative twice; swing one attack 15, damage 3, a d20 of 20 before the
 	// pause; on the resume a 15, then attack 15, damage 3 and a save of 1.
@@ -479,10 +459,8 @@ func (s *MonsterTurnTestSuite) bossBreaksTheFightersAreaWith(wrath bool, roller 
 	})
 	s.Require().NoError(err)
 	launchScene(s.T(), mgr, bossBesideFighter())
-	if !s.onConditions {
-		lookAgainLive(s.T(), mgr, chars, s.sessions, "sess")
-	}
-	s.holdSpellAfterJoin(chars, "fighter", !s.onConditions)
+	lookAgainLive(s.T(), mgr, chars, s.sessions, "sess")
+	s.holdSpellAfterJoin(chars, "fighter", true)
 	// A frail constitution, so testDice's flat 10 fails the check: CON 6 is -2.
 	seated, err := chars.GetCharacter(ctx, "fighter")
 	s.Require().NoError(err)
@@ -510,10 +488,6 @@ func (s *MonsterTurnTestSuite) bossBreaksTheFightersAreaWith(wrath bool, roller 
 // told at it; declining resumes a sequence with nothing left to swing and
 // tells neither again.
 func (s *MonsterTurnTestSuite) TestASequenceThatPausesOnItsSecondSwingTellsBoth() {
-	// NOT YET LIVE (a finding stopped at the lead): live, only the first swing's miss is told at the pause (Wrath asked
-	// before the second swing's damage).
-	s.onConditions = true
-	defer func() { s.onConditions = false }()
 	ctx := context.Background()
 	// Initiative twice; swing one attacks with a 1 and misses; swing two
 	// rolls at disadvantage, 15 and 15, damage 3, and the fighter's
@@ -538,9 +512,6 @@ func (s *MonsterTurnTestSuite) TestASequenceThatPausesOnItsSecondSwingTellsBoth(
 // the pause. The fighter holds back, the second swing misses and the sequence
 // completes; the resume tells only that miss.
 func (s *MonsterTurnTestSuite) TestACompletedSequenceTellsOnlyWhatSettledAfterItsPause() {
-	// NOT YET LIVE (a finding stopped at the lead): live, the fighter's area still stands at the pause.
-	s.onConditions = true
-	defer func() { s.onConditions = false }()
 	ctx := context.Background()
 	// Initiative twice; swing one attacks 15, damage 3, and the fighter's
 	// concentration save is a 1; on the resume swing two rolls at
@@ -576,9 +547,7 @@ func (s *MonsterTurnTestSuite) TestATurnBoundaryTellsConcentrationItEnded() {
 	})
 	s.Require().NoError(err)
 	launchScene(s.T(), mgr, bossBesideFighter())
-	if !s.onConditions {
-		lookAgainLive(s.T(), mgr, chars, s.sessions, "sess")
-	}
+	lookAgainLive(s.T(), mgr, chars, s.sessions, "sess")
 
 	seated, err := chars.GetCharacter(ctx, "fighter")
 	s.Require().NoError(err)

@@ -31,14 +31,7 @@ type InspireSuite struct {
 	sessions   *fakeSessions
 	encounters *fakeEncounters
 	characters *fakeCharacters
-
-	// statusesLive hosts the next scene with statuses live from the launch
-	// on, every sheet holding no conditions ([Config.StatusesLive]).
-	statusesLive bool
 }
-
-// SetupTest hosts each test on the legacy path unless it asks otherwise.
-func (s *InspireSuite) SetupTest() { s.statusesLive = false }
 
 func TestInspireSuite(t *testing.T) {
 	suite.Run(t, new(InspireSuite))
@@ -99,9 +92,7 @@ func (s *InspireSuite) scene(uses, apart int) *session.Manager {
 	// Launch long-rests the party, refilling the pool: the bard's sheet with
 	// exactly `uses` is written after it.
 	s.characters.byID["bard"] = levelOneBard("bard", uses)
-	if s.statusesLive {
-		holdNoConditions(s.characters, s.sessions, "sess")
-	}
+	holdNoConditions(s.characters, s.sessions, "sess")
 	return mgr
 }
 
@@ -245,7 +236,6 @@ func (s *InspireSuite) TestAnInspiredAllyIsAlreadyInspired() {
 // refuse it before the price, [session.CannotActivateError]), with nothing
 // spent: neither a use nor the bard's bonus action.
 func (s *InspireSuite) TestAnInspiredAllyIsRefusedOnStatuses() {
-	s.statusesLive = true
 	mgr := s.scene(2, 1)
 	_, err := s.grant(mgr, "fighter")
 	s.Require().NoError(err)

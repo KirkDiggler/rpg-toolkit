@@ -10,16 +10,13 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/npc"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -71,12 +68,16 @@ func (s *SheetSeamSuite) SetupTest() {
 			"skel-1":   encounter.KindMonster,
 			"merchant": encounter.KindWorld,
 		},
+		facts: rulebookFacts(),
 	})
 }
 
-// sheetOf asks the seam for one member's facts, through the capability.
+// sheetOf asks the seam for one member's facts, through the capability, as
+// its own verb would: with a fresh facts memo, so a sheet changed between two
+// asks is read by the second.
 func (s *SheetSeamSuite) sheetOf(id encounter.MemberID) encounter.SheetFacts {
 	s.T().Helper()
+	s.seam.facts = rulebookFacts()
 	all, err := s.seam.Sheets([]encounter.MemberID{id})
 	s.Require().NoError(err)
 	facts, ok := all[id]
@@ -84,9 +85,11 @@ func (s *SheetSeamSuite) sheetOf(id encounter.MemberID) encounter.SheetFacts {
 	return facts
 }
 
-// sightOf asks the seam how far one member sees, in cells.
+// sightOf asks the seam how far one member sees, in cells, as its own verb
+// would (a fresh facts memo).
 func (s *SheetSeamSuite) sightOf(id encounter.MemberID) int {
 	s.T().Helper()
+	s.seam.facts = rulebookFacts()
 	all, err := s.seam.Sight([]encounter.MemberID{id})
 	s.Require().NoError(err)
 	cells, ok := all[id]
@@ -204,7 +207,6 @@ func (s *SheetSeamSuite) TestAMonsterSeesWhatItsStatBlockAuthors() {
 		"the skeleton sees 60 feet through the dark; the human sees none of it")
 
 	s.placeMonster("armor-1", refs.Monsters.AnimatedArmor().String())
-	s.seam.facts = nil
 	s.Equal(encounter.CellsFromFeet(60), s.sightOf("armor-1"), "blind beyond 60 feet: it perceives 60")
 }
 
@@ -294,38 +296,19 @@ func (s *SheetSeamSuite) placeMonster(id, ref string) {
 	s.seam.kinds[id] = encounter.KindMonster
 }
 
-// placeMonsterOnConditions is placeMonster for a test whose subject is the
-// legacy conditions read: the stat block also holds the catalog's traits as
-// the condition blobs the rulebook writes for them, which the mint no longer
-// keeps. It goes with that read.
-func (s *SheetSeamSuite) placeMonsterOnConditions(id, ref string) {
-	s.T().Helper()
-	s.placeMonster(id, ref)
-	build, constructed := monsters.ByRef(ref)
-	s.Require().True(constructed, "the catalog builds %s", ref)
-	s.data.NPCs[len(s.data.NPCs)-1].Conditions = build(id).ToData().Conditions
-}
-
 // TestAGoblinMayDisengageAsABonusAction is the sheet half of rpg-toolkit#2032:
 // a goblin's stat block carries Nimble Escape, so its facts name the trait —
-// its ref, and the name the conditions registry renders for it — and the
-// composition can tell the story with both. A wolf carries no such trait, and
+// its status ref, and the status's title — and the composition can tell the
+// story with both. A wolf carries no such trait, and
 // a player's bonus actions are its own sheet's economy, so both answer zero.
 func (s *SheetSeamSuite) TestAGoblinMayDisengageAsABonusAction() {
-	// LEGACY SUBJECT: the trait read from the goblin's condition blob; the
-	// goblin's nimble_escape status read on the game replaces it.
-	s.placeMonsterOnConditions("gob-1", refs.Monsters.Goblin().String())
+	s.placeMonster("gob-1", refs.Monsters.Goblin().String())
 	s.placeMonster("wolf-1", refs.Monsters.Wolf().String())
 
-	display, known := conditions.DisplayFor(*refs.MonsterTraits.NimbleEscape())
-	s.Require().True(known, "the trait has a registry descriptor")
-
 	s.Equal(encounter.ActivationIdentity{
-		Ref:  refs.MonsterTraits.NimbleEscape().String(),
-		Name: display.Name,
-	}, s.sheetOf("gob-1").BonusDisengage)
-	s.Equal("Nimble Escape", s.sheetOf("gob-1").BonusDisengage.Name,
-		"the descriptor's name, which is what the story says")
+		Ref:  status.RefOf(refs.MonsterTraits.NimbleEscape().ID).String(),
+		Name: "Nimble Escape",
+	}, s.sheetOf("gob-1").BonusDisengage, "the status's title, which is what the story says")
 
 	s.Zero(s.sheetOf("wolf-1").BonusDisengage, "a wolf has no Nimble Escape")
 	s.Zero(s.sheetOf("skel-1").BonusDisengage, "nor does a skeleton")
@@ -342,19 +325,6 @@ func (s *SheetSeamSuite) TestAnUnreadableStatBlockIsRefusedNotAnsweredZero() {
 
 	_, err := s.seam.Sheets([]encounter.MemberID{"gob-1"})
 	s.ErrorIs(err, ErrBadNPC)
-}
-
-// TestATraitWithNoDescriptorIsRefusedNotTold: a trait the registry cannot
-// name is refused, rather than handed to the composition as a beat with no
-// name (which the composition would refuse as half-named anyway).
-func (s *SheetSeamSuite) TestATraitWithNoDescriptorIsRefusedNotTold() {
-	// LEGACY SUBJECT: the trait read from the goblin's condition blob; the
-	// goblin's nimble_escape status read on the game replaces it.
-	s.placeMonsterOnConditions("gob-1", refs.Monsters.Goblin().String())
-	block := &s.data.NPCs[len(s.data.NPCs)-1]
-
-	_, err := bonusDisengageOf(block, func(core.Ref) (string, bool) { return "", false }, nil)
-	s.ErrorIs(err, ErrUnknownContent)
 }
 
 // TestAPlayerHearsWithItsSheetsPassivePerception is the character half of

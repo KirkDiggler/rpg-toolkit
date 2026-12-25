@@ -64,15 +64,14 @@ const tipsyBlock = "statuses:\n  tipsy:\n    name: Tipsy\n    maintenance: [ { e
 // contestScene launches the site and has alice and bob sit and be dealt in.
 func contestScene(t *testing.T, pairs []string) *tableScene {
 	t.Helper()
-	return contestSceneOf(t, pairs, false)
+	return contestSceneOf(t, pairs)
 }
 
-// contestSceneOf is [contestScene] with statuses live or not; live, every
-// sheet holds statuses and no condition before anyone sits.
-func contestSceneOf(t *testing.T, pairs []string, live bool) *tableScene {
+// contestSceneOf is [contestScene]'s launch: every sheet holds statuses and
+// no condition before anyone sits.
+func contestSceneOf(t *testing.T, pairs []string) *tableScene {
 	t.Helper()
-	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{}, now: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC),
-		statusesLive: live}
+	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{}, now: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)}
 	people := []string{"alice", "bob", "carol"} // carol never sits: the bystander
 	sheets := make([]*character.Data, 0, len(people))
 	for _, id := range people {
@@ -88,9 +87,7 @@ func contestSceneOf(t *testing.T, pairs []string, live bool) *tableScene {
 		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: people,
 	})
 	require.NoError(t, err, "positive first: the site with a written contest launches")
-	if live {
-		holdNoConditions(s.chars, s.sess, "sess")
-	}
+	holdNoConditions(s.chars, s.sess, "sess")
 	s.script()
 	for _, member := range []string{"alice", "bob"} {
 		_, err := s.rawMove(member, session.TableMoveSit)

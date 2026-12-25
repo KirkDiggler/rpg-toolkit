@@ -112,3 +112,11 @@ func lookAgainLiveInternal(t testing.TB, mgr *Manager, chars *strikeCharacters, 
 		require.True(t, held.Statuses, "precondition: %s is read from their statuses", member)
 	}
 }
+
+// rulebookFacts is a sheet-facts memo over the rulebook's game alone, for a
+// seam a test builds by hand: every read is given the game.
+func rulebookFacts() *sheetFactsMemo {
+	return newSheetFactsMemo(func(context.Context, *SessionData) (*status.Game, error) {
+		return status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
+	})
+}

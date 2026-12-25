@@ -191,11 +191,6 @@ func (s *MonsterTurnTestSuite) TestAMultiattackWhoseSecondSwingFellsATargetWithA
 // the retaliation still makes its second swing. That is not this seam's to
 // close, and this test pins only where the fall is told.
 func (s *MonsterTurnTestSuite) TestARetaliationThatFellsTheAttackerIsToldBeforeTheFall() {
-	// NOT YET LIVE (a finding stopped at the lead): live, Wrath is asked on the
-	// first swing's hit before its damage, and after the answer the swing's
-	// save is told first and the boss's fall is not the last beat.
-	s.onConditions = true
-	defer func() { s.onConditions = false }()
 	ctx := context.Background()
 	// Initiative twice; swing one attacks 15, damage 3 and the fighter's save
 	// is a 1. On the answer, Wrath's save for the boss is a 4 and its two dice

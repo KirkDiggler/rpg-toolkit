@@ -115,7 +115,7 @@ func rageGiving(t *testing.T) *activationEventScene {
 // table's game for a failed drink.
 func tableGiving(t *testing.T) *tableScene {
 	t.Helper()
-	s := contestSceneOf(t, contestSite("tipsy", tipsyChanges), true)
+	s := contestSceneOf(t, contestSite("tipsy", tipsyChanges))
 	require.True(t, heldOf(t, s.mgr, "sess", "alice").Statuses, "precondition: alice is read from her statuses")
 	_, err := s.play("alice", contestMove, 1)
 	require.NoError(t, err)

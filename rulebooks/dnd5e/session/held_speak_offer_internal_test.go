@@ -130,7 +130,7 @@ func TestCapacityShortfallShowsTheFirstKeyInStableOrder(t *testing.T) {
 }
 
 func TestHeldFactsMemoDoesNotAliasActOrSpeakLists(t *testing.T) {
-	memo := newSheetFactsMemo(nil)
+	memo := rulebookFacts()
 	fresh := func(encounter.MemberID) (encounter.SheetFacts, error) {
 		return encounter.SheetFacts{CannotAct: []string{"Asleep"}, CannotSpeak: []string{"Silenced"}}, nil
 	}

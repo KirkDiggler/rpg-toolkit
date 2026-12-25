@@ -170,11 +170,6 @@ func instantiateWithWeaponAugments(id string, ref string, weaponRefs []string, a
 		return nil, err
 	}
 	data := built.ToData()
-	// The mint writes no condition blob: every trait and free reaction the
-	// creature holds is among its statuses (the catalog's constructors give
-	// the traits, [mintStatuses] the free reactions), and the rulebook's
-	// ToData still writes the traits as conditions beside them.
-	data.Conditions = nil
 
 	return data, nil
 }

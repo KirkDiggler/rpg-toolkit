@@ -11,11 +11,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // sheet_facts_memo_internal_test.go is the per-verb sheet facts memo
@@ -45,23 +43,16 @@ func (c countingCharacters) SaveCharacter(_ context.Context, data *character.Dat
 	return nil
 }
 
-// heldBlob is a Held status's recipient half for member: one cannot-move part.
-func heldBlob(t *testing.T, member string) json.RawMessage {
+// heldWorldFacts is a sheet-facts memo over a world holding the castle's Held:
+// one status that takes moving away.
+func heldWorldFacts(t *testing.T) *sheetFactsMemo {
 	t.Helper()
-	ref := refs.Conditions.LinkedEffects().String()
-	config := json.RawMessage(`{"application_id":"held:` + member + `","address_source_id":"held:` + member + `","role":"recipient",` +
-		`"bindings":{"name":"Held","owner":{"member_id":"hall-1","condition_ref":"` + ref + `","source_id":"held:` + member + `"},` +
-		`"member_key":"` + member + `","parts":[{"key":"hold","kind":"cannot","on_terminal":"part","params":{"what":["move"]}}]}}`)
-	made, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{Ref: ref, MemberID: member,
-		Origin: &dnd5eEvents.ConditionOrigin{Ref: *refs.Conditions.LinkedEffects(), EntityID: "hall-1"}, Config: config})
-	require.NoError(t, err)
-	blob, err := made.Condition.ToJSON()
-	require.NoError(t, err)
-	return blob
+	world := map[string]json.RawMessage{"held": json.RawMessage(statusesGameCastle["held"])}
+	return newSheetFactsMemo(func(context.Context, *SessionData) (*status.Game, error) { return statusGameOf(world) })
 }
 
 func TestCannotNoticeMemoDoesNotLendSourceNames(t *testing.T) {
-	memo := newSheetFactsMemo(nil)
+	memo := rulebookFacts()
 	stored := encounter.SheetFacts{CannotNotice: []string{"Unnoticing"}}
 	fresh := func(encounter.MemberID) (encounter.SheetFacts, error) { return stored, nil }
 	first, err := memo.read("guard", fresh)
@@ -82,15 +73,15 @@ func TestASheetIsReadOncePerVerbAndAWrittenSheetIsReadAgain(t *testing.T) {
 	alice := dwarfCharacterRecord("alice", 10)
 	skeleton, err := instantiate("skel-1", "dnd5e:monsters:skeleton", nil, nil)
 	require.NoError(t, err)
-	free := append([]json.RawMessage(nil), skeleton.Conditions...)
-	skeleton.Conditions = append(skeleton.Conditions, heldBlob(t, "skel-1"))
+	free := append([]status.Data(nil), skeleton.Statuses...)
+	skeleton.Statuses = append(skeleton.Statuses, status.Data{ID: "held"})
 
 	repo := countingCharacters{byID: map[string]*character.Data{"alice": alice}, reads: map[string]int{}}
 	data := &SessionData{NPCs: []monster.Data{*skeleton}}
 	scope := &writeScope{data: data, standing: standingSeam{
 		ctx: context.Background(), sheets: storeOf(repo), data: data,
 		kinds: map[string]encounter.MemberKind{"alice": encounter.KindPlayer, "skel-1": encounter.KindMonster},
-		memo:  newParticipationMemo(), facts: newSheetFactsMemo(nil),
+		memo:  newParticipationMemo(), facts: heldWorldFacts(t),
 	}}
 	seam := sheetsBeside(scope.standing)
 	both := []encounter.MemberID{"alice", "skel-1"}
@@ -113,11 +104,11 @@ func TestASheetIsReadOncePerVerbAndAWrittenSheetIsReadAgain(t *testing.T) {
 
 	// The verb gives alice a hold: her sheet saved through the verb's store.
 	held := dwarfCharacterRecord("alice", 10)
-	held.Conditions = append(held.Conditions, heldBlob(t, "alice"))
+	held.Statuses = append(held.Statuses, status.Data{ID: "held"})
 	require.NoError(t, sheetStore{repo: repo, scope: scope}.save(context.Background(), held))
 	// And ends the skeleton's: its sheet replaced in the record.
 	ended := data.NPCs[0]
-	ended.Conditions = free
+	ended.Statuses = free
 	scope.replaceMonsterSheet(&ended)
 
 	after := ask()

@@ -195,7 +195,9 @@ func (s *KitchenStatusSuite) TestTheFeastRaisesTheProjectedMaximum() {
 	stored, err := s.characters.GetCharacter(context.Background(), "alice")
 	s.Require().NoError(err)
 	s.Equal(30, stored.HitPoints, "full (28) healed by 2 reaches the raised maximum")
-	projected, err := resolution.ProjectCharacter(context.Background(), &resolution.ProjectCharacterInput{Character: stored})
+	game, err := s.mgr.StatusGameForTest(context.Background(), "sess")
+	s.Require().NoError(err)
+	projected, err := resolution.ProjectCharacter(context.Background(), &resolution.ProjectCharacterInput{Character: stored, Game: game})
 	s.Require().NoError(err)
 	s.Equal(30, projected.Sheet.MaxHitPoints)
 }

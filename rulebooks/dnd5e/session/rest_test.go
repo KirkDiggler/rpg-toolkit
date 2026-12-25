@@ -37,14 +37,9 @@ type RestSuite struct {
 	mgr        *session.Manager
 	// marks is each member's last story seq when the scene was handed over.
 	marks map[string]uint64
-	// statusesLive hosts the next launch with statuses live
-	// ([session.Config.StatusesLive]) and its sheets on statuses; each test
-	// starts with it on, and one not yet ported turns it off.
-	statusesLive bool
 }
 
 // SetupTest starts each test with statuses live.
-func (s *RestSuite) SetupTest() { s.statusesLive = true }
 
 func TestRestSuite(t *testing.T) { suite.Run(t, new(RestSuite)) }
 
@@ -84,10 +79,8 @@ func (s *RestSuite) launch(sc scene, clock []string, alice, bob *character.Data,
 	}
 	s.characters.byID[alice.ID] = alice
 	s.characters.byID[bob.ID] = bob
-	if s.statusesLive {
-		lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, testSession)
-		s.Require().True(heldOf(s.T(), mgr, testSession, alice.ID).Statuses, "precondition: %s is read from their statuses", alice.ID)
-	}
+	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, testSession)
+	s.Require().True(heldOf(s.T(), mgr, testSession, alice.ID).Statuses, "precondition: %s is read from their statuses", alice.ID)
 	s.encounters.byID[testSession].SightAreas = append(s.encounters.byID[testSession].SightAreas, areas...)
 	s.stream.published = nil
 	s.marks = map[string]uint64{}
@@ -241,7 +234,6 @@ func (s *RestSuite) TestAStrangerCannotRest() {
 // alice's Blessed, which concentration_ended already tells; legacy tells it
 // only under the concentration. It stays on conditions until that is ruled.
 func (s *RestSuite) TestTheRestBeatTellsWhatItRefilledAndWhatItEnded() {
-	s.statusesLive = false
 	bob := withHitDice(secondWindFighter(s.T(), "bob", 10, 28), 1)
 	// Spent: the uses are the shared pool (rulebook v0.227.0), not a feature key.
 	bob.Resources[resources.SecondWind] = character.RecoverableResourceData{

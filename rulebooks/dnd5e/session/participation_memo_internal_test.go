@@ -5,7 +5,6 @@ package session
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -14,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // TestAMonsterSheetWrittenMidVerbIsReadAtTheNextAssessment holds the law the
@@ -36,6 +36,7 @@ func TestAMonsterSheetWrittenMidVerbIsReadAtTheNextAssessment(t *testing.T) {
 		data:   data,
 		kinds:  map[string]encounter.MemberKind{"guard": encounter.KindMonster, "other": encounter.KindMonster},
 		memo:   newParticipationMemo(),
+		facts:  rulebookFacts(),
 	}}
 	both := []encounter.MemberID{"guard", "other"}
 
@@ -71,8 +72,8 @@ func TestAKeptCompulsionStillDrivesAndAWrittenOneIsSeen(t *testing.T) {
 	counted := CountParticipationAttachesForTest(t)
 	guard, err := instantiate("guard", "dnd5e:monsters:skeleton", nil, nil)
 	require.NoError(t, err)
-	free := append([]json.RawMessage(nil), guard.Conditions...)
-	guard.Conditions = append(guard.Conditions, commandedBlob(t, "guard", "bard", "approach"))
+	free := append([]status.Data(nil), guard.Statuses...)
+	guard.Statuses = append(guard.Statuses, commandedStatus("bard", "approach"))
 
 	data := &SessionData{NPCs: []monster.Data{*guard}}
 	scope := &writeScope{data: data, standing: standingSeam{
@@ -81,6 +82,7 @@ func TestAKeptCompulsionStillDrivesAndAWrittenOneIsSeen(t *testing.T) {
 		data:   data,
 		kinds:  map[string]encounter.MemberKind{"guard": encounter.KindMonster},
 		memo:   newParticipationMemo(),
+		facts:  rulebookFacts(),
 	}}
 	turnOf := func() encounter.TurnParticipation {
 		t.Helper()
@@ -102,7 +104,7 @@ func TestAKeptCompulsionStillDrivesAndAWrittenOneIsSeen(t *testing.T) {
 	require.Equal(t, first, second, "precondition: the second answer came from the memo")
 
 	lifted := data.NPCs[0]
-	lifted.Conditions = free
+	lifted.Statuses = free
 	scope.replaceMonsterSheet(&lifted)
 	assert.Equal(t, encounter.TurnParticipationWait, turnOf(), "a write that lifts the compulsion is seen")
 }

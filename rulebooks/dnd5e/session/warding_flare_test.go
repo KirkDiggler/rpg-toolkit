@@ -12,7 +12,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -95,26 +94,6 @@ func (s *CastSuite) TestFlareMonsterTurnReloadResumesWithoutRepeatingAttack() {
 		})
 	}
 }
-func (s *CastSuite) TestFlareBeforeSpellAttackUsesSharedCastContinuation() {
-	// LEGACY TWIN, on conditions until it is retired: TestFlareBeforeSpellAttackResumesAcrossAReloadOnStatuses runs
-	// these claims live; this one stands until that is confirmed claim by claim.
-	s.statusesLive = false
-	s.sceneWithAllies(castingBardWithSpells("aaron", spells.InflictWounds), []*character.Data{s.flareSheet()}, 6, 15, 1, 1, 1, 1)
-	rolls := s.dice.next
-	row := s.castRow(spells.InflictWounds)
-	out, err := s.mgr.Cast(context.Background(), &session.CastInput{Session: "sess", Member: "aaron", DeclarationID: row.ID, Targets: []string{"cleric"}})
-	s.Require().NoError(err)
-	s.True(out.Posed)
-	s.Equal(rolls, s.dice.next)
-	s.reloadHealingScene()
-	react := s.flareReaction()
-	_, err = s.mgr.React(context.Background(), &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: react.ID, Answer: session.Take("use")})
-	s.Require().NoError(err)
-	s.Equal(1, s.characters.byID["aaron"].Resources[resources.SpellSlotLevel1].Current)
-	s.Equal(2, s.characters.byID["cleric"].Resources[resources.WardingFlare].Current)
-	s.Len(s.flareBeats(encounter.BeatCast), 1)
-}
-
 func (s *CastSuite) TestFlareLethalResumeCommitsDefeatAndClosesWindow() {
 	for _, spend := range []bool{false, true} {
 		s.Run(map[bool]string{false: "decline", true: "use"}[spend], func() {
