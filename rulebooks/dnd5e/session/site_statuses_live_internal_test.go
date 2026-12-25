@@ -313,7 +313,7 @@ func (s *SiteStatusesLiveSuite) TestACreatureHearsAStatusItIsGivenOnTheStatusesP
 		{ID: "warmed-up", Link: "now", With: map[string]any{status.GiverHole: "alice"}},
 		{ID: "chorus" + status.KeptSuffix, Link: "kept"},
 	}
-	scope.replaceMonsterSheet(&dirty)
+	s.Require().NoError(scope.replaceMonsterSheet(&dirty))
 	s.Equal([]heldCopy{{id: "prayed"}}, copiesOf(scope.statusSeen["cook"]), "what it held before is taken as seen")
 
 	s.mgr.landStatusChanges(s.ctx, scope)

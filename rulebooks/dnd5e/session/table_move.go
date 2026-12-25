@@ -647,7 +647,9 @@ func applyWallets(
 			}
 			dirty := *sheet
 			dirty.Wallet = wallet
-			scope.replaceMonsterSheet(&dirty)
+			if err := scope.replaceMonsterSheet(&dirty); err != nil {
+				return err
+			}
 			continue
 		}
 		record, err := held.load(ctx, sheets, "table seat", change.Member)

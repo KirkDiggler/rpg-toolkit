@@ -163,7 +163,9 @@ func (d *tableDoor) Pay(ctx context.Context, in *payAsk) (*paid, error) {
 		d.held.hold(dirty)
 	}
 	for _, dirty := range out.DirtyMonsters {
-		d.scope.replaceMonsterSheet(dirty)
+		if err := d.scope.replaceMonsterSheet(dirty); err != nil {
+			return nil, err
+		}
 	}
 
 	return &paid{}, nil

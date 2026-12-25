@@ -327,7 +327,9 @@ func (m *Manager) restOne(
 	}
 	for _, dirty := range out.DirtyMonsters {
 		if dirty != nil {
-			scope.replaceMonsterSheet(dirty)
+			if err := scope.replaceMonsterSheet(dirty); err != nil {
+				return restResult{}, fmt.Errorf("rester %q: %w", rester.Member, err)
+			}
 		}
 	}
 

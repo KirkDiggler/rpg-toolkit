@@ -129,7 +129,7 @@ func (s *PaceCommitInternalSuite) TestAFallIsSettledInThePaceCommitThatSavesIt()
 	before := s.store.chars.byID["fighter"].Experience
 	dropped := *sheet
 	dropped.HitPoints = 0
-	scope.replaceMonsterSheet(&dropped)
+	s.Require().NoError(scope.replaceMonsterSheet(&dropped))
 	s.miss(scope) // the consult that notices the body and tells the fall
 
 	_, _, err := s.mgr.commitPace(ctx, scope)

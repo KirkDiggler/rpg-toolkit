@@ -69,7 +69,7 @@ func (s *SettlementSuite) TestAMonsterThatFellAndThenExitedStillGrants() {
 	s.Require().Positive(sheet.Experience, "the fixture's premise: the goblin is worth something")
 	dropped := *sheet
 	dropped.HitPoints = 0
-	scope.replaceMonsterSheet(&dropped)
+	s.Require().NoError(scope.replaceMonsterSheet(&dropped))
 	// The composition notices the body on its next consult and tells the fall:
 	// any outcome recorded after the sheet says zero is that consult.
 	_, err = recordOne(scope.enc, &encounter.RecordInput{

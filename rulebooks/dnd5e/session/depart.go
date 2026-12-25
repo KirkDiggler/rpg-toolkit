@@ -136,7 +136,9 @@ func (m *Manager) depart(ctx context.Context, scope *writeScope, leavers []strin
 		}
 		for _, dirty := range left.DirtyMonsters {
 			if dirty != nil {
-				scope.replaceMonsterSheet(dirty)
+				if err := scope.replaceMonsterSheet(dirty); err != nil {
+					return nil, fmt.Errorf("leaver %q: %w", leaver, err)
+				}
 			}
 		}
 

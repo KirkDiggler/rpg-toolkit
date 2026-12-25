@@ -1023,6 +1023,11 @@ func (m *Manager) compileResolutionCast(
 // castFor gathers every member for a monster-driven strike. Player Attack
 // offers use compileResolutionCast instead so Afford can validate and retain
 // the exact raw snapshot selected execution consumes.
+//
+// Errors: [ErrNoSheet] for a rostered monster the session record holds no
+// sheet for, naming it, as compileResolutionCast refuses one: a cast with a
+// hole in it may be missing the very holder the strike reaches. A player
+// whose sheet cannot be read refuses with the store's error.
 func (m *Manager) castFor(
 	ctx context.Context, scope *writeScope, roster []encounter.Member, readied *character.Data,
 ) ([]resolution.Participant, error) {
@@ -1037,7 +1042,7 @@ func (m *Manager) castFor(
 		if member.Kind == encounter.MemberKind(KindMonster) {
 			sheet, ok := npcs[id]
 			if !ok {
-				continue // content with no stored sheet contributes nothing
+				return nil, fmt.Errorf("member %q: %w", id, ErrNoSheet)
 			}
 			cast = append(cast, resolution.Participant{Monster: sheet})
 			continue

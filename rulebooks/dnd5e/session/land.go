@@ -654,7 +654,9 @@ func (m *Manager) saveDirty(ctx context.Context, scope *writeScope, out *resolut
 		if dirty == nil {
 			continue
 		}
-		scope.replaceMonsterSheet(dirty)
+		if err := scope.replaceMonsterSheet(dirty); err != nil {
+			return err
+		}
 	}
 	scope.landPlaces(out.DirtyPlaces)
 	return nil

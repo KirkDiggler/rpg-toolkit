@@ -21,8 +21,8 @@ func TestOnlyAWrittenMonsterIsKeyed(t *testing.T) {
 		{ID: "goblin-1"}, {ID: "goblin-2"},
 	}}}
 
-	scope.replaceMonsterSheet(&monster.Data{ID: "goblin-1", Statuses: []status.Data{{ID: "dodging"}}})
-	scope.replaceMonsterSheet(&monster.Data{ID: "goblin-1"})
+	require.NoError(t, scope.replaceMonsterSheet(&monster.Data{ID: "goblin-1", Statuses: []status.Data{{ID: "dodging"}}}))
+	require.NoError(t, scope.replaceMonsterSheet(&monster.Data{ID: "goblin-1"}))
 
 	require.True(t, scope.npcSheetsReplaced["goblin-1"], "goblin-1's sheet was replaced")
 	_, keyed := scope.npcSheetsReplaced["goblin-2"]

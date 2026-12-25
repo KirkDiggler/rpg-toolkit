@@ -1366,9 +1366,13 @@ func (s *writeScope) noteWritten(aggregate string) {
 // replaceMonsterSheet puts a monster's changed sheet into the session record
 // and marks the record touched. The first time a verb replaces a given
 // monster's sheet, the conditions it held until then are fingerprinted, so
-// commit can tell whether this verb changed them. A sheet the record does not
-// hold is not added: only a member already placed can have been resolved.
-func (s *writeScope) replaceMonsterSheet(dirty *monster.Data) {
+// commit can tell whether this verb changed them.
+//
+// Errors: [ErrInvalidSession] for a sheet the record does not hold, naming
+// the monster. Only a monster the run holds can have been resolved, so a
+// changed sheet for any other is a broken run, refused rather than dropped:
+// a write nobody saves would be a change nobody sees. Nothing is replaced.
+func (s *writeScope) replaceMonsterSheet(dirty *monster.Data) error {
 	for i := range s.data.NPCs {
 		if s.data.NPCs[i].ID != dirty.ID {
 			continue
@@ -1387,8 +1391,10 @@ func (s *writeScope) replaceMonsterSheet(dirty *monster.Data) {
 		s.standing.memo.forget(dirty.ID)
 		s.standing.facts.forget(dirty.ID)
 		s.touched = true
-		return
+		return nil
 	}
+	return fmt.Errorf("changed sheet for monster %q, which the session record does not hold: %w",
+		dirty.ID, ErrInvalidSession)
 }
 
 // adopt makes the encounter a verb lent to a resolution the scope's world

@@ -109,7 +109,7 @@ func TestASheetIsReadOncePerVerbAndAWrittenSheetIsReadAgain(t *testing.T) {
 	// And ends the skeleton's: its sheet replaced in the record.
 	ended := data.NPCs[0]
 	ended.Statuses = free
-	scope.replaceMonsterSheet(&ended)
+	require.NoError(t, scope.replaceMonsterSheet(&ended))
 
 	after := ask()
 	require.Equal(t, []string{"Held"}, after["alice"].CannotMove, "the hold given this verb is seen")

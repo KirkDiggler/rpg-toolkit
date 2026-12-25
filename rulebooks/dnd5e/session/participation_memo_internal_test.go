@@ -53,7 +53,7 @@ func TestAMonsterSheetWrittenMidVerbIsReadAtTheNextAssessment(t *testing.T) {
 
 	dropped := data.NPCs[0]
 	dropped.HitPoints = 0
-	scope.replaceMonsterSheet(&dropped)
+	require.NoError(t, scope.replaceMonsterSheet(&dropped))
 
 	down, err = standingSet(scope.standing, both)
 	require.NoError(t, err)
@@ -105,6 +105,6 @@ func TestAKeptCompulsionStillDrivesAndAWrittenOneIsSeen(t *testing.T) {
 
 	lifted := data.NPCs[0]
 	lifted.Statuses = free
-	scope.replaceMonsterSheet(&lifted)
+	require.NoError(t, scope.replaceMonsterSheet(&lifted))
 	assert.Equal(t, encounter.TurnParticipationWait, turnOf(), "a write that lifts the compulsion is seen")
 }
