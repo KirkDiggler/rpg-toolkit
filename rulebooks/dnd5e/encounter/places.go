@@ -237,20 +237,29 @@ type OpenPlaceInput struct {
 // OpenPlace stands the authored place up and tells its story at once, as
 // [Encounter.AddSightArea] does: every member it holds is told it entered,
 // by the place's name. The host calls it after it gave the place's status.
+// opened is false when the place already stands, which is an answer rather
+// than an error: nothing changes and nothing is told, as [Encounter.ClosePlace]
+// answers a place that does not stand.
 //
 // Errors: [ErrNilInput]; [ErrNoPlace] for a place the field does not have;
-// [ErrInvalidData] for a place that already stands; whatever
-// [Encounter.AddSightArea] refuses.
-func (e *Encounter) OpenPlace(in *OpenPlaceInput) error {
+// whatever [Encounter.AddSightArea] refuses, a member's area already open
+// under the place's id among them.
+func (e *Encounter) OpenPlace(in *OpenPlaceInput) (opened bool, err error) {
 	if in == nil {
-		return fmt.Errorf("open place: %w", ErrNilInput)
+		return false, fmt.Errorf("open place: %w", ErrNilInput)
 	}
 	p, ok := e.field.place(in.Place)
 	if !ok {
-		return fmt.Errorf("open place %q: %w", in.Place, ErrNoPlace)
+		return false, fmt.Errorf("open place %q: %w", in.Place, ErrNoPlace)
+	}
+	if e.PlaceStands(p.ID) {
+		return false, nil
 	}
 	a := e.field.placeArea(p)
-	return e.AddSightArea(&SightAreaInput{ID: a.ID, SourceKind: AreaSourcePlace, SourceID: a.SourceID, Name: a.Name, Ref: a.Ref, Told: a.Told, Cells: a.Cells})
+	if err := e.AddSightArea(&SightAreaInput{ID: a.ID, SourceKind: AreaSourcePlace, SourceID: a.SourceID, Name: a.Name, Ref: a.Ref, Told: a.Told, Cells: a.Cells}); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // ClosePlaceInput names the authored place to close and why.

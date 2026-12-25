@@ -120,9 +120,15 @@ func (s *PlacesSuite) TestAPlaceIsReadByItsID() {
 func (s *PlacesSuite) TestTheHostOpensAndClosesAPlace() {
 	enc := s.open(nil)
 
-	s.Require().NoError(enc.OpenPlace(&OpenPlaceInput{Place: plFire}))
+	opened, err := enc.OpenPlace(&OpenPlaceInput{Place: plFire})
+	s.Require().NoError(err)
+	s.True(opened)
 	s.True(enc.PlaceStands(plFire))
-	s.ErrorIs(enc.OpenPlace(&OpenPlaceInput{Place: plFire}), ErrInvalidData, "a place that stands is not opened again")
+	told := len(enc.ToData().Log.Entries)
+	opened, err = enc.OpenPlace(&OpenPlaceInput{Place: plFire})
+	s.Require().NoError(err)
+	s.False(opened, "a place that stands is not opened again, and that is an answer")
+	s.Equal(told, len(enc.ToData().Log.Entries), "and nothing is told")
 
 	closed, err := enc.ClosePlace(&ClosePlaceInput{Place: plFire, Reason: "doused"})
 	s.Require().NoError(err)
@@ -136,10 +142,12 @@ func (s *PlacesSuite) TestTheHostOpensAndClosesAPlace() {
 func (s *PlacesSuite) TestAPlaceTheSiteDoesNotHaveIsRefused() {
 	enc := s.open(nil)
 
-	s.ErrorIs(enc.OpenPlace(&OpenPlaceInput{Place: "nowhere"}), ErrNoPlace)
-	_, err := enc.ClosePlace(&ClosePlaceInput{Place: "nowhere"})
+	_, err := enc.OpenPlace(&OpenPlaceInput{Place: "nowhere"})
 	s.ErrorIs(err, ErrNoPlace)
-	s.ErrorIs(enc.OpenPlace(nil), ErrNilInput)
+	_, err = enc.ClosePlace(&ClosePlaceInput{Place: "nowhere"})
+	s.ErrorIs(err, ErrNoPlace)
+	_, err = enc.OpenPlace(nil)
+	s.ErrorIs(err, ErrNilInput)
 	_, err = enc.ClosePlace(nil)
 	s.ErrorIs(err, ErrNilInput)
 }
@@ -241,7 +249,8 @@ func (s *PlacesSuite) TestThePlacesSurviveTheSavedForm() {
 	s.Require().NoError(err)
 	_, err = enc.ClosePlace(&ClosePlaceInput{Place: plSmoke, Reason: "cleared"})
 	s.Require().NoError(err)
-	s.Require().NoError(enc.OpenPlace(&OpenPlaceInput{Place: plFire}))
+	_, err = enc.OpenPlace(&OpenPlaceInput{Place: plFire})
+	s.Require().NoError(err)
 
 	raw, err := json.Marshal(enc.ToData())
 	s.Require().NoError(err)
@@ -270,14 +279,16 @@ func (s *PlacesSuite) TestAPlaceAndACasterOfOneIDOwnTheirOwnAreas() {
 	cloud := &SightAreaInput{ID: string(soGuard) + "/concentration", SourceID: string(soGuard), Cells: []spatial.Position{{X: 9, Y: 4}}}
 
 	s.Require().NoError(enc.AddSightArea(cloud))
-	s.Require().NoError(enc.OpenPlace(&OpenPlaceInput{Place: string(soGuard)}))
+	_, err = enc.OpenPlace(&OpenPlaceInput{Place: string(soGuard)})
+	s.Require().NoError(err)
 	closed, err := enc.ClosePlace(&ClosePlaceInput{Place: string(soGuard)})
 	s.Require().NoError(err)
 	s.True(closed)
 	s.Contains(enc.sightAreas, cloud.ID, "closing the place left the guard's cloud standing")
 	s.Equal(AreaSourceMember, enc.sightAreas[cloud.ID].SourceKind, "an input of no kind is a member's")
 
-	s.Require().NoError(enc.OpenPlace(&OpenPlaceInput{Place: string(soGuard)}))
+	_, err = enc.OpenPlace(&OpenPlaceInput{Place: string(soGuard)})
+	s.Require().NoError(err)
 	removed, err := enc.RemoveSightArea(&RemoveSightAreaInput{SourceID: string(soGuard)})
 	s.Require().NoError(err)
 	s.True(removed)
@@ -286,4 +297,17 @@ func (s *PlacesSuite) TestAPlaceAndACasterOfOneIDOwnTheirOwnAreas() {
 
 	_, err = enc.RemoveSightArea(&RemoveSightAreaInput{SourceKind: "weather", SourceID: string(soGuard)})
 	s.ErrorIs(err, ErrInvalidData, "an owner of no kind is refused")
+}
+
+// A member's area already open under a place's id is a clash, refused rather
+// than answered quietly: the place does not stand, so opening it is not a
+// no-op.
+func (s *PlacesSuite) TestAPlaceWhoseIDAMembersAreaHoldsIsRefused() {
+	enc := s.open(nil)
+	s.Require().NoError(enc.AddSightArea(&SightAreaInput{ID: plFire, SourceID: "alice", Cells: []spatial.Position{{X: 9, Y: 4}}}))
+
+	opened, err := enc.OpenPlace(&OpenPlaceInput{Place: plFire})
+	s.ErrorIs(err, ErrInvalidData)
+	s.False(opened)
+	s.False(enc.PlaceStands(plFire))
 }
