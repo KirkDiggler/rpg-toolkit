@@ -573,7 +573,9 @@ func (e *Encounter) wakePassInto(raised, world bool, report *wakeReport) error {
 	}()
 
 	at := uint64(e.clock.ToData().HighWater)
-	if raised {
+	resumed := e.wakeContinues
+	e.wakeContinues = false
+	if raised && !resumed {
 		if err := e.appendTickBeat(at); err != nil {
 			return err
 		}
@@ -581,6 +583,12 @@ func (e *Encounter) wakePassInto(raised, world bool, report *wakeReport) error {
 		if err := e.lapseDue(); err != nil {
 			return err
 		}
+	}
+	// A HEARING IS ASKING SOMEBODY ([PauseBoundary]): no creature is asked
+	// before the answer. The pass stops here and goes on from here when the
+	// pause is resumed, its tick and its first lapses already heard.
+	if e.stopWake(world) {
+		return nil
 	}
 	if world {
 		e.landClock(worldClockName, "", at)
@@ -614,7 +622,19 @@ func (e *Encounter) wakePassInto(raised, world bool, report *wakeReport) error {
 				return fmt.Errorf("world wakes standing: %w", derr)
 			}
 		}
-		for _, member := range woke {
+		for k, member := range woke {
+			// A PICK EARLIER IN THE PASS CROSSED A BOUNDARY WHOSE HEARING IS
+			// ASKING SOMEBODY: the creatures not yet asked wait for the
+			// answer, due as they were.
+			if e.boundaryPaused() != nil {
+				for _, waiting := range woke[k:] {
+					if due, ok := e.dueAt[waiting]; ok {
+						e.due.Arm(waiting, due)
+					}
+				}
+				e.stopWake(world)
+				return nil
+			}
 			round := e.dueAt[member]
 			delete(e.dueAt, member)
 			m, ok := e.members[member]

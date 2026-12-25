@@ -517,6 +517,12 @@ type Encounter struct {
 	// driveMonsterTurns's own doc for the check itself.
 	driving bool
 
+	// wakeContinues is a world pass taken up again after a boundary pause
+	// stopped it ([Encounter.resumeBoundary]): its tick was written and its
+	// first lapses heard before the pause, so the pass goes on from the
+	// creatures. Read and cleared by the pass it marks; never saved.
+	wakeContinues bool
+
 	// pause is the one walk stopped mid-route because a reactor is being
 	// asked about a step — a driven turn ([PauseTurn]) or a directed walk
 	// ([PauseDirective]); see [pause]. Nil whenever the fight is not waiting on

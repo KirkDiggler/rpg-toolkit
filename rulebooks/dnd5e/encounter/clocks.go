@@ -395,7 +395,11 @@ func (e *Encounter) driveTurnsWithParticipation(
 		// because a held DIRECTIVE is not this loop's to care about: the door
 		// guard above already refused entry on one, and nothing inside a
 		// driven turn can create one.
-		if e.turnPaused() {
+		//
+		// A BOUNDARY PAUSE STOPS IT TOO: the turn that just ended handed
+		// to a member whose hearing, or the ending's, is asking somebody,
+		// and nobody acts before that answer ([PauseBoundary]).
+		if e.turnPaused() || e.boundaryPaused() != nil {
 			return wrapped, lastSeq, deltas, nil
 		}
 		if i > 0 {
@@ -762,7 +766,11 @@ func (e *Encounter) runIntents(
 			return turnDeltas, err
 		}
 
-		if done {
+		// A BOUNDARY THE INTENT CROSSED IS ASKING SOMEBODY (a fight it
+		// ended, a member it brought in): the turn ends here, as it would
+		// on a pass, and nothing more is asked of its driver before the
+		// answer ([PauseBoundary]). Its end is announced into the pause.
+		if done || e.boundaryPaused() != nil {
 			break
 		}
 
@@ -1008,11 +1016,29 @@ func (e *Encounter) announce(bubble *clock.Turn, ms []clock.Milestone) error {
 // An empty set is not announced. That is not an optimization — an advance that
 // crossed nothing is not an event, and calling a capability to tell it nothing
 // happened is how a capability learns to ignore its argument.
+//
+// A HEARING THAT PAUSES IS NOT A MALFUNCTION. An Announcer that answers
+// [ErrAnnouncePaused] holds its hearing's window; the encounter keeps a
+// [PauseBoundary] and answers nil, so the verb that crossed goes on with
+// nothing after the crossing done: every drive and world pass stops at the
+// pause, and every LATER announcement — the clock kept crossing — is kept on
+// the pause, in order, and handed to the Announcer by [Encounter.Resume]
+// rather than now. Nobody hears a crossing before the one paused ahead of it
+// is answered.
 func (e *Encounter) announceBoundaries(crossed []Boundary) error {
 	if len(crossed) == 0 {
 		return nil
 	}
-	return e.announcer.Announce(context.Background(), e, crossed)
+	if b := e.boundaryPaused(); b != nil {
+		b.rest = append(b.rest, append([]Boundary(nil), crossed...))
+		return nil
+	}
+	err := e.announcer.Announce(context.Background(), e, crossed)
+	if errors.Is(err, ErrAnnouncePaused) {
+		e.pauseAtBoundary(crossed)
+		return nil
+	}
+	return err
 }
 
 // combatEndBoundaries fans one fight's ending out to the members it ended for.

@@ -975,6 +975,14 @@ type Announcer interface {
 	// whole verb, exactly as [Driver.Act] and [Striker.Strike] errors
 	// do. Nothing is persisted until the caller's own commit, so a failure
 	// costs the retry and nothing else.
+	//
+	// EXCEPT [ErrAnnouncePaused]: a hearing of crossed stopped to ask
+	// somebody, and the Announcer holds that window and every crossing of
+	// crossed after it. The encounter keeps a [PauseBoundary], the verb
+	// succeeds with nothing after the crossing done, and every later
+	// announcement waits on the pause. Once the window is answered (the
+	// Announcer's held crossings heard), [Encounter.Resume] goes on: the
+	// later announcements come here then, in order, never crossed again.
 	Announce(ctx context.Context, enc *Encounter, crossed []Boundary) error
 }
 

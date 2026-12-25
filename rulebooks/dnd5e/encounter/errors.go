@@ -7,6 +7,17 @@ import "errors"
 
 var (
 	ErrStrikePaused = errors.New("encounter: strike paused")
+
+	// ErrAnnouncePaused is what an [Announcer] returns, wrapped or bare, when
+	// a hearing of the boundaries it was handed stopped to ask somebody (a
+	// turn-end save a status offers its die on): the host holds that
+	// hearing's window, and the rest of the crossings it was handed, until
+	// the answer. It is NOT a malfunction: the encounter keeps a
+	// [PauseBoundary] and the verb that crossed the boundary succeeds with
+	// nothing after the crossing done — no member is driven, no world
+	// creature is woken, every later crossing waits — until
+	// [Encounter.Resume].
+	ErrAnnouncePaused = errors.New("encounter: a boundary's hearing paused")
 	// ErrNilInput is returned when a nil *XxxInput is passed to an operation.
 	// Indicates a caller defect.
 	ErrNilInput = errors.New("encounter: nil input")
