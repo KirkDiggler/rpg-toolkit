@@ -13,6 +13,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -40,6 +41,12 @@ func TestSpeakMenuKeepsListenerWhenOnlyTheHoldHintFails(t *testing.T) {
 			}}},
 		Party: []sceneSeat{seatAt("alice", 1, 1)}, Monsters: []dungeonspec.MonsterPlacement{cook},
 	})
+	// LEGACY SUBJECT: the hint's conditions loader. The mint writes no
+	// condition blob, so the cook is given one here, as a sheet from before
+	// the flip held it; the test goes with that loader.
+	reaction, err := conditions.NewOpportunityAttackCondition("cook").ToJSON()
+	require.NoError(t, err)
+	sessions.byID["sess"].NPCs[0].Conditions = append(sessions.byID["sess"].NPCs[0].Conditions, reaction)
 	line := &SpeakInput{Session: "sess", Member: "alice", Target: "cook", OptionID: "chat"}
 	_, err = mgr.Speak(ctx, line)
 	require.NoError(t, err)

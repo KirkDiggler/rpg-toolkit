@@ -11,7 +11,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
@@ -171,26 +170,18 @@ func instantiateWithWeaponAugments(id string, ref string, weaponRefs []string, a
 		return nil, err
 	}
 	data := built.ToData()
-
-	// The reactions every combatant has are written into the new sheet's
-	// stored conditions, so a monster holds them from creation and "what a
-	// member holds" is only ever the stored record. The list is the rulebook's
-	// ([conditions.FreeReactions]); the character draft writes the same one.
-	for _, reaction := range conditions.FreeReactions(id) {
-		blob, marshalErr := reaction.ToJSON()
-		if marshalErr != nil {
-			return nil, fmt.Errorf("%q: free reaction: %w: %v", ref, ErrBadNPC, marshalErr)
-		}
-		data.Conditions = append(data.Conditions, blob)
-	}
+	// The mint writes no condition blob: every trait and free reaction the
+	// creature holds is among its statuses (the catalog's constructors give
+	// the traits, [mintStatuses] the free reactions), and the rulebook's
+	// ToData still writes the traits as conditions beside them.
+	data.Conditions = nil
 
 	return data, nil
 }
 
 // mintStatuses gives a freshly built monster the statuses every combatant
 // holds from creation ([status.FreeReactions]: the opportunity attack), as
-// statuses beside the condition blobs the mint still writes (until the flip,
-// a creature holds both), and then refuses a monster holding any status the
+// statuses (the mint writes no condition blob), and then refuses a monster holding any status the
 // game cannot load, naming the monster's ref and the status.
 //
 // # Given, not copied

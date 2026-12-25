@@ -96,7 +96,7 @@ func newCloakSceneOn(t *testing.T, siteText, sessionID string, chars *fakeCharac
 	}
 	for _, id := range party[1:] {
 		if _, held := chars.byID[id]; !held {
-			chars.byID[id] = withFreeStatuses(withFreeReactions(armedFighter(id)))
+			chars.byID[id] = withFreeStatuses(armedFighter(id))
 		}
 	}
 	s := &cloakScene{t: t, chars: chars, sess: newFakeSessions(), acts: &actCapture{},

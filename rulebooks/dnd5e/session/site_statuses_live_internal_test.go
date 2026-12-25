@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -277,6 +278,16 @@ func (s *SiteStatusesLiveSuite) TestAConditionHolderIsGivenOnTheLegacyPath() {
 	delete(s.encs.byID, "sess")
 	s.chars.byID["alice"] = strikeFixtureFighter("alice")
 	s.launch(false)
+	// LEGACY SUBJECT: the legacy giving for a condition holder. The mint
+	// writes no condition blob, so the cook is given one, as a sheet from
+	// before the flip held it; the test goes with that path.
+	reaction, err := conditions.NewOpportunityAttackCondition("cook").ToJSON()
+	s.Require().NoError(err)
+	for i := range s.sessions.byID["sess"].NPCs {
+		if s.sessions.byID["sess"].NPCs[i].ID == "cook" {
+			s.sessions.byID["sess"].NPCs[i].Conditions = append(s.sessions.byID["sess"].NPCs[i].Conditions, reaction)
+		}
+	}
 
 	s.say("quick")
 

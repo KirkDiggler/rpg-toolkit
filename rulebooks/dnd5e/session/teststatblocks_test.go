@@ -13,6 +13,6 @@ func stockAuthoredPlayers(sc scene, characters *fakeCharacters) {
 		if _, held := characters.byID[seat.ID]; held {
 			continue
 		}
-		characters.byID[seat.ID] = withFreeStatuses(withFreeReactions(dullEyed(seat.ID)))
+		characters.byID[seat.ID] = withFreeStatuses(dullEyed(seat.ID))
 	}
 }

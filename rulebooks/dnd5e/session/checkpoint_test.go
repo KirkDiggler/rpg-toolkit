@@ -373,7 +373,7 @@ func (s *CheckpointFenceSuite) TestASaveThatDoesNotAdvanceTheVersionIsABrokenRep
 // fight is aFight's scene over the fenced store: an armed alice beside a
 // skeleton, the launch forms the fight, and alice's turn is first.
 func (s *CheckpointFenceSuite) fight(rolls ...int) *session.Manager {
-	s.store.chars.byID["alice"] = withFreeStatuses(withFreeReactions(armedFighter("alice")))
+	s.store.chars.byID["alice"] = withFreeStatuses(armedFighter("alice"))
 	const initiativeRolls = 2
 	// One die per member of the bubble, each a 1 (a legal d20 face; every
 	// member moves up by the same 1, so the order is what it was with 0s).

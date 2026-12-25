@@ -72,7 +72,7 @@ func (s *ConditionsTestSuite) launch(live bool) {
 	// The launch long-rests every party sheet, and a long rest ends a rage:
 	// alice is put back mid-rage after it, as the suite's subject needs.
 	if !live {
-		s.characters.byID["alice"] = withFreeStatuses(withFreeReactions(ragingDwarf("alice")))
+		s.characters.byID["alice"] = withFreeStatuses(ragingDwarf("alice"))
 		return
 	}
 	s.characters.byID["alice"] = withFreeStatuses(ragingDwarfOnStatuses("alice"))

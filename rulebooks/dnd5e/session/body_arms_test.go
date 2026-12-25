@@ -13,7 +13,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -21,6 +20,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -47,13 +47,6 @@ func launchBodyArms(t *testing.T, party ...string) bodyArmsScene {
 
 func launchBodyArmsAt(t *testing.T, party []string, edit func(*dungeonspec.Compiled)) bodyArmsScene {
 	t.Helper()
-	return launchBodyArmsOn(t, true, party, edit)
-}
-
-// launchBodyArmsOn is launchBodyArmsAt with statuses live or not: off is
-// kept only for a test whose subject is the legacy shape itself.
-func launchBodyArmsOn(t *testing.T, live bool, party []string, edit func(*dungeonspec.Compiled)) bodyArmsScene {
-	t.Helper()
 	raw, err := os.ReadFile("testdata/a-body-gives-up-its-arms.yaml")
 	require.NoError(t, err)
 	dungeon, err := dungeonspec.Load(raw)
@@ -72,7 +65,7 @@ func launchBodyArmsOn(t *testing.T, live bool, party []string, edit func(*dungeo
 		chars: newFakeCharacters(sheets...), sessions: newFakeSessions(), encounters: newFakeEncounters(),
 		acts: &actCapture{}, dice: &faceDice{face: 10},
 	}
-	s.mgr, err = session.NewManager(&session.Config{StatusesLive: live,
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: s.dice, TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: s.encounters, Characters: s.chars,
@@ -82,9 +75,7 @@ func launchBodyArmsOn(t *testing.T, live bool, party []string, edit func(*dungeo
 		Session: bodyArmsRun, DungeonKey: dungeon.Key, Dungeon: &dungeon, Party: party,
 	})
 	require.NoError(t, err)
-	if live {
-		lookAgainLive(t, s.mgr, s.chars, s.sessions, bodyArmsRun)
-	}
+	lookAgainLive(t, s.mgr, s.chars, s.sessions, bodyArmsRun)
 	return s
 }
 
@@ -305,10 +296,7 @@ func TestBodyArmsCreatureLooterTakesNothing(t *testing.T) {
 }
 
 func TestBodyArmsGrantsDoNotChangeTheLivingCreature(t *testing.T) {
-	// LEGACY SUBJECT: the creature's record is compared blob for blob with
-	// a rulebook creature holding the free reactions as conditions, the
-	// legacy shape itself. On statuses the creature holds no condition.
-	s := launchBodyArmsOn(t, false, []string{"alice"}, nil)
+	s := launchBodyArms(t, "alice")
 	require.ElementsMatch(t, []encounter.ItemGrant{
 		{ID: "dnd5e:armor:chain-shirt", Name: "Chain Shirt"},
 		{ID: "dnd5e:weapons:longsword", Name: "Longsword"},
@@ -324,16 +312,18 @@ func TestBodyArmsGrantsDoNotChangeTheLivingCreature(t *testing.T) {
 	})
 	require.NoError(t, err)
 	want := baseline.ToData()
-	for _, reaction := range conditions.FreeReactions(armsOfficer) {
-		raw, marshalErr := reaction.ToJSON()
-		require.NoError(t, marshalErr)
-		want.Conditions = append(want.Conditions, raw)
+	// A minted creature holds the free reactions as statuses, each recording
+	// where it came from (the creature's own ref), and no condition.
+	for _, free := range status.FreeReactions() {
+		free.With = map[string]any{"from": "ref:" + baseline.ToData().Ref.String()}
+		want.Statuses = append(want.Statuses, free)
 	}
 	got := s.npc(t, armsOfficer)
 	require.Positive(t, got.HitPoints)
 	require.Equal(t, want.ArmorClass, got.ArmorClass)
 	require.Equal(t, want.Actions, got.Actions)
-	require.Equal(t, want.Conditions, got.Conditions)
+	require.ElementsMatch(t, want.Conditions, got.Conditions, "neither holds a condition")
+	require.Equal(t, want.Statuses, got.Statuses)
 
 	view, err := s.mgr.View(t.Context(), &session.ViewInput{Session: bodyArmsRun, Member: "alice"})
 	require.NoError(t, err)

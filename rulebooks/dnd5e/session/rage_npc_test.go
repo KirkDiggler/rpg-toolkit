@@ -15,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // rage_npc_test.go plays "a creature rages" (rpg-project#1131, slice
@@ -151,7 +152,8 @@ func TestTheLieutenantRagesOnHisFirstTurnAndStillFights(t *testing.T) {
 	result := resultOf(t, results[0])
 	require.Equal(t, encounter.ResultConditionApplied, result.Kind)
 	require.Equal(t, "lieutenant", result.Target)
-	require.Equal(t, refs.Conditions.Raging().String(), result.Ref)
+	// The raging status's ref, as every held status is named on statuses.
+	require.Equal(t, status.RefOf(refs.Conditions.Raging().ID).String(), result.Ref)
 	require.Equal(t, "Raging", result.Name)
 
 	sheet := s.sheet("lieutenant")
@@ -235,7 +237,9 @@ func TestTheRagingLieutenantsHitCarriesTheRagingStatusDamage(t *testing.T) {
 
 	var raging []int
 	for _, c := range struck.Components {
-		if c.Source == "condition" && c.Roll.Source.Ref == refs.Conditions.Raging().String() {
+		// The component is still worded "condition"; its ref is the raging
+		// status's.
+		if c.Source == "condition" && c.Roll.Source.Ref == status.RefOf(refs.Conditions.Raging().ID).String() {
 			require.Equal(t, "lieutenant", c.Roll.Source.SourceID)
 			raging = append(raging, c.Roll.Modifier)
 		}

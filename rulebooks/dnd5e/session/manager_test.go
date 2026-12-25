@@ -4,7 +4,6 @@
 package session_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -168,21 +167,14 @@ type fakeCharacters struct {
 func newFakeCharacters(chars ...*character.Data) *fakeCharacters {
 	f := &fakeCharacters{byID: map[string]*character.Data{}, asked: map[string]int{}}
 	for _, c := range chars {
-		f.byID[c.ID] = withFreeStatuses(withFreeReactions(c))
+		f.byID[c.ID] = withFreeStatuses(c)
 	}
 	return f
 }
 
-// withFreeReactions gives a hand-built fixture what the character draft's
-// Finalize gives a real sheet: the reactions every combatant carries are
-// written into its stored conditions, because a member holds only what its
-// stored record says. A fixture that skips this holds no opportunity attack.
-//
-// Idempotent, because a suite may hand the same record to a fresh store more
-// than once and a sheet naming one reaction twice is not a sheet.
 // withFreeStatuses gives c the free reactions as statuses, as creation does
-// ([session.FreeStatusesForTest]), each it does not already hold by id: until
-// the flip a creature holds both systems.
+// ([session.FreeStatusesForTest]), each it does not already hold by id: a
+// fixture holds no condition blob unless its test writes one.
 func withFreeStatuses(c *character.Data) *character.Data {
 	for _, free := range session.FreeStatusesForTest() {
 		if !slices.ContainsFunc(c.Statuses, func(d status.Data) bool { return d.ID == free.ID }) {
@@ -192,7 +184,7 @@ func withFreeStatuses(c *character.Data) *character.Data {
 	return c
 }
 
-// withoutFreeReactions takes withFreeReactions' blobs back off a fixture, so a
+// withoutFreeReactions takes the free reactions' condition blobs off a sheet, so a
 // sheet put back after a re-look on statuses holds no condition but what its
 // test wrote on purpose.
 func withoutFreeReactions(c *character.Data) *character.Data {
@@ -209,25 +201,6 @@ func withoutFreeReactions(c *character.Data) *character.Data {
 	})
 	if len(c.Conditions) == 0 {
 		c.Conditions = nil
-	}
-	return c
-}
-
-func withFreeReactions(c *character.Data) *character.Data {
-	for _, reaction := range conditions.FreeReactions(c.ID) {
-		blob, err := reaction.ToJSON()
-		if err != nil {
-			panic(err)
-		}
-		held := false
-		for _, stored := range c.Conditions {
-			if bytes.Equal(stored, blob) {
-				held = true
-			}
-		}
-		if !held {
-			c.Conditions = append(c.Conditions, blob)
-		}
 	}
 	return c
 }

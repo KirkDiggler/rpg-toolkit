@@ -19,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -293,13 +294,27 @@ func (s *SheetSeamSuite) placeMonster(id, ref string) {
 	s.seam.kinds[id] = encounter.KindMonster
 }
 
+// placeMonsterOnConditions is placeMonster for a test whose subject is the
+// legacy conditions read: the stat block also holds the catalog's traits as
+// the condition blobs the rulebook writes for them, which the mint no longer
+// keeps. It goes with that read.
+func (s *SheetSeamSuite) placeMonsterOnConditions(id, ref string) {
+	s.T().Helper()
+	s.placeMonster(id, ref)
+	build, constructed := monsters.ByRef(ref)
+	s.Require().True(constructed, "the catalog builds %s", ref)
+	s.data.NPCs[len(s.data.NPCs)-1].Conditions = build(id).ToData().Conditions
+}
+
 // TestAGoblinMayDisengageAsABonusAction is the sheet half of rpg-toolkit#2032:
 // a goblin's stat block carries Nimble Escape, so its facts name the trait —
 // its ref, and the name the conditions registry renders for it — and the
 // composition can tell the story with both. A wolf carries no such trait, and
 // a player's bonus actions are its own sheet's economy, so both answer zero.
 func (s *SheetSeamSuite) TestAGoblinMayDisengageAsABonusAction() {
-	s.placeMonster("gob-1", refs.Monsters.Goblin().String())
+	// LEGACY SUBJECT: the trait read from the goblin's condition blob; the
+	// goblin's nimble_escape status read on the game replaces it.
+	s.placeMonsterOnConditions("gob-1", refs.Monsters.Goblin().String())
 	s.placeMonster("wolf-1", refs.Monsters.Wolf().String())
 
 	display, known := conditions.DisplayFor(*refs.MonsterTraits.NimbleEscape())
@@ -333,7 +348,9 @@ func (s *SheetSeamSuite) TestAnUnreadableStatBlockIsRefusedNotAnsweredZero() {
 // name is refused, rather than handed to the composition as a beat with no
 // name (which the composition would refuse as half-named anyway).
 func (s *SheetSeamSuite) TestATraitWithNoDescriptorIsRefusedNotTold() {
-	s.placeMonster("gob-1", refs.Monsters.Goblin().String())
+	// LEGACY SUBJECT: the trait read from the goblin's condition blob; the
+	// goblin's nimble_escape status read on the game replaces it.
+	s.placeMonsterOnConditions("gob-1", refs.Monsters.Goblin().String())
 	block := &s.data.NPCs[len(s.data.NPCs)-1]
 
 	_, err := bonusDisengageOf(block, func(core.Ref) (string, bool) { return "", false }, nil)

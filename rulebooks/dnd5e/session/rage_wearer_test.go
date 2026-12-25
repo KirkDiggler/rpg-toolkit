@@ -19,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // rage_wearer_test.go plays "a wearer rages from an item" (rpg-project#1131,
@@ -70,13 +71,6 @@ type rageFight struct {
 
 func newRageFight(t *testing.T) *rageFight {
 	t.Helper()
-	return newRageFightOn(t, true)
-}
-
-// newRageFightOn is newRageFight with statuses live or not: off holds a test
-// whose live run is a finding stopped at the lead.
-func newRageFightOn(t *testing.T, live bool) *rageFight {
-	t.Helper()
 	alice := armedFighter("alice")
 	alice.HitPoints, alice.MaxHitPoints = 40, 40
 	wear(t, alice, map[character.InventorySlot]magicitems.Data{character.SlotCloak: rageCloak(t, "cloak-1")})
@@ -87,7 +81,7 @@ func newRageFightOn(t *testing.T, live bool) *rageFight {
 	require.NoError(t, err)
 	sessions := newFakeSessions()
 	f := &rageFight{t: t, chars: newFakeCharacters(alice), cloak: "cloak-1"}
-	f.mgr, err = session.NewManager(&session.Config{StatusesLive: live,
+	f.mgr, err = session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
 		TurnDriver: session.Driver(), Sessions: sessions, Encounters: newFakeEncounters(), Characters: f.chars,
@@ -95,9 +89,7 @@ func newRageFightOn(t *testing.T, live bool) *rageFight {
 	require.NoError(t, err)
 	_, err = f.mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
 	require.NoError(t, err)
-	if live {
-		lookAgainLive(t, f.mgr, f.chars, sessions, "sess")
-	}
+	lookAgainLive(t, f.mgr, f.chars, sessions, "sess")
 	turn, err := f.mgr.Turn(context.Background(), &session.TurnInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
 	require.Equal(t, "alice", turn.Active)
@@ -164,10 +156,7 @@ func TestTheWearersRageIsOfferedAsABonusActionForACharge(t *testing.T) {
 
 // Test 7. She uses it through Manager.Activate.
 func TestTheWearerRagesThroughTheDoor(t *testing.T) {
-	// NOT YET LIVE (a finding stopped at the lead): live, the raging status
-	// the cloak gives says it came from the cloak (site:items:cloak-of-fury),
-	// not from the rage feature.
-	f := newRageFightOn(t, false)
+	f := newRageFight(t)
 	mark := lastSeq(storyBeats(t, f.mgr, "sess", "alice"))
 
 	out, err := f.activate(f.row().ID)
@@ -179,7 +168,9 @@ func TestTheWearerRagesThroughTheDoor(t *testing.T) {
 	require.Equal(t, 1, itemLeft(saved, f.cloak), "one charge is spent")
 	status := ragingStatusOf(t, f.mgr, "alice", saved.Conditions)
 	require.NotNil(t, status, "her sheet holds the raging status")
-	require.Equal(t, refs.Features.Rage().String(), status.Origin.Ref)
+	// Every held status records where it came from: this one came from the
+	// cloak, while the activation still names the Rage it grants.
+	require.Equal(t, "site:items:cloak-of-fury", status.Origin.Ref)
 	require.Equal(t, "alice", status.Origin.EntityID)
 
 	events := activationEvents(t, storyBeatsAfter(t, f.mgr, "sess", "alice", mark))
@@ -189,9 +180,13 @@ func TestTheWearerRagesThroughTheDoor(t *testing.T) {
 	require.Equal(t, "alice", result.Actor)
 	require.Equal(t, encounter.ResultConditionApplied, result.Kind)
 	require.Equal(t, "alice", result.Target)
-	require.Equal(t, refs.Conditions.Raging().String(), result.Ref)
+	require.Equal(t, statusRef(refs.Conditions.Raging().ID), result.Ref, "told by its status ref")
 	require.Equal(t, "Raging", result.Name)
 }
+
+// statusRef is a status's wire ref, for a test whose local names shadow the
+// status package.
+func statusRef(id string) string { return status.RefOf(id).String() }
 
 // Test 8. She is refused after: next turn the bonus action is back and a
 // charge is left, and she is still raging.

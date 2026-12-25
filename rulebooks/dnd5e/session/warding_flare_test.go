@@ -115,30 +115,6 @@ func (s *CastSuite) TestFlareBeforeSpellAttackUsesSharedCastContinuation() {
 	s.Len(s.flareBeats(encounter.BeatCast), 1)
 }
 
-func (s *CastSuite) TestFlareDuringOpportunityAttackResumesWithoutRepeatingStep() {
-	// LEGACY TWIN, on conditions until it is retired: TestFlareDuringOpportunityAttackResumesWithoutRepeatingStepOnStatuses runs
-	// these claims live; this one stands until that is confirmed claim by claim.
-	s.statusesLive = false
-	s.scene(s.flareSheet(), 1, 15, 2, 1)
-	ctx := context.Background()
-	before := s.dice.next
-	movement := s.characters.byID["cleric"].ActionEconomy.MovementRemaining
-	out, err := s.mgr.Move(ctx, &session.MoveInput{Session: "sess", Member: "cleric", DeclarationID: currentMoveID(s.T(), s.mgr, "sess", "cleric"), Path: []spatial.Position{{X: 0, Y: 1}}})
-	s.Require().NoError(err)
-	s.Equal(session.MovementPaused, out.Status)
-	s.Equal(before, s.dice.next)
-	s.Equal(spatial.Position{X: 1, Y: 1}, s.cellOf("cleric"), "reaction pauses before leaving the cell")
-	s.Equal(movement, s.characters.byID["cleric"].ActionEconomy.MovementRemaining, "paused before stepping: unused movement is not charged")
-	s.reloadHealingScene()
-	row := s.flareReaction()
-	_, err = s.mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Take("use")})
-	s.Require().NoError(err)
-	s.Len(s.flareBeats(swung...), 1)
-	s.Equal(2, s.characters.byID["cleric"].Resources[resources.WardingFlare].Current)
-	s.Equal(spatial.Position{X: 0, Y: 1}, s.cellOf("cleric"))
-	s.Equal(movement-5, s.characters.byID["cleric"].ActionEconomy.MovementRemaining, "resuming does not pay movement twice")
-}
-
 func (s *CastSuite) TestFlareLethalResumeCommitsDefeatAndClosesWindow() {
 	for _, spend := range []bool{false, true} {
 		s.Run(map[bool]string{false: "decline", true: "use"}[spend], func() {
