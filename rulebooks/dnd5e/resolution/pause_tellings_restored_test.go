@@ -14,7 +14,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -125,15 +124,20 @@ func TestAPausedSequenceTellsWhatAnUnpausedOneTells(t *testing.T) {
 	require.Len(t, first.Steps, 1)
 	assert.Equal(t, asJSON(t, whole.Steps[0].Strike), asJSON(t, first.Steps[0].Strike), "the first swing, told at the pause")
 	assert.Equal(t, asJSON(t, whole.Steps[1].Strike), asJSON(t, rest.Steps[1].Strike), "the second swing, told on the resume")
-	// The checks ride the last swing of the output that made them
-	// ([SequenceOutcome.withStatusConcentration]): the unpaused call's two on
-	// its second swing, the paused call's first on its only swing and the
-	// resume's second on its last. One per swing, told once across the pair.
-	var told []encounter.ConcentrationCheck
-	told = append(told, first.Steps[0].ConcentrationChecks...)
-	told = append(told, rest.Steps[1].ConcentrationChecks...)
-	assert.Len(t, told, 2)
-	assert.Equal(t, asJSON(t, whole.Steps[1].ConcentrationChecks), asJSON(t, told), "the two checks, told once across the pair")
+	// Each swing's check rides its own swing (the operator's per-hit
+	// ruling): the unpaused call's one on each swing. The hero's
+	// concentration hears the first blow's hurt and saves before Wrath's
+	// offer stops the call, so the first swing's check is told at the pause
+	// on that swing, and the second's on the resume's second swing.
+	for i, step := range whole.Steps {
+		require.Len(t, step.ConcentrationChecks, 1, "unpaused swing %d made its own check", i)
+	}
+	assert.Empty(t, rest.Steps[0].ConcentrationChecks, "the continued first swing tells its check no more")
+	assert.Equal(t, asJSON(t, whole.Steps[0].ConcentrationChecks),
+		asJSON(t, append(first.Steps[0].ConcentrationChecks, rest.Steps[0].ConcentrationChecks...)),
+		"the first swing's check, told once across the pair, on the first swing")
+	assert.Equal(t, asJSON(t, whole.Steps[1].ConcentrationChecks), asJSON(t, rest.Steps[1].ConcentrationChecks),
+		"the second swing's check, on the second swing")
 }
 
 // twoClawSequence is a multiattack over [claw]: two plain swings, neither

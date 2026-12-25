@@ -76,9 +76,8 @@ type SequenceStepOutcome struct {
 	//
 	// PER SWING, NOT PER ACTION (Kirk's ruling, 2026-09-20). A concentration
 	// check is a roll made against ONE blow, so it belongs on that blow's
-	// beat, exactly as a lone strike's does. The courier does not say
-	// which swing a save answered, so the statuses path's checks and breaks
-	// ride the last swing ([SequenceOutcome.withStatusConcentration]).
+	// beat, exactly as a lone strike's does: each swing takes the checks
+	// thrown and the holds ended while it ran ([sequenceMachine.resolveStep]).
 	//
 	// THE INTERACTION-LEVEL LISTS ARE EMPTY FOR A SEQUENCE. [Output] carries
 	// ConcentrationChecks and ConcentrationBreaks for every other machine and
@@ -207,6 +206,10 @@ type sequenceMachine struct {
 	// script whose first swing would fail halfway rather than at Start.
 	roller dice.Roller
 
+	// courier is the call's courier, whose record each swing reads its
+	// concentration checks and breaks from; nil off the statuses path.
+	courier *courier
+
 	// target is the live sheet the stop rule reads between steps.
 	//
 	// A [combat.Member] because asking whether somebody is still up is a
@@ -249,6 +252,7 @@ func (m *sequenceMachine) Start(ctx context.Context, cast *Participants) (Step, 
 		return nil, err
 	}
 	m.target = target
+	m.courier = cast.courier
 	// Only what settles in this call: a resumed sequence reports from the
 	// swing it paused on, because the swings before it were already told.
 	m.outcome = SequenceOutcome{Action: m.action, AttackerID: m.attackerID, TargetID: m.targetID, From: m.resumeIndex}
@@ -272,18 +276,23 @@ func (m *sequenceMachine) resolveStep(index int) Step {
 		return Done{Outcome: m.outcome}
 	}
 	step := m.steps[index]
+	from := m.courier.mark()
 
 	return Request{
 		name:    fmt.Sprintf("sequence %s step %d: %s", m.action.String(), index, step.action.String()),
-		onPause: func(_ context.Context, pause Pause) (Step, error) { return m.freezeSequence(index, pause) },
+		onPause: func(_ context.Context, pause Pause) (Step, error) { return m.freezeSequence(index, from, pause) },
 		machine: startedMachine{first: step.first},
 		next: func(_ context.Context, out Outcome) (Step, error) {
 			struck, ok := out.(StrikeOutcome)
 			if !ok {
 				return nil, fmt.Errorf("%w: sequence step %d produced %T", ErrBadStep, index, out)
 			}
+			checks, breaks, err := m.courier.concentrationIn(0, from, m.courier.mark())
+			if err != nil {
+				return nil, err
+			}
 			m.outcome.Steps = append(m.outcome.Steps, SequenceStepOutcome{
-				Action: step.action, Strike: struck,
+				Action: step.action, Strike: struck, ConcentrationChecks: checks, ConcentrationBreaks: breaks,
 			})
 
 			// THE STOP RULE, and it is about the TARGET rather than the blow.

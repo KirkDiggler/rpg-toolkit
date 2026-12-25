@@ -210,8 +210,35 @@ func (c *courier) concentrationRecord() ([]encounter.ConcentrationCheck, []encou
 // ([keptSpell], [concentrationBreakWord]); a removal the record
 // cannot name.
 func (c *courier) concentrationFor(act int) ([]encounter.ConcentrationCheck, []encounter.ConcentrationBreak, error) {
+	return c.concentrationIn(act, recordMark{}, c.mark())
+}
+
+// recordMark is how far the courier's record of saves and endings had
+// run at one moment of the call: what came after it is what happened
+// since ([courier.concentrationIn]).
+type recordMark struct{ saves, gone int }
+
+// mark is where the courier's record stands now; a nil courier's is the
+// start.
+func (c *courier) mark() recordMark {
+	if c == nil {
+		return recordMark{}
+	}
+	return recordMark{saves: len(c.saves), gone: len(c.gone)}
+}
+
+// concentrationIn is [courier.concentrationFor] over what happened between
+// from and to: the checks thrown and the holds ended in that stretch of the
+// call, so a multiattack tells each swing's behind its own blow. A nil
+// courier carried none.
+//
+// Errors: [courier.concentrationFor]'s.
+func (c *courier) concentrationIn(act int, from, to recordMark) ([]encounter.ConcentrationCheck, []encounter.ConcentrationBreak, error) {
+	if c == nil {
+		return nil, nil, nil
+	}
 	var checks []encounter.ConcentrationCheck
-	for _, thrown := range c.saves {
+	for _, thrown := range c.saves[from.saves:to.saves] {
 		if thrown.act != act || !isConcentrationSave(thrown) || !thrown.Test.passed() {
 			continue
 		}
@@ -224,7 +251,7 @@ func (c *courier) concentrationFor(act int) ([]encounter.ConcentrationCheck, []e
 
 	var breaks []encounter.ConcentrationBreak
 	used := make([]bool, len(c.saves))
-	for _, gone := range c.gone {
+	for _, gone := range c.gone[from.gone:to.gone] {
 		if gone.act != act || gone.Gone.Status != status.ConcentratingID {
 			continue
 		}
@@ -301,27 +328,10 @@ func removedUnder(gone goneRecord, all []goneRecord) []encounter.ActivationResul
 	return removed
 }
 
-// withStatusConcentration is sequence with the statuses path's checks and
-// breaks on its last swing. The courier does not say which swing a
-// concentration save answered, so they ride the last one, where "by the end
-// of this action" is true.
-func (sequence SequenceOutcome) withStatusConcentration(
-	checks []encounter.ConcentrationCheck, breaks []encounter.ConcentrationBreak,
-) SequenceOutcome {
-	if len(sequence.Steps) == 0 || (len(checks) == 0 && len(breaks) == 0) {
-		return sequence
-	}
-	steps := append([]SequenceStepOutcome(nil), sequence.Steps...)
-	last := len(steps) - 1
-	steps[last].ConcentrationChecks = append(steps[last].ConcentrationChecks, checks...)
-	steps[last].ConcentrationBreaks = append(steps[last].ConcentrationBreaks, breaks...)
-	sequence.Steps = steps
-	return sequence
-}
-
 // withStatusConcentration is moved with the statuses path's checks and
-// breaks on its last reaction, for [SequenceOutcome.withStatusConcentration]'s
-// reason.
+// breaks on its last reaction: the courier does not say which reaction a
+// concentration save answered, so they ride the last one, where "by the end
+// of this movement" is true.
 func (moved MovementOutcome) withStatusConcentration(
 	checks []encounter.ConcentrationCheck, breaks []encounter.ConcentrationBreak,
 ) MovementOutcome {

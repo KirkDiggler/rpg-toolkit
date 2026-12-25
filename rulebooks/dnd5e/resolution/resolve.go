@@ -625,8 +625,8 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	// the per-step ones: two copies of one save is two places for a consumer
 	// to read it, and the failure that causes is a defender's single roll
 	// appearing twice in the story.
-	if sequence, isSequence := outcome.(SequenceOutcome); isSequence {
-		outcome = sequence.withStatusConcentration(statusKept, statusEnded)
+	// Each swing took its own as it settled ([sequenceMachine.resolveStep]).
+	if _, isSequence := outcome.(SequenceOutcome); isSequence {
 		ended, kept = nil, nil
 	}
 

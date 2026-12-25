@@ -35,11 +35,16 @@ type frozenSequence struct {
 // freezeSequence turns the paused swing's pause into the sequence's. Kind and
 // price are the swing's. What settled in this call — every earlier swing, and
 // the paused swing's own hit when it paused after one — rides the pause to the
-// driver, so it is told now, once.
-func (m *sequenceMachine) freezeSequence(index int, inner Pause) (Step, error) {
+// driver, so it is told now, once. from is where the courier's record stood
+// as the paused swing began ([sequenceMachine.settledWith]).
+func (m *sequenceMachine) freezeSequence(index int, from recordMark, inner Pause) (Step, error) {
 	steps := make([]frozenSequenceStep, len(m.steps))
 	for i, step := range m.steps {
 		steps[i] = frozenSequenceStep{Definition: step.definition, Imposed: step.imposed}
+	}
+	settled, err := m.settledWith(index, from, inner.settled)
+	if err != nil {
+		return nil, err
 	}
 	frozen, err := writeFrozen(machineSequence, inner.Kind, frozenSequence{
 		Action: m.action, Name: m.name, AttackerID: m.attackerID, TargetID: m.targetID,
@@ -49,21 +54,31 @@ func (m *sequenceMachine) freezeSequence(index int, inner Pause) (Step, error) {
 		return nil, err
 	}
 	return Pause{Kind: inner.Kind, Ask: inner.Ask, Cost: inner.Cost, Frozen: frozen,
-		settled: m.settledWith(index, inner.settled)}, nil
+		settled: settled}, nil
 }
 
 // settledWith is the sequence as it settled in this call, with the paused
-// swing's own settled half appended when it has one. Nil when nothing settled.
-func (m *sequenceMachine) settledWith(index int, inner Outcome) Outcome {
+// swing's own settled half appended when it has one, carrying the
+// concentration checks and breaks its blow made before the pause (the
+// courier's record since from): each swing's are told behind its own blow.
+// Nil when nothing settled.
+//
+// Errors: [courier.concentrationIn]'s.
+func (m *sequenceMachine) settledWith(index int, from recordMark, inner Outcome) (Outcome, error) {
 	out := m.outcome
 	out.Steps = append([]SequenceStepOutcome(nil), m.outcome.Steps...)
 	if struck, ok := inner.(StrikeOutcome); ok {
-		out.Steps = append(out.Steps, SequenceStepOutcome{Action: m.steps[index].action, Strike: struck})
+		checks, breaks, err := m.courier.concentrationIn(0, from, m.courier.mark())
+		if err != nil {
+			return nil, err
+		}
+		out.Steps = append(out.Steps, SequenceStepOutcome{Action: m.steps[index].action, Strike: struck,
+			ConcentrationChecks: checks, ConcentrationBreaks: breaks})
 	}
 	if len(out.Steps) == 0 {
-		return nil
+		return nil, nil
 	}
-	return out
+	return out, nil
 }
 
 // resumeSequence resumes a multiattack paused on one of its swings. The
