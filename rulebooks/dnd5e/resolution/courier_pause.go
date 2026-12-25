@@ -591,6 +591,9 @@ func addSlot(slots map[coreCombat.ActionType]int, slot coreCombat.ActionType, n 
 // cannot act cannot pay a turn part that acts ([cannotAct]): its offer is
 // passed over, driven or played, as the legacy path passed over a driven
 // reactor who could not pay, rather than taken and refused at the door.
+// A chooser at 0 hit points is unconscious and pays no turn part at all
+// ([downAt]): a blow that drops Wrath of the Storm's holder is offered
+// nothing, though the storm hears its hurt.
 //
 // Errors: a turn cost the economy cannot price ([ErrBadCost]); the
 // question cannotAct asks.
@@ -610,6 +613,9 @@ func (c *courier) canPay(chooser string, cost *Cost, pool generic.Cost) (bool, e
 	if err != nil {
 		return false, err
 	}
+	if downAt(c.cast, chooser) {
+		return false, nil
+	}
 	if err := cannotAct(c.cast, cost); errors.Is(err, ErrCannotAct) {
 		return false, nil
 	} else if err != nil {
@@ -619,6 +625,14 @@ func (c *courier) canPay(chooser string, cost *Cost, pool generic.Cost) (bool, e
 		return combat.CanPay(mon, cost.Profile), nil
 	}
 	return combat.CanPay(ch, cost.Profile), nil
+}
+
+// downAt reports whether member is at 0 hit points on its sheet in cast:
+// unconscious, so it takes no action and no reaction. A member with no
+// sheet is not down.
+func downAt(cast *Participants, member string) bool {
+	hp, _, ok := sheetHitPoints(cast, member)
+	return ok && hp <= 0
 }
 
 // askOf is the offer by made as a pause puts it to chooser: the offering

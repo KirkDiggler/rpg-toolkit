@@ -683,9 +683,11 @@ func (m *strikeMachine) statusPaused(err error) (Step, error) {
 	}
 	ask := askAt(stop.ask, asked)
 	pause := Pause{Kind: stop.kind, Ask: ask, Cost: stop.cost, Frozen: frozen}
-	if st.phase == strikeHurt {
+	if st.phase == strikeHurt && !st.continued {
 		// The blow has landed: the hit, its damage and what it made the
 		// target do so far are told at the pause, not again on the resume.
+		// A strike already resumed past its hit told it in the call that
+		// first paused, and settles nothing new before pausing again.
 		pause.settled = m.reported()
 	}
 	return pause, nil

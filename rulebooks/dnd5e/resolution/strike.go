@@ -67,9 +67,6 @@ type StrikeInput struct {
 // it succeeded. All of that is here, and the miss case carries the same
 // breakdown rather than an empty struct.
 type StrikeOutcome struct {
-	// Retaliation is the optional save and damage produced after this strike.
-	Retaliation *RetaliationOutcome
-
 	// AttackerID and TargetID name the two sides.
 	AttackerID string
 	TargetID   string
@@ -118,7 +115,8 @@ type StrikeOutcome struct {
 	Conditions []ConditionOutcome
 
 	// Continued marks the half of a strike reported after a post-hit pause:
-	// AttackerID, TargetID and Retaliation are set and every hit field is
+	// AttackerID and TargetID are set, with what came after the hit (the
+	// status damage of that call, what the hit gave), and every hit field is
 	// zero, because the hit was told in the output that paused.
 	Continued bool
 

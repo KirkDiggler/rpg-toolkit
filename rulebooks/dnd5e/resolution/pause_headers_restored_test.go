@@ -184,7 +184,6 @@ func TestARetaliationsSaveOfferResumesTheRetaliation(t *testing.T) {
 	require.Nil(t, out.Posed)
 	struck := out.Outcome.(StrikeOutcome)
 	assert.True(t, struck.Continued)
-	assert.NotNil(t, struck.Retaliation, "the retaliation finished")
 	var storm *StatusDamage
 	for i := range struck.StatusDamage {
 		if struck.StatusDamage[i].Name == "Wrath of the Storm" {

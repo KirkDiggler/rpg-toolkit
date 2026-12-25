@@ -212,7 +212,7 @@ func TestTakingAPostHitReactionChargesTheFrozenPrice(t *testing.T) {
 
 	struck := resumed.Outcome.(StrikeOutcome)
 	require.True(t, struck.Continued, "the resume tells the retaliation, not the hit again")
-	require.NotNil(t, struck.Retaliation)
+	require.NotEmpty(t, struck.StatusDamage, "the storm's damage is the retaliation")
 	require.False(t, struck.Hit)
 	require.Zero(t, struck.Damage)
 	require.Zero(t, struck.Roll)

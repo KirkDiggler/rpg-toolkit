@@ -119,8 +119,8 @@ type Ask struct {
 
 // Offer is the one shape of what is offered, whichever chain declared it.
 //
-// The bus payloads that declare offers (dnd5eEvents.Offer, AttackRollOffer,
-// PostHitOffer) stay the chains' own shapes; the machine converts at the
+// The bus payloads that declare offers (dnd5eEvents.Offer,
+// AttackRollOffer) stay the chains' own shapes; the machine converts at the
 // pause.
 type Offer struct {
 	// Ref names what is offering — the condition or feature that made the
