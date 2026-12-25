@@ -46,7 +46,7 @@ func (s *PreviewTestSuite) TestAnAffordAgainstTheArmorAnswersBothImmunities() {
 // The same status saved twice is the same holding twice, and is refused.
 func (s *FrameTestSuite) TestTheArmorsStoredImmunitiesFrameBoth() {
 	armor := monsters.NewAnimatedArmor("armor").ToData()
-	held, err := sheetHeld("armor", armor.Conditions, armor.Statuses)
+	held, err := sheetHeld("armor", armor.Statuses)
 	s.Require().NoError(err)
 	immunity := status.RefOf("immunity").String()
 	var immune []contributions.HeldCondition
@@ -60,13 +60,13 @@ func (s *FrameTestSuite) TestTheArmorsStoredImmunitiesFrameBoth() {
 	for i, d := range armor.Statuses {
 		want, err := status.GivenKey(d.With)
 		s.Require().NoError(err)
-		s.Equal(want, held[len(armor.Conditions)+i].Given, "status %d's row carries its GivenKey", i)
+		s.Equal(want, held[i].Given, "status %d's row carries its GivenKey", i)
 	}
 	frame := contributions.Frame{Actor: "armor", Target: contributions.Unknown[string](),
 		Action: contributions.ActionFacts{Roll: contributions.Known(contributions.RollKindAttack)}, Held: []contributions.MemberHeld{{Member: "armor", Conditions: held}}}
 	s.Require().NoError(frame.Validate())
 
-	twice, err := sheetHeld("armor", armor.Conditions, append(armor.Statuses[:1:1], armor.Statuses[0]))
+	twice, err := sheetHeld("armor", append(armor.Statuses[:1:1], armor.Statuses[0]))
 	s.Require().NoError(err)
 	frame.Held[0].Conditions = twice
 	s.Error(frame.Validate(), "one status saved twice is one holding twice")
