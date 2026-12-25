@@ -81,9 +81,8 @@ var (
 	// [conditionsNS.SanctuaryImmune]).
 	conditionSanctuaryImmune = &core.Ref{Module: Module, Type: TypeConditions, ID: "sanctuary_immune"}
 
-	// Reaction conditions (Wave 2.11d) — universal-by-default reactions that
-	// subscribe to the appropriate chain and publish ReactionTriggerEvents
-	// when their predicate matches.
+	// Reaction conditions (Wave 2.11d) — universal-by-default reactions a
+	// combatant holds; the opportunity attack that fires is the status.
 	conditionOpportunityAttack = &core.Ref{Module: Module, Type: TypeConditions, ID: "opportunity_attack"}
 
 	// Standard D&D 5e Conditions
@@ -145,9 +144,8 @@ func (n conditionsNS) Hidden() *core.Ref { return conditionHidden }
 func (n conditionsNS) Helped() *core.Ref { return conditionHelped }
 
 // OpportunityAttack returns the ref for the OpportunityAttackCondition
-// applied by default to every melee combatant. The condition subscribes to
-// MovementChain and publishes a ReactionTriggerEvent when an enemy leaves
-// the holder's threatened reach AND the holder has the OA reaction readied.
+// a combatant holds. It fires nothing; the opportunity attack that fires is
+// the status.
 func (n conditionsNS) OpportunityAttack() *core.Ref { return conditionOpportunityAttack }
 
 // Standard D&D 5e Conditions

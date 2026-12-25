@@ -927,75 +927,6 @@ type CharacterStabilizedEvent struct {
 	CharacterID string // ID of the stabilized character
 }
 
-// =============================================================================
-// Reaction Trigger Events (Wave 2.11c)
-// =============================================================================
-
-// TriggerKind identifies which reaction window is firing.
-// Used by the orchestrator (rpg-api) to decide which prompt to show.
-type TriggerKind string
-
-const (
-	// TriggerKindPostHit is published after the attack chain resolves
-	// (roll + hit determination against originalAC) — the Shield window.
-	// The reactor may apply an AC bonus that retroactively turns a hit into a miss.
-	TriggerKindPostHit TriggerKind = "post_hit"
-
-	// TriggerKindMovementOA is published when a combatant leaves a threatened
-	// square — the Opportunity Attack window.
-	TriggerKindMovementOA TriggerKind = "movement_oa"
-
-	// TriggerKindPostDamage is published after damage has been applied —
-	// the Hellish Rebuke window.
-	TriggerKindPostDamage TriggerKind = "post_damage"
-)
-
-// ReactionTriggerEvent is a reaction a condition handler offers when its
-// predicate matches.
-//
-// The chain itself runs to completion regardless; this event is additional
-// output that the orchestrator (rpg-api) reads AFTER the chain returns.
-//
-// Wave 2.11d: per Director ruling, BOTH player AND NPC reactors publish this
-// event. The orchestrator (encounter SDK wrapper) iterates the buffered
-// triggers, partitions by reactor type, and either resolves NPC reactions
-// inline or surfaces player reactions for prompt-driven response. Re-entrant
-// chain calls from inside condition handlers are explicitly NOT used.
-type ReactionTriggerEvent struct {
-	// ReactorID is the character ID of the entity that can react.
-	ReactorID string
-
-	// ConditionRef identifies the reaction (e.g.
-	// "dnd5e:conditions:opportunity_attack").
-	ConditionRef string
-
-	// Name is the offering condition's own display name, e.g.
-	// "Opportunity Attack". It lets the machine that surfaces the offer say
-	// what is being offered without resolving ConditionRef. It is empty when
-	// the offerer is not registered.
-	Name string
-
-	// Description is what taking the reaction does, read from the offering
-	// condition's display detail. Empty when the offerer authored none.
-	Description string
-
-	// TriggerKind identifies which reaction window fired.
-	TriggerKind TriggerKind
-
-	// SourceEntity is the entity that triggered this reaction opportunity
-	// (the attacker for post-hit, the moving entity for OA, etc.).
-	SourceEntity string
-
-	// Payload carries window-specific context. The concrete type depends on
-	// TriggerKind and is documented per condition:
-	//   - TriggerKindPostHit: PostAttackRollEvent (the post-roll snapshot;
-	//     the AttackContext lives on the resolver side and is correlated by
-	//     attacker+target)
-	//   - TriggerKindMovementOA: MovementChainEvent (read-only copy of the
-	//     move event so the orchestrator knows mover, from/to positions)
-	Payload any
-}
-
 // PostAttackRollEvent is published by Strike resolution AFTER the d20 has been
 // rolled and wouldHit has been determined against the original AC, but BEFORE
 // the AttackContext is returned to the caller.
@@ -1006,9 +937,7 @@ type ReactionTriggerEvent struct {
 //
 // Subscribers receive a read-only snapshot. They cannot mutate the in-flight
 // roll — the AC modifier is applied in phase 2 via
-// ReactionModifier when the reactor takes the reaction. Subscribers may
-// publish ReactionTriggerEvents to surface a player prompt or signal the
-// orchestrator that an NPC auto-resolve modifier should be applied.
+// ReactionModifier when the reactor takes the reaction.
 type PostAttackRollEvent struct {
 	// AttackerID is the entity making the attack.
 	AttackerID string
@@ -1236,27 +1165,17 @@ var (
 
 	// CharacterStabilizedTopic provides typed pub/sub for character stabilization events
 	CharacterStabilizedTopic = events.DefineTypedTopic[CharacterStabilizedEvent]("dnd5e.death_save.stabilized")
-
-	// ReactionTriggerTopic provides typed pub/sub for reaction trigger events.
-	// Published by condition handlers when a reactor has a readied reaction
-	// whose predicate matched. The orchestrator (encounter SDK wrapper) reads
-	// these after the chain returns and either resolves NPC reactions inline
-	// or surfaces player reactions for prompt-driven response (Wave 2.11d).
-	ReactionTriggerTopic = events.DefineTypedTopic[ReactionTriggerEvent]("dnd5e.combat.reaction.trigger")
 )
 
 // PostAttackRollChain is a chained topic published by resolution.Strike
 // AFTER the d20 has been rolled and wouldHit has been computed, BEFORE the
-// AttackContext is returned. The Shield spell condition subscribes here to
-// publish a ReactionTriggerEvent when a hit-but-deflectable attack lands on
-// a wizard with Shield readied.
+// AttackContext is returned, for a reaction whose predicate reads the roll.
 //
 // Why a chain topic? The chained-topic pattern propagates the publish-time
 // context to subscribers (carrying gamectx values like the room). Typed
 // topics in rpg-toolkit do not propagate context, which would leave a
 // subscriber reading a stale empty context. Subscribers
-// here typically do NOT modify the chain — they inspect the event and
-// publish side-effect ReactionTriggerEvents. The chain stage is unused
+// here typically do NOT modify the chain — they inspect the event. The chain stage is unused
 // (ModifierStages provides the slot machinery; subscribers return the chain
 // unchanged).
 var PostAttackRollChain = events.DefineChainedTopic[*PostAttackRollEvent]("dnd5e.combat.attack.post_roll")
