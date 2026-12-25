@@ -23,6 +23,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -77,11 +78,9 @@ func spellDescription(t *testing.T, spell spells.Spell) string {
 }
 
 // warhammerBarbarian is EffectRowsSuite's raging barbarian with a warhammer
-// in hand, so one Attack row carries both base facts and an effect row.
+// in hand, so one Attack row carries both base facts and a status row.
 func warhammerBarbarian(t *testing.T) *character.Data {
 	t.Helper()
-	rage, err := ragingForTest("alice").ToJSON()
-	require.NoError(t, err)
 	return &character.Data{
 		ID: "alice", PlayerID: "player-alice", Name: "alice", Level: 1,
 		Levels: syntheticLevels(classes.Barbarian, 1), ClassID: classes.Barbarian, RaceID: races.Human,
@@ -95,7 +94,7 @@ func warhammerBarbarian(t *testing.T) *character.Data {
 			{Type: shared.EquipmentTypeWeapon, ID: string(weapons.Warhammer), Quantity: 1},
 		},
 		EquipmentSlots: character.EquipmentSlots{character.SlotMainHand: string(weapons.Warhammer)},
-		Conditions:     []json.RawMessage{rage},
+		Statuses:       []status.Data{startedRage("alice")},
 	}
 }
 
@@ -132,12 +131,16 @@ func TestAffordWarhammerFactsAboveUnchangedEffects(t *testing.T) {
 			detail("Reach", "5 ft"),
 		}, attack.Information.Details)
 
-		damage := s.rageDamageRow(attack)
-		require.Equal(t, "+2 damage", damage.Benefit)
-		require.Equal(t, "alice", damage.SourceID)
+		damage := s.ragingRow(attack)
+		require.Equal(t, "+2", damage.Does)
+		require.Equal(t, "alice", damage.Holder)
 		again := s.mainAttack(s.afford("alice"))
 		require.Equal(t, attack.ID, again.ID, "information rows are not selector material")
-		require.Equal(t, attack.Effects, again.Effects, "reading base information neither mutates nor drops the four effect answers")
+		require.Equal(t, attack.StatusRows, again.StatusRows, "reading base information neither mutates nor drops the status rows")
+		require.Equal(t, attack.Candidates, again.Candidates, "nor the candidates' rows")
+		// "+2 damage" and the giver were the old row's: a status row says
+		// "+2" and names its holder (findingAppliesTo, findingGiver).
+		s.findings(findingAppliesTo, findingGiver)
 	})
 
 	t.Run("off hand", func(t *testing.T) {

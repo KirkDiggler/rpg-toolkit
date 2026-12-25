@@ -7,15 +7,16 @@ import (
 	"encoding/json"
 	"slices"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// Held rows (rpg-project#520, R18): an effect a TARGET holds is a full row on
-// that target's candidate, never on the declaration, and an effect no
-// candidate holds appears nowhere.
+// Held rows (rpg-project#520, R18): a status a TARGET holds is a row on that
+// target's candidate (HeldStatusRows), never on the declaration, and a
+// status no candidate holds appears nowhere.
 
 // toldSighted is one sighted beat, and who was told it.
 type toldSighted struct {
@@ -52,107 +53,120 @@ func (s *EffectRowsSuite) sightedSince(marks map[string]uint64) []toldSighted {
 	return out
 }
 
-// seatOnGoblin writes a condition onto a goblin's sheet in the session record
-// and tells the session the goblin changed, as a host does after its own
-// write: watchers re-look and their sightings carry it.
-func (s *EffectRowsSuite) seatOnGoblin(goblin string, condition interface {
-	ToJSON() (json.RawMessage, error)
-}) {
+// writeOnGoblin writes a status onto a goblin's sheet in the session record,
+// as a host's own write leaves it, and tells the session nothing.
+func (s *EffectRowsSuite) writeOnGoblin(goblin string, d status.Data) {
 	s.T().Helper()
 	data := s.sessions.byID[erSession]
 	seated := false
 	for i := range data.NPCs {
 		if data.NPCs[i].ID == goblin {
-			data.NPCs[i].Conditions = append(data.NPCs[i].Conditions, s.raw(condition))
+			data.NPCs[i].Statuses = append(data.NPCs[i].Statuses, d)
 			seated = true
 		}
 	}
 	s.Require().True(seated, "no goblin %q on the session record", goblin)
+}
+
+// seatOnGoblin writes a status onto a goblin's sheet and tells the session
+// the goblin changed, as a host does after its own write: watchers re-look
+// and their sightings carry it.
+func (s *EffectRowsSuite) seatOnGoblin(goblin string, d status.Data) {
+	s.T().Helper()
+	s.writeOnGoblin(goblin, d)
 	_, err := s.mgr.Recheck(s.ctx, &session.RecheckInput{Session: erSession, Members: []string{goblin}})
 	s.Require().NoError(err)
 }
 
-func (s *EffectRowsSuite) faerieFireOn(goblin string) *conditions.FaerieFireCondition {
+// faerieFire is Faerie Fire's outline as the ally's cast gives it.
+func (s *EffectRowsSuite) faerieFire() status.Data {
 	s.T().Helper()
-	ff, err := conditions.NewFaerieFireCondition(conditions.NewFaerieFireConditionInput{
-		MemberID: goblin, SourceID: erAlly, SourceRef: refs.Spells.FaerieFire(),
-	})
-	s.Require().NoError(err)
-	return ff
+	return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.FaerieFire().ID,
+		With: map[string]any{status.GiverHole: erAlly}})[0]
 }
 
+// TestCandidateCarriesFaerieFireHeldRow: the outlined goblin's candidate
+// carries Faerie Fire as a held row, the goblin its holder, applying
+// (advantage); the other goblin carries none, and the declaration never
+// carries a target's status.
 func (s *EffectRowsSuite) TestCandidateCarriesFaerieFireHeldRow() {
 	s.cave(s.rogue())
-	s.seatOnGoblin(erGoblin1, s.faerieFireOn(erGoblin1))
+	s.seatOnGoblin(erGoblin1, s.faerieFire())
 
 	attack := s.mainAttack(s.afford("alice"))
 
-	display, found := conditions.DisplayFor(*refs.Conditions.FaerieFire())
-	s.Require().True(found)
-	s.Equal([]session.EffectRow{{
-		ID:            "target:" + refs.Conditions.FaerieFire().String() + "@" + erAlly,
-		Ref:           refs.Conditions.FaerieFire().String(),
-		Name:          "Faerie Fire",
-		SourceID:      erAlly,
-		Description:   display.Detail,
-		State:         session.EffectApplies,
-		Reason:        "You can see the outlined target",
-		Participation: session.ContributesNow,
-		Benefit:       "Advantage on the attack roll",
-	}}, s.candidate(attack, erGoblin1).HeldEffects)
-	s.Empty(s.candidate(attack, erGoblin2).HeldEffects, "goblin two holds nothing that bears")
-	for _, row := range attack.Effects {
-		s.NotEqual(refs.Conditions.FaerieFire().String(), row.Ref, "a target's effect is never a declaration row")
+	s.Equal([]session.StatusPreviewRow{{
+		Holder: erGoblin1, Ref: status.RefOf("faerie_fire").String(), Title: "Faerie Fire",
+		State: session.EffectApplies, Does: "advantage",
+	}}, s.candidate(attack, erGoblin1).HeldStatusRows)
+	s.Empty(s.candidate(attack, erGoblin1).HeldEffects, "the legacy held rows stay empty")
+	s.Empty(s.candidate(attack, erGoblin2).HeldStatusRows, "goblin two holds nothing that bears")
+	for _, row := range attack.StatusRows {
+		s.NotEqual(status.RefOf("faerie_fire").String(), row.Ref, "a target's status is never a declaration row")
 	}
+
+	s.findings(findingRowID, findingGiver, findingDescription, findingParticipation, findingAppliesTo)
 }
 
 // TestHeldRowIDsDistinctFromDeclarationRows: a prone rogue swings at a prone
-// goblin. Both rows exist — the actor's own Prone on the declaration, the
-// goblin's on its candidate — and their IDs differ.
+// goblin. Both rows exist, the actor's own Prone on the declaration and the
+// goblin's on its candidate, told apart by their holders.
 func (s *EffectRowsSuite) TestHeldRowIDsDistinctFromDeclarationRows() {
 	rogue := s.rogue()
-	rogue.Conditions = append(rogue.Conditions, s.raw(conditions.NewProneCondition("alice")))
+	rogue.Statuses = append(rogue.Statuses, status.Data{ID: "prone"})
 	s.cave(rogue)
-	s.seatOnGoblin(erGoblin1, conditions.NewProneCondition(erGoblin1))
+	s.seatOnGoblin(erGoblin1, status.Data{ID: "prone"})
 
 	attack := s.mainAttack(s.afford("alice"))
 
-	declared := s.row(attack, refs.Conditions.Prone().String())
-	held := s.candidate(attack, erGoblin1).HeldEffects
-	s.Require().Len(held, 1)
-	s.Equal("target:"+refs.Conditions.Prone().String(), held[0].ID)
-	s.NotEqual(declared.ID, held[0].ID)
-	s.Equal(session.EffectApplies, held[0].State)
+	declared := s.statusRow(attack.StatusRows, "alice", "prone")
+	s.Equal(session.EffectApplies, declared.State)
+	s.Equal("disadvantage", declared.Does)
+	var held []session.StatusPreviewRow
+	for _, row := range s.candidate(attack, erGoblin1).HeldStatusRows {
+		if row.Ref == status.RefOf("prone").String() {
+			held = append(held, row)
+		}
+	}
+	s.Require().NotEmpty(held)
+	applying := false
+	for _, row := range held {
+		s.Equal(erGoblin1, row.Holder, "the goblin's Prone is held by the goblin")
+		if row.State == session.EffectApplies {
+			applying = true
+			s.Equal("advantage", row.Does)
+		}
+	}
+	s.True(applying, "the goblin's Prone gives the swing beside it advantage: %+v", held)
+
+	s.findings(findingRowID)
 }
 
 // TestUnseenHoldingsYieldNoHeldRows: the goblin holds Faerie Fire, but the
-// rogue's sighting of it predates the condition and no re-look has happened,
-// so its holdings as the rogue knows them hold nothing — no row, and the
+// rogue's sighting of it predates the status and no re-look has happened,
+// so its holdings as the rogue knows them hold nothing: no row, and the
 // declaration still builds.
 func (s *EffectRowsSuite) TestUnseenHoldingsYieldNoHeldRows() {
 	s.cave(s.rogue())
-	data := s.sessions.byID[erSession]
-	for i := range data.NPCs {
-		if data.NPCs[i].ID == erGoblin1 {
-			data.NPCs[i].Conditions = append(data.NPCs[i].Conditions, s.raw(s.faerieFireOn(erGoblin1)))
-		}
-	}
+	s.writeOnGoblin(erGoblin1, s.faerieFire())
 
 	attack := s.mainAttack(s.afford("alice"))
 
-	s.Empty(s.candidate(attack, erGoblin1).HeldEffects, "rows are testimony, never a live read of the sheet")
+	s.Empty(s.candidate(attack, erGoblin1).HeldStatusRows, "rows are testimony, never a live read of the sheet")
 }
 
+// TestHeldEffectsWireKey: a candidate's held rows go out under
+// held_status_rows with the row's keys.
 func (s *EffectRowsSuite) TestHeldEffectsWireKey() {
 	s.cave(s.rogue())
-	s.seatOnGoblin(erGoblin1, s.faerieFireOn(erGoblin1))
+	s.seatOnGoblin(erGoblin1, s.faerieFire())
 
 	raw, err := json.Marshal(s.mainAttack(s.afford("alice")))
 	s.Require().NoError(err)
 	var wire struct {
 		Candidates []struct {
-			Member      string                       `json:"member"`
-			HeldEffects []map[string]json.RawMessage `json:"held_effects"`
+			Member         string                       `json:"member"`
+			HeldStatusRows []map[string]json.RawMessage `json:"held_status_rows"`
 		} `json:"candidates"`
 	}
 	s.Require().NoError(json.Unmarshal(raw, &wire))
@@ -161,13 +175,15 @@ func (s *EffectRowsSuite) TestHeldEffectsWireKey() {
 		if candidate.Member != erGoblin1 {
 			continue
 		}
-		s.Require().Len(candidate.HeldEffects, 1, "%s", raw)
-		for _, key := range []string{"id", "ref", "name", "description", "state", "reason", "participation", "benefit"} {
-			s.Contains(candidate.HeldEffects[0], key, "a held row is a full row: %s", raw)
+		s.Require().Len(candidate.HeldStatusRows, 1, "%s", raw)
+		for _, key := range []string{"holder", "ref", "title", "state", "does"} {
+			s.Contains(candidate.HeldStatusRows[0], key, "a held row is a whole row: %s", raw)
 		}
 		carried = true
 	}
 	s.True(carried, "goblin one carries its held row: %s", raw)
+
+	s.findings(findingRowID, findingDescription, findingParticipation)
 }
 
 // TestAStaleSightingOfAnUntouchedMemberDrawsNoRecheck: R19 is an EVENT — a
@@ -180,12 +196,7 @@ func (s *EffectRowsSuite) TestHeldEffectsWireKey() {
 // testimony — that is sight doing its job, not this trigger.
 func (s *EffectRowsSuite) TestAStaleSightingOfAnUntouchedMemberDrawsNoRecheck() {
 	s.cave(s.rogue())
-	data := s.sessions.byID[erSession]
-	for i := range data.NPCs {
-		if data.NPCs[i].ID == erGoblin1 {
-			data.NPCs[i].Conditions = append(data.NPCs[i].Conditions, s.raw(s.faerieFireOn(erGoblin1)))
-		}
-	}
+	s.writeOnGoblin(erGoblin1, s.faerieFire())
 	marks := s.marks()
 
 	// Two verbs that touch alice and never the goblin: the dodge, then the
@@ -205,7 +216,7 @@ func (s *EffectRowsSuite) TestAStaleSightingOfAnUntouchedMemberDrawsNoRecheck() 
 
 // TestConditionChangeRechecksWatchers: the cleric's Guiding Bolt lights goblin
 // one, nobody moves, and the cleric's next spell attack against it carries the
-// Guiding Bolt row — the commit re-looked at the goblin whose conditions the
+// Guiding Bolt held row — the commit re-looked at the goblin whose statuses the
 // cast changed (R19).
 func (s *EffectRowsSuite) TestConditionChangeRechecksWatchers() {
 	s.cave(s.blessedCleric())
@@ -216,28 +227,37 @@ func (s *EffectRowsSuite) TestConditionChangeRechecksWatchers() {
 		}
 	}
 	bolt := s.castOf(s.afford("cleric"), spells.GuidingBolt)
-	s.Require().Empty(s.candidate(bolt, erGoblin1).HeldEffects, "precondition: nothing lit yet")
+	s.Require().Empty(s.candidate(bolt, erGoblin1).HeldStatusRows, "precondition: nothing lit yet")
 
 	_, err := s.mgr.Cast(s.ctx, &session.CastInput{
 		Session: erSession, Member: "cleric", DeclarationID: bolt.ID, Targets: []string{erGoblin1},
 	})
 	s.Require().NoError(err)
 
-	held := s.candidate(s.castOf(s.afford("cleric"), spells.GuidingBolt), erGoblin1).HeldEffects
-	s.Require().Len(held, 1, "the goblin's sighting carries the light with nobody moving")
-	s.Equal("target:"+refs.Conditions.GuidingBolt().String()+"@cleric", held[0].ID)
-	s.Equal(session.EffectApplies, held[0].State)
+	held := s.candidate(s.castOf(s.afford("cleric"), spells.GuidingBolt), erGoblin1).HeldStatusRows
+	s.Require().NotEmpty(held, "the goblin's sighting carries the light with nobody moving")
+	lit := false
+	for _, row := range held {
+		s.Equal(status.RefOf("guiding_bolt").String(), row.Ref, "only the light: %+v", held)
+		s.Equal(erGoblin1, row.Holder)
+		if row.State == session.EffectApplies && row.Does == "advantage" {
+			lit = true
+		}
+	}
+	s.True(lit, "the light gives the next attack advantage: %+v", held)
+
+	s.findings(findingRowID, findingGiver)
 }
 
 // TestDeliveredPayloadsCarryNoConditions: what a sighting snapshots of a
-// member's conditions is testimony for rules, never something delivered.
+// member's holdings is testimony for rules, never something delivered.
 // Goblin one holds Faerie Fire and has been re-looked at: neither alice's
 // View sightings nor any sighted beat in anybody's story carries a "conditions" key.
 func (s *EffectRowsSuite) TestDeliveredPayloadsCarryNoConditions() {
 	s.cave(s.rogue())
-	s.seatOnGoblin(erGoblin1, s.faerieFireOn(erGoblin1))
-	s.Require().NotEmpty(s.candidate(s.mainAttack(s.afford("alice")), erGoblin1).HeldEffects,
-		"precondition: the testimony does hold the condition")
+	s.seatOnGoblin(erGoblin1, s.faerieFire())
+	s.Require().NotEmpty(s.candidate(s.mainAttack(s.afford("alice")), erGoblin1).HeldStatusRows,
+		"precondition: the testimony does hold the status")
 
 	seen, err := s.mgr.View(s.ctx, &session.ViewInput{Session: erSession, Member: "alice"})
 	s.Require().NoError(err)
@@ -261,20 +281,21 @@ func (s *EffectRowsSuite) TestDeliveredPayloadsCarryNoConditions() {
 }
 
 // TestACorruptOwnConditionBlocksTheTurnVisibly pins what a player sees when
-// their own sheet holds a condition that cannot be read: the offer compiler
-// loads the actor strictly, so every action is unavailable for that reason and
-// carries no rows — there is no available attack whose swing would then fail.
-// Only ending the turn remains.
+// their own sheet holds a status the game will not load (the rulebook's
+// prone, saved with a resource prone does not declare): every action is
+// unavailable for that reason and carries no rows, there is no available
+// attack whose swing would then fail, and only ending the turn remains (the
+// lead's ruling on EffectRows finding 3).
 func (s *EffectRowsSuite) TestACorruptOwnConditionBlocksTheTurnVisibly() {
 	s.cave(s.rogue())
 	stored := s.characters.byID["alice"]
-	stored.Conditions = append(stored.Conditions, json.RawMessage(`{"ref":"nonsense","x":`))
+	stored.Statuses = append(stored.Statuses, status.Data{ID: "prone", Have: map[string]int{"no-such-resource": 1}})
 
 	out, err := s.mgr.Afford(s.ctx, &session.AffordInput{Session: erSession, Member: "alice"})
 	s.Require().NoError(err, "the panel still answers")
 
 	for _, declaration := range out.Declarations {
-		s.Empty(declaration.Effects, "%s carries no row", declaration.Verb)
+		s.requireNoRows(declaration, "an unreadable sheet")
 		if declaration.Verb == session.VerbEndTurn {
 			s.True(declaration.Available, "ending the turn is still possible")
 			continue
@@ -282,23 +303,17 @@ func (s *EffectRowsSuite) TestACorruptOwnConditionBlocksTheTurnVisibly() {
 		s.False(declaration.Available, "%s is not offered", declaration.Verb)
 		s.Require().NotNil(declaration.Why, declaration.Verb)
 		s.Equal(session.ShortfallUnreadable, declaration.Why.Reason, declaration.Verb)
+		s.Contains(declaration.Why.Text, "no-such-resource", declaration.Verb)
 		s.Nil(declaration.Attack, "no compiled attack to swing: %s", declaration.Verb)
 	}
 }
 
-// TestACorruptTargetConditionFailsTheRead: a condition that cannot be read on
-// a candidate target's sheet fails Afford itself, loudly — resolution attaches
-// the target strictly to judge participation — rather than offering an attack
-// the swing would then refuse.
+// TestACorruptTargetConditionFailsTheRead: a status the game will not load
+// on a candidate target's sheet fails Afford itself, loudly, naming the
+// target, rather than offering an attack the swing would then refuse.
 func (s *EffectRowsSuite) TestACorruptTargetConditionFailsTheRead() {
 	s.cave(s.rogue())
-	data := s.sessions.byID[erSession]
-	for i := range data.NPCs {
-		if data.NPCs[i].ID == erGoblin1 {
-			data.NPCs[i].Conditions = append(data.NPCs[i].Conditions,
-				json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"faerie_fire"},"member_id":""}`))
-		}
-	}
+	s.writeOnGoblin(erGoblin1, status.Data{ID: "prone", Have: map[string]int{"no-such-resource": 1}})
 
 	out, err := s.mgr.Afford(s.ctx, &session.AffordInput{Session: erSession, Member: "alice"})
 
@@ -308,7 +323,7 @@ func (s *EffectRowsSuite) TestACorruptTargetConditionFailsTheRead() {
 }
 
 // TestAHitOnAFreshMonsterSendsNoSightedBeatAboutIt: alice wounds a goblin that has
-// just arrived, and it stays on its feet. Nobody's conditions change — every
+// just arrived, and it stays on its feet. Nobody's statuses change — every
 // combatant holds its opportunity attack from the moment it is a participant,
 // whether or not its stored sheet has caught up, and the wound is what writes
 // the goblin's sheet back with it — so no watcher is told to look again at
