@@ -71,18 +71,23 @@ const rowEnds = "(ends)"
 // RowsInput is what [Rows] reads: who holds the statuses (Who), what they
 // hold (Held), the subjects the moment asked (Asked), what the statuses
 // answered to it (Answers, each [effects.Held.Preview]'s first value, in
-// order, for the events of the moment) and what would end (Gone,
-// Preview's Gones for the same events).
+// order, for the events of the moment), what would end (Gone, Preview's
+// Gones for the same events), and the holder's own numbers (Numbers: its
+// ability modifiers and levels, as the courier puts them on an event),
+// which every row's dos are filled with ([FillFor]) before they are said.
 type RowsInput struct {
 	Who     string
 	Held    Held
 	Asked   []effects.Subject
 	Answers []Answer
 	Gone    []effects.Gone
+	Numbers map[string]int
 }
 
 // Rows is the rows for one holder's statuses at one moment, grouped by held
-// status in held order. For each status it lists, in this order:
+// status in held order. Every row's Does is said with its dos filled from
+// the status's given numbers and Numbers, and without a number that
+// neither holds. For each status it lists, in this order:
 //
 //   - a row per answer it gave, in order, left out when it applies and does
 //     nothing a player sees (no Do, as a drain), and when it is refused
@@ -139,7 +144,7 @@ func Rows(in *RowsInput) []Row {
 				continue
 			}
 			row := head
-			row.ID, row.State, row.Does, row.Takes, row.Why = copyID+a.Effect, a.State, sayDos(a.Do), takes(a.Do), WhyInWords(a, "")
+			row.ID, row.State, row.Does, row.Takes, row.Why = copyID+a.Effect, a.State, sayDos(fillEach(st, a.Do, in.Numbers)), takes(a.Do), WhyInWords(a, "")
 			if at >= 0 {
 				e := st.Effects[at]
 				row.ID = copyID + effectKey(at, e)
@@ -152,7 +157,7 @@ func Rows(in *RowsInput) []Row {
 				continue
 			}
 			row := head
-			row.ID, row.State, row.Does, row.To, row.Takes = copyID+effectKey(j, e), NotBearing, sayDos(e.Do), subjectsWords(e.On), takes(e.Do)
+			row.ID, row.State, row.Does, row.To, row.Takes = copyID+effectKey(j, e), NotBearing, sayDos(fillEach(st, e.Do, in.Numbers)), subjectsWords(e.On), takes(e.Do)
 			rows = append(rows, row)
 		}
 		if ending[i] {
@@ -286,6 +291,21 @@ func isAnswer(d Do) bool {
 	return answerKinds[kindName(d)]
 }
 
+// fillEach is each of dos filled for st with numbers ([FillFor]), one by
+// one: a do that cannot be filled (a number only an event carries, such as
+// the damage dealt) is kept as it is, and [SayDo] says it without the
+// number.
+func fillEach(st Status, dos []Do, numbers map[string]int) []Do {
+	out := make([]Do, len(dos))
+	for i, d := range dos {
+		out[i] = d
+		if filled, err := FillFor(st, []Do{d}, numbers); err == nil {
+			out[i] = filled[0]
+		}
+	}
+	return out
+}
+
 // sayDos is each do in [SayDo]'s words, joined by ", ".
 func sayDos(dos []Do) string {
 	words := make([]string, len(dos))
@@ -383,7 +403,10 @@ func typedTitle(st Status) string {
 
 // SayDo is do in a player's words, such as "+1d4", "half damage" or
 // "gives prone to saver". Every kind has its words here, beside what it
-// means; a value that is not a kind is named by its Go type.
+// means; a value that is not a kind is named by its Go type. A do still
+// naming a number it has not been filled from ([Fill]) is said without
+// that number, never with the number's name: "sees through darkness" for
+// darkvision whose feet are unknown.
 func SayDo(do Do) string {
 	switch do := do.(type) {
 	case Mode:
@@ -415,6 +438,9 @@ func SayDo(do Do) string {
 		}
 		return fmt.Sprintf("ends %s%s on %s", do.Status, do.Link, do.To)
 	case AskSave:
+		if do.DCFrom != "" {
+			return fmt.Sprintf("%s saves with %s", do.To, do.Ability)
+		}
 		return fmt.Sprintf("%s saves with %s against %d", do.To, do.Ability, do.DC)
 	case AskRoll:
 		return fmt.Sprintf("%s rolls against %d", do.To, do.Against)
@@ -442,6 +468,11 @@ func SayDo(do Do) string {
 	case DealDamage:
 		amount := fmt.Sprint(do.Amount)
 		switch {
+		case do.AmountFrom != "" && do.Amount == 0 && do.Dice == "":
+			if do.Half {
+				return fmt.Sprintf("half the %s damage to %s", do.Type, do.To)
+			}
+			return fmt.Sprintf("%s damage to %s", do.Type, do.To)
 		case do.Dice != "" && do.Amount != 0:
 			amount = fmt.Sprintf("%d and %s", do.Amount, do.Dice)
 		case do.Dice != "":
@@ -476,7 +507,7 @@ func SayDo(do Do) string {
 		case do.Dice != "":
 			parts = append(parts, "damage die "+do.Dice)
 		case do.DiceBy != nil:
-			parts = append(parts, "damage die by "+do.DiceBy.Number)
+			parts = append(parts, "a different damage die")
 		}
 		if do.Magical {
 			parts = append(parts, "magical")
@@ -484,18 +515,17 @@ func SayDo(do Do) string {
 		return strings.Join(parts, ", ")
 	case CritRange:
 		if do.FromNumber != "" {
-			return fmt.Sprintf("critical from %s", do.FromNumber)
+			return "a wider critical range"
 		}
 		return fmt.Sprintf("critical on %d-20", do.From)
 	case Count:
 		if do.Halve {
 			return fmt.Sprintf("halves the count %s", do.Name)
 		}
-		rounds := strconv.Itoa(do.Rounds)
+		text := fmt.Sprintf("counts %d rounds as %s", do.Rounds, do.Name)
 		if do.RoundsFrom != "" {
-			rounds = do.RoundsFrom
+			text = "counts rounds as " + do.Name
 		}
-		text := fmt.Sprintf("counts %s rounds as %s", rounds, do.Name)
 		if do.OutsideFight {
 			text += " outside a fight"
 		}
@@ -504,7 +534,7 @@ func SayDo(do Do) string {
 		return fmt.Sprintf("left at %d hit points", do.HP)
 	case Heal:
 		if do.AmountFrom != "" {
-			return "heals " + do.AmountFrom
+			return "heals"
 		}
 		return fmt.Sprintf("heals %d", do.Amount)
 	case Pass:
@@ -517,7 +547,7 @@ func SayDo(do Do) string {
 		return fmt.Sprintf("obscures sight: %s", do.Veil)
 	case SeesThrough:
 		if do.FeetFrom != "" {
-			return fmt.Sprintf("sees through %s for %s feet", do.Veil, do.FeetFrom)
+			return fmt.Sprintf("sees through %s", do.Veil)
 		}
 		return fmt.Sprintf("sees through %s for %d feet", do.Veil, do.Feet)
 	}
@@ -525,40 +555,56 @@ func SayDo(do Do) string {
 }
 
 // sayBonus is a bonus in a player's words: "+2", "+1d4", "-1d4",
-// "+1 and 1d4", "+1d4 radiant", "+2dweapon_die", or "+damage_bonus" for an
-// amount not yet filled from its number.
+// "+1 and 1d4", "+1d4 radiant". A bonus still naming a number it has not
+// been filled from ([Fill]: AmountFrom, DieFrom, By) never speaks the
+// number's name: dice of a size not yet known are "+2 dice", or "extra
+// dice" when their count is stepped; an amount not yet known is said as
+// "and more" after what is filled; and a bonus with nothing filled is "a
+// bonus" ("a penalty" subtracted, "a radiant bonus" typed).
 func sayBonus(b Bonus) string {
+	unfilled := b.AmountFrom != "" || b.DieFrom != "" || b.By != nil
 	sign := "+"
 	if b.Subtract {
 		sign = "-"
 	}
-	var parts []string
+	var out string
 	switch {
 	case b.Amount != 0 && b.Dice != "" && !b.Subtract:
-		parts = append(parts, fmt.Sprintf("%+d and %s", b.Amount, b.Dice))
+		out = fmt.Sprintf("%+d and %s", b.Amount, b.Dice)
+	case b.Dice != "" && b.Amount != 0:
+		out = fmt.Sprintf("%s%d and %s", sign, b.Amount, b.Dice)
 	case b.Dice != "":
-		if b.Amount != 0 {
-			parts = append(parts, fmt.Sprintf("%s%d and %s", sign, b.Amount, b.Dice))
-		} else {
-			parts = append(parts, sign+b.Dice)
-		}
-	case b.Amount == 0 && b.AmountFrom != "":
-		parts = append(parts, sign+b.AmountFrom)
-	case b.Amount != 0 || b.DieFrom == "":
-		if b.Subtract {
-			parts = append(parts, fmt.Sprintf("-%d", b.Amount))
-		} else {
-			parts = append(parts, fmt.Sprintf("%+d", b.Amount))
-		}
+		out = sign + b.Dice
+	case b.Subtract && (b.Amount != 0 || !unfilled):
+		out = fmt.Sprintf("-%d", b.Amount)
+	case b.Amount != 0 || !unfilled:
+		out = fmt.Sprintf("%+d", b.Amount)
 	}
 	if b.DieFrom != "" {
-		if b.By != nil {
-			parts = append(parts, fmt.Sprintf("%sd%s by %s", sign, b.DieFrom, b.By.Number))
-		} else {
-			parts = append(parts, fmt.Sprintf("%s%dd%s", sign, b.Count, b.DieFrom))
+		dice := "extra dice"
+		if b.By == nil {
+			dice = fmt.Sprintf("%s%d dice", sign, b.Count)
 		}
+		if out == "" {
+			out = dice
+		} else {
+			out += ", " + dice
+		}
+		unfilled = b.AmountFrom != ""
 	}
-	out := strings.Join(parts, ", ")
+	typed := ""
+	if b.Type != "" {
+		typed = string(b.Type) + " "
+	}
+	if out == "" {
+		if b.Subtract {
+			return "a " + typed + "penalty"
+		}
+		return "a " + typed + "bonus"
+	}
+	if unfilled {
+		out += " and more"
+	}
 	if b.Type != "" {
 		out += " " + string(b.Type)
 	}
