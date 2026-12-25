@@ -423,8 +423,13 @@ func (s *TraitsSuite) TestTitles() {
 	} {
 		s.Equal(title, given(s.T(), s.game, id, nil).Title, id)
 	}
-	s.Equal("Damage Immunity", given(s.T(), s.game, "immunity", map[string]any{"type": "poison"}).Title)
-	s.Equal("Damage Vulnerability", given(s.T(), s.game, "vulnerability", map[string]any{"type": "fire"}).Title)
+	s.Equal("Poison Immunity", given(s.T(), s.game, "immunity", map[string]any{"type": "poison"}).Title, "titled by the type it was given")
+	s.Equal("Fire Vulnerability", given(s.T(), s.game, "vulnerability", map[string]any{"type": "fire"}).Title)
+	saved, err := status.ToData(given(s.T(), s.game, "immunity", map[string]any{"type": "radiant"}))
+	s.Require().NoError(err)
+	loaded, err := s.game.Load(&status.LoadInput{Saved: saved})
+	s.Require().NoError(err)
+	s.Equal("Radiant Immunity", loaded.Status.Title, "a load gives it again, titled again")
 }
 
 // The animated armor's two immunities, asked about a piercing hit, read
@@ -437,4 +442,16 @@ func (s *TraitsSuite) TestTwoImmunitiesReadApart() {
 	s.Equal("no psychic damage", rows[1].Does)
 	s.Equal("It is piercing damage", rows[0].Why)
 	s.NotEqual(rows[0].Title+rows[0].Does+rows[0].Why, rows[1].Title+rows[1].Does+rows[1].Why)
+	s.Equal("Poison Immunity", rows[0].Title, "what the row is, without its Does")
+	s.Equal("Psychic Immunity", rows[1].Title)
+
+	var titles []string
+	for _, row := range status.View(armor) {
+		titles = append(titles, row.Title)
+	}
+	s.Equal([]string{"Poison Immunity", "Psychic Immunity"}, titles, "the sheet's rows, each copy its own")
+
+	answers := armor.Ask(event(status.Damaged, facts{status.FacetType: status.Piercing}))
+	s.Equal("It is piercing damage", status.WhyInWords(answers[1], ""), "to the holder")
+	s.Equal("It is piercing damage", status.WhyInWords(answers[1], "Animated Armor"), "and to anyone else: the damage names no one")
 }
