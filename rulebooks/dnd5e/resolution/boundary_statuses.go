@@ -158,7 +158,8 @@ func (m *boundaryMachine) hearersOf(ctx context.Context, part boundaryPart, subj
 
 // hearOne raises part of crossing b at who: own or other turn at a
 // member, OccupantTurnStart at a place (the subject its occupant, an
-// offer answered by [occupantChooser] as a step's is), or the plain
+// offer answered by the door's chooser, or with none by the courier's
+// default, as a step's is), or the plain
 // subject. Only holders hear anything.
 //
 // Errors: the hearing's (a pause as [courierPaused]).
@@ -186,7 +187,7 @@ func (m *boundaryMachine) hearOne(ctx context.Context, part boundaryPart, b enco
 		return err
 	case partOccupant:
 		prev := c.chooser
-		c.chooser = occupantChooser{door: m.chooser}
+		c.chooser = m.chooser
 		_, err := c.hear(ctx, c.occupantEvent(who, status.OccupantTurnStart, subject, nil))
 		c.chooser = prev
 		if err != nil && !errors.As(err, new(*courierPaused)) {

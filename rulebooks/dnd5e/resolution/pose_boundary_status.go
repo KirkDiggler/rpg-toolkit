@@ -135,11 +135,8 @@ func (m *boundaryMachine) resume(cast *Participants) (Step, error) {
 			}
 		}
 		c := cast.courier
-		if f.At.Part == partOccupant {
-			c.chooser = occupantChooser{door: m.chooser}
-		}
-		_, err := c.resume(ctx, f.Courier, r.answer)
 		c.chooser = m.chooser
+		_, err := c.resume(ctx, f.Courier, r.answer)
 		var stop *courierPaused
 		if errors.As(err, &stop) {
 			return m.pose(&boundaryPaused{stop: stop, at: f.At})

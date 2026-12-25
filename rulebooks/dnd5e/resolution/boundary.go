@@ -45,9 +45,9 @@ type BoundaryInput struct {
 	Roller dice.Roller
 	// Chooser answers a held status's offer met at a crossing or a lapse
 	// without pausing, as a strike's does ([StrikeInput.Chooser]). Nil
-	// pauses the boundary at the first offer ([PauseStatusOffer]), except
-	// an offer an occupant event gave, which a creature nobody plays takes
-	// ([occupantChooser]). Read only on the statuses path.
+	// answers as for any offer ([courier.defaultAnswer]): a monster takes
+	// it and a hero's pauses the boundary ([PauseStatusOffer]), an offer an
+	// occupant event gave included. Read only on the statuses path.
 	Chooser StatusChooser
 }
 

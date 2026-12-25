@@ -111,19 +111,6 @@ func (c *courier) occupantEvent(place string, subject generic.Subject, occupant 
 		Event: generic.Event{Subject: subject, Facts: facts, Numbers: statusHolderNumbers(c.cast, place)}}
 }
 
-// occupantChooser answers an offer an occupant event gave: the door's
-// chooser when it has one, and with none the offer is taken, as for a
-// creature nobody plays (decision Q5).
-type occupantChooser struct{ door StatusChooser }
-
-// Choose answers ask through the door's chooser, or takes it.
-func (o occupantChooser) Choose(ctx context.Context, ask Ask) (Answer, bool) {
-	if o.door == nil {
-		return Take(""), true
-	}
-	return o.door.Choose(ctx, ask)
-}
-
 // forcedFacts is the occupant event's facts for a step forced or not.
 func forcedFacts(forced bool) generic.Facts {
 	return generic.Facts{status.FacetForced: pick(forced, status.Yes, status.No)}
@@ -168,8 +155,11 @@ func (st *statusMove) cross(ctx context.Context) error {
 		if len(c.heldBy(cr.Place)) == 0 {
 			continue
 		}
+		// An offer a place gives is answered by the door's chooser, or,
+		// with none, as any other (a monster takes, a hero is asked:
+		// [courier.defaultAnswer]).
 		prev := c.chooser
-		c.chooser = occupantChooser{door: m.in.Chooser}
+		c.chooser = m.in.Chooser
 		_, err := c.hear(ctx, c.occupantEvent(cr.Place, generic.Subject(cr.Subject), mover, forcedFacts(st.forced)))
 		c.chooser = prev
 		var paused *courierPaused
@@ -282,7 +272,7 @@ func (o *statusOccupant) Start(_ context.Context, cast *Participants) (Step, err
 				}
 			}
 			c := cast.courier
-			c.chooser = occupantChooser{door: o.chooser}
+			c.chooser = o.chooser
 			_, err := c.resume(ctx, f.Courier, o.answer)
 			c.chooser = nil
 			var paused *courierPaused

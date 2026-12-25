@@ -11,6 +11,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -436,13 +437,14 @@ func (s *PlacesTestSuite) TestATurnStartInsideDealsHalfOnAPass() {
 	s.Equal(before, s.hp(out, before), "a turn started off the floor is not scorched")
 }
 
-// TestAnOfferOnTheTurnStartSaveIsTakenOrPauses: the hero holds
-// Resistance, which offers its die on her save at the floor's turn start.
-// With no chooser the offer an occupant event gave is taken, as for a
-// creature nobody plays: her d4 joins (2 and 1, still a failure) and the
-// die is spent. With a chooser that does not answer, the turn start pauses
-// at the offer; resumed over the paused output's sheets and declined, the
-// save fails as it stands and she takes the dice once.
+// TestAnOfferOnTheTurnStartSaveIsTakenOrPauses: whoever starts a turn on
+// the floor holding Resistance is offered its die on the floor's save. An
+// offer a place gave is answered as any other: with no chooser a monster
+// nobody plays takes it (its d4 joins, 2 and 1, still a failure, and the
+// die is spent), and the hero is asked, so the turn start pauses at the
+// offer, as it does with a chooser that does not answer. Resumed over the
+// paused output's sheets and declined, the save fails as it stands and
+// she takes the dice once.
 func (s *PlacesTestSuite) TestAnOfferOnTheTurnStartSaveIsTakenOrPauses() {
 	places, area := s.floor()
 	before := s.member(heroID).Character.HitPoints
@@ -450,14 +452,28 @@ func (s *PlacesTestSuite) TestAnOfferOnTheTurnStartSaveIsTakenOrPauses() {
 	party := func(hero []status.Data) []Participant { return s.party(hero, nil, nil) }
 	resistance := []status.Data{{ID: "resistance"}}
 
+	wolf := monsters.NewWolf(heroID).ToData()
+	wolf.Statuses = resistance
+	wolfBefore := wolf.HitPoints
 	roller := &facesRoller{faces: []int{2, 1, 3, 4}}
-	out, err := s.run(s.turnStart(roller), roller, world, places, party(resistance)...)
+	beast := party(nil)
+	beast[0] = Participant{Monster: wolf}
+	out, err := s.run(s.turnStart(roller), roller, world, places, beast...)
 	s.Require().NoError(err)
-	s.Nil(out.Posed)
+	s.Nil(out.Posed, "a monster nobody plays takes the place's offer")
 	s.Empty(roller.faces, "the d4 joined")
 	s.Empty(out.Passed, "nothing is passed over")
-	s.NotContains(links(statusesOf(out, heroID)), "resistance", "the die is spent")
-	s.Equal(before-7, s.hp(out, before))
+	s.Require().Len(out.DirtyMonsters, 1)
+	beastAfter := out.DirtyMonsters[0]
+	s.NotContains(links(beastAfter.Statuses), "resistance", "the die is spent")
+	s.Equal(wolfBefore-7, beastAfter.HitPoints, "the save failed for the whole 2d6")
+
+	roller = &facesRoller{faces: []int{2}}
+	out, err = s.run(s.turnStart(roller), roller, world, places, party(resistance)...)
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Posed, "with no chooser the hero is asked")
+	s.Equal(heroID, out.Posed.Ask.Audience)
+	s.Equal(before, s.hp(out, before), "nothing dealt before the answer")
 
 	roller = &facesRoller{faces: []int{2}}
 	machine, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, heroID)},
