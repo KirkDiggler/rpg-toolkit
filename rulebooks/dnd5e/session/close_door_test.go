@@ -55,6 +55,8 @@ func footprintLeafWorld(state encounter.DoorState) scene {
 type CloseDoorSuite struct {
 	suite.Suite
 
+	characters *fakeCharacters
+
 	stream     *fakeStream
 	sessions   *fakeSessions
 	encounters *fakeEncounters
@@ -70,15 +72,18 @@ func (s *CloseDoorSuite) startWith(world scene) {
 	s.stream = &fakeStream{}
 	s.sessions = newFakeSessions()
 	s.encounters = newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := testCharacters()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
-		Characters: testCharacters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
 
 	launchScene(s.T(), s.mgr, world)
+	s.characters = characters
+	lookAgainLive(s.T(), s.mgr, characters, s.sessions, "sess")
 
 	s.sessions.saves = 0
 	s.encounters.saves = 0
@@ -169,10 +174,11 @@ func (s *CloseDoorSuite) TestAClosedDoorSurvivesARepositoryReload() {
 	_, err = s.mgr.CloseDoor(ctx, &session.CloseDoorInput{Session: "sess", Member: "alice", Door: leafDoorID})
 	s.Require().NoError(err)
 
-	reloaded, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := s.characters
+	reloaded, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
-		Characters: testCharacters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 
@@ -332,11 +338,13 @@ func (s *CloseDoorSuite) TestCloseDoorRunsUnderTheSessionLock() {
 		s.True(locker.held, "repository and delivery operations must hold the session guard")
 	}
 	stream := &guardedStream{probe: probe}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := s.characters
+	liveSessions := guardedSessions{SessionRepository: s.sessions, probe: probe}
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions:   guardedSessions{SessionRepository: s.sessions, probe: probe},
+		Sessions:   liveSessions,
 		Encounters: guardedEncounters{EncounterRepository: s.encounters, probe: probe},
-		Characters: testCharacters(), Locker: locker,
+		Characters: characters, Locker: locker,
 	})
 	s.Require().NoError(err)
 
