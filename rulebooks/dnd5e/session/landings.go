@@ -467,7 +467,7 @@ func (m *Manager) landCheck(
 		if err != nil {
 			return err
 		}
-		others, err := m.checkOthers(ctx, scope, w.Audience)
+		others, passed, err := m.checkOthers(ctx, scope, w.Audience)
 		if err != nil {
 			return err
 		}
@@ -476,18 +476,20 @@ func (m *Manager) landCheck(
 			return err
 		}
 		out, err = resolution.ResumeCheck(ctx, &resolution.CheckResumeInput{
-			Game:      game,
-			Pause:     w.Pause,
-			Answer:    answer,
-			Character: data,
-			Others:    others,
-			Roller:    &diceSeam{roller: m.dice},
-			Chooser:   m.statusChooser(scope),
-			Places:    placesOf(scope.data),
+			Game:        game,
+			Pause:       w.Pause,
+			Answer:      answer,
+			Character:   data,
+			Others:      others,
+			Roller:      &diceSeam{roller: m.dice},
+			Chooser:     m.statusChooser(scope),
+			Places:      placesOf(scope.data),
+			NotHandedIn: notHandedIn(data, others, placesOf(scope.data), passed),
 		})
 		if err != nil {
 			return translateResolution(err)
 		}
+		m.logReachDropped("check", out.ReachDropped)
 		// EVERY SHEET THE ANSWER CHANGED IS STORED, between two questions as
 		// at the verdict: a die the answer spent must be gone from the sheet
 		// the next answer loads, and the cast that kept it up must be told.

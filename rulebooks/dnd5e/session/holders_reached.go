@@ -70,6 +70,15 @@ func reachOf(handed []heldBy, skipped map[status.Origin]resolution.NotHandedInRe
 	return out
 }
 
+// notHandedIn is [reachOf] over what a call hands in: own (nil for none),
+// others and places, against who the door passed over.
+func notHandedIn(
+	own *character.Data, others []resolution.Participant, places []resolution.Place,
+	passed map[status.Origin]resolution.NotHandedInReason,
+) []resolution.HolderNotHandedIn {
+	return reachOf(holdersOf(own, others, places), passed)
+}
+
 // logReachDropped tells the host, one structured warning per drop, every
 // reach a call let go of because a holder was not handed in
 // ([resolution.ReachDrop]): the holder kept a copy (or a giver a hold) the

@@ -234,7 +234,7 @@ func (m *Manager) equipSeated(
 	// EVERYONE THE CHANGE CAN TOUCH IS HANDED IN (rpg-project#989): a member
 	// who keeps a cast up on someone else holds a record that binds to them,
 	// and the change is saved for every sheet it changed, not only this one.
-	others, err := m.othersOf(ctx, scope, sheets, &pendingSheets{}, id, true)
+	others, passed, err := m.othersPassing(ctx, scope, sheets, &pendingSheets{}, id, true)
 	if err != nil {
 		return nil, err
 	}
@@ -244,6 +244,7 @@ func (m *Manager) equipSeated(
 	}
 	changed, err := resolution.Equip(ctx, &resolution.EquipInput{
 		Character: record, Slot: slot, ItemID: item, Fight: fight, Others: others, Game: game,
+		NotHandedIn: notHandedIn(record, others, nil, passed),
 	})
 	if err != nil {
 		// PriceEquipment puts at most the remaining object interactions in
@@ -262,6 +263,8 @@ func (m *Manager) equipSeated(
 		}
 		return nil, translateResolution(err)
 	}
+
+	m.logReachDropped("equip", changed.ReachDropped)
 
 	// THE RECORD FIRST, THEN THE STORY: the beats and the sight recheck read
 	// the member's hands through the equipment seam, which reads this saved

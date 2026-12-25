@@ -291,7 +291,7 @@ func (m *Manager) restOne(
 	if err != nil {
 		return restResult{}, err
 	}
-	others, err := m.othersOf(ctx, scope, sheets, pending, rester.Member, false)
+	others, passed, err := m.othersPassing(ctx, scope, sheets, pending, rester.Member, false)
 	if err != nil {
 		return restResult{}, err
 	}
@@ -307,10 +307,13 @@ func (m *Manager) restOne(
 		Roller:    &diceSeam{roller: m.dice},
 		Others:    others,
 		Places:    placesOf(scope.data),
+		// A seated monster with no stat block is passed over ([reachOf]).
+		NotHandedIn: notHandedIn(record, others, placesOf(scope.data), passed),
 	})
 	if err != nil {
 		return restResult{}, translateRest(rester.Member, err)
 	}
+	m.logReachDropped("rest", out.ReachDropped)
 	if out == nil || out.Character == nil {
 		return restResult{}, fmt.Errorf("rester %q: short rest returned no character data: %w",
 			rester.Member, ErrBadCharacter)

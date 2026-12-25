@@ -15,6 +15,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -29,7 +30,12 @@ type tableChecker struct {
 	// others is every other sheet of the run, read now, for a roll whose
 	// roller carries a status or an effect its CASTER keeps up: resolution
 	// refuses the roll unless that caster is in the cast. Nil hands in none.
-	others func(ctx context.Context, roller string) ([]resolution.Participant, error)
+	// It returns who it passed over beside them ([Manager.othersPassing]),
+	// for the roll to name to the courier ([reachOf]).
+	others func(ctx context.Context, roller string) ([]resolution.Participant, map[status.Origin]resolution.NotHandedInReason, error)
+	// log is told every reach a roll let go of ([Manager.logReachDropped]).
+	// Nil tells nobody, for a checker built without a manager.
+	log func(seam string, drops []resolution.ReachDrop)
 }
 
 // newTableChecker is the checker for one verb's scope: the same sheets, the
@@ -37,9 +43,12 @@ type tableChecker struct {
 func (m *Manager) newTableChecker(scope *writeScope, sheets sheetStore, held *pendingSheets, dice *diceSeam) *tableChecker {
 	return &tableChecker{
 		scope: scope, sheets: sheets, held: held, dice: dice,
-		others: func(ctx context.Context, roller string) ([]resolution.Participant, error) {
-			return m.othersOf(ctx, scope, sheets, held, roller, true)
+		others: func(
+			ctx context.Context, roller string,
+		) ([]resolution.Participant, map[status.Origin]resolution.NotHandedInReason, error) {
+			return m.othersPassing(ctx, scope, sheets, held, roller, true)
 		},
+		log: m.logReachDropped,
 	}
 }
 
@@ -62,11 +71,12 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *skillAsk) (*tableplay.
 	// whose status or spell is kept up by another member is refused without that
 	// member in the cast (rpg-toolkit#2897).
 	if c.others != nil {
-		others, err := c.others(ctx, in.Member)
+		others, passed, err := c.others(ctx, in.Member)
 		if err != nil {
 			return nil, err
 		}
 		roll.Others = others
+		roll.NotHandedIn = notHandedIn(nil, others, placesOf(c.scope.data), passed)
 	}
 	if sheet, ok := npcSheet(c.scope.data, in.Member); ok {
 		roll.Monster = sheet
@@ -87,6 +97,7 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *skillAsk) (*tableplay.
 	if err != nil {
 		return nil, translateCheck(in.Member, err)
 	}
+	c.tell("skill_roll", out.ReachDropped)
 
 	// What the roll changed on a sheet is kept, never dropped: nothing in a
 	// Perception or Sleight of Hand roll is known to change one (see the PR),
@@ -122,11 +133,12 @@ func (c *tableChecker) RollSave(ctx context.Context, in *saveAsk) (*tableplay.Sc
 	}
 	roll := &resolution.SaveRollInput{Ability: ability, Roller: c.dice}
 	if c.others != nil {
-		others, err := c.others(ctx, in.Member)
+		others, passed, err := c.others(ctx, in.Member)
 		if err != nil {
 			return nil, err
 		}
 		roll.Others = others
+		roll.NotHandedIn = notHandedIn(nil, others, placesOf(c.scope.data), passed)
 	}
 	if sheet, ok := npcSheet(c.scope.data, in.Member); ok {
 		roll.Monster = sheet
@@ -147,6 +159,7 @@ func (c *tableChecker) RollSave(ctx context.Context, in *saveAsk) (*tableplay.Sc
 	if err != nil {
 		return nil, translateCheck(in.Member, err)
 	}
+	c.tell("save_roll", out.ReachDropped)
 	for _, dirty := range out.DirtyCharacters {
 		c.held.hold(dirty)
 	}
@@ -164,6 +177,13 @@ func (c *tableChecker) RollSave(ctx context.Context, in *saveAsk) (*tableplay.Sc
 	}
 
 	return &tableplay.Score{Total: out.Total, Roll: raw}, nil
+}
+
+// tell hands the reaches a roll let go of to the checker's log, when it has one.
+func (c *tableChecker) tell(seam string, drops []resolution.ReachDrop) {
+	if c.log != nil {
+		c.log(seam, drops)
+	}
 }
 
 // abilityOfWord is the rulebook ability a game's word names: its full name
@@ -237,7 +257,13 @@ func scoreOf(out *resolution.SkillRollOutput) (*tableplay.Score, error) {
 
 // translateCheck tells a refused roll in this package's words, with no inner
 // sentinel reachable.
+//
+// A holder the roll had to reach and was not handed in is the run's broken
+// invariant, named as every seam names it ([holderNotHandedIn]).
 func translateCheck(member string, err error) error {
+	if invalid := holderNotHandedIn(err); invalid != nil {
+		return fmt.Errorf("a roll for %s: %w", member, invalid)
+	}
 	return fmt.Errorf("%w: a roll for %s was refused: %v", ErrInvalidSession, member, err)
 }
 

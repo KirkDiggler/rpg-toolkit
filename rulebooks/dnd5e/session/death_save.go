@@ -159,7 +159,7 @@ func (m *Manager) DeathSave(ctx context.Context, in *DeathSaveInput) (*DeathSave
 		return nil, fmt.Errorf("death save: %w", ErrStaleDeclaration)
 	}
 
-	others, err := m.othersOf(ctx, scope, m.sheetsFor(scope), &pendingSheets{}, in.Member, false)
+	others, passed, err := m.othersPassing(ctx, scope, m.sheetsFor(scope), &pendingSheets{}, in.Member, false)
 	if err != nil {
 		return nil, fmt.Errorf("death save: %w", err)
 	}
@@ -177,10 +177,13 @@ func (m *Manager) DeathSave(ctx context.Context, in *DeathSaveInput) (*DeathSave
 		Others:    others,
 		Character: record,
 		Roller:    &diceSeam{roller: m.dice},
+		// A seated monster with no stat block is passed over ([reachOf]).
+		NotHandedIn: notHandedIn(record, others, nil, passed),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("death save: %w", translateResolution(err))
 	}
+	m.logReachDropped("death save", resolved.ReachDropped)
 	if resolved == nil || resolved.Character == nil {
 		return nil, fmt.Errorf("death save: %w: provider returned no character", ErrBadCharacter)
 	}
