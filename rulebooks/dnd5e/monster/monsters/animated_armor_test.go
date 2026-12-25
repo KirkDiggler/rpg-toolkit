@@ -11,7 +11,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -82,26 +81,18 @@ func (s *AnimatedArmorTestSuite) TestAnimatedArmorImmunitiesLoadedFromData() {
 	s.Equal(data.Statuses, loaded.ToData().Statuses)
 }
 
-// TestAnimatedArmorIsMintedBoundAndRead is the armor as a game brings it in:
-// minted, loaded on a bus, its conditions bound by the application binder
-// (it carries none: both immunities are statuses, one id held twice, so no
-// repeated condition address can refuse it), and its statuses read: each
+// TestAnimatedArmorIsMintedAndRead is the armor as a game brings it in:
+// minted, loaded on a bus, and its statuses read: each
 // immunity answers a hit of its type, and blindsight that is blind beyond
 // its radius reads 60 feet of sight.
-func (s *AnimatedArmorTestSuite) TestAnimatedArmorIsMintedBoundAndRead() {
+func (s *AnimatedArmorTestSuite) TestAnimatedArmorIsMintedAndRead() {
 	ctx := context.Background()
 	bus := events.NewEventBus()
 	loaded, err := monster.LoadFromData(ctx, NewAnimatedArmor("armor-1").ToData(), bus)
 	s.Require().NoError(err)
 	defer func() { _ = loaded.Cleanup(ctx) }()
 
-	s.Empty(loaded.GetConditions(), "its traits are statuses, not conditions")
-	binding, err := conditions.BindApplications(&conditions.BindApplicationsInput{
-		Participants: []conditions.ParticipantConditions{{MemberID: "armor-1", Conditions: loaded.GetConditions()}},
-		Bus:          bus,
-	})
-	s.Require().NoError(err, "the binder admits the armor")
-	s.Require().NotNil(binding)
+	s.Empty(loaded.ToData().Conditions, "its traits are statuses, not conditions")
 
 	held, err := status.RulebookGame().LoadHeld(loaded.Statuses())
 	s.Require().NoError(err)

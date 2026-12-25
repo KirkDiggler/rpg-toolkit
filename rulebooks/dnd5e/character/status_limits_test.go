@@ -13,7 +13,6 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -131,19 +130,6 @@ func (s *StatusLimitsSuite) TestRulebookStatusesAloneAreTheSameWithOrWithoutAGam
 		s.Equal([]int{1, 1, 1}, slots(char))
 		s.Equal(32, char.GetMaxHitPoints())
 	}
-}
-
-func (s *StatusLimitsSuite) TestAConditionHolderIsReadByItsConditions() {
-	char := s.holding("asleep")
-	char.ReadStatusesIn(s.game)
-	blessed, err := namedFixture(namedFixtureInput{Ref: refs.Conditions.Blessed(),
-		MemberID: char.GetID(), SourceID: "cleric", SourceRef: refs.Spells.Bless()})
-	s.Require().NoError(err)
-	char.conditions = append(char.conditions, blessed)
-	cannot, err := char.CannotAct()
-	s.Require().NoError(err)
-	s.False(cannot.CannotAct, "one system: the conditions, which take nothing away")
-	s.Equal([]int{1, 1, 1}, slots(char))
 }
 
 func (s *StatusLimitsSuite) TestAStatusRaisesTheMaximumInItsGame() {

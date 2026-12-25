@@ -4,7 +4,6 @@
 package events
 
 import (
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 )
@@ -32,8 +31,7 @@ type ConditionAddress struct {
 // thing that acts on it is a machine the driver runs and not the subscriber
 // that wrote it down.
 type Consequence struct {
-	// Remove are the addresses to strip. Each becomes one
-	// [ConditionRemovedEvent] published by whoever delivers this.
+	// Remove are the addresses to strip, by whoever delivers this.
 	Remove []ConditionAddress
 
 	// Owner is the condition that asked for the check, stripped last so the
@@ -135,37 +133,4 @@ type DamageTakenEvent struct {
 	// FollowUps is THE RETURN CHANNEL — checks appended by subscribers, for
 	// the publishing machine to run. See the type's godoc.
 	FollowUps []FollowUp
-}
-
-// ConcentrationEndedEvent says that one caster stopped holding one spell
-// together, and WHY.
-//
-// # A notification, and the only thing that carries the reason
-//
-// The removals this rides with are addresses and a bare string; they say what
-// came off which sheet, not what happened. Six things end a concentration and
-// each happens somewhere different — a failed check inside a strike, a recast
-// inside the next cast, the clock or the fight ending on a boundary, the last
-// child leaving, the caster going down. Nothing outside the condition can see
-// all six, so the condition is what publishes this.
-//
-// No return channel and nothing to append. A reader records it; it decides
-// nothing.
-type ConcentrationEndedEvent struct {
-	// MaintainerID is whose concentration ended, not necessarily the recipient.
-	MaintainerID string
-
-	// SourceRef identifies the content held: spell, item or feature. Native
-	// spell-only projections must refuse other source types rather than mislabel them.
-	SourceRef core.Ref
-
-	// SourceName is the authored display name; no consumer derives prose from refs.
-	SourceName string
-
-	// Reason is why, from the rulebook's vocabulary of end reasons.
-	Reason string
-
-	// Removed are the child addresses that came off with it, in the order
-	// their removal facts were published. Empty when the hold had none left.
-	Removed []ConditionAddress
 }

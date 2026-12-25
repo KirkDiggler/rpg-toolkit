@@ -6,6 +6,7 @@ package monster
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"maps"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -16,31 +17,31 @@ import (
 )
 
 // conditionPolicy decides what a load does with the condition blobs a monster
-// was persisted with.
+// was persisted with. A monster holds statuses; nothing reads a condition.
 type conditionPolicy int
 
 const (
-	// carryConditions keeps the blobs on the monster, unapplied, so that
-	// ToData writes back what it read. This is the zero value: carrying is
-	// what a loader should do, and losing them takes a deliberate choice.
-	carryConditions conditionPolicy = iota
+	// refuseConditions fails the load on any condition blob
+	// ([ErrHoldsCondition]). It is the zero value: refusing is what a
+	// loader should do, and dropping takes a deliberate choice.
+	refuseConditions conditionPolicy = iota
 
 	// dropConditions ignores them, which is what [LoadFromData] has always
 	// done.
 	dropConditions
 )
 
+// ErrHoldsCondition is wrapped by [Load] of a sheet whose Data.Conditions is
+// not empty: a monster holds statuses, and nothing reads a condition blob
+// any more. The error names the first blob's ref.
+var ErrHoldsCondition = errors.New("a monster holds statuses, not conditions")
+
 // Load turns persisted data into a monster, with no event bus involved.
 //
 // Nothing subscribes, nothing is applied; the monster is inert until a
-// [SheetKeeper] puts it on a bus. Unlike [LoadFromData], Load does not throw
-// away the condition blobs it was handed: it carries them, unapplied, and
-// carrying them is what makes Load(d).ToData() the data it was given. Nothing
-// turns them into behaviour; a monster's traits are statuses.
-//
-// Load is strict about those blobs to the extent it can be without a loader:
-// one that is not JSON, or that names no ref for a loader to route on, fails
-// the load and the error names it.
+// [SheetKeeper] puts it on a bus. Unlike [LoadFromData], which drops them,
+// Load refuses a sheet holding any condition blob ([ErrHoldsCondition]): a
+// monster's traits are statuses. Load(d).ToData() is the data it was given.
 //
 // Actions are already inert shared definitions. Load validates and clones them
 // directly; no behavior loader or second representation is involved.
@@ -57,7 +58,7 @@ func Load(_ context.Context, d *Data) (*Monster, error) {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "monster data is required")
 	}
 
-	return loadMonster(d, carryConditions)
+	return loadMonster(d, refuseConditions)
 }
 
 // loadMonster builds the sheet both loaders hand back. Everything that reads
@@ -91,7 +92,6 @@ func loadMonster(d *Data, policy conditionPolicy) (*Monster, error) {
 		subscriptionIDs:  make([]string, 0),
 		actions:          make([]combatActions.Definition, 0, len(d.Actions)),
 		proficiencies:    proficienciesOf(d.Proficiencies),
-		conditions:       make([]dnd5eEvents.ConditionBehavior, 0, len(d.Conditions)),
 		statuses:         cloneStatuses(d.Statuses),
 	}
 
@@ -101,30 +101,22 @@ func loadMonster(d *Data, policy conditionPolicy) (*Monster, error) {
 		}
 	}
 
-	if policy == dropConditions {
-		return m, nil
-	}
-
-	for i, raw := range d.Conditions {
-		var peek struct {
-			Ref core.Ref `json:"ref"`
-		}
-		if err := json.Unmarshal(raw, &peek); err != nil {
-			return nil, rpgerr.Wrapf(err, "failed to read the ref of condition %d: %s", i, raw)
-		}
-		if peek.Ref.ID == "" {
-			return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument,
-				"condition %d names no ref for a loader to route on: %s", i, raw)
+	if policy == refuseConditions {
+		for i, raw := range d.Conditions {
+			var peek struct {
+				Ref core.Ref `json:"ref"`
+			}
+			_ = json.Unmarshal(raw, &peek)
+			return nil, rpgerr.Wrapf(ErrHoldsCondition, "monster %s holds condition %d (%s)", d.ID, i, peek.Ref.String())
 		}
 	}
-	m.traitData = append(m.traitData, d.Conditions...)
 
 	return m, nil
 }
 
 // SheetKeeper is a monster's own reaction to the world, made attachable.
 //
-// A monster sheet keeps damage, healing, and live condition applications, but the principle is
+// A monster sheet keeps damage, healing, and its reaction meter, but the principle is
 // the same one rpg-toolkit#985 is about: that is behaviour, and behaviour
 // belongs in something a caller can attach, name in a registration ledger, and
 // take back, rather than in wiring hidden inside a constructor.
@@ -150,7 +142,7 @@ func (m *Monster) SheetKeeper() *SheetKeeper {
 	return m.keeper
 }
 
-// Apply subscribes the monster's damage, healing, condition and reaction-meter
+// Apply subscribes the monster's damage, healing and reaction-meter
 // handlers to bus.
 //
 // The handlers close over this bus rather than reading one off the monster: a
@@ -200,21 +192,6 @@ func (k *SheetKeeper) Apply(ctx context.Context, bus events.EventBus) error {
 				func(ctx context.Context, event dnd5eEvents.HealingReceivedEvent) error {
 					return m.onHealingReceived(ctx, bus, event)
 				})
-		}},
-		{"condition applied", func() (string, error) {
-			return dnd5eEvents.ConditionAppliedTopic.On(bus).Subscribe(ctx,
-				func(ctx context.Context, event dnd5eEvents.ConditionAppliedEvent) error {
-					return m.onConditionApplied(ctx, bus, event)
-				})
-		}},
-		{"condition removed", func() (string, error) {
-			return dnd5eEvents.ConditionRemovedTopic.On(bus).Subscribe(ctx,
-				func(ctx context.Context, event dnd5eEvents.ConditionRemovedEvent) error {
-					return m.onConditionRemoved(ctx, bus, event)
-				})
-		}},
-		{"condition state changed", func() (string, error) {
-			return dnd5eEvents.ConditionStateChangedTopic.On(bus).Subscribe(ctx, m.onConditionStateChanged)
 		}},
 		// The two rows the reaction meter needs: what spends it, and the one
 		// thing that gives it back. See Monster.CanReact for why a monster has

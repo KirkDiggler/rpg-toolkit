@@ -4,7 +4,6 @@ package character
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -22,7 +21,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/customization"
@@ -120,14 +118,6 @@ type Character struct {
 
 	// Combat abilities (Attack, Dash, Dodge, Disengage) consume action economy to grant capacity.
 	combatAbilities []combatabilities.CombatAbility
-
-	// Conditions (raging, poisoned, stunned, etc) - passive effects
-	conditions []dnd5eEvents.ConditionBehavior
-
-	// Conditions the load parsed but no bus has seen yet, each still paired
-	// with the ref its loader routed on. Attach drains this; a character that
-	// was never loaded from data has none.
-	pendingEffects []dnd5eEvents.ConditionBehavior
 
 	// statuses are the held statuses as saved, carried unchanged from load
 	// to save. See [Data.Statuses].
@@ -392,7 +382,7 @@ func (c *Character) GetSkillModifier(skill skills.Skill) int {
 
 // PassivePerception returns the character's passive Perception score
 // (10 + Perception skill modifier), or zero when the character cannot notice
-// or its held conditions cannot be read. Implements combat.Combatant.
+// or its held statuses cannot be read. Implements combat.Combatant.
 // A host that reads the creature's statuses asks [status.SheetRead.PassivePerception]
 // with this number: a status that takes noticing away is read there.
 func (c *Character) PassivePerception() int {
@@ -923,108 +913,69 @@ func (c *Character) GetCombatAbility(id string) combatabilities.CombatAbility {
 	return nil
 }
 
-// GetConditions returns all active conditions
-func (c *Character) GetConditions() []dnd5eEvents.ConditionBehavior {
-	return c.conditions
-}
-
 // Initiative is everything the character adds to initiative, with each
 // source: the rules every creature has (Dexterity), read from this sheet's
-// ability scores, then each held effect that adds to initiative. Nothing it
-// reads from the rules is on the sheet or in ToData. When it holds no
-// condition its held statuses are read instead, over the game
-// [Character.ReadStatusesIn] gave it: each status's flat bonus follows the
-// rules, by the status's ref and title ([status.InitiativeOf]).
+// ability scores, then each held status's flat bonus, over the game
+// [Character.ReadStatusesIn] gave it, by the status's ref and title
+// ([status.InitiativeOf]). Nothing it reads from the rules is on the sheet
+// or in ToData.
 //
-// Errors: whatever [status.InitiativeOf] or [conditions.Initiative] refuses; a held status the
+// Errors: whatever [status.InitiativeOf] refuses; a held status the
 // reading game does not have ([status.ErrNotInGame]).
 func (c *Character) Initiative() (*status.InitiativeOutput, error) {
-	if limits, reads, err := c.statusLimits(); reads {
-		if err != nil {
-			return nil, err
-		}
-		return status.InitiativeOf(&status.InitiativeInput{MemberID: c.id, Scores: c.abilityScores, Limits: limits})
-	}
-	out, err := status.InitiativeOf(&status.InitiativeInput{MemberID: c.id, Scores: c.abilityScores})
+	limits, err := c.statusLimits()
 	if err != nil {
 		return nil, err
 	}
-	held, err := conditions.Initiative(&conditions.InitiativeInput{MemberID: c.id, Scores: c.abilityScores, Conditions: c.conditions})
-	if err != nil {
-		return nil, err
-	}
-	for _, c := range held.Contributions {
-		out.Contributions = append(out.Contributions, status.InitiativeContribution{Ref: c.Ref, Source: c.Source, Amount: c.Amount})
-	}
-	out.Total += held.Total
-	return out, nil
+	return status.InitiativeOf(&status.InitiativeInput{MemberID: c.id, Scores: c.abilityScores, Limits: limits})
 }
 
 // CannotMove says whether the character may not move by its own will, and
 // the names of the held effects that take moving away. Worked out from this
-// sheet's held conditions each time it is asked, or from its statuses when
-// it holds no condition (over the game [Character.ReadStatusesIn] gave it);
-// nothing about it is in ToData but what is held.
+// sheet's held statuses each time it is asked, over the game
+// [Character.ReadStatusesIn] gave it; nothing about it is in ToData but what
+// is held.
 //
-// Errors: whatever [conditions.CannotMove] refuses; a held status the
+// Errors: a held status the
 // reading game does not have ([status.ErrNotInGame]), so a caller that
 // treats an error as "cannot" fails closed.
 func (c *Character) CannotMove() (*status.CannotMoveOutput, error) {
-	if limits, reads, err := c.statusLimits(); reads {
-		if err != nil {
-			return nil, err
-		}
-		return status.CannotMoveOf(limits), nil
-	}
-	out, err := conditions.CannotMove(&conditions.CannotMoveInput{Conditions: c.conditions})
+	limits, err := c.statusLimits()
 	if err != nil {
 		return nil, err
 	}
-	return &status.CannotMoveOutput{CannotMove: out.CannotMove, Sources: out.Sources}, nil
+	return status.CannotMoveOf(limits), nil
 }
 
 // CannotAct says whether the character may not act (no action, bonus action or
 // reaction of its own), and the names of the held effects that take acting
-// away. Worked out from this sheet's held conditions each time it is asked,
-// or from its statuses when it holds no condition (over the game
-// [Character.ReadStatusesIn] gave it).
+// away. Worked out from this sheet's held statuses each time it is asked, over
+// the game [Character.ReadStatusesIn] gave it.
 //
-// Errors: whatever [conditions.CannotAct] refuses; a held status the
+// Errors: a held status the
 // reading game does not have, wrapping [status.ErrNotInGame]: "cannot read"
 // rather than "cannot act", which [Character.SlotsLeft] takes as cannot.
 func (c *Character) CannotAct() (*status.CannotActOutput, error) {
-	if limits, reads, err := c.statusLimits(); reads {
-		if err != nil {
-			return nil, err
-		}
-		return status.CannotActOf(limits), nil
-	}
-	out, err := conditions.CannotAct(&conditions.CannotActInput{Conditions: c.conditions})
+	limits, err := c.statusLimits()
 	if err != nil {
 		return nil, err
 	}
-	return &status.CannotActOutput{CannotAct: out.CannotAct, Sources: out.Sources}, nil
+	return status.CannotActOf(limits), nil
 }
 
 // CannotNotice says whether the character perceives nothing of what happens
 // around it, and the names of the held effects that take noticing away. Worked
-// out from this sheet's held conditions each time it is asked, or from its
-// statuses when it holds no condition ([Character.ReadStatusesIn]).
+// out from this sheet's held statuses each time it is asked
+// ([Character.ReadStatusesIn]).
 //
-// Errors: whatever [conditions.CannotNotice] refuses; a held status the
+// Errors: a held status the
 // reading game does not have ([status.ErrNotInGame]).
 func (c *Character) CannotNotice() (*status.CannotNoticeOutput, error) {
-	if limits, reads, err := c.statusLimits(); reads {
-		if err != nil {
-			return nil, err
-		}
-		return status.CannotNoticeOf(limits), nil
-	}
-	out, err := conditions.CannotNotice(&conditions.CannotNoticeInput{Conditions: c.conditions})
+	limits, err := c.statusLimits()
 	if err != nil {
 		return nil, err
 	}
-	return &status.CannotNoticeOutput{CannotNotice: out.CannotNotice, Sources: out.Sources}, nil
+	return status.CannotNoticeOf(limits), nil
 }
 
 // canNotice fails closed for the two sense reads, without changing the sheet.
@@ -1035,23 +986,16 @@ func (c *Character) canNotice() bool {
 
 // CannotSpeak says whether the character may not say a line or answer one, and
 // the names of the held effects that take speaking away. Worked out from this
-// sheet's held conditions each time it is asked, or from its statuses when
-// it holds no condition ([Character.ReadStatusesIn]).
+// sheet's held statuses each time it is asked ([Character.ReadStatusesIn]).
 //
-// Errors: whatever [conditions.CannotSpeak] refuses; a held status the
+// Errors: a held status the
 // reading game does not have ([status.ErrNotInGame]).
 func (c *Character) CannotSpeak() (*status.CannotSpeakOutput, error) {
-	if limits, reads, err := c.statusLimits(); reads {
-		if err != nil {
-			return nil, err
-		}
-		return status.CannotSpeakOf(limits), nil
-	}
-	out, err := conditions.CannotSpeak(&conditions.CannotSpeakInput{Conditions: c.conditions})
+	limits, err := c.statusLimits()
 	if err != nil {
 		return nil, err
 	}
-	return &status.CannotSpeakOutput{CannotSpeak: out.CannotSpeak, Sources: out.Sources}, nil
+	return status.CannotSpeakOf(limits), nil
 }
 
 // GetHitPoints returns the character's current hit points
@@ -1061,13 +1005,11 @@ func (c *Character) GetHitPoints() int {
 
 // GetMaxHitPoints returns the character's effective hit point maximum: the
 // stored base (what creation and levelling set and ToData persists) plus what
-// every held condition raises it by, summed at each read with no cache.
+// every held status raises it by, summed at each read with no cache.
 //
-// A held raise whose amount cannot be read falls back to the base. That is
-// unreachable through the rulebook: the kind refuses any amount but a fixed
-// positive whole number when the condition is bound, and the readers that can
-// return an error (healing, long rest, the status view, a condition's
-// removal) do, through [Character.effectiveMaxHitPoints].
+// A held status the reading game does not have falls back to the base; the
+// readers that can return an error (healing, long rest, the status view) do,
+// through [Character.effectiveMaxHitPoints].
 func (c *Character) GetMaxHitPoints() int {
 	maximum, err := c.effectiveMaxHitPoints()
 	if err != nil {
@@ -1076,28 +1018,18 @@ func (c *Character) GetMaxHitPoints() int {
 	return maximum
 }
 
-// effectiveMaxHitPoints is the stored base plus every held condition's raise,
-// or every held status's when it holds no condition
+// effectiveMaxHitPoints is the stored base plus every held status's raise
 // ([Character.ReadStatusesIn]); a status the reading game does not have is
 // an error, and [Character.GetMaxHitPoints] falls back to the base.
 // Every READ of the maximum goes through here; every WRITE (creation,
 // levelling, load, save) touches only the base field.
 func (c *Character) effectiveMaxHitPoints() (int, error) {
 	maximum := c.maxHitPoints
-	if limits, reads, err := c.statusLimits(); reads {
-		if err != nil {
-			return 0, err
-		}
-		for _, raise := range limits.MaxHitPoints {
-			maximum += raise.Amount
-		}
-		return maximum, nil
+	limits, err := c.statusLimits()
+	if err != nil {
+		return 0, err
 	}
-	for _, held := range c.conditions {
-		raise, err := conditions.HitPointMaximumBonus(&conditions.HeldBonusInput{Condition: held})
-		if err != nil {
-			return 0, rpgerr.Wrapf(err, "character %s hit point maximum", c.id)
-		}
+	for _, raise := range limits.MaxHitPoints {
 		maximum += raise.Amount
 	}
 	return maximum, nil
@@ -1196,24 +1128,6 @@ func (c *Character) IsDirty() bool {
 func (c *Character) poolChanged() {
 	c.dirty = true
 }
-
-// Character.MarkDirty was deleted here (rpg-project#319 Phase 6) with zero
-// callers, and the problem it was written for is worth leaving a note about,
-// because it is still real and is now solved somewhere else.
-//
-// A condition keeps turn-scoped memory in its own fields —
-// Raging's runtime bag, SneakAttackCondition.UsedThisTurn — and
-// those fields serialize as part of THIS character. Nothing else notices when
-// one changes, and resolution hands back only participants that report
-// IsDirty, so a condition that updates itself in silence has its update
-// thrown away. Its doc opened "this is the write half of an effect's owner
-// handle", which is what dates it: the handle went in PR A of this same phase.
-//
-// A condition says so by publishing ConditionStateChangedEvent, and the
-// keeper that owns the sheet sets the flag — see onConditionStateChanged. The
-// sheet's own dirty marking is [Character.poolChanged] above and the keeper's
-// handlers; a condition never reaches in to set it directly, which is the
-// same read-law/write-law split the rest of this phase enforces.
 
 // emptyResource is returned when a resource doesn't exist.
 // It has 0 maximum and 0 current, so IsEmpty() returns true.
@@ -1415,7 +1329,8 @@ func (c *Character) EquipItem(slot InventorySlot, itemID string) error {
 		return err
 	}
 
-	return c.applySlots(next)
+	c.applySlots(next)
+	return nil
 }
 
 // slotsAfterEquip is EquipItem without the write: the slots this character
@@ -1518,11 +1433,11 @@ func (c *Character) ownedEquipment(itemID string) (equipment.Equipment, int) {
 }
 
 // applySlots writes a planned occupancy onto the sheet and releases any
-// equipment-bound condition whose item left its slot.
+// equipment-bound status whose item left its slot.
 //
 // It writes in place rather than swapping the map, so the sheet keeps the one
 // map it has always held.
-func (c *Character) applySlots(next EquipmentSlots) error {
+func (c *Character) applySlots(next EquipmentSlots) {
 	if c.equipmentSlots == nil {
 		c.equipmentSlots = make(EquipmentSlots)
 	}
@@ -1532,20 +1447,21 @@ func (c *Character) applySlots(next EquipmentSlots) error {
 	maps.Copy(c.equipmentSlots, next)
 
 	c.removeReleasedEquipmentStatuses(previous)
-	return c.removeReleasedEquipmentConditions(previous)
 }
 
-// UnequipItem removes the item from the specified slot.
+// UnequipItem removes the item from the specified slot, and any status bound
+// to the item it held. It refuses nothing; the error stays for the callers
+// that still check it.
 func (c *Character) UnequipItem(slot InventorySlot) error {
 	c.equipmentSlots.Clear(slot)
 	c.removeReleasedEquipmentStatuses(nil)
-	return c.removeReleasedEquipmentConditions(nil)
+	return nil
 }
 
 // ToData converts the character to its persistent data form.
 //
-// It returns an error, and no data, when any feature or condition cannot
-// serialize itself. It used to skip that entry and return the rest, which
+// It returns an error, and no data, when any feature cannot serialize
+// itself. It used to skip that entry and return the rest, which
 // wrote a sheet that had silently lost an effect — the save-side twin of a
 // loader that drops what it cannot read (rpg-toolkit#948, #1965). A record
 // missing a condition is not a smaller truth; nothing may persist it.
@@ -1644,17 +1560,6 @@ func (c *Character) ToData() (*Data, error) {
 		data.ActionEconomy = &aeCopy
 	}
 
-	// Convert conditions to persisted JSON (following same pattern as features)
-	data.Conditions = make([]json.RawMessage, 0, len(c.conditions))
-	for _, condition := range c.conditions {
-		// Use the condition's ToJSON method to get the serialized form
-		jsonData, err := condition.ToJSON()
-		if err != nil {
-			return nil, rpgerr.Wrapf(err, "character %s: serialize condition %q", c.id, refString(condition.Ref()))
-		}
-		data.Conditions = append(data.Conditions, jsonData)
-	}
-
 	return data, nil
 }
 
@@ -1670,7 +1575,7 @@ func refString(ref *core.Ref) string {
 // subscribeToEvents subscribes the character to gameplay events on the bus it
 // is already holding.
 //
-// The subscriptions are the [SheetKeeper]'s five sheet handlers, reached the
+// The subscriptions are the [SheetKeeper]'s two sheet handlers, reached the
 // way a character that was built rather than loaded reaches them:
 // Draft.Finalize wires the bus into the sheet and then asks it to listen.
 // Persisted feature lifecycles are attached by the full [SheetKeeper.Apply]
@@ -1682,213 +1587,6 @@ func (c *Character) subscribeToEvents(ctx context.Context) error {
 	}
 
 	return c.SheetKeeper().subscribeSelf(ctx, c.bus)
-}
-
-// onConditionApplied handles ConditionAppliedEvent.
-//
-// bus is the one the sheet was attached to, handed down from the
-// [SheetKeeper] rather than read off the character: a purely loaded sheet has
-// no bus of its own, and one that does must not answer on a different bus than
-// the one that delivered the event.
-func (c *Character) onConditionApplied(
-	ctx context.Context, bus events.EventBus, event dnd5eEvents.ConditionAppliedEvent,
-) error {
-	// Only process events for this character
-	if event.Target.GetID() != c.id {
-		return nil
-	}
-
-	// ONE CONDITION PER IDENTITY. A condition arriving at an address this
-	// sheet already holds replaces what is there: the old one comes off
-	// through the removal topic, which detaches its subscriptions, before the
-	// new one is applied. The address is conditions.ConditionAddressOf —
-	// member, ref and source — the identity resolution's replaceSameAddress
-	// and the effect rows both use, so a different caster's Bless keeps its
-	// own instance. This is the path a directly activated ability (Hide, Help,
-	// a feature) takes with nothing in between; resolution's deliveries have
-	// already cleared the address and find nothing here.
-	//
-	// It is an application rule, not an attachment rule: loading an existing
-	// effect onto a transient bus never comes through here, so it never
-	// removes that effect.
-	//
-	// A condition that cannot name itself has no address; the door refuses it
-	// before anything is replaced or subscribed.
-	if err := requireNameable(event.Condition, c.id); err != nil {
-		return err
-	}
-	address := conditions.ConditionAddressOf(c.id, event.Condition)
-	for _, existing := range c.conditions {
-		if existing == event.Condition || conditions.ConditionAddressOf(c.id, existing) != address {
-			continue
-		}
-		if err := dnd5eEvents.ConditionRemovedTopic.On(bus).Publish(ctx, dnd5eEvents.ConditionRemovedEvent{
-			MemberID: c.id, ConditionRef: address.ConditionRef, SourceID: address.SourceID, Reason: "replaced",
-		}); err != nil {
-			return err
-		}
-		break
-	}
-
-	// Apply the condition (subscribes to events)
-	if err := event.Condition.Apply(ctx, bus); err != nil {
-		// Clean up any partial subscriptions to avoid resource leaks
-		_ = event.Condition.Remove(ctx, bus)
-		return rpgerr.Wrapf(err, "failed to apply condition")
-	}
-
-	// The sheet's own door decides, so this handler holds no copy of the rule.
-	// A refusal here means the condition subscribed and must be unsubscribed:
-	// the same rollback the Apply failure above performs.
-	if err := c.addCondition(event.Condition); err != nil {
-		_ = event.Condition.Remove(ctx, bus)
-		return err
-	}
-
-	// ToData serializes conditions, so a sheet that gained one and did not go
-	// dirty is a sheet whose new condition never gets written down.
-	c.dirty = true
-
-	return nil
-}
-
-// addCondition is THE DOOR: it is where a condition arrives from outside this
-// package, and where the sheet decides whether to keep it.
-//
-// [dnd5eEvents.ConditionBehavior.Ref]'s contract is that it returns the same
-// ref its ToJSON embeds, and "must never return nil". A nil one breaks that in
-// a way that is invisible exactly where it matters: removals are matched by
-// ref, so a nameless condition would sit here unremovable while every removal
-// aimed at it reported success. Checking once, on the way in, is what lets
-// onConditionRemoved match on Ref() without asking again. Kirk's ruling: "if
-// we protect the construction, we don't need to worry about the nil."
-func (c *Character) addCondition(condition dnd5eEvents.ConditionBehavior) error {
-	if err := requireNameable(condition, c.id); err != nil {
-		return err
-	}
-
-	c.conditions = append(c.conditions, condition)
-
-	return nil
-}
-
-// requireNameable refuses a condition that cannot name itself.
-//
-// The type is named in the error because the condition cannot name itself —
-// that is the whole defect — so %T is the only identification available.
-func requireNameable(condition dnd5eEvents.ConditionBehavior, sheetID string) error {
-	if condition == nil {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "nil condition")
-	}
-
-	if condition.Ref() == nil {
-		return rpgerr.Newf(rpgerr.CodeInvalidArgument,
-			"condition %T returns a nil Ref, so it could never be matched by a removal on sheet %s",
-			condition, sheetID)
-	}
-
-	return nil
-}
-
-// onConditionRemoved handles ConditionRemovedEvent.
-//
-// It asks each condition for its own [dnd5eEvents.ConditionBehavior.Ref]
-// rather than round-tripping it through ToJSON to recover the same string.
-// The round trip predated conditions being able to name themselves
-// (rpg-toolkit#971), and it could fail: a condition whose ToJSON errored
-// returned from the middle of the list, so every removal already applied was
-// kept, every one after it was skipped, and the removal itself was dropped
-// silently. The monster keeper has asked the direct question all along.
-//
-// It asks WITHOUT CHECKING for nil, because nothing nameless is on the sheet.
-// [Character.addCondition] refuses one on the bus path — the only path an
-// arbitrary implementation arrives by — and the load path constructs solely
-// through conditions.LoadJSON, every type of which is pinned to a non-nil ref
-// by TestEveryConditionRefMatchesItsToJSON. A guard here would run once per
-// condition per removal to re-establish what those two already settle.
-//
-// bus is the one the sheet was attached to, handed down from the [SheetKeeper]
-// for the reason [Character.onConditionApplied] takes it: a condition detached
-// on a different bus than the one that delivered the event would leave its
-// subscriptions exactly where they were.
-func (c *Character) onConditionRemoved(
-	ctx context.Context, bus events.EventBus, event dnd5eEvents.ConditionRemovedEvent,
-) error {
-	// Only process events for this member
-	if event.MemberID != c.id {
-		return nil
-	}
-
-	filtered := make([]dnd5eEvents.ConditionBehavior, 0, len(c.conditions))
-	var detachErrs []error
-	for _, cond := range c.conditions {
-		// All three identity fields match exactly. An empty source names only a
-		// condition that has no source qualifier and is never a wildcard.
-		if !conditions.ConditionRemovalMatches(conditions.ConditionRemovalMatchesInput{MemberID: c.id, Condition: cond, Event: event}) {
-			filtered = append(filtered, cond)
-			continue
-		}
-
-		// AND UNSUBSCRIBE IT. Dropping the behavior from this slice is only
-		// half of honouring the fact: a condition that stays subscribed keeps
-		// answering chains from a list it is no longer in. Invisible while the
-		// only publishers were conditions ending THEMSELVES — they call their
-		// own Remove right after publishing — and the first thing to trip it
-		// is an owner ending somebody else's condition.
-		//
-		// IsApplied guards the double call, so the self-ending path is
-		// unchanged: a condition that already detached reports false and this
-		// does nothing.
-		if cond.IsApplied() {
-			if err := cond.Remove(ctx, bus); err != nil {
-				detachErrs = append(detachErrs, err)
-			}
-		}
-	}
-
-	if len(filtered) != len(c.conditions) {
-		// Same reason as onConditionApplied: what ToData writes has changed.
-		c.dirty = true
-	}
-	c.conditions = filtered
-
-	// A raise that ended lowers the maximum; current hit points above it are
-	// capped there. Read after filtering, so the removed condition is not
-	// counted.
-	capErr := c.capHitPointsAtMaximum()
-
-	if len(detachErrs) > 0 {
-		return rpgerr.Wrapf(errors.Join(append(detachErrs, capErr)...),
-			"failed to detach %d removed condition(s) %s from character %s",
-			len(detachErrs), event.ConditionRef, c.id)
-	}
-
-	return capErr
-}
-
-// onConditionStateChanged records that a condition hanging on this sheet
-// changed its own persisted state.
-//
-// Marking dirty is the whole response, and it is the one thing the condition
-// could not do for itself: it already wrote the field, on itself, and ToData
-// serializes that field as part of this character. What only the sheet knows
-// is that it is about to be handed back to resolution, which keeps just the
-// participants reporting IsDirty.
-//
-// Unconditional, unlike onConditionRemoved's guarded set below: a condition
-// publishes this only when something actually changed, because the old value
-// is still in hand at the publish site and gone by the time it gets here.
-func (c *Character) onConditionStateChanged(
-	_ context.Context, event dnd5eEvents.ConditionStateChangedEvent,
-) error {
-	// Only process events for this character
-	if event.MemberID != c.id {
-		return nil
-	}
-
-	c.dirty = true
-
-	return nil
 }
 
 // onSpendRequested debits this character's action economy on behalf of an
@@ -1998,20 +1696,6 @@ func (c *Character) onHealingReceived(
 	})
 }
 
-// dropCondition takes a condition back off the sheet by identity.
-//
-// By identity rather than by ref because this runs when a condition failed to
-// apply, and the sheet may legitimately carry two conditions with the same ref
-// — only the one instance that failed should leave.
-func (c *Character) dropCondition(behavior dnd5eEvents.ConditionBehavior) {
-	for i, cond := range c.conditions {
-		if cond == behavior {
-			c.conditions = append(c.conditions[:i], c.conditions[i+1:]...)
-			return
-		}
-	}
-}
-
 // forgetSubscriptions drops the given subscription IDs from the character's
 // list, so that the sheet stops claiming hooks a [SheetKeeper.Remove] already
 // revoked.
@@ -2100,7 +1784,7 @@ func (c *Character) EffectiveAC(ctx context.Context) (*combat.ACBreakdown, error
 	if c.bus == nil {
 		return nil, rpgerr.New(rpgerr.CodePrerequisiteNotMet,
 			"effective AC needs an attached sheet: this character is on no bus, "+
-				"so every condition and feature that contributes AC is absent")
+				"so every feature that contributes AC is absent")
 	}
 
 	breakdown := c.SheetAC()

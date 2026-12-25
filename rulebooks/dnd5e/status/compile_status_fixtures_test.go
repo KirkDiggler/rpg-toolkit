@@ -21,10 +21,9 @@ import (
 )
 
 // CompileStatusFixturesSuite runs every author's status the package's tests
-// write through both compilers: whatever Compile refuses, CompileStatus
-// refuses with the same words, and whatever Compile accepts, CompileStatus
-// writes as site statuses a game takes and checks clean, unless the status
-// uses a word the new shape cannot yet say.
+// write through CompileStatus: each is refused as the author's error, or is a
+// word the new shape cannot yet say, or is written as site statuses a game
+// takes and checks clean.
 type CompileStatusFixturesSuite struct {
 	suite.Suite
 	fixtures []compileStatusFixture
@@ -82,39 +81,24 @@ func compileStatusUntils() []*status.Until {
 }
 
 func (s *CompileStatusFixturesSuite) TestEveryFixtureAgrees() {
-	compiled, gaps, refused, engine := 0, 0, 0, 0
+	compiled, gaps, refused := 0, 0, 0
 	for _, f := range s.fixtures {
 		for _, allow := range []bool{false, true} {
 			for _, until := range compileStatusUntils() {
 				in := &status.CompileInput{ID: "authored", Status: json.RawMessage(f.text), Until: until, AllowUnreleased: allow}
-				old, oldErr := status.Compile(in)
 				got, err := status.CompileStatus(in)
-				if errors.Is(oldErr, status.ErrStatusGap) {
-					// The conditions library cannot carry "stacks" or "one
-					// applies"; the statuses path can.
-					s.Require().NoError(err, "%s: CompileStatus carries what only Compile leaves out", f.at)
-					compiled++
-					continue
-				}
-				if oldErr != nil {
-					var refusal *status.Refusal
-					s.Require().ErrorAs(oldErr, &refusal, f.at)
-					if strings.Contains(refusal.Says, "compiles to a definition the engine refuses") {
-						engine++
-						continue
-					}
-					refused++
-					s.Require().Error(err, "%s: Compile refused %q", f.at, oldErr)
-					s.Equal(oldErr.Error(), err.Error(), f.at)
-					s.ErrorIs(err, status.ErrBadStatus, f.at)
-					continue
-				}
 				if errors.Is(err, status.ErrStatusGap) {
 					gaps++
 					continue
 				}
-				s.Require().NoError(err, f.at)
-				s.Equal(old.Name, got.Name, f.at)
+				if err != nil {
+					var refusal *status.Refusal
+					s.Require().ErrorAs(err, &refusal, f.at)
+					s.ErrorIs(err, status.ErrBadStatus, f.at)
+					refused++
+					continue
+				}
+				s.NotEmpty(got.Name, f.at)
 				// CompileStatus builds its site beside the rulebook and checks
 				// it, refusing what the rules refuse, so an output is a game's.
 				s.NotEmpty(got.Statuses, f.at)
@@ -123,6 +107,6 @@ func (s *CompileStatusFixturesSuite) TestEveryFixtureAgrees() {
 		}
 	}
 	s.Positive(compiled)
-	s.T().Logf("%d fixtures: %d compiled, %d gaps, %d refused alike, %d refused by the old engine only",
-		len(s.fixtures), compiled, gaps, refused, engine)
+	s.T().Logf("%d fixtures: %d compiled, %d gaps, %d refused",
+		len(s.fixtures), compiled, gaps, refused)
 }

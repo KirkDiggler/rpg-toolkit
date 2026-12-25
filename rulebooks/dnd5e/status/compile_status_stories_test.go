@@ -13,8 +13,8 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// CompileStatusStoriesSuite tells each story under testdata/stories again
-// with the statuses CompileStatus writes, at the status level: the bench
+// CompileStatusStoriesSuite tells each story the old story bench told (the
+// stories are named by their old files) with the statuses CompileStatus writes, at the status level: the bench
 // gives, raises and carries steps as the game's courier would, and each
 // test asserts what its story's first line says. A story whose status uses
 // a word the new shape cannot yet say asserts the gap instead
@@ -615,8 +615,6 @@ func (s *CompileStatusStoriesSuite) TestGapStories() {
 		if tc.path != "" {
 			s.Equal(tc.path, refusal.Path, "%v", tc.stories)
 		}
-		_, err = status.Compile(&status.CompileInput{ID: "authored", Status: json.RawMessage(tc.doc), Until: tc.until, AllowUnreleased: true})
-		s.NoError(err, "Compile takes it: %v", tc.stories)
 	}
 }
 

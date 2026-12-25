@@ -88,7 +88,6 @@ func (s *CatalogStatusesSuite) TestEveryCatalogStatusGives() {
 func (s *CatalogStatusesSuite) TestNoCatalogMonsterHoldsATraitBlob() {
 	for ref, construct := range byRef {
 		m := construct("m-1")
-		s.Empty(m.GetConditions(), "%s holds no condition", ref)
 		data := m.ToData()
 		s.Require().NotNil(data, ref)
 		s.Empty(data.Conditions, "%s saves no condition blob", ref)

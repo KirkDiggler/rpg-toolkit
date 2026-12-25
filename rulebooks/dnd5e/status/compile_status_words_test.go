@@ -86,6 +86,128 @@ var compileStatusAbilities = map[string]effects.Value{
 	"intelligence": "int", "wisdom": "wis", "charisma": "cha",
 }
 
+func (s *CompileStatusWordsSuite) TestEveryWordHasACase() {
+	cases := s.cases()
+	for _, w := range status.AllWords(nil).Words {
+		if len(w.Values) == 0 {
+			s.Contains(cases, fmt.Sprintf("%s/%s", w.Place, w.Word))
+		}
+		for _, v := range w.Values {
+			s.Contains(cases, fmt.Sprintf("%s/%s=%s", w.Place, w.Word, v.Word))
+		}
+	}
+}
+
+func (s *CompileStatusWordsSuite) TestEachWord() {
+	for key, tc := range s.cases() {
+		out, err := status.CompileStatus(&status.CompileInput{ID: "authored", Status: json.RawMessage(tc.doc), Until: tc.until, AllowUnreleased: true})
+		if tc.check == nil {
+			s.ErrorIs(err, status.ErrStatusGap, key)
+			continue
+		}
+		s.Require().NoError(err, key)
+		g, err := status.RulebookGame().WithShapes(out.Statuses)
+		s.Require().NoError(err, key)
+		// CompileStatus checked out.Statuses against the rulebook.
+		st := given(s.T(), g, "authored", map[string]any{status.LinkHole: "giving#1"})
+		var keeper status.Status
+		if out.KeeperID != "" {
+			keeper = given(s.T(), g, out.KeeperID, map[string]any{status.LinkHole: "giving#1"})
+		}
+		tc.check(st, keeper, out)
+	}
+}
+
+// TestTheGivingsUntil is the giving's own length: rounds, turns and a save.
+func (s *CompileStatusWordsSuite) TestTheGivingsUntil() {
+	out, err := status.CompileStatus(&status.CompileInput{ID: "authored", Status: json.RawMessage(compileStatusDoc("", "")),
+		Until: &status.Until{Rounds: 3, Turns: compileStatusTurns(2), Save: &status.UntilSave{Ability: "wisdom", DC: 11}}})
+	s.Require().NoError(err)
+	st := decoded(s.T(), string(out.Status))
+	s.Equal(status.Effect{Name: "lapse starts", On: subjects(effects.Taken), Do: []status.Do{status.Count{Name: status.CountRounds, Rounds: 3}}},
+		s.effectNamed(st, "lapse starts"))
+	s.Equal(effects.Ending{Name: "lapse", On: subjects(status.Lapsed), When: []effects.When{{status.FacetCount: {status.CountRounds}}}, Why: status.ReasonExpired},
+		s.endingNamed(st, "lapse"))
+	s.Equal(pools.Resource{Max: 2, Have: 2}, st.Resources["turns"])
+	s.Equal(status.Effect{Name: "save", On: subjects(status.TurnEnd), When: []effects.When{{"turns": {"2+"}}},
+		Do: []status.Do{status.AskSave{To: "holder", Ability: "wis", DC: 11, For: status.ForThrowOff}}}, s.effectNamed(st, "save"))
+	s.Equal(effects.Ending{Name: "save", On: subjects(status.SaveResult), When: []effects.When{{status.FacetFor: {status.ForThrowOff}, status.FacetSave: {status.Passed}}}, Why: status.ReasonSaved},
+		s.endingNamed(st, "save"))
+}
+
+// TestTheSameRefusals is a mistake of each kind refused by both compilers
+// in the same words, and a gap refused by CompileStatus alone.
+func (s *CompileStatusWordsSuite) TestTheSameRefusals() {
+	for _, doc := range []string{
+		`{"name":"X","maintenance":[{"ends_on":"rest"}],"changes":[]}`,
+		`{"name":"X","changes":[{"advantage":"checks"}]}`,
+		`{"name":"X","changes":[{"advantage":"sometimes"}],"maintenance":[{"ends_on":"rest"}]}`,
+		`{"name":"X","changes":[{"cannot":["move"],"when":{"ability":"strength"}}],"maintenance":[{"ends_on":"rest"}]}`,
+		`{"name":"X","changes":[{"advantage":"checks"}],"maintenance":[{"concentration":"constitution"},{"concentration":"wisdom"}]}`,
+		`{"name":"X","changes":[{"advantage":"checks"}],"maintenance":[{"save_when":{"on":"turn ends","ability":"wisdom","dc":"half the damage","ends_on":"success"}}]}`,
+		`{"name":"X","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"sometimes"}`,
+		`[]`,
+	} {
+		in := &status.CompileInput{ID: "authored", Status: json.RawMessage(doc)}
+		_, got := status.CompileStatus(in)
+		s.Require().Error(got, doc)
+		var b *status.Refusal
+		s.Require().ErrorAs(got, &b, doc)
+		s.ErrorIs(got, status.ErrBadStatus, doc)
+	}
+	_, err := status.CompileStatus(&status.CompileInput{ID: " x", Status: json.RawMessage(compileStatusDoc("", ""))})
+	s.EqualError(err, "status: not a status this engine can run: a status needs an id without surrounding spaces")
+	_, err = status.CompileStatus(nil)
+	s.ErrorIs(err, status.ErrBadStatus)
+	_, err = status.CompileStatus(&status.CompileInput{ID: "x", Status: json.RawMessage(compileStatusDoc("", "")), Until: &status.Until{Rounds: 0, Turns: compileStatusTurns(0)}})
+	s.ErrorIs(err, status.ErrBadStatus)
+	_, err = status.CompileStatus(&status.CompileInput{ID: "x", Status: json.RawMessage(compileStatusDoc("", `{"turns_halve_when_given":"coffee"},{"ends_on":"rest"}`)), Until: &status.Until{Turns: compileStatusTurns(4)}, AllowUnreleased: true})
+	s.ErrorIs(err, status.ErrStatusGap)
+	s.ErrorIs(err, status.ErrBadStatus, "a gap is still the author's refusal")
+}
+
+// A status with several wrong words is refused at the same word every
+// time: the words are read in order, not in a map's order. Before, which of
+// two unknown top-level words Compile named varied from run to run.
+func (s *CompileStatusWordsSuite) TestTheRefusalIsTheSameEveryRun() {
+	for name, raw := range map[string]string{
+		"two unknown top-level words":   `{"name": "Odd", "zzz": 1, "aaa": 2, "changes": [{"damage": 1}]}`,
+		"two changes in one entry":      `{"name": "Odd", "changes": [{"initiative": 1, "damage": 1}]}`,
+		"two unknown words in a change": `{"name": "Odd", "changes": [{"zzz": 1, "aaa": 2}]}`,
+	} {
+		in := &status.CompileInput{ID: "odd", Status: json.RawMessage(raw)}
+		_, first := status.CompileStatus(in)
+		s.Require().Error(first, name)
+		for range 50 {
+			_, again := status.CompileStatus(in)
+			s.Equal(first.Error(), again.Error(), name)
+		}
+	}
+	_, err := status.CompileStatus(&status.CompileInput{ID: "odd", Status: json.RawMessage(`{"name": "Odd", "zzz": 1, "aaa": 2, "changes": [{"damage": 1}]}`)})
+	s.ErrorContains(err, "unknown word aaa", "the first word in order")
+}
+
+// An author's id the game keeps for its own statuses is refused, one form
+// at a time, in the author's words.
+func (s *CompileStatusWordsSuite) TestReservedIDsAreRefused() {
+	doc := json.RawMessage(compileStatusDoc("", ""))
+	for id, says := range map[string]string{
+		status.ConcentratingID:      `the id "concentrating" is a rulebook status's id; choose another id`,
+		"prone":                     `the id "prone" is a rulebook status's id; choose another id`,
+		status.GroupPrefix + "song": `the id "group-song" starts with "group-", which names the status a keeper holds for a group (one_at_a_time); choose an id that does not`,
+		"song" + status.KeptSuffix:  `the id "song-kept" ends with "-kept", which names the record a giver keeps (kept_by: giver); choose an id that does not`,
+		status.TurnCost:             `the id "turn" is the turn's economy ("turn"); choose another id`,
+	} {
+		_, err := status.CompileStatus(&status.CompileInput{ID: id, Status: doc})
+		var refusal *status.Refusal
+		s.Require().ErrorAs(err, &refusal, id)
+		s.Equal(says, refusal.Says, id)
+		s.ErrorIs(err, status.ErrBadStatus, id)
+	}
+	_, err := status.CompileStatus(&status.CompileInput{ID: "songs-kept-up", Status: doc})
+	s.NoError(err, "only the forms themselves are reserved")
+}
+
 // cases is a case for every word and value.
 func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 	c := map[string]compileStatusWordCase{}
@@ -307,133 +429,4 @@ func (s *CompileStatusWordsSuite) concentrates(ability effects.Value) func(st, _
 		s.Equal([]status.Do{status.AskSave{To: "holder", Ability: ability, DC: 10, DCFrom: status.NumberDamage, DCHalf: true, For: status.ForConcentration}},
 			s.effectNamed(focus, "hit").Do)
 	}
-}
-
-func (s *CompileStatusWordsSuite) TestEveryWordHasACase() {
-	cases := s.cases()
-	for _, w := range status.AllWords(nil).Words {
-		if len(w.Values) == 0 {
-			s.Contains(cases, fmt.Sprintf("%s/%s", w.Place, w.Word))
-		}
-		for _, v := range w.Values {
-			s.Contains(cases, fmt.Sprintf("%s/%s=%s", w.Place, w.Word, v.Word))
-		}
-	}
-}
-
-func (s *CompileStatusWordsSuite) TestEachWord() {
-	for key, tc := range s.cases() {
-		out, err := status.CompileStatus(&status.CompileInput{ID: "authored", Status: json.RawMessage(tc.doc), Until: tc.until, AllowUnreleased: true})
-		if tc.check == nil {
-			s.ErrorIs(err, status.ErrStatusGap, key)
-			continue
-		}
-		s.Require().NoError(err, key)
-		g, err := status.RulebookGame().WithShapes(out.Statuses)
-		s.Require().NoError(err, key)
-		// CompileStatus checked out.Statuses against the rulebook.
-		st := given(s.T(), g, "authored", map[string]any{status.LinkHole: "giving#1"})
-		var keeper status.Status
-		if out.KeeperID != "" {
-			keeper = given(s.T(), g, out.KeeperID, map[string]any{status.LinkHole: "giving#1"})
-		}
-		tc.check(st, keeper, out)
-	}
-}
-
-// TestTheGivingsUntil is the giving's own length: rounds, turns and a save.
-func (s *CompileStatusWordsSuite) TestTheGivingsUntil() {
-	out, err := status.CompileStatus(&status.CompileInput{ID: "authored", Status: json.RawMessage(compileStatusDoc("", "")),
-		Until: &status.Until{Rounds: 3, Turns: compileStatusTurns(2), Save: &status.UntilSave{Ability: "wisdom", DC: 11}}})
-	s.Require().NoError(err)
-	st := decoded(s.T(), string(out.Status))
-	s.Equal(status.Effect{Name: "lapse starts", On: subjects(effects.Taken), Do: []status.Do{status.Count{Name: status.CountRounds, Rounds: 3}}},
-		s.effectNamed(st, "lapse starts"))
-	s.Equal(effects.Ending{Name: "lapse", On: subjects(status.Lapsed), When: []effects.When{{status.FacetCount: {status.CountRounds}}}, Why: status.ReasonExpired},
-		s.endingNamed(st, "lapse"))
-	s.Equal(pools.Resource{Max: 2, Have: 2}, st.Resources["turns"])
-	s.Equal(status.Effect{Name: "save", On: subjects(status.TurnEnd), When: []effects.When{{"turns": {"2+"}}},
-		Do: []status.Do{status.AskSave{To: "holder", Ability: "wis", DC: 11, For: status.ForThrowOff}}}, s.effectNamed(st, "save"))
-	s.Equal(effects.Ending{Name: "save", On: subjects(status.SaveResult), When: []effects.When{{status.FacetFor: {status.ForThrowOff}, status.FacetSave: {status.Passed}}}, Why: status.ReasonSaved},
-		s.endingNamed(st, "save"))
-}
-
-// TestTheSameRefusals is a mistake of each kind refused by both compilers
-// in the same words, and a gap refused by CompileStatus alone.
-func (s *CompileStatusWordsSuite) TestTheSameRefusals() {
-	for _, doc := range []string{
-		`{"name":"X","maintenance":[{"ends_on":"rest"}],"changes":[]}`,
-		`{"name":"X","changes":[{"advantage":"checks"}]}`,
-		`{"name":"X","changes":[{"advantage":"sometimes"}],"maintenance":[{"ends_on":"rest"}]}`,
-		`{"name":"X","changes":[{"cannot":["move"],"when":{"ability":"strength"}}],"maintenance":[{"ends_on":"rest"}]}`,
-		`{"name":"X","changes":[{"advantage":"checks"}],"maintenance":[{"concentration":"constitution"},{"concentration":"wisdom"}]}`,
-		`{"name":"X","changes":[{"advantage":"checks"}],"maintenance":[{"save_when":{"on":"turn ends","ability":"wisdom","dc":"half the damage","ends_on":"success"}}]}`,
-		`{"name":"X","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"sometimes"}`,
-		`[]`,
-	} {
-		in := &status.CompileInput{ID: "authored", Status: json.RawMessage(doc)}
-		_, want := status.Compile(in)
-		_, got := status.CompileStatus(in)
-		s.Require().Error(want, doc)
-		s.Require().Error(got, doc)
-		s.Equal(want.Error(), got.Error(), doc)
-		var a, b *status.Refusal
-		s.Require().ErrorAs(want, &a)
-		s.Require().ErrorAs(got, &b)
-		s.Equal(a.Path, b.Path, doc)
-		s.Equal(a.Says, b.Says, doc)
-	}
-	_, err := status.CompileStatus(&status.CompileInput{ID: " x", Status: json.RawMessage(compileStatusDoc("", ""))})
-	s.EqualError(err, "status: not a status this engine can run: a status needs an id without surrounding spaces")
-	_, err = status.CompileStatus(nil)
-	s.ErrorIs(err, status.ErrBadStatus)
-	_, err = status.CompileStatus(&status.CompileInput{ID: "x", Status: json.RawMessage(compileStatusDoc("", "")), Until: &status.Until{Rounds: 0, Turns: compileStatusTurns(0)}})
-	s.ErrorIs(err, status.ErrBadStatus)
-	_, err = status.CompileStatus(&status.CompileInput{ID: "x", Status: json.RawMessage(compileStatusDoc("", `{"turns_halve_when_given":"coffee"},{"ends_on":"rest"}`)), Until: &status.Until{Turns: compileStatusTurns(4)}, AllowUnreleased: true})
-	s.ErrorIs(err, status.ErrStatusGap)
-	s.ErrorIs(err, status.ErrBadStatus, "a gap is still the author's refusal")
-}
-
-// A status with several wrong words is refused at the same word every
-// time: the words are read in order, not in a map's order. Before, which of
-// two unknown top-level words Compile named varied from run to run.
-func (s *CompileStatusWordsSuite) TestTheRefusalIsTheSameEveryRun() {
-	for name, raw := range map[string]string{
-		"two unknown top-level words":   `{"name": "Odd", "zzz": 1, "aaa": 2, "changes": [{"damage": 1}]}`,
-		"two changes in one entry":      `{"name": "Odd", "changes": [{"initiative": 1, "damage": 1}]}`,
-		"two unknown words in a change": `{"name": "Odd", "changes": [{"zzz": 1, "aaa": 2}]}`,
-	} {
-		in := &status.CompileInput{ID: "odd", Status: json.RawMessage(raw)}
-		_, first := status.Compile(in)
-		s.Require().Error(first, name)
-		for range 50 {
-			_, again := status.Compile(in)
-			s.Equal(first.Error(), again.Error(), name)
-			_, shaped := status.CompileStatus(in)
-			s.Equal(first.Error(), shaped.Error(), name)
-		}
-	}
-	_, err := status.Compile(&status.CompileInput{ID: "odd", Status: json.RawMessage(`{"name": "Odd", "zzz": 1, "aaa": 2, "changes": [{"damage": 1}]}`)})
-	s.ErrorContains(err, "unknown word aaa", "the first word in order")
-}
-
-// An author's id the game keeps for its own statuses is refused, one form
-// at a time, in the author's words.
-func (s *CompileStatusWordsSuite) TestReservedIDsAreRefused() {
-	doc := json.RawMessage(compileStatusDoc("", ""))
-	for id, says := range map[string]string{
-		status.ConcentratingID:      `the id "concentrating" is a rulebook status's id; choose another id`,
-		"prone":                     `the id "prone" is a rulebook status's id; choose another id`,
-		status.GroupPrefix + "song": `the id "group-song" starts with "group-", which names the status a keeper holds for a group (one_at_a_time); choose an id that does not`,
-		"song" + status.KeptSuffix:  `the id "song-kept" ends with "-kept", which names the record a giver keeps (kept_by: giver); choose an id that does not`,
-		status.TurnCost:             `the id "turn" is the turn's economy ("turn"); choose another id`,
-	} {
-		_, err := status.CompileStatus(&status.CompileInput{ID: id, Status: doc})
-		var refusal *status.Refusal
-		s.Require().ErrorAs(err, &refusal, id)
-		s.Equal(says, refusal.Says, id)
-		s.ErrorIs(err, status.ErrBadStatus, id)
-	}
-	_, err := status.CompileStatus(&status.CompileInput{ID: "songs-kept-up", Status: doc})
-	s.NoError(err, "only the forms themselves are reserved")
 }

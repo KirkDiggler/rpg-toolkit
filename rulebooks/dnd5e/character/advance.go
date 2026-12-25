@@ -128,7 +128,7 @@ type ResourceChange struct {
 // mutating anything; count the character level and the class level separately;
 // take the grants gained AT that class level, never the cumulative set, which
 // would grant every level-1 feature a second time (R3.2); build the features
-// and conditions those grants name; attach them; resize the class pools; add
+// those grants name; attach them; resize the class pools; add
 // the hit points; append the entry.
 //
 // **It is atomic.** Everything that can fail happens before anything is
@@ -137,7 +137,7 @@ type ResourceChange struct {
 // record included (R4.2). See the note on attachment ordering inside.
 //
 // It refuses a character that is in combat (R4.1): advancement is a
-// between-run act, and attaching a condition to a character mid-turn is a
+// between-run act, and attaching a feature to a character mid-turn is a
 // different problem this design does not solve.
 //
 // Returns a populated output or an error, never (nil, nil) (R4.4).

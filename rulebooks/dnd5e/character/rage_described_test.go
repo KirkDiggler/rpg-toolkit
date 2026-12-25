@@ -160,7 +160,6 @@ func (s *RageDescribedSuite) TestUsedFromItsDescription() {
 	held, ok := status.Find(s.char.Statuses(), "raging")
 	s.Require().True(ok)
 	s.Equal(map[string]any{"damage_bonus": 2}, held.With, "her bonus is the table's, saved as a number")
-	s.Empty(s.char.GetConditions(), "no condition is held")
 }
 
 func (s *RageDescribedSuite) TestTheFeaturesOwnCodeRefusesAndTouchesNothing() {

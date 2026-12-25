@@ -10,7 +10,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
@@ -22,6 +21,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 type PureLoadTestSuite struct {
@@ -32,20 +32,6 @@ type PureLoadTestSuite struct {
 
 func (s *PureLoadTestSuite) SetupTest() {
 	s.ctx = context.Background()
-}
-
-// immunityBlob is a persisted trait. Nothing routes it to a loader, so it is
-// carried as the bytes it is, which is exactly what the round trip below is
-// about.
-func (s *PureLoadTestSuite) immunityBlob() json.RawMessage {
-	raw, err := json.Marshal(map[string]any{
-		"ref":         refs.MonsterTraits.Immunity(),
-		"monster_id":  "skel-load",
-		"damage_type": "poison",
-	})
-	s.Require().NoError(err)
-
-	return raw
 }
 
 func (s *PureLoadTestSuite) sheet() *Data {
@@ -78,8 +64,9 @@ func (s *PureLoadTestSuite) sheet() *Data {
 			},
 		}},
 		Proficiencies: []ProficiencyData{{Skill: "stealth", Bonus: 4}},
-		Conditions:    []json.RawMessage{s.immunityBlob()},
-		Targeting:     TargetLowestHP,
+		Statuses: []status.Data{{ID: refs.MonsterTraits.Immunity().ID, Link: "trait-immunity",
+			With: map[string]any{"type": "poison"}}},
+		Targeting: TargetLowestHP,
 	}
 }
 
@@ -90,7 +77,7 @@ func (s *PureLoadTestSuite) marshal(d *Data) string {
 	return string(raw)
 }
 
-// Data in, the same data out, with no bus in the call — actions and conditions included.
+// Data in, the same data out, with no bus in the call — actions and statuses included.
 func (s *PureLoadTestSuite) TestRoundTripsByteIdenticalWithNoBus() {
 	data := s.sheet()
 
@@ -149,7 +136,9 @@ func (s *PureLoadTestSuite) TestAddActionRejectsInvalidOpaqueConditionParameters
 }
 
 func (s *PureLoadTestSuite) TestLegacyLoadDropsTheConditions() {
-	m, err := LoadFromData(s.ctx, s.sheet(), events.NewEventBus())
+	data := s.sheet()
+	data.Conditions = []json.RawMessage{json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"prone"}}`)}
+	m, err := LoadFromData(s.ctx, data, events.NewEventBus())
 	s.Require().NoError(err)
 
 	s.Require().Empty(m.ToData().Conditions)
@@ -161,31 +150,18 @@ func (s *PureLoadTestSuite) TestLoadAppliesNothing() {
 
 	s.Require().Nil(m.bus, "a pure load holds no bus")
 	s.Require().Empty(m.subscriptionIDs, "a pure load subscribes to nothing")
-	s.Require().Empty(m.GetConditions(), "nothing is applied")
 }
 
-// Strict as far as it can be without a loader: a blob that is not JSON fails
-// the load, and the error names it.
-func (s *PureLoadTestSuite) TestStrictLoadRefusesAMalformedCondition() {
+// A monster holds statuses: the strict load refuses any condition blob, and
+// the error names the ref the blob gives.
+func (s *PureLoadTestSuite) TestStrictLoadRefusesACondition() {
 	data := s.sheet()
-	data.Conditions = append(data.Conditions, json.RawMessage(`{"ref":`))
+	data.Conditions = append(data.Conditions, json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"prone"}}`))
 
 	_, err := Load(s.ctx, data)
 
-	s.Require().Error(err)
-	s.Require().Contains(err.Error(), `{"ref":`)
-}
-
-// A blob with no ref could never be routed to a loader, so accepting it would
-// only defer the failure to a place with less to say about it.
-func (s *PureLoadTestSuite) TestStrictLoadRefusesAConditionWithNoRef() {
-	data := s.sheet()
-	data.Conditions = append(data.Conditions, json.RawMessage(`{"monster_id":"skel-load"}`))
-
-	_, err := Load(s.ctx, data)
-
-	s.Require().Error(err)
-	s.Require().Contains(err.Error(), "names no ref")
+	s.Require().ErrorIs(err, ErrHoldsCondition)
+	s.Require().Contains(err.Error(), "dnd5e:conditions:prone")
 }
 
 func (s *PureLoadTestSuite) TestLoadRejectsNilData() {
@@ -282,24 +258,6 @@ func (s *PureLoadTestSuite) TestAConfiguredWorthReachesTheData() {
 
 	s.Equal(50, m.Experience())
 	s.Equal(50, m.ToData().Experience)
-}
-
-type liveMonsterCondition struct {
-	applied bool
-}
-
-func (c *liveMonsterCondition) Ref() *core.Ref  { return refs.Conditions.Prone() }
-func (c *liveMonsterCondition) IsApplied() bool { return c.applied }
-func (c *liveMonsterCondition) Apply(_ context.Context, _ events.EventBus) error {
-	c.applied = true
-	return nil
-}
-func (c *liveMonsterCondition) Remove(_ context.Context, _ events.EventBus) error {
-	c.applied = false
-	return nil
-}
-func (c *liveMonsterCondition) ToJSON() (json.RawMessage, error) {
-	return json.Marshal(map[string]any{"ref": refs.Conditions.Prone()})
 }
 
 // MonsterKeeperTestSuite drives every row of the monster keeper's
@@ -473,20 +431,6 @@ func (s *MonsterKeeperTestSuite) TestHealingReceivedRejectsInvalidCalculation() 
 	}
 }
 
-func (s *MonsterKeeperTestSuite) TestConditionAppliedLandsOnTheMonster() {
-	condition := &liveMonsterCondition{}
-
-	err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:    s.mon,
-		Condition: condition,
-	})
-
-	s.Require().NoError(err)
-	s.Require().True(condition.applied)
-	s.Require().NotEmpty(s.mon.GetConditions())
-	s.Require().True(s.mon.IsDirty())
-}
-
 func (s *MonsterKeeperTestSuite) TestEventsForOtherMonstersAreIgnored() {
 	err := dnd5eEvents.DamageReceivedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.DamageReceivedEvent{
 		TargetID: "someone-else",
@@ -513,96 +457,6 @@ func (s *MonsterKeeperTestSuite) TestRemoveStopsTheMonsterListening() {
 
 func (s *MonsterKeeperTestSuite) TestApplyingTwiceIsRefused() {
 	s.Require().Error(s.mon.SheetKeeper().Apply(s.ctx, s.bus))
-}
-
-// A monster's condition removal reaches its sheet, which it did not before:
-// the keeper had rows for damage, healing and condition-applied, and none for
-// removal. Nothing in production removes a monster's condition yet, so this row
-// is the gap closed before its first caller rather than after.
-func (s *MonsterKeeperTestSuite) TestConditionRemovedLeavesTheMonster() {
-	s.Require().NoError(dnd5eEvents.ConditionAppliedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:    s.mon,
-		Condition: &liveMonsterCondition{},
-	}))
-	markSaved(s.mon)
-
-	err := dnd5eEvents.ConditionRemovedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.ConditionRemovedEvent{
-		MemberID:     s.mon.GetID(),
-		ConditionRef: refs.Conditions.Prone().String(),
-		Reason:       "test",
-	})
-
-	s.Require().NoError(err)
-	s.Require().Empty(s.mon.GetConditions(), "the condition that ended is off the sheet")
-	s.Require().True(s.mon.IsDirty(), "a sheet that lost a condition needs saving")
-}
-
-// A removal naming a condition this monster is not carrying changes nothing,
-// dirtiness included. Every sheet on the bus hears every removal, so marking on
-// a miss would persist every monster in the fight each time one of them lost
-// something.
-func (s *MonsterKeeperTestSuite) TestConditionRemovedThatMatchesNothingLeavesTheSheetClean() {
-	s.Require().NoError(dnd5eEvents.ConditionAppliedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:    s.mon,
-		Condition: &liveMonsterCondition{},
-	}))
-	markSaved(s.mon)
-
-	err := dnd5eEvents.ConditionRemovedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.ConditionRemovedEvent{
-		MemberID:     s.mon.GetID(),
-		ConditionRef: refs.Conditions.Raging().String(),
-	})
-
-	s.Require().NoError(err)
-	s.Require().NotEmpty(s.mon.GetConditions(), "the condition it does carry is untouched")
-	s.Require().False(s.mon.IsDirty(), "nothing changed, so nothing needs saving")
-}
-
-func (s *MonsterKeeperTestSuite) TestConditionRemovedFromSomeoneElseIsIgnored() {
-	s.Require().NoError(dnd5eEvents.ConditionAppliedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:    s.mon,
-		Condition: &liveMonsterCondition{},
-	}))
-	markSaved(s.mon)
-
-	err := dnd5eEvents.ConditionRemovedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.ConditionRemovedEvent{
-		MemberID:     "someone-else",
-		ConditionRef: refs.Conditions.Prone().String(),
-	})
-
-	s.Require().NoError(err)
-	s.Require().NotEmpty(s.mon.GetConditions())
-	s.Require().False(s.mon.IsDirty())
-}
-
-// A condition reporting a change to its OWN persisted state marks the monster.
-// The condition's fields serialize as part of this sheet and nothing else can
-// see them move, so without this row a wolf that spent its reaction reloads
-// having spent nothing.
-func (s *MonsterKeeperTestSuite) TestConditionStateChangedMarksTheMonster() {
-	markSaved(s.mon)
-
-	err := dnd5eEvents.ConditionStateChangedTopic.On(s.bus).Publish(
-		s.ctx, dnd5eEvents.ConditionStateChangedEvent{
-			MemberID:     s.mon.GetID(),
-			ConditionRef: refs.Conditions.OpportunityAttack(),
-		})
-
-	s.Require().NoError(err)
-	s.Require().True(s.mon.IsDirty(), "a condition's own state is this sheet's state")
-}
-
-func (s *MonsterKeeperTestSuite) TestConditionStateChangedForSomeoneElseIsIgnored() {
-	markSaved(s.mon)
-
-	err := dnd5eEvents.ConditionStateChangedTopic.On(s.bus).Publish(
-		s.ctx, dnd5eEvents.ConditionStateChangedEvent{
-			MemberID:     "someone-else",
-			ConditionRef: refs.Conditions.OpportunityAttack(),
-		})
-
-	s.Require().NoError(err)
-	s.Require().False(s.mon.IsDirty(), "every sheet hears it; only one of them is it")
 }
 
 // spendReaction publishes the bill a reacting condition publishes, addressed
@@ -737,54 +591,4 @@ func TestPureLoadSuite(t *testing.T) {
 
 func TestMonsterKeeperSuite(t *testing.T) {
 	suite.Run(t, new(MonsterKeeperTestSuite))
-}
-
-// namelessMonsterCondition breaks [dnd5eEvents.ConditionBehavior]'s contract
-// the same way character's namelessCondition does: its ToJSON embeds a
-// perfectly good ref, but Ref() returns nil.
-type namelessMonsterCondition struct{}
-
-func (c *namelessMonsterCondition) Ref() *core.Ref { return nil }
-
-func (c *namelessMonsterCondition) IsApplied() bool { return true }
-
-func (c *namelessMonsterCondition) Apply(_ context.Context, _ events.EventBus) error { return nil }
-
-func (c *namelessMonsterCondition) Remove(_ context.Context, _ events.EventBus) error { return nil }
-
-func (c *namelessMonsterCondition) ToJSON() (json.RawMessage, error) {
-	return json.Marshal(map[string]any{"ref": refs.Conditions.Prone()})
-}
-
-// TestARefLessConditionIsRefusedAtTheDoor covers the BUS path onto a monster's
-// sheet — the twin of the character keeper's test of the same name.
-//
-// It also retires a panic. core.Ref.String has a pointer receiver that
-// dereferences id.Module unguarded, so before rpg-project#319 Phase 6 a
-// nameless condition reaching the removal path took the whole bus publish down
-// rather than returning an error.
-//
-// namelessMonsterCondition's ToJSON returns a valid ref, which no longer
-// matters to either keeper — both stopped reading it in Phase 6 — and is kept
-// only so the fake is well-formed in every respect except the one under test.
-func (s *MonsterKeeperTestSuite) TestARefLessConditionIsRefusedAtTheDoor() {
-	err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:    s.mon,
-		Condition: &namelessMonsterCondition{},
-	})
-
-	s.Require().Error(err, "a condition that cannot name itself must not reach the sheet")
-	s.Require().Empty(s.mon.GetConditions(), "and nothing was admitted")
-	s.Require().False(s.mon.IsDirty(), "a refused application changes nothing to save")
-}
-
-// TestALiveRefLessConditionIsRefusedAtTheDoor is the same door, entered by the
-// method the bus handler uses. Both Add methods ask, because both are exported
-// and either can be called with anything.
-func (s *MonsterKeeperTestSuite) TestALiveRefLessConditionIsRefusedAtTheDoor() {
-	err := s.mon.AddCondition(&namelessMonsterCondition{})
-
-	s.Require().Error(err)
-	s.Require().Empty(s.mon.GetConditions())
-	s.Require().False(s.mon.IsDirty(), "a refused application changes nothing to save")
 }

@@ -89,7 +89,7 @@ type Word struct {
 	Holds Place
 	// Required is whether every status must write the word. Only name is: the
 	// rest of a status depends on whether it writes changes (see RequiredWith
-	// and [Compile]).
+	// and [CompileStatus]).
 	Required bool
 	// RequiredWith is the word whose presence makes this one required and whose
 	// absence refuses it: maintenance and again are written exactly when changes
@@ -147,7 +147,7 @@ type WordsOutput struct {
 // rules and not yet released is on [HeldBackWords] and is in [AllWords].
 func Words(_ *WordsInput) *WordsOutput { return wordsOf(false) }
 
-// AllWords returns the whole table [Compile] reads below the line, the held-back
+// AllWords returns the whole table [CompileStatus] reads below the line, the held-back
 // words and values included: for this module's own use (the story bench and the
 // walk tests), never for a studio.
 func AllWords(_ *WordsInput) *WordsOutput { return wordsOf(true) }

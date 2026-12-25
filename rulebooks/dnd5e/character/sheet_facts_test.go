@@ -201,18 +201,3 @@ func (s *SheetFactsTestSuite) TestADwarfIsBornHoldingItsDarkvision() {
 		s.NotEqual(status.DarkvisionID, d.ID, "a human lists no sense")
 	}
 }
-
-func (s *SheetFactsTestSuite) TestSensesFailClosedWhenHeldConditionsCannotBeRead() {
-	char := s.levelThreeRogue()
-	s.Require().Equal(120, char.SightFeet(), "control: ordinary sight before the bad condition")
-	s.Require().Positive(char.PassivePerception(), "control: ordinary passive Perception before the bad condition")
-	markSaved(char)
-
-	// The admission door rejects nameless conditions; inject one to reach the read-side error.
-	char.conditions = append(char.conditions, &anonymousConditionStub{})
-	_, err := char.CannotNotice()
-	s.Require().Error(err)
-	s.Zero(char.SightFeet(), "unreadable conditions: sight feet")
-	s.Zero(char.PassivePerception(), "unreadable conditions: passive Perception")
-	s.False(char.IsDirty(), "the failed read does not mark the sheet")
-}

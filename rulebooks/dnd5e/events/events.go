@@ -84,37 +84,9 @@ type ConditionOrigin struct {
 }
 
 // ConditionOriginProvider exposes a condition's immutable granting origin,
-// independently of ConditionAddressProvider and its stacking identity.
+// independently of its stacking identity.
 type ConditionOriginProvider interface {
 	ConditionOrigin() ConditionOrigin
-}
-
-// ConditionHoldingProvider reports whether a record is its holder's own
-// condition or only keeps a giving. A holder's own record answers true,
-// including a mark with no parts; a keeping record answers false. If the
-// cook gives Alice a status that the cook keeps up, the cook's record answers
-// false and Alice's answers true. A condition that does not implement this
-// interface is held by its holder.
-type ConditionHoldingProvider interface {
-	IsHeldByHolder() bool
-}
-
-// ConditionApplicationProvider reports which application a record belongs to:
-// the id of the giving it was made for, the same on the giving's record and on
-// each receiver's record, and on a record kept by itself the id it was made
-// with. A record answers false when it belongs to none. A condition that does
-// not implement this interface belongs to no application.
-type ConditionApplicationProvider interface {
-	ConditionApplication() (string, bool)
-}
-
-// ConditionAddressProvider is the optional capability for a condition whose
-// identity is source-qualified. A condition with no source qualifier (Prone,
-// Hidden, Raging) omits it and is addressed with an exact empty SourceID by
-// its sheet owner. Dodging is a list of parts and names its holder as its
-// source.
-type ConditionAddressProvider interface {
-	ConditionAddress() ConditionAddress
 }
 
 // =============================================================================
@@ -655,67 +627,6 @@ type ConditionGivenEvent struct {
 	ConditionID string // the bare authored status id or rulebook condition ref id
 }
 
-// ConditionRemovedEvent is published when a condition ends.
-//
-// MemberID rather than CharacterID, because both keepers subscribe: every
-// condition in this package can hang on a monster as readily as on a
-// character, and a monster's attach loads every blob of its sheet through
-// conditions.LoadJSON to prove it. Naming the field for one of
-// the two kinds is the mistake [CombatEndEvent] documents at length, and the
-// reason [ConditionStateChangedEvent] below spells its own choice out. This
-// event was the last holdout in this file.
-//
-// A FACT, NOT A COMMAND, like its neighbours. What the publisher knows is
-// that its condition ended; what a keeper does about that — drop it from the
-// list, mark the sheet dirty — is the keeper's rule about its own sheet.
-type ConditionRemovedEvent struct {
-	// ApplicationID identifies the ended linked invocation separately from its
-	// reusable replacement address. Linked transport always supplies it; empty
-	// is an unversioned exact-address fact from an existing current publisher.
-	ApplicationID string
-	MemberID      string // whose sheet carried the condition that ended
-	ConditionRef  string // which condition ended, as the ref its Ref() returns
-	SourceID      string // exact source qualifier; empty names only a condition with none
-	Reason        string // why, for a log that wants to say so
-}
-
-// Address returns the removal's exact three-field condition identity.
-func (e ConditionRemovedEvent) Address() ConditionAddress {
-	return ConditionAddress{
-		MemberID: e.MemberID, ConditionRef: e.ConditionRef, SourceID: e.SourceID,
-	}
-}
-
-// ConditionStateChangedEvent is published by a condition whose OWN persisted
-// fields changed — "my slice of your sheet changed where you cannot see it."
-//
-// A condition that keeps turn-scoped memory — was I hit this turn, did I
-// already spend my sneak attack, have I used my reaction — stores that memory
-// in its own fields, and those fields are serialized as part of the sheet it
-// hangs on. Nothing about the sheet itself moves when one changes: the hit
-// points are untouched, the economy is untouched, and resolution hands back
-// only participants that report IsDirty. So a condition that updates itself in
-// silence has its update discarded, and the only party who can see the change
-// is the one making it.
-//
-// A FACT, NOT A COMMAND, which is what the name is for. What the condition
-// knows is that its state changed. That this should mark a sheet dirty is the
-// KEEPER's rule about its own sheet, not an instruction the condition gets to
-// give — the same shape as [ConditionAppliedEvent] and [HealingReceivedEvent],
-// which report what happened and leave the response to whoever owns the thing
-// responding. A command-shaped name here would have put the keeper's policy in
-// the caller, and bound every future keeper to it.
-//
-// MemberID rather than CharacterID, because both keepers subscribe: a monster
-// carrying an opportunity attack publishes this exactly as a character does.
-// Naming the field for one of the two kinds is the mistake [CombatEndEvent]
-// documents at length. [ConditionRemovedEvent] above used to be the standing
-// counter-example in this file and now makes the same choice.
-type ConditionStateChangedEvent struct {
-	MemberID     string    // whose sheet carries the condition that changed
-	ConditionRef *core.Ref // which condition changed, so a log can say so
-}
-
 // AttackEvent is published when a character makes an attack (before rolls)
 type AttackEvent struct {
 	AttackerID string // ID of the attacking character
@@ -1074,12 +985,6 @@ var (
 	// [DamageTakenEvent].
 	DamageTakenTopic = events.DefineTypedTopic[*DamageTakenEvent]("dnd5e.combat.damage.taken")
 
-	// ConcentrationEndedTopic provides typed pub/sub for the fact that one
-	// caster stopped holding one spell together, and why. A notification: no
-	// return channel, unlike [DamageTakenTopic].
-	ConcentrationEndedTopic = events.DefineTypedTopic[ConcentrationEndedEvent](
-		"dnd5e.spell.concentration.ended")
-
 	// HealingReceivedTopic provides typed pub/sub for healing received events
 	HealingReceivedTopic = events.DefineTypedTopic[HealingReceivedEvent]("dnd5e.combat.healing.received")
 
@@ -1091,14 +996,6 @@ var (
 
 	// ConditionGivenTopic carries givings that apply no condition.
 	ConditionGivenTopic = events.DefineTypedTopic[ConditionGivenEvent]("dnd5e.condition.given")
-
-	// ConditionRemovedTopic provides typed pub/sub for condition removed events
-	ConditionRemovedTopic = events.DefineTypedTopic[ConditionRemovedEvent]("dnd5e.condition.removed")
-
-	// ConditionStateChangedTopic provides typed pub/sub for a condition
-	// reporting a change to its own persisted state
-	ConditionStateChangedTopic = events.DefineTypedTopic[ConditionStateChangedEvent](
-		"dnd5e.condition.state.changed")
 
 	// AttackTopic provides typed pub/sub for attack events
 	AttackTopic = events.DefineTypedTopic[AttackEvent]("dnd5e.combat.attack")

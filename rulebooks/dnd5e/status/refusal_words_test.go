@@ -60,7 +60,7 @@ func refusalsThatList() []struct{ name, doc, released, whole string } {
 func (s *statusSuite) TestARefusalThatListsNamesOnlyTheReleasedWordsAboveTheLine() {
 	for _, tc := range refusalsThatList() {
 		s.Run(tc.name, func() {
-			_, err := status.Compile(&status.CompileInput{ID: "bad", Status: json.RawMessage(tc.doc)})
+			_, err := status.CompileStatus(&status.CompileInput{ID: "bad", Status: json.RawMessage(tc.doc)})
 			s.Require().ErrorIs(err, status.ErrBadStatus)
 			s.Equal(tc.released, err.Error())
 		})
@@ -70,7 +70,7 @@ func (s *statusSuite) TestARefusalThatListsNamesOnlyTheReleasedWordsAboveTheLine
 func (s *statusSuite) TestTheSameRefusalNamesTheWholeTableBelowTheLine() {
 	for _, tc := range refusalsThatList() {
 		s.Run(tc.name, func() {
-			_, err := status.Compile(&status.CompileInput{ID: "bad", Status: json.RawMessage(tc.doc), AllowUnreleased: true})
+			_, err := status.CompileStatus(&status.CompileInput{ID: "bad", Status: json.RawMessage(tc.doc), AllowUnreleased: true})
 			s.Require().ErrorIs(err, status.ErrBadStatus)
 			s.Equal(tc.whole, err.Error())
 		})

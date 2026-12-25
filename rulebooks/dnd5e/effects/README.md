@@ -1,5 +1,9 @@
 # D&D 5e effects
 
+> The `conditions` package this page links to is deleted: nothing holds a
+> condition any more, and the linked runtime went with it. The parts below
+> remain while `status` still compiles to them.
+
 **The generic engine supplies the grammar; this package supplies D&D's words.**
 [`mechanics/effects`](../../../mechanics/effects/README.md) composes state machines,
 outputs, independent parts and linked lifetimes. This package gives those tools

@@ -13,19 +13,6 @@ import (
 
 const startsOverLabel = "a second giving does what a first does, and its count of rounds starts over"
 
-// Test 1: the compiled status says its answer; a status that holds nothing has
-// none.
-func (s *statusSuite) TestTheCompiledStatusSaysWhatASecondGivingDoes() {
-	answer := func(doc string) status.Again {
-		out, err := status.Compile(&status.CompileInput{ID: "well-fed", Status: json.RawMessage(doc)})
-		s.Require().NoError(err)
-		return out.Again
-	}
-	s.Equal(status.AgainStartsOver, answer(strings.Replace(cook, `"again":"refused"`, `"again":"starts over"`, 1)))
-	s.Equal(status.AgainRefused, answer(cook))
-	s.Empty(answer(march), "a status that holds nothing has no again; the reader answered above")
-}
-
 // Test 2: a value that is none of the four is refused, and the sentence
 // names all four. "ignored" is no longer a word (rpg-project#1932).
 func (s *statusSuite) TestAnAnswerThatIsNoneIsRefusedNamingAllFour() {
@@ -71,8 +58,7 @@ func (s *statusSuite) TestTheTableListsBothAnswersAndTheSayTextSaysThem() {
 	s.True(strings.HasSuffix(out.Sentence, "A"+startsOverLabel[1:]+"."), out.Sentence)
 }
 
-// Test 5: each of the four compiles to its leaf again on the statuses path,
-// and the conditions library refuses the two it cannot carry.
+// Test 5: each of the four compiles to its leaf again on the statuses path.
 func (s *statusSuite) TestEachAnswerIsItsLeafAgain() {
 	for word, leaf := range map[string]effects.Again{
 		"refused": effects.Ignore, "starts over": effects.Replace, "stacks": effects.Stack, "one applies": effects.Overlap,
@@ -85,11 +71,5 @@ func (s *statusSuite) TestEachAnswerIsItsLeafAgain() {
 		again, err := game.AgainOf("well-fed")
 		s.Require().NoError(err, word)
 		s.Equal(leaf, again, word)
-		_, err = status.Compile(&status.CompileInput{ID: "well-fed", Status: json.RawMessage(doc)})
-		if word == "stacks" || word == "one applies" {
-			s.ErrorIs(err, status.ErrStatusGap, word)
-		} else {
-			s.NoError(err, word)
-		}
 	}
 }

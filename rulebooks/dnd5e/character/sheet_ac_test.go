@@ -13,7 +13,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 )
@@ -93,25 +92,6 @@ func (s *SheetACTestSuite) TestAShieldAloneIsNotArmor() {
 	s.False(char.WearsArmor())
 	s.True(char.HasShieldEquipped())
 	s.Equal(14, char.SheetAC().Total, "10 + DEX 2 + shield 2")
-}
-
-// The old Defense condition rides the chain: EffectiveAC still counts it, the
-// sheet's own number does not.
-func (s *SheetACTestSuite) TestTheDefenseConditionIsLeftOutOfTheSheet() {
-	char := s.wearer(map[InventorySlot]string{SlotArmor: armor.ChainMail})
-	defense := conditions.NewFightingStyleDefenseCondition(char.id)
-	s.Require().NoError(defense.Apply(s.ctx, s.bus))
-
-	effective, err := char.EffectiveAC(s.ctx)
-	s.Require().NoError(err)
-	s.Equal(17, effective.Total, "chain mail 16 + Defense 1")
-
-	sheet := char.SheetAC()
-	s.Equal(16, sheet.Total)
-	for _, component := range sheet.Components {
-		s.NotEqual(combat.ACSourceFeature, component.Type)
-		s.NotEqual(refs.Conditions.FightingStyleDefense(), component.Source)
-	}
 }
 
 func (s *SheetACTestSuite) TestEachCallIsANewBreakdown() {

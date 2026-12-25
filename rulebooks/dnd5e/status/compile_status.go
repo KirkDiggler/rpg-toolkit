@@ -28,7 +28,6 @@ var leafAgain = map[Again]effects.Again{
 // ErrStatusGap is wrapped, beside [ErrBadStatus], by a refusal of
 // [CompileStatus] for a word the author may write and the new status shape
 // cannot yet say. The message names the word's path and the missing piece.
-// [Compile] accepts the same status; only the new shape refuses it.
 var ErrStatusGap = errors.New("status: the new status shape cannot yet say this")
 
 // KeptSuffix is added to a status's id to name the record its giver keeps
@@ -161,12 +160,9 @@ type CompileStatusOutput struct {
 	Statuses map[string]json.RawMessage
 }
 
-// CompileStatus reads a status in an author's words, as [Compile] does, and
-// returns it in the new status shape: the JSON a world entry compiles to
-// ([Game.WithWorld]), never a conditions library. It refuses what [Compile]
-// refuses, with the same [Refusal], except the old engine's own check of
-// the library it does not build (the new status is checked by [Decode]
-// instead). It also refuses, wrapping [ErrStatusGap], the words the new
+// CompileStatus reads a status in an author's words and returns it in the
+// status shape: the JSON a world entry compiles to ([Game.WithWorld]). Every
+// refusal is a [Refusal]; the status is checked by [Decode]. It also refuses, wrapping [ErrStatusGap], the words the new
 // shape cannot yet say: turns_halve_when_given. That word is deferred, not
 // forgotten: it is held back from sites and no site uses it, so it gets
 // its mechanism when a use case brings one. It would need the leaf's
@@ -212,9 +208,8 @@ func CompileStatus(in *CompileInput) (*CompileStatusOutput, error) {
 	return c.newShape(rounds)
 }
 
-// readAuthored is [Compile]'s reading ([read]) and every refusal it
-// makes, without the old engine's check of the library: the compiler with
-// its parts, and the giving's rounds.
+// readAuthored is the author's reading ([read]) and every refusal it
+// makes: the compiler with its parts, and the giving's rounds.
 func readAuthored(in *CompileInput) (*compiler, int, error) {
 	c, err := read(in)
 	if err != nil {
@@ -236,8 +231,7 @@ func readAuthored(in *CompileInput) (*compiler, int, error) {
 // reserved refuses an author's status id that a game keeps for its own
 // statuses: a rulebook status's id ([Rulebook]; concentrating among them),
 // a group's status ([GroupPrefix]), a kept record ([KeptSuffix]) and the
-// turn's economy ([TurnCost]). [Compile] does not refuse them; the old
-// engine has none of these.
+// turn's economy ([TurnCost]).
 func reserved(id string) error {
 	switch {
 	case id == TurnCost:

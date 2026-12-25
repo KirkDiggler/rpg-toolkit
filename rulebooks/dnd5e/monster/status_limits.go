@@ -28,31 +28,22 @@ func (m *Monster) ReadStatusesIn(g *status.Game) {
 	m.statusGame = g
 }
 
-// statusLimits is the one choice of system every limit on this sheet
-// makes ([limitsOf]): its conditions, live or carried (its traits among
-// them), or its statuses over the game the host gave it
-// ([Monster.ReadStatusesIn]).
-func (m *Monster) statusLimits() (limits status.Limits, reads bool, err error) {
-	return limitsOf(len(m.conditions)+len(m.traitData) > 0, m.statuses, m.statusGame, m.Numbers())
+// statusLimits is every limit this sheet's statuses put on it ([limitsOf]),
+// over the game the host gave it ([Monster.ReadStatusesIn]).
+func (m *Monster) statusLimits() (status.Limits, error) {
+	return limitsOf(m.statuses, m.statusGame, m.Numbers())
 }
 
-// limitsOf is the one choice of system a monster's limits make, live or
-// saved: its statuses when it holds no condition and holds statuses, read
-// over game, or the rulebook's when game is nil; its conditions otherwise.
-// reads is false when the conditions are the system read. Over game a held
+// limitsOf is every limit a monster's statuses put on it, live or saved,
+// read over game, or the rulebook's when game is nil. Over game a held
 // status that cannot play there is inert and adds nothing; with no game
 // err wraps [status.ErrNotInGame] when a held status is not the
 // rulebook's ([status.RulebookLimits]).
-func limitsOf(holdsCondition bool, saved []status.Data, game *status.Game, numbers map[string]int) (status.Limits, bool, error) {
-	if holdsCondition || len(saved) == 0 {
-		return status.Limits{}, false, nil
-	}
+func limitsOf(saved []status.Data, game *status.Game, numbers map[string]int) (status.Limits, error) {
 	if game == nil {
-		limits, err := status.RulebookLimits(saved, numbers)
-		return limits, true, err
+		return status.RulebookLimits(saved, numbers)
 	}
-	limits, err := game.ReadLimits(saved, numbers)
-	return limits, true, err
+	return game.ReadLimits(saved, numbers)
 }
 
 // ReadStatusesIn gives a saved monster sheet the game its statuses were
@@ -65,15 +56,14 @@ func (d *Data) ReadStatusesIn(g *status.Game) {
 	d.statusGame = g
 }
 
-// cannotActSaved is whether a saved sheet's holder cannot act, by the one
-// choice of system [limitsOf] makes; an unreadable condition or status is
-// cannot.
+// cannotActSaved is whether a saved sheet's holder cannot act, by its
+// statuses ([limitsOf]); a sheet holding a condition blob (which no load
+// reads) or an unreadable status is cannot.
 func (d *Data) cannotActSaved() bool {
-	limits, reads, err := limitsOf(len(d.Conditions) > 0, d.Statuses, d.statusGame,
-		numbersOf(d.AbilityScores, proficiencyBonusOf(d.ProficiencyBonus)))
-	if reads {
-		return err != nil || len(limits.Cannot[status.CanAct]) > 0
+	if len(d.Conditions) > 0 {
+		return true
 	}
-	cannot, err := cannotActFromConditions(nil, d.Conditions)
-	return err != nil || cannot.CannotAct
+	limits, err := limitsOf(d.Statuses, d.statusGame,
+		numbersOf(d.AbilityScores, proficiencyBonusOf(d.ProficiencyBonus)))
+	return err != nil || len(limits.Cannot[status.CanAct]) > 0
 }

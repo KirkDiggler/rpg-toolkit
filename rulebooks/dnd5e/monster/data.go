@@ -58,7 +58,9 @@ type Data struct {
 	// Features (special abilities like Nimble Escape)
 	Features []json.RawMessage `json:"features,omitempty"`
 
-	// Conditions (runtime state: poisoned, hidden, etc.)
+	// Conditions are condition blobs a sheet was saved with before monsters
+	// held statuses. Nothing reads one: [Load] refuses a sheet holding any
+	// ([ErrHoldsCondition]) and [LoadFromData] drops them.
 	Conditions []json.RawMessage `json:"conditions,omitempty"`
 
 	// Statuses are the statuses this monster holds, as they are saved:
@@ -142,7 +144,7 @@ type ProficiencyData struct {
 
 // SlotsLeft reports how many of a turn's slots this saved sheet has left,
 // answering from Economy, or from a full turn when Economy is nil. It answers
-// zero when the holder cannot act, its held conditions or statuses cannot be
+// zero when the holder cannot act, its held statuses cannot be
 // read (a site's status with no game set: [Data.ReadStatusesIn]), or the
 // slot is not one of the three turn slots. The sheet is not changed.
 func (d *Data) SlotsLeft(slot coreCombat.ActionType) int {
@@ -158,7 +160,7 @@ func (d *Data) SlotsLeft(slot coreCombat.ActionType) int {
 
 // CapacityLeft reports the saved account's remaining keyed capacity, or a full
 // turn's when Economy is nil. It answers zero for action-banked capacity if
-// the holder cannot act or its held conditions cannot be read. The sheet is not
+// the holder cannot act or its held statuses cannot be read. The sheet is not
 // changed.
 func (d *Data) CapacityLeft(key combat.CapacityType) int {
 	left := accountOf(d.Economy).CapacityLeft(key)

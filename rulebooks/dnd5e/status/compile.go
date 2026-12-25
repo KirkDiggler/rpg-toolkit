@@ -16,7 +16,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 )
 
 // ErrBadStatus is wrapped by every refusal to compile an authored status. The
@@ -163,49 +162,6 @@ const (
 	AgainOneApplies Again = "one applies"
 )
 
-// CompileOutput is the authored status as the engine runs it.
-type CompileOutput struct {
-	// Name is the status's display name, as the author wrote it.
-	Name string
-
-	// Library is a conditions definition library holding the status, ready
-	// for conditions.CompileDefinitions and resolution's GiveStatus.
-	Library json.RawMessage
-
-	// DefinitionID is the status's definition inside Library.
-	DefinitionID string
-
-	// WhenGiven is what the status does when it is given, in the order
-	// the author wrote it; nil when the author wrote no when_given. These are
-	// not effect parts and are not in Library: the caller runs them on a FIRST
-	// giving, and on a second giving only when Again is [AgainStartsOver]; for
-	// [AgainRefused] a member who already holds the status, and so is answered
-	// "already held", receives none of them again. A status that
-	// HoldsNothing has no such member: its WhenGiven runs at every giving.
-	WhenGiven []WhenGivenAct
-
-	// Again is what a second giving of the status does, as the author wrote it:
-	// [AgainRefused] or [AgainStartsOver] ([Compile] refuses the other two,
-	// which only [CompileStatus] carries). It is the zero value for a status
-	// that HoldsNothing, which has no again: every giving does its WhenGiven.
-	// Whoever gives the status reads it; nothing in this package acts on it.
-	Again Again
-
-	// KeptByGiver is true when the status says it is kept up by its giver
-	// (`kept_by: giver`): its definition's coordinator is the user, so whoever
-	// GIVES it holds the giving's own record, with every ending the author
-	// wrote, and the receiver holds only what it changes. The layer that gives
-	// a status reads it to put the record on the giver. False when not kept.
-	KeptByGiver bool
-
-	// HoldsNothing is true for a status with no changes and a when_given: it is
-	// only what it does when given. (A status with a name and a maintenance and
-	// no changes is a held mark: HoldsNothing false, a Library and no acts.) Library and DefinitionID are then empty; the caller gives
-	// nothing to hold, the member is never "already holding" it, and WhenGiven
-	// runs at EVERY giving.
-	HoldsNothing bool
-}
-
 // WhenGivenKind names one thing a status does when it is given.
 type WhenGivenKind string
 
@@ -236,67 +192,7 @@ type WhenGivenAct struct {
 	Text string
 }
 
-// Compile turns a status written in an author's words into the definition
-// library the engine runs. It is strict: an unknown or missing word or value
-// anywhere is refused, wrapping [ErrBadStatus], naming the path in the
-// author's shape and the words allowed there. Every library it returns
-// compiles with conditions.CompileDefinitions; one that would not is refused.
-//
-// The status is coordinated on its holder: it holds its own maintenance and
-// its own changes. "again" adds nothing to the library — what a second giving
-// does is returned as [CompileOutput.Again] for whoever gives the status, which
-// reads it; this package acts on neither answer.
-//
-// A status writes changes, when_given, both, or only a name and a maintenance.
-// A status with only a name and a maintenance is a MARK (rpg-project#1653): it
-// is held, with an end and no changes, so it compiles to a library and a
-// DefinitionID like a status with changes, with no benefits; again is optional
-// and is [AgainRefused] when not written. With changes (the key written,
-// even as []) it is as it always was: maintenance and again are required,
-// changes needs at least one change, and when_given runs on a first giving
-// and, only when again is "starts over", on a second. Without changes the status HOLDS NOTHING: it writes name and
-// a when_given of at least one act, and no maintenance and no again, and is not given an until. It
-// compiles to its when_given and no library ([CompileOutput.HoldsNothing]).
-//
-// when_given is optional beside changes and returns as
-// [CompileOutput.WhenGiven], beside the library rather than in it.
-func Compile(in *CompileInput) (*CompileOutput, error) {
-	c, err := read(in)
-	if err != nil {
-		return nil, err
-	}
-	if c.holdsNothing {
-		return &CompileOutput{Name: c.name, WhenGiven: c.whenGiven, HoldsNothing: true}, nil
-	}
-	if c.again == AgainStacks || c.again == AgainOneApplies {
-		return nil, gap(wordAgain, wordAgain,
-			fmt.Sprintf("%q is carried by the statuses path only (CompileStatus); the conditions library has no such again", c.again))
-	}
-	library, err := c.checkedLibrary()
-	if err != nil {
-		return nil, err
-	}
-	return &CompileOutput{Name: c.name, Library: library, DefinitionID: c.id, WhenGiven: c.whenGiven, Again: c.again, KeptByGiver: c.kept}, nil
-}
-
-// checkedLibrary is the conditions library c compiles to, refused as the
-// engine refuses it. The library does not carry again, so [Say] judges a
-// status by it whatever its again says.
-func (c *compiler) checkedLibrary() (json.RawMessage, error) {
-	library, err := c.library()
-	if err != nil {
-		return nil, err
-	}
-	if _, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: library}); err != nil {
-		refusal := refuse("", "%q compiles to a definition the engine refuses: %v", c.id, err)
-		refusal.cause = err
-		return nil, refusal
-	}
-	return library, nil
-}
-
-// read is the author's input read and judged, shared by [Compile] and
-// [CompileStatus]: the id, the words (released ones only unless the input
+// read is the author's input read and judged for [CompileStatus]: the id, the words (released ones only unless the input
 // allows the unreleased), the status, and the input's Until, with every
 // refusal they make. The giving's rounds are kept on the compiler. The
 // library is not built here.

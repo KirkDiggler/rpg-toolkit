@@ -42,7 +42,6 @@ func (s *CharacterRefuseHeldStatusesSuite) barbarian(raging bool) *Character {
 	}
 	char, err := LoadFromData(s.ctx, data, events.NewEventBus())
 	s.Require().NoError(err)
-	s.Require().Empty(char.GetConditions())
 	return char
 }
 

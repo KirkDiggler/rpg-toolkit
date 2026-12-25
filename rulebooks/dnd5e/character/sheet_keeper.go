@@ -76,7 +76,7 @@ func (c *Character) SheetKeeper() *SheetKeeper {
 	return c.keeper
 }
 
-// Apply subscribes the sheet's five handlers and every feature that exposes an
+// Apply subscribes the sheet's two handlers and every feature that exposes an
 // Apply/Remove bus lifecycle.
 //
 // The handlers close over this bus rather than reading one off the character:
@@ -146,26 +146,11 @@ func (k *SheetKeeper) subscribeSelf(ctx context.Context, bus events.EventBus) er
 		what      string
 		subscribe func() (string, error)
 	}{
-		{"condition applied", func() (string, error) {
-			return dnd5eEvents.ConditionAppliedTopic.On(bus).Subscribe(ctx,
-				func(ctx context.Context, event dnd5eEvents.ConditionAppliedEvent) error {
-					return c.onConditionApplied(ctx, bus, event)
-				})
-		}},
-		{"condition removed events", func() (string, error) {
-			return dnd5eEvents.ConditionRemovedTopic.On(bus).Subscribe(ctx,
-				func(ctx context.Context, event dnd5eEvents.ConditionRemovedEvent) error {
-					return c.onConditionRemoved(ctx, bus, event)
-				})
-		}},
 		{"healing received", func() (string, error) {
 			return dnd5eEvents.HealingReceivedTopic.On(bus).Subscribe(ctx,
 				func(ctx context.Context, event dnd5eEvents.HealingReceivedEvent) error {
 					return c.onHealingReceived(ctx, bus, event)
 				})
-		}},
-		{"condition state changed", func() (string, error) {
-			return dnd5eEvents.ConditionStateChangedTopic.On(bus).Subscribe(ctx, c.onConditionStateChanged)
 		}},
 		{"spend requested", func() (string, error) {
 			return dnd5eEvents.SpendRequestedTopic.On(bus).Subscribe(ctx, c.onSpendRequested)
@@ -176,7 +161,7 @@ func (k *SheetKeeper) subscribeSelf(ctx context.Context, bus events.EventBus) er
 		subID, err := handler.subscribe()
 		if err != nil {
 			// Take back the ones that did land, and give the sheet back the bus
-			// it was holding: a sheet subscribed to two of its five handlers
+			// it was holding: a sheet subscribed to one of its two handlers
 			// reacts to some of the world and not the rest, which is a harder
 			// bug to see than not attaching at all.
 			k.unsubscribeSelf(ctx, bus)

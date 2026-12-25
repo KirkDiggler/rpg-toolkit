@@ -43,8 +43,8 @@ func (s *MonsterStatusLimitsSuite) SetupTest() {
 	s.game = g
 }
 
-// wolf is a wolf holding the statuses ids, and conditions blobs if any.
-func (s *MonsterStatusLimitsSuite) wolf(conditions []json.RawMessage, ids ...string) *monster.Monster {
+// wolf is a wolf holding the statuses ids.
+func (s *MonsterStatusLimitsSuite) wolf(ids ...string) *monster.Monster {
 	var held []status.Data
 	for _, id := range ids {
 		held = append(held, status.Data{ID: id, Link: "giving-" + id})
@@ -53,14 +53,14 @@ func (s *MonsterStatusLimitsSuite) wolf(conditions []json.RawMessage, ids ...str
 		ID: "wolf-1", Name: "Wolf", HitPoints: 11, MaxHitPoints: 11, ArmorClass: 13,
 		AbilityScores: shared.AbilityScores{abilities.STR: 12, abilities.DEX: 15, abilities.CON: 12,
 			abilities.INT: 3, abilities.WIS: 12, abilities.CHA: 6},
-		Statuses: held, Conditions: conditions,
+		Statuses: held,
 	})
 	s.Require().NoError(err)
 	return m
 }
 
 func (s *MonsterStatusLimitsSuite) TestAsleepThroughASiteStatusPlansNothing() {
-	m := s.wolf(nil, "asleep")
+	m := s.wolf("asleep")
 	m.ReadStatusesIn(s.game)
 	cannot, err := m.CannotAct()
 	s.Require().NoError(err)
@@ -74,7 +74,7 @@ func (s *MonsterStatusLimitsSuite) TestAsleepThroughASiteStatusPlansNothing() {
 }
 
 func (s *MonsterStatusLimitsSuite) TestWithNoGameASiteStatusFailsClosed() {
-	m := s.wolf(nil, "asleep")
+	m := s.wolf("asleep")
 	_, err := m.CannotAct()
 	s.ErrorIs(err, status.ErrNotInGame)
 	s.Zero(m.SlotsLeft(coreCombat.ActionStandard))
@@ -82,7 +82,7 @@ func (s *MonsterStatusLimitsSuite) TestWithNoGameASiteStatusFailsClosed() {
 
 func (s *MonsterStatusLimitsSuite) TestRulebookStatusesAloneAreTheSameWithOrWithoutAGame() {
 	for _, game := range []*status.Game{nil, s.game} {
-		m := s.wolf(nil, "pack_tactics")
+		m := s.wolf("pack_tactics")
 		m.ReadStatusesIn(game)
 		cannot, err := m.CannotAct()
 		s.Require().NoError(err)
@@ -92,17 +92,8 @@ func (s *MonsterStatusLimitsSuite) TestRulebookStatusesAloneAreTheSameWithOrWith
 	}
 }
 
-func (s *MonsterStatusLimitsSuite) TestACarriedConditionMakesItReadByItsConditions() {
-	m := s.wolf([]json.RawMessage{json.RawMessage(`{"ref":"dnd5e:monster_traits:pack_tactics","owner_id":"wolf-1"}`)}, "asleep")
-	m.ReadStatusesIn(s.game)
-	cannot, err := m.CannotAct()
-	s.Require().NoError(err)
-	s.False(cannot.CannotAct, "one system: its conditions")
-	s.Equal(1, m.SlotsLeft(coreCombat.ActionStandard))
-}
-
 func (s *MonsterStatusLimitsSuite) TestAStatusRaisesTheMaximumInItsGame() {
-	m := s.wolf(nil, "feasted")
+	m := s.wolf("feasted")
 	s.Equal(11, m.GetMaxHitPoints(), "with no game: the base")
 	m.ReadStatusesIn(s.game)
 	s.Equal(13, m.GetMaxHitPoints())
@@ -130,7 +121,7 @@ func (s *MonsterStatusLimitsSuite) TestASavedSheetReadsItsSlotsInTheGameItIsGive
 }
 
 func (s *MonsterStatusLimitsSuite) TestAStatusAddsToInitiativeInItsGame() {
-	m := s.wolf(nil, "warmed")
+	m := s.wolf("warmed")
 	_, err := m.Initiative()
 	s.ErrorIs(err, status.ErrNotInGame)
 	m.ReadStatusesIn(s.game)
@@ -142,7 +133,7 @@ func (s *MonsterStatusLimitsSuite) TestAStatusAddsToInitiativeInItsGame() {
 
 func (s *MonsterStatusLimitsSuite) TestRulebookStatusesAddNothingToInitiativeWithOrWithoutAGame() {
 	for _, game := range []*status.Game{nil, s.game} {
-		m := s.wolf(nil, "pack_tactics")
+		m := s.wolf("pack_tactics")
 		m.ReadStatusesIn(game)
 		out, err := m.Initiative()
 		s.Require().NoError(err)

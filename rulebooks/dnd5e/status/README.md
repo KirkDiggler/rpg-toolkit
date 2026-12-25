@@ -722,3 +722,10 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
 - `Character.SeenAs` and `Monster.SeenAs` are gone: nothing above the rules
   asked a sheet any more. How a status says its holder is seen is
   `conditions.SeenAs` over held conditions, and a status's own answer.
+- **The conditions package is deleted.** `Compile` and `CompileOutput` are
+  gone with it; `CompileStatus` is the one compiler of an author's words.
+  The story files under `testdata/stories/`, the bench in `story_test.go`
+  and every test that ran the old runtime (the `*_stories_test.go` files,
+  `poisoned_test.go`, `behaviour_test.go`, the world-driven halves of the
+  others) went with it; links to them above are history. How a holder is
+  seen is a status's own answer: `conditions.SeenAs` is gone too.

@@ -20,22 +20,7 @@ const (
 	bardsSongDoc = `{"name":"Kathy's song","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"one_at_a_time":"song"},{"save_when":{"on":"damaged","ability":"charisma","dc":"half the damage","ends_on":"failure"}},{"ends_on":"dropped to zero"}],"again":"refused"}`
 	// fearDoc ends on a success when its holder takes damage (a Wisdom save of 12).
 	fearDoc = `{"name":"Fear","changes":[{"disadvantage":"attacks"}],"maintenance":[{"save_when":{"on":"damaged","ability":"wisdom","dc":12,"ends_on":"success"}}],"again":"refused"}`
-	// fearLibrary is what Compile gives it.
-	fearLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"fear":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"save-when","part":"save-when"}],"name":"Fear"}},"parts":{"change-0":{"kind":"disadvantage","params":{"on":"attack","side":"by_holder"}},"save-when":{"kind":"end_on_save","params":{"ability":"wis","dc":12,"ends_on":"success","on":"damaged"}}}}`
-	// dreadDoc asks at a turn's end and ends on a failure.
-	dreadDoc = `{"name":"Dread","changes":[{"disadvantage":"saves"}],"maintenance":[{"save_when":{"on":"turn ends","ability":"wisdom","dc":13,"ends_on":"failure"}},{"ends_on":"rest"}],"again":"refused"}`
 )
-
-// 5. THE WORD COMPILES TO THE PART THAT ASKS, by exact library text, for two combinations.
-func (s *statusSuite) TestTheSaveWhenWordCompilesToTheAskingPart() {
-	song, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-song", Status: json.RawMessage(bardsSongDoc)})
-	s.Require().NoError(err)
-	s.Equal(`{"benefit_sets":{"changes":["change-0"]},"definitions":{"kathys-song":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"user","maintenance":[{"key":"save-when","part":"save-when"},{"key":"ends-1","part":"ends-1"},{"key":"group","part":"group"},{"key":"empty","part":"empty"}],"name":"Kathy's song"}},"parts":{"change-0":{"kind":"advantage","params":{"on":"saving_throw"}},"empty":{"kind":"until_empty"},"ends-1":{"kind":"end_on","params":{"beat":"dropped_to_zero","reason":"dropped_to_zero"}},"group":{"kind":"one_at_a_time","params":{"group":"song"}},"save-when":{"kind":"end_on_save","params":{"ability":"cha","dc_from":"damage","ends_on":"failure","on":"damaged"}}}}`, string(song.Library))
-
-	fear, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "fear", Status: json.RawMessage(fearDoc)})
-	s.Require().NoError(err)
-	s.Equal(fearLibrary, string(fear.Library))
-}
 
 // THE REFUSALS, each by its sentence.
 func (s *statusSuite) TestTheSaveWhenWordIsRefusedByItsSentences() {
@@ -43,7 +28,7 @@ func (s *statusSuite) TestTheSaveWhenWordIsRefusedByItsSentences() {
 	write := func(rules string) string {
 		return `{"name":"Fear","changes":[{"disadvantage":"attacks"}],"maintenance":[` + rules + `],"again":"refused"}`
 	}
-	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "fear", Status: json.RawMessage(fearDoc)})
+	_, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "fear", Status: json.RawMessage(fearDoc)})
 	s.Require().NoError(err, "the word with every field compiles")
 	cases := map[string]struct {
 		doc, says  string
@@ -64,7 +49,7 @@ func (s *statusSuite) TestTheSaveWhenWordIsRefusedByItsSentences() {
 	}
 	for name, tc := range cases {
 		s.Run(name, func() {
-			_, err := status.Compile(&status.CompileInput{AllowUnreleased: tc.unreleased, ID: "fear", Status: json.RawMessage(tc.doc)})
+			_, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: tc.unreleased, ID: "fear", Status: json.RawMessage(tc.doc)})
 			s.Require().ErrorIs(err, status.ErrBadStatus)
 			s.Equal(tc.says, err.Error())
 		})
@@ -80,11 +65,4 @@ func (s *statusSuite) TestASaveWhenStatusSaysItself() {
 	fear, err := status.Say(&status.SayInput{AllowUnreleased: true, ID: "fear", Status: json.RawMessage(fearDoc)})
 	s.Require().NoError(err)
 	s.Equal("Fear: disadvantage on attacks. When its holder takes damage, it asks its holder for a wisdom saving throw against 12, and a success ends it. A second giving is refused while it is held.", fear.Sentence)
-}
-
-// A TURN-END COMBINATION, asked at the end of the holder's turn, a failure ends it.
-func (s *statusSuite) TestTheSaveWhenWordAtATurnsEndEndsOnAFailure() {
-	dread, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "dread", Status: json.RawMessage(dreadDoc)})
-	s.Require().NoError(err)
-	s.Equal(`{"benefit_sets":{"changes":["change-0"]},"definitions":{"dread":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"save-when","part":"save-when"},{"key":"ends-1","part":"ends-1"}],"name":"Dread"}},"parts":{"change-0":{"kind":"disadvantage","params":{"on":"saving_throw"}},"ends-1":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}},"save-when":{"kind":"end_on_save","params":{"ability":"wis","dc":13,"ends_on":"failure","on":"turn_end"}}}}`, string(dread.Library))
 }

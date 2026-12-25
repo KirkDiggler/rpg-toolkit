@@ -142,13 +142,13 @@ var _ combat.Ledger = (*sheetLedger)(nil)
 func (l *sheetLedger) InCombat() bool { return true }
 
 // SlotsLeft uses the saved sheet's answer, including zero if it cannot act
-// or its held conditions cannot be read.
+// or its held statuses cannot be read.
 func (l *sheetLedger) SlotsLeft(slot coreCombat.ActionType) int {
 	return l.sheet.SlotsLeft(slot)
 }
 
 // CapacityLeft uses the saved sheet's answer, including zero for action-banked
-// capacity if the holder cannot act or its held conditions cannot be read.
+// capacity if the holder cannot act or its held statuses cannot be read.
 func (l *sheetLedger) CapacityLeft(key combat.CapacityType) int {
 	return l.sheet.CapacityLeft(key)
 }

@@ -28,21 +28,14 @@ func (c *Character) ReadStatusesIn(g *status.Game) {
 	c.statusGame = g
 }
 
-// statusLimits is the one choice of system every limit on this sheet
-// makes: its statuses when it holds no condition and holds statuses, read
-// over the game the host gave it ([Character.ReadStatusesIn]) or the
-// rulebook's; its conditions otherwise. reads is false when the conditions
-// are the system read. In its game a held status that cannot play there
-// is inert and adds nothing; with no game err wraps [status.ErrNotInGame]
-// when a held status is not the rulebook's ([status.RulebookLimits]).
-func (c *Character) statusLimits() (limits status.Limits, reads bool, err error) {
-	if len(c.conditions) > 0 || len(c.statuses) == 0 {
-		return status.Limits{}, false, nil
-	}
+// statusLimits is every limit this sheet's statuses put on it, read over
+// the game the host gave it ([Character.ReadStatusesIn]) or the rulebook's.
+// In its game a held status that cannot play there is inert and adds
+// nothing; with no game err wraps [status.ErrNotInGame] when a held status
+// is not the rulebook's ([status.RulebookLimits]).
+func (c *Character) statusLimits() (status.Limits, error) {
 	if c.statusGame == nil {
-		limits, err = status.RulebookLimits(c.statuses, c.Numbers())
-		return limits, true, err
+		return status.RulebookLimits(c.statuses, c.Numbers())
 	}
-	limits, err = c.statusGame.ReadLimits(c.statuses, c.Numbers())
-	return limits, true, err
+	return c.statusGame.ReadLimits(c.statuses, c.Numbers())
 }

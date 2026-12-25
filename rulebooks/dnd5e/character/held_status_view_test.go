@@ -10,11 +10,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -64,20 +61,6 @@ func (s *HeldStatusViewSuite) TestEveryRowCarriesTheStatusRef() {
 		ids[i] = row.Ref.ID
 	}
 	s.ElementsMatch([]string{"fighting_style_defense", "opportunity_attack"}, ids)
-}
-
-// Each class's row shows the old condition's name and detail: a status id
-// equals its old condition's id.
-func (s *HeldStatusViewSuite) TestTitlesEqualTheOldNames() {
-	for class, char := range s.created() {
-		for _, row := range s.view(char).Statuses {
-			display, known := conditions.DisplayFor(core.Ref{Module: refs.Module, Type: refs.TypeConditions, ID: row.Ref.ID})
-			s.Require().True(known, "%s %s has an old display", class, row.Ref.ID)
-			s.Equal(display.Name, row.Title, "%s %s", class, row.Ref.ID)
-			s.Equal(display.Detail, row.Detail, "%s %s", class, row.Ref.ID)
-			s.Empty(row.Giver, "%s %s: a granted status has no giver", class, row.Ref.ID)
-		}
-	}
 }
 
 // Sneak Attack is a row with its old name and a detail.

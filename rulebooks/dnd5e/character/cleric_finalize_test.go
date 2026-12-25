@@ -185,18 +185,6 @@ func (s *ClericFinalizeSuite) TestStatusProjectionAfterFinalizationAndReload() {
 	}, out.View.Resources)
 
 	s.Require().NoError(char.UseResource(resources.SpellSlotLevel1, 1))
-	for _, source := range []string{"caster-a", "caster-b"} {
-		blessed, createErr := namedFixture(namedFixtureInput{Ref: refs.Conditions.Blessed(),
-			MemberID: char.GetID(), SourceID: source, SourceRef: refs.Spells.Bless(),
-		})
-		s.Require().NoError(createErr)
-		char.conditions = append(char.conditions, blessed)
-	}
-	baned, err := namedFixture(namedFixtureInput{Ref: refs.Conditions.Baned(),
-		MemberID: char.GetID(), SourceID: "caster-c", SourceRef: refs.Spells.Bane(),
-	})
-	s.Require().NoError(err)
-	char.conditions = append(char.conditions, baned)
 	encoded, err := json.Marshal(mustToData(s.T(), char))
 	s.Require().NoError(err)
 	var stored Data
@@ -206,22 +194,10 @@ func (s *ClericFinalizeSuite) TestStatusProjectionAfterFinalizationAndReload() {
 	out, err = loaded.StatusView(&StatusViewInput{})
 	s.Require().NoError(err)
 	s.Equal(1, out.View.Resources[1].Current, "projection preserves spent slots")
-	sources := map[string][]string{}
-	for _, condition := range out.View.Conditions {
-		s.Require().NotNil(condition.SourceMember)
-		sources[condition.Ref.String()] = append(sources[condition.Ref.String()], *condition.SourceMember)
-	}
-	s.ElementsMatch([]string{"caster-a", "caster-b"}, sources[refs.Conditions.Blessed().String()])
-	s.Equal([]string{"caster-c"}, sources[refs.Conditions.Baned().String()])
 	s.Require().NoError(restErr(loaded.LongRest(context.Background())))
 	rested, err := loaded.StatusView(&StatusViewInput{})
 	s.Require().NoError(err)
 	s.Equal(2, rested.View.Resources[1].Current)
-	restedRefs := make([]string, 0, len(rested.View.Conditions))
-	for _, condition := range rested.View.Conditions {
-		restedRefs = append(restedRefs, condition.Ref.String())
-	}
-	s.Empty(restedRefs, "the rest ends every spell")
 	_, held := status.Find(loaded.Statuses(), refs.Conditions.OpportunityAttack().ID)
 	s.True(held, "the reaction, a status from creation, stays")
 	s.Equal(1, out.View.Resources[1].Current, "prior projection is detached")

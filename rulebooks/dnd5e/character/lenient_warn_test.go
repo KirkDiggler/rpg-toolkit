@@ -71,13 +71,13 @@ func captureWarnings(t *testing.T) *captureHandler {
 	return handler
 }
 
-// TestALenientDropIsAudible is the pin under D10: a lenient load still drops
-// what it cannot read, and is no longer quiet about it.
+// TestALenientDropIsAudible is the pin under D10: a lenient load drops every
+// condition blob, since a character holds statuses, and is not quiet about it.
 //
 // The whole failure this closes is one of OBSERVABILITY, not of behaviour. A
-// character carrying a blob this build cannot parse must still enter play —
-// refusing puts one bad condition between a player and the game — but dropping
-// in silence is how a sheet loses a condition with nobody able to see why. So
+// character carrying a condition blob must still enter play — refusing puts
+// one old condition between a player and the game — but dropping in silence
+// is how a sheet loses a condition with nobody able to see why. So
 // the assertion is on what was SAID, and a test that only checked the character
 // still loaded would have passed before this change and after it.
 func TestALenientDropIsAudible(t *testing.T) {
@@ -110,8 +110,8 @@ func TestALenientDropIsAudible(t *testing.T) {
 	require.Equal(t, "noisy", got["character"], "the line names whose sheet lost something")
 	require.Equal(t, "condition", got["dropped"], "and what kind of thing it was")
 	require.Equal(t, "0", got["index"], "and which entry, which is always knowable")
-	require.Contains(t, got["reason"], "unexpected end of JSON input",
-		"and why, in the loader's own words")
+	require.Equal(t, ErrHoldsCondition.Error(), got["reason"],
+		"and why: a character holds statuses")
 
 	// THE REF IS ABSENT, and that is the fact rather than a gap. This blob is
 	// too broken to name itself; a placeholder here would read like a ref that
@@ -121,7 +121,7 @@ func TestALenientDropIsAudible(t *testing.T) {
 }
 
 // TestALenientDropNamesTheRefWhenThereIsOne is the other half: when the blob
-// parses far enough to say what it is, the warning says so too.
+// parses far enough to say what it is, the warning names it.
 //
 // Same drop, different knowledge. The ref is what turns "something was lost"
 // into "the hexed condition was lost", and it is the difference between a line
@@ -152,7 +152,7 @@ func TestALenientDropNamesTheRefWhenThereIsOne(t *testing.T) {
 	got := attrs(logs.records[0])
 	require.Equal(t, "homebrew:conditions:hexed", got["ref"],
 		"the blob named itself, so the warning names it too")
-	require.Contains(t, got["reason"], "hexed")
+	require.Equal(t, ErrHoldsCondition.Error(), got["reason"])
 }
 
 // TestACleanLoadSaysNothing keeps the warnings meaningful.

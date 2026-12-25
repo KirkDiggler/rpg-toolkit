@@ -11,29 +11,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-func (s *statusSuite) TestCoffeeRoundFormsCompileAndSayBelowTheLine() {
-	for _, tc := range []struct {
-		name, doc, library, words string
-		until                     *status.Until
-	}{
-		{"after", drunkAfterRounds, `"after-given":{"kind":"end_after_given","params":{"given":"coffee","rounds":4}}`,
-			"Drunk: disadvantage on saving throws. It ends at the next rest, or ends 4 rounds after its holder is given coffee. A second giving is refused while it is held.", nil},
-		{"halve", drunkHalvesRounds, `"lapse":{"kind":"lapse","params":{"halved_by":["coffee"]}}`,
-			"Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given coffee, the rounds it has left are halved, an odd number rounding down, and with one left it ends. A second giving is refused while it is held.", &status.Until{Rounds: 8}},
-		{"no giver count", drunkHalvesRounds, drunkPlainLibrary,
-			"Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given coffee, the rounds it has left are halved, an odd number rounding down, and with one left it ends. A second giving is refused while it is held.", nil},
-	} {
-		s.Run(tc.name, func() {
-			out, err := status.Compile(&status.CompileInput{ID: "drunk", Status: json.RawMessage(tc.doc), Until: tc.until, AllowUnreleased: true})
-			s.Require().NoError(err)
-			s.Contains(string(out.Library), tc.library)
-			said, err := s.say("drunk", tc.doc)
-			s.Require().NoError(err)
-			s.Equal(tc.words, said.Sentence)
-		})
-	}
-}
-
 func (s *statusSuite) TestCoffeeRoundFormsAreRefusedAtTheirPaths() {
 	const prefix = "status: not a status this engine can run: "
 	const after = "maintenance[1].ends_after_given"
@@ -49,7 +26,7 @@ func (s *statusSuite) TestCoffeeRoundFormsAreRefusedAtTheirPaths() {
 		{"self halving", strings.Replace(drunkHalvesRounds, `"coffee"`, `"drunk"`, 1), halve, `: a status cannot wait to be given itself: "drunk" is this status's own id; a second giving of the same status is what again is for`, true},
 	} {
 		s.Run(tc.name, func() {
-			_, err := status.Compile(&status.CompileInput{ID: "drunk", Status: json.RawMessage(tc.doc), AllowUnreleased: tc.allow})
+			_, err := status.CompileStatus(&status.CompileInput{ID: "drunk", Status: json.RawMessage(tc.doc), AllowUnreleased: tc.allow})
 			var refusal *status.Refusal
 			s.Require().ErrorAs(err, &refusal)
 			s.Equal(tc.path, refusal.Path)

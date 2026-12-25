@@ -18,7 +18,6 @@ func TestVocabularyStaysBelowConditionsAndItems(t *testing.T) {
 	output, err := command.CombinedOutput()
 	require.NoError(t, err, string(output))
 	for _, path := range strings.Fields(string(output)) {
-		require.NotEqual(t, "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions", path)
 		require.False(t, strings.HasPrefix(path, "github.com/KirkDiggler/rpg-toolkit/examples/"), path)
 		require.False(t, strings.HasPrefix(path, "github.com/KirkDiggler/rpg-api"), path)
 	}

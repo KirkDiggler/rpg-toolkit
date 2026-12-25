@@ -45,7 +45,6 @@ func ragingCreature(t *testing.T) *monster.Monster {
 	creature.AddStatus(held)
 	_, raging := status.Find(creature.Statuses(), "raging")
 	require.True(t, raging)
-	require.Empty(t, creature.GetConditions())
 	return creature
 }
 

@@ -140,7 +140,7 @@ func (s *statusSuite) TestSayRefusesWhatCompileRefuses() {
 		"no maintenance":      {strings.Replace(castleHeld, `[{"ends_on":"fight starts"},{"ends_on":"run"}]`, `[]`, 1), "maintenance"},
 	} {
 		s.Run(name, func() {
-			_, want := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "held", Status: json.RawMessage(tc.doc)})
+			_, want := status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "held", Status: json.RawMessage(tc.doc)})
 			s.Require().Error(want)
 			out, err := s.say("held", tc.doc)
 			s.Nil(out)

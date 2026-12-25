@@ -11,7 +11,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/stretchr/testify/suite"
@@ -147,20 +146,6 @@ func (s *DodgeAbilityTestSuite) TestActivate_PublishesDodgingCondition() {
 	s.Require().NotNil(gives.Status)
 	s.Equal("dodging", gives.Status.ID)
 	s.Empty(*captured, "no condition is published")
-}
-
-// The record DodgingIdentity makes, which legacy givers outside the root
-// still use: kept by its own record, held by the member, at the member's own
-// address, its application the ability's id, its origin the Dodge ability.
-func (s *DodgeAbilityTestSuite) TestDodgingIdentityIsTheRecordDodgingIsMadeAs() {
-	made, err := conditions.CreateFromRef(combatabilities.DodgingIdentity(s.owner.GetID(), s.dodge.GetID()))
-	s.Require().NoError(err)
-	dodging, ok := made.Condition.(*conditions.LinkedCondition)
-	s.Require().True(ok, "Dodging is a list of parts")
-	s.Assert().True(dodging.IsHeldByHolder(), "kept by its own record, held by the owner")
-	s.Assert().Equal(dnd5eEvents.ConditionAddress{MemberID: s.owner.GetID(), ConditionRef: refs.Conditions.Dodging().String(), SourceID: s.owner.GetID()}, dodging.ConditionAddress())
-	s.Assert().Equal(dnd5eEvents.ConditionOrigin{Ref: *refs.CombatAbilities.Dodge(), EntityID: s.owner.GetID()}, dodging.ConditionOrigin())
-	s.Assert().Equal(s.dodge.GetID(), dodging.LinkedApplicationInfo().ID, "its application is the ability's id")
 }
 
 // A Dodge refused for want of an action gives nothing.

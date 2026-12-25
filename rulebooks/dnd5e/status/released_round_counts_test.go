@@ -10,36 +10,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-func drunkKeptByGiver(doc string) string {
-	return strings.Replace(doc, `"name":"Drunk",`, `"name":"Drunk","kept_by":"giver",`, 1)
-}
-
-func (s *statusSuite) TestReleasedRoundCountsCompileTheSameWithTheFlagUnset() {
-	count := &status.Until{Rounds: 8}
-	for _, tc := range []struct {
-		name, doc string
-		until     *status.Until
-		kept      bool
-	}{
-		{"after coffee", drunkAfterRounds, nil, false},
-		{"halves on coffee", drunkHalvesRounds, count, false},
-		{"both", drunkBothRounds, count, false},
-		{"kept after coffee", drunkKeptByGiver(drunkAfterRounds), nil, true},
-		{"kept halves on coffee", drunkKeptByGiver(drunkHalvesRounds), count, true},
-		{"kept both", drunkKeptByGiver(drunkBothRounds), count, true},
-	} {
-		s.Run(tc.name, func() {
-			doc := json.RawMessage(tc.doc)
-			below, err := status.Compile(&status.CompileInput{ID: "drunk", Status: doc, Until: tc.until, AllowUnreleased: true})
-			s.Require().NoError(err, "control: the same status compiles below the line")
-			above, err := status.Compile(&status.CompileInput{ID: "drunk", Status: doc, Until: tc.until})
-			s.Require().NoError(err, "a site can write this status with the flag unset")
-			s.Equal(below, above)
-			s.Equal(tc.kept, above.KeptByGiver)
-		})
-	}
-}
-
 func (s *statusSuite) TestReleasedRoundCountsSayBothWordsWithTheFlagUnset() {
 	doc := json.RawMessage(drunkBothRounds)
 	below, err := status.Say(&status.SayInput{ID: "drunk", Status: doc, AllowUnreleased: true})
@@ -63,7 +33,7 @@ func (s *statusSuite) TestSiteRoundCountsStillRefuseTurnsAndRequireRounds() {
 	} {
 		s.Run(tc.name, func() {
 			doc := json.RawMessage(tc.doc)
-			_, err := status.Compile(&status.CompileInput{ID: "drunk", Status: doc})
+			_, err := status.CompileStatus(&status.CompileInput{ID: "drunk", Status: doc})
 			var refusal *status.Refusal
 			s.Require().ErrorAs(err, &refusal)
 			s.ErrorIs(err, status.ErrBadStatus)

@@ -20,12 +20,6 @@ import (
 // errUnserializable is what the failing stubs below answer from ToJSON.
 var errUnserializable = errors.New("stub refuses to serialize")
 
-// unserializableCondition is a condition that exists on a sheet and cannot be
-// written down.
-type unserializableCondition struct{ keptCondition }
-
-func (*unserializableCondition) ToJSON() (json.RawMessage, error) { return nil, errUnserializable }
-
 // unserializableFeature is the feature-side twin.
 type unserializableFeature struct{ stubFeature }
 
@@ -68,18 +62,6 @@ func (s *ToDataTestSuite) loaded() *Character {
 	return loaded
 }
 
-func (s *ToDataTestSuite) TestAConditionThatCannotSerializeFailsTheWrite() {
-	char := s.loaded()
-	char.conditions = append(char.conditions, &keptCondition{}, &unserializableCondition{})
-
-	data, err := char.ToData()
-
-	s.Require().ErrorIs(err, errUnserializable)
-	s.ErrorContains(err, `serialize condition "`+(&keptCondition{}).Ref().String()+`"`,
-		"the refusal names the effect it could not write, not its position")
-	s.Nil(data, "nothing is handed back to be written: a record missing a condition is not a smaller truth")
-}
-
 func (s *ToDataTestSuite) TestAFeatureThatCannotSerializeFailsTheWrite() {
 	char := s.loaded()
 	char.features = append(char.features, &stubFeature{}, &unserializableFeature{})
@@ -90,24 +72,4 @@ func (s *ToDataTestSuite) TestAFeatureThatCannotSerializeFailsTheWrite() {
 	s.ErrorContains(err, `serialize feature "`+stubFeatureRef.String()+`"`,
 		"the refusal names the effect it could not write, not its position")
 	s.Nil(data)
-}
-
-// The other half: the same sheet with only serializable effects writes, and
-// the effect is in the record. Without this, a ToData that always refused
-// would pass above.
-func (s *ToDataTestSuite) TestASerializableSheetWritesItsEffects() {
-	char := s.loaded()
-	char.conditions = append(char.conditions, &keptCondition{})
-	char.features = append(char.features, &stubFeature{})
-
-	data, err := char.ToData()
-
-	s.Require().NoError(err)
-	s.Require().NotNil(data)
-	kept, err := (&keptCondition{}).ToJSON()
-	s.Require().NoError(err)
-	s.Contains(data.Conditions, kept)
-	stub, err := (&stubFeature{}).ToJSON()
-	s.Require().NoError(err)
-	s.Contains(data.Features, stub)
 }

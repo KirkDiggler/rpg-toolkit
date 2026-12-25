@@ -4,7 +4,6 @@
 package status_test
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -13,17 +12,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -35,163 +23,6 @@ const cook = `{"name":"Well fed",
 type statusSuite struct{ suite.Suite }
 
 func TestStatusSuite(t *testing.T) { suite.Run(t, new(statusSuite)) }
-
-// world is the custody a status needs to run: loaded sheets, one bus and the
-// application binding over all of them, as resolution supplies it.
-type world struct {
-	sheets  []*character.Character
-	bus     events.EventBus
-	binding *conditions.ApplicationBinding
-}
-
-func (s *statusSuite) world() *world {
-	w := &world{bus: events.NewEventBus()}
-	for _, id := range []string{"A", "B"} {
-		c, err := character.Load(context.Background(), &character.Data{ID: id, PlayerID: "player-" + id, Name: id, Level: 1, ProficiencyBonus: 2, ClassID: classes.Fighter, RaceID: races.Human, HitPoints: 20, MaxHitPoints: 20, AbilityScores: shared.AbilityScores{abilities.STR: 16, abilities.DEX: 14, abilities.CON: 14, abilities.INT: 10, abilities.WIS: 12, abilities.CHA: 8}})
-		s.Require().NoError(err)
-		w.sheets = append(w.sheets, c)
-	}
-	binding, err := conditions.BindApplications(&conditions.BindApplicationsInput{Participants: w.held(), Bus: w.bus})
-	s.Require().NoError(err)
-	w.binding = binding
-	for _, c := range w.sheets {
-		s.Require().NoError(character.Attach(context.Background(), c, w.bus))
-	}
-	s.T().Cleanup(func() { s.NoError(w.binding.Close(context.Background())) })
-	return w
-}
-
-func (w *world) held() []conditions.ParticipantConditions {
-	var out []conditions.ParticipantConditions
-	for _, c := range w.sheets {
-		out = append(out, conditions.ParticipantConditions{MemberID: c.GetID(), Conditions: c.GetConditions()})
-	}
-	return out
-}
-
-// give applies a compiled status to B the way resolution's GiveStatus does:
-// user and recipient are the holder, coordinator first, then each benefit.
-func (s *statusSuite) give(w *world, compiled *status.CompileOutput) {
-	s.giveAs(w, compiled, "give")
-}
-
-// giveAs is give under an application id of its own, so a second status can
-// be given to the same holder beside the first.
-func (s *statusSuite) giveAs(w *world, compiled *status.CompileOutput, applicationID string) {
-	ctx := context.Background()
-	defs, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: compiled.Library})
-	s.Require().NoError(err)
-	origin := dndevents.ConditionOrigin{Ref: core.Ref{Module: "site", Type: "statuses", ID: compiled.DefinitionID}, EntityID: "cook"}
-	bound, err := conditions.BindDefinition(&conditions.BindDefinitionInput{Definitions: defs.Definitions, DefinitionID: compiled.DefinitionID, UserID: "B", RecipientID: "B", ApplicationID: applicationID, Origin: origin})
-	s.Require().NoError(err)
-	prepared, err := conditions.PrepareApplication(&conditions.PrepareApplicationInput{ID: applicationID, CoordinatorID: bound.CoordinatorID, Spec: bound.Spec, Origin: origin, Existing: w.held()})
-	s.Require().NoError(err)
-	owner, err := conditions.CreateApplication(&conditions.CreateApplicationInput{Prepared: prepared})
-	s.Require().NoError(err)
-	holder := w.sheets[1]
-	s.Require().NoError(dndevents.ConditionAppliedTopic.On(w.bus).Publish(ctx, dndevents.ConditionAppliedEvent{Target: holder, Condition: owner.Condition, ApplicationID: applicationID}))
-	for i := range bound.Spec.Recipients {
-		made, err := conditions.CreateRecipient(&conditions.CreateRecipientInput{Prepared: prepared, SpecIndex: i})
-		s.Require().NoError(err)
-		s.Require().NoError(dndevents.ConditionAppliedTopic.On(w.bus).Publish(ctx, dndevents.ConditionAppliedEvent{Target: holder, Condition: made.Condition, ApplicationID: applicationID}))
-		_, err = w.binding.FinalizeRecipient(ctx, &conditions.FinalizeRecipientInput{ApplicationID: applicationID, Key: made.Candidate.Key, Delivered: true})
-		s.Require().NoError(err)
-	}
-	s.Require().NoError(w.binding.CheckComplete())
-}
-
-// checkAdvantage reports whether a skill check by B carries the status.
-func (s *statusSuite) checkAdvantage(w *world, skill skills.Skill, name string) bool {
-	ctx := context.Background()
-	e := &dndevents.AbilityCheckChainEvent{CheckerID: "B", Skill: skill, DC: 10}
-	c, err := dndevents.AbilityCheckChain.On(w.bus).PublishWithChain(ctx, e, events.NewStagedChain[*dndevents.AbilityCheckChainEvent](combat.ModifierStages))
-	s.Require().NoError(err)
-	out, err := c.Execute(ctx, e)
-	s.Require().NoError(err)
-	for _, source := range out.AdvantageSources {
-		if strings.Contains(source.Name, name) {
-			return true
-		}
-	}
-	return false
-}
-
-// THE COOK'S STATUS DOES WHAT ITS WORDS SAY: advantage on a Charisma check, not
-// on a Strength check, until the holder's run ends.
-func (s *statusSuite) TestTheCookExampleDoesWhatItSays() {
-	compiled, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(cook)})
-	s.Require().NoError(err)
-	s.Equal("Well fed", compiled.Name)
-	s.Equal("well-fed", compiled.DefinitionID)
-
-	w := s.world()
-	s.give(w, compiled)
-	s.True(s.checkAdvantage(w, skills.Persuasion, "Well fed"), "a Charisma check carries it")
-	s.False(s.checkAdvantage(w, skills.Athletics, "Well fed"), "a Strength check does not")
-
-	s.Require().NoError(dndevents.RunEndTopic.On(w.bus).Publish(context.Background(), dndevents.RunEndEvent{SubjectID: "A"}))
-	s.NotEmpty(w.sheets[1].GetConditions(), "another member's run ending leaves it")
-	s.Require().NoError(dndevents.RunEndTopic.On(w.bus).Publish(context.Background(), dndevents.RunEndEvent{SubjectID: "B"}))
-	s.Empty(w.sheets[1].GetConditions(), "the holder's run ending ends it")
-	s.False(s.checkAdvantage(w, skills.Persuasion, "Well fed"))
-}
-
-// EVERY ABILITY, BY ITS LONG NAME, REACHES THE ENGINE'S FACT: an author
-// writes "charisma" and the guard compares the canonical id the check and the
-// save carry, so the advantage lands on that ability's check and save and on
-// no other ability's.
-func (s *statusSuite) TestEachAbilityByNameGuardsItsOwnRolls() {
-	ids := map[string]abilities.Ability{
-		"strength": abilities.STR, "dexterity": abilities.DEX, "constitution": abilities.CON,
-		"intelligence": abilities.INT, "wisdom": abilities.WIS, "charisma": abilities.CHA,
-	}
-	for name, id := range ids {
-		s.Run(name, func() {
-			doc := `{"name":"Sharp","changes":[{"advantage":"checks","when":{"ability":"` + name + `"}},` +
-				`{"advantage":"saves","when":{"ability":"` + name + `"}}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
-			compiled, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "sharp", Status: json.RawMessage(doc)})
-			s.Require().NoError(err)
-			w := s.world()
-			s.give(w, compiled)
-			for _, other := range ids {
-				s.Equal(other == id, s.abilityCheck(w, other, "Sharp"), "%s check under a %s status", other, name)
-				s.Equal(other == id, s.save(w, other, "Sharp"), "%s save under a %s status", other, name)
-			}
-		})
-	}
-}
-
-// abilityCheck reports whether a bare-ability check by B carries the status.
-func (s *statusSuite) abilityCheck(w *world, ability abilities.Ability, name string) bool {
-	ctx := context.Background()
-	e := &dndevents.AbilityCheckChainEvent{CheckerID: "B", Ability: ability, DC: 10}
-	c, err := dndevents.AbilityCheckChain.On(w.bus).PublishWithChain(ctx, e, events.NewStagedChain[*dndevents.AbilityCheckChainEvent](combat.ModifierStages))
-	s.Require().NoError(err)
-	out, err := c.Execute(ctx, e)
-	s.Require().NoError(err)
-	for _, source := range out.AdvantageSources {
-		if strings.Contains(source.Name, name) {
-			return true
-		}
-	}
-	return false
-}
-
-// save reports whether a saving throw by B carries the status.
-func (s *statusSuite) save(w *world, ability abilities.Ability, name string) bool {
-	ctx := context.Background()
-	e := &dndevents.SavingThrowChainEvent{SaverID: "B", Ability: ability, DC: 10}
-	c, err := dndevents.SavingThrowChain.On(w.bus).PublishWithChain(ctx, e, events.NewStagedChain[*dndevents.SavingThrowChainEvent](combat.ModifierStages))
-	s.Require().NoError(err)
-	out, err := c.Execute(ctx, e)
-	s.Require().NoError(err)
-	for _, source := range out.AdvantageSources {
-		if strings.Contains(source.Name, name) {
-			return true
-		}
-	}
-	return false
-}
 
 // documents is one authored status per word and value in the table, so every
 // word Compile accepts is exercised.
@@ -274,26 +105,6 @@ func documents(words []status.Word) map[string]string {
 	}
 	out["two rules, two whens"] = base(`{"advantage":"attacks against you","when":{"ability":"dexterity","attack":"melee"}},{"resistance":["fire","cold"]}`, `{"ends_on":"rest"},{"ends_on":"next turn"}`, again)
 	return out
-}
-
-// EVERY WORD AND VALUE COMPILES, and the library it produces is accepted by
-// the conditions package and can be given to a holder.
-func (s *statusSuite) TestEveryWordAndValueCompilesAndRuns() {
-	for name, doc := range documents(status.AllWords(&status.WordsInput{}).Words) {
-		if name == "again again=stacks" || name == "again again=one applies" {
-			// The conditions library cannot carry them (Compile refuses them
-			// as a gap); the statuses path's own suite compiles and runs them
-			// (TestEachAnswerIsItsLeafAgain, compile_status_words_test.go).
-			continue
-		}
-		s.Run(name, func() {
-			compiled, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "test", Status: json.RawMessage(doc)})
-			s.Require().NoError(err, doc)
-			_, err = conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: compiled.Library})
-			s.Require().NoError(err)
-			s.give(s.world(), compiled)
-		})
-	}
 }
 
 // THE TABLE AND THE COMPILER AGREE: every word in the table appears in a
@@ -419,7 +230,7 @@ func (s *statusSuite) numberEdges(w status.Word) {
 		return s.withChange(change)
 	}
 	compiles := func(n int) bool {
-		_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "t", Status: json.RawMessage(doc(n))})
+		_, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "t", Status: json.RawMessage(doc(n))})
 		return err == nil
 	}
 	s.True(compiles(w.Bounds.Min), "%s min", w.Word)
@@ -455,7 +266,7 @@ func (s *statusSuite) whenWords(words []status.Word, w status.Word) {
 				continue
 			}
 			doc := s.withChange(fmt.Sprintf(`{%s,"when":{"%s":%q}}`, v.change, when.Word, when.Values[0].Word))
-			_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "t", Status: json.RawMessage(doc)})
+			_, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "t", Status: json.RawMessage(doc)})
 			s.Equal(slices.Contains(v.allow, when.Word), err == nil, "%s: when %s", v.change, when.Word)
 		}
 	}
@@ -496,7 +307,7 @@ func (s *statusSuite) TestRefusalsNameThePathAndTheWords() {
 	} {
 		s.Run(name, func() {
 			s.refused(tc.doc, tc.says)
-			_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(tc.doc)})
+			_, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(tc.doc)})
 			var refusal *status.Refusal
 			s.Require().ErrorAs(err, &refusal)
 			s.Equal(tc.path, refusal.Path)
@@ -553,7 +364,7 @@ func (s *statusSuite) TestEveryNumberIsBounded() {
 	for path, tc := range numbers {
 		for _, v := range tc.bounds {
 			s.Run(path+"="+v+" is allowed", func() {
-				_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(tc.doc(v))})
+				_, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(tc.doc(v))})
 				s.Require().NoError(err)
 			})
 		}
@@ -561,27 +372,6 @@ func (s *statusSuite) TestEveryNumberIsBounded() {
 			s.Run(path+"="+v+" is refused", func() { s.refused(tc.doc(v), path+": "+tc.refusal) })
 		}
 	}
-}
-
-// EACH WHEN_GIVEN WORD COMES BACK AS ITS OWN KIND: the act's kind is the word
-// the author wrote. Catches a second word mapped to heal (or any act's kind
-// fixed rather than read from the word matched).
-func (s *statusSuite) TestEachWhenGivenWordIsItsOwnKind() {
-	found := 0
-	for _, w := range status.AllWords(&status.WordsInput{}).Words {
-		if w.Place != status.PlaceWhenGiven {
-			continue
-		}
-		found++
-		entries, want := whenGivenExample(w)
-		doc := strings.Replace(cook, `"again":"refused"`, `"again":"refused","when_given":[`+entries+`]`, 1)
-		out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(doc)})
-		s.Require().NoError(err, w.Word)
-		s.Equal(want, out.WhenGiven)
-		s.True(slices.ContainsFunc(out.WhenGiven, func(a status.WhenGivenAct) bool { return string(a.Kind) == w.Word }), "%s comes back as its own kind", w.Word)
-	}
-	s.Positive(found, "the table has a when_given word")
-	s.Equal(status.WhenGivenKind("heal"), status.WhenGivenHeal)
 }
 
 // textExamples is the text each text word is shown with.
@@ -613,7 +403,7 @@ func (s *statusSuite) withChange(change string) string {
 
 // refused asserts Compile refuses doc, wrapping ErrBadStatus and saying says.
 func (s *statusSuite) refused(doc, says string) {
-	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(doc)})
+	out, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(doc)})
 	s.Require().ErrorIs(err, status.ErrBadStatus, doc)
 	s.Nil(out)
 	s.Contains(err.Error(), says)
@@ -625,25 +415,6 @@ func (s *statusSuite) given(entries string) string {
 }
 
 const guardsList = `"fade_out",{"words":"The guards march you to the cells."},{"rounds":5},{"relocate":"region-cells"},"fade_in"`
-
-// THE WHOLE LIST COMES BACK IN THE ORDER WRITTEN: five acts, each with what it
-// carries, and a library that is the same bytes as the status without them.
-// Catches acts sorted by word, a text dropped, and a when_given that leaks into
-// the library.
-func (s *statusSuite) TestWhenGivenComesBackInTheOrderWritten() {
-	with, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(s.given(guardsList))})
-	s.Require().NoError(err)
-	s.Equal([]status.WhenGivenAct{
-		{Kind: status.WhenGivenFadeOut},
-		{Kind: status.WhenGivenWords, Text: "The guards march you to the cells."},
-		{Kind: status.WhenGivenRounds, Amount: 5},
-		{Kind: status.WhenGivenRelocate, Text: "region-cells"},
-		{Kind: status.WhenGivenFadeIn},
-	}, with.WhenGiven)
-	without, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(cook)})
-	s.Require().NoError(err)
-	s.Equal(string(without.Library), string(with.Library), "when_given acts are not effect parts")
-}
 
 // EACH WORD STANDS WHERE IT IS ALLOWED: rounds, relocate and heal need no
 // fade, a fade pair needs nothing between, and two fades one after the other
@@ -659,7 +430,7 @@ func (s *statusSuite) TestWhenGivenWordsStandWhereTheyAreAllowed() {
 		"words in each of two":    `"fade_out",{"words":"a"},"fade_in",{"rounds":1},"fade_out",{"words":"b"},"fade_in"`,
 	} {
 		s.Run(name, func() {
-			_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(s.given(entries))})
+			_, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(s.given(entries))})
 			s.NoError(err)
 		})
 	}
@@ -678,7 +449,7 @@ func (s *statusSuite) TestTheFadesKeepTheirOrder() {
 		s.Run(name, func() {
 			doc := s.given(tc.entries)
 			s.refused(doc, tc.says)
-			_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(doc)})
+			_, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(doc)})
 			var refusal *status.Refusal
 			s.Require().ErrorAs(err, &refusal)
 			s.Equal(tc.path, refusal.Path)
@@ -712,7 +483,7 @@ func (s *statusSuite) TestAWhenGivenEntryIsReadStrictly() {
 		s.Run(name, func() {
 			doc := s.given(tc.entries)
 			s.refused(doc, tc.says)
-			_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(doc)})
+			_, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "well-fed", Status: json.RawMessage(doc)})
 			var refusal *status.Refusal
 			s.Require().ErrorAs(err, &refusal)
 			s.Equal(tc.path, refusal.Path)
@@ -753,42 +524,7 @@ func (s *statusSuite) TestTheTableTellsAFormTheNewWhenGivenWords() {
 const (
 	// march is a status that does only what it does when given.
 	march = `{"name":"Marched to the cells","when_given":[` + guardsList + `]}`
-	// castleFeastedLibrary is the castle's Feasted library, byte for byte, as
-	// it is compiled before a status could hold nothing.
-	castleFeastedLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"feasted":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"ends-0","part":"ends-0"}],"name":"Feasted"}},"parts":{"change-0":{"amount":{"fixed":2},"kind":"hit_point_maximum"},"ends-0":{"kind":"end_on","params":{"beat":"run_end","reason":"run_ended"}}}}`
 )
-
-// A STATUS MAY BE ONLY WHAT IT DOES WHEN GIVEN: the march compiles to its five
-// acts in order and no library, and says it holds nothing. Catches a
-// compiler that still wants changes, a library built from nothing, and a
-// HoldsNothing that stays false.
-func (s *statusSuite) TestAStatusWithNoChangesHoldsNothing() {
-	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "marched-to-the-cells", Status: json.RawMessage(march)})
-	s.Require().NoError(err)
-	s.True(out.HoldsNothing)
-	s.Empty(out.Library)
-	s.Empty(out.DefinitionID)
-	s.Equal("Marched to the cells", out.Name)
-	s.Equal([]status.WhenGivenAct{
-		{Kind: status.WhenGivenFadeOut},
-		{Kind: status.WhenGivenWords, Text: "The guards march you to the cells."},
-		{Kind: status.WhenGivenRounds, Amount: 5},
-		{Kind: status.WhenGivenRelocate, Text: "region-cells"},
-		{Kind: status.WhenGivenFadeIn},
-	}, out.WhenGiven)
-}
-
-// A STATUS WITH CHANGES IS AS IT WAS: the castle's Feasted holds something, and
-// its library, definition id and acts are what they were. Catches a change to
-// what a status with changes compiles to.
-func (s *statusSuite) TestAStatusWithChangesIsAsItWas() {
-	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "feasted", Status: json.RawMessage(castleFeasted)})
-	s.Require().NoError(err)
-	s.False(out.HoldsNothing)
-	s.Equal("feasted", out.DefinitionID)
-	s.Equal([]status.WhenGivenAct{{Kind: status.WhenGivenHeal, Amount: 2}}, out.WhenGiven)
-	s.Equal(castleFeastedLibrary, string(out.Library))
-}
 
 // THE REFUSALS OF A STATUS WITH NO CHANGES, each at the word it is about, in
 // order; and changes: [] beside a when_given is still a status with changes.
@@ -804,14 +540,14 @@ func (s *statusSuite) TestAStatusWithNoChangesIsRefusedWhereItWritesWhatItCannot
 	} {
 		s.Run(name, func() {
 			s.refused(tc.doc, tc.says)
-			_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "m", Status: json.RawMessage(tc.doc)})
+			_, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "m", Status: json.RawMessage(tc.doc)})
 			var refusal *status.Refusal
 			s.Require().ErrorAs(err, &refusal)
 			s.Equal(tc.path, refusal.Path)
 		})
 	}
 	s.Run("given with an until", func() {
-		_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "m", Status: json.RawMessage(march), Until: &status.Until{Rounds: 3}})
+		_, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "m", Status: json.RawMessage(march), Until: &status.Until{Rounds: 3}})
 		s.Require().ErrorIs(err, status.ErrBadStatus)
 		s.Contains(err.Error(), "until: a status with no changes holds nothing, so it has no time to last")
 		var refusal *status.Refusal
@@ -824,7 +560,7 @@ func (s *statusSuite) TestAStatusWithNoChangesIsRefusedWhereItWritesWhatItCannot
 func (s *statusSuite) TestAStatusThatHoldsNothingKeepsTheFadesInOrder() {
 	doc := `{"name":"M","when_given":["fade_out",{"rounds":2}]}`
 	s.refused(doc, "when_given[0]: fade_out is never followed by fade_in, and the screen would stay black")
-	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "m", Status: json.RawMessage(doc)})
+	_, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "m", Status: json.RawMessage(doc)})
 	var refusal *status.Refusal
 	s.Require().ErrorAs(err, &refusal)
 	s.Equal("when_given[0]", refusal.Path)

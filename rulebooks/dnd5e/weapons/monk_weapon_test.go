@@ -8,8 +8,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -26,17 +24,5 @@ func (s *MonkWeaponSuite) TestTheMonkWeapons() {
 		weapons.UnarmedStrike: false, "no-such-weapon": false,
 	} {
 		s.Equal(want, weapons.IsMonkWeapon(id), id)
-	}
-}
-
-// The rule gives the old predicate's answer for every weapon this package
-// knows, the unarmed strike aside, which Martial Arts covers and which is not
-// a weapon.
-func (s *MonkWeaponSuite) TestItAgreesWithTheOldPredicateForEveryWeapon() {
-	for id := range weapons.All {
-		if id == weapons.UnarmedStrike {
-			continue
-		}
-		s.Equal(conditions.IsMartialArtsWeapon(refs.Weapons.ByID(string(id))), weapons.IsMonkWeapon(id), id)
 	}
 }

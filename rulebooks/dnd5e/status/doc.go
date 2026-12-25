@@ -130,5 +130,13 @@
 // [Game.Unknown] keeps an id that is nobody's loud. A site's blocks are
 // checked together by [CheckAuthored].
 //
+// The conditions library is gone, and Compile and CompileOutput with it:
+// every line above that names Compile, CompileOutput.HoldsNothing or
+// CompileOutput.Again, or says the word compiler targets the conditions
+// library, is superseded. [CompileStatus] is the one compiler of an
+// author's words; it reads the same [CompileInput] and refuses with the
+// same words. The stories under testdata/stories went with the old story
+// bench; the statuses tell them again in compile_status_stories_test.go.
+//
 // [kept-status run record]: https://github.com/KirkDiggler/rpg-toolkit/blob/main/rulebooks/dnd5e/knowledge/runs/2026-12-10-a-status-can-be-kept-up-by-its-giver.md
 package status

@@ -249,7 +249,6 @@ func (s *DraftStatusesSuite) TestNoCharacterIsCreatedHoldingAConditionBlob() {
 		s.Run(name, func() {
 			char := s.finalize(sheet.draft)
 			s.Empty(mustToData(s.T(), char).Conditions, "created")
-			s.Empty(char.GetConditions(), "created")
 			s.NotEmpty(char.Statuses(), "created holding statuses")
 
 			char.experience = ExperienceThresholdForLevel(MaxCharacterLevel)
@@ -263,7 +262,6 @@ func (s *DraftStatusesSuite) TestNoCharacterIsCreatedHoldingAConditionBlob() {
 			_, err := char.Advance(s.ctx, input)
 			s.Require().NoError(err)
 			s.Empty(mustToData(s.T(), char).Conditions, "advanced")
-			s.Empty(char.GetConditions(), "advanced")
 		})
 	}
 }

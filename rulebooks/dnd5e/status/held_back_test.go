@@ -15,39 +15,6 @@ import (
 // (rpg-project#1697): a caller that does not say it works below the line gets
 // only the words and values released to sites.
 
-const heldBackSentence = `status: not a status this engine can run: %s: "%s" is built in the rules and not yet released to sites`
-
-// heldBackCases is the turn-form controls: a status
-// that writes it, where, and what it compiles to below the line.
-func (s *statusSuite) heldBackCases() []struct {
-	name, id, doc, path, word, library string
-	until                              *status.Until
-} {
-	return []struct {
-		name, id, doc, path, word, library string
-		until                              *status.Until
-	}{
-		{"ends_after_given.turns", "drunk", drunkAfterCoffeeOnlyDoc, "maintenance[0].ends_after_given.turns", "turns", drunkAfterCoffeeOnlyLibrary, nil},
-		{"turns_halve_when_given", "drunk", drunkHalvesDoc, "maintenance[1].turns_halve_when_given", "turns_halve_when_given", drunkHalvesLibrary, &status.Until{Turns: turns(8)}},
-	}
-}
-
-// 1. EACH HELD-BACK WORD, WRITTEN BELOW THE LINE, IS WHAT IT WAS; WRITTEN ABOVE
-// IT, IT IS REFUSED BY ITS SENTENCE.
-func (s *statusSuite) TestEachHeldBackWordIsRefusedByDefaultAndCompilesBelowTheLine() {
-	for _, tc := range s.heldBackCases() {
-		s.Run(tc.name, func() {
-			below, err := status.Compile(&status.CompileInput{ID: tc.id, Status: json.RawMessage(tc.doc), Until: tc.until, AllowUnreleased: true})
-			s.Require().NoError(err, "below the line it compiles")
-			s.Equal(tc.library, string(below.Library))
-
-			_, err = status.Compile(&status.CompileInput{ID: tc.id, Status: json.RawMessage(tc.doc), Until: tc.until})
-			s.Require().ErrorIs(err, status.ErrBadStatus)
-			s.Equal(strings.Replace(strings.Replace(heldBackSentence, "%s", tc.path, 1), "%s", tc.word, 1), err.Error())
-		})
-	}
-}
-
 // Saying a status follows the same line.
 func (s *statusSuite) TestSayingAHeldBackWordFollowsTheSameLine() {
 	below, err := status.Say(&status.SayInput{ID: "drunk", Status: json.RawMessage(drunkHalvesDoc), AllowUnreleased: true})
@@ -57,27 +24,6 @@ func (s *statusSuite) TestSayingAHeldBackWordFollowsTheSameLine() {
 	_, err = status.Say(&status.SayInput{ID: "drunk", Status: json.RawMessage(drunkHalvesDoc)})
 	s.Require().ErrorIs(err, status.ErrBadStatus)
 	s.Equal(`status: not a status this engine can run: maintenance[1].turns_halve_when_given: "turns_halve_when_given" is built in the rules and not yet released to sites`, err.Error())
-}
-
-// 2. A STATUS THAT WRITES NO HELD-BACK WORD COMPILES THE SAME EITHER WAY.
-func (s *statusSuite) TestAStatusInReleasedWordsCompilesTheSameWithTheFlagSetOrNot() {
-	for name, doc := range map[string]string{
-		"drunk (rest)": drunkPlainDoc, "dazed without damaged": dazedPlainDoc, "cook": cook, "held (move)": s.cannotDoc(`["move"]`),
-		"held fast": heldFastDoc,
-	} {
-		s.Run(name, func() {
-			above, err := status.Compile(&status.CompileInput{ID: "t", Status: json.RawMessage(doc)})
-			s.Require().NoError(err)
-			below, err := status.Compile(&status.CompileInput{ID: "t", Status: json.RawMessage(doc), AllowUnreleased: true})
-			s.Require().NoError(err)
-			s.NotEmpty(above.Library, "it compiled to something")
-			s.Equal(string(above.Library), string(below.Library))
-		})
-	}
-	// The giver's numbers are fields a caller sets, not words a site writes: not gated.
-	out, err := status.Compile(&status.CompileInput{ID: "held-fast", Status: json.RawMessage(heldFastDoc), Until: &status.Until{Turns: turns(3), Save: &status.UntilSave{Ability: "constitution", DC: 13}}})
-	s.Require().NoError(err)
-	s.Contains(string(out.Library), `"save":{"kind":"end_on_save"`)
 }
 
 // 3. WORDS() IS EXACTLY THE CHECKED-IN TABLE of released words, as JSON.

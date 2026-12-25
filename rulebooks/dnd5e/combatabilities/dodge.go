@@ -12,7 +12,6 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
@@ -105,28 +104,6 @@ func (d *Dodge) ActivateGiving(ctx context.Context, owner core.Entity, input Com
 	}
 
 	return given(d), nil
-}
-
-// DodgingIdentity is the input the Dodge ability made the Dodging condition
-// with, for the member who dodges and the id of the Dodge ability used: a
-// record kept by itself on that member, at the member's own address source
-// (the member is the source of its own dodging, so a member holds one
-// Dodging at one address), under the ability's id as its application (the
-// use that gave it), with the Dodge ability used by that member as its
-// origin. The ability gives the dodging status now and makes no condition;
-// this stays for the condition's legacy givers and fixtures outside the
-// root module.
-func DodgingIdentity(memberID, abilityID string) *conditions.CreateFromRefInput {
-	config, err := json.Marshal(conditions.LinkedConditionConfig{
-		Role: conditions.LinkedSelfKept, AddressSourceID: memberID, ApplicationID: abilityID,
-	})
-	if err != nil {
-		panic(err) // a fixed struct of strings always marshals
-	}
-	return &conditions.CreateFromRefInput{
-		Ref: refs.Conditions.Dodging().String(), MemberID: memberID, Config: config,
-		Origin: &dnd5eEvents.ConditionOrigin{Ref: *refs.CombatAbilities.Dodge(), EntityID: memberID},
-	}
 }
 
 // ToJSON converts the Dodge ability to JSON for persistence
