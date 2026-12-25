@@ -129,6 +129,7 @@ func newDisSceneConfigured(t *testing.T, driver session.TurnDriver, hook func(*s
 	})
 	require.NoError(t, err)
 	allOnStatuses(s.chars, sessions, s.run)
+	require.True(t, heldOf(t, s.mgr, s.run, "alice").Statuses, "precondition: alice is read from her statuses")
 	return s
 }
 

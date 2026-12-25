@@ -219,7 +219,7 @@ func aTwoPlayerFightAt(
 	t.Helper()
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
 	chars := newFakeCharacters(alice, bob)
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions,
 		Encounters: encounters, Characters: chars,
 	})
@@ -238,6 +238,8 @@ func aTwoPlayerFightAt(
 		},
 	}
 	launchScene(t, mgr, sc)
+	lookAgainOnStatuses(t, mgr, chars, sessions, "sess")
+	require.True(t, heldOf(t, mgr, "sess", alice.ID).Statuses, "precondition: %s is read from their statuses", alice.ID)
 
 	return mgr, chars
 }

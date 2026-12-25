@@ -375,7 +375,7 @@ func (s *CheckpointFenceSuite) fight(rolls ...int) *session.Manager {
 	// One die per member of the bubble, each a 1 (a legal d20 face; every
 	// member moves up by the same 1, so the order is what it was with 0s).
 	roller := &sequenceDice{rolls: append([]int{1, 1}, rolls...)}
-	mgr, err := session.NewManager(&session.Config{
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: roller, TurnDriver: session.Pass{},
@@ -390,6 +390,10 @@ func (s *CheckpointFenceSuite) fight(rolls ...int) *session.Manager {
 	s.Require().NoError(err)
 	s.Require().NotEmpty(launched.Formed, "the launch forms the fight")
 	roller.next = initiativeRolls
+	// As aFight leaves its fight: every sheet on statuses, looked at again.
+	allOnStatuses(s.store.chars, s.store.sessions, testSession)
+	_, err = mgr.Recheck(context.Background(), &session.RecheckInput{Session: testSession, Members: []string{"alice", "skeleton"}})
+	s.Require().NoError(err)
 	return mgr
 }
 

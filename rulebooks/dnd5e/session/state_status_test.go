@@ -157,6 +157,7 @@ func (s *stateStatusBase) hostWith(party []string, edits []edit) *session.Manage
 	_, err = mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: party})
 	s.Require().NoError(err, "the site launches")
 	allOnStatuses(s.characters, s.sessions, "sess")
+	s.Require().True(heldOf(s.T(), mgr, "sess", party[0]).Statuses, "precondition: %s is read from their statuses", party[0])
 	return mgr
 }
 

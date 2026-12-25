@@ -5,6 +5,7 @@ package session_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -60,7 +61,8 @@ func TestChangedMartialArtsEligibilityMakesTheBonusSelectorStale(t *testing.T) {
 		t, affordOffHandFight(t, mgr).Declarations, session.SlotBonus,
 	)
 
-	characters.byID["alice"].Conditions = nil
+	characters.byID["alice"].Statuses = slices.DeleteFunc(characters.byID["alice"].Statuses,
+		func(d status.Data) bool { return d.ID == refs.Conditions.MartialArts().ID })
 	_, err = mgr.Attack(context.Background(), &session.AttackInput{
 		Session: "sess", Attacker: "alice", Target: "skeleton", DeclarationID: bonus.ID,
 	})

@@ -222,5 +222,30 @@ func TestQualifyingMissAddsBonusAttackDeclaration(t *testing.T) {
 	require.True(t, bonus.Available)
 	require.Equal(t, "dnd5e:weapons:scimitar", bonus.Attack.Ref)
 	require.NotEqual(t, main.ID, bonus.ID)
-	require.Equal(t, main.Candidates, bonus.Candidates)
+	// The same targets, each as available; what the skeleton holds answers
+	// each weapon's own damage, so its held rows name piercing and slashing.
+	require.Equal(t, candidateTargets(main.Candidates), candidateTargets(bonus.Candidates))
+	require.Contains(t, heldWhys(main.Candidates), `type is "piercing", not bludgeoning`)
+	require.Contains(t, heldWhys(bonus.Candidates), `type is "slashing", not bludgeoning`)
+}
+
+// candidateTargets is each candidate with what its target rows answer left
+// out: who it is, whether it is offered, and why not.
+func candidateTargets(candidates []session.TargetCandidate) []session.TargetCandidate {
+	out := make([]session.TargetCandidate, 0, len(candidates))
+	for _, c := range candidates {
+		out = append(out, session.TargetCandidate{Member: c.Member, Available: c.Available, Why: c.Why, Approach: c.Approach})
+	}
+	return out
+}
+
+// heldWhys is every reason a held status row on the candidates gives.
+func heldWhys(candidates []session.TargetCandidate) []string {
+	var out []string
+	for _, c := range candidates {
+		for _, row := range c.HeldStatusRows {
+			out = append(out, row.Why)
+		}
+	}
+	return out
 }

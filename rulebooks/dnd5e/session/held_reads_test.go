@@ -150,6 +150,26 @@ func allOnStatuses(chars *fakeCharacters, sessions *fakeSessions, run string) {
 	}
 }
 
+// lookAgainOnStatuses is [allOnStatuses] followed by a re-look at every
+// member of run, so each sighting is of the sheets as stripped: launch
+// seated the free reactions as conditions and every watcher's testimony of
+// a creature was taken of them, which keeps an attack's preview on the
+// conditions path until somebody looks again.
+func lookAgainOnStatuses(t testing.TB, mgr *session.Manager, chars *fakeCharacters, sessions *fakeSessions, run string) {
+	t.Helper()
+	allOnStatuses(chars, sessions, run)
+	members := make([]string, 0, len(chars.byID))
+	for id := range chars.byID {
+		members = append(members, id)
+	}
+	for _, npc := range sessions.byID[run].NPCs {
+		members = append(members, npc.ID)
+	}
+	slices.Sort(members)
+	_, err := mgr.Recheck(context.Background(), &session.RecheckInput{Session: run, Members: members})
+	require.NoError(t, err, "a re-look at everyone after the sheets are stripped")
+}
+
 func holdNoConditions(chars *fakeCharacters, sessions *fakeSessions, run string) {
 	for _, sheet := range chars.byID {
 		sheet.Conditions = nil
