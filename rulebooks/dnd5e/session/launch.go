@@ -221,13 +221,7 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		if err := m.refuseSeatedElsewhere(ctx, in.Session, id); err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
-		record, err := held.load(ctx, sheets, "party member", id)
-		if err != nil {
-			return nil, fmt.Errorf("launch: %w", err)
-		}
-		// A THING CARRIED IN BRINGS ITS STATUS to the world's list, before
-		// the verb's game is first built.
-		if err := m.gatherWorld(ctx, worldID, worldEntriesOfSheet(record)); err != nil {
+		if _, err := held.load(ctx, sheets, "party member", id); err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
 	}

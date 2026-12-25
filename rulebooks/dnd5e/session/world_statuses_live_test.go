@@ -223,33 +223,31 @@ func TestAGoblinHoldingAThingsStatusLoads(t *testing.T) {
 	require.Len(t, held(s.stored("alice"), "bulls-cloak"), 1, "the goblin answers")
 }
 
-// TestATwoThingsOfOneNameWithDifferentRulesCannotShareARun: bob carries a
-// tonic from a run whose Bull's strength works otherwise (dexterity, not
-// strength); he is refused when he joins alice's run, in words naming the
-// thing and the status, and nothing of his is written.
-func TestATwoThingsOfOneNameWithDifferentRulesCannotShareARun(t *testing.T) {
-	other := launchWorldScene(t, []string{"when: { ability: strength }", "when: { ability: dexterity }"},
-		fighter("bob", 40))
-	other.givenBy("bob", "give-tonic")
-	carried := other.stored("bob")
-	require.Len(t, held(carried, "bulls-tonic"), 1)
-
+// TestASiteWritingAWorldsStatusOtherwiseIsRefusedAtLaunch: a thing carries
+// no words of its status (it names it by id), so the one way two blocks of
+// one name meet is a site launched into a world whose list has that name
+// written otherwise. A site whose Bull's strength works otherwise
+// (dexterity, not strength) is refused at its launch into alice's world by
+// the world's check, in words naming where it writes it, and the world's
+// list is as it was.
+func TestASiteWritingAWorldsStatusOtherwiseIsRefusedAtLaunch(t *testing.T) {
 	s := launchWorldScene(t, nil, fighter("alice", 40))
-	require.NoError(t, s.chars.SaveCharacter(context.Background(), carried))
-	_, err := s.mgr.Join(context.Background(), &session.JoinInput{Session: s.run, Member: "bob", Position: hexCell(-4, 12)})
+	before, err := session.RunWorldStatuses(s.sess).GetWorldStatuses(context.Background(), s.run)
+	require.NoError(t, err)
+	require.Contains(t, before, worldBulls, "positive first: alice's world lists Bull's strength")
 
-	require.ErrorIs(t, err, session.ErrWorldStatusClash)
-	var clash *session.WorldStatusClashError
-	require.ErrorAs(t, err, &clash)
-	require.Equal(t, `Bull's tonic gives "bulls-strength", and this world already has a status of that name that works `+
-		`otherwise; it cannot be brought here`, clash.Error())
-	t.Logf("join refused with: %v", err)
-	before, getErr := session.RunWorldStatuses(other.sess).GetWorldStatuses(context.Background(), other.run)
-	require.NoError(t, getErr)
-	after, getErr := session.RunWorldStatuses(s.sess).GetWorldStatuses(context.Background(), s.run)
-	require.NoError(t, getErr)
-	require.NotEqual(t, string(before[worldBulls]), string(after[worldBulls]), "precondition: the two are written otherwise")
-	require.Len(t, after, 1, "the run's world is as it was")
+	other := worldSite(t, []string{"when: { ability: strength }", "when: { ability: dexterity }"})
+	require.NoError(t, s.chars.SaveCharacter(context.Background(), fighter("bob", 40)))
+	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+		Session: "sess-other", DungeonKey: "status-site", Dungeon: &other, Party: []string{"bob"}, World: s.run,
+	})
+
+	require.ErrorIs(t, err, session.ErrUnknownContent)
+	require.ErrorContains(t, err, `status "bulls-strength" at statuses.bulls-strength: `+
+		`status "bulls-strength" is written otherwise on the world's list`, "naming where the site writes it")
+	after, err := session.RunWorldStatuses(s.sess).GetWorldStatuses(context.Background(), s.run)
+	require.NoError(t, err)
+	require.Equal(t, before, after, "the world's list is as it was")
 	s.givenBy("alice", "give-tonic")
 	s.activate("alice", s.rowsNamed("alice", tonicRow)[0].ID)
 	require.Equal(t, []string{worldBulls}, s.heldIDs("alice"), "and alice plays on")

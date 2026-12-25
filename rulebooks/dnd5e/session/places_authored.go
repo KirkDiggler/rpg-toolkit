@@ -145,21 +145,23 @@ func (m *Manager) giveLaunchPlaces(ctx context.Context, scope *writeScope, place
 	return nil
 }
 
-// closePlace takes an authored place down: every status it holds is ended
-// through the courier ([resolution.ClosePlace], [resolution.ReasonClosed]),
-// landed, and then the encounter closes it, telling who stood in it. What
-// the place gave its occupants ends as its own words say. A place not
-// standing is an answer, not an error.
+// closePlace takes an authored place down for why: every status it holds
+// is ended through the courier ([resolution.ClosePlace]), landed, and then
+// the encounter closes it, telling who stood in it. why is
+// [resolution.PlaceClosedByRow] for a row's or a state's `close_place`
+// (told "closed") or [resolution.PlaceCountRanOut] for the place's own
+// count (told "expired"). What the place gave its occupants ends as its own
+// words say. A place not standing is an answer, not an error.
 //
 // Errors: the courier's refusal; a landing or an encounter refusal.
-func (m *Manager) closePlace(ctx context.Context, scope *writeScope, id string) error {
+func (m *Manager) closePlace(ctx context.Context, scope *writeScope, id string, why resolution.PlaceClosure) error {
 	for _, held := range slices.Clone(scope.data.Places[id]) {
 		in, err := m.placeInteraction(ctx, scope, id)
 		if err != nil {
 			return fmt.Errorf("close place %q: %w", id, err)
 		}
 		out, err := resolution.ClosePlace(ctx, &resolution.ClosePlaceInput{
-			Interaction: in, Address: status.AddressOf(id, held),
+			Interaction: in, Address: status.AddressOf(id, held), Why: why,
 		})
 		if err != nil {
 			return fmt.Errorf("close place %q: %w", id, translateResolution(err))
@@ -169,7 +171,11 @@ func (m *Manager) closePlace(ctx context.Context, scope *writeScope, id string) 
 			return fmt.Errorf("close place %q: %w", id, err)
 		}
 	}
-	return endPlace(scope, id, string(resolution.ReasonClosed))
+	reason := string(resolution.ReasonClosed)
+	if why == resolution.PlaceCountRanOut {
+		reason = string(status.ReasonExpired)
+	}
+	return endPlace(scope, id, reason)
 }
 
 // endPlace closes an authored place's standing on the encounter, told with
@@ -200,7 +206,7 @@ func (m *Manager) landPlaceChanges(ctx context.Context, scope *writeScope, chang
 		if change.Open {
 			err = m.openPlace(ctx, scope, change.Place)
 		} else {
-			err = m.closePlace(ctx, scope, change.Place)
+			err = m.closePlace(ctx, scope, change.Place, resolution.PlaceClosedByRow)
 		}
 		if err != nil {
 			return err

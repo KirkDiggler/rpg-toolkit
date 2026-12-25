@@ -112,19 +112,13 @@ var selectorMechanicalFields = []string{
 	"actions.Definition.Cast",
 	"actions.Definition.Cost",
 	"actions.Definition.Effect",
-	// Condition is the named status the ability puts on its user (Rage's
-	// raging): what the ability does, so selector identity, as Healing is.
-	"actions.EffectProfile.Condition",
 	"actions.EffectProfile.Healing",
 	// Status is a status the ability gives its user: what the ability does,
-	// so selector identity. Its block (Defined) is the status's whole
-	// definition as the site wrote it, and which status and for how long are
-	// what a held selector names, so ID, Defined and Rounds are mechanical
-	// too; the words a status shows when it is given are part of that block
-	// and change the identity of the row they are written on.
+	// so selector identity. Which status (by id, the world's words) and for
+	// how long are what a held selector names, so ID and Rounds are
+	// mechanical too.
 	"actions.EffectProfile.Status",
 	"actions.EffectProfile.To",
-	"actions.StatusGiving.Defined",
 	"actions.StatusGiving.ID",
 	"actions.StatusGiving.Rounds",
 	"actions.StatusGiving.With",

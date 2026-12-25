@@ -997,13 +997,11 @@ func thingStatusGrant(member encounter.MemberID, id string, rounds int) encounte
 // here: the resolution refuses a held status in its own sentence, and nothing
 // is charged. One whose status starts over is asked room as at a first giving.
 //
-// A GIVING BY ID WITH NO DEFINITION names a status the GAME has: a
-// rulebook status (rage's `raging`), which has no author's block to ask
-// about and is accepted as it is, or a world's entry, the form a site takes
-// once the world's list owns the block, asked of the game like a line's. A
-// status the game does not have is refused by name ([refuseUnknownGiving]).
-// It asks the game, not the rulebook alone, or a world-by-id giving would
-// be refused (rpg-project#1932).
+// A thing's giving names a status the GAME has, by id: a rulebook status
+// (rage's `raging`), accepted as it is, or a world's entry, asked of the
+// game like a line's. A status the game does not have is refused by name
+// ([refuseUnknownGiving]). It asks the game, not the rulebook alone, or a
+// world-by-id giving would be refused (rpg-project#1932).
 func (m *Manager) refuseThingStatusAhead(
 	ctx context.Context, scope *writeScope, roster []encounter.Member, member encounter.MemberID, giving *combatActions.StatusGiving,
 	held []status.Data, from status.Origin,
@@ -1011,17 +1009,15 @@ func (m *Manager) refuseThingStatusAhead(
 	if err := refuseSecondGivingAhead(scope, held, giving.ID); err != nil {
 		return err
 	}
-	if len(giving.Defined) == 0 {
-		game, err := scope.game()
-		if err != nil {
-			return err
-		}
-		if err := refuseUnknownGiving(game, giving.ID); err != nil {
-			return err
-		}
-		if isRulebookStatus(giving.ID) {
-			return nil
-		}
+	game, err := scope.game()
+	if err != nil {
+		return err
+	}
+	if err := refuseUnknownGiving(game, giving.ID); err != nil {
+		return err
+	}
+	if isRulebookStatus(giving.ID) {
+		return nil
 	}
 	g := thingStatusGrant(member, giving.ID, giving.Rounds)
 	asked, refusal, err := m.askStatus(ctx, scope, string(member), roster, g, statusFromThing, from)
@@ -1438,6 +1434,14 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 	}
 	out.Refusals = append(out.Refusals, placed...)
 	out.Coins = siteCoinRefusals(in.Dungeon)
+	// An item's `give` names a status of the game by id: the item is
+	// compiled against the game the site plays in, so one naming a status
+	// it cannot give is refused at its path. A game that cannot be joined
+	// is refused above; its items compile against none.
+	itemGame, err := placesGame(in.Dungeon, in.World)
+	if err != nil {
+		itemGame = nil
+	}
 	items := siteItemGrants(in.Dungeon)
 	ids := make([]string, 0, len(items))
 	for id := range items {
@@ -1452,7 +1456,7 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 			}
 			continue
 		}
-		if _, err := magicitems.Compile(&magicitems.CompileInput{ID: id, Authored: grant.Item}); err != nil {
+		if _, err := magicitems.Compile(&magicitems.CompileInput{ID: id, Authored: grant.Item, Statuses: itemGame}); err != nil {
 			out.Items = append(out.Items, ItemRefusal{ItemID: id, Path: "customItems." + id, Message: err.Error()})
 		}
 	}

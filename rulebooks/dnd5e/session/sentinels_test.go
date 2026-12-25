@@ -360,7 +360,6 @@ var sessionSentinels = map[string]error{
 	"ErrBadLevelRequest":          session.ErrBadLevelRequest,
 	"ErrCannotAdvance":            session.ErrCannotAdvance,
 	"ErrSavedByOlderVersion":      session.ErrSavedByOlderVersion,
-	"ErrWorldStatusClash":         session.ErrWorldStatusClash,
 }
 
 // TestExportedSentinelAllowListIsComplete makes sessionSentinels an actual

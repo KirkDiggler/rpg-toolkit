@@ -49,7 +49,7 @@ type creatureGiving struct {
 
 // creatureGivings is every status the site gives a creature, once per id and
 // path, rows first in id order, then table games, then things in item order.
-func creatureGivings(dungeon *dungeonspec.Compiled) []creatureGiving {
+func creatureGivings(dungeon *dungeonspec.Compiled, game *status.Game) []creatureGiving {
 	var out []creatureGiving
 	grants := siteStatusGrants(dungeon)
 	for _, id := range sortedGrantIDs(grants) {
@@ -70,7 +70,7 @@ func creatureGivings(dungeon *dungeonspec.Compiled) []creatureGiving {
 		if _, rulebook := grant.Ref(); rulebook {
 			continue
 		}
-		compiled, err := magicitems.Compile(&magicitems.CompileInput{ID: item, Authored: grant.Item})
+		compiled, err := magicitems.Compile(&magicitems.CompileInput{ID: item, Authored: grant.Item, Statuses: game})
 		if err != nil {
 			continue // the item check refuses it ([CheckContent]).
 		}
@@ -121,7 +121,7 @@ func placeRefusals(dungeon *dungeonspec.Compiled, world map[string]json.RawMessa
 					"away or acts on who stands in it (occupants, obscures)", place.ID, place.Holds)})
 		}
 	}
-	for _, given := range creatureGivings(dungeon) {
+	for _, given := range creatureGivings(dungeon, game) {
 		if !game.Has(given.id) {
 			continue // an unknown giving is refused where it is written.
 		}

@@ -77,7 +77,7 @@ func TestDeliverTakenRefusesWhatTheRulesRefuse(t *testing.T) {
 	sheet := &character.Data{ID: "alice"}
 	bad := encounter.ItemGrant{ID: "lieutenants-cloak", Name: "Lieutenant's cloak",
 		Item: json.RawMessage(`{"name":"Lieutenant's cloak","slot":"cape","lets":[{"use":"second wind","with":{"level":1}}]}`)}
-	err := deliverTaken("sess", "castle", "v1", "guard", sheet, []encounter.TakenItem{{Member: "alice", Grant: bad}})
+	err := deliverTaken("sess", "castle", "v1", "guard", sheet, []encounter.TakenItem{{Member: "alice", Grant: bad}}, nil)
 	require.ErrorIs(t, err, ErrUnknownContent)
 	require.Contains(t, err.Error(), "lieutenants-cloak")
 	require.Empty(t, sheet.Inventory)
@@ -148,7 +148,7 @@ func TestDeliverTakenPicksTheIDByTheWord(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sheet := &character.Data{ID: "alice"}
-			require.NoError(t, deliverTaken("sess", "castle", "v1", "guard", sheet, []encounter.TakenItem{block(tc.word)}))
+			require.NoError(t, deliverTaken("sess", "castle", "v1", "guard", sheet, []encounter.TakenItem{block(tc.word)}, nil))
 			require.Len(t, sheet.Inventory, 1)
 			require.NotNil(t, sheet.Inventory[0].Authored)
 			require.Equal(t, tc.want, sheet.Inventory[0].Authored.ID)

@@ -326,9 +326,9 @@ func TestTheTonicsStatusEndsAtARest(t *testing.T) {
 }
 
 // Test 8. Carried: the tonic is given on the first site and not used; a new
-// run on a second site that declares no status, with the same characters; the
-// tonic is used there and its status is held and gives advantage at that
-// site's door.
+// run IN THE SAME WORLD on a second site that declares no status, with the
+// same characters; the tonic names its status by id, the world's list holds
+// it, and it is used there, held, and gives advantage at that site's door.
 func TestATonicIsCarriedToASiteThatDeclaresNoStatusAndWorksThere(t *testing.T) {
 	s := newStatusScene(t, session.Pass{}, nil, fighter("alice", 40), fighter("bob", 40))
 	s.givenBy("alice", "give-tonic")
@@ -346,11 +346,11 @@ func TestATonicIsCarriedToASiteThatDeclaresNoStatusAndWorksThere(t *testing.T) {
 	require.NoError(t, err)
 	s.run = "sess2"
 	_, err = s.mgr.Launch(ctx, &session.LaunchInput{
-		Session: s.run, DungeonKey: "carried-site", Dungeon: &second, Party: []string{"alice", "bob"},
+		Session: s.run, DungeonKey: "carried-site", Dungeon: &second, Party: []string{"alice", "bob"}, World: "sess",
 	})
 	require.NoError(t, err)
 	rows := s.rowsNamed("alice", tonicRow)
-	require.Len(t, rows, 1, "the tonic's row is offered in the second run")
+	require.Len(t, rows, 1, "the tonic's row is offered in the second run of the world")
 
 	s.activate("alice", rows[0].ID)
 
@@ -359,6 +359,34 @@ func TestATonicIsCarriedToASiteThatDeclaresNoStatusAndWorksThere(t *testing.T) {
 	rolled, kept := rolledD20(t, s.doorRoll("alice"))
 	require.Equal(t, []int{4, 17}, rolled, "two d20s at the second site's door")
 	require.Equal(t, []int{17}, kept)
+}
+
+// Test 8b. Carried into a world whose list lacks its status: the tonic names
+// a status this world does not have, so it has nothing to give there; its
+// row is shown unavailable, saying so.
+func TestATonicCarriedIntoAWorldWithoutItsStatusHasNothingToGive(t *testing.T) {
+	s := newStatusScene(t, session.Pass{}, nil, fighter("alice", 40), fighter("bob", 40))
+	s.givenBy("alice", "give-tonic")
+	require.Len(t, s.rowsNamed("alice", tonicRow), 1, "positive first: offered in the world that lists it")
+	raw, err := os.ReadFile(carriedSitePath)
+	require.NoError(t, err)
+	second, err := dungeonspec.Load(raw)
+	require.NoError(t, err)
+	ctx := context.Background()
+	_, err = s.mgr.End(ctx, &session.EndInput{Session: s.run, Ending: session.EndingWithdrawn})
+	require.NoError(t, err)
+	s.run = "sess2"
+	_, err = s.mgr.Launch(ctx, &session.LaunchInput{
+		Session: s.run, DungeonKey: "carried-site", Dungeon: &second, Party: []string{"alice", "bob"},
+	})
+	require.NoError(t, err, "carrying it is no refusal")
+	require.Len(t, held(s.stored("alice"), "bulls-tonic"), 1, "she still carries it")
+	rows := s.rowsNamed("alice", "Bull's tonic · Bull's tonic")
+	require.Len(t, rows, 1, "the tonic's row is shown, under the thing's own name")
+	require.False(t, rows[0].Available, "and is not offered")
+	require.NotNil(t, rows[0].Why)
+	require.Contains(t, rows[0].Why.Text, `no status called "bulls-strength" on the world's list`, "naming why")
+
 }
 
 // swing is the member's swing at the target through the Attack door, which
@@ -457,4 +485,35 @@ func TestASiteWhoseThingNamesAStatusTheCompilerRefusesDoesNotLoad(t *testing.T) 
 	require.ErrorIs(t, err, session.ErrUnknownContent)
 	require.Contains(t, err.Error(), "statuses.ox-strength", "the sentence names where the site lists the status the thing gives")
 	require.Contains(t, err.Error(), "brawn", "and the rules' word for what is wrong")
+}
+
+// A SECOND THING GIVING A WORLD STATUS ALREADY HELD (rpg-project#1932): alice
+// holds the world's Bull's strength from her tonic; her quick tonic gives the
+// same status. Her sheet reads, and its row is described from the world's
+// status: refused again, the row says she already holds it; one whose
+// status stacks is offered. Catches the description falling back to the
+// rulebook's game, where the world's status is missing and the row fails.
+func TestASecondThingGivingAWorldStatusAlreadyHeldIsDescribed(t *testing.T) {
+	for _, tc := range []struct {
+		again     string
+		available bool
+	}{{"refused", false}, {"stacks", true}} {
+		t.Run(tc.again, func(t *testing.T) {
+			s := newStatusScene(t, session.Pass{}, []string{"again: refused", "again: " + tc.again},
+				fighter("alice", 40), fighter("bob", 40))
+			s.givenBy("alice", "give-quick-tonic", "give-tonic")
+			s.activate("alice", s.rowsNamed("alice", tonicRow)[0].ID)
+			require.Equal(t, 1, s.holds("alice", bullsName), "she holds the world's status")
+			read := heldOf(t, s.mgr, s.run, "alice")
+			require.Equal(t, 1, titled(read.Rows, bullsName), "her sheet reads it from the world's list")
+
+			rows := s.rowsNamed("alice", quickTonicRow)
+			require.Len(t, rows, 1, "the quick tonic's row is described from the world's status")
+			require.Equal(t, tc.available, rows[0].Available)
+			if !tc.available {
+				require.NotNil(t, rows[0].Why)
+				require.Equal(t, "already holding "+bullsName, rows[0].Why.Text)
+			}
+		})
+	}
 }

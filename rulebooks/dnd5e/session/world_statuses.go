@@ -10,13 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"slices"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -36,10 +30,10 @@ import (
 // [WorldStatusRepository] once per verb, and hands the author's words to the
 // root as [status.GameInput].World. It compiles nothing and decides nothing.
 //
-// A THING'S STATUS IS THE WORLD'S. A thing that gives a status the author
-// wrote ([combatActions.StatusGiving.Defined]) gives the world's entry by
-// its own id, so its holder reads it from the world's list, whoever holds
-// the thing now.
+// A THING'S STATUS IS THE WORLD'S. A thing gives a status by id
+// ([combatActions.StatusGiving].ID) and carries none of its words, so its
+// holder reads it from the world's list, whoever holds the thing now; in a
+// world whose list lacks it, the thing has nothing to give.
 //
 // A HELD WORLD STATUS WHOSE ENTRY IS GONE, CHANGED OR BROKEN loads inert
 // in the root ([status.InertOf]): it does nothing, its holder and everyone
@@ -59,36 +53,12 @@ type WorldStatusRepository interface {
 	GetWorldStatuses(ctx context.Context, world string) (map[string]json.RawMessage, error)
 }
 
-// ErrWorldStatusClash is a thing brought into a run whose status is written
-// otherwise than the status of that name already in the run's world list
-// (the interim list, [RunWorldStatuses]). Its sentence names the thing and
-// the status.
-var ErrWorldStatusClash = errors.New("a thing's status is written otherwise than the one of that name in this world")
-
-// WorldStatusClashError is [ErrWorldStatusClash]'s detail: the thing and
-// its status, as a player reads them.
-type WorldStatusClashError struct {
-	// Thing is the clashing thing's name, as the player reads it.
-	Thing string
-	// Status is the status's id as the thing names it.
-	Status string
-}
-
-// Error is the sentence a player is shown.
-func (e *WorldStatusClashError) Error() string {
-	return fmt.Sprintf("%s gives %q, and this world already has a status of that name that works otherwise; "+
-		"it cannot be brought here", e.Thing, e.Status)
-}
-
-// Unwrap exposes the sentinel.
-func (e *WorldStatusClashError) Unwrap() error { return ErrWorldStatusClash }
-
-// worldEntry is one author's block found in a thing: the status's world id,
-// its words, and the thing it was found in (for a clash's sentence).
+// worldEntry is one author's block a site lists: the status's world id,
+// its words, and where it is written (for a clash's sentence).
 type worldEntry struct {
 	id    string
 	words json.RawMessage
-	thing string
+	where string
 }
 
 // worldGatherer is the interim list's own door ([RunWorldStatuses]): it
@@ -97,7 +67,9 @@ type worldEntry struct {
 type worldGatherer interface {
 	// gatherWorldStatuses adds found to world's list. An entry whose id the
 	// list has with other words refuses the whole gathering, naming it
-	// ([WorldStatusClashError]); nothing is written then.
+	// ([ErrUnknownContent]); nothing is written then. Launch's world check
+	// ([status.CheckAuthored]) refuses such a site first, so this is the
+	// list's own guard.
 	gatherWorldStatuses(ctx context.Context, world string, found []worldEntry) error
 }
 
@@ -111,73 +83,12 @@ func (m *Manager) gatherWorld(ctx context.Context, world string, found []worldEn
 	return gatherer.gatherWorldStatuses(ctx, world, found)
 }
 
-// siteItemsAuthored is every status block the site's custom items give, in
-// item id order, each at `items.<item>`: the site's things are the world's.
-// An item that does not compile gives none here; the content check refuses
-// it, naming it ([CheckContent]).
-func siteItemsAuthored(dungeon *dungeonspec.Compiled) []status.Authored {
-	items := siteItemGrants(dungeon)
-	var out []status.Authored
-	for _, id := range slices.Sorted(maps.Keys(items)) {
-		grant := items[id]
-		if _, rulebook := grant.Ref(); rulebook {
-			continue
-		}
-		compiled, err := magicitems.Compile(&magicitems.CompileInput{ID: id, Authored: grant.Item})
-		if err != nil {
-			continue
-		}
-		for _, entry := range worldEntriesOf(compiled.Description) {
-			out = append(out, status.Authored{ID: entry.id, Status: entry.words, At: "items." + id})
-		}
-	}
-	return out
-}
-
 // worldEntriesOfAuthored is authored as the interim list gathers it: each
 // block under its own id, the place it is written naming it in a clash.
 func worldEntriesOfAuthored(authored []status.Authored) []worldEntry {
 	out := make([]worldEntry, 0, len(authored))
 	for _, a := range authored {
-		out = append(out, worldEntry{id: a.ID, words: bytes.Clone(a.Status), thing: a.At})
-	}
-	return out
-}
-
-// worldEntriesOfSheet is every author's block the things on a character's
-// sheet give: a thing carried in from another run brings its status.
-func worldEntriesOfSheet(sheet *character.Data) []worldEntry {
-	if sheet == nil {
-		return nil
-	}
-	var out []worldEntry
-	for _, row := range sheet.Inventory {
-		if row.Authored != nil {
-			out = append(out, worldEntriesOf(row.Authored.Description)...)
-		}
-	}
-	return out
-}
-
-// worldEntriesOf is every author's block a thing's grants give, in grant
-// name order. A grant whose values cannot be read gives none here: the
-// sheet's own load refuses it.
-func worldEntriesOf(description magicitems.Description) []worldEntry {
-	statusAbility := *refs.Actions.Status()
-	var out []worldEntry
-	for _, name := range slices.Sorted(maps.Keys(description.Grants)) {
-		grant := description.Grants[name]
-		if grant.Ability != statusAbility {
-			continue
-		}
-		var params features.StatusParameters
-		if err := json.Unmarshal(grant.Parameters, &params); err != nil {
-			continue
-		}
-		if params.ID == "" || len(bytes.TrimSpace(params.Defined)) == 0 {
-			continue
-		}
-		out = append(out, worldEntry{id: params.ID, words: bytes.Clone(params.Defined), thing: description.Name})
+		out = append(out, worldEntry{id: a.ID, words: bytes.Clone(a.Status), where: a.At})
 	}
 	return out
 }
@@ -186,20 +97,17 @@ func worldEntriesOf(description magicitems.Description) []worldEntry {
 // the host has a world list of its own: it is kept in the host's session
 // repository under a key of its own ([runWorldStatusesKey]), never inside a
 // session's [SessionData], and it GATHERS the author's blocks the session
-// finds in play: every status block the site writes (a line's, a state's,
-// a table game's, a custom item's, [siteAuthored]), at Launch, and every
-// status the things on a joining character's sheet give, at Launch and at
-// Join. Each is kept under its own id. A launch with no world id plays in
+// finds in play: every status the site lists ([siteAuthored]), at Launch.
+// Each is kept under its own id. A launch with no world id plays in
 // a world of its own, keyed by the session's id ([LaunchInput.World]); it
 // is also the list a host with none of its own is given
 // ([Config.WorldStatuses]).
 //
-// What it falls short of: a list gathered per run does not hear an author's
-// edit to a site's thing until a run is launched afresh; two things of one
-// status id with different blocks cannot share a run, the second refused
-// where it is brought in ([WorldStatusClashError]); and a status whose
-// thing never enters a run (held from an earlier one) is not on that run's
-// list.
+// What it falls short of: a list gathered per launch does not hear an
+// author's edit to a site's status until a run is launched afresh; a site
+// writing a status of an id the world has with other words is refused at
+// launch, by the world's check; and a thing carried into a world whose
+// sites never listed its status has nothing to give there.
 //
 // A host's real list replaces it by one line of configuration; nothing else
 // in the toolkit changes.
@@ -236,7 +144,7 @@ func (r runWorldStatuses) GetWorldStatuses(ctx context.Context, world string) (m
 
 // gatherWorldStatuses adds found to the list of world and saves it when it
 // grew. The same words under an id the list has are kept once; other words
-// refuse the gathering, naming the thing.
+// refuse the gathering, naming where they are written.
 func (r runWorldStatuses) gatherWorldStatuses(ctx context.Context, world string, found []worldEntry) error {
 	list, err := r.GetWorldStatuses(ctx, world)
 	if err != nil {
@@ -247,7 +155,8 @@ func (r runWorldStatuses) gatherWorldStatuses(ctx context.Context, world string,
 		words := compactWords(entry.words)
 		if kept, ok := list[entry.id]; ok {
 			if !bytes.Equal(compactWords(kept), words) {
-				return &WorldStatusClashError{Thing: entry.thing, Status: entry.id}
+				return fmt.Errorf("%w: status %q at %s is written otherwise on the world's list",
+					ErrUnknownContent, entry.id, entry.where)
 			}
 			continue
 		}

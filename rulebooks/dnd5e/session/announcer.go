@@ -143,7 +143,7 @@ func restOf(hearings []hearing) []encounter.Boundary {
 // to hear makes no call. paused is whether the hearing stopped on an offer.
 func (a announcerSeam) hear(ctx context.Context, enc *encounter.Encounter, h hearing, rest []encounter.Boundary) (bool, error) {
 	for _, place := range h.places {
-		if err := a.m.closePlace(ctx, a.scope, place); err != nil {
+		if err := a.m.closePlace(ctx, a.scope, place, resolution.PlaceCountRanOut); err != nil {
 			return false, fmt.Errorf("announce: %w", err)
 		}
 	}

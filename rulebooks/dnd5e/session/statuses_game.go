@@ -110,8 +110,8 @@ func (s *writeScope) forgetGame() {
 
 // siteAuthored is every status block the site writes, each where it is
 // written: a status the site lists, once, at `statuses.<id>`
-// ([dungeonspec.Compiled].Statuses: what a line, a state, a table game or a
-// place names by id), and a custom item's at `items.<item>`. These are the
+// ([dungeonspec.Compiled].Statuses: what a line, a state, a table game, a
+// place or a custom item names by id). These are the
 // world's ([status.CheckAuthored] checks them together; [RunWorldStatuses]
 // gathers them), each under its own id; the run saves none of them.
 func siteAuthored(dungeon *dungeonspec.Compiled) []status.Authored {
@@ -122,7 +122,6 @@ func siteAuthored(dungeon *dungeonspec.Compiled) []status.Authored {
 	for _, id := range slices.Sorted(maps.Keys(dungeon.Statuses)) {
 		out = append(out, status.Authored{ID: id, Status: dungeon.Statuses[id], At: "statuses." + id})
 	}
-	out = append(out, siteItemsAuthored(dungeon)...)
 	return out
 }
 

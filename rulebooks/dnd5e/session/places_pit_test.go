@@ -56,10 +56,11 @@ const (
 	startingHP = 28
 )
 
-// pitPlaces is the site's places, the pit on cells.
-func pitPlaces(cells string) string {
+// pitPlaces is the site's places, the pit on cells, with more of the pit's
+// words (", until: ...") after its own.
+func pitPlaces(cells, more string) string {
 	return pitStatus + "\nplaces:\n" +
-		"  - { id: pit, name: Pit, cells: [" + cells + "], holds: burning, opens: launch }\n" +
+		"  - { id: pit, name: Pit, cells: [" + cells + "], holds: burning, opens: launch" + more + " }\n" +
 		"  - { id: smoke, name: Smoke, cells: [{ r: 8, q: [[0, 1]] }], holds: fog_cloud, opens: named }\n" +
 		"\nroom:\n"
 }
@@ -67,13 +68,18 @@ func pitPlaces(cells string) string {
 // launch launches the pit site with the pit on cells, the guards hostile or
 // not, and the dice rolling rolls (then ones).
 func (s *BurningPitSuite) launch(cells string, hostile bool, rolls ...int) {
+	s.launchPit(cells, "", hostile, rolls...)
+}
+
+// launchPit is [BurningPitSuite.launch] with more of the pit's words.
+func (s *BurningPitSuite) launchPit(cells, more string, hostile bool, rolls ...int) {
 	t := s.T()
 	s.scene = &giveScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &giveDice{rolls: rolls}}
 	s.scene.chars = newFakeCharacters(talkingFighter("alice"), talkingFighter("bob"))
 	s.scene.repo = &giveSaves{fakeCharacters: s.scene.chars}
 	s.stream = &fakeStream{}
 	s.restart()
-	text := givenSiteText(t, "\nroom:\n", pitPlaces(cells),
+	text := givenSiteText(t, "\nroom:\n", pitPlaces(cells, more),
 		"          - id: search\n", pitLever,
 		"      - id: hand-key\n", pitDouse)
 	if hostile {
@@ -285,4 +291,46 @@ func (s *BurningPitSuite) TestThePitBreaksAHerosConcentrationOutsideAFight() {
 	}
 	s.True(checked, "her concentration check is told")
 	s.True(ended, "and its end")
+}
+
+// removedFrom is the reasons alice is told the pit's status came off the
+// member, in order.
+func (s *BurningPitSuite) removedFrom(member string) []string {
+	s.T().Helper()
+	var out []string
+	for _, a := range s.stream.published {
+		if a.Recipient != "alice" {
+			continue
+		}
+		raw, err := json.Marshal(a.Body)
+		s.Require().NoError(err)
+		var body struct {
+			Party     struct{ ID string }
+			Change    string
+			Condition *struct{ Ref, Reason string }
+		}
+		s.Require().NoError(json.Unmarshal(raw, &body))
+		if body.Change == "condition_removed" && body.Party.ID == member && body.Condition != nil &&
+			body.Condition.Ref == status.RefOf("burning").String() {
+			out = append(out, body.Condition.Reason)
+		}
+	}
+	return out
+}
+
+// Catches a place closed for the wrong reason: a row's `close_place` is
+// told "closed" ([resolution.PlaceClosedByRow]), the place's own count
+// running out is told "expired" ([resolution.PlaceCountRanOut]), to who
+// stood in it.
+func (s *BurningPitSuite) TestAPitIsToldClosedByARowAndExpiredByItsCount() {
+	s.launch(pitUnderTheSeats, false)
+	s.Require().NoError(s.scene.say("alice", "guard-1", "douse"))
+	s.Equal([]string{"closed"}, s.removedFrom("alice"), "a row's close is told closed")
+	s.NotContains(s.areas(), "Pit")
+
+	s.launchPit(pitUnderTheSeats, ", until: { rounds: 1 }", false)
+	s.Empty(s.removedFrom("alice"), "positive first: standing, nothing ended")
+	s.wait()
+	s.NotContains(s.areas(), "Pit", "one round on, its count ran out")
+	s.Equal([]string{"expired"}, s.removedFrom("alice"), "and it is told expired")
 }

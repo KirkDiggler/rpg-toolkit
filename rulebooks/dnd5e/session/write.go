@@ -266,12 +266,6 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 	if err != nil {
 		return nil, fmt.Errorf("join: %w", err)
 	}
-	// A THING CARRIED IN BRINGS ITS STATUS to the world's list
-	// ([RunWorldStatuses]); one whose status this world has written
-	// otherwise refuses the join, before anything is written.
-	if err := m.gatherWorld(ctx, scope.data.World, worldEntriesOfSheet(record)); err != nil {
-		return nil, fmt.Errorf("join: %w", err)
-	}
 	scope.forgetGame()
 	if !everAdmitted[in.Member] {
 		if record, err = m.restOnFirstAdmission(ctx, scope, record); err != nil {
