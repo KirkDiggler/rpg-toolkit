@@ -2233,6 +2233,14 @@ const (
 	// Held; you cannot move." — naming what holds them. The verb refuses it
 	// as [ErrCannotMove].
 	ShortfallHeld ShortfallReason = "held"
+
+	// ShortfallNotInThisWorld is a thing's row whose status this world does
+	// not have (rpg-project#1932): a thing names its status by id and the
+	// world's list owns it, so a thing carried into a world whose list lacks
+	// it has nothing to give there. [Shortfall.Status] names the status's
+	// id, and a client words the row itself ("this does nothing here"); Text
+	// keeps the rules' sentence. Echoing the row is [ErrStaleDeclaration].
+	ShortfallNotInThisWorld ShortfallReason = "not_in_this_world"
 )
 
 // Currency names which of a turn's budgets a NO_BUDGET shortfall ran out
@@ -2296,6 +2304,10 @@ type Shortfall struct {
 	// Left is how much is left. Meaningful for NoBudget; zero otherwise —
 	// and a real zero, which is the usual case.
 	Left int `json:"left,omitempty"`
+
+	// Status is the status's id, set for NotInThisWorld: the status the
+	// thing names and this world's list lacks. Empty for every other reason.
+	Status string `json:"status,omitempty"`
 
 	// Text is the refusal in the SDK's own words — "action: 1 needed, 0
 	// left", "movement: 20 ft needed, 15 ft left", "not your turn", "no

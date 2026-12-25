@@ -363,7 +363,8 @@ func TestATonicIsCarriedToASiteThatDeclaresNoStatusAndWorksThere(t *testing.T) {
 
 // Test 8b. Carried into a world whose list lacks its status: the tonic names
 // a status this world does not have, so it has nothing to give there; its
-// row is shown unavailable, saying so.
+// row is shown unavailable with [session.ShortfallNotInThisWorld], naming the
+// status.
 func TestATonicCarriedIntoAWorldWithoutItsStatusHasNothingToGive(t *testing.T) {
 	s := newStatusScene(t, session.Pass{}, nil, fighter("alice", 40), fighter("bob", 40))
 	s.givenBy("alice", "give-tonic")
@@ -385,7 +386,9 @@ func TestATonicCarriedIntoAWorldWithoutItsStatusHasNothingToGive(t *testing.T) {
 	require.Len(t, rows, 1, "the tonic's row is shown, under the thing's own name")
 	require.False(t, rows[0].Available, "and is not offered")
 	require.NotNil(t, rows[0].Why)
-	require.Contains(t, rows[0].Why.Text, `no status called "bulls-strength" on the world's list`, "naming why")
+	require.Equal(t, session.ShortfallNotInThisWorld, rows[0].Why.Reason, "a reason of its own, which a client words")
+	require.Equal(t, "bulls-strength", rows[0].Why.Status, "naming the status this world lacks")
+	require.Contains(t, rows[0].Why.Text, `no status called "bulls-strength" on the world's list`, "the rules' words stay")
 
 }
 
@@ -513,6 +516,8 @@ func TestASecondThingGivingAWorldStatusAlreadyHeldIsDescribed(t *testing.T) {
 			if !tc.available {
 				require.NotNil(t, rows[0].Why)
 				require.Equal(t, "already holding "+bullsName, rows[0].Why.Text)
+				require.Equal(t, session.ShortfallUnavailable, rows[0].Why.Reason, "a held status is no missing one")
+				require.Empty(t, rows[0].Why.Status)
 			}
 		})
 	}

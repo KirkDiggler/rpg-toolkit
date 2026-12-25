@@ -5,6 +5,8 @@ package session
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 
@@ -100,6 +102,13 @@ func (m *Manager) buildActivationOffers(
 		var refusedTargets map[string]*CannotActivateError
 		if !ability.CanUse {
 			why := activationWhy(ability, slot, economy)
+			// A THING WHOSE STATUS THIS WORLD LACKS says so in a reason of
+			// its own, naming the status, so a client words it without
+			// reading Text: the rules keep the error that says so
+			// ([status.ErrNotInGame]).
+			if errors.Is(ability.Err, status.ErrNotInGame) {
+				why = Shortfall{Reason: ShortfallNotInThisWorld, Status: givenStatusOf(sheet, ability), Text: ability.Reason}
+			}
 			if why.Reason == ShortfallUnavailable {
 				// A HELD STATUS REFUSES, IT IS NEVER STALE. The row stays listed
 				// with the rules' words, and Activate answers it with them.
@@ -536,4 +545,29 @@ func refusedTargetsOf(candidates []targetPreflight) map[string]*CannotActivateEr
 		out[c.member] = c.refused
 	}
 	return out
+}
+
+// givenStatusOf is the id of the status a thing's row gives, read from the
+// grant's own parameters ([features.StatusParameters]) on the item the row
+// names ([character.AbilityGiver]); empty for a row no thing gives, or a
+// grant that names none.
+func givenStatusOf(sheet *character.Character, ability character.AvailableAbility) string {
+	if ability.Giver == nil {
+		return ""
+	}
+	for _, item := range sheet.Items() {
+		if item.ID != ability.Giver.ItemID {
+			continue
+		}
+		grant, ok := item.Description.Grants[ability.Giver.Grant]
+		if !ok {
+			return ""
+		}
+		var params features.StatusParameters
+		if err := json.Unmarshal(grant.Parameters, &params); err != nil {
+			return ""
+		}
+		return params.ID
+	}
+	return ""
 }
