@@ -64,7 +64,7 @@ func (c *Character) GrantedAbility(in *GrantedAbilityInput) (*GrantedAbilityOutp
 	if err != nil {
 		return nil, err
 	}
-	if err := features.RefuseHeldStatus(&features.RefuseHeldStatusInput{Definition: definition, Holder: c}); err != nil {
+	if err := features.RefuseHeldStatus(&features.RefuseHeldStatusInput{Definition: definition, Holder: c, Game: c.gameOfStatuses()}); err != nil {
 		return nil, err
 	}
 	return &GrantedAbilityOutput{Definition: definition}, nil
@@ -208,7 +208,7 @@ func (c *Character) grantedEntry(item magicitems.Data, grantName string) Availab
 		entry.ResourceMax = item.Description.Pools[grant.Pool].Maximum
 	}
 	if canUse {
-		if err := features.RefuseHeldStatus(&features.RefuseHeldStatusInput{Definition: definition, Holder: c}); err != nil {
+		if err := features.RefuseHeldStatus(&features.RefuseHeldStatusInput{Definition: definition, Holder: c, Game: c.gameOfStatuses()}); err != nil {
 			canUse = false
 			reason = err.Error()
 		}

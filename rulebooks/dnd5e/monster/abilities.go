@@ -97,7 +97,7 @@ func AbilitiesOf(in *AbilitiesOfInput) (*AbilitiesOfOutput, error) {
 
 		refused := ""
 		if err := features.RefuseHeldStatuses(&features.RefuseHeldStatusesInput{
-			Definition: definition, Statuses: sheet.Statuses,
+			Definition: definition, Statuses: sheet.Statuses, Game: sheet.statusGame,
 		}); err != nil {
 			refused = err.Error()
 		}
