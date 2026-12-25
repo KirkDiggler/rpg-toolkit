@@ -416,24 +416,19 @@ func (s *CastSuite) TestFogBlocksSightIntoOutOfAndAcrossOnStatuses() {
 	})
 }
 
-// armorBeyondGap names why the armor's beyond-60-feet case is skipped: the
-// scene asks a fight to form at launch, and the armor, blind beyond its 60
-// feet of blindsight, never perceives the cleric 70 feet off, so none forms
-// (cast_test.go's build: "standing in plain sight must start a fight"). The
-// frame no longer refuses the armor's two immunities: the inside case runs.
-const armorBeyondGap = "the armor, blind beyond 60 feet, never perceives the cleric 70 feet off, so the scene's " +
-	"fight never forms and the cloud cannot be cast in it"
-
 // TestTheAnimatedArmorSeesThroughTheCloudInsideItsBlindsightOnStatuses:
 // the animated armor holds blindsight that is blind beyond 60 feet (a
 // sense is a held status), which perceives through every veil within its
 // feet. Inside 60 feet, a cloud over the armor hides it from the cleric,
-// yet the armor still sees her; beyond 60 feet, with the cloud between
-// them, it sees nothing of her.
+// yet the armor still sees her. Beyond 60 feet its blindsight does not
+// reach: it perceives nothing of her, and the cloud veils it from her as it
+// would anyone. The armor 70 feet off starts no fight, so a skeleton that
+// sees her (the watcher, 15 feet off) starts it.
 func (s *CastSuite) TestTheAnimatedArmorSeesThroughTheCloudInsideItsBlindsightOnStatuses() {
 	s.Run("inside 60 feet", func() {
 		s.liveFromLaunch()
 		s.foeRef = refs.Monsters.AnimatedArmor().String()
+		s.watcherCells = 0
 		s.scene(s.tempestSheet(), 6)
 		s.Require().True(s.sees("skeleton", "cleric"), "control: the armor perceives her 30 feet off")
 		s.fogAt(spatial.Position{X: 7, Y: 1})
@@ -441,12 +436,15 @@ func (s *CastSuite) TestTheAnimatedArmorSeesThroughTheCloudInsideItsBlindsightOn
 		s.True(s.sees("skeleton", "cleric"), "the armor perceives her through the cloud")
 	})
 	s.Run("beyond 60 feet", func() {
-		s.T().Skip(armorBeyondGap)
 		s.liveFromLaunch()
 		s.foeRef = refs.Monsters.AnimatedArmor().String()
+		s.watcherCells = 3
 		s.scene(s.tempestSheet(), 14)
-		s.fogAt(spatial.Position{X: 8, Y: 1})
-		s.False(s.sees("skeleton", "cleric"), "70 feet off, through the cloud, the armor perceives nothing of her")
+		s.Require().True(s.sees("cleric", "skeleton"), "control: she sees the armor 70 feet off before the cloud")
+		s.Require().False(s.sees("skeleton", "cleric"), "control: 70 feet off is beyond its blindsight")
+		s.fogAt(spatial.Position{X: 12, Y: 1})
+		s.False(s.sees("cleric", "skeleton"), "the cloud veils the armor from her, as it would anyone")
+		s.False(s.sees("skeleton", "cleric"), "and the armor perceives nothing of her through it")
 	})
 }
 

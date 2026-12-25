@@ -69,6 +69,11 @@ type CastSuite struct {
 	// ("concentration_broken"). Empty is the legacy path's "area ended".
 	// Each test starts with it empty.
 	areaEnd string
+	// watcherCells, when positive, places a second skeleton ("watcher")
+	// that many cells from the caster, so the fight forms by its sight
+	// when the scene's foe does not perceive the party (the animated armor
+	// beyond its blindsight). Each test starts with it zero.
+	watcherCells int
 }
 
 func TestCastSuite(t *testing.T) {
@@ -76,7 +81,9 @@ func TestCastSuite(t *testing.T) {
 }
 
 // SetupTest starts each test with statuses not live.
-func (s *CastSuite) SetupTest() { s.statusesLive, s.foeRef, s.areaEnd = false, "", "" }
+func (s *CastSuite) SetupTest() {
+	s.statusesLive, s.foeRef, s.areaEnd, s.watcherCells = false, "", "", 0
+}
 
 // castingBard is levelOneBard with cantrips written onto the sheet — the sheet
 // a finalized draft produces, written directly so this suite does not depend on
@@ -171,6 +178,9 @@ func (s *CastSuite) build(
 	// caster leads whatever its allies' and the skeleton's Dexterity add
 	// (rpg-project#990).
 	asked := []string{bard.ID, "skeleton"}
+	if s.watcherCells > 0 {
+		asked = append(asked, "watcher")
+	}
 	for _, ally := range allies {
 		asked = append(asked, ally.ID)
 	}
@@ -212,16 +222,18 @@ func (s *CastSuite) build(
 		foe = s.foeRef
 	}
 	ctx := context.Background()
+	monsters := []dungeonspec.MonsterPlacement{monsterAt("skeleton", foe, 1+cells, 1)}
+	if s.watcherCells > 0 {
+		monsters = append(monsters, monsterAt("watcher", refs.Monsters.Skeleton().String(), 1+s.watcherCells, 1))
+	}
 	launched := launchScene(s.T(), mgr, scene{
 		Field: encounter.FieldInput{
 			Canvas:  pointyCanvas(),
 			Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 40, 8)},
 			Props:   props,
 		},
-		Party: party,
-		Monsters: []dungeonspec.MonsterPlacement{
-			monsterAt("skeleton", foe, 1+cells, 1),
-		},
+		Party:    party,
+		Monsters: monsters,
 	})
 	s.Require().NotEmpty(launched.Formed, "standing in plain sight must start a fight")
 	if s.statusesLive {
