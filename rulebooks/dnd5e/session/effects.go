@@ -46,6 +46,11 @@ const (
 	// LaterChoice means the effect is offered later — Bardic Inspiration after
 	// the roll — and is never shown as already added.
 	LaterChoice EffectParticipation = "later_choice"
+	// ParticipationUnknown means what the effect does, and so whether it
+	// joins now or later, is not known: the row is for a status that cannot
+	// be read (its state is [EffectDepends]). A client shows the status and
+	// claims neither that it adds now nor that it is offered later.
+	ParticipationUnknown EffectParticipation = "unknown"
 )
 
 // attachEffectsInput is what [attachEffects] reads: the encounter the actor
@@ -206,7 +211,7 @@ func statusPreviewRowsOf(rows []status.Row) ([]StatusPreviewRow, error) {
 		out = append(out, StatusPreviewRow{
 			ID: row.ID, Holder: row.Who, Ref: status.RefOf(row.Status).String(), Title: row.Title, Detail: row.Detail,
 			State: state, Does: row.Does, To: row.To, Participation: participation, Why: row.Why,
-			FromKind: string(row.From.Kind), FromID: row.From.ID,
+			FromKind: string(row.From.Kind), FromID: row.From.ID, Giver: row.Giver,
 		})
 	}
 	return out, nil
@@ -232,13 +237,16 @@ func statusStateOf(state generic.State) (EffectState, error) {
 
 // takesOf maps when a row's effect takes effect onto this seam's
 // closed set: now is [ContributesNow], a choice the player makes is
-// [LaterChoice].
+// [LaterChoice], and a status that cannot be read is
+// [ParticipationUnknown]. Anything else fails closed (ErrInvalidWorld).
 func takesOf(takes status.Takes) (EffectParticipation, error) {
 	switch takes {
 	case status.TakesNow:
 		return ContributesNow, nil
 	case status.TakesChoice:
 		return LaterChoice, nil
+	case status.TakesUnknown:
+		return ParticipationUnknown, nil
 	default:
 		return "", fmt.Errorf("%w: status row takes %q", ErrInvalidWorld, takes)
 	}

@@ -247,8 +247,9 @@ func boundaryConcentration(crossed []encounter.Boundary, told concentration) []c
 	return tells
 }
 
-// boundaryCast gathers everyone in the fight, and TOLERATES a member the
-// repository does not hold.
+// boundaryCast gathers everyone in the fight, and TOLERATES one holder it
+// cannot hand in: a seated monster whose stat block the session no longer
+// holds.
 //
 // R3 otherwise: everyone in, applicability is the effect's own predicate. A
 // boundary is the case where that matters most — which member a turn belongs to
@@ -257,30 +258,21 @@ func boundaryConcentration(crossed []encounter.Boundary, told concentration) []c
 //
 // # Why this is not castFor
 //
-// castFor refuses a character the repository cannot produce, and that is right
-// for a swing: a cast with a hole in it might be missing the very effect that
-// would have changed the number. A clock advance is different in a way that
-// matters — it is not anybody's declared action, it is TIME, and it happens to
-// everyone at once. Refusing it would freeze the whole fight for every member
-// because one character's sheet is missing.
+// castFor refuses a monster with no stat block, and that is right for a
+// swing: a cast with a hole in it might be missing the very effect that
+// would have changed the number. A clock advance is different — it is not
+// anybody's declared action, it is TIME, and it happens to everyone at once.
+// The sheetless monster is passed over and named to the courier
+// ([announcerSeam.boundaryCastPassing], [reachOf]): a reach through it is let
+// go of and told to the host's log ([Manager.logReachDropped]), never a
+// refusal of time passing. Nothing is DELETED by the omission: saveDirty
+// writes back only what resolution hands over.
 //
-// The stack already made that call and pinned it:
-// TestUnreadableCharacterBlocksAttackAndMoveButNotEndTurn says an unreadable
-// character blocks Attack and Move — there is nothing to compile a swing
-// from — while EndTurn, "governed by the clock alone", stays available. Failing
-// the announcement would quietly retract that.
-//
-// What it costs is honest and worth stating: an absent character's turn-scoped
-// conditions do not expire on this boundary. That is a real gap, and it is
-// bounded by the fact that the same character can neither attack nor move —
-// they are already not participating. Nothing is DELETED by the omission:
-// saveDirty writes back only what resolution hands over, so a sheet that never
-// went in cannot come out empty.
-//
-// ONLY ErrNoCharacter is tolerated. A repository that fails some other way — or
-// reports success with no data (ErrBadRepository) — is a broken repository
-// rather than an absent member, and that still fails the verb rather than
-// quietly shrinking the cast.
+// A player whose sheet the store cannot produce is refused (the store's own
+// error). The boundary runs inside a write verb, and every write verb stages
+// each seated player when it opens and refuses an absent one before any
+// boundary is crossed (TestTheBoundaryPathRefuses), so there is no absent
+// player for the boundary to pass over.
 func (a announcerSeam) boundaryCast(
 	ctx context.Context, roster []encounter.Member,
 ) ([]resolution.Participant, error) {
@@ -323,10 +315,6 @@ func (a announcerSeam) boundaryCastPassing(
 
 		data, err := a.m.sheetsFor(nil).load(ctx, "participant", id)
 		if err != nil {
-			if errors.Is(err, ErrNoCharacter) {
-				passed[status.OriginOfMember(id)] = resolution.NotHandedInNoSheet
-				continue
-			}
 			return nil, nil, err
 		}
 		cast = append(cast, resolution.Participant{Character: data})

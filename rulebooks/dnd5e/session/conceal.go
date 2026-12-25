@@ -174,6 +174,11 @@ type stagedCheckOutcome struct {
 // on a posed outcome too, and every other member of the run is handed in
 // ([Manager.checkOthers]) so a cast on another sheet that keeps up the die
 // this check spends is told of it and saved.
+//
+// REACH DROPPED: a seated monster with no stat block is passed over and
+// named to the courier ([reachOf]); a reach the courier lets go of through
+// it is told to the host's log, one Warn line per drop
+// ([Manager.logReachDropped]).
 func (m *Manager) resolveStagedCheckPoseable(
 	scope *writeScope, member string, approaches []encounter.CheckApproach,
 ) (*stagedCheckOutcome, error) {
@@ -246,15 +251,14 @@ func (m *Manager) resolveStagedCheckPoseable(
 // checkOthers is every other member of the run, loaded fresh at this moment,
 // for a check to attach beside its checker (rpg-project#989): a resolution
 // loads everyone its outcome can touch. It is the roster a rest and a
-// departure hand in ([Manager.othersOf]), with a player whose sheet is absent
-// passed over, as a departure does.
+// departure hand in ([Manager.othersOf]).
 //
 // It returns who it passed over beside them ([Manager.othersPassing]), for
 // the check to name to the courier ([reachOf]).
 func (m *Manager) checkOthers(
 	ctx context.Context, scope *writeScope, checker string,
 ) ([]resolution.Participant, map[status.Origin]resolution.NotHandedInReason, error) {
-	return m.othersPassing(ctx, scope, m.sheetsFor(nil), &pendingSheets{}, checker, true)
+	return m.othersPassing(ctx, scope, m.sheetsFor(nil), &pendingSheets{}, checker)
 }
 
 // saveCheckDirty writes back every sheet a check changed, the checker's and
@@ -323,6 +327,11 @@ func requirePosedCalculation(verb, subject string, calculation *dnd5eEvents.Roll
 // answer that costs nothing, rather than spend a die nobody was asked about
 // or refuse the whole check. [Manager.Unlock] uses
 // [resolveStagedCheckPoseable] directly instead, and can pose for real.
+//
+// REACH DROPPED: a seated monster with no stat block is passed over and
+// named to the courier ([reachOf]); a reach the courier lets go of through
+// it is told to the host's log, one Warn line per drop
+// ([Manager.logReachDropped]).
 func (m *Manager) resolveStagedCheck(
 	scope *writeScope, member string, approaches []encounter.CheckApproach,
 ) (*encounter.ResolveCheckOutput, error) {

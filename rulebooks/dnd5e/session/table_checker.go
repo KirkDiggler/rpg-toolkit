@@ -46,7 +46,7 @@ func (m *Manager) newTableChecker(scope *writeScope, sheets sheetStore, held *pe
 		others: func(
 			ctx context.Context, roller string,
 		) ([]resolution.Participant, map[status.Origin]resolution.NotHandedInReason, error) {
-			return m.othersPassing(ctx, scope, sheets, held, roller, true)
+			return m.othersPassing(ctx, scope, sheets, held, roller)
 		},
 		log: m.logReachDropped,
 	}
@@ -61,6 +61,11 @@ func (c *tableChecker) source(s tableplay.Situation) dnd5eEvents.CheckModifierSo
 
 // RollSkill rolls a seat's skill for its total: a character through its sheet,
 // a guard through its stat block.
+//
+// REACH DROPPED: a seated monster with no stat block is passed over and
+// named to the courier ([reachOf]); a reach the courier lets go of through
+// it is told to the host's log, one Warn line per drop
+// ([Manager.logReachDropped]).
 func (c *tableChecker) RollSkill(ctx context.Context, in *skillAsk) (*tableplay.Score, error) {
 	imposed := make([]dnd5eEvents.CheckModifierSource, 0, len(in.Imposed))
 	for _, situation := range in.Imposed {
@@ -120,6 +125,11 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *skillAsk) (*tableplay.
 // RollSave rolls a seat's saving throw for its total through resolution: a
 // character through its sheet, a guard through its stat block. THERE IS NO
 // DIFFICULTY HERE: the game holds the bar and judges the total.
+//
+// REACH DROPPED: a seated monster with no stat block is passed over and
+// named to the courier ([reachOf]); a reach the courier lets go of through
+// it is told to the host's log, one Warn line per drop
+// ([Manager.logReachDropped]).
 //
 // The run's other sheets are handed in beside the roller, as a check's are
 // ([Manager.checkOthers]): a status or a spell on the roller whose caster keeps

@@ -42,7 +42,16 @@ type Config struct {
 
 	// Logger receives what the session knows and a player must not read: the
 	// CAUSE of a change the table's host failed to make (a store down), which the
-	// record carries only as a fixed sentence. Optional: nil logs nothing.
+	// record carries only as a fixed sentence; and every REACH DROPPED, one
+	// Warn line "reach dropped" per drop with seam, holder, giver, link,
+	// status and reason: a status's reach or giver was a seated monster whose
+	// stat block the session no longer holds, so the rules let that link go
+	// without it and the monster's record of it is out of step. It is a data
+	// fault no player can repair, so no record, act or read carries it. The
+	// seams that can emit one: the boundary, depart (Exit and End), the
+	// first-admission rest (Join), a short rest, a death save, equip in a
+	// run, a check and its resume, and the table's skill and save rolls.
+	// Optional: nil logs nothing.
 	Logger *slog.Logger
 
 	// Locker coordinates complete session operations, including reads and

@@ -457,6 +457,11 @@ const (
 // with askRest the next question is posed as a window of its own and nothing
 // lands; with declineRest every remaining offer is declined at once and the
 // plain verdict lands.
+//
+// REACH DROPPED: a seated monster with no stat block is passed over and
+// named to the courier ([reachOf]); a reach the courier lets go of through
+// it is told to the host's log, one Warn line per drop
+// ([Manager.logReachDropped]).
 func (m *Manager) landCheck(
 	ctx context.Context, scope *writeScope, w pendingWindow, answer resolution.Answer,
 	end encounter.RollWindowEnd, rest restOfOffers,

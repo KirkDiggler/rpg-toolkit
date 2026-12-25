@@ -92,6 +92,11 @@ type deathSaveResult struct {
 // character is saved before Story so encounter participation observes
 // the authoritative post-save state; a later failure therefore returns a
 // SaveError and cannot be retried as though nothing happened.
+//
+// REACH DROPPED: a seated monster with no stat block is passed over and
+// named to the courier ([reachOf]); a reach the courier lets go of through
+// it is told to the host's log, one Warn line per drop
+// ([Manager.logReachDropped]).
 func (m *Manager) DeathSave(ctx context.Context, in *DeathSaveInput) (*DeathSaveOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("death save: %w", ErrNilInput)
@@ -159,7 +164,7 @@ func (m *Manager) DeathSave(ctx context.Context, in *DeathSaveInput) (*DeathSave
 		return nil, fmt.Errorf("death save: %w", ErrStaleDeclaration)
 	}
 
-	others, passed, err := m.othersPassing(ctx, scope, m.sheetsFor(scope), &pendingSheets{}, in.Member, false)
+	others, passed, err := m.othersPassing(ctx, scope, m.sheetsFor(scope), &pendingSheets{}, in.Member)
 	if err != nil {
 		return nil, fmt.Errorf("death save: %w", err)
 	}

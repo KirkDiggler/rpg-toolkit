@@ -262,17 +262,6 @@ func (s *EffectRowsSuite) blessedCleric() *character.Data {
 	return cleric
 }
 
-// findingGiver: a status row names its holder and what the status came
-// from (from_kind, from_id: the spell), but not the member who gave it (the
-// Bless from the ally, the light from the cleric). A sheet's row carries it
-// as its Giver, from the root's view of a held status; the root's
-// [status.Row] has no such field, so the preview cannot carry it. A ported
-// test asserts every claim the row can make and then fails on this one,
-// naming it, until the row carries it (the lead's ruling on the EffectRows
-// port: claim by claim, a missing field is a finding, the test left
-// failing).
-const findingGiver = "root finding: a status row carries no giver (the member who gave it); status.Row has no Giver"
-
 // ragingRow is the actor's one Raging row on declaration, applying.
 func (s *EffectRowsSuite) ragingRow(declaration session.Declaration) session.StatusPreviewRow {
 	s.T().Helper()
@@ -330,14 +319,6 @@ func (s *EffectRowsSuite) requireNoRows(declaration session.Declaration, why str
 		s.Empty(candidate.StatusRows, "%s: %s -> %s", why, declaration.Verb, candidate.Member)
 		s.Empty(candidate.HeldStatusRows, "%s: %s -> %s", why, declaration.Verb, candidate.Member)
 		s.Empty(candidate.OthersStatusRows, "%s: %s -> %s", why, declaration.Verb, candidate.Member)
-	}
-}
-
-// findings fails the test on each courier finding a ported claim met.
-func (s *EffectRowsSuite) findings(found ...string) {
-	s.T().Helper()
-	for _, finding := range found {
-		s.Fail(finding)
 	}
 }
 
@@ -423,7 +404,8 @@ func (s *EffectRowsSuite) TestBlessAndInspirationRows() {
 	s.Contains(inspired.Does, "1d6")
 	s.Equal(session.LaterChoice, inspired.Participation, "Bardic Inspiration is a choice after the roll")
 
-	s.findings(findingGiver)
+	s.Equal(erAlly, bless.Giver, "the ally gave the Bless")
+	s.Equal(erAlly, inspired.Giver, "the ally gave the inspiration")
 }
 
 // TestUnavailableAttackStillCarriesRows: availability and applicability are
@@ -499,8 +481,7 @@ func (s *EffectRowsSuite) TestSpellAttackCastCarriesBlessRow() {
 	s.Equal(session.EffectApplies, bless.State)
 	s.Equal("+1d4", bless.Does)
 	s.Contains(bless.To, "attack roll", "what the die applies to")
-
-	s.findings(findingGiver)
+	s.Equal("cleric", bless.Giver, "the cleric blessed herself")
 }
 
 // TestUnansweringEffectShownUnavailable: Sanctuary ends if its holder
@@ -674,14 +655,14 @@ func (s *EffectRowsSuite) TestWorldClockAttackKeepsRowsAndOtherDeclarationsDoNot
 	for _, declaration := range out.Declarations {
 		if declaration.Verb == session.VerbAttack {
 			sawAttack = true
-			s.Equal(session.EffectApplies, s.statusRow(declaration.StatusRows, "alice", "blessed").State)
+			blessed := s.statusRow(declaration.StatusRows, "alice", "blessed")
+			s.Equal(session.EffectApplies, blessed.State)
+			s.Equal("bob", blessed.Giver, "bob gave the Bless")
 			continue
 		}
 		s.requireNoRows(declaration, "world clock")
 	}
 	s.True(sawAttack, "the existing world-priced attack remains offered")
-
-	s.findings(findingGiver)
 }
 
 // TestAffordFailsClosedWhenRowsCannotBeRead pins the fail-closed contract on

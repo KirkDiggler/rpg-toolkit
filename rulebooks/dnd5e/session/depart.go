@@ -80,10 +80,15 @@ func (d *departure) all(order []string) []encounter.ActivationResult {
 // writes nothing: the changed sheets ride the answer ([departure.save]). A leaver who is not a
 // player held nothing a character sheet can answer for and is passed over.
 //
-// A player with no sheet — the leaver or any other — is passed over, so a
-// broken run can still be left and closed. Returns ErrInvalidSession for a
-// hold whose caster the run does not hold, or ErrBadCharacter for a sheet
-// resolution cannot attach.
+// A player with no sheet is refused (the store's own error): Exit and End
+// are write verbs, and a write verb stages every seated player when it
+// opens and refuses an absent one before it gets here. A seated monster
+// with no stat block is passed over and named to the courier ([reachOf]);
+// a reach through it is let go of and told to the host's log
+// ([Manager.logReachDropped]). Returns ErrInvalidSession for a hold whose
+// caster the run does not hold or for a holder not handed in
+// ([holderNotHandedIn]), or ErrBadCharacter for a sheet resolution cannot
+// attach.
 func (m *Manager) depart(ctx context.Context, scope *writeScope, leavers []string) (*departure, error) {
 	ordered := append([]string(nil), leavers...)
 	sort.Strings(ordered)
@@ -96,15 +101,10 @@ func (m *Manager) depart(ctx context.Context, scope *writeScope, leavers []strin
 			continue
 		}
 		record, err := pending.load(ctx, sheets, "leaver", leaver)
-		if errors.Is(err, ErrNoCharacter) {
-			// A sheet nobody can read holds nothing anybody can take off it,
-			// and Exit and End must still work around it.
-			continue
-		}
 		if err != nil {
 			return nil, err
 		}
-		others, passed, err := m.othersPassing(ctx, scope, sheets, pending, leaver, true)
+		others, passed, err := m.othersPassing(ctx, scope, sheets, pending, leaver)
 		if err != nil {
 			return nil, err
 		}

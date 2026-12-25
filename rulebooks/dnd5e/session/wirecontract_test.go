@@ -211,11 +211,13 @@ func TestTheStatusPreviewRowWireNamesMatchTheContract(t *testing.T) {
 		ID: "alice:raging@rage-1:hits harder", Holder: "alice", Ref: "dnd5e:statuses:raging", Title: "Raging",
 		Detail: "what it is", State: session.EffectApplies, Does: "+2", To: "damage",
 		Participation: session.ContributesNow, Why: "why here", FromKind: "ref", FromID: "dnd5e:features:rage",
+		Giver: "alice",
 	})
 	for key, want := range map[string]string{
 		"id": `"alice:raging@rage-1:hits harder"`, "holder": `"alice"`, "ref": `"dnd5e:statuses:raging"`,
 		"title": `"Raging"`, "detail": `"what it is"`, "state": `"applies"`, "does": `"+2"`, "to": `"damage"`,
 		"participation": `"contributes_now"`, "why": `"why here"`, "from_kind": `"ref"`, "from_id": `"dnd5e:features:rage"`,
+		"giver": `"alice"`,
 	} {
 		require.Equal(t, want, string(row[key]), key)
 	}
@@ -227,9 +229,10 @@ func TestTheStatusPreviewRowWireNamesMatchTheContract(t *testing.T) {
 		require.Equal(t, want, string(keys(session.StatusPreviewRow{State: state})["state"]))
 	}
 	require.Equal(t, `"later_choice"`, string(keys(session.StatusPreviewRow{Participation: session.LaterChoice})["participation"]))
+	require.Equal(t, `"unknown"`, string(keys(session.StatusPreviewRow{Participation: session.ParticipationUnknown})["participation"]))
 
 	bare := keys(session.StatusPreviewRow{ID: "x", State: session.EffectNotBearing, Participation: session.ContributesNow})
-	for _, key := range []string{"detail", "does", "to", "why", "from_kind", "from_id"} {
+	for _, key := range []string{"detail", "does", "to", "why", "from_kind", "from_id", "giver"} {
 		require.NotContains(t, bare, key, "an empty %s spends no key", key)
 	}
 

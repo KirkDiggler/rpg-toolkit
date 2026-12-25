@@ -139,9 +139,9 @@ func TestAffordWarhammerFactsAboveUnchangedEffects(t *testing.T) {
 		require.Equal(t, attack.ID, again.ID, "information rows are not selector material")
 		require.Equal(t, attack.StatusRows, again.StatusRows, "reading base information neither mutates nor drops the status rows")
 		require.Equal(t, attack.Candidates, again.Candidates, "nor the candidates' rows")
-		// The old row named who gave the effect (its SourceID, alice); a
-		// status row names its holder, which is not the claim (findingGiver).
-		s.findings(findingGiver)
+		// The old row named who gave the effect (its SourceID, alice); the
+		// status row names its giver beside its holder.
+		require.Equal(t, "alice", damage.Giver, "alice raged: she gave it")
 	})
 
 	t.Run("off hand", func(t *testing.T) {

@@ -199,7 +199,7 @@ func (m *Manager) tableSeamsFor(scope *writeScope, sheets sheetStore, held *pend
 	checker := m.newTableChecker(scope, sheets, held, dice)
 	door := &tableDoor{scope: scope, sheets: sheets, held: held,
 		others: func(ctx context.Context, payer string) ([]resolution.Participant, error) {
-			return m.othersOf(ctx, scope, sheets, held, payer, true)
+			return m.othersOf(ctx, scope, sheets, held, payer)
 		}}
 	statuses := &tableStatuses{m: m, scope: scope, table: table}
 

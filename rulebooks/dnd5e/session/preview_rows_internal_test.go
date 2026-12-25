@@ -304,6 +304,7 @@ func (s *PreviewRowsSuite) TestThePreviewShowsWhatATargetHolds() {
 			ID: "bob:fireproof#0:ward", Who: "bob", Status: "fireproof", Title: "Fireproof", Detail: "Fire does not burn you.",
 			State: generic.Depends, Does: "immunity", To: "damage", Takes: status.TakesNow,
 			Why: "type is missing", From: status.Origin{Kind: status.OriginRef, ID: "dnd5e:spells:protection-from-fire"},
+			Giver: "carol",
 		}, {
 			ID: "bob:fireproof#0:calm", Who: "bob", Status: "fireproof", Title: "Fireproof", Detail: "Fire does not burn you.",
 			State: status.NotBearing, Does: "advantage", To: "saving throws", Takes: status.TakesNow,
@@ -315,12 +316,12 @@ func (s *PreviewRowsSuite) TestThePreviewShowsWhatATargetHolds() {
 		ID: "bob:fireproof#0:ward", Holder: "bob", Ref: "dnd5e:statuses:fireproof", Title: "Fireproof",
 		Detail: "Fire does not burn you.", State: EffectDepends, Does: "immunity", To: "damage",
 		Participation: ContributesNow, Why: "type is missing",
-		FromKind: "ref", FromID: "dnd5e:spells:protection-from-fire",
+		FromKind: "ref", FromID: "dnd5e:spells:protection-from-fire", Giver: "carol",
 	}, {
 		ID: "bob:fireproof#0:calm", Holder: "bob", Ref: "dnd5e:statuses:fireproof", Title: "Fireproof",
 		Detail: "Fire does not burn you.", State: EffectNotBearing, Does: "advantage", To: "saving throws",
 		Participation: ContributesNow,
-	}}, declaration.Candidates[0].HeldStatusRows, "each row field for field, what the status came from and a not-bearing row included")
+	}}, declaration.Candidates[0].HeldStatusRows, "each row field for field, what the status came from, who gave it, and a not-bearing row included")
 	s.Empty(declaration.Candidates[0].StatusRows)
 	s.Empty(declaration.Candidates[0].OthersStatusRows)
 }
@@ -356,6 +357,27 @@ func (s *PreviewRowsSuite) TestAStatusAnswerMissingATargetOrStateFailsClosed() {
 
 	_, err = statusPreviewRowsOf([]status.Row{{Who: "alice", Status: "blessed", State: generic.Applies, Takes: "later"}})
 	s.Require().ErrorIs(err, ErrInvalidWorld, "a when this seam has no word for")
+
+	_, err = statusPreviewRowsOf([]status.Row{{Who: "alice", Status: "blessed", State: generic.Applies, Takes: ""}})
+	s.Require().ErrorIs(err, ErrInvalidWorld, "no when at all is no word either")
+}
+
+// TestAnUnreadStatusRowSaysItsParticipationIsUnknown: the root's row for a
+// held copy that cannot be read (status.UnreadRow: its ID, state Depends,
+// Takes unknown) reaches the preview with its own participation word,
+// claiming neither that it adds now nor that it is offered later.
+func (s *PreviewRowsSuite) TestAnUnreadStatusRowSaysItsParticipationIsUnknown() {
+	unread := status.UnreadRow(&status.UnreadInput{Who: "cook", Status: "held-kept", Link: "kept-1", Why: "its giving is not known"})
+	s.Require().NotEmpty(unread.ID, "positive first: the root names the unread row")
+
+	rows, err := statusPreviewRowsOf([]status.Row{unread})
+	s.Require().NoError(err)
+	s.Require().Len(rows, 1)
+	s.Equal(unread.ID, rows[0].ID)
+	s.Equal("cook", rows[0].Holder)
+	s.Equal(EffectDepends, rows[0].State)
+	s.Equal(ParticipationUnknown, rows[0].Participation)
+	s.Equal("its giving is not known", rows[0].Why)
 }
 
 // TestACandidateCarriesOnlyTheRowsThatReadDifferently: the actor's rows

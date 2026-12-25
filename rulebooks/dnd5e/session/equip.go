@@ -206,6 +206,11 @@ func (m *Manager) equipUnseated(
 // anything is loaded for writing, priced on the member's readied turn in a
 // fight, free in free roam; the record saved first, then one beat per move,
 // stows before draws, then the commit.
+//
+// REACH DROPPED: a seated monster with no stat block is passed over and
+// named to the courier ([reachOf]); a reach the courier lets go of through
+// it is told to the host's log, one Warn line per drop
+// ([Manager.logReachDropped]).
 func (m *Manager) equipSeated(
 	ctx context.Context, session, id string, slot character.InventorySlot, item string,
 ) (*EquipOutput, error) {
@@ -234,7 +239,7 @@ func (m *Manager) equipSeated(
 	// EVERYONE THE CHANGE CAN TOUCH IS HANDED IN (rpg-project#989): a member
 	// who keeps a cast up on someone else holds a record that binds to them,
 	// and the change is saved for every sheet it changed, not only this one.
-	others, passed, err := m.othersPassing(ctx, scope, sheets, &pendingSheets{}, id, true)
+	others, passed, err := m.othersPassing(ctx, scope, sheets, &pendingSheets{}, id)
 	if err != nil {
 		return nil, err
 	}

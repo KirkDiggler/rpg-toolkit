@@ -501,10 +501,11 @@ func translateAttack(err error) error {
 // holderNotHandedIn is err as [ErrInvalidSession] naming the holders it
 // misses, when err is the courier's refusal of an ending that must reach a
 // holder the call did not hand in ([resolution.ErrHolderNotHandedIn]); nil
-// otherwise. Every door hands the whole roster, and a door that passes a
-// bad sheet over names it, so a holder missing here is one the run does not
-// hold, or one a door that refuses bad sheets could not load: the run's
-// invariant broke, not the request. The courier's account (the status, its
+// otherwise. Every door hands the whole roster and names the sheetless
+// monsters it passed over, so a holder missing here is one the run does not
+// hold (a copy given in another run), or one passed over at a door whose
+// resolution entry cannot be told so: the run's invariant broke, not the
+// request. The courier's account (the status, its
 // link and its giver) rides as text (S2).
 func holderNotHandedIn(err error) error {
 	var missing *resolution.HolderNotHandedInError

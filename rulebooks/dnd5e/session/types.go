@@ -1852,6 +1852,11 @@ type StatusPreviewRow struct {
 	// a ref's text ("dnd5e:spells:bless"), a prop's, member's, table's or
 	// place's id, verbatim; empty when it records none.
 	FromID string `json:"from_id,omitempty"`
+
+	// Giver is who gave the copy, by id (the member whose cast it is: the
+	// ally's Bless, the cleric's light), as a sheet's [StatusRow.Giver]
+	// says it; empty when its giving named nobody.
+	Giver string `json:"giver,omitempty"`
 }
 
 // MonsterState is what a spawned NPC reports about itself.

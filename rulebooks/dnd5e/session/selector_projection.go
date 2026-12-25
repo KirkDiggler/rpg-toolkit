@@ -8,7 +8,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/healing"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 )
@@ -68,7 +67,6 @@ type selectorCastProfile struct {
 	Lasting            *combatActions.StatusGiving  `json:"lasting,omitempty"`
 	Area               *combatActions.CastArea      `json:"area,omitempty"`
 	Move               *combatActions.CastMove      `json:"move,omitempty"`
-	Maintenance        []effects.PartDeclaration    `json:"maintenance,omitempty"`
 	Options            []selectorCastOption         `json:"options,omitempty"`
 }
 
@@ -129,7 +127,6 @@ func selectorCastProfileOf(profile *combatActions.CastProfile) *selectorCastProf
 		Lasting:            profile.Lasting,
 		Area:               profile.Area,
 		Move:               profile.Move,
-		Maintenance:        profile.Maintenance,
 		Options:            options,
 	}
 }

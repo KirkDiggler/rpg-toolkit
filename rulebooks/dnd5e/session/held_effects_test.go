@@ -112,8 +112,7 @@ func (s *EffectRowsSuite) TestCandidateCarriesFaerieFireHeldRow() {
 	for _, row := range attack.StatusRows {
 		s.NotEqual(status.RefOf("faerie_fire").String(), row.Ref, "a target's status is never a declaration row")
 	}
-
-	s.findings(findingGiver)
+	s.Equal(erAlly, outline.Giver, "the ally cast the faerie fire")
 }
 
 // TestHeldRowIDsDistinctFromDeclarationRows: a prone rogue swings at a prone
@@ -255,13 +254,12 @@ func (s *EffectRowsSuite) TestConditionChangeRechecksWatchers() {
 		s.Equal(erGoblin1, row.Holder)
 		s.Equal("ref", row.FromKind, "the light records the spell it came from")
 		s.Equal(refs.Spells.GuidingBolt().String(), row.FromID)
+		s.Equal("cleric", row.Giver, "the cleric's bolt lit it")
 		if row.State == session.EffectApplies && row.Does == "advantage" {
 			lit = true
 		}
 	}
 	s.True(lit, "the light gives the next attack advantage: %+v", held)
-
-	s.findings(findingGiver)
 }
 
 // TestDeliveredPayloadsCarryNoConditions: what a sighting snapshots of a

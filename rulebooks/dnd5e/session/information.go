@@ -254,7 +254,7 @@ func renderFacts(facts combatActions.BaseFacts, given []string) ([]ActionInforma
 		}
 		add("Area", area)
 	}
-	if cast.Maintenance.Concentration {
+	if cast.Concentration {
 		add("Concentration", "Required")
 	}
 	return rows, nil

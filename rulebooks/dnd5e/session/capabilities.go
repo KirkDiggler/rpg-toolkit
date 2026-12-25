@@ -107,8 +107,8 @@ type resolutionAsk struct {
 	// Cost is nil for a free action, which is the common case.
 	Cost *resolution.Cost
 	// NotHandedIn are the holders the door affirms it cannot hand in
-	// ([resolution.Input.NotHandedIn], from [reachOf]); nil at every door
-	// that refuses a bad sheet rather than passing it over.
+	// ([resolution.Input.NotHandedIn], from [reachOf]): the sheetless
+	// monsters the boundary passed over. Nil at every other door.
 	NotHandedIn []resolution.HolderNotHandedIn
 }
 

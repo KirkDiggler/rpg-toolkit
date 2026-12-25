@@ -284,6 +284,11 @@ func refuseRester(scope *writeScope, member string) error {
 // restOne resolves and saves one rester's short rest, over every other sheet
 // the run holds as it stands now (an earlier rester's already rested), and
 // shapes what the record tells.
+//
+// REACH DROPPED: a seated monster with no stat block is passed over and
+// named to the courier ([reachOf]); a reach the courier lets go of through
+// it is told to the host's log, one Warn line per drop
+// ([Manager.logReachDropped]).
 func (m *Manager) restOne(
 	ctx context.Context, scope *writeScope, sheets sheetStore, pending *pendingSheets, rester Rester,
 ) (restResult, error) {
@@ -291,7 +296,7 @@ func (m *Manager) restOne(
 	if err != nil {
 		return restResult{}, err
 	}
-	others, passed, err := m.othersPassing(ctx, scope, sheets, pending, rester.Member, false)
+	others, passed, err := m.othersPassing(ctx, scope, sheets, pending, rester.Member)
 	if err != nil {
 		return restResult{}, err
 	}
@@ -403,29 +408,28 @@ func (p *pendingSheets) ordered() []*character.Data {
 	return out
 }
 
-// othersOf is every sheet the run holds except the rester's (skipMissing
-// passes over a player whose sheet is absent, for a departure: Exit and End
-// still work around a sheet nobody can read): each other
+// othersOf is every sheet the run holds except the rester's: each other
 // player's record, read now through the verb's store, and each monster's
 // stat block from the session record. A rest can end a concentration that
-// was holding an effect on any of them.
+// was holding an effect on any of them. A player whose sheet is absent or
+// unreadable is refused (the store's own error): every write verb already
+// staged each seated player when it opened and refused an absent one, so
+// no door passes a player over.
 func (m *Manager) othersOf(
 	ctx context.Context, scope *writeScope, sheets sheetStore, pending *pendingSheets, rester string,
-	skipMissing bool,
 ) ([]resolution.Participant, error) {
-	others, _, err := m.othersPassing(ctx, scope, sheets, pending, rester, skipMissing)
+	others, _, err := m.othersPassing(ctx, scope, sheets, pending, rester)
 	return others, err
 }
 
-// othersPassing is [Manager.othersOf] with who it passed over, each with
-// why ([resolution.NotHandedInNoSheet]): a player whose sheet is absent
-// (skipMissing only) and a monster seated with no stat block. A door that
-// tolerates a bad sheet names them to the courier through [reachOf]; every
-// other door drops them, and the courier refuses an ending that must reach
-// one.
+// othersPassing is [Manager.othersOf] with who it passed over: a monster
+// seated with no stat block, the one holder a door can pass over
+// ([resolution.NotHandedInNoSheet]). A door whose resolution entry takes
+// NotHandedIn names them to the courier through [reachOf]; a door whose
+// entry has no such field drops them, and the courier refuses an ending
+// that must reach one.
 func (m *Manager) othersPassing(
 	ctx context.Context, scope *writeScope, sheets sheetStore, pending *pendingSheets, rester string,
-	skipMissing bool,
 ) ([]resolution.Participant, map[status.Origin]resolution.NotHandedInReason, error) {
 	roster, err := scope.enc.Members()
 	if err != nil {
@@ -441,10 +445,6 @@ func (m *Manager) othersPassing(
 		switch member.Kind {
 		case encounter.KindPlayer:
 			data, err := pending.load(ctx, sheets, "participant", id)
-			if skipMissing && errors.Is(err, ErrNoCharacter) {
-				passed[status.OriginOfMember(id)] = resolution.NotHandedInNoSheet
-				continue
-			}
 			if err != nil {
 				return nil, nil, err
 			}

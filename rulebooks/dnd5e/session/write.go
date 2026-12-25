@@ -356,7 +356,13 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 // durable and names it in the verb's SaveError.
 //
 // Returns the rested record, ErrBadCharacter when the rest cannot be
-// resolved (resolution's own reason kept as text), or the store's SaveError.
+// resolved (resolution's own reason kept as text), ErrInvalidSession for a
+// holder not handed in, or the store's SaveError.
+//
+// REACH DROPPED: a seated monster with no stat block is passed over and
+// named to the courier ([reachOf]); a reach the courier lets go of through
+// it is told to the host's log, one Warn line per drop
+// ([Manager.logReachDropped]).
 func (m *Manager) restOnFirstAdmission(
 	ctx context.Context, scope *writeScope, record *character.Data,
 ) (*character.Data, error) {
@@ -364,7 +370,7 @@ func (m *Manager) restOnFirstAdmission(
 	// what another member's cast keeps up on the rester and breaks the
 	// rester's own concentration, so the run's other members go down beside
 	// them and every sheet the rest changed is saved.
-	others, passed, err := m.othersPassing(ctx, scope, m.sheetsFor(scope), &pendingSheets{}, record.ID, true)
+	others, passed, err := m.othersPassing(ctx, scope, m.sheetsFor(scope), &pendingSheets{}, record.ID)
 	if err != nil {
 		return nil, err
 	}

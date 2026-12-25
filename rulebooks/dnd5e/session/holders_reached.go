@@ -48,9 +48,12 @@ func holdersOf(own *character.Data, participants []resolution.Participant, place
 // link through it ([resolution.ErrHolderNotHandedIn]). Nor does it load
 // anyone: what loads is handed, and the rest is the courier's.
 //
-// Only a door that tolerates a bad sheet today names what it passed over
-// (the boundary, Exit, End, and Join's rest); every other door hands none,
-// and a reached holder it could not hand in refuses the call.
+// The one holder a door passes over is a seated monster with no stat block
+// ([Manager.othersPassing], [announcerSeam.boundaryCastPassing]): a seated
+// player whose sheet is absent is refused when the write verb opens, so
+// the reason is always [resolution.NotHandedInNoSheet]. A door whose
+// resolution entry has no NotHandedIn (Launch, the table's payment) names
+// nobody, and a reached holder it could not hand in refuses the call.
 func reachOf(handed []heldBy, skipped map[status.Origin]resolution.NotHandedInReason) []resolution.HolderNotHandedIn {
 	if len(skipped) == 0 {
 		return nil
