@@ -118,7 +118,7 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 		return Compiled{}, err
 	}
 	// THE CUSTOM ITEMS ONCE, failing closed the same way (custom_items.go).
-	items, err := customItemsOf(spec.CustomItems, statuses)
+	items, err := customItemsOf(spec.CustomItems)
 	if err != nil {
 		var ie *itemError
 		if errors.As(err, &ie) {

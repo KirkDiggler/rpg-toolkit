@@ -40,17 +40,13 @@ import (
 // an item of the rulebook by full ref ([ItemNames]), with an optional `count:`.
 //
 // THE ONE THING INSIDE `lets` THIS FILE READS is a `give` that names a status
-// (rpg-project#1551): `give: { status: <id>, until: { rounds: N } }`. A thing
-// is carried out of the run it was given in, so it cannot look the status up
-// in a site's table; the compiler copies the named status's block into the
-// item's compiled block, beside the name, under `defined`:
-//
-//	give: { status: bulls-strength, until: { rounds: 10 }, defined: { name: ..., changes: ... } }
-//
-// It is the SAME bytes a line's `apply_status` carries for that status
-// ([statusesOf]), copied unread. Three words of a `give` are known here
-// (`status`, `until`, `defined`); nothing else inside `lets` is, and a `give`
-// with no `status` (a heal) compiles as it always did.
+// (rpg-project#1551): `give: { status: <id>, until: { rounds: N } }`. The id
+// must be a status this site lists, and the item names it by that id and
+// carries nothing of it: the one copy is [Compiled.Statuses], which the host
+// puts in the world's list, where the rules find it when the thing is used.
+// Two words of a `give` are known here (`status`, `until`); every other word
+// is the rules' to judge, and a `give` with no `status` (a heal) compiles as
+// it always did.
 
 // CustomItemSpec is one authored custom item, kept in the author's words:
 // `name` and the optional `slot`, `lets`, `unique` and `charges`. Only those
@@ -209,17 +205,16 @@ func customItemsDeclared(items map[string]CustomItemSpec, statusIDs map[string]b
 
 // The words of a `give` this file knows (rpg-project#1551).
 const (
-	giveWord    = "give"
-	giveStatus  = "status"
-	giveUntil   = "until"
-	giveDefined = "defined"
+	giveWord   = "give"
+	giveStatus = "status"
+	giveUntil  = "until"
 )
 
 // thingsNameStatuses judges every `give` in an item's `lets` that names a
 // status: the name is text and a status of this site; `until`, when written,
-// is judged by [untilDefects], the judge of a line's `apply_status.until`;
-// `defined` is the compiler's to write and is refused when an author does.
-// A `give` with no `status` is not read.
+// is judged by [untilDefects], the judge of a line's `apply_status.until`.
+// Every other word of a `give` is the rules' to judge. A `give` with no
+// `status` is not read.
 func thingsNameStatuses(at, id string, lets []any, statusIDs map[string]bool, add errSink) {
 	for i, entry := range lets {
 		e, ok := entry.(map[string]any)
@@ -231,10 +226,6 @@ func thingsNameStatuses(at, id string, lets []any, statusIDs map[string]bool, ad
 			continue
 		}
 		where := fmt.Sprintf("%s.lets[%d].%s", at, i, giveWord)
-		if _, written := give[giveDefined]; written {
-			add(where+"."+giveDefined, fmt.Sprintf("the item %q writes defined in lets[%d]: a site's thing names a status "+
-				"of statuses: and the compiler carries it, so remove defined", id, i))
-		}
 		status, named := give[giveStatus]
 		if !named {
 			continue
@@ -291,53 +282,22 @@ func statusUntilOf(v any) *StatusUntilSpec {
 	return u
 }
 
-// carryStatuses copies, into every `give` of the item that names a status,
-// the status's compiled block under `defined`: the SAME bytes a line's grant
-// carries for it. A name the site does not carry is an error, never a thing
-// quietly left without its status.
-func carryStatuses(it map[string]any, statuses map[string]json.RawMessage) (string, bool) {
-	lets, _ := it[itemLets].([]any)
-	for i, entry := range lets {
-		e, ok := entry.(map[string]any)
-		if !ok {
-			continue
-		}
-		give, ok := e[giveWord].(map[string]any)
-		if !ok {
-			continue
-		}
-		name, ok := give[giveStatus].(string)
-		if !ok {
-			continue
-		}
-		block, ok := statuses[name]
-		if !ok {
-			return fmt.Sprintf("lets[%d] gives the status %q, and no status of this site has that id", i, name), false
-		}
-		give[giveDefined] = append(json.RawMessage(nil), block...)
-	}
-	return "", true
-}
-
 // customItemsOf compiles every declared item to canonical JSON — keys sorted
 // at every depth — so an item hashes the same however its YAML was laid out.
 // Empty when the site declares none.
 //
 // EVERY PLACE A CUSTOM ITEM IS CARRIED goes through this one output
-// ([itemGrantOf]), so the status a thing names is copied in here once
-// ([carryStatuses]), from the site's compiled statuses.
+// ([itemGrantOf]). A status a thing gives is named by its id and carries
+// nothing of the status: the one copy is [Compiled.Statuses].
 //
 // FAILS CLOSED: an item that cannot be written is an error naming it, never an
 // item quietly dropped.
-func customItemsOf(items map[string]CustomItemSpec, statuses map[string]json.RawMessage) (map[string]json.RawMessage, error) {
+func customItemsOf(items map[string]CustomItemSpec) (map[string]json.RawMessage, error) {
 	out := make(map[string]json.RawMessage, len(items))
 	for _, id := range sortedItemIDs(items) {
 		it := plainItem(items[id])
 		if where, value, bad := unwritable(it, ""); bad {
 			return nil, &itemError{id: id, message: fmt.Sprintf("the value %s at %s cannot be written", value, where)}
-		}
-		if message, ok := carryStatuses(it, statuses); !ok {
-			return nil, &itemError{id: id, message: message}
 		}
 		raw, err := json.Marshal(it)
 		if err != nil {
