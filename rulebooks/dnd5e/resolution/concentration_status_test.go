@@ -43,9 +43,9 @@ func (s *CastStatusTestSuite) strikeTheCleric(party []Participant, faces ...int)
 // TestAFailedConcentrationSaveIsABreakInTheRecord: the blow's concentration
 // save fails; the break names the cleric, Bless, "damage", the failed save,
 // and the hero's blessing that came off. The save is told on the break, not
-// on Saved as well; the generic ended row of the blessing says
-// concentration_broken (concentrating's lets-go), and the hold is told as
-// its break alone.
+// on Saved as well; the blessing's removal under the break says its own
+// reason, concentration_broken (concentrating's lets-go), not the break's
+// word, and the hold is told as its break alone.
 func (s *CastStatusTestSuite) TestAFailedConcentrationSaveIsABreakInTheRecord() {
 	out := s.strikeTheCleric(s.blessed(), 18, 1, 3, 1)
 
@@ -62,7 +62,7 @@ func (s *CastStatusTestSuite) TestAFailedConcentrationSaveIsABreakInTheRecord() 
 	s.Require().Len(broke.Removed, 1)
 	s.Equal(encounter.MemberID(heroID), broke.Removed[0].Address.MemberID)
 	s.Equal(ref("blessed"), broke.Removed[0].Address.ConditionRef)
-	s.Equal("damage", broke.Removed[0].Reason)
+	s.Equal(string(status.ReasonConcentrationBroken), broke.Removed[0].Reason, "the blessing's own reason, not the break's")
 	s.Empty(out.Saved, "the concentration save is told once, on its break")
 	s.False(endedHas(out, heroID, ref("blessed")), "what came off is told once, under the break, not on Ended as well")
 	s.NotContains(endedReasons(out), [3]string{courierClericID, ref(status.ConcentratingID), string(status.ReasonDamaged)},

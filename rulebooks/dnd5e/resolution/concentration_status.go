@@ -249,7 +249,7 @@ func (c *courier) concentrationFor(act int) ([]encounter.ConcentrationCheck, []e
 				break
 			}
 		}
-		broke.Removed = removedUnder(gone, c.gone, word)
+		broke.Removed = removedUnder(gone, c.gone)
 		breaks = append(breaks, broke)
 	}
 	return checks, breaks, nil
@@ -283,25 +283,20 @@ func (c *courier) spellKeptBy(by heldSource) (encounter.SpellIdentity, error) {
 // the keeper's own (concentrating and spell_lasting), a place's (told as
 // [PlaceEnded], never as a member's removal) and what no one is told
 // ([goneRecord.untold]: a keeper's or a group's bookkeeping record
-// among them), as the record's removals ([goneRecord.removal]). What the
-// hold's ending ended, ending for the hold's reason or for
-// concentration_broken, is told with the break's word, as the legacy record names what came off with a break. A
-// status that ended for a reason of its own, and so ended the hold (its
-// holder departing, the hold then empty), keeps its own reason, the one
-// it ended by. Each is told here and left out of the call's Ended
+// among them), as the record's removals ([goneRecord.removal]). Each keeps
+// the reason it ended by, as the status's own ending names it
+// ([status.End.Reason]: expired, next_turn, fight_ended, rested, let_go),
+// never the break's word: the break says why the hold ended, each row why
+// that status did. Each is told here and left out of the call's Ended
 // ([courier.underBreak]): one removal, told once.
-func removedUnder(gone goneRecord, all []goneRecord, word string) []encounter.ActivationResult {
+func removedUnder(gone goneRecord, all []goneRecord) []encounter.ActivationResult {
 	removed := make([]encounter.ActivationResult, 0)
 	for _, other := range all {
 		if other.Gone.Link != gone.Gone.Link || other.untold() || other.place ||
 			other.Gone.Status == status.ConcentratingID || other.Gone.Status == status.SpellLastingID {
 			continue
 		}
-		row := other.removal()
-		if other.Gone.Why == gone.Gone.Why || other.Gone.Why == status.ReasonConcentrationBroken {
-			row.Reason = word
-		}
-		removed = append(removed, row)
+		removed = append(removed, other.removal())
 	}
 	return removed
 }

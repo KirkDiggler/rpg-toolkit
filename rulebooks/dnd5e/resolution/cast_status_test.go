@@ -159,8 +159,9 @@ func (s *CastStatusTestSuite) TestASecondConcentrationSpellEndsTheFirst() {
 	s.Equal(map[string]string{"marker": "", status.ConcentratingID: "faith-1", status.SpellLastingID: "faith-1"}, links(statusesOf(out, courierClericID)),
 		"one concentration at a time: the new one replaced the first")
 	s.Require().Len(out.ConcentrationBreaks, 1, "the first hold's break is told")
-	s.Contains(breakRemoved(out), [3]string{allyID, ref("blessed"), out.ConcentrationBreaks[0].Reason},
-		"the ally's blessing is told under the break: the new giving replaces the cleric's concentrating first, and it lets its link go")
+	s.Equal("recast", out.ConcentrationBreaks[0].Reason)
+	s.Contains(breakRemoved(out), [3]string{allyID, ref("blessed"), string(status.ReasonConcentrationBroken)},
+		"the ally's blessing is told under the break with its own reason: the cast ends the cleric's concentrating, and it lets its link go")
 	s.False(endedHas(out, allyID, ref("blessed")), "told once, under the break, not on Ended as well")
 }
 

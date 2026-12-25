@@ -41,8 +41,8 @@ func (s *GiveStatusStatusesTestSuite) ownHoldGame() {
 // and so is Bracing's removal under it. A kept giving the keeper's record
 // ends (the cleric keeping Guarded on the hero, her record ended by a
 // giving of hush to her) ends its link: the cleric's hold is told
-// given_hush, as the record is, and the hero's Guarded let_go, the
-// record's lets-go.
+// given_hush, as the record is, and the hero's Guarded under it let_go,
+// its own reason (the record's lets-go), not the break's word.
 func (s *GiveStatusStatusesTestSuite) TestAStatusKeepingItselfUpTellsItsBreakWithItsOwnReason() {
 	s.ownHoldGame()
 	braced, err := s.give(GiveStatusInput{Member: heroID, SourceID: heroID, StatusID: "bracing", ApplicationID: "b-1"}, s.party(nil)...)
@@ -70,8 +70,8 @@ func (s *GiveStatusStatusesTestSuite) TestAStatusKeepingItselfUpTellsItsBreakWit
 	s.Equal(courierClericID, string(hushed.Resolved.ConcentrationBreaks[0].Caster))
 	s.Equal("given_hush", hushed.Resolved.ConcentrationBreaks[0].Reason,
 		"the hold was ended by its keeper's record, which hush ended, and is told why")
-	s.Contains(breakRemoved(hushed.Resolved), [3]string{heroID, status.RefOf("guarded").String(), "given_hush"},
-		"the receiver's Guarded, let go by the record, is told under the break with its word")
+	s.Contains(breakRemoved(hushed.Resolved), [3]string{heroID, status.RefOf("guarded").String(), string(status.ReasonLetGo)},
+		"the receiver's Guarded, let go by the record, is told under the break with its own reason")
 	s.False(endedHas(hushed.Resolved, heroID, status.RefOf("guarded").String()), "and nowhere else")
 }
 

@@ -75,7 +75,7 @@ func (s *CastStatusTestSuite) TestABlessLastsItsCastersTurnEndsAndThenEndsEveryt
 	gone := s.casterTurnEnds(held, 1)
 	s.blessHeld(gone, false, "after the last turn end")
 	s.heldToldAsItsBreak(gone, string(status.ReasonExpired))
-	s.blessingsEnded(gone, "duration", "the spell's lasting ended, its duration over, and took its targets' blessings with it")
+	s.blessingsEnded(gone, "duration", string(status.ReasonExpired), "the spell's lasting ended, its duration over, and took its targets' blessings with it")
 }
 
 func (s *CastStatusTestSuite) TestTheFightsEndEndsABless() {
@@ -86,18 +86,19 @@ func (s *CastStatusTestSuite) TestTheFightsEndEndsABless() {
 	s.Require().NoError(err)
 	s.blessHeld(mergeWritten(out, ended), false, "after the fight's end")
 	s.heldToldAsItsBreak(ended, string(status.ReasonFightEnded))
-	s.blessingsEnded(ended, "combat_end", "the fight's end ended the spell and its targets' blessings with it")
+	s.blessingsEnded(ended, "combat_end", string(status.ReasonFightEnded), "the fight's end ended the spell and its targets' blessings with it")
 }
 
-// blessingsEnded asserts the hero's and the ally's blessings ended in out,
-// told under the hold's break with its word and nowhere else (a removal
-// is told once).
-func (s *CastStatusTestSuite) blessingsEnded(out *Output, word, msg string) {
+// blessingsEnded asserts the hold's break says word, and the hero's and
+// the ally's blessings ended in out, told under the break with their own
+// reason why (the status's ending, never the break's word) and nowhere
+// else (a removal is told once).
+func (s *CastStatusTestSuite) blessingsEnded(out *Output, word, why, msg string) {
 	s.T().Helper()
 	s.Require().Len(out.ConcentrationBreaks, 1)
 	s.Equal(word, out.ConcentrationBreaks[0].Reason, "the break says why the spell ended")
 	for _, member := range []string{heroID, allyID} {
-		s.Contains(breakRemoved(out), [3]string{member, ref("blessed"), word}, msg)
+		s.Contains(breakRemoved(out), [3]string{member, ref("blessed"), why}, msg)
 		for _, e := range boundaryEnded(out) {
 			s.False(e[0] == member && e[1] == ref("blessed"), "told once, under the break")
 		}
