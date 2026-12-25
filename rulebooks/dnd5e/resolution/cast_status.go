@@ -488,7 +488,9 @@ func (m *castMachine) statusStruck(ctx context.Context, targetID string, out Out
 		return nil
 	}
 	result.Attack = &struck
-	if struck.Hit {
+	// A strike resumed after its blow landed reports the Continued half,
+	// which is a hit told at the pause: what the hit gives is given now.
+	if struck.Hit || struck.Continued {
 		mark := len(m.cast.courier.given)
 		for _, g := range m.profile.Attack.OnHitStatuses {
 			apply := status.Apply{Status: g.ID, To: targetID, With: maps.Clone(g.With), Link: m.statusLink}

@@ -928,7 +928,10 @@ func statusArmored(facts generic.Facts, cast *Participants, holder string) {
 // in ("barbarian_level") and "level", its total level. A monster has no class
 // levels and no level, and those numbers are left out: a status that reads
 // one fails to fill rather than reading zero. A holder with no sheet in the
-// cast has no numbers. The map is the caller's.
+// cast has no numbers. A character whose class casts also has "save_dc",
+// its spell save DC now ([character.Character.SpellSaveDC]): Wrath of the
+// Storm reads it, so a real cleric needs nothing given. The map is the
+// caller's.
 func statusHolderNumbers(cast *Participants, holder string) map[string]int {
 	numbers := map[string]int{}
 	var sheet interface {

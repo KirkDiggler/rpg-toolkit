@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
@@ -103,9 +104,13 @@ type frozenCastStatus struct {
 	Hearer            string                   `json:"hearer,omitempty"`
 	Index             int                      `json:"index"`
 	Outcome           CastOutcome              `json:"outcome"`
-	Cost              *Cost                    `json:"cost,omitempty"`
-	Courier           *frozenCourier           `json:"courier,omitempty"`
-	Inner             json.RawMessage          `json:"inner,omitempty"`
+	// Told is that Outcome's targets were told by the output that paused
+	// (a strike paused after its hit, [castMachine.statusPoseStrike]), so
+	// the resume tells only the targets reached after.
+	Told    bool            `json:"told,omitempty"`
+	Cost    *Cost           `json:"cost,omitempty"`
+	Courier *frozenCourier  `json:"courier,omitempty"`
+	Inner   json.RawMessage `json:"inner,omitempty"`
 	// Save is a target's save where it stands, for [castPhaseSave].
 	Save *openTest `json:"save,omitempty"`
 	// Pools are the damage pools read before the save, and NoEffect a
@@ -199,14 +204,25 @@ func (m *castMachine) statusPose(err error, phase castPhase, hearer string, inde
 // holding the strike's frozen header whole.
 //
 // Errors: a state that cannot be written ([ErrBadFrozen]).
+//
+// A strike that paused after its blow landed settled its hit
+// ([Pause.settled]): the cast's pause tells it, beside the targets reached
+// before, as the cast's outcome so far, and the resume tells only what came
+// after ([frozenCastStatus.Told]).
 func (m *castMachine) statusPoseStrike(index int, inner Pause) (Step, error) {
 	state := m.statusFrozen(castPhaseStrike, "", index)
 	state.Inner = json.RawMessage(inner.Frozen)
+	var settled Outcome
+	if struck, ok := inner.settled.(StrikeOutcome); ok {
+		so := m.outcome
+		so.Targets = append(slices.Clone(m.outcome.Targets), CastTargetOutcome{TargetID: m.targets[index].targetID, Attack: &struck})
+		settled, state.Told = so, true
+	}
 	frozen, err := writeFrozen(machineCastStatus, inner.Kind, state)
 	if err != nil {
 		return nil, err
 	}
-	return Pause{Kind: inner.Kind, Ask: inner.Ask, Cost: inner.Cost, Frozen: frozen}, nil
+	return Pause{Kind: inner.Kind, Ask: inner.Ask, Cost: inner.Cost, Frozen: frozen, settled: settled}, nil
 }
 
 // castStatusResumed is a cast on the statuses path taken up again at its
@@ -316,6 +332,9 @@ func (r *castStatusResumed) Start(ctx context.Context, cast *Participants) (Step
 	cast.courier.chooser = m.chooser
 	cast.courier.useRoller(m.roller)
 	m.outcome = f.Outcome
+	if f.Told {
+		m.outcome.Targets = nil
+	}
 	from := f.Index
 	switch f.Phase {
 	case castPhaseSeen:
