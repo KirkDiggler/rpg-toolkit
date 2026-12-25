@@ -170,6 +170,17 @@ type SessionData struct {
 	// dropped, as its area closes.
 	Places map[string][]status.Data `json:"places,omitempty"`
 
+	// PlaceUntil is each open authored place's last world round, by place
+	// id: the place closes when the world reaches it ([encounter.PlaceInput].UntilRounds,
+	// counted by the host). A place with no count of its own is absent.
+	PlaceUntil map[string]int `json:"place_until,omitempty"`
+
+	// WorldRoundHeard is the last world round the places have heard
+	// ([resolution.BoundaryInput.WorldRound]): every round the encounter's
+	// world clock reached past it is passed to them, one boundary each, when
+	// the verb commits ([Manager.passWorldRounds]).
+	WorldRoundHeard int `json:"world_round_heard,omitempty"`
+
 	// World is the id of the world the run is played in, as the host gave
 	// it at Launch ([LaunchInput.World]): what every verb asks the host's
 	// world list by ([Config.WorldStatuses]). An id only: the list itself is

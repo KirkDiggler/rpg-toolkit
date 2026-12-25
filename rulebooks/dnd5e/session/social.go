@@ -129,6 +129,11 @@ func (m *Manager) landSpoken(ctx context.Context, scope *writeScope, in *speakLa
 		if err := m.landGiven(ctx, scope, source, in.OptionID, done.HandedOver, done.Given); err != nil {
 			return false, err
 		}
+		// THE PLACES THE ROW OPENED OR CLOSED (rpg-project#1932), after what
+		// it gave ([Manager.landPlaceChanges]).
+		if err := m.landPlaceChanges(ctx, scope, done.Places); err != nil {
+			return false, err
+		}
 		return done.Beaten, nil
 	}
 	out, err := enc.Speak(ctx, &encounter.SpeakInput{
@@ -147,6 +152,9 @@ func (m *Manager) landSpoken(ctx context.Context, scope *writeScope, in *speakLa
 		return false, err
 	}
 	if err := m.landGiven(ctx, scope, source, in.OptionID, out.HandedOver, out.Given); err != nil {
+		return false, err
+	}
+	if err := m.landPlaceChanges(ctx, scope, out.Places); err != nil {
 		return false, err
 	}
 	return out.Beaten, nil

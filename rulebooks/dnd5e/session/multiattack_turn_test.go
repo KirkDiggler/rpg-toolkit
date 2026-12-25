@@ -461,7 +461,7 @@ func (s *MonsterTurnTestSuite) bossBreaksTheFightersAreaWith(wrath bool, roller 
 	s.Require().NoError(chars.SaveCharacter(ctx, seated))
 	s.encounters.byID["sess"].SightAreas = append(s.encounters.byID["sess"].SightAreas, encounter.SightAreaData{
 		ID: "cloud", SourceID: "fighter", Name: "Fog Cloud",
-		Center: encounter.PositionData{X: 9, Y: 4}, RadiusFeet: 10,
+		Cells: []encounter.PositionData{{X: 9, Y: 4}},
 	})
 	areas, err := mgr.Areas(ctx, &session.ViewInput{Session: "sess", Member: "fighter"})
 	s.Require().NoError(err)

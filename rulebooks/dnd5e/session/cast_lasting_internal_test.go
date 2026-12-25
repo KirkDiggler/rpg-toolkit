@@ -306,7 +306,7 @@ func (s *CastLastingSuite) fogHeld() {
 	stored := s.encounters.byID["sess"]
 	stored.SightAreas = append(stored.SightAreas, encounter.SightAreaData{
 		ID: "fog-cleric", SourceID: "cleric", Name: "Fog Cloud",
-		Center: encounter.PositionData{X: 5, Y: 4}, RadiusFeet: 5,
+		Cells: []encounter.PositionData{{X: 5, Y: 4}},
 	})
 	s.Require().Len(s.areas("ally"), 1, "the fog stands")
 }

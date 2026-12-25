@@ -1333,6 +1333,9 @@ type CoinsRefusal struct {
 // ([CheckContentInput].World) by [status.CheckAuthored]: a name the
 // rulebook has, one name written two ways, a block that does not compile,
 // and what the whole game's rules refuse are each one [StatusRefusal]. A
+// site's places are asked of the same game ([placeRefusals]): a place
+// holding a status the game lacks or a creature's status, and a place's
+// status given to a creature, are each one [StatusRefusal] at its path. A
 // line's or a table game's status is also compiled with the rules
 // ([status.Compile]); one the rules refuse is one [StatusRefusal], in
 // status id order. A status that compiles is then asked about the place
@@ -1418,6 +1421,13 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 	// THE WORLD'S CHECK, the one a launch shares: every block the site
 	// writes, with the world's list, in one game.
 	out.Refusals = append(out.Refusals, authoredRefusals(in.World, authored, refused)...)
+	// THE SITE'S PLACES, against the same game ([placeRefusals]). A game
+	// that cannot be joined is refused once, under no status.
+	placed, err := placeRefusals(in.Dungeon, in.World)
+	if err != nil {
+		placed = []StatusRefusal{{Message: err.Error()}}
+	}
+	out.Refusals = append(out.Refusals, placed...)
 	out.Coins = siteCoinRefusals(in.Dungeon)
 	items := siteItemGrants(in.Dungeon)
 	ids := make([]string, 0, len(items))

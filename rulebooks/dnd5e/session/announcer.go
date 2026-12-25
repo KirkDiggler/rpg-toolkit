@@ -71,15 +71,9 @@ func (a announcerSeam) Announce(
 
 	// Carry the live clock membership, including combatants whose first turn
 	// has not arrived. Resolution owns granting their normal reaction budget.
-	combatTurns := make(map[string]int)
-	for _, member := range roster {
-		clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: member.ID})
-		if err != nil {
-			return fmt.Errorf("announce clock: %w", translate(err))
-		}
-		if clock.Kind == encounter.ClockTurn {
-			combatTurns[string(member.ID)] = clock.Round
-		}
+	combatTurns, err := combatTurnsOf(enc, roster)
+	if err != nil {
+		return fmt.Errorf("announce: %w", err)
 	}
 	// A LAPSE IS NOT A CROSSING: resolution refuses an unknown kind in
 	// Crossed, a refused verb is never saved, and the timer would fire and
@@ -145,6 +139,23 @@ func (a announcerSeam) Announce(
 		return fmt.Errorf("announce: %w", encounter.ErrAnnouncePaused)
 	}
 	return nil
+}
+
+// combatTurnsOf is every member of roster on a fight's clock, with its
+// round: the live clock membership a boundary names, combatants whose first
+// turn has not arrived included.
+func combatTurnsOf(enc *encounter.Encounter, roster []encounter.Member) (map[string]int, error) {
+	combatTurns := make(map[string]int)
+	for _, member := range roster {
+		clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: member.ID})
+		if err != nil {
+			return nil, fmt.Errorf("clock: %w", translate(err))
+		}
+		if clock.Kind == encounter.ClockTurn {
+			combatTurns[string(member.ID)] = clock.Round
+		}
+	}
+	return combatTurns, nil
 }
 
 // boundaryLanding is the one landing of a boundary's output, paused or

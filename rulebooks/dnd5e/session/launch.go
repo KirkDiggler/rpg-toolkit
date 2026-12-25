@@ -395,6 +395,13 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		}
 	}
 
+	// 4b. THE PLACES THAT STAND FROM LAUNCH hold their statuses, given
+	// through the courier once everyone is placed ([Manager.giveLaunchPlaces]);
+	// the encounter stood them up at Setup.
+	if err := m.giveLaunchPlaces(ctx, scope, in.Dungeon.Field.Places); err != nil {
+		return nil, fmt.Errorf("launch: %w", saveErrorAfterWrites(scope, "", err))
+	}
+
 	// 5. The run.
 	report, delivery, err := m.commit(ctx, scope)
 	if err != nil {
@@ -577,7 +584,7 @@ func launchWorld(
 		Senders:      senders,
 		Key:          key,
 		Content:      content,
-		Field:        dungeon.Field,
+		Field:        placesField(dungeon.Field),
 		Endings:      endings,
 		Retention:    encounter.RetentionUnbounded,
 		Capabilities: encounter.RefusingCapabilities(),

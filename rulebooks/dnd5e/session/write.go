@@ -1637,6 +1637,17 @@ func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (
 		}
 	}
 	m.absorbStatusChanges(scope)
+	// THE PLACES A MACHINE'S STATE OPENED OR CLOSED, then THE WORLD ROUNDS
+	// THE VERB PASSED, heard at the places (rpg-project#1932): both before
+	// the save, so what they write is this verb's one persist.
+	if err := m.landDuePlaces(ctx, scope); err != nil {
+		report := SaveReport{Written: append([]string(nil), scope.written...)}
+		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
+	}
+	if err := m.passWorldRounds(ctx, scope); err != nil {
+		report := SaveReport{Written: append([]string(nil), scope.written...)}
+		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
+	}
 	if scope.enc.HasDueStatuses() {
 		report := SaveReport{Written: append([]string(nil), scope.written...)}
 		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "",

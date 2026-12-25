@@ -100,6 +100,14 @@ func placeEndReason(ended []resolution.PlaceEnded, place string) string {
 func closePlaceAreas(scope *writeScope, ends []areaEnd) error {
 	closed := false
 	for _, end := range ends {
+		// AN AUTHOR'S PLACE is the encounter's to close, by its own verb
+		// ([endPlace]); a cast's area ends under its caster's id.
+		if _, authored := scope.enc.Place(end.source); authored {
+			if err := endPlace(scope, end.source, end.reason); err != nil {
+				return err
+			}
+			continue
+		}
 		removed, err := scope.enc.RemoveSightArea(&encounter.RemoveSightAreaInput{SourceID: end.source, Reason: end.reason})
 		if err != nil {
 			return translate(err)
