@@ -1,22 +1,21 @@
 // Copyright (C) 2026 Kirk Diggler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//go:build placewords
-
-// A PLACE'S STATUS GIVEN TO A CREATURE (rpg-project#1932, B4). A row, a state
-// or a thing gives only what the site declares, and a site can declare a
-// place's status only in the words the root holds back until this check
-// lands (`obscures`, `occupants`). Until the root releases them, the declared
-// smoke below is refused as held back, and these run under
-// `-tags placewords` against a root that has released them; the tag goes when
-// the session pins that root.
+// A PLACE'S STATUS GIVEN TO A CREATURE (rpg-project#1932, B4). A site lists
+// smoke, a status that takes sight away (`obscures`): a place's. A row, a
+// state, a table game or a thing that gives it to a creature is refused
+// where it is given; a place that holds it, given by nobody, passes.
 
 package session_test
 
-import "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+import (
+	"strings"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+)
 
 // smokeDeclared is a site status that takes sight away: a place's.
-const smokeDeclared = "statuses:\n  smoke:\n    name: Smoke\n    obscures: heavy\n"
+const smokeDeclared = "statuses:\n  smoke:\n    name: Smoke\n    obscures: heavy\n    maintenance: [ { ends_on: doused } ]\n"
 
 // Catches a row allowed to give a creature a place's status.
 func (s *CheckPlacesSuite) TestARowGivingACreatureAPlacesStatusIsRefused() {
@@ -43,6 +42,16 @@ func (s *CheckPlacesSuite) TestAThingGivingAPlacesStatusIsRefused() {
 		"- give: { status: bulls-strength, until: { rounds: 2 } }",
 		"- give: { status: smoke, until: { rounds: 2 } }")
 	s.Equal([]session.StatusRefusal{smokeGiven("items.quick-tonic")}, s.check(raw))
+}
+
+// Catches a table game allowed to give a creature a place's status.
+func (s *CheckPlacesSuite) TestAGameGivingACreatureAPlacesStatusIsRefused() {
+	pairs := writtenContestPairs(smokeDeclared)
+	pairs[3] = strings.ReplaceAll(pairs[3], "status: tipsy", "status: smoke")
+	s.Require().Contains(pairs[3], "status: smoke", "the written game gives smoke")
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: compiledSite(s.T(), pairs)})
+	s.Require().NoError(err)
+	s.Equal([]session.StatusRefusal{smokeGiven("games.ladys-favor.smoke")}, checked.Refusals)
 }
 
 // Catches a check that refuses a place holding a site's own place status.

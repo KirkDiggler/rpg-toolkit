@@ -24,7 +24,7 @@ import (
 // and that lasts two rounds once open. Played through the doors: launch, the
 // lever, the line, world rounds by waiting, and a restart mid-run. Fog hurts
 // nobody, so what a round heard at a place DOES is played with a burning pit
-// once the root releases its occupant words.
+// the site writes ([BurningPitSuite]).
 type PlacesPlayedSuite struct {
 	suite.Suite
 	scene *giveScene
