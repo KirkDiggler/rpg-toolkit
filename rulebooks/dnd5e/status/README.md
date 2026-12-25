@@ -664,3 +664,12 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   holding the senses its race's traits list (`races.Trait.Feet`).
   Tremorsense is not a status: it perceives what touches the ground, a
   fact about each creature perceived, which no `SeesThrough` can say.
+- **Why, in a player's words.** A row's `Why` is `WhyInWords`: the fact
+  the effect turned on (the leaf's `Answer.Facet` and `Answer.Got`)
+  through its `FactWords` in `fact_words.go`, one entry per facet: what
+  it depends on when the event did not carry the fact ("Depends on
+  whether you have advantage"), and what is so when it refused ("The
+  attacker is not within 5 feet of the target"). A status's own pool
+  says how much is left ("No dice left"). The leaf's text stays where no
+  fact decided (an older overlapping status, a spent once-per, a From
+  not held) and for an author's value the words do not name.

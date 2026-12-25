@@ -43,7 +43,7 @@ func Rows(who string, held Held, answers []Answer) []Row {
 		for j, do := range a.Do {
 			words[j] = SayDo(do)
 		}
-		rows = append(rows, Row{Who: who, Status: a.Status, Title: TitleOf(held, a.Status), State: a.State, Does: strings.Join(words, ", "), Why: a.Why, From: heldFrom(held, a.Status)})
+		rows = append(rows, Row{Who: who, Status: a.Status, Title: TitleOf(held, a.Status), State: a.State, Does: strings.Join(words, ", "), Why: WhyInWords(a), From: heldFrom(held, a.Status)})
 	}
 	return rows
 }
