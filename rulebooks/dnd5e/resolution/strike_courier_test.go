@@ -375,21 +375,22 @@ func (s *StrikeCourierTestSuite) TestWrathOfTheStormAsksOnlyOneOffer() {
 	s.Equal(5, o.StatusDamage[0].Damage, "the halving is on the strike's record too")
 }
 
-// TestAnUnplacedProtectorRefusesTheAttack: protection measures the target
-// to its holder; with the holder off the map that distance is unknown and
-// the courier refuses the firing, naming the status and the fact
-// (reconcile group 3).
-func (s *StrikeCourierTestSuite) TestAnUnplacedProtectorRefusesTheAttack() {
+// TestAnUnplacedProtectorIsNotOffered: protection measures the target to
+// its holder; with the holder off the map it stands beside nobody, so
+// Protection is not offered and the attack goes ahead on one die
+// (finding 13; it was refused as unanswerable before).
+func (s *StrikeCourierTestSuite) TestAnUnplacedProtectorIsNotOffered() {
 	s.off[courierClericID] = true
 	protector := s.reacting(courierClericID, status.Data{ID: "fighting_style_protection"})
 	protector.Character.Inventory = []character.InventoryItemData{{Type: shared.EquipmentTypeArmor, ID: armor.Shield, Quantity: 1}}
 	protector.Character.EquipmentSlots = character.EquipmentSlots{character.SlotOffHand: armor.Shield}
 	s.roll(16, 4, 1)
 	out, err := s.run(NewStrike(s.strike()), s.member(heroID), s.member(allyID), protector)
-	s.Require().ErrorIs(err, ErrStatusCannotAnswer)
-	s.ErrorContains(err, "fighting_style_protection")
-	s.ErrorContains(err, "beside_holder is missing")
-	s.Nil(out)
+	s.Require().NoError(err)
+	s.Nil(out.Posed, "nobody is asked about Protection")
+	o, ok := out.Outcome.(StrikeOutcome)
+	s.Require().True(ok)
+	s.Equal(16, o.Roll, "one die: no disadvantage from a protector beside nobody")
 }
 
 func (s *StrikeCourierTestSuite) TestPackTacticsNeedsAnAllyBeside() {

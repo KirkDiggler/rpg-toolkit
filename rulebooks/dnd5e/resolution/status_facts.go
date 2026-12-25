@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -246,7 +247,8 @@ func statusTargetSide(in *statusAttackInput, subject generic.Subject) generic.Ev
 //   - target_ally: the stance from holder toward the target is allied (yes)
 //     or known otherwise (no); an unknown stance leaves it out.
 //   - beside_holder: the target is within 5 feet of the holder, by the
-//     frame's target→holder distance; unknown leaves it out.
+//     frame's target→holder distance; a holder not on the map ([unplaced])
+//     is beside nobody (no); otherwise unknown leaves it out.
 //   - seen: holder→attacker Sees — whether the holder can see the attacker.
 //   - shield: whether the holder has a shield in hand ([statusShield]).
 //   - armored: [statusArmored].
@@ -269,6 +271,8 @@ func statusOtherAttackedEvent(in *statusAttackInput, holder string) (generic.Eve
 	}
 	if cells, known := in.Frame.Pair(target, holder).DistanceCells.Get(); known {
 		facts[status.FacetBesideHolder] = pick(cells <= combat.AdjacentCells, status.Yes, status.No)
+	} else if unplaced(in.Frame, holder) {
+		facts[status.FacetBesideHolder] = status.No
 	}
 	setYesNo(facts, status.FacetSeen, in.Frame.Pair(holder, attacker).Sees)
 	statusShield(facts, in.Cast, holder)
@@ -1144,4 +1148,17 @@ func statusWieldEvent(cast *Participants, wielder string, attack *combatActions.
 	}
 	statusWeaponFacts(facts, action, attack, cast, wielder)
 	return generic.Event{Subject: status.Wield, Facts: facts, Numbers: statusHolderNumbers(cast, wielder)}, nil
+}
+
+// unplaced is whether member is not on the map: frame's pairs cover every
+// placed member (Complete) and none names member. Such a member stands
+// beside nobody, so a reaction that needs it beside someone is not
+// offered rather than unanswerable.
+func unplaced(frame contributions.Frame, member string) bool {
+	if !frame.Complete {
+		return false
+	}
+	return !slices.ContainsFunc(frame.Pairs, func(p contributions.PairFacts) bool {
+		return p.From == member || p.To == member
+	})
 }
