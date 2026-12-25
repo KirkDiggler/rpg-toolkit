@@ -208,3 +208,28 @@ func withSaveDC(statuses []status.Data, dc int) []status.Data {
 	}
 	return statuses
 }
+
+// onStatusesBeforeLaunch strips each fixture sheet to its statuses before a
+// launch (no condition, the free reactions as statuses), so the launch and
+// everything after it read the sheets from their statuses with no re-look.
+// A test that counts what its launch saves uses it in place of a look after
+// the launch, which would save again.
+func onStatusesBeforeLaunch(chars *fakeCharacters) {
+	for id, sheet := range chars.byID {
+		sheet.Conditions = nil
+		chars.byID[id] = withFreeStatuses(sheet)
+	}
+}
+
+// requireReadOnStatuses is lookAgainLive's precondition alone: every seated
+// member with a sheet is read from their statuses. It saves nothing.
+func requireReadOnStatuses(t testing.TB, mgr *session.Manager, chars *fakeCharacters, run string) {
+	t.Helper()
+	world, err := mgr.LoadWorldForTest(context.Background(), run)
+	require.NoError(t, err, "the run's world loads")
+	for _, member := range world.ToData().Members {
+		if _, sheet := chars.byID[string(member.ID)]; sheet {
+			require.True(t, heldOf(t, mgr, run, string(member.ID)).Statuses, "precondition: %s is read from their statuses", member.ID)
+		}
+	}
+}

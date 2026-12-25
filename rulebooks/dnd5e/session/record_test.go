@@ -214,8 +214,10 @@ func (s *SpeakWorldSuite) TestBeatIsVerbatim() {
 // TestNilRecordStreamRefused: a manager without a record stream is refused
 // at construction, naming the field.
 func (s *ManagerTestSuite) TestNilRecordStreamRefused() {
-	_, err := session.NewManager(&session.Config{
-		Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: testCharacters(),
+	characters := testCharacters()
+	sessions := newFakeSessions()
+	_, err := session.NewManager(&session.Config{StatusesLive: true,
+		Sessions: sessions, Encounters: newFakeEncounters(), Characters: characters,
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), Acts: session.Told(session.DiscardActs{}),
 		Dice: testDice{}, PresentationIDs: testPresentationIDs{}, TurnDriver: session.Pass{},
 	})

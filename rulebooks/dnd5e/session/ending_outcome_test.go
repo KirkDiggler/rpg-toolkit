@@ -37,7 +37,7 @@ func (s *EndingOutcomeSuite) SetupTest() {
 // manager is a manager over this suite's stores, its acts captured live. A
 // second manager over the same stores is a reload.
 func (s *EndingOutcomeSuite) manager(live *actCapture) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters, Acts: session.Told(live),
@@ -58,6 +58,7 @@ func (s *EndingOutcomeSuite) endsBy(ending string) (*session.Manager, *actCaptur
 		{Key: "out", Trigger: encounter.TriggerExternal{}},
 	}
 	launchScene(s.T(), mgr, sc)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	_, err := mgr.End(context.Background(), &session.EndInput{Session: "sess", Ending: ending})
 	s.Require().NoError(err)

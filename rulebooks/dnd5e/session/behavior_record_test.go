@@ -42,13 +42,14 @@ func (s *LaunchSuite) TestBehaviorRecordLiveMatchesCatchupAfterReload() {
 			s.Equal(string(event.Fields), string(byID[event.ID]), "published record %s must already be saved unchanged", event.ID)
 		}
 	}}
-	cfg := &session.Config{Record: probe, Acts: session.Told(s.stream), Seats: s.seats,
+	cfg := &session.Config{StatusesLive: true, Record: probe, Acts: session.Told(s.stream), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: die, TurnDriver: session.Driver(),
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters}
 	s.mgr, err = session.NewManager(cfg)
 	s.Require().NoError(err)
 	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{Session: "run", DungeonKey: compiled.Key, Dungeon: &compiled, Party: []string{"alice"}})
 	s.Require().NoError(err)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "run")
 	initial, err := s.mgr.Record(context.Background(), &session.RecordReadInput{Session: "run"})
 	s.Require().NoError(err)
 	s.Require().NotEmpty(initial.Events)

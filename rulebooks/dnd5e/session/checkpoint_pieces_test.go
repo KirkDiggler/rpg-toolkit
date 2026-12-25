@@ -247,11 +247,12 @@ func (s *piecesBase) SetupTest() {
 }
 
 func (s *piecesBase) managerOver(store *appendingStore, encounters session.EncounterRepository) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{
+	sessions := storeSessions{store: store.fencedStore}
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
-		Sessions: storeSessions{store: store.fencedStore}, Encounters: encounters, Characters: store.chars,
+		Sessions: sessions, Encounters: encounters, Characters: store.chars,
 	})
 	s.Require().NoError(err)
 	return mgr
@@ -261,10 +262,12 @@ func (s *piecesBase) managerOver(store *appendingStore, encounters session.Encou
 func (s *piecesBase) launchKeep(store *appendingStore, encounters session.EncounterRepository) *session.Manager {
 	mgr := s.managerOver(store, encounters)
 	compiled := smallKeep(s.T())
+	onStatusesBeforeLaunch(store.chars)
 	_, err := mgr.Launch(context.Background(), &session.LaunchInput{
 		Session: testSession, Dungeon: &compiled, Party: []string{"alice", "bob"},
 	})
 	s.Require().NoError(err)
+	requireReadOnStatuses(s.T(), mgr, store.chars, testSession)
 	return mgr
 }
 
@@ -310,8 +313,10 @@ func (s *piecesBase) step(mgr *session.Manager, from spatial.Position) spatial.P
 // and the marks the store keeps are the marks the save named.
 func (s *PiecesCheckpointSuite) TestLaunchWritesEveryPiece() {
 	mgr := s.managerOver(s.store.appendingStore, s.store)
+	onStatusesBeforeLaunch(s.store.chars)
 	_, err := mgr.Launch(context.Background(), sceneInput(watchedHall()))
 	s.Require().NoError(err)
+	requireReadOnStatuses(s.T(), mgr, s.store.chars, "sess")
 
 	s.Require().Len(s.store.calls, 1)
 	launch := s.store.calls[0]
@@ -431,8 +436,10 @@ func (s *PiecesCheckpointSuite) TestALeaverIsRemoved() {
 	hall := authoredWorld()
 	hall.Party = append(hall.Party, seatAt("bob", 3, 3))
 	mgr := s.managerOver(s.store.appendingStore, s.store)
+	onStatusesBeforeLaunch(s.store.chars)
 	_, err := mgr.Launch(context.Background(), sceneInput(hall))
 	s.Require().NoError(err)
+	requireReadOnStatuses(s.T(), mgr, s.store.chars, "sess")
 
 	_, err = mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: testSession, Member: "bob"})
 	s.Require().NoError(err)
@@ -454,8 +461,10 @@ func (s *PiecesCheckpointSuite) TestALeaverIsRemoved() {
 // piece and mark it held.
 func (s *PiecesCheckpointSuite) TestAStaleSaveLandsNothing() {
 	mgr := s.managerOver(s.store.appendingStore, s.store)
+	onStatusesBeforeLaunch(s.store.chars)
 	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
+	requireReadOnStatuses(s.T(), mgr, s.store.chars, "sess")
 	before := maps.Clone(s.store.pieces[testSession])
 	world := s.storedJSON()
 	s.store.onGet = func() { s.store.versions[testSession]++ }
@@ -478,8 +487,10 @@ func (s *PiecesCheckpointSuite) TestThePiecesLoadIsTheWholeLoad() {
 	whole := newAppendingStore()
 	launch := func(store *appendingStore, encounters session.EncounterRepository) *session.Manager {
 		mgr := s.managerOver(store, encounters)
+		onStatusesBeforeLaunch(store.chars)
 		_, err := mgr.Launch(context.Background(), sceneInput(watchedHall()))
 		s.Require().NoError(err)
+		requireReadOnStatuses(s.T(), mgr, store.chars, "sess")
 		return mgr
 	}
 	piecesMgr := launch(s.store.appendingStore, s.store)
@@ -516,8 +527,10 @@ func (s *PiecesCheckpointSuite) TestThePiecesLoadIsTheWholeLoad() {
 func (s *PiecesCheckpointSuite) TestASeatedLevelWritesTheHeadAlone() {
 	s.store.chars.byID["alice"] = advancingFighter("alice")
 	mgr := s.managerOver(s.store.appendingStore, s.store)
+	onStatusesBeforeLaunch(s.store.chars)
 	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
+	requireReadOnStatuses(s.T(), mgr, s.store.chars, "sess")
 
 	out, err := mgr.LevelUp(context.Background(), &session.LevelUpInput{
 		Character: "alice", HitPointMethod: session.HitPointsAverage,
@@ -536,8 +549,10 @@ func (s *PiecesCheckpointSuite) TestASeatedLevelWritesTheHeadAlone() {
 // with the whole rest, as before this leg.
 func (s *PiecesCheckpointSuite) TestAHostWithoutTheCapabilityAppends() {
 	mgr := s.managerOver(s.store.appendingStore, appendingOnly{fencedOnly{store: s.store.appendingStore}})
+	onStatusesBeforeLaunch(s.store.chars)
 	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
+	requireReadOnStatuses(s.T(), mgr, s.store.chars, "sess")
 	_, err = mgr.Move(context.Background(), &session.MoveInput{
 		Session: testSession, Member: "alice", Path: []spatial.Position{{X: 2, Y: 1}},
 	})

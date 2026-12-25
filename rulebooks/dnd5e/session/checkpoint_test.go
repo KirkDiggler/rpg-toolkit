@@ -158,7 +158,7 @@ func (s *CheckpointFenceSuite) manager(acts *fakeStream, runner session.Continua
 func (s *CheckpointFenceSuite) managerWith(
 	acts *fakeStream, runner session.ContinuationRunner, dice session.Roller,
 ) *session.Manager {
-	cfg := &session.Config{
+	cfg := &session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(acts), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: dice, TurnDriver: session.Driver(),
@@ -293,6 +293,7 @@ func (s *CheckpointFenceSuite) TestAStaleContinuationPersistsNothing() {
 		Monsters: []dungeonspec.MonsterPlacement{goblin},
 		Endings:  []encounter.EndingInput{{Key: "out", Trigger: encounter.TriggerExternal{}}},
 	})
+	lookAgainLive(s.T(), mgr, s.store.chars, s.store.sessions, "sess")
 	acts.published = nil
 
 	answer, err := mgr.Move(context.Background(), &session.MoveInput{
@@ -322,11 +323,12 @@ func (s *CheckpointFenceSuite) TestAFencedReadKeepsTheContract() {
 	mgr := s.manager(&fakeStream{}, nil)
 	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
-	mgr, err = session.NewManager(&session.Config{
+	sessions := storeSessions{store: s.store}
+	mgr, err = session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
-		Sessions: storeSessions{store: s.store}, Encounters: emptyReadStore{s.store}, Characters: s.store.chars,
+		Sessions: sessions, Encounters: emptyReadStore{s.store}, Characters: s.store.chars,
 	})
 	s.Require().NoError(err)
 
@@ -353,11 +355,12 @@ func (n noAdvanceStore) SaveFenced(_ context.Context, in *session.SaveFencedInpu
 }
 
 func (s *CheckpointFenceSuite) TestASaveThatDoesNotAdvanceTheVersionIsABrokenRepository() {
-	mgr, err := session.NewManager(&session.Config{
+	sessions := storeSessions{store: s.store}
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
-		Sessions: storeSessions{store: s.store}, Encounters: noAdvanceStore{s.store}, Characters: s.store.chars,
+		Sessions: sessions, Encounters: noAdvanceStore{s.store}, Characters: s.store.chars,
 	})
 	s.Require().NoError(err)
 
@@ -375,11 +378,12 @@ func (s *CheckpointFenceSuite) fight(rolls ...int) *session.Manager {
 	// One die per member of the bubble, each a 1 (a legal d20 face; every
 	// member moves up by the same 1, so the order is what it was with 0s).
 	roller := &sequenceDice{rolls: append([]int{1, 1}, rolls...)}
+	liveSessions := storeSessions{store: s.store}
 	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: roller, TurnDriver: session.Pass{},
-		Sessions: storeSessions{store: s.store}, Encounters: s.store, Characters: s.store.chars,
+		Sessions: liveSessions, Encounters: s.store, Characters: s.store.chars,
 	})
 	s.Require().NoError(err)
 	launched, err := mgr.Launch(context.Background(), sceneInput(scene{
@@ -608,11 +612,12 @@ func (l *heldLocker) held(character string) bool {
 // between the clear and the save.
 func (s *CheckpointFenceSuite) TestTheClearedSeatsGuardIsHeldAcrossTheSave() {
 	locker := &heldLocker{characters: map[string]bool{}}
-	mgr, err := session.NewManager(&session.Config{
+	sessions := storeSessions{store: s.store}
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(), Locker: locker,
-		Sessions: storeSessions{store: s.store}, Encounters: s.store, Characters: s.store.chars,
+		Sessions: sessions, Encounters: s.store, Characters: s.store.chars,
 	})
 	s.Require().NoError(err)
 	sc := authoredWorld()

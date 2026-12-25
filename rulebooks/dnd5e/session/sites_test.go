@@ -114,7 +114,7 @@ func (s *SiteSuite) SetupTest() {
 
 // manager is one process over the suite's shared stores, with its own sites.
 func (s *SiteSuite) manager(encounters session.EncounterRepository, sites encounter.SiteProvider) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true,
 		Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
@@ -157,6 +157,7 @@ func (s *SiteSuite) TestAWarmLoadCompilesNothing() {
 	mgr := s.manager(newSiteStore(), sites)
 	_, err := mgr.Launch(s.ctx, sceneInput(authoredWorld()))
 	s.Require().NoError(err)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	askedBefore, sourcedBefore := sites.counts()
 
 	_, err = mgr.Move(s.ctx, &session.MoveInput{Session: testSession, Member: "alice", Path: []spatial.Position{{X: 2, Y: 1}}})
@@ -173,6 +174,7 @@ func (s *SiteSuite) TestAColdProcessLoadsFromTheStoredPieceAndAnswersTheSame() {
 	warm := s.manager(store, newCountingSites())
 	_, err := warm.Launch(s.ctx, sceneInput(authoredWorld()))
 	s.Require().NoError(err)
+	lookAgainLive(s.T(), warm, s.characters, s.sessions, "sess")
 	want := s.sight(warm)
 
 	coldSites := newCountingSites()
@@ -221,8 +223,10 @@ func (s *SiteSuite) TestTwoSessionsOnOneSiteShareIt() {
 	second.Party = []sceneSeat{seatAt("bob", 1, 1)}
 	_, err := mgr.Launch(s.ctx, sceneInput(first))
 	s.Require().NoError(err)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	_, err = mgr.Launch(s.ctx, sceneInput(second))
 	s.Require().NoError(err)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	a, err := mgr.LoadWorldForTest(s.ctx, testSession)
 	s.Require().NoError(err)
@@ -313,6 +317,7 @@ func (s *SiteSuite) TestASiteEvictedBetweenTheTwoAsksFallsThroughToTheStoredPiec
 		mgr := s.manager(store, sites)
 		_, err := mgr.Launch(s.ctx, sceneInput(authoredWorld()))
 		s.Require().NoError(err)
+		lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 		sites.armed = true
 		_, err = mgr.View(s.ctx, &session.ViewInput{Session: testSession, Member: "alice"})
 		s.Require().NoError(err)
@@ -324,6 +329,7 @@ func (s *SiteSuite) TestASiteEvictedBetweenTheTwoAsksFallsThroughToTheStoredPiec
 		mgr := s.manager(newFakeEncounters(), sites)
 		_, err := mgr.Launch(s.ctx, sceneInput(authoredWorld()))
 		s.Require().NoError(err)
+		lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 		sites.armed = true
 		_, err = mgr.View(s.ctx, &session.ViewInput{Session: testSession, Member: "alice"})
 		s.Require().ErrorIs(err, session.ErrUnknownSite)
