@@ -12,15 +12,10 @@ import (
 // none of them has an ending, as none of the old conditions removed itself;
 // only the sheet takes one off ([effects.Ended]).
 //
-// Again is Replace for every one. The evidence is the sheet's door
-// (character.go, onConditionApplied, "ONE CONDITION PER IDENTITY"): a
-// condition arriving at an address the sheet already holds replaces what is
-// there, and conditions/applied_twice_test.go
-// TestEveryBearingConditionAppliedTwiceLeavesOne pins it ("the replaced
-// instance is detached"). The instance's own Apply refusing a second Apply
-// (CodeAlreadyExists) guards one object against double subscription, not a
-// second giving. A style holds nothing, so Replace and Ignore differ only in
-// which giving is kept.
+// Again is Ignore for every one (rpg-project#1932): a style is held for
+// good, so a second grant changes nothing. A grant is not a door a player
+// chooses, so nothing asks [Game.RefusesGiving] of it and it has no words
+// of its own: the leaf's ignore drops it silently.
 
 // stylesTwoWeaponFloor is the floor of two-weapon fighting's bonus: the
 // modifier counts only when it is positive.
@@ -34,7 +29,7 @@ var fightingStyleArchery = Status{
 	Name:   "fighting_style_archery",
 	Title:  "Archery",
 	Detail: "Adds 2 to attack rolls you make with ranged weapons.",
-	Again:  effects.Replace,
+	Again:  effects.Ignore,
 	Effects: []Effect{{
 		Name: "steady aim", On: []effects.Subject{Attack},
 		When: []effects.When{{FacetWeapon: {Yes}, FacetWeaponKind: {Ranged}}},
@@ -47,7 +42,7 @@ var fightingStyleArchery = Status{
 var fightingStyleDefense = Status{
 	Name:  "fighting_style_defense",
 	Title: "Defense",
-	Again: effects.Replace,
+	Again: effects.Ignore,
 	Effects: []Effect{{
 		Name: "armored", On: []effects.Subject{ArmorClass},
 		When: []effects.When{{FacetArmored: {Yes}}},
@@ -66,7 +61,7 @@ var fightingStyleDueling = Status{
 	Name:   "fighting_style_dueling",
 	Title:  "Dueling",
 	Detail: "Adds 2 damage when you wield a melee weapon in one hand and no other weapon.",
-	Again:  effects.Replace,
+	Again:  effects.Ignore,
 	Effects: []Effect{{
 		Name: "one blade", On: []effects.Subject{Damage},
 		When: []effects.When{{
@@ -89,7 +84,7 @@ var fightingStyleGreatWeaponFighting = Status{
 	Name:   "fighting_style_great_weapon_fighting",
 	Title:  "Great Weapon Fighting",
 	Detail: "Rerolls weapon damage dice that roll a 1 or 2 when you attack with a melee weapon held in both hands.",
-	Again:  effects.Replace,
+	Again:  effects.Ignore,
 	Effects: []Effect{{
 		Name: "two hands", On: []effects.Subject{Damage},
 		When: []effects.When{{FacetWeapon: {Yes}, FacetWeaponKind: {Melee}, FacetHands: {Two}}},
@@ -121,7 +116,7 @@ var fightingStyleGreatWeaponFighting = Status{
 var fightingStyleProtection = Status{
 	Name:  "fighting_style_protection",
 	Title: "Protection",
-	Again: effects.Replace,
+	Again: effects.Ignore,
 	Effects: []Effect{
 		{
 			Name: "shield raised", On: []effects.Subject{OtherAttacked},
@@ -150,7 +145,7 @@ var fightingStyleTwoWeaponFighting = Status{
 	Name:   "fighting_style_two_weapon_fighting",
 	Title:  "Two-Weapon Fighting",
 	Detail: "Adds your ability modifier to the damage of your off-hand attack.",
-	Again:  effects.Replace,
+	Again:  effects.Ignore,
 	Effects: []Effect{{
 		Name: "off hand", On: []effects.Subject{Damage},
 		When: []effects.When{{FacetWeapon: {Yes}, FacetOffHand: {Yes}}},

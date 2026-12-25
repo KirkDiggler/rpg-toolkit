@@ -13,7 +13,7 @@ package status_test
 //
 //	fighting_style_archery_test.go
 //	  TestNewFightingStyleArcheryCondition        machinery: the old constructor and IsApplied; Give is TestEachIsGivenByItsRefID
-//	  TestApplyAndRemove                          ported: TestGivenAgainReplacesAndEndedByTheSheet (the double Apply error is the instance's
+//	  TestApplyAndRemove                          ported: TestGivenAgainChangesNothingAndEndedByTheSheet (the double Apply error is the instance's
 //	                                                bus guard; a second giving at the sheet's door replaces)
 //	  TestAddsToRangedAttacks                     ported: TestArcheryAddsToRangedWeaponAttacks
 //	  TestDoesNotAddToMeleeAttacks                ported: TestArcheryLeavesOtherAttacksAlone
@@ -23,7 +23,7 @@ package status_test
 //	                                                who holds it is the courier's
 //	fighting_style_defense_test.go
 //	  TestNewFightingStyleDefenseCondition        machinery, as for archery
-//	  TestApplyAndRemove                          ported: TestGivenAgainReplacesAndEndedByTheSheet
+//	  TestApplyAndRemove                          ported: TestGivenAgainChangesNothingAndEndedByTheSheet
 //	  TestAddsACWhenWearingArmor                  ported: TestDefense
 //	  TestDoesNotAddACWithoutArmor                ported: TestDefense
 //	  TestDoesNotAddToOtherCharacters             courier: ArmorClass is asked of the holder's own statuses only; TestDefense asserts
@@ -31,7 +31,7 @@ package status_test
 //	  TestToJSON                                  machinery, as for archery
 //	fighting_style_dueling_test.go
 //	  TestNewFightingStyleDuelingCondition        machinery, as for archery
-//	  TestApplyAndRemove                          ported: TestGivenAgainReplacesAndEndedByTheSheet
+//	  TestApplyAndRemove                          ported: TestGivenAgainChangesNothingAndEndedByTheSheet
 //	  TestAddsDamageWithOneHandedWeapon           ported: TestDuelingAddsTwoWithOneBlade (+2 of the damage's own type);
 //	                                                "not doubled on a critical" is a flat amount, which C2 never doubles: courier
 //	  TestDoesNotAddWithTwoHandedWeapon           ported: TestDuelingNeedsOneBladeAlone
@@ -42,7 +42,7 @@ package status_test
 //	  TestToJSON                                  machinery, as for archery
 //	fighting_style_great_weapon_fighting_test.go
 //	  TestNewFightingStyleGreatWeaponFightingCondition  machinery, as for archery
-//	  TestApplyAndRemove                          ported: TestGivenAgainReplacesAndEndedByTheSheet
+//	  TestApplyAndRemove                          ported: TestGivenAgainChangesNothingAndEndedByTheSheet
 //	  TestRerolls1sAnd2s                          ported in part: TestGreatWeaponFightingRerollsTheWeaponsLowDice answers
 //	                                                Reroll{Below: 2, Weapon: true}; rolling the dice, the trace, the subtotal and the
 //	                                                reroll's source are the courier's (C2)
@@ -55,7 +55,7 @@ package status_test
 //	  TestToJSON                                  machinery, as for archery
 //	fighting_style_protection_test.go
 //	  TestNewFightingStyleProtectionCondition     machinery, as for archery
-//	  TestApplyAndRemove                          ported: TestGivenAgainReplacesAndEndedByTheSheet
+//	  TestApplyAndRemove                          ported: TestGivenAgainChangesNothingAndEndedByTheSheet
 //	  TestImposesDisadvantageOnNearbyAlly         ported: TestProtectionOffersTheReactionForDisadvantage (the offer, its cost of the
 //	                                                turn's reaction, and the yes carrying the Mode); spending the reaction is the door's
 //	                                                (SplitCost: the courier prices the turn's part through the sheet), and the Mode
@@ -76,7 +76,7 @@ package status_test
 //	  TestToJSON                                  machinery, as for archery
 //	fighting_style_two_weapon_fighting_test.go
 //	  TestNewFightingStyleTwoWeaponFightingCondition  machinery, as for archery
-//	  TestApplyAndRemove                          ported: TestGivenAgainReplacesAndEndedByTheSheet
+//	  TestApplyAndRemove                          ported: TestGivenAgainChangesNothingAndEndedByTheSheet
 //	  TestAddsDamageToOffHandAttack               ported: TestTwoWeaponFightingAddsAPositiveModifier; "not doubled": flat, C2
 //	  TestDoesNotAddANegativeModifierTwice        ported: TestTwoWeaponFightingAddsAPositiveModifier (the bonus fills to 0)
 //	  TestDoesNotAddToMainHandAttack              ported: TestTwoWeaponFightingOnlyOnTheOffHand
@@ -171,15 +171,16 @@ func (s *StylesPortSuite) TestEachIsGivenByItsRefID() {
 		st := given(s.T(), s.game, id, nil)
 		s.Equal(id, st.Name)
 		s.Equal(title, st.Title, id)
-		s.Equal(effects.Replace, st.Again, id)
+		s.Equal(effects.Ignore, st.Again, id)
 		s.Empty(st.Ends, "%s never ends by itself", id)
 	}
 	s.Equal("Adds 2 to attack rolls you make with ranged weapons.", given(s.T(), s.game, stylesArchery, nil).Detail)
 }
 
-// No style ends by itself; a second giving replaces the first, and the
-// sheet ends one by taking it off.
-func (s *StylesPortSuite) TestGivenAgainReplacesAndEndedByTheSheet() {
+// No style ends by itself; a second grant changes nothing (the first is
+// kept, nothing ends, nothing is told), and the sheet ends one by taking
+// it off.
+func (s *StylesPortSuite) TestGivenAgainChangesNothingAndEndedByTheSheet() {
 	ids := []string{stylesArchery, stylesDefense, stylesDueling, stylesGreat, stylesProtection, stylesTwoWeapon}
 	held := s.holding(ids...)
 	for _, subject := range []effects.Subject{status.ShortRest, status.LongRest, status.TurnStart, status.TurnEnd,
@@ -192,8 +193,8 @@ func (s *StylesPortSuite) TestGivenAgainReplacesAndEndedByTheSheet() {
 
 	for _, id := range ids {
 		_, after, gone := took(s.T(), held, given(s.T(), s.game, id, nil))
-		s.Equal([]effects.Gone{{Status: id, Why: effects.Replaced}}, gone, id)
-		s.Len(after, len(ids), "%s: one is held, not two", id)
+		s.Empty(gone, id)
+		s.Equal(held, after, "%s: the first is kept as it was", id)
 	}
 
 	_, after, gone := held.Leave(func(st status.Status) bool { return st.Name == stylesDueling }, effects.Ended)

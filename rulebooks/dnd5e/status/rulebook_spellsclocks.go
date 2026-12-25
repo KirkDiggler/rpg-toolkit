@@ -72,10 +72,9 @@ var spellsclocksBladeWard = Status{
 	Name:   "blade_ward",
 	Title:  "Blade Ward",
 	Detail: "You have resistance to bludgeoning, piercing, and slashing damage from weapon attacks until the end of your next turn.",
-	// The old sheet keeps one condition per address (member, ref, source;
-	// character.onConditionApplied) and Blade Ward names no source, so a
-	// second ward replaces the first.
-	Again:         effects.Replace,
+	// Two wards stand side by side, each with its own count, and ward no
+	// more than one: Overlap (rpg-project#1932).
+	Again:         effects.Overlap,
 	Resources:     pools.Pool{"turns": {From: NumberTurnEnds}},
 	EndsWhenEmpty: []string{"turns"},
 	Ends:          spellsclocksEnds(),
@@ -107,9 +106,9 @@ var spellsclocksTrueStrike = Status{
 	Name:   "true_strike",
 	Title:  "True Strike",
 	Detail: "Your next attack against the chosen target has advantage.",
-	// One condition per address, and True Strike names no source: a second
-	// casting replaces the first.
-	Again:         effects.Replace,
+	// Two castings both stand, each against its own target and spent on
+	// its own attack: Stack (rpg-project#1932).
+	Again:         effects.Stack,
 	Resources:     pools.Pool{"uses": {Max: 1, Have: 1}},
 	EndsWhenEmpty: []string{"uses"},
 	Ends:          spellsclocksEnds(),
@@ -129,9 +128,11 @@ var spellsclocksViciousMockery = Status{
 	Name:   "vicious_mockery",
 	Title:  "Vicious Mockery",
 	Detail: "Your next attack roll has disadvantage.",
-	// One condition per address, and Vicious Mockery names no source in its
-	// address: a second mockery replaces the first.
-	Again:         effects.Replace,
+	// Two mockeries stand side by side and put disadvantage on no more
+	// than one attack at a time: the first given is spent on the next
+	// attack, the second on the one after, each ending by its own clock:
+	// Overlap (rpg-project#1932).
+	Again:         effects.Overlap,
 	Resources:     pools.Pool{"uses": {Max: 1, Have: 1}},
 	EndsWhenEmpty: []string{"uses"},
 	Ends:          spellsclocksEnds(effects.Ending{On: []effects.Subject{TurnEnd}, Why: ReasonExpired}),
