@@ -263,15 +263,17 @@ func (s *TurnTestSuite) TestAPointerPassDrivesThroughTheSameAsAValue() {
 	// scene stands alone, so it gets alice and the ogre with nobody else's
 	// "sess" session sharing the same encounter ID underneath it.
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := testCharacters()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: pointerPass{}, Sessions: sessions, Encounters: encounters,
-		Characters: testCharacters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 
 	ptr := ambushWorld()
 	ptr.Session = "ptr"
 	launchScene(s.T(), mgr, ptr)
+	lookAgainLive(s.T(), mgr, characters, sessions, ptr.Session)
 	_, err = mgr.Move(ctx, &session.MoveInput{
 		Session: "ptr", Member: "alice",
 		Path: ambushPath(),
@@ -294,9 +296,10 @@ func (s *TurnTestSuite) TestTheTurnEndingReachesClients() {
 	s.fight()
 
 	stream := &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := s.characters
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
-		Characters: testCharacters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 

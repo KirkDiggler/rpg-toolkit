@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // TestAWardEndsWithTheClericWhoLeft: in this build Sanctuary is the cleric's
@@ -65,9 +66,14 @@ func (s *CastSuite) TestAWardEndsWithTheClericWhoLeft() {
 			s.NotContains(string(raw), `"`+ref+`"`, "the stored sheet no longer carries the ward")
 		}
 	}
+	for _, held := range stored.Statuses {
+		for _, ref := range offWarded {
+			s.NotEqual(status.RefOf(held.ID).String(), ref, "the stored sheet no longer carries the ward")
+		}
+	}
 
 	// From here the skeleton swings at the fighter, who is no longer warded.
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: swingsAt{target: "warded"},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})

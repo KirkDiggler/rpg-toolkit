@@ -203,8 +203,9 @@ func advancementManager(
 func advancementManagerWith(
 	t fataler, roller session.Roller, characters session.CharacterRepository,
 ) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
-		Sessions:        newFakeSessions(),
+	sessions := newFakeSessions()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+		Sessions:        sessions,
 		Encounters:      newFakeEncounters(),
 		Characters:      characters,
 		Dice:            roller,
