@@ -17,7 +17,7 @@ import (
 // Dodging's next-turn wait is that count.
 
 func TestALiveDodgeOutsideAFightStartsItsCountAndOneWaitEndsIt(t *testing.T) {
-	s := launchNextTurnScene(t, true)
+	s := launchNextTurnScene(t)
 	holdNoConditions(s.chars, s.sess, s.run)
 	s.dodge("alice")
 	require.True(t, heldOf(t, s.mgr, s.run, "alice").Statuses, "precondition: alice is read from her statuses")
@@ -28,7 +28,7 @@ func TestALiveDodgeOutsideAFightStartsItsCountAndOneWaitEndsIt(t *testing.T) {
 }
 
 func TestALiveDodgeInAFightStartsNoCount(t *testing.T) {
-	s := launchNextTurnScene(t, true)
+	s := launchNextTurnScene(t)
 	holdNoConditions(s.chars, s.sess, s.run)
 	s.fight()
 	s.endTurn("alice")

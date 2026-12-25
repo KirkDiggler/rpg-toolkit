@@ -21,7 +21,7 @@ type RosterStatusLiveSuite struct {
 func TestRosterStatusLiveSuite(t *testing.T) { suite.Run(t, new(RosterStatusLiveSuite)) }
 
 func (s *RosterStatusLiveSuite) SetupTest() {
-	s.s = launchRosterStatusScene(s.T(), true, fighter("alice", 40), fighter("bob", 40))
+	s.s = launchRosterStatusScene(s.T(), fighter("alice", 40), fighter("bob", 40))
 	for _, sheet := range s.s.chars.byID {
 		sheet.Conditions = nil
 	}

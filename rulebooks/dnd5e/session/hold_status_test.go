@@ -46,7 +46,7 @@ type HoldStatusSuite struct {
 func TestHoldStatusSuite(t *testing.T) { suite.Run(t, new(HoldStatusSuite)) }
 
 func (s *HoldStatusSuite) manager() *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -69,6 +69,8 @@ func (s *HoldStatusSuite) SetupTest() {
 		Between: [2]encounter.FactionID{"kitchen", encounter.FactionParty}, Stance: encounter.StanceNeutral,
 	}}
 	launchScene(s.T(), s.mgr, sc)
+	lookAgainOnStatuses(s.T(), s.mgr, s.characters, s.sessions, "sess")
+	s.Require().True(heldOf(s.T(), s.mgr, "sess", "alice").Statuses, "precondition: alice is read from her statuses")
 }
 
 func (s *HoldStatusSuite) say(option string) {

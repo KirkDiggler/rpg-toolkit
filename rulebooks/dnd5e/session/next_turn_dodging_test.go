@@ -50,9 +50,9 @@ func TestNextTurnDodgingD1OutsideAFightEndsAtOneWait(t *testing.T) {
 	require.True(t, s.dodging("alice"), "the round the Dodge spent does not end it")
 	lapses := s.encs.byID[s.run].Lapses
 	require.Len(t, lapses, 1, "one count, for Dodging's wait")
-	require.Equal(t, refs.Conditions.Dodging().String(), lapses[0].Status, "its label is the condition's ref")
-	require.Equal(t, "alice-dodge", lapses[0].Application)
-	require.Equal(t, "next-turn", lapses[0].Count)
+	require.Equal(t, refs.Conditions.Dodging().ID, lapses[0].Status, "its label is the status id")
+	require.Equal(t, "activation:sess:dodge:alice", lapses[0].Application, "under the Dodge activation's link")
+	require.Equal(t, "next turn", lapses[0].Count, "the status's own count name")
 	require.EqualValues(t, start+1, lapses[0].At)
 	s.wait("alice")
 	require.Equal(t, start+1, s.highWater())
@@ -222,7 +222,7 @@ func TestNextTurnDodgingD8TwoMembersDoNotClearEachOthersCount(t *testing.T) {
 		require.EqualValues(t, start+1, lapse.At)
 		byApplication[lapse.Application]++
 	}
-	require.Equal(t, map[string]int{"alice-dodge": 1, "bob-dodge": 1}, byApplication, "Bob's wait left Alice's count armed")
+	require.Equal(t, map[string]int{"activation:sess:dodge:alice": 1, "activation:sess:dodge:bob": 1}, byApplication, "Bob's wait left Alice's count armed")
 	s.wait("alice")
 	require.Equal(t, start+1, s.highWater())
 	require.False(t, s.dodging("alice"), "Alice's own count ends her Dodging")
@@ -233,8 +233,12 @@ func TestNextTurnDodgingD8TwoMembersDoNotClearEachOthersCount(t *testing.T) {
 // fight is refused at delivery, because the new record would land at the
 // address the first one holds; nothing changes, and the first Dodging and
 // its count stand.
+//
+// LEGACY SUBJECT (the legacy delivery's address refusal), kept on
+// conditions until the flip; live, a second Dodge renews Dodging and its
+// count (TestALiveSecondDodgeWhileHeldRenewsItAndItsCount).
 func TestNextTurnDodgingD9ASecondDodgeWhileHeldIsRefusedAsBuilt(t *testing.T) {
-	s := newNextTurnScene(t)
+	s := newNextTurnSceneOnConditions(t)
 	s.dodge("alice")
 	start := s.highWater()
 	before := s.encs.byID[s.run].Lapses

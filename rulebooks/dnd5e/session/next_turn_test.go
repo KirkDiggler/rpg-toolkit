@@ -24,12 +24,26 @@ type nextTurnScene struct{ *statusScene }
 
 func newNextTurnScene(t *testing.T, otherMembers ...string) *nextTurnScene {
 	t.Helper()
-	return launchNextTurnScene(t, false, otherMembers...)
+	return launchNextTurnScene(t, otherMembers...)
 }
 
-// launchNextTurnScene is [newNextTurnScene] with statuses live or not
-// ([session.Config.StatusesLive]).
-func launchNextTurnScene(t *testing.T, live bool, otherMembers ...string) *nextTurnScene {
+// launchNextTurnScene is [newNextTurnScene]: statuses live
+// ([session.Config.StatusesLive]) and every sheet on its statuses.
+func launchNextTurnScene(t *testing.T, otherMembers ...string) *nextTurnScene {
+	t.Helper()
+	return hostNextTurnScene(t, true, otherMembers...)
+}
+
+// newNextTurnSceneOnConditions is the scene with statuses not live, for a
+// test not yet live: a legacy subject kept until the flip, or one whose live
+// run is a finding awaiting its ruling.
+func newNextTurnSceneOnConditions(t *testing.T, otherMembers ...string) *nextTurnScene {
+	t.Helper()
+	return hostNextTurnScene(t, false, otherMembers...)
+}
+
+// hostNextTurnScene launches the two-clocks site with statuses live or not.
+func hostNextTurnScene(t *testing.T, live bool, otherMembers ...string) *nextTurnScene {
 	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
@@ -56,6 +70,10 @@ func launchNextTurnScene(t *testing.T, live bool, otherMembers ...string) *nextT
 		Session: s.run, DungeonKey: "next-turn-on-two-clocks", Dungeon: &s.compiled, Party: party,
 	})
 	require.NoError(t, err)
+	if live {
+		lookAgainOnStatuses(t, s.mgr, s.chars, s.sess, s.run)
+		require.True(t, heldOf(t, s.mgr, s.run, "alice").Statuses, "precondition: alice is read from her statuses")
+	}
 	return &nextTurnScene{s}
 }
 
@@ -221,8 +239,10 @@ func TestNextTurnR5FightBeforeWorldRiseAsBuilt(t *testing.T) {
 	s.endings(nextTurnEnding{"alice", gustName, "next_turn"})
 }
 
+// NOT YET LIVE (a finding awaiting the keeper ruling): live, the keeper's
+// own record (guard-1's) ending is not told, as its bookkeeping.
 func TestNextTurnR6GiversClockEndsEveryKeptReceiver(t *testing.T) {
-	s := newNextTurnScene(t)
+	s := newNextTurnSceneOnConditions(t)
 	s.givenBy("alice", "chorus-us")
 	for _, receiver := range []string{"alice", "bob"} {
 		require.Equal(t, 1, s.holds(receiver, chorusName), receiver)
@@ -360,8 +380,10 @@ func TestNextTurnR8LateJoinerEndsAtRoundWrapAsBuilt(t *testing.T) {
 	s.endingsFor("carol")
 }
 
+// NOT YET LIVE (a finding stopped at the lead): live, the restart arms the
+// renewed holding's wait again rather than clearing it.
 func TestNextTurnR9OrdinaryRestartClearsTheWaitAsBuilt(t *testing.T) {
-	s := newNextTurnScene(t)
+	s := newNextTurnSceneOnConditions(t)
 	const name = "Renewed gust"
 	s.givenBy("alice", "renew-me")
 	require.Equal(t, 1, s.holds("alice", name))
@@ -470,7 +492,7 @@ func TestNextTurnControlNoEndingArmsNothing(t *testing.T) {
 // session lands it by the line's route (the giving's own outcome), shown to
 // each receiver once per giving; nothing is refused or dropped.
 func TestAKeptGivingThatStartsOverShowsItsWordsAgainOnStatuses(t *testing.T) {
-	s := launchNextTurnScene(t, true)
+	s := launchNextTurnScene(t)
 	s.givenBy("alice", "chant-us")
 	for _, receiver := range []string{"alice", "bob"} {
 		require.Equal(t, 1, timesShown(s.shown(receiver), chantWords), receiver+" is shown the words at the first giving")

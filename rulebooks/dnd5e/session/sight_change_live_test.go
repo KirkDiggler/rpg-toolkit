@@ -24,7 +24,7 @@ import (
 // creature holding a condition.
 func newLiveRosterStatusScene(t *testing.T) *statusScene {
 	t.Helper()
-	s := launchRosterStatusScene(t, true, fighter("alice", 40), fighter("bob", 40))
+	s := launchRosterStatusScene(t, fighter("alice", 40), fighter("bob", 40))
 	holdNoConditions(s.chars, s.sess, s.run)
 	require.True(t, heldOf(t, s.mgr, s.run, "alice").Statuses, "precondition: alice is read from her statuses")
 	return s

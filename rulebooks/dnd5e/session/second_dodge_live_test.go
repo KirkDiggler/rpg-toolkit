@@ -17,7 +17,7 @@ import (
 // armed in its place and ends it at the next wait.
 
 func TestALiveSecondDodgeWhileHeldRenewsItAndItsCount(t *testing.T) {
-	s := launchNextTurnScene(t, true)
+	s := launchNextTurnScene(t)
 	holdNoConditions(s.chars, s.sess, s.run)
 	s.dodge("alice")
 	require.True(t, heldOf(t, s.mgr, s.run, "alice").Statuses, "precondition: alice is read from her statuses")
