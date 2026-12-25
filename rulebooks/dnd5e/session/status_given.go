@@ -8,6 +8,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // status_given.go is A STATUS THAT IS GIVEN IS TOLD (rpg-project#1448): "something
@@ -31,14 +32,21 @@ func addressedGivingToTell(name string, g encounter.GrantedStatus, answer resolu
 		return nil, err
 	}
 	a := answer.Address
-	if a.MemberID != string(g.Member) || a.ConditionRef == "" || a.SourceID == "" {
+	if a.Holder != string(g.Member) || a.Status == "" || a.Link == "" {
 		return nil, fmt.Errorf("status %q for %q: the rules gave it but name no address of it on them to tell", g.Grant.ID, g.Member)
 	}
-	result.Address = &encounter.ConditionAddress{
-		MemberID:     g.Member,
-		ConditionKey: encounter.ConditionKey{ConditionRef: a.ConditionRef, SourceID: a.SourceID},
-	}
+	result.Address = encounterAddressOf(a)
 	return result, nil
+}
+
+// encounterAddressOf is the encounter's address of a status the rules
+// address ([status.Address]): the holder as the member, the status's ref
+// text as the condition ref, and the link as the source id.
+func encounterAddressOf(a status.Address) *encounter.ConditionAddress {
+	return &encounter.ConditionAddress{
+		MemberID:     encounter.MemberID(a.Holder),
+		ConditionKey: encounter.ConditionKey{ConditionRef: status.RefOf(a.Status).String(), SourceID: a.Link},
+	}
 }
 
 // givingTold is the giver and what it was given with that a giving on the
@@ -50,8 +58,7 @@ func addressedGivingToTell(name string, g encounter.GrantedStatus, answer resolu
 // is never invented.
 func givingTold(source string, address encounter.ConditionAddress, effects []resolution.ImposedEffect) (giver, given string) {
 	for _, effect := range effects {
-		if effect.Kind == resolution.ImposedCondition && encounter.MemberID(effect.Address.MemberID) == address.MemberID &&
-			effect.Address.ConditionRef == address.ConditionRef && effect.Address.SourceID == address.SourceID {
+		if effect.Kind == resolution.ImposedCondition && *encounterAddressOf(effect.Address) == address {
 			return effect.GiverID, effect.Given
 		}
 	}

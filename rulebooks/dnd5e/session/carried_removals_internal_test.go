@@ -9,17 +9,17 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ONE PLACE DECIDES WHICH CARRIED REMOVALS ARE ENDINGS: a removal whose reason
 // is the resolution's ConditionReplacedReason is a restart, for an ability's
 // effect and for an imposed effect alike.
 
-func address(source string) dnd5eEvents.ConditionAddress {
-	return dnd5eEvents.ConditionAddress{MemberID: "goblin", ConditionRef: "dnd5e:conditions:disengaging", SourceID: source}
+func address(source string) status.Address {
+	return status.Address{Holder: "goblin", Status: "disengaging", Link: source}
 }
 
 func TestAnAbilitysReplacedRemovalIsNotToldAsAnEnding(t *testing.T) {

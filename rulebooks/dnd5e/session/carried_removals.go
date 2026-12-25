@@ -27,15 +27,9 @@ func removalsImposed(imposed []resolution.ImposedEffect) []encounter.ActivationR
 			continue
 		}
 		ended = append(ended, encounter.ActivationResult{
-			Kind: encounter.ResultConditionRemoved,
-			Address: &encounter.ConditionAddress{
-				MemberID: encounter.MemberID(effect.Address.MemberID),
-				ConditionKey: encounter.ConditionKey{
-					ConditionRef: effect.Address.ConditionRef,
-					SourceID:     effect.Address.SourceID,
-				},
-			},
-			Name: effect.Name, Reason: effect.Reason,
+			Kind:    encounter.ResultConditionRemoved,
+			Address: encounterAddressOf(effect.Address),
+			Name:    effect.Name, Reason: effect.Reason,
 			Giver: effect.GiverID, Given: effect.Given,
 		})
 	}

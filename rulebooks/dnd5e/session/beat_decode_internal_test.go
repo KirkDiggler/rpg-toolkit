@@ -14,6 +14,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // TestStrictJSONObjectRefusesTrailingContent pins the walker's own boundary:
@@ -63,14 +64,14 @@ func TestActivationResultsMapEveryProviderFieldInOrder(t *testing.T) {
 		},
 		{
 			Kind: resolution.EffectConditionApplied, Name: "Raging",
-			Address: dnd5eEvents.ConditionAddress{
-				MemberID: "bob", ConditionRef: "dnd5e:conditions:raging", SourceID: "alice",
+			Address: status.Address{
+				Holder: "bob", Status: "raging", Link: "alice",
 			},
 		},
 		{
 			Kind: resolution.EffectConditionRemoved, Name: "Hidden", Reason: "revealed",
-			Address: dnd5eEvents.ConditionAddress{
-				MemberID: "carol", ConditionRef: "dnd5e:conditions:hidden", SourceID: "alice",
+			Address: status.Address{
+				Holder: "carol", Status: "hidden", Link: "alice",
 			},
 		},
 		{
@@ -102,14 +103,14 @@ func TestActivationResultsMapEveryProviderFieldInOrder(t *testing.T) {
 	require.Equal(t, encounter.ActivationResult{
 		Kind: encounter.ResultConditionApplied,
 		Address: &encounter.ConditionAddress{
-			MemberID: "bob", ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:raging", SourceID: "alice"},
+			MemberID: "bob", ConditionKey: encounter.ConditionKey{ConditionRef: status.RefOf("raging").String(), SourceID: "alice"},
 		},
 		Name: "Raging", Calculation: nil, // the non-healing kinds carry no calculation
 	}, results[1])
 	require.Equal(t, encounter.ActivationResult{
 		Kind: encounter.ResultConditionRemoved,
 		Address: &encounter.ConditionAddress{
-			MemberID: "carol", ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:hidden", SourceID: "alice"},
+			MemberID: "carol", ConditionKey: encounter.ConditionKey{ConditionRef: status.RefOf("hidden").String(), SourceID: "alice"},
 		},
 		Name: "Hidden", Reason: "revealed",
 	}, results[2])
@@ -160,7 +161,7 @@ func TestAnImposedConditionCarriesItsDetailIntoTheResult(t *testing.T) {
 	imposed := func(detail string) resolution.ImposedEffect {
 		return resolution.ImposedEffect{
 			Kind: resolution.ImposedCondition, RecipientID: "skeleton", Ref: ref,
-			Address: dnd5eEvents.ConditionAddress{MemberID: "skeleton", ConditionRef: ref.String(), SourceID: "bard"},
+			Address: status.Address{Holder: "skeleton", Status: ref.ID, Link: "bard"},
 			Detail:  detail,
 		}
 	}
@@ -179,7 +180,7 @@ func TestAnImposedConditionCarriesItsDetailIntoTheResult(t *testing.T) {
 func TestAnActivationEffectCarriesItsDetailIntoTheResult(t *testing.T) {
 	results := activationResults([]resolution.ActivationEffect{{
 		Kind: resolution.EffectConditionApplied, Name: "Commanded",
-		Address: dnd5eEvents.ConditionAddress{MemberID: "skeleton", ConditionRef: "dnd5e:conditions:commanded"},
+		Address: status.Address{Holder: "skeleton", Status: "commanded"},
 		Detail:  "grovel",
 	}})
 	require.Len(t, results, 1)

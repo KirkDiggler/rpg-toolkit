@@ -217,22 +217,16 @@ func imposedResult(
 			return encounter.ActivationResult{}, fmt.Errorf(
 				"%w: cast delivered a condition with no ref", ErrInvalidWorld)
 		}
-		if imposed.Address.MemberID != imposed.RecipientID ||
-			imposed.Address.ConditionRef != imposed.Ref.String() {
+		if imposed.Address.Holder != imposed.RecipientID ||
+			imposed.Address.Status != imposed.Ref.ID {
 			return encounter.ActivationResult{}, fmt.Errorf(
 				"%w: cast delivered a condition with a mismatched address", ErrInvalidWorld)
 		}
 		return encounter.ActivationResult{
-			Kind: encounter.ResultConditionApplied,
-			Address: &encounter.ConditionAddress{
-				MemberID: encounter.MemberID(imposed.Address.MemberID),
-				ConditionKey: encounter.ConditionKey{
-					ConditionRef: imposed.Address.ConditionRef,
-					SourceID:     imposed.Address.SourceID,
-				},
-			},
-			Name:   imposed.Description,
-			Detail: imposed.Detail,
+			Kind:    encounter.ResultConditionApplied,
+			Address: encounterAddressOf(imposed.Address),
+			Name:    imposed.Description,
+			Detail:  imposed.Detail,
 			// Who gave it and what with, beside the address, as the rules
 			// report them: an ignored repeat names its giver and no Given.
 			Giver: imposed.GiverID, Given: imposed.Given,

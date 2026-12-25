@@ -9,10 +9,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -58,7 +56,7 @@ const heldSpellName = "True Strike"
 // the weapon's damage die, then the defender's Constitution check. Authored
 // rather than random because every number this suite asserts — the DC most of
 // all — is arithmetic on those faces.
-func (s *ConcentrationBreakSuite) scene(children []dnd5eEvents.ConditionAddress, rolls ...int) {
+func (s *ConcentrationBreakSuite) scene(children []status.Address, rolls ...int) {
 	s.T().Helper()
 
 	bob := armedFighter("bob")
@@ -83,10 +81,8 @@ func (s *ConcentrationBreakSuite) scene(children []dnd5eEvents.ConditionAddress,
 	// once he cast. The launch's opening beats predate the scene.
 	alice := armedFighter("alice")
 	for _, address := range children {
-		s.Require().Equal("alice", address.MemberID, "this scene's recipient is alice")
-		ref, err := core.ParseString(address.ConditionRef)
-		s.Require().NoError(err)
-		child := session.GivenStatusesForTest(classes.StatusRef{ID: ref.ID, With: map[string]any{
+		s.Require().Equal("alice", address.Holder, "this scene's recipient is alice")
+		child := session.GivenStatusesForTest(classes.StatusRef{ID: address.Status, With: map[string]any{
 			status.GiverHole: "bob", status.LinkHole: heldLink, "turn_ends": 2,
 		}})
 		for i := range child {
@@ -172,8 +168,8 @@ func (s *ConcentrationBreakSuite) saves() []savedBeat {
 // which asks for the floor DC of 10; a 3 on the check plus 2 for CON 14
 // reaches 5 and loses the spell.
 func (s *ConcentrationBreakSuite) TestOneBlowIsOneTrain() {
-	held := []dnd5eEvents.ConditionAddress{{
-		MemberID: "alice", ConditionRef: refs.Conditions.BladeWard().String(),
+	held := []status.Address{{
+		Holder: "alice", Status: refs.Conditions.BladeWard().ID,
 	}}
 	s.scene(held, 18, 5, 3)
 
@@ -276,8 +272,7 @@ func (s *ConcentrationBreakSuite) TestTheCheckIsTheRulebooksArithmeticAndNotThis
 // a player watching an effect come off their sheet is owed the effect's name,
 // and the spell that held it is already on the break beat one line above.
 func (s *ConcentrationBreakSuite) TestTheStrippedEffectIsNamedByTheRulebook() {
-	childRef := refs.Conditions.BladeWard().String()
-	s.scene([]dnd5eEvents.ConditionAddress{{MemberID: "alice", ConditionRef: childRef}}, 18, 5, 3)
+	s.scene([]status.Address{{Holder: "alice", Status: refs.Conditions.BladeWard().ID}}, 18, 5, 3)
 
 	_, err := s.swing()
 	s.Require().NoError(err)

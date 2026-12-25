@@ -557,13 +557,7 @@ func activationResults(effects []resolution.ActivationEffect) []encounter.Activa
 		}
 		switch result.Kind {
 		case encounter.ResultConditionApplied, encounter.ResultConditionRemoved:
-			result.Address = &encounter.ConditionAddress{
-				MemberID: encounter.MemberID(effect.Address.MemberID),
-				ConditionKey: encounter.ConditionKey{
-					ConditionRef: effect.Address.ConditionRef,
-					SourceID:     effect.Address.SourceID,
-				},
-			}
+			result.Address = encounterAddressOf(effect.Address)
 			// Who gave it and what with travel beside the address, as the
 			// rules report them; neither is read out of a link.
 			result.Giver, result.Given = effect.GiverID, effect.Given

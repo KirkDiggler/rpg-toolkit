@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // An ability's record, a player's activation and a creature's alike
@@ -21,10 +21,10 @@ import (
 // gives a condition a status can end by name), so this is proven at the
 // function both paths call.
 func TestAnAbilitysRecordLeavesTheRemovalToTheBreakThatTellsIt(t *testing.T) {
-	address := dnd5eEvents.ConditionAddress{MemberID: "orc", ConditionRef: "dnd5e:conditions:linked-effects", SourceID: "status:orc:song"}
+	address := status.Address{Holder: "orc", Status: "linked-effects", Link: "status:orc:song"}
 	effects := []resolution.ActivationEffect{
 		{Kind: resolution.EffectConditionRemoved, Name: "Song", Address: address, Reason: "given_dodging"},
-		{Kind: resolution.EffectConditionApplied, Name: "Dodging", Address: dnd5eEvents.ConditionAddress{MemberID: "orc", ConditionRef: "dnd5e:conditions:dodging"}},
+		{Kind: resolution.EffectConditionApplied, Name: "Dodging", Address: status.Address{Holder: "orc", Status: "dodging"}},
 	}
 	ability := encounter.ActivationIdentity{Ref: "dnd5e:combat_abilities:dodge", Name: "Dodge"}
 	plain := activationInput("orc", "", ability, activationResults(effects), nil, concentration{})
@@ -34,7 +34,7 @@ func TestAnAbilitysRecordLeavesTheRemovalToTheBreakThatTellsIt(t *testing.T) {
 		Caster: "orc", Reason: "given_dodging",
 		Removed: []encounter.ActivationResult{{
 			Kind: encounter.ResultConditionRemoved, Name: "Song", Reason: "given_dodging",
-			Address: &encounter.ConditionAddress{MemberID: "orc", ConditionKey: encounter.ConditionKey{ConditionRef: address.ConditionRef, SourceID: address.SourceID}},
+			Address: &encounter.ConditionAddress{MemberID: "orc", ConditionKey: encounter.ConditionKey{ConditionRef: status.RefOf(address.Status).String(), SourceID: address.Link}},
 		}},
 	}}}
 	got := activationInput("orc", "", ability, activationResults(effects), nil, broken)
