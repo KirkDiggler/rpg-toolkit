@@ -19,12 +19,14 @@ func (s *StructuralSessionSuite) TestStructuralWalkReadsLiveSheetsWithoutRewriti
 	ctx := context.Background()
 	characters := newFakeCharacters(armedFighter("alice"))
 	worlds := newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
-		Sessions: newFakeSessions(), Encounters: worlds, Characters: characters,
+	sessions := newFakeSessions()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+		Sessions: sessions, Encounters: worlds, Characters: characters,
 		Dice: testDice{}, TurnDriver: session.Pass{}, PresentationIDs: testPresentationIDs{},
 	})
 	s.Require().NoError(err)
 	launchScene(s.T(), mgr, structuralRoomWorld())
+	lookAgainLive(s.T(), mgr, characters, sessions, "sess")
 	_, err = mgr.OpenDoor(ctx, &session.OpenDoorInput{Session: "sess", Member: "alice", Door: "gate"})
 	s.Require().NoError(err)
 	input := &session.KnowledgeInput{Session: "sess", Member: "alice", Player: "player-alice"}

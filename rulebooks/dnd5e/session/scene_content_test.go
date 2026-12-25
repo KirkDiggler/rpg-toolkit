@@ -35,7 +35,7 @@ func (s *LaunchSuite) TestTheRecordNamesTheDungeonItRan() {
 	s.Require().NoError(err)
 	want, err := compiled.ContentHash()
 	s.Require().NoError(err)
-	s.mgr, err = session.NewManager(&session.Config{Record: &fakeRecord{}, Acts: session.Told(s.stream), Seats: s.seats,
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true, Record: &fakeRecord{}, Acts: session.Told(s.stream), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &behaviorLaunchDice{}, TurnDriver: session.Driver(),
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
 	s.Require().NoError(err)

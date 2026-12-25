@@ -68,9 +68,10 @@ func newLieutenantScene(t *testing.T, compiled dungeonspec.Compiled) (*lieutenan
 	fighter.HitPoints, fighter.MaxHitPoints = 60, 60
 	s := &lieutenantScene{t: t, sessions: newFakeSessions(), enc: newFakeEncounters()}
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
+	characters := newFakeCharacters(fighter)
+	s.mgr, err = session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
-		TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: s.enc, Characters: newFakeCharacters(fighter),
+		TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: s.enc, Characters: characters,
 	})
 	require.NoError(t, err)
 	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})

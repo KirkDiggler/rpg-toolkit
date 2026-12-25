@@ -18,6 +18,8 @@ import (
 type LaunchStoresSuite struct {
 	suite.Suite
 
+	characters *fakeCharacters
+
 	sessions   *fakeSessions
 	encounters *fakeEncounters
 }
@@ -29,9 +31,11 @@ func (s *LaunchStoresSuite) SetupTest() {
 }
 
 func (s *LaunchStoresSuite) manager(sessions session.SessionRepository, encounters session.EncounterRepository) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := newFakeCharacters(armedFighter("alice"))
+	s.characters = characters
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters,
-		Characters: newFakeCharacters(armedFighter("alice")),
+		Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	return mgr
@@ -75,6 +79,7 @@ func (s *LaunchStoresSuite) TestValidationRejectsBeforeAnythingIsWritten() {
 func (s *LaunchStoresSuite) TestAnExistingRunIsNotOverwritten() {
 	mgr := s.manager(s.sessions, s.encounters)
 	launchScene(s.T(), mgr, authoredWorld())
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	before := s.encounters.byID[testSession]
 
 	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
