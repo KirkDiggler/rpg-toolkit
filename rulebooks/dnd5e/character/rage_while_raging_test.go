@@ -31,7 +31,6 @@ func (s *RageWhileRagingSuite) SetupTest() { s.ctx = context.Background() }
 // with two bonus actions so the second activation is refused by Rage alone.
 func (s *RageWhileRagingSuite) barbarian() *Character {
 	data := fullSheet(&s.Suite)
-	data.Conditions = nil
 	data.ActionEconomy.BonusActionsRemaining = 2
 	s.bus = events.NewEventBus()
 	char, err := LoadFromData(s.ctx, data, s.bus)

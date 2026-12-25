@@ -92,8 +92,6 @@ func (s *AnimatedArmorTestSuite) TestAnimatedArmorIsMintedAndRead() {
 	s.Require().NoError(err)
 	defer func() { _ = loaded.Cleanup(ctx) }()
 
-	s.Empty(loaded.ToData().Conditions, "its traits are statuses, not conditions")
-
 	held, err := status.RulebookGame().LoadHeld(loaded.Statuses())
 	s.Require().NoError(err)
 	for _, kind := range []effects.Value{status.Poison, status.Psychic} {

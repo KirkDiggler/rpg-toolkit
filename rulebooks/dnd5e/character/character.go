@@ -1450,12 +1450,10 @@ func (c *Character) applySlots(next EquipmentSlots) {
 }
 
 // UnequipItem removes the item from the specified slot, and any status bound
-// to the item it held. It refuses nothing; the error stays for the callers
-// that still check it.
-func (c *Character) UnequipItem(slot InventorySlot) error {
+// to the item it held. It refuses nothing.
+func (c *Character) UnequipItem(slot InventorySlot) {
 	c.equipmentSlots.Clear(slot)
 	c.removeReleasedEquipmentStatuses(nil)
-	return nil
 }
 
 // ToData converts the character to its persistent data form.

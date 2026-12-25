@@ -60,7 +60,7 @@ func (d *Data) ReadStatusesIn(g *status.Game) {
 // statuses ([limitsOf]); a sheet holding a condition blob (which no load
 // reads) or an unreadable status is cannot.
 func (d *Data) cannotActSaved() bool {
-	if len(d.Conditions) > 0 {
+	if len(d.savedConditions) > 0 {
 		return true
 	}
 	limits, err := limitsOf(d.Statuses, d.statusGame,

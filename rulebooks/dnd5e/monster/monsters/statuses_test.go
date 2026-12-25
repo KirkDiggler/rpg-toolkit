@@ -90,7 +90,6 @@ func (s *CatalogStatusesSuite) TestNoCatalogMonsterHoldsATraitBlob() {
 		m := construct("m-1")
 		data := m.ToData()
 		s.Require().NotNil(data, ref)
-		s.Empty(data.Conditions, "%s saves no condition blob", ref)
 	}
 }
 

@@ -48,8 +48,8 @@ const (
 // No event bus, no subscriptions, no effect applied — a loaded sheet is inert
 // until [Attach] puts it on a bus. Load(d).ToData() is the data it was handed.
 //
-// A character holds statuses, never conditions: a sheet whose
-// Data.Conditions is not empty fails a strict load, naming the first blob's
+// A character holds statuses, never conditions: a sheet saved with a
+// "conditions" key ([Data.UnmarshalJSON]) fails a strict load, naming the first blob's
 // ref ([ErrHoldsCondition]), and a lenient one drops each with a warning.
 //
 // Load is strict where [LoadFromData] is forgiving: a persisted blob it cannot
@@ -230,7 +230,7 @@ func loadSheet(d *Data, policy effectPolicy) (*Character, error) {
 	}
 	char.features = loadedFeatures
 
-	if err := refuseConditions(d.Conditions, char.id, policy); err != nil {
+	if err := refuseConditions(d.savedConditions, char.id, policy); err != nil {
 		return nil, err
 	}
 
@@ -590,8 +590,8 @@ func validatePersistedResource(
 	return nil
 }
 
-// ErrHoldsCondition is wrapped by a strict load of a sheet whose
-// Data.Conditions is not empty: a character holds statuses, and nothing
+// ErrHoldsCondition is wrapped by a strict load of a sheet saved with a
+// "conditions" key ([Data.UnmarshalJSON]): a character holds statuses, and nothing
 // reads a condition blob any more. The error names the first blob's ref.
 var ErrHoldsCondition = errors.New("a character holds statuses, not conditions")
 

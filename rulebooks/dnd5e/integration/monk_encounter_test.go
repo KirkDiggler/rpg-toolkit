@@ -126,22 +126,6 @@ func (s *MonkEncounterSuite) createLevel1Monk() *character.Character {
 			abilities.STR: shared.Proficient,
 			abilities.DEX: shared.Proficient,
 		},
-		// Martial Arts and Unarmored Defense are passive conditions applied at
-		// character creation. The armour class is the fold, so Unarmored
-		// Defense must be on the sheet for it to count.
-		Conditions: []json.RawMessage{
-			json.RawMessage(`{
-				"ref": {"module": "dnd5e", "type": "conditions", "id": "martial_arts"},
-				"member_id": "shadow-monk",
-				"monk_level": 1
-			}`),
-			json.RawMessage(`{
-				"ref": {"module": "dnd5e", "type": "conditions", "id": "unarmored_defense"},
-				"type": "monk",
-				"member_id": "shadow-monk",
-				"source": "dnd5e:classes:monk"
-			}`),
-		},
 	}
 
 	char, err := character.LoadFromData(s.ctx, data, s.bus)
@@ -213,18 +197,6 @@ func (s *MonkEncounterSuite) createLevel2Monk() *character.Character {
 				"id": "step_of_the_wind",
 				"name": "Step of the Wind",
 				"member_id": "shadow-monk"
-			}`),
-		},
-		Conditions: []json.RawMessage{
-			json.RawMessage(`{
-				"ref": {"module": "dnd5e", "type": "conditions", "id": "martial_arts"},
-				"member_id": "shadow-monk",
-				"monk_level": 2
-			}`),
-			json.RawMessage(`{
-				"ref": {"module": "dnd5e", "type": "conditions", "id": "unarmored_movement"},
-				"member_id": "shadow-monk",
-				"monk_level": 2
 			}`),
 		},
 	}

@@ -31,7 +31,6 @@ func (s *RefuseHeldStatusesSuite) ragingSheet() *monster.Data {
 	made, err := monster.FromTemplate(&in)
 	s.Require().NoError(err)
 	sheet := made.ToData()
-	s.Require().Empty(sheet.Conditions)
 	given, err := status.RulebookGame().Give(&status.GiveInput{ID: "raging", With: map[string]any{"damage_bonus": 2}})
 	s.Require().NoError(err)
 	raging, err := status.ToData(given.Status)

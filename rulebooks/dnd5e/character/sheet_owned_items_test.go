@@ -172,7 +172,7 @@ func TestAnItemWithNoPoolShowsTheAbilityAloneAndAddsNoRow(t *testing.T) {
 func TestOwningTheItemIsWhatListsItsSlot(t *testing.T) {
 	cloak := newItem(t, "cloak-1", cloakDescription())
 	c := wearer(t, classes.Fighter, map[InventorySlot]string{SlotCloak: "cloak-1"}, cloak)
-	require.NoError(t, c.UnequipItem(SlotCloak))
+	c.UnequipItem(SlotCloak)
 
 	ev, _ := viewsOf(t, c)
 	assert.Contains(t, slotKeysOf(ev), "cloak")

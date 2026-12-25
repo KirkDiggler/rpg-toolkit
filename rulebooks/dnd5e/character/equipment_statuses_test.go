@@ -98,14 +98,14 @@ func (s *EquipmentStatusesSuite) TestTheBindingSurvivesReloadButNotRelease() {
 	s.Require().NoError(err)
 	s.Equal("1d8", s.dice(reloaded, SlotMainHand))
 
-	s.Require().NoError(c.UnequipItem(SlotOffHand))
+	c.UnequipItem(SlotOffHand)
 	s.Equal(1, s.held(c), "letting go of the other club keeps it")
-	s.Require().NoError(c.UnequipItem(SlotMainHand))
+	c.UnequipItem(SlotMainHand)
 	s.Zero(s.held(c), "letting go of its club ends it")
 	s.Require().NoError(c.EquipItem(SlotMainHand, string(weapons.Club)))
 	s.Zero(s.held(c), "putting the club back does not revive it")
 
-	s.Require().NoError(reloaded.UnequipItem(SlotMainHand))
+	reloaded.UnequipItem(SlotMainHand)
 	s.Zero(s.held(reloaded), "a pure loaded sheet loses it at once too")
 }
 
@@ -120,7 +120,7 @@ func (s *EquipmentStatusesSuite) TestADirectTransferKeepsItUntilTheClubIsLetGo()
 	s.Require().Equal(1, s.held(c))
 	s.Equal(string(SlotMainHand), c.Statuses()[len(c.Statuses())-1].With["slot"], "the binding stays on its hand")
 
-	s.Require().NoError(c.UnequipItem(SlotOffHand))
+	c.UnequipItem(SlotOffHand)
 	s.Zero(s.held(c))
 }
 
@@ -130,7 +130,7 @@ func (s *EquipmentStatusesSuite) TestOtherStatusesStay() {
 	c.statuses = append(c.statuses, status.FreeReactions()...)
 	s.cast(c, SlotMainHand)
 
-	s.Require().NoError(c.UnequipItem(SlotMainHand))
+	c.UnequipItem(SlotMainHand)
 
 	s.Equal(status.FreeReactions(), c.Statuses())
 }

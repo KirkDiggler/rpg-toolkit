@@ -139,8 +139,10 @@ type Data struct {
 	// Features (rage, second wind, etc)
 	Features []json.RawMessage `json:"features,omitempty"`
 
-	// Conditions (raging, poisoned, stunned, etc)
-	Conditions []json.RawMessage `json:"conditions,omitempty"`
+	// savedConditions is the "conditions" key of a decoded sheet saved
+	// before characters held statuses ([Data.UnmarshalJSON]): runtime only,
+	// never written.
+	savedConditions []json.RawMessage
 
 	// Statuses are the statuses this character holds, as they are saved:
 	// which status each one is and where it has got to (see [status.Data]).
@@ -158,6 +160,25 @@ type Data struct {
 	// Metadata
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// UnmarshalJSON decodes a saved sheet: encoding/json's own decode, in one
+// pass, plus one key no field holds. "conditions" is the list a sheet was
+// saved with before characters held statuses; it is kept unexported, so only a
+// decoded sheet can carry it, and [Load] refuses a sheet carrying it,
+// by name, while [LoadFromData] drops it ([ErrHoldsCondition]). Nothing writes
+// the key back. The error is the decode's.
+func (d *Data) UnmarshalJSON(b []byte) error {
+	type plain Data
+	wire := struct {
+		*plain
+		Conditions []json.RawMessage `json:"conditions"`
+	}{plain: (*plain)(d)}
+	if err := json.Unmarshal(b, &wire); err != nil {
+		return err
+	}
+	d.savedConditions = wire.Conditions
+	return nil
 }
 
 // HitPointMethod names how a level's hit point gain was produced.

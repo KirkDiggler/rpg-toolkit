@@ -145,8 +145,7 @@ func (s *PureLoadTestSuite) TestRoundTripsByteIdenticalWithNoBus() {
 // error says which blob. Refusing is the whole divergence: a sheet that comes
 // back short one condition looks exactly like a sheet that never had it.
 func (s *PureLoadTestSuite) TestStrictLoadRefusesACondition() {
-	data := fullSheet(&s.Suite)
-	data.Conditions = append(data.Conditions, json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"nope"}}`))
+	data := savedWith(s.T(), fullSheet(&s.Suite), `{"ref":{"module":"dnd5e","type":"conditions","id":"nope"}}`)
 
 	_, err := Load(s.ctx, data)
 
@@ -157,8 +156,7 @@ func (s *PureLoadTestSuite) TestStrictLoadRefusesACondition() {
 // A blob too broken to name a ref is refused as an unreadable condition,
 // with its index, rather than an empty ref.
 func (s *PureLoadTestSuite) TestStrictLoadRefusesAnUnreadableCondition() {
-	data := fullSheet(&s.Suite)
-	data.Conditions = append(data.Conditions, json.RawMessage(`{"ref":`))
+	data := savedWith(s.T(), fullSheet(&s.Suite), `{"ref":7}`)
 
 	_, err := Load(s.ctx, data)
 

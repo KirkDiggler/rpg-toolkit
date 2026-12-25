@@ -136,12 +136,11 @@ func (s *PureLoadTestSuite) TestAddActionRejectsInvalidOpaqueConditionParameters
 }
 
 func (s *PureLoadTestSuite) TestLegacyLoadDropsTheConditions() {
-	data := s.sheet()
-	data.Conditions = []json.RawMessage{json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"prone"}}`)}
+	data := savedWith(s.T(), s.sheet(), `{"ref":{"module":"dnd5e","type":"conditions","id":"prone"}}`)
 	m, err := LoadFromData(s.ctx, data, events.NewEventBus())
 	s.Require().NoError(err)
 
-	s.Require().Empty(m.ToData().Conditions)
+	s.Require().Empty(m.ToData().savedConditions)
 }
 
 func (s *PureLoadTestSuite) TestLoadAppliesNothing() {
@@ -155,8 +154,7 @@ func (s *PureLoadTestSuite) TestLoadAppliesNothing() {
 // A monster holds statuses: the strict load refuses any condition blob, and
 // the error names the ref the blob gives.
 func (s *PureLoadTestSuite) TestStrictLoadRefusesACondition() {
-	data := s.sheet()
-	data.Conditions = append(data.Conditions, json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"prone"}}`))
+	data := savedWith(s.T(), s.sheet(), `{"ref":{"module":"dnd5e","type":"conditions","id":"prone"}}`)
 
 	_, err := Load(s.ctx, data)
 
@@ -167,8 +165,7 @@ func (s *PureLoadTestSuite) TestStrictLoadRefusesACondition() {
 // A blob too broken to name a ref is refused as an unreadable condition,
 // with its index, rather than an empty ref.
 func (s *PureLoadTestSuite) TestStrictLoadRefusesAnUnreadableCondition() {
-	data := s.sheet()
-	data.Conditions = append(data.Conditions, json.RawMessage(`{"ref":`))
+	data := savedWith(s.T(), s.sheet(), `{"ref":7}`)
 
 	_, err := Load(s.ctx, data)
 

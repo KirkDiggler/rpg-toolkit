@@ -31,7 +31,6 @@ func (s *CharacterRefuseHeldStatusesSuite) SetupTest() { s.ctx = context.Backgro
 
 func (s *CharacterRefuseHeldStatusesSuite) barbarian(raging bool) *Character {
 	data := fullSheet(&s.Suite)
-	data.Conditions = nil
 	data.ActionEconomy.BonusActionsRemaining = 2 // so only the status can refuse
 	if raging {
 		given, err := status.RulebookGame().Give(&status.GiveInput{ID: "raging", With: map[string]any{"damage_bonus": 2}})

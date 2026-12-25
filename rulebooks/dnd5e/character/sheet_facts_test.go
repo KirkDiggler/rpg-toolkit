@@ -114,7 +114,6 @@ func (s *SheetFactsTestSuite) TestNoWrittenEffectCarriesALevel() {
 			char := s.finalize(sheet.draft, name)
 			s.advance(char, sheet.class, 1)
 			data := mustToData(s.T(), char)
-			s.Empty(data.Conditions, "a created sheet writes no condition")
 			written := slices.Clone(data.Features)
 			for _, held := range data.Statuses {
 				with, err := json.Marshal(held.With)

@@ -157,7 +157,7 @@ func TestACloakIsWornInItsSlotAndTakenOffKeepingItsCount(t *testing.T) {
 	assert.Contains(t, err.Error(), "cannot be equipped in that slot")
 	assert.Equal(t, "cloak-1", c.equipmentSlots.Get(SlotCloak), "a refused equip changes nothing")
 
-	require.NoError(t, c.UnequipItem(SlotCloak))
+	c.UnequipItem(SlotCloak)
 	require.Len(t, c.Items(), 1)
 	assert.Equal(t, 0, c.Items()[0].Left["charges"], "taking it off keeps its count")
 	assert.Empty(t, c.equipmentSlots.Get(SlotCloak))
@@ -364,7 +364,7 @@ func TestAWeaponStillEquipsMovesAndUnequipsWithItemsOwned(t *testing.T) {
 	require.NoError(t, c.EquipItem(SlotOffHand, "longsword"))
 	assert.Equal(t, "longsword", c.equipmentSlots.Get(SlotOffHand))
 	assert.Empty(t, c.equipmentSlots.Get(SlotMainHand))
-	require.NoError(t, c.UnequipItem(SlotOffHand))
+	c.UnequipItem(SlotOffHand)
 	assert.Empty(t, c.equipmentSlots.Get(SlotOffHand))
 	assert.Equal(t, "cloak-1", c.equipmentSlots.Get(SlotCloak))
 	assert.Error(t, c.EquipItem(SlotCloak, "longsword"), "a weapon still has no worn slot")
@@ -391,7 +391,7 @@ func TestPlanAndPriceReadAnOwnedItemLikeArmour(t *testing.T) {
 	require.Error(t, err)
 	assert.True(t, errors.Is(err, ErrArmorInFight))
 
-	require.NoError(t, c.UnequipItem(SlotMainHand))
+	c.UnequipItem(SlotMainHand)
 	out, err := c.PriceEquipment(&PriceEquipmentInput{Slot: SlotMainHand, ItemID: "longsword"})
 	require.NoError(t, err, "a weapon change is priced as before")
 	require.NotNil(t, out.Profile)

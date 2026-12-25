@@ -80,18 +80,16 @@ func (s *ActivationPersistsTestSuite) activated(ability *core.Ref) (*combatActio
 // value on its output, and holds no condition: the courier reads Gives and
 // holds the status, so Gives is what must not come back empty.
 func (s *ActivationPersistsTestSuite) TestDisengagingReachesTheSheet() {
-	gives, sheet := s.activated(refs.CombatAbilities.Disengage())
+	gives, _ := s.activated(refs.CombatAbilities.Disengage())
 	s.Require().NotNil(gives, "a landed Disengage says what it gives")
 	s.Require().NotNil(gives.Status)
 	s.Equal("disengaging", gives.Status.ID)
-	s.Empty(sheet.Conditions, "no condition is held")
 }
 
 // The control: Dodge, three files apart, says what it gives the same way.
 func (s *ActivationPersistsTestSuite) TestDodgingReachesTheSheet() {
-	gives, sheet := s.activated(refs.CombatAbilities.Dodge())
+	gives, _ := s.activated(refs.CombatAbilities.Dodge())
 	s.Require().NotNil(gives, "a landed Dodge says what it gives")
 	s.Require().NotNil(gives.Status)
 	s.Equal("dodging", gives.Status.ID)
-	s.Empty(sheet.Conditions, "no condition is held")
 }

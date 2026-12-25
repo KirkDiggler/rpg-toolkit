@@ -5,7 +5,6 @@ package character
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"sync"
 	"testing"
@@ -83,8 +82,8 @@ func captureWarnings(t *testing.T) *captureHandler {
 func TestALenientDropIsAudible(t *testing.T) {
 	logs := captureWarnings(t)
 
-	// Truncated JSON: broken before the ref, which is the case that matters.
-	data := &Data{
+	// No readable ref: broken before the ref, which is the case that matters.
+	data := savedWith(t, &Data{
 		RaceID: "human",
 		ID:     "noisy", PlayerID: "p1", Name: "Noisy", Level: 1, ProficiencyBonus: 2,
 		AbilityScores: shared.AbilityScores{
@@ -93,8 +92,7 @@ func TestALenientDropIsAudible(t *testing.T) {
 		},
 		HitPoints: 9, MaxHitPoints: 9,
 		EquipmentSlots: EquipmentSlots{},
-		Conditions:     []json.RawMessage{json.RawMessage(`{"ref":"nonsense","x":`)},
-	}
+	}, `{"ref":7,"x":1}`)
 
 	loaded, err := LoadFromData(context.Background(), data, events.NewEventBus())
 
@@ -129,7 +127,7 @@ func TestALenientDropIsAudible(t *testing.T) {
 func TestALenientDropNamesTheRefWhenThereIsOne(t *testing.T) {
 	logs := captureWarnings(t)
 
-	data := &Data{
+	data := savedWith(t, &Data{
 		RaceID: "human",
 		ID:     "named", PlayerID: "p1", Name: "Named", Level: 1, ProficiencyBonus: 2,
 		AbilityScores: shared.AbilityScores{
@@ -138,10 +136,7 @@ func TestALenientDropNamesTheRefWhenThereIsOne(t *testing.T) {
 		},
 		HitPoints: 9, MaxHitPoints: 9,
 		EquipmentSlots: EquipmentSlots{},
-		Conditions: []json.RawMessage{
-			json.RawMessage(`{"ref":"homebrew:conditions:hexed","character_id":"named","stacks":3}`),
-		},
-	}
+	}, `{"ref":"homebrew:conditions:hexed","character_id":"named","stacks":3}`)
 
 	loaded, err := LoadFromData(context.Background(), data, events.NewEventBus())
 

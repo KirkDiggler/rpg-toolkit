@@ -4,8 +4,6 @@
 package character
 
 import (
-	"errors"
-
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -63,12 +61,6 @@ func assembleWeaponAttack(
 		AlwaysProficient: unarmed,
 	})
 }
-
-// ErrConflictingOffers reports two attack offers for one swing: the pick is the
-// player's and none was taken. Match it with errors.Is. Nothing on the sheet
-// returns it now that conditions no longer offer; a status's competing offers
-// are [status.ErrUseConflict].
-var ErrConflictingOffers = errors.New("competing attack offers for one swing")
 
 func otherHandWeaponRef(c *Character, slot InventorySlot) *core.Ref {
 	var other InventorySlot

@@ -31,8 +31,8 @@ const (
 	dropConditions
 )
 
-// ErrHoldsCondition is wrapped by [Load] of a sheet whose Data.Conditions is
-// not empty: a monster holds statuses, and nothing reads a condition blob
+// ErrHoldsCondition is wrapped by [Load] of a sheet saved with a
+// "conditions" key ([Data.UnmarshalJSON]): a monster holds statuses, and nothing reads a condition blob
 // any more. The error names the first blob's ref.
 var ErrHoldsCondition = errors.New("a monster holds statuses, not conditions")
 
@@ -101,11 +101,11 @@ func loadMonster(d *Data, policy conditionPolicy) (*Monster, error) {
 		}
 	}
 
-	if policy == refuseConditions && len(d.Conditions) > 0 {
+	if policy == refuseConditions && len(d.savedConditions) > 0 {
 		var peek struct {
 			Ref core.Ref `json:"ref"`
 		}
-		if err := json.Unmarshal(d.Conditions[0], &peek); err != nil || peek.Ref.ID == "" {
+		if err := json.Unmarshal(d.savedConditions[0], &peek); err != nil || peek.Ref.ID == "" {
 			return nil, rpgerr.Wrapf(ErrHoldsCondition, "monster %s holds an unreadable condition 0", d.ID)
 		}
 		return nil, rpgerr.Wrapf(ErrHoldsCondition, "monster %s holds condition 0 (%s)", d.ID, peek.Ref.String())

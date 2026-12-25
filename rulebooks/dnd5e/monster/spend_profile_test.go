@@ -107,12 +107,12 @@ func TestTheGateTakesDisengageThenTheScimitarInOneTurn(t *testing.T) {
 // is the nimble_escape status alone. A condition blob, even an unreadable one,
 // neither prices the Disengage nor refuses it.
 func TestAStoredConditionNeitherPricesNorRefusesADisengage(t *testing.T) {
-	unreadable := []json.RawMessage{json.RawMessage(`{not json`)}
-
-	holder := &monster.Data{ID: "goblin-1", Conditions: unreadable, Statuses: []status.Data{{ID: "nimble_escape"}}}
+	holder := &monster.Data{}
+	require.NoError(t, json.Unmarshal([]byte(`{"id":"goblin-1","conditions":[{"ref":7}],"statuses":[{"id":"nimble_escape"}]}`), holder))
 	require.Equal(t, oneOf(coreCombat.ActionBonus), disengageOf(t, holder))
 
-	without := &monster.Data{ID: "bad-1", Conditions: unreadable}
+	without := &monster.Data{}
+	require.NoError(t, json.Unmarshal([]byte(`{"id":"bad-1","conditions":[{"ref":7}]}`), without))
 	require.Equal(t, oneOf(coreCombat.ActionStandard), disengageOf(t, without))
 }
 

@@ -62,6 +62,6 @@ func TestASavedConditionBlobMakesTheSavedMonsterLedgerRefuse(t *testing.T) {
 	ledger := &sheetLedger{sheet: sheet}
 	price := &combat.SpendProfile{Slots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1}}
 	require.True(t, combat.CanPay(ledger, price), "control: the saved sheet can pay")
-	sheet.Conditions = []json.RawMessage{json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"stunned"}}`)}
+	ledger.sheet = savedWith(t, sheet, `{"ref":{"module":"dnd5e","type":"conditions","id":"stunned"}}`)
 	require.False(t, combat.CanPay(ledger, price), "the saved sheet holding a condition blob cannot pay")
 }

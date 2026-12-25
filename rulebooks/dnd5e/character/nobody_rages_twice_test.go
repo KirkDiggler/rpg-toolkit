@@ -118,7 +118,6 @@ func (s *NobodyRagesTwiceSuite) SetupTest() { s.ctx = context.Background() }
 
 func (s *NobodyRagesTwiceSuite) barbarianWearing() (*Character, events.EventBus) {
 	data := fullSheet(&s.Suite)
-	data.Conditions = nil
 	data.ActionEconomy.BonusActionsRemaining = 2
 	s.Require().NoError(AddItem(data, rageRingItem(s.T())))
 	bus := events.NewEventBus()
