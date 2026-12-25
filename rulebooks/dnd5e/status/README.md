@@ -646,3 +646,7 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   `let_go` when anything else did (a giving that ends it, a replacement,
   an `End`, its keeper damaged or downed). This supersedes the plain
   `let_go` above.
+- **Repeat words (rpg-project#1932):** Blade Ward and Vicious Mockery
+  overlap and True Strike stacks, so two casters' copies both stand; the
+  six fighting styles ignore a second grant, silently (a grant is not a
+  chosen door, so it has no refusal words).

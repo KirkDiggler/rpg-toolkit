@@ -357,3 +357,36 @@ func (s *SpellsclocksSuite) TestGuidingBoltFromTwoCastersStacks() {
 	bolt := effects.Gone{Status: refs.Conditions.GuidingBolt().ID, Why: effects.Emptied}
 	s.Equal([]effects.Gone{bolt, bolt}, gone)
 }
+
+// Two casters' copies both stand (rpg-project#1932). Two Blade Wards
+// overlap: one halves, never both. Two True Strikes stack: each against
+// its own target, each spent on its own attack. Two Vicious Mockeries
+// overlap: the first given puts disadvantage on the next attack and is
+// spent; the second then waits for the attack after, until its own clock.
+func (s *SpellsclocksSuite) TestTwoCastersCopiesBothStand() {
+	ward := s.bladeWard()
+	_, wards, gone := took(s.T(), ward, given(s.T(), s.game, "blade_ward", map[string]any{status.NumberTurnEnds: 2}))
+	s.Empty(gone, "a second ward ends nothing")
+	s.Len(wards, 2)
+	s.Equal(5, s.taken(wards, 10, spellsclocksWeaponHit(status.Slashing)), "halved once, not quartered")
+
+	strikes := s.trueStrike()
+	_, strikes, gone = took(s.T(), strikes, given(s.T(), s.game, refs.Conditions.TrueStrike().ID, map[string]any{"target": "orc-2"}))
+	s.Empty(gone)
+	dos, strikes, gone := s.hear(strikes, status.Attack, facts{status.FacetTarget: "orc-2"})
+	s.Equal(status.ModeAdvantage, rollMode(dos))
+	s.Equal([]effects.Gone{{Status: refs.Conditions.TrueStrike().ID, Why: effects.Emptied}}, gone, "the orc's is spent")
+	dos, strikes, _ = s.hear(strikes, status.Attack, facts{status.FacetTarget: "goblin-1"})
+	s.Equal(status.ModeAdvantage, rollMode(dos), "the goblin's still stood")
+	s.Empty(strikes)
+
+	mocked := s.hold(refs.Conditions.ViciousMockery().ID, map[string]any{"giver": "bard-1"})
+	_, mocked, gone = took(s.T(), mocked, given(s.T(), s.game, refs.Conditions.ViciousMockery().ID, map[string]any{"giver": "bard-2"}))
+	s.Empty(gone)
+	dos, mocked, gone = s.hear(mocked, status.Attack, nil)
+	s.Equal([]status.Do{status.Mode{Toward: status.ModeDisadvantage}}, dos, "one disadvantage, not two")
+	s.Len(gone, 1, "the first given is spent")
+	dos, mocked, _ = s.hear(mocked, status.Attack, nil)
+	s.Equal(status.ModeDisadvantage, rollMode(dos), "the second on the attack after")
+	s.Empty(mocked)
+}
