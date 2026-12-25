@@ -395,7 +395,8 @@ func (s *PreviewTestSuite) TestTheTargetsStatusesAreRowsUnderTheTarget() {
 // TestADefenceThatDoesNotApplyHasNoBonusRow: a defence against fire answers
 // a dagger's piercing damage as not applying, for its reason, so nothing it
 // does counts. A defence whose kind was set when it was given (immunity's
-// damage type) cannot be told from a sighting, and depends, saying so.
+// damage type) cannot be told from a sighting, and depends, in the root's
+// words for it ([status.WhyNotGiven]).
 func (s *PreviewTestSuite) TestADefenceThatDoesNotApplyHasNoBonusRow() {
 	seen := previewSeen{informGoblin1: {previewSeenStatus("fireproof", ""), previewSeenStatus("immunity", "")}}
 	out := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, seen), s.armed(), informGoblin1)
@@ -408,7 +409,8 @@ func (s *PreviewTestSuite) TestADefenceThatDoesNotApplyHasNoBonusRow() {
 	}
 	immunity := s.rowOf(out.StatusRowsHeldByTarget[informGoblin1], "immunity")
 	s.Equal(generic.Depends, immunity.State)
-	s.Contains(immunity.Why, "given")
+	s.Equal(status.WhyNotGiven(informGoblin1), immunity.Why,
+		"the root's words for a status seen without what it was given with, naming its holder (a creature seen, not cast, by its id)")
 }
 
 // TestEveryRulebookStatusHasATitle replaces the old display catalogue: every

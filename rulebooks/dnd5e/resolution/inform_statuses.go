@@ -5,6 +5,7 @@ package resolution
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"strings"
@@ -202,9 +203,12 @@ func (p *preview) seenHolding(member string, sighting *encounter.ConditionSet) (
 		}
 		given, err := p.in.Game.Give(&status.GiveInput{ID: id, With: with})
 		if err != nil {
+			why := fmt.Sprintf("what it does was set when it was given: %v", err)
+			if errors.Is(err, status.ErrNothingGiven) {
+				why = status.WhyNotGiven(p.cast.nameOf(member))
+			}
 			out.refused = append(out.refused, status.Row{
-				Who: member, Status: id, Title: status.TitleOf(status.Rulebook(), id), State: generic.Depends,
-				Why: fmt.Sprintf("what it does was set when it was given: %v", err),
+				Who: member, Status: id, Title: status.TitleOf(status.Rulebook(), id), State: generic.Depends, Why: why,
 			})
 			continue
 		}
@@ -579,4 +583,16 @@ func previewRows(who string, held status.Held, answers []status.Answer) []status
 		}
 	}
 	return rows
+}
+
+// nameOf is member's name as a player is shown it: its sheet's name when
+// the cast holds one, and its id otherwise (a creature seen but not cast).
+func (p *Participants) nameOf(member string) string {
+	if ch, ok := p.characters[member]; ok && ch.GetName() != "" {
+		return ch.GetName()
+	}
+	if m, ok := p.monsters[member]; ok && m.Name() != "" {
+		return m.Name()
+	}
+	return member
 }
