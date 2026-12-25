@@ -113,9 +113,11 @@ func TestStatusRegionLaunch(t *testing.T) {
 	launch := func(raw []byte) error {
 		compiled, err := dungeonspec.Load(raw)
 		require.NoError(t, err)
-		mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+		characters := newFakeCharacters(armedFighter("alice"))
+		sessions := newFakeSessions()
+		mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 			CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-			Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: newFakeCharacters(armedFighter("alice")),
+			Sessions: sessions, Encounters: newFakeEncounters(), Characters: characters,
 		})
 		require.NoError(t, err)
 		_, err = mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})

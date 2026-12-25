@@ -33,7 +33,7 @@ func (s *MoveTestSuite) SetupTest() {
 	s.characters = testCharacters()
 	s.stream = &fakeStream{}
 	s.record = &fakeRecord{}
-	mgr, err := session.NewManager(&session.Config{Record: s.record, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: s.record, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
@@ -55,6 +55,7 @@ func corridorWorld() scene {
 
 func (s *MoveTestSuite) startCorridor() {
 	launchScene(s.T(), s.mgr, corridorWorld())
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 }
 
 // launchHex launches hexWorld as the run "hex".
@@ -62,6 +63,7 @@ func (s *MoveTestSuite) launchHex() {
 	hex := hexWorld()
 	hex.Session = "hex"
 	launchScene(s.T(), s.mgr, hex)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, hex.Session)
 }
 
 // TestWalksEveryCellOfThePath is the property the composition cannot provide.
@@ -523,6 +525,7 @@ func (s *MoveTestSuite) TestSeeingATeammateInAFightKeepsTheWalkerOnTheWorldClock
 	world := ambushWorld()
 	world.Party = append(world.Party, seatAt("bob", 1, 3))
 	launchScene(s.T(), s.mgr, world)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	bob, err := s.mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "bob"})
 	s.Require().NoError(err)
 	s.Require().Equal(session.ClockTurn, bob.Clock, "precondition: bob is fighting the ogre")
@@ -564,6 +567,7 @@ func (s *MoveTestSuite) TestAWalkerSpottedByAFightsHostileJoinsBeforeTheNextStep
 	world := ambushWorld()
 	world.Party = append(world.Party, seatAt("bob", 1, 3))
 	launchScene(s.T(), s.mgr, world)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 
 	out, err := s.mgr.Move(ctx, &session.MoveInput{Session: "sess", Member: "alice", Path: ambushPath()})
 	s.Require().NoError(err)
@@ -590,6 +594,7 @@ func (s *MoveTestSuite) TestSeenAllyDestinationRefusedBeforeCompletedPrefix() {
 	world := offsetWorld()
 	world.Party = append(world.Party, seatAt("bob", 43, 21))
 	launchScene(s.T(), s.mgr, world)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	_, err := s.mgr.Move(ctx, &session.MoveInput{Session: "sess", Member: "alice",
 		Path: []spatial.Position{hexCell(42, 21), hexCell(43, 21)},
 	})
@@ -604,6 +609,7 @@ func (s *MoveTestSuite) TestMoveCrossesSeenAllyAndStopsBeyond() {
 	world := offsetWorld()
 	world.Party = append(world.Party, seatAt("bob", 42, 21))
 	launchScene(s.T(), s.mgr, world)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	out, err := s.mgr.Move(ctx, &session.MoveInput{Session: "sess", Member: "alice",
 		Path: []spatial.Position{hexCell(42, 21), hexCell(43, 21)},
 	})

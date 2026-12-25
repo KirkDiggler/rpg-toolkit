@@ -51,14 +51,17 @@ func startWorld(start *encounter.FieldStart) scene {
 }
 
 func (s *StartFacingSuite) start(world scene) {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := testCharacters()
+	sessions := newFakeSessions()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
-		Characters: testCharacters(),
+		Sessions: sessions, Encounters: newFakeEncounters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
 	launchScene(s.T(), mgr, world)
+	lookAgainLive(s.T(), mgr, characters, sessions, "sess")
 }
 
 func (s *StartFacingSuite) atlasOf(member string) *session.Atlas {
