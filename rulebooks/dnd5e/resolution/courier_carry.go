@@ -309,9 +309,27 @@ func (c *courier) give(ctx context.Context, s sourced, step status.Apply, at cou
 			return nil, err
 		}
 		c.renew(to, step.Status, gone)
+		c.tellReplaced(to, step.Status, gone)
 		out = append(out, more...)
 	}
 	return out, nil
+}
+
+// tellReplaced puts on holder's giving of id, just recorded, the copies
+// it replaced from the ending mark on ([givenRecord.Replaced]).
+func (c *courier) tellReplaced(holder, id string, mark int) {
+	if len(c.given) == 0 {
+		return
+	}
+	last := &c.given[len(c.given)-1]
+	if last.Holder != holder || last.Status != id || last.Stopped {
+		return
+	}
+	for _, g := range c.gone[mark:] {
+		if g.Renewed && g.Holder == holder && g.Gone.Status == id {
+			last.Replaced = append(last.Replaced, g)
+		}
+	}
 }
 
 // givenBy is who gives step: the "giver" its With names, else s's holder.

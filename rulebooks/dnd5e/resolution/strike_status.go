@@ -566,13 +566,33 @@ func savingThrowOf(t *pendingTest) *saves.SavingThrowResult {
 // Errors: the event's; [ErrStatusCannotAnswer]; an offered ability the
 // attacker's numbers do not have ([ErrBadStep]).
 func (m *strikeMachine) statusWield(cast *Participants) error {
-	e, err := statusWieldEvent(cast, m.in.AttackerID, m.attack)
+	attack, err := wieldedAttack(cast, m.in.AttackerID, m.in.Definition)
 	if err != nil {
 		return err
 	}
-	said, err := cast.courier.ask(courierEvent{Holder: m.in.AttackerID, Event: e})
+	m.attack = attack
+	return nil
+}
+
+// wieldedAttack is definition's attack as wielder's statuses wield it:
+// the wielder is asked Wield ([statusWieldEvent]) and what its statuses
+// answer with Use ([status.UseOf]) changes the attack: the best of the
+// abilities it may swing with, the bonus following the modifier, and the
+// primary damage's dice. With no Use answered it is definition's attack
+// as it is. A strike swings it ([strikeMachine.statusWield]) and a
+// character's projection shows it ([projectCharacterOn]), so the two
+// cannot disagree.
+//
+// Errors: the Wield question's; a Use naming an ability the wielder has no
+// modifier for ([ErrBadStep]).
+func wieldedAttack(cast *Participants, wielder string, definition combatActions.Definition) (*combatActions.AttackProfile, error) {
+	e, err := statusWieldEvent(cast, wielder, definition.Attack)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	said, err := cast.courier.ask(courierEvent{Holder: wielder, Event: e})
+	if err != nil {
+		return nil, err
 	}
 	var uses []status.Use
 	for _, s := range said {
@@ -581,18 +601,17 @@ func (m *strikeMachine) statusWield(cast *Participants) error {
 		}
 	}
 	if len(uses) == 0 {
-		return nil
+		return definition.Attack, nil
 	}
 	use := status.UseOf(uses)
-	definition := m.in.Definition.Clone()
-	attack := definition.Attack
+	attack := definition.Clone().Attack
 	if attack.Ability != nil && len(use.Ability) > 0 {
-		numbers := statusHolderNumbers(cast, m.in.AttackerID)
+		numbers := statusHolderNumbers(cast, wielder)
 		best := *attack.Ability
 		for _, a := range use.Ability {
 			modifier, ok := numbers[string(a)+"_mod"]
 			if !ok {
-				return fmt.Errorf("%w: %s wields with %q, which it has no modifier for", ErrBadStep, m.in.AttackerID, a)
+				return nil, fmt.Errorf("%w: %s wields with %q, which it has no modifier for", ErrBadStep, wielder, a)
 			}
 			if modifier > best.Modifier {
 				best = combatActions.AbilityContribution{Ability: abilities.Ability(a), Modifier: modifier}
@@ -609,8 +628,7 @@ func (m *strikeMachine) statusWield(cast *Participants) error {
 			}
 		}
 	}
-	m.attack = attack
-	return nil
+	return attack, nil
 }
 
 // statusPaused freezes the strike when err is the courier stopping for an

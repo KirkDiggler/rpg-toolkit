@@ -236,6 +236,7 @@ func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, 
 		}
 		ask.Offer.Choices = choicesOf(payable)
 		lone(&ask.Offer, payable)
+		ask.Offer.Die = c.offerDie(s.source(), payable)
 		if c.chooser != nil {
 			if answer, ok := c.chooser.Choose(ctx, ask); ok {
 				chosen, err := chosenOffer(payable, answer)
@@ -546,6 +547,57 @@ func (c *courier) askOf(by heldSource, chooser string, e generic.Event) Ask {
 		}
 	}
 	return ask
+}
+
+// offerDie is the die the offer by makes adds when it is taken: the dice
+// of the Bonus its status adds on the yes to that offer (its Choice
+// effect for the offer's For), as the status holds it. Of several offers
+// it is the die they all add, and empty when they differ or add none
+// (a choice of what to do, as the storm's).
+func (c *courier) offerDie(by heldSource, offers []status.Offer) string {
+	var held *status.Status
+	for _, st := range c.heldBy(by.Holder) {
+		if st.Name == by.Status && st.Link == by.Link {
+			held = &st
+			break
+		}
+	}
+	if held == nil || len(offers) == 0 {
+		return ""
+	}
+	die := ""
+	for i, o := range offers {
+		this := yesDie(*held, o.For)
+		if i > 0 && this != die {
+			return ""
+		}
+		die = this
+	}
+	return die
+}
+
+// yesDie is the dice of the Bonus st adds on a yes to its offer for.
+func yesDie(st status.Status, offer generic.Value) string {
+	for _, e := range st.Effects {
+		if !slices.Contains(e.On, status.Choice) {
+			continue
+		}
+		answers := false
+		for _, w := range e.When {
+			if slices.Contains(w[status.FacetFor], offer) && slices.Contains(w[status.FacetChoice], status.Yes) {
+				answers = true
+			}
+		}
+		if !answers {
+			continue
+		}
+		for _, d := range e.Do {
+			if b, ok := d.(status.Bonus); ok && b.Dice != "" {
+				return b.Dice
+			}
+		}
+	}
+	return ""
 }
 
 // answer is chooser's answer to the offer by made at at: [status.Choice]

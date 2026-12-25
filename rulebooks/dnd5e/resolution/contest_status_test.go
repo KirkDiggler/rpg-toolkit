@@ -152,3 +152,25 @@ func (s *ContestDamageTestSuite) TestARemovalNamingAConditionIsRefused() {
 	s.Require().ErrorIs(err, ErrStatusesUnheard)
 	s.Nil(out)
 }
+
+// TestAReplacedCopyIsToldReplaced: a saver already prone is given prone
+// again (its Again is Replace): the old copy is told coming off with the
+// reason replaced, ahead of the new one going on, and is no ending of the
+// call's, as the saver holds prone throughout.
+func (s *ContestDamageTestSuite) TestAReplacedCopyIsToldReplaced() {
+	saver := s.saver(14)
+	saver.Statuses = []status.Data{{ID: "prone"}}
+
+	out, err := s.resolve(saver, mock(nil, prone(), straightRoll), nil, nil)
+	s.Require().NoError(err)
+
+	imposed := s.outcome(out).Imposed
+	s.Require().Len(imposed, 2)
+	s.Equal(ImposedConditionRemoved, imposed[0].Kind, "the old copy comes off first")
+	s.Equal(ConditionReplacedReason, imposed[0].Reason)
+	s.Equal(status.RefOf("prone").String(), imposed[0].Address.ConditionRef)
+	s.Equal("Prone", imposed[0].Name)
+	s.Equal(ImposedCondition, imposed[1].Kind, "then the new one goes on")
+	s.Empty(out.Ended, "the saver held prone throughout")
+	s.Len(s.sheet(out, heroID).Statuses, 1, "and holds one copy")
+}

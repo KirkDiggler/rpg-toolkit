@@ -214,6 +214,16 @@ func projectCharacterOn(
 
 	breakdown, equipment, foldErr := projectArmorClass(ctx, cast, ch)
 
+	// Read off the SAME sheet the fold ran against, before it goes out of
+	// scope. A second load would be a second answer to the same question, and
+	// the two can disagree the moment anything about loading stops being pure.
+	// Each attack is shown as the sheet's statuses wield it, the way a strike
+	// swings it ([wieldedAttack]).
+	facts, actions, factsErr := factsOf(ch)
+	if foldErr == nil && factsErr == nil {
+		factsErr = wieldAll(cast, ch.GetID(), actions)
+	}
+
 	// Revoked on every exit whether or not the fold worked, because a
 	// subscription that outlives its interaction is the leak this package
 	// exists to prevent, and a projection is a very short interaction.
@@ -229,12 +239,8 @@ func projectCharacterOn(
 		return nil, fmt.Errorf("resolution: teardown: %w", tearErr)
 	}
 
-	// Read off the SAME sheet the fold ran against, before it goes out of
-	// scope. A second load would be a second answer to the same question, and
-	// the two can disagree the moment anything about loading stops being pure.
-	facts, actions, err := factsOf(ch)
-	if err != nil {
-		return nil, fmt.Errorf("resolution: project character %q: %w", one.ID(), err)
+	if factsErr != nil {
+		return nil, fmt.Errorf("resolution: project character %q: %w", one.ID(), factsErr)
 	}
 
 	return &ProjectCharacterOutput{
@@ -322,6 +328,24 @@ func factsOf(ch *character.Character) (CharacterFacts, []combatActions.Definitio
 	}
 
 	return facts, actions, nil
+}
+
+// wieldAll replaces each of actions' attacks with the attack as wielder's
+// statuses wield it ([wieldedAttack]).
+//
+// Errors: [wieldedAttack]'s.
+func wieldAll(cast *Participants, wielder string, actions []combatActions.Definition) error {
+	for i := range actions {
+		if actions[i].Attack == nil {
+			continue
+		}
+		attack, err := wieldedAttack(cast, wielder, actions[i])
+		if err != nil {
+			return err
+		}
+		actions[i].Attack = attack
+	}
+	return nil
 }
 
 // refusingRoller is the roller handed to attachAll on a path where nothing may

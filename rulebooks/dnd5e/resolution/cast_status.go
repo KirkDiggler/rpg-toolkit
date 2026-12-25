@@ -856,7 +856,10 @@ func (m *castMachine) statusApplied(mark int) []ImposedEffect {
 
 // appliedStatuses is every giving that landed on c since mark, as applied
 // effects: the status's ref and title, the recipient, its address
-// (member, ref, link) and its giver beside the address.
+// (member, ref, link) and its giver beside the address. A copy a giving
+// replaced is told just ahead of it, as a removal with the reason
+// [ConditionReplacedReason] ([givenRecord.Replaced]), as the record reads
+// the rules: the old copy came off, then the new one went on.
 func appliedStatuses(c *courier, mark int) []ImposedEffect {
 	var applied []ImposedEffect
 	for _, g := range c.given[mark:] {
@@ -864,6 +867,11 @@ func appliedStatuses(c *courier, mark int) []ImposedEffect {
 			continue
 		}
 		ref := status.RefOf(g.Status)
+		for _, r := range g.Replaced {
+			address := dnd5eEvents.ConditionAddress{MemberID: r.Holder, ConditionRef: ref.String(), SourceID: r.Gone.Link}
+			applied = append(applied, removedEffect(address, r.Title, ConditionReplacedReason,
+				fmt.Sprintf("%s replaced by a newer instance", r.Title)))
+		}
 		applied = append(applied, ImposedEffect{
 			Kind: ImposedCondition, Ref: ref, Description: status.TitleOf(c.heldBy(g.Holder), g.Status),
 			Detail:      c.instanceDetail(g),

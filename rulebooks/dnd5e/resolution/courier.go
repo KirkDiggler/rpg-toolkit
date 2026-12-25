@@ -142,6 +142,11 @@ type givenRecord struct {
 	// already held the status (no copy of this giving is held).
 	Given   string
 	Stopped bool
+	// Replaced are the copies this giving replaced and the holder holds
+	// again in their place ([courier.renew]): no ending of the call's
+	// ([courier.endedResults]), they are told beside the giving, ahead of
+	// it, with the reason [ConditionReplacedReason] ([appliedStatuses]).
+	Replaced []goneRecord
 }
 
 // instanceDetail is what the status g gave says of itself as given, the

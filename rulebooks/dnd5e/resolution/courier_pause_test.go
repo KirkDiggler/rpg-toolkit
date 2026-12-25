@@ -268,6 +268,33 @@ func (s *CourierPauseTestSuite) TestADoorsChooserAnswersWithoutAPause() {
 	s.Empty(statusesOf(out, heroID))
 }
 
+// TestAnOfferStatesItsDie: the ask names the die a yes adds, as the
+// status holds it: Guidance's 1d4, a bard's die as it was given, both on
+// the pause a seat answers and on the ask a door's chooser answers.
+func (s *CourierPauseTestSuite) TestAnOfferStatesItsDie() {
+	out, _, err := s.roll(15, &sequenceRoller{singles: []int{13}}, status.Data{ID: "guided"})
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Posed)
+	s.Equal("1d4", out.Posed.Ask.Offer.Die, "the posed offer states Guidance's die")
+
+	for name, held := range map[string]status.Data{
+		"guidance":    {ID: "guided"},
+		"inspiration": {ID: "inspired", With: map[string]any{"die": "1d8", status.GiverHole: allyID}},
+	} {
+		s.Run(name, func() {
+			chooser := &yesChooser{}
+			probe := &pendingProbe{roller: heroID, against: 15}
+			c := &chooserProbe{pendingProbe: probe, chooser: chooser}
+			_, err := s.courier.resolveWith(c, &sequenceRoller{singles: []int{13, 3}, pair: []int{3}},
+				s.courier.member(heroID, held), s.courier.member(allyID))
+			s.Require().NoError(err)
+			s.Require().Len(chooser.asked, 1)
+			want := map[string]string{"guidance": "1d4", "inspiration": "1d8"}[name]
+			s.Equal(want, chooser.asked[0].Offer.Die)
+		})
+	}
+}
+
 func (s *CourierPauseTestSuite) TestATurnCostIsPricedThroughTheEconomy() {
 	cost := turnCost(heroID, map[string]int{status.CostReaction: 1, status.CostMovement: 5})
 	s.Require().NotNil(cost)

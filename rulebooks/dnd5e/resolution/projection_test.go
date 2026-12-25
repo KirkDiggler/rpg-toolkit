@@ -316,3 +316,27 @@ func unreadableBarbarian(s *ProjectionTestSuite) *character.Data {
 	record.Conditions = []json.RawMessage{json.RawMessage(`{"ref":"nonsense","x":`)}
 	return record
 }
+
+// TestAProjectedAttackIsAsTheStatusesWieldIt: a monk's unarmed strike is
+// shown with Dexterity and the Martial Arts die, as the strike swings it,
+// not as the plain unarmed strike the sheet assembles.
+func (s *ProjectionTestSuite) TestAProjectedAttackIsAsTheStatusesWieldIt() {
+	monk := s.monk()
+	plain, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: monk})
+	s.Require().NoError(err)
+	s.Require().NotEmpty(plain.Actions)
+	s.Require().NotNil(plain.Actions[0].Attack.Ability)
+	s.Equal(abilities.STR, plain.Actions[0].Attack.Ability.Ability, "with no status the unarmed strike swings with Strength")
+
+	monk.Statuses = append(monk.Statuses, status.Data{ID: "martial_arts"})
+	out, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: monk})
+	s.Require().NoError(err)
+	s.Require().NotEmpty(out.Actions)
+	attack := out.Actions[0].Attack
+	s.Require().NotNil(attack.Ability)
+	s.Equal(abilities.DEX, attack.Ability.Ability, "Martial Arts swings it with Dexterity")
+	s.Equal(3, attack.Ability.Modifier)
+	s.Equal(plain.Actions[0].Attack.AttackBonus+3, attack.AttackBonus, "the bonus follows the modifier")
+	s.Require().NotEmpty(attack.Damage)
+	s.Equal("1d4", attack.Damage[0].Dice, "and deals the Martial Arts die")
+}
