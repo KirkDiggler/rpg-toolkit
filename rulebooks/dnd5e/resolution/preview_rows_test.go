@@ -84,3 +84,16 @@ func (s *PreviewTestSuite) TestSanctuarySaysItEndsWhenTheActorAttacks() {
 		s.Equal(status.TakesNow, last.Takes, name)
 	}
 }
+
+// TestANotBearingRowSaysItsHoldersNumber: steady adds its holder's
+// Dexterity modifier when it is attacked, which the rogue's own swing never
+// asks. Its row says the number from the rogue's sheet (DEX 16, +3): the
+// moment carries the holder's own numbers.
+func (s *PreviewTestSuite) TestANotBearingRowSaysItsHoldersNumber() {
+	out := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, nil), s.rogue(s.given("steady", "", nil)))
+
+	row := s.rowOf(out.StatusRows, "steady")
+	s.Equal(status.NotBearing, row.State)
+	s.Equal(informRogue+":steady#0:braced", row.ID)
+	s.Equal("+3", row.Does, "the holder's dex_mod fills the row")
+}

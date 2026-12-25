@@ -94,17 +94,6 @@ type courier struct {
 	reachDropped []ReachDrop
 }
 
-// OnStatuses says whether a call over sheets and game is on the statuses
-// path: a game is given ([ErrNoGame] otherwise). sheets is not read: a
-// sheet holding a condition never loads (the root's strict load refuses
-// it), so no sheet can take a call off the path.
-//
-// Deprecated: every call is on the statuses path once given its game; ask
-// game != nil. It goes once session stops calling it.
-func OnStatuses(game *status.Game, _ []Participant) bool {
-	return game != nil
-}
-
 // callOnStatuses is the one rule every door and entry reads: a call is
 // given its game. It reports false only for a nil cast, which has nothing
 // to load.

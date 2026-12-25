@@ -27,7 +27,10 @@ import (
 //	watchful   disadvantage on attacks against a holder that can see the attacker
 //	fireproof  takes no fire damage
 //	keen       +1 damage on an attack rolled with advantage
+//	steady     its holder's Dexterity modifier added when it is attacked
 const previewSite = `{
+  "steady": {"title": "Steady", "again": "replace", "effects": [
+    {"name": "braced", "on": ["attacked"], "do": [{"kind": "bonus", "amount_from": "dex_mod"}]}]},
   "keen": {"title": "Keen", "again": "replace", "effects": [
     {"on": ["damage"], "when": [{"mode": ["advantage"]}], "do": [{"kind": "bonus", "amount": 1}]}]},
   "watchful": {"title": "Watchful", "again": "replace", "effects": [
@@ -288,7 +291,7 @@ func (s *PreviewTestSuite) TestThePreviewEqualsTheFiring() {
 		fired[a.Status] = append(fired[a.Status], status.SayDo(a.Do))
 	}
 	previewed := map[string][]string{}
-	m := newMoment(informRogue, p.held)
+	m := p.moment(informRogue, p.held)
 	m.ask(attack)
 	for _, row := range m.rows() {
 		if row.State == generic.Applies {

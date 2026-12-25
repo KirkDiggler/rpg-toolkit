@@ -239,7 +239,7 @@ func (p *preview) untargetedRows() ([]status.Row, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := newMoment(p.in.Actor.GetID(), p.held)
+	m := p.moment(p.in.Actor.GetID(), p.held)
 	m.ask(p.attackerEvent(status.DeclaresAttack, frame, ""))
 	m.ask(p.attackerEvent(status.Attack, frame, ""))
 	m.ask(p.rolledEvent(frame))
@@ -268,9 +268,13 @@ type moment struct {
 	in status.RowsInput
 }
 
-// newMoment is an empty moment for who holding held.
-func newMoment(who string, held status.Held) *moment {
-	return &moment{in: status.RowsInput{Who: who, Held: held}}
+// moment is an empty moment for who holding held, with who's own numbers
+// ([statusHolderNumbers], the ones its events carry; none for a holder
+// with no sheet in the cast), so a row the moment did not ask still says
+// its number from them or from what its status was given with (Darkvision's
+// feet).
+func (p *preview) moment(who string, held status.Held) *moment {
+	return &moment{in: status.RowsInput{Who: who, Held: held, Numbers: statusHolderNumbers(p.cast, who)}}
 }
 
 // ask previews e against the moment's held statuses and keeps what it
@@ -321,7 +325,7 @@ func (p *preview) against(target string) (previewed, error) {
 	}
 
 	actor := p.in.Actor.GetID()
-	mine, theirs := newMoment(actor, p.held), newMoment(target, seen.held)
+	mine, theirs := p.moment(actor, p.held), p.moment(target, seen.held)
 	var bystanders []*moment
 	pushes := make([][]status.Answer, 0, len(asked))
 	for _, q := range asked {
@@ -331,7 +335,7 @@ func (p *preview) against(target string) (previewed, error) {
 		case target:
 			pushes = append(pushes, theirs.ask(q.event))
 		default:
-			m := newMoment(q.holder, q.held)
+			m := p.moment(q.holder, q.held)
 			pushes = append(pushes, m.ask(q.event))
 			bystanders = append(bystanders, m)
 		}

@@ -64,7 +64,7 @@ func (s *WalkTestSuite) SetupTest() {
 
 // holdNoCondition is the flip's claim on a really-created character and a
 // catalog monster: creation and the catalog give no condition, so a call
-// with a game takes the statuses path with nothing stripped ([OnStatuses]).
+// with a game takes the statuses path with nothing stripped.
 func (s *WalkTestSuite) holdNoCondition(ch *character.Data, m *monster.Data) {
 	if ch != nil {
 		s.Require().Empty(ch.Conditions, "creation gives %s no condition", ch.ID)
@@ -72,7 +72,6 @@ func (s *WalkTestSuite) holdNoCondition(ch *character.Data, m *monster.Data) {
 	if m != nil {
 		s.Require().Empty(m.Conditions, "the catalog gives %s no condition", m.ID)
 	}
-	s.Require().True(OnStatuses(s.game, []Participant{{Character: ch}}), "a game and no condition is the statuses path")
 }
 
 // duelingFighter is a level-1 human fighter finalized through the draft
@@ -241,6 +240,7 @@ func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 	}, held[:2], "the sighting carries what was given: the swing doubles")
 	s.Equal(walkSkeletonID+":darkvision#2:sees", held[2].ID)
 	s.Equal(status.NotBearing, held[2].State, "darkvision carries sight; a swing asks nothing of it")
+	s.Equal("sees through darkness for 60 feet", held[2].Does, "the row says its feet, from what the skeleton was given")
 
 	s.roller.faces = []int{10, 5}
 	out, err := Resolve(s.ctx, &Input{
