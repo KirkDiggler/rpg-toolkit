@@ -141,7 +141,7 @@ func (e *Encounter) elapseWorld(span int) error {
 	}
 	// A time jump counts against the rounds; lapses are NOT shifted, they
 	// are due at a world round and the jump raised it.
-	return e.lapseDue()
+	return e.worldRoundsDue()
 }
 
 // seatOnWorldClock puts a NEWCOMER on the world clock at the world's own
@@ -580,7 +580,7 @@ func (e *Encounter) wakePassInto(raised, world bool, report *wakeReport) error {
 			return err
 		}
 		// THE TIME PASSED FOR THE HOLDER FIRST, then creatures are asked.
-		if err := e.lapseDue(); err != nil {
+		if err := e.worldRoundsDue(); err != nil {
 			return err
 		}
 	}
@@ -693,7 +693,7 @@ func (e *Encounter) wakePassInto(raised, world bool, report *wakeReport) error {
 	// AGAIN AFTER THE POP LOOP: a creature's pick can raise the world inside
 	// this pass, and a timer that round made due fires in it.
 	if raised {
-		if err := e.lapseDue(); err != nil {
+		if err := e.worldRoundsDue(); err != nil {
 			return err
 		}
 	}

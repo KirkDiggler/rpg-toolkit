@@ -32,8 +32,11 @@ const (
 // StatusLapseData is one armed timer: who holds the status, which status,
 // its application and count, and the world round it is due.
 type StatusLapseData struct {
-	// Member is the holder.
-	Member MemberID `json:"member"`
+	// Member is the holder when a member holds it; empty when a place does.
+	Member MemberID `json:"member,omitempty"`
+	// Place is the authored place holding it ([PlaceInput]); empty when a
+	// member does. Exactly one of Member and Place is set.
+	Place string `json:"place,omitempty"`
 	// Status is the status's id in its site's `statuses:`.
 	Status string `json:"status"`
 	// Application is the host's opaque id for this status on this holder.
@@ -57,8 +60,15 @@ func StatusUntilRefusal(rounds int) string {
 
 // ArmStatusLapseInput is [Encounter.ArmStatusLapse]'s input.
 type ArmStatusLapseInput struct {
-	// Member is the holder; it must be a member.
+	// Member is the holder when a member holds the count; it must be a
+	// member.
 	Member MemberID
+	// Place is the holder when an authored place holds the count (its own
+	// `until: { rounds }`); it must be one of the field's places. Exactly
+	// one of Member and Place is set. The place's count is armed, lapsed,
+	// cleared and scaled exactly as a member's is; whether the place stands
+	// is the host's, as whether a member's status still holds is.
+	Place string
 	// Status is the status's id.
 	Status string
 	// Application is the host's id for this status on this holder.
@@ -72,14 +82,20 @@ type ArmStatusLapseInput struct {
 // ArmStatusLapse starts a timer at the world's high-water plus Rounds,
 // replacing only the timer with the same application and count.
 //
-// Errors: [ErrNilInput]; [ErrNotMember]; [ErrInvalidData] for an empty status
-// or application, or rounds outside 1 to 1000.
+// Errors: [ErrNilInput]; [ErrInvalidData] for both or neither of a member
+// and a place, an empty status or application, or rounds outside 1 to 1000;
+// [ErrNotMember] for a member not in the run; [ErrNoPlace] for a place the
+// field does not have.
 func (e *Encounter) ArmStatusLapse(in *ArmStatusLapseInput) error {
 	if in == nil {
 		return fmt.Errorf("arm status lapse: %w", ErrNilInput)
 	}
-	if _, ok := e.members[in.Member]; !ok {
-		return fmt.Errorf("arm status lapse: member %q: %w", in.Member, ErrNotMember)
+	if (in.Member == "") == (in.Place == "") {
+		return fmt.Errorf("arm status lapse: a holder is a member or a place, exactly one, given member %q and place %q: %w",
+			in.Member, in.Place, ErrInvalidData)
+	}
+	if err := e.lapseHolderExists(in.Member, in.Place); err != nil {
+		return fmt.Errorf("arm status lapse: %w", err)
 	}
 	if in.Status == "" || in.Application == "" {
 		return fmt.Errorf("arm status lapse: a status and an application are required: %w", ErrInvalidData)
@@ -88,7 +104,7 @@ func (e *Encounter) ArmStatusLapse(in *ArmStatusLapseInput) error {
 		return fmt.Errorf("arm status lapse: %s: %w", why, ErrInvalidData)
 	}
 	at := uint64(e.clock.ToData().HighWater) + uint64(in.Rounds)
-	e.armLapse(StatusLapseData{Member: in.Member, Status: in.Status, Application: in.Application, Count: in.Count, At: at})
+	e.armLapse(StatusLapseData{Member: in.Member, Place: in.Place, Status: in.Status, Application: in.Application, Count: in.Count, At: at})
 	return nil
 }
 
@@ -209,7 +225,7 @@ func (e *Encounter) ScaleStatusLapse(in *ScaleStatusLapseInput) (*ScaleStatusLap
 		return out, nil
 	}
 	e.disarmLapse(key)
-	if err := e.announceBoundaries([]Boundary{d.lapsed(in.Cause)}); err != nil {
+	if err := e.announceBoundaries([]Boundary{d.lapsed(in.Cause, 0)}); err != nil {
 		return nil, fmt.Errorf("scale status lapse: %w", err)
 	}
 	return out, nil
@@ -241,30 +257,55 @@ func (e *Encounter) disarmLapse(key statusLapseKey) {
 	delete(e.lapseAt, key)
 }
 
-func (d StatusLapseData) lapsed(cause string) Boundary {
-	return Boundary{Kind: StatusLapsed, Subject: d.Member, Application: d.Application, Count: d.Count, Cause: cause}
+func (d StatusLapseData) lapsed(cause string, round uint64) Boundary {
+	return Boundary{Kind: StatusLapsed, Subject: d.Member, Place: d.Place, Application: d.Application, Count: d.Count, Cause: cause, WorldRound: round}
 }
 
-// lapseDue announces one [StatusLapsed] boundary for every timer due at the
-// world's high-water, by due round, then application and count. Each fired
-// entry is deleted BEFORE it is announced, so it cannot fire twice.
-func (e *Encounter) lapseDue() error {
-	if len(e.lapseAt) == 0 {
-		return nil
-	}
-	due := e.lapses.Pop(uint64(e.clock.ToData().HighWater))
-	if len(due) == 0 {
-		return nil
-	}
-	crossed := make([]Boundary, 0, len(due))
-	for _, key := range due {
-		d, ok := e.lapseAt[key]
-		delete(e.lapseAt, key)
-		if !ok {
-			continue
+// lapseHolderExists refuses a holder that is not in the run: a member not in
+// the roster ([ErrNotMember]) or a place the field does not have
+// ([ErrNoPlace]).
+func (e *Encounter) lapseHolderExists(member MemberID, place string) error {
+	if place != "" {
+		if _, ok := e.field.place(place); !ok {
+			return fmt.Errorf("place %q: %w", place, ErrNoPlace)
 		}
-		crossed = append(crossed, d.lapsed(""))
+		return nil
 	}
+	if _, ok := e.members[member]; !ok {
+		return fmt.Errorf("member %q: %w", member, ErrNotMember)
+	}
+	return nil
+}
+
+// worldRoundsDue tells the host every world round raised since the last it
+// was told, in order, in ONE Announce call: for each round, the timers due on
+// it ([StatusLapsed], by application and count) and then the round itself
+// ([WorldRoundPassed]), told whether or not anything was due. Each fired
+// timer is deleted BEFORE it is announced, so it cannot fire twice.
+//
+// A JUMP IS ITS ROUNDS. A rest's hundreds of rounds are hundreds of small
+// values in the one call, each round's lapses in their own round, never one
+// lump at the end. Nothing raised, nothing told.
+func (e *Encounter) worldRoundsDue() error {
+	high := uint64(e.clock.ToData().HighWater)
+	if high <= e.announcedThrough {
+		return nil
+	}
+	crossed := make([]Boundary, 0, high-e.announcedThrough)
+	for round := e.announcedThrough + 1; round <= high; round++ {
+		if len(e.lapseAt) > 0 {
+			for _, key := range e.lapses.Pop(round) {
+				d, ok := e.lapseAt[key]
+				delete(e.lapseAt, key)
+				if !ok {
+					continue
+				}
+				crossed = append(crossed, d.lapsed("", round))
+			}
+		}
+		crossed = append(crossed, Boundary{Kind: WorldRoundPassed, WorldRound: round})
+	}
+	e.announcedThrough = high
 	return e.announceBoundaries(crossed)
 }
 
@@ -300,15 +341,23 @@ func (e *Encounter) lapsesData() []StatusLapseData {
 }
 
 // restoreLapses validates the saved timers against the restored roster and
-// arms the heap. Refused with [ErrInvalidData]: a member not in the roster,
-// an empty application, a repeated application/count pair, or a round of 0.
-// A saved timer without Count is that application's own count.
+// field and arms the heap. Refused with [ErrInvalidData]: both or neither of
+// a member and a place, a member not in the roster, a place the field does
+// not have, an empty application, a repeated application/count pair, or a
+// round of 0. A saved timer without Count is that application's own count.
+//
+// It also sets the last world round told to the restored high-water: every
+// round raised before the save was told in the verb that raised it.
 func (e *Encounter) restoreLapses(saved []StatusLapseData) error {
 	e.lapses = machine.Due[statusLapseKey]{}
 	e.lapseAt = nil
+	e.announcedThrough = uint64(e.clock.ToData().HighWater)
 	for _, d := range saved {
-		if _, ok := e.members[d.Member]; !ok {
-			return fmt.Errorf("status lapse %q names member %q who is not in the run: %w", d.Application, d.Member, ErrInvalidData)
+		if (d.Member == "") == (d.Place == "") {
+			return fmt.Errorf("status lapse %q names member %q and place %q: one holder: %w", d.Application, d.Member, d.Place, ErrInvalidData)
+		}
+		if err := e.lapseHolderExists(d.Member, d.Place); err != nil {
+			return fmt.Errorf("status lapse %q names a holder who is not in the run: %v: %w", d.Application, err, ErrInvalidData)
 		}
 		if d.Application == "" {
 			return fmt.Errorf("a status lapse has no application: %w", ErrInvalidData)

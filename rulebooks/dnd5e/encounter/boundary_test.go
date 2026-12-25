@@ -240,11 +240,28 @@ func (s *BoundaryTestSuite) TestTheRoundAdvancesWithoutARoundBoundary() {
 	_, err = enc.EndTurn(&encounter.EndTurnInput{Member: alice})
 	s.Require().NoError(err)
 
+	// A FIGHT round boundary, that is: the world's round passing
+	// (world_round_passed) is told, since a fight round is a round of world
+	// time too, and it is not a fight round's start or end.
 	for _, e := range j.entries {
-		s.NotContains(e, "round_", "no round boundary is published: %v", j.entries)
+		s.False(strings.HasPrefix(e, "round_"), "no fight round boundary is published: %v", j.entries)
 	}
 	s.Contains(j.entries, "turn_started:alice:r2",
 		"the wrap must still be visible, as a changed Round on the next turn boundary: %v", j.entries)
+}
+
+// TestAFightRoundIsAWorldRound: a fight round wrapping is a round of world
+// time, so the world's round is told in it, between the turns.
+func (s *BoundaryTestSuite) TestAFightRoundIsAWorldRound() {
+	j := &journal{}
+	enc, err := s.adjacentFight(
+		passDriver{}, &scriptedStriker{kind: encounter.OutcomeMissed}, journalAnnouncer{j: j})
+	s.Require().NoError(err)
+
+	_, err = enc.EndTurn(&encounter.EndTurnInput{Member: alice})
+	s.Require().NoError(err)
+
+	s.Contains(j.entries, "world_round_passed::r0", "the wrap told a world round: %v", j.entries)
 }
 
 // TestAnnouncerIsRequiredAtBothConstructors — supplied, never defaulted

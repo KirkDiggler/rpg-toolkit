@@ -323,6 +323,12 @@ type Encounter struct {
 	lapses  machine.Due[statusLapseKey]
 	lapseAt map[statusLapseKey]StatusLapseData
 
+	// announcedThrough is the last world round told to the host as a
+	// [WorldRoundPassed] ([Encounter.worldRoundsDue]). Never saved: a raise
+	// and its telling happen in the same verb step, so it is the high-water
+	// at Setup and at load.
+	announcedThrough uint64
+
 	// rollWindows is each open roll window whose roll is a check, by the
 	// opened beat's seq (rollscene.go): what the roll was for and the scene it
 	// was read in. Saved ([EncounterData.RollWindows]); it leaves when its

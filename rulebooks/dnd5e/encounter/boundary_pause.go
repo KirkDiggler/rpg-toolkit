@@ -81,6 +81,8 @@ type CrossingData struct {
 	Application string       `json:"application,omitempty"`
 	Count       string       `json:"count,omitempty"`
 	Cause       string       `json:"cause,omitempty"`
+	WorldRound  uint64       `json:"world_round,omitempty"`
+	Place       string       `json:"place,omitempty"`
 }
 
 // boundaryPauseDataFrom renders b for the blob; nil for nil.
@@ -149,7 +151,10 @@ func validateBoundaryPause(d *PauseData, members map[core.EntityID]struct{}) err
 			return fmt.Errorf("load encounter pause %q: an empty announcement: %w", d.Member, ErrInvalidData)
 		}
 		for _, c := range batch {
-			if c.Kind == "" || c.Subject == "" {
+			// A world round is about nobody, and a place's lapse names its
+			// place instead of a member; every other crossing names somebody.
+			aboutNobody := c.Kind == WorldRoundPassed || (c.Kind == StatusLapsed && c.Place != "")
+			if c.Kind == "" || (c.Subject == "" && !aboutNobody) {
 				return fmt.Errorf("load encounter pause %q: a crossing names no kind or subject: %w", d.Member, ErrInvalidData)
 			}
 		}

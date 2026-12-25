@@ -845,6 +845,11 @@ func (RefusingMover) Move(context.Context, *Encounter, MoveStep) error {
 // If I am last in initiative I keep rage until the end of my next turn. what
 // would need round end?" Nothing did. The day something does, the kind arrives
 // with its publisher and its first subscriber together.
+//
+// The WORLD's round is another matter, and it did arrive that way: a place
+// that burns burns once each round of world time, so [WorldRoundPassed] is
+// told with the host's burning place as its first subscriber. It is not a
+// fight round's start or end.
 type BoundaryKind string
 
 const (
@@ -878,8 +883,25 @@ const (
 	// rounds. It names one holder, one application and one count.
 	//
 	// THIS IS NOT A ROUND BOUNDARY. Its Round is 0, because a world round
-	// is not a fight round.
+	// is not a fight round. A timer that came due on a world round carries
+	// that round as WorldRound and arrives just before that round's
+	// [WorldRoundPassed]; one [Encounter.ScaleStatusLapse] ended at once
+	// carries none. A count held by an authored place names the place in
+	// Place and has no Subject.
 	StatusLapsed BoundaryKind = "status_lapsed"
+
+	// WorldRoundPassed marks one round of world time passing: the world
+	// clock's high-water reaching WorldRound. ONE PER ROUND RAISED, in order,
+	// whatever raised it: a walk pacing, a fight round wrapping, a member
+	// passing rounds, a rest's jump. Each round's timers that came due
+	// ([StatusLapsed]) come just before it, so a host reads a round as "what
+	// lapsed, then the round" and anything armed during the round is due a
+	// later one. Every round raised in one verb step is in one Announce call,
+	// even a long rest's, and the round is told when nothing is due.
+	//
+	// ABOUT NOBODY: its Subject is empty. It is not a fight round either:
+	// its Round is 0.
+	WorldRoundPassed BoundaryKind = "world_round_passed"
 
 	// MemberRelocated marks Subject having been set down somewhere else
 	// (rpg-project#1336), so the host can end what ends when its holder is
@@ -908,9 +930,11 @@ type Boundary struct {
 	// Kind is which boundary was crossed.
 	Kind BoundaryKind
 
-	// Subject is who it is about. Never empty: every kind is about somebody,
-	// including [CombatEnded] — a fight ends for each of its members, and the
-	// only subscriber that exists asks whether an ending is its own.
+	// Subject is who it is about. Empty only for [WorldRoundPassed], which
+	// is about nobody, and for a [StatusLapsed] whose count a place holds
+	// (Place). Every other kind is about somebody, [CombatEnded] included —
+	// a fight ends for each of its members, and the only subscriber that
+	// exists asks whether an ending is its own.
 	Subject MemberID
 
 	// Round is which round of the fight the boundary belongs to — for
@@ -933,6 +957,13 @@ type Boundary struct {
 	// Cause is the host's optional explanation, set only on a [StatusLapsed]
 	// announced immediately by [Encounter.ScaleStatusLapse].
 	Cause string
+	// WorldRound is the world round a [WorldRoundPassed] marks, and the round
+	// a [StatusLapsed] came due on. Zero for every other kind, and for a lapse
+	// [Encounter.ScaleStatusLapse] announced at once.
+	WorldRound uint64
+	// Place is the authored place ([PlaceInput]) holding the count a
+	// [StatusLapsed] is about, when a place holds it; empty otherwise.
+	Place string
 }
 
 // Announcer publishes the composition's temporal boundaries as they happen.
