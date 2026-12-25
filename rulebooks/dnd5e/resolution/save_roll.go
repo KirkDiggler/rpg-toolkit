@@ -47,6 +47,9 @@ type SaveRollInput struct {
 	// ([Input.Places]): a place's status hears and ends here as a
 	// participant's does (a link that ends takes the place's status with it).
 	Places []Place
+	// NotHandedIn are holders the host affirms it cannot hand in
+	// ([Input.NotHandedIn]): the same behaviour, told in ReachDropped.
+	NotHandedIn []HolderNotHandedIn
 }
 
 // SaveRollOutput is the roll and its total. There is no DC and no success:
@@ -78,6 +81,10 @@ type SaveRollOutput struct {
 	// PlacesEnded is every status a place held that ended in this call,
 	// told as the place's ([PlaceEnded]) and never as a member's ending.
 	PlacesEnded []PlaceEnded
+
+	// ReachDropped is every reach let go of because a holder (or a giver)
+	// was named in NotHandedIn ([Output.ReachDropped]).
+	ReachDropped []ReachDrop
 }
 
 // RollSave rolls a saving throw for its total, with no difficulty. It is made
@@ -102,7 +109,7 @@ func RollSave(ctx context.Context, in *SaveRollInput) (*SaveRollOutput, error) {
 	}
 
 	surf := newSurface(events.NewEventBus())
-	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game, in.Places)
+	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game, in.Places, in.NotHandedIn)
 	if err != nil {
 		return nil, err
 	}

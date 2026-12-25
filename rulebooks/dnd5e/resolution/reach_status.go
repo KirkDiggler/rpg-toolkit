@@ -33,9 +33,11 @@ type HolderNotHandedInError struct {
 	// Missing is every id the ending must reach that was not handed in,
 	// sorted.
 	Missing []string
-	// Giver is who gave under the link: the holder of the hold that lets
-	// go, or the giver of the receiver's status that ended.
-	Giver string
+	// Givers is who gave under the link, sorted: the holder of the hold
+	// that lets go; the givers of the receiver's statuses that ended (one
+	// in every ordinary case: a link is one cast's); or the giver of a
+	// giving that would land with its giver absent.
+	Givers []string
 	// Link is the link whose ending was refused.
 	Link string
 	// Status is the status whose ending was refused: the hold letting go,
@@ -45,8 +47,8 @@ type HolderNotHandedInError struct {
 
 // Error names the missing holders, the status, its link and its giver.
 func (e *HolderNotHandedInError) Error() string {
-	return fmt.Sprintf("%s: %s under link %q (given by %q) must reach %s",
-		ErrHolderNotHandedIn, e.Status, e.Link, e.Giver, strings.Join(e.Missing, ", "))
+	return fmt.Sprintf("%s: %s under link %q (given by %s) must reach %s",
+		ErrHolderNotHandedIn, e.Status, e.Link, strings.Join(e.Givers, ", "), strings.Join(e.Missing, ", "))
 }
 
 // Is matches [ErrHolderNotHandedIn].
@@ -143,12 +145,26 @@ func giverOf(st status.Status) string {
 // status just landed on, and every one already there, so a giver's own
 // status landing after its targets' (a cast gives its targets first, its
 // concentrating last) starts out knowing its reach. What the giver's
-// statuses already name is kept and shared among them. A giver that is
-// not held for, or holds nothing under link, is marked nothing.
+// statuses already name is kept and shared among them. A giver that holds
+// nothing under link is marked nothing.
 //
-// Errors: a holder whose origin will not check ([status.AddReach]).
-func (c *courier) landReach(link, giver string) error {
+// A giver not handed in cannot be marked, and its hold would later end
+// without knowing to (rpg-project#1932): the giving is refused, unless the
+// giver is named in NotHandedIn, when the status lands and the reach not
+// written is told ([ReachDrop], Status the status given).
+//
+// Errors: [HolderNotHandedInError] for a giver neither handed in nor named
+// in NotHandedIn; a holder whose origin will not check ([status.AddReach]).
+func (c *courier) landReach(to, name, link, giver string) error {
 	if link == "" || giver == "" {
+		return nil
+	}
+	if !slices.Contains(c.cast.order, giver) && !c.isPlace(giver) {
+		reason, named := c.notHandedIn[giver]
+		if !named {
+			return &HolderNotHandedInError{Missing: []string{giver}, Givers: []string{giver}, Link: link, Status: name}
+		}
+		c.tellDrop(ReachDrop{Holder: to, Giver: giver, Link: link, Status: name, Reason: reason})
 		return nil
 	}
 	held := c.heldBy(giver)
@@ -229,7 +245,7 @@ func (c *courier) releaseReach(holder string, g generic.Gone) error {
 	}
 	if len(missing) > 0 {
 		slices.Sort(missing)
-		return &HolderNotHandedInError{Missing: missing, Giver: strings.Join(missing, ", "), Link: g.Link, Status: g.Status}
+		return &HolderNotHandedInError{Missing: missing, Givers: missing, Link: g.Link, Status: g.Status}
 	}
 	for _, d := range drops {
 		c.tellDrop(d)
@@ -321,7 +337,7 @@ func (c *courier) reachAll(s sourced, link string) error {
 	}
 	if len(missing) > 0 {
 		slices.Sort(missing)
-		return &HolderNotHandedInError{Missing: missing, Giver: s.Holder, Link: link, Status: s.Status}
+		return &HolderNotHandedInError{Missing: missing, Givers: []string{s.Holder}, Link: link, Status: s.Status}
 	}
 	for _, d := range drops {
 		c.tellDrop(d)

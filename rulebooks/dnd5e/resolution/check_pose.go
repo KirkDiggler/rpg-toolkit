@@ -50,6 +50,10 @@ type CheckResumeInput struct {
 	// Places are handed in again at the resume, fresh, as Others are
 	// ([CheckInput.Places]).
 	Places []Place
+
+	// NotHandedIn are holders the host affirms it cannot hand in
+	// ([Input.NotHandedIn]): the same behaviour, told in ReachDropped.
+	NotHandedIn []HolderNotHandedIn
 }
 
 // ResumeCheck finishes a check somebody answered.
@@ -129,6 +133,7 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 		Roller:       refusingRoller{},
 		Game:         in.Game,
 		Places:       in.Places,
+		NotHandedIn:  in.NotHandedIn,
 	})
 	if err != nil {
 		_ = surf.teardown(ctx)

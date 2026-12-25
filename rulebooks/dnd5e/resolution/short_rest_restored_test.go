@@ -89,7 +89,7 @@ func (s *ShortRestTestSuite) TestAHoldReachingAMemberNotPassedInRefuses() {
 	var missing *HolderNotHandedInError
 	s.Require().ErrorAs(err, &missing)
 	s.Equal([]string{restAllyID}, missing.Missing)
-	s.Equal(shortResterID, missing.Giver)
+	s.Equal([]string{shortResterID}, missing.Givers)
 	s.Equal("bane-1", missing.Link)
 	s.Require().Nil(out)
 

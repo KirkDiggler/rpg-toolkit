@@ -167,7 +167,7 @@ func (s *CastStatusTestSuite) TestTwinLongRestPersistsEveryAffectedHolder() {
 	var missing *HolderNotHandedInError
 	s.Require().ErrorAs(err, &missing)
 	s.ElementsMatch([]string{heroID, allyID}, missing.Missing)
-	s.Equal(courierClericID, missing.Giver)
+	s.Equal([]string{courierClericID}, missing.Givers)
 	s.Equal("rest-application", missing.Link)
 	s.Nil(refused)
 }

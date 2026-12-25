@@ -51,6 +51,9 @@ type EquipInput struct {
 	// participant holds is loaded from it. REQUIRED: a call with none is
 	// refused ([ErrNoGame]).
 	Game *status.Game
+	// NotHandedIn are holders the host affirms it cannot hand in
+	// ([Input.NotHandedIn]): the same behaviour, told in ReachDropped.
+	NotHandedIn []HolderNotHandedIn
 }
 
 // EquipOutput is the changed record and what the change moved.
@@ -78,6 +81,10 @@ type EquipOutput struct {
 	// Drawn are the items the change put in hand or on, in Stowed's order.
 	// One beat each, after the stows.
 	Drawn []string
+
+	// ReachDropped is every reach let go of because a holder (or a giver)
+	// was named in NotHandedIn ([Output.ReachDropped]).
+	ReachDropped []ReachDrop
 
 	// Paid is the spend profile charged to the sheet's ledger. Nil when the
 	// change cost nothing: free roam, or a change no price can see (an item
@@ -160,7 +167,8 @@ func equipOn(
 		Roller:       refusingRoller{},
 		// Strict: this entry writes the sheet back, so a dropped effect would
 		// be persisted as a deletion.
-		Game: in.Game,
+		Game:        in.Game,
+		NotHandedIn: in.NotHandedIn,
 	})
 	if err != nil {
 		return nil, err
@@ -181,7 +189,8 @@ func equipOn(
 		return nil, fmt.Errorf("%w: %q: %w", ErrBadEquip, one.ID(), err)
 	}
 
-	out = &EquipOutput{Slot: in.Slot, Stowed: refStrings(plan.Stowed), Drawn: refStrings(plan.Drawn)}
+	out = &EquipOutput{Slot: in.Slot, Stowed: refStrings(plan.Stowed), Drawn: refStrings(plan.Drawn),
+		ReachDropped: cast.courier.reachDrops()}
 	if in.Fight != nil {
 		price, err := payForEquip(ctx, ch, in, cast)
 		if err != nil {

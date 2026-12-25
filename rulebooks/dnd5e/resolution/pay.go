@@ -84,7 +84,7 @@ func Pay(ctx context.Context, in *PayInput) (*PayOutput, error) {
 	surf := newSurface(events.NewEventBus())
 	// The same attach every roll of a skill starts from: the payer, and
 	// whoever is handed in beside them.
-	attached, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game, nil)
+	attached, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game, nil, nil)
 	if err != nil {
 		return nil, err
 	}

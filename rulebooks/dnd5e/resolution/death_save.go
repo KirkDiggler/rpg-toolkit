@@ -38,6 +38,9 @@ type DeathSaveInput struct {
 	// participant holds is loaded from it. REQUIRED: a call with none is
 	// refused ([ErrNoGame]).
 	Game *status.Game
+	// NotHandedIn are holders the host affirms it cannot hand in
+	// ([Input.NotHandedIn]): the same behaviour, told in ReachDropped.
+	NotHandedIn []HolderNotHandedIn
 }
 
 // DeathSaveOutput contains the changed record and the root rulebook's complete
@@ -53,6 +56,10 @@ type DeathSaveOutput struct {
 	// Result is character.MakeDeathSave's answer by value. Its outcome and
 	// continuation are provider vocabulary, never reclassified here.
 	Result character.MakeDeathSaveOutput
+
+	// ReachDropped is every reach let go of because a holder (or a giver)
+	// was named in NotHandedIn ([Output.ReachDropped]).
+	ReachDropped []ReachDrop
 }
 
 // DeathSave strictly clones, loads, attaches, executes, snapshots, and tears
@@ -107,7 +114,8 @@ func deathSaveOn(
 		Roller:       refusingRoller{},
 		// The zero value is deliberately strict. This operation writes the
 		// sheet back, so dropping an unreadable effect would persist deletion.
-		Game: in.Game,
+		Game:        in.Game,
+		NotHandedIn: in.NotHandedIn,
 	})
 	if err != nil {
 		return nil, err
@@ -145,7 +153,8 @@ func deathSaveOn(
 		return nil, fmt.Errorf("resolution: death save for %q: %w", one.ID(), err)
 	}
 
-	out = &DeathSaveOutput{Character: changed, Result: *result, DirtyMonsters: dirtyMonsters(cast)}
+	out = &DeathSaveOutput{Character: changed, Result: *result, DirtyMonsters: dirtyMonsters(cast),
+		ReachDropped: cast.courier.reachDrops()}
 	dirty, err := dirtyCharacters(cast)
 	if err != nil {
 		return nil, err

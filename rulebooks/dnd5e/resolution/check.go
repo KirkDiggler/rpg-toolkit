@@ -99,6 +99,9 @@ type CheckInput struct {
 	// ([Input.Places]): a place's status hears and ends here as a
 	// participant's does (a link that ends takes the place's status with it).
 	Places []Place
+	// NotHandedIn are holders the host affirms it cannot hand in
+	// ([Input.NotHandedIn]): the same behaviour, told in ReachDropped.
+	NotHandedIn []HolderNotHandedIn
 }
 
 // CheckOutput is the check's verdict. All of it is data.
@@ -146,6 +149,10 @@ type CheckOutput struct {
 	// PlacesEnded is every status a place held that ended in this call,
 	// told as the place's ([PlaceEnded]) and never as a member's ending.
 	PlacesEnded []PlaceEnded
+
+	// ReachDropped is every reach let go of because a holder (or a giver)
+	// was named in NotHandedIn ([Output.ReachDropped]).
+	ReachDropped []ReachDrop
 
 	// Calculation is the check's sourced arithmetic — the d20 pool, the
 	// modifier and any chain-granted bonuses. It is [checks.AbilityCheckResult]'s
@@ -246,7 +253,7 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 		return nil, fmt.Errorf("%w: check lists no approaches", ErrBadCheck)
 	}
 
-	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game, in.Places)
+	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game, in.Places, in.NotHandedIn)
 	if err != nil {
 		return nil, err
 	}
@@ -277,7 +284,7 @@ type checker struct {
 // as it is. [makeCheckOn] and [RollSkill] both call it, then the door.
 func attachChecker(
 	ctx context.Context, surf *surface, char *character.Data, mon *monster.Data, others []Participant, game *status.Game,
-	places []Place,
+	places []Place, notHandedIn []HolderNotHandedIn,
 ) (*checker, error) {
 	// The same validation every participant gets, from the same function, for
 	// the same reason: a sheet with no ID cannot be read back out of the cast
@@ -304,8 +311,9 @@ func attachChecker(
 		Roller: refusingRoller{},
 		// DropUnreadable stays at its zero value: this entry refuses what it
 		// cannot read. See the strictness section of [MakeCheck]'s doc.
-		Game:   game,
-		Places: places,
+		Game:        game,
+		Places:      places,
+		NotHandedIn: notHandedIn,
 	})
 	if err != nil {
 		// Tear down whatever did attach before giving up, exactly as every

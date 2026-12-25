@@ -38,6 +38,8 @@ type rolled struct {
 	places   []Place
 	// placesEnded are the places' endings ([PlaceEnded]).
 	placesEnded []PlaceEnded
+	// reachDropped is the call's [ReachDrop]s.
+	reachDropped []ReachDrop
 }
 
 // rollOnStatuses throws door for checker's score, writes back what the
@@ -63,7 +65,7 @@ func rollOnStatuses(ctx context.Context, checker *checker, surf *surface, door *
 			return nil, err
 		}
 		return &rolled{t: t, dirty: dirty, monsters: dirtyMonsters(checker.cast), places: places,
-			placesEnded: checker.cast.courier.placesEnded()}, nil
+			placesEnded: checker.cast.courier.placesEnded(), reachDropped: checker.cast.courier.reachDrops()}, nil
 	}()
 	if tearErr := surf.teardown(ctx); tearErr != nil {
 		return nil, errors.Join(err, fmt.Errorf("resolution: teardown: %w", tearErr))
@@ -89,7 +91,8 @@ func rollSaveOnStatuses(ctx context.Context, in *SaveRollInput, checker *checker
 		return nil, fmt.Errorf("resolution: saving throw roll for %q: %w", id, err)
 	}
 	return &SaveRollOutput{Roll: r.t.Die.Face, Total: r.t.Die.Total, IsNat1: r.t.Die.Face == 1, IsNat20: r.t.Die.Face == 20,
-		Calculation: r.t.Die.Calc, DirtyCharacters: r.dirty, DirtyMonsters: r.monsters, DirtyPlaces: r.places, PlacesEnded: r.placesEnded}, nil
+		Calculation: r.t.Die.Calc, DirtyCharacters: r.dirty, DirtyMonsters: r.monsters, DirtyPlaces: r.places, PlacesEnded: r.placesEnded,
+		ReachDropped: r.reachDropped}, nil
 }
 
 // rollSkillOnStatuses is [RollSkill] on the statuses path: the check its
@@ -119,5 +122,6 @@ func rollSkillOnStatuses(ctx context.Context, in *SkillRollInput, skill skills.S
 		return nil, fmt.Errorf("resolution: skill roll for %q: %w", id, err)
 	}
 	return &SkillRollOutput{Roll: r.t.Die.Face, Total: r.t.Die.Total, IsNat1: r.t.Die.Face == 1, IsNat20: r.t.Die.Face == 20,
-		Calculation: r.t.Die.Calc, DirtyCharacters: r.dirty, DirtyMonsters: r.monsters, DirtyPlaces: r.places, PlacesEnded: r.placesEnded}, nil
+		Calculation: r.t.Die.Calc, DirtyCharacters: r.dirty, DirtyMonsters: r.monsters, DirtyPlaces: r.places, PlacesEnded: r.placesEnded,
+		ReachDropped: r.reachDropped}, nil
 }

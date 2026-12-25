@@ -296,7 +296,7 @@ func (s *PlacesTestSuite) TestARestWithoutTheFogIsRefused() {
 	var missing *HolderNotHandedInError
 	s.Require().ErrorAs(err, &missing)
 	s.Equal([]string{"fog-1"}, missing.Missing)
-	s.Equal(courierClericID, missing.Giver)
+	s.Equal([]string{courierClericID}, missing.Givers)
 	s.Equal("fog-1", missing.Link)
 	s.Nil(out)
 	after, err := json.Marshal(held)

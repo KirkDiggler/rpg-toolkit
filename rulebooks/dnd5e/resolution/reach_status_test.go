@@ -5,6 +5,11 @@ package resolution
 
 import (
 	"encoding/json"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
@@ -96,7 +101,7 @@ func (s *CastStatusTestSuite) TestARestWithATargetAbsentIsRefusedNamingIt() {
 	var missing *HolderNotHandedInError
 	s.Require().ErrorAs(err, &missing)
 	s.Equal([]string{allyID}, missing.Missing)
-	s.Equal(courierClericID, missing.Giver)
+	s.Equal([]string{courierClericID}, missing.Givers)
 	s.Equal(reachApp, missing.Link)
 	s.Nil(out)
 	s.JSONEq(before, s.recordOf(party[2]), "the caller's record must not move")
@@ -164,7 +169,7 @@ func (s *CastStatusTestSuite) TestALongRestEndingABlessCopyWithoutItsGiverIsRefu
 	var missing *HolderNotHandedInError
 	s.Require().ErrorAs(err, &missing)
 	s.Equal([]string{courierClericID}, missing.Missing)
-	s.Equal(courierClericID, missing.Giver)
+	s.Equal([]string{courierClericID}, missing.Givers)
 	s.Equal(reachApp, missing.Link)
 	s.Equal("blessed", missing.Status)
 	s.Nil(out)
@@ -253,4 +258,121 @@ func (s *BoundaryStatusesTestSuite) TestALapseWhoseGiverIsUnreadableEndsAndIsTol
 	s.Equal([][3]string{{heroID, ref("lapsing"), "expired"}}, boundaryEnded(out))
 	s.Equal([]ReachDrop{{Holder: heroID, Giver: giver, Link: "a", Status: "lapsing", Reason: NotHandedInUnreadable}},
 		out.ReachDropped)
+}
+
+// handoffSite gives bound under link L, given by a cleric never handed in.
+const handoffSite = `{
+  "bound": {"again": "stack"},
+  "handoff": {"again": "replace", "effects": [{"on": ["doused"], "do": [
+    {"kind": "apply", "status": "bound", "to": "holder", "with": {"giver": "far-cleric"}, "link": "L"}]}]}
+}`
+
+// TestAGivingWhoseGiverIsAbsentIsRefused: a linked giving names a giver
+// that was not handed in, whose hold could never learn whom it reached. It
+// is refused naming the giver; named not handed in, it lands and the
+// reach not written is told.
+func (s *CourierTestSuite) TestAGivingWhoseGiverIsAbsentIsRefused() {
+	s.game = s.gameOf(handoffSite)
+	hero := func() Participant { return s.member(heroID, status.Data{ID: "handoff"}) }
+
+	_, err := s.resolve(&courierProbe{at: doused(heroID)}, hero())
+	s.Require().ErrorIs(err, ErrHolderNotHandedIn)
+	var missing *HolderNotHandedInError
+	s.Require().ErrorAs(err, &missing)
+	s.Equal([]string{"far-cleric"}, missing.Missing)
+	s.Equal([]string{"far-cleric"}, missing.Givers)
+	s.Equal("L", missing.Link)
+	s.Equal("bound", missing.Status)
+
+	s.notHandedIn = []HolderNotHandedIn{{ID: "far-cleric", Reason: NotHandedInUnreadable}}
+	out, err := s.resolve(&courierProbe{at: doused(heroID)}, hero())
+	s.Require().NoError(err)
+	s.Equal("L", links(statusesOf(out, heroID))["bound"], "it lands")
+	s.Equal([]ReachDrop{{Holder: heroID, Giver: "far-cleric", Link: "L", Status: "bound", Reason: NotHandedInUnreadable}},
+		out.ReachDropped)
+}
+
+// TestAnOccupantsCopyIsGivenByThePlace: the cleric's Fog Cloud opens a
+// burning floor; the hero steps in with the cleric not handed in. The
+// floor's scorched is given by the place, not the caster, so nothing
+// refuses: the place is handed in, and its own status remembers the hero.
+func (s *PlacesTestSuite) TestAnOccupantsCopyIsGivenByThePlace() {
+	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.FogCloud, SpellSaveDC: castStatusDC})
+	s.Require().NotNil(d)
+	d.Cast.Area.Place.Status = combatActions.StatusGiving{ID: "burning_floor", With: map[string]any{"dice": "2d6", "dc": 13, "rounds": 3}}
+	machine, err := NewAction(&ActionInput{ApplicationID: "fog-1", Definition: *d, AttackerID: courierClericID,
+		AreaCenter: &floorCentre, Roller: dice.NewRoller(), StaleTargetPolicy: StaleTargetRefuse})
+	s.Require().NoError(err)
+	cast, err := s.run(machine, dice.NewRoller(), s.placesWorld(outside), nil, s.party(nil, nil, nil)...)
+	s.Require().NoError(err)
+
+	areas := areasOf(nil, cast)
+	s.Require().Len(areas, 1)
+	areas[0].RadiusFeet = 5 // the floor's own size, so the step from outside enters it
+	roller := &facesRoller{faces: []int{2, 3, 4}}
+	out, err := s.run(s.step(outside, onTheEdge, roller, nil), roller, s.placesWorld(outside, areas...),
+		placesAfter(nil, cast), s.party(nil, nil, nil)[:2]...)
+	s.Require().NoError(err, "the caster is not needed: the place gave it")
+	scorched, ok := status.Find(statusesOf(out, heroID), "scorched")
+	s.Require().True(ok)
+	s.Equal("fog-1", scorched.Link)
+	s.Equal("fog-1", scorched.With[status.GiverHole], "the place is the giver")
+	s.Require().Len(out.DirtyPlaces, 1)
+	s.Equal([]string{reached(heroID)}, reachOf(out.DirtyPlaces[0].Statuses, "fog-1"), "the place remembers the hero")
+}
+
+// TestEveryDoorThatCanEndALinkTakesNotHandedIn: checks, skill and save
+// rolls, death saves and equips each hand NotHandedIn to the courier: the
+// actor both handed in and named not handed in is refused by each.
+func (s *CastStatusTestSuite) TestEveryDoorThatCanEndALinkTakesNotHandedIn() {
+	both := []HolderNotHandedIn{{ID: heroID, Reason: NotHandedInNoSheet}}
+	hero := func() *character.Data { return s.scenes.member(heroID, status.Data{ID: "marker"}).Character }
+	game := s.scenes.game
+	roller := &facesRoller{faces: []int{10, 10}}
+	for name, call := range map[string]func() error{
+		"check": func() error {
+			_, err := MakeCheck(s.ctx, &CheckInput{Character: hero(), Game: game, NotHandedIn: both, Roller: roller,
+				Approaches: []encounter.CheckApproach{route(skills.Perception, 10)}})
+			return err
+		},
+		"skill roll": func() error {
+			_, err := RollSkill(s.ctx, &SkillRollInput{Character: hero(), Game: game, NotHandedIn: both, Roller: roller,
+				Skill: string(skills.Perception)})
+			return err
+		},
+		"save roll": func() error {
+			_, err := RollSave(s.ctx, &SaveRollInput{Character: hero(), Game: game, NotHandedIn: both, Roller: roller,
+				Ability: abilities.CON})
+			return err
+		},
+		"death save": func() error {
+			_, err := DeathSave(s.ctx, &DeathSaveInput{Character: hero(), Game: game, NotHandedIn: both, Roller: roller})
+			return err
+		},
+		"equip": func() error {
+			_, err := Equip(s.ctx, &EquipInput{Character: hero(), Game: game, NotHandedIn: both, Slot: character.SlotMainHand})
+			return err
+		},
+	} {
+		err := call()
+		s.Require().ErrorIs(err, ErrBadParticipant, name)
+		s.ErrorContains(err, "named as not handed in", name)
+	}
+}
+
+// TestASaveThatLetsTheFogGoWithThePlaceNamedNotHandedInIsTold: the
+// cleric's save lets her hold go; the place is named not handed in, so the
+// save goes on, and the reach let go is told.
+func (s *PlacesTestSuite) TestASaveThatLetsTheFogGoWithThePlaceNamedNotHandedInIsTold() {
+	_, _, cleric := s.clericsFog()
+	out, err := RollSave(s.ctx, &SaveRollInput{
+		Character: s.member(courierClericID, append(cleric, status.Data{ID: "letgo"})...).Character,
+		Others:    s.others(), Game: s.game, Ability: abilities.CON, Roller: &facesRoller{faces: []int{10}},
+		NotHandedIn: []HolderNotHandedIn{{ID: "fog-1", Reason: NotHandedInUnreadable}},
+	})
+	s.Require().NoError(err)
+	s.Require().Len(out.ReachDropped, 1)
+	s.Equal("fog-1", out.ReachDropped[0].Holder)
+	s.Equal(courierClericID, out.ReachDropped[0].Giver)
+	s.Equal(NotHandedInUnreadable, out.ReachDropped[0].Reason)
 }
