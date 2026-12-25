@@ -17,6 +17,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -103,7 +104,7 @@ func (s *CommandTurnSuite) scene(
 		roller = s.policyDice
 	}
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: roller, TurnDriver: driver,
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -123,6 +124,7 @@ func (s *CommandTurnSuite) scene(
 	}}
 	launched := launchScene(s.T(), mgr, tomb)
 	s.Require().NotEmpty(launched.Formed, "arriving in plain sight must start a fight")
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	for _, sheet := range sheets {
 		// AFTER the launch, for CastPauseSuite's reason: the launch rests and
 		// writes each seated member's sheet, so an economy written first
@@ -237,24 +239,24 @@ func (s *CommandTurnSuite) story(member string) []storyBeat {
 	return out
 }
 
-// appliedSources is the source named by every condition-applied beat for one
-// ref, in the order they were recorded — who the fight says put it there.
+// appliedSources is the giver named by every condition-applied beat for one
+// status, in the order they were recorded — who the fight says put it there.
 func (s *CommandTurnSuite) appliedSources(ref string) []string {
 	s.T().Helper()
 	var out []string
 	for _, entry := range storyBeats(s.T(), s.mgr, "sess", "bard") {
 		var beat struct {
 			Result *struct {
-				Kind     string `json:"kind"`
-				Ref      string `json:"ref"`
-				SourceID string `json:"source_id"`
+				Kind  string `json:"kind"`
+				Ref   string `json:"ref"`
+				Giver string `json:"giver"`
 			} `json:"result"`
 		}
 		entry.decode(s.T(), &beat)
-		if beat.Result == nil || beat.Result.Kind != "condition-applied" || beat.Result.Ref != ref {
+		if beat.Result == nil || beat.Result.Kind != "condition-applied" || beat.Result.Ref != status.RefOf(statusIDOf(ref)).String() {
 			continue
 		}
-		out = append(out, beat.Result.SourceID)
+		out = append(out, beat.Result.Giver)
 	}
 	return out
 }
@@ -452,7 +454,7 @@ type commandedResult struct {
 // the result exactly as the beat carries it.
 func (s *CommandTurnSuite) commandedBeat() (commandedResult, json.RawMessage) {
 	s.T().Helper()
-	want := refs.Conditions.Commanded().String()
+	want := status.RefOf(refs.Conditions.Commanded().ID).String()
 	for _, entry := range beatsNamed(storyBeats(s.T(), s.mgr, "sess", "bard"), encounter.BeatActivationResult) {
 		var beat struct {
 			Result json.RawMessage `json:"result"`
