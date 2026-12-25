@@ -174,9 +174,32 @@ func labelled(srcs []dnd5eEvents.RollSource, label string) []dnd5eEvents.RollSou
 }
 
 // rollSource is the held status src as a roll's source: its ref, its title
-// and its holder.
+// and who it names as its source ([courier.sourceOf]): the Bless whose d4
+// lands on bob's save names carol, who cast it.
 func (c *courier) rollSource(src heldSource) dnd5eEvents.RollSource {
-	return dnd5eEvents.RollSource{Ref: status.RefOf(src.Status), Name: c.nameOf(src), SourceID: src.Holder}
+	return dnd5eEvents.RollSource{Ref: status.RefOf(src.Status), Name: c.nameOf(src), SourceID: c.sourceOf(src)}
+}
+
+// sourceOf is who the held status src names as the source of what it
+// contributes ([status.SourceOf]): who gave it when a giver was named, else
+// its holder (its own rage, a monster's trait). It is read as its holder
+// holds it, or, when it ended in this call, as it was saved when it ended
+// ([goneRecord.Saved]), as [courier.titleOf] reads a title: a die taken
+// from a status its own drain ends (Resistance, Guidance) is settled after
+// the status is gone, and still names who gave it.
+func (c *courier) sourceOf(src heldSource) string {
+	for _, st := range c.heldBy(src.Holder) {
+		if st.Name == src.Status && st.Link == src.Link {
+			return status.SourceOf(st, src.Holder)
+		}
+	}
+	for i := len(c.gone) - 1; i >= 0; i-- {
+		g := c.gone[i]
+		if g.Holder == src.Holder && g.Gone.Status == src.Status && g.Gone.Link == src.Link && g.Saved != nil {
+			return status.SourceOf(status.Status{Given: g.Saved.With}, src.Holder)
+		}
+	}
+	return src.Holder
 }
 
 // nameOf is what a player is shown for src as the source of an answer:
@@ -192,7 +215,7 @@ func (c *courier) nameOf(src heldSource) string {
 // contributionSource is the held status src as a dice contribution's
 // source.
 func (c *courier) contributionSource(src heldSource) contributions.Source {
-	return contributions.Source{Ref: status.RefOf(src.Status), Name: c.nameOf(src), SourceID: src.Holder}
+	return contributions.Source{Ref: status.RefOf(src.Status), Name: c.nameOf(src), SourceID: c.sourceOf(src)}
 }
 
 // titleOf is src's title: as its holder holds it, or, when it ended in this

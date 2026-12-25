@@ -4,6 +4,7 @@
 package resolution
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -200,7 +201,7 @@ func informationFrame(in *informationFrameInput) (*informationFrameOutput, error
 		}
 		held := make([]contributions.HeldCondition, 0, len(member.Conditions.Conditions))
 		for _, seen := range member.Conditions.Conditions {
-			held = append(held, contributions.HeldCondition{Ref: seen.ConditionRef, SourceID: seen.SourceID})
+			held = append(held, contributions.HeldCondition{Ref: seen.ConditionRef, SourceID: seen.SourceID, Given: seen.Given})
 		}
 		frame.Held = append(frame.Held, contributions.MemberHeld{Member: string(member.ID), Conditions: held})
 	}
@@ -497,7 +498,8 @@ func targetHeldEffects(cast *Participants, target string) ([]contributions.HeldE
 // sheetHeld is what a member's record says it holds, as a frame carries it:
 // [conditions.HeldAddresses] — the stored conditions at their own addresses,
 // in stored order, plus the free reactions every combatant carries from
-// attach. It is the rulebook's own reader, so the information frame's actor
+// attach. An address held more than once carries what each was given with
+// ([storedGiven]), so both are framed. It is the rulebook's own reader, so the information frame's actor
 // entry, the execution frames and a seam answering sightings agree on what a
 // member holds.
 //
@@ -507,9 +509,35 @@ func sheetHeld(member string, stored []json.RawMessage) ([]contributions.HeldCon
 	if err != nil {
 		return nil, fmt.Errorf("what %q holds: %w", member, err)
 	}
-	held := make([]contributions.HeldCondition, 0, len(addresses))
+	repeats := make(map[dnd5eEvents.ConditionAddress]int, len(addresses))
 	for _, address := range addresses {
-		held = append(held, contributions.HeldCondition{Ref: address.ConditionRef, SourceID: address.SourceID})
+		repeats[address]++
+	}
+	held := make([]contributions.HeldCondition, 0, len(addresses))
+	for i, address := range addresses {
+		row := contributions.HeldCondition{Ref: address.ConditionRef, SourceID: address.SourceID}
+		if repeats[address] > 1 {
+			given, err := storedGiven(stored[i])
+			if err != nil {
+				return nil, fmt.Errorf("what %q holds: stored condition %d: %w", member, i, err)
+			}
+			row.Given = given
+		}
+		held = append(held, row)
 	}
 	return held, nil
+}
+
+// storedGiven is what a stored condition was given with, as a frame row
+// tells it apart from another at its address: the stored blob itself,
+// compacted. It is carried only for an address held more than once (the
+// animated armor's poison and psychic immunities, one ref with no source),
+// so a frame admits both ([contributions.Frame.Validate]); a blob stored
+// twice exactly is the same holding twice, and the frame refuses it.
+func storedGiven(blob json.RawMessage) (string, error) {
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, blob); err != nil {
+		return "", err
+	}
+	return compact.String(), nil
 }
