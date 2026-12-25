@@ -16,6 +16,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	dndfx "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
@@ -187,4 +188,46 @@ func (s *applicationBindingSuite) TestBindingTeardownDoesNotEndSavedApplications
 		s.Require().NoError(err)
 		s.Require().Len(data.Conditions, 1)
 	}
+}
+
+// holderOf is a level-1 fighter called id holding conditions, loaded.
+func (s *applicationBindingSuite) holderOf(id string, held ...json.RawMessage) *character.Character {
+	sheet, err := character.Load(context.Background(), &character.Data{ID: id, PlayerID: "player-" + id, Name: id, Level: 1, ProficiencyBonus: 2,
+		ClassID: classes.Fighter, RaceID: races.Human, HitPoints: 12, MaxHitPoints: 12,
+		AbilityScores: shared.AbilityScores{abilities.STR: 16, abilities.DEX: 14, abilities.CON: 14, abilities.INT: 10, abilities.WIS: 12, abilities.CHA: 8},
+		Conditions:    held})
+	s.Require().NoError(err)
+	return sheet
+}
+
+// One ref held twice, given with different things (the animated armor's
+// poison and psychic immunities, which share an address with no source),
+// is admitted: both are held. The same giving held twice is still a
+// duplicate condition address.
+func (s *applicationBindingSuite) TestOneRefHeldTwiceIsAdmittedWhenGivenDifferently() {
+	armor := s.holderOf("armor", conditions.MustImmunityJSON("armor", damage.Poison), conditions.MustImmunityJSON("armor", damage.Psychic))
+	_, err := conditions.BindApplications(&conditions.BindApplicationsInput{Participants: bindingParticipants([]*character.Character{armor}), Bus: events.NewEventBus()})
+	s.Require().NoError(err, "two immunities of different types bind")
+
+	twice := s.holderOf("twice", conditions.MustImmunityJSON("twice", damage.Poison), conditions.MustImmunityJSON("twice", damage.Psychic),
+		conditions.MustImmunityJSON("twice", damage.Poison))
+	_, err = conditions.BindApplications(&conditions.BindApplicationsInput{Participants: bindingParticipants([]*character.Character{twice}), Bus: events.NewEventBus()})
+	s.Require().Error(err)
+	s.Contains(err.Error(), "duplicate condition address")
+}
+
+// An application cannot adopt a member at an address its holder holds more
+// than once: the address names neither.
+func (s *applicationBindingSuite) TestARepeatedAddressIsNoApplicationsMember() {
+	immunity := refs.MonsterTraits.Immunity().String()
+	members := []conditions.LinkedMemberBinding{{Key: "one", Mode: conditions.LinkAdopted,
+		Address: dndevents.ConditionAddress{MemberID: "one", ConditionRef: immunity}}}
+	owner := s.holderOf("caster", s.blob("caster", conditions.LinkedConditionConfig{ApplicationID: "app", Role: conditions.LinkedCoordinator, AddressSourceID: "app",
+		Bindings: &conditions.LinkedBindings{Name: "Hold", Members: members, Parts: []dndfx.PartDeclaration{
+			{Key: "empty", Kind: dndfx.KindUntilEmpty, OnTerminal: fx.EndApplication},
+		}}}))
+	one := s.holderOf("one", conditions.MustImmunityJSON("one", damage.Poison), conditions.MustImmunityJSON("one", damage.Psychic))
+	_, err := conditions.BindApplications(&conditions.BindApplicationsInput{Participants: bindingParticipants([]*character.Character{owner, one}), Bus: events.NewEventBus()})
+	s.Require().Error(err)
+	s.Contains(err.Error(), "holds more than once")
 }

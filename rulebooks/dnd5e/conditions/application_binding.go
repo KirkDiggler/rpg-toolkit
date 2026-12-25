@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
@@ -39,9 +40,15 @@ type linkedOwnership struct {
 // transport. Its durable authorities remain in the coordinator/recipient data;
 // Close revokes the transport without ending those applications.
 type ApplicationBinding struct {
-	bus          events.EventBus
-	holders      map[string]bool
-	conditions   map[dndevents.ConditionAddress]dndevents.ConditionBehavior
+	bus        events.EventBus
+	holders    map[string]bool
+	conditions map[dndevents.ConditionAddress]dndevents.ConditionBehavior
+	// repeated is each address a holder holds more than one unlinked
+	// condition at, told apart by what each was given with (the animated
+	// armor's two immunities, poison and psychic), with each one's JSON:
+	// admitted, but never an application's member, since the address names
+	// none of them.
+	repeated     map[dndevents.ConditionAddress][]string
 	delivered    map[dndevents.ConditionAddress]applicationDelivery
 	owners       map[string]*LinkedCondition
 	owned        map[dndevents.ConditionAddress]linkedOwnership
@@ -60,6 +67,7 @@ func BindApplications(in *BindApplicationsInput) (*ApplicationBinding, error) {
 	}
 	b := &ApplicationBinding{bus: in.Bus, holders: map[string]bool{},
 		conditions: map[dndevents.ConditionAddress]dndevents.ConditionBehavior{},
+		repeated:   map[dndevents.ConditionAddress][]string{},
 		delivered:  map[dndevents.ConditionAddress]applicationDelivery{},
 		owners:     map[string]*LinkedCondition{}, owned: map[dndevents.ConditionAddress]linkedOwnership{}}
 	claims := map[string]bool{}
@@ -76,8 +84,11 @@ func BindApplications(in *BindApplicationsInput) (*ApplicationBinding, error) {
 			if address.MemberID != participant.MemberID {
 				return nil, fmt.Errorf("condition address belongs to another holder")
 			}
-			if _, duplicate := b.conditions[address]; duplicate {
-				return nil, fmt.Errorf("duplicate condition address %v", address)
+			if held, duplicate := b.conditions[address]; duplicate || len(b.repeated[address]) > 0 {
+				if err := b.repeat(address, held, condition); err != nil {
+					return nil, err
+				}
+				continue
 			}
 			b.conditions[address] = condition
 			if linked, ok := condition.(*LinkedCondition); ok {
@@ -165,9 +176,43 @@ func (c *LinkedCondition) memberBinding(key string) (LinkedMemberBinding, bool) 
 	return LinkedMemberBinding{}, false
 }
 
+// repeat admits condition at address, which a condition the holder holds
+// is already at (held, or the ones repeated there, held nil): both stay
+// held when each is unlinked and was given with something different (one
+// ref held twice: poison immunity beside psychic), and the address is
+// marked repeated so no application can claim it. A linked condition at a
+// repeated address, or one given with exactly what another there was, is a
+// duplicate condition address.
+func (b *ApplicationBinding) repeat(address dndevents.ConditionAddress, held, condition dndevents.ConditionBehavior) error {
+	_, heldLinked := held.(*LinkedCondition)
+	if _, linked := condition.(*LinkedCondition); linked || heldLinked {
+		return fmt.Errorf("duplicate condition address %v", address)
+	}
+	if held != nil {
+		first, err := held.ToJSON()
+		if err != nil {
+			return fmt.Errorf("condition %v: %w", address, err)
+		}
+		delete(b.conditions, address)
+		b.repeated[address] = []string{string(first)}
+	}
+	given, err := condition.ToJSON()
+	if err != nil {
+		return fmt.Errorf("condition %v: %w", address, err)
+	}
+	if slices.Contains(b.repeated[address], string(given)) {
+		return fmt.Errorf("duplicate condition address %v", address)
+	}
+	b.repeated[address] = append(b.repeated[address], string(given))
+	return nil
+}
+
 func (b *ApplicationBinding) validateMember(owner *LinkedCondition, member LinkedMemberBinding) error {
 	if !b.holders[member.Address.MemberID] {
 		return fmt.Errorf("application %q requires missing holder %q", owner.application, member.Address.MemberID)
+	}
+	if len(b.repeated[member.Address]) > 0 {
+		return fmt.Errorf("application %q requires member %v, which its holder holds more than once", owner.application, member.Address)
 	}
 	condition, present := b.conditions[member.Address]
 	if !present {
