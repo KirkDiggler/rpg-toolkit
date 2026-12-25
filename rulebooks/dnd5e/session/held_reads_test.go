@@ -169,6 +169,21 @@ func lookAgainOnStatuses(t testing.TB, mgr *session.Manager, chars *fakeCharacte
 	require.NoError(t, err, "a re-look at everyone after the sheets are stripped")
 }
 
+// lookAgainLive is [lookAgainOnStatuses] with its precondition asserted:
+// every seated member with a sheet is then read from their statuses, so a
+// test made live cannot pass on the conditions path by accident.
+func lookAgainLive(t testing.TB, mgr *session.Manager, chars *fakeCharacters, sessions *fakeSessions, run string) {
+	t.Helper()
+	lookAgainOnStatuses(t, mgr, chars, sessions, run)
+	world, err := mgr.LoadWorldForTest(context.Background(), run)
+	require.NoError(t, err, "the run's world loads")
+	for _, member := range world.ToData().Members {
+		if _, sheet := chars.byID[string(member.ID)]; sheet {
+			require.True(t, heldOf(t, mgr, run, string(member.ID)).Statuses, "precondition: %s is read from their statuses", member.ID)
+		}
+	}
+}
+
 func holdNoConditions(chars *fakeCharacters, sessions *fakeSessions, run string) {
 	for _, sheet := range chars.byID {
 		sheet.Conditions = nil
