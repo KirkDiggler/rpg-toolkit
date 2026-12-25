@@ -43,7 +43,7 @@ func newNPCPaysFixture(t *testing.T, id, ref string) *npcPaysFixture {
 		roller:     &scriptedDice{rolls: []int{17, 4, 17, 4, 17, 4, 17, 4}},
 	}
 	encounters := &strikeEncounters{byID: map[string]*encounter.EncounterData{}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: f.roller, TurnDriver: Pass{},
 		Sessions: f.sessions, Encounters: encounters, Characters: f.characters,
 	})
@@ -55,6 +55,7 @@ func newNPCPaysFixture(t *testing.T, id, ref string) *npcPaysFixture {
 		Monsters: []dungeonspec.MonsterPlacement{monsterAt(id, ref, 1, 0)},
 		Endings:  []encounter.EndingInput{{Key: "withdraw", Trigger: encounter.TriggerExternal{}}},
 	})
+	lookAgainLiveInternal(t, mgr, f.characters, f.sessions, "sess")
 	f.roller.next = 0 // isolate the verb: formation already spent dice.
 	f.scope, err = mgr.openForWrite(ctx, "sess")
 	require.NoError(t, err)
@@ -237,7 +238,7 @@ func TestAnNPCsTurnComesBackAndTheFightPlaysAsItDid(t *testing.T) {
 		{hex(3), hex(4)}, // round one: out of the fighter's reach
 		{hex(5), hex(6)}, // round two: out of it again, once she has closed in
 	}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: []int{20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 1, 1, 1, 1}}, TurnDriver: driver,
 		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
@@ -249,6 +250,7 @@ func TestAnNPCsTurnComesBackAndTheFightPlaysAsItDid(t *testing.T) {
 		Monsters: []dungeonspec.MonsterPlacement{monsterAt("gob-1", refs.Monsters.Goblin().String(), 2, 0)},
 		Endings:  []encounter.EndingInput{{Key: "withdraw", Trigger: encounter.TriggerExternal{}}},
 	})
+	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 	require.NotEmpty(t, out.Formed, "adjacent and in sight starts the fight")
 	fighter := characters.byID["fighter"]
 	fighter.ActionEconomy = &character.ActionEconomyData{
@@ -324,7 +326,7 @@ func TestAnNPCSwingsAgainInRoundTwo(t *testing.T) {
 	for range 40 {
 		rolls = append(rolls, 1)
 	}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: rolls}, TurnDriver: &swingerEachTurn{},
 		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
@@ -335,6 +337,7 @@ func TestAnNPCSwingsAgainInRoundTwo(t *testing.T) {
 		Monsters: []dungeonspec.MonsterPlacement{monsterAt("gob-1", refs.Monsters.Goblin().String(), 2, 0)},
 		Endings:  []encounter.EndingInput{{Key: "withdraw", Trigger: encounter.TriggerExternal{}}},
 	})
+	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 	require.NotEmpty(t, out.Formed)
 	characters.byID["fighter"].ActionEconomy = &character.ActionEconomyData{
 		TurnNumber: 1, ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: 1, MovementRemaining: 30,

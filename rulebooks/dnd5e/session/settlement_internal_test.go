@@ -36,7 +36,7 @@ func (s *SettlementSuite) SetupTest() {
 	s.characters = &strikeCharacters{byID: map[string]*character.Data{
 		"fighter": strikeFixtureFighter("fighter"),
 	}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -53,6 +53,7 @@ func (s *SettlementSuite) SetupTest() {
 	sc.Party = []sceneSeat{seatAt("fighter", 2, 0)}
 	sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("goblin", refs.Monsters.Goblin().String(), 3, 0)}
 	launchScene(s.T(), mgr, sc)
+	lookAgainLiveInternal(s.T(), mgr, s.characters, s.sessions, "sess")
 }
 
 // TestAMonsterThatFellAndThenExitedStillGrants: the grant follows the fall,

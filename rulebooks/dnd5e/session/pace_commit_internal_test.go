@@ -77,7 +77,7 @@ func (s *PaceCommitInternalSuite) SetupTest() {
 			"fighter": strikeFixtureFighter("fighter"),
 		}},
 	}
-	mgr, err := NewManager(&Config{
+	mgr, err := NewManager(&Config{StatusesLive: true,
 		Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
 		Sessions: s.store.sessions, Encounters: s.store, Characters: s.store.chars,
@@ -96,6 +96,7 @@ func (s *PaceCommitInternalSuite) SetupTest() {
 	sc.Party = []sceneSeat{seatAt("fighter", 2, 0)}
 	sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("goblin", refs.Monsters.Goblin().String(), 3, 0)}
 	launchScene(s.T(), mgr, sc)
+	lookAgainLiveInternal(s.T(), mgr, s.store.chars, s.store.sessions, "sess")
 	s.store.carried = nil
 }
 

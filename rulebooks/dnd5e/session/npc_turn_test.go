@@ -113,7 +113,7 @@ func newNPCGame(t *testing.T, driver TurnDriver, placement dungeonspec.MonsterPl
 	for range 80 {
 		rolls = append(rolls, 1)
 	}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: rolls}, TurnDriver: driver,
 		Sessions: g.sessions, Encounters: g.encounters, Characters: g.characters,
 	})
@@ -125,6 +125,7 @@ func newNPCGame(t *testing.T, driver TurnDriver, placement dungeonspec.MonsterPl
 		Monsters: []dungeonspec.MonsterPlacement{placement},
 		Endings:  []encounter.EndingInput{{Key: "withdraw", Trigger: encounter.TriggerExternal{}}},
 	})
+	lookAgainLiveInternal(t, mgr, g.characters, g.sessions, "sess")
 	if onClock {
 		authorTurnClock(t, g.encounters.byID["sess"], []string{"fighter", placement.MemberID}, 0)
 	} else {
