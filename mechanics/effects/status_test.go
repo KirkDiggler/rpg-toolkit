@@ -60,7 +60,7 @@ func (s *AgainSuite) TestOverlapTheOldestAnswers() {
 	s.Equal([]string{"+d4 a"}, do)
 	s.Equal([]effects.Answer[string]{
 		{Status: "bless", State: effects.Applies, Do: []string{"+d4 a"}},
-		{Status: "bless", State: effects.DoesNotApply, Why: "an earlier bless already counts", Do: []string{"+d4 b"}},
+		{Status: "bless", State: effects.DoesNotApply, Why: "an earlier bless already counts", Because: effects.CauseOverlap, Do: []string{"+d4 b"}},
 	}, h.Ask(attack))
 
 	last, h := h.End(func(st effects.Status[string]) bool { return st.Link == "a" })

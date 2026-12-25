@@ -105,7 +105,12 @@ type Answer[D any] struct {
 	// written as a number ("0"). It is empty when the event did not say, and
 	// whenever Facet is empty.
 	Got Value
-	Do  []D
+	// Because tags a Why that no When decided: an older overlapping status
+	// answers, a spent once-per, a From not held, a short pool. It is empty
+	// when the effect applies and when a When decided; Facet and Because are
+	// never both set.
+	Because Cause
+	Do      []D
 }
 
 // Again is what happens when a status is given to someone who already

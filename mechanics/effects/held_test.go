@@ -94,7 +94,7 @@ func (s *HeldSuite) TestOncePerResetsOnItsNamedEvent() {
 	do, h = h.Fire(hit)
 	s.Empty(do)
 	s.Equal([]effects.Answer[string]{{Status: "sneak", Effect: "sneak_attack", State: effects.DoesNotApply,
-		Why: "already done since the last turn_start", Do: []string{"extra"}}}, h.Ask(hit))
+		Why: "already done since the last turn_start", Because: effects.CauseOncePer, Do: []string{"extra"}}}, h.Ask(hit))
 
 	do, h = h.Fire(effects.Event{Subject: "turn_start"})
 	s.Empty(do)
@@ -165,7 +165,7 @@ func (s *HeldSuite) TestFromWorksOnAnotherStatusPool() {
 	s.Require().NoError(flurry.Check(), "a From effect's resources are not checked against its own pool")
 	strike := effects.Event{Subject: "strike"}
 
-	s.Equal([]effects.Answer[string]{{Status: "flurry", State: effects.DoesNotApply, Why: `"focus" is not held`, Do: []string{"flurry"}}},
+	s.Equal([]effects.Answer[string]{{Status: "flurry", State: effects.DoesNotApply, Why: `"focus" is not held`, Because: effects.CauseFromNotHeld, Do: []string{"flurry"}}},
 		effects.Held[string]{flurry}.Ask(strike))
 
 	do, h := effects.Held[string]{focus, flurry}.Fire(strike)
@@ -181,7 +181,7 @@ func (s *HeldSuite) TestAShortPoolDoesNothing() {
 		Effects: []effects.Effect[string]{{Name: "step", On: on("move"), Change: drainOf("ki", pools.Amount{N: 1}), Do: []string{"dash"}}}}}
 
 	s.Equal([]effects.Answer[string]{{Status: "s", Effect: "step", State: effects.DoesNotApply,
-		Why: `"ki" has 0, and 1 was wanted`, Do: []string{"dash"}}}, h.Ask(effects.Event{Subject: "move"}))
+		Why: `"ki" has 0, and 1 was wanted`, Because: effects.CauseShort, Do: []string{"dash"}}}, h.Ask(effects.Event{Subject: "move"}))
 	do, after := h.Fire(effects.Event{Subject: "move"})
 	s.Empty(do)
 	s.Equal(h, after)
@@ -256,7 +256,7 @@ func (s *AskSuite) TestAskSaysWhatEachEffectWould() {
 	got := rage().Ask(effects.Event{Subject: "attack", Facts: effects.Facts{"ability": "str"}})
 	s.Equal([]effects.Answer[string]{
 		{Status: "rage", Effect: "damage", State: effects.Depends, Why: "reach is missing", Facet: "reach", Do: []string{"+2"}},
-		{Status: "rage", Effect: "reckless", State: effects.DoesNotApply, Why: "already done since the last turn_start", Do: []string{"advantage"}},
+		{Status: "rage", Effect: "reckless", State: effects.DoesNotApply, Why: "already done since the last turn_start", Because: effects.CauseOncePer, Do: []string{"advantage"}},
 	}, got)
 }
 

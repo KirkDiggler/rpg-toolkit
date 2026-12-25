@@ -112,15 +112,15 @@ func (w When) judge(e Event) (State, reason) {
 				return v == Value(strconv.Itoa(n)) || (v == Some && n > 0) || (v == Empty && n == 0)
 			})
 			if !met {
-				return DoesNotApply, reason{fmt.Sprintf("%s is %d, not %s", f, n, wanted(vs)), f, Value(strconv.Itoa(n))}
+				return DoesNotApply, reason{why: fmt.Sprintf("%s is %d, not %s", f, n, wanted(vs)), facet: f, got: Value(strconv.Itoa(n))}
 			}
 			continue
 		}
 		switch got, has := e.Facts[f]; {
 		case !has:
-			state, why = Depends, reason{fmt.Sprintf("%s is missing", f), f, ""}
+			state, why = Depends, reason{why: fmt.Sprintf("%s is missing", f), facet: f}
 		case !slices.Contains(vs, got):
-			return DoesNotApply, reason{fmt.Sprintf("%s is %q, not %s", f, got, wanted(vs)), f, got}
+			return DoesNotApply, reason{why: fmt.Sprintf("%s is %q, not %s", f, got, wanted(vs)), facet: f, got: got}
 		}
 	}
 	return state, why
@@ -129,10 +129,33 @@ func (w When) judge(e Event) (State, reason) {
 // reason is why an effect does not apply: the words, and the facet they are
 // about with the value the event had, when a fact or count decided it.
 type reason struct {
-	why   string
-	facet Facet
-	got   Value
+	why     string
+	facet   Facet
+	got     Value
+	because Cause
 }
+
+// Cause tags a Why that no When decided, so a rulebook can give it words
+// without reading the leaf's sentence. It is empty when the effect applies
+// and when a When decided (then Answer.Facet says what about).
+type Cause string
+
+// The causes no When decides, one per place the walk refuses an effect.
+const (
+	// CauseOverlap means an older status of the same name with Again
+	// Overlap is held, and only the oldest answers.
+	CauseOverlap Cause = "overlap"
+	// CauseOncePer means the effect has already done its things since the
+	// last of its OncePer events.
+	CauseOncePer Cause = "once_per"
+	// CauseFromNotHeld means the effect's From names a status the holder
+	// does not hold.
+	CauseFromNotHeld Cause = "from_not_held"
+	// CauseShort means the pool it drains is short: an exact drain asks for
+	// more than a resource has (pools.Short), including a resource the From
+	// status does not declare, which has nothing.
+	CauseShort Cause = "short"
+)
 
 // wanted is vs as words: "melee", or "str or dex".
 func wanted(vs []Value) string {

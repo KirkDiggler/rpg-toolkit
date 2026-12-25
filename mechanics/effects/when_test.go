@@ -187,11 +187,49 @@ func (s *AnswerFacetSuite) TestMultipleWhensReportTheSameAlternative() {
 	s.Empty(depends.Got)
 }
 
-func (s *AnswerFacetSuite) TestAWhyNotFromAWhenHasNoFacet() {
-	h := effects.Held[string]{sneakAttack()}
-	_, h = h.Fire(effects.Event{Subject: "hit"})
-	got := h.Ask(effects.Event{Subject: "hit"})[0]
-	s.Equal("already done since the last turn_start", got.Why)
-	s.Empty(got.Facet)
-	s.Empty(got.Got)
+// TestEachCauseIsTaggedWithoutAFacet covers every Why no When decides.
+func (s *AnswerFacetSuite) TestEachCauseIsTaggedWithoutAFacet() {
+	hit := effects.Event{Subject: "hit"}
+	spent := effects.Held[string]{sneakAttack()}
+	_, spent = spent.Fire(hit)
+
+	overlap := effects.Held[string]{bless("a", effects.Overlap), bless("b", effects.Overlap)}
+
+	orphan := effects.Held[string]{{Name: "flurry", Again: effects.Replace, Effects: []effects.Effect[string]{{
+		On: on("hit"), From: "focus", Change: drainOf("points", pools.Amount{N: 1})}}}}
+
+	short := effects.Held[string]{{Name: "s", Again: effects.Replace, Resources: pools.Pool{"ki": {Max: 1}},
+		Effects: []effects.Effect[string]{{On: on("hit"), Change: drainOf("ki", pools.Amount{N: 1})}}}}
+
+	cases := []struct {
+		name  string
+		got   effects.Answer[string]
+		cause effects.Cause
+	}{
+		{"once per", spent.Ask(hit)[0], effects.CauseOncePer},
+		{"overlap", overlap.Ask(effects.Event{Subject: "attack"})[1], effects.CauseOverlap},
+		{"from not held", orphan.Ask(hit)[0], effects.CauseFromNotHeld},
+		{"short", short.Ask(hit)[0], effects.CauseShort},
+	}
+	for _, c := range cases {
+		s.Run(c.name, func() {
+			s.Equal(effects.DoesNotApply, c.got.State)
+			s.NotEmpty(c.got.Why, "the sentence stays")
+			s.Equal(c.cause, c.got.Because)
+			s.Empty(c.got.Facet)
+			s.Empty(c.got.Got)
+		})
+	}
+	s.Run("the oldest overlapping status applies untagged", func() {
+		s.Empty(overlap.Ask(effects.Event{Subject: "attack"})[0].Because)
+	})
+}
+
+func (s *AnswerFacetSuite) TestAWhenDecidedAnswerHasNoCause() {
+	refused := askOne(s.Require(), 0, effects.Facts{"ability": "con"}, effects.When{"ability": {"str"}})
+	s.Empty(refused.Because)
+	depends := askOne(s.Require(), 0, nil, effects.When{"reach": {"melee"}})
+	s.Empty(depends.Because)
+	applies := askOne(s.Require(), 0, nil)
+	s.Empty(applies.Because)
 }
