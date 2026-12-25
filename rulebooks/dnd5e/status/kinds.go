@@ -193,17 +193,20 @@ const WhyAsEnded effects.Value = "as_ended"
 // WhyAsKeptEnded is the Why of an author's kept record's [End]: its
 // receivers end as the record did when it ended by a time or an occasion
 // that ends the giving for all of them alike ([keptPassesOn]: a count run
-// out, a rest, a fight's start or end, the run's end, the keeper
-// departing), and as [ReasonLetGo] when it was ended by anything else (a
-// giving that ends it, a replacement, an End, its keeper damaged or
-// downed): then the one who kept it up let go.
+// out, the keeper's next turn starting, a rest, a fight's start or end, the
+// run's end, the keeper departing), and as [ReasonLetGo] when it was ended
+// by anything else (a giving that ends it, a replacement, an End, its
+// keeper damaged or downed): then the one who kept it up let go.
 const WhyAsKeptEnded effects.Value = "as_kept_ended"
 
 // keptPassesOn are the reasons a kept record's receivers end with as it
-// did ([WhyAsKeptEnded]).
+// did ([WhyAsKeptEnded]): the times (a count run out, the keeper's next
+// turn starting, so a giver's clock tells its receivers the time) and the
+// occasions (a rest, a fight's start or end, the run's end, the keeper
+// departing).
 var keptPassesOn = map[effects.Value]bool{
-	ReasonExpired: true, ReasonRested: true, ReasonFightEnded: true, ReasonFightStarted: true,
-	ReasonRunEnded: true, ReasonDeparted: true,
+	ReasonExpired: true, ReasonNextTurn: true,
+	ReasonRested: true, ReasonFightEnded: true, ReasonFightStarted: true, ReasonRunEnded: true, ReasonDeparted: true,
 }
 
 // Reason is the reason the statuses d ends report, given ended, the reason
