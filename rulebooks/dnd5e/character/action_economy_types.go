@@ -80,16 +80,22 @@ const (
 // AvailableAbility represents something a character can do that consumes
 // primary action economy resources (action, bonus action, reaction).
 type AvailableAbility struct {
-	Ref             *core.Ref             // e.g. "dnd5e:combat_abilities:attack"
-	Name            string                // e.g. "Attack"
-	Description     string                // authored prose from the ability or feature; empty when it has none
-	ActionType      coreCombat.ActionType // ActionStandard, ActionBonus, ActionReaction
-	EconomySlot     EconomySlot           // which slot this draws from (menu grouping)
-	TargetKind      TargetKind            // what target the UI must prompt for
-	CanUse          bool                  // computed from current action economy state
-	Reason          string                // why CanUse is false (empty when true)
-	ResourceCurrent int                   // current charges (0 if no resource)
-	ResourceMax     int                   // max charges (0 if no resource)
+	Ref         *core.Ref             // e.g. "dnd5e:combat_abilities:attack"
+	Name        string                // e.g. "Attack"
+	Description string                // authored prose from the ability or feature; empty when it has none
+	ActionType  coreCombat.ActionType // ActionStandard, ActionBonus, ActionReaction
+	EconomySlot EconomySlot           // which slot this draws from (menu grouping)
+	TargetKind  TargetKind            // what target the UI must prompt for
+	CanUse      bool                  // computed from current action economy state
+	Reason      string                // why CanUse is false (empty when true)
+	// Err is the error Reason is the text of, its chain kept, when an
+	// error gave the reason: a grant that could not be described (a
+	// status not on the game's list is errors.Is status.ErrNotInGame) or a
+	// refusal by a status already held. Nil when the reason is the action
+	// economy's or a count's, and when CanUse.
+	Err             error
+	ResourceCurrent int // current charges (0 if no resource)
+	ResourceMax     int // max charges (0 if no resource)
 
 	// Giver is the item that grants this ability. Nil means it is the
 	// character's own (a combat ability or a class feature).

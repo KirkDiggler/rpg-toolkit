@@ -5,6 +5,7 @@ package monster_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -78,6 +79,11 @@ func TestAStoredRagingSheetListsRageRefusedAndStillPayable(t *testing.T) {
 	assert.Equal(t, "already raging", raging["rage"].Refused)
 	assert.True(t, raging["second-wind"].Payable)
 	assert.Empty(t, raging["second-wind"].Refused)
+	require.Error(t, raging["rage"].Err, "the refusal keeps its error beside its text")
+	assert.Equal(t, raging["rage"].Refused, raging["rage"].Err.Error())
+	assert.Equal(t, rpgerr.CodeConflictingState, rpgerr.GetCode(raging["rage"].Err))
+	assert.False(t, errors.Is(raging["rage"].Err, status.ErrNotInGame), "a refusal is not a status the game lacks")
+	assert.NoError(t, raging["second-wind"].Err)
 
 	in := humanOver(rageAndSecondWindLets)
 	made, err := monster.FromTemplate(&in)

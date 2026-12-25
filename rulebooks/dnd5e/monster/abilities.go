@@ -40,6 +40,11 @@ type Ability struct {
 	// pay: "already raging" for a Rage while the sheet holds the raging
 	// status. Empty when nothing refuses. See Payable for the pair.
 	Refused string
+	// Err is the error Refused is the text of, its chain kept: a refusal
+	// in the status's words, or a status the game cannot answer for
+	// (errors.Is status.ErrNotInGame when it is not on the game's list).
+	// Nil when Refused is empty.
+	Err error
 	// Definition is the description the gate runs, as [Monster.GrantedAbility]
 	// gives it: its cost names the creature's own pool by [PoolKey].
 	Definition *actions.Definition
@@ -96,10 +101,11 @@ func AbilitiesOf(in *AbilitiesOfInput) (*AbilitiesOfOutput, error) {
 		}
 
 		refused := ""
-		if err := features.RefuseHeldStatuses(&features.RefuseHeldStatusesInput{
+		refusal := features.RefuseHeldStatuses(&features.RefuseHeldStatusesInput{
 			Definition: definition, Statuses: sheet.Statuses, Game: sheet.statusGame,
-		}); err != nil {
-			refused = err.Error()
+		})
+		if refusal != nil {
+			refused = refusal.Error()
 		}
 
 		abilities = append(abilities, Ability{
@@ -108,6 +114,7 @@ func AbilitiesOf(in *AbilitiesOfInput) (*AbilitiesOfOutput, error) {
 			Name:       definition.Name,
 			Payable:    combat.CanPay(ledger, definition.Cost),
 			Refused:    refused,
+			Err:        refusal,
 			Definition: definition,
 		})
 	}

@@ -172,7 +172,7 @@ func (c *Character) grantedEntry(item magicitems.Data, grantName string) Availab
 		Giver:      &AbilityGiver{ItemID: item.ID, ItemName: item.Description.Name, Grant: grantName},
 	}
 	fail := func(err error) AvailableAbility {
-		entry.Reason = err.Error()
+		entry.Reason, entry.Err = err.Error(), err
 		return entry
 	}
 
@@ -203,6 +203,7 @@ func (c *Character) grantedEntry(item magicitems.Data, grantName string) Availab
 	// holds, then the item's count. The count is shown whatever the reason is.
 	canUse := c.canUseAbilityByActionType(slot)
 	reason := c.actionReason(canUse, slot)
+	var refusal error
 	if grant.Pool != "" {
 		entry.ResourceCurrent = item.Left[grant.Pool]
 		entry.ResourceMax = item.Description.Pools[grant.Pool].Maximum
@@ -210,7 +211,7 @@ func (c *Character) grantedEntry(item magicitems.Data, grantName string) Availab
 	if canUse {
 		if err := features.RefuseHeldStatus(&features.RefuseHeldStatusInput{Definition: definition, Holder: c, Game: c.gameOfStatuses()}); err != nil {
 			canUse = false
-			reason = err.Error()
+			reason, refusal = err.Error(), err
 		}
 	}
 	if canUse && grant.Pool != "" && entry.ResourceCurrent < grant.Uses {
@@ -218,7 +219,7 @@ func (c *Character) grantedEntry(item magicitems.Data, grantName string) Availab
 		reason = "the " + item.Description.Name + " has no " + grant.Pool + " left"
 	}
 	entry.CanUse = canUse
-	entry.Reason = reason
+	entry.Reason, entry.Err = reason, refusal
 	return entry
 }
 
