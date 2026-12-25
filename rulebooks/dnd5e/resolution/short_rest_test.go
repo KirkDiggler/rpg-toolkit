@@ -15,9 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -174,33 +172,6 @@ func (s *ShortRestTestSuite) TestRefusalsSpendNothingAndReturnNoRecord() {
 	})
 }
 
-// blessHold is the rester concentrating on Bless (a one-minute spell) with
-// turnEnds left, blessing itself and the ally.
-func (s *ShortRestTestSuite) blessHold(turnEnds int) (rester, ally *character.Data) {
-	blessed := func(memberID string) (dnd5eEvents.ConditionAddress, json.RawMessage) {
-		condition := fixtureNamed(s.T(), namedFixtureInput{Ref: refs.Conditions.Blessed(), Member: memberID, Source: shortResterID, Origin: refs.Spells.Bless()})
-		raw, err := condition.ToJSON()
-		s.Require().NoError(err)
-		return dnd5eEvents.ConditionAddress{
-			MemberID: memberID, ConditionRef: refs.Conditions.Blessed().String(), SourceID: shortResterID,
-		}, raw
-	}
-	selfAddress, selfBlessed := blessed(shortResterID)
-	allyAddress, allyBlessed := blessed(restAllyID)
-
-	hold := fixtureHold(s.T(), holdFixtureInput{Member: shortResterID, Source: refs.Spells.Bless(), Name: "Bless", Turns: turnEnds, Children: []dnd5eEvents.ConditionAddress{selfAddress, allyAddress}})
-	holdJSON, err := hold.ToJSON()
-	s.Require().NoError(err)
-
-	rester = s.rester()
-	rester.Conditions = []json.RawMessage{holdJSON, selfBlessed}
-
-	ally = s.rester()
-	ally.ID, ally.Name = restAllyID, "Rest Ally"
-	ally.Conditions = []json.RawMessage{allyBlessed}
-	return rester, ally
-}
-
 // A combat-scoped condition ends on a short rest and is named.
 func (s *ShortRestTestSuite) TestACombatScopedConditionEndsAndIsNamed() {
 	rester := s.rester()
@@ -230,16 +201,25 @@ func (s *ShortRestTestSuite) TestAnUntilRestEffectEndsAndIsNamed() {
 	s.Empty(out.Character.Statuses)
 }
 
-// A refused rest ends no hold that reaches a write: no record at all.
+// A refused rest ends no hold that reaches a write: the rester concentrates
+// on a status bane held by an ally and asks to spend three hit dice of the
+// two held, so the rulebook refuses the rest — no output, nothing broken,
+// and the records handed in still hold the concentration and the bane.
+// Catches: a rest that tears its holds down before the rulebook answers.
 func (s *ShortRestTestSuite) TestARefusedRestReturnsNoBrokenHold() {
-	rester, ally := s.blessHold(10)
+	rester, ally := s.baneHold()
 
 	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(),
 		Character: rester, HitDice: 3, Roller: &sequenceRoller{pair: []int{1, 1, 1}},
 		Others: []Participant{{Character: ally}},
 	})
 	s.Require().Error(err)
+	s.NotErrorIs(err, ErrLegacyHeld, "refused by the rest, not by a legacy record")
+	s.Contains(err.Error(), "short rest "+`"`+shortResterID+`"`)
 	s.Require().Nil(out)
+	s.Equal(append(heldBaneConcentration(), ally.Statuses[0]), rester.Statuses, "the rester still concentrates")
+	s.Require().Len(ally.Statuses, 1)
+	s.Equal("baned", ally.Statuses[0].ID, "the ally still holds the bane")
 }
 
 func (s *ShortRestTestSuite) TestTheResterAmongTheOthersIsRefused() {

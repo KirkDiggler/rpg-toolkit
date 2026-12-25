@@ -4,12 +4,6 @@
 package resolution
 
 import (
-	"context"
-	"encoding/json"
-
-	"github.com/KirkDiggler/rpg-toolkit/events"
-
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -23,104 +17,67 @@ const fedWords = `{"name":"Fed","changes":[{"advantage":"checks","when":{"abilit
 const feastedWords = `{"name":"Feasted","changes":[{"max_hit_points":2}],` +
 	`"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 
-// compileStatus compiles a status the way the session does before giving it.
-func (s *GiveStatusTestSuite) compileStatus(id, words string) *status.CompileOutput {
-	compiled, err := status.Compile(&status.CompileInput{ID: id, Status: json.RawMessage(words)})
-	s.Require().NoError(err)
-	s.Require().NotEmpty(compiled.WhenGiven)
-
-	return compiled
-}
-
-// AN ACT THE ENGINE DOES NOT KNOW, or an amount outside 1 to 1000, is refused
-// before anything is given. Catches: a malformed act slipping through and
-// landing the status without its heal.
-func (s *GiveStatusTestSuite) TestABadActIsRefusedBeforeAnythingIsGiven() {
-	compiled := s.compileStatus("fed", fedWords)
-	fixtures := s.fixtures()
-	for _, tc := range []struct {
-		name string
-		act  status.WhenGivenAct
-	}{
-		{"an unknown kind", status.WhenGivenAct{Kind: "teleport", Amount: 2}},
-		{"an amount of zero", status.WhenGivenAct{Kind: status.WhenGivenHeal, Amount: 0}},
-		{"a negative amount", status.WhenGivenAct{Kind: status.WhenGivenHeal, Amount: -2}},
-		{"an amount over 1000", status.WhenGivenAct{Kind: status.WhenGivenHeal, Amount: 1001}},
+// AN ACT THE ENGINE DOES NOT KNOW, or an amount outside 1 to 1000, never
+// reaches a giving: a giving gives only a status the game holds, and the
+// game holds only what compiled, so the act is refused where the status is
+// compiled, in words naming the act. Catches: a malformed act slipping
+// through and landing the status without its heal.
+func (s *GiveStatusStatusesTestSuite) TestABadActIsRefusedBeforeAnythingIsGiven() {
+	for name, tc := range map[string]struct{ words, said string }{
+		"an unknown kind":     {`{"name":"Fed","when_given":[{"heal":1},{"teleport":2}]}`, "when_given[1].teleport: not something done when given"},
+		"an amount of zero":   {`{"name":"Fed","when_given":[{"heal":1},{"heal":0}]}`, "when_given[1].heal: must be a whole number of one or more, at most 1000"},
+		"a negative amount":   {`{"name":"Fed","when_given":[{"heal":1},{"heal":-2}]}`, "when_given[1].heal: must be a whole number of one or more, at most 1000"},
+		"an amount over 1000": {`{"name":"Fed","when_given":[{"heal":1},{"heal":1001}]}`, "when_given[1].heal: must be a whole number of one or more, at most 1000"},
 	} {
-		s.Run(tc.name, func() {
-			out, err := GiveStatus(s.ctx, &GiveStatusInput{
-				Interaction: s.interaction(fixtures,
-					Participant{Character: fixtures.saver(10)}, Participant{Character: fixtures.bard(1)}),
-				Member: heroID, Library: compiled.Library, StatusID: compiled.DefinitionID,
-				SourceID: "cook", Source: cookRef(), ApplicationID: "fed:" + heroID,
-				WhenGiven: []status.WhenGivenAct{{Kind: status.WhenGivenHeal, Amount: 1}, tc.act},
-			})
-			s.Require().ErrorIs(err, ErrBadAction)
-			s.Nil(out)
+		s.Run(name, func() {
+			err := compiledWords("fed", tc.words)
+			s.Require().Error(err)
+			s.Contains(err.Error(), tc.said)
 		})
 	}
+
+	party := s.party(nil)
+	out, err := s.give(GiveStatusInput{Member: heroID, StatusID: "never-compiled", ApplicationID: "x-1"}, party...)
+	s.Require().Error(err, "a status the game does not hold is not given")
+	s.Contains(err.Error(), "never-compiled", "and the refusal names it")
+	s.Nil(out)
+	s.Empty(party[0].Character.Statuses, "nothing reached the hero's record")
 }
 
-// giveWatched gives a compiled status on a bus the test holds, and counts
-// every condition and heal published on it — what reached the in-memory
-// sheets, whether or not anything came back to be saved.
-func (s *GiveStatusTestSuite) giveWatched(interaction *Input, compiled *status.CompileOutput, member string) (given, heals int, out *Output, err error) {
-	machine, err := newGiveStatus(&GiveStatusInput{
-		Interaction: interaction, Member: member,
-		Library: compiled.Library, StatusID: compiled.DefinitionID,
-		SourceID: "cook", Source: cookRef(), ApplicationID: compiled.DefinitionID + ":" + member,
-		WhenGiven: compiled.WhenGiven,
-	})
-	s.Require().NoError(err)
-	bus := events.NewEventBus()
-	_, subErr := dnd5eEvents.ConditionAppliedTopic.On(bus).Subscribe(s.ctx, func(context.Context, dnd5eEvents.ConditionAppliedEvent) error {
-		given++
-		return nil
-	})
-	s.Require().NoError(subErr)
-	_, subErr = dnd5eEvents.HealingReceivedTopic.On(bus).Subscribe(s.ctx, func(context.Context, dnd5eEvents.HealingReceivedEvent) error {
-		heals++
-		return nil
-	})
-	s.Require().NoError(subErr)
-	interaction.Machine = machine
-	out, err = resolveOn(s.ctx, interaction, newSurface(bus))
-
-	return given, heals, out, err
-}
-
-// A DEFEATED MONSTER IS NOT REVIVED: ordinary healing refuses a monster at 0,
-// so a status that heals is refused whole before anything is given — no
-// condition and no heal reach its sheet. Catches: a status heal that skips the
-// rule ordinary healing applies (the monster's own handler would heal it).
-func (s *GiveStatusTestSuite) TestADefeatedMonsterIsRefusedAndStaysDown() {
-	compiled := s.compileStatus("fed", fedWords)
-	fixtures := s.fixtures()
+// A DEFEATED MONSTER IS NOT REVIVED: ordinary healing refuses a monster at
+// 0, so a status that heals is refused whole before anything is given — no
+// status and no heal reach its sheet. Catches: a status heal that skips the
+// rule ordinary healing applies.
+func (s *GiveStatusStatusesTestSuite) TestADefeatedMonsterIsRefusedAndStaysDown() {
+	fixtures := &ContestDamageTestSuite{}
+	fixtures.SetT(s.T())
 	down := fixtures.wolfData()
 	down.HitPoints = 0
-	given, heals, out, err := s.giveWatched(s.interaction(fixtures,
-		Participant{Character: fixtures.saver(14)}, Participant{Monster: down}), compiled, wolfID)
+	out, err := s.give(GiveStatusInput{Member: wolfID, StatusID: "fed", ApplicationID: "fed-1"}, append(s.party(nil), Participant{Monster: down})...)
 	s.Require().ErrorIs(err, ErrBadAction)
-	s.Nil(out)
-	s.Zero(given, "no part of the status reached the in-memory sheet")
-	s.Zero(heals, "no heal was published")
+	s.Nil(out, "no output, so no dirty sheet for the caller to save")
 	s.Equal(0, down.HitPoints)
-	s.Empty(down.Conditions)
+	s.Empty(down.Statuses, "the record handed in is untouched")
 }
 
 // A DEAD CHARACTER IS REFUSED THE SAME WAY, up front: nothing reaches the
-// in-memory sheet and nothing comes back to save. Catches: refusing only when
-// the heal lands, after the status is already on the sheet.
-func (s *GiveStatusTestSuite) TestADeadCharacterIsRefusedBeforeAnythingIsGiven() {
-	compiled := s.compileStatus("fed", fedWords)
-	fixtures := s.fixtures()
-	dead := fixtures.saver(0)
+// record handed in and nothing comes back to save. Catches: refusing only
+// when the heal lands, after the status is already on the sheet.
+func (s *GiveStatusStatusesTestSuite) TestADeadCharacterIsRefusedBeforeAnythingIsGiven() {
+	party := s.party(nil)
+	dead := party[0].Character
+	dead.HitPoints = 0
 	dead.DeathSaveState = &saves.DeathSaveState{Failures: 3, Dead: true}
-	given, heals, out, err := s.giveWatched(s.interaction(fixtures,
-		Participant{Character: dead}, Participant{Character: fixtures.bard(1)}), compiled, heroID)
+	out, err := s.give(GiveStatusInput{Member: heroID, StatusID: "fed", ApplicationID: "fed-1"}, party...)
 	s.Require().ErrorIs(err, ErrBadAction)
 	s.Nil(out, "no output, so no dirty sheet for the caller to save")
-	s.Zero(given, "no part of the status reached the in-memory sheet")
-	s.Zero(heals)
-	s.Empty(dead.Conditions, "the record handed in is untouched")
+	s.Equal(0, dead.HitPoints)
+	s.Empty(dead.Statuses, "the record handed in is untouched")
+}
+
+// compiledWords is the compiler's answer to words under id: nil when they
+// compile, else its refusal.
+func compiledWords(id, words string) error {
+	_, err := status.CompileStatus(&status.CompileInput{ID: id, Status: []byte(words), AllowUnreleased: true})
+	return err
 }
