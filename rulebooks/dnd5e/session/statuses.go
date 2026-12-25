@@ -773,11 +773,11 @@ func sameStatusGrant(a, b encounter.StatusGrant) bool {
 // It is read from the game's status, as launch compiled it
 // ([launchStatuses]): its Title, its keeper's record
 // ([status.Game.KeptRecordOf]) and Fleeting. Nothing is compiled at the
-// giving, and the answer carries no library.
+// giving.
 //
 // Errors: the game cannot be built, does not have the status
 // ([ErrUnknownContent]), or gives it with a refusal.
-func shapeOfGiving(scope *writeScope, grant encounter.StatusGrant) (*status.CompileOutput, error) {
+func shapeOfGiving(scope *writeScope, grant encounter.StatusGrant) (*givingShape, error) {
 	game, err := scope.game()
 	if err != nil {
 		return nil, err
@@ -793,7 +793,18 @@ func shapeOfGiving(scope *writeScope, grant encounter.StatusGrant) (*status.Comp
 	if err != nil {
 		return nil, fmt.Errorf("%w: status %q: %w", ErrUnknownContent, grant.ID, err)
 	}
-	return &status.CompileOutput{Name: given.Status.Title, KeptByGiver: kept, HoldsNothing: given.Status.Fleeting}, nil
+	return &givingShape{Name: given.Status.Title, KeptByGiver: kept, HoldsNothing: given.Status.Fleeting}, nil
+}
+
+// givingShape is what a giving is, as [shapeOfGiving] reads it off the
+// game's status.
+type givingShape struct {
+	// Name is the status's title, what its telling names it by.
+	Name string
+	// KeptByGiver says the giver keeps a record of it ([status.Game.KeptRecordOf]).
+	KeptByGiver bool
+	// HoldsNothing says it is fleeting: given, it holds nothing to tell.
+	HoldsNothing bool
 }
 
 // askGivingOnStatuses is [Manager.askGiving] on the statuses path: the
@@ -805,7 +816,7 @@ func shapeOfGiving(scope *writeScope, grant encounter.StatusGrant) (*status.Comp
 // once a receiver took it. Each receiver's answer carries the address it
 // holds the status at, which is what is told.
 func (m *Manager) askGivingOnStatuses(
-	ctx context.Context, scope *writeScope, source string, granted []encounter.GrantedStatus, shape *status.CompileOutput,
+	ctx context.Context, scope *writeScope, source string, granted []encounter.GrantedStatus, shape *givingShape,
 	road statusRoad, keeper encounter.MemberID, application string, game *status.Game, cast []resolution.Participant,
 ) (asked []askedStatus, refusal error, err error) {
 	g := granted[0]
@@ -851,7 +862,7 @@ func (m *Manager) askGivingOnStatuses(
 // each given receiver is told at the address its answer names, naming its
 // giver (source) and what it was given with ([givingTold]).
 func readStatusAnswersOnStatuses(
-	source string, granted []encounter.GrantedStatus, shape *status.CompileOutput, keeper encounter.MemberID, application string,
+	source string, granted []encounter.GrantedStatus, shape *givingShape, keeper encounter.MemberID, application string,
 	out *resolution.GiveStatusOutput,
 ) ([]askedStatus, error) {
 	if len(out.Receivers) != len(granted) {
@@ -914,7 +925,7 @@ func (m *Manager) askStatus(
 // the cast or preparing an address to tell.
 func (m *Manager) askGiving(
 	ctx context.Context, scope *writeScope, source string, roster []encounter.Member,
-	granted []encounter.GrantedStatus, compiled *status.CompileOutput, road statusRoad,
+	granted []encounter.GrantedStatus, compiled *givingShape, road statusRoad,
 ) (asked []askedStatus, refusal error, err error) {
 	g := granted[0]
 	keeper := g.Member
@@ -1205,6 +1216,40 @@ func dueUnit(due []encounter.DueStatus) []encounter.DueStatus {
 	return due
 }
 
+// relocation is one relocate step a status takes as it is given: the
+// place it names and its place among the author's when_given acts.
+type relocation struct {
+	act int
+	to  string
+}
+
+// relocationsOf is every place a compiled status relocates its holder to
+// as it is given, in the author's order: the [status.Relocate] steps of its
+// when_given effect, which holds the author's acts one step each, so a
+// step's index is its act's. Errors: the compiled status does not decode.
+func relocationsOf(shape *status.CompileStatusOutput) ([]relocation, error) {
+	st, err := status.Decode(shape.Status)
+	if err != nil {
+		return nil, err
+	}
+	var out []relocation
+	for _, effect := range st.Effects {
+		if effect.Name != whenGivenEffect {
+			continue
+		}
+		for i, do := range effect.Do {
+			if step, ok := do.(status.Relocate); ok {
+				out = append(out, relocation{act: i, to: step.To})
+			}
+		}
+	}
+	return out, nil
+}
+
+// whenGivenEffect is the name the status compiler gives the effect that
+// holds a status's when_given acts.
+const whenGivenEffect = "when_given"
+
 func dueReceiversOverlap(before, next []encounter.DueStatus) bool {
 	for _, d := range next {
 		if slices.ContainsFunc(before, func(c encounter.DueStatus) bool { return c.Status.Member == d.Status.Member }) {
@@ -1368,16 +1413,7 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 			refused[a.ID] = true
 			continue
 		}
-		compiled, err := status.Compile(&status.CompileInput{ID: a.ID, Status: a.Status, Until: untilOf(grants[a.ID].Until)})
-		if errors.Is(err, status.ErrStatusGap) {
-			// A WORD ONLY THE STATUSES PATH SAYS ("stacks", "one applies") is
-			// not refused for the conditions library's gap: the status is
-			// asked of the new shape alone ([status.CheckAuthored] below).
-			if shape, shapeErr := status.CompileStatus(&status.CompileInput{ID: a.ID, Status: a.Status}); shapeErr == nil && shape.KeeperID != "" {
-				out.Refusals = append(out.Refusals, sheetless[a.ID]...)
-			}
-			continue
-		}
+		shape, err := status.CompileStatus(&status.CompileInput{ID: a.ID, Status: a.Status, Until: untilOf(grants[a.ID].Until)})
 		if err != nil {
 			out.Refusals = append(out.Refusals, StatusRefusal{StatusID: a.ID, Path: a.At, Message: err.Error()})
 			refused[a.ID] = true
@@ -1385,13 +1421,19 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 		}
 		// Only a status that compiles is asked about its places: the rules
 		// know none, so the site is the one that says which exist.
-		for i, act := range compiled.WhenGiven {
-			if act.Kind == status.WhenGivenRelocate && !regions[act.Text] {
+		places, err := relocationsOf(shape)
+		if err != nil {
+			out.Refusals = append(out.Refusals, StatusRefusal{StatusID: a.ID, Path: a.At, Message: err.Error()})
+			refused[a.ID] = true
+			continue
+		}
+		for _, place := range places {
+			if !regions[place.to] {
 				out.Refusals = append(out.Refusals, StatusRefusal{StatusID: a.ID, Path: a.At,
-					Message: fmt.Sprintf("when_given[%d].relocate: %q is not a region of this site", i, act.Text)})
+					Message: fmt.Sprintf("when_given[%d].relocate: %q is not a region of this site", place.act, place.to)})
 			}
 		}
-		if compiled.KeptByGiver {
+		if shape.KeeperID != "" {
 			out.Refusals = append(out.Refusals, sheetless[a.ID]...)
 		}
 	}

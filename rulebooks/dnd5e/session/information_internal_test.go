@@ -19,7 +19,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -153,17 +152,18 @@ func TestRenderFactsBranchesTheAffordScenesDoNotReach(t *testing.T) {
 			DamageIfInjured: []combatActions.DamageFact{{Dice: "1d12", Type: damage.Necrotic}},
 			Save: &combatActions.SaveFact{Abilities: []abilities.Ability{abilities.STR, abilities.DEX},
 				OnSuccess: saves.Negated, Recurrence: saves.RecurrenceEndOfTurn},
-			Effects: []combatActions.EffectFact{{Ref: *refs.Conditions.Baned(), Recipient: combatActions.CastRecipientCaster}},
+			Effects: []combatActions.EffectFact{{Recipient: combatActions.CastRecipientCaster}},
 			Area: &combatActions.CastArea{Catches: combatActions.AreaCatchesEveryone, Footprint: combatActions.Footprint{
 				Shape: combatActions.AreaRadius, SizeFeet: 20, Origin: combatActions.AreaOriginPoint}},
-		}}, nil)
+		}}, []string{"baned"})
 		require.NoError(t, err)
-		baned, _ := conditionsDisplayForTest(t)
+		baned := rulebookStatuses()["baned"]
+		require.NotEmpty(t, baned.Detail, "control: the rulebook details Bane")
 		require.Equal(t, []ActionInformationDetail{
 			{Label: "Damage if injured", Value: "1d12 · Necrotic"},
 			{Label: "Save", Value: "STR or DEX save · success: negated · repeats at end of turn"},
-			{Label: "On you", Value: baned.name},
-			{Label: baned.name, Value: baned.detail},
+			{Label: "On you", Value: baned.Title},
+			{Label: baned.Title, Value: baned.Detail},
 			{Label: "Range", Value: "Self"},
 			{Label: "Area", Value: "20 ft radius at a point · affects everyone"},
 		}, rows)
@@ -181,8 +181,8 @@ func TestRenderFactsBranchesTheAffordScenesDoNotReach(t *testing.T) {
 			Save: &combatActions.SaveFact{OnSuccess: "quartered"}}}, nil)
 		require.ErrorIs(t, err, ErrBadInformation, "an outcome with no word is refused, not guessed")
 		_, err = renderFacts(combatActions.BaseFacts{Cast: &combatActions.CastFacts{
-			Effects: []combatActions.EffectFact{{Ref: core.Ref{Module: "dnd5e", Type: "conditions", ID: "nowhere"}}}}}, nil)
-		require.ErrorIs(t, err, ErrUnknownContent, "a condition with no catalogue entry is the catalogue's gap")
+			Effects: []combatActions.EffectFact{{Ref: core.Ref{Module: "dnd5e", Type: "conditions", ID: "prone"}}}}}, nil)
+		require.ErrorIs(t, err, ErrUnknownContent, "an effect that gives no status has no words to name it by")
 		_, err = renderFacts(combatActions.BaseFacts{Cast: &combatActions.CastFacts{
 			Effects: []combatActions.EffectFact{{Recipient: combatActions.CastRecipientTarget}}}}, []string{"nowhere"})
 		require.ErrorIs(t, err, ErrUnknownContent, "a given status the rulebook lacks is refused, not named")
@@ -192,19 +192,15 @@ func TestRenderFactsBranchesTheAffordScenesDoNotReach(t *testing.T) {
 			Targets: combatActions.TargetsFact{Rule: combatActions.CastTargetSelf},
 			Effects: []combatActions.EffectFact{
 				{Recipient: combatActions.CastRecipientCaster},
-				{Ref: *refs.Conditions.Baned(), Recipient: combatActions.CastRecipientCaster},
-			}}}, []string{"blade_ward", ""})
+			}}}, []string{"blade_ward"})
 		require.NoError(t, err)
 		ward := rulebookStatuses()["blade_ward"]
 		require.NotEmpty(t, ward.Detail, "control: the rulebook details the ward")
-		baned, _ := conditionsDisplayForTest(t)
 		require.Equal(t, []ActionInformationDetail{
 			{Label: "On you", Value: "Blade Ward"},
 			{Label: "Blade Ward", Value: ward.Detail},
-			{Label: "On you", Value: baned.name},
-			{Label: baned.name, Value: baned.detail},
 			{Label: "Range", Value: "Self"},
-		}, rows, "the status by its title, with no condition ref; the condition from the catalogue")
+		}, rows, "the status by its title, with no condition ref")
 	})
 }
 
@@ -279,16 +275,6 @@ func TestHealingModifiersRenderSigned(t *testing.T) {
 		Dice: "1d4", Modifiers: []combatActions.ModifierFact{{Name: "Wisdom", Amount: 0}},
 	}))
 	require.Equal(t, "1d6 - 1 · Slashing", renderDamage(combatActions.DamageFact{Dice: "1d6", FlatBonus: -1, Type: damage.Slashing}))
-}
-
-type displayed struct{ name, detail string }
-
-func conditionsDisplayForTest(t *testing.T) (displayed, bool) {
-	t.Helper()
-	d, ok := conditions.DisplayFor(*refs.Conditions.Baned())
-	require.True(t, ok)
-	require.NotEmpty(t, d.Detail)
-	return displayed{name: d.Name, detail: d.Detail}, ok
 }
 
 // TestRenderSaveComparesSavesConstants holds the saves ruling in the one

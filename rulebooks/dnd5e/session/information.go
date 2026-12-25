@@ -9,7 +9,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -168,9 +167,9 @@ func statusesGiven(definition *combatActions.Definition) []string {
 // rather than rendering a guess.
 //
 // given is, by effect, the id of the status a cast effect gives, or "" for
-// one that gives none ([statusesGiven]): an effect giving a status is named
-// by the rulebook's title and detail for it ([rulebookStatuses]), and only one giving
-// none from the conditions catalogue.
+// one that gives none ([statusesGiven]): an effect is named by the
+// rulebook's title and detail for its status ([rulebookStatuses]), and one
+// giving none is refused ([ErrUnknownContent]).
 func renderFacts(facts combatActions.BaseFacts, given []string) ([]ActionInformationDetail, error) {
 	var rows []ActionInformationDetail
 	add := func(label, value string) {
@@ -204,27 +203,20 @@ func renderFacts(facts combatActions.BaseFacts, given []string) ([]ActionInforma
 	if cast != nil {
 		statuses := rulebookStatuses()
 		for i, effect := range cast.Effects {
-			// An effect that gives a status is named by the rulebook's
-			// title and detail for it; only one that gives none is named
-			// from the conditions catalogue.
-			var name, detail string
-			if i < len(given) && given[i] != "" {
-				st, known := statuses[given[i]]
-				if !known {
-					return nil, fmt.Errorf("%w: given status %q is not a rulebook status",
-						ErrUnknownContent, given[i])
-				}
-				name, detail = st.Title, st.Detail
-				if name == "" {
-					name = st.Name
-				}
-			} else {
-				display, known := conditions.DisplayFor(effect.Ref)
-				if !known {
-					return nil, fmt.Errorf("%w: applied condition %s has no display catalogue entry",
-						ErrUnknownContent, effect.Ref.String())
-				}
-				name, detail = display.Name, display.Detail
+			// An effect is named by the rulebook's title and detail for the
+			// status it gives; one that gives none has no words to name it
+			// by, and fails closed.
+			if i >= len(given) || given[i] == "" {
+				return nil, fmt.Errorf("%w: cast effect %d gives no status", ErrUnknownContent, i)
+			}
+			st, known := statuses[given[i]]
+			if !known {
+				return nil, fmt.Errorf("%w: given status %q is not a rulebook status",
+					ErrUnknownContent, given[i])
+			}
+			name, detail := st.Title, st.Detail
+			if name == "" {
+				name = st.Name
 			}
 			label, err := effectLabel(effect)
 			if err != nil {
