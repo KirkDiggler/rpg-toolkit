@@ -189,25 +189,19 @@ var (
 	// caster, so a caster who has left the interaction is not this error.
 	ErrWardUnreadable = errors.New("resolution: sanctuary ward's save DC cannot be read")
 
-	// ErrNoGame refuses a call in which a participant holds statuses and no
-	// [status.Game] was given: a saved status is only its id and what filled
-	// its holes, and only the game says what it is. Until R13 a call with no
-	// game takes the legacy path and its statuses are carried untouched, so
-	// this refuses only a door that reads nothing but statuses; at R13 it
-	// returns as a hard refusal.
+	// ErrNoGame refuses a call given no [status.Game]: a saved status is only
+	// its id and what filled its holes, and only the game says what it is.
+	// Every call is given the game.
 	ErrNoGame = errors.New("resolution: statuses are held and no game was given")
 
-	// ErrLegacyHeld refuses a door that reads statuses when a participant
-	// still carries a condition blob: the door would silently ignore it. The
-	// error names the participant and the blob's ref. Until R13 a call with a
-	// condition takes the legacy path, so this refuses only a door that reads
-	// nothing but statuses; at R13 it returns as a hard refusal.
+	// ErrLegacyHeld refuses a call in which a participant still carries a
+	// condition blob: nothing reads one, so it would be silently ignored. The
+	// error names the participant and the blob's ref.
 	ErrLegacyHeld = errors.New("resolution: a statuses door met a condition blob")
 
-	// ErrStatusesUnheard refuses a door still on the condition path when a
-	// participant holds statuses: the door would silently ignore them. Unused
-	// until R13: until then held statuses on the legacy path are a shadow,
-	// carried untouched; at R13 it returns as a hard refusal.
+	// ErrStatusesUnheard refuses what only the condition path could do, met
+	// on a call over statuses: a contest that would give or remove a
+	// condition on a failed save, which the statuses door does not build.
 	ErrStatusesUnheard = errors.New("resolution: a condition door met held statuses")
 )
 

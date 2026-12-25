@@ -140,14 +140,10 @@ func followUpIdentity(
 	linked := owner.ConditionRef == refs.Conditions.LinkedEffects().String()
 	var names *endedNames
 	if linked {
-		if endedHere(cast, owner) {
-			names = cast.heard.names
-		} else {
-			var err error
-			names, err = readEndedNames(cast)
-			if err != nil {
-				return encounter.SpellIdentity{}, err
-			}
+		var err error
+		names, err = readEndedNames(cast)
+		if err != nil {
+			return encounter.SpellIdentity{}, err
 		}
 	}
 	ref, name, err := names.identity(owner)
@@ -163,28 +159,6 @@ func followUpIdentity(
 	return encounter.SpellIdentity{Ref: ref, Name: name}, nil
 }
 
-// endedHere is whether the linked status at address has already ended inside
-// this interaction: its removal was recorded from the interaction's bus. A status
-// that was never held, or that merely cannot be named, is not "ended here":
-// asking for its name stays an error ([endedNames.statusName]). A cast with no
-// removal subscription has no removals recorded.
-//
-// An answer that names an ending for a status that has already ended changes
-// nothing and refuses nothing: the first ending is recorded and told once,
-// with the reason it had.
-func endedHere(cast *Participants, address dnd5eEvents.ConditionAddress) bool {
-	if cast == nil || cast.heard == nil || address.ConditionRef != refs.Conditions.LinkedEffects().String() {
-		return false
-	}
-	for _, fact := range cast.heard.removals {
-		if fact.Address() == address {
-			return true
-		}
-	}
-
-	return false
-}
-
 // describe is the name the record prints for the condition at an address: the
 // status's own name for a linked entry, the catalogue's display name for every
 // other condition, refusing a ref the registry does not know.
@@ -194,25 +168,6 @@ func (n *endedNames) describe(address dnd5eEvents.ConditionAddress) (string, err
 	}
 
 	return conditionName(address)
-}
-
-// endingKey is what one ending is, for telling it once: a removed condition's
-// address (member, ref, source), except for a linked entry, which is its
-// holder's holding of one application, because an owner's removal strips the
-// member's own binding under another address and both are one status ending.
-type endingKey struct {
-	member, ref, source, application string
-}
-
-// endingOf is the key of the ending at an address.
-func (n *endedNames) endingOf(address dnd5eEvents.ConditionAddress) endingKey {
-	if n != nil {
-		if held, ok := n.linked[address]; ok {
-			return endingKey{member: address.MemberID, application: held.application}
-		}
-	}
-
-	return endingKey{member: address.MemberID, ref: address.ConditionRef, source: address.SourceID}
 }
 
 // once is the addresses that are to be told, in order: one status ending on
@@ -251,52 +206,4 @@ func (n *endedNames) once(addresses []dnd5eEvents.ConditionAddress) []dnd5eEvent
 	}
 
 	return told
-}
-
-// statusesEnded selects authored statuses from the recorded removals, told as the
-// activation-result beat every removal in the stack uses: a removal of a linked
-// entry, once per holder ([endedNames.once]), by the status's own name
-// ([endedNames.identity]) and the reason it ended for. A removal of any other
-// condition is not told here.
-//
-// A linked entry whose name cannot be read is an error with
-// [endedNames.statusName]'s sentence, never the machinery's name.
-func (n *endedNames) statusesEnded(
-	facts []dnd5eEvents.ConditionRemovedEvent,
-) ([]encounter.ActivationResult, error) {
-	var heard []dnd5eEvents.ConditionRemovedEvent
-	var addresses []dnd5eEvents.ConditionAddress
-	for _, fact := range facts {
-		if fact.ConditionRef != refs.Conditions.LinkedEffects().String() {
-			continue
-		}
-		heard = append(heard, fact)
-		addresses = append(addresses, fact.Address())
-	}
-	told := map[dnd5eEvents.ConditionAddress]bool{}
-	for _, address := range n.once(addresses) {
-		told[address] = true
-	}
-
-	var results []encounter.ActivationResult
-	for _, fact := range heard {
-		address := fact.Address()
-		if !told[address] {
-			continue
-		}
-		ref, name, err := n.identity(address)
-		if err != nil {
-			return nil, fmt.Errorf("resolution: a boundary ended %s on %q: %w", address.ConditionRef, address.MemberID, err)
-		}
-		results = append(results, encounter.ActivationResult{
-			Kind: encounter.ResultConditionRemoved,
-			Address: &encounter.ConditionAddress{
-				MemberID:     encounter.MemberID(address.MemberID),
-				ConditionKey: encounter.ConditionKey{ConditionRef: ref, SourceID: address.SourceID},
-			},
-			Name: name, Reason: fact.Reason,
-		})
-	}
-
-	return results, nil
 }

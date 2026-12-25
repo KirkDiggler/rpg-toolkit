@@ -123,9 +123,10 @@ type GiveStatusInput struct {
 	// by its library, as it always was, and Name is not read.
 	Name string
 
-	// Game is the game's statuses, built by the host's session. With it and
-	// no condition held, the call is on the statuses path ([callOnStatuses]);
-	// otherwise it runs legacy and held statuses are carried untouched.
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]), and so is a participant holding a condition
+	// blob ([ErrLegacyHeld]).
 	Game *status.Game
 
 	// From is what gave the status when it is a site's own and no content
@@ -238,10 +239,9 @@ type GiveStatusOutcome struct {
 	// StartedOver, and when the status has none.
 	WhenGiven []WhenGivenDone
 
-	// restartedBy and renewed distinguish the mechanics of remaking a
-	// giving from an ending that should be reported to the host.
+	// restartedBy distinguishes the mechanics of remaking a giving from an
+	// ending that should be reported to the host.
 	restartedBy string
-	renewed     []dnd5eEvents.ConditionAddress
 }
 
 func (GiveStatusOutcome) isOutcome() {}

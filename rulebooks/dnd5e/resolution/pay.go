@@ -42,9 +42,10 @@ type PayInput struct {
 	// alone.
 	Budget combat.PoolSource
 
-	// Game is the game's statuses, built by the host's session. With it and
-	// no condition held, the call is on the statuses path ([callOnStatuses]);
-	// otherwise it runs legacy and held statuses are carried untouched.
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]), and so is a participant holding a condition
+	// blob ([ErrLegacyHeld]).
 	Game *status.Game
 }
 

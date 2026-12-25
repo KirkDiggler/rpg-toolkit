@@ -8,12 +8,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -43,9 +41,10 @@ type ShortRestInput struct {
 	// before anything ends.
 	Others []Participant
 
-	// Game is the game's statuses, built by the host's session. With it and
-	// no condition held, the call is on the statuses path ([callOnStatuses]);
-	// otherwise it runs legacy and held statuses are carried untouched.
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]), and so is a participant holding a condition
+	// blob ([ErrLegacyHeld]).
 	Game *status.Game
 
 	// Places are the standing places' held statuses, as the host saves them
@@ -176,18 +175,7 @@ func shortRestOn(
 
 	// A rest the rulebook refuses (a negative count, more dice than remain, a
 	// dead character) refuses before anything moves, and returns no record.
-	ends, err := collectConcentrationEnds(ctx, surf.inner)
-	if err != nil {
-		return nil, err
-	}
-	removals, err := collectRemovals(ctx, surf.inner, cast, one.ID())
-	if err != nil {
-		return nil, errors.Join(err, ends.stop(ctx))
-	}
-	out, err = restAnHour(ctx, cast, ch, in, ends, removals)
-	if stopErr := errors.Join(ends.stop(ctx), removals.stop(ctx)); stopErr != nil {
-		return nil, errors.Join(err, stopErr)
-	}
+	out, err = restAnHour(ctx, cast, ch, in)
 	if err != nil {
 		return nil, err
 	}
@@ -214,13 +202,7 @@ func shortRestOn(
 // snapshots the resting character with what ended.
 func restAnHour(
 	ctx context.Context, cast *Participants, ch *character.Character, in *ShortRestInput,
-	ends *concentrationCollector, removals *removalCollector,
 ) (*ShortRestOutput, error) {
-	ownerAddresses, err := restConcentrationOwners(cast, ch.GetID())
-	if err != nil {
-		return nil, err
-	}
-
 	result, err := ch.ShortRest(ctx, &character.ShortRestInput{HitDice: in.HitDice, Roller: in.Roller})
 	if err != nil {
 		return nil, fmt.Errorf("resolution: short rest %q: %w", ch.GetID(), err)
@@ -236,16 +218,7 @@ func restAnHour(
 		return nil, fmt.Errorf("resolution: short rest %q: %w", ch.GetID(), err)
 	}
 
-	breaks, err := breaksFrom(ends.facts, nil)
-	if err != nil {
-		return nil, err
-	}
-	_, statusBreaks, err := cast.courier.concentrationRecord()
-	if err != nil {
-		return nil, err
-	}
-	breaks = append(breaks, statusBreaks...)
-	ended, err := removals.endedOutside(ends.facts, ownerAddresses)
+	_, breaks, err := cast.courier.concentrationRecord()
 	if err != nil {
 		return nil, err
 	}
@@ -254,110 +227,6 @@ func restAnHour(
 		Character:           rested,
 		Result:              *result,
 		ConcentrationBreaks: breaks,
-		Ended:               append(ended, cast.courier.endedResults()...),
+		Ended:               append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
 	}, nil
-}
-
-// restConcentrationOwners reads the hold's exact address before a rest can
-// remove it. The neutral linked-effects ref alone does not identify a hold.
-func restConcentrationOwners(cast *Participants, memberID string) ([]dnd5eEvents.ConditionAddress, error) {
-	held, err := concentrationHeldBy(cast, memberID)
-	if err != nil || !held.Held {
-		return nil, err
-	}
-	return []dnd5eEvents.ConditionAddress{held.Info.Owner}, nil
-}
-
-// removalCollector records each effect removed from one member during an
-// entry.
-type removalCollector struct {
-	memberID string
-	names    *endedNames
-	facts    []dnd5eEvents.ConditionRemovedEvent
-	stop     func(context.Context) error
-}
-
-// collectRemovals opens the collector on the entry's own bus.
-//
-// The names of what the cast carries are read first, before anything ends: a
-// removal event carries no name, and the entry that knew it is gone by the time
-// the removal is told.
-func collectRemovals(
-	ctx context.Context, bus events.EventBus, cast *Participants, memberID string,
-) (*removalCollector, error) {
-	names, err := readEndedNames(cast)
-	if err != nil {
-		return nil, err
-	}
-	collector := &removalCollector{memberID: memberID, names: names}
-	id, err := dnd5eEvents.ConditionRemovedTopic.On(bus).Subscribe(ctx,
-		func(_ context.Context, event dnd5eEvents.ConditionRemovedEvent) error {
-			if event.MemberID == collector.memberID {
-				collector.facts = append(collector.facts, event)
-			}
-			return nil
-		})
-	if err != nil {
-		return nil, fmt.Errorf("resolution: collect removals: %w", err)
-	}
-	collector.stop = func(inner context.Context) error { return bus.Unsubscribe(inner, id) }
-
-	return collector, nil
-}
-
-// endedOutside is every recorded removal that no ended hold accounts for — the
-// hold itself and the effects it stripped are the breaks' to report — as the
-// activation-result beat every removal in the stack uses.
-func (c *removalCollector) endedOutside(
-	holds []dnd5eEvents.ConcentrationEndedEvent, owners []dnd5eEvents.ConditionAddress,
-) ([]encounter.ActivationResult, error) {
-	owned := map[dnd5eEvents.ConditionAddress]bool{}
-	for _, hold := range holds {
-		for _, owner := range owners {
-			if owner.MemberID == hold.MaintainerID {
-				owned[owner] = true
-			}
-		}
-		for _, child := range hold.Removed {
-			owned[child] = true
-		}
-	}
-
-	var results []encounter.ActivationResult
-	var heard []dnd5eEvents.ConditionRemovedEvent
-	var addresses []dnd5eEvents.ConditionAddress
-	for _, fact := range c.facts {
-		if owned[fact.Address()] {
-			continue
-		}
-		heard = append(heard, fact)
-		addresses = append(addresses, fact.Address())
-	}
-	told := map[dnd5eEvents.ConditionAddress]bool{}
-	for _, address := range c.names.once(addresses) {
-		told[address] = true
-	}
-	for _, fact := range heard {
-		address := fact.Address()
-		if !told[address] {
-			continue
-		}
-		if _, err := core.ParseString(address.ConditionRef); err != nil {
-			return nil, fmt.Errorf("resolution: rest removed an unusable ref %q: %w", address.ConditionRef, err)
-		}
-		ref, name, err := c.names.identity(address)
-		if err != nil {
-			return nil, fmt.Errorf("resolution: rest removed %s from %q: %w", address.ConditionRef, address.MemberID, err)
-		}
-		results = append(results, encounter.ActivationResult{
-			Kind: encounter.ResultConditionRemoved,
-			Address: &encounter.ConditionAddress{
-				MemberID:     encounter.MemberID(address.MemberID),
-				ConditionKey: encounter.ConditionKey{ConditionRef: ref, SourceID: address.SourceID},
-			},
-			Name: name, Reason: fact.Reason,
-		})
-	}
-
-	return results, nil
 }

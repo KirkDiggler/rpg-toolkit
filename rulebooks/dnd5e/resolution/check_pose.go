@@ -5,84 +5,13 @@ package resolution
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/checks"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
-
-// frozenCheck is a check stopped after its d20, in enough detail to finish it
-// and in no more detail than that — the check sibling of [frozenPostRoll].
-//
-// THE FOLD IS STORED RATHER THAN RECOMPUTED, for [frozenPostRoll]'s reason: a
-// sheet edited during the pause must not change what the checker was asked
-// about after they answered.
-type frozenCheck struct {
-	CheckerID string                  `json:"checker_id"`
-	Applied   encounter.CheckApproach `json:"applied"`
-	DC        int                     `json:"dc"`
-	Roll      int                     `json:"roll"`
-	Total     int                     `json:"total"`
-	IsNat1    bool                    `json:"is_nat1"`
-	IsNat20   bool                    `json:"is_nat20"`
-
-	BonusSources []dnd5eEvents.CheckBonusSource `json:"bonus_sources"`
-
-	// Calculation is the settled pre-offer arithmetic and is reused verbatim
-	// on resume. It is also where advantage and disadvantage are frozen: the
-	// d20 component's keep record names the rules that granted or imposed and
-	// the entities that brought them, so the parallel source lists that used
-	// to sit beside it here would be a second copy of a fact that can
-	// disagree with its own dice (rpg-project#462 R1).
-	Calculation *dnd5eEvents.RollCalculation `json:"calculation"`
-
-	// Offer is what was put on the table: the one being asked about now.
-	Offer dnd5eEvents.Offer `json:"offer"`
-
-	// Remaining is every offer still to ask after Offer, in the order they
-	// were gathered. Empty (and absent from the bytes) when Offer is the last
-	// question, which is every check that was ever posed with one offer.
-	Remaining []dnd5eEvents.Offer `json:"remaining,omitempty"`
-}
-
-// validateCheckOffer refuses an offer the check cannot ask the checker about.
-func validateCheckOffer(checkerID string, offer dnd5eEvents.Offer) error {
-	if offer.Audience != checkerID {
-		return fmt.Errorf("%w: %q offered on %q's check, and only the checker is asked here",
-			ErrNotOffered, offer.Audience, checkerID)
-	}
-	if offer.Ref == nil || offer.Die == "" {
-		return fmt.Errorf("%w: an offer with no ref or no die is nothing to ask about", ErrNotOffered)
-	}
-	return nil
-}
-
-// pauseCheck freezes one question about frozen.Offer, with the arithmetic as it
-// stands in frozen — the first question, and every later one, are posed here.
-func pauseCheck(frozen *frozenCheck) (*Pause, error) {
-	raw, err := writeFrozen(machineCheck, PauseCheckRoll, *frozen)
-	if err != nil {
-		return nil, err
-	}
-
-	return &Pause{
-		Kind: PauseCheckRoll,
-		Ask: Ask{
-			Audience:    frozen.Offer.Audience,
-			Offer:       offerFromRoll(frozen.Offer),
-			Roll:        frozen.Roll,
-			Total:       frozen.Total,
-			Calculation: dnd5eEvents.CloneRollCalculation(frozen.Calculation),
-		},
-		Frozen: raw,
-	}, nil
-}
 
 // CheckResumeInput answers the one pause [MakeCheck] poses.
 type CheckResumeInput struct {
@@ -108,9 +37,10 @@ type CheckResumeInput struct {
 	// Roller rolls the offered die. REQUIRED when the answer takes.
 	Roller dice.Roller
 
-	// Game is the game's statuses, built by the host's session. With it and
-	// no condition held, the call is on the statuses path ([callOnStatuses]);
-	// otherwise it runs legacy and held statuses are carried untouched.
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]), and so is a participant holding a condition
+	// blob ([ErrLegacyHeld]).
 	Game *status.Game
 
 	// Chooser answers the offers that arise on the statuses path after the
@@ -152,39 +82,6 @@ func ResumeCheck(ctx context.Context, in *CheckResumeInput) (*CheckOutput, error
 	return resumeCheckOn(ctx, in, newSurface(events.NewEventBus()))
 }
 
-// readLegacyCheck reads and checks a check the legacy path froze into
-// frozen: its price, the answer, the die, the calculation, the offers.
-//
-// Errors: a price or a state that is not a check's ([ErrBadFrozen]); an
-// answer the offer does not accept, or an offer that is not the checker's
-// ([ErrNotOffered]).
-func readLegacyCheck(h frozenHeader, in *CheckResumeInput, frozen *frozenCheck) error {
-	if err := samePrice(nil, in.Pause.Cost); err != nil {
-		return err
-	}
-	if err := in.Answer.accepts(in.Pause.Ask.Offer); err != nil {
-		return err
-	}
-	if err := decodeState(h, frozen); err != nil {
-		return err
-	}
-	if frozen.Roll < 1 || frozen.Roll > 20 {
-		return fmt.Errorf("%w: a d20 does not read %d", ErrBadFrozen, frozen.Roll)
-	}
-	if err := dnd5eEvents.ValidateRollCalculation(frozen.Calculation); err != nil {
-		return fmt.Errorf("%w: calculation: %v", ErrBadFrozen, err)
-	}
-	if frozen.Calculation.Total != frozen.Total {
-		return fmt.Errorf("%w: total does not match the frozen calculation", ErrBadFrozen)
-	}
-	for _, offer := range append([]dnd5eEvents.Offer{frozen.Offer}, frozen.Remaining...) {
-		if err := validateCheckOffer(frozen.CheckerID, offer); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // resumeCheckOn is [ResumeCheck] with the surface handed in, for
 // [makeCheckOn]'s testing reason.
 func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*CheckOutput, error) {
@@ -195,27 +92,17 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 	if err != nil {
 		return nil, err
 	}
-	// A check the statuses path froze ([machineCheckStatus]) or the legacy
-	// check's ([machineCheck]): each read and refused before anything
-	// attaches, then attached through the one door below.
-	var frozen frozenCheck
-	var onStatuses *frozenCheckStatus
-	switch {
-	case h.Machine == machineCheckStatus && h.Kind == PauseStatusOffer && in.Pause.Kind == PauseStatusOffer:
-		if err := in.Answer.accepts(in.Pause.Ask.Offer); err != nil {
-			return nil, err
-		}
-		onStatuses, err = readStatusCheck(h, in.Pause.Cost)
-		if err != nil {
-			return nil, err
-		}
-		frozen.CheckerID = onStatuses.CheckerID
-	case h.Machine == machineCheck && h.Kind == PauseCheckRoll && in.Pause.Kind == PauseCheckRoll:
-		if err := readLegacyCheck(h, in, &frozen); err != nil {
-			return nil, err
-		}
-	default:
+	// Only a check the statuses path froze ([machineCheckStatus]) resumes:
+	// read and refused before anything attaches.
+	if h.Machine != machineCheckStatus || h.Kind != PauseStatusOffer || in.Pause.Kind != PauseStatusOffer {
 		return nil, fmt.Errorf("%w: %q/%q is not the pause a check poses", ErrBadFrozen, h.Machine, h.Kind)
+	}
+	if err := in.Answer.accepts(in.Pause.Ask.Offer); err != nil {
+		return nil, err
+	}
+	onStatuses, err := readStatusCheck(h, in.Pause.Cost)
+	if err != nil {
+		return nil, err
 	}
 
 	if in.Character == nil {
@@ -230,9 +117,9 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 	if err := one.validate(); err != nil {
 		return nil, err
 	}
-	if one.ID() != frozen.CheckerID {
+	if one.ID() != onStatuses.CheckerID {
 		return nil, fmt.Errorf("%w: resuming %q's check with %q's sheet",
-			ErrBadParticipant, frozen.CheckerID, one.ID())
+			ErrBadParticipant, onStatuses.CheckerID, one.ID())
 	}
 	participants, err := castWithOthers(one, in.Others)
 	if err != nil {
@@ -249,102 +136,5 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 		return nil, err
 	}
 	ctx = installTruth(ctx, nil, cast, nil)
-	if onStatuses != nil {
-		return resumeStatusCheck(ctx, in, onStatuses, cast, surf)
-	}
-
-	ch, ok := cast.Character(one.ID())
-	if !ok {
-		return nil, errors.Join(
-			fmt.Errorf("%w: %q attached but is not in the cast", ErrBadParticipant, one.ID()),
-			surf.teardown(ctx),
-		)
-	}
-
-	calculation := dnd5eEvents.CloneRollCalculation(frozen.Calculation)
-	total := frozen.Total
-
-	// [Decline] touches the bus no further than the attach above: declining
-	// costs nothing, so nothing is rolled and nothing is published — the die
-	// stays in hand for the next check, exactly as an offer nobody takes does
-	// everywhere else in this package.
-	if in.Answer.Taken() {
-		if in.Roller == nil {
-			return nil, errors.Join(
-				fmt.Errorf("%w: a resumed check rolls with no roller", ErrNoRoller), surf.teardown(ctx))
-		}
-
-		size, sizeErr := parseDieSize(frozen.Offer.Die)
-		if sizeErr != nil {
-			return nil, errors.Join(fmt.Errorf("%w: offered die: %v", ErrBadFrozen, sizeErr), surf.teardown(ctx))
-		}
-		face, rollErr := in.Roller.Roll(ctx, size)
-		if rollErr != nil {
-			return nil, errors.Join(fmt.Errorf("roll offered die: %w", rollErr), surf.teardown(ctx))
-		}
-
-		component := dnd5eEvents.RollComponent{
-			Source: dnd5eEvents.RollSource{
-				Ref: cloneCoreRef(frozen.Offer.Ref), Name: frozen.Offer.Name, SourceID: frozen.Offer.SourceID,
-			},
-			Dice: &dnd5eEvents.DiceTrace{
-				Notation: dice.SimplePool(1, size, 0).Notation(), DieSize: size,
-				OriginalRolls: []int{face}, FinalRolls: []int{face}, Subtotal: face,
-			},
-		}
-		calculation.Components = append(calculation.Components, component)
-		calculation.Total += face
-		if err := dnd5eEvents.ValidateRollCalculation(calculation); err != nil {
-			return nil, errors.Join(fmt.Errorf("append offered die: %w", err), surf.teardown(ctx))
-		}
-		total = calculation.Total
-
-		if err := dnd5eEvents.OfferTakenTopic.On(surf).Publish(ctx, dnd5eEvents.OfferTakenEvent{
-			Audience: frozen.Offer.Audience, Ref: frozen.Offer.Ref, Face: face,
-		}); err != nil {
-			return nil, errors.Join(fmt.Errorf("publish offer taken: %w", err), surf.teardown(ctx))
-		}
-	}
-
-	tearErr := surf.teardown(ctx)
-	if tearErr != nil {
-		return nil, fmt.Errorf("resolution: teardown: %w", tearErr)
-	}
-
-	dirty, dirtyAll, err := checkDirty(cast, ch.GetID())
-	if err != nil {
-		return nil, fmt.Errorf("resolution: check for %q: %w", ch.GetID(), err)
-	}
-
-	// The check still misses and an offer is left: ask about the next one, with
-	// the arithmetic so far frozen. A check that now passes lands its verdict
-	// and leaves the rest unasked and unspent.
-	if len(frozen.Remaining) > 0 && total < frozen.DC {
-		frozen.Offer, frozen.Remaining = frozen.Remaining[0], frozen.Remaining[1:]
-		if len(frozen.Remaining) == 0 {
-			frozen.Remaining = nil
-		}
-		frozen.Calculation, frozen.Total = calculation, total
-		next, err := pauseCheck(&frozen)
-		if err != nil {
-			return nil, err
-		}
-		return &CheckOutput{Posed: next, DirtyCharacter: dirty, DirtyCharacters: dirtyAll}, nil
-	}
-
-	result := &checks.AbilityCheckResult{
-		Roll:         frozen.Roll,
-		Total:        total,
-		DC:           frozen.DC,
-		Success:      total >= frozen.DC,
-		IsNat1:       frozen.IsNat1,
-		IsNat20:      frozen.IsNat20,
-		BonusSources: frozen.BonusSources,
-		Calculation:  calculation,
-	}
-
-	return &CheckOutput{
-		Result: result, Applied: frozen.Applied, Calculation: calculation,
-		DirtyCharacter: dirty, DirtyCharacters: dirtyAll,
-	}, nil
+	return resumeStatusCheck(ctx, in, onStatuses, cast, surf)
 }

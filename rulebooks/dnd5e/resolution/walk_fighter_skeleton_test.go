@@ -72,7 +72,6 @@ func (s *WalkTestSuite) holdNoCondition(ch *character.Data, m *monster.Data) {
 	if m != nil {
 		s.Require().Empty(m.Conditions, "the catalog gives %s no condition", m.ID)
 	}
-	s.Require().True(OnStatuses(s.game, []Participant{{Character: ch}}), "a game and no condition is the statuses path")
 }
 
 // duelingFighter is a level-1 human fighter finalized through the draft

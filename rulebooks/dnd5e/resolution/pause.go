@@ -221,16 +221,9 @@ type frozenHeader struct {
 // The machine names a header may carry. Each is written by exactly one freeze
 // site and read back by exactly one resumer.
 const (
-	machineBeforeRoll  = "strike.before_roll"
-	machinePostRoll    = "strike.post_roll"
-	machinePostHit     = "strike.post_hit"
-	machineSequence    = "sequence"
-	machineMovement    = "movement"
-	machineOpportunity = "opportunity"
-	machineCast        = "cast"
-	machineContest     = "contest"
-	machineSave        = "save"
-	machineCheck       = "check"
+	machineSequence = "sequence"
+	machineContest  = "contest"
+	machineSave     = "save"
 )
 
 // writeFrozen writes state behind the one header.
@@ -393,13 +386,4 @@ func samePrice(frozen, stated *Cost) error {
 		return fmt.Errorf("%w: the pause states a price the machine did not freeze", ErrBadFrozen)
 	}
 	return nil
-}
-
-// offerFromRoll converts a die offer on a d20 into the one Offer.
-func offerFromRoll(o dnd5eEvents.Offer) Offer {
-	out := Offer{Name: o.Name, Description: o.Description, Die: o.Die, SourceID: o.SourceID}
-	if o.Ref != nil {
-		out.Ref = *o.Ref
-	}
-	return out
 }

@@ -44,10 +44,10 @@ type SkillRollInput struct {
 	// Roller rolls the d20. REQUIRED, never defaulted (ErrNoRoller).
 	Roller dice.Roller
 
-	// Game is the game's statuses, as [CheckInput.Game]: with it and no
-	// condition held the roll is on the statuses path, where what the
-	// roller holds (a Bless another member keeps up) is heard; otherwise it
-	// runs legacy and held statuses are carried untouched.
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]), and so is a participant holding a condition
+	// blob ([ErrLegacyHeld]).
 	Game *status.Game
 
 	// Places are the standing places' held statuses, as the host saves them

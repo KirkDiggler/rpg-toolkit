@@ -47,9 +47,10 @@ type EquipInput struct {
 	// answer and the session's to ask; this entry is told.
 	Fight *Turn
 
-	// Game is the game the participants' held statuses are loaded from,
-	// built by the host's session. Nil, or a participant holding a condition,
-	// loads none and the call runs legacy ([callOnStatuses]).
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]), and so is a participant holding a condition
+	// blob ([ErrLegacyHeld]).
 	Game *status.Game
 }
 

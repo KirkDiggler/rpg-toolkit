@@ -28,9 +28,10 @@ type LongRestInput struct {
 	// attaches it on its own transient interaction surface.
 	Character *character.Data
 
-	// Game is the game's statuses, built by the host's session. With it and
-	// no condition held, the call is on the statuses path ([callOnStatuses]);
-	// otherwise it runs legacy and held statuses are carried untouched.
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]), and so is a participant holding a condition
+	// blob ([ErrLegacyHeld]).
 	Game *status.Game
 
 	// Places are the standing places' held statuses, as the host saves them
@@ -135,19 +136,6 @@ func longRestOn(
 		return nil, fmt.Errorf("%w: %q attached but is not in the cast", ErrBadParticipant, one.ID())
 	}
 
-	ends, err := collectConcentrationEnds(ctx, surf)
-	if err != nil {
-		return nil, err
-	}
-	removals, err := collectRemovals(ctx, surf, cast, one.ID())
-	if err != nil {
-		return nil, err
-	}
-	ownerAddresses, err := restConcentrationOwners(cast, one.ID())
-	if err != nil {
-		return nil, err
-	}
-
 	result, err := ch.LongRest(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("resolution: long rest %q: %w", one.ID(), err)
@@ -164,16 +152,7 @@ func longRestOn(
 		return nil, fmt.Errorf("resolution: long rest %q: %w", one.ID(), err)
 	}
 
-	breaks, err := breaksFrom(ends.facts, nil)
-	if err != nil {
-		return nil, err
-	}
-	_, statusBreaks, err := cast.courier.concentrationRecord()
-	if err != nil {
-		return nil, err
-	}
-	breaks = append(breaks, statusBreaks...)
-	ended, err := removals.endedOutside(ends.facts, ownerAddresses)
+	_, breaks, err := cast.courier.concentrationRecord()
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +161,7 @@ func longRestOn(
 		Result:              *result,
 		DirtyMonsters:       dirtyMonsters(cast),
 		ConcentrationBreaks: breaks,
-		Ended:               append(ended, cast.courier.endedResults()...),
+		Ended:               append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
 	}
 	dirty, err := dirtyCharacters(cast)
 	if err != nil {

@@ -176,7 +176,7 @@ func (s *CheckPoseTestSuite) TestResumeCheckRefusesAnyOtherMachine() {
 	s.Require().NoError(err)
 	h, err := readFrozen(posed.Posed.Frozen)
 	s.Require().NoError(err)
-	foreign, err := writeFrozen(machinePostRoll, PauseCheckRoll, h.State)
+	foreign, err := writeFrozen("strike.post_roll", PauseCheckRoll, h.State)
 	s.Require().NoError(err)
 	pause := *posed.Posed
 	pause.Frozen = foreign

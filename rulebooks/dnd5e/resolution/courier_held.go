@@ -12,7 +12,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -22,12 +21,9 @@ import (
 // paused ([dirtyCharacters]). A call that fails returns no sheets, so what
 // the courier changed is dropped with it.
 //
-// It also holds the one rule that picks a call's path until the flip (M5,
-// R13) ([callOnStatuses]): the statuses path when the call is given a game
-// and no participant holds a condition; otherwise the legacy path, on which
-// held statuses are a shadow, carried untouched and never read. Nothing is
-// refused for being mixed until R13, when [ErrNoGame], [ErrLegacyHeld] and
-// [ErrStatusesUnheard] return as hard refusals.
+// It also holds the one rule every call meets ([callOnStatuses]): the call
+// is given its game ([ErrNoGame]) and no participant holds a condition blob
+// ([ErrLegacyHeld]).
 
 // courier holds the statuses one call works on, keyed by participant id
 // (only participants that hold statuses have an entry), and carries what
@@ -89,34 +85,13 @@ type courier struct {
 	places placeHolders
 }
 
-// OnStatuses is the interim rule that picks a call's path, as a host can
-// ask it before building an input: the statuses path if and only if the
-// call is given a game and no participant's sheet holds a condition. Every
-// door and entry reads it ([callOnStatuses]); a host that must know the
-// path ahead (to say who chooses, or which record to expect) calls it with
-// the sheets and the game it will hand in, so the two never drift.
+// callOnStatuses is the one rule every door and entry reads: a call is
+// given its game, and no participant holds a condition blob. It reports
+// false only for a nil cast, which has nothing to load.
 //
-// It goes away at the final deletion of the legacy path (courier plan
-// R13), when every call is on the statuses path.
-func OnStatuses(game *status.Game, sheets []Participant) bool {
-	if game == nil {
-		return false
-	}
-	for _, p := range sheets {
-		if p.Character != nil && len(p.Character.Conditions) > 0 {
-			return false
-		}
-		if p.Monster != nil && len(p.Monster.Conditions) > 0 {
-			return false
-		}
-	}
-	return true
-}
-
-// callOnStatuses is [OnStatuses] over cast's attached sheets, as they
-// loaded: the one rule every door and entry reads.
-//
-// Errors: a sheet whose conditions cannot be read.
+// Errors: [ErrNoGame] with no game; [ErrLegacyHeld] naming the first
+// participant holding a blob and its ref; a sheet whose conditions cannot
+// be read.
 func callOnStatuses(cast *Participants, game *status.Game) (bool, error) {
 	if cast == nil {
 		return false, nil
@@ -133,15 +108,7 @@ func callOnStatuses(cast *Participants, game *status.Game) (bool, error) {
 			return false, fmt.Errorf("%w: %q holds %s", ErrLegacyHeld, id, blobRef(blobs[0]))
 		}
 	}
-	sheets := make([]Participant, 0, len(cast.order))
-	for _, id := range cast.order {
-		blobs, err := conditionBlobs(cast, id)
-		if err != nil {
-			return false, err
-		}
-		sheets = append(sheets, Participant{Character: &character.Data{ID: id, Conditions: blobs}})
-	}
-	return OnStatuses(game, sheets), nil
+	return true, nil
 }
 
 // useRoller makes r the dice of everything the courier throws from here

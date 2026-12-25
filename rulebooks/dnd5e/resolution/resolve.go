@@ -175,11 +175,10 @@ type Input struct {
 	encounter.Capabilities
 
 	// Game is the game's statuses, built by the host's session from the
-	// rulebook's and the site's. With it and no participant holding a
-	// condition the call is on the statuses path ([callOnStatuses]): each
-	// held status is loaded from it, worked on as a copy, and written back to
-	// its sheet only when the call succeeds or pauses. Otherwise the call runs
-	// legacy and held statuses are carried untouched.
+	// rulebook's and the site's. Each held status is loaded from it, worked
+	// on as a copy, and written back to its sheet only when the call succeeds
+	// or pauses. REQUIRED: a call with none is refused ([ErrNoGame]), and so
+	// is a participant holding a condition blob ([ErrLegacyHeld]).
 	Game *status.Game
 }
 
@@ -425,10 +424,6 @@ type Participants struct {
 	monsters     map[string]*monster.Monster
 	order        []string
 
-	// heard holds removals recorded from the interaction's bus and the names
-	// they were read by ([endedHere]). Nil until [Resolve] subscribes.
-	heard *endingsHeard
-
 	// saved holds the follow-ups to tell from this call only, collected as
 	// they are rolled rather than from nested or flattened outcomes.
 	saved []SaveToTell
@@ -569,24 +564,16 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		return nil, errors.Join(err, teardown())
 	}
 
-	// Record what the machine ends on the interaction bus, for the same reason
-	// as the collector above: the machine only publishes; the interaction owns the bus.
-	heard, err := hearEndings(ctx, surf.inner, cast)
-	if err != nil {
-		return nil, errors.Join(err, breaks.stop(ctx), teardown())
-	}
-	cast.heard = heard
-
 	// Start is pure preflight and runs before payment. Invalid participant,
 	// delivery, or condition declarations therefore consume nothing.
 	first, startErr := start(ctx, in.Machine, cast)
 	if startErr != nil {
-		return nil, errors.Join(startErr, heard.close(ctx), teardown())
+		return nil, errors.Join(startErr, breaks.stop(ctx), teardown())
 	}
 
 	// Costed casts also validate classification and record same-turn history.
 	if payErr := payForMachine(ctx, in.Cost, in.Budget, in.Machine, cast); payErr != nil {
-		return nil, errors.Join(payErr, heard.close(ctx), teardown())
+		return nil, errors.Join(payErr, breaks.stop(ctx), teardown())
 	}
 
 	outcome, posed, runErr := driveStep(ctx, surf, first, cast)
@@ -622,7 +609,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	}
 
 	// R5: revoke everything granted, whether or not the machine succeeded.
-	tearErr := errors.Join(breaks.stop(ctx), heard.close(ctx), teardown())
+	tearErr := errors.Join(breaks.stop(ctx), teardown())
 
 	if runErr != nil {
 		// The machine's error leads, but a teardown failure on this path is
@@ -640,15 +627,11 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		return nil, placesErr
 	}
 
-	outcome, statusesEnded, err := heard.told(outcome, breaks.facts)
-	if err != nil {
-		return nil, err
-	}
 	saved := cast.saved
-	courierEnded := cast.courier.endedResults()
+	courierEnded := append([]encounter.ActivationResult(nil), cast.courier.endedResults()...)
 	if boundary, ok := outcome.(BoundaryOutcome); ok {
 		boundary.Saved = saved
-		boundary.Ended = append(boundary.Ended, courierEnded...)
+		boundary.Ended = courierEnded
 		outcome, saved, courierEnded = boundary, nil, nil
 	}
 
@@ -724,7 +707,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		Hooks:                   surf.registrations(),
 		ConcentrationChecks:     kept,
 		ConcentrationBreaks:     ended,
-		Ended:                   append(statusesEnded, courierEnded...),
+		Ended:                   courierEnded,
 		Acts:                    cast.courier.statusActs(),
 		Passed:                  cast.courier.passedOffers(),
 		Saved:                   saved,
@@ -1126,9 +1109,10 @@ type attachAllInput struct {
 	// Preflight's doc claimed otherwise and was wrong; see it for the record.
 	Refusals *[]ParticipantRefusal
 
-	// Game is the game the participants' held statuses are loaded from; nil,
-	// or a participant holding a condition, builds no courier and the call
-	// runs legacy ([callOnStatuses]).
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]), and so is a participant holding a condition
+	// blob ([ErrLegacyHeld]).
 	Game *status.Game
 
 	// Places are the standing places, loaded into the courier as holders

@@ -8,18 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -39,9 +32,10 @@ type DepartInput struct {
 	// the hold can be told. They are cloned before they are loaded.
 	Others []Participant
 
-	// Game is the game's statuses, built by the host's session. With it and
-	// no condition held, the call is on the statuses path ([callOnStatuses]);
-	// otherwise it runs legacy and held statuses are carried untouched.
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]), and so is a participant holding a condition
+	// blob ([ErrLegacyHeld]).
 	Game *status.Game
 
 	// Places are the standing places' held statuses, as the host saves them
@@ -150,51 +144,28 @@ func departOn(
 		return nil, fmt.Errorf("%w: %q attached but is not in the cast", ErrBadParticipant, one.ID())
 	}
 
-	ends, err := collectConcentrationEnds(ctx, surf.inner)
-	if err != nil {
+	// The leaver's run ends first, so a status whose lifetime is the run
+	// comes off for its own reason before the holds are released.
+	if err := hearAtEntry(ctx, cast, one.ID(), status.RunEnd); err != nil {
 		return nil, err
 	}
-	removals, err := collectRemovals(ctx, surf.inner, cast, one.ID())
-	if err != nil {
-		return nil, errors.Join(err, ends.stop(ctx))
-	}
-	// The leaver's run ends first, so an effect whose authored lifetime is the
-	// run comes off for its own reason before the holds are read and released.
-	held, releaseErr := endRunThenRead(ctx, surf.inner, one.Character, cast)
-	if releaseErr == nil {
-		releaseErr = release(ctx, surf.inner, one.ID(), held, cast.applications)
-	}
-	if stopErr := errors.Join(ends.stop(ctx), removals.stop(ctx)); stopErr != nil {
-		return nil, errors.Join(releaseErr, stopErr)
-	}
-	if releaseErr != nil {
-		return nil, releaseErr
+	if err := releaseStatuses(ctx, cast, one.ID()); err != nil { // depart_status.go
+		return nil, err
 	}
 
 	left, err := leaver.ToData()
 	if err != nil {
 		return nil, fmt.Errorf("resolution: depart %q: %w", one.ID(), err)
 	}
-	var ownerAddresses []dnd5eEvents.ConditionAddress
-	for _, found := range held {
-		ownerAddresses = append(ownerAddresses, found.owner)
-	}
-	ended, err := removals.endedOutside(ends.facts, ownerAddresses)
+	_, breaks, err := cast.courier.concentrationRecord()
 	if err != nil {
 		return nil, err
 	}
 
-	breaks, err := breaksFrom(ends.facts, nil)
-	if err != nil {
-		return nil, err
+	out = &DepartOutput{
+		Character: left, ConcentrationBreaks: breaks,
+		Ended: append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
 	}
-	_, statusBreaks, err := cast.courier.concentrationRecord()
-	if err != nil {
-		return nil, err
-	}
-	breaks = append(breaks, statusBreaks...)
-
-	out = &DepartOutput{Character: left, Ended: append(ended, cast.courier.endedResults()...), ConcentrationBreaks: breaks}
 	dirty, err := dirtyCharacters(cast)
 	if err != nil {
 		return nil, err
@@ -253,183 +224,4 @@ func cloneMonsterData(in *monster.Data) (*monster.Data, error) {
 		return nil, fmt.Errorf("%w: monster %q: %w", ErrBadParticipant, in.ID, err)
 	}
 	return out, nil
-}
-
-// endRunThenRead tells the run's bus that the leaver's run ended, raises
-// [status.RunEnd] at the leaver's statuses ([hearAtEntry], on the statuses
-// path only: [callOnStatuses]), then reads what holds still tie the leaver to
-// the run.
-//
-// Errors: the bus's; whatever hearing returns.
-func endRunThenRead(ctx context.Context, bus events.EventBus, leaver *character.Data, cast *Participants) ([]heldEffects, error) {
-	if err := dnd5eEvents.RunEndTopic.On(bus).Publish(ctx, dnd5eEvents.RunEndEvent{SubjectID: leaver.ID}); err != nil {
-		return nil, fmt.Errorf("resolution: depart %q: end run: %w", leaver.ID, err)
-	}
-	if err := hearAtEntry(ctx, cast, leaver.ID, status.RunEnd); err != nil {
-		return nil, err
-	}
-	if err := releaseStatuses(ctx, cast, leaver.ID); err != nil { // the statuses half (depart_status.go)
-		return nil, err
-	}
-	return heldOn(leaver, cast)
-}
-
-// heldEffects is a detached protocol view of one application's affected entries.
-type heldEffects struct {
-	owner       dnd5eEvents.ConditionAddress
-	application string
-	name        string
-	live        []dnd5eEvents.ConditionAddress
-	onLeave     []dnd5eEvents.ConditionAddress
-	pending     []string
-	own         bool
-}
-
-// heldOn reads exact current membership, never a condition class or ref-as-role.
-// The interaction binding already validated every live/pending holder.
-func heldOn(leaver *character.Data, cast *Participants) ([]heldEffects, error) {
-	var held []heldEffects
-	named := map[dnd5eEvents.ConditionAddress]bool{}
-	for _, id := range cast.order {
-		for _, condition := range conditionsOf(cast, id) {
-			provider, ok := condition.(interface {
-				LinkedApplicationInfo() conditions.LinkedApplicationInfo
-			})
-			if !ok {
-				continue
-			}
-			info := provider.LinkedApplicationInfo()
-			if info.Role != conditions.LinkedCoordinator {
-				continue
-			}
-			display, err := conditions.DescribeCondition(&conditions.DescribeConditionInput{Condition: condition})
-			if err != nil {
-				return nil, err
-			}
-			found := heldEffects{owner: info.Owner, application: info.ID, name: display.Display.Name, own: id == leaver.ID}
-			for _, member := range info.Members {
-				if slices.Contains(info.LiveMembers, member.Key) {
-					found.live = append(found.live, member.Address)
-					if member.Address.MemberID == leaver.ID {
-						found.onLeave = append(found.onLeave, member.Address)
-						named[member.Address] = true
-					}
-				}
-				if member.Address.MemberID == leaver.ID && slices.Contains(info.PendingMembers, member.Key) {
-					found.pending = append(found.pending, member.Key)
-				}
-			}
-			if found.own || len(found.onLeave) > 0 || len(found.pending) > 0 {
-				held = append(held, found)
-			}
-		}
-	}
-	// Current adopted payloads have no backlink. Preserve their explicit source
-	// check; linked payload integrity was checked by the root binding already.
-	for _, effect := range peekEffects(leaver) {
-		if named[effect.address] || effect.address.SourceID == "" || effect.address.SourceID == leaver.ID {
-			continue
-		}
-		if _, ok := cast.Character(effect.address.SourceID); ok {
-			continue
-		}
-		if _, ok := cast.Monster(effect.address.SourceID); ok {
-			continue
-		}
-		concentration, err := concentrationSpell(effect.sourceRef)
-		if err != nil {
-			return nil, err
-		}
-		if concentration {
-			return nil, fmt.Errorf("%w: %s on %q is held by %q, who was not passed in", ErrBadParticipant, effect.address.ConditionRef, leaver.ID, effect.address.SourceID)
-		}
-	}
-	return held, nil
-}
-
-// release ends a departing maintainer or releases only the departing recipient.
-// Pending entries resolve without an effect rather than remaining dangling links.
-func release(ctx context.Context, bus events.EventBus, leaverID string, held []heldEffects, binding *conditions.ApplicationBinding) error {
-	removals := dnd5eEvents.ConditionRemovedTopic.On(bus)
-	for _, found := range held {
-		if found.own || (len(found.onLeave) > 0 && len(found.onLeave) == len(found.live)) {
-			owner := found.owner
-			if err := removals.Publish(ctx, dnd5eEvents.ConditionRemovedEvent{MemberID: owner.MemberID, ConditionRef: owner.ConditionRef, SourceID: owner.SourceID, ApplicationID: found.application, Reason: DepartedReason}); err != nil {
-				return fmt.Errorf("resolution: depart %q: end %s: %w", leaverID, found.name, err)
-			}
-			continue
-		}
-		for _, key := range found.pending {
-			if binding == nil {
-				return fmt.Errorf("%w: departure requires application binding", ErrBadParticipant)
-			}
-			if _, err := binding.FinalizeRecipient(ctx, &conditions.FinalizeRecipientInput{ApplicationID: found.application, Key: key}); err != nil {
-				return err
-			}
-		}
-		for _, child := range found.onLeave {
-			if err := removals.Publish(ctx, dnd5eEvents.ConditionRemovedEvent{MemberID: child.MemberID, ConditionRef: child.ConditionRef, SourceID: child.SourceID, ApplicationID: found.application, Reason: DepartedReason}); err != nil {
-				return fmt.Errorf("resolution: depart %q: release %s: %w", leaverID, child.ConditionRef, err)
-			}
-		}
-	}
-	return nil
-}
-
-// conditionsOf is a cast member's live conditions, character or monster.
-func conditionsOf(cast *Participants, id string) []dnd5eEvents.ConditionBehavior {
-	if ch, ok := cast.Character(id); ok {
-		return ch.GetConditions()
-	}
-	if m, ok := cast.Monster(id); ok {
-		return m.GetConditions()
-	}
-	return nil
-}
-
-// peekedEffect is a persisted effect's address and the ref of what made it.
-type peekedEffect struct {
-	address   dnd5eEvents.ConditionAddress
-	sourceRef *core.Ref
-}
-
-// peekEffects reads each persisted effect on a record for its address and its
-// source ref (core.Ref reads either persisted form, string or object). A blob
-// that does not carry them is skipped: it names no caster.
-func peekEffects(data *character.Data) []peekedEffect {
-	var out []peekedEffect
-	for _, raw := range data.Conditions {
-		var head struct {
-			Ref       *core.Ref `json:"ref"`
-			SourceID  string    `json:"source_id"`
-			SourceRef *core.Ref `json:"source_ref"`
-		}
-		if json.Unmarshal(raw, &head) != nil || head.Ref == nil {
-			continue
-		}
-		out = append(out, peekedEffect{
-			address: dnd5eEvents.ConditionAddress{
-				MemberID: data.ID, ConditionRef: head.Ref.String(), SourceID: head.SourceID,
-			},
-			sourceRef: head.SourceRef,
-		})
-	}
-	return out
-}
-
-// concentrationSpell reports whether ref names a spell this build casts as a
-// concentration spell. Content declares it; nothing here names a spell.
-func concentrationSpell(ref *core.Ref) (bool, error) {
-	if ref == nil || ref.Module != refs.Module || ref.Type != refs.TypeSpells {
-		return false, nil
-	}
-	definition := spells.CastDefinition(spells.CastDefinitionInput{Spell: ref.ID})
-	if definition == nil || definition.Cast == nil {
-		return false, nil
-	}
-	described, err := effects.DescribeMaintenance(&effects.DescribeMaintenanceInput{Parts: definition.Cast.Maintenance})
-	if err != nil {
-		return false, err
-	}
-	return described.Concentration, nil
 }
