@@ -650,3 +650,9 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   overlap and True Strike stacks, so two casters' copies both stand; the
   six fighting styles ignore a second grant, silently (a grant is not a
   chosen door, so it has no refusal words).
+- **Guidance and Resistance** are refused a second giving ("already
+  guided", "already holding a Resistance die"): the first die and its
+  caster's concentration stay. A cast asks `RefusesGiving` of each of
+  its effects' statuses against that effect's recipient; the statuses
+  in the catalogue that can refuse are guided, resistance and
+  sanctuary_immune.
