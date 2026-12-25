@@ -388,7 +388,7 @@ func (s *CastTwinTestSuite) TestACastPausedAtItsSaveWritesOneHeader() {
 	h, err := readFrozen(out.Posed.Frozen)
 	s.Require().NoError(err)
 	s.Equal(machineCastStatus, h.Machine)
-	s.Equal(PauseStatusOffer, h.Kind)
+	s.Equal(PauseSaveRoll, h.Kind)
 	s.Equal(h.Kind, out.Posed.Kind, "the pause states the header's kind")
 	var f frozenCastStatus
 	s.Require().NoError(decodeState(h, &f))

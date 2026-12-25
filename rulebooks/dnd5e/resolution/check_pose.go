@@ -94,7 +94,7 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 	}
 	// Only a check the statuses path froze ([machineCheckStatus]) resumes:
 	// read and refused before anything attaches.
-	if h.Machine != machineCheckStatus || h.Kind != PauseStatusOffer || in.Pause.Kind != PauseStatusOffer {
+	if h.Machine != machineCheckStatus || !statusPauseKind(h.Kind) || in.Pause.Kind != h.Kind {
 		return nil, fmt.Errorf("%w: %q/%q is not the pause a check poses", ErrBadFrozen, h.Machine, h.Kind)
 	}
 	if err := in.Answer.accepts(in.Pause.Ask.Offer); err != nil {

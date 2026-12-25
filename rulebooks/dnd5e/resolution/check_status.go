@@ -153,7 +153,7 @@ func statusCheckPose(cast *Participants, f *frozenCheckStatus, err error) (*Chec
 		return nil, err
 	}
 	f.Cost, f.Courier = stop.cost, fc
-	raw, err := writeFrozen(machineCheckStatus, PauseStatusOffer, f)
+	raw, err := writeFrozen(machineCheckStatus, stop.kind, f)
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +162,7 @@ func statusCheckPose(cast *Participants, f *frozenCheckStatus, err error) (*Chec
 		return nil, err
 	}
 	out := &CheckOutput{
-		Posed:   &Pause{Kind: PauseStatusOffer, Ask: ask, Cost: stop.cost, Frozen: raw},
+		Posed:   &Pause{Kind: stop.kind, Ask: ask, Cost: stop.cost, Frozen: raw},
 		Applied: f.Applied, Acts: c.statusActs(),
 	}
 	out.DirtyCharacter, out.DirtyCharacters, err = checkDirty(cast, f.CheckerID)

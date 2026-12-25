@@ -466,7 +466,7 @@ func (s *PlacesTestSuite) TestAnOfferOnTheTurnStartSaveIsTakenOrPauses() {
 	out, err = s.run(machine, roller, world, places, party(resistance)...)
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed, "the turn start paused at the offer")
-	s.Equal(PauseStatusOffer, out.Posed.Kind)
+	s.Equal(PauseSaveRoll, out.Posed.Kind)
 	s.Equal(heroID, out.Posed.Ask.Audience)
 	s.Equal(2, out.Posed.Ask.Roll, "the ask shows the save's die")
 	s.Empty(out.Passed)
@@ -497,7 +497,7 @@ func (s *PlacesTestSuite) TestAnOfferOnTheStepsSavePausesAndResumes() {
 	out, err := s.run(s.step(outside, onTheEdge, roller, silentChooser{}), roller, s.placesWorld(outside, area), places, party()...)
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed, "the step paused at the offer")
-	s.Equal(PauseStatusOffer, out.Posed.Kind)
+	s.Equal(PauseSaveRoll, out.Posed.Kind)
 	s.Equal(heroID, out.Posed.Ask.Audience)
 	if moved, ok := out.Outcome.(MovementOutcome); ok {
 		s.Equal(spatial.Position{}, moved.To, "the step has not landed")

@@ -115,7 +115,7 @@ func (s *CheckCourierTestSuite) TestAnOfferNoChooserAnswersPausesTheCheck() {
 	for name, chooser := range map[string]StatusChooser{"silent": silentChooser{}, "none": nil} {
 		s.Run(name, func() {
 			out := s.guidedPause(chooser)
-			s.Equal(PauseStatusOffer, out.Posed.Kind)
+			s.Equal(PauseCheckRoll, out.Posed.Kind)
 			s.Equal(heroID, out.Posed.Ask.Audience)
 			s.Equal(plain.Result.Total, out.Posed.Ask.Total, "asked after the roll, with the total it made")
 			s.Nil(out.Result, "nothing is settled while the offer is open")
@@ -159,7 +159,7 @@ func (s *CheckCourierTestSuite) TestAStaleOrMismatchedCheckResumeIsRefused() {
 
 	wrongKind := &CheckOutput{Posed: &Pause{}}
 	*wrongKind.Posed = *paused.Posed
-	wrongKind.Posed.Kind = PauseCheckRoll
+	wrongKind.Posed.Kind = PausePostRoll
 	_, err = s.answerCheck(wrongKind, Take(""))
 	s.ErrorIs(err, ErrBadFrozen, "a pause whose kind is not its frozen header's")
 

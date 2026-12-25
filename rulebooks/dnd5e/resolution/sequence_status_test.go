@@ -37,7 +37,7 @@ func (s *StrikeCourierTestSuite) TestASequencePausedOnAStatusesSwingResumes() {
 	out, err := s.run(machine, cast()...)
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed, "the first swing paused at the offer")
-	s.Equal(PauseStatusOffer, out.Posed.Kind)
+	s.Equal(PauseBeforeRoll, out.Posed.Kind)
 
 	s.roll(16, 4, 1, 16, 16, 1)
 	resumed, err := Resume(&ResumeInput{Pause: *out.Posed, Answer: Take(""), Roller: s.roller})

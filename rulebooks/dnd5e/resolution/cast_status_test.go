@@ -314,7 +314,7 @@ func (s *CastStatusTestSuite) TestACastsChooserAnswersItsTargetsOffer() {
 	out, err = cast(nil)
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed, "with no chooser the cast pauses at the save's offer")
-	s.Equal(PauseStatusOffer, out.Posed.Kind)
+	s.Equal(PauseSaveRoll, out.Posed.Kind)
 }
 
 // TestResistanceOnACastsSavePausesThenTakesOrDeclines: Bane at a hero
@@ -337,7 +337,7 @@ func (s *CastStatusTestSuite) TestResistanceOnACastsSavePausesThenTakesOrDecline
 		out, err := s.scenes.resolveWith(machine, roller, party()...)
 		s.Require().NoError(err)
 		s.Require().NotNil(out.Posed, "the save's offer pauses the cast")
-		s.Equal(PauseStatusOffer, out.Posed.Kind)
+		s.Equal(PauseSaveRoll, out.Posed.Kind)
 		s.Equal(heroID, out.Posed.Ask.Audience, "the saver is asked")
 		s.Equal(2, out.Posed.Ask.Roll)
 		s.Require().NotNil(out.Posed.Ask.Calculation, "a posed roll shows its arithmetic")
@@ -457,7 +457,7 @@ func (s *CastStatusTestSuite) TestAResumedCastsChooserAnswersTheOffersAfterTheAn
 
 	again := resume(nil)
 	s.Require().NotNil(again.Posed, "with no chooser the ally's offer pauses again")
-	s.Equal(PauseStatusOffer, again.Posed.Kind)
+	s.Equal(PauseSaveRoll, again.Posed.Kind)
 	s.Equal(allyID, again.Posed.Ask.Audience)
 }
 

@@ -71,7 +71,7 @@ func resumeSaveStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 // door's, a test that is not open, or a price that is not the pause's
 // ([ErrBadFrozen]).
 func saveStatusResumed(h frozenHeader, cost *Cost, answer Answer, roller dice.Roller, chooser StatusChooser) (Machine, error) {
-	if h.Machine != machineSaveStatus || h.Kind != PauseStatusOffer {
+	if h.Machine != machineSaveStatus || !statusPauseKind(h.Kind) {
 		return nil, fmt.Errorf("%w: %q/%q is not a frozen save door", ErrBadFrozen, h.Machine, h.Kind)
 	}
 	var f frozenSaveStatus
@@ -195,7 +195,7 @@ func (m *saveMachine) statusPose(c *courier, open *openTest, err error) (Step, e
 	if err != nil {
 		return nil, err
 	}
-	frozen, err := writeFrozen(machineSaveStatus, PauseStatusOffer, frozenSaveStatus{
+	frozen, err := writeFrozen(machineSaveStatus, stop.kind, frozenSaveStatus{
 		SaverID: m.in.SaverID, Ability: m.in.Ability, DC: m.in.DC, Cause: m.in.Cause, D20Source: m.in.D20Source,
 		Open: open, Cost: stop.cost, Courier: f,
 	})
@@ -203,7 +203,7 @@ func (m *saveMachine) statusPose(c *courier, open *openTest, err error) (Step, e
 		return nil, err
 	}
 	ask := askAt(stop.ask, open.Test)
-	return Pause{Kind: PauseStatusOffer, Ask: ask, Cost: stop.cost, Frozen: frozen}, nil
+	return Pause{Kind: stop.kind, Ask: ask, Cost: stop.cost, Frozen: frozen}, nil
 }
 
 // statusParts names the save's participants: the saver, and whoever raised

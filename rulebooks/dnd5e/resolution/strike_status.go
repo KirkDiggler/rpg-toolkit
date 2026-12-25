@@ -656,7 +656,7 @@ func (m *strikeMachine) statusPaused(err error) (Step, error) {
 	if err != nil {
 		return nil, err
 	}
-	frozen, err := writeFrozen(machineStrikeStatus, PauseStatusOffer, frozenStrikeStatus{
+	frozen, err := writeFrozen(machineStrikeStatus, stop.kind, frozenStrikeStatus{
 		AttackerID: m.in.AttackerID, TargetID: m.in.TargetID, Definition: m.in.Definition.Clone(),
 		Opportunity: m.in.Opportunity, Imposed: m.in.Imposed,
 		Phase: st.phase, Other: st.other, Test: st.pending, Blow: st.blow, Primary: st.primary, Save: st.save,
@@ -671,7 +671,7 @@ func (m *strikeMachine) statusPaused(err error) (Step, error) {
 		asked = st.save.Test
 	}
 	ask := askAt(stop.ask, asked)
-	return Pause{Kind: PauseStatusOffer, Ask: ask, Cost: stop.cost, Frozen: frozen}, nil
+	return Pause{Kind: stop.kind, Ask: ask, Cost: stop.cost, Frozen: frozen}, nil
 }
 
 // statusFrame is the frame the blow is dealt under: the attack-roll frame

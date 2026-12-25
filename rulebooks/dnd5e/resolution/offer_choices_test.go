@@ -56,7 +56,7 @@ func stormTypes(o StrikeOutcome) []damage.Type {
 // recordable (the strike's guard ran on the pause).
 func (s *StrikeCourierTestSuite) TestWrathIsOfferedOnceWithTwoChoices() {
 	posed := s.stormPause()
-	s.Equal(PauseStatusOffer, posed.Kind)
+	s.Equal(PausePostHit, posed.Kind)
 	s.Equal(allyID, posed.Ask.Audience)
 	s.Equal(*status.RefOf("wrath_of_the_storm"), posed.Ask.Offer.Ref)
 	var ids []string

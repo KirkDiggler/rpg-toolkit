@@ -175,7 +175,7 @@ func (s *CastStatusTestSuite) TestAnOfferOnACastsDamagePausesAndResumes() {
 	out, err := s.castIn(spells.TollTheDead, "", []string{heroID}, "", roller, party...)
 	s.Require().NoError(err, "a cast is never refused because an offer met its damage")
 	s.Require().NotNil(out.Posed, "the hurt's offer pauses the cast")
-	s.Equal(PauseStatusOffer, out.Posed.Kind)
+	s.Equal(PausePostHit, out.Posed.Kind)
 	s.Equal(heroID, out.Posed.Ask.Audience)
 	s.Equal(*status.RefOf("flinch"), out.Posed.Ask.Offer.Ref)
 	s.Empty(out.Passed)

@@ -228,7 +228,7 @@ func (s *SaveCourierTestSuite) TestAnOfferNoChooserAnswersPausesTheSave() {
 	for name, chooser := range map[string]StatusChooser{"silent": silentChooser{}, "none": nil} {
 		s.Run(name, func() {
 			out := s.pausedSave(chooser)
-			s.Equal(PauseStatusOffer, out.Posed.Kind)
+			s.Equal(PauseSaveRoll, out.Posed.Kind)
 			s.Equal(heroID, out.Posed.Ask.Audience)
 			s.Equal(plain.Total, out.Posed.Ask.Total, "the ask carries the total the die made")
 			s.Equal(8, out.Posed.Ask.Roll)
@@ -273,7 +273,7 @@ func (s *SaveCourierTestSuite) TestAStaleOrMismatchedSaveResumeIsRefused() {
 	s.ErrorIs(err, ErrStalePause)
 
 	wrongKind := *paused.Posed
-	wrongKind.Kind = PauseSaveRoll
+	wrongKind.Kind = PauseCheckRoll
 	_, err = Resume(&ResumeInput{Pause: wrongKind, Answer: Take(""), Roller: &d20Script{other: 2}})
 	s.ErrorIs(err, ErrBadFrozen, "a pause whose kind is not its frozen header's")
 

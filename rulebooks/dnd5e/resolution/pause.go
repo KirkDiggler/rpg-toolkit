@@ -10,7 +10,9 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // PauseVersion is written into every frozen header and checked on every
@@ -373,4 +375,40 @@ func samePrice(frozen, stated *Cost) error {
 		return fmt.Errorf("%w: the pause states a price the machine did not freeze", ErrBadFrozen)
 	}
 	return nil
+}
+
+// pauseKindOf is the moment a status's offer made on e is put at: before
+// an attack's d20 ([PauseBeforeRoll]: the attack declared, attacked, seen
+// by a third creature); on a d20 kept ([PausePostRoll] for an attack,
+// [PauseCheckRoll] for a check, [PauseSaveRoll] for a save); after a hit
+// ([PausePostHit]: the hit, its damage, the hurt, the drop to zero); and
+// otherwise a plain [PauseStatusOffer] (a turn's edge, a cast, a place).
+// The offer itself is the pause's Ask.
+func pauseKindOf(e generic.Event) PauseKind {
+	switch e.Subject {
+	case status.DeclaresAttack, status.Attack, status.Attacked, status.OtherAttacked, status.AttackProceeds:
+		return PauseBeforeRoll
+	case status.Hit, status.Damage, status.Damaged, status.Hurt, status.DroppedToZero:
+		return PausePostHit
+	case status.Rolled:
+		switch e.Facts[status.FacetRollKind] {
+		case status.RollAttack:
+			return PausePostRoll
+		case status.RollCheck:
+			return PauseCheckRoll
+		case status.RollSave:
+			return PauseSaveRoll
+		}
+	}
+	return PauseStatusOffer
+}
+
+// statusPauseKind is whether kind is one a status's offer pauses at
+// ([pauseKindOf]): a door refuses any other as not its own.
+func statusPauseKind(kind PauseKind) bool {
+	switch kind {
+	case PauseBeforeRoll, PausePostRoll, PausePostHit, PauseCheckRoll, PauseSaveRoll, PauseStatusOffer:
+		return true
+	}
+	return false
 }

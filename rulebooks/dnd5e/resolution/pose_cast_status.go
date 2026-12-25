@@ -188,11 +188,11 @@ func (m *castMachine) statusPose(err error, phase castPhase, hearer string, inde
 		state.Hurt, state.Deliver, state.NoEffect = &result, dropped.deliver, dropped.noEffect
 		state.Landing, state.HP, state.Described = dropped.landing, dropped.hp, dropped.described
 	}
-	frozen, err := writeFrozen(machineCastStatus, PauseStatusOffer, state)
+	frozen, err := writeFrozen(machineCastStatus, stop.kind, state)
 	if err != nil {
 		return nil, err
 	}
-	return Pause{Kind: PauseStatusOffer, Ask: ask, Cost: stop.cost, Frozen: frozen}, nil
+	return Pause{Kind: stop.kind, Ask: ask, Cost: stop.cost, Frozen: frozen}, nil
 }
 
 // statusPoseStrike turns target index's strike's own pause into the cast's,

@@ -37,7 +37,7 @@ func (s *MoveStatusTestSuite) TestASeatedPlayersOfferInsideAnOpportunityAttackPa
 	out, err := s.run(s.flaredStep(&facesRoller{}, silentChooser{}), cast()...)
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed, "the step paused inside the swing")
-	s.Equal(PauseStatusOffer, out.Posed.Kind)
+	s.Equal(PauseBeforeRoll, out.Posed.Kind)
 	s.Equal(heroID, out.Posed.Ask.Audience)
 	if moved, ok := out.Outcome.(MovementOutcome); ok {
 		s.Equal(spatial.Position{}, moved.To, "the step has not landed")

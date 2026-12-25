@@ -414,7 +414,7 @@ func (s *StrikeCourierTestSuite) TestAnOfferWithNoChooserPausesTheStrikeAndTheAn
 	out, err := s.run(NewStrike(in), cast()...)
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed, "the strike paused at the offer")
-	s.Equal(PauseStatusOffer, out.Posed.Kind)
+	s.Equal(PauseBeforeRoll, out.Posed.Kind)
 	s.Equal(allyID, out.Posed.Ask.Audience)
 	posed := *out.Posed
 

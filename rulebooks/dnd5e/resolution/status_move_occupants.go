@@ -212,7 +212,7 @@ func (st *statusMove) freezeCrossing(paused *courierPaused) (Step, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := writeFrozen(machineMovementOccupant, PauseStatusOffer, frozenMovementOccupant{
+	raw, err := writeFrozen(machineMovementOccupant, paused.kind, frozenMovementOccupant{
 		Mover: string(m.in.Mover), MoverKind: m.in.MoverKind, From: m.in.From, To: m.in.To,
 		Forced: st.forced, Prevented: st.prevented,
 		Crossings: st.crossings, Crossed: st.crossed, Cost: paused.cost, Courier: f,
@@ -226,7 +226,7 @@ func (st *statusMove) freezeCrossing(paused *courierPaused) (Step, error) {
 	if len(settled.Reactions) > 0 {
 		told = settled
 	}
-	return Pause{Kind: PauseStatusOffer, Ask: paused.ask, Cost: paused.cost, Frozen: raw, settled: told}, nil
+	return Pause{Kind: paused.kind, Ask: paused.ask, Cost: paused.cost, Frozen: raw, settled: told}, nil
 }
 
 // resumeMovementOccupant answers an offer an occupant event gave. The

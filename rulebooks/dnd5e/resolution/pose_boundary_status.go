@@ -68,7 +68,7 @@ func (m *boundaryMachine) pose(err error) (Step, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := writeFrozen(machineBoundaryStatus, PauseStatusOffer, frozenBoundary{
+	raw, err := writeFrozen(machineBoundaryStatus, p.stop.kind, frozenBoundary{
 		Crossed: m.crossed, Lapses: m.lapses, CombatTurns: m.combatTurns, At: p.at, Cost: p.stop.cost, Courier: f,
 	})
 	if err != nil {
@@ -77,7 +77,7 @@ func (m *boundaryMachine) pose(err error) (Step, error) {
 	settled := BoundaryOutcome{
 		Announced: min(p.at.Crossing+1, len(m.crossed)) - m.announced,
 	}
-	return Pause{Kind: PauseStatusOffer, Ask: p.stop.ask, Cost: p.stop.cost, Frozen: raw, settled: settled}, nil
+	return Pause{Kind: p.stop.kind, Ask: p.stop.ask, Cost: p.stop.cost, Frozen: raw, settled: settled}, nil
 }
 
 // resumeBoundaryStatus rebuilds a boundary frozen at a status's offer. The

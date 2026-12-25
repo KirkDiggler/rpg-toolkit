@@ -168,6 +168,8 @@ func (c *courier) passedOffers() []PassedOffer {
 // offers is what is put to the chooser: one offer, or a status's sibling
 // offers posed as one ask whose choices they are ([courier.offerStep]).
 type courierPaused struct {
+	// kind is the moment the offer is made at ([pauseKindOf]).
+	kind    PauseKind
 	offers  []status.Offer
 	by      heldSource
 	chooser string
@@ -273,7 +275,7 @@ func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, 
 			c.passed = append(c.passed, PassedOffer{Holder: s.Holder, Status: s.Status, Ask: ask, Why: PassedCannotPause})
 			continue
 		}
-		return nil, &courierPaused{offers: payable, by: s.source(), chooser: chooser, ask: ask, cost: cost}
+		return nil, &courierPaused{kind: pauseKindOf(at.Event), offers: payable, by: s.source(), chooser: chooser, ask: ask, cost: cost}
 	}
 	return out, nil
 }

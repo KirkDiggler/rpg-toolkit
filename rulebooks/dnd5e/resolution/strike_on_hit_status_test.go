@@ -133,7 +133,7 @@ func (s *StrikeCourierTestSuite) TestAnOnHitSavePausesAtAnOfferAndTheResumeGives
 	out, err := s.run(NewStrike(in), s.three(nil, resistance, nil)...)
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed, "Resistance is offered on the save and nobody answers")
-	s.Equal(PauseStatusOffer, out.Posed.Kind)
+	s.Equal(PauseSaveRoll, out.Posed.Kind)
 	s.Equal(allyID, out.Posed.Ask.Audience)
 	s.Equal(2, out.Posed.Ask.Roll, "the ask is the save's die")
 	s.Require().NotNil(out.Posed.Ask.Calculation)
