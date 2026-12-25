@@ -91,10 +91,6 @@ func NewSave(in *SaveInput) Machine {
 type saveMachine struct {
 	in *SaveInput
 
-	// resume is the answer to a pose this machine already made, or nil for a
-	// fresh save. See [NewSaveResumed].
-	resume *saveResume
-
 	// status is the answer to a pause this save made on the statuses path,
 	// or nil ([machineSaveStatus]).
 	status *saveStatusResume

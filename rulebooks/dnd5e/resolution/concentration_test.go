@@ -79,14 +79,6 @@ func trueStrikeAddress(casterID string) dnd5eEvents.ConditionAddress {
 	}
 }
 
-func concentratingAddress(casterID string) dnd5eEvents.ConditionAddress {
-	return dnd5eEvents.ConditionAddress{
-		MemberID:     casterID,
-		ConditionRef: refs.Conditions.LinkedEffects().String(),
-		SourceID:     fixtureApplicationID(casterID),
-	}
-}
-
 // holding builds the two blobs a caster mid-True-Strike carries: the hold, and
 // the child it owns.
 func (s *ConcentrationTestSuite) holding(casterID, targetID string) []json.RawMessage {
@@ -154,13 +146,6 @@ func (s *ConcentrationTestSuite) strike(
 			Actors:        Actors,
 		},
 	}, newSurface(bus))
-}
-
-func (s *ConcentrationTestSuite) struck(out *Output) StrikeOutcome {
-	outcome, ok := out.Outcome.(StrikeOutcome)
-	s.Require().True(ok, "a strike produces a StrikeOutcome")
-
-	return outcome
 }
 
 // concentrating and trueStrike are the hold and its child, by stored ref.

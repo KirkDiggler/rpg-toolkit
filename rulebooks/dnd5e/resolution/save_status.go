@@ -96,13 +96,9 @@ func saveStatusResumed(h frozenHeader, cost *Cost, answer Answer, roller dice.Ro
 // statusStart is Start on the statuses path: the save's preflight, then the
 // step that throws it.
 //
-// Errors: a pause the old path posed ([ErrBadFrozen]); a saver not in the
-// cast ([ErrNoSaver]); no roller ([ErrNoRoller]); no d20 source
-// ([ErrBadAction]).
+// Errors: a saver not in the cast ([ErrNoSaver]); no roller
+// ([ErrNoRoller]); no d20 source ([ErrBadAction]).
 func (m *saveMachine) statusStart(cast *Participants) (Step, error) {
-	if m.resume != nil {
-		return nil, fmt.Errorf("%w: a pause the old save posed does not resume on the statuses path", ErrBadFrozen)
-	}
 	if m.status != nil {
 		return Gather{name: "saving throw, resumed", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
 			return m.statusResume(ctx, cast)

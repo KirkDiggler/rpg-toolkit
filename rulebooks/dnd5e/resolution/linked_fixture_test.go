@@ -80,22 +80,3 @@ func fixtureHold(t *testing.T, in holdFixtureInput) *conditions.LinkedCondition 
 	require.NoError(t, err)
 	return loaded.(*conditions.LinkedCondition)
 }
-
-type namedFixtureInput struct {
-	Ref            *core.Ref
-	Member, Source string
-	Origin         *core.Ref
-}
-
-func fixtureNamed(t *testing.T, in namedFixtureInput) *conditions.LinkedCondition {
-	t.Helper()
-	owner := dndevents.ConditionAddress{MemberID: in.Source, ConditionRef: refs.Conditions.LinkedEffects().String(), SourceID: fixtureApplicationID(in.Source)}
-	address := dndevents.ConditionAddress{MemberID: in.Member, ConditionRef: in.Ref.String(), SourceID: in.Source}
-	display, ok := conditions.DisplayFor(*in.Ref)
-	require.True(t, ok)
-	config, err := json.Marshal(conditions.LinkedConditionConfig{ApplicationID: fixtureApplicationID(in.Source), Role: conditions.LinkedRecipient, AddressSourceID: in.Source, Bindings: &conditions.LinkedBindings{Name: display.Name, Owner: &owner, MemberKey: fixtureMemberKey(address)}})
-	require.NoError(t, err)
-	created, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{Ref: in.Ref.String(), MemberID: in.Member, Origin: &dndevents.ConditionOrigin{Ref: *in.Origin, EntityID: in.Source}, Config: config})
-	require.NoError(t, err)
-	return created.Condition.(*conditions.LinkedCondition)
-}

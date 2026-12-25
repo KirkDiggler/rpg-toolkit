@@ -238,10 +238,6 @@ type GiveStatusOutcome struct {
 	// the others marked [WhenGivenDone.ForCaller]. Empty when AlreadyHeld unless
 	// StartedOver, and when the status has none.
 	WhenGiven []WhenGivenDone
-
-	// restartedBy distinguishes the mechanics of remaking a giving from an
-	// ending that should be reported to the host.
-	restartedBy string
 }
 
 func (GiveStatusOutcome) isOutcome() {}

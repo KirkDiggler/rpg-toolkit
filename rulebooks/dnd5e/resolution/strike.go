@@ -613,20 +613,3 @@ func flattenDice(groups [][]int) []int {
 
 	return dice
 }
-
-// requestContest builds the Request step for a contested rider, typed so the
-// requester resumes with a ContestOutcome.
-func requestContest(in *ContestInput, next func(context.Context, ContestOutcome) (Step, error)) Request {
-	return Request{
-		name:    "contest",
-		machine: NewContest(in),
-		next: func(ctx context.Context, out Outcome) (Step, error) {
-			contest, ok := out.(ContestOutcome)
-			if !ok {
-				return nil, fmt.Errorf("%w: contest produced %T", ErrBadStep, out)
-			}
-
-			return next(ctx, contest)
-		},
-	}
-}

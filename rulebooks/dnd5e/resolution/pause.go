@@ -214,7 +214,6 @@ type frozenHeader struct {
 // site and read back by exactly one resumer.
 const (
 	machineSequence = "sequence"
-	machineSave     = "save"
 )
 
 // writeFrozen writes state behind the one header.

@@ -10,8 +10,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
 // wellFedLibrary is a status an author wrote: it lasts until the holder's run
@@ -52,24 +50,6 @@ func (s *GiveStatusTestSuite) fixtures() *ContestDamageTestSuite {
 	fixtures.ctx = s.ctx
 
 	return fixtures
-}
-
-func (s *GiveStatusTestSuite) interaction(fixtures *ContestDamageTestSuite, participants ...Participant) *Input {
-	return &Input{Game: rulebookGame(),
-		World:        fixtures.world(),
-		Participants: participants,
-		Capabilities: encounter.Capabilities{
-			Initiative:    orderAsGiven{},
-			Driver:        passDriver{},
-			Participation: everyoneParticipates{},
-			Sight:         everyoneSeesTheWholeMap{},
-			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
-			Sheets:        noSheetsAsked{},
-			Roller:        dice.NewRoller(),
-			Actors:        Actors,
-		},
-	}
 }
 
 func cookRef() core.Ref { return core.Ref{Module: "site", Type: "statuses", ID: "well-fed"} }
