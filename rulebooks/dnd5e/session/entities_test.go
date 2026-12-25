@@ -5,7 +5,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -267,47 +266,6 @@ func (s *EntitiesTestSuite) TestARepositoryReportingSuccessWithNoDataIsRejected(
 	s.Require().Error(err)
 	s.ErrorIs(err, session.ErrBadRepository)
 	s.NotErrorIs(err, session.ErrNoCharacter, "broken is not the same as absent")
-}
-
-// TestARejoinPastACorruptConditionIsRefused pins that a NON-FIRST Join is as
-// strict as a first one.
-//
-// First admission is strict because it writes the rested sheet. A rejoin
-// performs no rest and no character save, and it used to project leniently —
-// dropping a condition it could not parse — on the premise that nothing wrote
-// back. That premise is gone: Join copies the projected AC and facts onto the
-// member, so the projection now refuses (rpg-toolkit#1968), and the record is
-// left exactly as the host stored it.
-func (s *EntitiesTestSuite) TestARejoinPastACorruptConditionIsRefused() {
-	clean := dwarfCharacter("corrupt-one")
-	s.characters.byID[clean.ID] = clean
-	_, err := s.mgr.Join(context.Background(), &session.JoinInput{
-		Session: "sess", Member: "corrupt-one", Position: hexCell(3, 2),
-	})
-	s.Require().NoError(err)
-	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime,
-		Session: "sess", Member: "corrupt-one",
-	})
-	s.Require().NoError(err)
-
-	corrupt := dwarfCharacter("corrupt-one")
-	corrupt.Conditions = []json.RawMessage{json.RawMessage(`{"ref":"nonsense","x":`)}
-	s.characters.byID[corrupt.ID] = corrupt
-	beforeSaves := s.characters.saves
-
-	out, err := s.mgr.Join(context.Background(), &session.JoinInput{
-		Session: "sess", Member: "corrupt-one", Position: hexCell(3, 2),
-	})
-
-	s.Require().ErrorIs(err, session.ErrBadCharacter, "a rejoin refuses what a first Join refuses")
-	s.Contains(err.Error(), `"ref":"nonsense"`, "and names the condition it could not read")
-	s.Nil(out)
-	s.Equal(beforeSaves, s.characters.saves, "a refused rejoin writes no sheet")
-	// The blob is not valid JSON, so the record cannot be marshalled to
-	// compare; the store still holding the very record seeded, with its bytes,
-	// is the same claim.
-	s.Same(corrupt, s.characters.byID[corrupt.ID], "the stored record is untouched")
-	s.Equal(`{"ref":"nonsense","x":`, string(s.characters.byID[corrupt.ID].Conditions[0]))
 }
 
 // nilDataCharacters violates the repository contract by reporting success with

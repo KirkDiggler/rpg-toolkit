@@ -5,7 +5,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 	"testing"
 
@@ -239,12 +238,9 @@ func (s *RestSuite) TestTheRestBeatTellsWhatItRefilledAndWhatItEnded() {
 	bob.Resources[resources.SecondWind] = character.RecoverableResourceData{
 		Current: 0, Maximum: 1, ResetType: coreResources.ResetShortRest,
 	}
-	holding := fixtureHold(s.T(), holdFixtureInput{Member: "bob", Source: refs.Spells.FogCloud().String(), Name: "Fog Cloud", Turns: 10})
-	held, err := holding.ToJSON()
-	s.Require().NoError(err)
-	dodging, err := newDodging("bob").ToJSON()
-	s.Require().NoError(err)
-	bob.Conditions = []json.RawMessage{held, dodging}
+	// Concentrating on Fog Cloud and dodging, as statuses.
+	bob.Statuses = append(bob.Statuses, fogConcentration()...)
+	bob.Statuses = append(bob.Statuses, dodgingStatus("bob"))
 	s.start(freeRoamDuelWorld(), armedFighter("alice"), bob)
 
 	out, err := s.mgr.Rest(context.Background(), &session.RestInput{
@@ -265,7 +261,7 @@ func (s *RestSuite) TestTheRestBeatTellsWhatItRefilledAndWhatItEnded() {
 		endedRefs = append(endedRefs, removed.Ref)
 		s.Equal("bob", removed.Target)
 	}
-	s.Contains(endedRefs, refs.Conditions.Dodging().String(), "the rest took dodging off bob")
+	s.Contains(endedRefs, status.RefOf(refs.Conditions.Dodging().ID).String(), "the rest took dodging off bob")
 }
 
 // TestARefusedSecondResterLeavesTheFirstUnwritten: every rester resolves

@@ -13,7 +13,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
@@ -38,8 +37,9 @@ import (
 //
 // That negative remains load-bearing. A non-first Join must not save over a
 // record it could not read whole, and it no longer reads one leniently: the
-// projection refuses a condition it cannot load (rpg-toolkit#1968), so a
-// rejoin past one is refused and the store keeps every byte.
+// projection refuses a status it cannot load (rpg-toolkit#1968), so a
+// rejoin past one is refused and the store keeps every byte
+// (TestARejoinPastAnUnloadableStatusRefusesAndWritesNothing).
 type ConditionsTestSuite struct {
 	suite.Suite
 
@@ -47,34 +47,25 @@ type ConditionsTestSuite struct {
 	encounters *fakeEncounters
 	characters *fakeCharacters
 	mgr        *session.Manager
-	// live is whether the suite's manager has statuses live.
-	live bool
 }
 
 func TestConditionsSuite(t *testing.T) {
 	suite.Run(t, new(ConditionsTestSuite))
 }
 
-func (s *ConditionsTestSuite) SetupTest() { s.launch(true) }
+func (s *ConditionsTestSuite) SetupTest() { s.launch() }
 
-// launch hosts the ambush, with statuses live or not
-// ([session.Config.StatusesLive]). Live, every sheet holds its statuses and
-// alice rages as a raging status; not live (a test of the legacy shape
-// itself), alice rages as the raging condition.
-func (s *ConditionsTestSuite) launch(live bool) {
-	s.live = live
+// launch hosts the ambush, every sheet holding its statuses and alice
+// raging as a raging status.
+func (s *ConditionsTestSuite) launch() {
 	s.sessions = newFakeSessions()
 	s.encounters = newFakeEncounters()
-	s.characters = newFakeCharacters(ragingDwarf("alice"), dwarfCharacter("bob"))
+	s.characters = newFakeCharacters(dwarfCharacter("alice"), dwarfCharacter("bob"))
 	s.mgr = s.managerOverStores(s.sessions, s.encounters, s.characters)
 
 	launchScene(s.T(), s.mgr, ambushWorld())
 	// The launch long-rests every party sheet, and a long rest ends a rage:
 	// alice is put back mid-rage after it, as the suite's subject needs.
-	if !live {
-		s.characters.byID["alice"] = withFreeStatuses(ragingDwarf("alice"))
-		return
-	}
 	s.characters.byID["alice"] = withFreeStatuses(ragingDwarfOnStatuses("alice"))
 	lookAgainOnStatuses(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	s.Require().True(heldOf(s.T(), s.mgr, "sess", "alice").Statuses, "precondition: alice is read from her statuses")
@@ -91,36 +82,6 @@ func (s *ConditionsTestSuite) managerOverStores(
 	})
 	s.Require().NoError(err)
 	return mgr
-}
-
-// ragingDwarf is Alice mid-rage, with the durable state a rage actually carries.
-//
-// The fields are deliberately non-zero and non-default: TurnsActive 2 rather
-// than 0, both this-turn flags set. A round-trip that reconstructed a rage from
-// scratch would produce zeroes here and pass any test that only asked "is she
-// still raging".
-func ragingDwarf(id string) *character.Data {
-	data := dwarfCharacter(id)
-	blob, err := ragingForTest(id).ToJSON()
-	if err != nil {
-		panic("building the raging fixture: " + err.Error())
-	}
-	var saved conditions.ComposedData
-	if err := json.Unmarshal(blob, &saved); err != nil {
-		panic(err)
-	}
-	saved.Runtime.State = "raging"
-	saved.Runtime.Bag["saw_turn_end"] = true
-	saved.Runtime.Bag["round_activated"] = 1
-	saved.Runtime.Bag["turns_active"] = 2
-	saved.Runtime.Bag["was_hit_this_turn"] = true
-	saved.Runtime.Bag["did_attack_this_turn"] = true
-	blob, err = json.Marshal(&saved)
-	if err != nil {
-		panic(err)
-	}
-	data.Conditions = []json.RawMessage{blob}
-	return data
 }
 
 // ragingDwarfOnStatuses is Alice mid-rage on statuses: the raging status as
@@ -283,59 +244,4 @@ func (s *ConditionsTestSuite) requeueJSON(from any, into any) {
 	raw, err := json.Marshal(from)
 	s.Require().NoError(err)
 	s.Require().NoError(json.Unmarshal(raw, into))
-}
-
-// TestARejoinPastAnUnreadableConditionRefusesAndLeavesTheStoreWhole is where
-// the non-first no-clobber property earns its keep.
-//
-// A FIRST admission strictly rests and therefore rejects a condition this build
-// cannot parse rather than writing a lossy sheet. A rejoin now refuses the same
-// way: the projection is strict (rpg-toolkit#1968), because Join writes the
-// projected AC and facts onto the member and a lenient read would put numbers
-// from a sheet missing an effect into play. This test establishes a prior
-// admission while the record is clean, exits, then replaces the repository
-// record with an unreadable condition. The rejoin is refused by name, and the
-// unknown blob remains whole in the store.
-//
-// LEGACY SUBJECT: a condition blob this build cannot read is the legacy
-// shape itself, so this runs with statuses off until the flip.
-func (s *ConditionsTestSuite) TestARejoinPastAnUnreadableConditionRefusesAndLeavesTheStoreWhole() {
-	s.launch(false)
-	s.characters.byID["dave"] = dwarfCharacter("dave")
-	_, err := s.mgr.Join(context.Background(), &session.JoinInput{
-		Session: "sess", Member: "dave", Position: spatial.Position{X: 0, Y: 0},
-	})
-	s.Require().NoError(err)
-	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "dave"})
-	s.Require().NoError(err)
-
-	corrupt := ragingDwarf("dave")
-	corrupt.Conditions = append(corrupt.Conditions,
-		json.RawMessage(`{"ref":"homebrew:conditions:hexed","character_id":"dave","stacks":3}`))
-	s.characters.byID["dave"] = corrupt
-	before := s.storedBytes("dave")
-	beforeSaves := s.characters.saves
-
-	out, err := s.mgr.Join(context.Background(), &session.JoinInput{
-		Session: "sess", Member: "dave", Position: spatial.Position{X: 0, Y: 0},
-	})
-	s.Require().ErrorIs(err, session.ErrBadCharacter, "a rejoin refuses what a first Join refuses")
-	s.Contains(err.Error(), "hexed", "and names the condition it could not read")
-	s.Nil(out)
-
-	s.Equal(beforeSaves, s.characters.saves, "a refused rejoin writes no sheet")
-
-	s.Equal(string(before), string(s.storedBytes("dave")),
-		"the condition this build could not read is still in the store")
-
-	var held []json.RawMessage
-	s.Require().NoError(json.Unmarshal(s.storedBytes("dave"), &struct {
-		Conditions *[]json.RawMessage `json:"conditions"`
-	}{Conditions: &held}))
-	stored := make([]string, 0, len(held))
-	for _, raw := range held {
-		stored = append(stored, string(raw))
-	}
-	s.Contains(stored, `{"ref":"homebrew:conditions:hexed","character_id":"dave","stacks":3}`,
-		"the condition this build could not read is still held, byte for byte")
 }

@@ -17,9 +17,14 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// This isolates the real Speak menu from the unrelated Attack and Cast rows
-// of Afford, which separately require the participants' sheets to load.
-func TestSpeakMenuKeepsListenerWhenOnlyTheHoldHintFails(t *testing.T) {
+// TestSpeakToAListenerHoldingAnUnknownStatusIsAsEver: a status the game does
+// not know loads inert (the operator's ruling), so a cook holding one is
+// offered by the Speak menu and answers the line as before. It replaces the
+// test that failed only the hold hint's loader: on statuses the hint, sight
+// and the door read the one sheet load, so no failure reaches the hint
+// alone. This isolates the real Speak menu from the unrelated Attack and
+// Cast rows of Afford.
+func TestSpeakToAListenerHoldingAnUnknownStatusIsAsEver(t *testing.T) {
 	ctx := context.Background()
 	sessions := &strikeSessions{byID: map[string]*SessionData{}}
 	mgr, err := NewManager(&Config{
@@ -59,13 +64,11 @@ func TestSpeakMenuKeepsListenerWhenOnlyTheHoldHintFails(t *testing.T) {
 	stored := sessions.byID["sess"]
 	require.Len(t, stored.NPCs, 1)
 	require.NotEmpty(t, stored.NPCs[0].Statuses, "the hint really reads what the cook holds")
-	// Make only the cook's hold unreadable: a status the world's list does
-	// not hold. Its sheet still loads, so sight and reach answer as before.
+	// A status the world's list does not hold: inert, so nothing changes.
 	stored.NPCs[0].Statuses = append(stored.NPCs[0].Statuses, status.Data{ID: "no-such-status"})
 	require.Equal(t, []targetPreflight{{member: "cook", available: true}}, menuTargets())
 	_, err = mgr.Speak(ctx, line)
-	require.ErrorContains(t, err, `monster "cook"`)
-	require.ErrorIs(t, err, ErrBadNPC, "the real door still reads the hold, and refuses it")
+	require.NoError(t, err, "an inert status refuses nothing")
 }
 
 func TestHeldBareEncounterSentinelsTranslate(t *testing.T) {

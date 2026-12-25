@@ -234,48 +234,56 @@ func (s *JoinLongRestTestSuite) TestExitThenRejoinUsesPersistedEverMembersAndDoe
 	s.Equal(7, s.characters.stored(s.T(), "bob").HitPoints)
 }
 
-// TestADuplicateJoinPastAnUnreadableConditionRefusesAndWritesNothing: the
-// projection is strict (rpg-toolkit#1968), so a current member joining again
-// with a condition this build cannot load is refused by name before the
-// composition is asked — and nothing is rested, saved or attempted.
-//
-// LEGACY SUBJECT: an unreadable condition blob is the legacy shape itself;
-// it stands until the flip.
-func (s *JoinLongRestTestSuite) TestADuplicateJoinPastAnUnreadableConditionRefusesAndWritesNothing() {
-	_, err := s.mgr.Join(s.ctx, &session.JoinInput{
-		Session: "sess", Member: "bob", Position: hexCell(2, 2),
-	})
-	s.Require().NoError(err)
+// TestAJoinPastAnUnloadableStatusRefusesAndWritesNothing: the projection is
+// strict (rpg-toolkit#1968), so a sheet holding a status that cannot load —
+// the rulebook's raging, its giving short of the damage bonus its effect
+// reads — is refused by name at every door a Join has: first admission
+// here, a current member joining again and a rejoin after Exit below. Nothing is
+// rested, saved or attempted, and the stored record keeps every byte. (A
+// status the game does not know is not unloadable: it loads inert, the
+// operator's ruling.) It replaces the legacy tests that refused a condition
+// blob the same way: TestADuplicateJoinPastAnUnreadableConditionRefusesAndWritesNothing,
+// TestARejoinPastAnUnreadableConditionRefusesAndDoesNotRestOrSave,
+// TestMalformedFirstAdmissionWritesNothing,
+// TestARejoinPastAnUnreadableConditionRefusesAndLeavesTheStoreWhole and
+// TestARejoinPastACorruptConditionIsRefused.
+func (s *JoinLongRestTestSuite) TestAJoinPastAnUnloadableStatusRefusesAndWritesNothing() {
+	s.holdUnloadable("carol")
+	s.assertRefusedAndUntouched("carol")
+}
 
-	spent := spentJoinFighter(s.T(), "bob")
-	spent.Conditions = append(spent.Conditions, malformedRage("bob"))
-	s.characters.seed(s.T(), spent)
+// TestADuplicateJoinPastAnUnloadableStatusRefusesAndWritesNothing is
+// [TestAJoinPastAnUnloadableStatusRefusesAndWritesNothing] for a current
+// member joining again: refused by name before the composition is asked.
+func (s *JoinLongRestTestSuite) TestADuplicateJoinPastAnUnloadableStatusRefusesAndWritesNothing() {
+	_, err := s.mgr.Join(s.ctx, &session.JoinInput{Session: "sess", Member: "bob", Position: hexCell(2, 2)})
+	s.Require().NoError(err)
+	s.holdUnloadable("bob")
 	s.assertRefusedAndUntouched("bob")
 }
 
-// TestARejoinPastAnUnreadableConditionRefusesAndDoesNotRestOrSave: the same
-// refusal after Exit. A rejoin used to project leniently because nothing wrote
-// back; Join now writes the projected AC and facts onto the member, so it is
-// as strict as a first admission, and the stored record keeps every byte.
-//
-// LEGACY SUBJECT: an unreadable condition blob is the legacy shape itself;
-// it stands until the flip.
-func (s *JoinLongRestTestSuite) TestARejoinPastAnUnreadableConditionRefusesAndDoesNotRestOrSave() {
-	_, err := s.mgr.Join(s.ctx, &session.JoinInput{
-		Session: "sess", Member: "bob", Position: hexCell(2, 2),
-	})
+// TestARejoinPastAnUnloadableStatusRefusesAndWritesNothing is
+// [TestAJoinPastAnUnloadableStatusRefusesAndWritesNothing] after Exit: Join
+// writes the projected AC and facts onto the member, so a rejoin is as
+// strict as a first admission.
+func (s *JoinLongRestTestSuite) TestARejoinPastAnUnloadableStatusRefusesAndWritesNothing() {
+	_, err := s.mgr.Join(s.ctx, &session.JoinInput{Session: "sess", Member: "bob", Position: hexCell(2, 2)})
 	s.Require().NoError(err)
 	_, err = s.mgr.Exit(s.ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 	s.Require().NoError(err)
-
-	spent := spentJoinFighter(s.T(), "bob")
-	spent.Conditions = append(spent.Conditions, malformedRage("bob"))
-	s.characters.seed(s.T(), spent)
+	s.holdUnloadable("bob")
 	s.assertRefusedAndUntouched("bob")
 }
 
-// assertRefusedAndUntouched joins member again and asserts the refusal names
-// the unreadable Rage blob while no character or world write is attempted and
+// holdUnloadable seeds member's spent sheet holding [unloadableRage].
+func (s *JoinLongRestTestSuite) holdUnloadable(member string) {
+	spent := spentJoinFighter(s.T(), member)
+	spent.Statuses = append(spent.Statuses, unloadableRage(member))
+	s.characters.seed(s.T(), spent)
+}
+
+// assertRefusedAndUntouched joins member and asserts the refusal names the
+// unloadable raging status while no character or world write is attempted and
 // the stored record is byte-for-byte what was seeded.
 func (s *JoinLongRestTestSuite) assertRefusedAndUntouched(member string) {
 	s.T().Helper()
@@ -284,16 +292,18 @@ func (s *JoinLongRestTestSuite) assertRefusedAndUntouched(member string) {
 	beforeSaves := s.characters.saves
 	beforeAttempts := s.characters.saveAttempts
 	beforeEncounterSaves := s.encounters.saves
+	beforeWorld := s.storedWorldJSON()
 
 	out, err := s.mgr.Join(s.ctx, &session.JoinInput{
 		Session: "sess", Member: member, Position: hexCell(3, 2),
 	})
 	s.Require().ErrorIs(err, session.ErrBadCharacter, "the strict projection refuses the record")
-	s.Contains(err.Error(), "raging", "and names the condition it could not load")
+	s.Contains(err.Error(), `"raging"`, "and names the status it could not load")
 	s.Nil(out)
 	s.Equal(beforeSaves, s.characters.saves)
 	s.Equal(beforeAttempts, s.characters.saveAttempts, "a refused Join never attempts a character save")
 	s.Equal(beforeEncounterSaves, s.encounters.saves, "and never writes the world")
+	s.JSONEq(beforeWorld, s.storedWorldJSON(), "the world is as it was")
 
 	after, err := json.Marshal(s.characters.stored(s.T(), member))
 	s.Require().NoError(err)
@@ -316,30 +326,6 @@ func (s *JoinLongRestTestSuite) TestGenuinelyNewLateMemberRests() {
 	s.Contains(out.Saved.Written, "character:carol")
 	s.Equal(beforeSaves+1, s.characters.saves)
 	s.assertCompleteRest(s.characters.stored(s.T(), "carol"))
-}
-
-// TestMalformedFirstAdmissionWritesNothing: a first admission whose sheet
-// holds a condition this build cannot read writes nothing.
-//
-// LEGACY SUBJECT: an unreadable condition blob is the legacy shape itself;
-// it stands until the flip.
-func (s *JoinLongRestTestSuite) TestMalformedFirstAdmissionWritesNothing() {
-	malformed := spentJoinFighter(s.T(), "bob")
-	malformed.Conditions = append(malformed.Conditions, malformedRage("bob"))
-	s.characters.seed(s.T(), malformed)
-	beforeWorld := s.storedWorldJSON()
-	beforeEncounterSaves := s.encounters.saves
-
-	out, err := s.mgr.Join(s.ctx, &session.JoinInput{
-		Session: "sess", Member: "bob", Position: hexCell(2, 2),
-	})
-	s.Require().Error(err)
-	s.ErrorIs(err, session.ErrBadCharacter)
-	s.Nil(out)
-	s.Zero(s.characters.saveAttempts)
-	s.Equal(beforeEncounterSaves, s.encounters.saves)
-	s.JSONEq(beforeWorld, s.storedWorldJSON())
-	s.Equal(7, s.characters.stored(s.T(), "bob").HitPoints)
 }
 
 func (s *JoinLongRestTestSuite) TestBadProjectionLeavesEarlyRestDurableAndReported() {
@@ -626,9 +612,10 @@ func memberDownJoinWorld() scene {
 	}
 }
 
-func malformedRage(id string) json.RawMessage {
-	return json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"raging"},` +
-		`"character_id":"` + id + `","turns_active":"not-a-number"}`)
+// unloadableRage is the rulebook's raging status given without the damage
+// bonus its effect reads: a status the game knows but cannot load.
+func unloadableRage(id string) status.Data {
+	return status.Data{ID: refs.Conditions.Raging().ID, With: map[string]any{status.GiverHole: id}}
 }
 
 func TestJoinLongRestSuite(t *testing.T) {

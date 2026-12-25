@@ -15,10 +15,10 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
-	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 type literalDeathSaveDice struct {
@@ -398,20 +398,17 @@ func TestDeathSaveOutcomesAndContinuations(t *testing.T) {
 }
 
 func TestDeathSaveProjectsSourceQualifiedBaneCalculation(t *testing.T) {
-	// NOT YET LIVE (a finding stopped at the lead): with alice holding Baned
-	// as a status bob gave, the death save carries no Bane component, only
-	// the d20. Its sheets hold the conditions below, which the session reads
-	// in place of statuses, so it stays on conditions until that is ruled.
+	// alice holds Baned as the status bob's Bane gave her, under bob's
+	// concentration on it.
 	f := newDeathSaveFixture(t, 4)
 	f.makeDying(0, 0)
-	baned := fixtureNamed(t, namedFixtureInput{Ref: refs.Conditions.Baned(), Member: "alice", Source: "bob", Origin: refs.Spells.Bane()})
-	raw, err := baned.ToJSON()
-	require.NoError(t, err)
-	f.characters.byID["alice"].Conditions = append(f.characters.byID["alice"].Conditions, raw)
-	owner := fixtureHold(t, holdFixtureInput{Member: "bob", Source: refs.Spells.Bane().String(), Name: "Bane", Turns: 10, Children: []dndevents.ConditionAddress{baned.ConditionAddress()}})
-	held, err := owner.ToJSON()
-	require.NoError(t, err)
-	f.characters.byID["bob"].Conditions = append(f.characters.byID["bob"].Conditions, held)
+	f.characters.byID["alice"].Statuses = append(f.characters.byID["alice"].Statuses,
+		status.Data{ID: "baned", Link: "bane-1", With: map[string]any{status.GiverHole: "bob", status.LinkHole: "bane-1"}})
+	f.characters.byID["bob"].Statuses = append(f.characters.byID["bob"].Statuses,
+		status.Data{ID: status.ConcentratingID, Link: "bane-1", With: map[string]any{
+			status.GiverHole: "bob", status.LinkHole: "bane-1", "ability": "con",
+			status.ConcentratingSpellRef: refs.Spells.Bane().String(), status.ConcentratingSpellName: "Bane",
+		}})
 
 	out, err := f.execute(f.declaration().ID)
 	require.NoError(t, err)
@@ -419,7 +416,7 @@ func TestDeathSaveProjectsSourceQualifiedBaneCalculation(t *testing.T) {
 	require.Len(t, out.Calculation.Components, 2)
 	bane := out.Calculation.Components[1]
 	require.True(t, bane.SubtractDice)
-	require.Equal(t, refs.Spells.Bane().String(), bane.Source.Ref)
+	require.Equal(t, status.RefOf("baned").String(), bane.Source.Ref, "the status is the source, as Blessed is")
 	require.Equal(t, "bob", bane.Source.SourceID)
 	require.NotNil(t, bane.Dice)
 	require.Equal(t, 4, bane.Dice.Subtotal)

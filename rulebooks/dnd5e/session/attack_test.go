@@ -15,7 +15,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
@@ -899,23 +898,15 @@ func competingOffersMonk(s *AttackTestSuite, id string) *character.Data {
 	sheet.WeaponProficiencies = []proficiencies.Weapon{proficiencies.WeaponSimple}
 	sheet.Inventory = []character.InventoryItemData{{Type: shared.EquipmentTypeWeapon, ID: string(weapons.Club), Quantity: 1}}
 	sheet.EquipmentSlots = character.EquipmentSlots{character.SlotMainHand: string(weapons.Club)}
-	shillelagh, err := conditions.NewShillelaghCondition(id, conditions.ShillelaghConfig{
-		Weapons:    []conditions.HeldWeapon{{Slot: string(character.SlotMainHand), ItemID: string(weapons.Club)}},
-		WeaponSlot: string(character.SlotMainHand),
-		Ability:    abilities.WIS,
-	})
-	s.Require().NoError(err)
-	for _, condition := range []interface {
-		ToJSON() (json.RawMessage, error)
-	}{conditions.NewMartialArtsCondition(conditions.MartialArtsInput{MemberID: id}), shillelagh} {
-		blob, blobErr := condition.ToJSON()
-		s.Require().NoError(blobErr)
-		sheet.Conditions = append(sheet.Conditions, blob)
-	}
+	sheet.Statuses = append(sheet.Statuses, status.Data{ID: "martial_arts"},
+		status.Data{ID: "shillelagh", With: map[string]any{
+			"slot": string(character.SlotMainHand), "item": string(weapons.Club), "ability": "wis",
+			status.GiverHole: id,
+		}})
 	return withFreeStatuses(sheet)
 }
 
-// TestCompetingAttackOffersBlockAttackAsUnavailable: two conditions each offer
+// TestCompetingAttackOffersBlockAttackAsUnavailable: two statuses each offer
 // a replacement for one swing and the pick is the player's. That is a state to
 // resolve, not a sheet that cannot be read, so Afford blocks Attack as
 // UNAVAILABLE with text naming the competing offers, and the verb refuses with
