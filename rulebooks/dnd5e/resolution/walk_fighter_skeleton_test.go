@@ -228,7 +228,7 @@ func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 		},
 		{
 			Who: walkSkeletonID, Status: "immunity", Title: "Damage Immunity", State: generic.DoesNotApply, Does: "no damage",
-			Why: `type is "bludgeoning", not poison`, From: skeletonRef,
+			Why: "It is bludgeoning damage", From: skeletonRef,
 		},
 	}, preview.StatusRowsHeldByTarget[walkSkeletonID], "the sighting carries what was given: the swing doubles")
 

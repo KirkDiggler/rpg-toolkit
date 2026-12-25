@@ -27,7 +27,10 @@ import (
 // the door's own (GrantedBy, ImposedBy). The dice the
 // statuses added are thrown ([courier.settleTest]) and t.Die is filled.
 //
-// Errors: a test already thrown, or a modSrc with no ref ([ErrBadStep]);
+// A test with no sheet part (a death save, a bare d20) names no modifier
+// source and carries no modifier component; a modifier always has one.
+//
+// Errors: a test already thrown, or a modifier with no ref ([ErrBadStep]);
 // the roller's.
 func (c *courier) rollTest(
 	ctx context.Context, t *pendingTest, src, modSrc dnd5eEvents.RollSource, modifier int,
@@ -35,7 +38,7 @@ func (c *courier) rollTest(
 	if t.Die != nil {
 		return fmt.Errorf("%w: %s's %s test is already thrown", ErrBadStep, t.Roller, t.Test)
 	}
-	if modSrc.Ref == nil {
+	if modSrc.Ref == nil && modifier != 0 {
 		return fmt.Errorf("%w: %s's %s test names no source for its modifier", ErrBadStep, t.Roller, t.Test)
 	}
 	d20, err := rolls.RollD20(ctx, &rolls.RollD20Input{
@@ -98,9 +101,10 @@ func (c *courier) settleTest(ctx context.Context, t *pendingTest) error {
 		t.Dice[i].Rolled = &resolved.Components[0]
 	}
 	modifier := t.Die.Modifier
-	components := []dnd5eEvents.RollComponent{
-		{Source: t.Die.Source, Dice: t.Die.Trace},
-		{Source: dnd5eEvents.CloneRollSource(t.Die.ModifierSource), Modifier: &modifier},
+	components := []dnd5eEvents.RollComponent{{Source: t.Die.Source, Dice: t.Die.Trace}}
+	if t.Die.ModifierSource.Ref != nil {
+		components = append(components,
+			dnd5eEvents.RollComponent{Source: dnd5eEvents.CloneRollSource(t.Die.ModifierSource), Modifier: &modifier})
 	}
 	for _, a := range t.Amounts {
 		amount := a.Amount

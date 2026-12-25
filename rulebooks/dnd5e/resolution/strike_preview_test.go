@@ -23,7 +23,7 @@ func (s *PreviewTestSuite) TestAProtectorsPreviewIsTheStrikesOtherAttacked() {
 	row := s.rowOf(out.StatusRowsOthersByTarget[informGoblin1], "fighting_style_protection")
 	s.Equal(informFighter, row.Who)
 	s.Equal(generic.Depends, row.State)
-	s.Equal("shield is missing", row.Why, "the shield in the protector's hand is the one fact the actor cannot see")
+	s.Equal("Depends on whether you have a shield in hand", row.Why, "the shield in the protector's hand is the one fact the actor cannot see")
 
 	observed, err := enc.ObservedContext(&encounter.ViewInput{Member: informRogue})
 	s.Require().NoError(err)

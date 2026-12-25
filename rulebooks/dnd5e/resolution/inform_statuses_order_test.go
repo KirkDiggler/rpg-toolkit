@@ -83,7 +83,7 @@ func (s *PreviewTestSuite) TestTheTargetsOfferLeavesTheModeUnsettled() {
 	s.Equal(generic.Applies, flare.State, flare.Why)
 	keen := s.rowOf(flaring.StatusRowsByTarget[informGoblin1], "keen")
 	s.Equal(generic.Depends, keen.State)
-	s.Equal("mode is missing", keen.Why)
+	s.Equal("Depends on whether the attack has advantage", keen.Why)
 
 	ruled := seenHolding(previewSeenStatus("warding_flare", ""))
 	warding := s.rowOf(ruled.StatusRowsHeldByTarget[informGoblin1], "warding_flare")

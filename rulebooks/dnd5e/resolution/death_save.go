@@ -10,8 +10,12 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -25,8 +29,9 @@ type DeathSaveInput struct {
 	// strict loading so neither the rule nor its snapshot can alias the caller.
 	Character *character.Data
 
-	// Roller is required and is threaded to character.MakeDeathSave unchanged.
-	// No default randomness is substituted for missing session wiring.
+	// Roller is required: it throws the d20 and every die a held status
+	// adds or takes away. No default randomness is substituted for missing
+	// session wiring.
 	Roller dice.Roller
 
 	// Game is the game's statuses, built by the host's session: what every
@@ -118,7 +123,17 @@ func deathSaveOn(
 		return nil, fmt.Errorf("%w: %q attached but is not in the cast", ErrBadParticipant, one.ID())
 	}
 
-	result, err := ch.MakeDeathSave(ctx, &character.MakeDeathSaveInput{Roller: in.Roller})
+	// Eligibility is the root's, and it is asked before any die: a
+	// creature not dying, or with its death save spent, is handed an empty
+	// throw, which the root refuses with its own sentence before reading it.
+	thrown := &dnd5eEvents.RollCalculation{}
+	if deathSaveDue(ch) {
+		thrown, err = throwDeathSave(ctx, cast.courier, one.ID(), in.Roller)
+		if err != nil {
+			return nil, fmt.Errorf("resolution: death save for %q: %w", one.ID(), err)
+		}
+	}
+	result, err := ch.MakeDeathSave(ctx, &character.MakeDeathSaveInput{Thrown: thrown})
 	if err != nil {
 		return nil, fmt.Errorf("resolution: death save for %q: %w", one.ID(), err)
 	}
@@ -142,4 +157,42 @@ func deathSaveOn(
 		}
 	}
 	return out, nil
+}
+
+// deathSaveDC is the death save's fixed DC. The rule that reads it (natural
+// 1 and 20 off the die, the total against 10 for the faces between) lives
+// in the root's saves package; this number only sets the test's Against.
+const deathSaveDC = 10
+
+// throwDeathSave throws the dying creature's death save through the
+// courier's save hearing ([courier.throwTest]): one d20 named by the death
+// save action with the dying creature as its SourceID, no sheet modifier,
+// DC 10, the saver hearing [status.Save] (so Bless adds its die and Bane
+// takes its away). Nothing can pause here: an offer no chooser answers is
+// passed over. It hands back the settled calculation for
+// [character.MakeDeathSaveInput.Thrown].
+//
+// Errors: the hearing's ([courier.carryTest]).
+func throwDeathSave(ctx context.Context, c *courier, dyingID string, roller dice.Roller) (*dnd5eEvents.RollCalculation, error) {
+	source := dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save", SourceID: dyingID}
+	t, err := c.throwTest(ctx, &doorTest{
+		Kind: status.RollSave, Roller: dyingID, Against: deathSaveDC, Source: source,
+		Event: generic.Event{Subject: status.Save, Numbers: statusHolderNumbers(c.cast, dyingID)},
+		Parts: map[string][]string{"saver": {dyingID}}, Dice: roller,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return t.Die.Calc, nil
+}
+
+// deathSaveDue says whether the root would take a death save from ch now:
+// dying, with the save's turn grant still to pay. Anything else is refused
+// by the root ([character.Character.MakeDeathSave]) before a die is thrown.
+func deathSaveDue(ch *character.Character) bool {
+	if ch.LifeState() != combat.LifeStateDying {
+		return false
+	}
+	cost, err := character.CostOfDeathSave(ch)
+	return err == nil && combat.CanPay(ch, cost)
 }

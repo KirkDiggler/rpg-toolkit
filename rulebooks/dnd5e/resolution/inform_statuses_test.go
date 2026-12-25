@@ -242,12 +242,12 @@ func (s *PreviewTestSuite) TestThePreviewEqualsTheFiring() {
 	s.NotEmpty(archery.Why)
 	sneak := s.rowOf(mine, "sneak_attack")
 	s.Equal(generic.Depends, sneak.State)
-	s.Contains(sneak.Why, "missing")
+	s.Equal("Depends on whether the attack has advantage", sneak.Why)
 
 	theirs := out.StatusRowsHeldByTarget[informGoblin1]
 	watchful := s.rowOf(theirs, "watchful")
 	s.Equal(generic.Depends, watchful.State)
-	s.Equal("seen is missing", watchful.Why)
+	s.Equal("Depends on whether you can see it", watchful.Why)
 	prone := previewRowsOf(theirs, "prone")
 	s.Require().NotEmpty(prone)
 	var proneApplies []string
@@ -539,7 +539,7 @@ func (s *PreviewTestSuite) TestAProtectorNearLeavesTheModeUnsettled() {
 	}), actor, informGoblin1)
 	keen = s.rowOf(guarded.StatusRowsByTarget[informGoblin1], "keen")
 	s.Equal(generic.Depends, keen.State)
-	s.Equal("mode is missing", keen.Why)
+	s.Equal("Depends on whether the attack has advantage", keen.Why)
 	protection := s.rowOf(guarded.StatusRowsOthersByTarget[informGoblin1], "fighting_style_protection")
 	s.Equal(informFighter, protection.Who)
 	s.Equal("Protection", protection.Title)
