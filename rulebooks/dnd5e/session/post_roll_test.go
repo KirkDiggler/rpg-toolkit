@@ -5,14 +5,17 @@ package session_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -51,17 +54,20 @@ func (s *PostRollWindowSuite) inspire(member string) {
 	ctx := context.Background()
 	stored, err := s.characters.GetCharacter(ctx, member)
 	s.Require().NoError(err)
-	raw, err := conditions.NewInspiredCondition(member, "bob", conditions.InspiredDie).ToJSON()
-	s.Require().NoError(err)
-	stored.Conditions = append(stored.Conditions, raw)
+	stored.Statuses = append(stored.Statuses, session.GivenStatusesForTest(classes.StatusRef{
+		ID:   refs.Conditions.Inspired().ID,
+		With: map[string]any{status.GiverHole: "bob", "die": conditions.InspiredDie},
+	})...)
 	s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
 }
 
-// holdsTheDie reads whether the member's stored sheet still carries one.
+// holdsTheDie reads whether the member's stored sheet still holds one.
 func (s *PostRollWindowSuite) holdsTheDie(member string) bool {
 	stored, err := s.characters.GetCharacter(context.Background(), member)
 	s.Require().NoError(err)
-	return carriesInspiration(s.T(), stored)
+	return slices.ContainsFunc(stored.Statuses, func(held status.Data) bool {
+		return held.ID == refs.Conditions.Inspired().ID
+	})
 }
 
 // carriesInspiration reads a stored sheet for a Bardic Inspiration die, by the
@@ -84,7 +90,7 @@ func (s *PostRollWindowSuite) duel() *session.Manager {
 // duelOverStores builds a manager over this suite's stores. A second call with
 // the stores unchanged is a RESTART: nothing in memory survives it.
 func (s *PostRollWindowSuite) duelOverStores() *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
@@ -96,6 +102,7 @@ func (s *PostRollWindowSuite) duelOverStores() *session.Manager {
 // open starts the session on the authored duel world.
 func (s *PostRollWindowSuite) open(mgr *session.Manager) {
 	launchDuel(s.T(), mgr, s.encounters)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 }
 
 // scene is the whole setup: stores, manager, world.
@@ -216,7 +223,7 @@ func (s *PostRollWindowSuite) TestTheBeatCarriesTheNumbersAndNotTheAC() {
 	s.Equal(float64(out.Total), window["total"])
 	offer, ok := window["offer"].(map[string]any)
 	s.Require().True(ok)
-	s.Equal(refs.Conditions.Inspired().String(), offer["ref"])
+	s.Equal(status.RefOf(refs.Conditions.Inspired().ID).String(), offer["ref"])
 	s.Equal(conditions.InspiredName, offer["name"])
 	_, leaked := window["against"]
 	s.False(leaked)
@@ -257,7 +264,7 @@ func (s *PostRollWindowSuite) TestTheDockIsToldWhatItMayDo() {
 	s.True(row.Available)
 	s.Require().NotNil(row.Reaction)
 	s.Equal(conditions.InspiredName, row.Reaction.Name, "the server authors the label")
-	s.Equal(refs.Conditions.Inspired().String(), row.Reaction.Ref)
+	s.Equal(status.RefOf(refs.Conditions.Inspired().ID).String(), row.Reaction.Ref)
 	s.Equal(session.TargetNone, row.TargetKind, "there is no step and nobody to aim at")
 	s.Empty(row.Candidates)
 	s.Equal(session.SlotNone, row.Slot, "answering costs no reaction")
@@ -294,7 +301,7 @@ func (s *PostRollWindowSuite) TestSpendingFinishesTheSwingWithTheDieOnIt() {
 	s.Require().Len(components, 3)
 	inspiration := components[2].(map[string]any)
 	source := inspiration["source"].(map[string]any)
-	s.Equal(refs.Conditions.Inspired().String(), source["ref"],
+	s.Equal(status.RefOf(refs.Conditions.Inspired().ID).String(), source["ref"],
 		"the offered die keeps the provider-authored source identity")
 
 	s.False(s.holdsTheDie("alice"), "the die is spent when it is TAKEN")
@@ -401,7 +408,7 @@ func (s *PostRollWindowSuite) TestTheWindowSurvivesAReload() {
 
 	// A second manager over the same stored records: nothing in memory
 	// survives, only what was written.
-	restarted, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	restarted, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
