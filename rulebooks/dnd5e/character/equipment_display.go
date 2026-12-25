@@ -4,13 +4,11 @@
 package character
 
 import (
-	"context"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
 
-	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
@@ -89,17 +87,16 @@ type EquipmentView struct {
 }
 
 // EquipmentView composes the display projection for this character's
-// inventory and effective AC: identity + SlotKeys + stat_line + Quantity per
+// inventory and sheet AC: identity + SlotKeys + stat_line + Quantity per
 // owned item stack, a cloned authoritative slot map, the slot taxonomy, AC
 // total + note, and the resolved main-hand damage display. Legacy duplicate
 // inventory rows are aggregated by item ID. Consumable by rpg-api with zero
 // rules knowledge.
 //
-// Fallible because the AC it carries is folded, not echoed: an unattached sheet
-// cannot produce an effective AC and this refuses rather than displaying base
-// armour as though it were the whole answer. [Character.StatusView] is fallible
-// for the same reason and this now matches it.
-func (c *Character) EquipmentView(ctx context.Context) (*EquipmentView, error) {
+// The AC it carries is the sheet's ([Character.SheetAC]): worn armor, the
+// Dexterity armor allows, and a shield. Held statuses are the courier's,
+// which projects the AC a player is shown over this one.
+func (c *Character) EquipmentView() *EquipmentView {
 	items := make([]EquippedItemView, 0, len(c.inventory))
 	itemIndexes := make(map[string]int, len(c.inventory))
 	for _, invItem := range c.inventory {
@@ -122,10 +119,7 @@ func (c *Character) EquipmentView(ctx context.Context) (*EquipmentView, error) {
 
 	items = append(items, c.ownedItemRows()...)
 
-	breakdown, err := c.EffectiveAC(ctx)
-	if err != nil {
-		return nil, rpgerr.Wrap(err, "equipment view needs this character's effective AC")
-	}
+	breakdown := c.SheetAC()
 	mainHand := c.GetEquippedSlot(SlotMainHand)
 	return &EquipmentView{
 		Items:          items,
@@ -134,7 +128,7 @@ func (c *Character) EquipmentView(ctx context.Context) (*EquipmentView, error) {
 		ACTotal:        breakdown.Total,
 		ACNote:         ACNote(breakdown),
 		MainHandDamage: MainHandDamage(mainHand.AsWeapon(), c.GetEquippedSlot(SlotOffHand)),
-	}, nil
+	}
 }
 
 // slotKeys converts CompatibleSlots' typed InventorySlots into the plain

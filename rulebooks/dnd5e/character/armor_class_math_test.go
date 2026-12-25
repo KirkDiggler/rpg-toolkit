@@ -4,10 +4,8 @@
 package character
 
 import (
-	"context"
 	"testing"
 
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -15,19 +13,14 @@ import (
 	"github.com/stretchr/testify/suite"
 )
 
-type EffectiveACTestSuite struct {
+// ArmorClassMathTestSuite is the sheet's armor class ([Character.SheetAC]):
+// armor, the Dexterity it allows, and a shield.
+type ArmorClassMathTestSuite struct {
 	suite.Suite
-	ctx      context.Context
-	eventBus events.EventBus
-}
-
-func (s *EffectiveACTestSuite) SetupTest() {
-	s.ctx = context.Background()
-	s.eventBus = events.NewEventBus()
 }
 
 // TestUnarmoredCharacter tests unarmored AC calculation (10 + DEX)
-func (s *EffectiveACTestSuite) TestUnarmoredCharacter() {
+func (s *ArmorClassMathTestSuite) TestUnarmoredCharacter() {
 	// Create character with DEX 14 (modifier +2)
 	char := &Character{
 		id:   "test-char",
@@ -42,12 +35,10 @@ func (s *EffectiveACTestSuite) TestUnarmoredCharacter() {
 		},
 		equipmentSlots: make(EquipmentSlots),
 		inventory:      []InventoryItem{},
-		bus:            s.eventBus,
 	}
 
 	// Calculate AC
-	breakdown, acErr := char.EffectiveAC(s.ctx)
-	s.Require().NoError(acErr)
+	breakdown := char.SheetAC()
 
 	// Verify total AC = 10 + 2 = 12
 	s.Assert().Equal(12, breakdown.Total, "Unarmored AC should be 10 + DEX modifier")
@@ -61,7 +52,7 @@ func (s *EffectiveACTestSuite) TestUnarmoredCharacter() {
 }
 
 // TestHeavyArmor tests heavy armor with no DEX bonus
-func (s *EffectiveACTestSuite) TestHeavyArmor() {
+func (s *ArmorClassMathTestSuite) TestHeavyArmor() {
 	chainMail := armor.All[armor.ChainMail] // AC 16, MaxDexBonus = 0
 
 	// Create character with DEX 14 (modifier +2, but should be ignored)
@@ -83,15 +74,13 @@ func (s *EffectiveACTestSuite) TestHeavyArmor() {
 				Quantity:  1,
 			},
 		},
-		bus: s.eventBus,
 	}
 
 	// Equip chain mail
 	char.equipmentSlots.Set(SlotArmor, armor.ChainMail)
 
 	// Calculate AC
-	breakdown, acErr := char.EffectiveAC(s.ctx)
-	s.Require().NoError(acErr)
+	breakdown := char.SheetAC()
 
 	// Verify total AC = 16 (no DEX bonus for heavy armor)
 	s.Assert().Equal(16, breakdown.Total, "Heavy armor AC should not include DEX")
@@ -109,7 +98,7 @@ func (s *EffectiveACTestSuite) TestHeavyArmor() {
 // TestHeavyArmorIgnoresANegativeDex pins PHB p.144 on the character fold:
 // heavy armor neither adds DEX nor subtracts a negative one. Chain mail at
 // DEX 8 is 16, with no DEX component in the breakdown.
-func (s *EffectiveACTestSuite) TestHeavyArmorIgnoresANegativeDex() {
+func (s *ArmorClassMathTestSuite) TestHeavyArmorIgnoresANegativeDex() {
 	chainMail := armor.All[armor.ChainMail]
 	char := &Character{
 		id:   "test-char",
@@ -124,12 +113,10 @@ func (s *EffectiveACTestSuite) TestHeavyArmorIgnoresANegativeDex() {
 		},
 		equipmentSlots: make(EquipmentSlots),
 		inventory:      []InventoryItem{{Equipment: &chainMail, Quantity: 1}},
-		bus:            s.eventBus,
 	}
 	char.equipmentSlots.Set(SlotArmor, armor.ChainMail)
 
-	breakdown, acErr := char.EffectiveAC(s.ctx)
-	s.Require().NoError(acErr)
+	breakdown := char.SheetAC()
 
 	s.Assert().Equal(16, breakdown.Total, "a negative DEX does not lower heavy armor")
 	s.Require().Len(breakdown.Components, 1, "no DEX component under heavy armor")
@@ -137,7 +124,7 @@ func (s *EffectiveACTestSuite) TestHeavyArmorIgnoresANegativeDex() {
 }
 
 // TestMediumArmorDexCap tests medium armor with DEX cap
-func (s *EffectiveACTestSuite) TestMediumArmorDexCap() {
+func (s *ArmorClassMathTestSuite) TestMediumArmorDexCap() {
 	scaleMail := armor.All[armor.ScaleMail] // AC 14, MaxDexBonus = 2
 
 	testCases := []struct {
@@ -186,15 +173,13 @@ func (s *EffectiveACTestSuite) TestMediumArmorDexCap() {
 						Quantity:  1,
 					},
 				},
-				bus: s.eventBus,
 			}
 
 			// Equip scale mail
 			char.equipmentSlots.Set(SlotArmor, armor.ScaleMail)
 
 			// Calculate AC
-			breakdown, acErr := char.EffectiveAC(s.ctx)
-			s.Require().NoError(acErr)
+			breakdown := char.SheetAC()
 
 			// Verify total AC
 			s.Assert().Equal(tc.expectedTotal, breakdown.Total,
@@ -211,7 +196,7 @@ func (s *EffectiveACTestSuite) TestMediumArmorDexCap() {
 }
 
 // TestLightArmor tests light armor with unlimited DEX bonus
-func (s *EffectiveACTestSuite) TestLightArmor() {
+func (s *ArmorClassMathTestSuite) TestLightArmor() {
 	leather := armor.All[armor.Leather] // AC 11, MaxDexBonus = nil (unlimited)
 
 	// Create character with DEX 18 (modifier +4)
@@ -233,15 +218,13 @@ func (s *EffectiveACTestSuite) TestLightArmor() {
 				Quantity:  1,
 			},
 		},
-		bus: s.eventBus,
 	}
 
 	// Equip leather armor
 	char.equipmentSlots.Set(SlotArmor, armor.Leather)
 
 	// Calculate AC
-	breakdown, acErr := char.EffectiveAC(s.ctx)
-	s.Require().NoError(acErr)
+	breakdown := char.SheetAC()
 
 	// Verify total AC = 11 + 4 = 15
 	s.Assert().Equal(15, breakdown.Total, "Light armor AC should include full DEX bonus")
@@ -255,7 +238,7 @@ func (s *EffectiveACTestSuite) TestLightArmor() {
 }
 
 // TestShieldBonus tests that shield adds +2 AC
-func (s *EffectiveACTestSuite) TestShieldBonus() {
+func (s *ArmorClassMathTestSuite) TestShieldBonus() {
 	leather := armor.All[armor.Leather] // AC 11
 	shield := armor.All[armor.Shield]   // AC +2
 
@@ -282,7 +265,6 @@ func (s *EffectiveACTestSuite) TestShieldBonus() {
 				Quantity:  1,
 			},
 		},
-		bus: s.eventBus,
 	}
 
 	// Equip leather armor and shield
@@ -290,8 +272,7 @@ func (s *EffectiveACTestSuite) TestShieldBonus() {
 	char.equipmentSlots.Set(SlotOffHand, armor.Shield)
 
 	// Calculate AC
-	breakdown, acErr := char.EffectiveAC(s.ctx)
-	s.Require().NoError(acErr)
+	breakdown := char.SheetAC()
 
 	// Verify total AC = 11 (armor) + 2 (DEX) + 2 (shield) = 15
 	s.Assert().Equal(15, breakdown.Total, "Shield should add +2 to AC")
@@ -311,7 +292,7 @@ func (s *EffectiveACTestSuite) TestShieldBonus() {
 }
 
 // TestBreakdownTransparency tests that breakdown shows all sources
-func (s *EffectiveACTestSuite) TestBreakdownTransparency() {
+func (s *ArmorClassMathTestSuite) TestBreakdownTransparency() {
 	chainMail := armor.All[armor.ChainMail] // AC 16, MaxDexBonus = 0
 	shield := armor.All[armor.Shield]       // AC +2
 
@@ -337,7 +318,6 @@ func (s *EffectiveACTestSuite) TestBreakdownTransparency() {
 				Quantity:  1,
 			},
 		},
-		bus: s.eventBus,
 	}
 
 	// Equip chain mail and shield
@@ -345,8 +325,7 @@ func (s *EffectiveACTestSuite) TestBreakdownTransparency() {
 	char.equipmentSlots.Set(SlotOffHand, armor.Shield)
 
 	// Calculate AC
-	breakdown, acErr := char.EffectiveAC(s.ctx)
-	s.Require().NoError(acErr)
+	breakdown := char.SheetAC()
 
 	// Verify total
 	s.Assert().Equal(18, breakdown.Total, "AC should be 16 (armor) + 2 (shield)")
@@ -374,7 +353,7 @@ func (s *EffectiveACTestSuite) TestBreakdownTransparency() {
 }
 
 // TestNoEquipment tests character with no equipment
-func (s *EffectiveACTestSuite) TestNoEquipment() {
+func (s *ArmorClassMathTestSuite) TestNoEquipment() {
 	char := &Character{
 		id:   "test-char",
 		name: "No Equipment Test",
@@ -388,12 +367,10 @@ func (s *EffectiveACTestSuite) TestNoEquipment() {
 		},
 		equipmentSlots: make(EquipmentSlots),
 		inventory:      []InventoryItem{},
-		bus:            s.eventBus,
 	}
 
 	// Calculate AC
-	breakdown, acErr := char.EffectiveAC(s.ctx)
-	s.Require().NoError(acErr)
+	breakdown := char.SheetAC()
 
 	// Verify total AC = 10 (base only, no DEX bonus since modifier is 0)
 	s.Assert().Equal(10, breakdown.Total, "Unarmored with no DEX bonus should be 10")
@@ -405,7 +382,7 @@ func (s *EffectiveACTestSuite) TestNoEquipment() {
 }
 
 // TestNegativeDexModifier tests that negative DEX reduces AC
-func (s *EffectiveACTestSuite) TestNegativeDexModifier() {
+func (s *ArmorClassMathTestSuite) TestNegativeDexModifier() {
 	leather := armor.All[armor.Leather] // AC 11, unlimited DEX
 
 	char := &Character{
@@ -426,15 +403,13 @@ func (s *EffectiveACTestSuite) TestNegativeDexModifier() {
 				Quantity:  1,
 			},
 		},
-		bus: s.eventBus,
 	}
 
 	// Equip leather armor
 	char.equipmentSlots.Set(SlotArmor, armor.Leather)
 
 	// Calculate AC
-	breakdown, acErr := char.EffectiveAC(s.ctx)
-	s.Require().NoError(acErr)
+	breakdown := char.SheetAC()
 
 	// Verify total AC = 11 + (-1) = 10
 	s.Assert().Equal(10, breakdown.Total, "Negative DEX should reduce AC")
@@ -447,8 +422,8 @@ func (s *EffectiveACTestSuite) TestNegativeDexModifier() {
 	s.Assert().Equal(-1, breakdown.Components[1].Value)
 }
 
-// TestNoModifiers tests AC calculation with event bus but no modifying conditions/features
-func (s *EffectiveACTestSuite) TestNoModifiers() {
+// TestNoModifiers tests AC calculation with nothing but the sheet
+func (s *ArmorClassMathTestSuite) TestNoModifiers() {
 	leather := armor.All[armor.Leather]
 
 	char := &Character{
@@ -469,15 +444,12 @@ func (s *EffectiveACTestSuite) TestNoModifiers() {
 				Quantity:  1,
 			},
 		},
-		bus: s.eventBus, // Event bus present but no modifiers registered
 	}
 
 	// Equip leather armor
 	char.equipmentSlots.Set(SlotArmor, armor.Leather)
 
-	// Calculate AC - should work with event bus but no modifiers
-	breakdown, acErr := char.EffectiveAC(s.ctx)
-	s.Require().NoError(acErr)
+	breakdown := char.SheetAC()
 
 	// Verify total AC = 11 + 2 = 13
 	s.Assert().Equal(13, breakdown.Total, "AC calculation should work with no modifiers")
@@ -486,6 +458,6 @@ func (s *EffectiveACTestSuite) TestNoModifiers() {
 	s.Require().Len(breakdown.Components, 2, "Should have armor and DEX components")
 }
 
-func TestEffectiveACTestSuite(t *testing.T) {
-	suite.Run(t, new(EffectiveACTestSuite))
+func TestArmorClassMathTestSuite(t *testing.T) {
+	suite.Run(t, new(ArmorClassMathTestSuite))
 }

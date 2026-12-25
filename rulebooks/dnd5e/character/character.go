@@ -1748,81 +1748,14 @@ func calculateShieldAC(shieldItem *armor.Armor) combat.ACComponent {
 	}
 }
 
-// EffectiveAC calculates the character's armor class with detailed breakdown.
-//
-// # It refuses rather than guesses
-//
-// The fold rides the bus parked on the sheet, so a sheet that was never
-// attached has no subscribers and every AC contributor is silently absent —
-// Unarmored Defense, the fighting styles, Shield. The number that comes back
-// from that is not a smaller answer, it is a WRONG one, and it is wrong in the
-// most plausible direction there is: exactly base armour, which reads like a
-// character who simply has no features.
-//
-// That is how a monk fought at 10+DEX with Unarmored Defense attached and
-// nobody noticed, and it is the same shape as rpg-api#842. So an unattached
-// sheet is an error here, not a fallback. Chain failures are returned for the
-// same reason: this used to swallow both the publish and the execute error and
-// return whatever the breakdown happened to hold, which meant a broken
-// contributor degraded the total instead of failing the read.
-//
-// Attached is not always enough. A contributor that reads its holder out of
-// the installed cast — Unarmored Defense reads WIS or CON — refuses the fold
-// with [gamectx.ErrNotInCast] when no cast holding this character is on ctx,
-// and that refusal is returned here. Attaching the sheet to a fresh bus and
-// folding on a bare context is therefore an error for a monk or barbarian, not
-// base armour (rpg-toolkit#1965). The cast is installed by resolution's one
-// door; a caller holding a record asks resolution.ProjectCharacter, which
-// loads, attaches, installs the cast and folds in one call.
-//
-// Callers holding a sheet from the bus-free [Load] must [Attach] it before
-// asking. The sheet stores no armour class: this fold is the only answer.
-func (c *Character) EffectiveAC(ctx context.Context) (*combat.ACBreakdown, error) {
-	if c.bus == nil {
-		return nil, rpgerr.New(rpgerr.CodePrerequisiteNotMet,
-			"effective AC needs an attached sheet: this character is on no bus, "+
-				"so every feature that contributes AC is absent")
-	}
-
-	breakdown := c.SheetAC()
-	shieldItem := c.GetEquippedSlot(SlotOffHand).AsArmor()
-
-	// Fire ACChain event for conditions and features to modify
-	acEvent := &combat.ACChainEvent{
-		CharacterID: c.id,
-		Breakdown:   breakdown,
-		HasArmor:    c.WearsArmor(),
-		HasShield:   shieldItem != nil && shieldItem.Category == armor.CategoryShield,
-	}
-
-	// Create and publish through AC chain
-	acChain := events.NewStagedChain[*combat.ACChainEvent](combat.ModifierStages)
-	acTopic := combat.ACChain.On(c.bus)
-
-	modifiedChain, err := acTopic.PublishWithChain(ctx, acEvent, acChain)
-	if err != nil {
-		return nil, rpgerr.Wrapf(err, "publish AC chain for character %s", c.id)
-	}
-
-	finalEvent, err := modifiedChain.Execute(ctx, acEvent)
-	if err != nil {
-		return nil, rpgerr.Wrapf(err, "fold AC chain for character %s", c.id)
-	}
-
-	return finalEvent.Breakdown, nil
-}
-
 // SheetAC is this character's armor class from the sheet alone: worn armor
 // (or the unarmored base of 10), the Dexterity modifier that armor allows,
-// and a shield in the off hand, labelled as [Character.EffectiveAC] labels
-// them. It is the breakdown EffectiveAC builds before it folds
-// [combat.ACChain], so it needs no bus and cannot fail.
+// and a shield in the off hand. It needs no bus and cannot fail.
 //
-// Deliberately left out is everything that arrives on that chain, all of it
-// conditions today: Fighting Style (Defense), Shield of Faith and Unarmored
-// Defense. A sheet that holds them reads lower here than through
-// EffectiveAC, by design: the courier adds the held statuses on top of this
-// number. Each call returns a new breakdown the caller may change.
+// Deliberately left out is everything a held status gives: Fighting Style
+// (Defense), Shield of Faith and Unarmored Defense. The courier adds the held
+// statuses on top of this number. Each call returns a new breakdown the
+// caller may change.
 func (c *Character) SheetAC() *combat.ACBreakdown {
 	breakdown := &combat.ACBreakdown{
 		Total:      0,
@@ -1876,8 +1809,7 @@ func (c *Character) SheetAC() *combat.ACBreakdown {
 }
 
 // WearsArmor reports whether armor occupies the armor slot: the "wearing
-// armor" fact [Character.EffectiveAC] hands the AC chain, which Fighting
-// Style (Defense) and Unarmored Defense read. A shield alone is not armor;
+// armor" fact Fighting Style (Defense) and Unarmored Defense read. A shield alone is not armor;
 // see [Character.HasShieldEquipped] for that.
 func (c *Character) WearsArmor() bool {
 	return c.GetEquippedSlot(SlotArmor).AsArmor() != nil

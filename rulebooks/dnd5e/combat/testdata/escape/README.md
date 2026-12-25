@@ -1,7 +1,7 @@
 # Planted escapes
 
 These files never build. `testdata` is invisible to the go tool, and that is
-the point: they are the shapes `TestOnlyTheDoorWidensACastMember` exists to
+the point: they are the shapes `TestNothingWidensACastMember` exists to
 refuse, kept as source so the pin can be run over them and shown to catch
 them (`TestTheAliasEscapeIsClosed`).
 

@@ -84,7 +84,7 @@ func Load(_ context.Context, d *Data) (*Character, error) {
 
 // Attach puts a loaded sheet on an event bus: the sheet's own keeper
 // ([SheetKeeper]), which also parks the bus on the sheet for the verb
-// methods that still read it (EffectiveAC, the rests). A character built by
+// methods that still read it (the rests). A character built by
 // Draft.Finalize gets there without passing through here; see
 // SheetKeeper.subscribeSelf. A failed Attach puts itself back.
 //

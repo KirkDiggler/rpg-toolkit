@@ -346,8 +346,8 @@ func (m *Monster) ApplyDamage(_ context.Context, input *combat.ApplyDamageInput)
 	}
 }
 
-// AC returns the stat block's authored armour class: the base the monster's
-// fold starts from. A fight asks the fold, [Monster.EffectiveAC].
+// AC returns the stat block's authored armour class. A fight reads
+// [Monster.SheetAC] and adds the held statuses on top.
 func (m *Monster) AC() int {
 	return m.ac
 }
@@ -379,32 +379,11 @@ func (m *Monster) ClassLevels() contributions.ClassLevels {
 	return contributions.KnownClassLevels()
 }
 
-// EffectiveAC folds temporary protection over the authored stat-block AC.
-// As with characters, an attached sheet is required: folding a chain on no
-// bus is refused rather than answered.
-func (m *Monster) EffectiveAC(ctx context.Context) (*combat.ACBreakdown, error) {
-	if m.bus == nil {
-		return nil, rpgerr.New(rpgerr.CodePrerequisiteNotMet, "effective AC needs an attached monster")
-	}
-	event := &combat.ACChainEvent{CharacterID: m.id, Breakdown: m.SheetAC()}
-	staged := events.NewStagedChain[*combat.ACChainEvent](combat.ModifierStages)
-	modified, err := combat.ACChain.On(m.bus).PublishWithChain(ctx, event, staged)
-	if err != nil {
-		return nil, rpgerr.Wrap(err, "publish monster AC chain")
-	}
-	result, err := modified.Execute(ctx, event)
-	if err != nil {
-		return nil, rpgerr.Wrap(err, "fold monster AC chain")
-	}
-	return result.Breakdown, nil
-}
-
 // SheetAC is this monster's armor class from the stat block alone: one base
 // component of the armor class its author wrote, which already holds any
-// armor, shield and Dexterity the creature has. It is the breakdown
-// [Monster.EffectiveAC] builds before it folds [combat.ACChain], so it needs
-// no bus and cannot fail. Whatever arrives on that chain is deliberately left
-// out: the courier adds the held statuses on top of this number. Each call returns a new breakdown.
+// armor, shield and Dexterity the creature has. It needs no bus and cannot
+// fail. Held statuses are deliberately left out: the courier adds them on top
+// of this number. Each call returns a new breakdown.
 func (m *Monster) SheetAC() *combat.ACBreakdown {
 	breakdown := &combat.ACBreakdown{}
 	breakdown.AddComponent(combat.ACComponent{Type: combat.ACSourceBase, Value: m.ac})

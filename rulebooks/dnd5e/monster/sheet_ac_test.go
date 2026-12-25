@@ -9,7 +9,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -48,13 +47,4 @@ func (s *SheetACTestSuite) TestTheWrittenArmorClassIsOneBaseComponent() {
 	s.Equal([]combat.ACComponent{{Type: combat.ACSourceBase, Value: 13}}, sheet.Components)
 	sheet.AddComponent(combat.ACComponent{Type: combat.ACSourceCondition, Value: 2})
 	s.Equal(13, m.SheetAC().Total, "each call is a new breakdown")
-}
-
-func (s *SheetACTestSuite) TestWithNothingOnTheChainTheFoldIsTheSheet() {
-	m, err := LoadFromData(s.ctx, s.data(), events.NewEventBus())
-	s.Require().NoError(err)
-
-	effective, err := m.EffectiveAC(s.ctx)
-	s.Require().NoError(err)
-	s.Equal(m.SheetAC(), effective)
 }

@@ -33,7 +33,7 @@
 // That was not harmless. Three conditions READ CharacterRegistry —
 // UnarmoredDefense, MartialArts, UnarmoredMovement — and returned its
 // "no registry" error straight into a chain fold. Character.EffectiveAC
-// swallows fold errors, so a barbarian with Unarmored Defense attached fought
+// (since deleted) swallowed fold errors, so a barbarian with Unarmored Defense attached fought
 // at 10+DEX, and every other contributor to that AC was dropped along with it.
 // Nothing was logged, and every test of those conditions passed, because every
 // test installed a registry by hand that production never installed.

@@ -32,8 +32,7 @@ const baselineStatusView = `
 func TestACharacterWithNoCustomItemsSeesWhatTheySawBefore(t *testing.T) {
 	c := wearer(t, classes.Fighter, nil)
 
-	ev, err := c.EquipmentView(context.Background())
-	require.NoError(t, err)
+	ev := c.EquipmentView()
 	raw, err := json.Marshal(ev)
 	require.NoError(t, err)
 	assert.Equal(t, strings.TrimSpace(baselineEquipmentView), strings.ReplaceAll(string(raw), `,"Custom":false`, ""))
@@ -50,8 +49,7 @@ func TestACharacterWithNoCustomItemsSeesWhatTheySawBefore(t *testing.T) {
 
 func viewsOf(t *testing.T, c *Character) (*EquipmentView, []ResourceView) {
 	t.Helper()
-	ev, err := c.EquipmentView(context.Background())
-	require.NoError(t, err)
+	ev := c.EquipmentView()
 	sv, err := c.StatusView(nil)
 	require.NoError(t, err)
 	return ev, sv.View.Resources

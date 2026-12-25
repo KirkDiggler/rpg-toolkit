@@ -66,10 +66,6 @@ func (s *SheetACTestSuite) TestChainMailAndAShield() {
 	s.Equal(armor.Shield, sheet.Components[1].Source.ID)
 	s.True(char.WearsArmor())
 	s.True(char.HasShieldEquipped())
-
-	effective, err := char.EffectiveAC(s.ctx)
-	s.Require().NoError(err)
-	s.Equal(sheet, effective, "with nothing on the chain, the fold is the sheet")
 }
 
 func (s *SheetACTestSuite) TestUnarmored() {

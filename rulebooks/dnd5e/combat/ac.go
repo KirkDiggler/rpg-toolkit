@@ -5,7 +5,6 @@ package combat
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/events"
 )
 
 // ACSourceType categorizes where armor class bonuses come from
@@ -41,14 +40,3 @@ func (b *ACBreakdown) AddComponent(component ACComponent) {
 	b.Components = append(b.Components, component)
 	b.Total += component.Value
 }
-
-// ACChainEvent represents armor class calculation flowing through the modifier chain
-type ACChainEvent struct {
-	CharacterID string       // Which character's AC is being calculated
-	Breakdown   *ACBreakdown // Detailed AC breakdown
-	HasArmor    bool         // Whether character is wearing armor
-	HasShield   bool         // Whether character is using a shield
-}
-
-// ACChain provides typed chained topic for armor class modifiers
-var ACChain = events.DefineChainedTopic[*ACChainEvent]("dnd5e.combat.ac.chain")
