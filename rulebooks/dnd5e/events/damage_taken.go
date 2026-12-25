@@ -6,37 +6,24 @@ package events
 import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// ConditionAddress is the exact persisted identity of one condition on one
-// member's sheet. SourceID is exact identity: an empty value names only a
-// condition that has no source qualifier (Prone, Hidden, Raging) and is never
-// a wildcard.
-//
-// An address rather than a pointer survives opaque condition persistence and
-// lets a concentration owner remove one source's child without disturbing an
-// otherwise identical condition imposed by somebody else.
-type ConditionAddress struct {
-	MemberID     string `json:"member_id"`
-	ConditionRef string `json:"condition_ref"`
-	SourceID     string `json:"source_id"`
-}
-
-// Consequence is what happens when a [FollowUp]'s check fails: these
-// conditions come off those sheets, and the owner that asked for the check
-// ends with the named reason.
+// Consequence is what happens when a [FollowUp]'s check fails: these held
+// statuses end, and the owner that asked for the check ends with the named
+// reason.
 //
 // PLAIN DATA, like the follow-up that carries it. It names addresses rather
-// than holding conditions, and a reason rather than a decision, because the
+// than holding statuses, and a reason rather than a decision, because the
 // thing that acts on it is a machine the driver runs and not the subscriber
 // that wrote it down.
 type Consequence struct {
-	// Remove are the addresses to strip, by whoever delivers this.
-	Remove []ConditionAddress
+	// Remove are the held copies to end, by whoever delivers this.
+	Remove []status.Address
 
-	// Owner is the condition that asked for the check, stripped last so the
-	// children come off while their owner still names them.
-	Owner ConditionAddress
+	// Owner is the held status that asked for the check, ended last so the
+	// others end while their owner still names them.
+	Owner status.Address
 
 	// Reason is why, in the vocabulary of whoever wrote the consequence, for
 	// the removal facts and the record that reads them.

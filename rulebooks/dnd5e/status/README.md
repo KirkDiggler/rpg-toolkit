@@ -783,3 +783,8 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   copy's with `(unread)` for the effect, its State `Depends`, its Takes
   `TakesUnknown` ("unknown"), so no caller composes a row ID or leaves
   Takes empty.
+- **A held copy has an address.** `Address{Holder, Status, Link}` names one
+  copy on one creature: the bare id, and the link exactly (empty is a copy
+  given under none, never a wildcard). `AddressOf(holder, data)` reads it
+  off a saved copy. It replaces `events.ConditionAddress`;
+  `events.Consequence` names its `Remove` and `Owner` by it.
