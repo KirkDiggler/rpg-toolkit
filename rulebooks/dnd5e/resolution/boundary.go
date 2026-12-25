@@ -95,24 +95,10 @@ type BoundaryOutcome struct {
 	// here too, once, with the reason its ending gave (raging "expired" on
 	// its count's lapse, guiding bolt "emptied"), and not on [Output.Ended].
 	Ended []encounter.ActivationResult
-	// Saved is every non-concentration follow-up save rolled at a turn's end
-	// in this boundary, once each and in roll order. [Output.Saved] is empty
+	// Saved is every save a held status asked and the courier rolled at a
+	// crossing of this boundary, once each and in roll order. [Output.Saved] is empty
 	// for a boundary.
 	Saved []SaveToTell
-	// FollowUps are the saving throws a turn's end asked for and rolled, in the
-	// order they were asked: who rolled, against which ability, the roll whole.
-	// What a success or a failure ended is not repeated here: it is on Ended,
-	// told as any other ending. Empty when nobody asked.
-	//
-	// They are NOT read by the concentration telling: [followUpsOf] has no arm
-	// for a boundary, on purpose, because a turn-end save names a status held
-	// and never a spell kept up.
-	//
-	// GAP on the statuses path: a save a held status asks at a crossing is
-	// rolled by the courier with the boundary's [BoundaryInput.Roller] and
-	// its result fired back, but it is not recorded here or on Saved yet:
-	// the courier keeps no record of the saves it rolls.
-	FollowUps []FollowUpOutcome
 }
 
 func (BoundaryOutcome) isOutcome() {}
@@ -272,17 +258,12 @@ type boundaryMachine struct {
 	// announced is how many crossings a call before this one published:
 	// the crossings up to the pause a resumed boundary goes on from.
 	announced int
-
-	// rolled are the turn-end saves rolled so far, in the order asked. Reset by
-	// Start, handed to the outcome by lapse.
-	rolled []FollowUpOutcome
 }
 
 // Start is pure preflight: it validates nothing further (NewBoundary already
 // refused what it could) and yields the first crossing without publishing.
 func (m *boundaryMachine) Start(_ context.Context, cast *Participants) (Step, error) {
 	m.cast = cast
-	m.rolled = nil
 	// A save a held status asks at a crossing is the boundary's to roll, with
 	// the boundary's own roller, as the legacy turn-end check rolls it.
 	if cast.courier != nil {
@@ -339,23 +320,19 @@ func (m *boundaryMachine) at(i int) Step {
 			if err := publish(ctx, bus, b); err != nil {
 				return nil, fmt.Errorf("announce %s for %q: %w", b.Kind, b.Subject, err)
 			}
-			return m.heard(ctx, bus, i, 0, nil, false)
+			return m.heard(ctx, i, 0, nil, false)
 		},
 	}
 }
 
 // heard is crossing i, published, heard from part from on (rest the
-// hearers of that part still to hear when resumed), then what the
-// crossing owes after its hearings: a turn's end's checks, then the next
+// hearers of that part still to hear when resumed), then the next
 // crossing.
 //
 // Errors: a hearing's; a pause that cannot be written.
-func (m *boundaryMachine) heard(ctx context.Context, bus events.EventBus, i, from int, rest []string, resumed bool) (Step, error) {
+func (m *boundaryMachine) heard(ctx context.Context, i, from int, rest []string, resumed bool) (Step, error) {
 	if err := m.hearCrossing(ctx, i, from, rest, resumed); err != nil {
 		return m.pose(err)
-	}
-	if b := m.crossed[i]; b.Kind == encounter.TurnEnded {
-		return m.turnEndChecks(ctx, bus, b, func() Step { return m.at(i + 1) })
 	}
 	return m.at(i + 1), nil
 }
@@ -365,7 +342,7 @@ func (m *boundaryMachine) heard(ctx context.Context, bus events.EventBus, i, fro
 // boundaries that came with them first.
 func (m *boundaryMachine) lapse(i int) Step {
 	if i >= len(m.lapses) {
-		return Done{Outcome: BoundaryOutcome{Announced: len(m.crossed) - m.announced, FollowUps: slices.Clone(m.rolled)}}
+		return Done{Outcome: BoundaryOutcome{Announced: len(m.crossed) - m.announced}}
 	}
 	l := m.lapses[i]
 	return Gather{

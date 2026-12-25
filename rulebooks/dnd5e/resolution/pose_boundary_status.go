@@ -76,7 +76,6 @@ func (m *boundaryMachine) pose(err error) (Step, error) {
 	}
 	settled := BoundaryOutcome{
 		Announced: min(p.at.Crossing+1, len(m.crossed)) - m.announced,
-		FollowUps: slices.Clone(m.rolled),
 	}
 	return Pause{Kind: PauseStatusOffer, Ask: p.stop.ask, Cost: p.stop.cost, Frozen: raw, settled: settled}, nil
 }
@@ -152,6 +151,6 @@ func (m *boundaryMachine) resume(cast *Participants) (Step, error) {
 		if i >= len(m.crossed) {
 			return m.lapseHeard(ctx, i-len(m.crossed), f.At.Rest, true)
 		}
-		return m.heard(ctx, bus, i, slices.Index(partsOf(m.crossed[i].Kind), f.At.Part), f.At.Rest, true)
+		return m.heard(ctx, i, slices.Index(partsOf(m.crossed[i].Kind), f.At.Part), f.At.Rest, true)
 	}}, nil
 }
