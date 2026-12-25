@@ -8,7 +8,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -40,13 +39,12 @@ func playCharacter(ctx context.Context, data *character.Data, game *status.Game)
 
 // loadMonsterForSheet is the monster load [playMonster] makes, held in a
 // variable so a test can count the loads a verb pays
-// (MonsterSheetLoadsForTest). It reconstitutes the record with its carried
-// conditions prepared on it, bus-free ([monstertraits.LoadMonster]).
-var loadMonsterForSheet = monstertraits.LoadMonster
+// (MonsterSheetLoadsForTest). It reconstitutes the record, bus-free
+// ([monster.Load]); what holds it is its statuses, read over the game.
+var loadMonsterForSheet = monster.Load
 
-// playMonster loads data as a live monster, its carried conditions
-// prepared, reading its statuses over game. Errors: those of
-// [monstertraits.LoadMonster].
+// playMonster loads data as a live monster reading its statuses over game.
+// Errors: those of [monster.Load].
 func playMonster(ctx context.Context, data *monster.Data, game *status.Game) (*monster.Monster, error) {
 	sheet, err := loadMonsterForSheet(ctx, data)
 	if err != nil {

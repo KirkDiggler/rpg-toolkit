@@ -4,11 +4,8 @@
 package session
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 )
@@ -23,29 +20,6 @@ import (
 // startsOverDetail is the detail of a second giving that started the count
 // over; a first giving carries none.
 const startsOverDetail = "starts over"
-
-// keptGivingToTell uses the receiver's answer alone. Its address is the
-// benefit as held after the give, whether fresh or restarted. The delivery
-// effects are not a telling: they can include the keeper's coordinator or
-// omit a retained receiver altogether.
-func keptGivingToTell(name string, g encounter.GrantedStatus, answer resolution.GiveStatusReceiverOutcome) (*encounter.ActivationResult, error) {
-	result, err := givingResult(name, g, answer.StartedOver)
-	if err != nil {
-		return nil, err
-	}
-	a := answer.Address
-	if a.MemberID == "" || a.ConditionRef == "" || a.SourceID == "" {
-		return nil, fmt.Errorf("status %q for %q: the rules did not supply the kept receiver's address", g.Grant.ID, g.Member)
-	}
-	if a.MemberID != string(g.Member) {
-		return nil, fmt.Errorf("status %q for %q: the kept receiver's address names %q", g.Grant.ID, g.Member, a.MemberID)
-	}
-	result.Address = &encounter.ConditionAddress{
-		MemberID:     g.Member,
-		ConditionKey: encounter.ConditionKey{ConditionRef: a.ConditionRef, SourceID: a.SourceID},
-	}
-	return result, nil
-}
 
 // addressedGivingToTell is a giving on the statuses path, ordinary or kept:
 // the rules answer every given receiver with the address it holds the
@@ -65,36 +39,6 @@ func addressedGivingToTell(name string, g encounter.GrantedStatus, answer resolu
 		ConditionKey: encounter.ConditionKey{ConditionRef: a.ConditionRef, SourceID: a.SourceID},
 	}
 	return result, nil
-}
-
-// ordinaryGivingToTell retains the existing telling: the delivered record
-// at the application address, or the one already held when it starts over.
-func ordinaryGivingToTell(
-	name string, g encounter.GrantedStatus, application string, startedOver bool,
-	effects []resolution.ImposedEffect, cast []resolution.Participant,
-) (*encounter.ActivationResult, error) {
-	result, err := givingResult(name, g, startedOver)
-	if err != nil {
-		return nil, err
-	}
-	if startedOver {
-		address, err := heldAddress(cast, g.Member, application)
-		if err != nil {
-			return nil, fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, err)
-		}
-		result.Address = address
-		return result, nil
-	}
-	for _, effect := range effects {
-		if effect.Kind == resolution.ImposedCondition && effect.RecipientID == string(g.Member) && effect.Address.SourceID == application {
-			result.Address = &encounter.ConditionAddress{
-				MemberID:     g.Member,
-				ConditionKey: encounter.ConditionKey{ConditionRef: effect.Address.ConditionRef, SourceID: effect.Address.SourceID},
-			}
-			return result, nil
-		}
-	}
-	return nil, fmt.Errorf("status %q for %q: the rules gave it but say nothing landed on them to tell", g.Grant.ID, g.Member)
 }
 
 // givingTold is the giver and what it was given with that a giving on the
@@ -124,33 +68,6 @@ func givingResult(name string, g encounter.GrantedStatus, startedOver bool) (*en
 		result.Detail = startsOverDetail
 	}
 	return result, nil
-}
-
-// heldAddress reads an ordinary giving's address from the receiver's
-// pre-giving cast: the entry whose source is the application itself.
-func heldAddress(cast []resolution.Participant, member encounter.MemberID, application string) (*encounter.ConditionAddress, error) {
-	var stored []json.RawMessage
-	for _, p := range cast {
-		switch {
-		case p.Character != nil && p.Character.ID == string(member):
-			stored = p.Character.Conditions
-		case p.Monster != nil && p.Monster.ID == string(member):
-			stored = p.Monster.Conditions
-		}
-	}
-	held, err := conditions.HeldAddresses(string(member), stored)
-	if err != nil {
-		return nil, err
-	}
-	for _, address := range held {
-		if address.SourceID == application {
-			return &encounter.ConditionAddress{
-				MemberID:     member,
-				ConditionKey: encounter.ConditionKey{ConditionRef: address.ConditionRef, SourceID: address.SourceID},
-			}, nil
-		}
-	}
-	return nil, errors.New("it started over, but the holder's sheet carries no entry of it to tell")
 }
 
 // tellGivenRecord tells the giving's receivers, at their own addresses and

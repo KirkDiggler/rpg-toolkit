@@ -20,7 +20,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/equipment"
@@ -131,10 +130,13 @@ func statusOriginOf(from encounter.StatusOrigin) status.Origin {
 // still cannot let a site status take a condition's id: [CheckContent], which
 // every launch asks, refuses it.
 func ConditionNames() map[string]string {
-	names := conditions.StatusNames()
-	out := make(map[string]string, len(names))
-	for _, name := range names {
-		out[name.ID] = name.Name
+	statuses := rulebookStatuses()
+	out := make(map[string]string, len(statuses))
+	for id, st := range statuses {
+		out[id] = st.Title
+		if st.Title == "" {
+			out[id] = st.Name
+		}
 	}
 
 	return out
@@ -766,31 +768,22 @@ func sameStatusGrant(a, b encounter.StatusGrant) bool {
 	return a.Until.Rounds == b.Until.Rounds
 }
 
-func compileGrantedStatus(g encounter.StatusGrant) (*status.CompileOutput, error) {
-	compiled, err := status.Compile(&status.CompileInput{ID: g.ID, Status: g.Status, Until: untilOf(g.Until)})
-	if err != nil {
-		return nil, fmt.Errorf("%w: status %q: %w", ErrUnknownContent, g.ID, err)
-	}
-	return compiled, nil
-}
-
 // shapeOfGiving is what a giving of grant is, as askGiving needs it before it
 // asks: its name, whether it is kept by its giver, whether it holds nothing.
-// With statuses live and the status in the session's game, it is read from
-// the game's status, as launch compiled it ([launchStatuses]): its Title, its
-// keeper's record ([status.Game.KeptRecordOf]) and Fleeting. Nothing is
-// compiled at the giving then, and the answer carries no library. Otherwise
-// it is the author's block compiled now ([compileGrantedStatus]).
+// It is read from the game's status, as launch compiled it
+// ([launchStatuses]): its Title, its keeper's record
+// ([status.Game.KeptRecordOf]) and Fleeting. Nothing is compiled at the
+// giving, and the answer carries no library.
 //
-// Errors: the game cannot be built, or gives the status with a refusal; and
-// compileGrantedStatus's.
+// Errors: the game cannot be built, does not have the status
+// ([ErrUnknownContent]), or gives it with a refusal.
 func shapeOfGiving(scope *writeScope, grant encounter.StatusGrant) (*status.CompileOutput, error) {
 	game, err := scope.game()
 	if err != nil {
 		return nil, err
 	}
-	if game == nil || !game.Has(grant.ID) {
-		return compileGrantedStatus(grant)
+	if !game.Has(grant.ID) {
+		return nil, fmt.Errorf("%w: status %q is not the game's", ErrUnknownContent, grant.ID)
 	}
 	_, kept := game.KeptRecordOf(grant.ID)
 	// The holes a giving fills are filled with stand-ins: only the status's
@@ -854,8 +847,7 @@ func (m *Manager) askGivingOnStatuses(
 	return answers, nil, err
 }
 
-// readStatusAnswersOnStatuses is [readStatusAnswers] for a giving on the
-// statuses path: every answer, ordinary or kept, is one of out.Receivers, and
+// readStatusAnswersOnStatuses reads a giving's answers: every answer, ordinary or kept, is one of out.Receivers, and
 // each given receiver is told at the address its answer names, naming its
 // giver (source) and what it was given with ([givingTold]).
 func readStatusAnswersOnStatuses(
@@ -983,59 +975,6 @@ func statusGivingRefusal(err error, first encounter.GrantedStatus, receivers int
 		return fmt.Errorf("giving status %q: %w", first.Grant.ID, err)
 	}
 	return fmt.Errorf("status %q for %q: %w", first.Grant.ID, first.Member, err)
-}
-
-func readStatusAnswers(
-	granted []encounter.GrantedStatus, compiled *status.CompileOutput, keeper encounter.MemberID, application string,
-	out *resolution.GiveStatusOutput, cast []resolution.Participant,
-) ([]askedStatus, error) {
-	answers := out.Receivers
-	if !compiled.KeptByGiver {
-		answers = []resolution.GiveStatusReceiverOutcome{{Member: string(granted[0].Member),
-			AlreadyHeld: out.AlreadyHeld, StartedOver: out.StartedOver, WhenGiven: out.WhenGiven}}
-	}
-	if len(answers) != len(granted) {
-		return nil, fmt.Errorf("status %q: rules answered for %d of %d receivers", granted[0].Grant.ID, len(answers), len(granted))
-	}
-	landing := &statusLanding{resolved: out.Resolved, keeper: keeper, application: application, holdsNothing: compiled.HoldsNothing,
-		// Its receivers' when-given acts are this verb's to carry out, over
-		// their answers ([carryOutTogether]).
-		carried: whenGivenCarried{Status: granted[0].Grant.ID}}
-	for _, receiver := range granted {
-		landing.carried.Holders = append(landing.carried.Holders, string(receiver.Member))
-	}
-	asked := make([]askedStatus, len(granted))
-	first := -1
-	for i, answer := range answers {
-		g := granted[i]
-		if answer.Member != string(g.Member) {
-			return nil, fmt.Errorf("status %q: rules answered for %q rather than %q", g.Grant.ID, answer.Member, g.Member)
-		}
-		asked[i] = askedStatus{grant: g, answer: answer}
-		if !asked[i].given() {
-			continue
-		}
-		if first == -1 {
-			first = i
-		}
-		if !compiled.HoldsNothing {
-			var told *encounter.ActivationResult
-			var err error
-			if compiled.KeptByGiver {
-				told, err = keptGivingToTell(compiled.Name, g, answer)
-			} else {
-				told, err = ordinaryGivingToTell(compiled.Name, g, application, answer.StartedOver, out.Effects, cast)
-			}
-			if err != nil {
-				return nil, err
-			}
-			landing.told = append(landing.told, *told)
-		}
-	}
-	if first >= 0 {
-		asked[first].landing = landing
-	}
-	return asked, nil
 }
 
 // statusGivingOf is the status a definition's effect gives its user, or nil
@@ -1252,8 +1191,8 @@ func dueUnit(due []encounter.DueStatus) []encounter.DueStatus {
 		!sameStatusGrant(first.Status.Grant, due[1].Status.Grant) {
 		return due[:1]
 	}
-	compiled, err := compileGrantedStatus(first.Status.Grant)
-	if err != nil || !compiled.KeptByGiver {
+	shape, err := status.CompileStatus(&status.CompileInput{ID: first.Status.Grant.ID, Status: first.Status.Grant.Status})
+	if err != nil || shape.KeeperID == "" {
 		return due[:1]
 	}
 	seen := map[encounter.MemberID]bool{first.Status.Member: true}
@@ -1433,9 +1372,7 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 		if errors.Is(err, status.ErrStatusGap) {
 			// A WORD ONLY THE STATUSES PATH SAYS ("stacks", "one applies") is
 			// not refused for the conditions library's gap: the status is
-			// asked of the new shape alone ([status.CheckAuthored] below). On
-			// the conditions path its giving is refused when given
-			// ([compileGrantedStatus]), never run as something else.
+			// asked of the new shape alone ([status.CheckAuthored] below).
 			if shape, shapeErr := status.CompileStatus(&status.CompileInput{ID: a.ID, Status: a.Status}); shapeErr == nil && shape.KeeperID != "" {
 				out.Refusals = append(out.Refusals, sheetless[a.ID]...)
 			}

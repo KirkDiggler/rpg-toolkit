@@ -4,16 +4,12 @@
 package session
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
 	"strings"
 
-	"github.com/cyberphone/json-canonicalization/go/src/webpki.org/jsoncanonicalizer"
-
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -229,47 +225,6 @@ func statusShownFromStatuses(seen status.Seen) encounter.StatusShown {
 	return shown
 }
 
-// seenConditions reports what a sheet's stored conditions name themselves by,
-// through the conditions package's own reader, so this seam names no condition
-// type and holds none. The set is non-nil even when empty: a sheet was read.
-//
-// AN ADDRESS HELD TWICE IS TOLD APART: two stored conditions at one address
-// (the animated armor's poison and psychic immunity, no source) each carry
-// their stored record, canonical ([jsoncanonicalizer.Transform]), as their
-// Given, so no two rows are identical; a row whose address is held once
-// carries none, as it always has.
-//
-// A sheet holding a condition that cannot be read is reported as nil —
-// nothing observed — rather than failing the verb or listing the rest: the
-// strict loaders refuse that sheet wherever it is played, and a list that
-// left the unreadable one out would claim, known, that the member does not
-// hold it, and unknown is never read as false.
-func seenConditions(member string, raw []json.RawMessage) *encounter.ConditionSet {
-	held, err := conditions.HeldAddresses(member, raw)
-	if err != nil {
-		return nil
-	}
-	count := make(map[encounter.ConditionKey]int, len(held))
-	for _, address := range held {
-		count[encounter.ConditionKey{ConditionRef: address.ConditionRef, SourceID: address.SourceID}]++
-	}
-	set := &encounter.ConditionSet{Conditions: make([]encounter.SeenCondition, 0, len(held))}
-	for i, address := range held {
-		row := encounter.SeenCondition{ConditionKey: encounter.ConditionKey{
-			ConditionRef: address.ConditionRef, SourceID: address.SourceID,
-		}}
-		if count[row.ConditionKey] > 1 {
-			canonical, err := jsoncanonicalizer.Transform(raw[i])
-			if err != nil {
-				return nil
-			}
-			row.Given = string(canonical)
-		}
-		set.Conditions = append(set.Conditions, row)
-	}
-	return set
-}
-
 // statusGame is the verb's game of statuses, the one the sheet seam beside
 // this one reads with ([standingSeam.statusGame]); nil while statuses are not
 // live. Errors: those of [Manager.statusesGame].
@@ -281,8 +236,8 @@ func (s equipmentSeam) statusGame() (*status.Game, error) {
 // sheet order: each one's ref ([status.RefOf]), its link as the source, and
 // what it was given with as [status.GivenKey] spells it, so a reader can give
 // it again. The set is non-nil even when empty: a sheet was read. A status
-// whose with cannot be written is unknown, as an unreadable condition is
-// ([seenConditions]): the member's holdings are reported nil.
+// whose with cannot be written is unknown: the member's holdings are
+// reported nil.
 func seenStatuses(statuses []status.Data) *encounter.ConditionSet {
 	set := &encounter.ConditionSet{Conditions: make([]encounter.SeenCondition, 0, len(statuses))}
 	for _, held := range statuses {

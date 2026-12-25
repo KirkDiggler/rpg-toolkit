@@ -199,7 +199,7 @@ func (s *SiteStatusesLiveSuite) TestASiteStatusGivenTwiceFollowsItsAgain() {
 	s.Require().Len(again.landing.told, 1)
 	s.Equal(&encounter.ConditionAddress{MemberID: "alice", ConditionKey: encounter.ConditionKey{
 		ConditionRef: status.RefOf("renewed").String(), SourceID: statusApplicationID("sess", "renewed", "alice", "cook"),
-	}}, again.landing.told[0].Address, "told at the address the rules name, not one read from conditions (heldAddress)")
+	}}, again.landing.told[0].Address, "told at the address the rules name")
 	s.Len(s.held("renewed"), 1, "still one holding")
 	s.Equal(statusApplicationID("sess", "renewed", "alice", "cook"), s.held("renewed")[0].Link)
 }

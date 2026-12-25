@@ -309,8 +309,9 @@ func (m *Manager) guardBySeat(ctx context.Context, character string) (*actingGua
 // seatChooser answers a status's offer for whoever no player is seated at
 // (decision Q7): a monster, a world NPC, a character seated in no run or in
 // another. It takes such an offer, as the old autofire did. For a character
-// seated in this run it gives no answer, so the call pauses
-// ([resolution.PauseStatusOffer]) and the player is asked through a window.
+// seated in this run it gives no answer, so the call pauses at the offer's
+// moment (the pause's Kind; [statusOffer] tells it is a status's offer) and
+// the player is asked through a window.
 //
 // IT OWNS NO RULE. Whether the offer is worth taking, and whether it can be
 // paid, are the courier's: an unpayable offer is never put to a chooser.

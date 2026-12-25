@@ -4,13 +4,10 @@
 package session
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -78,30 +75,4 @@ func TestTheGiverAndGivenTravelBesideTheAddress(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "cook", applied.Giver)
 	require.Empty(t, applied.Given, "an ignored repeat's Given is not invented")
-}
-
-// immunityRecord is a stored immunity to kind on the armor, as its stat
-// block gives it (no source).
-func immunityRecord(t *testing.T, kind damage.Type) json.RawMessage {
-	raw, err := json.Marshal(conditions.ImmunityData{Ref: refs.MonsterTraits.Immunity(), OwnerID: "armor", DamageType: kind})
-	require.NoError(t, err)
-	return raw
-}
-
-// AN ADDRESS HELD TWICE ON THE CONDITION PATH IS TOLD APART: each row at a
-// repeated address carries its record as its Given, so the frame sees two
-// rows, not one row twice (the animated armor's poison and psychic
-// immunity); an address held once carries no Given.
-func TestAConditionAddressHeldTwiceIsToldApartBySighting(t *testing.T) {
-	once := seenConditions("armor", []json.RawMessage{immunityRecord(t, damage.Poison)})
-	require.NotNil(t, once)
-	require.Len(t, once.Conditions, 1)
-	require.Empty(t, once.Conditions[0].Given, "an address held once carries none")
-
-	twice := seenConditions("armor", []json.RawMessage{immunityRecord(t, damage.Poison), immunityRecord(t, damage.Psychic)})
-	require.NotNil(t, twice)
-	require.Len(t, twice.Conditions, 2)
-	require.Equal(t, twice.Conditions[0].ConditionKey, twice.Conditions[1].ConditionKey, "precondition: one address")
-	require.NotEmpty(t, twice.Conditions[0].Given)
-	require.NotEqual(t, twice.Conditions[0].Given, twice.Conditions[1].Given, "each row is told apart")
 }
