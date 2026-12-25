@@ -85,5 +85,8 @@ func NewSkeletonCaptain(id string) *monster.Monster {
 	m.AddTraitData(conditions.MustImmunityJSON(id, damage.Poison))
 	m.AddStatus(immunity(damage.Poison))
 
+	// Darkvision 60 ft., the Skeleton's, which this block is built from.
+	m.AddStatus(darkvision(60))
+
 	return m
 }

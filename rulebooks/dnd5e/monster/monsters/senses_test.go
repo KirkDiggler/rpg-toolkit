@@ -95,7 +95,7 @@ func TestEveryShippedMonsterHoldsTheSensesItsBlockLists(t *testing.T) {
 	want := map[string]sees{
 		refs.Monsters.Skeleton().String():        darkvision,
 		refs.Monsters.Zombie().String():          darkvision,
-		refs.Monsters.SkeletonCaptain().String(): none, // not an SRD block; lists no sense
+		refs.Monsters.SkeletonCaptain().String(): darkvision, // the Skeleton's, which it is built from
 		refs.Monsters.Ghoul().String():           darkvision,
 		refs.Monsters.GiantRat().String():        darkvision,
 		refs.Monsters.Wolf().String():            none,
