@@ -18,13 +18,23 @@ import (
 // on Bane (link bane-1), with baned under that link on the rester and the
 // ally; the hold's turn count is gone, since a status concentration carries
 // none (an hour-plus hold and a one-minute hold are the same record).
+// The spell's lasting (spell_lasting under bane-1), which every cast of a
+// concentration spell gives its caster, is what a rest ends; its ending
+// ends the hold through the link.
+
+// baneLasting is the rester's lasting for the Bane cast under bane-1, ten
+// turns left.
+func baneLasting() status.Data {
+	return status.Data{ID: status.SpellLastingID, Link: "bane-1",
+		With: map[string]any{"link": "bane-1", status.NumberTurnEnds: 10}, Have: map[string]int{"turns": 10}}
+}
 
 // baneHold is the rester concentrating on Bane, holding baned on bane-1, and
 // the ally holding baned on bane-1.
 func (s *ShortRestTestSuite) baneHold() (rester, ally *character.Data) {
 	baned := status.Data{ID: "baned", Link: "bane-1", With: map[string]any{status.GiverHole: shortResterID}}
 	rester = s.rester()
-	rester.Statuses = append(heldBaneConcentration(), baned)
+	rester.Statuses = append(heldBaneConcentration(), baneLasting(), baned)
 	ally = s.rester()
 	ally.ID, ally.Name = restAllyID, "Rest Ally"
 	ally.Statuses = []status.Data{baned}
@@ -43,7 +53,7 @@ func (s *ShortRestTestSuite) TestAOneMinuteHoldEndsAndIsNamed() {
 	held := out.ConcentrationBreaks[0]
 	s.Equal(encounter.MemberID(shortResterID), held.Caster)
 	s.Equal(refs.Spells.Bane().String(), held.Spell.Ref)
-	s.Equal("rest", held.Reason, "the rulebook ends a hold on any rest")
+	s.Equal(string(status.ReasonRested), held.Reason, "the rulebook ends a hold on any rest: rested")
 	removedFrom := make([]encounter.MemberID, 0, len(held.Removed))
 	for _, removed := range held.Removed {
 		s.Require().NotNil(removed.Address)
@@ -82,7 +92,7 @@ func (s *ShortRestTestSuite) TestAHoldStripsItsEffectFromAMonster() {
 	goblin := monsters.NewGoblin(goblinID).ToData()
 	goblin.Statuses = []status.Data{{ID: "baned", Link: "bane-1", With: map[string]any{status.GiverHole: shortResterID}}}
 	rester := s.rester()
-	rester.Statuses = heldBaneConcentration()
+	rester.Statuses = append(heldBaneConcentration(), baneLasting())
 
 	out, err := ShortRest(s.ctx, &ShortRestInput{Game: rulebookGame(),
 		Character: rester, Others: []Participant{{Monster: goblin}},

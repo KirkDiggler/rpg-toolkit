@@ -217,7 +217,7 @@ func (s *ShortRestTestSuite) TestARefusedRestReturnsNoBrokenHold() {
 	s.NotErrorIs(err, ErrLegacyHeld, "refused by the rest, not by a legacy record")
 	s.Contains(err.Error(), "short rest "+`"`+shortResterID+`"`)
 	s.Require().Nil(out)
-	s.Equal(append(heldBaneConcentration(), ally.Statuses[0]), rester.Statuses, "the rester still concentrates")
+	s.Equal(append(heldBaneConcentration(), baneLasting(), ally.Statuses[0]), rester.Statuses, "the rester still concentrates")
 	s.Require().Len(ally.Statuses, 1)
 	s.Equal("baned", ally.Statuses[0].ID, "the ally still holds the bane")
 }
