@@ -131,6 +131,12 @@ type frozenCourier struct {
 // PassedReason says why an offer was passed over.
 type PassedReason string
 
+// PassedCannotFill is an offer whose yes needs a number neither the moment
+// nor the status's giving carries (Wrath of the Storm's save DC, held by
+// a creature with no spell save DC and given none): taking it could not
+// be carried out, so it is not offered, and nothing is paid.
+const PassedCannotFill PassedReason = "what it does cannot be worked out here"
+
 // PassedCannotPause is an offer met inside a hearing that cannot pause (a
 // giving's given, a link's ending, standing up, a rest, a departure) that
 // no chooser answered at once: it could not be asked there. No rulebook
@@ -217,6 +223,9 @@ func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, 
 	whom, err := c.resolveTo(s, offer.To, at.Parts)
 	if err != nil {
 		return nil, err
+	}
+	if group = c.fillable(s, group, at); len(group) == 0 {
+		return nil, nil
 	}
 	turn, _ := status.SplitCost(offer.Costs)
 	var out []sourced
@@ -442,6 +451,54 @@ func (c *courier) defaultAnswer(chooser string) (Answer, bool) {
 		return Take(""), true
 	}
 	return Answer{}, false
+}
+
+// fillable is the offers of group whose yes can be carried out at at:
+// what the offering status does on a yes to each ([yesDos]) fills from
+// at's numbers, with the holder's beneath and the giving's over them
+// ([status.FillFor]). One that does not fill is passed over
+// ([PassedCannotFill]), never asked: a yes to it would be paid for and
+// then refused. A status the holder no longer holds keeps group as it is.
+func (c *courier) fillable(s sourced, group []status.Offer, at courierEvent) []status.Offer {
+	var held *status.Status
+	for _, st := range c.heldBy(s.Holder) {
+		if st.Name == s.Status && st.Link == s.Link {
+			held = &st
+			break
+		}
+	}
+	if held == nil {
+		return group
+	}
+	numbers := c.numbered(at).Numbers
+	kept := group[:0:0]
+	for _, o := range group {
+		if _, err := status.FillFor(*held, yesDos(*held, o.For), numbers); err != nil {
+			c.passed = append(c.passed, PassedOffer{Holder: s.Holder, Status: s.Status,
+				Ask: c.askOf(s.source(), s.Holder, at.Event), Why: PassedCannotFill})
+			continue
+		}
+		kept = append(kept, o)
+	}
+	return kept
+}
+
+// yesDos is what st does on a yes to its offer for: the dos of each effect
+// that hears [status.Choice] for that offer with a yes.
+func yesDos(st status.Status, offer generic.Value) []status.Do {
+	var out []status.Do
+	for _, e := range st.Effects {
+		if !slices.Contains(e.On, status.Choice) {
+			continue
+		}
+		for _, w := range e.When {
+			if slices.Contains(w[status.FacetFor], offer) && slices.Contains(w[status.FacetChoice], status.Yes) {
+				out = append(out, e.Do...)
+				break
+			}
+		}
+	}
+	return out
 }
 
 // chosenOffer is the offer of offers a answers, read against the offers
