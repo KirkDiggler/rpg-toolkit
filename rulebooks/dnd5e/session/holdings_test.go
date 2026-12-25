@@ -217,7 +217,7 @@ func (s *HoldingsSuite) launchHeirloom(
 		s.members = append(s.members, c.ID)
 	}
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
@@ -228,6 +228,7 @@ func (s *HoldingsSuite) launchHeirloom(
 	sc := heirloomWorld(knows)
 	sc.Monsters = append(sc.Monsters, monsters...)
 	launched := launchScene(s.T(), mgr, sc)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	// THE BODY IS A BODY BECAUSE ITS SHEET SAYS SO. The session's standing
 	// seam reads this record, so a captain whose sheet said otherwise would
