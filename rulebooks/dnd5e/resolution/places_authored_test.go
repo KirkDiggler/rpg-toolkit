@@ -6,6 +6,7 @@ package resolution
 import (
 	"encoding/json"
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
@@ -551,5 +552,112 @@ func (s *PlacesTestSuite) TestAConcentratingHeroBurnedByThePitIsToldOnTheAct() {
 			told = append(told, boundary.Saved...)
 		}
 		s.Len(told, 1, "%s: the scorch's save is told, her concentration save only on its break", door.name)
+	}
+}
+
+// TestACastPlacesEndingEndsWhatItGaveOrRefuses: the hero steps into the
+// cleric's cast floor and is scorched under its link. When the cleric's
+// concentration breaks (her breaker hears doused), the hold lets go of
+// everything under the link: with the hero handed in her scorch ends with
+// it, and nothing of the link is left anywhere; with the hero not handed
+// in the call is refused naming her, before anything moves, so her scorch
+// is never left orphaned under a dead link. The place remembers whom it
+// reached for exactly this.
+func (s *PlacesTestSuite) TestACastPlacesEndingEndsWhatItGaveOrRefuses() {
+	places, areas, cleric := s.castFloor()
+	roller := &facesRoller{faces: []int{2, 3, 4}}
+	stepped, err := s.run(s.step(farOff, intoTheFog, roller, nil), roller, s.placesWorld(farOff, areas...), places,
+		s.party(nil, nil, cleric)...)
+	s.Require().NoError(err)
+	hero := statusesOf(stepped, heroID)
+	s.Equal("fog-1", links(hero)["scorched"])
+	places = placesAfter(places, stepped)
+	s.Equal([]string{reached(heroID)}, reachOf(places[0].Statuses, "fog-1"), "the place remembers the hero")
+	breaking := append(slices.Clone(cleric), status.Data{ID: "breaker"})
+	world := s.placesWorld(intoTheFog, areas...)
+
+	party := s.party(hero, nil, breaking)
+	_, err = s.run(&courierProbe{at: doused(courierClericID)}, dice.NewRoller(), world, places, party[1:]...)
+	s.Require().ErrorIs(err, ErrHolderNotHandedIn, "the hero, not handed in, would be left holding a scorch under a dead link")
+	s.ErrorContains(err, heroID)
+
+	out, err := s.run(&courierProbe{at: doused(courierClericID)}, dice.NewRoller(), world, places, party...)
+	s.Require().NoError(err)
+	s.Equal([][3]string{{"fog-1", status.RefOf("burning_floor").String(), string(status.ReasonConcentrationBroken)}},
+		placesEndedOf(out.PlacesEnded))
+	for _, id := range []string{heroID, courierClericID} {
+		for name, link := range links(statusesOf(out, id)) {
+			s.NotEqual("fog-1", link, "%s's %s outlived the link", id, name)
+		}
+	}
+	s.Require().Len(out.ConcentrationBreaks, 1)
+	s.Require().Len(out.ConcentrationBreaks[0].Removed, 1)
+	s.Equal(encounter.MemberID(heroID), out.ConcentrationBreaks[0].Removed[0].Address.MemberID, "the hero's scorch came off")
+}
+
+// TestAnAuthoredPlacesClosingLeavesOnlyItsMarker: the hero steps into the
+// opened pit and takes its once-a-turn marker under the pit's link; the
+// pit remembers her. Closing the pit, with her handed in or not, ends the
+// pit's floor and nothing else: the marker, which ends at her turn's end
+// and not with the link, is the one status of the link left anywhere.
+// Nothing an author's occupants word gives ends with the link, so there
+// is nothing to orphan.
+func (s *PlacesTestSuite) TestAnAuthoredPlacesClosingLeavesOnlyItsMarker() {
+	s.game = s.authoredGame(placesSite)
+	_, area := s.pit()
+	opened, err := s.opening(s.placesWorld(outside, area), []Place{{ID: pitID}})
+	s.Require().NoError(err)
+	places := placesAfter([]Place{{ID: pitID}}, opened.Resolved)
+	roller := &facesRoller{faces: []int{2, 3, 4}}
+	stepped, err := s.run(s.step(outside, onTheEdge, roller, nil), roller, s.placesWorld(outside, area), places, s.party(nil, nil, nil)...)
+	s.Require().NoError(err)
+	hero := statusesOf(stepped, heroID)
+	places = placesAfter(places, stepped)
+	s.Equal([]string{reached(heroID)}, reachOf(places[0].Statuses, pitLink), "the pit remembers the hero")
+
+	world := s.placesWorld(onTheEdge, area)
+	at := status.Address{Holder: pitID, Status: authoredFloorID, Link: pitLink}
+	party := s.party(hero, nil, nil)
+	for _, cast := range [][]Participant{party[1:], party} {
+		closed, err := ClosePlace(s.ctx, &ClosePlaceInput{Interaction: s.input(world, places, cast...), Address: at})
+		s.Require().NoError(err, "the marker outlives the pit: nobody need be handed in to close it")
+		s.True(closed.Closed)
+		s.Equal([]Place{{ID: pitID}}, closed.Resolved.DirtyPlaces, "handed back empty")
+		s.Nil(statusesOf(closed.Resolved, heroID), "the hero, handed in or not, is untouched")
+		s.Empty(closed.Resolved.ReachDropped)
+	}
+	s.Equal(map[string]string{touchedID: pitLink}, links(hero), "her marker is all that is left of the pit")
+}
+
+// TestACopyEndingWithItsCastPlaceAbsentLeavesThePlacesMark pins the cost
+// of a place being no one to tell: the hero's scorch from the cleric's
+// cast floor ends at her turn's end with the place not handed in, so the
+// place still remembers her. A later break of the cleric's concentration
+// with the hero not handed in is refused, though she holds nothing of the
+// link (safe: never an orphan); with her handed in it goes through, and
+// nothing of the link is left.
+func (s *PlacesTestSuite) TestACopyEndingWithItsCastPlaceAbsentLeavesThePlacesMark() {
+	places, areas, cleric := s.castFloor()
+	roller := &facesRoller{faces: []int{2, 3, 4}}
+	stepped, err := s.run(s.step(farOff, intoTheFog, roller, nil), roller, s.placesWorld(farOff, areas...), places,
+		s.party(nil, nil, cleric)...)
+	s.Require().NoError(err)
+	places = placesAfter(places, stepped)
+	world := s.placesWorld(intoTheFog, areas...)
+	ended, err := s.run(s.turnEnd(), dice.NewRoller(), world, nil, s.party(statusesOf(stepped, heroID), nil, cleric)...)
+	s.Require().NoError(err, "the place is no one to tell")
+	s.Empty(links(statusesOf(ended, heroID)), "her scorch ends at her turn's end")
+	s.Equal([]string{reached(heroID)}, reachOf(places[0].Statuses, "fog-1"), "the place, not handed in, still remembers her")
+
+	party := s.party(statusesOf(ended, heroID), nil, append(slices.Clone(cleric), status.Data{ID: "breaker"}))
+	_, err = s.run(&courierProbe{at: doused(courierClericID)}, dice.NewRoller(), world, places, party[1:]...)
+	s.Require().ErrorIs(err, ErrHolderNotHandedIn, "the stale mark asks for her")
+	out, err := s.run(&courierProbe{at: doused(courierClericID)}, dice.NewRoller(), world, places, party...)
+	s.Require().NoError(err)
+	s.Len(out.PlacesEnded, 1)
+	for _, id := range []string{heroID, courierClericID} {
+		for name, link := range links(statusesOf(out, id)) {
+			s.NotEqual("fog-1", link, "%s's %s outlived the link", id, name)
+		}
 	}
 }

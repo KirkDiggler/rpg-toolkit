@@ -297,8 +297,7 @@ func (s *CourierTestSuite) TestAGivingWhoseGiverIsAbsentIsRefused() {
 // TestAnOccupantsCopyIsGivenByThePlace: the cleric's Fog Cloud opens a
 // burning floor; the hero steps in with the cleric not handed in. The
 // floor's scorched is given by the place, not the caster, so nothing
-// refuses. The place is no one to tell, so its own status writes no reach
-// for the hero: a call that ends the scorch needs no place handed in.
+// refuses: the place is handed in, and its own status remembers the hero.
 func (s *PlacesTestSuite) TestAnOccupantsCopyIsGivenByThePlace() {
 	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.FogCloud, SpellSaveDC: castStatusDC})
 	s.Require().NotNil(d)
@@ -320,7 +319,8 @@ func (s *PlacesTestSuite) TestAnOccupantsCopyIsGivenByThePlace() {
 	s.Require().True(ok)
 	s.Equal("fog-1", scorched.Link)
 	s.Equal("fog-1", scorched.With[status.GiverHole], "the place is the giver")
-	s.Empty(out.DirtyPlaces, "the place, no one to tell, writes no reach and is not handed back")
+	s.Require().Len(out.DirtyPlaces, 1)
+	s.Equal([]string{reached(heroID)}, reachOf(out.DirtyPlaces[0].Statuses, "fog-1"), "the place remembers the hero")
 }
 
 // TestEveryDoorThatCanEndALinkTakesNotHandedIn: checks, skill and save
