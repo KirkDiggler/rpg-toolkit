@@ -41,9 +41,10 @@ func (s *WorldClockDoorsSuite) freeRoam(rolls []int, at []spatial.Position, shee
 	s.T().Helper()
 	s.characters = newFakeCharacters(sheets...)
 	s.dice = &sequenceDice{rolls: rolls}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	sessions := newFakeSessions()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: session.Pass{},
-		Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: s.characters,
+		Sessions: sessions, Encounters: newFakeEncounters(), Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
@@ -55,6 +56,7 @@ func (s *WorldClockDoorsSuite) freeRoam(rolls []int, at []spatial.Position, shee
 		Field: encounter.FieldInput{Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 12, 8)}},
 		Party: party,
 	})
+	lookAgainLive(s.T(), mgr, s.characters, sessions, "sess")
 	turn, err := mgr.Turn(context.Background(), &session.TurnInput{Session: "sess", Member: sheets[0].ID})
 	s.Require().NoError(err)
 	s.Require().Equal(session.ClockWorld, turn.Clock, "precondition: free roam, nobody is fighting")
@@ -94,7 +96,7 @@ func (s *WorldClockDoorsSuite) stored(id string) *character.Data {
 // lands, and the round lent to price it does not survive on the sheet.
 func (s *WorldClockDoorsSuite) TestAFreeRoamSwingIsAdmitted() {
 	s.freeRoam([]int{15, 5}, []spatial.Position{{X: 1, Y: 1}, {X: 2, Y: 1}}, armedFighter("alice"), armedFighter("bob"))
-	rewound(s.characters, armedFighter("alice"), armedFighter("bob"))
+	rewoundOnStatuses(s.characters, armedFighter("alice"), armedFighter("bob"))
 
 	row := s.row("alice", session.VerbAttack, "")
 	s.Require().True(row.Available, "bob is in reach: %+v", row.Why)
@@ -114,7 +116,7 @@ func (s *WorldClockDoorsSuite) TestAFreeRoamSwingIsAdmitted() {
 // before a die is rolled.
 func (s *WorldClockDoorsSuite) TestAFreeRoamSwingOutOfReachIsRefused() {
 	s.freeRoam([]int{15, 5}, []spatial.Position{{X: 1, Y: 1}, {X: 6, Y: 1}}, armedFighter("alice"), armedFighter("bob"))
-	rewound(s.characters, armedFighter("alice"), armedFighter("bob"))
+	rewoundOnStatuses(s.characters, armedFighter("alice"), armedFighter("bob"))
 
 	row := s.row("alice", session.VerbAttack, "")
 	s.False(row.Available)

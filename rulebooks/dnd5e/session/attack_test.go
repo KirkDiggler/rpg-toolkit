@@ -174,6 +174,16 @@ func rewound(characters *fakeCharacters, sheets ...*character.Data) {
 	}
 }
 
+// rewoundOnStatuses is rewound for a run already re-looked at on statuses:
+// the fixture sheets go back holding the free reactions as statuses and no
+// condition, so a write after the look keeps the sheets read from their
+// statuses.
+func rewoundOnStatuses(characters *fakeCharacters, sheets ...*character.Data) {
+	for _, sheet := range sheets {
+		characters.byID[sheet.ID] = withFreeStatuses(sheet)
+	}
+}
+
 func (s *AttackTestSuite) swing(mgr *session.Manager) (*session.AttackOutput, error) {
 	return mgr.Attack(context.Background(), &session.AttackInput{
 		Session: "sess", Attacker: "alice", Target: "bob",
