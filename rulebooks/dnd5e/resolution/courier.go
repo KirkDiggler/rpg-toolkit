@@ -56,13 +56,27 @@ type sourced struct {
 	Holder, Status, Link string
 	Do                   status.Do
 	From                 status.Origin
+	// Title is what a player is shown for the held copy that did Do
+	// ([copyTitle]); empty for a step no held copy made.
+	Title string
 }
 
 // heldSourced is the do d of the held status st, held by holder: its
 // origin is st itself, or, for a status a place holds, the place
-// ([courier.originOf]).
+// ([courier.originOf]); its title is st's own ([copyTitle]).
 func (c *courier) heldSourced(holder string, st status.Status, d status.Do) sourced {
-	return sourced{Holder: holder, Status: st.Name, Link: st.Link, Do: d, From: c.originOf(holder, st.Name)}
+	return sourced{Holder: holder, Status: st.Name, Link: st.Link, Do: d, From: c.originOf(holder, st.Name), Title: copyTitle(st)}
+}
+
+// copyTitle is what a player is shown for the one copy st: its own Title
+// (typed at its giving, "Poison Immunity"), or its name when it has none.
+// A title looked up by id ([status.TitleOf]) is the first copy's, and two
+// copies of one id titled apart would both read as the first.
+func copyTitle(st status.Status) string {
+	if st.Title != "" {
+		return st.Title
+	}
+	return st.Name
 }
 
 // originOf is what a step of holder's status id records as the origin of
@@ -142,6 +156,9 @@ type givenRecord struct {
 	// already held the status (no copy of this giving is held).
 	Given   string
 	Stopped bool
+	// Title is what a player is shown for the copy this giving put on the
+	// holder ([copyTitle]); empty when no copy of it is held.
+	Title string
 	// Replaced are the copies this giving replaced and the holder holds
 	// again in their place ([courier.renew]): no ending of the call's
 	// ([courier.endedResults]), they are told beside the giving, ahead of
@@ -174,6 +191,16 @@ func (c *courier) instanceDetail(g givenRecord) string {
 // never a status given. Its endings' twin is [goneRecord.untold].
 func (g givenRecord) untold() bool {
 	return g.Stopped || status.IsBookkeeping(g.Status)
+}
+
+// givenTitle is what a player is shown for g's status: the title of the
+// copy g put on its holder, or, for a giving the holder ignored because it
+// already held the status, the held status's ([status.TitleOf]).
+func (c *courier) givenTitle(g givenRecord) string {
+	if g.Title != "" {
+		return g.Title
+	}
+	return status.TitleOf(c.heldBy(g.Holder), g.Status)
 }
 
 // spoken is what one held status said and did at one firing: its answers
@@ -561,6 +588,7 @@ func (c *courier) recordGone(holder string, before status.Held, gone []generic.G
 		}
 		if match >= 0 {
 			left[match] = false
+			record.Title = copyTitle(before[match])
 			if d, err := status.ToData(before[match]); err == nil {
 				record.Saved = &d
 			}

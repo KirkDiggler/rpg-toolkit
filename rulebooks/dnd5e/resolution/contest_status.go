@@ -103,17 +103,17 @@ func (m *contestMachine) statusAt() courierEvent {
 func (m *contestMachine) statusAtStake() ImposedEffect {
 	c := m.cast.courier
 	if len(m.in.Statuses) > 0 {
-		id := m.in.Statuses[0].ID
-		ref := status.RefOf(id)
+		g := m.in.Statuses[0]
+		ref := status.RefOf(g.ID)
 		return ImposedEffect{
-			Kind: ImposedCondition, Ref: ref, Description: status.TitleOf(c.heldBy(m.in.SaverID), id),
+			Kind: ImposedCondition, Ref: ref, Description: c.titleGiven(g.ID, g.With),
 			RecipientID: m.in.SaverID,
 			Address:     dnd5eEvents.ConditionAddress{MemberID: m.in.SaverID, ConditionRef: ref.String()},
 		}
 	}
 	owner := m.in.Removal.Owner
 	id, _ := removedStatus(owner)
-	name := status.TitleOf(c.heldBy(owner.MemberID), id)
+	name := linkedTitle(c.heldBy(owner.MemberID), id, owner.SourceID)
 	return removedEffect(owner, name, m.in.Removal.Reason, name+" ends")
 }
 
@@ -155,7 +155,7 @@ func (m *contestMachine) statusRemove(next func([]ImposedEffect) (Step, error)) 
 		}
 		match := func(st status.Status) bool { return st.Name == id && st.Link == owner.SourceID }
 		before := c.heldBy(owner.MemberID)
-		name := status.TitleOf(before, id)
+		name := linkedTitle(before, id, owner.SourceID)
 		held := false
 		for _, st := range before {
 			held = held || match(st)
@@ -168,4 +168,28 @@ func (m *contestMachine) statusRemove(next func([]ImposedEffect) (Step, error)) 
 		}
 		return next([]ImposedEffect{removedEffect(owner, name, m.in.Removal.Reason, name+" ends")})
 	}}
+}
+
+// titleGiven is what a player is shown for id given with with: the title
+// the copy would carry once given (a typed status is titled by its type at
+// the giving, [copyTitle]), or id when the game refuses the giving.
+func (c *courier) titleGiven(id string, with map[string]any) string {
+	given, err := c.game.Give(&status.GiveInput{ID: id, With: maps.Clone(with)})
+	if err != nil {
+		return id
+	}
+	return copyTitle(given.Status)
+}
+
+// linkedTitle is what a player is shown for the copy of id held under
+// link in held ([copyTitle]), or [status.TitleOf] when none is. A removal
+// names a status and its link only, so of two copies under one link the
+// first is told.
+func linkedTitle(held status.Held, id, link string) string {
+	for _, st := range held {
+		if st.Name == id && st.Link == link {
+			return copyTitle(st)
+		}
+	}
+	return status.TitleOf(held, id)
 }

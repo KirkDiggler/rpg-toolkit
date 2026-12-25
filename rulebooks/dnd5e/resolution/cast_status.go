@@ -917,7 +917,7 @@ func appliedStatuses(c *courier, mark int) []ImposedEffect {
 				fmt.Sprintf("%s replaced by a newer instance", r.Title)))
 		}
 		applied = append(applied, ImposedEffect{
-			Kind: ImposedCondition, Ref: ref, Description: status.TitleOf(c.heldBy(g.Holder), g.Status),
+			Kind: ImposedCondition, Ref: ref, Description: c.givenTitle(g),
 			Detail:      c.instanceDetail(g),
 			RecipientID: g.Holder,
 			Address:     dnd5eEvents.ConditionAddress{MemberID: g.Holder, ConditionRef: ref.String(), SourceID: g.Link},

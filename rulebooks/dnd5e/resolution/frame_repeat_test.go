@@ -26,8 +26,9 @@ func (s *PreviewTestSuite) armorImmunity(kind string) string {
 // holding immunity twice, to poison and to psychic, under no link. The
 // preview frames both and answers both: each immunity does not apply to
 // the dagger's piercing, for that reason. Neither row says what it would
-// do: a row that does not apply shows no Does ([previewRows]), so the two
-// read alike and are told apart by being two.
+// do (a row that does not apply shows no Does, [previewRows]); the two are
+// told apart by their titles, each copy titled by the type it was given
+// with.
 func (s *PreviewTestSuite) TestAnAffordAgainstTheArmorAnswersBothImmunities() {
 	poison, psychic := previewSeenStatus("immunity", ""), previewSeenStatus("immunity", "")
 	poison.Given, psychic.Given = s.armorImmunity("poison"), s.armorImmunity("psychic")
@@ -35,11 +36,14 @@ func (s *PreviewTestSuite) TestAnAffordAgainstTheArmorAnswersBothImmunities() {
 
 	rows := previewRowsOf(out.StatusRowsHeldByTarget[informGoblin1], "immunity")
 	s.Require().Len(rows, 2, "both immunities answer")
+	titles := []string{}
 	for _, row := range rows {
 		s.Equal(generic.DoesNotApply, row.State)
 		s.Equal("It is piercing damage", row.Why)
 		s.Empty(row.Does)
+		titles = append(titles, row.Title)
 	}
+	s.ElementsMatch([]string{"Poison Immunity", "Psychic Immunity"}, titles, "each copy keeps its own title")
 }
 
 // TestTheArmorsStoredImmunitiesFrameBoth: the catalog armor's two

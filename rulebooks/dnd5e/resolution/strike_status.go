@@ -616,7 +616,11 @@ func wieldedAttack(cast *Participants, wielder string, definition combatActions.
 	var uses []status.SourcedUse
 	for _, s := range said {
 		if u, ok := s.Do.(status.Use); ok {
-			uses = append(uses, status.SourcedUse{Status: s.Status, Title: status.TitleOf(held, s.Status), Use: u})
+			title := s.Title
+			if title == "" {
+				title = status.TitleOf(held, s.Status)
+			}
+			uses = append(uses, status.SourcedUse{Status: s.Status, Title: title, Use: u})
 		}
 	}
 	if len(uses) == 0 {

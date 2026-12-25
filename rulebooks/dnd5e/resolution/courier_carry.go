@@ -426,7 +426,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	_ = answers // nothing is pending on a giving: an answer to taken has no place to join
 	c.held[to] = unmarkHeld(after)
 	c.recordGone(to, append(slices.Clone(before), st), gone)
-	c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: giver, Link: step.Link, Given: givenKey})
+	c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: giver, Link: step.Link, Given: givenKey, Title: copyTitle(st)})
 	if err := c.linkEnded(ctx, to, gone, parts); err != nil {
 		return nil, err
 	}

@@ -287,14 +287,14 @@ func (s *CourierTestSuite) TestAskChangesNothing() {
 	out, err := s.resolve(probe, s.member(heroID, helped))
 	s.Require().NoError(err)
 	s.Require().Len(asked, 1)
-	s.Equal(sourced{Holder: heroID, Status: "helped", Do: status.Mode{Toward: status.ModeAdvantage}, From: status.OriginOfRef(status.RefOf("helped"))}, asked[0])
+	s.Equal(sourced{Holder: heroID, Status: "helped", Do: status.Mode{Toward: status.ModeAdvantage}, From: status.OriginOfRef(status.RefOf("helped")), Title: "Helped"}, asked[0])
 	s.Empty(out.DirtyCharacters, "asking spent nothing")
 	s.Equal([]string{"helped"}, heldNames(probe.courier.heldBy(heroID)))
 
 	heard := &courierProbe{at: courierEvent{Holder: heroID, Event: generic.Event{Subject: status.Attack}}}
 	out, err = s.resolve(heard, s.member(heroID, helped))
 	s.Require().NoError(err)
-	s.Equal([]sourced{{Holder: heroID, Status: "helped", Do: status.Mode{Toward: status.ModeAdvantage}, From: status.OriginOfRef(status.RefOf("helped"))}}, heard.heard.Answers)
+	s.Equal([]sourced{{Holder: heroID, Status: "helped", Do: status.Mode{Toward: status.ModeAdvantage}, From: status.OriginOfRef(status.RefOf("helped")), Title: "Helped"}}, heard.heard.Answers)
 	s.Empty(statusesOf(out, heroID), "the attack spends helped")
 	s.Equal([][3]string{{heroID, status.RefOf("helped").String(), string(status.ReasonConsumed)}}, endedReasons(out))
 }
