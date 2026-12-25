@@ -64,6 +64,11 @@ type landing struct {
 	// endings ride its record, [activationInput]), so the landing does not
 	// tell them a second time.
 	RecordTellsEnded bool
+	// DueFrom is what gave the statuses the output says are due
+	// ([resolution.Output.DueStatuses]): the used thing's ref, else the
+	// definition used. Zero for a landing whose output owes none; a due
+	// status given with no origin is refused by the rules (rpg-project#1932).
+	DueFrom status.Origin
 }
 
 // concentration is the interaction's concentration checks and breaks, handed
@@ -334,7 +339,7 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	// beat of the use is told (3): each status the resolution says is due is
 	// given down the one road a line's status takes, which loads the sheet the
 	// payment wrote, so the pre-resolution sheet is never written over.
-	if err := m.giveDueOf(ctx, scope, out); err != nil {
+	if err := m.giveDueOf(ctx, scope, out, l.DueFrom); err != nil {
 		return nil, unrecorded(err)
 	}
 
@@ -529,14 +534,15 @@ func tellSaved(enc *encounter.Encounter, saved []resolution.SaveToTell) error {
 
 // giveDueOf gives each status an output says is due, down the one road a
 // line's status takes ([Manager.giveStatusGroup]): from a grant built from what
-// the output says, to the member the output names, as given by that member.
+// the output says, to the member the output names, as given by that member,
+// recording from as what gave it.
 // One group per status, retaining the member-ended ID already checked before
 // use. Called by [Manager.land] after the paid sheet is saved.
-func (m *Manager) giveDueOf(ctx context.Context, scope *writeScope, out *resolution.Output) error {
+func (m *Manager) giveDueOf(ctx context.Context, scope *writeScope, out *resolution.Output, from status.Origin) error {
 	for _, due := range out.DueStatuses {
 		member := encounter.MemberID(due.CharacterID)
 		granted := []encounter.GrantedStatus{thingStatusGrant(member, due.ID, due.Defined, due.Rounds)}
-		if _, err := m.giveStatusGroup(ctx, scope, due.CharacterID, granted, statusFromThing); err != nil {
+		if _, err := m.giveStatusGroup(ctx, scope, due.CharacterID, granted, statusFromThing, from); err != nil {
 			return err
 		}
 	}

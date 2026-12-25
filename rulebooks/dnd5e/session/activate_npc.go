@@ -116,7 +116,8 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 	// Landed on the live encounter WITH a Record: the composition cannot tell
 	// what an ability did, so this seam tells it, as a player's activation is.
 	if _, err := s.m.land(ctx, s.scope, out, &landing{
-		Live: enc,
+		Live:    enc,
+		DueFrom: givingOrigin(nil, definition),
 		Record: func(enc *encounter.Encounter, told concentration) error {
 			return recordActivation(enc,
 				member, "", encounter.ActivationIdentity{Ref: definition.Ref.String(), Name: definition.Name},

@@ -207,9 +207,10 @@ func (s *LandSuite) TestScaleInBatchCannotWriteBackAnEndedBenefit() {
 	// The three statuses are the world's, as a site writing them makes them.
 	s.mgr.worldStatuses = fixedWorldStatuses{"sess": {"drunk": drunk, "coffee": coffee, "second": second}}
 	s.scope.forgetGame()
+	byKeeper := encounter.StatusOrigin{Kind: encounter.StatusOriginMember, ID: keeper}
 	grant := encounter.GrantedStatus{Member: receiver, Grant: encounter.StatusGrant{
 		ID: "drunk", Until: &encounter.StatusUntil{Rounds: 1}, Status: drunk,
-	}}
+	}, From: byKeeper}
 	s.Require().NoError(s.mgr.giveStatuses(ctx, s.scope, keeper, []encounter.GrantedStatus{grant}))
 	holdings := func() map[string]string {
 		data, err := s.mgr.sheetsFor(s.scope).load(ctx, "receiver", receiver)
@@ -226,8 +227,8 @@ func (s *LandSuite) TestScaleInBatchCannotWriteBackAnEndedBenefit() {
 	}
 	s.Require().Contains(holdings(), "drunk")
 	batch := []encounter.GrantedStatus{
-		{Member: keeper, Grant: encounter.StatusGrant{ID: "coffee", Status: coffee, Until: &encounter.StatusUntil{Rounds: 1}}},
-		{Member: receiver, Grant: encounter.StatusGrant{ID: "second", Status: second}},
+		{Member: keeper, Grant: encounter.StatusGrant{ID: "coffee", Status: coffee, Until: &encounter.StatusUntil{Rounds: 1}}, From: byKeeper},
+		{Member: receiver, Grant: encounter.StatusGrant{ID: "second", Status: second}, From: byKeeper},
 	}
 	s.Require().NoError(s.mgr.giveStatuses(ctx, s.scope, keeper, batch))
 	s.Equal(map[string]string{"second": keeper}, holdings(), "the next grant cannot resurrect the expired benefit")

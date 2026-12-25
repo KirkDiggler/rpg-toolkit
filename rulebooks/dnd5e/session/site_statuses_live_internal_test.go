@@ -192,10 +192,11 @@ func (s *SiteStatusesLiveSuite) TestASiteStatusGivenTwiceFollowsItsAgain() {
 func (s *SiteStatusesLiveSuite) ask(id string) askedStatus {
 	scope, err := s.mgr.openForChange(s.ctx, "speak", "sess")
 	s.Require().NoError(err)
-	g := encounter.GrantedStatus{Member: "alice", Grant: encounter.StatusGrant{ID: id, Status: json.RawMessage(siteLiveStatuses[id])}}
+	g := encounter.GrantedStatus{Member: "alice", Grant: encounter.StatusGrant{ID: id, Status: json.RawMessage(siteLiveStatuses[id])},
+		From: encounter.StatusOrigin{Kind: encounter.StatusOriginMember, ID: "cook"}}
 	roster, err := scope.enc.Members()
 	s.Require().NoError(err)
-	asked, refusal, err := s.mgr.askStatus(s.ctx, scope, "cook", roster, g, statusFromLine)
+	asked, refusal, err := s.mgr.askStatus(s.ctx, scope, "cook", roster, g, statusFromLine, status.Origin{})
 	s.Require().NoError(err)
 	s.Require().NoError(refusal)
 	return asked

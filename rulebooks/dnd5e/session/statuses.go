@@ -96,12 +96,13 @@ func statusSourceRef(id string) core.Ref {
 }
 
 // statusOriginOfGiving is what a giving on the statuses path records it
-// came from: a table's sitting for the table's road (source is the
-// sitting's id), else the encounter's origin ([statusOriginOf]); the zero
-// origin, which records nothing, when neither names one.
-func statusOriginOfGiving(g encounter.GrantedStatus, road statusRoad, source string) status.Origin {
-	if road == statusFromTable {
-		return status.OriginOfTable(source)
+// came from: from, the origin its caller states for a road the encounter
+// names none on (a thing's ref, a table's sitting), else the encounter's
+// origin ([statusOriginOf]). A giving that names neither is refused by the
+// rules, which record no status without its origin (rpg-project#1932).
+func statusOriginOfGiving(g encounter.GrantedStatus, from status.Origin) status.Origin {
+	if !from.IsZero() {
+		return from
 	}
 	return statusOriginOf(g.From)
 }
@@ -526,7 +527,7 @@ func untilOf(u *encounter.StatusUntil) *status.Until {
 func (m *Manager) giveStatuses(
 	ctx context.Context, scope *writeScope, source string, granted []encounter.GrantedStatus,
 ) error {
-	_, err := m.giveStatusGroup(ctx, scope, source, granted, statusFromLine)
+	_, err := m.giveStatusGroup(ctx, scope, source, granted, statusFromLine, status.Origin{})
 	return err
 }
 
@@ -558,6 +559,7 @@ const (
 // a landing began is an error in both.
 func (m *Manager) giveStatusGroup(
 	ctx context.Context, scope *writeScope, source string, granted []encounter.GrantedStatus, road statusRoad,
+	from status.Origin,
 ) (bool, error) {
 	due := road == statusFromState
 	if len(granted) == 0 {
@@ -643,7 +645,7 @@ func (m *Manager) giveStatusGroup(
 				return notGiven(err)
 			}
 		}
-		asked, refusal, err := m.askGiving(ctx, scope, source, roster, granted[:n], compiled, road)
+		asked, refusal, err := m.askGiving(ctx, scope, source, roster, granted[:n], compiled, road, from)
 		if err != nil {
 			return landedAny, err
 		}
@@ -790,7 +792,8 @@ type givingShape struct {
 // holds the status at, which is what is told.
 func (m *Manager) askGivingOnStatuses(
 	ctx context.Context, scope *writeScope, source string, granted []encounter.GrantedStatus, shape *givingShape,
-	road statusRoad, keeper encounter.MemberID, application string, game *status.Game, cast []resolution.Participant,
+	road statusRoad, from status.Origin, keeper encounter.MemberID, application string, game *status.Game,
+	cast []resolution.Participant,
 ) (asked []askedStatus, refusal error, err error) {
 	g := granted[0]
 	in := &resolution.GiveStatusInput{
@@ -805,9 +808,10 @@ func (m *Manager) askGivingOnStatuses(
 		SourceID: source,
 		// WHAT GAVE IT is recorded on the status ([status.FromHole]): the
 		// line's owner or the state's creature, as the encounter named it,
-		// or the table's sitting ([statusOriginOfGiving]). No Source: the
-		// status is named by its id alone, never as its own origin.
-		From:          statusOriginOfGiving(g, road, source),
+		// or what the caller states, a used thing's ref or the table's
+		// sitting ([statusOriginOfGiving]). No Source: the status is named
+		// by its id alone, never as its own origin.
+		From:          statusOriginOfGiving(g, from),
 		ApplicationID: application,
 		// A THING A PLAYER USED IS A CHOSEN GIVING: when every receiver
 		// would refuse it, the rules refuse it in their words
@@ -881,12 +885,13 @@ func readStatusAnswersOnStatuses(
 // askStatus is the single-receiver preview used by a table or a used thing.
 func (m *Manager) askStatus(
 	ctx context.Context, scope *writeScope, source string, roster []encounter.Member, g encounter.GrantedStatus, road statusRoad,
+	from status.Origin,
 ) (asked askedStatus, refusal error, err error) {
 	compiled, refusal := shapeOfGiving(scope, g.Grant)
 	if refusal != nil {
 		return askedStatus{}, refusal, nil
 	}
-	answers, refusal, err := m.askGiving(ctx, scope, source, roster, []encounter.GrantedStatus{g}, compiled, road)
+	answers, refusal, err := m.askGiving(ctx, scope, source, roster, []encounter.GrantedStatus{g}, compiled, road, from)
 	if err != nil || refusal != nil {
 		return askedStatus{}, refusal, err
 	}
@@ -898,7 +903,7 @@ func (m *Manager) askStatus(
 // the cast or preparing an address to tell.
 func (m *Manager) askGiving(
 	ctx context.Context, scope *writeScope, source string, roster []encounter.Member,
-	granted []encounter.GrantedStatus, compiled *givingShape, road statusRoad,
+	granted []encounter.GrantedStatus, compiled *givingShape, road statusRoad, from status.Origin,
 ) (asked []askedStatus, refusal error, err error) {
 	g := granted[0]
 	keeper := g.Member
@@ -925,7 +930,7 @@ func (m *Manager) askGiving(
 	if !game.Has(g.Grant.ID) {
 		return nil, fmt.Errorf("%w: status %q is not on this world's list", ErrUnknownContent, g.Grant.ID), nil
 	}
-	return m.askGivingOnStatuses(ctx, scope, source, granted, compiled, road, keeper, application, game, cast)
+	return m.askGivingOnStatuses(ctx, scope, source, granted, compiled, road, from, keeper, application, game, cast)
 }
 
 // missingStatusKeeperSheet distinguishes a giver refusal for the table while
@@ -1001,7 +1006,7 @@ func thingStatusGrant(member encounter.MemberID, id string, defined json.RawMess
 // be refused (rpg-project#1932).
 func (m *Manager) refuseThingStatusAhead(
 	ctx context.Context, scope *writeScope, roster []encounter.Member, member encounter.MemberID, giving *combatActions.StatusGiving,
-	held []status.Data,
+	held []status.Data, from status.Origin,
 ) error {
 	if err := refuseSecondGivingAhead(scope, held, giving.ID); err != nil {
 		return err
@@ -1019,7 +1024,7 @@ func (m *Manager) refuseThingStatusAhead(
 		}
 	}
 	g := thingStatusGrant(member, giving.ID, giving.Defined, giving.Rounds)
-	asked, refusal, err := m.askStatus(ctx, scope, string(member), roster, g, statusFromThing)
+	asked, refusal, err := m.askStatus(ctx, scope, string(member), roster, g, statusFromThing, from)
 	if err != nil {
 		return err
 	}
@@ -1137,7 +1142,7 @@ func (m *Manager) giveDueStatuses(ctx context.Context, scope *writeScope) (bool,
 			for i, d := range group {
 				granted[i] = d.Status
 			}
-			given, err := m.giveStatusGroup(ctx, scope, string(group[0].By), granted, statusFromState)
+			given, err := m.giveStatusGroup(ctx, scope, string(group[0].By), granted, statusFromState, status.Origin{})
 			if err != nil {
 				return gave, err
 			}

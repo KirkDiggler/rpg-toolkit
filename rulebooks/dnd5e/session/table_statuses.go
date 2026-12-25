@@ -11,6 +11,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -99,7 +100,7 @@ func (s *tableStatuses) give(ctx context.Context, in *giveAsk) (giveOutcome, str
 	if err != nil {
 		return giveKept, "", translate(err)
 	}
-	asked, refusal, err := s.m.askStatus(ctx, s.scope, s.table, roster, given, statusFromTable)
+	asked, refusal, err := s.m.askStatus(ctx, s.scope, s.table, roster, given, statusFromTable, status.OriginOfTable(s.table))
 	_, noKeeper := errors.AsType[missingStatusKeeperSheet](refusal)
 	switch {
 	case err != nil:
@@ -171,7 +172,8 @@ func (s *tableStatuses) apply(ctx context.Context) error {
 	taken := s.taken
 	s.taken = nil
 	for _, given := range taken {
-		if _, err := s.m.giveStatusGroup(ctx, s.scope, s.table, []encounter.GrantedStatus{given}, statusFromTable); err != nil {
+		if _, err := s.m.giveStatusGroup(ctx, s.scope, s.table, []encounter.GrantedStatus{given}, statusFromTable,
+			status.OriginOfTable(s.table)); err != nil {
 			return fmt.Errorf("the table's status %q for %q: %w", given.Grant.ID, given.Member, err)
 		}
 	}

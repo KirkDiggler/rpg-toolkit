@@ -14,6 +14,7 @@ import (
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ActivateInput uses a combat ability or feature the member already carries.
@@ -310,6 +311,10 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		// statusApplication names the status the use gives, when it gives
 		// one, and givingID is that status's id.
 		statusApplication, givingID string
+		// thing is the used thing's ref, nil for a feature; dueFrom is what
+		// gave the status the use owes, recorded on it ([givingOrigin]).
+		thing   = thingRefOf(selected.sheet, selected.declaration.Ability.Giver)
+		dueFrom status.Origin
 	)
 	if described {
 		var targets []string
@@ -324,8 +329,9 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		// The status itself is given where the output lands, from what the
 		// resolution says is due.
 		if giving := statusGivingOf(definition); giving != nil {
+			dueFrom = givingOrigin(thing, definition)
 			if err := m.refuseThingStatusAhead(ctx, scope, roster, encounter.MemberID(in.Member), giving,
-				selected.sheet.Statuses()); err != nil {
+				selected.sheet.Statuses(), dueFrom); err != nil {
 				var refused *CannotActivateError
 				if errors.As(err, &refused) {
 					return nil, err
@@ -343,7 +349,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 			StatusApplicationID: statusApplication,
 			// A THING'S STATUS RECORDS THE THING it came from, not the
 			// rulebook's status ability its grant is described as.
-			From: thingRefOf(selected.sheet, selected.declaration.Ability.Giver),
+			From: thing,
 		})
 		if err != nil {
 			// A described ability the resolver will not build is a malformed
@@ -417,6 +423,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 				activated.Effects, out.Ended, told, thingGiving, activated.StartedOver)
 		},
 		RecordTellsEnded: true,
+		DueFrom:          dueFrom,
 		// A thing's status's when-given acts are carried out below, after
 		// the beat ([carryOutTogether]).
 		Carried: carriedBy(selected.declaration.Ability.Giver != nil, in.Member, givingID),
@@ -590,6 +597,17 @@ func carriedBy(thing bool, member, givingID string) whenGivenCarried {
 		return whenGivenCarried{}
 	}
 	return whenGivenCarried{Holders: []string{member}, Status: givingID}
+}
+
+// givingOrigin is what a status a definition gives records it came from
+// (rpg-project#1932): the used thing, else the definition used (a
+// feature's ability, a creature's). It names the door's whole ref, as the
+// rules' own effects do ([resolution.ActionInput.From]).
+func givingOrigin(thing *core.Ref, definition *combatActions.Definition) status.Origin {
+	if thing != nil {
+		return status.OriginOfRef(thing)
+	}
+	return status.OriginOfRef(&definition.Ref)
 }
 
 // thingRefOf is the ref of the thing behind a granted ability: the kind the

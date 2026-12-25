@@ -12,6 +12,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 func TestKeptReviewRepeatingDueReceiverStartsANewGiving(t *testing.T) {
@@ -44,7 +45,7 @@ func TestKeptReviewSheetlessGiverPreservesFirstRulesRefusal(t *testing.T) {
 			roster, err := scope.enc.Members()
 			require.NoError(t, err)
 			before := chars.saves
-			_, refusal, fault := mgr.askStatus(context.Background(), scope, "hall", roster, g, statusFromLine)
+			_, refusal, fault := mgr.askStatus(context.Background(), scope, "hall", roster, g, statusFromLine, status.Origin{})
 			require.NoError(t, fault)
 			if tc.dead {
 				require.ErrorContains(t, refusal, "target cannot receive healing")

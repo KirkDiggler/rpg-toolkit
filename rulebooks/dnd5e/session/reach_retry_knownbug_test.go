@@ -63,8 +63,8 @@ func TestARestRetriedAfterTheStatBlockReturnsSpendsOneRestsHitDice(t *testing.T)
 // step's sight refresh, the run unwritten. The stat block returns. The
 // retry is refused as stale (her sheet is dead), so nothing double-applies,
 // but nothing converges either: the run never wrote her death or its
-// dissolve, so it still offers her the turn a clean death takes away (move
-// and end_turn are offered here and not after a clean death).
+// dissolve, so it still holds her turn: move and end_turn are offered here
+// and not after a clean death.
 func TestADeathRetriedAfterTheStatBlockReturnsLeavesTheRunAsACleanDeath(t *testing.T) {
 	f := newDeathSaveFixture(t, 9)
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(f.stream),
@@ -89,7 +89,10 @@ func TestADeathRetriedAfterTheStatBlockReturnsLeavesTheRunAsACleanDeath(t *testi
 	offered, err := mgr.Afford(context.Background(), &session.AffordInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
 	for _, d := range offered.Declarations {
+		// A clean death passes the turn on: Afford offers her the four
+		// actions blocked as downed (offers.go) and no move or end_turn,
+		// which only the member whose turn it is is offered.
 		require.NotEqual(t, session.VerbEndTurn, d.Verb, "a dead member holds no turn")
-		require.NotEqual(t, session.VerbMove, d.Verb, "a dead member does not move")
+		require.NotEqual(t, session.VerbMove, d.Verb, "a dead member holds no turn to move in")
 	}
 }
