@@ -53,11 +53,11 @@ func (s *ReachOfSuite) TestAPassedOverGiverIsListedWithItsReason() {
 }
 
 // TestAPassedOverReachedHolderIsListed: bob concentrates on a bless that
-// reached alice and the fog place; alice will not load.
+// reached alice and the fog place; alice is passed over (no sheet).
 func (s *ReachOfSuite) TestAPassedOverReachedHolderIsListed() {
 	got := reachOf([]heldBy{{holder: bob, held: []status.Data{s.concentrating("bless-1", alice, fog)}}},
-		map[status.Origin]resolution.NotHandedInReason{alice: resolution.NotHandedInUnreadable})
-	s.Equal([]resolution.HolderNotHandedIn{{ID: "alice", Reason: resolution.NotHandedInUnreadable}}, got)
+		map[status.Origin]resolution.NotHandedInReason{alice: resolution.NotHandedInNoSheet})
+	s.Equal([]resolution.HolderNotHandedIn{{ID: "alice", Reason: resolution.NotHandedInNoSheet}}, got)
 }
 
 // TestAHandedOrOffRosterHolderIsNotListed: a named holder that was handed
