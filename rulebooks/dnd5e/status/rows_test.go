@@ -140,3 +140,18 @@ func (s *RowsSuite) TestAnApplyingWhySaysWhatItMet() {
 	s.Empty(status.WhyInWords(status.Answer{State: effects.Applies}, ""), "an effect with no when met nothing")
 	s.Equal("It is fire damage", status.WhyInWords(status.Answer{State: effects.Applies, Met: effects.Facts{status.FacetType: status.Fire}}, ""))
 }
+
+// Two unnamed effects of one copy are told apart by their index in
+// definition order, whether they answer or do not bear.
+func (s *RowsSuite) TestUnnamedEffectsAreNamedByIndex() {
+	held := status.Held{{Name: "blessed", Effects: []status.Effect{
+		{On: []effects.Subject{status.Attack}, Do: []status.Do{status.Bonus{Dice: "1d4"}}},
+		{On: []effects.Subject{status.Attack}, Do: []status.Do{status.Mode{Toward: status.ModeAdvantage}}},
+		{On: []effects.Subject{status.Save}, Do: []status.Do{status.Bonus{Dice: "1d4"}}},
+	}}}
+	s.Equal([]string{
+		"rogue:blessed#0:#0 applies: +1d4 to the attack roll",
+		"rogue:blessed#0:#1 applies: advantage to the attack roll",
+		"rogue:blessed#0:#2 not bearing: +1d4 to its saving throws",
+	}, rowStates(rowsAt("rogue", held, event(status.Attack, nil))))
+}

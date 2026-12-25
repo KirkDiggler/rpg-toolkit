@@ -32,15 +32,15 @@ func (s *OverlapSuite) TestTheOldestCounts() {
 	attack := effects.Event{Subject: status.Attack}
 
 	s.Equal([]status.Row{
-		{ID: "fighter:blessed@bless#1:", Who: "fighter", Status: "blessed", Title: "blessed", State: effects.Applies, Does: "+1d4", To: "to the attack roll", Takes: status.TakesNow},
-		{ID: "fighter:blessed@bless#2:", Who: "fighter", Status: "blessed", Title: "blessed", State: effects.DoesNotApply, Does: "+1d4", To: "to the attack roll", Takes: status.TakesNow,
+		{ID: "fighter:blessed@bless#1:#0", Who: "fighter", Status: "blessed", Title: "blessed", State: effects.Applies, Does: "+1d4", To: "to the attack roll", Takes: status.TakesNow},
+		{ID: "fighter:blessed@bless#2:#0", Who: "fighter", Status: "blessed", Title: "blessed", State: effects.DoesNotApply, Does: "+1d4", To: "to the attack roll", Takes: status.TakesNow,
 			Why: "Another one already applies to you"},
 	}, rowsAt("fighter", fighter, attack), "blessed by two clerics")
 	s.Equal([]string{"1d4"}, bonusDice(asked(fighter, attack)))
 
 	_, fighter = fighter.End(func(held status.Status) bool { return held.Link == "bless#1" })
 	s.Equal([]status.Row{
-		{ID: "fighter:blessed@bless#2:", Who: "fighter", Status: "blessed", Title: "blessed", State: effects.Applies, Does: "+1d4", To: "to the attack roll", Takes: status.TakesNow},
+		{ID: "fighter:blessed@bless#2:#0", Who: "fighter", Status: "blessed", Title: "blessed", State: effects.Applies, Does: "+1d4", To: "to the attack roll", Takes: status.TakesNow},
 	}, rowsAt("fighter", fighter, attack), "the first cleric loses concentration")
 	s.Equal([]string{"1d4"}, bonusDice(asked(fighter, attack)))
 }

@@ -757,3 +757,6 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   a giver's hold names its reach, a linked copy given by someone else names
   its giver (the place it came from when its origin is that place, else
   the member), and a status with no link names no one.
+- **An unnamed effect's row ID names its index.** `who:status#0:#2` is the
+  third effect of an unlinked copy when that effect has no name, so two
+  unnamed effects of one copy never share an ID.
