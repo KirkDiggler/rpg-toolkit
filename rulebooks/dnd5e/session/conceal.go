@@ -197,6 +197,7 @@ func (m *Manager) resolveStagedCheckPoseable(
 		Approaches: approaches,
 		Roller:     &diceSeam{roller: m.dice},
 		Chooser:    m.statusChooser(scope),
+		Places:     placesOf(scope.data),
 	})
 	switch {
 	case errors.Is(err, resolution.ErrBadCheck):
@@ -265,7 +266,9 @@ func (m *Manager) saveCheckDirty(ctx context.Context, scope *writeScope, out *re
 			scope.walker = data
 		}
 	}
-	return nil
+	// A PLACE THE CHECK CHANGED is stored, and one it emptied closes its
+	// area (rpg-project#1932).
+	return scope.landPlacesClosing(out.DirtyPlaces)
 }
 
 // requireCalculation is the PRODUCER HALF of rpg-project#462's carrier rule.
@@ -355,6 +358,7 @@ func (m *Manager) declineStagedOffer(
 		Others:    others,
 		Roller:    &diceSeam{roller: m.dice},
 		Chooser:   m.statusChooser(scope),
+		Places:    placesOf(scope.data),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("member %q: resume check failed: %v", member, err)

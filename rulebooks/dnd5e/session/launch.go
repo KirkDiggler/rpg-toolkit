@@ -251,7 +251,8 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		if err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
-		resolved, err := firstAdmissionRest(ctx, record, others, game)
+		// No place stands before the run is placed: none is handed in.
+		resolved, err := firstAdmissionRest(ctx, record, others, game, nil)
 		if err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}

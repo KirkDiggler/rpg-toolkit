@@ -121,6 +121,9 @@ type restResult struct {
 	member    string
 	out       *resolution.ShortRestOutput
 	recording encounter.RestingMember
+	// emptied is every place the rest left holding nothing, whose area
+	// ends once the rest is recorded ([closeBrokenAreas]).
+	emptied []string
 }
 
 // Rest rests the members resting together, outside any fight, for one hour.
@@ -301,10 +304,18 @@ func (m *Manager) restOne(
 		HitDice:   rester.HitDice,
 		Roller:    &diceSeam{roller: m.dice},
 		Others:    others,
+		Places:    placesOf(scope.data),
 	})
 	if err != nil {
 		return restResult{}, translateRest(rester.Member, err)
 	}
+	// A PLACE THE REST CHANGED is stored now, so the next rester rests over
+	// it; what ended on it is no creature's to tell, and one it emptied
+	// closes its area once the rest is recorded (rpg-project#1932).
+	places := placeIDs(scope.data, out.DirtyPlaces)
+	out.Ended = withoutPlaceEndings(out.Ended, places)
+	out.ConcentrationBreaks = breaksWithoutPlaces(out.ConcentrationBreaks, places)
+	scope.landPlaces(out.DirtyPlaces)
 	if out == nil || out.Character == nil {
 		return restResult{}, fmt.Errorf("rester %q: short rest returned no character data: %w",
 			rester.Member, ErrBadCharacter)
@@ -344,6 +355,7 @@ func (m *Manager) restOne(
 			ConcentrationBreaks: breaksWithoutBookkeeping(out.ConcentrationBreaks),
 			Ended:               withoutBookkeeping(out.Ended),
 		},
+		emptied: emptiedPlaces(out.DirtyPlaces),
 	}, nil
 }
 
@@ -427,28 +439,20 @@ func (m *Manager) othersOf(
 }
 
 // closeBrokenAreas closes the sight areas a rester's broken concentration
-// leaves standing, through the encounter's own verb, and refreshes perception
-// over what is left. The encounter tells who was inside an area that ended,
-// so this runs after the rest is recorded.
+// leaves standing (the legacy path's, opened under the caster's id) and
+// those of every place the rest emptied (the statuses path's, under the
+// place's id), through the encounter's own verb, and refreshes perception
+// over what is left ([closePlaceAreas]). The encounter tells who was inside
+// an area that ended, so this runs after the rest is recorded.
 func closeBrokenAreas(scope *writeScope, results []restResult) error {
-	closed := false
+	var sources []string
 	for _, result := range results {
 		for _, broken := range result.out.ConcentrationBreaks {
-			removed, err := scope.enc.RemoveSightArea(string(broken.Caster))
-			if err != nil {
-				return translate(err)
-			}
-			closed = closed || removed
+			sources = append(sources, string(broken.Caster))
 		}
+		sources = append(sources, result.emptied...)
 	}
-	if !closed {
-		return nil
-	}
-	if err := scope.enc.RefreshPerception(); err != nil {
-		return translate(err)
-	}
-	scope.touched = true
-	return nil
+	return closePlaceAreas(scope, sources)
 }
 
 // translateRest names a short rest's refusal in this package's words.

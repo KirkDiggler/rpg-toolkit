@@ -134,3 +134,48 @@ func withoutPlaceEndingsIn(out *resolution.Output, places map[string]bool) {
 		out.Outcome = o
 	}
 }
+
+// emptiedPlaces is the id of every place in dirty that came back holding
+// nothing: its area ends ([resolution.Output.DirtyPlaces]).
+func emptiedPlaces(dirty []resolution.Place) []string {
+	var out []string
+	for _, place := range dirty {
+		if len(place.Statuses) == 0 {
+			out = append(out, place.ID)
+		}
+	}
+	return out
+}
+
+// closePlaceAreas ends the area of each place in ids, through the
+// encounter's own verb, which tells who stood in it, and refreshes
+// perception over what is left. A place whose area is already closed (a
+// cast's [resolution.Output.ClosedAreas] closed it) is an answer, not an
+// error. Called once the outcome that emptied the place is recorded.
+func closePlaceAreas(scope *writeScope, ids []string) error {
+	closed := false
+	for _, id := range ids {
+		removed, err := scope.enc.RemoveSightArea(id)
+		if err != nil {
+			return translate(err)
+		}
+		closed = closed || removed
+	}
+	if !closed {
+		return nil
+	}
+	if err := scope.enc.RefreshPerception(); err != nil {
+		return translate(err)
+	}
+	scope.touched = true
+	return nil
+}
+
+// landPlacesClosing lands dirty ([writeScope.landPlaces]) and ends the
+// area of every place it emptied ([closePlaceAreas]): a call with no
+// outcome of its own to record first (a check, a roll) lands its places
+// at once.
+func (s *writeScope) landPlacesClosing(dirty []resolution.Place) error {
+	s.landPlaces(dirty)
+	return closePlaceAreas(s, emptiedPlaces(dirty))
+}

@@ -539,6 +539,7 @@ func (m *Manager) landCheck(
 			Others:    others,
 			Roller:    &diceSeam{roller: m.dice},
 			Chooser:   m.statusChooser(scope),
+			Places:    placesOf(scope.data),
 		})
 		if err != nil {
 			return translateResolution(err)

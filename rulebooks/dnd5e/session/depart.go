@@ -36,6 +36,16 @@ type departure struct {
 	removedFrom map[string][]encounter.ActivationResult
 	breaks      []encounter.ConcentrationBreak
 	changed     *pendingSheets
+	// emptied is every place the leaving left holding nothing: its area
+	// ends once the exit is accepted ([departure.closePlaces]).
+	emptied []string
+}
+
+// closePlaces ends the area of every place the departure emptied
+// ([closePlaceAreas]). Called after the encounter accepted the exit, which
+// tells who stood in each.
+func (d *departure) closePlaces(scope *writeScope) error {
+	return closePlaceAreas(scope, d.emptied)
 }
 
 // save writes every sheet the departure changed, in the order each was first
@@ -96,10 +106,19 @@ func (m *Manager) depart(ctx context.Context, scope *writeScope, leavers []strin
 		if err != nil {
 			return nil, err
 		}
-		left, err := resolution.Depart(ctx, &resolution.DepartInput{Character: record, Others: others, Game: game})
+		left, err := resolution.Depart(ctx, &resolution.DepartInput{Character: record, Others: others, Game: game,
+			Places: placesOf(scope.data)})
 		if err != nil {
 			return nil, translateDepart(leaver, err)
 		}
+		// A PLACE THE LEAVING CHANGED is stored on the session (saved only if
+		// the verb commits); what ended on it is no creature's to tell
+		// (rpg-project#1932).
+		places := placeIDs(scope.data, left.DirtyPlaces)
+		left.Ended = withoutPlaceEndings(left.Ended, places)
+		left.ConcentrationBreaks = breaksWithoutPlaces(left.ConcentrationBreaks, places)
+		scope.landPlaces(left.DirtyPlaces)
+		out.emptied = append(out.emptied, emptiedPlaces(left.DirtyPlaces)...)
 		if left == nil || left.Character == nil {
 			return nil, fmt.Errorf("leaver %q: depart returned no character data: %w", leaver, ErrBadCharacter)
 		}

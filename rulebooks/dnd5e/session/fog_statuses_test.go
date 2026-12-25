@@ -433,13 +433,9 @@ func (s *CastSuite) TestAPlaceSurvivesSaveAndReloadOnStatuses() {
 // TestARestEndsTheCloudsConcentrationOnStatuses is the rest twin
 // (TestARestEndsConcentrationAndClosesItsArea): alice casts Fog Cloud out
 // of a fight and short rests. The rest ends her concentration and its
-// lasting, and tells it on her rested beat.
-//
-// WHAT IT DOES NOT HOLD: the rest's call to the rules takes no places
-// (resolution.ShortRest has no Places in, no DirtyPlaces out), so the
-// cloud's place and its area outlive the concentration that held them.
-// That is the courier's to carry, not the session's to repair: a session
-// that closed the area on its own would be ruling when a place ends.
+// lasting, and tells it on her rested beat; the rest hands the cloud's
+// place to the rules beside the sheets, and the place comes back holding
+// nothing, so it is gone and its area closes.
 func (s *RestSuite) TestARestEndsTheCloudsConcentrationOnStatuses() {
 	s.statusesLive = true
 	s.start(freeRoamDuelWorld(), castingBardWithSpells("alice", spells.FogCloud), withHitDice(armedFighter("bob"), 1))
@@ -456,6 +452,9 @@ func (s *RestSuite) TestARestEndsTheCloudsConcentrationOnStatuses() {
 	_, err = s.mgr.Cast(ctx, &session.CastInput{Session: testSession, Member: "alice", DeclarationID: fog.ID, Cell: &spatial.Position{X: 5, Y: 5}})
 	s.Require().NoError(err)
 	s.Require().Len(s.sessions.byID[testSession].Places, 1, "control: the cloud's place stands")
+	areas, err := s.mgr.Areas(ctx, &session.ViewInput{Session: testSession, Member: "alice"})
+	s.Require().NoError(err)
+	s.Require().Len(areas, 1, "control: the cloud's area stands")
 
 	_, err = s.mgr.Rest(ctx, &session.RestInput{Session: testSession, Kind: session.RestShort, Resters: []session.Rester{{Member: "alice"}}})
 	s.Require().NoError(err)
@@ -467,4 +466,8 @@ func (s *RestSuite) TestARestEndsTheCloudsConcentrationOnStatuses() {
 	s.Require().Len(told, 1)
 	s.Require().Len(told[0].ConcentrationEnded, 1, "her rested beat tells the concentration it ended")
 	s.Equal(refs.Spells.FogCloud().String(), told[0].ConcentrationEnded[0].Spell.Ref)
+	s.Empty(s.sessions.byID[testSession].Places, "the cloud's place ended with the concentration")
+	areas, err = s.mgr.Areas(ctx, &session.ViewInput{Session: testSession, Member: "alice"})
+	s.Require().NoError(err)
+	s.Empty(areas, "and its area closed")
 }

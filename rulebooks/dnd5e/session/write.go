@@ -374,7 +374,7 @@ func (m *Manager) restOnFirstAdmission(
 	if err != nil {
 		return nil, err
 	}
-	resolved, err := firstAdmissionRest(ctx, record, others, game)
+	resolved, err := firstAdmissionRest(ctx, record, others, game, placesOf(scope.data))
 	if err != nil {
 		return nil, err
 	}
@@ -386,6 +386,11 @@ func (m *Manager) restOnFirstAdmission(
 			return nil, err
 		}
 	}
+	// A place the rest changed is stored, and one it emptied closes its
+	// area (rpg-project#1932).
+	if err := scope.landPlacesClosing(resolved.DirtyPlaces); err != nil {
+		return nil, err
+	}
 	return resolved.Character, nil
 }
 
@@ -394,10 +399,13 @@ func (m *Manager) restOnFirstAdmission(
 // refuse a whole board before it writes anything, saves every party member's
 // later, still before the party is placed. others are every other holder the
 // rest can touch; the output's DirtyCharacters are the peers it changed.
+// places are the run's standing places ([placesOf]); the output's
+// DirtyPlaces are those it changed, for the caller to land.
 func firstAdmissionRest(
-	ctx context.Context, record *character.Data, others []resolution.Participant, game *status.Game,
+	ctx context.Context, record *character.Data, others []resolution.Participant, game *status.Game, places []resolution.Place,
 ) (*resolution.LongRestOutput, error) {
-	resolved, err := resolution.LongRest(ctx, &resolution.LongRestInput{Character: record, Others: others, Game: game})
+	resolved, err := resolution.LongRest(ctx, &resolution.LongRestInput{Character: record, Others: others, Game: game,
+		Places: places})
 	if err != nil {
 		return nil, fmt.Errorf("character %q: %w: long rest: %v", record.ID, ErrBadCharacter, err)
 	}
@@ -765,6 +773,9 @@ func (m *Manager) Exit(ctx context.Context, in *ExitInput) (*ExitOutput, error) 
 		return nil, fmt.Errorf("exit: %w", translate(err))
 	}
 	if err := departed.save(ctx, m.sheetsFor(scope)); err != nil {
+		return nil, fmt.Errorf("exit: %w", err)
+	}
+	if err := departed.closePlaces(scope); err != nil {
 		return nil, fmt.Errorf("exit: %w", err)
 	}
 
