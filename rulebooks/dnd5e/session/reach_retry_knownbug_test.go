@@ -3,10 +3,11 @@
 package session_test
 
 // These tests FAIL today, by design: they pin the separate bug recorded in
-// reach_dropped_test.go (a write before a refusal). They carry the knownbug
-// build tag so the suite stays green until the bug is fixed; run them with
+// reach_dropped_test.go (a write before a refusal, rpg-project#1934). They
+// carry the knownbug build tag so the suite stays green until the bug is
+// fixed; run them with
 //
-//	go test -tags knownbug -run Retry ./...
+//	go test -tags knownbug -run Retried .
 //
 // and drop the tag in the change that fixes it.
 

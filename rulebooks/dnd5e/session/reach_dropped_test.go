@@ -33,7 +33,8 @@ import (
 // a table roll, the death save, equip or Join's rest can end a reach
 // through it.
 //
-// FINDING, A SEPARATE BUG (a write before a refusal): Rest and the
+// FINDING, A SEPARATE BUG (a write before a refusal; rpg-project#1934,
+// not blocking this story): Rest and the
 // death-save verb run their door, then fail at their own record step,
 // whose sight refresh asks the sheetless monster how far it sees
 // (ErrNoSheet). By then the verb has already saved the character sheet
