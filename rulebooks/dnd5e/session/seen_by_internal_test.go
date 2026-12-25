@@ -27,13 +27,15 @@ import (
 // composition would hand over the day sight stops being mutual.
 func TestASeenRefusalNamesNobodyThePlayerCannotSee(t *testing.T) {
 	ctx := context.Background()
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := &strikeCharacters{byID: map[string]*character.Data{
+		"alice": strikeFixtureFighter("alice"), "bob": strikeFixtureFighter("bob"),
+	}}
+	sessions := &strikeSessions{byID: map[string]*SessionData{}}
+	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{}, TurnDriver: Pass{},
-		Sessions:   &strikeSessions{byID: map[string]*SessionData{}},
+		Sessions:   sessions,
 		Encounters: &strikeEncounters{byID: map[string]*encounter.EncounterData{}},
-		Characters: &strikeCharacters{byID: map[string]*character.Data{
-			"alice": strikeFixtureFighter("alice"), "bob": strikeFixtureFighter("bob"),
-		}},
+		Characters: characters,
 	})
 	require.NoError(t, err)
 	// Two rooms the void walls apart: alice cannot see bob.
@@ -42,6 +44,7 @@ func TestASeenRefusalNamesNobodyThePlayerCannotSee(t *testing.T) {
 			Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 3, 3), rectRegion("vault", 5, 0, 3, 3)}},
 		Party: []sceneSeat{seatAt("alice", 1, 1), seatAt("bob", 6, 1)},
 	})
+	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 	data, err := mgr.loadSessionData(ctx, "sess")
 	require.NoError(t, err)
 	enc, err := mgr.loadWorld(ctx, data)

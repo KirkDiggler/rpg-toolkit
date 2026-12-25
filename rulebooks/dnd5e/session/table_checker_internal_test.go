@@ -30,7 +30,7 @@ func checkerScene(t *testing.T) (*tableChecker, *scriptedDice, *SessionData) {
 		"alice": strikeFixtureFighter("alice"), "bob": strikeFixtureFighter("bob"),
 	}}
 	dice := &scriptedDice{rolls: []int{10, 12, 4}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(&stabilizationStream{}), Seats: newFakeSeats(),
+	mgr, err := NewManager(&Config{StatusesLive: true, Record: DiscardRecord{}, Acts: Told(&stabilizationStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: dice, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
@@ -40,6 +40,7 @@ func checkerScene(t *testing.T) (*tableChecker, *scriptedDice, *SessionData) {
 		Party:    []sceneSeat{seatAt("alice", 1, 0), seatAt("bob", 1, 3)},
 		Monsters: []dungeonspec.MonsterPlacement{monsterAt("ogre", refs.Monsters.Goblin().String(), 5, 3)},
 	})
+	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 	scope, err := mgr.openForChangeBy(context.Background(), "table_move", "sess", "alice")
 	require.NoError(t, err)
 	dice.rolls, dice.next = nil, 0
