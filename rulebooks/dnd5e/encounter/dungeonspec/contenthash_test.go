@@ -149,7 +149,7 @@ import (
 // Repeat-giving words EDIT: the castle's statuses write `again: refused`
 // where they wrote `again: ignored`, the root's renamed word.
 // Old: e4361d0d9006823c7cef449692394783b5b95c7c32a5d16fe0e556023d47f864.
-const castleContentHash = "a998f9810cbb6bb814a885c575bf156279263782cb998aac4ad0df3e231a9ff2"
+const castleContentHash = "46168df90d118c913cd8af69b63d5333c354185fcd36bf1a70db669d2dfd26be"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

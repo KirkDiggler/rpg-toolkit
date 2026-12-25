@@ -400,7 +400,16 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 	// AND THE PARTY'S SHARING DIAL (rpg-project#935), for the interactions'
 	// reason: the run's setting, carried so the host passes it unread.
 	field.Sharing = sharingOf(spec)
-	return Compiled{
+	// AND THE PLACES (places.go), the regions' cells in hand for a `region:`
+	// place and a written one turned into this field's frame.
+	field.Places = placeInputsOf(roomPlaceWords(spec.Places), func(i int) []spatial.Position {
+		var cells []spatial.Position
+		for _, c := range ExpandRows(spec.Places[i].Cells, fmt.Sprintf("places[%d].cells", i), func(string, string) {}) {
+			cells = append(cells, axialOffset(c, o))
+		}
+		return cells
+	}, field.Regions)
+	out := Compiled{
 		Key: spec.Key, Name: read.Name, Field: field, PartyStart: party, Monsters: monsters,
 		// The same lists the field carries, surfaced for a host that wants to
 		// read what the site declares without reaching into it ([Compiled]).
@@ -419,7 +428,11 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 		Templates: templatesOf(spec.Templates),
 		// AND THE TABLES, each seat read off the minted placement.
 		GameTables: gameTablesOf(spec.Games, spec.GameTables, monsters, statuses),
-	}, nil
+	}
+	if err := checkPlaceNames(&out); err != nil {
+		return Compiled{}, err
+	}
+	return out, nil
 }
 
 // templatesOf deep-copies the authored stat blocks, [scenariosOf]'s reason

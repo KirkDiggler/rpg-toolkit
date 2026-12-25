@@ -545,7 +545,18 @@ func Compile(spec *Spec) (Compiled, error) {
 		}
 	}
 
-	return Compiled{
+	// THE PLACES, after the regions a `region:` place takes its cells from.
+	field.Places = placeInputsOf(placeWordsOf(spec.Places), func(i int) []spatial.Position {
+		var cells []spatial.Position
+		for _, row := range spec.Places[i].Cells {
+			for _, at := range row {
+				cells = append(cells, authored(at))
+			}
+		}
+		return cells
+	}, field.Regions)
+
+	out := Compiled{
 		Key:         spec.Key,
 		Name:        spec.Name,
 		Field:       field,
@@ -560,7 +571,11 @@ func Compile(spec *Spec) (Compiled, error) {
 		Concealments:       field.Concealments,
 		Factions:           field.Factions,
 		Dispositions:       field.Dispositions,
-	}, nil
+	}
+	if err := checkPlaceNames(&out); err != nil {
+		return Compiled{}, err
+	}
+	return out, nil
 }
 
 // endingsOf carries the authored endings through, each `when` compiled to
@@ -1354,6 +1369,10 @@ func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses
 					}
 				case row.ApplyStatus != nil:
 					c.ApplyStatus = statusGrantOf(*row.ApplyStatus, statuses)
+				case row.OpenPlace != "":
+					c.OpenPlace = row.OpenPlace
+				case row.ClosePlace != "":
+					c.ClosePlace = row.ClosePlace
 				default:
 					continue
 				}

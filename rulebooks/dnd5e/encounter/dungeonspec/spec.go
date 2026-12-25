@@ -269,6 +269,11 @@ type Spec struct {
 	// says so in one line.
 	Exits []ExitSpec `yaml:"exits,omitempty"`
 
+	// Places are the stretches of floor that hold a status while they stand
+	// (places.go): opened at launch or by an `open_place:`. Optional;
+	// omitted means none.
+	Places []AuthoredPlaceSpec `yaml:"places,omitempty"`
+
 	// Scenarios binds this dungeon to the scenarios it is authored for: a
 	// map from scenario id to that scenario's bindings, each binding a field
 	// key to the id of something in this file (rpg-project#368, design §3.1).
@@ -1313,7 +1318,8 @@ var optionKeys = map[string]bool{
 }
 
 // OutcomeSpec is one consequence of a creature's machine entering a state
-// ([encounter.Consequence]). Exactly one kind: `give` or `apply_status`.
+// ([encounter.Consequence]). Exactly one kind: `give`, `apply_status`,
+// `open_place` or `close_place`.
 type OutcomeSpec struct {
 	// OldSceneMove is never set: it is here so a file still writing the
 	// retired `sceneMove:` is refused naming `relocate` and `on: fact`
@@ -1334,6 +1340,14 @@ type OutcomeSpec struct {
 	// worked out when the state is entered; the encounter holds the giving due
 	// for the host. A conversation's state gives none: it is refused there.
 	ApplyStatus *ApplyStatusSpec `yaml:"apply_status,omitempty"`
+
+	// OpenPlace is: a place of the site's `places:` opens (places.go). The
+	// encounter holds it due for the host, which gives the place's status.
+	OpenPlace string `yaml:"open_place,omitempty" json:"open_place,omitempty"`
+
+	// ClosePlace is: a place of the site's `places:` closes, held due as
+	// OpenPlace is.
+	ClosePlace string `yaml:"close_place,omitempty" json:"close_place,omitempty"`
 }
 
 // ApplyStatusSpec is a row's `apply_status:` ([encounter.StatusGrant],
@@ -1843,6 +1857,14 @@ type AnswerSpec struct {
 	//	  - say: Bless you. Here, eat.
 	//	    apply_status: { status: warmed-up, to: speaker }
 	ApplyStatus *ApplyStatusSpec `yaml:"apply_status,omitempty"`
+
+	// OpenPlace is a place of the site's `places:` this row opens when it is
+	// a line's row and is the row answered (places.go): returned to the host,
+	// which gives the place's status and opens it. A table row is refused.
+	OpenPlace string `yaml:"open_place,omitempty"`
+
+	// ClosePlace is a place this row closes, as OpenPlace opens one.
+	ClosePlace string `yaml:"close_place,omitempty"`
 
 	// When is the condition this entry is on the table under
 	// (rpg-project#465, design §2). `time` ONLY: a social key IS the
@@ -3289,7 +3311,7 @@ func (r *AnswerSpec) UnmarshalYAML(value *yaml.Node) error {
 		}
 		switch key {
 		case "weight", "say", "loudness", "activity", "when", "fact", "flee", "hold", "attack", "toward", "dash", "activate", "away", //nolint:goconst // the row keys, as the dialect writes them
-			"search", "use", "with", "as", "give", "take", "tells", "relocate", "apply_status":
+			"search", "use", "with", "as", "give", "take", "tells", "relocate", "apply_status", "open_place", "close_place":
 		default:
 			return fmt.Errorf("line %d: field %s not found in type dungeonspec.AnswerSpec",
 				value.Content[i].Line, key)

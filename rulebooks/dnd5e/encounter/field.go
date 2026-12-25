@@ -729,6 +729,11 @@ type FieldInput struct {
 	// way out authors that in one line.
 	Exits []FieldExit
 
+	// Places are the authored places (places.go): stretches of floor that
+	// hold a status while they stand, opened at launch or by a row or a
+	// state. Optional; omitted means none.
+	Places []PlaceInput `json:"Places,omitempty"`
+
 	// Start is where the party comes in and which way they face
 	// (rpg-project#374). OPTIONAL, and a nil is the honest answer for a
 	// field nobody authored one for — a zero-valued start would claim the

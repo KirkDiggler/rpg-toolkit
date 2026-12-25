@@ -827,7 +827,7 @@ func stateOutcomesOf(
 		return nil
 	}
 	out := make(map[string][]encounter.Consequence, len(definition.Outcomes))
-	const gives = "a state's consequence is `give: { topic, to: itself, about: the_one_named }` or `apply_status: { status, to, until }`"
+	const gives = "a state's consequence is `give: { topic, to: itself, about: the_one_named }`, `apply_status: { status, to, until }`, `open_place: <place>` or `close_place: <place>`"
 	// A status that cannot be written is the compile's refusal, at its own
 	// path (statuses.go); here its grant is built from what can be.
 	statusBlocks, _ := statusesOf(statuses)
@@ -863,6 +863,11 @@ func stateOutcomesOf(
 				if grant, ok := stateStatusOf(itemAt+".apply_status", *c.ApplyStatus, state, entering, statuses, naming, add); ok {
 					out[state] = append(out[state], encounter.Consequence{ApplyStatus: statusGrantOf(grant, statusBlocks)})
 				}
+				continue
+			case c.OpenPlace != "" || c.ClosePlace != "":
+				// WHETHER THE PLACE IS LISTED is the compile's last word
+				// ([checkPlaceNames]); here it is lowered as written.
+				out[state] = append(out[state], encounter.Consequence{OpenPlace: c.OpenPlace, ClosePlace: c.ClosePlace})
 				continue
 			case c.Give == nil:
 				add(itemAt, gives)

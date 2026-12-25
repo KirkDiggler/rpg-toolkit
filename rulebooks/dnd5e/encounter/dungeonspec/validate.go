@@ -140,6 +140,7 @@ func Validate(spec *Spec) []FieldError {
 		v.g.factionOptions(placedProps(spec))
 		v.g.minds()
 		v.exits()
+		v.places()
 		v.g.dispositions()
 		// ARRIVALS AND ENDINGS AFTER THE DISPOSITIONS, because a `{ stance }`
 		// predicate is judged against the whole stance table, and after
@@ -849,6 +850,29 @@ func (v *validation) exits() {
 		if wall, sealed := v.derived.Sealed[at]; sealed {
 			v.fail(p+".at", "exit %q is at [%d,%d], where %s leaves no room to stand",
 				ex.ID, ex.At[0], ex.At[1], v.wallLabel(wall))
+		}
+	}
+}
+
+// places validates the site's places (places.go): the shared words, and
+// every written cell floor somebody's feet can touch, as an exit's is.
+func (v *validation) places() {
+	regionIDs := make(map[string]bool, len(v.spec.Regions))
+	for _, r := range v.spec.Regions {
+		regionIDs[r.ID] = true
+	}
+	hasCells := make([]bool, len(v.spec.Places))
+	for i, p := range v.spec.Places {
+		hasCells[i] = len(p.Cells) > 0
+	}
+	placeWords(placeWordsOf(v.spec.Places), hasCells, regionIDs, func(path, message string) { v.fail(path, "%s", message) })
+	for i, p := range v.spec.Places {
+		for _, row := range p.Cells {
+			for _, at := range row {
+				if _, floor := v.owner[v.cell(at)]; !floor {
+					v.fail(fmt.Sprintf("places[%d].cells", i), "place %q has [%d,%d], which is not floor", p.ID, at[0], at[1])
+				}
+			}
 		}
 	}
 }

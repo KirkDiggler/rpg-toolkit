@@ -1014,13 +1014,13 @@ func untilDefects(at string, u *StatusUntilSpec, add errSink) {
 // its regions and intel records ([grammar.regionIDs], [grammar.intelIDs]).
 func (g *grammar) rowPassage(at string, row AnswerSpec, isProp bool) {
 	grants := 0
-	for _, set := range []bool{row.Give != nil, row.Tells != "", row.Relocate != nil, row.ApplyStatus != nil} {
+	for _, set := range []bool{row.Give != nil, row.Tells != "", row.Relocate != nil, row.ApplyStatus != nil, row.OpenPlace != "", row.ClosePlace != ""} {
 		if set {
 			grants++
 		}
 	}
 	if grants > 1 {
-		g.fail(at, "a row grants one thing: `give`, `tells`, `relocate` or `apply_status`, not two")
+		g.fail(at, "a row grants one thing: `give`, `tells`, `relocate`, `apply_status`, `open_place` or `close_place`, not two")
 		return
 	}
 	if row.ApplyStatus != nil {
@@ -1088,6 +1088,12 @@ func (g *grammar) answerEntry(at string, key string, entry AnswerSpec) {
 		if entry.ApplyStatus != nil {
 			g.fail(at+".apply_status", "apply_status is only on a line's success or failure row: a table row grants nothing")
 		}
+		if entry.OpenPlace != "" {
+			g.fail(at+".open_place", "open_place is only on a line's success or failure row: a table row grants nothing")
+		}
+		if entry.ClosePlace != "" {
+			g.fail(at+".close_place", "close_place is only on a line's success or failure row: a table row grants nothing")
+		}
 	}
 	// `activate` IS ONE WORD (rpg-project#1131). Its shape (a string) was
 	// judged at decode; an empty or blank one is judged here, where a row's
@@ -1151,7 +1157,8 @@ func (g *grammar) answerEntry(at string, key string, entry AnswerSpec) {
 		return
 	// A line's row that reveals or relocates does something
 	// (rpg-project#958), with or without words.
-	case len(words) == 0 && entry.Say == "" && entry.Tells == "" && entry.Relocate == nil && entry.ApplyStatus == nil && entry.Stated == nil:
+	case len(words) == 0 && entry.Say == "" && entry.Tells == "" && entry.Relocate == nil && entry.ApplyStatus == nil && entry.Stated == nil &&
+		entry.OpenPlace == "" && entry.ClosePlace == "":
 		// A STATED ROW'S ANSWER IS ITS SENDER'S: whether it does anything is the
 		// sender's to say, at the compile.
 		g.fail(at, "this entry does nothing and says nothing (line %d)", entry.Line)

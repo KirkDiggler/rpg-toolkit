@@ -282,6 +282,10 @@ type FieldData struct {
 	// before exits existed simply loads with none.
 	Exits []ExitData `json:"exits,omitempty"`
 
+	// Places are the authored places ([FieldInput.Places]), in authored
+	// order, cells in the AUTHORED offset frame. Omitted when none.
+	Places []PlaceData `json:"places,omitempty"`
+
 	// Start is the authored way in, with its cell in the AUTHORED offset
 	// frame ([FieldInput.Start], rpg-project#374). Omitted when the field
 	// declares none — a POINTER rather than a value for the reason
@@ -2903,6 +2907,8 @@ func fieldDataFrom(f *field) FieldData {
 		}
 	}
 
+	out.Places = placesData(f.places)
+
 	if f.start != nil {
 		out.Start = &StartData{
 			At:     PositionData{X: f.start.At.X, Y: f.start.At.Y},
@@ -4448,6 +4454,7 @@ func fieldInputFrom(fd FieldData) (FieldInput, error) {
 	for _, ed := range fd.Exits {
 		in.Exits = append(in.Exits, FieldExit{ID: ed.ID, At: spatial.Position{X: ed.At.X, Y: ed.At.Y}})
 	}
+	in.Places = placesFromData(fd.Places)
 
 	if fd.Start != nil {
 		in.Start = &FieldStart{

@@ -412,6 +412,7 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	// name are all in hand by the time one is read (rpg-project#488,
 	// single_room_gameplay.go).
 	exits := singleRoomExits(s.Exits, g)
+	roomPlaces(s, add)
 	g.dispositions()
 	// THE PROP ORDERS AND THE ARRIVALS (rpg-project#488,
 	// single_room_gameplay.go). Here rather than in the loop above because

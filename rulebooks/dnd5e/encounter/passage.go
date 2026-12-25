@@ -64,7 +64,8 @@ type RelocateGrant struct {
 // field's question ([Encounter.checkGrantTargets]).
 func validatePassageGrant(what string, c Consequence) error {
 	kinds := 0
-	for _, set := range []bool{c.Recognize != nil, c.Tells != "", c.Relocate != nil, c.ApplyStatus != nil, c.Item != nil, c.Coins != "", c.Take != nil, c.Prop != ""} {
+	for _, set := range []bool{c.Recognize != nil, c.Tells != "", c.Relocate != nil, c.ApplyStatus != nil, c.Item != nil, c.Coins != "", c.Take != nil, c.Prop != "",
+		c.OpenPlace != "", c.ClosePlace != ""} {
 		if set {
 			kinds++
 		}
@@ -117,6 +118,9 @@ func (f *field) checkGrantTargets(owner string, options []Option, ownerIsProp bo
 					return fmt.Errorf("%s option %q grant %d relocates to %q, which is not a region of this site: %w",
 						owner, o.ID, i, r.To, errNoGrantTarget)
 				}
+			}
+			if err := f.checkPlaceNamed(fmt.Sprintf("%s option %q grant %d", owner, o.ID, i), c); err != nil {
+				return err
 			}
 			if _, ok := f.intelByID[c.Tells]; c.Tells != "" && !ok {
 				return fmt.Errorf("%s option %q grant %d tells %q, which is not an intel record of this site: %w",

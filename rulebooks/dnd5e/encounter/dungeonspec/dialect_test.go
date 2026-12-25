@@ -161,7 +161,7 @@ func (s *DialectSuite) TestADungeonMustBeOneDocumentOfKnownKeys() {
 		s.Equal(dungeonspec.FieldError{
 			Path: "height",
 			Message: `"height" is not a key this build reads: they are dispositions, doors, endings, ` +
-				`exits, factions, intel, key, name, orientation, place, regions, scenarios, ` +
+				`exits, factions, intel, key, name, orientation, place, places, regions, scenarios, ` +
 				`scenery, start, version, void, walls`,
 		}, errs[0], "the key at its own path, and the keys there are instead")
 	})

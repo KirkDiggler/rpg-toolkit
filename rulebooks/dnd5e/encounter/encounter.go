@@ -81,6 +81,11 @@ type Encounter struct {
 	// Live only: never saved, never loaded.
 	dueStatuses []DueStatus
 
+	// duePlaces is the places a creature's machine state opened or closed
+	// and the host has not taken yet ([Encounter.TakeDuePlaces]). Live only,
+	// never saved, as dueStatuses.
+	duePlaces []DuePlace
+
 	// holdEndings defers every close and every standing consult while a train
 	// lands a unit's deed. The first ending asked for is parked in heldEnding
 	// and the train closes with it after the last unit; a consult only answers
@@ -1138,8 +1143,11 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 		endings:             nil,
 		retention:           normalizeRetention(in.Retention),
 		gameStatuses:        cloneGameStatuses(in.GameStatuses),
-		granted:             granted,
-		sharing:             in.Field.Sharing,
+		// THE PLACES THAT STAND FROM THE START (places.go): standing before
+		// anyone arrives, so nobody is told they entered one.
+		sightAreas: f.launchAreas(),
+		granted:    granted,
+		sharing:    in.Field.Sharing,
 	}
 	e.doors, e.doorsByID = doorRecordsFrom(in.Field.Doors)
 

@@ -189,7 +189,7 @@ func TestDungeonspec_AStatesOutcomesAreRefusedWhereTheyAreWrong(t *testing.T) {
 		{
 			name: "no kind", states: outcomesStates,
 			outcomes: "    outcomes:\n      back-to-gate:\n        - {}\n", path: at,
-			sentence: "a state's consequence is `give: { topic, to: itself, about: the_one_named }` or `apply_status: { status, to, until }`",
+			sentence: "a state's consequence is `give: { topic, to: itself, about: the_one_named }`, `apply_status: { status, to, until }`, `open_place: <place>` or `close_place: <place>`",
 		},
 		{
 			name: "no topic", states: outcomesStates,
