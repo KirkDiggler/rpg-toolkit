@@ -520,3 +520,22 @@ func (s *WorldSuite) TestWhenRefusedIsRefusedWhereNothingIsRefused() {
 		})
 	}
 }
+
+// An author writes blindness as cannot see: its holder still notices, and
+// perceives only as far as it does without sight.
+func (s *WorldSuite) TestAnAuthorWritesBlindness() {
+	smoke := `{"name":"Smoke in the eyes","changes":[{"cannot":["see"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
+	g, err := status.RulebookGame().WithWorld(map[string]json.RawMessage{"smoke": json.RawMessage(smoke)})
+	s.Require().NoError(err)
+	s.Require().Empty(status.CheckWorld(map[string]json.RawMessage{"smoke": json.RawMessage(smoke)}, "smoke"))
+	held, err := g.LoadHeld([]status.Data{{ID: "smoke"}})
+	s.Require().NoError(err)
+	read, err := status.ReadSheet(held, status.SheetFacts{})
+	s.Require().NoError(err)
+	s.Equal(map[effects.Value][]string{status.CanSee: {"smoke"}}, read.Cannot)
+	s.Equal(0, read.SightFeet(120), "no blindsight: nothing")
+	s.Equal(12, read.PassivePerception(12), "it still notices")
+	said, err := status.Say(&status.SayInput{ID: "smoke", Status: json.RawMessage(smoke)})
+	s.Require().NoError(err)
+	s.Contains(said.Sentence, "cannot see")
+}

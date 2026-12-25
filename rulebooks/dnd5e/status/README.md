@@ -638,3 +638,5 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   `PassivePerception` is zeroed only by not noticing. Blinded's attacks
   have disadvantage and attacks against it advantage; its length is its
   giver's, through the link; again is overlap.
+- **`cannot: ["see"]`** is a released author word: an author writes
+  blindness, read as blinded's `CanSee` is.

@@ -374,6 +374,11 @@
      "When": null
     },
     {
+     "Word": "see",
+     "Label": "cannot see",
+     "When": null
+    },
+    {
      "Word": "speak",
      "Label": "cannot speak",
      "When": null
