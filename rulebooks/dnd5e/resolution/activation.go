@@ -15,7 +15,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
@@ -158,7 +157,7 @@ type ActivationEffect struct {
 	// with, beside its Address, as [ImposedEffect.Given] says.
 	Given string
 
-	// Detail is the instance's own detail for EffectConditionApplied.
+	// Detail is the given status's own detail for EffectConditionApplied.
 	Detail string
 
 	// Stabilization is the authoritative result for EffectStabilized.
@@ -185,7 +184,7 @@ type ActivationEffect struct {
 //
 // Dirty sheets remain the durable rules state. Effects are the interaction
 // facts a caller cannot recover from those final sheets: a clamped heal's roll,
-// a condition that was removed, and the order in which those facts happened.
+// a status given or ended, and the order in which those facts happened.
 type ActivationOutcome struct {
 	// Ability is the ref that ran, echoed back. A caller that dispatched by
 	// selector rather than by ref gets to learn what the selector meant
@@ -238,9 +237,10 @@ type activationEffectCollector struct {
 	closeErr        error
 }
 
-// newActivationEffectCollector subscribes a collector to the healing and
-// condition facts on the bus. Errors: a nil bus, or a subscription the bus
-// refuses (every one already taken is revoked).
+// newActivationEffectCollector subscribes a collector to the healing facts
+// on the bus. Statuses are told by the courier's giving, never captured off
+// the bus: nothing on the statuses path publishes a condition. Errors: a nil
+// bus, or a subscription the bus refuses.
 func newActivationEffectCollector(
 	ctx context.Context, bus events.EventBus,
 ) (*activationEffectCollector, error) {
@@ -253,24 +253,6 @@ func newActivationEffectCollector(
 	id, err := dnd5eEvents.HealingAppliedTopic.On(bus).Subscribe(ctx, collector.captureHealingApplied)
 	if err != nil {
 		return nil, fmt.Errorf("activation effect collector: subscribe to healing applied: %w", err)
-	}
-	collector.subscriptionIDs = append(collector.subscriptionIDs, id)
-
-	id, err = dnd5eEvents.ConditionAppliedTopic.On(bus).Subscribe(ctx, collector.captureConditionApplied)
-	if err != nil {
-		return nil, errors.Join(
-			fmt.Errorf("activation effect collector: subscribe to condition applied: %w", err),
-			collector.Close(ctx),
-		)
-	}
-	collector.subscriptionIDs = append(collector.subscriptionIDs, id)
-
-	id, err = dnd5eEvents.ConditionRemovedTopic.On(bus).Subscribe(ctx, collector.captureConditionRemoved)
-	if err != nil {
-		return nil, errors.Join(
-			fmt.Errorf("activation effect collector: subscribe to condition removed: %w", err),
-			collector.Close(ctx),
-		)
 	}
 	collector.subscriptionIDs = append(collector.subscriptionIDs, id)
 
@@ -327,81 +309,6 @@ func (c *activationEffectCollector) captureHealingApplied(
 	return nil
 }
 
-// captureConditionApplied records one condition landing, named by the
-// catalogue.
-func (c *activationEffectCollector) captureConditionApplied(
-	_ context.Context, event dnd5eEvents.ConditionAppliedEvent,
-) error {
-	if event.Target == nil {
-		return errors.New("activation effect collector: applied condition target is required")
-	}
-	if event.Condition == nil {
-		return errors.New("activation effect collector: applied condition is required")
-	}
-
-	ref, name, err := activationConditionIdentity(event.Condition.Ref())
-	if err != nil {
-		return fmt.Errorf("activation effect collector: applied condition: %w", err)
-	}
-
-	c.append(ActivationEffect{
-		Kind: EffectConditionApplied, TargetID: event.Target.GetID(), Ref: ref, Name: name,
-		Address: conditions.ConditionAddressOf(event.Target.GetID(), event.Condition),
-		Detail:  conditions.InstanceDetailOf(event.Condition),
-	})
-	return nil
-}
-
-// captureConditionRemoved records one condition ending, named by the
-// catalogue; a linked entry is refused.
-func (c *activationEffectCollector) captureConditionRemoved(
-	_ context.Context, event dnd5eEvents.ConditionRemovedEvent,
-) error {
-	ref, err := core.ParseString(event.ConditionRef)
-	if err != nil {
-		return fmt.Errorf("activation effect collector: removed condition ref is invalid: %w", err)
-	}
-	// A removal is named by the catalogue. A linked entry is never held on
-	// the statuses path (a held condition blob is refused, ErrLegacyHeld),
-	// and "Linked effects" names the machinery, not a status: refused.
-	if event.ConditionRef == refs.Conditions.LinkedEffects().String() {
-		return fmt.Errorf("activation effect collector: removed condition: a linked entry on %q has no name to tell", event.MemberID)
-	}
-	canonical, name, err := activationConditionIdentity(ref)
-	if err != nil {
-		return fmt.Errorf("activation effect collector: removed condition: %w", err)
-	}
-
-	c.append(ActivationEffect{
-		Kind: EffectConditionRemoved, TargetID: event.MemberID,
-		Ref: canonical, Name: name, Reason: event.Reason,
-		Address: dnd5eEvents.ConditionAddress{
-			MemberID: event.MemberID, ConditionRef: event.ConditionRef, SourceID: event.SourceID,
-		},
-	})
-	return nil
-}
-
-// activationConditionIdentity is a condition ref's canonical string and its
-// catalogue display name. Errors: a nil or invalid ref, or one the display
-// catalogue does not hold.
-func activationConditionIdentity(ref *core.Ref) (string, string, error) {
-	if ref == nil {
-		return "", "", errors.New("condition ref is required")
-	}
-
-	clone := *ref
-	if err := clone.IsValid(); err != nil {
-		return "", "", fmt.Errorf("condition ref is invalid: %w", err)
-	}
-	display, ok := conditions.DisplayFor(clone)
-	if !ok {
-		return "", "", fmt.Errorf("condition ref %s has no display catalog entry", clone.String())
-	}
-
-	return clone.String(), display.Name, nil
-}
-
 // append records one effect, in publication order.
 func (c *activationEffectCollector) append(effect ActivationEffect) {
 	c.mu.Lock()
@@ -455,20 +362,14 @@ func (c *activationEffectCollector) Close(ctx context.Context) error {
 // What it shares with [NewBoundary] is the shape that matters: attach
 // everyone, do ONE thing on the interaction's own bus, collect dirty sheets.
 //
-// # Why the bus is the whole point
+// # Why the bus still matters
 //
-// A feature does not attach its own condition. Rage builds a RagingCondition
-// and PUBLISHES it on ConditionAppliedTopic; the owner's SheetKeeper is
-// subscribed and applies it. Dodge, Disengage, Hide, Help and Reckless Attack
-// all take the same path.
-//
-// So an activation run off the bus is not an error — it is worse. The publish
-// succeeds, returns nil, and the sheet is persisted with no condition on it.
-// EffectiveAC silently falls back to base and nothing in the call stack says
-// anything happened (the shape that bit the equip path, rpg-api#842). Running
-// here means the actor was attached by [attachAll] through
-// [character.Attach], so the subscription that applies the condition is live
-// for exactly as long as the activation is.
+// A feature or combat ability gives no condition: what it gives is a
+// status ([character.ActivateAbilityOutput.Gives]), given by the courier
+// in this call. The bus carries what the sheet publishes as it acts (a
+// heal's fact, a Dodge's activation); running here means the actor was
+// attached by [attachAll], so those subscriptions are live for exactly as
+// long as the activation is.
 //
 // # It charges nothing at the door
 //

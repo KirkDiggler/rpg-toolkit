@@ -661,54 +661,6 @@ func (s *ActivationTestSuite) TestActivationCollectorCapturesCalculationWithoutA
 		"the captured calculation is an owned clone, not the publisher's trace")
 }
 
-func (s *ActivationTestSuite) TestActivationCollectorCapturesConditionRemovedWithCatalogIdentity() {
-	bus := events.NewEventBus()
-	collector, err := newActivationEffectCollector(s.ctx, bus)
-	s.Require().NoError(err)
-	defer func() { s.Require().NoError(collector.Close(s.ctx)) }()
-
-	err = dnd5eEvents.ConditionRemovedTopic.On(bus).Publish(s.ctx,
-		dnd5eEvents.ConditionRemovedEvent{
-			MemberID: heroID, ConditionRef: refs.Conditions.Dodging().String(),
-			Reason: "turn started",
-		})
-
-	s.Require().NoError(err)
-	s.Equal([]ActivationEffect{{
-		Kind: EffectConditionRemoved, TargetID: heroID,
-		Ref: refs.Conditions.Dodging().String(), Name: "Dodging", Reason: "turn started",
-		Address: dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: refs.Conditions.Dodging().String()},
-	}}, collector.Effects())
-}
-
-func (s *ActivationTestSuite) TestTheCollectorReadsTheInstanceDetail() {
-	bus := events.NewEventBus()
-	collector, err := newActivationEffectCollector(s.ctx, bus)
-	s.Require().NoError(err)
-	defer func() { s.Require().NoError(collector.Close(s.ctx)) }()
-
-	commanded := &publishedCondition{
-		ref:     refs.Conditions.Commanded(),
-		address: dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: refs.Conditions.Commanded().String(), SourceID: bardID},
-		detail:  "grovel",
-	}
-	s.Require().NoError(dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(s.ctx,
-		dnd5eEvents.ConditionAppliedEvent{Target: activationTestEntity{id: heroID}, Condition: commanded}))
-	s.Require().NoError(dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(s.ctx,
-		dnd5eEvents.ConditionAppliedEvent{
-			Target: activationTestEntity{id: activationAllyID}, Condition: newDodging(activationAllyID),
-		}))
-
-	detailByTarget := map[string]string{}
-	for _, effect := range collector.Effects() {
-		detailByTarget[effect.TargetID] = effect.Detail
-	}
-	s.Contains(detailByTarget, heroID, "the commanded target was captured")
-	s.Contains(detailByTarget, activationAllyID, "the dodging target was captured")
-	s.Equal("grovel", detailByTarget[heroID], "the commanded instance's word")
-	s.Empty(detailByTarget[activationAllyID], "a condition with nothing to say captures none")
-}
-
 func (s *ActivationTestSuite) TestActivationCollectorPreservesBusOrderAndReturnsClones() {
 	bus := events.NewEventBus()
 	collector, err := newActivationEffectCollector(s.ctx, bus)
@@ -722,15 +674,11 @@ func (s *ActivationTestSuite) TestActivationCollectorPreservesBusOrderAndReturns
 			TargetID: heroID, Requested: 7, Applied: 2, HPBefore: 8, HPAfter: 10,
 			SourceRef: &source, SourceName: "Second Wind", Calculation: calculation,
 		}))
-	s.Require().NoError(dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(s.ctx,
-		dnd5eEvents.ConditionAppliedEvent{
-			Target:    activationTestEntity{id: activationAllyID},
-			Condition: newDodging(activationAllyID),
-		}))
-	s.Require().NoError(dnd5eEvents.ConditionRemovedTopic.On(bus).Publish(s.ctx,
-		dnd5eEvents.ConditionRemovedEvent{
-			MemberID: activationAllyID, ConditionRef: refs.Conditions.Dodging().String(), SourceID: activationAllyID,
-			Reason: "turn started",
+	second := *refs.Features.SecondWind()
+	s.Require().NoError(dnd5eEvents.HealingAppliedTopic.On(bus).Publish(s.ctx,
+		dnd5eEvents.HealingAppliedEvent{
+			TargetID: activationAllyID, Requested: 7, Applied: 7, HPBefore: 1, HPAfter: 8,
+			SourceRef: &second, SourceName: "Second Wind", Calculation: secondWindCalculation(),
 		}))
 
 	// Mutating the publisher-owned identity after synchronous publication cannot
@@ -746,16 +694,12 @@ func (s *ActivationTestSuite) TestActivationCollectorPreservesBusOrderAndReturns
 			Calculation: secondWindCalculation(),
 		},
 		{
-			Kind: EffectConditionApplied, TargetID: activationAllyID,
-			Ref: refs.Conditions.Dodging().String(), Name: "Dodging",
-			Address: dnd5eEvents.ConditionAddress{MemberID: activationAllyID, ConditionRef: refs.Conditions.Dodging().String(), SourceID: activationAllyID},
+			Kind: EffectHealingApplied, TargetID: activationAllyID,
+			Ref: refs.Features.SecondWind().String(), Name: "Second Wind",
+			Amount: 7, Requested: 7, Before: 1, After: 8,
+			Calculation: secondWindCalculation(),
 		},
-		{
-			Kind: EffectConditionRemoved, TargetID: activationAllyID,
-			Ref: refs.Conditions.Dodging().String(), Name: "Dodging", Reason: "turn started",
-			Address: dnd5eEvents.ConditionAddress{MemberID: activationAllyID, ConditionRef: refs.Conditions.Dodging().String(), SourceID: activationAllyID},
-		},
-	}, got)
+	}, got, "in the order the bus carried them")
 
 	got[0].Name = "caller mutation"
 	got[0].Calculation.Components[0].Dice.Subtotal = 999
@@ -764,7 +708,7 @@ func (s *ActivationTestSuite) TestActivationCollectorPreservesBusOrderAndReturns
 		"Effects must return a defensive slice copy")
 	s.Equal(6, after[0].Calculation.Components[0].Dice.Subtotal,
 		"the captured calculation must not alias the returned slice's trace")
-	s.Len(collector.subscriptionIDs, 3, "every typed subscription ID is retained for cleanup")
+	s.Len(collector.subscriptionIDs, 1, "the typed subscription ID is retained for cleanup")
 }
 
 func (s *ActivationTestSuite) TestActivationCollectorRefusesHealingWithoutCanonicalSource() {
@@ -883,72 +827,49 @@ func (s *ActivationTestSuite) TestActivationCollectorRefusesAnInvalidHealingCalc
 	}
 }
 
-func (s *ActivationTestSuite) TestActivationCollectorRefusesUnknownConditionDisplay() {
-	bus := events.NewEventBus()
-	collector, err := newActivationEffectCollector(s.ctx, bus)
-	s.Require().NoError(err)
-	defer func() { s.Require().NoError(collector.Close(s.ctx)) }()
-
-	err = dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(s.ctx,
-		dnd5eEvents.ConditionAppliedEvent{
-			Target: activationTestEntity{id: heroID},
-			Condition: activationUnknownCondition{
-				ref: core.Ref{Module: "dnd5e", Type: "conditions", ID: "unknown"},
-			},
-		})
-
-	s.Require().Error(err)
-	s.Contains(err.Error(), "display")
-	s.Empty(collector.Effects())
-}
-
-func (s *ActivationTestSuite) TestActivationCollectorCloseJoinsAllErrorsAndIsIdempotent() {
-	first := errors.New("first unsubscribe failed")
-	second := errors.New("second unsubscribe failed")
-	third := errors.New("third unsubscribe failed")
+// TestActivationCollectorCloseReportsItsErrorAndIsIdempotent: the
+// collector's one subscription (healing) is revoked even when the removal
+// reports an error; Close returns that error, and a second Close returns it
+// again without unsubscribing twice.
+func (s *ActivationTestSuite) TestActivationCollectorCloseReportsItsErrorAndIsIdempotent() {
+	failed := errors.New("unsubscribe failed")
 	bus := newActivationFaultBus()
-	bus.unsubscribeErrs = []error{first, second, third}
+	bus.unsubscribeErrs = []error{failed}
 	collector, err := newActivationEffectCollector(s.ctx, bus)
 	s.Require().NoError(err)
-	s.Len(bus.active, 3)
+	s.Len(bus.active, 1)
 
 	err = collector.Close(s.ctx)
 
-	s.Require().ErrorIs(err, first)
-	s.Require().ErrorIs(err, second)
-	s.Require().ErrorIs(err, third)
-	s.Empty(bus.active, "every subscription is removed even when every removal reports an error")
-	s.Equal([]string{
-		collector.subscriptionIDs[2],
-		collector.subscriptionIDs[1],
-		collector.subscriptionIDs[0],
-	}, bus.unsubscribeCalls, "subscriptions are revoked newest-first")
+	s.Require().ErrorIs(err, failed)
+	s.Empty(bus.active, "the subscription is removed even when its removal reports an error")
+	s.Equal([]string{collector.subscriptionIDs[0]}, bus.unsubscribeCalls)
 
 	secondCloseErr := collector.Close(s.ctx)
-	s.Require().ErrorIs(secondCloseErr, first)
-	s.Require().ErrorIs(secondCloseErr, second)
-	s.Require().ErrorIs(secondCloseErr, third)
-	s.Len(bus.unsubscribeCalls, 3, "idempotent Close does not unsubscribe twice")
+	s.Require().ErrorIs(secondCloseErr, failed)
+	s.Len(bus.unsubscribeCalls, 1, "idempotent Close does not unsubscribe twice")
 }
 
-func (s *ActivationTestSuite) TestActivationCollectorSubscribeFailurePreservesCleanupError() {
-	subscribeErr := errors.New("condition subscription refused")
-	cleanupErr := errors.New("collector rollback failed")
+// TestActivationCollectorSubscribeFailureLeavesNothing: the bus refuses the
+// healing subscription; no collector comes back, the refusal is the error,
+// and nothing is left subscribed or revoked.
+func (s *ActivationTestSuite) TestActivationCollectorSubscribeFailureLeavesNothing() {
+	subscribeErr := errors.New("healing subscription refused")
 	bus := newActivationFaultBus()
-	bus.failSubscribeAt = 2
+	bus.failSubscribeAt = 1
 	bus.subscribeErr = subscribeErr
-	bus.unsubscribeErrs = []error{cleanupErr}
 
 	collector, err := newActivationEffectCollector(s.ctx, bus)
 
 	s.Nil(collector)
 	s.Require().ErrorIs(err, subscribeErr)
-	s.Require().ErrorIs(err, cleanupErr)
-	s.Empty(bus.active, "the earlier successful subscription is rolled back")
-	s.Equal(2, bus.subscribeCalls)
-	s.Len(bus.unsubscribeCalls, 1)
+	s.Empty(bus.active)
+	s.Equal(1, bus.subscribeCalls)
+	s.Empty(bus.unsubscribeCalls)
 }
 
+// TestActivationCollectorLeavesNoHandlerAfterClose: a heal published after
+// Close is not captured.
 func (s *ActivationTestSuite) TestActivationCollectorLeavesNoHandlerAfterClose() {
 	bus := newActivationFaultBus()
 	collector, err := newActivationEffectCollector(s.ctx, bus)
@@ -956,9 +877,11 @@ func (s *ActivationTestSuite) TestActivationCollectorLeavesNoHandlerAfterClose()
 	s.Require().NoError(collector.Close(s.ctx))
 	s.Empty(bus.active)
 
-	s.Require().NoError(dnd5eEvents.ConditionRemovedTopic.On(bus).Publish(s.ctx,
-		dnd5eEvents.ConditionRemovedEvent{
-			MemberID: heroID, ConditionRef: refs.Conditions.Dodging().String(), Reason: "late",
+	source := *refs.Features.SecondWind()
+	s.Require().NoError(dnd5eEvents.HealingAppliedTopic.On(bus).Publish(s.ctx,
+		dnd5eEvents.HealingAppliedEvent{
+			TargetID: heroID, Requested: 7, Applied: 7, HPBefore: 1, HPAfter: 8,
+			SourceRef: &source, SourceName: "Second Wind", Calculation: secondWindCalculation(),
 		}))
 	s.Empty(collector.Effects(), "the interaction collector cannot observe after cleanup")
 }
@@ -1026,20 +949,6 @@ type activationTestEntity struct{ id string }
 
 func (e activationTestEntity) GetID() string          { return e.id }
 func (activationTestEntity) GetType() core.EntityType { return "activation-test" }
-
-type activationUnknownCondition struct{ ref core.Ref }
-
-func (c activationUnknownCondition) Ref() *core.Ref { return &c.ref }
-func (activationUnknownCondition) IsApplied() bool  { return true }
-func (activationUnknownCondition) Apply(context.Context, events.EventBus) error {
-	return nil
-}
-func (activationUnknownCondition) Remove(context.Context, events.EventBus) error {
-	return nil
-}
-func (activationUnknownCondition) ToJSON() (json.RawMessage, error) {
-	return json.RawMessage(`{"ref":"dnd5e:conditions:unknown"}`), nil
-}
 
 // activationFaultBus delegates to a real synchronous bus while making
 // subscribe/unsubscribe failures and the live registration set observable.

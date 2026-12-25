@@ -189,18 +189,8 @@ func (m *activationMachine) statusStep(actor *character.Character, target core.E
 			if !out.Success {
 				return nil, fmt.Errorf("%w: %s", ErrActivationRefused, out.Error)
 			}
-			var kept []ActivationEffect
+			kept := collector.Effects()
 			var given activationGiven
-			for _, e := range collector.Effects() {
-				switch e.Kind {
-				case EffectConditionApplied:
-					return nil, fmt.Errorf("%w: %s on the statuses path landed the condition %s",
-						ErrBadActivation, m.ability.String(), e.Ref)
-				case EffectConditionRemoved:
-				default:
-					kept = append(kept, e)
-				}
-			}
 			if out.Gives != nil {
 				given, err = m.statusGive(ctx, *out.Gives)
 				if err != nil {
