@@ -83,7 +83,17 @@ func (s sheetSeam) sightFeetOf(id encounter.MemberID) (int, error) {
 			if loadErr != nil {
 				return 0, fmt.Errorf("monster %q: %w: %v", id, ErrInvalidSession, loadErr)
 			}
-			return loaded.SightFeet(), nil
+			// A SENSE IS A HELD STATUS even here: the stat block's
+			// blindsight that is blind beyond its radius narrows sight
+			// only through the statuses' read, so the monster read from
+			// its conditions is still asked over its statuses, the
+			// game's when there is one and else the rulebook's, which
+			// every catalogue sense is.
+			read, readErr := monsterSightRead(game, held.monster.Statuses, loaded.SheetFacts())
+			if readErr != nil {
+				return 0, fmt.Errorf("monster %q: %w: %v", id, ErrBadNPC, readErr)
+			}
+			return read.SightFeet(loaded.SightFeet()), nil
 		}
 		loaded, loadErr := playMonster(s.ctx, held.monster, game)
 		if loadErr != nil {
@@ -99,6 +109,22 @@ func (s sheetSeam) sightFeetOf(id encounter.MemberID) (int, error) {
 		// its record, so this is a sheet that states none, not a missing one).
 		return combat.DefaultSightFeet, nil
 	}
+}
+
+// monsterSightRead is a monster's saved statuses read for its sight while
+// the monster itself is read from its conditions: over game when there is
+// one, and over the rulebook alone ([status.RulebookSheet]) while statuses
+// are not live. Errors: a status neither can load or read.
+func monsterSightRead(game *status.Game, saved []status.Data, facts status.SheetFacts) (status.SheetRead, error) {
+	if game == nil {
+		read, _, err := status.RulebookSheet(saved, facts)
+		return read, err
+	}
+	read, err := readStatuses(game, saved, facts)
+	if err != nil {
+		return status.SheetRead{}, err
+	}
+	return read.read, nil
 }
 
 // COMPILE-TIME PROOF that the sheet seam also answers the second half of the

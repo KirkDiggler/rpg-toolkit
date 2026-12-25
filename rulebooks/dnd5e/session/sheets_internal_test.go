@@ -24,6 +24,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -165,18 +166,45 @@ func (s *SheetSeamSuite) TestAMonsterIsAnsweredFromItsStatBlock() {
 	s.Equal(10, s.sheetOf("skel-1").SpeedFeet, "the stat block of this moment, not of the spawn")
 }
 
-// TestAMonsterSeesWhatItsStatBlockAuthors is slice 4's done-when: a monster
-// whose stat block authors darkvision sees that far; one that authors none
-// sees the stated default — the rulebook's, held on the stat block, not this
-// seam's.
-func (s *SheetSeamSuite) TestAMonsterSeesWhatItsStatBlockAuthors() {
-	s.data.NPCs[0].Senses.Darkvision = 0
-	s.Equal(encounter.CellsFromFeet(combat.DefaultSightFeet), s.sightOf("skel-1"),
-		"a stat block that authors no range sees the stated default")
+// naturalDarkness is a place's status no author's words can say: it
+// obscures sight as natural darkness ([status.VeilDarkness]), what
+// darkvision counters. It is joined to the game in the rules' own shape
+// ([status.Game.WithShapes]).
+const (
+	naturalDarkness      = "natural_darkness"
+	naturalDarknessShape = `{"again":"replace","effects":[{"name":"dark","on":["sight"],"do":[{"kind":"obscures","veil":"darkness"}]}]}`
+)
 
-	s.data.NPCs[0].Senses.Darkvision = 60
-	s.Equal(encounter.CellsFromFeet(60), s.sightOf("skel-1"),
-		"a stat block that authors darkvision sees that far")
+// TestAMonsterSeesWhatItsStatBlockAuthors is slice 4's done-when, now that
+// a sense is a held status (rpg-project#1932): the skeleton's stat block
+// lists darkvision 60, which it holds; darkvision narrows nothing, so it
+// sees the stated default range, and it sees 60 feet into a place of
+// natural darkness, as the rules read its statuses ([status.ReadVeils]).
+// The animated armor holds blindsight that is blind beyond 60 feet, so it
+// sees 60, read over its statuses even from its conditions.
+func (s *SheetSeamSuite) TestAMonsterSeesWhatItsStatBlockAuthors() {
+	held := map[string]bool{}
+	for _, d := range s.data.NPCs[0].Statuses {
+		held[d.ID] = true
+	}
+	s.Require().True(held[status.DarkvisionID], "control: the skeleton holds the darkvision its block lists")
+	s.Equal(encounter.CellsFromFeet(combat.DefaultSightFeet), s.sightOf("skel-1"),
+		"darkvision narrows nothing: the stated default range")
+
+	game, err := status.RulebookGame().WithShapes(map[string]json.RawMessage{naturalDarkness: json.RawMessage(naturalDarknessShape)})
+	s.Require().NoError(err)
+	s.seam.facts = newSheetFactsMemo(func(context.Context, *SessionData) (*status.Game, error) { return game, nil })
+	s.data.NPCs[0].Conditions = nil
+	s.data.Places = map[string][]status.Data{"cellar": {{ID: naturalDarkness}}}
+	veils, err := s.seam.Veils([]encounter.MemberID{"skel-1", "alice"}, []string{"cellar"})
+	s.Require().NoError(err)
+	s.True(veils["cellar"].Veiled, "the cellar is dark")
+	s.Equal(map[encounter.MemberID]int{"skel-1": 60}, veils["cellar"].Feet,
+		"the skeleton sees 60 feet through the dark; the human sees none of it")
+
+	s.placeMonster("armor-1", refs.Monsters.AnimatedArmor().String())
+	s.seam.facts = nil
+	s.Equal(encounter.CellsFromFeet(60), s.sightOf("armor-1"), "blind beyond 60 feet: it perceives 60")
 }
 
 // TestACharacterSeesWhatItsSheetStates: the race table states no range today,

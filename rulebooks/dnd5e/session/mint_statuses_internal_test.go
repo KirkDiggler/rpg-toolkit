@@ -59,7 +59,7 @@ func (s *MintStatusesSuite) TestAMintedMonsterHoldsTheOpportunityAttack() {
 }
 
 // TestASpawnedSkeletonHoldsItsTraitsAsStatuses: the catalog's statuses come
-// through the mint, each with what it was given and, from the root, what
+// through the mint, its darkvision 60 among them (a sense is a held status), each with what it was given and, from the root, what
 // gave it (the stat block, under [status.FromHole]), beside the free
 // reaction.
 func (s *MintStatusesSuite) TestASpawnedSkeletonHoldsItsTraitsAsStatuses() {
@@ -70,6 +70,7 @@ func (s *MintStatusesSuite) TestASpawnedSkeletonHoldsItsTraitsAsStatuses() {
 	s.Equal([]status.Data{
 		{ID: refs.MonsterTraits.Vulnerability().ID, With: map[string]any{"type": "bludgeoning", status.FromHole: from}},
 		{ID: refs.MonsterTraits.Immunity().ID, With: map[string]any{"type": "poison", status.FromHole: from}},
+		{ID: status.DarkvisionID, With: map[string]any{status.NumberFeet: 60, status.FromHole: from}},
 		{ID: refs.Conditions.OpportunityAttack().ID, With: map[string]any{status.FromHole: from}},
 	}, skeleton.Statuses)
 }
@@ -142,6 +143,7 @@ func (s *MintStatusesSuite) TestALaunchSavesTheMonstersStatuses() {
 	}
 	s.Require().NotNil(saved, "the skeleton is saved with the session")
 	s.Equal([]string{
-		refs.MonsterTraits.Vulnerability().ID, refs.MonsterTraits.Immunity().ID, refs.Conditions.OpportunityAttack().ID,
+		refs.MonsterTraits.Vulnerability().ID, refs.MonsterTraits.Immunity().ID, status.DarkvisionID,
+		refs.Conditions.OpportunityAttack().ID,
 	}, ids(saved.Statuses))
 }
