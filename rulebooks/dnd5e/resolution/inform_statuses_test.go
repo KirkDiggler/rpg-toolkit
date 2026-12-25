@@ -498,10 +498,12 @@ func (s *PreviewTestSuite) TestEveryInformIsOnStatuses() {
 	s.Require().ErrorIs(err, ErrNoGame)
 }
 
-// TestAConditionIsRefused: an actor holding a condition blob cannot be
-// built (the root's load refuses it, [character.ErrHoldsCondition]), and a
-// sighting naming a condition is refused ([ErrLegacyHeld]), naming it.
-func (s *PreviewTestSuite) TestAConditionIsRefused() {
+// TestAConditionHeldOrSeenIsNoStatus: an actor holding a condition blob
+// cannot be built (the root's load refuses it, [character.ErrHoldsCondition]).
+// A sighting naming a ref the game does not have (an old condition's) is
+// one depending row naming why, as any status the game no longer knows;
+// the preview is not refused for it.
+func (s *PreviewTestSuite) TestAConditionHeldOrSeenIsNoStatus() {
 	legacy := s.rogueData()
 	legacy.Conditions = []json.RawMessage{legacyBlob(refs.Conditions.SneakAttack())}
 	_, err := character.Load(s.ctx, legacy)
@@ -509,9 +511,12 @@ func (s *PreviewTestSuite) TestAConditionIsRefused() {
 	s.ErrorContains(err, "sneak_attack")
 
 	oldSighting := previewSeen{informGoblin1: {{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:prone"}}}}
-	_, err = s.tryInform(s.scene(everyoneSeesTheWholeMap{}, false, oldSighting), s.armed(), informGoblin1)
-	s.Require().ErrorIs(err, ErrLegacyHeld, "a sighting naming a condition is refused")
-	s.ErrorContains(err, "dnd5e:conditions:prone")
+	out, err := s.tryInform(s.scene(everyoneSeesTheWholeMap{}, false, oldSighting), s.armed(), informGoblin1)
+	s.Require().NoError(err, "a sighting the game cannot give is a row, not a refusal")
+	held := out.StatusRowsHeldByTarget[informGoblin1]
+	s.Require().Len(held, 1)
+	s.Equal(generic.Depends, held[0].State)
+	s.NotEmpty(held[0].Why)
 }
 
 // TestAProtectorNearLeavesTheModeUnsettled: helped gives the rogue advantage,

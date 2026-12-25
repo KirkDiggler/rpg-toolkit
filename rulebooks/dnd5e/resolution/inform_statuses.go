@@ -20,34 +20,13 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// informOnStatuses refuses what [InformAttack] cannot read: a call with no
-// game, an actor whose sheet holds a condition blob, or a member the actor
-// saw holding a condition rather than a status. Every call is on the
+// informOnStatuses refuses a call with no game: every call is on the
 // statuses path.
 //
-// Errors: [ErrNoGame]; [ErrLegacyHeld], naming the holder and the ref; an
-// actor whose sheet does not write.
+// Errors: [ErrNoGame].
 func informOnStatuses(in *InformAttackInput) error {
 	if in.Game == nil {
 		return fmt.Errorf("%w: every call is given the game", ErrNoGame)
-	}
-	data, err := in.Actor.ToData()
-	if err != nil {
-		return err
-	}
-	if len(data.Conditions) > 0 {
-		return fmt.Errorf("%w: %q holds %s", ErrLegacyHeld, data.ID, blobRef(data.Conditions[0]))
-	}
-	prefix := status.RefOf("").String()
-	for _, member := range in.Observed.Members {
-		if member.Conditions == nil {
-			continue
-		}
-		for _, key := range member.Conditions.Conditions {
-			if !strings.HasPrefix(key.ConditionRef, prefix) {
-				return fmt.Errorf("%w: %q was seen holding %s", ErrLegacyHeld, member.ID, key.ConditionRef)
-			}
-		}
 	}
 	return nil
 }
@@ -185,8 +164,9 @@ func newPreview(in *InformAttackInput) (*preview, error) {
 // supplies ([status.WhyNotGiven]), and one whose given does not read
 // ([status.WhyCannotRead]).
 //
-// It is only reached on the statuses path ([informOnStatuses]), where no
-// sighting names a condition and a game was given.
+// It is only reached with a game ([informOnStatuses]). A sighting naming
+// what the game does not have is one depending row, as any status the
+// game no longer knows ([status.WhyNoLongerKnown]).
 func (p *preview) seenHolding(member string, sighting *encounter.ConditionSet) (seenHeld, error) {
 	if sighting == nil {
 		return seenHeld{}, nil

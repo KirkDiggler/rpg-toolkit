@@ -4,8 +4,6 @@
 package resolution
 
 import (
-	"errors"
-
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
@@ -46,7 +44,7 @@ func (s *CastStatusTestSuite) TestACastThatGivesStatusesOnlyIsRefusedOnTheLegacy
 	defer func() { s.scenes.game = game }()
 	_, err = s.scenes.resolveWith(machine, dice.NewRoller(), s.party(nil)...)
 	s.Require().Error(err)
-	s.True(errors.Is(err, ErrNoGame) || errors.Is(err, ErrLegacyHeld), "refused by why the call is legacy: %v", err)
+	s.ErrorIs(err, ErrNoGame, "refused: no game was given")
 }
 
 // TestASecondBladeWardOverlapsAndEndsNothing: the cleric casts Blade Ward

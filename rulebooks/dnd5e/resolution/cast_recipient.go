@@ -4,33 +4,29 @@
 package resolution
 
 import (
-	"encoding/json"
-
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 )
 
-// CastRecipientEligibility projects the profile's condition restrictions from
-// persisted sheets. It shares the exact rule used by the pre-payment gate.
+// CastRecipientEligibility is every participant eligible to receive the
+// cast: no recipient is refused by what it holds any more (the old
+// condition block, Sanctuary's, is a Stop on Given that the courier
+// hears, and no sheet holds a condition).
+//
+// Deprecated: it answers true for every participant; drop the filter. It
+// goes once session stops calling it.
+//
+// Errors: [ErrNilInput] for a nil profile; [ErrBadParticipant] for a
+// participant that is neither a character nor a monster.
 func CastRecipientEligibility(profile *combatActions.CastProfile, participants []Participant) (map[string]bool, error) {
 	if profile == nil {
 		return nil, ErrNilInput
 	}
 	out := make(map[string]bool, len(participants))
 	for _, participant := range participants {
-		var stored []json.RawMessage
-		switch {
-		case participant.Character != nil:
-			stored = participant.Character.Conditions
-		case participant.Monster != nil:
-			stored = participant.Monster.Conditions
-		default:
+		if participant.Character == nil && participant.Monster == nil {
 			return nil, ErrBadParticipant
 		}
-		allowed, err := profile.AllowsRecipient(stored)
-		if err != nil {
-			return nil, err
-		}
-		out[participant.ID()] = allowed
+		out[participant.ID()] = true
 	}
 	return out, nil
 }

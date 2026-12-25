@@ -214,7 +214,6 @@ func (s *ShortRestTestSuite) TestARefusedRestReturnsNoBrokenHold() {
 		Others: []Participant{{Character: ally}},
 	})
 	s.Require().Error(err)
-	s.NotErrorIs(err, ErrLegacyHeld, "refused by the rest, not by a legacy record")
 	s.Contains(err.Error(), "short rest "+`"`+shortResterID+`"`)
 	s.Contains(err.Error(), "not enough hit dice: have 2, asked to spend 3", "refused for the hit dice it asked")
 	s.Require().Nil(out)

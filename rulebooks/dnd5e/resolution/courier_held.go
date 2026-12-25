@@ -5,11 +5,9 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"reflect"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -22,8 +20,8 @@ import (
 // the courier changed is dropped with it.
 //
 // It also holds the one rule every call meets ([callOnStatuses]): the call
-// is given its game ([ErrNoGame]) and no participant holds a condition blob
-// ([ErrLegacyHeld]).
+// is given its game ([ErrNoGame]). A sheet holding a condition never loads
+// (the root's strict load refuses it, character.ErrHoldsCondition).
 
 // courier holds the statuses one call works on, keyed by participant id
 // (only participants that hold statuses have an entry), and carries what
@@ -91,47 +89,27 @@ type courier struct {
 }
 
 // OnStatuses says whether a call over sheets and game is on the statuses
-// path: a game is given and no participant's sheet holds a condition. Every
-// call must be (the others are refused, [ErrNoGame] and [ErrLegacyHeld]);
-// a host asks it ahead to know whether its call will be refused. It stays
-// exported until session stops calling it.
-func OnStatuses(game *status.Game, sheets []Participant) bool {
-	if game == nil {
-		return false
-	}
-	for _, p := range sheets {
-		if p.Character != nil && len(p.Character.Conditions) > 0 {
-			return false
-		}
-		if p.Monster != nil && len(p.Monster.Conditions) > 0 {
-			return false
-		}
-	}
-	return true
+// path: a game is given ([ErrNoGame] otherwise). sheets is not read: a
+// sheet holding a condition never loads (the root's strict load refuses
+// it), so no sheet can take a call off the path.
+//
+// Deprecated: every call is on the statuses path once given its game; ask
+// game != nil. It goes once session stops calling it.
+func OnStatuses(game *status.Game, _ []Participant) bool {
+	return game != nil
 }
 
 // callOnStatuses is the one rule every door and entry reads: a call is
-// given its game, and no participant holds a condition blob. It reports
-// false only for a nil cast, which has nothing to load.
+// given its game. It reports false only for a nil cast, which has nothing
+// to load.
 //
-// Errors: [ErrNoGame] with no game; [ErrLegacyHeld] naming the first
-// participant holding a blob and its ref; a sheet whose conditions cannot
-// be read.
+// Errors: [ErrNoGame] with no game.
 func callOnStatuses(cast *Participants, game *status.Game) (bool, error) {
 	if cast == nil {
 		return false, nil
 	}
 	if game == nil {
 		return false, fmt.Errorf("%w: every call is given the game", ErrNoGame)
-	}
-	for _, id := range cast.order {
-		blobs, err := conditionBlobs(cast, id)
-		if err != nil {
-			return false, err
-		}
-		if len(blobs) > 0 {
-			return false, fmt.Errorf("%w: %q holds %s", ErrLegacyHeld, id, blobRef(blobs[0]))
-		}
 	}
 	return true, nil
 }
@@ -304,31 +282,4 @@ func savedStatuses(cast *Participants, id string) []status.Data {
 		return m.Statuses()
 	}
 	return nil
-}
-
-// conditionBlobs is participant id's condition blobs as its sheet saves them.
-func conditionBlobs(cast *Participants, id string) ([]json.RawMessage, error) {
-	if ch, ok := cast.characters[id]; ok {
-		data, err := ch.ToData()
-		if err != nil {
-			return nil, fmt.Errorf("resolution: read %q's conditions: %w", id, err)
-		}
-		return data.Conditions, nil
-	}
-	if m, ok := cast.monsters[id]; ok {
-		return m.ToData().Conditions, nil
-	}
-	return nil, nil
-}
-
-// blobRef is a condition blob's ref, read as a [core.Ref] and written as
-// its canonical string, or "a blob with no ref".
-func blobRef(blob json.RawMessage) string {
-	var peek struct {
-		Ref *core.Ref `json:"ref"`
-	}
-	if json.Unmarshal(blob, &peek) != nil || peek.Ref == nil || peek.Ref.ID == "" {
-		return "a blob with no ref"
-	}
-	return peek.Ref.String()
 }

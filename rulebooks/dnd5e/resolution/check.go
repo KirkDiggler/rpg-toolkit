@@ -87,8 +87,7 @@ type CheckInput struct {
 
 	// Game is the game's statuses, built by the host's session: what every
 	// participant holds is loaded from it. REQUIRED: a call with none is
-	// refused ([ErrNoGame]), and so is a participant holding a condition
-	// blob ([ErrLegacyHeld]).
+	// refused ([ErrNoGame]).
 	Game *status.Game
 
 	// Chooser answers a status's offer made during this check on the

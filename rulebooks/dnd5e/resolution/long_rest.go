@@ -30,8 +30,7 @@ type LongRestInput struct {
 
 	// Game is the game's statuses, built by the host's session: what every
 	// participant holds is loaded from it. REQUIRED: a call with none is
-	// refused ([ErrNoGame]), and so is a participant holding a condition
-	// blob ([ErrLegacyHeld]).
+	// refused ([ErrNoGame]).
 	Game *status.Game
 
 	// Places are the standing places' held statuses, as the host saves them
@@ -210,6 +209,8 @@ func cloneCharacterData(in *character.Data) *character.Data {
 	out.KnownCantrips = slices.Clone(in.KnownCantrips)
 	out.KnownSpells = slices.Clone(in.KnownSpells)
 	out.Features = cloneRawMessages(in.Features)
+	// Copied only so the clone owns every field while the field exists (a
+	// strict load refuses a non-empty one first); it goes with the field.
 	out.Conditions = cloneRawMessages(in.Conditions)
 	out.Statuses = cloneStatusData(in.Statuses)
 	if in.ActionEconomy != nil {

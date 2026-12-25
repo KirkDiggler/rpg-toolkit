@@ -188,11 +188,6 @@ var (
 	// Every call is given the game.
 	ErrNoGame = errors.New("resolution: statuses are held and no game was given")
 
-	// ErrLegacyHeld refuses a call in which a participant still carries a
-	// condition blob: nothing reads one, so it would be silently ignored. The
-	// error names the participant and the blob's ref.
-	ErrLegacyHeld = errors.New("resolution: a statuses door met a condition blob")
-
 	// ErrStatusesUnheard refuses what only the condition path could do, met
 	// on a call over statuses: a contest that would give or remove a
 	// condition on a failed save, which the statuses door does not build.

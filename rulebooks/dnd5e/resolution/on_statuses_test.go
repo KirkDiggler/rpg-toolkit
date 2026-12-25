@@ -4,7 +4,6 @@
 package resolution
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -23,9 +22,10 @@ func TestOnStatusesSuite(t *testing.T) {
 	suite.Run(t, new(OnStatusesTestSuite))
 }
 
-func (s *OnStatusesTestSuite) TestAGameAndNoConditionIsTheStatusesPath() {
+// TestAGameIsTheStatusesPath: OnStatuses answers whether a game is given;
+// the sheets are not read.
+func (s *OnStatusesTestSuite) TestAGameIsTheStatusesPath() {
 	game := status.RulebookGame()
-	blob := []json.RawMessage{json.RawMessage(`{"ref":"dnd5e:conditions:dodging"}`)}
 	clean := []Participant{
 		{Character: &character.Data{ID: "a", Statuses: []status.Data{{ID: "blessed"}}}},
 		{Monster: &monster.Data{ID: "m"}},
@@ -34,8 +34,4 @@ func (s *OnStatusesTestSuite) TestAGameAndNoConditionIsTheStatusesPath() {
 	s.True(OnStatuses(game, clean))
 	s.True(OnStatuses(game, nil), "no sheets hold nothing")
 	s.False(OnStatuses(nil, clean), "no game is refused")
-	s.False(OnStatuses(game, append(clean, Participant{Character: &character.Data{ID: "b", Conditions: blob}})),
-		"a character holding a condition")
-	s.False(OnStatuses(game, append(clean, Participant{Monster: &monster.Data{ID: "n", Conditions: blob}})),
-		"a monster holding a condition")
 }
