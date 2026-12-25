@@ -37,9 +37,7 @@ func (s *CatalogStatusesSuite) TestASkeletonHoldsItsVulnerabilityAndImmunity() {
 		want := []status.Data{
 			{ID: "vulnerability", With: map[string]any{"type": "bludgeoning", status.FromHole: "ref:" + from}},
 			{ID: "immunity", With: map[string]any{"type": "poison", status.FromHole: "ref:" + from}},
-		}
-		if from == "dnd5e:monsters:skeleton" {
-			want = append(want, darkvisionFrom(from))
+			darkvisionFrom(from),
 		}
 		s.Equal(want, s.statuses(m), from)
 	}

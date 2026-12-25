@@ -82,5 +82,8 @@ func NewSkeletonCaptain(id string) *monster.Monster {
 	// Add immunity to poison damage (skeleton archetype, D&D 5e SRD)
 	m.AddStatus(immunity(damage.Poison))
 
+	// Darkvision 60 ft., the Skeleton's, which this block is built from.
+	m.AddStatus(darkvision(60))
+
 	return m
 }
