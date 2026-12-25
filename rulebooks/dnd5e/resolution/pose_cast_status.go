@@ -135,7 +135,6 @@ func (m *castMachine) statusFrozen(phase castPhase, hearer string, index int) fr
 	}
 	profile := m.profile.Clone()
 	waiting := m.outcome
-	waiting.FollowUps = nil
 	return frozenCastStatus{
 		Definition: combatActions.Definition{Ref: m.spell, Name: m.spellName, Cast: &profile},
 		CasterID:   m.casterID, Option: m.option, Link: m.statusLink, Targets: targets,
@@ -193,7 +192,7 @@ func (m *castMachine) statusPose(err error, phase castPhase, hearer string, inde
 	if err != nil {
 		return nil, err
 	}
-	return Pause{Kind: PauseStatusOffer, Ask: ask, Cost: stop.cost, Frozen: frozen, followUps: m.outcome.FollowUps}, nil
+	return Pause{Kind: PauseStatusOffer, Ask: ask, Cost: stop.cost, Frozen: frozen}, nil
 }
 
 // statusPoseStrike turns target index's strike's own pause into the cast's,
@@ -207,10 +206,7 @@ func (m *castMachine) statusPoseStrike(index int, inner Pause) (Step, error) {
 	if err != nil {
 		return nil, err
 	}
-	followUps := append([]FollowUpOutcome(nil), m.outcome.FollowUps...)
-	followUps = append(followUps, followUpsOf(inner.settled)...)
-	followUps = append(followUps, inner.followUps...)
-	return Pause{Kind: inner.Kind, Ask: inner.Ask, Cost: inner.Cost, Frozen: frozen, followUps: followUps}, nil
+	return Pause{Kind: inner.Kind, Ask: inner.Ask, Cost: inner.Cost, Frozen: frozen}, nil
 }
 
 // castStatusResumed is a cast on the statuses path taken up again at its

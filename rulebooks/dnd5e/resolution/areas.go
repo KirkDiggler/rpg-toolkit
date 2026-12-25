@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 )
 
 // interactionAreas is what one interaction did to the runtime areas, as the
@@ -41,14 +40,4 @@ func interactionAreas(
 		opened = append(opened, *cast.openedArea)
 	}
 	return opened, closed
-}
-
-// maintainersOf is the maintainer of each concentration-ended fact, in
-// order.
-func maintainersOf(facts []dnd5eEvents.ConcentrationEndedEvent) []string {
-	out := make([]string, 0, len(facts))
-	for _, fact := range facts {
-		out = append(out, fact.MaintainerID)
-	}
-	return out
 }

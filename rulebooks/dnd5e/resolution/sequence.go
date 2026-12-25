@@ -50,17 +50,6 @@ type SequenceOutcome struct {
 	// would have to go back to the definition and subtract — a reconstruction,
 	// and reconstructions lie.
 	Unswung int
-
-	// FollowUps are every step's follow-ups in the order they were produced —
-	// a defender's concentration check against each blow's damage. Flattened
-	// rather than kept per-step because [followUpsOf] reads one list off an
-	// outcome and a sequence is the fourth damage source it reads.
-	//
-	// The RECORD of those checks is not flattened: it rides each step, see
-	// [SequenceStepOutcome.ConcentrationChecks]. This list is the raw rolls,
-	// still reachable whole for anything that reads an outcome's follow-ups
-	// without knowing what produced them.
-	FollowUps []FollowUpOutcome
 }
 
 func (SequenceOutcome) isOutcome() {}
@@ -87,10 +76,9 @@ type SequenceStepOutcome struct {
 	//
 	// PER SWING, NOT PER ACTION (Kirk's ruling, 2026-09-20). A concentration
 	// check is a roll made against ONE blow, so it belongs on that blow's
-	// beat, exactly as a lone strike's does. They are filled by
-	// [concentrationCollector.attributeToSteps] after the machine has run,
-	// because a hold ends on the bus and only the collector subscribes
-	// to its ending; see its doc for how a fact finds its swing.
+	// beat, exactly as a lone strike's does. The courier does not say
+	// which swing a save answered, so the statuses path's checks and breaks
+	// ride the last swing ([SequenceOutcome.withStatusConcentration]).
 	//
 	// THE INTERACTION-LEVEL LISTS ARE EMPTY FOR A SEQUENCE. [Output] carries
 	// ConcentrationChecks and ConcentrationBreaks for every other machine and
@@ -297,7 +285,6 @@ func (m *sequenceMachine) resolveStep(index int) Step {
 			m.outcome.Steps = append(m.outcome.Steps, SequenceStepOutcome{
 				Action: step.action, Strike: struck,
 			})
-			m.outcome.FollowUps = append(m.outcome.FollowUps, struck.FollowUps...)
 
 			// THE STOP RULE, and it is about the TARGET rather than the blow.
 			//

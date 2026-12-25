@@ -4,40 +4,9 @@
 package resolution
 
 import (
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 )
-
-// FollowUpOutcome is one save a held status asked for on damage or at turn end.
-//
-// It rides the outcome that ran the save, such as [StrikeOutcome], [CastOutcome]
-// or [BoundaryOutcome], because the save happened inside that interaction.
-//
-// # It records the ROLL and not what the roll ended
-//
-// Endings are reported separately, including concentration breaks on
-// [Output.ConcentrationBreaks]: a save can leave the status held, and a status
-// can end without a save.
-type FollowUpOutcome struct {
-	// SaverID and Ability are who rolled and what they rolled, carried here
-	// because [SaveOutcome] holds the roll and not the question. A saved beat
-	// names both, and neither can be recovered from the result.
-	SaverID string
-	Ability abilities.Ability
-
-	// Source is what asked for the save: its own name and, when known, its ref.
-	Source encounter.SpellIdentity
-
-	// Save is the check, whole — roll, total, DC and success.
-	Save SaveOutcome
-
-	// Cause is what provoked the check, as the follow-up that asked it said.
-	// Its Trigger is what says whether the roll is a concentration check
-	// ([dnd5eEvents.SaveTriggerConcentration]) or any other question a held
-	// status asked: only the first is told as concentration.
-	Cause dnd5eEvents.SaveCause
-}
 
 // SaveToTell is one rolled non-concentration follow-up in encounter's record
 // shape, independent of whether the roll ended anything.

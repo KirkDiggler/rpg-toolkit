@@ -554,37 +554,26 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	// installTruth — this line's job is to be the only place it is called from.
 	ctx = installTruth(ctx, room, cast, enc)
 
-	// One collector for the whole interaction, opened before anything runs and
-	// closed with it. A concentration that ends does so wherever the rules end
-	// it — inside the blow, the recast, the boundary, the rest — and the
-	// interaction is the only scope that spans all of them. See
-	// [concentrationCollector].
-	breaks, err := collectConcentrationEnds(ctx, surf.inner)
-	if err != nil {
-		return nil, errors.Join(err, teardown())
-	}
-
 	// Start is pure preflight and runs before payment. Invalid participant,
 	// delivery, or condition declarations therefore consume nothing.
 	first, startErr := start(ctx, in.Machine, cast)
 	if startErr != nil {
-		return nil, errors.Join(startErr, breaks.stop(ctx), teardown())
+		return nil, errors.Join(startErr, teardown())
 	}
 
 	// Costed casts also validate classification and record same-turn history.
 	if payErr := payForMachine(ctx, in.Cost, in.Budget, in.Machine, cast); payErr != nil {
-		return nil, errors.Join(payErr, breaks.stop(ctx), teardown())
+		return nil, errors.Join(payErr, teardown())
 	}
 
 	outcome, posed, runErr := driveStep(ctx, surf, first, cast)
 	// A paused run reports what settled before the pause as its outcome,
-	// and concentration is attributed to it exactly as to a finished one.
+	// and concentration is told on it exactly as on a finished one.
 	if posed != nil {
 		outcome = posed.settled
 	}
 
 	if giving, ok := outcome.(GiveStatusOutcome); ok {
-		breaks.facts = giving.withoutRestartBreak(breaks.facts)
 		if machine, ok := in.Machine.(*giveStatusMachine); ok {
 			machine.finishReceivers(cast, &giving)
 			outcome = giving
@@ -597,7 +586,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	// says whether there are any.
 	// A cast can open an area without ending concentration. Only closures
 	// need the standing set; avoid copying the world and its log otherwise.
-	keepers := append(maintainersOf(breaks.facts), cast.courier.keepersGone()...)
+	keepers := cast.courier.keepersGone()
 	var standing []encounter.SightAreaData
 	if len(keepers) > 0 {
 		standing = enc.WorldView().SightAreas
@@ -609,7 +598,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	}
 
 	// R5: revoke everything granted, whether or not the machine succeeded.
-	tearErr := errors.Join(breaks.stop(ctx), teardown())
+	tearErr := teardown()
 
 	if runErr != nil {
 		// The machine's error leads, but a teardown failure on this path is
@@ -635,26 +624,11 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		outcome, saved, courierEnded = boundary, nil, nil
 	}
 
-	// Everything that settled before a pause is attributed to this output:
-	// the settled units' follow-ups, and the checks a pause carries that no
-	// told unit does (a cast's, which tells its targets only when it ends).
-	followUps := followUpsOf(outcome)
-	if posed != nil {
-		followUps = append(followUps, posed.followUps...)
-	}
-	ended, err := breaksFrom(breaks.facts, followUps)
-	if err != nil {
-		return nil, err
-	}
-	kept, err := breaks.checksFrom(cast, followUps)
-	if err != nil {
-		return nil, err
-	}
 	statusKept, statusEnded, err := cast.courier.concentrationRecord()
 	if err != nil {
 		return nil, err
 	}
-	kept, ended = append(kept, statusKept...), append(ended, statusEnded...)
+	kept, ended := statusKept, statusEnded
 
 	// A SEQUENCE RECORDS PER SWING (Kirk's ruling, 2026-09-20). A
 	// concentration check is a roll a defender made against ONE blow, so it
@@ -667,20 +641,12 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	// to read it, and the failure that causes is a defender's single roll
 	// appearing twice in the story.
 	if sequence, isSequence := outcome.(SequenceOutcome); isSequence {
-		attributed, attrErr := breaks.attributeToSteps(cast, sequence)
-		if attrErr != nil {
-			return nil, attrErr
-		}
-		outcome = attributed.withStatusConcentration(statusKept, statusEnded)
+		outcome = sequence.withStatusConcentration(statusKept, statusEnded)
 		ended, kept = nil, nil
 	}
 
 	if moved, ok := outcome.(MovementOutcome); ok {
-		attributed, e := breaks.attributeToReactions(cast, moved)
-		if e != nil {
-			return nil, e
-		}
-		outcome = attributed.withStatusConcentration(statusKept, statusEnded)
+		outcome = moved.withStatusConcentration(statusKept, statusEnded)
 		ended, kept = nil, nil
 	}
 	dirty, err := dirtyCharacters(cast)

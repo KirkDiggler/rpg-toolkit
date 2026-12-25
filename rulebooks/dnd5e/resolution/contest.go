@@ -296,11 +296,6 @@ type ContestOutcome struct {
 	Succeeded bool
 	AtStake   ImposedEffect
 	Imposed   []ImposedEffect
-
-	// FollowUps are the checks this contest's own damage came back with, in
-	// append order. Empty is the common case: only damage that landed on
-	// somebody holding an ongoing rule produces one.
-	FollowUps []FollowUpOutcome
 }
 
 func (ContestOutcome) isOutcome() {}

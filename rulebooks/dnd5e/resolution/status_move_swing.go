@@ -117,7 +117,7 @@ func (st *statusMove) freezeSwing(swings []pendingSwing, then swingThen, inner P
 		told = settled
 	}
 	return Pause{Kind: inner.Kind, Ask: inner.Ask, Cost: inner.Cost, Frozen: raw,
-		settled: told, followUps: inner.followUps}, nil
+		settled: told}, nil
 }
 
 // resumeMovementSwingStatus takes a step paused inside a swing up again:

@@ -117,11 +117,6 @@ type StrikeOutcome struct {
 	// Conditions records each declared on-hit application in declaration order.
 	Conditions []ConditionOutcome
 
-	// FollowUps are the checks the damage came back with, in append order —
-	// a concentrating defender's Constitution check and what failing it ended.
-	// Empty on a miss and on a hit against nobody holding an ongoing rule.
-	FollowUps []FollowUpOutcome
-
 	// Continued marks the half of a strike reported after a post-hit pause:
 	// AttackerID, TargetID and Retaliation are set and every hit field is
 	// zero, because the hit was told in the output that paused.

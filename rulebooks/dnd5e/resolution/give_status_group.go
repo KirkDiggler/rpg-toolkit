@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-
-	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 )
 
 // statusReceivers validates the two input forms and sends a one-element list
@@ -54,14 +52,3 @@ func admitStatusReceiver(cast *Participants, member string) error {
 // statusRestarted ends the old bindings to remake the same giving, not to
 // break the keeper's concentration. Only the benefits not remade are told as ended.
 const statusRestarted = "restarted"
-
-// withoutRestartBreak leaves ordinary recasts and damage breaks intact, but
-// remaking this giving is not a loss of concentration or its runtime areas.
-func (out GiveStatusOutcome) withoutRestartBreak(facts []dndevents.ConcentrationEndedEvent) []dndevents.ConcentrationEndedEvent {
-	if out.restartedBy == "" {
-		return facts
-	}
-	return slices.DeleteFunc(facts, func(fact dndevents.ConcentrationEndedEvent) bool {
-		return fact.MaintainerID == out.restartedBy && fact.Reason == statusRestarted
-	})
-}

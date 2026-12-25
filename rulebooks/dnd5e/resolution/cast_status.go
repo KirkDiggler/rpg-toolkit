@@ -447,7 +447,6 @@ func (m *castMachine) statusStruck(ctx context.Context, targetID string, out Out
 		return nil
 	}
 	result.Attack = &struck
-	m.outcome.FollowUps = append(m.outcome.FollowUps, struck.FollowUps...)
 	if struck.Hit {
 		mark := len(m.cast.courier.given)
 		for _, g := range m.profile.Attack.OnHitStatuses {

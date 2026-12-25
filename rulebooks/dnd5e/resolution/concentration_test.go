@@ -180,7 +180,6 @@ func (s *ConcentrationTestSuite) TestADefenderHoldingNothingOwesNothing() {
 	)
 	s.Require().NoError(err)
 
-	s.Empty(s.struck(out).FollowUps)
 	s.Empty(*removals)
 	s.Empty(out.ConcentrationBreaks)
 	s.Empty(out.ConcentrationChecks)

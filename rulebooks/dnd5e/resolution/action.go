@@ -361,9 +361,6 @@ type CastOutcome struct {
 	Spell            core.Ref
 	CasterID         string
 	Targets          []CastTargetOutcome
-
-	// FollowUps preserves every target's damage follow-ups in target order.
-	FollowUps []FollowUpOutcome
 }
 
 func (CastOutcome) isOutcome() {}

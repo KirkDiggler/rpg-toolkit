@@ -49,7 +49,7 @@ func (m *sequenceMachine) freezeSequence(index int, inner Pause) (Step, error) {
 		return nil, err
 	}
 	return Pause{Kind: inner.Kind, Ask: inner.Ask, Cost: inner.Cost, Frozen: frozen,
-		settled: m.settledWith(index, inner.settled), followUps: inner.followUps}, nil
+		settled: m.settledWith(index, inner.settled)}, nil
 }
 
 // settledWith is the sequence as it settled in this call, with the paused
@@ -57,10 +57,8 @@ func (m *sequenceMachine) freezeSequence(index int, inner Pause) (Step, error) {
 func (m *sequenceMachine) settledWith(index int, inner Outcome) Outcome {
 	out := m.outcome
 	out.Steps = append([]SequenceStepOutcome(nil), m.outcome.Steps...)
-	out.FollowUps = append([]FollowUpOutcome(nil), m.outcome.FollowUps...)
 	if struck, ok := inner.(StrikeOutcome); ok {
 		out.Steps = append(out.Steps, SequenceStepOutcome{Action: m.steps[index].action, Strike: struck})
-		out.FollowUps = append(out.FollowUps, struck.FollowUps...)
 	}
 	if len(out.Steps) == 0 {
 		return nil

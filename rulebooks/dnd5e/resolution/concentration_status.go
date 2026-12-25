@@ -292,8 +292,7 @@ func removedUnder(gone goneRecord, all []goneRecord, word string) []encounter.Ac
 // withStatusConcentration is sequence with the statuses path's checks and
 // breaks on its last swing. The courier does not say which swing a
 // concentration save answered, so they ride the last one, where "by the end
-// of this action" is true, as the legacy path's unclaimed breaks do
-// ([concentrationCollector.attributeToSteps]).
+// of this action" is true.
 func (sequence SequenceOutcome) withStatusConcentration(
 	checks []encounter.ConcentrationCheck, breaks []encounter.ConcentrationBreak,
 ) SequenceOutcome {
