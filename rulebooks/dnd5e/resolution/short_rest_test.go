@@ -8,11 +8,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/stretchr/testify/require"
-
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
@@ -202,20 +199,6 @@ func (s *ShortRestTestSuite) blessHold(turnEnds int) (rester, ally *character.Da
 	ally.ID, ally.Name = restAllyID, "Rest Ally"
 	ally.Conditions = []json.RawMessage{allyBlessed}
 	return rester, ally
-}
-
-func restConditionRefs(t *testing.T, data *character.Data) []string {
-	t.Helper()
-	out := make([]string, 0, len(data.Conditions))
-	for _, raw := range data.Conditions {
-		var head struct {
-			Ref *core.Ref `json:"ref"`
-		}
-		require.NoError(t, json.Unmarshal(raw, &head))
-		require.NotNil(t, head.Ref)
-		out = append(out, head.Ref.String())
-	}
-	return out
 }
 
 // A combat-scoped condition ends on a short rest and is named.

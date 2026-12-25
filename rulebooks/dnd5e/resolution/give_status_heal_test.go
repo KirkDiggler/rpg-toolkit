@@ -9,7 +9,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -31,30 +30,6 @@ func (s *GiveStatusTestSuite) compileStatus(id, words string) *status.CompileOut
 	s.Require().NotEmpty(compiled.WhenGiven)
 
 	return compiled
-}
-
-// giveCompiled gives a compiled status, with its when-given acts, to a member.
-func (s *GiveStatusTestSuite) giveCompiled(interaction *Input, compiled *status.CompileOutput, member string) (*GiveStatusOutput, error) {
-	return GiveStatus(s.ctx, &GiveStatusInput{
-		Interaction: interaction, Member: member,
-		Library: compiled.Library, StatusID: compiled.DefinitionID,
-		SourceID: "cook", Source: cookRef(), ApplicationID: compiled.DefinitionID + ":" + member,
-		WhenGiven: compiled.WhenGiven,
-	})
-}
-
-// healHero gives the hero a compiled status at the given hit points (of 14)
-// and returns the answer and the reloaded sheet.
-func (s *GiveStatusTestSuite) healHero(compiled *status.CompileOutput, hp int) (*GiveStatusOutput, *character.Character) {
-	fixtures := s.fixtures()
-	out, err := s.giveCompiled(s.interaction(fixtures,
-		Participant{Character: fixtures.saver(hp)}, Participant{Character: fixtures.bard(1)}), compiled, heroID)
-	s.Require().NoError(err)
-	s.False(out.AlreadyHeld)
-	loaded, err := character.Load(s.ctx, fixtures.sheet(out.Resolved, heroID))
-	s.Require().NoError(err)
-
-	return out, loaded
 }
 
 // AN ACT THE ENGINE DOES NOT KNOW, or an amount outside 1 to 1000, is refused

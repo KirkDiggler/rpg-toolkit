@@ -766,12 +766,3 @@ func (s *CostTestSuite) TestACostWithNoProfileRefreshesAndChargesNothing() {
 	s.Require().Equal(nextTurn, refreshed.TurnNumber)
 	s.Require().Equal(1, refreshed.ActionsRemaining, "refilled, and nothing taken back out")
 }
-
-// raging is a condition that subscribes on attach and can react afterwards,
-// which is what makes it a probe for whether anything survived.
-func (s *CostTestSuite) raging() json.RawMessage {
-	raw, err := ragingForTest(s.T(), heroID).ToJSON()
-	s.Require().NoError(err)
-
-	return raw
-}

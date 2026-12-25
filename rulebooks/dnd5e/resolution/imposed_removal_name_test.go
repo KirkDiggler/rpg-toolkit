@@ -6,11 +6,7 @@ package resolution
 import (
 	"testing"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
 // A removal an imposed effect carries says the status's name and the reason in
@@ -28,20 +24,6 @@ func aRemovalOf(t *testing.T, effects []ImposedEffect) ImposedEffect {
 	require.Len(t, found, 1, "one removal told")
 
 	return found[0]
-}
-
-// A removal the cast's gateless arm reads back from the activation it ran.
-func TestACastsDeliveredRemovalSaysTheNameAndReasonTheActivationGave(t *testing.T) {
-	address := dnd5eEvents.ConditionAddress{MemberID: "hero", ConditionRef: refs.Conditions.LinkedEffects().String(), SourceID: "blade-ward"}
-	applied, err := deliveredEffects(*refs.Spells.Command(), []ActivationEffect{
-		{Kind: EffectConditionRemoved, TargetID: "hero", Name: "Warded", Reason: "given_blade_ward", Address: address},
-	})
-	require.NoError(t, err)
-
-	removal := aRemovalOf(t, applied)
-	assert.Equal(t, "Warded", removal.Name)
-	assert.Equal(t, "given_blade_ward", removal.Reason)
-	assert.Equal(t, "Warded ended (given_blade_ward)", removal.Description, "the sentence is as it was")
 }
 
 // waryBoth is a status Dodge lifts and a hit wakes.

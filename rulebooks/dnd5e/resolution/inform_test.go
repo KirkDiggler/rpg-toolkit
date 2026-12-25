@@ -13,7 +13,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -118,28 +117,6 @@ func (s *InformAttackTestSuite) rogue() *character.Character {
 	})
 	s.Require().NoError(err)
 	return sheet
-}
-
-// inform asks for the rogue's dagger rows over the scene's observed context.
-func (s *InformAttackTestSuite) inform(enc *encounter.Encounter, targets ...string) *InformAttackOutput {
-	observed, err := enc.ObservedContext(&encounter.ViewInput{Member: informRogue})
-	s.Require().NoError(err)
-	out, err := InformAttack(&InformAttackInput{Game: rulebookGame(),
-		Observed: observed, Actor: s.rogue(), Attack: dagger().Attack, Targets: targets,
-	})
-	s.Require().NoError(err)
-	return out
-}
-
-// sneakRow finds the Sneak Attack row in a list of effects.
-func (s *InformAttackTestSuite) sneakRow(effects []contributions.Effect) contributions.Effect {
-	for _, effect := range effects {
-		if effect.ID == status.RefOf("sneak_attack").String() {
-			return effect
-		}
-	}
-	s.FailNow("no Sneak Attack row", "%+v", effects)
-	return contributions.Effect{}
 }
 
 // TestInformAttackInputCarriesNoTargetSheets is K4 by construction: the input

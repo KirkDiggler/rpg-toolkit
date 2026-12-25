@@ -11,11 +11,9 @@ import (
 	coreCombatType "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -55,32 +53,6 @@ func rageDescription(ref core.Ref, parameters json.RawMessage) *combatActions.De
 
 func (s *ActivationTestSuite) rageAtTheDoorDescription() *combatActions.Definition {
 	return rageDescription(*refs.Conditions.Raging(), ragingBindings())
-}
-
-// rageWorld is the barbarian alone in the fight.
-func (s *ActivationTestSuite) rageWorld() encounter.EncounterData { return s.world() }
-
-// ragesAtTheDoor resolves a description for the barbarian at the one door,
-// with its cost, on a bus the caller holds. No roller: a status rolls nothing.
-func (s *ActivationTestSuite) ragesAtTheDoor(
-	bus events.EventBus, data *character.Data, definition *combatActions.Definition, turn int,
-) (*Output, error) {
-	return s.ragesAtTheDoorIn(bus, s.rageWorld(), []Participant{{Character: data}}, definition, turn)
-}
-
-// ragesAtTheDoorIn is ragesAtTheDoor in a world the caller holds, with the
-// cast the caller names (she is the first participant).
-func (s *ActivationTestSuite) ragesAtTheDoorIn(
-	bus events.EventBus, world encounter.EncounterData, participants []Participant,
-	definition *combatActions.Definition, turn int,
-) (*Output, error) {
-	machine, err := NewAction(&ActionInput{Definition: *definition, AttackerID: heroID})
-	if err != nil {
-		return nil, err
-	}
-	cost := &Cost{PayerID: heroID, Profile: definition.Cost, Turn: &Turn{Number: turn, Speed: 30}}
-
-	return s.resolveOnBus(bus, machine, world, participants, cost)
 }
 
 // appliedOn records every condition-applied fact a bus carries: who it landed
@@ -175,28 +147,4 @@ func (s *ActivationTestSuite) TestAStatusOnItsUserNamesNobodyElse() {
 		_, err := NewAction(in)
 		s.Require().NoError(err, "the actor named as the one target is accepted")
 	}
-}
-
-// savedConditions is the saved condition blobs as strings, so an instance
-// compares by what it carries.
-func savedConditions(data *character.Data) []string {
-	out := make([]string, 0, len(data.Conditions))
-	for _, raw := range data.Conditions {
-		out = append(out, string(raw))
-	}
-
-	return out
-}
-
-// aBarbarianWhoRagedLastTurn is the barbarian after her first Rage, her bonus
-// action given back for a next turn with a charge left.
-func (s *ActivationTestSuite) aBarbarianWhoRagedLastTurn(definition *combatActions.Definition) *character.Data {
-	first, err := s.ragesAtTheDoor(events.NewEventBus(), s.barbarian(2), definition, 1)
-	s.Require().NoError(err)
-	saved := dirty(first, heroID)
-	saved.ActionEconomy.TurnNumber = 2
-	saved.ActionEconomy.BonusActionsRemaining = 1
-	s.Require().Equal(1, saved.Resources[resources.RageCharges].Current, "a charge is left")
-
-	return saved
 }

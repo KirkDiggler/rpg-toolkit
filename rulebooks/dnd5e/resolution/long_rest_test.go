@@ -12,7 +12,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
@@ -368,43 +367,6 @@ func (s *LongRestTestSuite) assertNoUnarmoredDefense(bus events.EventBus) {
 
 func TestLongRestSuite(t *testing.T) {
 	suite.Run(t, new(LongRestTestSuite))
-}
-
-func conditionWithRef(t *testing.T, blobs []json.RawMessage, want *core.Ref) json.RawMessage {
-	t.Helper()
-	if got := effectWithRefOrNil(t, blobs, want); got != nil {
-		return got
-	}
-	t.Fatalf("condition %s not found", want.String())
-	return nil
-}
-
-func conditionWithRefOrNil(blobs []json.RawMessage, want *core.Ref) json.RawMessage {
-	for _, raw := range blobs {
-		var envelope struct {
-			Ref core.Ref `json:"ref"`
-		}
-		if json.Unmarshal(raw, &envelope) == nil && envelope.Ref.Equals(want) {
-			return raw
-		}
-	}
-	return nil
-}
-
-func effectWithRefOrNil(t *testing.T, blobs []json.RawMessage, want *core.Ref) json.RawMessage {
-	t.Helper()
-	for _, raw := range blobs {
-		var envelope struct {
-			Ref core.Ref `json:"ref"`
-		}
-		if err := json.Unmarshal(raw, &envelope); err != nil {
-			t.Fatalf("read persisted effect ref: %v", err)
-		}
-		if envelope.Ref.Equals(want) {
-			return raw
-		}
-	}
-	return nil
 }
 
 // longRestFaultBus is a real bus with narrow, opt-in failure points and an

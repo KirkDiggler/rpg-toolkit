@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
@@ -99,27 +98,6 @@ type saveMachine struct {
 	// status is the answer to a pause this save made on the statuses path,
 	// or nil ([machineSaveStatus]).
 	status *saveStatusResume
-}
-
-func describeRollContributions(
-	cast *Participants, memberID string, kind dnd5eEvents.RollKind,
-) ([]dnd5eEvents.DiceContribution, error) {
-	var owner dnd5eEvents.RollConditionOwner
-	if character, ok := cast.Character(memberID); ok {
-		owner = character
-	} else if monster, ok := cast.Monster(memberID); ok {
-		owner = monster
-	} else {
-		return nil, fmt.Errorf("%w: %q", ErrNoSaver, memberID)
-	}
-	output, err := owner.DescribeRollContributions(&dnd5eEvents.DescribeRollContributionsInput{Kind: kind})
-	if err != nil {
-		return nil, err
-	}
-	if output == nil {
-		return nil, fmt.Errorf("%w: %q returned no contribution description", ErrBadStep, memberID)
-	}
-	return append([]dnd5eEvents.DiceContribution(nil), output.Contributions...), nil
 }
 
 // Start reads the saver's own modifier off its sheet, then asks resolution to

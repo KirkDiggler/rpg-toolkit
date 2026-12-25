@@ -175,12 +175,8 @@ func resumeStrikeStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 // the frozen courier on with the answer (resumed). Nothing is heard before
 // the first step runs, so a strike the door refuses changes nothing.
 //
-// Errors: a pause the old path froze ([ErrBadFrozen]); the preflight's;
-// the Wield question's.
+// Errors: the preflight's; the Wield question's.
 func (m *strikeMachine) statusStart(ctx context.Context, cast *Participants) (Step, error) {
-	if m.resume != nil {
-		return nil, fmt.Errorf("%w: a pause the old strike made does not resume on the statuses path", ErrBadFrozen)
-	}
 	if err := m.preflight(ctx, cast); err != nil {
 		return nil, err
 	}

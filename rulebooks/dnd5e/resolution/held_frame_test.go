@@ -155,20 +155,6 @@ func (s *FrameTestSuite) heldRogue() *character.Data {
 	return data
 }
 
-// informHeld asks the rogue's rows for an attack over the scene's observed
-// context.
-func (s *FrameTestSuite) informHeld(
-	enc *encounter.Encounter, attack combatActions.Definition, targets ...string,
-) *InformAttackOutput {
-	observed, err := enc.ObservedContext(&encounter.ViewInput{Member: informRogue})
-	s.Require().NoError(err)
-	actor, err := character.Load(s.ctx, s.heldRogue())
-	s.Require().NoError(err)
-	out, err := InformAttack(&InformAttackInput{Game: rulebookGame(), Observed: observed, Actor: actor, Attack: attack.Attack, Targets: targets})
-	s.Require().NoError(err)
-	return out
-}
-
 // strikeHeld swings the rogue's attack at goblin one on the scene's world,
 // from authoritative state. The world is seated under full sight and with no
 // conditions observed — the strike reads what members hold from their sheets,
@@ -202,71 +188,7 @@ func (s *FrameTestSuite) strikeHeld(
 	}, newSurface(bus))
 }
 
-func (s *FrameTestSuite) faerieFireJSON() json.RawMessage {
-	fire, err := conditions.NewFaerieFireCondition(conditions.NewFaerieFireConditionInput{
-		MemberID: informGoblin1, SourceID: heldCaster, SourceRef: refs.Spells.FaerieFire(),
-	})
-	s.Require().NoError(err)
-	raw, err := fire.ToJSON()
-	s.Require().NoError(err)
-	return raw
-}
-
-func (s *FrameTestSuite) proneJSON(member string) json.RawMessage {
-	raw, err := conditions.NewProneCondition(member).ToJSON()
-	s.Require().NoError(err)
-	return raw
-}
-
-func (s *FrameTestSuite) dodgingJSON(member string) json.RawMessage {
-	raw, err := newDodging(member).ToJSON()
-	s.Require().NoError(err)
-	return raw
-}
-
-var (
-	faerieFireRowID = "target:" + refs.Conditions.FaerieFire().String() + "@" + heldCaster
-	proneRowID      = "target:" + refs.Conditions.Prone().String()
-	dodgingRowID    = "target:" + refs.Conditions.Dodging().String() + "@" + informGoblin1
-)
-
-// rowNamed finds the row with the given ID, reporting whether it is there.
-func rowNamed(effects []contributions.Effect, id string) (contributions.Effect, bool) {
-	for _, effect := range effects {
-		if effect.ID == id {
-			return effect, true
-		}
-	}
-	return contributions.Effect{}, false
-}
-
-// sourcedBy reports whether a folded advantage or disadvantage list carries
-// the given condition.
-func sourcedBy(sources []refSource, ref string) bool {
-	for _, source := range sources {
-		if source.ref == ref {
-			return true
-		}
-	}
-	return false
-}
-
-type refSource struct{ ref, id string }
-
-func foldedSources(out *Output) (advantage, disadvantage []refSource) {
-	outcome := out.Outcome.(StrikeOutcome)
-	for _, source := range outcome.Folded.AdvantageSources {
-		if source.SourceRef != nil {
-			advantage = append(advantage, refSource{source.SourceRef.String(), source.SourceID})
-		}
-	}
-	for _, source := range outcome.Folded.DisadvantageSources {
-		if source.SourceRef != nil {
-			disadvantage = append(disadvantage, refSource{source.SourceRef.String(), source.SourceID})
-		}
-	}
-	return advantage, disadvantage
-}
+var ()
 
 func (s *FrameTestSuite) TestInformationFrameHeldFromSightingsOnly() {
 	out, err := informationFrame(&informationFrameInput{
@@ -336,14 +258,6 @@ func (s *FrameTestSuite) TestInformationFrameSeesOnlyObserverToSighted() {
 	s.Equal(contributions.Unknown[bool](), frame.Pair(holdOutChief, holdOutRogue).Sees)
 }
 
-// newHeldSceneLike is a fresh copy of a scene with the same held effect, so
-// the strike's sheets are not the ones the information pass read.
-func (s *FrameTestSuite) newHeldSceneLike(h *heldScene, held json.RawMessage) *heldScene {
-	fresh := s.newHeldScene(h.goblinAt.X, held)
-	fresh.sight = h.sight
-	return fresh
-}
-
 // TestUnreadableStoredConditionFailsTheStrike: the execution frame lists what
 // the loaded sheets hold, so it can be no more honest than the load. A target
 // whose stored Faerie Fire does not load is refused before any step runs —
@@ -365,74 +279,4 @@ func (s *FrameTestSuite) TestUnreadableStoredConditionFailsTheStrike() {
 	s.Nil(out)
 	s.Empty(*rolled, "no frame was built from a sheet that could not be read")
 	s.Equal(before, scene.goblin.HitPoints)
-}
-
-// TestStrikeWardsComeFromTheHeldRule: the strike's ward selection is the held
-// rule's answer over the frame, not a second predicate over the sheet — a
-// ward the frame does not show is not a ward the strike invents, and a frame
-// that cannot say what the target holds fails the strike.
-func (s *FrameTestSuite) TestStrikeWardsComeFromTheHeldRule() {
-	target := actionHero()
-	target.Conditions = []json.RawMessage{sanctuaryJSON(s.T(), heroID)}
-	sheet, err := character.Load(s.ctx, target)
-	s.Require().NoError(err)
-	cast := &Participants{characters: map[string]*character.Character{heroID: sheet}, order: []string{heroID, wolfID}}
-	ward := contributions.HeldCondition{Ref: refs.Conditions.Sanctuary().String(), SourceID: "cleric-1"}
-	frame := func(actor string, held ...contributions.MemberHeld) contributions.Frame {
-		return contributions.Frame{
-			Actor:  actor,
-			Target: contributions.Known(heroID),
-			Action: attackActionFacts(validMeleeDefinition().Attack, false),
-			Held:   held,
-		}
-	}
-
-	wards, err := strikeWards(frame(wolfID, contributions.MemberHeld{Member: heroID, Conditions: []contributions.HeldCondition{ward}}), cast, heroID)
-	s.Require().NoError(err)
-	s.Equal([]string{"cleric-1"}, wardSources(wards), "the wolf must save against the cleric's ward")
-
-	wards, err = strikeWards(frame(heroID, contributions.MemberHeld{Member: heroID, Conditions: []contributions.HeldCondition{ward}}), cast, heroID)
-	s.Require().NoError(err)
-	s.Empty(wards, "the holder's own ward does not stop its own attack")
-
-	_, err = strikeWards(frame(wolfID, contributions.MemberHeld{Member: heroID, Conditions: []contributions.HeldCondition{}}), cast, heroID)
-	s.True(errors.Is(err, contributions.ErrRuleCannotAnswer),
-		"a frame that lists the holder without the ward it applies cannot answer for it: %v", err)
-
-	_, err = strikeWards(frame(wolfID), cast, heroID)
-	s.True(errors.Is(err, contributions.ErrRuleCannotAnswer), "unknown holdings fail the strike: %v", err)
-}
-
-func wardSources(wards []*conditions.SanctuaryCondition) []string {
-	sources := make([]string, 0, len(wards))
-	for _, ward := range wards {
-		sources = append(sources, ward.SourceID)
-	}
-	return sources
-}
-
-// resolveHeroStrikeAs runs one strike between the hero and the wolf, with the
-// cleric whose ward is on the hero's sheet present to answer its save DC.
-func resolveHeroStrikeAs(
-	s *FrameTestSuite, attackerID, targetID string, hero *character.Data, roller facedRoller,
-) (*Output, error) {
-	definition := validMeleeDefinition()
-	return resolveOn(s.ctx, &Input{Game: rulebookGame(),
-		World: actionWorld(s.T(), 2),
-		Participants: []Participant{
-			{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: hero}, {Character: clericWarder()},
-		},
-		Machine: NewStrike(&StrikeInput{AttackerID: attackerID, TargetID: targetID, Definition: definition, Roller: roller}),
-		Capabilities: encounter.Capabilities{
-			Initiative:    orderAsGiven{},
-			Participation: everyoneParticipates{},
-			Sight:         everyoneSeesTheWholeMap{},
-			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
-			Sheets:        noSheetsAsked{},
-			Driver:        passDriver{},
-			Roller:        roller,
-			Actors:        Actors,
-		},
-	}, newSurface(events.NewEventBus()))
 }

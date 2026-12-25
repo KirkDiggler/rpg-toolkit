@@ -10,12 +10,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/core/chain"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -359,33 +356,6 @@ func oozeProfile(pools ...damage.Damage) combatActions.Definition {
 }
 
 // --- chain-subscriber helpers -------------------------------------------------
-
-// multiplyOnBus installs a target answer on the incoming fold carrying the
-// given factor — the shape resistance, vulnerability, and immunity all take.
-func (s *DamageCustodyTestSuite) multiplyOnBus(bus events.EventBus, t damage.Type, factor float64) {
-	_, err := dnd5eEvents.IncomingDamageChain.On(bus).SubscribeWithChain(s.ctx,
-		func(_ context.Context, _ *dnd5eEvents.IncomingDamageEvent,
-			c chain.Chain[*dnd5eEvents.IncomingDamageEvent],
-		) (chain.Chain[*dnd5eEvents.IncomingDamageEvent], error) {
-			err := c.Add(combat.StageFinal, "test_multiplier_"+string(t),
-				func(_ context.Context, e *dnd5eEvents.IncomingDamageEvent) (*dnd5eEvents.IncomingDamageEvent, error) {
-					e.Multipliers = append(e.Multipliers, dnd5eEvents.DamageMultiplier{
-						Category: dnd5eEvents.DamageSourceCondition,
-						Source: dnd5eEvents.RollSource{
-							Ref:      &core.Ref{Module: "test", Type: "conditions", ID: "multiplier"},
-							Name:     "Test Multiplier",
-							SourceID: heroID,
-						},
-						DamageType: t,
-						Factor:     factor,
-					})
-					return e, nil
-				})
-
-			return c, err
-		})
-	s.Require().NoError(err)
-}
 
 // roomWith puts two monsters a cell apart. Monster-versus-monster on purpose:
 // it keeps a character's AC chain out of the arithmetic under test, and the

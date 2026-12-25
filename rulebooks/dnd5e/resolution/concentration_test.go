@@ -165,22 +165,7 @@ func (s *ConcentrationTestSuite) struck(out *Output) StrikeOutcome {
 }
 
 // concentrating and trueStrike are the hold and its child, by stored ref.
-var (
-	concentrating = refs.Conditions.LinkedEffects().String()
-	trueStrike    = refs.Conditions.TrueStrike().String()
-)
-
-func (s *ConcentrationTestSuite) conditionRefs(out *Output) []string {
-	for _, data := range out.DirtyCharacters {
-		if data.ID != heroID {
-			continue
-		}
-		return storedRefs(s.T(), data.Conditions)
-	}
-	s.Require().Failf("sheet not dirty", "%s did not come back changed", heroID)
-
-	return nil
-}
+var ()
 
 // A member who is not concentrating produces zero follow-ups and zero nested
 // steps. The fact is still published; nobody answers it.
@@ -287,14 +272,6 @@ func (s *ConcentrationTestSuite) trueStrike() Machine {
 	return machine
 }
 
-func baneConditionJSON(t *testing.T, memberID, sourceID string) json.RawMessage {
-	t.Helper()
-	condition := fixtureNamed(t, namedFixtureInput{Ref: refs.Conditions.Baned(), Member: memberID, Source: sourceID, Origin: refs.Spells.Bane()})
-	stored, err := condition.ToJSON()
-	require.NoError(t, err)
-	return stored
-}
-
 func baneOwnerJSON(t *testing.T, casterID string, turns int, children ...dnd5eEvents.ConditionAddress) json.RawMessage {
 	t.Helper()
 	owner := fixtureHold(t, holdFixtureInput{Member: casterID, Source: refs.Spells.Bane(), Name: "Bane", Turns: turns, Skip: true, Children: children})
@@ -313,53 +290,6 @@ func (s *ConcentrationTestSuite) TestACastRefusedAtTheDoorDropsNothing() {
 		s.castingBard(0, s.holding(bardID, heroID)...), s.trueStrike(), bus)
 	s.Require().Error(err)
 	s.Empty(*removals, "nothing was cast, so nothing was displaced")
-}
-
-// resolveBoundary runs one clock advance, which is the interaction the session
-// drives through announcerSeam.Announce for every turn end and every combat
-// end. Two of the six reasons a hold ends land here and nowhere else.
-func (s *ConcentrationTestSuite) resolveBoundary(
-	hero *character.Data, crossed []encounter.Boundary,
-) *Output {
-	fixtures := s.fixtures()
-	machine, err := NewBoundary(&BoundaryInput{Crossed: crossed})
-	s.Require().NoError(err)
-
-	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
-		World:        fixtures.world(),
-		Participants: []Participant{{Character: hero}, {Monster: fixtures.wolfData()}},
-		Machine:      machine,
-		Capabilities: encounter.Capabilities{
-			Initiative:    orderAsGiven{},
-			Driver:        passDriver{},
-			Participation: everyoneParticipates{},
-			Sight:         everyoneSeesTheWholeMap{},
-			Roller:        dice.NewRoller(),
-			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
-			Sheets:        noSheetsAsked{},
-			Actors:        Actors,
-		},
-	}, newSurface(events.NewEventBus()))
-	s.Require().NoError(err)
-
-	return out
-}
-
-// onlyBreak is the one break a scene expects, with its shared assertions made
-// once: the caster, the spell, and the addresses that came off.
-func (s *ConcentrationTestSuite) onlyBreak(
-	out *Output, casterID, reason string,
-) encounter.ConcentrationBreak {
-	s.Require().Len(out.ConcentrationBreaks, 1)
-	broke := out.ConcentrationBreaks[0]
-	s.Equal(encounter.MemberID(casterID), broke.Caster)
-	s.Equal(refs.Spells.TrueStrike().String(), broke.Spell.Ref)
-	s.Equal("True Strike", broke.Spell.Name)
-	s.Equal(reason, broke.Reason)
-	s.Nil(broke.Save, "only a failed check carries a save beat")
-
-	return broke
 }
 
 // TestTheMirrorCarriesTheKeepRecord pins the seam where the record would

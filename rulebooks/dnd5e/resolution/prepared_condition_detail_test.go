@@ -33,16 +33,3 @@ func TestAtStakeReadsTheInstanceNotTheBlob(t *testing.T) {
 
 	require.Equal(t, spells.CommandWordFlee, prepared.atStake("goblin").Detail)
 }
-
-// TestADeliveredConditionCarriesTheCapturedDetail: deliveredEffects copies the
-// collector's detail onto the effect it builds.
-func TestADeliveredConditionCarriesTheCapturedDetail(t *testing.T) {
-	applied, err := deliveredEffects(*refs.Spells.Command(), []ActivationEffect{{
-		Kind: EffectConditionApplied, TargetID: "goblin",
-		Ref: refs.Conditions.Commanded().String(), Name: "Commanded", Detail: "grovel",
-	}})
-
-	require.NoError(t, err)
-	require.Len(t, applied, 1)
-	require.Equal(t, "grovel", applied[0].Detail)
-}

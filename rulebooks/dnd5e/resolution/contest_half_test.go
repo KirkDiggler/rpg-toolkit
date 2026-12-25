@@ -51,17 +51,6 @@ func (s *ContestHalfTestSuite) fixtures() *ContestDamageTestSuite {
 	return fixtures
 }
 
-// holds reaches the concentration suite's fixture for a sheet already holding
-// a spell, so the scene that proves a made save still owes a check does not
-// re-derive the hold's JSON.
-func (s *ContestHalfTestSuite) holds() *ConcentrationTestSuite {
-	fixtures := &ConcentrationTestSuite{}
-	fixtures.SetT(s.T())
-	fixtures.ctx = s.ctx
-
-	return fixtures
-}
-
 const (
 	// whisperName is what the player reads on the damage roll, and what the
 	// halving component is sourced to.

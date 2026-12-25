@@ -619,21 +619,6 @@ func resolveStrikeAgainstDeathSaveTarget(
 	return Resolve(context.Background(), in)
 }
 
-// sheetFor is the dirty character this scene is about, and it fails rather than
-// returning nil: a target that never came back to be saved is a missing
-// assertion, not an absent one.
-func sheetFor(t *testing.T, out *Output, id string) *character.Data {
-	t.Helper()
-	for _, data := range out.DirtyCharacters {
-		if data.ID == id {
-			return data
-		}
-	}
-	require.FailNowf(t, "no dirty sheet", "%q did not come back to be saved", id)
-
-	return nil
-}
-
 // A natural 1 misses and a natural 20 hits, whatever the total says: the d20
 // decides at the extremes, through the one decision a straight strike and a
 // resumed one share.

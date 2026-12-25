@@ -5,22 +5,12 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"testing"
 
-	"github.com/stretchr/testify/require"
-
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
@@ -62,17 +52,6 @@ func (r *interactionRoller) next(count, sides int, call string) ([]int, error) {
 	return append([]int(nil), next.faces...), nil
 }
 
-func persistedGWFCharacter(t *testing.T) *character.Data {
-	t.Helper()
-
-	blob, err := (&conditions.FightingStyleGreatWeaponFightingCondition{MemberID: heroID}).ToJSON()
-	require.NoError(t, err)
-
-	hero := actionHero()
-	hero.Conditions = []json.RawMessage{blob}
-	return hero
-}
-
 func greatswordDefinition() combatActions.Definition {
 	greatsword := *refs.Weapons.Greatsword()
 	return combatActions.Definition{
@@ -91,51 +70,4 @@ func greatswordDefinition() combatActions.Definition {
 			}},
 		},
 	}
-}
-
-func foldMarkedWeaponDamage(t *testing.T, bus events.EventBus) *dnd5eEvents.DiceTrace {
-	t.Helper()
-
-	event := &dnd5eEvents.DamageChainEvent{
-		AttackerID: heroID,
-		TargetID:   wolfID,
-		Components: []dnd5eEvents.DamageComponent{{
-			Source:     dnd5eEvents.DamageSourceWeapon,
-			Properties: []damage.Property{damage.AddsAttackAbilityModifier},
-			Roll: dnd5eEvents.RollComponent{
-				Source: dnd5eEvents.RollSource{Ref: refs.Weapons.Greatsword(), Name: "Greatsword"},
-				Dice: &dnd5eEvents.DiceTrace{
-					Notation:      "2d6",
-					DieSize:       6,
-					OriginalRolls: []int{1, 5},
-					FinalRolls:    []int{1, 5},
-					Subtotal:      6,
-				},
-			},
-			DamageType: damage.Slashing,
-		}},
-		// The greatsword's frame: a melee weapon attack held in both hands.
-		Frame: contributions.Frame{
-			Actor:  heroID,
-			Target: contributions.Known(wolfID),
-			Action: contributions.ActionFacts{
-				Roll:         contributions.Known(contributions.RollKindAttack),
-				Melee:        contributions.Known(true),
-				WeaponPool:   contributions.Known(true),
-				TwoHanded:    contributions.Known(true),
-				Weapon:       contributions.Known(refs.Weapons.Greatsword().String()),
-				RangedWeapon: contributions.Known(false),
-			},
-			Complete: true,
-		},
-	}
-
-	staged := events.NewStagedChain[*dnd5eEvents.DamageChainEvent](combat.ModifierStages)
-	modified, err := dnd5eEvents.DamageChain.On(bus).PublishWithChain(context.Background(), event, staged)
-	require.NoError(t, err)
-	final, err := modified.Execute(context.Background(), event)
-	require.NoError(t, err)
-	require.Len(t, final.Components, 1)
-	require.NotNil(t, final.Components[0].Roll.Dice)
-	return final.Components[0].Roll.Dice
 }

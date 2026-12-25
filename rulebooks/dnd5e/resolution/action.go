@@ -9,12 +9,9 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -389,9 +386,7 @@ func (CastOutcome) isOutcome() {}
 // recipients remain pending on the coordinator, not in a second membership list.
 type castTargetMachine struct {
 	targetID string
-	missed   bool
 	inner    Machine
-	first    Step
 }
 
 type castMachine struct {
@@ -401,18 +396,16 @@ type castMachine struct {
 	// each attack cast's strike's.
 	chooser StatusChooser
 
-	spell           core.Ref
-	spellName       string
-	casterID        string
-	option          string
-	profile         combatActions.CastProfile
-	targets         []castTargetMachine
-	applicationID   string
-	statusLink      string // the link a statuses-path cast gives under (cast_status.go)
-	applicationSpec *conditions.ApplicationSpec
-	application     *conditions.PreparedApplication
-	cast            *Participants
-	outcome         CastOutcome
+	spell         core.Ref
+	spellName     string
+	casterID      string
+	option        string
+	profile       combatActions.CastProfile
+	targets       []castTargetMachine
+	applicationID string
+	statusLink    string // the link a statuses-path cast gives under (cast_status.go)
+	cast          *Participants
+	outcome       CastOutcome
 
 	// roller rolls the Sanctuary ward save a hostile target's own condition
 	// may force. The cast's own damage/save machinery keeps its roller inside
@@ -432,160 +425,6 @@ func (m *castMachine) Start(ctx context.Context, cast *Participants) (Step, erro
 	return m.statusStart(ctx, cast)
 }
 
-func (m *castMachine) resolveTarget(index int) Step {
-	if index >= len(m.targets) {
-		return Done{Outcome: m.outcome}
-	}
-	target := m.targets[index]
-	if target.missed {
-		// Defer recording until the door has paid, just like a delivery.
-		return Gather{name: "miss known target", run: func(context.Context, events.EventBus) (Step, error) {
-			m.outcome.Targets = append(m.outcome.Targets, CastTargetOutcome{TargetID: target.targetID, Missed: true})
-			return m.finishTarget(index, m.resolveTarget(index+1)), nil
-		}}
-	}
-	if m.profile.Attack != nil {
-		// The strike owns both Sanctuary checks for an attack cast.
-		return m.castRequest(target, index)
-	}
-	return m.sanctuaryGate(target, index)
-}
-
-// castRequest is this target's own cast machine, wrapped in the Request that
-// records its shaped outcome and moves on to the next target. Pulled out of
-// resolveTarget so sanctuaryGate can insert itself as the step BEFORE this
-// one runs, for exactly this target, without touching what happens once it
-// does.
-func (m *castMachine) castRequest(target castTargetMachine, index int) Step {
-	req := Request{
-		name:    "cast " + m.spell.String() + " on " + target.targetID,
-		machine: startedMachine{first: target.first},
-		next: func(_ context.Context, out Outcome) (Step, error) {
-			shaped, err := m.shapeTarget(target.targetID, out)
-			if err != nil {
-				return nil, err
-			}
-			m.outcome.Targets = append(m.outcome.Targets, shaped)
-			if shaped.Attack != nil {
-				m.outcome.FollowUps = append(m.outcome.FollowUps, shaped.Attack.FollowUps...)
-				if shaped.Attack.Retaliation != nil {
-					m.outcome.FollowUps = append(m.outcome.FollowUps, shaped.Attack.Retaliation.Result.FollowUps...)
-				}
-			}
-			if shaped.Save != nil {
-				m.outcome.FollowUps = append(m.outcome.FollowUps, shaped.Save.FollowUps...)
-			}
-			return m.finishTarget(index, m.resolveTarget(index+1)), nil
-		},
-	}
-	// A gateless target's inner machine never poses (there is no save to
-	// offer a die on), so onPause here is reached only for a gated cast — the
-	// same "opt in where a pose can genuinely arrive" rule [requestSave]
-	// follows.
-	req.onPause = func(_ context.Context, contest Pause) (Step, error) {
-		return poseCast(m, index, contest)
-	}
-	return req
-}
-
-// sanctuaryGate runs Sanctuary's self-break and ward check before this
-// target's own cast machine — gated on hostility rather than a per-spell
-// harmful/beneficial classification, which does not exist anywhere in this
-// content model. RAW's "attack or a harmful spell" maps onto "a spell aimed
-// at an enemy": the caster→target stance, read the one way execution reads a
-// stance ([authoritativeStance]), the way the strike's frame reads it. A cast
-// at a target that is known not hostile (self, an ally, a member of no
-// faction — Cure Wounds, Guidance, Healing Word) never reaches the ward check
-// at all.
-//
-// An unknown stance, or no cast to ask, fails the cast (R13): a ward that
-// cannot be decided is never silently skipped.
-//
-// This is still a second predicate beside the strike's, which asks the held
-// rule ([strikeWards]). Sanctuary's held rule answers for attack rolls only —
-// its gate answers any other roll "does not apply" — so asking it for a save
-// or no-roll cast would switch the ward off for Bane silently. Folding this
-// gate into the held rule needs the frame to name a harmful cast and the held
-// rule to answer for one; both are root's (rpg-toolkit#1958 item 3).
-//
-// See docs/ideas/cleric/plan.md's Sanctuary section.
-func (m *castMachine) sanctuaryGate(target castTargetMachine, index int) Step {
-	next := m.castRequest(target, index)
-	return Gather{
-		name: "sanctuary check " + target.targetID,
-		run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-			hostile, err := castIsHostile(ctx, m.casterID, target.targetID)
-			if err != nil {
-				return nil, err
-			}
-			if !hostile {
-				return next, nil
-			}
-			if err := endSanctuaryIfHeld(ctx, bus, m.cast, m.casterID); err != nil {
-				return nil, err
-			}
-			pending := pendingSanctuaryWards(m.cast, m.casterID, target.targetID)
-			return m.wardCastStep(pending, 0, target, index, next)
-		},
-	}
-}
-
-// castIsHostile answers whether a cast from casterID at targetID is aimed at
-// an enemy, from the authoritative stance. Errors: no cast installed
-// ([ErrBadWorld]), or a stance the cast cannot answer (wrapping
-// [contributions.ErrRuleCannotAnswer]).
-func castIsHostile(ctx context.Context, casterID, targetID string) (bool, error) {
-	cast, ok := gamectx.CastOf(ctx)
-	if !ok {
-		return false, fmt.Errorf("%w: sanctuary check: no cast installed", ErrBadWorld)
-	}
-	return castStanceIsHostile(cast, casterID, targetID)
-}
-
-// castStanceIsHostile is [castIsHostile] over a cast already in hand.
-func castStanceIsHostile(cast gamectx.Cast, casterID, targetID string) (bool, error) {
-	stance, known := authoritativeStance(cast, casterID, targetID).Get()
-	if !known {
-		return false, fmt.Errorf("sanctuary check on %q: %w: the stance from %q is unknown",
-			targetID, contributions.ErrRuleCannotAnswer, casterID)
-	}
-	return stance == contributions.StanceHostile, nil
-}
-
-// wardCastStep is [strikeMachine.wardCheckStep]'s Cast sibling: it works
-// through pending Sanctuary wards on ONE target as nested saving throws. The
-// difference from Strike is what a failure does — a multi-target cast (Bane,
-// up to three creatures) must not let one warded recipient cancel the
-// others, so a failed save here records THIS target as warded and moves on
-// to resolveTarget(index+1) rather than ending the whole cast. Sets no
-// onPause, [strikeMachine.wardCheckStep]'s same documented gap.
-//
-// Errors: [ErrWardUnreadable] from [wardSaveDC] — the cast fails rather than
-// skipping the ward.
-func (m *castMachine) wardCastStep(
-	pending []*conditions.SanctuaryCondition, wardIndex int, target castTargetMachine, index int, next Step,
-) (Step, error) {
-	if wardIndex >= len(pending) {
-		return next, nil
-	}
-	ward := pending[wardIndex]
-	dc, err := wardSaveDC(target.targetID, ward)
-	if err != nil {
-		return nil, err
-	}
-	return requestSave(wardSaveInput(m.casterID, ward, dc, m.roller),
-		func(_ context.Context, out SaveOutcome) (Step, error) {
-			if !out.Result.Success {
-				m.outcome.Targets = append(m.outcome.Targets, CastTargetOutcome{
-					TargetID: target.targetID,
-					Warded:   &WardOutcome{SourceID: ward.SourceID, Ability: abilities.WIS, Save: out.Result},
-				})
-				return m.finishTarget(index, m.resolveTarget(index+1)), nil
-			}
-			return m.wardCastStep(pending, wardIndex+1, target, index, next)
-		}), nil
-}
-
 // concentrationHeldBy asks the rulebook maintenance capability. Invalid or
 // competing claims are errors, never an arbitrary first concrete condition.
 func concentrationHeldBy(cast *Participants, memberID string) (*conditions.ConcentrationQueryOutput, error) {
@@ -602,115 +441,6 @@ func concentrationHeldBy(cast *Participants, memberID string) (*conditions.Conce
 type startedMachine struct{ first Step }
 
 func (m startedMachine) Start(context.Context, *Participants) (Step, error) { return m.first, nil }
-
-// shapeTarget turns one inner machine's answer into its ordered target result.
-//
-// Both arms are exhaustive and the default is a refusal rather than a zero
-// CastTargetOutcome: an inner machine producing something unexpected is a defect in
-// this file, and an empty cast that reported success would hide it behind a
-// record saying the cantrip did nothing.
-func (m *castMachine) shapeTarget(targetID string, out Outcome) (CastTargetOutcome, error) {
-	outcome := CastTargetOutcome{TargetID: targetID}
-	switch inner := out.(type) {
-	case StrikeOutcome:
-		if m.profile.Attack == nil {
-			return CastTargetOutcome{}, fmt.Errorf("%w: non-attack cast produced a strike", ErrBadStep)
-		}
-		if inner.Warded != nil {
-			outcome.Warded = inner.Warded
-		} else {
-			outcome.Attack = &inner
-			if inner.Hit && m.profile.Move != nil {
-				move := directiveFor(m.profile.Move, m.casterID)
-				ref := m.spell
-				outcome.Applied = append(outcome.Applied, ImposedEffect{
-					Kind: ImposedMove, Ref: &ref, Description: describeMove(*move),
-					RecipientID: targetID, Move: move,
-				})
-			}
-			for _, condition := range inner.Conditions {
-				outcome.Applied = append(outcome.Applied, condition.Imposed...)
-			}
-		}
-		return outcome, nil
-	case ContestOutcome:
-		if m.profile.Save == nil {
-			return CastTargetOutcome{}, fmt.Errorf("%w: %s has no gate and contested a save", ErrBadStep, m.spell.String())
-		}
-		contest := inner
-		outcome.Save = &contest
-		outcome.Applied = contest.Imposed
-		return outcome, nil
-	case ActivationOutcome:
-		if m.profile.Save != nil {
-			return CastTargetOutcome{}, fmt.Errorf("%w: %s has a gate and delivered without contesting it", ErrBadStep, m.spell.String())
-		}
-		applied, err := deliveredEffects(m.spell, inner.Effects)
-		if err != nil {
-			return CastTargetOutcome{}, err
-		}
-		outcome.Applied = applied
-		return outcome, nil
-	default:
-		return CastTargetOutcome{}, fmt.Errorf("%w: %s produced %T", ErrBadStep, m.spell.String(), out)
-	}
-}
-
-// deliveredConditions reads the gateless delivery's captured facts back as the
-// cast's applied effects.
-//
-// The activation collector validates and owns the applied facts. Translate each
-// supported kind without reducing healing to a condition or losing its trace.
-func deliveredEffects(spell core.Ref, effects []ActivationEffect) ([]ImposedEffect, error) {
-	applied := make([]ImposedEffect, 0, len(effects))
-	for _, effect := range effects {
-		if effect.Kind == EffectStabilized {
-			ref := spell
-			applied = append(applied, ImposedEffect{Kind: ImposedStabilized, Ref: &ref,
-				Description: effect.Name, RecipientID: effect.TargetID, Stabilization: effect.Stabilization})
-			continue
-		}
-		if effect.Kind == EffectConditionRemoved {
-			// effect.Name was read by the activation collector from the holder's
-			// own entry before anything ended.
-			applied = append(applied, removedEffect(effect.Address, effect.Name, effect.Reason, fmt.Sprintf("%s ended (%s)", effect.Name, effect.Reason)))
-			continue
-		}
-		if effect.Kind == EffectHealingApplied {
-			ref, err := core.ParseString(effect.Ref)
-			if err != nil {
-				return nil, err
-			}
-			applied = append(applied, ImposedEffect{Kind: ImposedHealing, Ref: ref, Description: effect.Name,
-				RecipientID: effect.TargetID, Amount: effect.Amount, Requested: effect.Requested, Before: effect.Before,
-				After: effect.After, Calculation: dnd5eEvents.CloneRollCalculation(effect.Calculation)})
-			continue
-		}
-		if effect.Kind != EffectConditionApplied {
-			return nil, fmt.Errorf("%w: %s delivered %q, and a gateless cast delivers conditions or healing",
-				ErrBadStep, spell.String(), effect.Kind)
-		}
-		ref, err := core.ParseString(effect.Ref)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %s delivered an unusable condition ref %q: %w",
-				ErrBadStep, spell.String(), effect.Ref, err)
-		}
-		name, err := conditionDescription(*ref)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %s delivered %w", ErrBadStep, spell.String(), err)
-		}
-		applied = append(applied, ImposedEffect{
-			Kind:        ImposedCondition,
-			Ref:         ref,
-			Description: name,
-			RecipientID: effect.TargetID,
-			Address:     effect.Address,
-			Detail:      effect.Detail,
-		})
-	}
-
-	return applied, nil
-}
 
 // castRecipientIsEligible checks one preflighted participant's current
 // eligibility without mutating a sheet or consuming randomness.

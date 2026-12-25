@@ -369,36 +369,6 @@ func (m *strikeMachine) attackRollFrame(ctx context.Context) (contributions.Fram
 	return frame.Clone(), nil
 }
 
-// executionFrame is the strike's post-fold frame: the attack-roll frame with
-// Advantage settled to the fold's own effective answer — granted and not
-// imposed, the same reading the d20 was rolled under. It only ADDS that
-// knowledge; every other fact is the attack-roll frame's. The post-roll offers
-// and the damage fold read it (O5). Built once, on first use after the attack
-// chain has folded.
-//
-// That guarantee holds within one uninterrupted strike. A strike resumed after
-// a freeze rebuilds its attack-roll frame from current state (S3), so its
-// distances, stances and holdings may differ from the frame the attack chain
-// folded under before the freeze; only the frozen fold's Advantage carries
-// over.
-//
-// Errors: any error from [strikeMachine.attackRollFrame]. The caller gets a
-// detached copy.
-func (m *strikeMachine) executionFrame(ctx context.Context) (contributions.Frame, error) {
-	if m.frame != nil {
-		return m.frame.Clone(), nil
-	}
-	frame, err := m.attackRollFrame(ctx)
-	if err != nil {
-		return contributions.Frame{}, err
-	}
-	folded := m.outcome.Folded
-	frame.Action.Advantage = contributions.Known(len(folded.AdvantageSources) > 0 && len(folded.DisadvantageSources) == 0)
-	m.frame = &frame
-
-	return frame.Clone(), nil
-}
-
 // sheetClassLevels is a member's class levels as its own sheet answers them
 // (rpg-project#538): a character's from its level record, a monster's known
 // and empty. Every frame that names an actor with a sheet in the cast fills

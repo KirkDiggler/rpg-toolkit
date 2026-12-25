@@ -20,16 +20,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 )
 
-// postRollPause is a live post-roll pause: the inspired hero's swing, stopped
-// on its own die.
-func postRollPause(t *testing.T) Pause {
-	t.Helper()
-	out, err := heroSwings(t, inspiredHero(t), &actionRoller{singles: []int{11}})
-	require.NoError(t, err)
-	require.NotNil(t, out.Posed)
-	return *out.Posed
-}
-
 // monsterCast is a cast holding one loaded wolf, for the door alone.
 func monsterCast(t *testing.T) (*Participants, *monster.Monster) {
 	t.Helper()

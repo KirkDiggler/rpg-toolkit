@@ -6,7 +6,6 @@ package resolution
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
 	"sync/atomic"
 	"testing"
 
@@ -15,7 +14,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	effects "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/stretchr/testify/require"
 )
@@ -100,51 +98,4 @@ func fixtureNamed(t *testing.T, in namedFixtureInput) *conditions.LinkedConditio
 	created, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{Ref: in.Ref.String(), MemberID: in.Member, Origin: &dndevents.ConditionOrigin{Ref: *in.Origin, EntityID: in.Source}, Config: config})
 	require.NoError(t, err)
 	return created.Condition.(*conditions.LinkedCondition)
-}
-
-func fixtureOwnerParticipant(t *testing.T, member string, source *core.Ref, children ...dndevents.ConditionAddress) Participant {
-	t.Helper()
-	hold := fixtureHold(t, holdFixtureInput{Member: member, Source: source, Name: "Fixture hold", Turns: 10, Children: children})
-	raw, err := hold.ToJSON()
-	require.NoError(t, err)
-	data := monsters.NewWolf(member).ToData()
-	data.Conditions = []json.RawMessage{raw}
-	return Participant{Monster: data}
-}
-
-type holdView struct {
-	SourceRef      core.Ref
-	SourceName     string
-	Remaining      int
-	Grace          bool
-	SourceEntityID string
-	Children       []dndevents.ConditionAddress
-	Address        dndevents.ConditionAddress
-}
-
-func fixtureHoldView(t *testing.T, raw json.RawMessage) *holdView {
-	t.Helper()
-	condition, err := conditions.LoadJSON(raw)
-	require.NoError(t, err)
-	linked, ok := condition.(*conditions.LinkedCondition)
-	if !ok {
-		return nil
-	}
-	info, err := linked.MaintenanceInfo()
-	require.NoError(t, err)
-	if info.Concentration == nil {
-		return nil
-	}
-	out := &holdView{SourceRef: info.Concentration.SourceRef, SourceName: info.Concentration.SourceName, Address: info.Concentration.Owner, SourceEntityID: linked.ConditionOrigin().EntityID}
-	if info.Duration != nil {
-		out.Remaining = info.Duration.Remaining
-		out.Grace = info.Duration.SkipNext
-	}
-	application := linked.LinkedApplicationInfo()
-	for _, member := range application.Members {
-		if slices.Contains(application.LiveMembers, member.Key) {
-			out.Children = append(out.Children, member.Address)
-		}
-	}
-	return out
 }

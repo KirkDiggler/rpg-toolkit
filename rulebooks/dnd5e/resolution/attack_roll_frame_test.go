@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/core/chain"
@@ -180,34 +179,6 @@ func (s *FrameTestSuite) TestHandaxeStrikeDoesNotSneakAttack() {
 	s.False(sneakAttackFired(outcome), "components: %+v", outcome.DamageComponents)
 	s.Empty(roller.script)
 	s.Equal(abilities.DEX, handaxe().Attack.Ability.Ability, "precondition: the swing uses Dexterity")
-}
-
-// frozenOpportunity reads a frozen strike's opportunity flag off its state.
-func (s *FrameTestSuite) frozenOpportunity(frozen json.RawMessage) any {
-	h, err := readFrozen(frozen)
-	s.Require().NoError(err)
-	var blob map[string]any
-	s.Require().NoError(json.Unmarshal(h.State, &blob))
-	return blob["opportunity"]
-}
-
-// refusesAsAnEarlierBuild rewrites a frozen strike as the version-3 build
-// wrote it — no header version this build accepts, no opportunity flag — and
-// asserts the resume refuses it as stale, rather than reading the missing flag
-// as a swing on its own turn.
-func (s *FrameTestSuite) refusesAsAnEarlierBuild(pause Pause) {
-	h, err := readFrozen(pause.Frozen)
-	s.Require().NoError(err)
-	var blob map[string]any
-	s.Require().NoError(json.Unmarshal(h.State, &blob))
-	delete(blob, "opportunity")
-	state, err := json.Marshal(blob)
-	s.Require().NoError(err)
-	old, err := json.Marshal(frozenHeader{V: 3, Machine: h.Machine, Kind: h.Kind, State: state})
-	s.Require().NoError(err)
-	pause.Frozen = old
-	_, err = Resume(&ResumeInput{Pause: pause, Answer: Decline(), Roller: &actionRoller{}})
-	s.Require().ErrorIs(err, ErrStalePause, "an earlier build's strike cannot resume as Opportunity Known(false)")
 }
 
 // TestInformationOpportunityIsKnownFalse: information answers for an attack

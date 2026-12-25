@@ -28,33 +28,6 @@ func (s *FrameTestSuite) rogueAtThree() *character.Data {
 	return data
 }
 
-// resolveCampWith runs one strike on the hold-out camp with the given rogue
-// sheet in place of the camp's own.
-func (s *FrameTestSuite) resolveCampWith(
-	bus events.EventBus, rogue *character.Data, strike *StrikeInput,
-) (*Output, error) {
-	camp := s.holdOut()
-	return resolveOn(s.ctx, &Input{Game: rulebookGame(),
-		World: camp.camp().ToData(),
-		Participants: []Participant{
-			{Character: rogue}, {Character: camp.ally()},
-			{Monster: camp.raider(holdOutScout)}, {Monster: camp.raider(holdOutChief)},
-		},
-		Machine: NewStrike(strike),
-		Capabilities: encounter.Capabilities{
-			Initiative:    orderAsGiven{},
-			Participation: everyoneParticipates{},
-			Sight:         everyoneSeesTheWholeMap{},
-			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
-			Sheets:        noSheetsAsked{},
-			Driver:        passDriver{},
-			Roller:        strike.Roller,
-			Actors:        Actors,
-		},
-	}, newSurface(bus))
-}
-
 // The information frame is built from what a member knows, and a member always
 // knows its own sheet: unknown actor class levels are refused, never framed.
 func (s *FrameTestSuite) TestInformationFrameRefusesUnknownActorClassLevels() {

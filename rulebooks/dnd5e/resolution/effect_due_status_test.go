@@ -9,13 +9,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -86,15 +84,6 @@ func (s *ActivationTestSuite) tonic(itemID string, charges int, refillOn ...core
 	return s.ownedThing(itemID, s.tonicDescription("bulls-tonic", tonicWords, charges, refillOn...))
 }
 
-// tonicCloak is the same gift on a worn thing: a slot, a charge, refilled by
-// both rests.
-func (s *ActivationTestSuite) tonicCloak(itemID string) magicitems.Data {
-	d := s.tonicDescription("bulls-cloak", "Bull's cloak", 1, coreResources.ResetShortRest, coreResources.ResetLongRest)
-	d.Slots = []string{"cloak"}
-
-	return s.ownedThing(itemID, d)
-}
-
 // statusDefinition is the definition the sheet offers for the item's grant.
 func (s *ActivationTestSuite) statusDefinition(data *character.Data, itemID string) *combatActions.Definition {
 	sheet, err := character.Load(s.ctx, data)
@@ -121,50 +110,6 @@ func (s *ActivationTestSuite) fighterOnlyWorld() encounter.EncounterData {
 		Position: spatial.Position{X: 1, Y: 1}})
 }
 
-// useStatus uses the item's grant once, through the one door, on a turn: the
-// error is the building's or the door's.
-func (s *ActivationTestSuite) useStatus(
-	data *character.Data, itemID, application string, turn int,
-) (*Output, error) {
-	in, definition := s.statusInput(data, itemID, application)
-	machine, err := NewAction(in)
-	if err != nil {
-		return nil, err
-	}
-
-	return s.resolveOnBus(events.NewEventBus(), machine, s.fighterOnlyWorld(),
-		[]Participant{{Character: data}},
-		&Cost{PayerID: activationFighterID, Profile: definition.Cost, Turn: &Turn{Number: turn, Speed: 30}})
-}
-
-// paidStatus is useStatus that must have been paid.
-func (s *ActivationTestSuite) paidStatus(data *character.Data, itemID, application string, turn int) *Output {
-	out, err := s.useStatus(data, itemID, application, turn)
-	s.Require().NoError(err)
-
-	return out
-}
-
-// giveBulls gives the fighter the status through this module's own door, under
-// the application, and returns the sheet that comes back.
-func (s *ActivationTestSuite) giveBulls(data *character.Data, application string) *character.Data {
-	out, err := GiveStatus(s.ctx, &GiveStatusInput{
-		Interaction: &Input{Game: s.theGame(),
-			World:        s.fighterOnlyWorld(),
-			Participants: []Participant{{Character: data}},
-			Capabilities: s.statusCapabilities(),
-		},
-		Member: activationFighterID, StatusID: bullsID,
-		SourceID: activationFighterID, Source: *refs.Actions.Status(), ApplicationID: application,
-	})
-	s.Require().NoError(err)
-	s.Require().False(out.AlreadyHeld)
-	sheet := dirty(out.Resolved, activationFighterID)
-	s.Require().NotNil(sheet)
-
-	return sheet
-}
-
 func (s *ActivationTestSuite) statusCapabilities() encounter.Capabilities {
 	return encounter.Capabilities{
 		Initiative:    orderAsGiven{},
@@ -176,46 +121,5 @@ func (s *ActivationTestSuite) statusCapabilities() encounter.Capabilities {
 		Sheets:        noSheetsAsked{},
 		Roller:        dice.NewRoller(),
 		Actors:        Actors,
-	}
-}
-
-// dueOf reads what an output says is due; a use that returned no output says
-// nothing is.
-func dueOf(out *Output) []DueStatus {
-	if out == nil {
-		return nil
-	}
-
-	return out.DueStatuses
-}
-
-// effectsOf reads the facts an activation's outcome carries.
-func effectsOf(out *Output) []ActivationEffect {
-	outcome, ok := out.Outcome.(ActivationOutcome)
-	if !ok {
-		return nil
-	}
-
-	return outcome.Effects
-}
-
-func (s *ActivationTestSuite) dueBulls(application string) DueStatus {
-	return DueStatus{
-		CharacterID: activationFighterID, ID: bullsID, Defined: json.RawMessage(bullsBlock),
-		Rounds: bullsRounds, ApplicationID: application, Name: bullsName,
-	}
-}
-
-func (s *ActivationTestSuite) statusResolveInput(data *character.Data) *Input {
-	action, definition := s.statusInput(data, tonicItem, firstRun)
-	machine, err := NewAction(action)
-	s.Require().NoError(err)
-
-	return &Input{Game: s.theGame(),
-		World:        s.fighterOnlyWorld(),
-		Participants: []Participant{{Character: data}},
-		Machine:      machine,
-		Cost:         &Cost{PayerID: activationFighterID, Profile: definition.Cost, Turn: &Turn{Number: 1, Speed: 30}},
-		Capabilities: s.statusCapabilities(),
 	}
 }

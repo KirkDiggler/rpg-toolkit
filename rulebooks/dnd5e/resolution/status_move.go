@@ -69,13 +69,6 @@ var ErrCannotMove = errors.New("resolution: the mover cannot move")
 // combatant holds ([status.FreeReactions]).
 var opportunityAttackStatus = status.FreeReactions()[0].ID
 
-// onStatuses says whether this step runs on the statuses path: a call on
-// that path, and a step not resumed from a legacy pause, which finishes on
-// the legacy path it froze on.
-func (m *movementMachine) onStatuses(cast *Participants) bool {
-	return cast != nil && cast.courier != nil && m.resumed == nil && !m.answered && !m.stepAsked
-}
-
 // statusMove is one step's state on the statuses path.
 type statusMove struct {
 	m         *movementMachine

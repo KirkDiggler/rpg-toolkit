@@ -22,15 +22,6 @@ func marchActs() []status.WhenGivenAct {
 	}
 }
 
-// giveHoldingNothing gives a status that holds nothing: no library, no id.
-func (s *GiveStatusTestSuite) giveHoldingNothing(interaction *Input, member string, acts []status.WhenGivenAct) (*GiveStatusOutput, error) {
-	return GiveStatus(s.ctx, &GiveStatusInput{
-		Interaction: interaction, Member: member, HoldsNothing: true, Name: "The march",
-		SourceID: "cook", Source: cookRef(), ApplicationID: "march:" + member,
-		WhenGiven: acts,
-	})
-}
-
 // THE REFUSALS, each before anything is given, with its sentence.
 func (s *GiveStatusTestSuite) TestTheWhenGivenRefusalsComeBeforeAnythingIsGiven() {
 	compiled := s.compileStatus("fed", fedWords)

@@ -10,20 +10,16 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core/chain"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 )
 
@@ -182,33 +178,6 @@ func (s *FrameTestSuite) TestInformationFrameCarriesTheObservedStance() {
 	s.Equal(contributions.Known(2.0), noSide.DistanceCells)
 }
 
-// frameSpy records the frames the strike hands its rules.
-type frameSpy struct {
-	offered []contributions.Frame
-	damaged []contributions.Frame
-}
-
-func (s *FrameTestSuite) watchFrames(bus events.EventBus) *frameSpy {
-	spy := &frameSpy{}
-	_, err := dnd5eEvents.PostRollOfferChain.On(bus).SubscribeWithChain(s.ctx,
-		func(_ context.Context, e *dnd5eEvents.PostRollOfferEvent,
-			c chain.Chain[*dnd5eEvents.PostRollOfferEvent],
-		) (chain.Chain[*dnd5eEvents.PostRollOfferEvent], error) {
-			spy.offered = append(spy.offered, e.Frame.Clone())
-			return c, nil
-		})
-	s.Require().NoError(err)
-	_, err = dnd5eEvents.DamageChain.On(bus).SubscribeWithChain(s.ctx,
-		func(_ context.Context, e *dnd5eEvents.DamageChainEvent,
-			c chain.Chain[*dnd5eEvents.DamageChainEvent],
-		) (chain.Chain[*dnd5eEvents.DamageChainEvent], error) {
-			spy.damaged = append(spy.damaged, e.Frame.Clone())
-			return c, nil
-		})
-	s.Require().NoError(err)
-	return spy
-}
-
 // TestStrikeSneakAttackFromExecutionFrame: the rogue's hit on the scout with
 // the fighter beside it rolls Sneak Attack, decided from the frame alone.
 func (s *FrameTestSuite) TestStrikeSneakAttackFromExecutionFrame() {
@@ -226,25 +195,4 @@ func (s *FrameTestSuite) TestStrikeSneakAttackFromExecutionFrame() {
 	s.Require().True(ok)
 	s.True(sneakAttackFired(outcome), "components: %+v", outcome.DamageComponents)
 	s.Equal(11, outcome.Damage, "1d4=3, Dexterity 3, Sneak Attack 1d6=5")
-}
-
-// grantAdvantage has the fold grant the rogue advantage, as a condition would,
-// so the execution frame's advantage is read from a fold that granted it.
-func (s *FrameTestSuite) grantAdvantage(bus events.EventBus) {
-	_, err := dnd5eEvents.AttackChain.On(bus).SubscribeWithChain(s.ctx,
-		func(_ context.Context, e dnd5eEvents.AttackChainEvent,
-			c chain.Chain[dnd5eEvents.AttackChainEvent],
-		) (chain.Chain[dnd5eEvents.AttackChainEvent], error) {
-			if e.AttackerID != holdOutRogue {
-				return c, nil
-			}
-			return c, c.Add(combat.StageConditions, "granted-advantage",
-				func(_ context.Context, e dnd5eEvents.AttackChainEvent) (dnd5eEvents.AttackChainEvent, error) {
-					e.AdvantageSources = append(e.AdvantageSources, dnd5eEvents.AttackModifierSource{
-						SourceRef: refs.Conditions.Dodging(), SourceID: holdOutAlly, Reason: "granted for the test",
-					})
-					return e, nil
-				})
-		})
-	s.Require().NoError(err)
 }

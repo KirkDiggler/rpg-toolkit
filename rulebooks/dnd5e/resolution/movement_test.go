@@ -16,7 +16,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -184,20 +183,6 @@ func (s *MovementTestSuite) stepInput() *MovementInput {
 	}
 }
 
-// subscribeMovement attaches a MovementChain subscriber that mutates nothing,
-// which is how a condition that only WATCHES a step behaves.
-func watchSteps(seen *[]dnd5eEvents.MovementChainEvent) func(context.Context, events.EventBus) {
-	return func(ctx context.Context, bus events.EventBus) {
-		_, _ = dnd5eEvents.MovementChain.On(bus).SubscribeWithChain(ctx,
-			func(_ context.Context, e *dnd5eEvents.MovementChainEvent,
-				c chain.Chain[*dnd5eEvents.MovementChainEvent],
-			) (chain.Chain[*dnd5eEvents.MovementChainEvent], error) {
-				*seen = append(*seen, *e)
-				return c, nil
-			})
-	}
-}
-
 // TestAnOpportunityOfferCarriesItsProse: the asked opportunity attack's offer
 // carries the offering condition's own authored detail, read through the
 // registry, so a host shows what taking it does without a second table.
@@ -266,27 +251,6 @@ func (s *MovementTestSuite) TestEachReactorIsBilledForTheirOwnSwing() {
 	s.Equal(reactorReactions, reactionsLeft(out, heroID), "nobody else's meter moves")
 }
 
-// preventOA adds the chain stage Disengaging adds: opportunity attacks against
-// mover are suppressed for this step.
-func preventOA(mover string) func(context.Context, events.EventBus) {
-	return func(ctx context.Context, bus events.EventBus) {
-		_, _ = dnd5eEvents.MovementChain.On(bus).SubscribeWithChain(ctx,
-			func(_ context.Context, _ *dnd5eEvents.MovementChainEvent,
-				c chain.Chain[*dnd5eEvents.MovementChainEvent],
-			) (chain.Chain[*dnd5eEvents.MovementChainEvent], error) {
-				err := c.Add(combat.StageConditions, "test_disengage",
-					func(_ context.Context, e *dnd5eEvents.MovementChainEvent) (*dnd5eEvents.MovementChainEvent, error) {
-						e.OAPreventionSources = append(e.OAPreventionSources,
-							dnd5eEvents.MovementModifierSource{
-								Name: "Test Disengage", SourceType: "condition", EntityID: mover,
-							})
-						return e, nil
-					})
-				return c, err
-			})
-	}
-}
-
 // Identical inputs must produce identical stories (C8), so two reactors to one
 // step are answered in a fixed order rather than in subscriber order.
 func (s *MovementTestSuite) TestTwoReactorsAreAnsweredInADeterministicOrder() {
@@ -347,26 +311,12 @@ func (s *MovementTestSuite) TestTheStepIsCopiedNotBorrowed() {
 
 	in.To = spatial.Position{X: 9, Y: 9}
 
-	step, err := machine.Start(s.ctx, nil)
+	out, err := s.runMachine(machine, nil)
 	s.Require().NoError(err)
-	s.Contains(step.(Gather).Name(), "to (5,1)",
+	moved, ok := out.Outcome.(MovementOutcome)
+	s.Require().True(ok)
+	s.Equal(spatial.Position{X: 5, Y: 1}, moved.To,
 		"changing the caller's struct must not change what this machine announces")
-}
-
-// preventionSourceFor finds the prevention source raised by one ref, or nil.
-// By membership rather than by index: what matters is that the cause is in
-// there, not that it is the only thing in there — a disengaging creature that
-// is then shoved has two, and both are true.
-func preventionSourceFor(
-	sources []dnd5eEvents.MovementModifierSource, ref *core.Ref,
-) *dnd5eEvents.MovementModifierSource {
-	for i, source := range sources {
-		if source.SourceRef != nil && source.SourceRef.String() == ref.String() {
-			return &sources[i]
-		}
-	}
-
-	return nil
 }
 
 // unregisteredRef is a condition ref the registry does not recognize.
@@ -396,23 +346,6 @@ func removalsOn(t *testing.T, bus events.EventBus) *int {
 	require.NoError(t, err)
 
 	return &count
-}
-
-// A reaction's step is named for the condition that allowed it; a ref the
-// registry does not know refuses before any charge, rather than printing the ref.
-func TestAReactionByAnUnknownConditionIsRefusedBeforeItIsPaid(t *testing.T) {
-	m := &movementMachine{}
-	_, err := m.pay(0, dnd5eEvents.ReactionTriggerEvent{ReactorID: wolfID, ConditionRef: unregisteredRef},
-		combatActions.Definition{})
-	require.ErrorIs(t, err, conditions.ErrUnknownCondition)
-
-	step, err := m.pay(0, dnd5eEvents.ReactionTriggerEvent{
-		ReactorID: wolfID, ConditionRef: refs.Conditions.OpportunityAttack().String(),
-	}, combatActions.Definition{})
-	require.NoError(t, err)
-	display, ok := conditions.DisplayFor(*refs.Conditions.OpportunityAttack())
-	require.True(t, ok)
-	require.Equal(t, wolfID+" takes "+display.Name, step.name)
 }
 
 // A concentration owner that cannot be named ends nothing: the error comes

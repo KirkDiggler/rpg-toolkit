@@ -304,13 +304,7 @@ var resumers map[string]resumer
 
 func init() {
 	resumers = map[string]resumer{
-		machineBeforeRoll:  resumeBeforeRoll,
-		machinePostRoll:    resumePostRoll,
-		machinePostHit:     resumePostHit,
-		machineSequence:    resumeSequence,
-		machineMovement:    resumeMovement,
-		machineOpportunity: resumeOpportunity,
-		machineCast:        resumeCast,
+		machineSequence: resumeSequence,
 	}
 }
 
@@ -379,11 +373,9 @@ func resumeInner(inner []byte, in *ResumeInput, allowed ...string) (Machine, err
 	return resume(h, &nested)
 }
 
-// strikeMachines are the kinds a sequence or a walk can hold: the three
-// the legacy strike freezes, and the one the statuses strike does (its
-// own Start refuses it on the legacy path, as the legacy kinds are refused
-// on the statuses path).
-var strikeMachines = []string{machineBeforeRoll, machinePostRoll, machinePostHit, machineStrikeStatus}
+// strikeMachines are the kinds a sequence or a walk can hold: the one the
+// strike freezes.
+var strikeMachines = []string{machineStrikeStatus}
 
 // samePrice refuses a frozen price that is not the price the pause states.
 // The host never hands a price back; an edited one is a blob nobody should act
@@ -410,24 +402,4 @@ func offerFromRoll(o dnd5eEvents.Offer) Offer {
 		out.Ref = *o.Ref
 	}
 	return out
-}
-
-// useChoice is the one choice a before-roll reaction offers.
-const useChoice = "use"
-
-// offerFromAttackRoll converts a before-roll reaction into the one Offer.
-func offerFromAttackRoll(o dnd5eEvents.AttackRollOffer) Offer {
-	return Offer{
-		Ref: o.Ref, Name: o.Name, Description: o.Description,
-		Choices: []Choice{{ID: useChoice, Label: "Use " + o.Name}},
-	}
-}
-
-// offerFromPostHit converts a post-hit reaction into the one Offer.
-func offerFromPostHit(o dnd5eEvents.PostHitOffer) Offer {
-	choices := make([]Choice, 0, len(o.Options))
-	for _, option := range o.Options {
-		choices = append(choices, Choice{ID: option.ID, Label: option.Label, Description: option.Description})
-	}
-	return Offer{Ref: o.Ref, Name: o.Name, Description: o.Description, Choices: choices}
 }

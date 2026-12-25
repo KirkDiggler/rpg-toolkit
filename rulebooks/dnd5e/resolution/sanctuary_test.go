@@ -4,25 +4,14 @@
 package resolution
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
-	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -48,158 +37,6 @@ func clericWarder() *character.Data {
 // two apart. TestAWardKeepsItsDCAfterItsCasterLeaves pins the cast writing
 // the caster's real DC.
 const wardDC = 15
-
-func sanctuaryJSON(t *testing.T, memberID string) json.RawMessage {
-	t.Helper()
-	ward, err := conditions.NewSanctuaryCondition(conditions.NewSanctuaryConditionInput{
-		MemberID: memberID, SourceID: "cleric-1", SourceRef: refs.Spells.Sanctuary(),
-		SaveDC: wardDC,
-	})
-	require.NoError(t, err)
-	raw, err := ward.ToJSON()
-	require.NoError(t, err)
-	return raw
-}
-
-func sanctuaryImmuneJSON(t *testing.T, memberID string) json.RawMessage {
-	t.Helper()
-	immune, err := conditions.NewSanctuaryImmuneCondition(conditions.NewSanctuaryImmuneConditionInput{
-		MemberID: memberID, SourceID: "cleric-1", SourceRef: refs.Spells.Sanctuary(),
-	})
-	require.NoError(t, err)
-	raw, err := immune.ToJSON()
-	require.NoError(t, err)
-	return raw
-}
-
-func hasConditionRef(t *testing.T, blobs []json.RawMessage, ref string) bool {
-	t.Helper()
-	for _, blob := range blobs {
-		loaded, err := conditions.LoadJSON(blob)
-		require.NoError(t, err)
-		if loaded.Ref().String() == ref {
-			return true
-		}
-	}
-	return false
-}
-
-// rosterCast answers stances the way the encounter does, from a fixed table
-// over a fixed roster: a member pair with no entry is no side, and a pair
-// naming a non-member is refused. Every other Cast question is outside these
-// tests and panics if asked.
-type rosterCast struct {
-	gamectx.Cast
-	members []string
-	stances map[[2]string]contributions.Stance
-}
-
-func (c rosterCast) stanceAnswer(a, b string) (contributions.Stance, error) {
-	if !slices.Contains(c.members, a) || !slices.Contains(c.members, b) {
-		return "", encounter.ErrNotMember
-	}
-	if stance, ok := c.stances[[2]string{a, b}]; ok {
-		return stance, nil
-	}
-	return contributions.StanceNone, nil
-}
-
-// A harmful cast's ward gate decides from the authoritative stance and fails
-// the cast when it cannot (R13): a stance it cannot answer, or no cast to ask,
-// is an error, never a skipped ward.
-func TestCastWardGateFailsClosedOnAnUnknownStance(t *testing.T) {
-	cast := rosterCast{
-		members: []string{bardID, heroID, "shopkeeper"},
-		stances: map[[2]string]contributions.Stance{{bardID, heroID}: contributions.StanceHostile},
-	}
-	hostile, err := castStanceIsHostile(cast, bardID, heroID)
-	require.NoError(t, err)
-	require.True(t, hostile, "a hostile stance reaches the ward")
-
-	hostile, err = castStanceIsHostile(cast, bardID, "shopkeeper")
-	require.NoError(t, err)
-	require.False(t, hostile, "a member of no faction is a known no side, never warded against")
-
-	_, err = castStanceIsHostile(cast, bardID, "stranger")
-	require.ErrorIs(t, err, contributions.ErrRuleCannotAnswer,
-		"a target the cast does not hold has no stance to read: the cast fails")
-
-	_, err = castIsHostile(context.Background(), bardID, heroID)
-	require.ErrorIs(t, err, ErrBadWorld, "no cast installed is no answer, not a skipped ward")
-}
-
-// runSanctuaryGate steps a harmful cast's ward gate for heroID, cast by
-// bardID, under ctx — the gate itself, the step the cast path inserts
-// before the target's own machine. Resolve cannot produce an unknown stance
-// today, so the gate is stepped directly.
-func runSanctuaryGate(ctx context.Context) (Step, error) {
-	m := &castMachine{spell: *refs.Spells.Bane(), casterID: bardID, cast: &Participants{order: []string{bardID, heroID}}}
-	gate, ok := m.sanctuaryGate(castTargetMachine{targetID: heroID}, 0).(Gather)
-	if !ok {
-		return nil, errors.New("the sanctuary gate is not a Gather step")
-	}
-	return gate.run(ctx, events.NewEventBus())
-}
-
-// The ward gate fails the cast when the caster→target stance cannot be
-// decided (R13): a cast installed with no run to ask, or no cast at all.
-func TestSanctuaryGateFailsTheCastOnAnUnknownStance(t *testing.T) {
-	cast := &Participants{order: []string{bardID, heroID}}
-
-	next, err := runSanctuaryGate(installTruth(context.Background(), nil, cast, nil))
-	require.ErrorIs(t, err, contributions.ErrRuleCannotAnswer, "no run answered the stance: the cast fails")
-	require.Nil(t, next, "the cast does not go on to its target")
-
-	next, err = runSanctuaryGate(context.Background())
-	require.ErrorIs(t, err, ErrBadWorld, "no cast installed: the cast fails")
-	require.Nil(t, next)
-}
-
-// A cast with no run loaded proves nothing about sides: every pair is an
-// unknown stance, never the known no side.
-func TestAuthoritativeStanceWithNoRunIsUnknown(t *testing.T) {
-	view := &castView{cast: &Participants{order: []string{bardID, heroID}}}
-	require.Equal(t, contributions.Unknown[contributions.Stance](), authoritativeStance(view, bardID, heroID))
-
-	_, err := castStanceIsHostile(view, bardID, heroID)
-	require.ErrorIs(t, err, contributions.ErrRuleCannotAnswer)
-}
-
-// strikeOnWardedHero resolves the wolf's bite on a hero warded by cleric-1,
-// with the given extra participants beside the two combatants.
-func strikeOnWardedHero(t *testing.T, roller *actionRoller, extra ...Participant) (*Output, error) {
-	t.Helper()
-	target := actionHero()
-	target.Conditions = []json.RawMessage{sanctuaryJSON(t, heroID)}
-	return strikeOn(t, target, roller, extra...)
-}
-
-// strikeOn resolves the wolf's bite on the given hero sheet.
-func strikeOn(t *testing.T, target *character.Data, roller *actionRoller, extra ...Participant) (*Output, error) {
-	t.Helper()
-	machine, err := NewAction(&ActionInput{
-		Definition: validMeleeDefinition(), AttackerID: wolfID, TargetID: heroID, Roller: roller,
-	})
-	require.NoError(t, err)
-	return Resolve(context.Background(), &Input{Game: rulebookGame(),
-		World: actionWorld(t, 2),
-		Participants: append([]Participant{
-			{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: target},
-		}, extra...),
-		Machine: machine,
-		Capabilities: encounter.Capabilities{
-			Initiative:    orderAsGiven{},
-			Participation: everyoneParticipates{},
-			Sight:         everyoneSeesTheWholeMap{},
-			Driver:        passDriver{},
-			Roller:        dice.NewRoller(),
-			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
-			Sheets:        noSheetsAsked{},
-			Actors:        Actors,
-		},
-	})
-}
 
 // touchWorld stands the bard beside the hero, so a touch spell reaches.
 func touchWorld(t *testing.T) encounter.EncounterData {

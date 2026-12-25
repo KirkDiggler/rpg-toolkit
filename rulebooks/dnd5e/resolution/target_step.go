@@ -113,17 +113,6 @@ type receivedDamage struct {
 	Hurt *courierEvent
 }
 
-// foldDamage is a strike's damage phase: one step that runs the target step
-// on this interaction's bus.
-func foldDamage(in targetStepInput) Gather {
-	return Gather{
-		name: "damage chain",
-		run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-			return receiveDamage(ctx, bus, in)
-		},
-	}
-}
-
 // receiveDamage is the target step every damage source delivers through: a
 // strike's blow and a contest's damage alike. In order:
 //

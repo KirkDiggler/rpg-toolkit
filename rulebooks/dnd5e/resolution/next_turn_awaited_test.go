@@ -3,7 +3,4 @@
 
 package resolution
 
-const (
-	nextTurnEnding = `{"ends_on":"next turn"}`
-	waitingWords   = `{"name":"Shaken","maintenance":[` + nextTurnEnding + `],"again":"refused"}`
-)
+const ()
