@@ -63,7 +63,8 @@ func cmpTitle(st Status) string {
 
 // LoadHeld is each saved status loaded from g ([Game.Load]), in order: what
 // a creature holds, ready to be asked. It fails on the first that does not
-// load, naming its id and place.
+// load, naming its id and place, and on a status held twice whose repeat
+// play never keeps ([heldOnce]).
 func (g *Game) LoadHeld(saved []Data) (Held, error) {
 	held := make(Held, 0, len(saved))
 	for i, d := range saved {
@@ -73,7 +74,32 @@ func (g *Game) LoadHeld(saved []Data) (Held, error) {
 		}
 		held = append(held, out.Status)
 	}
+	if err := heldOnce(held); err != nil {
+		return nil, err
+	}
 	return held, nil
+}
+
+// heldOnce refuses held when it holds two of a status whose second giving
+// play never keeps: Again Ignore (refused: raging, a guidance die) or
+// Again Replace (a refresh, which ends the old one, so never leaves two).
+// Such a sheet is inconsistent data, and reading it would answer for a
+// creature play cannot make, so the read fails closed, naming the status.
+// Stack and Overlap statuses are held as many times as given (the
+// animated armor's two immunities), and an inert status, whose kind the
+// game no longer knows, is never counted.
+func heldOnce(held Held) error {
+	seen := map[string]bool{}
+	for _, st := range held {
+		if _, inert := InertOf(st); inert || (st.Again != effects.Ignore && st.Again != effects.Replace) {
+			continue
+		}
+		if seen[st.Name] {
+			return fmt.Errorf("status: %q (%s) is held twice, and a second one is never kept", st.Name, cmpTitle(st))
+		}
+		seen[st.Name] = true
+	}
+	return nil
 }
 
 // Sourced is one status's flat amount toward a number on the sheet
