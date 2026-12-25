@@ -5,13 +5,13 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // R11's flag, on the lane it belongs to.
@@ -39,7 +39,7 @@ func (s *TurnConcentrationSuite) SetupTest() {
 	s.characters = testCharacters()
 
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: encounters,
 		Characters: s.characters,
@@ -48,6 +48,7 @@ func (s *TurnConcentrationSuite) SetupTest() {
 	s.mgr = mgr
 
 	launchScene(s.T(), mgr, ambushWorld())
+	lookAgainLive(s.T(), mgr, s.characters, sessions, "sess")
 }
 
 // fight walks alice into the ogre so there is a turn clock to read. The world
@@ -60,18 +61,17 @@ func (s *TurnConcentrationSuite) fight() {
 	s.Require().NotNil(out.Formed, "the scene must actually put them in a fight")
 }
 
-// concentrateOn puts a concentrating condition on a stored character exactly
-// as the game server holds one: an opaque blob the sheet loads back.
+// concentrateOn gives a stored character the rulebook's concentrating status
+// on one spell, as a cast gives it.
 func (s *TurnConcentrationSuite) concentrateOn(member, spellRef, spellName string) {
 	s.T().Helper()
 
-	holding := fixtureHold(s.T(), holdFixtureInput{Member: member, Source: spellRef, Name: spellName, Turns: 10})
-	blob, err := holding.ToJSON()
-	s.Require().NoError(err)
-
+	link := "cast:concentration/application/0"
 	stored, ok := s.characters.byID[member]
 	s.Require().True(ok, "the fixture holds a character called %q", member)
-	stored.Conditions = append(stored.Conditions, json.RawMessage(blob))
+	stored.Statuses = append(stored.Statuses, status.Data{ID: status.ConcentratingID, Link: link,
+		With: map[string]any{status.GiverHole: member, status.LinkHole: link, "ability": "con",
+			"spell_ref": spellRef, "spell_name": spellName}})
 }
 
 // rows indexes the participants of one member's turn read by member id.
@@ -141,7 +141,7 @@ func (s *TurnConcentrationSuite) TestTheFlagFollowsTheSheetRatherThanTheRead() {
 
 	// The spell ends, by whatever route ended it. This seam is told nothing
 	// and asks again.
-	s.characters.byID["alice"].Conditions = nil
+	s.characters.byID["alice"].Statuses = nil
 
 	s.False(s.rows("alice")["alice"].Concentrating,
 		"a concentration that ended is gone from the next read")
