@@ -49,22 +49,30 @@ func (s *CastStatusTestSuite) TestACastThatGivesStatusesOnlyIsRefusedOnTheLegacy
 	s.True(errors.Is(err, ErrNoGame) || errors.Is(err, ErrLegacyHeld), "refused by why the call is legacy: %v", err)
 }
 
-// TestASecondBladeWardStartsOverAndEndsNothing: the cleric casts Blade
-// Ward over the ward her first cast gave. The new ward starts over in
-// place of the old one, which she never stops holding, so the cast tells
-// no ending of it (as the legacy path's recast of it told none); the
-// first cast tells none either.
-func (s *CastStatusTestSuite) TestASecondBladeWardStartsOverAndEndsNothing() {
+// TestASecondBladeWardOverlapsAndEndsNothing: the cleric casts Blade Ward
+// again (ward-2) over the ward her first cast gave (ward-1). Wards overlap:
+// she holds both, each under its own link, and the cast tells no ending
+// of the first; the first cast tells none either.
+func (s *CastStatusTestSuite) TestASecondBladeWardOverlapsAndEndsNothing() {
 	machine, err := NewAction(s.statusOnlyBladeWard())
 	s.Require().NoError(err)
 	first, err := s.scenes.resolveWith(machine, dice.NewRoller(), s.party(nil)...)
 	s.Require().NoError(err)
 	s.Empty(endedReasons(first))
 
-	machine, err = NewAction(s.statusOnlyBladeWard())
+	second := s.statusOnlyBladeWard()
+	second.ApplicationID = "ward-2"
+	machine, err = NewAction(second)
 	s.Require().NoError(err)
 	again, err := s.scenes.resolveWith(machine, dice.NewRoller(), s.party(first)...)
 	s.Require().NoError(err)
 	s.Equal(map[string][]string{courierClericID: {"blade_ward"}}, appliedIDs(s.castOf(again)), "the new ward is given")
-	s.Empty(endedReasons(again), "the ward it replaced started over and is no ending")
+	var wards []string
+	for _, d := range statusesOf(again, courierClericID) {
+		if d.ID == "blade_ward" {
+			wards = append(wards, d.Link)
+		}
+	}
+	s.ElementsMatch([]string{"ward-1", "ward-2"}, wards, "both wards are held, each under its own link")
+	s.Empty(endedReasons(again), "the first ward is not replaced: no ending")
 }
