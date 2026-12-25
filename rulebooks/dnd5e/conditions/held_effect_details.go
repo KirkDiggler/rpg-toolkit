@@ -5,6 +5,7 @@ package conditions
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -28,14 +29,20 @@ type ProjectHeldEffectsOutput struct {
 
 // ProjectHeldEffects captures available configured target outputs. It works on
 // loaded, unattached state as well as live state and retains end observations.
-// Unknown refs, mismatched holders, duplicate addresses and invalid parts refuse.
+// Unknown refs, mismatched holders, duplicate addresses and invalid parts
+// refuse; one address held twice by unlinked conditions given with
+// different things (the animated armor's two immunities) is not a
+// duplicate.
 // Fixed named conditions retain their by-reference assessment path.
 func ProjectHeldEffects(in *ProjectHeldEffectsInput) (*ProjectHeldEffectsOutput, error) {
 	if in == nil || strings.TrimSpace(in.HolderID) == "" {
 		return nil, fmt.Errorf("held-effect projection requires a holder")
 	}
 	out := &ProjectHeldEffectsOutput{Details: []contributions.HeldEffectDetail{}}
-	seen := map[dndevents.ConditionAddress]bool{}
+	// givings is what each condition at an address was given with, and
+	// linkedAt the addresses a linked condition holds.
+	givings := map[dndevents.ConditionAddress][]string{}
+	linkedAt := map[dndevents.ConditionAddress]bool{}
 	for _, condition := range in.Conditions {
 		if condition == nil || condition.Ref() == nil {
 			return nil, fmt.Errorf("held-effect projection received an unnamed condition")
@@ -44,10 +51,29 @@ func ProjectHeldEffects(in *ProjectHeldEffectsInput) (*ProjectHeldEffectsOutput,
 			return nil, err
 		}
 		address := ConditionAddressOf(in.HolderID, condition)
-		if address.MemberID != in.HolderID || seen[address] {
+		if address.MemberID != in.HolderID {
 			return nil, fmt.Errorf("held-effect projection has a foreign or duplicate address")
 		}
-		seen[address] = true
+		// One address may repeat for unlinked conditions given with
+		// different things (the animated armor's two immunities); a linked
+		// condition's address, or the same giving twice, may not.
+		_, isLinked := condition.(*LinkedCondition)
+		had := givings[address]
+		if len(had) > 0 && (isLinked || linkedAt[address]) {
+			return nil, fmt.Errorf("held-effect projection has a foreign or duplicate address")
+		}
+		given := ""
+		if !isLinked {
+			raw, err := condition.ToJSON()
+			if err != nil {
+				return nil, fmt.Errorf("held-effect projection: %w", err)
+			}
+			given = string(raw)
+			if slices.Contains(had, given) {
+				return nil, fmt.Errorf("held-effect projection has a foreign or duplicate address")
+			}
+		}
+		givings[address], linkedAt[address] = append(had, given), isLinked
 		linked, ok := condition.(*LinkedCondition)
 		if !ok {
 			continue

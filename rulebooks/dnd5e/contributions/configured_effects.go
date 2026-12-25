@@ -6,7 +6,6 @@ package contributions
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -49,7 +48,7 @@ func (f Frame) validateHeldEffects() error {
 		}
 		details[key] = true
 		held, known := f.HeldBy(detail.MemberID)
-		if !known || !slices.Contains(held, detail.Held) {
+		if !known || !HoldsAt(held, detail.Held) {
 			return fmt.Errorf("configured detail lacks its matching holding for %q", detail.MemberID)
 		}
 		if strings.TrimSpace(detail.ApplicationID) == "" || strings.TrimSpace(detail.DisplayName) == "" || strings.TrimSpace(detail.OriginID) == "" {

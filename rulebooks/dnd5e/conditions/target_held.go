@@ -51,7 +51,7 @@ func (r heldRule) AssessAction(in *contributions.AssessActionInput) (*contributi
 	if !known {
 		return assessed(contributions.Depends, "Depends on what the target holds"), nil
 	}
-	if !slices.Contains(held, r.held) {
+	if !contributions.HoldsAt(held, r.held) {
 		return assessed(contributions.DoesNotApply, "The target does not hold this effect"), nil
 	}
 	if !isAttackRoll(frame) {
