@@ -199,6 +199,10 @@ type MonsterTurnTestSuite struct {
 	sessions   *fakeSessions
 	encounters *fakeEncounters
 	characters *fakeCharacters
+
+	// onConditions hosts a test's own manager on conditions, for a test that
+	// is not yet live. Off by default.
+	onConditions bool
 }
 
 func TestMonsterTurnSuite(t *testing.T) {
