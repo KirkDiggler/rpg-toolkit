@@ -85,6 +85,26 @@ type courier struct {
 	places placeHolders
 }
 
+// OnStatuses says whether a call over sheets and game is on the statuses
+// path: a game is given and no participant's sheet holds a condition. Every
+// call must be (the others are refused, [ErrNoGame] and [ErrLegacyHeld]);
+// a host asks it ahead to know whether its call will be refused. It stays
+// exported until session stops calling it.
+func OnStatuses(game *status.Game, sheets []Participant) bool {
+	if game == nil {
+		return false
+	}
+	for _, p := range sheets {
+		if p.Character != nil && len(p.Character.Conditions) > 0 {
+			return false
+		}
+		if p.Monster != nil && len(p.Monster.Conditions) > 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // callOnStatuses is the one rule every door and entry reads: a call is
 // given its game, and no participant holds a condition blob. It reports
 // false only for a nil cast, which has nothing to load.
