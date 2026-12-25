@@ -4,9 +4,13 @@
 package session_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
+	"maps"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -24,16 +28,6 @@ import (
 // the run is a broken invariant. Session hands in what the run holds and
 // the courier refuses lazily, naming who is missing, when the call would end
 // the copy without its giver; session tells that refusal as ErrInvalidSession.
-
-// findingCopyEndedWithoutItsGiver: today the first-admission long rest ends a
-// linked copy whose giver was not handed in, leaving the giver concentrating
-// on a hold that reaches no one, and tells nobody. The courier's lazy
-// refusal naming the giver is owed, and it must be an error session can
-// tell apart from an unreadable sheet: ErrBadParticipant already means "this
-// sheet will not load" (TestAJoinPastAnUnloadableStatusRefusesAndWritesNothing
-// pins that as ErrBadCharacter), so a missing holder needs its own sentinel
-// for session to answer ErrInvalidSession.
-const findingCopyEndedWithoutItsGiver = "courier finding: a long rest ends a linked copy without its giver and refuses with no missing-holder error"
 
 // blessedFromOutside gives holder zed's Bless copy under link bless-1, and
 // gives zed the concentration that keeps it up: zed is outside the run.
@@ -88,8 +82,9 @@ func TestALaunchedMemberCarryingACopyFromOutsideTheRunIsRefused(t *testing.T) {
 		Session: "sess", DungeonKey: "given-site", Dungeon: &compiled, Party: []string{"alice"},
 	})
 
-	require.ErrorIs(t, err, session.ErrInvalidSession, findingCopyEndedWithoutItsGiver)
-	require.Contains(t, err.Error(), `"zed"`, "the giver outside the run is named")
+	require.ErrorIs(t, err, session.ErrInvalidSession, "a reach out of the run is the run's broken invariant")
+	require.NotErrorIs(t, err, session.ErrBadCharacter, "not an unreadable sheet")
+	require.Contains(t, err.Error(), "holders not handed in: zed", "the giver outside the run is named")
 	require.JSONEq(t, before, statusesOf(t, read, "alice", "zed"), "nothing is written")
 }
 
@@ -106,8 +101,81 @@ func (s *JoinLongRestTestSuite) TestAJoinerCarryingACopyFromOutsideTheRunIsRefus
 
 	_, err := s.mgr.Join(s.ctx, &session.JoinInput{Session: "sess", Member: "bob", Position: hexCell(2, 2)})
 
-	s.Require().ErrorIs(err, session.ErrInvalidSession, findingCopyEndedWithoutItsGiver)
-	s.Contains(err.Error(), `"zed"`, "the giver outside the run is named")
+	s.Require().ErrorIs(err, session.ErrInvalidSession, "a reach out of the run is the run's broken invariant")
+	s.NotErrorIs(err, session.ErrBadCharacter, "not an unreadable sheet")
+	s.Contains(err.Error(), "holders not handed in: zed", "the giver outside the run is named")
 	s.Zero(s.characters.saves, "no character is saved")
 	s.JSONEq(before, statusesOf(s.T(), read, "bob", "zed"), "nothing is written")
+}
+
+// reachDropLines is every "reach dropped" warning logged, decoded.
+func reachDropLines(t *testing.T, logged *bytes.Buffer) []map[string]any {
+	t.Helper()
+	var lines []map[string]any
+	for _, raw := range bytes.Split(bytes.TrimSpace(logged.Bytes()), []byte("\n")) {
+		if len(raw) == 0 {
+			continue
+		}
+		var line map[string]any
+		require.NoError(t, json.Unmarshal(raw, &line))
+		if line["msg"] == "reach dropped" {
+			lines = append(lines, line)
+		}
+	}
+	return lines
+}
+
+// TestAnEndPastASheetlessReachedMonsterDropsTheReachAndLogsIt: alice is
+// concentrating on a Bless whose reach names the ogre, seated in the run
+// but with no stat block the session holds (the roster row stays). End
+// departs every member; the departure passes the ogre over (no_sheet) and
+// names it to the courier, ends alice's concentration, and the courier lets
+// the reach to the ogre go. The host's log is told which reach dropped, and
+// the run closes.
+//
+// Only End reaches a door with a holder passed over today. A seated player
+// whose sheet is gone is refused when any write verb opens (every one
+// stages each seated player: TestReadsStillWorkWhenAMemberHasNoSheet), and
+// Exit refreshes sight, which asks the sheetless monster how far it sees
+// and refuses (ErrNoSheet) before the departure runs.
+func TestAnEndPastASheetlessReachedMonsterDropsTheReachAndLogsIt(t *testing.T) {
+	var logged bytes.Buffer
+	chars := newFakeCharacters(fighter("alice", 40))
+	sessions := newFakeSessions()
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: newFakeEncounters(), Characters: chars,
+		Logger: slog.New(slog.NewJSONHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug})),
+	})
+	require.NoError(t, err)
+	sc := hexWorld()
+	sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("ogre", refs.Monsters.Goblin().String(), 3, 2)}
+	launchScene(t, mgr, sc)
+
+	alice := chars.byID["alice"]
+	marks, err := status.AddReach(nil, status.OriginOfMember("ogre"))
+	require.NoError(t, err)
+	alice.Statuses = append(alice.Statuses,
+		status.Data{ID: status.ConcentratingID, Link: "bless-1", Marks: slices.Sorted(maps.Keys(marks)), With: map[string]any{
+			status.LinkHole: "bless-1", "ability": "con",
+			status.ConcentratingSpellRef: refs.Spells.Bless().String(), status.ConcentratingSpellName: "Bless",
+		}},
+		status.Data{ID: status.SpellLastingID, Link: "bless-1", With: map[string]any{status.LinkHole: "bless-1", "turn_ends": 10}},
+	)
+	sessions.byID["sess"].NPCs = nil // the stat block goes; the roster row stays
+	logged.Reset()
+
+	_, err = mgr.End(context.Background(), &session.EndInput{Session: "sess", Ending: "withdrawn"})
+	require.NoError(t, err, "a reach through a passed-over holder is let go of, not a refusal of the close")
+
+	for _, held := range chars.byID["alice"].Statuses {
+		require.NotEqual(t, status.ConcentratingID, held.ID, "the run's close ended alice's concentration")
+	}
+	drops := reachDropLines(t, &logged)
+	require.Len(t, drops, 1, "the dropped reach is told to the host's log: %s", logged.String())
+	require.Equal(t, "depart", drops[0]["seam"])
+	require.Equal(t, "ogre", drops[0]["holder"])
+	require.Equal(t, "alice", drops[0]["giver"])
+	require.Equal(t, "bless-1", drops[0]["link"])
+	require.Equal(t, "no_sheet", drops[0]["reason"])
 }

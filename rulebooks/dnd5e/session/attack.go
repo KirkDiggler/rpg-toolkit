@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
@@ -497,6 +498,22 @@ func translateAttack(err error) error {
 	return translateResolution(err)
 }
 
+// holderNotHandedIn is err as [ErrInvalidSession] naming the holders it
+// misses, when err is the courier's refusal of an ending that must reach a
+// holder the call did not hand in ([resolution.ErrHolderNotHandedIn]); nil
+// otherwise. Every door hands the whole roster, and a door that passes a
+// bad sheet over names it, so a holder missing here is one the run does not
+// hold, or one a door that refuses bad sheets could not load: the run's
+// invariant broke, not the request. The courier's account (the status, its
+// link and its giver) rides as text (S2).
+func holderNotHandedIn(err error) error {
+	var missing *resolution.HolderNotHandedInError
+	if !errors.As(err, &missing) {
+		return nil
+	}
+	return fmt.Errorf("%w: holders not handed in: %s: %v", ErrInvalidSession, strings.Join(missing.Missing, ", "), err)
+}
+
 // translateResolution maps the resolution module's sentinels onto this
 // package's own.
 //
@@ -521,6 +538,9 @@ func translateAttack(err error) error {
 // mechanical: sentinels_test.go drives the refusals a caller can produce, and
 // translate_internal_test.go covers every arm below.
 func translateResolution(err error) error {
+	if invalid := holderNotHandedIn(err); invalid != nil {
+		return invalid
+	}
 	// A SHEET THIS PACKAGE COULD NOT READ IS THE CAUSE, whatever resolution
 	// was doing when it asked. The sheet seam (sheets.go) is consulted from
 	// inside a resolution — a cost's witnesses ask every member's sight — and

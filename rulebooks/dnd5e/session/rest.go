@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Rest (rpg-project#542, "Rest", R5, R13).
@@ -409,11 +410,26 @@ func (m *Manager) othersOf(
 	ctx context.Context, scope *writeScope, sheets sheetStore, pending *pendingSheets, rester string,
 	skipMissing bool,
 ) ([]resolution.Participant, error) {
+	others, _, err := m.othersPassing(ctx, scope, sheets, pending, rester, skipMissing)
+	return others, err
+}
+
+// othersPassing is [Manager.othersOf] with who it passed over, each with
+// why ([resolution.NotHandedInNoSheet]): a player whose sheet is absent
+// (skipMissing only) and a monster seated with no stat block. A door that
+// tolerates a bad sheet names them to the courier through [reachOf]; every
+// other door drops them, and the courier refuses an ending that must reach
+// one.
+func (m *Manager) othersPassing(
+	ctx context.Context, scope *writeScope, sheets sheetStore, pending *pendingSheets, rester string,
+	skipMissing bool,
+) ([]resolution.Participant, map[status.Origin]resolution.NotHandedInReason, error) {
 	roster, err := scope.enc.Members()
 	if err != nil {
-		return nil, translate(err)
+		return nil, nil, translate(err)
 	}
 	var others []resolution.Participant
+	passed := map[status.Origin]resolution.NotHandedInReason{}
 	for _, member := range roster {
 		id := string(member.ID)
 		if id == rester {
@@ -423,19 +439,22 @@ func (m *Manager) othersOf(
 		case encounter.KindPlayer:
 			data, err := pending.load(ctx, sheets, "participant", id)
 			if skipMissing && errors.Is(err, ErrNoCharacter) {
+				passed[status.OriginOfMember(id)] = resolution.NotHandedInNoSheet
 				continue
 			}
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			others = append(others, resolution.Participant{Character: data})
 		case encounter.KindMonster:
 			if sheet, found := npcSheet(scope.data, id); found {
 				others = append(others, resolution.Participant{Monster: sheet})
+			} else {
+				passed[status.OriginOfMember(id)] = resolution.NotHandedInNoSheet
 			}
 		}
 	}
-	return others, nil
+	return others, passed, nil
 }
 
 // closeBrokenAreas closes the sight areas a rester's broken concentration
@@ -466,6 +485,9 @@ func closeBrokenAreas(scope *writeScope, results []restResult) error {
 // the run broke). A sheet resolution could not attach is ErrBadCharacter.
 // Nothing else is guessed at.
 func translateRest(member string, err error) error {
+	if invalid := holderNotHandedIn(err); invalid != nil {
+		return fmt.Errorf("rester %q: %w", member, invalid)
+	}
 	if errors.Is(err, resolution.ErrBadParticipant) || errors.Is(err, resolution.ErrNoRoller) {
 		return fmt.Errorf("rester %q: %w: %v", member, ErrInvalidSession, err)
 	}

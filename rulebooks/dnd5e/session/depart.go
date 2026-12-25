@@ -104,7 +104,7 @@ func (m *Manager) depart(ctx context.Context, scope *writeScope, leavers []strin
 		if err != nil {
 			return nil, err
 		}
-		others, err := m.othersOf(ctx, scope, sheets, pending, leaver, true)
+		others, passed, err := m.othersPassing(ctx, scope, sheets, pending, leaver, true)
 		if err != nil {
 			return nil, err
 		}
@@ -112,11 +112,16 @@ func (m *Manager) depart(ctx context.Context, scope *writeScope, leavers []strin
 		if err != nil {
 			return nil, err
 		}
+		// WHO EXIT AND END PASSED OVER is named to the courier ([reachOf]): a
+		// reach through one of them is let go of and told to the host's log,
+		// never silently ([Manager.logReachDropped]).
+		places := placesOf(scope.data)
 		left, err := resolution.Depart(ctx, &resolution.DepartInput{Character: record, Others: others, Game: game,
-			Places: placesOf(scope.data)})
+			Places: places, NotHandedIn: reachOf(holdersOf(record, others, places), passed)})
 		if err != nil {
 			return nil, translateDepart(leaver, err)
 		}
+		m.logReachDropped("depart", left.ReachDropped)
 		if left == nil || left.Character == nil {
 			return nil, fmt.Errorf("leaver %q: depart returned no character data: %w", leaver, ErrBadCharacter)
 		}
@@ -207,6 +212,9 @@ func (d *departure) members() []string {
 // hold whose caster the run does not hold is the run's fault
 // (ErrInvalidSession); a sheet resolution cannot attach is ErrBadCharacter.
 func translateDepart(leaver string, err error) error {
+	if invalid := holderNotHandedIn(err); invalid != nil {
+		return fmt.Errorf("leaver %q: %w", leaver, invalid)
+	}
 	if errors.Is(err, resolution.ErrBadParticipant) {
 		return fmt.Errorf("leaver %q: %w: %v", leaver, ErrInvalidSession, err)
 	}

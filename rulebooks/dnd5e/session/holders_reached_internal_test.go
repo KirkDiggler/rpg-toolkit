@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -47,16 +48,16 @@ var (
 // bob's sheet is absent, so bob is listed once as no_sheet.
 func (s *ReachOfSuite) TestAPassedOverGiverIsListedWithItsReason() {
 	got := reachOf([]heldBy{{holder: alice, held: []status.Data{blessCopy("bless-1", "bob"), blessCopy("bless-2", "bob")}}},
-		map[status.Origin]string{bob: reasonNoSheet})
-	s.Equal([]notHandedIn{{holder: bob, reason: reasonNoSheet}}, got)
+		map[status.Origin]resolution.NotHandedInReason{bob: resolution.NotHandedInNoSheet})
+	s.Equal([]resolution.HolderNotHandedIn{{ID: "bob", Reason: resolution.NotHandedInNoSheet}}, got)
 }
 
 // TestAPassedOverReachedHolderIsListed: bob concentrates on a bless that
 // reached alice and the fog place; alice will not load.
 func (s *ReachOfSuite) TestAPassedOverReachedHolderIsListed() {
 	got := reachOf([]heldBy{{holder: bob, held: []status.Data{s.concentrating("bless-1", alice, fog)}}},
-		map[status.Origin]string{alice: reasonUnreadable})
-	s.Equal([]notHandedIn{{holder: alice, reason: reasonUnreadable}}, got)
+		map[status.Origin]resolution.NotHandedInReason{alice: resolution.NotHandedInUnreadable})
+	s.Equal([]resolution.HolderNotHandedIn{{ID: "alice", Reason: resolution.NotHandedInUnreadable}}, got)
 }
 
 // TestAHandedOrOffRosterHolderIsNotListed: a named holder that was handed
@@ -67,7 +68,7 @@ func (s *ReachOfSuite) TestAHandedOrOffRosterHolderIsNotListed() {
 		{holder: alice, held: []status.Data{blessCopy("bless-1", "bob"), blessCopy("bless-9", zed.ID)}},
 		{holder: bob, held: []status.Data{s.concentrating("bless-1", alice)}},
 	}
-	s.Empty(reachOf(handed, map[status.Origin]string{status.OriginOfMember("carol"): reasonNoSheet}),
+	s.Empty(reachOf(handed, map[status.Origin]resolution.NotHandedInReason{status.OriginOfMember("carol"): resolution.NotHandedInNoSheet}),
 		"carol was passed over but nobody names her")
 	s.Empty(reachOf(handed, nil))
 }

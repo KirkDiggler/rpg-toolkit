@@ -11,6 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // announcerSeam is this package's real encounter.Announcer, bound to the live
@@ -63,7 +64,7 @@ func (a announcerSeam) Announce(
 		return fmt.Errorf("announce: %w", translate(err))
 	}
 
-	cast, err := a.boundaryCast(ctx, roster)
+	cast, passed, err := a.boundaryCastPassing(ctx, roster)
 	if err != nil {
 		return fmt.Errorf("announce: %w", err)
 	}
@@ -112,14 +113,19 @@ func (a announcerSeam) Announce(
 	// THE VERB'S OWN ENCOUNTER, lent: resolution reads it rather than
 	// loading a second one from its data (rpg-project#753, T12).
 	lent := enc
+	// WHO THE BOUNDARY PASSED OVER is named to the courier ([reachOf]): a
+	// reach through one is let go of and told to the host's log, never a
+	// refusal of time passing.
 	out, err := a.m.resolve(ctx, a.scope, resolutionAsk{
 		Live:         lent,
 		Participants: cast,
 		Machine:      machine,
+		NotHandedIn:  reachOf(holdersOf(nil, cast, placesOf(a.scope.data)), passed),
 	})
 	if err != nil {
 		return fmt.Errorf("announce: %w", translateResolution(err))
 	}
+	a.m.logReachDropped("boundary", out.ReachDropped)
 
 	// Landed on the encounter that crossed the boundary, which is mid-verb: no
 	// adopt and no commit. A boundary has no causing unit, so whatever
@@ -278,6 +284,19 @@ func boundaryConcentration(crossed []encounter.Boundary, told concentration) []c
 func (a announcerSeam) boundaryCast(
 	ctx context.Context, roster []encounter.Member,
 ) ([]resolution.Participant, error) {
+	cast, _, err := a.boundaryCastPassing(ctx, roster)
+	return cast, err
+}
+
+// boundaryCastPassing is [announcerSeam.boundaryCast] with who it passed
+// over, each with why ([resolution.NotHandedInNoSheet]): a character whose
+// sheet is absent and a monster seated with no stat block. The boundary
+// names them to the courier ([reachOf]) so a reach through one is let go
+// of and told, never a refusal of the boundary.
+func (a announcerSeam) boundaryCastPassing(
+	ctx context.Context, roster []encounter.Member,
+) ([]resolution.Participant, map[status.Origin]resolution.NotHandedInReason, error) {
+	passed := map[status.Origin]resolution.NotHandedInReason{}
 	npcs := map[string]*monster.Data{}
 	for i := range a.scope.data.NPCs {
 		npcs[a.scope.data.NPCs[i].ID] = &a.scope.data.NPCs[i]
@@ -289,7 +308,10 @@ func (a announcerSeam) boundaryCast(
 		if member.Kind == encounter.MemberKind(KindMonster) {
 			sheet, ok := npcs[id]
 			if !ok {
-				continue // content with no stored sheet contributes nothing
+				// Content with no stored sheet contributes nothing, and is
+				// named as passed over.
+				passed[status.OriginOfMember(id)] = resolution.NotHandedInNoSheet
+				continue
 			}
 			cast = append(cast, resolution.Participant{Monster: sheet})
 			continue
@@ -302,11 +324,12 @@ func (a announcerSeam) boundaryCast(
 		data, err := a.m.sheetsFor(nil).load(ctx, "participant", id)
 		if err != nil {
 			if errors.Is(err, ErrNoCharacter) {
+				passed[status.OriginOfMember(id)] = resolution.NotHandedInNoSheet
 				continue
 			}
-			return nil, err
+			return nil, nil, err
 		}
 		cast = append(cast, resolution.Participant{Character: data})
 	}
-	return cast, nil
+	return cast, passed, nil
 }

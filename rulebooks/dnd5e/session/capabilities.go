@@ -106,6 +106,10 @@ type resolutionAsk struct {
 	Machine      resolution.Machine
 	// Cost is nil for a free action, which is the common case.
 	Cost *resolution.Cost
+	// NotHandedIn are the holders the door affirms it cannot hand in
+	// ([resolution.Input.NotHandedIn], from [reachOf]); nil at every door
+	// that refuses a bad sheet rather than passing it over.
+	NotHandedIn []resolution.HolderNotHandedIn
 }
 
 // gameInput is [Manager.resolutionInput] carrying the verb's game of
@@ -168,6 +172,7 @@ func (m *Manager) resolutionInput(ctx context.Context, scope *writeScope, ask re
 		// the process default behind an injected one (rpg-project#879 S5).
 		Sites: m.sites,
 		// Every standing place, as every sheet (rpg-project#1932).
-		Places: placesOf(scope.data),
+		Places:      placesOf(scope.data),
+		NotHandedIn: ask.NotHandedIn,
 	}
 }
