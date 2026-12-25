@@ -129,6 +129,8 @@ type StabilizationDetail struct {
 // Stabilized requires Target, Ref, Name and Stabilization; it refuses roll,
 // healing, condition and movement fields. Every other kind refuses Stabilization.
 // Detail is optional on condition-applied and refused on every other kind.
+// Giver and Given are optional on condition-applied and condition-removed
+// and refused on every other kind.
 //
 // Numeric values are rulebook facts. Encounter validates the calculation's
 // internal arithmetic and its pairing with Requested, and never checks or
@@ -174,6 +176,24 @@ type ActivationResult struct {
 	// ResultConditionApplied, forbidden on every other kind. It is free text
 	// the rulebook wrote, carried unread; empty writes no key.
 	Detail string
+
+	// Giver is who gave the condition a condition result names, beside its
+	// Address: the address's source is the record a telling names (a
+	// status's link, "cast:<act>/application/0"), so who did it travels on
+	// its own and no reader parses a link. Optional on
+	// ResultConditionApplied and ResultConditionRemoved, forbidden on every
+	// other kind; carried unread, and empty writes no key.
+	Giver string
+
+	// Given is what the condition a condition result names was given with,
+	// as a sighting row carries it ([SeenCondition.Given]): beside the
+	// address, not in it, for the reason given there. It tells apart two
+	// copies one member holds at one address (the animated armor's poison
+	// and psychic immunity, no source; one link giving one status twice), so
+	// a removal says which copy ended. Optional on ResultConditionApplied and
+	// ResultConditionRemoved, forbidden on every other kind; opaque here, and
+	// empty writes no key.
+	Given string
 
 	Description string
 	Reason      string
@@ -288,6 +308,8 @@ type conditionAppliedPayload struct {
 	Name     string               `json:"name"`
 	SourceID string               `json:"source_id,omitempty"`
 	Detail   string               `json:"detail,omitempty"`
+	Giver    string               `json:"giver,omitempty"`
+	Given    string               `json:"given,omitempty"`
 }
 
 type conditionRemovedPayload struct {
@@ -297,6 +319,8 @@ type conditionRemovedPayload struct {
 	Name     string               `json:"name"`
 	SourceID string               `json:"source_id,omitempty"`
 	Reason   string               `json:"reason"`
+	Giver    string               `json:"giver,omitempty"`
+	Given    string               `json:"given,omitempty"`
 }
 
 type movedPayload struct {
@@ -596,6 +620,12 @@ func (e *Encounter) prepareActivationResult(
 	if result.Kind != ResultConditionApplied && result.Kind != ResultConditionRemoved && result.Address != nil {
 		return nil, forbiddenActivationResultField(verb, index, result.Kind, "condition address")
 	}
+	if result.Kind != ResultConditionApplied && result.Kind != ResultConditionRemoved && result.Giver != "" {
+		return nil, forbiddenActivationResultField(verb, index, result.Kind, "giver")
+	}
+	if result.Kind != ResultConditionApplied && result.Kind != ResultConditionRemoved && result.Given != "" {
+		return nil, forbiddenActivationResultField(verb, index, result.Kind, "given")
+	}
 	// THE SAME GUARD POINTED THE OTHER WAY, and it is the half that is easy to
 	// forget. Every kind but Moved refuses the move facts, stated once here so
 	// a kind added later cannot quietly start accepting one — and so a damage
@@ -698,7 +728,7 @@ func (e *Encounter) prepareActivationResult(
 		return conditionAppliedPayload{
 			Kind: result.Kind, Target: result.Address.MemberID,
 			Ref: result.Address.ConditionRef, Name: result.Name, SourceID: result.Address.SourceID,
-			Detail: result.Detail,
+			Detail: result.Detail, Giver: result.Giver, Given: result.Given,
 		}, nil
 
 	case ResultConditionRemoved:
@@ -718,6 +748,7 @@ func (e *Encounter) prepareActivationResult(
 			Kind: result.Kind, Target: result.Address.MemberID,
 			Ref: result.Address.ConditionRef, Name: result.Name,
 			SourceID: result.Address.SourceID, Reason: result.Reason,
+			Giver: result.Giver, Given: result.Given,
 		}, nil
 
 	case ResultMoved:

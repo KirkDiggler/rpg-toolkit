@@ -681,7 +681,7 @@ func (s *RecordActivationSuite) TestRecordActivationClosedShapes() {
 	s.Equal([]string{
 		"Kind", "Target", "Address", "Ref", "Name", "Stabilization",
 		"Amount", "Requested", "Before", "After", "Calculation",
-		"DamageType", "Detail", "Description", "Reason",
+		"DamageType", "Detail", "Giver", "Given", "Description", "Reason",
 		"Moved", "StoppedBy",
 	}, structFieldNames(encounter.ActivationResult{}))
 	s.Equal([]string{
