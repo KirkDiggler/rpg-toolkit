@@ -311,9 +311,11 @@ type CastEffect struct {
 	WithByOption map[string]map[string]any `json:"with_by_option,omitempty"`
 }
 
-// maintained is whether the cast is held after it lands: it gives its caster
-// concentrating or spell_lasting under its link.
-func (p CastProfile) maintained() bool {
+// Maintained is whether the cast is held after it lands: it gives its caster
+// concentrating ([CastProfile.Concentrating]) or spell_lasting
+// ([CastProfile.Lasting]) under its link, so a casting of it needs an
+// application identity to link them by.
+func (p CastProfile) Maintained() bool {
 	return p.Concentrating != nil || p.Lasting != nil
 }
 
@@ -387,7 +389,7 @@ func (p CastProfile) Validate() error {
 	}
 
 	if p.Attack != nil {
-		if p.Attack.Category != AttackCategorySpell || p.Save != nil || p.Healing != nil || p.Stabilize || len(p.Damage) > 0 || len(p.DamageIfInjured) > 0 || len(p.Effects) > 0 || p.maintained() || p.Area != nil || len(p.HealingExcludes) > 0 {
+		if p.Attack.Category != AttackCategorySpell || p.Save != nil || p.Healing != nil || p.Stabilize || len(p.Damage) > 0 || len(p.DamageIfInjured) > 0 || len(p.Effects) > 0 || p.Maintained() || p.Area != nil || len(p.HealingExcludes) > 0 {
 			return fmt.Errorf("spell attack cast must carry only its attack and optional on-hit movement")
 		}
 		if p.MinTargets != 1 || p.MaxTargets != 1 || (p.Target != CastTargetOneCreature && p.Target != CastTargetTouch) {
@@ -450,7 +452,7 @@ func (p CastProfile) Validate() error {
 	}
 	if p.Stabilize {
 		if p.Target != CastTargetTouch || p.Save != nil || p.Healing != nil ||
-			len(p.Damage) > 0 || len(p.Effects) > 0 || p.maintained() || p.Move != nil {
+			len(p.Damage) > 0 || len(p.Effects) > 0 || p.Maintained() || p.Move != nil {
 			return fmt.Errorf("stabilization requires an unopposed touch cast without other effects or concentration")
 		}
 	}
