@@ -6,7 +6,6 @@ package resolution
 import (
 	"context"
 
-	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -38,15 +37,16 @@ func loadCharacterIn(ctx context.Context, data *character.Data, game *status.Gam
 	return ch, nil
 }
 
-// loadCharacterLenientIn is [character.LoadFromDataWithRoller] of data onto
-// bus (what will not load is dropped, not refused), reading its statuses
-// in game.
+// loadCharacterLenientIn is [character.LoadFromData] of data onto bus (what
+// will not load is dropped, not refused), reading its statuses in game. No
+// roller: what a creature does is its statuses, and the courier throws
+// their dice.
 //
-// Errors: character.LoadFromDataWithRoller's.
+// Errors: character.LoadFromData's.
 func loadCharacterLenientIn(
-	ctx context.Context, data *character.Data, bus events.EventBus, roller dice.Roller, game *status.Game,
+	ctx context.Context, data *character.Data, bus events.EventBus, game *status.Game,
 ) (*character.Character, error) {
-	ch, err := character.LoadFromDataWithRoller(ctx, data, bus, roller)
+	ch, err := character.LoadFromData(ctx, data, bus)
 	if err != nil {
 		return nil, err
 	}

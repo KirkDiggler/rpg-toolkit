@@ -21,7 +21,7 @@ import (
 // sheetLoads are the loads of a sheet from data that only sheet_load.go
 // may call, by package and function.
 var sheetLoads = map[string][]string{
-	"character":     {"Load", "LoadFromData", "LoadFromDataWithRoller"},
+	"character":     {"Load", "LoadFromData"},
 	"monster":       {"Load", "LoadFromData"},
 	"monstertraits": {"LoadMonster"},
 }

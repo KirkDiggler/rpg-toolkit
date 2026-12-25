@@ -25,16 +25,12 @@ import (
 // the action world, with the wolf's own opportunity attack attached for real.
 func heroStepsPastWolf(
 	t *testing.T, hero *character.Data, wolf *monster.Data, machine Machine,
-	listen ...func(context.Context, events.EventBus),
 ) (*Output, error) {
 	t.Helper()
 	if len(twinHeld(wolf.Statuses, "opportunity_attack")) == 0 {
 		wolf.Statuses = append(wolf.Statuses, status.FreeReactions()...)
 	}
 	bus := events.NewEventBus()
-	for _, l := range listen {
-		l(context.Background(), bus)
-	}
 	return resolveOn(context.Background(), &Input{Game: rulebookGame(),
 		World:        actionWorld(t, 2),
 		Participants: []Participant{{Monster: wolf}, {Character: hero}},
@@ -92,16 +88,14 @@ func TestAMonstersOpportunityAttackSpendsItsReactionAtTheDoor(t *testing.T) {
 }
 
 // TestADrivenReactorWhoCannotPayDoesNotReact: a monster whose reaction was
-// spent between its trigger and its swing is passed over rather than vetoing
-// the step. Nothing rolls, nothing is told, and the step settles. The trigger
-// is stood in for, because the real condition does not offer a spent reactor
-// a swing at all.
+// spent before the step is passed over rather than vetoing it: its
+// opportunity attack status offers nothing it cannot pay. Nothing rolls,
+// nothing is told, and the step settles.
 func TestADrivenReactorWhoCannotPayDoesNotReact(t *testing.T) {
 	cast, wolf := monsterCast(t)
 	require.NoError(t, payAtTheDoor(context.Background(), reactionCost(wolfID, ""), cast))
 	roller := &actionRoller{}
-	out, err := heroStepsPastWolf(t, actionHero(), wolf.ToData(), heroStep(t, &everyoneSwings{}, roller),
-		triggerFrom(wolfID, heroID))
+	out, err := heroStepsPastWolf(t, actionHero(), wolf.ToData(), heroStep(t, &everyoneSwings{}, roller))
 	require.NoError(t, err, "an unpayable driven reactor is a reaction that did not happen")
 	moved := out.Outcome.(MovementOutcome)
 	require.Empty(t, moved.Reactions)

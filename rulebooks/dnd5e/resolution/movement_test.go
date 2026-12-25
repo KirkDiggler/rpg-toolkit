@@ -9,14 +9,11 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core/chain"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -192,30 +189,6 @@ func (s *MovementTestSuite) TestAnOpportunityOfferCarriesItsProse() {
 	for _, asked := range moved.Asked {
 		s.Require().Equal(PauseOpportunity, asked.Kind)
 		s.Equal(detail, asked.Ask.Offer.Description)
-	}
-}
-
-// triggerFrom publishes a reaction trigger during the fold, which is exactly
-// what OpportunityAttackCondition does when its predicate matches. It stands
-// in for the condition where a scene needs a trigger from a member who is in
-// no fight (no economy, so the real condition stays silent): the tests that
-// decide whether to swing and never bill.
-func triggerFrom(reactor, mover string) func(context.Context, events.EventBus) {
-	return func(ctx context.Context, bus events.EventBus) {
-		_, _ = dnd5eEvents.MovementChain.On(bus).SubscribeWithChain(ctx,
-			func(inner context.Context, e *dnd5eEvents.MovementChainEvent,
-				c chain.Chain[*dnd5eEvents.MovementChainEvent],
-			) (chain.Chain[*dnd5eEvents.MovementChainEvent], error) {
-				err := dnd5eEvents.ReactionTriggerTopic.On(bus).Publish(inner,
-					dnd5eEvents.ReactionTriggerEvent{
-						ReactorID:    reactor,
-						ConditionRef: refs.Conditions.OpportunityAttack().String(),
-						TriggerKind:  dnd5eEvents.TriggerKindMovementOA,
-						SourceEntity: mover,
-						Payload:      *e,
-					})
-				return c, err
-			})
 	}
 }
 

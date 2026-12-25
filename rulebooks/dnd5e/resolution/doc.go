@@ -111,7 +111,7 @@
 // attaches only the sheet's own keeper to the bus this package made. What a
 // creature does is its statuses, carried by the courier: no persisted
 // condition or monster trait is put on the bus (the lenient character
-// inspection alone still loads through character.LoadFromDataWithRoller).
+// inspection alone still loads through character.LoadFromData).
 // The entity's own machinery — the handlers a character keeps for itself, the
 // two a monster does, the recoverable resources — is a sheet-keeper attachable,
 // so it appears in the registration list under the participant that made it

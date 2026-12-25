@@ -809,7 +809,7 @@ func attachAllLocal(ctx context.Context, surf *surface, in *attachAllInput) (*Pa
 
 		switch {
 		case p.Character != nil:
-			ch, err := attachCharacter(ctx, view, p.Character, in.Roller, in.DropUnreadable, in.Game)
+			ch, err := attachCharacter(ctx, view, p.Character, in.DropUnreadable, in.Game)
 			if err != nil {
 				if in.Refusals == nil {
 					return nil, fmt.Errorf("resolution: attach character %q: %w", id, err)
@@ -850,9 +850,7 @@ func attachAllLocal(ctx context.Context, surf *surface, in *attachAllInput) (*Pa
 }
 
 // attachCharacter loads a sheet and puts it on this participant's view of the
-// bus — two calls, and the split between them is the point. The supplied roller
-// reconstitutes runtime dice dependencies for any Character condition that
-// accepts one; resolution neither chooses those conditions nor switches on refs.
+// bus — two calls, and the split between them is the point.
 //
 // character.Load is data → sheet: no bus, no subscriptions, nothing applied.
 // Only the sheet's own keeper is attached: what a creature does is its
@@ -866,16 +864,15 @@ func attachAllLocal(ctx context.Context, surf *surface, in *attachAllInput) (*Pa
 // it hands back sheets to be persisted, so an effect quietly dropped on the way
 // in is an effect deleted on the way out (rpg-toolkit#948).
 func attachCharacter(
-	ctx context.Context, view *surface, data *character.Data, roller dice.Roller, dropUnreadable bool, game *status.Game,
+	ctx context.Context, view *surface, data *character.Data, dropUnreadable bool, game *status.Game,
 ) (*character.Character, error) {
-	// The lenient half is character.LoadFromDataWithRoller, which is the same
-	// two calls with the other policy — loadSheet then AttachWithRoller, onto
-	// this same view, so attribution and runtime dice binding are made here
-	// either way. It is called rather than reimplemented: the two halves of one
-	// loader must not disagree about what a failure means, and there is exactly
-	// one place that decides.
+	// The lenient half is character.LoadFromData, the same load with the
+	// other policy, onto this same view, so attribution is made here either
+	// way. It is called rather than reimplemented: the two halves of one
+	// loader must not disagree about what a failure means, and there is
+	// exactly one place that decides.
 	if dropUnreadable {
-		return loadCharacterLenientIn(ctx, data, view, roller, game)
+		return loadCharacterLenientIn(ctx, data, view, game)
 	}
 
 	ch, err := loadCharacterIn(ctx, data, game)
