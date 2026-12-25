@@ -271,6 +271,7 @@ func (c *courier) fireAt(ctx context.Context, at courierEvent, only int) (hearin
 	if err != nil {
 		return hearing{}, err
 	}
+	steps = offersLast(steps)
 	c.held[at.Holder] = unmarkHeld(after)
 	goneFrom := len(c.gone)
 	c.recordGone(at.Holder, held, gone)
@@ -283,6 +284,36 @@ func (c *courier) fireAt(ctx context.Context, at courierEvent, only int) (hearin
 		return hearing{}, err
 	}
 	return hearing{Answers: joined, Steps: steps}, nil
+}
+
+// offersLast is steps with every status that offers moved behind those
+// that do not, each status's steps kept whole and in its author's order
+// (a roll an author put after its offer still waits behind the offer).
+// What a hearing does on its own (a concentration save the hurt asks, a
+// giving, an ending) settles before anyone is asked to spend on it: an
+// offer that stops the call to ask then stops it after those, so they are
+// told at the pause, whatever order the holder's statuses were given in.
+func offersLast(steps []sourced) []sourced {
+	type whose struct{ holder, status, link string }
+	offering := map[whose]bool{}
+	for _, s := range steps {
+		if _, offer := s.Do.(status.Offer); offer {
+			offering[whose{s.Holder, s.Status, s.Link}] = true
+		}
+	}
+	if len(offering) == 0 {
+		return steps
+	}
+	out := make([]sourced, 0, len(steps))
+	var later []sourced
+	for _, s := range steps {
+		if offering[whose{s.Holder, s.Status, s.Link}] {
+			later = append(later, s)
+			continue
+		}
+		out = append(out, s)
+	}
+	return append(out, later...)
 }
 
 // numbered is at's event with the holder's own numbers beneath its own.
