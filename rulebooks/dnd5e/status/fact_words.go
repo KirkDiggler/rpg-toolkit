@@ -4,22 +4,27 @@
 package status
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 )
 
 // FactWords is what a player is told about one fact when an effect turns on
-// it: Unknown when the event did not carry the fact (the effect Depends),
-// and, when the fact refused the effect, Is the words for the value the
-// event had, or Other for any value Is does not name ("{got}" in it stands
-// for that value). The words speak to the holder ("you"); Theirs is the
-// same words for anyone else reading the holder's row, "{holder}" naming
-// it, and is nil when the words never say you.
+// it: Unknown when the event did not carry the fact (the effect Depends);
+// Is the words for the value the event had, whether the fact refused the
+// effect or met it; Other, when the fact refused the effect, for any value
+// Is does not name; and Met, when the fact met it, for any value Is does
+// not name, empty when such a value says nothing worth telling ("{got}" in
+// Other and Met stands for that value). The words speak to the holder
+// ("you"); Theirs is the same words for anyone else reading the holder's
+// row, "{holder}" naming it, and is nil when the words never say you.
 type FactWords struct {
 	Unknown string
 	Is      map[effects.Value]string
 	Other   string
+	Met     string
 	Theirs  *FactWords
 }
 
@@ -50,7 +55,7 @@ var factWords = map[effects.Facet]FactWords{
 		One: "The weapon is held in one hand", Two: "The weapon is held in two hands"}},
 	FacetOtherHand: {Unknown: "Depends on what the other hand holds", Is: map[effects.Value]string{
 		Empty: "The other hand is empty", Shield: "The other hand holds a shield", Weapon: "The other hand holds a weapon"}},
-	FacetType:   {Unknown: "Depends on the type of damage", Other: "It is {got} damage"},
+	FacetType:   {Unknown: "Depends on the type of damage", Other: "It is {got} damage", Met: "It is {got} damage"},
 	FacetWeapon: yesNoWords("Depends on whether it is made with a weapon", "It is made with a weapon", "It is not made with a weapon"),
 	FacetMode: {Unknown: "Depends on whether the attack has advantage", Is: map[effects.Value]string{
 		ModeAdvantage: "The attack has advantage", ModeDisadvantage: "The attack has disadvantage", ModeNormal: "The attack has neither advantage nor disadvantage"}},
@@ -182,17 +187,25 @@ func WhyNoLongerKnown(title, holder string) string {
 	return strings.ReplaceAll(voiced(noLongerKnownWords, holder).Unknown, "{title}", title)
 }
 
-// WhyInWords is why a did not apply, in a player's words, spoken to the
-// holder when holder is empty and naming the holder (its name, as a
-// player is shown it) otherwise: the fact it turned on ([effects.Answer]
+// WhyInWords is why a applied or did not, in a player's words, spoken to
+// the holder when holder is empty and naming the holder (its name, as a
+// player is shown it) otherwise.
+//
+// When a applies it is what the alternative that matched met
+// ([effects.Answer] Met), each fact through its [FactWords] (Is, or Met
+// for a value Is does not name; a resource of the status's own, how much
+// is left), in facet order and joined by "; "; a fact whose words say
+// nothing of the value is left out, and an effect with no when has none.
+//
+// When a does not apply it is the fact it turned on ([effects.Answer]
 // Facet and Got) through its [FactWords], or, for one of the status's own
 // resources, how much of it is left, or the cause no fact decided
-// ([effects.Answer] Because). It is empty when a applies, and a.Why (the
-// leaf's own text) when neither a fact nor a cause decided it, or when the
-// event had a value of an author's that the fact's words do not name.
+// ([effects.Answer] Because); and a.Why (the leaf's own text) when neither
+// a fact nor a cause decided it, or when the event had a value of an
+// author's that the fact's words do not name.
 func WhyInWords(a Answer, holder string) string {
 	if a.State == effects.Applies {
-		return ""
+		return metInWords(a.Met, holder)
 	}
 	if a.Facet == "" {
 		words, known := causeWords[a.Because]
@@ -218,6 +231,28 @@ func WhyInWords(a Answer, holder string) string {
 	return a.Why
 }
 
+// metInWords is what met holds in words, spoken as [WhyInWords]: each
+// facet in order, through its words' Is or Met, joined by "; ".
+func metInWords(met effects.Facts, holder string) string {
+	var said []string
+	for _, f := range slices.Sorted(maps.Keys(met)) {
+		words, known := factWords[f]
+		if !known {
+			words = poolWords(f)
+		}
+		words = voiced(words, holder)
+		got := met[f]
+		if is, ok := words.Is[got]; ok {
+			said = append(said, is)
+			continue
+		}
+		if words.Met != "" {
+			said = append(said, strings.ReplaceAll(words.Met, "{got}", string(got)))
+		}
+	}
+	return strings.Join(said, "; ")
+}
+
 // voiced is words as told to the holder (holder empty), or as told to
 // anyone else about the holder named holder.
 func voiced(words FactWords, holder string) FactWords {
@@ -226,7 +261,7 @@ func voiced(words FactWords, holder string) FactWords {
 	}
 	theirs := *words.Theirs
 	name := func(s string) string { return strings.ReplaceAll(s, "{holder}", holder) }
-	out := FactWords{Unknown: name(theirs.Unknown), Other: name(theirs.Other)}
+	out := FactWords{Unknown: name(theirs.Unknown), Other: name(theirs.Other), Met: name(theirs.Met)}
 	if theirs.Is != nil {
 		out.Is = make(map[effects.Value]string, len(theirs.Is))
 		for v, said := range theirs.Is {
@@ -244,10 +279,12 @@ func poolWords(pool effects.Facet) FactWords {
 		Unknown: "Depends on how many " + name + " you have left",
 		Is:      map[effects.Value]string{"0": "No " + name + " left"},
 		Other:   "Only {got} " + name + " left",
+		Met:     "You have {got} " + name + " left",
 		Theirs: &FactWords{
 			Unknown: "Depends on how many " + name + " {holder} has left",
 			Is:      map[effects.Value]string{"0": "{holder} has no " + name + " left"},
 			Other:   "{holder} has only {got} " + name + " left",
+			Met:     "{holder} has {got} " + name + " left",
 		},
 	}
 }

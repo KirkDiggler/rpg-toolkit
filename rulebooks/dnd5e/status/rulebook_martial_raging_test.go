@@ -299,7 +299,7 @@ func (s *MartialRagingSuite) TestTheBonusDependsOnAnUnknownAbility() {
 	f := facts{status.FacetReach: status.Melee, status.FacetWeapon: status.Yes}
 	answers := s.held.Ask(event(status.Damage, f))
 	s.Equal([]status.Answer{{Status: martialRagingID, Effect: "hits harder", State: effects.Depends, Why: "ability is missing", Facet: status.FacetAbility,
-		Do: answers[0].Do}}, answers)
+		Alternative: -1, Do: answers[0].Do}}, answers)
 	dos, _, _ := s.held.Hear(event(status.Damage, f))
 	s.Empty(dos, "a Depends is never fired")
 

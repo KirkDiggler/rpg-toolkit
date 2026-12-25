@@ -241,8 +241,11 @@ func (s *TraitsSuite) TestImmunityOverVulnerability() {
 func (s *TraitsSuite) TestPackTacticsGrantsAdvantage() {
 	wolf := s.traitsHeld(traitsGiving{"pack_tactics", nil})
 	s.Equal(status.ModeAdvantage, rollMode(asked(wolf, event(status.Attack, facts{status.FacetAllyBesideTarget: status.Yes}))))
-	s.Equal([]status.Row{{Who: "wolf-1", Status: "pack_tactics", Title: "Pack Tactics", State: effects.Applies, Does: "advantage"}},
-		status.Rows("wolf-1", wolf, wolf.Ask(event(status.Attack, facts{status.FacetAllyBesideTarget: status.Yes}))))
+	s.Equal([]status.Row{{ID: "wolf-1:pack_tactics#0:packmate beside", Who: "wolf-1", Status: "pack_tactics", Title: "Pack Tactics",
+		Detail: "Has advantage on an attack roll against a creature when at least one of its allies is within 5 feet of that creature.",
+		State:  effects.Applies, Does: "advantage", To: "to the attack roll", Takes: status.TakesNow,
+		Why: "An ally of the attacker is within 5 feet of the target"}},
+		rowsAt("wolf-1", wolf, event(status.Attack, facts{status.FacetAllyBesideTarget: status.Yes})))
 }
 
 func (s *TraitsSuite) TestPackTacticsWithoutAnAllyBeside() {
@@ -256,7 +259,7 @@ func (s *TraitsSuite) TestPackTacticsDependsWhenTheFactIsMissing() {
 	wolf := s.traitsHeld(traitsGiving{"pack_tactics", nil})
 	said := wolf.Ask(event(status.Attack, nil))
 	s.Equal([]status.Answer{{Status: "pack_tactics", Effect: "packmate beside", State: effects.Depends,
-		Why: "ally_beside_target is missing", Facet: status.FacetAllyBesideTarget, Do: []status.Do{status.Mode{Toward: status.ModeAdvantage, Label: "Pack Tactics - ally adjacent to target"}}}}, said)
+		Why: "ally_beside_target is missing", Facet: status.FacetAllyBesideTarget, Alternative: -1, Do: []status.Do{status.Mode{Toward: status.ModeAdvantage, Label: "Pack Tactics - ally adjacent to target"}}}}, said)
 	s.Empty(asked(wolf, event(status.Attack, nil)), "never fired on a depends")
 }
 
@@ -436,7 +439,7 @@ func (s *TraitsSuite) TestTitles() {
 // apart: each row names the type it answers.
 func (s *TraitsSuite) TestTwoImmunitiesReadApart() {
 	armor := s.traitsHeld(traitsImmune(status.Poison), traitsImmune(status.Psychic))
-	rows := status.Rows("armor-1", armor, armor.Ask(event(status.Damaged, facts{status.FacetType: status.Piercing})))
+	rows := rowsAt("armor-1", armor, event(status.Damaged, facts{status.FacetType: status.Piercing}))
 	s.Require().Len(rows, 2)
 	s.Equal("no poison damage", rows[0].Does)
 	s.Equal("no psychic damage", rows[1].Does)

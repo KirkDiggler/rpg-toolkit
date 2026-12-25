@@ -169,8 +169,9 @@ func (s *LeafWordsSuite) TestTheNewFieldsRoundTrip() {
 func (s *LeafWordsSuite) TestRowsShowTheTitle() {
 	held := status.Held{given(s.T(), s.game, "raging", nil)}
 	attack := event(status.Damage, facts{status.FacetReach: status.Melee, status.FacetAbility: status.Str})
-	s.Equal([]status.Row{{Who: "barbarian", Status: "raging", Title: "Raging", State: effects.Applies, Does: "+2"}},
-		status.Rows("barbarian", held, held.Ask(attack)))
+	s.Equal([]status.Row{{ID: "barbarian:raging#0:", Who: "barbarian", Status: "raging", Title: "Raging", State: effects.Applies, Does: "+2",
+		To: "to the damage it deals", Takes: status.TakesNow, Why: "It uses Strength; It is a melee attack"}},
+		rowsAt("barbarian", held, attack))
 }
 
 // An offer that costs one of its own ends_when_empty resources would end

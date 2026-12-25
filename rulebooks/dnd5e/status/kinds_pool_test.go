@@ -41,7 +41,7 @@ func (s *PoolSuite) TestOfferedOnlyWithADie() {
 	dos, fighter = fighter.Fire(event(status.Choice, facts{status.FacetFor: "trip attack", status.FacetChoice: status.Yes}))
 	s.Equal([]string{"1d8"}, bonusDice(dos))
 
-	s.Equal([]status.Answer{{Status: "battle-master", State: effects.DoesNotApply, Why: "dice is 0, not some", Facet: "dice", Got: "0", Do: []status.Do{trip}}},
+	s.Equal([]status.Answer{{Status: "battle-master", State: effects.DoesNotApply, Why: "dice is 0, not some", Facet: "dice", Got: "0", Alternative: -1, Do: []status.Do{trip}}},
 		fighter.Ask(hit), "with none: says why")
 	dos, _ = fighter.Fire(hit)
 	s.Empty(dos, "with none")

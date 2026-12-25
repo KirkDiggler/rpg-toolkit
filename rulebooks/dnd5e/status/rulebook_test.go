@@ -48,8 +48,8 @@ func (s *RulebookSuite) TestEveryStatusRoundTrips() {
 }
 
 // Every effect of every rulebook status reads as words: each do has
-// SayDo text, and its row carries the status's title and, when the effect
-// does anything, what it does.
+// SayDo text, and its row carries the status's title and what it does; an
+// effect that does nothing changes its resources.
 func (s *RulebookSuite) TestEveryEffectSaysWhatItDoes() {
 	for _, st := range status.Rulebook() {
 		held := status.Held{st}
@@ -57,14 +57,16 @@ func (s *RulebookSuite) TestEveryEffectSaysWhatItDoes() {
 			for j, do := range e.Do {
 				s.NotEmpty(status.SayDo(do), "%s effect %d do %d (%T)", st.Name, i, j, do)
 			}
-			rows := status.Rows("someone", held, []status.Answer{{Status: st.Name, Effect: e.Name, State: effects.Applies, Do: e.Do}})
-			s.Require().Len(rows, 1)
-			s.NotEmpty(rows[0].Title, "%s effect %d", st.Name, i)
-			if len(e.Do) > 0 {
-				s.NotEmpty(rows[0].Does, "%s effect %d", st.Name, i)
-			} else {
+			if len(e.Do) == 0 {
 				s.NotEmpty(e.Change, "%s effect %d does nothing and changes nothing", st.Name, i)
+				continue // a row that does nothing a player sees is left out
 			}
+			rows := status.Rows(&status.RowsInput{Who: "someone", Held: held, Asked: e.On,
+				Answers: []status.Answer{{Status: st.Name, Effect: e.Name, State: effects.Applies, Do: e.Do}}})
+			s.Require().NotEmpty(rows, "%s effect %d", st.Name, i)
+			s.Equal(effects.Applies, rows[0].State, "%s effect %d", st.Name, i)
+			s.NotEmpty(rows[0].Title, "%s effect %d", st.Name, i)
+			s.NotEmpty(rows[0].Does, "%s effect %d", st.Name, i)
 		}
 	}
 }

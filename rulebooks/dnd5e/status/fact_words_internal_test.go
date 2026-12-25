@@ -54,7 +54,7 @@ var saysYou = regexp.MustCompile(`(?i)\byou(r)?\b`)
 
 // all is every line of words.
 func all(w FactWords) []string {
-	out := []string{w.Unknown, w.Other}
+	out := []string{w.Unknown, w.Other, w.Met}
 	for _, said := range w.Is {
 		out = append(out, said)
 	}
@@ -85,6 +85,7 @@ func (s *FactWordsTableSuite) TestEveryYouHasTheHoldersName() {
 		s.False(speaksToYou(t), "%s: its words for anyone else say you", name)
 		s.Equal(w.Unknown == "", t.Unknown == "", "%s: Unknown", name)
 		s.Equal(w.Other == "", t.Other == "", "%s: Other", name)
+		s.Equal(w.Met == "", t.Met == "", "%s: Met", name)
 		s.ElementsMatch(slices.Collect(maps.Keys(w.Is)), slices.Collect(maps.Keys(t.Is)), "%s: Is", name)
 		s.True(slices.ContainsFunc(all(t), func(line string) bool { return strings.Contains(line, "{holder}") }), "%s names no holder", name)
 	}

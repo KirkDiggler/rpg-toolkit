@@ -193,12 +193,16 @@ func (s *SpellscreatureSuite) TestTwoBlessesOverlapAndBaneStandsApart() {
 	s.Equal([]string{"1d4"}, t.Dice, "two blesses add one die")
 	s.Equal([]string{"1d4"}, t.Minus, "bane still takes its own")
 
+	blessDetail := "Adds 1d4 to attack rolls and saving throws. Multiple Bless effects do not add extra dice to the same roll."
+	baneDetail := "Subtracts 1d4 from attack rolls and saving throws. Multiple Bane effects do not subtract extra dice from the same roll."
 	s.Equal([]status.Row{
-		{Who: "rogue", Status: spellscreatureBlessed, Title: "Blessed", State: effects.Applies, Does: "+1d4"},
-		{Who: "rogue", Status: spellscreatureBlessed, Title: "Blessed", State: effects.DoesNotApply, Does: "+1d4",
-			Why: "Another one already applies to you"},
-		{Who: "rogue", Status: spellscreatureBaned, Title: "Baned", State: effects.Applies, Does: "-1d4"},
-	}, status.Rows("rogue", target, target.Ask(event(status.Attack, nil))))
+		{ID: "rogue:blessed@bless#a:bless", Who: "rogue", Status: spellscreatureBlessed, Title: "Blessed", Detail: blessDetail,
+			State: effects.Applies, Does: "+1d4", To: "to the attack roll", Takes: status.TakesNow},
+		{ID: "rogue:blessed@bless#b:bless", Who: "rogue", Status: spellscreatureBlessed, Title: "Blessed", Detail: blessDetail,
+			State: effects.DoesNotApply, Does: "+1d4", To: "to the attack roll", Takes: status.TakesNow, Why: "Another one already applies to you"},
+		{ID: "rogue:baned@bane#1:bane", Who: "rogue", Status: spellscreatureBaned, Title: "Baned", Detail: baneDetail,
+			State: effects.Applies, Does: "-1d4", To: "to the attack roll", Takes: status.TakesNow},
+	}, rowsAt("rogue", target, event(status.Attack, nil)))
 
 	_, target = target.End(func(st status.Status) bool { return st.Link == "bless#a" })
 	answers := target.Ask(event(status.Attack, nil))
