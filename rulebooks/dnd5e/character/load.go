@@ -602,6 +602,9 @@ func refuseConditions(raw []json.RawMessage, characterID string, policy effectPo
 	for i, blob := range raw {
 		ref := peekEffectRef(blob)
 		if policy == strictEffects {
+			if ref.ID == "" {
+				return rpgerr.Wrapf(ErrHoldsCondition, "character %s holds an unreadable condition %d", characterID, i)
+			}
 			return rpgerr.Wrapf(ErrHoldsCondition, "character %s holds condition %d (%s)", characterID, i, ref.String())
 		}
 		warnDropped(characterID, "condition", ref, ErrHoldsCondition, slog.Int("index", i))

@@ -164,6 +164,19 @@ func (s *PureLoadTestSuite) TestStrictLoadRefusesACondition() {
 	s.Require().Contains(err.Error(), "dnd5e:conditions:prone")
 }
 
+// A blob too broken to name a ref is refused as an unreadable condition,
+// with its index, rather than an empty ref.
+func (s *PureLoadTestSuite) TestStrictLoadRefusesAnUnreadableCondition() {
+	data := s.sheet()
+	data.Conditions = append(data.Conditions, json.RawMessage(`{"ref":`))
+
+	_, err := Load(s.ctx, data)
+
+	s.Require().ErrorIs(err, ErrHoldsCondition)
+	s.Require().Contains(err.Error(), "an unreadable condition 0")
+	s.Require().NotContains(err.Error(), "(::)")
+}
+
 func (s *PureLoadTestSuite) TestLoadRejectsNilData() {
 	_, err := Load(s.ctx, nil)
 

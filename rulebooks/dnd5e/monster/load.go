@@ -101,14 +101,14 @@ func loadMonster(d *Data, policy conditionPolicy) (*Monster, error) {
 		}
 	}
 
-	if policy == refuseConditions {
-		for i, raw := range d.Conditions {
-			var peek struct {
-				Ref core.Ref `json:"ref"`
-			}
-			_ = json.Unmarshal(raw, &peek)
-			return nil, rpgerr.Wrapf(ErrHoldsCondition, "monster %s holds condition %d (%s)", d.ID, i, peek.Ref.String())
+	if policy == refuseConditions && len(d.Conditions) > 0 {
+		var peek struct {
+			Ref core.Ref `json:"ref"`
 		}
+		if err := json.Unmarshal(d.Conditions[0], &peek); err != nil || peek.Ref.ID == "" {
+			return nil, rpgerr.Wrapf(ErrHoldsCondition, "monster %s holds an unreadable condition 0", d.ID)
+		}
+		return nil, rpgerr.Wrapf(ErrHoldsCondition, "monster %s holds condition 0 (%s)", d.ID, peek.Ref.String())
 	}
 
 	return m, nil

@@ -154,6 +154,19 @@ func (s *PureLoadTestSuite) TestStrictLoadRefusesACondition() {
 	s.Require().Contains(err.Error(), "dnd5e:conditions:nope", "the error names the blob that failed")
 }
 
+// A blob too broken to name a ref is refused as an unreadable condition,
+// with its index, rather than an empty ref.
+func (s *PureLoadTestSuite) TestStrictLoadRefusesAnUnreadableCondition() {
+	data := fullSheet(&s.Suite)
+	data.Conditions = append(data.Conditions, json.RawMessage(`{"ref":`))
+
+	_, err := Load(s.ctx, data)
+
+	s.Require().ErrorIs(err, ErrHoldsCondition)
+	s.Require().Contains(err.Error(), "an unreadable condition 0")
+	s.Require().NotContains(err.Error(), "(::)")
+}
+
 // A sheet naming a race the catalogue does not hold is refused on both load
 // paths: there is no base speed to state for it, and none is made up.
 func (s *PureLoadTestSuite) TestASheetNamingAnUnknownRaceIsRefused() {
