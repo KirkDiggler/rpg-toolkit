@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -117,4 +118,27 @@ func (s *AnimatedArmorTestSuite) TestAnimatedArmorIsMintedBoundAndRead() {
 	read, err := status.ReadSheet(held, status.SheetFacts{})
 	s.Require().NoError(err)
 	s.Equal(60, read.SightFeet(loaded.SightFeet()), "blind beyond its blindsight's 60 feet")
+}
+
+// TestAnimatedArmorsFrameValidates: the frame a courier builds of what the
+// armor holds, one row per status at its address (the status's ref, no
+// source) with what it was given with (status.GivenKey, the encounter's
+// Given), validates, and both immunities are listed.
+func (s *AnimatedArmorTestSuite) TestAnimatedArmorsFrameValidates() {
+	var held []contributions.HeldCondition
+	for _, d := range NewAnimatedArmor("armor-1").Statuses() {
+		given, err := status.GivenKey(d.With)
+		s.Require().NoError(err)
+		held = append(held, contributions.HeldCondition{Ref: status.RefOf(d.ID).String(), Given: given})
+	}
+	frame := contributions.Frame{Actor: "goblin", Action: contributions.ActionFacts{Roll: contributions.Known(contributions.RollKindAttack)},
+		Held: []contributions.MemberHeld{{Member: "armor-1", Conditions: held}}}
+	s.Require().NoError(frame.Validate())
+	immune := 0
+	for _, h := range held {
+		if h.Ref == status.RefOf("immunity").String() {
+			immune++
+		}
+	}
+	s.Equal(2, immune, "both immunities are held")
 }
