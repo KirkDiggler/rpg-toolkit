@@ -129,6 +129,9 @@ func statusCheckDone(cast *Participants, f *frozenCheckStatus) (*CheckOutput, er
 		return nil, err
 	}
 	out.DirtyMonsters = dirtyMonsters(cast)
+	if out.DirtyPlaces, err = dirtyPlaces(cast); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -166,6 +169,9 @@ func statusCheckPose(cast *Participants, f *frozenCheckStatus, err error) (*Chec
 		return nil, err
 	}
 	out.DirtyMonsters = dirtyMonsters(cast)
+	if out.DirtyPlaces, err = dirtyPlaces(cast); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 

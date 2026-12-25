@@ -35,6 +35,7 @@ type rolled struct {
 	t        *pendingTest
 	dirty    []*character.Data
 	monsters []*monster.Data
+	places   []Place
 }
 
 // rollOnStatuses throws door for checker's score, writes back what the
@@ -55,7 +56,11 @@ func rollOnStatuses(ctx context.Context, checker *checker, surf *surface, door *
 		if err != nil {
 			return nil, err
 		}
-		return &rolled{t: t, dirty: dirty, monsters: dirtyMonsters(checker.cast)}, nil
+		places, err := dirtyPlaces(checker.cast)
+		if err != nil {
+			return nil, err
+		}
+		return &rolled{t: t, dirty: dirty, monsters: dirtyMonsters(checker.cast), places: places}, nil
 	}()
 	if tearErr := surf.teardown(ctx); tearErr != nil {
 		return nil, errors.Join(err, fmt.Errorf("resolution: teardown: %w", tearErr))
@@ -81,7 +86,7 @@ func rollSaveOnStatuses(ctx context.Context, in *SaveRollInput, checker *checker
 		return nil, fmt.Errorf("resolution: saving throw roll for %q: %w", id, err)
 	}
 	return &SaveRollOutput{Roll: r.t.Die.Face, Total: r.t.Die.Total, IsNat1: r.t.Die.Face == 1, IsNat20: r.t.Die.Face == 20,
-		Calculation: r.t.Die.Calc, DirtyCharacters: r.dirty, DirtyMonsters: r.monsters}, nil
+		Calculation: r.t.Die.Calc, DirtyCharacters: r.dirty, DirtyMonsters: r.monsters, DirtyPlaces: r.places}, nil
 }
 
 // rollSkillOnStatuses is [RollSkill] on the statuses path: the check its
@@ -111,5 +116,5 @@ func rollSkillOnStatuses(ctx context.Context, in *SkillRollInput, skill skills.S
 		return nil, fmt.Errorf("resolution: skill roll for %q: %w", id, err)
 	}
 	return &SkillRollOutput{Roll: r.t.Die.Face, Total: r.t.Die.Total, IsNat1: r.t.Die.Face == 1, IsNat20: r.t.Die.Face == 20,
-		Calculation: r.t.Die.Calc, DirtyCharacters: r.dirty, DirtyMonsters: r.monsters}, nil
+		Calculation: r.t.Die.Calc, DirtyCharacters: r.dirty, DirtyMonsters: r.monsters, DirtyPlaces: r.places}, nil
 }

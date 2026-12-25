@@ -32,6 +32,11 @@ type LongRestInput struct {
 	// no condition held, the call is on the statuses path ([callOnStatuses]);
 	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
+
+	// Places are the standing places' held statuses, as the host saves them
+	// ([Input.Places]): a place's status hears and ends here as a
+	// participant's does (a link that ends takes the place's status with it).
+	Places []Place
 }
 
 // LongRestOutput is the recovered character record ready for persistence and
@@ -40,6 +45,10 @@ type LongRestOutput struct {
 	// DirtyCharacters excludes Character; peers must be saved with the rest.
 	DirtyCharacters []*character.Data
 	DirtyMonsters   []*monster.Data
+	// DirtyPlaces are the places whose held statuses changed
+	// ([Output.DirtyPlaces]); one now holding nothing is here with no
+	// statuses, and its area ends.
+	DirtyPlaces []Place
 	// ConcentrationBreaks carries exact ended-source and recipient facts.
 	ConcentrationBreaks []encounter.ConcentrationBreak
 
@@ -108,6 +117,7 @@ func longRestOn(
 		Roller:         refusingRoller{},
 		DropUnreadable: false,
 		Game:           in.Game,
+		Places:         in.Places,
 	})
 	if err != nil {
 		return nil, err
@@ -179,6 +189,9 @@ func longRestOn(
 		if sheet.ID != one.ID() {
 			out.DirtyCharacters = append(out.DirtyCharacters, sheet)
 		}
+	}
+	if out.DirtyPlaces, err = dirtyPlaces(cast); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

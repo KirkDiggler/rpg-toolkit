@@ -536,6 +536,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		Participants: in.Participants,
 		Roller:       roller,
 		Game:         in.Game,
+		Places:       in.Places,
 		// DropUnreadable is not set, and its absence is the statement: this
 		// entry hands back sheets to be persisted, so it refuses a blob it
 		// cannot read rather than writing one back without it.
@@ -547,13 +548,6 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		_ = teardown()
 		return nil, err
 	}
-	if cast.courier != nil {
-		if err := cast.courier.loadPlaces(in.Places); err != nil {
-			_ = teardown()
-			return nil, err
-		}
-	}
-
 	// INSTALL THE TRUTH, through the one door. Every ambient fact this
 	// interaction can be asked about goes in here, in one call, on the only path
 	// there is: the room the encounter compiled, the cast attachAll just loaded,
@@ -1132,6 +1126,11 @@ type attachAllInput struct {
 	// or a participant holding a condition, builds no courier and the call
 	// runs legacy ([callOnStatuses]).
 	Game *status.Game
+
+	// Places are the standing places, loaded into the courier as holders
+	// beside the participants ([courier.loadPlaces]); with no courier they
+	// are carried untouched.
+	Places []Place
 
 	// Roller reconstitutes effects that roll when they are triggered rather
 	// than when they are loaded. The same value reaches Character conditions

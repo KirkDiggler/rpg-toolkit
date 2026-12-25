@@ -45,6 +45,11 @@ type SaveRollInput struct {
 	// roller holds (a Bless another member keeps up) is heard; otherwise it
 	// runs legacy and held statuses are carried untouched.
 	Game *status.Game
+
+	// Places are the standing places' held statuses, as the host saves them
+	// ([Input.Places]): a place's status hears and ends here as a
+	// participant's does (a link that ends takes the place's status with it).
+	Places []Place
 }
 
 // SaveRollOutput is the roll and its total. There is no DC and no success:
@@ -68,6 +73,11 @@ type SaveRollOutput struct {
 
 	// DirtyMonsters is every monster sheet the roll changed.
 	DirtyMonsters []*monster.Data
+
+	// DirtyPlaces are the places whose held statuses changed
+	// ([Output.DirtyPlaces]); one now holding nothing is here with no
+	// statuses, and its area ends.
+	DirtyPlaces []Place
 }
 
 // RollSave rolls a saving throw for its total, with no difficulty. It is made
@@ -92,7 +102,7 @@ func RollSave(ctx context.Context, in *SaveRollInput) (*SaveRollOutput, error) {
 	}
 
 	surf := newSurface(events.NewEventBus())
-	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game)
+	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game, in.Places)
 	if err != nil {
 		return nil, err
 	}

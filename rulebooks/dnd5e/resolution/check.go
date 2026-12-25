@@ -95,6 +95,11 @@ type CheckInput struct {
 	// statuses path (Guidance's die). An offer it does not answer, or any when
 	// it is nil, pauses the check ([CheckOutput.Posed], [PauseStatusOffer]).
 	Chooser StatusChooser
+
+	// Places are the standing places' held statuses, as the host saves them
+	// ([Input.Places]): a place's status hears and ends here as a
+	// participant's does (a link that ends takes the place's status with it).
+	Places []Place
 }
 
 // CheckOutput is the check's verdict. All of it is data.
@@ -134,6 +139,11 @@ type CheckOutput struct {
 	// checker's own sheet when the checker is a character, and nil when it is
 	// a monster.
 	DirtyMonsters []*monster.Data
+
+	// DirtyPlaces are the places whose held statuses changed
+	// ([Output.DirtyPlaces]); one now holding nothing is here with no
+	// statuses, and its area ends.
+	DirtyPlaces []Place
 
 	// Calculation is the check's sourced arithmetic — the d20 pool, the
 	// modifier and any chain-granted bonuses. It is [checks.AbilityCheckResult]'s
@@ -234,7 +244,7 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 		return nil, fmt.Errorf("%w: check lists no approaches", ErrBadCheck)
 	}
 
-	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game)
+	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game, in.Places)
 	if err != nil {
 		return nil, err
 	}
@@ -369,7 +379,8 @@ type checker struct {
 }
 
 // attachChecker is the step every roll of a skill or an ability shares:
-// validate the one checker, attach it beside Others with a refusing roller,
+// validate the one checker, attach it beside Others and the places with a
+// refusing roller,
 // and pick the sheet a check reads. It does NOT install the truth: the door is
 // called by each entry itself, once and unconditionally, because the truth pin
 // holds every entry that runs attached behaviour to that (truth_test.go). On
@@ -377,6 +388,7 @@ type checker struct {
 // as it is. [makeCheckOn] and [RollSkill] both call it, then the door.
 func attachChecker(
 	ctx context.Context, surf *surface, char *character.Data, mon *monster.Data, others []Participant, game *status.Game,
+	places []Place,
 ) (*checker, error) {
 	// The same validation every participant gets, from the same function, for
 	// the same reason: a sheet with no ID cannot be read back out of the cast
@@ -403,7 +415,8 @@ func attachChecker(
 		Roller: refusingRoller{},
 		// DropUnreadable stays at its zero value: this entry refuses what it
 		// cannot read. See the strictness section of [MakeCheck]'s doc.
-		Game: game,
+		Game:   game,
+		Places: places,
 	})
 	if err != nil {
 		// Tear down whatever did attach before giving up, exactly as every

@@ -124,6 +124,16 @@ func (c *courier) addPlace(id string, saved []status.Data) error {
 	return nil
 }
 
+// dirtyPlaces is what an entry with no closed areas of its own did to the
+// places: [courier.placesBack]'s changed places, a place now holding
+// nothing among them with no statuses. A cast with no courier changed none.
+//
+// Errors: [courier.placesBack]'s.
+func dirtyPlaces(cast *Participants) ([]Place, error) {
+	dirty, _, err := cast.courier.placesBack()
+	return dirty, err
+}
+
 // placesBack is what the call did to the places: each place whose statuses
 // changed, with what it holds now, in order; and each place that held
 // something and now holds nothing, which closes (its area ends,

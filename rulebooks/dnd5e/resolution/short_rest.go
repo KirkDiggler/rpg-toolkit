@@ -47,11 +47,21 @@ type ShortRestInput struct {
 	// no condition held, the call is on the statuses path ([callOnStatuses]);
 	// otherwise it runs legacy and held statuses are carried untouched.
 	Game *status.Game
+
+	// Places are the standing places' held statuses, as the host saves them
+	// ([Input.Places]): a place's status hears and ends here as a
+	// participant's does (a link that ends takes the place's status with it).
+	Places []Place
 }
 
 // ShortRestOutput contains the rested record and the root rulebook's complete
 // typed result.
 type ShortRestOutput struct {
+	// DirtyPlaces are the places whose held statuses changed
+	// ([Output.DirtyPlaces]); one now holding nothing is here with no
+	// statuses, and its area ends.
+	DirtyPlaces []Place
+
 	// Character is an independently owned persistence snapshot taken after the
 	// rest and before registration teardown.
 	Character *character.Data
@@ -147,7 +157,8 @@ func shortRestOn(
 		Roller: refusingRoller{},
 		// Strict: this entry writes the sheet back, so a dropped effect would
 		// be persisted as a deletion.
-		Game: in.Game,
+		Game:   in.Game,
+		Places: in.Places,
 	})
 	if err != nil {
 		return nil, err
@@ -188,6 +199,9 @@ func shortRestOn(
 		}
 	}
 	out.DirtyMonsters = dirtyMonsters(cast)
+	if out.DirtyPlaces, err = dirtyPlaces(cast); err != nil {
+		return nil, err
+	}
 
 	return out, nil
 }

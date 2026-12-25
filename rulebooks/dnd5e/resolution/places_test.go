@@ -17,7 +17,8 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
-// placesSite is the cast scenes' marker and breaker beside the addendum's
+// placesSite is the cast scenes' marker and breaker (and letgo, which lets
+// its holder's concentration go on a check or a save) beside the addendum's
 // burning floor (rpg-project#1932, A3), copied from the root's own test:
 // it is not 5e and ships nowhere. The floor gives each occupant a scorched
 // marker, once a turn, which asks a Dexterity save and deals the dice,
@@ -27,6 +28,9 @@ const placesSite = `{
   "marker": {"again": "stack"},
   "breaker": {"again": "replace", "effects": [{"on": ["doused"], "do": [
     {"kind": "end", "status": "concentrating", "to": "holder"}]}]},
+  "letgo": {"again": "replace", "effects": [
+    {"on": ["check"], "do": [{"kind": "end", "status": "concentrating", "to": "holder"}]},
+    {"on": ["save"], "do": [{"kind": "end", "status": "concentrating", "to": "holder"}]}]},
   "burning_floor": {"title": "Burning floor", "again": "replace",
     "ends": [{"on": ["lapsed"], "when": [{"count": ["burns"]}], "why": "expired"}, {"on": ["doused"]}],
     "effects": [
