@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -243,7 +242,7 @@ type GiveStatusReceiverOutcome struct {
 	// ordinary status it is the receiver's coordinator, whose source is the
 	// application ID, so its giving and ending still name the same record.
 	// It is zero for NotGivenGivingStands or a status that holds nothing.
-	Address dnd5eEvents.ConditionAddress
+	Address status.Address
 
 	Member      string
 	AlreadyHeld bool

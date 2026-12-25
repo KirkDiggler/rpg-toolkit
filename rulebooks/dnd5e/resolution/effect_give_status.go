@@ -10,7 +10,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -154,7 +153,7 @@ func givenEffects(c *courier, mark int) []ActivationEffect {
 			Kind: EffectConditionApplied, TargetID: g.Holder, Ref: ref,
 			Name:    c.givenTitle(g),
 			Detail:  c.instanceDetail(g),
-			Address: dnd5eEvents.ConditionAddress{MemberID: g.Holder, ConditionRef: ref, SourceID: g.Link},
+			Address: status.Address{Holder: g.Holder, Status: g.Status, Link: g.Link},
 			GiverID: g.Giver,
 			Given:   g.Given,
 		})

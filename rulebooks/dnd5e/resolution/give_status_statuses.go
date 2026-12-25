@@ -11,7 +11,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -259,7 +258,7 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 		answer.WhenGiven = statusWhenGiven(c.acts[before:], r, in.StatusID)
 		if m.statusHeld(c, r) {
 			landed = true
-			answer.Address = dnd5eEvents.ConditionAddress{MemberID: r, ConditionRef: status.RefOf(in.StatusID).String(), SourceID: in.ApplicationID}
+			answer.Address = status.Address{Holder: r, Status: in.StatusID, Link: in.ApplicationID}
 		}
 		out.Receivers = append(out.Receivers, answer)
 	}
@@ -329,14 +328,13 @@ func (m *giveStatusMachine) statusHeld(c *courier, member string) bool {
 // under this giving's application when member holds that one, else the
 // first held under another (the copy that refused this giving by name).
 // It is zero when member holds none.
-func (m *giveStatusMachine) heldAddress(c *courier, member string) dnd5eEvents.ConditionAddress {
-	ref := status.RefOf(m.in.StatusID).String()
-	var other *dnd5eEvents.ConditionAddress
+func (m *giveStatusMachine) heldAddress(c *courier, member string) status.Address {
+	var other *status.Address
 	for _, st := range c.heldBy(member) {
 		if st.Name != m.in.StatusID {
 			continue
 		}
-		address := dnd5eEvents.ConditionAddress{MemberID: member, ConditionRef: ref, SourceID: st.Link}
+		address := status.Address{Holder: member, Status: st.Name, Link: st.Link}
 		if st.Link == m.in.ApplicationID {
 			return address
 		}
@@ -347,7 +345,7 @@ func (m *giveStatusMachine) heldAddress(c *courier, member string) dnd5eEvents.C
 	if other != nil {
 		return *other
 	}
-	return dnd5eEvents.ConditionAddress{}
+	return status.Address{}
 }
 
 // statusWhenGiven is what id did on taken for member among acts, as a

@@ -202,7 +202,7 @@ type ImposedEffect struct {
 	RecipientID string
 
 	// Address is the exact source-qualified identity for condition consequences.
-	Address dnd5eEvents.ConditionAddress
+	Address status.Address
 
 	// GiverID is who gave the status an [ImposedCondition] names, beside
 	// its Address: on the statuses path the address's source is the
@@ -954,11 +954,7 @@ func (m *contestMachine) saveSource() (dnd5eEvents.RollSource, error) {
 		ref = status.RefOf(m.in.Statuses[0].ID)
 	}
 	if ref == nil && m.in.Removal != nil {
-		parsed, err := core.ParseString(m.in.Removal.Owner.ConditionRef)
-		if err != nil {
-			return dnd5eEvents.RollSource{}, fmt.Errorf("%w: save source: %v", ErrBadAction, err)
-		}
-		ref = parsed
+		ref = status.RefOf(m.in.Removal.Owner.Status)
 	}
 	if ref == nil {
 		return dnd5eEvents.RollSource{}, fmt.Errorf("%w: contest save needs a source ref", ErrBadAction)
@@ -1140,7 +1136,7 @@ func (m *contestMachine) resolve(ability abilities.Ability, dc int, save SaveOut
 // somebody to roll and then quietly do nothing, which is exactly the
 // affordance-with-nothing-behind-it this stack keeps finding.
 func validateRemoval(removal *ConditionRemoval) error {
-	if removal.Owner.MemberID == "" || removal.Owner.ConditionRef == "" {
+	if removal.Owner.Holder == "" || removal.Owner.Status == "" {
 		return fmt.Errorf("%w: a contest removal must name the owner it ends", ErrBadAction)
 	}
 	if strings.TrimSpace(removal.Reason) == "" {
@@ -1152,20 +1148,16 @@ func validateRemoval(removal *ConditionRemoval) error {
 // removedEffect is the removal record for an address, with the condition's
 // name and the removal's raw reason that its description is written from, all
 // three resolved by the caller.
-func removedEffect(address dnd5eEvents.ConditionAddress, name, reason, description string) ImposedEffect {
-	effect := ImposedEffect{
+func removedEffect(address status.Address, name, reason, description string) ImposedEffect {
+	return ImposedEffect{
 		Kind:        ImposedConditionRemoved,
+		Ref:         status.RefOf(address.Status),
 		Name:        name,
 		Reason:      reason,
 		Description: description,
-		RecipientID: address.MemberID,
+		RecipientID: address.Holder,
 		Address:     address,
 	}
-	if ref, err := core.ParseString(address.ConditionRef); err == nil {
-		effect.Ref = ref
-	}
-
-	return effect
 }
 
 func savingThrowModifier(cast *Participants, saverID string, ability abilities.Ability) (int, error) {

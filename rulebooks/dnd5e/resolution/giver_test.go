@@ -38,7 +38,7 @@ func (s *CourierTestSuite) TestAGivingIsToldWithTheGiverItWasGivenWith() {
 	imposed := appliedStatuses(probe.courier, 0)
 	s.Require().Len(imposed, 1)
 	s.Equal(allyID, imposed[0].GiverID, "the giver it was given with, not the proxy's holder")
-	s.Equal(heroID, imposed[0].Address.MemberID)
+	s.Equal(heroID, imposed[0].Address.Holder)
 
 	activated := givenEffects(probe.courier, 0)
 	s.Require().Len(activated, 1)
@@ -56,8 +56,8 @@ func (s *CastStatusTestSuite) TestACastStatusIsToldWithItsCasterBesideItsLink() 
 	s.Require().Len(cast.Targets[0].Applied, 1)
 	applied := cast.Targets[0].Applied[0]
 	s.Equal(courierClericID, applied.GiverID, "the caster gave it")
-	s.NotEqual(courierClericID, applied.Address.SourceID, "the address's source is the link, not the caster")
-	s.Equal(links(statusesOf(out, heroID))["guided"], applied.Address.SourceID)
+	s.NotEqual(courierClericID, applied.Address.Link, "the address's source is the link, not the caster")
+	s.Equal(links(statusesOf(out, heroID))["guided"], applied.Address.Link)
 }
 
 // TestHelpIsToldWithTheHelperAsItsGiver: the hero helps the ally; the
@@ -77,7 +77,7 @@ func (s *ActivateStatusTestSuite) TestHelpIsToldWithTheHelperAsItsGiver() {
 	s.Require().Len(applied, 1)
 	s.Equal(heroID, applied[0].GiverID)
 	s.Equal(allyID, applied[0].TargetID)
-	s.Equal(useLink, applied[0].Address.SourceID)
+	s.Equal(useLink, applied[0].Address.Link)
 }
 
 // TestTwoCopiesEndingTogetherAreToldApart: the hero holds bound twice under

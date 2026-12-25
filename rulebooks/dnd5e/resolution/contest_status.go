@@ -11,7 +11,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -44,11 +43,6 @@ func (m *contestMachine) statusPreflight(cast *Participants) error {
 		return fmt.Errorf("%w: a contest over statuses gives Statuses; the condition %s is not carried",
 			ErrStatusesUnheard, in.Application.Ref.String())
 	}
-	if in.Removal != nil {
-		if _, err := removedStatus(in.Removal.Owner); err != nil {
-			return err
-		}
-	}
 	refuse := func(what string) error {
 		return fmt.Errorf("%w: %s on the statuses path: %s is not carried yet", ErrBadAction, m.effectName(), what)
 	}
@@ -67,17 +61,6 @@ func (m *contestMachine) effectName() string {
 		return m.in.Cause.EffectRef.String()
 	}
 	return "a contest"
-}
-
-// removedStatus is the status a removal's owner address names.
-//
-// Errors: an address whose ref is not a status ([ErrStatusesUnheard]).
-func removedStatus(owner dnd5eEvents.ConditionAddress) (string, error) {
-	ref, err := core.ParseString(owner.ConditionRef)
-	if err != nil || ref.Module != status.RefOf("x").Module || ref.Type != status.RefOf("x").Type {
-		return "", fmt.Errorf("%w: a contest over statuses ends a status; %q is not one", ErrStatusesUnheard, owner.ConditionRef)
-	}
-	return ref.ID, nil
 }
 
 // statusSource is the contest as the source of what it gives: the
@@ -108,12 +91,11 @@ func (m *contestMachine) statusAtStake() ImposedEffect {
 		return ImposedEffect{
 			Kind: ImposedCondition, Ref: ref, Description: c.titleGiven(g.ID, g.With),
 			RecipientID: m.in.SaverID,
-			Address:     dnd5eEvents.ConditionAddress{MemberID: m.in.SaverID, ConditionRef: ref.String()},
+			Address:     status.Address{Holder: m.in.SaverID, Status: g.ID},
 		}
 	}
 	owner := m.in.Removal.Owner
-	id, _ := removedStatus(owner)
-	name := linkedTitle(c.heldBy(owner.MemberID), id, owner.SourceID)
+	name := linkedTitle(c.heldBy(owner.Holder), owner.Status, owner.Link)
 	return removedEffect(owner, name, m.in.Removal.Reason, name+" ends")
 }
 
@@ -149,13 +131,9 @@ func (m *contestMachine) statusRemove(next func([]ImposedEffect) (Step, error)) 
 	return Gather{name: "end what the save failed to keep", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
 		c := m.cast.courier
 		owner := m.in.Removal.Owner
-		id, err := removedStatus(owner)
-		if err != nil {
-			return nil, err
-		}
-		match := func(st status.Status) bool { return st.Name == id && st.Link == owner.SourceID }
-		before := c.heldBy(owner.MemberID)
-		name := linkedTitle(before, id, owner.SourceID)
+		match := func(st status.Status) bool { return st.Name == owner.Status && st.Link == owner.Link }
+		before := c.heldBy(owner.Holder)
+		name := linkedTitle(before, owner.Status, owner.Link)
 		held := false
 		for _, st := range before {
 			held = held || match(st)
@@ -163,7 +141,7 @@ func (m *contestMachine) statusRemove(next func([]ImposedEffect) (Step, error)) 
 		if !held {
 			return next(nil)
 		}
-		if err := c.leave(ctx, owner.MemberID, match, generic.Value(m.in.Removal.Reason)); err != nil {
+		if err := c.leave(ctx, owner.Holder, match, generic.Value(m.in.Removal.Reason)); err != nil {
 			return nil, err
 		}
 		return next([]ImposedEffect{removedEffect(owner, name, m.in.Removal.Reason, name+" ends")})

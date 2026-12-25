@@ -914,7 +914,7 @@ func appliedStatuses(c *courier, mark int) []ImposedEffect {
 		}
 		ref := status.RefOf(g.Status)
 		for _, r := range g.Replaced {
-			address := dnd5eEvents.ConditionAddress{MemberID: r.Holder, ConditionRef: ref.String(), SourceID: r.Gone.Link}
+			address := status.Address{Holder: r.Holder, Status: g.Status, Link: r.Gone.Link}
 			applied = append(applied, removedEffect(address, r.Title, ConditionReplacedReason,
 				fmt.Sprintf("%s replaced by a newer instance", r.Title)))
 		}
@@ -922,7 +922,7 @@ func appliedStatuses(c *courier, mark int) []ImposedEffect {
 			Kind: ImposedCondition, Ref: ref, Description: c.givenTitle(g),
 			Detail:      c.instanceDetail(g),
 			RecipientID: g.Holder,
-			Address:     dnd5eEvents.ConditionAddress{MemberID: g.Holder, ConditionRef: ref.String(), SourceID: g.Link},
+			Address:     status.Address{Holder: g.Holder, Status: g.Status, Link: g.Link},
 			GiverID:     g.Giver,
 			Given:       g.Given,
 		})

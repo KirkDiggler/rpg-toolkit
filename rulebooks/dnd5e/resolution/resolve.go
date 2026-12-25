@@ -872,8 +872,8 @@ func attachAllLocal(ctx context.Context, surf *surface, in *attachAllInput) (*Pa
 // character.Load is data → sheet: no bus, no subscriptions, nothing applied.
 // Only the sheet's own keeper is attached: what a creature does is its
 // statuses, carried by the courier, so no persisted condition is put on the
-// bus. The view implements dnd5eEvents.EffectScoper, so the keeper's
-// subscriptions are attributed to the participant (rpg-toolkit#985).
+// bus. The view is the participant's ([surface.forParticipant]), so the
+// keeper's subscriptions are attributed to the participant (rpg-toolkit#985).
 //
 // Loading strictly is the behaviour change that comes with it: a condition blob
 // that will not parse fails the resolution, naming the blob, where the legacy

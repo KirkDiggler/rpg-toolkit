@@ -8,7 +8,6 @@ import (
 	"maps"
 	"slices"
 
-	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -63,12 +62,12 @@ func heldOn(cast []Participant, out *Output, member string) []status.Data {
 // and, when fresh, that a giving effect names it too.
 func (s *GiveStatusStatusesTestSuite) requireAddress(
 	cast []Participant, out *GiveStatusOutput, member, id, app string, fresh bool,
-) dndevents.ConditionAddress {
+) status.Address {
 	s.Require().NotNil(out.Resolved)
 	s.Require().True(slices.ContainsFunc(heldOn(cast, out.Resolved, member), func(d status.Data) bool {
 		return d.ID == id && d.Link == app
 	}), "%s holds %s under %s", member, id, app)
-	want := dndevents.ConditionAddress{MemberID: member, ConditionRef: status.RefOf(id).String(), SourceID: app}
+	want := status.Address{Holder: member, Status: id, Link: app}
 	i := slices.IndexFunc(out.Receivers, func(a GiveStatusReceiverOutcome) bool { return a.Member == member })
 	s.Require().NotEqual(-1, i, "the receiver has an answer")
 	s.Equal(want, out.Receivers[i].Address)
@@ -174,7 +173,7 @@ func (s *GiveStatusStatusesTestSuite) TestReceiverAddressAbsentForIgnoredNewcome
 	s.Require().NoError(err)
 	s.Require().Len(out.Receivers, 2)
 	s.True(out.Receivers[1].NotGivenGivingStands)
-	s.Equal(dndevents.ConditionAddress{}, out.Receivers[1].Address)
+	s.Equal(status.Address{}, out.Receivers[1].Address)
 	s.Empty(statusesOf(out.Resolved, allyID))
 }
 
@@ -186,7 +185,7 @@ func (s *GiveStatusStatusesTestSuite) TestReceiverAddressAbsentForStatusThatHold
 	s.Require().NoError(err)
 	s.Require().Len(out.Receivers, 1)
 	s.Len(out.Receivers[0].WhenGiven, 1, "the status did run its act")
-	s.Equal(dndevents.ConditionAddress{}, out.Receivers[0].Address)
+	s.Equal(status.Address{}, out.Receivers[0].Address)
 	s.NotContains(links(statusesOf(out.Resolved, heroID)), "snack")
 }
 

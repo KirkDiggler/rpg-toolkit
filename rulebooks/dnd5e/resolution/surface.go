@@ -8,26 +8,17 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/events"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 )
 
 // Registration is one subscription resolution granted during an interaction.
 //
-// The list of these is the answer to three questions that were previously
-// unanswerable: what is attached (before anything runs), what a given effect
-// attached (including nothing at all), and what has to be revoked at the end.
+// The list of these answers what is attached (before anything runs), whose
+// sheet attached it, and what has to be revoked at the end.
 type Registration struct {
 	// Participant is the ID of the sheet being attached when the subscription
 	// was made.
 	Participant string
-
-	// Effect names the effect that made it. The zero Ref means the
-	// subscription is the participant's own machinery — a character subscribing
-	// for conditions applied to it, say — rather than an effect's, and keeping
-	// those apart is what makes "this effect attached nothing" falsifiable.
-	Effect core.Ref
 
 	// Topic is what was subscribed to.
 	Topic events.Topic
@@ -67,17 +58,15 @@ func (l *ledger) all() []Registration {
 // Apply sites — they keep their exact signature and never learn they are
 // talking to a surface rather than a bus.
 //
-// A surface is also a *view*: scoping to a participant or to an effect returns
-// another surface over the same bus and the same ledger, differing only in
-// what it stamps on what it records. Attribution is therefore by construction
-// — whoever routed a ref to build a behaviour hands the surface that ref
-// before calling Apply — rather than by interrogation, which a
-// held behaviour cannot answer anyway.
+// A surface is also a *view*: scoping to a participant returns another
+// surface over the same bus and the same ledger, differing only in the
+// participant it stamps on what it records. Attribution is therefore by
+// construction — whoever attaches a sheet hands it that participant's view —
+// rather than by interrogation.
 type surface struct {
 	inner       events.EventBus
 	ledger      *ledger
 	participant string
-	effect      core.Ref
 }
 
 // newSurface returns the root surface over a fresh bus.
@@ -86,16 +75,9 @@ func newSurface(inner events.EventBus) *surface {
 }
 
 // forParticipant returns the view that attributes subscriptions to a
-// participant and to no particular effect.
+// participant.
 func (s *surface) forParticipant(id string) *surface {
 	return &surface{inner: s.inner, ledger: s.ledger, participant: id}
-}
-
-// ScopeToEffect implements dnd5eEvents.EffectScoper: it returns the view a
-// loader should apply one effect through, so everything that effect subscribes
-// to is recorded under its ref.
-func (s *surface) ScopeToEffect(ref core.Ref) events.EventBus {
-	return &surface{inner: s.inner, ledger: s.ledger, participant: s.participant, effect: ref}
 }
 
 // Subscribe registers a handler and writes down who asked for it.
@@ -107,7 +89,6 @@ func (s *surface) Subscribe(ctx context.Context, topic events.Topic, handler any
 
 	s.ledger.record(Registration{
 		Participant: s.participant,
-		Effect:      s.effect,
 		Topic:       topic,
 		ID:          id,
 	})
@@ -151,8 +132,4 @@ func (s *surface) teardown(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// The surface is the scoping bus the dnd5e load paths look for; if that ever
-// stops being true, attribution silently degrades to per-participant, so the
-// compiler is asked to care.
-var _ dnd5eEvents.EffectScoper = (*surface)(nil)
 var _ events.EventBus = (*surface)(nil)

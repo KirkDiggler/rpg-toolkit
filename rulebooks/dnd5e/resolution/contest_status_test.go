@@ -6,8 +6,6 @@ package resolution
 import (
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -16,10 +14,8 @@ import (
 func removing(st, reason string, roll int) Machine {
 	return NewContest(&ContestInput{
 		Gate: mockeryGate(), SaverID: heroID, Cause: mockedCause(), SourceName: mockeryName,
-		Roller: facedRoller{d20: roll, other: psychicFace},
-		Removal: &ConditionRemoval{Owner: dnd5eEvents.ConditionAddress{
-			MemberID: heroID, ConditionRef: status.RefOf(st).String(),
-		}, Reason: reason},
+		Roller:  facedRoller{d20: roll, other: psychicFace},
+		Removal: &ConditionRemoval{Owner: status.Address{Holder: heroID, Status: st}, Reason: reason},
 	})
 }
 
@@ -37,7 +33,7 @@ func (s *ContestDamageTestSuite) TestAContestGivesItsStatusesFromItsEffect() {
 	s.Equal(ImposedCondition, given.Kind)
 	s.Equal(status.RefOf("prone").String(), given.Ref.String())
 	s.Equal(heroID, given.RecipientID)
-	s.Equal(heroID, given.Address.MemberID)
+	s.Equal(heroID, given.Address.Holder)
 	s.Equal(bardID, given.GiverID, "the instigator gave it")
 	s.NotEmpty(given.Given, "what it was given with is told")
 
@@ -103,7 +99,7 @@ func (s *ContestDamageTestSuite) TestAFailedSaveEndsTheStatusItsRemovalNames() {
 	s.Require().Len(outcome.Imposed, 1)
 	s.Equal(ImposedConditionRemoved, outcome.Imposed[0].Kind)
 	s.Equal("damaged", outcome.Imposed[0].Reason)
-	s.Equal(status.RefOf("dodging").String(), outcome.Imposed[0].Address.ConditionRef)
+	s.Equal("dodging", outcome.Imposed[0].Address.Status)
 
 	s.Require().Len(out.Ended, 1, "the ending is told once")
 	s.Equal(encounter.ResultConditionRemoved, out.Ended[0].Kind)
@@ -137,21 +133,6 @@ func (s *ContestDamageTestSuite) TestARemovalOfAStatusNotHeldEndsNothing() {
 	s.Empty(out.Ended)
 }
 
-// TestARemovalNamingAConditionIsRefused: a removal over statuses names a
-// status; a condition ref is refused before a die.
-func (s *ContestDamageTestSuite) TestARemovalNamingAConditionIsRefused() {
-	machine := NewContest(&ContestInput{
-		Gate: mockeryGate(), SaverID: heroID, Cause: mockedCause(),
-		Roller: facedRoller{d20: straightRoll, other: psychicFace},
-		Removal: &ConditionRemoval{Owner: dnd5eEvents.ConditionAddress{
-			MemberID: heroID, ConditionRef: refs.Conditions.Dodging().String(),
-		}, Reason: "damaged"},
-	})
-	out, err := s.resolve(s.saver(14), machine, nil, nil)
-	s.Require().ErrorIs(err, ErrStatusesUnheard)
-	s.Nil(out)
-}
-
 // TestAReplacedCopyIsToldReplaced: a saver already prone is given prone
 // again (its Again is Replace): the old copy is told coming off with the
 // reason replaced, ahead of the new one going on, and is no ending of the
@@ -167,7 +148,7 @@ func (s *ContestDamageTestSuite) TestAReplacedCopyIsToldReplaced() {
 	s.Require().Len(imposed, 2)
 	s.Equal(ImposedConditionRemoved, imposed[0].Kind, "the old copy comes off first")
 	s.Equal(ConditionReplacedReason, imposed[0].Reason)
-	s.Equal(status.RefOf("prone").String(), imposed[0].Address.ConditionRef)
+	s.Equal("prone", imposed[0].Address.Status)
 	s.Equal("Prone", imposed[0].Name)
 	s.Equal(ImposedCondition, imposed[1].Kind, "then the new one goes on")
 	s.Empty(out.Ended, "the saver held prone throughout")

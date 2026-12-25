@@ -5,7 +5,7 @@ package resolution
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // SaveToTell is one rolled non-concentration follow-up in encounter's record
@@ -39,7 +39,7 @@ type SaveToTell struct {
 // One publisher per fact, and the owner is the publisher of its own strip.
 type ConditionRemoval struct {
 	// Owner is the condition that asked for the check and ends with a failure.
-	Owner dnd5eEvents.ConditionAddress
+	Owner status.Address
 
 	// Reason is why, carried onto the removal fact and through it onto
 	// everything the owner strips.

@@ -111,7 +111,7 @@ func (s *GiveStatusStatusesTestSuite) TestAGivingHealsAndIsHeldUnderItsLink() {
 	s.Equal(map[string]string{"fed": "fed-1"}, links(statusesOf(out.Resolved, heroID)))
 	s.Require().Len(out.Receivers, 1)
 	s.Equal(heroID, out.Receivers[0].Member)
-	s.Equal("fed-1", out.Receivers[0].Address.SourceID)
+	s.Equal("fed-1", out.Receivers[0].Address.Link)
 	s.Require().NotEmpty(out.WhenGiven, "the status's own heal")
 	s.Equal(status.WhenGivenHeal, out.WhenGiven[0].Kind)
 	s.Equal(2, out.WhenGiven[0].Applied)
@@ -170,7 +170,7 @@ func (s *GiveStatusStatusesTestSuite) TestAKeptStatusIsHeldByItsReceiversAndKept
 		"the giver keeps one record under the giving's link")
 	s.Require().Len(out.Receivers, 2)
 	for _, answer := range out.Receivers {
-		s.Equal("kb-1", answer.Address.SourceID)
+		s.Equal("kb-1", answer.Address.Link)
 	}
 }
 

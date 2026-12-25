@@ -8,7 +8,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -139,9 +138,7 @@ func (s *CastStatusTestSuite) TestTwinAnActivationAnImposedEffectAndEndedNameOne
 func (s *CastStatusTestSuite) imposedNamesAlike(hit *Output) {
 	machine := NewContest(&ContestInput{
 		Gate: mockeryGate(), SaverID: courierClericID, Cause: mockedCause(), Roller: facedRoller{d20: straightRoll, other: psychicFace},
-		Removal: &ConditionRemoval{Owner: dnd5eEvents.ConditionAddress{
-			MemberID: courierClericID, ConditionRef: ref("wary-both"),
-		}, Reason: "damaged"},
+		Removal: &ConditionRemoval{Owner: status.Address{Holder: courierClericID, Status: "wary-both"}, Reason: "damaged"},
 	})
 	contested, err := s.scenes.resolve(machine, s.twinClericHolds("wary-both")...)
 	if err != nil {

@@ -17,6 +17,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ActivationInput names one member using something they already carry.
@@ -145,7 +146,7 @@ type ActivationEffect struct {
 	TargetID string
 	Ref      string
 	Name     string
-	Address  dnd5eEvents.ConditionAddress
+	Address  status.Address
 
 	// GiverID is who gave the status an [EffectConditionApplied] names,
 	// beside its Address, as [ImposedEffect.GiverID] says: the giver the
