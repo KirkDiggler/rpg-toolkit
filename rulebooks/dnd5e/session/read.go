@@ -1077,27 +1077,18 @@ func projectWatchZones(zones []encounter.WatchZone) []WatchZone {
 }
 
 // ownShown is what a player's body shows because of what they hold, read off
-// their own sheet: from their statuses ([status.ReadSheet]'s Seen) or their
-// conditions, as [readsStatuses] says for the verb's game (nil while statuses are not
-// live).
+// their own sheet: from their statuses ([status.ReadSheet]'s Seen).
 func ownShown(game *status.Game, sheet *character.Character) (encounter.StatusShown, error) {
 	read, err := characterStatuses(sheet, game)
 	if err != nil {
 		return encounter.StatusShown{}, err
 	}
-	if read != nil {
-		return shownOf(read.read.Seen), nil
-	}
-	seenAs, err := sheet.SeenAs()
-	if err != nil {
-		return encounter.StatusShown{}, err
-	}
-	return statusShownFrom(seenAs), nil
+	return shownOf(read.read.Seen), nil
 }
 
 // shownOf is how a sheet's statuses say it is seen, as the encounter takes
 // it: the activity of the first of Body (the one that plays) and every Drawn
-// visual in order, as [statusShownFrom] reads the conditions' answer.
+// visual in order.
 func shownOf(seen status.Seen) encounter.StatusShown {
 	var shown encounter.StatusShown
 	if len(seen.Body) > 0 {

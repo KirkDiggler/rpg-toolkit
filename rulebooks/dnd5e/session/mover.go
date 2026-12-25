@@ -269,9 +269,8 @@ func (s moverSeam) heldMover(ctx context.Context, cast []resolution.Participant,
 // castHeldReads is what member's held statuses take away
 // ([statusSheet.heldReads]), read from the cast a call was refused with, for
 // telling a statuses-path refusal by the names the legacy path tells it with.
-// ok is false when the verb has no game, member is not in the cast, is read
-// from its conditions ([readsStatuses]), or cannot be read: the refusal is
-// then translated as it came.
+// ok is false when the verb has no game, member is not in the cast, or
+// cannot be read: the refusal is then translated as it came.
 func castHeldReads(
 	ctx context.Context, scope *writeScope, cast []resolution.Participant, member string,
 ) (heldReads, bool) {

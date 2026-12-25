@@ -25,12 +25,10 @@ import (
 
 // held_reads_test.go is WHAT A MEMBER HOLDS, READ ONE WAY. Every shared test
 // helper that asks "does she hold X" asks here first: the session's own rule
-// ([session.Manager.HeldForTest], which is readsStatuses over the session's
-// game and the stored sheet) says which ONE system the member is read from.
-// Read from statuses, the helper answers from the rows the sheet shows
-// (CharacterState.Statuses) or, for what a row does not show, the statuses as
-// saved; read from conditions, it answers as it always did. A helper never
-// reads both and never decides for itself which to read.
+// ([session.Manager.HeldForTest], over the session's game and the stored
+// sheet) reads the member from its statuses, and the helper answers from the
+// rows the sheet shows (CharacterState.Statuses) or, for what a row does not
+// show, the statuses as saved.
 
 // heldOf is what member of the session run holds, as the session reads it.
 func heldOf(t testing.TB, mgr *session.Manager, run, member string) session.HeldForTest {

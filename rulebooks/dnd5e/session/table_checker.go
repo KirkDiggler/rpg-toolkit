@@ -198,17 +198,22 @@ func (c *tableChecker) Worsen(ctx context.Context, in *worsenAsk) (*tableplay.Sc
 	return scoreOf(out)
 }
 
-// Passive is a seat's passive Perception: a guard's from its stored stat block,
-// a character's from its sheet.
+// Passive is a seat's passive Perception: a guard's from its stored stat
+// block, a character's from its sheet, each as its statuses leave it.
 func (c *tableChecker) Passive(ctx context.Context, member string) (int, error) {
+	game, err := c.scope.game()
+	if err != nil {
+		return 0, err
+	}
 	if sheet, ok := npcSheet(c.scope.data, member); ok {
-		return sheet.Senses.PassivePerception, nil
+		reads, err := monsterHeldReads(ctx, member, sheet, game)
+		return reads.passive, err
 	}
 	record, err := c.held.load(ctx, c.sheets, "table seat", member)
 	if err != nil {
 		return 0, err
 	}
-	passive, _, err := characterSheetReads(ctx, member, record)
+	passive, _, err := characterSheetReads(ctx, member, record, game)
 
 	return passive, err
 }

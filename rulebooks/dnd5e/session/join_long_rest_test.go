@@ -188,9 +188,9 @@ func (s *JoinLongRestTestSuite) TestDuplicateCurrentJoinDoesNotRestOrSave() {
 
 	// A clean, re-spent record: had the duplicate rested, the save counts and
 	// the hit points below would say so, and ErrNoMember proves encounter.Join
-	// — not rest — refused it. The same duplicate past an UNREADABLE condition
+	// — not rest — refused it. The same duplicate past an UNLOADABLE status
 	// is refused earlier, by the projection
-	// (TestADuplicateJoinPastAnUnreadableConditionRefusesAndWritesNothing).
+	// (TestADuplicateJoinPastAnUnloadableStatusRefusesAndWritesNothing).
 	spent := spentJoinFighter(s.T(), "bob")
 	s.characters.seed(s.T(), spent)
 	beforeSaves := s.characters.saves

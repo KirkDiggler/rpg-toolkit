@@ -315,13 +315,15 @@ func (s *SheetSeamSuite) TestAGoblinMayDisengageAsABonusAction() {
 	s.Zero(s.sheetOf("alice").BonusDisengage, "a player's bonus actions are its own sheet's economy")
 }
 
-// TestAnUnreadableStatBlockIsRefusedNotAnsweredZero: a monster whose stored
-// conditions cannot be read is refused as corrupt. Answering zero would be a
-// goblin that silently forgot its trait.
+// TestAnUnreadableStatBlockIsRefusedNotAnsweredZero: a monster holding a
+// status that will not load is refused as corrupt. Answering zero would be a
+// goblin that silently forgot what holds it.
 func (s *SheetSeamSuite) TestAnUnreadableStatBlockIsRefusedNotAnsweredZero() {
 	s.placeMonster("gob-1", refs.Monsters.Goblin().String())
 	block := &s.data.NPCs[len(s.data.NPCs)-1]
-	block.Conditions = append([]json.RawMessage{json.RawMessage(`not json`)}, block.Conditions...)
+	block.Statuses = append(block.Statuses, status.Data{
+		ID: refs.Conditions.Raging().ID, With: map[string]any{status.GiverHole: "gob-1"},
+	})
 
 	_, err := s.seam.Sheets([]encounter.MemberID{"gob-1"})
 	s.ErrorIs(err, ErrBadNPC)

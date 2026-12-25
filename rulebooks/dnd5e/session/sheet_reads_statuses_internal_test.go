@@ -12,7 +12,6 @@ import (
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/initiative"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -21,9 +20,7 @@ import (
 )
 
 // sheet_reads_statuses_internal_test.go is session-plan P3, READING SHEETS:
-// with statuses live, a sheet holding no condition is read from its statuses
-// (status.ReadSheet, Find, View) and one still holding a condition reads as
-// today. readsStatuses is the one decision every read makes.
+// a sheet is read from its statuses (status.ReadSheet, Find, View).
 
 // sheetReadsKneeling is a site status that shows on the body: it kneels,
 // and a halo is drawn on it.
@@ -79,29 +76,6 @@ func (s *SheetReadsStatusesSuite) TestHeldConditionsAndStatusesSplitByOwner() {
 	s.Empty(reads.cannotSpeak)
 }
 
-// TestASheetHoldingAConditionReadsAsToday: with statuses live, a sheet that
-// still holds a condition is read from its conditions alone, exactly as with
-// statuses off; its statuses are not read beside them.
-func (s *SheetReadsStatusesSuite) TestASheetHoldingAConditionReadsAsToday() {
-	held := strikeFixtureFighter("alice")
-	held.Statuses = []status.Data{{ID: "held"}}
-	commanded, err := conditions.NewCommandedCondition("alice", refs.Spells.Command().String(), "bard", "flee", 1)
-	s.Require().NoError(err)
-	raw, err := commanded.ToJSON()
-	s.Require().NoError(err)
-	held.Conditions = append(held.Conditions, raw)
-
-	_, live, err := characterHeldReads(s.ctx, "alice", held, s.game)
-	s.Require().NoError(err)
-	_, off, err := characterHeldReads(s.ctx, "alice", held, nil)
-	s.Require().NoError(err)
-	s.Equal(off, live)
-	s.Empty(live.cannotMove, "the held status is not read beside a condition")
-	s.True(readsStatuses(s.game, false))
-	s.False(readsStatuses(s.game, true))
-	s.False(readsStatuses(nil, false), "statuses off reads the conditions")
-}
-
 // TestAWarmedUpMemberRollsInitiativePlusOne: a status's flat initiative bonus
 // is the sheet's own contribution, sourced by the status's ref and title, and
 // the session's modifiers carry it exactly once ([modifiersFor] over the
@@ -131,16 +105,12 @@ func (s *SheetReadsStatusesSuite) TestAWarmedUpMemberRollsInitiativePlusOne() {
 // TestTheSheetsStatusRowsCarryStatusRefs: each row the sheet shows names its
 // status by ref and title, in the order held.
 func (s *SheetReadsStatusesSuite) TestTheSheetsStatusRowsCarryStatusRefs() {
-	rows, err := sheetStatusRows(s.game, false, []status.Data{{ID: "warmed-up"}, inspiredStatus})
+	rows, err := sheetStatusRows(s.game, []status.Data{{ID: "warmed-up"}, inspiredStatus})
 	s.Require().NoError(err)
 	s.Require().Len(rows, 2)
 	s.Equal("dnd5e:statuses:warmed-up", rows[0].Ref)
 	s.Equal("Warmed up", rows[0].Title)
 	s.Equal(status.RefOf(refs.Conditions.Inspired().ID).String(), rows[1].Ref)
-
-	none, err := sheetStatusRows(s.game, true, []status.Data{{ID: "warmed-up"}})
-	s.Require().NoError(err)
-	s.Nil(none, "a sheet holding a condition shows its conditions, not status rows")
 }
 
 // TestAnUnknownFactIsLeftUnsaid: a monster's sheet does not know whether it
@@ -166,9 +136,8 @@ func (s *SheetReadsStatusesSuite) TestAnInspiredAllyIsFoundAmongItsStatuses() {
 	s.True(held)
 
 	commanded := []status.Data{{ID: refs.Conditions.Commanded().ID, With: map[string]any{"giver": "cleric-1", "word": "flee"}}}
-	s.True(compelledHeld(nil, commanded, s.game))
-	s.False(compelledHeld(nil, commanded, nil), "statuses off reads the conditions, which hold none")
-	s.False(compelledHeld(nil, nil, s.game))
+	s.True(compelledHeld(commanded))
+	s.False(compelledHeld(nil))
 }
 
 // TestACommandedSheetObeysItsStatusesWord: the compulsion is the word and the
@@ -211,31 +180,13 @@ func (s *SheetReadsStatusesSuite) TestAStatusThatTakesActingAwayExplainsTheRefus
 	refusal := wordActShortfall(sheet, s.game)
 	s.Require().NotNil(refusal)
 	s.Equal([]string{"Dazed"}, refusal.HeldBy)
-	// Statuses off, the session reads the conditions, which hold none; the
-	// sheet itself, given no game, reads its statuses over the rulebook's
-	// alone (rulebooks/dnd5e status-kinds 7c5dc412), where "dazed", a site
-	// status, is not: it fails closed, and the refusal says so, never naming
-	// a hold it may not be under.
+	// With no game the sheet's holds cannot be read at all: it fails closed,
+	// never naming a hold it may not be under.
 	off := wordActShortfall(sheet, nil)
 	s.Require().NotNil(off, "a sheet whose holds cannot be read cannot act")
 	s.Empty(off.HeldBy)
-	s.Require().ErrorIs(off.Unread, status.ErrNotInGame)
-	s.EqualError(off, "You hold a status this game does not have; you cannot act.")
+	s.Require().ErrorIs(off.Unread, ErrInvalidSession)
 	s.Require().ErrorIs(off, ErrCannotAct)
-}
-
-// TestAMonsterIsPricedFromOneSystem: a reader that would read both is handed
-// the sheet as one system holds it: whole on the statuses path, its
-// statuses dropped when it still holds a condition.
-func (s *SheetReadsStatusesSuite) TestAMonsterIsPricedFromOneSystem() {
-	goblin := &monster.Data{ID: "gob-1", Statuses: []status.Data{{ID: refs.MonsterTraits.NimbleEscape().ID}}}
-	s.Same(goblin, oneSystemOf(goblin, s.game))
-
-	goblin.Conditions = []json.RawMessage{json.RawMessage(`{}`)}
-	legacy := oneSystemOf(goblin, s.game)
-	s.Empty(legacy.Statuses)
-	s.Len(goblin.Statuses, 1, "the stored sheet is not changed")
-	s.Empty(oneSystemOf(&monster.Data{Statuses: goblin.Statuses}, nil).Statuses, "statuses off reads the conditions")
 }
 
 // TestASiteStatusRaisingMaxHitPointsShowsOnThePlayedSheet: the sheet the one

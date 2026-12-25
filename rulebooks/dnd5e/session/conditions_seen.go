@@ -45,37 +45,24 @@ var _ encounter.Conditions = equipmentSeam{}
 //     Nil: unknown, never "holds nothing".
 //   - A monster with no sheet in this session record. Nil.
 //   - A player or monster whose sheet IS found always gets a non-nil set,
-//     empty when the sheet holds no conditions, because that is a real
+//     empty when the sheet holds no statuses, because that is a real
 //     observation.
 //
-// # Statuses, when a sheet is read from them
+// # A sheet is seen holding its statuses
 //
-// A sheet [readsStatuses] reads from its statuses (statuses are live and it
-// holds no condition) is seen holding its statuses instead: each as the row
-// ([seenStatuses]) of its ref ([status.RefOf]), its link as the source, and
-// what it was given with ([status.GivenKey]). A sheet still holding a
-// condition is seen holding its conditions alone, so no sighting reports both
-// systems.
-//
-// # A trait is a condition, and an unreadable condition is unknown
-//
-// A monster's stored list also carries its stat-block traits. A trait is a
-// condition and is listed beside the rest ([conditions.HeldAddresses]). A
-// stored condition that cannot be read still makes the member's holdings
-// unknown (nil).
+// Each as the row ([seenStatuses]) of its ref ([status.RefOf]), its link as
+// the source, and what it was given with ([status.GivenKey]). A status whose
+// with cannot be written makes the member's holdings unknown (nil).
 // Refusing that sheet is not this seam's job: every path that loads it to
 // play — Join's projection, Resolve — is strict and refuses it there
-// (TestARejoinPastACorruptConditionIsRefused). This seam is a read beside
-// those, asked during sight refreshes, so it neither repeats that refusal nor
-// lists the rest, which would claim the unreadable one is known to be absent.
+// (TestARejoinPastAnUnloadableStatusRefusesAndWritesNothing). This seam is a
+// read beside those, asked during sight refreshes, so it neither repeats that
+// refusal nor lists the rest, which would claim the unreadable one is known
+// to be absent.
 func (s equipmentSeam) Conditions(
 	members []encounter.MemberID,
 ) (map[encounter.MemberID]*encounter.ConditionSet, error) {
 	out := make(map[encounter.MemberID]*encounter.ConditionSet, len(members))
-	game, err := s.statusGame()
-	if err != nil {
-		return nil, err
-	}
 
 	for _, id := range members {
 		name := string(id)
@@ -96,7 +83,7 @@ func (s equipmentSeam) Conditions(
 				out[id] = nil
 				continue
 			}
-			set = seenHolding(name, game, sheet.Conditions, sheet.Statuses)
+			set = seenStatuses(sheet.Statuses)
 		case encounter.KindPlayer:
 			data, fetchErr := s.sheets.load(s.ctx, "character", name)
 			if fetchErr != nil {
@@ -106,7 +93,7 @@ func (s equipmentSeam) Conditions(
 				}
 				return nil, fetchErr
 			}
-			set = seenHolding(name, game, data.Conditions, data.Statuses)
+			set = seenStatuses(data.Statuses)
 		default:
 			return nil, fmt.Errorf(
 				"conditions member %q has unknown roster kind %q: %w", name, kind, ErrInvalidSession)
@@ -200,72 +187,37 @@ func (s equipmentSeam) StatusShows(
 	return out, nil
 }
 
-// monsterShows is what a monster's body shows, read from one system
-// ([readsStatuses]): its held statuses' answer ([status.SheetRead.Seen])
-// when it holds no condition and the verb has a game, its conditions'
-// ([monster.Monster.SeenAs]) otherwise. known is false for a sheet that
-// shows nothing because it holds nothing, and for one that cannot be read
+// monsterShows is what a monster's body shows: its held statuses' answer
+// ([status.SheetRead.Seen]). known is false for a sheet that cannot be read
 // (see [equipmentSeam.StatusShows] for why that is not refused here).
 func (s equipmentSeam) monsterShows(sheet *monster.Data, game *status.Game) (encounter.StatusShown, bool) {
-	statuses := readsStatuses(game, len(sheet.Conditions) > 0)
-	if !statuses && len(sheet.Conditions) == 0 {
-		return encounter.StatusShown{}, false
-	}
 	loaded, err := playMonster(s.ctx, sheet, game)
 	if err != nil {
 		return encounter.StatusShown{}, false
 	}
-	if statuses {
-		read, err := readStatuses(game, sheet.Statuses, loaded.SheetFacts())
-		if err != nil {
-			return encounter.StatusShown{}, false
-		}
-		return statusShownFromStatuses(read.read.Seen), true
-	}
-	answer, err := loaded.SeenAs()
+	read, err := readStatuses(game, sheet.Statuses, loaded.SheetFacts())
 	if err != nil {
 		return encounter.StatusShown{}, false
 	}
-	return statusShownFrom(answer), true
+	return statusShownFromStatuses(read.read.Seen), true
 }
 
-// characterShows is monsterShows for a player's sheet
-// ([character.Character.SeenAs] on the conditions side).
+// characterShows is monsterShows for a player's sheet.
 func (s equipmentSeam) characterShows(data *character.Data, game *status.Game) (encounter.StatusShown, bool) {
 	loaded, err := playCharacter(s.ctx, data, game)
 	if err != nil {
 		return encounter.StatusShown{}, false
 	}
-	if readsStatuses(game, len(data.Conditions) > 0) {
-		read, err := readStatuses(game, data.Statuses, loaded.SheetFacts())
-		if err != nil {
-			return encounter.StatusShown{}, false
-		}
-		return statusShownFromStatuses(read.read.Seen), true
-	}
-	answer, err := loaded.SeenAs()
+	read, err := readStatuses(game, data.Statuses, loaded.SheetFacts())
 	if err != nil {
 		return encounter.StatusShown{}, false
 	}
-	return statusShownFrom(answer), true
+	return statusShownFromStatuses(read.read.Seen), true
 }
 
-// statusShownFrom reads a sheet's answer to how it is seen as what the
-// encounter takes: the activity is the first of Body (the one that plays, the
-// rules already chose it), and the visuals are every Drawn visual in order.
-func statusShownFrom(seen *conditions.SeenAsOutput) encounter.StatusShown {
-	var shown encounter.StatusShown
-	if len(seen.Body) > 0 {
-		shown.Activity = seen.Body[0].Activity
-	}
-	for _, drawn := range seen.Drawn {
-		shown.Visuals = append(shown.Visuals, drawn.Visual)
-	}
-	return shown
-}
-
-// statusShownFromStatuses is [statusShownFrom] over the held statuses'
-// answer ([status.SeenFrom]): the same reading of the rules' own order.
+// statusShownFromStatuses is how the held statuses' answer
+// ([status.SeenFrom]) shows, read in the rules' own order: the activity of
+// the first of Body and every Drawn visual.
 func statusShownFromStatuses(seen status.Seen) encounter.StatusShown {
 	var shown encounter.StatusShown
 	if len(seen.Body) > 0 {
@@ -325,15 +277,6 @@ func (s equipmentSeam) statusGame() (*status.Game, error) {
 	return standingSeam{data: s.data, facts: s.facts}.statusGame()
 }
 
-// seenHolding is what a member with this sheet is seen holding: its statuses
-// when [readsStatuses] says so for game, its conditions otherwise.
-func seenHolding(member string, game *status.Game, held []json.RawMessage, statuses []status.Data) *encounter.ConditionSet {
-	if readsStatuses(game, len(held) > 0) {
-		return seenStatuses(statuses)
-	}
-	return seenConditions(member, held)
-}
-
 // seenStatuses is a sheet's held statuses as a sighting carries them, in
 // sheet order: each one's ref ([status.RefOf]), its link as the source, and
 // what it was given with as [status.GivenKey] spells it, so a reader can give
@@ -381,10 +324,9 @@ func conditionFingerprint(set *encounter.ConditionSet) string {
 //
 // Only members this verb touched can have changed: a player whose sheet the
 // verb wrote ([writeScope.sheetsWritten]), or a monster whose sheet the verb
-// replaced with different conditions than it held before
-// ([writeScope.npcConditionsBefore]). Both are recorded where the write
-// happens; nothing is keyed at the verb's open, and a monster this verb never
-// wrote is never fingerprinted. A member the verb never touched is never
+// replaced ([writeScope.npcSheetsReplaced]). Both are recorded where the
+// write happens; nothing is keyed at the verb's open, and a monster this verb
+// never wrote is never read. A member the verb never touched is never
 // compared, so a sighting that is legitimately stale — a watcher who cannot
 // see the member now, or a change no verb declared — draws no re-look, no
 // beat and no sheet read on any later commit. For each touched member, what
@@ -407,20 +349,10 @@ func (m *Manager) recheckChangedConditions(scope *writeScope) error {
 	for id := range scope.sheetsWritten {
 		touched[id] = true
 	}
-	game, err := scope.standing.statusGame()
-	if err != nil {
-		return fmt.Errorf("condition freshness: %w", err)
-	}
-	for id, before := range scope.npcConditionsBefore {
-		sheet, found := npcSheet(scope.data, string(id))
-		if !found {
-			continue
-		}
-		// A monster read from its statuses has no "before" of them kept
-		// (write.go fingerprints conditions), so a replaced one is always
-		// compared with what its watchers saw, which is where a change shows.
-		if readsStatuses(game, len(sheet.Conditions) > 0) ||
-			conditionFingerprint(seenConditions(sheet.ID, sheet.Conditions)) != before {
+	// A replaced monster is always compared with what its watchers saw,
+	// which is where a change shows.
+	for id := range scope.npcSheetsReplaced {
+		if _, found := npcSheet(scope.data, string(id)); found {
 			touched[id] = true
 		}
 	}

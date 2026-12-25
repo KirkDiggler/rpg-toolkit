@@ -5,7 +5,6 @@ package session
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
@@ -18,26 +17,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
-
-// TestABlobNamedInspiredUnderAnotherTypeIsNotADie: the question is whether the
-// stored ref IS Inspired, all of it. A blob whose id is "inspired" under the
-// features type is a different noun. HoldsRef reads refs and loads nothing, so
-// the unregistered ref is not an error here, only a no.
-//
-// LEGACY SUBJECT: a stored ref's type is the conditions blob's shape; a
-// status is named by its id alone. It stands until the flip.
-func TestABlobNamedInspiredUnderAnotherTypeIsNotADie(t *testing.T) {
-	repo := &equipmentCharacters{byID: map[string]*character.Data{
-		"ally": {ID: "ally", Conditions: []json.RawMessage{
-			json.RawMessage(`{"ref":{"module":"dnd5e","type":"features","id":"inspired"}}`),
-		}},
-	}}
-	m := &Manager{characters: repo}
-
-	_, held, err := m.holdsInspiration(context.Background(), "ally", nil)
-	require.NoError(t, err)
-	require.False(t, held, "dnd5e:features:inspired is not dnd5e:conditions:inspired")
-}
 
 // TestAnInspiredBlobIsADie is the other half: the real die is found. On
 // statuses it is the inspired status the ally's sheet holds, and the game
@@ -53,7 +32,7 @@ func TestAnInspiredBlobIsADie(t *testing.T) {
 	why, held, err := m.holdsInspiration(context.Background(), "ally", game)
 	require.NoError(t, err)
 	require.True(t, held, refs.Conditions.Inspired().String())
-	require.Equal(t, legacyAlreadyInspired, why, "in the status's own words")
+	require.Equal(t, "already inspired", why, "in the status's own words")
 }
 
 // inspirationAllies builds the candidate universe for a bard beside one ally,
@@ -108,18 +87,16 @@ func inspirationAllies(t *testing.T, repo CharacterRepository) ([]targetPrefligh
 // "they hold none", and an available row over it would let a second die land
 // on the first. Only ErrNoCharacter means "no sheet".
 func TestAnUnreadableAllySheetRefusesInspirationCandidates(t *testing.T) {
-	// LEGACY SUBJECT: an unparsable conditions blob is the legacy shape
-	// itself; it stands until the flip.
-	t.Run("stored conditions that do not parse", func(t *testing.T) {
-		// The blob must not parse: `{}` or `{"ref":null}` parses, compares
-		// unequal and answers no.
+	t.Run("a sheet with no game to read its statuses by", func(t *testing.T) {
+		// The fixture's standing is no standingSeam, so the verb has no game:
+		// the ally's statuses cannot be read, and that is not "none held".
 		repo := &equipmentCharacters{byID: map[string]*character.Data{
-			"ally": {ID: "ally", Conditions: []json.RawMessage{json.RawMessage("not json")}},
+			"ally": {ID: "ally", Statuses: []status.Data{{ID: "inspired"}}},
 		}}
 
 		_, err := inspirationAllies(t, repo)
 
-		require.Error(t, err)
+		require.ErrorIs(t, err, ErrInvalidSession)
 		require.Contains(t, err.Error(), "inspiration offers")
 	})
 

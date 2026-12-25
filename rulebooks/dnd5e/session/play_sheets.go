@@ -14,14 +14,13 @@ import (
 
 // THE ONE LOADER OF A SHEET FOR PLAY. Every read of a live character or
 // monster this package makes in play goes through playCharacter,
-// playMonster, playMonsterRecord or playMonsterData, and each hands the
+// playMonster or playMonsterData, and each hands the
 // sheet the verb's game
 // ([character.Character.ReadStatusesIn], [monster.Monster.ReadStatusesIn],
 // [monster.Data.ReadStatusesIn]), so the sheet answers what it cannot do,
 // its slots, its capacity and its maximum hit points from its statuses over
 // the game this session plays, never over a game it was not given. The game
-// is the verb's (nil while statuses are not live, [Manager.statusesGame]),
-// and the sheet carries it at runtime only: it is never saved.
+// is the verb's ([Manager.statusesGame]), and the sheet carries it at runtime only: it is never saved.
 //
 // TestPlayLoadsGoThroughTheOneLoader holds the package to it: a direct load
 // anywhere else in the package is a failing test, outside the reads that are
@@ -50,19 +49,6 @@ var loadMonsterForSheet = monstertraits.LoadMonster
 // [monstertraits.LoadMonster].
 func playMonster(ctx context.Context, data *monster.Data, game *status.Game) (*monster.Monster, error) {
 	sheet, err := loadMonsterForSheet(ctx, data)
-	if err != nil {
-		return nil, err
-	}
-	sheet.ReadStatusesIn(game)
-	return sheet, nil
-}
-
-// playMonsterRecord loads data as a live monster as [monster.Load] does, its
-// carried conditions not prepared (a read that wants only the stat block's
-// own numbers), reading its statuses over game. Errors: those of
-// [monster.Load].
-func playMonsterRecord(ctx context.Context, data *monster.Data, game *status.Game) (*monster.Monster, error) {
-	sheet, err := monster.Load(ctx, data)
 	if err != nil {
 		return nil, err
 	}

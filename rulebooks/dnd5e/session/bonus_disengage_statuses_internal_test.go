@@ -8,7 +8,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -41,7 +40,7 @@ func (s *BonusDisengageStatusesSuite) TestAGoblinHoldingNimbleEscapeIsReadFromIt
 	_, held := status.Find(block.Statuses, trait)
 	s.Require().True(held, "precondition: the mint gives the trait as a status")
 
-	got, err := bonusDisengageOf(block, func(core.Ref) (string, bool) { return "", false }, s.game)
+	got, err := bonusDisengageOf(block)
 
 	s.Require().NoError(err)
 	s.Equal(status.RefOf(trait).String(), got.Ref)
@@ -56,7 +55,7 @@ func (s *BonusDisengageStatusesSuite) TestAWolfHoldingNoTraitStatusIsNotRead() {
 	s.Require().NoError(err)
 	block.Conditions = nil
 
-	got, err := bonusDisengageOf(block, func(core.Ref) (string, bool) { return "", false }, s.game)
+	got, err := bonusDisengageOf(block)
 
 	s.Require().NoError(err)
 	s.Empty(got.Ref)

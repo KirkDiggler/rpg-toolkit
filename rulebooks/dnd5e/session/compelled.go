@@ -5,11 +5,9 @@ package session
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
@@ -127,9 +125,7 @@ type compulsion struct {
 
 // compulsionOn reads the member's stored sheet and finds the compulsion if
 // one is there: what its statuses say compels it ([status.ReadSheet]'s
-// Compelled, the first given winning) when [readsStatuses] says so for the
-// verb's game, and the Commanded among its conditions ([commandedIn])
-// otherwise.
+// Compelled, the first given winning).
 func (d compelledDriver) compulsionOn(member encounter.MemberID) (compulsion, bool, error) {
 	characters, monsters, err := d.scope.standing.recordsFor([]encounter.MemberID{member})
 	if err != nil {
@@ -152,68 +148,7 @@ func (d compelledDriver) compulsionOn(member encounter.MemberID) (compulsion, bo
 		}
 		return compulsion{word: read.read.Compelled.Word, caster: read.read.Compelled.By}, true, nil
 	}
-	data, held := commandedIn(storedConditionsOf(characters, monsters)[string(member)])
-	if !held {
-		return compulsion{}, false, nil
-	}
-	return compulsion{word: data.Word, caster: data.CasterID}, true, nil
-}
-
-// commandedIn finds the compulsion among a sheet's stored blobs, asking
-// [conditions.DecodeCommanded] ONE BLOB AT A TIME and keeping the FIRST one
-// that answers.
-//
-// # The first applied wins, and a sheet may really hold two
-//
-// The caster is part of the compulsion's identity, so two casters' Commands
-// stand side by side: nothing removes another caster's spell, and each ends on
-// its own clock. One turn cannot obey two words, and the one it obeys is the
-// one that got there FIRST — Kirk's ruling, 2026-09-12, on the precedent the
-// rulebook already sets for a die: DescribeSelectedRollContributions walks the
-// persisted order and takes the OLDEST applicable provider in a stacking group,
-// which is why a second Bane contributes nothing while the first stands. A turn
-// is that question asked of a turn instead of a roll, and answering it the
-// other way would give the engine two rules for "who wins when two spells
-// overlap" depending on what was overlapping.
-//
-// A second Command from the SAME caster never reaches this decision: resolution
-// replaces an existing instance of one address before applying the new one, so
-// the sheet holds one.
-//
-// # The order kept here is this function's own
-//
-// [conditions.DecodeCommanded] answers the same way for a whole list, so the
-// two agree today and neither is deriving its answer from the other. That is
-// worth one sentence rather than a claim of independence: the ruling moved once
-// while this branch was open, and because each call here answers about a SINGLE
-// blob, moving with it was one line — which match the loop keeps — rather than
-// a question about what the reader would do with the rest.
-//
-// # Why one at a time, stated honestly
-//
-// DecodeCommanded reports an unreadable blob anywhere on the sheet, deliberately
-// — its own doc says a sheet whose conditions cannot all be read is a sheet
-// nobody should be deciding turns from. Asked per blob, an unreadable one costs
-// exactly itself, so a corrupt entry cannot hide a real compulsion. Hiding one
-// here is worse than it sounds, because participation has already answered
-// Driven: the driver would find nothing, delegate, and a commanded PLAYER's turn
-// would be taken by the host's monster brain.
-//
-// Resolution's attach refuses a record carrying an unreadable condition one
-// seam earlier, so the leniency is defence in depth, and it is also a DIVERGENCE from the
-// provider's stated judgement, taken on purpose: this module already answers an
-// unreadable sheet by refusing that member's offers rather than the whole read,
-// and [holdsCompulsion] one file over must stay lenient for two tested rulings
-// that predate Command. The two readers have to agree — a member called Driven
-// whose driver found nothing is a turn nobody takes — so they are lenient
-// together or not at all.
-func commandedIn(stored []json.RawMessage) (*conditions.CommandedConditionData, bool) {
-	for _, raw := range stored {
-		if data, held, err := conditions.DecodeCommanded([]json.RawMessage{raw}); err == nil && held {
-			return data, true
-		}
-	}
-	return nil, false
+	return compulsion{}, false, nil
 }
 
 // obey asks resolution what the word means, on an interaction built exactly as

@@ -76,7 +76,7 @@ func (m *Manager) initiativeFor(sheets sheetSeam) initiativeSeam {
 // [sheetSeam.sheetOf], never answered with no modifiers: zero is a real
 // modifier.
 //
-// A sheet [readsStatuses] reads from its statuses is loaded with the game
+// A sheet is loaded with the game
 // ([playCharacter], [playMonster]), and its own answer carries each held
 // status's flat bonus, one contribution per status under the status's ref
 // and title: the session adds nothing beside it, so a bonus is counted once.

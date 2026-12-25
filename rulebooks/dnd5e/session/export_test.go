@@ -466,11 +466,10 @@ func GivenStatusesForTest(givings ...classes.StatusRef) []status.Data {
 func FreeStatusesForTest() []status.Data { return freeStatuses() }
 
 // HeldForTest is what one member holds as the session reads it: from its
-// statuses or from its conditions, never both, as [readsStatuses] decides
-// for the session's game and the member's stored sheet.
+// statuses, over the session's game and the member's stored sheet.
 type HeldForTest struct {
-	// Statuses says the member is read from its statuses. False: it is read
-	// from its conditions, and Rows and Saved are empty.
+	// Statuses says the member is read from its statuses: always, since the
+	// flip; kept for the helpers that assert it as a precondition.
 	Statuses bool
 	// Rows are the rows its sheet shows for them (CharacterState.Statuses).
 	Rows []StatusRow
@@ -482,8 +481,7 @@ type HeldForTest struct {
 // HeldForTest reads what member holds the way the session reads it: the
 // session's game ([Manager.statusesGame]) and the member's stored sheet, a
 // monster's from the session's NPCs and a player's from the character
-// store, through [readsStatuses] and, on the statuses side,
-// [sheetStatusRows]. Errors: the session or the sheet cannot be read; a held
+// store, through [sheetStatusRows]. Errors: the session or the sheet cannot be read; a held
 // status the game does not have.
 func (m *Manager) HeldForTest(ctx context.Context, sessionID, member string) (HeldForTest, error) {
 	data, err := m.loadSessionData(ctx, sessionID)
@@ -501,12 +499,11 @@ func (m *Manager) heldIn(ctx context.Context, data *SessionData, member string) 
 	if err != nil {
 		return HeldForTest{}, err
 	}
-	var holdsCondition bool
 	var saved []status.Data
 	found := false
 	for i := range data.NPCs {
 		if data.NPCs[i].ID == member {
-			holdsCondition, saved, found = len(data.NPCs[i].Conditions) > 0, data.NPCs[i].Statuses, true
+			saved, found = data.NPCs[i].Statuses, true
 			break
 		}
 	}
@@ -515,12 +512,9 @@ func (m *Manager) heldIn(ctx context.Context, data *SessionData, member string) 
 		if err != nil {
 			return HeldForTest{}, err
 		}
-		holdsCondition, saved = len(sheet.Conditions) > 0, sheet.Statuses
+		saved = sheet.Statuses
 	}
-	if !readsStatuses(game, holdsCondition) {
-		return HeldForTest{}, nil
-	}
-	rows, err := sheetStatusRows(game, holdsCondition, saved)
+	rows, err := sheetStatusRows(game, saved)
 	if err != nil {
 		return HeldForTest{}, err
 	}

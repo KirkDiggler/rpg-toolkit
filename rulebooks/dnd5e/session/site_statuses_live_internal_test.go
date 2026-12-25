@@ -268,11 +268,10 @@ func (s *SiteStatusesLiveSuite) TestActsArriveInTheOrderWritten() {
 	}
 }
 
-// TestACountIsLabelledByTheOneDecision: a sheet read by its statuses has its
-// count labelled by the status held under the link, and nothing held there
-// is no status at that application; a sheet that still holds a condition is
-// read by its conditions alone, even with a status held under that link.
-func (s *SiteStatusesLiveSuite) TestACountIsLabelledByTheOneDecision() {
+// TestACountIsLabelledByTheStatusUnderItsLink: a count is labelled by the
+// status held under the link, and nothing held there is no status at that
+// application.
+func (s *SiteStatusesLiveSuite) TestACountIsLabelledByTheStatusUnderItsLink() {
 	s.say("warmed-up")
 	application := statusApplicationID("sess", "warmed-up", "alice", "cook")
 	scope, err := s.mgr.openForChange(s.ctx, "wait", "sess")
@@ -283,19 +282,11 @@ func (s *SiteStatusesLiveSuite) TestACountIsLabelledByTheOneDecision() {
 	s.Equal("warmed-up", label, "the status held under the link")
 	_, err = s.mgr.statusIDAtApplication(s.ctx, scope, "alice", "no-such-giving")
 	s.True(errors.Is(err, errNoStatusAtApplication), "nothing held under that link")
-
-	alice := s.chars.byID["alice"]
-	alice.Conditions = append(alice.Conditions, json.RawMessage(`{"ref":"dnd5e:conditions:opportunity_attack","member_id":"alice"}`))
-	scope, err = s.mgr.openForChange(s.ctx, "wait", "sess")
-	s.Require().NoError(err)
-	_, err = s.mgr.statusIDAtApplication(s.ctx, scope, "alice", application)
-	s.True(errors.Is(err, errNoStatusAtApplication), "a condition holder is read by its conditions, never its statuses")
 }
 
 // TestANextTurnStatusAwaitsNoTurnOnTheStatusesPath: a status ending at its
 // holder's next turn, given on the statuses path, reports no next-turn wait:
-// only a condition announces one, so [Manager.ruleWaitAt], which reads
-// conditions, is never asked on this path.
+// only a condition announced one, and the session no longer lands one.
 func (s *SiteStatusesLiveSuite) TestANextTurnStatusAwaitsNoTurnOnTheStatusesPath() {
 	asked := s.ask("gust")
 	s.Require().True(asked.given())

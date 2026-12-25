@@ -5,9 +5,7 @@ package session
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"slices"
 	"sort"
 	"time"
 
@@ -323,7 +321,7 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 	}
 
 	state := characterStateFrom(projected)
-	if state.Statuses, err = sheetStatusRows(game, len(record.Conditions) > 0, record.Statuses); err != nil {
+	if state.Statuses, err = sheetStatusRows(game, record.Statuses); err != nil {
 		return nil, fmt.Errorf("join: %w", saveErrorAfterWrites(scope, "",
 			fmt.Errorf("character %q: %w: %v", in.Member, ErrBadCharacter, err)))
 	}
@@ -1226,18 +1224,13 @@ type writeScope struct {
 	// the report's text is never read back as an event.
 	sheetsWritten map[encounter.MemberID]bool
 
-	// npcConditionsBefore is a monster sheet's conditions as they stood
-	// before this verb first replaced that sheet, fingerprinted for
-	// comparison — recorded by [writeScope.replaceMonsterSheet], and only for
-	// the monsters this verb wrote, so a verb that touches no monster keys
-	// none. See [Manager.recheckChangedConditions].
-	npcConditionsBefore map[encounter.MemberID]string
-
-	// npcConditionsStored is a monster sheet's stored conditions as they stood
-	// before this verb first replaced that sheet, kept to tell what changed on
-	// it for the creature's own machine ([Manager.landStatusChanges],
-	// rpg-project#1656). Only for the monsters this verb wrote.
-	npcConditionsStored map[encounter.MemberID][]json.RawMessage
+	// npcSheetsReplaced is every monster whose sheet this verb replaced —
+	// recorded by [writeScope.replaceMonsterSheet], and only for the
+	// monsters this verb wrote, so a verb that touches no monster keys none.
+	// See [Manager.recheckChangedConditions] and, for what changed on it for
+	// the creature's own machine, [Manager.landStatusChanges]
+	// (rpg-project#1656).
+	npcSheetsReplaced map[encounter.MemberID]bool
 
 	// statusSeen is, per monster, the holdings (what the status word reads,
 	// copy by copy: [statusCopies]) the creature has been told of in this
@@ -1381,19 +1374,12 @@ func (s *writeScope) replaceMonsterSheet(dirty *monster.Data) {
 			continue
 		}
 		id := encounter.MemberID(dirty.ID)
-		if _, kept := s.npcConditionsStored[id]; !kept {
-			if s.npcConditionsStored == nil {
-				s.npcConditionsStored = make(map[encounter.MemberID][]json.RawMessage)
+		if !s.npcSheetsReplaced[id] {
+			if s.npcSheetsReplaced == nil {
+				s.npcSheetsReplaced = make(map[encounter.MemberID]bool)
 			}
-			s.npcConditionsStored[id] = slices.Clone(s.data.NPCs[i].Conditions)
+			s.npcSheetsReplaced[id] = true
 			s.seeStatusesBefore(id, &s.data.NPCs[i])
-		}
-		if _, seen := s.npcConditionsBefore[id]; !seen {
-			if s.npcConditionsBefore == nil {
-				s.npcConditionsBefore = make(map[encounter.MemberID]string)
-			}
-			s.npcConditionsBefore[id] = conditionFingerprint(
-				seenConditions(s.data.NPCs[i].ID, s.data.NPCs[i].Conditions))
 		}
 		s.data.NPCs[i] = *dirty
 		// The sheet changed: the verb's kept participation answer for it is

@@ -302,8 +302,7 @@ func (m *Manager) compileOffersFor(
 	}
 
 	// The verb's game: what the member's and the roster's holds are read with
-	// ([readsStatuses]) and what resolution is handed; nil while statuses are
-	// not live.
+	// and what resolution is handed.
 	game, err := m.statusesGame(ctx, data)
 	if err != nil {
 		return nil, fmt.Errorf("member %q: %w", member, err)
@@ -557,8 +556,7 @@ type compileAttackOfferInput struct {
 	Candidates         []targetPreflight
 	Cast               []resolution.Participant
 	DependencyFailures []resolutionDependencyFailure
-	// Game is the verb's game, what the attacker's holds are read with
-	// ([readsStatuses]); nil while statuses are not live.
+	// Game is the verb's game, what the attacker's holds are read with.
 	Game *status.Game
 }
 
@@ -754,8 +752,7 @@ func (m *Manager) buildDeathSaveOffer(
 // whether ANY step at all is still possible — one cell, five feet, the
 // smallest unit this grid has — and Remaining is the actual feet left.
 //
-// What holds the member is read from its statuses or its conditions as
-// [readsStatuses] says for game ([characterStatuses]).
+// What holds the member is read from its statuses ([characterStatuses]).
 func buildMoveOffer(session, member string, sheet *character.Character, game *status.Game) (compiledOffer, error) {
 	id, variant, err := selectorIDFor(session, member, VerbMove, SlotNone, nil, nil, "", "")
 	if err != nil {
@@ -959,8 +956,7 @@ type speakMenu struct {
 	// lines is the menu, in target order and then authored order.
 	lines []speakLine
 
-	// game is the game the speaker's and the creatures' holds are read with
-	// ([readsStatuses]); nil while statuses are not live.
+	// game is the game the speaker's and the creatures' holds are read with.
 	game *status.Game
 }
 
@@ -973,7 +969,7 @@ type speakLine struct {
 
 // forSpeaker keeps prop options even when the member cannot address a creature.
 // The hold only explains a row if there is nothing left to offer. What holds
-// the speaker is read as [readsStatuses] says for the menu's game.
+// the speaker is read from its statuses over the menu's game.
 func (m speakMenu) forSpeaker(sheet *character.Character) (speakMenu, *CannotSpeakError) {
 	if sheet != nil {
 		if heldBy, err := cannotSpeakOf(sheet, m.game); err == nil && len(heldBy) > 0 {
@@ -1050,10 +1046,12 @@ func (m speakMenu) projectInteractRows(checkedHold *Shortfall) []InteractOptionR
 // byPrice splits the menu by what a line costs (rpg-project#785 R5): the
 // plain lines, which roll nothing, and the checked lines, which are the
 // action. Each part keeps every witness (the shortfall's audience arm reads
-// them) and lists as targets only the creatures with a line at its price, in
+// them) and the menu's game (a part's price reads the speaker's holds with
+// it), and lists as targets only the creatures with a line at its price, in
 // the menu's own order.
 func (m speakMenu) byPrice() (plain, checked speakMenu) {
 	plain.witnesses, checked.witnesses = m.witnesses, m.witnesses
+	plain.game, checked.game = m.game, m.game
 	plainBy := map[string]bool{}
 	checkedBy := map[string]bool{}
 	for _, l := range m.lines {
@@ -1121,8 +1119,7 @@ func (m *Manager) readSpeakMenu(
 	if err != nil {
 		return speakMenu{}, err
 	}
-	// game is the verb's, which a creature's hold is read with
-	// ([readsStatuses]): nil while statuses are not live.
+	// game is the verb's, which a creature's hold is read with.
 	witnesses, err := enc.Witnesses(encounter.MemberID(member))
 	if err != nil {
 		return speakMenu{}, badCostUnlessSheet(translate(err))
@@ -1576,21 +1573,13 @@ func attackSlotRank(slot Slot) int {
 }
 
 // cannotMoveOf is what takes moving away from the character, by name, in
-// the order held: from its statuses or its conditions, as [readsStatuses]
-// says for game. Empty when it may move.
+// the order held, from its statuses. Empty when it may move.
 func cannotMoveOf(sheet *character.Character, game *status.Game) ([]string, error) {
 	read, err := characterStatuses(sheet, game)
 	if err != nil {
 		return nil, err
 	}
-	if read != nil {
-		return read.heldReads().cannotMove, nil
-	}
-	held, err := sheet.CannotMove()
-	if err != nil {
-		return nil, err
-	}
-	return held.Sources, nil
+	return read.heldReads().cannotMove, nil
 }
 
 // cannotSpeakOf is what takes speaking away from the character, by name, in
@@ -1600,12 +1589,5 @@ func cannotSpeakOf(sheet *character.Character, game *status.Game) ([]string, err
 	if err != nil {
 		return nil, err
 	}
-	if read != nil {
-		return read.heldReads().cannotSpeak, nil
-	}
-	held, err := sheet.CannotSpeak()
-	if err != nil {
-		return nil, err
-	}
-	return held.Sources, nil
+	return read.heldReads().cannotSpeak, nil
 }

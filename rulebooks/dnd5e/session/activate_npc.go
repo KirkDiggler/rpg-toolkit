@@ -85,7 +85,7 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 	// this member would be, and given where the output lands.
 	var statusApplication string
 	if giving := statusGivingOf(definition); giving != nil {
-		statusApplication = givingLink(game, cast, s.scope.session, giving.ID, member, string(member))
+		statusApplication = statusApplicationID(s.scope.session, giving.ID, member, string(member))
 	}
 	machine, err := s.m.newAction(s.scope, &resolution.ActionInput{
 		AttackerID:          string(member),

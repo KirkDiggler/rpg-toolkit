@@ -10,7 +10,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
@@ -100,7 +99,7 @@ func (m *Manager) inspirationCandidates(
 	}
 
 	// The verb's game, kept on its standing seam: what a sheet's hold is read
-	// with ([readsStatuses]); none while statuses are not live.
+	// with.
 	var game *status.Game
 	if seam, ok := standing.(standingSeam); ok {
 		if game, err = seam.statusGame(); err != nil {
@@ -129,19 +128,13 @@ func (m *Manager) inspirationCandidates(
 // holdsInspiration reports whether a member's stored sheet already carries a
 // Bardic Inspiration die.
 //
-// The question is a full-ref lookup through the conditions reader
-// ([conditions.HoldsRef]): it compares the whole stored ref and loads nothing,
-// so a candidate list does not pay for the whole sheet's behaviour, and a blob
-// that merely shares the die's id under another module or type is not a die.
-//
 // A sheet that is not a character's — a monster ally, a member the repository
 // cannot produce — holds no die this seam can see, which is the honest answer
 // to a question about a character sheet that does not exist. A sheet that
-// exists but cannot be read, or whose stored conditions cannot be read, is an
-// error: "we could not check" is not "they hold none".
+// exists but cannot be read, or that is read with no game to read its
+// statuses by, is an error: "we could not check" is not "they hold none".
 //
-// When [readsStatuses] says so for game, the die is the inspired status among
-// the ones the sheet holds ([status.Find], by id, loading nothing).
+// The die is the inspired status among the ones the sheet holds.
 func (m *Manager) holdsInspiration(ctx context.Context, member string, game *status.Game) (string, bool, error) {
 	data, err := m.sheetsFor(nil).load(ctx, "ally", member)
 	if err != nil {
@@ -150,17 +143,10 @@ func (m *Manager) holdsInspiration(ctx context.Context, member string, game *sta
 		}
 		return "", false, err
 	}
-	inspired := refs.Conditions.Inspired()
-	if readsStatuses(game, len(data.Conditions) > 0) {
-		// The game says whether a second die is refused, and in what words
-		// ([status.Game.RefusesGiving]): the session reads, it never rules.
-		return game.RefusesGiving(data.Statuses, inspired.ID)
+	if game == nil {
+		return "", false, fmt.Errorf("ally %q: %w: no game to read their statuses by", member, ErrInvalidSession)
 	}
-	held, err := conditions.HoldsRef(data.Conditions, inspired)
-	return legacyAlreadyInspired, held, err
+	// The game says whether a second die is refused, and in what words
+	// ([status.Game.RefusesGiving]): the session reads, it never rules.
+	return game.RefusesGiving(data.Statuses, refs.Conditions.Inspired().ID)
 }
-
-// legacyAlreadyInspired is the legacy path's words for an ally who holds
-// the die: the rulebook's own, as the statuses path reads them from the
-// game.
-const legacyAlreadyInspired = "already inspired"

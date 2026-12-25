@@ -254,20 +254,10 @@ func (m *Manager) participantsFor(
 
 // concentrating asks one member's own sheet whether it is holding a spell
 // together (R11). It is the one reader of that fact in this package, and it
-// reads the sheet through the one system [readsStatuses] says it is read
-// through for game: on statuses the held rulebook [status.ConcentratingID],
-// on conditions [character.Character.Concentration]. One system per sheet,
-// never both. A cast's concentration is the courier's (given under the
+// reads the held rulebook [status.ConcentratingID] off the sheet. A cast's concentration is the courier's (given under the
 // cast's link, ended by a failed save, a drop to zero, a second
 // concentration or the cast's lasting ending); session reads it and decides
 // none of it.
-//
-// # The caster answers, and this seam does not go looking
-//
-// On conditions it calls [character.Character.Concentration] rather than
-// scanning a stored condition list for a ref it recognises: a second reader
-// of that list would be free to disagree with the first about what counts as
-// holding a spell, and the sheet is the one that actually knows.
 //
 // # Only players are asked
 //
@@ -296,20 +286,7 @@ func (m *Manager) concentrating(
 		}
 		return false, err
 	}
-	if readsStatuses(game, len(data.Conditions) > 0) {
-		return slices.ContainsFunc(data.Statuses, func(d status.Data) bool { return d.ID == status.ConcentratingID }), nil
-	}
-
-	loaded, err := playCharacter(ctx, data, game)
-	if err != nil {
-		return false, fmt.Errorf("turn: character %q: %w: %v", member, ErrBadCharacter, err)
-	}
-
-	view, err := loaded.Concentration()
-	if err != nil {
-		return false, fmt.Errorf("turn: character %q: %w: %v", member, ErrBadCharacter, err)
-	}
-	return view.Held, nil
+	return slices.ContainsFunc(data.Statuses, func(d status.Data) bool { return d.ID == status.ConcentratingID }), nil
 }
 
 // EndTurnInput ends one member's turn in the fight they are in.

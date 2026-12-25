@@ -4,17 +4,17 @@
 package session
 
 import (
+	"math"
+
 	"context"
-	"encoding/json"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
 // ConditionSeamSuite holds the conditions answer the session gives the
@@ -41,27 +41,12 @@ func (s *ConditionSeamSuite) SetupTest() {
 	})
 }
 
-func (s *ConditionSeamSuite) blob(condition interface {
-	ToJSON() (json.RawMessage, error)
-}) json.RawMessage {
-	data, err := condition.ToJSON()
-	s.Require().NoError(err)
-	return data
-}
-
 func (s *ConditionSeamSuite) TestConditionSeamReportsSheets() {
-	ff, err := conditions.NewFaerieFireCondition(conditions.NewFaerieFireConditionInput{
-		MemberID: "player", SourceID: "cleric", SourceRef: refs.Spells.FaerieFire(),
-	})
-	s.Require().NoError(err)
-	s.chars.byID["player"] = &character.Data{ID: "player", Conditions: []json.RawMessage{
-		s.blob(conditions.NewProneCondition("player")), s.blob(ff),
-		s.blob(conditions.NewOpportunityAttackCondition("player")),
+	s.chars.byID["player"] = &character.Data{ID: "player", Statuses: []status.Data{
+		{ID: "prone"}, {ID: "faerie_fire", Link: "cleric-ff"}, {ID: "opportunity_attack"},
 	}}
-	trait := json.RawMessage(`{"ref":{"module":"dnd5e","type":"monster_traits","id":"vulnerability"}}`)
-	s.data.NPCs = []monster.Data{{ID: "goblin", Conditions: []json.RawMessage{
-		trait, s.blob(newDodging("goblin")),
-		s.blob(conditions.NewOpportunityAttackCondition("goblin")),
+	s.data.NPCs = []monster.Data{{ID: "goblin", Statuses: []status.Data{
+		{ID: "vulnerability"}, {ID: "dodging", Link: "goblin-dodge"}, {ID: "opportunity_attack"},
 	}}}
 
 	got, err := s.seam.Conditions([]encounter.MemberID{"player", "goblin", "door", "ghost", "unsheeted"})
@@ -69,19 +54,19 @@ func (s *ConditionSeamSuite) TestConditionSeamReportsSheets() {
 
 	s.Equal(map[encounter.MemberID]*encounter.ConditionSet{
 		"player": {Conditions: []encounter.SeenCondition{
-			{ConditionKey: encounter.ConditionKey{ConditionRef: refs.Conditions.Prone().String()}},
-			{ConditionKey: encounter.ConditionKey{ConditionRef: refs.Conditions.FaerieFire().String(), SourceID: "cleric"}},
-			{ConditionKey: encounter.ConditionKey{ConditionRef: refs.Conditions.OpportunityAttack().String()}},
+			{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:statuses:prone"}},
+			{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:statuses:faerie_fire", SourceID: "cleric-ff"}},
+			{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:statuses:opportunity_attack"}},
 		}},
 		"goblin": {Conditions: []encounter.SeenCondition{
-			{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:monster_traits:vulnerability"}},
-			{ConditionKey: encounter.ConditionKey{ConditionRef: refs.Conditions.Dodging().String(), SourceID: "goblin"}},
-			{ConditionKey: encounter.ConditionKey{ConditionRef: refs.Conditions.OpportunityAttack().String()}},
+			{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:statuses:vulnerability"}},
+			{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:statuses:dodging", SourceID: "goblin-dodge"}},
+			{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:statuses:opportunity_attack"}},
 		}},
 		"door":      nil,
 		"ghost":     nil,
 		"unsheeted": nil,
-	}, got, "exactly the stored list, in sheet order, free reaction included because the sheet names it; a trait is a condition and is listed; no sheet is nothing to observe")
+	}, got, "exactly the stored list, in sheet order, a free reaction included because the sheet names it; no sheet is nothing to observe")
 }
 
 // TestASheetHoldingNothingIsSeenHoldingNothing: a sheet with nothing stored is
@@ -115,12 +100,12 @@ func (s *ConditionSeamSuite) TestAMemberWithNoRosterKindIsRefused() {
 	s.ErrorIs(err, ErrInvalidSession)
 }
 
-// TestAnUnreadableConditionMakesTheMemberUnknown: a sheet holding a condition
-// that cannot be read is nothing observed, never a list claiming the
-// unreadable one is absent.
-func (s *ConditionSeamSuite) TestAnUnreadableConditionMakesTheMemberUnknown() {
-	s.chars.byID["player"] = &character.Data{ID: "player", Conditions: []json.RawMessage{
-		s.blob(conditions.NewProneCondition("player")), json.RawMessage(`{"ref":"nonsense","x":`),
+// TestAnUnwritableStatusMakesTheMemberUnknown: a sheet holding a status
+// whose with cannot be written is nothing observed, never a list claiming
+// that status is absent.
+func (s *ConditionSeamSuite) TestAnUnwritableStatusMakesTheMemberUnknown() {
+	s.chars.byID["player"] = &character.Data{ID: "player", Statuses: []status.Data{
+		{ID: "prone"}, {ID: "vulnerability", With: map[string]any{"type": math.Inf(1)}},
 	}}
 
 	got, err := s.seam.Conditions([]encounter.MemberID{"player"})

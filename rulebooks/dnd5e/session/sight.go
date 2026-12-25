@@ -33,9 +33,8 @@ var _ encounter.Sight = sheetSeam{}
 // dressed as a fact. Nothing is cached between consults: a sheet is read at
 // the moment the composition asks (sheets.go, "no cache").
 //
-// A SHEET READ FROM ITS STATUSES ([readsStatuses]) sees as far as those
-// statuses leave it ([status.SheetRead.SightFeet] over the sheet's own
-// range): nowhere when one takes noticing away.
+// A SHEET sees as far as its statuses leave it ([status.SheetRead.SightFeet]
+// over the sheet's own range): nowhere when one takes noticing away.
 //
 // STILL LOS-BOUNDED: this answers RANGE alone. The composition's own
 // rebuildPercepts walls off anything a wall or door blocks.
@@ -69,32 +68,12 @@ func (s sheetSeam) sightFeetOf(id encounter.MemberID) (int, error) {
 		if loadErr != nil {
 			return 0, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, loadErr)
 		}
-		if !readsStatuses(game, len(held.character.Conditions) > 0) {
-			return loaded.SightFeet(), nil
-		}
 		read, readErr := readStatuses(game, held.character.Statuses, loaded.SheetFacts())
 		if readErr != nil {
 			return 0, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, readErr)
 		}
 		return read.read.SightFeet(loaded.SightFeet()), nil
 	case held.monster != nil:
-		if !readsStatuses(game, len(held.monster.Conditions) > 0) {
-			loaded, loadErr := playMonsterRecord(s.ctx, held.monster, game)
-			if loadErr != nil {
-				return 0, fmt.Errorf("monster %q: %w: %v", id, ErrInvalidSession, loadErr)
-			}
-			// A SENSE IS A HELD STATUS even here: the stat block's
-			// blindsight that is blind beyond its radius narrows sight
-			// only through the statuses' read, so the monster read from
-			// its conditions is still asked over its statuses, the
-			// game's when there is one and else the rulebook's, which
-			// every catalogue sense is.
-			read, readErr := monsterSightRead(game, held.monster.Statuses, loaded.SheetFacts())
-			if readErr != nil {
-				return 0, fmt.Errorf("monster %q: %w: %v", id, ErrBadNPC, readErr)
-			}
-			return read.SightFeet(loaded.SightFeet()), nil
-		}
 		loaded, loadErr := playMonster(s.ctx, held.monster, game)
 		if loadErr != nil {
 			return 0, fmt.Errorf("monster %q: %w", id, loadErr)
@@ -109,22 +88,6 @@ func (s sheetSeam) sightFeetOf(id encounter.MemberID) (int, error) {
 		// its record, so this is a sheet that states none, not a missing one).
 		return combat.DefaultSightFeet, nil
 	}
-}
-
-// monsterSightRead is a monster's saved statuses read for its sight while
-// the monster itself is read from its conditions: over game when there is
-// one, and over the rulebook alone ([status.RulebookSheet]) while statuses
-// are not live. Errors: a status neither can load or read.
-func monsterSightRead(game *status.Game, saved []status.Data, facts status.SheetFacts) (status.SheetRead, error) {
-	if game == nil {
-		read, _, err := status.RulebookSheet(saved, facts)
-		return read, err
-	}
-	read, err := readStatuses(game, saved, facts)
-	if err != nil {
-		return status.SheetRead{}, err
-	}
-	return read.read, nil
 }
 
 // COMPILE-TIME PROOF that the sheet seam also answers the second half of the
@@ -207,8 +170,7 @@ func (s sheetSeam) placeStatuses(id string) ([]status.Data, bool) {
 }
 
 // sightStatusesOf is what member holds, loaded, for the rules to read what
-// counters a veil: nil for a member read from its conditions, and for a
-// world NPC, whose content holds no statuses.
+// counters a veil: nil for a world NPC, whose content holds no statuses.
 func (s sheetSeam) sightStatusesOf(game *status.Game, id encounter.MemberID) (status.Held, error) {
 	sheet, err := s.sheetOf(id)
 	if err != nil {
@@ -217,14 +179,8 @@ func (s sheetSeam) sightStatusesOf(game *status.Game, id encounter.MemberID) (st
 	var saved []status.Data
 	switch {
 	case sheet.character != nil:
-		if !readsStatuses(game, len(sheet.character.Conditions) > 0) {
-			return nil, nil
-		}
 		saved = sheet.character.Statuses
 	case sheet.monster != nil:
-		if !readsStatuses(game, len(sheet.monster.Conditions) > 0) {
-			return nil, nil
-		}
 		saved = sheet.monster.Statuses
 	default:
 		return nil, nil

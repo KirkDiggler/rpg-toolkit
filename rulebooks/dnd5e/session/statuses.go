@@ -24,7 +24,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/equipment"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/items"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
@@ -85,7 +84,7 @@ import (
 // to remember and no timer to arm or clear.
 
 // The two words of a given status's source ref, the one place they are spelled:
-// [statusSourceRef] builds it and [statusIDOf] reads it back.
+// [statusSourceRef] builds it.
 const (
 	statusRefModule = "site"
 	statusRefType   = "statuses"
@@ -124,89 +123,6 @@ func statusOriginOf(from encounter.StatusOrigin) status.Origin {
 		return status.Origin{Kind: status.OriginKind(from.Kind), ID: from.ID}
 	}
 }
-
-// statusIDOf is [statusSourceRef] read back: the id of a site status when ref
-// names one, false for any other ref (a spell's, an ordinary condition's, a
-// thing's) and for a site status with no id.
-func statusIDOf(ref core.Ref) (string, bool) {
-	if ref.Module != statusRefModule || ref.Type != statusRefType || ref.ID == "" {
-		return "", false
-	}
-	return ref.ID, true
-}
-
-// isHeldCondition asks the rules whether this record counts as a holding.
-// A condition without that answer is held, as before.
-func isHeldCondition(condition dnd5eEvents.ConditionBehavior) bool {
-	holding, ok := condition.(dnd5eEvents.ConditionHoldingProvider)
-	return !ok || holding.IsHeldByHolder()
-}
-
-// heldStatusIDs is the ids of the site statuses a sheet holds, each once, in
-// id order (rpg-project#1561): a held condition whose origin ref is a site
-// status's ([statusSourceRef]). A condition with no origin, or another's, is
-// not one. Read off the loaded sheet, so a status that has ended is not listed.
-//
-// A STATUS THAT HOLDS NOTHING stores no condition ([askStatus]), so it is never
-// listed: there is nothing on the sheet to read.
-func heldStatusIDs(held []dnd5eEvents.ConditionBehavior) []string {
-	seen := map[string]bool{}
-	var ids []string
-	for _, condition := range held {
-		if !isHeldCondition(condition) {
-			continue
-		}
-		origin, ok := condition.(dnd5eEvents.ConditionOriginProvider)
-		if !ok {
-			continue
-		}
-		id, isStatus := statusIDOf(origin.ConditionOrigin().Ref)
-		if !isStatus || seen[id] {
-			continue
-		}
-		seen[id] = true
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-
-	return ids
-}
-
-// heldConditionIDs is the ids of the rulebook's readable conditions a sheet
-// holds ([conditions.StatusNames], rpg-project#1654), each once, in id order.
-// READ, NEVER TOLD: it feeds [encounter.SheetFacts.HeldConditions], which a
-// guard's `status:` word and a row's `status` condition read; the statuses a
-// member is told it holds ([heldStatusIDs]) are the site's alone. A condition
-// held twice, or kept up by another member, is held once, while it is held:
-// the read is of the loaded sheet.
-func heldConditionIDs(held []dnd5eEvents.ConditionBehavior) []string {
-	seen := map[string]bool{}
-	var ids []string
-	for _, condition := range held {
-		if !isHeldCondition(condition) {
-			continue
-		}
-		ref := condition.Ref()
-		if ref == nil || ref.Module != refs.Module || ref.Type != refs.TypeConditions || !readableConditions[ref.ID] || seen[ref.ID] {
-			continue
-		}
-		seen[ref.ID] = true
-		ids = append(ids, ref.ID)
-	}
-	sort.Strings(ids)
-
-	return ids
-}
-
-// readableConditions is the rulebook's readable conditions by ref id.
-var readableConditions = func() map[string]bool {
-	ids := map[string]bool{}
-	for _, name := range conditions.StatusNames() {
-		ids[name.ID] = true
-	}
-
-	return ids
-}()
 
 // ConditionNames is the rulebook's readable conditions, id to the name players
 // see, for a host to pass as dungeonspec.LoadInput.Conditions and
@@ -317,24 +233,6 @@ func statusApplicationID(session, statusID string, member encounter.MemberID, gi
 	return fmt.Sprintf("status:%s:%s:%s:%s", session, statusID, member, giver)
 }
 
-// legacyStatusApplicationID is the link a member-ended status is held under
-// on the legacy path: one per status and member, whoever gives it. It goes
-// with the legacy path at the flip.
-func legacyStatusApplicationID(session, statusID string, member encounter.MemberID) string {
-	return fmt.Sprintf("status:%s:%s:%s", session, statusID, member)
-}
-
-// givingLink is the link giver's giving of statusID to member is held under,
-// by the courier's one decision ([resolution.OnStatuses]) over game and
-// cast: [statusApplicationID] on the statuses path,
-// [legacyStatusApplicationID] on the legacy path.
-func givingLink(game *status.Game, cast []resolution.Participant, session, statusID string, member encounter.MemberID, giver string) string {
-	if game != nil && resolution.OnStatuses(game, cast) {
-		return statusApplicationID(session, statusID, member, giver)
-	}
-	return legacyStatusApplicationID(session, statusID, member)
-}
-
 // keptStatusApplicationID is disjoint from every member-ended status ID;
 // length prefixes make even delimiter-bearing names unambiguous.
 func keptStatusApplicationID(session, statusID, giver string) string {
@@ -401,159 +299,41 @@ func armGivingRounds(enc *encounter.Encounter, grant encounter.StatusGrant, keep
 
 var errNoStatusAtApplication = errors.New("no site status record at that application address")
 
-// statusIDAtApplication reads the status's site origin from the named sheet.
-// A sheet read by its statuses ([readsStatuses]: statuses live and no
-// condition held) is read by them alone: the status held under the
-// application as its link, its id the label, a site's status and the
-// rulebook's alike (a keeper's `<id>-kept` record is labelled by the status
-// it keeps, [status.KeptStatusOf]); none held there is
-// [errNoStatusAtApplication]. Any
-// other sheet is read by its stored conditions alone, as below.
-// A giving's own record has the application id as its exact address source;
-// the receiver's separate benefit need not. The application id stays opaque.
-//
-// Only when no record sits at that address is a rulebook condition looked
-// for ([ruleRecordAtApplication]): a record kept by itself, such as Dodging,
-// whose address source is not its application. Its label is its condition
-// ref; the encounter stores a count's label and reads it for nothing.
+// statusIDAtApplication reads, from the named sheet's statuses, the status
+// held under application as its link: its id is the label, a site's status
+// and the rulebook's alike (a keeper's `<id>-kept` record is labelled by the
+// status it keeps, [status.KeptStatusOf]); none held there is
+// [errNoStatusAtApplication]. The application id stays opaque.
 func (m *Manager) statusIDAtApplication(ctx context.Context, scope *writeScope, member, application string) (string, error) {
-	held, stored, err := m.storedHoldingsOf(ctx, scope, member)
+	held, err := m.storedStatusesOf(ctx, scope, member)
 	if err != nil {
 		return "", err
 	}
-	game, err := scope.game()
-	if err != nil {
-		return "", err
-	}
-	if readsStatuses(game, len(stored) > 0) {
-		for _, d := range held {
-			if d.Link != application {
-				continue
-			}
-			// A keeper holds the giving's `<id>-kept` record under its link:
-			// the count is the status it keeps, labelled by that status's id.
-			if kept, ok := status.KeptStatusOf(d.ID); ok {
-				return kept, nil
-			}
-			return d.ID, nil
+	for _, d := range held {
+		if d.Link != application {
+			continue
 		}
-		return "", errNoStatusAtApplication
-	}
-	label, err := siteStatusAtApplication(stored, member, application)
-	if !errors.Is(err, errNoStatusAtApplication) {
-		return label, err
-	}
-	if ref, found, err := ruleRecordAtApplication(stored, application); err != nil || found {
-		return ref, err
+		// A keeper holds the giving's `<id>-kept` record under its link:
+		// the count is the status it keeps, labelled by that status's id.
+		if kept, ok := status.KeptStatusOf(d.ID); ok {
+			return kept, nil
+		}
+		return d.ID, nil
 	}
 	return "", errNoStatusAtApplication
 }
 
-// storedConditionsOf is the named member's stored conditions, a monster's
-// from the session record and a character's from its sheet.
-func (m *Manager) storedConditionsOf(ctx context.Context, scope *writeScope, member string) ([]json.RawMessage, error) {
+// storedStatusesOf is the named member's stored statuses, a monster's from
+// the session record and a character's from its sheet.
+func (m *Manager) storedStatusesOf(ctx context.Context, scope *writeScope, member string) ([]status.Data, error) {
 	if npc, ok := npcSheet(scope.data, member); ok {
-		return npc.Conditions, nil
+		return npc.Statuses, nil
 	}
 	sheet, err := m.sheetsFor(scope).load(ctx, "count holder", member)
 	if err != nil {
 		return nil, err
 	}
-	return sheet.Conditions, nil
-}
-
-// storedHoldingsOf is the named member's stored statuses and stored
-// conditions, a monster's from the session record and a character's from its
-// sheet, read once: which of the two a reader goes by is [readsStatuses]'s
-// answer for that sheet.
-func (m *Manager) storedHoldingsOf(ctx context.Context, scope *writeScope, member string) ([]status.Data, []json.RawMessage, error) {
-	if npc, ok := npcSheet(scope.data, member); ok {
-		return npc.Statuses, npc.Conditions, nil
-	}
-	sheet, err := m.sheetsFor(scope).load(ctx, "count holder", member)
-	if err != nil {
-		return nil, nil, err
-	}
-	return sheet.Statuses, sheet.Conditions, nil
-}
-
-// ruleRecordAtApplication finds, among stored conditions, a rulebook
-// condition that waits under application, by asking each record three
-// questions through events alone and no role: its holder holds it
-// ([isHeldCondition]); it belongs to that application
-// (ConditionApplicationProvider); its origin is not a site status. It
-// answers the record's condition ref. A record that does not say which
-// application it belongs to belongs to none.
-func ruleRecordAtApplication(stored []json.RawMessage, application string) (string, bool, error) {
-	for _, blob := range stored {
-		record, err := conditions.LoadJSON(blob)
-		if err != nil {
-			return "", false, err
-		}
-		if !isHeldCondition(record) {
-			continue
-		}
-		belongs, ok := record.(dnd5eEvents.ConditionApplicationProvider)
-		if !ok {
-			continue
-		}
-		if id, ok := belongs.ConditionApplication(); !ok || id != application {
-			continue
-		}
-		if origin, ok := record.(dnd5eEvents.ConditionOriginProvider); ok {
-			if _, site := statusIDOf(origin.ConditionOrigin().Ref); site {
-				continue
-			}
-		}
-		return record.Ref().String(), true, nil
-	}
-	return "", false, nil
-}
-
-// ruleWaitAt reports whether a wait under application on member belongs to a
-// rulebook condition: no record sits at that application's address, and a
-// record answers the three questions of [ruleRecordAtApplication].
-func (m *Manager) ruleWaitAt(ctx context.Context, scope *writeScope, member, application string) (bool, error) {
-	stored, err := m.storedConditionsOf(ctx, scope, member)
-	if err != nil {
-		return false, err
-	}
-	// Any other answer from the first look, a site status found, its refusal
-	// or a blob that does not decode, means "not a rulebook condition's wait"
-	// and no error, on purpose: for a holder on the world clock
-	// landStatusRoundCounts asks statusIDAtApplication again and re-raises
-	// it, and a fighter's wait never raised it before this read existed.
-	if _, err := siteStatusAtApplication(stored, member, application); !errors.Is(err, errNoStatusAtApplication) {
-		return false, nil
-	}
-	_, found, err := ruleRecordAtApplication(stored, application)
-	return found, err
-}
-
-// siteStatusAtApplication is the first look: the record whose address source
-// is the application, read for its site status origin.
-func siteStatusAtApplication(stored []json.RawMessage, member, application string) (string, error) {
-	for _, blob := range stored {
-		record, err := conditions.LoadJSON(blob)
-		if err != nil {
-			return "", err
-		}
-		addressed, ok := record.(dnd5eEvents.ConditionAddressProvider)
-		if !ok {
-			continue
-		}
-		address := addressed.ConditionAddress()
-		if address.MemberID != member || address.SourceID != application {
-			continue
-		}
-		if origin, ok := record.(dnd5eEvents.ConditionOriginProvider); ok {
-			if id, ok := statusIDOf(origin.ConditionOrigin().Ref); ok {
-				return id, nil
-			}
-		}
-		return "", errors.New("record at that application address has no site status origin")
-	}
-	return "", errNoStatusAtApplication
+	return sheet.Statuses, nil
 }
 
 // refuseNoRoomAhead is the one ahead-check of the pieces: before the first of
@@ -1156,69 +936,20 @@ func (m *Manager) askGiving(
 	if err != nil {
 		return nil, nil, err
 	}
-	application := givingLink(game, cast, scope.session, g.Grant.ID, g.Member, source)
+	application := statusApplicationID(scope.session, g.Grant.ID, g.Member, source)
 	if compiled.KeptByGiver && road != statusFromThing {
 		keeper = encounter.MemberID(source)
 		application = keptStatusApplicationID(scope.session, g.Grant.ID, source)
 	}
-	// THE PATH IS THE COURIER'S ([resolution.OnStatuses]): a game and no
-	// condition held by the cast. Launch gathers every status a site writes
-	// into the world's list, so on the statuses path a status the game does
-	// not have is one an author took off the list while the run goes on:
-	// one name is one status (rpg-project#1932), so the line's block is not
-	// given in its place; the giving is refused, naming it.
-	if game != nil && !game.Has(g.Grant.ID) && resolution.OnStatuses(game, cast) {
+	// Launch gathers every status a site writes into the world's list, so a
+	// status the game does not have is one an author took off the list
+	// while the run goes on: one name is one status (rpg-project#1932), so
+	// the line's block is not given in its place; the giving is refused,
+	// naming it.
+	if !game.Has(g.Grant.ID) {
 		return nil, fmt.Errorf("%w: status %q is not on this world's list", ErrUnknownContent, g.Grant.ID), nil
 	}
-	if game != nil && game.Has(g.Grant.ID) && resolution.OnStatuses(game, cast) {
-		return m.askGivingOnStatuses(ctx, scope, source, granted, compiled, road, keeper, application, game, cast)
-	}
-	if game != nil && game.Has(g.Grant.ID) {
-		// The shape came from the game ([shapeOfGiving]), and this call is
-		// on the legacy path (a participant still holds a condition): the
-		// legacy giving names the library, so the author's block is
-		// compiled as it always was.
-		if compiled, err = compileGrantedStatus(g.Grant); err != nil {
-			return nil, err, nil
-		}
-	}
-	in := &resolution.GiveStatusInput{
-		Game: game,
-		Interaction: m.resolutionInput(ctx, scope, resolutionAsk{
-			// Machine is absent: giving a status is its own machine.
-			Live:         scope.enc,
-			Participants: cast,
-		}),
-		Member:        string(g.Member),
-		Library:       compiled.Library,
-		StatusID:      compiled.DefinitionID,
-		HoldsNothing:  compiled.HoldsNothing,
-		Name:          compiled.Name,
-		SourceID:      source,
-		Source:        statusSourceRef(g.Grant.ID),
-		ApplicationID: application,
-		// What the status does when given (a heal): resolution runs it on a
-		// first giving, and on a second only when the status says it starts
-		// over (Again, below); the sheet it changed lands with the rest of
-		// the give.
-		WhenGiven: compiled.WhenGiven,
-		// What a second giving does, as the author wrote it: handed in
-		// unchanged, so the resolution acts on it. The one place it is handed.
-		Again: compiled.Again,
-	}
-	if compiled.KeptByGiver && road != statusFromThing {
-		in.Member = ""
-		in.Members = make([]string, len(granted))
-		for i, receiver := range granted {
-			in.Members[i] = string(receiver.Member)
-		}
-	}
-	out, giveErr := resolution.GiveStatus(ctx, in)
-	if giveErr != nil {
-		return nil, statusGivingRefusal(giveErr, g, len(granted)), nil
-	}
-	answers, err := readStatusAnswers(granted, compiled, keeper, application, out, cast)
-	return answers, nil, err
+	return m.askGivingOnStatuses(ctx, scope, source, granted, compiled, road, keeper, application, game, cast)
 }
 
 // missingStatusKeeperSheet distinguishes a giver refusal for the table while

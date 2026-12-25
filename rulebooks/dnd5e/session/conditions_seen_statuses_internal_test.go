@@ -5,13 +5,11 @@ package session
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -77,35 +75,6 @@ func (s *StatusSightingSuite) TestASightingCarriesWhatItsStatusWasGivenWith() {
 		}}},
 	}, got)
 	s.NotEmpty(got["player"].Conditions[1].Given, "a status given with something says what")
-}
-
-// TestASheetHoldingAConditionIsSeenHoldingItsConditionsOnly: until the flip a
-// creature holds both, and one still holding a condition is read as today,
-// so no sighting reports both systems ([readsStatuses]).
-func (s *StatusSightingSuite) TestASheetHoldingAConditionIsSeenHoldingItsConditionsOnly() {
-	prone, err := conditions.NewProneCondition("player").ToJSON()
-	s.Require().NoError(err)
-	s.chars.byID["player"] = &character.Data{ID: "player",
-		Conditions: []json.RawMessage{prone}, Statuses: []status.Data{{ID: "blessed", Link: "bless-1"}}}
-
-	got, err := s.seam.Conditions([]encounter.MemberID{"player"})
-	s.Require().NoError(err)
-
-	s.Equal([]encounter.SeenCondition{{ConditionKey: encounter.ConditionKey{
-		ConditionRef: conditions.NewProneCondition("player").Ref().String()}}}, got["player"].Conditions)
-}
-
-// TestStatusesAreNotSeenWhileStatusesAreNotLive: with no game (the switch
-// off) a sheet holding only statuses is seen holding nothing, as today.
-func (s *StatusSightingSuite) TestStatusesAreNotSeenWhileStatusesAreNotLive() {
-	s.seam.facts = nil
-	s.chars.byID["player"] = &character.Data{ID: "player", Statuses: []status.Data{{ID: "blessed"}}}
-
-	got, err := s.seam.Conditions([]encounter.MemberID{"player"})
-	s.Require().NoError(err)
-
-	s.Require().NotNil(got["player"])
-	s.Empty(got["player"].Conditions)
 }
 
 // TestAChangedGivingIsAChangedSighting: the same status under the same link,

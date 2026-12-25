@@ -8,10 +8,8 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -227,7 +225,7 @@ func (s sheetSeam) readFacts(id encounter.MemberID) (encounter.SheetFacts, error
 		if err != nil {
 			return encounter.SheetFacts{}, err
 		}
-		bonusDisengage, err := bonusDisengageOf(held.monster, registryName, game)
+		bonusDisengage, err := bonusDisengageOf(held.monster)
 		if err != nil {
 			return encounter.SheetFacts{}, err
 		}
@@ -324,8 +322,8 @@ func (s sheetSeam) readFacts(id encounter.MemberID) (encounter.SheetFacts, error
 // A record that will not load is refused as [ErrBadCharacter], never
 // answered zero: zero is a real answer (deaf above DC 0), and a sheet that
 // cannot be read has given none.
-func characterSheetReads(ctx context.Context, id string, record *character.Data) (int, []string, error) {
-	passive, reads, err := characterHeldReads(ctx, id, record, nil)
+func characterSheetReads(ctx context.Context, id string, record *character.Data, game *status.Game) (int, []string, error) {
+	passive, reads, err := characterHeldReads(ctx, id, record, game)
 
 	return passive, reads.cannotMove, err
 }
@@ -340,118 +338,42 @@ type monsterReads struct {
 	passive int
 }
 
-// characterHeldReads reads perception and the held facts from one load: from
-// the statuses the sheet holds when [readsStatuses] says so for game (passive
-// Perception as [status.SheetRead.PassivePerception] leaves the sheet's own),
-// and from its conditions otherwise.
+// characterHeldReads reads perception and the held facts from one load: the
+// statuses the sheet holds, read over its facts (passive Perception as
+// [status.SheetRead.PassivePerception] leaves the sheet's own).
 func characterHeldReads(ctx context.Context, id string, record *character.Data, game *status.Game) (int, heldReads, error) {
 	sheet, err := playCharacter(ctx, record, game)
 	if err != nil {
 		return 0, heldReads{}, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
 	}
-	if readsStatuses(game, len(record.Conditions) > 0) {
-		read, err := readStatuses(game, record.Statuses, sheet.SheetFacts())
-		if err != nil {
-			return 0, heldReads{}, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
-		}
-		return read.read.PassivePerception(sheet.PassivePerception()), read.heldReads(), nil
-	}
-	move, err := sheet.CannotMove()
+	read, err := readStatuses(game, record.Statuses, sheet.SheetFacts())
 	if err != nil {
 		return 0, heldReads{}, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
 	}
-	speak, err := sheet.CannotSpeak()
-	if err != nil {
-		return 0, heldReads{}, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
-	}
-	act, err := sheet.CannotAct()
-	if err != nil {
-		return 0, heldReads{}, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
-	}
-	notice, err := sheet.CannotNotice()
-	if err != nil {
-		return 0, heldReads{}, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
-	}
-	held := sheet.GetConditions()
-	return sheet.PassivePerception(), heldReads{cannotMove: move.Sources, cannotSpeak: speak.Sources, cannotAct: act.Sources,
-		cannotNotice: notice.Sources, statuses: heldStatusIDs(held), heldConditions: heldConditionIDs(held)}, nil
+	return read.read.PassivePerception(sheet.PassivePerception()), read.heldReads(), nil
 }
 
-// monsterCannotMove is what holds a monster so that it cannot move under its
-// own power (rpg-project#990, [monster.Monster.CannotMove]), asked of its
-// stored record.
-//
-// LOADED WITH ITS CONDITIONS, NEVER BARE. monster.Load only carries a
-// record's condition blobs, unapplied, and a monster read that way holds
-// nothing — it would answer "may move" for a held one. So the record is
-// reconstituted by [monstertraits.LoadMonster], which prepares every carried
-// condition onto the sheet (bus-free; nothing is subscribed) before it is
-// asked: a monster saved and loaded while held answers held. A record that
-// carries no condition holds nothing, and is answered without a load.
-func monsterCannotMove(ctx context.Context, id string, record *monster.Data) ([]string, error) {
-	reads, err := monsterHeldReads(ctx, id, record, nil)
-
-	return reads.cannotMove, err
-}
-
-// monsterHeldReads reads passive Perception and held facts from one load.
-// With no conditions, passive Perception is the stat block's stored number;
-// loading a sheet just to read that number would be the longer road. With
-// conditions, the sheet is already being loaded and its answer can differ.
-//
-// When [readsStatuses] says so for game, the held facts are the statuses the
-// stat block holds instead, read over the loaded sheet's facts, and passive
-// Perception is the loaded sheet's as those statuses leave it
+// monsterHeldReads reads passive Perception and held facts from one load:
+// the statuses the stat block holds, read over the loaded sheet's facts, and
+// passive Perception as those statuses leave the sheet's own
 // ([status.SheetRead.PassivePerception]: zero when one takes noticing away).
 func monsterHeldReads(ctx context.Context, id string, record *monster.Data, game *status.Game) (monsterReads, error) {
-	if readsStatuses(game, len(record.Conditions) > 0) {
-		sheet, err := playMonster(ctx, record, game)
-		if err != nil {
-			return monsterReads{}, fmt.Errorf("monster %q: %w", id, err)
-		}
-		read, err := readStatuses(game, record.Statuses, sheet.SheetFacts())
-		if err != nil {
-			return monsterReads{}, fmt.Errorf("monster %q: %w: %v", id, ErrBadNPC, err)
-		}
-		return monsterReads{passive: read.read.PassivePerception(sheet.PassivePerception()), heldReads: read.heldReads()}, nil
-	}
-	if len(record.Conditions) == 0 {
-		return monsterReads{passive: record.Senses.PassivePerception}, nil
-	}
 	sheet, err := playMonster(ctx, record, game)
 	if err != nil {
 		return monsterReads{}, fmt.Errorf("monster %q: %w", id, err)
 	}
-	move, err := sheet.CannotMove()
+	read, err := readStatuses(game, record.Statuses, sheet.SheetFacts())
 	if err != nil {
-		return monsterReads{}, fmt.Errorf("monster %q: %w", id, err)
+		return monsterReads{}, fmt.Errorf("monster %q: %w: %v", id, ErrBadNPC, err)
 	}
-	speak, err := sheet.CannotSpeak()
-	if err != nil {
-		return monsterReads{}, fmt.Errorf("monster %q: %w", id, err)
-	}
-	act, err := sheet.CannotAct()
-	if err != nil {
-		return monsterReads{}, fmt.Errorf("monster %q: %w", id, err)
-	}
-	notice, err := sheet.CannotNotice()
-	if err != nil {
-		return monsterReads{}, fmt.Errorf("monster %q: %w", id, err)
-	}
-	held := sheet.GetConditions()
-	return monsterReads{
-		passive: sheet.PassivePerception(),
-		heldReads: heldReads{cannotMove: move.Sources, cannotSpeak: speak.Sources, cannotAct: act.Sources,
-			cannotNotice: notice.Sources, statuses: heldStatusIDs(held), heldConditions: heldConditionIDs(held)},
-	}, nil
+	return monsterReads{passive: read.read.PassivePerception(sheet.PassivePerception()), heldReads: read.heldReads()}, nil
 }
 
 // bonusDisengageOf names the trait that lets a monster Disengage as a bonus
 // action, or the zero identity when its stat block carries none
-// (rpg-toolkit#2032). The stored ref is the fact — read with
-// [conditions.HoldsRef] off the sheet, loading nothing — and the name is the
-// conditions registry's own rendering of it, so the story says what the
-// descriptor says.
+// (rpg-toolkit#2032): the nimble_escape status among the ones the stat block
+// holds ([status.Find], by id, loading nothing), named by its ref and its
+// rulebook title ([status.StatusNames]).
 //
 // A PLAYER IS NEVER ASKED: its bonus actions are its sheet's own economy,
 // spent through Activate, so [sheetSeam.factsOf] leaves its identity zero.
@@ -463,52 +385,19 @@ func monsterHeldReads(ctx context.Context, id string, record *monster.Data, game
 // [sheetSeam.readFacts] fills from the stored sheet beside this answer, and
 // the door charges the same sheet.
 //
-// nameOf is the registry's name lookup — [registryName] in production —
-// taken as a parameter so the refusal below is testable against a registry
-// that lacks the trait.
-//
-// Refuses a stat block whose stored conditions cannot be read
-// ([ErrBadNPC]), and a trait with no registry descriptor
-// ([ErrUnknownContent]) rather than telling a nameless beat.
-//
-// When [readsStatuses] says so for game, the trait is the nimble_escape
-// status among the ones the stat block holds ([status.Find], by id, loading
-// nothing), named by its ref and its rulebook title ([status.StatusNames]).
-func bonusDisengageOf(
-	block *monster.Data, nameOf func(core.Ref) (string, bool), game *status.Game,
-) (encounter.ActivationIdentity, error) {
+// Refuses a trait the rules have no status for ([ErrUnknownContent]) rather
+// than telling a nameless beat.
+func bonusDisengageOf(block *monster.Data) (encounter.ActivationIdentity, error) {
 	trait := refs.MonsterTraits.NimbleEscape()
-	if readsStatuses(game, len(block.Conditions) > 0) {
-		if _, held := status.Find(block.Statuses, trait.ID); !held {
-			return encounter.ActivationIdentity{}, nil
-		}
-		name, known := status.StatusNames()[trait.ID]
-		if !known {
-			return encounter.ActivationIdentity{}, fmt.Errorf("monster %q: status %q is no status of the rules: %w",
-				block.ID, trait.ID, ErrUnknownContent)
-		}
-		return encounter.ActivationIdentity{Ref: status.RefOf(trait.ID).String(), Name: name}, nil
-	}
-	held, err := conditions.HoldsRef(block.Conditions, trait)
-	if err != nil {
-		return encounter.ActivationIdentity{}, fmt.Errorf("monster %q: %w: %v", block.ID, ErrBadNPC, err)
-	}
-	if !held {
+	if _, held := status.Find(block.Statuses, trait.ID); !held {
 		return encounter.ActivationIdentity{}, nil
 	}
-	name, known := nameOf(*trait)
+	name, known := status.StatusNames()[trait.ID]
 	if !known {
-		return encounter.ActivationIdentity{}, fmt.Errorf("monster %q: trait %s has no display descriptor: %w",
-			block.ID, trait.String(), ErrUnknownContent)
+		return encounter.ActivationIdentity{}, fmt.Errorf("monster %q: status %q is no status of the rules: %w",
+			block.ID, trait.ID, ErrUnknownContent)
 	}
-	return encounter.ActivationIdentity{Ref: trait.String(), Name: name}, nil
-}
-
-// registryName is the conditions registry's display name for ref, and
-// whether the registry knows it ([conditions.DisplayFor]).
-func registryName(ref core.Ref) (string, bool) {
-	display, known := conditions.DisplayFor(ref)
-	return display.Name, known
+	return encounter.ActivationIdentity{Ref: status.RefOf(trait.ID).String(), Name: name}, nil
 }
 
 // heldSheet is the one record a member's sheet facts are read from: exactly
@@ -583,24 +472,9 @@ func abilityFactsOf(sheet *monster.Data) ([]encounter.AbilityFacts, error) {
 	return facts, nil
 }
 
-// readsStatuses is THE ONE DECISION every sheet read in this package makes
-// about which system it reads: the statuses a sheet holds when the verb has a
-// game (statuses are live, [Config.StatusesLive]) and the sheet holds no
-// condition, and its conditions otherwise. It is the courier's interim rule
-// read per sheet (a sheet still holding a condition is read as today), so no
-// read reads both systems. It goes away at the flip, when every read is the
-// statuses one.
-func readsStatuses(game *status.Game, holdsCondition bool) bool {
-	return game != nil && !holdsCondition
-}
-
 // characterStatuses is a loaded character's held statuses read the
-// rulebook's way, or nil when [readsStatuses] says the character is read from
-// its conditions. Errors: those of [readStatuses].
+// rulebook's way. Errors: those of [readStatuses].
 func characterStatuses(sheet *character.Character, game *status.Game) (*statusSheet, error) {
-	if !readsStatuses(game, len(sheet.GetConditions()) > 0) {
-		return nil, nil //nolint:nilnil // nil is the answer "read the conditions"
-	}
 	return readStatuses(game, sheet.Statuses(), sheet.SheetFacts())
 }
 
@@ -617,8 +491,12 @@ type statusSheet struct {
 // sheet's own facts (what the sheet does not know is left unsaid by the
 // sheet's SheetFacts, never guessed here). Errors: a saved status the game
 // will not load, and a status the sheet cannot answer for, as ReadSheet
-// refuses them.
+// refuses them; no game at all, [ErrInvalidSession], since a sheet's
+// statuses mean nothing outside the game they are held in.
 func readStatuses(game *status.Game, saved []status.Data, facts status.SheetFacts) (*statusSheet, error) {
+	if game == nil {
+		return nil, fmt.Errorf("%w: a sheet's statuses were read with no game", ErrInvalidSession)
+	}
 	held, err := game.LoadHeld(saved)
 	if err != nil {
 		return nil, err
@@ -645,8 +523,8 @@ func (r *statusSheet) titles(ids []string) []string {
 // heldReads is the sheet's held facts as the encounter is told them: what
 // takes moving, speaking, acting and noticing away, by title, in the order
 // held; the site's statuses it holds and the rulebook's, each by id, once,
-// in id order, a bookkeeping record ([status.IsBookkeeping]) left out (the split [heldStatusIDs] and [heldConditionIDs] make of
-// conditions, here by who owns the id).
+// in id order, a bookkeeping record ([status.IsBookkeeping]) left out, split
+// by who owns the id.
 func (r *statusSheet) heldReads() heldReads {
 	out := heldReads{
 		cannotMove:   r.titles(r.read.Cannot[status.CanMove]),
@@ -675,24 +553,18 @@ func (r *statusSheet) heldReads() heldReads {
 }
 
 // participantStatuses is a resolution participant's held statuses read the
-// rulebook's way, over its loaded sheet's facts, or nil when [readsStatuses]
-// says it is read from its conditions (and for a participant with no sheet).
+// rulebook's way, over its loaded sheet's facts, or nil for a participant
+// with no sheet.
 // Errors: a sheet that will not load, and those of [readStatuses].
 func participantStatuses(ctx context.Context, p resolution.Participant, game *status.Game) (*statusSheet, error) {
 	switch {
 	case p.Character != nil:
-		if !readsStatuses(game, len(p.Character.Conditions) > 0) {
-			return nil, nil //nolint:nilnil // nil is the answer "read the conditions"
-		}
 		sheet, err := playCharacter(ctx, p.Character, game)
 		if err != nil {
 			return nil, fmt.Errorf("character %q: %w: %v", p.Character.ID, ErrBadCharacter, err)
 		}
 		return readStatuses(game, p.Character.Statuses, sheet.SheetFacts())
 	case p.Monster != nil:
-		if !readsStatuses(game, len(p.Monster.Conditions) > 0) {
-			return nil, nil //nolint:nilnil // nil is the answer "read the conditions"
-		}
 		sheet, err := playMonster(ctx, p.Monster, game)
 		if err != nil {
 			return nil, fmt.Errorf("monster %q: %w", p.Monster.ID, err)
@@ -705,14 +577,9 @@ func participantStatuses(ctx context.Context, p resolution.Participant, game *st
 
 // sheetStatusRows are the rows a sheet shows for the statuses it holds
 // ([status.View], which leaves bookkeeping out), each with its status ref,
-// in the order held; nil when
-// [readsStatuses] says the sheet is read from its conditions.
-// Errors: a held status the game does not have, as [status.Game.LoadHeld]
-// reports it.
-func sheetStatusRows(game *status.Game, holdsCondition bool, saved []status.Data) ([]StatusRow, error) {
-	if !readsStatuses(game, holdsCondition) {
-		return nil, nil
-	}
+// in the order held. Errors: a held status the game does not have, as
+// [status.Game.LoadHeld] reports it.
+func sheetStatusRows(game *status.Game, saved []status.Data) ([]StatusRow, error) {
 	held, err := game.LoadHeld(saved)
 	if err != nil {
 		return nil, err
@@ -730,17 +597,4 @@ func sheetStatusRows(game *status.Game, holdsCondition bool, saved []status.Data
 		rows = append(rows, row)
 	}
 	return rows, nil
-}
-
-// oneSystemOf is a monster's stored sheet as one system holds it, for a
-// rulebook reader that would otherwise read both: the sheet itself when
-// [readsStatuses] says it is read from its statuses (it holds no condition),
-// and a copy holding no statuses when it is read from its conditions.
-func oneSystemOf(sheet *monster.Data, game *status.Game) *monster.Data {
-	if readsStatuses(game, len(sheet.Conditions) > 0) {
-		return sheet
-	}
-	conditionsOnly := *sheet
-	conditionsOnly.Statuses = nil
-	return &conditionsOnly
 }

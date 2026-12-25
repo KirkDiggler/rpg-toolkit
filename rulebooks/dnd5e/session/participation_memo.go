@@ -114,7 +114,7 @@ func (m *participationMemo) monsters(
 	}
 	held := make(map[string]bool, len(asked))
 	for _, record := range asked {
-		held[record.Monster.ID] = compelledHeld(record.Monster.Conditions, record.Monster.Statuses, game)
+		held[record.Monster.ID] = compelledHeld(record.Monster.Statuses)
 	}
 	for _, member := range out.Members {
 		facts[member.Member] = member

@@ -110,8 +110,10 @@ func TestCapacityShortfallShowsTheFirstKeyInStableOrder(t *testing.T) {
 	profile := &combat.SpendProfile{Capacity: map[combat.CapacityType]int{
 		combat.CapacityMovement: 5, combat.CapacityAttack: 1,
 	}}
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
+	require.NoError(t, err)
 	for range 128 {
-		why := shortfallForPay(sheet, profile, nil)
+		why := shortfallForPay(sheet, profile, game)
 		require.Equal(t, "attack: 1 needed, 0 left", why.Text)
 	}
 }

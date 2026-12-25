@@ -4,12 +4,10 @@
 package session
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
@@ -85,7 +83,7 @@ func (s standingSeam) participation(
 	for _, participant := range characters {
 		if participant.Character != nil {
 			c := participant.Character
-			compelled[c.ID] = compelledHeld(c.Conditions, c.Statuses, game)
+			compelled[c.ID] = compelledHeld(c.Statuses)
 		}
 	}
 	characterParticipation, err := participationOf(s.ctx, &resolution.ParticipationInput{
@@ -171,25 +169,6 @@ func neutralWorldNPCParticipation(
 	}, participantView{LifeState: LifeStateUnknown}
 }
 
-// storedConditionsOf indexes the condition blobs the records already carry, by
-// member. Both shapes hold the same field for the same reason, and neither is
-// read here: a blob is opaque bytes until somebody who owns the condition
-// decodes it.
-func storedConditionsOf(characters, monsters []resolution.Participant) map[string][]json.RawMessage {
-	out := make(map[string][]json.RawMessage, len(characters)+len(monsters))
-	for _, participant := range characters {
-		if participant.Character != nil {
-			out[participant.Character.ID] = participant.Character.Conditions
-		}
-	}
-	for _, participant := range monsters {
-		if participant.Monster != nil {
-			out[participant.Monster.ID] = participant.Monster.Conditions
-		}
-	}
-	return out
-}
-
 // encounterParticipation maps the rulebook's participation fact onto the
 // encounter's scheduling word, and adds the one thing the rulebook's fact
 // cannot say: that somebody else is taking this turn.
@@ -210,9 +189,8 @@ func storedConditionsOf(characters, monsters []resolution.Participant) map[strin
 // it: a dying commanded fighter still dies on schedule.
 //
 // WHAT THIS FUNCTION DOES NOT DO is decide what the compulsion means. It is
-// told whether the sheet holds one ref ([holdsCompulsion], a lookup the
-// conditions package answers, kept per verb for a monster by
-// [participationMemo]); the word inside it, the anchor it measures from and
+// told whether the sheet holds one status ([compelledHeld], kept per verb
+// for a monster by [participationMemo]); the word inside it, the anchor it measures from and
 // the walk it produces all belong to the layers that own rules.
 //
 // # A blob nobody can read is not a compulsion
@@ -262,37 +240,6 @@ func encounterParticipation(
 	return member, nil
 }
 
-// holdsCompulsion reports whether any blob on the sheet is a Commanded, asking
-// the conditions package one blob at a time.
-//
-// ONE AT A TIME, because HoldsRef stops at the first blob whose ref it cannot
-// read and answers with an error for the whole list — so a corrupt entry
-// sitting ahead of a real compulsion would hide it, and the member it hid would
-// be handed back a turn somebody else was taking. Asked per blob, an unreadable
-// one costs exactly itself.
-//
-// DEFENCE IN DEPTH RATHER THAN A REACHABLE CASE, which this comment used to
-// overstate. Resolution's attach refuses a record carrying an unreadable
-// condition one seam later, so a sheet in that state does not survive the live
-// path to reach a compelled turn. What is kept here is the shape: this function
-// agrees with the character loader's own rule — drop what cannot be parsed,
-// keep what can, and warn — so it is never stricter about a record than the
-// loader that produced it, whatever the layer above decides to do. See
-// [encounterParticipation], and [commandedIn], which keeps the same rule for
-// the driver's own lookup.
-//
-// A sheet [readsStatuses] reads from its statuses is asked [compelledHeld]'s
-// other way instead.
-func holdsCompulsion(stored []json.RawMessage) bool {
-	commanded := refs.Conditions.Commanded()
-	for _, raw := range stored {
-		if held, err := conditions.HoldsRef([]json.RawMessage{raw}, commanded); err == nil && held {
-			return true
-		}
-	}
-	return false
-}
-
 func projectDeathSaveProgress(in *character.DeathSaveProgress) *DeathSaveProgress {
 	if in == nil {
 		return nil
@@ -305,13 +252,8 @@ func projectDeathSaveProgress(in *character.DeathSaveProgress) *DeathSaveProgres
 }
 
 // compelledHeld is whether a sheet holds a compulsion: the commanded status
-// among its statuses ([status.Find], by id, loading nothing) when
-// [readsStatuses] says so for game, and a Commanded among its conditions
-// ([holdsCompulsion]) otherwise.
-func compelledHeld(stored []json.RawMessage, statuses []status.Data, game *status.Game) bool {
-	if readsStatuses(game, len(stored) > 0) {
-		_, held := status.Find(statuses, refs.Conditions.Commanded().ID)
-		return held
-	}
-	return holdsCompulsion(stored)
+// among its statuses ([status.Find], by id, loading nothing).
+func compelledHeld(statuses []status.Data) bool {
+	_, held := status.Find(statuses, refs.Conditions.Commanded().ID)
+	return held
 }

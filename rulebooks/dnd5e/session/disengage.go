@@ -66,11 +66,7 @@ func (s strikerSeam) Disengage(ctx context.Context, enc *encounter.Encounter, me
 	if !found {
 		return fmt.Errorf("disengage: member %q has no stat block: %w", member, ErrNoSheet)
 	}
-	game, err := s.scope.game()
-	if err != nil {
-		return fmt.Errorf("disengage: %w", err)
-	}
-	price, err := monster.CostOfDisengage(&monster.CostOfDisengageInput{Sheet: oneSystemOf(sheet, game)})
+	price, err := monster.CostOfDisengage(&monster.CostOfDisengageInput{Sheet: sheet})
 	if err != nil {
 		return fmt.Errorf("disengage: member %q: %w", member, err)
 	}

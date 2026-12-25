@@ -368,9 +368,7 @@ func (m *Manager) compileCastOffer(
 // asks and repeats; the rule, and the cast that names a holder beside one
 // who is not (the holder is skipped), are resolution's.
 //
-// Only a sheet read from its statuses ([readsStatuses]) is asked: a sheet
-// read from its conditions, or a game that is not live, refuses nothing
-// here. Errors: [status.Game.RefusesGiving]'s.
+// Errors: [status.Game.RefusesGiving]'s.
 func refuseHeldGivings(
 	candidates []targetPreflight, profile *combatActions.CastProfile, cast []resolution.Participant, game *status.Game,
 ) error {
@@ -390,7 +388,7 @@ func refuseHeldGivings(
 		if !candidates[i].available {
 			continue
 		}
-		held, ok := heldStatusesOf(cast, candidates[i].member, game)
+		held, ok := heldStatusesOf(cast, candidates[i].member)
 		if !ok {
 			continue
 		}
@@ -421,19 +419,18 @@ func refuseHeldGivings(
 	return nil
 }
 
-// heldStatusesOf is the statuses a member of cast holds, and whether its
-// sheet is read from them ([readsStatuses]); false for a member the cast
-// does not carry or one read from its conditions.
-func heldStatusesOf(cast []resolution.Participant, member string, game *status.Game) ([]status.Data, bool) {
+// heldStatusesOf is the statuses a member of cast holds, and whether the
+// cast carries its sheet; false for a member the cast does not carry.
+func heldStatusesOf(cast []resolution.Participant, member string) ([]status.Data, bool) {
 	for _, p := range cast {
 		if p.ID() != member {
 			continue
 		}
 		switch {
 		case p.Character != nil:
-			return p.Character.Statuses, readsStatuses(game, len(p.Character.Conditions) > 0)
+			return p.Character.Statuses, true
 		case p.Monster != nil:
-			return p.Monster.Statuses, readsStatuses(game, len(p.Monster.Conditions) > 0)
+			return p.Monster.Statuses, true
 		}
 	}
 	return nil, false
