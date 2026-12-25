@@ -185,6 +185,11 @@ func (s *HostSuite) TestReadWieldNamesEachStatusThatOffers() {
 		{Status: "shillelagh", Title: "Shillelagh", Use: status.Use{Ability: []effects.Value{status.Wis}, Dice: "1d8", Magical: true}},
 	}, got)
 
+	use, err := status.UseOf(got)
+	s.Require().NoError(err)
+	s.Equal(status.Use{Ability: []effects.Value{status.Dex, status.Wis}, Dice: "1d8", Magical: true}, use,
+		"the two fold: Martial Arts sets no die on a monk weapon, so Shillelagh's 1d8, Dexterity or Wisdom, magical")
+
 	got, err = status.ReadWield(held, status.WieldFacts{Slot: "main_hand", Unarmed: true}, map[string]int{"monk_level": 5})
 	s.Require().NoError(err)
 	s.Equal([]status.SourcedUse{

@@ -461,8 +461,9 @@ type SourcedUse struct {
 // which needs to see who offered what: [UseOf] over every answer merges
 // two statuses' offers (Martial Arts and Shillelagh on one club), and the
 // caller decides what two sources on one attack mean. It fails on an
-// answer that depends on a fact, naming the status, and on an answer that
-// does not fill.
+// answer that depends on a fact, naming the status, on an answer that
+// does not fill, and on one status whose own Uses set different dice
+// ([*UseConflict]).
 func ReadWield(held Held, facts WieldFacts, numbers map[string]int) ([]SourcedUse, error) {
 	answers, err := askSheet(held, effects.Event{Subject: Wield, Facts: effects.Facts{
 		FacetSlot:       effects.Value(facts.Slot),
@@ -474,12 +475,17 @@ func ReadWield(held Held, facts WieldFacts, numbers map[string]int) ([]SourcedUs
 		return nil, err
 	}
 	var out []SourcedUse
-	var uses []Use
-	flush := func() {
+	var uses []SourcedUse
+	flush := func() error {
 		if n := len(out); n > 0 {
-			out[n-1].Use = UseOf(uses)
+			use, err := UseOf(uses)
+			if err != nil {
+				return err
+			}
+			out[n-1].Use = use
 		}
 		uses = nil
+		return nil
 	}
 	for _, a := range answers {
 		if a.State != effects.Applies {
@@ -490,12 +496,18 @@ func ReadWield(held Held, facts WieldFacts, numbers map[string]int) ([]SourcedUs
 			continue
 		}
 		if n := len(out); n == 0 || out[n-1].Status != a.Status {
-			flush()
+			if err := flush(); err != nil {
+				return nil, err
+			}
 			out = append(out, SourcedUse{Status: a.Status, Title: TitleOf(held, a.Status)})
 		}
-		uses = append(uses, said...)
+		for _, u := range said {
+			uses = append(uses, SourcedUse{Status: a.Status, Title: out[len(out)-1].Title, Use: u})
+		}
 	}
-	flush()
+	if err := flush(); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
