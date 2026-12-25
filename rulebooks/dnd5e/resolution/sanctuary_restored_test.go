@@ -106,11 +106,15 @@ func (s *CastTwinTestSuite) TestCastWardGateFailsClosedOnAnUnknownStance() {
 	cast := &Participants{order: []string{bardID, heroID}}
 	m := &castMachine{casterID: bardID, cast: cast}
 
-	_, known := m.statusHarms(installTruth(context.Background(), nil, cast, nil), heroID)
-	s.True(known, "a stance no run answered cannot leave the ward unasked: the cast fails rather than skip it")
+	_, err := m.statusHarms(installTruth(context.Background(), nil, cast, nil), heroID)
+	s.ErrorIs(err, contributions.ErrRuleCannotAnswer, "a stance no run answered cannot leave the ward unasked: the cast fails rather than skip it")
 
-	_, known = m.statusHarms(context.Background(), heroID)
-	s.True(known, "no cast installed is no answer, not a skipped ward")
+	_, err = m.statusHarms(context.Background(), heroID)
+	s.ErrorIs(err, ErrBadWorld, "no cast installed is no answer, not a skipped ward")
+
+	harms, err := m.statusHarms(context.Background(), bardID)
+	s.Require().NoError(err, "a cast on oneself needs no stance")
+	s.Equal(status.No, harms)
 }
 
 // A cast with no run loaded proves nothing about sides: every pair is an

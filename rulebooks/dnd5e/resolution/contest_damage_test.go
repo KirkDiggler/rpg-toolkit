@@ -188,17 +188,25 @@ func (s *ContestDamageTestSuite) bard(actions int) *character.Data {
 	}
 }
 
+// world is the room the hero, the bard and the wolf stand in.
 func (s *ContestDamageTestSuite) world() encounter.EncounterData {
+	return s.worldWith()
+}
+
+// worldWith is [ContestDamageTestSuite.world] with extra members placed
+// too: a creature a cast reaches must be in the room for its stance to be
+// read ([castMachine.statusHarms]).
+func (s *ContestDamageTestSuite) worldWith(extra ...encounter.MemberInput) encounter.EncounterData {
 	enc, err := encounter.NewEncounter(&encounter.SetupInput{
 		Field: encounter.FieldInput{
 			Canvas:  hexCanvas(),
 			Regions: []encounter.RegionInput{rectRegion("room-1", 0, 10, 10)},
 		},
-		Members: []encounter.MemberInput{
+		Members: append([]encounter.MemberInput{
 			{ID: heroID, Kind: encounter.KindPlayer, Position: spatial.Position{X: 1, Y: 1}},
 			{ID: bardID, Kind: encounter.KindPlayer, Position: spatial.Position{X: 3, Y: 1}},
 			{ID: wolfID, Kind: encounter.KindMonster, Position: spatial.Position{X: 2, Y: 1}},
-		},
+		}, extra...),
 		Endings: []encounter.EndingInput{{Key: "done", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{
 			Initiative:    orderAsGiven{},

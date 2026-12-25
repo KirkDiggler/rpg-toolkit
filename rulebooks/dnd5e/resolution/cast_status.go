@@ -305,25 +305,31 @@ func (m *castMachine) statusParts(targetID string) map[string][]string {
 
 // statusHarms is whether the cast harms targetID ([status.FacetHarms]): Yes
 // when the caster's authoritative stance toward it is hostile, No when it is
-// known and not hostile, and false (left out) when it is unknown. A cast on
-// oneself harms nobody.
-func (m *castMachine) statusHarms(ctx context.Context, targetID string) (generic.Value, bool) {
+// known and not hostile. A cast on oneself harms nobody. A stance that
+// cannot be read fails the cast (R13): a ward decided by harms is never
+// skipped because nobody could say.
+//
+// Errors: no cast installed ([ErrBadWorld]); a stance the cast cannot
+// answer (wrapping [contributions.ErrRuleCannotAnswer]).
+func (m *castMachine) statusHarms(ctx context.Context, targetID string) (generic.Value, error) {
 	if targetID == m.casterID {
-		return status.No, true
+		return status.No, nil
 	}
 	cast, ok := gamectx.CastOf(ctx)
 	if !ok {
-		return "", false
+		return "", fmt.Errorf("%w: whether %s harms %q: no cast installed", ErrBadWorld, m.spell.String(), targetID)
 	}
 	stance, known := authoritativeStance(cast, m.casterID, targetID).Get()
 	if !known {
-		return "", false
+		return "", fmt.Errorf("whether %s harms %q: %w: the stance from %q is unknown",
+			m.spell.String(), targetID, contributions.ErrRuleCannotAnswer, m.casterID)
 	}
-	return pick(stance == contributions.StanceHostile, status.Yes, status.No), true
+	return pick(stance == contributions.StanceHostile, status.Yes, status.No), nil
 }
 
 // statusHearCast raises cast at the caster (harms Yes when any target's
-// stance is hostile, No only when every one is known and none is) and
+// stance is hostile, No when none is; a stance that cannot be read fails
+// the cast, [castMachine.statusHarms]) and
 // cast_seen at every other participant, then goes on to the targets. after
 // is the participant whose hearing a resumed cast already finished ("" for
 // a fresh cast, the caster for one that paused in its own): the hearings
@@ -336,20 +342,17 @@ func (m *castMachine) statusHearCast(ctx context.Context, targets []statusCastTa
 	parts := m.statusParts("")
 	if after == "" {
 		facts := generic.Facts{status.FacetSpell: generic.Value(m.spell.ID)}
-		harms, known := status.No, true
+		harms := status.No
 		for _, t := range m.targets {
-			h, ok := m.statusHarms(ctx, t.targetID)
-			if ok && h == status.Yes {
-				harms, known = status.Yes, true
-				break
+			h, err := m.statusHarms(ctx, t.targetID)
+			if err != nil {
+				return nil, err
 			}
-			if !ok {
-				known = false
+			if h == status.Yes {
+				harms = status.Yes
 			}
 		}
-		if known {
-			facts[status.FacetHarms] = harms
-		}
+		facts[status.FacetHarms] = harms
 		if _, err := c.hear(ctx, courierEvent{Holder: m.casterID, Parts: parts,
 			Event: generic.Event{Subject: status.Cast, Facts: facts}}); err != nil {
 			return m.statusPose(err, castPhaseSeen, m.casterID, 0)
@@ -400,8 +403,12 @@ func (m *castMachine) statusTarget(targets []statusCastTarget, index int) Step {
 	return Gather{name: "cast " + m.spell.String() + " on " + targetID, run: func(ctx context.Context, _ events.EventBus) (Step, error) {
 		c := m.cast.courier
 		savesBefore, told := len(c.saves), len(m.cast.saved)
+		facts, err := m.statusTargetedFacts(ctx, targetID)
+		if err != nil {
+			return nil, err
+		}
 		h, err := c.hear(ctx, courierEvent{Holder: targetID, Parts: m.statusParts(targetID),
-			Event: generic.Event{Subject: status.Targeted, Facts: m.statusTargetedFacts(ctx, targetID)}})
+			Event: generic.Event{Subject: status.Targeted, Facts: facts}})
 		if err != nil {
 			return m.statusPose(err, castPhaseTargeted, "", index)
 		}
@@ -469,17 +476,21 @@ func (m *castMachine) statusStruck(ctx context.Context, targetID string, out Out
 }
 
 // statusTargetedFacts are the facts targeted carries at targetID: the
-// spell, the caster as attacker, harms when the stance is known, and by
-// save when the spell has one.
-func (m *castMachine) statusTargetedFacts(ctx context.Context, targetID string) generic.Facts {
-	facts := generic.Facts{status.FacetSpell: generic.Value(m.spell.ID), status.FacetAttacker: generic.Value(m.casterID)}
-	if harms, ok := m.statusHarms(ctx, targetID); ok {
-		facts[status.FacetHarms] = harms
+// spell, the caster as attacker, harms, and by save when the spell has
+// one.
+//
+// Errors: [castMachine.statusHarms]'s.
+func (m *castMachine) statusTargetedFacts(ctx context.Context, targetID string) (generic.Facts, error) {
+	harms, err := m.statusHarms(ctx, targetID)
+	if err != nil {
+		return nil, err
 	}
+	facts := generic.Facts{status.FacetSpell: generic.Value(m.spell.ID), status.FacetAttacker: generic.Value(m.casterID),
+		status.FacetHarms: harms}
 	if m.profile.Save != nil {
 		facts[status.FacetBy] = status.BySave
 	}
-	return facts
+	return facts, nil
 }
 
 // statusReach is one target of a cast with no attack, once the target has

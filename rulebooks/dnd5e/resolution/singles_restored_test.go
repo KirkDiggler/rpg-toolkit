@@ -257,7 +257,8 @@ func (s *CastTwinTestSuite) TestACastPauseTellsItsConcentrationAtThePause() {
 			})
 			s.Require().NoError(err)
 
-			paused, err := s.resolveIn(s.fixtures.world(), machine, roller, castCost(), cast...)
+			room := s.fixtures.worldWith(encounter.MemberInput{ID: allyID, Kind: encounter.KindPlayer, Position: spatial.Position{X: 1, Y: 2}})
+			paused, err := s.resolveIn(room, machine, roller, castCost(), cast...)
 			s.Require().NoError(err)
 			s.Require().NotNil(paused.Posed, "the ally's save is offered its die")
 			s.Nil(paused.Outcome, "a cast is one told unit")
@@ -274,7 +275,7 @@ func (s *CastTwinTestSuite) TestACastPauseTellsItsConcentrationAtThePause() {
 
 			resumeMachine, err := Resume(&ResumeInput{Pause: *paused.Posed, Answer: Decline(), Roller: roller})
 			s.Require().NoError(err)
-			resumed, err := s.resolveIn(s.fixtures.world(), resumeMachine, roller, nil, cast...)
+			resumed, err := s.resolveIn(room, resumeMachine, roller, nil, cast...)
 			s.Require().NoError(err)
 			s.Empty(resumed.ConcentrationChecks, "the resume tells no check again")
 			s.Empty(resumed.ConcentrationBreaks, "nor the break")
