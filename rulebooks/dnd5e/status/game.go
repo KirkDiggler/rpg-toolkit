@@ -85,7 +85,7 @@ func NewGame(in *GameInput) (*Game, error) {
 		if err := CheckID(st.Name); err != nil {
 			return nil, fmt.Errorf("status: rulebook %w", err)
 		}
-		text, err := Encode(st)
+		text, err := encode(st, refusedWords[st.Name])
 		if err != nil {
 			return nil, fmt.Errorf("status: rulebook status %q: %w", st.Name, err)
 		}

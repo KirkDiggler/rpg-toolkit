@@ -59,7 +59,7 @@ package status_test
 // | inspired_test.go TestAnotherOffersSpendLeavesThisDieAlone | ported: TestInspiredIsSpentOnlyWhenTaken |
 // | inspired_test.go TestItEndsWithTheFight | ported: TestInspiredEndsWithTheFight |
 // | inspired_test.go TestSomebodyElsesFightEndingLeavesIt | courier: FightEnd is fired at those in the fight |
-// | inspired_test.go TestApplyingTwiceIsRefused | ported: TestGivenAgainReplaces |
+// | inspired_test.go TestApplyingTwiceIsRefused | ported: TestInspiredIsRefusedASecondDie (refused, rpg-project#1932) |
 // | inspired_test.go TestRoundTripsThroughJSON | machinery: saved shape |
 // | inspired_test.go TestFactoryRefusesAGrantWithNoGranter, TestItRefusesToApplyWithNoBardBehindTheDie | courier: the giver is "$giver", which the courier fills; inspired reads no giver. What a giving must fill is $die: TestInspiredNeedsItsDie |
 // | inspired_test.go TestItAppliesWhenTheBardIsNamed | ported: TestInspiredNeedsItsDie (given with its die) |
@@ -445,9 +445,27 @@ func (s *SpellscreatureSuite) TestGivenAgainReplaces() {
 		s.Equal([]effects.Gone{{Status: again.Name, Link: "first", Why: effects.Replaced}}, gone, again.Name)
 		s.Equal([]string{again.Link}, []string{held[0].Link}, again.Name)
 	}
-	_, held, gone := took(s.T(), status.Held{s.inspired()}, s.give(spellscreatureInspired, map[string]any{"die": "1d8"}, ""))
-	s.Equal([]effects.Gone{{Status: spellscreatureInspired, Why: effects.Replaced}}, gone)
-	s.Equal([]string{"1d8"}, bonusDice(asked(held, spellscreatureChoice(spellscreatureBardicDie, status.Yes))), "the new die")
+}
+
+// A creature holds one inspiration die at a time: a second is refused
+// before it is paid for, in its own words, and given anyway the leaf
+// keeps the first die.
+func (s *SpellscreatureSuite) TestInspiredIsRefusedASecondDie() {
+	first := s.inspired()
+	saved, err := status.ToData(first)
+	s.Require().NoError(err)
+	words, refused, err := s.game.RefusesGiving([]status.Data{saved}, spellscreatureInspired)
+	s.Require().NoError(err)
+	s.True(refused)
+	s.Equal("already inspired", words)
+	_, refused, err = s.game.RefusesGiving(nil, spellscreatureInspired)
+	s.Require().NoError(err)
+	s.False(refused, "the first die is given")
+
+	_, held, gone := took(s.T(), status.Held{first}, s.give(spellscreatureInspired, map[string]any{"die": "1d8"}, ""))
+	s.Empty(gone)
+	s.Len(held, 1)
+	s.Equal([]string{"1d6"}, bonusDice(asked(held, spellscreatureChoice(spellscreatureBardicDie, status.Yes))), "the first die stays")
 }
 
 func (s *SpellscreatureSuite) TestInspiredNeedsItsDie() {

@@ -85,6 +85,33 @@ var standardPoisoned = Status{
 	},
 }
 
+// standardBlinded is blinded: its holder cannot see ([CanSee]), so it
+// perceives only as far as its blindsight reaches ([SheetRead.SightFeet]),
+// unlike a holder that cannot notice at all; its attack rolls have
+// disadvantage and attack rolls against it have advantage. The old
+// conditions named it (refs.Conditions.Blinded) and built nothing.
+//
+// It holds no length of its own: how long it lasts is its giver's, through
+// the link the giving shares, as poisoned's. Again is Overlap: two
+// blindings stand side by side, each with its own length, and blind no
+// more than one; the later to end ends it.
+//
+// Departures from 5e: an ability check that needs sight is not failed,
+// since no fact says a check needs sight; and the attack modes read no
+// senses (an attacker with blindsight against it, or its blindsight
+// against its target, still has them).
+var standardBlinded = Status{
+	Name:   "blinded",
+	Title:  "Blinded",
+	Detail: "Cannot see. Its attack rolls have disadvantage, and attack rolls against it have advantage.",
+	Again:  effects.Overlap,
+	Effects: []Effect{
+		{Name: "sightless", On: []effects.Subject{Can}, Do: []Do{Cannot{What: []effects.Value{CanSee}}}},
+		{Name: "attacks", On: []effects.Subject{Attack}, Do: []Do{Mode{Toward: ModeDisadvantage}}},
+		{Name: "attacked", On: []effects.Subject{Attacked}, Do: []Do{Mode{Toward: ModeAdvantage}}},
+	},
+}
+
 // standardDodging is dodging as the old code has it (conditions/dodging.go
 // dodgingParts): disadvantage on every attack against its holder, melee or
 // ranged, and advantage on its holder's Dexterity saving throws. It ends at
@@ -254,11 +281,11 @@ var standardOpportunityAttack = Status{
 }
 
 // standardStatuses is the standard conditions and actions as the rulebook's
-// statuses: prone, poisoned, dodging, disengaging, hidden, helped and the
+// statuses: prone, poisoned, blinded, dodging, disengaging, hidden, helped and the
 // opportunity attack, each named by the bare id of its old condition's ref.
 func standardStatuses() []Status {
 	return []Status{
-		standardProne, standardPoisoned, standardDodging, standardDisengaging,
+		standardProne, standardPoisoned, standardBlinded, standardDodging, standardDisengaging,
 		standardHidden, standardHelped, standardOpportunityAttack,
 	}
 }

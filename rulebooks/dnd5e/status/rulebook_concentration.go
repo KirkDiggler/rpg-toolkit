@@ -94,6 +94,6 @@ func concentrating() Status {
 		Effects: []Effect{
 			{Name: "hit", On: []effects.Subject{Hurt}, Do: []Do{AskSave{To: "holder", Ability: "$" + AbilityHole,
 				DC: 10, DCFrom: NumberDamage, DCHalf: true, For: ForConcentration}}},
-			letsGo(),
+			letsGo(ReasonConcentrationBroken),
 		}}
 }

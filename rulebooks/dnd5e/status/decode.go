@@ -19,10 +19,14 @@ import (
 // statusData is a status as it is written, read by Decode and written by
 // Encode.
 type statusData struct {
-	Title         string                  `json:"title,omitempty"`
-	Detail        string                  `json:"detail,omitempty"`
-	Fleeting      bool                    `json:"fleeting,omitempty"`
-	Again         effects.Again           `json:"again,omitempty"`
+	Title    string        `json:"title,omitempty"`
+	Detail   string        `json:"detail,omitempty"`
+	Fleeting bool          `json:"fleeting,omitempty"`
+	Again    effects.Again `json:"again,omitempty"`
+	// Refused is the words a refused second giving is told in, read by
+	// [Game.RefusesGiving] from the text. A [Status] does not carry it:
+	// [Decode] reads past it.
+	Refused       string                  `json:"refused,omitempty"`
 	Resources     map[string]resourceData `json:"resources,omitempty"`
 	EndsWhenEmpty []string                `json:"ends_when_empty,omitempty"`
 	Ends          []endingData            `json:"ends,omitempty"`
@@ -215,7 +219,14 @@ func amounts(written map[string]amountData) map[string]pools.Amount {
 // [Game], and how an authored status is compiled ([CompileStatus]). It
 // fails on a nil do.
 func Encode(st Status) ([]byte, error) {
-	out := statusData{Title: st.Title, Detail: st.Detail, Fleeting: st.Fleeting, Again: st.Again, EndsWhenEmpty: st.EndsWhenEmpty}
+	return encode(st, "")
+}
+
+// encode is [Encode] with the words a refused second giving is told in
+// written beside the status ("refused"), when refused is not empty.
+func encode(st Status, refused string) ([]byte, error) {
+	out := statusData{Title: st.Title, Detail: st.Detail, Fleeting: st.Fleeting, Again: st.Again, EndsWhenEmpty: st.EndsWhenEmpty,
+		Refused: refused}
 	for name, r := range st.Resources {
 		if out.Resources == nil {
 			out.Resources = map[string]resourceData{}
@@ -299,7 +310,7 @@ var (
 		FacetSave: wordSet(Passed, Failed), FacetChoice: yesNo,
 		FacetMode:     wordSet(ModeAdvantage, ModeDisadvantage, ModeNormal),
 		FacetRollKind: wordSet(RollAttack, RollSave, RollCheck),
-		FacetWhat:     wordSet(CanMove, CanAct, CanNotice, CanSpeak, CanUnequip),
+		FacetWhat:     wordSet(CanMove, CanAct, CanNotice, CanSee, CanSpeak, CanUnequip),
 		FacetBy:       wordSet(ByAttackRoll, BySave),
 		FacetCritical: yesNo, FacetOpportunity: yesNo, FacetOffHand: yesNo, FacetUnarmed: yesNo,
 		FacetMonkWeapon: yesNo, FacetShield: yesNo, FacetWithin5ft: yesNo, FacetWithin30ft: yesNo, FacetHalved: yesNo, FacetHolderSeen: yesNo,
@@ -358,6 +369,11 @@ func checkDoValues(d Do) error {
 		return one("toward", d.Toward, wordSet(ModeAdvantage, ModeDisadvantage))
 	case MakeAttack:
 		return one("reach", d.Reach, closedFacts[FacetReach])
+	case End:
+		if d.Why == "" || d.Why == WhyAsEnded || d.Why == effects.Ended || reasons[d.Why] {
+			return nil
+		}
+		return fmt.Errorf("why cannot be %q: an ending's reason, %q or %q", d.Why, WhyAsEnded, effects.Ended)
 	case Use:
 		for _, a := range d.Ability {
 			if err := one("ability", a, abilitySet); err != nil {

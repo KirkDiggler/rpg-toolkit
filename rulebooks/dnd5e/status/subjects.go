@@ -483,8 +483,14 @@ const (
 	// CanAct is a FacetWhat value: taking actions, bonus actions and
 	// reactions.
 	CanAct effects.Value = "act"
-	// CanNotice is a FacetWhat value: seeing and hearing.
+	// CanNotice is a FacetWhat value: perceiving at all, seeing and
+	// hearing (asleep, unconscious). A creature that cannot notice
+	// perceives nothing, by sight or without it.
 	CanNotice effects.Value = "notice"
+	// CanSee is a FacetWhat value: seeing (blinded). A creature that
+	// cannot see still notices, and still perceives without sight as far
+	// as its blindsight reaches ([SheetRead.SightFeet]).
+	CanSee effects.Value = "see"
 	// CanSpeak is a FacetWhat value: speaking.
 	CanSpeak effects.Value = "speak"
 	// CanUnequip is a FacetWhat value: putting away or dropping what is in
@@ -669,6 +675,14 @@ const (
 	// ReasonSaveFailed is a status ended by its holder failing a saving
 	// throw: an author's save_when that ends on failure.
 	ReasonSaveFailed effects.Value = "save_failed"
+	// ReasonConcentrationBroken is a spell's status ended because its
+	// caster's concentration ended: the reason concentrating's [End] gives
+	// what carries its link, whatever ended the concentration.
+	ReasonConcentrationBroken effects.Value = "concentration_broken"
+	// ReasonLetGo is a status ended because the one who kept it up let go:
+	// the reason an author's kept record (kept_by) gives what carries its
+	// link as it ends.
+	ReasonLetGo effects.Value = "let_go"
 )
 
 // reasons are the Why values an ending may write.
@@ -678,4 +692,5 @@ var reasons = map[effects.Value]bool{
 	ReasonExpired: true, ReasonConsumed: true, ReasonDeparted: true, ReasonRecast: true,
 	ReasonMembersEmpty: true, ReasonNoCombatActivity: true, ReasonStoodUp: true, ReasonCured: true,
 	ReasonBroken: true, ReasonGiven: true, ReasonSaved: true, ReasonSaveFailed: true,
+	ReasonConcentrationBroken: true, ReasonLetGo: true,
 }

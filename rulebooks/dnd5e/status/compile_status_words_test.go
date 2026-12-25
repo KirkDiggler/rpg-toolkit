@@ -115,6 +115,11 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 		check: func(st, _ status.Status, _ *status.CompileStatusOutput) { s.Equal(effects.Stack, st.Again) }}
 	c["again/again=one applies"] = compileStatusWordCase{doc: strings.Replace(plain, `"refused"`, `"one applies"`, 1),
 		check: func(st, _ status.Status, _ *status.CompileStatusOutput) { s.Equal(effects.Overlap, st.Again) }}
+	c["status/when_refused"] = compileStatusWordCase{doc: `{"name":"Worded","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"refused","when_refused":"already feasted"}`,
+		check: func(st, _ status.Status, out *status.CompileStatusOutput) {
+			s.Equal(effects.Ignore, st.Again)
+			s.Contains(string(out.Status), `"refused":"already feasted"`, "written beside the status for RefusesGiving")
+		}}
 	c["status/kept_by=giver"] = compileStatusWordCase{doc: `{"name":"Worded","kept_by":"giver","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`,
 		check: func(st, keeper status.Status, out *status.CompileStatusOutput) {
 			s.Equal("authored"+status.KeptSuffix, out.KeeperID)
@@ -123,7 +128,7 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 			s.Equal(effects.Ending{Name: "ends-0", On: subjects(status.ShortRest, status.LongRest), Why: status.ReasonRested}, s.endingNamed(keeper, "ends-0"))
 			s.Equal(effects.Ending{Name: "empty", On: subjects(status.LinkEnded), When: []effects.When{{status.FacetLink: {"giving#1"}, status.FacetLeft: {"0"}}},
 				Why: status.ReasonMembersEmpty}, s.endingNamed(keeper, "empty"), "its own link, emptied")
-			s.Equal(status.Effect{Name: "empty", On: subjects(effects.Ends), Do: []status.Do{status.End{Link: "giving#1", To: "everyone"}}},
+			s.Equal(status.Effect{Name: "empty", On: subjects(effects.Ends), Do: []status.Do{status.End{Link: "giving#1", To: "everyone", Why: status.ReasonLetGo}}},
 				s.effectNamed(keeper, "empty"))
 		}}
 	rolls := map[string]effects.Subject{"checks": status.Check, "saves": status.Save, "attacks": status.Attack, "attacks against you": status.Attacked}

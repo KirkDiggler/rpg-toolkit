@@ -56,16 +56,19 @@ func (s *SpellLastingSuite) bless(link string, turnEnds int) (status.Held, []sta
 }
 
 // endsLink is what an ending keeper says: end every status under link, on
-// everyone.
-func endsLink(link string) status.Do { return status.End{Link: link, To: "everyone"} }
+// everyone, telling why.
+func endsLink(link string, why effects.Value) status.End {
+	return status.End{Link: link, To: "everyone", Why: why}
+}
 
-// carry is the courier carrying End{Link} to each holder: every status
-// under link leaves, ended.
-func carry(holders []status.Held, link string) ([]status.Held, []effects.Gone) {
+// carry is the courier carrying end, a step of a status that ended with
+// the reason ended, to each holder: every status under its link leaves,
+// with the reason the step gives ([status.End.Reason]).
+func carry(holders []status.Held, end status.End, ended effects.Value) ([]status.Held, []effects.Gone) {
 	var all []effects.Gone
 	out := make([]status.Held, len(holders))
 	for i, held := range holders {
-		_, after, gone := held.Leave(func(st status.Status) bool { return st.Link == link }, effects.Ended)
+		_, after, gone := held.Leave(func(st status.Status) bool { return st.Link == end.Link }, end.Reason(ended))
 		out[i] = after
 		all = append(all, gone...)
 	}
@@ -86,12 +89,12 @@ func (s *SpellLastingSuite) TestBlessLapsesAtTheCastersTurnEnd() {
 	}
 	dos, caster, gone := caster.Hear(event(status.TurnEnd, nil))
 	s.Equal([]effects.Gone{{Status: status.SpellLastingID, Link: "bless#1", Why: status.ReasonExpired}}, gone)
-	s.Contains(dos, endsLink("bless#1"))
+	s.Contains(dos, endsLink("bless#1", status.WhyAsEnded))
 
-	held, gone := carry(append([]status.Held{caster}, targets...), "bless#1")
-	s.Equal(effects.Gone{Status: status.ConcentratingID, Link: "bless#1", Why: effects.Ended}, gone[0], "the caster's concentration goes with it")
+	held, gone := carry(append([]status.Held{caster}, targets...), endsLink("bless#1", status.WhyAsEnded), status.ReasonExpired)
+	s.Equal(effects.Gone{Status: status.ConcentratingID, Link: "bless#1", Why: status.ReasonExpired}, gone[0], "the caster's concentration goes with it")
 	for i, g := range gone[1:] {
-		s.Equal(effects.Gone{Status: "blessed", Link: "bless#1", Why: effects.Ended}, g, "target %d", i)
+		s.Equal(effects.Gone{Status: "blessed", Link: "bless#1", Why: status.ReasonExpired}, g, "target %d: the duration ran out", i)
 	}
 	s.Len(gone, 4)
 	for _, h := range held {
@@ -117,9 +120,10 @@ func (s *SpellLastingSuite) TestBreakingConcentrationEarlierEndsThem() {
 	_, caster, _ = caster.Hear(event(status.TurnEnd, nil))
 	dos, caster, gone := caster.Hear(event(status.SaveResult, facts{status.FacetFor: status.ForConcentration, status.FacetSave: status.Failed}))
 	s.Equal([]effects.Gone{{Status: status.ConcentratingID, Link: "bless#1", Why: status.ReasonDamaged}}, gone)
-	s.Contains(dos, endsLink("bless#1"))
-	_, gone = carry(append([]status.Held{caster}, targets...), "bless#1")
-	s.Equal(effects.Gone{Status: status.SpellLastingID, Link: "bless#1", Why: effects.Ended}, gone[0])
+	s.Contains(dos, endsLink("bless#1", status.ReasonConcentrationBroken))
+	_, gone = carry(append([]status.Held{caster}, targets...), endsLink("bless#1", status.ReasonConcentrationBroken), status.ReasonDamaged)
+	s.Equal(effects.Gone{Status: status.SpellLastingID, Link: "bless#1", Why: status.ReasonConcentrationBroken}, gone[0])
+	s.Equal(effects.Gone{Status: "blessed", Link: "bless#1", Why: status.ReasonConcentrationBroken}, gone[1], "concentration broke")
 	s.Len(gone, 4)
 }
 
@@ -133,7 +137,8 @@ func (s *SpellLastingSuite) TestTheFightsEndAndARestEndIt() {
 		dos, after, gone := caster.Hear(event(subject, nil))
 		s.Empty(after, string(subject))
 		s.Equal([]effects.Gone{{Status: status.SpellLastingID, Link: "bless#1", Why: why}}, gone, string(subject))
-		s.Contains(dos, endsLink("bless#1"), string(subject))
+		s.Contains(dos, endsLink("bless#1", status.WhyAsEnded), string(subject))
+		s.Equal(why, endsLink("bless#1", status.WhyAsEnded).Reason(why), "its targets end as it did")
 	}
 }
 
@@ -146,9 +151,9 @@ func (s *SpellLastingSuite) TestASecondConcentrationReplacesTheFirst() {
 	dos, caster, gone, err := caster.Take(s.give(status.ConcentratingID, "fire#2", map[string]any{status.AbilityHole: "con", status.ConcentratingSpellRef: "dnd5e:spells:faerie-fire", status.ConcentratingSpellName: "Faerie Fire"}))
 	s.Require().NoError(err)
 	s.Equal([]effects.Gone{{Status: status.ConcentratingID, Link: "bless#1", Why: effects.Replaced}}, gone)
-	s.Contains(dos, endsLink("bless#1"))
-	held, gone := carry(append([]status.Held{caster}, targets...), "bless#1")
-	s.Equal(effects.Gone{Status: status.SpellLastingID, Link: "bless#1", Why: effects.Ended}, gone[0])
+	s.Contains(dos, endsLink("bless#1", status.ReasonConcentrationBroken))
+	held, gone := carry(append([]status.Held{caster}, targets...), endsLink("bless#1", status.ReasonConcentrationBroken), effects.Replaced)
+	s.Equal(effects.Gone{Status: status.SpellLastingID, Link: "bless#1", Why: status.ReasonConcentrationBroken}, gone[0])
 	s.Len(gone, 4)
 	s.Len(held[0], 2, "the second cast's lasting and concentrating")
 }
@@ -168,4 +173,18 @@ func (s *SpellLastingSuite) TestWithoutTurnEndsItIsRefused() {
 	_, err := status.RulebookGame().Give(&status.GiveInput{ID: status.SpellLastingID,
 		With: map[string]any{status.LinkHole: "bless#1"}})
 	s.ErrorContains(err, `"turn_ends"`)
+}
+
+// An End's Why: its own reason, the reason its status ended with when it
+// passes that on, and ended when it names none.
+func (s *SpellLastingSuite) TestAnEndTellsWhy() {
+	s.Equal(status.ReasonLetGo, status.End{Why: status.ReasonLetGo}.Reason(status.ReasonRested))
+	s.Equal(status.ReasonExpired, status.End{Why: status.WhyAsEnded}.Reason(status.ReasonExpired))
+	s.Equal(effects.Ended, status.End{Why: status.WhyAsEnded}.Reason(""), "passing on nothing")
+	s.Equal(effects.Ended, status.End{}.Reason(status.ReasonExpired), "naming none")
+
+	_, err := status.Decode([]byte(`{"again":"replace","effects":[{"on":["ends"],"do":[{"kind":"end","link":"x","to":"everyone","why":"bored"}]}]}`))
+	s.ErrorContains(err, `why cannot be "bored"`)
+	_, err = status.Decode([]byte(`{"again":"replace","effects":[{"on":["ends"],"do":[{"kind":"end","link":"x","to":"everyone","why":"as_ended"}]}]}`))
+	s.NoError(err)
 }

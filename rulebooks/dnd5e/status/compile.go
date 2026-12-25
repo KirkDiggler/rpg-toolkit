@@ -389,6 +389,8 @@ type compiler struct {
 	bodyDoesAt string
 	drawnOn    map[string]string
 	turns      int // given for this many of its holder's turns (zero: not given): carries a duration part
+	// refused is the when_refused words: what a refused second giving is told.
+	refused string
 }
 
 func (c *compiler) status(top map[string]jsontext.Value) error {
@@ -472,6 +474,9 @@ func (c *compiler) holdsNothingRefusals(top map[string]jsontext.Value) error {
 	if _, ok := top[wordKeptBy]; ok {
 		return refuse(wordKeptBy, "kept_by: a status with no changes holds nothing, so there is nothing to keep up: remove kept_by")
 	}
+	if _, ok := top[wordWhenRefused]; ok {
+		return refuse(wordWhenRefused, "when_refused: a status with no changes holds nothing, so no giving of it is refused: remove when_refused")
+	}
 	return nil
 }
 
@@ -488,6 +493,14 @@ func (c *compiler) holds(top map[string]jsontext.Value) error {
 	} else {
 		// A mark that does not say: a second giving finds it already held.
 		c.again = AgainRefused
+	}
+	if raw, ok := top[wordWhenRefused]; ok {
+		if c.again != AgainRefused {
+			return refuse(wordWhenRefused, "when_refused: only a status whose again is %q is refused a second giving; this one's is %q: remove when_refused", AgainRefused, c.again)
+		}
+		if err := jsonv2.Unmarshal(raw, &c.refused); err != nil || strings.TrimSpace(c.refused) == "" {
+			return refuse(wordWhenRefused, "when_refused: must be non-empty text, the words a refused second giving is told in")
+		}
 	}
 	if raw, ok := top[wordKeptBy]; ok {
 		kept, _ := lookup(PlaceStatus, wordKeptBy)

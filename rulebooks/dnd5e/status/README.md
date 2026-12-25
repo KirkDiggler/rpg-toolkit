@@ -613,3 +613,28 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   `RulebookLimits` and `RulebookSheet` still fail closed on a status the
   rulebook does not have. `WithShapes` lists the world again as it was
   handed, so a clash survives it either way round.
+- **`when_refused`** is an author word beside `again`: the words a refused
+  second giving is told in (`"when_refused": "already full"`). Only a
+  status whose `again` is `refused` may write it. It compiles to a
+  `"refused"` field beside the status's text, where the rulebook's own
+  words (`already raging`, `already inspired`) are written too, and
+  `Game.RefusesGiving` reads it before its `already holding <title>`
+  fallback. A `Status` value does not carry it; `Decode` reads past it.
+- **Why a status ended.** A status's own endings already carry their
+  reason (`expired` for a count of turns or rounds run out, `consumed`,
+  `departed`, `recast`, `members_empty`, the leaf's `emptied` for a pool
+  used up, …). What carried none was a status ended through its link: the
+  courier ended it as the leaf's `ended`. An `End` step now has a `Why`:
+  concentrating's says `concentration_broken`, an author's kept record's
+  `let_go`, and a lasting spell's and a group keeper's `as_ended` (the
+  reason the keeper itself ended with: `expired`, `rested`,
+  `fight_ended`, `replaced`). `End.Reason(ended)` is the value the
+  courier passes to `Leave`.
+- **Blinded** is a rulebook status (the old conditions named it and built
+  nothing). It takes away seeing (`CanSee`, `Cannot{What: [see]}`), a
+  thing apart from noticing: `SheetRead.SightFeet` gives a holder that
+  cannot see only its blindsight (`WithoutSight`), and one that cannot
+  notice at all (asleep, unconscious) zero, blindsight or not.
+  `PassivePerception` is zeroed only by not noticing. Blinded's attacks
+  have disadvantage and attacks against it advantage; its length is its
+  giver's, through the link; again is overlap.

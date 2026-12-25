@@ -519,3 +519,28 @@ func (s *StandardConditionsSuite) TestOpportunityAttackRemovedSwingsNoMore() {
 	s.Empty(asked(after, event(status.LeftReach, facts{status.FacetSeen: status.Yes, status.FacetTarget: "goblin-1"})))
 	s.Empty(asked(after, standardOAYes(status.Yes)), "nor a yes still in flight")
 }
+
+// --- blinded
+
+// Blinded takes seeing away, not noticing: its holder's passive Perception
+// stands, it perceives only as far as its blindsight reaches, its attacks
+// have disadvantage and attacks against it advantage; two blindings
+// stand side by side and blind no more than one.
+func (s *StandardConditionsSuite) TestBlinded() {
+	id := refs.Conditions.Blinded().ID
+	blinded := s.holding(id)
+	s.Equal("Blinded", blinded[0].Title)
+	read, err := status.ReadSheet(blinded, status.SheetFacts{})
+	s.Require().NoError(err)
+	s.Equal(map[effects.Value][]string{status.CanSee: {id}}, read.Cannot, "it takes seeing and nothing else")
+	s.Equal(14, read.PassivePerception(14), "it still notices")
+	s.Equal(0, read.SightFeet(120), "no blindsight: it perceives nothing")
+	s.Equal(status.ModeDisadvantage, rollMode(asked(blinded, event(status.Attack, nil))))
+	s.Equal(status.ModeAdvantage, rollMode(asked(blinded, event(status.Attacked, nil))))
+	s.Empty(blinded[0].Ends, "how long is its giver's, through the link")
+
+	_, twice, gone := took(s.T(), blinded, given(s.T(), s.game, id, nil))
+	s.Empty(gone, "blinded overlaps")
+	s.Equal([]string{id, id}, heldNames(twice))
+	s.Equal(status.ModeDisadvantage, rollMode(asked(twice, event(status.Attack, nil))))
+}

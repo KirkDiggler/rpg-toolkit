@@ -298,7 +298,11 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 		c.roundsEnd(keeper)
 	}
 	add := func(id string, st Status) (json.RawMessage, error) {
-		text, err := Encode(st)
+		refused := ""
+		if id == c.id {
+			refused = c.refused
+		}
+		text, err := encode(st, refused)
 		if err != nil {
 			return nil, refuse("", "%q compiles to a status that cannot be written: %v", id, err)
 		}
@@ -363,7 +367,7 @@ func (c *compiler) roundsEnd(st *Status) {
 func groupKeeper(group string) Status {
 	return Status{Title: group, Again: effects.Replace,
 		Ends:    []effects.Ending{linkEmptied()},
-		Effects: []Effect{letsGo()}}
+		Effects: []Effect{letsGo(WhyAsEnded)}}
 }
 
 // linkEmptied is the ending of a keeper's status whose own link no one
@@ -376,9 +380,9 @@ func linkEmptied() effects.Ending {
 }
 
 // letsGo is the effect of a keeper's status that, as it ends, ends
-// everything on everyone that carries its link.
-func letsGo() Effect {
-	return Effect{Name: "lets go", On: []effects.Subject{effects.Ends}, Do: []Do{End{Link: "$" + LinkHole, To: "everyone"}}}
+// everything on everyone that carries its link, each telling why ([End]).
+func letsGo(why effects.Value) Effect {
+	return Effect{Name: "lets go", On: []effects.Subject{effects.Ends}, Do: []Do{End{Link: "$" + LinkHole, To: "everyone", Why: why}}}
 }
 
 // acts is the when_given acts as steps, in the author's order.
@@ -642,7 +646,7 @@ func (c *compiler) ending(st *Status, key string, rounds int) error {
 		ending := linkEmptied()
 		ending.Name = key
 		st.Ends = append(st.Ends, ending)
-		lets := letsGo()
+		lets := letsGo(ReasonLetGo)
 		lets.Name = key
 		st.Effects = append(st.Effects, lets)
 	default:

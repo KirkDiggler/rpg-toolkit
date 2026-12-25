@@ -110,7 +110,7 @@ var (
 		"sanctuary", "sanctuary_immune", "commanded"}
 	rulebookSpellscreature = []string{"blessed", "baned", "shield_of_faith", "faerie_fire", "divine_favor",
 		"guided", "resistance", "inspired"}
-	rulebookStandard = []string{"prone", "poisoned", "dodging", "disengaging", "hidden", "helped",
+	rulebookStandard = []string{"prone", "poisoned", "blinded", "dodging", "disengaging", "hidden", "helped",
 		"opportunity_attack"}
 	rulebookStyles = []string{"fighting_style_archery", "fighting_style_defense", "fighting_style_dueling",
 		"fighting_style_great_weapon_fighting", "fighting_style_protection", "fighting_style_two_weapon_fighting"}

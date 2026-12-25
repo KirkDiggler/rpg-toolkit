@@ -160,13 +160,17 @@ func (r SheetRead) PassivePerception(sheet int) int {
 	return sheet
 }
 
-// SightFeet is how far the creature sees as its statuses leave it: sheet,
-// the sheet's own range; or, when a status takes noticing away, as
-// [SheetRead.PassivePerception] says it, only as far as it perceives
-// without sight ([SheetRead.WithoutSight], blindsight), zero when it does
-// not.
+// SightFeet is how far the creature perceives as its statuses leave it:
+// sheet, the sheet's own range; zero when a status takes noticing away
+// (asleep, unconscious: it perceives nothing, blindsight or not); and,
+// when a status takes seeing away (blinded, [CanSee]), only as far as it
+// perceives without sight ([SheetRead.WithoutSight], blindsight), zero
+// when it does not.
 func (r SheetRead) SightFeet(sheet int) int {
-	if r.cannotNotice() {
+	switch {
+	case r.cannotNotice():
+		return 0
+	case len(r.Cannot[CanSee]) > 0:
 		return r.WithoutSight
 	}
 	return sheet
@@ -178,7 +182,7 @@ func (r SheetRead) cannotNotice() bool {
 }
 
 // sheetCans are the things [ReadSheet] asks [Can] about.
-var sheetCans = []effects.Value{CanMove, CanAct, CanNotice, CanSpeak}
+var sheetCans = []effects.Value{CanMove, CanAct, CanNotice, CanSee, CanSpeak}
 
 // ErrNotInGame is a held status the game reading it does not have: a
 // world's status read over [RulebookGame], which only a game with its
