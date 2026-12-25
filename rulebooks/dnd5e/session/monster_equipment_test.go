@@ -182,7 +182,7 @@ func (s *MonsterWeaponObservationSuite) TestCurrentReadKeepsSnapshotUntilARealRe
 }
 
 func (s *MonsterWeaponObservationSuite) TestRememberedWeaponDoesNotRevealOffscreenChangeEvenAfterRefresh() {
-	s.sessions, s.encounters = groundedSkeletonScene(s.T())
+	s.sessions, s.encounters, _ = groundedSkeletonScene(s.T())
 	s.mgr = s.manager()
 	s.replaceStoredWeapon(weapons.Shortbow)
 	_, err := s.mgr.Recheck(context.Background(), &session.RecheckInput{Session: "sess", Members: []string{"skeleton-1"}})
