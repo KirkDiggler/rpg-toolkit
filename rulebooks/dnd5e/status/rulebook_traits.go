@@ -59,7 +59,7 @@ var traitImmunity = Status{
 		Name: "immune",
 		On:   []effects.Subject{Damaged},
 		When: []effects.When{{FacetType: {"$type"}}},
-		Do:   []Do{Immunity{Label: "Immunity"}},
+		Do:   []Do{Immunity{Label: "Immunity", Type: "$type"}},
 	}},
 }
 
@@ -79,7 +79,7 @@ var traitVulnerability = Status{
 		Name: "vulnerable",
 		On:   []effects.Subject{Damaged},
 		When: []effects.When{{FacetType: {"$type"}}},
-		Do:   []Do{Vulnerability{Label: "Vulnerability"}},
+		Do:   []Do{Vulnerability{Label: "Vulnerability", Type: "$type"}},
 	}},
 }
 

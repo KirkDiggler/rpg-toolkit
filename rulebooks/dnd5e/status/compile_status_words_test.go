@@ -142,7 +142,7 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 		"psychic", "radiant", "slashing", "thunder"} {
 		c["change/resistance="+t] = compileStatusWordCase{doc: compileStatusDoc(fmt.Sprintf(`{"resistance":[%q]}`, t), ""),
 			check: s.change(status.Effect{On: subjects(status.Damaged), When: []effects.When{{status.FacetType: {effects.Value(t)}}},
-				Do: []status.Do{status.Resistance{}}})}
+				Do: []status.Do{status.Resistance{Type: effects.Value(t)}}})}
 	}
 	c["change/damage"] = compileStatusWordCase{doc: compileStatusDoc(`{"damage":2}`, ""),
 		check: s.change(status.Effect{On: subjects(status.Damage), Do: []status.Do{status.Bonus{Amount: 2}}})}

@@ -107,6 +107,10 @@ type Resistance struct {
 	// Label is the words a player is shown for this answer's source, when
 	// the status names its cases more finely than its title; see [LabelOf].
 	Label string `json:"label,omitempty"`
+	// Type is the damage type it answers, when it answers one (a hole,
+	// "$type", the giving fills): what tells two of it apart. [SayDo]
+	// names it. Empty when it answers more than one type or reads none.
+	Type DamageType `json:"type,omitempty"`
 }
 
 // Immunity is an answer to [Damaged]: the holder takes none. See [Taken].
@@ -115,6 +119,10 @@ type Immunity struct {
 	// Label is the words a player is shown for this answer's source, when
 	// the status names its cases more finely than its title; see [LabelOf].
 	Label string `json:"label,omitempty"`
+	// Type is the damage type it answers, when it answers one (a hole,
+	// "$type", the giving fills): what tells two of it apart. [SayDo]
+	// names it. Empty when it answers more than one type or reads none.
+	Type DamageType `json:"type,omitempty"`
 }
 
 // Vulnerability is an answer to [Damaged]: the holder takes double. See
@@ -123,6 +131,10 @@ type Vulnerability struct {
 	// Label is the words a player is shown for this answer's source, when
 	// the status names its cases more finely than its title; see [LabelOf].
 	Label string `json:"label,omitempty"`
+	// Type is the damage type it answers, when it answers one (a hole,
+	// "$type", the giving fills): what tells two of it apart. [SayDo]
+	// names it. Empty when it answers more than one type or reads none.
+	Type DamageType `json:"type,omitempty"`
 }
 
 // AutoFail is an answer: the roll fails without being rolled. Its kind is

@@ -687,3 +687,7 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   without what it was given with is refused by `Game.Give` wrapping
   `ErrNothingGiven`; its row's Why is `WhyNotGiven(holder)` ("Depends on
   how it was given to you" / "... to Grik").
+- **Copies read apart.** `Resistance`, `Immunity` and `Vulnerability` carry
+  the `Type` they answer when they answer one (the trait's `$type`, filled
+  at the giving; an authored resistance of one type), and `SayDo` names it:
+  "no poison damage", "no psychic damage".
