@@ -923,6 +923,10 @@ func (m *contestMachine) Start(_ context.Context, cast *Participants) (Step, err
 		}
 	}
 
+	if err := m.statusOrigin(); err != nil {
+		return nil, err
+	}
+
 	ability, err := m.chooseAbility(cast)
 	if err != nil {
 		return nil, err

@@ -73,6 +73,20 @@ func (m *contestMachine) statusSource() sourced {
 	return sourced{Holder: m.in.Cause.InstigatorID, Status: id, From: status.OriginOfRef(m.in.Cause.EffectRef)}
 }
 
+// statusOrigin refuses Statuses from a contest whose cause names no effect:
+// every held status records its origin (rpg-project#1932), and a
+// contest's is its effect (Cause.EffectRef, [contestMachine.statusSource]),
+// so with none there is no origin to state and nothing is given.
+//
+// Errors: Statuses with no Cause.EffectRef ([ErrBadAction]).
+func (m *contestMachine) statusOrigin() error {
+	if len(m.in.Statuses) > 0 && m.in.Cause.EffectRef == nil {
+		return fmt.Errorf("%w: a contest that gives statuses names its effect (Cause.EffectRef), the origin of what it gives",
+			ErrBadAction)
+	}
+	return nil
+}
+
 // statusAt is the happening a contest's giving and ending are carried
 // under: the save that failed, the saver its part.
 func (m *contestMachine) statusAt() courierEvent {

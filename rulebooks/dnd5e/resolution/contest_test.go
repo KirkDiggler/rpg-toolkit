@@ -117,6 +117,7 @@ func (s *ContestTestSuite) contest(gate *saves.SaveGate, roller *scriptedRoller)
 		Gate:     gate,
 		SaverID:  heroID,
 		Statuses: []combatActions.StatusGiving{{ID: "prone"}},
+		Cause:    mockedCause(),
 		Roller:   roller,
 	})
 }
@@ -198,6 +199,7 @@ func (s *ContestTestSuite) TestTheDCComesFromTheGate() {
 			Gate:        gate,
 			SaverID:     heroID,
 			Statuses:    []combatActions.StatusGiving{{ID: "prone"}},
+			Cause:       mockedCause(),
 			DamageTaken: 9,
 			Roller:      &scriptedRoller{single: advantageRoll},
 		}),
