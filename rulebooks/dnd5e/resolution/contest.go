@@ -384,24 +384,6 @@ func supportedSaveAbility(ability abilities.Ability) bool {
 // replacement from an expiry, a dispel, or a concentration break.
 const ConditionReplacedReason = "replaced"
 
-// heldConditions is what one member's sheet is currently carrying, and an
-// absent member carries nothing.
-//
-// Nil for somebody who is not in the cast, rather than an error, because every
-// caller is asking a question that has the same answer either way: a member
-// with no sheet here holds no condition this interaction can see. The callers
-// that need a member to EXIST ask cast.entity, which refuses.
-func heldConditions(cast *Participants, memberID string) []dnd5eEvents.ConditionBehavior {
-	if character, ok := cast.Character(memberID); ok {
-		return character.GetConditions()
-	}
-	if monster, ok := cast.Monster(memberID); ok {
-		return monster.GetConditions()
-	}
-
-	return nil
-}
-
 // halvedBySaveLabel is what the halving component calls itself on the roll
 // trace. A player reading the damage breakdown sees the dice, then this line,
 // then the total they came to.
