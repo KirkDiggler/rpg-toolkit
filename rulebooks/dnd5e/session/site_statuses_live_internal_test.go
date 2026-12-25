@@ -145,7 +145,7 @@ func (s *SiteStatusesLiveSuite) TestAGivingCarriesItsLink() {
 
 	held := s.held("warmed-up")
 	s.Require().Len(held, 1, "alice holds the status")
-	s.Equal(statusApplicationID("sess", "warmed-up", "alice"), held[0].Link, "under the giving's application")
+	s.Equal(statusApplicationID("sess", "warmed-up", "alice", "cook"), held[0].Link, "under the giving's application")
 	s.Empty(s.chars.byID["alice"].Conditions, "and no condition: the legacy giving did not run")
 }
 
@@ -155,7 +155,7 @@ func (s *SiteStatusesLiveSuite) TestAGivingCarriesItsLink() {
 func (s *SiteStatusesLiveSuite) TestTheRoundCountIsArmedOnce() {
 	s.say("quick")
 
-	application := statusApplicationID("sess", "quick", "alice")
+	application := statusApplicationID("sess", "quick", "alice", "cook")
 	s.Require().Len(s.held("quick"), 1)
 	armed := s.lapses(application)
 	s.Require().Len(armed, 1, "one timer for the giving")
@@ -168,7 +168,7 @@ func (s *SiteStatusesLiveSuite) TestTheRoundCountIsArmedOnce() {
 func (s *SiteStatusesLiveSuite) TestALapseEndsItByLink() {
 	s.say("quick")
 	s.say("warmed-up")
-	application := statusApplicationID("sess", "quick", "alice")
+	application := statusApplicationID("sess", "quick", "alice", "cook")
 	s.Require().Len(s.held("quick"), 1)
 
 	for i := 0; i < siteLiveRounds; i++ {
@@ -198,10 +198,10 @@ func (s *SiteStatusesLiveSuite) TestASiteStatusGivenTwiceFollowsItsAgain() {
 	s.Require().NotNil(again.landing, "a started-over giving lands")
 	s.Require().Len(again.landing.told, 1)
 	s.Equal(&encounter.ConditionAddress{MemberID: "alice", ConditionKey: encounter.ConditionKey{
-		ConditionRef: status.RefOf("renewed").String(), SourceID: statusApplicationID("sess", "renewed", "alice"),
+		ConditionRef: status.RefOf("renewed").String(), SourceID: statusApplicationID("sess", "renewed", "alice", "cook"),
 	}}, again.landing.told[0].Address, "told at the address the rules name, not one read from conditions (heldAddress)")
 	s.Len(s.held("renewed"), 1, "still one holding")
-	s.Equal(statusApplicationID("sess", "renewed", "alice"), s.held("renewed")[0].Link)
+	s.Equal(statusApplicationID("sess", "renewed", "alice", "cook"), s.held("renewed")[0].Link)
 }
 
 // ask asks, and does not land, a giving of id to alice by the cook, the way
@@ -282,7 +282,7 @@ func (s *SiteStatusesLiveSuite) TestAConditionHolderIsGivenOnTheLegacyPath() {
 
 	s.Empty(s.held("quick"), "no status: the legacy giving ran")
 	s.NotEmpty(s.chars.byID["alice"].Conditions, "the status was given as a condition")
-	s.Len(s.lapses(statusApplicationID("sess", "quick", "alice")), 1, "armed once, by the legacy arm-or-clear")
+	s.Len(s.lapses(legacyStatusApplicationID("sess", "quick", "alice")), 1, "armed once, by the legacy arm-or-clear")
 }
 
 // TestACountIsLabelledByTheOneDecision: a sheet read by its statuses has its
@@ -291,7 +291,7 @@ func (s *SiteStatusesLiveSuite) TestAConditionHolderIsGivenOnTheLegacyPath() {
 // read by its conditions alone, even with a status held under that link.
 func (s *SiteStatusesLiveSuite) TestACountIsLabelledByTheOneDecision() {
 	s.say("warmed-up")
-	application := statusApplicationID("sess", "warmed-up", "alice")
+	application := statusApplicationID("sess", "warmed-up", "alice", "cook")
 	scope, err := s.mgr.openForChange(s.ctx, "wait", "sess")
 	s.Require().NoError(err)
 

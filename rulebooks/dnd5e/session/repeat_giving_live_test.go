@@ -28,6 +28,13 @@ func twoGiversRun(t *testing.T, again string) keptRun {
 	t.Helper()
 	definition := strings.Replace(keptDamaged, `"cannot":["move"]`, `"max_hit_points":5`, 1)
 	definition = strings.Replace(definition, `"again":"refused"`, `"again":"`+again+`"`, 1)
+	return twoGiversRunOf(t, definition)
+}
+
+// twoGiversRunOf launches the kitchen with a second cook whose line gives
+// alice the status definition, every sheet on statuses.
+func twoGiversRunOf(t *testing.T, definition string) keptRun {
+	t.Helper()
 	s := launchKeptRunWith(t, true, session.Pass{}, definition, "speaker", 0, func(sc *scene) {
 		other := sc.Monsters[0]
 		other.ID, other.MemberID, other.At = "other-cook", "other-cook", spatial.Position{X: 2}

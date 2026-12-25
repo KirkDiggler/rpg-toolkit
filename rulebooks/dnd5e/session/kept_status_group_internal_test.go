@@ -61,5 +61,5 @@ func TestKeptReviewApplicationLengthsDistinguishColonDelimitedTriples(t *testing
 	require.Equal(t, "kept-status:3:a:b:1:c:d", one)
 	require.Equal(t, "kept-status:1:a:3:b:c:d", two)
 	require.NotEqual(t, one, two)
-	require.NotEqual(t, statusApplicationID("a:b", "c", "d"), one)
+	require.NotEqual(t, statusApplicationID("a:b", "c", "d", "d"), one)
 }

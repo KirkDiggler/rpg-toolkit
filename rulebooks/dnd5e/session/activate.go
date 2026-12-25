@@ -317,7 +317,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 			targets = []string{in.Target}
 		}
 		// A STATUS THE USE OWES IS NAMED BEFORE IT IS PAID, as a line's giving
-		// of it to this member would be named (statusApplicationID), and the
+		// of it to this member would be named (givingLink), and the
 		// ask a line's giving would meet after the use is paid is made now,
 		// while nothing is spent: a status the rules refuse, or one with no
 		// room for its `relocate`, refuses the use here, in the rules' words.
@@ -332,7 +332,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 				}
 				return nil, fmt.Errorf("activate: %w", err)
 			}
-			statusApplication = statusApplicationID(scope.session, giving.ID, encounter.MemberID(in.Member))
+			statusApplication = givingLink(game, cast, scope.session, giving.ID, encounter.MemberID(in.Member), in.Member)
 			givingID = giving.ID
 		}
 		machine, err = m.newAction(scope, &resolution.ActionInput{

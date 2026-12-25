@@ -306,9 +306,33 @@ func rulebookItemByRef(raw string) (equipment.Equipment, error) {
 // saw a member leave where they went.
 var relocationCause = core.Ref{Module: "dnd5e", Type: "consequences", ID: "relocate"}
 
-// statusApplicationID is one status's identity on one member for one run.
-func statusApplicationID(session, statusID string, member encounter.MemberID) string {
+// statusApplicationID is one giver's giving of one status to one member for
+// one run: the link a member-ended status is held under on the statuses
+// path. It names the GIVER (the origin a giving records: a member, a prop, a
+// table, a thing's user), so two givers' givings are two holdings and the
+// status's own again decides what the second does (stacks, one applies,
+// starts over, refused); the same giver giving again gives under the same
+// link, as before.
+func statusApplicationID(session, statusID string, member encounter.MemberID, giver string) string {
+	return fmt.Sprintf("status:%s:%s:%s:%s", session, statusID, member, giver)
+}
+
+// legacyStatusApplicationID is the link a member-ended status is held under
+// on the legacy path: one per status and member, whoever gives it. It goes
+// with the legacy path at the flip.
+func legacyStatusApplicationID(session, statusID string, member encounter.MemberID) string {
 	return fmt.Sprintf("status:%s:%s:%s", session, statusID, member)
+}
+
+// givingLink is the link giver's giving of statusID to member is held under,
+// by the courier's one decision ([resolution.OnStatuses]) over game and
+// cast: [statusApplicationID] on the statuses path,
+// [legacyStatusApplicationID] on the legacy path.
+func givingLink(game *status.Game, cast []resolution.Participant, session, statusID string, member encounter.MemberID, giver string) string {
+	if game != nil && resolution.OnStatuses(game, cast) {
+		return statusApplicationID(session, statusID, member, giver)
+	}
+	return legacyStatusApplicationID(session, statusID, member)
 }
 
 // keptStatusApplicationID is disjoint from every member-ended status ID;
@@ -1120,11 +1144,6 @@ func (m *Manager) askGiving(
 ) (asked []askedStatus, refusal error, err error) {
 	g := granted[0]
 	keeper := g.Member
-	application := statusApplicationID(scope.session, g.Grant.ID, g.Member)
-	if compiled.KeptByGiver && road != statusFromThing {
-		keeper = encounter.MemberID(source)
-		application = keptStatusApplicationID(scope.session, g.Grant.ID, source)
-	}
 	// THE CAST NOW, per status: what was landed a moment ago is on the
 	// sheet the next one is admitted against.
 	cast, castErr := announcerSeam{m: m, scope: scope}.boundaryCast(ctx, roster)
@@ -1134,6 +1153,11 @@ func (m *Manager) askGiving(
 	game, err := scope.game()
 	if err != nil {
 		return nil, nil, err
+	}
+	application := givingLink(game, cast, scope.session, g.Grant.ID, g.Member, source)
+	if compiled.KeptByGiver && road != statusFromThing {
+		keeper = encounter.MemberID(source)
+		application = keptStatusApplicationID(scope.session, g.Grant.ID, source)
 	}
 	// THE PATH IS THE COURIER'S ([resolution.OnStatuses]): a game and no
 	// condition held by the cast. Launch gathers every status a site writes

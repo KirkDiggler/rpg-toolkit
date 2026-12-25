@@ -109,7 +109,7 @@ func (s *ActivationLinkSuite) TestRageGivesRagingUnderItsActivationsLink() {
 	s.Require().NoError(err)
 	link, held := linkOf(s.chars.byID["alice"].Statuses, "raging")
 	s.Require().True(held, "alice rages")
-	s.Equal(statusApplicationID("sess", "raging", "alice"), link)
+	s.Equal(statusApplicationID("sess", "raging", "alice", "alice"), link)
 }
 
 func (s *ActivationLinkSuite) TestEndingAnActivationEndsWhatItGave() {
