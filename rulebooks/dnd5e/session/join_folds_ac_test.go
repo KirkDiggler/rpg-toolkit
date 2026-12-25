@@ -5,7 +5,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -14,10 +13,10 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // JoinFoldsACTestSuite is the base-AC-barbarian pin: the case the whole
@@ -50,14 +49,16 @@ func (s *JoinFoldsACTestSuite) SetupTest() {
 	s.characters.byID[ragingID] = barbarianCharacter(ragingID)
 	s.encounters = newFakeEncounters()
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	sessions := newFakeSessions()
+	mgr, err := session.NewManager(&session.Config{StatusesLive: true, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: newFakeSessions(), Encounters: s.encounters, Characters: s.characters,
+		Sessions: sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
 
 	launchScene(s.T(), mgr, hexWorld())
+	lookAgainLive(s.T(), mgr, s.characters, sessions, "sess")
 }
 
 const ragingID = "standre"
@@ -70,14 +71,6 @@ const ragingID = "standre"
 // old read path returned; any assertion below that accidentally echoes the
 // sheet reports 11 and says so out loud.
 func barbarianCharacter(id string) *character.Data {
-	raw, err := (&conditions.UnarmoredDefenseCondition{
-		MemberID: id,
-		Type:     conditions.UnarmoredDefenseBarbarian,
-	}).ToJSON()
-	if err != nil {
-		panic("barbarian fixture: " + err.Error())
-	}
-
 	return &character.Data{
 		ID:               id,
 		PlayerID:         "player-" + id,
@@ -97,7 +90,7 @@ func barbarianCharacter(id string) *character.Data {
 			abilities.WIS: 12,
 			abilities.CHA: 8,
 		},
-		Conditions: []json.RawMessage{raw},
+		Statuses: []status.Data{{ID: "unarmored_defense", With: map[string]any{"mod": "con_mod", "with_shield": "yes"}}},
 	}
 }
 
