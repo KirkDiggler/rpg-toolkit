@@ -14,18 +14,13 @@
 //
 //   - [WithRoom] / [Room] — the world the interaction happens on.
 //   - [WithCast] / [CastOf] — the participants in it.
-//   - [WithReactionReadiness] / [IsReactionReady] — who is ready to spend a
-//     reaction (free reactions are default-ready for everyone; costed ones
-//     require opting in — see below).
 //
-// Resolution installs all three unconditionally on every resolve path — the
-// room first, the cast beside it once the sheets are loaded, and a default
-// readiness map derived from the cast (resolution/resolve.go; the #1252
-// wiring landed in #1256, readiness in #1282). There is no "sometimes
+// Resolution installs both unconditionally on every resolve path — the
+// room first, the cast beside it once the sheets are loaded
+// (resolution/resolve.go; the #1252 wiring landed in #1256). There is no "sometimes
 // present" mode, because an ambient dependency that is sometimes present is
 // exactly what went wrong here before —
-// TestNoCodePathProducesACastlessInteraction and its room and readiness
-// siblings hold that structurally rather than by example.
+// TestNoCodePathProducesACastlessInteraction and its room sibling hold that structurally rather than by example.
 //
 // # What used to live here
 //
@@ -47,17 +42,11 @@
 // healthiest thing in this package. It is that an ambient dependency must be
 // MANDATORY and SINGULAR, and its absent value must say what the author meant.
 //
-// # Reaction readiness fails closed, and that is the point
+// # Reaction readiness is gone
 //
-// [IsReactionReady] returns false when no map is installed, or when the map is
-// silent about a member or a reaction. It survived the deletion above because
-// that is not the same bug: not-ready is the CORRECT answer for a reaction
-// nobody has opted into, and the code says so at the point of failure rather
-// than leaving it to be discovered. Since rpg-toolkit#1282, resolution
-// installs a default map on every path — free reactions readied for everyone,
-// costed ones absent from the set (the Wave 2.11d ruling reused) — so the
-// opportunity attack fires, while Shield keeps declining on purpose until
-// opting into a costed reaction is something a player can be asked.
+// A readiness map lived here, read by the opportunity attack condition's
+// trigger. The courier stopped installing it when the opportunity attack
+// became a status the courier fires itself, so the map and its reader went.
 //
 // Fail-closed by design is not fail-silent by accident. The test for an
 // ambient dependency is not "is it installed" — it is "does its absent value

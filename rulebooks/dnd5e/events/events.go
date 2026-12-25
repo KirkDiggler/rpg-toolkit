@@ -950,8 +950,8 @@ const (
 	TriggerKindPostDamage TriggerKind = "post_damage"
 )
 
-// ReactionTriggerEvent is published by condition handlers when their predicate
-// matches AND gamectx.IsReactionReady(reactorID, conditionRef) returns true.
+// ReactionTriggerEvent is a reaction a condition handler offers when its
+// predicate matches.
 //
 // The chain itself runs to completion regardless; this event is additional
 // output that the orchestrator (rpg-api) reads AFTER the chain returns.
@@ -966,8 +966,7 @@ type ReactionTriggerEvent struct {
 	ReactorID string
 
 	// ConditionRef identifies the reaction (e.g.
-	// "dnd5e:conditions:opportunity_attack"). Matches the ref used to seed
-	// gamectx.ReactionReadinessMap.
+	// "dnd5e:conditions:opportunity_attack").
 	ConditionRef string
 
 	// Name is the offering condition's own display name, e.g.
@@ -1253,9 +1252,9 @@ var (
 // a wizard with Shield readied.
 //
 // Why a chain topic? The chained-topic pattern propagates the publish-time
-// context to subscribers (carrying gamectx values like reaction-readiness
-// and room). Typed topics in rpg-toolkit do not propagate context, which
-// would cause IsReactionReady to read a stale empty context. Subscribers
+// context to subscribers (carrying gamectx values like the room). Typed
+// topics in rpg-toolkit do not propagate context, which would leave a
+// subscriber reading a stale empty context. Subscribers
 // here typically do NOT modify the chain — they inspect the event and
 // publish side-effect ReactionTriggerEvents. The chain stage is unused
 // (ModifierStages provides the slot machinery; subscribers return the chain

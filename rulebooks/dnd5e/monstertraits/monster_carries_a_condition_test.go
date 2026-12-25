@@ -14,23 +14,12 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
-	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
-
-type placed struct {
-	id   string
-	kind core.EntityType
-}
-
-func (p *placed) GetID() string            { return p.id }
-func (p *placed) GetType() core.EntityType { return p.kind }
 
 // carriedOA is the blob a seated opportunity attack leaves on a monster's
 // sheet, written by the condition itself rather than by hand so the test cannot
@@ -69,78 +58,6 @@ func TestAMonsterCanCarryAnOrdinaryCondition(t *testing.T) {
 	for _, condition := range m.GetConditions() {
 		require.Equal(t, refs.Conditions.OpportunityAttack().String(), condition.Ref().String())
 	}
-}
-
-// The owner handoff character.Attach has made since rpg-toolkit#1178, now that
-// a monster can carry a condition that needs it.
-//
-// The wolf's one reaction is metered on the SHEET, so a spend has to reach the
-// sheet to mean anything: without the handoff the bill is published into a bus
-// the monster is not listening on, the sheet never goes dirty, the save is
-// dropped, and the wolf reacts again on the very next call.
-func TestACarriedConditionIsHandedItsOwnSheet(t *testing.T) {
-	ctx := context.Background()
-	data := &monster.Data{
-		ID: "wolf-1", Name: "Wolf", HitPoints: 11, MaxHitPoints: 11, ArmorClass: 13,
-		Conditions: []json.RawMessage{carriedOA(t, "wolf-1")},
-	}
-
-	m, err := monster.Load(ctx, data)
-	require.NoError(t, err)
-	require.False(t, m.IsDirty(), "a freshly loaded sheet has nothing to save")
-
-	bus := events.NewEventBus()
-	require.NoError(t, AttachMonster(ctx, m, bus, dice.NewRoller()))
-
-	// A room with the wolf next to a rogue who then runs, which is the
-	// condition's whole predicate.
-	room := spatial.NewBasicRoom(spatial.BasicRoomConfig{
-		ID: "r", Type: "dungeon",
-		Grid: spatial.NewSquareGrid(spatial.SquareGridConfig{Width: 20, Height: 20}),
-	})
-	require.NoError(t, room.PlaceEntity(&placed{id: "wolf-1", kind: "monster"}, spatial.Position{X: 5, Y: 5}))
-	require.NoError(t, room.PlaceEntity(&placed{id: "rogue-1", kind: "character"}, spatial.Position{X: 5, Y: 6}))
-
-	fired := 0
-	_, err = dnd5eEvents.ReactionTriggerTopic.On(bus).Subscribe(ctx,
-		func(_ context.Context, _ dnd5eEvents.ReactionTriggerEvent) error { fired++; return nil })
-	require.NoError(t, err)
-
-	// The wolf's own sheet in the cast, the way resolution's one door installs
-	// it. The reaction gate reads the reactor's sheet now, and a monster's
-	// answer — nothing here refuses a reaction — is the sheet's to give.
-	runCtx := gamectx.WithReactionReadiness(gamectx.WithRoom(castOf(ctx, m), room),
-		gamectx.ReactionReadinessMap{"wolf-1": {refs.Conditions.OpportunityAttack().String(): true}})
-
-	event := &dnd5eEvents.MovementChainEvent{
-		EntityID:   "rogue-1",
-		EntityType: "character",
-		// ONE CELL. MovementChainEvent documents a single step, and the
-		// predicate does not need more than one: the wolf is at (5,5), so
-		// (5,6) is inside its reach and (5,7) is outside it. A three-cell jump
-		// exercised a shape the event contract does not permit and would hide a
-		// step-specific bug behind the extra distance.
-		FromPosition: dnd5eEvents.Position{X: 5, Y: 6},
-		ToPosition:   dnd5eEvents.Position{X: 5, Y: 7},
-	}
-	staged := events.NewStagedChain[*dnd5eEvents.MovementChainEvent](combat.ModifierStages)
-	folded, err := dnd5eEvents.MovementChain.On(bus).PublishWithChain(runCtx, event, staged)
-	require.NoError(t, err)
-	_, err = folded.Execute(runCtx, event)
-	require.NoError(t, err)
-
-	require.Equal(t, 1, fired, "the carried condition really is live on the bus")
-	require.False(t, m.IsDirty(),
-		"the OFFER costs nothing, so nothing has changed to save yet")
-
-	// The bill. Resolution's door spends the monster's reaction once the
-	// reaction has actually run, and only then does the meter move.
-	require.NoError(t, m.SpendReaction())
-
-	require.True(t, m.IsDirty(),
-		"the sheet spent its reaction and said so — a silent update is a dropped save")
-	require.False(t, m.CanReact(), "and the wolf has nothing left to swing with")
-	require.Equal(t, 0, m.ToData().SlotsLeft(coreCombat.ActionReaction), "written on the sheet, not on the condition")
 }
 
 // The substitution this package now depends on: a loaded entry names itself

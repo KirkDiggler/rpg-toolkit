@@ -156,11 +156,6 @@ func TestAnUnregisteredRefIsAnErrorEverywhere(t *testing.T) {
 		})
 		require.ErrorIs(t, err, ErrUnknownCondition)
 	})
-	t.Run("ExecuteHeldEffect", func(t *testing.T) {
-		held := contributions.HeldCondition{Ref: nope}
-		_, err := ExecuteHeldEffect(&ExecuteHeldEffectInput{Holder: "gob", Held: held, Frame: gobFrame(held)})
-		require.ErrorIs(t, err, ErrUnknownCondition)
-	})
 }
 
 // A known id under another type is another ref: the registry is keyed by the
@@ -331,15 +326,6 @@ func TestSneakAttackHasOneRef(t *testing.T) {
 	out, err := CreateFromRef(&CreateFromRefInput{Ref: want, MemberID: "rogue-1"})
 	require.NoError(t, err)
 	require.Equal(t, want, out.Condition.Ref().String())
-}
-
-func TestFreeReactionRefsAreTheFreeReactions(t *testing.T) {
-	want := make([]string, 0)
-	for _, reaction := range FreeReactions("m1") {
-		want = append(want, reaction.Ref().String())
-	}
-	require.Equal(t, want, FreeReactionRefs())
-	require.Contains(t, FreeReactionRefs(), refs.Conditions.OpportunityAttack().String())
 }
 
 func TestRegisteredRefsAreSortedAndEveryDescriptorIsListed(t *testing.T) {

@@ -31,7 +31,6 @@ var (
 	gbHeld          = contributions.HeldCondition{Ref: refs.Conditions.GuidingBolt().String(), SourceID: "cleric"}
 	proneHeld       = contributions.HeldCondition{Ref: refs.Conditions.Prone().String()}
 	sanctuaryHeld   = contributions.HeldCondition{Ref: refs.Conditions.Sanctuary().String(), SourceID: "cleric"}
-	bladeWardHeld   = contributions.HeldCondition{Ref: refs.Conditions.BladeWard().String()}
 	recklessHeld    = contributions.HeldCondition{Ref: refs.Conditions.RecklessAttack().String()}
 	concentrateHeld = contributions.HeldCondition{Ref: refs.Conditions.LinkedEffects().String()}
 )
@@ -551,31 +550,6 @@ func (s *targetHeldSuite) TestHandlerAndRegistryAskTheSameHeldRule() {
 	}
 }
 
-func (s *targetHeldSuite) TestExecuteHeldEffectWrapsDepends() {
-	frame := gobFrame(ffHeld)
-	frame.Pairs[0].Sees = contributions.Unknown[bool]()
-
-	_, err := ExecuteHeldEffect(&ExecuteHeldEffectInput{Holder: "gob", Held: ffHeld, Frame: frame})
-	s.Require().Error(err)
-	s.True(errors.Is(err, contributions.ErrRuleCannotAnswer))
-
-	_, err = ExecuteHeldEffect(&ExecuteHeldEffectInput{Holder: "gob", Held: ffHeld, Frame: contributions.Frame{}})
-	s.True(errors.Is(err, contributions.ErrRuleCannotAnswer), "an invalid frame cannot be answered from")
-
-	out, err := ExecuteHeldEffect(&ExecuteHeldEffectInput{Holder: "gob", Held: sanctuaryHeld, Frame: gobFrame(sanctuaryHeld)})
-	s.Require().NoError(err)
-	s.Equal(contributions.Applies, out.Answer.Decision.Applicability)
-}
-
-func (s *targetHeldSuite) TestExecuteHeldEffectRefusesRefWithoutRule() {
-	_, err := ExecuteHeldEffect(&ExecuteHeldEffectInput{Holder: "gob", Held: bladeWardHeld, Frame: gobFrame(bladeWardHeld)})
-	s.Require().Error(err)
-	s.False(errors.Is(err, contributions.ErrRuleCannotAnswer), "a ref with no rule is a caller defect, not a missing fact")
-
-	_, err = ExecuteHeldEffect(nil)
-	s.Error(err)
-}
-
 // TestExecutionRefusesAFrameOmittingTheHandlersOwnAddress is R13 through the
 // held list: at execution the loaded condition proves its holder holds it, so
 // a frame that lists the holder without this address — none at all, or the
@@ -615,9 +589,6 @@ func (s *targetHeldSuite) TestExecutionRefusesAFrameOmittingTheHandlersOwnAddres
 				s.True(errors.Is(err, contributions.ErrRuleCannotAnswer))
 				s.Empty(final.AdvantageSources)
 				s.True(condition.IsApplied(), "nothing was spent on an attack that failed")
-
-				_, err = ExecuteHeldEffect(&ExecuteHeldEffectInput{Holder: "gob", Held: tc.held, Frame: frame})
-				s.True(errors.Is(err, contributions.ErrRuleCannotAnswer), "the exported execute refuses it too")
 
 				out, err := AssessTargetHeldEffects(&AssessTargetHeldEffectsInput{Frame: frame})
 				s.Require().NoError(err)

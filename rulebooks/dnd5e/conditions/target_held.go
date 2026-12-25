@@ -296,45 +296,6 @@ func assessHeld(
 	return out.Answer, nil
 }
 
-// ExecuteHeldEffectInput names one held condition, its holder and the
-// execution frame.
-type ExecuteHeldEffectInput struct {
-	Holder string
-	Held   contributions.HeldCondition
-	Frame  contributions.Frame
-}
-
-// ExecuteHeldEffectOutput carries the settled answer: Applies or DoesNotApply.
-type ExecuteHeldEffectOutput struct {
-	Answer contributions.Answer
-}
-
-// ExecuteHeldEffect asks a held condition's by-reference rule with execution
-// semantics, for a caller that applies the effect itself — resolution, where a
-// check like Sanctuary's ward lives. Errors: nil input; an unregistered ref
-// (wrapping ErrUnknownCondition); a registered ref with no held rule; an invalid frame or a Depends answer, wrapping
-// contributions.ErrRuleCannotAnswer.
-func ExecuteHeldEffect(in *ExecuteHeldEffectInput) (*ExecuteHeldEffectOutput, error) {
-	if in == nil {
-		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "execute held effect requires input")
-	}
-	entry, err := lookup(in.Held.Ref)
-	if err != nil {
-		return nil, rpgerr.Wrapf(err, "held condition %s", in.Held.Ref)
-	}
-	rule := entry.heldRule
-	if rule == nil {
-		return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "held condition %s has no held rule", in.Held.Ref)
-	}
-	executed, err := executeHeld(&executeHeldInput{
-		Name: "held " + in.Held.Ref, Holder: in.Holder, Held: in.Held, Rule: rule(in.Holder, in.Held), Frame: in.Frame,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &ExecuteHeldEffectOutput{Answer: executed.Answer}, nil
-}
-
 // executeHeldInput names a held condition its holder applies, its rule and
 // the execution frame.
 type executeHeldInput struct {

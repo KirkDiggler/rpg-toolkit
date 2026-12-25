@@ -160,17 +160,6 @@ func RegisteredRefs() []string {
 	return slices.Sorted(maps.Keys(registry))
 }
 
-// FreeReactionRefs lists the refs of [FreeReactions], the one list of
-// reactions a combatant carries by existing, in the list's order.
-func FreeReactionRefs() []string {
-	reactions := FreeReactions("")
-	refs := make([]string, 0, len(reactions))
-	for _, reaction := range reactions {
-		refs = append(refs, reaction.Ref().String())
-	}
-	return refs
-}
-
 // ActionBearingRefs lists, sorted, every registered ref whose own-action
 // bearing answers or cannot yet answer — the conditions that yield an effect
 // row for their holder's own action. It is a read of the registry, not a

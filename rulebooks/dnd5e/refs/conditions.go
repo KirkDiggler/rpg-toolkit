@@ -83,7 +83,7 @@ var (
 
 	// Reaction conditions (Wave 2.11d) — universal-by-default reactions that
 	// subscribe to the appropriate chain and publish ReactionTriggerEvents
-	// when their predicate matches AND gamectx.IsReactionReady returns true.
+	// when their predicate matches.
 	conditionOpportunityAttack = &core.Ref{Module: Module, Type: TypeConditions, ID: "opportunity_attack"}
 
 	// Standard D&D 5e Conditions
