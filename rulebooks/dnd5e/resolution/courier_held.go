@@ -74,10 +74,10 @@ type courier struct {
 	// chooser answers an offer without pausing, when a door gives one.
 	chooser StatusChooser
 
-	// dealDamage carries a DealDamage step ([courier.dealStatusDamage],
-	// set when the call's participants are attached); nil, a DealDamage
-	// step is [ErrStepNotHere].
-	dealDamage func(ctx context.Context, from heldSource, step status.DealDamage, to string) ([]sourced, error)
+	// carriesDamage says the courier carries a DealDamage step
+	// ([courier.dealDamageStep]), set when the call's participants are
+	// attached; unset, a DealDamage step is [ErrStepNotHere].
+	carriesDamage bool
 	// makeAttack carries a MakeAttack step; nil until the strike door sets
 	// it, and a MakeAttack step is [ErrStepNotHere] until then.
 	makeAttack func(ctx context.Context, from heldSource, step status.MakeAttack, to string) ([]sourced, error)

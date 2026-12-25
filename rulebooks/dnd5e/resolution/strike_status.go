@@ -102,6 +102,8 @@ type frozenStrikeStatus struct {
 	Test        *pendingTest                       `json:"test"`
 	Blow        *pendingBlow                       `json:"blow,omitempty"`
 	Save        *openTest                          `json:"save,omitempty"`
+	Landing     *pendingBlow                       `json:"landing,omitempty"`
+	HP          int                                `json:"hp,omitempty"`
 	Primary     int                                `json:"primary"`
 	Outcome     StrikeOutcome                      `json:"outcome"`
 	Cost        *Cost                              `json:"cost,omitempty"`
@@ -119,6 +121,10 @@ type statusStrike struct {
 	// save is the target's save against what the hit gives, once asked
 	// ([strikeOnHitSave]).
 	save *openTest
+	// landing and hp are the blow pending at the target's dropped_to_zero
+	// and its hit points before it ([strikeDropped]).
+	landing *pendingBlow
+	hp      int
 
 	// frozen and answer are a resumed strike's frozen half and the answer
 	// it came back with.
@@ -150,6 +156,10 @@ func resumeStrikeStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 	}
 	if frozen.Test == nil || frozen.Courier == nil {
 		return nil, fmt.Errorf("%w: a strike frozen with no test or no courier", ErrBadFrozen)
+	}
+	if (frozen.Phase == strikeDropped) != (frozen.Landing != nil) {
+		return nil, fmt.Errorf("%w: a strike frozen at %q with a pending blow, or at its target's dropped_to_zero without one",
+			ErrBadFrozen, frozen.Phase)
 	}
 	m := newStrikeMachine(&StrikeInput{
 		AttackerID:  frozen.AttackerID,
@@ -201,7 +211,7 @@ func (m *strikeMachine) statusResume(ctx context.Context, bus events.EventBus) (
 	frozen := m.status.frozen
 	st := m.status
 	st.phase, st.other, st.pending, st.blow, st.primary = frozen.Phase, frozen.Other, frozen.Test, frozen.Blow, frozen.Primary
-	st.save = frozen.Save
+	st.save, st.landing, st.hp = frozen.Save, frozen.Landing, frozen.HP
 	st.frozen = nil
 	st.gateFrom = len(m.cast.saved)
 	m.outcome = frozen.Outcome
@@ -212,6 +222,9 @@ func (m *strikeMachine) statusResume(ctx context.Context, bus events.EventBus) (
 	}
 	if st.phase == strikeOnHitSave {
 		return m.statusResumeOnHit(ctx, frozen.Courier)
+	}
+	if st.phase == strikeDropped {
+		return m.statusResumeDropped(ctx, frozen.Courier)
 	}
 	if st.phase == strikeHurt {
 		// The blow landed before the pause and is on the outcome; the
@@ -633,6 +646,7 @@ func (m *strikeMachine) statusPaused(err error) (Step, error) {
 		AttackerID: m.in.AttackerID, TargetID: m.in.TargetID, Definition: m.in.Definition.Clone(),
 		Opportunity: m.in.Opportunity, Imposed: m.in.Imposed,
 		Phase: st.phase, Other: st.other, Test: st.pending, Blow: st.blow, Primary: st.primary, Save: st.save,
+		Landing: st.landing, HP: st.hp,
 		Outcome: m.outcome, Cost: stop.cost, Courier: f,
 	})
 	if err != nil {

@@ -188,12 +188,7 @@ func (c *courier) step(ctx context.Context, s sourced, at courierEvent) ([]sourc
 			return c.makeAttack(ctx, s.source(), d, to)
 		}, c.makeAttack == nil)
 	case status.DealDamage:
-		return c.hooked(ctx, s, at, d.To, "deal_damage", func(to string) ([]sourced, error) {
-			if c.dealDamage == nil {
-				return nil, nil
-			}
-			return c.dealDamage(ctx, s.source(), d, to)
-		}, c.dealDamage == nil)
+		return c.dealDamageStep(ctx, s, d, at)
 	case status.Count:
 		return nil, c.count(s, d, at)
 	case status.Show, status.Pass, status.Relocate, status.Heal, status.Move:

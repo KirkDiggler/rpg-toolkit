@@ -73,6 +73,11 @@ type targetStepInput struct {
 	// target step directly ([courier.takeBlow]), on [receivedDamage.Hurt],
 	// to hear in a hearing that can pause: a cast's damage.
 	LeaveHurt bool
+	// DroppedPauses, set, hears dropped_to_zero in a hearing that can
+	// pause: the door freezes the blow when it stops there ([blowPaused])
+	// and lands it at the resume ([courier.resumeBlow]). Unset, it is heard
+	// sealed.
+	DroppedPauses bool
 }
 
 // damageHalving is a made save's halving: the cause whose save was made and

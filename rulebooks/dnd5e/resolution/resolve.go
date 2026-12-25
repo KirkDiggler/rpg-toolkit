@@ -920,7 +920,7 @@ func attachAllLocal(ctx context.Context, surf *surface, in *attachAllInput) (*Pa
 	}
 	if cast.courier != nil {
 		cast.courier.roller, cast.courier.bus = in.Roller, surf.inner
-		cast.courier.dealDamage = cast.courier.dealStatusDamage
+		cast.courier.carriesDamage = true
 	}
 	return cast, nil
 }

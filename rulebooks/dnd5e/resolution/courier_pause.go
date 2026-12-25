@@ -73,6 +73,9 @@ type courierFrame struct {
 	Remaining []sourced
 	Joined    []sourced
 	Save      *statusSave
+	// Damage is the DealDamage step being carried in this hearing, the
+	// blow where it stands ([statusBlow]), or nil.
+	Damage *statusBlow
 	// Taking is the taking whose answer this hearing carries out, when it
 	// is the hearing of a taken offer's choice; nil otherwise. It is
 	// frozen with the frame, so a resume can name it on what it does
@@ -99,6 +102,7 @@ type frozenFrame struct {
 	Remaining []sourcedData     `json:"remaining,omitempty"`
 	Joined    []sourcedData     `json:"joined,omitempty"`
 	Save      *frozenStatusSave `json:"save,omitempty"`
+	Damage    *frozenStatusBlow `json:"damage,omitempty"`
 	Taking    *ContinuedTaking  `json:"taking,omitempty"`
 }
 
@@ -116,10 +120,14 @@ type frozenCourier struct {
 // PassedReason says why an offer was passed over.
 type PassedReason string
 
-// PassedCannotPause is an offer met inside a hearing that cannot pause
-// (a giving's given, a link's ending, dropped_to_zero, a status's own
-// damage, standing up, a rest, a departure) that no chooser answered at
-// once: it could not be asked there.
+// PassedCannotPause is an offer met inside a hearing that cannot pause (a
+// giving's given, a link's ending, standing up, a rest, a departure) that
+// no chooser answered at once: it could not be asked there. No rulebook
+// status offers at any of those today; an author's may. A blow's
+// dropped_to_zero (Undead Fortitude's save) and the hearings inside a
+// status's own damage pause like any other where the door can freeze the
+// blow (a strike, a cast, a status's DealDamage), and are sealed only
+// inside a hearing that is itself sealed.
 const PassedCannotPause PassedReason = "could not be asked here"
 
 // PassedOffer is a status's offer that was never put, so the call is not
@@ -688,6 +696,11 @@ func (c *courier) freeze(p *courierPaused) (*frozenCourier, error) {
 				return nil, err
 			}
 		}
+		if f.Damage != nil {
+			if frozen.Damage, err = freezeBlow(f.Damage); err != nil {
+				return nil, err
+			}
+		}
 		out.Frames = append(out.Frames, frozen)
 	}
 	return out, nil
@@ -744,6 +757,14 @@ func (c *courier) resume(ctx context.Context, f *frozenCourier, a Answer) ([]sou
 				return nil, err
 			}
 		}
+		if ff.Damage != nil {
+			if ff.Save != nil {
+				return nil, fmt.Errorf("%w: a frozen hearing carrying a save and a blow", ErrBadFrozen)
+			}
+			if frame.Damage, err = thawBlow(ff.Damage); err != nil {
+				return nil, err
+			}
+		}
 		c.frames = append(c.frames, frame)
 	}
 	// A status's save frozen at its rolled hearing is watched again while
@@ -786,6 +807,12 @@ func (c *courier) resume(ctx context.Context, f *frozenCourier, a Answer) ([]sou
 		}
 		if outer.Save != nil {
 			if err := c.resumeSave(ctx, outer, frame.Joined); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if outer.Damage != nil {
+			if err := c.resumeStatusBlow(ctx, outer, frame.Joined); err != nil {
 				return nil, err
 			}
 			continue

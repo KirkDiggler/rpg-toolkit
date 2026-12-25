@@ -488,23 +488,61 @@ func (m *castMachine) statusSaved(ctx context.Context, targetID, noEffect string
 		result.Save = contest
 		deliver = !contest.Succeeded
 		if len(pools) > 0 && (deliver || m.profile.Save.OnSuccess == saves.Half) {
-			dealt, hurt, err := m.statusDamage(ctx, targetID, pools, !deliver)
+			dealt, hurt, described, err := m.statusDamage(ctx, targetID, pools, !deliver)
+			var stop *blowPaused
+			if errors.As(err, &stop) {
+				return &castDroppedPaused{stop: stop.stop, landing: stop.landing, hp: stop.hp, described: described,
+					result: result, deliver: deliver, noEffect: noEffect}
+			}
 			if err != nil {
 				return err
 			}
-			result.Applied = append(result.Applied, dealt)
-			if hurt != nil {
-				if _, err := m.cast.courier.hear(ctx, *hurt); err != nil {
-					if errors.As(err, new(*courierPaused)) {
-						return &castHurtPaused{stop: err, result: result, deliver: deliver, noEffect: noEffect}
-					}
-					return err
-				}
-			}
+			return m.statusLanded(ctx, result, dealt, hurt, deliver, noEffect)
 		}
 	}
 	return m.statusDelivered(ctx, result, deliver, noEffect)
 }
+
+// statusLanded adds dealt, the damage landed, to result, the target's
+// outcome so far; the target hears hurt where the cast can pause (an offer
+// nobody answers stops it, [castHurtPaused]); then the cast delivers
+// ([castMachine.statusDelivered]).
+//
+// Errors: the hearing's; the delivery's.
+func (m *castMachine) statusLanded(ctx context.Context, result CastTargetOutcome, dealt ImposedEffect, hurt *courierEvent, deliver bool, noEffect string) error {
+	result.Applied = append(result.Applied, dealt)
+	if hurt != nil {
+		if _, err := m.cast.courier.hear(ctx, *hurt); err != nil {
+			if errors.As(err, new(*courierPaused)) {
+				return &castHurtPaused{stop: err, result: result, deliver: deliver, noEffect: noEffect}
+			}
+			return err
+		}
+	}
+	return m.statusDelivered(ctx, result, deliver, noEffect)
+}
+
+// castDroppedPaused is a cast's target stopped at an offer in the
+// dropped_to_zero its damage brought (Undead Fortitude's save): the
+// courier's pause, the blow pending and the target's hit points before it
+// ([blowPaused]), the damage line's description, the target's outcome so
+// far (its save), whether the cast still delivers to it, and a heal's
+// exclusion.
+type castDroppedPaused struct {
+	stop      error
+	landing   *pendingBlow
+	hp        int
+	described string
+	result    CastTargetOutcome
+	deliver   bool
+	noEffect  string
+}
+
+// Error is the courier's pause's.
+func (p *castDroppedPaused) Error() string { return p.stop.Error() }
+
+// Unwrap is the courier's pause.
+func (p *castDroppedPaused) Unwrap() error { return p.stop }
 
 // statusDelivered finishes result, the target's outcome so far: when
 // deliver (no save, or a failed one) what the cast lands

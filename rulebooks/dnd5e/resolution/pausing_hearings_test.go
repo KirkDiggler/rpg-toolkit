@@ -352,3 +352,76 @@ func (s *CastStatusTestSuite) TestAnOfferOnAHalvedDamagePausesAndLandsNothingMor
 	s.Equal([]ImposedEffectKind{ImposedDamage}, kinds(made.Applied), "half the damage and no push")
 	s.Equal(3, made.Applied[0].Amount)
 }
+
+// TestAFortitudeSaveOnACastsDamagePausesAndResumes: the hero, on 3 hit
+// points, holds undead fortitude and a Resistance die; Toll the Dead (her
+// Wisdom save on 2 fails; its 3 drops her) reaches her and nobody chooses.
+// Her die is offered first on the Wisdom save and declined there; then the
+// fortitude save (DC 8) rolls 2 (6) inside the dropped-to-zero hearing:
+// the cast pauses on the die with the blow pending, nothing of it landed
+// and nothing passed over. Taken, the die's 3 makes the save and she is
+// left at 1; declined, she drops to 0. Either way the cast's damage is told
+// once.
+func (s *CastStatusTestSuite) TestAFortitudeSaveOnACastsDamagePausesAndResumes() {
+	party := func() []Participant {
+		p := s.party(nil)
+		p[0] = s.scenes.member(heroID, status.Data{ID: "undead_fortitude"}, status.Data{ID: "resistance"})
+		p[0].Character.HitPoints = 3
+		return p
+	}
+	roller := facedRoller{d20: 2, other: 3}
+	for _, tc := range []struct {
+		name   string
+		answer Answer
+		hp     int
+	}{
+		{"taken, left at 1", Take(""), 1},
+		{"declined, dropped", Decline(), 0},
+	} {
+		s.Run(tc.name, func() {
+			out, err := s.castIn(spells.TollTheDead, "", []string{heroID}, "", roller, party()...)
+			s.Require().NoError(err)
+			s.Require().NotNil(out.Posed, "the Wisdom save pauses on her die")
+			m, err := Resume(&ResumeInput{Pause: *out.Posed, Answer: Decline(), Roller: roller})
+			s.Require().NoError(err)
+			out, err = s.scenes.resolveWith(m, roller, afterThePause(party(), out)...)
+			s.Require().NoError(err)
+			s.Require().NotNil(out.Posed, "the fortitude save pauses on her die")
+			s.Equal(heroID, out.Posed.Ask.Audience)
+			s.Equal(*status.RefOf("resistance"), out.Posed.Ask.Offer.Ref)
+			s.Equal(6, out.Posed.Ask.Total)
+			s.Empty(out.Passed)
+			s.Contains([]int{-1, 3}, hitPointsOf(out, heroID), "nothing of the blow has landed")
+			h, err := readFrozen(out.Posed.Frozen)
+			s.Require().NoError(err)
+			var f frozenCastStatus
+			s.Require().NoError(decodeState(h, &f))
+			s.Equal(castPhaseDropped, f.Phase)
+			bad := f
+			bad.Landing = nil
+			raw, err := writeFrozen(machineCastStatus, PauseStatusOffer, bad)
+			s.Require().NoError(err)
+			posed := *out.Posed
+			posed.Frozen = raw
+			_, err = Resume(&ResumeInput{Pause: posed, Answer: Decline(), Roller: roller})
+			s.ErrorIs(err, ErrBadFrozen, "a dropped_to_zero frozen with no blow is refused")
+
+			m, err = Resume(&ResumeInput{Pause: *out.Posed, Answer: tc.answer, Roller: roller})
+			s.Require().NoError(err)
+			done, err := s.scenes.resolveWith(m, roller, afterThePause(party(), out)...)
+			s.Require().NoError(err)
+			s.Require().Nil(done.Posed)
+			s.Empty(done.Passed)
+			s.Equal(tc.hp, hitPointsOf(done, heroID))
+			cast := s.castOf(done)
+			s.Require().Len(cast.Targets, 1)
+			var damage int
+			for _, a := range cast.Targets[0].Applied {
+				if a.Kind == ImposedDamage {
+					damage++
+				}
+			}
+			s.Equal(1, damage, "the cast's damage is told once")
+		})
+	}
+}

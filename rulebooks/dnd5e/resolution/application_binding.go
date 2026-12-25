@@ -60,7 +60,7 @@ func attachAll(ctx context.Context, surf *surface, in *attachAllInput) (*Partici
 	}
 	if cast.courier != nil {
 		cast.courier.roller, cast.courier.bus = in.Roller, surf.inner
-		cast.courier.dealDamage = cast.courier.dealStatusDamage
+		cast.courier.carriesDamage = true
 		if err := cast.courier.loadPlaces(in.Places); err != nil {
 			return nil, err
 		}
