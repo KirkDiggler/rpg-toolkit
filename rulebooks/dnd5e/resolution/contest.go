@@ -717,7 +717,7 @@ func applyPreparedDamage(
 						Calculation: received.Calculation,
 					})
 				},
-				Then:     then,
+				Then: then,
 			})
 		},
 	}
