@@ -69,20 +69,6 @@ func claw(dice string) combatActions.Definition {
 	}
 }
 
-// removalLog records every removal fact in publication order, which is the
-// only place the strip is visible: nothing reaches across to another sheet.
-func (s *ConcentrationTestSuite) removalLog(bus events.EventBus) *[]dnd5eEvents.ConditionRemovedEvent {
-	seen := &[]dnd5eEvents.ConditionRemovedEvent{}
-	_, err := dnd5eEvents.ConditionRemovedTopic.On(bus).Subscribe(s.ctx,
-		func(_ context.Context, event dnd5eEvents.ConditionRemovedEvent) error {
-			*seen = append(*seen, event)
-			return nil
-		})
-	s.Require().NoError(err)
-
-	return seen
-}
-
 // strike runs one claw at the hero on a bus the scene can observe.
 func (s *ConcentrationTestSuite) strike(
 	hero *character.Data, definition combatActions.Definition, roller dice.Roller,
@@ -115,14 +101,10 @@ func (s *ConcentrationTestSuite) strike(
 	}, newSurface(bus))
 }
 
-// concentrating and trueStrike are the hold and its child, by stored ref.
-var ()
-
-// A member who is not concentrating produces zero follow-ups and zero nested
-// steps. The fact is still published; nobody answers it.
+// A member who is not concentrating produces no check and no break, and
+// comes back holding nothing.
 func (s *ConcentrationTestSuite) TestADefenderHoldingNothingOwesNothing() {
 	bus := events.NewEventBus()
-	removals := s.removalLog(bus)
 
 	out, err := s.strike(
 		s.fixtures().saver(40),
@@ -132,9 +114,11 @@ func (s *ConcentrationTestSuite) TestADefenderHoldingNothingOwesNothing() {
 	)
 	s.Require().NoError(err)
 
-	s.Empty(*removals)
 	s.Empty(out.ConcentrationBreaks)
 	s.Empty(out.ConcentrationChecks)
+	for _, sheet := range out.DirtyCharacters {
+		s.Empty(sheet.Statuses, "%s comes back holding nothing", sheet.ID)
+	}
 }
 
 // castingBard is a bard with actions to spend and whatever statuses it is
@@ -193,12 +177,10 @@ func (s *ConcentrationTestSuite) trueStrike() Machine {
 // hands nothing back to be written).
 func (s *ConcentrationTestSuite) TestACastRefusedAtTheDoorDropsNothing() {
 	bus := events.NewEventBus()
-	removals := s.removalLog(bus)
 
 	out, err := s.resolveCast(s.castingBard(0, heldBaneConcentration()...), s.trueStrike(), bus)
 	s.Require().ErrorIs(err, ErrCannotPay, "refused at the door, for its price")
-	s.Nil(out, "nothing to write back: the hold stands")
-	s.Empty(*removals, "nothing was cast, so nothing was displaced")
+	s.Nil(out, "nothing to write back, nothing displaced: the hold stands")
 }
 
 // TestTheMirrorCarriesTheKeepRecord pins the seam where the record would

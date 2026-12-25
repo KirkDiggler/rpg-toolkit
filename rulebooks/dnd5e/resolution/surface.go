@@ -72,7 +72,7 @@ func (l *ledger) all() []Registration {
 // what it stamps on what it records. Attribution is therefore by construction
 // — whoever routed a ref to build a behaviour hands the surface that ref
 // before calling Apply — rather than by interrogation, which a
-// ConditionBehavior cannot answer anyway.
+// held behaviour cannot answer anyway.
 type surface struct {
 	inner       events.EventBus
 	ledger      *ledger

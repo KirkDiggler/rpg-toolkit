@@ -35,7 +35,6 @@ func (s *ActivationTestSuite) herRageDescription(data *character.Data) *combatAc
 func (s *ActivationTestSuite) TestTheFeaturePathRefusesRage() {
 	data := s.barbarian(2)
 	bus := events.NewEventBus()
-	seen := s.appliedOn(bus)
 	machine, err := NewActivation(&ActivationInput{
 		MemberID: heroID, Ability: refs.Features.Rage(), Roller: fixedRoller{face: 6},
 	})
@@ -50,5 +49,5 @@ func (s *ActivationTestSuite) TestTheFeaturePathRefusesRage() {
 	s.Equal(2, data.Resources[resources.RageCharges].Current, "the charges are untouched")
 	s.Equal(1, data.ActionEconomy.BonusActionsRemaining, "the bonus action is untouched")
 	s.Empty(data.Conditions)
-	s.Empty(*seen, "no condition was published")
+	s.Empty(data.Statuses, "no status was given")
 }

@@ -4,16 +4,13 @@
 package resolution
 
 import (
-	"context"
 	"encoding/json"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombatType "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 )
@@ -49,28 +46,6 @@ func rageDescription(ref core.Ref, parameters json.RawMessage) *combatActions.De
 
 func (s *ActivationTestSuite) rageAtTheDoorDescription() *combatActions.Definition {
 	return rageDescription(*refs.Conditions.Raging(), ragingBindings())
-}
-
-// appliedOn records every condition-applied fact a bus carries: who it landed
-// on, what said it did, and which condition.
-type appliedFact struct {
-	Target string
-	Source dnd5eEvents.ConditionSource
-	Ref    string
-}
-
-func (s *ActivationTestSuite) appliedOn(bus events.EventBus) *[]appliedFact {
-	var seen []appliedFact
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(bus).Subscribe(s.ctx,
-		func(_ context.Context, event dnd5eEvents.ConditionAppliedEvent) error {
-			seen = append(seen, appliedFact{
-				Target: event.Target.GetID(), Source: event.Source, Ref: event.Condition.Ref().String(),
-			})
-			return nil
-		})
-	s.Require().NoError(err)
-
-	return &seen
 }
 
 // TEST 6. A status rolls nothing, so it needs no roller; a heal still does.

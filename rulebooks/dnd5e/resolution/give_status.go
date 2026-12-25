@@ -83,9 +83,9 @@ type GiveStatusInput struct {
 	// does every WhenGiven act again and answers [GiveStatusOutput.AlreadyHeld]
 	// and [GiveStatusOutput.StartedOver] with the list. A standing giver-kept
 	// giving is ignored or started over as a whole, even for one receiver.
-	// An unchanged set retains its records and publishes one
-	// [dnd5eEvents.ConditionGivenEvent] per receiver after the acts. A changed
-	// set is remade and counts as given through its applied records. Again is
+	// An unchanged set retains its records and is told given again after
+	// the acts. A changed set is remade and counts as given through its
+	// applied records. Again is
 	// not read for a status that holds nothing.
 	Again status.Again
 
@@ -268,12 +268,9 @@ type GiveStatusOutput struct {
 
 	// AlreadyHeld is true when the single receiver already held this
 	// application ID. The keeper's coordinator is not receipt. An ignored
-	// answer (including NotGivenGivingStands in Receivers) publishes no giving.
-	// With StartedOver and no new attachment, the giving is said after its acts
-	// via [dnd5eEvents.ConditionGivenEvent]. First and remade attachments use
-	// [dnd5eEvents.ConditionAppliedEvent] instead. A status that holds nothing
-	// is never AlreadyHeld and says its giving through ConditionGivenEvent
-	// after its acts every time. A refusal says nothing.
+	// answer (including NotGivenGivingStands in Receivers) tells no giving.
+	// A status that holds nothing is never AlreadyHeld. A refusal says
+	// nothing.
 	AlreadyHeld bool
 
 	// StartedOver is true with AlreadyHeld when the status says a second giving
@@ -335,9 +332,8 @@ type GiveStatusOutput struct {
 // back no sheets to save.
 //
 // A single-member status that holds nothing ([GiveStatusInput.HoldsNothing])
-// skips the library, binding and delivery: its acts run at every giving,
-// then it publishes a [dnd5eEvents.ConditionGivenEvent]. The member is never
-// already holding it.
+// skips the library, binding and delivery: its acts run at every giving.
+// The member is never already holding it.
 func GiveStatus(ctx context.Context, in *GiveStatusInput) (*GiveStatusOutput, error) {
 	machine, err := newGiveStatus(in)
 	if err != nil {
