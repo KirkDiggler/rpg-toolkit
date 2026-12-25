@@ -131,7 +131,7 @@ func (m *activationMachine) linkFor(cast *Participants, giving combatActions.Eff
 }
 
 // statusStartDriven is the driven arm on the statuses path: a Disengage
-// gives disengaging to the monster, everything else is the legacy arm's
+// gives disengaging to the monster, everything else is [activationMachine.startDriven]'s
 // (a Dash lands nothing; an ability with no driven arm is refused by name).
 func (m *activationMachine) statusStartDriven(cast *Participants) (Step, error) {
 	if m.ability.String() != refs.CombatAbilities.Disengage().String() {
