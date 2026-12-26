@@ -79,10 +79,20 @@ func (b *compileStatusBench) members() []string {
 // give is giver giving id to who: Given first, then the status, under a
 // new link; a kept status's record goes to its giver under the same link.
 func (b *compileStatusBench) give(giver, who, id string) {
+	b.giveWith(giver, who, id, nil)
+}
+
+// giveWith is give with what the giving supplies beside its link (a
+// relocate's place).
+func (b *compileStatusBench) giveWith(giver, who, id string, with map[string]any) {
 	b.links++
 	link := fmt.Sprintf("giving#%d", b.links)
 	b.hear(who, status.Given, effects.Facts{status.FacetStatus: effects.Value(id), status.FacetGiver: effects.Value(giver)}, nil)
-	b.take(who, id, link, map[string]any{status.LinkHole: link})
+	given := map[string]any{status.LinkHole: link}
+	for k, v := range with {
+		given[k] = v
+	}
+	b.take(who, id, link, given)
 	if out := b.out[id]; out != nil && out.KeeperID != "" {
 		b.take(giver, out.KeeperID, link, map[string]any{status.LinkHole: link})
 	}

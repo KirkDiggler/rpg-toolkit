@@ -386,6 +386,10 @@ func checkDoValues(d Do) error {
 				return err
 			}
 		}
+	case Relocate:
+		if strings.TrimSpace(d.To) == "" {
+			return errors.New("relocate names no place")
+		}
 	case Obscures:
 		return one("veil", d.Veil, wordSet(VeilHeavy, VeilLight, VeilDarkness, VeilMagicalDarkness))
 	case SeesThrough:

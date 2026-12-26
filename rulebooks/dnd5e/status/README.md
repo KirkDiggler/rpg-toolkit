@@ -906,3 +906,14 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
 - `contributions.HeldCondition` is `contributions.HeldStatus`, and
   `MemberHeld.Conditions` is `MemberHeld.Statuses`: what a frame lists a
   member holding is its statuses.
+- `relocate` is written alone (`- relocate`): it sets the holder down in
+  the place its giving names, `With{"place": <region>}` (`PlaceHole`), so
+  a world's status names no site's region. A written value
+  (`relocate: region-cells`) is refused by the word table; a giving with
+  no place, an empty one or one that is not text is refused as
+  "<id>: sets its holder down where its giving says, and this giving names
+  no place" (`ErrNothingGiven`); `Decode` refuses a relocate to no place.
+  Author text that starts with "$" is refused: it would be a hole.
+- `combat/actions.CastEffect` gives a status and only a status: its
+  condition half (`Ref`, `Parameters`, `CounterpartKey`, `OptionKey`,
+  `SaveDCKey`) and `EffectFact.Ref` are removed.

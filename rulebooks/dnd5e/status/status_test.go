@@ -385,13 +385,13 @@ func (s *statusSuite) TestEveryNumberIsBounded() {
 }
 
 // textExamples is the text each text word is shown with.
-var textExamples = map[string]string{"words": guardsWords, "relocate": "region-cells"}
+var textExamples = map[string]string{"words": guardsWords}
 
 const guardsWords = "The guards march you to the cells."
 
 // whenGivenExample is the when_given entries that exercise one word, written by
 // its shape, and the acts they compile to. A number is written as a number; text
-// is written inside a fade, which a words entry needs and a relocate allows; a
+// is written inside a fade, which a words entry needs; a
 // word written alone is written as the fade pair.
 func whenGivenExample(w status.Word) (string, []status.WhenGivenAct) {
 	out, in := status.WhenGivenAct{Kind: status.WhenGivenFadeOut}, status.WhenGivenAct{Kind: status.WhenGivenFadeIn}
@@ -401,6 +401,9 @@ func whenGivenExample(w status.Word) (string, []status.WhenGivenAct) {
 		return `"fade_out",{"` + w.Word + `":"` + text + `"},"fade_in"`,
 			[]status.WhenGivenAct{out, {Kind: status.WhenGivenKind(w.Word), Text: text}, in}
 	case status.ShapeAlone:
+		if w.Word != string(status.WhenGivenFadeOut) && w.Word != string(status.WhenGivenFadeIn) {
+			return `"` + w.Word + `"`, []status.WhenGivenAct{{Kind: status.WhenGivenKind(w.Word)}}
+		}
 		return `"fade_out","fade_in"`, []status.WhenGivenAct{out, in}
 	}
 	return `{"` + w.Word + `":3}`, []status.WhenGivenAct{{Kind: status.WhenGivenKind(w.Word), Amount: 3}}
@@ -424,7 +427,7 @@ func (s *statusSuite) given(entries string) string {
 	return strings.Replace(cook, `"again":"refused"`, `"again":"refused","when_given":[`+entries+`]`, 1)
 }
 
-const guardsList = `"fade_out",{"words":"The guards march you to the cells."},{"rounds":5},{"relocate":"region-cells"},"fade_in"`
+const guardsList = `"fade_out",{"words":"The guards march you to the cells."},{"rounds":5},"relocate","fade_in"`
 
 // EACH WORD STANDS WHERE IT IS ALLOWED: rounds, relocate and heal need no
 // fade, a fade pair needs nothing between, and two fades one after the other
@@ -432,10 +435,10 @@ const guardsList = `"fade_out",{"words":"The guards march you to the cells."},{"
 func (s *statusSuite) TestWhenGivenWordsStandWhereTheyAreAllowed() {
 	for name, entries := range map[string]string{
 		"rounds alone":            `{"rounds":3}`,
-		"relocate alone":          `{"relocate":"region-cells"}`,
+		"relocate alone":          `"relocate"`,
 		"heal alone":              `{"heal":2}`,
 		"a fade pair":             `"fade_out","fade_in"`,
-		"all three inside a fade": `"fade_out",{"heal":2},{"rounds":1},{"relocate":"x"},"fade_in"`,
+		"all three inside a fade": `"fade_out",{"heal":2},{"rounds":1},"relocate","fade_in"`,
 		"two fades in turn":       `"fade_out","fade_in","fade_out","fade_in"`,
 		"words in each of two":    `"fade_out",{"words":"a"},"fade_in",{"rounds":1},"fade_out",{"words":"b"},"fade_in"`,
 	} {
@@ -479,9 +482,10 @@ func (s *statusSuite) TestAWhenGivenEntryIsReadStrictly() {
 		"an alone word given a value":  {`{"fade_out":true}`, "when_given[0].fade_out: is written alone, with no value: - fade_out", "when_given[0].fade_out"},
 		"fade_in given a value":        {`"fade_out",{"fade_in":1}`, "when_given[1].fade_in: is written alone, with no value: - fade_in", "when_given[1].fade_in"},
 		"empty words":                  {`"fade_out",{"words":""},"fade_in"`, "when_given[1].words: must be non-empty text", "when_given[1].words"},
-		"blank relocate":               {`{"relocate":"  "}`, "when_given[0].relocate: must be non-empty text", "when_given[0].relocate"},
+		"relocate given a place":       {`{"relocate":"region-cells"}`, "when_given[0].relocate: is written alone, with no value: - relocate", "when_given[0].relocate"},
+		"words that start with $":      {`"fade_out",{"words":" $x"},"fade_in"`, `when_given[1].words: cannot start with "$"`, "when_given[1].words"},
 		"words that are a number":      {`"fade_out",{"words":3},"fade_in"`, "when_given[1].words: must be non-empty text", "when_given[1].words"},
-		"relocate that is null":        {`{"relocate":null}`, "when_given[0].relocate: must be non-empty text", "when_given[0].relocate"},
+		"relocate that is null":        {`{"relocate":null}`, "when_given[0].relocate: is written alone, with no value: - relocate", "when_given[0].relocate"},
 		"rounds of zero":               {`{"rounds":0}`, "when_given[0].rounds: must be a whole number of one or more, at most 1000", "when_given[0].rounds"},
 		"rounds past the bound":        {`{"rounds":1001}`, "when_given[0].rounds: must be a whole number of one or more, at most 1000", "when_given[0].rounds"},
 		"rounds below zero":            {`{"rounds":-1}`, "when_given[0].rounds: must be a whole number of one or more, at most 1000", "when_given[0].rounds"},
@@ -513,7 +517,7 @@ func (s *statusSuite) TestTheTableTellsAFormTheNewWhenGivenWords() {
 	}
 	shapes := map[string]status.Shape{
 		"heal": status.ShapePositiveWholeNumber, "fade_out": status.ShapeAlone, "words": status.ShapeText,
-		"rounds": status.ShapePositiveWholeNumber, "relocate": status.ShapeText, "fade_in": status.ShapeAlone,
+		"rounds": status.ShapePositiveWholeNumber, "relocate": status.ShapeAlone, "fade_in": status.ShapeAlone,
 	}
 	var order []string
 	for _, w := range given {

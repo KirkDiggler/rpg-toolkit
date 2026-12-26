@@ -39,7 +39,7 @@ func compileStatusTurns(n int) *int { return &n }
 
 // compileStatusMarched is the castle's march to the cells, as the story
 // acts_once writes it.
-const compileStatusMarched = `{"name":"Marched to the cells","when_given":["fade_out",{"words":"The guards march you to the cells."},{"rounds":5},{"relocate":"the cells"},"fade_in"]}`
+const compileStatusMarched = `{"name":"Marched to the cells","when_given":["fade_out",{"words":"The guards march you to the cells."},{"rounds":5},"relocate","fade_in"]}`
 
 // compileStatusShakenToZero is the story damaged's status.
 const compileStatusShakenToZero = `{"name":"Shaken","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"dropped to zero"}],"again":"refused"}`
@@ -76,7 +76,7 @@ func (s *CompileStatusStoriesSuite) TestAMark() {
 
 func (s *CompileStatusStoriesSuite) TestActsOnce() {
 	b := s.bench(compileStatusAuthored{id: "marched", doc: compileStatusMarched})
-	b.give("Alice", "Alice", "marched")
+	b.giveWith("Alice", "Alice", "marched", map[string]any{status.PlaceHole: "the cells"})
 	s.Equal([]status.Do{
 		status.Show{Screen: status.ScreenFadeOut},
 		status.Show{Screen: status.ScreenWords, Words: "The guards march you to the cells."},

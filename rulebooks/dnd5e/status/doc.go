@@ -138,5 +138,14 @@
 // same words. The stories under testdata/stories went with the old story
 // bench; the statuses tell them again in compile_status_stories_test.go.
 //
+// relocate is written alone: the place is the giving's, never the
+// status's, since a status a world owns names no one site's region. It
+// compiles to a [Relocate] whose To is the giving's [PlaceHole], and
+// [Game.Give] refuses a giving that names no place, as non-empty text, in
+// words ([ErrNothingGiven]). The line above that says relocate names a
+// place by its id and takes any non-empty text is superseded. No author
+// text may start with "$", the status shape's mark of a hole: written by
+// an author it would leave one by accident.
+//
 // [kept-status run record]: https://github.com/KirkDiggler/rpg-toolkit/blob/main/rulebooks/dnd5e/knowledge/runs/2026-12-10-a-status-can-be-kept-up-by-its-giver.md
 package status

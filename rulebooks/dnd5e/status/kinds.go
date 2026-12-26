@@ -566,8 +566,9 @@ type Pass struct {
 }
 
 // Relocate is a step: the holder is moved to the place To names, a region
-// id of the site, which the host checks. [Move] stays a push away from a
-// creature. Its kind is "relocate".
+// id of the site, which the host checks. An author's relocate leaves To the
+// giving's [PlaceHole]; [Decode] refuses an empty To. [Move] stays a push
+// away from a creature. Its kind is "relocate".
 type Relocate struct {
 	To string `json:"to,omitempty"`
 }

@@ -99,7 +99,7 @@ func (s *statusSuite) TestSayUsesOnlyTheTablesLabels() {
 			allowed[strings.ReplaceAll(w.Label, "{value}", v.Label)] = true
 			valueLabel[string(w.Place)+" "+w.Word+"="+v.Word] = v.Label
 		}
-		for _, n := range []string{"1", "2", "-1", textExamples["words"], textExamples["relocate"], "kathys-blessing", "drunken-sway", "flames", "already feasted"} {
+		for _, n := range []string{"1", "2", "-1", textExamples["words"], "kathys-blessing", "drunken-sway", "flames", "already feasted"} {
 			allowed[strings.ReplaceAll(w.Label, "{value}", n)] = true
 		}
 		// An object word fills one {word} per word it holds.
@@ -179,7 +179,7 @@ func (s *statusSuite) TestSayTheFadeWords() {
 		"fades the holder's screen to black when given",
 		`shows the holder the words "The guards march you to the cells." when given`,
 		"lets 5 rounds of the world pass when given",
-		"sets the holder down in region-cells when given",
+		"sets the holder down in the place its giving names when given",
 		"fades the holder's screen back in when given",
 	}
 	var said []status.SaidPart
@@ -205,12 +205,12 @@ func (s *statusSuite) TestSayAStatusThatHoldsNothing() {
 		{Path: "when_given[0]", Text: "fades the holder's screen to black when given"},
 		{Path: "when_given[1]", Text: `shows the holder the words "The guards march you to the cells." when given`},
 		{Path: "when_given[2]", Text: "lets 5 rounds of the world pass when given"},
-		{Path: "when_given[3]", Text: "sets the holder down in region-cells when given"},
+		{Path: "when_given[3]", Text: "sets the holder down in the place its giving names when given"},
 		{Path: "when_given[4]", Text: "fades the holder's screen back in when given"},
 	}, out.Parts)
 	s.Equal("Marched to the cells: Fades the holder's screen to black when given; "+
 		`shows the holder the words "The guards march you to the cells." when given; `+
-		"lets 5 rounds of the world pass when given; sets the holder down in region-cells when given; "+
+		"lets 5 rounds of the world pass when given; sets the holder down in the place its giving names when given; "+
 		"fades the holder's screen back in when given. It holds nothing, so this happens every time it is given.", out.Sentence)
 
 	feasted, err := s.say("feasted", castleFeasted)

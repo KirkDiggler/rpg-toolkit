@@ -141,12 +141,15 @@ func IsBookkeeping(id string) bool {
 	return ok
 }
 
-// LinkHole and AbilityHole are the holes a compiled status may leave for
-// its giving to fill: the giving's link (a kept status and a status kept by
-// concentration) and the ability the concentrating status saves with.
+// LinkHole, AbilityHole and PlaceHole are the holes a compiled status may
+// leave for its giving to fill: the giving's link (a kept status and a
+// status kept by concentration), the ability the concentrating status saves
+// with, and the place a relocate sets its holder down in, a region of the
+// site the giving is made in, which [Game.Give] requires as non-empty text.
 const (
 	LinkHole    = "link"
 	AbilityHole = "ability"
+	PlaceHole   = "place"
 )
 
 // The "for" of each saving throw a compiled status asks, which its own
@@ -509,7 +512,7 @@ func (c *compiler) acts() []Do {
 		case WhenGivenRounds:
 			dos = append(dos, Pass{Rounds: act.Amount})
 		case WhenGivenRelocate:
-			dos = append(dos, Relocate{To: act.Text})
+			dos = append(dos, Relocate{To: "$" + PlaceHole})
 		case WhenGivenFadeIn:
 			dos = append(dos, Show{Screen: ScreenFadeIn})
 		}

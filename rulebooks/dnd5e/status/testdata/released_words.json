@@ -928,7 +928,7 @@
    "Word": "relocate",
    "Place": "when given",
    "WrittenIn": "when given",
-   "Shape": "text",
+   "Shape": "alone",
    "Values": null,
    "Holds": "",
    "Required": false,
@@ -936,7 +936,7 @@
    "Narrows": false,
    "When": null,
    "Bounds": null,
-   "Label": "sets the holder down in {value} when given"
+   "Label": "sets the holder down in the place its giving names when given"
   },
   {
    "Word": "fade_in",

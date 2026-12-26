@@ -32,6 +32,8 @@ func TestCompileStatusWordsSuite(t *testing.T) { suite.Run(t, new(CompileStatusW
 type compileStatusWordCase struct {
 	doc   string
 	until *status.Until
+	// with is what the giving supplies beside its link (a relocate's place).
+	with map[string]any
 	// check reads the compiled status (and the keeper's record, for a kept
 	// status); nil means the word is a gap.
 	check func(st, keeper status.Status, out *status.CompileStatusOutput)
@@ -109,7 +111,11 @@ func (s *CompileStatusWordsSuite) TestEachWord() {
 		g, err := status.RulebookGame().WithShapes(out.Statuses)
 		s.Require().NoError(err, key)
 		// CompileStatus checked out.Statuses against the rulebook.
-		st := given(s.T(), g, "authored", map[string]any{status.LinkHole: "giving#1"})
+		with := map[string]any{status.LinkHole: "giving#1"}
+		for k, v := range tc.with {
+			with[k] = v
+		}
+		st := given(s.T(), g, "authored", with)
 		var keeper status.Status
 		if out.KeeperID != "" {
 			keeper = given(s.T(), g, out.KeeperID, map[string]any{status.LinkHole: "giving#1"})
@@ -399,7 +405,9 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 	c["when given/words"] = given(`"fade_out",{"words":"You wake."},"fade_in"`, status.Show{Screen: status.ScreenFadeOut},
 		status.Show{Screen: status.ScreenWords, Words: "You wake."}, status.Show{Screen: status.ScreenFadeIn})
 	c["when given/rounds"] = given(`{"rounds":5}`, status.Pass{Rounds: 5})
-	c["when given/relocate"] = given(`{"relocate":"region-cells"}`, status.Relocate{To: "region-cells"})
+	relocate := given(`"relocate"`, status.Relocate{To: "region-cells"})
+	relocate.with = map[string]any{status.PlaceHole: "region-cells"}
+	c["when given/relocate"] = relocate
 	c["when given/fade_in"] = given(`"fade_out","fade_in"`, status.Show{Screen: status.ScreenFadeOut}, status.Show{Screen: status.ScreenFadeIn})
 	c["when given/fade_out"] = c["when given/fade_in"]
 	s.placeCases(c)

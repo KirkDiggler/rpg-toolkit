@@ -180,6 +180,11 @@ func (g *Game) give(in *GiveInput) (*GiveOutput, error) {
 			return nil, also{fmt.Errorf("%s: given no %q, a text a host reads from it", in.ID, key), ErrNothingGiven}
 		}
 	}
+	if t.keys[PlaceHole] {
+		if v, _ := in.With[PlaceHole].(string); strings.TrimSpace(v) == "" {
+			return nil, also{fmt.Errorf("%s: sets its holder down where its giving says, and this giving names no place", in.ID), ErrNothingGiven}
+		}
+	}
 	if _, _, err := fromOf(in.With); err != nil {
 		return nil, fmt.Errorf("%s: %w", in.ID, err)
 	}
@@ -624,8 +629,9 @@ func (g *Game) check(ids []string) []error {
 }
 
 // checkShape is what Decode refuses in text, with each hole standing in:
-// a resource's max or start that is a hole as 1, every other hole as
-// nothing.
+// a resource's max or start that is a hole as 1, a relocate's place that
+// is a hole as its own name ([Decode] refuses a relocate to no place),
+// every other hole as nothing.
 func checkShape(text []byte) error {
 	var tree any
 	if err := json.Unmarshal(text, &tree); err != nil {
@@ -638,6 +644,17 @@ func checkShape(text []byte) error {
 			for _, key := range []string{"max", "start"} {
 				if v, ok := r[key].(string); ok && strings.HasPrefix(v, "$") {
 					r[key] = 1
+				}
+			}
+		}
+		effects, _ := top["effects"].([]any)
+		for _, e := range effects {
+			e, _ := e.(map[string]any)
+			dos, _ := e["do"].([]any)
+			for _, d := range dos {
+				d, _ := d.(map[string]any)
+				if v, ok := d["to"].(string); ok && d["kind"] == "relocate" && strings.HasPrefix(v, "$") {
+					d["to"] = strings.TrimPrefix(v, "$")
 				}
 			}
 		}

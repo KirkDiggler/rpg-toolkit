@@ -174,7 +174,8 @@ const (
 	WhenGivenWords WhenGivenKind = wordWords
 	// WhenGivenRounds lets the act's Amount of rounds of the world pass.
 	WhenGivenRounds WhenGivenKind = wordRounds
-	// WhenGivenRelocate sets the holder down in the place the act's Text names.
+	// WhenGivenRelocate sets the holder down in the place the giving names
+	// ([PlaceHole]); it is written alone.
 	WhenGivenRelocate WhenGivenKind = wordRelocate
 	// WhenGivenFadeIn fades the holder's screen back in.
 	WhenGivenFadeIn WhenGivenKind = wordFadeIn
@@ -187,8 +188,7 @@ type WhenGivenAct struct {
 	// Amount is how much: a whole number of one or more. It is heal's hit
 	// points and rounds's rounds, and zero for every other kind.
 	Amount int
-	// Text is what a words act shows and the place a relocate act names; empty
-	// for every other kind.
+	// Text is what a words act shows; empty for every other kind.
 	Text string
 }
 
@@ -334,6 +334,9 @@ func (c *compiler) status(top map[string]jsontext.Value) error {
 	}
 	if err := jsonv2.Unmarshal(top[wordName], &c.name); err != nil || strings.TrimSpace(c.name) == "" {
 		return refuse(wordName, "name: must be non-empty text")
+	}
+	if err := notAHole(c.name, wordName); err != nil {
+		return err
 	}
 	_, hasChanges := top[wordChanges]
 	_, hasWhenGiven := top[wordWhenGiven]
@@ -559,6 +562,9 @@ func (c *compiler) holds(top map[string]jsontext.Value) error {
 		if err := jsonv2.Unmarshal(raw, &c.refused); err != nil || strings.TrimSpace(c.refused) == "" {
 			return refuse(wordWhenRefused, "when_refused: must be non-empty text, the words a refused second giving is told in")
 		}
+		if err := notAHole(c.refused, wordWhenRefused); err != nil {
+			return err
+		}
 	}
 	if raw, ok := top[wordKeptBy]; ok {
 		kept, _ := lookup(PlaceStatus, wordKeptBy)
@@ -670,13 +676,25 @@ func (c *compiler) fades() error {
 	return nil
 }
 
-// text decodes non-empty text, as an author wrote it.
+// text decodes non-empty text, as an author wrote it. Text that starts
+// with "$" is refused ([notAHole]).
 func text(raw jsontext.Value, path string) (string, error) {
 	var s string
 	if err := jsonv2.Unmarshal(raw, &s); err != nil || strings.TrimSpace(s) == "" {
 		return "", refuse(path, "%s: must be non-empty text", path)
 	}
-	return s, nil
+	return s, notAHole(s, path)
+}
+
+// notAHole refuses author text that starts with "$": in the status shape
+// such a string is a hole its giving fills, so an author's words would
+// leave one by accident. The one place a giving supplies is relocate's,
+// which is written alone ([PlaceHole]).
+func notAHole(s, path string) error {
+	if strings.HasPrefix(strings.TrimSpace(s), "$") {
+		return refuse(path, "%s: cannot start with \"$\"", path)
+	}
+	return nil
 }
 
 func (c *compiler) change(raw jsontext.Value, path string, place Place) error {

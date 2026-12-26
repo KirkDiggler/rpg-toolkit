@@ -18,7 +18,7 @@ import (
 // rpg-api's content/the-mad-king.yaml (statuses:, as of rpg-api 873804c5),
 // each as its YAML reads into JSON, by id.
 var compileStatusCastle = map[string]string{
-	"marched-to-the-cells": `{"name":"Marched to the cells","when_given":["fade_out",{"words":"The guards march you to the cells."},{"rounds":5},{"relocate":"region-cells"},"fade_in"]}`,
+	"marched-to-the-cells": `{"name":"Marched to the cells","when_given":["fade_out",{"words":"The guards march you to the cells."},{"rounds":5},"relocate","fade_in"]}`,
 	"warmed-up":            `{"name":"Warmed up","changes":[{"initiative":1}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`,
 	"feasted":              `{"name":"Feasted","changes":[{"max_hit_points":2}],"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`,
 	"prayed":               `{"name":"Prayed","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`,
@@ -56,7 +56,7 @@ func (s *CompileStatusCastleSuite) TestEveryStatusCompilesForASite() {
 }
 
 func (s *CompileStatusCastleSuite) TestMarchedToTheCells() {
-	s.b.give("guard", "Alice", "marched-to-the-cells")
+	s.b.giveWith("guard", "Alice", "marched-to-the-cells", map[string]any{status.PlaceHole: "region-cells"})
 	s.Equal([]status.Do{
 		status.Show{Screen: status.ScreenFadeOut},
 		status.Show{Screen: status.ScreenWords, Words: "The guards march you to the cells."},

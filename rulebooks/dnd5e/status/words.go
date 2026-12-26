@@ -428,9 +428,10 @@ var table = []entry{
 	{place: PlaceWhenGiven, word: wordFadeOut, shape: ShapeAlone, label: "fades the holder's screen to black when given"},
 	{place: PlaceWhenGiven, word: wordWords, shape: ShapeText, label: `shows the holder the words "{value}" when given`},
 	{place: PlaceWhenGiven, word: wordRounds, shape: ShapePositiveWholeNumber, label: "lets {value} rounds of the world pass when given"},
-	// relocate's value is the id of a place. This package knows no places: it
-	// takes any non-empty text, and the host checks that it names one.
-	{place: PlaceWhenGiven, word: wordRelocate, shape: ShapeText, label: "sets the holder down in {value} when given"},
+	// relocate is written alone: the place is the giving's ([PlaceHole]), so a
+	// status names no site's region. This package knows no places; the host
+	// checks that the giving's names one.
+	{place: PlaceWhenGiven, word: wordRelocate, shape: ShapeAlone, label: "sets the holder down in the place its giving names when given"},
 	{place: PlaceWhenGiven, word: wordFadeIn, shape: ShapeAlone, label: "fades the holder's screen back in when given"},
 
 	{place: PlaceOccupants, word: wordOn, shape: ShapeListOf, label: "when {value}", values: []value{
