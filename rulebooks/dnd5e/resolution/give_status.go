@@ -99,8 +99,9 @@ type GiveStatusInput struct {
 	// The resolver knows a sheet, so it does the heal and hands back the other
 	// five (fade_out, words, rounds, relocate, fade_in) to its caller in the
 	// same list, marked [WhenGivenDone.ForCaller]. An unknown kind, a heal or
-	// rounds amount outside 1 to 1000, or a words or relocate act with no text
-	// is [ErrBadAction] before anything is given. The order of the fades is the
+	// rounds amount outside 1 to 1000, or a words act with no text is
+	// [ErrBadAction] before anything is given. A relocate act carries no
+	// text: its place is the giving's ([GiveStatusInput.Place]). The order of the fades is the
 	// rules' compiler's to check, not the resolver's.
 	WhenGiven []status.WhenGivenAct
 
@@ -132,6 +133,17 @@ type GiveStatusInput struct {
 	// ([status.Origin.Check]) is [ErrBadAction] before anything is given.
 	// The legacy path does not read it.
 	From status.Origin
+
+	// Place is where a status that relocates its holder when given sets
+	// them down: the giving's, never the status's ([status.PlaceHole]), so
+	// one world status sets down wherever each giving says. A site's
+	// giving names one of its regions, checked there. Empty gives no
+	// place; a status that relocates is then refused by the rules with
+	// their words ([status.ErrNothingGiven]) before anything is given. A
+	// place given to a status that does not relocate is refused the same
+	// way, as any value with no hole for it. The legacy path does not
+	// read it.
+	Place string
 
 	// Chosen is true when a player chose this giving: a thing used, an
 	// ability or a cast, never a line.
@@ -192,8 +204,9 @@ type WhenGivenDone struct {
 	HitPointsBefore int
 	HitPointsAfter  int
 
-	// Text is a words act's text and a relocate act's place, as authored; empty
-	// for every other kind.
+	// Text is a words act's text, as authored, and a relocate act's place,
+	// as its giving named it ([GiveStatusInput.Place]); empty for every
+	// other kind.
 	Text string
 
 	// ForCaller is true for an act the resolver did not do: fade_out, words,
@@ -426,7 +439,8 @@ func newGiveStatus(in *GiveStatusInput) (Machine, error) {
 			if act.Amount < 1 || act.Amount > maxWhenGivenAmount {
 				return nil, fmt.Errorf("%w: status %q when_given[%d]: amount %d is outside 1 to %d", ErrBadAction, in.refusalName(), i, act.Amount, maxWhenGivenAmount)
 			}
-		case status.WhenGivenWords, status.WhenGivenRelocate:
+		case status.WhenGivenRelocate:
+		case status.WhenGivenWords:
 			if strings.TrimSpace(act.Text) == "" {
 				return nil, fmt.Errorf("%w: status %q when_given[%d]: %q needs its text", ErrBadAction, in.refusalName(), i, act.Kind)
 			}

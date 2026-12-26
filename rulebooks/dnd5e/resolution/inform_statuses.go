@@ -56,7 +56,9 @@ func informOnStatuses(in *InformAttackInput) error {
 // row carries its ID, Detail, To, Takes and State as the root wrote them.
 // A row for an effect the moment did not ask ([status.NotBearing]: Dodging's
 // harder-to-hit on its holder's own swing) is in StatusRows alone, never in
-// StatusRowsByTarget; the seen holders' lists keep theirs.
+// StatusRowsByTarget or StatusRowsOthersByTarget: a bystander's list is
+// only what hears the candidate attacked. The candidate's own seen list
+// (StatusRowsHeldByTarget) keeps its NotBearing rows.
 //
 // The facts are the facts maker's over an information frame built from
 // Observed alone; a fact the actor does not know is left out and its "when"
@@ -354,13 +356,19 @@ func (p *preview) against(target string) (previewed, error) {
 		theirs.ask(e)
 	}
 	out := previewed{
-		mine:   slices.DeleteFunc(mine.rows(), func(r status.Row) bool { return r.State == status.NotBearing }),
+		mine:   slices.DeleteFunc(mine.rows(), notBearing),
 		theirs: append(theirs.rows(), seen.refused...),
 	}
 	for _, m := range bystanders {
-		out.others = append(out.others, m.rows()...)
+		out.others = append(out.others, slices.DeleteFunc(m.rows(), notBearing)...)
 	}
 	return out, nil
+}
+
+// notBearing is whether r is a row for an effect its moment did not ask
+// ([status.NotBearing]).
+func notBearing(r status.Row) bool {
+	return r.State == status.NotBearing
 }
 
 // previewQuestion is one event the preview asks before the d20: the strike

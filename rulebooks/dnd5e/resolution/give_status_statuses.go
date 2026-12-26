@@ -110,7 +110,7 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 		}
 	}
 	if kept {
-		if _, err := game.Give(&status.GiveInput{ID: keeperID, With: m.statusWith(true)}); err != nil {
+		if _, err := game.Give(&status.GiveInput{ID: keeperID, With: m.keeperWith()}); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrBadAction, err)
 		}
 		if admitStatusReceiver(cast, in.SourceID) != nil {
@@ -193,15 +193,26 @@ func (m *giveStatusMachine) kept() keptRecord {
 	return keptRecord{keeper: m.in.SourceID, id: m.in.StatusID, link: m.in.ApplicationID}
 }
 
-// statusWith is what each giving fills: the giver, and the link when the
-// status reads it: one kept by its giver (its record and its receivers'
-// statuses leave a hole for it) or one that keeps itself up.
+// statusWith is what each giving of the status fills: the giver, the
+// link when the status reads it (one kept by its giver, whose receivers'
+// statuses leave a hole for it, or one that keeps itself up), and the
+// giving's place when it names one ([GiveStatusInput.Place]).
 func (m *giveStatusMachine) statusWith(linked bool) map[string]any {
 	with := map[string]any{status.GiverHole: m.in.SourceID}
 	if linked {
 		with[status.LinkHole] = m.in.ApplicationID
 	}
+	if m.in.Place != "" {
+		with[status.PlaceHole] = m.in.Place
+	}
 	return with
+}
+
+// keeperWith is what the keeper's record of a kept giving fills: the
+// giver and the link. The place is its receivers' statuses', never the
+// record's.
+func (m *giveStatusMachine) keeperWith() map[string]any {
+	return map[string]any{status.GiverHole: m.in.SourceID, status.LinkHole: m.in.ApplicationID}
 }
 
 // statusGive gives the status to each receiver in order, then the

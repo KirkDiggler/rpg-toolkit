@@ -559,6 +559,41 @@ func (s *PreviewTestSuite) TestAProtectorNearLeavesTheModeUnsettled() {
 		"a sighted creature whose holdings are unknown may be a protector")
 }
 
+// TestABystandersRowsAreOnlyWhatHearsTheCandidateAttacked: the fighter,
+// seen beside the goblin holding darkvision, a poison immunity, a piercing
+// vulnerability and protection, lists under the candidate only
+// protection's row for hearing another creature attacked. Every row its
+// moment did not ask ([status.NotBearing]), protection's own other effects
+// and the traits' alike, is not a bystander's. The candidate's own seen
+// list is untouched. Catches: every status every bystander holds listed
+// under each candidate.
+func (s *PreviewTestSuite) TestABystandersRowsAreOnlyWhatHearsTheCandidateAttacked() {
+	givenWith := func(id string, with map[string]any) encounter.SeenStatus {
+		row := previewSeenStatus(id, "")
+		key, err := status.GivenKey(with)
+		s.Require().NoError(err)
+		row.Given = key
+		return row
+	}
+	out := s.inform(s.scene(everyoneSeesTheWholeMap{}, true, previewSeen{
+		informGoblin1: {previewSeenStatus(status.DarkvisionID, "")},
+		informGoblin2: {},
+		informFighter: {
+			previewSeenStatus(status.DarkvisionID, ""),
+			givenWith("immunity", map[string]any{"type": "poison"}),
+			givenWith("vulnerability", map[string]any{"type": "piercing"}),
+			previewSeenStatus("fighting_style_protection", ""),
+		},
+	}), s.rogue(), informGoblin1)
+	var others []string
+	for _, row := range out.StatusRowsOthersByTarget[informGoblin1] {
+		others = append(others, row.Who+"/"+row.Title+"/"+string(row.State))
+	}
+	s.Equal([]string{informFighter + "/Protection/" + string(generic.Depends)}, others)
+	s.Equal(informGoblin1, s.rowOf(out.StatusRowsHeldByTarget[informGoblin1], status.DarkvisionID).Who,
+		"the candidate's own list is untouched")
+}
+
 // TestASightingCarryingWhatWasGivenGivesItAgain: a sighting row carries
 // what its status was given with ([encounter.SeenStatus] Given, as
 // [status.GivenKey] writes it), and the preview gives the seen status again

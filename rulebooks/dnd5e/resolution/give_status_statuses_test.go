@@ -144,6 +144,13 @@ func (s *GiveStatusStatusesTestSuite) TestTheLegacyWordsAreRefusedByName() {
 			s.ErrorContains(err, name)
 		})
 	}
+
+	// A relocate act carries no text (its place is the giving's), so one
+	// handed in is refused as the legacy word, not for a missing text.
+	_, err := s.give(GiveStatusInput{Member: heroID, ApplicationID: "fed-1", StatusID: "fed",
+		WhenGiven: []status.WhenGivenAct{{Kind: status.WhenGivenRelocate}}}, s.party(nil)...)
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.ErrorContains(err, "WhenGiven is the legacy path's")
 }
 
 func (s *GiveStatusStatusesTestSuite) TestAStatusTheGameDoesNotHaveIsUnknown() {

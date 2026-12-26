@@ -14,7 +14,7 @@ func (s *GiveStatusStatusesTestSuite) TestTheWhenGivenRefusalsComeBeforeAnything
 		"rounds of zero":           {`{"name":"March","when_given":[{"rounds":0}]}`, "when_given[0].rounds: must be a whole number of one or more, at most 1000"},
 		"rounds over 1000":         {`{"name":"March","when_given":[{"rounds":1001}]}`, "when_given[0].rounds: must be a whole number of one or more, at most 1000"},
 		"words with no text":       {`{"name":"March","when_given":[{"words":""}]}`, "when_given[0].words: must be non-empty text"},
-		"relocate with no place":   {`{"name":"March","when_given":["fade_out",{"relocate":"  "}]}`, "when_given[1].relocate: must be non-empty text"},
+		"relocate with a place":    {`{"name":"March","when_given":["fade_out",{"relocate":"region-cells"}]}`, "when_given[1].relocate: is written alone, with no value: - relocate"},
 		"an unknown kind":          {`{"name":"March","when_given":[{"teleport":2}]}`, "when_given[0].teleport: not something done when given"},
 		"changes and does nothing": {`{"name":"March"}`, "a status that changes nothing needs an end"},
 	} {
