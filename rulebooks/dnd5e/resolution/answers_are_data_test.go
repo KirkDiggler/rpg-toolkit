@@ -119,6 +119,16 @@ var allowedInterfaceFields = map[string]string{
 	"World.Reserve.Recipe.Bag":                                                             "mind/machine scalar: bool, int or string; world data, not a sheet",
 	"World.Reserve.Recipe.States.Transitions.When.Fact.Value":                              "mind/machine scalar: bool, int or string; world data, not a sheet",
 	"World.Reserve.Recipe.States.Transitions.Do.Set.Value":                                 "mind/machine scalar: bool, int or string; world data, not a sheet",
+	// A site's status grant (encounter.StatusGrant) carries what its giving
+	// fills the status's holes with: today place, the region a relocating
+	// status sets its holder down in. The encounter refuses a value JSON
+	// cannot write and carries it unread (C1).
+	"World.Members.Options.Grants.Consequence.ApplyStatus.With": "a site's status grant's With (encounter.StatusGrant): the holes its giving fills by name, today place, a region id; the encounter refuses a value JSON cannot write and carries it unread; world data, not a sheet",
+	"World.Members.Outcomes.ApplyStatus.With":                   "a site's status grant's With (encounter.StatusGrant): the holes its giving fills by name, today place, a region id; the encounter refuses a value JSON cannot write and carries it unread; world data, not a sheet",
+	"World.Members.RoleOutcomes.ApplyStatus.With":               "a site's status grant's With (encounter.StatusGrant): the holes its giving fills by name, today place, a region id; the encounter refuses a value JSON cannot write and carries it unread; world data, not a sheet",
+	"World.Reserve.Options.Grants.Consequence.ApplyStatus.With": "a site's status grant's With (encounter.StatusGrant): the holes its giving fills by name, today place, a region id; the encounter refuses a value JSON cannot write and carries it unread; world data, not a sheet",
+	"World.Reserve.Outcomes.ApplyStatus.With":                   "a site's status grant's With (encounter.StatusGrant): the holes its giving fills by name, today place, a region id; the encounter refuses a value JSON cannot write and carries it unread; world data, not a sheet",
+	"World.Reserve.RoleOutcomes.ApplyStatus.With":               "a site's status grant's With (encounter.StatusGrant): the holes its giving fills by name, today place, a region id; the encounter refuses a value JSON cannot write and carries it unread; world data, not a sheet",
 	// A description's status givings (actions.StatusGiving) carry the
 	// numbers and words the description knows, read back as JSON values.
 	"Actions.Attack.OnHitStatuses.With":                      "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
