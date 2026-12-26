@@ -362,6 +362,7 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	declared := intelRecords(s.Intel, concealments, add)
 	things := &heldThings{props: roomProps(gp), arrives: propsThatArrive(gp), by: map[string]string{}}
 	g.intelIDs, g.regionIDs = declared, regionIDsOf(s)
+	statePlaceRegions(s, g.regionIDs, add)
 	g.areaIDs = areaIDsIn(roomAreaWords(s.Areas))
 	items := customItemsDeclared(s.CustomItems, s.named, add)
 	for i, m := range g.members.all {

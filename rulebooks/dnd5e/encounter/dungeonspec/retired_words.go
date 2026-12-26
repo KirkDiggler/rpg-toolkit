@@ -74,7 +74,7 @@ func (*retiredSceneMove) UnmarshalYAML(node *yaml.Node) error {
 const statusesAreTheWorlds = "`statuses` is not a site's: a status's words live once, in the world's list. " +
 	"A site names a status by its id where it gives, holds or reads it (`apply_status: { status: <id>, to }`, " +
 	"a thing's `give: { status: <id> }`, a game's `give`, an area's `holds`, `status: <id>` in a `when`), " +
-	"and what a giving fills in goes on the giving as `with:`, such as a relocating status's `with: { place: <region> }`"
+	"and the region a relocating status sets its holder down in goes on the giving as `place: <region>`"
 
 // retiredStatuses is the root's retired `statuses:` ([statusesAreTheWorlds]).
 type retiredStatuses struct{}

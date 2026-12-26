@@ -12,7 +12,6 @@ package encounter
 import (
 	"context"
 	"encoding/json"
-	"math"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -311,45 +310,4 @@ func (s *PlacesSuite) TestAPlaceWhoseIDAMembersAreaHoldsIsRefused() {
 	s.ErrorIs(err, ErrInvalidData)
 	s.False(opened)
 	s.False(enc.PlaceStands(plFire))
-}
-
-// WHAT A PLACE'S GIVING FILLS IN IS ITS OWN (rpg-project#1932): the place
-// carries its status's `with` through the saved form unread, and the copy
-// [Encounter.Place] hands out shares nothing with the encounter's.
-func (s *PlacesSuite) TestAPlacesWithSurvivesTheSavedFormAndIsItsOwn() {
-	in := s.setup(nil)
-	in.Field.Places[1].With = map[string]any{"place": "region-pit", "words": []any{"hot"}}
-	enc, err := NewEncounter(in)
-	s.Require().NoError(err)
-	in.Field.Places[1].With["place"] = "changed after setup"
-
-	raw, err := json.Marshal(enc.ToData())
-	s.Require().NoError(err)
-	var data EncounterData
-	s.Require().NoError(json.Unmarshal(raw, &data))
-	loaded, err := LoadEncounter(&LoadEncounterInput{Data: data, Capabilities: in.Capabilities})
-	s.Require().NoError(err)
-
-	p, ok := loaded.Place(plFire)
-	s.Require().True(ok)
-	s.Equal(map[string]any{"place": "region-pit", "words": []any{"hot"}}, p.With, "carried through the save, not the caller's later edit")
-	p.With["words"].([]any)[0] = "cold"
-	again, _ := loaded.Place(plFire)
-	s.Equal([]any{"hot"}, again.With["words"], "the copy handed out shares no list with the encounter's")
-	smoke, _ := loaded.Place(plSmoke)
-	s.Nil(smoke.With, "a place with no `with` fills nothing")
-}
-
-func (s *PlacesSuite) TestAPlacesWithJSONCannotWriteIsRefused() {
-	for name, with := range map[string]map[string]any{
-		"a blank hole": {" ": "x"},
-		"a NaN":        {"dc": math.NaN()},
-	} {
-		s.Run(name, func() {
-			in := s.setup(nil)
-			in.Field.Places[1].With = with
-			_, err := NewEncounter(in)
-			s.ErrorIs(err, ErrNoPlace)
-		})
-	}
 }

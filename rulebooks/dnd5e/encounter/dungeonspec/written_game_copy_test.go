@@ -143,7 +143,8 @@ func TestWrittenGame_TwoTablesOfOneGameNameTheOneStatusItGives(t *testing.T) {
 	for _, table := range compiled.GameTables {
 		require.Equal(t, &dungeonspec.CompiledGive{Status: "tipsy"}, table.Game.Written.On[0].Give, "the id, and nothing of the status")
 	}
-	require.Equal(t, []dungeonspec.NamedStatus{{ID: "tipsy", At: []string{"games.drinking-contest.on[0].give.status"}}}, compiled.Statuses,
+	require.Equal(t, []dungeonspec.NamedStatus{{ID: "tipsy", At: []string{"games.drinking-contest.on[0].give.status"},
+		Givings: []dungeonspec.StatusGiving{{At: "games.drinking-contest.on[0].give.status"}}}}, compiled.Statuses,
 		"one named status, at the game that gives it")
 }
 

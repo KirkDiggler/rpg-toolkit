@@ -934,33 +934,33 @@ func sameNote(a, b GiveSpec) bool {
 // path: the short form refused with what to write; `status` an id, recorded
 // as named (whether the world has it is the host's to check); `to` a
 // who-word of `apply_status.to`, and on a thing's line only `speaker` — a
-// thing has nobody spoken to, so nobody it could see; `with` what JSON can
-// write; and no other key.
+// thing has nobody spoken to, so nobody it could see; `place` a region of
+// this site ([placeDefects]); and no other key.
 func (g *grammar) applyStatus(at string, a ApplyStatusSpec, isProp bool) {
 	if a.short != "" {
 		g.fail(at, "apply_status names who receives it: write apply_status: { status: %s, to: speaker }", a.short)
 		return
 	}
 	for _, key := range a.others {
-		g.fail(at+"."+key, "apply_status takes `status`, `to`, `until` and `with`, not `%s`", key)
+		g.fail(at+"."+key, "apply_status takes `status`, `to`, `until` and `place`, not `%s`", key)
 	}
 	if a.Until != nil {
 		g.until(at+".until", a.Until)
 	}
-	withDefects(at+".with", a.With, g.add)
 	for _, key := range a.notWords {
 		g.fail(at+"."+key, "apply_status's `%s` is one word, not a list or a mapping", key)
 	}
 	if len(a.notWords) > 0 {
 		return
 	}
+	placeDefects(at+".place", a, g.regionIDs, g.add)
 	switch {
 	case a.Status == "":
 		g.fail(at+".status", "apply_status names the status given: write `status: <id>`, the id of a status of the world's list or the rulebook's")
 	case g.named == nil:
 		g.fail(at+".status", "%q: %s", a.Status, noStatusesHere)
 	default:
-		g.named.name(at+".status", a.Status)
+		g.named.give(at+".status", a.Status, a.Place)
 	}
 	words := encounter.WhoWordsIn(encounter.WhoInApplyStatusTo)
 	if _, ok := encounter.WhoWordAt(encounter.WhoInApplyStatusTo, a.To); !ok {

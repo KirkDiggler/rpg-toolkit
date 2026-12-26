@@ -99,6 +99,17 @@ func namedAt(c dungeonspec.Compiled, id string) []string {
 	return nil
 }
 
+// givingsOf is every giving of a status the compiled site names; nil when
+// it names none or only reads it.
+func givingsOf(c dungeonspec.Compiled, id string) []dungeonspec.StatusGiving {
+	for _, n := range c.Statuses {
+		if n.ID == id {
+			return n.Givings
+		}
+	}
+	return nil
+}
+
 // giveOf is the first `lets` entry's `give` of a compiled item block, each
 // word as the bytes it was written in.
 func giveOf(t *testing.T, block json.RawMessage) map[string]json.RawMessage {
@@ -120,6 +131,8 @@ func TestAThingNamesAStatus_TheThingNamesTheStatusTheLineGives(t *testing.T) {
 	compiled := loadNamesStatus(t, namesStatusSource(t))
 	require.Equal(t, []string{tonicAt + ".status", "room.room.monsterBindings.goblin-2.options[0].success[0].apply_status.status"},
 		namedAt(compiled, "bulls-strength"), "the site names the status at the thing and at the line, and nowhere else")
+	require.Equal(t, []dungeonspec.StatusGiving{{At: tonicAt + ".status"}, {At: "room.room.monsterBindings.goblin-2.options[0].success[0].apply_status.status"}},
+		givingsOf(compiled, "bulls-strength"), "both give it, and neither names a place")
 
 	blocks := tonicBlocks(t, compiled)
 	give := giveOf(t, blocks["equipment of goblin-1"])

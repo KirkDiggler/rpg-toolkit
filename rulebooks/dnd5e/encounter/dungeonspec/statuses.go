@@ -6,6 +6,8 @@ package dungeonspec
 import (
 	"fmt"
 	"math"
+	"sort"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
@@ -34,11 +36,15 @@ import (
 // and the host's check refuses it at its path.
 //
 // A GIVING SUPPLIES WHAT IS THE GIVING'S. A status's words are the world's,
-// so they cannot name anything of one site; what a giving fills in (a
-// relocating status's `place`, Command's word) is written on the giving as `with`
-// ([encounter.StatusGrant.With]), carried unread, and checked by the host
-// with the status. A thing's `give` carries its `with`, like every other
-// word of it, in the item's own block, which the rules read.
+// so they cannot name anything of one site. A relocating status sets its
+// holder down at the place its giving names: a line's or a state's
+// `apply_status` writes `place: <region>`, which this package checks is a
+// region of the site and the encounter carries as the giving's `with`
+// ({place: <region>}, [encounter.StatusGrant.With]) unread. Whether a status
+// NEEDS a place is the status's words, so a giving of a relocating status
+// with no place is refused by the host's check and by the rules, not here.
+// A written game's give takes no `place` (a game's place is its own word),
+// and a thing's `give` is the item's words, which the rules read.
 
 // NamedStatus is one status id a site names, with every path it is named at,
 // sorted: what a host checks against the world's list before a launch.
@@ -46,47 +52,100 @@ type NamedStatus struct {
 	// ID is the status's id, as the site writes it: the world's or the
 	// rulebook's, which the host tells apart.
 	ID string `json:"id"`
-	// At is every path the site names it at, sorted.
+	// At is every path the site names it at, sorted: givings and reads.
 	At []string `json:"at"`
+	// Givings is every path of At that GIVES the status, sorted, each with
+	// the place it names (rpg-project#1932): a line's or a state's
+	// `apply_status`, a thing's `give`, a written game's `give`, an area's
+	// `holds`. A host refuses, at a giving's own path, one with no place of
+	// a status whose words relocate its holder. Nil when the site only
+	// reads the status.
+	Givings []StatusGiving `json:"givings,omitempty"`
 }
 
-// statusNamer gathers the statuses a site names, each path once.
-type statusNamer map[string]map[string]bool
+// StatusGiving is one place a site gives a status ([NamedStatus].Givings):
+// its path, as in [NamedStatus].At, and the region its giving names for the
+// status to set its holder down in. Place is empty when the giving names
+// none; only a line's or a state's `apply_status` can name one.
+type StatusGiving struct {
+	// At is the giving's path, one of [NamedStatus].At.
+	At string `json:"at"`
+	// Place is the region the giving's `place` names; empty for none.
+	Place string `json:"place,omitempty"`
+}
 
-// name records that the site names id at at. A blank id is the judge's to
-// refuse and is not recorded.
-func (n statusNamer) name(at, id string) {
-	if n == nil || id == "" {
+// naming is one status a judge reads a site naming: its path and id, and
+// whether that path gives it and with which place.
+type naming struct {
+	at, id string
+	giving bool
+	place  string
+}
+
+// statusNamer gathers the statuses a site names, each path once, and which
+// of those paths give it.
+type statusNamer struct {
+	at      map[string]map[string]bool
+	givings map[string]map[string]string
+}
+
+// newStatusNamer is an empty [statusNamer].
+func newStatusNamer() *statusNamer {
+	return &statusNamer{at: map[string]map[string]bool{}, givings: map[string]map[string]string{}}
+}
+
+// record records one naming. A blank id is the judge's to refuse and is
+// not recorded.
+func (n *statusNamer) record(m naming) {
+	if m.id == "" {
 		return
 	}
-	if n[id] == nil {
-		n[id] = map[string]bool{}
+	if n.at[m.id] == nil {
+		n.at[m.id] = map[string]bool{}
 	}
-	n[id][at] = true
+	n.at[m.id][m.at] = true
+	if !m.giving {
+		return
+	}
+	if n.givings[m.id] == nil {
+		n.givings[m.id] = map[string]string{}
+	}
+	n.givings[m.id][m.at] = m.place
 }
 
-// named is the gathered statuses, in id order, each with its paths sorted;
-// nil for none.
-func (n statusNamer) named() []NamedStatus {
-	if len(n) == 0 {
+// named is the gathered statuses, in id order, each with its paths and its
+// givings sorted; nil for none.
+func (n *statusNamer) named() []NamedStatus {
+	if len(n.at) == 0 {
 		return nil
 	}
-	out := make([]NamedStatus, 0, len(n))
-	for _, id := range sortedKeys(n) {
-		at := sortedKeys(n[id])
-		out = append(out, NamedStatus{ID: id, At: at})
+	out := make([]NamedStatus, 0, len(n.at))
+	for _, id := range sortedKeys(n.at) {
+		ns := NamedStatus{ID: id, At: sortedKeys(n.at[id])}
+		for _, at := range sortedKeys(n.givings[id]) {
+			ns.Givings = append(ns.Givings, StatusGiving{At: at, Place: n.givings[id][at]})
+		}
+		out = append(out, ns)
 	}
 	return out
 }
 
 // nameSink is where a judge records a status it reads a site naming
-// ([statusNamer.name]); nil records nothing.
-type nameSink func(at, id string)
+// ([statusNamer.record]); nil records nothing.
+type nameSink func(naming)
 
-// name records id at at, when the sink is set.
+// name records that the site reads id at at, when the sink is set.
 func (n nameSink) name(at, id string) {
 	if n != nil {
-		n(at, id)
+		n(naming{at: at, id: id})
+	}
+}
+
+// give records that the site gives id at at, naming place (empty for
+// none), when the sink is set.
+func (n nameSink) give(at, id, place string) {
+	if n != nil {
+		n(naming{at: at, id: id, giving: true, place: place})
 	}
 }
 
@@ -94,38 +153,101 @@ func (n nameSink) name(at, id string) {
 // id, who receives it, for how long, and what the giving fills in. It
 // carries nothing of the status: its words are the world's.
 func statusGrantOf(a ApplyStatusSpec) *encounter.StatusGrant {
-	grant := &encounter.StatusGrant{ID: a.Status, To: a.To, With: plainWith(a.With)}
+	grant := &encounter.StatusGrant{ID: a.Status, To: a.To, With: placeWith(a.Place)}
 	if a.Until != nil {
 		grant.Until = &encounter.StatusUntil{Rounds: a.Until.Rounds}
 	}
 	return grant
 }
 
-// withDefects judges a giving's `with`, at its path: every name not blank
-// and every value one JSON can write ([encounter.StatusWithRefusal], the
-// encounter's own judge, so an author and a host read one sentence).
-func withDefects(at string, with map[string]any, add errSink) {
-	if with == nil {
-		return
+// placeHole is the hole of a status a giving's `place` fills: word for word
+// the rules' own name for it (the root's status.PlaceHole), which this module
+// may not import (C1).
+const placeHole = "place"
+
+// placeWith is a giving's `place` as the encounter carries it: the giving's
+// `with`, {place: <region>}; nil when the giving names no place.
+func placeWith(place string) map[string]any {
+	if place == "" {
+		return nil
 	}
-	if where, value, bad := unwritable(with, ""); bad {
-		add(at+"."+where, fmt.Sprintf("the value %s cannot be written: `with` holds only text, whole numbers, yes/no, "+
-			"and lists and maps of those", value))
-		return
-	}
-	if why := encounter.StatusWithRefusal(with); why != "" {
-		add(at, why)
+	return map[string]any{placeHole: place}
+}
+
+// placeDefects judges a giving's `place`, at its path: written, it names a
+// region of this site, and a region that is not one is refused naming the
+// site's nearest regions. regions nil judges no region (a dialect that has
+// none refuses the giving itself).
+func placeDefects(at string, a ApplyStatusSpec, regions map[string]bool, add errSink) {
+	switch {
+	case a.blankPlace:
+		add(at, "a giving's `place` names the region its holder is set down in: write place: <region>, a region of this site")
+	case a.Place == "" || regions == nil || regions[a.Place]:
+	default:
+		add(at, fmt.Sprintf("%q is not a region of this site%s", a.Place, nearestRegions(regions, a.Place)))
 	}
 }
 
-// plainWith is a `with` as the encounter carries it: a copy whose maps are
-// plain maps, sharing nothing with the spec; nil stays nil.
-func plainWith(with map[string]any) map[string]any {
-	if with == nil {
-		return nil
+// nearestRegions is what a refusal of a region adds: the site's regions
+// nearest to id by edit distance, at most three, or every region when none
+// is near; empty for a site with none.
+func nearestRegions(regions map[string]bool, id string) string {
+	type near struct {
+		id string
+		d  int
 	}
-	out, _ := plainValue(with).(map[string]any)
-	return out
+	found := make([]near, 0, len(regions))
+	for r := range regions {
+		found = append(found, near{r, editDistance(id, r)})
+	}
+	if len(found) == 0 {
+		return ""
+	}
+	sort.Slice(found, func(i, j int) bool {
+		if found[i].d != found[j].d {
+			return found[i].d < found[j].d
+		}
+		return found[i].id < found[j].id
+	})
+	close := found[:0:0]
+	for _, f := range found {
+		if f.d <= 3 {
+			close = append(close, f)
+		}
+	}
+	lead := "the nearest regions are "
+	if len(close) == 0 {
+		close, lead = found, "its regions are "
+	} else if len(close) > 3 {
+		close = close[:3]
+	}
+	ids := make([]string, len(close))
+	for i, f := range close {
+		ids[i] = f.id
+	}
+	return ": " + lead + strings.Join(ids, ", ")
+}
+
+// editDistance is the Levenshtein distance between a and b.
+func editDistance(a, b string) int {
+	ra, rb := []rune(a), []rune(b)
+	prev := make([]int, len(rb)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(ra); i++ {
+		cur := make([]int, len(rb)+1)
+		cur[0] = i
+		for j := 1; j <= len(rb); j++ {
+			cost := 1
+			if ra[i-1] == rb[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev = cur
+	}
+	return prev[len(rb)]
 }
 
 // RulebookStatusNames is the rulebook's statuses, each id and the name

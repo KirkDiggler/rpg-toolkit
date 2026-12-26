@@ -122,12 +122,12 @@ area's `holds`), or where it reads it (`status: <id>` in a `when`,
 `status:<id>` in a guard, a step `on: status_given:<id>`). A root `statuses:`
 is refused by name.
 
-What a giving fills in of the status's holes goes on the giving as `with:`,
-for example `with: { place: region-cells }` for a status that relocates its
-holder (`place` is the rules' own hole name); it rides onto the grant
-([`StatusGrant.With`](status_grant.go), [`PlaceInput.With`](places.go)) unread.
-The compiler judges only that a `with` is what JSON can write: which value is
-a region of the site, and whether the status needs it, is the host's check.
+A relocating status sets its holder down at the place its giving names: a
+line's or a state's `apply_status` writes `place: <region>`, a region of the
+site, which the compiler checks. It rides onto the grant as its `with`,
+`{place: <region>}` ([`StatusGrant.With`](status_grant.go)), unread. Whether a
+status needs a place is the status's words: a giving of a relocating status
+with no place is refused by the host's check and by the rules.
 [`dungeonspec`](dungeonspec/statuses.go) names each status the site uses with
 its paths (`Compiled.Statuses`); the host checks each against the world's
 list before the site is launched.

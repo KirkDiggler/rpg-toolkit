@@ -1364,7 +1364,8 @@ type OutcomeSpec struct {
 // THE SHORT FORM IS REFUSED, NOT DEFAULTED: `apply_status: <id>` says
 // nothing about who receives it, so it decodes (into short) only for the
 // grammar to refuse at the author's path, saying what to write. Any key but
-// `status`, `to`, `until` and `with` decodes into others, refused the same way.
+// `status`, `to`, `until` and `place` decodes into others, refused the same
+// way.
 type ApplyStatusSpec struct {
 	// Status is the id of the status given: the world's or the rulebook's,
 	// which the host checks (statuses.go).
@@ -1378,23 +1379,24 @@ type ApplyStatusSpec struct {
 	// time of its own.
 	Until *StatusUntilSpec `yaml:"until,omitempty"`
 
-	// With is what this giving fills the status's holes with, by name
-	// without the "$" (rpg-project#1932): `with: { place: region-cells }`
-	// for a status that relocates its holder: `place` is the rules' own
-	// hole name. Written here because the status's words are the world's
-	// and cannot name this site's regions. Which value is a region, and
-	// whether the status needs it, is the host's check against the world's
-	// words; this package judges only what JSON can write. Nil fills
-	// nothing ([encounter.StatusGrant.With]).
-	With map[string]any `yaml:"with,omitempty"`
+	// Place is the region of this site a relocating status sets its holder
+	// down in (rpg-project#1932): `place: region-cells`. Written on the
+	// giving because the status's words are the world's and cannot name
+	// this site's regions; checked to be a region here, and carried as the
+	// grant's `with` ({place: <region>}, [encounter.StatusGrant.With]).
+	// Empty names no place. Whether the status needs one is the rules'.
+	Place string `yaml:"place,omitempty"`
 
 	// short is the bare id the refused short form wrote; empty otherwise.
 	short string
 	// others is every key written beside `status` and `to`, refused.
 	others []string
-	// notWords is every one of `status` and `to` written as something other
-	// than one word (a list, a mapping), refused.
+	// notWords is every one of `status`, `to` and `place` written as
+	// something other than one word (a list, a mapping), refused.
 	notWords []string
+	// blankPlace is a `place` written with no region (`place: ~`,
+	// `place: ""`), refused.
+	blankPlace bool
 }
 
 // UnmarshalYAML reads `apply_status:` as a mapping of `status` and `to`,
@@ -1422,7 +1424,7 @@ func (a *ApplyStatusSpec) UnmarshalYAML(value *yaml.Node) error {
 			return err
 		}
 		switch k.Value {
-		case "status", "to":
+		case "status", "to", "place":
 			word := ""
 			switch {
 			case v.Kind != yaml.ScalarNode:
@@ -1430,17 +1432,15 @@ func (a *ApplyStatusSpec) UnmarshalYAML(value *yaml.Node) error {
 			case v.Tag != "!!null":
 				word = v.Value
 			}
-			if k.Value == "status" {
+			switch k.Value {
+			case "status":
 				a.Status = word
-			} else {
+			case "to":
 				a.To = word
+			default:
+				a.Place = word
+				a.blankPlace = v.Kind == yaml.ScalarNode && strings.TrimSpace(word) == ""
 			}
-		case "with":
-			with := map[string]any{}
-			if err := v.Decode(&with); err != nil {
-				return fmt.Errorf("line %d: apply_status's `with` is a mapping of a status's holes to what fills them: write with: { place: <id> }", v.Line)
-			}
-			a.With = with
 		case "until":
 			a.Until = &StatusUntilSpec{}
 			// Decoded by hand: a null `until` would never reach the

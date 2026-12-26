@@ -52,6 +52,23 @@ const welcome = `  welcome:
             apply_status: { status: welcomed, to: speaker }
 `
 
+// TestALinesPlaceIsJudgedAtItsOwnPath (rpg-project#1932): a line written
+// once in a conversation names its status's place where the author wrote
+// it; a region of the site rides onto the copy's grant, and one that is not
+// is refused at the conversation's path, not the option it is copied into.
+func (s *ConversationsSuite) TestALinesPlaceIsJudgedAtItsOwnPath() {
+	placed := func(region string) string {
+		return s.hailWith(strings.Replace(welcome, "to: speaker }", "to: speaker, place: "+region+" }", 1), "          - use: welcome\n")
+	}
+	got, err := dungeonspec.Load([]byte(placed("region-hall")))
+	s.Require().NoError(err)
+	s.Require().NotEmpty(got.Monsters)
+	s.Equal(map[string]any{"place": "region-hall"}, got.Monsters[0].Options[0].Grants[0].Consequence.ApplyStatus.With)
+
+	requireExactDefect(s.T(), refusals(s.T(), placed("region-hal")), "conversations.welcome.lines[0].success[0].apply_status.place",
+		`"region-hal" is not a region of this site: the nearest regions are region-hall`)
+}
+
 // TestALineGivingAStatusCompilesAsItsCopy: a used line carries every row
 // kind an option carries, apply_status included.
 func (s *ConversationsSuite) TestALineGivingAStatusCompilesAsItsCopy() {
@@ -63,8 +80,10 @@ func (s *ConversationsSuite) TestALineGivingAStatusCompilesAsItsCopy() {
 	s.Require().NoError(err)
 	// The status is named where the author wrote it: on the conversation's
 	// line, not on the option the line was copied into.
-	s.Equal([]dungeonspec.NamedStatus{{ID: "welcomed", At: []string{"conversations.welcome.lines[0].success[0].apply_status.status"}}}, got.Statuses)
-	s.Equal([]dungeonspec.NamedStatus{{ID: "welcomed", At: []string{"room.room.monsterBindings.porter.options[0].success[0].apply_status.status"}}}, want.Statuses)
+	s.Equal([]dungeonspec.NamedStatus{{ID: "welcomed", At: []string{"conversations.welcome.lines[0].success[0].apply_status.status"},
+		Givings: []dungeonspec.StatusGiving{{At: "conversations.welcome.lines[0].success[0].apply_status.status"}}}}, got.Statuses)
+	s.Equal([]dungeonspec.NamedStatus{{ID: "welcomed", At: []string{"room.room.monsterBindings.porter.options[0].success[0].apply_status.status"},
+		Givings: []dungeonspec.StatusGiving{{At: "room.room.monsterBindings.porter.options[0].success[0].apply_status.status"}}}}, want.Statuses)
 	want.Statuses = got.Statuses
 	s.Equal(want, got)
 	s.Require().NotEmpty(got.Monsters)

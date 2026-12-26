@@ -763,15 +763,16 @@ func validateSingleRoom(s *SingleRoomSpec) (roomRead, []FieldError) {
 	hold := func(p, m string) { held = append(held, FieldError{Path: p, Message: m}) }
 	// EVERY STATUS THE SITE NAMES, gathered as the judges read it and said
 	// at the author's path as a refusal is (statuses.go).
-	var naming [][2]string
-	s.named = func(at, id string) { naming = append(naming, [2]string{at, id}) }
+	var namings []naming
+	s.named = func(n naming) { namings = append(namings, n) }
 	resolveBundles(s, hold)
 	siteGrammar(s, hold)
 	s.named = nil
 	rw.say(add, held)
-	named := statusNamer{}
-	for _, n := range naming {
-		named.name(rw.authored(n[0]), n[1])
+	named := newStatusNamer()
+	for _, n := range namings {
+		n.at = rw.authored(n.at)
+		named.record(n)
 	}
 	read.Statuses = named.named()
 

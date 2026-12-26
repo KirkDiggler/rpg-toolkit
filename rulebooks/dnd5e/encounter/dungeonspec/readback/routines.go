@@ -323,7 +323,7 @@ func (b *builder) stateStatusStatement(def, state string, i int, a dungeonspec.A
 		foldedFor = fmt.Sprintf(" for %d %s", a.Until.Rounds, unit)
 	}
 	sentence := fmt.Sprintf("Entering %s, %s is given the status %s%s%s. The rules apply it to them; a second giving does "+
-		"what the status's `again` says.", quote(state), whom, b.statusWords(a.Status), withWords(a.With), until)
+		"what the status's `again` says.", quote(state), whom, b.statusWords(a.Status), placeWords(a.Place), until)
 	return b.fstmt(KindRoutineOutcome, about, fmt.Sprintf("behaviorDefinitions.%s.outcomes.%s[%d]", def, state, i), sentence,
 		foldInfo{state: state, text: "gives " + whom + " the status " + name + foldedFor, site: "the routine " + quote(def)},
 		Connection{Kind: ConnStatus, ID: a.Status, Role: RoleGives},

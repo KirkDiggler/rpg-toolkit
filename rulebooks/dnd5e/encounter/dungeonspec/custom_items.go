@@ -237,7 +237,7 @@ func thingsNameStatuses(at, id string, lets []any, named nameSink, add errSink) 
 			add(where+"."+giveStatus, fmt.Sprintf("the item %q gives a status in lets[%d] and does not write its id as text: "+
 				"write give: { status: <id> }, the id of a status of the world's list or the rulebook's", id, i))
 		default:
-			named.name(where+"."+giveStatus, name)
+			named.give(where+"."+giveStatus, name, "")
 		}
 		if until, written := give[giveUntil]; written {
 			untilDefects(where+"."+giveUntil, statusUntilOf(until), add)
