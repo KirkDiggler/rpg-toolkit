@@ -13,12 +13,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // HitPointView is the immutable projection of the character's hit points.
@@ -51,26 +50,6 @@ type FeatureView struct {
 	ResourceKey *coreResources.ResourceKey
 }
 
-// ConditionView is the immutable projection of one active condition: its
-// canonical ref, never-empty display name, optional detail, and an optional
-// source member. The source member is nil for self-owned class conditions
-// (fighting styles, Unarmored Defense, Martial Arts, Sneak Attack) and is
-// populated when a condition names an external party member as its source.
-type ConditionView struct {
-	// Ref is the condition's canonical ref.
-	Ref core.Ref
-
-	// Name is the condition's display name. Never empty.
-	Name string
-
-	// Detail is optional, server/toolkit-composed display text. May be empty.
-	Detail string
-
-	// SourceMember is the optional party-member ID a condition names as its
-	// source. Nil for self-owned class conditions.
-	SourceMember *string
-}
-
 // ResourceView is the immutable projection of one owned resource: its stable
 // key, rulebook-owned display name, and current/maximum counts.
 type ResourceView struct {
@@ -89,7 +68,7 @@ type ResourceView struct {
 }
 
 // StatusView is the immutable, no-magic projection of a character's status:
-// level, hit points, base speed, features, conditions, and resources. It is
+// level, hit points, base speed, features, and resources. It is
 // built from the live sheet and feature Status reports — never from
 // persistence JSON — and excludes legacy class resources by construction. Its
 // resource catalog is closed to the current six builds: Barbarian
@@ -116,9 +95,6 @@ type StatusView struct {
 	// Features is the character's features, sorted by Ref.String().
 	Features []FeatureView
 
-	// Conditions is the character's active conditions, sorted by Ref.String().
-	Conditions []ConditionView
-
 	// Resources is the character's owned resources (owner-owned plus
 	// feature-private), sorted by key.
 	Resources []ResourceView
@@ -138,19 +114,14 @@ type StatusViewOutput struct {
 }
 
 // StatusView projects the character's immutable, no-magic status: level, hit
-// points, base speed, features, conditions, and resources. It reads the live
-// sheet and each feature's non-mutating Status surface — never persistence
-// JSON — and never publishes. Every validation failure (unknown condition ref,
-// malformed feature status, unknown/cross-class resource key, provider name
+// points, base speed, features, and resources. It reads the live sheet and
+// each feature's non-mutating Status surface — never persistence JSON — and
+// never publishes. Its statuses are read elsewhere ([status.Rows]). Every
+// validation failure (malformed feature status, unknown/cross-class resource key, provider name
 // mismatch, conflicting duplicate resource, negative or over-maximum count)
 // returns an error with no partial output.
 func (c *Character) StatusView(_ *StatusViewInput) (*StatusViewOutput, error) {
 	featureViews, featureReports, err := c.projectFeatures()
-	if err != nil {
-		return nil, err
-	}
-
-	conditionViews, err := c.projectConditions()
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +153,6 @@ func (c *Character) StatusView(_ *StatusViewInput) (*StatusViewOutput, error) {
 		DeathSaves:    participation.DeathSaves,
 		BaseSpeedFeet: c.GetSpeed(),
 		Features:      featureViews,
-		Conditions:    conditionViews,
 		Resources:     resourceViews,
 	}
 	return &StatusViewOutput{View: view}, nil
@@ -250,54 +220,6 @@ func (c *Character) projectFeatures() ([]FeatureView, []resourceReport, error) {
 	return views, reports, nil
 }
 
-// projectConditions builds the sorted ConditionView slice from each active
-// condition's ref, looked up in the conditions registry. An unknown
-// ref fails the whole projection with no partial output.
-//
-// One application, one row: a sheet holding both the coordinator and a
-// benefit of the same application shows only the coordinator's row, unless the
-// coordinator concentrates — "Concentrating on X" and the benefit of X are two
-// different things to read. See [heldWholeApplications].
-func (c *Character) projectConditions() ([]ConditionView, error) {
-	whole, err := heldWholeApplications(c.conditions)
-	if err != nil {
-		return nil, err
-	}
-	marks := markApplications(c.conditions)
-	views := make([]ConditionView, 0, len(c.conditions))
-	for _, cond := range c.conditions {
-		if linked, ok := cond.(*conditions.LinkedCondition); ok {
-			info := linked.LinkedApplicationInfo()
-			if info.Role != conditions.LinkedCoordinator && whole[info.ID] {
-				continue
-			}
-		}
-		ref := cond.Ref()
-		if ref == nil {
-			return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "condition reported a nil ref")
-		}
-		description, err := conditions.DescribeCondition(&conditions.DescribeConditionInput{Condition: cond})
-		if err != nil {
-			return nil, rpgerr.Wrap(err, "condition status description")
-		}
-		display := description.Display
-		if linked, ok := cond.(*conditions.LinkedCondition); ok && marks[linked.LinkedApplicationInfo().ID] {
-			display.Detail = conditions.MarkDetail
-		}
-		views = append(views, ConditionView{
-			Ref:          *ref,
-			Name:         display.Name,
-			Detail:       display.Detail,
-			SourceMember: conditionSourceMember(cond),
-		})
-	}
-
-	sort.Slice(views, func(i, j int) bool {
-		return views[i].Ref.String() < views[j].Ref.String()
-	})
-	return views, nil
-}
-
 // ownerResourceReports collects the character's owner-owned resource rows
 // (every entry in c.resources, including standalone Hit Dice and the typed
 // level-1 spell-slot pool) as reports ready for merging. Legacy class resources
@@ -308,7 +230,7 @@ func (c *Character) ownerResourceReports() ([]resourceReport, error) {
 	}
 	rows := make([]resourceReport, 0, len(c.resources))
 	for key, r := range c.resources {
-		if !ownerResourceAllowedForCharacter(c.classID, c.subclassID, key) {
+		if !ownerResourceAllowed(c.classID, key) {
 			return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument,
 				"resource %s is not in the %s status-view owner catalog", key, c.classID)
 		}
@@ -444,16 +366,6 @@ func ownerResourceAllowed(class classes.Class, key coreResources.ResourceKey) bo
 	}
 }
 
-func ownerResourceAllowedForCharacter(class classes.Class, subclass classes.Subclass, key coreResources.ResourceKey) bool {
-	if key == resources.WardingFlare {
-		return class == classes.Cleric && subclass == classes.LightDomain
-	}
-	if key == resources.WrathOfTheStorm {
-		return class == classes.Cleric && subclass == classes.TempestDomain
-	}
-	return ownerResourceAllowed(class, key)
-}
-
 func validateFeatureResource(
 	class classes.Class, ref core.Ref, status *features.ResourceStatus,
 ) error {
@@ -524,85 +436,6 @@ func featureID(f features.Feature) string {
 	return "<unknown>"
 }
 
-// markApplications names the applications this sheet holds as a mark
-// (rpg-project#1653): one whose recipient on this sheet carries no part and
-// whose every recipient here carries none. A status with changes has a
-// recipient with parts, so it is never one.
-func markApplications(held []dnd5eEvents.ConditionBehavior) map[string]bool {
-	empty, carrying := map[string]bool{}, map[string]bool{}
-	for _, cond := range held {
-		linked, ok := cond.(*conditions.LinkedCondition)
-		if !ok {
-			continue
-		}
-		info := linked.LinkedApplicationInfo()
-		if info.Role == conditions.LinkedCoordinator {
-			continue
-		}
-		if linked.CarriesParts() {
-			carrying[info.ID] = true
-		} else {
-			empty[info.ID] = true
-		}
-	}
-	marks := map[string]bool{}
-	for id := range empty {
-		if !carrying[id] {
-			marks[id] = true
-		}
-	}
-
-	return marks
-}
-
-// heldWholeApplications names the applications whose non-concentrating coordinator this sheet holds.
-func heldWholeApplications(held []dnd5eEvents.ConditionBehavior) (map[string]bool, error) {
-	whole := map[string]bool{}
-	for _, cond := range held {
-		linked, ok := cond.(*conditions.LinkedCondition)
-		if !ok {
-			continue
-		}
-		info := linked.LinkedApplicationInfo()
-		if info.Role != conditions.LinkedCoordinator {
-			continue
-		}
-		maintenance, err := linked.MaintenanceInfo()
-		if err != nil {
-			return nil, rpgerr.Wrap(err, "condition status maintenance")
-		}
-		if maintenance.Concentration == nil {
-			whole[info.ID] = true
-		}
-	}
-	return whole, nil
-}
-
-// conditionSourceMember returns a detached source identity for source-qualified
-// conditions. Unqualified conditions have no source. Hosts must apply their
-// observability policy before exposing member identities to players.
-func conditionSourceMember(condition dnd5eEvents.ConditionBehavior) *string {
-	// Linked addresses carry invocation/replacement identity, not provenance.
-	// Ask the linked metadata protocol for its immutable source instead. Other
-	// current payloads retain their existing declared member-source convention.
-	if linked, ok := condition.(interface {
-		dnd5eEvents.ConditionOriginProvider
-		LinkedApplicationInfo() conditions.LinkedApplicationInfo
-	}); ok {
-		source := linked.ConditionOrigin().EntityID
-		if source != "" {
-			return &source
-		}
-		return nil
-	}
-	if addressed, ok := condition.(dnd5eEvents.ConditionAddressProvider); ok {
-		if source := addressed.ConditionAddress().SourceID; source != "" {
-			return &source
-		}
-	}
-	return nil
-}
-
 // wornItemResources is one row for each pool of each item whose abilities are
 // in play (worn, or used from the pack), in item id then
 // pool order. The name is the ability the pool pays for and then the item when
@@ -616,7 +449,7 @@ func (c *Character) wornItemResources() []ResourceView {
 		for _, pool := range slices.Sorted(maps.Keys(item.Description.Pools)) {
 			out = append(out, ResourceView{
 				Key:     ItemPoolKey(item.ID, pool),
-				Name:    itemPoolName(item, pool),
+				Name:    itemPoolName(item, pool, c.gameOfStatuses()),
 				Current: item.Left[pool],
 				Maximum: item.Description.Pools[pool].Maximum,
 			})
@@ -626,7 +459,7 @@ func (c *Character) wornItemResources() []ResourceView {
 }
 
 // itemPoolName names a pool by what it pays for when that is one grant.
-func itemPoolName(item magicitems.Data, pool string) string {
+func itemPoolName(item magicitems.Data, pool string, statuses *status.Game) string {
 	var paid []string
 	for name, grant := range item.Description.Grants {
 		if grant.Pool == pool {
@@ -636,7 +469,7 @@ func itemPoolName(item magicitems.Data, pool string) string {
 	if len(paid) != 1 {
 		return item.Description.Name
 	}
-	definition, err := itemDefinition(item, paid[0])
+	definition, err := itemDefinition(item, paid[0], statuses)
 	if err != nil {
 		return item.Description.Name
 	}

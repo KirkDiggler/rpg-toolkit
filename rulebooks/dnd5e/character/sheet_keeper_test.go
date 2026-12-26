@@ -5,13 +5,11 @@ package character
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
@@ -24,30 +22,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 )
-
-// keptCondition is a condition that does nothing but exist and serialize —
-// enough to be applied to a sheet and found on it again.
-type keptCondition struct {
-	applied bool
-}
-
-func (c *keptCondition) Ref() *core.Ref { return refs.Conditions.Dodging() }
-
-func (c *keptCondition) IsApplied() bool { return c.applied }
-
-func (c *keptCondition) Apply(_ context.Context, _ events.EventBus) error {
-	c.applied = true
-	return nil
-}
-
-func (c *keptCondition) Remove(_ context.Context, _ events.EventBus) error {
-	c.applied = false
-	return nil
-}
-
-func (c *keptCondition) ToJSON() (json.RawMessage, error) {
-	return json.Marshal(map[string]any{"ref": refs.Conditions.Dodging()})
-}
 
 // SheetKeeperTestSuite drives each of the three things a sheet does about the
 // world through a real bus. Every test here fails outright for a keeper whose
@@ -123,57 +97,6 @@ func keeperSheet() *Data {
 	}
 }
 
-// A condition applied to this character lands on its sheet — and the sheet goes
-// dirty, because ToData serializes conditions and only dirty sheets get written
-// back.
-func (s *SheetKeeperTestSuite) TestConditionAppliedLandsOnTheSheet() {
-	condition := &keptCondition{}
-
-	err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:    s.char,
-		Condition: condition,
-	})
-
-	s.Require().NoError(err)
-	s.Require().NotEmpty(authored(s.char))
-	s.Require().True(condition.applied, "the keeper applies the condition it was handed")
-	s.Require().True(s.char.IsDirty(), "a sheet that gained a condition needs saving")
-}
-
-func (s *SheetKeeperTestSuite) TestConditionAppliedToSomeoneElseIsIgnored() {
-	other, err := Load(s.ctx, s.sheet())
-	s.Require().NoError(err)
-	other.id = "someone-else"
-
-	condition := &keptCondition{}
-	err = dnd5eEvents.ConditionAppliedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:    other,
-		Condition: condition,
-	})
-
-	s.Require().NoError(err)
-	s.Require().Empty(authored(s.char))
-	s.Require().False(s.char.IsDirty())
-}
-
-func (s *SheetKeeperTestSuite) TestConditionRemovedLeavesTheSheet() {
-	s.Require().NoError(dnd5eEvents.ConditionAppliedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:    s.char,
-		Condition: &keptCondition{},
-	}))
-	markSaved(s.char)
-
-	err := dnd5eEvents.ConditionRemovedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.ConditionRemovedEvent{
-		MemberID:     s.char.GetID(),
-		ConditionRef: refs.Conditions.Dodging().String(),
-		Reason:       "test",
-	})
-
-	s.Require().NoError(err)
-	s.Require().Empty(authored(s.char))
-	s.Require().True(s.char.IsDirty(), "a sheet that lost a condition needs saving")
-}
-
 func (s *SheetKeeperTestSuite) TestHealingReceivedMovesHitPoints() {
 	err := dnd5eEvents.HealingReceivedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.HealingReceivedEvent{
 		TargetID: s.char.GetID(),
@@ -224,7 +147,7 @@ func validSecondWindCalculation() *dnd5eEvents.RollCalculation {
 func validSecondWindCalculationWithRerolls() *dnd5eEvents.RollCalculation {
 	modifier := 1
 	componentRef := *refs.Features.SecondWind()
-	rerollRef := *refs.Conditions.FightingStyleGreatWeaponFighting()
+	rerollRef := *refs.Statuses.FightingStyleGreatWeaponFighting()
 	fighterRef := *refs.Classes.Fighter()
 	return &dnd5eEvents.RollCalculation{
 		Components: []dnd5eEvents.RollComponent{
@@ -326,7 +249,7 @@ func (s *HealingAppliedTestSuite) TestHealingAppliedReportsPostClampFacts() {
 	calculation.Components[1].Source.Ref.ID = "mutated_component_ref"
 	calculation.Total = 14
 
-	wantRerollRef := *refs.Conditions.FightingStyleGreatWeaponFighting()
+	wantRerollRef := *refs.Statuses.FightingStyleGreatWeaponFighting()
 	wantFighterRef := *refs.Classes.Fighter()
 	s.Require().True(got.SourceRef.Equals(refs.Features.SecondWind()),
 		"mutating the request after publication cannot rewrite the applied fact")
@@ -585,37 +508,6 @@ func (s *SheetKeeperTestSuite) TestKeeperIsTheCharactersOwn() {
 	s.Require().Same(s.char.SheetKeeper(), s.char.SheetKeeper())
 }
 
-// A condition reporting a change to its OWN persisted state marks the sheet.
-// The condition stores its turn-scoped memory in its own fields, those fields
-// serialize as part of this character, and nothing else can see them move — so
-// without this row the update is written perfectly and then discarded, because
-// resolution keeps only the sheets reporting IsDirty.
-func (s *SheetKeeperTestSuite) TestConditionStateChangedMarksTheSheet() {
-	markSaved(s.char)
-
-	err := dnd5eEvents.ConditionStateChangedTopic.On(s.bus).Publish(
-		s.ctx, dnd5eEvents.ConditionStateChangedEvent{
-			MemberID:     s.char.GetID(),
-			ConditionRef: refs.Conditions.Raging(),
-		})
-
-	s.Require().NoError(err)
-	s.Require().True(s.char.IsDirty(), "a condition's own state is this sheet's state")
-}
-
-func (s *SheetKeeperTestSuite) TestConditionStateChangedForSomeoneElseIsIgnored() {
-	markSaved(s.char)
-
-	err := dnd5eEvents.ConditionStateChangedTopic.On(s.bus).Publish(
-		s.ctx, dnd5eEvents.ConditionStateChangedEvent{
-			MemberID:     "someone-else",
-			ConditionRef: refs.Conditions.Raging(),
-		})
-
-	s.Require().NoError(err)
-	s.Require().False(s.char.IsDirty(), "every sheet hears it; only one of them is it")
-}
-
 // A spend request debits this character's economy, and does it AT THE PUBLISH:
 // the bus is synchronous, so an effect that asks and then reads back sees the
 // slot already gone, exactly as a direct SpendSlots call left it. That is what
@@ -630,7 +522,7 @@ func (s *SheetKeeperTestSuite) TestSpendRequestedDebitsTheEconomy() {
 		MemberID:   s.char.GetID(),
 		ActionType: coreCombat.ActionReaction,
 		Amount:     1,
-		SourceRef:  refs.Conditions.OpportunityAttack(),
+		SourceRef:  refs.Statuses.OpportunityAttack(),
 	})
 
 	s.Require().NoError(pubErr)
@@ -677,46 +569,4 @@ func TestSheetKeeperSuite(t *testing.T) {
 
 func TestHealingAppliedSuite(t *testing.T) {
 	suite.Run(t, new(HealingAppliedTestSuite))
-}
-
-// namelessCondition breaks [dnd5eEvents.ConditionBehavior]'s contract: its
-// Ref() is nil, so it can name itself in JSON but not when asked.
-type namelessCondition struct{}
-
-func (c *namelessCondition) Ref() *core.Ref { return nil }
-
-func (c *namelessCondition) IsApplied() bool { return true }
-
-func (c *namelessCondition) Apply(_ context.Context, _ events.EventBus) error { return nil }
-
-func (c *namelessCondition) Remove(_ context.Context, _ events.EventBus) error { return nil }
-
-func (c *namelessCondition) ToJSON() (json.RawMessage, error) {
-	return json.Marshal(map[string]any{"ref": refs.Conditions.Dodging()})
-}
-
-// TestARefLessConditionIsRefusedAtTheDoor pins the admission check that lets
-// every later reader stop asking.
-//
-// Removals are matched by ref, so a condition whose Ref() is nil could sit on
-// the sheet unremovable while every removal aimed at it reported success. The
-// keeper refuses it on the way IN instead — Kirk's ruling, "if we protect the
-// construction, we don't need to worry about the nil" — which is why
-// onConditionRemoved can call Ref().String() bare.
-//
-// What is pinned is the BUS path specifically: ConditionAppliedEvent.Condition
-// is whatever a publisher put in it, so this is where an arbitrary
-// implementation reaches a sheet. namelessCondition's ToJSON returns a valid
-// ref, which no longer matters to either keeper — both stopped reading it in
-// rpg-project#319 Phase 6 — and is kept only so the fake is well-formed in
-// every respect except the one under test.
-func (s *SheetKeeperTestSuite) TestARefLessConditionIsRefusedAtTheDoor() {
-	err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:    s.char,
-		Condition: &namelessCondition{},
-	})
-
-	s.Require().Error(err, "a condition that cannot name itself must not reach the sheet")
-	s.Require().Empty(authored(s.char), "and nothing was admitted")
-	s.Require().False(s.char.IsDirty(), "a refused application changes nothing to save")
 }

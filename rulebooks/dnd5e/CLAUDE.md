@@ -22,7 +22,7 @@ layered"). In this rulebook the parts are currently cast like this:
   enforced by `TestNoInnerTypeCrossesTheBoundary`). **It owns no rules.** A rule
   found here is misplaced, not convenient.
 
-- **`combat/`, `character/`, `conditions/`, `features/` … are the rules.** They
+- **`combat/`, `character/`, `status/`, `features/` … are the rules.** They
   know what Rage does. They do not know what a session is.
 
 **Time, turns, and "whose turn is it" are not this rulebook's invention.** They
@@ -38,31 +38,31 @@ _(`initiative/` in this module is dead — imported by nothing. `play/clock` sup
 
 ## Refs Pattern
 
-**Everything has a Ref.** All identifiable content (features, conditions, combat abilities, actions, weapons, etc.) must have a `*core.Ref` with `{Module, Type, ID}`.
+**Everything has a Ref.** All identifiable content (features, statuses, combat abilities, actions, weapons, etc.) must have a `*core.Ref` with `{Module, Type, ID}`.
 
 - Module: `"dnd5e"` (enables future modules like `"artificer"` without ID conflicts)
-- Type: Category (`"features"`, `"conditions"`, `"actions"`, etc.)
+- Type: Category (`"features"`, `"statuses"`, `"actions"`, etc.)
 - ID: Specific identifier (`"rage"`, `"dodging"`, `"strike"`)
 
 **Game server uses Refs** to identify what to activate/check. Proto enum maps to Ref.
 
 **Loaders reconstitute behavior.** Refs identify the module/package, then:
 - `LoadFromData(data)` - When types share a consistent schema (e.g., actions)
-- `LoadJSON(data)` - When types have unique state structures (e.g., features, conditions)
+- `LoadJSON(data)` - When types have unique state structures (e.g., features)
 
 Choose based on whether the data structure is homogeneous or heterogeneous.
 
 **Refs namespace pattern** (`refs/` package):
 ```go
 refs.Features.Rage()           // *core.Ref for Rage feature
-refs.Conditions.Dodging()      // *core.Ref for Dodging condition
+refs.Statuses.Dodging()        // *core.Ref for the dodging status
 refs.CombatAbilities.Attack()  // *core.Ref for Attack ability
 refs.Actions.Strike()          // *core.Ref for Strike action
 ```
 
-## Conditions vs Effects
+## Statuses, not conditions
 
-Conditions are really "effects" but we're saving that rename for 1.0. Use `conditions.HoldsRef(stored, refs.Conditions.Dodging())` over a sheet's stored conditions to check for active effects like Dodging or Disengaging.
+A character or monster holds statuses (`status/`); the old `conditions` package is deleted, and a sheet's saved condition blobs are refused by the strict load and dropped by the lenient one. Use `status.Find(sheet.Statuses(), id)` to check for a held status like Dodging or Disengaging.
 
 ## Two-Level Action Economy
 

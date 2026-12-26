@@ -34,7 +34,7 @@ var keeperProofs = map[string]bool{
 //
 // [combat.Member] is what a rule reads and [combat.Combatant] is what the
 // keeper writes through, and rpg-toolkit#1300 made the difference a type rather
-// than a discipline. TestOnlyTheDoorWidensACastMember already says a rule
+// than a discipline. TestNothingWidensACastMember already says a rule
 // cannot TURN a Member into the keeper's surface. This says the other half:
 // outside this package, nobody NAMES that surface at all.
 //

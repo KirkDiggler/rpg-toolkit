@@ -60,8 +60,8 @@ func (s *IncomingDamageSuite) input() dnd5eEvents.IncomingDamageInput {
 
 func resistance() dnd5eEvents.DamageMultiplier {
 	return dnd5eEvents.DamageMultiplier{
-		Category:   dnd5eEvents.DamageSourceCondition,
-		Source:     dnd5eEvents.RollSource{Ref: refs.Conditions.Raging(), Name: "Raging", SourceID: "defender-1"},
+		Category:   dnd5eEvents.DamageSourceStatus,
+		Source:     dnd5eEvents.RollSource{Ref: refs.Statuses.Raging(), Name: "Raging", SourceID: "defender-1"},
 		DamageType: damage.Slashing,
 		Factor:     dnd5eEvents.DamageFactorResistance,
 	}

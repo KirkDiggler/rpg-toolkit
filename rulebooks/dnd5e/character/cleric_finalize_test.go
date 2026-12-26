@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
@@ -15,7 +16,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
@@ -26,6 +26,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -77,9 +78,29 @@ func (s *ClericFinalizeSuite) TestTempestWrathUsesFinalWisdomAndPersists() {
 	draft := s.draft(input)
 	char, err := draft.ToCharacter(context.Background(), "tempest-wrath", events.NewEventBus())
 	s.Require().NoError(err)
-	s.Equal(3, char.GetResource(resources.WrathOfTheStorm).Maximum())
-	s.Require().NoError(char.GetResource(resources.WrathOfTheStorm).Use(1))
-	s.Equal(2, char.GetResource(resources.WrathOfTheStorm).Current())
+	s.assertOneCount(char, "wrath_of_the_storm", resources.WrathOfTheStorm, "Wrath of the Storm")
+}
+
+// assertOneCount is a cleric domain reaction's uses kept in one place: the
+// status it holds, sized by final Wisdom (3), with no sheet resource beside
+// it. A use spent from the status's pool (as the courier spends it) is what
+// the sheet's row shows, and it persists through a save and a load. The
+// status's own long-rest fill refills it (rulebook_cleric_port_test.go);
+// the sheet's long rest does not touch it.
+func (s *ClericFinalizeSuite) assertOneCount(char *Character, id string, key coreResources.ResourceKey, name string) {
+	_, onSheet := char.resources[key]
+	s.False(onSheet, "no sheet resource duplicates the status's uses")
+	held := char.Statuses()
+	at := slices.IndexFunc(held, func(d status.Data) bool { return d.ID == id })
+	s.Require().GreaterOrEqual(at, 0, "the cleric holds %s", id)
+	left, most, holds, err := status.RulebookGame().UsesOf(held, id)
+	s.Require().NoError(err)
+	s.Require().True(holds)
+	s.Equal(3, most, "uses final Wisdom including ancestry")
+	s.Equal(3, left)
+
+	held[at].Have = map[string]int{status.NumberUses: 2}
+	char.SetStatuses(held)
 	data := mustToData(s.T(), char)
 	encoded, err := json.Marshal(data)
 	s.Require().NoError(err)
@@ -87,23 +108,18 @@ func (s *ClericFinalizeSuite) TestTempestWrathUsesFinalWisdomAndPersists() {
 	s.Require().NoError(json.Unmarshal(encoded, &stored))
 	loaded, err := LoadFromData(context.Background(), &stored, events.NewEventBus())
 	s.Require().NoError(err)
-	s.Equal(2, loaded.GetResource(resources.WrathOfTheStorm).Current())
-	s.Equal(3, loaded.GetResource(resources.WrathOfTheStorm).Maximum())
 	view, err := loaded.StatusView(&StatusViewInput{})
 	s.Require().NoError(err)
-	var wrath *ResourceView
+	var row *ResourceView
 	for i := range view.View.Resources {
-		if view.View.Resources[i].Key == resources.WrathOfTheStorm {
-			wrath = &view.View.Resources[i]
-			break
+		if view.View.Resources[i].Key == key {
+			row = &view.View.Resources[i]
 		}
 	}
-	s.Require().NotNil(wrath)
-	s.Equal("Wrath of the Storm", wrath.Name)
-	s.Equal(2, wrath.Current)
-	s.Equal(3, wrath.Maximum)
-	s.Require().NoError(restErr(loaded.LongRest(context.Background())))
-	s.Equal(3, loaded.GetResource(resources.WrathOfTheStorm).Current())
+	s.Require().NotNil(row)
+	s.Equal(name, row.Name)
+	s.Equal(2, row.Current, "the row is the status's pool after a use")
+	s.Equal(3, row.Maximum)
 }
 
 func (s *ClericFinalizeSuite) TestCreationAndPersistence() {
@@ -184,18 +200,6 @@ func (s *ClericFinalizeSuite) TestStatusProjectionAfterFinalizationAndReload() {
 	}, out.View.Resources)
 
 	s.Require().NoError(char.UseResource(resources.SpellSlotLevel1, 1))
-	for _, source := range []string{"caster-a", "caster-b"} {
-		blessed, createErr := namedFixture(namedFixtureInput{Ref: refs.Conditions.Blessed(),
-			MemberID: char.GetID(), SourceID: source, SourceRef: refs.Spells.Bless(),
-		})
-		s.Require().NoError(createErr)
-		char.conditions = append(char.conditions, blessed)
-	}
-	baned, err := namedFixture(namedFixtureInput{Ref: refs.Conditions.Baned(),
-		MemberID: char.GetID(), SourceID: "caster-c", SourceRef: refs.Spells.Bane(),
-	})
-	s.Require().NoError(err)
-	char.conditions = append(char.conditions, baned)
 	encoded, err := json.Marshal(mustToData(s.T(), char))
 	s.Require().NoError(err)
 	var stored Data
@@ -205,27 +209,12 @@ func (s *ClericFinalizeSuite) TestStatusProjectionAfterFinalizationAndReload() {
 	out, err = loaded.StatusView(&StatusViewInput{})
 	s.Require().NoError(err)
 	s.Equal(1, out.View.Resources[1].Current, "projection preserves spent slots")
-	sources := map[string][]string{}
-	for _, condition := range out.View.Conditions {
-		if condition.Ref.String() == refs.Conditions.OpportunityAttack().String() {
-			s.Nil(condition.SourceMember, "the reaction attach recorded has no source member")
-			continue
-		}
-		s.Require().NotNil(condition.SourceMember)
-		sources[condition.Ref.String()] = append(sources[condition.Ref.String()], *condition.SourceMember)
-	}
-	s.ElementsMatch([]string{"caster-a", "caster-b"}, sources[refs.Conditions.Blessed().String()])
-	s.Equal([]string{"caster-c"}, sources[refs.Conditions.Baned().String()])
 	s.Require().NoError(restErr(loaded.LongRest(context.Background())))
 	rested, err := loaded.StatusView(&StatusViewInput{})
 	s.Require().NoError(err)
 	s.Equal(2, rested.View.Resources[1].Current)
-	restedRefs := make([]string, 0, len(rested.View.Conditions))
-	for _, condition := range rested.View.Conditions {
-		restedRefs = append(restedRefs, condition.Ref.String())
-	}
-	s.Equal([]string{refs.Conditions.OpportunityAttack().String()}, restedRefs,
-		"the rest ends every spell; the recorded reaction stays")
+	_, held := status.Find(loaded.Statuses(), refs.Statuses.OpportunityAttack().ID)
+	s.True(held, "the reaction, a status from creation, stays")
 	s.Equal(1, out.View.Resources[1].Current, "prior projection is detached")
 }
 
@@ -385,9 +374,7 @@ func (s *ClericFinalizeSuite) TestChosenResistanceCompilesAfterDraftAndCharacter
 	s.Require().NotNil(definition)
 	s.Require().NoError(definition.Validate())
 	s.Nil(definition.Cast.Save, "the saving throw the die joins is the saver's own, not this cast's gate")
-	maintenance, err := effects.DescribeMaintenance(&effects.DescribeMaintenanceInput{Parts: definition.Cast.Maintenance})
-	s.Require().NoError(err)
-	s.True(maintenance.Concentration)
+	s.NotNil(definition.Cast.Concentrating, "resistance is held by concentration")
 	s.Empty(definition.Cost.Pools)
 	_, err = loaded.StatusView(&StatusViewInput{})
 	s.NoError(err, "private-sheet projection accepts the normally finalized cleric")
@@ -848,26 +835,11 @@ func (s *ClericFinalizeSuite) TestLightWardingFlareLifecycle() {
 	input.Choices.Equipment[1].OptionID = choices.ClericArmorScale
 	char, err := s.draft(input).ToCharacter(context.Background(), "light-flare", events.NewEventBus())
 	s.Require().NoError(err)
-	s.Require().NotNil(char.GetResource(resources.WardingFlare))
-	s.Equal(3, char.GetResource(resources.WardingFlare).Maximum(), "uses final Wisdom including ancestry")
-	s.Require().NoError(char.UseResource(resources.WardingFlare, 1))
+	s.assertOneCount(char, "warding_flare", resources.WardingFlare, "Warding Flare")
 	data := mustToData(s.T(), char)
 	loaded, err := LoadFromData(context.Background(), data, events.NewEventBus())
 	s.Require().NoError(err)
-	view, err := loaded.StatusView(&StatusViewInput{})
-	s.Require().NoError(err)
-	var resource *ResourceView
-	for i := range view.View.Resources {
-		if view.View.Resources[i].Key == resources.WardingFlare {
-			resource = &view.View.Resources[i]
-		}
-	}
-	s.Require().NotNil(resource)
-	s.Equal("Warding Flare", resource.Name)
-	s.Equal(2, resource.Current)
-	s.Equal(3, resource.Maximum)
 	s.Require().NoError(restErr(loaded.LongRest(context.Background())))
-	s.Equal(3, loaded.GetResource(resources.WardingFlare).Current())
 	s.Equal(2, loaded.GetResource(resources.SpellSlotLevel1).Current())
 	s.NotContains(data.ArmorProficiencies, proficiencies.ArmorHeavy)
 	s.NotContains(data.WeaponProficiencies, proficiencies.WeaponMartial)

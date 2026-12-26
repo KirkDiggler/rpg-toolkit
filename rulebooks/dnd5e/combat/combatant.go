@@ -6,7 +6,6 @@ package combat
 import (
 	"context"
 
-	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 )
 
@@ -80,10 +79,8 @@ type ApplyDamageResult struct {
 // # Widening it is the escape, and it is pinned
 //
 // A cast member aliases the live sheet, so a type assertion back to a writer
-// surface would restore everything this interface withholds. Exactly one
-// widening is sanctioned — [GetEffectiveAC]'s, to the reader-only
-// [EffectiveACCalculator] — and TestOnlyTheDoorWidensACastMember refuses every
-// other one.
+// surface would restore everything this interface withholds, and
+// TestNothingWidensACastMember refuses every one.
 type Member interface {
 	// GetID returns the combatant's unique identifier
 	GetID() string
@@ -94,15 +91,15 @@ type Member interface {
 	// GetMaxHitPoints returns maximum HP
 	GetMaxHitPoints() int
 
-	// There is no AC question here. Armour class is a fold, asked through
-	// [GetEffectiveAC]; a member that cannot fold has no armour class to give,
-	// and a stored number in its place would be a copy nobody refreshes.
+	// There is no AC question here. Armour class is the sheet's (SheetAC on a
+	// character or monster) plus the held statuses the courier adds; a stored
+	// number on the member would be a copy nobody refreshes.
 
 	// HasShieldEquipped reports whether this combatant is carrying a shield.
 	//
 	// A MONSTER ANSWERS FALSE, and that is an answer rather than a gap. A
 	// monster has no equipment slots to read: whatever defence its shield
-	// gives is already inside the stat block AC its fold starts from,
+	// gives is already inside the stat block AC its author wrote,
 	// and nothing else about the sheet changes because it is holding one. The
 	// rule that asks this question — Fighting Style (Protection)'s reaction —
 	// is a character feature, so false is the correct answer for a monster
@@ -159,53 +156,4 @@ type Combatant interface {
 
 	// IsDirty returns true if the combatant has been modified since last save
 	IsDirty() bool
-}
-
-// EffectiveACCalculator is implemented by every combatant that has an armour
-// class: characters and monsters both fold their AC through the event chain.
-// A member that does not implement it has no armour class to answer.
-type EffectiveACCalculator interface {
-	// EffectiveAC calculates AC through the modifier chain, allowing conditions/spells to adjust it.
-	// Returns an ACBreakdown with the final AC and all contributing components, or an
-	// error when the sheet cannot answer — see
-	// [github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character.Character.EffectiveAC].
-	EffectiveAC(ctx context.Context) (*ACBreakdown, error)
-}
-
-// GetEffectiveAC returns the effective AC for a combatant.
-//
-// It takes a [Member] because AC is a question, and a Member is the whole set
-// of questions: nothing here writes, so asking for a writer surface would be
-// the signature claiming a power the body does not use. Passing a [Combatant]
-// still compiles — one embeds the other — so every existing caller is
-// unchanged, and a rule holding a cast member can now ask too.
-//
-// # This is the one sanctioned widening of a Member
-//
-// A cast member aliases the live sheet, so widening one back to a writer
-// surface hands a rule the writes [Member] exists to withhold.
-// TestOnlyTheDoorWidensACastMember refuses every such assertion but this line,
-// and separately pins that [EffectiveACCalculator] stays reader-only — a door
-// is only safe while what is on the other side of it is.
-//
-// A combatant that folds a chain is asked to fold it, and a failure to fold is
-// returned rather than papered over. The old shape fell back to c.AC() on any
-// trouble, which turned "this sheet could not answer" into "this sheet has no
-// features" — a wrong number that looks exactly like a right one. See
-// [EffectiveACCalculator].
-//
-// A member that does NOT fold is refused: there is no stored armour class to
-// fall back to. Characters and monsters both fold their attached condition
-// chains, so temporary protection is included.
-func GetEffectiveAC(ctx context.Context, c Member) (int, error) {
-	calc, ok := c.(EffectiveACCalculator)
-	if !ok {
-		return 0, rpgerr.Newf(rpgerr.CodeInvalidArgument,
-			"member %q cannot fold an armour class", c.GetID())
-	}
-	breakdown, err := calc.EffectiveAC(ctx)
-	if err != nil {
-		return 0, err
-	}
-	return breakdown.Total, nil
 }

@@ -40,6 +40,11 @@ type Ability struct {
 	// pay: "already raging" for a Rage while the sheet holds the raging
 	// status. Empty when nothing refuses. See Payable for the pair.
 	Refused string
+	// Err is the error Refused is the text of, its chain kept: a refusal
+	// in the status's words, or a status the game cannot answer for
+	// (errors.Is status.ErrNotInGame when it is not on the game's list).
+	// Nil when Refused is empty.
+	Err error
 	// Definition is the description the gate runs, as [Monster.GrantedAbility]
 	// gives it: its cost names the creature's own pool by [PoolKey].
 	Definition *actions.Definition
@@ -96,10 +101,11 @@ func AbilitiesOf(in *AbilitiesOfInput) (*AbilitiesOfOutput, error) {
 		}
 
 		refused := ""
-		if err := features.RefuseHeldStatusStored(&features.RefuseHeldStatusStoredInput{
-			Definition: definition, Stored: sheet.Conditions,
-		}); err != nil {
-			refused = err.Error()
+		refusal := features.RefuseHeldStatuses(&features.RefuseHeldStatusesInput{
+			Definition: definition, Statuses: sheet.Statuses, Game: sheet.statusGame,
+		})
+		if refusal != nil {
+			refused = refusal.Error()
 		}
 
 		abilities = append(abilities, Ability{
@@ -108,6 +114,7 @@ func AbilitiesOf(in *AbilitiesOfInput) (*AbilitiesOfOutput, error) {
 			Name:       definition.Name,
 			Payable:    combat.CanPay(ledger, definition.Cost),
 			Refused:    refused,
+			Err:        refusal,
 			Definition: definition,
 		})
 	}
@@ -142,13 +149,13 @@ var _ combat.Ledger = (*sheetLedger)(nil)
 func (l *sheetLedger) InCombat() bool { return true }
 
 // SlotsLeft uses the saved sheet's answer, including zero if it cannot act
-// or its held conditions cannot be read.
+// or its held statuses cannot be read.
 func (l *sheetLedger) SlotsLeft(slot coreCombat.ActionType) int {
 	return l.sheet.SlotsLeft(slot)
 }
 
 // CapacityLeft uses the saved sheet's answer, including zero for action-banked
-// capacity if the holder cannot act or its held conditions cannot be read.
+// capacity if the holder cannot act or its held statuses cannot be read.
 func (l *sheetLedger) CapacityLeft(key combat.CapacityType) int {
 	return l.sheet.CapacityLeft(key)
 }

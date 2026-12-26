@@ -14,6 +14,7 @@ import (
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // namedAbility is one ability a giver can let somebody use: a class, a worn
@@ -67,6 +68,7 @@ type describeInput struct {
 	parameters json.RawMessage
 	giver      dnd5eEvents.RollSource
 	pools      map[coreResources.ResourceKey]int
+	statuses   *status.Game
 }
 
 // abilityTable is the ordered collection of named abilities. Order is the
@@ -125,6 +127,10 @@ type DescribeFromRefInput struct {
 	// Pools are the giver's counts that pay, beside what the ability itself
 	// costs. May be empty: a giver that keeps its own count pays elsewhere.
 	Pools map[coreResources.ResourceKey]int
+	// Statuses is the game the ability is used in, whose statuses a thing's
+	// given status is found in by id. Required to describe a given status
+	// (refs.Actions.Status); unused by every other ability.
+	Statuses *status.Game
 }
 
 // ValidateParametersInput names an ability and the values to check.
@@ -154,7 +160,7 @@ func DescribeFromRef(in *DescribeFromRefInput) (*actions.Definition, error) {
 	if entry.counted && len(pools) == 0 {
 		return nil, fmt.Errorf("%s must be paid from a count: its giver gives it uses or a cost", entry.word)
 	}
-	return entry.describe(&describeInput{parameters: in.Parameters, giver: in.Giver, pools: pools})
+	return entry.describe(&describeInput{parameters: in.Parameters, giver: in.Giver, pools: pools, statuses: in.Statuses})
 }
 
 // ValidateParameters checks values with the same contract DescribeFromRef uses.

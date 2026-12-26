@@ -4,16 +4,12 @@
 package actions
 
 import (
-	"encoding/json"
 	jsonv2 "encoding/json/v2"
 	"fmt"
-
-	"github.com/KirkDiggler/rpg-toolkit/core"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/healing"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 )
@@ -51,21 +47,21 @@ const (
 	CastTargetArea CastTargetRule = "area"
 )
 
-// CastRecipient names which of a cast's two parties one delivered condition
-// lands on.
+// CastRecipient names which of a cast's two parties one given status lands
+// on.
 //
-// A cast has at most two parties and a condition lands on one of them. True
-// Strike names a creature and puts its condition on the CASTER; Vicious Mockery
-// names a creature and puts its condition on the TARGET. Without this field the
+// A cast has at most two parties and a status lands on one of them. True
+// Strike names a creature and puts its status on the CASTER; Vicious Mockery
+// names a creature and puts its status on the TARGET. Without this field the
 // two are indistinguishable in content, and resolution would have to know which
 // spell it was holding — exactly the identity dispatch ADR-0045 forbids.
 type CastRecipient string
 
 const (
-	// CastRecipientCaster puts the condition on whoever cast.
+	// CastRecipientCaster puts the status on whoever cast.
 	CastRecipientCaster CastRecipient = "caster"
 
-	// CastRecipientTarget puts the condition on the creature the cast named.
+	// CastRecipientTarget puts the status on the creature the cast named.
 	CastRecipientTarget CastRecipient = "target"
 )
 
@@ -90,10 +86,6 @@ type CastProfile struct {
 	// It is exclusive with save/direct delivery. Its damage and on-hit conditions
 	// belong to the attack profile, so a miss cannot deliver either.
 	Attack *AttackProfile `json:"attack,omitempty"`
-
-	// RecipientBlockedBy names conditions that prevent this cast from reaching
-	// a recipient. The restriction is checked before payment, for any caster.
-	RecipientBlockedBy []core.Ref `json:"recipient_blocked_by,omitempty"`
 
 	// Casting classifies the spell for same-turn casting rules independently
 	// of its price. Nil means unclassified, never an assumed action cantrip.
@@ -148,8 +140,25 @@ type CastProfile struct {
 	// own answer too, and Damage is that answer.
 	DamageIfInjured []damage.Damage `json:"damage_if_injured,omitempty"`
 
-	// Effects are the conditions the cast delivers when it lands.
+	// Effects are what the cast gives when it lands, in the order given:
+	// conditions, and the statuses given beside them.
 	Effects []CastEffect `json:"effects,omitempty"`
+
+	// Concentrating is the status a concentration spell gives its caster
+	// after its Effects' statuses, under the same casting link: the
+	// rulebook's concentrating, with the ability its save uses. As it ends
+	// it ends everything given under that link. Nil for a spell not held by
+	// concentration.
+	Concentrating *StatusGiving `json:"concentrating,omitempty"`
+
+	// Lasting is the status a maintained spell gives its caster under the
+	// same casting link, beside its Effects' statuses and Concentrating:
+	// the rulebook's spell_lasting, With the spell's duration in rounds
+	// ("rounds"), counted on the caster's clock. It counts the cast's one
+	// duration and ends with it or a rest, and as it ends it ends
+	// everything given under that link. Nil for a spell with no duration
+	// of its own (True Strike's status counts its own turn ends).
+	Lasting *StatusGiving `json:"lasting,omitempty"`
 
 	// Area is the shape this cast covers, or nil for a cast that names its
 	// recipients instead. Non-nil exactly when Target is [CastTargetArea].
@@ -168,15 +177,10 @@ type CastProfile struct {
 	// route: see [CastMove].
 	Move *CastMove `json:"move,omitempty"`
 
-	// Maintenance declares independent coordinator parts. Concentration, clocks
-	// and end policies are composed here, not inferred by the resolver from a
-	// spell ref. Empty means no shared maintenance.
-	Maintenance []effects.PartDeclaration `json:"maintenance,omitempty"`
-
 	// Options is the menu a cast offers when the spell has one: Command's
 	// words. The choice is a cast-time input, the way an aimed cell is: the
 	// declaration lists the menu, the request carries one id, and the engine
-	// writes it into the parameters of every effect that names an OptionKey.
+	// adds what each effect's WithByOption says for it to that status's With.
 	// Absent means the spell has no choice, which is every profile before
 	// Command.
 	//
@@ -209,8 +213,8 @@ type CastOption struct {
 // HasOption reports whether the profile lists an option with this id.
 //
 // The door asks before it binds a request's word: an id nobody declared must
-// not reach the parameters, because the condition would then be built around a
-// word this spell never offered.
+// not reach the status's With, because the status would then be given around
+// a word this spell never offered.
 func (p CastProfile) HasOption(id string) bool {
 	for _, option := range p.Options {
 		if option.ID == id {
@@ -232,47 +236,40 @@ func (p *CastProfile) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// CastEffect declares one condition a cast delivers, and who receives it.
+// CastEffect declares one thing a cast gives, and who receives it: a status
+// (Status). It fills its giving's holes from what the cast knows when it
+// lands: CounterpartHole names the hole the other party fills, WithByOption
+// what the chosen option adds. The casting's link and who
+// gave it are filled by whoever gives it.
 type CastEffect struct {
 	// IndependentDuration keeps this effect outside the cast's concentration
-	// children. Its own condition owns expiry (for example, a recast cooldown).
+	// children. Its own status owns expiry (for example, a recast cooldown).
 	IndependentDuration bool `json:"independent_duration,omitempty"`
 
-	// Recipient is which party the condition lands on.
+	// Recipient is which party the status lands on.
 	Recipient CastRecipient `json:"recipient"`
 
-	// Ref names the condition to build. Always a dnd5e:conditions ref.
-	Ref core.Ref `json:"ref"`
+	// Status is the status this effect gives: a rulebook status by id with
+	// the numbers the description knows in its With (blade ward's
+	// "turn_ends", sanctuary's "caster_save_dc"). Every effect gives one.
+	Status *StatusGiving `json:"status,omitempty"`
 
-	// Parameters are the condition's own configuration, opaque here.
-	Parameters json.RawMessage `json:"parameters,omitempty"`
+	// CounterpartHole names the status's hole the other party fills (true
+	// strike's "target").
+	CounterpartHole string `json:"counterpart_hole,omitempty"`
 
-	// CounterpartKey names the parameter whoever builds this condition must
-	// fill with the cast's OTHER party — the named target when the condition
-	// lands on the caster, the caster when it lands on the target. Empty when
-	// the condition needs no such binding.
-	//
-	// Declared rather than inferred because the two conditions this slice
-	// ships spell it differently and mean different things by it: True Strike
-	// is keyed to the target it grants advantage against ("target_id"),
-	// Vicious Mockery records the bard who imposed it ("source_id"). A
-	// convention that guessed one key would silently drop the other.
-	CounterpartKey string `json:"counterpart_key,omitempty"`
+	// WithByOption is what each of the cast's options adds to the status's
+	// With when it is chosen, by option id: command's word, shillelagh's
+	// hand and item. When set it covers the cast's options exactly.
+	WithByOption map[string]map[string]any `json:"with_by_option,omitempty"`
+}
 
-	// SaveDCKey names the parameter that receives the caster's spell save DC
-	// when the effect is imposed; empty means the effect keeps no DC.
-	//
-	// Declared for the reason CounterpartKey is: an effect that is asked for a
-	// DC long after the cast — Sanctuary's ward save, rolled by whoever targets
-	// the warded creature — must own the number it was cast with. Reading it
-	// off the caster's sheet at use time fails the moment the caster leaves the
-	// interaction, and a ward nobody can read stalls the table.
-	SaveDCKey string `json:"save_dc_key,omitempty"`
-
-	// OptionKey names the parameter the chosen option is written under, the
-	// way CounterpartKey names the other party's. Empty means the effect does
-	// not read the option.
-	OptionKey string `json:"option_key,omitempty"`
+// Maintained is whether the cast is held after it lands: it gives its caster
+// concentrating ([CastProfile.Concentrating]) or spell_lasting
+// ([CastProfile.Lasting]) under its link, so a casting of it needs an
+// application identity to link them by.
+func (p CastProfile) Maintained() bool {
+	return p.Concentrating != nil || p.Lasting != nil
 }
 
 // Validate reports whether the profile declares a reachable range, a known
@@ -282,10 +279,6 @@ type CastEffect struct {
 // no-op: it would mint a row at the door that delivered nothing, which is the
 // affordance-with-nothing-behind-it this stack keeps finding.
 func (p CastProfile) Validate() error {
-	maintenance, err := effects.DescribeMaintenance(&effects.DescribeMaintenanceInput{Parts: p.Maintenance})
-	if err != nil {
-		return fmt.Errorf("cast maintenance: %w", err)
-	}
 	if p.Casting != nil {
 		if err := p.Casting.Validate(); err != nil {
 			return fmt.Errorf("cast classification: %w", err)
@@ -337,17 +330,19 @@ func (p CastProfile) Validate() error {
 		}
 	}
 
-	if p.Area != nil && p.Area.ObscuresSight {
-		if p.Area.Footprint.Origin != AreaOriginPoint || p.Area.Footprint.Shape != AreaRadius ||
-			!maintenance.Concentration || p.Save != nil || p.Attack != nil || p.Healing != nil ||
+	if p.Area != nil && p.Area.Place != nil {
+		if p.Area.Footprint.Origin != AreaOriginPoint || p.Save != nil || p.Attack != nil || p.Healing != nil ||
 			p.Stabilize || len(p.Damage) > 0 || len(p.DamageIfInjured) > 0 || len(p.Effects) > 0 ||
 			p.Move != nil || len(p.Options) > 0 || p.Area.Catches != AreaCatchesEveryone {
-			return fmt.Errorf("sight-obscuring area requires only a point-centred radius and concentration")
+			return fmt.Errorf("a cast that opens a place requires a footprint at a point and gives nothing else: what the place does is its status's")
+		}
+		if p.Concentrating == nil && p.Lasting == nil {
+			return fmt.Errorf("a cast that opens a place needs concentrating or lasting under its link, or nothing ever closes the place")
 		}
 	}
 
 	if p.Attack != nil {
-		if p.Attack.Category != AttackCategorySpell || p.Save != nil || p.Healing != nil || p.Stabilize || len(p.Damage) > 0 || len(p.DamageIfInjured) > 0 || len(p.Effects) > 0 || len(p.Maintenance) > 0 || p.Area != nil || len(p.HealingExcludes) > 0 {
+		if p.Attack.Category != AttackCategorySpell || p.Save != nil || p.Healing != nil || p.Stabilize || len(p.Damage) > 0 || len(p.DamageIfInjured) > 0 || len(p.Effects) > 0 || p.Maintained() || p.Area != nil || len(p.HealingExcludes) > 0 {
 			return fmt.Errorf("spell attack cast must carry only its attack and optional on-hit movement")
 		}
 		if p.MinTargets != 1 || p.MaxTargets != 1 || (p.Target != CastTargetOneCreature && p.Target != CastTargetTouch) {
@@ -410,11 +405,11 @@ func (p CastProfile) Validate() error {
 	}
 	if p.Stabilize {
 		if p.Target != CastTargetTouch || p.Save != nil || p.Healing != nil ||
-			len(p.Damage) > 0 || len(p.Effects) > 0 || len(p.Maintenance) > 0 || p.Move != nil {
+			len(p.Damage) > 0 || len(p.Effects) > 0 || p.Maintained() || p.Move != nil {
 			return fmt.Errorf("stabilization requires an unopposed touch cast without other effects or concentration")
 		}
 	}
-	if len(p.Damage) == 0 && len(p.DamageIfInjured) == 0 && len(p.Effects) == 0 && p.Healing == nil && !p.Stabilize && (p.Area == nil || !p.Area.ObscuresSight) {
+	if len(p.Damage) == 0 && len(p.DamageIfInjured) == 0 && len(p.Effects) == 0 && p.Healing == nil && !p.Stabilize && (p.Area == nil || p.Area.Place == nil) {
 		return fmt.Errorf("cast must declare damage, a delivered condition, healing, or stabilization")
 	}
 	if len(p.Damage) > 0 {
@@ -469,7 +464,6 @@ func (p CastProfile) Clone() CastProfile {
 		clone.Healing = &declaration
 	}
 	clone.HealingExcludes = append([]string(nil), p.HealingExcludes...)
-	clone.RecipientBlockedBy = append([]core.Ref(nil), p.RecipientBlockedBy...)
 	if p.Save != nil {
 		save := *p.Save
 		save.Abilities = append([]abilities.Ability(nil), p.Save.Abilities...)
@@ -495,20 +489,25 @@ func (p CastProfile) Clone() CastProfile {
 			clone.Effects[index] = effect.Clone()
 		}
 	}
+	if p.Lasting != nil {
+		lasting := p.Lasting.Clone()
+		clone.Lasting = &lasting
+	}
+	if p.Concentrating != nil {
+		concentration := p.Concentrating.Clone()
+		clone.Concentrating = &concentration
+	}
 	if p.Area != nil {
 		area := *p.Area
+		if p.Area.Place != nil {
+			place := p.Area.Place.Clone()
+			area.Place = &place
+		}
 		clone.Area = &area
 	}
 	if p.Move != nil {
 		move := p.Move.Clone()
 		clone.Move = &move
-	}
-	if p.Maintenance != nil {
-		clone.Maintenance = make([]effects.PartDeclaration, len(p.Maintenance))
-		for i, part := range p.Maintenance {
-			clone.Maintenance[i] = part
-			clone.Maintenance[i].Params = append(json.RawMessage(nil), part.Params...)
-		}
 	}
 	if p.Options != nil {
 		clone.Options = append([]CastOption(nil), p.Options...)
@@ -516,9 +515,10 @@ func (p CastProfile) Clone() CastProfile {
 	return clone
 }
 
-// validate reports whether this effect names a D&D 5e condition, a known
-// recipient, and bindings the cast's target rule and menu can actually satisfy.
-func (e CastEffect) validate(target CastTargetRule, hasOptions bool) error {
+// validate reports whether this effect gives a status, to a known
+// recipient, with bindings the cast's target rule and menu can actually
+// satisfy.
+func (e CastEffect) validate(target CastTargetRule, options []CastOption) error {
 	switch e.Recipient {
 	case CastRecipientCaster, CastRecipientTarget:
 	default:
@@ -528,78 +528,64 @@ func (e CastEffect) validate(target CastTargetRule, hasOptions bool) error {
 		if e.Recipient != CastRecipientCaster {
 			return fmt.Errorf("a self-targeted cast delivers only to the caster")
 		}
-		if e.CounterpartKey != "" {
+		if e.CounterpartHole != "" {
 			return fmt.Errorf("a self-targeted cast has no counterpart to bind")
 		}
 	}
-	// Two bindings naming one parameter would let whichever is written last
-	// silently overwrite the other — the counterpart lost under the option,
-	// the option under the DC. Every pair of non-empty keys must differ.
-	if err := e.bindingsAreDistinct(); err != nil {
+	if e.Status == nil {
+		return fmt.Errorf("effect gives no status")
+	}
+	return e.validateStatus(options)
+}
+
+// validateStatus judges the status: the giving itself, a counterpart
+// hole its own With does not already fill, and options read exactly when the
+// cast has a menu.
+func (e CastEffect) validateStatus(options []CastOption) error {
+	if err := e.Status.validate(); err != nil {
 		return err
 	}
-	if err := e.Ref.IsValid(); err != nil {
-		return fmt.Errorf("condition ref is invalid: %w", err)
+	if _, filled := e.Status.With[e.CounterpartHole]; e.CounterpartHole != "" && filled {
+		return fmt.Errorf("effect status %q is invalid: its with already fills %q, the counterpart's hole",
+			e.Status.ID, e.CounterpartHole)
 	}
-	if e.Ref.Module != dnd5eModule || e.Ref.Type != conditionType {
-		return fmt.Errorf("condition ref must use %s:%s, got %s", dnd5eModule, conditionType, e.Ref.String())
+	if e.WithByOption == nil {
+		return nil
 	}
-	if len(e.Parameters) > 0 && !json.Valid(e.Parameters) {
-		return fmt.Errorf("condition parameters must be valid JSON")
+	if len(options) == 0 {
+		return fmt.Errorf("effect status %q reads options but the cast declares none", e.Status.ID)
 	}
-	// An option key on a cast with no menu is a parameter nothing can ever
-	// fill, so the condition would be built with the field its content
-	// promised left empty — which is the quiet half of the binding.
-	if e.OptionKey != "" && !hasOptions {
-		return fmt.Errorf("effect names option key %q but the cast declares no options", e.OptionKey)
+	if len(e.WithByOption) != len(options) {
+		return fmt.Errorf("effect status %q must say what each of the cast's options adds", e.Status.ID)
 	}
-	return nil
-}
-
-// bindingsAreDistinct refuses two non-empty binding keys that name the same
-// parameter.
-func (e CastEffect) bindingsAreDistinct() error {
-	bindings := []struct{ name, key string }{
-		{"counterpart", e.CounterpartKey}, {"option", e.OptionKey}, {"save DC", e.SaveDCKey},
-	}
-	for i := range bindings {
-		for j := i + 1; j < len(bindings); j++ {
-			if bindings[i].key != "" && bindings[i].key == bindings[j].key {
-				return fmt.Errorf("effect %s key and %s key both name parameter %q: one binding would overwrite the other",
-					bindings[i].name, bindings[j].name, bindings[i].key)
+	for _, option := range options {
+		with, ok := e.WithByOption[option.ID]
+		if !ok {
+			return fmt.Errorf("effect status %q says nothing for option %q", e.Status.ID, option.ID)
+		}
+		for name := range with {
+			if name == "" {
+				return fmt.Errorf("effect status %q option %q names an empty hole", e.Status.ID, option.ID)
 			}
 		}
 	}
 	return nil
 }
 
-// Clone returns a deep copy of the effect's opaque parameters.
+// Clone returns a deep copy of the effect's status and what each option adds.
 func (e CastEffect) Clone() CastEffect {
 	clone := e
-	clone.Parameters = append(json.RawMessage(nil), e.Parameters...)
+	if e.Status != nil {
+		status := e.Status.Clone()
+		clone.Status = &status
+	}
+	if e.WithByOption != nil {
+		clone.WithByOption = make(map[string]map[string]any, len(e.WithByOption))
+		for id, with := range e.WithByOption {
+			clone.WithByOption[id] = cloneWith(with)
+		}
+	}
 	return clone
-}
-
-// AllowsRecipient reports the content-authored eligibility of a stored sheet.
-// Unreadable condition data is an error, never permission to cast.
-func (p CastProfile) AllowsRecipient(stored []json.RawMessage) (bool, error) {
-	if len(p.RecipientBlockedBy) == 0 {
-		return true, nil
-	}
-	for _, blob := range stored {
-		var condition struct {
-			Ref core.Ref `json:"ref"`
-		}
-		if err := json.Unmarshal(blob, &condition); err != nil {
-			return false, fmt.Errorf("read cast recipient condition: %w", err)
-		}
-		for _, blocked := range p.RecipientBlockedBy {
-			if condition.Ref.String() == blocked.String() {
-				return false, nil
-			}
-		}
-	}
-	return true, nil
 }
 
 func (p CastProfile) validateOptions() error {
@@ -629,11 +615,24 @@ func (p CastProfile) validateOptions() error {
 		}
 	}
 	for index, effect := range p.Effects {
-		if err := effect.validate(p.Target, len(p.Options) > 0); err != nil {
+		if err := effect.validate(p.Target, p.Options); err != nil {
 			return fmt.Errorf("cast effect %d is invalid: %w", index, err)
 		}
-		if effect.OptionKey != "" {
+		if effect.WithByOption != nil {
 			reads = true
+		}
+	}
+	if p.Concentrating != nil {
+		if err := p.Concentrating.validate(); err != nil {
+			return fmt.Errorf("cast concentrating is invalid: %w", err)
+		}
+		if p.Concentrating.Rounds != 0 {
+			return fmt.Errorf("cast concentrating is invalid: it lasts as long as the spell is kept up, so rounds is left out")
+		}
+	}
+	if p.Lasting != nil {
+		if err := p.Lasting.validate(); err != nil {
+			return fmt.Errorf("cast lasting is invalid: %w", err)
 		}
 	}
 	// The menu and the key are bound in both directions. A menu no effect

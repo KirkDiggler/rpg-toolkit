@@ -258,7 +258,6 @@ Follow the owning package's contract and its real-path tests:
 - [`session/doc.go`](session/doc.go) — the ID-and-repository host seam.
 - [`../../core/ref.go`](../../core/ref.go) and [`events/events.go`](events/events.go) — canonical `Ref.ID` and the current `ConditionBehavior` contract.
 - [`character/ledger_test.go`](character/ledger_test.go) — recoverable-resource payment and atomicity.
-- [`conditions/concentrating_test.go`](conditions/concentrating_test.go) — current concentration ownership and timing behavior.
 
 As **NEW/CHANGED** portions land, update their labels and bind the worked example to the production
 tests that prove them. Do not copy role charters or turn this overview into a second policy store.

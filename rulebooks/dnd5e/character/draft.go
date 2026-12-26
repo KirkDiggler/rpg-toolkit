@@ -17,11 +17,9 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/customization"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/equipment"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
@@ -690,8 +688,16 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 		}
 	}
 
+	// What the character holds from creation, given from the rulebook's
+	// statuses so a giving the rulebook refuses stops finalization here.
+	initialStatuses, err := d.compileStatuses(finalScores)
+	if err != nil {
+		return nil, rpgerr.Wrapf(err, "failed to compile statuses")
+	}
+
 	// Create the character
 	char := &Character{
+		statuses:   initialStatuses,
 		id:         characterID,
 		playerID:   d.playerID,
 		name:       d.name,
@@ -731,7 +737,6 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 		features:            charFeatures,
 		combatAbilities:     make([]combatabilities.CombatAbility, 0),
 		bus:                 bus,
-		conditions:          make([]dnd5eEvents.ConditionBehavior, 0),
 		subscriptionIDs:     make([]string, 0),
 	}
 
@@ -744,23 +749,6 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 	// Subscribe to events - character comes out fully initialized
 	if err := char.subscribeToEvents(ctx); err != nil {
 		return nil, rpgerr.Wrapf(err, "failed to subscribe to events")
-	}
-
-	// Apply conditions from choices (e.g., fighting styles)
-	initialConditions, err := d.compileConditions(characterID)
-	if err != nil {
-		return nil, rpgerr.Wrapf(err, "failed to compile conditions")
-	}
-
-	conditionTopic := dnd5eEvents.ConditionAppliedTopic.On(bus)
-	for _, cond := range initialConditions {
-		if err := conditionTopic.Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
-			Target:    char,
-			Source:    dnd5eEvents.ConditionSourceClass,
-			Condition: cond,
-		}); err != nil {
-			return nil, rpgerr.Wrapf(err, "failed to apply initial condition")
-		}
 	}
 
 	return char, nil
@@ -1435,57 +1423,6 @@ func (d *Draft) compileFeatures(characterID string) ([]features.Feature, error) 
 	return featureList, nil
 }
 
-// compileConditions creates conditions from grants, draft choices (e.g.,
-// fighting styles) and the free reactions every combatant carries.
-// Conditions can come from two sources:
-// 1. Class grants (e.g., Barbarian's Unarmored Defense)
-// 2. Player choices (e.g., Fighter's chosen Fighting Style)
-func (d *Draft) compileConditions(characterID string) ([]dnd5eEvents.ConditionBehavior, error) {
-	conditionList := make([]dnd5eEvents.ConditionBehavior, 0)
-
-	// Get conditions from class grants
-	grants := classes.GetGrantsForLevel(d.class, 1)
-	classSourceRef := "dnd5e:classes:" + d.class
-	for _, grant := range grants {
-		for _, condRef := range grant.Conditions {
-			output, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{
-				Ref:       condRef.Ref,
-				Config:    condRef.Config,
-				MemberID:  characterID,
-				SourceRef: classSourceRef,
-			})
-			if err != nil {
-				return nil, rpgerr.Wrapf(err, "failed to create condition from ref %s", condRef.Ref)
-			}
-			conditionList = append(conditionList, output.Condition)
-		}
-	}
-
-	// Add conditions from player choices (e.g., fighting styles)
-	// Fighting styles are CHOICES, not grants, so they're handled separately
-	// Each fighting style maps to its corresponding condition
-	if style := d.GetFightingStyleSelection(); style != nil {
-		ref, ok := fightingstyles.ConditionRef(*style)
-		if !ok {
-			return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "unknown fighting style: %s", *style)
-		}
-		output, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{
-			Ref: ref.String(), MemberID: characterID,
-		})
-		if err != nil {
-			return nil, rpgerr.Wrap(err, "failed to create fighting style condition")
-		}
-		conditionList = append(conditionList, output.Condition)
-	}
-
-	// The reactions every combatant has are written with the rest, so the new
-	// sheet's stored conditions name them from creation and nothing downstream
-	// adds them later (rpg-project tier-3-closeout R2).
-	conditionList = append(conditionList, conditions.FreeReactions(characterID)...)
-
-	return conditionList, nil
-}
-
 // Progress validation methods
 
 // IsRaceComplete checks if race selection and all race choices are complete
@@ -2044,18 +1981,10 @@ func buildClassResources(
 			})
 		}
 
-	case classes.Cleric:
-		if char.subclassID == classes.TempestDomain || char.subclassID == classes.LightDomain {
-			key := resources.WrathOfTheStorm
-			if char.subclassID == classes.LightDomain {
-				key = resources.WardingFlare
-			}
-			maxUses := char.abilityScores.Modifier(abilities.WIS)
-			if maxUses < 1 {
-				maxUses = 1
-			}
-			built[key] = combat.NewRecoverableResource(combat.RecoverableResourceConfig{ID: string(key), Maximum: maxUses, CharacterID: char.id, ResetType: coreResources.ResetLongRest})
-		}
+	// A cleric domain's reaction keeps its uses in the status it is given
+	// (warding_flare, wrath_of_the_storm: status_givings.go), the one count
+	// the courier spends and the status's long rest refills; no sheet
+	// resource is granted for it.
 
 	case classes.Bard:
 		// Bardic Inspiration uses - Charisma modifier, minimum one, recovered

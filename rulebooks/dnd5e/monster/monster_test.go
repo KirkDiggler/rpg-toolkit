@@ -13,6 +13,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 type MonsterTestSuite struct {
@@ -386,16 +387,16 @@ func (s *MonsterTestSuite) TestClassLevelsAreKnownAndEmpty() {
 	s.Empty(levels, "a stat block holds no class levels")
 }
 
-// TestSightFeetAnswersFromTheStatBlock: a stat block's authored darkvision is
-// its range; one that states none answers the same stated 120 feet a silent
-// character does.
-func (s *MonsterTestSuite) TestSightFeetAnswersFromTheStatBlock() {
+// TestSightFeetAnswersTheDefault: a stat block answers the same stated 120
+// feet a character does. Darkvision is a status it holds, which sees
+// through darkness rather than narrowing the range.
+func (s *MonsterTestSuite) TestSightFeetAnswersTheDefault() {
 	seeing, err := LoadFromData(context.Background(), &Data{
 		ID: "orc-1", Name: "Orc", HitPoints: 15, MaxHitPoints: 15, ArmorClass: 13,
-		Senses: SensesData{Darkvision: 60},
+		Statuses: []status.Data{{ID: status.DarkvisionID, With: map[string]any{status.NumberFeet: 60}}},
 	}, events.NewEventBus())
 	s.Require().NoError(err)
-	s.Equal(60, seeing.SightFeet(), "the authored darkvision is the range")
+	s.Equal(120, seeing.SightFeet(), "darkvision is not a range")
 
 	silent := New(Config{ID: "bandit-1", Name: "Bandit", HP: 11, AC: 12})
 	s.Equal(120, silent.SightFeet(), "silence answers the rulebook's stated default")

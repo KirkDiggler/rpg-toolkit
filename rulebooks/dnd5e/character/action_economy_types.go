@@ -5,6 +5,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 )
 
 // EconomySlot identifies which action-economy slot a menu entry draws from, so
@@ -79,16 +80,22 @@ const (
 // AvailableAbility represents something a character can do that consumes
 // primary action economy resources (action, bonus action, reaction).
 type AvailableAbility struct {
-	Ref             *core.Ref             // e.g. "dnd5e:combat_abilities:attack"
-	Name            string                // e.g. "Attack"
-	Description     string                // authored prose from the ability or feature; empty when it has none
-	ActionType      coreCombat.ActionType // ActionStandard, ActionBonus, ActionReaction
-	EconomySlot     EconomySlot           // which slot this draws from (menu grouping)
-	TargetKind      TargetKind            // what target the UI must prompt for
-	CanUse          bool                  // computed from current action economy state
-	Reason          string                // why CanUse is false (empty when true)
-	ResourceCurrent int                   // current charges (0 if no resource)
-	ResourceMax     int                   // max charges (0 if no resource)
+	Ref         *core.Ref             // e.g. "dnd5e:combat_abilities:attack"
+	Name        string                // e.g. "Attack"
+	Description string                // authored prose from the ability or feature; empty when it has none
+	ActionType  coreCombat.ActionType // ActionStandard, ActionBonus, ActionReaction
+	EconomySlot EconomySlot           // which slot this draws from (menu grouping)
+	TargetKind  TargetKind            // what target the UI must prompt for
+	CanUse      bool                  // computed from current action economy state
+	Reason      string                // why CanUse is false (empty when true)
+	// Err is the error Reason is the text of, its chain kept, when an
+	// error gave the reason: a grant that could not be described (a
+	// status not on the game's list is errors.Is status.ErrNotInGame) or a
+	// refusal by a status already held. Nil when the reason is the action
+	// economy's or a count's, and when CanUse.
+	Err             error
+	ResourceCurrent int // current charges (0 if no resource)
+	ResourceMax     int // max charges (0 if no resource)
 
 	// Giver is the item that grants this ability. Nil means it is the
 	// character's own (a combat ability or a class feature).
@@ -136,16 +143,9 @@ type RefreshForTurnOutput struct {
 type ActivateAbilityInput struct {
 	AbilityRef *core.Ref // which ability to activate
 
-	// TargetID is the target entity ID (for abilities like Help that target
-	// an ally).
+	// TargetID is the target entity ID (for abilities like Help and Bardic
+	// Inspiration that give something to another creature).
 	TargetID string
-
-	// Target is the resolved target entity, required alongside TargetID when
-	// the ability needs to construct a cross-entity effect (e.g. Help's
-	// ConditionAppliedEvent{Target: ally}). The caller (encounter SDK)
-	// resolves this via its own combatant registry — Character has no entity
-	// lookup of its own, so it cannot derive Target from TargetID alone.
-	Target core.Entity
 
 	// ObserverPassivePerceptions is the passive Perception of every opposing
 	// combatant that could observe this activation (e.g. Hide's Stealth
@@ -165,6 +165,13 @@ type ActivateAbilityOutput struct {
 	Error           string
 	GrantedCapacity string // e.g. "1 attack", "30ft movement"
 	Abilities       []AvailableAbility
+	// Gives is the status this use landed, as the ability says it
+	// ([combatabilities.GivingAbility], [features.GivingFeature]): the one
+	// signal a courier reads to give a status for the use. It is nil when the
+	// use landed none (a failed Hide, Step of the Wind's Dash) and for an
+	// ability that gives no status. The use publishes no condition; nothing
+	// else says it landed.
+	Gives *combatActions.EffectProfile
 }
 
 // EndTurnInput provides input for ending a turn.

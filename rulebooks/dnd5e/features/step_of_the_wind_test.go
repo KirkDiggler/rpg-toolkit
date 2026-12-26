@@ -10,6 +10,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -211,86 +212,33 @@ func (s *StepOfTheWindTestSuite) TestActivate_FailsWhenNoKi() {
 	s.Assert().Equal(rpgerr.CodeResourceExhausted, rpgErr.Code)
 }
 
-// TestActivate_DisengageBranch_AppliesDisengagingCondition is the
-// load-bearing wave-2.11e (#666) test: when Activate runs with
-// action="disengage", the DisengagingCondition must be applied to the
-// owner on input.Bus so the next MovementChain for the owner emits an
-// OAPreventionSources entry. Without this, monks using Step of the Wind
-// would take OAs when moving past enemies — breaking the playable goal.
-// listenAsTheOwnerWould stands in for the owner's SheetKeeper — see the twin
-// helper in combatabilities/disengage_test.go and rpg-toolkit#1272. Step of the
-// Wind's disengage branch publishes now rather than applying directly, so the
-// condition reaches the owner's sheet instead of dying with the bus.
-func (s *StepOfTheWindTestSuite) listenAsTheOwnerWould() {
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-		func(ctx context.Context, event dnd5eEvents.ConditionAppliedEvent) error {
-			return event.Condition.Apply(ctx, s.bus)
-		})
-	s.Require().NoError(err)
-}
-
+// The disengage branch gives its user disengaging, as the value it returns;
+// it publishes no condition. That disengaging cancels the next leaving of
+// reach is the status's (status StandardConditionsSuite
+// TestDisengagingCancelsLeavingReach).
 func (s *StepOfTheWindTestSuite) TestActivate_DisengageBranch_AppliesDisengagingCondition() {
-	s.listenAsTheOwnerWould()
-	err := s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
+	gives, err := s.feature.(features.GivingFeature).ActivateGiving(s.ctx, s.accessor, features.FeatureInput{
 		Bus:    s.bus,
 		Action: "disengage",
 	})
 	s.Require().NoError(err)
 
-	// Now drive a MovementChain for the owner and verify the applied
-	// DisengagingCondition adds an OAPreventionSources entry.
-	movementChain := dnd5eEvents.MovementChain.On(s.bus)
-	chainBuilder := events.NewStagedChain[*dnd5eEvents.MovementChainEvent](combat.ModifierStages)
-	event := &dnd5eEvents.MovementChainEvent{
-		EntityID:            s.accessor.GetID(),
-		FromPosition:        dnd5eEvents.Position{X: 0, Y: 0},
-		ToPosition:          dnd5eEvents.Position{X: 1, Y: 0},
-		OAPreventionSources: []dnd5eEvents.MovementModifierSource{},
-	}
-
-	modifiedChain, err := movementChain.PublishWithChain(s.ctx, event, chainBuilder)
-	s.Require().NoError(err)
-
-	finalEvent, err := modifiedChain.Execute(s.ctx, event)
-	s.Require().NoError(err)
-
-	s.Require().NotEmpty(finalEvent.OAPreventionSources,
-		"DisengagingCondition must add OAPreventionSources after Step of the Wind disengage activation")
-	s.True(finalEvent.IsOAPrevented(),
-		"IsOAPrevented must be true so OpportunityAttackCondition predicate skips")
-	s.Equal("Disengaging", finalEvent.OAPreventionSources[0].Name)
+	s.Require().NotNil(gives)
+	s.Equal(actions.EffectSelf, gives.To)
+	s.Require().NotNil(gives.Status)
+	s.Equal("disengaging", gives.Status.ID)
 }
 
-// TestActivate_DashBranch_DoesNotApplyDisengagingCondition verifies the
-// "dash" branch keeps event-only behavior — no DisengagingCondition is
-// applied because Dash itself doesn't suppress OAs in 5e rules. This
-// preserves the wave-scope split (Q2 director signoff).
+// TestActivate_DashBranch_DoesNotApplyDisengagingCondition: the "dash" branch
+// gives nothing — Dash itself doesn't suppress OAs in 5e rules, so the value
+// is nil and the courier gives no status (Q2 director signoff).
 func (s *StepOfTheWindTestSuite) TestActivate_DashBranch_DoesNotApplyDisengagingCondition() {
-	err := s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
+	gives, err := s.feature.(features.GivingFeature).ActivateGiving(s.ctx, s.accessor, features.FeatureInput{
 		Bus:    s.bus,
 		Action: "dash",
 	})
 	s.Require().NoError(err)
-
-	// Movement should NOT see any OAPreventionSources added.
-	movementChain := dnd5eEvents.MovementChain.On(s.bus)
-	chainBuilder := events.NewStagedChain[*dnd5eEvents.MovementChainEvent](combat.ModifierStages)
-	event := &dnd5eEvents.MovementChainEvent{
-		EntityID:            s.accessor.GetID(),
-		FromPosition:        dnd5eEvents.Position{X: 0, Y: 0},
-		ToPosition:          dnd5eEvents.Position{X: 1, Y: 0},
-		OAPreventionSources: []dnd5eEvents.MovementModifierSource{},
-	}
-
-	modifiedChain, err := movementChain.PublishWithChain(s.ctx, event, chainBuilder)
-	s.Require().NoError(err)
-
-	finalEvent, err := modifiedChain.Execute(s.ctx, event)
-	s.Require().NoError(err)
-
-	s.Empty(finalEvent.OAPreventionSources,
-		"Dash branch must NOT apply DisengagingCondition — only disengage branch suppresses OAs")
-	s.False(finalEvent.IsOAPrevented())
+	s.Nil(gives, "a Dash gives nothing")
 }
 
 func (s *StepOfTheWindTestSuite) TestToJSON() {

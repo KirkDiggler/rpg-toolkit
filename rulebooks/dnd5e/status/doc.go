@@ -72,5 +72,80 @@
 // architecture page docs/architecture/components/rulebook-dnd5e-status-effects.md
 // follows one status from its words to its ending.
 //
+// # The kinds and a game's statuses
+//
+// The package also holds what the 5e rulebook brings to the statuses of
+// mechanics/effects (see docs/ideas/statuses-are-data/ at the repository
+// root): the events a status hears and the facts its "when" reads, as typed
+// constants ([Attack], [FacetReach] and the rest); the kinds a "do" can be,
+// answers such as [Mode], [Bonus] and [Resistance] and steps such as
+// [Apply], [AskSave] and [DealDamage]; [Decode] and [Encode] for a status
+// written as data; [Fill], [Taken], [Rows] and [SayDo] for whoever carries
+// the dos out; and [Game], a game's statuses: the rulebook's, written as Go
+// values, and a site's, saved with the game, joined by id and checked whole.
+// A held status saves as [Data] and loads again through [Game.Load].
+//
+// The word compiler above ([Compile]) still targets the conditions library;
+// it moves onto these statuses in the plan's task 3.
+//
+// The words the real conditions need are here too: questions such as [Can],
+// [Appearance], [Wield] (the "weapon" event) and [Sheet], with the answers
+// that belong on them ([Cannot], [Show], [Use], [Compelled], [LeaveAt] on
+// [Damaged], [Base], [CritRange]); events the host fires ([FightStart],
+// [Targeted], [Rolled], [OtherAttacked], [LeavingReach], [DroppedToZero],
+// [Lapsed] and the rest); and the steps an
+// author's when_given acts become ([Heal], [Pass], [Relocate], a [Show]
+// with a [Screen]). Each kind's godoc is the courier's contract for it.
+// [Tally], [ArmorClassOf], [CritFrom], [UseOf], [CannotAny], [CompelledBy]
+// and [SeenFrom]
+// do the reading, and [Game.Check] refuses a kind on an event that can never
+// deliver it.
+//
+// What a second giving does is one choice per status (rpg-project#1932),
+// and the paragraph on again above is superseded by it: again is
+// "refused", "starts over", "stacks" or "one applies" ([Again]), the
+// leaf's ignore, replace, stack and overlap. A refused one is refused at
+// a door a player chose, in words, before anything is paid
+// ([Game.RefusesGiving]); "ignored" is no longer a word.
+//
+// A place is a holder that is not a creature (rpg-project#1932): a
+// stretch of the map that a cast opens (Fog Cloud's cloud, under the
+// cast's link) or a site places, holding statuses as a creature does.
+// Its statuses are given, saved, loaded and ended as a creature's are; a
+// place has no sheet, and nothing asked of a place reads one. Where the
+// place is, and who stands in it, is the encounter's and is never stored;
+// what it holds is the host's, beside the sheets. What a place does is its
+// statuses' effects: an [Obscures] answer on [Sight] takes sight away, as
+// far as an observer's [SeesThrough] does not counter it ([ReadVeils]);
+// steps heard on the occupant events ([Entered], [Left],
+// [OccupantTurnStart]) reach the creature with To [PartOccupant]; and what
+// a site's place gives a creature records [OriginPlace].
+//
+// There are no site statuses (rpg-project#1932): a game's statuses are the
+// rulebook's and the world's list ([Game.WithWorld]), and every line above
+// that joins a site's statuses to a game is superseded by it. An id the
+// rulebook does not have is the world's, with no prefix; a world entry
+// whose name the rulebook takes is left out ([InertClash]); every held id
+// that is not the rulebook's loads inert when it cannot play, and
+// [Game.Unknown] keeps an id that is nobody's loud. A site's blocks are
+// checked together by [CheckAuthored].
+//
+// The conditions library is gone, and Compile and CompileOutput with it:
+// every line above that names Compile, CompileOutput.HoldsNothing or
+// CompileOutput.Again, or says the word compiler targets the conditions
+// library, is superseded. [CompileStatus] is the one compiler of an
+// author's words; it reads the same [CompileInput] and refuses with the
+// same words. The stories under testdata/stories went with the old story
+// bench; the statuses tell them again in compile_status_stories_test.go.
+//
+// relocate is written alone: the place is the giving's, never the
+// status's, since a status a world owns names no one site's region. It
+// compiles to a [Relocate] whose To is the giving's [PlaceHole], and
+// [Game.Give] refuses a giving that names no place, as non-empty text, in
+// words ([ErrNothingGiven]). The line above that says relocate names a
+// place by its id and takes any non-empty text is superseded. No author
+// text may start with "$", the status shape's mark of a hole: written by
+// an author it would leave one by accident.
+//
 // [kept-status run record]: https://github.com/KirkDiggler/rpg-toolkit/blob/main/rulebooks/dnd5e/knowledge/runs/2026-12-10-a-status-can-be-kept-up-by-its-giver.md
 package status

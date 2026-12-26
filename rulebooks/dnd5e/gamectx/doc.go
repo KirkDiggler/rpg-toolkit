@@ -14,18 +14,13 @@
 //
 //   - [WithRoom] / [Room] — the world the interaction happens on.
 //   - [WithCast] / [CastOf] — the participants in it.
-//   - [WithReactionReadiness] / [IsReactionReady] — who is ready to spend a
-//     reaction (free reactions are default-ready for everyone; costed ones
-//     require opting in — see below).
 //
-// Resolution installs all three unconditionally on every resolve path — the
-// room first, the cast beside it once the sheets are loaded, and a default
-// readiness map derived from the cast (resolution/resolve.go; the #1252
-// wiring landed in #1256, readiness in #1282). There is no "sometimes
+// Resolution installs both unconditionally on every resolve path — the
+// room first, the cast beside it once the sheets are loaded
+// (resolution/resolve.go; the #1252 wiring landed in #1256). There is no "sometimes
 // present" mode, because an ambient dependency that is sometimes present is
 // exactly what went wrong here before —
-// TestNoCodePathProducesACastlessInteraction and its room and readiness
-// siblings hold that structurally rather than by example.
+// TestNoCodePathProducesACastlessInteraction and its room sibling hold that structurally rather than by example.
 //
 // # What used to live here
 //
@@ -38,7 +33,7 @@
 // That was not harmless. Three conditions READ CharacterRegistry —
 // UnarmoredDefense, MartialArts, UnarmoredMovement — and returned its
 // "no registry" error straight into a chain fold. Character.EffectiveAC
-// swallows fold errors, so a barbarian with Unarmored Defense attached fought
+// (since deleted) swallowed fold errors, so a barbarian with Unarmored Defense attached fought
 // at 10+DEX, and every other contributor to that AC was dropped along with it.
 // Nothing was logged, and every test of those conditions passed, because every
 // test installed a registry by hand that production never installed.
@@ -47,17 +42,11 @@
 // healthiest thing in this package. It is that an ambient dependency must be
 // MANDATORY and SINGULAR, and its absent value must say what the author meant.
 //
-// # Reaction readiness fails closed, and that is the point
+// # Reaction readiness is gone
 //
-// [IsReactionReady] returns false when no map is installed, or when the map is
-// silent about a member or a reaction. It survived the deletion above because
-// that is not the same bug: not-ready is the CORRECT answer for a reaction
-// nobody has opted into, and the code says so at the point of failure rather
-// than leaving it to be discovered. Since rpg-toolkit#1282, resolution
-// installs a default map on every path — free reactions readied for everyone,
-// costed ones absent from the set (the Wave 2.11d ruling reused) — so the
-// opportunity attack fires, while Shield keeps declining on purpose until
-// opting into a costed reaction is something a player can be asked.
+// A readiness map lived here, read by the opportunity attack condition's
+// trigger. The courier stopped installing it when the opportunity attack
+// became a status the courier fires itself, so the map and its reader went.
 //
 // Fail-closed by design is not fail-silent by accident. The test for an
 // ambient dependency is not "is it installed" — it is "does its absent value
@@ -88,7 +77,7 @@
 // The handle it replaced was events.OwnerAware, and it is gone
 // (rpg-project#319, Phase 6). A condition reaches a bus three ways, and the
 // handle was wired on ONE of them: the load-and-attach path, by
-// character.Attach and monstertraits.AttachMonster. Draft.Finalize reaches
+// character.Attach and the monster attach since deleted. Draft.Finalize reaches
 // the bus through SheetKeeper.subscribeSelf and never enters that loop, and
 // each keeper's own runtime handler — the ordinary "a condition was applied
 // mid-fight" path — calls Apply with no handoff at all. So the handle was

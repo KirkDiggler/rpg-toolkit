@@ -134,9 +134,8 @@ func TestTheBardsFeatureNamesItsOwnPool(t *testing.T) {
 // so the second symptom was the first one's shadow. Pinned here so the pair is
 // checked together rather than assumed.
 func TestTheBardsEquipmentProjectsToo(t *testing.T) {
-	view, err := newLevel1Bard(t).EquipmentView(context.Background())
+	view := newLevel1Bard(t).EquipmentView()
 
-	require.NoError(t, err)
 	require.NotNil(t, view)
 	require.NotEmpty(t, view.Items, "a bard finalizes carrying what they chose")
 }

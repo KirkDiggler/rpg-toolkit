@@ -5,9 +5,6 @@
 package events
 
 import (
-	"context"
-	"encoding/json"
-
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/core/resources"
@@ -17,105 +14,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 )
-
-// ConditionSource identifies where a condition originated
-type ConditionSource string
-
-const (
-	// ConditionSourceClass indicates condition from class choice (e.g., fighting style)
-	ConditionSourceClass ConditionSource = "class"
-	// ConditionSourceFeature indicates condition from feature activation (e.g., rage)
-	ConditionSourceFeature ConditionSource = "feature"
-	// ConditionSourceCombatAbility indicates condition from a universal combat
-	// ability activation (e.g., Dodge, Hide, Help)
-	ConditionSourceCombatAbility ConditionSource = "combat_ability"
-	// ConditionSourceDamage indicates a condition applied as a direct
-	// consequence of taking damage (e.g., Unconscious at 0 HP) rather than
-	// an actor's own ability activation.
-	ConditionSourceDamage ConditionSource = "damage"
-	// ConditionSourceSpell indicates a condition delivered by a cast: True
-	// Strike's advantage on the caster, Vicious Mockery's rider on whoever
-	// failed the save.
-	//
-	// A KIND, and the condition still names WHICH spell. Every arm here says
-	// what sort of thing applied the condition, and the spell that did it is
-	// carried by the condition's own source ref — the same split raging makes
-	// between "a feature applied this" and "the feature was Rage". Without
-	// this arm a cast either left the field unset or borrowed
-	// [ConditionSourceFeature], and a cantrip is not a feature activation.
-	ConditionSourceSpell ConditionSource = "spell"
-	// ConditionSourceSite indicates a status the site's content gave: an
-	// author wrote it, and a line's answer or another authored consequence
-	// delivered it (well fed after helping the cook). A KIND, like the others:
-	// the content that wrote it is the condition's origin ref, and who gave it
-	// is the origin's entity.
-	ConditionSourceSite ConditionSource = "site"
-)
-
-// ConditionBehavior represents the behavior of an active condition.
-// Conditions subscribe to events to modify game mechanics.
-type ConditionBehavior interface {
-	// Ref returns the canonical ref this condition names itself by — the same
-	// ref its ToJSON embeds and its loader routes on (rpg-toolkit#971). A live
-	// condition can now name itself honestly, so a composition never has to
-	// serialize it back to JSON to recover the pairing. Must never return nil.
-	Ref() *core.Ref
-
-	// IsApplied returns true if this condition is currently applied.
-	// Note: Some conditions may allow stacking (multiple applies), others may not.
-	IsApplied() bool
-
-	// Apply subscribes this condition to relevant events on the bus
-	Apply(ctx context.Context, bus events.EventBus) error
-
-	// Remove unsubscribes this condition from events
-	Remove(ctx context.Context, bus events.EventBus) error
-
-	// ToJSON converts the condition to JSON for persistence
-	ToJSON() (json.RawMessage, error)
-}
-
-// ConditionOrigin identifies the granting content and the entity that supplied
-// it. EntityID may be a character or item instance; it is provenance, not the
-// recipient or a source-qualified stacking address.
-type ConditionOrigin struct {
-	Ref      core.Ref `json:"ref"`
-	EntityID string   `json:"entity_id"`
-}
-
-// ConditionOriginProvider exposes a condition's immutable granting origin,
-// independently of ConditionAddressProvider and its stacking identity.
-type ConditionOriginProvider interface {
-	ConditionOrigin() ConditionOrigin
-}
-
-// ConditionHoldingProvider reports whether a record is its holder's own
-// condition or only keeps a giving. A holder's own record answers true,
-// including a mark with no parts; a keeping record answers false. If the
-// cook gives Alice a status that the cook keeps up, the cook's record answers
-// false and Alice's answers true. A condition that does not implement this
-// interface is held by its holder.
-type ConditionHoldingProvider interface {
-	IsHeldByHolder() bool
-}
-
-// ConditionApplicationProvider reports which application a record belongs to:
-// the id of the giving it was made for, the same on the giving's record and on
-// each receiver's record, and on a record kept by itself the id it was made
-// with. A record answers false when it belongs to none. A condition that does
-// not implement this interface belongs to no application.
-type ConditionApplicationProvider interface {
-	ConditionApplication() (string, bool)
-}
-
-// ConditionAddressProvider is the optional capability for a condition whose
-// identity is source-qualified. A condition with no source qualifier (Prone,
-// Hidden, Raging) omits it and is addressed with an exact empty SourceID by
-// its sheet owner. Dodging is a list of parts and names its holder as its
-// source.
-type ConditionAddressProvider interface {
-	ConditionAddress() ConditionAddress
-}
 
 // =============================================================================
 // Damage Source Types
@@ -128,13 +26,16 @@ type DamageSourceType string
 
 // Damage source category constants
 const (
-	DamageSourceWeapon       DamageSourceType = "weapon"        // Damage from a weapon
-	DamageSourceAbility      DamageSourceType = "ability"       // Damage from ability modifier
-	DamageSourceCondition    DamageSourceType = "condition"     // Damage from an active condition (rage, etc.)
-	DamageSourceFeature      DamageSourceType = "feature"       // Damage from a class/racial feature
-	DamageSourceSpell        DamageSourceType = "spell"         // Damage from a spell
-	DamageSourceItem         DamageSourceType = "item"          // Damage from a magic item
-	DamageSourceMonsterTrait DamageSourceType = "monster_trait" // Modifier from monster trait (vulnerability, etc.)
+	DamageSourceWeapon  DamageSourceType = "weapon"  // Damage from a weapon
+	DamageSourceAbility DamageSourceType = "ability" // Damage from ability modifier
+	DamageSourceFeature DamageSourceType = "feature" // Damage from a class/racial feature
+	DamageSourceSpell   DamageSourceType = "spell"   // Damage from a spell
+	DamageSourceItem    DamageSourceType = "item"    // Damage from a magic item
+	// DamageSourceStatus is damage, or a change to damage, from a held
+	// status: raging's bonus, a trait's immunity, a place's burning. The
+	// component's Roll.Source names the status (its Ref) and what the
+	// status's giving recorded it came from (its Origin).
+	DamageSourceStatus DamageSourceType = "status"
 )
 
 // =============================================================================
@@ -150,7 +51,7 @@ const (
 // provided the component and what its dice did, while these fields describe
 // what the damage is and how it lands.
 type DamageComponent struct {
-	Source DamageSourceType // Category: weapon, ability, condition, etc.
+	Source DamageSourceType // Category: weapon, ability, status, etc.
 
 	// Roll carries who provided this component's roll facts and what they
 	// were. Roll.Dice records the pool as rolled — original faces, ordered
@@ -207,7 +108,7 @@ func (dc *DamageComponent) Total() int {
 // AttackModifierSource tracks the source of an advantage or disadvantage modifier.
 // Used by features like Protection fighting style to record what caused the modifier.
 type AttackModifierSource struct {
-	SourceRef *core.Ref // Reference to the feature/condition (e.g., refs.Conditions.FightingStyleProtection())
+	SourceRef *core.Ref // Reference to the feature/condition (e.g., refs.Statuses.FightingStyleProtection())
 	SourceID  string    // ID of the entity that provided the modifier
 	Reason    string    // Human-readable explanation
 }
@@ -235,9 +136,6 @@ type AttackChainEvent struct {
 	// Identity
 	AttackerID string // ID of the attacking character
 	TargetID   string // ID of the target
-
-	// BeforeRollOffers are optional reactions; collecting them never spends or rolls.
-	BeforeRollOffers []AttackRollOffer
 
 	// Advantage/Disadvantage (inputs to the roll)
 	AdvantageSources    []AttackModifierSource // Sources granting advantage
@@ -353,7 +251,7 @@ type SaveCause struct {
 // SaveModifierSource tracks the source of a saving throw modifier
 type SaveModifierSource struct {
 	Name       string    // Display name (e.g., "Dodging", "Bless")
-	SourceType string    // Type of source ("condition", "feature", "spell", etc)
+	SourceType string    // Type of source ("status", "feature", "spell", etc)
 	SourceRef  *core.Ref // Reference to the source
 	EntityID   string    // ID of entity providing the modifier
 }
@@ -415,7 +313,7 @@ func (e *SavingThrowChainEvent) TotalBonus() int {
 // Mirrors SaveModifierSource.
 type CheckModifierSource struct {
 	Name       string    // Display name (e.g., "Hidden", "Guidance")
-	SourceType string    // Type of source ("condition", "feature", "spell", etc)
+	SourceType string    // Type of source ("status", "feature", "spell", etc)
 	SourceRef  *core.Ref // Reference to the source
 	EntityID   string    // ID of entity providing the modifier
 }
@@ -485,7 +383,7 @@ func (e *AbilityCheckChainEvent) TotalBonus() int {
 // or by features like Sentinel to stop movement.
 type MovementModifierSource struct {
 	Name       string    // Display name (e.g., "Disengaging", "Sentinel")
-	SourceType string    // Type of source ("condition", "feature", etc)
+	SourceType string    // Type of source ("status", "feature", etc)
 	SourceRef  *core.Ref // Reference to the source
 	EntityID   string    // ID of entity providing the modifier
 }
@@ -633,87 +531,6 @@ type HealingAppliedEvent struct {
 	SourceRef   *core.Ref
 	SourceName  string
 	Calculation *RollCalculation // Deep clone of the received calculation, when the request carried one
-}
-
-// ConditionAppliedEvent is published when a condition is applied to an entity
-type ConditionAppliedEvent struct {
-	// ApplicationID tags actual shared delivery, including an adopted payload
-	// whose current codec has no backlink. Unlinked independent delivery leaves it empty.
-	ApplicationID string
-	Target        core.Entity       // Entity receiving the condition
-	Source        ConditionSource   // What caused this condition
-	Condition     ConditionBehavior // The condition behavior to apply
-}
-
-// ConditionGivenEvent says a giving was carried out but nothing new was put on
-// the sheet, unlike [ConditionAppliedEvent], which says a condition was put on
-// a sheet. Whoever carries out the giving publishes this event if it applies
-// no condition, or publishes ConditionAppliedEvent for an attachment, never
-// both for the same giving. An ignored giving publishes neither.
-type ConditionGivenEvent struct {
-	MemberID    string // the recipient of the giving
-	ConditionID string // the bare authored status id or rulebook condition ref id
-}
-
-// ConditionRemovedEvent is published when a condition ends.
-//
-// MemberID rather than CharacterID, because both keepers subscribe: every
-// condition in this package can hang on a monster as readily as on a
-// character, and a monster's attach loads every blob of its sheet through
-// conditions.LoadJSON to prove it. Naming the field for one of
-// the two kinds is the mistake [CombatEndEvent] documents at length, and the
-// reason [ConditionStateChangedEvent] below spells its own choice out. This
-// event was the last holdout in this file.
-//
-// A FACT, NOT A COMMAND, like its neighbours. What the publisher knows is
-// that its condition ended; what a keeper does about that — drop it from the
-// list, mark the sheet dirty — is the keeper's rule about its own sheet.
-type ConditionRemovedEvent struct {
-	// ApplicationID identifies the ended linked invocation separately from its
-	// reusable replacement address. Linked transport always supplies it; empty
-	// is an unversioned exact-address fact from an existing current publisher.
-	ApplicationID string
-	MemberID      string // whose sheet carried the condition that ended
-	ConditionRef  string // which condition ended, as the ref its Ref() returns
-	SourceID      string // exact source qualifier; empty names only a condition with none
-	Reason        string // why, for a log that wants to say so
-}
-
-// Address returns the removal's exact three-field condition identity.
-func (e ConditionRemovedEvent) Address() ConditionAddress {
-	return ConditionAddress{
-		MemberID: e.MemberID, ConditionRef: e.ConditionRef, SourceID: e.SourceID,
-	}
-}
-
-// ConditionStateChangedEvent is published by a condition whose OWN persisted
-// fields changed — "my slice of your sheet changed where you cannot see it."
-//
-// A condition that keeps turn-scoped memory — was I hit this turn, did I
-// already spend my sneak attack, have I used my reaction — stores that memory
-// in its own fields, and those fields are serialized as part of the sheet it
-// hangs on. Nothing about the sheet itself moves when one changes: the hit
-// points are untouched, the economy is untouched, and resolution hands back
-// only participants that report IsDirty. So a condition that updates itself in
-// silence has its update discarded, and the only party who can see the change
-// is the one making it.
-//
-// A FACT, NOT A COMMAND, which is what the name is for. What the condition
-// knows is that its state changed. That this should mark a sheet dirty is the
-// KEEPER's rule about its own sheet, not an instruction the condition gets to
-// give — the same shape as [ConditionAppliedEvent] and [HealingReceivedEvent],
-// which report what happened and leave the response to whoever owns the thing
-// responding. A command-shaped name here would have put the keeper's policy in
-// the caller, and bound every future keeper to it.
-//
-// MemberID rather than CharacterID, because both keepers subscribe: a monster
-// carrying an opportunity attack publishes this exactly as a character does.
-// Naming the field for one of the two kinds is the mistake [CombatEndEvent]
-// documents at length. [ConditionRemovedEvent] above used to be the standing
-// counter-example in this file and now makes the same choice.
-type ConditionStateChangedEvent struct {
-	MemberID     string    // whose sheet carries the condition that changed
-	ConditionRef *core.Ref // which condition changed, so a log can say so
 }
 
 // AttackEvent is published when a character makes an attack (before rolls)
@@ -927,76 +744,6 @@ type CharacterStabilizedEvent struct {
 	CharacterID string // ID of the stabilized character
 }
 
-// =============================================================================
-// Reaction Trigger Events (Wave 2.11c)
-// =============================================================================
-
-// TriggerKind identifies which reaction window is firing.
-// Used by the orchestrator (rpg-api) to decide which prompt to show.
-type TriggerKind string
-
-const (
-	// TriggerKindPostHit is published after the attack chain resolves
-	// (roll + hit determination against originalAC) — the Shield window.
-	// The reactor may apply an AC bonus that retroactively turns a hit into a miss.
-	TriggerKindPostHit TriggerKind = "post_hit"
-
-	// TriggerKindMovementOA is published when a combatant leaves a threatened
-	// square — the Opportunity Attack window.
-	TriggerKindMovementOA TriggerKind = "movement_oa"
-
-	// TriggerKindPostDamage is published after damage has been applied —
-	// the Hellish Rebuke window.
-	TriggerKindPostDamage TriggerKind = "post_damage"
-)
-
-// ReactionTriggerEvent is published by condition handlers when their predicate
-// matches AND gamectx.IsReactionReady(reactorID, conditionRef) returns true.
-//
-// The chain itself runs to completion regardless; this event is additional
-// output that the orchestrator (rpg-api) reads AFTER the chain returns.
-//
-// Wave 2.11d: per Director ruling, BOTH player AND NPC reactors publish this
-// event. The orchestrator (encounter SDK wrapper) iterates the buffered
-// triggers, partitions by reactor type, and either resolves NPC reactions
-// inline or surfaces player reactions for prompt-driven response. Re-entrant
-// chain calls from inside condition handlers are explicitly NOT used.
-type ReactionTriggerEvent struct {
-	// ReactorID is the character ID of the entity that can react.
-	ReactorID string
-
-	// ConditionRef identifies the reaction (e.g.
-	// "dnd5e:conditions:opportunity_attack"). Matches the ref used to seed
-	// gamectx.ReactionReadinessMap.
-	ConditionRef string
-
-	// Name is the offering condition's own display name, e.g.
-	// "Opportunity Attack". It lets the machine that surfaces the offer say
-	// what is being offered without resolving ConditionRef. It is empty when
-	// the offerer is not registered.
-	Name string
-
-	// Description is what taking the reaction does, read from the offering
-	// condition's display detail. Empty when the offerer authored none.
-	Description string
-
-	// TriggerKind identifies which reaction window fired.
-	TriggerKind TriggerKind
-
-	// SourceEntity is the entity that triggered this reaction opportunity
-	// (the attacker for post-hit, the moving entity for OA, etc.).
-	SourceEntity string
-
-	// Payload carries window-specific context. The concrete type depends on
-	// TriggerKind and is documented per condition:
-	//   - TriggerKindPostHit: PostAttackRollEvent (the post-roll snapshot;
-	//     the AttackContext lives on the resolver side and is correlated by
-	//     attacker+target)
-	//   - TriggerKindMovementOA: MovementChainEvent (read-only copy of the
-	//     move event so the orchestrator knows mover, from/to positions)
-	Payload any
-}
-
 // PostAttackRollEvent is published by Strike resolution AFTER the d20 has been
 // rolled and wouldHit has been determined against the original AC, but BEFORE
 // the AttackContext is returned to the caller.
@@ -1007,9 +754,7 @@ type ReactionTriggerEvent struct {
 //
 // Subscribers receive a read-only snapshot. They cannot mutate the in-flight
 // roll — the AC modifier is applied in phase 2 via
-// ReactionModifier when the reactor takes the reaction. Subscribers may
-// publish ReactionTriggerEvents to surface a player prompt or signal the
-// orchestrator that an NPC auto-resolve modifier should be applied.
+// ReactionModifier when the reactor takes the reaction.
 type PostAttackRollEvent struct {
 	// AttackerID is the entity making the attack.
 	AttackerID string
@@ -1146,31 +891,11 @@ var (
 	// [DamageTakenEvent].
 	DamageTakenTopic = events.DefineTypedTopic[*DamageTakenEvent]("dnd5e.combat.damage.taken")
 
-	// ConcentrationEndedTopic provides typed pub/sub for the fact that one
-	// caster stopped holding one spell together, and why. A notification: no
-	// return channel, unlike [DamageTakenTopic].
-	ConcentrationEndedTopic = events.DefineTypedTopic[ConcentrationEndedEvent](
-		"dnd5e.spell.concentration.ended")
-
 	// HealingReceivedTopic provides typed pub/sub for healing received events
 	HealingReceivedTopic = events.DefineTypedTopic[HealingReceivedEvent]("dnd5e.combat.healing.received")
 
 	// HealingAppliedTopic provides typed pub/sub for actual post-clamp healing facts
 	HealingAppliedTopic = events.DefineTypedTopic[HealingAppliedEvent]("dnd5e.combat.healing.applied")
-
-	// ConditionAppliedTopic provides typed pub/sub for condition applied events
-	ConditionAppliedTopic = events.DefineTypedTopic[ConditionAppliedEvent]("dnd5e.condition.applied")
-
-	// ConditionGivenTopic carries givings that apply no condition.
-	ConditionGivenTopic = events.DefineTypedTopic[ConditionGivenEvent]("dnd5e.condition.given")
-
-	// ConditionRemovedTopic provides typed pub/sub for condition removed events
-	ConditionRemovedTopic = events.DefineTypedTopic[ConditionRemovedEvent]("dnd5e.condition.removed")
-
-	// ConditionStateChangedTopic provides typed pub/sub for a condition
-	// reporting a change to its own persisted state
-	ConditionStateChangedTopic = events.DefineTypedTopic[ConditionStateChangedEvent](
-		"dnd5e.condition.state.changed")
 
 	// AttackTopic provides typed pub/sub for attack events
 	AttackTopic = events.DefineTypedTopic[AttackEvent]("dnd5e.combat.attack")
@@ -1237,27 +962,17 @@ var (
 
 	// CharacterStabilizedTopic provides typed pub/sub for character stabilization events
 	CharacterStabilizedTopic = events.DefineTypedTopic[CharacterStabilizedEvent]("dnd5e.death_save.stabilized")
-
-	// ReactionTriggerTopic provides typed pub/sub for reaction trigger events.
-	// Published by condition handlers when a reactor has a readied reaction
-	// whose predicate matched. The orchestrator (encounter SDK wrapper) reads
-	// these after the chain returns and either resolves NPC reactions inline
-	// or surfaces player reactions for prompt-driven response (Wave 2.11d).
-	ReactionTriggerTopic = events.DefineTypedTopic[ReactionTriggerEvent]("dnd5e.combat.reaction.trigger")
 )
 
 // PostAttackRollChain is a chained topic published by resolution.Strike
 // AFTER the d20 has been rolled and wouldHit has been computed, BEFORE the
-// AttackContext is returned. The Shield spell condition subscribes here to
-// publish a ReactionTriggerEvent when a hit-but-deflectable attack lands on
-// a wizard with Shield readied.
+// AttackContext is returned, for a reaction whose predicate reads the roll.
 //
 // Why a chain topic? The chained-topic pattern propagates the publish-time
-// context to subscribers (carrying gamectx values like reaction-readiness
-// and room). Typed topics in rpg-toolkit do not propagate context, which
-// would cause IsReactionReady to read a stale empty context. Subscribers
-// here typically do NOT modify the chain — they inspect the event and
-// publish side-effect ReactionTriggerEvents. The chain stage is unused
+// context to subscribers (carrying gamectx values like the room). Typed
+// topics in rpg-toolkit do not propagate context, which would leave a
+// subscriber reading a stale empty context. Subscribers
+// here typically do NOT modify the chain — they inspect the event. The chain stage is unused
 // (ModifierStages provides the slot machinery; subscribers return the chain
 // unchanged).
 var PostAttackRollChain = events.DefineChainedTopic[*PostAttackRollEvent]("dnd5e.combat.attack.post_roll")

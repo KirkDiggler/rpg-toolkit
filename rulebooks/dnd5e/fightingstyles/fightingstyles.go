@@ -34,28 +34,28 @@ const (
 	TwoWeaponFighting FightingStyle = "two_weapon_fighting"
 )
 
-// ConditionRef is the condition a fighting style grants. ok is false for
-// Unspecified and for a style this package does not name.
-//
-// The style's display name and detail are its condition's display, read from
-// the conditions registry; this package holds neither.
-func ConditionRef(f FightingStyle) (ref *core.Ref, ok bool) {
+// StatusID is the rulebook status a fighting style gives its character to
+// hold: its id in status.Rulebook. ok is false for Unspecified and for a
+// style this package does not name.
+func StatusID(f FightingStyle) (id string, ok bool) {
+	var ref *core.Ref
 	switch f {
 	case Archery:
-		return refs.Conditions.FightingStyleArchery(), true
+		ref = refs.Statuses.FightingStyleArchery()
 	case Defense:
-		return refs.Conditions.FightingStyleDefense(), true
+		ref = refs.Statuses.FightingStyleDefense()
 	case Dueling:
-		return refs.Conditions.FightingStyleDueling(), true
+		ref = refs.Statuses.FightingStyleDueling()
 	case GreatWeaponFighting:
-		return refs.Conditions.FightingStyleGreatWeaponFighting(), true
+		ref = refs.Statuses.FightingStyleGreatWeaponFighting()
 	case Protection:
-		return refs.Conditions.FightingStyleProtection(), true
+		ref = refs.Statuses.FightingStyleProtection()
 	case TwoWeaponFighting:
-		return refs.Conditions.FightingStyleTwoWeaponFighting(), true
+		ref = refs.Statuses.FightingStyleTwoWeaponFighting()
 	default:
-		return nil, false
+		return "", false
 	}
+	return ref.ID, true
 }
 
 // All returns all available fighting styles

@@ -17,10 +17,9 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // rageRingItem is an item with two charges that lets its wearer rage.
@@ -36,33 +35,32 @@ func rageRingItem(t *testing.T) magicitems.Data {
 // useRageFromTheItem stands in for the resolver's effect machine for a worn
 // item's Rage, as useRageFromItsDescription does for the barbarian's own: it
 // asks the sheet for the grant's description (a refusal is returned, nothing
-// built or paid), builds the status with the item's ability and its wearer as
-// the origin, pays the cost at the gate, and publishes the status.
-func useRageFromTheItem(ctx context.Context, t *testing.T, c *Character) error {
+// given or paid), gives the status, pays the cost at the gate, and holds the
+// status on the wearer.
+func useRageFromTheItem(_ context.Context, t *testing.T, c *Character) error {
 	t.Helper()
 	out, err := c.GrantedAbility(&GrantedAbilityInput{ItemID: "rage-cloak", Grant: "rage"})
 	if err != nil {
 		return err
 	}
-	status := out.Definition.Effect.Condition
-	built, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{
-		Ref: status.Ref.String(), Config: status.Parameters, MemberID: c.GetID(),
-		Origin: &dnd5eEvents.ConditionOrigin{Ref: out.Definition.Ref, EntityID: c.GetID()},
-	})
-	require.NoError(t, err)
+	given := giveStatus(t, out.Definition.Effect.Status)
 	if err := combat.Pay(c, out.Definition.Cost); err != nil {
 		return err
 	}
-	return dnd5eEvents.ConditionAppliedTopic.On(c.bus).Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target: c, Source: dnd5eEvents.ConditionSourceFeature, Condition: built.Condition,
-	})
+	c.SetStatuses(append(c.Statuses(), given))
+	return nil
 }
 
-func stopRaging(ctx context.Context, t *testing.T, c *Character) {
+// stopRaging takes the raging status off the sheet, as its ending does.
+func stopRaging(_ context.Context, t *testing.T, c *Character) {
 	t.Helper()
-	require.NoError(t, dnd5eEvents.ConditionRemovedTopic.On(c.bus).Publish(ctx, dnd5eEvents.ConditionRemovedEvent{
-		MemberID: c.GetID(), ConditionRef: refs.Conditions.Raging().String(),
-	}))
+	kept := []status.Data{}
+	for _, held := range c.Statuses() {
+		if held.ID != "raging" {
+			kept = append(kept, held)
+		}
+	}
+	c.SetStatuses(kept)
 }
 
 func rageRowOf(c *Character, own bool) AvailableAbility {
@@ -75,12 +73,7 @@ func rageRowOf(c *Character, own bool) AvailableAbility {
 }
 
 func isRaging(c *Character) bool {
-	for _, condition := range c.GetConditions() {
-		if condition.Ref().String() == refs.Conditions.Raging().String() {
-			return true
-		}
-	}
-	return false
+	return hasStatus(c, "raging")
 }
 
 // Test 4: a wearer who is not a barbarian is not offered Rage again.
@@ -125,7 +118,6 @@ func (s *NobodyRagesTwiceSuite) SetupTest() { s.ctx = context.Background() }
 
 func (s *NobodyRagesTwiceSuite) barbarianWearing() (*Character, events.EventBus) {
 	data := fullSheet(&s.Suite)
-	data.Conditions = nil
 	data.ActionEconomy.BonusActionsRemaining = 2
 	s.Require().NoError(AddItem(data, rageRingItem(s.T())))
 	bus := events.NewEventBus()

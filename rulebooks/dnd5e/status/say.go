@@ -4,6 +4,7 @@
 package status
 
 import (
+	"cmp"
 	"encoding/json"
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
@@ -11,8 +12,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	dndfx "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 )
 
 // SayInput is one status in the author's words, as Compile takes it.
@@ -46,24 +45,31 @@ type SayOutput struct {
 }
 
 // Say gives the engine's sentence for one status, built from the words
-// table's labels and nothing else but the joining words. A status [Compile]
-// refuses is refused the same way, unchanged: the [*Refusal] carries the place
-// inside the status.
+// table's labels and nothing else but the joining words. A status whose words
+// refuse is refused the same way, unchanged: the [*Refusal] carries the place
+// inside the status. No engine is asked: a word the new shape holds back
+// ([CompileStatus] refuses it) is still said.
 func Say(in *SayInput) (*SayOutput, error) {
 	var compile *CompileInput
 	if in != nil {
 		compile = &CompileInput{ID: in.ID, Status: in.Status, AllowUnreleased: in.AllowUnreleased}
 	}
-	compiled, err := Compile(compile)
+	compiled, err := read(compile)
 	if err != nil {
 		return nil, err
 	}
-	// Compile accepted it, so every decode below is of a document it judged.
+	if !compiled.holdsNothing {
+		// The words' own refusals (no change, no ending); no engine is asked.
+		if _, err := compiled.library(); err != nil {
+			return nil, err
+		}
+	}
+	// read accepted it, so every decode below is of a document it judged.
 	top, err := allWords.object(in.Status, "the status", PlaceStatus)
 	if err != nil {
 		return nil, err
 	}
-	out := &SayOutput{Name: compiled.Name}
+	out := &SayOutput{Name: compiled.name}
 	var changes, given, rules, halves []string
 	for _, w := range table {
 		if w.writtenIn() != PlaceStatus || w.shape != ShapeList {
@@ -97,11 +103,30 @@ func Say(in *SayInput) (*SayOutput, error) {
 			}
 		}
 	}
-	if compiled.HoldsNothing {
+	if compiled.holdsNothing {
 		// Only its when_given rows: there is no maintenance and no again to say.
 		out.Sentence = out.Name + ": " + upperFirst(strings.Join(given, "; ")) +
 			". It holds nothing, so this happens every time it is given."
 		return out, nil
+	}
+	// A place's words stand where a creature's changes do.
+	if raw, ok := top[wordObscures]; ok {
+		obscures, _ := lookup(PlaceStatus, wordObscures)
+		v, err := allWords.oneOf(obscures, raw, wordObscures)
+		if err != nil {
+			return nil, err
+		}
+		text := strings.ReplaceAll(obscures.label, "{value}", v.label)
+		out.Parts = append(out.Parts, SaidPart{Path: wordObscures, Text: text})
+		changes = append(changes, text)
+	}
+	if raw, ok := top[wordOccupants]; ok {
+		text, err := sayOccupants(raw)
+		if err != nil {
+			return nil, err
+		}
+		out.Parts = append(out.Parts, SaidPart{Path: wordOccupants, Text: text})
+		changes = append(changes, text)
 	}
 	if raw, ok := top[wordKeptBy]; ok {
 		kept, _ := lookup(PlaceStatus, wordKeptBy)
@@ -115,16 +140,26 @@ func Say(in *SayInput) (*SayOutput, error) {
 	written, ok := top[wordAgain]
 	if !ok {
 		// A mark that does not say: a second giving finds it already held.
-		written = jsontext.Value(`"` + string(AgainIgnored) + `"`)
+		written = jsontext.Value(`"` + string(AgainRefused) + `"`)
 	}
 	v, err := allWords.oneOf(again, written, wordAgain)
 	if err != nil {
 		return nil, err
 	}
 	out.Parts = append(out.Parts, SaidPart{Path: wordAgain, Text: v.label})
+	var refusedPart string
+	if raw, ok := top[wordWhenRefused]; ok {
+		var refusedSays string
+		if err := jsonv2.Unmarshal(raw, &refusedSays); err != nil {
+			return nil, refuse(wordWhenRefused, "when_refused: must be non-empty text")
+		}
+		refusedWord, _ := lookup(PlaceStatus, wordWhenRefused)
+		refusedPart = strings.ReplaceAll(refusedWord.label, "{value}", refusedSays)
+		out.Parts = append(out.Parts, SaidPart{Path: wordWhenRefused, Text: refusedPart})
+	}
 	// The parts follow the table's order of lists; the author's order of rows
 	// is changes, when_given, maintenance, again.
-	order := map[string]int{wordChanges: 0, wordWhenGiven: 1, wordMaintenance: 2, wordKeptBy: 3, wordAgain: 4}
+	order := map[string]int{wordObscures: 0, wordOccupants: 0, wordChanges: 0, wordWhenGiven: 1, wordMaintenance: 2, wordKeptBy: 3, wordAgain: 4, wordWhenRefused: 5}
 	slices.SortStableFunc(out.Parts, func(a, b SaidPart) int {
 		return order[partWord(a.Path)] - order[partWord(b.Path)]
 	})
@@ -149,8 +184,75 @@ func Say(in *SayInput) (*SayOutput, error) {
 		sentence.WriteString("It is kept up by the one who gave it: what ends it is its keeper's. ")
 	}
 	sentence.WriteString(upperFirst(v.label) + ".")
+	if refusedPart != "" {
+		sentence.WriteString(" " + upperFirst(refusedPart) + ".")
+	}
 	out.Sentence = sentence.String()
 	return out, nil
+}
+
+// sayOccupants says an occupants object from the table's labels: when,
+// the damage dealt, and the save that softens it, when written.
+func sayOccupants(raw jsontext.Value) (string, error) {
+	fields, err := allWords.object(raw, wordOccupants, PlaceOccupants)
+	if err != nil {
+		return "", err
+	}
+	onEntry, _ := lookup(PlaceOccupants, wordOn)
+	var on []string
+	if err := jsonv2.Unmarshal(fields[wordOn], &on); err != nil {
+		return "", refuse(wordOccupants+"."+wordOn, "%s.%s: must be a list", wordOccupants, wordOn)
+	}
+	whens := make([]string, 0, len(on))
+	for _, word := range on {
+		v, ok := onEntry.valueOf(word)
+		if !ok {
+			return "", refuse(wordOccupants+"."+wordOn, "%s.%s: %q is not one of: %s", wordOccupants, wordOn, word, allWords.valueWords(onEntry))
+		}
+		whens = append(whens, v.label)
+	}
+	said := strings.ReplaceAll(onEntry.label, "{value}", strings.Join(whens, ", or "))
+	damageEntry, _ := lookup(PlaceOccupants, wordDamage)
+	damage, err := sayHeld(damageEntry, fields[wordDamage])
+	if err != nil {
+		return "", err
+	}
+	said += ", it " + damage
+	if raw, ok := fields[wordSave]; ok {
+		saveEntry, _ := lookup(PlaceOccupants, wordSave)
+		save, err := sayHeld(saveEntry, raw)
+		if err != nil {
+			return "", err
+		}
+		said += "; " + save
+	}
+	return said, nil
+}
+
+// sayHeld says an object of the words of e's place into e's label, each
+// word's value (its value's label, for a closed word) filling its own
+// {word}.
+func sayHeld(e entry, raw jsontext.Value) (string, error) {
+	fields, err := allWords.object(raw, e.word, e.holds)
+	if err != nil {
+		return "", err
+	}
+	said := e.label
+	for _, inner := range table {
+		if inner.place != e.holds {
+			continue
+		}
+		value, ok := fields[inner.word]
+		if !ok {
+			return "", refuse(e.word, "%s.%s: is missing", e.word, inner.word)
+		}
+		text, err := sayWord(entry{word: inner.word, shape: inner.shape, label: "{value}", values: inner.values}, value)
+		if err != nil {
+			return "", err
+		}
+		said = strings.ReplaceAll(said, "{"+inner.word+"}", text)
+	}
+	return said, nil
 }
 
 // partWord is the word a part's path starts with.
@@ -244,6 +346,12 @@ func sayWord(e entry, raw jsontext.Value) (string, error) {
 			return "", refuse(e.word, "%s: %q is not one of: %s", e.word, phrase, allWords.valueWords(e))
 		}
 		return v.label, nil
+	case ShapeDice:
+		var dice string
+		if err := jsonv2.Unmarshal(raw, &dice); err != nil {
+			return "", refuse(e.word, "%s: must be dice such as 2d6", e.word)
+		}
+		return strings.ReplaceAll(e.label, "{value}", dice), nil
 	case ShapeText:
 		var text string
 		if err := jsonv2.Unmarshal(raw, &text); err != nil {
@@ -251,7 +359,7 @@ func sayWord(e entry, raw jsontext.Value) (string, error) {
 		}
 		if e.place == PlaceChange && (e.word == wordBodyDoes || e.word == wordDrawnOn) {
 			// An id is said by its last segment: drunken-sway, not dnd5e:activities:drunken-sway.
-			text = dndfx.SeenWords(text)
+			text = lastSegment(text)
 		}
 		return strings.ReplaceAll(e.label, "{value}", text), nil
 	case ShapeEntries:
@@ -351,4 +459,44 @@ func isSaveWhen(place Place, raw jsontext.Value) bool {
 	}
 	_, ok := fields[wordSaveWhen]
 	return ok
+}
+
+// lastSegment is the last part of an id, which a sentence says it by:
+// "drunken-sway" for dnd5e:activities:drunken-sway, and "fast" for an id of
+// four parts such as dnd5e:activities:sway:fast.
+func lastSegment(id string) string {
+	if i := strings.LastIndexByte(id, ':'); i >= 0 {
+		return id[i+1:]
+	}
+	return id
+}
+
+// SayGiven says the status id as g has it, for one who gives it by id and
+// tells its user what it does: a world status is said from its author's
+// words ([Say]), parts and all; a rulebook status, whose words are the
+// engine's and no author's, is its title (its id when it has none) as
+// Name and its Detail as Sentence, with no parts. It fails on an id g does
+// not have and on a world status that does not compile, in the compiler's
+// words.
+func (g *Game) SayGiven(id string) (*SayOutput, error) {
+	t, ok, err := g.lookup(id)
+	switch {
+	case err != nil:
+		return nil, err
+	case !ok:
+		return nil, errNotOnTheList{id: id}
+	}
+	if g.world != nil {
+		if words, ok := g.world.words[id]; ok {
+			return Say(&SayInput{ID: id, Status: words})
+		}
+	}
+	var read struct {
+		Title  string `json:"title"`
+		Detail string `json:"detail"`
+	}
+	if err := json.Unmarshal(t.text, &read); err != nil {
+		return nil, fmt.Errorf("status %q: %w", id, err)
+	}
+	return &SayOutput{Name: cmp.Or(read.Title, id), Sentence: read.Detail}, nil
 }

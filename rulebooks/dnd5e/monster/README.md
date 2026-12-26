@@ -11,7 +11,6 @@ and runtime action-object path no longer exist.
 |---|---|
 | `monster` | Runtime sheet, `Data`, direct shared action-definition storage, pure `Load`, `SheetKeeper`, and `ToData` |
 | `monster/monsters` | Built-in stat-block factories and the canonical ref registry |
-| `monstertraits` | Condition-style trait loading and attachment |
 | `combat/actions` | Shared inert `Definition` and typed attack profiles used by every producer |
 | `refs` | Canonical monster, monster-action-content, and trait refs |
 
@@ -54,9 +53,9 @@ condition registry creates behavior from the ref and opaque parameters;
 resolution handles optional saves and publishes the prepared behavior. The
 condition owns subscriptions and lifecycle.
 
-Factory-time traits such as immunity and vulnerability remain persisted JSON
-loaded by `monstertraits`. Loading persisted traits uses `AddLoadedCondition`
-and does not dirty an unchanged sheet. A live `ConditionAppliedEvent` reaches
+A monster's traits are statuses. Persisted condition blobs are carried by
+`monster.Load` so `ToData` writes back what it read, and are never applied.
+A live `ConditionAppliedEvent` reaches
 the monster's `SheetKeeper`, applies the condition, appends it, and marks the
 sheet dirty.
 
@@ -72,13 +71,6 @@ Pure reload validates and deep-clones definitions directly:
 
 ```go
 m, err := monster.Load(ctx, data)
-```
-
-The composition entry point remains convenient when traits also need attaching:
-
-```go
-m, err := monstertraits.LoadMonster(ctx, data)
-err = monstertraits.AttachMonster(ctx, m, bus, roller)
 ```
 
 `Monster.Actions()` and `ToData().Actions` return deep clones. Mutating their

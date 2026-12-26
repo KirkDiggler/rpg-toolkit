@@ -81,7 +81,7 @@ func (s *SavingThrowTestSuite) subscribeSaveModifier(
 		func(_ context.Context, _ *dnd5eEvents.SavingThrowChainEvent,
 			c chain.Chain[*dnd5eEvents.SavingThrowChainEvent],
 		) (chain.Chain[*dnd5eEvents.SavingThrowChainEvent], error) {
-			addErr := c.Add(combat.StageConditions, name,
+			addErr := c.Add(combat.StageStatuses, name,
 				func(_ context.Context, e *dnd5eEvents.SavingThrowChainEvent,
 				) (*dnd5eEvents.SavingThrowChainEvent, error) {
 					source := dnd5eEvents.SaveModifierSource{
@@ -187,7 +187,7 @@ func (s *SavingThrowTestSuite) TestAdvantage() {
 		DC:       12,
 		Modifier: 2,
 	}
-	s.grantSave("Dodging", refs.Conditions.Dodging(), "hero")
+	s.grantSave("Dodging", refs.Statuses.Dodging(), "hero")
 
 	result, err := MakeSavingThrow(s.ctx, s.withSources(input))
 	s.Require().NoError(err)
@@ -214,7 +214,7 @@ func (s *SavingThrowTestSuite) TestDisadvantage() {
 		DC:       15,
 		Modifier: 4,
 	}
-	s.imposeSave("Poisoned", refs.Conditions.Poisoned(), "hero")
+	s.imposeSave("Poisoned", refs.Statuses.Poisoned(), "hero")
 
 	result, err := MakeSavingThrow(s.ctx, s.withSources(input))
 	s.Require().NoError(err)
@@ -293,7 +293,7 @@ func (s *SavingThrowTestSuite) TestNatural20WithAdvantage() {
 		DC:       15,
 		Modifier: 1,
 	}
-	s.grantSave("Dodging", refs.Conditions.Dodging(), "hero")
+	s.grantSave("Dodging", refs.Statuses.Dodging(), "hero")
 
 	result, err := MakeSavingThrow(s.ctx, s.withSources(input))
 	s.Require().NoError(err)
@@ -319,7 +319,7 @@ func (s *SavingThrowTestSuite) TestNatural1WithDisadvantage() {
 		DC:       10,
 		Modifier: 3,
 	}
-	s.imposeSave("Poisoned", refs.Conditions.Poisoned(), "hero")
+	s.imposeSave("Poisoned", refs.Statuses.Poisoned(), "hero")
 
 	result, err := MakeSavingThrow(s.ctx, s.withSources(input))
 	s.Require().NoError(err)
@@ -391,8 +391,8 @@ func (s *SavingThrowTestSuite) TestAdvantageAndDisadvantageCancelOut() {
 		DC:       15,
 		Modifier: 2,
 	}
-	s.grantSave("Helped", refs.Conditions.Helped(), "ally")
-	s.imposeSave("Poisoned", refs.Conditions.Poisoned(), "hero")
+	s.grantSave("Helped", refs.Statuses.Helped(), "ally")
+	s.imposeSave("Poisoned", refs.Statuses.Poisoned(), "hero")
 
 	result, err := MakeSavingThrow(s.ctx, s.withSources(input))
 	s.Require().NoError(err)
@@ -401,51 +401,6 @@ func (s *SavingThrowTestSuite) TestAdvantageAndDisadvantageCancelOut() {
 	s.Equal(11, result.Roll, "should roll normally when advantage and disadvantage cancel")
 	s.Equal(13, result.Total, "total should be 11 + 2 = 13")
 	s.False(result.Success, "13 should fail against DC 15")
-}
-
-func (s *SavingThrowTestSuite) TestBaneContributionProducesCheckedCalculationWithOneD4UnderAdvantage() {
-	s.mockRoller.EXPECT().RollN(s.ctx, 2, 20).Return([]int{12, 16}, nil)
-	s.mockRoller.EXPECT().RollN(s.ctx, 1, 4).Return([]int{4}, nil)
-	s.grantSave("Dodging", refs.Conditions.Dodging(), "hero")
-
-	result, err := MakeSavingThrow(s.ctx, &SavingThrowInput{
-		Roller: s.mockRoller, EventBus: s.bus, SaverID: "hero", Ability: abilities.CHA,
-		DC: 14, Modifier: 2,
-		D20Source:      dnd5eEvents.RollSource{Ref: refs.Spells.SacredFlame(), Name: "Sacred Flame"},
-		ModifierSource: dnd5eEvents.RollSource{Ref: refs.Abilities.Charisma(), Name: "Charisma"},
-		Contributions: []dnd5eEvents.DiceContribution{{
-			Source: dnd5eEvents.RollSource{Ref: refs.Spells.Bane(), Name: "Bane", SourceID: "bard-a"},
-			Dice:   "1d4", Subtract: true,
-		}},
-	})
-	s.Require().NoError(err)
-	s.Equal(16, result.Roll)
-	s.Equal(14, result.Total)
-	s.True(result.Success)
-	s.Require().NotNil(result.Calculation)
-	s.Require().NoError(dnd5eEvents.ValidateRollCalculation(result.Calculation))
-	s.Require().Len(result.Calculation.Components, 3)
-	s.Equal([]int{12, 16}, result.Calculation.Components[0].Dice.OriginalRolls)
-	s.Equal([]int{1}, result.Calculation.Components[0].Dice.KeptIndices)
-	s.True(result.Calculation.Components[2].SubtractDice)
-	s.Equal([]int{4}, result.Calculation.Components[2].Dice.FinalRolls)
-}
-
-func (s *SavingThrowTestSuite) TestContributionDescriptionsAreValidatedBeforeD20RNG() {
-	input := &SavingThrowInput{
-		Roller: s.mockRoller, EventBus: s.bus, SaverID: "hero",
-		Ability: abilities.CON, DC: 10,
-		D20Source:      dnd5eEvents.RollSource{Ref: refs.Spells.SacredFlame(), Name: "Sacred Flame"},
-		ModifierSource: dnd5eEvents.RollSource{Ref: refs.Abilities.Constitution(), Name: "Constitution"},
-		Contributions: []dnd5eEvents.DiceContribution{{
-			Source: dnd5eEvents.RollSource{Ref: refs.Spells.Bane(), Name: "Bane", SourceID: "bard-a"},
-			Dice:   "-1d4", Subtract: true,
-		}},
-	}
-	result, err := MakeSavingThrow(s.ctx, input)
-	s.Require().Error(err)
-	s.Nil(result)
-	s.Contains(err.Error(), "contributions are invalid")
 }
 
 func (s *SavingThrowTestSuite) TestMandatoryCalculationSourcesAreValidatedBeforeRNG() {
@@ -479,11 +434,11 @@ func (s *SavingThrowTestSuite) TestChainGrantsAdvantage() {
 		func(_ context.Context, event *dnd5eEvents.SavingThrowChainEvent, c chain.Chain[*dnd5eEvents.SavingThrowChainEvent]) (chain.Chain[*dnd5eEvents.SavingThrowChainEvent], error) {
 			// Grant advantage on DEX saves
 			if event.Ability == abilities.DEX {
-				addErr := c.Add(combat.StageConditions, "dodging", func(_ context.Context, e *dnd5eEvents.SavingThrowChainEvent) (*dnd5eEvents.SavingThrowChainEvent, error) {
+				addErr := c.Add(combat.StageStatuses, "dodging", func(_ context.Context, e *dnd5eEvents.SavingThrowChainEvent) (*dnd5eEvents.SavingThrowChainEvent, error) {
 					e.AdvantageSources = append(e.AdvantageSources, dnd5eEvents.SaveModifierSource{
 						Name:       "Dodging",
 						SourceType: "condition",
-						SourceRef:  refs.Conditions.Dodging(),
+						SourceRef:  refs.Statuses.Dodging(),
 						EntityID:   "hero",
 					})
 					return e, nil
@@ -530,11 +485,11 @@ func (s *SavingThrowTestSuite) TestChainGrantsDisadvantage() {
 	saveChain := dnd5eEvents.SavingThrowChain.On(s.bus)
 	_, err := saveChain.SubscribeWithChain(s.ctx,
 		func(_ context.Context, _ *dnd5eEvents.SavingThrowChainEvent, c chain.Chain[*dnd5eEvents.SavingThrowChainEvent]) (chain.Chain[*dnd5eEvents.SavingThrowChainEvent], error) {
-			addErr := c.Add(combat.StageConditions, "poisoned", func(_ context.Context, e *dnd5eEvents.SavingThrowChainEvent) (*dnd5eEvents.SavingThrowChainEvent, error) {
+			addErr := c.Add(combat.StageStatuses, "poisoned", func(_ context.Context, e *dnd5eEvents.SavingThrowChainEvent) (*dnd5eEvents.SavingThrowChainEvent, error) {
 				e.DisadvantageSources = append(e.DisadvantageSources, dnd5eEvents.SaveModifierSource{
 					Name:       "Poisoned",
 					SourceType: "condition",
-					SourceRef:  refs.Conditions.Poisoned(),
+					SourceRef:  refs.Statuses.Poisoned(),
 					EntityID:   "hero",
 				})
 				return e, nil
@@ -580,7 +535,7 @@ func (s *SavingThrowTestSuite) TestChainAddsBonus() {
 	saveChain := dnd5eEvents.SavingThrowChain.On(s.bus)
 	_, err := saveChain.SubscribeWithChain(s.ctx,
 		func(_ context.Context, _ *dnd5eEvents.SavingThrowChainEvent, c chain.Chain[*dnd5eEvents.SavingThrowChainEvent]) (chain.Chain[*dnd5eEvents.SavingThrowChainEvent], error) {
-			addErr := c.Add(combat.StageConditions, "bless", func(_ context.Context, e *dnd5eEvents.SavingThrowChainEvent) (*dnd5eEvents.SavingThrowChainEvent, error) {
+			addErr := c.Add(combat.StageStatuses, "bless", func(_ context.Context, e *dnd5eEvents.SavingThrowChainEvent) (*dnd5eEvents.SavingThrowChainEvent, error) {
 				e.BonusSources = append(e.BonusSources, dnd5eEvents.SaveBonusSource{
 					SaveModifierSource: dnd5eEvents.SaveModifierSource{
 						Name:       "Bless",
@@ -639,8 +594,8 @@ func (s *SavingThrowTestSuite) TestChainAddsBonus() {
 // their ally's Help had been eaten.
 func (s *SavingThrowTestSuite) TestCancellationIsRecordedNotErased() {
 	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(12, nil)
-	s.grantSave("Helped", refs.Conditions.Helped(), "ally")
-	s.imposeSave("Poisoned", refs.Conditions.Poisoned(), "hero")
+	s.grantSave("Helped", refs.Statuses.Helped(), "ally")
+	s.imposeSave("Poisoned", refs.Statuses.Poisoned(), "hero")
 
 	input := &SavingThrowInput{
 		Roller:   s.mockRoller,

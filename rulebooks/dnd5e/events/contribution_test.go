@@ -30,18 +30,6 @@ func TestRollContributionVocabularyKeepsEntityIdentityOnItsSource(t *testing.T) 
 	require.Equal(t, RollKind("saving_throw"), RollKindSavingThrow)
 }
 
-func TestConditionAddressIsExactlyMemberConditionAndSource(t *testing.T) {
-	address := ConditionAddress{
-		MemberID:     "target-1",
-		ConditionRef: refs.Conditions.Baned().String(),
-		SourceID:     "bard-a",
-	}
-
-	require.Equal(t, "target-1", address.MemberID)
-	require.Equal(t, refs.Conditions.Baned().String(), address.ConditionRef)
-	require.Equal(t, "bard-a", address.SourceID)
-}
-
 func TestCloneRollCalculationPreservesSourceEntityIdentity(t *testing.T) {
 	modifier := 2
 	original := &RollCalculation{

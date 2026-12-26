@@ -16,6 +16,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/kits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Data represents the serializable form of a monster.
@@ -57,8 +58,23 @@ type Data struct {
 	// Features (special abilities like Nimble Escape)
 	Features []json.RawMessage `json:"features,omitempty"`
 
-	// Conditions (runtime state: poisoned, hidden, etc.)
-	Conditions []json.RawMessage `json:"conditions,omitempty"`
+	// savedConditions is the "conditions" key of a decoded sheet saved
+	// before monsters held statuses ([Data.UnmarshalJSON]): runtime only,
+	// never written.
+	savedConditions []json.RawMessage
+
+	// Statuses are the statuses this monster holds, as they are saved:
+	// which status each one is and where it has got to (see [status.Data]).
+	// The sheet carries them from load to save, and reads them for its own
+	// limits (can it act, move, notice, speak; its maximum hit points) over
+	// the game the host gives it ([Monster.ReadStatusesIn]). Whoever holds
+	// the game's statuses reads the rest through
+	// [Monster.Statuses] and writes them back with [Monster.SetStatuses].
+	Statuses []status.Data `json:"statuses,omitempty"`
+
+	// statusGame is the game a host gave this saved sheet to read its
+	// statuses in ([Data.ReadStatusesIn]): runtime only, never in JSON.
+	statusGame *status.Game
 
 	// Inventory (potions, items)
 	Inventory []InventoryItemData `json:"inventory,omitempty"`
@@ -95,6 +111,25 @@ type Data struct {
 	Wallet currency.Money `json:"wallet,omitzero"`
 }
 
+// UnmarshalJSON decodes a saved sheet: encoding/json's own decode, in one
+// pass, plus one key no field holds. "conditions" is the list a sheet was
+// saved with before monsters held statuses; it is kept unexported, so only a
+// decoded sheet can carry it, and [Load] refuses a sheet carrying it,
+// by name, while [LoadFromData] drops it ([ErrHoldsCondition]). Nothing writes
+// the key back. The error is the decode's.
+func (d *Data) UnmarshalJSON(b []byte) error {
+	type plain Data
+	wire := struct {
+		*plain
+		Conditions []json.RawMessage `json:"conditions"`
+	}{plain: (*plain)(d)}
+	if err := json.Unmarshal(b, &wire); err != nil {
+		return err
+	}
+	d.savedConditions = wire.Conditions
+	return nil
+}
+
 // SpeedData represents monster movement speeds in feet
 type SpeedData struct {
 	Walk   int `json:"walk"`
@@ -104,12 +139,12 @@ type SpeedData struct {
 	Burrow int `json:"burrow,omitempty"`
 }
 
-// SensesData represents monster sensory capabilities
+// SensesData is the stat block's passive Perception. The senses a block
+// lists (darkvision, blindsight, truesight) are statuses the monster holds
+// (status.DarkvisionID and its kin, given with their feet), so the host
+// reads them with every other status: status.ReadVeils, and
+// status.SheetRead.SightFeet over [Monster.SightFeet].
 type SensesData struct {
-	Darkvision        int `json:"darkvision,omitempty"` // feet
-	Blindsight        int `json:"blindsight,omitempty"`
-	Tremorsense       int `json:"tremorsense,omitempty"`
-	Truesight         int `json:"truesight,omitempty"`
 	PassivePerception int `json:"passive_perception"`
 }
 
@@ -128,15 +163,15 @@ type ProficiencyData struct {
 
 // SlotsLeft reports how many of a turn's slots this saved sheet has left,
 // answering from Economy, or from a full turn when Economy is nil. It answers
-// zero when the holder cannot act, its held conditions cannot be read, or the
+// zero when the holder cannot act, its held statuses cannot be
+// read (a site's status with no game set: [Data.ReadStatusesIn]), or the
 // slot is not one of the three turn slots. The sheet is not changed.
 func (d *Data) SlotsLeft(slot coreCombat.ActionType) int {
 	left := accountOf(d.Economy).SlotsLeft(slot)
 	if left == 0 {
 		return 0
 	}
-	cannot, err := cannotActFromConditions(nil, d.Conditions)
-	if err != nil || cannot.CannotAct {
+	if d.cannotActSaved() {
 		return 0
 	}
 	return left
@@ -144,13 +179,12 @@ func (d *Data) SlotsLeft(slot coreCombat.ActionType) int {
 
 // CapacityLeft reports the saved account's remaining keyed capacity, or a full
 // turn's when Economy is nil. It answers zero for action-banked capacity if
-// the holder cannot act or its held conditions cannot be read. The sheet is not
+// the holder cannot act or its held statuses cannot be read. The sheet is not
 // changed.
 func (d *Data) CapacityLeft(key combat.CapacityType) int {
 	left := accountOf(d.Economy).CapacityLeft(key)
 	if left != 0 && combat.IsActionBankedCapacity(key) {
-		cannot, err := cannotActFromConditions(nil, d.Conditions)
-		if err != nil || cannot.CannotAct {
+		if d.cannotActSaved() {
 			return 0
 		}
 	}

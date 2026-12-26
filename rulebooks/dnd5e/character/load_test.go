@@ -12,14 +12,12 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/equipment"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
@@ -43,19 +41,6 @@ func (s *PureLoadTestSuite) SetupTest() {
 	s.ctx = context.Background()
 }
 
-// ragingBlob is a persisted Raging condition in the exact bytes its own
-// serializer produces, so that a byte comparison downstream is a claim about
-// the loader carrying it rather than about this test's JSON matching the
-// serializer's field order.
-func ragingBlob(s *suite.Suite) json.RawMessage {
-	raging := composedCharacterRage(s, "char-load")
-
-	raw, err := raging.ToJSON()
-	s.Require().NoError(err)
-
-	return raw
-}
-
 // rageBlob is a persisted Rage feature, canonicalized the same way.
 func rageBlob(s *suite.Suite) json.RawMessage {
 	seed, err := json.Marshal(features.RageData{
@@ -69,19 +54,6 @@ func rageBlob(s *suite.Suite) json.RawMessage {
 	s.Require().NoError(err)
 
 	raw, err := feature.ToJSON()
-	s.Require().NoError(err)
-
-	return raw
-}
-
-// brutalCriticalBlob is a second persisted condition, canonicalized the same
-// way, for the tests that need a sheet carrying more than one.
-func brutalCriticalBlob(s *suite.Suite) json.RawMessage {
-	brutal := &conditions.BrutalCriticalCondition{
-		MemberID: "char-load",
-	}
-
-	raw, err := brutal.ToJSON()
 	s.Require().NoError(err)
 
 	return raw
@@ -130,8 +102,7 @@ func fullSheet(s *suite.Suite) *Data {
 		Resources: map[coreResources.ResourceKey]RecoverableResourceData{
 			resources.RageCharges: {Current: 2, Maximum: 3, ResetType: coreResources.ResetLongRest},
 		},
-		Features:   []json.RawMessage{rageBlob(s)},
-		Conditions: []json.RawMessage{ragingBlob(s)},
+		Features: []json.RawMessage{rageBlob(s)},
 		ActionEconomy: &ActionEconomyData{
 			TurnNumber:            4,
 			ActionsRemaining:      1,
@@ -170,58 +141,28 @@ func (s *PureLoadTestSuite) TestRoundTripsByteIdenticalWithNoBus() {
 	s.Require().Equal(marshalData(&s.Suite, data), marshalData(&s.Suite, mustToData(s.T(), char)))
 }
 
-// Named separately because it is the one this migration exists to protect: the
-// conditions survive a load that never saw a bus, which is what lets the attach
-// loop move out of the loader.
-func (s *PureLoadTestSuite) TestConditionsSurviveALoadWithNoBus() {
-	char, err := Load(s.ctx, fullSheet(&s.Suite))
-	s.Require().NoError(err)
-
-	s.Require().Contains(mustToData(s.T(), char).Conditions, ragingBlob(&s.Suite))
-}
-
-// A loaded sheet is inert. Nothing is applied, nothing is subscribed, and no
-// bus is held — the conditions are parsed and waiting, not running.
-func (s *PureLoadTestSuite) TestLoadAppliesNothing() {
-	char, err := Load(s.ctx, fullSheet(&s.Suite))
-	s.Require().NoError(err)
-
-	s.Require().Nil(char.bus, "a pure load holds no bus")
-	s.Require().Empty(char.subscriptionIDs, "a pure load subscribes to nothing")
-
-	for _, cond := range char.GetConditions() {
-		s.Require().False(cond.IsApplied(), "a pure load applies no condition")
-	}
-	for key, resource := range char.resources {
-		s.Require().False(resource.IsApplied(), "a pure load applies no resource: %s", key)
-	}
-}
-
-// The strict path refuses a condition blob it cannot read, and the error says
-// which blob. Refusing is the whole divergence: a sheet that comes back short
-// one condition looks exactly like a sheet that never had it.
-func (s *PureLoadTestSuite) TestStrictLoadRefusesAMalformedCondition() {
-	data := fullSheet(&s.Suite)
-	data.Conditions = append(data.Conditions, json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"nope"}}`))
+// The strict path refuses any condition blob: a character holds statuses. The
+// error says which blob. Refusing is the whole divergence: a sheet that comes
+// back short one condition looks exactly like a sheet that never had it.
+func (s *PureLoadTestSuite) TestStrictLoadRefusesACondition() {
+	data := savedWith(s.T(), fullSheet(&s.Suite), `{"ref":{"module":"dnd5e","type":"conditions","id":"nope"}}`)
 
 	_, err := Load(s.ctx, data)
 
-	s.Require().Error(err)
-	s.Require().Contains(err.Error(), `"id":"nope"`, "the error names the blob that failed")
+	s.Require().ErrorIs(err, ErrHoldsCondition)
+	s.Require().Contains(err.Error(), "dnd5e:conditions:nope", "the error names the blob that failed")
 }
 
-// The same blob on the legacy path loads, and the condition is gone. This is
-// not a bug being pinned as correct — it is the behaviour ~20 callers have,
-// asserted so that the divergence is a decision rather than a surprise.
-func (s *PureLoadTestSuite) TestLegacyLoadDropsAMalformedCondition() {
-	data := fullSheet(&s.Suite)
-	data.Conditions = append(data.Conditions, json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"nope"}}`))
+// A blob too broken to name a ref is refused as an unreadable condition,
+// with its index, rather than an empty ref.
+func (s *PureLoadTestSuite) TestStrictLoadRefusesAnUnreadableCondition() {
+	data := savedWith(s.T(), fullSheet(&s.Suite), `{"ref":7}`)
 
-	char, err := LoadFromData(s.ctx, data, events.NewEventBus())
+	_, err := Load(s.ctx, data)
 
-	s.Require().NoError(err)
-	s.Require().Contains(heldRefs(authored(char)), refs.Conditions.Raging().String(), "the readable condition stays")
-	s.Require().NotContains(heldRefs(authored(char)), "dnd5e:conditions:nope", "the unreadable condition is silently dropped")
+	s.Require().ErrorIs(err, ErrHoldsCondition)
+	s.Require().Contains(err.Error(), "an unreadable condition 0")
+	s.Require().NotContains(err.Error(), "(::)")
 }
 
 // A sheet naming a race the catalogue does not hold is refused on both load
@@ -238,29 +179,6 @@ func (s *PureLoadTestSuite) TestASheetNamingAnUnknownRaceIsRefused() {
 	_, err = LoadFromData(s.ctx, data, events.NewEventBus())
 	s.Require().Error(err)
 	s.Equal(rpgerr.CodeInvalidArgument, rpgerr.GetCode(err))
-}
-
-// inFogBlob is an In Fog condition exactly as a sheet saved one before the
-// type was removed.
-var inFogBlob = json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"in_fog"},` +
-	`"member_id":"char-load","source_id":"area-1","source_ref":{"module":"dnd5e","type":"spells","id":"fog-cloud"}}`)
-
-// A sheet saved with a condition of a removed type is refused by the strict
-// load as an unknown ref, and the lenient load drops it and keeps the rest.
-func (s *PureLoadTestSuite) TestASheetSavedInFogFailsStrictLoadAndIsDroppedByLenientLoad() {
-	data := fullSheet(&s.Suite)
-	data.Conditions = append(data.Conditions, inFogBlob)
-
-	_, err := Load(s.ctx, data)
-	s.Require().ErrorIs(err, conditions.ErrUnknownCondition)
-
-	lenient, err := LoadFromData(s.ctx, data, events.NewEventBus())
-	s.Require().NoError(err)
-	saved, err := json.Marshal(mustToData(s.T(), lenient))
-	s.Require().NoError(err)
-	s.NotContains(string(saved), `"in_fog"`)
-	s.Require().Equal(marshalData(&s.Suite, fullSheet(&s.Suite)), marshalData(&s.Suite, mustToData(s.T(), lenient)),
-		"everything else the sheet carried survives")
 }
 
 // Features are the same species of loss as conditions, and get the same
@@ -466,35 +384,6 @@ func (s *PureLoadTestSuite) TestLoadThenAttachMatchesLoadFromData() {
 	s.Require().Equal(marshalData(&s.Suite, mustToData(s.T(), legacy)), marshalData(&s.Suite, mustToData(s.T(), pure)))
 }
 
-// Attach is what applies the conditions and attachable features a load parsed;
-// character-owned resources stay under the Character rest verbs.
-func (s *PureLoadTestSuite) TestAttachAppliesWhatLoadParsed() {
-	char, err := Load(s.ctx, fullSheet(&s.Suite))
-	s.Require().NoError(err)
-
-	s.Require().NoError(Attach(s.ctx, char, events.NewEventBus()))
-
-	s.Require().NotEmpty(authored(char))
-	for _, cond := range authored(char) {
-		s.Require().True(cond.IsApplied())
-	}
-	s.Require().False(char.GetResource(resources.RageCharges).IsApplied(),
-		"Attach does not apply character-owned resources")
-	s.Require().NotEmpty(char.subscriptionIDs, "the sheet keeper subscribed")
-}
-
-// The load's pending effects are drained, not read: what has been put on a bus
-// is not waiting to be put on another one.
-func (s *PureLoadTestSuite) TestAttachDrainsWhatItApplied() {
-	char, err := Load(s.ctx, fullSheet(&s.Suite))
-	s.Require().NoError(err)
-
-	s.Require().NoError(Attach(s.ctx, char, events.NewEventBus()))
-
-	s.Require().Empty(char.pendingEffects)
-	s.Require().NotEmpty(authored(char), "draining does not take the conditions off the sheet")
-}
-
 // Attaching the same sheet twice is refused rather than silently doubling every
 // handler it has.
 func (s *PureLoadTestSuite) TestAttachingTwiceIsRefused() {
@@ -510,58 +399,6 @@ func (s *PureLoadTestSuite) TestAttachRejectsANilBus() {
 	s.Require().NoError(err)
 
 	s.Require().Error(Attach(s.ctx, char, nil))
-}
-
-// Attribution, pinned: every condition goes on through the bus scoped to the
-// ref its loader routed on, and the ref comes from the load. A ConditionBehavior
-// cannot name itself, so if this pairing is not carried from load to attach,
-// per-effect attribution is not recoverable later.
-func (s *PureLoadTestSuite) TestAttachScopesEachConditionToItsRef() {
-	bus := newRecordingBus()
-
-	char, err := Load(s.ctx, fullSheet(&s.Suite))
-	s.Require().NoError(err)
-	s.Require().NoError(Attach(s.ctx, char, bus))
-
-	s.Require().Equal([]core.Ref{*refs.Conditions.Raging()}, bus.record.asked,
-		"the sheet's own condition, and nothing the sheet does not store")
-	s.Require().Contains(bus.record.byRef[*refs.Conditions.Raging()], events.Topic("dnd5e.saves.chain"))
-}
-
-// Attachable features use the same attribution seam as conditions. The feature
-// names itself directly, so Attach scopes its lifecycle with Feature.Ref and
-// does not infer identity from its persistence bytes.
-func (s *PureLoadTestSuite) TestAttachScopesAttachableFeatureToItsRef() {
-	wardingFlare, err := json.Marshal(features.WardingFlareData{
-		Ref: refs.Features.WardingFlare(), ID: "scoped-warding-flare", Name: "Warding Flare",
-		CharacterID: "scoped-cleric",
-	})
-	s.Require().NoError(err)
-	bus := newRecordingBus()
-
-	char, err := Load(s.ctx, &Data{RaceID: "human", Level: 1,
-		ID: "scoped-cleric", ClassID: classes.Cleric, Features: []json.RawMessage{wardingFlare},
-	})
-	s.Require().NoError(err)
-	s.Require().NoError(Attach(s.ctx, char, bus))
-
-	s.Require().Equal([]core.Ref{*refs.Features.WardingFlare()}, bus.record.asked,
-		"the feature attaches, and no reaction the sheet does not store")
-	s.Require().Contains(bus.record.byRef[*refs.Features.WardingFlare()], events.Topic("dnd5e.combat.attack.chain"))
-}
-
-// The sheet keeper's own hooks are not laundered into an effect's name: they
-// land unattributed, where a registration ledger can tell them apart from what
-// an effect subscribed.
-func (s *PureLoadTestSuite) TestKeeperHooksAreNotAttributedToAnEffect() {
-	bus := newRecordingBus()
-
-	char, err := Load(s.ctx, fullSheet(&s.Suite))
-	s.Require().NoError(err)
-	s.Require().NoError(Attach(s.ctx, char, bus))
-
-	s.Require().NotEmpty(bus.record.byRef[unattributed])
-	s.Require().NotContains(bus.record.byRef[unattributed], events.Topic("dnd5e.saves.chain"))
 }
 
 func TestPureLoadSuite(t *testing.T) {

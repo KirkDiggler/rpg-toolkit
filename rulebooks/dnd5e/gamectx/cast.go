@@ -53,9 +53,9 @@ import (
 // of the number being folded — Unarmored Defense adding WIS to AC — must refuse
 // with [ErrNotInCast] instead: leaving its contribution out answers a smaller
 // number that looks exactly like a character without the feature, which is how
-// a monk's AC was saved without WIS (rpg-toolkit#1965). Character.EffectiveAC
-// returns fold errors rather than swallowing them, so the refusal reaches the
-// caller instead of poisoning the other contributors silently.
+// a monk's AC was saved without WIS (rpg-toolkit#1965). A fold returns its
+// errors rather than swallowing them, so the refusal reaches the caller
+// instead of poisoning the other contributors silently.
 type Cast interface {
 	// Member returns a participant's combat-facing READ surface.
 	//

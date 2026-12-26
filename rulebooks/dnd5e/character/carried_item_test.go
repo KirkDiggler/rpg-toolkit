@@ -121,8 +121,7 @@ func TestACarriedItemOffersNoAbilityAndHoldsNoPool(t *testing.T) {
 		}
 	})
 	t.Run("the equipment view lists it, carried: no kind, no slot, no line", func(t *testing.T) {
-		ev, err := c.EquipmentView(ctx)
-		require.NoError(t, err)
+		ev := c.EquipmentView()
 		var row *EquippedItemView
 		for i := range ev.Items {
 			if ev.Items[i].ItemID == "key-1" {

@@ -1,0 +1,822 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package status
+
+import (
+	"fmt"
+
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+)
+
+// Do is one thing an effect does: one of 5e's kinds. A kind is an answer,
+// which changes what a question returns (advantage, a bonus, resistance),
+// or a step, which the courier carries out (give a status, ask for a save,
+// deal damage). Only this package's types are dos. Written as data, a do
+// is an object named by "kind" with that kind's fields beside it.
+type Do interface{ do() }
+
+// Status is something a creature holds in 5e (a condition, feature, spell
+// or item): its pools, the effects whose dos are 5e's kinds, and its
+// endings.
+type Status = effects.Status[Do]
+
+// Effect is one effect of a [Status].
+type Effect = effects.Effect[Do]
+
+// Held is the statuses one creature holds, oldest first.
+type Held = effects.Held[Do]
+
+// Answer is what one effect of a held [Status] says to an event.
+type Answer = effects.Answer[Do]
+
+// Mode is an answer: it pushes a roll toward ModeAdvantage or
+// ModeDisadvantage. [Cancel] combines several. Its kind is "mode".
+type Mode struct {
+	Toward effects.Value `json:"toward,omitempty"`
+
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
+}
+
+// Bonus is an answer: it pushes a number up or down by Amount and Dice: a
+// roll, damage, or a number of the holder's being worked out. A negative
+// amount pushes down. Dice is a bare dice expression ("1d4"). [Tally]
+// combines several for the courier; [Sum] is the short form. Its kind is
+// "bonus".
+type Bonus struct {
+	Amount int    `json:"amount,omitempty"`
+	Dice   string `json:"dice,omitempty"`
+	// AmountFrom names a number of the holder's or the event's, such as
+	// "con_mod", added to Amount. [Fill] reads it each time the effect
+	// fires.
+	AmountFrom string `json:"amount_from,omitempty"`
+	// By picks the amount, the dice or the count by a number, such as a
+	// class level. [Fill] reads it each time the effect fires.
+	By *Steps `json:"by,omitempty"`
+	// AtLeast floors the amount once AmountFrom is added: two-weapon
+	// fighting's off-hand damage adds the modifier only when it is
+	// positive (AtLeast 0). [Fill] applies it.
+	AtLeast *int `json:"at_least,omitempty"`
+	// DieFrom names a number of the event's that is a die size, such as
+	// "weapon_die" (12 for a greataxe), and Count is how many of that die:
+	// brutal critical is DieFrom "weapon_die" with Count by barbarian
+	// level. [Fill] turns them into Dice ("2d12"); a bonus with both Dice
+	// and DieFrom cannot be filled.
+	DieFrom string `json:"die_from,omitempty"`
+	Count   int    `json:"count,omitempty"`
+	// Subtract takes the whole bonus away instead of adding it: bane's
+	// "minus 1d4" is Dice "1d4" with Subtract. Dice stays an ordinary dice
+	// expression, so whoever rolls it needs no signed dice.
+	Subtract bool `json:"subtract,omitempty"`
+	// Type, on damage, makes the bonus damage of its own type, dealt beside
+	// the weapon's (divine favor's radiant 1d4). Empty means the damage's
+	// own type.
+	Type DamageType `json:"type,omitempty"`
+	// NoCrit, on damage, keeps the bonus dice from being doubled on a
+	// critical hit. By default a critical doubles bonus dice as it doubles
+	// the weapon's (sneak attack, divine favor); brutal critical's extra
+	// dice are not.
+	NoCrit bool `json:"no_crit,omitempty"`
+
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
+}
+
+// Steps picks a value by a number: the one written at the highest step
+// that is not above the number. Dice {1: "1d6", 3: "2d6"} at 4 is "2d6".
+type Steps struct {
+	// Number names the number the step is read from.
+	Number string `json:"number,omitempty"`
+	// Amount is the amount at each step.
+	Amount map[int]int `json:"amount,omitempty"`
+	// Dice is the dice at each step.
+	Dice map[int]string `json:"dice,omitempty"`
+	// Count is a [Bonus]'s Count at each step.
+	Count map[int]int `json:"count,omitempty"`
+}
+
+// String is b as its amount and dice, such as "{2 1d4}".
+func (b Bonus) String() string { return fmt.Sprintf("{%d %s}", b.Amount, b.Dice) }
+
+// Resistance is an answer to [Damaged]: the holder takes half. See
+// [Taken]. Its kind is "resistance".
+type Resistance struct {
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
+	// Type is the damage type it answers, when it answers one (a hole,
+	// "$type", the giving fills): what tells two of it apart. [SayDo]
+	// names it. Empty when it answers more than one type or reads none.
+	Type DamageType `json:"type,omitempty"`
+}
+
+// Immunity is an answer to [Damaged]: the holder takes none. See [Taken].
+// Its kind is "immunity".
+type Immunity struct {
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
+	// Type is the damage type it answers, when it answers one (a hole,
+	// "$type", the giving fills): what tells two of it apart. [SayDo]
+	// names it. Empty when it answers more than one type or reads none.
+	Type DamageType `json:"type,omitempty"`
+}
+
+// Vulnerability is an answer to [Damaged]: the holder takes double. See
+// [Taken]. Its kind is "vulnerability".
+type Vulnerability struct {
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
+	// Type is the damage type it answers, when it answers one (a hole,
+	// "$type", the giving fills): what tells two of it apart. [SayDo]
+	// names it. Empty when it answers more than one type or reads none.
+	Type DamageType `json:"type,omitempty"`
+}
+
+// AutoFail is an answer: the roll fails without being rolled. Its kind is
+// "auto_fail".
+type AutoFail struct {
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
+}
+
+// Become is an answer to [Sheet]: while the status is held, the holder's
+// armor class, weapon and damage are these, not its own. Its kind is
+// "become".
+type Become struct {
+	ArmorClass int           `json:"armor_class,omitempty"`
+	Weapon     effects.Facts `json:"weapon,omitempty"`
+	Damage     int           `json:"damage,omitempty"`
+}
+
+// Reroll is an answer to [Damage]: a damage die that shows Below or less is
+// rolled again, once, and the new face kept. The dice are the courier's to
+// roll. Its kind is "reroll".
+type Reroll struct {
+	Below int `json:"below,omitempty"`
+	// Weapon limits it to the weapon's own damage dice (great weapon
+	// fighting): bonus dice from other statuses are not rerolled. False
+	// rerolls every damage die.
+	Weapon bool `json:"weapon,omitempty"`
+
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
+}
+
+// Apply is a step: give the status called Status to someone. To is
+// "holder", or a part the event names, such as "target" or "targets". With
+// fills the given status's holes; the courier fills "giver" itself when
+// With leaves it out. Link ties what is given to whatever else carries the
+// same link. Its kind is "apply".
+type Apply struct {
+	Status string         `json:"status,omitempty"`
+	To     string         `json:"to,omitempty"`
+	With   map[string]any `json:"with,omitempty"`
+	Link   string         `json:"link,omitempty"`
+}
+
+// End is a step: end statuses that someone holds: those called Status, or
+// those that carry Link, or both. To is "holder", a part the event names,
+// or "everyone". Why is the reason the statuses it ends report, as their
+// Gone.Why and the [effects.Reason] fact on their Ends: one of the reasons
+// an ending may write ([ReasonConcentrationBroken], [ReasonLetGo]),
+// [WhyAsEnded] for the reason the status whose step it is ended with,
+// [WhyAsKeptEnded] for that reason when it is a time or an occasion and
+// [ReasonLetGo] otherwise, or empty for [effects.Ended]. The courier reads it with [End.Reason]. Its
+// kind is "end".
+type End struct {
+	Status string        `json:"status,omitempty"`
+	Link   string        `json:"link,omitempty"`
+	To     string        `json:"to,omitempty"`
+	Why    effects.Value `json:"why,omitempty"`
+}
+
+// WhyAsEnded is an [End]'s Why that passes on the reason the status whose
+// step it is ended with: a lasting spell whose duration ran out ends its
+// targets' statuses as expired, and one ended by a rest as rested.
+const WhyAsEnded effects.Value = "as_ended"
+
+// WhyAsKeptEnded is the Why of an author's kept record's [End]: its
+// receivers end as the record did when it ended by a time or an occasion
+// that ends the giving for all of them alike ([keptPassesOn]: a count run
+// out, the keeper's next turn starting, a rest, a fight's start or end, the
+// run's end, the keeper departing), and as [ReasonLetGo] when it was ended
+// by anything else (a giving that ends it, a replacement, an End, its
+// keeper damaged or downed): then the one who kept it up let go.
+const WhyAsKeptEnded effects.Value = "as_kept_ended"
+
+// keptPassesOn are the reasons a kept record's receivers end with as it
+// did ([WhyAsKeptEnded]): the times (a count run out, the keeper's next
+// turn starting, so a giver's clock tells its receivers the time) and the
+// occasions (a rest, a fight's start or end, the run's end, the keeper
+// departing).
+var keptPassesOn = map[effects.Value]bool{
+	ReasonExpired: true, ReasonNextTurn: true,
+	ReasonRested: true, ReasonFightEnded: true, ReasonFightStarted: true, ReasonRunEnded: true, ReasonDeparted: true,
+}
+
+// Reason is the reason the statuses d ends report, given ended, the reason
+// the status whose step d is ended with (its Gone.Why; empty when d is not
+// a step of an ending): d's Why, ended for [WhyAsEnded], ended or
+// [ReasonLetGo] for [WhyAsKeptEnded], and [effects.Ended] when d names none
+// or passes on none.
+func (d End) Reason(ended effects.Value) effects.Value {
+	why := d.Why
+	switch why {
+	case WhyAsEnded:
+		why = ended
+	case WhyAsKeptEnded:
+		why = ReasonLetGo
+		if keptPassesOn[ended] {
+			why = ended
+		}
+	}
+	if why == "" {
+		return effects.Ended
+	}
+	return why
+}
+
+// AskSave is a step: someone rolls a saving throw. To is "holder" or a part
+// the event names, Ability is what they save with, and DC is what they must
+// meet. The courier carries it out, then fires [SaveResult] back at the
+// status that asked, with FacetSave (Passed or Failed) and FacetFor set to
+// For. Its kind is "save".
+type AskSave struct {
+	To      string        `json:"to,omitempty"`
+	Ability effects.Value `json:"ability,omitempty"`
+	DC      int           `json:"dc,omitempty"`
+	For     effects.Value `json:"for,omitempty"`
+	// DCFrom names a number the event carries, such as "damage", to work
+	// the DC out from: that number, halved (rounding down) if DCHalf, plus
+	// DCPlus, and never below DC. Concentration is DC 10, from the damage,
+	// halved. [Fill] works it out.
+	DCFrom string `json:"dc_from,omitempty"`
+	DCHalf bool   `json:"dc_half,omitempty"`
+	DCPlus int    `json:"dc_plus,omitempty"`
+}
+
+// AskRoll is a step: someone rolls a d20 against a number, with nothing
+// added. To is "holder" or a part the event names. The courier rolls, then
+// fires [RollResult] back at the status that asked, with FacetRoll (Passed
+// or Failed) and FacetFor set to For. Its kind is "roll".
+type AskRoll struct {
+	To      string        `json:"to,omitempty"`
+	Against int           `json:"against,omitempty"`
+	For     effects.Value `json:"for,omitempty"`
+}
+
+// Offer is a step: ask someone whether they want to do something. To is
+// "holder" or a part the event names, For is what is offered, and Costs is
+// what saying yes costs them. The courier does not ask someone who cannot
+// pay, takes the cost on a yes, and fires [Choice] back at the status that
+// offered, with FacetChoice (Yes or No) and FacetFor set to For. Costs may
+// name [TurnCost] for the turn's economy (see [SplitCost]). When the
+// event that offered is still pending (a roll on [Rolled], an attack on
+// [OtherAttacked]), the answers that Choice returns apply to that event:
+// guidance's +1d4 joins the check it was offered on. A cost that empties
+// one of the offering status's own EndsWhenEmpty resources ends it at the
+// payment, before the yes is heard: such a status drains on its Choice
+// instead, and [Game.Check] refuses the other form. Its kind is "offer".
+type Offer struct {
+	To    string        `json:"to,omitempty"`
+	For   effects.Value `json:"for,omitempty"`
+	Costs effects.Cost  `json:"costs,omitempty"`
+	// Label is what the option is called, short, as a player picks it
+	// ("Lightning", "Warding Flare"): the button beside its sentence. For
+	// is the status's own key for the choice and is never shown. [SayDo]
+	// names the offer by it; empty, by For.
+	Label string `json:"label,omitempty"`
+	// Says is the sentence the chooser reads when the offer is put to them
+	// ("Use your reaction to impose disadvantage on the attack?"). [SayDo]
+	// shows it after the Label. Every rulebook offer carries both, and a
+	// status with more than one offer must (each option is told apart by
+	// its words, not its For).
+	Says string `json:"says,omitempty"`
+	// Adds is what taking the offer adds to the roll, as a player needs to
+	// see it before choosing: dice ("1d4") or a number, or a hole ("$die")
+	// the giving fills. [SayDo] shows it beside the Label. Empty when the
+	// offer adds nothing to a roll.
+	Adds string `json:"adds,omitempty"`
+}
+
+// MakeAttack is a step: the holder attacks someone. To is a part the event
+// names. Its kind is "strike".
+//
+// The courier's contract: it carries the attack out with the holder's own
+// weapon, as one attack outside the turn's attacks. Reach, when set
+// ("melee" or "ranged", the FacetReach values), is how the swing must
+// reach: [Melee] allows only a melee attack (a melee weapon, or unarmed
+// when none is wielded), and a holder that cannot make one makes none.
+// Opportunity marks an opportunity attack. The [Attack] and [Attacked]
+// events of that swing carry FacetReach as the swing reaches and
+// FacetOpportunity Yes when Opportunity is set and No otherwise, so a
+// status that reads "opportunity: no" (reckless attack) leaves it alone.
+type MakeAttack struct {
+	To          string        `json:"to,omitempty"`
+	Reach       effects.Value `json:"reach,omitempty"`
+	Opportunity bool          `json:"opportunity,omitempty"`
+}
+
+// DealDamage is a step: deal Amount damage, plus Dice rolled when it is
+// carried out, of Type to someone the event names, such as "attacker" or
+// "holder". Half halves the total, rounded down: a save for half damage is
+// two [SaveResult] effects, the failed one dealing Dice and the passed one
+// the same Dice with Half (wrath of the storm's 2d8). The courier rolls the
+// dice; a status never does. Its kind is "damage".
+type DealDamage struct {
+	Amount int `json:"amount,omitempty"`
+	// AmountFrom names a number the event carries, such as "damage", to
+	// deal instead of Amount. [Fill] reads it.
+	AmountFrom string `json:"amount_from,omitempty"`
+	// Dice is rolled when the step is carried out and added to Amount
+	// ("2d8").
+	Dice string `json:"dice,omitempty"`
+	// Half halves the total dealt, rounded down.
+	Half bool          `json:"half,omitempty"`
+	Type effects.Value `json:"type,omitempty"`
+	To   string        `json:"to,omitempty"`
+}
+
+// String is d as amount, dice, type and whom, such as "{5 cold attacker}"
+// or "{0+2d8/2 thunder saver}".
+func (d DealDamage) String() string {
+	amount := fmt.Sprint(d.Amount)
+	if d.Dice != "" {
+		amount += "+" + d.Dice
+	}
+	if d.Half {
+		amount += "/2"
+	}
+	return fmt.Sprintf("{%s %s %s}", amount, d.Type, d.To)
+}
+
+// Stop is a step: stop what is happening. An attack does not land; a
+// status being given does not take hold. The courier carries it out at the
+// next point where the thing can still be stopped. Its kind is "cancel".
+type Stop struct{}
+
+// Move is a step: the holder moves Feet ("speed" is all it can be) away
+// from someone the status names: Away is "giver". Its kind is "move".
+type Move struct {
+	Away string `json:"away,omitempty"`
+	Feet string `json:"feet,omitempty"`
+}
+
+// Show is something to be seen or heard. Its kind is "show".
+//
+// As a step, it is What (free words, such as "flames", passed on to whoever
+// draws the scene) or a Screen act on the holder's own screen: ScreenFadeOut,
+// ScreenWords (showing Words) or ScreenFadeIn. The courier passes the step
+// to the holder's client in the order the dos came; an author's when_given
+// fades and words are these steps.
+//
+// As a standing answer on [Appearance], it is Does (an activity id, what
+// the holder's body does, such as "dnd5e:activities:drunken-sway") or
+// Drawn (a visual id drawn on the body, such as "dnd5e:visuals:flames").
+// [SeenFrom] combines them. Does and Drawn are answers only on Appearance,
+// and What, Screen and Words are steps never on Appearance; [Game.Check]
+// refuses either written in the other place.
+type Show struct {
+	What   string `json:"what,omitempty"`
+	Screen Screen `json:"screen,omitempty"`
+	Words  string `json:"words,omitempty"`
+	Does   string `json:"does,omitempty"`
+	Drawn  string `json:"drawn,omitempty"`
+}
+
+// Screen is an act on the holder's own screen, a [Show] step's Screen.
+type Screen string
+
+// The screen acts.
+const (
+	// ScreenFadeOut fades the holder's screen to black.
+	ScreenFadeOut Screen = "fade_out"
+	// ScreenWords shows the Show's Words on the faded screen.
+	ScreenWords Screen = "words"
+	// ScreenFadeIn fades the holder's screen back in.
+	ScreenFadeIn Screen = "fade_in"
+)
+
+// Cannot is an answer on [Can]: while the status is held the holder cannot
+// do What (CanMove, CanAct, CanNotice, CanSpeak). The courier asks Can with
+// FacetWhat set and takes the thing away when any answer that applies
+// names it; [CannotAny] does the reading. Its kind is "cannot".
+type Cannot struct {
+	What []effects.Value `json:"what,omitempty"`
+
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
+}
+
+// Compelled is an answer on [Sheet], read by whoever drives the holder's
+// turn: the holder is compelled to obey Word (commanded's "approach",
+// "flee" and the rest; the word is resolution's to carry out), as By (the
+// caster's id, written "$giver") commanded. [CompelledBy] picks the one
+// that drives the turn. Its kind is "compelled".
+type Compelled struct {
+	Word string `json:"word,omitempty"`
+	By   string `json:"by,omitempty"`
+}
+
+// Base is an answer on [ArmorClass]: a whole armor class formula, not a
+// bonus: Amount plus each number named in AmountFrom ("dex_mod",
+// "con_mod"). Unarmored defense is Base{10, [dex_mod, con_mod]}. The
+// courier takes the highest of the sheet's own armor class and every Base
+// that applies, then adds the [Bonus] amounts; [ArmorClassOf] does it. Its
+// kind is "base".
+type Base struct {
+	Amount     int      `json:"amount,omitempty"`
+	AmountFrom []string `json:"amount_from,omitempty"`
+
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
+}
+
+// Use is an answer on [Wield], given while the holder's weapon attack is
+// assembled, before anything is rolled. Its kind is "use".
+//
+// Ability offers abilities the attack and its damage may use: the courier
+// takes the one with the highest modifier among these and the weapon's own
+// (martial arts' dex, shillelagh's spellcasting ability). Dice, or the dice
+// DiceBy picks at the holder's number (the monk level), replaces the
+// weapon's own damage dice on its primary damage, the pool its ability
+// modifier is added to (martial arts' unarmed die, shillelagh's 1d8): it is
+// a replacement, as the old code's override was, not an "at least". Magical
+// makes that damage magical. When several Uses apply, the courier takes the
+// best ability of all of them and the Dice of the last one that sets any.
+type Use struct {
+	Ability []effects.Value `json:"ability,omitempty"`
+	Dice    string          `json:"dice,omitempty"`
+	DiceBy  *Steps          `json:"dice_by,omitempty"`
+	Magical bool            `json:"magical,omitempty"`
+
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
+}
+
+// CritRange is an answer on [Attack]: a natural roll of From or more is a
+// critical hit. [CritFrom] takes the lowest that applies. FromNumber names
+// a number to take From from instead ("crit_from", given with the status
+// and read through [FillFor]); [Fill] reads it. Its kind is "crit_range".
+type CritRange struct {
+	From       int    `json:"from,omitempty"`
+	FromNumber string `json:"from_number,omitempty"`
+
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
+}
+
+// Count is a step: start a count of Rounds world rounds for the status
+// that carries it, called Name. RoundsFrom names a number to take Rounds
+// from instead ("rounds"); [Fill] reads it. The host counts the
+// rounds from now, in or out of a fight, and when they run out fires
+// [Lapsed] with FacetCount Name at that status (by its name and link);
+// nothing is fired if the status is gone. It is how a status lasts "N
+// rounds from when it was given": Count on [effects.Taken], and an ending
+// on Lapsed when count is Name. Its kind is "count".
+//
+// With Halve set it starts nothing: the count called Name the host is
+// already running for that status is halved, an odd number rounding down
+// (5 rounds left become 2). A count halved to nothing lapses at once, and
+// that Lapsed carries FacetHalved Yes (every other Lapsed carries it No),
+// so an ending can tell a count run out from one halved away. With no
+// such count running, a halving does nothing. A halving writes no Rounds.
+//
+// With OutsideFight set the count is started only for a holder outside a
+// fight: on the world clock, not in a fight's turn order. For a holder in
+// a fight it starts nothing. Whoever keeps world time knows which clock
+// the holder is on when the step is carried, so it is the host's to
+// decide, not a fact the status is told. It is how a status that ends at
+// its holder's next turn start is let go after a round by a holder who
+// takes no turns ([nextTurnCounts]).
+type Count struct {
+	Name         string `json:"name,omitempty"`
+	Rounds       int    `json:"rounds,omitempty"`
+	RoundsFrom   string `json:"rounds_from,omitempty"`
+	Halve        bool   `json:"halve,omitempty"`
+	OutsideFight bool   `json:"outside_fight,omitempty"`
+}
+
+// nextTurnCounts are the effects that let a status ending at its holder's
+// next turn start ([TurnStart]) go after one world round for a holder who
+// takes no turn, as the old engine did: a one-round count called name,
+// started as it is taken only for a holder outside a fight (OutsideFight),
+// and started again when the holder's fight ends with it still held. In a
+// fight the holder's turn ends it; a count armed there would lapse at the
+// round's wrap before that turn when the status is given after the
+// holder's turn in the round. [nextTurnLapses] is the ending the count
+// lapsing writes.
+func nextTurnCounts(name string) []Effect {
+	return []Effect{
+		{Name: name + " starts", On: []effects.Subject{effects.Taken},
+			Do: []Do{Count{Name: name, Rounds: 1, OutsideFight: true}}},
+		{Name: name + " after the fight", On: []effects.Subject{FightEnd},
+			Do: []Do{Count{Name: name, Rounds: 1}}},
+	}
+}
+
+// countNextTurn is the name of the [nextTurnCounts] count of a rulebook
+// status that ends at its holder's next turn start.
+const countNextTurn = "next turn"
+
+// nextTurnLapses is the ending of a status whose [nextTurnCounts] count
+// called name runs out, with the next turn's reason.
+func nextTurnLapses(name string) effects.Ending {
+	return effects.Ending{Name: name + " lapses", On: []effects.Subject{Lapsed},
+		When: []effects.When{{FacetCount: {effects.Value(name)}}}, Why: ReasonNextTurn}
+}
+
+// LeaveAt is an answer: the holder is left at HP hit points instead of
+// what the pending blow would leave (undead fortitude's 1); the lowest HP
+// of several wins. It answers [DroppedToZero], heard with the blow pending
+// before it is applied, and [Damaged], asked per component before the blow
+// lands (FacetToZero Yes when it would drop the holder to 0). The blow is
+// pending while the steps of that hearing are carried out, so a LeaveAt
+// among the answers of a [SaveResult], [RollResult] or [Choice] fired back
+// while it is pending (undead fortitude's Constitution save, asked on
+// DroppedToZero) applies to it too. Its kind is "leave_at".
+type LeaveAt struct {
+	HP int `json:"hp,omitempty"`
+}
+
+// Heal is a step: the holder regains Amount hit points, or the number
+// AmountFrom names if it is set (see [Fill]), never above its maximum. Its
+// kind is "heal".
+type Heal struct {
+	Amount     int    `json:"amount,omitempty"`
+	AmountFrom string `json:"amount_from,omitempty"`
+}
+
+// Pass is a step: Rounds rounds of the world pass for the holder, as the
+// host keeps world time (an author's when_given "rounds"). Its kind is
+// "pass".
+type Pass struct {
+	Rounds int `json:"rounds,omitempty"`
+}
+
+// Relocate is a step: the holder is moved to the place To names, a region
+// id of the site, which the host checks. An author's relocate leaves To the
+// giving's [PlaceHole]; [Decode] refuses an empty To. [Move] stays a push
+// away from a creature. Its kind is "relocate".
+type Relocate struct {
+	To string `json:"to,omitempty"`
+}
+
+// Obscures is an answer on [Sight], asked of a place (see the package doc): the
+// place takes Veil away from sight. A creature sees through it only as far
+// as a [SeesThrough] it holds counters Veil ([ReadVeils]); Fog Cloud is
+// [VeilHeavy], and nothing but [VeilAny] counters it. [VeilLight] takes
+// nothing away: it dims what is in the place ([Veils.Dims]). Veil is never
+// VeilAny. Its kind is "obscures".
+type Obscures struct {
+	Veil Veil `json:"veil,omitempty"`
+}
+
+// SeesThrough is an answer on [Sight], asked of a creature: the holder
+// sees through Veil for Feet feet, or through every veil when Veil is
+// [VeilAny] (blindsight, which perceives without sight). Darkvision is
+// {VeilDarkness, 60}, and so sees nothing through a Darkness spell's
+// [VeilMagicalDarkness]; that is data alone ([ReadVeils]). Its kind is
+// "sees_through". FeetFrom names a number to take Feet from instead
+// ([NumberFeet], given with a sense: [DarkvisionID]); [Fill] reads it.
+type SeesThrough struct {
+	Veil     Veil   `json:"veil,omitempty"`
+	Feet     int    `json:"feet,omitempty"`
+	FeetFrom string `json:"feet_from,omitempty"`
+}
+
+// Veil is what a place's [Obscures] takes away from sight and what a
+// creature's [SeesThrough] counters. It is a fact's value.
+type Veil = effects.Value
+
+// The veils.
+const (
+	// VeilHeavy is a heavily obscured place: fog, dense foliage (Fog
+	// Cloud). Only [VeilAny] counters it.
+	VeilHeavy Veil = "heavy"
+	// VeilLight is a lightly obscured place: thin smoke, moderate foliage.
+	// It does not take sight away; a Wisdom (Perception) check that relies
+	// on sight, of something in it, is made at disadvantage ([Veils.Dims],
+	// [Veils.Notice]). Only [VeilAny] counters it:
+	// darkvision is about darkness, not smoke.
+	VeilLight Veil = "light"
+	// VeilDarkness is natural darkness, what darkvision counters. The
+	// light model (R10) will say where it lies; until then only a place
+	// that says it obscures it holds it.
+	VeilDarkness Veil = "darkness"
+	// VeilMagicalDarkness is the Darkness spell's: darkvision does not
+	// counter it; devil's sight and truesight do.
+	VeilMagicalDarkness Veil = "magical_darkness"
+	// VeilAny is only a [SeesThrough]'s: perceiving without sight
+	// (blindsight), which counters every veil. A place never obscures it.
+	VeilAny Veil = "any"
+)
+
+func (Mode) do()          {}
+func (Bonus) do()         {}
+func (Resistance) do()    {}
+func (Immunity) do()      {}
+func (Vulnerability) do() {}
+func (AutoFail) do()      {}
+func (Become) do()        {}
+func (Reroll) do()        {}
+func (Apply) do()         {}
+func (End) do()           {}
+func (AskSave) do()       {}
+func (AskRoll) do()       {}
+func (Offer) do()         {}
+func (MakeAttack) do()    {}
+func (DealDamage) do()    {}
+func (Stop) do()          {}
+func (Move) do()          {}
+func (Show) do()          {}
+func (Cannot) do()        {}
+func (Base) do()          {}
+func (Use) do()           {}
+func (CritRange) do()     {}
+func (LeaveAt) do()       {}
+func (Heal) do()          {}
+func (Pass) do()          {}
+func (Relocate) do()      {}
+func (Compelled) do()     {}
+func (Count) do()         {}
+func (Obscures) do()      {}
+func (SeesThrough) do()   {}
+
+// kind is one kind's name in data, its reader, and how to tell a do is one.
+type kind struct {
+	name string
+	read func([]byte) (Do, error)
+	is   func(Do) bool
+}
+
+// kindOf makes the kind called name, for dos of type E.
+func kindOf[E Do](name string) kind {
+	return kind{name: name, read: readKind[E], is: func(d Do) bool { _, ok := d.(E); return ok }}
+}
+
+// kinds is every kind a do can be.
+var kinds = []kind{
+	kindOf[Mode]("mode"),
+	kindOf[Bonus]("bonus"),
+	kindOf[Resistance]("resistance"),
+	kindOf[Immunity]("immunity"),
+	kindOf[Vulnerability]("vulnerability"),
+	kindOf[AutoFail]("auto_fail"),
+	kindOf[Become]("become"),
+	kindOf[Reroll]("reroll"),
+	kindOf[Apply]("apply"),
+	kindOf[End]("end"),
+	kindOf[AskSave]("save"),
+	kindOf[AskRoll]("roll"),
+	kindOf[Offer]("offer"),
+	kindOf[MakeAttack]("strike"),
+	kindOf[DealDamage]("damage"),
+	kindOf[Stop]("cancel"),
+	kindOf[Move]("move"),
+	kindOf[Show]("show"),
+	kindOf[Cannot]("cannot"),
+	kindOf[Base]("base"),
+	kindOf[Use]("use"),
+	kindOf[CritRange]("crit_range"),
+	kindOf[LeaveAt]("leave_at"),
+	kindOf[Heal]("heal"),
+	kindOf[Pass]("pass"),
+	kindOf[Relocate]("relocate"),
+	kindOf[Compelled]("compelled"),
+	kindOf[Count]("count"),
+	kindOf[Obscures]("obscures"),
+	kindOf[SeesThrough]("sees_through"),
+}
+
+// LabelOf is the words a player is shown for the source of the answer d,
+// or "" when it names none and the status's title stands. An answer names
+// a source on a roll's mode, a bonus, a damage multiplier, an automatic
+// failure, a reroll, an armor class base, a wield, a critical range or a
+// thing taken away ([Mode], [Bonus], [Resistance], [Immunity],
+// [Vulnerability], [AutoFail], [Reroll], [Base], [Use], [CritRange],
+// [Cannot]); each carries a Label for a status that names its cases more
+// finely than its title (prone's "Prone target within 5 feet"). Every
+// other do is "".
+func LabelOf(d Do) string {
+	if l, ok := d.(interface{ label() string }); ok {
+		return l.label()
+	}
+	return ""
+}
+
+func (d Mode) label() string          { return d.Label }
+func (d Bonus) label() string         { return d.Label }
+func (d Resistance) label() string    { return d.Label }
+func (d Immunity) label() string      { return d.Label }
+func (d Vulnerability) label() string { return d.Label }
+func (d AutoFail) label() string      { return d.Label }
+func (d Reroll) label() string        { return d.Label }
+func (d Base) label() string          { return d.Label }
+func (d Use) label() string           { return d.Label }
+func (d CritRange) label() string     { return d.Label }
+func (d Cannot) label() string        { return d.Label }
+
+// kindNamed is the kind called name.
+func kindNamed(name string) (kind, bool) {
+	for _, k := range kinds {
+		if k.name == name {
+			return k, true
+		}
+	}
+	return kind{}, false
+}
+
+// nameOf is the name in data of d's kind.
+func nameOf(d Do) (string, bool) {
+	for _, k := range kinds {
+		if k.is(d) {
+			return k.name, true
+		}
+	}
+	return "", false
+}
+
+// readKind decodes one do's fields into E, refusing a field E does not
+// have.
+func readKind[E Do](fields []byte) (Do, error) {
+	var e E
+	if err := strict(fields, &e); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// Of picks the dos of kind E out of dos, in order.
+func Of[E Do](dos []Do) []E {
+	var out []E
+	for _, d := range dos {
+		if e, ok := d.(E); ok {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// Cancel is how 5e combines modes: any advantage and any disadvantage
+// cancel, however many of each. The answer is a fact value, so the next
+// event can carry it as FacetMode: ModeAdvantage, ModeDisadvantage or
+// ModeNormal.
+func Cancel(pushes []Mode) effects.Value {
+	adv, dis := false, false
+	for _, p := range pushes {
+		adv = adv || p.Toward == ModeAdvantage
+		dis = dis || p.Toward == ModeDisadvantage
+	}
+	switch {
+	case adv && !dis:
+		return ModeAdvantage
+	case dis && !adv:
+		return ModeDisadvantage
+	default:
+		return ModeNormal
+	}
+}
+
+// Sum is the short form of [Tally] for a roll or a number: the flat
+// amounts added up (a Subtract bonus's taken away), and the dice still to
+// roll that add, in order. Dice a Subtract bonus takes away, typed bonus
+// damage is not in it; the courier uses Tally for those.
+// It never returns nil dice.
+func Sum(pushes []Bonus) (int, []string) {
+	dice := []string{}
+	for _, p := range pushes {
+		if p.Type == "" && !p.Subtract && p.Dice != "" {
+			dice = append(dice, p.Dice)
+		}
+	}
+	return Tally(pushes).Amount, dice
+}
+
+// Taken is damage as the holder takes it, given what its statuses said to
+// [Damaged]: nothing if any said [Immunity]; otherwise halved, rounding
+// down, if any said [Resistance], and then doubled if any said
+// [Vulnerability].
+func Taken(damage int, said []Do) int {
+	switch {
+	case len(Of[Immunity](said)) > 0:
+		return 0
+	case len(Of[Resistance](said)) > 0:
+		damage /= 2
+	}
+	if len(Of[Vulnerability](said)) > 0 {
+		damage *= 2
+	}
+	return damage
+}

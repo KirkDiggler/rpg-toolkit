@@ -39,6 +39,15 @@ const (
 	// PlaceSaveWhen is the object a save_when rule holds: when its keeper is
 	// asked for a saving throw, which one, how hard, and which answer ends it.
 	PlaceSaveWhen Place = "save when"
+	// PlaceOccupants is the object occupants holds: what a place does to
+	// whoever is in it, when, and the save that softens it.
+	PlaceOccupants Place = "occupants"
+	// PlaceOccupantDamage is the object an occupants' damage holds: the dice
+	// rolled and the type of damage.
+	PlaceOccupantDamage Place = "occupant damage"
+	// PlaceOccupantSave is the object an occupants' save holds: the ability,
+	// how hard, and what a success takes.
+	PlaceOccupantSave Place = "occupant save"
 )
 
 // Shape is what an authored word takes as its value.
@@ -68,6 +77,9 @@ const (
 	// ShapeAlone takes no value: the word is written alone, as the entry
 	// itself (`- fade_out`).
 	ShapeAlone Shape = "alone"
+	// ShapeDice takes dice written NdM: N from 1 to 20 dice, each of M sides,
+	// M one of 4, 6, 8, 10, 12 or 20 (2d6).
+	ShapeDice Shape = "dice"
 )
 
 // Word is one word an author may write.
@@ -89,7 +101,7 @@ type Word struct {
 	Holds Place
 	// Required is whether every status must write the word. Only name is: the
 	// rest of a status depends on whether it writes changes (see RequiredWith
-	// and [Compile]).
+	// and [CompileStatus]).
 	Required bool
 	// RequiredWith is the word whose presence makes this one required and whose
 	// absence refuses it: maintenance and again are written exactly when changes
@@ -131,8 +143,8 @@ type Bounds struct {
 type WordsInput struct{}
 
 // WordsOutput is the table of words, in the table's order: the places in the
-// order status, again, change, when, maintenance rule, when given, and each
-// place's words in the order the table lists them.
+// order status, again, change, when, maintenance rule, when given,
+// occupants, and each place's words in the order the table lists them.
 //
 // What a status must write: name always; then changes, when_given, or both. A
 // status that writes changes also writes maintenance and again (their
@@ -147,7 +159,7 @@ type WordsOutput struct {
 // rules and not yet released is on [HeldBackWords] and is in [AllWords].
 func Words(_ *WordsInput) *WordsOutput { return wordsOf(false) }
 
-// AllWords returns the whole table [Compile] reads below the line, the held-back
+// AllWords returns the whole table [CompileStatus] reads below the line, the held-back
 // words and values included: for this module's own use (the story bench and the
 // walk tests), never for a studio.
 func AllWords(_ *WordsInput) *WordsOutput { return wordsOf(true) }
@@ -192,6 +204,9 @@ const (
 	wordAgain       = "again"
 	wordWhenGiven   = "when_given"
 	wordKeptBy      = "kept_by"
+	// wordWhenRefused is the words a refused second giving is told in,
+	// written beside again.
+	wordWhenRefused = "when_refused"
 
 	wordAdvantage    = "advantage"
 	wordDisadvantage = "disadvantage"
@@ -246,6 +261,17 @@ const (
 	wordDC           = "dc"
 	wordEndsOnAnswer = "ends_on"
 	wordTurns        = "turns"
+
+	// wordOccupants is written on a status a place holds: what the place does
+	// to whoever is in it. It holds on, damage and save.
+	wordOccupants = "occupants"
+	// wordObscures is written on a status a place holds: what it takes away
+	// from sight.
+	wordObscures = "obscures"
+	wordSave     = "save"
+	wordDice     = "dice"
+	wordType     = "type"
+	wordSuccess  = "success"
 )
 
 // entry is one row of the table: a word, where it goes, what it takes, and
@@ -295,14 +321,30 @@ var table = []entry{
 	{place: PlaceStatus, word: wordMaintenance, shape: ShapeList, holds: PlaceMaintenance, requiredWith: wordChanges, label: "what ends the status; any one rule ends it"},
 	{place: PlaceStatus, word: wordWhenGiven, shape: ShapeList, holds: PlaceWhenGiven, label: "what happens when the status is given"},
 	{place: PlaceAgain, in: PlaceStatus, requiredWith: wordChanges, word: wordAgain, shape: ShapeOneOf, label: "what a second giving does", values: []value{
-		{word: string(AgainIgnored), label: "a second giving is ignored"},
+		{word: string(AgainRefused), label: "a second giving is refused while it is held"},
 		{word: string(AgainStartsOver), label: "a second giving does what a first does, and its count of rounds starts over"},
+		{word: string(AgainStacks), label: "a second giving is held beside the first, and both count"},
+		{word: string(AgainOneApplies), label: "a second giving is held beside the first, and only the first given counts while it lasts"},
 	}},
+
+	// when_refused is written on the status beside again: the words a door
+	// tells a second giving it refuses in ("already feasted"), read by
+	// Game.RefusesGiving before its "already holding" fallback. Only a
+	// status whose second giving is refused writes it.
+	{place: PlaceStatus, word: wordWhenRefused, shape: ShapeText, label: "a refused second giving is told: {value}"},
 
 	// kept_by is written on the status: who holds the giving's own record, with
 	// every ending the author wrote. Its one value is the one who gave it.
 	{place: PlaceStatus, word: wordKeptBy, shape: ShapeOneOf, label: "who keeps it up", values: []value{
 		{word: "giver", label: "kept up by the one who gave it"},
+	}},
+
+	// occupants and obscures are written on a status a place holds; either
+	// makes it a place's, which no creature holds ([Game.ForPlaces]).
+	{place: PlaceStatus, word: wordOccupants, shape: ShapeEntries, holds: PlaceOccupants, label: "what the place does to whoever is in it"},
+	{place: PlaceStatus, word: wordObscures, shape: ShapeOneOf, label: "the place {value}", values: []value{
+		{word: string(VeilHeavy), label: "heavily obscures sight: nothing is seen through it", to: string(VeilHeavy)},
+		{word: "light", label: "lightly obscures sight", to: "light"},
 	}},
 
 	{place: PlaceChange, word: wordAdvantage, shape: ShapeOneOf, label: "advantage on {value}", values: rollEdgeValues([4]string{
@@ -317,6 +359,7 @@ var table = []entry{
 		{word: "move", label: "cannot move by its own will", to: "move"},
 		{word: "act", label: "cannot act", to: "act"},
 		{word: "notice", label: "notices nothing", to: "notice"},
+		{word: "see", label: "cannot see", to: "see"},
 		{word: "speak", label: "cannot speak", to: "speak"},
 	}},
 	// body_does and drawn_on take an id and no when: they are in force while held.
@@ -338,6 +381,7 @@ var table = []entry{
 		{word: "next turn", label: "ends when the holder's next turn starts or, outside a fight, after one world round", to: "turn_start", reason: "next_turn"},
 		{word: "dropped to zero", label: "ends when the holder drops to zero hit points", to: "dropped_to_zero", reason: "dropped_to_zero"},
 		{word: "damaged", label: "ends when its holder takes damage", to: "damage_received", reason: "damaged"},
+		{word: "doused", label: "ends when it is put out with water", to: "doused", reason: "doused"},
 	}},
 
 	// ends_when_given's value is the id an author writes in `status: <id>`. This
@@ -384,10 +428,26 @@ var table = []entry{
 	{place: PlaceWhenGiven, word: wordFadeOut, shape: ShapeAlone, label: "fades the holder's screen to black when given"},
 	{place: PlaceWhenGiven, word: wordWords, shape: ShapeText, label: `shows the holder the words "{value}" when given`},
 	{place: PlaceWhenGiven, word: wordRounds, shape: ShapePositiveWholeNumber, label: "lets {value} rounds of the world pass when given"},
-	// relocate's value is the id of a place. This package knows no places: it
-	// takes any non-empty text, and the host checks that it names one.
-	{place: PlaceWhenGiven, word: wordRelocate, shape: ShapeText, label: "sets the holder down in {value} when given"},
+	// relocate is written alone: the place is the giving's ([PlaceHole]), so a
+	// status names no site's region. This package knows no places; the host
+	// checks that the giving's names one.
+	{place: PlaceWhenGiven, word: wordRelocate, shape: ShapeAlone, label: "sets the holder down in the place its giving names when given"},
 	{place: PlaceWhenGiven, word: wordFadeIn, shape: ShapeAlone, label: "fades the holder's screen back in when given"},
+
+	{place: PlaceOccupants, word: wordOn, shape: ShapeListOf, label: "when {value}", values: []value{
+		{word: "entered", label: "a creature enters it", to: string(Entered)},
+		{word: "turn starts", label: "a creature in it starts its turn and, outside a fight, at each round of the world", to: string(OccupantTurnStart)},
+	}},
+	{place: PlaceOccupants, word: wordDamage, shape: ShapeEntries, holds: PlaceOccupantDamage, label: "deals {dice} {type} damage to whoever is in it, once a turn"},
+	{place: PlaceOccupants, word: wordSave, shape: ShapeEntries, holds: PlaceOccupantSave, label: "whoever is in it makes a {ability} saving throw against {dc}, and a success takes {success}"},
+	{place: PlaceOccupantDamage, word: wordDice, shape: ShapeDice, label: "the dice rolled"},
+	{place: PlaceOccupantDamage, word: wordType, shape: ShapeOneOf, label: "{value} damage", values: damageTypeValues()},
+	{place: PlaceOccupantSave, word: wordAbility, shape: ShapeOneOf, label: "the saving throw it asks for", values: saveAbilityValues()},
+	{place: PlaceOccupantSave, word: wordDC, shape: ShapeNumberOrWords, label: "how hard the saving throw is: a number from 1 to 30"},
+	{place: PlaceOccupantSave, word: wordSuccess, shape: ShapeOneOf, label: "what a success takes", values: []value{
+		{word: "half", label: "half the damage", to: "half"},
+		{word: "nothing", label: "no damage", to: "nothing"},
+	}},
 }
 
 // numberBound is the range a number shape accepts. Every authored whole
@@ -477,6 +537,16 @@ func abilityValues() []value {
 	out := make([]value, 0, len(names))
 	for _, n := range names {
 		out = append(out, value{word: n.word, label: "only when the ability is " + n.word, to: string(n.id)})
+	}
+	return out
+}
+
+// damageTypeValues is each type of damage an author may name a place's
+// damage by, saying itself.
+func damageTypeValues() []value {
+	out := damageValues()
+	for i := range out {
+		out[i].label = out[i].word
 	}
 	return out
 }

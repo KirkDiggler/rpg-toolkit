@@ -80,7 +80,7 @@ func (s *RollD20TestSuite) TestAdvantageKeepsTheHigherFaceAndSaysWho() {
 	out, err := rolls.RollD20(s.ctx, &rolls.RollD20Input{
 		Roller: s.roller, Source: strikeSource(),
 		Granted: []dnd5eEvents.RollSource{
-			ruleSource("Reckless Attack", refs.Conditions.RecklessAttack(), "hero"),
+			ruleSource("Reckless Attack", refs.Statuses.RecklessAttack(), "hero"),
 		},
 	})
 	s.Require().NoError(err)
@@ -108,7 +108,7 @@ func (s *RollD20TestSuite) TestAdvantageKeepsTheFirstFaceWhenItIsHigher() {
 	out, err := rolls.RollD20(s.ctx, &rolls.RollD20Input{
 		Roller: s.roller, Source: strikeSource(),
 		Granted: []dnd5eEvents.RollSource{
-			ruleSource("Reckless Attack", refs.Conditions.RecklessAttack(), "hero"),
+			ruleSource("Reckless Attack", refs.Statuses.RecklessAttack(), "hero"),
 		},
 	})
 	s.Require().NoError(err)
@@ -148,7 +148,7 @@ func (s *RollD20TestSuite) TestCancellationRollsOneDieAndRecordsBoth() {
 
 	out, err := rolls.RollD20(s.ctx, &rolls.RollD20Input{
 		Roller: s.roller, Source: strikeSource(),
-		Granted: []dnd5eEvents.RollSource{ruleSource("Help", refs.Conditions.Helped(), "alice")},
+		Granted: []dnd5eEvents.RollSource{ruleSource("Help", refs.Statuses.Helped(), "alice")},
 		Imposed: []dnd5eEvents.RollSource{ruleSource("Untrained", refs.Rules.Untrained(), "hero")},
 	})
 	s.Require().NoError(err)
@@ -170,7 +170,7 @@ func (s *RollD20TestSuite) TestCancellationRollsOneDieAndRecordsBoth() {
 func (s *RollD20TestSuite) TestKeepSourcesAreCopied() {
 	s.roller.EXPECT().RollN(s.ctx, 2, 20).Return([]int{7, 18}, nil)
 
-	granted := ruleSource("Reckless Attack", refs.Conditions.RecklessAttack(), "hero")
+	granted := ruleSource("Reckless Attack", refs.Statuses.RecklessAttack(), "hero")
 	out, err := rolls.RollD20(s.ctx, &rolls.RollD20Input{
 		Roller: s.roller, Source: strikeSource(),
 		Granted: []dnd5eEvents.RollSource{granted},

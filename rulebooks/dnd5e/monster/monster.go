@@ -2,7 +2,6 @@ package monster
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"maps"
 	"sort"
@@ -15,13 +14,13 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/kits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Monster represents a hostile creature for combat encounters.
@@ -44,13 +43,13 @@ type Monster struct {
 	// Actions are inert shared definitions interpreted by resolution.
 	actions []combatActions.Definition
 
-	// Conditions (wired to bus)
-	conditions []dnd5eEvents.ConditionBehavior
+	// statuses are the held statuses as saved, carried unchanged from load
+	// to save. See [Data.Statuses].
+	statuses []status.Data
 
-	// Trait data (unapplied - for serialization before bus is available)
-	// This is populated by factory functions and serialized to Data.Conditions.
-	// When LoadFromData is called, these get applied via LoadMonsterConditions.
-	traitData []json.RawMessage
+	// statusGame is the game the host gave the live sheet to read its
+	// statuses in ([Monster.ReadStatusesIn]); runtime only, never saved.
+	statusGame *status.Game
 
 	// Proficiencies
 	proficiencyBonus int            // Base proficiency bonus (CR-based)
@@ -110,9 +109,10 @@ type Config struct {
 	// bonus it adds. Absent means none.
 	Proficiencies []ProficiencyData
 
-	// Senses are the block's senses and its passive Perception. Absent means
-	// no special senses and a passive Perception of 0 — a hand-built
-	// constructor states it; [FromTemplate] derives it.
+	// Senses are the block's passive Perception. Absent means a passive
+	// Perception of 0 — a hand-built constructor states it; [FromTemplate]
+	// derives it. The senses the block lists are statuses it holds
+	// ([SensesData]).
 	Senses SensesData
 }
 
@@ -179,49 +179,62 @@ func (m *Monster) Ref() *core.Ref {
 
 // Initiative is everything the monster adds to initiative, with each source:
 // the rules every creature has (Dexterity), read from its stat block's
-// ability scores, then each held effect that adds to initiative.
+// ability scores, then each held status's flat bonus, read over the game
+// [Monster.ReadStatusesIn] gave it, by the status's ref and title
+// ([status.InitiativeOf]).
 //
-// Errors: whatever [conditions.Initiative] refuses.
-func (m *Monster) Initiative() (*conditions.InitiativeOutput, error) {
-	return conditions.Initiative(&conditions.InitiativeInput{MemberID: m.id, Scores: m.abilityScores, Conditions: m.conditions})
+// Errors: whatever [status.InitiativeOf] refuses; a held status the reading
+// game does not have ([status.ErrNotInGame]).
+func (m *Monster) Initiative() (*status.InitiativeOutput, error) {
+	limits, err := m.StatusLimits()
+	if err != nil {
+		return nil, err
+	}
+	return status.InitiativeOf(&status.InitiativeInput{MemberID: m.id, Scores: m.abilityScores, Limits: limits})
 }
 
 // CannotMove says whether the monster may not move by its own will, and the
-// names of the held effects that take moving away. Worked out from its held
-// conditions each time it is asked; nothing about it is stored.
+// names of the held statuses that take moving away. Worked out from its
+// statuses each time it is asked (over the game [Monster.ReadStatusesIn]
+// gave it); nothing about it is stored.
 //
-// Errors: whatever [conditions.CannotMove] refuses.
-func (m *Monster) CannotMove() (*conditions.CannotMoveOutput, error) {
-	return conditions.CannotMove(&conditions.CannotMoveInput{Conditions: m.conditions})
+// Errors: a held status the reading game does not have
+// ([status.ErrNotInGame]).
+func (m *Monster) CannotMove() (*status.CannotMoveOutput, error) {
+	limits, err := m.StatusLimits()
+	if err != nil {
+		return nil, err
+	}
+	return status.CannotMoveOf(limits), nil
 }
 
 // CannotAct says whether the monster may not act (no action, bonus action or
-// reaction of its own), and names the held effects that take acting away.
+// reaction of its own), and names the held statuses that take acting away
+// (read over the game [Monster.ReadStatusesIn] gave it).
 //
-// Errors: unreadable carried conditions or whatever [conditions.CannotAct] refuses.
-func (m *Monster) CannotAct() (*conditions.CannotActOutput, error) {
-	return cannotActFromConditions(m.conditions, m.traitData)
-}
-
-// cannotActFromConditions gives live and saved sheets the same condition read.
-func cannotActFromConditions(held []dnd5eEvents.ConditionBehavior, stored []json.RawMessage) (*conditions.CannotActOutput, error) {
-	current, err := readHeldConditions(held, stored)
+// Errors: a held status the reading game does not have, wrapping
+// [status.ErrNotInGame]: "cannot read" rather than "cannot act", which
+// [Monster.SlotsLeft] takes as cannot.
+func (m *Monster) CannotAct() (*status.CannotActOutput, error) {
+	limits, err := m.StatusLimits()
 	if err != nil {
 		return nil, err
 	}
-	return conditions.CannotAct(&conditions.CannotActInput{Conditions: current})
+	return status.CannotActOf(limits), nil
 }
 
 // CannotNotice says whether the monster perceives nothing of what happens
-// around it, and names the held effects that take noticing away.
+// around it, and names the held statuses that take noticing away
+// ([Monster.ReadStatusesIn]).
 //
-// Errors: unreadable carried conditions or whatever [conditions.CannotNotice] refuses.
-func (m *Monster) CannotNotice() (*conditions.CannotNoticeOutput, error) {
-	held, err := readHeldConditions(m.conditions, m.traitData)
+// Errors: a held status the reading game does not have
+// ([status.ErrNotInGame]).
+func (m *Monster) CannotNotice() (*status.CannotNoticeOutput, error) {
+	limits, err := m.StatusLimits()
 	if err != nil {
 		return nil, err
 	}
-	return conditions.CannotNotice(&conditions.CannotNoticeInput{Conditions: held})
+	return status.CannotNoticeOf(limits), nil
 }
 
 // canNotice fails closed for the two sense reads, without changing the sheet.
@@ -231,44 +244,16 @@ func (m *Monster) canNotice() bool {
 }
 
 // CannotSpeak says whether the monster may not say a line or answer one, and
-// names the held effects that take speaking away.
+// names the held statuses that take speaking away ([Monster.ReadStatusesIn]).
 //
-// Errors: unreadable carried conditions or whatever [conditions.CannotSpeak] refuses.
-func (m *Monster) CannotSpeak() (*conditions.CannotSpeakOutput, error) {
-	held, err := readHeldConditions(m.conditions, m.traitData)
+// Errors: a held status the reading game does not have
+// ([status.ErrNotInGame]).
+func (m *Monster) CannotSpeak() (*status.CannotSpeakOutput, error) {
+	limits, err := m.StatusLimits()
 	if err != nil {
 		return nil, err
 	}
-	return conditions.CannotSpeak(&conditions.CannotSpeakInput{Conditions: held})
-}
-
-// readHeldConditions includes any condition blobs that have not been prepared
-// on the sheet. It uses the same loader as preparation without attaching or
-// modifying the sheet. Already prepared conditions are read in place.
-func readHeldConditions(held []dnd5eEvents.ConditionBehavior, stored []json.RawMessage) ([]dnd5eEvents.ConditionBehavior, error) {
-	if len(stored) == 0 {
-		return held, nil
-	}
-	read := make([]dnd5eEvents.ConditionBehavior, len(held), len(held)+len(stored))
-	copy(read, held)
-	for i, raw := range stored {
-		condition, err := conditions.LoadJSON(raw)
-		if err != nil {
-			return nil, rpgerr.Wrapf(err, "failed to load held condition %d", i)
-		}
-		read = append(read, condition)
-	}
-	return read, nil
-}
-
-// SeenAs says how the monster is seen, from everything it holds: the one thing
-// its body does (the status given last plays; when it ends the earlier one plays
-// again) and everything drawn on it, each once, naming the statuses. Worked out
-// from its held conditions each time it is asked; nothing about it is stored.
-//
-// Errors: whatever [conditions.SeenAs] refuses.
-func (m *Monster) SeenAs() (*conditions.SeenAsOutput, error) {
-	return conditions.SeenAs(&conditions.SeenAsInput{Conditions: m.conditions})
+	return status.CannotSpeakOf(limits), nil
 }
 
 // HP returns current hit points
@@ -277,7 +262,7 @@ func (m *Monster) HP() int {
 }
 
 // MaxHP returns the effective hit point maximum: the stored base plus what
-// every held condition raises it by. See [Monster.GetMaxHitPoints].
+// every held status raises it by. See [Monster.GetMaxHitPoints].
 func (m *Monster) MaxHP() int {
 	return m.GetMaxHitPoints()
 }
@@ -290,13 +275,11 @@ func (m *Monster) GetHitPoints() int {
 
 // GetMaxHitPoints returns the effective hit point maximum: the stored base
 // (what the stat block set and ToData persists) plus what every held
-// condition raises it by, summed at each read with no cache.
+// status raises it by, summed at each read with no cache.
 // Implements combat.Combatant interface.
 //
-// A held raise whose amount cannot be read falls back to the base. That is
-// unreachable through the rulebook: the kind refuses any amount but a fixed
-// positive whole number when the condition is bound, and the readers that can
-// return an error (healing, a condition's removal) do.
+// A held status the reading game does not have falls back to the base; the
+// readers that can return an error (healing) do.
 func (m *Monster) GetMaxHitPoints() int {
 	maximum, err := m.effectiveMaxHP()
 	if err != nil {
@@ -305,15 +288,18 @@ func (m *Monster) GetMaxHitPoints() int {
 	return maximum
 }
 
-// effectiveMaxHP is the stored base plus every held condition's raise. Every
-// READ of the maximum goes through here; every WRITE touches only the base.
+// effectiveMaxHP is the stored base plus every held status's raise
+// ([Monster.ReadStatusesIn]); a status the reading game does not have is an
+// error, and
+// [Monster.GetMaxHitPoints] falls back to the base. Every READ of the
+// maximum goes through here; every WRITE touches only the base.
 func (m *Monster) effectiveMaxHP() (int, error) {
 	maximum := m.maxHP
-	for _, held := range m.conditions {
-		raise, err := conditions.HitPointMaximumBonus(&conditions.HeldBonusInput{Condition: held})
-		if err != nil {
-			return 0, rpgerr.Wrapf(err, "monster %s hit point maximum", m.id)
-		}
+	limits, err := m.StatusLimits()
+	if err != nil {
+		return 0, err
+	}
+	for _, raise := range limits.MaxHitPoints {
 		maximum += raise.Amount
 	}
 	return maximum, nil
@@ -360,8 +346,8 @@ func (m *Monster) ApplyDamage(_ context.Context, input *combat.ApplyDamageInput)
 	}
 }
 
-// AC returns the stat block's authored armour class: the base the monster's
-// fold starts from. A fight asks the fold, [Monster.EffectiveAC].
+// AC returns the stat block's authored armour class. A fight reads
+// [Monster.SheetAC] and adds the held statuses on top.
 func (m *Monster) AC() int {
 	return m.ac
 }
@@ -369,19 +355,17 @@ func (m *Monster) AC() int {
 var _ combat.SightHolder = (*Monster)(nil)
 
 // SightFeet answers the named sight question ([combat.SightHolder]). It returns
-// zero when the monster cannot notice or its held conditions cannot be read.
-// Otherwise it answers the stat block's authored darkvision range when one is
-// stated, else [combat.DefaultSightFeet] — the same default a character whose
-// race table states no range answers, because silence means the same for both kinds.
-// Before a light model exists, an authored darkvision IS the monster's range,
-// so authoring senses narrows sight relative to a silent stat block — today's
-// behaviour, kept under R12; the light model (R10) revisits it.
+// zero when the monster cannot notice or its held statuses cannot be read,
+// and otherwise [combat.DefaultSightFeet], the same range a character
+// answers. A sense the block lists is a status it holds, never a range:
+// darkvision sees through darkness ([status.ReadVeils]) rather than
+// narrowing sight, and blindsight that is blind beyond its radius
+// (status.BlindsightOnlyID) takes seeing away, so a host that reads the
+// creature's statuses asks [status.SheetRead.SightFeet] with this number and
+// is answered the blindsight's feet.
 func (m *Monster) SightFeet() int {
 	if !m.canNotice() {
 		return 0
-	}
-	if m.senses.Darkvision > 0 {
-		return m.senses.Darkvision
 	}
 	return combat.DefaultSightFeet
 }
@@ -395,25 +379,15 @@ func (m *Monster) ClassLevels() contributions.ClassLevels {
 	return contributions.KnownClassLevels()
 }
 
-// EffectiveAC folds temporary protection over the authored stat-block AC.
-// As with characters, an attached sheet is required so loaded conditions cannot
-// silently disappear from combat calculations.
-func (m *Monster) EffectiveAC(ctx context.Context) (*combat.ACBreakdown, error) {
-	if m.bus == nil {
-		return nil, rpgerr.New(rpgerr.CodePrerequisiteNotMet, "effective AC needs an attached monster")
-	}
-	event := &combat.ACChainEvent{CharacterID: m.id, Breakdown: &combat.ACBreakdown{}}
-	event.Breakdown.AddComponent(combat.ACComponent{Type: combat.ACSourceBase, Value: m.ac})
-	staged := events.NewStagedChain[*combat.ACChainEvent](combat.ModifierStages)
-	modified, err := combat.ACChain.On(m.bus).PublishWithChain(ctx, event, staged)
-	if err != nil {
-		return nil, rpgerr.Wrap(err, "publish monster AC chain")
-	}
-	result, err := modified.Execute(ctx, event)
-	if err != nil {
-		return nil, rpgerr.Wrap(err, "fold monster AC chain")
-	}
-	return result.Breakdown, nil
+// SheetAC is this monster's armor class from the stat block alone: one base
+// component of the armor class its author wrote, which already holds any
+// armor, shield and Dexterity the creature has. It needs no bus and cannot
+// fail. Held statuses are deliberately left out: the courier adds them on top
+// of this number. Each call returns a new breakdown.
+func (m *Monster) SheetAC() *combat.ACBreakdown {
+	breakdown := &combat.ACBreakdown{}
+	breakdown.AddComponent(combat.ACComponent{Type: combat.ACSourceBase, Value: m.ac})
+	return breakdown
 }
 
 // HasShieldEquipped answers FALSE, always, and the constant is the rule rather
@@ -531,30 +505,6 @@ func (m *Monster) IsDirty() bool {
 	return m.dirty
 }
 
-// MarkDirty records that something this sheet persists has changed.
-//
-// The only half of the dirty pair that survived rpg-project#319 Phase 6, and
-// the asymmetry is the point: this one has a caller and MarkClean never did.
-// Every other one sets m.dirty inline because it is also the one changing the
-// field; a condition stores its turn-scoped memory in its OWN fields, which
-// are serialized as part of this sheet, so nothing else notices the change and
-// the save is dropped unless something says so.
-//
-// ITS CALLER IS THIS SHEET'S OWN KEEPER now — onConditionStateChanged, one row
-// in the subscription table. It was minted ahead of a caller, for a handle a
-// loader was going to pass to a condition so the condition could mark the sheet
-// itself; that handle is gone, and what arrived instead is a published fact the
-// keeper answers. The problem it was minted for is unchanged: without this, a
-// wolf that used its reaction is reloaded having used nothing and the
-// once-per-turn rule silently does not exist for monsters.
-//
-// It stays exported. A sheet must be tellable that it changed by something
-// that is not the code changing it, which is what
-// TestAMonsterCanBeToldItsPersistedStateChanged pins.
-func (m *Monster) MarkDirty() {
-	m.dirty = true
-}
-
 // AbilityScores returns the monster's ability scores (implements Combatant interface)
 func (m *Monster) AbilityScores() shared.AbilityScores {
 	return m.abilityScores
@@ -591,8 +541,10 @@ func (m *Monster) GetSkillModifier(skill skills.Skill) int {
 }
 
 // PassivePerception returns the monster's passive Perception score from its
-// stored Senses, or zero when the monster cannot notice or its held conditions
+// stored Senses, or zero when the monster cannot notice or its held statuses
 // cannot be read. Implements combat.Combatant.
+// A host that reads the creature's statuses asks [status.SheetRead.PassivePerception]
+// with this number: a status that takes noticing away is read there.
 func (m *Monster) PassivePerception() int {
 	if !m.canNotice() {
 		return 0
@@ -642,21 +594,6 @@ func (m *Monster) Senses() SensesData {
 	return m.senses
 }
 
-// GetConditions returns all active conditions
-func (m *Monster) GetConditions() []dnd5eEvents.ConditionBehavior {
-	return m.conditions
-}
-
-// DescribeRollContributions returns the oldest applicable contribution in each
-// condition-declared stacking group from a copy of the current persisted order.
-func (m *Monster) DescribeRollContributions(
-	input *dnd5eEvents.DescribeRollContributionsInput,
-) (*dnd5eEvents.DescribeRollContributionsOutput, error) {
-	current := append([]dnd5eEvents.ConditionBehavior(nil), m.conditions...)
-	return conditions.DescribeSelectedRollContributions(
-		&conditions.DescribeSelectedRollContributionsInput{Conditions: current, Request: input})
-}
-
 // Actions returns deep copies of the monster's shared action definitions.
 func (m *Monster) Actions() []combatActions.Definition {
 	definitions := make([]combatActions.Definition, len(m.actions))
@@ -675,85 +612,30 @@ func (m *Monster) AddAction(definition combatActions.Definition) error {
 	return nil
 }
 
-// AddCondition records a live condition application and marks the sheet dirty.
-//
-// Refuses a condition that cannot name itself; see [requireNameable].
-func (m *Monster) AddCondition(condition dnd5eEvents.ConditionBehavior) error {
-	if err := requireNameable(condition, m.id); err != nil {
-		return err
+// AddStatus adds one status this monster holds, as it is saved (see
+// [Data.Statuses]), after any it already holds. A copy is kept. Nothing is
+// checked here: a creator gives the status from the rulebook's statuses
+// first (status.Game.Give, then status.ToData), so a giving the rulebook
+// refuses fails where the monster is made. A monster may hold one id twice
+// with different fillings — animated armor's two immunities are two
+// holdings of "immunity". A status whose giving recorded nothing it came from
+// ([status.FromHole]) records the monster's own ref: its stat block gave it.
+func (m *Monster) AddStatus(held status.Data) {
+	added := cloneStatuses([]status.Data{held})
+	if _, said := added[0].With[status.FromHole]; !said && m.ref != nil {
+		if added[0].With == nil {
+			added[0].With = map[string]any{}
+		}
+		added[0].With[status.FromHole] = status.OriginOfRef(m.ref).String()
 	}
-
-	m.conditions = append(m.conditions, condition)
-	m.dirty = true
-
-	return nil
-}
-
-// AddLoadedCondition records a condition reconstructed from persisted data
-// without marking the unchanged sheet dirty.
-//
-// Refuses a condition that cannot name itself; see [requireNameable].
-func (m *Monster) AddLoadedCondition(condition dnd5eEvents.ConditionBehavior) error {
-	if err := requireNameable(condition, m.id); err != nil {
-		return err
-	}
-
-	m.conditions = append(m.conditions, condition)
-
-	return nil
-}
-
-// requireNameable is THE DOOR: every path that puts a condition on this sheet
-// comes through [Monster.AddCondition] or [Monster.AddLoadedCondition], and
-// both ask this first.
-//
-// [dnd5eEvents.ConditionBehavior.Ref]'s contract is that it returns the same
-// ref its ToJSON embeds, and "must never return nil". A nil one breaks that in
-// a way that is invisible exactly where it matters: removals are matched by
-// ref, so a nameless condition would sit here unremovable while every removal
-// aimed at it reported success — and [core.Ref.String] has a pointer receiver
-// that dereferences its fields unguarded, so onConditionRemoved would panic
-// out of a bus publish rather than return. Checking once, on the way in, is
-// what lets that call site stay bare. Kirk's ruling: "if we protect the
-// construction, we don't need to worry about the nil."
-//
-// The type is named in the error because the condition cannot name itself —
-// that is the whole defect — so %T is the only identification available.
-func requireNameable(condition dnd5eEvents.ConditionBehavior, sheetID string) error {
-	if condition == nil {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "nil condition")
-	}
-
-	if condition.Ref() == nil {
-		return rpgerr.Newf(rpgerr.CodeInvalidArgument,
-			"condition %T returns a nil Ref, so it could never be matched by a removal on sheet %s",
-			condition, sheetID)
-	}
-
-	return nil
-}
-
-// AddTraitData adds raw trait JSON data to the monster.
-// This is used by factory functions to store trait data before a bus is available.
-// The traits will be serialized to Data.Conditions and applied when LoadFromData
-// is called with LoadMonsterConditions.
-//
-// [Load] carries persisted condition blobs the same way, and
-// monstertraits.AttachMonster is what turns either into behaviour — see
-// [Monster.TakeUnappliedConditions].
-func (m *Monster) AddTraitData(data json.RawMessage) {
-	m.traitData = append(m.traitData, data)
+	m.statuses = append(m.statuses, added...)
 }
 
 // LoadFromData creates a Monster from persistent data and wires it to the bus.
 //
 // It is [Load] followed by the monster's own [SheetKeeper], with one
-// difference that is the whole reason both exist: LoadFromData throws away the
-// condition blobs in d, because its callers hand the same blobs to
-// monstertraits.LoadMonsterConditions themselves and carrying them here too
-// would write every condition back twice. Load carries them instead, and
-// monstertraits.AttachMonster is what applies them — so the composed path cannot
-// lose a monster's conditions by forgetting the trait-attachment call.
+// difference: LoadFromData drops the condition blobs in d, and Load refuses
+// them ([ErrHoldsCondition]).
 func LoadFromData(ctx context.Context, d *Data, bus events.EventBus) (*Monster, error) {
 	if bus == nil {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "event bus is required")
@@ -859,113 +741,6 @@ func (m *Monster) onHealingReceived(
 	})
 }
 
-// onConditionApplied applies a live condition delivered to this monster and
-// records the persisted sheet change.
-func (m *Monster) onConditionApplied(
-	ctx context.Context, bus events.EventBus, event dnd5eEvents.ConditionAppliedEvent,
-) error {
-	if event.Target == nil || event.Target.GetID() != m.id {
-		return nil
-	}
-
-	if err := event.Condition.Apply(ctx, bus); err != nil {
-		_ = event.Condition.Remove(ctx, bus)
-		return rpgerr.Wrapf(err, "failed to apply monster condition")
-	}
-
-	// The sheet's own door decides, so this handler holds no copy of the rule.
-	// A refusal here means the condition subscribed and must be unsubscribed:
-	// the same rollback the Apply failure above performs.
-	if err := m.AddCondition(event.Condition); err != nil {
-		_ = event.Condition.Remove(ctx, bus)
-		return err
-	}
-
-	return nil
-}
-
-// onConditionRemoved drops a condition that ended off this monster's sheet.
-//
-// The character keeper has had this row since conditions existed; the monster
-// keeper did not, so a removal reached a monster's conditions never — latent
-// only because no production path removes one yet. It lands here because
-// nothing about removal is character-shaped, and a keeper missing a row its
-// counterpart has is a gap waiting for its first caller rather than a decision.
-//
-// It matches on [dnd5eEvents.ConditionBehavior.Ref] rather than round-tripping
-// each condition through ToJSON to recover the same string. The character's
-// copy of this handler did the round trip until rpg-project#319 Phase 6 —
-// it predated conditions being able to name themselves (rpg-toolkit#971) —
-// and now asks the same question this one does, including the refusal below.
-//
-// It asks WITHOUT CHECKING for nil, because nothing nameless is on the sheet:
-// [requireNameable] refuses one at [Monster.AddCondition] and
-// [Monster.AddLoadedCondition], which are the only two ways a condition gets
-// here — the bus handler and both monstertraits load paths all go through
-// them. That matters more than it looks: [core.Ref.String] has a pointer
-// receiver that dereferences its fields unguarded, so a nameless condition
-// reaching this line would PANIC out of a bus publish rather than return an
-// error. The door is what makes the bare call safe.
-//
-// The unapplied trait blobs are deliberately untouched. They are conditions
-// that have not been attached yet — monstertraits.AttachMonster drains them
-// into m.conditions — so a live removal has nothing to say about them, and a
-// removal that arrived before attachment is a shelf that predates this row.
-//
-// Dirty only when the list actually shrank, for the reason the character's
-// does: a removal event reaches every sheet on the bus, and flagging the ones
-// it was not about would persist every monster in the fight.
-//
-// bus is the one the sheet was attached to, handed down for the reason
-// [Monster.onConditionApplied] takes it: a condition detached on a different
-// bus than the one that delivered the event keeps every subscription it had.
-func (m *Monster) onConditionRemoved(
-	ctx context.Context, bus events.EventBus, event dnd5eEvents.ConditionRemovedEvent,
-) error {
-	if event.MemberID != m.id {
-		return nil
-	}
-
-	filtered := make([]dnd5eEvents.ConditionBehavior, 0, len(m.conditions))
-	var detachErrs []error
-	for _, condition := range m.conditions {
-		if !conditions.ConditionRemovalMatches(conditions.ConditionRemovalMatchesInput{MemberID: m.id, Condition: condition, Event: event}) {
-			filtered = append(filtered, condition)
-			continue
-		}
-
-		// AND UNSUBSCRIBE IT, for the reason the character keeper does: a
-		// condition dropped from this list but left on the bus keeps answering
-		// chains it is no longer part of. IsApplied guards the double call, so
-		// a condition that ended itself and already detached is untouched.
-		if condition.IsApplied() {
-			if err := condition.Remove(ctx, bus); err != nil {
-				detachErrs = append(detachErrs, err)
-			}
-		}
-	}
-
-	if len(filtered) != len(m.conditions) {
-		// ToData serializes conditions, so a sheet that lost one and did not
-		// go dirty is a sheet whose removal never gets written down.
-		m.dirty = true
-	}
-	m.conditions = filtered
-
-	// A raise that ended lowers the maximum; current hit points above it are
-	// capped there. Read after filtering, so the removed condition is not
-	// counted. Gaining a raise never moves current hit points.
-	capErr := m.capHPAtMaximum()
-
-	if len(detachErrs) > 0 {
-		return rpgerr.Wrapf(errors.Join(append(detachErrs, capErr)...),
-			"failed to detach %d removed condition(s) %s from monster %s",
-			len(detachErrs), event.ConditionRef, m.id)
-	}
-
-	return capErr
-}
-
 // capHPAtMaximum lowers current hit points to the effective maximum, marking
 // the sheet changed when it moves them.
 func (m *Monster) capHPAtMaximum() error {
@@ -977,28 +752,6 @@ func (m *Monster) capHPAtMaximum() error {
 		m.hp = maximum
 		m.dirty = true
 	}
-	return nil
-}
-
-// onConditionStateChanged records that a condition hanging on this sheet
-// changed its own persisted state.
-//
-// The same row the character keeper has, doing the same thing, because there
-// is nothing character-shaped about it: a monster's conditions serialize into
-// its Data exactly as a character's do, and a wolf that spent its reaction is
-// reloaded having spent nothing unless the sheet is marked.
-//
-// This is what [Monster.MarkDirty] was minted ahead of, and it is now the
-// monster half of the keeper table rather than a handle a condition holds.
-func (m *Monster) onConditionStateChanged(
-	_ context.Context, event dnd5eEvents.ConditionStateChangedEvent,
-) error {
-	if event.MemberID != m.id {
-		return nil
-	}
-
-	m.dirty = true
-
 	return nil
 }
 
@@ -1018,6 +771,7 @@ func (m *Monster) ToData() *Data {
 		Wallet:           m.wallet,
 		Speed:            m.speed,
 		Senses:           m.senses,
+		Statuses:         cloneStatuses(m.statuses),
 		Targeting:        m.targeting,
 		Economy:          copyEconomy(m.economy),
 		Actions:          make([]combatActions.Definition, len(m.actions)),
@@ -1040,24 +794,6 @@ func (m *Monster) ToData() *Data {
 	sort.Slice(data.Proficiencies, func(i, j int) bool {
 		return data.Proficiencies[i].Skill < data.Proficiencies[j].Skill
 	})
-
-	// Convert conditions to persisted JSON
-	// Include both applied conditions and unapplied trait data
-	totalConditions := len(m.conditions) + len(m.traitData)
-	data.Conditions = make([]json.RawMessage, 0, totalConditions)
-
-	// First, add applied conditions
-	for _, condition := range m.conditions {
-		condJSON, err := condition.ToJSON()
-		if err != nil {
-			// Skip conditions that can't be serialized
-			continue
-		}
-		data.Conditions = append(data.Conditions, condJSON)
-	}
-
-	// Then, add unapplied trait data (from factory functions)
-	data.Conditions = append(data.Conditions, m.traitData...)
 
 	// The kit and its counts are copies: the sheet and the Data share nothing.
 	if m.kit != nil {

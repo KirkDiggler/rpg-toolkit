@@ -93,16 +93,15 @@ func (r *Rage) GetType() core.EntityType {
 }
 
 // refuseOwner refuses what Rage asks about WHO the owner is and WHAT she
-// holds, and returns her barbarian level: a barbarian already raging is refused
-// (a second Rage would put a second Raging condition on the sheet), and so is
-// an owner whose conditions cannot be read, since not knowing is not "not
-// raging". So is an owner that cannot answer its barbarian level, or holds
+// holds, and returns her barbarian level: a barbarian already raging (holding
+// the raging status) is refused, and so is an owner whose statuses cannot be
+// read, since not knowing is not "not raging". So is an owner that cannot answer its barbarian level, or holds
 // none: whether rages are unlimited is asked of the owner, never assumed. Both
 // [Rage.CanActivate] and [Rage.Definition] ask it, so the two never differ. It
 // does not ask for a charge: that is the gate's, and the row's CanActivate.
 func (r *Rage) refuseOwner(owner core.Entity) (int, error) {
 	if err := refuseWhileHolding(&refuseWhileHoldingInput{
-		Owner: owner, Ref: refs.Conditions.Raging(), Reason: heldStatusReason(*refs.Conditions.Raging()),
+		Owner: owner, Status: ragingStatus,
 	}); err != nil {
 		return 0, err
 	}
@@ -138,6 +137,8 @@ func (r *Rage) Definition(owner core.Entity) (*actions.Definition, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The raging status with her bonus from the barbarian table.
+	definition.Effect.Status = ragingGiving(rageDamageBonus(level))
 	definition.Description = r.Description()
 	if r.name != "" {
 		definition.Name = r.name

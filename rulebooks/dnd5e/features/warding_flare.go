@@ -7,23 +7,18 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/core/chain"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-	"github.com/KirkDiggler/rpg-toolkit/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	dndEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// WardingFlare offers a reaction before an attack against its owner is rolled. The
+// WardingFlare is the reaction before an attack against its owner is rolled. The
 // owner holds its resource pool; this feature owns no second counter.
 type WardingFlare struct {
 	id, name, characterID string
-	subscription          string
 }
 
 // WardingFlareData persists the passive feature identity, not resource state.
@@ -64,94 +59,32 @@ func (w *WardingFlare) Activate(ctx context.Context, owner core.Entity, input Fe
 	return w.CanActivate(ctx, owner, input)
 }
 
-// Status projects the owner's authoritative resource pool.
+// Status projects the uses left in the status the owner holds
+// ([status.Game.UsesOf]): the status's "uses" pool is the one count, spent
+// by the courier and refilled by the status's own long-rest fill. The row
+// keeps the key resources.WardingFlare, which the sheet joins on.
+//
+// Errors: a nil input or owner; an owner that cannot report its statuses,
+// or does not hold Warding Flare; a held copy that does not read.
 func (w *WardingFlare) Status(in *StatusInput) (*StatusOutput, error) {
 	if in == nil || in.Owner == nil {
-		return nil, fmt.Errorf("warding flare requires an owner resource reader")
+		return nil, fmt.Errorf("warding flare requires an owner")
 	}
-	current, maximum, ok := in.Owner.ResourceStatus(resources.WardingFlare)
+	holder, ok := in.Owner.(statusHolder)
 	if !ok {
-		return nil, fmt.Errorf("owner does not carry Warding Flare")
+		return nil, fmt.Errorf("warding flare: owner does not expose its statuses")
 	}
-	return &StatusOutput{Status: &Status{Ref: *w.Ref(), Name: w.name, Resource: &ResourceStatus{Key: resources.WardingFlare, Name: w.name, Current: current, Maximum: maximum}}}, nil
-}
-
-// Apply attaches the offer hook. The modifier receives the publisher's context.
-func (w *WardingFlare) Apply(ctx context.Context, bus events.EventBus) error {
-	if w.subscription != "" {
-		return fmt.Errorf("warding flare already attached")
-	}
-	id, err := dndEvents.AttackChain.On(bus).SubscribeWithChain(ctx, w.onAttack)
+	left, most, holds, err := status.RulebookGame().UsesOf(holder.Statuses(), w.Ref().ID)
 	if err != nil {
-		return err
+		return nil, fmt.Errorf("warding flare: %w", err)
 	}
-	w.subscription = id
-	return nil
+	if !holds {
+		return nil, fmt.Errorf("owner does not hold Warding Flare")
+	}
+	return &StatusOutput{Status: &Status{Ref: *w.Ref(), Name: w.name, Resource: &ResourceStatus{Key: resources.WardingFlare, Name: w.name, Current: left, Maximum: most}}}, nil
 }
 
-// Remove revokes the offer hook.
-func (w *WardingFlare) Remove(ctx context.Context, bus events.EventBus) error {
-	if w.subscription == "" {
-		return nil
-	}
-	if err := bus.Unsubscribe(ctx, w.subscription); err != nil {
-		return err
-	}
-	w.subscription = ""
-	return nil
-}
-func (w *WardingFlare) onAttack(_ context.Context, e dndEvents.AttackChainEvent, c chain.Chain[dndEvents.AttackChainEvent]) (chain.Chain[dndEvents.AttackChainEvent], error) {
-	if e.TargetID != w.characterID {
-		return c, nil
-	}
-	err := c.Add(combat.StageConditions, "warding_flare_"+w.characterID, func(ctx context.Context, e dndEvents.AttackChainEvent) (dndEvents.AttackChainEvent, error) {
-		cast, ok := gamectx.CastOf(ctx)
-		if !ok {
-			return e, nil
-		}
-		owner, ok := cast.Member(w.characterID)
-		if !ok || combat.IsDown(owner) || !owner.CanReact() {
-			return e, nil
-		}
-		state, ok := cast.(interface {
-			ResourceStatus(string, coreResources.ResourceKey) (int, int, bool)
-			HasCondition(string, *core.Ref) (bool, bool)
-		})
-		if !ok {
-			return e, nil
-		}
-		if incapacitated, known := state.HasCondition(w.characterID, refs.Conditions.Incapacitated()); !known || incapacitated {
-			return e, nil
-		}
-		current, _, known := state.ResourceStatus(w.characterID, resources.WardingFlare)
-		if !known || current < 1 {
-			return e, nil
-		}
-
-		sight, ok := cast.(interface {
-			SeesWithin(string, string, int) (bool, bool)
-		})
-		if !ok {
-			return e, nil
-		}
-		visible, known := sight.SeesWithin(w.characterID, e.AttackerID, 30)
-		if !known || !visible {
-			return e, nil
-		}
-		// Deferred: suppress this offer (and explain why) when the shared
-		// condition-immunity model can report immunity to blindness. Eligibility
-		// belongs here, before the reaction is offered, not in strike resolution.
-		e.BeforeRollOffers = append(e.BeforeRollOffers, dndEvents.AttackRollOffer{
-			ReactorID: w.characterID, Ref: *w.Ref(), Name: w.name, Description: w.Description(),
-			ResourceKey:  string(resources.WardingFlare),
-			Disadvantage: dndEvents.AttackModifierSource{SourceRef: w.Ref(), SourceID: w.characterID, Reason: w.name},
-		})
-		return e, nil
-	})
-	return c, err
-}
-
-// ToJSON persists feature identity; character serialization owns its resource pool.
+// ToJSON persists feature identity; the held status owns its uses.
 func (w *WardingFlare) ToJSON() (json.RawMessage, error) {
 	return json.Marshal(WardingFlareData{Ref: w.Ref(), ID: w.id, Name: w.name, CharacterID: w.characterID})
 }

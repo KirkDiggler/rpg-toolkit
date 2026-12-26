@@ -11,7 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
@@ -59,47 +59,42 @@ func (h *Help) CanActivate(ctx context.Context, owner core.Entity, input CombatA
 	if input.Bus == nil {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, "event bus required for Help")
 	}
-	if input.Target == nil {
+	if input.TargetID == "" {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, "target ally required for Help")
 	}
 	return nil
 }
 
-// Activate consumes 1 action, publishes a HelpActivatedEvent, and applies
-// HelpedCondition to the targeted ally via a cross-entity
-// ConditionAppliedEvent{Target: input.Target} — the same
-// ConditionAppliedTopic path Rage uses for self-targeting, extended to a
-// target other than the activator.
+// Activate is [Help.ActivateGiving] with the giving dropped.
 func (h *Help) Activate(ctx context.Context, owner core.Entity, input CombatAbilityInput) error {
+	_, err := h.ActivateGiving(ctx, owner, input)
+	return err
+}
+
+// ActivateGiving consumes 1 action, publishes a HelpActivatedEvent, and
+// returns the helped status giving ([Help.StatusGiven]) for the targeted
+// ally, for whoever holds statuses to give. It publishes no condition.
+func (h *Help) ActivateGiving(ctx context.Context, owner core.Entity, input CombatAbilityInput) (*actions.EffectProfile, error) {
 	if input.Bus == nil {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "event bus required for Help")
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "event bus required for Help")
 	}
-	if input.Target == nil {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "target ally required for Help")
+	if input.TargetID == "" {
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "target ally required for Help")
 	}
 	if err := h.BaseCombatAbility.Activate(ctx, owner, input); err != nil {
-		return err
+		return nil, err
 	}
 
-	allyID := input.Target.GetID()
+	allyID := input.TargetID
 
 	if err := dnd5eEvents.HelpActivatedTopic.On(input.Bus).Publish(ctx, dnd5eEvents.HelpActivatedEvent{
 		CharacterID: owner.GetID(),
 		AllyID:      allyID,
 	}); err != nil {
-		return fmt.Errorf("failed to publish help activated event: %w", err)
+		return nil, fmt.Errorf("failed to publish help activated event: %w", err)
 	}
 
-	helpedCondition := conditions.NewHelpedCondition(allyID, owner.GetID())
-	if err := dnd5eEvents.ConditionAppliedTopic.On(input.Bus).Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:    input.Target,
-		Source:    dnd5eEvents.ConditionSourceCombatAbility,
-		Condition: helpedCondition,
-	}); err != nil {
-		return fmt.Errorf("failed to publish helped condition applied event: %w", err)
-	}
-
-	return nil
+	return given(h), nil
 }
 
 // ToJSON converts the Help ability to JSON for persistence.

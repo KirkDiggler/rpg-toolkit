@@ -55,17 +55,39 @@ type SavingThrowInput struct {
 	// ModifierSource is the canonical ability source for Modifier.
 	ModifierSource dnd5eEvents.RollSource
 
-	// Contributions are already selected by the saving creature's condition
-	// owner. This evaluator applies no stacking or source-selection policy.
+	// Advantage never arrives as a boolean. This input used to carry
+	// HasAdvantage/HasDisadvantage booleans for advantage "the caller already
+	// knows about", recorded as a synthetic source named "Input" with no ref
+	// and no entity. A keep record names the rules that met and the entities
+	// that brought them (rpg-project#462 R7), which a boolean cannot do — so
+	// advantage arrives on the SavingThrowChain or as a named source in
+	// Granted and Imposed, never otherwise.
 	//
-	// ADVANTAGE ARRIVES ON THE CHAIN AND NOWHERE ELSE. This input used to
-	// carry HasAdvantage/HasDisadvantage booleans for advantage "the caller
-	// already knows about", recorded as a synthetic source named "Input" with
-	// no ref and no entity. A keep record names the rules that met and the
-	// entities that brought them (rpg-project#462 R7), which a boolean cannot
-	// do — so the door is the SavingThrowChain, where every real source
-	// already comes from.
-	Contributions []dnd5eEvents.DiceContribution
+	// Granted are advantage sources the CALLER brings — a held status that
+	// answered the save directly rather than through the chain. They go to
+	// the d20 roller ahead of the chain's own, so a chain source imposing
+	// disadvantage cancels them exactly as it cancels a chain source's
+	// advantage (rolls.RollD20 holds the rule). Each needs a ref, a name and
+	// the entity it belongs to, or the save is refused before any die is
+	// rolled. Empty is a save as it always was.
+	Granted []dnd5eEvents.RollSource
+
+	// Imposed are disadvantage sources the caller brings, under the same rules
+	// as Granted.
+	Imposed []dnd5eEvents.RollSource
+
+	// Bonuses are flat bonuses the caller brings, each with its source. They
+	// join the chain's bonuses — the caller's first — as one sourced modifier
+	// component each, and appear in the result's BonusSources beside the
+	// chain's.
+	Bonuses []dnd5eEvents.SaveBonusSource
+
+	// AutoFail are the sources that make this save fail whatever it rolls (a
+	// paralyzed creature's Strength save). Non-empty fails the result; the
+	// d20 is still rolled and the calculation still recorded unchanged, so
+	// the log shows the roll that did not count and the sources that
+	// overruled it. Each needs a ref, a name and an entity.
+	AutoFail []dnd5eEvents.RollSource
 }
 
 // SavingThrowResult contains the outcome of a saving throw
@@ -73,7 +95,7 @@ type SavingThrowResult struct {
 	// Roll is the actual d20 roll result used (highest/lowest if advantage/disadvantage)
 	Roll int
 
-	// Total is the final checked value after fixed bonuses and dice contributions.
+	// Total is the final checked value after its fixed bonuses.
 	Total int
 
 	// DC is the Difficulty Class that was tested against
@@ -93,6 +115,11 @@ type SavingThrowResult struct {
 	// BonusSources contains the sources that added bonuses to this save
 	BonusSources []dnd5eEvents.SaveBonusSource
 
+	// AutoFailed are the sources that failed this save whatever it rolled,
+	// copied from the input's AutoFail. Non-empty means Success is false even
+	// when Total meets DC.
+	AutoFailed []dnd5eEvents.RollSource
+
 	// Calculation is the complete sourced arithmetic checked for this result.
 	//
 	// It is also where advantage and disadvantage are recorded: the d20
@@ -108,6 +135,8 @@ type SavingThrowResult struct {
 // MakeSavingThrow executes a saving throw: the SavingThrowChain fires on the
 // supplied bus so conditions and features can grant advantage, impose
 // disadvantage, or add bonuses, and the modified roll is scored against the DC.
+// The caller's own Granted, Imposed, Bonuses and AutoFail join
+// what the chain collects; the chain is still always consulted.
 //
 // The function handles:
 //   - Normal rolls (single d20)
@@ -143,8 +172,8 @@ func MakeSavingThrow(ctx context.Context, input *SavingThrowInput) (*SavingThrow
 	if err := validateCalculationSource("modifier", input.ModifierSource); err != nil {
 		return nil, err
 	}
-	if err := rolls.ValidateContributions(input.Contributions); err != nil {
-		return nil, rpgerr.Wrap(err, "saving throw contributions are invalid")
+	if err := validateNamedSources("auto-fail", input.AutoFail); err != nil {
+		return nil, err
 	}
 
 	roller := input.Roller
@@ -180,8 +209,12 @@ func MakeSavingThrow(ctx context.Context, input *SavingThrowInput) (*SavingThrow
 	// go straight to the d20 roller as the rules that granted and imposed:
 	// nothing in between collapses them into a pair of booleans, so the keep
 	// record can name them.
-	granted := saveRollSources(result.AdvantageSources)
-	imposed := saveRollSources(result.DisadvantageSources)
+	//
+	// The caller's sources go first, then the chain's: both paths count while
+	// conditions and held statuses live side by side.
+	granted := joinRollSources(input.Granted, saveRollSources(result.AdvantageSources))
+	imposed := joinRollSources(input.Imposed, saveRollSources(result.DisadvantageSources))
+	bonusSources = append(bonusSources, input.Bonuses...)
 	bonusSources = append(bonusSources, result.BonusSources...)
 
 	bonusComponents := make([]dnd5eEvents.RollComponent, 0, len(bonusSources))
@@ -214,34 +247,28 @@ func MakeSavingThrow(ctx context.Context, input *SavingThrowInput) (*SavingThrow
 	}
 	roll := d20.Face
 
-	resolved, err := rolls.ResolveContributions(ctx, &rolls.ResolveContributionsInput{
-		Roller: roller, Contributions: input.Contributions,
-	})
-	if err != nil {
-		return nil, rpgerr.Wrap(err, "failed to resolve saving throw contributions")
-	}
-
 	modifier := input.Modifier
-	components := make([]dnd5eEvents.RollComponent, 0, 2+len(bonusComponents)+len(resolved.Components))
+	components := make([]dnd5eEvents.RollComponent, 0, 2+len(bonusComponents))
 	components = append(components,
 		dnd5eEvents.RollComponent{Source: d20Source, Dice: d20.Trace},
 		dnd5eEvents.RollComponent{Source: dnd5eEvents.CloneRollSource(input.ModifierSource), Modifier: &modifier},
 	)
 	components = append(components, bonusComponents...)
-	components = append(components, resolved.Components...)
 	calculation := dnd5eEvents.NewRollCalculation(components)
 	if err := dnd5eEvents.ValidateRollCalculation(calculation); err != nil {
 		return nil, rpgerr.Wrap(err, "saving throw calculation is invalid")
 	}
 
+	autoFailed := joinRollSources(input.AutoFail, nil)
 	return &SavingThrowResult{
 		Roll:         roll,
 		Total:        calculation.Total,
 		DC:           input.DC,
-		Success:      calculation.Total >= input.DC,
+		Success:      len(autoFailed) == 0 && calculation.Total >= input.DC,
 		IsNat1:       roll == 1,
 		IsNat20:      roll == 20,
 		BonusSources: bonusSources,
+		AutoFailed:   autoFailed,
 		Calculation:  calculation,
 	}, nil
 }

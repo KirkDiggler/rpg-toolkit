@@ -6,18 +6,14 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
-	"go.uber.org/mock/gomock"
 
-	mock_dice "github.com/KirkDiggler/rpg-toolkit/dice/mock"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
 type DeathSaveTestSuite struct {
 	suite.Suite
-	ctrl       *gomock.Controller
-	ctx        context.Context
-	mockRoller *mock_dice.MockRoller
+	ctx context.Context
 }
 
 func TestDeathSaveSuite(t *testing.T) {
@@ -25,13 +21,7 @@ func TestDeathSaveSuite(t *testing.T) {
 }
 
 func (s *DeathSaveTestSuite) SetupTest() {
-	s.ctrl = gomock.NewController(s.T())
 	s.ctx = context.Background()
-	s.mockRoller = mock_dice.NewMockRoller(s.ctrl)
-}
-
-func (s *DeathSaveTestSuite) TearDownTest() {
-	s.ctrl.Finish()
 }
 
 // TestDeathSaveStateInitialValues tests that a new DeathSaveState starts with zero successes/failures
@@ -46,11 +36,10 @@ func (s *DeathSaveTestSuite) TestDeathSaveStateInitialValues() {
 
 // TestRoll1AddsTwoFailures tests that rolling a 1 adds 2 failures (critical fail)
 func (s *DeathSaveTestSuite) TestRoll1AddsTwoFailures() {
-	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(1, nil)
 
 	state := &DeathSaveState{}
 	input := &DeathSaveInput{
-		Roller:    s.mockRoller,
+		Thrown:    bare(1),
 		State:     state,
 		SaverID:   "hero",
 		D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
@@ -72,12 +61,10 @@ func (s *DeathSaveTestSuite) TestRoll2To9AddsOneFailure() {
 
 	for _, roll := range testCases {
 		s.Run(fmt.Sprintf("roll_%d", roll), func() {
-			s.SetupTest() // Reset mock for each subtest
-			s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(roll, nil)
 
 			state := &DeathSaveState{}
 			input := &DeathSaveInput{
-				Roller:    s.mockRoller,
+				Thrown:    bare(roll),
 				State:     state,
 				SaverID:   "hero",
 				D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
@@ -102,12 +89,10 @@ func (s *DeathSaveTestSuite) TestRoll10To19AddsOneSuccess() {
 
 	for _, roll := range testCases {
 		s.Run(fmt.Sprintf("roll_%d", roll), func() {
-			s.SetupTest() // Reset mock for each subtest
-			s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(roll, nil)
 
 			state := &DeathSaveState{}
 			input := &DeathSaveInput{
-				Roller:    s.mockRoller,
+				Thrown:    bare(roll),
 				State:     state,
 				SaverID:   "hero",
 				D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
@@ -128,11 +113,10 @@ func (s *DeathSaveTestSuite) TestRoll10To19AddsOneSuccess() {
 
 // TestRoll20RegainsConsciousness tests that rolling 20 regains consciousness at 1 HP
 func (s *DeathSaveTestSuite) TestRoll20RegainsConsciousness() {
-	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(20, nil)
 
 	state := &DeathSaveState{Failures: 2} // Even with 2 failures, nat 20 saves you
 	input := &DeathSaveInput{
-		Roller:    s.mockRoller,
+		Thrown:    bare(20),
 		State:     state,
 		SaverID:   "hero",
 		D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
@@ -153,11 +137,10 @@ func (s *DeathSaveTestSuite) TestRoll20RegainsConsciousness() {
 
 // TestThreeFailuresCausesDeath tests that 3 failures results in death
 func (s *DeathSaveTestSuite) TestThreeFailuresCausesDeath() {
-	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(5, nil)
 
 	state := &DeathSaveState{Failures: 2} // One more failure = death
 	input := &DeathSaveInput{
-		Roller:    s.mockRoller,
+		Thrown:    bare(5),
 		State:     state,
 		SaverID:   "hero",
 		D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
@@ -174,11 +157,10 @@ func (s *DeathSaveTestSuite) TestThreeFailuresCausesDeath() {
 
 // TestThreeSuccessesStabilizes tests that 3 successes results in stabilization
 func (s *DeathSaveTestSuite) TestThreeSuccessesStabilizes() {
-	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(15, nil)
 
 	state := &DeathSaveState{Successes: 2} // One more success = stabilized
 	input := &DeathSaveInput{
-		Roller:    s.mockRoller,
+		Thrown:    bare(15),
 		State:     state,
 		SaverID:   "hero",
 		D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
@@ -195,11 +177,10 @@ func (s *DeathSaveTestSuite) TestThreeSuccessesStabilizes() {
 
 // TestRoll1WithTwoFailuresCausesDeath tests that rolling 1 with 2 existing failures causes death (2 more failures)
 func (s *DeathSaveTestSuite) TestRoll1WithTwoFailuresCausesDeath() {
-	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(1, nil)
 
 	state := &DeathSaveState{Failures: 2} // Rolling 1 adds 2, total = 4, capped at 3 = death
 	input := &DeathSaveInput{
-		Roller:    s.mockRoller,
+		Thrown:    bare(1),
 		State:     state,
 		SaverID:   "hero",
 		D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
@@ -211,64 +192,6 @@ func (s *DeathSaveTestSuite) TestRoll1WithTwoFailuresCausesDeath() {
 
 	s.True(result.State.Dead, "should be dead")
 	s.GreaterOrEqual(result.State.Failures, 3, "should have at least 3 failures")
-}
-
-func (s *DeathSaveTestSuite) TestBaneAdjustedTotalClassifiesFacesTwoThroughNineteen() {
-	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(10, nil)
-	s.mockRoller.EXPECT().RollN(s.ctx, 1, 4).Return([]int{1}, nil)
-
-	result, err := MakeDeathSave(s.ctx, &DeathSaveInput{
-		Roller: s.mockRoller, State: &DeathSaveState{},
-		SaverID:   "hero",
-		D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
-		Contributions: []dnd5eEvents.DiceContribution{{
-			Source: dnd5eEvents.RollSource{Ref: refs.Spells.Bane(), Name: "Bane", SourceID: "bard-a"},
-			Dice:   "1d4", Subtract: true,
-		}},
-	})
-	s.Require().NoError(err)
-	s.Equal(9, result.Calculation.Total)
-	s.Equal(1, result.FailuresAdded)
-	s.Zero(result.SuccessesAdded)
-	s.Require().NoError(dnd5eEvents.ValidateRollCalculation(result.Calculation))
-}
-
-func (s *DeathSaveTestSuite) TestNaturalOnePolicyOverridesBaneAdjustedTotal() {
-	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(1, nil)
-	s.mockRoller.EXPECT().RollN(s.ctx, 1, 4).Return([]int{4}, nil)
-
-	result, err := MakeDeathSave(s.ctx, &DeathSaveInput{
-		Roller: s.mockRoller, State: &DeathSaveState{},
-		SaverID:   "hero",
-		D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
-		Contributions: []dnd5eEvents.DiceContribution{{
-			Source: dnd5eEvents.RollSource{Ref: refs.Spells.Bane(), Name: "Bane", SourceID: "bard-a"},
-			Dice:   "1d4", Subtract: true,
-		}},
-	})
-	s.Require().NoError(err)
-	s.Equal(-3, result.Calculation.Total)
-	s.True(result.IsCriticalFail)
-	s.Equal(2, result.FailuresAdded)
-}
-
-func (s *DeathSaveTestSuite) TestNaturalTwentyPolicyOverridesBaneAdjustedTotal() {
-	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(20, nil)
-	s.mockRoller.EXPECT().RollN(s.ctx, 1, 4).Return([]int{4}, nil)
-
-	result, err := MakeDeathSave(s.ctx, &DeathSaveInput{
-		Roller: s.mockRoller, State: &DeathSaveState{Failures: 2},
-		SaverID:   "hero",
-		D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
-		Contributions: []dnd5eEvents.DiceContribution{{
-			Source: dnd5eEvents.RollSource{Ref: refs.Spells.Bane(), Name: "Bane", SourceID: "bard-a"},
-			Dice:   "1d4", Subtract: true,
-		}},
-	})
-	s.Require().NoError(err)
-	s.Equal(16, result.Calculation.Total)
-	s.True(result.IsCriticalSuccess)
-	s.True(result.RegainedConsciousness)
 }
 
 // TestDamageWhileUnconsciousAddsOneFailure tests normal damage adds 1 failure
@@ -330,7 +253,7 @@ func (s *DeathSaveTestSuite) TestNilInputReturnsError() {
 // TestNilStateReturnsError tests that nil state in input returns an error
 func (s *DeathSaveTestSuite) TestNilStateReturnsError() {
 	input := &DeathSaveInput{
-		Roller: s.mockRoller,
+		Thrown: bare(10),
 		State:  nil,
 	}
 
@@ -359,9 +282,8 @@ func (s *DeathSaveTestSuite) TestResultAuthorsExactProgressDeltas() {
 	for _, tc := range tests {
 		s.Run(fmt.Sprintf("roll_%d", tc.roll), func() {
 			s.SetupTest()
-			s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(tc.roll, nil)
 			result, err := MakeDeathSave(s.ctx, &DeathSaveInput{
-				Roller:    s.mockRoller,
+				Thrown:    bare(tc.roll),
 				State:     &DeathSaveState{},
 				SaverID:   "hero",
 				D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
@@ -373,4 +295,69 @@ func (s *DeathSaveTestSuite) TestResultAuthorsExactProgressDeltas() {
 			s.Equal(tc.criticalSave, result.IsCriticalSuccess)
 		})
 	}
+}
+
+// bare is a death save thrown elsewhere: a d20 showing face and nothing
+// added.
+func bare(face int) *dnd5eEvents.RollCalculation {
+	return dnd5eEvents.NewRollCalculation([]dnd5eEvents.RollComponent{
+		{Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save", SourceID: "hero"},
+			Dice: &dnd5eEvents.DiceTrace{Notation: "1d20", DieSize: 20, OriginalRolls: []int{face}, FinalRolls: []int{face}, Subtotal: face}},
+	})
+}
+
+// thrown is a death save thrown elsewhere: a d20 showing face, then a
+// status's minus 3.
+func thrown(face int) *dnd5eEvents.RollCalculation {
+	minus := -3
+	return dnd5eEvents.NewRollCalculation([]dnd5eEvents.RollComponent{
+		{Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save", SourceID: "dying"},
+			Dice: &dnd5eEvents.DiceTrace{Notation: "1d20", DieSize: 20, OriginalRolls: []int{face}, FinalRolls: []int{face}, Subtotal: face}},
+		{Source: dnd5eEvents.RollSource{Ref: refs.Spells.Bane(), Name: "Bane", SourceID: "cultist"}, Modifier: &minus},
+	})
+}
+
+// A thrown death save rolls nothing: a 10 with a minus 3 is a failure at
+// 7; a natural 20 and a natural 1 keep their own results whatever is added.
+func (s *DeathSaveTestSuite) TestAThrownDeathSaveReadsItsFaceAndTotal() {
+	for _, tc := range []struct {
+		face                int
+		total               int
+		successes, failures int
+		recovered           bool
+	}{
+		{face: 10, total: 7, failures: 1},
+		{face: 20, total: 17, recovered: true},
+		{face: 1, total: -2, failures: 2},
+		{face: 13, total: 10, successes: 1},
+	} {
+		result, err := MakeDeathSave(s.ctx, &DeathSaveInput{
+			State: &DeathSaveState{}, SaverID: "dying",
+			D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
+			Thrown:    thrown(tc.face),
+		})
+		s.Require().NoError(err)
+		s.Equal(tc.face, result.Roll)
+		s.Equal(tc.total, result.Calculation.Total)
+		s.Equal(tc.successes, result.SuccessesAdded, "face %d", tc.face)
+		s.Equal(tc.failures, result.FailuresAdded, "face %d", tc.face)
+		s.Equal(tc.recovered, result.RegainedConsciousness, "face %d", tc.face)
+	}
+}
+
+// A death save that is not thrown, or thrown with no d20, is refused.
+func (s *DeathSaveTestSuite) TestADeathSaveRefusesNoThrowAndNoD20() {
+	in := func() *DeathSaveInput {
+		return &DeathSaveInput{State: &DeathSaveState{}, SaverID: "dying",
+			D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"}, Thrown: thrown(10)}
+	}
+	notThrown := in()
+	notThrown.Thrown = nil
+	_, err := MakeDeathSave(s.ctx, notThrown)
+	s.ErrorContains(err, "comes thrown")
+
+	noD20 := in()
+	noD20.Thrown = dnd5eEvents.NewRollCalculation(noD20.Thrown.Components[1:])
+	_, err = MakeDeathSave(s.ctx, noD20)
+	s.ErrorContains(err, "no d20")
 }

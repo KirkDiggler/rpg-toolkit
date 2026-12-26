@@ -14,6 +14,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // GrantedAbilityInput names one grant of one item the character owns.
@@ -59,11 +60,11 @@ func (c *Character) GrantedAbility(in *GrantedAbilityInput) (*GrantedAbilityOutp
 	if !c.abilitiesInPlay(item) {
 		return nil, rpgerr.Newf(rpgerr.CodeInvalidState, "item %q (%s) is not equipped", item.ID, item.Description.Name)
 	}
-	definition, err := itemDefinition(item, in.Grant)
+	definition, err := itemDefinition(item, in.Grant, c.gameOfStatuses())
 	if err != nil {
 		return nil, err
 	}
-	if err := features.RefuseHeldStatus(&features.RefuseHeldStatusInput{Definition: definition, Holder: c}); err != nil {
+	if err := features.RefuseHeldStatus(&features.RefuseHeldStatusInput{Definition: definition, Holder: c, Game: c.gameOfStatuses()}); err != nil {
 		return nil, err
 	}
 	return &GrantedAbilityOutput{Definition: definition}, nil
@@ -93,7 +94,7 @@ func (c *Character) abilitiesInPlay(item magicitems.Data) bool {
 
 // itemDefinition is the description of one grant, asked of the rulebook's
 // named ability with the item as the giver and the grant's pool as its cost.
-func itemDefinition(item magicitems.Data, grantName string) (*actions.Definition, error) {
+func itemDefinition(item magicitems.Data, grantName string, statuses *status.Game) (*actions.Definition, error) {
 	grant, ok := item.Description.Grants[grantName]
 	if !ok {
 		return nil, rpgerr.Newf(rpgerr.CodeNotFound, "item %q (%s) has no grant %q", item.ID, item.Description.Name, grantName)
@@ -102,6 +103,7 @@ func itemDefinition(item magicitems.Data, grantName string) (*actions.Definition
 	in := &features.DescribeFromRefInput{
 		Ref:        grant.Ability,
 		Parameters: slices.Clone(grant.Parameters),
+		Statuses:   statuses,
 		Giver: dnd5eEvents.RollSource{
 			Ref:      &ref,
 			Name:     item.Description.Name,
@@ -170,11 +172,11 @@ func (c *Character) grantedEntry(item magicitems.Data, grantName string) Availab
 		Giver:      &AbilityGiver{ItemID: item.ID, ItemName: item.Description.Name, Grant: grantName},
 	}
 	fail := func(err error) AvailableAbility {
-		entry.Reason = err.Error()
+		entry.Reason, entry.Err = err.Error(), err
 		return entry
 	}
 
-	definition, err := itemDefinition(item, grantName)
+	definition, err := itemDefinition(item, grantName, c.gameOfStatuses())
 	if err != nil {
 		return fail(err)
 	}
@@ -201,14 +203,15 @@ func (c *Character) grantedEntry(item magicitems.Data, grantName string) Availab
 	// holds, then the item's count. The count is shown whatever the reason is.
 	canUse := c.canUseAbilityByActionType(slot)
 	reason := c.actionReason(canUse, slot)
+	var refusal error
 	if grant.Pool != "" {
 		entry.ResourceCurrent = item.Left[grant.Pool]
 		entry.ResourceMax = item.Description.Pools[grant.Pool].Maximum
 	}
 	if canUse {
-		if err := features.RefuseHeldStatus(&features.RefuseHeldStatusInput{Definition: definition, Holder: c}); err != nil {
+		if err := features.RefuseHeldStatus(&features.RefuseHeldStatusInput{Definition: definition, Holder: c, Game: c.gameOfStatuses()}); err != nil {
 			canUse = false
-			reason = err.Error()
+			reason, refusal = err.Error(), err
 		}
 	}
 	if canUse && grant.Pool != "" && entry.ResourceCurrent < grant.Uses {
@@ -216,7 +219,7 @@ func (c *Character) grantedEntry(item magicitems.Data, grantName string) Availab
 		reason = "the " + item.Description.Name + " has no " + grant.Pool + " left"
 	}
 	entry.CanUse = canUse
-	entry.Reason = reason
+	entry.Reason, entry.Err = reason, refusal
 	return entry
 }
 

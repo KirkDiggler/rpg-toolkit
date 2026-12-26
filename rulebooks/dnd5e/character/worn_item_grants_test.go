@@ -249,7 +249,7 @@ func TestGrantedAbilityRefusesWhatItCannotAnswerNamingTheItem(t *testing.T) {
 
 	out, err := c.GrantedAbility(&GrantedAbilityInput{ItemID: "cloak-1", Grant: "second-wind"})
 	require.NoError(t, err)
-	require.NoError(t, c.UnequipItem(SlotCloak))
+	c.UnequipItem(SlotCloak)
 	err = combat.Pay(c, out.Definition.Cost)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), string(ItemPoolKey("cloak-1", "charges")))

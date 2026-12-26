@@ -81,26 +81,43 @@ type PairFacts struct {
 	Sees          Fact[bool]
 }
 
-// HeldCondition is one condition a member holds: its canonical condition ref
-// and its source qualifier ("" when it has none).
-type HeldCondition struct {
+// HeldStatus is one status a member holds: its ref (status.RefOf, as text),
+// its source qualifier ("" when it has none), and Given, what it was given
+// with as one comparable text (a status's status.GivenKey; "" for nothing
+// given). Ref and SourceID are its
+// address, what a rule asking "does the member hold this?" matches on
+// ([HoldsAt]); Given only tells apart two holdings at one address, the
+// animated armor's poison and psychic immunity.
+type HeldStatus struct {
 	Ref      string
 	SourceID string
+	Given    string
+}
+
+// HoldsAt reports whether held lists a holding at at's address: its Ref and
+// SourceID, whatever either was given with.
+func HoldsAt(held []HeldStatus, at HeldStatus) bool {
+	for _, h := range held {
+		if h.Ref == at.Ref && h.SourceID == at.SourceID {
+			return true
+		}
+	}
+	return false
 }
 
 // MemberHeld lists what one member holds, in the order the producer reported.
 // A member present with an empty list is KNOWN to hold nothing; a member
 // absent from Frame.Held is unknown.
 type MemberHeld struct {
-	Member     string
-	Conditions []HeldCondition
+	Member   string
+	Statuses []HeldStatus
 }
 
 // Frame is everything a rule may read when it answers. Resolution builds it
 // once per action and target: from the actor's knowledge for information, from
 // authoritative state for execution. Complete is an explicit guarantee that
 // Pairs covers every relevant member; a partial set of sightings never is.
-// Held lists the conditions members are known to hold; see [Frame.HeldBy].
+// Held lists the statuses members are known to hold; see [Frame.HeldBy].
 // ActorClassLevels is the acting member's class levels, read from its own
 // sheet; see [ClassLevels]. The zero frame is invalid.
 type Frame struct {
@@ -122,8 +139,9 @@ type Frame struct {
 // neither a ref nor the declared none (Known("")), a known but empty target,
 // malformed or duplicate pairs, an impossible known distance or an
 // unrecognised known stance, or a malformed held list — an empty or repeated
-// member, a condition that is not a ref, or one condition listed twice for a
-// member — or malformed actor class levels (see [ClassLevels.Validate]).
+// member, a status that is not a ref, or one holding listed twice for a
+// member (one address given with the same thing; two given differently are
+// two holdings) — or malformed actor class levels (see [ClassLevels.Validate]).
 // Unknown facts are valid; a known value that is
 // not a real value is an error, never a negative answer.
 func (f Frame) Validate() error {
@@ -179,15 +197,18 @@ func (f Frame) Validate() error {
 			return fmt.Errorf("invalid or repeated held member %q", held.Member)
 		}
 		members[held.Member] = true
-		listed := make(map[HeldCondition]bool, len(held.Conditions))
-		for _, condition := range held.Conditions {
-			if _, err := core.ParseString(condition.Ref); err != nil {
-				return fmt.Errorf("member %q holds %q, which is not a ref: %w", held.Member, condition.Ref, err)
+		listed := make(map[HeldStatus]bool, len(held.Statuses))
+		for _, st := range held.Statuses {
+			if _, err := core.ParseString(st.Ref); err != nil {
+				return fmt.Errorf("member %q holds %q, which is not a ref: %w", held.Member, st.Ref, err)
 			}
-			if listed[condition] {
-				return fmt.Errorf("member %q holds %q@%q twice", held.Member, condition.Ref, condition.SourceID)
+			// One address may repeat when each holding was given with
+			// something different; the same holding listed twice is a
+			// producer's error.
+			if listed[st] {
+				return fmt.Errorf("member %q holds %q@%q given %q twice", held.Member, st.Ref, st.SourceID, st.Given)
 			}
-			listed[condition] = true
+			listed[st] = true
 		}
 	}
 	return f.validateHeldEffects()
@@ -195,10 +216,10 @@ func (f Frame) Validate() error {
 
 // HeldBy returns what member holds and whether that is known. A member the
 // frame does not list is unknown, never a member holding nothing.
-func (f Frame) HeldBy(member string) ([]HeldCondition, bool) {
+func (f Frame) HeldBy(member string) ([]HeldStatus, bool) {
 	for _, held := range f.Held {
 		if held.Member == member {
-			return held.Conditions, true
+			return held.Statuses, true
 		}
 	}
 	return nil, false
@@ -223,7 +244,7 @@ func (f Frame) Clone() Frame {
 	if f.Held != nil {
 		held := make([]MemberHeld, len(f.Held))
 		for i, member := range f.Held {
-			held[i] = MemberHeld{Member: member.Member, Conditions: slices.Clone(member.Conditions)}
+			held[i] = MemberHeld{Member: member.Member, Statuses: slices.Clone(member.Statuses)}
 		}
 		f.Held = held
 	}

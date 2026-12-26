@@ -1,7 +1,6 @@
 package combatabilities
 
 import (
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -30,13 +29,10 @@ type CombatAbilityInput struct {
 	// Required for the Attack ability to set correct attack capacity.
 	ExtraAttacks int `json:"-"`
 
-	// Target is the resolved target entity for abilities that target someone
-	// other than the owner (e.g. Help). Required for Help.Activate, which
-	// publishes a cross-entity ConditionAppliedEvent{Target: ...} — the
-	// ability needs the entity, not just an id. The caller (encounter SDK)
-	// resolves this via its own combatant registry; Character has no entity
-	// lookup of its own.
-	Target core.Entity `json:"-"`
+	// TargetID is who an ability that targets someone other than its owner
+	// lands on (e.g. Help's ally). Required for Help, which gives that ally
+	// helped by id.
+	TargetID string `json:"-"`
 
 	// ObserverPassivePerceptions is the passive Perception of every opposing
 	// combatant that could observe this ability's actor, gathered by the
