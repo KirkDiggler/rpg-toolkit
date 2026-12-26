@@ -57,7 +57,7 @@ func (s *WallFootprintSuite) play(field encounter.FieldInput, sight encounter.Si
 			Sheets:        zeroSheets{},
 			Sight:         sight,
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
 			Driver:        passDriver{},

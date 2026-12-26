@@ -22,7 +22,7 @@ const ssStatus = "marched-to-the-cells"
 
 // ssGrant is the status the guard's state gives, to the word given.
 func ssGrant(to string) StatusGrant {
-	return StatusGrant{ID: ssStatus, Status: json.RawMessage(`{"name":"Marched to the cells"}`), To: to}
+	return StatusGrant{ID: ssStatus, To: to}
 }
 
 // ssGives is one consequence that gives the status to the word given.
@@ -59,7 +59,7 @@ func TestEnteringAStateMakesItsStatusDue(t *testing.T) {
 	require.True(t, enc.HasDueStatuses(), "entering wary gave a status")
 	due := enc.TakeDueStatuses()
 	require.Equal(t, []DueStatus{{
-		By: soGuard, State: "wary", Status: GrantedStatus{Member: "alice", Grant: ssGrant(WhoTheOneNamed)},
+		By: soGuard, State: "wary", Status: GrantedStatus{Member: "alice", Grant: ssGrant(WhoTheOneNamed), From: StatusOrigin{Kind: StatusOriginMember, ID: string(soGuard)}},
 	}}, due)
 	require.Empty(t, enc.TakeDueStatuses(), "a second take hands over nothing")
 	require.False(t, enc.HasDueStatuses(), "and nothing is due after a take")
@@ -242,4 +242,20 @@ func TestAStatesStatusIsRefused(t *testing.T) {
 			require.NotEmpty(t, word.Label)
 		}
 	})
+}
+
+// WHAT THE GIVING NAMES RIDES TO THE HOST (rpg-project#1932): a state's grant
+// that fills the status's `place` hands it over on the due giving, as
+// written, and the giving handed out shares no map with the encounter's.
+func TestAStatesDueStatusCarriesItsPlace(t *testing.T) {
+	g := ssGrant(WhoTheOneNamed)
+	g.With = map[string]any{"place": "region-cells"}
+	enc := soHall(t, everyoneSeesTheWholeMap{}, soGuardIn(t, map[string][]Consequence{"wary": {{ApplyStatus: &g}}}))
+	g.With["place"] = "changed after setup"
+
+	soClaim(t, enc, false)
+
+	due := enc.TakeDueStatuses()
+	require.Len(t, due, 1)
+	require.Equal(t, map[string]any{"place": "region-cells"}, due[0].Status.Grant.With, "the place as the site wrote it")
 }

@@ -191,6 +191,12 @@ func (e *Encounter) Dissolve(in *DissolveInput) (*DissolveOutput, error) {
 // story is where a client, and D4's event stream, find out a fight is over and
 // why.
 func (e *Encounter) dissolveBubble(bubble *clock.Turn, cause DissolveCause) (*DissolveOutput, error) {
+	// The round its members' counts are carried from, read before Dissolve
+	// sets it back to zero.
+	endRound, err := bubble.Round()
+	if err != nil {
+		return nil, fmt.Errorf("dissolve round: %w", err)
+	}
 	out, err := bubble.Dissolve(&clock.DissolveInput{})
 	if err != nil {
 		return nil, fmt.Errorf("dissolve: %w", err)
@@ -201,6 +207,10 @@ func (e *Encounter) dissolveBubble(bubble *clock.Turn, cause DissolveCause) (*Di
 		}
 		// Back on the due heap at the world's now (machine.go).
 		e.armAt(MemberID(id), uint64(e.clock.ToData().HighWater))
+		// And its counts back on the world's rounds (status_lapse.go).
+		if cerr := e.carryLapses(MemberID(id), uint64(endRound), uint64(e.clock.ToData().HighWater), false); cerr != nil { //nolint:gosec // a fight's round is never negative
+			return nil, fmt.Errorf("dissolve carry counts %q: %w", id, cerr)
+		}
 	}
 	if derr := e.dropBubbleIfIdle(bubble); derr != nil {
 		return nil, fmt.Errorf("dissolve prune bubble: %w", derr)

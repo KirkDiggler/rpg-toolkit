@@ -126,10 +126,10 @@ func TestWrittenGame_TheSpecItselfIsTheOneThingTheScribbleHasToReach(t *testing.
 	require.NotEqual(t, before, compile(), "a change to the spec is seen by the compile: so the test above can fail")
 }
 
-// TestWrittenGame_TwoTablesOfOneGameDoNotShareTheStatusBlockItGives: the
-// block is the site's one copy of the status, and each table that plays the
-// game carries a copy of its own.
-func TestWrittenGame_TwoTablesOfOneGameDoNotShareTheStatusBlockItGives(t *testing.T) {
+// TestWrittenGame_TwoTablesOfOneGameNameTheOneStatusItGives: each table that
+// plays the game names the status by id and carries nothing of it, and the
+// site names it once, at the game's give ([dungeonspec.Compiled].Statuses).
+func TestWrittenGame_TwoTablesOfOneGameNameTheOneStatusItGives(t *testing.T) {
 	source := writtenGameSource(t, "drinking-contest")
 	const seats = "    seats:\n      - npc: guard-1\n        purse: \"3 gp\"\n      - npc: guard-2\n        purse: \"5 sp\"\n"
 	require.Contains(t, source, seats)
@@ -140,13 +140,12 @@ func TestWrittenGame_TwoTablesOfOneGameDoNotShareTheStatusBlockItGives(t *testin
 	require.NoError(t, err)
 	require.Len(t, compiled.GameTables, 2)
 
-	a := compiled.GameTables[0].Game.Written.On[0].Give.Block
-	b := compiled.GameTables[1].Game.Written.On[0].Give.Block
-	require.JSONEq(t, string(a), string(b), "positive first: both carry the status")
-	for i := range a {
-		a[i] = '1'
+	for _, table := range compiled.GameTables {
+		require.Equal(t, &dungeonspec.CompiledGive{Status: "tipsy"}, table.Game.Written.On[0].Give, "the id, and nothing of the status")
 	}
-	require.JSONEq(t, `{"name":"Tipsy (placeholder)","maintenance":[{"ends_on":"rest"}]}`, string(b), "the other table's copy is its own")
+	require.Equal(t, []dungeonspec.NamedStatus{{ID: "tipsy", At: []string{"games.drinking-contest.on[0].give.status"},
+		Givings: []dungeonspec.StatusGiving{{At: "games.drinking-contest.on[0].give.status"}}}}, compiled.Statuses,
+		"one named status, at the game that gives it")
 }
 
 func replaceOnce(t *testing.T, source, old, replacement string) string {

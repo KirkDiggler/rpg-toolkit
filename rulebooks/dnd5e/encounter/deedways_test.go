@@ -73,7 +73,7 @@ func (s *DeedWaysSuite) board(down *downList) *encounter.Encounter {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: standing,
 			Initiative:    orderAsGiven{},

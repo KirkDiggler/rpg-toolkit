@@ -115,6 +115,8 @@ func Validate(spec *Spec) []FieldError {
 	})
 	// A lock's key names a holdable prop this document places (rpg-project#1492).
 	v.g.propIDs = placedProps(spec)
+	// The places a row may open or close, known before any line is judged.
+	v.g.areaIDs = areaIDsIn(areaWordsOf(spec.Areas))
 	if v.geometryUsable() {
 		// SCENERY FIRST inside the geometry block: everything below asks
 		// what is floor, and scenery is half the answer (rpg-project#360).
@@ -140,6 +142,7 @@ func Validate(spec *Spec) []FieldError {
 		v.g.factionOptions(placedProps(spec))
 		v.g.minds()
 		v.exits()
+		v.areas()
 		v.g.dispositions()
 		// ARRIVALS AND ENDINGS AFTER THE DISPOSITIONS, because a `{ stance }`
 		// predicate is judged against the whole stance table, and after
@@ -148,6 +151,8 @@ func Validate(spec *Spec) []FieldError {
 		v.endings()
 		v.scenarios()
 		v.concealment()
+		// LAST: every line has been judged, so every opening is known.
+		v.g.areasOpenedCheck(areaWordsOf(spec.Areas))
 	}
 	return v.errs
 }
@@ -849,6 +854,29 @@ func (v *validation) exits() {
 		if wall, sealed := v.derived.Sealed[at]; sealed {
 			v.fail(p+".at", "exit %q is at [%d,%d], where %s leaves no room to stand",
 				ex.ID, ex.At[0], ex.At[1], v.wallLabel(wall))
+		}
+	}
+}
+
+// areas validates the site's areas (areas.go): the shared words, and
+// every written cell floor somebody's feet can touch, as an exit's is.
+func (v *validation) areas() {
+	regionIDs := make(map[string]bool, len(v.spec.Regions))
+	for _, r := range v.spec.Regions {
+		regionIDs[r.ID] = true
+	}
+	hasCells := make([]bool, len(v.spec.Areas))
+	for i, p := range v.spec.Areas {
+		hasCells[i] = len(p.Cells) > 0
+	}
+	areaWords(areaWordsOf(v.spec.Areas), hasCells, regionIDs, nil, func(path, message string) { v.fail(path, "%s", message) })
+	for i, p := range v.spec.Areas {
+		for _, row := range p.Cells {
+			for _, at := range row {
+				if _, floor := v.owner[v.cell(at)]; !floor {
+					v.fail(fmt.Sprintf("areas[%d].cells", i), "area %q has [%d,%d], which is not floor", p.ID, at[0], at[1])
+				}
+			}
 		}
 	}
 }

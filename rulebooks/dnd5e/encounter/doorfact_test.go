@@ -331,7 +331,7 @@ func (s *DoorFactSuite) reload(data encounter.EncounterData) *encounter.Encounte
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        doorFactSheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

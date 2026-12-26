@@ -98,7 +98,7 @@ func openTheZoneSite(t *testing.T) (*encounter.Encounter, *sneakSiteStealth) {
 		Capabilities: encounter.Capabilities{
 			Sight:         zoneSiteSight{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zoneSiteSheets{enc: &enc},
 			Participation: &castleStanding{down: map[encounter.MemberID]bool{}},
 			Initiative:    orderAsGiven{},

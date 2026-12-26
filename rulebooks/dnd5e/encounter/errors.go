@@ -7,6 +7,17 @@ import "errors"
 
 var (
 	ErrStrikePaused = errors.New("encounter: strike paused")
+
+	// ErrAnnouncePaused is what an [Announcer] returns, wrapped or bare, when
+	// a hearing of the boundaries it was handed stopped to ask somebody (a
+	// turn-end save a status offers its die on): the host holds that
+	// hearing's window, and the rest of the crossings it was handed, until
+	// the answer. It is NOT a malfunction: the encounter keeps a
+	// [PauseBoundary] and the verb that crossed the boundary succeeds with
+	// nothing after the crossing done — no member is driven, no world
+	// creature is woken, every later crossing waits — until
+	// [Encounter.Resume].
+	ErrAnnouncePaused = errors.New("encounter: a boundary's hearing paused")
 	// ErrNilInput is returned when a nil *XxxInput is passed to an operation.
 	// Indicates a caller defect.
 	ErrNilInput = errors.New("encounter: nil input")
@@ -376,13 +387,13 @@ var (
 	// different claims that must not collapse.
 	ErrNoEquipment = errors.New("encounter: no equipment capability")
 
-	// ErrNoConditions indicates this module was not told, usably, what
-	// conditions somebody holds: the capability answered without covering a
-	// member it was asked about. (An Equipment value without [Conditions] no
+	// ErrNoHeldStatuses indicates this module was not told, usably, what
+	// statuses somebody holds: the capability answered without covering a
+	// member it was asked about. (An Equipment value without [HeldStatuses] no
 	// longer compiles at Setup or Load — rpg-toolkit#1958.) A nil
 	// answer for a member does NOT earn this — that is "nothing to observe",
-	// see [ConditionSet].
-	ErrNoConditions = errors.New("encounter: no conditions capability")
+	// see [StatusSet].
+	ErrNoHeldStatuses = errors.New("encounter: no held statuses capability")
 
 	// ErrNoSheets indicates this module was not told, usably, how a member
 	// moves and what it can attack with. Two ways to earn it: Setup or Load was
@@ -484,9 +495,9 @@ var (
 	// ErrNoAnnouncer is what both constructors return when no Announcer was
 	// supplied. Every clock advance crosses boundaries — a turn ending, a
 	// fight forming — and this module refuses to guess what one MEANS to a
-	// condition, exactly as it refuses to guess how a strike resolves or
+	// status, exactly as it refuses to guess how a strike resolves or
 	// what an unplayed member does. Never defaulted: an Announcer that
-	// silently did nothing would let every turn-scoped condition live
+	// silently did nothing would let every turn-scoped status live
 	// forever, which is precisely the bug this capability closed
 	// (rpg-project#294).
 	ErrNoAnnouncer = errors.New("encounter: no announcer capability")

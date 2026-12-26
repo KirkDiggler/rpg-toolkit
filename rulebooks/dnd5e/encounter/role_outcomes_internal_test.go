@@ -141,7 +141,9 @@ func TestASecondRoutineGivesAStatusOnEntering(t *testing.T) {
 	soClaim(t, enc, false)
 
 	require.Equal(t, []DueStatus{{
-		By: soGuard, State: "suspicious", Status: GrantedStatus{Member: "alice", Grant: ssGrant(string(RecognitionPartyInSight))},
+		By: soGuard, State: "suspicious", Status: GrantedStatus{
+			Member: "alice", Grant: ssGrant(string(RecognitionPartyInSight)), From: StatusOrigin{Kind: StatusOriginMember, ID: string(soGuard)},
+		},
 	}}, enc.TakeDueStatuses())
 }
 

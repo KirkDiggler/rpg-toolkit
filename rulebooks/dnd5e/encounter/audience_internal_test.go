@@ -37,7 +37,7 @@ func TestAudienceForPolicy(t *testing.T) {
 		Capabilities: Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -107,7 +107,7 @@ func TestAnExperienceBeatNamesEveryGranteeAsASubject(t *testing.T) {
 		Capabilities: Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -244,7 +244,7 @@ func TestCallSiteClassification(t *testing.T) {
 		Capabilities: Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        sheetFacts{"zebra": {SpeedFeet: 30}, "alice": {SpeedFeet: 30}, "goblin": {SpeedFeet: 30}},
 			Participation: standing,
 			Initiative:    orderAsGiven{},
@@ -308,8 +308,8 @@ func TestCallSiteClassification(t *testing.T) {
 		Target:  "goblin",
 		Ability: ActivationIdentity{Ref: "dnd5e:combat-abilities:help", Name: "Help"},
 		Results: []ActivationResult{{
-			Kind:    ResultConditionApplied,
-			Address: &ConditionAddress{MemberID: "goblin", ConditionKey: ConditionKey{ConditionRef: "dnd5e:conditions:helped"}},
+			Kind:    ResultStatusGiven,
+			Address: &StatusAddress{MemberID: "goblin", StatusKey: StatusKey{StatusRef: "dnd5e:conditions:helped"}},
 			Name:    "Helped",
 		}},
 	})

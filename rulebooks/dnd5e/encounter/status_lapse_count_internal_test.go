@@ -168,7 +168,8 @@ func TestScaleStatusLapseTwiceDuringAFight(t *testing.T) {
 	endRound()
 	require.Empty(t, rec.lapsesSeen())
 	endRound()
-	require.Equal(t, []Boundary{{Kind: StatusLapsed, Subject: "bob", Application: countedApplication}}, rec.lapsesSeen())
+	require.Equal(t, []Boundary{{Kind: StatusLapsed, Subject: "bob", Application: countedApplication, Round: 3}}, rec.lapsesSeen(),
+		"a fighter's count lapses at its fight's wrap, under the fight's round")
 }
 
 func TestScaleStatusLapseAfterSavingAndLoadingCounts(t *testing.T) {

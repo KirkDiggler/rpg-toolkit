@@ -17,15 +17,15 @@ type IntelDelta struct {
 	// those subjects are roster members. Readers refresh their own observations.
 	KnowledgeChanged bool
 	// FirstContact payloads are in the delivered form, without seen
-	// conditions (see [deliveredSightPayload]).
+	// statuses (see [deliveredSightPayload]).
 	FirstContact []perception.Presence
 	Refreshed    []core.EntityID
 	Faded        []core.EntityID
 
 	// Changed is every subject this observer already held whose TESTIMONY is
 	// different this pass — somebody moved, swapped what is in their hands,
-	// or gained or lost a condition, where the observer could see it. It
-	// compares STORED testimony, so a conditions-only change lists the
+	// or gained or lost a status, where the observer could see it. It
+	// compares STORED testimony, so a statuses-only change lists the
 	// subject here even though the delivered payloads in FirstContact and
 	// [Encounter.View] cannot show the difference.
 	//

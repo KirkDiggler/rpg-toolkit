@@ -51,11 +51,11 @@ func (r reachOf) Sight(members []MemberID) (map[MemberID]int, error) {
 
 // shownEncounter is a room with alice and bob who see each other, and carol,
 // who stands in the far corner and sees nothing. Bob's statuses are the host's.
-func shownEncounter(t *testing.T, conditions Conditions, extra ...MemberInput) *Encounter {
+func shownEncounter(t *testing.T, conditions HeldStatuses, extra ...MemberInput) *Encounter {
 	t.Helper()
 	caps := appearanceTestCapabilities()
 	caps.Sight = reachOf{"alice": 100, "bob": 100, "carol": 0, "goblin": 100}
-	caps.Conditions = conditions
+	caps.HeldStatuses = conditions
 	members := append([]MemberInput{
 		{ID: "alice", Kind: KindPlayer, Position: spatial.Position{X: 1, Y: 1}},
 		{ID: "bob", Kind: KindPlayer, Position: spatial.Position{X: 2, Y: 1}},
@@ -192,7 +192,7 @@ func TestTheStatusKeysOnTheWire(t *testing.T) {
 	full := SightTestimony{
 		State: LocationKnown, Position: spatial.Position{X: 1, Y: 2},
 		StatusActivityRef: shownSway, StatusVisualRefs: []string{shownFlames, shownSmoke},
-		Conditions: &ConditionSet{Conditions: []ConditionKey{{ConditionRef: "dnd5e:conditions:poisoned"}}},
+		Statuses: &StatusSet{Statuses: []SeenStatus{{StatusKey: StatusKey{StatusRef: "dnd5e:conditions:poisoned"}}}},
 	}
 	payload, err := EncodeSightTestimony(full)
 	require.NoError(t, err)
@@ -208,7 +208,7 @@ func TestTheStatusKeysOnTheWire(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, shownSway, handed.StatusActivityRef)
 	require.Equal(t, []string{shownFlames, shownSmoke}, handed.StatusVisualRefs)
-	require.Nil(t, handed.Conditions, "conditions are still stripped")
+	require.Nil(t, handed.Statuses, "conditions are still stripped")
 
 	older, ok := DecodeSightTestimony([]byte(`{"state":"known","x":1,"y":2}`))
 	require.True(t, ok)
@@ -324,7 +324,7 @@ func TestAHostThatAnswersWrongRefusesTheVerbByItsSentence(t *testing.T) {
 	_, err = enc.Recheck(&RecheckInput{Members: []MemberID{"bob"}})
 	require.EqualError(t, err, `recheck: status shows: "bob": status visual ref "": failed to parse identifier "": identifier string cannot be empty: encounter: invalid encounter data`)
 
-	enc.conditions = strangerHost{}
+	enc.heldStatuses = strangerHost{}
 	_, err = enc.Recheck(&RecheckInput{Members: []MemberID{"bob"}})
 	require.EqualError(t, err, `recheck: status shows: reported what "ghost" shows, who is not a member: encounter: not a member`)
 }

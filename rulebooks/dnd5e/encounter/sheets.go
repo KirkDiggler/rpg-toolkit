@@ -190,8 +190,8 @@ type SheetFacts struct {
 	// host's separate answers for those senses.
 	CannotNotice []string
 
-	// Statuses are the ids of the site statuses this member holds, each as
-	// written in its site's `statuses:`, empty when it holds none
+	// Statuses are the ids of the world statuses this member holds, each as
+	// its site names it, empty when it holds none
 	// (rpg-project#1561). The host fills it from the member's own record, each
 	// time it is asked: a pull, never remembered here, so a status given or
 	// ended between two picks is read at the second.
@@ -204,14 +204,14 @@ type SheetFacts struct {
 	// a status nobody can name cannot be asked for.
 	Statuses []string
 
-	// HeldConditions are the ids of the rulebook's conditions this member holds
+	// HeldStatuses are the ids of the rulebook's statuses this member holds
 	// (rpg-project#1654, ruling 37): `blessed`, `prone`. Read, never told: a
 	// guard's `status:<id>` and a table's `status` condition read them
 	// beside [SheetFacts.Statuses], but they are not statuses the member is
 	// told it holds, so that list is unchanged. The host fills it from the
 	// member's own record, as it does Statuses; one id once. This module does
 	// not read inside an id (C1). A blank id is refused (ErrInvalidData).
-	HeldConditions []string
+	HeldStatuses []string
 
 	// Turn is what is left of this member's OWN turn on its sheet: the actions
 	// and bonus actions it can still pay for (rpg-project#1131). A driven
@@ -471,9 +471,9 @@ func validateSheetFacts(facts SheetFacts) error {
 			return fmt.Errorf("statuses names a status with no id")
 		}
 	}
-	for _, id := range facts.HeldConditions {
+	for _, id := range facts.HeldStatuses {
 		if strings.TrimSpace(id) == "" {
-			return fmt.Errorf("held conditions names a condition with no id")
+			return fmt.Errorf("held statuses names a status with no id")
 		}
 	}
 	if (facts.BonusDisengage.Ref == "") != (facts.BonusDisengage.Name == "") {

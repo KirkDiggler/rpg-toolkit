@@ -324,14 +324,12 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	g.partySharing(s.Party)
 	behaviorSourceValues(s, add)
 	topicGuards(s, add)
-	statusGuards(s, add)
+	behaviorStatusNames(s, s.named)
 	topicValueRefusals(s, add)
 	g.factionOrders()
-	// THE DECLARED STATUS IDS, ASKED SILENTLY HERE: a row's `status:` is judged
-	// against them in the loops just below, and the defects of the statuses
-	// themselves stay reported once, where they always were, further down.
-	g.statusIDs = statusesDeclared(s.Statuses, s.conditions, func(string, string) {})
-	g.conditions = s.conditions
+	// EVERY STATUS A ROW GIVES OR READS IS RECORDED AS NAMED (statuses.go):
+	// the host checks the ids against the world's list.
+	g.named = s.named
 	g.tools = s.tools
 	g.itemNames = s.itemNames
 	for _, id := range sortedKeys(s.BehaviorDefinitions) {
@@ -364,8 +362,9 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	declared := intelRecords(s.Intel, concealments, add)
 	things := &heldThings{props: roomProps(gp), arrives: propsThatArrive(gp), by: map[string]string{}}
 	g.intelIDs, g.regionIDs = declared, regionIDsOf(s)
-	g.statusIDs = statusesDeclared(s.Statuses, s.conditions, add)
-	items := customItemsDeclared(s.CustomItems, g.statusIDs, add)
+	statePlaceRegions(s, g.regionIDs, add)
+	g.areaIDs = areaIDsIn(roomAreaWords(s.Areas))
+	items := customItemsDeclared(s.CustomItems, s.named, add)
 	for i, m := range g.members.all {
 		// EVERY MEMBER HERE IS A MONSTER, and the kind says so rather than
 		// being read back off the ref: [monsterValues] already refuses a ref
@@ -412,6 +411,7 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	// name are all in hand by the time one is read (rpg-project#488,
 	// single_room_gameplay.go).
 	exits := singleRoomExits(s.Exits, g)
+	roomAreas(s, add)
 	g.dispositions()
 	// THE PROP ORDERS AND THE ARRIVALS (rpg-project#488,
 	// single_room_gameplay.go). Here rather than in the loop above because
@@ -444,6 +444,10 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	// (single_room_doors.go). Last, because a door is about a PLACED thing
 	// rather than about the cast, and nothing above it depends on one.
 	doorBindingValues(gp, g, add)
+	// AND THE PLACES' NAMES: a state's own, then, every line and state judged,
+	// a place nothing opens.
+	g.stateAreas(s.BehaviorDefinitions)
+	g.areasOpenedCheck(roomAreaWords(s.Areas))
 }
 
 // sortedBindingIDs orders the orders blocks' ids, for [sortedKeys]' reason.

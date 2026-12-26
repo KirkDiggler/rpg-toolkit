@@ -142,9 +142,9 @@ func alliesEnc(t *testing.T, party Stance) *Encounter {
 		},
 		Endings: []EndingInput{{Key: "called", Trigger: TriggerExternal{}}},
 		Capabilities: Capabilities{
-			Sight:      everyoneSeesTheWholeMap{},
-			Equipment:  UnobservedEquipment{},
-			Conditions: UnobservedEquipment{},
+			Sight:        everyoneSeesTheWholeMap{},
+			Equipment:    UnobservedEquipment{},
+			HeldStatuses: UnobservedEquipment{},
 			Sheets: sheetFacts{
 				"veteran":  {SpeedFeet: 30, Actions: []ActionView{{Ref: allyCrossbow, RangeFeet: 100}}},
 				"kin":      {SpeedFeet: 30},

@@ -15,7 +15,7 @@ import (
 // Members excludes the observer; Pairs ranges over the observer plus Members.
 // This is an observed universe, never a claim that no unseen participant exists.
 // It contains no target sheet and no answer about rule applicability. The
-// conditions a member holds appear only as that member's sight testimony —
+// statuses a member holds appear only as that member's sight testimony —
 // what the observer saw at the moment of sighting (rpg-project#520 R16).
 type ObservedContextOutput struct {
 	// Observer identifies whose knowledge this answer describes.
@@ -30,8 +30,8 @@ type ObservedContextOutput struct {
 
 // ObservedContextMember is one current sight snapshot, not a live subject read.
 // Missing observed facts remain nil; Down does not imply any other life-state or
-// condition fact, Equipment describes observed hands, not an inventory, and
-// Conditions is what was seen held at sight time, not the member's sheet now.
+// status fact, Equipment describes observed hands, not an inventory, and
+// Statuses is what was seen held at sight time, not the member's sheet now.
 type ObservedContextMember struct {
 	// ID names the sighted member.
 	ID MemberID
@@ -41,10 +41,10 @@ type ObservedContextMember struct {
 	Down *bool
 	// Equipment is nil when hands were not observed, not observed empty hands.
 	Equipment *HeldEquipment
-	// Conditions is nil when conditions were not observed; a non-nil empty set
+	// Statuses is nil when statuses were not observed; a non-nil empty set
 	// is observed holding none. Entries keep the reported order. A detached
 	// copy: it aliases neither the encounter nor the member's sheet.
-	Conditions *ConditionSet
+	Statuses *StatusSet
 }
 
 // ObservedContextPair carries spatial and relationship facts for two members
@@ -67,8 +67,8 @@ type ObservedContextPair struct {
 
 // ObservedContext returns the member's own placement, current sight snapshots,
 // and pair facts over exactly those subjects. It neither refreshes perception nor
-// consults live Sight, Equipment, Conditions or Participation capabilities.
-// Other members' positions and optional observed facts, conditions included,
+// consults live Sight, Equipment, HeldStatuses or Participation capabilities.
+// Other members' positions and optional observed facts, statuses included,
 // come only from their sight testimony.
 // Relationships use the same owner as BelievedStance, with the original observer
 // retained even when the pair names two other members.
@@ -110,7 +110,7 @@ func (e *Encounter) ObservedContext(in *ViewInput) (*ObservedContextOutput, erro
 		// of these pointers points into a live participant or shared testimony.
 		out.Members = append(out.Members, ObservedContextMember{
 			ID: holding.Subject, Position: seen.Position, Down: seen.Down, Equipment: seen.Equipment,
-			Conditions: seen.Conditions,
+			Statuses: seen.Statuses,
 		})
 		positions[holding.Subject] = seen.Position
 	}

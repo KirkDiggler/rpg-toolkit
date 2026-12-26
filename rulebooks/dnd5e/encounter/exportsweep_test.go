@@ -57,7 +57,7 @@ func (e *Encounter) ExportedSweepAgrees(observers []MemberID, at map[MemberID]sp
 	for id, cell := range at {
 		positions[id] = cell
 	}
-	geometry := e.newSightReach(positions, sight)
+	geometry := e.newSightReach(positions, sight, nil)
 	defer e.field.beginSightPass()()
 	for _, observer := range observers {
 		own, placed := positions[observer]

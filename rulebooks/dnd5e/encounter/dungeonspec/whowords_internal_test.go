@@ -48,7 +48,7 @@ func TestTheWhoWordsAreTheGrammars(t *testing.T) {
 	// line, where every receiver the list holds may be written.
 	statusRefused := func(word string) bool {
 		bad := false
-		g := &grammar{statusIDs: map[string]bool{"s": true}, add: func(at, _ string) { bad = bad || at == "row.apply_status.to" }}
+		g := &grammar{named: func(naming) {}, add: func(at, _ string) { bad = bad || at == "row.apply_status.to" }}
 		g.applyStatus("row.apply_status", ApplyStatusSpec{Status: "s", To: word}, false)
 		return bad
 	}

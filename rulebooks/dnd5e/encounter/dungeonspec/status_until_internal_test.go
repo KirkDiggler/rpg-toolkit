@@ -18,7 +18,7 @@ import (
 func TestAGoBuiltUntilIsJudgedByItsNumber(t *testing.T) {
 	refused := func(rounds int) map[string]string {
 		got := map[string]string{}
-		g := &grammar{statusIDs: map[string]bool{"held": true}, add: func(at, msg string) { got[at] = msg }}
+		g := &grammar{named: func(naming) {}, add: func(at, msg string) { got[at] = msg }}
 		g.applyStatus("row.apply_status", ApplyStatusSpec{
 			Status: "held", To: "speaker", Until: &StatusUntilSpec{Rounds: rounds},
 		}, false)

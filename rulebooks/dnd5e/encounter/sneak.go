@@ -35,7 +35,9 @@ import (
 
 // BeatSnuck is the "beat" value of the story beat a sneaking mover receives
 // when one of its pairs is rolled (design R12): `{member, watcher, dc, total,
-// beaten, calculation}`, audience the mover alone. `watcher` is written only
+// beaten, calculation, dimmed}`, audience the mover alone. `dimmed` is the
+// resolver's [Dimmed] — why the watcher's notice was harder — written only
+// when the resolver answered one. `watcher` is written only
 // when the mover holds that watcher live after the refresh that rolled, so a
 // beat never names a creature the mover cannot see.
 //
@@ -435,7 +437,11 @@ func (e *Encounter) placedSightReach() (sightReach, error) {
 		}
 	}
 
-	return e.newSightReach(positions, ranges), nil
+	veils, err := e.veilsOf(ranges, e.sightAreas)
+	if err != nil {
+		return sightReach{}, err
+	}
+	return e.newSightReach(positions, ranges, veils), nil
 }
 
 // watchersIn is every placed non-player among ids, sorted: the members a
@@ -762,6 +768,7 @@ func (j *sneakJudge) roll(mover, watcher MemberID) (*ResolveCheckOutput, error) 
 	verdict, err := j.e.checkResolver.ResolveDiscoveryCheck(&ResolveCheckInput{
 		Member:     mover,
 		Approaches: []CheckApproach{{Ability: stealthAbility, DC: facts.PassivePerception}},
+		Notice:     j.notice(mover, watcher),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("sneak roll for %q against %q: %w", mover, watcher, err)
@@ -772,6 +779,19 @@ func (j *sneakJudge) roll(mover, watcher MemberID) (*ResolveCheckOutput, error) 
 	j.rolls = append(j.rolls, snuckRoll{mover: mover, watcher: watcher, verdict: verdict})
 
 	return verdict, nil
+}
+
+// notice is the sight around a sneak roll ([NoticeContext]): the watcher
+// notices by its passive score the mover on the mover's cell, from where the
+// watcher stands.
+func (j *sneakJudge) notice(mover, watcher MemberID) *NoticeContext {
+	cell := j.reach.positions[mover]
+	return &NoticeContext{
+		Observer: watcher,
+		Passive:  true,
+		In:       j.e.placesAtCell(cell),
+		Feet:     feetOf(j.e.Distance(j.reach.positions[watcher], cell)),
+	}
 }
 
 // tellSnuck appends one [BeatSnuck] per pair a pass rolled, after the pass
@@ -785,6 +805,9 @@ func (e *Encounter) tellSnuck(rolls []snuckRoll, at uint64) error {
 			"total":       r.verdict.Total,
 			"beaten":      r.verdict.Beaten,
 			"calculation": r.verdict.Calculation,
+		}
+		if r.verdict.Dimmed != nil {
+			body["dimmed"] = r.verdict.Dimmed
 		}
 		live, err := e.holdsLive(r.mover, r.watcher)
 		if err != nil {

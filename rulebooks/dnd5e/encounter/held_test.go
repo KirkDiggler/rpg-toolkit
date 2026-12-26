@@ -64,7 +64,7 @@ func (s *HeldTestSuite) scene(mover encounter.Mover, standing encounter.Particip
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        heldSheets,
 			Participation: standing,
 			Initiative:    orderAsGiven{},
@@ -142,7 +142,7 @@ func loadInput(data encounter.EncounterData, mover encounter.Mover, standing enc
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        heldSheets,
 			Participation: standing,
 			Initiative:    orderAsGiven{},

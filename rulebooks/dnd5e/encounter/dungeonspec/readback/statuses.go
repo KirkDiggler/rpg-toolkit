@@ -5,17 +5,18 @@ package readback
 
 import (
 	"fmt"
-	"sort"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
-// statuses.go says the site's status effects (rpg-project#1024): one
-// statement per declared status, and one under each row that gives one. What
-// a status changes and how long it lasts are the rules' to say when it is
-// given; the read-back says only its id and name.
+// statuses.go says the statuses a site names (rpg-project#1024,
+// rpg-project#1932): one statement per status named, and one under each row
+// that gives one. A status's words are the world's list's or the rulebook's,
+// not the site's, so the read-back says only its id, and a rulebook status's
+// name players see ([OfInput.RulebookStatuses]).
 
-// ConnStatus is the kind of a connection to a declared status: {status, <id>}.
+// ConnStatus is the kind of a connection to a named status: {status, <id>}.
 // A row that gives one carries it with role [RoleGives].
 const ConnStatus = "status"
 
@@ -26,50 +27,68 @@ const RoleGives = "gives"
 // (rpg-project#1470): the item is handed over, not given.
 const RoleTakes = "takes"
 
-// statusName is a declared status's name, or its id when it has none (a
-// status the compiler refused never reaches here).
-func (b *builder) statusName(id string) string {
-	if st, ok := b.spec.Statuses[id]; ok {
-		if name, ok := st["name"].(string); ok && name != "" {
-			return name
-		}
-	}
-	return id
-}
-
-// statusWords is a status as a sentence reads it: a site's own by its id, and a
-// rulebook condition, which the site does not declare, by the name players see
-// with the id beside it (rpg-project#1654).
-func (b *builder) statusWords(id string) string {
-	own := false
-	if b.spec != nil {
-		_, own = b.spec.Statuses[id]
-	}
-	if !own {
-		if name, ok := b.conditions[id]; ok {
-			return said(name) + " (" + quote(id) + ")"
-		}
+// statusShort is a status as a folded line names it: a rulebook status by
+// the name players see, any other by its id.
+func (b *builder) statusShort(id string) string {
+	if name, ok := b.rulebookStatuses[id]; ok && name != "" {
+		return said(name)
 	}
 	return quote(id)
 }
 
-// statusStatements is one statement per declared status, in id order.
-func (b *builder) statusStatements() []Statement {
-	ids := make([]string, 0, len(b.spec.Statuses))
-	for id := range b.spec.Statuses {
-		ids = append(ids, id)
+// statusWords is a status as a sentence reads it: a rulebook status by the
+// name players see with the id beside it (rpg-project#1654), any other by
+// its id.
+func (b *builder) statusWords(id string) string {
+	if name, ok := b.rulebookStatuses[id]; ok {
+		return said(name) + " (" + quote(id) + ")"
 	}
-	sort.Strings(ids)
-	out := make([]Statement, 0, len(ids))
-	for _, id := range ids {
-		name := b.statusName(id)
-		s := fmt.Sprintf("The status %s, named %s, is a status effect a line's row can give. What it changes "+
-			"and what ends it are written in its own words under %s, and the rules judge them when it is given.",
-			quote(id), said(name), quote("statuses."+id))
-		out = append(out, b.fstmt(KindStatus, Subject{Kind: ConnStatus, ID: id}, "statuses."+id, s,
-			foldInfo{site: "the status " + quote(id)}))
+	return quote(id)
+}
+
+// statusStatements is one statement per status the site names
+// ([dungeonspec.Compiled].Statuses), in id order, at the first path it is
+// named at.
+func (b *builder) statusStatements() []Statement {
+	if b.c == nil {
+		return nil
+	}
+	out := make([]Statement, 0, len(b.c.Statuses))
+	for _, n := range b.c.Statuses {
+		if len(n.At) == 0 {
+			continue
+		}
+		whose := "the world's list holds its words"
+		if _, ok := b.rulebookStatuses[n.ID]; ok {
+			whose = "it is the rulebook's"
+		}
+		paths := make([]string, len(n.At))
+		for i, at := range n.At {
+			paths[i] = quote(at)
+		}
+		s := fmt.Sprintf("The status %s is named by this site at %s; %s, and the host checks that the world has it before the site is launched.",
+			b.statusWords(n.ID), strings.Join(paths, ", "), whose)
+		out = append(out, b.fstmt(KindStatus, Subject{Kind: ConnStatus, ID: n.ID}, n.At[0], s,
+			foldInfo{site: "the status " + quote(n.ID)}))
 	}
 	return out
+}
+
+// placeOf is the place a grant's `with` names (rpg-project#1932), "" for
+// none: the one hole a site's giving fills.
+func placeOf(with map[string]any) string {
+	place, _ := with["place"].(string)
+	return place
+}
+
+// placeWords is the place a giving names for its status, as a clause:
+// ", naming the place `region-cells` for the status to set them down in".
+// Empty when the giving names no place.
+func placeWords(place string) string {
+	if place == "" {
+		return ""
+	}
+	return ", naming the place " + quote(place) + " for the status to set them down in"
 }
 
 // RoleReceives is the role of a status grant's connection to who receives
@@ -80,7 +99,7 @@ const RoleReceives = "receives"
 // in plain words, and the status by name, with a connection to the status
 // and one to the who-word that receives it.
 func (b *builder) statusGrantStatement(g encounter.StatusGrant, lead, path string, t lineTarget, f foldInfo) Statement {
-	name := b.statusName(g.ID)
+	name := b.statusShort(g.ID)
 	who, short := receiverWords(g.To, t)
 	// The ending written where it is given (rpg-project#1080): a clause between
 	// the id's closing bracket and the full stop, and "for N rounds" folded.
@@ -94,9 +113,9 @@ func (b *builder) statusGrantStatement(g encounter.StatusGrant, lead, path strin
 			g.Until.Rounds, unit, passed)
 		foldedFor = fmt.Sprintf(" for %d %s", g.Until.Rounds, unit)
 	}
-	s := fmt.Sprintf("%s, %s is given the status %s (%s)%s. The rules apply it to them; a second giving does what the status's "+
-		"`again` says.", lead, who, said(name), quote(g.ID), until)
-	f.text = "gives " + short + " the status " + said(name) + foldedFor
+	s := fmt.Sprintf("%s, %s is given the status %s%s%s. The rules apply it to them; a second giving does what the status's "+
+		"`again` says.", lead, who, b.statusWords(g.ID), placeWords(placeOf(g.With)), until)
+	f.text = "gives " + short + " the status " + name + foldedFor
 	return b.fstmt(KindLineGrant, t.about, path+".apply_status", s, f,
 		Connection{Kind: ConnStatus, ID: g.ID, Role: RoleGives},
 		Connection{Kind: ConnWho, ID: g.To, Role: RoleReceives, At: g.ID})

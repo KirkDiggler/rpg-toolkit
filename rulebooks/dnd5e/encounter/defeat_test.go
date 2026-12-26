@@ -383,7 +383,7 @@ func (s *DefeatSuite) TestOnlyTheDecidedFightEnds() {
 			Driver:        passDriver{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: &downList{down: []encounter.MemberID{goblin}},
 			Actors: encounter.Actors{

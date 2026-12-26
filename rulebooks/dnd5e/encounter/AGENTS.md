@@ -79,7 +79,7 @@ supplied capability, never as a new import.** Every one of these is required at
 | who is down, who counts as present | `Participation` ([participation.go:65](./participation.go#L65)) | `ErrNoParticipation` (nil) |
 | how far each member sees | `Sight` ([sight.go:114](./sight.go#L114)) | `ErrNoSight` |
 | what each member is holding | `Equipment` ([equipment.go](./equipment.go)) | `ErrNoEquipment` |
-| which conditions each member carries | `Conditions` ([conditions.go](./conditions.go)) — its own field, beside `Equipment` | `ErrNoConditions` |
+| which statuses each member holds | `HeldStatuses` ([statuses.go](./statuses.go)) — its own field, beside `Equipment` | `ErrNoHeldStatuses` |
 | how fast each member moves, what it can attack with and at what reach, and how it picks a target | `Sheets` ([sheets.go](./sheets.go)) — asked at pace, turn budget, reach and driver view; nothing is stored ([rpg-project#538](https://github.com/KirkDiggler/rpg-project/issues/538)) | `ErrNoSheets` |
 | what an unplayed member does on its turn | `Driver` ([turndriver.go:46](./turndriver.go#L46)) | `ErrNoTurnDriver` ([ADR-0043](../../../docs/adr/0043-a-monsters-turn-has-a-driver.md)) |
 | how that member's swing resolves | `Striker` ([turndriver.go:473](./turndriver.go#L473)) | `ErrNoStriker` |

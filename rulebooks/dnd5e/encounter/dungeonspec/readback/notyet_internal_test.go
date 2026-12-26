@@ -66,15 +66,16 @@ var specOf = map[string]reflect.Type{
 // read-back knowingly does not say: present in a file, each is listed under
 // not yet said. A key here is a decision, not a gap.
 var acknowledged = map[string][]string{
-	"root":               {"scenarios", "tables", "games", "gameTables"},
+	"root":               {"scenarios", "tables", "games", "gameTables", "areas"},
+	"outcome":            {"open_area", "close_area"},
 	"concealment":        {"attempts", "notice"},
 	"monsterBinding":     {"table", "on", "states", "weapons", "addWeapons", "removeWeapons"},
 	"monsterDeclaration": {"materialChannels"},
 	"faction":            {"behaviors", "behaviorState", "blockingStates", "posts", "table", "on", "states"},
 	"behaviorDefinition": {"ref", "parameters", "end", "body"},
-	"optionRow":          {"flee", "when", "hold", "attack", "toward", "dash", "activate", "play", "away", "search", "use", "with", "as"},
+	"optionRow":          {"flee", "when", "hold", "attack", "toward", "dash", "activate", "play", "away", "search", "use", "with", "as", "open_area", "close_area"},
 	"recipe":             {"bag"},
-	"tableRow":           {"give", "take", "tells", "relocate", "apply_status"},
+	"tableRow":           {"give", "take", "tells", "relocate", "apply_status", "open_area", "close_area"},
 	"template":           {"addWeapons", "removeWeapons", "experience"},
 }
 

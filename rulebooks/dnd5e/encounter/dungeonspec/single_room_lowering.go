@@ -71,6 +71,10 @@ type scenePose struct {
 // roomRead contains the mechanical read plus separately captured appearance.
 // Only Poses/ItemIDs and the field bounds feed collision lowering.
 type roomRead struct {
+	// Statuses is every status the site names, with its paths
+	// ([Compiled.Statuses]): gathered by the same walk that judged them.
+	Statuses []NamedStatus
+
 	// Name is `room.scene.name`: what [CompileSingleRoom] carries out as the
 	// dungeon's display name.
 	Name string

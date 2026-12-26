@@ -63,7 +63,7 @@ func cloakCapabilities(standing encounter.Participation) encounter.Capabilities 
 	return encounter.Capabilities{
 		Sight:         &sightList{fallback: 24},
 		Equipment:     encounter.UnobservedEquipment{},
-		Conditions:    encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
 		Sheets:        zeroSheets{},
 		Participation: standing,
 		Initiative:    orderAsGiven{},

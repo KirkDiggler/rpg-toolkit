@@ -113,6 +113,9 @@ type InteractOutput struct {
 
 	// HandedOver is [SpeakOutput.HandedOver], for a thing done.
 	HandedOver []HandedOverThing
+
+	// Places is [SpeakOutput.Places], for a thing done.
+	Places []PlaceChange
 }
 
 // Interact confirms a player can reach a placed world NPC: both exist, the

@@ -114,7 +114,7 @@ func newDrivenArrivalEncounter(
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: everyoneStanding{},
 			Initiative:    arrivalOrder{},
@@ -166,7 +166,7 @@ func newDrivenArrivalEncounter(
 		Capabilities: encounter.Capabilities{
 			Sight:         sight,
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: everyoneStanding{},
 			Initiative:    arrivalOrder{},
@@ -242,7 +242,7 @@ func (s *MonsterTurnTestSuite) TestRecordDrivingAMonsterLeavesItsMemoryAlone() {
 		Capabilities: encounter.Capabilities{
 			Sight:         sight,
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 30}, alice: {}, bob: {}, billy: {}, carol: {}},
 			Participation: down,
 			Initiative:    arrivalOrder{},
@@ -530,7 +530,7 @@ func (s *MonsterTurnTestSuite) adjacentSkeletonEncounter(driver encounter.Driver
 		Capabilities: turntest.Wrap(encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        adjacentSkeletonSheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -583,9 +583,9 @@ func (s *MonsterTurnTestSuite) farSkeletonFight(
 		},
 		Endings: []encounter.EndingInput{{Key: "called", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{
-			Sight:      everyoneSeesTheWholeMap{},
-			Equipment:  encounter.UnobservedEquipment{},
-			Conditions: encounter.UnobservedEquipment{},
+			Sight:        everyoneSeesTheWholeMap{},
+			Equipment:    encounter.UnobservedEquipment{},
+			HeldStatuses: encounter.UnobservedEquipment{},
 			Sheets: sheetFacts{goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{
 				{Ref: testMeleeAction, Name: "Shortsword", RangeFeet: 5, Kind: "melee"},
 			}, Targeting: "closest"}, alice: {}, bob: {}, billy: {}, carol: {}},
@@ -676,7 +676,7 @@ func (s *MonsterTurnTestSuite) TestMonsterViewProjectsHeldKnownSightIntoRemember
 		Capabilities: encounter.Capabilities{
 			Sight:         sight,
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{{Ref: testMeleeAction, Name: "Shortsword", RangeFeet: 5, Kind: "melee"}}}, alice: {}, bob: {}, billy: {}, carol: {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -728,7 +728,7 @@ func (s *MonsterTurnTestSuite) loadEncounterData(
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -800,7 +800,7 @@ func (s *MonsterTurnTestSuite) threeMemberSkeletonEncounter() *encounter.Encount
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        threeMemberSheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -991,7 +991,7 @@ func (s *MonsterTurnTestSuite) TestPausedStrikeSurvivesReloadAndDoesNotStrikeTwi
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        adjacentSkeletonSheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -1204,7 +1204,7 @@ func (s *MonsterTurnTestSuite) TestSetupRefusesAnEncounterWithNoStriker() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -1224,7 +1224,7 @@ func (s *MonsterTurnTestSuite) TestLoadRefusesAnEncounterWithNoStriker() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -1363,7 +1363,7 @@ func (s *MonsterTurnTestSuite) TestSetupRefusesAnEncounterWithNoMover() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -1387,7 +1387,7 @@ func (s *MonsterTurnTestSuite) TestLoadRefusesAnEncounterWithNoMover() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -1459,9 +1459,9 @@ func (s *MonsterTurnTestSuite) TestAReactionThatDropsTheMoverStopsTheWalk() {
 		},
 		Endings: []encounter.EndingInput{{Key: "called", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{
-			Sight:      everyoneSeesTheWholeMap{},
-			Equipment:  encounter.UnobservedEquipment{},
-			Conditions: encounter.UnobservedEquipment{},
+			Sight:        everyoneSeesTheWholeMap{},
+			Equipment:    encounter.UnobservedEquipment{},
+			HeldStatuses: encounter.UnobservedEquipment{},
 			Sheets: sheetFacts{goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{
 				{Ref: testMeleeAction, Name: "Shortsword", RangeFeet: 5, Kind: "melee"},
 			}, Targeting: "closest"}, alice: {}, bob: {}, billy: {}, carol: {}},
@@ -1520,9 +1520,9 @@ func (s *MonsterTurnTestSuite) TestAReactionThatDropsTheMoverStopsTheWalkInsideA
 		},
 		Endings: []encounter.EndingInput{{Key: "called", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{
-			Sight:      everyoneSeesTheWholeMap{},
-			Equipment:  encounter.UnobservedEquipment{},
-			Conditions: encounter.UnobservedEquipment{},
+			Sight:        everyoneSeesTheWholeMap{},
+			Equipment:    encounter.UnobservedEquipment{},
+			HeldStatuses: encounter.UnobservedEquipment{},
 			Sheets: sheetFacts{goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{
 				{Ref: testMeleeAction, Name: "Shortsword", RangeFeet: 5, Kind: "melee"},
 			}, Targeting: "closest"}, alice: {}, bob: {}, billy: {}, carol: {}},
@@ -1603,7 +1603,7 @@ func (s *MonsterTurnTestSuite) TestSeenMemberPathWalksAroundAWall() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{{Ref: testMeleeAction, Name: "Claw", RangeFeet: 5, Kind: "melee"}}, Targeting: "closest"}, alice: {}, bob: {}, billy: {}, carol: {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -1691,7 +1691,7 @@ func (s *MonsterTurnTestSuite) TestSeenMemberPathWalksAroundAPillar() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{{Ref: testMeleeAction, Name: "Claw", RangeFeet: 5, Kind: "melee"}}, Targeting: "closest"}, alice: {}, bob: {}, billy: {}, carol: {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -1746,7 +1746,7 @@ func (s *MonsterTurnTestSuite) TestSeenMemberPathIsEmptyWhenSightedButUnreachabl
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{{Ref: testMeleeAction, Name: "Claw", RangeFeet: 5, Kind: "melee"}}, Targeting: "closest"}, alice: {}, bob: {}, billy: {}, carol: {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -1792,7 +1792,7 @@ func (s *MonsterTurnTestSuite) TestSeenMemberPathStopsAtTheMemberOwnLongestReach
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{{Ref: reachWeapon, Name: "Glaive", RangeFeet: 10, Kind: "melee"}}, Targeting: "closest"}, alice: {}, bob: {}, billy: {}, carol: {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -1881,8 +1881,8 @@ func (s *MonsterTurnTestSuite) TestSeenMemberPathFindsTheNearestInRangeCellNotJu
 			// the monster's own start (1 step away, Chebyshev distance 3 from
 			// alice) is already in range, making the detour-vs-shortcut
 			// distinction unambiguous.
-			Equipment:  encounter.UnobservedEquipment{},
-			Conditions: encounter.UnobservedEquipment{},
+			Equipment:    encounter.UnobservedEquipment{},
+			HeldStatuses: encounter.UnobservedEquipment{},
 			Sheets: sheetFacts{goblin: {SpeedFeet: 60, Targeting: "closest",
 				Actions: []encounter.ActionView{{Ref: longReach, Name: "Whip", RangeFeet: 15, Kind: "melee"}}}, alice: {}, bob: {}, billy: {}, carol: {}},
 			Participation: everyoneStanding{},
@@ -1970,9 +1970,9 @@ func (s *MonsterTurnTestSuite) TestDrivenKillingBlowEndsTheDriveCleanly() {
 		},
 		Endings: []encounter.EndingInput{{Key: "called", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{
-			Sight:      everyoneSeesTheWholeMap{},
-			Equipment:  encounter.UnobservedEquipment{},
-			Conditions: encounter.UnobservedEquipment{},
+			Sight:        everyoneSeesTheWholeMap{},
+			Equipment:    encounter.UnobservedEquipment{},
+			HeldStatuses: encounter.UnobservedEquipment{},
 			Sheets: sheetFacts{goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{
 				{Ref: testMeleeAction, Name: "Shortsword", RangeFeet: 5, Kind: "melee"},
 			}, Targeting: "closest"}, alice: {}, bob: {}, billy: {}, carol: {}},
@@ -2088,9 +2088,9 @@ func (s *MonsterTurnTestSuite) TestADownedTeammateDoesNotHandTheDrivenMonsterASe
 		},
 		Endings: []encounter.EndingInput{{Key: "called", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: turntest.Wrap(encounter.Capabilities{
-			Sight:      everyoneSeesTheWholeMap{},
-			Equipment:  encounter.UnobservedEquipment{},
-			Conditions: encounter.UnobservedEquipment{},
+			Sight:        everyoneSeesTheWholeMap{},
+			Equipment:    encounter.UnobservedEquipment{},
+			HeldStatuses: encounter.UnobservedEquipment{},
 			Sheets: sheetFacts{goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{
 				{Ref: testMeleeAction, Name: "Shortsword", RangeFeet: 5, Kind: "melee"},
 			}, Targeting: "closest"}, alice: {}, bob: {}, billy: {}, carol: {}},
@@ -2181,9 +2181,9 @@ func routedScene(
 		},
 		Endings: []encounter.EndingInput{{Key: "called", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: turntest.Wrap(encounter.Capabilities{
-			Sight:      everyoneSeesTheWholeMap{},
-			Equipment:  encounter.UnobservedEquipment{},
-			Conditions: encounter.UnobservedEquipment{},
+			Sight:        everyoneSeesTheWholeMap{},
+			Equipment:    encounter.UnobservedEquipment{},
+			HeldStatuses: encounter.UnobservedEquipment{},
 			Sheets: sheetFacts{goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{
 				{Ref: testMeleeAction, Name: "Shortsword", RangeFeet: 5, Kind: "melee"},
 			}, Targeting: "closest"}, alice: {}, bob: {}, billy: {}, carol: {}},
@@ -2328,7 +2328,7 @@ func TestARoutedTurnIsBoundedByItsOwnMovement(t *testing.T) {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 5, Targeting: "closest"}, alice: {}, bob: {}, billy: {}, carol: {}},
 			Participation: &downList{},
 			Initiative:    orderAsGiven{},
@@ -2438,7 +2438,7 @@ func (s *MonsterTurnTestSuite) TestFogKeepsMovedTargetAtLastKnownLocation() {
 	s.Empty(driver.calls[0].Seen, "fog must withhold the live position from AI")
 	s.Require().Len(driver.calls[0].Remembered, 1)
 	s.Equal(cellAt(2, 2), driver.calls[0].Remembered[0].Position)
-	removed, err := enc.RemoveSightArea("caster")
+	removed, err := enc.RemoveSightArea(&encounter.RemoveSightAreaInput{SourceID: "caster"})
 	s.Require().NoError(err)
 	s.True(removed)
 	s.Require().NoError(enc.RefreshPerception())

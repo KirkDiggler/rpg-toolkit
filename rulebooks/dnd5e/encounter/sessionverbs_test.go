@@ -56,7 +56,7 @@ func (s *SessionVerbsSuite) scene(members ...encounter.MemberInput) *encounter.E
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -476,7 +476,7 @@ func (s *SessionVerbsSuite) TestAReserveArrivalAfterARestSeatsAtTheWorldsTime() 
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 30}, "straggler": {SpeedFeet: 30}, alice: {SpeedFeet: 30}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -600,14 +600,14 @@ func (s *SessionVerbsSuite) TestARestCarriesWhatItEnded() {
 		Spell:  encounter.SpellIdentity{Ref: "dnd5e:spells:bless", Name: "Bless"},
 		Reason: "duration",
 		Removed: []encounter.ActivationResult{{
-			Kind:    encounter.ResultConditionRemoved,
-			Address: &encounter.ConditionAddress{MemberID: bob, ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:blessed"}},
+			Kind:    encounter.ResultStatusEnded,
+			Address: &encounter.StatusAddress{MemberID: bob, StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:blessed"}},
 			Name:    "Blessed", Reason: "concentration ended",
 		}},
 	}
 	prone := encounter.ActivationResult{
-		Kind:    encounter.ResultConditionRemoved,
-		Address: &encounter.ConditionAddress{MemberID: alice, ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:prone"}},
+		Kind:    encounter.ResultStatusEnded,
+		Address: &encounter.StatusAddress{MemberID: alice, StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:prone"}},
 		Name:    "Prone", Reason: "rest",
 	}
 
@@ -645,8 +645,8 @@ func (s *SessionVerbsSuite) TestARestCarriesWhatItEnded() {
 	s.NotContains(bobBeat, "concentration_ended", "a rest that ended nothing says nothing")
 	s.NotContains(bobBeat, "ended")
 
-	removalOfNobody := encounter.ActivationResult{Kind: encounter.ResultConditionRemoved, Name: "Prone", Reason: "rest"}
-	notARemoval := encounter.ActivationResult{Kind: encounter.ResultConditionApplied, Address: prone.Address, Name: "Prone"}
+	removalOfNobody := encounter.ActivationResult{Kind: encounter.ResultStatusEnded, Name: "Prone", Reason: "rest"}
+	notARemoval := encounter.ActivationResult{Kind: encounter.ResultStatusGiven, Address: prone.Address, Name: "Prone"}
 	refused := map[string]struct {
 		m    encounter.RestingMember
 		want error
@@ -690,8 +690,8 @@ func withoutReason(b encounter.ConcentrationBreak) encounter.ConcentrationBreak 
 // removalOf is a condition removal on one member, as the rulebook returns it.
 func removalOf(member encounter.MemberID, ref, name string) encounter.ActivationResult {
 	return encounter.ActivationResult{
-		Kind:    encounter.ResultConditionRemoved,
-		Address: &encounter.ConditionAddress{MemberID: member, ConditionKey: encounter.ConditionKey{ConditionRef: ref}},
+		Kind:    encounter.ResultStatusEnded,
+		Address: &encounter.StatusAddress{MemberID: member, StatusKey: encounter.StatusKey{StatusRef: ref}},
 		Name:    name, Reason: "departed",
 	}
 }
@@ -736,8 +736,8 @@ func (s *SessionVerbsSuite) TestAnExitRemovalNamingAStrangerWritesNothing() {
 
 	refused := map[string][]encounter.ActivationResult{
 		"a stranger":    {removalOf(alice, "dnd5e:conditions:prone", "Prone"), removalOf("stranger", "dnd5e:conditions:blessed", "Blessed")},
-		"not a removal": {{Kind: encounter.ResultConditionApplied, Address: removalOf(alice, "dnd5e:conditions:prone", "Prone").Address, Name: "Prone"}},
-		"nobody at all": {{Kind: encounter.ResultConditionRemoved, Name: "Prone", Reason: "departed"}},
+		"not a removal": {{Kind: encounter.ResultStatusGiven, Address: removalOf(alice, "dnd5e:conditions:prone", "Prone").Address, Name: "Prone"}},
+		"nobody at all": {{Kind: encounter.ResultStatusEnded, Name: "Prone", Reason: "departed"}},
 	}
 	for name, ended := range refused {
 		_, err := enc.Exit(&encounter.ExitInput{Member: alice, Ended: ended})

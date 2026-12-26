@@ -524,7 +524,7 @@ func regionIDsOf(s *SingleRoomSpec) map[string]bool {
 // kinds is how many consequence kinds one outcome item names.
 func kinds(c OutcomeSpec) int {
 	n := 0
-	for _, set := range []bool{c.Give != nil, c.ApplyStatus != nil} {
+	for _, set := range []bool{c.Give != nil, c.ApplyStatus != nil, c.OpenArea != "", c.CloseArea != ""} {
 		if set {
 			n++
 		}

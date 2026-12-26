@@ -503,14 +503,14 @@ func (s *CastleSuite) TestTheCaptainLeavesOnALie() {
 	s.Contains(pass.Sentence, "when Guard Captain (captain) has noted `admitted` about the walker")
 }
 
-// THE COOK'S STATUSES ARE SAID (rpg-project#1024): each declared status
-// once, by id and name, and under the `help` and `taste` lines' wins the
-// grant, connected to it. A status's statement is unchanged in shape by its
-// `when_given`.
+// THE COOK'S STATUSES ARE SAID (rpg-project#1024, rpg-project#1932): each
+// status the site names once, by id, at the first path it is named at, and
+// under the `help` and `taste` lines' wins the grant, connected to it. Its
+// words are the world's, so the read-back says the id, never a name.
 func (s *CastleSuite) TestTheCooksStatusesAreSaid() {
-	for _, tc := range []struct{ id, name, path string }{
-		{"warmed-up", "Warmed up", "room.room.monsterBindings.cook.options[4].success[0].apply_status"},
-		{"feasted", "Feasted", "room.room.monsterBindings.cook.options[5].success[0].apply_status"},
+	for _, tc := range []struct{ id, path string }{
+		{"warmed-up", "room.room.monsterBindings.cook.options[4].success[0].apply_status"},
+		{"feasted", "room.room.monsterBindings.cook.options[5].success[0].apply_status"},
 	} {
 		var declared, given *readback.Statement
 		for _, st := range s.rb.Statements() {
@@ -521,17 +521,17 @@ func (s *CastleSuite) TestTheCooksStatusesAreSaid() {
 				given = &st
 			}
 		}
-		s.Require().NotNil(declared, "the declared status %s is said", tc.id)
-		s.Equal("statuses."+tc.id, declared.Path)
-		s.Contains(declared.Sentence, "named “"+tc.name+"”")
+		s.Require().NotNil(declared, "the named status %s is said", tc.id)
+		s.Equal(tc.path+".status", declared.Path)
+		s.Contains(declared.Sentence, "The status `"+tc.id+"` is named by this site at `"+tc.path+".status`; the world's list holds its words")
 		s.Require().NotNil(given, "the row that gives %s is said", tc.id)
-		s.Contains(given.Sentence, "the speaker, whether or not anyone sees them, is given the status “"+tc.name+"” (`"+tc.id+"`)")
+		s.Contains(given.Sentence, "the speaker, whether or not anyone sees them, is given the status `"+tc.id+"`. The rules")
 		s.Contains(given.Connects, readback.Connection{Kind: readback.ConnStatus, ID: tc.id, Role: readback.RoleGives})
 		s.Contains(given.Connects, readback.Connection{Kind: readback.ConnWho, ID: "speaker", Role: readback.RoleReceives, At: tc.id})
 	}
 }
 
-// THE CHAPEL'S PRAYER IS SAID (rpg-project#1036): the declared status `prayed`
+// THE CHAPEL'S PRAYER IS SAID (rpg-project#1036): the named status `prayed`
 // has its statement, and the altar's `pray` row says the speaker is given it.
 func (s *CastleSuite) TestTheAltarsPrayerStatusIsSaid() {
 	const path = "room.room.propBindings.altar.options[1].success[0].apply_status"
@@ -544,11 +544,10 @@ func (s *CastleSuite) TestTheAltarsPrayerStatusIsSaid() {
 			given = &st
 		}
 	}
-	s.Require().NotNil(declared, "the declared status prayed is said")
-	s.Equal("statuses.prayed", declared.Path)
-	s.Contains(declared.Sentence, "named “Prayed”")
+	s.Require().NotNil(declared, "the named status prayed is said")
+	s.Equal(path+".status", declared.Path)
 	s.Require().NotNil(given, "the altar's pray row is said")
-	s.Contains(given.Sentence, "the one who did it, whether or not anyone sees them, is given the status “Prayed” (`prayed`)")
+	s.Contains(given.Sentence, "the one who did it, whether or not anyone sees them, is given the status `prayed`. The rules")
 	s.Contains(given.Connects, readback.Connection{Kind: readback.ConnStatus, ID: "prayed", Role: readback.RoleGives})
 	s.Contains(given.Connects, readback.Connection{Kind: readback.ConnWho, ID: "speaker", Role: readback.RoleReceives, At: "prayed"})
 }
@@ -566,6 +565,6 @@ func (s *CastleSuite) TestTheHallGuardsHoldSaysWhoReceivesIt() {
 	}
 	s.Require().NotNil(given, "the row that holds the party is said")
 	s.Contains(given.Sentence, "each member of the speaker's party that")
-	s.Contains(given.Sentence, "sees at that moment (the speaker too, if seen) is given the status “Held” (`held`)")
+	s.Contains(given.Sentence, "sees at that moment (the speaker too, if seen) is given the status `held`. The rules")
 	s.Contains(given.Connects, readback.Connection{Kind: readback.ConnWho, ID: "party_in_sight", Role: readback.RoleReceives, At: "held"})
 }

@@ -25,7 +25,7 @@ const heldStatus = "held"
 
 // statusGrantTo is the hall's status, given to the word.
 func statusGrantTo(to string) Consequence {
-	return Consequence{ApplyStatus: &StatusGrant{ID: heldStatus, Status: json.RawMessage(`{"name":"Held"}`), To: to}}
+	return Consequence{ApplyStatus: &StatusGrant{ID: heldStatus, To: to}}
 }
 
 // holdLine is a plain line whose answer gives the hall's status to each word given, one grant each.
@@ -77,7 +77,6 @@ func receivers(t *testing.T, given []GrantedStatus) []MemberID {
 	var out []MemberID
 	for _, g := range given {
 		require.Equal(t, heldStatus, g.Grant.ID)
-		require.JSONEq(t, `{"name":"Held"}`, string(g.Grant.Status), "the authored block rides unread")
 		out = append(out, g.Member)
 	}
 	return out

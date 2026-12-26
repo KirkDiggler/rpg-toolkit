@@ -67,7 +67,7 @@ func standingPassEncounter(t *testing.T, at map[MemberID]spatial.Position, stand
 		Capabilities: Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: standing,
 			Initiative:    orderAsGiven{},

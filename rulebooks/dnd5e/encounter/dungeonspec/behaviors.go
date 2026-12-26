@@ -12,7 +12,6 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -131,10 +130,6 @@ type behaviorSourceInput struct {
 	Doors       map[string]bool
 	Vocabulary  machine.Vocabulary
 
-	// Statuses is the site's declared statuses: what a state's `apply_status`
-	// may name (rpg-project#989).
-	Statuses map[string]StatusSpec
-
 	// Topics is every topic a root interaction's outcomes grant
 	// (rpg-project#928): what a post's `pass` may ask `noted` of.
 	Topics map[string]bool
@@ -221,7 +216,7 @@ func lowerNotedAnyone(node any) bool {
 	return changed
 }
 
-func checkBehaviorDefinition(key string, definition BehaviorDefinitionSpec, statuses map[string]StatusSpec, things map[string]bool) error {
+func checkBehaviorDefinition(key string, definition BehaviorDefinitionSpec, things map[string]bool) error {
 	path := "behaviorDefinitions." + key
 	if key == "" {
 		return behaviorSourceError("behaviorDefinitions", "a definition needs a name")
@@ -257,7 +252,7 @@ func checkBehaviorDefinition(key string, definition BehaviorDefinitionSpec, stat
 			return behaviorSourceError(path+".recipe.ref", err.Error())
 		}
 		var refused []FieldError
-		stateOutcomesOf(key, definition, &recipe, statuses, things, beatNaming{}, func(at, message string) {
+		stateOutcomesOf(key, definition, &recipe, things, beatNaming{}, func(at, message string) {
 			refused = append(refused, FieldError{Path: at, Message: message})
 		})
 		if len(refused) > 0 {
@@ -307,7 +302,7 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 			if !known {
 				return behaviorLowering{}, behaviorSourceError(path+".use", fmt.Sprintf("definition %q is not declared in this document", binding.Use))
 			}
-			if err := checkBehaviorDefinition(binding.Use, definition, in.Statuses, in.Things); err != nil {
+			if err := checkBehaviorDefinition(binding.Use, definition, in.Things); err != nil {
 				return behaviorLowering{}, err
 			}
 			bound := encounter.BoundBehavior{}
@@ -443,7 +438,7 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 			if err := decodeBehaviorValue(definition.Recipe, &recipe); err != nil {
 				return behaviorLowering{}, behaviorSourceError(in.Path+".behaviors", err.Error())
 			}
-			lowered := stateOutcomesOf(binding.Use, definition, &recipe, in.Statuses, in.Things, in.Senders.naming(), func(string, string) {})
+			lowered := stateOutcomesOf(binding.Use, definition, &recipe, in.Things, in.Senders.naming(), func(string, string) {})
 			for _, name := range sortedKeys(lowered) {
 				// THE BODY'S STATES ARE RESOLVED AGAINST THE BODY, EVERY OTHER
 				// ROUTINE'S AGAINST ITS OWN (rpg-project#989, slice 8n).
@@ -624,7 +619,7 @@ func roomBehaviorInput(s *SingleRoomSpec, site behaviorSite, id string) (behavio
 	return bindBehaviorSource(behaviorSourceInput{Definitions: s.BehaviorDefinitions, Bindings: uses, Body: body,
 		Blocking: blocks, Posts: posts, Path: "room.room.monsterBindings." + id, Key: s.Key,
 		Cells: site.cells, Doors: site.doors, Vocabulary: site.vocab,
-		Topics: site.topics, Values: site.values, Statuses: s.Statuses, Things: site.things, Senders: site.senders, Creature: id})
+		Topics: site.topics, Values: site.values, Things: site.things, Senders: site.senders, Creature: id})
 }
 
 func roomBehaviorVocabulary(s *SingleRoomSpec) (machine.Vocabulary, error) {
@@ -657,17 +652,16 @@ func roomBehaviorVocabulary(s *SingleRoomSpec) (machine.Vocabulary, error) {
 	for _, topic := range sortedKeys(grantedTopicsOf(s)) {
 		topics = append(topics, encounter.TopicID(topic))
 	}
-	// A STEP MAY WAIT ON A STATUS GIVEN OR ENDED (rpg-project#1656): the site's
-	// own statuses and, with the names handed in, the rulebook's conditions.
-	// The sentence an unreadable id gets is [statusGuards]'.
+	// A STEP MAY WAIT ON A STATUS GIVEN OR ENDED (rpg-project#1656): any
+	// status the definitions name. Which exist is the host's to check
+	// against the world's list (statuses.go), so the vocabulary takes every
+	// id written and the compiler refuses none but a blank one.
+	named := newStatusNamer()
+	behaviorStatusNames(s, named.record)
 	var statusIDs []string
-	for id := range s.Statuses {
-		statusIDs = append(statusIDs, id)
+	for _, n := range named.named() {
+		statusIDs = append(statusIDs, n.ID)
 	}
-	for id := range s.conditions {
-		statusIDs = append(statusIDs, id)
-	}
-	sort.Strings(statusIDs)
 	vocab, err := encounter.BehaviorVocabulary(&encounter.BehaviorVocabularyInput{Facts: facts, Clocks: clocks, Topics: topics, Statuses: statusIDs})
 	if err != nil {
 		return machine.Vocabulary{}, err
@@ -689,7 +683,7 @@ func behaviorSourceValues(s *SingleRoomSpec, add errSink) {
 		add("behaviorDefinitions", err.Error())
 	}
 	for _, name := range sortedKeys(s.BehaviorDefinitions) {
-		report(checkBehaviorDefinition(name, s.BehaviorDefinitions[name], s.Statuses, roomPropIDs(s)))
+		report(checkBehaviorDefinition(name, s.BehaviorDefinitions[name], roomPropIDs(s)))
 	}
 	site, err := newBehaviorSite(s)
 	if err != nil {
@@ -710,7 +704,7 @@ func behaviorSourceValues(s *SingleRoomSpec, add errSink) {
 		_, err := bindBehaviorSource(behaviorSourceInput{Definitions: s.BehaviorDefinitions, Bindings: faction.Behaviors,
 			Body: faction.BehaviorState, Blocking: faction.BlockingStates, Posts: faction.Posts,
 			Path: path, Key: s.Key, Cells: site.cells, Doors: site.doors, Vocabulary: site.vocab,
-			Topics: site.topics, Values: site.values, Statuses: s.Statuses, Things: site.things})
+			Topics: site.topics, Values: site.values, Things: site.things})
 		report(err)
 	}
 	for _, actor := range s.Room.Gameplay.MonsterDeclarations {
@@ -820,17 +814,14 @@ func readsSenderBeat(r *machine.Recipe) bool {
 // only where every beat entering the state names someone. The engine judges the
 // same again ([encounter.CheckBehaviors]). Nil for none.
 func stateOutcomesOf(
-	key string, definition BehaviorDefinitionSpec, recipe *machine.Recipe, statuses map[string]StatusSpec, things map[string]bool,
+	key string, definition BehaviorDefinitionSpec, recipe *machine.Recipe, things map[string]bool,
 	naming beatNaming, add errSink,
 ) map[string][]encounter.Consequence {
 	if len(definition.Outcomes) == 0 {
 		return nil
 	}
 	out := make(map[string][]encounter.Consequence, len(definition.Outcomes))
-	const gives = "a state's consequence is `give: { topic, to: itself, about: the_one_named }` or `apply_status: { status, to, until }`"
-	// A status that cannot be written is the compile's refusal, at its own
-	// path (statuses.go); here its grant is built from what can be.
-	statusBlocks, _ := statusesOf(statuses)
+	const gives = "a state's consequence is `give: { topic, to: itself, about: the_one_named }`, `apply_status: { status, to, until, place }`, `open_area: <area>` or `close_area: <area>`"
 	for _, state := range sortedKeys(definition.Outcomes) {
 		at := "behaviorDefinitions." + key + ".outcomes." + state
 		if _, declared := recipe.States[state]; !declared {
@@ -860,9 +851,14 @@ func stateOutcomesOf(
 				add(itemAt, "a consequence is one kind, not two: "+gives)
 				continue
 			case c.ApplyStatus != nil:
-				if grant, ok := stateStatusOf(itemAt+".apply_status", *c.ApplyStatus, state, entering, statuses, naming, add); ok {
-					out[state] = append(out[state], encounter.Consequence{ApplyStatus: statusGrantOf(grant, statusBlocks)})
+				if grant, ok := stateStatusOf(itemAt+".apply_status", *c.ApplyStatus, state, entering, naming, add); ok {
+					out[state] = append(out[state], encounter.Consequence{ApplyStatus: statusGrantOf(grant)})
 				}
+				continue
+			case c.OpenArea != "" || c.CloseArea != "":
+				// WHETHER THE PLACE IS LISTED is the grammar's question, at
+				// this path ([grammar.stateAreas]); here it is lowered.
+				out[state] = append(out[state], encounter.Consequence{OpenPlace: c.OpenArea, ClosePlace: c.CloseArea})
 				continue
 			case c.Give == nil:
 				add(itemAt, gives)
@@ -958,12 +954,13 @@ func stateOutcomesOf(
 
 // stateStatusOf judges a state's `apply_status:` at its own path
 // (rpg-project#989) as a row's is judged ([grammar.applyStatus]), but for the
-// words a state may say: `status` a status of this site, `to` a word of
+// words a state may say: `status` an id (whether the world has it is the
+// host's to check, statuses.go), `to` a word of
 // [encounter.WhoInStateApplyStatusTo], `until` a number of rounds in range,
 // and, as for a note, every beat entering the state naming someone. It returns
 // the spec when it is sound.
 func stateStatusOf(
-	at string, a ApplyStatusSpec, state string, entering []string, statuses map[string]StatusSpec, naming beatNaming, add errSink,
+	at string, a ApplyStatusSpec, state string, entering []string, naming beatNaming, add errSink,
 ) (ApplyStatusSpec, bool) {
 	sound := true
 	fail := func(path, message string) { sound = false; add(path, message) }
@@ -972,7 +969,7 @@ func stateStatusOf(
 		return a, false
 	}
 	for _, key := range a.others {
-		fail(at+"."+key, fmt.Sprintf("apply_status takes `status`, `to` and `until`, not `%s`", key))
+		fail(at+"."+key, fmt.Sprintf("apply_status takes `status`, `to`, `until` and `place`, not `%s`", key))
 	}
 	if a.Until != nil {
 		(&grammar{add: fail}).until(at+".until", a.Until)
@@ -983,15 +980,11 @@ func stateStatusOf(
 	if len(a.notWords) > 0 {
 		return a, false
 	}
-	declared := make(map[string]bool, len(statuses))
-	for id := range statuses {
-		declared[id] = true
-	}
-	switch {
-	case a.Status == "":
-		fail(at+".status", fmt.Sprintf("apply_status names the status given: write `status: <id>` (%s)", declaredStatusList(declared)))
-	case !declared[a.Status]:
-		fail(at+".status", fmt.Sprintf("%q is not a status of this site: %s", a.Status, declaredStatusList(declared)))
+	// The region a `place` names is judged with the site's regions
+	// ([statePlaceRegions]); a definition alone knows none.
+	placeDefects(at+".place", a, nil, fail)
+	if a.Status == "" {
+		fail(at+".status", "apply_status names the status given: write `status: <id>`, the id of a status of the world's list or the rulebook's")
 	}
 	if _, ok := encounter.WhoWordAt(encounter.WhoInStateApplyStatusTo, a.To); !ok {
 		said := []string{}
@@ -1034,7 +1027,7 @@ func outcomesWithSenders(spec *SingleRoomSpec, senders *siteSenders) error {
 			continue
 		}
 		var first *FieldError
-		stateOutcomesOf(id, def, &recipe, spec.Statuses, things, senders.naming(), func(at, message string) {
+		stateOutcomesOf(id, def, &recipe, things, senders.naming(), func(at, message string) {
 			if first == nil {
 				first = &FieldError{Path: at, Message: message}
 			}
@@ -1196,17 +1189,40 @@ func unknownGuardWordSentence(word string) string {
 	return out
 }
 
-// statusGuards refuses a guard that asks about a status the site does not
-// declare (rpg-project#1561): `status:<id>` for an id missing from `statuses:`
-// could never hold. The ids that exist are listed, and a site with none says
-// so. Case-exact, as the runtime match is.
-func statusGuards(s *SingleRoomSpec, add errSink) {
-	declared := make(map[string]bool, len(s.Statuses))
-	for id := range s.Statuses {
-		declared[id] = true
-	}
+// statePlaceRegions refuses a state's `apply_status` whose `place` is not a
+// region of the site (rpg-project#1932), at its path, naming the nearest
+// regions: the region check [stateStatusOf] leaves to the site, which knows
+// its regions. A blank `place` is [stateStatusOf]'s, refused there once.
+func statePlaceRegions(s *SingleRoomSpec, regions map[string]bool, add errSink) {
 	for _, id := range sortedKeys(s.BehaviorDefinitions) {
 		def := s.BehaviorDefinitions[id]
+		for _, state := range sortedKeys(def.Outcomes) {
+			for i, c := range def.Outcomes[state] {
+				if a := c.ApplyStatus; a != nil && !a.blankPlace && len(a.notWords) == 0 {
+					placeDefects(fmt.Sprintf("behaviorDefinitions.%s.outcomes.%s[%d].apply_status.place", id, state, i), *a, regions, add)
+				}
+			}
+		}
+	}
+}
+
+// behaviorStatusNames records every status the site's behaviour
+// definitions name, at its path (statuses.go): a step's `on:
+// status_given:<id>` or `status_ended:<id>`, a guard's `status:<id>`, and a
+// state's `apply_status.status`. Whether the world has each is the host's to
+// check; a blank id is refused where it is judged. Case-exact, as the
+// runtime match is.
+func behaviorStatusNames(s *SingleRoomSpec, name nameSink) {
+	for _, id := range sortedKeys(s.BehaviorDefinitions) {
+		def := s.BehaviorDefinitions[id]
+		for _, state := range sortedKeys(def.Outcomes) {
+			for i, c := range def.Outcomes[state] {
+				if c.ApplyStatus != nil {
+					name.give(fmt.Sprintf("behaviorDefinitions.%s.outcomes.%s[%d].apply_status.status", id, state, i),
+						c.ApplyStatus.Status, c.ApplyStatus.Place)
+				}
+			}
+		}
 		if def.Recipe == nil {
 			continue
 		}
@@ -1219,16 +1235,12 @@ func statusGuards(s *SingleRoomSpec, add errSink) {
 				at := fmt.Sprintf("behaviorDefinitions.%s.recipe.states.%s.transitions[%d].when", id, state, i)
 				onAt := fmt.Sprintf("behaviorDefinitions.%s.recipe.states.%s.transitions[%d].on", id, state, i)
 				for _, prefix := range []string{encounter.StatusGivenBeat, encounter.StatusEndedBeat} {
-					if name, ok := strings.CutPrefix(string(t.On), prefix); ok && name != "" && !readableStatus(declared, s.conditions, name) {
-						add(onAt, fmt.Sprintf("`%s%s` names a status this site does not declare: %s%s", prefix, name, declaredStatusList(declared),
-							nearestConditionsSuffix(s.conditions, name)))
+					if status, ok := strings.CutPrefix(string(t.On), prefix); ok && status != "" {
+						name.name(onAt, status)
 					}
 				}
-				for _, name := range guardStatuses(t.When) {
-					if !readableStatus(declared, s.conditions, name) {
-						add(at, fmt.Sprintf("`status:%s` names a status this site does not declare: %s%s", name, declaredStatusList(declared),
-							nearestConditionsSuffix(s.conditions, name)))
-					}
+				for _, status := range guardStatuses(t.When) {
+					name.name(at, status)
 				}
 			}
 		}

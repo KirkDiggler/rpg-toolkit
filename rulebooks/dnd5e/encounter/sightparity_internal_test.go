@@ -78,7 +78,7 @@ func paritySees(t *testing.T, enc *Encounter, m MemberID) map[spatial.Position]b
 			positions[id] = at
 		}
 	}
-	reach := enc.newSightReach(positions, cells)
+	reach := enc.newSightReach(positions, cells, nil)
 	hidden := enc.hiddenFrom(m)
 	out := map[spatial.Position]bool{positions[m]: true}
 	for _, cell := range enc.field.cells {

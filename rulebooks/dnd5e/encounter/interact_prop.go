@@ -163,8 +163,9 @@ func (e *Encounter) interactWithProp(ctx context.Context, in *InteractInput) (*I
 	var statuses []GrantedStatus
 	var given []GivenThing
 	var handed []HandedOverThing
+	var places []PlaceChange
 	if answered.pick != nil && len(option.Grants) > 0 {
-		if formed, statuses, given, handed, err = e.applyGrants(option, beaten, answered.pick.Entry, givenOwner("", in.Prop), recognitionLine{
+		if formed, statuses, given, handed, places, err = e.applyGrants(option, beaten, answered.pick.Entry, givenOwner("", in.Prop), recognitionLine{
 			option: option.ID, speaker: in.Actor, witnesses: witnesses, at: at,
 			learners: answered.learners, reach: in.Range,
 		}); err != nil {
@@ -185,7 +186,7 @@ func (e *Encounter) interactWithProp(ctx context.Context, in *InteractInput) (*I
 	}
 
 	return &InteractOutput{
-		Prop: in.Prop, Seq: seq, Beaten: beaten, Witnesses: witnesses, Answered: answered.pick, Formed: formed, Statuses: statuses, Given: given, HandedOver: handed,
+		Prop: in.Prop, Seq: seq, Beaten: beaten, Witnesses: witnesses, Answered: answered.pick, Formed: formed, Statuses: statuses, Given: given, HandedOver: handed, Places: places,
 	}, nil
 }
 

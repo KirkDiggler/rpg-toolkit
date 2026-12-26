@@ -84,7 +84,11 @@ func (e *Encounter) seenNow(member MemberID, own spatial.Position) (func(spatial
 	if err != nil {
 		return nil, err
 	}
-	geometry := e.newSightReach(map[MemberID]spatial.Position{member: own}, reach)
+	veils, err := e.veilsOf(reach, e.sightAreas)
+	if err != nil {
+		return nil, err
+	}
+	geometry := e.newSightReach(map[MemberID]spatial.Position{member: own}, reach, veils)
 	known := e.world.knownCells(member)
 	hidden := e.hiddenFrom(member)
 

@@ -48,9 +48,10 @@ type SingleRoomSpec struct {
 	// BehaviorDefinitions is reusable native recipe/table or finite sequence source.
 	BehaviorDefinitions map[string]BehaviorDefinitionSpec `yaml:"behaviorDefinitions,omitempty" json:"behaviorDefinitions,omitempty"`
 
-	// conditions is the rulebook's readable conditions, handed to Load; not
+	// named records each status the site names while it is judged
+	// ([statusNamer], statuses.go); set by [validateSingleRoom] alone, not
 	// part of the document, never written or compared.
-	conditions ConditionNames
+	named nameSink
 
 	// tools is the rulebook's tool names, handed to Load; not part of the
 	// document, never written or compared.
@@ -108,10 +109,10 @@ type SingleRoomSpec struct {
 	// [ConcealmentSpec].
 	Concealments map[string]ConcealmentSpec `yaml:"concealments,omitempty" json:"concealments,omitempty"`
 
-	// Statuses are the status effects this site's lines may give, keyed by
-	// id (rpg-project#1024, statuses.go): each in the author's words, judged
-	// here only for its four top-level words. Optional; absent means none.
-	Statuses map[string]StatusSpec `yaml:"statuses,omitempty" json:"statuses,omitempty"`
+	// OldStatuses is never set: it is here so a file still writing a
+	// status's words under the root `statuses:` is refused naming where
+	// they go now ([statusesAreTheWorlds], rpg-project#1932).
+	OldStatuses *retiredStatuses `yaml:"statuses,omitempty" json:"-"`
 
 	// CustomItems are the items this site's creatures may have equipped and
 	// its props may be, keyed by id (rpg-project#850, custom_items.go): each in
@@ -129,6 +130,11 @@ type SingleRoomSpec struct {
 	// these — nothing is defaulted (rpg-toolkit#1033) — so a room whose
 	// entrance is also its way out says so in one line.
 	Exits []RoomExit `yaml:"exits,omitempty" json:"exits,omitempty"`
+
+	// Areas are the stretches of floor that hold a status while they stand
+	// (areas.go), the v2 root's own key ([Spec.Areas]) with its cells
+	// written as a region's. Optional; absent means none.
+	Areas []RoomAreaSpec `yaml:"areas,omitempty" json:"areas,omitempty"`
 
 	// Endings are the ways this room's run can end, in authored order — the
 	// v2 root's own key ([Spec.Endings], [EndingSpec]) reaching this dialect
@@ -1093,10 +1099,6 @@ type RoomGameplaySource struct {
 // SingleRoomDecodeInput supplies YAML source for decoding.
 type SingleRoomDecodeInput struct {
 	Source []byte
-
-	// Conditions is the rulebook's readable conditions ([ConditionNames]); nil is
-	// none.
-	Conditions ConditionNames
 
 	// Tools is the rulebook's tools a rolled way's `tool:` may name
 	// ([ToolNames]); nil skips the lookup, not the tool ref grammar.

@@ -127,7 +127,7 @@ func knowledgeCapabilities(sight encounter.Sight) encounter.Capabilities {
 	return encounter.Capabilities{
 		Sight:         sight,
 		Equipment:     encounter.UnobservedEquipment{},
-		Conditions:    encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
 		Sheets:        zeroSheets{},
 		Participation: everyoneStanding{},
 		Initiative:    orderAsGiven{},

@@ -126,7 +126,6 @@ func TestAStateEnteredOnASendersMomentMayGiveAboutTheOneNamed(t *testing.T) {
 		return func(s string) string {
 			step := "            - on: " + moment + "\n              to: alert\n              reason: seen at cards\n"
 			s = strings.Replace(s, dealtOnHand, dealtOnHand+step, 1)
-			s = strings.Replace(s, "\nroom:\n", "\nstatuses:\n  rattled:\n    name: Rattled\n    changes:\n      - advantage: checks\n        when: { ability: charisma }\n    maintenance:\n      - ends_on: rest\n    again: ignored\nroom:\n", 1)
 
 			return strings.Replace(s, "    recipe:\n      ref: site:behaviors:watch\n",
 				"    outcomes:\n      alert:\n        - apply_status: { status: rattled, to: the_one_named, until: { rounds: 2 } }\n    recipe:\n      ref: site:behaviors:watch\n", 1)

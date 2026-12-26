@@ -13,7 +13,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
-// BeatDiscoveryChecked is an automatic roll without the hidden subject's identity.
+// BeatDiscoveryChecked is an automatic roll without the hidden subject's
+// identity: `{member, ability, beaten, total, calculation, dimmed}`. It is
+// written for EVERY attempt, a failed find included, to the discovery
+// audience — so a find made harder and failed still tells why: `dimmed` is the
+// resolver's [Dimmed], written only when the resolver answered one.
 const BeatDiscoveryChecked = "discovery_checked"
 
 // DiscoveryAttemptData is the run's consumed allowance and re-arm state.
@@ -133,6 +137,31 @@ func (e *Encounter) discoveryDistance(c *concealment, at spatial.Position) float
 	return distance
 }
 
+// concealmentPlaces is the union of the runtime places standing on any cell
+// of a concealment — its hidden floor, the cells its things stand on, its
+// doors' footprints — sorted, without repeats, nil for none: what
+// [NoticeContext.In] says of a concealment noticed.
+func (e *Encounter) concealmentPlaces(c *concealment) []string {
+	cells := append(e.hiddenCellsOf(c), e.memberPropCells(c)...)
+	for _, id := range c.doors {
+		if d := e.doorsByID[id]; d != nil {
+			cells = append(cells, e.doorFootprintCells(d)...)
+		}
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, cell := range cells {
+		for _, id := range e.placesAtCell(cell) {
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 func (e *Encounter) sweepDiscoveryChecks() error {
 	if e.outcome != nil || len(e.world.concealments) == 0 {
 		return nil
@@ -171,7 +200,11 @@ func (e *Encounter) sweepDiscoveryChecks() error {
 				continue
 			}
 			audience := e.discoveryAudience(member)
-			verdict, err := e.checkResolver.ResolveDiscoveryCheck(&ResolveCheckInput{Member: member, Approaches: append([]CheckApproach(nil), c.checks...)})
+			verdict, err := e.checkResolver.ResolveDiscoveryCheck(&ResolveCheckInput{
+				Member:     member,
+				Approaches: append([]CheckApproach(nil), c.checks...),
+				Notice:     &NoticeContext{Observer: member, In: e.concealmentPlaces(c), Feet: feetOf(distance)},
+			})
 			if err != nil {
 				return fmt.Errorf("automatic discovery for %q: %w", member, err)
 			}
@@ -182,7 +215,11 @@ func (e *Encounter) sweepDiscoveryChecks() error {
 			attempt.Armed = false
 			state.Attempts[id] = attempt
 			e.discovery[member] = state
-			payload, err := json.Marshal(map[string]any{"beat": BeatDiscoveryChecked, "member": member, "ability": verdict.Applied.Ability, "beaten": verdict.Beaten, "total": verdict.Total, "calculation": verdict.Calculation})
+			body := map[string]any{"beat": BeatDiscoveryChecked, "member": member, "ability": verdict.Applied.Ability, "beaten": verdict.Beaten, "total": verdict.Total, "calculation": verdict.Calculation}
+			if verdict.Dimmed != nil {
+				body["dimmed"] = verdict.Dimmed
+			}
+			payload, err := json.Marshal(body)
 			if err != nil {
 				return err
 			}

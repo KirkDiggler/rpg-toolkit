@@ -27,8 +27,20 @@ func (a *lapseAnnouncer) Announce(_ context.Context, _ *Encounter, crossed []Bou
 	return nil
 }
 
-// lapsesSeen is the StatusLapsed boundaries the announcer saw so far.
+// lapsesSeen is the StatusLapsed boundaries the announcer saw so far, each
+// with its WorldRound cleared: these tests pin which timers lapse and in what
+// order. The round each came due on is pinned by world_round_internal_test.go
+// and by [lapseAnnouncer.lapsesAsAnnounced].
 func (a *lapseAnnouncer) lapsesSeen() []Boundary {
+	out := a.lapsesAsAnnounced()
+	for i := range out {
+		out[i].WorldRound = 0
+	}
+	return out
+}
+
+// lapsesAsAnnounced is the StatusLapsed boundaries exactly as announced.
+func (a *lapseAnnouncer) lapsesAsAnnounced() []Boundary {
 	var out []Boundary
 	for _, b := range a.seen {
 		if b.Kind == StatusLapsed {
@@ -44,7 +56,7 @@ func lapseCapabilities(a Announcer) Capabilities {
 	return Capabilities{
 		Sight:         everyoneSeesTheWholeMap{},
 		Equipment:     UnobservedEquipment{},
-		Conditions:    UnobservedEquipment{},
+		HeldStatuses:  UnobservedEquipment{},
 		Sheets:        zeroSheets{},
 		Participation: everyoneStanding{},
 		Initiative:    orderAsGiven{},
@@ -92,6 +104,7 @@ func TestALapseFiresWhenTheWorldReachesItsRound(t *testing.T) {
 	require.Len(t, got, 1, "exactly one message, to the one holder")
 	require.Equal(t, Boundary{Kind: StatusLapsed, Subject: "bob", Application: "status:s:held:bob"}, got[0])
 	require.Zero(t, got[0].Round, "a world round is not a fight round")
+	require.Equal(t, uint64(7), rec.lapsesAsAnnounced()[0].WorldRound, "it came due on world round 7")
 
 	require.Empty(t, enc.ToData().Lapses, "a fired timer is gone from the saved record")
 
@@ -335,12 +348,12 @@ func TestAGrantCarriesItsUntilToTheLandedRow(t *testing.T) {
 
 func TestAGrantWithBadRoundsIsRefusedWhenBuilt(t *testing.T) {
 	for _, rounds := range []int{0, -2, 1001} {
-		g := StatusGrant{ID: "held", Status: json.RawMessage(`{"name":"Held"}`), To: string(RecognitionSpeaker), Until: &StatusUntil{Rounds: rounds}}
+		g := StatusGrant{ID: "held", To: string(RecognitionSpeaker), Until: &StatusUntil{Rounds: rounds}}
 		err := validateStatusGrant("a row", g)
 		require.ErrorIs(t, err, ErrInvalidData, "rounds %d", rounds)
 		require.Contains(t, err.Error(), StatusUntilRefusal(rounds))
 	}
-	g := StatusGrant{ID: "held", Status: json.RawMessage(`{"name":"Held"}`), To: string(RecognitionSpeaker), Until: &StatusUntil{Rounds: 1000}}
+	g := StatusGrant{ID: "held", To: string(RecognitionSpeaker), Until: &StatusUntil{Rounds: 1000}}
 	require.NoError(t, validateStatusGrant("a row", g))
 	require.Empty(t, StatusUntilRefusal(3))
 	require.Equal(t, "rounds must be a whole number of one or more, at most 1000, such as 3", StatusUntilRefusal(0))

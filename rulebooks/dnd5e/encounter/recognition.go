@@ -184,6 +184,15 @@ type Consequence struct {
 	// with `from`; no host is asked and nothing is returned on the verb's
 	// output. Only on a line's row, and only on one said to a creature.
 	Prop PropID `json:"prop,omitzero"`
+
+	// OpenPlace is: an authored place opens ([PlaceInput], places.go). The
+	// encounter opens nothing and gives no status: the landed row returns it
+	// on the verb's output, and a state holds it due ([Encounter.TakeDuePlaces]).
+	OpenPlace string `json:"openPlace,omitzero"`
+
+	// ClosePlace is: an authored place closes, returned and held due as
+	// OpenPlace is.
+	ClosePlace string `json:"closePlace,omitzero"`
 }
 
 // RecognitionHolder names who comes to hold the topic.
@@ -287,7 +296,8 @@ const BeatRecognized = "recognized"
 // the argument is kept only for its callers.
 func validateConsequence(what string, c Consequence, _ bool) error {
 	r := c.Recognize
-	if c.Tells != "" || c.Relocate != nil || c.ApplyStatus != nil || c.Item != nil || c.Coins != "" || c.Take != nil || c.Prop != "" {
+	if c.Tells != "" || c.Relocate != nil || c.ApplyStatus != nil || c.Item != nil || c.Coins != "" || c.Take != nil || c.Prop != "" ||
+		c.OpenPlace != "" || c.ClosePlace != "" {
 		return validatePassageGrant(what, c)
 	}
 	switch {
@@ -320,12 +330,7 @@ func cloneOutcomes(outcomes map[string][]Consequence) map[string][]Consequence {
 				c.Recognize = &r
 			}
 			if c.ApplyStatus != nil {
-				g := *c.ApplyStatus
-				g.Status = append(json.RawMessage(nil), g.Status...)
-				if g.Until != nil {
-					u := *g.Until
-					g.Until = &u
-				}
+				g := cloneStatusGrant(*c.ApplyStatus)
 				c.ApplyStatus = &g
 			}
 			if c.Relocate != nil {
@@ -492,9 +497,9 @@ func cloneGrants(grants []RowGrant) []RowGrant {
 
 // grantStatus is one status grant landing: returned, not applied
 // (status_grant.go) — one [GrantedStatus] for each member its word resolves
-// to now ([landing.whoNow]), appended to given. A member given has this
-// status from this row already is not named again.
-func (e *Encounter) grantStatus(g StatusGrant, line recognitionLine, given []GrantedStatus) ([]GrantedStatus, error) {
+// to now ([landing.whoNow]), appended to given, from the line's owner. A
+// member given has this status from this row already is not named again.
+func (e *Encounter) grantStatus(g StatusGrant, owner StatusOrigin, line recognitionLine, given []GrantedStatus) ([]GrantedStatus, error) {
 	receivers, err := e.landingOf(line).whoNow(WhoInApplyStatusTo, g.To)
 	if err != nil {
 		return nil, err
@@ -503,9 +508,7 @@ func (e *Encounter) grantStatus(g StatusGrant, line recognitionLine, given []Gra
 		if slices.ContainsFunc(given, func(s GrantedStatus) bool { return s.Member == member && s.Grant.ID == g.ID }) {
 			continue
 		}
-		grant := g
-		grant.Status = append(json.RawMessage(nil), g.Status...)
-		given = append(given, GrantedStatus{Member: member, Grant: grant})
+		given = append(given, GrantedStatus{Member: member, Grant: cloneStatusGrant(g), From: owner})
 	}
 	return given, nil
 }
@@ -515,7 +518,8 @@ func (e *Encounter) grantStatus(g StatusGrant, line recognitionLine, given []Gra
 // (rpg-project#929, #932): the same write an outcome makes, by the same live
 // sight, inside the same Speak. It returns the fight a relocation formed on
 // arrival, if one did (rpg-project#958).
-func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner string, line recognitionLine) (*FormedBubble, []GrantedStatus, []GivenThing, []HandedOverThing, error) {
+func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner StatusOrigin, line recognitionLine) (*FormedBubble, []GrantedStatus, []GivenThing, []HandedOverThing, []PlaceChange, error) {
+	var places []PlaceChange
 	var formed *FormedBubble
 	var statuses []GrantedStatus
 	var given []GivenThing
@@ -534,7 +538,12 @@ func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner string, li
 		case c.Relocate != nil:
 			formed, err = e.grantRelocate(*c.Relocate, line)
 		case c.ApplyStatus != nil:
-			statuses, err = e.grantStatus(*c.ApplyStatus, line, statuses)
+			statuses, err = e.grantStatus(*c.ApplyStatus, owner, line, statuses)
+		case c.OpenPlace != "" || c.ClosePlace != "":
+			// RETURNED, NOT DONE (C1): the host gives or ends the place's
+			// status and then opens or closes it.
+			change, _ := placeChangeOf(c)
+			places = append(places, change)
 		case c.Prop != "":
 			// THE CREATURE SPOKEN TO HANDS THE SPEAKER A THING IT HOLDS
 			// (rpg-project#1496): every time the row lands, as long as it holds it.
@@ -557,14 +566,14 @@ func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner string, li
 			// what the row costs, so its beat is written before the row's own
 			// grant lands, and the grant lands after.
 			if err = e.writeHandedOverBeat(thing, line.at); err != nil {
-				return nil, nil, nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
+				return nil, nil, nil, nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
 			}
 			handed = append(handed, thing)
 		case c.Item != nil || c.Coins != "":
 			// ONCE TO EACH CHARACTER IN A RUN: the same member saying it again
 			// is not given it again; it is remembered below, once the whole
 			// row has landed, so a refused line remembers nothing.
-			key := givenKey(owner, o.ID, g.Failure, g.Row, i)
+			key := givenKey(owner.String(), o.ID, g.Failure, g.Row, i)
 			if e.hasBeenGiven(line.speaker, key) {
 				continue
 			}
@@ -577,16 +586,16 @@ func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner string, li
 			landed = append(landed, key)
 		}
 		if err != nil {
-			return nil, nil, nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
+			return nil, nil, nil, nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
 		}
 	}
 	for i, key := range landed {
 		e.markGiven(line.speaker, key)
 		if err := e.writeGivenBeat(given[i], line.at); err != nil {
-			return nil, nil, nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
+			return nil, nil, nil, nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
 		}
 	}
-	return formed, statuses, given, handed, nil
+	return formed, statuses, given, handed, places, nil
 }
 
 // holdsAboutAnybody reports whether holder holds topic about ANYBODY: any

@@ -146,7 +146,7 @@ func (e *Encounter) aggression(actor, target MemberID, at uint64) error {
 // `attacked within 3 -> attack: attacker` row never fired. R5 rebound the law
 // to the intent — and then enumerated two doors, the attack roll and the
 // save, which is one door short. A magic missile asks for neither and hits
-// anyway; `sleep` lands its condition ungated; resolution already names the
+// anyway; `sleep` lands its status ungated; resolution already names the
 // shape it will deliver when it is wired. A predicate that asked which ARM
 // was set would answer that third delivery silently wrong, and would
 // contradict itself one branch over, where a save that delivered NOTHING
@@ -181,7 +181,7 @@ func (e *Encounter) aggression(actor, target MemberID, at uint64) error {
 // ref and a name it may not interpret, and no input anywhere says "this
 // effect is harmful". What it CAN read is what the cast delivered, so the
 // exemption the design names — a delivery that only helps provokes nothing —
-// is stated in the negative and narrowly: healing, a condition lifted, a
+// is stated in the negative and narrowly: healing, a status lifted, a
 // stabilization, a granted capacity. A gateless buff on an ally is a
 // kindness; a gateless debuff on an enemy is not, and [ResultMoved] is not
 // either — a creature shoved is a creature something was done TO, and it
@@ -212,7 +212,7 @@ func hostileIntent(target CastTargetResult) bool {
 func whollyAKindness(results []ActivationResult) bool {
 	for _, result := range results {
 		switch result.Kind {
-		case ResultHealingApplied, ResultConditionRemoved, ResultStabilized, ResultCapacityGranted:
+		case ResultHealingApplied, ResultStatusEnded, ResultStabilized, ResultCapacityGranted:
 			continue
 		default:
 			return false

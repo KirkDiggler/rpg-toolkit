@@ -75,9 +75,6 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 	// conversations expand into a copy of the carriers' lists, which the
 	// compile below reads.
 	spec := withOwnLines(in.Spec)
-	if in.Conditions != nil {
-		spec.conditions = in.Conditions
-	}
 	if in.Tools != nil {
 		spec.tools = in.Tools
 	}
@@ -107,18 +104,8 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 	// AND WHAT EACH PLACED ITEM DOES (rpg-project#488 R1, rpg-toolkit#1854).
 	// The declaration gave the footprint; the binding gives the orders, laid
 	// onto the same placement rather than onto a second list of props.
-	// THE STATUSES ONCE, failing closed (statuses.go): one that cannot be
-	// written refuses the site rather than leaving its rows without a grant.
-	statuses, err := statusesOf(spec.Statuses)
-	if err != nil {
-		var se *statusError
-		if errors.As(err, &se) {
-			return Compiled{}, singleRoomCompileError("statuses."+se.id, se.message)
-		}
-		return Compiled{}, err
-	}
 	// THE CUSTOM ITEMS ONCE, failing closed the same way (custom_items.go).
-	items, err := customItemsOf(spec.CustomItems, statuses)
+	items, err := customItemsOf(spec.CustomItems)
 	if err != nil {
 		var ie *itemError
 		if errors.As(err, &ie) {
@@ -126,7 +113,7 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 		}
 		return Compiled{}, err
 	}
-	applyPropBindings(spec.Key, props, spec.Room.Gameplay.PropBindings, statuses, items, spec.itemNames)
+	applyPropBindings(spec.Key, props, spec.Room.Gameplay.PropBindings, items, spec.itemNames)
 	// AND THE STRUCTURAL WALLS (rpg-project#169, single_room_walls.go). One
 	// authored wall lowers to its IDENTITY-ONLY presence entry (raw wall id,
 	// complete blocker, both flags false) plus one blocking contributor per
@@ -303,7 +290,7 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 		// that brings it in by [predicateOf]. Absent is nil in every one of them, which is
 		// why a document with no orders pictures exactly as it did before.
 		mp.Holds, mp.HoldsProps = holdingsOf(spec.Key, b.Holds, spec.Room.Gameplay.PropDeclarations)
-		mp.Options = optionsOf(spec.Key, from.optionsFor(b.Options, b.Faction), encounter.HexesArePointyTop(), statuses, items)
+		mp.Options = optionsOf(spec.Key, from.optionsFor(b.Options, b.Faction), encounter.HexesArePointyTop(), items)
 		mp.Arrives = predicateOf(b.Arrives)
 		mp.Equipment = equipmentOf(b.Equipment, items)
 		monsters = append(monsters, mp)
@@ -400,7 +387,16 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 	// AND THE PARTY'S SHARING DIAL (rpg-project#935), for the interactions'
 	// reason: the run's setting, carried so the host passes it unread.
 	field.Sharing = sharingOf(spec)
-	return Compiled{
+	// AND THE AREAS (areas.go), the regions' cells in hand for a `region:`
+	// place and a written one turned into this field's frame.
+	field.Places = placeInputsOf(roomAreaWords(spec.Areas), func(i int) []spatial.Position {
+		var cells []spatial.Position
+		for _, c := range ExpandRows(spec.Areas[i].Cells, fmt.Sprintf("areas[%d].cells", i), func(string, string) {}) {
+			cells = append(cells, axialOffset(c, o))
+		}
+		return cells
+	}, field.Regions)
+	out := Compiled{
 		Key: spec.Key, Name: read.Name, Field: field, PartyStart: party, Monsters: monsters,
 		// The same lists the field carries, surfaced for a host that wants to
 		// read what the site declares without reaching into it ([Compiled]).
@@ -418,8 +414,12 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 		// none, so every room authored before them compiles as it did.
 		Templates: templatesOf(spec.Templates),
 		// AND THE TABLES, each seat read off the minted placement.
-		GameTables: gameTablesOf(spec.Games, spec.GameTables, monsters, statuses),
-	}, nil
+		GameTables: gameTablesOf(spec.Games, spec.GameTables, monsters),
+		// AND THE STATUSES IT NAMES, each with its paths ([Compiled.Statuses]):
+		// nil when it names none.
+		Statuses: read.Statuses,
+	}
+	return out, nil
 }
 
 // templatesOf deep-copies the authored stat blocks, [scenariosOf]'s reason
@@ -451,11 +451,6 @@ type CompileSingleRoomInput struct {
 	// site's compiled game tables. Called once per compile; nil is the world
 	// only, and a site with a stated list then does not compile.
 	SendersFor SendersFor
-
-	// Conditions is the rulebook's readable conditions ([ConditionNames]); nil
-	// keeps what the decoded spec was given, which is none unless its decode
-	// was.
-	Conditions ConditionNames
 
 	// Tools is the rulebook's tools a rolled way's `tool:` may name
 	// ([ToolNames]); nil keeps what the decoded spec was given.
@@ -545,7 +540,7 @@ func sendersOfSite(build SendersFor, spec *SingleRoomSpec) (*siteSenders, error)
 			declared = append(declared, MonsterPlacement{ID: m.ID, MemberID: m.ID})
 		}
 		var err error
-		if list, err = build(gameTablesOf(spec.Games, spec.GameTables, declared, nil)); err != nil {
+		if list, err = build(gameTablesOf(spec.Games, spec.GameTables, declared)); err != nil {
 			return nil, singleRoomCompileError("games", fmt.Sprintf("the senders could not be built: %v", err))
 		}
 	}

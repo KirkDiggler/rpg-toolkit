@@ -406,64 +406,6 @@ intel:
   - id: cell-weak-place
     reveals:
       concealment: cell-drain
-# Hand edit (rpg-project#1024): the Keep design's two kitchen rewards, each
-# a status a line on the cook gives. Helping her leaves the speaker warmed up
-# (+1 initiative) until their run ends; tasting the feast leaves them feasted
-# (+2 maximum hit points, and 2 healed once, when first given) until their run
-# ends. Neither stacks with itself; the two can be held together.
-statuses:
-  # Hand edit (rpg-project#989): the walk to the cells, in place of `jail`:
-  # a fade, the words, five rounds, and the cells. The gate's seizing gives
-  # `held`, below, in place of `arrest`.
-  marched-to-the-cells:
-    name: Marched to the cells
-    when_given:
-      - fade_out
-      - words: The guards march you to the cells.
-      - rounds: 5
-      - relocate: region-cells
-      - fade_in
-  warmed-up:
-    name: Warmed up
-    changes:
-      - initiative: 1
-    maintenance:
-      - ends_on: run
-    again: ignored
-  feasted:
-    name: Feasted
-    changes:
-      - max_hit_points: 2
-    when_given:
-      - heal: 2
-    maintenance:
-      - ends_on: run
-    again: ignored
-  # Hand edit (rpg-project#1036): the Keep design's chapel benefit. Praying at
-  # the altar gives advantage on ability checks, and not on attacks or saving
-  # throws, until the run ends. It does not stack with itself.
-  prayed:
-    name: Prayed
-    changes:
-      - advantage: checks
-    maintenance:
-      - ends_on: run
-    again: ignored
-  # Hand edit (rpg-project#990), a small proof scene for the Keep's hold: the
-  # great hall guard stops a speaker who tries to shoulder past him. Held, the
-  # speaker cannot move by their own will; they can still speak and fight,
-  # and the hold ends when a fight they are in starts, or with their run.
-  held:
-    name: Held
-    changes:
-      - cannot: [move]
-    maintenance:
-      # Hand edit (rpg-project#989): the gate's seizing gives this hold too,
-      # and it ends when the one held is moved: marched to the cells.
-      - ends_on: relocated
-      - ends_on: fight starts
-      - ends_on: run
-    again: ignored
 exits:
   - id: postern
     cell:
@@ -2668,7 +2610,9 @@ behaviorDefinitions:
         - give: { topic: standing, as: arrested, to: itself, about: party_in_sight }
         - give: { topic: standing, as: wanted, to: itself, about: the_gone }
       marching:
-        - apply_status: { status: marched-to-the-cells, to: party_in_sight }
+        # Hand edit (rpg-project#1932): the status is the world's; the cells
+        # it marches its holder to are this site's, so the giving names them.
+        - apply_status: { status: marched-to-the-cells, to: party_in_sight, place: region-cells }
         - give: { topic: standing, as: jailed, to: itself, about: party_in_sight }
     table:
       alarm:

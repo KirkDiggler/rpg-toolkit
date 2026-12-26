@@ -117,6 +117,10 @@ type contentGolden struct {
 	// so every file authored before templates existed pictures
 	// byte-identically.
 	Templates map[string]dungeonspec.TemplateSpec `json:"templates,omitempty"`
+
+	// Statuses are the statuses the site names, each with its paths: the
+	// ids a host checks against the world's list (rpg-project#1932).
+	Statuses []dungeonspec.NamedStatus `json:"statuses,omitempty"`
 }
 
 // goldenDoor is one compiled door in the committed picture: what it is
@@ -181,6 +185,7 @@ func contentGoldenOf(t *testing.T, path string) contentGolden {
 		StructuralWalls: atlas.StructuralWalls,
 		StructuralDoors: atlas.StructuralDoors,
 		Templates:       compiled.Templates,
+		Statuses:        compiled.Statuses,
 	}
 }
 

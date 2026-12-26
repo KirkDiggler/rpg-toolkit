@@ -63,7 +63,7 @@ func reactionFight(
 		Capabilities: encounter.Capabilities{
 			Sight:         sight,
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        adjacentSkeletonSheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

@@ -44,12 +44,12 @@ type Capabilities struct {
 	// empty" is a distinction only the rulebook can draw.
 	Equipment Equipment
 
-	// Conditions reports which conditions each member holds. REQUIRED, for the
+	// HeldStatuses reports which statuses each member holds. REQUIRED, for the
 	// same reason Equipment is: the consult runs at every sight refresh
-	// including first light. Refused at the door (ErrNoConditions), never
+	// including first light. Refused at the door (ErrNoHeldStatuses), never
 	// defaulted — "holds nothing" is testimony, and a nil answer for a member
 	// is how a rulebook says it observed nothing.
-	Conditions Conditions
+	HeldStatuses HeldStatuses
 
 	// Sheets reports each member's speed, actions and targeting
 	// (rpg-project#538). REQUIRED: a fight can form at first light and drive
@@ -150,7 +150,7 @@ type Actors struct {
 
 // Validate refuses a missing capability every encounter asks, in this order:
 // ErrNoInitiative, ErrNoParticipation, ErrNoSight, ErrNoEquipment,
-// ErrNoConditions, ErrNoSheets,
+// ErrNoHeldStatuses, ErrNoSheets,
 // ErrNoTurnDriver, ErrNoStriker, ErrNoMover, ErrNoAnnouncer. The sentinel is
 // returned bare; the door that called wraps it with its own name.
 //
@@ -167,8 +167,8 @@ func (c *Capabilities) Validate() error {
 		return ErrNoSight
 	case c.Equipment == nil:
 		return ErrNoEquipment
-	case c.Conditions == nil:
-		return ErrNoConditions
+	case c.HeldStatuses == nil:
+		return ErrNoHeldStatuses
 	case c.Sheets == nil:
 		return ErrNoSheets
 	case c.Driver == nil:
@@ -214,8 +214,8 @@ func RefusingActors() Actors {
 // and no turn to drive. This is the one place that knows which capabilities an
 // encounter requires, so a capability added to [Capabilities] is stood in here
 // and the host's call does not change. A host that hand-wrote its stand-ins
-// broke the moment [Conditions] was added: every launch failed with
-// ErrNoConditions.
+// broke the moment [HeldStatuses] was added: every launch failed with
+// ErrNoHeldStatuses.
 //
 // The value serves [NewEncounter] and [LoadEncounter] alike. Roller is left
 // nil, because a roll is not a thing a world nobody is in does; a host that
@@ -236,7 +236,7 @@ func RefusingActors() Actors {
 //     deciding a fight. With zero sight no fight can form here, so reaching
 //     it means a host changed the setup and tried to play a compiled world.
 //   - Sight: zero cells for every member; no sighting is written.
-//   - Equipment and Conditions: nil for every member — nothing to observe,
+//   - Equipment and HeldStatuses: nil for every member — nothing to observe,
 //     never empty hands or an empty set ([UnobservedEquipment]).
 //   - Sheets: an empty ask gets an empty answer; a non-empty ask REFUSES with
 //     ErrRefusingSheets, Participation's shape and for its reason. A speed or
@@ -263,7 +263,7 @@ func RefusingCapabilities() Capabilities {
 		Participation: nobodyDown{},
 		Sight:         zeroSight{},
 		Equipment:     UnobservedEquipment{},
-		Conditions:    UnobservedEquipment{},
+		HeldStatuses:  UnobservedEquipment{},
 		Sheets:        noSheets{},
 		Driver:        RefusingDriver{},
 		CheckResolver: RefusingCheckResolver{},

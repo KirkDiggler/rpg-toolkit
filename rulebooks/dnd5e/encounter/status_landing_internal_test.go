@@ -11,7 +11,6 @@ package encounter
 // `drunk` is OUR placeholder, not the operator's content.
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -189,7 +188,7 @@ func TestAStateThatGivesAStatusOnEnteringLandsNoSecondMoment(t *testing.T) {
 		"rowdy": {},
 	}
 	enc := stsHallGiving(t, states, map[string][]Consequence{"loud": {{ApplyStatus: &StatusGrant{
-		ID: "rowdy", Status: json.RawMessage(`{"name":"Rowdy (placeholder)"}`), To: WhoTheOneNamed}}}})
+		ID: "rowdy", To: WhoTheOneNamed}}}})
 	require.False(t, enc.HasDueStatuses(), "positive first: nothing is due before the verb")
 
 	out := land(t, enc, soGuard, StatusChange{ID: "drunk", Giver: "alice"})

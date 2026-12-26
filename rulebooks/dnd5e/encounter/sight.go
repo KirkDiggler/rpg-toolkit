@@ -117,6 +117,13 @@ import (
 // first time. See [Encounter.classify]: the spotted and drop arms were written
 // against asymmetric sight and had no reachable input while every observer saw
 // the same distance. They have one now, and classification did not move.
+//
+// # Places are asked beside it
+//
+// How a standing place ([SightArea]) bears on each member's sight is the
+// second half of this capability, [Veils]: an implementation that also
+// answers it is asked per place and per observer, in feet; one that does not
+// leaves every place veiling everyone entirely.
 type Sight interface {
 	// Sight reports how far each of the given members can see, in cells. Every
 	// member asked about must appear in the answer, and nobody else may.

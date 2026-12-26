@@ -42,9 +42,9 @@ func theHeldRowSaid(t *testing.T, row string) (readback.Statement, string) {
 func TestStatusUntilIsSaid(t *testing.T) {
 	given, folded := theHeldRowSaid(t,
 		"                apply_status: { status: held, to: party_in_sight, until: { rounds: 3 } }\n")
-	require.Contains(t, given.Sentence, "is given the status “Held” (`held`) until 3 rounds of world time have passed, "+
+	require.Contains(t, given.Sentence, "is given the status `held` until 3 rounds of world time have passed, "+
 		"or sooner if one of the status's own endings comes first. The rules apply it to them;")
-	require.Contains(t, folded, "gives the speaker's side in its sight the status “Held” for 3 rounds")
+	require.Contains(t, folded, "gives the speaker's side in its sight the status `held` for 3 rounds")
 }
 
 // One round is "1 round", never "1 rounds".
@@ -53,7 +53,7 @@ func TestStatusUntilOneRoundIsSaidInTheSingular(t *testing.T) {
 		"                apply_status: { status: held, to: party_in_sight, until: { rounds: 1 } }\n")
 	require.Contains(t, given.Sentence, "until 1 round of world time has passed, or sooner")
 	require.NotContains(t, given.Sentence, "until 1 rounds")
-	require.Contains(t, folded, "the status “Held” for 1 round")
+	require.Contains(t, folded, "the status `held` for 1 round")
 	t.Logf("%q", folded)
 	require.NotContains(t, folded, "for 1 rounds")
 }
@@ -61,8 +61,8 @@ func TestStatusUntilOneRoundIsSaidInTheSingular(t *testing.T) {
 // Without `until` the sentence is the one that has always been said.
 func TestStatusWithoutUntilIsSaidAsBefore(t *testing.T) {
 	given, folded := theHeldRowSaid(t, heldRow)
-	require.Contains(t, given.Sentence, "is given the status “Held” (`held`). The rules apply it to them;")
+	require.Contains(t, given.Sentence, "is given the status `held`. The rules apply it to them;")
 	require.NotContains(t, given.Sentence, "rounds of world time")
-	require.Contains(t, folded, "gives the speaker's side in its sight the status “Held”")
-	require.NotContains(t, folded, "the status “Held” for")
+	require.Contains(t, folded, "gives the speaker's side in its sight the status `held`")
+	require.NotContains(t, folded, "the status `held` for")
 }

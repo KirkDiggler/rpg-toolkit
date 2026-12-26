@@ -54,7 +54,7 @@ func floodMemoEncounter(t *testing.T, sighted bool, goblinAt spatial.Position, p
 		Capabilities: Capabilities{
 			Sight:         sight,
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

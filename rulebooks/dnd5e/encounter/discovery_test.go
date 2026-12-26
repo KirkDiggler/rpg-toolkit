@@ -23,10 +23,15 @@ type discoveryRoller struct {
 	err        error
 	nilVerdict bool
 	order      []discoveryConsult
+	// asked is every input the roller was handed, in order.
+	asked []encounter.ResolveCheckInput
+	// dimmed is what every verdict answers as [encounter.ResolveCheckOutput.Dimmed].
+	dimmed *encounter.Dimmed
 }
 
 func (r *discoveryRoller) ResolveCheck(in *encounter.ResolveCheckInput) (*encounter.ResolveCheckOutput, error) {
 	r.calls++
+	r.asked = append(r.asked, *in)
 	r.order = append(r.order, discoveryConsult{member: in.Member, dc: in.Approaches[0].DC})
 	if r.err != nil {
 		return nil, r.err
@@ -34,7 +39,7 @@ func (r *discoveryRoller) ResolveCheck(in *encounter.ResolveCheckInput) (*encoun
 	if r.nilVerdict {
 		return nil, nil
 	} // deliberate provider-contract violation
-	return &encounter.ResolveCheckOutput{Beaten: r.success, Applied: in.Approaches[0], Total: 1}, nil
+	return &encounter.ResolveCheckOutput{Beaten: r.success, Applied: in.Approaches[0], Total: 1, Dimmed: r.dimmed}, nil
 }
 
 func (r *discoveryRoller) ResolveDiscoveryCheck(in *encounter.ResolveCheckInput) (*encounter.ResolveCheckOutput, error) {
@@ -99,7 +104,7 @@ func (s *AutomaticDiscoverySuite) TestThreeHexRearmAndReload() {
 	s.step(enc, 1)
 	data := enc.ToData()
 	s.True(data.Discovery["alice"].Attempts["secret"].Armed)
-	loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: data, Capabilities: encounter.Capabilities{Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{}, Conditions: encounter.UnobservedEquipment{}, Sheets: zeroSheets{}, Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{}, CheckResolver: r, Witness: nobodyPerceives{}, Actors: encounter.Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}}}})
+	loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: data, Capabilities: encounter.Capabilities{Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{}, HeldStatuses: encounter.UnobservedEquipment{}, Sheets: zeroSheets{}, Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{}, CheckResolver: r, Witness: nobodyPerceives{}, Actors: encounter.Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}}}})
 	s.Require().NoError(err)
 	s.Equal(1, r.calls, "load does not roll")
 	s.step(loaded, 3)
@@ -143,4 +148,82 @@ func (s *AutomaticDiscoverySuite) TestSharingToggleDoesNotEraseOrBackfill() {
 	_, err = shared.RestoreDiscovery(&encounter.RestoreDiscoveryInput{Member: "alice", Private: true})
 	s.Require().NoError(err)
 	s.True(s.learned(shared, "bob"), "turning sharing off does not erase what was found")
+}
+
+// noticeWorld is the discovery fixture with the secret's concealment also
+// hiding the floor at columns 5 and 6 of row 0: the idol at column 4 and
+// those two cells are one concealment straddling three cells. An area named
+// "smoke" stands on the given cells.
+func (s *AutomaticDiscoverySuite) noticeWorld(roller *discoveryRoller, smoke ...spatial.Position) *encounter.Encounter {
+	in := discoveryFixture(roller)
+	in.Field.Concealments[0].Cells = []spatial.Position{{X: 5}, {X: 6}}
+	enc := s.create(in)
+	if len(smoke) > 0 {
+		s.Require().NoError(enc.AddSightArea(&encounter.SightAreaInput{
+			ID: "smoke", SourceKind: encounter.AreaSourcePlace, SourceID: "smoke", Cells: smoke,
+		}))
+	}
+	return enc
+}
+
+// TestDiscoveryHandsTheFindersNotice: the automatic check tells the resolver
+// that alice notices by her own roll, from one cell (five feet) off the
+// concealment's nearest part, and that it stands in no place.
+func (s *AutomaticDiscoverySuite) TestDiscoveryHandsTheFindersNotice() {
+	r := &discoveryRoller{}
+	enc := s.noticeWorld(r)
+	s.step(enc, 1)
+	s.step(enc, 2)
+	s.step(enc, 3)
+	s.Require().Len(r.asked, 1)
+	s.Equal(&encounter.NoticeContext{Observer: "alice", Feet: 5}, r.asked[0].Notice)
+}
+
+// TestAConcealmentStraddlingSmokeIsInIt: smoke on one of the concealment's
+// three cells — the far one, not the nearest — puts the whole concealment in
+// smoke: In is the union over its cells.
+func (s *AutomaticDiscoverySuite) TestAConcealmentStraddlingSmokeIsInIt() {
+	r := &discoveryRoller{}
+	enc := s.noticeWorld(r, spatial.Position{X: 6})
+	s.step(enc, 1)
+	s.step(enc, 2)
+	s.step(enc, 3)
+	s.Require().Len(r.asked, 1)
+	s.Equal(&encounter.NoticeContext{Observer: "alice", In: []string{"smoke"}, Feet: 5}, r.asked[0].Notice)
+}
+
+// TestSmokeBesideTheFinderIsNotTheConcealments: smoke where alice stands is
+// not where the concealment stands, so the check hands no place.
+func (s *AutomaticDiscoverySuite) TestSmokeBesideTheFinderIsNotTheConcealments() {
+	r := &discoveryRoller{}
+	enc := s.noticeWorld(r, spatial.Position{X: 3})
+	s.step(enc, 1)
+	s.step(enc, 2)
+	s.step(enc, 3)
+	s.Require().Len(r.asked, 1)
+	s.Equal(&encounter.NoticeContext{Observer: "alice", Feet: 5}, r.asked[0].Notice)
+}
+
+// TestAFailedFindSaysWhatDimmedIt: automatic discovery writes its beat for a
+// failed find too, so the resolver's Dimmed is carried there; a nil one
+// writes no key.
+func (s *AutomaticDiscoverySuite) TestAFailedFindSaysWhatDimmedIt() {
+	r := &discoveryRoller{dimmed: &encounter.Dimmed{Source: "smoke", Disadvantage: true}}
+	enc := s.noticeWorld(r, spatial.Position{X: 6})
+	s.step(enc, 1)
+	s.step(enc, 2)
+	s.step(enc, 3)
+	got := s.results(enc, "alice")
+	s.Require().Len(got, 1)
+	s.Equal(false, got[0]["beaten"], "a failed find")
+	s.Equal(map[string]any{"source": "smoke", "disadvantage": true}, got[0]["dimmed"])
+
+	plain := &discoveryRoller{}
+	enc = s.noticeWorld(plain)
+	s.step(enc, 1)
+	s.step(enc, 2)
+	s.step(enc, 3)
+	got = s.results(enc, "alice")
+	s.Require().Len(got, 1)
+	s.NotContains(got[0], "dimmed")
 }

@@ -47,7 +47,7 @@ func (s *MonsterTurnTestSuite) blindGoblin(testimony encounter.SightTestimony, d
 		Capabilities: encounter.Capabilities{
 			Sight:         blindSight{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        adjacentSkeletonSheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -250,7 +250,7 @@ func (s *MonsterTurnTestSuite) TestALostMemoryIsNeverCurrent() {
 	s.Require().True(edited)
 
 	_, err = encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: data, Capabilities: encounter.Capabilities{
-		Sight: blindSight{}, Equipment: encounter.UnobservedEquipment{}, Conditions: encounter.UnobservedEquipment{},
+		Sight: blindSight{}, Equipment: encounter.UnobservedEquipment{}, HeldStatuses: encounter.UnobservedEquipment{},
 		Sheets: adjacentSkeletonSheets, Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{},
 		Actors: encounter.Actors{Striker: &scriptedStriker{kind: encounter.OutcomeMissed}, Mover: quietMover{}, Announcer: quietAnnouncer{}},
 	}})
@@ -278,7 +278,7 @@ func (s *MonsterTurnTestSuite) TestALostTrailStopsAtAWallItCouldWalkRound() {
 		},
 		Endings: []encounter.EndingInput{{Key: "called", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{
-			Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{}, Conditions: encounter.UnobservedEquipment{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{}, HeldStatuses: encounter.UnobservedEquipment{},
 			Sheets: adjacentSkeletonSheets, Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{},
 			Actors: encounter.Actors{Striker: &scriptedStriker{kind: encounter.OutcomeMissed}, Mover: quietMover{}, Announcer: quietAnnouncer{}},
 		},
@@ -293,7 +293,7 @@ func (s *MonsterTurnTestSuite) TestALostTrailStopsAtAWallItCouldWalkRound() {
 	editGoblinHolding(s.T(), data, alice, payload)
 	driver := &scriptedDriver{}
 	loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: data, Capabilities: encounter.Capabilities{
-		Sight: blindSight{}, Equipment: encounter.UnobservedEquipment{}, Conditions: encounter.UnobservedEquipment{},
+		Sight: blindSight{}, Equipment: encounter.UnobservedEquipment{}, HeldStatuses: encounter.UnobservedEquipment{},
 		Sheets: adjacentSkeletonSheets, Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: driver,
 		Actors: encounter.Actors{Striker: &scriptedStriker{kind: encounter.OutcomeMissed}, Mover: quietMover{}, Announcer: quietAnnouncer{}},
 	}})
@@ -370,7 +370,7 @@ func (s *MonsterTurnTestSuite) TestASearchRowSurvivesTheBlob() {
 		},
 		Endings: []encounter.EndingInput{{Key: "called", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{
-			Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{}, Conditions: encounter.UnobservedEquipment{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{}, HeldStatuses: encounter.UnobservedEquipment{},
 			Sheets: adjacentSkeletonSheets, Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{},
 			Actors: encounter.Actors{Striker: &scriptedStriker{kind: encounter.OutcomeMissed}, Mover: quietMover{}, Announcer: quietAnnouncer{}},
 		},

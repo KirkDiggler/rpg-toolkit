@@ -66,7 +66,7 @@ func (s *StructuralWallSuite) TestWallSectionsPersistProjectAndStayDetached() {
 	s.Require().NoError(json.Unmarshal(raw, &site))
 	loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{
 		Data: enc.ToData(), Site: &site, Sites: encounter.NewMemorySites(nil),
-		Capabilities: encounter.Capabilities{Sheets: zeroSheets{}, Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{}, Conditions: encounter.UnobservedEquipment{}, Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{}, CheckResolver: findsNothing{}, Witness: nobodyPerceives{}, Actors: encounter.Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}}},
+		Capabilities: encounter.Capabilities{Sheets: zeroSheets{}, Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{}, HeldStatuses: encounter.UnobservedEquipment{}, Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{}, CheckResolver: findsNothing{}, Witness: nobodyPerceives{}, Actors: encounter.Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}}},
 	})
 	s.Require().NoError(err)
 	after, err := loaded.AtlasFor("walker")

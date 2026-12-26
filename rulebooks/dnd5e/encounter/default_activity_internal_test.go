@@ -101,7 +101,7 @@ func (s *DefaultActivitySuite) TestReserveJoinAndLoadValidateDefaultActivity() {
 
 func (s *DefaultActivitySuite) TestStrictDefaultActivityPayload() {
 	for _, state := range []LocationState{LocationKnown, LocationLost} {
-		payload, err := EncodeSightTestimony(SightTestimony{State: state, Position: spatial.Position{X: 1, Y: 2}, DefaultActivityRef: activityThoughtful, Conditions: &ConditionSet{}})
+		payload, err := EncodeSightTestimony(SightTestimony{State: state, Position: spatial.Position{X: 1, Y: 2}, DefaultActivityRef: activityThoughtful, Statuses: &StatusSet{}})
 		s.Require().NoError(err)
 		decoded, ok := DecodeSightTestimony(payload)
 		s.Require().True(ok)
@@ -110,7 +110,7 @@ func (s *DefaultActivitySuite) TestStrictDefaultActivityPayload() {
 		s.Require().NoError(err)
 		delivered, ok := DecodeSightTestimony(public)
 		s.Require().True(ok)
-		s.Nil(delivered.Conditions)
+		s.Nil(delivered.Statuses)
 		s.Equal(activityThoughtful, delivered.DefaultActivityRef)
 	}
 	for _, payload := range []string{`{"state":"known","x":1,"y":2}`, `{"state":"unknown"}`} {

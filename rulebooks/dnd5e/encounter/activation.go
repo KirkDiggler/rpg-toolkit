@@ -30,11 +30,11 @@ const (
 	// rulebook, without implying healing or a rolled death save.
 	ResultStabilized ActivationResultKind = "stabilized"
 
-	// ResultConditionApplied records a condition added to a member.
-	ResultConditionApplied ActivationResultKind = "condition-applied"
+	// ResultStatusGiven records a status given to a member.
+	ResultStatusGiven ActivationResultKind = "status-given"
 
-	// ResultConditionRemoved records a condition removed from a member.
-	ResultConditionRemoved ActivationResultKind = "condition-removed"
+	// ResultStatusEnded records a status ended on a member.
+	ResultStatusEnded ActivationResultKind = "status-ended"
 
 	// ResultCapacityGranted records rulebook-authored capacity granted to a
 	// member, such as additional movement.
@@ -71,26 +71,31 @@ const (
 	ResultMoved ActivationResultKind = "moved"
 )
 
-// ConditionKey identifies one condition independent of who holds it: its
-// canonical condition ref and its source qualifier. SourceID is exact identity:
-// empty names only an unqualified condition and is never a wildcard.
+// StatusKey identifies one held status independent of who holds it: the
+// status's canonical ref and the link it is held under.
 //
-// It is the one spelling of that pair in this module. [ConditionAddress] embeds
-// it to name a condition on a member, and [ConditionSet] lists it for what a
+// Link is the record this copy of the status is held under — a status's
+// link, as the rulebook writes it (`cast:<act>/application/0`, a caster's
+// `<caster>/concentration`, an area's told digest). It names no entity: who
+// gave the status travels as a result's Giver. It is exact identity: empty
+// names only a status held under no link and is never a wildcard.
+//
+// It is the one spelling of that pair in this module. [StatusAddress] embeds
+// it to name a status on a member, and a [SeenStatus] carries it for what a
 // sighted member was seen holding. Bare strings: this module learns no
-// condition ref (law C1).
-type ConditionKey struct {
-	ConditionRef string `json:"condition_ref"`
-	SourceID     string `json:"source_id"`
+// status ref and reads no link (law C1).
+type StatusKey struct {
+	StatusRef string `json:"status_ref"`
+	Link      string `json:"link"`
 }
 
-// ConditionAddress is the exact neutral identity of one condition on one
-// member: the member plus the [ConditionKey]. The key's fields are promoted,
-// so address.ConditionRef and address.SourceID read as before, and the JSON
-// shape is unchanged (member_id, condition_ref, source_id).
-type ConditionAddress struct {
+// StatusAddress is the exact neutral identity of one status on one member:
+// the member plus the [StatusKey]. The key's fields are promoted, so
+// address.StatusRef and address.Link read directly, and the JSON is
+// member_id, status_ref, link.
+type StatusAddress struct {
 	MemberID MemberID `json:"member_id"`
-	ConditionKey
+	StatusKey
 }
 
 // StabilizationDetail carries the authoritative life-state transition, unchanged
@@ -114,21 +119,23 @@ type StabilizationDetail struct {
 // primitives this composition can persist without importing the root D&D event
 // types that own the rule meaning.
 //
-// Every kind names a recipient: condition kinds require Address while the
+// Every kind names a recipient: status kinds require Address while the
 // others require Target. Damage also requires DamageType, which every other
 // kind refuses. Healing and damage also require Ref and Name,
 // carry the amount/requested/HP facts, and require a non-nil
 // [RollCalculation] whose Total equals Requested — the roll trace IS the
-// roll record, so one without it is not writable. Condition-applied requires
-// Address and Name. Condition-removed requires Address, Name, and Reason.
+// roll record, so one without it is not writable. Status-given requires
+// Address and Name. Status-ended requires Address, Name, and Reason.
 // Capacity-granted
 // requires Description. Moved requires Target, Ref and Name, and carries the
 // distance and the blocker. Fields outside a kind's shape — including a
 // calculation on any non-healing/non-damage kind — are refused rather than silently
 // discarded.
 // Stabilized requires Target, Ref, Name and Stabilization; it refuses roll,
-// healing, condition and movement fields. Every other kind refuses Stabilization.
-// Detail is optional on condition-applied and refused on every other kind.
+// healing, status and movement fields. Every other kind refuses Stabilization.
+// Detail is optional on status-given and refused on every other kind.
+// Giver and Given are optional on status-given and status-ended
+// and refused on every other kind.
 //
 // Numeric values are rulebook facts. Encounter validates the calculation's
 // internal arithmetic and its pairing with Requested, and never checks or
@@ -137,10 +144,10 @@ type StabilizationDetail struct {
 type ActivationResult struct {
 	Kind ActivationResultKind
 
-	// Target is the recipient for non-condition results. Condition results use
-	// Address so member, condition ref, and exact source identity cannot drift.
+	// Target is the recipient for non-status results. Status results use
+	// Address so member, status ref, and exact link cannot drift.
 	Target  MemberID
-	Address *ConditionAddress
+	Address *StatusAddress
 	Ref     string
 	Name    string
 
@@ -170,10 +177,28 @@ type ActivationResult struct {
 	// spell that deals two types deals them as two results.
 	DamageType string
 
-	// Detail is the condition instance's own detail. Optional on
-	// ResultConditionApplied, forbidden on every other kind. It is free text
+	// Detail is the status instance's own detail. Optional on
+	// ResultStatusGiven, forbidden on every other kind. It is free text
 	// the rulebook wrote, carried unread; empty writes no key.
 	Detail string
+
+	// Giver is who gave the status a status result names, beside its
+	// Address: the address's source is the record a telling names (a
+	// status's link, "cast:<act>/application/0"), so who did it travels on
+	// its own and no reader parses a link. Optional on
+	// ResultStatusGiven and ResultStatusEnded, forbidden on every
+	// other kind; carried unread, and empty writes no key.
+	Giver string
+
+	// Given is what the status a status result names was given with,
+	// as a sighting row carries it ([SeenStatus.Given]): beside the
+	// address, not in it, for the reason given there. It tells apart two
+	// copies one member holds at one address (the animated armor's poison
+	// and psychic immunity, no source; one link giving one status twice), so
+	// a removal says which copy ended. Optional on ResultStatusGiven and
+	// ResultStatusEnded, forbidden on every other kind; opaque here, and
+	// empty writes no key.
+	Given string
 
 	Description string
 	Reason      string
@@ -281,22 +306,26 @@ type damageAppliedPayload struct {
 	DamageType  string               `json:"damage_type"`
 }
 
-type conditionAppliedPayload struct {
-	Kind     ActivationResultKind `json:"kind"`
-	Target   MemberID             `json:"target"`
-	Ref      string               `json:"ref"`
-	Name     string               `json:"name"`
-	SourceID string               `json:"source_id,omitempty"`
-	Detail   string               `json:"detail,omitempty"`
+type statusGivenPayload struct {
+	Kind   ActivationResultKind `json:"kind"`
+	Target MemberID             `json:"target"`
+	Ref    string               `json:"ref"`
+	Name   string               `json:"name"`
+	Link   string               `json:"link,omitempty"`
+	Detail string               `json:"detail,omitempty"`
+	Giver  string               `json:"giver,omitempty"`
+	Given  string               `json:"given,omitempty"`
 }
 
-type conditionRemovedPayload struct {
-	Kind     ActivationResultKind `json:"kind"`
-	Target   MemberID             `json:"target"`
-	Ref      string               `json:"ref"`
-	Name     string               `json:"name"`
-	SourceID string               `json:"source_id,omitempty"`
-	Reason   string               `json:"reason"`
+type statusEndedPayload struct {
+	Kind   ActivationResultKind `json:"kind"`
+	Target MemberID             `json:"target"`
+	Ref    string               `json:"ref"`
+	Name   string               `json:"name"`
+	Link   string               `json:"link,omitempty"`
+	Reason string               `json:"reason"`
+	Giver  string               `json:"giver,omitempty"`
+	Given  string               `json:"given,omitempty"`
 }
 
 type movedPayload struct {
@@ -401,13 +430,43 @@ func (e *Encounter) prepareActivation(in *RecordActivationInput) ([]preparedActi
 	if in.Target != "" {
 		activationSubjects = append(activationSubjects, in.Target)
 	}
-	prepared := make([]preparedActivationBeat, 0, len(in.Results)+2)
+	follow, err := e.prepareActivationFollowUps("record activation", activationFollowUps{
+		Actor: in.Actor, Ability: in.Ability, Results: in.Results, Save: in.Save,
+		ConcentrationChecks: in.ConcentrationChecks, ConcentrationBreaks: in.ConcentrationBreaks,
+	})
+	if err != nil {
+		return nil, err
+	}
+	prepared := make([]preparedActivationBeat, 0, len(follow)+1)
 	prepared = append(prepared, preparedActivationBeat{
 		payload:  activationBytes,
 		subjects: activationSubjects,
 	})
+	return append(prepared, follow...), nil
+}
+
+// activationFollowUps is what an activation tells behind its activated
+// beat: the actor and ability they belong to, the save, the results, and
+// the concentration checks and breaks.
+type activationFollowUps struct {
+	Actor               MemberID
+	Ability             ActivationIdentity
+	Results             []ActivationResult
+	Save                *CastSave
+	ConcentrationChecks []ConcentrationCheck
+	ConcentrationBreaks []ConcentrationBreak
+}
+
+// prepareActivationFollowUps validates and marshals in's beats, in the
+// order an activation tells them behind its activated beat: the save beat,
+// one activation-result beat per result, the concentration checks, then the
+// breaks. It is shared by [Encounter.RecordActivation] and
+// [Encounter.TellActivationResults], so the same results land as the same
+// beats either way. verb names the caller in every refusal.
+func (e *Encounter) prepareActivationFollowUps(verb string, in activationFollowUps) ([]preparedActivationBeat, error) {
+	prepared := make([]preparedActivationBeat, 0, len(in.Results)+1)
 	if in.Save != nil {
-		savedBytes, subjects, saveErr := e.prepareSaveBeat("record activation", in.Actor, in.Save, spellIdentityPayload{Ref: in.Ability.Ref, Name: in.Ability.Name})
+		savedBytes, subjects, saveErr := e.prepareSaveBeat(verb, in.Actor, in.Save, spellIdentityPayload{Ref: in.Ability.Ref, Name: in.Ability.Name})
 		if saveErr != nil {
 			return nil, saveErr
 		}
@@ -415,7 +474,7 @@ func (e *Encounter) prepareActivation(in *RecordActivationInput) ([]preparedActi
 	}
 
 	for i, result := range in.Results {
-		resultPayload, validationErr := e.prepareActivationResult("record activation", i, result)
+		resultPayload, validationErr := e.prepareActivationResult(verb, i, result)
 		if validationErr != nil {
 			return nil, validationErr
 		}
@@ -425,7 +484,7 @@ func (e *Encounter) prepareActivation(in *RecordActivationInput) ([]preparedActi
 			Result: resultPayload,
 		})
 		if marshalErr != nil {
-			return nil, fmt.Errorf("record activation: result %d payload: %w", i, marshalErr)
+			return nil, fmt.Errorf("%s: result %d payload: %w", verb, i, marshalErr)
 		}
 		prepared = append(prepared, preparedActivationBeat{
 			payload:  resultBytes,
@@ -433,11 +492,11 @@ func (e *Encounter) prepareActivation(in *RecordActivationInput) ([]preparedActi
 		})
 	}
 
-	checks, err := e.prepareConcentrationChecks("record activation", in.Actor, in.ConcentrationChecks)
+	checks, err := e.prepareConcentrationChecks(verb, in.Actor, in.ConcentrationChecks)
 	if err != nil {
 		return nil, err
 	}
-	breaks, err := e.prepareConcentrationBreaks("record activation", in.Actor, in.ConcentrationBreaks)
+	breaks, err := e.prepareConcentrationBreaks(verb, in.Actor, in.ConcentrationBreaks)
 	if err != nil {
 		return nil, err
 	}
@@ -445,6 +504,89 @@ func (e *Encounter) prepareActivation(in *RecordActivationInput) ([]preparedActi
 	prepared = append(prepared, breaks...)
 
 	return prepared, nil
+}
+
+// TellActivationResultsInput is what an activation told in an earlier call
+// goes on to do in this one: the actor and ability it belongs to, and the
+// save, results and concentration it brings, with
+// [RecordActivationInput]'s meaning for each.
+type TellActivationResultsInput struct {
+	// Actor is the earlier activation's actor. Must be a current member.
+	Actor MemberID
+	// Ability is the earlier activation's ability; its Ref and Name are
+	// required, and the save beat names it as the activation's does.
+	Ability             ActivationIdentity
+	Results             []ActivationResult
+	Save                *CastSave
+	ConcentrationChecks []ConcentrationCheck
+	ConcentrationBreaks []ConcentrationBreak
+}
+
+// TellActivationResultsOutput reports where every beat landed, in append
+// order, and any intel changes produced while noticing their consequences.
+type TellActivationResultsOutput struct {
+	Seqs        []uint64
+	IntelDeltas map[MemberID]*IntelDelta
+}
+
+// TellActivationResults tells an activation's results with no activated
+// beat: the beats [Encounter.RecordActivation] appends behind its activated
+// beat (the save, one activation-result beat per result, the concentration
+// checks, then the breaks), the same beats with the same payloads and the
+// same audience, so a client groups them under the activation told before.
+//
+// A host uses it when results land in a later call than the activation
+// they belong to: an activation taken and told in a call that then paused
+// (a reaction's save waiting on the saver's own offer), whose save and
+// damage land at the resume. Recording them with RecordActivation would
+// tell the activation twice. It is not for an activation whose results
+// land in the call it is taken in.
+//
+// Like [Encounter.TellConcentration], it shares the train's append-and-
+// consult body with no unit beat: the world notices what it told once,
+// and no world-action price is charged, since the activation's own call
+// paid it.
+//
+// Errors: [ErrNilInput]; [ErrClosed]; [ErrNoMember] or [ErrNotMember] for
+// the actor; [ErrInvalidData] for an ability with no ref or name, or
+// nothing to tell; whatever the shared preparation refuses, under the verb
+// name "tell activation results". Every refusal runs before anything is
+// appended.
+func (e *Encounter) TellActivationResults(in *TellActivationResultsInput) (*TellActivationResultsOutput, error) {
+	const verb = "tell activation results"
+	if in == nil {
+		return nil, fmt.Errorf("%s: %w", verb, ErrNilInput)
+	}
+	if e.outcome != nil {
+		return nil, fmt.Errorf("%s: %w", verb, ErrClosed)
+	}
+	if in.Actor == "" {
+		return nil, fmt.Errorf("%s: actor: %w", verb, ErrNoMember)
+	}
+	if _, ok := e.members[in.Actor]; !ok {
+		return nil, fmt.Errorf("%s: actor %q: %w", verb, in.Actor, ErrNotMember)
+	}
+	if in.Ability.Ref == "" {
+		return nil, fmt.Errorf("%s: ability ref: %w", verb, ErrInvalidData)
+	}
+	if in.Ability.Name == "" {
+		return nil, fmt.Errorf("%s: ability name: %w", verb, ErrInvalidData)
+	}
+	if in.Save == nil && len(in.Results) == 0 && len(in.ConcentrationChecks) == 0 && len(in.ConcentrationBreaks) == 0 {
+		return nil, fmt.Errorf("%s: nothing to tell: %w", verb, ErrInvalidData)
+	}
+	beats, err := e.prepareActivationFollowUps(verb, activationFollowUps{
+		Actor: in.Actor, Ability: in.Ability, Results: in.Results, Save: in.Save,
+		ConcentrationChecks: in.ConcentrationChecks, ConcentrationBreaks: in.ConcentrationBreaks,
+	})
+	if err != nil {
+		return nil, err
+	}
+	landed, intelDeltas, err := e.appendTrainAndNotice(verb, []preparedUnit{{beats: beats}})
+	if err != nil {
+		return nil, err
+	}
+	return &TellActivationResultsOutput{Seqs: landed[0].FollowUpSeqs, IntelDeltas: intelDeltas}, nil
 }
 
 // prepareActivationResult validates one result and returns the payload shape
@@ -456,7 +598,7 @@ func (e *Encounter) prepareActivationResult(
 ) (interface{}, error) {
 	switch result.Kind {
 	case ResultHealingApplied, ResultDamageApplied, ResultStabilized,
-		ResultConditionApplied, ResultConditionRemoved, ResultCapacityGranted, ResultMoved:
+		ResultStatusGiven, ResultStatusEnded, ResultCapacityGranted, ResultMoved:
 	default:
 		return nil, fmt.Errorf("%s: result %d kind %q: %w", verb, index, result.Kind, ErrInvalidData)
 	}
@@ -477,11 +619,17 @@ func (e *Encounter) prepareActivationResult(
 	if result.Kind != ResultStabilized && result.Stabilization != nil {
 		return nil, forbiddenActivationResultField(verb, index, result.Kind, "stabilization")
 	}
-	if result.Kind != ResultConditionApplied && result.Detail != "" {
+	if result.Kind != ResultStatusGiven && result.Detail != "" {
 		return nil, forbiddenActivationResultField(verb, index, result.Kind, "detail")
 	}
-	if result.Kind != ResultConditionApplied && result.Kind != ResultConditionRemoved && result.Address != nil {
-		return nil, forbiddenActivationResultField(verb, index, result.Kind, "condition address")
+	if result.Kind != ResultStatusGiven && result.Kind != ResultStatusEnded && result.Address != nil {
+		return nil, forbiddenActivationResultField(verb, index, result.Kind, "status address")
+	}
+	if result.Kind != ResultStatusGiven && result.Kind != ResultStatusEnded && result.Giver != "" {
+		return nil, forbiddenActivationResultField(verb, index, result.Kind, "giver")
+	}
+	if result.Kind != ResultStatusGiven && result.Kind != ResultStatusEnded && result.Given != "" {
+		return nil, forbiddenActivationResultField(verb, index, result.Kind, "given")
 	}
 	// THE SAME GUARD POINTED THE OTHER WAY, and it is the half that is easy to
 	// forget. Every kind but Moved refuses the move facts, stated once here so
@@ -569,8 +717,8 @@ func (e *Encounter) prepareActivationResult(
 			Ref:         result.Ref, Name: result.Name,
 		}, nil
 
-	case ResultConditionApplied:
-		if err := validateConditionResult(verb, index, result); err != nil {
+	case ResultStatusGiven:
+		if err := validateStatusResult(verb, index, result); err != nil {
 			return nil, err
 		}
 		if field := rollFactsActivationResultField(result); field != "" {
@@ -582,14 +730,14 @@ func (e *Encounter) prepareActivationResult(
 		if result.Reason != "" {
 			return nil, forbiddenActivationResultField(verb, index, result.Kind, "reason")
 		}
-		return conditionAppliedPayload{
+		return statusGivenPayload{
 			Kind: result.Kind, Target: result.Address.MemberID,
-			Ref: result.Address.ConditionRef, Name: result.Name, SourceID: result.Address.SourceID,
-			Detail: result.Detail,
+			Ref: result.Address.StatusRef, Name: result.Name, Link: result.Address.Link,
+			Detail: result.Detail, Giver: result.Giver, Given: result.Given,
 		}, nil
 
-	case ResultConditionRemoved:
-		if err := validateConditionResult(verb, index, result); err != nil {
+	case ResultStatusEnded:
+		if err := validateStatusResult(verb, index, result); err != nil {
 			return nil, err
 		}
 		if result.Reason == "" {
@@ -601,10 +749,11 @@ func (e *Encounter) prepareActivationResult(
 		if result.Description != "" {
 			return nil, forbiddenActivationResultField(verb, index, result.Kind, "description")
 		}
-		return conditionRemovedPayload{
+		return statusEndedPayload{
 			Kind: result.Kind, Target: result.Address.MemberID,
-			Ref: result.Address.ConditionRef, Name: result.Name,
-			SourceID: result.Address.SourceID, Reason: result.Reason,
+			Ref: result.Address.StatusRef, Name: result.Name,
+			Link: result.Address.Link, Reason: result.Reason,
+			Giver: result.Giver, Given: result.Given,
 		}, nil
 
 	case ResultMoved:
@@ -657,7 +806,7 @@ func activationResultTarget(result ActivationResult) MemberID {
 	return result.Target
 }
 
-func validateConditionResult(verb string, index int, result ActivationResult) error {
+func validateStatusResult(verb string, index int, result ActivationResult) error {
 	if result.Address == nil {
 		return fmt.Errorf("%s: result %d %s address: %w", verb, index, result.Kind, ErrInvalidData)
 	}
@@ -667,12 +816,12 @@ func validateConditionResult(verb string, index int, result ActivationResult) er
 	if result.Ref != "" {
 		return forbiddenActivationResultField(verb, index, result.Kind, "ref outside address")
 	}
-	if result.Address.ConditionRef == "" {
-		return fmt.Errorf("%s: result %d %s condition ref: %w", verb, index, result.Kind, ErrInvalidData)
+	if result.Address.StatusRef == "" {
+		return fmt.Errorf("%s: result %d %s status ref: %w", verb, index, result.Kind, ErrInvalidData)
 	}
-	if _, err := core.ParseString(result.Address.ConditionRef); err != nil {
-		return fmt.Errorf("%s: result %d %s condition ref %q: %v: %w",
-			verb, index, result.Kind, result.Address.ConditionRef, err, ErrInvalidData)
+	if _, err := core.ParseString(result.Address.StatusRef); err != nil {
+		return fmt.Errorf("%s: result %d %s status ref %q: %v: %w",
+			verb, index, result.Kind, result.Address.StatusRef, err, ErrInvalidData)
 	}
 	if result.Name == "" {
 		return fmt.Errorf("%s: result %d %s name: %w", verb, index, result.Kind, ErrInvalidData)

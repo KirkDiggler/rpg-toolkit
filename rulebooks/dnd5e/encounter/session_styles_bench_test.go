@@ -24,7 +24,7 @@ import (
 
 func simCaps() encounter.Capabilities {
 	return encounter.Capabilities{
-		Sight: &sightList{fallback: 24}, Equipment: encounter.UnobservedEquipment{}, Conditions: encounter.UnobservedEquipment{},
+		Sight: &sightList{fallback: 24}, Equipment: encounter.UnobservedEquipment{}, HeldStatuses: encounter.UnobservedEquipment{},
 		Sheets: walksThirty{}, Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: encounter.BehaviorDriver{},
 		Roller: rollsLowest{}, CheckResolver: findsNothing{}, Witness: nobodyPerceives{},
 		Actors: encounter.Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}},

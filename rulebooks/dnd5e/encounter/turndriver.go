@@ -162,7 +162,7 @@ type MonsterView struct {
 	// (rule A1), and nothing on this slice reaches it.
 	//
 	// STORED FORM, NOT DELIVERED FORM: a sight payload here carries the
-	// conditions the creature saw ([SightTestimony.Conditions]), which this
+	// statuses the creature saw ([SightTestimony.Statuses]), which this
 	// module strips from every payload it hands a host to relay. These are
 	// for the mind; a host must never forward them to a client.
 	Holdings []perception.Holding
@@ -221,7 +221,7 @@ type MonsterView struct {
 	// why, and its turn ends (rpg-project#990).
 	CannotMove []string
 
-	// Statuses is what a `status` word reads of the member: the sheet's [SheetFacts.Statuses] and its [SheetFacts.HeldConditions] (rpg-project#1654), asked when the view is
+	// Statuses is what a `status` word reads of the member: the sheet's [SheetFacts.Statuses] and its [SheetFacts.HeldStatuses] (rpg-project#1654), asked when the view is
 	// built: the site statuses this member itself holds, empty when none. A
 	// table's `status` condition reads it through [Facts.Statuses].
 	Statuses []string
@@ -845,6 +845,11 @@ func (RefusingMover) Move(context.Context, *Encounter, MoveStep) error {
 // If I am last in initiative I keep rage until the end of my next turn. what
 // would need round end?" Nothing did. The day something does, the kind arrives
 // with its publisher and its first subscriber together.
+//
+// The WORLD's round is another matter, and it did arrive that way: a place
+// that burns burns once each round of world time, so [WorldRoundPassed] is
+// told with the host's burning place as its first subscriber. It is not a
+// fight round's start or end.
 type BoundaryKind string
 
 const (
@@ -878,8 +883,25 @@ const (
 	// rounds. It names one holder, one application and one count.
 	//
 	// THIS IS NOT A ROUND BOUNDARY. Its Round is 0, because a world round
-	// is not a fight round.
+	// is not a fight round. A timer that came due on a world round carries
+	// that round as WorldRound and arrives just before that round's
+	// [WorldRoundPassed]; one [Encounter.ScaleStatusLapse] ended at once
+	// carries none. A count held by an authored place names the place in
+	// Place and has no Subject.
 	StatusLapsed BoundaryKind = "status_lapsed"
+
+	// WorldRoundPassed marks one round of world time passing: the world
+	// clock's high-water reaching WorldRound. ONE PER ROUND RAISED, in order,
+	// whatever raised it: a walk pacing, a fight round wrapping, a member
+	// passing rounds, a rest's jump. Each round's timers that came due
+	// ([StatusLapsed]) come just before it, so a host reads a round as "what
+	// lapsed, then the round" and anything armed during the round is due a
+	// later one. Every round raised in one verb step is in one Announce call,
+	// even a long rest's, and the round is told when nothing is due.
+	//
+	// ABOUT NOBODY: its Subject is empty. It is not a fight round either:
+	// its Round is 0.
+	WorldRoundPassed BoundaryKind = "world_round_passed"
 
 	// MemberRelocated marks Subject having been set down somewhere else
 	// (rpg-project#1336), so the host can end what ends when its holder is
@@ -908,13 +930,17 @@ type Boundary struct {
 	// Kind is which boundary was crossed.
 	Kind BoundaryKind
 
-	// Subject is who it is about. Never empty: every kind is about somebody,
-	// including [CombatEnded] — a fight ends for each of its members, and the
-	// only subscriber that exists asks whether an ending is its own.
+	// Subject is who it is about. Empty only for [WorldRoundPassed], which
+	// is about nobody, and for a [StatusLapsed] whose count a place holds
+	// (Place). Every other kind is about somebody, [CombatEnded] included —
+	// a fight ends for each of its members, and the only subscriber that
+	// exists asks whether an ending is its own.
 	Subject MemberID
 
 	// Round is which round of the fight the boundary belongs to — for
-	// [CombatEnded], the round it ended on.
+	// [CombatEnded], the round it ended on; for a [StatusLapsed] whose holder
+	// is in a fight, the fight's round its count came due on (its count runs
+	// on that fight's rounds, status_lapse.go).
 	//
 	// A COORDINATE, and one that does not survive its fight: play/clock's
 	// Turn.Dissolve sets the round back to zero, because round numbers are
@@ -933,6 +959,15 @@ type Boundary struct {
 	// Cause is the host's optional explanation, set only on a [StatusLapsed]
 	// announced immediately by [Encounter.ScaleStatusLapse].
 	Cause string
+	// WorldRound is the world round a [WorldRoundPassed] marks, and the round
+	// a [StatusLapsed] on the world clock came due on. Zero for every other
+	// kind, for a lapse whose holder's count ran on a fight's rounds (Round
+	// says when), and for a lapse [Encounter.ScaleStatusLapse] announced at
+	// once.
+	WorldRound uint64
+	// Place is the authored place ([PlaceInput]) holding the count a
+	// [StatusLapsed] is about, when a place holds it; empty otherwise.
+	Place string
 }
 
 // Announcer publishes the composition's temporal boundaries as they happen.
@@ -940,7 +975,7 @@ type Boundary struct {
 // SUPPLIED, NEVER DEFAULTED (rpg-toolkit#1033), like every other
 // rulebook-facing capability on this module and for the same reason: this
 // module's go.mod cannot import the rulebook (C1), so it cannot know what a
-// turn boundary MEANS to a condition. What it can do is notice the boundary —
+// turn boundary MEANS to a status. What it can do is notice the boundary —
 // which is its job, since "the composition is the first layer allowed to have
 // an opinion about the game" — and hand it to something that can.
 //
@@ -962,7 +997,7 @@ type Boundary struct {
 //
 // # Required, never defaulted
 //
-// A nil Announcer is not "boundaries are switched off". It is "every condition
+// A nil Announcer is not "boundaries are switched off". It is "every status
 // scoped to a turn silently never expires" — which is the bug this capability
 // was introduced to fix, and it went unnoticed for months precisely because
 // nothing said anything. Refused at the door, exactly as [Driver],
@@ -975,6 +1010,14 @@ type Announcer interface {
 	// whole verb, exactly as [Driver.Act] and [Striker.Strike] errors
 	// do. Nothing is persisted until the caller's own commit, so a failure
 	// costs the retry and nothing else.
+	//
+	// EXCEPT [ErrAnnouncePaused]: a hearing of crossed stopped to ask
+	// somebody, and the Announcer holds that window and every crossing of
+	// crossed after it. The encounter keeps a [PauseBoundary], the verb
+	// succeeds with nothing after the crossing done, and every later
+	// announcement waits on the pause. Once the window is answered (the
+	// Announcer's held crossings heard), [Encounter.Resume] goes on: the
+	// later announcements come here then, in order, never crossed again.
 	Announce(ctx context.Context, enc *Encounter, crossed []Boundary) error
 }
 
@@ -1035,9 +1078,9 @@ type Striker interface {
 // action in answering. It cannot import the rulebook (C1), so what
 // "Disengaging" means — that a walk provokes no opportunity attack — is the
 // implementation's to apply. A dnd5e host applies the existing Disengaging
-// condition to the member, the same one a player's Disengage applies; the
+// status to the member, the same one a player's Disengage applies; the
 // walk that follows is then announced to the [Mover] exactly as before and the
-// rules that react to it see the condition. Nothing here changes provocation.
+// rules that react to it see the status. Nothing here changes provocation.
 //
 // THE IMPLEMENTATION RECORDS NOTHING. The composition tells the story itself,
 // after a successful ask and before the walk: ONE [BeatActivated] beat whose

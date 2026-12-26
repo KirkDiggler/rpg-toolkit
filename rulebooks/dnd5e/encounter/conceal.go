@@ -109,6 +109,51 @@ type ResolveCheckInput struct {
 	// [CheckApproach]'s contract. The resolver applies the member's best
 	// listed one.
 	Approaches []CheckApproach
+
+	// Notice is the sight around an automatic noticing — who notices, from
+	// how far, and in which runtime places the noticed thing stands — so the
+	// rulebook can apply what those places do to that observer at that
+	// distance. Nil when the check is no noticing by sight: every explicit
+	// [CheckResolver.ResolveCheck] and every path that rolls nothing by
+	// sight. See [NoticeContext].
+	Notice *NoticeContext
+}
+
+// NoticeContext is what the composition holds about one automatic noticing,
+// handed to the resolver as facts and never as a ruling: THE ENCOUNTER OWNS
+// NO NUMBER AND NO RULE HERE. Whether a place's status hampers the observer —
+// thin smoke giving disadvantage on Perception, and a passive score's matching
+// penalty — is the rulebook's to read off the place ids; the encounter
+// interprets none of them, as it interprets no status a place holds.
+//
+// Two call sites fill it, both on [CheckResolver.ResolveDiscoveryCheck]:
+//
+//   - A sneak roll (sneak.go): the watcher notices the mover. Observer is
+//     the watcher, Passive is true (the watcher's passive Perception is the
+//     roll's DC), In is the places standing on the mover's cell, Feet is the
+//     watcher's distance to that cell.
+//   - Automatic discovery (discovery.go): the member notices a concealment.
+//     Observer is the member (the one rolling), Passive is false, In is the
+//     UNION of the places standing on any of the concealment's cells — hidden
+//     floor, the cells its things stand on, its doors' footprints — so a
+//     concealment one cell of which lies in thin smoke is in thin smoke; Feet
+//     is the member's distance to its nearest part, the same distance that
+//     decided the check was in reach.
+//
+// Hearing never fills it: a sound's noticing is not a sight's.
+type NoticeContext struct {
+	// Observer is the member doing the noticing.
+	Observer MemberID
+	// Passive reports that the observer notices by a passive score — the
+	// check's DC is that score, and it is the mover who rolls — rather than
+	// by the observer's own roll.
+	Passive bool
+	// In is the ids of the runtime places ([SightArea]) the noticed thing
+	// stands in, sorted and without repeats; nil for none.
+	In []string
+	// Feet is the observer's distance to the noticed thing, whole cells at
+	// [FeetPerCell].
+	Feet int
 }
 
 // ResolveCheckOutput is the resolver's verdict.
@@ -136,6 +181,31 @@ type ResolveCheckOutput struct {
 	// and the table saw one number (rpg-project#462). Optional: a resolver
 	// that records no arithmetic leaves it nil, and nil means exactly that.
 	Calculation *RollCalculation
+
+	// Dimmed is why a noticing was harder, when the resolver says one was:
+	// which place's status dimmed it and what that did. Optional; nil means
+	// nothing dimmed it. Set only in answer to a check that carried a
+	// [ResolveCheckInput.Notice]. See [Dimmed].
+	Dimmed *Dimmed
+}
+
+// Dimmed is the resolver's account of what made one noticing harder, carried
+// onto the beat that tells the roll so the table can be told why: the snuck
+// beat ([BeatSnuck]) and the automatic discovery beat
+// ([BeatDiscoveryChecked]), as `dimmed`, omitted when nil.
+//
+// OPAQUE HERE, every field of it. The encounter interprets none of it, owns
+// no number and no rule, and never applies it — the resolver already did, and
+// Beaten and Total are its verdict with the dimming in them. It is carried as
+// Calculation is: as the resolver wrote it.
+type Dimmed struct {
+	// Source is the host's name for what dimmed the noticing — a place's
+	// status, as the host maps it.
+	Source string `json:"source"`
+	// Disadvantage reports that the noticer's roll was made at disadvantage.
+	Disadvantage bool `json:"disadvantage,omitempty"`
+	// PassiveShift is what the noticer's passive score was shifted by.
+	PassiveShift int `json:"passive_shift,omitempty"`
 }
 
 // Witness answers who currently perceives a door's geometry — the injected

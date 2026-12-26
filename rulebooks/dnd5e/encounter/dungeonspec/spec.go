@@ -111,10 +111,10 @@
 // transform numbers that place its footprint. single_room_lowering.go is the
 // one reader and lists every one of them by path.
 //
-// A status under `statuses:` is also carried in the author's words, as
-// canonical JSON. This package judges the top-level shape of a [StatusSpec]:
-// `kept_by` is optional, is one word when written, and is only allowed with
-// `changes`. The rules decide what its word means and whether it is valid.
+// A site names a status by its id and writes none of its words
+// (rpg-project#1932): those live once, in the world's list. The compile
+// names each status the site uses with its paths ([Compiled].Statuses), and
+// what a giving fills in of the status's holes rides on the giving as `with`.
 //
 // # The single room's floor is its regions (rpg-project#725)
 //
@@ -268,6 +268,11 @@ type Spec struct {
 	// (rpg-toolkit#1033), and a dungeon whose entrance is also its way out
 	// says so in one line.
 	Exits []ExitSpec `yaml:"exits,omitempty"`
+
+	// Areas are the stretches of floor that hold a status while they stand
+	// (areas.go): opened at launch or by an `open_area:`. Optional;
+	// omitted means none.
+	Areas []AuthoredAreaSpec `yaml:"areas,omitempty"`
 
 	// Scenarios binds this dungeon to the scenarios it is authored for: a
 	// map from scenario id to that scenario's bindings, each binding a field
@@ -1313,7 +1318,8 @@ var optionKeys = map[string]bool{
 }
 
 // OutcomeSpec is one consequence of a creature's machine entering a state
-// ([encounter.Consequence]). Exactly one kind: `give` or `apply_status`.
+// ([encounter.Consequence]). Exactly one kind: `give`, `apply_status`,
+// `open_area` or `close_area`.
 type OutcomeSpec struct {
 	// OldSceneMove is never set: it is here so a file still writing the
 	// retired `sceneMove:` is refused naming `relocate` and `on: fact`
@@ -1334,6 +1340,15 @@ type OutcomeSpec struct {
 	// worked out when the state is entered; the encounter holds the giving due
 	// for the host. A conversation's state gives none: it is refused there.
 	ApplyStatus *ApplyStatusSpec `yaml:"apply_status,omitempty"`
+
+	// OpenArea is: an area of the site's `areas:` opens (areas.go), lowered
+	// to [encounter.Consequence].OpenPlace. The encounter holds it due for the
+	// host, which gives the area's status.
+	OpenArea string `yaml:"open_area,omitempty" json:"open_area,omitempty"`
+
+	// CloseArea is: an area of the site's `areas:` closes, held due as
+	// OpenArea is.
+	CloseArea string `yaml:"close_area,omitempty" json:"close_area,omitempty"`
 }
 
 // ApplyStatusSpec is a row's `apply_status:` ([encounter.StatusGrant],
@@ -1349,9 +1364,11 @@ type OutcomeSpec struct {
 // THE SHORT FORM IS REFUSED, NOT DEFAULTED: `apply_status: <id>` says
 // nothing about who receives it, so it decodes (into short) only for the
 // grammar to refuse at the author's path, saying what to write. Any key but
-// `status` and `to` decodes into others, refused the same way.
+// `status`, `to`, `until` and `place` decodes into others, refused the same
+// way.
 type ApplyStatusSpec struct {
-	// Status is a status of this site's `statuses:`.
+	// Status is the id of the status given: the world's or the rulebook's,
+	// which the host checks (statuses.go).
 	Status string `yaml:"status"`
 
 	// To is who receives it: a who-word of `apply_status.to`.
@@ -1362,13 +1379,24 @@ type ApplyStatusSpec struct {
 	// time of its own.
 	Until *StatusUntilSpec `yaml:"until,omitempty"`
 
+	// Place is the region of this site a relocating status sets its holder
+	// down in (rpg-project#1932): `place: region-cells`. Written on the
+	// giving because the status's words are the world's and cannot name
+	// this site's regions; checked to be a region here, and carried as the
+	// grant's `with` ({place: <region>}, [encounter.StatusGrant.With]).
+	// Empty names no place. Whether the status needs one is the rules'.
+	Place string `yaml:"place,omitempty"`
+
 	// short is the bare id the refused short form wrote; empty otherwise.
 	short string
 	// others is every key written beside `status` and `to`, refused.
 	others []string
-	// notWords is every one of `status` and `to` written as something other
-	// than one word (a list, a mapping), refused.
+	// notWords is every one of `status`, `to` and `place` written as
+	// something other than one word (a list, a mapping), refused.
 	notWords []string
+	// blankPlace is a `place` written with no region (`place: ~`,
+	// `place: ""`), refused.
+	blankPlace bool
 }
 
 // UnmarshalYAML reads `apply_status:` as a mapping of `status` and `to`,
@@ -1396,7 +1424,7 @@ func (a *ApplyStatusSpec) UnmarshalYAML(value *yaml.Node) error {
 			return err
 		}
 		switch k.Value {
-		case "status", "to":
+		case "status", "to", "place":
 			word := ""
 			switch {
 			case v.Kind != yaml.ScalarNode:
@@ -1404,10 +1432,14 @@ func (a *ApplyStatusSpec) UnmarshalYAML(value *yaml.Node) error {
 			case v.Tag != "!!null":
 				word = v.Value
 			}
-			if k.Value == "status" {
+			switch k.Value {
+			case "status":
 				a.Status = word
-			} else {
+			case "to":
 				a.To = word
+			default:
+				a.Place = word
+				a.blankPlace = v.Kind == yaml.ScalarNode && strings.TrimSpace(word) == ""
 			}
 		case "until":
 			a.Until = &StatusUntilSpec{}
@@ -1835,14 +1867,23 @@ type AnswerSpec struct {
 
 	// ApplyStatus is the status this row gives, and who receives it, when it
 	// is a line's row and is the row answered (rpg-project#1024, #990): the
-	// id of a status under the site's `statuses:` (statuses.go) and a
-	// who-word ([ApplyStatusSpec]). On a creature's line or a prop's, success
+	// id of a status of the world's list or the rulebook's (statuses.go) and
+	// a who-word ([ApplyStatusSpec]). On a creature's line or a prop's, success
 	// or failure row; a table row is refused.
 	//
 	//	success:
 	//	  - say: Bless you. Here, eat.
 	//	    apply_status: { status: warmed-up, to: speaker }
 	ApplyStatus *ApplyStatusSpec `yaml:"apply_status,omitempty"`
+
+	// OpenArea is an area of the site's `areas:` this row opens when it is
+	// a line's row and is the row answered (areas.go), lowered to
+	// [encounter.Consequence].OpenPlace: returned to the host, which gives
+	// the area's status and opens it. A table row is refused.
+	OpenArea string `yaml:"open_area,omitempty"`
+
+	// CloseArea is an area this row closes, as OpenArea opens one.
+	CloseArea string `yaml:"close_area,omitempty"`
 
 	// When is the condition this entry is on the table under
 	// (rpg-project#465, design §2). `time` ONLY: a social key IS the
@@ -2174,9 +2215,9 @@ type WhenSpec struct {
 	HitPoints *HitPointsSpec
 
 	// Status is `status: <id>` (rpg-project#1561): the creature itself holds
-	// that status of the site's `statuses:`. Empty when this condition names
-	// something else. Judged at validation against the site's declared ids,
-	// not at decode: the dialect knows which exist only with the whole file.
+	// that status, of the world's list or the rulebook's. Empty when this
+	// condition names something else. The compile names it at its path; the
+	// host checks that the world has it (rpg-project#1932).
 	Status string
 
 	// Number is `number: { name, at_least, at_most }` (rpg-project#1569): a
@@ -3289,7 +3330,7 @@ func (r *AnswerSpec) UnmarshalYAML(value *yaml.Node) error {
 		}
 		switch key {
 		case "weight", "say", "loudness", "activity", "when", "fact", "flee", "hold", "attack", "toward", "dash", "activate", "away", //nolint:goconst // the row keys, as the dialect writes them
-			"search", "use", "with", "as", "give", "take", "tells", "relocate", "apply_status":
+			"search", "use", "with", "as", "give", "take", "tells", "relocate", "apply_status", "open_area", "close_area":
 		default:
 			return fmt.Errorf("line %d: field %s not found in type dungeonspec.AnswerSpec",
 				value.Content[i].Line, key)

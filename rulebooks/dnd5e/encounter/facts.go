@@ -455,14 +455,14 @@ func alliesFromView(facts *Facts, view MonsterView) {
 
 // readStatuses is what a `status` word READS of a member (rpg-project#1654):
 // the site statuses it is told it holds ([SheetFacts.Statuses]), then the
-// rulebook conditions it holds ([SheetFacts.HeldConditions]), each once. The
+// rulebook statuses it holds ([SheetFacts.HeldStatuses]), each once. The
 // told list itself is not changed.
 func (s SheetFacts) readStatuses() []string {
-	if len(s.HeldConditions) == 0 {
+	if len(s.HeldStatuses) == 0 {
 		return s.Statuses
 	}
 	out := slices.Clone(s.Statuses)
-	for _, id := range s.HeldConditions {
+	for _, id := range s.HeldStatuses {
 		if !slices.Contains(out, id) {
 			out = append(out, id)
 		}

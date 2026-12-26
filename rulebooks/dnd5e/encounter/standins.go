@@ -12,7 +12,7 @@ var (
 	_ Participation    = nobodyDown{}
 	_ Sight            = zeroSight{}
 	_ Equipment        = UnobservedEquipment{}
-	_ Conditions       = UnobservedEquipment{}
+	_ HeldStatuses     = UnobservedEquipment{}
 	_ Sheets           = noSheets{}
 	_ Driver           = PassDriver{}
 	_ Striker          = RefusingStriker{}
@@ -23,14 +23,14 @@ var (
 	_ Witness          = RefusingWitness{}
 )
 
-// UnobservedEquipment is an Equipment and Conditions for a world being
+// UnobservedEquipment is an Equipment and HeldStatuses for a world being
 // constructed before a host installs real capabilities; a session replaces it
 // at load. [RefusingCapabilities] installs it.
 //
 // Every member asked about is answered nil for both: no hands and no
-// conditions to observe. Never empty hands or an empty condition set — those
+// statuses to observe. Never empty hands or an empty status set — those
 // are claims that somebody was looked at and found holding nothing, and nobody
-// has been looked at here (see [Equipment] and [ConditionSet]). It is also the
+// has been looked at here (see [Equipment] and [StatusSet]). It is also the
 // honest fixture for any scene with no sheets behind its members.
 type UnobservedEquipment struct{}
 
@@ -43,9 +43,9 @@ func (UnobservedEquipment) Equipment(members []MemberID) (map[MemberID]*HeldEqui
 	return out, nil
 }
 
-// Conditions answers nil — nothing to observe — for every given member.
-func (UnobservedEquipment) Conditions(members []MemberID) (map[MemberID]*ConditionSet, error) {
-	out := make(map[MemberID]*ConditionSet, len(members))
+// HeldStatuses answers nil — nothing to observe — for every given member.
+func (UnobservedEquipment) HeldStatuses(members []MemberID) (map[MemberID]*StatusSet, error) {
+	out := make(map[MemberID]*StatusSet, len(members))
 	for _, id := range members {
 		out[id] = nil
 	}

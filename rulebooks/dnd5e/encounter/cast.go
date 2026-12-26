@@ -45,13 +45,13 @@ const BeatSaved = "saved"
 // BeatConcentrationEnded is the "beat" value of the story beat this
 // composition appends when a member's concentration on a spell ends.
 //
-// It is its own beat rather than an inference from the condition-removed
+// It is its own beat rather than an inference from the status-ended
 // results that follow it, for two reasons the log makes obvious. Three of the
 // break's reasons — a duration running out, the fight ending, the spell's own
 // children being spent — produce no roll and no check, so there is nothing
 // else in the train that could be read as the break. And the removals land on
 // OTHER members' sheets, where a reader with no break beat in front of them
-// sees conditions dropping off strangers for no stated cause.
+// sees statuses dropping off strangers for no stated cause.
 //
 // There is no "concentration started" beat, deliberately: the cast beat
 // already is one.
@@ -59,7 +59,7 @@ const BeatConcentrationEnded = "concentration_ended"
 
 // ConcentrationBreak is one concentration that ended as a consequence of the
 // interaction being recorded — the caster, the spell they lose, why it broke,
-// the check they failed if there was one, and the conditions stripped from the
+// the check they failed if there was one, and the statuses stripped from the
 // board when it went.
 //
 // IT RIDES THE INTERACTION THAT CAUSED IT rather than arriving through a
@@ -70,7 +70,7 @@ const BeatConcentrationEnded = "concentration_ended"
 // the beats that explain it, and a reader scrolling their own log would find
 // "your spell ended" with the blow that ended it somewhere else entirely.
 // Carried here, one hit produces one train — struck, saved,
-// concentration_ended, and one condition-removed per address — in the order
+// concentration_ended, and one status-ended per address — in the order
 // the rulebook produced them, appended by the call the caller already makes.
 type ConcentrationBreak struct {
 	// Caster is the member who was concentrating and now is not. Must be a
@@ -100,11 +100,11 @@ type ConcentrationBreak struct {
 	// 0 against DC 0 beside either would say a roll happened that never did.
 	Save *CastSave
 
-	// Removed are the conditions the ending spell took off the board, in the
+	// Removed are the statuses the ending spell took off the board, in the
 	// order the rulebook stripped them, one per address it was holding. Each
-	// must be a [ResultConditionRemoved] — they go out as the same
+	// must be a [ResultStatusEnded] — they go out as the same
 	// activation-result beat every other removal in this module uses, because
-	// a condition removed by a broken concentration and a condition removed by
+	// a status removed by a broken concentration and a status removed by
 	// anything else are the same fact in the story.
 	//
 	// Empty is legal and means the spell was holding nothing when it broke.
@@ -232,7 +232,7 @@ type CastTargetResult struct {
 // Every entry carries the effects delivered to it, and this input has no
 // caster-side results lane, so an effect can only be recorded against a target
 // entry. combat/actions.CastProfile.Validate refuses a cast that declares
-// neither damage nor a delivered condition, so every cast this build can
+// neither damage nor a delivered status, so every cast this build can
 // resolve delivers something to somebody — and for a self-targeted profile
 // that somebody is the caster, which resolution names as the one recipient
 // rather than a sentinel (see newCast). An empty MemberID is refused below,
@@ -358,8 +358,8 @@ type concentrationEndedPayload struct {
 // # It is RecordActivation's sibling and reuses its results
 //
 // The delivered effects go out as the SAME activation-result beat carrying the
-// SAME closed result kinds, because a condition applied by a spell and a
-// condition applied by a feature are the same fact in the story and every host
+// SAME closed result kinds, because a status applied by a spell and a
+// status applied by a feature are the same fact in the story and every host
 // that already reads one should read the other with no new code. What a spell
 // adds is the cast beat ahead of the ordered per-target save/result trains.
 //
@@ -923,7 +923,7 @@ func (e *Encounter) prepareConcentrationChecks(
 
 // prepareConcentrationBreaks validates and marshals every beat the supplied
 // breaks produce, in train order: the failed check if there was one, then the
-// break itself, then one condition-removed result per address the spell was
+// break itself, then one status-ended result per address the spell was
 // holding. verb names the caller in every refusal.
 //
 // It marshals and returns rather than appending, so a break refused for a
@@ -996,10 +996,10 @@ func (e *Encounter) prepareConcentrationBreaks(
 		for j, removed := range broken.Removed {
 			// ONE KIND ONLY. Every other result kind carries something a
 			// removal cannot mean — an amount, a description, a fresh
-			// condition — and a break that could smuggle one in would let a
+			// status — and a break that could smuggle one in would let a
 			// caller write damage into a beat whose whole claim is that
 			// nothing was rolled.
-			if removed.Kind != ResultConditionRemoved {
+			if removed.Kind != ResultStatusEnded {
 				return nil, fmt.Errorf(
 					"%s: concentration break %d removed %d kind %q: %w",
 					verb, i, j, removed.Kind, ErrInvalidData,
