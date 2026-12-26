@@ -62,7 +62,7 @@ func (s *DiscoveryPolicySuite) world(policy *encounter.DiscoveryPolicyInput) *en
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -96,7 +96,7 @@ func (s *DiscoveryPolicySuite) loadInput(data encounter.EncounterData) *encounte
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

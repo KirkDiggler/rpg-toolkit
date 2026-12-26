@@ -97,7 +97,7 @@ const (
 	BeatActivated = "activated"
 
 	// BeatActivationResult records one result of an activation, a cast, or
-	// an area's membership: a condition applied or removed.
+	// an area's membership: a status given or ended.
 	BeatActivationResult = "activation-result"
 
 	// BeatDoor records a door changing state.

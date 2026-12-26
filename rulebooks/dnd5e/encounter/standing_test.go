@@ -80,7 +80,7 @@ func (s *deathScene) sceneDriven(
 			Roller:        rollsLowest{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: standing,
 			Actors: encounter.Actors{
@@ -282,7 +282,7 @@ func (s *StandingSuite) TestALoadedEncounterAsksToo() {
 			Driver:        passDriver{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: down,
 			Actors: encounter.Actors{
@@ -507,7 +507,7 @@ func (s *StandingSuite) TestAForgottenDeathIsToldAgain() {
 			Driver:        passDriver{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: &downList{down: []encounter.MemberID{goblin}},
 			Actors: encounter.Actors{

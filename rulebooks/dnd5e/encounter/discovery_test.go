@@ -104,7 +104,7 @@ func (s *AutomaticDiscoverySuite) TestThreeHexRearmAndReload() {
 	s.step(enc, 1)
 	data := enc.ToData()
 	s.True(data.Discovery["alice"].Attempts["secret"].Armed)
-	loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: data, Capabilities: encounter.Capabilities{Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{}, Conditions: encounter.UnobservedEquipment{}, Sheets: zeroSheets{}, Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{}, CheckResolver: r, Witness: nobodyPerceives{}, Actors: encounter.Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}}}})
+	loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: data, Capabilities: encounter.Capabilities{Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{}, HeldStatuses: encounter.UnobservedEquipment{}, Sheets: zeroSheets{}, Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{}, CheckResolver: r, Witness: nobodyPerceives{}, Actors: encounter.Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}}}})
 	s.Require().NoError(err)
 	s.Equal(1, r.calls, "load does not roll")
 	s.step(loaded, 3)

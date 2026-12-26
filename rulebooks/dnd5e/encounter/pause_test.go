@@ -121,7 +121,7 @@ func (s *PauseTestSuite) sceneWithDriver(
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        pauseSheets,
 			Participation: standing,
 			Initiative:    orderAsGiven{},
@@ -196,7 +196,7 @@ func (s *PauseTestSuite) reload(enc *encounter.Encounter, mover encounter.Mover,
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        pauseSheets,
 			Participation: standing,
 			Initiative:    orderAsGiven{},
@@ -542,7 +542,7 @@ func (s *PauseTestSuite) TestAMoverDroppedBeforeTheResumeEndsInTheLeavingCell() 
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        pauseSheets,
 			Participation: standing,
 			Initiative:    orderAsGiven{},
@@ -690,7 +690,7 @@ func (s *PauseTestSuite) TestATurnPauseLoadedWithoutItsMemberIsRefused() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        pauseSheets,
 			Participation: &downList{},
 			Initiative:    orderAsGiven{},
@@ -711,7 +711,7 @@ func (s *PauseTestSuite) TestATurnPauseLoadedWithoutItsMemberIsRefused() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        pauseSheets,
 			Participation: &downList{},
 			Initiative:    orderAsGiven{},
@@ -732,7 +732,7 @@ func (s *PauseTestSuite) TestATurnPauseLoadedWithoutItsMemberIsRefused() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        pauseSheets,
 			Participation: &downList{},
 			Initiative:    orderAsGiven{},
@@ -757,7 +757,7 @@ func (s *PauseTestSuite) TestATurnPauseLoadedWithoutItsMemberIsRefused() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        pauseSheets,
 			Participation: &downList{},
 			Initiative:    orderAsGiven{},
@@ -803,7 +803,7 @@ func (s *PauseTestSuite) TestTheLastMonsterDroppedInTheWindowReloadsAndResumesCl
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        pauseSheets,
 			Participation: standing,
 			Initiative:    orderAsGiven{},
@@ -876,7 +876,7 @@ func (s *PauseTestSuite) routedWalkingScene(
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        pauseSheets,
 			Participation: standing,
 			Initiative:    orderAsGiven{},

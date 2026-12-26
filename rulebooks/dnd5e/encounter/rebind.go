@@ -69,7 +69,7 @@ func (e *Encounter) Rebind(in *RebindInput) error {
 	e.participation = in.Participation
 	e.sight = in.Sight
 	e.equipment = in.Equipment
-	e.conditions = in.Conditions
+	e.heldStatuses = in.HeldStatuses
 	e.sheets = in.Sheets
 	e.driver = in.Driver
 	e.roller = in.Roller

@@ -52,7 +52,7 @@ func openDrivenSeeing(t testing.TB, compiled dungeonspec.Compiled, sight int) *e
 		Capabilities: encounter.Capabilities{
 			Sight:         &sightList{fallback: sight},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        walksThirty{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -357,7 +357,7 @@ func pacingRowCapabilities() encounter.Capabilities {
 	return encounter.Capabilities{
 		Sight:         &sightList{reach: map[encounter.MemberID]int{"g": 3}, fallback: 24},
 		Equipment:     encounter.UnobservedEquipment{},
-		Conditions:    encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
 		Sheets:        walksThirty{},
 		Participation: everyoneStanding{},
 		Initiative:    orderAsGiven{},
@@ -522,7 +522,7 @@ func TestDoor_RefreshesRayCrossers(t *testing.T) {
 		Capabilities: encounter.Capabilities{
 			Sight:         &sightList{fallback: 24},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -577,7 +577,7 @@ func TestDoor_RefreshesTheRimObserver(t *testing.T) {
 			Capabilities: encounter.Capabilities{
 				Sight:         &sightList{reach: map[encounter.MemberID]int{"rim": 1}},
 				Equipment:     encounter.UnobservedEquipment{},
-				Conditions:    encounter.UnobservedEquipment{},
+				HeldStatuses:  encounter.UnobservedEquipment{},
 				Sheets:        zeroSheets{},
 				Participation: everyoneStanding{},
 				Initiative:    orderAsGiven{},

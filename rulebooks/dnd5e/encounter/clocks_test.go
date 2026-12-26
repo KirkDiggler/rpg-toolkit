@@ -49,7 +49,7 @@ func (s *ClocksTestSuite) twoMemberEncounter() *encounter.Encounter {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -154,7 +154,7 @@ func (s *ClocksTestSuite) TestABubbleRoundTripsAndIsReachedThroughItsMembers() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -224,7 +224,7 @@ func (s *ClocksTestSuite) TestAMemberOutsideTheFightKeepsFreeRoamingWhileItRuns(
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -274,7 +274,7 @@ func (s *ClocksTestSuite) TestMutatingTheReturnedOrderCannotCorruptTheEncounter(
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -314,7 +314,7 @@ func (s *ClocksTestSuite) TestLoadRejectsAMemberOnTwoClocks() {
 			Capabilities: encounter.Capabilities{
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     encounter.UnobservedEquipment{},
-				Conditions:    encounter.UnobservedEquipment{},
+				HeldStatuses:  encounter.UnobservedEquipment{},
 				Sheets:        zeroSheets{},
 				Participation: everyoneStanding{},
 				Initiative:    orderAsGiven{},
@@ -346,7 +346,7 @@ func (s *ClocksTestSuite) TestLoadRejectsAMemberOnTwoClocks() {
 			Capabilities: encounter.Capabilities{
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     encounter.UnobservedEquipment{},
-				Conditions:    encounter.UnobservedEquipment{},
+				HeldStatuses:  encounter.UnobservedEquipment{},
 				Sheets:        zeroSheets{},
 				Participation: everyoneStanding{},
 				Initiative:    orderAsGiven{},
@@ -387,7 +387,7 @@ func (s *ClocksTestSuite) TestLoadRejectsANonMemberOnAClock() {
 			Capabilities: encounter.Capabilities{
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     encounter.UnobservedEquipment{},
-				Conditions:    encounter.UnobservedEquipment{},
+				HeldStatuses:  encounter.UnobservedEquipment{},
 				Sheets:        zeroSheets{},
 				Participation: everyoneStanding{},
 				Initiative:    orderAsGiven{},
@@ -417,7 +417,7 @@ func (s *ClocksTestSuite) TestLoadRejectsANonMemberOnAClock() {
 			Capabilities: encounter.Capabilities{
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     encounter.UnobservedEquipment{},
-				Conditions:    encounter.UnobservedEquipment{},
+				HeldStatuses:  encounter.UnobservedEquipment{},
 				Sheets:        zeroSheets{},
 				Participation: everyoneStanding{},
 				Initiative:    orderAsGiven{},
@@ -446,7 +446,7 @@ func (s *ClocksTestSuite) TestLoadRejectsANonMemberOnAClock() {
 			Capabilities: encounter.Capabilities{
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     encounter.UnobservedEquipment{},
-				Conditions:    encounter.UnobservedEquipment{},
+				HeldStatuses:  encounter.UnobservedEquipment{},
 				Sheets:        zeroSheets{},
 				Participation: everyoneStanding{},
 				Initiative:    orderAsGiven{},
@@ -481,7 +481,7 @@ func (s *ClocksTestSuite) TestABlobFromBeforeClockMembershipLoadsEveryoneOntoThe
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -544,7 +544,7 @@ func (s *ClocksTestSuite) fiveMemberEncounter() *encounter.Encounter {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -578,7 +578,7 @@ func (s *ClocksTestSuite) assertR6(enc *encounter.Encounter, members ...core.Ent
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -915,7 +915,7 @@ func (s *ClocksTestSuite) TestTheWorldDoesNotThinkForAFightMonster() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 5}, alice: {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -996,7 +996,7 @@ func (s *ClocksTestSuite) TestLoadRejectsAnIdleBubble() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -1031,7 +1031,7 @@ func (s *ClocksTestSuite) TestAMidFightBlobRoundTrips() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -1154,7 +1154,7 @@ func (s *ClocksTestSuite) TestFightStartDrivesAnUnplayedMemberFirstInInitiative(
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Driver:        passDriver{},
@@ -1200,7 +1200,7 @@ func (s *ClocksTestSuite) TestSetupRefusesAnEncounterWithNoDriver() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -1221,7 +1221,7 @@ func (s *ClocksTestSuite) TestLoadRefusesAnEncounterWithNoDriver() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

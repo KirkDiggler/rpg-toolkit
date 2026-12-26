@@ -114,7 +114,7 @@ func newArrivalMemoryEncounter(
 		Capabilities: Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -169,7 +169,7 @@ func newArrivalMemoryEncounter(
 		Capabilities: Capabilities{
 			Sight:         propagationSight{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: standing,
 			Initiative:    orderAsGiven{},

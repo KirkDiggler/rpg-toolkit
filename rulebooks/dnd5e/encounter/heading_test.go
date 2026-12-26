@@ -43,7 +43,7 @@ func seenBy(t *testing.T, enc *encounter.Encounter, observer, subject encounter.
 func headingCapabilities() encounter.Capabilities {
 	return encounter.Capabilities{
 		Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{},
-		Conditions: encounter.UnobservedEquipment{}, Sheets: adjacentSkeletonSheets,
+		HeldStatuses: encounter.UnobservedEquipment{}, Sheets: adjacentSkeletonSheets,
 		Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{},
 		Actors: encounter.Actors{
 			Striker: &scriptedStriker{kind: encounter.OutcomeMissed}, Mover: quietMover{}, Announcer: quietAnnouncer{},

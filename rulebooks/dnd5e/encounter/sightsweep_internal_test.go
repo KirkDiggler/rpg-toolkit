@@ -54,7 +54,7 @@ func sweepCapabilities() Capabilities {
 	return Capabilities{
 		Sight:         everyoneSeesTheWholeMap{},
 		Equipment:     UnobservedEquipment{},
-		Conditions:    UnobservedEquipment{},
+		HeldStatuses:  UnobservedEquipment{},
 		Sheets:        sheetFacts{sweepWatchA: speed, sweepWatchB: speed, sweepEast: speed, sweepWalker: speed},
 		Participation: everyoneStanding{},
 		Initiative:    orderAsGiven{},

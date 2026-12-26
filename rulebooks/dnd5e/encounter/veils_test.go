@@ -74,7 +74,7 @@ func (s *VeilsSuite) load(sight encounter.Sight, goblin spatial.Position) *encou
 	f.EverMembers = []encounter.MemberID{"keen", "dull", "far", "goblin"}
 	data := withDefaultSite(f.Field, f.EncounterData)
 	enc, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: data, Capabilities: encounter.Capabilities{
-		Sight: sight, Equipment: encounter.UnobservedEquipment{}, Conditions: encounter.UnobservedEquipment{},
+		Sight: sight, Equipment: encounter.UnobservedEquipment{}, HeldStatuses: encounter.UnobservedEquipment{},
 		Sheets: zeroSheets{}, Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{},
 		Actors: encounter.Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}},
 	}})
@@ -193,7 +193,7 @@ func (s *VeilsSuite) TestTheToldAudienceFollowsEachObserversAnswer() {
 		for _, entry := range story {
 			raw := string(entry.Payload)
 			if strings.Contains(raw, `"In Fog"`) && strings.Contains(raw, `"goblin"`) {
-				for _, kind := range []encounter.ActivationResultKind{encounter.ResultConditionApplied, encounter.ResultConditionRemoved} {
+				for _, kind := range []encounter.ActivationResultKind{encounter.ResultStatusGiven, encounter.ResultStatusEnded} {
 					if strings.Contains(raw, `"`+string(kind)+`"`) {
 						kinds = append(kinds, string(kind))
 					}
@@ -202,7 +202,7 @@ func (s *VeilsSuite) TestTheToldAudienceFollowsEachObserversAnswer() {
 		}
 		return kinds
 	}
-	both := []string{string(encounter.ResultConditionApplied), string(encounter.ResultConditionRemoved)}
+	both := []string{string(encounter.ResultStatusGiven), string(encounter.ResultStatusEnded)}
 	s.Equal(both, told("goblin"))
 	s.Equal(both, told("keen"), "keen sees it in the fog, so hears it enter and leave")
 	s.Empty(told("dull"), "dull sees nothing through the fog")

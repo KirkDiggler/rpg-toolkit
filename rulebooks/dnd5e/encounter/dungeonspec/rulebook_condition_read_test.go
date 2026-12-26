@@ -14,7 +14,7 @@ import (
 
 // READING IS NOT TELLING (rpg-project#1654, ruling 37): the rulebook
 // conditions a member holds reach a guard and a row through their own seam,
-// [encounter.SheetFacts.HeldConditions]; the site statuses a member is told
+// [encounter.SheetFacts.HeldStatuses]; the site statuses a member is told
 // ([encounter.SheetFacts.Statuses]) are a different list and stay as they
 // were. `blessed` is a rulebook condition; `drunk` is OUR placeholder site
 // status.
@@ -55,7 +55,7 @@ func TestHeldConditionsAreNotInTheToldStatuses(t *testing.T) {
 	facts, err := caps.Sheets.Sheets([]encounter.MemberID{"goblin-1"})
 	require.NoError(t, err)
 	require.Empty(t, facts["goblin-1"].Statuses)
-	require.Equal(t, []string{"blessed"}, facts["goblin-1"].HeldConditions)
+	require.Equal(t, []string{"blessed"}, facts["goblin-1"].HeldStatuses)
 }
 
 func TestARowReadsAHeldRulebookCondition(t *testing.T) {

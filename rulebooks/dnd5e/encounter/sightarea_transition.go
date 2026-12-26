@@ -13,7 +13,7 @@ import (
 
 // Who is in a runtime area is this module's answer, asked at the moment it
 // matters and never stored (rpg-project#539, "Who is in an area"). No sheet,
-// condition or pass holds a copy, so there is nothing to reconcile: a member
+// status or pass holds a copy, so there is nothing to reconcile: a member
 // is in an area exactly when [Encounter.inSightArea] says so.
 //
 // ONE MEMBERSHIP FUNCTION, TWO CALLERS. A step asks it of the cell a member
@@ -142,12 +142,12 @@ func (e *Encounter) appendStepAreaTransitions(member MemberID, from, to spatial.
 }
 
 func (e *Encounter) makeSightAreaTransition(member MemberID, area SightArea, entered bool, reason string, from, to spatial.Position, before, after map[string]SightArea) (sightAreaTransition, error) {
-	kind := ResultConditionRemoved
+	kind := ResultStatusEnded
 	if entered {
-		kind = ResultConditionApplied
+		kind = ResultStatusGiven
 	}
 	result, err := e.prepareActivationResult("area membership", 0, ActivationResult{
-		Kind: kind, Address: &ConditionAddress{MemberID: member, ConditionKey: ConditionKey{ConditionRef: area.Ref, SourceID: toldSourceID(area.ID)}}, Name: area.Told, Reason: reason,
+		Kind: kind, Address: &StatusAddress{MemberID: member, StatusKey: StatusKey{StatusRef: area.Ref, Link: toldLink(area.ID)}}, Name: area.Told, Reason: reason,
 	})
 	if err != nil {
 		return sightAreaTransition{}, err
@@ -193,10 +193,10 @@ func (e *Encounter) appendSightAreaTransition(transition sightAreaTransition) er
 	return err
 }
 
-// toldSourceID is the opaque source a told beat names the area by: a digest
+// toldLink is the opaque source a told beat names the area by: a digest
 // of the area's id, so a beat others hear never spells the id (a caster's
 // "<caster>/concentration", a cast's link).
-func toldSourceID(areaID string) string {
+func toldLink(areaID string) string {
 	sum := sha256.Sum256([]byte(areaID))
 	return hex.EncodeToString(sum[:16])
 }

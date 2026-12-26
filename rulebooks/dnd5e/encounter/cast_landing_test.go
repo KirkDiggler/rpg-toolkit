@@ -85,7 +85,7 @@ func openTheGatehouseForTheBard(t *testing.T) *encounter.Encounter {
 		Capabilities: encounter.Capabilities{
 			Sight:         &sightList{fallback: 24},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        walkingSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    bardLast{},

@@ -18,10 +18,10 @@ import (
 // nobody, at an address with no source.
 func immunityRemoved(given string) encounter.ActivationResult {
 	return encounter.ActivationResult{
-		Kind: encounter.ResultConditionRemoved,
-		Address: &encounter.ConditionAddress{
-			MemberID:     activationFighter,
-			ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:statuses:immunity"},
+		Kind: encounter.ResultStatusEnded,
+		Address: &encounter.StatusAddress{
+			MemberID:  activationFighter,
+			StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:immunity"},
 		},
 		Name: "Immunity", Reason: "dispelled", Given: given,
 	}
@@ -40,10 +40,10 @@ func (s *RecordActivationSuite) stringField(fields map[string]json.RawMessage, k
 // its own key; without them neither key is written.
 func (s *RecordActivationSuite) TestAnAppliedConditionWritesItsGiverAndGiven() {
 	applied := detailedCondition("")
-	applied.Address.SourceID = "cast:act-1/application/0"
+	applied.Address.Link = "cast:act-1/application/0"
 	applied.Giver, applied.Given = "bard", `{"word":"grovel"}`
 	fields := s.resultFields(applied)
-	s.Equal("cast:act-1/application/0", s.stringField(fields, "source_id"), "the address keeps the link")
+	s.Equal("cast:act-1/application/0", s.stringField(fields, "link"), "the address keeps the link")
 	s.Equal("bard", s.stringField(fields, "giver"))
 	s.Equal(`{"word":"grovel"}`, s.stringField(fields, "given"))
 
@@ -61,7 +61,7 @@ func (s *RecordActivationSuite) TestARemovalSaysWhichCopyEnded() {
 	fields := s.resultFields(removed)
 	s.Equal(`{"type":"poison"}`, s.stringField(fields, "given"))
 	s.Equal("wizard", s.stringField(fields, "giver"))
-	s.NotContains(fields, "source_id", "no source")
+	s.NotContains(fields, "link", "no link")
 
 	bare := s.resultFields(immunityRemoved(""))
 	s.NotContains(bare, "giver")

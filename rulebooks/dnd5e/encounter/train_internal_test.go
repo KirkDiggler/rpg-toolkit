@@ -54,7 +54,7 @@ func drivenFight(t *testing.T) (*Encounter, *oneDown, *recordingStriker) {
 		Capabilities: withInternalTurnHost(Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        sheetFacts{"alice": {}, "zed": {}, "goblin": {SpeedFeet: 30, Actions: []ActionView{{Ref: swordRef, Name: "Sword", RangeFeet: 5, Kind: "melee"}}}},
 			Participation: rulebook,
 			Initiative:    orderAsGiven{},

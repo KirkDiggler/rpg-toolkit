@@ -13,7 +13,7 @@ import (
 // other capabilities.
 func (s *WorldTimeSuite) announcedBy(enc *encounter.Encounter, ann encounter.Announcer) *encounter.Encounter {
 	loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: enc.ToData(), Capabilities: encounter.Capabilities{
-		Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{}, Conditions: encounter.UnobservedEquipment{},
+		Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{}, HeldStatuses: encounter.UnobservedEquipment{},
 		Sheets: walksThirty{}, Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: tableDriver(),
 		Roller: rollsLowest{}, Actors: encounter.Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: ann},
 	}})

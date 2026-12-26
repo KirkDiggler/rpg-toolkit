@@ -1669,7 +1669,7 @@ const meleeReachCells = 1
 // EVERY STEP, NOT THE FIRST. Any step that leaves a threatening hostile's
 // reach provokes: a goblin that slides round a fighter and leaves on its
 // second cell is leaving that fighter's reach as surely as one that backs
-// straight off. A creature Disengages once, before it moves, and the condition
+// straight off. A creature Disengages once, before it moves, and the status
 // lasts the turn — so one ask covers the whole walk. Every other body is held
 // where it stands for the decision: nobody else moves inside this walk.
 //
@@ -3308,7 +3308,7 @@ func (e *Encounter) formWithParticipation(
 
 	// The first turn of the fight starts here, and until this line nothing
 	// ever said so: SetOrder has always returned TurnStarted for whoever won
-	// initiative, and this composition has always dropped it. A condition
+	// initiative, and this composition has always dropped it. A status
 	// carried into the fight — one applied while exploring — would wait for a
 	// turn-start that only arrived after somebody else's turn had already
 	// ended.

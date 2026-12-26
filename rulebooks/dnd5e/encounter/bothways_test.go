@@ -118,7 +118,7 @@ func (s *BothWaysSuite) openDriven(
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: standing,
 			Initiative:    orderAsGiven{},
@@ -545,10 +545,10 @@ func (s *BothWaysSuite) TestAWorldNPCIsNotATarget() {
 			Targets: []encounter.CastTargetResult{{
 				Target: bwVendor,
 				Results: []encounter.ActivationResult{{
-					Kind: encounter.ResultConditionApplied, Name: "Unconscious",
-					Address: &encounter.ConditionAddress{
-						MemberID:     bwVendor,
-						ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:unconscious", SourceID: string(alice)},
+					Kind: encounter.ResultStatusGiven, Name: "Unconscious",
+					Address: &encounter.StatusAddress{
+						MemberID:  bwVendor,
+						StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:unconscious", Link: string(alice)},
 					},
 				}},
 			}},
@@ -648,7 +648,7 @@ func (s *BothWaysSuite) TestATurnedPairSurvivesASaveAndLoad() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: s.standing,
 			Initiative:    orderAsGiven{},
@@ -966,10 +966,10 @@ func (s *BothWaysSuite) TestAGatelessConditionProvokesAndAGatelessKindnessDoesNo
 			Targets: []encounter.CastTargetResult{{
 				Target: bwScout,
 				Results: []encounter.ActivationResult{{
-					Kind: encounter.ResultConditionApplied, Name: "Unconscious",
-					Address: &encounter.ConditionAddress{
-						MemberID:     bwScout,
-						ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:unconscious", SourceID: string(alice)},
+					Kind: encounter.ResultStatusGiven, Name: "Unconscious",
+					Address: &encounter.StatusAddress{
+						MemberID:  bwScout,
+						StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:unconscious", Link: string(alice)},
 					},
 				}},
 			}},
@@ -986,10 +986,10 @@ func (s *BothWaysSuite) TestAGatelessConditionProvokesAndAGatelessKindnessDoesNo
 			Targets: []encounter.CastTargetResult{{
 				Target: bwScout,
 				Results: []encounter.ActivationResult{{
-					Kind: encounter.ResultConditionRemoved, Name: "Poisoned", Reason: "dispelled",
-					Address: &encounter.ConditionAddress{
-						MemberID:     bwScout,
-						ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:poisoned", SourceID: string(alice)},
+					Kind: encounter.ResultStatusEnded, Name: "Poisoned", Reason: "dispelled",
+					Address: &encounter.StatusAddress{
+						MemberID:  bwScout,
+						StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:poisoned", Link: string(alice)},
 					},
 				}},
 			}},

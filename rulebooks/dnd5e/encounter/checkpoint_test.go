@@ -86,7 +86,7 @@ func checkpointCapabilities() encounter.Capabilities {
 	return encounter.Capabilities{
 		Sight:         &sightList{fallback: 8},
 		Equipment:     encounter.UnobservedEquipment{},
-		Conditions:    encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
 		Sheets:        walksThirty{},
 		Participation: everyoneStanding{},
 		Initiative:    orderAsGiven{},

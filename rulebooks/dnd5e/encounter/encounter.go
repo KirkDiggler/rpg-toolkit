@@ -366,9 +366,9 @@ type Encounter struct {
 	// testimony, and why a nil answer is a fact rather than a gap.
 	equipment Equipment
 
-	// conditions reports which conditions each member holds. Required at both
-	// constructors — see [Conditions] for why a nil answer is a fact.
-	conditions Conditions
+	// heldStatuses reports which statuses each member holds. Required at both
+	// constructors — see [HeldStatuses] for why a nil answer is a fact.
+	heldStatuses HeldStatuses
 
 	// sheets reports each member's speed, actions and targeting. Required at
 	// both constructors — see [Sheets] for why it is asked at every use rather
@@ -1131,7 +1131,7 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 		sight:               in.Sight,
 		senders:             senders,
 		equipment:           in.Equipment,
-		conditions:          in.Conditions,
+		heldStatuses:        in.HeldStatuses,
 		sheets:              in.Sheets,
 		driver:              in.Driver,
 		roller:              in.Roller,
@@ -1421,7 +1421,7 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 }
 
 // View returns the member's current intel holdings, in the form this module
-// delivers: sight testimony without the conditions it saw, which rules read
+// delivers: sight testimony without the statuses it saw, which rules read
 // through [Encounter.ObservedContext] and which never leave the toolkit as a
 // payload (see [deliveredSightPayload]).
 // Returns ErrNilInput, ErrNotMember if the member is not part of this
@@ -1438,7 +1438,7 @@ func (e *Encounter) View(in *ViewInput) ([]perception.Holding, error) {
 }
 
 // storedView is [Encounter.View] before delivery: the member's holdings as
-// stored, conditions included, for readers inside this module.
+// stored, statuses included, for readers inside this module.
 func (e *Encounter) storedView(in *ViewInput) ([]perception.Holding, error) {
 	if in == nil {
 		return nil, fmt.Errorf("view: %w", ErrNilInput)
@@ -2471,17 +2471,17 @@ func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDe
 		return nil, err
 	}
 
-	// Conditions too, beside equipment and for its reasons: what a member
+	// Statuses too, beside equipment and for its reasons: what a member
 	// holds is a fact an observer can be wrong about later, so it is
 	// snapshotted into the one payload this pass encodes per member and
 	// never read live (rpg-project#520 R16).
-	held, err := e.conditionsNow()
+	held, err := e.heldStatusesNow()
 	if err != nil {
 		return nil, err
 	}
 
 	// What a member's statuses make its body show, asked of the host once for
-	// this pass beside the conditions and snapshotted for the same reason. A
+	// this pass beside the statuses and snapshotted for the same reason. A
 	// host that does not answer shows nobody anything.
 	shown, err := e.statusShownNow()
 	if err != nil {
@@ -2565,7 +2565,7 @@ func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDe
 			State:              LocationKnown,
 			Position:           cell,
 			Equipment:          hands[subjectID],
-			Conditions:         held[subjectID],
+			Statuses:           held[subjectID],
 			Down:               &isDown,
 			Dead:               &isDead,
 			BlocksMovement:     &blocksMovement,
@@ -3480,7 +3480,7 @@ func (e *Encounter) End(in *EndInput) (*EndOutput, error) {
 			return nil, fmt.Errorf("end: ended for %q, who is not a member: %w", member, ErrInvalidData)
 		}
 		// ONE MEMBER'S REMOVALS UNDER ONE MEMBER'S KEY: an entry filed under
-		// alice that takes a condition off bob says something the beat's
+		// alice that takes a status off bob says something the beat's
 		// shape says is about alice.
 		for i, removed := range results {
 			if removed.Address != nil && removed.Address.MemberID != member {
@@ -3567,8 +3567,8 @@ func (m *memberEntity) BlocksMovement() bool {
 	return m.blocks != nil && m.blocks()
 }
 
-// prepareEndedRemovals validates and shapes the conditions a departure or an
-// ending took off the board: each must be a [ResultConditionRemoved] naming a
+// prepareEndedRemovals validates and shapes the statuses a departure or an
+// ending took off the board: each must be a [ResultStatusEnded] naming a
 // current member — a stranger is refused, never carried — and is otherwise
 // validated as every removal is ([Encounter.prepareActivationResult]).
 // Returns the beat's `ended` entries, nil when there are none. Writes
@@ -3576,7 +3576,7 @@ func (m *memberEntity) BlocksMovement() bool {
 func (e *Encounter) prepareEndedRemovals(verb string, results []ActivationResult) ([]interface{}, error) {
 	var out []interface{}
 	for i, removed := range results {
-		if removed.Kind != ResultConditionRemoved {
+		if removed.Kind != ResultStatusEnded {
 			return nil, fmt.Errorf("%s: ended[%d] kind %q: %w", verb, i, removed.Kind, ErrInvalidData)
 		}
 		if removed.Address == nil {

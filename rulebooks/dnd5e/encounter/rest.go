@@ -115,7 +115,7 @@ type RestingMember struct {
 	// ConcentrationBreaks is every concentration the rest ended on this
 	// member — a spell that outlasted nothing an hour long — each in the
 	// shape every other break takes ([ConcentrationBreak]), with the
-	// conditions it was holding as its Removed. Carried on the member's own
+	// statuses it was holding as its Removed. Carried on the member's own
 	// rested beat (`concentration_ended`), not as beats of their own, so the
 	// story tells what the rest ended with the rest. Each must name this
 	// member as its Caster, and none may carry a Save: a rest asks for no
@@ -123,12 +123,12 @@ type RestingMember struct {
 	// recorded with a cast or a strike is.
 	ConcentrationBreaks []ConcentrationBreak
 
-	// Ended is every condition or effect the rest took off this member —
+	// Ended is every status or effect the rest took off this member —
 	// prone, dodging, blessed — in the rulebook's order, exactly as the
 	// rulebook's rest returned them, so nothing is converted on the way to
 	// the beat. Carried on the rested beat (`ended`) in the activation-result
 	// shape every other removal is told in. Each must be a
-	// [ResultConditionRemoved] and is validated as every removal is
+	// [ResultStatusEnded] and is validated as every removal is
 	// (ErrInvalidData, ErrNotMember).
 	Ended []ActivationResult
 }
@@ -294,7 +294,7 @@ func (e *Encounter) RecordRest(in *RecordRestInput) (*RecordRestOutput, error) {
 	// THE ONE REFRESH, returned rather than discarded. Nobody moved and
 	// nothing was driven, so nothing is expected to form or change — and if
 	// a time-keyed fact ever makes it, the caller is told. What a rest can
-	// change is the resters themselves (a condition ended), so it is theirs
+	// change is the resters themselves (a status ended), so it is theirs
 	// to pay for: whoever is within sight of a rester (rpg-project#762).
 	resters := make([]MemberID, 0, len(rested))
 	for _, r := range rested {
@@ -369,15 +369,15 @@ func validateRestRestored(kind RestKind, in *RestingMember) error {
 }
 
 // restEndedPayload is what one member's rest ended, ready for the rested
-// beat: each concentration with the conditions it was holding, and every
-// other condition or effect that came off, in the activation-result shape.
+// beat: each concentration with the statuses it was holding, and every
+// other status or effect that came off, in the activation-result shape.
 type restEndedPayload struct {
 	concentration []restConcentrationPayload
 	ended         []interface{}
 }
 
 // restConcentrationPayload is one concentration a rest ended, on the rested
-// beat: the caster, the spell, why, and the conditions it took off the board
+// beat: the caster, the spell, why, and the statuses it took off the board
 // in the activation-result shape every other removal is told in.
 type restConcentrationPayload struct {
 	Caster  MemberID             `json:"caster"`
@@ -421,7 +421,7 @@ func (e *Encounter) restEnded(m *RestingMember) (restEndedPayload, error) {
 		out.concentration = append(out.concentration, c)
 	}
 	for i, removed := range m.Ended {
-		if removed.Kind != ResultConditionRemoved {
+		if removed.Kind != ResultStatusEnded {
 			return out, fmt.Errorf("record rest: member %q: ended[%d] kind %q: %w", m.Member, i, removed.Kind, ErrInvalidData)
 		}
 		payload, err := e.prepareActivationResult(fmt.Sprintf("record rest: member %q: ended", m.Member), i, removed)

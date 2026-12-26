@@ -81,7 +81,7 @@ func (sc disengageScene) build(t *testing.T) (*encounter.Encounter, *scriptedDri
 	caps := encounter.Capabilities{
 		Sight:         everyoneSeesTheWholeMap{},
 		Equipment:     encounter.UnobservedEquipment{},
-		Conditions:    encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
 		Sheets:        sc.sheets,
 		Participation: participation,
 		Initiative:    arrivalOrder{},
@@ -345,7 +345,7 @@ func TestWorldWalkAsksNoDisengage(t *testing.T) {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 5, BonusDisengage: nimbleEscape}, "vendor": {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

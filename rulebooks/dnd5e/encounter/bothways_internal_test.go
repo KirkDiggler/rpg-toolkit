@@ -60,7 +60,7 @@ func TestTheProvokedCampReadsAnEnemyAndADeedInOnePick(t *testing.T) {
 		Capabilities: Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        sheetFacts{"alice": {SpeedFeet: 30}, "watcher": {SpeedFeet: 30, Actions: []ActionView{scimitar}}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -138,7 +138,7 @@ func TestTheMockedWatcherReadsAnEnemyAndADeedInOnePick(t *testing.T) {
 		Capabilities: Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        sheetFacts{"alice": {SpeedFeet: 30}, "watcher": {SpeedFeet: 30, Actions: []ActionView{scimitar}}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -249,7 +249,7 @@ func TestTheMissiledWatcherReadsAnEnemyAndADeedInOnePick(t *testing.T) {
 		Capabilities: Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        sheetFacts{"alice": {SpeedFeet: 30}, "watcher": {SpeedFeet: 30, Actions: []ActionView{scimitar}}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

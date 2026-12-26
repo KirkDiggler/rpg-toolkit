@@ -51,7 +51,7 @@ func (a answersWith) RollInitiative([]MemberID) ([]InitiativeRoll, error) {
 
 func joinCaps(r InitiativeRoller) Capabilities {
 	return Capabilities{
-		Sight: everyoneSeesTheWholeMap{}, Equipment: UnobservedEquipment{}, Conditions: UnobservedEquipment{},
+		Sight: everyoneSeesTheWholeMap{}, Equipment: UnobservedEquipment{}, HeldStatuses: UnobservedEquipment{},
 		Sheets: zeroSheets{}, Participation: everyoneStanding{}, Initiative: r,
 		Driver: passDriver{}, Actors: Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}},
 	}

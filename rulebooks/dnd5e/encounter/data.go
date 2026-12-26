@@ -3747,7 +3747,7 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 		participation: input.Participation,
 		sight:         input.Sight,
 		equipment:     input.Equipment,
-		conditions:    input.Conditions,
+		heldStatuses:  input.HeldStatuses,
 		sheets:        input.Sheets,
 		driver:        input.Driver,
 		roller:        input.Roller,

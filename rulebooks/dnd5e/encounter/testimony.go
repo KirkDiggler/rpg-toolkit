@@ -55,12 +55,12 @@ const (
 //
 // Unknown testimony means the subject is known to exist without being placed —
 // so there is nobody in view to have a standing or a pair of hands. Unknown
-// therefore carries no position, no standing, no equipment, no conditions and no facing,
+// therefore carries no position, no standing, no equipment, no statuses and no facing,
 // and encoding one that does is refused rather than silently trimmed.
 //
 // # Each fact says whether it was observed at all
 //
-// Standing, Equipment and Conditions are pointers because "not observed" and "observed to
+// Standing, Equipment and HeldStatuses are pointers because "not observed" and "observed to
 // be X" are different claims that must not collapse. A bool that is false
 // whether the subject is upright or was never looked at is a zero value that
 // lies, and testimony is the last place that should happen. Testimony written
@@ -114,7 +114,7 @@ type SightTestimony struct {
 	// (rpg-project#852, post.go). Empty means it was seen holding none, or
 	// was written before sightings carried the hold.
 	//
-	// STORED, NEVER DELIVERED, as Conditions is: whom the hold bars is a
+	// STORED, NEVER DELIVERED, as Statuses is: whom the hold bars is a
 	// fact about the viewer and the holder, and a door's id is a secret to
 	// a viewer who has not found it, so it leaves this module only through
 	// [Encounter.ObservedHolds], which answers per viewer.
@@ -125,11 +125,11 @@ type SightTestimony struct {
 	// [Equipment] for the two claims.
 	Equipment *HeldEquipment
 
-	// Conditions is every condition the subject was seen holding, as it was
+	// Statuses is every status the subject was seen holding, as it was
 	// at the instant of sight — never a live read of their sheet, and not
-	// filtered for perceivability (rpg-project#520 R16). Nil means conditions
+	// filtered for perceivability (rpg-project#520 R16). Nil means statuses
 	// were not observed, which is not the same as an empty set: seen holding
-	// none. See [ConditionSet].
+	// none. See [StatusSet].
 	//
 	// STORED, NEVER DELIVERED TO A CLIENT. It persists with the testimony and
 	// rules read it through [Encounter.ObservedContext]; every sight payload
@@ -142,7 +142,7 @@ type SightTestimony struct {
 	//     for its own driver must not relay those payloads to a client.
 	//   - [Encounter.ToData], the persisted blob, which a host stores and
 	//     hands back to [LoadEncounter], never to a client.
-	Conditions *ConditionSet
+	Statuses *StatusSet
 
 	// Facing is the way the subject was seen facing: a bearing in degrees, 0
 	// is map north, clockwise, in [0, 360) (rpg-project#582, sneaking design
@@ -187,11 +187,11 @@ type sightWire struct {
 	BlocksMovement     *bool                           `json:"blocks_movement,omitempty"`
 	HoldsDoor          string                          `json:"holds_door,omitempty"`
 	Equipment          *handsWire                      `json:"equipment,omitempty"`
-	// Conditions is a pointer to a slice so that nil (not observed) omits the
+	// Statuses is a pointer to a slice so that nil (not observed) omits the
 	// key while an observed empty set encodes [].
-	Conditions *[]SeenCondition `json:"conditions,omitempty"`
-	Facing     *float64         `json:"facing,omitempty"`
-	Heading    *float64         `json:"heading,omitempty"`
+	Statuses *[]SeenStatus `json:"statuses,omitempty"`
+	Facing   *float64      `json:"facing,omitempty"`
+	Heading  *float64      `json:"heading,omitempty"`
 }
 
 // sightField is one key canonical sight testimony may carry, as a bit, so the
@@ -205,7 +205,7 @@ const (
 	sightFieldDown
 	sightFieldEquipment
 	sightFieldBlocksMovement
-	sightFieldConditions
+	sightFieldStatuses
 	sightFieldAppearanceRef
 	sightFieldFacing
 	sightFieldHeading
@@ -230,7 +230,7 @@ func (s sightFieldSet) has(f sightField) bool { return s&sightFieldSet(f) != 0 }
 var sightPayloadFields = map[string]sightField{
 	"state": sightFieldState, "x": sightFieldX, "y": sightFieldY, "down": sightFieldDown, "dead": sightFieldDead,
 	"equipment": sightFieldEquipment, "blocks_movement": sightFieldBlocksMovement,
-	"conditions": sightFieldConditions, "appearance_ref": sightFieldAppearanceRef,
+	"statuses": sightFieldStatuses, "appearance_ref": sightFieldAppearanceRef,
 	"facing": sightFieldFacing, "heading": sightFieldHeading,
 	"default_activity_ref": sightFieldDefaultActivityRef, "holds_door": sightFieldHoldsDoor,
 	"material_channels":   sightFieldMaterialChannels,
@@ -276,12 +276,12 @@ func EncodeSightTestimony(testimony SightTestimony) ([]byte, error) {
 				OffHand:  testimony.Equipment.OffHand,
 			}
 		}
-		if testimony.Conditions != nil {
-			if err := validateConditionSet(testimony.Conditions); err != nil {
-				return nil, fmt.Errorf("invalid conditions: %w", err)
+		if testimony.Statuses != nil {
+			if err := validateStatusSet(testimony.Statuses); err != nil {
+				return nil, fmt.Errorf("invalid statuses: %w", err)
 			}
-			held := append(make([]SeenCondition, 0, len(testimony.Conditions.Conditions)), testimony.Conditions.Conditions...)
-			wire.Conditions = &held
+			held := append(make([]SeenStatus, 0, len(testimony.Statuses.Statuses)), testimony.Statuses.Statuses...)
+			wire.Statuses = &held
 		}
 		return json.Marshal(wire)
 	case LocationUnknown:
@@ -315,8 +315,8 @@ func EncodeSightTestimony(testimony SightTestimony) ([]byte, error) {
 		if testimony.Equipment != nil {
 			return nil, asInvalidData(fmt.Errorf("unknown location cannot carry equipment"))
 		}
-		if testimony.Conditions != nil {
-			return nil, asInvalidData(fmt.Errorf("unknown location cannot carry conditions"))
+		if testimony.Statuses != nil {
+			return nil, asInvalidData(fmt.Errorf("unknown location cannot carry statuses"))
 		}
 		if testimony.Facing != nil {
 			return nil, asInvalidData(fmt.Errorf("unknown location cannot carry facing"))
@@ -332,27 +332,27 @@ func EncodeSightTestimony(testimony SightTestimony) ([]byte, error) {
 
 // deliveredSightPayload returns one stored sight payload as this module hands
 // it OUT — through [Encounter.View], [IntelDelta.FirstContact] and
-// [ExitOutput.Carry] — which is the stored testimony with its Conditions
+// [ExitOutput.Carry] — which is the stored testimony with its Statuses
 // removed.
 //
 // # Stored and delivered are two encodings on purpose
 //
 // The stored form (intel, [EncounterData], the minds' [MonsterView.Holdings] and
-// [Encounter.ObservedContext]) carries every condition a sighting saw, because
+// [Encounter.ObservedContext]) carries every status a sighting saw, because
 // rules read them there (rpg-project#520 R16). The delivered form is what a
 // host relays to a client as an opaque payload, and a client learns what it
-// holds only as typed effect rows the rules compiled — never as raw condition
-// refs it would have to recognise by name. So the conditions stop at this
+// holds only as typed effect rows the rules compiled — never as raw status
+// refs it would have to recognise by name. So the statuses stop at this
 // module's edge, and the only place that edge exists is here: a host cannot
 // strip what it was never told was there.
 //
 // THE HOLD STOPS AT THE SAME EDGE ([SightTestimony.HoldsDoor]): whom it
 // bars is a fact about a viewer, answered by [Encounter.ObservedHolds].
 //
-// A payload whose testimony carries no conditions and no hold is returned
+// A payload whose testimony carries no statuses and no hold is returned
 // unchanged, byte for byte, so a delivered payload is exactly what it was
-// before sightings learned conditions. A payload that does not decode is returned
-// unchanged too, unless it claims a conditions key — that one is refused
+// before sightings learned statuses. A payload that does not decode is returned
+// unchanged too, unless it claims a statuses key — that one is refused
 // (ErrInvalidData) rather than relayed, because passing it on is the leak
 // this function exists to prevent.
 func deliveredSightPayload(payload []byte) ([]byte, error) {
@@ -360,16 +360,16 @@ func deliveredSightPayload(payload []byte) ([]byte, error) {
 	if !ok {
 		var fields map[string]json.RawMessage
 		if json.Unmarshal(payload, &fields) == nil {
-			if _, claims := fields["conditions"]; claims {
-				return nil, fmt.Errorf("undecodable sight testimony carries conditions: %w", ErrInvalidData)
+			if _, claims := fields["statuses"]; claims {
+				return nil, fmt.Errorf("undecodable sight testimony carries statuses: %w", ErrInvalidData)
 			}
 		}
 		return append([]byte(nil), payload...), nil
 	}
-	if testimony.Conditions == nil && testimony.HoldsDoor == "" {
+	if testimony.Statuses == nil && testimony.HoldsDoor == "" {
 		return append([]byte(nil), payload...), nil
 	}
-	testimony.Conditions, testimony.HoldsDoor = nil, ""
+	testimony.Statuses, testimony.HoldsDoor = nil, ""
 	out, err := EncodeSightTestimony(testimony)
 	if err != nil {
 		return nil, fmt.Errorf("deliver sight testimony: %w", err)
@@ -431,7 +431,7 @@ func DecodeSightTestimony(payload []byte) (SightTestimony, bool) {
 	downPresent := present.has(sightFieldDown)
 	equipmentPresent := present.has(sightFieldEquipment)
 	blocksPresent := present.has(sightFieldBlocksMovement)
-	conditionsPresent := present.has(sightFieldConditions)
+	statusesPresent := present.has(sightFieldStatuses)
 	appearancePresent := present.has(sightFieldAppearanceRef)
 	activityPresent := present.has(sightFieldDefaultActivityRef)
 	channelsPresent := present.has(sightFieldMaterialChannels)
@@ -484,15 +484,15 @@ func DecodeSightTestimony(payload []byte) (SightTestimony, bool) {
 		hands = &HeldEquipment{MainHand: wire.Equipment.MainHand, OffHand: wire.Equipment.OffHand}
 	}
 
-	// A present key must hold a list: "conditions": null would decode as
+	// A present key must hold a list: "statuses": null would decode as
 	// not observed while claiming the key, which is two answers in one.
-	if conditionsPresent && wire.Conditions == nil {
+	if statusesPresent && wire.Statuses == nil {
 		return SightTestimony{}, false
 	}
-	var held *ConditionSet
-	if wire.Conditions != nil {
-		held = &ConditionSet{Conditions: append(make([]SeenCondition, 0, len(*wire.Conditions)), *wire.Conditions...)}
-		if validateConditionSet(held) != nil {
+	var held *StatusSet
+	if wire.Statuses != nil {
+		held = &StatusSet{Statuses: append(make([]SeenStatus, 0, len(*wire.Statuses)), *wire.Statuses...)}
+		if validateStatusSet(held) != nil {
 			return SightTestimony{}, false
 		}
 	}
@@ -510,7 +510,7 @@ func DecodeSightTestimony(payload []byte) (SightTestimony, bool) {
 			BlocksMovement:     wire.BlocksMovement,
 			HoldsDoor:          DoorID(wire.HoldsDoor),
 			Equipment:          hands,
-			Conditions:         held,
+			Statuses:           held,
 			AppearanceRef:      wire.AppearanceRef,
 			DefaultActivityRef: wire.DefaultActivityRef,
 			StatusActivityRef:  wire.StatusActivityRef,
@@ -520,9 +520,9 @@ func DecodeSightTestimony(payload []byte) (SightTestimony, bool) {
 			Heading:            wire.Heading,
 		}, true
 	case LocationUnknown:
-		// Nobody in view has a position, a standing, hands or conditions to
+		// Nobody in view has a position, a standing, hands or statuses to
 		// observe.
-		if xPresent || yPresent || downPresent || present.has(sightFieldDead) || equipmentPresent || blocksPresent || conditionsPresent || appearancePresent ||
+		if xPresent || yPresent || downPresent || present.has(sightFieldDead) || equipmentPresent || blocksPresent || statusesPresent || appearancePresent ||
 			facingPresent || headingPresent || activityPresent || holdsPresent || channelsPresent ||
 			statusActivityPresent || statusVisualsPresent {
 			return SightTestimony{}, false

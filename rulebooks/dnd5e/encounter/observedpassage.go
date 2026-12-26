@@ -99,7 +99,7 @@ func (e *Encounter) refreshChangedStanding(state *participationState) (map[Membe
 	}
 	// ANNOUNCE WHAT THE REBUILD CHANGED, not what the pre-check flagged. The
 	// check above only decides whether to rebuild; the rebuild rewrites EVERY
-	// observer's testimony of every subject, so a target whose conditions
+	// observer's testimony of every subject, so a target whose statuses
 	// changed in the same train as its attacker turned is rewritten too, and
 	// a beat naming only the attacker would leave the watcher's client
 	// holding the old sighting of the target — a host's own freshness pass

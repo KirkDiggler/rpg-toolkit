@@ -62,7 +62,7 @@ func Example_theDoorway() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{"goblin": {SpeedFeet: 30}, "alice": {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

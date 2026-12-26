@@ -162,14 +162,14 @@ func TestTheWhenSentencesListStatus(t *testing.T) {
 type statusSheets struct {
 	held map[encounter.MemberID][]string
 	// conditions are the rulebook conditions each member holds
-	// ([encounter.SheetFacts.HeldConditions], rpg-project#1654).
+	// ([encounter.SheetFacts.HeldStatuses], rpg-project#1654).
 	conditions map[encounter.MemberID][]string
 }
 
 func (s statusSheets) Sheets(members []encounter.MemberID) (map[encounter.MemberID]encounter.SheetFacts, error) {
 	out := make(map[encounter.MemberID]encounter.SheetFacts, len(members))
 	for _, id := range members {
-		out[id] = encounter.SheetFacts{SpeedFeet: castleSpeedFeet, Statuses: s.held[id], HeldConditions: s.conditions[id]}
+		out[id] = encounter.SheetFacts{SpeedFeet: castleSpeedFeet, Statuses: s.held[id], HeldStatuses: s.conditions[id]}
 	}
 
 	return out, nil

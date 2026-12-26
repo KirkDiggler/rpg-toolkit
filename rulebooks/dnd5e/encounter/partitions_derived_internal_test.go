@@ -27,7 +27,7 @@ func TestPartitions_DerivedOnce(t *testing.T) {
 		return Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        sheetFacts{"talker": {SpeedFeet: 30}, "listener": {SpeedFeet: 30, PassivePerception: 30}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

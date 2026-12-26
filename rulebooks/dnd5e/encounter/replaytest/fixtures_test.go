@@ -145,7 +145,7 @@ func setupOn(
 		Capabilities: encounter.Capabilities{
 			Sight:         plainSight{feet: 60},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: down,
 			Initiative:    h.initiative,

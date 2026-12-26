@@ -14,7 +14,7 @@ func TestDeliveredSightPayload(t *testing.T) {
 		without, err := EncodeSightTestimony(SightTestimony{State: LocationKnown})
 		require.NoError(t, err)
 		with, err := EncodeSightTestimony(SightTestimony{
-			State: LocationKnown, Conditions: &ConditionSet{Conditions: []SeenCondition{{ConditionKey: ConditionKey{ConditionRef: "r", SourceID: "s"}}}},
+			State: LocationKnown, Statuses: &StatusSet{Statuses: []SeenStatus{{StatusKey: StatusKey{StatusRef: "r", Link: "s"}}}},
 		})
 		require.NoError(t, err)
 		got, err := deliveredSightPayload(with)
@@ -30,7 +30,7 @@ func TestDeliveredSightPayload(t *testing.T) {
 		require.Equal(t, byte('{'), legacy[0], "a copy, not the stored bytes")
 	})
 	t.Run("an undecodable payload claiming conditions is refused, not relayed", func(t *testing.T) {
-		_, err := deliveredSightPayload([]byte(`{"state":"known","x":1,"y":2,"conditions":null}`))
+		_, err := deliveredSightPayload([]byte(`{"state":"known","x":1,"y":2,"statuses":null}`))
 		require.ErrorIs(t, err, ErrInvalidData)
 	})
 	t.Run("an undecodable payload without conditions passes through", func(t *testing.T) {

@@ -43,8 +43,8 @@
 // The composition holds no rules of its own that it could hold instead.
 // InitiativeRoller, Participation, and Sight are SUPPLIED at construction and
 // consulted during play, never defaulted (rpg-toolkit#1033). The constructor
-// fields are Capabilities.Participation and Capabilities.Conditions, each
-// refused when nil (ErrNoParticipation, ErrNoConditions); nothing defaults to
+// fields are Capabilities.Participation and Capabilities.HeldStatuses, each
+// refused when nil (ErrNoParticipation, ErrNoHeldStatuses); nothing defaults to
 // everyone active or to nobody holding anything. Randomness, life-state
 // participation and light remain facts this module asks for rather than facts
 // it knows (C1).
@@ -69,14 +69,14 @@
 // ObservedContext returns detached current sight facts plus the observer's own
 // placement. Distances are measured between those projected positions, not live
 // target cells. Pair relationships share BelievedStance's owner and retain the
-// original observer. Each sighted member carries the conditions the observer saw
+// original observer. Each sighted member carries the statuses the observer saw
 // it holding at the moment of sighting, unfiltered (rpg-project#520 R16). Missing
-// observed standing, hands, conditions or relationships remain absent; memories
+// observed standing, hands, statuses or relationships remain absent; memories
 // and other sensory channels do not supply current sight facts. The read
-// consults no live participation, equipment, conditions or sight capability and
+// consults no live participation, equipment, statuses or sight capability and
 // never refreshes perception. Its universe is observations, not all
 // participants: it cannot prove no unseen neighbor exists, expose target senses
-// or any condition state beyond what was seen held, or decide whether a rule
+// or any status state beyond what was seen held, or decide whether a rule
 // such as a damage benefit applies.
 //
 // # Movement passage
@@ -285,11 +285,11 @@
 //
 // What a held status shows on a member is captured beside the authored default,
 // never in its place: [StatusShows], an optional question a host's
-// [Conditions] may answer, says for each member ONE body activity id and the
+// [HeldStatuses] may answer, says for each member ONE body activity id and the
 // visual ids drawn on it, and every refresh captures them into
 // SightTestimony.StatusActivityRef and StatusVisualRefs (wire keys
 // status_activity_ref and status_visual_refs, written only when present). They
-// are sight facts, delivered to the observer unlike Conditions. A host that
+// are sight facts, delivered to the observer unlike Statuses. A host that
 // does not answer changes nothing; a memory keeps what it last saw; a Recheck
 // re-captures them with the rest of every watcher's testimony. Ids are checked
 // by shape only; the choice of which status's activity plays is the host's.

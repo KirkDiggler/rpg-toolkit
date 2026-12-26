@@ -57,7 +57,7 @@ import (
 // world clock, round by round, waking whoever is due. Then one sight refresh
 // for everyone settles both ends: who lost them, who gained them, the cells
 // they now learn, and a fight that forms where hostile sight meets.
-// Concentration, conditions and sight areas are untouched: none of them is
+// Concentration, statuses and sight areas are untouched: none of them is
 // bound to where a member stands. Posts are bypassed: a relocation crosses
 // nothing for a post to hold.
 //

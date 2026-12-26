@@ -48,7 +48,7 @@ func facingCapabilities() encounter.Capabilities {
 	return encounter.Capabilities{
 		Sight:         facingSight{},
 		Equipment:     encounter.UnobservedEquipment{},
-		Conditions:    encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
 		Sheets:        castleSheets{},
 		Participation: &castleStanding{down: map[encounter.MemberID]bool{}},
 		Initiative:    orderAsGiven{},

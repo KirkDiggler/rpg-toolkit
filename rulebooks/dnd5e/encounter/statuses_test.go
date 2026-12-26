@@ -31,7 +31,7 @@ const (
 // table that a test can change MID-SCENE. A member absent from the table is
 // answered for with nil: nothing to observe. Hands are never observed.
 type conditionTable struct {
-	held  map[encounter.MemberID]*encounter.ConditionSet
+	held  map[encounter.MemberID]*encounter.StatusSet
 	calls int
 }
 
@@ -39,9 +39,9 @@ func (c *conditionTable) Equipment(members []encounter.MemberID) (map[encounter.
 	return encounter.UnobservedEquipment{}.Equipment(members)
 }
 
-func (c *conditionTable) Conditions(members []encounter.MemberID) (map[encounter.MemberID]*encounter.ConditionSet, error) {
+func (c *conditionTable) HeldStatuses(members []encounter.MemberID) (map[encounter.MemberID]*encounter.StatusSet, error) {
 	c.calls++
-	out := make(map[encounter.MemberID]*encounter.ConditionSet, len(members))
+	out := make(map[encounter.MemberID]*encounter.StatusSet, len(members))
 	for _, id := range members {
 		out[id] = c.held[id]
 	}
@@ -54,7 +54,7 @@ type conditionsSkipping struct {
 	skip encounter.MemberID
 }
 
-func (c conditionsSkipping) Conditions(members []encounter.MemberID) (map[encounter.MemberID]*encounter.ConditionSet, error) {
+func (c conditionsSkipping) HeldStatuses(members []encounter.MemberID) (map[encounter.MemberID]*encounter.StatusSet, error) {
 	out := noConditionsObserved(members)
 	delete(out, c.skip)
 	return out, nil
@@ -63,7 +63,7 @@ func (c conditionsSkipping) Conditions(members []encounter.MemberID) (map[encoun
 // conditionsForAStranger names somebody who is not a member.
 type conditionsForAStranger struct{ encounter.UnobservedEquipment }
 
-func (conditionsForAStranger) Conditions(members []encounter.MemberID) (map[encounter.MemberID]*encounter.ConditionSet, error) {
+func (conditionsForAStranger) HeldStatuses(members []encounter.MemberID) (map[encounter.MemberID]*encounter.StatusSet, error) {
 	out := noConditionsObserved(members)
 	out["nobody-here"] = nil
 	return out, nil
@@ -71,12 +71,12 @@ func (conditionsForAStranger) Conditions(members []encounter.MemberID) (map[enco
 
 // heldSet builds an observed set. Its list is never nil, matching what decode
 // yields for an observed empty set.
-func heldSet(conditions ...encounter.ConditionKey) *encounter.ConditionSet {
-	seen := make([]encounter.SeenCondition, 0, len(conditions))
+func heldSet(conditions ...encounter.StatusKey) *encounter.StatusSet {
+	seen := make([]encounter.SeenStatus, 0, len(conditions))
 	for _, key := range conditions {
-		seen = append(seen, encounter.SeenCondition{ConditionKey: key})
+		seen = append(seen, encounter.SeenStatus{StatusKey: key})
 	}
-	return &encounter.ConditionSet{Conditions: seen}
+	return &encounter.StatusSet{Statuses: seen}
 }
 
 type sightingConditionsSuite struct {
@@ -91,8 +91,8 @@ func TestSightingConditionsSuite(t *testing.T) {
 }
 
 func (s *sightingConditionsSuite) SetupTest() {
-	s.table = &conditionTable{held: map[encounter.MemberID]*encounter.ConditionSet{
-		goblin: heldSet(encounter.ConditionKey{ConditionRef: faerieFire, SourceID: clericSource}),
+	s.table = &conditionTable{held: map[encounter.MemberID]*encounter.StatusSet{
+		goblin: heldSet(encounter.StatusKey{StatusRef: faerieFire, Link: clericSource}),
 		bob:    heldSet(),
 	}}
 	s.sight = &sightList{fallback: unlimitedSight}
@@ -105,7 +105,7 @@ func (s *sightingConditionsSuite) SetupTest() {
 // which conditions they carry, so one value can fill both capabilities.
 type heldAndConditioned interface {
 	encounter.Equipment
-	encounter.Conditions
+	encounter.HeldStatuses
 }
 
 func (s *sightingConditionsSuite) SetupSubTest() { s.SetupTest() }
@@ -125,7 +125,7 @@ func (s *sightingConditionsSuite) setup(equipment heldAndConditioned) *encounter
 		Capabilities: encounter.Capabilities{
 			Sight:         s.sight,
 			Equipment:     equipment,
-			Conditions:    equipment,
+			HeldStatuses:  equipment,
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -145,7 +145,7 @@ func (s *sightingConditionsSuite) loadInput(data encounter.EncounterData, equipm
 		Capabilities: encounter.Capabilities{
 			Sight:         s.sight,
 			Equipment:     equipment,
-			Conditions:    equipment,
+			HeldStatuses:  equipment,
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -180,18 +180,18 @@ func (s *sightingConditionsSuite) recheck(id encounter.MemberID) {
 func (s *sightingConditionsSuite) TestSightingSnapshotsConditions() {
 	member, ok := s.observed(s.enc, goblin)
 	s.Require().True(ok, "alice sees the goblin")
-	s.Equal(heldSet(encounter.ConditionKey{ConditionRef: faerieFire, SourceID: clericSource}), member.Conditions)
+	s.Equal(heldSet(encounter.StatusKey{StatusRef: faerieFire, Link: clericSource}), member.Statuses)
 }
 
 func (s *sightingConditionsSuite) TestUnknownAndObservedEmptyStayDistinct() {
 	vendor, ok := s.observed(s.enc, "vendor")
 	s.Require().True(ok)
-	s.Nil(vendor.Conditions, "nothing to observe is not seen holding none")
+	s.Nil(vendor.Statuses, "nothing to observe is not seen holding none")
 
 	b, ok := s.observed(s.enc, bob)
 	s.Require().True(ok)
-	s.Require().NotNil(b.Conditions, "seen holding none is an observation")
-	s.Empty(b.Conditions.Conditions)
+	s.Require().NotNil(b.Statuses, "seen holding none is an observation")
+	s.Empty(b.Statuses.Statuses)
 
 	s.Run("and across a save and load", func() {
 		raw, err := json.Marshal(s.enc.ToData())
@@ -200,60 +200,60 @@ func (s *sightingConditionsSuite) TestUnknownAndObservedEmptyStayDistinct() {
 		s.Require().NoError(json.Unmarshal(raw, &data))
 		// A capability that would now answer differently proves Load reads the
 		// saved testimony rather than re-asking.
-		s.table.held = map[encounter.MemberID]*encounter.ConditionSet{}
+		s.table.held = map[encounter.MemberID]*encounter.StatusSet{}
 		loaded, err := encounter.LoadEncounter(s.loadInput(data, s.table))
 		s.Require().NoError(err)
 
 		vendor, ok := s.observed(loaded, "vendor")
 		s.Require().True(ok)
-		s.Nil(vendor.Conditions)
+		s.Nil(vendor.Statuses)
 		b, ok := s.observed(loaded, bob)
 		s.Require().True(ok)
-		s.Require().NotNil(b.Conditions)
-		s.Empty(b.Conditions.Conditions)
+		s.Require().NotNil(b.Statuses)
+		s.Empty(b.Statuses.Statuses)
 		g, ok := s.observed(loaded, goblin)
 		s.Require().True(ok)
-		s.Equal(heldSet(encounter.ConditionKey{ConditionRef: faerieFire, SourceID: clericSource}), g.Conditions)
+		s.Equal(heldSet(encounter.StatusKey{StatusRef: faerieFire, Link: clericSource}), g.Statuses)
 	})
 }
 
 func (s *sightingConditionsSuite) TestSightingIsTestimonyNotALiveRead() {
 	// Change the truth twice without a refresh: once by replacing the answer
 	// and once by editing the very set the capability handed over.
-	s.table.held[goblin].Conditions[0].ConditionRef = guidingBolt
-	s.table.held[bob] = heldSet(encounter.ConditionKey{ConditionRef: guidingBolt, SourceID: clericSource})
+	s.table.held[goblin].Statuses[0].StatusRef = guidingBolt
+	s.table.held[bob] = heldSet(encounter.StatusKey{StatusRef: guidingBolt, Link: clericSource})
 
 	g, _ := s.observed(s.enc, goblin)
-	s.Equal(heldSet(encounter.ConditionKey{ConditionRef: faerieFire, SourceID: clericSource}), g.Conditions,
+	s.Equal(heldSet(encounter.StatusKey{StatusRef: faerieFire, Link: clericSource}), g.Statuses,
 		"the snapshot neither re-reads nor aliases the sheet")
 	b, _ := s.observed(s.enc, bob)
-	s.Require().NotNil(b.Conditions)
-	s.Empty(b.Conditions.Conditions)
+	s.Require().NotNil(b.Statuses)
+	s.Empty(b.Statuses.Statuses)
 
 	s.recheck(bob)
 	b, _ = s.observed(s.enc, bob)
-	s.Equal(heldSet(encounter.ConditionKey{ConditionRef: guidingBolt, SourceID: clericSource}), b.Conditions)
+	s.Equal(heldSet(encounter.StatusKey{StatusRef: guidingBolt, Link: clericSource}), b.Statuses)
 }
 
 func (s *sightingConditionsSuite) TestRecheckPicksUpAddedAndRemovedConditions() {
 	s.table.held[goblin] = heldSet(
-		encounter.ConditionKey{ConditionRef: guidingBolt, SourceID: clericSource},
-		encounter.ConditionKey{ConditionRef: "dnd5e:conditions:prone"},
+		encounter.StatusKey{StatusRef: guidingBolt, Link: clericSource},
+		encounter.StatusKey{StatusRef: "dnd5e:conditions:prone"},
 	)
 	s.recheck(goblin)
 
 	g, ok := s.observed(s.enc, goblin)
 	s.Require().True(ok)
 	s.Equal(heldSet(
-		encounter.ConditionKey{ConditionRef: guidingBolt, SourceID: clericSource},
-		encounter.ConditionKey{ConditionRef: "dnd5e:conditions:prone"},
-	), g.Conditions, "faerie fire gone, two added, in the order reported")
+		encounter.StatusKey{StatusRef: guidingBolt, Link: clericSource},
+		encounter.StatusKey{StatusRef: "dnd5e:conditions:prone"},
+	), g.Statuses, "faerie fire gone, two added, in the order reported")
 
 	s.table.held[goblin] = heldSet()
 	s.recheck(goblin)
 	g, _ = s.observed(s.enc, goblin)
-	s.Require().NotNil(g.Conditions)
-	s.Empty(g.Conditions.Conditions, "the last condition removed is observed none, not unknown")
+	s.Require().NotNil(g.Statuses)
+	s.Empty(g.Statuses.Statuses, "the last condition removed is observed none, not unknown")
 }
 
 func (s *sightingConditionsSuite) TestConditionsAskedOncePerRefresh() {
@@ -266,7 +266,7 @@ func (s *sightingConditionsSuite) TestUnsightedMemberExposesNothing() {
 	// Alice's light shrinks to her own cell, then the goblin's truth changes.
 	s.sight.reach = map[encounter.MemberID]int{alice: 0}
 	s.recheck(alice)
-	s.table.held[goblin] = heldSet(encounter.ConditionKey{ConditionRef: guidingBolt, SourceID: clericSource})
+	s.table.held[goblin] = heldSet(encounter.StatusKey{StatusRef: guidingBolt, Link: clericSource})
 	s.recheck(goblin)
 
 	_, ok := s.observed(s.enc, goblin)
@@ -278,7 +278,7 @@ func (s *sightingConditionsSuite) TestUnsightedMemberExposesNothing() {
 	s.Empty(h.CurrentVia, "a memory, not a current sighting")
 	memory, valid := encounter.DecodeSightTestimony(h.Payload)
 	s.Require().True(valid)
-	s.Equal(heldSet(encounter.ConditionKey{ConditionRef: faerieFire, SourceID: clericSource}), memory.Conditions)
+	s.Equal(heldSet(encounter.StatusKey{StatusRef: faerieFire, Link: clericSource}), memory.Statuses)
 
 	// Bob still sees the goblin, and sees the new truth.
 	bobView, err := s.enc.ObservedContext(&encounter.ViewInput{Member: bob})
@@ -287,7 +287,7 @@ func (s *sightingConditionsSuite) TestUnsightedMemberExposesNothing() {
 	for _, m := range bobView.Members {
 		if m.ID == goblin {
 			found = true
-			s.Equal(heldSet(encounter.ConditionKey{ConditionRef: guidingBolt, SourceID: clericSource}), m.Conditions)
+			s.Equal(heldSet(encounter.StatusKey{StatusRef: guidingBolt, Link: clericSource}), m.Statuses)
 		}
 	}
 	s.True(found)
@@ -300,7 +300,7 @@ func (s *sightingConditionsSuite) TestLegacyTestimonyLoadsAsNotObserved() {
 		State: encounter.LocationKnown, Position: cellAt(2, 0),
 	})
 	s.Require().NoError(err)
-	s.NotContains(string(payload), "conditions")
+	s.NotContains(string(payload), "statuses")
 	holding.Payload = payload
 	data.Perception.Intel.Holdings["member|alice"]["member|goblin"][""] = holding
 
@@ -308,7 +308,7 @@ func (s *sightingConditionsSuite) TestLegacyTestimonyLoadsAsNotObserved() {
 	s.Require().NoError(err)
 	g, ok := s.observed(loaded, goblin)
 	s.Require().True(ok)
-	s.Nil(g.Conditions, "testimony from before conditions existed says they were not observed")
+	s.Nil(g.Statuses, "testimony from before conditions existed says they were not observed")
 }
 
 func (s *sightingConditionsSuite) TestConditionsNowRefusesStrangerAndSkippedMember() {
@@ -318,25 +318,25 @@ func (s *sightingConditionsSuite) TestConditionsNowRefusesStrangerAndSkippedMemb
 	})
 	s.Run("skipped", func() {
 		_, err := encounter.NewEncounter(s.setup(conditionsSkipping{skip: goblin}))
-		s.Require().ErrorIs(err, encounter.ErrNoConditions)
+		s.Require().ErrorIs(err, encounter.ErrNoHeldStatuses)
 	})
 }
 
 func (s *sightingConditionsSuite) TestConditionsNowRefusesMalformedEntries() {
-	cases := map[string]*encounter.ConditionSet{
-		"empty ref": heldSet(encounter.ConditionKey{SourceID: clericSource}),
+	cases := map[string]*encounter.StatusSet{
+		"empty ref": heldSet(encounter.StatusKey{Link: clericSource}),
 	}
 	for name, set := range cases {
 		s.Run(name, func() {
-			table := &conditionTable{held: map[encounter.MemberID]*encounter.ConditionSet{goblin: set}}
+			table := &conditionTable{held: map[encounter.MemberID]*encounter.StatusSet{goblin: set}}
 			_, err := encounter.NewEncounter(s.setup(table))
 			s.Require().ErrorIs(err, encounter.ErrInvalidData)
 		})
 	}
 	s.Run("same ref from two sources is two conditions", func() {
-		table := &conditionTable{held: map[encounter.MemberID]*encounter.ConditionSet{goblin: heldSet(
-			encounter.ConditionKey{ConditionRef: faerieFire, SourceID: clericSource},
-			encounter.ConditionKey{ConditionRef: faerieFire, SourceID: "druid"},
+		table := &conditionTable{held: map[encounter.MemberID]*encounter.StatusSet{goblin: heldSet(
+			encounter.StatusKey{StatusRef: faerieFire, Link: clericSource},
+			encounter.StatusKey{StatusRef: faerieFire, Link: "druid"},
 		)}}
 		_, err := encounter.NewEncounter(s.setup(table))
 		s.Require().NoError(err)
@@ -344,48 +344,48 @@ func (s *sightingConditionsSuite) TestConditionsNowRefusesMalformedEntries() {
 }
 
 func TestSightTestimonyConditionsRoundTrip(t *testing.T) {
-	for name, set := range map[string]*encounter.ConditionSet{
+	for name, set := range map[string]*encounter.StatusSet{
 		"not observed": nil,
 		"seen none":    heldSet(),
 		"seen two": heldSet(
-			encounter.ConditionKey{ConditionRef: guidingBolt, SourceID: clericSource},
-			encounter.ConditionKey{ConditionRef: faerieFire},
+			encounter.StatusKey{StatusRef: guidingBolt, Link: clericSource},
+			encounter.StatusKey{StatusRef: faerieFire},
 		),
 	} {
 		t.Run(name, func(t *testing.T) {
 			payload, err := encounter.EncodeSightTestimony(encounter.SightTestimony{
-				State: encounter.LocationKnown, Position: spatial.Position{X: 1, Y: 2}, Conditions: set,
+				State: encounter.LocationKnown, Position: spatial.Position{X: 1, Y: 2}, Statuses: set,
 			})
 			require.NoError(t, err)
 
 			var fields map[string]json.RawMessage
 			require.NoError(t, json.Unmarshal(payload, &fields))
-			raw, present := fields["conditions"]
+			raw, present := fields["statuses"]
 			switch {
 			case set == nil:
 				require.False(t, present, "not observed omits the key")
-			case len(set.Conditions) == 0:
+			case len(set.Statuses) == 0:
 				require.JSONEq(t, `[]`, string(raw), "seen none encodes an empty list")
 			default:
-				require.JSONEq(t, `[{"condition_ref":"`+guidingBolt+`","source_id":"cleric"},{"condition_ref":"`+faerieFire+`","source_id":""}]`, string(raw))
+				require.JSONEq(t, `[{"status_ref":"`+guidingBolt+`","link":"cleric"},{"status_ref":"`+faerieFire+`","link":""}]`, string(raw))
 			}
 
 			got, ok := encounter.DecodeSightTestimony(payload)
 			require.True(t, ok)
-			require.Equal(t, set, got.Conditions, "order and the nil/empty distinction survive")
+			require.Equal(t, set, got.Statuses, "order and the nil/empty distinction survive")
 		})
 	}
 }
 
 func TestSightTestimonyRefusesConditionsOnUnknownAndLegacy(t *testing.T) {
 	_, err := encounter.EncodeSightTestimony(encounter.SightTestimony{
-		State: encounter.LocationUnknown, Conditions: heldSet(),
+		State: encounter.LocationUnknown, Statuses: heldSet(),
 	})
 	require.Error(t, err, "unknown location cannot carry conditions")
 
 	for name, payload := range map[string]string{
-		"unknown carrying conditions":         `{"state":"unknown","conditions":[]}`,
-		"legacy untagged carrying conditions": `{"x":1,"y":2,"conditions":[]}`,
+		"unknown carrying conditions":         `{"state":"unknown","statuses":[]}`,
+		"legacy untagged carrying conditions": `{"x":1,"y":2,"statuses":[]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, ok := encounter.DecodeSightTestimony([]byte(payload))
@@ -396,28 +396,28 @@ func TestSightTestimonyRefusesConditionsOnUnknownAndLegacy(t *testing.T) {
 
 func TestDecodeRefusesMalformedConditions(t *testing.T) {
 	for name, conditions := range map[string]string{
-		"empty ref":     `[{"condition_ref":"","source_id":"cleric"}]`,
-		"missing ref":   `[{"source_id":"cleric"}]`,
+		"empty ref":     `[{"status_ref":"","link":"cleric"}]`,
+		"missing ref":   `[{"link":"cleric"}]`,
 		"null":          `null`,
-		"unknown field": `[{"condition_ref":"a","state":{}}]`,
-		"not a list":    `{"condition_ref":"a"}`,
+		"unknown field": `[{"status_ref":"a","state":{}}]`,
+		"not a list":    `{"status_ref":"a"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, ok := encounter.DecodeSightTestimony([]byte(`{"state":"known","x":1,"y":2,"conditions":` + conditions + `}`))
+			_, ok := encounter.DecodeSightTestimony([]byte(`{"state":"known","x":1,"y":2,"statuses":` + conditions + `}`))
 			require.False(t, ok)
 		})
 	}
 
 	_, err := encounter.EncodeSightTestimony(encounter.SightTestimony{
-		State: encounter.LocationKnown, Conditions: heldSet(encounter.ConditionKey{SourceID: "x"}),
+		State: encounter.LocationKnown, Statuses: heldSet(encounter.StatusKey{Link: "x"}),
 	})
 	require.Error(t, err, "encode validates the same way")
 
 	// A repeated row is the same condition held twice, not malformed.
-	held, ok := encounter.DecodeSightTestimony([]byte(`{"state":"known","x":1,"y":2,"conditions":` +
-		`[{"condition_ref":"a","source_id":"x"},{"condition_ref":"a","source_id":"x"}]}`))
+	held, ok := encounter.DecodeSightTestimony([]byte(`{"state":"known","x":1,"y":2,"statuses":` +
+		`[{"status_ref":"a","link":"x"},{"status_ref":"a","link":"x"}]}`))
 	require.True(t, ok, "a row held twice decodes")
-	require.Len(t, held.Conditions.Conditions, 2)
+	require.Len(t, held.Statuses.Statuses, 2)
 }
 
 // storedSightOf decodes the testimony observer holds about subject as it is
@@ -448,14 +448,14 @@ func (s *sightingConditionsSuite) viewPayloadOf(enc *encounter.Encounter, observ
 func (s *sightingConditionsSuite) requireNoConditionsKey(payload []byte) {
 	var fields map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal(payload, &fields))
-	s.NotContains(fields, "conditions", "a delivered payload never carries seen conditions: %s", payload)
+	s.NotContains(fields, "statuses", "a delivered payload never carries seen conditions: %s", payload)
 }
 
 func (s *sightingConditionsSuite) TestDeliveredPayloadsCarryNoConditions() {
 	s.Run("View", func() {
 		s.requireNoConditionsKey(s.viewPayloadOf(s.enc, alice, goblin))
 		s.requireNoConditionsKey(s.viewPayloadOf(s.enc, alice, bob))
-		s.NotNil(s.storedSightOf(s.enc, alice, goblin).Conditions, "while the stored testimony keeps them")
+		s.NotNil(s.storedSightOf(s.enc, alice, goblin).Statuses, "while the stored testimony keeps them")
 	})
 	s.Run("first contact", func() {
 		joined, err := s.enc.Join(&encounter.JoinInput{Member: "carol", Kind: encounter.KindPlayer, Cell: cellAt(3, 0)})
@@ -470,8 +470,8 @@ func (s *sightingConditionsSuite) TestDeliveredPayloadsCarryNoConditions() {
 			}
 		}
 		s.True(found, "carol's first contact includes the goblin")
-		s.Equal(heldSet(encounter.ConditionKey{ConditionRef: faerieFire, SourceID: clericSource}),
-			s.storedSightOf(s.enc, "carol", goblin).Conditions)
+		s.Equal(heldSet(encounter.StatusKey{StatusRef: faerieFire, Link: clericSource}),
+			s.storedSightOf(s.enc, "carol", goblin).Statuses)
 	})
 	s.Run("exit carry", func() {
 		exited, err := s.enc.Exit(&encounter.ExitInput{Member: alice})
@@ -488,7 +488,7 @@ func (s *sightingConditionsSuite) TestDeliveredPayloadsCarryNoConditions() {
 	})
 	s.Run("the delivered bytes are the testimony without conditions", func() {
 		stored := s.storedSightOf(s.enc, alice, goblin)
-		stored.Conditions = nil
+		stored.Statuses = nil
 		want, err := encounter.EncodeSightTestimony(stored)
 		s.Require().NoError(err)
 		s.Equal(string(want), string(s.viewPayloadOf(s.enc, alice, goblin)))
@@ -506,12 +506,12 @@ func (s *sightingConditionsSuite) TestAConditionsOnlyChangeStillTellsWatchers() 
 	s.Require().NoError(err)
 	seen := len(story)
 
-	s.table.held[goblin] = heldSet(encounter.ConditionKey{ConditionRef: guidingBolt, SourceID: clericSource})
+	s.table.held[goblin] = heldSet(encounter.StatusKey{StatusRef: guidingBolt, Link: clericSource})
 	s.recheck(goblin)
 
 	s.Equal(string(before), string(s.viewPayloadOf(s.enc, alice, goblin)), "delivery cannot see the change")
 	g, _ := s.observed(s.enc, goblin)
-	s.Equal(heldSet(encounter.ConditionKey{ConditionRef: guidingBolt, SourceID: clericSource}), g.Conditions)
+	s.Equal(heldSet(encounter.StatusKey{StatusRef: guidingBolt, Link: clericSource}), g.Statuses)
 
 	story, err = s.enc.Story(&encounter.StoryInput{Audience: alice})
 	s.Require().NoError(err)
@@ -524,7 +524,7 @@ func (s *sightingConditionsSuite) TestAConditionsOnlyChangeStillTellsWatchers() 
 		s.Require().NoError(json.Unmarshal(entry.Payload, &beat))
 		if beat.Beat == encounter.BeatSighted {
 			changed = append(changed, beat.Changed...)
-			s.NotContains(string(entry.Payload), "conditions", "the beat names who, never what")
+			s.NotContains(string(entry.Payload), "statuses", "the beat names who, never what")
 		}
 	}
 	s.Equal([]string{string(goblin)}, changed)
@@ -542,7 +542,7 @@ func (s *sightingConditionsSuite) TestATurningAttackStillAnnouncesItsTargetsNewC
 	s.Require().NoError(err)
 	seen := len(story)
 
-	s.table.held[bob] = heldSet(encounter.ConditionKey{ConditionRef: guidingBolt, SourceID: clericSource})
+	s.table.held[bob] = heldSet(encounter.StatusKey{StatusRef: guidingBolt, Link: clericSource})
 	_, err = recordOne(s.enc, &encounter.RecordInput{
 		Kind: encounter.OutcomeStruck, Actor: goblin, Targets: []encounter.MemberID{bob},
 	})
@@ -556,7 +556,7 @@ func (s *sightingConditionsSuite) TestATurningAttackStillAnnouncesItsTargetsNewC
 		}
 	}
 	b, _ := s.observed(s.enc, bob)
-	s.Equal(heldSet(encounter.ConditionKey{ConditionRef: guidingBolt, SourceID: clericSource}), b.Conditions,
+	s.Equal(heldSet(encounter.StatusKey{StatusRef: guidingBolt, Link: clericSource}), b.Statuses,
 		"alice's testimony of bob was rewritten")
 
 	story, err = s.enc.Story(&encounter.StoryInput{Audience: alice})

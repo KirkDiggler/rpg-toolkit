@@ -47,7 +47,7 @@ func thenSetup(dispositions []DispositionInput) *SetupInput {
 		Capabilities: Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        sheetFacts{"veteran": {SpeedFeet: 30}, "thug": {SpeedFeet: 30}, "hero": {SpeedFeet: 30}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

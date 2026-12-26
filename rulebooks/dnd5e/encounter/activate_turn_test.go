@@ -155,7 +155,7 @@ func (sc abilityScene) build(t *testing.T) builtScene {
 	}
 	caps := encounter.Capabilities{
 		Sight:     everyoneSeesTheWholeMap{},
-		Equipment: encounter.UnobservedEquipment{}, Conditions: encounter.UnobservedEquipment{},
+		Equipment: encounter.UnobservedEquipment{}, HeldStatuses: encounter.UnobservedEquipment{},
 		Sheets: sheetFacts{
 			alice:      {SpeedFeet: 30},
 			lieutenant: {SpeedFeet: 30, Actions: []encounter.ActionView{{Ref: testMeleeAction, RangeFeet: 5}}},
@@ -576,7 +576,7 @@ func TestASheetsAbilitiesAreJudgedAtTheDoor(t *testing.T) {
 				Endings: []encounter.EndingInput{{Key: "withdrawn", Trigger: encounter.TriggerExternal{}}},
 				Capabilities: encounter.Capabilities{
 					Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{},
-					Conditions: encounter.UnobservedEquipment{},
+					HeldStatuses: encounter.UnobservedEquipment{},
 					Sheets: sheetFacts{
 						alice:      {SpeedFeet: 30},
 						lieutenant: {SpeedFeet: 30, Abilities: tc.abilities},

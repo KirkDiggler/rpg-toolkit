@@ -20,7 +20,7 @@ type BehaviorVocabularyInput struct {
 	Topics []TopicID
 	// Statuses are the status ids a step may wait on as `status_given:<id>` and
 	// `status_ended:<id>` (rpg-project#1656): the site's own and the rulebook's
-	// readable conditions.
+	// readable statuses.
 	Statuses []string
 }
 

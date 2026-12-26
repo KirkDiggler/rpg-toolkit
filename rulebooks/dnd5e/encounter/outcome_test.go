@@ -41,7 +41,7 @@ func (s *OutcomeTestSuite) scene() *encounter.Encounter {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -116,7 +116,7 @@ func (s *OutcomeTestSuite) wardScene() *encounter.Encounter {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -1047,7 +1047,7 @@ func (s *OutcomeTestSuite) TestTheTableStepBeatIsItsOutcomeKind() {
 // vocabulary the rulebook owns — the same shape [CastSave.Ability] has carried
 // since the save beat landed. What the break carries is not free either: its
 // removals are [encounter.ActivationResult] values under the closed result
-// kinds, refused unless they are condition-removed, so the one thing a caller
+// kinds, refused unless they are status-ended, so the one thing a caller
 // can put in a break is facts this module can check. A check that held carries
 // less still: a spell identity and the save itself.
 func (s *OutcomeTestSuite) TestAnOutcomeCarriesNoProse() {
@@ -1560,7 +1560,7 @@ func (s *OutcomeTestSuite) bossScene(standing encounter.Participation) *encounte
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: standing,
 			Initiative:    orderAsGiven{},
@@ -1835,7 +1835,7 @@ func (s *OutcomeTestSuite) TestAGrantSurvivesTheRoundTrip() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

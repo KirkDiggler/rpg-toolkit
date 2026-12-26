@@ -75,7 +75,7 @@ func (s *EncounterAnswersSuite) loadData(data encounter.EncounterData) *encounte
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -107,8 +107,8 @@ func (s *EncounterAnswersSuite) TestAWalkInAndOutIsToldBothFromTheAreaChangesFun
 
 	told := s.tellingsAbout(enc, "p1")
 	s.Require().Len(told, 2, "one walk in, one walk out")
-	s.Equal(string(encounter.ResultConditionApplied), told[0].kind)
-	s.Equal(string(encounter.ResultConditionRemoved), told[1].kind)
+	s.Equal(string(encounter.ResultStatusGiven), told[0].kind)
+	s.Equal(string(encounter.ResultStatusEnded), told[1].kind)
 	s.Equal("left area", told[1].reason, "it walked out; the area did not end")
 
 	// The same member, opened on by the area instead of walking in: the
@@ -142,8 +142,8 @@ func (s *EncounterAnswersSuite) TestAddingAndRemovingAnAreaTellsEveryMemberInsid
 	for _, inside := range []encounter.MemberID{"centre", "edge"} {
 		told := s.tellingsAbout(enc, inside)
 		s.Require().Len(told, 2, string(inside))
-		s.Equal(string(encounter.ResultConditionApplied), told[0].kind, string(inside))
-		s.Equal(string(encounter.ResultConditionRemoved), told[1].kind, string(inside))
+		s.Equal(string(encounter.ResultStatusGiven), told[0].kind, string(inside))
+		s.Equal(string(encounter.ResultStatusEnded), told[1].kind, string(inside))
 		s.Equal("area ended", told[1].reason, string(inside))
 	}
 	s.Empty(s.tellingsAbout(enc, "p1"), "a member outside the area is told nothing about itself")
@@ -168,7 +168,7 @@ func (s *EncounterAnswersSuite) TestAnAreaEndedForAReasonTellsTheReason() {
 	s.Require().True(removed)
 	told := s.tellingsAbout(enc, "centre")
 	s.Require().Len(told, 2)
-	s.Equal(string(encounter.ResultConditionRemoved), told[1].kind)
+	s.Equal(string(encounter.ResultStatusEnded), told[1].kind)
 	s.Equal("expired", told[1].reason, "the ending's own reason")
 	s.Empty(s.tellingsAbout(enc, "p1"), "told to the same audience: nobody outside about itself")
 
@@ -372,7 +372,7 @@ func (s *EncounterAnswersSuite) TestAnAreaBeatSurvivesASave() {
 	reloaded := s.loadData(enc.ToData())
 	told := s.tellingsAbout(reloaded, "p1")
 	s.Require().Len(told, 1, "the entering was saved with the area")
-	s.Equal(string(encounter.ResultConditionApplied), told[0].kind)
+	s.Equal(string(encounter.ResultStatusGiven), told[0].kind)
 }
 
 // A step right after an area change is told after the change, never before
@@ -387,8 +387,8 @@ func (s *EncounterAnswersSuite) TestAStepAfterAnAreaChangeIsToldInOrder() {
 
 	told := s.tellingsAbout(enc, "p1")
 	s.Require().Len(told, 2)
-	s.Equal(string(encounter.ResultConditionApplied), told[0].kind)
-	s.Equal(string(encounter.ResultConditionRemoved), told[1].kind)
+	s.Equal(string(encounter.ResultStatusGiven), told[0].kind)
+	s.Equal(string(encounter.ResultStatusEnded), told[1].kind)
 	s.Equal("left area", told[1].reason)
 }
 

@@ -267,7 +267,7 @@ func (s *HoldingsSuite) open(holds bool, endings ...encounter.EndingInput) *enco
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: s.standing,
 			Initiative:    orderAsGiven{},
@@ -297,7 +297,7 @@ func (s *HoldingsSuite) openWithField(field encounter.FieldInput) *encounter.Enc
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: s.standing,
 			Initiative:    orderAsGiven{},
@@ -324,7 +324,7 @@ func (s *HoldingsSuite) reload(enc *encounter.Encounter) *encounter.Encounter {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: s.standing,
 			Initiative:    orderAsGiven{},

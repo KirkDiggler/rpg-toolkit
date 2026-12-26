@@ -74,7 +74,7 @@ func TestMonsterWalkNeverEndsOnAnAlly(t *testing.T) {
 				Capabilities: encounter.Capabilities{
 					Sight:         everyoneSeesTheWholeMap{},
 					Equipment:     encounter.UnobservedEquipment{},
-					Conditions:    encounter.UnobservedEquipment{},
+					HeldStatuses:  encounter.UnobservedEquipment{},
 					Sheets:        sheetFacts{goblin: {SpeedFeet: 30}, "ogre": {SpeedFeet: 30}, alice: {}},
 					Participation: everyoneStanding{},
 					Initiative:    arrivalOrder{},
@@ -115,7 +115,7 @@ func TestWorldWalkNeverEndsOnANonHostile(t *testing.T) {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 5}, "vendor": {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

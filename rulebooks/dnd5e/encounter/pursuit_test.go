@@ -92,7 +92,7 @@ func (s *PursuitSuite) SetupTest() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{hunter: {SpeedFeet: 30}, straggler: {SpeedFeet: 5}, alice: {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

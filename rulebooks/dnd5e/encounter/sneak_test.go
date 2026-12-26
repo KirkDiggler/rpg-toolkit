@@ -206,7 +206,7 @@ func (s *SneakSuite) open(opts sneakOptions, script ...bool) {
 	s.caps = encounter.Capabilities{
 		Sight:         s.sight,
 		Equipment:     encounter.UnobservedEquipment{},
-		Conditions:    encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
 		Sheets:        sheets,
 		Participation: everyoneStanding{},
 		Initiative:    orderAsGiven{},

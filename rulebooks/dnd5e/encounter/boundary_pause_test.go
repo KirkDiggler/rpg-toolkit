@@ -191,7 +191,7 @@ func (s *BoundaryPauseSuite) goblinFirst(
 		},
 		Endings: []encounter.EndingInput{{Key: "called", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{
-			Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{}, Conditions: encounter.UnobservedEquipment{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{}, HeldStatuses: encounter.UnobservedEquipment{},
 			Sheets: sheetFacts{alice: {}, goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{
 				{Ref: testMeleeAction, Name: "Shortsword", RangeFeet: 5, Kind: "melee"},
 			}, Targeting: "closest"}},

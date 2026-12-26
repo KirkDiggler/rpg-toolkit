@@ -79,7 +79,7 @@ func (s *AnswerTestSuite) frontWithTemper(
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 30}, alice: {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -305,7 +305,7 @@ func (s *AnswerTestSuite) neutralFront(table encounter.Table, options ...encount
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 30}, "latecomer": {SpeedFeet: 30}, alice: {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -422,7 +422,7 @@ func (s *AnswerTestSuite) TestAPinnedCreatureStaysAndTheBeatStillFires() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 30}, alice: {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -573,7 +573,7 @@ func (s *AnswerTestSuite) setupWith(table encounter.Table) *encounter.SetupInput
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -630,7 +630,7 @@ func (s *AnswerTestSuite) straggler() *encounter.Encounter {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 30}, "straggler": {SpeedFeet: 30}, alice: {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -660,7 +660,7 @@ func (s *AnswerTestSuite) reload(enc *encounter.Encounter) *encounter.Encounter 
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 30}, "straggler": {SpeedFeet: 30}, alice: {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -774,7 +774,7 @@ func (s *AnswerTestSuite) neutralFrontPair(table encounter.Table, options ...enc
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{"cousin": {SpeedFeet: 30}, goblin: {SpeedFeet: 30}, alice: {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

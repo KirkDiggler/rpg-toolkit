@@ -329,7 +329,7 @@ func prefilterEncounter(t testing.TB, field FieldInput, at spatial.Position) *En
 		Capabilities: Capabilities{
 			Sight:         benchSight{cells: 60},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

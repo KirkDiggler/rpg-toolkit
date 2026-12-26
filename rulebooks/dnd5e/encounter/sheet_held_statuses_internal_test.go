@@ -19,7 +19,7 @@ func TestAReadMergesHeldConditionsWithoutWritingTheToldList(t *testing.T) {
 	enc, sheets := ssYard(t)
 	told := make([]string, 1, 4)
 	told[0] = ssDrunk
-	sheets[ssTipsy] = SheetFacts{SpeedFeet: 30, Statuses: told, HeldConditions: []string{"blessed"}}
+	sheets[ssTipsy] = SheetFacts{SpeedFeet: 30, Statuses: told, HeldStatuses: []string{"blessed"}}
 
 	view, err := enc.buildMonsterView(enc.members[ssTipsy], TurnBudget{}, 0, ClockTurn)
 	require.NoError(t, err)
@@ -30,18 +30,18 @@ func TestAReadMergesHeldConditionsWithoutWritingTheToldList(t *testing.T) {
 
 	require.Equal(t, []string{ssDrunk}, sheets[ssTipsy].Statuses, "the told list the host holds is unchanged")
 	require.Empty(t, told[:cap(told)][1], "and nothing was written into its backing array")
-	require.Equal(t, []string{"blessed"}, sheets[ssTipsy].HeldConditions)
+	require.Equal(t, []string{"blessed"}, sheets[ssTipsy].HeldStatuses)
 }
 
 func TestABlankHeldConditionIdIsRefusedForItsReason(t *testing.T) {
-	require.NoError(t, validateSheetFacts(SheetFacts{HeldConditions: []string{"blessed"}}), "a named id passes")
+	require.NoError(t, validateSheetFacts(SheetFacts{HeldStatuses: []string{"blessed"}}), "a named id passes")
 
-	err := validateSheetFacts(SheetFacts{HeldConditions: []string{"blessed", "  "}})
-	require.EqualError(t, err, "held conditions names a condition with no id")
+	err := validateSheetFacts(SheetFacts{HeldStatuses: []string{"blessed", "  "}})
+	require.EqualError(t, err, "held statuses names a status with no id")
 
 	enc, sheets := ssYard(t)
-	sheets[ssTipsy] = SheetFacts{SpeedFeet: 30, HeldConditions: []string{""}}
+	sheets[ssTipsy] = SheetFacts{SpeedFeet: 30, HeldStatuses: []string{""}}
 	_, err = enc.factsFor(ssTipsy)
 	require.ErrorIs(t, err, ErrInvalidData, "the same refusal where a verb asks the sheets")
-	require.Contains(t, err.Error(), "held conditions names a condition with no id")
+	require.Contains(t, err.Error(), "held statuses names a status with no id")
 }

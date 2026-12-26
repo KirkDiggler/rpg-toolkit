@@ -25,7 +25,7 @@ func (h *observedContextEquipment) Equipment(ids []encounter.MemberID) (map[enco
 	return h.hands.Equipment(ids)
 }
 
-func (h *observedContextEquipment) Conditions(ids []encounter.MemberID) (map[encounter.MemberID]*encounter.ConditionSet, error) {
+func (h *observedContextEquipment) HeldStatuses(ids []encounter.MemberID) (map[encounter.MemberID]*encounter.StatusSet, error) {
 	return noConditionsObserved(ids), nil
 }
 
@@ -68,7 +68,7 @@ func (s *observedContextSuite) newEncounter(dispositions []encounter.Disposition
 		Capabilities: encounter.Capabilities{
 			Sight:         s.sight,
 			Equipment:     s.hands,
-			Conditions:    s.hands,
+			HeldStatuses:  s.hands,
 			Sheets:        zeroSheets{},
 			Participation: s.life,
 			Initiative:    orderAsGiven{},
@@ -90,7 +90,7 @@ func (s *observedContextSuite) load(data encounter.EncounterData) *encounter.Enc
 		Capabilities: encounter.Capabilities{
 			Sight:         s.sight,
 			Equipment:     s.hands,
-			Conditions:    s.hands,
+			HeldStatuses:  s.hands,
 			Sheets:        zeroSheets{},
 			Participation: s.life,
 			Initiative:    orderAsGiven{},
@@ -180,7 +180,7 @@ func (s *observedContextSuite) TestCurrentPropsAndDoorsDoNotEnterTheMemberContex
 		Capabilities: encounter.Capabilities{
 			Sight:         s.sight,
 			Equipment:     s.hands,
-			Conditions:    s.hands,
+			HeldStatuses:  s.hands,
 			Sheets:        zeroSheets{},
 			Participation: s.life,
 			Initiative:    orderAsGiven{},
@@ -241,7 +241,7 @@ func (s *observedContextSuite) TestNoSideIsNeverAuthorable() {
 		Capabilities: encounter.Capabilities{
 			Sight:         s.sight,
 			Equipment:     s.hands,
-			Conditions:    s.hands,
+			HeldStatuses:  s.hands,
 			Sheets:        zeroSheets{},
 			Participation: s.life,
 			Initiative:    orderAsGiven{},

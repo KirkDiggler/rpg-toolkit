@@ -169,7 +169,7 @@ func TestShownTo_MatchesAtlasFor(t *testing.T) {
 			Capabilities: encounter.Capabilities{
 				Sight:         &sightList{fallback: 3, reach: map[encounter.MemberID]int{"north": 1, "niche": 1}},
 				Equipment:     encounter.UnobservedEquipment{},
-				Conditions:    encounter.UnobservedEquipment{},
+				HeldStatuses:  encounter.UnobservedEquipment{},
 				Sheets:        zeroSheets{},
 				Participation: everyoneStanding{},
 				Initiative:    orderAsGiven{},
@@ -269,7 +269,7 @@ func ringScene(t *testing.T) *encounter.Encounter {
 		Capabilities: encounter.Capabilities{
 			Sight:         &sightList{fallback: 24},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -371,7 +371,7 @@ func TestSpeak_OutOfRange(t *testing.T) {
 		Capabilities: encounter.Capabilities{
 			Sight:         &sightList{fallback: 24},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -422,7 +422,7 @@ func openHall(
 		Capabilities: encounter.Capabilities{
 			Sight:         &sightList{fallback: 24},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

@@ -162,7 +162,7 @@ type MonsterView struct {
 	// (rule A1), and nothing on this slice reaches it.
 	//
 	// STORED FORM, NOT DELIVERED FORM: a sight payload here carries the
-	// conditions the creature saw ([SightTestimony.Conditions]), which this
+	// statuses the creature saw ([SightTestimony.Statuses]), which this
 	// module strips from every payload it hands a host to relay. These are
 	// for the mind; a host must never forward them to a client.
 	Holdings []perception.Holding
@@ -221,7 +221,7 @@ type MonsterView struct {
 	// why, and its turn ends (rpg-project#990).
 	CannotMove []string
 
-	// Statuses is what a `status` word reads of the member: the sheet's [SheetFacts.Statuses] and its [SheetFacts.HeldConditions] (rpg-project#1654), asked when the view is
+	// Statuses is what a `status` word reads of the member: the sheet's [SheetFacts.Statuses] and its [SheetFacts.HeldStatuses] (rpg-project#1654), asked when the view is
 	// built: the site statuses this member itself holds, empty when none. A
 	// table's `status` condition reads it through [Facts.Statuses].
 	Statuses []string
@@ -975,7 +975,7 @@ type Boundary struct {
 // SUPPLIED, NEVER DEFAULTED (rpg-toolkit#1033), like every other
 // rulebook-facing capability on this module and for the same reason: this
 // module's go.mod cannot import the rulebook (C1), so it cannot know what a
-// turn boundary MEANS to a condition. What it can do is notice the boundary —
+// turn boundary MEANS to a status. What it can do is notice the boundary —
 // which is its job, since "the composition is the first layer allowed to have
 // an opinion about the game" — and hand it to something that can.
 //
@@ -997,7 +997,7 @@ type Boundary struct {
 //
 // # Required, never defaulted
 //
-// A nil Announcer is not "boundaries are switched off". It is "every condition
+// A nil Announcer is not "boundaries are switched off". It is "every status
 // scoped to a turn silently never expires" — which is the bug this capability
 // was introduced to fix, and it went unnoticed for months precisely because
 // nothing said anything. Refused at the door, exactly as [Driver],
@@ -1078,9 +1078,9 @@ type Striker interface {
 // action in answering. It cannot import the rulebook (C1), so what
 // "Disengaging" means — that a walk provokes no opportunity attack — is the
 // implementation's to apply. A dnd5e host applies the existing Disengaging
-// condition to the member, the same one a player's Disengage applies; the
+// status to the member, the same one a player's Disengage applies; the
 // walk that follows is then announced to the [Mover] exactly as before and the
-// rules that react to it see the condition. Nothing here changes provocation.
+// rules that react to it see the status. Nothing here changes provocation.
 //
 // THE IMPLEMENTATION RECORDS NOTHING. The composition tells the story itself,
 // after a successful ask and before the walk: ONE [BeatActivated] beat whose

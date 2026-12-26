@@ -78,7 +78,7 @@ func sightPassScene(t *testing.T) (*Encounter, *[]bool) {
 		Capabilities: Capabilities{
 			Sight:         passSight{field: &f, inPass: inPass},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

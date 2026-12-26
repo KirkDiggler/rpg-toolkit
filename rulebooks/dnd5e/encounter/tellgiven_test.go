@@ -14,12 +14,12 @@ import (
 // session-verbs yard: alice and bob above the wall in sight of each other,
 // billy below it in sight of nobody, and (in a fight) the goblin above it.
 
-// givenTo is a condition-applied result as the rules hand it back for one
+// givenTo is a status-given result as the rules hand it back for one
 // member.
 func givenTo(member encounter.MemberID, ref, name, detail string) encounter.ActivationResult {
 	return encounter.ActivationResult{
-		Kind:    encounter.ResultConditionApplied,
-		Address: &encounter.ConditionAddress{MemberID: member, ConditionKey: encounter.ConditionKey{ConditionRef: ref}},
+		Kind:    encounter.ResultStatusGiven,
+		Address: &encounter.StatusAddress{MemberID: member, StatusKey: encounter.StatusKey{StatusRef: ref}},
 		Name:    name, Detail: detail,
 	}
 }
@@ -40,7 +40,7 @@ func (s *SessionVerbsSuite) recordResults(enc *encounter.Encounter) []map[string
 	return out
 }
 
-// Out of a fight: one given entry lands as exactly one condition-applied entry
+// Out of a fight: one given entry lands as exactly one status-given entry
 // in the member's own story, with the name; with a detail handed in, it
 // carries it, and without one it writes no detail key.
 func (s *SessionVerbsSuite) TestTellGivenTellsOneGivingOutOfAFight() {
@@ -69,7 +69,7 @@ func (s *SessionVerbsSuite) TestTellGivenTellsOneGivingOutOfAFight() {
 	_, has = detailOf(beats[0])
 	s.True(has, "the same reader returns bob's detail in alice's story")
 	result := beats[1]["result"].(map[string]any)
-	s.Equal(string(encounter.ResultConditionApplied), result["kind"])
+	s.Equal(string(encounter.ResultStatusGiven), result["kind"])
 	s.Equal("Cursed", result["name"])
 	s.Equal(string(alice), result["target"])
 	s.Equal("dnd5e:conditions:cursed", result["ref"])
@@ -90,7 +90,7 @@ func (s *SessionVerbsSuite) TestTellGivenWorksForAMemberInAFight() {
 	beats := s.resultBeats(enc, waiting)
 	s.Require().Len(beats, 1)
 	result := beats[0]["result"].(map[string]any)
-	s.Equal(string(encounter.ResultConditionApplied), result["kind"])
+	s.Equal(string(encounter.ResultStatusGiven), result["kind"])
 	s.Equal("Cursed", result["name"])
 	s.Equal("by the sentry's word", result["detail"])
 }
@@ -206,7 +206,7 @@ func (s *SessionVerbsSuite) TestTellGivenRefusesWithItsReason() {
 	before := s.storyJSON(enc)
 
 	notApplied := givenTo(alice, "dnd5e:conditions:cursed", "Cursed", "")
-	notApplied.Kind = encounter.ResultConditionRemoved
+	notApplied.Kind = encounter.ResultStatusEnded
 	noName := givenTo(alice, "dnd5e:conditions:cursed", "", "")
 	noOne := givenTo("", "dnd5e:conditions:cursed", "Cursed", "")
 	cases := map[string]struct {
@@ -224,7 +224,7 @@ func (s *SessionVerbsSuite) TestTellGivenRefusesWithItsReason() {
 			encounter.ErrNoMember, `tell given: given[0] names no one for it to have been given to`},
 		"an entry that is not an applied condition": {
 			&encounter.TellGivenInput{Given: []encounter.ActivationResult{notApplied}},
-			encounter.ErrInvalidData, `tell given: given[0] is a "condition-removed", and only a "condition-applied" is told here`},
+			encounter.ErrInvalidData, `tell given: given[0] is a "status-ended", and only a "status-given" is told here`},
 		"an entry with no name": {
 			&encounter.TellGivenInput{Given: []encounter.ActivationResult{noName}},
 			encounter.ErrInvalidData, `tell given: given[0] on "alice" has no name to tell`},

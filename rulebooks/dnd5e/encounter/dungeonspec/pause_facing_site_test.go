@@ -141,7 +141,7 @@ func pauseFacingCapabilities(site *sneakSite) encounter.Capabilities {
 	return encounter.Capabilities{
 		Sight:         pauseFacingSight{},
 		Equipment:     encounter.UnobservedEquipment{},
-		Conditions:    encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
 		Sheets:        pauseFacingSheets{enc: &site.enc},
 		Participation: &castleStanding{down: map[encounter.MemberID]bool{}},
 		Initiative:    orderAsGiven{},

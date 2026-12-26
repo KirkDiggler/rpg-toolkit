@@ -76,7 +76,7 @@ func readingsEnc(t *testing.T, watcherAlliedToParty bool) *Encounter {
 		Capabilities: Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        sheetFacts{"bystander": {SpeedFeet: 30}, "friend": {SpeedFeet: 30}, "stranger": {SpeedFeet: 30}, "watcher": {SpeedFeet: 30}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

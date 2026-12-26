@@ -2212,11 +2212,11 @@ type ExitInput struct {
 	// Member is the ID of the member exiting.
 	Member MemberID
 
-	// Ended is every condition the departure took off the board, as the
+	// Ended is every status the departure took off the board, as the
 	// rulebook's leave returned it — the leaver's own, and those a caster's
 	// hold lost when the leaver did — in the activation-result shape. Carried
 	// on the exit beat (`ended`, omitted when empty) to the exit beat's own
-	// audience. Each must be a [ResultConditionRemoved] naming a current
+	// audience. Each must be a [ResultStatusEnded] naming a current
 	// member, refused with ErrInvalidData before anything is written.
 	Ended []ActivationResult
 }
@@ -2253,11 +2253,11 @@ type EndInput struct {
 	// Ending is the key of the ending to fire (must be External).
 	Ending string
 
-	// Ended is, per member, every condition the ending took off them, as the
+	// Ended is, per member, every status the ending took off them, as the
 	// rulebook returned it, in the activation-result shape. Carried on the
 	// ended beat (`ended`, keyed by member, omitted when empty). Every key
 	// must be a current member, every removal under a key must name that
-	// same member, and each entry must be a [ResultConditionRemoved] —
+	// same member, and each entry must be a [ResultStatusEnded] —
 	// refused with ErrInvalidData before anything is written.
 	Ended map[MemberID][]ActivationResult
 }

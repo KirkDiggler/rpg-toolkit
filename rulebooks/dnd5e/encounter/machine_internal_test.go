@@ -73,7 +73,7 @@ func wakeSetup(driver Driver, members ...MemberInput) *SetupInput {
 }
 
 func wakeCapabilities(driver Driver) Capabilities {
-	return Capabilities{Sight: wakeBlind{}, Equipment: UnobservedEquipment{}, Conditions: UnobservedEquipment{},
+	return Capabilities{Sight: wakeBlind{}, Equipment: UnobservedEquipment{}, HeldStatuses: UnobservedEquipment{},
 		Sheets: zeroSheets{}, Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: driver, Roller: wakeRollsOne{},
 		Actors: Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}}}
 }
