@@ -23,12 +23,15 @@ import (
 //	    name: Burning pit
 //	    region: pit          # or cells:, never both
 //	    holds: burning       # a status id, carried unread
+//	    with: { dc: 13 }     # optional: what the holding fills the status's holes with
 //	    opens: named         # launch | named
 //	    until: { rounds: 3 } # optional
 //
 // THE STATUS IS NOT JUDGED HERE. `holds` is an id the encounter carries
 // without reading; whether the game has that status is the host's question,
-// asked of the world's list (statuses.go records the id as named).
+// asked of the world's list (statuses.go records the id as named). `with` is
+// what the area's holding fills the status's holes with, judged only for
+// what JSON can write and carried unread ([encounter.PlaceInput].With).
 // What is judged is everything this package can see: the id, the footprint
 // (the region exists, every written cell is floor), the opens word, the
 // count, and that every `open_area:` and `close_area:` names a listed area
@@ -53,6 +56,10 @@ type AreaWords struct {
 	Opens string `yaml:"opens" json:"opens"`
 	// Until is how long the area stands once open. Optional.
 	Until *AreaUntilSpec `yaml:"until,omitempty" json:"until,omitempty"`
+	// With is what the area's holding fills its status's holes with, by
+	// name without the "$" ([encounter.PlaceInput].With). Optional; nil
+	// fills nothing.
+	With map[string]any `yaml:"with,omitempty" json:"with,omitempty"`
 }
 
 // AreaUntilSpec is an area's `until:`, its count of rounds.
@@ -106,6 +113,7 @@ func areaWords(areas []AreaWords, hasCells []bool, regionIDs map[string]bool, na
 			add(at+".holds", errRequired)
 		}
 		named.name(at+".holds", p.Holds)
+		withDefects(at+".with", p.With, add)
 		if p.Opens != string(encounter.PlaceOpensAtLaunch) && p.Opens != string(encounter.PlaceOpensWhenNamed) {
 			add(at+".opens", fmt.Sprintf("%q: an area opens at %q or when %q", p.Opens, encounter.PlaceOpensAtLaunch, encounter.PlaceOpensWhenNamed))
 		}
@@ -173,7 +181,7 @@ func placeInputsOf(areas []AreaWords, cellsOf func(i int) []spatial.Position, re
 		if p.Region != "" {
 			cells = append([]spatial.Position(nil), regionCells[p.Region]...)
 		}
-		in := encounter.PlaceInput{ID: p.ID, Name: p.Name, Cells: cells, Holds: p.Holds, Opens: encounter.PlaceOpens(p.Opens)}
+		in := encounter.PlaceInput{ID: p.ID, Name: p.Name, Cells: cells, Holds: p.Holds, Opens: encounter.PlaceOpens(p.Opens), With: plainWith(p.With)}
 		if p.Until != nil {
 			in.UntilRounds = p.Until.Rounds
 		}

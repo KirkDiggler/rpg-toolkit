@@ -46,3 +46,12 @@ func TestASiteThatNamesNoStatusCarriesNone(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, contentHashOf(t, src), h)
 }
+
+// A MISSPELT RULEBOOK ID COMPILES, NAMED (rpg-project#1932): the compiler
+// knows no rulebook names, so `status: pronee` is named at its path like any
+// id, and the host's check against the world and the rulebook refuses it.
+// The accepted cost of a compiler that takes no world input.
+func TestAMisspeltRulebookStatusCompilesAndIsNamed(t *testing.T) {
+	c := loadSource(t, statusSite("", `{ time: [ { when: { status: pronee }, hold: {} } ] }`))
+	require.Equal(t, []string{"behaviorDefinitions.mood.table.time[0].when"}, namedAt(c, "pronee"))
+}

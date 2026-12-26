@@ -4,7 +4,10 @@
 package readback
 
 import (
+	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -74,21 +77,26 @@ func (b *builder) statusStatements() []Statement {
 	return out
 }
 
-// placeOf is the place a grant's `with` names (rpg-project#1932), "" for
-// none: the one hole a site's giving fills.
-func placeOf(with map[string]any) string {
-	place, _ := with["place"].(string)
-	return place
-}
-
-// placeWords is the place a giving names for its status, as a clause:
-// ", naming the place `region-cells` for the status to set them down in".
-// Empty when the giving names no place.
-func placeWords(place string) string {
-	if place == "" {
+// withWords is what a giving fills in of the status's holes (rpg-project#1932),
+// as a clause: ", filling in `place` with `region-cells`", each hole in name
+// order, a value read as its JSON. Empty when the giving fills in nothing.
+func withWords(with map[string]any) string {
+	if len(with) == 0 {
 		return ""
 	}
-	return ", naming the place " + quote(place) + " for the status to set them down in"
+	holes := make([]string, 0, len(with))
+	for _, k := range slices.Sorted(maps.Keys(with)) {
+		v, ok := with[k].(string)
+		if !ok {
+			raw, err := json.Marshal(with[k])
+			if err != nil {
+				raw = []byte(fmt.Sprint(with[k]))
+			}
+			v = string(raw)
+		}
+		holes = append(holes, quote(k)+" with "+quote(v))
+	}
+	return ", filling in " + joinAnd(holes)
 }
 
 // RoleReceives is the role of a status grant's connection to who receives
@@ -114,7 +122,7 @@ func (b *builder) statusGrantStatement(g encounter.StatusGrant, lead, path strin
 		foldedFor = fmt.Sprintf(" for %d %s", g.Until.Rounds, unit)
 	}
 	s := fmt.Sprintf("%s, %s is given the status %s%s%s. The rules apply it to them; a second giving does what the status's "+
-		"`again` says.", lead, who, b.statusWords(g.ID), placeWords(placeOf(g.With)), until)
+		"`again` says.", lead, who, b.statusWords(g.ID), withWords(g.With), until)
 	f.text = "gives " + short + " the status " + name + foldedFor
 	return b.fstmt(KindLineGrant, t.about, path+".apply_status", s, f,
 		Connection{Kind: ConnStatus, ID: g.ID, Role: RoleGives},

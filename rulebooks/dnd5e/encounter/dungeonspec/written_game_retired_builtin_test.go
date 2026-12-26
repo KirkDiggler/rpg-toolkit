@@ -46,14 +46,13 @@ func TestWrittenGame_TheTablesOwnCountOfAFaceTurningMoveIsRefusedByName(t *testi
 	require.NoError(t, err, "a move that turns no face has no count of the table's")
 }
 
-// A WRITTEN GAME'S GIVE TAKES NO PLACE (rpg-project#1932): in a game a
-// place is one of the game's own, so `place` on its give is not read as a
-// region and is refused as a key the give does not take.
-func TestWrittenGame_AGiveTakesNoPlace(t *testing.T) {
-	source := writtenGameSource(t, "drinking-contest")
-	_, err := dungeonspec.Load([]byte(source))
-	require.NoError(t, err, "positive first: the give with only its status loads")
-	_, err = dungeonspec.Load([]byte(strings.Replace(source, "give: { status: tipsy }", "give: { status: tipsy, place: region-cells }", 1)))
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "games.drinking-contest.on[0].give.place")
+// WHAT A WRITTEN GAME'S GIVING FILLS IN RIDES ON ITS GIVE (rpg-project#1932):
+// the status is the world's, and the game names it by id with its `with`.
+func TestWrittenGame_AGivesWithIsCarriedOnTheGive(t *testing.T) {
+	source := strings.Replace(writtenGameSource(t, "drinking-contest"),
+		"give: { status: tipsy }", "give: { status: tipsy, with: { dc: 12 } }", 1)
+	compiled, err := dungeonspec.Load([]byte(source))
+	require.NoError(t, err)
+	give := compiled.GameTables[0].Game.Written.On[0].Give
+	require.Equal(t, &dungeonspec.CompiledGive{Status: "tipsy", With: map[string]any{"dc": 12}}, give)
 }

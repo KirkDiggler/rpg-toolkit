@@ -152,10 +152,10 @@ import (
 //
 // Names-only EDIT (rpg-project#1932): the castle's five statuses leave the
 // site for the world's list, the compile names each by id with its paths, and
-// the march's giving names `place: region-cells`, carried as {place: …}.
+// the march's giving carries `with: { place: region-cells }`, `place` being
+// the rules' hole name for where a relocate sets its holder down.
 // Old: defa2979d048a6faa1f8a3c333cafe731f20b0f97ab6e0ada7b6d7cc6cb76603
-// (and 4dc62743… on the trial branch, when the giving wrote a general
-// `with: { region: … }`).
+// (and 4dc62743… on the trial branch, when the hole was misnamed `region`).
 const castleContentHash = "733b44a28fb303cb3935d1425ef3293a4ac54ca8e37ea68499ac91bd4a188828"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {

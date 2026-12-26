@@ -2612,7 +2612,7 @@ behaviorDefinitions:
       marching:
         # Hand edit (rpg-project#1932): the status is the world's; the cells
         # it marches its holder to are this site's, so the giving names them.
-        - apply_status: { status: marched-to-the-cells, to: party_in_sight, place: region-cells }
+        - apply_status: { status: marched-to-the-cells, to: party_in_sight, with: { place: region-cells } }
         - give: { topic: standing, as: jailed, to: itself, about: party_in_sight }
     table:
       alarm:

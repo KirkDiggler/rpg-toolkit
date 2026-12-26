@@ -166,9 +166,9 @@ type Compiled struct {
 	// IDS ONLY. A status's words live once, in the world's list, and a site
 	// cannot write them (the root `statuses:` is refused). A host checks every
 	// id here against the world's list and the rulebook before a launch, at
-	// these paths; the compiler cannot, and refuses only a blank id. The
-	// region a relocating status sets its holder down in is the giving's
-	// `place`, carried as [encounter.StatusGrant].With.
+	// these paths; the compiler cannot, and refuses only a blank id. What a
+	// giving fills in rides on the giving ([encounter.StatusGrant].With,
+	// [CompiledGive].With, [encounter.PlaceInput].With).
 	Statuses []NamedStatus `json:"Statuses,omitempty"`
 }
 

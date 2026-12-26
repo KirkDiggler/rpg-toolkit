@@ -35,20 +35,20 @@ func TestAStatusGrantIsRefusedWhereNobodyCouldMeanIt(t *testing.T) {
 // carried unread, refused only for a blank hole name or a value JSON cannot
 // write, and a copy of the grant shares no map or list with it.
 func TestAStatusGrantsWithIsCarriedAndItsOwn(t *testing.T) {
-	g := StatusGrant{ID: "marched", To: "speaker", With: map[string]any{"region": "region-cells", "path": []any{map[string]any{"at": "gate"}}}}
+	g := StatusGrant{ID: "marched", To: "speaker", With: map[string]any{"place": "region-cells", "path": []any{map[string]any{"at": "gate"}}}}
 	require.NoError(t, validateConsequence("row", Consequence{ApplyStatus: &g}, false))
 
 	raw, err := json.Marshal(g)
 	require.NoError(t, err)
-	require.JSONEq(t, `{"id":"marched","to":"speaker","with":{"region":"region-cells","path":[{"at":"gate"}]}}`, string(raw))
+	require.JSONEq(t, `{"id":"marched","to":"speaker","with":{"place":"region-cells","path":[{"at":"gate"}]}}`, string(raw))
 	bare, err := json.Marshal(StatusGrant{ID: "marched", To: "speaker"})
 	require.NoError(t, err)
 	require.NotContains(t, string(bare), "with", "a grant with no `with` writes none")
 
 	c := cloneStatusGrant(g)
-	c.With["region"] = "region-hall"
+	c.With["place"] = "region-hall"
 	c.With["path"].([]any)[0].(map[string]any)["at"] = "cells"
-	require.Equal(t, "region-cells", g.With["region"])
+	require.Equal(t, "region-cells", g.With["place"])
 	require.Equal(t, "gate", g.With["path"].([]any)[0].(map[string]any)["at"], "the copy shares no nested map")
 
 	for name, tc := range map[string]struct {
