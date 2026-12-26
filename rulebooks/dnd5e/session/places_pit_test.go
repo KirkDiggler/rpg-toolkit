@@ -38,8 +38,9 @@ type BurningPitSuite struct {
 func TestBurningPitSuite(t *testing.T) { suite.Run(t, new(BurningPitSuite)) }
 
 const (
-	// pitStatus is the pit's status as the site lists it.
-	pitStatus = "\nstatuses:\n  burning:\n    name: Burning floor\n    occupants:\n" +
+	// pitStatus is the pit's status as the world's list writes it: a site
+	// writes no status words (rpg-project#1932).
+	pitStatus = "statuses:\n  burning:\n    name: Burning floor\n    occupants:\n" +
 		"      on: [entered, turn starts]\n      damage: { dice: 2d6, type: fire }\n" +
 		"      save: { ability: dexterity, dc: 13, success: half }\n    maintenance: [ { ends_on: doused } ]\n"
 	// pitOnTheRow is the pit on the two cells south of the party's seats,
@@ -59,7 +60,7 @@ const (
 // pitPlaces is the site's places, the pit on cells, with more of the pit's
 // words (", until: ...") after its own.
 func pitPlaces(cells, more string) string {
-	return pitStatus + "\nareas:\n" +
+	return "\nareas:\n" +
 		"  - { id: pit, name: Pit, cells: [" + cells + "], holds: burning, opens: launch" + more + " }\n" +
 		"  - { id: smoke, name: Smoke, cells: [{ r: 8, q: [[0, 1]] }], holds: fog_cloud, opens: named }\n" +
 		"\nroom:\n"
@@ -73,23 +74,29 @@ func (s *BurningPitSuite) launch(cells string, hostile bool, rolls ...int) {
 
 // launchPit is [BurningPitSuite.launch] with more of the pit's words.
 func (s *BurningPitSuite) launchPit(cells, more string, hostile bool, rolls ...int) {
-	t := s.T()
-	s.scene = &giveScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &giveDice{rolls: rolls}}
-	s.scene.chars = newFakeCharacters(talkingFighter("alice"), talkingFighter("bob"))
-	s.scene.repo = &giveSaves{fakeCharacters: s.scene.chars}
-	s.stream = &fakeStream{}
-	s.restart()
-	text := givenSiteText(t, "\nroom:\n", pitPlaces(cells, more),
+	text := givenSiteText(s.T(), "\nroom:\n", pitPlaces(cells, more),
 		"          - id: search\n", pitLever,
 		"      - id: hand-key\n", pitDouse)
 	if hostile {
 		s.Require().Contains(text, "stance: neutral")
 		text = strings.Replace(text, "stance: neutral", "stance: hostile", 1)
 	}
+	s.launchText(text, rolls...)
+}
+
+// launchText launches the site text in a world whose list holds the pit's
+// status, the dice rolling rolls (then ones).
+func (s *BurningPitSuite) launchText(text string, rolls ...int) {
+	t := s.T()
+	s.scene = &giveScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &giveDice{rolls: rolls}}
+	s.scene.chars = newFakeCharacters(talkingFighter("alice"), talkingFighter("bob"))
+	s.scene.repo = &giveSaves{fakeCharacters: s.scene.chars}
+	s.stream = &fakeStream{}
+	s.restart()
 	compiled, err := dungeonspec.Load([]byte(text))
 	s.Require().NoError(err)
 	_, err = hostLaunch(s.scene.mgr, context.Background(), &session.LaunchInput{
-		Session: "sess", DungeonKey: "gift-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
+		Session: "sess", DungeonKey: "gift-site", Dungeon: withWorld(&compiled, worldWords(pitStatus)), Party: []string{"alice", "bob"},
 	})
 	s.Require().NoError(err)
 }
@@ -333,4 +340,30 @@ func (s *BurningPitSuite) TestAPitIsToldClosedByARowAndExpiredByItsCount() {
 	s.wait()
 	s.NotContains(s.areas(), "Pit", "one round on, its count ran out")
 	s.Equal([]string{"expired"}, s.removedFrom("alice"), "and it is told expired")
+}
+
+// Catches a place's opening that quietly opens nothing when its world
+// entry broke after launch (rpg-project#1932): the pit stands named, the
+// lever opens it, and the world's Burning floor is edited to words that do
+// not compile while the run goes on. Pulling the lever is refused in the
+// rules' own words, and the pit does not stand.
+func (s *BurningPitSuite) TestABrokenWorldStatusIsRefusedAtAPlacesOpening() {
+	text := givenSiteText(s.T(), "\nroom:\n", strings.NewReplacer("holds: burning, opens: launch", "holds: burning, opens: named",
+		"holds: fog_cloud, opens: named", "holds: fog_cloud, opens: launch").Replace(pitPlaces(pitOnTheRow, "")),
+		"          - id: search\n", strings.Replace(pitLever, "open_area: smoke", "open_area: pit", 1),
+		"      - id: hand-key\n", pitDouse)
+	s.launchText(text)
+	s.NotContains(s.areas(), "Burning floor", "positive first: the pit is named, not standing")
+	worldsOf(s.scene.mgr).put("sess", "burning", brokenWorldWords)
+
+	ctx := context.Background()
+	revision, err := offeredRevision(ctx, s.scene.mgr, "sess", "alice", "", "shelf", "pull")
+	s.Require().NoError(err)
+	_, err = s.scene.mgr.Interact(ctx, &session.InteractInput{
+		Session: "sess", Actor: "alice", Prop: "shelf", OptionID: "pull", Revision: revision,
+	})
+	s.Require().ErrorIs(err, session.ErrUnknownContent, "the opening is refused, loudly")
+	s.Contains(err.Error(), brokenWorldSays, "in the rules' own words")
+	s.NotContains(s.areas(), "Burning floor", "and the pit does not stand")
+	s.NotContains(s.scene.sess.byID["sess"].Places, "pit", "nor is it saved")
 }

@@ -64,7 +64,7 @@ func launchOverScene(t *testing.T, sheets ...*character.Data) *statusScene {
 		party = append(party, sheet.ID)
 	}
 	_, err = hostLaunch(us.mgr, context.Background(), &session.LaunchInput{
-		Session: us.run, DungeonKey: "starts-over-site", Dungeon: &us.compiled, Party: party,
+		Session: us.run, DungeonKey: "starts-over-site", Dungeon: withWorld(&us.compiled, worldFile(overSitePath)), Party: party,
 	})
 	require.NoError(t, err)
 	return s

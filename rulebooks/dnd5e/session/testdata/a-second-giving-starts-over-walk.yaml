@@ -42,38 +42,6 @@ behaviorDefinitions:
     table:
       time:
         - { when: { enemy: reach }, attack: enemy }
-statuses:
-  bulls-strength:
-    name: Bull's strength
-    changes:
-      - advantage: checks
-        when: { ability: strength }
-    when_given:
-      - fade_out
-      - words: Your arms feel like oak.
-      - fade_in
-    maintenance: [ { ends_on: rest } ]
-    again: starts over
-  stone-skin:
-    name: Stone skin
-    changes:
-      - advantage: checks
-        when: { ability: constitution }
-    when_given:
-      - fade_out
-      - words: Your skin turns to stone.
-      - fade_in
-    maintenance: [ { ends_on: rest } ]
-    again: refused
-  mending:
-    name: Mending
-    changes:
-      - advantage: checks
-        when: { ability: wisdom }
-    when_given:
-      - heal: 5
-    maintenance: [ { ends_on: rest } ]
-    again: starts over
 room:
   version: 3
   id: a-second-giving-starts-over-room

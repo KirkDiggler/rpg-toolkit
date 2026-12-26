@@ -50,7 +50,7 @@ func wordsScene(t *testing.T, words bool, sit []string, deal bool) *tableScene {
 	compiled, err := dungeonspec.Load([]byte(tableSiteText(t, pairs...)))
 	require.NoError(t, err, "the site compiles")
 	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
-		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: people,
+		Session: "sess", DungeonKey: "table-games-site", Dungeon: withWorld(&compiled, tableWorld(t, pairs...)), Party: people,
 	})
 	require.NoError(t, err)
 	s.script()

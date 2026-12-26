@@ -168,22 +168,21 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		return nil, fmt.Errorf("launch: %w", err)
 	}
 	// THE SITE'S STATUSES ARE ITS WORLD'S (rpg-project#1932): the world is
-	// the host's, by the id it names. Every status block the site writes is
-	// checked against the world's list with the one check a studio's save
-	// shares ([CheckContent], before anything is written, so a status the
-	// rules refuse is a launch refused rather than a line that fails when it
-	// lands), and every one must already be on the list: the host writes
-	// them there, the session never does. Only the world's id is saved with
-	// the session.
+	// the host's, by the id it names, and a site names statuses without
+	// their words. Every id the site names must already be on the world's
+	// list or the rulebook's ([refuseUnlisted], [ErrNotOnWorldList]): the
+	// host writes the list, the session never does. Then the rest of the
+	// one check a studio's save shares ([CheckContent]), before anything
+	// is written. Only the world's id is saved with the session.
 	worldID := in.World
 	worldStatuses, err := m.worldStatusesOf(ctx, &SessionData{World: worldID})
 	if err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
 	}
-	if err := refuseLaunchContent(in.Dungeon, worldStatuses); err != nil {
+	if err := refuseUnlisted(in.Dungeon, worldID, worldStatuses); err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
 	}
-	if err := refuseUnlisted(in.Dungeon, worldID, worldStatuses); err != nil {
+	if err := refuseLaunchContent(in.Dungeon, worldStatuses); err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
 	}
 	tables, err := launchTables(ctx, in.Dungeon)

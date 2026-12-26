@@ -16,7 +16,7 @@ import (
 
 // kept_giver_launch_live_test.go is a status kept by its giver, given by a
 // giver with no sheet, with statuses live: the game keeps the content it
-// started with (the site's statuses compiled at launch), so a status a prop or
+// started with (the world's statuses read at launch), so a status a prop or
 // a table game would keep up is refused when the run launches, in the giver's
 // words, and no running run is ever asked to give it. The legacy twins
 // (TestKeptGivingFromAPropRefusesWithTheGiverReason,
@@ -44,14 +44,14 @@ func TestALiveKeptStatusASheetlessGiverWouldKeepIsRefusedAtLaunch(t *testing.T) 
 		require.NoError(t, liveLaunch(t, compiledSite(t, append(writtenContestPairs(goodTipsy), shelfGivingTipsy()...))))
 	})
 	t.Run("from a prop", func(t *testing.T) {
-		pairs := []string{"\ngames:\n", "\n" + keptTipsyBlock + "games:\n"}
+		pairs := []string{worldAt, keptTipsyBlock}
 		err := liveLaunch(t, compiledSite(t, append(pairs, shelfGivingTipsy()...)))
 		require.ErrorIs(t, err, session.ErrUnknownContent)
-		require.ErrorContains(t, err, `status "tipsy" at statuses.tipsy: `+propKeeperSays)
+		require.ErrorContains(t, err, `status "tipsy" at room.room.propBindings.shelf.options[0].success[0].apply_status.status: `+propKeeperSays)
 	})
 	t.Run("from a table game", func(t *testing.T) {
 		err := liveLaunch(t, compiledSite(t, writtenContestPairs(keptTipsyBlock)))
 		require.ErrorIs(t, err, session.ErrUnknownContent)
-		require.ErrorContains(t, err, `status "tipsy" at games.ladys-favor.tipsy: `+gameKeeperSays)
+		require.ErrorContains(t, err, `status "tipsy" at games.ladys-favor.on[0].give.status: `+gameKeeperSays)
 	})
 }

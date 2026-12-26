@@ -67,7 +67,7 @@ func launchLandingEndedScene(t *testing.T, sheets ...*character.Data) *statusSce
 		party = append(party, sheet.ID)
 	}
 	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "landing-ended-site", Dungeon: &s.compiled, Party: party,
+		Session: s.run, DungeonKey: "landing-ended-site", Dungeon: withWorld(&s.compiled, worldFile(landingEndedSitePath)), Party: party,
 	})
 	require.NoError(t, err)
 	return s
@@ -225,7 +225,7 @@ func TestAHitThatDefeatsThePartyAndEndsAStatusSucceedsAndTheRunIsOver(t *testing
 	alice := fighter("alice", 1)
 	s := newUsedUpSceneWith(t, session.Driver(), []string{
 		"stance: neutral # sparrers", "stance: hostile # sparrers",
-		"templates:\n", "statuses:\n  fragile:\n    name: Fragile\n    maintenance: [ { ends_on: dropped to zero } ]\n    again: refused\ntemplates:\n",
+		worldAt, "statuses:\n  fragile:\n    name: Fragile\n    maintenance: [ { ends_on: dropped to zero } ]\n    again: refused\n",
 		"    lines:\n      - id: give-draught",
 		"    lines:\n      - id: fragile-me\n        say: Make me fragile\n        success:\n          - say: Done.\n            apply_status: { status: fragile, to: speaker }\n      - id: give-draught",
 	}, alice)

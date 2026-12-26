@@ -82,7 +82,7 @@ func (s *LaunchTemplateSuite) castle(edits ...[2]string) *dungeonspec.Compiled {
 	}
 	compiled, err := dungeonspec.Load([]byte(source))
 	s.Require().NoError(err)
-	return &compiled
+	return withWorld(&compiled, castleWorld)
 }
 
 func (s *LaunchTemplateSuite) launch(dungeon *dungeonspec.Compiled) error {

@@ -64,9 +64,28 @@ func (s *HeldThenMarchedSuite) host(party ...string) *session.Manager {
 	}
 	s.characters, s.sessions, s.encounters = newFakeCharacters(sheets...), newFakeSessions(), newFakeEncounters()
 	mgr := s.manager()
-	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: party})
+	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: withWorld(&compiled, worldFile("testdata/held-then-marched-walk.yaml")), Party: party})
 	s.Require().NoError(err, "the site launches")
 	return mgr
+}
+
+// TestOneWorldStatusLandsWhereEachGivingSays: the world's
+// marched-to-the-cells writes a bare relocate, so where it sets its holder
+// down is the giving's (rpg-project#1932). The site's `march` row names the
+// cells and its `march-to-the-closet` row names the closet: the same status
+// sets alice down in the cells from one and bob in the closet from the
+// other.
+func (s *HeldThenMarchedSuite) TestOneWorldStatusLandsWhereEachGivingSays() {
+	words := worldFile("testdata/held-then-marched-walk.yaml")
+	s.Require().Contains(string(words["marched-to-the-cells"]), `"relocate"`, "positive first: the world's status names no place")
+	s.Require().NotContains(string(words["marched-to-the-cells"]), "region-", "and no region")
+	mgr := s.host("alice", "bob")
+
+	s.say(mgr, "alice", "march")
+	s.say(mgr, "bob", "march-to-the-closet")
+
+	s.Equal(encounter.RegionID("region-cells"), s.regionOf(mgr, "alice"), "the march row's giving names the cells")
+	s.Equal(encounter.RegionID("region-closet"), s.regionOf(mgr, "bob"), "the second row's giving names the closet")
 }
 
 func (s *HeldThenMarchedSuite) say(mgr *session.Manager, member, option string) {

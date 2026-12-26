@@ -79,7 +79,7 @@ func TestALaunchedMemberCarryingACopyFromOutsideTheRunIsRefused(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{
-		Session: "sess", DungeonKey: "given-site", Dungeon: &compiled, Party: []string{"alice"},
+		Session: "sess", DungeonKey: "given-site", Dungeon: withWorld(&compiled, worldFile(statusGivenSitePath)), Party: []string{"alice"},
 	})
 
 	require.ErrorIs(t, err, session.ErrInvalidSession, "a reach out of the run is the run's broken invariant")

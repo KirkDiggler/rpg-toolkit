@@ -39,28 +39,6 @@ behaviorDefinitions:
     table:
       time:
         - { when: { enemy: reach }, attack: enemy }
-statuses:
-  cursed:
-    name: Cursed
-    changes:
-      - disadvantage: checks
-        when: { ability: strength }
-      - disadvantage: attacks
-    maintenance: [ { ends_on: rest } ]
-    again: refused
-  marked:
-    name: Marked
-    changes:
-      - disadvantage: attacks against you
-    maintenance: [ { ends_on: rest } ]
-    again: refused
-  steady:
-    name: Steady
-    changes:
-      - advantage: checks
-        when: { ability: strength }
-    maintenance: [ { ends_on: rest } ]
-    again: refused
 room:
   version: 3
   id: a-status-gives-disadvantage-room

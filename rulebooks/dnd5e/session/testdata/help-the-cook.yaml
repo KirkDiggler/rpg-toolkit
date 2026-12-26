@@ -18,15 +18,6 @@ factions:
 dispositions:
   - between: [watch, party]
     stance: neutral
-statuses:
-  quick-hands:
-    name: Quick hands (placeholder)
-    maintenance:
-      - ends_on: rest
-  kitchen-disaster:
-    name: Kitchen disaster (placeholder)
-    maintenance:
-      - ends_on: rest
 games:
   help-the-cook:
     name: Help the cook

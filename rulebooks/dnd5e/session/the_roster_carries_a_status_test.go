@@ -61,7 +61,7 @@ func launchRosterStatusScene(t *testing.T, sheets ...*character.Data) *statusSce
 		party = append(party, sheet.ID)
 	}
 	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "roster-status-site", Dungeon: &s.compiled, Party: party,
+		Session: s.run, DungeonKey: "roster-status-site", Dungeon: withWorld(&s.compiled, worldFile(rosterStatusSitePath)), Party: party,
 	})
 	require.NoError(t, err)
 	lookAgainOnStatuses(t, s.mgr, s.chars, s.sess, s.run)

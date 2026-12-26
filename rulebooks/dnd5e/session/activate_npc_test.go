@@ -277,7 +277,7 @@ func refusalMessage(word string, t *testing.T) string {
 func TestTheContentCheckRefusesARowWhoseWordIsNoAbility(t *testing.T) {
 	check := func(raw []byte) *session.CheckContentOutput {
 		compiled := compileSite(t, raw)
-		out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+		out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 		require.NoError(t, err)
 		return out
 	}
@@ -339,7 +339,7 @@ func TestARowForAnAbilityItsCreatureLacksIsNotRefusedAndNeverOffered(t *testing.
 	older = strings.Replace(older, lets, "", 1)
 
 	compiled := compileSite(t, []byte(older))
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 	require.NoError(t, err)
 	require.Empty(t, checked.Activations)
 	require.Empty(t, checked.Refusals)

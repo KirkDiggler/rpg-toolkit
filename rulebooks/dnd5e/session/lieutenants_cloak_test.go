@@ -305,7 +305,7 @@ func TestADeliveryThatFailsRefusesTheLootAndTheBodyKeepsItsCloak(t *testing.T) {
 func TestCheckContentJudgesEveryCustomItem(t *testing.T) {
 	check := func(text string) *session.CheckContentOutput {
 		compiled := compileCloakSite(t, text)
-		out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+		out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 		require.NoError(t, err)
 		return out
 	}

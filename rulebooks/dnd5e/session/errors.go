@@ -494,9 +494,11 @@ var (
 	// list of statuses the host keeps.
 	ErrNoWorld = errors.New("no world id")
 
-	// ErrNotOnWorldList is returned when Launch is given a site listing a
-	// status the world's list lacks: the host writes a site's statuses into
-	// its world's list before launching it. The error names the status.
+	// ErrNotOnWorldList is returned when Launch is given a site naming a
+	// status neither the rulebook nor the world's list has: a site names
+	// statuses without their words (rpg-project#1932), and the host writes
+	// the words into its world's list before launching it. The error names
+	// the world, the status and the first path the site names it at.
 	ErrNotOnWorldList = errors.New("status not on the world's list")
 
 	// ErrNoSessionID is returned when a verb is given an empty session ID.

@@ -6,14 +6,11 @@ package session_test
 import (
 	"context"
 	"fmt"
-	"os"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
 
@@ -303,32 +300,4 @@ func (s *statusScene) dodgeOnAlicesTurn() error {
 	id := activationSelector(s.t, s.mgr, "alice", "dnd5e:combat_abilities:dodge")
 	_, err := s.mgr.Activate(context.Background(), &session.ActivateInput{Session: s.run, Member: "alice", DeclarationID: id})
 	return err
-}
-
-// A status with only one_at_a_time is refused when the site launches, with the
-// compiler's own sentence: one_at_a_time is no ending.
-func TestAStatusWithOnlyOneAtATimeIsRefusedAtLaunch(t *testing.T) {
-	raw, err := os.ReadFile(turnsEndSitePath)
-	require.NoError(t, err)
-	text := strings.Replace(string(raw), "statuses:\n",
-		"statuses:\n  lonely:\n    name: Lonely\n    maintenance: [ { one_at_a_time: music } ]\n    again: refused\n", 1)
-	text = strings.Replace(text, "    lines:\n", "    lines:\n      - id: lonely-me\n        say: Make me lonely\n"+
-		"        success:\n          - say: Done.\n            apply_status: { status: lonely, to: speaker }\n", 1)
-	compiled, err := dungeonspec.Load([]byte(text))
-	require.NoError(t, err, "the site loads")
-	characters := newFakeCharacters(fighter("alice", 40))
-	sessions := newFakeSessions()
-	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
-		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &queueDice{},
-		TurnDriver: session.Driver(), Sessions: sessions, Encounters: newFakeEncounters(),
-		Characters: characters,
-	})
-	require.NoError(t, err)
-
-	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{
-		Session: "sess", DungeonKey: "turns-end-site", Dungeon: &compiled, Party: []string{"alice"},
-	})
-
-	require.EqualError(t, err, `launch: no such content: status "lonely" at statuses.lonely: status: not a status this engine can run: `+
-		`maintenance: needs at least one rule, or the status would never end`)
 }

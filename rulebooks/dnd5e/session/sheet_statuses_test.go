@@ -14,8 +14,6 @@ package session_test
 
 import (
 	"context"
-	"os"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -99,23 +97,17 @@ func newSheetStatusScene(t *testing.T, hook func(*dungeonspec.Compiled)) *disSce
 		TurnDriver: session.Driver(), Sessions: sessions, Encounters: newFakeEncounters(), Characters: s.chars,
 	})
 	require.NoError(t, err)
-	raw, err := os.ReadFile(disadvantageSitePath)
-	require.NoError(t, err)
-	text := string(raw)
-	for _, change := range [][2]string{
-		{"      sparrer:\n        faction: sparrers\n", "      sparrer:\n        faction: sparrers\n        options:\n          - use: the-curses\n"},
-		{"apply_status: { status: steady, to: speaker }", "apply_status: { status: steady, to: spoken_to }"},
-	} {
-		require.Contains(t, text, change[0], "the site has the text being changed")
-		text = strings.Replace(text, change[0], change[1], 1)
-	}
+	text, world := editSiteAndWorld(t, disadvantageSitePath, []string{
+		"      sparrer:\n        faction: sparrers\n", "      sparrer:\n        faction: sparrers\n        options:\n          - use: the-curses\n",
+		"apply_status: { status: steady, to: speaker }", "apply_status: { status: steady, to: spoken_to }",
+	})
 	compiled, err := dungeonspec.Load([]byte(text))
 	require.NoError(t, err, "the site loads")
 	if hook != nil {
 		hook(&compiled)
 	}
 	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "disadvantage-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
+		Session: s.run, DungeonKey: "disadvantage-site", Dungeon: withWorld(&compiled, world), Party: []string{"alice", "bob"},
 	})
 	require.NoError(t, err)
 	lookAgainLive(t, s.mgr, s.chars, sessions, s.run)

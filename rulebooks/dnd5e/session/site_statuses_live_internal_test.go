@@ -34,7 +34,16 @@ var siteLiveStatuses = map[string]string{
 	"quick":     `{"name":"Quick","changes":[{"initiative":1}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`,
 	"chorus":    `{"name":"Chorus","kept_by":"giver","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`,
 	"marched-to-the-cells": `{"name":"Marched to the cells","when_given":["fade_out",` +
-		`{"words":"The guards march you to the cells."},{"rounds":5},{"relocate":"region-cells"},"fade_in"]}`,
+		`{"words":"The guards march you to the cells."},{"rounds":5},"relocate","fade_in"]}`,
+}
+
+// siteLiveWith is what a line's giving of id fills: the march's place, the
+// cells (rpg-project#1932: the place is the giving's); nothing for the rest.
+func siteLiveWith(id string) map[string]any {
+	if id == "marched-to-the-cells" {
+		return map[string]any{status.PlaceHole: "region-cells"}
+	}
+	return nil
 }
 
 // siteLiveRounds is how many rounds a line's `quick` lasts.
@@ -82,6 +91,7 @@ func (s *SiteStatusesLiveSuite) launch() {
 		if id == "quick" {
 			line.Grants[0].Consequence.ApplyStatus.Until = &encounter.StatusUntil{Rounds: siteLiveRounds}
 		}
+		line.Grants[0].Consequence.ApplyStatus.With = siteLiveWith(id)
 		cook.Options = append(cook.Options, line)
 	}
 	launchScene(s.T(), s.mgr, scene{
@@ -195,7 +205,7 @@ func (s *SiteStatusesLiveSuite) TestASiteStatusGivenTwiceFollowsItsAgain() {
 func (s *SiteStatusesLiveSuite) ask(id string) askedStatus {
 	scope, err := s.mgr.openForChange(s.ctx, "speak", "sess")
 	s.Require().NoError(err)
-	g := encounter.GrantedStatus{Member: "alice", Grant: encounter.StatusGrant{ID: id},
+	g := encounter.GrantedStatus{Member: "alice", Grant: encounter.StatusGrant{ID: id, With: siteLiveWith(id)},
 		From: encounter.StatusOrigin{Kind: encounter.StatusOriginMember, ID: "cook"}}
 	roster, err := scope.enc.Members()
 	s.Require().NoError(err)

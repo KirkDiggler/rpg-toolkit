@@ -6,7 +6,6 @@ package session_test
 import (
 	"context"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -75,13 +74,7 @@ func hostStatusScene(t *testing.T, live bool, driver session.TurnDriver, changes
 		TurnDriver: driver, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
 	require.NoError(t, err)
-	raw, err := os.ReadFile(statusSitePath)
-	require.NoError(t, err)
-	text := string(raw)
-	for i := 0; i < len(changes); i += 2 {
-		require.Contains(t, text, changes[i], "the site has the text being changed")
-		text = strings.Replace(text, changes[i], changes[i+1], 1)
-	}
+	text, world := editSiteAndWorld(t, statusSitePath, changes)
 	s.compiled, err = dungeonspec.Load([]byte(text))
 	require.NoError(t, err, "the site loads")
 	party := make([]string, 0, len(sheets))
@@ -89,7 +82,7 @@ func hostStatusScene(t *testing.T, live bool, driver session.TurnDriver, changes
 		party = append(party, sheet.ID)
 	}
 	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "status-site", Dungeon: &s.compiled, Party: party,
+		Session: s.run, DungeonKey: "status-site", Dungeon: withWorld(&s.compiled, world), Party: party,
 	})
 	require.NoError(t, err)
 	if live && len(party) > 0 {
@@ -329,7 +322,7 @@ func TestTheTonicsStatusEndsAtARest(t *testing.T) {
 }
 
 // Test 8. Carried: the tonic is given on the first site and not used; a new
-// run IN THE SAME WORLD on a second site that declares no status, with the
+// run IN THE SAME WORLD on a second site that names no status, with the
 // same characters; the tonic names its status by id, the world's list holds
 // it, and it is used there, held, and gives advantage at that site's door.
 func TestATonicIsCarriedToASiteThatDeclaresNoStatusAndWorksThere(t *testing.T) {
@@ -338,10 +331,8 @@ func TestATonicIsCarriedToASiteThatDeclaresNoStatusAndWorksThere(t *testing.T) {
 	require.Len(t, held(s.stored("alice"), "bulls-tonic"), 1, "she carries it out of the first run")
 	raw, err := os.ReadFile(carriedSitePath)
 	require.NoError(t, err)
-	first, err := os.ReadFile(statusSitePath)
-	require.NoError(t, err)
-	require.Equal(t, 1, strings.Count(string(first), "\nstatuses:"), "the first site declares its status")
-	require.Equal(t, 0, strings.Count(string(raw), "\nstatuses:"), "the second site declares no status")
+	require.Contains(t, worldFile(statusSitePath), "bulls-strength", "the first site's world holds its status")
+	require.Nil(t, worldFile(carriedSitePath), "the second site brings no world of its own")
 	second, err := dungeonspec.Load(raw)
 	require.NoError(t, err, "the second site loads")
 	ctx := context.Background()
@@ -463,34 +454,6 @@ func TestAWornCloakGivesTheStatusForABonusActionAndASecondUseIsRefusedForTheBonu
 	require.Equal(t, "bonus: 1 needed, 0 left", again[0].Why.Text)
 	_, err = s.tryActivate("alice", again[0].ID)
 	require.ErrorIs(t, err, session.ErrStaleDeclaration, "the unavailable row is refused as stale")
-}
-
-// Test 10. A site whose thing names a status the status compiler refuses does
-// not load, and the sentence names where the site lists that status: the
-// thing names it by id, and its words are the list's. The status is one only
-// the quick tonic gives, so no line's status is refused first.
-func TestASiteWhoseThingNamesAStatusTheCompilerRefusesDoesNotLoad(t *testing.T) {
-	raw, err := os.ReadFile(statusSitePath)
-	require.NoError(t, err)
-	text := string(raw)
-	require.Contains(t, text, "give: { status: bulls-strength, until: { rounds: 2 } }")
-	text = strings.Replace(text, "give: { status: bulls-strength, until: { rounds: 2 } }",
-		"give: { status: ox-strength, until: { rounds: 2 } }", 1)
-	text = strings.Replace(text, "statuses:\n", "statuses:\n  ox-strength:\n    name: Ox strength\n"+
-		"    changes:\n      - advantage: checks\n        when: { ability: brawn }\n"+
-		"    maintenance: [ { ends_on: rest } ]\n    again: refused\n", 1)
-	compiled, err := dungeonspec.Load([]byte(text))
-	require.NoError(t, err, "the file reads; the refusal is the rules'")
-	s := newStatusScene(t, session.Pass{}, nil, fighter("alice", 40))
-	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
-		Session: "refused", DungeonKey: "status-site", Dungeon: &compiled, Party: []string{"alice"},
-	})
-
-	require.Error(t, err, "the site does not launch")
-	t.Logf("refused with: %v", err)
-	require.ErrorIs(t, err, session.ErrUnknownContent)
-	require.Contains(t, err.Error(), "statuses.ox-strength", "the sentence names where the site lists the status the thing gives")
-	require.Contains(t, err.Error(), "brawn", "and the rules' word for what is wrong")
 }
 
 // A SECOND THING GIVING A WORLD STATUS ALREADY HELD (rpg-project#1932): alice

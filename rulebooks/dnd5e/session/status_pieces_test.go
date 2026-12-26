@@ -72,7 +72,7 @@ func (s *StatusPiecesSuite) host(party ...string) *session.Manager {
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
-	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: party})
+	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: withWorld(&s.compiled, worldFile("testdata/marched-to-the-cells-walk.yaml")), Party: party})
 	s.Require().NoError(err, "the site launches")
 	allOnStatuses(s.characters, s.sessions, "sess")
 	s.mgr = mgr

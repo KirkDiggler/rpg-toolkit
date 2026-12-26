@@ -6,8 +6,6 @@ package session_test
 import (
 	"context"
 	"encoding/json"
-	"os"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -46,7 +44,7 @@ const takeCloakLine = `      - id: take-cloak
 `
 
 // launchWorldScene is [launchStatusScene] live, in the world "sess", over
-// the test host's list (hostLaunch writes the site's statuses into it), every
+// the test host's list (hostLaunch writes the site's world into it), every
 // sheet on statuses.
 func launchWorldScene(t *testing.T, changes []string, sheets ...*character.Data) *statusScene {
 	t.Helper()
@@ -62,32 +60,28 @@ func launchWorldScene(t *testing.T, changes []string, sheets ...*character.Data)
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
 	require.NoError(t, err)
-	s.compiled = worldSite(t, changes)
+	var world map[string]json.RawMessage
+	s.compiled, world = worldSite(t, changes)
 	party := make([]string, 0, len(sheets))
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
 	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "status-site", Dungeon: &s.compiled, Party: party, World: s.run,
+		Session: s.run, DungeonKey: "status-site", Dungeon: withWorld(&s.compiled, world), Party: party, World: s.run,
 	})
 	require.NoError(t, err)
 	return s
 }
 
-// worldSite is the thing-gives-a-status site with changes made to its text
-// as pairs of text and replacement.
-func worldSite(t *testing.T, changes []string) dungeonspec.Compiled {
+// worldSite is the thing-gives-a-status site and the world's list it plays
+// in, with changes made as pairs of text and replacement, each where its
+// text is written ([editSiteAndWorld]).
+func worldSite(t *testing.T, changes []string) (dungeonspec.Compiled, map[string]json.RawMessage) {
 	t.Helper()
-	raw, err := os.ReadFile(statusSitePath)
-	require.NoError(t, err)
-	text := string(raw)
-	for i := 0; i < len(changes); i += 2 {
-		require.Contains(t, text, changes[i], "the site has the text being changed")
-		text = strings.Replace(text, changes[i], changes[i+1], 1)
-	}
+	text, world := editSiteAndWorld(t, statusSitePath, changes)
 	compiled, err := dungeonspec.Load([]byte(text))
 	require.NoError(t, err, "the site loads")
-	return compiled
+	return compiled, world
 }
 
 // heldIDs is the ids of the world statuses the member's stored sheet holds
@@ -218,28 +212,24 @@ func TestAGoblinHoldingAThingsStatusLoads(t *testing.T) {
 	require.Len(t, held(s.stored("alice"), "bulls-cloak"), 1, "the goblin answers")
 }
 
-// TestASiteWritingAWorldsStatusOtherwiseIsRefusedAtLaunch: a thing carries
-// no words of its status (it names it by id), so the one way two blocks of
-// one name meet is a site launched into a world whose list has that name
-// written otherwise. A site whose Bull's strength works otherwise
-// (dexterity, not strength) is refused at its launch into alice's world by
-// the world's check, in words naming where it writes it, and the world's
-// list is as it was.
-func TestASiteWritingAWorldsStatusOtherwiseIsRefusedAtLaunch(t *testing.T) {
+// TestASecondSitePlaysWithTheWorldsWordsAndWritesNone replaces the refusal
+// of a site writing a world's status otherwise: a site writes no status
+// words (rpg-project#1932), so two blocks of one name never meet. A second
+// site naming Bull's strength, launched into alice's world with no words of
+// its own, plays with the world's: its launch writes nothing to the list,
+// and alice plays on with the world's status.
+func TestASecondSitePlaysWithTheWorldsWordsAndWritesNone(t *testing.T) {
 	s := launchWorldScene(t, nil, fighter("alice", 40))
 	before, err := worldsOf(s.mgr).GetWorldStatuses(context.Background(), s.run)
 	require.NoError(t, err)
 	require.Contains(t, before, worldBulls, "positive first: alice's world lists Bull's strength")
 
-	other := worldSite(t, []string{"when: { ability: strength }", "when: { ability: dexterity }"})
+	other, _ := worldSite(t, nil)
 	require.NoError(t, s.chars.SaveCharacter(context.Background(), fighter("bob", 40)))
 	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: "sess-other", DungeonKey: "status-site", Dungeon: &other, Party: []string{"bob"}, World: s.run,
 	})
-
-	require.ErrorIs(t, err, session.ErrUnknownContent)
-	require.ErrorContains(t, err, `status "bulls-strength" at statuses.bulls-strength: `+
-		`status "bulls-strength" is written otherwise on the world's list`, "naming where the site writes it")
+	require.NoError(t, err, "the second site names the world's status and launches")
 	after, err := worldsOf(s.mgr).GetWorldStatuses(context.Background(), s.run)
 	require.NoError(t, err)
 	require.Equal(t, before, after, "the world's list is as it was")

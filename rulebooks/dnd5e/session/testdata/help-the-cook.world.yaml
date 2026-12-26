@@ -1,0 +1,11 @@
+# The world's list the site help-the-cook.yaml plays in: the words of every status it
+# names (rpg-project#1932: a site names a status and writes none of its words).
+statuses:
+  quick-hands:
+    name: Quick hands (placeholder)
+    maintenance:
+      - ends_on: rest
+  kitchen-disaster:
+    name: Kitchen disaster (placeholder)
+    maintenance:
+      - ends_on: rest

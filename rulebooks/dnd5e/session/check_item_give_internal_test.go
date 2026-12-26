@@ -28,7 +28,7 @@ func TestAnItemNamingAStatusItCannotGiveIsRefusedAtItsPath(t *testing.T) {
 	require.NoError(t, err)
 	compiled, err := dungeonspec.Load(raw)
 	require.NoError(t, err)
-	checked, err := CheckContent(&CheckContentInput{Dungeon: &compiled})
+	checked, err := CheckContent(&CheckContentInput{Dungeon: &compiled, World: worldFile("testdata/a-thing-gives-a-status-walk.yaml")})
 	require.NoError(t, err)
 	require.Empty(t, checked.Items, "positive first: the tonic giving the site's status is refused by nothing")
 
@@ -51,7 +51,7 @@ func TestAnItemNamingAStatusItCannotGiveIsRefusedAtItsPath(t *testing.T) {
 	})
 	require.NotZero(t, changed, "the tonic now names inspired")
 
-	checked, err = CheckContent(&CheckContentInput{Dungeon: &compiled})
+	checked, err = CheckContent(&CheckContentInput{Dungeon: &compiled, World: worldFile("testdata/a-thing-gives-a-status-walk.yaml")})
 	require.NoError(t, err)
 	require.Len(t, checked.Items, 1, "the one item is refused")
 	require.Equal(t, "bulls-tonic", checked.Items[0].ItemID)

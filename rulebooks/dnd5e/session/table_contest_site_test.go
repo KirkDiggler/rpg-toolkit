@@ -47,10 +47,11 @@ var ladysFavorBody = func() string {
 
 // contestSite is the pairs that make the site's game the contest written in keys,
 // giving the status named, the guards' purses too small to be dealt in (1 cp, below the
-// stake), and the status declared. NO DIALOGUE LINE GIVES IT unless extra does.
+// stake), and the status's words written into the world's list ([worldAt]; none
+// when statusBlock is empty). NO DIALOGUE LINE GIVES IT unless extra does.
 func contestSite(gives, statusBlock string, extra ...string) []string {
 	pairs := []string{
-		"games:\n  ladys-favor:", statusBlock + "games:\n  ladys-favor:",
+		worldAt, worldAt + strings.TrimPrefix(statusBlock, worldAt),
 		ladysFavorBody, strings.ReplaceAll(writtenContestBody, "status: tipsy", "status: "+gives),
 		"        purse: \"3 gp\"\n", "        purse: \"1 cp\"\n",
 		"        purse: \"3 gp\"\n", "        purse: \"1 cp\"\n",
@@ -84,7 +85,7 @@ func contestSceneOf(t *testing.T, pairs []string) *tableScene {
 	compiled, err := dungeonspec.Load([]byte(tableSiteText(t, pairs...)))
 	require.NoError(t, err)
 	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
-		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: people,
+		Session: "sess", DungeonKey: "table-games-site", Dungeon: withWorld(&compiled, tableWorld(t, pairs...)), Party: people,
 	})
 	require.NoError(t, err, "positive first: the site with a written contest launches")
 	s.script()

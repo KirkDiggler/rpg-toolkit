@@ -38,56 +38,57 @@ func guardGivingTipsy() []string {
 }
 
 func TestCheckKeptStatusGivers(t *testing.T) {
-	propRefusal := session.StatusRefusal{StatusID: "tipsy", Path: "statuses.tipsy", Message: propKeeperSays}
-	gameRefusal := session.StatusRefusal{StatusID: "tipsy", Path: "games.ladys-favor.tipsy", Message: gameKeeperSays}
+	propRefusal := session.StatusRefusal{StatusID: "tipsy", Path: "room.room.propBindings.shelf.options[0].success[0].apply_status.status", Message: propKeeperSays}
+	gameRefusal := session.StatusRefusal{StatusID: "tipsy", Path: "games.ladys-favor.on[0].give.status", Message: gameKeeperSays}
 	t.Run("control_ordinary_status_from_prop_and_game_passes", func(t *testing.T) {
 		good := compiledSite(t, append(writtenContestPairs(goodTipsy), shelfGivingTipsy()...))
-		checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: good})
+		checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: good, World: worldWordsOf(good)})
 		require.NoError(t, err)
 		require.Equal(t, &session.CheckContentOutput{}, checked)
 		require.NoError(t, launchRefusal(t, good))
 	})
 	t.Run("prop_option", func(t *testing.T) {
-		pairs := []string{"\ngames:\n", "\n" + keptTipsyBlock + "games:\n"}
-		raw := tableSiteText(t, append(pairs, shelfGivingTipsy()...)...)
-		require.Equal(t, []session.StatusRefusal{propRefusal}, checkSite(t, []byte(raw)))
+		pairs := append([]string{worldAt, keptTipsyBlock}, shelfGivingTipsy()...)
+		raw := tableSiteText(t, pairs...)
+		require.Equal(t, []session.StatusRefusal{propRefusal}, checkSite(t, []byte(raw), tableWorld(t, pairs...)))
 	})
 	t.Run("table_game", func(t *testing.T) {
 		compiled := compiledSite(t, writtenContestPairs(keptTipsyBlock))
-		checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: compiled})
+		checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: compiled, World: worldWordsOf(compiled)})
 		require.NoError(t, err)
 		require.Equal(t, []session.StatusRefusal{gameRefusal}, checked.Refusals)
 	})
 	t.Run("same_status_also_given_by_creature", func(t *testing.T) {
-		pairs := append(writtenContestPairs(keptTipsyBlock), shelfGivingTipsy()...)
-		raw := tableSiteText(t, append(pairs, guardGivingTipsy()...)...)
-		require.ElementsMatch(t, []session.StatusRefusal{propRefusal, gameRefusal}, checkSite(t, []byte(raw)))
+		pairs := append(append(writtenContestPairs(keptTipsyBlock), shelfGivingTipsy()...), guardGivingTipsy()...)
+		raw := tableSiteText(t, pairs...)
+		require.ElementsMatch(t, []session.StatusRefusal{propRefusal, gameRefusal}, checkSite(t, []byte(raw), tableWorld(t, pairs...)))
 	})
 	t.Run("launch_uses_the_same_refusal", func(t *testing.T) {
 		err := launchRefusal(t, compiledSite(t, writtenContestPairs(keptTipsyBlock)))
 		require.ErrorIs(t, err, session.ErrUnknownContent)
-		require.ErrorContains(t, err, `status "tipsy" at games.ladys-favor.tipsy: `+gameKeeperSays)
+		require.ErrorContains(t, err, `status "tipsy" at games.ladys-favor.on[0].give.status: `+gameKeeperSays)
 	})
 	t.Run("control_kept_status_from_creature_line_passes", func(t *testing.T) {
-		pairs := []string{"\ngames:\n", "\n" + keptTipsyBlock + "games:\n"}
-		raw := tableSiteText(t, append(pairs, guardGivingTipsy()...)...)
-		require.Empty(t, checkSite(t, []byte(raw)))
+		pairs := append([]string{worldAt, keptTipsyBlock}, guardGivingTipsy()...)
+		raw := tableSiteText(t, pairs...)
+		require.Empty(t, checkSite(t, []byte(raw), tableWorld(t, pairs...)))
 	})
 	t.Run("control_kept_status_from_creature_state_passes", func(t *testing.T) {
-		raw, err := os.ReadFile("testdata/a-guard-marches-you-walk.yaml")
+		raw, err := os.ReadFile(guardMarchesSitePath)
 		require.NoError(t, err)
 		const name = "    name: A dose\n"
-		raw = replaceOnce(t, raw, name, name+"    kept_by: giver\n    changes: [{ cannot: [move] }]\n    maintenance: [{ ends_on: damaged }]\n    again: refused\n")
-		require.Empty(t, checkSite(t, raw))
+		world := worldWords(string(replaceOnce(t, []byte(worldText(guardMarchesSitePath)), name,
+			name+"    kept_by: giver\n    changes: [{ cannot: [move] }]\n    maintenance: [{ ends_on: damaged }]\n    again: refused\n")))
+		require.Empty(t, checkSite(t, raw, world))
 	})
 	t.Run("control_kept_status_only_from_used_things_passes", func(t *testing.T) {
-		raw, err := os.ReadFile("testdata/a-thing-gives-a-status-walk.yaml")
+		raw, err := os.ReadFile(statusSitePath)
 		require.NoError(t, err)
 		const name = "    name: Bull's strength\n"
-		raw = replaceOnce(t, raw, name, name+"    kept_by: giver\n")
+		world := worldWords(string(replaceOnce(t, []byte(worldText(statusSitePath)), name, name+"    kept_by: giver\n")))
 		raw = replaceOnce(t, raw, "            apply_status: { status: bulls-strength, to: speaker }\n", "")
 		require.Contains(t, string(raw), "give: { status: bulls-strength,")
 		require.NotContains(t, string(raw), "apply_status: { status: bulls-strength,")
-		require.Empty(t, checkSite(t, raw))
+		require.Empty(t, checkSite(t, raw, world))
 	})
 }

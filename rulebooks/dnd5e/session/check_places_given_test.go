@@ -21,9 +21,9 @@ const smokeDeclared = "statuses:\n  smoke:\n    name: Smoke\n    obscures: heavy
 func (s *CheckPlacesSuite) TestARowGivingACreatureAPlacesStatusIsRefused() {
 	raw := s.placesSite(guardSite, "",
 		"statuses:\n", smokeDeclared,
-		"apply_status: { status: marched-to-the-cells, to: speaker }",
+		"apply_status: { status: marched-to-the-cells, to: speaker, place: region-cells }",
 		"apply_status: { status: smoke, to: speaker }")
-	s.Equal([]session.StatusRefusal{smokeGiven("statuses.smoke")}, s.check(raw))
+	s.Equal([]session.StatusRefusal{smokeGiven("room.room.monsterBindings.guard.options[0].success[0].apply_status.status")}, s.check(raw))
 }
 
 // Catches a state allowed to give a creature a place's status.
@@ -32,7 +32,7 @@ func (s *CheckPlacesSuite) TestAStateGivingACreatureAPlacesStatusIsRefused() {
 		"statuses:\n", smokeDeclared,
 		"- apply_status: { status: a-dose, to: the_one_named }",
 		"- apply_status: { status: smoke, to: the_one_named }")
-	s.Equal([]session.StatusRefusal{smokeGiven("statuses.smoke")}, s.check(raw))
+	s.Equal([]session.StatusRefusal{smokeGiven("behaviorDefinitions.jailer-policy.outcomes.dosing[0].apply_status.status")}, s.check(raw))
 }
 
 // Catches a thing allowed to give its user a place's status.
@@ -41,7 +41,7 @@ func (s *CheckPlacesSuite) TestAThingGivingAPlacesStatusIsRefused() {
 		"statuses:\n", smokeDeclared,
 		"- give: { status: bulls-strength, until: { rounds: 2 } }",
 		"- give: { status: smoke, until: { rounds: 2 } }")
-	s.Equal([]session.StatusRefusal{smokeGiven("items.quick-tonic")}, s.check(raw))
+	s.Equal([]session.StatusRefusal{smokeGiven("customItems.quick-tonic.lets[0].give.status")}, s.check(raw))
 }
 
 // Catches a table game allowed to give a creature a place's status.
@@ -49,9 +49,9 @@ func (s *CheckPlacesSuite) TestAGameGivingACreatureAPlacesStatusIsRefused() {
 	pairs := writtenContestPairs(smokeDeclared)
 	pairs[3] = strings.ReplaceAll(pairs[3], "status: tipsy", "status: smoke")
 	s.Require().Contains(pairs[3], "status: smoke", "the written game gives smoke")
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: compiledSite(s.T(), pairs)})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: compiledSite(s.T(), pairs), World: worldWordsOf(compiledSite(s.T(), pairs))})
 	s.Require().NoError(err)
-	s.Equal([]session.StatusRefusal{smokeGiven("games.ladys-favor.smoke")}, checked.Refusals)
+	s.Equal([]session.StatusRefusal{smokeGiven("games.ladys-favor.on[0].give.status")}, checked.Refusals)
 }
 
 // Catches a check that refuses a place holding a site's own place status.

@@ -124,11 +124,9 @@ func statusOriginOf(from encounter.StatusOrigin) status.Origin {
 }
 
 // RulebookStatusNames is the rulebook's readable statuses, id to the name players
-// see, for a host to pass as dungeonspec.LoadInput.RulebookStatuses and
-// readback.OfInput.RulebookStatuses beside its senders (rpg-project#1654). A
-// plain map, which those fields take as they are. A host that fills nothing
-// here still cannot let a site status take a rulebook status's id:
-// [CheckContent], which every launch asks, refuses it.
+// see, for a host to pass as readback.OfInput.RulebookStatuses beside its
+// senders (rpg-project#1654), so a read-back names a rulebook status as
+// players see it. A plain map, which that field takes as it is.
 func RulebookStatusNames() map[string]string {
 	statuses := rulebookStatuses()
 	out := make(map[string]string, len(statuses))
@@ -503,15 +501,6 @@ func relocateAll(scope *writeScope, members []encounter.MemberID, region encount
 	return err
 }
 
-// untilOf is what the author wrote on a giving, in the rules' words; nil for
-// a giving with no end of its own.
-func untilOf(u *encounter.StatusUntil) *status.Until {
-	if u == nil {
-		return nil
-	}
-	return &status.Until{Rounds: u.Rounds}
-}
-
 // giveStatuses gives what a row landed, on the verb's scope. source is who or
 // what the line was said to or done to.
 //
@@ -556,6 +545,13 @@ const (
 // or while a walk is held) is NOT GIVEN, checked ahead so that nothing of it
 // is shown or landed, and the answer is false with no error. A failure after
 // a landing began is an error in both.
+//
+// A STATUS THE RULES CANNOT GIVE AT ALL is no refusal of the creature's: its
+// world entry is broken or gone ([ErrUnknownContent]), and the world's list is
+// live, so it can break after launch. Every road refuses it loudly, the state's
+// too: the verb fails in the rules' own words before anything of it is saved
+// (rpg-project#1932), so an author hears of it rather than a guard quietly
+// marching no one.
 func (m *Manager) giveStatusGroup(
 	ctx context.Context, scope *writeScope, source string, granted []encounter.GrantedStatus, road statusRoad,
 	from status.Origin,
@@ -625,7 +621,7 @@ func (m *Manager) giveStatusGroup(
 		return landedAny, err
 	}
 	asRefusal := func(err error) (bool, error) {
-		if due && ctx.Err() == nil {
+		if due && ctx.Err() == nil && !errors.Is(err, ErrUnknownContent) {
 			return landedAny, nil
 		}
 		return landedAny, err
@@ -733,7 +729,7 @@ func keptReceivers(granted []encounter.GrantedStatus) []encounter.GrantedStatus 
 }
 
 func sameStatusGrant(a, b encounter.StatusGrant) bool {
-	if a.ID != b.ID || a.To != b.To {
+	if a.ID != b.ID || a.To != b.To || !reflect.DeepEqual(a.With, b.With) {
 		return false
 	}
 	if a.Until == nil || b.Until == nil {
@@ -760,10 +756,18 @@ func shapeOfGiving(scope *writeScope, grant encounter.StatusGrant) (*givingShape
 		return nil, fmt.Errorf("%w: status %q is not the game's", ErrUnknownContent, grant.ID)
 	}
 	_, kept := game.KeptRecordOf(grant.ID)
-	// The holes a giving fills are filled with stand-ins: only the status's
-	// own words are read here, never what it was given with.
-	given, err := game.Give(&status.GiveInput{ID: grant.ID, With: map[string]any{
-		status.GiverHole: "giver", status.LinkHole: "giving"}})
+	// The holes a giving fills are filled with stand-ins, and the place
+	// with the giving's own ([givingPlace]): only the status's own words are
+	// read here, never what it was given with.
+	place, err := givingPlace(grant)
+	if err != nil {
+		return nil, err
+	}
+	with := map[string]any{status.GiverHole: "giver", status.LinkHole: "giving"}
+	if place != "" {
+		with[status.PlaceHole] = place
+	}
+	given, err := game.Give(&status.GiveInput{ID: grant.ID, With: with})
 	if err != nil {
 		return nil, fmt.Errorf("%w: status %q: %w", ErrUnknownContent, grant.ID, err)
 	}
@@ -795,6 +799,10 @@ func (m *Manager) askGivingOnStatuses(
 	cast []resolution.Participant,
 ) (asked []askedStatus, refusal error, err error) {
 	g := granted[0]
+	place, err := givingPlace(g.Grant)
+	if err != nil {
+		return nil, nil, err
+	}
 	in := &resolution.GiveStatusInput{
 		Game: game,
 		Interaction: m.resolutionInput(ctx, scope, resolutionAsk{
@@ -812,6 +820,10 @@ func (m *Manager) askGivingOnStatuses(
 		// by its id alone, never as its own origin.
 		From:          statusOriginOfGiving(g, from),
 		ApplicationID: application,
+		// WHERE A RELOCATING STATUS SETS ITS HOLDER DOWN is the giving's
+		// ([givingPlace]): one world status sets down wherever each site's
+		// giving says. Whether the status needs one is the rules'.
+		Place: place,
 		// A THING A PLAYER USED IS A CHOSEN GIVING: when every receiver
 		// would refuse it, the rules refuse it in their words
 		// ([resolution.ErrSecondGivingRefused]). A state's giving is never
@@ -1198,39 +1210,31 @@ func dueUnit(due []encounter.DueStatus, kept func(id string) bool) []encounter.D
 	return due
 }
 
-// relocation is one relocate step a status takes as it is given: the
-// place it names and its place among the author's when_given acts.
-type relocation struct {
-	act int
-	to  string
-}
-
-// relocationsOf is every place a compiled status relocates its holder to
-// as it is given, in the author's order: the [status.Relocate] steps of its
-// when_given effect, which holds the author's acts one step each, so a
-// step's index is its act's. Errors: the compiled status does not decode.
-func relocationsOf(shape *status.CompileStatusOutput) ([]relocation, error) {
-	st, err := status.Decode(shape.Status)
-	if err != nil {
-		return nil, err
-	}
-	var out []relocation
-	for _, effect := range st.Effects {
-		if effect.Name != whenGivenEffect {
-			continue
+// givingPlace is the place a site's giving names for the status it gives
+// (rpg-project#1932): its With's `place` ([status.PlaceHole]), the region a
+// relocating status sets its holder down in, which the site's compiler
+// already checked is one of the site's regions. "" when the giving names
+// none. The giving's With is carried unread by the encounter; `place` is
+// the one hole a site fills, so any other name, or a place that is not
+// text, is refused rather than dropped.
+//
+// Errors: [ErrInvalidWorld], naming the status and the name.
+func givingPlace(grant encounter.StatusGrant) (string, error) {
+	var place string
+	for name, value := range grant.With {
+		if name != status.PlaceHole {
+			return "", fmt.Errorf("%w: a giving of status %q fills %q, and a site's giving fills only %q",
+				ErrInvalidWorld, grant.ID, name, status.PlaceHole)
 		}
-		for i, do := range effect.Do {
-			if step, ok := do.(status.Relocate); ok {
-				out = append(out, relocation{act: i, to: step.To})
-			}
+		text, ok := value.(string)
+		if !ok {
+			return "", fmt.Errorf("%w: a giving of status %q names its place as %T, not a region's id",
+				ErrInvalidWorld, grant.ID, value)
 		}
+		place = text
 	}
-	return out, nil
+	return place, nil
 }
-
-// whenGivenEffect is the name the status compiler gives the effect that
-// holds a status's when_given acts.
-const whenGivenEffect = "when_given"
 
 func dueReceiversOverlap(before, next []encounter.DueStatus) bool {
 	for _, d := range next {
@@ -1256,8 +1260,8 @@ type StatusRefusal struct {
 type CheckContentInput struct {
 	Dungeon *dungeonspec.Compiled
 	// World is the world's list the site is checked against, by id in the
-	// author's words; nil checks the site against the rulebook alone, as a
-	// studio's save with no world does.
+	// author's words. Nil is a world with no list: every id the site names
+	// that the rulebook lacks is refused.
 	World map[string]json.RawMessage
 }
 
@@ -1331,36 +1335,29 @@ type CoinsRefusal struct {
 
 // CheckContent is the content check: what [Manager.Launch] refuses in a
 // site's content, asked without launching anything, so a studio's save can
-// refuse what a launch would. Every status block the site writes (a line's,
-// a state's, a table game's at `games.<game>.<status>`, a custom item's) is
-// the world's (rpg-project#1932) and is checked with the world's list
-// ([CheckContentInput].World) by [status.CheckAuthored]: a name the
-// rulebook has, one name written two ways, a block that does not compile,
-// and what the whole game's rules refuse are each one [StatusRefusal]. A
-// site's places are asked of the same game ([placeRefusals]): a place
-// holding a status the game lacks or a creature's status, and a place's
-// status given to a creature, are each one [StatusRefusal] at its path.
-// Every status the site lists ([dungeonspec.Compiled].Statuses, what a line,
-// a state, a table game or a place names by id) is also compiled with the
-// rules ([status.Compile]) at `statuses.<id>`; one the rules refuse is one
-// [StatusRefusal], in status id order. A status that compiles is then asked about the place
-// each of its `relocate` pieces names: one that is no region of the site
-// (the compiled field's regions) is one more [StatusRefusal] for that
-// status, `when_given[N].relocate: "<text>" is not a region of this site`,
-// in the order written. If the compiled status is kept by its giver, each
-// prop option or table game that gives it is refused, even when a creature
-// also gives it. A used thing's giver is its user. This check cannot know
-// whether a creature has a stored sheet in a run; play still refuses a kept
-// giving when its giver has no sheet. It also checks the site's item grants
-// once per id or ref: it compiles custom blocks with [magicitems.Compile]
-// and checks rulebook refs against the equipment catalogue. Each refused
-// grant yields one [ItemRefusal]. It also asks the rules
-// ([monster.CheckLets]) about every stat block that writes `lets`; one the
-// rules refuse is one [TemplateRefusal], in template id order. Last it
-// reads every table row of the site, a group's rows too, for the words it
-// activates, once per distinct word, and asks the rules
-// ([features.NamedAbility]); a word that is no ability is one
-// [ActivationRefusal], in word order.
+// refuse what a launch would. A site names statuses by id and writes none of
+// their words (rpg-project#1932); the session is the one judge of the world.
+// Every id the site names ([dungeonspec.Compiled].Statuses: a line's, a
+// state's, a table game's, a place's, a read's, a custom item's) that
+// neither the rulebook nor the world's list ([CheckContentInput].World) has
+// is one [StatusRefusal] at the first path it is named at, in id order. A
+// status the world's words keep by its giver ([status.Game.KeptRecordOf]):
+// each prop option or table game that gives it is refused, even when a
+// creature also gives it. A used thing's giver is its user. This check
+// cannot know whether a creature has a stored sheet in a run; play still
+// refuses a kept giving when its giver has no sheet. A site's places are
+// asked of the same game ([placeRefusals]): a place holding a status the
+// game lacks or a creature's status, and a place's status given to a
+// creature, are each one [StatusRefusal] at its path. It also checks the
+// site's item grants once per id or ref: it compiles custom blocks with
+// [magicitems.Compile] against the same game and checks rulebook refs
+// against the equipment catalogue. Each refused grant yields one
+// [ItemRefusal]. It also asks the rules ([monster.CheckLets]) about every
+// stat block that writes `lets`; one the rules refuse is one
+// [TemplateRefusal], in template id order. Last it reads every table row of
+// the site, a group's rows too, for the words it activates, once per
+// distinct word, and asks the rules ([features.NamedAbility]); a word that
+// is no ability is one [ActivationRefusal], in word order.
 //
 // Errors: a nil input or dungeon.
 func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
@@ -1368,66 +1365,49 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 		return nil, fmt.Errorf("check content: %w", ErrNilInput)
 	}
 	out := &CheckContentOutput{}
-	authored := siteAuthored(in.Dungeon)
-	grants := siteStatusGrants(in.Dungeon)
-	sheetless := propStatusGivings(&in.Dungeon.Field)
+	// Every path a status is given at ([creatureGivings]): a compiled
+	// option keeps no path of its own, so a refusal is placed by these.
+	givings := creatureGivings(in.Dungeon)
+	sheetless := propStatusGivings(&in.Dungeon.Field, givings)
 	for game, given := range gameStatusGivings(in.Dungeon.GameTables) {
 		id := given.Status
-		sheetless[id] = append(sheetless[id], StatusRefusal{StatusID: id, Path: "games." + game + "." + id,
+		sheetless[id] = append(sheetless[id], StatusRefusal{StatusID: id, Path: gameGivingAt(givings, game, id),
 			Message: fmt.Sprintf("Status %q is kept up by its giver, but the table game %q has no sheet to keep it on. %s",
 				id, game, keptStatusAuthorRemedy)})
 	}
-	// The regions of the site are the ids the compiled field lists
-	// ([dungeonspec.Compiled].Field.Regions, each an [encounter.RegionInput]).
-	regions := map[string]bool{}
-	for _, r := range in.Dungeon.Field.Regions {
-		regions[r.ID] = true
-	}
-	asked, refused := map[string]bool{}, map[string]bool{}
-	for _, a := range authored {
-		// A status the site lists, once per id: a custom item's is the
-		// item's to check ([magicitems.Compile]).
-		if strings.HasPrefix(a.At, "items.") || asked[a.ID] {
-			continue
-		}
-		asked[a.ID] = true
-		// A STATUS MAY NOT TAKE A RULEBOOK STATUS'S ID (rpg-project#1654):
-		// the `status:` word reads a held rulebook status by its id too, so
-		// the world's of that id would read true for either.
-		if isRulebookStatus(a.ID) {
-			out.Refusals = append(out.Refusals, rulebookIDRefusal(a.ID, a.At))
-			refused[a.ID] = true
-			continue
-		}
-		shape, err := status.CompileStatus(&status.CompileInput{ID: a.ID, Status: a.Status, Until: untilOf(grants[a.ID].Until)})
-		if err != nil {
-			out.Refusals = append(out.Refusals, StatusRefusal{StatusID: a.ID, Path: a.At, Message: err.Error()})
-			refused[a.ID] = true
-			continue
-		}
-		// Only a status that compiles is asked about its places: the rules
-		// know none, so the site is the one that says which exist.
-		places, err := relocationsOf(shape)
-		if err != nil {
-			out.Refusals = append(out.Refusals, StatusRefusal{StatusID: a.ID, Path: a.At, Message: err.Error()})
-			refused[a.ID] = true
-			continue
-		}
-		for _, place := range places {
-			if !regions[place.to] {
-				out.Refusals = append(out.Refusals, StatusRefusal{StatusID: a.ID, Path: a.At,
-					Message: fmt.Sprintf("when_given[%d].relocate: %q is not a region of this site", place.act, place.to)})
-			}
-		}
-		if shape.KeeperID != "" {
-			out.Refusals = append(out.Refusals, sheetless[a.ID]...)
-		}
-	}
-	// THE WORLD'S CHECK, the one a launch shares: every block the site
-	// writes, with the world's list, in one game.
-	out.Refusals = append(out.Refusals, authoredRefusals(in.World, authored, refused)...)
-	// THE SITE'S PLACES, against the same game ([placeRefusals]). A game
+	// THE WORLD IS THE ONE JUDGE (rpg-project#1932): a site names statuses by
+	// id and writes none of their words, so every id it names is asked of the
+	// game the site plays in, the rulebook's and the world's list. A game
 	// that cannot be joined is refused once, under no status.
+	game, err := statusGameOf(in.World)
+	if err != nil {
+		out.Refusals = append(out.Refusals, StatusRefusal{Message: err.Error()})
+	}
+	for _, named := range in.Dungeon.Statuses {
+		if game == nil {
+			break
+		}
+		if r, unlisted := unlistedRefusal(named, game); unlisted {
+			out.Refusals = append(out.Refusals, r)
+			continue
+		}
+		// A world entry that does not compile is not this check's: its
+		// giving is refused in the rules' own words, and only words that
+		// compile say whether they are kept (KeptRecordOf answers kept of
+		// an entry that does not compile).
+		if _, err := game.ForPlaces(named.ID); err != nil {
+			continue
+		}
+		// A STATUS KEPT BY ITS GIVER needs a giver with a sheet: the
+		// world's words say whether it is kept ([status.Game.KeptRecordOf]).
+		if _, kept := game.KeptRecordOf(named.ID); kept {
+			out.Refusals = append(out.Refusals, sheetless[named.ID]...)
+		}
+		// A STATUS THAT SETS ITS HOLDER DOWN where its giving says needs
+		// every giving to name the place ([unplacedRefusals]).
+		out.Refusals = append(out.Refusals, unplacedRefusals(named, game)...)
+	}
+	// THE SITE'S PLACES, against the same game ([placeRefusals]).
 	placed, err := placeRefusals(in.Dungeon, in.World)
 	if err != nil {
 		placed = []StatusRefusal{{Message: err.Error()}}
@@ -1438,10 +1418,7 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 	// compiled against the game the site plays in, so one naming a status
 	// it cannot give is refused at its path. A game that cannot be joined
 	// is refused above; its items compile against none.
-	itemGame, err := placesGame(in.Dungeon, in.World)
-	if err != nil {
-		itemGame = nil
-	}
+	itemGame := game
 	items := siteItemGrants(in.Dungeon)
 	ids := make([]string, 0, len(items))
 	for id := range items {
@@ -1543,16 +1520,31 @@ func siteActivations(dungeon *dungeonspec.Compiled) []string {
 
 const keptStatusAuthorRemedy = "Remove kept_by, or have a creature give it."
 
-// propStatusGivings keeps the prop and option identity that siteStatusGrants
-// loses when it collects bodies by status ID. Both prop shapes carry options.
-func propStatusGivings(field *encounter.FieldInput) map[string][]StatusRefusal {
+// gameGivingAt is the path the table game named gives id at: its first
+// giving among givings under `games.<game>.`; `games.<game>` when the site
+// names none there.
+func gameGivingAt(givings []creatureGiving, game, id string) string {
+	for _, given := range givings {
+		if given.id == id && strings.HasPrefix(given.at, "games."+game+".") {
+			return given.at
+		}
+	}
+	return "games." + game
+}
+
+// propStatusGivings is, by status id, the refusal of each prop option that
+// gives a status, naming the prop and the option: what a status kept by
+// its giver refuses, a prop having no sheet. Both prop shapes carry
+// options. A compiled option keeps no path of its own, so each refusal is
+// placed at the prop's first giving of the status ([propGivingAt]).
+func propStatusGivings(field *encounter.FieldInput, givings []creatureGiving) map[string][]StatusRefusal {
 	out := map[string][]StatusRefusal{}
 	visit := func(prop string, options []encounter.Option) {
 		for _, option := range options {
 			for _, row := range option.Grants {
 				if given := row.Consequence.ApplyStatus; given != nil {
 					id := given.ID
-					out[id] = append(out[id], StatusRefusal{StatusID: id, Path: "statuses." + id,
+					out[id] = append(out[id], StatusRefusal{StatusID: id, Path: propGivingAt(givings, prop, id),
 						Message: fmt.Sprintf("Status %q is kept up by its giver, but the prop %q has no sheet to keep it on (its option %q gives it). %s",
 							id, prop, option.ID, keptStatusAuthorRemedy)})
 				}
@@ -1568,16 +1560,72 @@ func propStatusGivings(field *encounter.FieldInput) map[string][]StatusRefusal {
 	return out
 }
 
-// siteStatusGrants is every status any line of the compiled site can give,
-// by id: found by walking the compiled form for [encounter.StatusGrant], so a
-// line on a creature, a faction or a thing is never missed.
-func siteStatusGrants(dungeon *dungeonspec.Compiled) map[string]encounter.StatusGrant {
-	found := map[string]encounter.StatusGrant{}
-	walkCompiled(dungeon, reflect.TypeOf(encounter.StatusGrant{}), func(v reflect.Value) {
-		g := v.Interface().(encounter.StatusGrant)
-		found[g.ID] = g
-	})
-	return found
+// unplacedRefusals is the refusal of each giving of named, at the
+// giving's own path, that names no place when the world's words set the
+// holder down where the giving says (a bare `relocate`, [status.PlaceHole]):
+// a row's or a state's `apply_status` that left out its `place`, and a
+// giving that cannot name one at all (a thing's or a game's `give`, an
+// area's `holds`). Whether the words relocate is the rules' answer: the
+// status is given with stand-ins and no place, and refused as giving
+// nothing ([status.ErrNothingGiven]), where the same giving with a place is
+// not. A status the rules give either way, or refuse either way, draws no
+// refusal here; nor does an area holding a creature's status, which
+// [placeRefusals] refuses at the same path for what it is.
+func unplacedRefusals(named dungeonspec.NamedStatus, game *status.Game) []StatusRefusal {
+	forPlaces, _ := game.ForPlaces(named.ID)
+	var unplaced []dungeonspec.StatusGiving
+	for _, giving := range named.Givings {
+		if giving.Place != "" || (strings.HasSuffix(giving.At, ".holds") && !forPlaces) {
+			continue
+		}
+		unplaced = append(unplaced, giving)
+	}
+	if len(unplaced) == 0 || !setsDownWhereGiven(game, named.ID) {
+		return nil
+	}
+	out := make([]StatusRefusal, 0, len(unplaced))
+	for _, giving := range unplaced {
+		says := "this giving names no place: write `place: <region>` on it"
+		if !strings.HasSuffix(giving.At, ".apply_status.status") {
+			says = "this giving cannot name a place: give it from a line's or a state's `apply_status` with `place: <region>`"
+		}
+		out = append(out, StatusRefusal{StatusID: named.ID, Path: giving.At, Message: fmt.Sprintf(
+			"status %q sets its holder down where its giving says, and %s", named.ID, says)})
+	}
+	return out
+}
+
+// setsDownWhereGiven is whether the game's status id needs its giving to
+// name a place: given with stand-ins and no place it is refused as giving
+// nothing ([status.ErrNothingGiven]), and given with one it is not.
+func setsDownWhereGiven(game *status.Game, id string) bool {
+	with := map[string]any{status.GiverHole: "giver", status.LinkHole: "giving"}
+	if _, err := game.Give(&status.GiveInput{ID: id, With: with}); err == nil || !errors.Is(err, status.ErrNothingGiven) {
+		return false
+	}
+	with[status.PlaceHole] = "place"
+	_, err := game.Give(&status.GiveInput{ID: id, With: with})
+	return err == nil
+}
+
+// propGivingAt is where prop gives the status id: its first giving under
+// the prop's binding (`room.room.propBindings.<prop>.`), or, for a prop
+// whose options are written elsewhere (a conversation it uses), the first
+// path the status is given at anywhere.
+func propGivingAt(givings []creatureGiving, prop, id string) string {
+	first := ""
+	for _, given := range givings {
+		if given.id != id {
+			continue
+		}
+		if strings.HasPrefix(given.at, "room.room.propBindings."+prop+".") {
+			return given.at
+		}
+		if first == "" {
+			first = given.at
+		}
+	}
+	return first
 }
 
 // siteItemGrants is every item grant the compiled site carries, by id or ref: a
@@ -1637,13 +1685,4 @@ func walkValue(root reflect.Value, grantType reflect.Type, found func(reflect.Va
 		}
 	}
 	walk(root)
-}
-
-func sortedGrantIDs(grants map[string]encounter.StatusGrant) []string {
-	ids := make([]string, 0, len(grants))
-	for id := range grants {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	return ids
 }

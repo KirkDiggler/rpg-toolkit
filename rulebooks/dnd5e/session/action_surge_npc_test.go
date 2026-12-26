@@ -234,7 +234,7 @@ func TestThePlayerIsToldTheLieutenantsSurgeAsAPlayersIs(t *testing.T) {
 func TestTheContentCheckAndTheLaunchJudgeActionSurge(t *testing.T) {
 	check := func(raw []byte) *session.CheckContentOutput {
 		compiled := compileSite(t, raw)
-		out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+		out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 		require.NoError(t, err)
 		return out
 	}
@@ -270,7 +270,7 @@ func TestTheContentCheckAndTheLaunchJudgeActionSurge(t *testing.T) {
 		compiled := compileSite(t, uncounted) // the compiler does not judge it: the rules do
 		const sentence = "stat block \"gate-lieutenant\": lets[0]: `use` is \"action surge\", which gives its user something for its count alone; write `uses` or a `cost`"
 
-		out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+		out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 		require.NoError(t, err)
 		require.Len(t, out.Templates, 1)
 		require.Equal(t, "gate-lieutenant", out.Templates[0].TemplateID)

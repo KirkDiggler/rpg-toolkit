@@ -59,7 +59,7 @@ func launchGivenScene(t *testing.T, sheets ...*character.Data) *statusScene {
 		party = append(party, sheet.ID)
 	}
 	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "given-site", Dungeon: &s.compiled, Party: party,
+		Session: s.run, DungeonKey: "given-site", Dungeon: withWorld(&s.compiled, worldFile(statusGivenSitePath)), Party: party,
 	})
 	require.NoError(t, err)
 	return s

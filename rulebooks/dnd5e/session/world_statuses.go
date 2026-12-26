@@ -10,29 +10,30 @@ import (
 
 // THE WORLD'S LIST OF STATUSES (rpg-project#1932).
 //
-// A game's statuses come from three lists, joined by id in the root
-// ([status.NewGame]): the rulebook's, never saved, a fix reaching every
-// game; the site's, compiled at Launch and saved with the session
-// ([SessionData.Statuses]); and the WORLD'S, the statuses an author made for
-// things, handed in by the host on every verb and never saved, so an edit
-// to it reaches running games. There are no site statuses: what a site
-// writes is the world's, under its own id (rpg-project#1932); a world id
-// the rulebook has is refused where it is written ([status.CheckAuthored]).
+// A game's statuses come from two lists, joined by id in the root
+// ([status.RulebookGame], [status.Game.WithWorld]): the rulebook's, never
+// saved, a fix reaching every game; and the WORLD'S, the statuses an author
+// made, handed in by the host on every verb and never saved, so an edit to
+// it reaches running games. A site writes no status words: it names a
+// status by id where it gives, holds or reads it (rpg-project#1932).
 //
 // The session's part is the seam and nothing else: it reads the world id
 // saved on the session ([SessionData.World]), asks the host's
 // [WorldStatusRepository] once per verb, and hands the author's words to the
-// root as [status.GameInput].World. It compiles nothing, decides nothing and
-// writes nothing: the list is the host's, and so is every write to it.
+// root. It compiles nothing ahead, decides nothing and writes nothing: the
+// list is the host's, and so is every write to it.
 //
-// WHAT THE HOST DOES BEFORE A LAUNCH CAN SUCCEED: it owns a list keyed by
-// world id ([Config.WorldStatuses], required); it writes every status a site
-// lists into that world's list itself, before launching the site (a studio
-// save or a site import, checked by [CheckContent]); and it names the world
-// at Launch ([LaunchInput.World], required). A launch whose site lists a
-// status the world's list lacks is refused, naming it
-// ([ErrNotOnWorldList]); one whose site writes a status otherwise than the
-// list does is refused by the world's check ([status.CheckAuthored]).
+// WHAT THE HOST DOES: it owns a list keyed by world id
+// ([Config.WorldStatuses], required); it judges an entry's words when it
+// writes them ([status.CheckWorld]); and it names the world at Launch
+// ([LaunchInput.World], required). The session is the one judge of the
+// site against the world: [CheckContent] and Launch refuse a status id the
+// rulebook and the world's list lack, at the first path the site names it
+// ([ErrNotOnWorldList]), and a giving of a status that sets its holder down
+// where its giving says that names no place, at that giving. The words
+// themselves are not judged at launch: the list is live, so an entry can
+// break after any launch, and a giving of a broken entry is refused on
+// every road in the rules' own words, nothing held and nothing spent.
 //
 // A THING'S STATUS IS THE WORLD'S. A thing gives a status by id
 // ([combatActions.StatusGiving].ID) and carries none of its words, so its

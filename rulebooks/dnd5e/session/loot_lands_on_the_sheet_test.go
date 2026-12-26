@@ -258,13 +258,13 @@ func TestCheckContentChecksARefRatherThanAnAuthoredBlock(t *testing.T) {
 	}
 	compiled, err := loadLootSite(source, names)
 	require.NoError(t, err)
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 	require.NoError(t, err)
 	require.Empty(t, checked.Items, "rulebook grants do not carry authored blocks")
 
 	compiled, err = loadLootSite(strings.Replace(source, "dnd5e:weapons:longsword", "dnd5e:weapons:nosuch", 1), names)
 	require.NoError(t, err)
-	checked, err = session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err = session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 	require.NoError(t, err)
 	require.Len(t, checked.Items, 1)
 	require.Equal(t, "dnd5e:weapons:nosuch", checked.Items[0].ItemID)

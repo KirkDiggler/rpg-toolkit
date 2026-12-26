@@ -109,7 +109,7 @@ func launchTheRoad(source []byte, more ...*character.Data) (castleStores, error)
 	for _, sheet := range more {
 		party = append(party, sheet.ID)
 	}
-	if _, err := hostLaunch(c.mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: party}); err != nil {
+	if _, err := hostLaunch(c.mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: withWorld(&compiled, castleWorld), Party: party}); err != nil {
 		return castleStores{}, fmt.Errorf("launch: %w", err)
 	}
 	return castleStores{sessions: c.sessions.byID, encounters: c.encounters.byID, characters: c.characters.byID, seats: c.seats.byID}, nil
@@ -312,11 +312,11 @@ func TestCastleSharedKnowledgeIsPreviewedButNeverLaunched(t *testing.T) {
 		dice: &castleDice{d20s: []int{18}}, sessions: newFakeSessions(), seats: newFakeSeats()}
 	c.mgr = c.manager(t)
 
-	atlas, err := c.mgr.AtlasOf(context.Background(), &session.AtlasOfInput{Dungeon: &compiled, DungeonKey: "the-mad-king"})
+	atlas, err := c.mgr.AtlasOf(context.Background(), &session.AtlasOfInput{Dungeon: withWorld(&compiled, castleWorld), DungeonKey: "the-mad-king"})
 	require.NoError(t, err, "previewed and saved like any dungeon")
 	require.NotEmpty(t, atlas.Cells)
 
-	_, err = hostLaunch(c.mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(c.mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: withWorld(&compiled, castleWorld), Party: []string{"alice"}})
 	require.ErrorIs(t, err, session.ErrSharingNotBuilt)
 	require.NotErrorIs(t, err, session.ErrInvalidWorld, "a precondition, not a broken world")
 	require.NotErrorIs(t, err, encounter.ErrSharedKnowledgeNotBuilt, "no inner sentinel crosses the boundary")

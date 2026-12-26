@@ -5,6 +5,7 @@ package session_test
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"testing"
 
@@ -68,7 +69,9 @@ type runWalkScene struct {
 	rounds   []runWalkRound
 }
 
-func newRunWalkScene(t *testing.T, text string) *runWalkScene {
+// newRunWalkScene launches text in a world holding world's statuses (nil
+// for none, [withWorld]).
+func newRunWalkScene(t *testing.T, text string, world map[string]json.RawMessage) *runWalkScene {
 	t.Helper()
 	compiled, err := dungeonspec.Load([]byte(text))
 	require.NoError(t, err, "the site compiles")
@@ -82,7 +85,7 @@ func newRunWalkScene(t *testing.T, text string) *runWalkScene {
 		TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: newFakeEncounters(), Characters: characters,
 	})
 	require.NoError(t, err)
-	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: withWorld(&compiled, world), Party: []string{"alice"}})
 	require.NoError(t, err)
 	lookAgainLive(t, s.mgr, characters, s.sessions, "sess")
 	turn, err := s.mgr.Turn(context.Background(), &session.TurnInput{Session: "sess", Member: "alice"})
@@ -142,7 +145,7 @@ func TestTheRunAndRetreatSiteCompilesWithNothingNotYetSaid(t *testing.T) {
 
 // Claim 1. The Runner runs on his first turn and does not swing.
 func TestTheRunnerRunsOnHisFirstTurnAndDoesNotSwing(t *testing.T) {
-	s := newRunWalkScene(t, runWalkSite(t))
+	s := newRunWalkScene(t, runWalkSite(t), nil)
 	s.play(1)
 	round := s.rounds[0]
 
@@ -157,7 +160,7 @@ func TestTheRunnerRunsOnHisFirstTurnAndDoesNotSwing(t *testing.T) {
 
 // Claims 2, 4, 5 and 6, and the first three rounds of 3 where they hold.
 func TestARunnerSwingsOnceATurnAndASkirmisherDisengagesOnceAndTheTurnComesBack(t *testing.T) {
-	s := newRunWalkScene(t, runWalkSite(t))
+	s := newRunWalkScene(t, runWalkSite(t), nil)
 	s.play(3)
 
 	// Claim 2. After the run he strikes exactly once in each later round.

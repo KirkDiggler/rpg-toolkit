@@ -49,24 +49,25 @@ type scene struct {
 	// (and [session.EndingBossDown]) itself, so a scene that lists it is read
 	// as having listed it once.
 	Endings []encounter.EndingInput
-	// Statuses are the statuses the site lists, by id, as the author wrote
-	// each ([dungeonspec.Compiled].Statuses). A status a line or a state
-	// gives that the scene does not list is listed in the fixtures' words
-	// ([fixtureStatusWords]), as a site writing that line lists it.
+	// Statuses are the world's words for the statuses the scene's site
+	// names, by id: a site writes none (rpg-project#1932), so the host's
+	// world holds them ([withWorld]). A status a line or a state gives that
+	// the scene does not list is the world's in the fixtures' words
+	// ([fixtureStatusWords]).
 	Statuses map[string]json.RawMessage
 }
 
 // fixtureStatusWords are the statuses the fixtures' lines give, by id, in
-// the words the site lists each: one id, one block, whatever line names it.
+// the world's words for each: one id, one block, whatever line names it.
 var fixtureStatusWords = map[string]string{
 	"held": heldStatus, "snared": snaredStatus, "warmed-up": warmedUp, "feasted": feasted,
 	"asleep": asleepStatus, "guard-asleep": asleepStatus, "act-only": actOnlyStatus,
 	"silence": silenceStatus, "unnoticing": unnoticingStatus, "prayed": prayed,
 }
 
-// sceneStatuses is what the site lists: the scene's own, and each status a
-// monster's line or state gives that the scene leaves to the fixtures'
-// words. Nil when nothing is listed.
+// sceneStatuses is the world's words a scene plays with: the scene's own,
+// and each status a monster's line or state gives that the scene leaves to
+// the fixtures' words. Nil when there are none.
 func sceneStatuses(sc scene) map[string]json.RawMessage {
 	listed := map[string]json.RawMessage{}
 	for id, doc := range sc.Statuses {
@@ -134,13 +135,12 @@ func sceneInput(sc scene) *session.LaunchInput {
 	}
 	return &session.LaunchInput{
 		Session: id,
-		Dungeon: &dungeonspec.Compiled{
+		Dungeon: withWorld(&dungeonspec.Compiled{
 			Field:      sc.Field,
 			PartyStart: seats,
 			Monsters:   sc.Monsters,
 			Endings:    endings,
-			Statuses:   sceneStatuses(sc),
-		},
+		}, sceneStatuses(sc)),
 		Party: party,
 	}
 }

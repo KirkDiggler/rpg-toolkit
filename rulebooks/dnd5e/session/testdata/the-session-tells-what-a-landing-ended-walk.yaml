@@ -11,21 +11,6 @@ factions:
 dispositions:
   - between: [garrison, party]
     stance: neutral
-statuses:
-  sick:
-    name: Sick
-    changes:
-      - disadvantage: checks
-    maintenance: [ { ends_when_given: remedy }, { ends_on: rest } ]
-    again: refused
-  remedy:
-    name: Remedy
-    maintenance: [ { ends_on: next turn } ]
-    again: refused
-  wary:
-    name: Wary
-    maintenance: [ { ends_when_given: dodging } ]
-    again: refused
 room:
   version: 3
   id: a-landing-ended-room

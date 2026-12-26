@@ -37,7 +37,7 @@ func TestCastleFeastedComingOffAtTheRunsEndLeavesHerAtHerBaseMaximumOnStatuses(t
 		return mgr
 	}
 	c.mgr = liveManager()
-	_, err = hostLaunch(c.mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice", "cleric"}})
+	_, err = hostLaunch(c.mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: withWorld(&compiled, castleWorld), Party: []string{"alice", "cleric"}})
 	require.NoError(t, err)
 	for _, sheet := range c.characters.byID {
 		toStatuses(sheet)

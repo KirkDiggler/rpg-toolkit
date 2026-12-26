@@ -67,7 +67,7 @@ func hostNextTurnScene(t *testing.T, live bool, otherMembers ...string) *nextTur
 	s.compiled, err = dungeonspec.Load(raw)
 	require.NoError(t, err, "the authored site loads")
 	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "next-turn-on-two-clocks", Dungeon: &s.compiled, Party: party,
+		Session: s.run, DungeonKey: "next-turn-on-two-clocks", Dungeon: withWorld(&s.compiled, worldFile("testdata/next-turn-on-two-clocks.yaml")), Party: party,
 	})
 	require.NoError(t, err)
 	if live {

@@ -397,7 +397,7 @@ func TestCheckContentRefusesNothingForAGoodUntil(t *testing.T) {
 	timed := bytes.Replace(raw, line, []byte("apply_status: { status: held, to: party_in_sight, until: { rounds: 3 } }"), 1)
 	compiled, err := dungeonspec.Load(timed)
 	require.NoError(t, err)
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: castleWorld})
 	require.NoError(t, err)
 	require.Empty(t, checked.Refusals)
 }

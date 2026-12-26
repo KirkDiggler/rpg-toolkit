@@ -72,24 +72,6 @@ dispositions:
       - { fact: refused-arrest, then: hostile }
       - { fact: prisoners-escaped, then: hostile }
 
-statuses:
-  held:
-    name: Held
-    changes:
-      - cannot: [move]
-    maintenance:
-      - ends_on: relocated
-      - ends_on: fight starts
-      - ends_on: run
-    again: refused
-  marched-to-the-cells:
-    name: Marched to the cells
-    when_given:
-      - fade_out
-      - words: The guards march you to the cells.
-      - rounds: 5
-      - relocate: region-cells
-      - fade_in
 
 conversations:
   # (castle) Once the gate has let anyone through, a guard offers lines of his
@@ -420,7 +402,7 @@ behaviorDefinitions:
         - give: { topic: standing, as: arrested, to: itself, about: party_in_sight }
         - give: { topic: standing, as: wanted, to: itself, about: the_gone }
       marching:
-        - apply_status: { status: marched-to-the-cells, to: party_in_sight }
+        - apply_status: { status: marched-to-the-cells, to: party_in_sight, place: region-cells }
         - give: { topic: standing, as: jailed, to: itself, about: party_in_sight }
     table:
       alarm:

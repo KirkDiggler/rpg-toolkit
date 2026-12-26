@@ -6,8 +6,10 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -31,11 +33,12 @@ import (
 // statusesGamePrayed is the castle's prayer, as the author wrote it.
 const statusesGamePrayed = `{"name":"Prayed","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 
-// statusesGameCastle is the five statuses of the castle (rpg-api
-// content/the-mad-king.yaml, as status's compile_status_castle_test.go
-// transcribes them), by id.
+// statusesGameCastle is the five statuses of the castle, the world's words
+// for each (as status's compile_status_castle_test.go transcribes them), by
+// id: marched-to-the-cells relocates with the bare word, and its giving
+// names the place.
 var statusesGameCastle = map[string]string{
-	"marched-to-the-cells": `{"name":"Marched to the cells","when_given":["fade_out",{"words":"The guards march you to the cells."},{"rounds":5},{"relocate":"region-cells"},"fade_in"]}`,
+	"marched-to-the-cells": `{"name":"Marched to the cells","when_given":["fade_out",{"words":"The guards march you to the cells."},{"rounds":5},"relocate","fade_in"]}`,
 	"warmed-up":            `{"name":"Warmed up","changes":[{"initiative":1}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`,
 	"feasted":              `{"name":"Feasted","changes":[{"max_hit_points":2}],"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`,
 	"prayed":               statusesGamePrayed,
@@ -119,13 +122,29 @@ func statusesGameLine(id, statusID string) encounter.Option {
 }
 
 // compiled is the dungeonspec.Compiled a scene stands for, as launchScene
-// builds it.
+// builds it, naming every status a monster's line gives at the line's
+// path, as dungeonspec names it, with the scene's words as its world's
+// ([withWorld]).
 func (s *StatusesGameSuite) compiled(sc scene) *dungeonspec.Compiled {
 	seats := make([]dungeonspec.Seat, 0, len(sc.Party))
 	for _, seat := range sc.Party {
 		seats = append(seats, dungeonspec.Seat{At: seat.At})
 	}
-	return &dungeonspec.Compiled{Field: sc.Field, PartyStart: seats, Monsters: sc.Monsters, Endings: sc.Endings, Statuses: sc.Statuses}
+	var named []dungeonspec.NamedStatus
+	for _, monster := range sc.Monsters {
+		for _, option := range monster.Options {
+			for i, grant := range option.Grants {
+				if given := grant.Consequence.ApplyStatus; given != nil {
+					named = append(named, dungeonspec.NamedStatus{ID: given.ID, At: []string{
+						fmt.Sprintf("monsters.%s.lines.%s.grants[%d].apply_status.status", monster.ID, option.ID, i)}})
+				}
+			}
+		}
+	}
+	slices.SortFunc(named, func(a, b dungeonspec.NamedStatus) int { return strings.Compare(a.ID, b.ID) })
+	return withWorld(&dungeonspec.Compiled{
+		Field: sc.Field, PartyStart: seats, Monsters: sc.Monsters, Endings: sc.Endings, Statuses: named,
+	}, sc.Statuses)
 }
 
 // saved is the run's session record as the store holds it.
@@ -144,11 +163,12 @@ func (s *StatusesGameSuite) world(world string) map[string]json.RawMessage {
 }
 
 // TestLaunchSavesOnlyTheWorldsID: there are no site statuses
-// (rpg-project#1932). Every testdata site that gives a status passes the
-// world's check ([status.CheckAuthored]) and the game over it checks clean;
-// a launch saves no statuses on the session, only the world's id the host
-// named, and its game reads the site's statuses off the world's list the
-// host wrote them into.
+// (rpg-project#1932). A site names statuses and writes none of their words:
+// every testdata site that names a status of no rulebook is refused by the
+// content check against a world with no list, at the first path it names
+// it ([unlistedRefusal]); a launch saves no statuses on the session, only
+// the world's id the host named, and its game reads them off the world's
+// list the host wrote.
 func (s *StatusesGameSuite) TestLaunchSavesOnlyTheWorldsID() {
 	paths, err := filepath.Glob("testdata/*.yaml")
 	s.Require().NoError(err)
@@ -160,19 +180,22 @@ func (s *StatusesGameSuite) TestLaunchSavesOnlyTheWorldsID() {
 		if err != nil {
 			continue // a fixture of a refusal, or one that needs its loader's input
 		}
-		authored := siteAuthored(&dungeon)
-		if len(authored) == 0 {
+		var named *dungeonspec.NamedStatus
+		for i := range dungeon.Statuses {
+			if !isRulebookStatus(dungeon.Statuses[i].ID) {
+				named = &dungeon.Statuses[i]
+				break
+			}
+		}
+		if named == nil {
 			continue
 		}
 		sites++
-		s.Empty(status.CheckAuthored(nil, authored), path)
-		world := map[string]json.RawMessage{}
-		for _, a := range authored {
-			world[a.ID] = a.Status
-		}
-		game, err := statusGameOf(world)
+		checked, err := CheckContent(&CheckContentInput{Dungeon: &dungeon, World: worldWordsOf(&dungeon)})
 		s.Require().NoError(err, path)
-		s.Empty(game.Check(), path)
+		s.Require().NotEmpty(checked.Refusals, path)
+		s.Equal(named.ID, checked.Refusals[0].StatusID, path)
+		s.Equal(named.At[0], checked.Refusals[0].Path, path)
 	}
 	s.GreaterOrEqual(sites, 6, "the testdata sites that give statuses are read")
 
@@ -240,46 +263,44 @@ func (s *StatusesGameSuite) TestARulebookFixReachesARunningGame() {
 	}
 }
 
-// TestCheckContentAndLaunchRefuseAlike: a status a site writes under a
-// rulebook status's id, and one the game refuses to join, are refused by the
-// content check and by a launch in the same words ([status.CheckAuthored]),
-// naming the status and its path.
+// TestCheckContentAndLaunchRefuseAlike: a site naming a status neither the
+// rulebook nor the world's list has is refused by the content check and by
+// a launch in the same words, naming the status and the first path the
+// site names it at; the launch as [ErrNotOnWorldList]. A rulebook id is
+// never refused: the rulebook has it.
 func (s *StatusesGameSuite) TestCheckContentAndLaunchRefuseAlike() {
-	for _, id := range []string{"prone", status.TurnCost} {
-		s.Run(id, func() {
-			dungeon := s.compiled(s.kitchen(map[string]string{id: statusesGamePrayed}))
-			checked, err := CheckContent(&CheckContentInput{Dungeon: dungeon})
-			s.Require().NoError(err)
-			s.Require().NotEmpty(checked.Refusals)
-			r := checked.Refusals[0]
-			s.Equal(id, r.StatusID)
-			s.Equal("statuses."+id, r.Path)
+	sc := s.kitchen(map[string]string{"prayed": statusesGamePrayed, "prone": ""})
+	delete(sc.Statuses, "prone")
+	delete(sc.Statuses, "prayed")
+	dungeon := s.compiled(sc)
+	checked, err := CheckContent(&CheckContentInput{Dungeon: dungeon, World: worldWordsOf(dungeon)})
+	s.Require().NoError(err)
+	s.Require().Len(checked.Refusals, 1, "prone is the rulebook's; prayed is on no list")
+	r := checked.Refusals[0]
+	s.Equal("prayed", r.StatusID)
+	s.Equal("monsters.cook.lines.give-prayed.grants[0].apply_status.status", r.Path)
 
-			_, err = hostLaunch(s.mgr, s.ctx, &LaunchInput{Session: "sess-" + id, Dungeon: dungeon, Party: []string{"alice", "bob"}})
-			s.Require().ErrorIs(err, ErrUnknownContent)
-			s.Contains(err.Error(), r.Message)
-			s.Contains(err.Error(), r.Path)
-		})
-	}
+	_, err = hostLaunch(s.mgr, s.ctx, &LaunchInput{Session: "sess-refused", Dungeon: dungeon, Party: []string{"alice", "bob"}})
+	s.Require().ErrorIs(err, ErrNotOnWorldList)
+	s.Contains(err.Error(), r.Message)
+	s.Contains(err.Error(), r.Path)
+
+	checked, err = CheckContent(&CheckContentInput{Dungeon: dungeon, World: map[string]json.RawMessage{"prayed": json.RawMessage(statusesGamePrayed)}})
+	s.Require().NoError(err)
+	s.Empty(checked.Refusals, "control: on the world's list, the same site checks clean")
 }
 
-// TestTheCastleCompilesAtLaunch: the castle's five statuses pass the
-// world's check as one site, and the game over them checks clean.
+// TestTheCastleCompilesAtLaunch: the castle's five statuses, on the world's
+// list, check clean as one game, and a site naming them checks clean
+// against that world.
 func (s *StatusesGameSuite) TestTheCastleCompilesAtLaunch() {
-	dungeon := s.compiled(s.kitchen(statusesGameCastle))
-	checked, err := CheckContent(&CheckContentInput{Dungeon: dungeon})
+	sc := s.kitchen(statusesGameCastle)
+	dungeon := s.compiled(sc)
+	checked, err := CheckContent(&CheckContentInput{Dungeon: dungeon, World: sc.Statuses})
 	s.Require().NoError(err)
 	s.Empty(checked.Refusals)
-	authored := siteAuthored(dungeon)
-	s.Empty(status.CheckAuthored(nil, authored))
-	world := map[string]json.RawMessage{}
-	for _, a := range authored {
-		world[a.ID] = a.Status
-	}
-	for id := range statusesGameCastle {
-		s.Contains(world, id)
-	}
-	game, err := statusGameOf(world)
+	s.Len(dungeon.Statuses, len(statusesGameCastle), "the site names all five")
+	game, err := statusGameOf(sc.Statuses)
 	s.Require().NoError(err)
 	s.Empty(game.Check())
 }

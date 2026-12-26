@@ -67,19 +67,18 @@ func stopAtOneRules(t *testing.T, built tableplay.Game) tableplay.Game {
 	return built
 }
 
-// drunkStatus is the site's declared status and the line that gives it, spliced
-// into the table site: the table gives the status the site declares, never one
-// of its own.
+// drunkStatus is the world's status and the site's line that gives it: the
+// words into the world's list ([worldAt]), the line into the table site. The
+// table gives the world's status, never one of its own.
 var drunkStatus = []string{
-	"games:\n  ladys-favor:", `statuses:
+	worldAt, `statuses:
   drunk:
     name: Drunk
     changes:
       - disadvantage: attacks
     maintenance: [ { ends_on: rest } ]
     again: refused
-games:
-  ladys-favor:`,
+`,
 	"      - id: hand-key\n", `      - id: drink-me
         say: Pour me a drink.
         success:
@@ -92,14 +91,13 @@ games:
 // markStatus is a status that is only a name and an end (placeholder): the mark.
 const markStatus = "tipsy" // (placeholder)
 
-// tipsyStatus is the site with the mark declared and a line that gives it.
+// tipsyStatus is the mark in the world's list and a site line that gives it.
 var tipsyStatus = []string{
-	"games:\n  ladys-favor:", `statuses:
+	worldAt, `statuses:
   tipsy:
     name: Tipsy
     maintenance: [ { ends_on: rest } ]
-games:
-  ladys-favor:`,
+`,
 	"      - id: hand-key\n", `      - id: drink-me
         say: Pour me a drink.
         success:

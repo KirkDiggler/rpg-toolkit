@@ -310,7 +310,7 @@ func TestASiteGivingAnUnknownCoinUnitDoesNotLaunch(t *testing.T) {
 	require.ErrorIs(t, err, session.ErrUnknownContent)
 	require.Contains(t, err.Error(), `"ask-pay"`, "names the line")
 	require.Contains(t, err.Error(), `5 zz`, "and the amount")
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 	require.NoError(t, err)
 	require.Len(t, checked.Coins, 1)
 }

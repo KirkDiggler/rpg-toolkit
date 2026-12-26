@@ -143,7 +143,7 @@ func (s *FrontGateWalkSuite) launch(party ...string) *session.Manager {
 	}
 	s.characters, s.sessions, s.encounters = newFakeCharacters(sheets...), newFakeSessions(), newFakeEncounters()
 	mgr := s.manager()
-	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: party})
+	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: withWorld(&s.compiled, worldFile("testdata/the-front-gate-walk.yaml")), Party: party})
 	s.Require().NoError(err, "the site launches")
 	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
 	return mgr
@@ -619,7 +619,7 @@ func (s *FrontGateTheMarchSuite) TestTheContentCheckTakesTheSite() {
 	s.Require().NoError(err)
 	compiled, err := dungeonspec.Load(raw)
 	s.Require().NoError(err)
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldFile("testdata/the-front-gate-walk.yaml")})
 	s.Require().NoError(err)
 	s.Empty(checked.Refusals, "the site as written passes")
 }

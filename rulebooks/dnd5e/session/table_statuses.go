@@ -41,7 +41,8 @@ type tableStatuses struct {
 	// taken is what the verb asked and the rules accepted, in order, until the
 	// host gives it.
 	taken []encounter.GrantedStatus
-	// fault is a failure of the verb itself the giver met: a context that ended.
+	// fault is a failure of the verb itself the giver met: a context that
+	// ended, or a status the rules cannot give at all ([tableStatuses.give]).
 	// The table treats any error from Give as a refusal and goes on, so the
 	// giver keeps it, and the host fails the verb on it ([tableStatuses.failure]).
 	fault error
@@ -50,7 +51,6 @@ type tableStatuses struct {
 // The fixed reasons a table's give is refused for.
 const (
 	reasonNotDeclared = "it is not a status this place gives"
-	reasonNotReadable = "its definition is not one the rules accept"
 	reasonNotTaken    = "the rules would not give it to this creature"
 	reasonHeld        = "the creature already holds it"
 	reasonNoKeeper    = "The table has no sheet to keep this status on."
@@ -82,6 +82,13 @@ const (
 // a creature that already holds it, or whom the rules decline it for, is
 // giveNothingApplied; an error is a FAULT (a context that ended, the session's own
 // read of a sheet failing), never a refusal, and the table hands it back.
+//
+// A STATUS THE RULES CANNOT GIVE AT ALL (its world entry broken or gone,
+// [ErrUnknownContent]) is a fault too, never a quiet refusal: the world's list
+// is live, so an entry can break after launch, and the drink that would give it
+// must fail loudly in the rules' own words with nothing spent, as a line's
+// giving does (rpg-project#1932). The giver keeps it and the host fails the verb
+// on it before anything is written ([tableStatuses.failure]).
 func (s *tableStatuses) give(ctx context.Context, in *giveAsk) (giveOutcome, string, error) {
 	// A CONTEXT THAT ENDED IS A FAILURE OF THE VERB: the giver keeps it and the host
 	// fails the verb on it (rpg-toolkit#2898), whatever the table does with a fault.
@@ -105,7 +112,9 @@ func (s *tableStatuses) give(ctx context.Context, in *giveAsk) (giveOutcome, str
 	case err != nil:
 		return giveKept, "", err
 	case errors.Is(refusal, ErrUnknownContent):
-		return giveRefused, reasonNotReadable, nil
+		s.fault = refusal
+
+		return giveKept, "", refusal
 	case noKeeper:
 		return giveRefused, reasonNoKeeper, nil
 	case refusal != nil:

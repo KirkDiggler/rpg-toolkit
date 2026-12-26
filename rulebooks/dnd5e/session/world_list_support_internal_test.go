@@ -13,9 +13,18 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
 	"maps"
+	"os"
 	"reflect"
+	"strings"
 	"sync"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 )
 
 // memWorlds is a host's world list of statuses over a map, keyed by world.
@@ -51,11 +60,10 @@ func (w *memWorlds) put(world, id string, words json.RawMessage) {
 	w.byWorld[world][id] = words
 }
 
-// listSite writes the statuses a site lists into world's list, as a host's
-// site import does: an id the list lacks is added with the site's words,
-// and an id it has is left as the world wrote it, so a site writing it
-// otherwise is the launch's to refuse.
-func (w *memWorlds) listSite(world string, statuses map[string]json.RawMessage) {
+// listWorld writes the host's own words for statuses into world's list: an
+// id the list lacks is added, and an id it has is left as the world wrote
+// it, as a host adding to its world does.
+func (w *memWorlds) listWorld(world string, statuses map[string]json.RawMessage) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.byWorld[world] == nil {
@@ -66,6 +74,79 @@ func (w *memWorlds) listSite(world string, statuses map[string]json.RawMessage) 
 			w.byWorld[world][id] = words
 		}
 	}
+}
+
+// siteWorlds is the world's words each test site plays with, by the
+// compiled site: a site names statuses and writes none of their words
+// (rpg-project#1932), so a test states its world's words beside its site
+// ([withWorld]) and hostLaunch writes them into the world's list, as a
+// host's world already holds them.
+var siteWorlds sync.Map
+
+// withWorld is dungeon with the world's words it plays with: hostLaunch
+// writes them into the launching world's list before the launch. Nil words
+// add none. It returns dungeon, so a test can write it inline.
+func withWorld(dungeon *dungeonspec.Compiled, words map[string]json.RawMessage) *dungeonspec.Compiled {
+	if dungeon != nil && len(words) > 0 {
+		siteWorlds.Store(dungeon, maps.Clone(words))
+	}
+	return dungeon
+}
+
+// worldText is the world's list a testdata site plays in, as its author
+// writes it: `<site>.world.yaml` beside `<site>.yaml`, a root `statuses:`
+// mapping each id to the status's words. A site with no such file plays in
+// a world with an empty list (`statuses:` alone). It panics on a file it
+// cannot read: a broken fixture, not a test's subject.
+func worldText(sitePath string) string {
+	raw, err := os.ReadFile(strings.TrimSuffix(sitePath, ".yaml") + ".world.yaml")
+	if errors.Is(err, fs.ErrNotExist) {
+		return "statuses:\n"
+	}
+	if err != nil {
+		panic(fmt.Sprintf("the world's list beside %s: %v", sitePath, err))
+	}
+	return string(raw)
+}
+
+// worldWords is the world's list a world text writes ([worldText]), id to
+// the status's words as the host stores them (JSON); nil for none. It
+// panics on text that is no list: a broken fixture.
+func worldWords(text string) map[string]json.RawMessage {
+	var list struct {
+		Statuses map[string]any `yaml:"statuses"`
+	}
+	if err := yaml.Unmarshal([]byte(text), &list); err != nil {
+		panic(fmt.Sprintf("a world's list: %v", err))
+	}
+	if len(list.Statuses) == 0 {
+		return nil
+	}
+	out := make(map[string]json.RawMessage, len(list.Statuses))
+	for id, words := range list.Statuses {
+		raw, err := json.Marshal(words)
+		if err != nil {
+			panic(fmt.Sprintf("a world's list: status %q: %v", id, err))
+		}
+		out[id] = raw
+	}
+	return out
+}
+
+// worldFile is the world's list beside a testdata site, as the host stores
+// it ([worldText], [worldWords]).
+func worldFile(sitePath string) map[string]json.RawMessage {
+	return worldWords(worldText(sitePath))
+}
+
+// worldWordsOf is the world's words withWorld stated for dungeon; nil for
+// none.
+func worldWordsOf(dungeon *dungeonspec.Compiled) map[string]json.RawMessage {
+	words, ok := siteWorlds.Load(dungeon)
+	if !ok {
+		return nil
+	}
+	return words.(map[string]json.RawMessage)
 }
 
 // testWorlds is each test manager's host list, by manager.
@@ -114,8 +195,8 @@ func worldsOf(m *Manager) *memWorlds {
 }
 
 // hostLaunch launches as a host does: it names the world (the session's
-// id, unless the test named one) and writes the site's statuses into that
-// world's list first (memWorlds.listSite). The input is copied, never
+// id, unless the test named one) and writes the world's words the test
+// stated beside the site ([withWorld]) into that world's list first. The input is copied, never
 // changed. A nil input is Launch's to refuse.
 func hostLaunch(m *Manager, ctx context.Context, in *LaunchInput) (*LaunchOutput, error) {
 	if in == nil {
@@ -126,7 +207,7 @@ func hostLaunch(m *Manager, ctx context.Context, in *LaunchInput) (*LaunchOutput
 		launch.World = launch.Session
 	}
 	if worlds := worldsOf(m); worlds != nil && launch.Dungeon != nil {
-		worlds.listSite(launch.World, launch.Dungeon.Statuses)
+		worlds.listWorld(launch.World, worldWordsOf(launch.Dungeon))
 	}
 	return m.Launch(ctx, &launch)
 }

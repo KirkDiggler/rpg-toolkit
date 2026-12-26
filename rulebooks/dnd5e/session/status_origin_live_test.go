@@ -69,7 +69,7 @@ func castleLines(t *testing.T) *freeRoamCastle {
 		Sessions: c.sessions, Encounters: c.encounters, Characters: c.characters,
 	})
 	require.NoError(t, err)
-	_, err = hostLaunch(c.mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice", "cleric"}})
+	_, err = hostLaunch(c.mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: withWorld(&compiled, castleWorld), Party: []string{"alice", "cleric"}})
 	require.NoError(t, err)
 	for _, sheet := range c.characters.byID {
 		toStatuses(sheet)
@@ -137,7 +137,7 @@ func stateGiving(t *testing.T) *StateOriginLiveSuite {
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	require.NoError(t, err)
-	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: []string{"alice", "bob"}})
+	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: withWorld(&s.compiled, s.worldList), Party: []string{"alice", "bob"}})
 	require.NoError(t, err)
 	s.walk(mgr, "alice", intoHisSight()...)
 	return s

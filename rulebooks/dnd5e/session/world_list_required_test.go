@@ -7,15 +7,18 @@ package session_test
 // (Kirk's ruling: a stand-in list kept in the game is removed). The session
 // stores no list and writes none, so before a launch can succeed the host
 // owns a list keyed by world (Config.WorldStatuses, required), names the
-// world (LaunchInput.World, required), and has written every status the
-// site lists into that world's list itself (ErrNotOnWorldList otherwise).
+// world (LaunchInput.World, required), and has written the words of every
+// status the site names into that world's list itself (ErrNotOnWorldList
+// otherwise): a site names statuses and writes none of their words.
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
 
@@ -59,8 +62,8 @@ func TestALaunchNamingNoWorldIsRefused(t *testing.T) {
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
 	require.NoError(t, err)
-	site := worldSite(t, nil)
-	worlds.listSite("realm", site.Statuses)
+	site, _ := worldSite(t, nil)
+	worlds.listWorld("realm", worldFile(statusSitePath))
 	in := &session.LaunchInput{Session: "sess", DungeonKey: "status-site", Dungeon: &site, Party: []string{"alice"}}
 
 	_, err = mgr.Launch(context.Background(), in)
@@ -94,20 +97,24 @@ func TestALaunchListingAStatusTheWorldLacksIsRefused(t *testing.T) {
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
 	require.NoError(t, err)
-	site := worldSite(t, nil)
-	require.Contains(t, site.Statuses, worldBulls, "positive first: the site lists Bull's strength")
+	site, _ := worldSite(t, nil)
+	require.True(t, slices.ContainsFunc(site.Statuses, func(n dungeonspec.NamedStatus) bool { return n.ID == worldBulls }),
+		"positive first: the site names Bull's strength")
 	in := &session.LaunchInput{Session: "sess", World: "realm", DungeonKey: "status-site", Dungeon: &site, Party: []string{"alice"}}
 
 	_, err = mgr.Launch(context.Background(), in)
 	require.ErrorIs(t, err, session.ErrNotOnWorldList)
-	require.ErrorContains(t, err, `status "bulls-strength" at statuses.bulls-strength is not on world "realm"'s list`)
+	require.ErrorContains(t, err, `world "realm": status "bulls-strength" at `)
+	require.ErrorContains(t, err, `there is no status "bulls-strength" in the rulebook or the world's list`)
 	_, err = s.sess.GetSession(context.Background(), "sess")
 	require.ErrorIs(t, err, session.ErrNotFound, "nothing is saved")
 	list, err := worlds.GetWorldStatuses(context.Background(), "realm")
 	require.NoError(t, err)
 	require.Empty(t, list, "and the session wrote nothing into the host's list")
 
-	worlds.put("realm", worldBulls, site.Statuses[worldBulls])
+	for id, words := range worldFile(statusSitePath) {
+		worlds.put("realm", id, words)
+	}
 	_, err = mgr.Launch(context.Background(), in)
 	require.NoError(t, err, "control: once the host writes it, the same launch plays")
 }

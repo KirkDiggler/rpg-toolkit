@@ -28,8 +28,9 @@ type scene struct {
 	Party    []sceneSeat
 	Monsters []dungeonspec.MonsterPlacement
 	Endings  []encounter.EndingInput
-	// Statuses are the statuses the site lists, by id, as the author wrote
-	// each ([dungeonspec.Compiled].Statuses): what a line names by id.
+	// Statuses are the world's words for the statuses the scene's site
+	// names, by id: a site writes none (rpg-project#1932), so the host's
+	// world holds them ([withWorld]).
 	Statuses map[string]json.RawMessage
 }
 
@@ -67,9 +68,9 @@ func launchScene(t *testing.T, m *Manager, sc scene) *LaunchOutput {
 	}
 	out, err := hostLaunch(m, context.Background(), &LaunchInput{
 		Session: "sess",
-		Dungeon: &dungeonspec.Compiled{
-			Field: sc.Field, PartyStart: seats, Monsters: sc.Monsters, Endings: endings, Statuses: sc.Statuses,
-		},
+		Dungeon: withWorld(&dungeonspec.Compiled{
+			Field: sc.Field, PartyStart: seats, Monsters: sc.Monsters, Endings: endings,
+		}, sc.Statuses),
 		Party: party,
 	})
 	require.NoError(t, err, "launching the scene")

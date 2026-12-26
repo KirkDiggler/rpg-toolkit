@@ -126,12 +126,16 @@ func tableSiteText(t *testing.T, pairs ...string) string {
 	t.Helper()
 	raw, err := os.ReadFile(tableSitePath)
 	require.NoError(t, err)
-	text := string(raw)
-	for i := 0; i < len(pairs); i += 2 {
-		require.Contains(t, text, pairs[i])
-		text = strings.Replace(text, pairs[i], pairs[i+1], 1)
-	}
-	return withCheatsWritten(t, text)
+	site, _ := splitWorldPairs(pairs)
+	return withCheatsWritten(t, editText(t, string(raw), site))
+}
+
+// tableWorld is the world's list the table site plays in after pairs: the
+// pairs that edit the world's list ([worldAt]) applied to the list beside
+// the site ([worldText]), as the host stores it.
+func tableWorld(t *testing.T, pairs ...string) map[string]json.RawMessage {
+	t.Helper()
+	return siteWorld(t, tableSitePath, pairs...)
 }
 
 // cheatMark matches a test's mark of a face-turning move to write into the
@@ -198,7 +202,7 @@ func launchTableSceneEdited(
 		edit(&compiled)
 	}
 	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
-		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
+		Session: "sess", DungeonKey: "table-games-site", Dungeon: withWorld(&compiled, tableWorld(t, pairs...)), Party: []string{"alice", "bob"},
 	})
 	return s, err
 }

@@ -69,7 +69,7 @@ func launchTurnsEndScene(t *testing.T, driver session.TurnDriver, sharing encoun
 		party = append(party, sheet.ID)
 	}
 	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "turns-end-site", Dungeon: &s.compiled, Party: party,
+		Session: s.run, DungeonKey: "turns-end-site", Dungeon: withWorld(&s.compiled, worldFile(turnsEndSitePath)), Party: party,
 	})
 	require.NoError(t, err)
 	lookAgainOnStatuses(t, s.mgr, s.chars, s.sess, s.run)

@@ -107,7 +107,7 @@ func openTheCastleFrom(t *testing.T, raw []byte, party []*character.Data, d20s .
 		sessions: newFakeSessions(), seats: newFakeSeats()}
 	c.mgr = c.manager(t)
 	_, err = hostLaunch(c.mgr, context.Background(), &session.LaunchInput{
-		Session: "sess", Dungeon: &compiled, Party: ids,
+		Session: "sess", Dungeon: withWorld(&compiled, castleWorld), Party: ids,
 	})
 	require.NoError(t, err)
 	return c

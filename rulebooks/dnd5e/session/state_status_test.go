@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -52,6 +51,8 @@ type stateStatusBase struct {
 	sessions   *fakeSessions
 	encounters *fakeEncounters
 	compiled   dungeonspec.Compiled
+	// worldList is the world's list the last site loaded plays in ([stateStatusBase.load]).
+	worldList map[string]json.RawMessage
 }
 
 // StateStatusSuite holds the tests; the helpers live on stateStatusBase so a
@@ -75,21 +76,21 @@ var (
 	// guardHasNoSight takes away the guard's sighting, leaving only the note.
 	guardHasNoSight = edit{"            - on: seen\n              when: { not: { fact: { name: stance, op: eq, value: allied } } }\n              to: seizing\n              reason: he saw someone who is not on his side\n", ""}
 	// guardGivesAll gives the status to the party the guard sees of the one seen.
-	guardGivesAll = edit{"apply_status: { status: marched-to-the-cells, to: the_one_named }", "apply_status: { status: marched-to-the-cells, to: party_in_sight }"}
+	guardGivesAll = edit{"apply_status: { status: marched-to-the-cells, to: the_one_named, place: region-cells }", "apply_status: { status: marched-to-the-cells, to: party_in_sight, place: region-cells }"}
 	// theCellsAreFull points the march at the room whose one cell is taken.
-	theCellsAreFull = edit{"      - relocate: region-cells\n", "      - relocate: region-full\n"}
+	theCellsAreFull = edit{"status: marched-to-the-cells, to: the_one_named, place: region-cells }", "status: marched-to-the-cells, to: the_one_named, place: region-full }"}
 	// theGuardIsHostile makes the garrison and the party enemies.
 	theGuardIsHostile = edit{"stance: neutral", "stance: hostile"}
 	// theGuardHolds gives the status that holds something, for a run.
-	theGuardHolds = edit{"apply_status: { status: marched-to-the-cells, to: the_one_named }", "apply_status: { status: marched-and-held, to: the_one_named, until: { rounds: 30 } }"}
+	theGuardHolds = edit{"apply_status: { status: marched-to-the-cells, to: the_one_named, place: region-cells }", "apply_status: { status: marched-and-held, to: the_one_named, until: { rounds: 30 }, place: region-cells }"}
 	// theLineMarchesWhoHeSees gives the march to the party the guard sees, from
 	// the line `march`.
-	theLineMarchesWhoHeSees = edit{"apply_status: { status: marched-to-the-cells, to: speaker }", "apply_status: { status: marched-to-the-cells, to: party_in_sight }"}
+	theLineMarchesWhoHeSees = edit{"apply_status: { status: marched-to-the-cells, to: speaker, place: region-cells }", "apply_status: { status: marched-to-the-cells, to: party_in_sight, place: region-cells }"}
 	// theJailerSendsBack makes each give the other's status come due.
 	// theMarchEndsWithARound lets a round pass once she is set down, so whoever
 	// now sees her is woken inside the same giving.
-	theMarchEndsWithARound = edit{"      - relocate: region-cells\n      - fade_in\n", "      - relocate: region-cells\n      - rounds: 1\n      - fade_in\n"}
-	theJailerSendsBack     = edit{"apply_status: { status: a-dose, to: the_one_named }", "apply_status: { status: marched-back, to: the_one_named }"}
+	theMarchEndsWithARound = edit{"      - relocate\n      - fade_in\n", "      - relocate\n      - rounds: 1\n      - fade_in\n"}
+	theJailerSendsBack     = edit{"apply_status: { status: a-dose, to: the_one_named }", "apply_status: { status: marched-back, to: the_one_named, place: hall }"}
 )
 
 // theSentryComes is a hostile creature at the far east of a longer hall who
@@ -122,15 +123,20 @@ var theSentryComes = []edit{
 	{"      sleeper:\n        faction: garrison\n", "      sleeper:\n        faction: garrison\n      sentry:\n        faction: wardens\n        behaviors:\n          - id: policy\n            use: sentry-policy\n        behaviorState: policy\n"},
 }
 
-// load reads the site and compiles it with the edits made.
+// guardMarchesSitePath is the guard-marches site; its world's words are
+// beside it ([worldFile]).
+const guardMarchesSitePath = "testdata/a-guard-marches-you-walk.yaml"
+
+// load reads the site and compiles it with the edits made, each where its
+// old text is written, the site or its world's list ([editSiteAndWorld]),
+// keeping that world as the suite's.
 func (s *stateStatusBase) load(edits ...edit) (dungeonspec.Compiled, error) {
-	raw, err := os.ReadFile("testdata/a-guard-marches-you-walk.yaml")
-	s.Require().NoError(err, "the site file is there")
-	text := string(raw)
+	pairs := make([]string, 0, 2*len(edits))
 	for _, e := range edits {
-		s.Require().Contains(text, e.old, "the site says what the edit replaces")
-		text = strings.Replace(text, e.old, e.new, 1)
+		pairs = append(pairs, e.old, e.new)
 	}
+	text, world := editSiteAndWorld(s.T(), guardMarchesSitePath, pairs)
+	s.worldList = world
 	return dungeonspec.Load([]byte(text))
 }
 
@@ -154,7 +160,7 @@ func (s *stateStatusBase) hostWith(party []string, edits []edit) *session.Manage
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
-	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: party})
+	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: withWorld(&s.compiled, s.worldList), Party: party})
 	s.Require().NoError(err, "the site launches")
 	allOnStatuses(s.characters, s.sessions, "sess")
 	return mgr
@@ -630,23 +636,21 @@ func (s *StateStatusSuite) TestTheBound() {
 }
 
 // Test 9. Catches a state's status the content check never reaches: the site
-// as written passes, and with the region misspelt in the status it is refused
-// at `statuses.<id>` with the region's own message. Every status of this site
-// is given by a state, so the check reached it there.
+// as written passes against its world, and a state's giving naming a place
+// that is no region of the site is refused by the site's compiler, at the
+// giving (rpg-project#1932: the place is the giving's, and the compiler
+// checks it; the session asks no region of its own). Every status of this
+// site is given by a state, so the check reached it there.
 func (s *StateStatusSuite) TestTheContentCheckReachesAStatesStatus() {
 	good, err := s.load()
 	s.Require().NoError(err)
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &good})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &good, World: s.worldList})
 	s.Require().NoError(err)
 	s.Empty(checked.Refusals, "the site as written passes")
 
-	bad, err := s.load(edit{"      - relocate: region-cells\n", "      - relocate: region-cellz\n"})
-	s.Require().NoError(err)
-	checked, err = session.CheckContent(&session.CheckContentInput{Dungeon: &bad})
-	s.Require().NoError(err)
-	s.Require().Len(checked.Refusals, 1)
-	s.Equal("statuses.marched-to-the-cells", checked.Refusals[0].Path)
-	s.Contains(checked.Refusals[0].Message, `"region-cellz" is not a region of this site`)
+	_, err = s.load(edit{"status: marched-to-the-cells, to: the_one_named, place: region-cells", "status: marched-to-the-cells, to: the_one_named, place: region-cellz"})
+	s.Require().Error(err, "the compiler refuses a place that is no region")
+	s.Contains(err.Error(), "region-cellz")
 }
 
 // a march that a fight interrupts: the fade out and the words, the fight
@@ -707,4 +711,23 @@ func (s *StateStatusSuite) TestAFightFormsWhileALinesRoundsPass() {
 	s.Equal([]string{"say:guard:Off you go."}, aloud(got, "guard"), "his answer is said")
 	s.Equal(theMarchInterrupted(), onlyMarchActs(got, "alice"))
 	s.Equal(stateSeenCell, s.where(mgr, "alice"), "she stands where she stood")
+}
+
+// Catches a state's due giving that quietly gives nothing when its world
+// entry broke after launch (rpg-project#1932): no refusal of the creature's,
+// a broken status, so the walk that wakes him is refused in the rules' own
+// words before anything of it is saved, and alice is not marched.
+func (s *StateStatusSuite) TestABrokenWorldStatusIsRefusedAtAStatesGiving() {
+	mgr := s.host([]string{"alice"})
+	worldsOf(mgr).put("sess", "marched-to-the-cells", brokenWorldWords)
+	sheetBefore := s.sheet("alice")
+	at := s.where(mgr, "alice")
+
+	_, err := mgr.Move(context.Background(), &session.MoveInput{Session: "sess", Member: "alice", Path: intoHisSight()})
+
+	s.Require().ErrorIs(err, session.ErrUnknownContent, "the walk is refused, loudly")
+	s.Contains(err.Error(), brokenWorldSays, "in the rules' own words")
+	s.Equal(at, s.where(mgr, "alice"), "nothing of the walk is saved")
+	s.Equal(sheetBefore, s.sheet("alice"), "no sheet written")
+	s.Empty(shown(s.told(mgr, "alice"), "alice"), "shown nothing")
 }

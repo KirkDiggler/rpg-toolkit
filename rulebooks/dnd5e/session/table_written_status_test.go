@@ -44,7 +44,7 @@ const writtenContestBody = `    name: The site's own contest (placeholder)
 // with no status to find, and the failed drink gives nothing.
 func TestAFailedDrinkOfAWrittenContestGivesTheStatusOnlyTheGameGives(t *testing.T) {
 	pairs := []string{
-		"games:\n  ladys-favor:", tipsyBlock + "games:\n  ladys-favor:",
+		worldAt, tipsyBlock,
 		ladysFavorBody, writtenContestBody,
 		"        purse: \"3 gp\"\n", "        purse: \"1 cp\"\n",
 		"        purse: \"3 gp\"\n", "        purse: \"1 cp\"\n",

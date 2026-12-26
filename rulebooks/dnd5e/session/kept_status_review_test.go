@@ -116,8 +116,10 @@ func TestKeptReviewDueRefusalLetsTheLineLand(t *testing.T) {
 }
 
 func TestKeptReviewIgnoredPeopleDoNotNeedRoomOrRepeatPieces(t *testing.T) {
-	block := strings.Replace(keptWithHealAndWords, `"fade_in"`, `{"relocate":"pocket"},"fade_in"`, 1)
+	block := strings.Replace(keptWithHealAndWords, `"fade_in"`, `"relocate","fade_in"`, 1)
 	s := launchKeptRun(t, block, "party_in_sight", 0, repeatHall, func(sc *scene) {
+		// The place is the giving's (rpg-project#1932): the pocket.
+		sc.Monsters[0].Options[0].Grants[0].Consequence.ApplyStatus.With = map[string]any{"place": "pocket"}
 		sc.Field.Regions[0].Cells = slices.DeleteFunc(sc.Field.Regions[0].Cells, func(cell spatial.Position) bool {
 			return cell.X == 0 && cell.Y < 2
 		})

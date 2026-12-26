@@ -61,44 +61,6 @@ factions:
 dispositions:
   - { between: [garrison, party], stance: neutral }
 
-statuses:
-  marched-to-the-cells:
-    name: Marched to the cells
-    when_given:
-      - fade_out
-      - words: The guards march you to the cells.
-      - rounds: 5
-      - relocate: region-cells
-      - fade_in
-  marched-and-held:
-    name: Marched and held
-    changes:
-      - initiative: 1
-    maintenance:
-      - ends_on: rest
-    again: refused
-    when_given:
-      - fade_out
-      - words: The guards march you to the cells.
-      - rounds: 5
-      - relocate: region-cells
-      - fade_in
-  marched-to-the-full-room:
-    name: Marched to the full room
-    when_given:
-      - heal: 2
-      - fade_out
-      - relocate: region-full
-      - fade_in
-  marched-back:
-    name: Marched back
-    when_given:
-      - relocate: hall
-      - rounds: 1
-  a-dose:
-    name: A dose
-    when_given:
-      - heal: 2
 
 behaviorDefinitions:
   guard-policy:
@@ -126,7 +88,7 @@ behaviorDefinitions:
               reason: it is done
     outcomes:
       seizing:
-        - apply_status: { status: marched-to-the-cells, to: the_one_named }
+        - apply_status: { status: marched-to-the-cells, to: the_one_named, place: region-cells }
   jailer-policy:
     recipe:
       ref: site:behaviors:jailer-policy
@@ -257,7 +219,7 @@ room:
             say: Take me to the cells.
             success:
               - say: Off you go.
-                apply_status: { status: marched-to-the-cells, to: speaker }
+                apply_status: { status: marched-to-the-cells, to: speaker, place: region-cells }
           - id: insult
             say: You are the Mad King's dog, and you always were.
             check:

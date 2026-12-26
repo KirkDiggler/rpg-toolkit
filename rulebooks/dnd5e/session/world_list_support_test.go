@@ -13,9 +13,20 @@ package session_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
 	"maps"
+	"os"
 	"reflect"
+	"strings"
 	"sync"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
@@ -60,11 +71,10 @@ func (w *memWorlds) remove(world, id string) {
 	delete(w.byWorld[world], id)
 }
 
-// listSite writes the statuses a site lists into world's list, as a host's
-// site import does: an id the list lacks is added with the site's words,
-// and an id it has is left as the world wrote it, so a site writing it
-// otherwise is the launch's to refuse.
-func (w *memWorlds) listSite(world string, statuses map[string]json.RawMessage) {
+// listWorld writes the host's own words for statuses into world's list: an
+// id the list lacks is added, and an id it has is left as the world wrote
+// it, as a host adding to its world does.
+func (w *memWorlds) listWorld(world string, statuses map[string]json.RawMessage) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.byWorld[world] == nil {
@@ -75,6 +85,144 @@ func (w *memWorlds) listSite(world string, statuses map[string]json.RawMessage) 
 			w.byWorld[world][id] = words
 		}
 	}
+}
+
+// siteWorlds is the world's words each test site plays with, by the
+// compiled site: a site names statuses and writes none of their words
+// (rpg-project#1932), so a test states its world's words beside its site
+// ([withWorld]) and hostLaunch writes them into the world's list, as a
+// host's world already holds them.
+var siteWorlds sync.Map
+
+// withWorld is dungeon with the world's words it plays with: hostLaunch
+// writes them into the launching world's list before the launch. Nil words
+// add none. It returns dungeon, so a test can write it inline.
+func withWorld(dungeon *dungeonspec.Compiled, words map[string]json.RawMessage) *dungeonspec.Compiled {
+	if dungeon != nil && len(words) > 0 {
+		siteWorlds.Store(dungeon, maps.Clone(words))
+	}
+	return dungeon
+}
+
+// worldText is the world's list a testdata site plays in, as its author
+// writes it: `<site>.world.yaml` beside `<site>.yaml`, a root `statuses:`
+// mapping each id to the status's words. A site with no such file plays in
+// a world with an empty list (`statuses:` alone). It panics on a file it
+// cannot read: a broken fixture, not a test's subject.
+func worldText(sitePath string) string {
+	raw, err := os.ReadFile(strings.TrimSuffix(sitePath, ".yaml") + ".world.yaml")
+	if errors.Is(err, fs.ErrNotExist) {
+		return "statuses:\n"
+	}
+	if err != nil {
+		panic(fmt.Sprintf("the world's list beside %s: %v", sitePath, err))
+	}
+	return string(raw)
+}
+
+// worldWords is the world's list a world text writes ([worldText]), id to
+// the status's words as the host stores them (JSON); nil for none. It
+// panics on text that is no list: a broken fixture.
+func worldWords(text string) map[string]json.RawMessage {
+	var list struct {
+		Statuses map[string]any `yaml:"statuses"`
+	}
+	if err := yaml.Unmarshal([]byte(text), &list); err != nil {
+		panic(fmt.Sprintf("a world's list: %v", err))
+	}
+	if len(list.Statuses) == 0 {
+		return nil
+	}
+	out := make(map[string]json.RawMessage, len(list.Statuses))
+	for id, words := range list.Statuses {
+		raw, err := json.Marshal(words)
+		if err != nil {
+			panic(fmt.Sprintf("a world's list: status %q: %v", id, err))
+		}
+		out[id] = raw
+	}
+	return out
+}
+
+// worldFile is the world's list beside a testdata site, as the host stores
+// it ([worldText], [worldWords]).
+func worldFile(sitePath string) map[string]json.RawMessage {
+	return worldWords(worldText(sitePath))
+}
+
+// worldAt is the old text of a pair that edits a site's world's list
+// rather than the site ([splitWorldPairs]): a site writes no status words
+// (rpg-project#1932), so a test adding a status writes it into the world,
+// `statuses:\n` replaced by `statuses:\n` and the status's words.
+const worldAt = "statuses:\n"
+
+// splitWorldPairs parts edit pairs (old, new) into those that edit the site
+// and those that edit its world's list (old is [worldAt]), each in order.
+func splitWorldPairs(pairs []string) (site, world []string) {
+	for i := 0; i+1 < len(pairs); i += 2 {
+		if pairs[i] == worldAt {
+			world = append(world, pairs[i], pairs[i+1])
+			continue
+		}
+		site = append(site, pairs[i], pairs[i+1])
+	}
+	return site, world
+}
+
+// editText is text after each pair (old, new) replaces old's first
+// occurrence with new; a pair whose old text is not there fails the test.
+func editText(t testing.TB, text string, pairs []string) string {
+	t.Helper()
+	for i := 0; i+1 < len(pairs); i += 2 {
+		require.Contains(t, text, pairs[i], "the text being changed is there")
+		text = strings.Replace(text, pairs[i], pairs[i+1], 1)
+	}
+	return text
+}
+
+// editSiteAndWorld is a testdata site's text and its world's list after
+// pairs (old, new), each applied where old is written: a pair whose old is
+// [worldAt] edits the world's list; any other edits the site when the site
+// writes old, else the world's list (a status's words live there,
+// rpg-project#1932). A pair whose old is written in both, or in neither,
+// fails the test. The world is returned as the host stores it.
+func editSiteAndWorld(t testing.TB, sitePath string, pairs []string) (string, map[string]json.RawMessage) {
+	t.Helper()
+	raw, err := os.ReadFile(sitePath)
+	require.NoError(t, err)
+	site, world := string(raw), worldText(sitePath)
+	for i := 0; i+1 < len(pairs); i += 2 {
+		old, repl := pairs[i], pairs[i+1]
+		inSite, inWorld := strings.Contains(site, old), strings.Contains(world, old)
+		switch {
+		case old == worldAt || (inWorld && !inSite):
+			require.Contains(t, world, old, "the world's list has the text being changed")
+			world = strings.Replace(world, old, repl, 1)
+		case inSite && !inWorld:
+			site = strings.Replace(site, old, repl, 1)
+		default:
+			require.Failf(t, "the text being changed", "%q is written in the site %t and its world's list %t: once, in one", old, inSite, inWorld)
+		}
+	}
+	return site, worldWords(world)
+}
+
+// siteWorld is the world's list a testdata site plays in after the pairs
+// among pairs that edit it ([worldAt]), as the host stores it.
+func siteWorld(t testing.TB, sitePath string, pairs ...string) map[string]json.RawMessage {
+	t.Helper()
+	_, world := splitWorldPairs(pairs)
+	return worldWords(editText(t, worldText(sitePath), world))
+}
+
+// worldWordsOf is the world's words withWorld stated for dungeon; nil for
+// none.
+func worldWordsOf(dungeon *dungeonspec.Compiled) map[string]json.RawMessage {
+	words, ok := siteWorlds.Load(dungeon)
+	if !ok {
+		return nil
+	}
+	return words.(map[string]json.RawMessage)
 }
 
 // testWorlds is each test manager's host list, by manager.
@@ -123,8 +271,8 @@ func worldsOf(m *session.Manager) *memWorlds {
 }
 
 // hostLaunch launches as a host does: it names the world (the session's
-// id, unless the test named one) and writes the site's statuses into that
-// world's list first (memWorlds.listSite). The input is copied, never
+// id, unless the test named one) and writes the world's words the test
+// stated beside the site ([withWorld]) into that world's list first. The input is copied, never
 // changed. A nil input is Launch's to refuse.
 func hostLaunch(m *session.Manager, ctx context.Context, in *session.LaunchInput) (*session.LaunchOutput, error) {
 	if in == nil {
@@ -135,7 +283,7 @@ func hostLaunch(m *session.Manager, ctx context.Context, in *session.LaunchInput
 		launch.World = launch.Session
 	}
 	if worlds := worldsOf(m); worlds != nil && launch.Dungeon != nil {
-		worlds.listSite(launch.World, launch.Dungeon.Statuses)
+		worlds.listWorld(launch.World, worldWordsOf(launch.Dungeon))
 	}
 	return m.Launch(ctx, &launch)
 }

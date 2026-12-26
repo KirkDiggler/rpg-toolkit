@@ -4,7 +4,6 @@
 package session_test
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -102,7 +101,7 @@ func playKitchen() error {
 	if c.mgr, err = c.newManager(); err != nil {
 		return err
 	}
-	if _, err := hostLaunch(c.mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice", "cleric"}}); err != nil {
+	if _, err := hostLaunch(c.mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: withWorld(&compiled, castleWorld), Party: []string{"alice", "cleric"}}); err != nil {
 		return fmt.Errorf("launch: %w", err)
 	}
 	cook, err := c.mgr.Where(ctx, &session.WhereInput{Session: "sess", Member: "cook"})
@@ -269,32 +268,4 @@ func TestCastleTheRunsEndTakesBothOff(t *testing.T) {
 	require.Zero(t, exit.initBump)
 	require.Equal(t, start.maximum, exit.maximum, "the maximum is back to the base")
 	require.Equal(t, start.maximum, exit.hitPoints, "and her hit points are capped at it")
-}
-
-// A STATUS THE RULES REFUSE IS REFUSED BEFORE ANYTHING RUNS: by the content
-// check a studio asks on save, and by launch, each naming the author's path.
-func TestCastleAStatusTheRulesRefuseIsRefusedAtLaunchAndByTheContentCheck(t *testing.T) {
-	raw := castleSource(t)
-	good := []byte("      - initiative: 1\n")
-	require.Equal(t, 1, bytes.Count(raw, good), "precondition: the cook's warmed-up status, once")
-	bad := bytes.Replace(raw, good, []byte("      - initiative: 0\n"), 1)
-	compiled, err := dungeonspec.Load(bad)
-	require.NoError(t, err, "the site compiles: the words inside a status are the rules' to judge")
-
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
-	require.NoError(t, err)
-	require.NotEmpty(t, checked.Refusals)
-	for _, r := range checked.Refusals {
-		require.Equal(t, "warmed-up", r.StatusID)
-		require.Equal(t, "statuses.warmed-up", r.Path)
-		require.Contains(t, r.Message, "changes[0].initiative")
-	}
-
-	c := &freeRoamCastle{live: &actCapture{}, characters: newFakeCharacters(armedFighter("alice")), encounters: newFakeEncounters(),
-		dice: &castleDice{d20s: []int{18}}, sessions: newFakeSessions(), seats: newFakeSeats()}
-	_, err = hostLaunch(c.manager(t), context.Background(), &session.LaunchInput{
-		Session: "sess", Dungeon: &compiled, Party: []string{"alice"},
-	})
-	require.ErrorIs(t, err, session.ErrUnknownContent)
-	require.ErrorContains(t, err, "changes[0].initiative")
 }

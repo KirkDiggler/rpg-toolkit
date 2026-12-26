@@ -52,7 +52,7 @@ func newRunsOutScene(t *testing.T, driver session.TurnDriver, sheets ...*charact
 		party = append(party, sheet.ID)
 	}
 	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "runs-out-site", Dungeon: &s.compiled, Party: party,
+		Session: s.run, DungeonKey: "runs-out-site", Dungeon: withWorld(&s.compiled, worldFile(runsOutSitePath)), Party: party,
 	})
 	require.NoError(t, err)
 	lookAgainLive(t, s.mgr, s.chars, s.sess, s.run)

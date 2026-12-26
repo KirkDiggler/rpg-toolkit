@@ -90,7 +90,8 @@ func (m *Manager) openPlace(ctx context.Context, scope *writeScope, id string) e
 // stands from Setup, is given its status this way alone; a second giving is
 // answered quietly by the courier.
 //
-// Errors: a place the field does not have ([ErrInvalidWorld]); the courier's
+// Errors: a place the field does not have ([ErrInvalidWorld]); a status the
+// game cannot read ([ErrUnknownContent], the rules' words); the courier's
 // refusal; a landing refusal.
 func (m *Manager) givePlace(ctx context.Context, scope *writeScope, id string) error {
 	place, ok := scope.enc.Place(id)
@@ -100,6 +101,12 @@ func (m *Manager) givePlace(ctx context.Context, scope *writeScope, id string) e
 	in, err := m.placeInteraction(ctx, scope, id)
 	if err != nil {
 		return fmt.Errorf("open place %q: %w", id, err)
+	}
+	// A STATUS THE RULES CANNOT GIVE AT ALL (its world entry broken or gone
+	// since launch) is refused as content, in the rules' own words, as a
+	// line's giving is ([shapeOfGiving]), before the courier is asked.
+	if _, err := in.Game.ForPlaces(place.Holds); err != nil {
+		return fmt.Errorf("open place %q: %w: status %q: %w", id, ErrUnknownContent, place.Holds, err)
 	}
 	out, err := resolution.GiveStatus(ctx, &resolution.GiveStatusInput{
 		Interaction:   in,

@@ -46,7 +46,7 @@ type gateOfThreeBase struct{ FrontGateWalkSuite }
 func (s *gateOfThreeBase) launchThree(party ...string) *session.Manager {
 	raw, err := os.ReadFile("testdata/the-gate-of-three-walk.yaml")
 	s.Require().NoError(err, "the site file is there")
-	return s.launchRaw(raw, party...)
+	return s.launchRaw(raw, worldFile("testdata/the-gate-of-three-walk.yaml"), party...)
 }
 
 // entered says whether the record holds a creature's routine entering a state:
@@ -124,7 +124,7 @@ func (s *GateOfThreeLoadsSuite) TestTheSiteLoadsAndTheContentCheckTakesIt() {
 	s.Require().NoError(err)
 	compiled, err := dungeonspec.Load(raw)
 	s.Require().NoError(err, "the site compiles")
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldFile("testdata/the-gate-of-three-walk.yaml")})
 	s.Require().NoError(err)
 	s.Empty(checked.Refusals, "the site as written passes")
 	s.launchThree("alice", "bob")

@@ -102,7 +102,8 @@ func pickingRoutines(moment, row string) string {
 // guard-1 bound to the routine named; the guards' purses stay as the site has them.
 func machinedPairs(gameBody, routines, id string) []string {
 	return []string{
-		"games:\n  ladys-favor:", goodTipsy + "behaviorDefinitions:\n" + routines + "games:\n  ladys-favor:",
+		worldAt, goodTipsy,
+		"games:\n  ladys-favor:", "behaviorDefinitions:\n" + routines + "games:\n  ladys-favor:",
 		ladysFavorBody, gameBody,
 		guard1Own, guard1Own + "        behaviors: [ { id: " + id + ", use: " + id + " } ]\n",
 	}
@@ -132,7 +133,7 @@ func machinedScene(t *testing.T, pairs []string) *tableScene {
 	compiled, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(tableSiteText(t, pairs...)), SendersFor: session.SendersFor})
 	require.NoError(t, err, "the site loads with the table's senders")
 	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
-		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: people,
+		Session: "sess", DungeonKey: "table-games-site", Dungeon: withWorld(&compiled, tableWorld(t, pairs...)), Party: people,
 	})
 	require.NoError(t, err)
 
@@ -252,7 +253,7 @@ func TestAWatchRowIsRefusedNamingTheCreatureWhoSitsOnlyAtGamesWithNoPieces(t *te
 	dice, err := dungeonspec.Load([]byte(tableSiteText(t)))
 	require.NoError(t, err)
 	bare, err := dungeonspec.Load([]byte(tableSiteText(t,
-		"games:\n  ladys-favor:", goodTipsy+"games:\n  ladys-favor:", ladysFavorBody, writtenToastBody)))
+		worldAt, goodTipsy, ladysFavorBody, writtenToastBody)))
 	require.NoError(t, err)
 	require.NotEmpty(t, dice.GameTables)
 	require.NotEmpty(t, bare.GameTables)

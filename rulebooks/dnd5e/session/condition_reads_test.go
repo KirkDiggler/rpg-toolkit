@@ -76,57 +76,44 @@ func TestASiteStatusIsStillToldByItsSiteIdBesideTheConditions(t *testing.T) {
 	require.NotContains(t, facts.HeldStatuses, "cursed")
 }
 
-// THE NAMES A HOST PASSES are a read of the registry, and move nothing for a
-// site that reads none.
-func TestTheNamesAHostPassesMoveNothingForASiteThatReadsNone(t *testing.T) {
+// THE NAMES A HOST PASSES are a read of the registry: each rulebook status
+// by the name players see, and no inner carrier.
+func TestTheNamesAHostPassesAreTheRulebooks(t *testing.T) {
 	names := session.RulebookStatusNames()
 	require.Equal(t, "Blessed", names["blessed"])
 	require.NotContains(t, names, "linked-effects")
-
-	raw, err := os.ReadFile(disadvantageSitePath)
-	require.NoError(t, err)
-	with, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: raw, RulebookStatuses: names})
-	require.NoError(t, err)
-	without, err := dungeonspec.Load(raw)
-	require.NoError(t, err)
-	a, err := with.ContentHash()
-	require.NoError(t, err)
-	b, err := without.ContentHash()
-	require.NoError(t, err)
-	require.Equal(t, b, a, "the names change nothing for a site that reads none")
 }
 
-// A SITE STATUS MAY NOT TAKE A CONDITION'S ID, AT THE SESSION'S OWN CHECK, so
-// that a load which was handed no names cannot let `status:blessed` read true
-// for either: the content check, which every launch asks, refuses a status a
-// line gives whose id is one the rules read. (Positive first: the unchanged
-// site passes; and the same site loaded WITH no names compiles, which is why the
-// check lives here and not only in the loader.)
-func TestASiteStatusWithAConditionsIdIsRefusedAtTheSessionsContentCheck(t *testing.T) {
+// A SITE NAMING A RULEBOOK STATUS names the rules' own: a site writes no
+// status words (rpg-project#1932), so there is no site status to clash with
+// a rulebook id. The content check refuses a site naming a status neither
+// the rulebook nor the world's list has, at the first path it names it, and
+// passes the same site naming the rulebook's `blessed` there instead.
+func TestASiteNamingARulebookStatusNamesTheRules(t *testing.T) {
 	raw, err := os.ReadFile(disadvantageSitePath)
 	require.NoError(t, err)
 	site := string(raw)
 	compiled, err := dungeonspec.Load(raw)
 	require.NoError(t, err)
-	ok, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	// The site's world with steady taken off its list.
+	world := worldFile(disadvantageSitePath)
+	require.Contains(t, world, "steady", "positive first: the site's world lists steady")
+	delete(world, "steady")
+	unlisted, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: world})
 	require.NoError(t, err)
-	require.Empty(t, ok.Refusals, "positive first: the site's own ids pass")
+	require.Len(t, unlisted.Refusals, 1, "steady is on no list")
+	require.Equal(t, "steady", unlisted.Refusals[0].StatusID)
+	require.Equal(t, "there is no status \"steady\" in the rulebook or the world's list; the host writes its words there before the site can launch",
+		unlisted.Refusals[0].Message)
 
-	for _, change := range [][2]string{
-		{"  steady:\n    name: Steady\n", "  blessed:\n    name: Blessed (placeholder)\n"},
-		{"apply_status: { status: steady, to: speaker }", "apply_status: { status: blessed, to: speaker }"},
-	} {
-		require.Contains(t, site, change[0])
-		site = strings.Replace(site, change[0], change[1], 1)
-	}
-	clash, err := dungeonspec.Load([]byte(site))
-	require.NoError(t, err, "a load handed no names compiles it")
-	out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &clash})
+	change := [2]string{"apply_status: { status: steady, to: speaker }", "apply_status: { status: blessed, to: speaker }"}
+	require.Contains(t, site, change[0])
+	site = strings.Replace(site, change[0], change[1], 1)
+	rules, err := dungeonspec.Load([]byte(site))
 	require.NoError(t, err)
-	require.Equal(t, []session.StatusRefusal{{
-		StatusID: "blessed", Path: "statuses.blessed",
-		Message: "`blessed` is a status of the rules; a site's own status needs another id",
-	}}, out.Refusals)
+	out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &rules, World: world})
+	require.NoError(t, err)
+	require.Empty(t, out.Refusals, "blessed is the rulebook's")
 }
 
 // THE MONSTER READ, through the same path: a creature of the site holds what

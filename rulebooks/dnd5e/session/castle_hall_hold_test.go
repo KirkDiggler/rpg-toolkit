@@ -85,7 +85,7 @@ func playHallHold() error {
 	if c.mgr, err = c.newManager(); err != nil {
 		return err
 	}
-	if _, err := hostLaunch(c.mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: hallHoldParty}); err != nil {
+	if _, err := hostLaunch(c.mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: withWorld(&compiled, castleWorld), Party: hallHoldParty}); err != nil {
 		return fmt.Errorf("launch: %w", err)
 	}
 	guard, err := c.mgr.Where(ctx, &session.WhereInput{Session: "sess", Member: "hall-1"})

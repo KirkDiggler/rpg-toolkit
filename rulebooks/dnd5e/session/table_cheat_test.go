@@ -53,7 +53,7 @@ func cheatSite(t *testing.T, tableLines string, pairs ...string) *tableScene {
 	compiled, err := dungeonspec.Load([]byte(tableSiteText(t, all...)))
 	require.NoError(t, err)
 	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
-		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: people,
+		Session: "sess", DungeonKey: "table-games-site", Dungeon: withWorld(&compiled, tableWorld(t, all...)), Party: people,
 	})
 	require.NoError(t, err)
 

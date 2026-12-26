@@ -23,8 +23,6 @@ package session_test
 import (
 	"context"
 	"encoding/json"
-	"os"
-	"strings"
 	"sync"
 	"testing"
 
@@ -113,17 +111,11 @@ func newDisSceneConfigured(t *testing.T, driver session.TurnDriver, hook func(*s
 	}
 	s.mgr, err = newTestManager(cfg)
 	require.NoError(t, err)
-	raw, err := os.ReadFile(disadvantageSitePath)
-	require.NoError(t, err)
-	text := string(raw)
-	for i := 0; i < len(changes); i += 2 {
-		require.Contains(t, text, changes[i], "the site has the text being changed")
-		text = strings.Replace(text, changes[i], changes[i+1], 1)
-	}
+	text, world := editSiteAndWorld(t, disadvantageSitePath, changes)
 	compiled, err := dungeonspec.Load([]byte(text))
 	require.NoError(t, err, "the site loads")
 	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "disadvantage-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
+		Session: s.run, DungeonKey: "disadvantage-site", Dungeon: withWorld(&compiled, world), Party: []string{"alice", "bob"},
 	})
 	require.NoError(t, err)
 	allOnStatuses(s.chars, sessions, s.run)

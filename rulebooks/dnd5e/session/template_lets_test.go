@@ -149,7 +149,7 @@ func TestAFightLeavesTheLieutenantsSecondWindAlone(t *testing.T) {
 // Test 4. The content check accepts the site, and the read-back says the stat block's lets.
 func TestTheContentCheckAcceptsTheLieutenantSite(t *testing.T) {
 	compiled := compileSite(t, lieutenantSite(t))
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 	require.NoError(t, err)
 	require.Empty(t, checked.Refusals)
 	require.Empty(t, checked.Items)
@@ -181,7 +181,7 @@ func TestTheContentCheckRefusesAStatBlockTheRulesCannotRun(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			compiled := compileSite(t, lieutenantVariant(t, c.from, c.to))
-			checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+			checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 			require.NoError(t, err)
 			require.Empty(t, checked.Refusals)
 			require.Empty(t, checked.Items)
@@ -230,7 +230,7 @@ func TestASiteWithNoLetsIsAsItWas(t *testing.T) {
 	require.NoError(t, err)
 	compiled := compileSite(t, raw)
 
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 	require.NoError(t, err)
 	require.Empty(t, checked.Refusals)
 	require.Empty(t, checked.Items)

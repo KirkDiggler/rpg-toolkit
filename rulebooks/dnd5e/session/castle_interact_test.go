@@ -123,7 +123,7 @@ func playThePassage() error {
 	if err != nil {
 		return err
 	}
-	if _, err := hostLaunch(c.mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice", "cleric", "bob", "dan"}}); err != nil {
+	if _, err := hostLaunch(c.mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: withWorld(&compiled, castleWorld), Party: []string{"alice", "cleric", "bob", "dan"}}); err != nil {
 		return fmt.Errorf("launch: %w", err)
 	}
 	c.encounters.byID["sess"].Sharing = encounter.SharingOwn
