@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // a_broken_world_status_test.go is A BROKEN WORLD STATUS IS REFUSED LOUDLY
@@ -24,8 +25,11 @@ import (
 // (TestAnInertWorldStatusDoesNothingAndItsHolderActs/broken).
 //
 // One test per road: a line here, a thing here, a table game here, a place's
-// opening (BurningPitSuite.TestABrokenWorldStatusIsRefusedAtAPlacesOpening),
-// a state's due giving (StateStatusSuite.TestABrokenWorldStatusIsRefusedAtAStatesGiving).
+// opening (BurningPitSuite.TestABrokenWorldStatusIsRefusedAtAPlacesOpening).
+// A state's due giving is the one road that does not refuse the verb: a
+// creature's machine never refuses a player's verb, so it is not given and
+// is told to the host
+// (StateStatusSuite.TestABrokenWorldStatusIsNotGivenAtAStatesGivingAndIsTold).
 
 // brokenWorldWords is a world entry that does not compile: a status that
 // changes nothing and names no end; brokenWorldSays is the rules' word for it.
@@ -63,6 +67,7 @@ func TestABrokenWorldStatusIsRefusedAtALinesGiving(t *testing.T) {
 			})
 
 			require.ErrorIs(t, err, session.ErrUnknownContent, "the line is refused, loudly")
+			require.ErrorIs(t, err, status.ErrBroken, "as an entry on the list that does not compile")
 			require.ErrorContains(t, err, tc.says, "in the rules' own words")
 			require.Empty(t, s.heldIDs("alice"), "and nothing is held")
 		})
@@ -109,6 +114,7 @@ func TestABrokenWorldStatusIsRefusedAtATableGamesGiving(t *testing.T) {
 			_, err := s.play("alice", contestMove, 1)
 
 			require.ErrorIs(t, err, session.ErrUnknownContent, "the drink is refused, loudly")
+			require.ErrorIs(t, err, status.ErrBroken, "as an entry on the list that does not compile")
 			require.ErrorContains(t, err, tc.says, "in the rules' own words")
 			require.Equal(t, wallet, storedSheet(t, s.chars, "alice").Wallet, "nothing paid")
 			require.Equal(t, 0, s.holdsStatus("alice", tipsyName), "nothing held")

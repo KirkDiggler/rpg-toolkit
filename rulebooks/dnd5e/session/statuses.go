@@ -546,12 +546,13 @@ const (
 // is shown or landed, and the answer is false with no error. A failure after
 // a landing began is an error in both.
 //
-// A STATUS THE RULES CANNOT GIVE AT ALL is no refusal of the creature's: its
-// world entry is broken or gone ([ErrUnknownContent]), and the world's list is
-// live, so it can break after launch. Every road refuses it loudly, the state's
-// too: the verb fails in the rules' own words before anything of it is saved
-// (rpg-project#1932), so an author hears of it rather than a guard quietly
-// marching no one.
+// A STATUS THE RULES CANNOT GIVE AT ALL (its world entry broken or gone,
+// [ErrUnknownContent]; the world's list is live, so it can break after launch)
+// keeps that law on a state's road: the player's verb goes on and the giving
+// does not happen, for it is not the player's doing and they cannot fix it.
+// It is never silent: the fault is told to the host, naming the creature, the
+// status and the rules' words ([Manager.logStatusNotGiven], rpg-project#1932).
+// Every other road refuses it as the verb's own failure.
 func (m *Manager) giveStatusGroup(
 	ctx context.Context, scope *writeScope, source string, granted []encounter.GrantedStatus, road statusRoad,
 	from status.Origin,
@@ -621,7 +622,10 @@ func (m *Manager) giveStatusGroup(
 		return landedAny, err
 	}
 	asRefusal := func(err error) (bool, error) {
-		if due && ctx.Err() == nil && !errors.Is(err, ErrUnknownContent) {
+		if due && ctx.Err() == nil {
+			if errors.Is(err, ErrUnknownContent) {
+				m.logStatusNotGiven(source, granted[0].Grant.ID, err)
+			}
 			return landedAny, nil
 		}
 		return landedAny, err
@@ -656,6 +660,18 @@ func (m *Manager) giveStatusGroup(
 		granted = granted[n:]
 	}
 	return notGiven(landAll())
+}
+
+// logStatusNotGiven tells the host, as an error on its Logger, that a
+// creature's state could not give status: the rules cannot give it at all
+// (its world entry broken or gone), so the player's verb went on without it
+// ([Manager.giveStatusGroup]). It names the creature, the status, whether
+// its entry is on the world's list and does not compile ([status.ErrBroken];
+// false for one gone from the list) and the rules' words (cause); players are
+// told nothing.
+func (m *Manager) logStatusNotGiven(creature, statusID string, cause error) {
+	m.log().Error("status not given",
+		"creature", creature, "status", statusID, "broken", errors.Is(cause, status.ErrBroken), "cause", cause.Error())
 }
 
 func (m *Manager) landStatus(ctx context.Context, scope *writeScope, grant encounter.StatusGrant, status *statusLanding) error {
@@ -1389,13 +1405,6 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 		}
 		if r, unlisted := unlistedRefusal(named, game); unlisted {
 			out.Refusals = append(out.Refusals, r)
-			continue
-		}
-		// A world entry that does not compile is not this check's: its
-		// giving is refused in the rules' own words, and only words that
-		// compile say whether they are kept (KeptRecordOf answers kept of
-		// an entry that does not compile).
-		if _, err := game.ForPlaces(named.ID); err != nil {
 			continue
 		}
 		// A STATUS KEPT BY ITS GIVER needs a giver with a sheet: the

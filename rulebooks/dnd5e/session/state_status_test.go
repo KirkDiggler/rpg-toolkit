@@ -4,9 +4,11 @@
 package session_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -51,6 +53,8 @@ type stateStatusBase struct {
 	sessions   *fakeSessions
 	encounters *fakeEncounters
 	compiled   dungeonspec.Compiled
+	// logger, when set, is the host's Logger the next host is made with.
+	logger *slog.Logger
 	// worldList is the world's list the last site loaded plays in ([stateStatusBase.load]).
 	worldList map[string]json.RawMessage
 }
@@ -157,7 +161,7 @@ func (s *stateStatusBase) hostWith(party []string, edits []edit) *session.Manage
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Driver(),
-		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
+		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters, Logger: s.logger,
 	})
 	s.Require().NoError(err)
 	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: withWorld(&s.compiled, s.worldList), Party: party})
@@ -713,21 +717,35 @@ func (s *StateStatusSuite) TestAFightFormsWhileALinesRoundsPass() {
 	s.Equal(stateSeenCell, s.where(mgr, "alice"), "she stands where she stood")
 }
 
-// Catches a state's due giving that quietly gives nothing when its world
-// entry broke after launch (rpg-project#1932): no refusal of the creature's,
-// a broken status, so the walk that wakes him is refused in the rules' own
-// words before anything of it is saved, and alice is not marched.
-func (s *StateStatusSuite) TestABrokenWorldStatusIsRefusedAtAStatesGiving() {
+// Catches a state's due giving of a broken world entry either failing the
+// player's walk or passing silently (rpg-project#1932). The guard's march
+// breaks after launch; alice walks into his sight. A creature's machine must
+// never refuse a player's verb, so the walk goes on to its end and she is
+// not marched; and the fault is told to the host, as an error naming the
+// guard, the status and the rules' own words. She is shown nothing.
+func (s *StateStatusSuite) TestABrokenWorldStatusIsNotGivenAtAStatesGivingAndIsTold() {
+	var logged bytes.Buffer
+	s.logger = slog.New(slog.NewJSONHandler(&logged, nil))
+	defer func() { s.logger = nil }()
 	mgr := s.host([]string{"alice"})
 	worldsOf(mgr).put("sess", "marched-to-the-cells", brokenWorldWords)
-	sheetBefore := s.sheet("alice")
-	at := s.where(mgr, "alice")
 
-	_, err := mgr.Move(context.Background(), &session.MoveInput{Session: "sess", Member: "alice", Path: intoHisSight()})
+	out := s.walk(mgr, "alice", intoHisSight()...)
 
-	s.Require().ErrorIs(err, session.ErrUnknownContent, "the walk is refused, loudly")
-	s.Contains(err.Error(), brokenWorldSays, "in the rules' own words")
-	s.Equal(at, s.where(mgr, "alice"), "nothing of the walk is saved")
-	s.Equal(sheetBefore, s.sheet("alice"), "no sheet written")
+	s.Equal(1, s.entered("guard", "seizing"), "his machine stepped, and its status came due")
+	s.Equal(session.MovementCompleted, out.Status, "the walk went on")
+	s.Equal(stateFurthestIn, s.where(mgr, "alice"), "to its end")
+	s.NotEqual(encounter.RegionID("region-cells"), s.regionOf(mgr, "alice"), "she is not marched")
 	s.Empty(shown(s.told(mgr, "alice"), "alice"), "shown nothing")
+	var told struct {
+		Level, Msg, Creature, Status, Cause string
+		Broken                              bool
+	}
+	s.Require().NoError(json.Unmarshal(logged.Bytes(), &told), "one line told to the host: %s", logged.String())
+	s.Equal("ERROR", told.Level)
+	s.Equal("status not given", told.Msg)
+	s.Equal("guard", told.Creature)
+	s.Equal("marched-to-the-cells", told.Status)
+	s.True(told.Broken, "on the list, and does not compile")
+	s.Contains(told.Cause, brokenWorldSays, "in the rules' own words")
 }

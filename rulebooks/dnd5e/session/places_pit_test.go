@@ -363,6 +363,7 @@ func (s *BurningPitSuite) TestABrokenWorldStatusIsRefusedAtAPlacesOpening() {
 		Session: "sess", Actor: "alice", Prop: "shelf", OptionID: "pull", Revision: revision,
 	})
 	s.Require().ErrorIs(err, session.ErrUnknownContent, "the opening is refused, loudly")
+	s.Require().ErrorIs(err, status.ErrBroken, "as an entry on the list that does not compile")
 	s.Contains(err.Error(), brokenWorldSays, "in the rules' own words")
 	s.NotContains(s.areas(), "Burning floor", "and the pit does not stand")
 	s.NotContains(s.scene.sess.byID["sess"].Places, "pit", "nor is it saved")
