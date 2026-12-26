@@ -40,6 +40,9 @@ type statusScene struct {
 	*usedUpScene
 	acts *actCapture
 	d20  *queueDice
+	// seats is the scene's seat store, when its launch keeps it
+	// ([launchWorldScene]).
+	seats *fakeSeats
 }
 
 // newStatusScene launches the site in free roam, with changes made to its text

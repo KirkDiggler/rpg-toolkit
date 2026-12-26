@@ -53,13 +53,13 @@ func launchWorldScene(t *testing.T, changes []string, sheets ...*character.Data)
 	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
-		acts:        &actCapture{}, d20: &queueDice{},
+		acts:        &actCapture{}, d20: &queueDice{}, seats: newFakeSeats(),
 	}
 	s.chars = newFakeCharacters(sheets...)
 	var err error
 	s.mgr, err = session.NewManager(&session.Config{
 		WorldStatuses: session.RunWorldStatuses(s.sess),
-		Record:        session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
+		Record:        session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
