@@ -8,16 +8,12 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// assertMaintenance is a concentration spell held for turns of its caster's
-// turn ends: it gives concentrating, and spell_lasting with those turn ends,
-// plus the casting turn's own end where grace skipped it.
-func (s *CastContentSuite) assertMaintenance(p *actions.CastProfile, turns int, grace bool) {
+// assertMaintenance is a concentration spell held for rounds on its
+// caster's clock: it gives concentrating, and spell_lasting with those
+// rounds, nothing added for the casting turn.
+func (s *CastContentSuite) assertMaintenance(p *actions.CastProfile, rounds int) {
 	s.Require().NotNil(p.Concentrating)
 	s.Equal(status.ConcentratingID, p.Concentrating.ID)
 	s.Require().NotNil(p.Lasting)
-	want := turns
-	if grace {
-		want++
-	}
-	s.Equal(map[string]any{status.NumberTurnEnds: want}, p.Lasting.With)
+	s.Equal(map[string]any{status.NumberRounds: rounds}, p.Lasting.With)
 }

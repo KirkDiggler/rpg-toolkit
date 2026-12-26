@@ -235,27 +235,40 @@ func (s *CastGivesStatusesSuite) TestNothingACastGivesIsACondition() {
 	}
 }
 
-// Each maintained spell gives its caster spell_lasting with its old
-// duration in the caster's turn ends, the casting turn's end counted
-// (the maintenance's count, plus one where it skipped that end); fog
-// cloud's place lasts its hour of turn ends; a spell with no maintenance
-// gives none.
+// Each maintained spell gives its caster spell_lasting with its time in
+// rounds, one minute ten, no casting turn added (rpg-project#1932: a count
+// on the caster's clock); fog cloud's place lasts its hour. True strike and
+// blade ward count their caster's own turn ends on their statuses and give
+// none; a spell with no duration gives none.
 func (s *CastGivesStatusesSuite) TestMaintainedSpellsGiveTheirCasterOneLasting() {
-	for spell, turnEnds := range map[spells.Spell]int{
-		spells.Bless: 11, spells.Bane: spells.BaneTurnEnds + 1, spells.FaerieFire: 11, spells.DivineFavor: 11,
-		spells.ShieldOfFaith: 101, spells.Sanctuary: spells.SanctuaryTurnEnds + 1, spells.Guidance: spells.GuidanceTurnEnds + 1,
-		spells.Resistance: spells.ResistanceTurnEnds + 1, spells.TrueStrike: spells.TrueStrikeTurnEnds,
-		spells.FogCloud: 601,
+	for spell, rounds := range map[spells.Spell]int{
+		spells.Bless: 10, spells.Bane: spells.BaneRounds, spells.FaerieFire: 10, spells.DivineFavor: 10,
+		spells.ShieldOfFaith: 100, spells.Sanctuary: spells.SanctuaryRounds, spells.Guidance: spells.GuidanceRounds,
+		spells.Resistance: spells.ResistanceRounds, spells.FogCloud: 600,
 	} {
 		profile := s.cast(spell)
 		s.Require().NotNil(profile.Lasting, "%s", spell)
 		s.Equal(status.SpellLastingID, profile.Lasting.ID, "%s", spell)
-		s.Equal(map[string]any{status.NumberTurnEnds: turnEnds}, profile.Lasting.With, "%s", spell)
-		data := s.giveWith(profile.Lasting.ID, map[string]any{status.LinkHole: "cast-1", status.NumberTurnEnds: turnEnds})
-		s.Equal(map[string]int{"turns": turnEnds}, data.Have, "%s", spell)
+		s.Equal(map[string]any{status.NumberRounds: rounds}, profile.Lasting.With, "%s", spell)
+		data := s.giveWith(profile.Lasting.ID, map[string]any{status.LinkHole: "cast-1", status.NumberRounds: rounds})
+		s.Empty(data.Have, "%s: the count is the host's, not a pool", spell)
 	}
+	s.Equal(10, spells.BaneRounds)
+	s.Equal(10, spells.SanctuaryRounds)
+	s.Equal(10, spells.GuidanceRounds)
+	s.Equal(10, spells.ResistanceRounds)
+	s.Nil(s.cast(spells.TrueStrike).Lasting, "true strike counts its own turn ends")
 	s.Nil(s.cast(spells.BladeWard).Lasting, "blade ward counts its own turn ends")
 	s.Nil(s.cast(spells.ViciousMockery).Lasting)
+}
+
+// True strike's status carries its own count of its caster's turn ends,
+// TrueStrikeTurnEnds, as blade ward's does.
+func (s *CastGivesStatusesSuite) TestTrueStrikeGivesItsTurnEndsOnItsStatus() {
+	profile := s.cast(spells.TrueStrike)
+	s.Require().Len(profile.Effects, 1)
+	s.Equal(map[string]any{status.NumberTurnEnds: spells.TrueStrikeTurnEnds}, profile.Effects[0].Status.With)
+	s.Require().NotNil(profile.Concentrating, "still concentration")
 }
 
 // A cast refuses where one of its effects' statuses is refused a second

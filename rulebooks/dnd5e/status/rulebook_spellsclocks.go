@@ -93,15 +93,24 @@ var spellsclocksBladeWard = Status{
 
 // spellsclocksTrueStrike is True Strike on its caster: advantage on the
 // caster's next attack against the creature given as $target, then spent.
-// It holds no clock of its own: the spell is concentration, so it is given
-// under the casting's link and ends when concentrating ends that link; the
-// fight's end and a rest end it too.
+// It keeps its own clock, blade ward's shape: two of its caster's own turn
+// ends (the number "turn_ends" given with it, spells/cast.go
+// TrueStrikeTurnEnds; the casting turn's end is the first, so it lasts to
+// the end of the caster's next turn), drained from its "turns" pool; the
+// last ends it expired, as spell_lasting's turn ends did. A
+// caster outside a fight takes no turns, so for one it goes after one round
+// instead: a one-round count started as it is taken only outside a fight
+// ([Count] OutsideFight), whose lapse ends it expired. The spell is
+// concentration, so it is given under the casting's link beside
+// concentrating, whose break ends it and which it lets go as it ends
+// (members_empty); no spell_lasting keeps it. The fight's end and a rest
+// end it too.
 //
 // Departs from 5e on purpose (conditions/true_strike.go): RAW gives the
 // advantage on the caster's next turn; this is the caster's next attack
-// against that target, whenever it comes. It is spent when the attack
-// fires, which in the old code was the attack's assembly, before the roll
-// (a cancelled attack still spent it), unlike guiding bolt.
+// against that target, whenever it comes within the clock. It is spent when
+// the attack fires, which in the old code was the attack's assembly, before
+// the roll (a cancelled attack still spent it), unlike guiding bolt.
 var spellsclocksTrueStrike = Status{
 	Name:   "true_strike",
 	Title:  "True Strike",
@@ -109,16 +118,28 @@ var spellsclocksTrueStrike = Status{
 	// Two castings both stand, each against its own target and spent on
 	// its own attack: Stack (rpg-project#1932).
 	Again:         effects.Stack,
-	Resources:     pools.Pool{"uses": {Max: 1, Have: 1}},
+	Resources:     pools.Pool{"uses": {Max: 1, Have: 1}, "turns": {From: NumberTurnEnds}},
 	EndsWhenEmpty: []string{"uses"},
-	Ends:          spellsclocksEnds(),
-	Effects: []Effect{{
-		Name: "advantage", On: []effects.Subject{Attack},
-		When:   []effects.When{{FacetTarget: {"$target"}}},
-		Change: spellsclocksDrain("uses"),
-		Do:     []Do{Mode{Toward: ModeAdvantage}},
-	}},
+	Ends: spellsclocksEnds(
+		effects.Ending{Name: "duration", On: []effects.Subject{TurnEnd}, When: []effects.When{{"turns": {"1"}}}, Why: ReasonExpired},
+		effects.Ending{Name: countTrueStrike + " lapses", On: []effects.Subject{Lapsed},
+			When: []effects.When{{FacetCount: {countTrueStrike}}}, Why: ReasonExpired}),
+	Effects: []Effect{
+		{
+			Name: "advantage", On: []effects.Subject{Attack},
+			When:   []effects.When{{FacetTarget: {"$target"}}},
+			Change: spellsclocksDrain("uses"),
+			Do:     []Do{Mode{Toward: ModeAdvantage}},
+		},
+		{Name: "clock", On: []effects.Subject{TurnEnd}, Change: spellsclocksDrain("turns")},
+		{Name: countTrueStrike + " starts", On: []effects.Subject{effects.Taken},
+			Do: []Do{Count{Name: countTrueStrike, Rounds: 1, OutsideFight: true}}},
+	},
 }
+
+// countTrueStrike is the name of true strike's one-round count, started
+// only for a caster outside a fight.
+const countTrueStrike = "outside a fight"
 
 // spellsclocksViciousMockery is Vicious Mockery on the mocked creature:
 // disadvantage on its next attack roll, against anyone, then spent. It ends

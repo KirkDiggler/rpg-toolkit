@@ -24,8 +24,9 @@ const fogCloudTold = "In Fog"
 // BaneRangeFeet is how far a caster may point Bane (PHB p.216).
 const BaneRangeFeet = 30
 
-// BaneTurnEnds is the ten subsequent caster turn ends in Bane's one-minute duration.
-const BaneTurnEnds = 10
+// BaneRounds is Bane's "Concentration, up to 1 minute" (PHB p.216) in
+// rounds: ten.
+const BaneRounds = 10
 
 // TrueStrikeRangeFeet is how far a caster may point True Strike (PHB p.283).
 const TrueStrikeRangeFeet = 30
@@ -175,11 +176,9 @@ const SpareTheDyingReachFeet = 5
 // GuidanceReachFeet is Guidance's touch reach.
 const GuidanceReachFeet = 5
 
-// GuidanceTurnEnds is "up to one minute" expressed the way this rulebook's
-// concentration owns duration: ten of the caster's subsequent turn ends,
-// [BaneTurnEnds]'s and Bless's own reason — there is no minute or round
-// boundary in this build's vocabulary, only turn ends.
-const GuidanceTurnEnds = 10
+// GuidanceRounds is Guidance's "Concentration, up to 1 minute" (PHB p.248)
+// in rounds: ten, counted on the caster's clock by spell_lasting.
+const GuidanceRounds = 10
 
 // ResistanceReachFeet is Resistance's touch reach.
 const ResistanceReachFeet = 5
@@ -203,16 +202,15 @@ const WordOfRadianceDamage = "1d6"
 // exactly as every other ranged cast already is.
 const WordOfRadianceMaxTargets = 32
 
-// ResistanceTurnEnds is "up to one minute", [GuidanceTurnEnds]'s own reading
-// applied to Resistance's identical duration.
-const ResistanceTurnEnds = 10
+// ResistanceRounds is Resistance's "Concentration, up to 1 minute" (PHB
+// p.272) in rounds: ten.
+const ResistanceRounds = 10
 
 // SanctuaryReachFeet is Sanctuary's touch reach.
 const SanctuaryReachFeet = 5
 
-// SanctuaryTurnEnds is "up to one minute", [GuidanceTurnEnds]'s own reading
-// applied to Sanctuary's identical duration.
-const SanctuaryTurnEnds = 10
+// SanctuaryRounds is Sanctuary's "1 minute" (PHB p.272) in rounds: ten.
+const SanctuaryRounds = 10
 
 // TrueStrikeTargetParameter is the True Strike condition's parameter naming
 // the creature the advantage is good against.
@@ -223,8 +221,11 @@ const TrueStrikeTargetParameter = "target_id"
 // effect's CounterpartHole.
 const TrueStrikeTargetHole = "target"
 
-// TrueStrikeTurnEnds is how many of the caster's turn ends the concentration
-// survives: the end of the turn it was cast on, and the end of the next one.
+// TrueStrikeTurnEnds is how many of the caster's turn ends the true_strike
+// status survives, given with it as its "turn_ends": the end of the turn it
+// was cast on, and the end of the next one (PHB p.284, "until the end of
+// your next turn"). Outside a fight it goes after one round instead
+// (the true_strike status's one-round count).
 //
 // Two, and the first one is the reason. A cantrip costs an action, so True
 // Strike is always cast DURING the caster's turn — the very next turn end on
@@ -365,7 +366,7 @@ var castContent = map[Spell]castProfileBuilder{
 					Status:    rulebookStatus(statusBlessed, nil),
 				}},
 				Concentrating: concentrating(),
-				Lasting:       lasting(lastingInput{turnEnds: 10, skipFirst: true}),
+				Lasting:       lasting(10), // "Concentration, up to 1 minute" (PHB p.219)
 			}
 		},
 	},
@@ -383,7 +384,7 @@ var castContent = map[Spell]castProfileBuilder{
 				Effects: []actions.CastEffect{{Recipient: actions.CastRecipientTarget,
 					Status: rulebookStatus(statusFaerieFire, nil)}},
 				Concentrating: concentrating(),
-				Lasting:       lasting(lastingInput{turnEnds: 10, skipFirst: true}),
+				Lasting:       lasting(10), // "Concentration, up to 1 minute" (PHB p.239)
 			}
 		},
 	},
@@ -401,9 +402,10 @@ var castContent = map[Spell]castProfileBuilder{
 					// link end it (rpg-project#1932).
 					Place: &actions.PlaceGiving{Status: *rulebookStatus(status.FogCloudID, nil), Anchor: actions.PlaceAnchorPoint, Told: fogCloudTold},
 				},
-				// One hour in the current turn-count model. Wind dispersal is deferred.
+				// "Concentration, up to 1 hour" (PHB p.243): 600 rounds. Wind
+				// dispersal is deferred.
 				Concentrating: concentrating(),
-				Lasting:       lasting(lastingInput{turnEnds: 600, skipFirst: true}),
+				Lasting:       lasting(600),
 			}
 		},
 	},
@@ -419,7 +421,7 @@ var castContent = map[Spell]castProfileBuilder{
 				Effects: []actions.CastEffect{{Recipient: actions.CastRecipientCaster,
 					Status: rulebookStatus(statusDivineFavor, nil)}},
 				Concentrating: concentrating(),
-				Lasting:       lasting(lastingInput{turnEnds: 10, skipFirst: true}),
+				Lasting:       lasting(10), // "Concentration, up to 1 minute" (PHB p.234)
 			}
 		},
 	},
@@ -435,7 +437,7 @@ var castContent = map[Spell]castProfileBuilder{
 				Effects: []actions.CastEffect{{Recipient: actions.CastRecipientTarget,
 					Status: rulebookStatus(statusShieldOfFaith, nil)}},
 				Concentrating: concentrating(),
-				Lasting:       lasting(lastingInput{turnEnds: 100, skipFirst: true}),
+				Lasting:       lasting(100), // "Concentration, up to 10 minutes" (PHB p.275)
 			}
 		},
 	},
@@ -482,7 +484,7 @@ var castContent = map[Spell]castProfileBuilder{
 					Status:              rulebookStatus(statusSanctuaryImmune, nil),
 				}},
 				Concentrating: concentrating(),
-				Lasting:       lasting(lastingInput{turnEnds: SanctuaryTurnEnds, skipFirst: true}),
+				Lasting:       lasting(SanctuaryRounds),
 			}
 		},
 	},
@@ -514,7 +516,7 @@ var castContent = map[Spell]castProfileBuilder{
 					Status:    rulebookStatus(statusBaned, nil),
 				}},
 				Concentrating: concentrating(),
-				Lasting:       lasting(lastingInput{turnEnds: BaneTurnEnds, skipFirst: true}),
+				Lasting:       lasting(BaneRounds),
 			}
 		},
 	},
@@ -749,7 +751,7 @@ var castContent = map[Spell]castProfileBuilder{
 					Status:    rulebookStatus(statusGuided, nil),
 				}},
 				Concentrating: concentrating(),
-				Lasting:       lasting(lastingInput{turnEnds: GuidanceTurnEnds, skipFirst: true}),
+				Lasting:       lasting(GuidanceRounds),
 			}
 		},
 	},
@@ -769,7 +771,7 @@ var castContent = map[Spell]castProfileBuilder{
 					Status:    rulebookStatus(statusResistance, nil),
 				}},
 				Concentrating: concentrating(),
-				Lasting:       lasting(lastingInput{turnEnds: ResistanceTurnEnds, skipFirst: true}),
+				Lasting:       lasting(ResistanceRounds),
 			}
 		},
 	},
@@ -893,14 +895,14 @@ var castContent = map[Spell]castProfileBuilder{
 				// of the cast door.
 				//
 				// RAW's True Strike is a concentration cantrip, and here it is
-				// one: the caster holds it for two turn ends and the advantage
-				// ends with the hold.
-				Lasting: lasting(lastingInput{turnEnds: TrueStrikeTurnEnds}),
+				// one. Its clock is the status's own, the caster's turn ends
+				// (TrueStrikeTurnEnds), so it gives no spell_lasting: the
+				// status lets concentrating go as it ends.
 				Effects: []actions.CastEffect{{
 					Recipient: actions.CastRecipientCaster,
 					// Beside it, the status, whose target is the creature
 					// named.
-					Status:          rulebookStatus(statusTrueStrike, nil),
+					Status:          rulebookStatus(statusTrueStrike, map[string]any{status.NumberTurnEnds: TrueStrikeTurnEnds}),
 					CounterpartHole: TrueStrikeTargetHole,
 				}},
 				Concentrating: concentrating(),

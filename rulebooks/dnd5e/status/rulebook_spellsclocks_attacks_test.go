@@ -154,7 +154,7 @@ func (s *SpellsclocksSuite) TestBladeWardLastsTheGivenTurnEnds() {
 
 // trueStrike is the caster holding true strike against goblin-1.
 func (s *SpellsclocksSuite) trueStrike() status.Held {
-	return s.hold(refs.Conditions.TrueStrike().ID, map[string]any{"target": "goblin-1"})
+	return s.hold(refs.Conditions.TrueStrike().ID, map[string]any{"target": "goblin-1", status.NumberTurnEnds: 2})
 }
 
 // Ports TrueStrike TestItAppendsAdvantageAgainstTheNamedTarget.
@@ -191,16 +191,37 @@ func (s *SpellsclocksSuite) TestTrueStrikeIgnoresSomebodyElsesAttack() {
 	s.Equal(1, s.left(held, "uses"))
 }
 
-// Ports TrueStrike TestItCountsNoTurnEndsOfItsOwn and
-// TestSomebodyElsesTurnEndDoesNothingEither.
-func (s *SpellsclocksSuite) TestTrueStrikeCountsNoTurnEnds() {
+// True strike counts its caster's own turn ends (rpg-project#1932, blade
+// ward's shape): given with two, the casting turn's end is the first and
+// the end of the caster's next turn ends it. Another's turn end counts
+// nothing (the old TestSomebodyElsesTurnEndDoesNothingEither).
+func (s *SpellsclocksSuite) TestTrueStrikeEndsAtTheCastersNextTurnEnd() {
 	held := s.trueStrike()
-	for range 3 {
-		_, held, _ = s.hear(held, status.TurnEnd, nil)
-		_, held, _ = s.hear(held, status.OtherTurnEnd, facts{status.FacetWhose: "goblin-1"})
-	}
-	s.Len(held, 1, "nothing but its concentration, the fight or a rest ends it")
-	s.Equal(status.ModeAdvantage, rollMode(asked(held, event(status.Attack, facts{status.FacetTarget: "goblin-1"}))))
+	_, held, gone := s.hear(held, status.OtherTurnEnd, facts{status.FacetWhose: "goblin-1"})
+	s.Empty(gone)
+	_, held, gone = s.hear(held, status.TurnEnd, nil)
+	s.Empty(gone, "the casting turn's end")
+	s.Equal(status.ModeAdvantage, rollMode(asked(held, event(status.Attack, facts{status.FacetTarget: "goblin-1"}))), "still good on the next turn")
+	_, held, gone = s.hear(held, status.TurnEnd, nil)
+	s.Empty(held)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.TrueStrike().ID, Why: status.ReasonExpired}}, gone, "the end of the caster's next turn")
+	_, err := s.game.Give(&status.GiveInput{ID: refs.Conditions.TrueStrike().ID, With: map[string]any{"target": "goblin-1"}})
+	s.ErrorContains(err, `"turn_ends"`, "a giving without its turn ends is refused")
+}
+
+// A caster outside a fight takes no turns, so true strike starts a
+// one-round count as it is taken, which the host starts only for a holder
+// outside a fight; its lapse ends it, expired. A lapse of another count
+// does nothing.
+func (s *SpellsclocksSuite) TestTrueStrikeOutsideAFightGoesAfterARound() {
+	dos, held, gone := took(s.T(), nil, given(s.T(), s.game, refs.Conditions.TrueStrike().ID, map[string]any{"target": "goblin-1", status.NumberTurnEnds: 2}))
+	s.Empty(gone)
+	s.Contains(dos, status.Count{Name: "outside a fight", Rounds: 1, OutsideFight: true})
+	_, held, gone = s.hear(held, status.Lapsed, facts{status.FacetCount: "rage", status.FacetHalved: status.No})
+	s.Empty(gone)
+	_, held, gone = s.hear(held, status.Lapsed, facts{status.FacetCount: "outside a fight", status.FacetHalved: status.No})
+	s.Empty(held)
+	s.Equal([]effects.Gone{{Status: refs.Conditions.TrueStrike().ID, Why: status.ReasonExpired}}, gone)
 }
 
 // True strike's length is its concentration: ending the casting's link
@@ -223,7 +244,7 @@ func (s *SpellsclocksSuite) TestTrueStrikeEndsWithTheFight() {
 // Ports TrueStrike TestItRoundTripsThroughJSON.
 func (s *SpellsclocksSuite) TestTrueStrikeRoundTrips() {
 	held := s.reload(s.trueStrike())
-	s.Equal(map[string]any{"target": "goblin-1"}, held[0].Given)
+	s.Equal(map[string]any{"target": "goblin-1", status.NumberTurnEnds: 2}, held[0].Given)
 	s.Equal(status.ModeAdvantage, rollMode(asked(held, event(status.Attack, facts{status.FacetTarget: "goblin-1"}))))
 	s.Empty(asked(held, event(status.Attack, facts{status.FacetTarget: "orc-2"})))
 }
@@ -233,7 +254,7 @@ func (s *SpellsclocksSuite) TestTrueStrikeRoundTrips() {
 func (s *SpellsclocksSuite) TestTrueStrikeIsGivenWithItsTarget() {
 	_, err := s.game.Give(&status.GiveInput{ID: refs.Conditions.TrueStrike().ID})
 	s.EqualError(err, `true_strike: nothing given for "$target"`)
-	s.Equal(map[string]any{"target": "goblin-1"}, s.trueStrike()[0].Given)
+	s.Equal(map[string]any{"target": "goblin-1", status.NumberTurnEnds: 2}, s.trueStrike()[0].Given)
 }
 
 // mocked is the creature vicious mockery landed on, from bard-1.
@@ -371,7 +392,7 @@ func (s *SpellsclocksSuite) TestTwoCastersCopiesBothStand() {
 	s.Equal(5, s.taken(wards, 10, spellsclocksWeaponHit(status.Slashing)), "halved once, not quartered")
 
 	strikes := s.trueStrike()
-	_, strikes, gone = took(s.T(), strikes, given(s.T(), s.game, refs.Conditions.TrueStrike().ID, map[string]any{"target": "orc-2"}))
+	_, strikes, gone = took(s.T(), strikes, given(s.T(), s.game, refs.Conditions.TrueStrike().ID, map[string]any{"target": "orc-2", status.NumberTurnEnds: 2}))
 	s.Empty(gone)
 	dos, strikes, gone := s.hear(strikes, status.Attack, facts{status.FacetTarget: "orc-2"})
 	s.Equal(status.ModeAdvantage, rollMode(dos))

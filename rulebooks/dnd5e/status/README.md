@@ -829,3 +829,12 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   a sneak's Stealth must beat) is shifted by `PassiveDisadvantage`, the
   rulebook's minus five. `BySight` stays the caller's per approach: the
   rulebook dims only Wisdom (Perception) checks that rely on sight.
+- **A spell's lasting is rounds on its caster's clock** (rpg-project#1932,
+  2026-12-25). `spell_lasting` starts a `Count` called `lasting` as it is
+  taken, its rounds from `NumberRounds` (given-only), and ends expired on
+  that count's `Lapsed`: a fight's rounds in a fight, the world's in free
+  roam. It no longer counts turn ends and a fight's end no longer ends it;
+  a rest and `members_empty` still do, and its ending still ends the whole
+  link. True Strike gives no `spell_lasting`: `true_strike` counts its
+  caster's two turn ends itself (`turn_ends`, expired at the last) and,
+  outside a fight, goes after one round (a one-round `OutsideFight` count).

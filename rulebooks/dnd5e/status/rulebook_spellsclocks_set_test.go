@@ -147,7 +147,7 @@ func (s *SpellsclocksSuite) TestTheTitlesAreTheOldDisplayNames() {
 // is the cast's).
 func (s *SpellsclocksSuite) TestTheFightAndEveryRestEndThem() {
 	with := map[string]map[string]any{
-		refs.Conditions.TrueStrike().ID:  {"target": "goblin-1"},
+		refs.Conditions.TrueStrike().ID:  {"target": "goblin-1", status.NumberTurnEnds: 2},
 		refs.Conditions.GuidingBolt().ID: {"giver": "cleric-1"},
 		refs.Conditions.Shillelagh().ID:  {"slot": "main_hand", "item": "club", "ability": "wis"},
 		refs.Conditions.Commanded().ID:   {"giver": "cleric-1", "word": "flee", status.NumberTurnEnds: 1},

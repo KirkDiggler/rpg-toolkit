@@ -60,24 +60,13 @@ func concentrating() *actions.StatusGiving {
 	return rulebookStatus(status.ConcentratingID, map[string]any{status.AbilityHole: string(concentrationAbility)})
 }
 
-// lastingInput is a maintained spell's duration: its count of the caster's
-// turn ends, and whether the casting turn's own end is skipped.
-type lastingInput struct {
-	turnEnds  int
-	skipFirst bool
-}
-
 // lasting is a maintained spell's giving of the rulebook's spell_lasting
 // ([status.SpellLastingID]) to its caster, under the casting's link, with
-// the spell's duration as [status.NumberTurnEnds]: its count of the
-// caster's turn ends, plus the casting turn's end when the count skipped it, since spell_lasting counts it as blade ward does
-// (bless's ten become 11; true strike's two stay two).
-func lasting(in lastingInput) *actions.StatusGiving {
-	turnEnds := in.turnEnds
-	if in.skipFirst {
-		turnEnds++
-	}
-	return rulebookStatus(status.SpellLastingID, map[string]any{status.NumberTurnEnds: turnEnds})
+// the spell's time in rounds as [status.NumberRounds] (one minute is ten
+// rounds): a count on the caster's clock, a fight's rounds in a fight and
+// the world's in free roam.
+func lasting(rounds int) *actions.StatusGiving {
+	return rulebookStatus(status.SpellLastingID, map[string]any{status.NumberRounds: rounds})
 }
 
 // commandWords is what each of Command's options writes into the commanded

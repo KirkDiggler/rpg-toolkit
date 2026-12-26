@@ -49,12 +49,12 @@ func (s *CastContentSuite) TestBlessDeclaresKnownTargetsAndOwnedConcentration() 
 	s.Equal(actions.CastRecipientTarget, d.Cast.Effects[0].Recipient)
 	s.Equal("blessed", d.Cast.Effects[0].Status.ID)
 	s.Empty(d.Cast.Effects[0].CounterpartHole, "the giver is the courier's to fill")
-	s.assertMaintenance(d.Cast, 10, true)
+	s.assertMaintenance(d.Cast, 10)
 	clone := d.Clone()
 	clone.Cast.Effects[0].Status.ID = "wrong"
-	clone.Cast.Lasting.With[status.NumberTurnEnds] = -1
+	clone.Cast.Lasting.With[status.NumberRounds] = -1
 	s.Equal("blessed", d.Cast.Effects[0].Status.ID)
-	s.assertMaintenance(d.Cast, 10, true)
+	s.assertMaintenance(d.Cast, 10)
 	for _, bounds := range [][2]int{{0, 3}, {2, 1}} {
 		invalid := d.Clone()
 		invalid.Cast.MinTargets, invalid.Cast.MaxTargets = bounds[0], bounds[1]
@@ -80,12 +80,12 @@ func (s *CastContentSuite) TestGuidanceDeclaresTouchAndOwnedConcentration() {
 	s.Require().Len(d.Cast.Effects, 1)
 	s.Equal(actions.CastRecipientTarget, d.Cast.Effects[0].Recipient)
 	s.Equal("guided", d.Cast.Effects[0].Status.ID)
-	s.assertMaintenance(d.Cast, 10, true)
+	s.assertMaintenance(d.Cast, 10)
 	clone := d.Clone()
 	clone.Cast.Effects[0].Status.ID = "wrong"
-	clone.Cast.Lasting.With[status.NumberTurnEnds] = -1
+	clone.Cast.Lasting.With[status.NumberRounds] = -1
 	s.NotEqual("wrong", d.Cast.Effects[0].Status.ID)
-	s.assertMaintenance(d.Cast, 10, true)
+	s.assertMaintenance(d.Cast, 10)
 	raw, err := json.Marshal(d)
 	s.Require().NoError(err)
 	var reloaded actions.Definition
@@ -112,12 +112,12 @@ func (s *CastContentSuite) TestResistanceDeclaresTouchAndOwnedConcentration() {
 	s.Require().Len(d.Cast.Effects, 1)
 	s.Equal(actions.CastRecipientTarget, d.Cast.Effects[0].Recipient)
 	s.Equal("resistance", d.Cast.Effects[0].Status.ID)
-	s.assertMaintenance(d.Cast, 10, true)
+	s.assertMaintenance(d.Cast, 10)
 	clone := d.Clone()
 	clone.Cast.Effects[0].Status.ID = "wrong"
-	clone.Cast.Lasting.With[status.NumberTurnEnds] = -1
+	clone.Cast.Lasting.With[status.NumberRounds] = -1
 	s.NotEqual("wrong", d.Cast.Effects[0].Status.ID)
-	s.assertMaintenance(d.Cast, 10, true)
+	s.assertMaintenance(d.Cast, 10)
 	raw, err := json.Marshal(d)
 	s.Require().NoError(err)
 	var reloaded actions.Definition
@@ -151,12 +151,12 @@ func (s *CastContentSuite) TestSanctuaryDeclaresTouchBonusActionAndOwnedConcentr
 	s.Equal("sanctuary", d.Cast.Effects[0].Status.ID)
 	s.Equal(13, d.Cast.Effects[0].Status.With[status.NumberCasterSaveDC], "the ward records the caster's DC when it lands")
 	s.Empty(d.Cast.Effects[1].Status.With, "the immunity rolls nothing and keeps no DC")
-	s.assertMaintenance(d.Cast, 10, true)
+	s.assertMaintenance(d.Cast, 10)
 	clone := d.Clone()
 	clone.Cast.Effects[0].Status.ID = "wrong"
-	clone.Cast.Lasting.With[status.NumberTurnEnds] = -1
+	clone.Cast.Lasting.With[status.NumberRounds] = -1
 	s.NotEqual("wrong", d.Cast.Effects[0].Status.ID)
-	s.assertMaintenance(d.Cast, 10, true)
+	s.assertMaintenance(d.Cast, 10)
 	raw, err := json.Marshal(d)
 	s.Require().NoError(err)
 	var reloaded actions.Definition
@@ -251,7 +251,7 @@ func (s *CastContentSuite) TestBaneCompilesItsCompleteLevelOneProfile() {
 	s.Require().Len(profile.Effects, 1)
 	s.Equal(actions.CastRecipientTarget, profile.Effects[0].Recipient)
 	s.Equal("baned", profile.Effects[0].Status.ID)
-	s.assertMaintenance(profile, 10, true)
+	s.assertMaintenance(profile, 10)
 	s.True(spells.HasCastProfile(spells.Bane))
 	s.Equal([]spells.Spell{spells.Bane}, spells.Castable([]spells.Spell{spells.CharmPerson, spells.Bane}))
 }
@@ -438,14 +438,15 @@ func (s *CastContentSuite) TestTrueStrikeCarriesNoSave() {
 	s.Equal(spells.TrueStrikeTargetHole, profile.Effects[0].CounterpartHole)
 }
 
-// The retrofit (rpg-project#407 R8): True Strike IS a concentration cantrip,
-// and the two turn ends it used to count for itself now live on the profile,
-// which is where the owning condition reads them.
+// True Strike IS a concentration cantrip (rpg-project#407 R8), and its two
+// turn ends are its status's own clock (rpg-project#1932): it gives
+// concentrating and no spell_lasting.
 func (s *CastContentSuite) TestTrueStrikeDeclaresConcentration() {
 	definition := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.TrueStrike, SpellSaveDC: 13})
 
 	s.Require().NotNil(definition)
-	s.assertMaintenance(definition.Cast, spells.TrueStrikeTurnEnds, false)
+	s.Require().NotNil(definition.Cast.Concentrating)
+	s.Nil(definition.Cast.Lasting, "the status counts its own turn ends")
 	s.Equal(2, spells.TrueStrikeTurnEnds,
 		"the end of the casting turn, then the end of the next one")
 }
@@ -808,7 +809,7 @@ func (s *CastContentSuite) TestShieldOfFaithDeclaresBonusActionAndOwnedProtectio
 	s.Equal(1, d.Cast.MaxTargets)
 	s.Require().Len(d.Cast.Effects, 1)
 	s.Equal("shield_of_faith", d.Cast.Effects[0].Status.ID)
-	s.assertMaintenance(d.Cast, 100, true)
+	s.assertMaintenance(d.Cast, 100)
 	s.Nil(d.Cast.Attack)
 	s.Nil(d.Cast.Save)
 }
@@ -830,7 +831,7 @@ func (s *CastContentSuite) TestDivineFavorDeclaresBonusActionAndOwnedProtection(
 	s.Equal("divine_favor", d.Cast.Effects[0].Status.ID)
 	s.Empty(d.Cast.Effects[0].CounterpartHole)
 	s.Equal(actions.CastRecipientCaster, d.Cast.Effects[0].Recipient)
-	s.assertMaintenance(d.Cast, 10, true)
+	s.assertMaintenance(d.Cast, 10)
 	s.Nil(d.Cast.Attack)
 	s.Nil(d.Cast.Save)
 }
@@ -855,8 +856,7 @@ func (s *CastContentSuite) TestFogCloudDeclaresPersistentSightWithoutRecipientsO
 	s.Require().NotNil(d.Cast.Concentrating, "the caster concentrates under the cast's link")
 	s.Equal(status.ConcentratingID, d.Cast.Concentrating.ID)
 	s.Require().NotNil(d.Cast.Lasting)
-	s.Equal(map[string]any{status.NumberTurnEnds: 601}, d.Cast.Lasting.With, "an hour of turn ends, the casting turn's counted")
-	s.assertMaintenance(d.Cast, 600, true)
+	s.Equal(map[string]any{status.NumberRounds: 600}, d.Cast.Lasting.With, "an hour of rounds")
 	s.Empty(d.Cast.Damage)
 	s.Empty(d.Cast.Effects)
 	s.Nil(d.Cast.Save)
@@ -903,7 +903,7 @@ func (s *CastContentSuite) TestFaerieFireDeclaresSharedPointBoxSaveAndConcentrat
 	s.Equal(60, d.Cast.RangeFeet)
 	s.Equal("faerie_fire", d.Cast.Effects[0].Status.ID)
 	s.Nil(d.Cast.Move)
-	s.assertMaintenance(d.Cast, 10, true)
+	s.assertMaintenance(d.Cast, 10)
 	s.Contains(spells.Selectable([]spells.Spell{spells.FaerieFire}), spells.FaerieFire)
 }
 

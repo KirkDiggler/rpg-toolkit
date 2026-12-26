@@ -76,10 +76,10 @@ func concentrationStatuses() []Status { return []Status{concentrating()} }
 //     the spell's statuses ended by their own rules (a rest, their count,
 //     the fight's end) let it go, as the old last-member loss did.
 //
-// The old hold's other ends were the spell's own: its duration, the
-// fight's end and a rest are the cast's maintenance, which is
-// [SpellLastingID] on the caster under the same link; as it ends it ends
-// the link, this one with it. No old rule broke concentration
+// The old hold's other ends were the spell's own: its duration and a rest
+// are the cast's maintenance, which is [SpellLastingID] on the caster
+// under the same link (or, for true strike, the status's own clock); as it
+// ends it ends the link, this one with it. No old rule broke concentration
 // on incapacitation (nothing in the old concentration part or the
 // resolution collector reads it), so this status has none; 5e's rule
 // would need an incapacitated subject, which does not exist.

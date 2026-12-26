@@ -13,9 +13,9 @@ import (
 )
 
 // SpellLastingSuite is a cast's one duration: spell_lasting on the caster
-// counts the caster's own turn ends (turn_ends, the casting turn's end the
-// first), and as it expires, the fight ends, or a rest comes, it ends
-// every status under the cast's link, the targets' included.
+// starts a count of rounds on the caster's clock (rounds, rpg-project#1932),
+// and as it lapses or a rest comes it ends every status under the cast's
+// link, the targets' included. A fight's end does not end it.
 type SpellLastingSuite struct{ suite.Suite }
 
 func TestSpellLastingSuite(t *testing.T) { suite.Run(t, new(SpellLastingSuite)) }
@@ -34,12 +34,12 @@ func (s *SpellLastingSuite) give(id, link string, with map[string]any) status.St
 }
 
 // bless is the caster holding a bless under link (concentrating and
-// spell_lasting for turnEnds) and three targets each holding blessed under
+// spell_lasting for rounds) and three targets each holding blessed under
 // that link.
-func (s *SpellLastingSuite) bless(link string, turnEnds int) (status.Held, []status.Held) {
+func (s *SpellLastingSuite) bless(link string, rounds int) (status.Held, []status.Held) {
 	caster := status.Held{}
 	for _, st := range []status.Status{
-		s.give(status.SpellLastingID, link, map[string]any{status.NumberTurnEnds: turnEnds}),
+		s.give(status.SpellLastingID, link, map[string]any{status.NumberRounds: rounds}),
 		s.give(status.ConcentratingID, link, map[string]any{status.AbilityHole: "con", status.ConcentratingSpellRef: "dnd5e:spells:bless", status.ConcentratingSpellName: "Bless"}),
 	} {
 		var err error
@@ -75,19 +75,37 @@ func carry(holders []status.Held, end status.End, ended effects.Value) ([]status
 	return out, all
 }
 
-// A bless of ten turn ends after the casting turn's (eleven, the casting
-// turn's end the first) lapses at the caster's eleventh turn end, and
-// every target's blessed goes with the link.
-func (s *SpellLastingSuite) TestBlessLapsesAtTheCastersTurnEnd() {
-	caster, targets := s.bless("bless#1", 11)
-	var gone []effects.Gone
-	for i := 1; i <= 10; i++ {
+// lapsed is the host telling the caster its count called name ran out.
+func lapsed(name string) effects.Event {
+	return event(status.Lapsed, facts{status.FacetCount: effects.Value(name), status.FacetHalved: status.No})
+}
+
+// Bless's lasting is armed as a count of its ten rounds on the caster, as
+// it is taken, under the cast's link; the caster's turn ends count nothing
+// of it, and only its own count's lapse is its duration.
+func (s *SpellLastingSuite) TestBlessIsArmedAsRoundsOnTheCaster() {
+	lasting := s.give(status.SpellLastingID, "bless#1", map[string]any{status.NumberRounds: 10})
+	dos, caster, gone, err := status.Held{}.Take(lasting)
+	s.Require().NoError(err)
+	s.Empty(gone)
+	filled, err := status.FillFor(lasting, dos, nil)
+	s.Require().NoError(err)
+	s.Equal([]status.Do{status.Count{Name: "lasting", Rounds: 10}}, filled, "ten rounds, nothing added for the casting turn")
+	s.Equal("bless#1", caster[0].Link)
+	for range 20 {
 		_, caster, gone = caster.Hear(event(status.TurnEnd, nil))
-		s.Empty(gone, "the caster's turn end %d", i)
-		_, caster, gone = caster.Hear(event(status.OtherTurnEnd, facts{status.FacetWhose: "goblin-1"}))
-		s.Empty(gone, "another's turn end counts nothing")
+		s.Empty(gone, "a turn end counts nothing")
 	}
-	dos, caster, gone := caster.Hear(event(status.TurnEnd, nil))
+	_, caster, gone = caster.Hear(lapsed("rage"))
+	s.Empty(gone, "another count's lapse")
+	s.Len(caster, 1)
+}
+
+// Its count's lapse ends it expired, and every target's blessed goes with
+// the link: nobody loses Bless without the others.
+func (s *SpellLastingSuite) TestBlessLapsingEndsEveryTarget() {
+	caster, targets := s.bless("bless#1", 10)
+	dos, caster, gone := caster.Hear(lapsed("lasting"))
 	s.Equal([]effects.Gone{{Status: status.SpellLastingID, Link: "bless#1", Why: status.ReasonExpired}}, gone)
 	s.Contains(dos, endsLink("bless#1", status.WhyAsEnded))
 
@@ -102,22 +120,10 @@ func (s *SpellLastingSuite) TestBlessLapsesAtTheCastersTurnEnd() {
 	}
 }
 
-// True strike's two turn ends are the casting turn's and the caster's
-// next: it lapses at the end of the caster's next turn.
-func (s *SpellLastingSuite) TestTrueStrikeLastsToTheEndOfTheCastersNextTurn() {
-	_, caster, _, err := status.Held{}.Take(s.give(status.SpellLastingID, "strike#1", map[string]any{status.NumberTurnEnds: 2}))
-	s.Require().NoError(err)
-	_, caster, gone := caster.Hear(event(status.TurnEnd, nil))
-	s.Empty(gone, "the casting turn's end")
-	_, _, gone = caster.Hear(event(status.TurnEnd, nil))
-	s.Equal([]effects.Gone{{Status: status.SpellLastingID, Link: "strike#1", Why: status.ReasonExpired}}, gone)
-}
-
 // Breaking concentration earlier ends the link, the lasting and the
 // targets' statuses with it.
 func (s *SpellLastingSuite) TestBreakingConcentrationEarlierEndsThem() {
-	caster, targets := s.bless("bless#1", 11)
-	_, caster, _ = caster.Hear(event(status.TurnEnd, nil))
+	caster, targets := s.bless("bless#1", 10)
 	dos, caster, gone := caster.Hear(event(status.SaveResult, facts{status.FacetFor: status.ForConcentration, status.FacetSave: status.Failed}))
 	s.Equal([]effects.Gone{{Status: status.ConcentratingID, Link: "bless#1", Why: status.ReasonDamaged}}, gone)
 	s.Contains(dos, endsLink("bless#1", status.ReasonConcentrationBroken))
@@ -127,26 +133,28 @@ func (s *SpellLastingSuite) TestBreakingConcentrationEarlierEndsThem() {
 	s.Len(gone, 4)
 }
 
-// The fight's end and a rest end it, with their reasons, and end the link.
-func (s *SpellLastingSuite) TestTheFightsEndAndARestEndIt() {
-	for subject, why := range map[effects.Subject]effects.Value{
-		status.FightEnd: status.ReasonFightEnded, status.ShortRest: status.ReasonRested, status.LongRest: status.ReasonRested,
-	} {
-		_, caster, _, err := status.Held{}.Take(s.give(status.SpellLastingID, "bless#1", map[string]any{status.NumberTurnEnds: 11}))
-		s.Require().NoError(err)
+// A fight's end no longer ends it: the spell outlasts the fight, on the
+// world clock. A rest ends it, with its reason, and ends the link.
+func (s *SpellLastingSuite) TestARestEndsItAndTheFightsEndDoesNot() {
+	_, caster, _, err := status.Held{}.Take(s.give(status.SpellLastingID, "bless#1", map[string]any{status.NumberRounds: 10}))
+	s.Require().NoError(err)
+	dos, after, gone := caster.Hear(event(status.FightEnd, nil))
+	s.Empty(gone, "the fight's end")
+	s.Empty(dos)
+	s.Len(after, 1)
+	for _, subject := range []effects.Subject{status.ShortRest, status.LongRest} {
 		dos, after, gone := caster.Hear(event(subject, nil))
 		s.Empty(after, string(subject))
-		s.Equal([]effects.Gone{{Status: status.SpellLastingID, Link: "bless#1", Why: why}}, gone, string(subject))
+		s.Equal([]effects.Gone{{Status: status.SpellLastingID, Link: "bless#1", Why: status.ReasonRested}}, gone, string(subject))
 		s.Contains(dos, endsLink("bless#1", status.WhyAsEnded), string(subject))
-		s.Equal(why, endsLink("bless#1", status.WhyAsEnded).Reason(why), "its targets end as it did")
 	}
 }
 
 // A second concentration replaces the first, which ends its link: the
 // first cast's lasting and targets go, the second's lasting stays.
 func (s *SpellLastingSuite) TestASecondConcentrationReplacesTheFirst() {
-	caster, targets := s.bless("bless#1", 11)
-	_, caster, _, err := caster.Take(s.give(status.SpellLastingID, "fire#2", map[string]any{status.NumberTurnEnds: 11}))
+	caster, targets := s.bless("bless#1", 10)
+	_, caster, _, err := caster.Take(s.give(status.SpellLastingID, "fire#2", map[string]any{status.NumberRounds: 10}))
 	s.Require().NoError(err)
 	dos, caster, gone, err := caster.Take(s.give(status.ConcentratingID, "fire#2", map[string]any{status.AbilityHole: "con", status.ConcentratingSpellRef: "dnd5e:spells:faerie-fire", status.ConcentratingSpellName: "Faerie Fire"}))
 	s.Require().NoError(err)
@@ -161,18 +169,19 @@ func (s *SpellLastingSuite) TestASecondConcentrationReplacesTheFirst() {
 // It ends itself when nothing else carries its link: every target's
 // status gone by its own rules, and no concentration.
 func (s *SpellLastingSuite) TestItLetsGoWhenItsLinkEmpties() {
-	_, caster, _, err := status.Held{}.Take(s.give(status.SpellLastingID, "bless#1", map[string]any{status.NumberTurnEnds: 11}))
+	_, caster, _, err := status.Held{}.Take(s.give(status.SpellLastingID, "bless#1", map[string]any{status.NumberRounds: 10}))
 	s.Require().NoError(err)
 	_, _, gone := caster.Hear(event(status.LinkEnded, facts{status.FacetLink: "bless#1", status.FacetLeft: "0"}))
 	s.Equal([]effects.Gone{{Status: status.SpellLastingID, Link: "bless#1", Why: status.ReasonMembersEmpty}}, gone)
 }
 
-// The turn ends are given-only: a giving without them is refused, naming
-// the number.
-func (s *SpellLastingSuite) TestWithoutTurnEndsItIsRefused() {
+// The rounds are given-only: a giving without them is refused, naming the
+// number.
+func (s *SpellLastingSuite) TestWithoutRoundsItIsRefused() {
 	_, err := status.RulebookGame().Give(&status.GiveInput{ID: status.SpellLastingID,
 		With: map[string]any{status.LinkHole: "bless#1"}})
-	s.ErrorContains(err, `"turn_ends"`)
+	s.ErrorContains(err, `"rounds"`)
+	s.ErrorIs(err, status.ErrNothingGiven)
 }
 
 // An End's Why: its own reason, the reason its status ended with when it

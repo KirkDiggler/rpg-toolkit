@@ -160,10 +160,11 @@ type CastProfile struct {
 
 	// Lasting is the status a maintained spell gives its caster under the
 	// same casting link, beside its Effects' statuses and Concentrating:
-	// the rulebook's spell_lasting, With the spell's duration in the
-	// caster's turn ends ("turn_ends"). It counts the cast's one duration
-	// and ends with the fight or a rest, and as it ends it ends everything
-	// given under that link. Nil for a spell with no maintenance.
+	// the rulebook's spell_lasting, With the spell's duration in rounds
+	// ("rounds"), counted on the caster's clock. It counts the cast's one
+	// duration and ends with it or a rest, and as it ends it ends
+	// everything given under that link. Nil for a spell with no duration
+	// of its own (True Strike's status counts its own turn ends).
 	Lasting *StatusGiving `json:"lasting,omitempty"`
 
 	// Area is the shape this cast covers, or nil for a cast that names its

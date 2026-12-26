@@ -613,6 +613,10 @@ const (
 	// for a count of them lasts (blade ward's 2, commanded's 1): its "turns"
 	// resource is sized by it at [Game.Give] (pools.Resource.From).
 	NumberTurnEnds = "turn_ends"
+	// NumberRounds is how many rounds a status given for a count of rounds
+	// lasts (spell_lasting's, the spell's time with one minute ten rounds):
+	// its [Count]'s RoundsFrom reads it. Only the giving supplies it.
+	NumberRounds = "rounds"
 	// NumberUses is how many uses a feature's status holds, given with it
 	// (warding flare's and wrath of the storm's Wisdom modifier, at least
 	// 1): its "uses" resource is sized by it at [Game.Give].
@@ -641,7 +645,7 @@ const (
 // of them on an event, and [Game.Give] refuses a status that reads one its
 // giving does not carry. (turn_ends and uses size resources, which Give
 // refuses the same way.)
-var givenOnly = map[string]bool{NumberCasterSaveDC: true, NumberDamageBonus: true, NumberCritFrom: true, NumberFeet: true}
+var givenOnly = map[string]bool{NumberRounds: true, NumberCasterSaveDC: true, NumberDamageBonus: true, NumberCritFrom: true, NumberFeet: true}
 
 // Why a status ended, beyond the leaf's own reasons: the value an ending's
 // Why reports as Gone.Why and as the [effects.Reason] fact on Ends. The
