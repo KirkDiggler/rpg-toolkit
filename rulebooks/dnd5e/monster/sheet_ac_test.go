@@ -45,6 +45,6 @@ func (s *SheetACTestSuite) TestTheWrittenArmorClassIsOneBaseComponent() {
 
 	s.Equal(13, sheet.Total)
 	s.Equal([]combat.ACComponent{{Type: combat.ACSourceBase, Value: 13}}, sheet.Components)
-	sheet.AddComponent(combat.ACComponent{Type: combat.ACSourceCondition, Value: 2})
+	sheet.AddComponent(combat.ACComponent{Type: combat.ACSourceStatus, Value: 2})
 	s.Equal(13, m.SheetAC().Total, "each call is a new breakdown")
 }

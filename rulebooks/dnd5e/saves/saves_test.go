@@ -81,7 +81,7 @@ func (s *SavingThrowTestSuite) subscribeSaveModifier(
 		func(_ context.Context, _ *dnd5eEvents.SavingThrowChainEvent,
 			c chain.Chain[*dnd5eEvents.SavingThrowChainEvent],
 		) (chain.Chain[*dnd5eEvents.SavingThrowChainEvent], error) {
-			addErr := c.Add(combat.StageConditions, name,
+			addErr := c.Add(combat.StageStatuses, name,
 				func(_ context.Context, e *dnd5eEvents.SavingThrowChainEvent,
 				) (*dnd5eEvents.SavingThrowChainEvent, error) {
 					source := dnd5eEvents.SaveModifierSource{
@@ -434,7 +434,7 @@ func (s *SavingThrowTestSuite) TestChainGrantsAdvantage() {
 		func(_ context.Context, event *dnd5eEvents.SavingThrowChainEvent, c chain.Chain[*dnd5eEvents.SavingThrowChainEvent]) (chain.Chain[*dnd5eEvents.SavingThrowChainEvent], error) {
 			// Grant advantage on DEX saves
 			if event.Ability == abilities.DEX {
-				addErr := c.Add(combat.StageConditions, "dodging", func(_ context.Context, e *dnd5eEvents.SavingThrowChainEvent) (*dnd5eEvents.SavingThrowChainEvent, error) {
+				addErr := c.Add(combat.StageStatuses, "dodging", func(_ context.Context, e *dnd5eEvents.SavingThrowChainEvent) (*dnd5eEvents.SavingThrowChainEvent, error) {
 					e.AdvantageSources = append(e.AdvantageSources, dnd5eEvents.SaveModifierSource{
 						Name:       "Dodging",
 						SourceType: "condition",
@@ -485,7 +485,7 @@ func (s *SavingThrowTestSuite) TestChainGrantsDisadvantage() {
 	saveChain := dnd5eEvents.SavingThrowChain.On(s.bus)
 	_, err := saveChain.SubscribeWithChain(s.ctx,
 		func(_ context.Context, _ *dnd5eEvents.SavingThrowChainEvent, c chain.Chain[*dnd5eEvents.SavingThrowChainEvent]) (chain.Chain[*dnd5eEvents.SavingThrowChainEvent], error) {
-			addErr := c.Add(combat.StageConditions, "poisoned", func(_ context.Context, e *dnd5eEvents.SavingThrowChainEvent) (*dnd5eEvents.SavingThrowChainEvent, error) {
+			addErr := c.Add(combat.StageStatuses, "poisoned", func(_ context.Context, e *dnd5eEvents.SavingThrowChainEvent) (*dnd5eEvents.SavingThrowChainEvent, error) {
 				e.DisadvantageSources = append(e.DisadvantageSources, dnd5eEvents.SaveModifierSource{
 					Name:       "Poisoned",
 					SourceType: "condition",
@@ -535,7 +535,7 @@ func (s *SavingThrowTestSuite) TestChainAddsBonus() {
 	saveChain := dnd5eEvents.SavingThrowChain.On(s.bus)
 	_, err := saveChain.SubscribeWithChain(s.ctx,
 		func(_ context.Context, _ *dnd5eEvents.SavingThrowChainEvent, c chain.Chain[*dnd5eEvents.SavingThrowChainEvent]) (chain.Chain[*dnd5eEvents.SavingThrowChainEvent], error) {
-			addErr := c.Add(combat.StageConditions, "bless", func(_ context.Context, e *dnd5eEvents.SavingThrowChainEvent) (*dnd5eEvents.SavingThrowChainEvent, error) {
+			addErr := c.Add(combat.StageStatuses, "bless", func(_ context.Context, e *dnd5eEvents.SavingThrowChainEvent) (*dnd5eEvents.SavingThrowChainEvent, error) {
 				e.BonusSources = append(e.BonusSources, dnd5eEvents.SaveBonusSource{
 					SaveModifierSource: dnd5eEvents.SaveModifierSource{
 						Name:       "Bless",

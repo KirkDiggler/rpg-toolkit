@@ -251,7 +251,7 @@ type SaveCause struct {
 // SaveModifierSource tracks the source of a saving throw modifier
 type SaveModifierSource struct {
 	Name       string    // Display name (e.g., "Dodging", "Bless")
-	SourceType string    // Type of source ("condition", "feature", "spell", etc)
+	SourceType string    // Type of source ("status", "feature", "spell", etc)
 	SourceRef  *core.Ref // Reference to the source
 	EntityID   string    // ID of entity providing the modifier
 }
@@ -313,7 +313,7 @@ func (e *SavingThrowChainEvent) TotalBonus() int {
 // Mirrors SaveModifierSource.
 type CheckModifierSource struct {
 	Name       string    // Display name (e.g., "Hidden", "Guidance")
-	SourceType string    // Type of source ("condition", "feature", "spell", etc)
+	SourceType string    // Type of source ("status", "feature", "spell", etc)
 	SourceRef  *core.Ref // Reference to the source
 	EntityID   string    // ID of entity providing the modifier
 }
@@ -383,7 +383,7 @@ func (e *AbilityCheckChainEvent) TotalBonus() int {
 // or by features like Sentinel to stop movement.
 type MovementModifierSource struct {
 	Name       string    // Display name (e.g., "Disengaging", "Sentinel")
-	SourceType string    // Type of source ("condition", "feature", etc)
+	SourceType string    // Type of source ("status", "feature", etc)
 	SourceRef  *core.Ref // Reference to the source
 	EntityID   string    // ID of entity providing the modifier
 }

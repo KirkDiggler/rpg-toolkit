@@ -81,7 +81,7 @@ func (s *ACTestSuite) TestACBreakdownNegativeModifiers() {
 		ID:     "frightened",
 	}
 	breakdown.AddComponent(ACComponent{
-		Type:   ACSourceCondition,
+		Type:   ACSourceStatus,
 		Source: debuffRef,
 		Value:  -2,
 	})
@@ -90,7 +90,7 @@ func (s *ACTestSuite) TestACBreakdownNegativeModifiers() {
 
 	// Verify the debuff component
 	debuffComponent := breakdown.Components[1]
-	s.Assert().Equal(ACSourceCondition, debuffComponent.Type)
+	s.Assert().Equal(ACSourceStatus, debuffComponent.Type)
 	s.Assert().Equal(-2, debuffComponent.Value)
 }
 
@@ -104,7 +104,7 @@ func (s *ACTestSuite) TestACSourceTypes() {
 	s.Assert().Equal(ACSourceType("feature"), ACSourceFeature)
 	s.Assert().Equal(ACSourceType("spell"), ACSourceSpell)
 	s.Assert().Equal(ACSourceType("item"), ACSourceItem)
-	s.Assert().Equal(ACSourceType("condition"), ACSourceCondition)
+	s.Assert().Equal(ACSourceType("status"), ACSourceStatus)
 }
 
 func TestACTestSuite(t *testing.T) {

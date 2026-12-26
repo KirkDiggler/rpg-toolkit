@@ -93,7 +93,7 @@ func (s *SheetACTestSuite) TestAShieldAloneIsNotArmor() {
 func (s *SheetACTestSuite) TestEachCallIsANewBreakdown() {
 	char := s.wearer(nil)
 	first := char.SheetAC()
-	first.AddComponent(combat.ACComponent{Type: combat.ACSourceCondition, Value: 5})
+	first.AddComponent(combat.ACComponent{Type: combat.ACSourceStatus, Value: 5})
 
 	s.Equal(12, char.SheetAC().Total)
 }

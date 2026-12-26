@@ -73,7 +73,7 @@ func (s *AbilityCheckTestSuite) subscribeModifier(
 		func(_ context.Context, _ *dnd5eEvents.AbilityCheckChainEvent,
 			c chain.Chain[*dnd5eEvents.AbilityCheckChainEvent],
 		) (chain.Chain[*dnd5eEvents.AbilityCheckChainEvent], error) {
-			addErr := c.Add(combat.StageConditions, name,
+			addErr := c.Add(combat.StageStatuses, name,
 				func(_ context.Context, e *dnd5eEvents.AbilityCheckChainEvent,
 				) (*dnd5eEvents.AbilityCheckChainEvent, error) {
 					source := dnd5eEvents.CheckModifierSource{
@@ -357,7 +357,7 @@ func (s *AbilityCheckTestSuite) TestChainAddsBonus() {
 		func(_ context.Context, _ *dnd5eEvents.AbilityCheckChainEvent,
 			c chain.Chain[*dnd5eEvents.AbilityCheckChainEvent],
 		) (chain.Chain[*dnd5eEvents.AbilityCheckChainEvent], error) {
-			addErr := c.Add(combat.StageConditions, "bless",
+			addErr := c.Add(combat.StageStatuses, "bless",
 				func(_ context.Context, e *dnd5eEvents.AbilityCheckChainEvent,
 				) (*dnd5eEvents.AbilityCheckChainEvent, error) {
 					e.BonusSources = append(e.BonusSources, dnd5eEvents.CheckBonusSource{

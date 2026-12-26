@@ -12,14 +12,14 @@ type ACSourceType string
 
 // AC source type constants
 const (
-	ACSourceBase      ACSourceType = "base"      // Base AC (10 for unarmored)
-	ACSourceArmor     ACSourceType = "armor"     // Armor worn
-	ACSourceShield    ACSourceType = "shield"    // Shield equipped
-	ACSourceAbility   ACSourceType = "ability"   // Ability modifier (DEX, etc.)
-	ACSourceFeature   ACSourceType = "feature"   // Class features (Unarmored Defense, etc.)
-	ACSourceSpell     ACSourceType = "spell"     // Spell effects (Mage Armor, Shield, etc.)
-	ACSourceItem      ACSourceType = "item"      // Magic items (Ring of Protection, etc.)
-	ACSourceCondition ACSourceType = "condition" // Conditions (Cover, etc.)
+	ACSourceBase    ACSourceType = "base"    // Base AC (10 for unarmored)
+	ACSourceArmor   ACSourceType = "armor"   // Armor worn
+	ACSourceShield  ACSourceType = "shield"  // Shield equipped
+	ACSourceAbility ACSourceType = "ability" // Ability modifier (DEX, etc.)
+	ACSourceFeature ACSourceType = "feature" // Class features (Unarmored Defense, etc.)
+	ACSourceSpell   ACSourceType = "spell"   // Spell effects (Mage Armor, Shield, etc.)
+	ACSourceItem    ACSourceType = "item"    // Magic items (Ring of Protection, etc.)
+	ACSourceStatus  ACSourceType = "status"  // Held statuses (Shield of Faith, etc.)
 )
 
 // ACComponent represents an AC bonus from one source
