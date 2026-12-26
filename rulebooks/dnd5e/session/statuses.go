@@ -124,11 +124,11 @@ func statusOriginOf(from encounter.StatusOrigin) status.Origin {
 }
 
 // RulebookStatusNames is the rulebook's readable statuses, id to the name players
-// see, for a host to pass as dungeonspec.LoadInput.Conditions and
-// readback.OfInput.Conditions beside its senders (rpg-project#1654). A plain
-// map, which those fields take as they are. A host that fills nothing here
-// still cannot let a site status take a condition's id: [CheckContent], which
-// every launch asks, refuses it.
+// see, for a host to pass as dungeonspec.LoadInput.RulebookStatuses and
+// readback.OfInput.RulebookStatuses beside its senders (rpg-project#1654). A
+// plain map, which those fields take as they are. A host that fills nothing
+// here still cannot let a site status take a rulebook status's id:
+// [CheckContent], which every launch asks, refuses it.
 func RulebookStatusNames() map[string]string {
 	statuses := rulebookStatuses()
 	out := make(map[string]string, len(statuses))

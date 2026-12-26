@@ -85,7 +85,7 @@ func TestTheNamesAHostPassesMoveNothingForASiteThatReadsNone(t *testing.T) {
 
 	raw, err := os.ReadFile(disadvantageSitePath)
 	require.NoError(t, err)
-	with, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: raw, Conditions: names})
+	with, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: raw, RulebookStatuses: names})
 	require.NoError(t, err)
 	without, err := dungeonspec.Load(raw)
 	require.NoError(t, err)
