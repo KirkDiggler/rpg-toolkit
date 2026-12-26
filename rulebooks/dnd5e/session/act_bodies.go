@@ -190,8 +190,15 @@ type ActivationResult struct {
 	// Ref and Name are the result's source identity (`result.ref`,
 	// `result.name`).
 	Ref, Name string
-	// SourceID is a condition's source entity (`result.source_id`).
-	SourceID string
+	// Giver is who gave a status result's status (`result.giver`): the
+	// entity it came from, a caster, a creature or the holder itself, as the
+	// rules report it; empty when the giving named nobody. Two copies of one
+	// status from two casters (two Banes) are told apart by it.
+	Giver string
+	// Link is the record a status result's status is held under
+	// (`result.source_id`, the status's link, "cast:<act>/application/0"):
+	// an opaque key naming the giving, never an entity and never parsed.
+	Link string
 	// Amount, Requested, Before, After are a healing's or a damage's numbers
 	// (`result.amount`, `requested`, `before`, `after`).
 	Amount, Requested, Before, After int
@@ -624,8 +631,12 @@ type StanceTurn struct {
 type ConditionLifted struct {
 	// Ref and Name are the condition (`ref`, `name`).
 	Ref, Name string
-	// SourceID is its source entity (`source_id`).
-	SourceID string
+	// Giver is who gave the status that ended (`giver`), as
+	// [ActivationResult.Giver]; empty when the giving named nobody.
+	Giver string
+	// Link is the record it was held under (`source_id`), as
+	// [ActivationResult.Link]: opaque, never an entity.
+	Link string
 	// Reason is why it ended (`reason`).
 	Reason string
 }

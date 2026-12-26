@@ -733,6 +733,7 @@ type resultFields struct {
 	Ref           string          `json:"ref"`
 	Name          string          `json:"name"`
 	SourceID      string          `json:"source_id"`
+	Giver         string          `json:"giver"`
 	Amount        int             `json:"amount"`
 	Requested     int             `json:"requested"`
 	Before        json.RawMessage `json:"before"`
@@ -761,7 +762,7 @@ type resultFields struct {
 func (r resultFields) removal() StateChange {
 	return StateChange{
 		Party: member(r.Target), Change: StateConditionRemoved,
-		Condition: &ConditionLifted{Ref: r.Ref, Name: r.Name, SourceID: r.SourceID, Reason: r.Reason},
+		Condition: &ConditionLifted{Ref: r.Ref, Name: r.Name, Giver: r.Giver, Link: r.SourceID, Reason: r.Reason},
 	}
 }
 
@@ -780,7 +781,7 @@ func activationResultPiece(payload []byte) ([]piece, error) {
 		return one(statePiece(r.removal()))
 	}
 	result := ActivationResult{
-		Kind: r.Kind, Target: member(r.Target), Ref: r.Ref, Name: r.Name, SourceID: r.SourceID,
+		Kind: r.Kind, Target: member(r.Target), Ref: r.Ref, Name: r.Name, Giver: r.Giver, Link: r.SourceID,
 		Amount: r.Amount, Requested: r.Requested, DamageType: r.DamageType, Detail: r.Detail,
 		Description: r.Description, Moved: r.Moved, StoppedBy: r.StoppedBy,
 	}
