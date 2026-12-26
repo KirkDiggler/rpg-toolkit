@@ -266,7 +266,24 @@ func (m *Manager) resolveStagedCheckPoseable(
 		Applied:     out.Applied,
 		Total:       out.Result.Total,
 		Calculation: rollCalculationFor(out.Calculation),
+		Dimmed:      dimmedFor(out.Dimmed),
 	}, Takes: takes}, nil
+}
+
+// dimmedFor is the courier's [resolution.CheckDimmed] as the encounter's
+// [encounter.Dimmed], field for field: why a noticing was harder. Source is
+// the place's status by its ref ("dnd5e:statuses:thin_smoke"), as a sight
+// area names the status it shows ([SightArea].Ref). Nil (nothing dimmed it)
+// stays nil.
+func dimmedFor(dimmed *resolution.CheckDimmed) *encounter.Dimmed {
+	if dimmed == nil {
+		return nil
+	}
+	return &encounter.Dimmed{
+		Source:       rollSourceFor(dimmed.Source).Ref,
+		Disadvantage: dimmed.Disadvantage,
+		PassiveShift: dimmed.PassiveShift,
+	}
 }
 
 // checkOthers is every other member of the run, loaded fresh at this moment,
@@ -421,6 +438,7 @@ func (m *Manager) declineStagedOffer(
 		Applied:     out.Applied,
 		Total:       out.Result.Total,
 		Calculation: rollCalculationFor(out.Calculation),
+		Dimmed:      dimmedFor(out.Dimmed),
 	}, nil
 }
 

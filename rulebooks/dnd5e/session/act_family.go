@@ -1086,6 +1086,7 @@ func snuckPiece(payload []byte) ([]piece, error) {
 		Total       int             `json:"total"`
 		Beaten      bool            `json:"beaten"`
 		Calculation json.RawMessage `json:"calculation"`
+		Dimmed      *dimmedKeys     `json:"dimmed"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
@@ -1094,7 +1095,22 @@ func snuckPiece(payload []byte) ([]piece, error) {
 	if err != nil {
 		return nil, err
 	}
-	return one(actPiece(SneakAct{By: member(p.Member), Watcher: member(p.Watcher), Roll: roll}))
+	return one(actPiece(SneakAct{By: member(p.Member), Watcher: member(p.Watcher), Roll: roll, Dimmed: p.Dimmed.dimmed()}))
+}
+
+// dimmedKeys is a beat's `dimmed`, as the encounter writes it.
+type dimmedKeys struct {
+	Source       string `json:"source"`
+	Disadvantage bool   `json:"disadvantage"`
+	PassiveShift int    `json:"passive_shift"`
+}
+
+// dimmed is the keys as the act states them; nil stays nil.
+func (k *dimmedKeys) dimmed() *Dimmed {
+	if k == nil {
+		return nil
+	}
+	return &Dimmed{Source: k.Source, Disadvantage: k.Disadvantage, PassiveShift: k.PassiveShift}
 }
 
 // restedPieces is a rest, then a state entry for each concentration it ended
@@ -1244,6 +1260,7 @@ func perceptionPiece(recipient, beat string, payload []byte) ([]piece, error) {
 			Beaten      bool            `json:"beaten"`
 			Total       int             `json:"total"`
 			Calculation json.RawMessage `json:"calculation"`
+			Dimmed      *dimmedKeys     `json:"dimmed"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, err
@@ -1255,7 +1272,7 @@ func perceptionPiece(recipient, beat string, payload []byte) ([]piece, error) {
 		// The check is against the secrets' DCs, which the beat does not
 		// name; whether it found anything is its own `beaten`.
 		roll.Beaten = boolp(p.Beaten)
-		out.Sense, out.Discovery = SenseDiscovery, &DiscoveryCheck{Ability: p.Ability, Roll: roll}
+		out.Sense, out.Discovery = SenseDiscovery, &DiscoveryCheck{Ability: p.Ability, Roll: roll, Dimmed: p.Dimmed.dimmed()}
 	case encounter.BeatConcealmentRevealed:
 		revealed, err := secretRevealed(payload)
 		if err != nil {

@@ -142,6 +142,28 @@ func (s *ThinSmokeSuite) sneakUp(world scene) []int {
 	return dcs
 }
 
+// sneakActs is every sneak act told to alice.
+func (s *ThinSmokeSuite) sneakActs() []session.SneakAct {
+	var out []session.SneakAct
+	for _, a := range s.stream.published {
+		if act, ok := a.Body.(session.SneakAct); ok && a.Recipient == "alice" {
+			out = append(out, act)
+		}
+	}
+	return out
+}
+
+// discoveryChecks is every discovery check told to alice, found or not.
+func (s *ThinSmokeSuite) discoveryChecks() []*session.DiscoveryCheck {
+	var out []*session.DiscoveryCheck
+	for _, a := range s.stream.published {
+		if p, ok := a.Body.(session.Perception); ok && a.Recipient == "alice" && p.Discovery != nil {
+			out = append(out, p.Discovery)
+		}
+	}
+	return out
+}
+
 // Catches a notice the session drops (no shift), or one the session
 // shifts itself: the goblin's passive Perception 9, five lower in the smoke.
 func (s *ThinSmokeSuite) TestASneakerInThinSmokeIsHarderForAPlainGuardToNotice() {
@@ -150,6 +172,12 @@ func (s *ThinSmokeSuite) TestASneakerInThinSmokeIsHarderForAPlainGuardToNotice()
 	for _, dc := range dcs {
 		s.Equal(9+status.PassiveDisadvantage, dc, "the goblin's passive 9, shifted by the rulebook's number")
 		s.Equal(4, dc, "five lower")
+	}
+	acts := s.sneakActs()
+	s.Require().NotEmpty(acts, "the host is told each roll")
+	for _, act := range acts {
+		s.Require().NotNil(act.Dimmed, "the host is told the smoke made it harder")
+		s.Equal(session.Dimmed{Source: status.RefOf(thinSmoke).String(), PassiveShift: status.PassiveDisadvantage}, *act.Dimmed)
 	}
 }
 
@@ -160,6 +188,9 @@ func (s *ThinSmokeSuite) TestASneakerOutsideTheSmokeIsNoHarderToNotice() {
 	s.Require().NotEmpty(dcs)
 	for _, dc := range dcs {
 		s.Equal(9, dc, "outside the smoke, the goblin's passive Perception as it stands")
+	}
+	for _, act := range s.sneakActs() {
+		s.Nil(act.Dimmed, "nothing dimmed it")
 	}
 }
 
@@ -172,6 +203,9 @@ func (s *ThinSmokeSuite) TestABlindsightGuardInRangeIsNotFooledBySmoke() {
 	s.Require().NotEmpty(dcs, "walking into the armor's perception rolled for her")
 	for _, dc := range dcs {
 		s.Equal(6, dc, "the armor's passive Perception 6, unshifted: thirty feet is inside its blindsight")
+	}
+	for _, act := range s.sneakActs() {
+		s.Nil(act.Dimmed, "nothing dimmed the armor")
 	}
 }
 
@@ -201,6 +235,42 @@ func (s *ThinSmokeSuite) findIn(areas ...encounter.PlaceInput) bool {
 // 12), where in clear air the 15 finds it (19).
 func (s *ThinSmokeSuite) TestASearchersDiscoveryInSmokeRollsAtDisadvantage() {
 	s.True(s.findIn(), "control: in clear air her first d20 (15) finds the vault")
+	clear := s.discoveryChecks()
+	s.Require().Len(clear, 1)
+	s.Nil(clear[0].Dimmed)
+	s.Empty(clear[0].Roll.Influences)
+
 	s.False(s.findIn(smokeArea("haze", thinSmoke, rectCells(6, 0, 6, 6))),
 		"in the smoke she rolls twice and keeps the 3")
+	// THE FAILED FIND IS TOLD TOO (discovery_checked, to the finder): the
+	// smoke named twice, once as what dimmed it and once among the roll's
+	// disadvantage, where the calculation records it.
+	smoky := s.discoveryChecks()
+	s.Require().Len(smoky, 1, "a failed find is told")
+	s.Equal(&session.DiscoveryCheck{Ability: smoky[0].Ability, Roll: smoky[0].Roll,
+		Dimmed: &session.Dimmed{Source: status.RefOf(thinSmoke).String(), Disadvantage: true}}, smoky[0])
+	s.Equal([]int{15, 3}, smoky[0].Roll.Terms[0].Rolled, "both d20s are shown")
+	s.Equal([]int{3}, smoky[0].Roll.Dice, "and the 3 kept")
+	s.Require().Len(smoky[0].Roll.Influences, 1)
+	s.Equal(session.InfluenceDisadvantage, smoky[0].Roll.Influences[0].Kind)
+	s.Equal(status.RefOf(thinSmoke).String(), smoky[0].Roll.Influences[0].SourceRef)
+	s.Equal("haze", smoky[0].Roll.Influences[0].SourceID, "the place it stands in")
+}
+
+// Catches a watcher with no stat block reaching the notice: the guard's
+// roster row stays but its record is gone, so it has no sheet to read a
+// passive Perception from. The walk into its view is refused at the sheet
+// seam (ErrNoSheet), before any roll; nothing is rolled against it and no
+// check fails.
+func (s *ThinSmokeSuite) TestASneakPastAWatcherWithNoSheetIsRefusedBeforeAnyRoll() {
+	s.wire(testDice{}, sneakScene(refs.Monsters.Goblin().String(), hallSmoke(thinSmoke)), armedFighter("alice"), armedFighter("bob"))
+	ctx := context.Background()
+	_, err := s.mgr.SetSneaking(ctx, &session.SetSneakingInput{Session: testSession, Member: "alice", Sneaking: true})
+	s.Require().NoError(err)
+	s.sessions.byID[testSession].NPCs = nil // the stat block goes; the roster row stays
+	_, err = s.mgr.Move(ctx, &session.MoveInput{Session: testSession, Member: "alice",
+		Path: []spatial.Position{hexCell(2, 2), hexCell(2, 1), hexCell(3, 1)}})
+	s.Require().ErrorIs(err, session.ErrNoSheet)
+	s.NotContains(err.Error(), "check failed")
+	s.Empty(beatsNamed(storyBeats(s.T(), s.mgr, testSession, "alice"), encounter.BeatSnuck), "nothing was rolled")
 }

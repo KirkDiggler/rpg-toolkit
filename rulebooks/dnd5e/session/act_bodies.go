@@ -482,6 +482,24 @@ type SneakAct struct {
 	Watcher Party
 	// Roll is the check (snuck `total`, `dc`, `beaten`, `calculation`).
 	Roll *Roll
+	// Dimmed is why the watcher noticed less well, when something did
+	// (snuck `dimmed`): a place's thin smoke shifting its passive score.
+	// Nil when nothing dimmed it.
+	Dimmed *Dimmed
+}
+
+// Dimmed is why a noticing was harder (a snuck or discovery_checked
+// `dimmed`): what dimmed it, and what the rules made of it.
+type Dimmed struct {
+	// Source is the status that dimmed it, by its ref (`source`): a place's
+	// thin smoke.
+	Source string
+	// Disadvantage is whether the noticer's roll was made at disadvantage
+	// (`disadvantage`).
+	Disadvantage bool
+	// PassiveShift is what the noticer's passive score was shifted by
+	// (`passive_shift`); 0 for a rolled noticing.
+	PassiveShift int
 }
 
 // RestAct is a rest (rested). The concentrations and conditions the rest
@@ -762,6 +780,10 @@ type DiscoveryCheck struct {
 	Ability string
 	// Roll is the check (`total`, `beaten`, `calculation`).
 	Roll *Roll
+	// Dimmed is why the search noticed less well, when something did
+	// (`dimmed`): the hidden thing standing in thin smoke. Nil when nothing
+	// dimmed it.
+	Dimmed *Dimmed
 }
 
 // SecretRevealed is a concealment's contents, revealed to the observer
