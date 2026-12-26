@@ -14,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -339,6 +340,35 @@ func (s *MoveStatusTestSuite) TestStandingUpRefusesAStranger() {
 // to be asked pauses the step as an opportunity in the world before it,
 // paying nothing; taken, the reaction is paid, the swing runs and the step
 // lands; declined, the step lands and nothing is paid.
+// TestAnOpportunityAttacksReactionCarriesItsOrigin: the ally's
+// opportunity attack, recorded as given by its class, is offered with that
+// origin, and the reaction the step reports carries the same origin beside
+// the status's ref: the same fact on the offer and on the swing. One with
+// no origin recorded reports the zero Origin. Catches: the reaction left
+// without the origin its offer had.
+func (s *MoveStatusTestSuite) TestAnOpportunityAttacksReactionCarriesItsOrigin() {
+	class := status.OriginOfRef(&core.Ref{Module: refs.Module, Type: refs.TypeClasses, ID: "fighter"})
+	ally := s.fighting(allyID, 1)
+	ally.Character.Statuses = []status.Data{{ID: "opportunity_attack", With: from(class)}}
+
+	asked, err := s.run(s.step(askEveryone{}), s.fighting(heroID, 1), ally, s.fighting(courierClericID, 1))
+	s.Require().NoError(err)
+	s.Require().Len(s.moved(asked).Asked, 1)
+	s.Equal(class, s.moved(asked).Asked[0].Ask.Offer.Origin, "the offer carries it")
+
+	out, err := s.run(s.step(&everyoneSwings{}), s.fighting(heroID, 1), ally, s.fighting(courierClericID, 1))
+	s.Require().NoError(err)
+	s.Require().Len(s.moved(out).Reactions, 1)
+	got := s.moved(out).Reactions[0]
+	s.Equal(status.RefOf("opportunity_attack").String(), got.StatusRef)
+	s.Equal(class, got.Origin, "and so does the swing")
+
+	out, err = s.run(s.step(&everyoneSwings{}), s.cast()...)
+	s.Require().NoError(err)
+	s.Require().Len(s.moved(out).Reactions, 1)
+	s.True(s.moved(out).Reactions[0].Origin.IsZero(), "a free reaction records no origin")
+}
+
 func (s *MoveStatusTestSuite) TestAnAskedOpportunityPausesTheStepAndResumes() {
 	out, err := s.run(s.step(askEveryone{}), s.cast()...)
 	s.Require().NoError(err)

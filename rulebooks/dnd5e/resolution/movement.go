@@ -11,6 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -156,6 +157,10 @@ type ReactionOutcome struct {
 	StatusRef  string
 	StatusName string
 	Against    string
+	// Origin is what the reacting status came from, as its giving recorded
+	// it ([status.OriginOf]): the same origin the offer the reaction took
+	// carries ([Offer.Origin]). Zero when the giving recorded none.
+	Origin status.Origin
 
 	// Struck is what the reaction's attack produced. A reaction that found no
 	// attack to swing does not appear in the outcome at all, so this is always

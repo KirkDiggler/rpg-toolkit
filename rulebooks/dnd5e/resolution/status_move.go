@@ -382,6 +382,7 @@ func (st *statusMove) reactionOf(one pendingSwing, definition combatActions.Defi
 		ReactorID:  one.reactor,
 		StatusRef:  status.RefOf(one.by.Status).String(),
 		StatusName: st.m.cast.courier.titleOf(one.by),
+		Origin:     st.m.cast.courier.recordedOrigin(one.by),
 		Against:    one.target,
 		Struck:     struck,
 	}
