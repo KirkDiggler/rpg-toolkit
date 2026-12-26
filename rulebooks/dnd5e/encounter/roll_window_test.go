@@ -81,6 +81,21 @@ func (s *RollWindowTestSuite) TestItNarratesTheNumbersTheChoiceIsMadeWith() {
 	s.Equal(testBardicInspiration.Ref, offer["ref"])
 	s.Equal(testBardicInspiration.Name, offer["name"])
 	s.NotContains(beat, "presentation_id", "legacy input does not invent a roll identity")
+	s.NotContains(offer, "origin", "no origin recorded, no key")
+}
+
+// TestTheOfferSaysWhereItsStatusCameFrom: an offer's Origin is written onto
+// the roll-window beat beside its ref, as given.
+func (s *RollWindowTestSuite) TestTheOfferSaysWhereItsStatusCameFrom() {
+	enc := s.scene()
+	offer := testBardicInspiration
+	offer.Origin = "member:bard-1"
+	_, err := enc.RecordRollWindow(&encounter.RollWindowInput{
+		Audience: encounter.MemberID(alice), Offer: offer, Roll: 8, Total: 12,
+	})
+	s.Require().NoError(err)
+	beat := s.rollWindowBeat(enc, encounter.MemberID(alice))
+	s.Equal(map[string]any{"ref": offer.Ref, "name": offer.Name, "origin": "member:bard-1"}, beat["offer"])
 }
 
 // TestTheACIsNotOnIt is the one number deliberately left off. A beat that

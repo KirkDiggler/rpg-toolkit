@@ -26,9 +26,12 @@ func TestPauseSuite(t *testing.T) {
 	suite.Run(t, new(PauseTestSuite))
 }
 
+// testOpportunityAttack is the held status that reacts, with the origin its
+// giving recorded: what the window-opened beat carries for it.
 var testOpportunityAttack = encounter.ReactionIdentity{
-	Ref:  "dnd5e:conditions:opportunity_attack",
-	Name: "Opportunity Attack",
+	Ref:    "dnd5e:statuses:opportunity_attack",
+	Name:   "Opportunity Attack",
+	Origin: "ref:dnd5e:rules:opportunity_attack",
 }
 
 // pausingMover is a Mover that poses a window on chosen steps instead of
@@ -246,7 +249,9 @@ func (s *PauseTestSuite) TestAPausedStepLeavesTheMoverOnTheCellBefore() {
 	s.Require().Len(windows, 1)
 	window := windows[0].(map[string]any)
 	s.Equal(string(alice), window["audience"])
-	s.Equal(testOpportunityAttack.Ref, window["reaction"].(map[string]any)["ref"])
+	s.Equal(map[string]any{
+		"ref": testOpportunityAttack.Ref, "name": testOpportunityAttack.Name, "origin": testOpportunityAttack.Origin,
+	}, window["reaction"], "the reacting status, and where its giving came from")
 }
 
 // TestATurnPauseSurvivesASaveAndLoad is the restart-changes-nothing half of

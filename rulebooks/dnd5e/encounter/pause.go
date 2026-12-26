@@ -689,10 +689,7 @@ func (e *Encounter) appendWindowOpenedBeat(
 	for _, w := range windows {
 		posed = append(posed, map[string]interface{}{
 			"audience": string(w.Audience),
-			"reaction": map[string]interface{}{
-				"ref":  w.Reaction.Ref,
-				"name": w.Reaction.Name,
-			},
+			"reaction": w.Reaction.beat(),
 		})
 	}
 

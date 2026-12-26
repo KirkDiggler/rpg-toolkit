@@ -627,6 +627,12 @@ func validateDamageComponentRoll(component DamageComponent) error {
 type AttackModifierSource struct {
 	SourceRef string `json:"source_ref,omitempty"`
 	SourceID  string `json:"source_id,omitempty"`
+	// Origin is, for an advantage or disadvantage a held status granted,
+	// what that status's giving recorded it came from, in the rulebook's
+	// text form — [RollSource.Origin]'s meaning exactly: SourceRef names the
+	// status, Origin where it came from. Empty when none was recorded or the
+	// source is not a status's; carried unread.
+	Origin string `json:"origin,omitempty"`
 }
 
 // AttackIdentity names what was swung — ref, display name, and damage type —
@@ -690,12 +696,29 @@ type AttackIdentity struct {
 // this answers "under which of the rulebook's rules", which it must not. Shield
 // and Uncanny Dodge join without a change here.
 type ReactionIdentity struct {
-	// Ref is the rulebook ref of the condition or feature that reacted —
-	// "dnd5e:conditions:opportunity_attack".
+	// Ref is the rulebook ref of the held status that reacted —
+	// "dnd5e:statuses:opportunity_attack", "dnd5e:statuses:warding_flare".
+	// A reaction is offered by a status its reactor holds.
 	Ref string
 
 	// Name is the display name for Ref — "Opportunity Attack".
 	Name string
+
+	// Origin is what the reacting status's giving recorded it came from —
+	// a feature, a class, a spell — in the rulebook's text form, exactly as
+	// [RollSource.Origin] carries it: Ref names the status, Origin where it
+	// came from. Optional; carried unread, and written onto a beat as
+	// `origin` only when set.
+	Origin string
+}
+
+// beat is the identity as a beat writes it — `{ref, name, origin}`, origin
+// omitted when empty — the one spelling the struck/missed beat, the
+// window-opened beat and the roll-window beat share. A conversion: the two
+// hold the same fields, and a field added to one without the other stops it
+// compiling.
+func (r ReactionIdentity) beat() reactionIdentityPayload {
+	return reactionIdentityPayload(r)
 }
 
 // SequenceIdentity names the sequence a swing was performed inside — the goblin
@@ -1933,10 +1956,7 @@ func (e *Encounter) prepareRecord(in *RecordInput) ([]preparedActivationBeat, er
 		if in.Reaction.Name == "" {
 			return nil, fmt.Errorf("record: reaction name: %w", ErrInvalidData)
 		}
-		payload["reaction"] = map[string]string{
-			"ref":  in.Reaction.Ref,
-			"name": in.Reaction.Name,
-		}
+		payload["reaction"] = in.Reaction.beat()
 	}
 	if in.Sequence != nil {
 		if in.Sequence.Ref == "" {
