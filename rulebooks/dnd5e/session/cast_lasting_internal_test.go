@@ -85,7 +85,7 @@ func (s *CastLastingSuite) launch(fight bool) {
 		// authored clock below then replaces: those three are spent first.
 		dice = append([]int{10, 10, 10}, dice...)
 	}
-	mgr, err := NewManager(&Config{StaleTargetPolicy: StaleTargetRefuse,
+	mgr, err := newTestManager(&Config{StaleTargetPolicy: StaleTargetRefuse,
 		Record: DiscardRecord{}, Acts: Told(DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: dice}, TurnDriver: Pass{},

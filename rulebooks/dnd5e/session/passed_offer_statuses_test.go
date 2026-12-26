@@ -33,7 +33,7 @@ const resistedPassedWords = "Resistance: could not be asked here"
 func (s *MonsterTurnTestSuite) bossSwingsAtTheResistantFighter(held []status.Data, hitPoints int, rolls ...int) (*session.Manager, *fakeCharacters) {
 	ctx := context.Background()
 	chars := newFakeCharacters(armedFighter("fighter"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &sequenceDice{rolls: append([]int{10, 10}, rolls...)},
 		TurnDriver: firstInReach{}, Sessions: s.sessions, Encounters: s.encounters, Characters: chars,
 	})

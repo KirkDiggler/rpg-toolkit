@@ -59,7 +59,7 @@ func (s *KnownOnSightWalkSuite) manager() *session.Manager {
 	for i := range faces {
 		faces[i] = 20
 	}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.live), Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.live), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &d20Script{faces: faces},
 		TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -69,7 +69,7 @@ func (s *KnownOnSightWalkSuite) manager() *session.Manager {
 
 func (s *KnownOnSightWalkSuite) launch(party ...string) *session.Manager {
 	mgr := s.manager()
-	_, err := mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: party})
+	_, err := hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: party})
 	s.Require().NoError(err, "the site launches")
 	return mgr
 }

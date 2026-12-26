@@ -65,7 +65,7 @@ func newSurgeScene(t *testing.T, alice *character.Data, inFight bool) *surgeScen
 		t: t, sessions: newFakeSessions(), encounters: newFakeEncounters(),
 		characters: newFakeCharacters(armedFighter("alice"), armedFighter("bob")), stream: &actCapture{},
 	}
-	mgr, err := session.NewManager(&session.Config{
+	mgr, err := newTestManager(&session.Config{
 		Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},

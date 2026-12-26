@@ -81,12 +81,12 @@ func newRageFight(t *testing.T) *rageFight {
 	require.NoError(t, err)
 	sessions := newFakeSessions()
 	f := &rageFight{t: t, chars: newFakeCharacters(alice), cloak: "cloak-1"}
-	f.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
+	f.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
 		TurnDriver: session.Driver(), Sessions: sessions, Encounters: newFakeEncounters(), Characters: f.chars,
 	})
 	require.NoError(t, err)
-	_, err = f.mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(f.mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
 	require.NoError(t, err)
 	lookAgainLive(t, f.mgr, f.chars, sessions, "sess")
 	turn, err := f.mgr.Turn(context.Background(), &session.TurnInput{Session: "sess", Member: "alice"})

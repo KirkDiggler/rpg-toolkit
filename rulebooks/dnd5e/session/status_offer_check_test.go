@@ -35,7 +35,7 @@ func (s *StatusGuidedUnlockSuite) SetupTest() {
 	// DEX 10 (+0): testDice's flat 10 misses tombDC (12) on its own.
 	s.characters = newFakeCharacters(deftCharacter("alice", 10))
 	s.seats = newFakeSeats()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats,
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 		TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})

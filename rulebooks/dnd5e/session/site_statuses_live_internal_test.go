@@ -59,7 +59,7 @@ func (s *SiteStatusesLiveSuite) SetupTest() {
 		"alice": strikeFixtureFighter("alice"), "bob": strikeFixtureFighter("bob"),
 	}}
 	s.encs = &strikeEncounters{byID: map[string]*encounter.EncounterData{}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(),
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
 		Sessions: s.sessions, Encounters: s.encs, Characters: s.chars,

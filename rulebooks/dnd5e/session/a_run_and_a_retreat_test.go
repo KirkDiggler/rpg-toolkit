@@ -77,12 +77,12 @@ func newRunWalkScene(t *testing.T, text string) *runWalkScene {
 	fighter.HitPoints, fighter.MaxHitPoints = 60, 60
 	s := &runWalkScene{t: t, sessions: newFakeSessions()}
 	characters := newFakeCharacters(fighter)
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
 		TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: newFakeEncounters(), Characters: characters,
 	})
 	require.NoError(t, err)
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
 	require.NoError(t, err)
 	lookAgainLive(t, s.mgr, characters, s.sessions, "sess")
 	turn, err := s.mgr.Turn(context.Background(), &session.TurnInput{Session: "sess", Member: "alice"})

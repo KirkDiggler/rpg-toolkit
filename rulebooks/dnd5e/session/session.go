@@ -32,10 +32,9 @@ type Config struct {
 	// the statuses an author made for things, by world id, asked once per
 	// verb by the world id saved on the session ([LaunchInput.World]) and
 	// handed to the game, never saved with it, so an edit reaches running
-	// games. Optional: nil is the toolkit's interim one over Sessions
-	// ([RunWorldStatuses]), which gathers the blocks a site and the things
-	// in play write, since a site's statuses are its world's
-	// (rpg-project#1932).
+	// games. Required: the list is the host's, keyed by world, and the
+	// host writes a site's statuses into it itself; the session only reads
+	// it and stores no list of its own.
 	WorldStatuses WorldStatusRepository
 	// Sessions persists session state. Required.
 	Sessions SessionRepository
@@ -223,7 +222,7 @@ type Manager struct {
 	// logger is the host's Logger, or nil.
 	logger            *slog.Logger
 	staleTargetPolicy StaleTargetPolicy
-	// worldStatuses is the host's world list ([Config.WorldStatuses]), or nil.
+	// worldStatuses is the host's world list ([Config.WorldStatuses]).
 	worldStatuses   WorldStatusRepository
 	sessions        SessionRepository
 	locker          SessionLocker
@@ -323,6 +322,7 @@ func NewManager(cfg *Config) (*Manager, error) {
 		// and a row naming only the first would send a host that meant to wire
 		// the other to the wrong field.
 		{"TurnDriver or TurnDrivers", cfg.TurnDriver != nil || cfg.TurnDrivers != nil},
+		{"WorldStatuses", cfg.WorldStatuses != nil},
 	}
 	for _, dep := range required {
 		if !dep.present {
@@ -386,7 +386,7 @@ func NewManager(cfg *Config) (*Manager, error) {
 	return &Manager{
 		logger:            cfg.Logger,
 		staleTargetPolicy: cfg.StaleTargetPolicy,
-		worldStatuses:     worldStatusesOrRun(cfg),
+		worldStatuses:     cfg.WorldStatuses,
 		sessions:          cfg.Sessions,
 		locker:            cfg.Locker,
 		continuations:     cfg.Continuations,

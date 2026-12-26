@@ -56,7 +56,7 @@ func hostNextTurnScene(t *testing.T, live bool, otherMembers ...string) *nextTur
 	}
 	s.chars = newFakeCharacters(sheets...)
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
+	s.mgr, err = newTestManager(&session.Config{
 		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
@@ -66,7 +66,7 @@ func hostNextTurnScene(t *testing.T, live bool, otherMembers ...string) *nextTur
 	require.NoError(t, err)
 	s.compiled, err = dungeonspec.Load(raw)
 	require.NoError(t, err, "the authored site loads")
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: s.run, DungeonKey: "next-turn-on-two-clocks", Dungeon: &s.compiled, Party: party,
 	})
 	require.NoError(t, err)

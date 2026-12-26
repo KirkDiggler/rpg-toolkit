@@ -46,7 +46,7 @@ func launchNoticeRunWith(t *testing.T, sc scene, driver session.TurnDriver) *not
 		Dice: testDice{}, TurnDriver: driver, Sessions: newFakeSessions(), Encounters: encounters,
 		Characters: newFakeCharacters(armedFighter("alice"), armedFighter("bob")),
 	}
-	mgr, err := session.NewManager(&cfg)
+	mgr, err := newTestManager(&cfg)
 	require.NoError(t, err)
 	launchScene(t, mgr, sc)
 	return &noticeRun{t: t, mgr: mgr, config: cfg, encounters: encounters}
@@ -107,7 +107,7 @@ func (r *noticeRun) compareCurrentViews() {
 	cfg := r.config
 	repo := &currentReadRepo{fakeEncounters: r.encounters}
 	cfg.Encounters = repo
-	reader, err := session.NewManager(&cfg)
+	reader, err := newTestManager(&cfg)
 	require.NoError(r.t, err)
 	for _, member := range []string{"alice", "bob"} {
 		got, err := reader.View(context.Background(), &session.ViewInput{Session: "sess", Member: member})

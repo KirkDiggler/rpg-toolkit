@@ -52,7 +52,7 @@ func launchLandingEndedScene(t *testing.T, sheets ...*character.Data) *statusSce
 	}
 	s.chars = newFakeCharacters(sheets...)
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
+	s.mgr, err = newTestManager(&session.Config{
 		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
@@ -66,7 +66,7 @@ func launchLandingEndedScene(t *testing.T, sheets ...*character.Data) *statusSce
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: s.run, DungeonKey: "landing-ended-site", Dungeon: &s.compiled, Party: party,
 	})
 	require.NoError(t, err)

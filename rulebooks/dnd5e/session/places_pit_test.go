@@ -88,7 +88,7 @@ func (s *BurningPitSuite) launchPit(cells, more string, hostile bool, rolls ...i
 	}
 	compiled, err := dungeonspec.Load([]byte(text))
 	s.Require().NoError(err)
-	_, err = s.scene.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.scene.mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "gift-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
 	})
 	s.Require().NoError(err)
@@ -97,7 +97,7 @@ func (s *BurningPitSuite) launchPit(cells, more string, hostile bool, rolls ...i
 // restart builds the host over the scene's stores, telling acts to the
 // suite's stream: called again, it is a restart over the same saved world.
 func (s *BurningPitSuite) restart() {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: s.scene.dice, TurnDriver: session.Pass{}, Sessions: s.scene.sess, Encounters: s.scene.encs,
 		Characters: s.scene.repo,

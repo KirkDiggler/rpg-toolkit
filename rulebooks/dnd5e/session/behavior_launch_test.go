@@ -30,11 +30,11 @@ func (s *LaunchSuite) TestLaunchCarriesBehaviorConfigurationThroughNormalVerbs()
 	compiled, err := dungeonspec.Load(raw)
 	s.Require().NoError(err)
 	die := &behaviorLaunchDice{}
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: s.seats,
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: die, TurnDriver: session.Driver(),
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
 	s.Require().NoError(err)
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{Session: "run", DungeonKey: compiled.Key, Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{Session: "run", DungeonKey: compiled.Key, Dungeon: &compiled, Party: []string{"alice"}})
 	s.Require().NoError(err)
 	stored, err := s.encounters.GetEncounter(context.Background(), "run")
 	s.Require().NoError(err)

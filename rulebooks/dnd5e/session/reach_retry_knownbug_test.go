@@ -34,7 +34,7 @@ import (
 func TestARestRetriedAfterTheStatBlockReturnsSpendsOneRestsHitDice(t *testing.T) {
 	chars := newFakeCharacters(woundedFighter("alice"))
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: newFakeEncounters(), Characters: chars,
 	})
@@ -67,7 +67,7 @@ func TestARestRetriedAfterTheStatBlockReturnsSpendsOneRestsHitDice(t *testing.T)
 // and not after a clean death.
 func TestADeathRetriedAfterTheStatBlockReturnsLeavesTheRunAsACleanDeath(t *testing.T) {
 	f := newDeathSaveFixture(t, 9)
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(f.stream),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(f.stream),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		Dice: literalDeathSaveDice{face: 9, calls: &f.rolls}, TurnDriver: session.Pass{},
 		PresentationIDs: testPresentationIDs{value: f.token, calls: &f.ids},

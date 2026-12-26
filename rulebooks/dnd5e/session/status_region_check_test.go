@@ -115,12 +115,12 @@ func TestStatusRegionLaunch(t *testing.T) {
 		require.NoError(t, err)
 		characters := newFakeCharacters(armedFighter("alice"))
 		sessions := newFakeSessions()
-		mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+		mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 			CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 			Sessions: sessions, Encounters: newFakeEncounters(), Characters: characters,
 		})
 		require.NoError(t, err)
-		_, err = mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
+		_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
 		return err
 	}
 	require.NoError(t, launch(marchSource(t)), "the right site launches")

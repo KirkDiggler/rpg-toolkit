@@ -55,7 +55,7 @@ func (s *PlacesPlayedSuite) SetupTest() {
 		"          - id: search\n", leverWritten,
 		"      - id: hand-key\n", clearWritten)))
 	s.Require().NoError(err)
-	_, err = scene.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(scene.mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "gift-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
 	})
 	s.Require().NoError(err)
@@ -190,7 +190,7 @@ func (s *PlacesPlayedSuite) launchWithSmokeOn(cells string) {
 		"          - id: search\n", leverWritten,
 		"      - id: hand-key\n", clearWritten)))
 	s.Require().NoError(err)
-	_, err = s.scene.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.scene.mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "gift-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
 	})
 	s.Require().NoError(err)

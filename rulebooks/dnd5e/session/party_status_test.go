@@ -80,7 +80,7 @@ func TestPartyStatusSuite(t *testing.T) { suite.Run(t, new(PartyStatusSuite)) }
 func (s *PartyStatusSuite) SetupTest() {
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"), armedFighter("carol"))
 	s.encounters, s.sessions = newFakeEncounters(), newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -211,7 +211,7 @@ func TestAPartyHoldOnAFencedStoreIsAllOrNothing(t *testing.T) {
 	store := newFencedStore()
 	store.chars = newFakeCharacters(armedFighter("alice"), armedFighter("bob"), armedFighter("carol"))
 	liveSessions := storeSessions{store: store}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: store.seats,
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 		TurnDriver: session.Pass{}, Sessions: liveSessions, Encounters: store, Characters: store.chars,
 	})

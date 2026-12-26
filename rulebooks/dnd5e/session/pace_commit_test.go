@@ -101,7 +101,7 @@ func (s *PaceCommitSuite) launch(shape host, continued bool) *pacedRun {
 		run.runner = &capturingRunner{}
 		cfg.Continuations = run.runner
 	}
-	mgr, err := session.NewManager(cfg)
+	mgr, err := newTestManager(cfg)
 	s.Require().NoError(err)
 	run.mgr = mgr
 

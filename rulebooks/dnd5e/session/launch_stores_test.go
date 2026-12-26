@@ -33,7 +33,7 @@ func (s *LaunchStoresSuite) SetupTest() {
 func (s *LaunchStoresSuite) manager(sessions session.SessionRepository, encounters session.EncounterRepository) *session.Manager {
 	characters := newFakeCharacters(armedFighter("alice"))
 	s.characters = characters
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: s.characters,
 	})
@@ -65,7 +65,7 @@ func (s *LaunchStoresSuite) TestValidationRejectsBeforeAnythingIsWritten() {
 	mgr := s.manager(s.sessions, s.encounters)
 	for _, tc := range cases {
 		s.Run(tc.name, func() {
-			out, err := mgr.Launch(context.Background(), tc.input)
+			out, err := hostLaunch(mgr, context.Background(), tc.input)
 			s.Require().ErrorIs(err, tc.expect)
 			s.Nil(out)
 			s.Empty(s.sessions.byID, "no session may be written on a rejection")
@@ -82,7 +82,7 @@ func (s *LaunchStoresSuite) TestAnExistingRunIsNotOverwritten() {
 	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	before := s.encounters.byID[testSession]
 
-	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 	s.Require().ErrorIs(err, session.ErrSessionExists)
 	s.Same(before, s.encounters.byID[testSession], "the original run is intact")
 }
@@ -93,7 +93,7 @@ func (s *LaunchStoresSuite) TestAnExistingRunIsNotOverwritten() {
 func (s *LaunchStoresSuite) TestABrokenStoreIsNotMistakenForAFreeID() {
 	mgr := s.manager(&failingSessions{fakeSessions: s.sessions, getErr: errBroken}, s.encounters)
 
-	out, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	out, err := hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 	s.Require().ErrorIs(err, errBroken, "the store's failure must propagate, not be swallowed")
 	s.NotErrorIs(err, session.ErrSessionExists)
 	s.Nil(out)
@@ -105,7 +105,7 @@ func (s *LaunchStoresSuite) TestABrokenStoreIsNotMistakenForAFreeID() {
 func (s *LaunchStoresSuite) TestABrokenRepositoryIsNotReadAsAnExistingRun() {
 	mgr := s.manager(&nilDataSessions{fakeSessions: s.sessions}, s.encounters)
 
-	out, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	out, err := hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 	s.Require().ErrorIs(err, session.ErrBadRepository)
 	s.NotErrorIs(err, session.ErrSessionExists, "a broken repository is not an existing session")
 	s.Nil(out)
@@ -126,7 +126,7 @@ func (f *nilDataSessions) GetSession(_ context.Context, _ string) (*session.Sess
 func (s *LaunchStoresSuite) TestAWorldSaveFailureLeavesNoDanglingSession() {
 	mgr := s.manager(s.sessions, &failingEncounters{fakeEncounters: s.encounters, saveErr: errBroken})
 
-	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 	s.Require().ErrorIs(err, session.ErrSaveFailed)
 	s.ErrorIs(err, errBroken, "the repository cause is still matchable")
 	s.Empty(s.sessions.byID, "a session pointing at an unwritten world must never exist")
@@ -142,7 +142,7 @@ func (s *LaunchStoresSuite) TestAWorldSaveFailureLeavesNoDanglingSession() {
 func (s *LaunchStoresSuite) TestASessionSaveFailureLeavesOnlyAnOrphanedWorld() {
 	mgr := s.manager(&failingSessions{fakeSessions: s.sessions, saveErr: errBroken}, s.encounters)
 
-	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 	s.Require().ErrorIs(err, session.ErrSaveFailed)
 	s.ErrorIs(err, errBroken)
 	s.Contains(s.encounters.byID, testSession, "the world landed")

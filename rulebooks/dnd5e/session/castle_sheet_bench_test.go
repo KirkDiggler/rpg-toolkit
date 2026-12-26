@@ -41,7 +41,7 @@ func sheetBenchCastle(b *testing.B, cells int) (*freeRoamCastle, []spatial.Posit
 	if c.mgr, err = c.newManager(); err != nil {
 		b.Fatal(err)
 	}
-	if _, err := c.mgr.Launch(ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice", "cleric"}}); err != nil {
+	if _, err := hostLaunch(c.mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice", "cleric"}}); err != nil {
 		b.Fatal(err)
 	}
 	enc, err := c.mgr.LoadWorldForTest(ctx, "sess")

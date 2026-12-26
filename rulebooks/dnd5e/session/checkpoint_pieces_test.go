@@ -248,7 +248,7 @@ func (s *piecesBase) SetupTest() {
 
 func (s *piecesBase) managerOver(store *appendingStore, encounters session.EncounterRepository) *session.Manager {
 	sessions := storeSessions{store: store.fencedStore}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: store.seats,
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: sessions, Encounters: encounters, Characters: store.chars,
@@ -262,7 +262,7 @@ func (s *piecesBase) launchKeep(store *appendingStore, encounters session.Encoun
 	mgr := s.managerOver(store, encounters)
 	compiled := smallKeep(s.T())
 	onStatusesBeforeLaunch(store.chars)
-	_, err := mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err := hostLaunch(mgr, context.Background(), &session.LaunchInput{
 		Session: testSession, Dungeon: &compiled, Party: []string{"alice", "bob"},
 	})
 	s.Require().NoError(err)
@@ -313,7 +313,7 @@ func (s *piecesBase) step(mgr *session.Manager, from spatial.Position) spatial.P
 func (s *PiecesCheckpointSuite) TestLaunchWritesEveryPiece() {
 	mgr := s.managerOver(s.store.appendingStore, s.store)
 	onStatusesBeforeLaunch(s.store.chars)
-	_, err := mgr.Launch(context.Background(), sceneInput(watchedHall()))
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(watchedHall()))
 	s.Require().NoError(err)
 	requireReadOnStatuses(s.T(), mgr, s.store.chars, "sess")
 
@@ -436,7 +436,7 @@ func (s *PiecesCheckpointSuite) TestALeaverIsRemoved() {
 	hall.Party = append(hall.Party, seatAt("bob", 3, 3))
 	mgr := s.managerOver(s.store.appendingStore, s.store)
 	onStatusesBeforeLaunch(s.store.chars)
-	_, err := mgr.Launch(context.Background(), sceneInput(hall))
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(hall))
 	s.Require().NoError(err)
 	requireReadOnStatuses(s.T(), mgr, s.store.chars, "sess")
 
@@ -461,7 +461,7 @@ func (s *PiecesCheckpointSuite) TestALeaverIsRemoved() {
 func (s *PiecesCheckpointSuite) TestAStaleSaveLandsNothing() {
 	mgr := s.managerOver(s.store.appendingStore, s.store)
 	onStatusesBeforeLaunch(s.store.chars)
-	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
 	requireReadOnStatuses(s.T(), mgr, s.store.chars, "sess")
 	before := maps.Clone(s.store.pieces[testSession])
@@ -487,7 +487,7 @@ func (s *PiecesCheckpointSuite) TestThePiecesLoadIsTheWholeLoad() {
 	launch := func(store *appendingStore, encounters session.EncounterRepository) *session.Manager {
 		mgr := s.managerOver(store, encounters)
 		onStatusesBeforeLaunch(store.chars)
-		_, err := mgr.Launch(context.Background(), sceneInput(watchedHall()))
+		_, err := hostLaunch(mgr, context.Background(), sceneInput(watchedHall()))
 		s.Require().NoError(err)
 		requireReadOnStatuses(s.T(), mgr, store.chars, "sess")
 		return mgr
@@ -527,7 +527,7 @@ func (s *PiecesCheckpointSuite) TestASeatedLevelWritesTheHeadAlone() {
 	s.store.chars.byID["alice"] = advancingFighter("alice")
 	mgr := s.managerOver(s.store.appendingStore, s.store)
 	onStatusesBeforeLaunch(s.store.chars)
-	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
 	requireReadOnStatuses(s.T(), mgr, s.store.chars, "sess")
 
@@ -549,7 +549,7 @@ func (s *PiecesCheckpointSuite) TestASeatedLevelWritesTheHeadAlone() {
 func (s *PiecesCheckpointSuite) TestAHostWithoutTheCapabilityAppends() {
 	mgr := s.managerOver(s.store.appendingStore, appendingOnly{fencedOnly{store: s.store.appendingStore}})
 	onStatusesBeforeLaunch(s.store.chars)
-	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
 	requireReadOnStatuses(s.T(), mgr, s.store.chars, "sess")
 	_, err = mgr.Move(context.Background(), &session.MoveInput{

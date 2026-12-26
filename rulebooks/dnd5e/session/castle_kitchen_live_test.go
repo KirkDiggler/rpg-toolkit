@@ -29,7 +29,7 @@ func TestCastleFeastedComingOffAtTheRunsEndLeavesHerAtHerBaseMaximumOnStatuses(t
 		encounters: newFakeEncounters(), sessions: newFakeSessions(), seats: newFakeSeats(),
 	}
 	liveManager := func() *session.Manager {
-		mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(c.live), Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
+		mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(c.live), Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
 			PresentationIDs: testPresentationIDs{}, Dice: c.dice, TurnDriver: session.Driver(),
 			Sessions: c.sessions, Encounters: c.encounters, Characters: c.characters,
 		})
@@ -37,7 +37,7 @@ func TestCastleFeastedComingOffAtTheRunsEndLeavesHerAtHerBaseMaximumOnStatuses(t
 		return mgr
 	}
 	c.mgr = liveManager()
-	_, err = c.mgr.Launch(ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice", "cleric"}})
+	_, err = hostLaunch(c.mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice", "cleric"}})
 	require.NoError(t, err)
 	for _, sheet := range c.characters.byID {
 		toStatuses(sheet)

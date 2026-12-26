@@ -59,7 +59,7 @@ func (s *LaunchTemplateSuite) SetupTest() {
 	s.stream = &fakeStream{}
 	s.dice = &faceDice{face: 10}
 	characters := newFakeCharacters(armedFighter("alice"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: characters,
@@ -86,7 +86,7 @@ func (s *LaunchTemplateSuite) castle(edits ...[2]string) *dungeonspec.Compiled {
 }
 
 func (s *LaunchTemplateSuite) launch(dungeon *dungeonspec.Compiled) error {
-	_, err := s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err := hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: testSession, Dungeon: dungeon, Party: []string{"alice"},
 	})
 	return err

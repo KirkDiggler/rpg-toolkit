@@ -122,7 +122,7 @@ func (s *FrontGateWalkSuite) manager() *session.Manager {
 	for i := range faces {
 		faces[i] = 20
 	}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &d20Script{faces: faces},
 		TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -143,7 +143,7 @@ func (s *FrontGateWalkSuite) launch(party ...string) *session.Manager {
 	}
 	s.characters, s.sessions, s.encounters = newFakeCharacters(sheets...), newFakeSessions(), newFakeEncounters()
 	mgr := s.manager()
-	_, err = mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: party})
+	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: party})
 	s.Require().NoError(err, "the site launches")
 	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
 	return mgr

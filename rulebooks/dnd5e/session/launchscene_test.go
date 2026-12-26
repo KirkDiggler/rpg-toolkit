@@ -106,7 +106,7 @@ func sceneStatuses(sc scene) map[string]json.RawMessage {
 // (Field, PartyStart from Party, Monsters, Endings) and calls Launch.
 func launchScene(t *testing.T, m *session.Manager, sc scene) *session.LaunchOutput {
 	t.Helper()
-	out, err := m.Launch(context.Background(), sceneInput(sc))
+	out, err := hostLaunch(m, context.Background(), sceneInput(sc))
 	require.NoError(t, err, "launching the scene")
 	return out
 }

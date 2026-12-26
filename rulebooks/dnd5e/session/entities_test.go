@@ -36,7 +36,7 @@ func (s *EntitiesTestSuite) SetupTest() {
 	s.sessions = newFakeSessions()
 	s.encounters = newFakeEncounters()
 	s.characters = testCharacters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
@@ -183,7 +183,7 @@ func (s *EntitiesTestSuite) TestSpawnedContentIsNeverLookedUpAsACharacter() {
 	// A run of its own, launched with the monster on its board: the suite's
 	// run already seats alice, and a character sits in one run at a time.
 	characters := testCharacters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: characters,
 	})
 	s.Require().NoError(err)
@@ -192,7 +192,7 @@ func (s *EntitiesTestSuite) TestSpawnedContentIsNeverLookedUpAsACharacter() {
 
 	sc := hexWorld()
 	sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("ogre-7", refs.Monsters.Skeleton().String(), 3, 2)}
-	out, err := mgr.Launch(context.Background(), sceneInput(sc))
+	out, err := hostLaunch(mgr, context.Background(), sceneInput(sc))
 	s.Require().NoError(err, "content that lives in code needs no stored sheet")
 	var ogre *session.Member
 	for i := range out.Members {
@@ -252,7 +252,7 @@ func (s *EntitiesTestSuite) TestEveryPlayerJoinConsultsTheRepository() {
 // violation rather than the absence: a store that returns (nil, nil) is broken,
 // and guessing in either direction is worse than saying so.
 func (s *EntitiesTestSuite) TestARepositoryReportingSuccessWithNoDataIsRejected() {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: &nilDataCharacters{},
 	})
@@ -282,14 +282,14 @@ func TestEntitiesSuite(t *testing.T) { suite.Run(t, new(EntitiesTestSuite)) }
 // benchManager builds a fresh, launched session for one benchmark iteration.
 func benchManager(b *testing.B) *session.Manager {
 	b.Helper()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
 		Characters: testCharacters(),
 	})
 	if err != nil {
 		b.Fatalf("manager: %v", err)
 	}
-	if _, err := mgr.Launch(context.Background(), sceneInput(hexWorld())); err != nil {
+	if _, err := hostLaunch(mgr, context.Background(), sceneInput(hexWorld())); err != nil {
 		b.Fatalf("launch: %v", err)
 	}
 	return mgr

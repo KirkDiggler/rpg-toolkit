@@ -70,7 +70,7 @@ func launchRefusal(t *testing.T, compiled *dungeonspec.Compiled) error {
 	}
 	s.chars = newFakeCharacters(sheets...)
 	s.manager()
-	_, err := s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err := hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "table-games-site", Dungeon: compiled, Party: people,
 	})
 

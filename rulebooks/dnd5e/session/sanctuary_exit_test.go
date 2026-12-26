@@ -68,7 +68,7 @@ func (s *CastSuite) TestAWardEndsWithTheClericWhoLeft() {
 	}
 
 	// From here the skeleton swings at the fighter, who is no longer warded.
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: swingsAt{target: "warded"},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})

@@ -67,7 +67,7 @@ func TestALaunchedMemberCarryingACopyFromOutsideTheRunIsRefused(t *testing.T) {
 	chars := newFakeCharacters(alice, zed)
 	read := func(id string) *character.Data { return chars.byID[id] }
 	before := statusesOf(t, read, "alice", "zed")
-	mgr, err := session.NewManager(&session.Config{
+	mgr, err := newTestManager(&session.Config{
 		Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &queueDice{},
 		TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: chars,
@@ -78,7 +78,7 @@ func TestALaunchedMemberCarryingACopyFromOutsideTheRunIsRefused(t *testing.T) {
 	compiled, err := dungeonspec.Load(raw)
 	require.NoError(t, err)
 
-	_, err = mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "given-site", Dungeon: &compiled, Party: []string{"alice"},
 	})
 
@@ -142,7 +142,7 @@ func TestAnEndPastASheetlessReachedMonsterDropsTheReachAndLogsIt(t *testing.T) {
 	var logged bytes.Buffer
 	chars := newFakeCharacters(fighter("alice", 40))
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: newFakeEncounters(), Characters: chars,
 		Logger: slog.New(slog.NewJSONHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug})),

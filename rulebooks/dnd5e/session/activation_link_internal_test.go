@@ -50,7 +50,7 @@ func (s *ActivationLinkSuite) SetupTest() {
 	s.chars = &strikeCharacters{byID: map[string]*character.Data{"alice": alice, "bob": strikeFixtureFighter("bob")}}
 	s.encounters = &strikeEncounters{byID: map[string]*encounter.EncounterData{}}
 	s.sessions = &strikeSessions{byID: map[string]*SessionData{}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}),
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.chars,

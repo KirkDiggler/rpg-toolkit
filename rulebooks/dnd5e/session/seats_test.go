@@ -37,7 +37,7 @@ func (s *SeatSuite) SetupTest() {
 	s.characters = testCharacters()
 	s.seats = newFakeSeats()
 	s.locker = &observingLocker{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), Locker: s.locker,
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), Locker: s.locker,
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -138,7 +138,7 @@ func (s *SeatSuite) TestLaunchTakesTheSessionThenEachPartyGuardInIDOrder() {
 	s.locker.calls, s.locker.characters = nil, nil
 	compiled := compileCamp(s.T(), campSource(s.T()))
 
-	_, err := s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err := hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: "run", Dungeon: &compiled, Party: []string{"carol", "bob"},
 	})
 	s.Require().NoError(err)
@@ -258,7 +258,7 @@ func (s *SeatSuite) TestALoadAndAnEquipIssuedTogetherBothLand() {
 	locker := newKeyedLocker()
 	seats := newFakeSeats()
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: seats, CharacterConfig: newFakeCharacterConfig(), Locker: locker,
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: seats, CharacterConfig: newFakeCharacterConfig(), Locker: locker,
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: encounters, Characters: chars,
 	})

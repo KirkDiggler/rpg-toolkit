@@ -96,7 +96,7 @@ func aFight(
 	scripted := append(slices.Repeat([]int{1}, initiativeRolls), rolls...)
 	roller := &sequenceDice{rolls: scripted}
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: roller, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: characters,
 	})
@@ -113,7 +113,7 @@ func aFight(
 	})
 
 	ctx := context.Background()
-	launched, err := mgr.Launch(ctx, in)
+	launched, err := hostLaunch(mgr, ctx, in)
 	if err != nil {
 		t.Fatalf("launching the scene: %v", err)
 	}

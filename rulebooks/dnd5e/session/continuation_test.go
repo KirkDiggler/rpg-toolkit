@@ -175,7 +175,7 @@ func (s *ContinuationSuite) launchWith(runner session.ContinuationRunner) *conti
 	if runner != nil {
 		cfg.Continuations = runner
 	}
-	mgr, err := session.NewManager(cfg)
+	mgr, err := newTestManager(cfg)
 	s.Require().NoError(err)
 	run.mgr = mgr
 
@@ -575,7 +575,7 @@ func (s *ContinuationSuite) TestARunnerContinuingUnderItsRunContextCompletes() {
 	var seen []any
 	characters := valueCharacters{testCharacters(), &seen}
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(), Sessions: sessions,
 		Encounters: newFakeEncounters(), Characters: characters,

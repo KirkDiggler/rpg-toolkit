@@ -29,7 +29,7 @@ func TestAHeldCrossingOnTheTurnClockPaysNoMovement(t *testing.T) {
 	ctx := context.Background()
 	characters := newFakeCharacters(armedFighter("alice"))
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: newFakeEncounters(),
 		Characters: characters,

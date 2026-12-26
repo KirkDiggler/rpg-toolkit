@@ -113,7 +113,7 @@ func newNPCGame(t *testing.T, driver TurnDriver, placement dungeonspec.MonsterPl
 	for range 80 {
 		rolls = append(rolls, 1)
 	}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: rolls}, TurnDriver: driver,
 		Sessions: g.sessions, Encounters: g.encounters, Characters: g.characters,
 	})

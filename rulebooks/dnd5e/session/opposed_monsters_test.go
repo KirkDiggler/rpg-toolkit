@@ -60,7 +60,7 @@ func (s *OpposedMonstersSuite) SetupTest() {
 	sessions := newFakeSessions()
 	s.characters = characters
 	s.sessions = sessions
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 		TurnDriver: strikesBySelf{omZombie: omSkeleton},
 		Sessions:   s.sessions, Encounters: newFakeEncounters(),

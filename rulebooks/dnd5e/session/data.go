@@ -4,8 +4,6 @@
 package session
 
 import (
-	"encoding/json"
-
 	"github.com/KirkDiggler/rpg-toolkit/npc"
 	"github.com/KirkDiggler/rpg-toolkit/play/interrupt"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -151,14 +149,6 @@ type SessionData struct {
 	// A session written before this field has no tables key and unmarshals to
 	// nil, which reads as "no tables" — so older sessions load unchanged.
 	Tables []tableplay.SittingData `json:"tables,omitempty"`
-
-	// Statuses is NOT a session's: a session saves no statuses, only its
-	// world's id ([SessionData.World], rpg-project#1932). It is the field the
-	// interim world list ([RunWorldStatuses]) keeps its entries in, by id in
-	// the author's words, on the record it saves under its own key
-	// ([runWorldStatusesKey]), because the host's session repository is the
-	// one store it has. A session record leaves it empty.
-	Statuses map[string]json.RawMessage `json:"statuses,omitempty"`
 
 	// Places are the standing places' held statuses, by place id (the
 	// encounter's area id; a cast place's is the cast's link), saved as a

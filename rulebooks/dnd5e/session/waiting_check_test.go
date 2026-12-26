@@ -106,7 +106,7 @@ func (s *waitingCheckBase) guide(id string) {
 // roam, over the given dice.
 func (s *waitingCheckBase) hall(rolls []int) {
 	s.characters = newFakeCharacters(talkingFighter("alice"), talkingFighter("bob"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: rolls}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
@@ -318,7 +318,7 @@ func (s *WaitingCheckSuite) TestARestWaitsOnEveryWaitingRoll() {
 // 11. An Unlock check in free roam follows the same rule.
 func (s *WaitingCheckSuite) TestAnUnlockCheckInFreeRoamHoldsOnlyItsMember() {
 	s.characters = newFakeCharacters(deftCharacter("alice", 10), deftCharacter("bob", 10))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
@@ -417,7 +417,7 @@ func (s *WaitingCheckSuite) TestWhatTheCreatureNotedMovingClosesTheWindowWithNoV
 // Guidance, and poses alice's Unlock.
 func (s *waitingCheckBase) unlockScene(extra ...dungeonspec.MonsterPlacement) {
 	s.characters = newFakeCharacters(deftCharacter("alice", 10), deftCharacter("bob", 10))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,

@@ -65,12 +65,12 @@ func launchBodyArmsAt(t *testing.T, party []string, edit func(*dungeonspec.Compi
 		chars: newFakeCharacters(sheets...), sessions: newFakeSessions(), encounters: newFakeEncounters(),
 		acts: &actCapture{}, dice: &faceDice{face: 10},
 	}
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: s.dice, TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: s.encounters, Characters: s.chars,
 	})
 	require.NoError(t, err)
-	_, err = s.mgr.Launch(t.Context(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, t.Context(), &session.LaunchInput{
 		Session: bodyArmsRun, DungeonKey: dungeon.Key, Dungeon: &dungeon, Party: party,
 	})
 	require.NoError(t, err)

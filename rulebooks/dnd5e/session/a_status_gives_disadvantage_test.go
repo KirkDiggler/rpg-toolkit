@@ -111,7 +111,7 @@ func newDisSceneConfigured(t *testing.T, driver session.TurnDriver, hook func(*s
 	if hook != nil {
 		hook(cfg)
 	}
-	s.mgr, err = session.NewManager(cfg)
+	s.mgr, err = newTestManager(cfg)
 	require.NoError(t, err)
 	raw, err := os.ReadFile(disadvantageSitePath)
 	require.NoError(t, err)
@@ -122,7 +122,7 @@ func newDisSceneConfigured(t *testing.T, driver session.TurnDriver, hook func(*s
 	}
 	compiled, err := dungeonspec.Load([]byte(text))
 	require.NoError(t, err, "the site loads")
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: s.run, DungeonKey: "disadvantage-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
 	})
 	require.NoError(t, err)

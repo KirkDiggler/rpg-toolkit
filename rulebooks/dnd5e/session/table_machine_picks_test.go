@@ -131,7 +131,7 @@ func machinedScene(t *testing.T, pairs []string) *tableScene {
 	s.manager()
 	compiled, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(tableSiteText(t, pairs...)), SendersFor: session.SendersFor})
 	require.NoError(t, err, "the site loads with the table's senders")
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: people,
 	})
 	require.NoError(t, err)

@@ -87,7 +87,7 @@ func newUsedUpSceneWith(
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: s.run, DungeonKey: "used-up-site", Dungeon: &s.compiled, Party: party,
 	})
 	require.NoError(t, err)
@@ -97,7 +97,7 @@ func newUsedUpSceneWith(
 
 func (s *usedUpScene) manager(driver session.TurnDriver) {
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: driver, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
@@ -111,7 +111,7 @@ func (s *usedUpScene) secondRun(party ...string) {
 	_, err := s.mgr.End(context.Background(), &session.EndInput{Session: s.run, Ending: session.EndingWithdrawn})
 	require.NoError(s.t, err)
 	s.run = "sess2"
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: s.run, DungeonKey: "used-up-site", Dungeon: &s.compiled, Party: party,
 	})
 	require.NoError(s.t, err)

@@ -40,7 +40,7 @@ func TestHolderClockSuite(t *testing.T) { suite.Run(t, new(HolderClockSuite)) }
 
 func (s *HolderClockSuite) SetupTest() {
 	s.characters, s.sessions, s.encounters = newFakeCharacters(armedFighter("alice"), armedFighter("bob")), newFakeSessions(), newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,

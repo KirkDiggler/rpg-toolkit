@@ -45,9 +45,9 @@ func (s *LaunchSuite) TestBehaviorRecordLiveMatchesCatchupAfterReload() {
 	cfg := &session.Config{Record: probe, Acts: session.Told(s.stream), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: die, TurnDriver: session.Driver(),
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters}
-	s.mgr, err = session.NewManager(cfg)
+	s.mgr, err = newTestManager(cfg)
 	s.Require().NoError(err)
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{Session: "run", DungeonKey: compiled.Key, Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{Session: "run", DungeonKey: compiled.Key, Dungeon: &compiled, Party: []string{"alice"}})
 	s.Require().NoError(err)
 	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "run")
 	initial, err := s.mgr.Record(context.Background(), &session.RecordReadInput{Session: "run"})
@@ -74,7 +74,7 @@ func (s *LaunchSuite) TestBehaviorRecordLiveMatchesCatchupAfterReload() {
 	s.NotEmpty(recordOf(live, encounter.BeatBehaviorWork))
 	// A new manager sees only persisted state. Record reads don't choose or
 	// manufacture symbol/decision records to reconstruct a trace.
-	s.mgr, err = session.NewManager(cfg)
+	s.mgr, err = newTestManager(cfg)
 	s.Require().NoError(err)
 	var read []session.RecordEvent
 	after := cursor

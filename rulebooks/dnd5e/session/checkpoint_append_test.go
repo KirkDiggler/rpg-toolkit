@@ -161,7 +161,7 @@ func (s *AppendedRecordSuite) SetupTest() {
 
 func (s *AppendedRecordSuite) managerOver(encounters session.EncounterRepository) *session.Manager {
 	sessions := storeSessions{store: s.store.fencedStore}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.store.seats,
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: sessions, Encounters: encounters, Characters: s.store.chars,
@@ -173,7 +173,7 @@ func (s *AppendedRecordSuite) managerOver(encounters session.EncounterRepository
 func (s *AppendedRecordSuite) launched() *session.Manager {
 	mgr := s.managerOver(s.store)
 	onStatusesBeforeLaunch(s.store.chars)
-	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
 	requireReadOnStatuses(s.T(), mgr, s.store.chars, "sess")
 	return mgr
@@ -320,7 +320,7 @@ func (s *AppendedRecordSuite) TestAHostWithoutTheCapabilityGetsTheWholeWorld() {
 	s.store.onSave = func(in *session.SaveFencedInput) { saved = append(saved, in) }
 	mgr := s.managerOver(fencedOnly{store: s.store})
 	onStatusesBeforeLaunch(s.store.chars)
-	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
 	requireReadOnStatuses(s.T(), mgr, s.store.chars, "sess")
 	s.move(mgr, spatial.Position{X: 2, Y: 1})

@@ -40,7 +40,7 @@ func TestACheckAnswerSpendingASheetlessMonstersDieDropsTheReachAndLogsIt(t *test
 		"alice": strikeFixtureFighter("alice"), "bob": strikeFixtureFighter("bob"),
 	}}
 	dice := &scriptedDice{rolls: []int{10, 12, 4}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(&stabilizationStream{}), Seats: newFakeSeats(),
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(&stabilizationStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: dice, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters, Characters: characters,
 		Logger: slog.New(slog.NewJSONHandler(&logged, nil)),

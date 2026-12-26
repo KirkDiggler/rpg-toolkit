@@ -49,7 +49,7 @@ func launchOverScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	us.chars = newFakeCharacters(sheets...)
 	s := &statusScene{usedUpScene: us, acts: &actCapture{}, d20: &queueDice{}}
 	var err error
-	us.mgr, err = session.NewManager(&session.Config{
+	us.mgr, err = newTestManager(&session.Config{
 		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: us.dice,
 		TurnDriver: session.Pass{}, Sessions: us.sess, Encounters: us.encs, Characters: us.chars,
@@ -63,7 +63,7 @@ func launchOverScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = us.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(us.mgr, context.Background(), &session.LaunchInput{
 		Session: us.run, DungeonKey: "starts-over-site", Dungeon: &us.compiled, Party: party,
 	})
 	require.NoError(t, err)

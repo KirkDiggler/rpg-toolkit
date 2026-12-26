@@ -129,7 +129,7 @@ func TestAShortRestPastASheetlessReachedMonsterDropsTheReachAndLogsIt(t *testing
 	var logged bytes.Buffer
 	chars := newFakeCharacters(fighter("alice", 40))
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: newFakeEncounters(), Characters: chars,
 		Logger: slog.New(slog.NewJSONHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug})),
@@ -168,7 +168,7 @@ func TestAShortRestPastASheetlessReachedMonsterDropsTheReachAndLogsIt(t *testing
 func TestADeathsBoundaryPastASheetlessReachedMonsterDropsTheReachAndLogsIt(t *testing.T) {
 	var logged bytes.Buffer
 	f := newDeathSaveFixture(t, 9)
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(f.stream),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(f.stream),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		Dice: literalDeathSaveDice{face: 9, calls: &f.rolls}, TurnDriver: session.Pass{},
 		PresentationIDs: testPresentationIDs{value: f.token, calls: &f.ids},

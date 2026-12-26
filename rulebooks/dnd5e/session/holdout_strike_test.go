@@ -91,7 +91,7 @@ func (s *HoldOutSessionSuite) launchTheChiefAtTheDoor(opts campOptions, holder, 
 	chief.At = authoredOf(far)
 	in.Dungeon.Monsters = append(in.Dungeon.Monsters, chief)
 
-	out, err := s.mgr.Launch(context.Background(), in)
+	out, err := hostLaunch(s.mgr, context.Background(), in)
 	s.Require().NoError(err)
 	var formed *session.Formed
 	for _, f := range out.Formed {

@@ -108,7 +108,7 @@ func residentManager(
 	for _, f := range tune {
 		f(cfg)
 	}
-	mgr, err := session.NewManager(cfg)
+	mgr, err := newTestManager(cfg)
 	require.NoError(t, err)
 	return mgr
 }
@@ -170,7 +170,7 @@ const plainKeepCamp encounter.FactionID = "keep"
 func launchPlainKeep(t *testing.T, mgr *session.Manager) {
 	t.Helper()
 	compiled := plainKeep(t)
-	_, err := mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err := hostLaunch(mgr, context.Background(), &session.LaunchInput{
 		Session: testSession, Dungeon: &compiled, Party: []string{"alice", "bob"},
 	})
 	require.NoError(t, err)

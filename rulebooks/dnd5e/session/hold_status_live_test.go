@@ -29,7 +29,7 @@ func TestHoldStatusLiveSuite(t *testing.T) { suite.Run(t, new(HoldStatusLiveSuit
 
 func (s *HoldStatusLiveSuite) SetupTest() {
 	s.characters, s.sessions = newFakeCharacters(armedFighter("alice")), newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{},
 		Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: newFakeEncounters(), Characters: s.characters,

@@ -27,13 +27,13 @@ import (
 func liveLaunch(t *testing.T, compiled *dungeonspec.Compiled) error {
 	t.Helper()
 	sheets := []*character.Data{talkingFighter("alice"), talkingFighter("bob")}
-	mgr, err := session.NewManager(&session.Config{
+	mgr, err := newTestManager(&session.Config{
 		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &tableDice{},
 		TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: newFakeCharacters(sheets...),
 	})
 	require.NoError(t, err)
-	_, err = mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "table-games-site", Dungeon: compiled, Party: []string{"alice", "bob"},
 	})
 	return err

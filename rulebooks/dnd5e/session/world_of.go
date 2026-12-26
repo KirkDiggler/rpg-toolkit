@@ -40,8 +40,7 @@ type WorldOfOutput struct {
 //
 // The lookup is the session's: the seat names the run ([Manager.Seat]), the
 // run names its world ([SessionData.World]), and the world's list is asked
-// of the host's [WorldStatusRepository] (or the interim [RunWorldStatuses])
-// once, as a verb asks it. The list crosses as the author's words: no game
+// of the host's [WorldStatusRepository] once, as a verb asks it. The list crosses as the author's words: no game
 // crosses this seam (S2). The host joins it to the rulebook's in the root
 // and sets it on the sheet, always, an empty list included:
 //

@@ -72,7 +72,7 @@ func (s *ClosedRunSuite) TestThePartyLaunchesAgainAfterTheRunClosed() {
 	two := clericHallScene()
 	two.Session = "two"
 
-	_, err := s.mgr.Launch(context.Background(), sceneInput(two))
+	_, err := hostLaunch(s.mgr, context.Background(), sceneInput(two))
 
 	s.Require().NoError(err, "the party is launched again")
 	s.False(s.holds("alice", refs.Conditions.Guided()))

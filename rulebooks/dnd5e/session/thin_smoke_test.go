@@ -67,7 +67,7 @@ func (s *ThinSmokeSuite) wire(dice session.Roller, world scene, cast ...*charact
 	s.sessions = newFakeSessions()
 	s.characters = newFakeCharacters(cast...)
 	stockAuthoredPlayers(world, s.characters)
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: dice, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,

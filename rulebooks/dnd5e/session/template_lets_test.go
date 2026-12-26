@@ -68,12 +68,12 @@ func newLieutenantScene(t *testing.T, compiled dungeonspec.Compiled) (*lieutenan
 	s := &lieutenantScene{t: t, sessions: newFakeSessions(), enc: newFakeEncounters()}
 	var err error
 	characters := newFakeCharacters(fighter)
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
 		TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: s.enc, Characters: characters,
 	})
 	require.NoError(t, err)
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
 	return s, err
 }
 

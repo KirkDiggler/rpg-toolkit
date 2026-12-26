@@ -117,7 +117,7 @@ func driverScene(t *testing.T, source session.TurnDriverSource) (*session.Manage
 
 	characters := newFakeCharacters(armedFighter("fighter-a"), armedFighter("fighter-b"))
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDrivers: source,
 		Sessions: sessions, Encounters: newFakeEncounters(),
 		Characters: characters,
@@ -297,7 +297,7 @@ func TestExactlyOneTurnDriverIsWired(t *testing.T) {
 	}
 
 	t.Run("neither", func(t *testing.T) {
-		mgr, err := session.NewManager(base())
+		mgr, err := newTestManager(base())
 		require.ErrorIs(t, err, session.ErrIncompleteConfig)
 		require.Contains(t, err.Error(), "TurnDriver or TurnDrivers",
 			"the refusal names both doors, because either one satisfies it")
@@ -309,7 +309,7 @@ func TestExactlyOneTurnDriverIsWired(t *testing.T) {
 		cfg.TurnDriver = session.Pass{}
 		cfg.TurnDrivers = newPerSessionDrivers()
 
-		mgr, err := session.NewManager(cfg)
+		mgr, err := newTestManager(cfg)
 		require.ErrorIs(t, err, session.ErrAmbiguousConfig)
 		require.NotErrorIs(t, err, session.ErrIncompleteConfig,
 			"two answers is not a missing one, and the fix is to delete a line rather than add one")
@@ -321,7 +321,7 @@ func TestExactlyOneTurnDriverIsWired(t *testing.T) {
 		cfg := base()
 		cfg.TurnDriver = session.Pass{}
 
-		mgr, err := session.NewManager(cfg)
+		mgr, err := newTestManager(cfg)
 		require.NoError(t, err)
 		require.NotNil(t, mgr)
 	})
@@ -330,7 +330,7 @@ func TestExactlyOneTurnDriverIsWired(t *testing.T) {
 		cfg := base()
 		cfg.TurnDrivers = newPerSessionDrivers()
 
-		mgr, err := session.NewManager(cfg)
+		mgr, err := newTestManager(cfg)
 		require.NoError(t, err)
 		require.NotNil(t, mgr)
 	})

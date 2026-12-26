@@ -36,7 +36,7 @@ func (s *StatusOfferWindowSuite) SetupTest() {
 // statusesLive is a manager over the borrowed repositories with statuses
 // live, the one switch every test here turns on.
 func (s *StatusOfferWindowSuite) statusesLive(driver session.TurnDriver) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 		TurnDriver: driver, Sessions: s.rw.sessions, Encounters: s.rw.encounters, Characters: s.rw.characters,
 	})

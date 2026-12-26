@@ -166,7 +166,7 @@ func (s *CheckpointFenceSuite) managerWith(
 	if runner != nil {
 		cfg.Continuations = runner
 	}
-	mgr, err := session.NewManager(cfg)
+	mgr, err := newTestManager(cfg)
 	s.Require().NoError(err)
 	return mgr
 }
@@ -185,7 +185,7 @@ func (s *CheckpointFenceSuite) moveAlice(mgr *session.Manager, to spatial.Positi
 func (s *CheckpointFenceSuite) TestTheSecondWriterAtOneVersionFailsClosed() {
 	loserActs, winnerActs := &fakeStream{}, &fakeStream{}
 	loser, winner := s.manager(loserActs, nil), s.manager(winnerActs, nil)
-	_, err := winner.Launch(context.Background(), sceneInput(authoredWorld()))
+	_, err := hostLaunch(winner, context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
 	winnerActs.published = nil
 	s.Require().Equal(uint64(1), s.store.versions[testSession], "launch landed the first checkpoint")
@@ -229,11 +229,11 @@ func (s *CheckpointFenceSuite) TestARacingLaunchWritesNoSessionRecord() {
 	loser, winner := s.manager(loserActs, nil), s.manager(winnerActs, nil)
 	s.store.onGetSession = func() {
 		// The loser has found no session; the winner launches the same run.
-		_, err := winner.Launch(context.Background(), sceneInput(authoredWorld()))
+		_, err := hostLaunch(winner, context.Background(), sceneInput(authoredWorld()))
 		s.Require().NoError(err)
 	}
 
-	_, err := loser.Launch(context.Background(), sceneInput(authoredWorld()))
+	_, err := hostLaunch(loser, context.Background(), sceneInput(authoredWorld()))
 
 	s.Require().ErrorIs(err, session.ErrStaleCheckpoint)
 	var saveErr *session.SaveError
@@ -253,7 +253,7 @@ func (s *CheckpointFenceSuite) TestARacingLaunchWritesNoSessionRecord() {
 // appends no beat, so NextSeq stands still while the version moves.
 func (s *CheckpointFenceSuite) TestABeatlessVerbStillAdvancesTheVersion() {
 	mgr := s.manager(&fakeStream{}, nil)
-	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
 	seqBefore := storedNextSeq(s.store.byID[testSession])
 	versionBefore := s.store.versions[testSession]
@@ -320,10 +320,10 @@ func (s *CheckpointFenceSuite) TestAStaleContinuationPersistsNothing() {
 // repository, never an empty world.
 func (s *CheckpointFenceSuite) TestAFencedReadKeepsTheContract() {
 	mgr := s.manager(&fakeStream{}, nil)
-	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
 	sessions := storeSessions{store: s.store}
-	mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.store.seats,
+	mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: sessions, Encounters: emptyReadStore{s.store}, Characters: s.store.chars,
@@ -354,14 +354,14 @@ func (n noAdvanceStore) SaveFenced(_ context.Context, in *session.SaveFencedInpu
 
 func (s *CheckpointFenceSuite) TestASaveThatDoesNotAdvanceTheVersionIsABrokenRepository() {
 	sessions := storeSessions{store: s.store}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.store.seats,
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: sessions, Encounters: noAdvanceStore{s.store}, Characters: s.store.chars,
 	})
 	s.Require().NoError(err)
 
-	_, err = mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	_, err = hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 
 	s.ErrorIs(err, session.ErrBadRepository)
 	s.False(errors.Is(err, session.ErrStaleCheckpoint), "a broken repository is not a stale writer")
@@ -376,13 +376,13 @@ func (s *CheckpointFenceSuite) fight(rolls ...int) *session.Manager {
 	// member moves up by the same 1, so the order is what it was with 0s).
 	roller := &sequenceDice{rolls: append([]int{1, 1}, rolls...)}
 	liveSessions := storeSessions{store: s.store}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.store.seats,
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: roller, TurnDriver: session.Pass{},
 		Sessions: liveSessions, Encounters: s.store, Characters: s.store.chars,
 	})
 	s.Require().NoError(err)
-	launched, err := mgr.Launch(context.Background(), sceneInput(scene{
+	launched, err := hostLaunch(mgr, context.Background(), sceneInput(scene{
 		Field:    encounter.FieldInput{Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 8, 8)}},
 		Party:    []sceneSeat{seatAt("alice", 1, 1)},
 		Monsters: []dungeonspec.MonsterPlacement{monsterAt("skeleton", refs.Monsters.Skeleton().String(), 2, 1)},
@@ -472,7 +472,7 @@ func (s *CheckpointFenceSuite) TestAFencedFightMoveLandsWhatAPlainOneDoes() {
 // would be caught: the save names 7 and lands at 8.
 func (s *CheckpointFenceSuite) TestTheSaveIsFencedOnTheVersionTheVerbLoaded() {
 	mgr := s.manager(&fakeStream{}, nil)
-	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
 	s.store.versions[testSession] = 7
 	s.store.expected = nil
@@ -490,7 +490,7 @@ func (s *CheckpointFenceSuite) TestTheSaveIsFencedOnTheVersionTheVerbLoaded() {
 func (s *CheckpointFenceSuite) TestASeatedLevelRidesTheFence() {
 	s.store.chars.byID["alice"] = advancingFighter("alice")
 	mgr := s.manager(&fakeStream{}, nil)
-	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
 	level := func() (*session.LevelUpOutput, error) {
 		return mgr.LevelUp(context.Background(), &session.LevelUpInput{
@@ -519,7 +519,7 @@ func (s *CheckpointFenceSuite) pair() *session.Manager {
 	mgr := s.manager(&fakeStream{}, nil)
 	sc := authoredWorld()
 	sc.Party = append(sc.Party, seatAt("bob", 2, 2))
-	_, err := mgr.Launch(context.Background(), sceneInput(sc))
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(sc))
 	s.Require().NoError(err)
 	s.Require().Equal("sess", s.seatOf("alice"))
 	s.Require().Equal("sess", s.seatOf("bob"))
@@ -609,7 +609,7 @@ func (l *heldLocker) held(character string) bool {
 func (s *CheckpointFenceSuite) TestTheClearedSeatsGuardIsHeldAcrossTheSave() {
 	locker := &heldLocker{characters: map[string]bool{}}
 	sessions := storeSessions{store: s.store}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.store.seats,
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(), Locker: locker,
 		Sessions: sessions, Encounters: s.store, Characters: s.store.chars,
@@ -617,7 +617,7 @@ func (s *CheckpointFenceSuite) TestTheClearedSeatsGuardIsHeldAcrossTheSave() {
 	s.Require().NoError(err)
 	sc := authoredWorld()
 	sc.Party = append(sc.Party, seatAt("bob", 2, 2))
-	_, err = mgr.Launch(context.Background(), sceneInput(sc))
+	_, err = hostLaunch(mgr, context.Background(), sceneInput(sc))
 	s.Require().NoError(err)
 
 	heldAtSave := false

@@ -360,7 +360,7 @@ func TestCoffeeRoundsSaveAndReloadBetweenCupAndEnding(t *testing.T) {
 	s.wait("alice")
 	assertNamedDrunkCount(t, s, "alice", 4)
 	// Discard the manager (and its caches) and play from the same saved stores.
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})

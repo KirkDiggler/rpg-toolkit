@@ -44,7 +44,7 @@ func launchGivenScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	}
 	s.chars = newFakeCharacters(sheets...)
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
+	s.mgr, err = newTestManager(&session.Config{
 		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
@@ -58,7 +58,7 @@ func launchGivenScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: s.run, DungeonKey: "given-site", Dungeon: &s.compiled, Party: party,
 	})
 	require.NoError(t, err)

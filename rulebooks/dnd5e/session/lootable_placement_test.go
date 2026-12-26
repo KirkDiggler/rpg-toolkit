@@ -28,13 +28,13 @@ func launchLootableSite(t *testing.T) (*session.Manager, *session.AtlasOfInput) 
 	require.NoError(t, err)
 	characters := newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions,
 		Encounters: newFakeEncounters(), Characters: characters,
 	})
 	require.NoError(t, err)
-	_, err = mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: lootableSite, Dungeon: &dungeon, Party: []string{"alice"},
 	})
 	require.NoError(t, err)

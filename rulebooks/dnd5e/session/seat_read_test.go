@@ -45,7 +45,7 @@ func (s *SeatReadSuite) build(seats session.SeatRepository) *session.Manager {
 	characters := testCharacters()
 	s.characters = characters
 	s.sessions = sessions
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: seats, CharacterConfig: newFakeCharacterConfig(), Locker: &observingLocker{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: seats, CharacterConfig: newFakeCharacterConfig(), Locker: &observingLocker{},
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: encounters, Characters: s.characters,
 	})

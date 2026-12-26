@@ -72,7 +72,7 @@ func newSightHallWith(t *testing.T, guardCol int, extra ...dungeonspec.MonsterPl
 		sheets[id] = sheet
 	}
 	chars := &strikeCharacters{byID: sheets}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(&stabilizationStream{}), Seats: newFakeSeats(),
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(&stabilizationStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: flatDice{face: 3}, TurnDriver: Pass{},
 		Sessions: sessions, Encounters: encounters, Characters: chars,
@@ -114,7 +114,7 @@ func newSightHallWith(t *testing.T, guardCol int, extra ...dungeonspec.MonsterPl
 		}},
 	}
 	compiled.Monsters = append(compiled.Monsters, extra...)
-	_, err = mgr.Launch(context.Background(), &LaunchInput{
+	_, err = hostLaunch(mgr, context.Background(), &LaunchInput{
 		Session: "sess", Dungeon: compiled, Party: []string{"alice", "bob", "carol"},
 	})
 	require.NoError(t, err)

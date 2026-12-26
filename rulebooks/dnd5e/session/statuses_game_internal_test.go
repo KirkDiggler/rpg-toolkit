@@ -73,7 +73,7 @@ func (s *StatusesGameSuite) manager() *Manager {
 
 // managerLive is [StatusesGameSuite.manager] with statuses live or not.
 func (s *StatusesGameSuite) managerLive(live bool) *Manager {
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(),
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
 		Sessions: s.sessions, Encounters: s.encs,
@@ -135,21 +135,21 @@ func (s *StatusesGameSuite) saved() *SessionData {
 	return data
 }
 
-// world is the run's world list as the interim one keeps it: the run is its
-// own world when it is launched with none ([LaunchInput.World]).
-func (s *StatusesGameSuite) world(run string) map[string]json.RawMessage {
-	list, err := RunWorldStatuses(s.sessions).GetWorldStatuses(s.ctx, run)
+// world is the world's list as the test host keeps it (hostLaunch names
+// the session's id as the world).
+func (s *StatusesGameSuite) world(world string) map[string]json.RawMessage {
+	list, err := worldsOf(s.mgr).GetWorldStatuses(s.ctx, world)
 	s.Require().NoError(err)
 	return list
 }
 
-// TestLaunchGathersTheSitesStatusesIntoTheWorld: there are no site statuses
+// TestLaunchSavesOnlyTheWorldsID: there are no site statuses
 // (rpg-project#1932). Every testdata site that gives a status passes the
 // world's check ([status.CheckAuthored]) and the game over it checks clean;
-// a launch saves no statuses on the session, only its world's id (its own,
-// when none is passed), and gathers every status the site writes into that
-// world's list.
-func (s *StatusesGameSuite) TestLaunchGathersTheSitesStatusesIntoTheWorld() {
+// a launch saves no statuses on the session, only the world's id the host
+// named, and its game reads the site's statuses off the world's list the
+// host wrote them into.
+func (s *StatusesGameSuite) TestLaunchSavesOnlyTheWorldsID() {
 	paths, err := filepath.Glob("testdata/*.yaml")
 	s.Require().NoError(err)
 	sites := 0
@@ -176,21 +176,21 @@ func (s *StatusesGameSuite) TestLaunchGathersTheSitesStatusesIntoTheWorld() {
 	}
 	s.GreaterOrEqual(sites, 6, "the testdata sites that give statuses are read")
 
-	// And through Launch itself: the world's id is saved, the list gathered.
+	// And through Launch itself: the world's id is saved, nothing else.
 	launchScene(s.T(), s.mgr, s.kitchen(map[string]string{"prayed": statusesGamePrayed}))
-	s.Empty(s.saved().Statuses, "a session saves no statuses")
-	s.Equal("sess", s.saved().World, "a run launched with no world is its own")
+	s.Equal("sess", s.saved().World, "the world the host named is saved")
 	s.Contains(s.world("sess"), "prayed")
 	game, err := s.mgr.statusesGame(s.ctx, s.saved())
 	s.Require().NoError(err)
 	s.True(game.Has("prayed"))
 }
 
-// TestARunningGameKeepsItsStatusesAfterTheSiteChanges: a run launched before
-// the author edited `prayed` keeps the `prayed` it started with, through a
-// verb, in its own world's list; a run launched after takes the edit
-// (law 19).
-func (s *StatusesGameSuite) TestARunningGameKeepsItsStatusesAfterTheSiteChanges() {
+// TestAnEditToTheWorldsEntryReachesEveryRunningGame replaces the stand-in's
+// per-run snapshot (a run kept the `prayed` it launched with): the world's
+// list is live, like the rulebook. Two runs play in one world; a verb never
+// writes the list; the author edits the world's `prayed`, and both running
+// games give the edit.
+func (s *StatusesGameSuite) TestAnEditToTheWorldsEntryReachesEveryRunningGame() {
 	launchScene(s.T(), s.mgr, s.kitchen(map[string]string{"prayed": statusesGamePrayed}))
 	before := append(json.RawMessage(nil), s.world("sess")["prayed"]...)
 
@@ -198,24 +198,27 @@ func (s *StatusesGameSuite) TestARunningGameKeepsItsStatusesAfterTheSiteChanges(
 	s.Require().NoError(err)
 	s.JSONEq(string(before), string(s.world("sess")["prayed"]), "a verb never writes the world's list")
 
-	edited := strings.Replace(statusesGamePrayed, `"name":"Prayed"`, `"name":"Prayed twice"`, 1)
-	later := s.kitchen(map[string]string{"prayed": edited})
+	second := s.kitchen(map[string]string{"prayed": statusesGamePrayed})
 	s.chars.byID["carol"] = strikeFixtureFighter("carol")
-	later.Party = []sceneSeat{seatAt("carol", 2, 0)}
-	_, err = s.mgr.Launch(s.ctx, &LaunchInput{Session: "sess-later", Dungeon: s.compiled(later), Party: []string{"carol"}})
+	second.Party = []sceneSeat{seatAt("carol", 2, 0)}
+	_, err = hostLaunch(s.mgr, s.ctx, &LaunchInput{Session: "sess-second", World: "sess", Dungeon: s.compiled(second), Party: []string{"carol"}})
 	s.Require().NoError(err)
 
 	game, err := s.mgr.statusesGame(s.ctx, s.saved())
 	s.Require().NoError(err)
 	given, err := game.Give(&status.GiveInput{ID: "prayed"})
 	s.Require().NoError(err)
-	s.Equal("Prayed", given.Status.Title, "the running game gives the prayer it started with")
+	s.Equal("Prayed", given.Status.Title, "control: before the edit, the world's words")
 
-	game, err = s.mgr.statusesGame(s.ctx, s.sessions.byID["sess-later"])
-	s.Require().NoError(err)
-	given, err = game.Give(&status.GiveInput{ID: "prayed"})
-	s.Require().NoError(err)
-	s.Equal("Prayed twice", given.Status.Title, "a run launched after the edit gives the edit")
+	edited := strings.Replace(statusesGamePrayed, `"name":"Prayed"`, `"name":"Prayed twice"`, 1)
+	worldsOf(s.mgr).put("sess", "prayed", json.RawMessage(edited))
+	for _, run := range []string{"sess", "sess-second"} {
+		game, err = s.mgr.statusesGame(s.ctx, s.sessions.byID[run])
+		s.Require().NoError(err)
+		given, err = game.Give(&status.GiveInput{ID: "prayed"})
+		s.Require().NoError(err)
+		s.Equal("Prayed twice", given.Status.Title, "%s gives the edit", run)
+	}
 }
 
 // TestARulebookFixReachesARunningGame: no rulebook status is saved with a
@@ -252,7 +255,7 @@ func (s *StatusesGameSuite) TestCheckContentAndLaunchRefuseAlike() {
 			s.Equal(id, r.StatusID)
 			s.Equal("statuses."+id, r.Path)
 
-			_, err = s.mgr.Launch(s.ctx, &LaunchInput{Session: "sess-" + id, Dungeon: dungeon, Party: []string{"alice", "bob"}})
+			_, err = hostLaunch(s.mgr, s.ctx, &LaunchInput{Session: "sess-" + id, Dungeon: dungeon, Party: []string{"alice", "bob"}})
 			s.Require().ErrorIs(err, ErrUnknownContent)
 			s.Contains(err.Error(), r.Message)
 			s.Contains(err.Error(), r.Path)
@@ -334,7 +337,7 @@ func (s *StatusesGameSuite) TestEveryResolutionEntryIsGivenTheGame() {
 	again := s.kitchen(nil)
 	again.Monsters = nil
 	again.Party = []sceneSeat{seatAt("carol", 2, 0)}
-	_, err = s.mgr.Launch(s.ctx, &LaunchInput{Session: "sess-again", Dungeon: s.compiled(again), Party: []string{"carol"}})
+	_, err = hostLaunch(s.mgr, s.ctx, &LaunchInput{Session: "sess-again", Dungeon: s.compiled(again), Party: []string{"carol"}})
 	byName("launch", err)
 }
 

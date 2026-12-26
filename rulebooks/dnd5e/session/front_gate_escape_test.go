@@ -97,7 +97,7 @@ func (s *FrontGateWalkSuite) launchRaw(raw []byte, party ...string) *session.Man
 	}
 	s.characters, s.sessions, s.encounters = newFakeCharacters(sheets...), newFakeSessions(), newFakeEncounters()
 	mgr := s.manager()
-	_, err = mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: party})
+	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: party})
 	s.Require().NoError(err, "the variant launches")
 	return mgr
 }

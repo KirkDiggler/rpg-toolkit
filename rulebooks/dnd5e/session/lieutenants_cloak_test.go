@@ -103,13 +103,13 @@ func newCloakSceneOn(t *testing.T, siteText, sessionID string, chars *fakeCharac
 		dice: &secondWindDice{}, seats: newFakeSeats(), member: "alice", id: sessionID}
 	s.repo = &failingSaves{fakeCharacters: s.chars}
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: s.seats,
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Driver(), Sessions: s.sess, Encounters: newFakeEncounters(), Characters: s.repo,
 	})
 	require.NoError(t, err)
 	compiled := compileCloakSite(t, siteText)
-	_, err = s.mgr.Launch(ctx, &session.LaunchInput{Session: sessionID, DungeonKey: "cloak-site", Dungeon: &compiled, Party: party})
+	_, err = hostLaunch(s.mgr, ctx, &session.LaunchInput{Session: sessionID, DungeonKey: "cloak-site", Dungeon: &compiled, Party: party})
 	require.NoError(t, err)
 	lookAgainLive(t, s.mgr, s.chars, s.sess, sessionID)
 	turn, err := s.mgr.Turn(ctx, &session.TurnInput{Session: sessionID, Member: "alice"})
@@ -345,12 +345,12 @@ func TestCheckContentJudgesEveryCustomItem(t *testing.T) {
 	compiled := compileCloakSite(t, cloakSite(t, "slot: cloak", "slot: cape"))
 	characters := newFakeCharacters(secondWindFighter(t, "alice", 10, 40))
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
 		TurnDriver: session.Driver(), Sessions: sessions, Encounters: newFakeEncounters(),
 		Characters: characters})
 	require.NoError(t, err)
-	_, err = mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", DungeonKey: "cloak-site", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", DungeonKey: "cloak-site", Dungeon: &compiled, Party: []string{"alice"}})
 	require.ErrorIs(t, err, session.ErrUnknownContent)
 	require.Contains(t, err.Error(), "lieutenants-cloak")
 	require.Contains(t, err.Error(), "customItems.lieutenants-cloak")
@@ -363,12 +363,12 @@ func TestALaunchedCreatureCarriesItsEquipment(t *testing.T) {
 	compiled := compileCloakSite(t, cloakSite(t))
 	characters := newFakeCharacters(secondWindFighter(t, "alice", 10, 40))
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
 		TurnDriver: session.Driver(), Sessions: sessions, Encounters: newFakeEncounters(),
 		Characters: characters})
 	require.NoError(t, err)
-	_, err = mgr.Launch(ctx, &session.LaunchInput{Session: "sess", DungeonKey: "cloak-site", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(mgr, ctx, &session.LaunchInput{Session: "sess", DungeonKey: "cloak-site", Dungeon: &compiled, Party: []string{"alice"}})
 	require.NoError(t, err)
 	lookAgainLive(t, mgr, characters, sessions, "sess")
 

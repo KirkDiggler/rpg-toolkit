@@ -19,10 +19,9 @@ import (
 )
 
 // world_statuses_live_test.go: a thing's own status is the WORLD'S
-// (rpg-project#1932). The run is launched in a world (the session's own id,
-// as a host without world ids passes it) over the toolkit's interim list,
-// [session.RunWorldStatuses], which gathers the blocks of the things in
-// play. On the statuses path a thing's status is given under its world id
+// (rpg-project#1932). The run is launched in a world the test host names
+// (the session's own id), whose list the host keeps and writes the site's
+// statuses into before the launch (hostLaunch). On the statuses path a thing's status is given under its world id
 // and read from the world's list, so it outlives the thing: a potion drunk,
 // a cloak worn and handed away, a goblin holding a status it never carried.
 // Two carried-in things of one name with different rules cannot share a
@@ -47,8 +46,8 @@ const takeCloakLine = `      - id: take-cloak
 `
 
 // launchWorldScene is [launchStatusScene] live, in the world "sess", over
-// the interim world list kept in the scene's session store, every sheet on
-// statuses.
+// the test host's list (hostLaunch writes the site's statuses into it), every
+// sheet on statuses.
 func launchWorldScene(t *testing.T, changes []string, sheets ...*character.Data) *statusScene {
 	t.Helper()
 	s := &statusScene{
@@ -57,9 +56,8 @@ func launchWorldScene(t *testing.T, changes []string, sheets ...*character.Data)
 	}
 	s.chars = newFakeCharacters(sheets...)
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
-		WorldStatuses: session.RunWorldStatuses(s.sess),
-		Record:        session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: s.seats,
+	s.mgr, err = newTestManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
@@ -69,7 +67,7 @@ func launchWorldScene(t *testing.T, changes []string, sheets ...*character.Data)
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: s.run, DungeonKey: "status-site", Dungeon: &s.compiled, Party: party, World: s.run,
 	})
 	require.NoError(t, err)
@@ -128,33 +126,30 @@ func (s *statusScene) dropFromWorld(id string) { s.editWorld(id, nil) }
 func (s *statusScene) editWorld(id string, words json.RawMessage) {
 	s.t.Helper()
 	ctx := context.Background()
-	list, err := session.RunWorldStatuses(s.sess).GetWorldStatuses(ctx, s.run)
+	worlds := worldsOf(s.mgr)
+	list, err := worlds.GetWorldStatuses(ctx, s.run)
 	require.NoError(s.t, err)
 	require.Contains(s.t, list, id, "precondition: the world's list has it")
-	kept, err := s.sess.GetSession(ctx, "world-statuses/"+s.run)
-	require.NoError(s.t, err)
 	if words == nil {
-		delete(kept.Statuses, id)
+		worlds.remove(s.run, id)
 	} else {
-		kept.Statuses[id] = words
+		worlds.put(s.run, id, words)
 	}
-	require.NoError(s.t, s.sess.SaveSession(ctx, kept))
 }
 
-// TestTheSitesThingsAreGatheredIntoTheWorld: at Launch the interim list
-// holds every status the site writes (its lines' and its things'), each
-// under its own id, one entry for one name; the session saves only the
-// world's id.
+// TestTheSitesThingsAreGatheredIntoTheWorld: the host's list holds every
+// status the site writes (its lines' and its things'), each under its own
+// id, one entry for one name, as the host wrote them before the launch; the
+// session saves only the world's id.
 func TestTheSitesThingsAreGatheredIntoTheWorld(t *testing.T) {
 	s := launchWorldScene(t, nil, fighter("alice", 40))
 
-	list, err := session.RunWorldStatuses(s.sess).GetWorldStatuses(context.Background(), s.run)
+	list, err := worldsOf(s.mgr).GetWorldStatuses(context.Background(), s.run)
 	require.NoError(t, err)
 	require.Contains(t, list, worldBulls, "the line, the tonic, the quick tonic and the cloak give one status")
 	saved, err := s.sess.GetSession(context.Background(), s.run)
 	require.NoError(t, err)
 	require.Equal(t, s.run, saved.World, "the world id is saved on the session")
-	require.Empty(t, saved.Statuses, "a session saves no statuses")
 }
 
 // TestADrunkPotionsStatusIsTheWorldsAndOutlivesIt: alice drinks the tonic
@@ -232,20 +227,20 @@ func TestAGoblinHoldingAThingsStatusLoads(t *testing.T) {
 // list is as it was.
 func TestASiteWritingAWorldsStatusOtherwiseIsRefusedAtLaunch(t *testing.T) {
 	s := launchWorldScene(t, nil, fighter("alice", 40))
-	before, err := session.RunWorldStatuses(s.sess).GetWorldStatuses(context.Background(), s.run)
+	before, err := worldsOf(s.mgr).GetWorldStatuses(context.Background(), s.run)
 	require.NoError(t, err)
 	require.Contains(t, before, worldBulls, "positive first: alice's world lists Bull's strength")
 
 	other := worldSite(t, []string{"when: { ability: strength }", "when: { ability: dexterity }"})
 	require.NoError(t, s.chars.SaveCharacter(context.Background(), fighter("bob", 40)))
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: "sess-other", DungeonKey: "status-site", Dungeon: &other, Party: []string{"bob"}, World: s.run,
 	})
 
 	require.ErrorIs(t, err, session.ErrUnknownContent)
 	require.ErrorContains(t, err, `status "bulls-strength" at statuses.bulls-strength: `+
 		`status "bulls-strength" is written otherwise on the world's list`, "naming where the site writes it")
-	after, err := session.RunWorldStatuses(s.sess).GetWorldStatuses(context.Background(), s.run)
+	after, err := worldsOf(s.mgr).GetWorldStatuses(context.Background(), s.run)
 	require.NoError(t, err)
 	require.Equal(t, before, after, "the world's list is as it was")
 	s.givenBy("alice", "give-tonic")

@@ -69,7 +69,7 @@ func hostStatusScene(t *testing.T, live bool, driver session.TurnDriver, changes
 	}
 	s.chars = newFakeCharacters(sheets...)
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
+	s.mgr, err = newTestManager(&session.Config{
 		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: driver, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
@@ -88,7 +88,7 @@ func hostStatusScene(t *testing.T, live bool, driver session.TurnDriver, changes
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: s.run, DungeonKey: "status-site", Dungeon: &s.compiled, Party: party,
 	})
 	require.NoError(t, err)
@@ -348,7 +348,7 @@ func TestATonicIsCarriedToASiteThatDeclaresNoStatusAndWorksThere(t *testing.T) {
 	_, err = s.mgr.End(ctx, &session.EndInput{Session: s.run, Ending: session.EndingWithdrawn})
 	require.NoError(t, err)
 	s.run = "sess2"
-	_, err = s.mgr.Launch(ctx, &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, ctx, &session.LaunchInput{
 		Session: s.run, DungeonKey: "carried-site", Dungeon: &second, Party: []string{"alice", "bob"}, World: "sess",
 	})
 	require.NoError(t, err)
@@ -380,7 +380,7 @@ func TestATonicCarriedIntoAWorldWithoutItsStatusHasNothingToGive(t *testing.T) {
 	_, err = s.mgr.End(ctx, &session.EndInput{Session: s.run, Ending: session.EndingWithdrawn})
 	require.NoError(t, err)
 	s.run = "sess2"
-	_, err = s.mgr.Launch(ctx, &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, ctx, &session.LaunchInput{
 		Session: s.run, DungeonKey: "carried-site", Dungeon: &second, Party: []string{"alice", "bob"},
 	})
 	require.NoError(t, err, "carrying it is no refusal")
@@ -482,7 +482,7 @@ func TestASiteWhoseThingNamesAStatusTheCompilerRefusesDoesNotLoad(t *testing.T) 
 	compiled, err := dungeonspec.Load([]byte(text))
 	require.NoError(t, err, "the file reads; the refusal is the rules'")
 	s := newStatusScene(t, session.Pass{}, nil, fighter("alice", 40))
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: "refused", DungeonKey: "status-site", Dungeon: &compiled, Party: []string{"alice"},
 	})
 

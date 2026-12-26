@@ -117,7 +117,7 @@ func (s *SessionLockSuite) SetupTest() {
 	s.stream = &guardedStream{probe: probe}
 	characters := testCharacters()
 	sessions := guardedSessions{SessionRepository: s.store, probe: probe}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		Sessions:   sessions,
 		Encounters: guardedEncounters{EncounterRepository: newFakeEncounters(), probe: probe},
 		Characters: characters, Dice: testDice{},
@@ -129,7 +129,7 @@ func (s *SessionLockSuite) SetupTest() {
 
 func (s *SessionLockSuite) TestCreationReadAndMoveHoldThroughDelivery() {
 	ctx := context.Background()
-	_, err := s.mgr.Launch(ctx, sceneInput(authoredWorld()))
+	_, err := hostLaunch(s.mgr, ctx, sceneInput(authoredWorld()))
 	s.Require().NoError(err)
 	s.Equal(1, s.locker.releases)
 	_, err = s.mgr.Status(ctx, &session.StatusInput{Session: "sess"})

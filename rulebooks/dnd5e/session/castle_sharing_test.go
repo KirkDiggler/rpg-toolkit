@@ -98,7 +98,7 @@ func launchTheRoad(source []byte, more ...*character.Data) (castleStores, error)
 		live: &actCapture{}, dice: &castleDice{d20s: []int{18}}, characters: newFakeCharacters(append([]*character.Data{alice, healingCleric()}, more...)...),
 		encounters: newFakeEncounters(), sessions: newFakeSessions(), seats: newFakeSeats(),
 	}
-	c.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(c.live), Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
+	c.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(c.live), Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: c.dice, TurnDriver: session.Driver(),
 		Sessions: c.sessions, Encounters: c.encounters, Characters: c.characters,
 	})
@@ -109,7 +109,7 @@ func launchTheRoad(source []byte, more ...*character.Data) (castleStores, error)
 	for _, sheet := range more {
 		party = append(party, sheet.ID)
 	}
-	if _, err := c.mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: party}); err != nil {
+	if _, err := hostLaunch(c.mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: party}); err != nil {
 		return castleStores{}, fmt.Errorf("launch: %w", err)
 	}
 	return castleStores{sessions: c.sessions.byID, encounters: c.encounters.byID, characters: c.characters.byID, seats: c.seats.byID}, nil
@@ -316,7 +316,7 @@ func TestCastleSharedKnowledgeIsPreviewedButNeverLaunched(t *testing.T) {
 	require.NoError(t, err, "previewed and saved like any dungeon")
 	require.NotEmpty(t, atlas.Cells)
 
-	_, err = c.mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(c.mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
 	require.ErrorIs(t, err, session.ErrSharingNotBuilt)
 	require.NotErrorIs(t, err, session.ErrInvalidWorld, "a precondition, not a broken world")
 	require.NotErrorIs(t, err, encounter.ErrSharedKnowledgeNotBuilt, "no inner sentinel crosses the boundary")

@@ -68,7 +68,7 @@ func newEffectSceneWith(
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: s.run, DungeonKey: "effect-site", Dungeon: &s.compiled, Party: party,
 	})
 	require.NoError(t, err)

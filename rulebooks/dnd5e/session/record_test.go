@@ -216,7 +216,7 @@ func (s *SpeakWorldSuite) TestBeatIsVerbatim() {
 func (s *ManagerTestSuite) TestNilRecordStreamRefused() {
 	characters := testCharacters()
 	sessions := newFakeSessions()
-	_, err := session.NewManager(&session.Config{Sessions: sessions, Encounters: newFakeEncounters(), Characters: characters,
+	_, err := newTestManager(&session.Config{Sessions: sessions, Encounters: newFakeEncounters(), Characters: characters,
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), Acts: session.Told(session.DiscardActs{}),
 		Dice: testDice{}, PresentationIDs: testPresentationIDs{}, TurnDriver: session.Pass{},
 	})

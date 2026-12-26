@@ -52,7 +52,7 @@ func (s *LaunchSuite) SetupTest() {
 	s.characters = newFakeCharacters(tired("alice"), tired("bob"), tired("carol"))
 	s.seats = newFakeSeats()
 	s.stream = &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
 	})
@@ -66,7 +66,7 @@ func (s *LaunchSuite) camp() *dungeonspec.Compiled {
 }
 
 func (s *LaunchSuite) launch(dungeon *dungeonspec.Compiled, party ...string) (*session.LaunchOutput, error) {
-	return s.mgr.Launch(context.Background(), &session.LaunchInput{
+	return hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: "run", DungeonKey: "reference-raider-camp", Dungeon: dungeon, Party: party,
 	})
 }
@@ -200,7 +200,7 @@ func (s *LaunchSuite) TestALaunchOverAnExistingSessionIsRefused() {
 	_, err := s.launch(s.camp(), "alice")
 	s.Require().NoError(err)
 
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: "run", Dungeon: s.camp(), Party: []string{"carol"},
 	})
 	s.Require().ErrorIs(err, session.ErrSessionExists)
@@ -243,7 +243,7 @@ func (s *LaunchSuite) TestTwoHostileFactionsFormOneFightAfterEveryMemberIsPlaced
 	compiled, err := dungeonspec.Load([]byte(truceSource))
 	s.Require().NoError(err)
 
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: "run", Dungeon: &compiled, Party: []string{"alice"},
 	})
 	s.Require().NoError(err)
@@ -306,7 +306,7 @@ func (s *LaunchSuite) TestAPartyOfTwoArrivesIntoOneFightHoldingBoth() {
 	compiled, err := dungeonspec.Load([]byte(twoCampsSource))
 	s.Require().NoError(err)
 
-	out, err := s.mgr.Launch(context.Background(), &session.LaunchInput{
+	out, err := hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: "run", Dungeon: &compiled, Party: []string{"alice", "bob"},
 	})
 	s.Require().NoError(err)
@@ -329,7 +329,7 @@ func (s *LaunchSuite) TestAPartyLeftDefeatedArrivesRestedIntoTheFight() {
 	compiled, err := dungeonspec.Load([]byte(twoCampsSource))
 	s.Require().NoError(err)
 
-	out, err := s.mgr.Launch(context.Background(), &session.LaunchInput{
+	out, err := hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: "run", Dungeon: &compiled, Party: []string{"alice", "bob"},
 	})
 	s.Require().NoError(err)
@@ -377,7 +377,7 @@ func launchHoldingLatecomer(t *testing.T, holds []string) (*session.Manager, map
 	t.Helper()
 	sessions := newFakeSessions()
 	characters := newFakeCharacters(sharpEyed("alice"), dullEyed("bob"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: newFakeEncounters(),
 		Characters: characters,
@@ -494,7 +494,7 @@ func TestLaunchWeaponsSuite(t *testing.T) { suite.Run(t, new(LaunchWeaponsSuite)
 func (s *LaunchWeaponsSuite) SetupTest() {
 	s.sessions = newFakeSessions()
 	characters := testCharacters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: newFakeEncounters(), Characters: characters,
 	})
@@ -516,7 +516,7 @@ func armedGoblinAt(id string, col int, weaponRefs []string) dungeonspec.MonsterP
 func (s *LaunchWeaponsSuite) launchArmed(goblins ...dungeonspec.MonsterPlacement) error {
 	sc := hexWorld()
 	sc.Monsters = goblins
-	_, err := s.mgr.Launch(context.Background(), sceneInput(sc))
+	_, err := hostLaunch(s.mgr, context.Background(), sceneInput(sc))
 	return err
 }
 

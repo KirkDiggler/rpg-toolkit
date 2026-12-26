@@ -83,7 +83,7 @@ func contestSceneOf(t *testing.T, pairs []string) *tableScene {
 	s.manager()
 	compiled, err := dungeonspec.Load([]byte(tableSiteText(t, pairs...)))
 	require.NoError(t, err)
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: people,
 	})
 	require.NoError(t, err, "positive first: the site with a written contest launches")
@@ -128,8 +128,8 @@ func TestTheGivenStatusIsStillGivenAfterAReload(t *testing.T) {
 	s := contestScene(t, contestSite("tipsy", tipsyBlock))
 	s.reload()
 	// The run carries no status: the world list holds the one its two
-	// tables' game names, the run being its own world.
-	list, err := session.RunWorldStatuses(s.sess).GetWorldStatuses(context.Background(), "sess")
+	// tables' game names, the host naming the run's id as its world.
+	list, err := worldsOf(s.mgr).GetWorldStatuses(context.Background(), "sess")
 	require.NoError(t, err)
 	require.Contains(t, list, "tipsy", "the world list holds the status the game gives")
 

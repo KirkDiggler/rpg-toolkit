@@ -6,7 +6,7 @@ package session_test
 // world_of_test.go is the host's one door to the world a character's sheet
 // is read over outside a verb ([session.Manager.WorldOf], rpg-project#1932):
 // the seat names the run, the run names its world, the world's list is the
-// host's (or the interim one). The host joins it to the rulebook's in the
+// host's. The host joins it to the rulebook's in the
 // root and sets it on the sheet; these pin that the list it is given is the
 // run's own, and what a read over it shows.
 
@@ -30,8 +30,8 @@ type WorldOfSuite struct {
 
 func TestWorldOfSuite(t *testing.T) { suite.Run(t, new(WorldOfSuite)) }
 
-// SetupTest launches the thing-gives-a-status site in its own world, over
-// the interim list, and has alice drink the tonic: she holds the world's
+// SetupTest launches the thing-gives-a-status site in the world "sess",
+// over the test host's list, and has alice drink the tonic: she holds the world's
 // Bull's strength.
 func (s *WorldOfSuite) SetupTest() {
 	s.scene = launchWorldScene(s.T(), nil, fighter("alice", 40), fighter("bob", 40))
@@ -78,8 +78,8 @@ func (s *WorldOfSuite) read(member string, list map[string]json.RawMessage) stat
 func (s *WorldOfSuite) TestASeatedCharacterIsGivenHerRunsWorld() {
 	out := s.worldOf(s.scene.mgr, "alice")
 	s.Equal("sess", out.Session)
-	s.Equal("sess", out.World, "launched in the world of the run's own id")
-	verbs, err := session.RunWorldStatuses(s.scene.sess).GetWorldStatuses(context.Background(), "sess")
+	s.Equal("sess", out.World, "launched in the world the host named")
+	verbs, err := worldsOf(s.scene.mgr).GetWorldStatuses(context.Background(), "sess")
 	s.Require().NoError(err)
 	s.Equal(verbs, out.Statuses, "the list a verb plays")
 	s.Contains(out.Statuses, worldBulls)
@@ -141,7 +141,7 @@ func (failingWorlds) GetWorldStatuses(context.Context, string) (map[string]json.
 // host's world list.
 func (s *WorldOfSuite) manager(worlds session.WorldStatusRepository) *session.Manager {
 	s.T().Helper()
-	mgr, err := session.NewManager(&session.Config{
+	mgr, err := newTestManager(&session.Config{
 		WorldStatuses: worlds, Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: s.scene.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.scene.sess, Encounters: s.scene.encs, Characters: s.scene.chars,
@@ -150,8 +150,8 @@ func (s *WorldOfSuite) manager(worlds session.WorldStatusRepository) *session.Ma
 	return mgr
 }
 
-// Catches the interim list read when the host has its own: a host's list
-// is the one given, by the run's world id.
+// Catches a list other than the host's being read: the host's list is the
+// one given, by the run's world id.
 func (s *WorldOfSuite) TestAHostsOwnListIsTheOneGiven() {
 	own := map[string]json.RawMessage{"host-only": json.RawMessage(`{"title":"Host only"}`)}
 	out := s.worldOf(s.manager(fixedWorlds{"sess": own}), "alice")

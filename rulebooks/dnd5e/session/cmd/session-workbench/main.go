@@ -17,8 +17,10 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"sort"
 
@@ -111,6 +113,28 @@ func (m *memSessions) GetSession(_ context.Context, id string) (*session.Session
 func (m *memSessions) SaveSession(_ context.Context, data *session.SessionData) error {
 	m.byID[data.ID] = data
 	return nil
+}
+
+// memWorlds is the host's world list of statuses over a map, keyed by
+// world id: the workbench is its own host, so it writes a site's statuses
+// into the world's list itself before launching it ([listSite]).
+type memWorlds struct {
+	byWorld map[string]map[string]json.RawMessage
+}
+
+func (m *memWorlds) GetWorldStatuses(_ context.Context, world string) (map[string]json.RawMessage, error) {
+	return maps.Clone(m.byWorld[world]), nil
+}
+
+// listSite writes every status the site lists into world's list, as a
+// host's site import does.
+func (m *memWorlds) listSite(world string, dungeon *dungeonspec.Compiled) {
+	if m.byWorld[world] == nil {
+		m.byWorld[world] = map[string]json.RawMessage{}
+	}
+	for id, words := range dungeon.Statuses {
+		m.byWorld[world][id] = words
+	}
 }
 
 // memEncounters is an EncounterRepository over a map.
@@ -260,7 +284,9 @@ func (opaquePresentationIDs) Generate() string {
 func drive(out *bytes.Buffer) error {
 	ctx := context.Background()
 
+	worlds := &memWorlds{byWorld: map[string]map[string]json.RawMessage{}}
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: &printStream{out: out}, Dice: loadedDice{},
+		WorldStatuses:   worlds,
 		PresentationIDs: opaquePresentationIDs{},
 		Sessions:        &memSessions{byID: map[string]*session.SessionData{}},
 		Encounters:      &memEncounters{byID: map[string]*encounter.EncounterData{}},
@@ -286,8 +312,9 @@ func drive(out *bytes.Buffer) error {
 	// rubble, three rows below the gate's lane, so the approach down row 1
 	// looks past it and the seam wall hides it until she is through.
 	dungeon := authoredCrypt()
+	worlds.listSite("crypt-world", dungeon)
 	if _, err := mgr.Launch(ctx, &session.LaunchInput{
-		Session: "crypt-run", DungeonKey: "crypt", Dungeon: dungeon, Party: []string{"alice"},
+		Session: "crypt-run", World: "crypt-world", DungeonKey: "crypt", Dungeon: dungeon, Party: []string{"alice"},
 	}); err != nil {
 		return err
 	}

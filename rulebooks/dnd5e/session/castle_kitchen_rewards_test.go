@@ -102,7 +102,7 @@ func playKitchen() error {
 	if c.mgr, err = c.newManager(); err != nil {
 		return err
 	}
-	if _, err := c.mgr.Launch(ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice", "cleric"}}); err != nil {
+	if _, err := hostLaunch(c.mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice", "cleric"}}); err != nil {
 		return fmt.Errorf("launch: %w", err)
 	}
 	cook, err := c.mgr.Where(ctx, &session.WhereInput{Session: "sess", Member: "cook"})
@@ -168,7 +168,7 @@ func castleSourceOrError() ([]byte, error) {
 
 // newManager is a Manager over the castle's own repositories.
 func (c *freeRoamCastle) newManager() (*session.Manager, error) {
-	return session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(c.live), Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
+	return newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(c.live), Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: c.dice, TurnDriver: session.Driver(),
 		Sessions: c.sessions, Encounters: c.encounters, Characters: c.characters,
 	})
@@ -292,7 +292,7 @@ func TestCastleAStatusTheRulesRefuseIsRefusedAtLaunchAndByTheContentCheck(t *tes
 
 	c := &freeRoamCastle{live: &actCapture{}, characters: newFakeCharacters(armedFighter("alice")), encounters: newFakeEncounters(),
 		dice: &castleDice{d20s: []int{18}}, sessions: newFakeSessions(), seats: newFakeSeats()}
-	_, err = c.manager(t).Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(c.manager(t), context.Background(), &session.LaunchInput{
 		Session: "sess", Dungeon: &compiled, Party: []string{"alice"},
 	})
 	require.ErrorIs(t, err, session.ErrUnknownContent)

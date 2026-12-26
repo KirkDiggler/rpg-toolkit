@@ -23,8 +23,9 @@ import (
 // naming a listed place are dungeonspec's, refused at compile.
 
 // placesGame is the game a site's places are checked against: the rulebook,
-// the world's list, and every block the site writes, as the site's launch
-// gathers them into the list ([Manager.gatherWorld]). A site block whose id
+// the world's list, and every block the site writes (a launch refuses one
+// the list lacks, [refuseUnlisted]; a content check asks before the host
+// has written them). A site block whose id
 // the world has with other words is the world's check to refuse
 // ([authoredRefusals]); the world's words stand here.
 func placesGame(dungeon *dungeonspec.Compiled, world map[string]json.RawMessage) (*status.Game, error) {

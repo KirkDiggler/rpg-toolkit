@@ -94,7 +94,7 @@ func newSheetStatusScene(t *testing.T, hook func(*dungeonspec.Compiled)) *disSce
 	s.chars = newFakeCharacters(talkingFighter("alice"), talkingFighter("bob"))
 	var err error
 	sessions := newFakeSessions()
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Driver(), Sessions: sessions, Encounters: newFakeEncounters(), Characters: s.chars,
 	})
@@ -114,7 +114,7 @@ func newSheetStatusScene(t *testing.T, hook func(*dungeonspec.Compiled)) *disSce
 	if hook != nil {
 		hook(&compiled)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: s.run, DungeonKey: "disadvantage-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
 	})
 	require.NoError(t, err)

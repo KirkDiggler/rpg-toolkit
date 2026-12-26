@@ -489,6 +489,16 @@ var (
 	// see ErrNoProp.
 	ErrAlreadyHeld = errors.New("prop is already held")
 
+	// ErrNoWorld is returned when Launch is given no world id
+	// ([LaunchInput.World]): every run plays in a world the host names, whose
+	// list of statuses the host keeps.
+	ErrNoWorld = errors.New("no world id")
+
+	// ErrNotOnWorldList is returned when Launch is given a site listing a
+	// status the world's list lacks: the host writes a site's statuses into
+	// its world's list before launching it. The error names the status.
+	ErrNotOnWorldList = errors.New("status not on the world's list")
+
 	// ErrNoSessionID is returned when a verb is given an empty session ID.
 	ErrNoSessionID = errors.New("empty session id")
 

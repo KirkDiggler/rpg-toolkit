@@ -64,12 +64,12 @@ func castleLines(t *testing.T) *freeRoamCastle {
 		characters: newFakeCharacters(armedFighter("alice"), healingCleric()),
 		encounters: newFakeEncounters(), sessions: newFakeSessions(), seats: newFakeSeats(),
 	}
-	c.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(c.live), Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
+	c.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(c.live), Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: c.dice, TurnDriver: session.Driver(),
 		Sessions: c.sessions, Encounters: c.encounters, Characters: c.characters,
 	})
 	require.NoError(t, err)
-	_, err = c.mgr.Launch(ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice", "cleric"}})
+	_, err = hostLaunch(c.mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice", "cleric"}})
 	require.NoError(t, err)
 	for _, sheet := range c.characters.byID {
 		toStatuses(sheet)
@@ -131,13 +131,13 @@ func stateGiving(t *testing.T) *StateOriginLiveSuite {
 	require.NoError(t, err)
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{},
 		Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	require.NoError(t, err)
-	_, err = mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: []string{"alice", "bob"}})
+	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: []string{"alice", "bob"}})
 	require.NoError(t, err)
 	s.walk(mgr, "alice", intoHisSight()...)
 	return s

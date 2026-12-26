@@ -42,7 +42,7 @@ func TestTrueStrikeCarriedSuite(t *testing.T) { suite.Run(t, new(TrueStrikeCarri
 func (s *TrueStrikeCarriedSuite) SetupTest() {
 	s.characters, s.encounters = newFakeCharacters(castingBard("alice", spells.TrueStrike), armedFighter("bob")), newFakeEncounters()
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: s.encounters, Characters: s.characters,

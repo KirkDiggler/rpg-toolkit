@@ -25,7 +25,7 @@ import (
 // nobody, so the cast stays on the sheets.
 func (s *waitingCheckBase) relaunch() {
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{6, 1}}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: newFakeEncounters(), Characters: s.characters,
@@ -35,7 +35,7 @@ func (s *waitingCheckBase) relaunch() {
 	s.run = "two"
 	two := clericHallScene()
 	two.Session = "two"
-	_, err = mgr.Launch(context.Background(), sceneInput(two))
+	_, err = hostLaunch(mgr, context.Background(), sceneInput(two))
 	s.Require().NoError(err, "the party is launched again over the cast the first run left")
 	lookAgainOnStatuses(s.T(), mgr, s.characters, sessions, s.run)
 }

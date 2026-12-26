@@ -39,14 +39,14 @@ func openTheKeep(b *testing.B, hexes int) (*session.Manager, *session.SessionDat
 	}
 	sessions := newFakeSessions()
 	characters := newFakeCharacters(talkingFighter("alice"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &castleDice{d20s: []int{10}}, TurnDriver: session.Driver(),
 		Sessions: sessions, Encounters: newFakeEncounters(), Characters: characters,
 	})
 	if err != nil {
 		b.Fatal(err)
 	}
-	if _, err := mgr.Launch(context.Background(), &session.LaunchInput{
+	if _, err := hostLaunch(mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", Dungeon: &compiled, Party: []string{"alice"},
 	}); err != nil {
 		b.Fatal(err)

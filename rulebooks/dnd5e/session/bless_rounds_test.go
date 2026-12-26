@@ -43,7 +43,7 @@ func (s *BlessRoundsSuite) SetupTest() {
 	alice.ID, alice.PlayerID, alice.Name = "alice", "player-alice", "Alice"
 	s.characters, s.encounters = newFakeCharacters(alice, armedFighter("bob"), armedFighter("carol")), newFakeEncounters()
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, StaleTargetPolicy: session.StaleTargetRefuse,
 		Sessions: sessions, Encounters: s.encounters, Characters: s.characters,

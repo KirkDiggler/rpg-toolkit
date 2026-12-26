@@ -51,7 +51,7 @@ func (s *PreviewRowsSuite) SetupTest() {
 		"alice": strikeFixtureFighter("alice"), "bob": strikeFixtureFighter("bob"),
 	}}
 	s.dice = &scriptedDice{rolls: []int{17, 4}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}),
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: s.dice, TurnDriver: Pass{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})

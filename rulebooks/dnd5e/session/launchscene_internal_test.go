@@ -65,7 +65,7 @@ func launchScene(t *testing.T, m *Manager, sc scene) *LaunchOutput {
 			endings = append(endings, ending)
 		}
 	}
-	out, err := m.Launch(context.Background(), &LaunchInput{
+	out, err := hostLaunch(m, context.Background(), &LaunchInput{
 		Session: "sess",
 		Dungeon: &dungeonspec.Compiled{
 			Field: sc.Field, PartyStart: seats, Monsters: sc.Monsters, Endings: endings, Statuses: sc.Statuses,

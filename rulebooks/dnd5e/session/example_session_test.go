@@ -33,7 +33,7 @@ func Example_theSession() {
 	// The host's entire integration: two stores.
 	characters := testCharacters()
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions:   sessions,
 		Encounters: newFakeEncounters(), Characters: characters,
 	})
@@ -45,7 +45,7 @@ func Example_theSession() {
 	tomb := authoredTomb()
 	tomb.Session = "tomb-run"
 	tomb.Party = append(tomb.Party, seatAt("bob", 6, 2))
-	if _, err := mgr.Launch(ctx, sceneInput(tomb)); err != nil {
+	if _, err := hostLaunch(mgr, ctx, sceneInput(tomb)); err != nil {
 		panic(err)
 	}
 	fmt.Println("-- the party enters --")
@@ -129,7 +129,7 @@ func Example_theFightThatStartsItself() {
 	ctx := context.Background()
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
 	characters := testCharacters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
 	if err != nil {
@@ -137,7 +137,7 @@ func Example_theFightThatStartsItself() {
 	}
 	ambush := ambushWorld()
 	ambush.Session = "run"
-	if _, err := mgr.Launch(ctx, sceneInput(ambush)); err != nil {
+	if _, err := hostLaunch(mgr, ctx, sceneInput(ambush)); err != nil {
 		panic(err)
 	}
 

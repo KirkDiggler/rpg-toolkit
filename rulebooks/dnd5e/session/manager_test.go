@@ -319,7 +319,7 @@ type ManagerTestSuite struct {
 // wiring decision — and collapsing them into one error would send whoever hits
 // it looking in the wrong place.
 func (s *ManagerTestSuite) TestNilConfigRejected() {
-	mgr, err := session.NewManager(nil)
+	mgr, err := newTestManager(nil)
 	s.Require().Error(err)
 	s.ErrorIs(err, session.ErrNilConfig)
 	s.NotErrorIs(err, session.ErrIncompleteConfig, "a nil config is not an incomplete one")
@@ -412,7 +412,7 @@ func (s *ManagerTestSuite) TestEachRequirementIsCheckedByName() {
 
 	for _, tc := range cases {
 		s.Run(tc.name, func() {
-			mgr, err := session.NewManager(tc.config)
+			mgr, err := newTestManager(tc.config)
 			s.Require().Error(err)
 			s.ErrorIs(err, session.ErrIncompleteConfig)
 			s.Contains(err.Error(), tc.expect, "the error must name what is missing")
@@ -427,7 +427,7 @@ func (s *ManagerTestSuite) TestEachRequirementIsCheckedByName() {
 // between "fix these in order" and "guess again."
 func (s *ManagerTestSuite) TestMissingReportIsDeterministic() {
 	for i := 0; i < 20; i++ {
-		_, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}})
+		_, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}})
 		s.Require().Error(err)
 		s.Contains(err.Error(), "Sessions", "the first missing name must be stable across runs")
 	}
@@ -446,7 +446,7 @@ func (s *ManagerTestSuite) TestMissingReportIsDeterministic() {
 func (s *ManagerTestSuite) TestDiscardActsIsAcceptedAsAStream() {
 	characters := testCharacters()
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions:   sessions,
 		Encounters: newFakeEncounters(),
 		Characters: characters,
@@ -460,7 +460,7 @@ func (s *ManagerTestSuite) TestDiscardActsIsAcceptedAsAStream() {
 func (s *ManagerTestSuite) TestFullyWiredConstructs() {
 	characters := testCharacters()
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions:   sessions,
 		Encounters: newFakeEncounters(),
 		Characters: characters,

@@ -122,7 +122,7 @@ func (s *HoldOutSessionSuite) launchShippedCamp(
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(cast...)
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
@@ -134,7 +134,7 @@ func (s *HoldOutSessionSuite) launchShippedCamp(
 	for _, sheet := range cast {
 		party = append(party, sheet.ID)
 	}
-	return mgr.Launch(context.Background(), &session.LaunchInput{
+	return hostLaunch(mgr, context.Background(), &session.LaunchInput{
 		Session: campSession, DungeonKey: campKey, Dungeon: &camp, Party: party,
 	})
 }

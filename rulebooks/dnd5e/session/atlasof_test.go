@@ -19,7 +19,7 @@ func atlasOfManager(t *testing.T) *session.Manager {
 	t.Helper()
 	characters := newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
 	sessions := newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: newFakeEncounters(),
 		Characters: characters,
 	})
@@ -42,7 +42,7 @@ func TestAtlasOfMatchesTheLaunchedAtlas(t *testing.T) {
 	preview, err := mgr.AtlasOf(ctx, &session.AtlasOfInput{Dungeon: in.Dungeon, DungeonKey: "hex-world"})
 	require.NoError(t, err)
 
-	_, err = mgr.Launch(ctx, in)
+	_, err = hostLaunch(mgr, ctx, in)
 	require.NoError(t, err)
 	live, err := mgr.Atlas(ctx, &session.AtlasInput{Session: in.Session, Member: "alice"})
 	require.NoError(t, err)

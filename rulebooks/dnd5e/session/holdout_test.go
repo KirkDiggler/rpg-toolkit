@@ -189,7 +189,7 @@ func (s *HoldOutSessionSuite) start(withEnding bool) {
 // default start makes.
 func (s *HoldOutSessionSuite) startWith(opts campOptions) *session.LaunchOutput {
 	s.T().Helper()
-	out, err := s.mgr.Launch(context.Background(), s.prepare(opts))
+	out, err := hostLaunch(s.mgr, context.Background(), s.prepare(opts))
 	s.Require().NoError(err)
 	s.mark()
 	return out
@@ -229,7 +229,7 @@ func (s *HoldOutSessionSuite) prepare(opts campOptions) *session.LaunchInput {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(opts.cast...)
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: opts.driver,
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
@@ -756,7 +756,7 @@ func (s *HoldOutSessionSuite) TestASpawnCannotJoinAFactionTheDungeonDoesNotDecla
 	stray.Faction = "kobolds"
 	in := s.prepare(campOptions{extra: []dungeonspec.MonsterPlacement{stray}})
 
-	_, err := s.mgr.Launch(context.Background(), in)
+	_, err := hostLaunch(s.mgr, context.Background(), in)
 	s.Require().ErrorIs(err, session.ErrNoFaction)
 	s.Require().NotErrorIs(err, session.ErrNoIntel, "a faction is not a record")
 

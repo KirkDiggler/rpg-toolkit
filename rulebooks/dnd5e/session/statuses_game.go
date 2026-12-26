@@ -20,9 +20,10 @@ import (
 // A game's statuses are the rulebook's and the world's, joined by id
 // ([status.NewGame]); there are no site statuses (rpg-project#1932). A site
 // lists statuses (a line's, a state's, a table game's, a custom item's
-// block); they are the world's, gathered into the world's list at Launch
-// ([siteAuthored], [RunWorldStatuses]) and checked there with the one check
-// a studio's save shares ([CheckContent], [status.CheckAuthored]). Nothing
+// block); they are the world's, written into the world's list by the host
+// before a launch ([siteAuthored], [refuseUnlisted]) and checked at Launch
+// with the one check a studio's save shares ([CheckContent],
+// [status.CheckAuthored]). Nothing
 // authored is saved with a session: the session keeps its world's id, and
 // every verb asks the host for the list by it. The rulebook's are never
 // saved either: every game is built over [status.Rulebook] as it is now.
@@ -99,9 +100,8 @@ func (s *writeScope) game() (*status.Game, error) {
 	return s.standing.statusGame()
 }
 
-// forgetGame drops the verb's game, so the next ask builds it afresh: a verb
-// that has just added to the world's list ([Manager.gatherWorld]) plays the
-// list it added to.
+// forgetGame drops the verb's game, so the next ask builds it afresh over
+// what the verb has loaded since.
 func (s *writeScope) forgetGame() {
 	if s.standing.facts != nil {
 		s.standing.facts.game = nil
@@ -112,8 +112,9 @@ func (s *writeScope) forgetGame() {
 // written: a status the site lists, once, at `statuses.<id>`
 // ([dungeonspec.Compiled].Statuses: what a line, a state, a table game, a
 // place or a custom item names by id). These are the
-// world's ([status.CheckAuthored] checks them together; [RunWorldStatuses]
-// gathers them), each under its own id; the run saves none of them.
+// world's ([status.CheckAuthored] checks them together; the host writes
+// them into the world's list, [refuseUnlisted]), each under its own id; the
+// run saves none of them.
 func siteAuthored(dungeon *dungeonspec.Compiled) []status.Authored {
 	if dungeon == nil {
 		return nil
@@ -123,6 +124,22 @@ func siteAuthored(dungeon *dungeonspec.Compiled) []status.Authored {
 		out = append(out, status.Authored{ID: id, Status: dungeon.Statuses[id], At: "statuses." + id})
 	}
 	return out
+}
+
+// refuseUnlisted refuses a site listing a status the world's list lacks,
+// naming the first by id and where it is written ([ErrNotOnWorldList]): a
+// site lists the world's statuses and owns none, so one the world does not
+// have is a launch refused, not a giving that fails when it lands. A
+// rulebook id is the content check's to refuse ([rulebookIDRefusal]).
+func refuseUnlisted(dungeon *dungeonspec.Compiled, world string, list map[string]json.RawMessage) error {
+	for _, a := range siteAuthored(dungeon) {
+		if _, ok := list[a.ID]; ok || isRulebookStatus(a.ID) {
+			continue
+		}
+		return fmt.Errorf("%w: status %q at %s is not on world %q's list; the host writes it there before launching",
+			ErrNotOnWorldList, a.ID, a.At, world)
+	}
+	return nil
 }
 
 // authoredRefusals is [status.CheckAuthored] of authored against world (nil:

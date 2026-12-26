@@ -197,7 +197,7 @@ func launchTableSceneEdited(
 	if edit != nil {
 		edit(&compiled)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
 	})
 	return s, err
@@ -220,7 +220,7 @@ func (s *tableScene) manager() {
 	if s.live != nil {
 		acts = s.live
 	}
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(acts), Seats: newFakeSeats(), Logger: s.logger,
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(acts), Seats: newFakeSeats(), Logger: s.logger,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: s.turnDriver(), Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})

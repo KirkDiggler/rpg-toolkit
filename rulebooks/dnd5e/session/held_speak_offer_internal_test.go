@@ -27,7 +27,7 @@ import (
 func TestSpeakToAListenerHoldingAnUnknownStatusIsAsEver(t *testing.T) {
 	ctx := context.Background()
 	sessions := &strikeSessions{byID: map[string]*SessionData{}}
-	mgr, err := NewManager(&Config{
+	mgr, err := newTestManager(&Config{
 		Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &scriptedDice{}, TurnDriver: Pass{},
 		Sessions: sessions, Encounters: &strikeEncounters{byID: map[string]*encounter.EncounterData{}},

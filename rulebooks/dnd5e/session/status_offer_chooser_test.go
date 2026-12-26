@@ -40,7 +40,7 @@ func (s *StatusOfferChooserSuite) SetupTest() {
 	shielded.EquipmentSlots[character.SlotOffHand] = string(armor.Shield)
 	s.sessions, s.encounters, s.seats = newFakeSessions(), newFakeEncounters(), newFakeSeats()
 	s.characters = newFakeCharacters(shielded, armedFighter("bob"), armedFighter("carol"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats,
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{15, 5}}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,

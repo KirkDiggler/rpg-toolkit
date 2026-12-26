@@ -50,7 +50,7 @@ func TestExecutionPathsNeverAttachInformation(t *testing.T) {
 				"alice": strikeFixtureFighter("alice"),
 				"bob":   strikeFixtureFighter("bob"),
 			}}
-			mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+			mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 				Dice: &scriptedDice{}, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters,
 				Characters: characters,
 			})
@@ -354,7 +354,7 @@ func TestAffordFailsClosedOnInformation(t *testing.T) {
 				"alice": strikeFixtureFighter("alice"),
 				"bob":   strikeFixtureFighter("bob"),
 			}}
-			mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+			mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 				Dice: &scriptedDice{}, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters,
 				Characters: characters,
 			})
