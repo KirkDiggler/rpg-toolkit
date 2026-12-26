@@ -3295,6 +3295,13 @@ func (e *Encounter) formWithParticipation(
 	if rerr != nil {
 		return nil, fmt.Errorf("form round: %w", rerr)
 	}
+	// Each member's counts now run on this fight's rounds (status_lapse.go).
+	world := uint64(e.clock.ToData().HighWater)
+	for _, id := range in.Order {
+		if cerr := e.carryLapses(id, world, uint64(startRound), true); cerr != nil { //nolint:gosec // a fight's round is never negative
+			return nil, fmt.Errorf("form carry counts %q: %w", id, cerr)
+		}
+	}
 	if aerr := e.announceBoundaries(combatStartBoundaries(in.Order, startRound)); aerr != nil {
 		return nil, fmt.Errorf("form announce start: %w", aerr)
 	}
@@ -3481,6 +3488,10 @@ func (e *Encounter) transfer(in *TransferInput, driveAfterRemove bool) (*Transfe
 		if rerr != nil {
 			return nil, fmt.Errorf("transfer %q round: %w", in.Member, rerr)
 		}
+		// The joiner's counts now run on this fight's rounds (status_lapse.go).
+		if cerr := e.carryLapses(in.Member, uint64(e.clock.ToData().HighWater), uint64(round), true); cerr != nil { //nolint:gosec // a fight's round is never negative
+			return nil, fmt.Errorf("transfer %q carry counts: %w", in.Member, cerr)
+		}
 		if aerr := e.announceBoundaries(combatStartBoundaries([]MemberID{in.Member}, round)); aerr != nil {
 			return nil, fmt.Errorf("transfer %q announce start: %w", in.Member, aerr)
 		}
@@ -3502,6 +3513,12 @@ func (e *Encounter) transfer(in *TransferInput, driveAfterRemove bool) (*Transfe
 			return nil, fmt.Errorf("transfer %q: %w", in.Member, aerr)
 		}
 		departedWasActive := wasActive == core.EntityID(in.Member)
+		// The round the leaver's counts are carried from, read while it
+		// still belongs to the fight the leaver is in.
+		leftRound, rerr := bubble.Round()
+		if rerr != nil {
+			return nil, fmt.Errorf("transfer %q round: %w", in.Member, rerr)
+		}
 
 		if _, terr := clock.Transfer(&clock.TransferInput{
 			From: bubble,
@@ -3513,6 +3530,10 @@ func (e *Encounter) transfer(in *TransferInput, driveAfterRemove bool) (*Transfe
 		delete(e.initiativeTotals[bubble], in.Member)
 		// Back on the due heap at the world's now (machine.go).
 		e.armAt(in.Member, uint64(e.clock.ToData().HighWater))
+		// And its counts back on the world's rounds (status_lapse.go).
+		if cerr := e.carryLapses(in.Member, uint64(leftRound), uint64(e.clock.ToData().HighWater), false); cerr != nil { //nolint:gosec // a fight's round is never negative
+			return nil, fmt.Errorf("transfer %q carry counts: %w", in.Member, cerr)
+		}
 		if derr := e.dropBubbleIfIdle(bubble); derr != nil {
 			return nil, fmt.Errorf("transfer %q prune bubble: %w", in.Member, derr)
 		}

@@ -938,7 +938,9 @@ type Boundary struct {
 	Subject MemberID
 
 	// Round is which round of the fight the boundary belongs to — for
-	// [CombatEnded], the round it ended on.
+	// [CombatEnded], the round it ended on; for a [StatusLapsed] whose holder
+	// is in a fight, the fight's round its count came due on (its count runs
+	// on that fight's rounds, status_lapse.go).
 	//
 	// A COORDINATE, and one that does not survive its fight: play/clock's
 	// Turn.Dissolve sets the round back to zero, because round numbers are
@@ -958,8 +960,10 @@ type Boundary struct {
 	// announced immediately by [Encounter.ScaleStatusLapse].
 	Cause string
 	// WorldRound is the world round a [WorldRoundPassed] marks, and the round
-	// a [StatusLapsed] came due on. Zero for every other kind, and for a lapse
-	// [Encounter.ScaleStatusLapse] announced at once.
+	// a [StatusLapsed] on the world clock came due on. Zero for every other
+	// kind, for a lapse whose holder's count ran on a fight's rounds (Round
+	// says when), and for a lapse [Encounter.ScaleStatusLapse] announced at
+	// once.
 	WorldRound uint64
 	// Place is the authored place ([PlaceInput]) holding the count a
 	// [StatusLapsed] is about, when a place holds it; empty otherwise.
