@@ -582,13 +582,18 @@ type beatReaction struct {
 }
 
 // identity is r as a reaction's identity, its origin as kind and id.
-func (r beatReaction) identity() ReactionRef {
-	kind, id := originParts(r.Origin)
-	return ReactionRef{Ref: r.Ref, Name: r.Name, OriginKind: kind, OriginID: id}
+//
+// Errors: a present origin that is not an origin's text ([recordedOrigin]).
+func (r beatReaction) identity() (ReactionRef, error) {
+	kind, id, err := recordedOrigin(r.Origin)
+	if err != nil {
+		return ReactionRef{}, err
+	}
+	return ReactionRef{Ref: r.Ref, Name: r.Name, OriginKind: kind, OriginID: id}, nil
 }
 
 // toRef converts a decoded reaction identity, reporting false for a present
-// but incomplete one. Nil converts to nil and true: an ordinary swing carries
+// but incomplete one, or one whose origin is not an origin's text. Nil converts to nil and true: an ordinary swing carries
 // no reaction and that is an answer, not a defect.
 func (r *beatReaction) toRef() (*ReactionRef, bool) {
 	if r == nil {
@@ -597,7 +602,10 @@ func (r *beatReaction) toRef() (*ReactionRef, bool) {
 	if r.Ref == "" || r.Name == "" {
 		return nil, false
 	}
-	identity := r.identity()
+	identity, err := r.identity()
+	if err != nil {
+		return nil, false
+	}
 	return &identity, true
 }
 

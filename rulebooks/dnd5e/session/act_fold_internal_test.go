@@ -899,6 +899,52 @@ func (s *ActFoldSuite) TestFold_StateBeat() {
 	}
 }
 
+// TestFold_AReactionsRecordedOriginIsReadStrictly: a reaction beat's
+// identity carries the origin the composition recorded, as kind and id; a
+// recorded origin that is not an origin's text is a corrupted record, an
+// undecoded entry, never words handed on. The swing and a window's offer
+// are held to the same reading.
+func (s *ActFoldSuite) TestFold_AReactionsRecordedOriginIsReadStrictly() {
+	struck := func(origin string) record.Entry {
+		return s.beat("react:01HZZZZZZZZZZZZZZZZZZZFLAR", map[string]any{
+			"beat": string(encounter.OutcomeStruck), "actor": "cleric", "targets": []string{"skeleton"},
+			"roll": 15, "total": 20, "against": 13, "amount": 4, "critical": false,
+			"attack":   map[string]string{"ref": "dnd5e:weapons:mace", "name": "Mace", "damage_type": "bludgeoning"},
+			"reaction": map[string]string{"ref": "dnd5e:statuses:warding_flare", "name": "Warding Flare", "origin": origin},
+		})
+	}
+	window := func(origin string) record.Entry {
+		return s.beat("", map[string]any{
+			"beat": encounter.BeatWindowOpened, "member": "skeleton", "from": cell(1, 0), "to": cell(2, 0),
+			"windows": []map[string]any{{
+				"audience": "cleric",
+				"reaction": map[string]string{"ref": "dnd5e:statuses:warding_flare", "name": "Warding Flare", "origin": origin},
+			}},
+		})
+	}
+
+	acts := foldActs("sess", "cleric", ownStory([]record.Entry{struck("ref:dnd5e:features:warding_flare")}))
+	s.Require().Len(acts, 1)
+	s.Require().Empty(acts[0].Undecoded)
+	swing := acts[0].Body.(AttackAct)
+	s.Require().NotNil(swing.Reaction)
+	s.Equal(ReactionRef{Ref: "dnd5e:statuses:warding_flare", Name: "Warding Flare",
+		OriginKind: "ref", OriginID: "dnd5e:features:warding_flare"}, *swing.Reaction)
+
+	acts = foldActs("sess", "cleric", ownStory([]record.Entry{window("ref:dnd5e:features:warding_flare")}))
+	s.Require().Len(acts, 1)
+	s.Require().Empty(acts[0].Undecoded)
+
+	for name, entry := range map[string]record.Entry{
+		"a swing":  struck("warding_flare"),
+		"a window": window("rumour:dnd5e:features:warding_flare"),
+	} {
+		acts := foldActs("sess", "cleric", ownStory([]record.Entry{entry}))
+		s.Require().Len(acts, 1, name)
+		s.NotEmpty(acts[0].Undecoded, "%s with a bad origin is undecoded", name)
+	}
+}
+
 // TestFold_StateBeatNamingNoStateIsUndecoded is the state piece failing
 // closed: a state beat naming no creature or no state entered is an
 // undecoded entry, never a blank line on the panel. A beat naming no state

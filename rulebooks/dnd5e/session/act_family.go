@@ -442,22 +442,35 @@ type modifierSource struct {
 }
 
 // influence is src as a roll influence of kind.
-func (src modifierSource) influence(kind InfluenceKind) RollInfluence {
-	originKind, originID := originParts(src.Origin)
-	return RollInfluence{Kind: kind, SourceRef: src.SourceRef, SourceID: src.SourceID, OriginKind: originKind, OriginID: originID}
+//
+// Errors: a present origin that is not an origin's text ([recordedOrigin]).
+func (src modifierSource) influence(kind InfluenceKind) (RollInfluence, error) {
+	originKind, originID, err := recordedOrigin(src.Origin)
+	if err != nil {
+		return RollInfluence{}, err
+	}
+	return RollInfluence{Kind: kind, SourceRef: src.SourceRef, SourceID: src.SourceID, OriginKind: originKind, OriginID: originID}, nil
 }
 
 // attackInfluences are a swing's retired advantage and disadvantage source
 // keys, in that order, for a beat with no keep; nil when it named none.
-func attackInfluences(p outcomeFields) []RollInfluence {
+func attackInfluences(p outcomeFields) ([]RollInfluence, error) {
 	var out []RollInfluence
 	for _, src := range p.AdvantageSources {
-		out = append(out, src.influence(InfluenceAdvantage))
+		in, err := src.influence(InfluenceAdvantage)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, in)
 	}
 	for _, src := range p.DisadvantageSources {
-		out = append(out, src.influence(InfluenceDisadvantage))
+		in, err := src.influence(InfluenceDisadvantage)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, in)
 	}
-	return out
+	return out, nil
 }
 
 // attackBase is the AttackAct the shared keys fill, and the piece's family:
@@ -512,7 +525,9 @@ func attackPiece(beat string, payload []byte) ([]piece, error) {
 	// advantage_sources/disadvantage_sources keys are retired; they are read
 	// only for a beat whose calculation recorded no keep.
 	if len(roll.Influences) == 0 {
-		roll.Influences = attackInfluences(p)
+		if roll.Influences, err = attackInfluences(p); err != nil {
+			return nil, err
+		}
 	}
 	act.Roll = roll
 	return one(piece{family: family, body: act})
@@ -1483,9 +1498,11 @@ func clockPieces(beat string, payload []byte) ([]piece, error) {
 	case encounter.BeatWindowOpened:
 		w := &WindowOpened{Member: member(p.Member), From: p.From, To: p.To}
 		for _, o := range p.Windows {
-			w.Windows = append(w.Windows, WindowOffer{
-				Audience: member(o.Audience), Reaction: o.Reaction.identity(),
-			})
+			reaction, err := o.Reaction.identity()
+			if err != nil {
+				return nil, err
+			}
+			w.Windows = append(w.Windows, WindowOffer{Audience: member(o.Audience), Reaction: reaction})
 		}
 		entry.Mark, entry.Window = ClockWindowOpened, w
 	case encounter.BeatRollWindowOpened:
@@ -1493,10 +1510,14 @@ func clockPieces(beat string, payload []byte) ([]piece, error) {
 		if err != nil {
 			return nil, err
 		}
+		offer, err := p.Offer.identity()
+		if err != nil {
+			return nil, err
+		}
 		entry.Mark = ClockRollWindowOpened
 		entry.RollWindow = &RollWindowOpened{
 			PresentationID: p.PresentationID, Audience: member(p.Audience),
-			Offer: p.Offer.identity(), Roll: roll,
+			Offer: offer, Roll: roll,
 		}
 	case encounter.BeatWakeCut:
 		// The writer cuts only when it drops at least one beat, so a cut

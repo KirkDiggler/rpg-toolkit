@@ -4,6 +4,7 @@
 package session
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
@@ -44,6 +45,20 @@ func originTextOf(kind, id string) string {
 		return ""
 	}
 	return kind + ":" + id
+}
+
+// recordedOrigin is a persisted beat's origin text as its kind and id,
+// read strictly ([decodeOrigin]). Empty text is no origin; text that is not
+// an origin is a corrupted record, an error, never words passed on.
+func recordedOrigin(text string) (kind, id string, err error) {
+	if text == "" {
+		return "", "", nil
+	}
+	kind, id, ok := decodeOrigin(text)
+	if !ok {
+		return "", "", fmt.Errorf("origin %q is not an origin", text)
+	}
+	return kind, id, nil
 }
 
 // decodeOrigin reads a recorded origin's text strictly
