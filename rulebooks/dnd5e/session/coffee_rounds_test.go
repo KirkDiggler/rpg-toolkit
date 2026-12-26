@@ -475,12 +475,15 @@ func walkCoffeeRounds(t *testing.T, s *statusScene) {
 	require.EqualValues(t, 4, s.encs.byID[s.run].Clock.HighWater, "only walking pays these rounds")
 }
 
+// A count held in a fight runs on that fight's rounds (operator ruling
+// 2026-12-25, rpg-project#1932: the clock a holder is on ticks its count),
+// so Drunk ends four FIGHT rounds after the cup, read off the fight's own
+// round, not the world's high-water mark.
 func TestCoffeeRoundsCupAndEndingInsideFightRounds(t *testing.T) {
 	s := newCoffeeRounds(t, afterCoffee, 0)
 	s.swing("alice", "sparrer")
 	s.givenBy("alice", "drink-ale", "drink-coffee")
 	requireCoffeeBeforeEnding(t, s)
-	start := s.encs.byID[s.run].Clock.HighWater
 	turn := func() *session.TurnOutput {
 		t.Helper()
 		out, err := s.mgr.Turn(context.Background(), &session.TurnInput{Session: s.run, Member: "alice"})
@@ -489,12 +492,11 @@ func TestCoffeeRoundsCupAndEndingInsideFightRounds(t *testing.T) {
 		return out
 	}
 	first := turn().Round
-	for i := 0; i < 16 && s.encs.byID[s.run].Clock.HighWater < start+4; i++ {
+	for i := 0; i < 16 && turn().Round < first+4; i++ {
 		require.Equal(t, 1, s.holds("alice", drunkName), "still held before the fourth fight round")
 		s.endTurn(turn().Active)
 	}
-	require.Equal(t, start+4, s.encs.byID[s.run].Clock.HighWater)
-	require.Greater(t, turn().Round, first, "only EndTurn advanced the live fight")
+	require.Equal(t, first+4, turn().Round, "only EndTurn advanced the live fight")
 	checkDrunkEnding(t, s, endsAfterCoffee)
 	coffeeRows(t, s, drunkGiven, coffeeGiven, endedRow(t, s, coffeeName, endsRoundsPassed), endedRow(t, s, drunkName, endsAfterCoffee))
 }

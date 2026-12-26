@@ -62,3 +62,22 @@ func (s *HearingsSuite) TestACallWithNoWorldRoundIsOneHearing() {
 	s.False(got[0].worldRound)
 	s.Equal(crossed, got[0].boundaries)
 }
+
+// Catches a fighter's lapse routed by its world round: under the holder's
+// clock (rpg-project#1932) a fighter's count lapses with the fight's Round
+// and a zero WorldRound. It is heard in the hearing it arrives in, beside
+// that turn's crossings, and a zero WorldRound is no round of the world.
+func (s *HearingsSuite) TestAFightersLapseIsHeardWhereItArrivesWithNoWorldRound() {
+	turnEnded := encounter.Boundary{Kind: encounter.TurnEnded, Subject: "alice", Round: 3}
+	fighter := encounter.Boundary{Kind: encounter.StatusLapsed, Subject: "alice", Application: "a1", Round: 4}
+	turnStarted := encounter.Boundary{Kind: encounter.TurnStarted, Subject: "alice", Round: 4}
+	free := encounter.Boundary{Kind: encounter.StatusLapsed, Subject: "bob", Application: "b1", WorldRound: 2}
+	round2 := encounter.Boundary{Kind: encounter.WorldRoundPassed, WorldRound: 2}
+
+	got := hearingsOf([]encounter.Boundary{turnEnded, fighter, turnStarted, free, round2})
+
+	s.Require().Len(got, 1, "only a WorldRoundPassed cuts a call")
+	s.Equal([]encounter.Boundary{turnEnded, turnStarted}, got[0].crossings)
+	s.Equal([]resolution.Lapse{{Member: "alice", ApplicationID: "a1"}, {Member: "bob", ApplicationID: "b1"}}, got[0].lapses)
+	s.True(got[0].worldRound)
+}
