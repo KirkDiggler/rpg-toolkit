@@ -607,7 +607,7 @@ const (
 	// VeilLight is a lightly obscured place: thin smoke, moderate foliage.
 	// It does not take sight away; a Wisdom (Perception) check that relies
 	// on sight, of something in it, is made at disadvantage ([Veils.Dims],
-	// [Veils.NoticeAtDisadvantage]). Only [VeilAny] counters it:
+	// [Veils.Notice]). Only [VeilAny] counters it:
 	// darkvision is about darkness, not smoke.
 	VeilLight Veil = "light"
 	// VeilDarkness is natural darkness, what darkvision counters. The

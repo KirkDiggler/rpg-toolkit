@@ -73,31 +73,57 @@ func (s *ThinSmokeSuite) TestThinSmokeTakesNoSightAway() {
 	s.Equal(map[string]bool{"smoke": true}, veils.Dimmed)
 }
 
+// active is a rolled sight notice by observer of something at feet in in.
+func active(observer string, feet int, in ...string) *status.NoticeInput {
+	return &status.NoticeInput{Observer: observer, In: in, Feet: feet, BySight: true}
+}
+
+var (
+	rolledAtDisadvantage = status.NoticeRead{Disadvantage: true}
+	passiveLessFive      = status.NoticeRead{PassiveShift: status.PassiveDisadvantage}
+	untouched            = status.NoticeRead{}
+)
+
 func (s *ThinSmokeSuite) TestASightNoticeOfWhatIsInItIsAtDisadvantage() {
 	veils := s.veils()
-	s.True(veils.NoticeAtDisadvantage(&status.NoticeInput{Observer: "plain", In: []string{"smoke"}, Feet: 30, BySight: true}))
-	s.False(veils.NoticeAtDisadvantage(&status.NoticeInput{Observer: "plain", Feet: 30, BySight: true}),
-		"something outside it is noticed as ever")
-	s.False(veils.NoticeAtDisadvantage(&status.NoticeInput{Observer: "plain", In: []string{"fog"}, Feet: 30, BySight: true}),
+	s.Equal(rolledAtDisadvantage, veils.Notice(active("plain", 30, "smoke")))
+	s.Equal(untouched, veils.Notice(active("plain", 30)), "something outside it is noticed as ever")
+	s.Equal(untouched, veils.Notice(active("plain", 30, "fog")),
 		"a heavy place is not dimmed: whether it is seen at all is Through's")
-	s.False(veils.NoticeAtDisadvantage(&status.NoticeInput{Observer: "plain", In: []string{"smoke"}, Feet: 30}),
-		"a check that does not rely on sight is not dimmed")
-	s.False(veils.NoticeAtDisadvantage(nil))
+	notBySight := active("plain", 30, "smoke")
+	notBySight.BySight = false
+	s.Equal(untouched, veils.Notice(notBySight), "a check that does not rely on sight is not dimmed")
+	s.Equal(untouched, veils.Notice(nil))
+}
+
+// The passive form: a watcher's passive Perception, the DC a sneak's
+// Stealth must beat, is five less for a sneak in thin smoke, and nothing
+// else changes it.
+func (s *ThinSmokeSuite) TestAPassiveSightNoticeIsFiveLess() {
+	s.Equal(-5, status.PassiveDisadvantage, "the rulebook's number for disadvantage on a passive check")
+	veils := s.veils()
+	passive := func(in *status.NoticeInput) *status.NoticeInput { in.Passive = true; return in }
+
+	s.Equal(passiveLessFive, veils.Notice(passive(active("plain", 30, "smoke"))))
+	s.Equal(untouched, veils.Notice(passive(active("plain", 30))), "a sneak outside the smoke")
+	notBySight := passive(active("plain", 30, "smoke"))
+	notBySight.BySight = false
+	s.Equal(untouched, veils.Notice(notBySight), "a passive notice not by sight")
+	s.Equal(untouched, veils.Notice(passive(active("bat", 30, "smoke"))), "within blindsight")
+	s.Equal(passiveLessFive, veils.Notice(passive(active("bat", 90, "smoke"))), "beyond blindsight")
+	s.Equal(passiveLessFive, veils.Notice(passive(active("dwarf", 30, "smoke"))), "darkvision does not counter smoke")
 }
 
 func (s *ThinSmokeSuite) TestOnlyPerceivingWithoutSightCountersIt() {
 	veils := s.veils()
 	for _, observer := range []string{"dwarf", "seer"} {
-		s.True(veils.NoticeAtDisadvantage(&status.NoticeInput{Observer: observer, In: []string{"smoke"}, Feet: 30, BySight: true}),
-			"%s: smoke is not darkness", observer)
+		s.Equal(rolledAtDisadvantage, veils.Notice(active(observer, 30, "smoke")), "%s: smoke is not darkness", observer)
 	}
 	feet, dimmed := veils.Dims("bat", "smoke")
 	s.True(dimmed)
 	s.Equal(60, feet)
-	s.False(veils.NoticeAtDisadvantage(&status.NoticeInput{Observer: "bat", In: []string{"smoke"}, Feet: 30, BySight: true}),
-		"within blindsight it is perceived without sight")
-	s.True(veils.NoticeAtDisadvantage(&status.NoticeInput{Observer: "bat", In: []string{"smoke"}, Feet: 90, BySight: true}),
-		"beyond it, sight is all there is")
+	s.Equal(untouched, veils.Notice(active("bat", 30, "smoke")), "within blindsight it is perceived without sight")
+	s.Equal(rolledAtDisadvantage, veils.Notice(active("bat", 90, "smoke")), "beyond it, sight is all there is")
 }
 
 func (s *ThinSmokeSuite) TestHeavyIsUnchanged() {

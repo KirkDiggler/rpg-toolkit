@@ -46,40 +46,67 @@ func (v Veils) Dims(observer, place string) (feet int, dimmed bool) {
 	return v.DimFeet[observer][place], true
 }
 
-// NoticeInput is one notice the encounter is about to roll: who notices,
-// where what is noticed stands, how far off, and whether the check relies
-// on sight.
+// NoticeInput is one notice the encounter is about to make: who notices,
+// whether by a passive score or a roll, where what is noticed stands, how far
+// off, and whether the check relies on sight.
 type NoticeInput struct {
-	// Observer is the one making the Wisdom (Perception) check.
+	// Observer is the one noticing.
 	Observer string
+	// Passive is whether the notice is the observer's passive Perception (a
+	// DC a sneak's Stealth must beat) rather than a roll it makes.
+	Passive bool
 	// In is every place that what is noticed stands in; empty when it
 	// stands in none.
 	In []string
 	// Feet is how far what is noticed is from the observer.
 	Feet int
-	// BySight is whether the check relies on sight. A check by hearing or
-	// smell is not dimmed by any place.
+	// BySight is whether the check relies on sight: the caller's to say per
+	// approach, since the same Wisdom (Perception) check may be by sight
+	// (spotting) or not (listening at a door). The rulebook dims only
+	// Wisdom (Perception) checks that rely on sight; it names no other
+	// skill (Investigation is deduction from clues, not noticing), so the
+	// caller sets BySight only for a Perception notice made by sight.
 	BySight bool
 }
 
-// NoticeAtDisadvantage is the rulebook's answer for a lightly obscured place
+// PassiveDisadvantage is what disadvantage does to a passive score: the
+// rulebook's minus five, added to the passive total.
+const PassiveDisadvantage = -5
+
+// NoticeRead is what the places do to one notice: a roll made at
+// disadvantage, or a shift to a passive score. At most one is set, by
+// [NoticeInput].Passive.
+type NoticeRead struct {
+	// Disadvantage is whether a rolled notice is made at disadvantage.
+	Disadvantage bool
+	// PassiveShift is what is added to a passive notice's score: 0, or
+	// [PassiveDisadvantage].
+	PassiveShift int
+}
+
+// Notice is the rulebook's answer for a lightly obscured place
 // (rpg-project#1932: thin smoke follows the rulebook): a Wisdom (Perception)
 // check that relies on sight, of something standing in a place that lightly
-// obscures it, is made at disadvantage, unless the observer perceives it
-// without sight from where it is (within its [Veils.Dims] feet). Something
-// outside every dimmed place, and a check that does not rely on sight, are
-// not. Whether a heavily obscured thing can be seen at all is
-// [Veils.Through]'s, asked first.
-func (v Veils) NoticeAtDisadvantage(in *NoticeInput) bool {
+// obscures it, is at disadvantage, unless the observer perceives it without
+// sight from where it is (within its [Veils.Dims] feet). A rolled notice is
+// rolled at disadvantage; a passive one is its score plus
+// [PassiveDisadvantage]. Something outside every dimmed place, and a check
+// that does not rely on sight, are untouched. Whether a heavily obscured
+// thing can be seen at all is [Veils.Through]'s, asked first. A nil input is
+// untouched.
+func (v Veils) Notice(in *NoticeInput) NoticeRead {
 	if in == nil || !in.BySight {
-		return false
+		return NoticeRead{}
 	}
 	for _, place := range in.In {
 		if feet, dimmed := v.Dims(in.Observer, place); dimmed && in.Feet > feet {
-			return true
+			if in.Passive {
+				return NoticeRead{PassiveShift: PassiveDisadvantage}
+			}
+			return NoticeRead{Disadvantage: true}
 		}
 	}
-	return false
+	return NoticeRead{}
 }
 
 // Through is how many feet of place the observer sees through, and whether

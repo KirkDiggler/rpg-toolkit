@@ -823,3 +823,9 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   disadvantage (`Veils.NoticeAtDisadvantage`), unless the observer perceives
   it without sight (blindsight's reach, `Veils.Dims`). Darkvision and
   truesight do not counter it: they are about darkness.
+- **A notice in thin smoke, active or passive.** `Veils.Notice(*NoticeInput)`
+  replaces `Veils.NoticeAtDisadvantage` and answers both forms in one
+  `NoticeRead`: a rolled notice is at disadvantage; a passive one (the score
+  a sneak's Stealth must beat) is shifted by `PassiveDisadvantage`, the
+  rulebook's minus five. `BySight` stays the caller's per approach: the
+  rulebook dims only Wisdom (Perception) checks that rely on sight.
